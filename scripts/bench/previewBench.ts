@@ -15,7 +15,7 @@ import { workerBeatOnly, type StandingDisplay } from "../../packages/spark-web-p
 import type { StoredCheckpoint } from "../../packages/spark-engine/src/game/core/classes/CheckpointStore";
 import { MAIN_URI, benchSystem, committedReplacements, configurePlayerCompiler, loadProjectFiles, silenceConsole, stats, tokenReplacements } from "./benchProject";
 import { totalLength, uncovered } from "./phaseGaps.mjs";
-import { dialogueEditProblem, dialoguePaintProblem } from "./dialogue-edit.mjs";
+import { dialogueEditProblem, dialoguePaintProblem, dialogueShown } from "./dialogue-edit.mjs";
 
 interface BenchConfig {
   project: string;
@@ -523,6 +523,7 @@ async function main() {
   });
   const keystrokes = dialogue && !dialogue.opening ? dialogue.words.flatMap((word) => [...word].map((key, at) => ({ key, word, typed: word.slice(0, at + 1) }))) : undefined;
   for (let i = 0; i < config.warmup + config.samples; i++) {
+    const untimedShown: { opening?: string; suggestion?: string } = {};
     const direction = structural ? (i % 2 === 0 ? "insert" : "remove") : undefined;
     const keystroke = keystrokes?.[i % keystrokes.length];
     const option = direction ?? keystroke?.typed ?? options[i % options.length]!;
@@ -532,6 +533,7 @@ async function main() {
       current = dialogue.opening;
       compiler.compile({ textDocument: { uri: mainUri }, startFrom: { file: mainUri, line: line0 } } as any);
       await showUntimed(workerGame!, false, line0);
+      untimedShown.opening = dialogueShown(sink.stream);
     }
     const contentChanges = direction
       ? [structural![direction]]
@@ -549,6 +551,7 @@ async function main() {
     if (acceptsPreview) {
       compiler.previewCompile({ textDocument: { uri: mainUri, version }, contentChanges, root: { uri: mainUri }, startFrom } as any);
       await showUntimed(workerGame!, true, previewLine);
+      if (dialogue) untimedShown.suggestion = dialogueShown(sink.stream);
     }
     gameClock.reset();
     routeClock.reset();
@@ -594,7 +597,7 @@ async function main() {
     const shown = await display(game, refused === null, previewLine);
     standing = { game };
     const { sums: phases, cpu: cpuPhases, intervals } = takeMeasures();
-    const problem = dialogue ? (editProblem ?? dialoguePaintProblem(sink.stream, mainUri, dialogue.spot, keystroke?.typed ?? "")) : null;
+    const problem = dialogue ? (editProblem ?? dialoguePaintProblem(sink.stream, mainUri, dialogue.spot, keystroke ? { typed: keystroke.typed } : untimedShown)) : null;
     if (problem) strayed.push(problem);
     if (i < config.warmup) continue;
     const gaps = uncovered([t0, t1], [...intervals, ...gameClock.intervals]);

@@ -394,7 +394,7 @@ await check("the restoring edit replaces whole lines, with a line break no input
   }
 });
 
-function structuralPage(lineText, { paintAt = {}, garble = {}, suggestion = "", above = "x" } = {}) {
+function structuralPage(lineText, { paintAt = {}, garble = {}, suggestion = "", above = "x", unpainted = [], unanswered = false } = {}) {
   const uri = "file://local/main.sd";
   let doc = [...Array(3512).fill("x"), above, lineText, "      (searching his face)", "end"].join("\n");
   const original = doc;
@@ -418,8 +418,11 @@ function structuralPage(lineText, { paintAt = {}, garble = {}, suggestion = "", 
     if (typeof garble[edits] === "function") doc = garble[edits](doc);
     version++;
     clock += 1000;
+    if (unpainted.includes(edits)) return;
     pending.push(
-      { t: clock + 100, kind: "measure", name: "player workspace compile file://local/main.sd", start: clock + 100, dur: 40 },
+      { t: clock + 50, kind: "measure", name: "player workspace send request compiler/updateDocument", start: clock + 50, dur: 0 },
+      { t: clock + 140, kind: "measure", name: "player workspace compile file://local/main.sd", start: clock + 100, dur: 40 },
+      { t: clock + 145, kind: "measure", name: "player workspace send request player/displayPreview", start: clock + 145, dur: 0 },
       { t: clock + 150, kind: "measure", name: "player displayPreview path beat", start: clock + 150, dur: 0 },
       { t: clock + 200, kind: "state", completion: null, position: { uri, line: paintAt[edits] ?? lineOf(selection.head) }, programVersion: version },
     );
@@ -443,12 +446,22 @@ function structuralPage(lineText, { paintAt = {}, garble = {}, suggestion = "", 
       throw new Error(`unexpected evaluate: ${source.slice(0, 80)}`);
     },
     waitForTimeout: async () => {},
-    waitForFunction: async () => {},
+    waitForFunction: async (predicate, arg) => {
+      globalThis.window = { __measureLog: pending };
+      try {
+        if (!(typeof predicate === "string" ? (0, eval)(predicate) : predicate(arg))) throw new Error("timed out");
+      } finally {
+        delete globalThis.window;
+      }
+    },
     screenshot: async () => {},
     keyboard: {
       type: async (k) => {
         pending.push({ t: clock + 1, ts: clock, kind: "key", key: k });
         edit(k);
+        if (!suggestion) return;
+        pending.push({ t: clock + 210, kind: "request", request: edits, state: "focus" });
+        pending.push({ t: clock + 220, kind: "state", completion: { request: edits, status: unanswered ? "preparing" : "showing" }, position: null });
       },
       insertText: async (text) => edit(text),
       press: async (k) => {
@@ -563,25 +576,55 @@ await check("--beside runs the dialogue forms and then the portrait swap, accept
 
 const typedKeys = [key(100, "a"), key(200, "b"), key(300, "c")];
 const workspaceCompile = (start, dur) => measure(start, dur, "player workspace compile file:///main.sd");
+const update = (start) => measure(start, 0, "player workspace send request compiler/updateDocument");
+const display = (start) => measure(start, 0, "player workspace send request player/displayPreview");
 const typedPaint = (t, programVersion, line = 3514) => state(t, null, null, { programVersion, position: { uri: "file:///main.sd", line } });
+const typed = [...typedKeys, update(110), update(210), update(310)];
 const typedSample = (events, count = 3) => measureModule.attributeTypedSample(events, 7, TARGET, count);
 
 await check("a typed word is timed from its last key and the compile that key caused, to the paint of that compile's program", () => {
-  const sample = typedSample([...typedKeys, workspaceCompile(150, 100), typedPaint(310, 8), workspaceCompile(360, 60), typedPaint(380, 8), typedPaint(500, 9), typedPaint(520, 9)]);
+  const sample = typedSample([...typed, workspaceCompile(150, 100), typedPaint(310, 8), workspaceCompile(360, 60), typedPaint(380, 8), display(425), typedPaint(500, 9), typedPaint(520, 9)]);
   assert.equal(sample.failure, undefined, sample.failure);
   assert.deepEqual([sample.ms, sample.msFromKey, sample.debounce, sample.programVersion, sample.keys], [140, 200, 60, 9, 3]);
 });
 
 await check("an earlier key's program, painted after the last key, is never counted as the last key's", () => {
-  const late = typedSample([...typedKeys, workspaceCompile(250, 100), workspaceCompile(360, 60), typedPaint(400, 8)]);
-  assert.match(late.failure, /carried program 9, which holds the last key/);
-  const queued = typedSample([...typedKeys, workspaceCompile(302, 40), workspaceCompile(360, 60), typedPaint(400, 8), typedPaint(500, 9)]);
-  assert.deepEqual([queued.ms, queued.debounce], [140, 60]);
-  const overlapping = typedSample([...typedKeys, workspaceCompile(250, 100), workspaceCompile(360, 90), workspaceCompile(380, 40), typedPaint(400, 8), typedPaint(500, 9)]);
-  assert.equal(overlapping.ms, 140);
-  assert.match(typedSample([...typedKeys, workspaceCompile(250, 100), typedPaint(400, 8)]).failure, /the last key started no workspace compile/);
-  assert.match(typedSample([...typedKeys, workspaceCompile(360, 60), typedPaint(500, 8)], 4).failure, /3 of 4 keydowns/);
-  assert.match(typedSample([...typedKeys, workspaceCompile(360, 60), typedPaint(500, 8, 12)]).failure, /painted at file:\/\/\/main\.sd line 13/);
+  const unshown = /no display followed the compile that holds the last key/;
+  assert.match(typedSample([...typed, workspaceCompile(250, 100), workspaceCompile(360, 60), display(355), typedPaint(400, 8)]).failure, unshown);
+  const queued = [...typed.slice(0, 5), workspaceCompile(302, 58), update(330), workspaceCompile(360, 60), display(361), typedPaint(400, 8)];
+  assert.match(typedSample(queued).failure, unshown);
+  const own = typedSample([...queued, display(425), typedPaint(500, 9)]);
+  assert.deepEqual([own.ms, own.debounce], [140, 60]);
+  assert.match(typedSample([...typed.slice(0, 5), workspaceCompile(302, 40), display(343), typedPaint(350, 8)]).failure, /2 of 3 edits reached the compiler/);
+  assert.match(typedSample([...typed, workspaceCompile(250, 100), display(351), typedPaint(400, 8)]).failure, /the last key started no workspace compile/);
+  const stale = [...typed, workspaceCompile(250, 100), typedPaint(355, 8), workspaceCompile(360, 60), display(425), typedPaint(430, 8)];
+  assert.match(typedSample(stale).failure, /newer than version 8 with a position/);
+  assert.equal(typedSample([...stale, typedPaint(500, 9)]).ms, 140);
+  assert.match(typedSample([...typed, workspaceCompile(360, 60), display(425), typedPaint(500, 8)], 4).failure, /3 of 4 keydowns/);
+  assert.match(typedSample([...typed, workspaceCompile(360, 60), display(425), typedPaint(500, 8, 12)]).failure, /painted at file:\/\/\/main\.sd line 13/);
+});
+
+await check("compiles that touch end to start, and clocks that round, leave the last key's program where it was", () => {
+  const touching = typedSample([...typed, workspaceCompile(150, 100.00000001), workspaceCompile(250, 110.00000001), workspaceCompile(360, 60.00000001), display(420), typedPaint(500, 10)]);
+  assert.equal(touching.failure, undefined, touching.failure);
+  assert.deepEqual([touching.ms, touching.programVersion], [140, 10]);
+});
+
+await check("a compile the worker's restart aborted counts neither as a program nor as the last key's", () => {
+  const early = typedSample([...typed, workspaceCompile(150, 100), workspaceCompile(250, 100), workspaceCompile(360, 60), display(425), typedPaint(500, 8)]);
+  assert.deepEqual([early.ms, early.programVersion, early.failure], [140, 8, undefined]);
+  const aborted = [...typed, workspaceCompile(360, 60), workspaceCompile(420, 100), display(440), typedPaint(450, 7)];
+  assert.match(typedSample(aborted).failure, /no display followed/);
+  assert.equal(typedSample([...aborted, display(525), typedPaint(600, 8)]).ms, 240);
+});
+
+await check("a typed sample's phases and paths start with the last key's compile, without the earlier keys' work", () => {
+  const longtask = (start, dur) => ({ t: start, kind: "longtask", start, dur });
+  const path = (start, name) => measure(start, 0, `player displayPreview path ${name}`);
+  const sample = typedSample([...typed, workspaceCompile(305, 50), path(355, "full fresh"), workspaceCompile(360, 60), display(425), path(480, "beat"), typedPaint(500, 9), longtask(305, 60), longtask(400, 70)]);
+  assert.deepEqual(sample.phases["player workspace compile"], 60);
+  assert.deepEqual(sample.paths, ["beat"]);
+  assert.deepEqual(sample.longtasks, [70]);
 });
 
 await check("a dialogue run types each word over the last one and gives the document back byte for byte", async () => {
@@ -621,6 +664,15 @@ await check("the accepted form types its opening and takes the highlighted sugge
   assert.equal(run.report.form, "accepted");
   assert.deepEqual(run.report.samples.map((s) => [s.line, s.offered, s.ms, s.failure]), Array(2).fill(["      Don't come {trust} for me.", { options: 1, selected: "trust" }, 100, undefined]));
   assert.equal(editor.text(), editor.original());
+  const refused = async (options, expected) => {
+    const behind = speechPage({ suggestion: "ust", ...options });
+    const pressed = await runMeasure(dialogueArgs("--accept", "{tr", "--warmup", "0", "--samples", "1"), inSpeech(behind, { popupPresent: true, options: ["trust"], selected: "trust" }));
+    assert.match(pressed.report.samples[0].failure, expected);
+    assert.equal(pressed.exitCode, 1);
+    assert.equal(behind.text(), behind.original());
+  };
+  await refused({ unpainted: [4] }, /the program holding the opening was not painted before Enter/);
+  await refused({ unanswered: true }, /the highlighted suggestion's preview was not answered before Enter/);
   const late = speechPage({ suggestion: "ust" });
   let openings = 0;
   const reopened = await runMeasure(dialogueArgs("--accept", "{tr", "--warmup", "0", "--samples", "1"), {

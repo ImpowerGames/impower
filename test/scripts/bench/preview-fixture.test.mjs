@@ -183,10 +183,29 @@ await check("the fixture holds a dialogue line beside its portrait, and only a s
     JSON.stringify({ method: "game/previewed", params: { location: { uri, range: { start: { line }, end: { line: line + 2 } } } } }),
     JSON.stringify({ method: "ui/beat", params: { messages: [...said].map((text) => ({ params: { text } })) } }),
   ];
-  assert.equal(dialoguePaintProblem(stream(spot.line - 2, "Do bel?"), uri, spot, "bel"), null);
-  assert.match(dialoguePaintProblem(stream(spot.line - 2, "Do you understand?"), uri, spot, "bel"), /the display does not show "Do bel"/);
-  assert.match(dialoguePaintProblem(stream(11, "Do bel?"), uri, spot, "bel"), /landed on file:\/\/\/local\/main\.sd line 12, not line/);
-  assert.match(dialoguePaintProblem([], uri, spot, "bel"), /landed on no line/);
+  const shows = (said, expected, line = spot.line - 2) => dialoguePaintProblem(stream(line, said), uri, spot, expected);
+  assert.equal(shows("Do bel understand?", { typed: "bel" }), null);
+  assert.match(shows("Do you understand?", { typed: "bel" }), /the display does not show "Do bel understand"/);
+  assert.match(shows("Do believe understand?", { typed: "bel" }), /the display does not show "Do bel understand"/);
+  assert.match(shows("Do bel understand?", { typed: "bel" }, 11), /landed on file:\/\/\/local\/main\.sd line 12, not line/);
+  const accepted = { opening: "Do  understand?", suggestion: "Do 5 understand?" };
+  assert.equal(shows("Do 5 understand?", accepted), null);
+  assert.match(shows("Do  understand?", accepted), /as it did before the suggestion was accepted/);
+  assert.match(shows("Do 4 understand?", accepted), /not the suggestion's "Do 5 understand\?"/);
+  assert.match(shows("", accepted), /without the text around the accepted suggestion/);
+  assert.match(dialoguePaintProblem([], uri, spot, { typed: "bel" }), /landed on no line/);
+});
+
+await check("the side-by-side table indents each step under the one that holds it, and its outer rows make the total", () => {
+  const wall = { "worker compile, game and route": 60, "(of which compile)": 45, "(of which worker game.updateProgram)": 5, "(of which route)": 10, "worker game.load": 8, "worker connect": 3, "worker preview": 4, "(of which message clone)": 2, "total without the DOM": 70 };
+  const medians = (values) => Object.fromEntries(Object.entries(values).map(([name, median]) => [name, { median }]));
+  const table = bench.besideTable([{ label: "dialogue typed", report: { wall: medians(wall), phases: medians({ incrementalParse: 20 }), paths: { beat: 1 } } }]);
+  const rows = table.split("\n").slice(2, -1).map((line) => [/^ */.exec(line)[0].length - 2, line.trim().split(/ {2,}/)]);
+  const at = rows.findIndex(([, [name]]) => name === "total without the DOM");
+  const outer = rows.slice(0, at).filter(([depth]) => depth === 0);
+  assert.deepEqual(outer.map(([, [name]]) => name), ["compile, game and route", "load", "message clone"]);
+  assert.equal(outer.reduce((sum, [, [, value]]) => sum + Number(value), 0), Number(rows[at][1][1]));
+  assert.deepEqual(rows.filter(([depth]) => depth === 4).map(([, [name]]) => name), ["incrementalParse", "ink/parse", "populateMorphChannel"]);
 });
 
 await check("the dialogue options parse, and name the runs they report side by side", () => {
@@ -592,7 +611,7 @@ if (!esbuildInstalled) {
       assert.equal(report("preview").line, target.line);
       const table = run.stdout.slice(run.stdout.indexOf("worker time side by side"));
       assert.match(table, /dialogue typed +dialogue suggestion accepted +portrait swap accepted +portrait suggestion highlighted/);
-      for (const row of ["compile", "incrementalParse", "ink/parse", "populateMorphChannel", "route", "connect", "display", "total without the DOM"]) assert.match(table, new RegExp(`^ +${row}( +\\d+\\.\\d){4}$`, "m"));
+      for (const row of ["compile", "incrementalParse", "ink/parse", "populateMorphChannel", "route", "message clone", "total without the DOM", "connect, with its clone", "display, with its clone"]) assert.match(table, new RegExp(`^ +${row}( +\\d+\\.\\d){4}$`, "m"));
       for (const phase of ["incrementalParse", "ink/parse"]) assert.ok(typed.phases[phase], `no ${phase} among ${Object.keys(typed.phases).join(", ")}`);
     } finally {
       fs.rmSync(scratch, { recursive: true, force: true });

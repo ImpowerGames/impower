@@ -179,13 +179,14 @@ export function benchRuns(options, { line, word, source, fileNames }) {
 const BESIDE_ROWS = [
   ["compile, game and route", (r) => r.wall["worker compile, game and route"]],
   ["  compile", (r) => r.wall["(of which compile)"]],
-  ...["incrementalParse", "ink/parse", "populateMorphChannel"].map((name) => [`  ${name}`, (r) => r.phases[name] ?? { median: 0 }]),
+  ...["incrementalParse", "ink/parse", "populateMorphChannel"].map((name) => [`    ${name}`, (r) => r.phases[name] ?? { median: 0 }]),
   ["  updateProgram", (r) => r.wall["(of which worker game.updateProgram)"]],
   ["  route", (r) => r.wall["(of which route)"]],
   ["load", (r) => r.wall["worker game.load"]],
-  ["connect", (r) => r.wall["worker connect"]],
-  ["display", (r) => r.wall["worker preview"]],
+  ["message clone", (r) => r.wall["(of which message clone)"]],
   ["total without the DOM", (r) => r.wall["total without the DOM"]],
+  ["connect, with its clone", (r) => r.wall["worker connect"]],
+  ["display, with its clone", (r) => r.wall["worker preview"]],
 ];
 
 export function besideTable(reports) {

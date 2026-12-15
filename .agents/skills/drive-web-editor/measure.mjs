@@ -308,24 +308,23 @@ const COMPLETION_RETRY_MS = 4000;
 
 const isCompile = (e) => e.kind === "measure" && /\bworkspace compile\b/.test(e.name);
 
-export function programOfLastKey(events, versionBefore) {
-  const keys = events.filter((e) => e.kind === "key");
-  const lastKey = keys.at(-1)?.t;
-  const compiles = events
-    .filter((e) => e.kind === "measure" && /\bworkspace compile\b/.test(e.name) && e.start + e.dur > keys[0]?.t)
-    .sort((a, b) => a.start - b.start);
-  let version = versionBefore ?? 0;
-  let reach = -Infinity;
-  let compileStart = null;
-  for (const { start, dur } of compiles) {
-    if (start >= reach) {
-      version++;
-      compileStart = null;
-    }
-    if (start >= lastKey) compileStart ??= start;
-    reach = Math.max(reach, start + dur);
-  }
-  return compileStart == null ? null : { version, compileStart };
+export function paintOfLastKey(events, versionBefore, keyCount) {
+  const clockGrain = 0.1;
+  const end = (e) => e.start + e.dur;
+  const measures = (name) => events.filter((e) => e.kind === "measure" && name.test(e.name)).sort((a, b) => a.start - b.start);
+  const updates = measures(/ send request compiler\/updateDocument$/);
+  if (updates.length < keyCount) return { failure: `${updates.length} of ${keyCount} edits reached the compiler` };
+  const compiles = measures(/\bworkspace compile\b/).filter((e) => e.start >= updates[keyCount - 1].start);
+  if (!compiles.length) return { failure: "the last key started no workspace compile" };
+  const compileStart = compiles[0].start;
+  const display = measures(/ send request player\/displayPreview$/).find(
+    (d) => d.start >= end(compiles[0]) - clockGrain && !compiles.some((c) => c.start <= d.start && d.start < end(c) - clockGrain),
+  );
+  if (!display) return { failure: "no display followed the compile that holds the last key" };
+  const standing = Math.max(versionBefore ?? -1, ...events.filter((e) => e.kind === "state" && e.t < compileStart && e.programVersion != null).map((e) => e.programVersion));
+  const painted = events.find((e) => e.kind === "state" && e.t >= display.start && e.position != null && e.programVersion > standing);
+  if (!painted) return { failure: `no preview/didChangeGameState carried a program newer than version ${standing} with a position after the compile that holds the last key` };
+  return { compileStart, painted };
 }
 
 export function attributeTypedSample(events, versionBefore, target, keyCount) {
@@ -333,13 +332,9 @@ export function attributeTypedSample(events, versionBefore, target, keyCount) {
   if (keys.length !== keyCount) return { failure: `${keys.length} of ${keyCount} keydowns were recorded` };
   const last = keys.at(-1);
   const base = { keys: keys.length, inputDelay: ms(last.t - (last.ts ?? last.t)) };
-  const program = programOfLastKey(events, versionBefore);
-  if (!program) return { ...base, failure: "the last key started no workspace compile" };
-  const { version, compileStart } = program;
-  const states = events.filter((e) => e.kind === "state" && e.t >= compileStart && e.programVersion >= version && e.position != null);
-  const programVersion = Math.max(...states.map((e) => e.programVersion));
-  const painted = states.find((e) => e.programVersion === programVersion);
-  if (!painted) return { ...base, failure: `no preview/didChangeGameState carried program ${version}, which holds the last key, with a position` };
+  const { compileStart, painted, failure } = paintOfLastKey(events, versionBefore, keyCount);
+  if (failure) return { ...base, failure };
+  const { programVersion } = painted;
   const elsewhere = offTarget(painted.position, target);
   if (elsewhere) return { ...base, programVersion, failure: `program ${programVersion} was painted at ${elsewhere}` };
   return {
@@ -348,9 +343,9 @@ export function attributeTypedSample(events, versionBefore, target, keyCount) {
     ms: ms(painted.t - compileStart),
     msFromKey: ms(painted.t - last.t),
     debounce: ms(compileStart - last.t),
-    phases: phasesBetween(events, last.t, painted.t),
-    paths: pathsBetween(events, last.t, painted.t),
-    longtasks: longtasksFrom(events, last.t),
+    phases: phasesBetween(events, compileStart, painted.t),
+    paths: pathsBetween(events, compileStart, painted.t),
+    longtasks: longtasksFrom(events, compileStart),
   };
 }
 
@@ -518,12 +513,15 @@ const answeredAny = () => {
   const log = window.__measureLog;
   return log.some((r) => r.kind === "request" && r.state === "focus" && log.some((e) => e.kind === "state" && e.completion?.request === r.request && e.completion.status !== "preparing"));
 };
-const paintedLastKey = `({ versionBefore, keyCount }) => {
-  ${programOfLastKey}
+const answeredHighlight = () => {
   const log = window.__measureLog;
-  if (log.filter((e) => e.kind === "key").length < keyCount) return false;
-  const program = programOfLastKey(log, versionBefore);
-  return program != null && log.some((e) => e.kind === "state" && e.programVersion >= program.version && e.position != null);
+  const request = log.filter((e) => e.kind === "request" && e.state === "focus").at(-1);
+  return !!request && log.some((e) => e.kind === "state" && e.completion?.request === request.request && e.completion.status !== "preparing");
+};
+const paintedLastKey = `({ versionBefore, keyCount }) => {
+  ${paintOfLastKey}
+  const log = window.__measureLog;
+  return log.filter((e) => e.kind === "key").length >= keyCount && Boolean(paintOfLastKey(log, versionBefore, keyCount).painted);
 }`;
 const paintedAfter = (versionBefore) => window.__measureLog.some((e) => e.kind === "state" && e.programVersion != null && e.programVersion > (versionBefore ?? -1) && e.position != null);
 
@@ -725,6 +723,13 @@ async function measureRun(options, deps) {
           const caret = spot.start + spot.word.length;
           let standing = spot.word;
           let edited = false;
+          const paintKeys = async (keyCount, press) => {
+            const versionBefore = await page.evaluate(() => window.__measureState?.programVersion ?? null);
+            await takeLog(page);
+            await press();
+            const painted = await waitInPage(page, `(${paintedLastKey})(${JSON.stringify({ versionBefore, keyCount })})`, undefined, options.timeout);
+            return { painted, versionBefore };
+          };
           const listed = async () => {
             const popup = await deps.readLanguageSurface(page, "completion");
             return { options: popup.popupPresent ? (popup.options?.length ?? 0) : 0, selected: popup.popupPresent ? (popup.selected ?? null) : null };
@@ -737,11 +742,14 @@ async function measureRun(options, deps) {
               await page.waitForTimeout(options.settle + 1500);
               if (i === 0) await shoot("before");
               let versionBefore;
+              let unready;
               let offered;
               let sample;
               if (accepting) {
-                await page.keyboard.press("Backspace");
-                await typeOnSchedule(page, options.accept);
+                const opening = await paintKeys(options.accept.length + 1, async () => {
+                  await page.keyboard.press("Backspace");
+                  await typeOnSchedule(page, options.accept);
+                });
                 await page.waitForTimeout(options.settle + 1500);
                 offered = await listed();
                 for (let waited = 0; !offered.options && waited < options.timeout; waited += COMPLETION_RETRY_MS) {
@@ -755,16 +763,16 @@ async function measureRun(options, deps) {
                 }
                 if (!offered.options) await shoot("unoffered");
                 if (!offered.options) throw new Error(`the editor offers no completion after ${JSON.stringify(options.accept)} on line ${options.line}, so there is no suggestion to accept`);
-                versionBefore = await page.evaluate(() => window.__measureState?.programVersion ?? null);
-                await takeLog(page);
-                await page.keyboard.press("Enter");
-                await waitInPage(page, paintedAfter, versionBefore, options.timeout);
+                const answered = await waitInPage(page, answeredHighlight, null, options.timeout);
+                await page.waitForTimeout(options.settle);
+                offered = await listed();
+                if (!offered.options) throw new Error(`the completion list closed before dialogue sample ${i + 1} could accept a suggestion`);
+                if (!opening.painted) unready = "the program holding the opening was not painted before Enter";
+                else if (!answered) unready = "the highlighted suggestion's preview was not answered before Enter";
+                ({ versionBefore } = await paintKeys(1, () => page.keyboard.press("Enter")));
               } else {
                 const word = words[i % words.length];
-                versionBefore = await page.evaluate(() => window.__measureState?.programVersion ?? null);
-                await takeLog(page);
-                await typeOnSchedule(page, word);
-                await waitInPage(page, `(${paintedLastKey})(${JSON.stringify({ versionBefore, keyCount: word.length })})`, undefined, options.timeout);
+                ({ versionBefore } = await paintKeys(word.length, () => typeOnSchedule(page, word)));
               }
               await page.waitForTimeout(options.settle);
               const events = await takeLog(page);
@@ -772,7 +780,8 @@ async function measureRun(options, deps) {
               const line = after.split("\n")[options.line - 1] ?? "";
               const typed = accepting ? replacedSpan(`${lineText.slice(0, spot.start)}\n${lineText.slice(caret)}`, "\n", line)?.text : words[i % words.length];
               if (accepting) {
-                sample = attributeEditSample(events, versionBefore, target);
+                sample = attributeTypedSample(events, versionBefore, target, 1);
+                if (unready) sample.failure = unready;
                 if (typed === options.accept && !sample.failure) sample.failure = "accepting the suggestion changed nothing";
               } else {
                 sample = attributeTypedSample(events, versionBefore, target, typed.length);

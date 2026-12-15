@@ -32,22 +32,34 @@ export function dialogueEditProblem(original, current, spot, typed) {
   return found === wanted ? null : `line ${spot.line} reads ${JSON.stringify(found)}, not ${JSON.stringify(wanted)}`;
 }
 
-export function dialoguePaintProblem(stream, uri, spot, spoken) {
-  const messages = stream.map((text) => JSON.parse(text));
-  const shown = messages.filter((m) => m.method === "game/previewed").at(-1)?.params.location;
-  const line = spot.line - 1;
-  if (!shown || shown.uri !== uri || line < shown.range.start.line || line > shown.range.end.line) {
-    return `the display landed on ${shown ? `${shown.uri} line ${shown.range.start.line + 1}` : "no line"}, not line ${spot.line}`;
-  }
+export function dialogueShown(stream) {
   const letters = [];
   const read = (value) => {
     if (!value || typeof value !== "object") return;
     if (typeof value.text === "string") letters.push(value.text);
     for (const child of Object.values(value)) read(child);
   };
-  for (const m of messages) if (m.method === "ui/beat") read(m.params);
+  for (const m of stream.map((text) => JSON.parse(text))) if (m.method === "ui/beat") read(m.params);
+  return letters.join("");
+}
+
+export function dialoguePaintProblem(stream, uri, spot, { typed, opening, suggestion }) {
+  const shown = stream
+    .map((text) => JSON.parse(text))
+    .filter((m) => m.method === "game/previewed")
+    .at(-1)?.params.location;
+  const line = spot.line - 1;
+  if (!shown || shown.uri !== uri || line < shown.range.start.line || line > shown.range.end.line) {
+    return `the display landed on ${shown ? `${shown.uri} line ${shown.range.start.line + 1}` : "no line"}, not line ${spot.line}`;
+  }
+  const said = dialogueShown(stream);
   const before = /[\p{L}\p{N}' ]*$/u.exec(spot.lineText.slice(0, spot.start))[0].trimStart();
-  return letters.join("").includes(before + spoken) ? null : `the display does not show ${JSON.stringify(before + spoken)}`;
+  const after = /^[\p{L}\p{N}' .,?!]*/u.exec(spot.lineText.slice(spot.start + spot.word.length))[0].trimEnd();
+  if (typed != null) return said.includes(before + typed + after) ? null : `the display does not show ${JSON.stringify(before + typed + after)}`;
+  const at = said.indexOf(before);
+  if (at < 0 || !said.includes(after, at + before.length)) return `the display shows ${JSON.stringify(said)}, without the text around the accepted suggestion`;
+  if (said === opening) return `the display shows ${JSON.stringify(said)}, as it did before the suggestion was accepted`;
+  return said === suggestion ? null : `the display shows ${JSON.stringify(said)}, not the suggestion's ${JSON.stringify(suggestion)}`;
 }
 
 export const FIXTURE_PORTRAIT = "portrait";
