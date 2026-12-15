@@ -178,6 +178,21 @@ describe("AssetCache", () => {
     expect(inFlight()).toHaveLength(3);
   });
 
+  it("loads a picture hinted before the suggestion's compile once, and its update waits for nothing else", async () => {
+    const { cache, created, inFlight, finish } = makeCache();
+    const [first, second, look] = filtered(3);
+    const waiting = image("/file:/waiting.png?v=1");
+    cache.prefetch([first!, second!, look!], 3);
+    void cache.request([waiting], 0, "preview:1");
+    cache.hint([look!]);
+    expect(inFlight().map((i) => i.src)).toEqual([first!.src, waiting.src, look!.src]);
+    const update = cache.request([look!], 0, "preview:2");
+    await finish(look!.src);
+    expect(await update).toEqual({ loaded: [look!.src], failed: [], pinned: [look!.src] });
+    expect(created.filter((i) => i.src === look!.src)).toHaveLength(1);
+    expect(inFlight().map((i) => i.src)).toEqual([first!.src, waiting.src]);
+  });
+
   it("finishes every predicted filtered SVG once no update is waiting", async () => {
     const { cache, inFlight, finish } = makeCache();
     const predicted = filtered(6);
