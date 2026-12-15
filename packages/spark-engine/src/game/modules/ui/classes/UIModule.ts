@@ -1582,15 +1582,28 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (missing.length > 0) {
       const epoch = this._game.connection.epoch;
       const presentation = this._presentation;
+      const framed = new Set(this._mountedScreens.values());
       const mounted = this.applyLayoutInstructions(
         missing.map((name) => ({ control: LayoutVerb.open, name, auto: true })),
         true,
       );
-      void mounted.then(() => {
-        if (!this.superseded(epoch) && this.isCurrentPresentation(presentation)) {
-          void Promise.all(this.restoreTexts());
-        }
-      });
+      this.composeWait(
+        mounted.then(async () => {
+          if (!this.superseded(epoch) && this.isCurrentPresentation(presentation)) {
+            const roots = [
+              ...missing.flatMap((name) => this._mountedLayouts.get(name)?.element ?? []),
+              ...[...this._mountedScreens.values()].filter((frame) => !framed.has(frame)).map((frame) => frame.element),
+            ];
+            const within = (el: Element) => roots.some((root) => this.isWithin(el, root));
+            this.recordNamedStyleImages();
+            await Promise.all([
+              ...this.restoreTexts(),
+              ...this.restoreWrites(within),
+              ...this.restoreStyleImages(within),
+            ]);
+          }
+        }),
+      );
     }
     for (const name of stale) {
       void this.closeLayout(name, undefined, true, true);
@@ -1991,28 +2004,21 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
     this.text.settle();
     this.recordNamedStyleImages();
-    const tasks: Promise<void>[] = [...this.restoreTexts()];
-    if (this._state.image) {
-      for (const [target] of Object.entries(this._state.image)) {
-        tasks.push(this.image.restore(target));
-      }
-    }
-    if (this._state.style) {
-      for (const [target] of Object.entries(this._state.style)) {
-        tasks.push(this.style.restore(target));
-      }
-    }
-    if (this._state.attributes) {
-      for (const [target] of Object.entries(this._state.attributes)) {
-        tasks.push(this.attributes.restore(target));
-      }
-    }
+    const tasks: Promise<void>[] = [...this.restoreTexts(), ...this.restoreWrites()];
     this.page.restore();
     this.streams.restore();
     this.casts.restore();
     tasks.push(...this.restoreStyleImages(), ...this.replayCarriedStylePictures());
     this.noteRestoredStyleImages();
     await Promise.all(tasks);
+  }
+
+  protected restoreWrites(within?: (element: Element) => boolean): Promise<void>[] {
+    return [
+      ...Object.keys(this._state.image ?? {}).map((target) => this.image.restore(target, within)),
+      ...Object.keys(this._state.style ?? {}).map((target) => this.style.restore(target)),
+      ...Object.keys(this._state.attributes ?? {}).map((target) => this.attributes.restore(target)),
+    ];
   }
 
   protected sanitizeIdPart(s: string): string {
@@ -2805,13 +2811,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return this._state.image?.[`${target}#${index}`] ?? this._state.image?.[target] ?? [];
   }
 
-  protected restoreStyleImages(): Promise<void>[] {
+  protected restoreStyleImages(within?: (element: Element) => boolean): Promise<void>[] {
     this.adoptStyleImageRecords();
     const tasks: Promise<void>[] = [];
     const emptied = new Set(this._state.pictureCleared ?? []);
     for (const element of this.styleImageElements()) {
       const shows = this._state.styleImage?.[element.id]?.shows;
-      if (shows) {
+      if (shows && (!within || within(element))) {
         const cleared = emptied.has(this.elementPath(element) ?? "");
         tasks.push(
           this.image.restoreOn(this.styleImageTarget(element), element, !cleared && this.pictureShown(shows) ? shows : null),
@@ -10196,7 +10202,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         return state;
       }
 
-      async restore(target: string) {
+      async restore(target: string, within?: (element: Element) => boolean) {
         const state = $._state.image?.[target];
         if (state) {
           const emptied = new Set($._state.pictureCleared ?? []);
@@ -10207,7 +10213,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             undefined,
             undefined,
             false,
-            $.textElements(target).filter((el) => !emptied.has($.elementPath(el) ?? "") && !$.stylePinned(el)),
+            $.textElements(target).filter(
+              (el) => (!within || within(el)) && !emptied.has($.elementPath(el) ?? "") && !$.stylePinned(el),
+            ),
           );
         }
       }

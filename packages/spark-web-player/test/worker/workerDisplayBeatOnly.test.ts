@@ -679,6 +679,45 @@ scene start
 end
 `;
 
+const PICTURED = `define SEAL as image with
+  src = "https://example.com/seal.png"
+end
+
+define PLAIN as image with
+  src = "https://example.com/plain.png"
+end
+
+layout dialogue {
+  crest {
+    image
+  }
+  emblem {
+    image
+  }
+  character_name {
+    text
+  }
+  dialogue {
+    text
+  }
+}
+
+style emblem {
+  image = PLAIN
+}
+
+scene start
+  [[show crest SEAL]]
+  [[show emblem SEAL]]
+  HERO:
+    Beat one.
+
+  The rain falls.
+
+  HERO: Beat two.
+end
+`;
+
 const badge = (p: { h: { overlay: HTMLElement } }) =>
   (p.h.overlay.querySelector(".badge")?.textContent ?? "").trim();
 
@@ -1072,6 +1111,20 @@ describe("a beat-only display", () => {
     },
     120_000,
   );
+
+  it("draws the pictures of a layout an edit brings in, and stays beat-only after it", async () => {
+    const { a, full } = await twins(PICTURED, lineIn(PICTURED, "The rain falls."), async (p) => {
+      await p.edit("The rain falls.", "HERO: The rain falls.");
+      const mounted = after(p);
+      await p.edit("HERO: The rain falls.", "HERO: The rain fell.");
+      return { mounted, edited: after(p) };
+    });
+    expect(a.mounted.path).toEqual({ beatOnly: true });
+    expect(JSON.stringify(a.mounted.frame).split('"image":"SEAL"')).toHaveLength(3);
+    expect(a.mounted.frame).toEqual(full.mounted.frame);
+    expectBeatOnly(a.edited);
+    expect(a.edited.frame).toEqual(full.edited.frame);
+  }, 120_000);
 
   it("puts a backdrop the beat no longer shows back to the one before it", async () => {
     const { a, full } = await twins(SOURCE, BACKDROP, async (p) => {
