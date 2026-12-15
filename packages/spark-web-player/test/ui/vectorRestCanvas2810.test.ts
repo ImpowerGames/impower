@@ -2681,3 +2681,74 @@ describe("a picture's prepared drawings across ordered moves, restyles, rebuilds
     expect(prepared!.release).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("a ui/ message outside a beat waits for the pending beat's pictures instead of declaring them late (I-3518)", () => {
+  const createIn = (parent: string | undefined, element: string, id: string) => ({
+    jsonrpc: "2.0",
+    id,
+    method: "ui/create",
+    params: { parent, element, type: "div", name: element, breakpoints: {} },
+  });
+
+  test("a batch that arrives while the beat's picture is drawing leaves it drawing, and applies once the beat fires", async () => {
+    const t = await setup({ holdRasters: true, placeholders: true });
+    const stage = t.h.overlay.querySelector(".stage") as HTMLElement & { __sdId?: string };
+    t.beat([show("backdrop", "dusk", ["/src/dusk.svg"])], 60);
+    await until(() => t.rasters.length === 1, "the beat's raster");
+    t.h.ui.onReceiveNotification({ jsonrpc: "2.0", method: "ui/batch", params: { messages: [createIn(stage.__sdId, "made-later", "batch-1")] } } as never);
+    await flushMicrotasks(20);
+    expect(t.events).toEqual([]);
+    expect(t.shadowOf("backdrop")?.querySelector("[data-undrawn]") ?? null).toBeNull();
+    expect(t.reports).not.toHaveBeenCalled();
+    expect(t.h.overlay.querySelector(".made-later")).toBeNull();
+    const held = t.rasters[0]!;
+    held.resolve(raster(held.src, held.width, held.height));
+    await until(() => t.events.includes("applied") && !!t.h.overlay.querySelector(".made-later"), "the beat and the batch after it");
+    expect(t.shadowOf("backdrop")!.querySelector("canvas")).not.toBeNull();
+    expect(t.shadowOf("backdrop")!.querySelector("[data-undrawn]")).toBeNull();
+    expect(t.reports).not.toHaveBeenCalled();
+  });
+
+  test("a request that arrives while the beat's picture is drawing is answered after the beat fires, with no late placeholder", async () => {
+    const t = await setup({ holdRasters: true, placeholders: true });
+    const stage = t.h.overlay.querySelector(".stage") as HTMLElement & { __sdId?: string };
+    t.beat([show("backdrop", "dusk", ["/src/dusk.svg"])], 62);
+    await until(() => t.rasters.length === 1, "the beat's raster");
+    let answered = false;
+    const answer = t.h.ui.onReceiveRequest(createIn(stage.__sdId, "asked-later", "request-1") as never).then(() => {
+      answered = true;
+    });
+    await flushMicrotasks(20);
+    expect(answered).toBe(false);
+    expect(t.events).toEqual([]);
+    expect(t.reports).not.toHaveBeenCalled();
+    const held = t.rasters[0]!;
+    held.resolve(raster(held.src, held.width, held.height));
+    await answer;
+    expect(t.events).toContain("applied");
+    expect(t.h.overlay.querySelector(".asked-later")).not.toBeNull();
+    expect(t.shadowOf("backdrop")!.querySelector("[data-undrawn]")).toBeNull();
+    expect(t.reports).not.toHaveBeenCalled();
+  });
+
+  test("a batch that arrives while a created element's picture is veiled leaves the veil drawing", async () => {
+    const t = await setup({ holdRasters: true, placeholders: true });
+    const stage = t.h.overlay.querySelector(".stage") as HTMLElement & { __sdId?: string };
+    t.beat([show("plaque", "emblem", ["/src/emblem.svg"])], 64, [
+      { method: "ui/create", params: { parent: stage.__sdId, element: "veiled-plaque", type: "div", name: "plaque", breakpoints: {} } },
+      { method: "ui/create", params: { parent: "veiled-plaque", element: "veiled-plaque-image", type: "div", name: "image", breakpoints: {} } },
+    ]);
+    await until(() => t.rasters.length === 1, "the beat's raster");
+    t.h.ui.onReceiveNotification({ jsonrpc: "2.0", method: "ui/batch", params: { messages: [createIn(stage.__sdId, "made-after-veil", "batch-2")] } } as never);
+    await flushMicrotasks(20);
+    expect(t.h.overlay.querySelector(".made-after-veil")).toBeNull();
+    expect(t.shadowOf("plaque")?.querySelector("[data-undrawn]") ?? null).toBeNull();
+    expect(t.reports).not.toHaveBeenCalled();
+    const held = t.rasters[0]!;
+    held.resolve(raster(held.src, held.width, held.height));
+    await until(() => !!t.h.overlay.querySelector(".made-after-veil"), "the batch after the beat");
+    expect((t.h.overlay.querySelector(".plaque") as HTMLElement).style.getPropertyValue("visibility")).toBe("");
+    expect(t.shadowOf("plaque")!.querySelector("[data-undrawn]")).toBeNull();
+    expect(t.reports).not.toHaveBeenCalled();
+  });
+});
