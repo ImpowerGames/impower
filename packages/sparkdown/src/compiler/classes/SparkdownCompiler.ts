@@ -34,6 +34,7 @@ import { STATEMENT_VALIDATORS } from "../validators/registry";
 import { reconcileDiagnostics } from "../utils/reconcileDiagnostics";
 import { ProjectValidationRunner, type CheckStep, type PlacedOutcome, type ValidationScripts } from "./ProjectValidationRunner";
 import {
+  keepCompiledAndLatest,
   materializeMorphChannel,
   prepareMorphChannelBase,
   rebaseMorphChannel,
@@ -725,8 +726,6 @@ const ownsItsNumbering = (candidate: MemoCandidate): boolean => {
   candidate.objects.forEach(visit);
   return !other && [...names].every((name) => own.has(name));
 };
-
-const MORPH_CHANNEL_BASES_KEPT = 2;
 
 const CONTEXT_REVISION_ORDINAL = Symbol.for(
   "@impower/sparkdown/contextRevisionOrdinal",
@@ -5840,7 +5839,7 @@ export class SparkdownCompiler {
       };
       this._morphWorkStats.basesPrepared += 1;
     }
-    this._morphChannelBases = [found, ...bases.filter((entry) => entry !== found)].slice(0, MORPH_CHANNEL_BASES_KEPT);
+    this._morphChannelBases = keepCompiledAndLatest(bases, found, this._previewing);
     return { base: found.base, prepared };
   }
 
@@ -5869,7 +5868,7 @@ export class SparkdownCompiler {
     } else {
       const { base, prepared } = this.morphChannelBase(context, effective, signature);
       channelWork[prepared ? "evaluated" : "reused"] += effective.size;
-      const { channel, warnings, imageSizeRequests, evaluatedLooks, reusedLooks } = materializeMorphChannel(base, context);
+      const { channel, warnings, imageSizeRequests, evaluatedLooks, reusedLooks } = materializeMorphChannel(base, context, this._previewing);
       bindingWork.evaluated += evaluatedLooks;
       bindingWork.reused += reusedLooks;
       this._morphWorkStats.looksEvaluated += evaluatedLooks;

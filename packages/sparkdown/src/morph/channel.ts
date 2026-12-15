@@ -182,8 +182,14 @@ export interface MorphChannelBase {
   head: Omit<MorphProgramChannel, "variants" | "picks">;
   members: BoundMember[];
   pictures: BoundPicture[];
-  last?: { shown: ShownVariant[][]; result: MaterializedMorphs };
+  results: { shown: ShownVariant[][]; result: MaterializedMorphs }[];
 }
+
+export const keepCompiledAndLatest = <T>(kept: readonly T[], used: T, previewing: boolean): T[] => {
+  const compiled = kept[0];
+  if (compiled === used) return [...kept];
+  return previewing && compiled !== undefined ? [compiled, used] : [used, ...kept.filter((entry) => entry !== used)].slice(0, 2);
+};
 
 export interface MorphChannelResult extends MaterializedMorphs {
   evaluatedLooks: number;
@@ -226,7 +232,7 @@ export function prepareMorphChannelBase(
     const sizes = type === "layered_image" ? layeredSizeCheck(context, struct) : undefined;
     return [{ name, type, struct, vocabulary, fitting, token, sizes, looks: new Map() }];
   });
-  return { head, members, pictures };
+  return { head, members, pictures, results: [] };
 }
 
 export function rebaseMorphChannel(base: MorphChannelBase, context: Context): void {
@@ -250,7 +256,7 @@ const shownAlike = (a: readonly ShownVariant[][], b: readonly ShownVariant[][]):
     return shown.length === other.length && shown.every(({ name, look }, i) => other[i]!.name === name && other[i]!.look === look);
   });
 
-export function materializeMorphChannel(base: MorphChannelBase, context: Context): MorphChannelResult {
+export function materializeMorphChannel(base: MorphChannelBase, context: Context, previewing = false): MorphChannelResult {
   const implied = new Map<unknown, { name: string; struct: any; key: string }[]>(base.pictures.map((picture) => [picture.struct, []]));
   for (const [name, struct] of Object.entries(context["filtered_image"] ?? {})) {
     if (name.startsWith("$")) continue;
@@ -259,7 +265,7 @@ export function materializeMorphChannel(base: MorphChannelBase, context: Context
   }
   let evaluatedLooks = 0;
   let reusedLooks = 0;
-  const shown = base.pictures.map((picture) => {
+  const shown = base.pictures.map((picture, at) => {
     const lookAt = (key: string, selectionOf: () => AttributeSelection): BoundLook => {
       const known = picture.looks.get(key);
       if (known) {
@@ -278,14 +284,14 @@ export function materializeMorphChannel(base: MorphChannelBase, context: Context
       variants.push({ name, key, look });
     }
     if (picture.looks.size > variants.length + IDLE_LOOKS_KEPT) {
-      picture.looks = new Map(variants.map(({ key, look }) => [key, look]));
+      const kept = [...base.results.flatMap((result) => result.shown[at]!), ...variants];
+      picture.looks = new Map(kept.map(({ key, look }) => [key, look]));
     }
     return variants;
   });
-  if (!base.last || !shownAlike(shown, base.last.shown)) {
-    base.last = { shown, result: channelOf(base, shown) };
-  }
-  return { ...base.last.result, evaluatedLooks, reusedLooks };
+  const used = base.results.find((kept) => shownAlike(shown, kept.shown)) ?? { shown, result: channelOf(base, shown) };
+  base.results = keepCompiledAndLatest(base.results, used, previewing);
+  return { ...used.result, evaluatedLooks, reusedLooks };
 }
 
 function channelOf(base: MorphChannelBase, shown: readonly ShownVariant[][]): MaterializedMorphs {

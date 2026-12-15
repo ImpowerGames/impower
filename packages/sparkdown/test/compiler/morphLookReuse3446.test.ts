@@ -176,6 +176,7 @@ const session = () => {
       value,
       bases: after.basesPrepared - before.basesPrepared,
       looks: after.looksEvaluated - before.looksEvaluated,
+      issues: after.issueCollections - before.issueCollections,
     };
   };
   return {
@@ -287,6 +288,20 @@ describe("an edit or a preview binds the morphs only on the looks it adds (I-344
     expect(run.edit(STYLE).value.morphs).toBe(run.first.morphs);
   });
 
+  test.each<[string, Edit[]]>([
+    ["expressions", [NEW_LOOK, { ...NEW_LOOK, by: "[[mia:gloves:eyes.closed]]" }, NEW_LOOK_OF_LAYERED]],
+    ["morphs", [MORPH, { ...MORPH, by: "  unless = mouth.open\n" }, { ...MORPH, by: "" }]],
+    ["pictures", [PICTURE, { ...PICTURE, by: `["eyes.closed"] = kit_open` }]],
+  ])("previews of several %s leave the last compile's morphs and their checks in place", (_kind, previews) => {
+    const run = session();
+    for (const edit of previews) {
+      expect(morphsOf(run.preview(edit).value)).toEqual(morphsOf(run.cold(edit)));
+    }
+    const result = run.edit(STORY_WORD);
+    expect(result.value.morphs).toBe(run.first.morphs);
+    expect(result).toMatchObject({ bases: 0, looks: 0, issues: 0 });
+  });
+
   test("a written look that takes a layer's name rebuilds the picture that draws the layer", () => {
     const run = session();
     const shadow: Edit = {
@@ -332,5 +347,10 @@ describe("an edit or a preview binds the morphs only on the looks it adds (I-344
     expect(rounds.slice(1).filter(({ evaluatedLooks }) => evaluatedLooks !== 1)).toEqual([]);
     expect(Math.max(...base.pictures.map(({ looks }) => looks.size))).toBeLessThan(1100);
     expect(Object.keys(rounds.at(-1)!.channel.variants)).toEqual(expect.arrayContaining(["mia", "kept", "extra"]));
+    const settled = materializeMorphChannel(base, contextWith(0));
+    for (let i = 1; i < 1500; i++) materializeMorphChannel(base, contextWith(i), true);
+    const again = materializeMorphChannel(base, contextWith(0));
+    expect(again.evaluatedLooks).toBe(0);
+    expect(again.channel).toBe(settled.channel);
   });
 });
