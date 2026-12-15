@@ -15,6 +15,7 @@ import { collectDefineTypeNames } from "../utils/collectDefineTypeNames";
 import { createSparkdownParser } from "../utils/createSparkdownParser";
 import { documentString, documentText, editedDocumentText } from "../utils/documentString";
 import { profile } from "../utils/profile";
+import { carryRootLocals } from "../utils/rootLocals";
 import {
   type SparkdownAnnotatorConfigs,
   type SparkdownAnnotators,
@@ -220,7 +221,9 @@ export class SparkdownDocumentRegistry {
           noteLuauDocumentEdit(documentString(state.text), documentString(text), fromA, toA, toB);
         }
         state.text = text;
+        const treeBeforeChange = state.tree;
         state.tree = this.parserFor(afterDocument.uri).parse(changeDocument, state.treeFragments);
+        carryRootLocals(treeBeforeChange, state.tree, treeChange, (from, to) => text.sliceString(from, to));
         state.treeFragments = TreeFragment.addTree(
           state.tree,
           state.treeFragments,
