@@ -64,23 +64,25 @@
                 {
                   "key": "text",
                   "value": {
-                    "type": "StringExpression",
+                    "type": "RunsExpression",
                     "content": [
                       "You have ",
-                      "",
+                      {
+                        "run": "valueOpen"
+                      },
                       {
                         "type": "VariableReference",
                         "path": [
                           "n"
                         ]
                       },
-                      "",
+                      {
+                        "run": "valueClose"
+                      },
                       " ",
-                      "",
                       {
                         "type": "Weave"
                       },
-                      "",
                       " in the basket."
                     ]
                   }

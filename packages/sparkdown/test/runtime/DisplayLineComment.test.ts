@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { testCompiler } from "../engineUnderTest";
-import { makeRuntimeStoryFromSource, type RecordingContext } from "./runtimeRecordingHarness";
+import { continueShown, makeRuntimeStoryFromSource, type RecordingContext } from "./runtimeRecordingHarness";
 
 const compile = (text: string) => {
   const compiler = testCompiler();
@@ -31,7 +31,7 @@ const run = (context: RecordingContext, source: string): string => {
   const story = makeRuntimeStoryFromSource(source, context).story;
   const rtErrors: string[] = [];
   story.onError = (m: string) => rtErrors.push(m);
-  const out = story.ContinueMaximally();
+  const out = continueShown(story);
   expect(rtErrors).toEqual([]);
   return out;
 };

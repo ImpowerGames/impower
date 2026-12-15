@@ -2681,3 +2681,135 @@ describe("a picture's prepared drawings across ordered moves, restyles, rebuilds
     expect(prepared!.release).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("a ui/ message outside a beat waits for the pending beat's pictures instead of declaring them late (I-3518)", () => {
+  const createIn = (parent: string | undefined, element: string, id: string) => ({
+    jsonrpc: "2.0",
+    id,
+    method: "ui/create",
+    params: { parent, element, type: "div", name: element, breakpoints: {} },
+  });
+
+  const batch = (t: Awaited<ReturnType<typeof setup>>, element: string) => {
+    const stage = t.h.overlay.querySelector(".stage") as HTMLElement & { __sdId?: string };
+    t.h.ui.onReceiveNotification({ jsonrpc: "2.0", method: "ui/batch", params: { messages: [createIn(stage.__sdId, element, `batch-${element}`)] } } as never);
+  };
+
+  const undrawn = (t: Awaited<ReturnType<typeof setup>>, target: string) =>
+    (Array.from(t.h.overlay.querySelectorAll(`.${target} > .image > .instance`)) as HTMLElement[]).some(
+      (span) => !!span.querySelector(":scope > span.morph")?.shadowRoot?.querySelector("[data-undrawn]"),
+    );
+
+  const draw = (held: Deferred) => held.resolve(raster(held.src, held.width, held.height));
+
+  test("a batch that arrives while a drawn picture's next picture is drawing keeps the drawn picture on screen, and applies once the beat fires", async () => {
+    const t = await setup({ holdRasters: true, placeholders: true });
+    t.beat([show("backdrop", "dusk", ["/src/dusk.svg"])], 60);
+    await until(() => t.rasters.length === 1, "the first picture's raster");
+    draw(t.rasters[0]!);
+    await until(() => t.events.includes("applied") && !!t.shadowOf("backdrop")?.querySelector("canvas"), "the first picture drawn");
+    const drawn = t.shadowOf("backdrop")!.querySelector("canvas")!;
+    t.beat([show("backdrop", "dawn", ["/src/dawn.svg"])], 61);
+    await until(() => t.rasters.length === 2, "the next picture's raster");
+    batch(t, "made-later");
+    await flushMicrotasks(20);
+    expect(t.events.filter((event) => event === "applied")).toHaveLength(1);
+    expect(drawn.isConnected).toBe(true);
+    expect(undrawn(t, "backdrop")).toBe(false);
+    expect(t.reports).not.toHaveBeenCalled();
+    expect(t.h.overlay.querySelector(".made-later")).toBeNull();
+    draw(t.rasters[1]!);
+    await until(() => t.events.filter((event) => event === "applied").length === 2 && !!t.h.overlay.querySelector(".made-later"), "the beat and the batch after it");
+    expect(t.shadowOf("backdrop")!.querySelector("canvas")).not.toBeNull();
+    expect(undrawn(t, "backdrop")).toBe(false);
+    expect(t.reports).not.toHaveBeenCalled();
+  });
+
+  test("a request that arrives while the beat's picture is drawing is answered after the beat fires, with no late placeholder", async () => {
+    const t = await setup({ holdRasters: true, placeholders: true });
+    const stage = t.h.overlay.querySelector(".stage") as HTMLElement & { __sdId?: string };
+    t.beat([show("backdrop", "dusk", ["/src/dusk.svg"])], 62);
+    await until(() => t.rasters.length === 1, "the beat's raster");
+    let answered = false;
+    const answer = t.h.ui.onReceiveRequest(createIn(stage.__sdId, "asked-later", "request-1") as never).then(() => {
+      answered = true;
+    });
+    await flushMicrotasks(20);
+    expect(answered).toBe(false);
+    expect(t.events).toEqual([]);
+    expect(t.reports).not.toHaveBeenCalled();
+    draw(t.rasters[0]!);
+    await answer;
+    expect(t.events).toContain("applied");
+    expect(t.h.overlay.querySelector(".asked-later")).not.toBeNull();
+    expect(undrawn(t, "backdrop")).toBe(false);
+    expect(t.reports).not.toHaveBeenCalled();
+  });
+
+  test("a batch that arrives while a beat's new element is veiled until its picture draws keeps the veil and the drawing", async () => {
+    const t = await setup({ holdRasters: true, placeholders: true });
+    const stage = t.h.overlay.querySelector(".stage") as HTMLElement & { __sdId?: string };
+    const settled = vi.spyOn(MeasureFrame.prototype, "settled").mockReturnValue(false);
+    try {
+      t.beat([show("plaque", "emblem", ["/src/emblem.svg"])], 64, [
+        { method: "ui/create", params: { parent: stage.__sdId, element: "veiled-plaque", type: "div", name: "plaque", breakpoints: {} } },
+        { method: "ui/create", params: { parent: "veiled-plaque", element: "veiled-plaque-image", type: "div", name: "image", breakpoints: {} } },
+      ]);
+      await until(() => t.events.includes("applied") && t.rasters.length === 1, "the unmeasured beat and its raster");
+    } finally {
+      settled.mockRestore();
+    }
+    const plaque = t.h.overlay.querySelector(".plaque") as HTMLElement;
+    expect(plaque.style.getPropertyValue("visibility")).toBe("hidden");
+    batch(t, "made-after-veil");
+    await flushMicrotasks(20);
+    expect(t.h.overlay.querySelector(".made-after-veil")).toBeNull();
+    expect(plaque.style.getPropertyValue("visibility")).toBe("hidden");
+    expect(undrawn(t, "plaque")).toBe(false);
+    expect(t.reports).not.toHaveBeenCalled();
+    draw(t.rasters[0]!);
+    await until(() => !!t.h.overlay.querySelector(".made-after-veil"), "the batch after the veil lifts");
+    expect(plaque.style.getPropertyValue("visibility")).toBe("");
+    expect(t.shadowOf("plaque")!.querySelector("canvas")).not.toBeNull();
+    expect(undrawn(t, "plaque")).toBe(false);
+    expect(t.reports).not.toHaveBeenCalled();
+  });
+
+  test("a skip that arrives while a cutscene request waits behind the drawing beat answers the request and never shows the cutscene", async () => {
+    const t = await setup({ holdRasters: true, placeholders: true });
+    t.beat([show("backdrop", "dusk", ["/src/dusk.svg"])], 66);
+    await until(() => t.rasters.length === 1, "the beat's raster");
+    let answered = false;
+    void t.h.ui.onReceiveRequest({ jsonrpc: "2.0", id: "cutscene-1", method: "ui/play-cutscene", params: { src: "/src/intro.webm" } } as never).then(() => {
+      answered = true;
+    });
+    await flushMicrotasks(20);
+    expect(answered).toBe(false);
+    t.h.ui.onReceiveNotification({ jsonrpc: "2.0", method: "ui/skip-cutscene", params: {} } as never);
+    draw(t.rasters[0]!);
+    await until(() => t.events.includes("applied") && answered, "the beat and the skipped cutscene's answer");
+    await flushMicrotasks(20);
+    expect(t.h.overlay.querySelector(".cutscene")).toBeNull();
+    expect(undrawn(t, "backdrop")).toBe(false);
+  });
+
+  test("a newer display that arrives while a preview cutscene request waits behind the drawing beat answers the request and never shows the stale cutscene", async () => {
+    const t = await setup({ holdRasters: true, placeholders: true });
+    t.beat([show("backdrop", "dusk", ["/src/dusk.svg"])], 68);
+    await until(() => t.rasters.length === 1, "the beat's raster");
+    let answered = false;
+    void t.h.ui
+      .onReceiveRequest({ jsonrpc: "2.0", id: "cutscene-2", method: "ui/play-cutscene", params: { src: "/src/intro.webm", preview: true }, epoch: 5 } as never)
+      .then(() => {
+        answered = true;
+      });
+    await flushMicrotasks(20);
+    expect(answered).toBe(false);
+    t.h.ui.onReceiveNotification({ jsonrpc: "2.0", method: "game/executed", params: {}, epoch: 6 } as never);
+    draw(t.rasters[0]!);
+    await until(() => t.events.includes("applied") && answered, "the beat and the stale cutscene's answer");
+    await flushMicrotasks(20);
+    expect(t.h.overlay.querySelector(".cutscene")).toBeNull();
+    expect(undrawn(t, "backdrop")).toBe(false);
+  });
+});

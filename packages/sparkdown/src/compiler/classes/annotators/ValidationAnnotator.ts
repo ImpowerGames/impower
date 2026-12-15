@@ -22,7 +22,9 @@ import {
 import { isKnownSelectorState, selectorStateArguments } from "../../constants/selectorStates";
 import type { SparkdownNodeName } from "../../types/SparkdownNodeName";
 import type { SparkdownSyntaxNodeRef } from "../../types/SparkdownSyntaxNodeRef";
+import { eachNodeTouching } from "../../utils/eachNodeTouching";
 import { formatList } from "../../utils/formatList";
+import { MALFORMED_NUMBER, UNSUPPORTED_INTEGER } from "../../utils/numberLiteralMessages";
 import { cutIslands, isStoryCondition } from "../../utils/storyIslands";
 import {
   isLineContinuation,
@@ -41,6 +43,11 @@ import {
   VARIABLE_DEFINITION_CONTENT_NAMES,
 } from "../../utils/variableDefinitionNames";
 import { SparkdownAnnotation } from "../SparkdownAnnotation";
+import { TreeNodeView } from "../TreeNodeView";
+import { DiagnosticSeverity, type DiagnosticTag, type MarkupContent } from "../../types/SparkDiagnostic";
+import type { LocalSyntaxRule, Outcome, ScriptFacts } from "../../validators/contracts";
+import { LOCAL_SYNTAX_RULES } from "../../validators/registry";
+import { NO_NAMES, type NameSet } from "../../utils/scriptFacts";
 import { SparkdownAnnotator } from "../SparkdownAnnotator";
 import {
   blockIsClosed,
@@ -151,9 +158,6 @@ const BACKTICK_INTERPOLATION_ENDS = nodeNameSet([
   "LuauBacktickStringInterpolation_end",
   "LuauBacktickFunctionCallShorthand_end",
 ]);
-const MALFORMED_NUMBER = "Malformed number";
-const UNSUPPORTED_INTEGER =
-  "Luau 64-bit integer literals are not supported in Sparkdown";
 const UNFINISHED_COMMENT =
   "Expected identifier when parsing expression, got unfinished comment";
 const STRAY_OPTIONAL = "Expected type, got '?'";
@@ -495,6 +499,7 @@ const PURE_LUAU_BODY_CONTENT = nodeNameSet([
 ]);
 
 const ALTERNATOR_CONTENT = nodeNameSet(["LuauAlternatorArms_content"]);
+const MEMBER_FUNCTIONS = nodeNameSet(["LuauMethodDefinition", "LuauFunctionDefinition"]);
 const MEMBER_CONTENT = nodeNameSet(["LuauDefine_content", "LuauDefineBody_content", "LuauSparkleHandlerClosure_content"]);
 
 function armNodeOf(node: SyntaxNode | null): SyntaxNode | null {
@@ -526,31 +531,131 @@ function outermostStatementOf(statement: SyntaxNode): SyntaxNode {
   return top;
 }
 
+export interface RuleDiagnostic {
+  severity: DiagnosticSeverity;
+  message: string | MarkupContent;
+  data?: unknown;
+  tags?: DiagnosticTag[];
+  supersedes?: readonly string[];
+  suppressedBy?: readonly string[];
+}
+
 export interface Diagnostic {
   code?: string;
   message?: string;
   severity?: "info" | "warning" | "error";
+  rule?: RuleDiagnostic;
 }
 
+export interface ValidationAnnotatorConfig {
+  rules?: readonly LocalSyntaxRule[];
+  builtinNames?: NameSet;
+  builtinTypes?: NameSet;
+}
+
+const ruleIndexes = new WeakMap<readonly LocalSyntaxRule[], ReadonlyMap<string, readonly LocalSyntaxRule[]>>();
+
+const ruleIndexOf = (rules: readonly LocalSyntaxRule[]): ReadonlyMap<string, readonly LocalSyntaxRule[]> => {
+  let index = ruleIndexes.get(rules);
+  if (!index) {
+    const built = new Map<string, LocalSyntaxRule[]>();
+    for (const rule of rules) {
+      for (const name of rule.nodes) {
+        let list = built.get(name);
+        if (!list) {
+          list = [];
+          built.set(name, list);
+        }
+        list.push(rule);
+      }
+    }
+    index = built;
+    ruleIndexes.set(rules, index);
+  }
+  return index;
+};
+
+const MARK_SEVERITY: Readonly<Record<number, Diagnostic["severity"]>> = {
+  [DiagnosticSeverity.Error]: "error",
+  [DiagnosticSeverity.Warning]: "warning",
+  [DiagnosticSeverity.Information]: "info",
+  [DiagnosticSeverity.Hint]: "info",
+};
+
+export const ruleMark = (outcome: Extract<Outcome, { kind: "diagnostic" }>): Diagnostic => ({
+  code: outcome.code,
+  message: typeof outcome.message === "string" ? outcome.message : outcome.message.value,
+  severity: MARK_SEVERITY[outcome.severity] ?? "warning",
+  rule: {
+    severity: outcome.severity,
+    message: typeof outcome.message === "string" ? outcome.message : { ...outcome.message },
+    ...(outcome.data !== undefined ? { data: outcome.data } : {}),
+    ...(outcome.tags ? { tags: [...outcome.tags] } : {}),
+    ...(outcome.supersedes ? { supersedes: outcome.supersedes } : {}),
+    ...(outcome.suppressedBy ? { suppressedBy: outcome.suppressedBy } : {}),
+  },
+});
+
 export class ValidationAnnotator extends SparkdownAnnotator<
-  SparkdownAnnotation<Diagnostic>
+  SparkdownAnnotation<Diagnostic>,
+  ValidationAnnotatorConfig
 > {
   private diagnosticDocument?: { text: Text; source: string };
-  private cutIslandsCache?: { tree: Tree; islands: readonly { from: number; to: number }[] };
-  private hasUnreadCache?: { tree: Tree; value: boolean };
+  private walked = { from: 0, to: 0 };
+  private walkedCutIslands?: readonly { from: number; to: number }[];
+  private walkedUnreadTokens?: boolean;
   private unreadReadings = new Map<string, ReadonlySet<string>>();
   private loweredReadings = new Map<string, readonly { message: string; from: number; to: number }[]>();
 
 
+  private facts?: ScriptFacts;
+
+  private plainKeyTo = -1;
+
   override update(tree: Tree, text: Text, uri?: string): void {
     if (text !== this.text) this.diagnosticDocument = undefined;
-    if (tree !== this.tree) {
-      this.cutIslandsCache = undefined;
-      this.hasUnreadCache = undefined;
-    }
     this.unreadReadings.clear();
     this.loweredReadings.clear();
     super.update(tree, text, uri);
+  }
+
+  override begin(iterateFrom: number, iterateTo: number): void {
+    super.begin(iterateFrom, iterateTo);
+    this.plainKeyTo = -1;
+    this.walked = { from: iterateFrom, to: iterateTo };
+    this.walkedCutIslands = undefined;
+    this.walkedUnreadTokens = undefined;
+    const uri = this.uri ?? "";
+    const builtinNames = this.config?.builtinNames ?? NO_NAMES;
+    const builtinTypes = this.config?.builtinTypes ?? NO_NAMES;
+    if (this.facts?.uri !== uri || this.facts.builtinNames !== builtinNames || this.facts.builtinTypes !== builtinTypes) {
+      this.facts = { uri, builtinNames, builtinTypes };
+    }
+  }
+
+  protected applyRules(annotations: Range<SparkdownAnnotation<Diagnostic>>[], nodeRef: SparkdownSyntaxNodeRef): void {
+    const rules = ruleIndexOf(this.config?.rules ?? LOCAL_SYNTAX_RULES).get(nodeRef.name);
+    if (!rules) return;
+    const node = nodeRef.node;
+    let statement: SyntaxNode = node;
+    let depth = 0;
+    while (statement.parent?.parent) {
+      statement = statement.parent;
+      depth += 1;
+    }
+    if (!statement.parent) return;
+    const view = TreeNodeView.within(node, statement, depth, (from, to) => this.read(from, to));
+    const facts = this.facts!;
+    for (const rule of rules) {
+      for (const outcome of rule.check(view, facts)) {
+        if (outcome.kind !== "diagnostic") {
+          throw new Error(`Rule ${rule.name} returned a ${outcome.kind} outcome; a rule reports diagnostics only`);
+        }
+        annotations.push(
+          SparkdownAnnotation.mark<Diagnostic>(ruleMark(outcome)).range(statement.from + outcome.from, statement.from + outcome.to),
+        );
+      }
+    }
   }
 
   private elementBeforeOnLine(name: SyntaxNode): SyntaxNode | null {
@@ -575,19 +680,28 @@ export class ValidationAnnotator extends SparkdownAnnotator<
   private inCutIsland(at: number): boolean {
     const tree = this.tree;
     if (!tree) return false;
-    if (this.cutIslandsCache?.tree !== tree) {
-      this.cutIslandsCache = { tree, islands: cutIslands(tree, this.statementDocumentText()) };
-    }
-    return this.cutIslandsCache.islands.some((r) => r.from <= at && at < r.to);
+    this.walkedCutIslands ??= cutIslands(tree, this.statementDocumentText(), this.walked.from, this.walked.to);
+    return this.walkedCutIslands.some((island) => island.from <= at && at < island.to);
   }
 
-  private hasUnreadTokens(): boolean {
-    const tree = this.tree;
-    if (!tree) return false;
-    if (this.hasUnreadCache?.tree !== tree) {
-      this.hasUnreadCache = { tree, value: containsUnreadToken(tree.topNode) };
-    }
-    return this.hasUnreadCache.value;
+  private walksUnreadTokens(): boolean {
+    this.walkedUnreadTokens ??= this.bodiesWalkedHoldUnreadToken();
+    return this.walkedUnreadTokens;
+  }
+
+  private bodiesWalkedHoldUnreadToken(): boolean {
+    if (!this.tree) return false;
+    let found = false;
+    eachNodeTouching(this.tree, this.walked.from, this.walked.to, (nodeRef) => {
+      found ||= UNREAD_TOKENS.has(nodeRef.name);
+      if (found) return false;
+      const handler = nodeRef.name === "LuauSparkleHandlerClosure_content";
+      if (!handler && MEMBER_CONTENT.has(nodeRef.name)) return true;
+      if (!handler && !PURE_LUAU_BODY_CONTENT.has(nodeRef.name) && !MEMBER_FUNCTIONS.has(nodeRef.name)) return true;
+      found = containsUnreadToken(handler ? nodeRef.node : outermostStatementOf(nodeRef.node));
+      return false;
+    });
+    return found;
   }
 
   private loweredReadingReports(message: string, from: number, to: number): boolean {
@@ -631,7 +745,7 @@ export class ValidationAnnotator extends SparkdownAnnotator<
     const statement = bodyStatementOf(node);
     if (!statement) return false;
     const top = outermostStatementOf(statement);
-    if (isDefineMemberContent(top.parent) && top.name !== "LuauMethodDefinition" && top.name !== "LuauFunctionDefinition") {
+    if (isDefineMemberContent(top.parent) && !MEMBER_FUNCTIONS.has(top.name)) {
       return UNREAD_TOKENS.has(statement.name);
     }
     const reading = top.parent?.name === "LuauSparkleHandlerClosure_content" ? top.parent : top;
@@ -1298,17 +1412,11 @@ export class ValidationAnnotator extends SparkdownAnnotator<
     );
   }
 
-  private plainKeyTo = -1;
-
-  override begin(iterateFrom: number, iterateTo: number): void {
-    super.begin(iterateFrom, iterateTo);
-    this.plainKeyTo = -1;
-  }
-
   override enter(
     annotations: Range<SparkdownAnnotation<Diagnostic>>[],
     nodeRef: SparkdownSyntaxNodeRef,
   ): Range<SparkdownAnnotation<Diagnostic>>[] {
+    this.applyRules(annotations, nodeRef);
     if (nodeRef.from < this.plainKeyTo) {
       return annotations;
     }
@@ -1333,7 +1441,7 @@ export class ValidationAnnotator extends SparkdownAnnotator<
       return annotations;
     }
     this.validateLineEndOperator(annotations, nodeRef);
-    if (nodeRef.name.startsWith("Luau") && this.hasUnreadTokens() && this.ownedByUnreadReading(nodeRef.node)) {
+    if (nodeRef.name.startsWith("Luau") && this.walksUnreadTokens() && this.ownedByUnreadReading(nodeRef.node)) {
       return annotations;
     }
     if (this.validateLuauLiteral(annotations, nodeRef)) {

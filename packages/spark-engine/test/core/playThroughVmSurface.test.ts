@@ -1,3 +1,4 @@
+import { plainText } from "@impower/sparkdown/src/display/displayRuns";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -180,7 +181,7 @@ describe("a game played through the story VM's surface", () => {
     } as never);
     game.jumpTo(TOP_LEVEL_START, true);
     const run = game.vm.run();
-    expect(run.stop.kind === "beat" ? run.stop.beat.text.trim() : run.stop.kind).toBe(
+    expect(run.stop.kind === "beat" ? plainText(run.stop.beat.runs).trim() : run.stop.kind).toBe(
       "At the start 42.",
     );
   });
@@ -202,7 +203,7 @@ describe("a game played through the story VM's surface", () => {
     } as never);
     game.jumpTo(TOP_LEVEL_START, withStartingValues);
     const run = game.vm.run();
-    expect(run.stop.kind === "beat" ? run.stop.beat.text.trim() : run.stop.kind).toBe("Turn 0.");
+    expect(run.stop.kind === "beat" ? plainText(run.stop.beat.runs).trim() : run.stop.kind).toBe("Turn 0.");
   });
 
   test("plays through a library call that runs 40,000 callbacks while a breakpoint is set, and stops at the breakpoint", () => {

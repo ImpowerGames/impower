@@ -4502,7 +4502,7 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
             "name": "instance",
             "parent": "e-22",
             "style": {
-              "mask_image": "",
+              "mask_image": "linear-gradient(transparent, transparent)",
             },
             "type": "span",
           },

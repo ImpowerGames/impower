@@ -2,7 +2,6 @@ import type { StoredCheckpoint } from "@impower/spark-engine/src/game/core/class
 
 export interface StandingDisplay {
   game: unknown;
-  speculative: boolean;
 }
 
 export function workerBeatOnly(
@@ -10,7 +9,6 @@ export function workerBeatOnly(
   display: {
     game: unknown;
     fresh: boolean;
-    speculative: boolean;
     checkpoint: string | StoredCheckpoint | undefined;
   },
 ): true | string {
@@ -19,9 +17,6 @@ export function workerBeatOnly(
   }
   if (!standing || standing.game !== display.game) {
     return "unshown";
-  }
-  if (standing.speculative !== display.speculative) {
-    return "swap";
   }
   if (!display.checkpoint) {
     return "checkpoint";

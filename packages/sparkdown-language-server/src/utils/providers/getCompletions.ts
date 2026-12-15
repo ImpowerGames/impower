@@ -62,6 +62,7 @@ import {
 } from "@impower/sparkdown/src/compiler/utils/defineParts";
 import { inPlainDefineKey } from "@impower/sparkdown/src/compiler/utils/selectorRefusal";
 import { type ConfigDefineCursor, configCursorAt, textAfterCursor, wordAfterCursor } from "./configCursor";
+import { addDefineVariableCompletions } from "./defineVariableHelp";
 import {
   type ConfigDefineFieldAt,
   configDefineFields,
@@ -93,6 +94,7 @@ import { getParentSectionPath } from "../syntax/getParentSectionPath";
 import { addPropPlace, getAddValueCompletions } from "./addPropHelp";
 import { getFromValueCompletions, layoutWords } from "./fromPropHelp";
 import { getLayoutPropCompletions } from "./clearPropHelp";
+import { getSynthFieldCompletions, insideDefineTable } from "./synthFieldHelp";
 import { customPropertyTypingAt, getCustomPropertyCompletions } from "./customPropertyHelp";
 import {
   getStylePictureNameCompletions,
@@ -2186,10 +2188,17 @@ const completionsAt = (
     if (morphCompletions) {
       if (!defineEntry) return morphCompletions;
       const fieldTable = morphCursor?.container.form === "table";
-      return morphCompletions.map((item) => {
+      const written = morphCompletions.map((item) => {
         const written = defineMorphItem(item, defineEntry, fieldTable);
         return fieldTable ? asTableEntry(written) : written;
       });
+      const morphValue = morphCursor?.value;
+      if (morphValue?.key && !morphValue.quote) {
+        const variables = new Map(written.map((item) => [String(item.label), item]));
+        addDefineVariableCompletions(variables, scripts, document, tree, documentCursorOffset, "morph", morphValue.key);
+        return [...variables.values()];
+      }
+      return written;
     }
   }
 
@@ -2276,6 +2285,18 @@ const completionsAt = (
     }
     for (const item of getStylePictureNameCompletions(program, pictureTyping, (from, to) => document.range(from, to), documentCursorOffset)) {
       completions.set(String(item.label), item);
+    }
+    const pictureValue = pictureCursor?.value;
+    if (pictureCursor && pictureValue?.key && !pictureValue.quote) {
+      addDefineVariableCompletions(completions, scripts, document, tree, documentCursorOffset, pictureCursor.reading.kind, pictureValue.key);
+    }
+    return buildCompletions();
+  }
+
+  const synthFields = getSynthFieldCompletions(tree, documentCursorOffset, read, program, config);
+  if (synthFields) {
+    for (const item of synthFields) {
+      completions.set(item.label, item);
     }
     return buildCompletions();
   }
@@ -2980,6 +3001,23 @@ const completionsAt = (
       leftStack.some((n) => n.name === "LuauDefineKindPrefix") ||
       (getNodeText(leftStack[0]) === "." && prevNode.name === "LuauDefineName"))
   ) {
+    const afterKindDot = getNodeText(leftStack[0]) === "." && prevNode.name === "LuauDefineName";
+    const atName = !afterKindDot && leftStack[0]?.name === "LuauDefineName";
+    const kindText = headerKind ? getNodeText(headerKind) : afterKindDot ? getNodeText(prevNode) : "";
+    if ((afterKindDot || atName) && kindText.trim() === "style") {
+      const typed = atName ? read(leftStack[0]!.from, documentCursorOffset) : "";
+      const ownName = atName ? getNodeText(leftStack[0]).trim() : "";
+      const range = document.range(documentCursorOffset - typed.length, documentCursorOffset);
+      for (const name of definedNamesOfKind(program, "style")) {
+        if (name === ownName || !name.startsWith(typed) || completions.has(name)) continue;
+        completions.set(name, {
+          label: name,
+          textEdit: { range, newText: name },
+          labelDetails: { description: "style" },
+          kind: CompletionItemKind.TypeParameter,
+        });
+      }
+    }
     return buildCompletions();
   }
 
@@ -3174,6 +3212,9 @@ const completionsAt = (
       (!configDefine || bodyCursor) &&
       (/^\s*[A-Za-z_][\w-]*$/.test(entryBefore) || (bodyCursor && /^\s*$/.test(entryBefore)))
     ) {
+      if (!bodyCursor && insideDefineTable(tree, documentCursorOffset)) {
+        return buildCompletions();
+      }
       const blockPath = bodyCursor ? bodyCursor.path : defineBlockPathAt(tree, documentCursorOffset, read);
       addStructPropertyNameCompletions(
         completions,
@@ -3242,6 +3283,9 @@ const completionsAt = (
         document.range(typedFrom, restTo),
         context,
       );
+      if (!quote) {
+        addDefineVariableCompletions(completions, scripts, document, tree, documentCursorOffset, braceDefine.type, key);
+      }
       return buildCompletions();
     }
   }

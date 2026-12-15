@@ -2,10 +2,11 @@ import type { PlacedOutcome } from "../classes/ProjectValidationRunner";
 import type { SparkdownDocument } from "../classes/SparkdownDocument";
 import type { DiagnosticOrigin } from "../types/DiagnosticOrigin";
 import { FAST_TIER_ORIGIN } from "../types/DiagnosticOrigin";
-import type { Position, Range, SparkDiagnostic } from "../types/SparkDiagnostic";
+import type { Range, SparkDiagnostic } from "../types/SparkDiagnostic";
 import type { Outcome } from "../validators/contracts";
-import { reconcileLuauSyntax, type FastTierDiagnostics } from "./fastTierDiagnostics";
+import { heldLuauSyntax, reconcileLuauSyntax, type FastTierDiagnostics } from "./fastTierDiagnostics";
 import { LANGUAGE_NAME } from "./languageName";
+import { rangeCovers, rangesMeet, rangesStartTogether } from "./rangeContains";
 
 export interface LuauSyntaxTier {
   fastTier: ReadonlyMap<string, FastTierDiagnostics>;
@@ -16,13 +17,6 @@ export interface Reconciled {
   diagnostics: { [uri: string]: SparkDiagnostic[] };
   colors: { [uri: string]: Range[] };
 }
-
-const before = (a: Position, b: Position) => a.line < b.line || (a.line === b.line && a.character <= b.character);
-
-const rangesMeet = (a: Range, b: Range): boolean => before(a.start, b.end) && before(b.start, a.end);
-
-const rangeCovers = (outer: Range, inner: Range): boolean =>
-  before(outer.start, inner.start) && before(inner.end, outer.end);
 
 const diagnosticOf = (
   { uri, range, validator, outcome }: PlacedOutcome & { outcome: Extract<Outcome, { kind: "diagnostic" }> },
@@ -59,7 +53,11 @@ export function reconcileDiagnostics(
   for (const [uri, list] of Object.entries(existing)) {
     diagnostics[uri] = [...list];
   }
-  for (const [uri, placed] of byUri) {
+  const uris = new Set([...byUri.keys(), ...[...(luau?.fastTier ?? [])].filter(([, fast]) => fast.relations.size > 0).map(([uri]) => uri)]);
+  for (const uri of uris) {
+    const placed = byUri.get(uri) ?? [];
+    const fast = luau?.fastTier.get(uri);
+    const relations = fast?.relations;
     const suppress = placed.filter((p) => p.outcome.kind === "suppress");
     const raised = placed.filter(
       (p): p is PlacedOutcome & { outcome: Extract<Outcome, { kind: "diagnostic" }> } => p.outcome.kind === "diagnostic",
@@ -69,8 +67,12 @@ export function reconcileDiagnostics(
     const earlier = (diagnostics[uri] ?? []).filter((d) => d.origin === FAST_TIER_ORIGIN || !withdrawn(d.code, d.range));
     const left = raised.filter((q) => !withdrawn(q.outcome.code, q.range));
     const entries = [
-      ...earlier.map((d) => ({ code: d.code, range: d.range, fast: d.origin === FAST_TIER_ORIGIN, yielding: undefined, supersedes: undefined })),
+      ...earlier.map((d) => {
+        const relation = relations?.get(d);
+        return { code: d.code, range: d.range, fast: d.origin === FAST_TIER_ORIGIN, yielding: relation?.suppressedBy, supersedes: relation?.supersedes };
+      }),
       ...left.map((p) => ({ code: p.outcome.code, range: p.range, fast: false, yielding: p.outcome.suppressedBy, supersedes: p.outcome.supersedes })),
+      ...(fast ? heldLuauSyntax(fast) : []).map((d) => ({ code: d.code, range: d.range, fast: true, yielding: undefined, supersedes: undefined })),
     ];
     const superseding = entries.flatMap((entry, i) => (entry.supersedes?.length ? [i] : []));
     const removers = entries.map((entry, i) => {
@@ -84,7 +86,7 @@ export function reconcileDiagnostics(
       }
       if (!entry.fast) {
         for (const j of superseding) {
-          if (j !== i && entries[j]!.supersedes!.includes(code) && rangesMeet(entry.range, entries[j]!.range)) found.add(j);
+          if (j !== i && entries[j]!.supersedes!.includes(code) && rangesStartTogether(entry.range, entries[j]!.range)) found.add(j);
         }
       }
       return found;

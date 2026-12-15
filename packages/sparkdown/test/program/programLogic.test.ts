@@ -46,6 +46,7 @@ import {
   traceSteps,
   type TracedStep,
 } from "./programTrace";
+import { plainText } from "../../src/display/displayRuns";
 
 const chunked = (text: string): ProgramRoot => {
   const { program } = compileScript(text);
@@ -70,7 +71,7 @@ const playVerdicts = (root: ProgramRoot, verdicts: readonly Verdict[], site: num
     if (run.stop.kind !== "beat") {
       return { lines, cursors, executed };
     }
-    lines.push(run.stop.beat.text.trim());
+    lines.push(plainText(run.stop.beat.runs).trim());
     cursors.push(vm.decisionCursors().conditions.find((c) => c.site === site)?.taken);
   }
 };
@@ -344,9 +345,9 @@ describe("the writer", () => {
         'Str "target"',
         'Str "action"',
         'Str "text"',
-        'Str "Small."',
+        'Str "Small." runs',
         "MakeTable 2",
-        "CallStd display/1 flags 5",
+        "CallStd display/1 flags 1",
       ],
     ]);
   });
@@ -1079,7 +1080,7 @@ const SHOWS: Record<keyof typeof SCRIPTS, string[]> = {
   "a while body's local across a break from a nested block": ["After outer."],
   "nested while loops that each shadow a name": ["Seen b1b2a1b1b2a2 and outer."],
   "a loop that continues from inside a nested if": ["Odd 1.", "Odd 3.", "Repeat 1.", "Repeat 3."],
-  "interpolation of every value type": ["Values 5 2.5 3 s true false nil 1 Infinity -0.5 3 1024 ab."],
+  "interpolation of every value type": ["Values 5 2.5 3 s true false nil 1 inf -0.5 3 1024 ab."],
   "operators and coercion": [
     "Math 9 5 14 3.5 1 3 -7 49.",
     "Compare false true false false true true true.",

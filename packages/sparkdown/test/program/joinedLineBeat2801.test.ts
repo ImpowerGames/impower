@@ -91,8 +91,8 @@ describe("a joined line's part after a click is a beat of its own (I-2801)", () 
         .map(({ offset }) => describeInstruction(chunkOf(root), offset, root.table));
     expect(layoutOf(chunkOf(after))).toBe(layoutOf(chunkOf(before)));
     for (const { offset } of new BinaryProgramReader(before).instructions(chunkOf(before))) {
-      const saved = writtenOffset(chunkOf(before), before.table.strings, offset);
-      const loaded = codeOffset(chunkOf(after), after.table.strings, saved);
+      const saved = writtenOffset(chunkOf(before), offset);
+      const loaded = codeOffset(chunkOf(after), saved);
       expect(rest(after, loaded), String(offset)).toEqual(rest(before, offset));
     }
   });

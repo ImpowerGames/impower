@@ -31,7 +31,7 @@
                         {
                           "key": "text",
                           "value": {
-                            "type": "StringExpression",
+                            "type": "RunsExpression",
                             "content": [
                               "apple"
                             ]
@@ -56,7 +56,7 @@
                         {
                           "key": "text",
                           "value": {
-                            "type": "StringExpression",
+                            "type": "RunsExpression",
                             "content": [
                               "banana"
                             ]
@@ -81,7 +81,7 @@
                         {
                           "key": "text",
                           "value": {
-                            "type": "StringExpression",
+                            "type": "RunsExpression",
                             "content": [
                               "cherry"
                             ]

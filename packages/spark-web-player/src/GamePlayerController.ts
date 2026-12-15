@@ -403,6 +403,8 @@ export class GamePlayerController {
 
   protected _loadSaveOpen = false;
 
+  protected _pendingHostRequests = new Set<() => void>();
+
   protected _renderingSaves = false;
 
   protected _savesRenderDue = false;
@@ -767,6 +769,9 @@ export class GamePlayerController {
   dispose(): void {
     this._mounted = false;
     this._disposed = true;
+    for (const cancel of [...this._pendingHostRequests]) {
+      cancel();
+    }
     this.setPreviewOutputApp(undefined);
     this.setPreviewOutputIntent({ kind: "hidden" });
     this._inspectors.clear();
@@ -2148,15 +2153,22 @@ export class GamePlayerController {
     evaluation: CompletionEvaluation,
     result: Omit<ShownCompletion, "evaluation">,
   ) {
+    const show = (publish: boolean) => {
+      this._completionShown = { evaluation, ...result };
+      this.setCompletionStatus("showing", publish);
+    };
     const drawn = await this.updatePreview(
       result.program,
       evaluation.params.textDocument.uri,
       evaluation.params.selectedRange?.start.line ?? 0,
-      { speculative: true, current: () => this.isWantedCompletion(evaluation) },
+      {
+        speculative: true,
+        current: () => this.isWantedCompletion(evaluation),
+        onAccepted: () => show(false),
+      },
     );
     if (drawn) {
-      this._completionShown = { evaluation, ...result };
-      this.setCompletionStatus("showing");
+      show(true);
     }
     return drawn;
   }
@@ -2280,11 +2292,13 @@ export class GamePlayerController {
     this.setCompletionStatus(null);
   }
 
-  setCompletionStatus(status: CompletionPreviewStatus | null) {
+  setCompletionStatus(status: CompletionPreviewStatus | null, publish = true) {
     if (status !== this._completionStatus) {
       this._completionStatus = status;
       this.showCompletionStatus(status);
-      this.publishGameState();
+      if (publish) {
+        this.publishGameState();
+      }
     }
   }
 
@@ -2926,11 +2940,21 @@ export class GamePlayerController {
     params: P,
     timeoutMs = GamePlayerController.PIN_SAVE_TIMEOUT_MS,
   ): Promise<R> {
+    if (this._disposed) {
+      return Promise.reject(
+        new Error(`Cancelled ${type.method}: controller disposed.`),
+      );
+    }
     const request = type.request(params);
     return new Promise<R>((resolve, reject) => {
       const done = () => {
+        this._pendingHostRequests.delete(cancel);
         clearTimeout(timer);
         window.removeEventListener(MessageProtocol.event, onProtocol);
+      };
+      const cancel = () => {
+        done();
+        reject(new Error(`Cancelled ${type.method}: controller disposed.`));
       };
       const onProtocol = (e: Event) => {
         const message = e instanceof CustomEvent ? e.detail : undefined;
@@ -2948,6 +2972,7 @@ export class GamePlayerController {
         done();
         reject(new Error(`The host did not answer ${type.method}.`));
       }, timeoutMs);
+      this._pendingHostRequests.add(cancel);
       window.addEventListener(MessageProtocol.event, onProtocol);
       sendProtocolMessage(request, this.host);
     });
@@ -4222,6 +4247,7 @@ export class GamePlayerController {
       current?: () => boolean;
       playId?: number;
       landing?: { pending: boolean; id: number };
+      onAccepted?: () => void;
     },
   ): Promise<boolean> => {
     const link = workspace?.gameLink;
@@ -4382,6 +4408,7 @@ export class GamePlayerController {
         else this.updateStoppedPreviewOutput();
       }
       this._displayedBeatDescription = result.shownBeatDescription ?? null;
+      options?.onAccepted?.();
       this.publishGameState();
     }
     if (!accepted && replay != null) ui?.cancelPreviewReplay(replay);

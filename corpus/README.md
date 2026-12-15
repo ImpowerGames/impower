@@ -210,8 +210,8 @@ A save is compared by what it loads and never by its text: a case writes a save,
 
 | Shape | Fields |
 | --- | --- |
-| beat | `text`, `styledText`, `tags` (a list of strings) and `display` (a list of values, one for each display table) |
-| choice | `index`, `address` (a position), `text`, `styledText` and `tags` |
+| beat | `runs` (a list of values, the beat's `DisplayRun`s), `tags` (a list of strings) and `display` (a list of values, one for each display table) |
+| choice | `index`, `address` (a position), `runs` and `tags` |
 | menu | `site` (a position), `caption` (a beat or `null`) and `choices` (a list of choices) |
 | standing | `status`, `untouched`, `at`, `previous` and `restsAfter` (each a position or `null`), and `callDepth` |
 | diagnostic | `severity`, `message` and `address` (a position or `null`) |
@@ -262,7 +262,7 @@ Two records match when they hold the same fields and every field's value matches
 
 Where two records differ, the runner names the first difference, which the comparison finds by walking the two records together, depth first. At a map it visits every key either side holds, in the order of the keys' names in UTF-16 code units, so a key only the VM's record holds can be the first difference. At a list it visits the indexes of the longer list in order, so a missing entry is named at its index. The order the file writes its keys in changes nothing. A `$number` object is one value, so a difference that involves one is named at the field that holds it. A field is named by its path from the record, built from the keys as the file writes them, so a value map's key `$x`, written `$$x`, is named `$$x`. A key that is an ASCII identifier (an ASCII letter, `_` or `$`, then ASCII letters, digits, `_` or `$`) follows a `.`, or begins the path; any other key is written in brackets as a JSON string; and a list index is written in brackets. So `stop.choices[0].text` and `value["a.b"]` name two fields that no other path names. An exemption matches when the first difference is at its step and field, whatever differs after it.
 
-A case marked `"tolerance": "one-ulp"` compares the story's own numbers more loosely, for results of functions such as `math.sin`, `math.exp` and `math.pow`, which two correct VMs can round differently in the last place. The story's own numbers are those in the fields named `text`, `styledText`, `display`, `values` and `value`, and in everything inside them. Every other field, a position, a count, an index or a diagnostic's message among them, is compared exactly.
+A case marked `"tolerance": "one-ulp"` compares the story's own numbers more loosely, for results of functions such as `math.sin`, `math.exp` and `math.pow`, which two correct VMs can round differently in the last place. The story's own numbers are those in the fields named `runs`, `display`, `values` and `value`, and in everything inside them. Every other field, a position, a count, an index or a diagnostic's message among them, is compared exactly.
 
 - Two numbers match when they are equal or are neighbouring doubles, with no double between them. Zero matches negative zero. An infinity and `nan` match only themselves.
 - Two strings match when they are equal apart from their numerals. A numeral is an optional minus sign, digits with an optional decimal point (or a decimal point and digits), and an optional exponent of `e` or `E`, an optional sign and digits. The strings must hold the same number of numerals with the same text between them, and each pair of numerals must be the same text, or must read as finite doubles that are neighbours, one apart in the order of doubles in which negative zero and zero are the same place. A numeral too large for a double, such as `1e999`, therefore matches only itself; `1` does not match `1.0` or `01`; and `-0` does not match `0`.
@@ -356,10 +356,10 @@ What the TypeScript tools do not prove:
 
 ## The TypeScript runner
 
-`packages/sparkdown/test/corpus/corpusRunner.test.ts` replays every case, an exempted one as [Exemptions](#exemptions) says. It compiles the case's project, packs the program, loads it back from its bytes and runs the steps on the adapter over the current VM, so every case also proves the packed form:
+The replay files `packages/sparkdown/test/corpus/corpusReplay01.test.ts` to `corpusReplay16.test.ts` replay every case, an exempted one as [Exemptions](#exemptions) says. Each file replays the areas of one shard: `replayShards.ts` deals the areas, largest first, to the shard with the fewest cases so far, so a new area joins a shard without editing a list. A case is compiled from its project, its program packed and loaded back from its bytes, and its steps run on the adapter over the current VM, so every case also proves the packed form. `corpusRunner.test.ts` replays no case: it checks that every exemption names a case, that each shard has its file and that every area belongs to exactly one shard, and it tests the exemption failure modes. Run the checks and one shard locally; `run` takes at most eight files, and the Test Suite workflow replays every shard on the pushed head:
 
 ```sh
-node scripts/test-suite.mjs run packages/sparkdown test/corpus/corpusRunner.test.ts
+node scripts/test-suite.mjs run packages/sparkdown test/corpus/corpusRunner.test.ts test/corpus/corpusReplay01.test.ts
 ```
 
 `packages/sparkdown/test/corpus/corpusBuild.test.ts` replays the same cases as a runner with no compiler would. It reads each case's steps and expected records from the case folder, and its programs, updates and positions from the files the pack step writes into a build folder and from nothing else. It checks that each positions file holds exactly the addresses of the program it belongs to. It also runs the pack step's command itself on a scratch repository, from a directory outside it, and replays a case from what it wrote.

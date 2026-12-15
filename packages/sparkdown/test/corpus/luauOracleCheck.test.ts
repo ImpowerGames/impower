@@ -2,7 +2,6 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { scanned } from "../../src/display/displayStyle";
 import { wrapConformanceSource } from "../luau-conformance/conformanceWrapper";
 import { loadOfficialLuauVm, type LuauVm } from "../luau-conformance/officialLuauVm";
 import { listCases, readCase, readExemptions } from "./caseFiles";
@@ -72,19 +71,22 @@ describe("checking a plain-Luau case against the official Luau VM", () => {
     expect(verdict.luau.lines).toEqual(["one", "b\t2\tnil"]);
     expect(verdict.step).toBe(4);
     expect(verdict.difference).toEqual({
-      field: "stop.beat.display[0].text",
-      expected: scanned("b\t2\tnil"),
-      actual: scanned("b 2 nil"),
+      field: "stop.beat.display[0].text[0].text",
+      expected: "b\t2\tnil",
+      actual: "b 2 nil",
     });
     expect(verdict.expected[3]).toMatchObject({
       stop: {
         kind: "beat",
-        beat: { text: "b\t2\tnil\n", styledText: `${scanned("b\t2\tnil")}\n`, display: [{ text: scanned("b\t2\tnil") }] },
+        beat: {
+          runs: [{ kind: "value", text: "b\t2\tnil" }, { kind: "text", text: "\n" }],
+          display: [{ text: [{ kind: "value", text: "b\t2\tnil" }] }],
+        },
       },
     });
     const restated = { ...recorded, expected: verdict.expected };
-    expect(() => replayCase(restated)).toThrow(/differs at step 4 \(run\), field stop\.beat\.display\[0\]\.text/);
-    replayExemptedCase(restated, { case: "snippet", step: 4, field: "stop.beat.display[0].text", reason: "r", ticket: "I-1" });
+    expect(() => replayCase(restated)).toThrow(/differs at step 4 \(run\), field stop\.beat\.display\[0\]\.text\[0\]\.text/);
+    replayExemptedCase(restated, { case: "snippet", step: 4, field: "stop.beat.display[0].text[0].text", reason: "r", ticket: "I-1" });
   });
 
   test("reads a printed line holding a line feed as the one line the VM printed", () => {
@@ -95,7 +97,9 @@ describe("checking a plain-Luau case against the official Luau VM", () => {
     const verdict = checkAgainstLuau(played('print("a\\nb", 1)'), vm);
     expect(verdict).toMatchObject({ kind: "differs", luau: { lines: ["a\nb\t1"] }, vm: { lines: ["a\nb 1"] } });
     if (verdict.kind !== "differs") return;
-    expect(verdict.expected[2]).toMatchObject({ stop: { kind: "beat", beat: { text: "a\nb\t1\n" } } });
+    expect(verdict.expected[2]).toMatchObject({
+      stop: { kind: "beat", beat: { runs: [{ kind: "value", text: "a\nb\t1" }, { kind: "text", text: "\n" }] } },
+    });
   });
 
   test("restates an error message as Luau raises it", () => {
@@ -125,7 +129,11 @@ describe("checking a plain-Luau case against the official Luau VM", () => {
       .map(({ index }) => index);
     const merged = recorded.expected[first!]!;
     if (merged.op !== "run" || merged.stop.kind !== "beat") throw new Error("expected a beat");
-    const beat = { ...merged.stop.beat, text: "a\nb\n", styledText: `${scanned("a\nb")}\n`, display: [{ text: scanned("a\nb") }] };
+    const beat = {
+      ...merged.stop.beat,
+      runs: [{ kind: "value", text: "a\nb" }, { kind: "text", text: "\n" }],
+      display: [{ text: [{ kind: "value", text: "a\nb" }] }],
+    };
     const expected = [...recorded.expected];
     expected[first!] = { ...merged, stop: { kind: "beat", beat } };
     expected.splice(second!, 1);
@@ -198,12 +206,12 @@ describe("recording a plain-Luau case", () => {
     const area = "luau-oracle-check";
     const differing = "a-plain-luau-test-whose-print-differs-from-luau-s";
     const exemption = readExemptions(corpusRoot).get(`${area}/${differing}`);
-    expect(exemption).toMatchObject({ case: differing, field: "stop.beat.display[0].text", ticket: "I-7" });
+    expect(exemption).toMatchObject({ case: differing, field: "stop.beat.display[0].text[0].text", ticket: "I-7" });
     expect(exemption?.reason).toBe(
-      `The TypeScript VM differs from Luau: at step ${exemption?.step}, field stop.beat.display[0].text, Luau gives "x\\t1" and the TypeScript VM gives "x 1".`,
+      `The TypeScript VM differs from Luau: at step ${exemption?.step}, field stop.beat.display[0].text[0].text, Luau gives "x\\t1" and the TypeScript VM gives "x 1".`,
     );
     const written = readCase(corpusRoot, { area, name: differing });
-    expect(JSON.stringify(written.expected)).toContain("x\\t1\\n");
+    expect(JSON.stringify(written.expected)).toContain('"runs":[{"kind":"value","text":"x\\t1"},{"kind":"text","text":"\\n"}]');
     replayExemptedCase(written, exemption!);
     replayCase(readCase(corpusRoot, { area, name: "a-plain-luau-test-that-agrees-with-luau" }));
   });

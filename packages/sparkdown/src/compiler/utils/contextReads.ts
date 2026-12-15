@@ -86,24 +86,91 @@ export const recordContextReads = <T extends Context>(
   return { view, reads };
 };
 
+const ownTable = (context: Context, type: string): Context[string] | undefined =>
+  Object.hasOwn(context, type) ? context[type] : undefined;
+
+const isTable = (table: unknown): table is Record<string, unknown> => !!table && typeof table === "object";
+
+export const holdContextReads = (context: Context, reads: ContextReads): ((other: Context) => boolean) => {
+  const kindIn = (from: Context, type: string) => {
+    const table: unknown = ownTable(from, type);
+    return isTable(table) ? "table" : table;
+  };
+  const rowsIn = (from: Context, type: string): [string, unknown][] => Object.entries(ownTable(from, type) ?? {});
+  const entryIn = (from: Context, type: string, name: string): unknown => {
+    const table: unknown = ownTable(from, type);
+    return isTable(table) && Object.hasOwn(table, name) ? table[name] : undefined;
+  };
+  const listed = reads.listed ? Object.keys(context) : undefined;
+  const kinds = [...reads.types].map((type) => ({ type, kind: kindIn(context, type) }));
+  const tables = [...reads.tables].map((type) => ({ type, rows: rowsIn(context, type) }));
+  const entries = [...reads.entries].flatMap(([type, names]) =>
+    reads.tables.has(type) ? [] : [...names].map((name) => ({ type, name, value: entryIn(context, type, name) })),
+  );
+  const listsAlike = (other: Context) => {
+    if (!listed) return true;
+    const types = Object.keys(other);
+    return types.length === listed.length && listed.every((type, at) => types[at] === type);
+  };
+  return (other) =>
+    listsAlike(other) &&
+    kinds.every(({ type, kind }) => kindIn(other, type) === kind) &&
+    entries.every(({ type, name, value }) => entryIn(other, type, name) === value) &&
+    tables.every(({ type, rows }) => {
+      const now = rowsIn(other, type);
+      return now.length === rows.length && rows.every(([name, value], at) => now[at]![0] === name && now[at]![1] === value);
+    });
+};
+
 const entryHashes = new WeakMap<object, string>();
 let unhashable = 0;
 
+const TAG_KEY = /^\$+(?:undefined|number|bigint|map|set)$/;
+
+const escapeTagKeys = (value: object): object =>
+  Object.fromEntries(Object.entries(value).map(([key, inner]) => [TAG_KEY.test(key) ? `$${key}` : key, inner]));
+
+function tagged(this: unknown, key: string, value: unknown): unknown {
+  const original = (this as Record<string, unknown>)[key];
+  if (original === undefined) return { $undefined: true };
+  if (typeof original === "number" && !Number.isFinite(original)) return { $number: String(original) };
+  if (typeof original === "bigint") return { $bigint: String(original) };
+  if (original instanceof Map) return { $map: [...original] };
+  if (original instanceof Set) return { $set: [...original] };
+  if (typeof original === "function") throw new Error("A function holds no value to compare");
+  if (typeof original === "symbol") throw new Error("A symbol holds no value to compare");
+  if (value !== original) throw new Error("A value with its own JSON form holds no value to compare");
+  if (original !== null && typeof original === "object" && !Array.isArray(original)) {
+    const prototype = Object.getPrototypeOf(original);
+    if (prototype !== Object.prototype && prototype !== null) throw new Error("An instance holds no value to compare");
+    if (Object.keys(original).some((name) => TAG_KEY.test(name))) return escapeTagKeys(original);
+  }
+  return value;
+}
+
 const valueHash = (value: unknown): string => {
   if (value === null || typeof value !== "object") {
-    return typeof value === "function" ? "f" : `v${JSON.stringify(value) ?? "u"}`;
+    if (typeof value === "function") return "f";
+    try {
+      return `v${JSON.stringify(value, tagged)}`;
+    } catch {
+      return `x${(unhashable += 1)}`;
+    }
   }
   const known = entryHashes.get(value);
   if (known !== undefined) return known;
   let hash: string;
   try {
-    hash = `h${hashText(JSON.stringify(value) ?? "u")}`;
+    hash = `h${hashText(JSON.stringify(value, tagged))}`;
   } catch {
     hash = `x${(unhashable += 1)}`;
   }
   entryHashes.set(value, hash);
   return hash;
 };
+
+export const sameContextEntry = (a: unknown, b: unknown): boolean =>
+  a === b || (a !== null && b !== null && typeof a === "object" && typeof b === "object" && valueHash(a) === valueHash(b));
 
 const ownValueHash = (table: unknown, name: string): string =>
   table && typeof table === "object" && Object.hasOwn(table, name)
@@ -118,8 +185,7 @@ export const contextReadsFingerprint = (
   if (reads.listed) {
     parts.push(`L${Object.keys(context).join("\u0001")}`);
   }
-  const tableOf = (type: string) =>
-    Object.hasOwn(context, type) ? context[type] : undefined;
+  const tableOf = (type: string) => ownTable(context, type);
   for (const type of [...reads.types].sort()) {
     const table = tableOf(type);
     parts.push(

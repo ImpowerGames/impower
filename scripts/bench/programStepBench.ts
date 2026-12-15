@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import { performance } from "node:perf_hooks";
 import { SparkdownCompiler } from "../../packages/sparkdown/src/compiler/classes/SparkdownCompiler";
+import { plainText } from "../../packages/sparkdown/src/display/displayRuns";
 import { ProgramStory } from "../../packages/sparkdown/src/program/ProgramStory";
 import type { ProgramRoot } from "../../packages/sparkdown/src/program/ProgramRoot";
 import { codeWords } from "../../packages/sparkdown/src/program/ProgramChunk";
@@ -86,7 +87,7 @@ const QUIET_HOST: Host = {
 
 function surfaceCandidate(root: ProgramRoot) {
   const { vm } = createStoryVm(root, QUIET_HOST, { processEscapes: true, collapseWhitespace: true });
-  const lineOf = (beat: Beat): Line => [beat.text, [...beat.tags], [...beat.display]];
+  const lineOf = (beat: Beat): Line => [plainText(beat.runs), [...beat.tags], [...beat.display]];
   return {
     prepare() {
       vm.reset();

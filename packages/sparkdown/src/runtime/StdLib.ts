@@ -5,8 +5,9 @@ import { StepLimitExceeded, StoryException } from "./StoryException";
 import { drawStoryRandom } from "./StoryRandom";
 import type { VmContext } from "./VmContext";
 import { Void } from "./Void";
-import { scanned, stripStyleCodes } from "../display/displayStyle";
-import { scannedTable } from "./displayTables";
+import { withValueText } from "./displayTables";
+import { RunsValue } from "./RunsValue";
+import { appendRun, type DisplayRun } from "../display/displayRuns";
 import { isStdLibMarker, stdLibMarkerMapName } from "./StdLibMarker";
 import {
   ObjectValue,
@@ -113,8 +114,43 @@ function toUint64(n: number): bigint {
   return BigInt.asUintN(64, BigInt(Math.trunc(n)));
 }
 
-function luauPointerId(context: VmContext, o: object): string {
-  return "0x" + context.printedId(o).toString(16).padStart(8, "0");
+function luauPointerId(context: VmContext, o: object, counted: boolean): string {
+  return "0x" + context.printedId(o, counted).toString(16).padStart(8, "0");
+}
+
+export function luauToString(story: any, v: any, counted = true): string {
+  if (v == null) return "nil";
+  if (v instanceof ObjectValue && v.metatable instanceof ObjectValue) {
+    const handler = (v.metatable.value as Map<string, AbstractValue>)?.get(
+      "__tostring",
+    );
+    if (handler != null && !(handler instanceof NullValue)) {
+      const results = story.CallMetamethod(handler, [v], counted);
+      const first = oneValue(results[0] ?? null);
+      if (first instanceof StringValue) return first.value ?? "";
+      if (first != null && "value" in (first as any)) {
+        const raw = (first as any).value;
+        if (typeof raw === "string") return raw;
+        if (typeof raw === "number") return luauNumberToString(raw);
+      }
+      return story.Error("'__tostring' must return a string");
+    }
+  }
+  const fnText = functionText(v, (ref) => story.FunctionLabel(ref));
+  if (fnText !== null) return fnText;
+  if (typeof v === "object" && "value" in v) {
+    const raw = (v as any).value;
+    if (raw instanceof Map) {
+      return `table: ${luauPointerId(story.context, raw, counted)}`;
+    }
+    if (raw == null) return "nil";
+    if (typeof raw === "boolean") return raw ? "true" : "false";
+    if (typeof raw === "number") return luauNumberToString(raw);
+    return String(raw);
+  }
+  if (typeof v === "boolean") return v ? "true" : "false";
+  if (typeof v === "number") return luauNumberToString(v);
+  return String(v);
 }
 
 export function coerceString(v: any): string | null {
@@ -1143,7 +1179,7 @@ function gsubTableLookup(
       base = idx;
       continue;
     }
-    const results = story.CallLuauFunction(idx, [base, new StringValue(key)]);
+    const results = story.CallMetamethod(idx, [base, new StringValue(key)]);
     return oneValue((results?.[0] as AbstractValue) ?? null);
   }
   return null;
@@ -2104,14 +2140,16 @@ function mergeIntoRootTable(
 function joinDisplayParts(table: Map<string, AbstractValue>): boolean {
   const parts = table.get("parts");
   if (!(parts instanceof ObjectValue) || !parts.value) return false;
-  let text = "";
+  const runs: DisplayRun[] = [];
   const tags = new Map<string, AbstractValue>();
   const ordered = [...parts.value.entries()].sort(
     ([a], [b]) => Number(a) - Number(b),
   );
   for (const [, part] of ordered) {
-    if (part instanceof StringValue) {
-      text += part.value ?? "";
+    if (part instanceof RunsValue) {
+      for (const run of part.runs) appendRun(runs, run);
+    } else if (part instanceof StringValue) {
+      appendRun(runs, { kind: "value", text: part.value ?? "" });
     } else if (part instanceof ObjectValue) {
       const tag = part.value?.get("tag");
       if (tag instanceof StringValue) {
@@ -2119,7 +2157,7 @@ function joinDisplayParts(table: Map<string, AbstractValue>): boolean {
       }
     }
   }
-  table.set("text", new StringValue(text));
+  table.set("text", new RunsValue(runs));
   if (tags.size > 0) {
     table.set("tags", new ObjectValue(tags));
   }
@@ -2312,42 +2350,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
 
   tostring: (story, [v]) => {
     requireStdLibArg(story, v, 1, "tostring");
-    if (v == null) return "nil";
-    if (v instanceof ObjectValue && v.metatable instanceof ObjectValue) {
-      const handler = (v.metatable.value as Map<string, AbstractValue>)?.get(
-        "__tostring",
-      );
-      if (handler != null && !(handler instanceof NullValue)) {
-        const results = story.CallLuauFunction(handler, [v]);
-        const first = oneValue(results[0] ?? null);
-        if (first instanceof StringValue) return first.value ?? "";
-        if (first != null && "value" in (first as any)) {
-          const raw = (first as any).value;
-          if (typeof raw === "string") return raw;
-          if (typeof raw === "number") {
-            return STDLIB_IMPLEMENTATIONS["tostring"]!(story, [first]);
-          }
-        }
-        story.Error("'__tostring' must return a string");
-        return;
-      }
-    }
-    const fnText = functionText(v, (ref) => story.FunctionLabel(ref));
-    if (fnText !== null) return fnText;
-    if (typeof v === "object" && "value" in v) {
-      const map = (v as any).value;
-      if (map instanceof Map) {
-        return `table: ${luauPointerId(story.context, map)}`;
-      }
-      const raw = (v as any).value;
-      if (raw == null) return "nil";
-      if (typeof raw === "boolean") return raw ? "true" : "false";
-      if (typeof raw === "number") return luauNumberToString(raw);
-      return String(raw);
-    }
-    if (typeof v === "boolean") return v ? "true" : "false";
-    if (typeof v === "number") return luauNumberToString(v);
-    return String(v);
+    return luauToString(story, v);
   },
 
   tonumber: (_, args) => {
@@ -2426,12 +2429,12 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
       .map((a) => luauAnyToDisplayString(story, a))
       .join(" ");
     if (story.state.inStringEvaluation) {
-      story.state.PushToOutputStream(new StringValue(stripStyleCodes(text)));
+      story.state.PushToOutputStream(new StringValue(text));
       return;
     }
     const table = new ObjectValue(
       new Map<string, AbstractValue>([
-        ["text", new StringValue(text ? scanned(text) : text)],
+        ["text", new RunsValue(text ? [{ kind: "value", text }] : [])],
       ]),
     );
     story.state.PushToOutputStream(table);
@@ -2480,9 +2483,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
       }
     }
     if (payload) {
-      story.state.PushToOutputStream(
-        story.stdCallStyled ? payload : scannedTable(payload),
-      );
+      story.state.PushToOutputStream(withValueText(payload));
     }
     if (flag("open")) return;
     if (flag("glue")) {
@@ -3267,7 +3268,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
         ha === hb ||
         ((ha as any).value != null && (ha as any).value === (hb as any).value);
       if (!same) return false;
-      const results = story.CallLuauFunction(ha, [a, b]);
+      const results = story.CallMetamethod(ha, [a, b]);
       const top = oneValue(results?.[0] ?? null);
       return (
         top != null &&
@@ -3459,7 +3460,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
       const ltFn =
         mt != null && mt.value instanceof Map ? mt.value.get("__lt") : null;
       if (ltFn != null && !(ltFn instanceof NullValue)) {
-        const results = story.CallLuauFunction(ltFn, [a, b]) as
+        const results = story.CallMetamethod(ltFn, [a, b]) as
           | AbstractValue[]
           | null;
         const top = oneValue(results?.[0] ?? null);
@@ -3857,7 +3858,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
       if (mtMap instanceof Map) {
         const iterFn = mtMap.get("__iter");
         if (iterFn != null && !(iterFn instanceof NullValue)) {
-          let results = (story.CallLuauFunction(iterFn, [f]) ??
+          let results = (story.CallMetamethod(iterFn, [f]) ??
             []) as unknown[];
           if (results.length === 1 && results[0] instanceof MultiValue) {
             results = (results[0] as MultiValue).values;

@@ -1,8 +1,0 @@
-scene start
-  The gate.
-  choose
-    + *Go* now # tag
-      Gone.
-      done
-  end
-end

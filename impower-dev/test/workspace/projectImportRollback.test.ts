@@ -14,7 +14,14 @@ import { SparkdownLanguageServerWorkspace } from "../../../packages/sparkdown-la
 vi.mock("../../src/modules/spark-editor/workspace/Workspace", () => ({ Workspace: {} }));
 vi.mock("@impower/sparkdown/src/worker/sparkdown.worker", () => ({ default: "" }));
 
-afterEach(() => {
+const pendingTimers = new Set<ReturnType<typeof setTimeout>>();
+
+afterEach(async () => {
+  for (const timer of pendingTimers) clearTimeout(timer);
+  pendingTimers.clear();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  for (const timer of pendingTimers) clearTimeout(timer);
+  pendingTimers.clear();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   delete (navigator as { storage?: unknown }).storage;
@@ -67,11 +74,19 @@ async function harness(
     addEventListener(_type: string, listener: (event: { data: unknown }) => void) { this.listeners.push(listener); }
     postMessage(message: unknown, transfer?: Transferable[]) {
       const data = structuredClone(message, { transfer });
-      setTimeout(() => void (globalThis as any).onmessage({ data }), 0);
+      const timer = setTimeout(() => {
+        pendingTimers.delete(timer);
+        void (globalThis as any).onmessage({ data });
+      }, 0);
+      pendingTimers.add(timer);
     }
     deliver(message: unknown) {
       const data = structuredClone(message);
-      setTimeout(() => this.listeners.forEach((listener) => listener({ data })), 0);
+      const timer = setTimeout(() => {
+        pendingTimers.delete(timer);
+        this.listeners.forEach((listener) => listener({ data }));
+      }, 0);
+      pendingTimers.add(timer);
     }
   }
   vi.stubGlobal("Worker", LoopbackWorker);

@@ -2215,7 +2215,7 @@ export default class UIManager extends Manager {
   }
 
   protected holdsDirect(): boolean {
-    return this._applying === 0 && !this._runningDirect && this.swapHeld();
+    return this._applying === 0 && !this._runningDirect && (this.swapHeld() || this.drawingPending());
   }
 
   protected runDirect(direct: DirectOp): void {
@@ -2548,9 +2548,18 @@ export default class UIManager extends Manager {
       this.discardPrepared(span);
       return undefined;
     }
-    (span as HTMLElement & { __sdMorph?: MorphLayer }).__sdMorph?.holdArea();
     contentEl.appendChild(span);
     return span;
+  }
+
+  protected holdPreparedAreas() {
+    for (const byBase of this._prepared.values()) {
+      for (const span of byBase.values()) {
+        if (span.isConnected) {
+          (span as HTMLElement & { __sdMorph?: MorphLayer }).__sdMorph?.holdArea();
+        }
+      }
+    }
   }
 
   protected discardPrepared(span: HTMLElement) {
@@ -2905,6 +2914,7 @@ export default class UIManager extends Manager {
     let moves = false;
     this._applying += 1;
     try {
+      this.holdPreparedAreas();
       moves = this.applyBeatOps(params, ops, plan);
       if (params.swap && this._leaveCut) {
         this._leaveCut = false;
@@ -4024,6 +4034,7 @@ export default class UIManager extends Manager {
       return;
     }
     if (SkipCutsceneMessage.type.isNotification(msg)) {
+      this.skipWaitingCutscenes();
       this.endCutscene();
       return;
     }
@@ -5444,7 +5455,26 @@ export default class UIManager extends Manager {
     overlay?.__sdCutscene?.end(immediate);
   }
 
+  protected skipWaitingCutscenes(supersededBy?: number) {
+    for (let i = this._waitingBeats.length - 1; i >= 0; i -= 1) {
+      const direct = this._waitingBeats[i]!.direct;
+      const msg = direct?.msg as RequestMessage | undefined;
+      if (!direct || !msg || !PlayCutsceneMessage.type.isRequest(msg)) {
+        continue;
+      }
+      const epoch = (direct.msg as StreamMessage).epoch ?? 0;
+      if (supersededBy !== undefined && !(msg.params.preview && epoch < supersededBy)) {
+        continue;
+      }
+      this._waitingBeats.splice(i, 1);
+      direct.settle?.resolve(PlayCutsceneMessage.type.result(null));
+    }
+  }
+
   protected endPreviewCutscene(msg: StreamMessage) {
+    if (typeof msg.epoch === "number") {
+      this.skipWaitingCutscenes(msg.epoch);
+    }
     const overlay = this.app.overlay as OverlayWithCutscene | undefined;
     const shown = overlay?.__sdCutscene?.previewEpoch;
     if (

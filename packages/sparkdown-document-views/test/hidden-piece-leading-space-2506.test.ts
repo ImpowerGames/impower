@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import ScreenplayParser from "../../sparkdown-screenplay/src/classes/ScreenplayParser";
+import { plainText } from "../../sparkdown/src/display/displayRuns";
 
 const rowsOf = (source: string) =>
   new ScreenplayParser()
     .parse(source)
-    .map((token) => ({ tag: token.tag, text: token.text, styled: token.styled }))
+    .map((token) => ({ tag: token.tag, text: token.text, styled: token.styled && plainText(token.styled) }))
     .filter((row) => row.text);
 
 describe("a line that starts with a {...} piece", () => {

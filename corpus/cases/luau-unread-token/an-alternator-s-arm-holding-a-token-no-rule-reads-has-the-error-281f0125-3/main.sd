@@ -1,3 +1,3 @@
 scene start
-  Value {cycle "a" | {!true} | "b" end}.
+  Value {cycle "a" | #{!true} | "b" end}.
 end

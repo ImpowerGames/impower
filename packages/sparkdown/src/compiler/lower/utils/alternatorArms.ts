@@ -20,7 +20,8 @@ import { Text } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Text";
 import { TunnelOnwards } from "../../../inkjs/compiler/Parser/ParsedHierarchy/TunnelOnwards";
 import { Tag as RuntimeTag } from "../../../runtime/Tag";
 import { buildDisplayCall, separateTags } from "./displayCall";
-import { readStyledSource } from "./displaySpans";
+import { appendPiece, readDisplayRuns, type RunPiece } from "./displaySpans";
+import { pieceObjects, RunObject } from "./runObjects";
 import type { SparkdownSyntaxNodeRef } from "../../types/SparkdownSyntaxNodeRef";
 import type { LowerContext } from "../context";
 import { asOneValue, containerValueNodes, lowerExpression, lowerExpressionFromNodes } from "../expression/lowerExpression";
@@ -511,7 +512,7 @@ function armLineAsDisplayCall(
       tagObjects.push(obj);
     } else if (inTag) {
       tagObjects.push(obj);
-    } else if (tail.length === 0 && obj instanceof Text) {
+    } else if (tail.length === 0 && (obj instanceof Text || obj instanceof RunObject)) {
       text.push(obj);
     } else {
       tail.push(obj);
@@ -545,11 +546,12 @@ function lowerArmContent(
   ctx: LowerContext,
   inString = false,
 ): void {
-  let textBuf = "";
+  let textBuf: RunPiece[] = [];
   const flushText = (trim: boolean): void => {
-    const text = trim ? textBuf.trimEnd() : textBuf;
-    if (text.length > 0) out.push(new Text(text));
-    textBuf = "";
+    const last = textBuf.length - 1;
+    if (trim && typeof textBuf[last] === "string") textBuf[last] = textBuf[last].trimEnd();
+    out.push(...pieceObjects(textBuf));
+    textBuf = [];
   };
   const pushTag = (tag: SyntaxNode): void => {
     const tagContent = getDescendent("ArmTagContent", tag);
@@ -574,7 +576,7 @@ function lowerArmContent(
       forwardBlockDiagnostics(block, ctx);
       out.push(...unwrapBlockContent(block));
     } else {
-      textBuf += readStyledSource(child, child.from, child.to, ctx, true);
+      for (const piece of readDisplayRuns(child, child.from, child.to, ctx)) appendPiece(textBuf, piece);
     }
     child = child.nextSibling;
   }

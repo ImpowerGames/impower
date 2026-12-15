@@ -1,3 +1,4 @@
+import { plainText, type DisplayRun } from "@impower/sparkdown/src/display/displayRuns";
 import type { Message } from "@impower/jsonrpc/src/common/types/Message";
 import type { NotificationMessage } from "@impower/jsonrpc/src/common/types/NotificationMessage";
 import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMessage";
@@ -154,7 +155,7 @@ import type { StackFrame } from "../types/StackFrame";
 import type { SystemConfiguration } from "../types/SystemConfiguration";
 import type { Thread } from "../types/Thread";
 import type { Variable,VariablePresentationHint } from "../types/Variable";
-import { buildDefinesContext } from "@impower/sparkdown/src/compiler/utils/buildContextFromStory";
+import { buildDefinesContext, overlayStructs } from "@impower/sparkdown/src/compiler/utils/buildContextFromStory";
 import { lineRanges } from "../utils/executedLineRanges";
 import {
   programAssignmentAddresses,
@@ -167,6 +168,11 @@ import {
   levelZeroHolds,
   validAddressPrefixLength,
 } from "../utils/routeResume";
+import {
+  noteRewrittenChunks,
+  sameRouteToBeat,
+  type RewrittenSince,
+} from "../utils/routeToBeat";
 import { storyPositions, type StoryPositions } from "../utils/storyPositions";
 import { listedSaveValues } from "../utils/listedSaveValues";
 import {
@@ -445,6 +451,7 @@ export class Game<T extends M = {}> {
     targetVisits?: string;
     unrepeatable?: boolean;
     scenes: Set<string>;
+    rewritten: RewrittenSince;
     unmeasured: boolean;
   };
 
@@ -1012,6 +1019,7 @@ export class Game<T extends M = {}> {
       targetVisits: this._routeTargetVisits,
       unrepeatable: this._routeUnrepeatable,
       scenes: new Set(),
+      rewritten: new Map(),
       unmeasured: false,
     };
   }
@@ -1057,20 +1065,6 @@ export class Game<T extends M = {}> {
       : undefined;
   }
 
-  protected static sameRouteToBeat(before: RoutePlan, route: RoutePlan): boolean {
-    const a = before.steps;
-    const b = route.steps;
-    if (before.from !== route.from || a.length !== b.length || b.length === 0) {
-      return false;
-    }
-    for (let i = 0; i < b.length - 1; i += 1) {
-      if (a[i]!.address !== b[i]!.address || a[i]!.decision !== b[i]!.decision) {
-        return false;
-      }
-    }
-    return true;
-  }
-
   protected beatStart(
     address: ProgramAddress,
   ): { uri: string; line: number } | undefined {
@@ -1109,6 +1103,12 @@ export class Game<T extends M = {}> {
     for (const id of chunks.dropped) {
       since.scenes.add(sceneIn(before.chunks, id));
     }
+    const displayed = since.program.chunks;
+    noteRewrittenChunks(
+      since.rewritten,
+      chunks.rewritten,
+      (id) => displayed?.position(id) !== undefined,
+    );
   }
 
   protected settleSceneMap(cursor: ProgramAddress | null | undefined): void {
@@ -1204,9 +1204,31 @@ export class Game<T extends M = {}> {
     if (this._program.components) {
       this._context["component"] = this._program.components;
     }
-    if (this._program.styles) {
-      this._context["style"] = this._program.styles;
+    this._context["style"] = this.styles();
+  }
+
+  protected _declaredStyles?: Record<string, unknown>;
+
+  protected _overlaidStyles?: {
+    compiled: Record<string, unknown> | undefined;
+    declared: Record<string, unknown>;
+    styles: Record<string, unknown>;
+  };
+
+  protected styles(): Record<string, unknown> | undefined {
+    const compiled = this._program.styles;
+    const declared = this._declaredStyles;
+    if (!declared) {
+      this._overlaidStyles = undefined;
+      return compiled;
     }
+    const cached = this._overlaidStyles;
+    if (cached && cached.compiled === compiled && cached.declared === declared) {
+      return cached.styles;
+    }
+    const styles = overlayStructs(compiled, declared);
+    this._overlaidStyles = { compiled, declared, styles };
+    return styles;
   }
 
   protected assignRuntimeDefines() {
@@ -1220,6 +1242,7 @@ export class Game<T extends M = {}> {
     }
     const defines = this._vm.defines();
     if (defines.length === 0) {
+      this._declaredStyles = undefined;
       return;
     }
     const runtime = buildDefinesContext(defines);
@@ -1228,7 +1251,9 @@ export class Game<T extends M = {}> {
         "spark-engine: the runtime story carries no builtin defines — was the program compiled without `seedBuiltinsIntoStory`? Builtin types (colors, synths, typewriters, …) will be missing from the game context.",
       );
     }
-    for (const [type, structs] of Object.entries(runtime)) {
+    const { style, ...others } = runtime;
+    this._declaredStyles = style;
+    for (const [type, structs] of Object.entries(others)) {
       this._context[type] = structs;
     }
     this._definesContextRevision = revision;
@@ -1272,11 +1297,11 @@ export class Game<T extends M = {}> {
   }
 
   protected noteChoiceTaken(
-    menu: readonly Pick<Choice, "text" | "address">[],
+    menu: readonly Pick<Choice, "runs" | "address">[],
     index: number,
   ): void {
     this._runtimeState.recordChoice(
-      menu.map((choice) => choice.text),
+      menu.map((choice) => plainText(choice.runs)),
       index,
     );
     this.module.ui.page.choose(index);
@@ -1693,7 +1718,7 @@ export class Game<T extends M = {}> {
       since.beat.line !== beat.line ||
       !since.route ||
       !route ||
-      !Game.sameRouteToBeat(since.route, route)
+      !sameRouteToBeat(since.route, route, since.rewritten)
     ) {
       return "checkpoint";
     }
@@ -2918,7 +2943,7 @@ export class Game<T extends M = {}> {
         ? this.getDocumentLocation(this._executingLocation)
         : null,
       choices: menu.map((c) =>
-        this.module.interpreter.plainText(c.styledText),
+        this.module.interpreter.plainText(c.runs),
       ),
       chosen: beat.chosen ?? null,
       textRevealed: true,
@@ -3028,6 +3053,27 @@ export class Game<T extends M = {}> {
     for (const entry of saved) {
       const address =
         typeof entry === "string" ? this._vm.placeSavedInstruction(entry) : null;
+      if (address !== null) {
+        out.push(address);
+      }
+    }
+    return out;
+  }
+
+  protected liveExecuted(executed: RecencyEntry[]): RecencyEntry[] {
+    const live = new Set(
+      this._vm.placedInstructions(
+        executed.filter((entry): entry is number => typeof entry === "number"),
+      ),
+    );
+    const out: RecencyEntry[] = [];
+    for (const entry of executed) {
+      const address =
+        typeof entry === "number"
+          ? live.has(entry)
+            ? entry
+            : null
+          : this._vm.placeSavedInstruction(entry);
       if (address !== null) {
         out.push(address);
       }
@@ -3396,7 +3442,7 @@ export class Game<T extends M = {}> {
       this.checkSaveModules(saveData);
       const rt = checkpoint.runtime;
       const runtime = RuntimeState.of({
-        pe: this.placedExecuted(this.durableExecuted(rt.pe)),
+        pe: this.liveExecuted(rt.pe),
         ce: rt.ce,
         cde: rt.cde,
       });
@@ -3432,6 +3478,10 @@ export class Game<T extends M = {}> {
       if (module) {
         module.load(saveData.modules[k]);
       }
+    }
+    const previewing = this._context.system.previewing;
+    if (previewing != null && previewing !== false) {
+      this.module.ui.carryReportedStyleImages();
     }
     this._runtimeState = runtime;
     this._awaiting = this.lastExecutedScriptLocation();
@@ -3508,7 +3558,7 @@ export class Game<T extends M = {}> {
   }
 
   restoreCheckpoint(index: number): boolean {
-    const entry = this._checkpoints.checkpointAt(index);
+    const entry = this._checkpoints.restorePointAt(index);
     if (!entry || index < 0 || !this._vm.canRestore(entry.snapshot)) {
       return false;
     }
@@ -3521,7 +3571,11 @@ export class Game<T extends M = {}> {
     for (const k of this._moduleNames) {
       this._modules[k]?.load(saveData.modules[k]);
     }
-    this._runtimeState = RuntimeState.of(entry.runtime);
+    this._runtimeState = RuntimeState.of({
+      pe: entry.executed,
+      ce: entry.ce,
+      cde: entry.cde,
+    });
     this.restoreSavedStory(saveData);
     return true;
   }
@@ -3892,8 +3946,8 @@ export class Game<T extends M = {}> {
             : undefined;
           this.module.interpreter.queue(
             shown.display,
-            shown.choices.map((choice) => choice.styledText),
-            shown.styledText,
+            shown.choices.map((choice) => choice.runs),
+            shown.runs,
             location,
             this._simulation === "simulating" &&
               this._startAddress != null &&
@@ -3979,7 +4033,7 @@ export class Game<T extends M = {}> {
   protected static shownBy(stop: Stop): {
     display: readonly Value[];
     choices: readonly Choice[];
-    styledText: string;
+    runs: readonly DisplayRun[];
   } | null {
     const beat =
       stop.kind === "beat"
@@ -3991,13 +4045,13 @@ export class Game<T extends M = {}> {
             : null;
     const choices =
       stop.kind === "choices" || stop.kind === "chose" ? stop.choices : [];
-    if (!beat?.text && !beat?.display.length && choices.length === 0) {
+    if (!beat?.runs.length && !beat?.display.length && choices.length === 0) {
       return null;
     }
     return {
       display: beat?.display ?? [],
       choices: stop.kind === "chose" ? [] : choices,
-      styledText: beat?.styledText ?? "",
+      runs: beat?.runs ?? [],
     };
   }
 
@@ -4290,7 +4344,7 @@ export class Game<T extends M = {}> {
       made = {
         checkpoint: beat.checkpoint,
         text: this.module.interpreter
-          .plainText(menu[index]?.styledText ?? "")
+          .plainText(menu[index]?.runs ?? [])
           .trim(),
       };
       if (this._run.behindLatest) {

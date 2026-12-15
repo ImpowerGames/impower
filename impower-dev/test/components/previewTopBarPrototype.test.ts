@@ -212,4 +212,13 @@ describe("the preview top bar against the prototype", () => {
     expect(group.className).not.toContain("grid-cols-[auto_1fr_auto]");
     expect(group.className).not.toContain("@max-[480px]:px-1");
   });
+
+  it("merges an optional class onto the root playback controls group", async () => {
+    host = document.body.appendChild(document.createElement("div"));
+    await act(async () =>
+      render(h(PreviewTopBar, { class: "mt-preview-stage-gap" }), host!),
+    );
+    const group = host.querySelector<HTMLElement>('[aria-label="Playback controls"]')!;
+    expect(group.classList).toContain("mt-preview-stage-gap");
+  });
 });

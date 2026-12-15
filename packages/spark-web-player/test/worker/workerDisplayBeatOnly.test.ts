@@ -2,7 +2,7 @@ import { AddCompilerFileMessage } from "@impower/sparkdown/src/compiler/classes/
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DisplayPreviewMessage } from "../../src/main/workers/messages/DisplayPreviewMessage";
 import { programIdentity } from "../../src/utils/programIdentity";
-import { createPlayerHarness, MAIN_URI, settle } from "./playerHarness";
+import { atRest, createPlayerHarness, MAIN_URI, settle } from "./playerHarness";
 
 const SOURCE = `define BG as image with
   src = "https://example.com/bg.png"
@@ -643,6 +643,81 @@ end
 `;
 const TYPES = lineIn(TYPED, "HERO: Spoken.");
 
+const ALTERNATING = `layout hud {
+  stats {
+    text "HUD"
+  }
+}
+
+
+
+scene start
+  HERO:
+    Beat one.
+
+  The rain falls on beat one.
+
+  [[open hud]]
+  HERO:
+    Beat two.
+
+  [[close hud]]
+  The rain falls on beat two.
+
+  [[open hud]]
+  HERO:
+    Beat three.
+
+  The rain falls on beat three.
+
+  HERO:
+    Beat four.
+
+  The rain falls on beat four.
+
+  HERO: Beat five.
+end
+`;
+
+const PICTURED = `define SEAL as image with
+  src = "https://example.com/seal.png"
+end
+
+define PLAIN as image with
+  src = "https://example.com/plain.png"
+end
+
+layout dialogue {
+  crest {
+    image
+  }
+  emblem {
+    image
+  }
+  character_name {
+    text
+  }
+  dialogue {
+    text
+  }
+}
+
+style emblem {
+  image = PLAIN
+}
+
+scene start
+  [[show crest SEAL]]
+  [[show emblem SEAL]]
+  HERO:
+    Beat one.
+
+  The rain falls.
+
+  HERO: Beat two.
+end
+`;
+
 const badge = (p: { h: { overlay: HTMLElement } }) =>
   (p.h.overlay.querySelector(".badge")?.textContent ?? "").trim();
 
@@ -777,6 +852,18 @@ async function player(text: string, line: number, refuse = false) {
       const { range } = rangeOf(find, after);
       await h.suggest([{ range, text: replace }], line);
     },
+    async accept(find: string, replace: string, then?: { find: string; replace: string }) {
+      const { offset, range } = rangeOf(find);
+      await h.acceptSuggestion([{ range, text: replace }]);
+      current = current.slice(0, offset) + replace + current.slice(offset + find.length);
+      if (then) {
+        const more = rangeOf(then.find);
+        await h.edit([{ range: more.range, text: then.replace }]);
+        current = current.slice(0, more.offset) + then.replace + current.slice(more.offset + then.find.length);
+      }
+      await h.compile();
+      await settle(40);
+    },
     sent() {
       const messages = h.toPage.slice(heard);
       heard = h.toPage.length;
@@ -805,25 +892,6 @@ async function twins<T>(
   const full = await take(true);
   return { a, full };
 }
-
-const paintsNothing = (node: any) =>
-  node.class === "instance" &&
-  node.tag === "span" &&
-  !node.children &&
-  !node.attrs &&
-  (node.style === undefined || node.style === "background-image: none;");
-
-const atRest = (node: any): any => {
-  if (!node || typeof node !== "object") {
-    return node;
-  }
-  if (!node.children) {
-    return node;
-  }
-  const { children, ...rest } = node;
-  const kept = children.filter((child: any) => !paintsNothing(child)).map(atRest);
-  return kept.length > 0 ? { ...rest, children: kept } : rest;
-};
 
 const ops = (sent: any[]): any[] =>
   sent.flatMap((m) =>
@@ -943,16 +1011,101 @@ describe("a beat-only display", () => {
         await p.h.closeSuggestions();
         return { first, next, closed: after(p) };
       });
-      expectFull(a.first, "swap");
+      expectBeatOnly(a.first);
       expectBeatOnly(a.next);
       expect(shows(a.next.frame, showing)).toBe(true);
-      expectFull(a.closed, "swap");
+      expectFull(a.closed, "declarations");
       for (const step of ["first", "next", "closed"] as const) {
         expect(a[step].frame).toEqual(full[step].frame);
       }
     },
     120_000,
   );
+
+  it.each([
+    { change: "a portrait", line: PORTRAIT, find: "HAPPY]]", replace: "SAD]]", showing: "sad.png" },
+    { change: "a line of dialogue", line: SECOND, find: "The second line.", replace: "The accepted line.", showing: "The accepted line." },
+  ])(
+    "shows $change from an accepted suggestion's program over its suggestion, as a full display shows it",
+    async ({ line, find, replace, showing }) => {
+      const { a, full } = await twins(SOURCE, line, async (p) => {
+        await p.suggest(find, replace);
+        const suggested = after(p);
+        await p.accept(find, replace);
+        return { suggested, accepted: after(p) };
+      });
+      expectBeatOnly(a.suggested);
+      expectBeatOnly(a.accepted);
+      expectFull(full.accepted, "refused");
+      expect(shows(a.accepted.frame, showing)).toBe(true);
+      expect(a.accepted.answers).toEqual([expect.objectContaining({ displayed: true, path: "beat" })]);
+      for (const step of ["suggested", "accepted"] as const) {
+        expect(a[step].frame).toEqual(full[step].frame);
+      }
+    },
+    120_000,
+  );
+
+  it.each([
+    { beat: "speech after narration", find: "Beat four." },
+    { beat: "narration after speech", find: "The rain falls on beat four." },
+  ])(
+    "keeps the one layout of $beat, where the route to it opened and closed that layout before",
+    async ({ find }) => {
+      const { a, full } = await twins(ALTERNATING, lineIn(ALTERNATING, find), async (p) => {
+        const layouts = () =>
+          [...p.h.overlay.querySelectorAll("[class^='layout_']")].map((el) => [el.className, el.id]);
+        const start = { ...after(p), layouts: layouts() };
+        await p.edit(find, `Now, ${find}`);
+        const edited = { ...after(p), layouts: layouts() };
+        await p.edit(`Now, ${find}`, `And now, ${find}`);
+        return { start, edited, again: { ...after(p), layouts: layouts() } };
+      });
+      for (const step of [a.edited, a.again]) {
+        expect(step.layouts).toEqual(a.start.layouts);
+        expectBeatOnly(step);
+      }
+      expect(shows(a.start.frame, "HUD")).toBe(true);
+      expect(a.start.frame).toEqual(full.start.frame);
+      expect(a.edited.frame).toEqual(full.edited.frame);
+      expect(a.again.frame).toEqual(full.again.frame);
+      expect(letters(a.again.frame)).toContain(`And now, ${find}`);
+    },
+    120_000,
+  );
+
+  it.each([
+    { change: "narration edited into speech", at: "The rain falls on beat four.", find: "The rain falls", replace: "HERO: The rain falls", from: "Beat four.", mounted: "layout_dialogue" },
+    { change: "speech edited into narration", at: "HERO: Beat five.", find: "HERO: Beat five.", replace: "Beat five.", from: undefined, mounted: "layout_action" },
+  ])(
+    "mounts the layout of $change in place of the other, as a full display does",
+    async ({ at, find, replace, from, mounted }) => {
+      const { a, full } = await twins(ALTERNATING, lineIn(ALTERNATING, at), async (p) => {
+        await p.edit(find, replace, from);
+        const layouts = [...p.h.overlay.querySelector(".textbox_content")!.children];
+        return { ...after(p), layouts: layouts.map((el) => el.className) };
+      });
+      expect(a.path).toEqual({ beatOnly: true });
+      expect(a.seen).toMatchObject({ connects: 0, redisplays: 1 });
+      expect(a.layouts).toEqual([mounted]);
+      expect(a.frame).toEqual(full.frame);
+    },
+    120_000,
+  );
+
+  it("draws the pictures of a layout an edit brings in, and stays beat-only after it", async () => {
+    const { a, full } = await twins(PICTURED, lineIn(PICTURED, "The rain falls."), async (p) => {
+      await p.edit("The rain falls.", "HERO: The rain falls.");
+      const mounted = after(p);
+      await p.edit("HERO: The rain falls.", "HERO: The rain fell.");
+      return { mounted, edited: after(p) };
+    });
+    expect(a.mounted.path).toEqual({ beatOnly: true });
+    expect(JSON.stringify(a.mounted.frame).split('"image":"SEAL"')).toHaveLength(3);
+    expect(a.mounted.frame).toEqual(full.mounted.frame);
+    expectBeatOnly(a.edited);
+    expect(a.edited.frame).toEqual(full.edited.frame);
+  }, 120_000);
 
   it("puts a backdrop the beat no longer shows back to the one before it", async () => {
     const { a, full } = await twins(SOURCE, BACKDROP, async (p) => {
@@ -1122,7 +1275,7 @@ describe("a beat-only display", () => {
     const p = await player(SOURCE, SECOND);
     await p.suggest("The second line.", "The line zero.");
     expect(after(p).answers).toEqual([
-      expect.objectContaining({ displayed: true, path: "full", refused: "swap" }),
+      expect.objectContaining({ displayed: true, path: "beat" }),
     ]);
     let release!: () => void;
     const held = new Promise<void>((resolve) => (release = resolve));
@@ -1293,14 +1446,25 @@ describe("a display that connects in full", () => {
     expect(stopped.seen.redisplays).toBeLessThanOrEqual(shown.length - 1);
   }, 120_000);
 
-  it("(b) connects in full when a suggestion's program replaces the real one, and the reverse", async () => {
-    const p = await player(SOURCE, SECOND);
-    await p.suggest("The second line.", "The suggested line.");
-    expectFull(after(p), "swap");
-    p.watched.reset();
-    await p.h.closeSuggestions();
-    expectFull(after(p), "swap");
-  }, 120_000);
+  it.each([
+    { change: "an earlier line edited", find: "The first line.", replace: "The first line, edited." },
+    { change: "a line inserted before the beat", find: "The first line.", replace: "The first line.\n    An inserted line." },
+  ])(
+    "(c) connects in full when the program committed with an accepted suggestion differs from the suggestion's before the beat: $change",
+    async ({ find, replace }) => {
+      const { a, full } = await twins(SOURCE, SECOND, async (p) => {
+        await p.suggest("The second line.", "The proposed line.");
+        const highlighted = after(p);
+        await p.accept("The second line.", "The proposed line.", { find, replace });
+        return { highlighted, committed: after(p) };
+      });
+      expectBeatOnly(a.highlighted);
+      expectFull(a.committed, "checkpoint");
+      expect(shows(a.committed.frame, "The proposed line.")).toBe(true);
+      expect(a.committed.frame).toEqual(full.committed.frame);
+    },
+    120_000,
+  );
 
   it("(c) connects in full when the checkpoint differs (an earlier line of the scene changed)", async () => {
     const p = await player(SOURCE, SECOND);

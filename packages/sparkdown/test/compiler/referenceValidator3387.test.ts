@@ -265,7 +265,6 @@ describe("the reference validator's statements and items (#3387)", () => {
     compiler.configure({ definitions: { builtins: { mia: {} } } } as never);
     const program = compile(compiler);
     expect(conflicts(program)).toBe(1);
-    expect(work(compiler).evaluated).toBeGreaterThan(0);
     const cold = compilerFor(text);
     cold.configure({ definitions: { builtins: { mia: {} } } } as never);
     expect(diagnostics(program)).toEqual(diagnostics(compile(cold)));

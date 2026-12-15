@@ -33,6 +33,7 @@ import { linePick } from "@impower/sparkdown/src/compiler/utils/linePick";
 import { default_morph } from "../constructors/default_morph";
 import { pageKey } from "../../../core/utils/pageKey";
 import { streamSettings, type StreamRun } from "../../../core/classes/presenters/streamRuns";
+import { isLayeredImage, isPictureFile, isVectorFile } from "../utils/imageFiles";
 import { holdsWords, lineLabelled, streamAt, streamKey, streamTemplate, writesWords } from "../utils/streamTemplate";
 import { ownEntry, ownList } from "../../../core/utils/ownEntry";
 import {
@@ -305,6 +306,7 @@ import {
   type PictureFraming,
   type PictureTravel,
   type WriteImageInstruction,
+  pictureStyleValue,
   WriteImageMessage,
   type WriteImageMessageMap,
   type WriteImageParams,
@@ -325,19 +327,6 @@ function pictureFileName(file: { src: string; uri?: string; name?: string }): st
   } catch {
     return leaf || name;
   }
-}
-
-function isVectorFile(layer: ImageLayer): boolean {
-  const ext = typeof layer.struct?.ext === "string" ? layer.struct.ext.toLowerCase() : "";
-  return ext === "svg" || /^data:image\/svg\+xml/i.test(layer.src) || [layer.uri ?? "", layer.src].some((path) => /\.svg(?:[?#]|$)/i.test(path));
-}
-
-function isPictureFile(layer: ImageLayer): boolean {
-  return layer.struct?.$type === "image" || (layer.struct?.$type === "filtered_image" && !!layer.src);
-}
-
-function isImageFile(layer: ImageLayer): boolean {
-  return layer.struct?.$type === "image" && !isVectorFile(layer);
 }
 
 function marksClear(node: ElementNode): boolean {
@@ -502,6 +491,8 @@ interface LineWait {
   cut?: boolean;
   cutPending?: boolean;
   afterLeave?: (() => void)[];
+  joins?: Promise<void>[];
+  arriving?: boolean;
   settling: Promise<void>;
   settle: () => void;
   resolve: (time: number | null) => void;
@@ -1016,6 +1007,35 @@ const IMPLICIT_LABEL_TAGS: Record<string, { type: string; name: string }> = {
 
 const CUTSCENE_MUSIC_FADE = 0.5;
 
+const keysByWord = (keys: Iterable<string>): Map<string, string[]> => {
+  const index = new Map<string, string[]>();
+  for (const key of keys) {
+    for (const word of new Set(key.split(" "))) {
+      let list = index.get(word);
+      if (!list) {
+        list = [];
+        index.set(word, list);
+      }
+      list.push(key);
+    }
+  }
+  return index;
+};
+
+const keysCovering = (index: ReadonlyMap<string, readonly string[]>, target: string): string[] => {
+  const words = target.split(" ");
+  let fewest: readonly string[] | undefined;
+  for (const word of words) {
+    const keys = index.get(word) ?? [];
+    if (!fewest || keys.length < fewest.length) {
+      fewest = keys;
+    }
+  }
+  return (fewest ?? []).filter(
+    (key) => key === target || words.every((w) => key.split(" ").includes(w)),
+  );
+};
+
 const SHOWING_CONDITION =
   /@showing\(\s*([_\p{L}][\p{L}\p{N}_-]*(?:@[\p{L}\p{N}_][\p{L}\p{N}_-]*)*)\s*\)/gu;
 
@@ -1068,6 +1088,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   protected _retiring = new Set<Retirement>();
 
   protected _leavingRoots = new WeakSet<Element>();
+
+  protected _vacating = new WeakMap<Element, LineWait>();
+
+  protected _awaitingEntry = new WeakSet<Element>();
 
 
   protected _exits = new Set<PictureExit>();
@@ -1327,6 +1351,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   override onReset() {
+    this._carriedStylePictures = undefined;
     this._transientStyleImages?.clear();
     this.settleLine();
     this._exits.clear();
@@ -1341,6 +1366,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   override async onLoad() {
+    this._carriedStylePictures = undefined;
     this._transientStyleImages?.clear();
     this._morphEpoch += 1;
     this._clearedPictures = undefined;
@@ -1348,6 +1374,32 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this.page.loaded();
     this.streams.loaded();
     this.casts.loaded();
+  }
+
+  protected _returnMounts?: () => void;
+
+  override onReplay(): void {
+    this._returnMounts = this.setMountsAside();
+  }
+
+  override onReplayEnd(): void {
+    this._returnMounts?.();
+    this._returnMounts = undefined;
+  }
+
+  protected setMountsAside(): () => void {
+    const layouts = this._mountedLayouts;
+    const screens = this._mountedScreens;
+    const returnStreams = this.streams.setMountsAside();
+    const returnCasts = this.casts.setMountsAside();
+    this._mountedLayouts = new Map();
+    this._mountedScreens = new Map();
+    return () => {
+      this._mountedLayouts = layouts;
+      this._mountedScreens = screens;
+      returnStreams();
+      returnCasts();
+    };
   }
 
   override onPreview() {
@@ -1452,6 +1504,46 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return { ...records, styleImage };
   }
 
+  carryReportedStyleImages(): void {
+    this._carriedStylePictures = new Map(this._reportedStylePictures);
+  }
+
+  protected replayCarriedStylePictures(): Promise<void>[] {
+    const carried = this._carriedStylePictures;
+    this._carriedStylePictures = undefined;
+    if (!carried) {
+      return [];
+    }
+    const parked = new Map<string, Record<string, ImageState[]>>();
+    for (const shows of Object.values(this._clearedStyleShows ?? {})) {
+      for (const id of Object.keys(shows)) {
+        parked.set(id, shows);
+      }
+    }
+    const tasks: Promise<void>[] = [];
+    for (const element of this.styleImageElements()) {
+      const picture = carried.get(element.id);
+      const record = this._state.styleImage?.[element.id];
+      if (picture === undefined || record?.wrote !== undefined) {
+        continue;
+      }
+      const slot = parked.get(element.id);
+      if (record?.held && slot) {
+        record.wrote = picture;
+        continue;
+      }
+      const written = this.applyStyleImage(element, picture);
+      const shows = this._state.styleImage?.[element.id]?.shows;
+      if (slot && shows) {
+        slot[element.id] = structuredClone(shows);
+      }
+      if (written) {
+        tasks.push(written);
+      }
+    }
+    return tasks;
+  }
+
   styleImageRecords(): StyleImageRecords {
     return structuredClone(pickStyleImageRecords(this.state as UIState));
   }
@@ -1477,24 +1569,38 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this._reconcileLayouts = false;
     const edits = this._screenEdits;
     const open = new Set((this._state.layout ?? []).map((s) => s.name));
-    for (const name of [...this._mountedLayouts.keys()]) {
-      if (!UIModule.MANAGED_LAYOUTS.has(name) && !open.has(name)) {
-        void this.closeLayout(name, undefined, true, true);
-      }
-    }
+    const stale = [...this._mountedLayouts.keys()].filter(
+      (name) => !UIModule.MANAGED_LAYOUTS.has(name) && !open.has(name),
+    );
     const missing = [...open].filter((name) => !this._mountedLayouts.has(name));
     if (missing.length > 0) {
       const epoch = this._game.connection.epoch;
       const presentation = this._presentation;
+      const framed = new Set(this._mountedScreens.values());
       const mounted = this.applyLayoutInstructions(
         missing.map((name) => ({ control: LayoutVerb.open, name, auto: true })),
         true,
       );
-      void mounted.then(() => {
-        if (!this.superseded(epoch) && this.isCurrentPresentation(presentation)) {
-          void Promise.all(this.restoreTexts());
-        }
-      });
+      this.composeWait(
+        mounted.then(async () => {
+          if (!this.superseded(epoch) && this.isCurrentPresentation(presentation)) {
+            const roots = [
+              ...missing.flatMap((name) => this._mountedLayouts.get(name)?.element ?? []),
+              ...[...this._mountedScreens.values()].filter((frame) => !framed.has(frame)).map((frame) => frame.element),
+            ];
+            const within = (el: Element) => roots.some((root) => this.isWithin(el, root));
+            this.recordNamedStyleImages();
+            await Promise.all([
+              ...this.restoreTexts(),
+              ...this.restoreWrites(within),
+              ...this.restoreStyleImages(within),
+            ]);
+          }
+        }),
+      );
+    }
+    for (const name of stale) {
+      void this.closeLayout(name, undefined, true, true);
     }
     this._screenEdits = edits;
   }
@@ -1891,28 +1997,22 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
     }
     this.text.settle();
-    const tasks: Promise<void>[] = [...this.restoreTexts()];
-    if (this._state.image) {
-      for (const [target] of Object.entries(this._state.image)) {
-        tasks.push(this.image.restore(target));
-      }
-    }
-    if (this._state.style) {
-      for (const [target] of Object.entries(this._state.style)) {
-        tasks.push(this.style.restore(target));
-      }
-    }
-    if (this._state.attributes) {
-      for (const [target] of Object.entries(this._state.attributes)) {
-        tasks.push(this.attributes.restore(target));
-      }
-    }
+    this.recordNamedStyleImages();
+    const tasks: Promise<void>[] = [...this.restoreTexts(), ...this.restoreWrites()];
     this.page.restore();
     this.streams.restore();
     this.casts.restore();
-    tasks.push(...this.restoreStyleImages());
+    tasks.push(...this.restoreStyleImages(), ...this.replayCarriedStylePictures());
     this.noteRestoredStyleImages();
     await Promise.all(tasks);
+  }
+
+  protected restoreWrites(within?: (element: Element) => boolean): Promise<void>[] {
+    return [
+      ...Object.keys(this._state.image ?? {}).map((target) => this.image.restore(target, within)),
+      ...Object.keys(this._state.style ?? {}).map((target) => this.style.restore(target)),
+      ...Object.keys(this._state.attributes ?? {}).map((target) => this.attributes.restore(target)),
+    ];
   }
 
   protected sanitizeIdPart(s: string): string {
@@ -2179,6 +2279,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected _styleImageRestored = new WeakSet<Element>();
 
+  protected _reportedStylePictures = new Map<string, string>();
+
+  protected _carriedStylePictures?: Map<string, string>;
+
   protected _bends = new Set<StyleBend>();
 
   protected _transientStyleImages = new Map<string, StyleImageRecord | undefined>();
@@ -2373,7 +2477,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             kept ||= !changed.some((condition) => tested.has(condition));
           }
         }
-        if (kept) {
+        const cleared = this._state.pictureCleared?.includes(this.elementPath(element) ?? "") ?? false;
+        if (kept && !cleared) {
           record.held = true;
         } else if (reached) {
           record.due = true;
@@ -2412,6 +2517,22 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this._state.styleImage = adopted;
   }
 
+  protected recordNamedStyleImages(): void {
+    if (!this._state.styleImageNames) {
+      return;
+    }
+    this.adoptStyleImageRecords();
+    for (const element of this.styleImageElements()) {
+      if (this._state.styleImage?.[element.id] || !this._state.styleImageNames[this.styleImageTarget(element)]) {
+        continue;
+      }
+      const record = this.styleImageRecord(element);
+      if (record.held || record.due) {
+        record.shows = structuredClone(this.nameShownOn(element));
+      }
+    }
+  }
+
   protected styleConditionKeys(conditions: StyleImageConditions): string[] {
     return [
       ...(conditions.showing ?? []).map((name) => `showing:${name}`),
@@ -2440,10 +2561,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   protected styleShowingNames(): Set<string> {
-    const names = new Set(this.showingClaims().keys());
     if (!this.context?.system?.simulating) {
-      return names;
+      return new Set(this.showingClaims().keys());
     }
+    const names = new Set<string>();
     for (const open of this._state.layout ?? []) {
       names.add(open.name);
       if (open.screen) {
@@ -2612,10 +2733,17 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     void this.image.restoreOn(this.styleImageTarget(element), element, this.pictureShown(shows) ? shows : null);
   }
 
-  forgetStyleImageShows(target: string): void {
+  forgetStyleImageShows(target: string, kept: ReadonlySet<Element> = new Set()): void {
     for (const element of this.styleImageReach(target)) {
-      delete this._state.styleImage?.[element.id]?.shows;
+      if (!kept.has(element)) {
+        delete this._state.styleImage?.[element.id]?.shows;
+      }
     }
+  }
+
+  protected showsOwnStylePicture(element: Element): boolean {
+    const record = this._state.styleImage?.[element.id];
+    return this.holdsStyleImage(element) && !!record && !record.held && this.pictureShown(record.shows);
   }
 
   followStyleImageShows(target: string, sequence: ImageInstruction[]): void {
@@ -2677,13 +2805,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return this._state.image?.[`${target}#${index}`] ?? this._state.image?.[target] ?? [];
   }
 
-  protected restoreStyleImages(): Promise<void>[] {
+  protected restoreStyleImages(within?: (element: Element) => boolean): Promise<void>[] {
     this.adoptStyleImageRecords();
     const tasks: Promise<void>[] = [];
     const emptied = new Set(this._state.pictureCleared ?? []);
     for (const element of this.styleImageElements()) {
       const shows = this._state.styleImage?.[element.id]?.shows;
-      if (shows) {
+      if (shows && (!within || within(element))) {
         const cleared = emptied.has(this.elementPath(element) ?? "");
         tasks.push(
           this.image.restoreOn(this.styleImageTarget(element), element, !cleared && this.pictureShown(shows) ? shows : null),
@@ -2691,6 +2819,31 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
     }
     return tasks;
+  }
+
+  redrawStylePictures(targets: readonly string[]): void {
+    if (!this._state.styleImage) {
+      return;
+    }
+    for (const element of new Set(targets.flatMap((target) => this.clearReach(target, "marked")))) {
+      if (
+        !this.holdsStyleImage(element) ||
+        this.showsOwnStylePicture(element) ||
+        [...this._bends].some((bend) => bend.elements.has(element))
+      ) {
+        continue;
+      }
+      const record = this._state.styleImage?.[element.id];
+      const picture = record?.wrote;
+      if (!record || !picture || picture === "none") {
+        continue;
+      }
+      delete record.held;
+      delete record.due;
+      this.refillClearedPicture(element);
+      record.shows = this.image.recorded([], [{ control: "show", assets: [picture], speaker: "" }]);
+      void this.image.writeStyle(this.styleImageTarget(element), element, picture, [], true, false);
+    }
   }
 
   protected refillClearedPicture(element: Element): void {
@@ -2724,6 +2877,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const durable = () => (this.state as UIState).styleImage?.[element.id];
     const before = reports ? JSON.stringify(durable()) : undefined;
     this.applyReceivedStyleImage(element, params);
+    if (params.presence !== "show") {
+      this._reportedStylePictures.set(element.id, params.image);
+    }
     if (reports) {
       const after = durable();
       if (JSON.stringify(after) !== before) {
@@ -2952,6 +3108,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       const picture = answered ? values[element.id] : bend.queued.get(element);
       if (answered) {
         bend.queued.delete(element);
+        if (!bend.presence) {
+          this._reportedStylePictures.set(element.id, values[element.id]!);
+        }
       }
       if (picture === undefined || !(bend.leaving || this.attached(element))) {
         continue;
@@ -3030,7 +3189,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
     };
     claim([
-      ...this._mountedLayouts.keys(),
+      ...[...this._mountedLayouts].filter(([, entry]) => !this._awaitingEntry.has(entry.element)).map(([name]) => name),
       ...(this._root ? this.heldNames(this._root) : []),
     ]);
     for (const retiring of this._retiring) {
@@ -3614,7 +3773,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       name: PICTURE_ELEMENT_NAME,
       type: "span",
       ...state,
-      style: { ...(state?.style || {}), [property]: background },
+      style: { ...(state?.style || {}), [property]: pictureStyleValue(property, background) },
     });
     if (background) {
       this._showingContent.add(el);
@@ -3908,6 +4067,50 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return c.adopted && c.adopted === this._line ? c.adopted : undefined;
   }
 
+  joinLine(): void {
+    const c = this._compose;
+    const line = this._line;
+    if (!c || c.line || c.adopted || !line || line.arriving || line.motions.length === 0) {
+      return;
+    }
+    c.adopted = line;
+    (line.joins ??= []).push(
+      new Promise<void>((resolve) => {
+        c.afterSent.push(resolve);
+      }),
+    );
+  }
+
+  protected enterAfterVacate(element: Element, frame: Element): void {
+    const line = this._vacating.get(frame);
+    if (!line || line !== this._line || line.leavePlayed) {
+      return;
+    }
+    this.updateElement(element, { style: { display: "none" } });
+    this._awaitingEntry.add(element);
+    this.noteHidden(element, true);
+    let entered = false;
+    const enter = () => {
+      if (!entered) {
+        entered = true;
+        this._awaitingEntry.delete(element);
+        this.noteHidden(element, false);
+        if (this.attached(element)) {
+          this.updateElement(element, { style: { display: "flex" } });
+        }
+      }
+    };
+    this.own(line, {
+      phase: "move",
+      start: () => {
+        enter();
+        return Promise.resolve();
+      },
+      finish: enter,
+      settle: enter,
+    });
+  }
+
   protected composingLine(): LineWait | undefined {
     const c = this._compose;
     return c ? (this.lineOf(c) ?? this.adoptedLine(c)) : undefined;
@@ -4023,6 +4226,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   protected startPhase(line: LineWait, phase: MotionPhase): OwnedMotion[] {
+    if (phase === "arrive") {
+      line.arriving = true;
+    }
     const due = line.motions.filter((m) => m.phase === phase);
     for (const motion of due) {
       motion.started ??= motion.start();
@@ -4153,6 +4359,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const leaving = this.leavesEnded(line, left);
     if (leaving) {
       await leaving;
+      if (this._line !== line) {
+        this.dropHeld(line);
+        return;
+      }
+    }
+    for (let joins = line.joins?.splice(0) ?? []; joins.length > 0; joins = line.joins?.splice(0) ?? []) {
+      await Promise.race([Promise.all(joins), line.settling]);
       if (this._line !== line) {
         this.dropHeld(line);
         return;
@@ -5133,7 +5346,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   layeredImageFiles(name: string, pick?: ImagePick): ImageLayer[] | undefined {
     const layers = this.pictureLook("", name, pick)?.rest ?? [];
-    return layers.length > 1 && layers.every(isImageFile) ? layers : undefined;
+    return isLayeredImage(layers) ? layers : undefined;
   }
 
   vectorImageFiles(name: string, pick?: ImagePick): ImageLayer[] | undefined {
@@ -6611,7 +6824,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (boolean) {
       return this.isTruthy(resolved) ? "" : null;
     }
-    return resolved == null ? null : String(resolved);
+    if (resolved == null) {
+      return null;
+    }
+    return typeof resolved === "number" ? this.textOf(resolved) : String(resolved);
   }
 
   protected markHandler(el: Element): void {
@@ -7215,29 +7431,42 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return text;
   }
 
-  protected textOf(value: unknown, within: ReadonlySet<number> = new Set()): string {
-    if (value == null) {
+  protected textOf(value: unknown): string {
+    if (value === undefined) {
       return "";
     }
-    if (!isStoryRef(value)) {
+    if (value === null) {
+      return "nil";
+    }
+    if (typeof value !== "number" && !isStoryRef(value)) {
       return String(value);
     }
-    if (value.kind === "function") {
-      return "function";
+    let written: ReturnType<Game["vm"]["textTracked"]>;
+    try {
+      written = this._game.vm.textTracked(
+        typeof value === "number" ? { kind: "value", value } : value,
+      );
+    } catch (e) {
+      this.noteFailedBinding();
+      this.reportRuntimeError("Error writing a value as text", e);
+      return "";
     }
-    if (within.has(value.table)) {
-      return "{...}";
+    if (written.ok) {
+      this.noteReads(written.reads);
+      this.noteCall(written);
+      return written.text;
     }
-    const entries = this._game.vm.entries(value.table);
-    if (!entries) {
-      return "{}";
+    this.noteFailedBinding();
+    const failure = written.failure;
+    if (failure.kind === "raised") {
+      this.noteReads(failure.reads);
+      this.noteCall(failure);
+    } else if (failure.kind === "paused") {
+      this.reportRuntimeError("Error writing a value as text", "the story is paused inside a line");
+    } else {
+      this.reportRuntimeError("Error writing a value as text", "the value is no longer held by the story");
     }
-    this.noteReads({ globals: [], tables: [value.table] });
-    const inside = new Set(within).add(value.table);
-    const parts = entries.map(
-      (entry) => `${entry.key} = ${this.textOf(resultOf(entry.value), inside)}`,
-    );
-    return `{${parts.join(", ")}}`;
+    return "";
   }
 
   refreshLayouts(): void {
@@ -7621,6 +7850,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this._unmarkedKeys = new Set();
     this._markedPathsOf = new Map();
     this._fullyMarkedOf = new Map();
+    this._clearKeysByWord = undefined;
+    this._unmarkedKeysByWord = undefined;
     this._allMarkedPaths = undefined;
     this._slotPaths = new Set();
     this._roots = new Map();
@@ -7944,7 +8175,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   premountOpened(events: readonly LayoutInstruction[]): void {
     const sparkle = this._game.program?.sparkle;
-    if (!this._reactive || !sparkle?.layouts) {
+    if (!this._reactive || !sparkle?.layouts || this._game.replaying) {
       return;
     }
     for (const event of events) {
@@ -8105,6 +8336,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const frame = layout.screen
       ? this._mountedScreens.get(layout.screen)
       : undefined;
+    if (frame && !premount) {
+      this.enterAfterVacate(element, frame.element);
+    }
     const arriving = frame && frame !== framed ? frame.element : element;
     const styled =
       layoutArrivesByStyle("enter", clauses, this.looksOf({ layout: layout.name })) && !instant && this.moving();
@@ -8206,20 +8440,29 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       : this.resolveLayoutAnimations("exit", clauses, instant, styled);
     const effects = exit.length ? [{ element, animations: exit }] : [];
     const traveling = travel ? this.composingLine() : undefined;
+    const vacates =
+      frame && !leaving
+        ? (traveling ?? (styled || (effects.length && !instant) ? this.composingLine() : undefined))
+        : undefined;
+    if (vacates) {
+      this._vacating.set(frame!.element, vacates);
+    }
     if (travel && traveling) {
       this._mountedLayouts.delete(name);
       let retiring: Retirement | undefined;
       let exited: Promise<unknown> | undefined;
+      let closed = false;
       const closeNow = () => {
         if (retiring) {
           this._presence.delete(element);
           this.retire(retiring);
           return;
         }
-        if (exited) {
+        if (closed) {
           return;
         }
-        exited = Promise.resolve();
+        closed = true;
+        exited ??= Promise.resolve();
         this.flushUIBatch();
         this.destroyElement(element);
         this._game.module.assets?.releaseLayout(name);
@@ -8232,7 +8475,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           return exited;
         }
         if (!styled && effects.length === 0) {
-          closeNow();
+          if (vacates) {
+            exited = Promise.resolve();
+          } else {
+            closeNow();
+          }
           return exited!;
         }
         const retired: Retirement = {
@@ -8249,9 +8496,19 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         this._retiring.add(retired);
         exited = Promise.all([
           styled
-            ? this.present([element], "hide", () => ({ retiring: retired }), null).then(() => this.retire(retired, "presence"))
+            ? this.present([element], "hide", () => ({ retiring: retired }), null).then(() => {
+                if (!vacates) {
+                  this.retire(retired, "presence");
+                }
+              })
             : undefined,
-          effects.length ? this.animateElements(effects).then(() => this.retire(retired, "beside")) : undefined,
+          effects.length
+            ? this.animateElements(effects).then(() => {
+                if (!vacates) {
+                  this.retire(retired, "beside");
+                }
+              })
+            : undefined,
         ]);
         return exited;
       };
@@ -8842,6 +9099,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       this.saveLayoutState(e);
     }
     this.pruneLineText();
+    if (this._game.replaying) {
+      return;
+    }
     if (instructions.some((e) => !e.auto)) {
       this._screenEdits += 1;
     }
@@ -8899,10 +9159,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         }),
       ),
     ];
-    if (this._game.replaying && instant) {
-      void this.holdingScreens(opened(instructions), () => Promise.all(instructions.map(run)));
-      return;
-    }
     const epoch = this._game.connection.epoch;
     const segments: LayoutInstruction[][] = [[]];
     for (const e of instructions) {
@@ -9267,12 +9523,16 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected _allMarkedPaths: ReadonlySet<string> | undefined;
 
+  protected _clearKeysByWord: Map<string, string[]> | undefined;
+
+  protected _unmarkedKeysByWord: Map<string, string[]> | undefined;
+
   protected markedPaths(target: string): readonly string[] {
     let paths = this._markedPathsOf.get(target);
     if (!paths) {
-      const words = target.split(" ");
-      paths = [...this._clearPaths].flatMap(([key, keyPaths]) =>
-        key === target || words.every((w) => key.split(" ").includes(w)) ? keyPaths : [],
+      this._clearKeysByWord ??= keysByWord(this._clearPaths.keys());
+      paths = keysCovering(this._clearKeysByWord, target).flatMap(
+        (key) => this._clearPaths.get(key)!,
       );
       this._markedPathsOf.set(target, paths);
     }
@@ -9282,10 +9542,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   protected fullyMarked(target: string): boolean {
     let fully = this._fullyMarkedOf.get(target);
     if (fully === undefined) {
-      const words = target.split(" ");
-      fully = ![...this._unmarkedKeys].some(
-        (key) => key === target || words.every((w) => key.split(" ").includes(w)),
-      );
+      this._unmarkedKeysByWord ??= keysByWord(this._unmarkedKeys);
+      fully = keysCovering(this._unmarkedKeysByWord, target).length === 0;
       this._fullyMarkedOf.set(target, fully);
     }
     return fully;
@@ -9535,7 +9793,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           this.#present(targets, sequence!, instant, time, shown);
           this.#save(targets, sequence!);
           if (rule.recordsStamp) {
-            this.#mark("textWritten", targets);
+            this.#mark("textWritten", [targets]);
           }
           if (rendering) {
             await this.applyChanges(targets, sequence!, instant, time, shown);
@@ -9561,9 +9819,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
               this.#presented.delete(target);
             }
             if (rule.recordsStamp) {
-              for (const path of $.markedPaths(target)) {
-                this.#mark("textCleared", path);
-              }
+              this.#mark("textCleared", $.markedPaths(target));
             }
             if (rendering) {
               await this.writeElements(target, elements, null, true);
@@ -9677,14 +9933,20 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         $._state.textLine = Math.max(0, ...this.#stamps()) + 1;
       }
 
-      #mark(kind: "textWritten" | "textCleared", target: string) {
+      #mark(kind: "textWritten" | "textCleared", targets: readonly string[]) {
+        if (targets.length === 0) {
+          return;
+        }
         const line = $._state.textLine ?? 0;
-        Object.defineProperty(($._state[kind] ??= {}), target, {
-          value: line,
-          writable: true,
-          enumerable: true,
-          configurable: true,
-        });
+        const stamped = ($._state[kind] ??= {});
+        for (const target of targets) {
+          Object.defineProperty(stamped, target, {
+            value: line,
+            writable: true,
+            enumerable: true,
+            configurable: true,
+          });
+        }
         const rank = new Map(
           [...new Set(this.#stamps())]
             .filter((v) => v > 0)
@@ -9768,10 +10030,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         time?: number,
         shown = 0,
       ) {
-        const elements = $.textElements(target);
+        const staying = (el: Element) => !sequence || !$.inside(el, $._leavingRoots);
+        const elements = $.textElements(target).filter(staying);
         const admitted = sequence
           ? $.lineTargets(target, $._state.line).filter(
-              (el) => holdsWords(sequence) || !$._clearMarked.has(el),
+              (el) => staying(el) && (holdsWords(sequence) || !$._clearMarked.has(el)),
             )
           : elements;
         if (admitted.length === 0 && elements.length > 0) {
@@ -10014,7 +10277,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         return state;
       }
 
-      async restore(target: string) {
+      async restore(target: string, within?: (element: Element) => boolean) {
         const state = $._state.image?.[target];
         if (state) {
           const emptied = new Set($._state.pictureCleared ?? []);
@@ -10025,7 +10288,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             undefined,
             undefined,
             false,
-            $.textElements(target).filter((el) => !emptied.has($.elementPath(el) ?? "") && !$.stylePinned(el)),
+            $.textElements(target).filter(
+              (el) => (!within || within(el)) && !emptied.has($.elementPath(el) ?? "") && !$.stylePinned(el),
+            ),
           );
         }
       }
@@ -10069,16 +10334,20 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           : undefined;
       }
 
-      async clearMarked(targets: readonly string[]) {
+      async clearMarked(targets: readonly string[], keepStylePictures = false) {
         await Promise.all(
           targets.map(async (target) => {
             const rendering = !$.context?.system?.simulating;
-            const elements = rendering ? $.clearReach(target, "marked") : [];
+            const keeping = keepStylePictures && !!$._state.styleImage;
+            const reached = rendering || keeping ? $.clearReach(target, "marked") : [];
+            const kept = new Set(keeping ? reached.filter((element) => $.showsOwnStylePicture(element)) : []);
+            const elements = rendering ? reached.filter((element) => !kept.has(element)) : [];
             if ($.fullyMarked(target)) {
               delete $._state.image?.[target];
-              $.forgetStyleImageShows(target);
+              $.forgetStyleImageShows(target, kept);
             } else {
-              const paths = $.markedPaths(target);
+              const keptPaths = new Set([...kept].map((element) => $.elementPath(element)));
+              const paths = $.markedPaths(target).filter((path) => !keptPaths.has(path));
               if (paths.length > 0) {
                 $._state.pictureCleared = [
                   ...new Set([...($._state.pictureCleared ?? []), ...paths]),
@@ -10086,7 +10355,16 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
                 $.emptyStyleImageShows(target, paths);
               }
             }
-            if (rendering) {
+            if (keeping) {
+              for (const element of reached) {
+                const record = $._state.styleImage?.[element.id];
+                if (record?.held && !kept.has(element)) {
+                  delete record.held;
+                  record.due = true;
+                }
+              }
+            }
+            if (rendering && (kept.size === 0 || elements.length > 0)) {
               await this.applyChanges(target, null, true, undefined, undefined, false, elements);
             }
           }),
@@ -11009,6 +11287,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
       get active(): boolean {
         return this._mounted.size > 0;
+      }
+
+      setMountsAside(): () => void {
+        const mounted = this._mounted;
+        this._mounted = new Map();
+        return () => {
+          this._mounted = mounted;
+        };
       }
 
       typed(): void {
@@ -12427,6 +12713,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
       get active(): boolean {
         return this._mounted.size > 0;
+      }
+
+      setMountsAside(): () => void {
+        const mounted = this._mounted;
+        this._mounted = new Map();
+        return () => {
+          this._mounted = mounted;
+        };
       }
 
       entries(layout: string, index = 0): readonly CastEntry[] {

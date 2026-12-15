@@ -15,6 +15,7 @@ import { collectDefineTypeNames } from "../utils/collectDefineTypeNames";
 import { createSparkdownParser } from "../utils/createSparkdownParser";
 import { documentString, documentText, editedDocumentText } from "../utils/documentString";
 import { profile } from "../utils/profile";
+import { carryRootLocals } from "../utils/rootLocals";
 import {
   type SparkdownAnnotatorConfigs,
   type SparkdownAnnotators,
@@ -41,6 +42,7 @@ interface TextDocumentState {
   text?: Text;
   annotators: SparkdownCombinedAnnotator;
   validationNodes?: number;
+  skipped: Set<keyof SparkdownAnnotators>;
 }
 
 export interface SparkdownDocumentSnapshot {
@@ -51,6 +53,7 @@ export interface SparkdownDocumentSnapshot {
   treeVersion?: number;
   text?: Text;
   annotators: SparkdownCombinedAnnotatorSnapshot;
+  skipped: Set<keyof SparkdownAnnotators>;
   compiler?: Compiler;
   edited?: { from: number; suffix: number };
 }
@@ -83,7 +86,9 @@ export class SparkdownDocumentRegistry {
 
   protected _documentStates = new Map<string, TextDocumentState>();
 
-  protected _annotate?: Set<keyof SparkdownAnnotators>;
+  protected _annotate: Set<keyof SparkdownAnnotators>;
+
+  protected _active: Set<keyof SparkdownAnnotators>;
 
   protected _config?: SparkdownAnnotatorConfigs;
 
@@ -92,7 +97,40 @@ export class SparkdownDocumentRegistry {
     config?: SparkdownAnnotatorConfigs,
   ) {
     this._annotate = new Set(annotate);
+    this._active = this._annotate;
     this._config = config;
+  }
+
+  skipAnnotators(skipped: readonly (keyof SparkdownAnnotators)[]) {
+    this._active = new Set(
+      [...this._annotate].filter((key) => !skipped.includes(key)),
+    );
+    for (const [uri, state] of this._documentStates) {
+      this.annotateSkipped(uri, state, this._active);
+    }
+  }
+
+  protected annotateSkipped(
+    uri: string,
+    state: TextDocumentState,
+    keys: Iterable<keyof SparkdownAnnotators>,
+  ) {
+    const behind = new Set(
+      [...keys].filter((key) => state.skipped.has(key)),
+    );
+    if (behind.size === 0 || !state.tree || !state.text) {
+      return;
+    }
+    state.annotators.annotateWhole(state.tree, state.text, behind, uri);
+    for (const key of behind) {
+      state.skipped.delete(key);
+    }
+  }
+
+  protected skippedAnnotators(): Set<keyof SparkdownAnnotators> {
+    return new Set(
+      [...this._annotate].filter((key) => !this._active.has(key)),
+    );
   }
 
   protected getDocumentState(uri: string): TextDocumentState {
@@ -102,6 +140,7 @@ export class SparkdownDocumentRegistry {
     }
     const newState = {
       annotators: new SparkdownCombinedAnnotator(this._config),
+      skipped: this.skippedAnnotators(),
     };
     this._documentStates.set(uri, newState);
     return newState;
@@ -124,12 +163,7 @@ export class SparkdownDocumentRegistry {
         beforeDocument.uri,
       );
       let validationNodes = 0;
-      let changeDocument = new SparkdownDocument(
-        beforeDocument.uri,
-        beforeDocument.languageId,
-        beforeDocument.version,
-        beforeDocument.getText(),
-      );
+      const changeDocument = beforeDocument.clone();
       for (const c of changes) {
         const change: {
           range: Range;
@@ -182,7 +216,9 @@ export class SparkdownDocumentRegistry {
           noteLuauDocumentEdit(documentString(state.text), documentString(text), fromA, toA, toB);
         }
         state.text = text;
+        const treeBeforeChange = state.tree;
         state.tree = this.parserFor(afterDocument.uri).parse(changeDocument, state.treeFragments);
+        carryRootLocals(treeBeforeChange, state.tree, treeChange, (from, to) => text.sliceString(from, to));
         state.treeFragments = TreeFragment.addTree(
           state.tree,
           state.treeFragments,
@@ -197,12 +233,13 @@ export class SparkdownDocumentRegistry {
             documentLengthBeforeChange,
             documentLengthAfterChange,
           ),
-          this._annotate,
+          this._active,
           afterDocument.uri,
         );
         validationNodes += state.annotators.validationNodes;
       }
       state.treeVersion = afterDocument.version;
+      state.skipped = this.skippedAnnotators();
       state.validationNodes = validationNodes;
       profile("end", this._profilerId, "incrementalParse", beforeDocument.uri, { validationNodes });
       if (DEBUG) {
@@ -216,8 +253,9 @@ export class SparkdownDocumentRegistry {
       state.text = text;
       state.tree = this.parserFor(afterDocument.uri).parse(afterDocument);
       state.treeFragments = TreeFragment.addTree(state.tree);
-      state.annotators.create(state.tree, text, this._annotate, afterDocument.uri);
+      state.annotators.create(state.tree, text, this._active, afterDocument.uri);
       state.treeVersion = afterDocument.version;
+      state.skipped = this.skippedAnnotators();
       state.validationNodes = state.annotators.validationNodes;
       profile("end", this._profilerId, "fullParse", beforeDocument.uri, { validationNodes: state.validationNodes });
       if (DEBUG) {
@@ -247,7 +285,26 @@ export class SparkdownDocumentRegistry {
   annotations(uri: string) {
     this.ensureParsed(uri);
     const state = this.getDocumentState(uri);
-    return state.annotators.get();
+    const annotations = state.annotators.get();
+    for (const key of state.skipped) {
+      Object.defineProperty(annotations, key, {
+        configurable: true,
+        enumerable: true,
+        get: () => {
+          this.annotateSkipped(uri, state, [key]);
+          return state.annotators.current[key].current;
+        },
+      });
+    }
+    return annotations;
+  }
+
+  validationsWithin(uri: string, from: number, to: number) {
+    this.ensureParsed(uri);
+    const { annotators, skipped, tree, text } = this.getDocumentState(uri);
+    return tree && text && skipped.has("validations")
+      ? annotators.validationsWithin(tree, text, from, to, uri)
+      : annotators.current.validations.current;
   }
 
   validationNodes(uri: string): number | undefined {
@@ -256,6 +313,21 @@ export class SparkdownDocumentRegistry {
 
   memoStats(uri: string) {
     return this._documentStates.get(uri)?.annotators.current.compilations.memoStats;
+  }
+
+  revalidate(uri: string) {
+    if (!this._documentStates.get(uri)?.tree) return;
+    this.ensureParsed(uri);
+    const state = this.getDocumentState(uri);
+    if (!this._active.has("validations")) {
+      if (this._annotate.has("validations")) {
+        state.skipped.add("validations");
+      }
+      return;
+    }
+    if (state.tree) {
+      state.annotators.revalidate(state.tree);
+    }
   }
 
   relowerCompilations(
@@ -383,12 +455,7 @@ export class SparkdownDocumentRegistry {
       this._syncedDocuments.get(td.uri) ||
       new SparkdownDocument(td.uri, LANGUAGE_ID, td.version - 1, "");
     if (syncedDocument) {
-      const beforeDocument = new SparkdownDocument(
-        syncedDocument.uri,
-        syncedDocument.languageId,
-        syncedDocument.version,
-        syncedDocument.getText(),
-      );
+      const beforeDocument = syncedDocument.clone();
       const normalizedChanges: TextDocumentContentChangeEvent[] = [];
       for (const c of changes) {
         const normalizedText = c.text.replace(NEWLINE_REGEX, "\n");
@@ -438,6 +505,7 @@ export class SparkdownDocumentRegistry {
       treeVersion: state.treeVersion,
       text: state.text,
       annotators: state.annotators.snapshot(this._annotate),
+      skipped: new Set(state.skipped),
       compiler: compiler?.beginJournal() ? compiler : undefined,
     };
     this._snapshots.set(uri, snapshot);
@@ -464,6 +532,7 @@ export class SparkdownDocumentRegistry {
     state.treeVersion = snapshot.treeVersion;
     state.text = snapshot.text;
     state.annotators.restore(snapshot.annotators);
+    state.skipped = snapshot.skipped;
   }
 
   protected mintSplitPoints(

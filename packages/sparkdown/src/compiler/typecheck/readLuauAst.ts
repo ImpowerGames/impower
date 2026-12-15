@@ -2,7 +2,6 @@ import { isExplicitRuleName } from "../utils/explicitRuleNames";
 import { continuesPastLine, isStoryHeaderOnlyLoop, isStoryStatementIsland, enclosingUnclosedIslandEnd, lastLineEnd, unclosedIslandEnd } from "../utils/storyIslands";
 
 import type { SyntaxNode, Tree } from "@lezer/common";
-import { topLevelNodes } from "../utils/topLevelNodes";
 import {
   AstAttr,
   AstAttrType,
@@ -94,9 +93,10 @@ import { breaksAcrossLine, breaksStatement, COMMENT, endsStatementBefore, FLOW_H
 import type { HotComment } from "./Module";
 import { RUN_WRAPPER_SUFFIX } from "../utils/runWrapper";
 import { scopeOf } from "../utils/declarationOnly";
-import { RootLocals } from "../utils/rootLocals";
+import { rootLocalsOf } from "../utils/rootLocals";
 import { containsUnreadToken, UNREAD_TOKENS } from "../utils/unreadTokens";
 import { luauNameAtStart } from "../utils/luauName";
+import { MALFORMED_NUMBER } from "../utils/numberLiteralMessages";
 
 export interface LuauSyntaxError {
   location: Location;
@@ -156,7 +156,7 @@ class LineIndex {
   readonly starts: number[];
 
   constructor(
-    readonly text: string,
+    public text: string,
     starts?: number[],
   ) {
     this.starts = starts ?? [0];
@@ -213,7 +213,10 @@ let lastIndex: LineIndex | undefined;
 
 function lineIndex(text: string): LineIndex {
   const last = lastIndex;
-  if (last?.text === text) return last;
+  if (last?.text === text) {
+    last.text = text;
+    return last;
+  }
   const edit = editTo(indexEdit, text);
   indexEdit = undefined;
   lastIndex = last && edit ? editedLineIndex(last, text, edit) : new LineIndex(text);
@@ -468,6 +471,11 @@ const readsFromTree = (node: SyntaxNode): boolean =>
 const isNumber = nameTest(NUMBER);
 const isComment = nameTest(COMMENT);
 const isNeutral = nameTest(NEUTRAL);
+const isWhitespace = nameTest(/^(Newline|OptionalWhitespace|RequiredWhitespace|ExtraWhitespace|Whitespace)$/);
+
+export function readsNoTokens(node: SyntaxNode): boolean {
+  return !node.type.isError && !node.name.startsWith("Luau") && (!isNeutral(node) || isWhitespace(node));
+}
 
 const DOUBLE_QUOTED_INTERPOLATION = "LuauDoubleQuotedStringInterpolation";
 const BACKTICK_INTERPOLATION = "LuauBacktickStringInterpolation";
@@ -3490,7 +3498,7 @@ class Parser {
     }
     const location = Location.span(token.location, last.location);
     const value = numberValue(text);
-    if (value === undefined) return this.reportExprError(location, [], "Malformed number");
+    if (value === undefined) return this.reportExprError(location, [], MALFORMED_NUMBER);
     return new AstExprConstantNumber(location, value);
   }
 
@@ -4053,7 +4061,6 @@ export function readLuauUnits(tree: Tree, documentText: string, options: ReadOpt
   const preludeNodes: SyntaxNode[] = [];
   const flows: Flow[] = [];
   const open: Flow[] = [];
-  let roots: RootLocals | undefined;
   for (let node = tree.topNode.firstChild; node; node = node.nextSibling) {
     if (FLOW_HEADERS.has(node.name)) {
       const enclosing = open[open.length - 1];
@@ -4062,7 +4069,7 @@ export function readLuauUnits(tree: Tree, documentText: string, options: ReadOpt
         const parameters = readParameters(node);
         const own = scene.variadic ? scene.varargs[0] : undefined;
         const branchVararg = parameters?.vararg;
-        roots ??= new RootLocals(topLevelNodes(tree), (from, to) => documentText.slice(from, to));
+        const roots = rootLocalsOf(tree, (from, to) => documentText.slice(from, to));
         const sceneLocals = scene.sceneHeader ? [] : roots.flowLocals(scene.header.from);
         const flow: Flow = {
           header: node,

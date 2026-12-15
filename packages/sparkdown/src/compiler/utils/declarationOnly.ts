@@ -1,4 +1,5 @@
 import type { SyntaxNode } from "@lezer/common";
+import type { NodeOf, SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import { nodeNameSet } from "./nodeNameSet";
 import { VARIABLE_DEFINITION_NAMES } from "./variableDefinitionNames";
 
@@ -29,7 +30,9 @@ const FUNCTIONS = nodeNameSet([
 
 export const EXPLICIT = nodeNameSet(["LuauSparkdownExplicitStatement"]);
 
-const SEPARATORS = nodeNameSet(["LuauSemicolonSeparator"]);
+const ATTRIBUTES = nodeNameSet(["LuauAttribute", "LuauAttributeList"]);
+
+const SEPARATORS =nodeNameSet(["LuauSemicolonSeparator"]);
 
 export const FLOWS = nodeNameSet(["Scene", "Branch"]);
 
@@ -150,13 +153,10 @@ export const declares = (
   return false;
 };
 
-export const childEndingWith = (
-  node: SyntaxNode,
-  suffix: string,
-): SyntaxNode | undefined => {
+export const childEndingWith = <N extends SyntaxNodeLike>(node: N, suffix: string): NodeOf<N> | undefined => {
   for (let child = node.firstChild; child; child = child.nextSibling) {
     if (child.name.endsWith(suffix)) {
-      return child;
+      return child as NodeOf<N>;
     }
   }
   return undefined;
@@ -167,8 +167,8 @@ export const statementsOf = (content: SyntaxNode): SyntaxNode[] => {
   for (let child = content.firstChild; child; child = child.nextSibling) {
     if (
       !SEPARATORS.has(child.name) &&
-      !child.name.endsWith("Whitespace") &&
-      !child.name.endsWith("Comment")
+      !isTrivia(child) &&
+      !(ATTRIBUTES.has(child.name) && leadsToFunction(child))
     ) {
       statements.push(child);
     }
@@ -176,12 +176,23 @@ export const statementsOf = (content: SyntaxNode): SyntaxNode[] => {
   return statements;
 };
 
-export const findWithin = (node: SyntaxNode, name: string): SyntaxNode | undefined => {
+const isTrivia = (node: SyntaxNode): boolean =>
+  node.name.endsWith("Whitespace") || node.name.endsWith("Comment");
+
+const leadsToFunction = (attribute: SyntaxNode): boolean => {
+  let next = attribute.nextSibling;
+  while (next && (ATTRIBUTES.has(next.name) || isTrivia(next))) {
+    next = next.nextSibling;
+  }
+  return next !== null && FUNCTIONS.has(next.name);
+};
+
+export const findWithin = <N extends SyntaxNodeLike>(node: N, name: string): NodeOf<N> | undefined => {
   for (let child = node.firstChild; child; child = child.nextSibling) {
     if (child.name === name) {
-      return child;
+      return child as NodeOf<N>;
     }
-    const found = findWithin(child, name);
+    const found = findWithin(child as N, name);
     if (found) {
       return found;
     }
@@ -190,7 +201,7 @@ export const findWithin = (node: SyntaxNode, name: string): SyntaxNode | undefin
 };
 
 export const scopeOf = (
-  node: SyntaxNode,
+  node: SyntaxNodeLike,
   read: (from: number, to: number) => string,
 ): string | undefined => {
   const definition =

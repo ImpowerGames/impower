@@ -189,7 +189,38 @@ await check("an answer or an edit painted on another line is a failure naming bo
 });
 
 const measureDirs = () => fs.readdirSync(os.tmpdir()).filter((d) => d.startsWith("impower-measure-"));
-async function runMeasure(args, overrides) {
+function withPlayer(page, { controlled = [true, true], files = [] } = {}) {
+  const readings = [...controlled];
+  const inFrame = (fn) => {
+    const value = readings.length > 1 ? readings.shift() : readings[0];
+    const had = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+    Object.defineProperty(globalThis, "navigator", { configurable: true, value: { serviceWorker: { controller: value ? {} : null } } });
+    try {
+      return fn();
+    } finally {
+      if (had) Object.defineProperty(globalThis, "navigator", had);
+      else delete globalThis.navigator;
+    }
+  };
+  const waits = [];
+  const frame = {
+    evaluate: async (fn) => inFrame(fn),
+    waitForFunction: async (fn, arg, { timeout }) => {
+      waits.push(timeout);
+      if (!inFrame(fn)) throw new Error("timed out");
+    },
+  };
+  return Object.assign(page, {
+    waits,
+    $: async () => ({ contentFrame: async () => frame }),
+    on: (event, listener) => {
+      if (event !== "response") return;
+      for (const [url, fromServiceWorker] of files) listener({ url: () => url, fromServiceWorker: () => fromServiceWorker });
+    },
+  });
+}
+
+async function runMeasure(args, overrides, player) {
   const logged = [];
   const launches = [];
   const deps = {
@@ -212,6 +243,8 @@ async function runMeasure(args, overrides) {
     },
     ...overrides,
   };
+  const open = deps.withEditor;
+  deps.withEditor = (fn, options) => open((session) => fn({ ...session, page: withPlayer(session.page, player) }), options);
   const before = measureDirs();
   const exitCode = process.exitCode;
   try {
@@ -316,6 +349,51 @@ await check("the command fails a run whose warm-up sample was painted elsewhere,
   assert.notEqual(clean.exitCode, 1);
 });
 
+const suggestionRun = (player, extra = []) => {
+  const surface = { popupPresent: true, selected: "raffles_shy", options: ["raffles_shy"] };
+  const page = scriptedPage("      [[raffles_concerned:gloves]]", []);
+  return runMeasure(["--project", "rb", "--line", "3515", "--word", "concerned", "--warmup", "0", "--samples", "1", "--settle", "0", ...extra], {
+    withEditor: async (fn) => fn({ page, url: "http://localhost:1", consoleLines: [] }),
+    waitLanguageSurface: async () => surface,
+    readLanguageSurface: async () => surface,
+  }, player).then((run) => ({ ...run, page }));
+};
+const FILE = "http://localhost:1/file:/local/hero.svg?v=1";
+
+await check("a run whose service worker answers every file request carries no warning (I-3536)", async () => {
+  const { report, page, exitCode } = await suggestionRun({ files: [[FILE, true], ["http://localhost:1/src/main.ts?from=/file:/", false], ["data:image/png;base64,AA", false], ["blob:http://localhost:1/file:/x", false]] });
+  assert.equal(report.error, undefined, report.error);
+  assert.deepEqual(report.serviceWorker, { controlledBefore: true, controlledAfter: true, devServerFiles: 0 });
+  assert.equal("warning" in report, false);
+  assert.equal("warning" in report.summary, false);
+  assert.deepEqual(page.waits, [measureModule.PLAYER_WORKER_LIMIT_MS]);
+  assert.notEqual(exitCode, 1);
+});
+
+await check("a run in which the dev server answered file requests itself warns with their number (I-3536)", async () => {
+  const { report, logged } = await suggestionRun({ files: [[FILE, false], [FILE, true], [FILE, false]] });
+  assert.equal(report.samples.length, 1);
+  assert.equal(report.warning, "the dev server answered 2 file requests itself: the numbers are not a measurement of the editor, so do not use them");
+  const printed = JSON.parse(logged.at(-1));
+  assert.equal(printed.warning, report.warning);
+  assert.equal(printed.summary.warning, report.warning);
+  assert.match((await suggestionRun({ files: [[FILE, false]] })).report.warning, /answered 1 file request itself/);
+});
+
+await check("a run that lost its controller by the last sample warns (I-3536)", async () => {
+  const { report } = await suggestionRun({ controlled: [true, false] });
+  assert.equal(report.samples.length, 1);
+  assert.match(report.warning, /^the player page had no service worker controller after the last sample: the numbers are not a measurement of the editor/);
+});
+
+await check("a run whose player never gets a controller takes no sample, and ends with the reason and the warning (I-3536)", async () => {
+  const { report, exitCode } = await suggestionRun({ controlled: [false], files: [[FILE, false]] });
+  assert.equal(report.error, "no service worker controlled the player page within 60 s, so the dev server answers its file requests; no sample was taken");
+  assert.deepEqual(report.samples, []);
+  assert.match(report.warning, /^the player page had no service worker controller before the first sample, and the dev server answered 1 file request itself: the numbers are not/);
+  assert.equal(exitCode, 1);
+});
+
 await check("a burst needs a line but no word, and excludes --edit", () => {
   const parsed = parseMeasureArgs(["--project", "rb", "--line", "3516", "--burst", "--text", " ab"]);
   assert.equal(parsed.burst, true);
@@ -394,9 +472,9 @@ await check("the restoring edit replaces whole lines, with a line break no input
   }
 });
 
-function structuralPage(lineText, { paintAt = {}, garble = {} } = {}) {
+function structuralPage(lineText, { paintAt = {}, garble = {}, suggestion = "", above = "x", uncompiled = [], undisplayed = [], unanswered = false } = {}) {
   const uri = "file://local/main.sd";
-  let doc = [...Array(3513).fill("x"), lineText, "      (searching his face)", "end"].join("\n");
+  let doc = [...Array(3512).fill("x"), above, lineText, "      (searching his face)", "end"].join("\n");
   const original = doc;
   let selection = { anchor: 0, head: 0 };
   let clock = 0;
@@ -418,8 +496,15 @@ function structuralPage(lineText, { paintAt = {}, garble = {} } = {}) {
     if (typeof garble[edits] === "function") doc = garble[edits](doc);
     version++;
     clock += 1000;
+    if (uncompiled.includes(edits)) return;
     pending.push(
-      { t: clock + 100, kind: "measure", name: "player workspace compile file://local/main.sd", start: clock + 100, dur: 40 },
+      { t: clock + 50, kind: "measure", name: "player workspace send request compiler/updateDocument", start: clock + 50, dur: 0 },
+      { t: clock + 140, kind: "measure", name: "player workspace compile file://local/main.sd", start: clock + 100, dur: 40 },
+      { t: clock + 240, kind: "measure", name: "compiler/didCompile", start: clock + 140, dur: 100 },
+    );
+    if (undisplayed.includes(edits)) return;
+    pending.push(
+      { t: clock + 145, kind: "measure", name: "player workspace send request player/displayPreview", start: clock + 145, dur: 0 },
       { t: clock + 150, kind: "measure", name: "player displayPreview path beat", start: clock + 150, dur: 0 },
       { t: clock + 200, kind: "state", completion: null, position: { uri, line: paintAt[edits] ?? lineOf(selection.head) }, programVersion: version },
     );
@@ -443,12 +528,29 @@ function structuralPage(lineText, { paintAt = {}, garble = {} } = {}) {
       throw new Error(`unexpected evaluate: ${source.slice(0, 80)}`);
     },
     waitForTimeout: async () => {},
-    waitForFunction: async () => {},
+    waitForFunction: async (predicate, arg) => {
+      globalThis.window = { __measureLog: pending };
+      try {
+        if (!(typeof predicate === "string" ? (0, eval)(predicate) : predicate(arg))) throw new Error("timed out");
+      } finally {
+        delete globalThis.window;
+      }
+    },
     screenshot: async () => {},
     keyboard: {
-      type: async () => {},
+      type: async (k) => {
+        pending.push({ t: clock + 1, ts: clock, kind: "key", key: k });
+        edit(k);
+        if (!suggestion) return;
+        pending.push({ t: clock + 210, kind: "request", request: edits, state: "focus" });
+        pending.push({ t: clock + 220, kind: "state", completion: { request: edits, status: unanswered ? "preparing" : "showing" }, position: null });
+      },
       insertText: async (text) => edit(text),
       press: async (k) => {
+        if (k === "Enter" && suggestion) {
+          pending.push({ t: clock + 1, ts: clock, kind: "key", key: k });
+          edit(suggestion);
+        }
         if (k !== "Backspace") return;
         pending.push({ t: clock + 1, ts: clock + 1, kind: "key", key: k });
         if (selection.anchor === selection.head) selection.anchor -= 1;
@@ -515,6 +617,181 @@ await check("a structural sample that fails still leaves the document as it foun
   assert.equal(lost.report.restoredMatches, true);
   assert.equal(lost.report.restored, line);
   assert.equal(lost.exitCode, 1);
+});
+
+const SPOKEN = "      Don't come looking for me.";
+const dialogueArgs = (...extra) => ["--project", "rb", "--line", "3514", "--dialogue", "--word", "looking", "--settle", "0", ...extra];
+const inSpeech = (editor, popup = { popupPresent: false }) => ({
+  withEditor: async (fn) => fn({ page: editor.page, url: "http://localhost:1", consoleLines: [] }),
+  waitLanguageSurface: async () => {},
+  readLanguageSurface: async () => popup,
+});
+const speechPage = (options) => structuralPage(SPOKEN, { above: "    RAFFLES:", ...options });
+
+await check("a run side by side carries each run's warning in its summary (I-3536)", async () => {
+  const editor = speechPage();
+  const { report } = await runMeasure(dialogueArgs("--beside", "3514:looking", "--warmup", "0", "--samples", "1"), inSpeech(editor), { files: [[FILE, false]] });
+  assert.deepEqual(Object.values(report.summary).map((s) => /answered 1 file request itself/.test(s.warning)), [true, true, true]);
+});
+
+await check("a dialogue run needs a line and a word, and its own flags need it (I-3492)", () => {
+  assert.equal(parseMeasureArgs(dialogueArgs()).dialogue, true);
+  assert.equal(parseMeasureArgs(["--fixture", "--dialogue"]).dialogue, true);
+  assert.throws(() => parseMeasureArgs(["--project", "rb", "--line", "3514", "--dialogue"]), /--line and --word/);
+  assert.throws(() => parseMeasureArgs(["--fixture", "--dialogue", "--edit"]), /--dialogue and --click are exclusive/);
+  assert.throws(() => parseMeasureArgs(["--fixture", "--accept", "{tr"]), /--accept needs --dialogue/);
+  assert.throws(() => parseMeasureArgs(["--fixture", "--beside", "3:a"]), /--beside needs --dialogue/);
+  assert.throws(() => parseMeasureArgs(["--fixture", "--dialogue", "--beside", "a:3"]), /--beside is <line>:<word>/);
+  assert.throws(() => parseMeasureArgs(dialogueArgs("--beside", "portrait")), /--beside portrait needs --fixture/);
+  assert.throws(() => parseMeasureArgs(["--fixture", "--dialogue", "--accept", "{tr", "--text", "word"]), /--accept measures the accepted form/);
+  assert.throws(() => parseMeasureArgs(["--fixture", "--dialogue", "--text", " "]), /--text is one line of text/);
+  const { files, target } = buildPreviewFixture();
+  assert.deepEqual(measureModule.fixtureTarget(parseMeasureArgs(["--fixture", "--dialogue"]), target), target.dialogue);
+  assert.equal(files.get("main.sd").split("\n")[target.dialogue.line - 1], "      _Do you understand_?");
+});
+
+await check("--beside runs the dialogue forms and then the portrait swap, accepted and highlighted, at its own line", () => {
+  const runs = measureModule.besideRuns(parseMeasureArgs(dialogueArgs("--accept", "{tr", "--text", "waiting", "--beside", "3511:frustrated", "--screenshots", "shots", "--json", "out.json")));
+  assert.deepEqual(Object.keys(runs), ["dialogueTyped", "dialogueAccepted", "portraitSwapAccepted", "portraitSuggestionHighlighted"]);
+  assert.deepEqual(Object.values(runs).map((r) => [r.line, r.word, Boolean(r.dialogue), r.edit, r.accept, r.text]), [
+    [3514, "looking", true, false, undefined, "waiting"],
+    [3514, "looking", true, false, "{tr", undefined],
+    [3511, "frustrated", false, true, undefined, undefined],
+    [3511, "frustrated", false, false, undefined, undefined],
+  ]);
+  for (const run of Object.values(runs)) assert.equal(run.json, undefined);
+});
+
+const typedKeys = [key(100, "a"), key(200, "b"), key(300, "c")];
+const aborted = (start, dur) => [measure(start, dur, "player workspace compile file:///main.sd")];
+const workspaceCompile = (start, dur) => [...aborted(start, dur), measure(start + dur - 0.2, 100, "compiler/didCompile")];
+const update = (start) => measure(start, 0, "player workspace send request compiler/updateDocument");
+const display = (start) => measure(start, 0, "player workspace send request player/displayPreview");
+const completed = (start, name = "beat") => measure(start, 0, `player displayPreview path ${name}`);
+const positioned = (t, programVersion, line = 3514) => state(t, null, null, { programVersion, position: { uri: "file:///main.sd", line } });
+const typedPaint = (t, programVersion, line) => [completed(t - 5), positioned(t, programVersion, line)];
+const typed = [...typedKeys, update(110), update(210), update(310)];
+const typedSample = (events, count = 3) => measureModule.attributeTypedSample(events.flat(), TARGET, count);
+
+await check("a typed word is timed from its last key and the compile that key caused, to the paint of that compile's program", () => {
+  const sample = typedSample([...typed, workspaceCompile(150, 100), typedPaint(310, 8), workspaceCompile(360, 60), typedPaint(380, 8), display(425), typedPaint(500, 9), typedPaint(520, 9)]);
+  assert.equal(sample.failure, undefined, sample.failure);
+  assert.deepEqual([sample.ms, sample.msFromKey, sample.debounce, sample.programVersion, sample.keys], [140, 200, 60, 9, 3]);
+});
+
+await check("an earlier key's program, painted after the last key, is never counted as the last key's", () => {
+  const unshown = /no display followed the program that holds the last key/;
+  assert.match(typedSample([...typed, workspaceCompile(250, 100), workspaceCompile(360, 60), display(355), typedPaint(400, 8)]).failure, unshown);
+  const queued = [...typed.slice(0, 5), workspaceCompile(302, 58), update(330), workspaceCompile(360, 60), display(361), typedPaint(400, 8)];
+  assert.match(typedSample(queued).failure, unshown);
+  const own = typedSample([...queued, display(425), typedPaint(500, 9)]);
+  assert.deepEqual([own.ms, own.debounce], [140, 60]);
+  assert.match(typedSample([...typed.slice(0, 5), workspaceCompile(302, 40), display(343), typedPaint(350, 8)]).failure, /2 of 3 edits reached the compiler/);
+  assert.match(typedSample([...typed, workspaceCompile(250, 100), display(351), typedPaint(400, 8)]).failure, /the last key started no workspace compile/);
+  assert.match(typedSample([...typed, workspaceCompile(360, 60), display(425), typedPaint(500, 8)], 4).failure, /3 of 4 keydowns/);
+  assert.match(typedSample([...typed, workspaceCompile(360, 60), display(425), typedPaint(500, 8, 12)]).failure, /painted at file:\/\/\/main\.sd line 13/);
+});
+
+await check("a state that still stands where an earlier key's display put it is no paint of the last key's, whichever program it carries", () => {
+  for (const stamped of [8, 9]) {
+    const stale = [...typed, workspaceCompile(250, 100), display(355), workspaceCompile(360, 60), typedPaint(380, 8), display(425), positioned(430, stamped)];
+    assert.match(typedSample(stale).failure, /the display of the last key's program did not complete/);
+    assert.deepEqual([typedSample([...stale, typedPaint(500, 9)])].map((s) => [s.ms, s.programVersion]), [[140, 9]]);
+  }
+});
+
+await check("compiles that touch end to start, and clocks that round, leave the last key's program where it was", () => {
+  const touching = typedSample([...typed, workspaceCompile(150, 100.00000001), workspaceCompile(250, 110.00000001), workspaceCompile(360, 60.00000001), display(420), completed(500.1), positioned(500, 10)]);
+  assert.equal(touching.failure, undefined, touching.failure);
+  assert.deepEqual([touching.ms, touching.programVersion], [140, 10]);
+});
+
+await check("a compile the worker's restart aborted publishes no program, so the last key's paint is the next compile's", () => {
+  const early = typedSample([...typed, workspaceCompile(150, 100), aborted(250, 100), workspaceCompile(360, 60), display(425), typedPaint(500, 8)]);
+  assert.deepEqual([early.ms, early.programVersion, early.failure], [140, 8, undefined]);
+  const restarted = [...typed, aborted(360, 60), display(440), typedPaint(450, 7)];
+  assert.match(typedSample(restarted).failure, /the compile that holds the last key published no program/);
+  assert.equal(typedSample([...restarted, workspaceCompile(470, 100), display(575), typedPaint(600, 8)]).ms, 240);
+});
+
+await check("a display sent while the compile that published its program is still returning belongs to that program", () => {
+  const compile = [measure(360, 60, "player workspace compile file:///main.sd"), measure(410, 100, "compiler/didCompile")];
+  const sample = typedSample([...typed, workspaceCompile(250, 109), display(361), typedPaint(380, 8), compile, display(412), typedPaint(500, 9)]);
+  assert.deepEqual([sample.failure, sample.ms, sample.programVersion], [undefined, 140, 9]);
+});
+
+await check("a typed sample's phases and paths start with the last key's compile, without the earlier keys' work", () => {
+  const longtask = (start, dur) => ({ t: start, kind: "longtask", start, dur });
+  const sample = typedSample([...typed, workspaceCompile(305, 50), completed(355, "full fresh"), workspaceCompile(360, 60), display(425), typedPaint(500, 9), longtask(305, 60), longtask(400, 70)]);
+  assert.deepEqual(sample.phases["player workspace compile"], 60);
+  assert.deepEqual(sample.paths, ["beat"]);
+  assert.deepEqual(sample.longtasks, [70]);
+});
+
+await check("a dialogue run types each word over the last one and gives the document back byte for byte", async () => {
+  const editor = speechPage();
+  const run = await runMeasure(dialogueArgs("--warmup", "1", "--samples", "2"), inSpeech(editor));
+  assert.equal(run.report.error, undefined, run.report.error);
+  assert.deepEqual([run.report.mode, run.report.form, run.report.wordCompletions], ["dialogue", "typed", 0]);
+  assert.deepEqual(run.report.samples.map((s) => [s.line, s.keys, s.ms, s.msFromKey, s.failure]), [
+    ["      Don't come imagine for me.", 7, 100, 1199, undefined],
+    ["      Don't come believe for me.", 7, 100, 1199, undefined],
+    ["      Don't come suppose for me.", 7, 100, 1199, undefined],
+  ]);
+  assert.equal(editor.text(), editor.original());
+  assert.equal(run.report.restoredMatches, true);
+  assert.notEqual(run.exitCode, 1);
+});
+
+await check("a dialogue edit that is painted elsewhere or changes anything but its line's text fails the run, and the document still goes back", async () => {
+  const failed = async (options, expected) => {
+    const editor = speechPage(options);
+    const run = await runMeasure(dialogueArgs("--warmup", "0", "--samples", "1"), inSpeech(editor));
+    assert.match(run.report.samples[0].failure, expected);
+    assert.equal(run.exitCode, 1);
+    assert.equal(editor.text(), editor.original());
+    assert.equal(run.report.restoredMatches, true);
+  };
+  await failed({ paintAt: { 7: 3511 } }, /painted at file:\/\/local\/main\.sd line 3512/);
+  await failed({ garble: { 7: (doc) => doc.replace("(searching", "(search") } }, /changed line 3515, not only line 3514/);
+  await failed({ garble: { 7: (doc) => doc.replace("for me.", "for you.") } }, /line 3514 reads .*for you/);
+  await failed({ garble: { 7: (doc) => doc.replace(SPOKEN.slice(0, 11), `${SPOKEN.slice(0, 11)}\n`) } }, /the edit left 3517 lines, not 3516/);
+});
+
+await check("the accepted form types its opening and takes the highlighted suggestion, and says when the editor offers none", async () => {
+  const editor = speechPage({ suggestion: "ust" });
+  const run = await runMeasure(dialogueArgs("--accept", "{tr", "--warmup", "0", "--samples", "2"), inSpeech(editor, { popupPresent: true, options: ["trust"], selected: "trust" }));
+  assert.equal(run.report.error, undefined, run.report.error);
+  assert.equal(run.report.form, "accepted");
+  assert.deepEqual(run.report.samples.map((s) => [s.line, s.offered, s.ms, s.failure]), Array(2).fill(["      Don't come {trust} for me.", { options: 1, selected: "trust" }, 100, undefined]));
+  assert.equal(editor.text(), editor.original());
+  const refused = async (options, expected) => {
+    const behind = speechPage({ suggestion: "ust", ...options });
+    const pressed = await runMeasure(dialogueArgs("--accept", "{tr", "--warmup", "0", "--samples", "1"), inSpeech(behind, { popupPresent: true, options: ["trust"], selected: "trust" }));
+    assert.match(pressed.report.samples[0].failure, expected);
+    assert.equal(pressed.exitCode, 1);
+    assert.equal(behind.text(), behind.original());
+  };
+  await refused({ uncompiled: [4] }, /the opening was still compiling when Enter was pressed/);
+  await refused({ unanswered: true }, /the highlighted suggestion's preview was not answered before Enter/);
+  const held = speechPage({ suggestion: "ust", undisplayed: [1, 2, 3, 4] });
+  const heldBack = await runMeasure(dialogueArgs("--accept", "{tr", "--warmup", "0", "--samples", "1"), inSpeech(held, { popupPresent: true, options: ["trust"], selected: "trust" }));
+  assert.deepEqual(heldBack.report.samples.map((s) => [s.ms, s.failure]), [[100, undefined]], "the suggestion's preview holds the screen, so the opening's program is never displayed");
+  const late = speechPage({ suggestion: "ust" });
+  let openings = 0;
+  const reopened = await runMeasure(dialogueArgs("--accept", "{tr", "--warmup", "0", "--samples", "1"), {
+    ...inSpeech(late),
+    waitLanguageSurface: async () => void openings++,
+    readLanguageSurface: async () => (openings < 2 ? { popupPresent: false } : { popupPresent: true, options: ["trust"], selected: "trust" }),
+  });
+  assert.equal(reopened.report.error, undefined, reopened.report.error);
+  assert.equal(openings, 2);
+  assert.equal(reopened.report.samples[0].ms, 100);
+  const plain = speechPage();
+  const none = await runMeasure(dialogueArgs("--accept", "loo", "--warmup", "0", "--samples", "1"), inSpeech(plain));
+  assert.match(none.report.error, /the editor offers no completion after "loo" on line 3514/);
+  assert.equal(none.exitCode, 1);
+  assert.equal(plain.text(), plain.original());
 });
 
 const burstKeys = [0, 100, 200, 300, 400, 500].map((ts) => ({ t: ts + (ts === 500 ? 60 : 10), ts, kind: "key", key: "a" }));

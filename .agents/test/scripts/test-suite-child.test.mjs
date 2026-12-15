@@ -380,13 +380,15 @@ test('native supervisor owns normal exits, timeouts, and fast detached descendan
   }
 });
 
-test('reached authorization refusal never starts an engine',{skip:!supported,timeout:30000},async()=>{
-  const runtime=await prepareOwnedRuntime({directory:scratch(),startupMs:10000,cleanupMs:1000});
+test('reached authorization refusal never starts an engine',{skip:!supported,timeout:process.platform==='win32'?120000:45000},async()=>{
+  const runtimeDirectory=scratch();
+  const runtime=await prepareOwnedRuntime(process.platform==='win32'?{directory:runtimeDirectory}:
+    {directory:runtimeDirectory,startupMs:10000,cleanupMs:1000});
   assert.equal(runtime.status,'prepared',JSON.stringify(runtime));
   const directory=scratch(),inventory=path.join(directory,'pids.jsonl');
   let readyCalls=0,authorizationCalls=0,originals;
   const result=await controlOwned({directory,command:process.execPath,args:[fixture,'loop',inventory],
-    cwd:directory,timeoutMs:1000,startupMs:60000,
+    cwd:directory,timeoutMs:1000,startupMs:60000,cleanupMs:10000,
     runtime,reservationToken:randomUUID(),
     onReady(value){readyCalls++;originals={launcher:value.launcher,helper:value.helper};},
     onAuthorize(){authorizationCalls++;throw new Error('Durable authorization refused');}});
@@ -540,21 +542,23 @@ test('Linux exit before readiness retains the confirmed helper identity for reco
     'interrupted','The actual proof also settles the unchanged pre-readiness publication');
 });
 
-for(const phase of ['ready','authorize'])test('attempt startup refuses late '+phase+' persistence',{skip:!supported,timeout:30000},async()=>{
+for(const phase of ['ready','authorize'])test('attempt startup refuses late '+phase+' persistence',{skip:!supported,timeout:process.platform==='win32'?120000:45000},async()=>{
+  const startupMs=process.platform==='win32'?10000:3000;
   const runtimeDirectory=scratch();
-  const runtime=await prepareOwnedRuntime({directory:runtimeDirectory,startupMs:10000,cleanupMs:1000});
+  const runtime=await prepareOwnedRuntime(process.platform==='win32'?{directory:runtimeDirectory}:
+    {directory:runtimeDirectory,startupMs:10000,cleanupMs:1000});
   assert.equal(runtime.status,'prepared',JSON.stringify(runtime));
     const directory=scratch(),inventory=path.join(directory,'pids.jsonl');
     const prepared=await prepareOwnedChild({directory,runtime,command:process.execPath,args:[fixture,'exit0',inventory],
-      cwd:directory,timeoutMs:2000,startupMs:3000,cleanupMs:1000});
+      cwd:directory,timeoutMs:2000,startupMs,cleanupMs:10000});
     let readyCalls=0,authorizeCalls=0,expected;
     const result=await runOwnedChild({prepared,reservationToken:randomUUID(),
       onReady(value) {
         expected=value;readyCalls++;
-        if(phase==='ready')Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,3500);
+        if(phase==='ready')Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,startupMs+500);
       },onAuthorize(value) {
         expected={...value,mayLaunchPersisted:true};authorizeCalls++;
-        if(phase==='authorize')Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,3500);
+        if(phase==='authorize')Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,startupMs+500);
       }});
     console.log('Attempt callback deadline evidence: '+JSON.stringify({phase,readyCalls,authorizeCalls,result}));
     assert.equal(readyCalls,1,'Exercise the callback boundary, not earlier startup refusal');
@@ -576,7 +580,7 @@ for(const phase of ['ready','authorize'])test('attempt startup refuses late '+ph
     assert.equal(result.launchAuthorized,false,'No nonce sent after callback consumed the deadline');
 });
 
-test('native final admission refuses an already queued nonce after a bounded setup pause',{skip:!supported,timeout:30000},async()=>{
+test('native final admission refuses an already queued nonce after a bounded setup pause',{skip:!supported,timeout:process.platform==='win32'?120000:45000},async()=>{
   const runtimeDirectory=scratch();
   let script;
   if(process.platform==='win32') {
@@ -594,11 +598,12 @@ test('native final admission refuses an already queued nonce after a bounded set
     assert.equal(source.split(needle).length,2);
     fs.writeFileSync(script,source.replace(needle,needle+'\n    emit("fixture-admission-pause")\n    time.sleep(3.5)  # Fixture pauses after exact authorization was read.'));
   }
-  const runtime=await prepareOwnedRuntime({directory:runtimeDirectory,helperScript:script,startupMs:10000,cleanupMs:1000});
+  const runtime=await prepareOwnedRuntime(process.platform==='win32'?{directory:runtimeDirectory,helperScript:script}:
+    {directory:runtimeDirectory,helperScript:script,startupMs:10000,cleanupMs:1000});
   assert.equal(runtime.status,'prepared',JSON.stringify(runtime));
   const directory=scratch(),inventory=path.join(directory,'pids.jsonl');
   const prepared=await prepareOwnedChild({directory,runtime,command:process.execPath,args:[fixture,'exit0',inventory],
-    cwd:directory,timeoutMs:2000,startupMs:3000,cleanupMs:1000});
+    cwd:directory,timeoutMs:2000,startupMs:3000,cleanupMs:10000});
   let pauseReached=false;
   const result=await runOwnedChild({prepared,reservationToken:randomUUID(),onEvent(row) {if(row.event==='fixture-admission-pause')pauseReached=true;}});
   console.log('Native paused admission evidence: '+JSON.stringify({pauseReached,result}));

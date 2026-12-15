@@ -23,6 +23,7 @@ import {
 } from "./StdLibMarker";
 import { oneValue, spreadCallArgs } from "./CallArgs";
 import { Tag } from "./Tag";
+import { RunMark, RunsValue, runsOf } from "./RunsValue";
 import { NativeFunctionCall } from "./NativeFunctionCall";
 import {
   BUILTIN_ITER_TAG,
@@ -169,7 +170,7 @@ function indexThroughMetatable(
   const indexFn = lookupMetamethod(base, "__index");
   if (indexFn == null) return null;
   if (isMetamethodFunction(indexFn)) {
-    const results = story.CallLuauFunction(indexFn, [
+    const results = story.CallMetamethod(indexFn, [
       base,
       key ?? new StringValue(keyStr),
     ]);
@@ -384,7 +385,7 @@ function tryBinaryMetamethod(
     if (handler == null && metaName === "__le") {
       const lt = sameComparisonHandler(callRhs, callLhs, "__lt");
       if (lt == null) return null;
-      const results = story.CallLuauFunction(lt, [callRhs, callLhs]) as
+      const results = story.CallMetamethod(lt, [callRhs, callLhs]) as
         | AbstractValue[]
         | null;
       const first = oneValue((results && results[0]) || new NullValue());
@@ -397,7 +398,7 @@ function tryBinaryMetamethod(
       lookupMetamethod(callLhs, metaName) ?? lookupMetamethod(callRhs, metaName);
   }
   if (handler == null) return null;
-  const results = story.CallLuauFunction(handler, [callLhs, callRhs]) as
+  const results = story.CallMetamethod(handler, [callLhs, callRhs]) as
     | AbstractValue[]
     | null;
   const first = oneValue((results && results[0]) || new NullValue());
@@ -441,7 +442,7 @@ function tryUnaryMetamethod(
   if (!(operand instanceof ObjectValue)) return null;
   const handler = lookupMetamethod(operand, metaName);
   if (handler == null) return null;
-  const results = story.CallLuauFunction(handler, [operand]) as
+  const results = story.CallMetamethod(handler, [operand]) as
     | AbstractValue[]
     | null;
   const result = oneValue((results && results[0]) || new NullValue());
@@ -721,7 +722,7 @@ function callThroughHandler(
   }
   pushCallResults(
     story,
-    story.CallLuauFunction(callHandler, [table, ...userArgs]) as
+    story.CallMetamethod(callHandler, [table, ...userArgs]) as
       | AbstractValue[]
       | null,
   );
@@ -903,7 +904,7 @@ export function callValueAsFunction(
         spreadCallArgs(nmArgs);
         pushCallResults(
           story,
-          story.CallLuauFunction(nmHandler, nmArgs) as AbstractValue[] | null,
+          story.CallMetamethod(nmHandler, nmArgs) as AbstractValue[] | null,
         );
         return;
       }
@@ -953,7 +954,7 @@ function newindexThroughMetatable(
   const passedKey =
     (key as AbstractValue | null) ?? (new NullValue() as AbstractValue);
   if (isMetamethodFunction(newindexFn)) {
-    story.CallLuauFunction(newindexFn, [base, passedKey, newVal]);
+    story.CallMetamethod(newindexFn, [base, passedKey, newVal]);
     return true;
   }
   if (newindexFn instanceof ObjectValue) {
@@ -1453,6 +1454,22 @@ export function captureTag(
   state.PushEvaluationStack(new Tag(clean(sb.toString())));
 }
 
+export function captureRuns(state: any): RunsValue {
+  let consumed = 0;
+  for (let i = state.outputStream.length - 1; i >= 0; --i) {
+    consumed++;
+    const obj = state.outputStream[i];
+    if (obj instanceof ControlCommand && obj.commandType == ControlCommand.CommandType.BeginString) break;
+  }
+  const start = state.outputStream.length - consumed;
+  const captured: InkObject[] = state.outputStream.slice(start + 1);
+  state.PopFromOutputStream(consumed);
+  for (const obj of captured) {
+    if (obj instanceof Tag) state.PushToOutputStream(obj);
+  }
+  return new RunsValue(runsOf(captured.filter((obj) => !(obj instanceof Tag))));
+}
+
 export function captureString(state: any): StringValue {
   let contentStackForString: InkObject[] = [];
   let contentToRetain: InkObject[] = [];
@@ -1475,6 +1492,8 @@ export function captureString(state: any): StringValue {
     }
     if (obj instanceof StringValue) {
       contentStackForString.push(obj);
+    } else if (obj instanceof RunMark && obj.mark.kind === "raw") {
+      contentStackForString.push(new StringValue(obj.mark.text));
     }
   }
 
