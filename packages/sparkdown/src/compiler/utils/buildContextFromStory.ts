@@ -70,12 +70,15 @@ function levelProps(level: ValueMap): Record<string, unknown> {
   return out;
 }
 
+const OWN_LEVEL_TYPES: ReadonlySet<string> = new Set(["style"]);
+
 export function convertDefine(
   define: Define,
   ownFields?: ReadonlySet<string>,
+  ownLevel = false,
 ): Record<string, unknown> {
   let merged: Record<string, unknown> = {};
-  for (let i = define.levels.length - 1; i >= 0; i -= 1) {
+  for (let i = ownLevel ? 0 : define.levels.length - 1; i >= 0; i -= 1) {
     const props = levelProps(define.levels[i]!);
     if (i > 0) {
       for (const field of ownFields ?? []) delete props[field];
@@ -124,6 +127,18 @@ function listAnimationKeyframes(
   }
 }
 
+export function overlayStructs(
+  compiled: Record<string, unknown> | undefined,
+  declared: Record<string, unknown>,
+): Record<string, unknown> {
+  const merged: Record<string, unknown> = { ...compiled };
+  for (const [name, struct] of Object.entries(declared)) {
+    const base = compiled && Object.hasOwn(compiled, name) ? compiled[name] : undefined;
+    setField(merged, name, base === undefined ? struct : deepMerge(base, struct));
+  }
+  return merged;
+}
+
 export function buildDefinesContext(
   defines: readonly Define[],
   onlyType?: string,
@@ -143,7 +158,7 @@ export function buildDefinesContext(
       if (onlyType && lister !== onlyType) continue;
       const structs = (context[lister] ??= {});
       if (Object.hasOwn(structs, define.name)) continue;
-      setField(structs, define.name, convertDefine(define, OWN_FIELDS[lister]));
+      setField(structs, define.name, convertDefine(define, OWN_FIELDS[lister], OWN_LEVEL_TYPES.has(lister)));
     }
   }
   applyBuiltinDefaults(context);
