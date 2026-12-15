@@ -1,8 +1,19 @@
-import type { ChunkChanges } from "../compiler/types/ProgramChangeSummary";
+import type {
+  ChunkChanges,
+  RewrittenChunk,
+} from "../compiler/types/ProgramChangeSummary";
 import { functionChunksOf, type BuildRecord } from "./ChunkStore";
-import type { ProgramRoot } from "./ProgramRoot";
+import { CHOICE_ONCE, Op, flagsOf, opOf } from "./ProgramInstructions";
+import type { ChunkPosition, ProgramRoot } from "./ProgramRoot";
 import {
+  B_BREAK,
+  B_RESUME,
+  B_SCOPES_FLAGS,
+  B_SEQUENCE,
+  HEADER_WORDS,
+  blockField,
   chunkId,
+  codeWords,
   exportCount,
   exportSymbol,
   sameChunks,
@@ -20,13 +31,128 @@ const definitionKey = (root: ProgramRoot, symbol: number): string => {
   return `${at.sequence.id}:${chunk ? chunkId(chunk) : -1}:${at.offset}`;
 };
 
+const sameBlock = (
+  was: ProgramChunk,
+  now: ProgramChunk,
+  block: number,
+): boolean =>
+  [B_SEQUENCE, B_RESUME, B_BREAK, B_SCOPES_FLAGS].every(
+    (field) => blockField(was, block, field) === blockField(now, block, field),
+  );
+
+const sameChoiceCount = (
+  was: ProgramChunk,
+  now: ProgramChunk,
+  entry: number,
+): boolean =>
+  was[HEADER_WORDS + entry] === now[HEADER_WORDS + entry] &&
+  was[HEADER_WORDS + entry + 1] === now[HEADER_WORDS + entry + 1];
+
+const sameReads = (
+  was: ProgramChunk,
+  now: ProgramChunk,
+  offset: number,
+): boolean => {
+  const w0 = now[HEADER_WORDS + offset]!;
+  const arg = now[HEADER_WORDS + offset + 1]!;
+  switch (opOf(w0)) {
+    case Op.EnterBlock:
+      return sameBlock(was, now, arg);
+    case Op.Choice:
+      return (
+        (flagsOf(w0) & CHOICE_ONCE) === 0 ||
+        sameChoiceCount(was, now, offset + 2 + arg)
+      );
+    default:
+      return true;
+  }
+};
+
+const sharedCodeWords = (was: ProgramChunk, now: ProgramChunk): number => {
+  const words = Math.min(codeWords(was), codeWords(now));
+  for (let offset = 0; offset < words; offset += 2) {
+    const at = HEADER_WORDS + offset;
+    if (
+      was[at] !== now[at] ||
+      was[at + 1] !== now[at + 1] ||
+      !sameReads(was, now, offset)
+    ) {
+      return offset;
+    }
+  }
+  return words;
+};
+
+const bySequence = (
+  root: ProgramRoot,
+  ids: readonly number[],
+): Map<number, ProgramChunk[]> => {
+  const places = new Map<number, ChunkPosition[]>();
+  for (const id of ids) {
+    const at = root.position(id);
+    if (at) {
+      const listed = places.get(at.sequence.id);
+      if (listed) {
+        listed.push(at);
+      } else {
+        places.set(at.sequence.id, [at]);
+      }
+    }
+  }
+  return new Map(
+    [...places].map(([sequence, listed]) => [
+      sequence,
+      listed
+        .sort((a, b) => a.entry - b.entry)
+        .map((at) => at.sequence.arrays.chunks[at.entry]!),
+    ]),
+  );
+};
+
+const rewrittenChunks = (
+  before: ProgramRoot,
+  after: ProgramRoot,
+  dropped: readonly number[],
+  emitted: readonly number[],
+): RewrittenChunk[] => {
+  if (
+    dropped.length === 0 ||
+    emitted.length === 0 ||
+    before.generation !== after.generation
+  ) {
+    return [];
+  }
+  const rewritten: RewrittenChunk[] = [];
+  const old = bySequence(before, dropped);
+  for (const [sequence, chunks] of bySequence(after, emitted)) {
+    const were = old.get(sequence) ?? [];
+    for (let i = 0; i < Math.min(were.length, chunks.length); i += 1) {
+      const sharedWords = sharedCodeWords(were[i]!, chunks[i]!);
+      if (sharedWords > 0) {
+        rewritten.push({
+          from: chunkId(were[i]!),
+          to: chunkId(chunks[i]!),
+          sharedWords,
+        });
+      }
+    }
+  }
+  return rewritten.sort((a, b) => a.to - b.to);
+};
+
 export const rootChanges = (
   before: ProgramRoot | undefined,
   after: ProgramRoot,
   build?: BuildRecord,
 ): ChunkChanges => {
   if (before === after) {
-    return { dropped: [], emitted: [], moved: [], initializers: false };
+    return {
+      dropped: [],
+      emitted: [],
+      rewritten: [],
+      moved: [],
+      initializers: false,
+    };
   }
   if (
     before &&
@@ -80,6 +206,7 @@ const buildChanges = (
   return {
     dropped: dropped.sort(ascending),
     emitted: emitted.sort(ascending),
+    rewritten: rewrittenChunks(before, after, dropped, emitted),
     moved: moved.sort(ascending),
     initializers: build.declarationsChanged,
   };
@@ -140,6 +267,7 @@ const wholeRootChanges = (
   return {
     dropped: dropped.sort(ascending),
     emitted: emitted.sort(ascending),
+    rewritten: before ? rewrittenChunks(before, after, dropped, emitted) : [],
     moved,
     initializers,
   };

@@ -4,7 +4,7 @@ import { readConfigDefine } from "@impower/sparkdown/src/compiler/lower/lowerers
 import { type ConfigField } from "@impower/sparkdown/src/compiler/lower/lowerers/lowerConfigDefine";
 import { MORPH_LITERAL_KEYS, MORPH_LITERAL_LIST_KEYS } from "@impower/sparkdown/src/compiler/morph/morphSchema";
 import { ancestorMatching } from "@impower/sparkdown/src/compiler/utils/ancestorMatching";
-import { getLocalScope, LOCAL_SCOPE_NODES } from "@impower/sparkdown/src/compiler/utils/localScopes";
+import { getLocalScope, insideConstScope } from "@impower/sparkdown/src/compiler/utils/localScopes";
 import { VARIABLE_DEFINITION_NAMES } from "@impower/sparkdown/src/compiler/utils/variableDefinitionNames";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
@@ -24,13 +24,6 @@ interface DefineVariable {
   declaration: string;
 }
 
-const insideFunction = (node: SyntaxNode) => {
-  for (let parent = node.parent; parent; parent = parent.parent) {
-    if (LOCAL_SCOPE_NODES.constScopes.has(parent.name)) return true;
-  }
-  return false;
-};
-
 const defineVariables = (scripts: Map<string, AnnotatedScript>): Map<string, DefineVariable> => {
   const variables = new Map<string, DefineVariable>();
   for (const { annotations, tree, read } of scripts.values()) {
@@ -43,7 +36,7 @@ const defineVariables = (scripts: Map<string, AnnotatedScript>): Map<string, Def
         if (!variables.has(name) && getLocalScope(tree, cur.from, read, false, "var") === undefined) {
           const definition: SyntaxNode | null = ancestorMatching(tree.resolveInner(cur.from, 1), VARIABLE_DEFINITION_NAMES);
           const modifier = definition ? getDescendent("LuauScopeModifier", definition) : null;
-          if (definition && modifier && !insideFunction(definition)) {
+          if (definition && modifier && !insideConstScope(definition)) {
             variables.set(name, {
               name,
               keyword: read(modifier.from, modifier.to).trim(),

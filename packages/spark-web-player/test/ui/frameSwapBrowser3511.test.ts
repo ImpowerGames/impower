@@ -14,6 +14,7 @@ interface Layout {
   height: number;
   letters: number;
   typed: number;
+  text: string;
 }
 
 interface Sample {
@@ -280,6 +281,22 @@ describe("in Chromium, one layout replacing another in a screen's shared frame (
       checkSwap(growing, short, tall);
       const shrinking = await call<Sample[]>(page, "across", "Fine, let us go.");
       checkSwap(shrinking, tall, short);
+    } finally {
+      await page.context().close();
+    }
+  }, 120_000);
+
+  test("the leaving layout keeps the outgoing speaker and line for its whole @hide (I-3526)", async () => {
+    const { page, first } = await open(SHARED);
+    try {
+      const outgoing = first.layouts[0]!.text;
+      expect(outgoing).toBe("MIAHello there.");
+      const frames = await call<Sample[]>(page, "across", "Well, I mean.");
+      const { swapping } = describeSwap(frames);
+      expect(swapping.length).toBeGreaterThan(0);
+      for (const sample of swapping) {
+        expect(sample.layouts[0]!.text, "the leaving layout shows the line it showed at the click").toBe(outgoing);
+      }
     } finally {
       await page.context().close();
     }

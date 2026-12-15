@@ -18,8 +18,9 @@ import {
   TableItemKind,
   UnaryOp,
 } from "../../typecheck/Ast";
-import { lowerNamePath, pathNames } from "../expression/lowerExpression";
+import { lowerNamePath, type PathName, pathNames } from "../expression/lowerExpression";
 import { ConfigVariable } from "../utils/configVariable";
+import type { VariableLookup } from "../../utils/variableLiterals";
 import { isDefineMethodCall } from "../../utils/defineMethodCall";
 import { isDefineStatementStart } from "../../utils/defineStatement";
 import {
@@ -130,12 +131,13 @@ export function readConfigDefineBody(
   kind: ConfigDefineKind,
   ctx: LowerContext,
   reporting: { structureErrors: InkDiagnostic[]; diagnostics: InkDiagnostic[] } | null,
+  lookup?: VariableLookup,
 ): ConfigDefineBody {
   const reader = new ConfigBodyReader(kind, ctx, reporting?.structureErrors ?? null);
   const contentNode = defineMemberContent(define);
   const fields = reader.members(contentNode, true);
   const sources = new WeakMap<object, StructSource>();
-  const options = { ...reader.scalarOptions(), variables: reporting !== null };
+  const options = { ...reader.scalarOptions(), variables: reporting !== null, lookup };
   const evaluated = evaluate(fields, options, ctx, reporting?.diagnostics, sources, "");
   const body = Array.isArray(evaluated.value) ? { ...evaluated.value } : evaluated.value;
   if (body !== evaluated.value) sources.set(body, newSource());
@@ -148,6 +150,7 @@ interface ScalarOptions {
   literalKeys?: ReadonlySet<string>;
   literalListKeys?: ReadonlySet<string>;
   variables?: boolean;
+  lookup?: VariableLookup;
 }
 
 class ConfigBodyReader {
@@ -409,10 +412,14 @@ function scalarText(expr: AstExpr, ctx: LowerContext): string | null {
 // value-level: an already-read string value, holding only a number
 const NUMBER_TEXT = /^[-+]?(?:\d+(?:[.]\d*)?|[.]\d+)(?:[eE][-+]?\d+)?$/;
 
+function typedText(text: string, reading: ScalarReading): string | number {
+  // value-level: an already-read string value, holding only a number
+  return reading === "typed" && NUMBER_TEXT.test(text) ? Number(text) : text;
+}
+
 function readScalar(expr: AstExpr, reading: ScalarReading, ctx: LowerContext): unknown {
   const text = scalarText(expr, ctx);
-  // value-level: an already-read string value, holding only a number
-  if (text !== null) return reading === "typed" && NUMBER_TEXT.test(text) ? Number(text) : text;
+  if (text !== null) return typedText(text, reading);
   const range = rangeOf(expr.location, ctx);
   const source = ctx.read(range.from, range.to).trim();
   if (reading === "literal") return source;
@@ -431,6 +438,12 @@ function readScalar(expr: AstExpr, reading: ScalarReading, ctx: LowerContext): u
   const path = pathNames(expr);
   if (path?.length === 2) return { $type: path[0]!.name, $name: path[1]!.name };
   return undefined;
+}
+
+function variableLiteral(name: PathName[], reading: ScalarReading, options: ScalarOptions): unknown {
+  const value = options.lookup?.(name[0]!.name);
+  if (value === null || value === undefined) return undefined;
+  return typeof value === "string" ? typedText(value, reading) : value;
 }
 
 function variableName(expr: AstExpr, reading: ScalarReading) {
@@ -485,8 +498,9 @@ function evaluate(
         const reading = literalItems ? "literal" : options.reading;
         const name = variableName(field.value.expr, reading);
         if (name) {
-          if (options.variables) {
-            arr.push(new ConfigVariable(lowerNamePath(name, field.value.expr.location, ctx)));
+          const known = options.variables ? new ConfigVariable(lowerNamePath(name, field.value.expr.location, ctx)) : variableLiteral(name, reading, options);
+          if (known !== undefined) {
+            arr.push(known);
             source.items.push(field.line);
             source.itemValues.push(field.value.span);
           }
@@ -519,7 +533,8 @@ function evaluate(
     const reading = options.literalKeys?.has(key) ? "literal" : options.reading;
     const name = variableName(field.value.expr, reading);
     if (name) {
-      if (options.variables) setStructField(obj, key, new ConfigVariable(lowerNamePath(name, field.value.expr.location, ctx)));
+      const known = options.variables ? new ConfigVariable(lowerNamePath(name, field.value.expr.location, ctx)) : variableLiteral(name, reading, options);
+      if (known !== undefined) setStructField(obj, key, known);
       source.keys.set(key, keySpan);
       source.lines.set(key, line);
       source.values.set(key, field.value.span);
