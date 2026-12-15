@@ -130,6 +130,12 @@ const isSvg = (item: AssetItem): boolean =>
   item.kind === "image" &&
   (/\.svg(\?|$)/i.test(item.src) || item.src.includes("attributes="));
 
+const isFilteredSvg = (item: AssetItem): boolean =>
+  item.kind === "image" && item.src.includes("attributes=");
+
+const isPredictedFilter = (entry: Entry): boolean =>
+  entry.priority >= 2 && isFilteredSvg(entry.item);
+
 export class AssetCache {
   protected _entries = new Map<string, Entry>();
 
@@ -140,6 +146,8 @@ export class AssetCache {
   protected _inFlightBackground = 0;
 
   protected _inFlightGate = 0;
+
+  protected _predictedFilter?: Entry;
 
   protected _loading = new Set<Entry>();
 
@@ -801,6 +809,17 @@ export class AssetCache {
     return false;
   }
 
+  protected predictedFilterHeld(): boolean {
+    return (
+      this._predictedFilter !== undefined ||
+      this._hinted.some(
+        (e) =>
+          this._entries.get(e.key) === e &&
+          (e.state === "queued" || e.state === "loading"),
+      )
+    );
+  }
+
   protected demote(entry: Entry): void {
     this.dequeue(entry);
     entry.priority = entry.pins.size > 0 ? 1 : 2;
@@ -838,7 +857,20 @@ export class AssetCache {
     if (priority >= 2 && this.gatePending()) {
       return false;
     }
+    if (isPredictedFilter(entry) && this.predictedFilterHeld()) {
+      return false;
+    }
     return this._inFlightBackground < this._maxConcurrent - this._expressSlots;
+  }
+
+  protected nextToStart(queue: Entry[]): number {
+    const head = queue[0];
+    if (!head || this.canStart(head)) {
+      return head ? 0 : -1;
+    }
+    return isPredictedFilter(head) && this.predictedFilterHeld()
+      ? queue.findIndex((e) => !isPredictedFilter(e) && this.canStart(e))
+      : -1;
   }
 
   protected pump(): void {
@@ -852,12 +884,11 @@ export class AssetCache {
         started = false;
         for (let priority = 0; priority < this._queues.length; priority++) {
           const queue = this._queues[priority]!;
-          const head = queue[0];
-          if (!head || !this.canStart(head)) {
+          const next = this.nextToStart(queue);
+          if (next < 0) {
             continue;
           }
-          queue.shift();
-          this.start(head);
+          this.start(queue.splice(next, 1)[0]!);
           started = true;
           break;
         }
@@ -877,6 +908,9 @@ export class AssetCache {
       this._inFlightGate++;
     }
     this._loading.add(entry);
+    if (isPredictedFilter(entry)) {
+      this._predictedFilter = entry;
+    }
     let done = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const finish = (ok: boolean, bytes: number) => {
@@ -889,6 +923,9 @@ export class AssetCache {
         timer = undefined;
       }
       this._loading.delete(entry);
+      if (this._predictedFilter === entry) {
+        this._predictedFilter = undefined;
+      }
       this._inFlight--;
       if (background) {
         this._inFlightBackground--;

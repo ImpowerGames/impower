@@ -84,6 +84,11 @@ const image = (src: string): ImageAssetItem => ({ kind: "image", src });
 const images = (n: number, prefix = "i"): ImageAssetItem[] =>
   Array.from({ length: n }, (_, i) => image(`/file:/${prefix}${i}.png?v=1`));
 
+const filtered = (n: number): ImageAssetItem[] =>
+  Array.from({ length: n }, (_, i) =>
+    image(`/file:/look${i}.svg?v=1&attributes=%7B%22gloves%22%3A%22on%22%7D`),
+  );
+
 const IMAGE_BYTES = 1000 * 1000 * 4;
 
 describe("AssetCache", () => {
@@ -119,6 +124,74 @@ describe("AssetCache", () => {
     expect(inFlight().some((i) => i.src === "/file:/gate6.png?v=1")).toBe(true);
     await finish("/file:/i0.png?v=1");
     expect(inFlight().some((i) => i.src === "/file:/i4.png?v=1")).toBe(false);
+  });
+
+  it("loads one predicted filtered SVG at a time, beside the plain files predicted with it", async () => {
+    const { cache, inFlight, finish } = makeCache();
+    cache.prefetch([...filtered(4), ...images(2)], 3);
+    const loading = () => inFlight().map((i) => i.src);
+    expect(loading()).toEqual([filtered(1)[0]!.src, ...images(2).map((i) => i.src)]);
+    await finish(filtered(1)[0]!.src);
+    expect(loading()).toContain(filtered(2)[1]!.src);
+    expect(loading().filter((src) => src.includes("attributes="))).toHaveLength(1);
+  });
+
+  it("starts hinted filtered SVGs at once while a predicted one holds the only predicted turn", () => {
+    const { cache, inFlight } = makeCache();
+    const look = filtered(6);
+    cache.prefetch(look.slice(0, 3), 2);
+    cache.hint(look.slice(3, 5));
+    expect(inFlight().map((i) => i.src)).toEqual([look[0]!.src, look[3]!.src, look[4]!.src]);
+  });
+
+  it("holds predicted filtered SVGs until the hinted pictures land, and lets them finish after", async () => {
+    const { cache, inFlight, finish } = makeCache();
+    const [hinted, first, second] = filtered(3);
+    cache.hint([hinted!]);
+    cache.prefetch([first!, second!, ...images(1)], 2);
+    const loading = () => inFlight().map((i) => i.src);
+    expect(loading()).toEqual([hinted!.src, images(1)[0]!.src]);
+    await finish(hinted!.src);
+    expect(loading()).toContain(first!.src);
+    await finish(first!.src);
+    await finish(second!.src);
+    expect(cache.isResident(second!.src)).toBe(true);
+  });
+
+  it("starts an update's filtered SVG ahead of every queued prediction, and holds them until it lands", async () => {
+    const { cache, inFlight, finish } = makeCache();
+    const predicted = filtered(4);
+    cache.prefetch(predicted, 3);
+    const gate = cache.request([predicted[3]!], 0, "preview:1");
+    const loading = () => inFlight().map((i) => i.src);
+    expect(loading()).toEqual([predicted[0]!.src, predicted[3]!.src]);
+    await finish(predicted[0]!.src);
+    expect(loading()).toEqual([predicted[3]!.src]);
+    await finish(predicted[3]!.src);
+    expect((await gate).loaded).toEqual([predicted[3]!.src]);
+    expect(loading()).toEqual([predicted[1]!.src]);
+  });
+
+  it("starts every filtered SVG one update asks for at once", () => {
+    const { cache, inFlight } = makeCache();
+    void cache.request(filtered(3), 0, "preview:1");
+    expect(inFlight()).toHaveLength(3);
+  });
+
+  it("finishes every predicted filtered SVG once no update is waiting", async () => {
+    const { cache, inFlight, finish } = makeCache();
+    const predicted = filtered(6);
+    cache.hint(predicted.slice(0, 2));
+    cache.prefetch(predicted.slice(2, 4), 2);
+    cache.prefetch(predicted.slice(4), 3);
+    const gate = cache.request([image("/file:/gate.png?v=1")], 0, "preview:1");
+    await finish("/file:/gate.png?v=1");
+    await gate;
+    for (let i = 0; i < predicted.length; i++) {
+      await finish(inFlight()[0]!.src);
+    }
+    expect(predicted.every((item) => cache.isResident(item.src))).toBe(true);
+    expect(cache.queuedCount).toBe(0);
   });
 
   it("moves a queued item up when it is asked for sooner", async () => {
