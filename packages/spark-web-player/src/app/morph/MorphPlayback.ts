@@ -35,7 +35,6 @@ import { backgroundRect, cssList, layerValue, svgIntrinsicSize, type Rect } from
 import { IDENTITY, multiply, type Affine } from "../../../../sparkdown/src/morph/affine";
 import { computedMotionPose, type MotionBox, type MotionPose } from "./motionPose";
 import { cssLength, layerPaint, splitTopLevel, type LayerBoxes, type LayerPaint } from "./pictureLayers";
-import { browserDrawingPacker, DrawingShelf, type DrawingPacker } from "./drawingShelf";
 import { dataUrlBytes, pictureFileComplete, pictureFileTraits, streamInflate } from "./pictureFileTraits";
 import { browserSvgLayerRasterizer, readSvgLayer, type SvgLayerRaster, type SvgLayerRasterizer, type SvgLayerSource } from "./svgLayerFile";
 
@@ -77,14 +76,7 @@ export interface PictureCanvasContext {
 
 export type PictureCanvasFactory = (canvas: HTMLCanvasElement) => PictureCanvasContext | null | undefined;
 
-export interface EncodedOutline {
-  url: string;
-  bytes?: number;
-  image?: HTMLImageElement;
-  release(): void;
-}
-
-export type OutlineEncoder = (canvas: HTMLCanvasElement) => Promise<EncodedOutline | undefined>;
+export type OutlineEncoder = (canvas: HTMLCanvasElement) => Promise<{ url: string; release(): void } | undefined>;
 
 function outlineWorker(scope: { onmessage: ((event: MessageEvent) => void) | null; postMessage(message: unknown): void }) {
   scope.onmessage = async (event: MessageEvent) => {
@@ -106,7 +98,7 @@ function outlineWorker(scope: { onmessage: ((event: MessageEvent) => void) | nul
 const OUTLINE_WORKER_IDLE_MS = 5000;
 const OUTLINE_WORKER_ANSWER_MS = 5000;
 
-type OutlineWorkerEncode = (picture: HTMLCanvasElement | ImageBitmap) => Promise<Blob | undefined>;
+type OutlineWorkerEncode = (canvas: HTMLCanvasElement) => Promise<Blob | undefined>;
 
 const outlineWorkers = new WeakMap<Window, OutlineWorkerEncode | null>();
 
@@ -172,11 +164,11 @@ export function workerOutlineEncode(view: Window & typeof globalThis): OutlineWo
     };
     return worker;
   };
-  const encode: OutlineWorkerEncode = async (picture) => {
+  const encode: OutlineWorkerEncode = async (canvas) => {
     if (broken) return undefined;
     let image: ImageBitmap;
     try {
-      image = await view.createImageBitmap(picture);
+      image = await view.createImageBitmap(canvas);
     } catch {
       return undefined;
     }
@@ -225,8 +217,8 @@ export const browserOutlineEncoder: OutlineEncoder = async (canvas) => {
       : null);
   if (!blob) return undefined;
   const url = urls.createObjectURL(blob);
-  const image = await decodeImage(doc, url);
-  return { url, bytes: blob.size, ...(image ? { image } : {}), release: () => urls.revokeObjectURL(url) };
+  await decodeImage(doc, url);
+  return { url, release: () => urls.revokeObjectURL(url) };
 };
 
 export interface Hold {
@@ -270,8 +262,6 @@ interface Outline {
   holders: Holders;
   ready: Promise<string | undefined>;
   url?: string;
-  bytes: number;
-  image?: HTMLImageElement;
   release?: () => void;
   distance?: number;
   stale?: boolean;
@@ -529,13 +519,13 @@ export const browserPictureLoader: PictureLoader = async (src, doc) => {
   const img = new Img();
   img.decoding = "async";
   img.src = src;
-  let decoded = true;
-  try {
-    await img.decode();
-  } catch {
-    decoded = false;
-  }
-  const bytes = await readPictureBytes(src, view);
+  const [decoded, bytes] = await Promise.all([
+    img.decode().then(
+      () => true,
+      () => false,
+    ),
+    readPictureBytes(src, view),
+  ]);
   const traits = bytes ? await pictureFileTraits(bytes, streamInflate(view)) : undefined;
   const svg = bytes && traits?.svg && view.DOMParser ? readSvgLayer(new TextDecoder().decode(bytes), new view.DOMParser(), { view, natural: { width: img.naturalWidth, height: img.naturalHeight } })
       : undefined;
@@ -781,7 +771,6 @@ export interface MorphPlaybackOptions {
   readPose?: MorphPoseReader;
   rasterizeSvgLayer?: SvgLayerRasterizer;
   encodeOutline?: OutlineEncoder;
-  packDrawings?: DrawingPacker;
 }
 
 export class MorphPlayback {
@@ -838,8 +827,6 @@ export class MorphPlayback {
     this.readPose = options.readPose ?? computedMotionPose;
     this.rasterizeSvgLayer = options.rasterizeSvgLayer ?? browserSvgLayerRasterizer;
     this.encodeOutline = options.encodeOutline ?? browserOutlineEncoder;
-    const packer = options.packDrawings ?? browserDrawingPacker(view as (Window & typeof globalThis) | null, workerOutlineEncode);
-    this.shelf = packer ? new DrawingShelf(packer) : undefined;
     const host =(view ?? window) as Window & typeof globalThis;
     const frames = typeof host.requestAnimationFrame === "function";
     this.requestFrame =
@@ -873,14 +860,10 @@ export class MorphPlayback {
       this.clearDrawings();
     }
     if (options.encodeOutline) this.encodeOutline = options.encodeOutline;
-    if (options.packDrawings) {
-      this.shelf?.clear();
-      this.shelf = new DrawingShelf(options.packDrawings);
-    }
   }
 
   protected outlines = new Map<string, Outline>();
-  protected static readonly IDLE_OUTLINE_BYTES = 16 * 1024 * 1024;
+  protected static readonly IDLE_OUTLINES = 8;
 
   outline(source: Extract<OutlineSource, { state: "ready" }>, forecast?: number): OutlineHold {
     const known = this.outlines.get(source.key);
@@ -892,12 +875,14 @@ export class MorphPlayback {
         known.distance = known.stale || known.distance === undefined ? forecast : Math.min(known.distance, forecast);
         known.stale = false;
       }
+      const url = known.url;
+      if (url && known.holders.idle) known.ready = decodeImage(this.overlay.ownerDocument, url).then(() => known.url);
       return this.holdOutline(known, forecast);
     }
     const bytes = source.width * source.height * FRAME_BYTES_PER_PIXEL;
     if (forecast !== undefined && !this.makeRoom(bytes, forecast)) {
       this.refuse(`outline ${source.key}`, bytes, forecast);
-      const refused: Outline = { key: source.key, width: source.width, height: source.height, bytes: 0, holders: new Holders(), ready: Promise.resolve(undefined) };
+      const refused: Outline = { key: source.key, width: source.width, height: source.height, holders: new Holders(), ready: Promise.resolve(undefined) };
       return this.holdOutline(refused, forecast);
     }
     if (forecast === undefined) this.makeRoom(bytes, 0);
@@ -906,7 +891,6 @@ export class MorphPlayback {
       key: source.key,
       width: source.width,
       height: source.height,
-      bytes: 0,
       holders: new Holders(),
       ready: Promise.resolve(undefined),
       ...(forecast !== undefined ? { distance: forecast } : {}),
@@ -929,18 +913,16 @@ export class MorphPlayback {
         .then((encoded) => {
           canvas.width = 0;
           canvas.height = 0;
+          if (!encoded) return undefined;
           if (this.outlines.get(source.key) !== outline) {
-            encoded?.release();
+            encoded.release();
             return undefined;
           }
-          outline.bytes = encoded?.bytes ?? bytes;
-          outline.url = encoded?.url;
-          outline.image = encoded?.image;
-          outline.release = encoded?.release;
-          this.trimOutlines();
-          return outline.url;
+          outline.url = encoded.url;
+          outline.release = encoded.release;
+          return encoded.url;
         });
-    } else outline.bytes = bytes;
+    }
     this.trimOutlines();
     return hold;
   }
@@ -965,18 +947,12 @@ export class MorphPlayback {
     if (this.outlines.get(outline.key) === outline) this.outlines.delete(outline.key);
     outline.release?.();
     outline.release = undefined;
-    outline.image = undefined;
     outline.url = undefined;
   }
 
   protected trimOutlines() {
     const idle = [...this.outlines.values()].filter((outline) => outline.holders.idle && outline.distance === undefined);
-    let held = idle.reduce((bytes, outline) => bytes + outline.bytes, 0);
-    for (const outline of idle) {
-      if (held <= MorphPlayback.IDLE_OUTLINE_BYTES) break;
-      held -= outline.bytes;
-      this.dropOutline(outline);
-    }
+    for (const outline of idle.slice(0, Math.max(0, idle.length - MorphPlayback.IDLE_OUTLINES))) this.dropOutline(outline);
   }
 
   pictureNow(src: string): PictureBitmap | undefined {
@@ -1004,8 +980,26 @@ export class MorphPlayback {
     return loading;
   }
 
+  request(contents: readonly { morph?: MorphImageContent; pictures?: LayeredPicture[] }[]): () => void {
+    const controller = new AbortController();
+    const refs = new Map<string, MorphRef>();
+    for (const { morph, pictures } of contents) {
+      for (const play of morph?.plays ?? []) {
+        refs.set(play.ref.key, play.ref);
+        for (const file of play.picture?.files ?? []) for (const own of file.plays ?? []) refs.set(own.ref.key, own.ref);
+      }
+      for (const picture of pictures ?? []) if (picture.vector) for (const file of picture.files) void this.picture(file.src);
+    }
+    for (const ref of refs.values()) {
+      this.host.resolve(ref, { signal: controller.signal }).then(
+        (handle) => handle.release(),
+        () => undefined,
+      );
+    }
+    return () => controller.abort();
+  }
+
   protected drawings = new Map<string, Drawing>();
-  protected shelf?: DrawingShelf;
   recording?: Set<string>;
   protected sources = new WeakMap<SvgLayerSource, number>();
   protected sourceCount = 0;
@@ -1033,9 +1027,7 @@ export class MorphPlayback {
       }
       this.refused.delete(key);
       const made: Drawing = { key, bytes, holders: new Holders(), made: Promise.resolve(undefined), ...(forecast !== undefined ? { distance: forecast } : {}) };
-      const draw = () => this.rasterizeSvgLayer(source, natural, width, height, doc);
-      const shelved = this.shelf?.take(key);
-      made.made = (shelved ? shelved.then((raster) => raster ?? draw()) : draw())
+      made.made = this.rasterizeSvgLayer(source, natural, width, height, doc)
         .catch(() => undefined)
         .then((raster) => {
           if (this.drawings.get(key) !== made) {
@@ -1068,8 +1060,7 @@ export class MorphPlayback {
   }
 
   atHand(source: SvgLayerSource, natural: { width: number; height: number }, width: number, height: number, byText = false): boolean {
-    const key = this.drawingKey(source, natural, width, height, byText);
-    return !!this.drawings.get(key)?.raster || !!this.shelf?.has(key);
+    return !!this.drawings.get(this.drawingKey(source, natural, width, height, byText))?.raster;
   }
 
   protected drawingKey(source: SvgLayerSource, natural: { width: number; height: number }, width: number, height: number, byText: boolean): string {
@@ -1088,16 +1079,8 @@ export class MorphPlayback {
 
   protected settleDrawing(drawing: Drawing) {
     if (!drawing.holders.idle || this.drawings.get(drawing.key) !== drawing) return;
-    if (drawing.distance !== undefined) {
-      this.makeRoom(0, 0);
-      return;
-    }
-    const raster = drawing.raster;
-    if (raster && this.shelf) {
-      this.drawings.delete(drawing.key);
-      drawing.raster = undefined;
-      this.shelf.put(drawing.key, raster, drawing.bytes);
-    } else this.dropDrawing(drawing);
+    if (drawing.distance === undefined) this.dropDrawing(drawing);
+    else this.makeRoom(0, 0);
   }
 
   protected dropDrawing(drawing: Drawing) {
@@ -1225,7 +1208,6 @@ export class MorphPlayback {
 
   protected clearDrawings() {
     for (const drawing of [...this.drawings.values()]) this.dropDrawing(drawing);
-    this.shelf?.clear();
   }
 
   protected reporting: MorphHost = {
@@ -1699,11 +1681,8 @@ class DeliveredArtifacts {
   }
 }
 
-const ARTIFACT_BYTES = 48 * 1024 * 1024;
-
 function defaultHost(delivered: DeliveredArtifacts): MorphHost {
   const service = new MorphBakeService({
-    limits: { maxBytes: ARTIFACT_BYTES },
     ...(typeof URL.createObjectURL === "function"
       ? { createObjectURL: (blob: Blob) => URL.createObjectURL(blob), revokeObjectURL: (url: string) => URL.revokeObjectURL(url) }
       : {}),
@@ -1768,14 +1747,13 @@ function inNextTask(view: (Window & typeof globalThis) | null, run: () => void) 
   port2.postMessage(null);
 }
 
-async function decodeImage(doc: Document, url: string): Promise<HTMLImageElement | undefined> {
+async function decodeImage(doc: Document, url: string): Promise<void> {
   const Img = doc.defaultView?.Image;
-  if (!Img) return undefined;
+  if (!Img) return;
   const img = new Img();
   img.crossOrigin = "anonymous";
   img.src = url;
   if (typeof img.decode === "function") await img.decode().catch(() => undefined);
-  return img;
 }
 
 export class MorphLayer {

@@ -85,36 +85,55 @@ export function segLength(s: Cubic, steps = 24): number {
   return len;
 }
 
-export function tForFraction(s: Cubic, frac: number, steps = 32): number {
-  if (isLine(s)) return Math.max(0, Math.min(1, frac));
-  const target = frac * segLength(s, steps);
-  let len = 0,
-    prev = s.p0;
-  for (let i = 1; i <= steps; i++) {
-    const p = evalCubic(s, i / steps);
-    const d = dist(p, prev);
-    if (len + d >= target) return d === 0 ? (i - 1) / steps : (i - 1 + (target - len) / d) / steps;
-    len += d;
-    prev = p;
-  }
-  return 1;
-}
+const ARC_STEPS = 32;
 
-export function fractionForT(s: Cubic, t: number, steps = 32): number {
-  if (isLine(s)) return Math.max(0, Math.min(1, t));
-  const total = segLength(s, steps);
-  if (!total) return 0;
-  const at = Math.max(0, Math.min(1, t)) * steps;
-  let len = 0,
-    prev = s.p0;
-  for (let i = 1; i <= steps; i++) {
-    const p = evalCubic(s, i / steps);
-    const d = dist(p, prev);
-    if (i >= at) return (len + d * (at - (i - 1))) / total;
-    len += d;
-    prev = p;
+export class CubicArc {
+  protected straight: boolean;
+  protected reached: number[] = [0];
+  protected chords: number[] = [0];
+
+  constructor(protected cubic: Cubic) {
+    this.straight = isLine(cubic);
+    if (this.straight) return;
+    let len = 0,
+      prev = cubic.p0;
+    for (let i = 1; i <= ARC_STEPS; i++) {
+      const p = evalCubic(cubic, i / ARC_STEPS);
+      const d = dist(p, prev);
+      len += d;
+      this.chords.push(d);
+      this.reached.push(len);
+      prev = p;
+    }
   }
-  return 1;
+
+  tAt(fraction: number): number {
+    if (this.straight) return Math.max(0, Math.min(1, fraction));
+    const { reached, chords } = this;
+    const target = fraction * reached[ARC_STEPS]!;
+    for (let i = 1; i <= ARC_STEPS; i++) {
+      if (reached[i]! < target) continue;
+      const d = chords[i]!;
+      return d === 0 ? (i - 1) / ARC_STEPS : (i - 1 + (target - reached[i - 1]!) / d) / ARC_STEPS;
+    }
+    return 1;
+  }
+
+  pointAt(fraction: number): Point {
+    return evalCubic(this.cubic, this.tAt(fraction));
+  }
+
+  fractionAt(t: number): number {
+    if (this.straight) return Math.max(0, Math.min(1, t));
+    const { reached, chords } = this;
+    const total = reached[ARC_STEPS]!;
+    if (!total) return 0;
+    const at = Math.max(0, Math.min(1, t)) * ARC_STEPS;
+    for (let i = 1; i <= ARC_STEPS; i++) {
+      if (i >= at) return (reached[i - 1]! + chords[i]! * (at - (i - 1))) / total;
+    }
+    return 1;
+  }
 }
 
 export const clamp01 = (x: number): number => Math.max(0, Math.min(1, x));
@@ -124,6 +143,7 @@ export class ArcLoop {
   readonly lengths: number[];
   readonly total: number;
   readonly starts: number[];
+  protected arcs: (CubicArc | undefined)[] = [];
 
   constructor(loop: Cubic[]) {
     this.loop = loop;
@@ -140,6 +160,10 @@ export class ArcLoop {
     this.starts = starts;
   }
 
+  arcOf(segment: number): CubicArc {
+    return (this.arcs[segment] ??= new CubicArc(this.loop[segment]!));
+  }
+
   segmentAt(f: number): number {
     const m = ((f % 1) + 1) % 1;
     for (let i = 0; i < this.loop.length; i++) {
@@ -154,13 +178,13 @@ export class ArcLoop {
     const s0 = this.starts[si]!,
       s1 = this.starts[si + 1]!;
     const frac = (m - s0) / (s1 - s0 || 1);
-    return evalCubic(this.loop[si]!, tForFraction(this.loop[si]!, clamp01(frac)));
+    return this.arcOf(si).pointAt(clamp01(frac));
   }
 
   fractionAt(segment: number, t: number): number {
     const s0 = this.starts[segment]!,
       s1 = this.starts[segment + 1]!;
-    return s0 + fractionForT(this.loop[segment]!, t) * (s1 - s0);
+    return s0 + this.arcOf(segment).fractionAt(t) * (s1 - s0);
   }
 
   directionAt(f: number, step = 0.002): Point {
@@ -251,14 +275,24 @@ export function flattenCubic(c: Cubic, n = 8): Point[] {
   return out;
 }
 
-export function segmentsCross(a: Point, b: Point, c: Point, d: Point): boolean {
-  const dx1 = b[0] - a[0],
-    dy1 = b[1] - a[1],
-    dx2 = d[0] - c[0],
-    dy2 = d[1] - c[1],
+interface Edge {
+  from: Point;
+  to: Point;
+  dx: number;
+  dy: number;
+  length: number;
+}
+
+const edgeOf = (from: Point, to: Point): Edge => {
+  const dx = to[0] - from[0],
+    dy = to[1] - from[1];
+  return { from, to, dx, dy, length: Math.hypot(dx, dy) };
+};
+
+function edgesCross(e1: Edge, e2: Edge): boolean {
+  const { from: a, dx: dx1, dy: dy1, length: l1 } = e1,
+    { from: c, to: d, dx: dx2, dy: dy2, length: l2 } = e2,
     den = dx1 * dy2 - dy1 * dx2;
-  const l1 = Math.hypot(dx1, dy1),
-    l2 = Math.hypot(dx2, dy2);
   const scale = l1 * l2;
   if (scale === 0) return false;
   if (Math.abs(den) < 1e-12 * scale) {
@@ -293,10 +327,10 @@ export function selfIntersects(loop: Cubic[]): boolean {
 }
 
 export function cubicKnots(c: Cubic, n = 16): boolean {
-  const pts = flattenCubic(c, n);
-  for (let i = 0; i < pts.length - 1; i++) {
-    for (let j = i + 2; j < pts.length - 1; j++) {
-      if (segmentsCross(pts[i]!, pts[i + 1]!, pts[j]!, pts[j + 1]!)) return true;
+  const edges = flattenCubic(c, n).flatMap((point, i, pts) => (i + 1 < pts.length ? [edgeOf(point, pts[i + 1]!)] : []));
+  for (let i = 0; i < edges.length; i++) {
+    for (let j = i + 2; j < edges.length; j++) {
+      if (edgesCross(edges[i]!, edges[j]!)) return true;
     }
   }
   return false;
@@ -322,10 +356,11 @@ export function cubicDoublePoint(c: Cubic): [number, number] | null {
 export function polygonSelfIntersects(pts: Point[]): boolean {
   const n = pts.length;
   if (n < 4) return false;
+  const edges = pts.map((point, i) => edgeOf(point, pts[(i + 1) % n]!));
   for (let i = 0; i < n; i++) {
     for (let j = i + 2; j < n; j++) {
       if (i === 0 && j === n - 1) continue;
-      if (segmentsCross(pts[i]!, pts[(i + 1) % n]!, pts[j]!, pts[(j + 1) % n]!)) return true;
+      if (edgesCross(edges[i]!, edges[j]!)) return true;
     }
   }
   return false;
@@ -356,6 +391,7 @@ export function loopToPolyline(loop: Cubic[], n: number, f0 = 0): Point[] {
 
 export function chainToPolyline(chain: Cubic[], n: number): Point[] {
   const lengths = chain.map((s) => segLength(s));
+  const arcs = chain.map((s) => new CubicArc(s));
   const total = lengths.reduce((a, b) => a + b, 0) || 1;
   const out: Point[] = [];
   for (let i = 0; i < n; i++) {
@@ -370,7 +406,7 @@ export function chainToPolyline(chain: Cubic[], n: number): Point[] {
       acc += lengths[k]!;
     }
     const frac = clamp01((target - acc) / (lengths[si] || 1));
-    out.push(evalCubic(chain[si]!, tForFraction(chain[si]!, frac)));
+    out.push(arcs[si]!.pointAt(frac));
   }
   return out;
 }
@@ -458,7 +494,8 @@ export function resampleAtFractions(loop: Cubic[], fractions: number[]): Cubic[]
     if (a1m < 1e-9) a1m = 1;
     const f1 = clamp01((a1m - s0) / (s1 - s0 || 1));
     const seg = loop[si]!;
-    out.push(subCubic(seg, tForFraction(seg, f0), tForFraction(seg, f1 < f0 ? 1 : f1)));
+    const along = arc.arcOf(si);
+    out.push(subCubic(seg, along.tAt(f0), along.tAt(f1 < f0 ? 1 : f1)));
   }
   return out;
 }
