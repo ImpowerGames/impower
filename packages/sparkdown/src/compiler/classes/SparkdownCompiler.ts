@@ -455,6 +455,7 @@ function getCompiledPrelude(): {
   const compiler = new SparkdownCompiler();
   compiler.configure({
     useBuiltinsPrelude: false,
+    skipValidation: true,
     definitions: { builtins: {} as any },
     files: [
       {

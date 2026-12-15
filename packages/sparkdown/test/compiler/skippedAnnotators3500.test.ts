@@ -84,8 +84,7 @@ describe("a compiler that skips validation", () => {
     vi.restoreAllMocks();
   });
 
-  it("runs neither the reference nor the validation annotator when it parses, updates, previews or compiles", () => {
-    programOf(compilerFor(SOURCE, true));
+  it("runs neither the reference nor the validation annotator on the builtins or the project when it parses, updates, previews or compiles", () => {
     const calls = watched();
     const compiler = compilerFor(SOURCE, true);
     programOf(compiler);
