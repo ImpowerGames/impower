@@ -127,7 +127,7 @@ export class StorySnapshots {
     if (this._unsettled.size === 0) {
       return;
     }
-    const needed = this.needed();
+    const needed = this.neededAmong(this.snapshotsOf(this._unsettled));
     for (const id of this._unsettled) {
       this.forgetUnless(id, needed);
     }
@@ -144,7 +144,11 @@ export class StorySnapshots {
     }
     this._recorded = new Set(recorded);
     if (this._released.size > 0 || this._bridgedUnowned.size > 0) {
-      const needed = this.needed(recorded);
+      const candidates = this.snapshotsOf(this._released);
+      for (const snapshot of this._bridgedUnowned) {
+        candidates.add(snapshot);
+      }
+      const needed = this.neededAmong(candidates, recorded);
       this.forgetReleased(needed);
       for (const snapshot of this._bridgedUnowned) {
         if (!needed.has(snapshot) && !this.owns(snapshot)) {
@@ -167,8 +171,51 @@ export class StorySnapshots {
 
   protected forgetIfReleased(id: SnapshotId): void {
     if (this._released.has(id)) {
-      this.forgetUnless(id, this.needed());
+      this.forgetUnless(id, this.neededAmong(this.snapshotsOf([id])));
     }
+  }
+
+  protected snapshotsOf(ids: Iterable<SnapshotId>): Set<ProgramSnapshot> {
+    const snapshots = new Set<ProgramSnapshot>();
+    for (const id of ids) {
+      const snapshot = this.known(id);
+      if (snapshot) {
+        snapshots.add(snapshot);
+      }
+    }
+    return snapshots;
+  }
+
+  protected neededAmong(
+    candidates: ReadonlySet<ProgramSnapshot>,
+    recorded: readonly ProgramSnapshot[] = this.recorded(),
+  ): Set<ProgramSnapshot> {
+    const found = new Set<ProgramSnapshot>();
+    if (candidates.size === 0) {
+      return found;
+    }
+    const seen = new Set<ProgramSnapshot>(recorded);
+    for (const snapshot of recorded) {
+      if (candidates.has(snapshot)) {
+        found.add(snapshot);
+      }
+    }
+    const pending = [...recorded, ...this._owned.values()];
+    const visit = (need: ProgramSnapshot | null | undefined): void => {
+      if (need && !seen.has(need)) {
+        seen.add(need);
+        pending.push(need);
+        if (candidates.has(need)) {
+          found.add(need);
+        }
+      }
+    };
+    while (pending.length > 0 && found.size < candidates.size) {
+      const snapshot = pending.pop()!;
+      visit(snapshot.parent);
+      visit(snapshot.afterChoice?.menu);
+    }
+    return found;
   }
 
   protected forgetUnless(id: SnapshotId, needed: ReadonlySet<ProgramSnapshot>): void {
@@ -197,13 +244,16 @@ export class StorySnapshots {
   protected needed(recorded: readonly ProgramSnapshot[] = this.recorded()): Set<ProgramSnapshot> {
     const needed = new Set<ProgramSnapshot>(recorded);
     const pending = [...recorded, ...this._owned.values()];
-    while (pending.length > 0) {
-      for (const need of dependenciesOf(pending.pop()!)) {
-        if (!needed.has(need)) {
-          needed.add(need);
-          pending.push(need);
-        }
+    const visit = (need: ProgramSnapshot | null | undefined): void => {
+      if (need && !needed.has(need)) {
+        needed.add(need);
+        pending.push(need);
       }
+    };
+    while (pending.length > 0) {
+      const snapshot = pending.pop()!;
+      visit(snapshot.parent);
+      visit(snapshot.afterChoice?.menu);
     }
     return needed;
   }
