@@ -45,8 +45,16 @@ async function settle() {
   await flush(30);
 }
 
-async function start(source: string, css: string, frameStyle: string) {
+async function start(source: string, css: string, frameStyle: string, fontLoadMs = 0) {
   ({ game, ui } = await bootPlayer(source, css, frameStyle, undefined, () => performance.now()));
+  if (fontLoadMs > 0) {
+    const assets = game.module.assets;
+    const prepare = assets.prepareLayout.bind(assets);
+    assets.prepareLayout = (name: string) => {
+      const ready = prepare(name);
+      return new Promise((resolve) => setTimeout(resolve, fontLoadMs)).then(() => ready);
+    };
+  }
   for (let i = 0; i < 10 && !shown(); i += 1) {
     await tick(0);
   }

@@ -78,6 +78,77 @@ scene start
 end
 `;
 
+const SHARED = `screen textbox {
+  frame {
+    slot
+  }
+}
+
+layout dialogue in textbox {
+  character_name #clear { text }
+  dialogue #clear { text }
+}
+
+layout exchange in textbox {
+  names {
+    character_name #variant=left { text }
+    character_name #variant=right { text }
+  }
+  stream.lines {
+    template.dialogue.line #variant=left { text }
+    template.dialogue.line #variant=right { text }
+  }
+}
+
+style frame {
+  width = 400px
+  padding = 8px
+  font-size = 16px
+  line-height = 20px
+  transition-property = layout
+  transition-duration = 0.3s
+  transition-easing = linear
+}
+
+style character_name {
+  opacity = 1
+  transition = opacity 0.2s
+  @initial { opacity = 0 }
+  @hide { opacity = 0 }
+}
+
+style dialogue {
+  opacity = 1
+  transition = opacity 0.2s
+  @initial { opacity = 0 }
+  @hide { opacity = 0 }
+}
+
+style names {
+  display = flex
+  justify-content = space-between
+}
+
+style lines {
+  display = flex
+  flex-direction = column
+}
+
+style line {
+  opacity = 1
+  transition = opacity 0.2s
+  @initial { opacity = 0 }
+  @hide { opacity = 0 }
+}
+
+scene start
+  MIA: Hello there.
+  MIA [left]: Well, I mean.
+  SAM [right]: Seriously?
+  SAM: Fine, let us go.
+end
+`;
+
 let outDir: string;
 let browser: Browser;
 let css: string;
@@ -103,7 +174,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await browser?.close();
   rmSync(outDir, { recursive: true, force: true });
-});
+}, 60_000);
 
 const call = <T = unknown>(page: Page, name: string, ...args: unknown[]): Promise<T> =>
   page.evaluate(
@@ -111,13 +182,20 @@ const call = <T = unknown>(page: Page, name: string, ...args: unknown[]): Promis
     { name, args },
   ) as Promise<T>;
 
-const open = async () => {
+const open = async (source = SOURCE, fontLoadMs = 0) => {
   const context = await browser.newContext({ viewport: { width: 640, height: 480 } });
   const page = await context.newPage();
   page.on("pageerror", (error) => console.error(error.message));
   await page.goto(pathToFileURL(join(outDir, "page.html")).href);
   await page.waitForFunction(() => "frameSwapProbe" in window);
-  const first = await call<Sample>(page, "start", SOURCE, css, "position: relative; width: 640px; height: 480px;");
+  const first = await call<Sample>(
+    page,
+    "start",
+    source,
+    css,
+    "position: relative; width: 640px; height: 480px;",
+    fontLoadMs,
+  );
   return { page, first };
 };
 
@@ -155,6 +233,13 @@ const checkSwap = (frames: Sample[], from: number, to: number) => {
     sample.layouts.some((layout) => layout.name === arriving && layout.typed > 0),
   );
   expect(firstTyped, "the new line types after the leave ends").toBeGreaterThan(departed);
+  const moved = frames.findIndex((sample, i) => i > departed && Math.abs(sample.frame - to) < 0.6);
+  expect(moved, `the frame reaches the new layout's size (${heights})`).toBeGreaterThan(departed);
+  expect(firstTyped, `the new line types once the frame has moved (${heights})`).toBeGreaterThanOrEqual(moved);
+  const typing = frames[firstTyped]!.layouts.find((layout) => layout.name === arriving)!;
+  expect(typing.typed, "the new line types from its first letter rather than appearing already typed").toBeLessThan(
+    typing.letters,
+  );
   const last = frames.at(-1)!;
   expect(Math.abs(last.frame - to), `the frame settles at the new layout's size (${heights})`).toBeLessThan(0.6);
 };
@@ -178,6 +263,23 @@ describe("in Chromium, one layout replacing another in a screen's shared frame (
       checkSwap(shrinking, tall, short);
       const growing = await call<Sample[]>(page, "across", "Back again.");
       checkSwap(growing, short, tall);
+    } finally {
+      await page.context().close();
+    }
+  }, 120_000);
+
+  test("between layouts that share the dialogue target, with the new layout mounting after its fonts load so its line's text is redelivered to it, the frame moves once and the line types after the move, in both directions", async () => {
+    const { page, first } = await open(SHARED, 60);
+    try {
+      expect(first.shown).toBe("Hello there.");
+      expect(first.layouts.map((layout) => layout.name)).toEqual(["layout_dialogue"]);
+      const short = first.frame;
+      const growing = await call<Sample[]>(page, "across", "Seriously?");
+      const tall = (await call<Sample>(page, "finish")).frame;
+      expect(tall).toBeGreaterThan(short + 10);
+      checkSwap(growing, short, tall);
+      const shrinking = await call<Sample[]>(page, "across", "Fine, let us go.");
+      checkSwap(shrinking, tall, short);
     } finally {
       await page.context().close();
     }

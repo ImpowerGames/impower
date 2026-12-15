@@ -8412,16 +8412,18 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       this._mountedLayouts.delete(name);
       let retiring: Retirement | undefined;
       let exited: Promise<unknown> | undefined;
+      let closed = false;
       const closeNow = () => {
         if (retiring) {
           this._presence.delete(element);
           this.retire(retiring);
           return;
         }
-        if (exited) {
+        if (closed) {
           return;
         }
-        exited = Promise.resolve();
+        closed = true;
+        exited ??= Promise.resolve();
         this.flushUIBatch();
         this.destroyElement(element);
         this._game.module.assets?.releaseLayout(name);
@@ -8434,7 +8436,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           return exited;
         }
         if (!styled && effects.length === 0) {
-          closeNow();
+          if (vacates) {
+            exited = Promise.resolve();
+          } else {
+            closeNow();
+          }
           return exited!;
         }
         const retired: Retirement = {
@@ -8451,9 +8457,19 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         this._retiring.add(retired);
         exited = Promise.all([
           styled
-            ? this.present([element], "hide", () => ({ retiring: retired }), null).then(() => this.retire(retired, "presence"))
+            ? this.present([element], "hide", () => ({ retiring: retired }), null).then(() => {
+                if (!vacates) {
+                  this.retire(retired, "presence");
+                }
+              })
             : undefined,
-          effects.length ? this.animateElements(effects).then(() => this.retire(retired, "beside")) : undefined,
+          effects.length
+            ? this.animateElements(effects).then(() => {
+                if (!vacates) {
+                  this.retire(retired, "beside");
+                }
+              })
+            : undefined,
         ]);
         return exited;
       };
