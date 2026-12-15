@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { script, vmOf } from "./storyVmHarness";
+import { plainText } from "../../src/display/displayRuns";
 
 const STORY = script(
   'store suffix = "!"',
@@ -123,7 +124,7 @@ describe("the story's own interpolation still counts what it runs (I-3417)", () 
     vm.takeWriteSummary();
     const first = vm.run();
     if (first.stop.kind !== "beat") throw new Error(`the story stopped with ${first.stop.kind}`);
-    expect(first.stop.beat.text.trim()).toMatch(/^Hi Ada table: 0x[0-9a-f]{8}\.$/);
+    expect(plainText(first.stop.beat.runs).trim()).toMatch(/^Hi Ada table: 0x[0-9a-f]{8}\.$/);
     expect(first.ambientReads).toBe(1);
     expect(vm.takeWriteSummary().visits).toHaveLength(2);
   });
@@ -142,7 +143,7 @@ describe("the story's own interpolation still counts what it runs (I-3417)", () 
     vm.takeWriteSummary();
     const first = vm.run();
     if (first.stop.kind !== "beat") throw new Error(`the story stopped with ${first.stop.kind}`);
-    expect(first.stop.beat.text.trim()).toMatch(/^Hi Ada table: 0x[0-9a-f]{8}\.$/);
+    expect(plainText(first.stop.beat.runs).trim()).toMatch(/^Hi Ada table: 0x[0-9a-f]{8}\.$/);
     expect(first.ambientReads).toBe(1);
     expect(vm.takeWriteSummary().visits).toHaveLength(2);
   });
