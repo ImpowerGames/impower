@@ -943,11 +943,33 @@ describe("a beat-only display", () => {
         await p.h.closeSuggestions();
         return { first, next, closed: after(p) };
       });
-      expectFull(a.first, "swap");
+      expectBeatOnly(a.first);
       expectBeatOnly(a.next);
       expect(shows(a.next.frame, showing)).toBe(true);
-      expectFull(a.closed, "swap");
+      expectBeatOnly(a.closed);
       for (const step of ["first", "next", "closed"] as const) {
+        expect(a[step].frame).toEqual(full[step].frame);
+      }
+    },
+    120_000,
+  );
+
+  it.each([
+    { change: "a portrait", line: PORTRAIT, find: "HAPPY]]", replace: "SAD]]", showing: "sad.png" },
+    { change: "a line of dialogue", line: SECOND, find: "The second line.", replace: "The proposed line.", showing: "The proposed line." },
+  ])(
+    "shows $change changed by an accepted suggestion, as a full display shows it, without connecting",
+    async ({ line, find, replace, showing }) => {
+      const { a, full } = await twins(SOURCE, line, async (p) => {
+        await p.suggest(find, replace);
+        const highlighted = after(p);
+        await p.edit(find, replace);
+        return { highlighted, accepted: after(p) };
+      });
+      expectBeatOnly(a.highlighted);
+      expectBeatOnly(a.accepted);
+      expect(shows(a.accepted.frame, showing)).toBe(true);
+      for (const step of ["highlighted", "accepted"] as const) {
         expect(a[step].frame).toEqual(full[step].frame);
       }
     },
@@ -1122,7 +1144,7 @@ describe("a beat-only display", () => {
     const p = await player(SOURCE, SECOND);
     await p.suggest("The second line.", "The line zero.");
     expect(after(p).answers).toEqual([
-      expect.objectContaining({ displayed: true, path: "full", refused: "swap" }),
+      expect.objectContaining({ displayed: true, path: "beat" }),
     ]);
     let release!: () => void;
     const held = new Promise<void>((resolve) => (release = resolve));
@@ -1293,14 +1315,25 @@ describe("a display that connects in full", () => {
     expect(stopped.seen.redisplays).toBeLessThanOrEqual(shown.length - 1);
   }, 120_000);
 
-  it("(b) connects in full when a suggestion's program replaces the real one, and the reverse", async () => {
-    const p = await player(SOURCE, SECOND);
-    await p.suggest("The second line.", "The suggested line.");
-    expectFull(after(p), "swap");
-    p.watched.reset();
-    await p.h.closeSuggestions();
-    expectFull(after(p), "swap");
-  }, 120_000);
+  it.each([
+    { change: "an earlier line edited", find: "The first line.", replace: "The first line, edited." },
+    { change: "a line inserted before the beat", find: "The first line.", replace: "The first line.\n    An inserted line." },
+  ])(
+    "(c) connects in full when the program committed after a highlighted suggestion differs from it before the beat: $change",
+    async ({ find, replace }) => {
+      const { a, full } = await twins(SOURCE, SECOND, async (p) => {
+        await p.suggest("The second line.", "The proposed line.");
+        const highlighted = after(p);
+        await p.edit(find, replace);
+        return { highlighted, committed: after(p) };
+      });
+      expectBeatOnly(a.highlighted);
+      expectFull(a.committed, "checkpoint");
+      expect(shows(a.committed.frame, "The proposed line.")).toBe(false);
+      expect(a.committed.frame).toEqual(full.committed.frame);
+    },
+    120_000,
+  );
 
   it("(c) connects in full when the checkpoint differs (an earlier line of the scene changed)", async () => {
     const p = await player(SOURCE, SECOND);
