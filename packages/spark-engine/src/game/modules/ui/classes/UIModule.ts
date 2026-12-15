@@ -534,6 +534,7 @@ interface Composition {
   time?: number;
   sweep?: boolean;
   swap?: boolean;
+  settled?: boolean;
   after?: string[];
   source?: ScriptLocation;
   standing?: StandingScreen;
@@ -2049,7 +2050,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
     const messages = this._uiBatch;
     this._uiBatch = [];
-    this.emit(BatchElementsMessage.type.notification({ messages }));
+    this.emit(
+      BatchElementsMessage.type.notification({
+        messages,
+        ...(!this._motion && !this._compose ? { settled: true } : {}),
+      }),
+    );
   }
 
   protected showingWatched(): ReadonlySet<string> {
@@ -3469,6 +3475,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       return;
     }
     c.ending = true;
+    c.settled = !this._motion;
     c.time = options.time;
     c.sweep = options.sweep;
     c.swap = options.swap;
@@ -3517,6 +3524,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         ...(c.time != null ? { time: c.time } : {}),
         ...(c.sweep ? { sweep: true } : {}),
         ...(c.swap ? { swap: true } : {}),
+        ...((c.settled ?? !this._motion) ? { settled: true } : {}),
         ...(c.after ? { after: c.after } : {}),
         ...(swaps ? { waitsForSwap: true } : {}),
         ...(c.source

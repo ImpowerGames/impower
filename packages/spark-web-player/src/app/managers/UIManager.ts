@@ -3015,6 +3015,9 @@ export default class UIManager extends Manager {
       this.sweepReconcile();
     }
     this.holdFollowedPlaces();
+    if (params.settled && this.app.overlay) {
+      finishTransitions([this.app.overlay]);
+    }
     return this._layoutMotion.play(layouts, this.startsOf(ops, layouts));
   }
 
@@ -4075,6 +4078,9 @@ export default class UIManager extends Manager {
         } else {
           this.onReceiveNotification(inner as NotificationMessage);
         }
+      }
+      if (msg.params.settled && this._applying === 0 && this.app.overlay) {
+        finishTransitions([this.app.overlay]);
       }
       return;
     }

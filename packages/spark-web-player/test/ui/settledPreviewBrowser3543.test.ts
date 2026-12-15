@@ -1,0 +1,157 @@
+// @vitest-environment node
+import { build } from "esbuild";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import { chromium, type Browser, type Page } from "playwright";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
+
+interface Moving {
+  owner: string;
+  property: string;
+  duration: number;
+}
+
+interface Sample {
+  shown: string;
+  colors: string[];
+  opacities: string[];
+  moving: Moving[];
+}
+
+const SOURCE = `screen textbox {
+  frame {
+    slot
+  }
+}
+
+layout dialogue in textbox {
+  character_name #clear { text }
+  dialogue #clear { text }
+}
+
+layout action in textbox {
+  action #clear { text }
+}
+
+style frame {
+  width = 400px
+  padding = 8px
+  font-size = 16px
+  line-height = 20px
+  background-color = rgb(0, 0, 255)
+  transition = background-color 0.4s linear
+  @showing(action) { background-color = rgb(255, 0, 0) }
+}
+
+style character_name {
+  opacity = 0.5
+  transition = opacity 0.4s linear
+  @showing(dialogue) { opacity = 1 }
+}
+
+scene start
+  SAM: Hello there.
+  The door opens.
+  SAM: Back again.
+  MIA: Seriously?
+end
+`;
+
+const lineOf = (text: string) => SOURCE.split("\n").findIndex((line) => line.includes(text));
+
+const BLUE = "rgb(0, 0, 255)";
+const RED = "rgb(255, 0, 0)";
+
+let outDir: string;
+let browser: Browser;
+let css: string;
+
+beforeAll(async () => {
+  outDir = mkdtempSync(join(tmpdir(), "settled-preview-"));
+  await build({
+    entryPoints: [resolve(__dirname, "harness/settledPreviewPage.ts")],
+    bundle: true,
+    format: "iife",
+    outfile: join(outDir, "page.js"),
+    loader: { ".svg": "text", ".css": "text", ".html": "text", ".yaml": "text", ".sd": "text", ".luau": "text" },
+    logLevel: "silent",
+  });
+  writeFileSync(
+    join(outDir, "page.html"),
+    `<!doctype html><meta charset="utf-8"><body style="margin:0"><script src="page.js"></script></body>`,
+  );
+  css = readFileSync(resolve(__dirname, "../../src/spark-web-player.css"), "utf8");
+  browser = await chromium.launch();
+}, 180_000);
+
+afterAll(async () => {
+  await browser?.close();
+  rmSync(outDir, { recursive: true, force: true });
+}, 60_000);
+
+const call = <T = unknown>(page: Page, name: string, ...args: unknown[]): Promise<T> =>
+  page.evaluate(
+    ({ name, args }) => (window as any).settledPreviewProbe[name](...args),
+    { name, args },
+  ) as Promise<T>;
+
+const open = async (play: boolean) => {
+  const context = await browser.newContext({ viewport: { width: 640, height: 480 } });
+  const page = await context.newPage();
+  page.on("pageerror", (error) => console.error(error.message));
+  await page.goto(pathToFileURL(join(outDir, "page.html")).href);
+  await page.waitForFunction(() => "settledPreviewProbe" in window);
+  await call(page, "boot", SOURCE, css, play);
+  return page;
+};
+
+const describeFrames = (frames: Sample[]) =>
+  frames
+    .map((sample, i) => `${i}: ${sample.colors.join("/")} ${sample.opacities.join("/")} ${sample.moving.map((m) => `${m.owner}.${m.property}`).join(",")}`)
+    .join("\n");
+
+const expectSettled = (frames: Sample[], text: string, color: string) => {
+  const first = frames.findIndex((sample) => sample.shown === text);
+  expect(first, `the clicked line shows during the recording\n${describeFrames(frames)}`).toBeGreaterThanOrEqual(0);
+  for (const sample of frames.slice(first)) {
+    expect(sample.moving, `no author transition runs once the clicked line shows\n${describeFrames(frames)}`).toEqual([]);
+    expect(sample.colors, `the frame shows its settled colour from the first frame of the clicked line\n${describeFrames(frames)}`).toEqual([color]);
+  }
+  return frames.slice(first);
+};
+
+describe("in Chromium, a click on a line in the stopped preview (I-3543)", () => {
+  test("shows elements that stay on screen at their settled look in the first frame, with no author transition running afterwards", async () => {
+    const page = await open(false);
+    try {
+      const hello = await call<Sample[]>(page, "preview", lineOf("SAM: Hello there."));
+      expectSettled(hello, "Hello there.", BLUE);
+      const door = await call<Sample[]>(page, "preview", lineOf("The door opens."));
+      expectSettled(door, "The door opens.", RED);
+      const back = await call<Sample[]>(page, "preview", lineOf("SAM: Back again."));
+      for (const sample of expectSettled(back, "Back again.", BLUE)) {
+        expect(sample.opacities).toEqual(["1"]);
+      }
+      const mia = await call<Sample[]>(page, "preview", lineOf("MIA: Seriously?"));
+      expectSettled(mia, "Seriously?", BLUE);
+    } finally {
+      await page.context().close();
+    }
+  }, 120_000);
+
+  test("leaves the author's transitions running when the game plays from one line to the next", async () => {
+    const page = await open(true);
+    try {
+      const frames = await call<Sample[]>(page, "advance");
+      expect(
+        frames.some((sample) => sample.moving.some((m) => m.owner === "frame" && m.property === "background-color")),
+        `the frame's background-color transition runs when the game plays into the action\n${describeFrames(frames)}`,
+      ).toBe(true);
+      expect(frames.at(-1)!.colors).toEqual([RED]);
+    } finally {
+      await page.context().close();
+    }
+  }, 120_000);
+});

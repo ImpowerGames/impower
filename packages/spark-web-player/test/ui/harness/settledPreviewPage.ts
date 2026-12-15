@@ -1,0 +1,101 @@
+import { EventMessage } from "../../../../spark-engine/src/game/core/classes/messages/EventMessage";
+import { bootPlayer, flush } from "./playerBoot";
+
+const MAIN_URI = "inmemory:///main.sd";
+
+interface Moving {
+  owner: string;
+  property: string;
+  duration: number;
+}
+
+interface Sample {
+  shown: string;
+  colors: string[];
+  opacities: string[];
+  moving: Moving[];
+}
+
+let game: any;
+let ui: any;
+
+const coordinator = () => game?._coordinator;
+
+const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+
+const shown = (): string =>
+  Array.from(document.querySelectorAll<HTMLElement>("#game-ui .dialogue, #game-ui .action"))
+    .map((el) => el.textContent ?? "")
+    .join("");
+
+function moving(): Moving[] {
+  return document.getAnimations().flatMap((animation) => {
+    const property = (animation as CSSTransition).transitionProperty;
+    const duration = Number(animation.effect?.getComputedTiming().duration);
+    if (typeof property !== "string" || !(duration > 0) || animation.playState !== "running") {
+      return [];
+    }
+    const target = (animation.effect as KeyframeEffect | null)?.target as Element | null;
+    return [{ owner: target?.className ?? "", property, duration }];
+  });
+}
+
+function sample(): Sample {
+  return {
+    shown: shown(),
+    colors: Array.from(document.querySelectorAll<HTMLElement>("#game-ui .frame")).map(
+      (el) => getComputedStyle(el).backgroundColor,
+    ),
+    opacities: Array.from(document.querySelectorAll<HTMLElement>("#game-ui .character_name")).map(
+      (el) => getComputedStyle(el).opacity,
+    ),
+    moving: moving(),
+  };
+}
+
+async function record(frames: number): Promise<Sample[]> {
+  const samples: Sample[] = [sample()];
+  for (let i = 0; i < frames; i += 1) {
+    coordinator()?.onUpdate({ deltaMS: 16 });
+    await flush();
+    ui.flushPendingBeat();
+    await frame();
+    samples.push(sample());
+  }
+  return samples;
+}
+
+async function boot(source: string, css: string, play: boolean) {
+  ({ game, ui } = await bootPlayer(
+    source,
+    css,
+    "position: relative; width: 640px; height: 480px;",
+    undefined,
+    () => performance.now(),
+    play,
+  ));
+}
+
+async function preview(line: number, frames = 30): Promise<Sample[]> {
+  await game.preview(MAIN_URI, line);
+  await flush(30);
+  return record(frames);
+}
+
+async function advance(frames = 60): Promise<Sample[]> {
+  for (let i = 0; i < 500 && !coordinator()?._finishedExecution; i += 1) {
+    coordinator()?.onUpdate({ deltaMS: 20 });
+    await flush();
+    ui.flushPendingBeat();
+    await frame();
+  }
+  coordinator().onMessage(EventMessage.type.notification({ type: "pointerdown", button: 0 } as never));
+  return record(frames);
+}
+
+(window as unknown as { settledPreviewProbe: unknown }).settledPreviewProbe = {
+  boot,
+  preview,
+  advance,
+  sample,
+};
