@@ -66,8 +66,17 @@ const makePage = () => {
 
 let previous: { Animation: unknown; KeyframeEffect: unknown; timeline: unknown };
 
+import {
+  captureProperty,
+  restoreProperty,
+  type SavedProperty,
+} from "./domGlobalsRegistry";
+
+let savedCSS: SavedProperty | undefined;
+
 beforeEach(() => {
   const g = globalThis as any;
+  savedCSS = captureProperty(g, "CSS");
   previous = {
     Animation: g.Animation,
     KeyframeEffect: g.KeyframeEffect,
@@ -88,6 +97,7 @@ afterEach(() => {
   const g = globalThis as any;
   g.Animation = previous.Animation;
   g.KeyframeEffect = previous.KeyframeEffect;
+  restoreProperty(g, "CSS", savedCSS);
   Object.defineProperty(document, "timeline", {
     configurable: true,
     value: previous.timeline,
