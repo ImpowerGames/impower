@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
+import { CompileProgramMessage } from "@impower/sparkdown/src/compiler/classes/messages/CompileProgramMessage";
 import { createPlayerHarness, MAIN_URI, settle } from "./playerHarness";
 
 const IMAGES = `define BG as image with
@@ -178,6 +179,17 @@ async function player(text: string, line: number, refuse: boolean) {
       await h.compile();
       await settle(40);
     },
+    async supersede(edit: Edit) {
+      await h.workspace.previewCompile({
+        textDocument: { uri: MAIN_URI, version: h.version() },
+        contentChanges: changesOf([edit]),
+        startFrom: { file: MAIN_URI, line },
+      });
+      await h.page.sendRequest(CompileProgramMessage.type, {
+        textDocument: { uri: MAIN_URI },
+        startFrom: { file: MAIN_URI, line },
+      });
+    },
     async suggest(edit: Edit) {
       await h.suggest(changesOf([edit]), line);
     },
@@ -287,6 +299,16 @@ describe("an edit in a later beat of a dialogue block (I-3496)", () => {
       return out;
     });
     expect(shown.map((step) => step.path)).toEqual([BEAT, BEAT, BEAT]);
+  }, 240_000);
+
+  it("repaints only the beat after programs no display showed changed an earlier beat and put it back", async () => {
+    const [edited] = await bothPaths(BLOCK, "The third box.", async (p) => {
+      await p.supersede({ find: "The second box.", replace: "The second box, edited." });
+      await p.edit({ find: "The third box.", replace: "The third box, edited." });
+      return [p.shown()];
+    });
+    expect(edited!.path).toEqual(BEAT);
+    expect(edited!.text).toContain("The third box, edited.");
   }, 240_000);
 
   it("repaints only the beat for each highlighted suggestion and the accepted one", async () => {

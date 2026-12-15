@@ -3,7 +3,7 @@ import type {
   RewrittenChunk,
 } from "../compiler/types/ProgramChangeSummary";
 import { functionChunksOf, type BuildRecord } from "./ChunkStore";
-import { Op, opOf } from "./ProgramInstructions";
+import { CHOICE_ONCE, Op, flagsOf, opOf } from "./ProgramInstructions";
 import type { ChunkPosition, ProgramRoot } from "./ProgramRoot";
 import {
   B_BREAK,
@@ -40,6 +40,34 @@ const sameBlock = (
     (field) => blockField(was, block, field) === blockField(now, block, field),
   );
 
+const sameChoiceCount = (
+  was: ProgramChunk,
+  now: ProgramChunk,
+  entry: number,
+): boolean =>
+  was[HEADER_WORDS + entry] === now[HEADER_WORDS + entry] &&
+  was[HEADER_WORDS + entry + 1] === now[HEADER_WORDS + entry + 1];
+
+const sameReads = (
+  was: ProgramChunk,
+  now: ProgramChunk,
+  offset: number,
+): boolean => {
+  const w0 = now[HEADER_WORDS + offset]!;
+  const arg = now[HEADER_WORDS + offset + 1]!;
+  switch (opOf(w0)) {
+    case Op.EnterBlock:
+      return sameBlock(was, now, arg);
+    case Op.Choice:
+      return (
+        (flagsOf(w0) & CHOICE_ONCE) === 0 ||
+        sameChoiceCount(was, now, offset + 2 + arg)
+      );
+    default:
+      return true;
+  }
+};
+
 const sharedCodeWords = (was: ProgramChunk, now: ProgramChunk): number => {
   const words = Math.min(codeWords(was), codeWords(now));
   for (let offset = 0; offset < words; offset += 2) {
@@ -47,7 +75,7 @@ const sharedCodeWords = (was: ProgramChunk, now: ProgramChunk): number => {
     if (
       was[at] !== now[at] ||
       was[at + 1] !== now[at + 1] ||
-      (opOf(now[at]!) === Op.EnterBlock && !sameBlock(was, now, now[at + 1]!))
+      !sameReads(was, now, offset)
     ) {
       return offset;
     }

@@ -1102,7 +1102,12 @@ export class Game<T extends M = {}> {
     for (const id of chunks.dropped) {
       since.scenes.add(sceneIn(before.chunks, id));
     }
-    noteRewrittenChunks(since.rewritten, chunks.rewritten);
+    const displayed = since.program.chunks;
+    noteRewrittenChunks(
+      since.rewritten,
+      chunks.rewritten,
+      (id) => displayed?.position(id) !== undefined,
+    );
   }
 
   protected settleSceneMap(cursor: ProgramAddress | null | undefined): void {

@@ -2,11 +2,13 @@ import { describe, expect, it } from "vitest";
 import type { RewrittenChunk } from "../../src/compiler/types/ProgramChangeSummary";
 import { rootChanges } from "../../src/program/rootChanges";
 import {
+  HEADER_WORDS,
   chunkId,
   chunkOfAddress,
   codeWords,
   offsetOfAddress,
 } from "../../src/program/ProgramChunk";
+import { Op, opOf } from "../../src/program/ProgramInstructions";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
 import { MAIN_URI, programCompiler } from "./programHarness";
 
@@ -107,6 +109,75 @@ describe("how far a rewritten statement runs as the one it replaces (I-3496)", (
     expect(rootChanges(before, after).rewritten).toEqual(changes.rewritten);
     expect(rootChanges(undefined, after).rewritten).toEqual([]);
     expect(rootChanges(after, after).rewritten).toEqual([]);
+  });
+
+  const PICKING = `store a = true
+store b = false
+
+scene start
+  choose
+    * (one) The first option
+      HERO: One.
+    * (two) The second option
+      HERO: Two.
+  end
+  repeat
+    HERO: Again.
+  until a
+end
+`;
+
+  const offsetsOf = (root: ProgramRoot, id: number, op: number) => {
+    const at = root.position(id)!;
+    const chunk = at.sequence.arrays.chunks[at.entry]!;
+    const offsets: number[] = [];
+    for (let offset = 0; offset < codeWords(chunk); offset += 2) {
+      if (opOf(chunk[HEADER_WORDS + offset]!) === op) {
+        offsets.push(offset);
+      }
+    }
+    return offsets;
+  };
+
+  it("ends at a once-only choice that counts another label", () => {
+    const { after, changes } = edited([["* (two)", "* (other)"]], PICKING);
+    expect(changes.rewritten).toHaveLength(1);
+    const [{ to, sharedWords }] = changes.rewritten as [RewrittenChunk];
+    const [first, second] = offsetsOf(after, to, Op.Choice) as [number, number];
+    expect(sharedWords).toBeGreaterThan(first);
+    expect(sharedWords).toBe(second);
+  });
+
+  it("ends at the start of a block whose parts differ, and runs on into one whose parts match", () => {
+    const longer = edited([["until a", "until a and b"]], PICKING);
+    const grown = longer.changes.emitted.find(
+      (id) => offsetsOf(longer.after, id, Op.EnterBlock).length > 0,
+    )!;
+    const [entered] = offsetsOf(longer.after, grown, Op.EnterBlock) as [number];
+    const ended = longer.changes.rewritten.find((r) => r.to === grown);
+    expect(ended?.sharedWords ?? 0).toBe(entered);
+
+    const { changes } = edited([["until a", "until b"]], PICKING);
+    expect(changes.rewritten).toHaveLength(1);
+    expect(changes.rewritten[0]!.sharedWords).toBeGreaterThan(entered);
+  });
+
+  it("names no statement that begins another way, and none across a renumbered program table", () => {
+    const source = SOURCE.replace("  The closing line.", "  open = true");
+    const other = edited([["  open = true", "  The closing line."]], source);
+    expect(other.changes.emitted).toHaveLength(1);
+    expect(other.changes.rewritten).toEqual([]);
+
+    const c = programCompiler({ [MAIN_URI]: SOURCE }, { seedBuiltinsIntoStory: true });
+    const before = c.compile().program.chunks!;
+    c.compiler.chunkStore!.reseed();
+    c.compiler.updateDocument({
+      textDocument: { uri: MAIN_URI, version: 2 },
+      contentChanges: [{ text: SOURCE.replace("The third box.", "The third box, edited.") }],
+    });
+    const { program } = c.compile();
+    expect(program.chunks!.generation).not.toBe(before.generation);
+    expect(program.changes!.chunks!.rewritten).toEqual([]);
   });
 
   it("names only statements the compile dropped and wrote", () => {

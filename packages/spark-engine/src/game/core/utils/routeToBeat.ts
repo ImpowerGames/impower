@@ -11,13 +11,21 @@ export type RewrittenSince = Map<number, { from: number; sharedWords: number }>;
 export const noteRewrittenChunks = (
   since: RewrittenSince,
   rewritten: ChunkChanges["rewritten"],
+  displayed: (chunk: number) => boolean,
 ): void => {
   const earlier = new Map(since);
   for (const { from, to, sharedWords } of rewritten) {
+    if (displayed(to)) {
+      continue;
+    }
     const was = earlier.get(from);
+    const known = earlier.get(to);
+    const origin = was?.from ?? from;
+    const shared = Math.min(sharedWords, was?.sharedWords ?? sharedWords);
     since.set(to, {
-      from: was?.from ?? from,
-      sharedWords: Math.min(sharedWords, was?.sharedWords ?? sharedWords),
+      from: origin,
+      sharedWords:
+        known?.from === origin ? Math.max(known.sharedWords, shared) : shared,
     });
   }
 };
