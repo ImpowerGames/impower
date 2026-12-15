@@ -3,7 +3,7 @@ import { ancestorMatching } from "./ancestorMatching";
 import { EXPLICIT } from "./declarationOnly";
 import { isExplicitRuleName } from "./explicitRuleNames";
 import { findChildByName } from "./findChildByName";
-import { getLocalScope, LOCAL_SCOPE_NODES } from "./localScopes";
+import { getLocalScope, LOCAL_SCOPE_NODES, localModifiers } from "./localScopes";
 import { nodeNameSet } from "./nodeNameSet";
 import { CHOOSE_BLOCKS, THEN_CLAUSES } from "./rootLocalParts";
 import { rootLocalsOf } from "./rootLocals";
@@ -15,7 +15,6 @@ type Read = (from: number, to: number) => string;
 const {
   functionLike,
   parameterOwners,
-  constScopes,
   forLoopContents,
   forConditions,
   forElses,
@@ -27,8 +26,6 @@ const {
 } = LOCAL_SCOPE_NODES;
 const FLOW_CONTAINERS = new Set([...CHOOSE_BLOCKS, ...THEN_CLAUSES, ...EXPLICIT]);
 const FUNCTION_PARAMETER = nodeNameSet(["LuauFunctionParameter"]);
-const LOCAL_ONLY: ReadonlySet<string> = new Set(["local"]);
-const LOCAL_OR_CONST: ReadonlySet<string> = new Set(["local", "const"]);
 
 function isTrivia(node: SyntaxNode): boolean {
   return node.name.endsWith("Whitespace") || node.name.endsWith("Comment") || node.name === "Newline";
@@ -117,7 +114,7 @@ export class LocalBindings {
   }
 
   private modifiers(node: SyntaxNode): ReadonlySet<string> {
-    return ancestorMatching(node, constScopes, Infinity) ? LOCAL_OR_CONST : LOCAL_ONLY;
+    return localModifiers(node);
   }
 
   private localScope(declaration: SyntaxNode, type: "var" | "function") {
