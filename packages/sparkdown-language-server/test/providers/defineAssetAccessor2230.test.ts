@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { complete } from "./completionHarness";
 
 const ROOT = "file:///proj";
@@ -23,6 +23,10 @@ const labels = (source: string) =>
   complete(source, { program: compile(source.replace("@1", "")), trigger: "." }).labels;
 
 describe("a typed asset accessor in a define property value lists asset names (#2230)", () => {
+  beforeAll(() => {
+    labels("local x = image.@1\n");
+  }, 60000);
+
   it("offers image names after image. in a define value", () => {
     expect(labels("define look as filtered_image with\n  image = image.@1\nend\n")).toEqual(
       expect.arrayContaining(["office", "mia"]),

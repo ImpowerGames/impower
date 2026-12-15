@@ -34,6 +34,7 @@ import { backgroundRect, cssList, layerValue, svgIntrinsicSize, type Rect } from
 import { IDENTITY, multiply, type Affine } from "../../../../sparkdown/src/morph/affine";
 import { computedMotionPose, type MotionBox, type MotionPose } from "./motionPose";
 import { cssLength, layerPaint, splitTopLevel, type LayerBoxes, type LayerPaint } from "./pictureLayers";
+import { browserDrawingPacker, DrawingShelf, type DrawingPacker } from "./drawingShelf";
 import { dataUrlBytes, pictureFileComplete, pictureFileTraits, streamInflate } from "./pictureFileTraits";
 import { browserSvgLayerRasterizer, readSvgLayer, type SvgLayerRaster, type SvgLayerRasterizer, type SvgLayerSource } from "./svgLayerFile";
 
@@ -75,7 +76,14 @@ export interface PictureCanvasContext {
 
 export type PictureCanvasFactory = (canvas: HTMLCanvasElement) => PictureCanvasContext | null | undefined;
 
-export type OutlineEncoder = (canvas: HTMLCanvasElement) => Promise<{ url: string; release(): void } | undefined>;
+export interface EncodedOutline {
+  url: string;
+  bytes?: number;
+  image?: HTMLImageElement;
+  release(): void;
+}
+
+export type OutlineEncoder = (canvas: HTMLCanvasElement) => Promise<EncodedOutline | undefined>;
 
 function outlineWorker(scope: { onmessage: ((event: MessageEvent) => void) | null; postMessage(message: unknown): void }) {
   scope.onmessage = async (event: MessageEvent) => {
@@ -97,7 +105,7 @@ function outlineWorker(scope: { onmessage: ((event: MessageEvent) => void) | nul
 const OUTLINE_WORKER_IDLE_MS = 5000;
 const OUTLINE_WORKER_ANSWER_MS = 5000;
 
-type OutlineWorkerEncode = (canvas: HTMLCanvasElement) => Promise<Blob | undefined>;
+type OutlineWorkerEncode = (picture: HTMLCanvasElement | ImageBitmap) => Promise<Blob | undefined>;
 
 const outlineWorkers = new WeakMap<Window, OutlineWorkerEncode | null>();
 
@@ -163,11 +171,11 @@ export function workerOutlineEncode(view: Window & typeof globalThis): OutlineWo
     };
     return worker;
   };
-  const encode: OutlineWorkerEncode = async (canvas) => {
+  const encode: OutlineWorkerEncode = async (picture) => {
     if (broken) return undefined;
     let image: ImageBitmap;
     try {
-      image = await view.createImageBitmap(canvas);
+      image = await view.createImageBitmap(picture);
     } catch {
       return undefined;
     }
@@ -216,8 +224,8 @@ export const browserOutlineEncoder: OutlineEncoder = async (canvas) => {
       : null);
   if (!blob) return undefined;
   const url = urls.createObjectURL(blob);
-  await decodeImage(doc, url);
-  return { url, release: () => urls.revokeObjectURL(url) };
+  const image = await decodeImage(doc, url);
+  return { url, bytes: blob.size, ...(image ? { image } : {}), release: () => urls.revokeObjectURL(url) };
 };
 
 export interface Hold {
@@ -261,6 +269,8 @@ interface Outline {
   holders: Holders;
   ready: Promise<string | undefined>;
   url?: string;
+  bytes: number;
+  image?: HTMLImageElement;
   release?: () => void;
   distance?: number;
   stale?: boolean;
@@ -772,6 +782,7 @@ export interface MorphPlaybackOptions {
   readPose?: MorphPoseReader;
   rasterizeSvgLayer?: SvgLayerRasterizer;
   encodeOutline?: OutlineEncoder;
+  packDrawings?: DrawingPacker;
 }
 
 export class MorphPlayback {
@@ -828,6 +839,8 @@ export class MorphPlayback {
     this.readPose = options.readPose ?? computedMotionPose;
     this.rasterizeSvgLayer = options.rasterizeSvgLayer ?? browserSvgLayerRasterizer;
     this.encodeOutline = options.encodeOutline ?? browserOutlineEncoder;
+    const packer = options.packDrawings ?? browserDrawingPacker(view as (Window & typeof globalThis) | null, workerOutlineEncode);
+    this.shelf = packer ? new DrawingShelf(packer) : undefined;
     const host =(view ?? window) as Window & typeof globalThis;
     const frames = typeof host.requestAnimationFrame === "function";
     this.requestFrame =
@@ -861,10 +874,14 @@ export class MorphPlayback {
       this.clearDrawings();
     }
     if (options.encodeOutline) this.encodeOutline = options.encodeOutline;
+    if (options.packDrawings) {
+      this.shelf?.clear();
+      this.shelf = new DrawingShelf(options.packDrawings);
+    }
   }
 
   protected outlines = new Map<string, Outline>();
-  protected static readonly IDLE_OUTLINES = 8;
+  protected static readonly IDLE_OUTLINE_BYTES = 16 * 1024 * 1024;
 
   outline(source: Extract<OutlineSource, { state: "ready" }>, forecast?: number): OutlineHold {
     const known = this.outlines.get(source.key);
@@ -881,7 +898,7 @@ export class MorphPlayback {
     const bytes = source.width * source.height * FRAME_BYTES_PER_PIXEL;
     if (forecast !== undefined && !this.makeRoom(bytes, forecast)) {
       this.refuse(`outline ${source.key}`, bytes, forecast);
-      const refused: Outline = { key: source.key, width: source.width, height: source.height, holders: new Holders(), ready: Promise.resolve(undefined) };
+      const refused: Outline = { key: source.key, width: source.width, height: source.height, bytes: 0, holders: new Holders(), ready: Promise.resolve(undefined) };
       return this.holdOutline(refused, forecast);
     }
     if (forecast === undefined) this.makeRoom(bytes, 0);
@@ -890,6 +907,7 @@ export class MorphPlayback {
       key: source.key,
       width: source.width,
       height: source.height,
+      bytes: 0,
       holders: new Holders(),
       ready: Promise.resolve(undefined),
       ...(forecast !== undefined ? { distance: forecast } : {}),
@@ -912,16 +930,18 @@ export class MorphPlayback {
         .then((encoded) => {
           canvas.width = 0;
           canvas.height = 0;
-          if (!encoded) return undefined;
           if (this.outlines.get(source.key) !== outline) {
-            encoded.release();
+            encoded?.release();
             return undefined;
           }
-          outline.url = encoded.url;
-          outline.release = encoded.release;
-          return encoded.url;
+          outline.bytes = encoded?.bytes ?? bytes;
+          outline.url = encoded?.url;
+          outline.image = encoded?.image;
+          outline.release = encoded?.release;
+          this.trimOutlines();
+          return outline.url;
         });
-    }
+    } else outline.bytes = bytes;
     this.trimOutlines();
     return hold;
   }
@@ -946,14 +966,17 @@ export class MorphPlayback {
     if (this.outlines.get(outline.key) === outline) this.outlines.delete(outline.key);
     outline.release?.();
     outline.release = undefined;
+    outline.image = undefined;
     outline.url = undefined;
   }
 
   protected trimOutlines() {
     const idle = [...this.outlines.values()].filter((outline) => outline.holders.idle && outline.distance === undefined);
-    for (const outline of idle.slice(0, Math.max(0, idle.length - MorphPlayback.IDLE_OUTLINES))) {
-      this.outlines.delete(outline.key);
-      outline.release?.();
+    let held = idle.reduce((bytes, outline) => bytes + outline.bytes, 0);
+    for (const outline of idle) {
+      if (held <= MorphPlayback.IDLE_OUTLINE_BYTES) break;
+      held -= outline.bytes;
+      this.dropOutline(outline);
     }
   }
 
@@ -983,6 +1006,7 @@ export class MorphPlayback {
   }
 
   protected drawings = new Map<string, Drawing>();
+  protected shelf?: DrawingShelf;
   recording?: Set<string>;
   protected sources = new WeakMap<SvgLayerSource, number>();
   protected sourceCount = 0;
@@ -996,8 +1020,7 @@ export class MorphPlayback {
     forecast?: number,
     byText = false,
   ): Promise<SvgLayerRaster | undefined> {
-    const drawn = byText ? `${source.viewBox ? 1 : 0} ${source.text}` : `file ${this.sourceId(source)}`;
-    const key = `${width}x${height} ${natural.width}x${natural.height} ${drawn}`;
+    const key = this.drawingKey(source, natural, width, height, byText);
     let drawing = this.drawings.get(key);
     if (!drawing) {
       const bytes = width * height * FRAME_BYTES_PER_PIXEL;
@@ -1011,7 +1034,9 @@ export class MorphPlayback {
       }
       this.refused.delete(key);
       const made: Drawing = { key, bytes, holders: new Holders(), made: Promise.resolve(undefined), ...(forecast !== undefined ? { distance: forecast } : {}) };
-      made.made = this.rasterizeSvgLayer(source, natural, width, height, doc)
+      const draw = () => this.rasterizeSvgLayer(source, natural, width, height, doc);
+      const shelved = this.shelf?.take(key);
+      made.made = (shelved ? shelved.then((raster) => raster ?? draw()) : draw())
         .catch(() => undefined)
         .then((raster) => {
           if (this.drawings.get(key) !== made) {
@@ -1043,6 +1068,16 @@ export class MorphPlayback {
     });
   }
 
+  atHand(source: SvgLayerSource, natural: { width: number; height: number }, width: number, height: number, byText = false): boolean {
+    const key = this.drawingKey(source, natural, width, height, byText);
+    return !!this.drawings.get(key)?.raster || !!this.shelf?.has(key);
+  }
+
+  protected drawingKey(source: SvgLayerSource, natural: { width: number; height: number }, width: number, height: number, byText: boolean): string {
+    const drawn = byText ? `${source.viewBox ? 1 : 0} ${source.text}` : `file ${this.sourceId(source)}`;
+    return `${width}x${height} ${natural.width}x${natural.height} ${drawn}`;
+  }
+
   protected sourceId(source: SvgLayerSource): number {
     let id = this.sources.get(source);
     if (id === undefined) {
@@ -1054,8 +1089,16 @@ export class MorphPlayback {
 
   protected settleDrawing(drawing: Drawing) {
     if (!drawing.holders.idle || this.drawings.get(drawing.key) !== drawing) return;
-    if (drawing.distance === undefined) this.dropDrawing(drawing);
-    else this.makeRoom(0, 0);
+    if (drawing.distance !== undefined) {
+      this.makeRoom(0, 0);
+      return;
+    }
+    const raster = drawing.raster;
+    if (raster && this.shelf) {
+      this.drawings.delete(drawing.key);
+      drawing.raster = undefined;
+      this.shelf.put(drawing.key, raster, drawing.bytes);
+    } else this.dropDrawing(drawing);
   }
 
   protected dropDrawing(drawing: Drawing) {
@@ -1183,6 +1226,7 @@ export class MorphPlayback {
 
   protected clearDrawings() {
     for (const drawing of [...this.drawings.values()]) this.dropDrawing(drawing);
+    this.shelf?.clear();
   }
 
   protected reporting: MorphHost = {
@@ -1656,8 +1700,11 @@ class DeliveredArtifacts {
   }
 }
 
+const ARTIFACT_BYTES = 48 * 1024 * 1024;
+
 function defaultHost(delivered: DeliveredArtifacts): MorphHost {
   const service = new MorphBakeService({
+    limits: { maxBytes: ARTIFACT_BYTES },
     ...(typeof URL.createObjectURL === "function"
       ? { createObjectURL: (blob: Blob) => URL.createObjectURL(blob), revokeObjectURL: (url: string) => URL.revokeObjectURL(url) }
       : {}),
@@ -1709,13 +1756,27 @@ export class MorphGroup {
   }
 }
 
-function decodeImage(doc: Document, url: string): Promise<unknown> {
+function inNextTask(view: (Window & typeof globalThis) | null, run: () => void) {
+  if (!view?.MessageChannel) {
+    setTimeout(run, 0);
+    return;
+  }
+  const { port1, port2 } = new view.MessageChannel();
+  port1.onmessage = () => {
+    port1.close();
+    run();
+  };
+  port2.postMessage(null);
+}
+
+async function decodeImage(doc: Document, url: string): Promise<HTMLImageElement | undefined> {
   const Img = doc.defaultView?.Image;
-  if (!Img) return Promise.resolve();
+  if (!Img) return undefined;
   const img = new Img();
   img.crossOrigin = "anonymous";
   img.src = url;
-  return typeof img.decode === "function" ? img.decode().catch(() => undefined) : Promise.resolve();
+  if (typeof img.decode === "function") await img.decode().catch(() => undefined);
+  return img;
 }
 
 export class MorphLayer {
@@ -3832,13 +3893,10 @@ export class MorphLayer {
       const set = this.planPoses(owner, poses.artifact, size);
       poses.sets.push(set);
       set.running = true;
-      const view = this.span.ownerDocument.defaultView;
-      const start = () => {
+      queueMicrotask(() => {
         set.running = false;
         this.drawPoses(owner, set);
-      };
-      if (view) view.setTimeout(start, 0);
-      else start();
+      });
     }
     poses.last = undefined;
     this.renderPoses(owner);
@@ -3968,47 +4026,72 @@ export class MorphLayer {
     return set;
   }
 
-  protected drawPoses(owner: PoseOwner, set: PoseSet) {
+  protected drawPosesNext(owner: PoseOwner, set: PoseSet) {
+    set.running = true;
+    inNextTask(this.span.ownerDocument.defaultView, () => {
+      set.running = false;
+      this.drawPoses(owner, set, true);
+    });
+  }
+
+  protected drawPoses(owner: PoseOwner, set: PoseSet, ownTask = false) {
     const poses = owner.poses;
     if (!poses || set.running || set.released || !this.active) return;
-    const id = set.queue.shift();
-    if (id === undefined) {
+    const drawing: Promise<void>[] = [];
+    while (set.queue.length > 0) {
+      const frame = set.frames.get(set.queue[0]!)!;
+      const request = (frame.request ??= this.poseRequest(owner, poses, set, frame));
+      const atHand = !!request && this.playback.atHand(request.source, request.natural, request.width, request.height, request.byText);
+      if (!atHand && drawing.length > 0) break;
+      if (!atHand && !ownTask) {
+        this.drawPosesNext(owner, set);
+        return;
+      }
+      set.queue.shift();
+      drawing.push(this.drawPose(owner, poses, set, frame, request));
+      if (!atHand) break;
+    }
+    if (drawing.length === 0) {
       this.wantPoses(owner);
       this.checkDrawn();
       return;
     }
-    const frame = set.frames.get(id)!;
-    const files = this.posePicture(poses);
-    const text = files ? this.poseMarkup(owner, poses.artifact, frame) : undefined;
     set.running = true;
-    const request: DepartureSource | undefined =
-      text && files
-        ? { source: { text, viewBox: !!poses.artifact.viewBox }, byText: true, natural: { width: files.width, height: files.height }, width: set.width, height: set.height }
-        : undefined;
-    if (request) frame.request = request;
-    const made = request
-      ? this.playback
-          .raster(request.source, request.natural, request.width, request.height, this.span.ownerDocument, this.forecast, request.byText)
-          .catch(() => undefined)
-      : Promise.resolve(undefined);
-    void made.then((raster) => {
+    void Promise.all(drawing).then(() => {
       set.running = false;
-      if (set.released || !this.active || owner.poses !== poses) {
-        raster?.release();
-        return;
-      }
-      if (raster) frame.raster = raster;
-      else {
-        frame.refused = true;
-        if (!poses.reported) {
-          poses.reported = true;
-          this.reportMorph(poses.image, { image: poses.image.plays[0]!.play.ref.image, file: this.poseFile(poses), reason: "undrawn" });
-        }
-      }
+      if (set.released || !this.active || owner.poses !== poses) return;
       poses.last = undefined;
       this.renderPoses(owner);
-      this.drawPoses(owner, set);
+      this.drawPoses(owner, set, ownTask);
     });
+  }
+
+  protected poseRequest(owner: PoseOwner, poses: PoseFrames, set: PoseSet, frame: PoseFrame): DepartureSource | undefined {
+    const files = this.posePicture(poses);
+    const text = files ? this.poseMarkup(owner, poses.artifact, frame) : undefined;
+    return text && files
+      ? { source: { text, viewBox: !!poses.artifact.viewBox }, byText: true, natural: { width: files.width, height: files.height }, width: set.width, height: set.height }
+      : undefined;
+  }
+
+  protected async drawPose(owner: PoseOwner, poses: PoseFrames, set: PoseSet, frame: PoseFrame, request: DepartureSource | undefined) {
+    const raster = request
+      ? await this.playback
+          .raster(request.source, request.natural, request.width, request.height, this.span.ownerDocument, this.forecast, request.byText)
+          .catch(() => undefined)
+      : undefined;
+    if (set.released || !this.active || owner.poses !== poses) {
+      raster?.release();
+      return;
+    }
+    if (raster) {
+      frame.raster = raster;
+      return;
+    }
+    frame.refused = true;
+    if (poses.reported) return;
+    poses.reported = true;
+    this.reportMorph(poses.image, { image: poses.image.plays[0]!.play.ref.image, file: this.poseFile(poses), reason: "undrawn" });
   }
 
   protected poseMarkup(owner: PoseOwner, artifact: MorphArtifact, frame: PoseFrame): string | undefined {

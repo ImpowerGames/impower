@@ -2989,6 +2989,23 @@ const completionsAt = (
       leftStack.some((n) => n.name === "LuauDefineKindPrefix") ||
       (getNodeText(leftStack[0]) === "." && prevNode.name === "LuauDefineName"))
   ) {
+    const afterKindDot = getNodeText(leftStack[0]) === "." && prevNode.name === "LuauDefineName";
+    const atName = !afterKindDot && leftStack[0]?.name === "LuauDefineName";
+    const kindText = headerKind ? getNodeText(headerKind) : afterKindDot ? getNodeText(prevNode) : "";
+    if ((afterKindDot || atName) && kindText.trim() === "style") {
+      const typed = atName ? read(leftStack[0]!.from, documentCursorOffset) : "";
+      const ownName = atName ? getNodeText(leftStack[0]).trim() : "";
+      const range = document.range(documentCursorOffset - typed.length, documentCursorOffset);
+      for (const name of definedNamesOfKind(program, "style")) {
+        if (name === ownName || !name.startsWith(typed) || completions.has(name)) continue;
+        completions.set(name, {
+          label: name,
+          textEdit: { range, newText: name },
+          labelDetails: { description: "style" },
+          kind: CompletionItemKind.TypeParameter,
+        });
+      }
+    }
     return buildCompletions();
   }
 
