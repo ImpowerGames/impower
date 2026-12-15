@@ -154,6 +154,25 @@ describe("synth define table values offer their nested fields (#3408)", { timeou
     expect(labels("define chime as synth with\n  env@1\nend\n")).toContain("envelope");
   });
 
+  it("resolves fields under a block written without =", async () => {
+    const block = "define chime as synth with\n  vibrato {\n    shape = \"sine\"\n  }\nend\n";
+    expect(await hoverAt("vibrato", block)).toContain("**vibrato**");
+    const documents = new SparkdownDocumentRegistry(["references"]);
+    documents.set({ textDocument: { uri: MAIN, text: block, version: 1, languageId: "sparkdown" } });
+    const hover = await getHover(documents.get(MAIN), documents.tree(MAIN), documents.annotations(MAIN), program, config, {
+      line: 2,
+      character: 6,
+    });
+    expect((hover?.contents as { value: string } | undefined)?.value ?? "").toContain("**vibrato.shape**");
+    expect(labels("define chime as synth with\n  envelope {\n    points = { { t@1 } }\n  }\nend\n")).toEqual(
+      expect.arrayContaining(["time", "level"]),
+    );
+  });
+
+  it("offers nothing in a key position inside another define kind's table", () => {
+    expect(labels("define interpreter as config with\n  directives = {\n    ti@1\n  }\nend\n")).toEqual([]);
+  });
+
   it("describes no field a synth does not have", async () => {
     const text = "define chime as synth with\n  arpeggio = { step = { { pitch = 0 } } }\nend\n";
     expect(await hoverAt("arpeggio", text)).toContain("**arpeggio**");

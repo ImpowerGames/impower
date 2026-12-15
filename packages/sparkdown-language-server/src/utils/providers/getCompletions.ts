@@ -3181,9 +3181,11 @@ const completionsAt = (
       keying &&
       (!braceStructPath || !braceBlock) &&
       (!configDefine || bodyCursor) &&
-      (/^\s*[A-Za-z_][\w-]*$/.test(entryBefore) || (bodyCursor && /^\s*$/.test(entryBefore))) &&
-      (bodyCursor || !insideDefineTable(tree, documentCursorOffset))
+      (/^\s*[A-Za-z_][\w-]*$/.test(entryBefore) || (bodyCursor && /^\s*$/.test(entryBefore)))
     ) {
+      if (!bodyCursor && insideDefineTable(tree, documentCursorOffset)) {
+        return buildCompletions();
+      }
       const blockPath = bodyCursor ? bodyCursor.path : defineBlockPathAt(tree, documentCursorOffset, read);
       addStructPropertyNameCompletions(
         completions,

@@ -190,17 +190,23 @@ const tableKey = (table: SyntaxNode, read: (from: number, to: number) => string)
   return null;
 };
 
-const tablePath = (table: SyntaxNode, read: (from: number, to: number) => string): string[] | null => {
+const blockKey = (block: SyntaxNode, read: (from: number, to: number) => string): string | null => {
+  const assignment = block.parent?.parent;
+  if (assignment?.name !== "LuauDefineBlockAssignment") return null;
+  const begin = assignment.getChild("LuauDefineBlockAssignment_begin");
+  const name = begin ? getDescendent("LuauVariableName", begin) : null;
+  return name ? read(name.from, name.to).trim() : null;
+};
+
+const fieldPath = (node: SyntaxNode, read: (from: number, to: number) => string): string[] | null => {
   const path: string[] = [];
-  for (let cursor: SyntaxNode | null = table; cursor; cursor = cursor.parent) {
-    if (cursor.name === "LuauTable") {
-      const key = tableKey(cursor, read);
+  for (let cursor: SyntaxNode | null = node; cursor; cursor = cursor.parent) {
+    if (cursor.name === "LuauTable" || cursor.name === "LuauDefineBlock") {
+      const key = cursor.name === "LuauTable" ? tableKey(cursor, read) : blockKey(cursor, read);
       if (key == null) return null;
       path.unshift(key);
-    } else if (cursor.name === "LuauPropertyDefinition") {
-      return path;
     } else if (cursor.name === "LuauDefine") {
-      return null;
+      return path;
     }
   }
   return null;
@@ -286,7 +292,7 @@ export const getSynthFieldCompletions = (
   if (!table || !enclosingSynthDefine(table, read, program)) return null;
   const entry = typedEntry(table, offset, read);
   if (entry.inTrivia) return [];
-  const path = entry.typed == null ? null : tablePath(table, read);
+  const path = entry.typed == null ? null : fieldPath(table, read);
   const field = path ? fieldAt(path, program, config) : null;
   if (!path || !field || field.shape === "value") return null;
   if (field.shape === "list") return [];
@@ -330,17 +336,19 @@ export const getSynthFieldHover = (
   if (name.name !== "LuauVariableName" || !enclosingSynthDefine(name, read, program)) return null;
   const word = read(name.from, name.to).trim();
   let path: string[] | null = null;
-  const assignment = ancestorNamed(name, "LuauVariableAssignment_begin");
+  const assignment =
+    ancestorNamed(name, "LuauVariableAssignment_begin") ?? ancestorNamed(name, "LuauDefineBlockAssignment_begin");
   const accessPath = ancestorNamed(name, "LuauAccessPath");
   if (assignment && ancestorNamed(assignment, "LuauPropertyDefinition")) {
-    path = [word];
+    const parentPath = fieldPath(assignment.parent!, read);
+    path = parentPath ? [...parentPath, word] : null;
   } else if (
     accessPath?.name === "LuauAccessPath" &&
     accessPath.parent?.name === "LuauTable_content" &&
     nextSibling(accessPath)?.name === "LuauAssignmentOperation" &&
     tableEntryKey(accessPath, read) === word
   ) {
-    const parentPath = tablePath(accessPath.parent.parent!, read);
+    const parentPath = fieldPath(accessPath.parent.parent!, read);
     path = parentPath ? [...parentPath, word] : null;
   }
   const field = path ? fieldAt(path, program, config) : null;
