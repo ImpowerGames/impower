@@ -444,15 +444,14 @@ export class AudioPlaybackTransport {
     if (wanted.size === 0) {
       return undefined;
     }
-    return Promise.race([
-      this._limit.within(
+    return new Promise((resolve) => {
+      this._endBeatWait = resolve;
+      this._limit.whenSettled(
         [...wanted.values()].map((d) => this.startLoad(d)),
         timeoutSeconds,
-      ),
-      new Promise<void>((resolve) => {
-        this._endBeatWait = resolve;
-      }),
-    ]);
+        resolve,
+      );
+    });
   }
 
   private startLoad(d: LoadAudioPlayerParams): AudioLoad {
@@ -511,7 +510,9 @@ export class AudioPlaybackTransport {
     });
     return {
       loading,
-      settled: this._limit.within(loading, this._host.getBeatTimeoutSeconds()),
+      settled: new Promise<void>((resolve) => {
+        this._limit.whenSettled(loading, this._host.getBeatTimeoutSeconds(), resolve);
+      }),
     };
   }
 
@@ -881,13 +882,7 @@ export class AudioPlaybackTransport {
     this._host.deleteTriggerReady(id);
     const loading = new Map<string, Promise<unknown>>();
     pending.loading = loading;
-    const loads = pending.audio.map((d) => {
-      const { data, promise } = this.startLoad(d);
-      const load = { data, promise: promise.then(() => loading.delete(d.key)) };
-      loading.set(d.key, load.promise);
-      return load;
-    });
-    void this._limit.within(loads, this._host.getBeatTimeoutSeconds()).then(() => {
+    const enable = () => {
       if (
         this._triggerLoads.get(id) === pending &&
         pending.page === page &&
@@ -895,7 +890,18 @@ export class AudioPlaybackTransport {
       ) {
         this._host.enableTrigger(id, pending.fire);
       }
+    };
+    if (pending.audio.length === 0) {
+      void this._host.loadAllAudio([]).then(enable);
+      return;
+    }
+    const loads = pending.audio.map((d) => {
+      const load = this.startLoad(d);
+      loading.set(d.key, load.promise);
+      void load.promise.then(() => loading.delete(d.key));
+      return load;
     });
+    this._limit.whenSettled(loads, this._host.getBeatTimeoutSeconds(), enable);
   }
 
   private startLoopsOnArrival(

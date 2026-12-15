@@ -28,24 +28,36 @@ export class AudioLoadLimit {
     return this._givenUp.has(loadId(data));
   }
 
-  within(loads: AudioLoad[], timeoutSeconds: number): Promise<void> {
+  whenSettled(loads: AudioLoad[], timeoutSeconds: number, settled: () => void): void {
     const waiting = new Set(loads.filter(({ data }) => !data.some((d) => this.hasGivenUp(d))));
-    const all = Promise.all(
-      [...waiting].map((load) => load.promise.then(() => waiting.delete(load))),
-    ).then(() => undefined);
-    if (waiting.size === 0 || !(timeoutSeconds > 0)) {
-      return all;
+    let over = false;
+    const finish = () => {
+      if (!over) {
+        over = true;
+        settled();
+      }
+    };
+    if (waiting.size === 0) {
+      finish();
+      return;
     }
-    return Promise.race([
-      all,
-      new Promise<void>((resolve) => {
-        this._setTimeout(() => {
+    for (const load of [...waiting]) {
+      void load.promise.then(() => {
+        waiting.delete(load);
+        if (waiting.size === 0) {
+          finish();
+        }
+      });
+    }
+    if (timeoutSeconds > 0) {
+      this._setTimeout(() => {
+        if (!over) {
           for (const { data } of waiting) {
             data.forEach((d) => this.giveUp(d));
           }
-          resolve();
-        }, timeoutSeconds * 1000);
-      }),
-    ]);
+          finish();
+        }
+      }, timeoutSeconds * 1000);
+    }
   }
 }
