@@ -54,9 +54,10 @@ A pull request that resolves an issue must carry a closing reference in its body
 
 ## Place a filed ticket
 
-A Bug or Task, other than a maintainer request (below), is fully filed only when it has a parent whose Scope covers it, carries that parent's milestone, and both are read back from the tracker. Every filing route finishes this step before it reports the ticket filed; a reused open issue that already has a parent keeps it. Pick the parent from the tracker: the Feature or umbrella that owns the area, or the standing umbrellas for tooling defects (#1243), tooling maintenance (#1259), missing checks (#1260) and skill-process feedback (`<inbox>`). An orchestrate-issues coordinator that files or triages during its run places the ticket through its [triage](../orchestrate-issues/references/writer-reports.md#tickets-filed-during-the-run), which ends in the same read-back.
+A Bug or Task, other than a maintainer request (below), is fully filed only when it has an open parent whose Scope covers it, carries that parent's milestone, and both are read back from the tracker. Every filing route finishes this step before it reports the ticket filed; a reused open issue that already has a parent keeps it. Pick an open parent from the tracker: the Feature or umbrella that owns the area, or the standing umbrellas for tooling defects (#1243), tooling maintenance (#1259), missing checks (#1260) and skill-process feedback (`<inbox>`). An orchestrate-issues coordinator that files or triages during its run places the ticket through its [triage](../orchestrate-issues/references/writer-reports.md#tickets-filed-during-the-run), which ends in the same read-back.
 
 ```sh
+gh api repos/<tickets>/issues/<parent> --jq .state                                       # confirm the parent is open
 gh api repos/<tickets>/issues/<N> --jq .id                                                # the database id, not the #number
 gh api -X POST repos/<tickets>/issues/<parent>/sub_issues -F sub_issue_id=<id>          # attach
 gh api repos/<tickets>/issues/<parent> --jq .milestone.number                            # the parent's milestone
@@ -65,7 +66,7 @@ gh api repos/<tickets>/issues/<N>/parent --jq .number                           
 gh api repos/<tickets>/issues/<N> --jq .milestone.number                                 # read back the milestone
 ```
 
-The parent read-back answers `No parent issue found (HTTP 404)` when the attach did not land. Then append a line to the parent's Scope, `Added on <date> from <where it was found>: #<N> (<summary>)`, through an editor-authored body file, and read the parent's body back. A parent with no milestone gives none to copy; say so in the report. When no open issue's Scope covers the ticket, a closed umbrella whose Scope fits is reopened with a comment naming the ticket and used; when none exists, report the ticket as filed without a parent and name the missing placement for the maintainer rather than claiming it fully filed.
+The parent read-back answers `No parent issue found (HTTP 404)` when the attach did not land. Then append a line to the parent's Scope, `Added on <date> from <where it was found>: #<N> (<summary>)`, through an editor-authored body file, and read the parent's body back. A parent with no milestone gives none to copy; say so in the report. Never attach a ticket under a closed parent or reopen a closed umbrella to place one. When no open issue's Scope covers the ticket, report the ticket as filed without a parent and name the missing placement for the maintainer rather than claiming it fully filed.
 
 A maintainer request (label `maintainer: decision` or `maintainer: task`, filed by [ask-maintainer](../ask-maintainer/SKILL.md)) is the stated exception: it takes no parent, no milestone and no project entry, because a sub-issue would be planned as work to hand to a writer. Its tool sets its Priority to `Urgent` while it holds up tickets (clearing it when a decision's fallback goes ahead without the maintainer or when a request is withdrawn) and links it to each ticket it holds up with a `blocked_by` dependency instead, and that link is its placement.
 
