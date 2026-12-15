@@ -1343,6 +1343,7 @@ describe("a display that connects in full", () => {
       });
       expectBeatOnly(a.highlighted);
       expectFull(a.committed, "checkpoint");
+      expect(a.committed.answers).toEqual([expect.objectContaining({ displayed: true, path: "full", refused: "checkpoint" })]);
       expect(shows(a.committed.frame, "The proposed line.")).toBe(true);
       expect(a.committed.frame).toEqual(full.committed.frame);
     },
