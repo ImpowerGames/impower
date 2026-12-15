@@ -121,7 +121,7 @@ export function buildPreviewFixture({ beforeLines = 1300, thenLines = 1100 } = {
   const lines = [...header, ...before, ...choose, ...then, "  end", "end", ""];
   const line = lines.indexOf("      [[hero_concerned:gloves]]") + 1;
   const lineText = lines[line - 1];
-  const dialogue = { line: lines.indexOf("      _Do you understand_?") + 1, word: "understand" };
+  const dialogue = { line: lines.indexOf("      _Do you understand_?") + 1, word: "you" };
   const files = new Map();
   files.set("main.sd", lines.join("\n"));
   files.set("scripts/start.sd", START);

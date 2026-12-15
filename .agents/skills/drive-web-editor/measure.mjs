@@ -304,6 +304,8 @@ export function attributeEditSample(events, versionBefore, target, key = "Enter"
   };
 }
 
+const COMPLETION_RETRY_MS = 4000;
+
 const isCompile = (e) => e.kind === "measure" && /\bworkspace compile\b/.test(e.name);
 
 export function programOfLastKey(events, versionBefore) {
@@ -742,9 +744,11 @@ async function measureRun(options, deps) {
                 await typeOnSchedule(page, options.accept);
                 await page.waitForTimeout(options.settle + 1500);
                 offered = await listed();
-                for (let attempt = 1; !offered.options && attempt <= 3; attempt++) {
+                for (let waited = 0; !offered.options && waited < options.timeout; waited += COMPLETION_RETRY_MS) {
                   await page.keyboard.press("Control+Space");
-                  await deps.waitLanguageSurface(page, "completion", { timeout: options.timeout });
+                  await deps.waitLanguageSurface(page, "completion", { timeout: COMPLETION_RETRY_MS });
+                  offered = await listed();
+                  if (!offered.options) continue;
                   await page.waitForTimeout(options.settle + 1500);
                   offered = await listed();
                 }
