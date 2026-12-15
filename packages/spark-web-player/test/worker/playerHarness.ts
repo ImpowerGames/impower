@@ -568,13 +568,15 @@ export async function createPlayerHarness(options: PlayerHarnessOptions) {
       });
       await settle(40);
     },
-    async closeSuggestions() {
+    async closeSuggestions(accepted?: any[]) {
+      const version = versions.get(MAIN_URI)!;
       await controller.handlePreviewCompletion({
         params: {
-          textDocument: { uri: MAIN_URI, version: versions.get(MAIN_URI)! },
+          textDocument: { uri: MAIN_URI, version: accepted ? version + 1 : version },
           session: 1,
           request: ++completionRequest,
           state: "close",
+          ...(accepted ? { accepted: { version, contentChanges: accepted } } : {}),
         },
       });
       await settle(40);
