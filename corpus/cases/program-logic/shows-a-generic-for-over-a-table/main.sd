@@ -1,0 +1,10 @@
+scene start
+  local total = 0
+  for k, v in { a = 1, b = 2 } do
+    total = total + v
+  end
+  for i, v in { 5, 6 } do
+    Item {i} {v}.
+  end
+  Total {total}.
+end

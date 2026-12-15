@@ -1,0 +1,8 @@
+{
+  "area": "program-call-arguments",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/program/programCallArguments.test.ts",
+    "test": "a variadic closure called by name (#1217) > counts them in a line that shows its call"
+  }
+}

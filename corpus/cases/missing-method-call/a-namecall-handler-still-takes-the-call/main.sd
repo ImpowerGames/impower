@@ -1,0 +1,13 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+local ud = newproxy(true)
+getmetatable(ud).__namecall = function(self, a) return 42 + a end
+assert(ud:foo(1) == 43)
+
+end

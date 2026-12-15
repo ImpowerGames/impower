@@ -1,0 +1,8 @@
+scene start
+  Value {f()}.
+end
+function f()
+  local a, g = 1,
+math.max(2, 5)
+  return g
+end

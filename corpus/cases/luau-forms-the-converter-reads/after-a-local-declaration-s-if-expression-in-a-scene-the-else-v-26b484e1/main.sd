@@ -1,0 +1,7 @@
+scene start
+  local a = false
+  local y = 0
+  local x = if a then 1 else
+    y = 6
+  Value {x} {y}.
+end

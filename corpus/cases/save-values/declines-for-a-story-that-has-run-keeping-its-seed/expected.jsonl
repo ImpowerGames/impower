@@ -1,0 +1,4 @@
+{"op":"createVm","ok":true,"diagnostics":[]}
+{"op":"run","stop":{"kind":"beat","beat":{"text":"Drew 597.\n","styledText":"Drew 597.\n","tags":[],"display":[{"target":"action","text":"Drew 597."}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:3:1","previous":"main.sd:2:1","restsAfter":"main.sd:2:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":1,"ambientReads":0}
+{"op":"reseed","ok":false,"failure":{"kind":"touched"}}
+{"op":"saveValues","values":[{"key":"seed","value":76},{"key":"visits:start","value":1}],"frames":[{"flow":"start","address":"main.sd:3:1","scopes":[[],[]],"scopeFlows":["start"],"links":[]}]}

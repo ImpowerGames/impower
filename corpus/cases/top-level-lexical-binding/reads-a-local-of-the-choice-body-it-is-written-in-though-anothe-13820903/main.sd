@@ -1,0 +1,11 @@
+scene Other
+  local x = 9
+end
+scene start
+  choose
+    + Go
+      local x = 3
+      local f = function() return x end
+      Got {tostring(f())}.
+  end
+end

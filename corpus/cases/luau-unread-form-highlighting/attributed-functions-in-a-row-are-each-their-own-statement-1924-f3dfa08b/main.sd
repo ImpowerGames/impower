@@ -1,0 +1,5 @@
+@native function a() local s = "--" return 1 end
+@native function b() return 2 end
+scene start
+  Values {a()} {b()}.
+end

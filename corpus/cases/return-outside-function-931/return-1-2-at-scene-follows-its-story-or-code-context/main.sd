@@ -1,0 +1,5 @@
+scene start
+  Before.
+  return 1, 2
+  After.
+end

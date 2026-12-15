@@ -10,9 +10,20 @@ import { DidChangeConfigurationMessage } from "@impower/spark-editor-protocol/sr
 import { DidChangeWatchedFilesMessage } from "@impower/spark-editor-protocol/src/protocols/workspace/DidChangeWatchedFilesMessage";
 import { ExecuteCommandMessage } from "@impower/spark-editor-protocol/src/protocols/workspace/ExecuteCommandMessage";
 import type { File, Range } from "@impower/sparkdown/src/compiler";
+import { InspectDefinitionMessage, definitionLookupResult, type DefinitionLookupResult, type DefinitionPoint, type DefinitionTarget } from "@impower/sparkdown/src/compiler/classes/messages/InspectDefinitionMessage";
+import { EditDefinitionMessage, type DefinitionEdit } from "@impower/sparkdown/src/compiler/classes/messages/EditDefinitionMessage";
+import type { DefinitionEditResult } from "@impower/sparkdown/src/compiler/utils/definitionFieldSources";
+import { RemovedCompilerFileMessage } from "@impower/sparkdown/src/compiler/classes/messages/RemovedCompilerFileMessage";
 import type { SelectCompilerDocumentResult } from "@impower/sparkdown/src/compiler/classes/messages/SelectCompilerDocumentMessage";
 import { SparkdownWorkspace } from "@impower/sparkdown/src/workspace/classes/SparkdownWorkspace";
 import { getSharedAssetCache } from "../assets/sharedAssetCache";
+import {
+  resolveDefinitionAt,
+  waitForVersion,
+  type DefinitionPreparation,
+  type DefinitionSettleEdit,
+  type DefinitionSettlement,
+} from "../../inspector/resolveDefinitionAt";
 import { applyPreviewHint } from "../utils/previewHint";
 import type { WorkerBusyParams } from "./messages/WorkerBusyMessage";
 import { PreviewHintMessage } from "./messages/PreviewHintMessage";
@@ -29,6 +40,8 @@ import { WorkerWatchdog } from "./WorkerWatchdog";
 import WORKSPACE_INLINE_WORKER_STRING from "./workspace.worker";
 
 const ASSET_FILE_TYPES = new Set(["image", "audio", "font", "video"]);
+
+const AUDITION_WAIT_MS = 3000;
 
 export function installWorkspaceWorker(
   connection: MessageConnection,
@@ -53,6 +66,8 @@ export function installWorkspaceWorker(
     protected _hangListeners = new Set<(hang: WorkerHang) => void>();
 
     protected _documentsRevision = 0;
+
+    protected _changeWaiters = new Set<() => void>();
 
     protected _setAside = new SetAsidePoints(() =>
       SetAsidePoints.revision(this._documentsRevision, this.filesRevision),
@@ -117,6 +132,7 @@ export function installWorkspaceWorker(
 
     override onChangeTextDocument() {
       this._documentsRevision += 1;
+      for (const wake of [...this._changeWaiters]) wake();
     }
 
     override async changeTextDocument(
@@ -173,6 +189,67 @@ export function installWorkspaceWorker(
       );
     }
 
+    sourceVersion(uri: string) {
+      return this._documentVersions.get(uri) ?? this._watchedFiles.get(uri)?.version ?? undefined;
+    }
+
+    async inspectDefinition(type: string, point: DefinitionPoint): Promise<DefinitionLookupResult> {
+      await this._documentUpdates;
+      await this.compilerReady();
+      const version = this._documentVersions.get(point.uri);
+      while (this._documentVersions.get(point.uri) === version) {
+        await this._documentUpdates;
+        const filesRevision = this._filesRevision;
+        await this._fileUpdates;
+        const requested = new Map(this._documentVersions);
+        const response = await this.gameLink.request(InspectDefinitionMessage, { type, ...point });
+        if (this._documentVersions.get(point.uri) !== version || response.rejected) return;
+        if (this._filesRevision !== filesRevision) continue;
+        const { target } = response;
+        const scripts = target && (target.scripts ?? { [target.uri]: target.version });
+        if (scripts && !this.scriptsCurrent(scripts)) {
+          if (Object.keys(scripts).some(uri => this._documentVersions.get(uri) !== requested.get(uri))) continue;
+          return;
+        }
+        return definitionLookupResult(response);
+      }
+      return undefined;
+    }
+
+    async editDefinition(type: string, edit: DefinitionEdit): Promise<DefinitionEditResult> {
+      await this._documentUpdates;
+      await this.compilerReady();
+      if (this._documentVersions.get(edit.uri) !== edit.version) {
+        return { refused: "The script changed before the edit could be applied." };
+      }
+      return this.gameLink.request(EditDefinitionMessage, { type, ...edit });
+    }
+
+    settleDefinition<T extends DefinitionTarget, R>(
+      type: string,
+      edit: DefinitionSettleEdit,
+      preparation: DefinitionPreparation<T, R>,
+    ): Promise<DefinitionSettlement<T, R>> {
+      const versions = {
+        version: (uri: string) => this.sourceVersion(uri),
+        generation: (uri: string) => this.sourceGeneration(uri),
+      };
+      return resolveDefinitionAt<T, R>({
+        ...versions,
+        settled: async () => {
+          await this._documentUpdates;
+          await this.compilerReady();
+        },
+        reached: (uri, version, generation) => waitForVersion(versions, (wake) => {
+          this._changeWaiters.add(wake);
+          return () => this._changeWaiters.delete(wake);
+        }, { uri, version, generation }, AUDITION_WAIT_MS),
+        inspect: (point) => this.inspectDefinition(type, point) as Promise<DefinitionLookupResult<T>>,
+        compile: (uri) => this.compile(this.compileEntryFor(uri), false),
+        ...preparation,
+      }, edit);
+    }
+
     override sendRequest<P, M extends string, R>(
       method: M,
       params: P,
@@ -219,6 +296,15 @@ export function installWorkspaceWorker(
       });
     }
 
+    override async getFileImageSize(
+      uri: string,
+    ): Promise<{ width: number; height: number } | null | undefined> {
+      return connection.sendRequest(ExecuteCommandMessage.type, {
+        command: "sparkdown.getFileImageSize",
+        arguments: [uri],
+      });
+    }
+
     override async getFileVersion(uri: string): Promise<number> {
       return connection.sendRequest(ExecuteCommandMessage.type, {
         command: "sparkdown.getFileVersion",
@@ -234,6 +320,9 @@ export function installWorkspaceWorker(
     }
 
     override async onDeletedFile(file: File) {
+      if (file?.type === "script") {
+        await this.sendNotification(RemovedCompilerFileMessage.method, { textDocument: { uri: file.uri } });
+      }
       if (ASSET_FILE_TYPES.has(file?.type) && file?.src) {
         cache.evictFile(file.src);
       }
@@ -269,21 +358,13 @@ export function installWorkspaceWorker(
     }
     if (DidChangeWatchedFilesMessage.type.is(message)) {
       const { changes } = message.params;
-      await Promise.all(
-        changes
-          .filter((change) => change.type == FileChangeType.Deleted)
-          .map((change) => state.workspace.deleteFile(change.uri)),
-      );
-      await Promise.all(
-        changes
-          .filter((change) => change.type == FileChangeType.Created)
-          .map((change) => state.workspace.createFile(change.uri)),
-      );
-      await Promise.all(
-        changes
-          .filter((change) => change.type == FileChangeType.Changed)
-          .map((change) => state.workspace.changeFile(change.uri)),
-      );
+      const results = await Promise.allSettled(changes.map((change) =>
+        change.type == FileChangeType.Deleted ? state.workspace.deleteFile(change.uri)
+          : change.type == FileChangeType.Created ? state.workspace.createFile(change.uri)
+            : state.workspace.changeFile(change.uri)));
+      for (const result of results) {
+        if (result.status === "rejected") console.warn("Could not apply a watched file change", result.reason);
+      }
       return;
     }
     if (DidOpenTextDocumentMessage.type.is(message)) {
@@ -299,7 +380,9 @@ export function installWorkspaceWorker(
       return;
     }
     if (DidSelectTextDocumentMessage.type.is(message)) {
-      await state.workspace.selectTextDocument(message.params);
+      const { caret, ...selection } = message.params;
+      if (caret) selection.selectedRange = { start: caret, end: caret };
+      await state.workspace.selectTextDocument(selection);
       return;
     }
   });

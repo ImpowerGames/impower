@@ -1,0 +1,15 @@
+
+scene start
+  & run()
+  done
+end
+
+function run()
+host_record(string.byte("hello", -1))
+end
+
+function host_record(...)
+  if select("#", ...) == 1 and (select(1, ...)) == 111 then
+  end
+  return 111
+end

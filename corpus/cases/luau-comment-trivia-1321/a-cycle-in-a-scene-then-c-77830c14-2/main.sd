@@ -1,0 +1,5 @@
+scene start
+  cycle
+    | Values 1.
+  end --[====[ c ]====]
+end

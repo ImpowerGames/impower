@@ -1,0 +1,12 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+function outer() local function foo() return 7 end return foo() end
+assert(outer() == 7)
+
+end

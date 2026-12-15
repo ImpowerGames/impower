@@ -1,0 +1,5 @@
+scene start
+  local function g()
+    local a = 1
+  Hi there.
+end

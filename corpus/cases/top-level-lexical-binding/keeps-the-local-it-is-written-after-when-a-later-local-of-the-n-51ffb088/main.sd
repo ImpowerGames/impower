@@ -1,0 +1,10 @@
+scene start
+  local a = 1
+  local c = function() return a end
+  local function g()
+    return a
+  end
+  Before {g()} {c()}.
+  local a = 2
+  After {g()} {c()} {a}.
+end

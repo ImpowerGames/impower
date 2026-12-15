@@ -1,0 +1,18 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+
+local ok, e = pcall(bit32.rrotate, 1)
+assert(not ok, "pcall(bit32.rrotate) succeeded")
+assert(e == "missing argument #2 to 'rrotate' (number expected)", e)
+local ok2, e2 = pcall(function() return bit32.rrotate(1) end)
+assert(not ok2, "the wrapped call succeeded")
+assert(string.find(e2, "missing argument #2 to 'rrotate' (number expected)", 1, true), e2)
+
+
+end

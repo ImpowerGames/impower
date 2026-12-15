@@ -1,0 +1,12 @@
+scene start
+  local function g() return 1 end
+  local function change(x)
+    if x then
+      function g() return 3 end
+    end
+  end
+  & change(false)
+  Before {g()}.
+  & change(true)
+  Got {g()}.
+end

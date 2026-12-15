@@ -1,0 +1,8 @@
+{
+  "area": "branch-closure-capture",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/program/branchClosureCapture.test.ts",
+    "test": "a closure written in a branch its own scene enters > reads nil for a sibling branch's local"
+  }
+}

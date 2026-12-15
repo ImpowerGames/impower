@@ -1,0 +1,7 @@
+type T = number
+scene start
+  Hello {f()}.
+end
+function f()
+  return 5
+end

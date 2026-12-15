@@ -1,0 +1,7 @@
+function f()
+  return cycle | "a" | "b" | "c" end
+end
+scene start
+  First {f()}.
+  Second {f()}.
+end

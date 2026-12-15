@@ -1,0 +1,8 @@
+{
+  "area": "invalid-statement-in-function-body",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/compiler/invalidStatementInFunctionBody.test.ts",
+    "test": "a line in a function body that is not a Luau statement (#1158) > reports a line that is not a statement once when a long string runs on from it"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "area": "thread-upvalue-cells",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/ThreadUpvalueCells.test.ts",
+    "test": "closures over variables a `<-` thread also binds > the first line of a `<-` thread writes a variable its starter captured"
+  }
+}

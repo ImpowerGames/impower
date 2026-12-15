@@ -1,0 +1,12 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+local ok = pcall(function() return table:nogetn() end)
+assert(ok == false, "table:nogetn() succeeded")
+
+end

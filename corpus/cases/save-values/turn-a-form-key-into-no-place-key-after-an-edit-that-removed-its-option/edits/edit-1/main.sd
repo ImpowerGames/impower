@@ -1,0 +1,12 @@
+store n = 0
+store t = { a = 1 }
+
+scene start
+  Round {n} {t.a} {cycle|"a"|"b"|"c"}.
+  & n = n + 1
+  choose
+    + [Again]
+      Took it again.
+  end
+  -> start
+end

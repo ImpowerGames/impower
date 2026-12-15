@@ -1,0 +1,6 @@
+function f()
+  return "p" .. (cycle | local function g() return 3 end g() end)
+end
+scene start
+  Value {f()}.
+end

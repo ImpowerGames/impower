@@ -14,8 +14,10 @@ import {
   VARIABLE_DEFINITION_CONTENT_NAMES,
   VARIABLE_DEFINITION_NAMES,
   assignmentListName,
+  isBareDeclarationTarget,
   valueListAssignmentName,
 } from "./variableDefinitionNames";
+import { soleVariableName } from "../lint/luauTree";
 
 export const ROOT_ONLY = "only";
 
@@ -25,8 +27,8 @@ export const ROOT_NONE = "none";
 
 export const ROOT_MAYBE = "maybe";
 
-const CHOOSE_BLOCKS = nodeNameSet(["LuauSparkdownChooseBlock"]);
-const THEN_CLAUSES = nodeNameSet(["LuauSparkdownChooseThenClause"]);
+export const CHOOSE_BLOCKS = nodeNameSet(["LuauSparkdownChooseBlock"]);
+export const THEN_CLAUSES = nodeNameSet(["LuauSparkdownChooseThenClause"]);
 const CHOICES = nodeNameSet(["Choice"]);
 const LOCAL_FUNCTIONS = nodeNameSet(["LuauFunctionDefinition", "LuauFunctionAttributes"]);
 const FUNCTION_BODIES = nodeNameSet(["LuauFunctionBody", "LuauMethodDefinition"]);
@@ -37,6 +39,7 @@ const FOR_HEADER_ENDS = nodeNameSet([
   "LuauSparkdownExplicitAssignmentOperation",
 ]);
 const LOOP_CONDITIONS = nodeNameSet(["LuauForCondition", "LuauSparkdownExplicitLoopCondition"]);
+const FOR_LOOPS = nodeNameSet(["LuauForLoop", "LuauSparkdownForLoop", "LuauSparkdownExplicitLoop"]);
 
 const BLOCKS = nodeNameSet([
   "LuauIfBlock",
@@ -89,9 +92,9 @@ export class RootLocals {
   protected readonly blocks: { from: number; to: number }[] = [];
   protected readonly blockDeclarations = new Map<string, { from: number; to: number }[]>();
 
-  constructor(top: SyntaxNode, read: (from: number, to: number) => string) {
+  constructor(nodes: readonly SyntaxNode[], read: (from: number, to: number) => string) {
     const open: number[] = [];
-    for (let node = top.firstChild; node; node = node.nextSibling) {
+    for (const node of nodes) {
       if (FLOWS.has(node.name)) {
         this.flows.push({
           from: node.from,
@@ -131,16 +134,22 @@ export class RootLocals {
     let maybe = false;
     for (let i = list.length - 1; i >= 0; i--) {
       const declaration = list[i]!;
-      if (
-        declaration.visibleFrom <= at &&
-        !declaration.hidden.some(({ from, to }) => from < at && at <= to) &&
-        (declaration.flow < 0 || around.has(declaration.flow))
-      ) {
+      if (visibleAt(declaration, at, around)) {
         if (at <= declaration.certainTo) return ordinal(list, i);
         maybe = true;
       }
     }
     return maybe ? ROOT_MAYBE : ROOT_NONE;
+  }
+
+  declarationOf(name: string, at: number): number | null {
+    const list = this.declarations.get(name);
+    if (!list) return null;
+    const around = this.flowsAround(at);
+    for (let i = list.length - 1; i >= 0; i--) {
+      if (visibleAt(list[i]!, at, around)) return list[i]!.at;
+    }
+    return null;
   }
 
   declared(name: string, at: number): string {
@@ -352,15 +361,32 @@ export class RootLocals {
   }
 }
 
+function visibleAt(declaration: RootDeclaration, at: number, around: Set<number>): boolean {
+  return (
+    declaration.visibleFrom <= at &&
+    !declaration.hidden.some(({ from, to }) => from < at && at <= to) &&
+    (declaration.flow < 0 || around.has(declaration.flow))
+  );
+}
+
 function ordinal(list: readonly RootDeclaration[], i: number): string {
   return list.length === 1 || (list[i]!.flow >= 0 && list.every(({ flow }) => flow >= 0))
     ? ROOT_ONLY
     : String(i + 1);
 }
 
+function hasDescendentName(node: SyntaxNode, name: string): boolean {
+  if (node.name === name) return true;
+  for (let child = node.firstChild; child; child = child.nextSibling) {
+    if (hasDescendentName(child, name)) return true;
+  }
+  return false;
+}
+
 function forCondition(node: SyntaxNode): SyntaxNode | null {
+  if (!FOR_LOOPS.has(node.name)) return null;
   const begin = childEndingWith(node, "_begin");
-  if (!begin || !getDescendent("LuauForKeyword", begin)) return null;
+  if (!begin || !hasDescendentName(begin, "LuauForKeyword")) return null;
   const condition = childEndingWith(node, "_content")?.firstChild;
   return condition && LOOP_CONDITIONS.has(condition.name) ? condition : null;
 }
@@ -388,6 +414,11 @@ function declaredNameNodes(node: SyntaxNode): SyntaxNode[] {
   for (let content = node.firstChild; content; content = content.nextSibling) {
     if (!VARIABLE_DEFINITION_CONTENT_NAMES.has(content.name)) continue;
     for (let inner = content.firstChild; inner; inner = inner.nextSibling) {
+      const bare = isExplicitRuleName(inner.name, "LuauAccessPath") ? soleVariableName(inner) : null;
+      if (bare && isBareDeclarationTarget(bare)) {
+        names.push(bare);
+        continue;
+      }
       if (
         !isExplicitRuleName(inner.name, "LuauVariableAssignment") ||
         valueListAssignmentName(inner)

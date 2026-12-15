@@ -51,10 +51,18 @@ A highlighted suggestion is only a preview. Your script, its undo history, the s
 
 - Pressing Escape, clicking in the text, switching to another file or moving the focus out of the editor closes the list and returns the preview to your script as it is. When the focus moves out of the editor, for example to the Explorer or the Command Palette, the preview can take up to half a second to return.
 - Accepting a suggestion inserts it as usual. The preview keeps showing that suggestion until the script has been compiled with it, so it does not flicker back to the old picture.
-- The preview's toolbar says "Previewing suggestion" while a suggestion is on screen and "Preparing suggestion preview…" while one takes a moment. When a suggestion cannot be previewed, including a suggestion that comes from another extension rather than Sparkdown, the last picture stays and the toolbar says "Cannot preview this suggestion yet — showing the last valid preview". If you close the list while your script itself cannot be previewed, it says "Cannot preview the current document — showing the last valid preview".
+- The preview's toolbar says "Previewing" while a suggestion is on screen and "Preparing suggestion preview…" while one takes a moment. When a suggestion cannot be previewed, including a suggestion that comes from another extension rather than Sparkdown, the last picture stays and the toolbar says "Cannot preview this suggestion yet — showing the last valid preview". If you close the list while your script itself cannot be previewed, it says "Cannot preview the current document — showing the last valid preview".
 - Only a Game Preview that is already open and stopped takes part. The preview never opens itself, a hidden preview stays as it is, highlighting suggestions does not change a game that is playing or paused, and Play always starts from your script, never from a suggestion.
 
 VS Code tells extensions which suggestion is highlighted through its inline suggestion system, so while a suggestion list is open and the Game Preview is open, the extension asks VS Code for inline suggestions. This works whether or not `editor.inlineSuggest.enabled` is on, and no setting is changed. Other extensions that offer inline suggestions are asked at the same time, so their grey inline text can appear next to the highlighted suggestion even when inline suggestions are turned off. Pressing Enter still inserts only the highlighted suggestion.
+
+## Inspecting a synth in Game Preview
+
+With Game Preview open, stopped and following the cursor, move the caret into a `define … as synth` block to see its wave, volume and pitch graphs and its parameters. Use **Sparkdown: Edit Synth** from the Command Palette to open the inspector explicitly. Press **Play** in the inspector to audition the sound, or hold it to hear the sound repeat at dialogue pace. Press the keys in the Pitch group to try other notes. Use the preview's **Audio** menu to set beat audio and inspector audio independently. Drag a slider in the inspector to change a value; releasing writes one edit and plays it once. Put the caret on a synth value and run **Sparkdown: Increase Value** or **Sparkdown: Decrease Value** to change it by one step; bind them in Keyboard Shortcuts to nudge from the keyboard.
+
+Select **Randomize** in the inspector and press a preset family such as Coin, Jump, Clack or Typewriter to write a new variation into the definition as one edit. It plays once when inspector audio is on, and is written either way. Press the family again to roll again. **Edit > Undo** and **Edit > Redo** in the script step through rolls and value changes in order, without playing anything; press **Play** to hear the current sound. The inspector's tabs and buttons use the workbench theme, including high contrast.
+
+[Previewing a Line](../packages/sparkdown/docs/guide/PreviewingALine.md#inspecting-and-auditioning-a-synth) describes how to move between the script and inspector.
 
 # Extension Settings
 
@@ -71,11 +79,10 @@ This extension contributes the following settings:
 > For contributors building the extension from source (not installing it from the
 > Marketplace).
 
-This package lives in an npm-workspaces monorepo. Install once from the **repo
-root**, then start the extension's dev build loop with the root launcher:
+Follow the [root dependency setup](../README.md#local-development), then start
+the extension's dev build loop with the root launcher:
 
 ```sh
-npm install        # at the monorepo root — sets up all workspaces
 npm run vscode:dev # at the monorepo root — builds + watches the extension
 ```
 

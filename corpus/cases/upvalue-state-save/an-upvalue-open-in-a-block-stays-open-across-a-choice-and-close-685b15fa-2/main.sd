@@ -1,0 +1,17 @@
+store out = ""
+scene start
+  & local x = "outer"
+  & local f = nil
+  do
+    local x = "inner"
+    f = function() return x end
+    Ready {f()}.
+    choose
+      * Pick
+    end
+    x = "changed"
+  end
+  & out = f()
+  Result {out}.
+  fin
+end

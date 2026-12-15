@@ -17,6 +17,14 @@ import {
 
 const INDENT_REGEX = /^([ \t]+)/;
 
+const DEFINE_BRACE_BODY = "LuauDefineBody";
+const DEFINE_BLOCK = "LuauDefineBlock";
+
+function defineBlockOwner(block: SyntaxNode): SyntaxNode {
+  const assignment = block.parent?.parent;
+  return assignment?.name === "LuauDefineBlockAssignment" ? assignment : block;
+}
+
 const getBraceFoldingRanges = (
   document: SparkdownDocument,
   tree: Tree,
@@ -24,9 +32,13 @@ const getBraceFoldingRanges = (
   const byStart = new Map<number, number>();
   const visit = (node: SyntaxNode) => {
     for (let child = node.firstChild; child; child = child.nextSibling) {
-      const keywordBody = KEYWORD_BRACE_BODY_NAMES.has(child.name);
-      if (keywordBody || BRACE_BODY_NAMES.has(child.name)) {
-        const owner = keywordBody ? (node.parent ?? node) : braceBodyOwner(child);
+      const keywordBody = KEYWORD_BRACE_BODY_NAMES.has(child.name) || child.name === DEFINE_BRACE_BODY;
+      if (keywordBody || BRACE_BODY_NAMES.has(child.name) || child.name === DEFINE_BLOCK) {
+        const owner = keywordBody
+          ? (node.parent ?? node)
+          : child.name === DEFINE_BLOCK
+            ? defineBlockOwner(child)
+            : braceBodyOwner(child);
         const startLine = document.positionAt(owner.from).line;
         const closeFrom = braceBodyCloseFrom(child);
         const lastFrom =
@@ -45,13 +57,15 @@ const getBraceFoldingRanges = (
       visit(child);
     }
   };
-  for (
-    let declaration = tree.topNode.firstChild;
-    declaration;
-    declaration = declaration.nextSibling
-  ) {
-    if (STRUCT_KEYWORD_BLOCK_NAMES.has(declaration.name)) visit(declaration);
-  }
+  tree.iterate({
+    enter: (node) => {
+      if (node.name === "LuauDefine" || STRUCT_KEYWORD_BLOCK_NAMES.has(node.name)) {
+        visit(node.node);
+        return false;
+      }
+      return undefined;
+    },
+  });
   return [...byStart].map(([startLine, endLine]) => ({
     startLine,
     endLine,

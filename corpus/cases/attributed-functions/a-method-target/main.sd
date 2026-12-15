@@ -1,0 +1,14 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+local t = {x = 6}
+@native function t:f() return self.x + 1 end
+assert(t:f() == 7)
+
+
+end

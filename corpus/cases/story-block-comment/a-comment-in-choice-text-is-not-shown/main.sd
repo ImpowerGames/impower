@@ -1,0 +1,9 @@
+scene start
+  choose
+    + Go /* inner */ left /* note */
+      Hi /* outer */ there.
+      done
+    + [Wait /* inner */ here] now
+      done
+  end
+end

@@ -1,0 +1,14 @@
+function f()
+  local r = 0
+  do store --[[ note
+      ]] tally = 2
+    if tally then const --[[ note
+        ]] bonus = 3
+      r = tally + bonus
+    end
+  end
+  return r
+end
+scene start
+  Go {f()}.
+end

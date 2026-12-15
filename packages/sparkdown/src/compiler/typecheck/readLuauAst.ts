@@ -2,6 +2,7 @@ import { isExplicitRuleName } from "../utils/explicitRuleNames";
 import { continuesPastLine, isStoryHeaderOnlyLoop, isStoryStatementIsland, enclosingUnclosedIslandEnd, lastLineEnd, unclosedIslandEnd } from "../utils/storyIslands";
 
 import type { SyntaxNode, Tree } from "@lezer/common";
+import { topLevelNodes } from "../utils/topLevelNodes";
 import {
   AstAttr,
   AstAttrType,
@@ -95,6 +96,7 @@ import { RUN_WRAPPER_SUFFIX } from "../utils/runWrapper";
 import { scopeOf } from "../utils/declarationOnly";
 import { RootLocals } from "../utils/rootLocals";
 import { containsUnreadToken, UNREAD_TOKENS } from "../utils/unreadTokens";
+import { luauNameAtStart } from "../utils/luauName";
 
 export interface LuauSyntaxError {
   location: Location;
@@ -310,6 +312,7 @@ interface Token {
   unread?: true;
   lexemesOf?: { token: Token; count: number };
   broken?: true;
+  malformedName?: { to: number; text: string; location: Location };
   section?: true;
   openInterpolations?: number[];
   written?: true;
@@ -381,6 +384,8 @@ const OWN_CLOSERS: Readonly<Record<string, ReadonlySet<string>>> = (() => {
     LuauParenthetical: none,
     LuauPropertyIndexer: none,
     LuauTable: none,
+    LuauDefineBody: none,
+    LuauDefineBlock: none,
     LuauTableIndexDeclaration: none,
     LuauTypeofFunctionParameters: none,
     LuauSparkleHandlerClosure: none,
@@ -503,6 +508,7 @@ class Tokenizer {
   luauThroughout = false;
   private closedBefore?: { at: number; owned: ReadonlySet<string> };
   private headerOnlyLoopEnd?: number;
+  private lexedTo = -1;
   protected interpBraces: number[] = [];
 
   constructor(
@@ -533,6 +539,14 @@ class Tokenizer {
   push(kind: TokenKind, from: number, to: number, node?: SyntaxNode): void {
     if (kind === "symbol" && this.text.slice(from, to) === "@") kind = "attribute";
     const last = this.tokens[this.tokens.length - 1];
+    const strayAfterName = last !== undefined && to > from && (last.malformedName
+      ? last.malformedName.to === from && NAME_RUN_KINDS.has(kind)
+      : last.to === from && kind === "attribute" && (last.kind === "name" || last.kind === "keyword"));
+    if (strayAfterName) {
+      const malformedName = { to, text: this.text.slice(last.from, to), location: this.location(last.from, to) };
+      this.tokens[this.tokens.length - 1] = { ...last, malformedName };
+      return;
+    }
     if (last?.kind === "attribute" && last.text === "@" && last.to === from && to > from) {
       const text = this.text.slice(from, to);
       const glued: TokenKind | undefined = kind === "name" || kind === "keyword" ? "attribute" : kind === "symbol" && text === "[" ? "attributeOpen" : undefined;
@@ -591,7 +605,18 @@ class Tokenizer {
       return;
     }
     if (this.islandCut !== null && node.from >= this.islandCut) return;
+    if (node.from < this.lexedTo) {
+      if (node.to <= this.lexedTo) return;
+      if (!node.firstChild) {
+        this.lex(this.lexedTo, node.to);
+        return;
+      }
+    }
     const name = node.name;
+    if (node.type.isError && node.to > node.from) {
+      this.lexSkipped(node);
+      return;
+    }
     if (isExplicitRuleName(name, "LuauReturnStatement")) {
       const cut = this.islandCut ?? null;
       const end = cut !== null && node.to > cut ? cut : node.to;
@@ -773,11 +798,24 @@ class Tokenizer {
   readChildren(node: SyntaxNode, handle?: (child: SyntaxNode) => boolean): void {
     let at = node.from;
     for (let child = node.firstChild; child; child = child.nextSibling) {
+      at = Math.max(at, this.lexedTo);
       if (child.from > at) this.lex(at, child.from);
       if (!handle?.(child)) this.read(child);
       at = Math.max(at, child.to);
     }
+    at = Math.max(at, this.lexedTo);
     if (node.to > at) this.lex(at, node.to);
+  }
+
+  private lexSkipped(node: SyntaxNode): void {
+    const lineEnd = this.text.indexOf("\n", node.to - 1);
+    const limit = Math.min(lineEnd < 0 ? this.text.length : lineEnd, node.parent?.to ?? node.to);
+    const first = this.tokens.length;
+    this.interpBraces = [];
+    let i = Math.max(node.from, this.lexedTo);
+    while (i < node.to) i = this.lexOne(i, Math.max(limit, node.to));
+    this.lexedTo = i;
+    for (let t = first; t < this.tokens.length; t++) this.tokens[t]!.unread = true;
   }
 
   private statementBreak(from: number, to: number): void {
@@ -790,7 +828,7 @@ class Tokenizer {
     const begin = at === this.tokens.length ? from : this.tokens[at]!.from;
     if (!breaksAcrossLine(this.text.slice(before.to, begin))) return;
     if (at === this.tokens.length) {
-      this.push("break", from, from + /^[A-Za-z_][A-Za-z0-9_]*/.exec(text)![0].length);
+      this.push("break", from, from + luauNameAtStart(text)!.length);
       return;
     }
     this.tokens.splice(at, 0, { kind: "break", text: "", from: begin, to: begin, location: this.location(begin, begin), source: this.source });
@@ -920,10 +958,10 @@ class Tokenizer {
       this.push("string", i, end);
       return end;
     }
-    const name = /^[A-Za-z_][A-Za-z0-9_]*/.exec(text.slice(i, to));
+    const name = luauNameAtStart(text.slice(i, to));
     if (name) {
-      this.push(KEYWORDS.has(name[0]) ? "keyword" : "name", i, i + name[0].length);
-      return i + name[0].length;
+      this.push(KEYWORDS.has(name) ? "keyword" : "name", i, i + name.length);
+      return i + name.length;
     }
     const number = /^(?:0[xXbB][0-9A-Za-z_]*|(?:[0-9][0-9_]*\.?[0-9_]*|\.[0-9][0-9_]*)(?:[eE][+-]?[0-9_]*)?[0-9A-Za-z_]*)/.exec(text.slice(i, to));
     if (number && /^\.?[0-9]/.test(text.slice(i, i + 2))) {
@@ -1247,6 +1285,10 @@ class FatalReadError extends Error {
   }
 }
 
+const AT_NAME_RULE = "a name may hold an '@' only between two letters, digits or '_'";
+
+const NAME_RUN_KINDS = new Set<TokenKind>(["attribute", "name", "keyword", "number"]);
+
 const ATTRIBUTES = new Map<string, AstAttrType>([
   ["checked", AstAttrType.Checked],
   ["native", AstAttrType.Native],
@@ -1335,6 +1377,7 @@ class Parser {
   private endMismatchSuspect: Token | undefined;
   private readonly statementSpans: StatementSpan[][] = [];
   private readonly errorsAtUnread = new Set<number>();
+  private readonly malformedNamesRead = new Set<number>();
   readonly unreadStatements: { from: number; to: number }[] = [];
 
   recordDepth = -1;
@@ -1373,6 +1416,10 @@ class Parser {
   private next(): void {
     const token = this.tokens[this.pos];
     if (token) {
+      if (token.malformedName && !this.malformedNamesRead.has(token.from)) {
+        this.malformedNamesRead.add(token.from);
+        this.report(token.malformedName.location, `'${token.malformedName.text}' is not a name: ${AT_NAME_RULE}`);
+      }
       this.previous = token.location;
       this.pos++;
     }
@@ -3391,10 +3438,12 @@ class Parser {
 
   private parseNameOpt(context?: string, malformed?: MalformedConstruct): Name | undefined {
     if (!this.isName()) {
-      const got = describe(this.rejected());
+      const rejected = this.rejected();
+      const atName = rejected.kind === "attribute" && rejected.text.length > 1 && !ATTRIBUTES.has(rejected.text.slice(1));
+      const got = atName ? `'${rejected.text}': ${AT_NAME_RULE}` : describe(rejected);
       const message = context !== undefined ? `Expected identifier when parsing ${context}, got ${got}` : `Expected identifier, got ${got}`;
       this.report(this.current().location, message, this.nameMalformed(malformed));
-      return undefined;
+      if (!atName) return undefined;
     }
     const result = { name: this.current().text, location: this.current().location };
     this.next();
@@ -3920,6 +3969,7 @@ function unitKey(tokenizer: Tokenizer, start: Position, eof: Position | undefine
       continue;
     }
     parts.push(`${token.kind}${token.unread ? " unread" : ""} ${token.location.begin}-${token.location.end} ${token.text}`);
+    if (token.malformedName) parts.push(`malformed ${token.malformedName.location.begin}-${token.malformedName.location.end} ${token.malformedName.text}`);
     if (token.node) parts.push(nodeShape(token.node));
   }
   for (const comment of tokenizer.hotcomments) parts.push(`--! ${comment.header} ${comment.location.begin}-${comment.location.end} ${comment.content}`);
@@ -4012,7 +4062,7 @@ export function readLuauUnits(tree: Tree, documentText: string, options: ReadOpt
         const parameters = readParameters(node);
         const own = scene.variadic ? scene.varargs[0] : undefined;
         const branchVararg = parameters?.vararg;
-        roots ??= new RootLocals(tree.topNode, (from, to) => documentText.slice(from, to));
+        roots ??= new RootLocals(topLevelNodes(tree), (from, to) => documentText.slice(from, to));
         const sceneLocals = scene.sceneHeader ? [] : roots.flowLocals(scene.header.from);
         const flow: Flow = {
           header: node,
@@ -4070,7 +4120,7 @@ function insertStoryBreaks(tokenizer: Tokenizer, tree: Tree, end?: number): void
     if (previous && previous.to > previous.from && previous.to < token.from && (previous.source >= 0 || token.source >= 0)) {
       const at = storyBetween(tree, tokenizer.text, previous.to, token.from);
       if (at !== undefined) {
-        const word = /^[A-Za-z_][A-Za-z0-9_]*/.exec(tokenizer.text.slice(at, token.from))?.[0] ?? tokenizer.text[at]!;
+        const word = luauNameAtStart(tokenizer.text.slice(at, token.from)) ?? tokenizer.text[at]!;
         tokens.push({ kind: "break", text: word, from: at, to: at + word.length, location: tokenizer.location(previous.to, previous.to), source: -1, story: true });
       }
     }
@@ -4402,7 +4452,10 @@ export function readLuauStatementCandidate(
 export function readLuauExpression(nodes: SyntaxNode | readonly SyntaxNode[], documentText: string): { expr: AstExpr; errors: LuauSyntaxError[] } {
   const index = lineIndex(documentText);
   const tokenizer = new Tokenizer(documentText, index);
-  for (const node of Array.isArray(nodes) ? nodes : [nodes as SyntaxNode]) tokenizer.read(node);
+  const list: readonly SyntaxNode[] = Array.isArray(nodes) ? nodes : [nodes as SyntaxNode];
+  for (const node of list) tokenizer.read(node);
+  const last = list[list.length - 1];
+  if (tokenizer.tokens.length === 0 && last) tokenizer.synthetic("eof", "", last.to);
   return parseLoneTokens(tokenizer, documentText, index);
 }
 
@@ -4517,6 +4570,33 @@ export function isLuauNameAt(from: number, documentText: string): boolean {
   const tokens = lexAhead(documentText, from);
   const token = tokens[firstFrom(tokens, from)];
   return token?.from === from && token.kind === "name";
+}
+
+export interface LuauTrivia {
+  tokens: { from: number; to: number; text: string }[];
+  comments: { from: number; to: number; line: boolean }[];
+}
+
+export function readLuauTrivia(documentText: string, from: number, to: number): LuauTrivia {
+  const tokenizer = new Tokenizer(documentText, lineIndex(documentText));
+  tokenizer.lex(from, to);
+  const tokens = tokenizer.tokens.map(({ from, to, text }) => ({ from, to, text }));
+  const comments: LuauTrivia["comments"] = [];
+  let at = from;
+  for (let index = 0; index <= tokens.length; index++) {
+    const gapEnd = tokens[index]?.from ?? to;
+    while (at < gapEnd) {
+      if (documentText.startsWith("--", at)) {
+        const end = skipComment(documentText, at, gapEnd);
+        comments.push({ from: at, to: end, line: !/^--\[=*\[/.test(documentText.slice(at, at + 64)) });
+        at = end;
+      } else {
+        at += 1;
+      }
+    }
+    at = tokens[index]?.to ?? to;
+  }
+  return { tokens, comments };
 }
 
 export function readLuauExpressionAfter(from: number, documentText: string, to?: number): { expr: AstExpr; errors: LuauSyntaxError[] } {

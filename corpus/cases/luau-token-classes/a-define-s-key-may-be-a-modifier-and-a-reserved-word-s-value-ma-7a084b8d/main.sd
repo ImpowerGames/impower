@@ -1,0 +1,11 @@
+define cfg with
+  repeat = function() local inner = 7; return inner end
+  local = 3
+  store = 4
+  read = 5
+  local x = 8
+  store y = 9
+end
+scene start
+  Value {cfg['repeat']()} {cfg['local']} {cfg.store} {cfg.read} {cfg.x} {cfg.y}.
+end

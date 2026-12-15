@@ -1,0 +1,13 @@
+store x = "b"
+store n = 2
+scene start
+  match (x)
+  | a = Ay.
+  | b = Bee.
+  | other = Else.
+  end
+  match (n)
+  | 1 = Uno.
+  | 2 = Dos.
+  end
+end

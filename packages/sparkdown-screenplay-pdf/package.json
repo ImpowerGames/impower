@@ -16,6 +16,7 @@
     "watch": "node ./esbuild.js --watch",
     "package": "node ./esbuild.js --production",
     "build:cli": "node ./esbuild.cli.js",
+    "generate:fallback-advances": "node ./scripts/generate-fallback-advances.mjs",
     "typecheck": "node ../../scripts/typecheck.mjs packages/sparkdown-screenplay-pdf/"
   },
   "browser": {
@@ -42,7 +43,6 @@
     "buffer": "^6.0.3",
     "events": "^3.3.0",
     "fontkit": "^2.0.4",
-    "linebreak": "^1.1.0",
     "os-browserify": "^0.3.0",
     "path-browserify": "^1.0.1",
     "pdfkit": "^0.14.0",

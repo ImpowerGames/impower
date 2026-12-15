@@ -1,0 +1,8 @@
+{
+  "area": "program-flows",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/program/programFlows.test.ts",
+    "test": "flows on the program engine > keeps each alternator's count when arms that differ only by the kind of an alternator nested in them swap"
+  }
+}

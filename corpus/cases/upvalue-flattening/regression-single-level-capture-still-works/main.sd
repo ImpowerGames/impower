@@ -1,0 +1,13 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+local n = 3
+local f = function() return n * 2 end
+assert(f() == 6)
+
+end

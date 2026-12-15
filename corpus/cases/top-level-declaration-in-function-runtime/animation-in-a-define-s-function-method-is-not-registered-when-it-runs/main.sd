@@ -1,0 +1,14 @@
+animation still {
+  duration = 1
+}
+define thing with
+  function go()
+    animation wobble {
+      duration = 7
+    }
+    return 0
+  end
+end
+scene start
+  Go {thing:go()}. Registered {animation.wobble ~= nil}.
+end

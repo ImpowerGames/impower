@@ -1,0 +1,11 @@
+function scene(include)
+  local var = {temp = include}
+  const branch, const = var.temp, 2
+  do
+    const branch = 3
+  end
+  return branch + const
+end
+scene start
+  Go {scene(5)}.
+end

@@ -1,0 +1,5 @@
+function f() return 7 end
+scene start
+  & f = function(x) return x end
+  f is {f(2)}.
+end

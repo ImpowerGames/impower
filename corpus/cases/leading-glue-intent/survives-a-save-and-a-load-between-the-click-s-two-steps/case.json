@@ -1,0 +1,8 @@
+{
+  "area": "leading-glue-intent",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/LeadingGlueIntent.test.ts",
+    "test": "the offer to join > survives a save and a load between the click's two steps"
+  }
+}

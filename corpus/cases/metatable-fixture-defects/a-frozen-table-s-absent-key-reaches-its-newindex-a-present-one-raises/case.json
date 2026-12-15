@@ -1,0 +1,8 @@
+{
+  "area": "metatable-fixture-defects",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/MetatableFixtureDefects.test.ts",
+    "test": "`__newindex` > a frozen table's absent key reaches its `__newindex`, a present one raises"
+  }
+}

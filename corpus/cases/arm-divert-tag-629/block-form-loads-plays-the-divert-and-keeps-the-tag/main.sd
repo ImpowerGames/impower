@@ -1,0 +1,12 @@
+scene start
+  queue | -> c | b end
+  done
+end
+scene t
+  In t.
+  ->->
+end
+scene c
+  In c.
+  done
+end

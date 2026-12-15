@@ -1,0 +1,8 @@
+{
+  "area": "top-level-lexical-binding",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/TopLevelLexicalBinding.test.ts",
+    "test": "a local function written in a scene > keeps the scene's local where a choice's body declares the name"
+  }
+}

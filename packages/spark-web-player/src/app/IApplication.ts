@@ -19,6 +19,8 @@ export interface IApplication {
   stage: Container;
   overlay: HTMLElement | null;
   paused?: boolean;
+  previewing?: boolean;
+  placeholders?: boolean;
   audioContext?: AudioContext;
   audioClock: AudioClock;
   dolly: CameraOrbitControl;

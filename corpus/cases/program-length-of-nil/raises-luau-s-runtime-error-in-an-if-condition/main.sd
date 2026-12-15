@@ -1,0 +1,7 @@
+scene start
+  if # tag then
+    Yes.
+  else
+    No.
+  end
+end

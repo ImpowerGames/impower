@@ -1,0 +1,17 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+
+local called = false
+local a = setmetatable({}, { __tostring = function() called = true return {} end })
+local ok, err = pcall(string.format, "%s", a)
+assert(not ok and err == "invalid argument #2 to 'format' (string expected, got table)", tostring(err))
+assert(not called)
+
+
+end

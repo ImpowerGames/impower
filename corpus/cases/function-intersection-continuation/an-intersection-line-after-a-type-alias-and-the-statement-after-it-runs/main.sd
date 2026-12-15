@@ -1,0 +1,9 @@
+scene start
+  Value {f()}.
+end
+function f()
+  type T = { x: number }
+    & { y: string }
+  local a = 5
+  return a
+end

@@ -1,0 +1,11 @@
+function run()
+  function foo(...) return 2 end
+  local a
+  a, foo = 1, function() return 100 end
+  local mid = foo()
+  function foo(...) return 3 end
+  return mid + foo()
+end
+scene start
+  Got {run()}.
+end

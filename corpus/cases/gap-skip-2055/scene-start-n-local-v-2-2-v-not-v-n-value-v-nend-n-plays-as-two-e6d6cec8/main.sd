@@ -1,0 +1,4 @@
+scene start
+  local v = 2 == 2 & v = not v
+  Value {v}.
+end

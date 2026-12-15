@@ -1,0 +1,8 @@
+{
+  "area": "metatable-fixture-defects",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/MetatableFixtureDefects.test.ts",
+    "test": "`__tostring`, `__len` and `rawlen` > a `__len` that is no function or returns no number raises Luau's errors"
+  }
+}

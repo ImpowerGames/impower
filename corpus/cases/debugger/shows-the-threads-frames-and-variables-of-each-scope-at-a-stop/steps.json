@@ -1,0 +1,10 @@
+[
+  {"op":"createVm"},
+  {"op":"run"},
+  {"op":"run","options":{"breakpoints":["main.sd:6:3"]}},
+  {"op":"threads"},
+  {"op":"frames","thread":0},
+  {"op":"variables","scope":{"kind":"frame","thread":0,"frame":1},"as":"locals"},
+  {"op":"variables","scope":{"kind":"globals"},"as":"globals"},
+  {"op":"frames","thread":1}
+]

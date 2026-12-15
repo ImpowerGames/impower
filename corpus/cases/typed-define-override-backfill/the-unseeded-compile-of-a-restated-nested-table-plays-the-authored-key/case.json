@@ -1,0 +1,8 @@
+{
+  "area": "typed-define-override-backfill",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/compiler/typedDefineOverrideBackfill.test.ts",
+    "test": "a typed define overriding a builtin instance > the unseeded compile of a restated nested table plays the authored key"
+  }
+}

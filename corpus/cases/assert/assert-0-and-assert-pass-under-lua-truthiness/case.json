@@ -1,0 +1,8 @@
+{
+  "area": "assert",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/Assert.test.ts",
+    "test": "native assert(cond [, message]) > assert(0) and assert('') pass under Lua truthiness"
+  }
+}

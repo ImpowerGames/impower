@@ -1,0 +1,55 @@
+store t = { 1, 2 }
+store positioned = { 1, 2 }
+store removed = { 1, 2, 3 }
+store sorted = { 3, 1, 2 }
+store moved = {}
+store raw = {}
+store stored = {}
+store target = {}
+store proxied = setmetatable({}, { __newindex = target })
+store frozen = {}
+store shaped = {}
+store cleared = { 1, 2, 3 }
+store hinted = { 1, 2, 3 }
+store hintedThroughCall = { 1, 2, 3 }
+store rawLengthed = { 1, 2, 3 }
+store it = string.gmatch("a b", "%a+")
+store holder = { step = string.gmatch("x y", "%a+") }
+store n = 0
+store m = 0
+store count = 0
+store counter = makeCounter()
+scene start
+  One.
+  & table.insert(t, 3)
+  & table.insert(positioned, 1, 0)
+  & table.remove(removed)
+  & table.sort(sorted)
+  & table.move(sorted, 1, 2, 1, moved)
+  & rawset(raw, "k", 1)
+  stored.k = 1
+  proxied.k = 1
+  & table.freeze(frozen)
+  & setmetatable(shaped, { __index = { x = 1 } })
+  & table.clear(cleared)
+  n = #hinted
+  m = #pairOf(hintedThroughCall)
+  & rawlen(rawLengthed)
+  & it()
+  & holder.step()
+  & counter()
+  Two {#t} {count} {n}.
+  done
+end
+
+function makeCounter()
+  local c = 0
+  return function()
+    c = c + 1
+    count = c
+  end
+end
+
+function pairOf(x)
+  return x, 9
+end

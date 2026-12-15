@@ -1,0 +1,4 @@
+scene start
+  local p = utf8.charpattern
+  Pattern {#p}.
+end

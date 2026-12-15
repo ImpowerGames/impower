@@ -151,6 +151,9 @@ details[open] > summary::before {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+.strikethrough {
+  text-decoration: line-through;
+}
 .inline {
   display: inline;
 }

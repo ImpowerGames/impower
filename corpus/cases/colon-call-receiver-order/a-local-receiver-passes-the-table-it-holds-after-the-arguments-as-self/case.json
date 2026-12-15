@@ -1,0 +1,8 @@
+{
+  "area": "colon-call-receiver-order",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/ColonCallReceiverOrder.test.ts",
+    "test": "a colon call's receiver order > a local receiver passes the table it holds after the arguments as self"
+  }
+}

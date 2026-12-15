@@ -1,0 +1,10 @@
+scene start
+  local mood = "happy"
+  local n = 2
+  local player = { mood = "happy" }
+  match mood .. ""
+  | happy = A.
+  | other = B.
+  end
+  After.
+end

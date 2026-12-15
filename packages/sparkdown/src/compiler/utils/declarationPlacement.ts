@@ -58,7 +58,9 @@ const DEFINES = new Map<string, string>([
   ["LuauComponent", "component"],
   ["LuauAnimation", "animation"],
   ["LuauTheme", "theme"],
+  ["LuauFraming", "framing"],
   ["LuauMorph", "morph"],
+  ["LuauStream", "stream"],
 ]);
 const DEFINE_KEYWORDS = new Set(DEFINES.values());
 
@@ -87,7 +89,7 @@ const holdsStatements = (name: string): boolean =>
   !name.endsWith("Whitespace");
 
 export function misplacedDeclarations(
-  top: SyntaxNode,
+  nodes: readonly SyntaxNode[],
   read: (from: number, to: number) => string,
 ): MisplacedDeclaration[] {
   const found: MisplacedDeclaration[] = [];
@@ -194,7 +196,7 @@ export function misplacedDeclarations(
   };
 
   let depth = 0;
-  for (let node = top.firstChild; node; node = node.nextSibling) {
+  for (const node of nodes) {
     if (FLOWS.has(node.name)) {
       depth += 1;
     } else if (node.name === "LuauEndKeyword") {

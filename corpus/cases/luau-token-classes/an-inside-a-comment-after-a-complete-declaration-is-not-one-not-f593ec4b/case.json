@@ -1,0 +1,8 @@
+{
+  "area": "luau-token-classes",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/compiler/luauTokenClasses.test.ts",
+    "test": "an `=` that ends its line reads its value from the next line (#1247) > an `=` inside a comment after a complete declaration is not one: -- note +="
+  }
+}

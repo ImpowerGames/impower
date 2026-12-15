@@ -1,0 +1,13 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+local t = {}
+local got = t or "fallback"
+assert(got == t)
+
+end

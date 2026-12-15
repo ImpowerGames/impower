@@ -1,0 +1,8 @@
+{
+  "area": "program-chunks",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/program/programChunks.test.ts",
+    "test": "the engine > shows fin"
+  }
+}

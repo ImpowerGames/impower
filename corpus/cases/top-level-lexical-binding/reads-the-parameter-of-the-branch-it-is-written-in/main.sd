@@ -1,0 +1,7 @@
+scene start
+  -> B(7)
+  branch B(y)
+    local f = function() return y end
+    Got {tostring(f())}.
+  end
+end

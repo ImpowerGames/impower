@@ -1,0 +1,8 @@
+{
+  "area": "decide-after-value-parse-2501",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/compiler/decideAfterValueParse2501.test.ts",
+    "test": "a story match or plural is one-line or multi-line by what follows its parsed value > an interpolated string holding a quote and a bar (6948664604) (`\"{'a\" | b'}\"`) is diagnosed bare, asking for brackets, and plays the arm its bracketed spelling plays"
+  }
+}

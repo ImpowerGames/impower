@@ -1,0 +1,8 @@
+{
+  "area": "one-line-multi-statement",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/OneLineMultiStatement.test.ts",
+    "test": "one-line multi-statement function bodies > IIFE with multi-statement one-line body"
+  }
+}

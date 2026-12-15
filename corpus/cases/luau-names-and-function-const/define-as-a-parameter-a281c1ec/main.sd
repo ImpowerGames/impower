@@ -1,0 +1,6 @@
+function f(define)
+  return define
+end
+scene start
+  Go {f(2)}.
+end

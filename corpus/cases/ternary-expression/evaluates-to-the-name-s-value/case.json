@@ -1,0 +1,8 @@
+{
+  "area": "ternary-expression",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/TernaryExpression.test.ts",
+    "test": "a name ending in if as an arm > evaluates to the name's value"
+  }
+}

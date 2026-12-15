@@ -1,0 +1,9 @@
+function f()
+  Hello there;end
+function g()
+  Hello there --[[note]]end
+function h()
+  Hello there"hi"end
+scene start
+  After it.
+end

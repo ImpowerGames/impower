@@ -1,0 +1,6 @@
+scene start
+  Hello {f()}.
+end
+function f(): number
+return 5
+end

@@ -1,6 +1,4 @@
 import type { ProgramAddress } from "@impower/sparkdown/src/compiler/types/ProgramAddress";
-import type { ProgramChoice } from "@impower/sparkdown/src/program/ProgramStoryState";
-import type { ProgramStory } from "@impower/sparkdown/src/program/ProgramStory";
 import { RecencySet, type RecencyEntry } from "./RecencySet";
 
 export interface SerializableRuntimeState {
@@ -43,11 +41,8 @@ export class RuntimeState {
     this.executedSinceCheckpoint.add(address);
   }
 
-  recordChoice(story: ProgramStory, choice: ProgramChoice) {
-    this.choicesEncountered.push({
-      options: story.currentChoices.map((c) => c.text),
-      selected: story.currentChoices.indexOf(choice),
-    });
+  recordChoice(options: readonly string[], selected: number) {
+    this.choicesEncountered.push({ options: [...options], selected });
   }
 
   recordCondition(value: boolean) {

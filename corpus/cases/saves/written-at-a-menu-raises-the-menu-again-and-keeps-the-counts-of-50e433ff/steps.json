@@ -1,0 +1,17 @@
+[
+  {"op":"createVm"},
+  {"op":"run"},
+  {"op":"run"},
+  {"op":"choose","index":0},
+  {"op":"run"},
+  {"op":"run"},
+  {"op":"run"},
+  {"op":"toSave","gameVersion":"","as":"at-menu"},
+  {"op":"choose","index":1},
+  {"op":"run"},
+  {"op":"loadSave","save":"at-menu"},
+  {"op":"run"},
+  {"op":"choose","index":0},
+  {"op":"run"},
+  {"op":"run"}
+]

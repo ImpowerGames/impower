@@ -1,0 +1,8 @@
+{
+  "area": "trailing-comma-reassignment",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/TrailingCommaReassignment.test.ts",
+    "test": "Luau code: targets the reassignment's start reads > a target whose index holds brackets continues its list too"
+  }
+}

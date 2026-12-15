@@ -1,0 +1,7 @@
+scene start
+  Hello {f()}.
+end
+function f()
+  local a: number = 2 local b = 3
+  return a + b
+end

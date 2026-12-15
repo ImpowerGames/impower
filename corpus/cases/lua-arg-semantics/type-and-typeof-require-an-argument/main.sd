@@ -1,0 +1,20 @@
+
+scene start
+  & run()
+  done
+end
+
+function nothing() end
+
+function run()
+host_record(pcall(typeof) == false)
+host_record(pcall(type) == false)
+host_record(pcall(function() return typeof(nothing()) end) == false)
+host_record(pcall(function() return type(nothing()) end) == false)
+end
+
+function host_record(...)
+  if select("#", ...) == 1 and (select(1, ...)) == true then
+  end
+  return true
+end

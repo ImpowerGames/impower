@@ -1,0 +1,13 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+local arr = { 10, 20, 30 }
+arr[2] += 5
+assert(arr[2] == 25, "got " .. tostring(arr[2]))
+
+end

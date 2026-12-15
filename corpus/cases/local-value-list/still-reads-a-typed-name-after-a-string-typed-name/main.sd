@@ -1,0 +1,7 @@
+function f()
+  local a: "p" | "q", b: number = "p", 5
+  return a .. b
+end
+scene start
+  Value {f()}.
+end

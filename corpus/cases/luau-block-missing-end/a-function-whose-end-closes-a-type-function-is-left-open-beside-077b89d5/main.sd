@@ -1,0 +1,8 @@
+function f()
+  type function F(t)
+    return t
+  local a = 1
+end
+
+Hello there.
+done

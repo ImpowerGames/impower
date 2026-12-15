@@ -1,0 +1,9 @@
+define X with
+  greet()
+    x = 1 @@ 2
+    Hello
+  end
+end
+
+scene start
+end

@@ -8,8 +8,13 @@ import {
 import { FunctionCall } from "../../../inkjs/compiler/Parser/ParsedHierarchy/FunctionCall";
 import { Identifier } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Identifier";
 import { ParsedObject } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Object";
-import { Tag } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Tag";
+import {
+  LegacyTag,
+  Tag,
+} from "../../../inkjs/compiler/Parser/ParsedHierarchy/Tag";
 import { Text } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Text";
+import { ChoiceStartEcho } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Choice";
+import { SCAN_CLOSE, SCAN_OPEN } from "../../../display/displayStyle";
 import type { LowerContext } from "../context";
 import { stampDebugMetadata } from "./debugMetadata";
 
@@ -28,14 +33,52 @@ export function buildDisplayCall(
   tags: ParsedObject[][] = [],
   options: {
     pause?: boolean;
+    onward?: boolean;
     extend?: boolean;
     glue?: boolean;
     inherit?: boolean;
+    repeats?: boolean;
     group?: string;
     open?: boolean;
     continues?: boolean;
+    routesIfShown?: boolean;
   } = {},
 ): FunctionCall {
+  const entries = speakerEntries(target, character);
+  entries.push(
+    new ObjectExpressionEntry(
+      "text",
+      new StringExpression(displayText(body)),
+    ),
+  );
+  for (const flag of [
+    "pause",
+    "onward",
+    "extend",
+    "glue",
+    "inherit",
+    "repeats",
+    "open",
+    "continues",
+  ] as const) {
+    if (options[flag]) entries.push(flagEntry(flag));
+  }
+  if (options.routesIfShown) entries.push(flagEntry("routes_if_shown"));
+  if (options.group != null) {
+    entries.push(
+      new ObjectExpressionEntry(
+        "group",
+        new StringExpression([new ContinuationGroup(options.group)]),
+      ),
+    );
+  }
+  return finishCall(entries, tags, range, ctx);
+}
+
+function speakerEntries(
+  target: string | undefined,
+  character: string | undefined,
+): ObjectExpressionEntry[] {
   const entries: ObjectExpressionEntry[] = [];
   if (target) {
     entries.push(
@@ -53,32 +96,30 @@ export function buildDisplayCall(
       ),
     );
   }
-  entries.push(new ObjectExpressionEntry("text", new StringExpression(body)));
-  for (const flag of [
-    "pause",
-    "extend",
-    "glue",
-    "inherit",
-    "open",
-    "continues",
-  ] as const) {
-    if (options[flag]) entries.push(flagEntry(flag));
-  }
-  if (options.group != null) {
-    entries.push(
-      new ObjectExpressionEntry(
-        "group",
-        new StringExpression([new ContinuationGroup(options.group)]),
-      ),
-    );
-  }
-  return finishCall(entries, tags, range, ctx);
+  return entries;
+}
+
+export function displayText(body: ParsedObject[]): ParsedObject[] {
+  return body.flatMap((obj) =>
+    obj instanceof Text ||
+    obj instanceof Tag ||
+    obj instanceof LegacyTag ||
+    obj instanceof ChoiceStartEcho
+      ? [obj]
+      : [new Text(SCAN_OPEN), obj, new Text(SCAN_CLOSE)],
+  );
 }
 
 export function buildOrderedDisplayCall(
   words: ParsedObject[],
   ctx: LowerContext,
-  options: { open?: boolean } = {},
+  options: {
+    target?: string;
+    character?: string;
+    open?: boolean;
+    onward?: boolean;
+    routesIfShown?: boolean;
+  } = {},
 ): FunctionCall {
   const parts: Expression[] = [];
   let run: ParsedObject[] = [];
@@ -100,19 +141,22 @@ export function buildOrderedDisplayCall(
     } else if (tag) {
       tag.push(obj);
     } else {
-      run.push(obj);
+      run.push(...displayText([obj]));
     }
   }
   if (run.length > 0) parts.push(new StringExpression(run));
   const entries = [
+    ...speakerEntries(options.target, options.character),
     new ObjectExpressionEntry(
       "parts",
       new ObjectExpression(
-        parts.map((part, i) => new ObjectExpressionEntry(String(i + 1), part)),
+        parts.map((part, i) => new ObjectExpressionEntry(i + 1, part)),
       ),
     ),
   ];
   if (options.open) entries.push(flagEntry("open"));
+  if (options.onward) entries.push(flagEntry("onward"));
+  if (options.routesIfShown) entries.push(flagEntry("routes_if_shown"));
   return finishCall(entries, [], null, ctx);
 }
 
@@ -198,7 +242,7 @@ function finishCall(
           tags.map(
             (content, i) =>
               new ObjectExpressionEntry(
-                String(i + 1),
+                i + 1,
                 new StringExpression(content),
               ),
           ),
@@ -210,6 +254,7 @@ function finishCall(
     new ObjectExpression(entries),
   ]);
   call.shouldPopReturnedValue = true;
+  call.carriesStyleCodes = true;
   if (range) stampDebugMetadata([call], range.from, range.to, ctx);
   return call;
 }

@@ -1,0 +1,8 @@
+{
+  "area": "lint-candidates-style",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/LintCandidatesStyle.test.ts",
+    "test": "IntegerParsing boundaries and spellings > hexadecimal and binary literals beyond uint64 saturate at 2^64, as in Luau"
+  }
+}

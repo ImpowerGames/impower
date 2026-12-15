@@ -1,0 +1,15 @@
+
+scene start
+  & run()
+  done
+end
+
+function run()
+host_record(string.byte("A"))
+end
+
+function host_record(...)
+  if select("#", ...) == 1 and (select(1, ...)) == 65 then
+  end
+  return 65
+end

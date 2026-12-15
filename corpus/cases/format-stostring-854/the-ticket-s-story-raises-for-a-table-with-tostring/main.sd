@@ -1,0 +1,4 @@
+function run() local t = setmetatable({}, { __tostring = function() return "T" end }) return string.format("%s", t) end
+scene start
+  Got {run()}.
+end

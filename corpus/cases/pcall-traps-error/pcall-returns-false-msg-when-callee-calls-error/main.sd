@@ -1,0 +1,13 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+local ok, err = pcall(function() error("oops") end)
+assert(ok == false, "ok = " .. tostring(ok))
+assert(err == "oops" or (type(err) == "string" and err:find("oops")), "err = " .. tostring(err))
+
+end

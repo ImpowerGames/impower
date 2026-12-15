@@ -1,0 +1,3 @@
+define display typewriter with
+  letter_pause = 0.04
+end

@@ -1,0 +1,17 @@
+scene start
+  queue | -> c > blend x | b end
+  done
+
+end
+scene a
+  In a.
+  ->->
+end
+scene b
+  In b.
+  ->->
+end
+scene c
+  In c.
+  done
+end

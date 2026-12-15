@@ -1,0 +1,13 @@
+scene start
+  choose
+    + [Go]
+      Went.
+  then
+    local foo = 6
+  end
+  -> b
+  branch b
+    local f = function() return foo end
+    Got {foo} {f()}.
+  end
+end

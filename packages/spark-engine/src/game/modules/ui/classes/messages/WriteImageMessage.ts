@@ -3,15 +3,30 @@ import type { MorphMotion } from "@impower/sparkdown/src/morph/motion";
 import type { MorphRef, MorphTiming } from "@impower/sparkdown/src/morph/types";
 import type { Animation } from "../../types/Animation";
 
+export interface PictureFraming {
+  x: number;
+  y: number;
+  zoom: number;
+}
+
+export interface PictureTravel {
+  framing?: PictureFraming;
+  timing: { delay: string; duration: string; easing: string };
+}
+
+export type LineAnimation = Animation & { arm?: string };
+
 export interface WriteImageInstruction {
   control: "show" | "hide" | "animate";
-  targetAnimations?: Animation[];
-  affected?: { target: string; animations: Animation[] }[];
+  framing?: PictureFraming;
+  travel?: PictureTravel;
+  targetAnimations?: LineAnimation[];
   content?: {
     background: string;
     imageNames: string;
     src?: string;
     srcs: string[];
+    sources?: string[];
     video?: {
       src: string;
       loop: boolean;
@@ -20,18 +35,43 @@ export interface WriteImageInstruction {
       mixerGain: number;
       preview?: boolean;
     };
-    enterAnimation?: Animation;
-    exitAnimation?: Animation;
-    previousHideAnimation?: Animation;
+    enterAnimations?: Animation[];
+    exitAnimations?: Animation[];
+    previousHideAnimations?: Animation[];
     morph?: MorphImageContent;
+    pictures?: LayeredPicture[];
   };
+}
+
+export interface MorphPictureFile {
+  src: string;
+  name: string;
+  plays?: MorphPlay[];
+  layer?: number;
+}
+
+export type MorphPlay = Omit<MorphLayerPlay, "layer" | "picture">;
+
+export interface MorphPicture {
+  span: number;
+  files: MorphPictureFile[];
+}
+
+export interface LayeredPicture extends MorphPicture {
+  layer: number;
+  name?: string;
+  vector?: true;
+  start?: MorphPictureFile[];
 }
 
 export interface MorphLayerPlay {
   layer: number;
+  picture?: MorphPicture;
   ref: MorphRef;
+  morph: string;
   timing: MorphTiming;
   motion?: MorphMotion;
+  owner?: string;
   definition: string;
 }
 
@@ -48,6 +88,8 @@ export interface WriteImageParams {
   instant: boolean;
   time?: number;
   elements?: string[];
+  reportsExit?: boolean;
+  bends?: boolean;
 }
 
 export class WriteImageMessage {

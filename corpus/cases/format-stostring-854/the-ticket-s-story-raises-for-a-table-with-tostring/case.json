@@ -1,0 +1,8 @@
+{
+  "area": "format-stostring-854",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/FormatSTostring854.test.ts",
+    "test": "string.format `%s` and `__tostring` > the ticket's story raises for a table with `__tostring`"
+  }
+}

@@ -1,0 +1,8 @@
+function f()
+  local function g() return 3, 4 end
+  local a, b = g()
+  return a + b
+end
+scene start
+  Value {f()}.
+end

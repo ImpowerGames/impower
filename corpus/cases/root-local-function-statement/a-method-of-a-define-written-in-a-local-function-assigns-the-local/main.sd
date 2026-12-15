@@ -1,0 +1,13 @@
+scene start
+  local g = 1
+  local function install()
+    define thing with
+      function m()
+        function g() return 3 end
+      end
+    end
+  end
+  & install()
+  & thing.m()
+  Got {g()}.
+end

@@ -1,0 +1,13 @@
+store sizes = { breadth = 2, components = 3 }
+
+function f(t)
+  local breadth, components =
+    t.breadth, t.components
+  local x =
+    breadth + components
+  return x
+end
+
+scene start
+  {f(sizes)}
+end

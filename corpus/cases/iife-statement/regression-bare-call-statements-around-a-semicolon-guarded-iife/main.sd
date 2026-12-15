@@ -1,0 +1,19 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+local total = 0
+local function bump(n) total = total + n end
+local function f()
+  bump(1)
+  ;(function () bump(10) end)()
+  bump(100)
+end
+f()
+assert(total == 111, "got " .. tostring(total))
+
+end

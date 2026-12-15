@@ -1,0 +1,7 @@
+[
+  {"op":"createVm"},
+  {"op":"run"},
+  {"op":"applySaveValues","changes":[{"key":"store:t.b","value":null}]},
+  {"op":"global","name":"t"},
+  {"op":"run"}
+]

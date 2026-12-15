@@ -1,0 +1,14 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+local t = {f=5}
+function t:get() return (function() return self.f end)() end
+local r = t:get()
+assert(r == 5, "got " .. tostring(r))
+
+end

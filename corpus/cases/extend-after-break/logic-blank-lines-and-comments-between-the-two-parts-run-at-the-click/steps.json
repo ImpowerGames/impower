@@ -1,0 +1,8 @@
+[
+  {"op":"createVm"},
+  {"op":"standing"},
+  {"op":"run"},
+  {"op":"global","name":"mood"},
+  {"op":"run"},
+  {"op":"global","name":"mood"}
+]

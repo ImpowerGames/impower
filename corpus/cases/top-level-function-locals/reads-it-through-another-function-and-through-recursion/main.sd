@@ -1,0 +1,14 @@
+scene start
+  local n = 0
+  local function r(k)
+    n = n + 1
+    if k > 0 then
+      r(k - 1)
+    end
+    return n
+  end
+  local function h()
+    return r(3)
+  end
+  Got {h()} {n}.
+end

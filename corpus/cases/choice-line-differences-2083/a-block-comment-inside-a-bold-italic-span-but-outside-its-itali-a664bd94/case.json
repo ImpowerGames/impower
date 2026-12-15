@@ -1,0 +1,8 @@
+{
+  "area": "choice-line-differences-2083",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/ChoiceLineDifferences2083.test.ts",
+    "test": "choice text is highlighted as the choice reads it (#2083) > a block comment inside a bold-italic span but outside its italic is read as in any span, as on a display line"
+  }
+}

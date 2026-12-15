@@ -1,0 +1,8 @@
+{
+  "area": "branch-closure-capture",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/program/branchClosureCapture.test.ts",
+    "test": "a scene's own lines > a closure after a choose block reads the local of the choice taken, as a direct read does"
+  }
+}

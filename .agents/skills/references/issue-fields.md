@@ -8,7 +8,7 @@ Read each ticket's scope, evidence, dependencies and verification work. Use curr
 
 | Field | Value | Use when |
 | --- | --- | --- |
-| Priority | Urgent | A confirmed severe problem needs immediate intervention, such as ongoing data loss or a critical workflow blocked without a workaround. |
+| Priority | Urgent | A confirmed severe problem needs immediate intervention, such as ongoing data loss or a critical workflow blocked without a workaround, or a maintainer request waiting on the maintainer while holding up tickets. |
 | Priority | High | Recurring failures, integrity risk or substantial wasted work make this worth resolving soon. |
 | Priority | Medium | A useful improvement has a workable alternative or narrower impact. |
 | Priority | Low | The benefit is modest or the problem infrequent. |
@@ -42,6 +42,8 @@ Verify `single_select_option.name` for every assigned field before reporting pub
 For feedback triage only, populate missing Priority and Effort on open `workflow: skills` work tickets and assign both on newly filed Tasks. Skip the feedback inbox and closed work; retain other existing values unless reassessment is authorized by the triage skill.
 
 An orchestrate-issues coordinator populates a missing Effort on the open sub-issues of the parent it was invoked for, recording the rationale in a comment on the ticket. It never changes an existing Effort or Priority and never assigns a missing Priority; the only Priority it sets is that of a slice it files, which takes the highest Priority among its Bugs as [slicing](../orchestrate-issues/references/slicing.md) describes.
+
+The [ask-maintainer](../ask-maintainer/SKILL.md) tool sets `Priority` to `Urgent` on every request it files, and on a tagged maintainer task that holds up tickets (`tickets` non-empty), verifying the assignment on read-back; it leaves `Priority` unchanged when `tag` holds up no ticket, and clears `Urgent` `Priority` when a decision's `fallback` goes ahead without the maintainer or when a filed request is withdrawn.
 
 See GitHub's [issue field value API](https://docs.github.com/en/rest/issues/issue-field-values).
 

@@ -1,0 +1,8 @@
+{
+  "area": "local-callee-dispatch",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/LocalCalleeDispatch.test.ts",
+    "test": "local-bound callable dispatch > runtime: stdlib_fn marker captured by inner closure (basic.luau-803)"
+  }
+}

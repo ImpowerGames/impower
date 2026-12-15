@@ -8,7 +8,9 @@ import {
   ExportHTMLParams,
 } from "@impower/spark-editor-protocol/src/protocols/workspace/ExportHTMLMessage";
 import { ProgressValue } from "@impower/spark-editor-protocol/src/types/base/ProgressValue";
-import { ScreenplayConfig } from "../../../../../packages/sparkdown-screenplay/src/types/ScreenplayConfig";
+import { loadFallbackFonts } from "@impower/sparkdown-screenplay-pdf/src/utils/loadFallbackFonts";
+import workspaceSettings from "./settings/WorkspaceSettings";
+import { getWorkerUrl } from "../../../workers/workerUrl";
 
 export default class WorkspacePrint {
   protected _worker: Worker;
@@ -20,20 +22,14 @@ export default class WorkspacePrint {
 
   protected _progressQueue: Record<string, (value: ProgressValue) => void> = {};
 
-  protected _config: ScreenplayConfig = {
-    screenplay_print_title_page: true,
-    screenplay_print_bookmarks_for_invisible_headings: true,
-    screenplay_print_dialogue_split_across_pages: true,
-    screenplay_print_page_numbers: true,
-    screenplay_print_headings_bold: true,
-    screenplay_print_scene_numbers: "left",
-  };
   get config() {
-    return this._config;
+    return workspaceSettings.screenplayConfig.peek();
   }
 
   constructor() {
-    this._worker = new Worker("/sparkdown-screenplay-pdf.js");
+    this._worker = new Worker(
+      getWorkerUrl("sparkdown-screenplay-pdf", import.meta.env.BUILD_ID),
+    );
     this._worker.onerror = (e) => {
       console.error(e);
     };
@@ -68,6 +64,11 @@ export default class WorkspacePrint {
       bolditalic,
       emoji,
     };
+  }
+
+  protected async fetchFallbackFont(url: string) {
+    const response = await fetch(url, { cache: "force-cache" });
+    return response.ok ? response.arrayBuffer() : undefined;
   }
 
   protected handleWorkerMessage = async (event: MessageEvent) => {
@@ -117,8 +118,16 @@ export default class WorkspacePrint {
     scripts: string[],
     onProgress?: (value: ProgressValue) => void,
   ) {
-    const fonts = await this.getFonts();
-    const params: ExportPDFParams = { scripts, fonts, config: this.config };
+    const [fonts, fallbackFonts] = await Promise.all([
+      this.getFonts(),
+      loadFallbackFonts(scripts, (url) => this.fetchFallbackFont(url)),
+    ]);
+    const params: ExportPDFParams = {
+      scripts,
+      fonts,
+      fallbackFonts,
+      config: this.config,
+    };
     if (onProgress) {
       params.workDoneToken = ExportPDFMessage.type.uuid();
       this._progressQueue[params.workDoneToken] = onProgress;
@@ -132,6 +141,7 @@ export default class WorkspacePrint {
         params.fonts.italic,
         params.fonts.bolditalic,
         params.fonts["emoji"],
+        ...fallbackFonts.flatMap((family) => [family.normal, family.bold]),
       ].filter((buffer): buffer is ArrayBuffer => buffer != null),
     );
   }

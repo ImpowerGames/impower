@@ -1,0 +1,7 @@
+scene start
+  choose
+    * /* note */ # quiet[Say nothing]
+  end
+  Done.
+  done
+end

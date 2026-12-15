@@ -1,5 +1,4 @@
 import { InkObject } from "./Object";
-import { ambientReads } from "./AmbientReads";
 import {
   AbstractValue,
   BoolValue,
@@ -504,12 +503,9 @@ function methodRandom(
   const arr = arrayPortion(t);
   if (arr.length === 0) return NIL();
   if (!draw) {
-    ambientReads.count += 1;
+    throw new StoryException("random draws from the story's generator, which this call was not given");
   }
-  const idx = draw
-    ? draw() % arr.length
-    : Math.floor(Math.random() * arr.length);
-  return arr[idx]!;
+  return arr[draw() % arr.length]!;
 }
 
 function methodSome(params: InkObject[]): InkObject {
@@ -662,10 +658,6 @@ export const METHOD_DISPATCH: Record<string, BuiltinMethod> = {
   pairs: methodPairs,
   ipairs: methodIpairs,
 };
-
-export function isBuiltinMethod(name: string): boolean {
-  return Object.prototype.hasOwnProperty.call(METHOD_DISPATCH, name);
-}
 
 export function callBuiltinMethod(
   fullName: string,

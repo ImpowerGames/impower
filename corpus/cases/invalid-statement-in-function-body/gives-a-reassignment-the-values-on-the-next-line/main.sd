@@ -1,0 +1,13 @@
+function f()
+  local a, b = 1, 2
+  a, b =
+    b, a
+  local c = 0
+  c =
+    a * 10 + b
+  return c
+end
+
+scene start
+  {f()}
+end

@@ -1,0 +1,6 @@
+scene start
+  & local d = -> nowhere
+  Hi.
+  fin
+
+end

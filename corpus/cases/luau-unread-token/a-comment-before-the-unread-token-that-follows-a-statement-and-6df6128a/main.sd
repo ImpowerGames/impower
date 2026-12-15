@@ -1,0 +1,7 @@
+function f(c)
+x = (if c) --[[ note ]] then
+print(x)
+end
+scene start
+  After.
+end

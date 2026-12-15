@@ -1,0 +1,8 @@
+{
+  "area": "program-choices",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/program/programChoices.test.ts",
+    "test": "large blocks > runs the preview fixture, whose then clause holds 1,100 lines, from chunks"
+  }
+}

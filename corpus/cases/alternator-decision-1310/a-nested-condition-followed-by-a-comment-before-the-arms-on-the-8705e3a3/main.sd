@@ -1,0 +1,11 @@
+function f(n)
+  match match("x") | x = "mage" end -- note
+    | mage = print(2)
+  end
+  return 3
+end
+
+scene start
+  Value {f(1)}.
+  After.
+end

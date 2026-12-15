@@ -1,0 +1,16 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+while true do
+  local x = 1
+  break
+end
+assert(x == nil, "while-body local leaked: " .. tostring(x))
+
+
+end

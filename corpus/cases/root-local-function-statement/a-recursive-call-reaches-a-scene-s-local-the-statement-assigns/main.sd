@@ -1,0 +1,11 @@
+scene start
+  local count = 0
+  local function change()
+    function count(n)
+      if n == 0 then return 'replacement' end
+      return count(n - 1)
+    end
+  end
+  & change()
+  Got {count(2)}.
+end

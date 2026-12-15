@@ -1,5 +1,6 @@
 import type { SyntaxNode } from "@lezer/common";
 import { keywordBraceBody, STRUCT_KEYWORD_BLOCK_NAMES } from "./braceBlocks";
+import { defineBody } from "./defineParts";
 import { nodeNameSet } from "./nodeNameSet";
 import { closingBrace } from "./oneLineTableBraces";
 
@@ -17,6 +18,8 @@ const BLOCK_NAMES = nodeNameSet([
   "LuauStructListBlock",
   "LuauStructBraceBody",
   "LuauSparkleBraceBody",
+  "LuauDefineBody",
+  "LuauDefineBlock",
 ]);
 
 const HANDLER_CLOSURE = "LuauSparkleHandlerClosure";
@@ -148,19 +151,31 @@ export function precedesKeywordBraceBody(node: SyntaxNode): boolean {
     if (STRUCT_KEYWORD_BLOCK_NAMES.has(p.name)) {
       return keywordBraceBody(p)?.from === node.to;
     }
+    if (p.name === "LuauDefineBlockAssignment") {
+      return p.getChild("LuauDefineBlockAssignment_content")?.getChild("LuauDefineBlock")?.from === node.to;
+    }
+    if (p.name === "LuauDefine") {
+      return defineBody(p)?.from === node.to;
+    }
   }
   return false;
 }
 
 export function isInStructBlockKey(node: SyntaxNode): boolean {
   for (let p = node.parent; p; p = p.parent) {
-    if (p.name === "LuauStructBlockKey") return true;
+    if (p.name === "LuauStructBlockKey" || p.name === "LuauDefineParenKeyText") return true;
     if (BRACE_LINE_NAMES.has(p.name)) return false;
   }
   return false;
 }
 
 export function isSpacedBraceEdge(node: SyntaxNode, read: Read): boolean {
+  if (
+    node.from === node.to &&
+    (blankRunStart(node.from, read) < node.from || blankRunEnd(node.to, read) > node.to)
+  ) {
+    return false;
+  }
   for (let p = node.parent; p; p = p.parent) {
     const spaced =
       BLOCK_NAMES.has(p.name) ||

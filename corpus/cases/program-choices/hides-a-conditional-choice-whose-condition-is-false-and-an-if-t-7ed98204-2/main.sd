@@ -1,0 +1,18 @@
+store has_key = false
+store coins = 2
+scene start
+  choose
+    if has_key then
+      * Unlock
+        Unlocked.
+    end
+    if coins > 1 then
+      * Pay
+        Paid.
+    end
+    * if (coins > 5) Bribe
+    * if (coins > 0) [Beg] for more
+      Begged.
+  end
+  After.
+end

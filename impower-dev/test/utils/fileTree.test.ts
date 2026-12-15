@@ -1,159 +1,18 @@
 import { describe, expect, it } from "vitest";
 import {
-  breadcrumbSegments,
-  buildFileTree,
+  canMoveFolder,
   canWriteLayoutMarker,
-  childrenRows,
   computeFolderMoves,
   computeLayoutMigration,
   computeLayoutMigrationBatches,
-  computeStickyRows,
-  descendantPaths,
-  filterPaths,
-  flattenVisibleRows,
-  FOLDER_SENTINEL,
+  foldersWithoutFiles,
+  isProjectMetadata,
   LAYOUT_MARKER,
   layoutSubtreeFor,
-  resolveScopePath,
-  subtreeChildren,
+  needsFolderMigration,
+  planFolderMigration,
 } from "../../src/modules/spark-editor/utils/fileTree";
 import { isInProject } from "@impower/sparkdown/src/compiler/utils/projectMembership";
-
-describe("buildFileTree", () => {
-  it("keeps flat files at the top level, grouped by extension then name", () => {
-    const tree = buildFileTree(["main.sd", "zebra.png", "apple.sd"]);
-    expect(tree.map((n) => n.name)).toEqual(["zebra.png", "apple.sd", "main.sd"]);
-    expect(tree.every((n) => !n.isDirectory)).toBe(true);
-  });
-
-  it("groups files by extension first, then alphabetically within an extension", () => {
-    const tree = buildFileTree([
-      "song.mp3",
-      "hero.png",
-      "main.sd",
-      "alpha.png",
-      "intro.sd",
-      "beat.mp3",
-    ]);
-    expect(tree.map((n) => n.name)).toEqual([
-      "beat.mp3",
-      "song.mp3",
-      "alpha.png",
-      "hero.png",
-      "intro.sd",
-      "main.sd",
-    ]);
-  });
-
-  it("nests files under implicit, deduped folders", () => {
-    const tree = buildFileTree([
-      "main.sd",
-      "chapters/intro.sd",
-      "chapters/ending.sd",
-      "backgrounds/forest.png",
-    ]);
-    expect(tree.map((n) => `${n.isDirectory ? "d:" : "f:"}${n.name}`)).toEqual([
-      "d:backgrounds",
-      "d:chapters",
-      "f:main.sd",
-    ]);
-    const chapters = tree.find((n) => n.name === "chapters")!;
-    expect(chapters.path).toBe("chapters");
-    expect(chapters.children.map((n) => n.name)).toEqual(["ending.sd", "intro.sd"]);
-    expect(chapters.children.map((n) => n.path)).toEqual([
-      "chapters/ending.sd",
-      "chapters/intro.sd",
-    ]);
-  });
-
-  it("supports same-basename files in different folders without collision", () => {
-    const tree = buildFileTree(["a/forest.png", "b/forest.png"]);
-    const a = tree.find((n) => n.name === "a")!;
-    const b = tree.find((n) => n.name === "b")!;
-    expect(a.children[0]!.path).toBe("a/forest.png");
-    expect(b.children[0]!.path).toBe("b/forest.png");
-  });
-
-  it("materializes an empty folder from a sentinel without showing the sentinel", () => {
-    const tree = buildFileTree(["emptydir/.folder", "main.sd"]);
-    const empty = tree.find((n) => n.name === "emptydir")!;
-    expect(empty.isDirectory).toBe(true);
-    expect(empty.children).toEqual([]);
-  });
-
-  it("builds deep nesting", () => {
-    const tree = buildFileTree(["a/b/c/deep.sd"]);
-    expect(tree[0]!.name).toBe("a");
-    expect(tree[0]!.children[0]!.name).toBe("b");
-    expect(tree[0]!.children[0]!.children[0]!.name).toBe("c");
-    expect(tree[0]!.children[0]!.children[0]!.children[0]!.path).toBe("a/b/c/deep.sd");
-  });
-});
-
-describe("flattenVisibleRows", () => {
-  const tree = buildFileTree([
-    "main.sd",
-    "chapters/intro.sd",
-    "chapters/sub/deep.sd",
-  ]);
-
-  it("shows only top-level rows when nothing is expanded", () => {
-    const rows = flattenVisibleRows(tree, new Set());
-    expect(rows.map((r) => r.path)).toEqual(["chapters", "main.sd"]);
-    const chaptersRow = rows.find((r) => r.path === "chapters")!;
-    expect(chaptersRow).toMatchObject({ depth: 0, isDirectory: true, hasChildren: true, expanded: false });
-  });
-
-  it("reveals children of an expanded folder at depth+1", () => {
-    const rows = flattenVisibleRows(tree, new Set(["chapters"]));
-    expect(rows.map((r) => r.path)).toEqual([
-      "chapters",
-      "chapters/sub",
-      "chapters/intro.sd",
-      "main.sd",
-    ]);
-    expect(rows.find((r) => r.path === "chapters")!.expanded).toBe(true);
-    expect(rows.find((r) => r.path === "chapters/sub")!).toMatchObject({
-      depth: 1,
-      isDirectory: true,
-      hasChildren: true,
-      expanded: false,
-    });
-    expect(rows.find((r) => r.path === "chapters/intro.sd")!.depth).toBe(1);
-  });
-
-  it("expands nested folders only when each ancestor is expanded", () => {
-    const rows = flattenVisibleRows(tree, new Set(["chapters", "chapters/sub"]));
-    expect(rows.map((r) => r.path)).toEqual([
-      "chapters",
-      "chapters/sub",
-      "chapters/sub/deep.sd",
-      "chapters/intro.sd",
-      "main.sd",
-    ]);
-    expect(rows.find((r) => r.path === "chapters/sub/deep.sd")!.depth).toBe(2);
-  });
-});
-
-describe("filterPaths", () => {
-  const paths = ["main.sd", "chapters/intro.sd", "chapters/ending.sd", "art/forest.png"];
-
-  it("returns all paths for an empty query", () => {
-    expect(filterPaths(paths, "  ")).toEqual(paths);
-  });
-
-  it("matches a filename substring case-insensitively", () => {
-    expect(filterPaths(paths, "INTRO")).toEqual(["chapters/intro.sd"]);
-  });
-
-  it("matches a folder name, keeping everything beneath it once rebuilt", () => {
-    const filtered = filterPaths(paths, "chapters");
-    expect(filtered).toEqual(["chapters/intro.sd", "chapters/ending.sd"]);
-    const tree = buildFileTree(filtered);
-    expect(tree.map((n) => n.name)).toEqual(["chapters"]);
-    expect(tree[0]!.children.map((n) => n.name)).toEqual(["ending.sd", "intro.sd"]);
-  });
-});
 
 describe("computeFolderMoves", () => {
   const paths = [
@@ -189,207 +48,112 @@ describe("computeFolderMoves", () => {
   });
 });
 
-describe("FOLDER_SENTINEL", () => {
-  it("materializes an empty folder and is hidden from the tree", () => {
-    const tree = buildFileTree([`emptydir/${FOLDER_SENTINEL}`, "main.sd"]);
-    const empty = tree.find((n) => n.name === "emptydir")!;
-    expect(empty.isDirectory).toBe(true);
-    expect(empty.children).toEqual([]);
-  });
-});
-
-describe("childrenRows (dive mode)", () => {
-  const tree = buildFileTree([
-    "main.sd",
-    "chapters/intro.sd",
-    "chapters/act1/scene1.sd",
-    "chapters/act1/scene2.sd",
-    "art/hero.png",
-  ]);
-
-  it("returns the top-level children at depth 0 for the root scope", () => {
-    const rows = childrenRows(tree, "");
-    expect(rows.map((r) => r.name)).toEqual(["art", "chapters", "main.sd"]);
-    expect(rows.every((r) => r.depth === 0)).toBe(true);
-    expect(rows.every((r) => r.expanded === false)).toBe(true);
+describe("planFolderMigration", () => {
+  it("removes each zero-byte .folder file and keeps its folder as a directory", () => {
+    expect(
+      planFolderMigration(
+        [
+          { path: "main.sd", size: 10 },
+          { path: "assets/empty/.folder", size: 0 },
+          { path: "scripts/a/b/.folder", size: 0 },
+        ],
+        ["assets", "assets/empty", "scripts", "scripts/a", "scripts/a/b"],
+      ),
+    ).toEqual({
+      legacyFiles: ["assets/empty/.folder", "scripts/a/b/.folder"],
+      folders: ["assets", "assets/empty", "scripts", "scripts/a", "scripts/a/b"],
+      staleFolders: [],
+    });
   });
 
-  it("returns only the direct children of a nested scope (no descendants)", () => {
-    const rows = childrenRows(tree, "chapters");
-    expect(rows.map((r) => r.name)).toEqual(["act1", "intro.sd"]);
-    const act1 = rows.find((r) => r.name === "act1")!;
-    expect(act1.isDirectory).toBe(true);
-    expect(act1.hasChildren).toBe(true);
+  it("removes a zero-byte .folder that sits beside other files, since the old editor never removed it when files arrived", () => {
+    expect(
+      planFolderMigration(
+        [
+          { path: "assets/art/.folder", size: 0 },
+          { path: "assets/art/bg.png", size: 4 },
+        ],
+        ["assets", "assets/art"],
+      ).legacyFiles,
+    ).toEqual(["assets/art/.folder"]);
   });
 
-  it("returns [] for a scope that does not resolve to a folder", () => {
-    expect(childrenRows(tree, "chapters/nope")).toEqual([]);
-    expect(childrenRows(tree, "main.sd")).toEqual([]);
-  });
-});
-
-describe("breadcrumbSegments", () => {
-  it("is empty at the root", () => {
-    expect(breadcrumbSegments("")).toEqual([]);
-  });
-
-  it("returns cumulative { name, path } from shallowest to deepest", () => {
-    expect(breadcrumbSegments("chapters/act1/scene")).toEqual([
-      { name: "chapters", path: "chapters" },
-      { name: "act1", path: "chapters/act1" },
-      { name: "scene", path: "chapters/act1/scene" },
-    ]);
-  });
-});
-
-describe("resolveScopePath", () => {
-  const tree = buildFileTree([
-    "chapters/act1/scene1.sd",
-    "chapters/intro.sd",
-  ]);
-
-  it("returns the scope unchanged when it still resolves", () => {
-    expect(resolveScopePath(tree, "chapters/act1")).toBe("chapters/act1");
-  });
-
-  it("falls back to the deepest surviving ancestor", () => {
-    expect(resolveScopePath(tree, "chapters/gone/deeper")).toBe("chapters");
-    expect(resolveScopePath(tree, "nope/at/all")).toBe("");
-  });
-
-  it("returns root for the root scope", () => {
-    expect(resolveScopePath(tree, "")).toBe("");
-  });
-});
-
-describe("buildFileTree compareFiles (sort)", () => {
-  it("sorts file siblings by the comparator; folders stay first by name", () => {
-    const tree = buildFileTree(
-      ["zebra.png", "apple.png", "beta/x.sd", "alpha/y.sd"],
-      { compareFiles: (a, b) => (a.name < b.name ? 1 : a.name > b.name ? -1 : 0) },
+  it("keeps a .folder file with content, which the user made", () => {
+    const plan = planFolderMigration(
+      [
+        { path: "assets/notes/.folder", size: 12 },
+        { path: ".folder", size: 3 },
+      ],
+      ["assets", "assets/notes"],
     );
-    expect(tree.map((n) => n.name)).toEqual([
-      "alpha",
-      "beta",
-      "zebra.png",
-      "apple.png",
-    ]);
+    expect(plan.legacyFiles).toEqual([]);
+    expect(plan.staleFolders).toEqual([]);
+  });
+
+  it("marks directories that held neither a file nor a .folder as stale, since the old editor never showed them", () => {
+    expect(
+      planFolderMigration(
+        [
+          { path: "assets/kept/.folder", size: 0 },
+          { path: "assets/art/bg.png", size: 4 },
+        ],
+        [
+          "assets",
+          "assets/art",
+          "assets/kept",
+          "assets/kept/leftover",
+          "chapters",
+          "chapters/old",
+        ],
+      ).staleFolders,
+    ).toEqual(["assets/kept/leftover", "chapters", "chapters/old"]);
   });
 });
 
-describe("flattenVisibleRows expandAll", () => {
-  it("emits every descendant when expandAll is set, ignoring `expanded`", () => {
-    const tree = buildFileTree(["a/b/c.sd", "a/d.sd"]);
-    const rows = flattenVisibleRows(tree, new Set(), true);
-    expect(rows.map((r) => r.path)).toEqual(["a", "a/b", "a/b/c.sd", "a/d.sd"]);
-  });
-
-  it("still honors the expanded set when expandAll is false", () => {
-    const tree = buildFileTree(["a/b/c.sd"]);
-    expect(flattenVisibleRows(tree, new Set()).map((r) => r.path)).toEqual(["a"]);
-  });
-});
-
-describe("descendantPaths (folder-select cascade)", () => {
-  const tree = buildFileTree(["a/b/c.sd", "a/b/d.png", "a/e.sd", "f.sd"]);
-
-  it("returns every descendant (files + subfolders), excluding the folder itself", () => {
-    expect(descendantPaths(tree, "a").sort()).toEqual(
-      ["a/b", "a/b/c.sd", "a/b/d.png", "a/e.sd"].sort(),
-    );
-    expect(descendantPaths(tree, "a/b").sort()).toEqual(
-      ["a/b/c.sd", "a/b/d.png"].sort(),
-    );
-  });
-
-  it("returns [] for a leaf file, the root, or an unknown path", () => {
-    expect(descendantPaths(tree, "f.sd")).toEqual([]);
-    expect(descendantPaths(tree, "")).toEqual([]);
-    expect(descendantPaths(tree, "nope")).toEqual([]);
+describe("canMoveFolder", () => {
+  it("refuses a destination that is the folder itself, inside it, or a folder that contains it, and allows any other", () => {
+    expect(canMoveFolder("assets/a", "assets/a")).toBe(false);
+    expect(canMoveFolder("assets/a", "assets/a/")).toBe(false);
+    expect(canMoveFolder("assets/a", "assets/a/inner")).toBe(false);
+    expect(canMoveFolder("assets/a/a", "assets/a")).toBe(false);
+    expect(canMoveFolder("assets/a/inner", "assets")).toBe(false);
+    expect(canMoveFolder("assets/a", "assets/ab")).toBe(true);
+    expect(canMoveFolder("assets/ab", "assets/a")).toBe(true);
+    expect(canMoveFolder("assets/a", "assets/b")).toBe(true);
+    expect(canMoveFolder("assets/a/inner", "assets/inner")).toBe(true);
   });
 });
 
-describe("computeStickyRows (sticky scroll)", () => {
-  const H = 52;
-  const rows = flattenVisibleRows(
-    buildFileTree(["a/f1.sd", "a/f2.sd", "a/f3.sd", "a/f4.sd", "a/f5.sd", "b.sd"]),
-    new Set(["a"]),
-  );
-
-  it("pins the ancestor folder once scrolled into its contents", () => {
-    const sticky = computeStickyRows(rows, 2 * H, H);
-    expect(sticky.map((s) => s.path)).toEqual(["a"]);
-    expect(sticky[0]!.depth).toBe(0);
-    expect(sticky[0]!.index).toBe(0);
+describe("isProjectMetadata and needsFolderMigration", () => {
+  it("treats only the project's own metadata files as project metadata", () => {
+    expect(isProjectMetadata(".name")).toBe(true);
+    expect(isProjectMetadata(".layout")).toBe(true);
+    expect(isProjectMetadata(".folders")).toBe(true);
+    expect(isProjectMetadata(".zipSynced")).toBe(true);
+    expect(isProjectMetadata(".folder")).toBe(false);
+    expect(isProjectMetadata(".constructor")).toBe(false);
+    expect(isProjectMetadata("assets/.name")).toBe(false);
+    expect(isProjectMetadata("assets/.folder")).toBe(false);
+    expect(isProjectMetadata("assets/notes/.hidden")).toBe(false);
+    expect(isProjectMetadata("main.sd")).toBe(false);
   });
 
-  it("is empty at the very top", () => {
-    expect(computeStickyRows(rows, 0, H)).toEqual([]);
-  });
-
-  it("clears once scrolled past the folder's contents", () => {
-    expect(computeStickyRows(rows, 6 * H, H)).toEqual([]);
-  });
-
-  it("pins nested ancestors shallow → deep", () => {
-    const nested = flattenVisibleRows(
-      buildFileTree(["a/b/c/f.sd"]),
-      new Set(["a", "a/b", "a/b/c"]),
-    );
-    expect(computeStickyRows(nested, 3 * H, H).map((s) => s.path)).toEqual([
-      "a",
-      "a/b",
-      "a/b/c",
-    ]);
-  });
-
-  it("pins an open folder as soon as its own row scrolls off the top", () => {
-    const r = flattenVisibleRows(
-      buildFileTree(["a/sub/f1.sd", "a/sub/f2.sd"]),
-      new Set(["a", "a/sub"]),
-    );
-    expect(computeStickyRows(r, 1 * H + 1, H).map((s) => s.path)).toEqual([
-      "a",
-      "a/sub",
-    ]);
-  });
-
-  it("does not pin an open folder while its row is still fully at the top", () => {
-    const r = flattenVisibleRows(
-      buildFileTree(["a/sub/f1.sd"]),
-      new Set(["a", "a/sub"]),
-    );
-    expect(computeStickyRows(r, 1 * H, H).map((s) => s.path)).toEqual(["a"]);
+  it("migrates folders until the .folders marker exists, whatever the layout marker says", () => {
+    expect(needsFolderMigration(["main.sd", ".layout"])).toBe(true);
+    expect(needsFolderMigration(["main.sd", ".folders"])).toBe(false);
+    expect(needsFolderMigration(["main.sd", ".folders/x"])).toBe(false);
   });
 });
 
-describe("subtreeChildren", () => {
-  const tree = buildFileTree([
-    "scripts/intro.sd",
-    "scripts/chapters/act1.sd",
-    "assets/hero.png",
-    "main.sd",
-  ]);
-
-  it("returns the whole forest for an empty prefix", () => {
-    expect(subtreeChildren(tree, "").map((n) => n.name).sort()).toEqual([
-      "assets",
-      "main.sd",
-      "scripts",
-    ]);
-  });
-
-  it("returns the CONTENTS of a subtree, not the wrapper folder", () => {
-    const kids = subtreeChildren(tree, "scripts");
-    expect(kids.map((n) => n.path).sort()).toEqual([
-      "scripts/chapters",
-      "scripts/intro.sd",
-    ]);
-  });
-
-  it("returns [] for a prefix that doesn't resolve to a folder (empty panel)", () => {
-    expect(subtreeChildren(tree, "assets/missing")).toEqual([]);
-    expect(subtreeChildren(buildFileTree(["main.sd"]), "scripts")).toEqual([]);
+describe("foldersWithoutFiles", () => {
+  it("returns the directories no file sits under, minus those kept", () => {
+    expect(
+      foldersWithoutFiles(
+        ["a/x.png", "b/c/"],
+        ["a", "a/empty", "b", "b/c", "d", "e"],
+        ["e"],
+      ),
+    ).toEqual(["a/empty", "d"]);
   });
 });
 
@@ -441,10 +205,10 @@ describe("computeLayoutMigration", () => {
     expect(computeLayoutMigration(["main.sd"], subtreeFor)).toEqual([]);
   });
 
-  it("leaves dotfiles (metadata + .folder sentinels) alone", () => {
+  it("leaves dotfiles (project metadata and any other dotfile) alone", () => {
     expect(
       computeLayoutMigration(
-        [".name", ".zipSynced", "empty/.folder"],
+        [".name", ".zipSynced", "notes/.folder"],
         subtreeFor,
       ),
     ).toEqual([]);
@@ -558,15 +322,27 @@ describe("computeLayoutMigration", () => {
           "main.sd",
           "scripts/other/main.sd",
           "assets/other/tree.png",
-          "scripts/other/tree.png/.folder",
           "hero.png",
-          "assets/hero.png/.folder",
           "art/bg.png",
           "assets/art",
         ],
         subtreeFor,
+        ["scripts/other/tree.png", "assets/hero.png"],
       ),
     ).toEqual([]);
+  });
+
+  it("sees an empty folder the file listing cannot, and holds a move onto it", () => {
+    const paths = ["main.sd", "hero.png", "chapters/intro.sd"];
+    expect(computeLayoutMigration(paths, subtreeFor)).toEqual([
+      { from: "hero.png", to: "assets/hero.png" },
+      { from: "chapters/intro.sd", to: "scripts/chapters/intro.sd" },
+    ]);
+    expect(
+      computeLayoutMigration(paths, subtreeFor, ["assets/hero.png"]),
+    ).toEqual([
+      { from: "chapters/intro.sd", to: "scripts/chapters/intro.sd" },
+    ]);
   });
 
   it("keeps a sub-project whole when its folder under scripts/ is already taken", () => {
@@ -671,7 +447,11 @@ describe("computeLayoutMigration", () => {
       });
     const load = () => {
       remember();
-      const batches = computeLayoutMigrationBatches(files, subtreeFor);
+      const batches = computeLayoutMigrationBatches(
+        files,
+        subtreeFor,
+        foldersWithoutFiles(files, [...folders]),
+      );
       for (const batch of batches) {
         for (const { from, to } of batch) {
           if (folders.has(to) || files.includes(to)) lost.push(from);

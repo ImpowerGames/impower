@@ -1,0 +1,12 @@
+store passes = 0
+scene start
+  -> S
+end
+scene S
+  Seen {tostring(a)}.
+  local a = 1
+  & passes = passes + 1
+  if passes < 2 then
+    -> S
+  end
+end

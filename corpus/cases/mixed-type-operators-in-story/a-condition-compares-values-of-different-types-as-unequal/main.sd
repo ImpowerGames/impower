@@ -1,0 +1,16 @@
+store n = 1
+store s = "1"
+
+scene start
+  if n == s then
+    {"equal"}
+  else
+    {"unequal"}
+  end
+  if n ~= s then
+    {"differ"}
+  end
+  if n == 1 then
+    {"same type"}
+  end
+end

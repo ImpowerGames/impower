@@ -1,0 +1,8 @@
+scene start
+  local a = 5
+  -> T
+end
+scene T
+  local f = function() return a end
+  Got {tostring(f())}.
+end

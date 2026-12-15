@@ -1,0 +1,13 @@
+scene start
+  Value {f()}.
+end
+function f()
+  local t = { done = false }
+  local n = 0
+  repeat
+    n += 1
+    t.done = n >= 2
+  until t
+    .done
+  return n
+end

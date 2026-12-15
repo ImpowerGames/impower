@@ -3,14 +3,13 @@ import { ParsedObject } from "../Object";
 import { Text } from "../Text";
 import { StringExpression } from "./StringExpression";
 import type { ProgramEmitter } from "../../../../../program/ProgramEmitter";
-import { Op } from "../../../../../program/ProgramInstructions";
+import { Op, TABLE_SPREAD } from "../../../../../program/ProgramInstructions";
 
-// An entry in an ObjectExpression. The `key` is either a plain string
-// (identifier keys, static bracket keys, array positions) or an
-// Expression for COMPUTED bracket keys (`{[1+2] = 4}`).
+export type ObjectExpressionKey = string | number | Expression;
+
 export class ObjectExpressionEntry {
   constructor(
-    public readonly key: string | Expression,
+    public readonly key: ObjectExpressionKey,
     public readonly value: Expression,
   ) {}
 }
@@ -18,7 +17,10 @@ export class ObjectExpressionEntry {
 export class ObjectExpression extends Expression {
   private _entries: ObjectExpressionEntry[];
 
-  constructor(entries?: ObjectExpressionEntry[]) {
+  constructor(
+    entries?: ObjectExpressionEntry[],
+    public readonly spreadsLast = false,
+  ) {
     super();
     this._entries = entries ?? [];
     for (const entry of this._entries) {
@@ -51,7 +53,7 @@ export class ObjectExpression extends Expression {
     for (const entry of this._entries) {
       if (entry.key instanceof Expression) {
         entry.key.PrepareIntoContainer();
-      } else {
+      } else if (typeof entry.key === "string") {
         // A static key's string, parented and kept by nothing.
         const keyExpr = new StringExpression([new Text(entry.key)]);
         keyExpr.parent = this;
@@ -65,24 +67,36 @@ export class ObjectExpression extends Expression {
     for (const entry of this._entries) {
       if (entry.key instanceof Expression) {
         emitter.emitObject(entry.key);
+      } else if (typeof entry.key === "number") {
+        emitter.tableKey(entry.key);
       } else {
         emitter.emit(Op.Str, emitter.string(entry.key));
       }
       emitter.emitObject(entry.value);
     }
-    emitter.emit(Op.MakeTable, this._entries.length);
+    emitter.emit(
+      Op.MakeTable,
+      this._entries.length,
+      0,
+      this.spreadsLast ? TABLE_SPREAD : 0,
+    );
   }
 
   public override readonly toString = (): string => {
     if (this._entries.length === 0) return "{}";
     return `{${this._entries
-      .map((e) => `${e.key.toString()} = ${e.value.toString()}`)
+      .map((e) =>
+        typeof e.key === "number"
+          ? `[${e.key}] = ${e.value.toString()}`
+          : `${e.key.toString()} = ${e.value.toString()}`,
+      )
       .join(", ")}}`;
   };
 
   public override Equals(obj: ParsedObject): boolean {
     if (!(obj instanceof ObjectExpression)) return false;
     if (obj._entries.length !== this._entries.length) return false;
+    if (obj.spreadsLast !== this.spreadsLast) return false;
     for (let i = 0; i < this._entries.length; i++) {
       const a = this._entries[i]!;
       const b = obj._entries[i]!;

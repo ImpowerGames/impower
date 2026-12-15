@@ -1,0 +1,8 @@
+{
+  "area": "flow-scoped-locals",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/program/flowScopedLocals.test.ts",
+    "test": "a branch its own scene enters > reads the scene's parameter after a tunnel, and returns to the scene"
+  }
+}

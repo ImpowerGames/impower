@@ -1,0 +1,8 @@
+function make(x)
+  return function()
+    return match x | a = "A" | other = "O" end
+  end
+end
+scene start
+  Value {make("a")()}.
+end

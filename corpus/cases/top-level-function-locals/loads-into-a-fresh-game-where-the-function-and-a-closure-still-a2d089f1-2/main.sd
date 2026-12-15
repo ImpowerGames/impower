@@ -1,0 +1,10 @@
+scene start
+  local a = 1
+  local f = function() return a end
+  local function inc()
+    a = a + 1
+    return a
+  end
+  First {inc()} {f()}.
+  Second {inc()} {f()}.
+end

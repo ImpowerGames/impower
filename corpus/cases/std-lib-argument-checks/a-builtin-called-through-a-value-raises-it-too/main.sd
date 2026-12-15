@@ -1,0 +1,21 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+
+local rep = string.rep
+local ok, e = pcall(function() return rep() end)
+assert(not ok, "rep() succeeded")
+assert(string.find(e, "missing argument #1 to 'rep'", 1, true), e)
+local len = string.len
+local ok2, e2 = pcall(function() return len() end)
+assert(not ok2, "len() succeeded")
+assert(string.find(e2, "missing argument #1 to 'len'", 1, true), e2)
+local v = rep()
+
+
+end

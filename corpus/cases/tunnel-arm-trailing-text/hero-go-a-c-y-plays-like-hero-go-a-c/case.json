@@ -1,0 +1,8 @@
+{
+  "area": "tunnel-arm-trailing-text",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/TunnelArmTrailingText.test.ts",
+    "test": "text after a tunnel chain or an arm divert > \"HERO: Go -> a -> c > y\" plays like \"HERO: Go -> a -> c\""
+  }
+}

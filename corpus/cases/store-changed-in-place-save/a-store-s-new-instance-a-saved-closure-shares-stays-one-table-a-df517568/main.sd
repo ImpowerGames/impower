@@ -1,0 +1,12 @@
+define Box with
+  n = 1
+end
+store box = new Box()
+scene start
+  & local alias = box
+  & local get = function() return alias.n end
+  First.
+  & box.n = 2
+  Second {get()}.
+  fin
+end

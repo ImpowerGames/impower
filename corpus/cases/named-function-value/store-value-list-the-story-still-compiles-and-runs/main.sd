@@ -1,0 +1,5 @@
+store a, g = 1, function named() return 7 end
+
+scene start
+  Value {g()}.
+end

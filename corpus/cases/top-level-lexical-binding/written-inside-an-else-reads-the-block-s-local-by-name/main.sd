@@ -1,0 +1,11 @@
+store f = nil
+scene start
+  local a = 1
+  if false then
+  else
+    local a = 2
+    & f = function() return a end
+  end
+  local a = 3
+  Got {f()}.
+end

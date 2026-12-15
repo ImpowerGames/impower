@@ -1,0 +1,17 @@
+define Hero with
+  title = "wanderer"
+end
+
+function make()
+  local alias = Hero
+  return function() return alias end
+end
+
+store get = make()
+
+scene start
+  First.
+  & local got = get()
+  Result {got.title} {rawequal(got, Hero)}.
+  fin
+end

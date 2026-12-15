@@ -1,0 +1,10 @@
+scene start
+  local function f()
+    repeat
+      local a = 1
+      Hello there.
+    until true
+  end
+  Bye.
+  done
+end

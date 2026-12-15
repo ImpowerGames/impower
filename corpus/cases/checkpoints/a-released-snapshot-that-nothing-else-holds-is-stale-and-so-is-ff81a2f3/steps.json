@@ -1,0 +1,16 @@
+[
+  {"op":"createVm"},
+  {"op":"capture","kind":"keyframe","as":"first"},
+  {"op":"run"},
+  {"op":"capture","kind":"delta","as":"after-one"},
+  {"op":"releaseSnapshot","snapshot":"after-one"},
+  {"op":"restore","snapshot":"after-one"},
+  {"op":"restore","snapshot":"first"},
+  {"op":"run"},
+  {"op":"captureBeat","kind":"delta","as":"beat"},
+  {"op":"releaseSnapshot","snapshot":"beat"},
+  {"op":"restore","snapshot":"beat"},
+  {"op":"reset","seed":1},
+  {"op":"history","as":"h"},
+  {"op":"restore","snapshot":"beat"}
+]

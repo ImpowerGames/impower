@@ -1,0 +1,8 @@
+{
+  "area": "lower-synthesis",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/display-transport/lowerSynthesis.test.ts",
+    "test": "lowerer synthesis: display() from authored prose > a transition takes the display() path with target=transitional"
+  }
+}

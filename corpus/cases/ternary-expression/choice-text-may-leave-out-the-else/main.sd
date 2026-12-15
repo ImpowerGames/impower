@@ -1,0 +1,8 @@
+scene start
+  choose
+    * [Take {if f() then "it"}]
+  end
+end
+function f()
+  return true
+end

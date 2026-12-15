@@ -1,0 +1,2425 @@
+scene MAIN
+  The rain has not let up since noon.
+
+  HERO:
+    [[hero_calm:young:mouth.teeth]]
+    (without looking up)
+    You were not supposed to be here tonight.
+
+  The rain has not let up since noon.
+
+  RIVAL:
+    [[rival_frustrated:eyes.closed:look.right]]
+    (quietly)
+    I understand perfectly.
+
+  The window rattles in its frame.
+
+  HERO:
+    [[hero_confident:look.right]]
+    I only came for the letters.
+
+  The rain has not let up since noon.
+
+  RIVAL:
+    [[rival_concerned:young:mouth.teeth]]
+    (without looking up)
+    Neither were you, if we are keeping score.
+
+  The window rattles in its frame.
+
+  RIVAL:
+    [[rival_angry]]
+    (without looking up)
+    I only came for the letters.
+
+  Somebody downstairs laughs at something nobody else heard.
+
+  RIVAL:
+    [[rival_sad:gloves]]
+    (quietly)
+    Do you understand what they will do if they find us?
+
+  The window rattles in its frame.
+
+  HERO:
+    [[hero_confused]]
+    I only came for the letters.
+
+  A clock somewhere in the house strikes the quarter hour.
+
+  RIVAL:
+    [[rival_frustrated]]
+    (searching his face)
+    You were not supposed to be here tonight.
+
+  The window rattles in its frame.
+
+  RIVAL:
+    [[rival_angry]]
+    (too quickly)
+    I understand perfectly.
+
+  The rain has not let up since noon.
+
+  HERO:
+    [[hero_unsure:hat]]
+    Neither were you, if we are keeping score.
+
+  Somebody downstairs laughs at something nobody else heard.
+
+  HERO:
+    [[hero_unsure]]
+    (quietly)
+    Then we want the same thing, and that is a problem.
+
+  A clock somewhere in the house strikes the quarter hour.
+
+  RIVAL:
+    [[rival_confident]]
+    (a beat)
+    Then stop smiling like that.
+
+  The window rattles in its frame.
+
+  RIVAL:
+    [[rival_concerned:gloves]]
+    You were not supposed to be here tonight.
+
+  A clock somewhere in the house strikes the quarter hour.
+
+  HERO:
+    [[hero_tired:robe:look.left]]
+    Keep your voice down.
+
+  Somebody downstairs laughs at something nobody else heard.
+
+  RIVAL:
+    [[rival_frustrated]]
+    Then stop smiling like that.
+
+  Footsteps pass in the corridor and fade.
+
+  RIVAL:
+    [[rival_shy]]
+    (a beat)
+    Then stop smiling like that.
+
+  The rain has not let up since noon.
+
+  RIVAL:
+    [[rival_shy:bandage:robe]]
+    Keep your voice down.
+
+  A clock somewhere in the house strikes the quarter hour.
+
+  HERO:
+    [[hero_unsure:school:look.right]]
+    Do you understand what they will do if they find us?
+
+  Somebody downstairs laughs at something nobody else heard.
+
+  HERO:
+    [[hero_shy]]
+    You were not supposed to be here tonight.
+
+  The rain has not let up since noon.
+
+  RIVAL:
+    [[rival_calm:young]]
+    (searching his face)
+    You were not supposed to be here tonight.
+
+  A clock somewhere in the house strikes the quarter hour.
+
+  RIVAL:
+    [[rival_frustrated:mouth.teeth]]
+    (quietly)
+    I understand perfectly.
+
+  A clock somewhere in the house strikes the quarter hour.
+
+  HERO:
+    [[hero_shy:cushion]]
+    I understand perfectly.
+
+  A clock somewhere in the house strikes the quarter hour.
+
+  RIVAL:
+    [[rival_concerned]]
+    Neither were you, if we are keeping score.
+
+  A clock somewhere in the house strikes the quarter hour.
+
+  RIVAL:
+    [[rival_calm]]
+    I only came for the letters.
+
+  Footsteps pass in the corridor and fade.
+
+  HERO:
+    [[hero_sad:school]]
+    Then we want the same thing, and that is a problem.
+
+  The lamp gutters, then steadies.
+
+  HERO:
+    [[hero_tired]]
+    (quietly)
+    Then we want the same thing, and that is a problem.
+
+  A clock somewhere in the house strikes the quarter hour.
+
+  HERO:
+    [[hero_shy]]
+    (without looking up)
+    I understand perfectly.
+
+  The rain has not let up since noon.
+
+  HERO:
+    [[hero_tired:robe:bandage]]
+    (without looking up)
+    Do you understand what they will do if they find us?
+
+  A clock somewhere in the house strikes the quarter hour.
+
+  RIVAL:
+    [[rival_frustrated:mouth.closed]]
+    Keep your voice down.
+
+  The window rattles in its frame.
+
+  RIVAL:
+    [[rival_sad:cushion:coat]]
+    (a beat)
+    Keep your voice down.
+
+  Somebody downstairs laughs at something nobody else heard.
+
+  RIVAL:
+    [[rival_frustrated:look.right]]
+    (too quickly)
+    Neither were you, if we are keeping score.
+
+  A clock somewhere in the house strikes the quarter hour.
+
+  HERO:
+    [[hero_angry]]
+    I understand perfectly.
+
+  The lamp gutters, then steadies.
+
+  RIVAL:
+    [[rival_unsure]]
+    Then we want the same thing, and that is a problem.
+
+  A clock somewhere in the house strikes the quarter hour.
+
+  HERO:
+    [[hero_confused]]
+    Neither were you, if we are keeping score.
+
+  Somebody downstairs laughs at something nobody else heard.
+
+  RIVAL:
+    [[rival_sad]]
+    (searching his face)
+    You were not supposed to be here tonight.
+
+  Footsteps pass in the corridor and fade.
+
+  HERO:
+    [[hero_calm]]
+    You were not supposed to be here tonight.
+
+  A clock somewhere in the house strikes the quarter hour.
+
+  RIVAL:
+    [[rival_frustrated:look.left:cushion]]
+    I understand perfectly.
+
+  The window rattles in its frame.
+
+  HERO:
+    [[hero_confident:bandage]]
+    (quietly)
+    I only came for the letters.
+
+  The rain has not let up since noon.
+
+  RIVAL:
+    [[rival_calm:bandage:mouth.teeth]]
+    Then we want the same thing, and that is a problem.
+
+  The window rattles in its frame.
+
+  RIVAL:
+    [[rival_confused:cushion:mouth.closed]]
+    Then we want the same thing, and that is a problem.
+
+  Somebody downstairs laughs at something nobody else heard.
+
+  HERO:
+    [[hero_frustrated:mouth.teeth]]
+    (too quickly)
+    I understand perfectly.
+
+  The rain has not let up since noon.
+
+  RIVAL:
+    [[rival_smug:gloves]]
+    Do you understand what they will do if they find us?
+
+  The window rattles in its frame.
+
+  RIVAL:
+    [[rival_frustrated:eyes.closed]]
+    Do you understand what they will do if they find us?
+
+  The window rattles in its frame.
+
+  RIVAL:
+    [[rival_tired]]
+    You were not supposed to be here tonight.
+
+  The lamp gutters, then steadies.
+
+  RIVAL:
+    [[rival_confident:cushion:school]]
+    (quietly)
+    Then we want the same thing, and that is a problem.
+
+  Footsteps pass in the corridor and fade.
+
+  HERO:
+    [[hero_confident:young:coat]]
+    You were not supposed to be here tonight.
+
+  The lamp gutters, then steadies.
+
+  HERO:
+    [[hero_confused]]
+    (quietly)
+    Keep your voice down.
+
+  A clock somewhere in the house strikes the quarter hour.
+
+  RIVAL:
+    [[rival_shy:bandage]]
+    (a beat)
+    Neither were you, if we are keeping score.
+
+  The rain has not let up since noon.
+
+  RIVAL:
+    [[rival_confident]]
+    (too quickly)
+    Then we want the same thing, and that is a problem.
+
+  The rain has not let up since noon.
+
+  HERO:
+    [[hero_angry]]
+    Neither were you, if we are keeping score.
+
+  Somebody downstairs laughs at something nobody else heard.
+
+  RIVAL:
+    [[rival_sad]]
+    Neither were you, if we are keeping score.
+
+  The lamp gutters, then steadies.
+
+  HERO:
+    [[hero_unsure:mouth.teeth]]
+    (searching his face)
+    Then stop smiling like that.
+
+  The window rattles in its frame.
+
+  RIVAL:
+    [[rival_tired:eyes.closed:gloves]]
+    Then we want the same thing, and that is a problem.
+
+  Somebody downstairs laughs at something nobody else heard.
+
+  HERO:
+    [[hero_concerned]]
+    Then stop smiling like that.
+
+  The lamp gutters, then steadies.
+
+  RIVAL:
+    [[rival_sad:coat:bandage]]
+    (a beat)
+    Keep your voice down.
+
+  The lamp gutters, then steadies.
+
+  RIVAL:
+    [[rival_angry]]
+    Then we want the same thing, and that is a problem.
+
+  Somebody downstairs laughs at something nobody else heard.
+
+  RIVAL:
+    [[rival_unsure:hat:coat]]
+    (searching his face)
+    I only came for the letters.
+
+  Footsteps pass in the corridor and fade.
+
+  HERO:
+    [[hero_calm]]
+    Then we want the same thing, and that is a problem.
+
+  Footsteps pass in the corridor and fade.
+
+  RIVAL:
+    [[rival_shy]]
+    Then we want the same thing, and that is a problem.
+
+  The lamp gutters, then steadies.
+
+  HERO:
+    [[hero_confident:cushion]]
+    Then stop smiling like that.
+
+  Somebody downstairs laughs at something nobody else heard.
+
+  RIVAL:
+    [[rival_confused:mouth.closed:robe]]
+    (a beat)
+    I only came for the letters.
+
+  The window rattles in its frame.
+
+  RIVAL:
+    [[rival_confident:school:gloves]]
+    I understand perfectly.
+
+  The window rattles in its frame.
+
+  RIVAL:
+    [[rival_sad]]
+    (searching his face)
+    Do you understand what they will do if they find us?
+
+  Footsteps pass in the corridor and fade.
+
+  HERO:
+    [[hero_smug:gloves]]
+    Neither were you, if we are keeping score.
+
+  Footsteps pass in the corridor and fade.
+
+  HERO:
+    [[hero_smug]]
+    Then we want the same thing, and that is a problem.
+
+  A clock somewhere in the house strikes the quarter hour.
+
+  RIVAL:
+    [[rival_shy:cushion:young]]
+    I understand perfectly.
+
+  The lamp gutters, then steadies.
+
+  RIVAL:
+    [[rival_angry:school:cushion]]
+    (searching his face)
+    Do you understand what they will do if they find us?
+
+  Footsteps pass in the corridor and fade.
+
+  RIVAL:
+    [[rival_calm]]
+    Do you understand what they will do if they find us?
+
+  The window rattles in its frame.
+
+  RIVAL:
+    [[rival_tired:look.right]]
+    Then stop smiling like that.
+
+  Somebody downstairs laughs at something nobody else heard.
+
+  HERO:
+    [[hero_confident]]
+    Then stop smiling like that.
+
+  A clock somewhere in the house strikes the quarter hour.
+
+  HERO:
+    [[hero_confident:look.left:cushion]]
+    Neither were you, if we are keeping score.
+
+  Footsteps pass in the corridor and fade.
+
+  HERO:
+    [[hero_happy:bandage:school]]
+    Then stop smiling like that.
+
+  Footsteps pass in the corridor and fade.
+
+  HERO:
+    [[hero_happy:school:bandage]]
+    I understand perfectly.
+
+  Footsteps pass in the corridor and fade.
+
+  RIVAL:
+    [[rival_confused:gloves]]
+    (without looking up)
+    Do you understand what they will do if they find us?
+
+  A clock somewhere in the house strikes the quarter hour.
+
+  HERO:
+    [[hero_smug]]
+    I understand perfectly.
+
+  Somebody downstairs laughs at something nobody else heard.
+
+  RIVAL:
+    [[rival_frustrated]]
+    (a beat)
+    Then stop smiling like that.
+
+  Footsteps pass in the corridor and fade.
+
+  RIVAL:
+    [[rival_angry:young:school]]
+    I only came for the letters.
+
+  A clock somewhere in the house strikes the quarter hour.
+
+  HERO:
+    [[hero_confused:coat]]
+    Keep your voice down.
+
+  The rain has not let up since noon.
+
+  HERO:
+    [[hero_happy:gloves]]
+    (searching his face)
+    Then we want the same thing, and that is a problem.
+
+  Footsteps pass in the corridor and fade.
+
+  HERO:
+    [[hero_calm:school]]
+    I only came for the letters.
+
+  Somebody downstairs laughs at something nobody else heard.
+
+  RIVAL:
+    [[rival_happy:coat]]
+    You were not supposed to be here tonight.
+
+  The lamp gutters, then steadies.
+
+  HERO:
+    [[hero_shy:cushion]]
+    Keep your voice down.
+
+  The window rattles in its frame.
+
+  RIVAL:
+    [[rival_confident:bandage]]
+    (searching his face)
+    Then we want the same thing, and that is a problem.
+
+  A clock somewhere in the house strikes the quarter hour.
+
+  RIVAL:
+    [[rival_happy:bandage:mouth.closed]]
+    I understand perfectly.
+
+  The window rattles in its frame.
+
+  HERO:
+    [[hero_sad]]
+    Do you understand what they will do if they find us?
+
+  The rain has not let up since noon.
+
+  RIVAL:
+    [[rival_smug:cushion]]
+    You were not supposed to be here tonight.
+
+  The rain has not let up since noon.
+
+  HERO:
+    [[hero_tired]]
+    (searching his face)
+    I understand perfectly.
+
+  A clock somewhere in the house strikes the quarter hour.
+
+  HERO:
+    [[hero_calm:mouth.closed:young]]
+    Then stop smiling like that.
+
+  A clock somewhere in the house strikes the quarter hour.
+
+  RIVAL:
+    [[rival_concerned:hat:look.right]]
+    Neither were you, if we are keeping score.
+
+  The rain has not let up since noon.
+
+  HERO:
+    [[hero_calm]]
+    (too quickly)
+    Then stop smiling like that.
+
+  Footsteps pass in the corridor and fade.
+
+  HERO:
+    [[hero_sad:school]]
+    (without looking up)
+    Then we want the same thing, and that is a problem.
+
+  Footsteps pass in the corridor and fade.
+
+  RIVAL:
+    [[rival_calm:hat]]
+    Then we want the same thing, and that is a problem.
+
+  The lamp gutters, then steadies.
+
+  RIVAL:
+    [[rival_sad:gloves:bandage]]
+    Neither were you, if we are keeping score.
+
+  The window rattles in its frame.
+
+  HERO:
+    [[hero_unsure]]
+    Neither were you, if we are keeping score.
+
+  The rain has not let up since noon.
+
+  HERO:
+    [[hero_happy:bandage]]
+    (a beat)
+    I only came for the letters.
+
+  A clock somewhere in the house strikes the quarter hour.
+
+  HERO:
+    [[hero_happy:cushion]]
+    I only came for the letters.
+
+  Somebody downstairs laughs at something nobody else heard.
+
+  HERO:
+    [[hero_concerned:mouth.closed]]
+    Neither were you, if we are keeping score.
+
+  A clock somewhere in the house strikes the quarter hour.
+
+  HERO:
+    [[hero_concerned:hat:coat]]
+    Do you understand what they will do if they find us?
+
+  The lamp gutters, then steadies.
+
+  RIVAL:
+    [[rival_confused]]
+    Then we want the same thing, and that is a problem.
+
+  Footsteps pass in the corridor and fade.
+
+  RIVAL:
+    [[rival_frustrated:gloves]]
+    Do you understand what they will do if they find us?
+
+  Footsteps pass in the corridor and fade.
+
+  HERO:
+    [[hero_unsure]]
+    (without looking up)
+    Do you understand what they will do if they find us?
+
+  Somebody downstairs laughs at something nobody else heard.
+
+  RIVAL:
+    [[rival_happy]]
+    Then we want the same thing, and that is a problem.
+
+  The window rattles in its frame.
+
+  HERO:
+    [[hero_confident:coat]]
+    I understand perfectly.
+
+  A clock somewhere in the house strikes the quarter hour.
+
+  HERO:
+    [[hero_unsure:bandage]]
+    Neither were you, if we are keeping score.
+
+  Footsteps pass in the corridor and fade.
+
+  HERO:
+    [[hero_smug]]
+    Do you understand what they will do if they find us?
+
+  Somebody downstairs laughs at something nobody else heard.
+
+  RIVAL:
+    [[rival_frustrated:robe]]
+    I only came for the letters.
+
+  The window rattles in its frame.
+
+  HERO:
+    [[hero_unsure:school:look.left]]
+    (too quickly)
+    Do you understand what they will do if they find us?
+
+  Somebody downstairs laughs at something nobody else heard.
+
+  HERO:
+    [[hero_concerned]]
+    (without looking up)
+    Then stop smiling like that.
+
+  The window rattles in its frame.
+
+  HERO:
+    [[hero_smug]]
+    I understand perfectly.
+
+  The lamp gutters, then steadies.
+
+  RIVAL:
+    [[rival_confused:coat]]
+    (searching his face)
+    You were not supposed to be here tonight.
+
+  Somebody downstairs laughs at something nobody else heard.
+
+  RIVAL:
+    [[rival_smug:bandage:robe]]
+    (a beat)
+    Neither were you, if we are keeping score.
+
+  Footsteps pass in the corridor and fade.
+
+  HERO:
+    [[hero_confused:look.right]]
+    (too quickly)
+    Then stop smiling like that.
+
+  The lamp gutters, then steadies.
+
+  HERO:
+    [[hero_tired:coat:look.left]]
+    (a beat)
+    I only came for the letters.
+
+  The lamp gutters, then steadies.
+
+  RIVAL:
+    [[rival_concerned:school]]
+    Do you understand what they will do if they find us?
+
+  Footsteps pass in the corridor and fade.
+
+  RIVAL:
+    [[rival_shy:look.right:gloves]]
+    (searching his face)
+    Keep your voice down.
+
+  Somebody downstairs laughs at something nobody else heard.
+
+  RIVAL:
+    [[rival_confused:cushion]]
+    I understand perfectly.
+
+  Footsteps pass in the corridor and fade.
+
+  RIVAL:
+    [[rival_tired:robe:gloves]]
+    Then stop smiling like that.
+
+  Footsteps pass in the corridor and fade.
+
+  HERO:
+    [[hero_confused]]
+    (quietly)
+    You were not supposed to be here tonight.
+
+  The lamp gutters, then steadies.
+
+  HERO:
+    [[hero_calm:mouth.closed:bandage]]
+    Keep your voice down.
+
+  The window rattles in its frame.
+
+  RIVAL:
+    [[rival_concerned:cushion:coat]]
+    (quietly)
+    Then we want the same thing, and that is a problem.
+
+  Footsteps pass in the corridor and fade.
+
+  HERO:
+    [[hero_smug:young:cushion]]
+    I only came for the letters.
+
+  Somebody downstairs laughs at something nobody else heard.
+
+  RIVAL:
+    [[rival_sad:eyes.closed]]
+    (a beat)
+    Then stop smiling like that.
+
+  The window rattles in its frame.
+
+  HERO:
+    [[hero_confident:look.left:school]]
+    (without looking up)
+    Neither were you, if we are keeping score.
+
+  A clock somewhere in the house strikes the quarter hour.
+
+  RIVAL:
+    [[rival_tired:mouth.closed:robe]]
+    I only came for the letters.
+
+  The window rattles in its frame.
+
+  HERO:
+    [[hero_sad]]
+    Neither were you, if we are keeping score.
+
+  The lamp gutters, then steadies.
+
+  HERO:
+    [[hero_happy:look.right]]
+    Neither were you, if we are keeping score.
+
+  Footsteps pass in the corridor and fade.
+
+  RIVAL:
+    [[rival_calm]]
+    Keep your voice down.
+
+  The rain has not let up since noon.
+
+  HERO:
+    [[hero_tired]]
+    You were not supposed to be here tonight.
+
+  The rain has not let up since noon.
+
+  RIVAL:
+    [[rival_concerned]]
+    You were not supposed to be here tonight.
+
+  Footsteps pass in the corridor and fade.
+
+  RIVAL:
+    [[rival_calm:robe:coat]]
+    (searching his face)
+    Then we want the same thing, and that is a problem.
+
+  The rain has not let up since noon.
+
+  RIVAL:
+    [[rival_sad:hat]]
+    Then we want the same thing, and that is a problem.
+
+  The rain has not let up since noon.
+
+  RIVAL:
+    [[rival_confused:eyes.closed:school]]
+    Then we want the same thing, and that is a problem.
+
+  The window rattles in its frame.
+
+  RIVAL:
+    [[rival_angry]]
+    I understand perfectly.
+
+  The rain has not let up since noon.
+
+  HERO:
+    [[hero_shy:cushion:eyes.closed]]
+    I only came for the letters.
+
+  The window rattles in its frame.
+
+  HERO:
+    [[hero_angry:eyes.closed:look.right]]
+    (too quickly)
+    Keep your voice down.
+
+  The window rattles in its frame.
+
+  HERO:
+    [[hero_sad:mouth.teeth]]
+    I only came for the letters.
+
+  The rain has not let up since noon.
+
+  RIVAL:
+    [[rival_tired]]
+    I only came for the letters.
+
+  A clock somewhere in the house strikes the quarter hour.
+
+  HERO:
+    [[hero_sad:young:eyes.closed]]
+    (quietly)
+    I only came for the letters.
+
+  Footsteps pass in the corridor and fade.
+
+  RIVAL:
+    [[rival_angry:young]]
+    (searching his face)
+    I only came for the letters.
+
+  Footsteps pass in the corridor and fade.
+
+  HERO:
+    [[hero_calm]]
+    Neither were you, if we are keeping score.
+
+  The window rattles in its frame.
+
+  RIVAL:
+    [[rival_sad:look.left]]
+    (quietly)
+    I understand perfectly.
+
+  Somebody downstairs laughs at something nobody else heard.
+
+  HERO:
+    [[hero_sad:mouth.teeth:cushion]]
+    Keep your voice down.
+
+  A clock somewhere in the house strikes the quarter hour.
+
+  HERO:
+    [[hero_tired:young]]
+    Then stop smiling like that.
+
+  Somebody downstairs laughs at something nobody else heard.
+
+  HERO:
+    [[hero_calm:bandage:young]]
+    (too quickly)
+    Neither were you, if we are keeping score.
+
+  The rain has not let up since noon.
+
+  RIVAL:
+    [[rival_calm]]
+    Then stop smiling like that.
+
+  The lamp gutters, then steadies.
+
+  HERO:
+    [[hero_tired:young:school]]
+    Do you understand what they will do if they find us?
+
+  The lamp gutters, then steadies.
+
+  RIVAL:
+    [[rival_smug:coat:hat]]
+    I only came for the letters.
+
+  Somebody downstairs laughs at something nobody else heard.
+
+  HERO:
+    [[hero_smug]]
+    I understand perfectly.
+
+  The window rattles in its frame.
+
+  HERO:
+    [[hero_angry:coat:mouth.closed]]
+    I only came for the letters.
+
+  Somebody downstairs laughs at something nobody else heard.
+
+  RIVAL:
+    [[rival_smug]]
+    Then we want the same thing, and that is a problem.
+
+  Footsteps pass in the corridor and fade.
+
+  HERO:
+    [[hero_calm]]
+    Neither were you, if we are keeping score.
+
+  The lamp gutters, then steadies.
+
+  HERO:
+    [[hero_tired:bandage]]
+    (searching his face)
+    Do you understand what they will do if they find us?
+
+  The lamp gutters, then steadies.
+
+  RIVAL:
+    [[rival_frustrated]]
+    You were not supposed to be here tonight.
+
+  The rain has not let up since noon.
+
+  HERO:
+    [[hero_confused:eyes.closed:hat]]
+    (a beat)
+    Then stop smiling like that.
+
+  The window rattles in its frame.
+
+  HERO:
+    [[hero_confused:mouth.closed:cushion]]
+    (without looking up)
+    You were not supposed to be here tonight.
+
+  Footsteps pass in the corridor and fade.
+
+  HERO:
+    [[hero_concerned]]
+    (too quickly)
+    I only came for the letters.
+
+  The lamp gutters, then steadies.
+
+  HERO:
+    [[hero_shy:eyes.closed]]
+    (a beat)
+    Then we want the same thing, and that is a problem.
+
+  The lamp gutters, then steadies.
+
+  HERO:
+    [[hero_confused:bandage:coat]]
+    Neither were you, if we are keeping score.
+
+  The window rattles in its frame.
+
+  RIVAL:
+    [[rival_sad]]
+    (without looking up)
+    Neither were you, if we are keeping score.
+
+  The window rattles in its frame.
+
+  RIVAL:
+    [[rival_concerned]]
+    Do you understand what they will do if they find us?
+
+  Somebody downstairs laughs at something nobody else heard.
+
+  RIVAL:
+    [[rival_confident:cushion:young]]
+    (without looking up)
+    Do you understand what they will do if they find us?
+
+  The window rattles in its frame.
+
+  RIVAL:
+    [[rival_happy:mouth.closed:bandage]]
+    Do you understand what they will do if they find us?
+
+  Somebody downstairs laughs at something nobody else heard.
+
+  HERO:
+    [[hero_concerned:coat]]
+    Then stop smiling like that.
+
+  The lamp gutters, then steadies.
+
+  RIVAL:
+    [[rival_smug:cushion]]
+    Keep your voice down.
+
+  Footsteps pass in the corridor and fade.
+
+  RIVAL:
+    [[rival_smug:bandage]]
+    (searching his face)
+    Then we want the same thing, and that is a problem.
+
+  A clock somewhere in the house strikes the quarter hour.
+
+  HERO:
+    [[hero_calm:robe]]
+    Do you understand what they will do if they find us?
+
+  The window rattles in its frame.
+
+  RIVAL:
+    [[rival_confused:coat]]
+    (a beat)
+    You were not supposed to be here tonight.
+
+  The window rattles in its frame.
+
+  HERO:
+    [[hero_shy]]
+    Do you understand what they will do if they find us?
+
+  Somebody downstairs laughs at something nobody else heard.
+
+  HERO:
+    [[hero_angry]]
+    I understand perfectly.
+
+  A clock somewhere in the house strikes the quarter hour.
+
+  HERO:
+    [[hero_angry]]
+    (a beat)
+    I only came for the letters.
+
+  A clock somewhere in the house strikes the quarter hour.
+
+  RIVAL:
+    [[rival_confident:look.left]]
+    Keep your voice down.
+
+  The window rattles in its frame.
+
+  RIVAL:
+    [[rival_confident:mouth.closed]]
+    Keep your voice down.
+
+  Footsteps pass in the corridor and fade.
+
+  HERO:
+    [[hero_calm:hat:eyes.closed]]
+    (searching his face)
+    I understand perfectly.
+
+  The window rattles in its frame.
+
+  RIVAL:
+    [[rival_shy:mouth.teeth:gloves]]
+    Then stop smiling like that.
+
+  Footsteps pass in the corridor and fade.
+
+  RIVAL:
+    [[rival_frustrated:hat:school]]
+    (a beat)
+    I only came for the letters.
+
+  Somebody downstairs laughs at something nobody else heard.
+
+  RIVAL:
+    [[rival_calm:school]]
+    (searching his face)
+    Neither were you, if we are keeping score.
+
+  A clock somewhere in the house strikes the quarter hour.
+
+  HERO:
+    [[hero_confident:coat]]
+    (too quickly)
+    Neither were you, if we are keeping score.
+
+  Footsteps pass in the corridor and fade.
+
+  HERO:
+    [[hero_confident:gloves]]
+    Keep your voice down.
+
+  Footsteps pass in the corridor and fade.
+
+  RIVAL:
+    [[rival_concerned:look.right:mouth.teeth]]
+    Then stop smiling like that.
+
+  The lamp gutters, then steadies.
+
+  RIVAL:
+    [[rival_concerned:look.left:young]]
+    Keep your voice down.
+
+  Footsteps pass in the corridor and fade.
+
+  HERO:
+    [[hero_confused]]
+    (without looking up)
+    I understand perfectly.
+
+  The rain has not let up since noon.
+
+  HERO:
+    [[hero_sad]]
+    (a beat)
+    Neither were you, if we are keeping score.
+
+  A clock somewhere in the house strikes the quarter hour.
+
+  RIVAL:
+    [[rival_concerned]]
+    Do you understand what they will do if they find us?
+
+  Footsteps pass in the corridor and fade.
+
+  RIVAL:
+    [[rival_sad:bandage:coat]]
+    (too quickly)
+    Keep your voice down.
+
+  Footsteps pass in the corridor and fade.
+
+  RIVAL:
+    [[rival_confident:gloves]]
+    You were not supposed to be here tonight.
+
+  The window rattles in its frame.
+
+  HERO:
+    [[hero_concerned:robe:eyes.closed]]
+    (too quickly)
+    You were not supposed to be here tonight.
+
+  Footsteps pass in the corridor and fade.
+
+  RIVAL:
+    [[rival_tired]]
+    (too quickly)
+    I only came for the letters.
+
+  Somebody downstairs laughs at something nobody else heard.
+
+  RIVAL:
+    [[rival_tired]]
+    Neither were you, if we are keeping score.
+
+  The lamp gutters, then steadies.
+
+  HERO:
+    [[hero_angry:cushion]]
+    Then stop smiling like that.
+
+  The rain has not let up since noon.
+
+  HERO:
+    [[hero_unsure:bandage:coat]]
+    (a beat)
+    Then stop smiling like that.
+
+  A clock somewhere in the house strikes the quarter hour.
+
+  HERO:
+    [[hero_smug:eyes.closed:young]]
+    Neither were you, if we are keeping score.
+
+  A clock somewhere in the house strikes the quarter hour.
+
+  RIVAL:
+    [[rival_smug]]
+    I only came for the letters.
+
+  Somebody downstairs laughs at something nobody else heard.
+
+  HERO:
+    [[hero_tired:mouth.teeth]]
+    Neither were you, if we are keeping score.
+
+  Somebody downstairs laughs at something nobody else heard.
+
+  HERO:
+    [[hero_shy:bandage:young]]
+    Do you understand what they will do if they find us?
+
+  The rain has not let up since noon.
+
+  RIVAL:
+    [[rival_confused]]
+    (searching his face)
+    Keep your voice down.
+
+  Footsteps pass in the corridor and fade.
+
+  RIVAL:
+    [[rival_unsure]]
+    (without looking up)
+    You were not supposed to be here tonight.
+
+  The lamp gutters, then steadies.
+
+  HERO:
+    [[hero_confused:hat]]
+    (too quickly)
+    You were not supposed to be here tonight.
+
+  The rain has not let up since noon.
+
+  HERO:
+    [[hero_shy]]
+    (too quickly)
+    Then we want the same thing, and that is a problem.
+
+  A clock somewhere in the house strikes the quarter hour.
+
+  RIVAL:
+    [[rival_unsure]]
+    (searching his face)
+    Keep your voice down.
+
+  Footsteps pass in the corridor and fade.
+
+  HERO:
+    [[hero_frustrated:young:gloves]]
+    (a beat)
+    I only came for the letters.
+
+  A clock somewhere in the house strikes the quarter hour.
+
+  RIVAL:
+    [[rival_tired]]
+    (without looking up)
+    Then we want the same thing, and that is a problem.
+
+  The lamp gutters, then steadies.
+
+  HERO:
+    [[hero_concerned:eyes.closed]]
+    (too quickly)
+    Then stop smiling like that.
+
+  The rain has not let up since noon.
+
+  HERO:
+    [[hero_sad:coat:look.right]]
+    I only came for the letters.
+
+  choose
+    + [Success!]
+      The bag lands safely on the pile.
+
+    + [Fail...]
+      Everything clatters to the floor.
+  then
+
+    The window rattles in its frame.
+
+    HERO:
+      [[hero_concerned]]
+      (searching his face)
+      Then stop smiling like that.
+
+    Footsteps pass in the corridor and fade.
+
+    RIVAL:
+      [[rival_happy]]
+      (quietly)
+      I understand perfectly.
+
+    Footsteps pass in the corridor and fade.
+
+    HERO:
+      [[hero_smug:eyes.closed:young]]
+      Do you understand what they will do if they find us?
+
+    The rain has not let up since noon.
+
+    HERO:
+      [[hero_confused]]
+      Then we want the same thing, and that is a problem.
+
+    Somebody downstairs laughs at something nobody else heard.
+
+    RIVAL:
+      [[rival_concerned]]
+      (without looking up)
+      Neither were you, if we are keeping score.
+
+    A clock somewhere in the house strikes the quarter hour.
+
+    HERO:
+      [[hero_unsure:cushion:robe]]
+      (too quickly)
+      Then stop smiling like that.
+
+    Footsteps pass in the corridor and fade.
+
+    RIVAL:
+      [[rival_tired:eyes.closed:bandage]]
+      You were not supposed to be here tonight.
+
+    A clock somewhere in the house strikes the quarter hour.
+
+    RIVAL:
+      [[rival_confident]]
+      Then stop smiling like that.
+
+    The rain has not let up since noon.
+
+    HERO:
+      [[hero_calm]]
+      (quietly)
+      I understand perfectly.
+
+    A clock somewhere in the house strikes the quarter hour.
+
+    RIVAL:
+      [[rival_happy:gloves]]
+      (quietly)
+      Do you understand what they will do if they find us?
+
+    Footsteps pass in the corridor and fade.
+
+    RIVAL:
+      [[rival_confused:coat:bandage]]
+      Then we want the same thing, and that is a problem.
+
+    Footsteps pass in the corridor and fade.
+
+    HERO:
+      [[hero_happy:mouth.closed]]
+      Then we want the same thing, and that is a problem.
+
+    Somebody downstairs laughs at something nobody else heard.
+
+    HERO:
+      [[hero_angry:gloves:coat]]
+      Keep your voice down.
+
+    The rain has not let up since noon.
+
+    RIVAL:
+      [[rival_confident:school:bandage]]
+      (a beat)
+      Then stop smiling like that.
+
+    A clock somewhere in the house strikes the quarter hour.
+
+    HERO:
+      [[hero_angry]]
+      (without looking up)
+      I only came for the letters.
+
+    Footsteps pass in the corridor and fade.
+
+    RIVAL:
+      [[rival_frustrated:robe]]
+      Neither were you, if we are keeping score.
+
+    The lamp gutters, then steadies.
+
+    HERO:
+      [[hero_sad:look.left:bandage]]
+      I only came for the letters.
+
+    The rain has not let up since noon.
+
+    RIVAL:
+      [[rival_concerned:young]]
+      You were not supposed to be here tonight.
+
+    A clock somewhere in the house strikes the quarter hour.
+
+    RIVAL:
+      [[rival_happy]]
+      Then stop smiling like that.
+
+    Somebody downstairs laughs at something nobody else heard.
+
+    RIVAL:
+      [[rival_unsure]]
+      (quietly)
+      Neither were you, if we are keeping score.
+
+    Footsteps pass in the corridor and fade.
+
+    HERO:
+      [[hero_frustrated:gloves]]
+      (a beat)
+      Neither were you, if we are keeping score.
+
+    The rain has not let up since noon.
+
+    HERO:
+      [[hero_calm:hat]]
+      (searching his face)
+      Do you understand what they will do if they find us?
+
+    The lamp gutters, then steadies.
+
+    RIVAL:
+      [[rival_shy]]
+      Then we want the same thing, and that is a problem.
+
+    The window rattles in its frame.
+
+    RIVAL:
+      [[rival_frustrated:bandage]]
+      Do you understand what they will do if they find us?
+
+    Footsteps pass in the corridor and fade.
+
+    HERO:
+      [[hero_sad:mouth.teeth]]
+      Then stop smiling like that.
+
+    The rain has not let up since noon.
+
+    HERO:
+      [[hero_happy]]
+      Then we want the same thing, and that is a problem.
+
+    The window rattles in its frame.
+
+    RIVAL:
+      [[rival_happy]]
+      Neither were you, if we are keeping score.
+
+    Somebody downstairs laughs at something nobody else heard.
+
+    RIVAL:
+      [[rival_shy:cushion]]
+      You were not supposed to be here tonight.
+
+    Somebody downstairs laughs at something nobody else heard.
+
+    HERO:
+      [[hero_unsure:mouth.teeth:school]]
+      Keep your voice down.
+
+    Somebody downstairs laughs at something nobody else heard.
+
+    RIVAL:
+      [[rival_calm:cushion:mouth.teeth]]
+      (without looking up)
+      Then we want the same thing, and that is a problem.
+
+    A clock somewhere in the house strikes the quarter hour.
+
+    HERO:
+      [[hero_tired:young:look.right]]
+      Keep your voice down.
+
+    The rain has not let up since noon.
+
+    RIVAL:
+      [[rival_confused:gloves:young]]
+      Then stop smiling like that.
+
+    Footsteps pass in the corridor and fade.
+
+    HERO:
+      [[hero_concerned]]
+      Do you understand what they will do if they find us?
+
+    A clock somewhere in the house strikes the quarter hour.
+
+    RIVAL:
+      [[rival_shy:eyes.closed:look.left]]
+      Keep your voice down.
+
+    A clock somewhere in the house strikes the quarter hour.
+
+    RIVAL:
+      [[rival_shy:cushion]]
+      (too quickly)
+      You were not supposed to be here tonight.
+
+    Footsteps pass in the corridor and fade.
+
+    HERO:
+      [[hero_frustrated]]
+      (searching his face)
+      Then we want the same thing, and that is a problem.
+
+    Somebody downstairs laughs at something nobody else heard.
+
+    RIVAL:
+      [[rival_happy:look.left]]
+      (searching his face)
+      Do you understand what they will do if they find us?
+
+    Somebody downstairs laughs at something nobody else heard.
+
+    RIVAL:
+      [[rival_tired]]
+      Keep your voice down.
+
+    The window rattles in its frame.
+
+    RIVAL:
+      [[rival_smug]]
+      (searching his face)
+      You were not supposed to be here tonight.
+
+    The window rattles in its frame.
+
+    RIVAL:
+      [[rival_tired:robe]]
+      I understand perfectly.
+
+    Footsteps pass in the corridor and fade.
+
+    HERO:
+      [[hero_calm]]
+      Keep your voice down.
+
+    Somebody downstairs laughs at something nobody else heard.
+
+    RIVAL:
+      [[rival_tired:hat]]
+      I understand perfectly.
+
+    The window rattles in its frame.
+
+    HERO:
+      [[hero_confident:hat:school]]
+      (searching his face)
+      You were not supposed to be here tonight.
+
+    Footsteps pass in the corridor and fade.
+
+    HERO:
+      [[hero_shy]]
+      (searching his face)
+      I understand perfectly.
+
+    A clock somewhere in the house strikes the quarter hour.
+
+    RIVAL:
+      [[rival_happy:school]]
+      (a beat)
+      Then we want the same thing, and that is a problem.
+
+    The rain has not let up since noon.
+
+    RIVAL:
+      [[rival_happy:look.right:bandage]]
+      (a beat)
+      I understand perfectly.
+
+    The window rattles in its frame.
+
+    HERO:
+      [[hero_unsure]]
+      You were not supposed to be here tonight.
+
+    Somebody downstairs laughs at something nobody else heard.
+
+    RIVAL:
+      [[rival_sad]]
+      Then stop smiling like that.
+
+    The lamp gutters, then steadies.
+
+    HERO:
+      [[hero_confused]]
+      (searching his face)
+      Do you understand what they will do if they find us?
+
+    The lamp gutters, then steadies.
+
+    HERO:
+      [[hero_angry:cushion]]
+      Keep your voice down.
+
+    Footsteps pass in the corridor and fade.
+
+    RIVAL:
+      [[rival_calm:mouth.teeth:look.left]]
+      I understand perfectly.
+
+    Footsteps pass in the corridor and fade.
+
+    RIVAL:
+      [[rival_shy:cushion]]
+      You were not supposed to be here tonight.
+
+    Somebody downstairs laughs at something nobody else heard.
+
+    HERO:
+      [[hero_tired]]
+      Neither were you, if we are keeping score.
+
+    The window rattles in its frame.
+
+    RIVAL:
+      [[rival_tired:look.left:coat]]
+      Do you understand what they will do if they find us?
+
+    The window rattles in its frame.
+
+    HERO:
+      [[hero_calm:look.left:hat]]
+      Do you understand what they will do if they find us?
+
+    The rain has not let up since noon.
+
+    RIVAL:
+      [[rival_confused:gloves:mouth.closed]]
+      Then stop smiling like that.
+
+    The lamp gutters, then steadies.
+
+    HERO:
+      [[hero_tired:cushion]]
+      (quietly)
+      You were not supposed to be here tonight.
+
+    A clock somewhere in the house strikes the quarter hour.
+
+    HERO:
+      [[hero_confident]]
+      (quietly)
+      You were not supposed to be here tonight.
+
+    The rain has not let up since noon.
+
+    HERO:
+      [[hero_shy:look.left]]
+      Keep your voice down.
+
+    The lamp gutters, then steadies.
+
+    HERO:
+      [[hero_confused]]
+      Neither were you, if we are keeping score.
+
+    The rain has not let up since noon.
+
+    RIVAL:
+      [[rival_frustrated:look.right:bandage]]
+      I understand perfectly.
+
+    A clock somewhere in the house strikes the quarter hour.
+
+    HERO:
+      [[hero_happy:bandage]]
+      (a beat)
+      Then we want the same thing, and that is a problem.
+
+    Footsteps pass in the corridor and fade.
+
+    RIVAL:
+      [[rival_concerned]]
+      Keep your voice down.
+
+    The rain has not let up since noon.
+
+    RIVAL:
+      [[rival_calm:school]]
+      (searching his face)
+      I understand perfectly.
+
+    The rain has not let up since noon.
+
+    HERO:
+      [[hero_smug:look.right]]
+      Then we want the same thing, and that is a problem.
+
+    Somebody downstairs laughs at something nobody else heard.
+
+    RIVAL:
+      [[rival_sad]]
+      Then we want the same thing, and that is a problem.
+
+    The lamp gutters, then steadies.
+
+    HERO:
+      [[hero_frustrated:mouth.teeth:eyes.closed]]
+      (searching his face)
+      I understand perfectly.
+
+    The window rattles in its frame.
+
+    HERO:
+      [[hero_calm:gloves:look.right]]
+      (without looking up)
+      You were not supposed to be here tonight.
+
+    Somebody downstairs laughs at something nobody else heard.
+
+    RIVAL:
+      [[rival_shy]]
+      Keep your voice down.
+
+    The lamp gutters, then steadies.
+
+    HERO:
+      [[hero_frustrated:gloves]]
+      (too quickly)
+      Neither were you, if we are keeping score.
+
+    Somebody downstairs laughs at something nobody else heard.
+
+    HERO:
+      [[hero_calm:mouth.teeth]]
+      I only came for the letters.
+
+    Somebody downstairs laughs at something nobody else heard.
+
+    RIVAL:
+      [[rival_frustrated]]
+      (quietly)
+      Then stop smiling like that.
+
+    A clock somewhere in the house strikes the quarter hour.
+
+    HERO:
+      [[hero_happy:mouth.closed:school]]
+      (searching his face)
+      Neither were you, if we are keeping score.
+
+    A clock somewhere in the house strikes the quarter hour.
+
+    HERO:
+      [[hero_concerned:young]]
+      Do you understand what they will do if they find us?
+
+    A clock somewhere in the house strikes the quarter hour.
+
+    RIVAL:
+      [[rival_happy]]
+      I only came for the letters.
+
+    Footsteps pass in the corridor and fade.
+
+    RIVAL:
+      [[rival_calm]]
+      You were not supposed to be here tonight.
+
+    Somebody downstairs laughs at something nobody else heard.
+
+    RIVAL:
+      [[rival_sad]]
+      (without looking up)
+      You were not supposed to be here tonight.
+
+    The rain has not let up since noon.
+
+    HERO:
+      [[hero_calm:cushion]]
+      You were not supposed to be here tonight.
+
+    Somebody downstairs laughs at something nobody else heard.
+
+    RIVAL:
+      [[rival_confident:mouth.closed]]
+      (a beat)
+      Neither were you, if we are keeping score.
+
+    The lamp gutters, then steadies.
+
+    HERO:
+      [[hero_confused]]
+      (a beat)
+      Then stop smiling like that.
+
+    The lamp gutters, then steadies.
+
+    RIVAL:
+      [[rival_happy]]
+      (quietly)
+      Then stop smiling like that.
+
+    Somebody downstairs laughs at something nobody else heard.
+
+    RIVAL:
+      [[rival_smug:eyes.closed]]
+      You were not supposed to be here tonight.
+
+    Footsteps pass in the corridor and fade.
+
+    RIVAL:
+      [[rival_confident:hat]]
+      Then we want the same thing, and that is a problem.
+
+    The window rattles in its frame.
+
+    RIVAL:
+      [[rival_unsure:eyes.closed]]
+      Keep your voice down.
+
+    The rain has not let up since noon.
+
+    HERO:
+      [[hero_confused]]
+      Do you understand what they will do if they find us?
+
+    The lamp gutters, then steadies.
+
+    HERO:
+      [[hero_tired:mouth.closed:eyes.closed]]
+      I understand perfectly.
+
+    Somebody downstairs laughs at something nobody else heard.
+
+    RIVAL:
+      [[rival_concerned]]
+      You were not supposed to be here tonight.
+
+    Footsteps pass in the corridor and fade.
+
+    HERO:
+      [[hero_shy]]
+      Then we want the same thing, and that is a problem.
+
+    Somebody downstairs laughs at something nobody else heard.
+
+    RIVAL:
+      [[rival_sad]]
+      Neither were you, if we are keeping score.
+
+    Somebody downstairs laughs at something nobody else heard.
+
+    RIVAL:
+      [[rival_confident]]
+      Neither were you, if we are keeping score.
+
+    The window rattles in its frame.
+
+    HERO:
+      [[hero_frustrated:gloves:cushion]]
+      Then we want the same thing, and that is a problem.
+
+    Footsteps pass in the corridor and fade.
+
+    HERO:
+      [[hero_confident]]
+      Then stop smiling like that.
+
+    The lamp gutters, then steadies.
+
+    RIVAL:
+      [[rival_shy]]
+      (too quickly)
+      Then stop smiling like that.
+
+    A clock somewhere in the house strikes the quarter hour.
+
+    HERO:
+      [[hero_calm]]
+      (quietly)
+      You were not supposed to be here tonight.
+
+    The lamp gutters, then steadies.
+
+    RIVAL:
+      [[rival_smug]]
+      (quietly)
+      You were not supposed to be here tonight.
+
+    The rain has not let up since noon.
+
+    RIVAL:
+      [[rival_shy]]
+      I only came for the letters.
+
+    The window rattles in its frame.
+
+    RIVAL:
+      [[rival_angry:bandage]]
+      (quietly)
+      Then stop smiling like that.
+
+    Somebody downstairs laughs at something nobody else heard.
+
+    RIVAL:
+      [[rival_unsure:look.left:gloves]]
+      Then stop smiling like that.
+
+    The lamp gutters, then steadies.
+
+    RIVAL:
+      [[rival_smug]]
+      You were not supposed to be here tonight.
+
+    Somebody downstairs laughs at something nobody else heard.
+
+    HERO:
+      [[hero_confused]]
+      (a beat)
+      Neither were you, if we are keeping score.
+
+    Footsteps pass in the corridor and fade.
+
+    RIVAL:
+      [[rival_happy:gloves:look.left]]
+      (without looking up)
+      Then stop smiling like that.
+
+    Footsteps pass in the corridor and fade.
+
+    HERO:
+      [[hero_unsure]]
+      Then stop smiling like that.
+
+    The rain has not let up since noon.
+
+    RIVAL:
+      [[rival_frustrated:mouth.teeth:gloves]]
+      (quietly)
+      Then stop smiling like that.
+
+    Somebody downstairs laughs at something nobody else heard.
+
+    RIVAL:
+      [[rival_happy:mouth.closed:look.left]]
+      (a beat)
+      Then stop smiling like that.
+
+    A clock somewhere in the house strikes the quarter hour.
+
+    HERO:
+      [[hero_smug:look.left]]
+      You were not supposed to be here tonight.
+
+    The lamp gutters, then steadies.
+
+    HERO:
+      [[hero_confused]]
+      I only came for the letters.
+
+    Footsteps pass in the corridor and fade.
+
+    RIVAL:
+      [[rival_happy:mouth.closed:mouth.teeth]]
+      You were not supposed to be here tonight.
+
+    The window rattles in its frame.
+
+    HERO:
+      [[hero_sad:look.left:robe]]
+      (a beat)
+      Then we want the same thing, and that is a problem.
+
+    Footsteps pass in the corridor and fade.
+
+    HERO:
+      [[hero_happy:bandage]]
+      (a beat)
+      Then we want the same thing, and that is a problem.
+
+    The rain has not let up since noon.
+
+    HERO:
+      [[hero_confused]]
+      (too quickly)
+      I understand perfectly.
+
+    Footsteps pass in the corridor and fade.
+
+    HERO:
+      [[hero_confused:mouth.closed:eyes.closed]]
+      Neither were you, if we are keeping score.
+
+    The lamp gutters, then steadies.
+
+    HERO:
+      [[hero_confused]]
+      You were not supposed to be here tonight.
+
+    The lamp gutters, then steadies.
+
+    HERO:
+      [[hero_sad]]
+      I understand perfectly.
+
+    The window rattles in its frame.
+
+    HERO:
+      [[hero_frustrated:school]]
+      Then we want the same thing, and that is a problem.
+
+    Footsteps pass in the corridor and fade.
+
+    HERO:
+      [[hero_concerned:look.right:mouth.closed]]
+      (too quickly)
+      You were not supposed to be here tonight.
+
+    Somebody downstairs laughs at something nobody else heard.
+
+    RIVAL:
+      [[rival_frustrated:robe]]
+      Keep your voice down.
+
+    A clock somewhere in the house strikes the quarter hour.
+
+    RIVAL:
+      [[rival_sad:gloves:coat]]
+      Then stop smiling like that.
+
+    Footsteps pass in the corridor and fade.
+
+    HERO:
+      [[hero_tired:bandage]]
+      Do you understand what they will do if they find us?
+
+    Footsteps pass in the corridor and fade.
+
+    RIVAL:
+      [[rival_shy]]
+      Then we want the same thing, and that is a problem.
+
+    The lamp gutters, then steadies.
+
+    HERO:
+      [[hero_unsure]]
+      I only came for the letters.
+
+    The lamp gutters, then steadies.
+
+    RIVAL:
+      [[rival_smug:coat:mouth.teeth]]
+      Keep your voice down.
+
+    A clock somewhere in the house strikes the quarter hour.
+
+    RIVAL:
+      [[rival_confident]]
+      I only came for the letters.
+
+    A clock somewhere in the house strikes the quarter hour.
+
+    HERO:
+      [[hero_happy]]
+      Keep your voice down.
+
+    The window rattles in its frame.
+
+    HERO:
+      [[hero_angry:hat]]
+      (without looking up)
+      Neither were you, if we are keeping score.
+
+    The lamp gutters, then steadies.
+
+    HERO:
+      [[hero_confused]]
+      I only came for the letters.
+
+    The lamp gutters, then steadies.
+
+    HERO:
+      [[hero_angry:hat]]
+      (a beat)
+      Neither were you, if we are keeping score.
+
+    A clock somewhere in the house strikes the quarter hour.
+
+    RIVAL:
+      [[rival_smug:hat]]
+      Keep your voice down.
+
+    The window rattles in its frame.
+
+    HERO:
+      [[hero_tired:cushion]]
+      Do you understand what they will do if they find us?
+
+    The rain has not let up since noon.
+
+    HERO:
+      [[hero_angry]]
+      You were not supposed to be here tonight.
+
+    A clock somewhere in the house strikes the quarter hour.
+
+    HERO:
+      [[hero_concerned:look.right]]
+      I understand perfectly.
+
+    The rain has not let up since noon.
+
+    HERO:
+      [[hero_angry:bandage:mouth.closed]]
+      Then stop smiling like that.
+
+    Footsteps pass in the corridor and fade.
+
+    HERO:
+      [[hero_smug:hat]]
+      (too quickly)
+      Then stop smiling like that.
+
+    Footsteps pass in the corridor and fade.
+
+    HERO:
+      [[hero_confused:robe]]
+      You were not supposed to be here tonight.
+
+    Somebody downstairs laughs at something nobody else heard.
+
+    RIVAL:
+      [[rival_shy:cushion:eyes.closed]]
+      (without looking up)
+      You were not supposed to be here tonight.
+
+    Somebody downstairs laughs at something nobody else heard.
+
+    HERO:
+      [[hero_happy]]
+      I only came for the letters.
+
+    Somebody downstairs laughs at something nobody else heard.
+
+    RIVAL:
+      [[rival_frustrated:look.right]]
+      (without looking up)
+      I understand perfectly.
+
+    The lamp gutters, then steadies.
+
+    HERO:
+      [[hero_calm]]
+      Do you understand what they will do if they find us?
+
+    The rain has not let up since noon.
+
+    HERO:
+      [[hero_concerned:hat:eyes.closed]]
+      (quietly)
+      Then stop smiling like that.
+
+    The window rattles in its frame.
+
+    RIVAL:
+      [[rival_tired:eyes.closed:look.left]]
+      Then we want the same thing, and that is a problem.
+
+    Footsteps pass in the corridor and fade.
+
+    RIVAL:
+      [[rival_confused:eyes.closed:look.left]]
+      You were not supposed to be here tonight.
+
+    Somebody downstairs laughs at something nobody else heard.
+
+    RIVAL:
+      [[rival_sad]]
+      (a beat)
+      Neither were you, if we are keeping score.
+
+    A clock somewhere in the house strikes the quarter hour.
+
+    HERO:
+      [[hero_smug]]
+      Neither were you, if we are keeping score.
+
+    The rain has not let up since noon.
+
+    RIVAL:
+      [[rival_smug:robe]]
+      You were not supposed to be here tonight.
+
+    Somebody downstairs laughs at something nobody else heard.
+
+    RIVAL:
+      [[rival_concerned:robe]]
+      I only came for the letters.
+
+    The lamp gutters, then steadies.
+
+    RIVAL:
+      [[rival_concerned:gloves:cushion]]
+      I understand perfectly.
+
+    The lamp gutters, then steadies.
+
+    RIVAL:
+      [[rival_confused]]
+      Keep your voice down.
+
+    A clock somewhere in the house strikes the quarter hour.
+
+    RIVAL:
+      [[rival_shy]]
+      (searching his face)
+      Then we want the same thing, and that is a problem.
+
+    Somebody downstairs laughs at something nobody else heard.
+
+    RIVAL:
+      [[rival_angry:robe]]
+      You were not supposed to be here tonight.
+
+    The rain has not let up since noon.
+
+    HERO:
+      [[hero_shy:hat]]
+      Do you understand what they will do if they find us?
+
+    The lamp gutters, then steadies.
+
+    HERO:
+      [[hero_frustrated:bandage]]
+      Do you understand what they will do if they find us?
+
+    The rain has not let up since noon.
+
+    RIVAL:
+      [[rival_concerned]]
+      Neither were you, if we are keeping score.
+
+    Somebody downstairs laughs at something nobody else heard.
+
+    HERO:
+      [[hero_confused:look.right:mouth.teeth]]
+      Then we want the same thing, and that is a problem.
+
+    Footsteps pass in the corridor and fade.
+
+    HERO:
+      [[hero_confident]]
+      I understand perfectly.
+
+    The rain has not let up since noon.
+
+    RIVAL:
+      [[rival_shy:mouth.teeth]]
+      Then we want the same thing, and that is a problem.
+
+    Footsteps pass in the corridor and fade.
+
+    RIVAL:
+      [[rival_frustrated]]
+      Keep your voice down.
+
+    Somebody downstairs laughs at something nobody else heard.
+
+    HERO:
+      [[hero_angry:look.left]]
+      Then stop smiling like that.
+
+    The rain has not let up since noon.
+
+    RIVAL:
+      [[rival_calm]]
+      (searching his face)
+      Then we want the same thing, and that is a problem.
+
+    The rain has not let up since noon.
+
+    RIVAL:
+      [[rival_frustrated]]
+      (searching his face)
+      You were not supposed to be here tonight.
+
+    Somebody downstairs laughs at something nobody else heard.
+
+    HERO:
+      [[hero_sad:bandage]]
+      Then stop smiling like that.
+
+    Footsteps pass in the corridor and fade.
+
+    RIVAL:
+      [[rival_confident:cushion]]
+      You were not supposed to be here tonight.
+
+    Somebody downstairs laughs at something nobody else heard.
+
+    RIVAL:
+      [[rival_frustrated:look.left]]
+      I understand perfectly.
+
+    The rain has not let up since noon.
+
+    RIVAL:
+      [[rival_frustrated:mouth.closed]]
+      Neither were you, if we are keeping score.
+
+    The rain has not let up since noon.
+
+    HERO:
+      [[hero_confused]]
+      I only came for the letters.
+
+    Footsteps pass in the corridor and fade.
+
+    HERO:
+      [[hero_smug]]
+      I understand perfectly.
+
+    The window rattles in its frame.
+
+    RIVAL:
+      [[rival_angry:eyes.closed:gloves]]
+      (searching his face)
+      Then we want the same thing, and that is a problem.
+
+    The window rattles in its frame.
+
+    HERO:
+      [[hero_calm]]
+      Then stop smiling like that.
+
+    Somebody downstairs laughs at something nobody else heard.
+
+    RIVAL:
+      [[rival_sad]]
+      (a beat)
+      Then stop smiling like that.
+
+    Somebody downstairs laughs at something nobody else heard.
+
+    RIVAL:
+      [[rival_smug]]
+      You were not supposed to be here tonight.
+
+    The window rattles in its frame.
+
+    RIVAL:
+      [[rival_confident:robe]]
+      You were not supposed to be here tonight.
+
+    The lamp gutters, then steadies.
+
+    HERO:
+      [[hero_frustrated]]
+      (too quickly)
+      Neither were you, if we are keeping score.
+
+    Footsteps pass in the corridor and fade.
+
+    HERO:
+      [[hero_frustrated:school:mouth.closed]]
+      Do you understand what they will do if they find us?
+
+    Footsteps pass in the corridor and fade.
+
+    RIVAL:
+      [[rival_happy:coat]]
+      Neither were you, if we are keeping score.
+
+    Footsteps pass in the corridor and fade.
+
+    RIVAL:
+      [[rival_confused]]
+      Do you understand what they will do if they find us?
+
+    Footsteps pass in the corridor and fade.
+
+    RIVAL:
+      [[rival_sad]]
+      Then stop smiling like that.
+
+    HERO turns to face him.
+
+    HERO:
+      [[hero_concerned:gloves]]
+      (searching his face)
+      _Do you understand_?
+
+    A CRASH of thunder.
+
+  end
+end

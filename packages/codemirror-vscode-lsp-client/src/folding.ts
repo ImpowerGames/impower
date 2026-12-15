@@ -1,7 +1,6 @@
 import {
   codeFolding,
   foldGutter,
-  foldKeymap,
   foldService,
 } from "@codemirror/language";
 import {
@@ -11,24 +10,17 @@ import {
   StateField,
   TransactionSpec,
 } from "@codemirror/state";
-import { EditorView, ViewUpdate, keymap } from "@codemirror/view";
+import { EditorView, ViewUpdate } from "@codemirror/view";
 import type * as lsp from "vscode-languageserver-protocol";
 import { pullInBackground } from "./backgroundPull";
 import { LSPClient, LSPClientExtension } from "./client";
 import { LSPPlugin } from "./plugin";
 import { coalesceRequest } from "./requestCoalescer";
 
-const CHEVRON_SVG_URL = `url('data:image/svg+xml;utf8,<svg width="16" height="16" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg" fill="black"><path d="M7.97612 10.0719L12.3334 5.7146L12.9521 6.33332L8.28548 11L7.66676 11L3.0001 6.33332L3.61882 5.7146L7.97612 10.0719Z"/></svg>')`;
-
 const foldingTheme = EditorView.baseTheme({
-  "&light.cm-editor": {
-    "--fold-open-color": "#000000",
-    "--fold-closed-color": "#000000",
-  },
-
-  "&dark.cm-editor": {
-    "--fold-open-color": "#ffffff",
-    "--fold-closed-color": "#ffffff",
+  "&.cm-editor": {
+    "--fold-open-color": "var(--ink)",
+    "--fold-closed-color": "var(--ink)",
   },
   "& .cm-foldGutter": {
     width: "16px",
@@ -40,8 +32,6 @@ const foldingTheme = EditorView.baseTheme({
     height: "1em",
     display: "inline-block",
     backgroundColor: "currentColor",
-    maskImage: CHEVRON_SVG_URL,
-    webkitMaskImage: CHEVRON_SVG_URL,
     maskRepeat: "no-repeat",
     webkitMaskRepeat: "no-repeat",
     maskPosition: "center",
@@ -62,40 +52,29 @@ export interface DocumentFoldingRange {
   kind?: string;
   from: number;
   to: number;
-  collapsedText?: string;
 }
 
 const setFoldingRanges = StateEffect.define<DocumentFoldingRange[]>();
 
+function foldedLineCount(
+  state: EditorState,
+  range: { from: number; to: number },
+): number {
+  return (
+    state.doc.lineAt(range.to).number - state.doc.lineAt(range.from).number
+  );
+}
+
 export function foldingPlaceholderDOM(
   view: EditorView,
   onclick: (this: GlobalEventHandlers, ev: PointerEvent) => any,
-  _prepared: boolean,
+  hiddenLines: number,
 ) {
-  const { ranges } = view.state.field(foldingRangeField);
-  const match =
-    ranges.find((r) => {
-      try {
-        return (
-          r.from ===
-          view.posAtDOM(
-            view.contentDOM.querySelector(".cm-foldPlaceholder")
-              ?.parentElement || view.contentDOM,
-          )
-        );
-      } catch {
-        return false;
-      }
-    }) ||
-    ranges.find(
-      (r) =>
-        view.state.doc.lineAt(r.from).from ===
-        view.state.doc.lineAt(view.posAtDOM(view.contentDOM)).from,
-    );
-
   const dom = document.createElement("span");
-  dom.textContent = match?.collapsedText || "⋯";
   dom.className = "cm-foldPlaceholder";
+  const count = `${hiddenLines} ${hiddenLines === 1 ? "line" : "lines"}`;
+  dom.title = count;
+  dom.setAttribute("aria-label", `${view.state.phrase("unfold")}: ${count}`);
   dom.onclick = onclick;
   return dom;
 }
@@ -207,8 +186,7 @@ const sameFoldingRanges = (
     if (
       a.from !== b.from ||
       a.to !== b.to ||
-      a.kind !== b.kind ||
-      a.collapsedText !== b.collapsedText
+      a.kind !== b.kind
     ) {
       return false;
     }
@@ -237,7 +215,6 @@ export function convertFromServerFoldingRanges(
         kind: r.kind,
         from,
         to,
-        collapsedText: r.collapsedText,
       });
     }
   }
@@ -275,15 +252,17 @@ export async function updateDocumentFoldingRanges(
   });
 }
 
-export function serverFolding(): LSPClientExtension {
+export interface ServerFoldingOptions {
+  markerDOM?: (open: boolean) => HTMLElement;
+}
+
+export function serverFolding(
+  options: ServerFoldingOptions = {},
+): LSPClientExtension {
   return {
     clientCapabilities: {
       textDocument: {
-        foldingRange: {
-          foldingRange: {
-            collapsedText: true,
-          },
-        },
+        foldingRange: {},
       },
     },
     requestHandlers: {
@@ -328,13 +307,13 @@ export function serverFolding(): LSPClientExtension {
       foldingRangesService,
       codeFolding({
         placeholderText: "⋯",
+        preparePlaceholder: foldedLineCount,
         placeholderDOM: foldingPlaceholderDOM,
       }),
       foldGutter({
-        markerDOM: foldingMarkerDOM,
+        markerDOM: options.markerDOM ?? foldingMarkerDOM,
         foldingChanged,
       }),
-      keymap.of([...foldKeymap]),
     ],
   };
 }

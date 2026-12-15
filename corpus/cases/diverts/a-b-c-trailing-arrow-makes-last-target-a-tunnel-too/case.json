@@ -1,0 +1,8 @@
+{
+  "area": "diverts",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/Diverts.test.ts",
+    "test": "Diverts — multi-target tunnels > `-> A -> B -> C ->` (trailing arrow makes last target a tunnel too)"
+  }
+}

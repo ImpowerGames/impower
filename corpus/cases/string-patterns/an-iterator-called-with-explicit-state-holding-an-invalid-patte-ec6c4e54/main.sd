@@ -1,0 +1,21 @@
+
+
+scene start
+  & run()
+  done
+end
+
+function run()
+local iterator = string.gmatch("ok", "%a+")
+local state = { __gmatch_input = "ok", __gmatch_pattern = "(" }
+local value = iterator(state, 0)
+if value == nil then
+host_record("nil")
+end
+end
+
+function host_record(...)
+  if select("#", ...) == 1 and (select(1, ...)) == "nil" then
+  end
+  return "nil"
+end

@@ -1,0 +1,12 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+local s = `val: {unknown.path}`
+assert(s == "val: nil")
+
+end

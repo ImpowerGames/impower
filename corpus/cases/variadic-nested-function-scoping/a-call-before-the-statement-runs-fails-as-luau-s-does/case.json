@@ -1,0 +1,8 @@
+{
+  "area": "variadic-nested-function-scoping",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/VariadicNestedFunctionScoping.test.ts",
+    "test": "a closure written before a variadic function statement (I-1360) > a call before the statement runs fails as Luau's does"
+  }
+}

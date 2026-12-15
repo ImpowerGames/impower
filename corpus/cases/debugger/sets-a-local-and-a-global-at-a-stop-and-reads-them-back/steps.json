@@ -1,0 +1,14 @@
+[
+  {"op":"createVm"},
+  {"op":"run"},
+  {"op":"run","options":{"breakpoints":["main.sd:7:3"]}},
+  {"op":"threads"},
+  {"op":"frames","thread":0},
+  {"op":"setVariable","scope":{"kind":"frame","thread":0,"frame":1},"name":"left","value":10},
+  {"op":"setVariable","scope":{"kind":"frame","thread":0,"frame":1},"name":"nothing","value":1},
+  {"op":"setVariable","scope":{"kind":"globals"},"name":"health","value":10},
+  {"op":"setVariable","scope":{"kind":"globals"},"name":"armor","value":7},
+  {"op":"variables","scope":{"kind":"frame","thread":0,"frame":1},"as":"after"},
+  {"op":"run"},
+  {"op":"global","name":"armor"}
+]

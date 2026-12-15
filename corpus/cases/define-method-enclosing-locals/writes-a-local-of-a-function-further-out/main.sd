@@ -1,0 +1,16 @@
+function outer()
+  local a = 1
+  local function inner()
+    define thing with
+      function set()
+        a = 9
+      end
+    end
+    thing.set()
+  end
+  inner()
+  return a
+end
+scene start
+  Got {outer()}.
+end

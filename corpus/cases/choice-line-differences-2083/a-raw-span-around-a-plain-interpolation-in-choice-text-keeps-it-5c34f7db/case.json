@@ -1,0 +1,8 @@
+{
+  "area": "choice-line-differences-2083",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/ChoiceLineDifferences2083.test.ts",
+    "test": "choice text is highlighted as the choice reads it (#2083) > a raw span around a plain interpolation in choice text keeps its text literal, as on main"
+  }
+}

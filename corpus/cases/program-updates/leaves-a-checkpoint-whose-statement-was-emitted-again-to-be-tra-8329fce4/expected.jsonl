@@ -1,0 +1,11 @@
+{"op":"createVm","ok":true,"diagnostics":[]}
+{"op":"run","stop":{"kind":"beat","beat":{"text":"One 0 2.\n","styledText":"One 0 2.\n","tags":[],"display":[{"target":"action","text":"One 0 2."}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:10:1","previous":"main.sd:9:1","restsAfter":"main.sd:9:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}
+{"op":"run","stop":{"kind":"beat","beat":{"text":"Two 1.\n","styledText":"Two 1.\n","tags":[],"display":[{"target":"action","text":"Two 1."}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:12:1","previous":"main.sd:11:1","restsAfter":"main.sd:11:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}
+{"op":"captureBeat","snapshot":"two"}
+{"op":"run","stop":{"kind":"beat","beat":{"text":"Three 11.\n","styledText":"Three 11.\n","tags":[],"display":[{"target":"action","text":"Three 11."}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:14:1","previous":"main.sd:13:1","restsAfter":"main.sd:13:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}
+{"op":"setProgram","ok":true,"declarations":"carried","diagnostics":[]}
+{"op":"restore","ok":false,"failure":{"kind":"unplaced","flow":"start"}}
+{"op":"restore","ok":true}
+{"op":"run","stop":{"kind":"beat","beat":{"text":"Three 21.\n","styledText":"Three 21.\n","tags":[],"display":[{"target":"action","text":"Three 21."}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:14:1","previous":"main.sd:13:1","restsAfter":"main.sd:13:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}
+{"op":"run","stop":{"kind":"beat","beat":{"text":"Four 121.\n","styledText":"Four 121.\n","tags":[],"display":[{"target":"action","text":"Four 121."}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:16:1","previous":"main.sd:15:1","restsAfter":"main.sd:15:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}
+{"op":"run","stop":{"kind":"ended","ending":"out","last":null,"address":"main.sd:16:1","tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":"main.sd:16:1","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}

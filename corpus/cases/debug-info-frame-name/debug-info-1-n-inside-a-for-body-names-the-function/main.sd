@@ -1,0 +1,12 @@
+store s = ""
+scene start
+  s = loop()
+  T {s}.
+  done
+end
+function loop()
+  for i = 1, 1 do
+    return debug.info(1, "n")
+  end
+  return ""
+end

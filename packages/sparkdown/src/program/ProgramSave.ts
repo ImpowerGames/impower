@@ -18,8 +18,10 @@ import {
   type ChunkPartKind,
 } from "./chunkParts";
 import { hash64 } from "./hash64";
-import { Op, SET_DECLARE, SET_GLOBAL, SET_VARARGS, flagsOf, opOf } from "./ProgramInstructions";
-import { copyCell, putCell, type CellCopy, type ProgramImage } from "./ProgramImages";
+import { declaresGlobal } from "./declaresGlobal";
+import { Op, opOf } from "./ProgramInstructions";
+import { entryParameters } from "./rootStartingValues";
+import { copyCell, putCell, type CellCopy, type ProgramSnapshot } from "./ProgramSnapshots";
 import type { ProgramRoot, SequenceRow } from "./ProgramRoot";
 import {
   SymbolKind,
@@ -29,6 +31,7 @@ import {
 } from "./ProgramSymbols";
 import {
   blockStackOf,
+  equalsInSavedValues,
   type PlacedPositional,
   type PlacedThread,
   type PositionCopy,
@@ -54,12 +57,14 @@ import {
   blockFlags,
   chunkId,
   chunkOfAddress,
+  isInstructionOffset,
   codeWords,
   offsetOfAddress,
   type ProgramChunk,
 } from "./ProgramChunk";
+import { codeOffset, writtenOffset } from "./writtenOffsets";
 
-export const SAVE_FORMAT = 2;
+export const SAVE_FORMAT = 3;
 
 export const PROGRAM_ENGINE_VERSION = "2";
 
@@ -68,7 +73,7 @@ export const BEAT_REWIND_FLOOR = 2;
 export const BEAT_DECISIONS_FIXED = 4;
 
 export interface BeatRecord {
-  readonly image: ProgramImage;
+  readonly snapshot: ProgramSnapshot;
   flags: number;
   readonly decisions: number[];
   root?: ProgramRoot;
@@ -113,6 +118,7 @@ const MIGRATIONS: Record<number, (save: Record<string, any>) => Record<string, a
       parts: [],
     };
   },
+  2: (save) => ({ ...save, format: 3 }),
 };
 
 const hex = (chunk: ProgramChunk, at: number): string =>
@@ -166,6 +172,7 @@ type SavedAnchor =
   | "end"
   | "done"
   | [number, string]
+  | [number, string, number]
   | { after: PartRef }
   | { brk: PartRef }
   | { ch: PartRef };
@@ -205,16 +212,6 @@ const merged = (ranges: [number, number][]): [number, number][] => {
     }
   }
   return out;
-};
-
-const declaresGlobal = (chunk: ProgramChunk): boolean => {
-  for (let at = 0; at < codeWords(chunk); at += 2) {
-    const w0 = chunk[HEADER_WORDS + at]!;
-    if (opOf(w0) === Op.SetVar && (flagsOf(w0) & (SET_DECLARE | SET_GLOBAL)) === (SET_DECLARE | SET_GLOBAL)) {
-      return true;
-    }
-  }
-  return false;
 };
 
 const roleView = (
@@ -289,28 +286,6 @@ const bindingFlowOf = (root: ProgramRoot, sequence: SequenceRow): number | undef
   return sequence.flow;
 };
 
-export const entryParameters = (
-  root: ProgramRoot,
-  flow: SequenceRow,
-): { name: string; vararg: boolean }[] => {
-  const entry = flow.arrays.chunks[0];
-  const out: { name: string; vararg: boolean }[] = [];
-  if (!entry || flow.arrays.lineStarts[0] !== -1) {
-    return out;
-  }
-  for (let at = 0; at < codeWords(entry); at += 2) {
-    const w0 = entry[HEADER_WORDS + at]!;
-    if (opOf(w0) !== Op.SetVar) {
-      break;
-    }
-    out.unshift({
-      name: root.table.strings[entry[HEADER_WORDS + at + 1]!]!,
-      vararg: (flagsOf(w0) & SET_VARARGS) !== 0,
-    });
-  }
-  return out;
-};
-
 type FlowRestart = NonNullable<ThreadCuts["restart"]>;
 
 const entryBinding = (root: ProgramRoot, symbol: number): string[] | undefined => {
@@ -343,16 +318,12 @@ const positionBindings = (
 };
 
 const restartPosition = (
-  root: ProgramRoot,
-  symbol: number,
   flow: SequenceRow,
   bindings: number,
 ): ProgramPosition => {
   const chunks = flow.arrays.chunks;
   if (chunks.length === 0) {
-    const start = root.startOf(symbol);
-    const branch = start >= 0 ? root.place(start) : undefined;
-    return branch ?? { sequence: flow, entry: 0, offset: 0 };
+    return { sequence: flow, entry: 0, offset: 0 };
   }
   const entry = chunks[0]!;
   return bindings > 0 && bindings * 2 >= codeWords(entry)
@@ -386,7 +357,7 @@ const restartOf = (
   }
   return {
     flow: root.table.symbols[symbol]!,
-    position: restartPosition(root, symbol, flow, params.length),
+    position: restartPosition(flow, params.length),
     params,
     saved: savedNames,
   };
@@ -559,7 +530,8 @@ class FormWriter {
     if (choice >= 0) {
       return { ch: [this.partList(chunk, "choices"), "choices", choice] };
     }
-    return [offset, layoutOf(chunk)];
+    const { written, unwritten } = writtenOffset(chunk, this.root.table.strings, offset);
+    return unwritten > 0 ? [written, layoutOf(chunk), unwritten] : [written, layoutOf(chunk)];
   }
 
   positionForm(position: ProgramPosition): SavedPosition {
@@ -1133,8 +1105,12 @@ class FormPlacer {
     } else if (a === "done") {
       position = { sequence, entry, offset: codeWords(chunk) };
     } else if (Array.isArray(a)) {
-      const [offset, layout] = a;
-      if (layoutOf(chunk) === layout && offset <= codeWords(chunk)) {
+      const [written, layout, unwritten = 0] = a;
+      const offset = codeOffset(chunk, this.root.table.strings, { written, unwritten });
+      if (
+        layoutOf(chunk) === layout &&
+        written <= writtenOffset(chunk, this.root.table.strings, codeWords(chunk)).written
+      ) {
         position = { sequence, entry, offset };
       } else {
         position = { sequence, entry: entry + 1, offset: 0 };
@@ -1537,7 +1513,7 @@ class SaveWriter implements StateCodec {
   writeBeats(
     beats: readonly BeatRecord[],
     chosen: number | undefined,
-    restore: (image: ProgramImage) => boolean,
+    restore: (snapshot: ProgramSnapshot) => boolean,
   ): string {
     const state = this._state;
     const variables = state.variablesState;
@@ -1556,7 +1532,7 @@ class SaveWriter implements StateCodec {
     writer.WriteProperty("beats", (w) => {
       w.WriteArrayStart();
       beats.forEach((beat, j) => {
-        if (!restore(beat.image)) {
+        if (!restore(beat.snapshot)) {
           throw new Error("A beat of the save cannot be restored.");
         }
         const known = new Set(JsonSerialisation.WrittenTables(w).keys());
@@ -1963,7 +1939,7 @@ class SaveReader {
     };
   }
 
-  protected readCounts(beat: Record<string, any>, mark: boolean): void {
+  protected readCounts(beat: Record<string, any>): void {
     const state = this._state;
     for (const entry of Array.isArray(beat["counts"]) ? beat["counts"] : []) {
       const [form, visits, turn] = entry as [SavedSymbol, number, number | null];
@@ -1971,7 +1947,6 @@ class SaveReader {
       if (symbol === undefined) continue;
       const id = countIdOf(this.root.table, symbol);
       if (id < 0) continue;
-      if (mark) state.images?.count(id);
       state.SetCount(id, Number(visits), turn === null ? NEVER_VISITED : Number(turn));
     }
   }
@@ -2019,6 +1994,7 @@ class SaveReader {
       const beat = beats[j]!;
       const plan = plans[j] ?? this.planBeat(beat);
       this.renameFlows(beat);
+      equalsInSavedValues(beat);
       const codec = this.codecOf(plan);
       const head = () => {
         if (plan.placed) {
@@ -2051,9 +2027,9 @@ class SaveReader {
         tail();
         state.visits = new Uint32Array(0);
         state.turns = new Int32Array(0);
-        this.readCounts(beat, false);
+        this.readCounts(beat);
       } else {
-        const tracker = state.images;
+        const tracker = state.snapshots;
         const globals = beat["globals"] ?? {};
         for (const name of Object.keys(globals)) {
           const value = JsonSerialisation.JTokenToRuntimeObject(globals[name]);
@@ -2066,7 +2042,7 @@ class SaveReader {
           tracker?.global(String(name));
           variables.RestoreGlobal(String(name), undefined);
         }
-        this.readCounts(beat, true);
+        this.readCounts(beat);
         for (const token of Array.isArray(beat["tables"]) ? beat["tables"] : []) {
           JsonSerialisation.RedefineLoadSessionTable(token, (table) => tracker?.table(table));
         }
@@ -2090,7 +2066,7 @@ class SaveReader {
       }
       if (j < index) {
         for (const [cell, copy] of cut) {
-          state.images?.cell(cell);
+          state.snapshots?.cell(cell);
           putCell(cell, copy);
         }
       }
@@ -2116,7 +2092,7 @@ export const writeSave = (
   gameVersion: string,
   beats: readonly BeatRecord[],
   chosen: number | undefined,
-  restore: (image: ProgramImage) => boolean,
+  restore: (snapshot: ProgramSnapshot) => boolean,
 ): string => new SaveWriter(state, gameVersion).writeBeats(beats, chosen, restore);
 
 export interface SaveLoad {
@@ -2421,7 +2397,7 @@ export const durableAddress = (
 ): string | undefined => {
   const at = root.position(chunkOfAddress(address));
   const chunk = at?.sequence.arrays.chunks[at.entry];
-  if (!at || !chunk) {
+  if (!at || !chunk || !isInstructionOffset(chunk, offsetOfAddress(address))) {
     return undefined;
   }
   const levels: [number, number][] = [];
@@ -2476,6 +2452,8 @@ export const placeDurableAddress = (
     const [block, entry] = form.l[i]!;
     if (i > 0) {
       sequence = chunk ? root.body(chunk, block) : undefined;
+    } else if (block !== sequence?.block) {
+      return undefined;
     }
     chunk = sequence?.arrays.chunks[entry];
     if (!chunk) {
@@ -2485,9 +2463,7 @@ export const placeDurableAddress = (
   if (
     !chunk ||
     fingerprintOf(chunk) !== form.p ||
-    !Number.isInteger(form.o) ||
-    form.o < 0 ||
-    form.o >= codeWords(chunk)
+    !isInstructionOffset(chunk, form.o)
   ) {
     return undefined;
   }
@@ -2504,20 +2480,24 @@ export const statementSave = (root: ProgramRoot, address: number): string | unde
   return JSON.stringify({ st, listings: forms.listings(), parts: forms.parts() });
 };
 
-export const placesStatement = (root: ProgramRoot, saved: string): boolean => {
+const statementPlacement = (root: ProgramRoot, saved: string): StatementPlacement | undefined => {
   let form: { st?: SavedStatement; listings?: SavedListing[]; parts?: SavedParts[] };
   try {
     form = JSON.parse(saved);
   } catch {
-    return false;
+    return undefined;
   }
   if (!form?.st) {
-    return false;
+    return undefined;
   }
-  return (
-    new FormPlacer(root, form.listings ?? [], form.parts ?? []).placeStatement(form.st) !==
-    undefined
-  );
+  return new FormPlacer(root, form.listings ?? [], form.parts ?? []).placeStatement(form.st)
+    ?.placed;
+};
+
+export const placeStatement = (root: ProgramRoot, saved: string): number | undefined => {
+  const placed = statementPlacement(root, saved);
+  const chunk = placed?.sequence.arrays.chunks[placed.entry];
+  return chunk ? addressOf(chunkId(chunk), 0) : undefined;
 };
 
 export const countsSave = (

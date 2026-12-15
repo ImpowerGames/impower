@@ -1,0 +1,9 @@
+function two()
+  return 1, 2
+end
+scene start
+  local a = { two() }
+  local b = { [1] = two() }
+  local c = { ["1"] = two() }
+  Counts {#a} {#b} {b[2]} {c["2"]}.
+end

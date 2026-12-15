@@ -1,0 +1,4 @@
+scene start
+  local tostring = function(v) return 'custom' end
+  Got {tostring(7)}.
+end

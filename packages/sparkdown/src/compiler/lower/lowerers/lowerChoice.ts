@@ -1,7 +1,13 @@
-import { isExplicitRuleName } from "../../utils/explicitRuleNames";
 import { CHOICE_OUTSIDE_CHOOSE_MESSAGE } from "../../utils/unsupportedConstructMessage";
 import { identifierAt } from "../utils/debugMetadata";
 import { nodeNameSet } from "../../utils/nodeNameSet";
+import {
+  type ChoiceText,
+  choiceTextMarkerKind,
+  choiceTextMarkers,
+  readChoiceText,
+} from "../../utils/readChoiceText";
+import { trimStyled, writesNothing } from "../../../display/displayStyle";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { type SyntaxNode } from "@lezer/common";
 import { ErrorType } from "../../../inkjs/compiler/Parser/ErrorType";
@@ -12,6 +18,7 @@ import {
 import { ContentList } from "../../../inkjs/compiler/Parser/ParsedHierarchy/ContentList";
 import { Divert } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Divert/Divert";
 import { Expression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/Expression";
+import { NumberExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/NumberExpression";
 import { ParsedObject } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Object";
 import { Tag } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Tag";
 import { Text } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Text";
@@ -31,11 +38,25 @@ import {
 import {
   buildDisplayCall,
   buildOrderedDisplayCall,
+  displayText,
 } from "../utils/displayCall";
+import {
+  collectDisplaySpans,
+  writeStyledRange,
+} from "../utils/displaySpans";
+import {
+  inlineGluedAlternatorFrom,
+  isInlineGluedAlternator,
+  lowerInlineGluedAlternator,
+} from "./lowerDisplay";
+import { readCueSource } from "../utils/cueSource";
 import { lowerTagContent } from "../utils/lowerTagContent";
 import { recordAlternatorSource } from "../utils/statementShape";
 import { statementSource } from "../utils/statementSource";
 import { wrapInWeave } from "../utils/wrapInWeave";
+
+const UNREADABLE_CHOICE_CONDITION_MESSAGE =
+  "This condition cannot be read here, so the choice is never offered. Close any bracket left open, or compute the condition into a variable on an earlier line and test that, as in `* if ready Text`.";
 
 function isInsideChoose(node: SyntaxNode): boolean {
   let cur: SyntaxNode | null = node.parent;
@@ -69,18 +90,24 @@ export function lowerChoice(
   const choiceOnlyContent = new ContentList();
   let innerContent = new ContentList();
 
-  const bracketed = getDescendent("ChoiceWithSuppressedText", nodeRef.node);
-  const unbracketed = getDescendent("ChoiceWithNoSuppressedText", nodeRef.node);
+  const text = readChoiceText(nodeRef.node);
+  const hasWeaveStyleInlineBrackets = text.inner !== null;
+  const appendStart = (list: ContentList): void => {
+    for (const part of text.start) {
+      appendNodeContent(part.node, ctx, list, true, part.node.from, part.to);
+    }
+  };
 
-  let hasWeaveStyleInlineBrackets = false;
-
-  if (bracketed) {
-    hasWeaveStyleInlineBrackets = true;
-    appendTextFromCapture(bracketed, "ChoiceStartText", ctx, startContent);
-    appendTextFromCapture(bracketed, "ChoiceOnlyText", ctx, choiceOnlyContent);
-    appendTextFromCapture(bracketed, "ChoiceInnerText", ctx, innerContent);
-  } else if (unbracketed) {
-    appendTextFromCapture(unbracketed, "ChoicePlainText", ctx, startContent);
+  appendStart(startContent);
+  const carry = text.inner ? getDescendent("Carry", text.inner) : undefined;
+  if (text.inner) {
+    if (text.only) appendNodeContent(text.only, ctx, choiceOnlyContent, false, text.only.from, text.only.to);
+    if (carry) {
+      appendNodeContent(text.inner, ctx, innerContent, false, text.inner.from + 1, carry.from);
+      appendNodeContent(text.inner, ctx, innerContent, false, carry.to, text.inner.to);
+    } else {
+      appendNodeContent(text.inner, ctx, innerContent, false, text.inner.from + 1, text.inner.to);
+    }
   }
 
   const divertNode = getDescendent("Divert", nodeRef.node);
@@ -114,20 +141,19 @@ export function lowerChoice(
     }
   }
 
+  const cue = getDescendent("ChoiceCue", nodeRef.node);
   const echo = chosenTextAsDisplayCall(
     startContent,
     innerContent,
     chosenTail,
     () => {
       const fresh = new ContentList();
-      if (bracketed) {
-        appendTextFromCapture(bracketed, "ChoiceStartText", ctx, fresh);
-      } else if (unbracketed) {
-        appendTextFromCapture(unbracketed, "ChoicePlainText", ctx, fresh);
-      }
+      appendStart(fresh);
       return fresh;
     },
     endsFlow,
+    Boolean(carry),
+    (cue && echoWritesWords(text) && readCueSource(cue, ctx)) || undefined,
     ctx,
   );
   if (echo) {
@@ -137,7 +163,11 @@ export function lowerChoice(
     for (const obj of chosenTail) innerContent.AddContent(obj);
   }
 
-  const choice = new Choice(startContent, choiceOnlyContent, innerContent);
+  const choice = new Choice(
+    confinedContent(startContent),
+    confinedContent(choiceOnlyContent),
+    innerContent,
+  );
   choice.startEcho = echo?.startEcho ?? null;
   if (choice.startEcho) {
     choice.startEcho.choice = choice;
@@ -151,7 +181,13 @@ export function lowerChoice(
     choice.identifier = identifier;
   }
 
-  const condition = collectChoiceCondition(nodeRef.node, ctx);
+  const unreadableOpen = getDescendent(
+    "ChoiceUnreadableConditionOpen",
+    nodeRef.node,
+  );
+  const condition = unreadableOpen
+    ? new NumberExpression(false, "bool")
+    : collectChoiceCondition(nodeRef.node, ctx);
   if (condition) {
     choice.condition = condition;
   }
@@ -172,6 +208,13 @@ export function lowerChoice(
       source: statementSource(nodeRef.node, ctx),
     });
   }
+  if (unreadableOpen) {
+    diagnostics.push({
+      message: UNREADABLE_CHOICE_CONDITION_MESSAGE,
+      severity: ErrorType.Error,
+      source: statementSource(unreadableOpen, ctx),
+    });
+  }
   const onlyHasAutoNewline =
     innerContent.content.length === 1 &&
     innerContent.content[0] instanceof Text &&
@@ -180,7 +223,7 @@ export function lowerChoice(
     startContent.content.length === 0 &&
     choiceOnlyContent.content.length === 0 &&
     (innerContent.content.length === 0 || onlyHasAutoNewline);
-  if (allContentEmpty && !divertNode) {
+  if (allContentEmpty && !divertNode && !unreadableOpen) {
     diagnostics.push({
       message:
         "Choice is completely empty. Interpreting as a default fallback choice. Add a divert arrow to remove this warning: * ->",
@@ -191,7 +234,8 @@ export function lowerChoice(
   if (
     startContent.content.length === 0 &&
     hasWeaveStyleInlineBrackets &&
-    choiceOnlyContent.content.length === 0
+    choiceOnlyContent.content.length === 0 &&
+    !unreadableOpen
   ) {
     diagnostics.push({
       message:
@@ -223,13 +267,17 @@ function chosenTextAsDisplayCall(
   tail: ParsedObject[],
   relowerStart: () => ContentList,
   endsFlow: boolean,
+  onward: boolean,
+  character: string | undefined,
   ctx: LowerContext,
 ): {
   inner: ParsedObject[];
   startEcho: ChoiceStartEcho | null;
   repeatsStartContent: boolean;
 } | null {
-  const words = inner.content.slice();
+  const words = endsInSpace(start.content)
+    ? withoutLeadingSpace(inner.content.slice())
+    : inner.content.slice();
   const hasStart = start.content.length > 0;
   if (!hasStart && words.length === 0) return null;
   const tagged = [...start.content, ...words].some(
@@ -242,21 +290,87 @@ function chosenTextAsDisplayCall(
       arrow.every(
         (obj) => obj instanceof Divert || obj instanceof TunnelOnwards,
       ));
+  const target = character ? "dialogue" : undefined;
+  const routesIfShown = Boolean(character);
   let call: ParsedObject;
   let startEcho: ChoiceStartEcho | null = null;
   if (tagged) {
     const startWords = hasStart ? relowerStart().content.slice() : [];
-    call = buildOrderedDisplayCall([...startWords, ...words], ctx, { open });
+    call = buildOrderedDisplayCall([...startWords, ...words], ctx, {
+      target,
+      character,
+      open,
+      onward,
+      routesIfShown,
+    });
   } else {
     startEcho = hasStart ? new ChoiceStartEcho() : null;
     const body = startEcho ? [startEcho, ...words] : words;
-    call = buildDisplayCall(undefined, undefined, body, null, ctx, [], {
+    call = buildDisplayCall(target, character, body, null, ctx, [], {
       open,
+      onward,
+      routesIfShown,
     });
   }
   const out: ParsedObject[] = [call];
   if (arrow.length > 0) out.push(...tail);
   return { inner: out, startEcho, repeatsStartContent: !tagged };
+}
+
+const ECHO_BLANK: ReadonlySet<string> = nodeNameSet([
+  "Space",
+  "Whitespace",
+  "OptionalWhitespace",
+  "RequiredWhitespace",
+  "ExtraWhitespace",
+  "Newline",
+]);
+
+const ECHO_SILENT: ReadonlySet<string> = nodeNameSet([
+  "AudioCommand",
+  "ImageCommand",
+  "TextCommand",
+  "Carry",
+  "Divert",
+  "Thread",
+  "SpanOpenMark",
+  "SpanCloseMark",
+]);
+
+function echoWritesWords(text: ChoiceText): boolean {
+  const writes = (node: SyntaxNode, from: number, to: number): boolean => {
+    if (node.from === node.to || node.to <= from || node.from >= to) return false;
+    if (ECHO_SILENT.has(node.name)) return false;
+    const marker = choiceTextMarkerKind(node);
+    if (marker === "tag" || marker === "comment") return false;
+    if (marker === "expr" || isInlineGluedAlternator(node)) return true;
+    if (!node.firstChild) return !ECHO_BLANK.has(node.name);
+    for (let child: SyntaxNode | null = node.firstChild; child; child = child.nextSibling) {
+      if (writes(child, from, to)) return true;
+    }
+    return false;
+  };
+  return (
+    text.start.some((part) => writes(part.node, part.node.from, part.to)) ||
+    (text.inner !== null && writes(text.inner, text.inner.from + 1, text.inner.to))
+  );
+}
+
+const isSpace = (c: string) => c === " " || c === "\t";
+
+function endsInSpace(objects: readonly ParsedObject[]): boolean {
+  const last = objects.at(-1);
+  return last instanceof Text && isSpace(last.text.at(-1) ?? "");
+}
+
+function withoutLeadingSpace(words: ParsedObject[]): ParsedObject[] {
+  const first = words[0];
+  if (!(first instanceof Text)) return words;
+  let i = 0;
+  while (i < first.text.length && isSpace(first.text[i]!)) i += 1;
+  if (i === 0) return words;
+  const rest = first.text.slice(i);
+  return rest ? [new Text(rest), ...words.slice(1)] : words.slice(1);
 }
 
 function collectChoiceCondition(
@@ -269,86 +383,72 @@ function collectChoiceCondition(
 }
 
 
-function appendTextFromCapture(
-  parent: SyntaxNode,
-  captureName: string,
-  ctx: LowerContext,
-  list: ContentList,
-): boolean {
-  let appended = false;
-  const stack: SyntaxNode[] = [parent];
-  const matches: SyntaxNode[] = [];
-  while (stack.length > 0) {
-    const node = stack.pop()!;
-    let child = node.firstChild;
-    while (child) {
-      if (child.name === captureName) {
-        matches.push(child);
-      } else {
-        stack.push(child);
-      }
-      child = child.nextSibling;
-    }
-  }
-  matches.sort((a, b) => a.from - b.from);
-  for (const node of matches) {
-    if (appendNodeContent(node, ctx, list)) appended = true;
-  }
-  return appended;
+function isChoiceTextOpaque(node: SyntaxNode): boolean {
+  return choiceTextMarkerKind(node) !== null || isInlineGluedAlternator(node);
 }
 
 function appendNodeContent(
   captureNode: SyntaxNode,
   ctx: LowerContext,
   list: ContentList,
+  trimStart = false,
+  from = captureNode.from,
+  to = captureNode.to,
 ): boolean {
-  type Marker =
-    | { kind: "tag"; node: SyntaxNode }
-    | { kind: "expr"; node: SyntaxNode };
-  const markers: Marker[] = [];
-  const walk = (node: SyntaxNode): void => {
-    if (isExplicitRuleName(node.name, "Tag")) {
-      markers.push({ kind: "tag", node });
+  const spans = collectDisplaySpans(captureNode, from, to, ctx, isChoiceTextOpaque, true);
+  const spanCursor = { code: 0, mark: 0 };
+  const alternators: SyntaxNode[] = [];
+  const findAlternators = (node: SyntaxNode): void => {
+    if (choiceTextMarkerKind(node)) return;
+    if (isInlineGluedAlternator(node)) {
+      alternators.push(node);
       return;
     }
-    if (
-      isExplicitRuleName(node.name, "LuauInterpolatedStringExpression") ||
-      isExplicitRuleName(node.name, "LuauFunctionCallShorthand")
-    ) {
-      markers.push({ kind: "expr", node });
-      return;
-    }
-    let child = node.firstChild;
-    while (child) {
-      walk(child);
-      child = child.nextSibling;
+    for (let child = node.firstChild; child; child = child.nextSibling) {
+      findAlternators(child);
     }
   };
-  walk(captureNode);
-  markers.sort((a, b) => a.node.from - b.node.from);
+  findAlternators(captureNode);
+  const inRange = [
+    ...choiceTextMarkers(captureNode, to).map((m) => ({ ...m, from: m.node.from })),
+    ...alternators
+      .filter((node) => node.from < to)
+      .map((node) => ({ kind: "alt" as const, node, from: inlineGluedAlternatorFrom(node) })),
+  ].sort((a, b) => a.from - b.from);
 
   let appended = false;
-  let cursor = captureNode.from;
-  const flushText = (to: number): void => {
-    if (to > cursor) {
-      const text = ctx.read(cursor, to);
-      if (text.length > 0) {
-        list.AddContent(new Text(text));
+  let cursor = from;
+  let buffer = "";
+  const flushBuffer = (): void => {
+    const leading = trimStart && list.content.length === 0;
+    const text = leading ? trimStyled(buffer, { end: false }) : buffer;
+    buffer = "";
+    if (text.length > 0) {
+      list.AddContent(new Text(text));
+      if (!writesNothing(text)) appended = true;
+    }
+  };
+  const flushText = (until: number): void => {
+    buffer += writeStyledRange(spans, cursor, until, ctx, spanCursor);
+    cursor = Math.max(cursor, until);
+  };
+  for (const m of inRange) {
+    if (m.from < cursor) continue;
+    flushText(m.from);
+    flushBuffer();
+    if (m.kind === "alt") {
+      for (const obj of lowerInlineGluedAlternator(m.node, ctx)) {
+        list.AddContent(obj);
         appended = true;
       }
-    }
-    cursor = to;
-  };
-  for (const m of markers) {
-    flushText(m.node.from);
-    if (m.kind === "expr") {
+    } else if (m.kind === "expr") {
       const expr = lowerExpressionFromContainer(m.node, ctx, "expression");
       if (expr) {
         expr.outputWhenComplete = true;
         list.AddContent(expr);
         appended = true;
       }
-    } else {
+    } else if (m.kind === "tag") {
       const tagContent = getDescendent(["TagContent", "SparkdownExplicitTagContent"], m.node);
       list.AddContent(new Tag(true, true));
       if (tagContent) {
@@ -360,8 +460,19 @@ function appendNodeContent(
     }
     cursor = m.node.to;
   }
-  flushText(captureNode.to);
+  flushText(to);
+  flushBuffer();
   return appended;
+}
+
+function confinedContent(list: ContentList): ContentList {
+  const out: ParsedObject[] = [];
+  let inTag = false;
+  for (const obj of list.content) {
+    if (obj instanceof Tag) inTag = obj.isStart;
+    out.push(...(inTag || obj instanceof Tag ? [obj] : displayText([obj])));
+  }
+  return new ContentList(out);
 }
 
 function appendTagContent(

@@ -25,7 +25,9 @@ import type { VariableAssignment } from "../inkjs/compiler/Parser/ParsedHierarch
 import { Wrap } from "../inkjs/compiler/Parser/ParsedHierarchy/Wrap";
 import { displayTableFlag } from "./displayCallFlags";
 import { hash64 } from "./hash64";
+import { shorthandText, writesNothing } from "../display/displayStyle";
 import { heldObjectsOf } from "./programFlows";
+import { closureLayoutWords } from "./writtenOffsets";
 import type {
   EmittedObject,
   ProgramEmitter,
@@ -36,6 +38,8 @@ import { FACT_KIND } from "./ProgramFacts";
 import {
   AUX_MAX,
   CALL_METHOD,
+  CALL_RECEIVER_LAST,
+  CALL_STYLED,
   CHOICE_CONDITION,
   CHOICE_DECISION,
   CHOICE_INVISIBLE_DEFAULT,
@@ -45,20 +49,27 @@ import {
   ConstValue,
   DONE_HOLD,
   JUMP_DECISION,
+  JUMP_LUAU,
+  KEEP_DECISION,
   LEAVE_CONTINUE,
+  LINE_START_CONTINUES,
+  NUM_FLOAT,
   Op,
   OP_NAMES,
   SET_DECLARE,
   SET_GLOBAL,
   SET_VARARGS,
   SET_ROOT_SLOTTED,
+  TABLE_SPREAD,
   auxOf,
   encodeWord0,
   flagsOf,
   opOf,
+  operandInLayout,
 } from "./ProgramInstructions";
 import {
   anonymousSymbol,
+  internBytes,
   internNumber,
   internString,
   internSymbol,
@@ -177,6 +188,9 @@ export class BinaryProgramWriter implements ProgramEmitter {
   protected _resolutions: string[] = [];
   protected _references = new Map<number, Map<string, string>>();
   protected _layout: string[] = [];
+  protected _openMarks: string[] = [];
+  protected _unwritten: number[] = [];
+  protected _closures: { at: number; words: number }[] = [];
   protected _firstLine = 0;
 
   protected _source = "";
@@ -195,6 +209,7 @@ export class BinaryProgramWriter implements ProgramEmitter {
   protected _choices: number[] = [];
   protected _choose: ChooseState | null = null;
   protected _inlineLoops: InlineLoop[] = [];
+  protected _decisionTests = 0;
 
   constructor(
     public readonly table: ProgramTable,
@@ -277,6 +292,9 @@ export class BinaryProgramWriter implements ProgramEmitter {
     this._resolutions = [];
     this._references = new Map();
     this._layout = [];
+    this._openMarks = [];
+    this._unwritten = [];
+    this._closures = [];
     this._firstLine = input.firstLine;
     this._sourceLines = undefined;
     this._source = input.source;
@@ -294,6 +312,7 @@ export class BinaryProgramWriter implements ProgramEmitter {
     this._choices = [];
     this._choose = null;
     this._inlineLoops = [];
+    this._decisionTests = 0;
     this.row(input.range);
   }
 
@@ -333,11 +352,39 @@ export class BinaryProgramWriter implements ProgramEmitter {
     if (aux < 0 || aux > AUX_MAX || arg !== (arg | 0)) {
       this.unsupported(`an operand of ${OP_NAMES[op] ?? op}`);
     }
+    const at = this._code.length;
     this._code.push(encodeWord0(op, flags, aux), arg);
-    if (op === Op.CallValue) {
+    if (op === Op.Text || op === Op.Str) {
+      const text = this.table.strings[arg] ?? "";
+      const written = shorthandText(text, this._openMarks, this._source.length);
+      if (op === Op.Text && writesNothing(text)) {
+        this._unwritten.push(at);
+      } else {
+        this._layout.push(`${op}:${flags}:${aux}:${JSON.stringify(written)}`);
+      }
+    } else if (op === Op.LineStart && flags & LINE_START_CONTINUES) {
+      this._unwritten.push(at);
+    } else if (op === Op.MakeTable) {
+      this._layout.push(`${op}:${flags & ~TABLE_SPREAD}:${aux}:${arg}`);
+    } else if (op === Op.MakeClosure) {
+      this.closureLayout(arg, aux);
+      this._closures.push({ at, words: closureLayoutWords(arg) - 2 });
+    } else if (op === Op.CallValue) {
       this._layout.push(`${op}:${flags & ~CALL_METHOD}:${aux}:0`);
+    } else if (op === Op.CallStd) {
+      this._layout.push(
+        `${op}:${flags & ~CALL_STYLED}:${aux}:${this.describeArg(op, arg)}`,
+      );
     } else {
-      this._layout.push(`${op}:${flags}:${aux}:${this.describeArg(op, arg)}`);
+      const layoutFlags =
+        op === Op.JumpIfKeep
+          ? flags & ~KEEP_DECISION
+          : op === Op.JumpIfFalse && flags & JUMP_LUAU
+            ? flags & ~JUMP_DECISION
+            : flags;
+      this._layout.push(
+        `${op}:${layoutFlags}:${aux}:${this.describeArg(op, operandInLayout(op, arg))}`,
+      );
     }
     if (op === Op.BeginScope) {
       this._scopes += 1;
@@ -346,20 +393,59 @@ export class BinaryProgramWriter implements ProgramEmitter {
     }
   }
 
-  emitObject(obj: EmittedObject, lineStart = false): void {
+  tableKey(key: number): void {
+    const at = this._layout.length;
+    if (key === (key | 0) && !Object.is(key, -0)) {
+      this.emit(Op.Int, key);
+    } else {
+      this.emit(Op.Num, this.number(key), 0, Number.isInteger(key) ? 0 : NUM_FLOAT);
+    }
+    this._layout[at] = this.stringLayout(String(key));
+  }
+
+  protected stringLayout(text: string): string {
+    return `${Op.Str}:0:0:${JSON.stringify(shorthandText(text, this._openMarks, this._source.length))}`;
+  }
+
+  protected closureLayout(captures: number, arity: number): void {
+    const pointers = this._layout.splice(this._layout.length - captures, captures);
+    const fn = this._layout.pop()!;
+    this._layout.push(this.stringLayout("__closure_fn"), fn, this.stringLayout("__closure_upvals"));
+    pointers.forEach((pointer, i) => {
+      this._layout.push(this.stringLayout(String(i)), pointer);
+    });
+    this._layout.push(
+      `${Op.MakeTable}:0:0:${captures}`,
+      this.stringLayout("__closure_user_arity"),
+      `${Op.Int}:0:0:${arity}`,
+      `${Op.MakeTable}:0:0:3`,
+    );
+  }
+
+  emitObject(obj: EmittedObject, lineStart?: number): void {
     const own = obj.ownDebugMetadata as DebugMetadata | null;
     if (own) {
       this._ranges.push(own);
       this.row(own);
     }
-    if (lineStart) {
-      this.emit(Op.LineStart);
+    if (lineStart !== undefined) {
+      this.emit(Op.LineStart, 0, 0, lineStart);
     }
     obj.EmitProgram(this);
     if (own) {
       this._ranges.pop();
       this.row(this._ranges[this._ranges.length - 1] ?? null);
     }
+  }
+
+  get inDecisionTest(): boolean {
+    return this._decisionTests > 0;
+  }
+
+  emitDecisionTest(obj: EmittedObject): void {
+    this._decisionTests += 1;
+    this.emitObject(obj);
+    this._decisionTests -= 1;
   }
 
   jump(op: number, flags = 0, aux = 0): ProgramLabel {
@@ -401,6 +487,10 @@ export class BinaryProgramWriter implements ProgramEmitter {
 
   string(text: string): number {
     return internString(this.table, text);
+  }
+
+  bytes(value: Uint8Array): number {
+    return internBytes(this.table, value);
   }
 
   number(value: number): number {
@@ -602,6 +692,7 @@ export class BinaryProgramWriter implements ProgramEmitter {
   }
 
   emitObjects(objects: readonly ParsedObject[]): void {
+    let afterClick = false;
     for (let i = 0; i < objects.length; i += 1) {
       const obj = objects[i]!;
       if (obj instanceof Choice) {
@@ -624,6 +715,7 @@ export class BinaryProgramWriter implements ProgramEmitter {
         }
         this.emitObjects(this.emitChoicePoint(obj, objects.slice(i + 1, end)));
         i = end - 1;
+        afterClick = false;
         continue;
       }
       const loop = loopOf.get(obj);
@@ -634,6 +726,7 @@ export class BinaryProgramWriter implements ProgramEmitter {
         );
         this.emitLoop(loop);
         i += loop.objects.length - 1;
+        afterClick = false;
         continue;
       }
       const body = bodyOfBlock.get(obj);
@@ -651,14 +744,25 @@ export class BinaryProgramWriter implements ProgramEmitter {
           this.enterBlock(body);
         }
         i += objectsOfBody.length;
+        afterClick = false;
+        continue;
+      }
+      if (!(obj instanceof FunctionCall && obj.name === "display")) {
+        const at = this._code.length;
+        this.emitObject(obj);
+        afterClick &&= this._code.length === at;
         continue;
       }
       this.emitObject(
         obj,
-        obj instanceof FunctionCall &&
-          obj.name === "display" &&
-          !displayTableFlag(obj.args, "continues"),
+        !displayTableFlag(obj.args, "continues")
+          ? 0
+          : afterClick
+            ? LINE_START_CONTINUES
+            : undefined,
       );
+      afterClick =
+        displayTableFlag(obj.args, "pause") || displayTableFlag(obj.args, "onward");
     }
   }
 
@@ -702,7 +806,7 @@ export class BinaryProgramWriter implements ProgramEmitter {
     this._choose = presentation;
     this.emitObjects(content.slice(0, -1));
     this._choose = null;
-    this.emit(Op.Done, 0, 0, DONE_HOLD);
+    this.emit(Op.Done, gather.endLinesAfterBody, 0, DONE_HOLD);
     this.jumpBack(Op.Jump, end);
     const depth = this._scopes;
     const depthAt = (join: ProgramLabel | null) =>
@@ -827,7 +931,7 @@ export class BinaryProgramWriter implements ProgramEmitter {
         flags |= CHOICE_ONLY;
       }
       if (choice.condition) {
-        this.emitObject(choice.condition);
+        this.emitDecisionTest(choice.condition);
         flags |= CHOICE_CONDITION | CHOICE_DECISION;
       }
       if (choice.onceOnly) {
@@ -1176,7 +1280,7 @@ export class BinaryProgramWriter implements ProgramEmitter {
         !test.matchingEquality,
       "a loop's test",
     );
-    this.emitObject(test.ownExpression!);
+    this.emitDecisionTest(test.ownExpression!);
     const exit = this.jump(Op.JumpIfFalse, JUMP_DECISION);
     if (!test.isInline) {
       this.emit(Op.Newline);
@@ -1254,6 +1358,16 @@ export class BinaryProgramWriter implements ProgramEmitter {
       }
     }
     rows.push(offset, anchor, firstLine, startColumn, lastLine, endColumn);
+  }
+
+  protected writtenOffset(offset: number): number {
+    let written = offset - 2 * this._unwritten.filter((at) => at < offset).length;
+    for (const { at, words } of this._closures) {
+      if (at < offset) {
+        written += words;
+      }
+    }
+    return written;
   }
 
   protected describeArg(op: number, arg: number): string {
@@ -1349,7 +1463,7 @@ export class BinaryProgramWriter implements ProgramEmitter {
         ...this._layout,
         ...exports.flatMap((word, i) =>
           i % EXPORT_ROW_WORDS === 0
-            ? [`export:${this.describeSymbol(word)}:${exports[i + 1]}`]
+            ? [`export:${this.describeSymbol(word)}:${this.writtenOffset(exports[i + 1]!)}`]
             : [],
         ),
       ].join("\n"),
@@ -1501,8 +1615,11 @@ export const describeInstruction = (
       return `${name} ${symbol(arg)}/${aux}${flagText}`;
     case Op.Num:
       return `${name} ${numberText(table.numbers[arg]!)}${flags ? " float" : ""}`;
-    case Op.Int:
     case Op.MakeTable:
+      return `${name} ${arg}${flags & TABLE_SPREAD ? " spread" : ""}`;
+    case Op.MakeClosure:
+      return `${name} ${arg}/${aux}`;
+    case Op.Int:
     case Op.Pack:
     case Op.Unpack:
     case Op.EnterBlock:
@@ -1517,7 +1634,7 @@ export const describeInstruction = (
       return flags & DONE_HOLD ? `${name} hold` : name;
     case Op.CallValue:
       return flags & CALL_METHOD
-        ? `${name} ${aux} method ${JSON.stringify(table.strings[arg])}`
+        ? `${name} ${aux} method ${JSON.stringify(table.strings[arg])}${flags & CALL_RECEIVER_LAST ? " receiver-last" : ""}`
         : `${name} ${aux}`;
     case Op.Leave:
       return flags & LEAVE_CONTINUE ? `${name} continue` : name;

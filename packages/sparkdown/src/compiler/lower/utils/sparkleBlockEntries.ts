@@ -4,7 +4,6 @@ import { nodeNameSet } from "../../utils/nodeNameSet";
 
 const ENTRY_NAMES = nodeNameSet([
   "LuauSparkleElement",
-  "LuauStructBlockProperty",
   "LuauSparkleBlockIf",
   "LuauSparkleBlockFor",
   "LuauSparkleBlockMatch",
@@ -49,6 +48,7 @@ export interface SparkleElementParts {
 const ELEMENT_NAMES = nodeNameSet([
   "BuiltinComponentName",
   "LuauSparkleElementName",
+  "LuauSparkleEntryElementName",
 ]);
 
 export function sparkleElementParts(element: SyntaxNode): SparkleElementParts {

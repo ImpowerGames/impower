@@ -1,0 +1,7 @@
+store t = {}
+scene start
+  & t.c = {
+    3,
+  }
+  Value {t.c[1]}.
+end

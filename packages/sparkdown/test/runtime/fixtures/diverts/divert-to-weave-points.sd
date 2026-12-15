@@ -1,0 +1,17 @@
+scene start
+  -> knot.stitch.gather
+end
+
+scene knot
+  branch stitch
+    - hello
+    choose
+      + (choice) test
+        choice content
+    end
+    label gather
+    gather
+    chain | -> knot.stitch.choice | second time round end
+    fin
+  end
+end

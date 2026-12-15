@@ -1,0 +1,8 @@
+{
+  "area": "multiline-assignment-1306",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/compiler/MultilineAssignment1306.test.ts",
+    "test": "next-line values > calls all eight next-line values in order exactly once (LF)"
+  }
+}

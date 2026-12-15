@@ -3,6 +3,7 @@ import { playRefusalOf } from "@impower/sparkdown/src/compiler/utils/startScene"
 import { getSharedAssetCache } from "./main/assets/sharedAssetCache";
 import { compiledElsewhere } from "./utils/compiledElsewhere";
 import { DisplayPreviewMessage } from "./main/workers/messages/DisplayPreviewMessage";
+import { SetPreviewAudioMessage } from "./main/workers/messages/SetPreviewAudioMessage";
 import type {
   WorkerDisplayWorkspace,
   WorkerHang,
@@ -14,6 +15,25 @@ import {
 } from "@impower/spark-editor-protocol/src/protocols/MessageProtocol";
 import { ConnectedPreviewMessage } from "@impower/spark-editor-protocol/src/protocols/preview/ConnectedPreviewMessage";
 import { DidSelectTextDocumentMessage } from "@impower/spark-editor-protocol/src/protocols/textDocument/DidSelectTextDocumentMessage";
+import { DidChangeTextDocumentMessage } from "@impower/spark-editor-protocol/src/protocols/textDocument/DidChangeTextDocumentMessage";
+import {
+  ChangePreviewAudioPreference,
+  ApplyDefinitionEdit,
+  AuditionDefinition,
+  ConfigureDefinitionPreview,
+  ShowingDefinitionInspector,
+  DraftDefinitionField,
+  EditDefinitionInPreview,
+  type DefinitionPreviewPoint,
+} from "@impower/spark-editor-protocol/src/protocols/preview/DefinitionPreviewMessages";
+import { caretAfter } from "./inspector/DefinitionPreviewController";
+import type { DefinitionInspector, DefinitionPanelProps } from "./inspector/DefinitionInspector";
+import { DefinitionInspectorSet } from "./inspector/DefinitionInspectorSet";
+import { definitionInspectorRegistrations, type AnyDefinitionInspectorRegistration } from "./inspector/inspectorRegistry";
+import { builtinInspectors } from "./builtinInspectors";
+import type { DefinitionPreparation, DefinitionSettleEdit, DefinitionSettlement } from "./inspector/resolveDefinitionAt";
+import type { DefinitionLookupResult, DefinitionTarget } from "@impower/sparkdown/src/compiler/classes/messages/InspectDefinitionMessage";
+import type { ComponentType } from "preact";
 import { GameStateMessage, DidChangeGameStateMessage, type CompletionPreviewStatus, type GameState } from "@impower/spark-editor-protocol/src/protocols/preview/GameStateMessage";
 import {
   PreviewCompletionMessage,
@@ -27,9 +47,11 @@ import { EnterGameFullscreenModeMessage } from "@impower/spark-engine/src/game/c
 import { ExitGameFullscreenModeMessage } from "@impower/spark-engine/src/game/core/classes/messages/ExitGameFullscreenModeMessage";
 import { GameAutoAdvancedToContinueMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameAutoAdvancedToContinueMessage";
 import { GameAwaitingInteractionMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameAwaitingInteractionMessage";
+import { GameShownBeatMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameShownBeatMessage";
 import { GameChosePathToContinueMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameChosePathToContinueMessage";
 import { GameClickedToContinueMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameClickedToContinueMessage";
 import { GameEncounteredRuntimeErrorMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameEncounteredRuntimeError";
+import { GameToggledConsoleMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameToggledConsoleMessage";
 import { RuntimeDiagnosticsMessage } from "@impower/spark-editor-protocol/src/protocols/workspace/RuntimeDiagnosticsMessage";
 import type { SimulationError } from "@impower/sparkdown/src/compiler/types/SimulationError";
 import { RuntimeDiagnosticsRun } from "./utils/RuntimeDiagnosticsRun";
@@ -43,9 +65,13 @@ import { GameExitedThreadMessage } from "@impower/spark-engine/src/game/core/cla
 import { GameFinishedMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameFinishedMessage";
 import { GameEndedMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameEndedMessage";
 import { GameHitBreakpointMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameHitBreakpointMessage";
+import { GamePlayedBeatMessage } from "@impower/spark-engine/src/game/core/classes/messages/GamePlayedBeatMessage";
 import { GamePreviewedMessage } from "@impower/spark-engine/src/game/core/classes/messages/GamePreviewedMessage";
-import { GameReloadedMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameReloadedMessage";
-import { GameResizedMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameResizedMessage";
+import {
+  GameResizedMessage,
+  type GameResizedParams,
+} from "@impower/spark-engine/src/game/core/classes/messages/GameResizedMessage";
+import { GameRolledMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameRolledMessage";
 import { GameStartedMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameStartedMessage";
 import { GameStartedThreadMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameStartedThreadMessage";
 import { GameSteppedMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameSteppedMessage";
@@ -57,14 +83,41 @@ import { GetGameStackTraceMessage } from "@impower/spark-engine/src/game/core/cl
 import { GetGameThreadsMessage } from "@impower/spark-engine/src/game/core/classes/messages/GetGameThreadsMessage";
 import { GetGameVariablesMessage } from "@impower/spark-engine/src/game/core/classes/messages/GetGameVariablesMessage";
 import { PauseGameMessage } from "@impower/spark-engine/src/game/core/classes/messages/PauseGameMessage";
-import { ResizeGameMessage } from "@impower/spark-engine/src/game/core/classes/messages/ResizeGameMessage";
+import {
+  ResizeGameMessage,
+  type GameAspectRatio,
+  type GameFit,
+} from "@impower/spark-engine/src/game/core/classes/messages/ResizeGameMessage";
+import { PlayBeatMessage } from "@impower/spark-editor-protocol/src/protocols/preview/PlayBeatMessage";
+import { SetAutoPlayBeatsMessage } from "@impower/spark-editor-protocol/src/protocols/preview/SetAutoPlayBeatsMessage";
+import { SetPlayAudioMessage } from "@impower/spark-editor-protocol/src/protocols/preview/SetPlayAudioMessage";
+import { SkipBeatMessage } from "@impower/spark-editor-protocol/src/protocols/preview/SkipBeatMessage";
+import {
+  clearPlayerBarExecution,
+  COMMON_ASPECT_RATIOS,
+  initialPlayerBarState,
+  matchAspectRatio,
+  playerStatuses,
+  reducePlayerBar,
+  relativeScriptPath,
+  sameStatuses,
+  type PlayerBarState,
+} from "./components/PlayerBar/playerBarState";
 import { SetAnimatePortraitsMessage } from "@impower/spark-engine/src/game/core/classes/messages/SetAnimatePortraitsMessage";
+import { SetSimulatedColorSchemeMessage } from "@impower/spark-engine/src/game/core/classes/messages/SetSimulatedColorSchemeMessage";
+import { ColorSchemeHost } from "./app/ColorSchemeHost";
+import {
+  SetStartingDisplayModeMessage,
+  type StartingDisplayMode,
+} from "@impower/spark-engine/src/game/core/classes/messages/SetStartingDisplayModeMessage";
 import { RestartGameMessage } from "@impower/spark-engine/src/game/core/classes/messages/RestartGameMessage";
 import { SetGameBreakpointsMessage } from "@impower/spark-engine/src/game/core/classes/messages/SetGameBreakpointsMessage";
 import { SetGameDataBreakpointsMessage } from "@impower/spark-engine/src/game/core/classes/messages/SetGameDataBreakpointsMessage";
+import { SetGameVariableMessage } from "@impower/spark-engine/src/game/core/classes/messages/SetGameVariableMessage";
 import { SetGameFunctionBreakpointsMessage } from "@impower/spark-engine/src/game/core/classes/messages/SetGameFunctionBreakpointsMessage";
+import { RollBackGameMessage } from "@impower/spark-engine/src/game/core/classes/messages/RollBackGameMessage";
+import { RollForwardGameMessage } from "@impower/spark-engine/src/game/core/classes/messages/RollForwardGameMessage";
 import { StartGameMessage } from "@impower/spark-engine/src/game/core/classes/messages/StartGameMessage";
-import { StepGameClockMessage } from "@impower/spark-engine/src/game/core/classes/messages/StepGameClockMessage";
 import { StepGameMessage } from "@impower/spark-engine/src/game/core/classes/messages/StepGameMessage";
 import { StopGameMessage } from "@impower/spark-engine/src/game/core/classes/messages/StopGameMessage";
 import { UnpauseGameMessage } from "@impower/spark-engine/src/game/core/classes/messages/UnpauseGameMessage";
@@ -75,18 +128,21 @@ import { CompiledProgramMessage } from "@impower/sparkdown/src/compiler/classes/
 import { RemovedCompilerFileMessage } from "@impower/sparkdown/src/compiler/classes/messages/RemovedCompilerFileMessage";
 import { SelectedCompilerDocumentMessage } from "@impower/sparkdown/src/compiler/classes/messages/SelectedCompilerDocumentMessage";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
+import type { MorphArtifact, MorphRef } from "@impower/sparkdown/src/morph/types";
 import {
   CompilerRestartedError,
   SparkdownWorkspace,
 } from "@impower/sparkdown/src/workspace/classes/SparkdownWorkspace";
 import { Application, type GameEndpoint } from "./app/Application";
 import { MorphPlayback } from "./app/morph/MorphPlayback";
+import { markPlayStarted } from "./app/utils/AudioStartMarks";
 import type { WorkerGameLink } from "./main/workers/WorkerGameLink";
 import type { MessageProtocolRequestType } from "@impower/jsonrpc/src/common/classes/MessageProtocolRequestType";
 import { toResponseError } from "@impower/jsonrpc/src/common/utils/toResponseError";
 import type { Message } from "@impower/jsonrpc/src/common/types/Message";
 import { ConnectPlayMessage } from "./main/workers/messages/ConnectPlayMessage";
-import { PlayMessage } from "./main/workers/messages/PlayMessage";
+import { NO_BEAT_REFUSAL, PlayMessage } from "./main/workers/messages/PlayMessage";
+import { startRefusalAt } from "./main/utils/startRefusal";
 import { StartPlayMessage } from "./main/workers/messages/StartPlayMessage";
 import { StopPlayMessage } from "./main/workers/messages/StopPlayMessage";
 import { LastRunMessage } from "./main/workers/messages/LastRunMessage";
@@ -97,6 +153,11 @@ import { programIdentity, type IdentifiableProgram } from "./utils/programIdenti
 import { workerHangMessage } from "./utils/workerHangMessage";
 import { profile } from "./utils/profile";
 import { renderRouteViews } from "./route/renderRouteViews";
+import {
+  DidChangeRouteViewMessage,
+  RouteViewActionMessage,
+  type HostedValuesEvent,
+} from "./route/routeViewMessages";
 import {
   changedPins,
   LAST_RUN_CHANGED,
@@ -146,17 +207,16 @@ import {
 import type { StartingValuesEvents } from "./route/StartingValuesViews";
 import { SavesController } from "./saves/SavesController";
 import { renderSavesViews } from "./saves/renderSavesViews";
-
-const COMMON_ASPECT_RATIOS = [
-  [16, 9],
-  [9, 16],
-  [4, 3],
-  [3, 4],
-  [21, 9],
-  [1, 1],
-] as const;
+import { draftKeyOf, rowMenuTakesPress, savesEscape } from "./saves/savesView";
+import {
+  DidChangeSavesViewMessage,
+  runSavesAction,
+  SavesViewActionMessage,
+} from "./saves/savesViewMessages";
 
 const MIN_HEIGHT = 100;
+
+const RATIO_REFERENCE_HEIGHT = 720;
 
 const profileMessageHandling =
   (handler: (message: any) => any) => async (message: { method: string }) => {
@@ -181,6 +241,10 @@ export interface ShownCompletion {
   program: SparkProgram;
 }
 
+const COMPLETION_PREPARING_STATUS_DELAY = 150;
+
+const AUTO_PLAY_SETTLE_MS = 200;
+
 export const completionKey = (
   params: Pick<
     PreviewCompletionParams,
@@ -195,8 +259,6 @@ export const completionKey = (
     filesRevision,
     params.contentChanges,
   ]);
-
-const COMPLETION_PREPARING_STATUS_DELAY = 150;
 
 const PROGRAM_AFTER_RESTART_WAIT_MS = 60_000;
 
@@ -224,27 +286,6 @@ const reportUnlessRestarted = (e: unknown) => {
   }
 };
 
-const endingStatusText = (ending: GameEnding): string =>
-  ending.kind === "fin"
-    ? "End of story"
-    : ending.kind === "error"
-      ? "Stopped by an error"
-      : "Story ran out";
-
-const endingStatusHover = (ending: GameEnding): string => {
-  if (ending.kind === "error") {
-    const at = ending.error?.location ?? ending.location;
-    const message = ending.error?.message ?? "";
-    return at ? `${message} (line ${at.range.start.line + 1})` : message;
-  }
-  if (ending.kind === "out") {
-    const after = ending.location
-      ? `Nothing runs after line ${ending.location.range.start.line + 1}.`
-      : "Nothing runs after this.";
-    return `${after} End the story with fin to show the ending screen.`;
-  }
-  return "";
-};
 
 interface PlayOutcome {
   started: boolean;
@@ -258,12 +299,38 @@ interface WorkerPlay {
   state: "starting" | "running";
   run?: number;
   sink?: (message: Message) => void;
-  stepped: number;
   startSent?: boolean;
   startFrom?: { file: string; line: number };
   ended?: GameEnding;
   exitClaimed?: boolean;
   save?: string;
+}
+
+interface InstalledPreviewBeat extends DefinitionPreviewPoint {
+  app: Application;
+  program: SparkProgram;
+  confirmed: boolean;
+}
+
+export interface InspectorPreview {
+  type: string;
+  state: unknown;
+  inspector: DefinitionInspector;
+  Panel: ComponentType<DefinitionPanelProps<never, DefinitionInspector>>;
+}
+
+type PreviewOutputIntent =
+  | { kind: "beat"; destination?: DefinitionPreviewPoint; carry?: InstalledPreviewBeat }
+  | { kind: "inspector"; type: string; point: DefinitionPreviewPoint }
+  | { kind: "hidden" };
+
+export interface PlayerBarView {
+  routeShown: boolean;
+  snapping: boolean;
+  starting: boolean;
+  runRefusal?: string;
+  workspace?: string;
+  previewAudio?: { beat: boolean; inspector: boolean };
 }
 
 export interface GamePlayerRefs {
@@ -272,22 +339,7 @@ export interface GamePlayerRefs {
   gameView: HTMLElement;
   gameUI: HTMLElement;
   game: HTMLElement;
-  playButton: HTMLElement | null;
   toolbar: HTMLElement | null;
-  leftItems: HTMLElement | null;
-  locationItems: HTMLElement | null;
-  launchStateIcon: HTMLElement | null;
-  launchInfo: HTMLElement | null;
-  launchLabel: HTMLElement | null;
-  executionInfo: HTMLElement | null;
-  connectionLabel: HTMLElement | null;
-  executedLabel: HTMLElement | null;
-  sizeLabel: HTMLElement | null;
-  aspectRatioLabel: HTMLElement | null;
-  resetButton: HTMLElement | null;
-  fullscreenButton: HTMLElement | null;
-  completionStatus?: HTMLElement | null;
-  endingStatus?: HTMLElement | null;
   routeButton?: HTMLElement | null;
   routeList?: HTMLElement | null;
   savesButton?: HTMLElement | null;
@@ -317,6 +369,10 @@ export class GamePlayerController {
   private _mounted = false;
   private _disposed = false;
   private _previewPosition: GameState["position"] = null;
+
+  private _displayedBeatDescription: GameState["shownBeatDescription"] = null;
+
+  private _shownBeatFinished = false;
   private _selectionVersion = 0;
   private _launchState: GameState["launchState"] = null;
   protected _routeState: RouteViewState = {
@@ -380,12 +436,29 @@ export class GamePlayerController {
     position?: string,
   ) {
     const run = new RuntimeDiagnosticsRun(program, owner);
+    const previous = this._runtimeRun;
+    if (previous && previous.program === program) {
+      run.keepChangeBakes(previous);
+    }
     for (const error of errors) {
       run.add(error);
     }
     this._runtimeRun = run;
     this._runtimeRunPosition = position;
+    const morphs = this.morphs;
+    if (morphs) {
+      morphs.reportChangeBake = (ref, artifact) => this.recordChangeBake(run, ref, artifact);
+    }
     this.reportRuntimeDiagnostics();
+  }
+
+  protected recordChangeBake(run: RuntimeDiagnosticsRun, ref: MorphRef, artifact: MorphArtifact) {
+    if (this._runtimeRun !== run || this.displayingSpeculative) {
+      return;
+    }
+    if (run.addChangeBake(ref, artifact)) {
+      this.reportRuntimeDiagnostics();
+    }
   }
 
   protected beginPreviewRuntimeRun(
@@ -430,7 +503,8 @@ export class GamePlayerController {
   _completionPending: CompletionEvaluation | null = null;
   _completionShown: ShownCompletion | null = null;
   _completionStatus: CompletionPreviewStatus | null = null;
-  _completionStatusTimer = 0;
+  _completionStatusShown: CompletionPreviewStatus | null = null;
+  _completionStatusTimer?: number;
   _completionPrograms = 0;
   _completionAccepted: { uri: string; version: number } | null = null;
   _completionProgramSet = new WeakSet<SparkProgram>();
@@ -445,6 +519,7 @@ export class GamePlayerController {
     dataBreakpoints?: { dataId: string }[];
     debugging?: boolean;
     startingValues?: StartingValues;
+    startingDisplayMode?: StartingDisplayMode;
   };
 
   private _resolveLoadingInitialProgram!: () => void;
@@ -472,12 +547,177 @@ export class GamePlayerController {
   _resizeStartY = 0;
   _resizeStartHeight = 0;
   _gameResizeObserver?: ResizeObserver;
+  _fit: GameFit = "auto";
+  _fitRatio: GameAspectRatio | null = null;
+  _stepping = false;
+  _ending: GameEnding | null = null;
+  protected _bar: PlayerBarState = initialPlayerBarState;
+  protected _barView: PlayerBarView = {
+    routeShown: false,
+    snapping: false,
+    starting: false,
+  };
+  protected _barListeners = new Set<
+    (state: PlayerBarState, view: PlayerBarView) => void
+  >();
 
   protected _protocols = new ProtocolObserver(profileMessageHandling);
 
-  constructor(host: HTMLElement, refs: GamePlayerRefs) {
+  protected readonly _resizable: boolean;
+
+  protected readonly _hosted: boolean;
+
+  protected readonly _placeholders: boolean;
+
+  private _inspectorVisible = false;
+  private _inspectorFollowsCursor = false;
+  private _inspectorCaret?: DefinitionPreviewPoint;
+  private _pendingInspectorCaret?: DefinitionPreviewPoint;
+  private _previewBeat?: InstalledPreviewBeat;
+  private _previewOutputApp?: Application;
+  private _previewOutputIntent: PreviewOutputIntent = { kind: "beat" };
+  private _inspectorShowing?: string;
+  private _inspectorPreview?: InspectorPreview;
+  private _playInspectorAudio = true;
+  private _inspectorConfigured = false;
+  private readonly _inspectors: DefinitionInspectorSet;
+
+  constructor(
+    host: HTMLElement,
+    refs: GamePlayerRefs,
+    options: {
+      resizable?: boolean;
+      hosted?: boolean;
+      placeholders?: boolean;
+      onInspectorPreview?: (preview: InspectorPreview | null) => void;
+    } = {},
+  ) {
     this.host = host;
     this.refs = refs;
+    this._resizable = options.resizable ?? true;
+    this._hosted = options.hosted ?? false;
+    this._placeholders = options.placeholders ?? false;
+    const registrations = new Map<string, AnyDefinitionInspectorRegistration>();
+    for (const registration of [...builtinInspectors, ...definitionInspectorRegistrations()]) {
+      registrations.set(registration.type, registration);
+    }
+    this._inspectors = new DefinitionInspectorSet(new Map([...registrations.values()].map((registration) => {
+      const { type } = registration;
+      const inspector: DefinitionInspector = registration.create({
+        type,
+        lookup: <T extends DefinitionTarget>(point: DefinitionPreviewPoint) =>
+          (workspace?.inspectDefinition?.(type, point) ?? Promise.resolve(null)) as Promise<DefinitionLookupResult<T>>,
+        sourceVersion: (uri) => workspace?.sourceVersion?.(uri),
+        sourceGeneration: (uri) => workspace?.sourceGeneration?.(uri),
+        eligible: () => this.inspectorPreviewEligible(),
+        resume: (point, explicit) => {
+          if (explicit) void this.editDefinitionInPreview(type, point);
+          else if (this._inspectorFollowsCursor) this.followInspectorCaret(point);
+        },
+        change: (state) => {
+          if (!state && this._inspectorPreview && this._inspectorPreview.type !== type) return;
+          if (state) this.cancelLanding();
+          if (state) this._inspectorPreview = { type, state, inspector, Panel: registration.Panel };
+          else this._inspectorPreview = undefined;
+          if (state) this._inspectors.shown(type);
+          options.onInspectorPreview?.(this._inspectorPreview ?? null);
+          const showing = this._inspectorPreview?.type;
+          if (this._inspectorShowing !== showing) {
+            this._inspectorShowing = showing;
+            sendProtocolMessage(ShowingDefinitionInspector.notification({ type: showing ?? null }), this.host);
+            this.publishGameState();
+          }
+        },
+        edit: (params) => workspace?.editDefinition?.(type, params) ??
+          Promise.resolve({ refused: "The script is not available." }),
+        apply: (params) => this.requestHost(ApplyDefinitionEdit, params),
+        settle: <T extends DefinitionTarget, R>(edit: DefinitionSettleEdit, preparation: DefinitionPreparation<T, R>) =>
+          workspace?.settleDefinition?.(type, edit, preparation) ??
+            Promise.resolve<DefinitionSettlement<T, R>>({ outcome: "rejected" }),
+        request: (method, params) => workspace?.gameLink?.request(method, params) ?? Promise.resolve(undefined),
+        audioContext: async () => {
+          await this.ensureAudioContext();
+          return this._audioContext;
+        },
+        sampleRate: () => this._audioContext?.sampleRate,
+      });
+      return [type, inspector] as const;
+    })));
+  }
+
+  private inspectorPreviewEligible() {
+    return this._mounted && this._inspectorVisible && !this.playing &&
+      !this._startingPlay && document.visibilityState !== "hidden";
+  }
+
+  private inspectorPoint(point = this._options?.startFrom): DefinitionPreviewPoint | undefined {
+    return point ? { uri: point.file, line: point.line } : undefined;
+  }
+
+  private showInspectedPosition(point: DefinitionPreviewPoint) {
+    this._options ??= {};
+    this._options.startFrom = { file: point.uri, line: point.line };
+    this._previewPosition = point;
+    this._displayedBeatDescription = null;
+    this.publishGameState();
+  }
+
+  backFromInspector = () => {
+    const point = this._inspectorFollowsCursor && (this._inspectorCaret ?? this.inspectorPoint());
+    if (point && this.inspectorPreviewEligible()) {
+      this.followInspectorCaret(point);
+    } else {
+      this._inspectors.clear();
+      this.restoreHeldPreviewOutput();
+    }
+  };
+
+  private async inspectStoppedDefinition(point: DefinitionPreviewPoint, explicit = false, onAdmit?: () => void, type?: string) {
+    let intent = explicit ? undefined : this.prepareBeatDestination(point);
+    const selection = await this._inspectors.select(point, explicit, explicit && type != null ? (admitted) => {
+      onAdmit?.();
+      intent = this.setPreviewOutputIntent({ kind: "inspector", type, point: admitted });
+    } : undefined, type);
+    const inspecting = selection.result;
+    if (intent !== this._previewOutputIntent || inspecting === undefined) return;
+    if (explicit && inspecting === false) this.restoreHeldPreviewOutput();
+    if (!explicit && inspecting !== false && selection.type != null) {
+      this.setPreviewOutputIntent({ kind: "inspector", type: selection.type, point });
+    }
+    return inspecting;
+  }
+
+  private async editDefinitionInPreview(type: string, point: DefinitionPreviewPoint) {
+    if (!this.inspectorPreviewEligible()) return;
+    const inspecting = await this.inspectStoppedDefinition(point, true, () => {
+      const held = this._previewBeat;
+      if (held) {
+        this._options ??= {};
+        this._options.startFrom = { file: held.uri, line: held.line };
+      }
+    }, type);
+    if (typeof inspecting === "object" && this._inspectors.selectionOf(type) === inspecting.point) {
+      await workspace?.compileTextDocument({ textDocument: { uri: inspecting.compileUri } });
+    }
+  }
+
+  private followInspectorCaret(point: DefinitionPreviewPoint) {
+    const caret = { line: point.line, character: point.character ?? 0 };
+    void this.handleSelectedCompilerDocument(SelectedCompilerDocumentMessage.type.notification({
+      textDocument: { uri: point.uri },
+      selectedRange: { start: caret, end: caret },
+      userEvent: true,
+      docChanged: false,
+    }));
+  }
+
+  changePreviewAudio = (source: "beat" | "inspector", enabled: boolean) => {
+    sendProtocolMessage(ChangePreviewAudioPreference.notification({ source, enabled }), this.host);
+  };
+
+  private refreshPreviewAudioMenu() {
+    if (!this._inspectorConfigured) return;
+    this.updateBarView({ previewAudio: { beat: this._playAudio, inspector: this._playInspectorAudio } });
   }
 
   setup(): void {
@@ -492,34 +732,27 @@ export class GamePlayerController {
     window.addEventListener("resize", this.handleResize);
     window.addEventListener("pointerdown", this.handleUserInteraction, true);
     window.addEventListener("keydown", this.handleUserInteraction, true);
-    this.refs.playButton?.addEventListener("click", this.handleClickPlayButton);
-    this.refs.toolbar?.addEventListener(
-      "pointerdown",
-      this.handlePointerDownToolbar,
-    );
-    this.refs.toolbar?.addEventListener(
-      "pointermove",
-      this.handlePointerMoveToolbar,
-    );
-    this.refs.toolbar?.addEventListener(
-      "pointerup",
-      this.handlePointerUpToolbar,
-    );
-    this.refs.fullscreenButton?.addEventListener(
-      "pointerdown",
-      this.handlePointerDownFullscreenButton,
-    );
-    this.refs.fullscreenButton?.addEventListener(
-      "pointerup",
-      this.handlePointerUpFullscreenButton,
-    );
-    this.refs.fullscreenButton?.addEventListener(
-      "click",
-      this.handleClickFullscreenButton,
-    );
+    window.addEventListener("blur", this._inspectors.blur);
+    window.addEventListener("focus", this._inspectors.focus);
+    document.addEventListener("visibilitychange", this.handleVisibilityChange);
+    if (this._resizable) {
+      this.refs.toolbar?.addEventListener(
+        "pointerdown",
+        this.handlePointerDownToolbar,
+      );
+      this.refs.toolbar?.addEventListener(
+        "pointermove",
+        this.handlePointerMoveToolbar,
+      );
+      this.refs.toolbar?.addEventListener(
+        "pointerup",
+        this.handlePointerUpToolbar,
+      );
+    }
     this._gameResizeObserver = new ResizeObserver(this.handleResize);
     this._gameResizeObserver.observe(this.refs.game);
-    this.updateSizeAndAspectRatioDisplay();
+    this._gameResizeObserver.observe(this.refs.viewport);
+    this.reportSize();
     window.addEventListener("pointerdown", this.handleSavesPointerDown, true);
     window.addEventListener("keydown", this.handleSavesKeyDown, true);
     this.renderSaves();
@@ -532,20 +765,23 @@ export class GamePlayerController {
   }
 
   dispose(): void {
-    if (this._completionStatusTimer) {
-      clearTimeout(this._completionStatusTimer);
-      this._completionStatusTimer = 0;
-    }
     this._mounted = false;
     this._disposed = true;
+    this.setPreviewOutputApp(undefined);
+    this.setPreviewOutputIntent({ kind: "hidden" });
+    this._inspectors.clear();
+    window.clearTimeout(this._completionStatusTimer);
+    this._completionStatusTimer = undefined;
+    this.cancelLanding();
     this._stops += 1;
-    window.removeEventListener("keydown", this.handleRouteKeyDown, true);
     window.removeEventListener("pointerdown", this.handleSavesPointerDown, true);
     window.removeEventListener("keydown", this.handleSavesKeyDown, true);
     renderRouteViews(this.routeViewTargets(), null);
     renderSavesViews(this.savesTargets(), null);
     this._saves.dispose();
+    ColorSchemeHost.release(this.refs.gameUI);
     this._previewPosition = null;
+    this._displayedBeatDescription = null;
     this._selectionVersion++;
     this._launchState = null;
     this.publishGameState();
@@ -558,9 +794,11 @@ export class GamePlayerController {
     window.removeEventListener("resize", this.handleResize);
     window.removeEventListener("pointerdown", this.handleUserInteraction, true);
     window.removeEventListener("keydown", this.handleUserInteraction, true);
-    this.refs.playButton?.removeEventListener(
-      "click",
-      this.handleClickPlayButton,
+    window.removeEventListener("blur", this._inspectors.blur);
+    window.removeEventListener("focus", this._inspectors.focus);
+    document.removeEventListener(
+      "visibilitychange",
+      this.handleVisibilityChange,
     );
     this.refs.toolbar?.removeEventListener(
       "pointerdown",
@@ -574,35 +812,49 @@ export class GamePlayerController {
       "pointerup",
       this.handlePointerUpToolbar,
     );
-    this.refs.fullscreenButton?.removeEventListener(
-      "pointerdown",
-      this.handlePointerDownFullscreenButton,
-    );
-    this.refs.fullscreenButton?.removeEventListener(
-      "pointerup",
-      this.handlePointerUpFullscreenButton,
-    );
-    this.refs.fullscreenButton?.removeEventListener(
-      "click",
-      this.handleClickFullscreenButton,
-    );
     this._gameResizeObserver?.disconnect();
+    this._barListeners.clear();
   }
 
-  protected _playButtonShows = 0;
+  subscribeBar(
+    listener: (state: PlayerBarState, view: PlayerBarView) => void,
+  ): () => void {
+    this._barListeners.add(listener);
+    listener(this._bar, this._barView);
+    return () => {
+      this._barListeners.delete(listener);
+    };
+  }
 
-  protected async hidePlayButton() {
-    if (this.refs.playButton) {
-      const shows = this._playButtonShows;
-      this.refs.playButton.style.pointerEvents = "none";
-      this.refs.playButton.style.opacity = "0";
-      const animations = this.refs.playButton.getAnimations();
-      await Promise.allSettled(
-        animations.map((animation) => animation.finished),
-      );
-      if (shows === this._playButtonShows) {
-        this.refs.playButton.style.display = "none";
-      }
+  protected updateBar(state: PlayerBarState, view = this._barView) {
+    if (state === this._bar && view === this._barView) {
+      return;
+    }
+    this._bar = state;
+    this._barView = view;
+    for (const listener of this._barListeners) {
+      listener(state, view);
+    }
+    if (!sameStatuses(this.statuses(), state.statuses)) {
+      this.publishGameState();
+    }
+  }
+
+  protected statuses() {
+    return playerStatuses(
+      this._completionStatusShown,
+      this._bar.executed != null,
+      this._ending,
+    );
+  }
+
+  protected updateBarView(patch: Partial<PlayerBarView>) {
+    const view = this._barView;
+    const changed = (Object.keys(patch) as (keyof PlayerBarView)[]).some(
+      (key) => patch[key] !== view[key],
+    );
+    if (changed) {
+      this.updateBar(this._bar, { ...view, ...patch });
     }
   }
 
@@ -611,55 +863,33 @@ export class GamePlayerController {
     if (refusal) {
       this._resolveLoadingInitialProgram();
     }
-    const button = this.refs.playButton;
-    if (!button) {
-      return;
-    }
-    if (refusal) {
-      button.title = refusal;
-      button.setAttribute("aria-disabled", "true");
-    } else {
-      button.removeAttribute("title");
-      button.removeAttribute("aria-disabled");
-    }
+    this.syncRunRefusal();
   }
 
-  protected async showPlayButton() {
-    this._playButtonShows += 1;
-    if (this.refs.playButton) {
-      this.refs.playButton.style.pointerEvents = "";
-      this.refs.playButton.style.opacity = "";
-      this.refs.playButton.style.display = "";
-    }
+  protected syncRunRefusal() {
+    this.updateBarView({
+      runRefusal: this._playRefusal ?? this.startRefusal() ?? undefined,
+    });
   }
 
   getRelativeFilePath(path: string | undefined) {
     if (!path) {
       return path;
     }
-    const ws = this._options?.workspace;
-    const relativePath =
-      ws && path.startsWith(ws) ? path.slice(ws.length + 1) : path;
-    const extIndex = relativePath.lastIndexOf(".");
-    if (extIndex < 0) {
-      return relativePath;
-    }
-    return relativePath.slice(0, extIndex);
+    return relativeScriptPath(path, this._options?.workspace);
   }
 
   protected updateLaunchStateIcon() {
     if (this._disposed) {
       return;
     }
-    const icon = this._workerPlay?.ended
+    this._launchState = this._workerPlay?.ended
       ? "ended"
       : this._app?.paused
         ? "pause"
         : this._workerPlay?.state === "running"
           ? "play"
           : "preview";
-    this.refs.launchStateIcon?.setAttribute("icon", icon);
-    this._launchState = icon;
     this.publishGameState();
   }
 
@@ -669,133 +899,51 @@ export class GamePlayerController {
       programLoaded: this._mounted && this._program != null && this._launchState != null,
       programVersion: this._program?.version ?? null,
       launchState: this._launchState,
+      paused: !!this.controlledApp?.paused,
+      stepping: this._stepping,
       run: this._workerPlay?.run ?? null,
       position: this._previewPosition,
+      shownBeatDescription: this._displayedBeatDescription,
+      shownBeatFinished: this._shownBeatFinished,
+      ...(this._inspectorShowing ? { inspectingDefinition: true } : {}),
       completion: this._completionStatus
         ? { request: this._completionRequest, status: this._completionStatus }
         : null,
+      ending: this._ending,
+      statuses: this.statuses(),
+      beat: {
+        playing: this._beatPlay != null,
+        refusal: this._beatRefusal,
+      },
+      startRefusal: this.startRefusal(),
     };
   }
 
-  private publishGameState() {
-    sendProtocolMessage(DidChangeGameStateMessage.type.notification(this.getGameState()), this.host);
+  protected startRefusal(): string | null {
+    const startFrom = this._options?.startFrom;
+    return this._program && startFrom
+      ? startRefusalAt(this._program, startFrom)
+      : null;
   }
 
-  protected updateExecutionLabels(params?: GameExecutedParams) {
-    if (!this.refs.locationItems || !this.refs.leftItems) {
-      return;
-    }
-    if (this.updateRoute(params)) {
-      return;
-    }
-    this.refs.locationItems.classList.toggle(
-      "error",
-      params?.simulation === "fail",
+  private publishGameState() {
+    const notification = DidChangeGameStateMessage.type.notification(
+      this.getGameState(),
     );
-    const failureMessage = describeSimulationFailure(
-      params?.simulation,
-      params?.simulationFailure,
-    );
-    if (failureMessage) {
-      this.refs.locationItems.title = failureMessage;
-      this.refs.locationItems.setAttribute("aria-label", failureMessage);
-    } else {
-      this.refs.locationItems.removeAttribute("title");
-      this.refs.locationItems.removeAttribute("aria-label");
-    }
-    const firstExecutedLocation = params?.firstLocation;
-    const lastExecutedLocation = params?.lastLocation;
+    this.updateBar(reducePlayerBar(this._bar, notification));
+    this.syncRunRefusal();
+    sendProtocolMessage(notification, this.host);
+  }
+
+  protected updateExecutionLabels(params?: GameExecutedParams, run: number | null = null) {
+    this.updateRoute(params);
     if (!params || (!this._workerGame && !this._workerPlay)) {
-      this.refs.leftItems.hidden = true;
+      this.updateBar(clearPlayerBarExecution(this._bar));
       return;
     }
-    this.refs.leftItems.hidden = false;
-    if (
-      (this._program || params.simulateLocation) &&
-      params.simulateFlow != null &&
-      params.simulation === "fail"
-    ) {
-      const simulateFromLocation = params.simulateLocation;
-      if (simulateFromLocation) {
-        const filePath = this.getRelativeFilePath(simulateFromLocation.uri);
-        const lineNumber = simulateFromLocation.range.start.line + 1;
-        if (this.refs.launchLabel) {
-          this.refs.launchLabel.textContent = `${filePath} : ${lineNumber}`;
-        }
-      } else if (this.refs.launchLabel) {
-        this.refs.launchLabel.textContent = "";
-      }
-    } else if (firstExecutedLocation) {
-      const filePath = this.getRelativeFilePath(firstExecutedLocation.uri);
-      const lineNumber = firstExecutedLocation.range.start.line + 1;
-      if (this.refs.launchLabel) {
-        this.refs.launchLabel.textContent = `${filePath} : ${lineNumber}`;
-      }
-    } else if (this.refs.launchLabel) {
-      this.refs.launchLabel.textContent = "";
-    }
-    if (
-      (this._program || params.startLocation) &&
-      params.startLocation != null &&
-      params.simulation === "fail"
-    ) {
-      const startFromLocation = params.startLocation;
-      if (startFromLocation && this.refs.connectionLabel) {
-        const filePath = this.getRelativeFilePath(startFromLocation.uri);
-        const lineNumber = startFromLocation.range.end.line + 1;
-        this.refs.connectionLabel.replaceChildren();
-        this.refs.connectionLabel.appendChild(document.createTextNode("→"));
-        if (params.choices.length > 0) {
-          params.choices.forEach((choice) => {
-            const choiceEl = document.createElement("div");
-            choiceEl.textContent = `  [ ${choice.selected + 1} ]  `;
-            this.refs.connectionLabel!.appendChild(choiceEl);
-            this.refs.connectionLabel!.appendChild(
-              document.createTextNode("→"),
-            );
-          });
-        }
-        this.refs.connectionLabel.appendChild(document.createTextNode(" 🞪 →"));
-        if (this.refs.executedLabel) {
-          this.refs.executedLabel.textContent = `${filePath} : ${lineNumber}`;
-        }
-        if (this.refs.executionInfo) {
-          this.refs.executionInfo.hidden = false;
-        }
-      } else if (this.refs.executionInfo) {
-        this.refs.executionInfo.hidden = true;
-      }
-    } else if (
-      lastExecutedLocation &&
-      (firstExecutedLocation?.uri !== lastExecutedLocation.uri ||
-        firstExecutedLocation?.range.start.line !==
-          lastExecutedLocation.range.end.line)
-    ) {
-      const filePath = this.getRelativeFilePath(lastExecutedLocation.uri);
-      const lineNumber = lastExecutedLocation.range.end.line + 1;
-      if (this.refs.connectionLabel) {
-        this.refs.connectionLabel.replaceChildren();
-        this.refs.connectionLabel.appendChild(document.createTextNode("→"));
-        if (params.choices.length > 0) {
-          params.choices.forEach((choice) => {
-            const choiceEl = document.createElement("div");
-            choiceEl.textContent = `  [ ${choice.selected + 1} ]  `;
-            this.refs.connectionLabel!.appendChild(choiceEl);
-            this.refs.connectionLabel!.appendChild(
-              document.createTextNode("→"),
-            );
-          });
-        }
-      }
-      if (this.refs.executedLabel) {
-        this.refs.executedLabel.textContent = `${filePath} : ${lineNumber}`;
-      }
-      if (this.refs.executionInfo) {
-        this.refs.executionInfo.hidden = false;
-      }
-    } else if (this.refs.executionInfo) {
-      this.refs.executionInfo.hidden = true;
-    }
+    this.updateBar(
+      reducePlayerBar(this._bar, GameExecutedMessage.type.notification(params), run),
+    );
   }
 
   protected updateRoute(params?: GameExecutedParams): boolean {
@@ -805,16 +953,13 @@ export class GamePlayerController {
     }
     const failed = params?.simulation === "fail";
     const shows =
-      button != null &&
+      (button != null || this._hosted) &&
       params != null &&
       !this.playing &&
       this._workerGame != null &&
       (params.route != null || failed);
     if (!shows) {
-      if (button) {
-        button.hidden = true;
-      }
-      this.refs.locationItems!.hidden = false;
+      this.updateBarView({ routeShown: false });
       this._routeState = {
         ...this._routeState,
         route: undefined,
@@ -824,9 +969,7 @@ export class GamePlayerController {
       this.renderRoute();
       return false;
     }
-    this.refs.leftItems!.hidden = false;
-    this.refs.locationItems!.hidden = true;
-    button.hidden = false;
+    this.updateBarView({ routeShown: true });
     const flow = params.simulateFlow;
     const target = params.startLocation;
     this._routeState = {
@@ -863,20 +1006,24 @@ export class GamePlayerController {
   }
 
   protected routeViewTargets() {
-    return {
-      button: this.refs.routeButton ?? null,
-      list: this.refs.routeList ?? null,
-    };
+    return this._hosted
+      ? { button: null, list: null }
+      : {
+          button: this.refs.routeButton ?? null,
+          list: this.refs.routeList ?? null,
+        };
   }
 
   protected renderRoute() {
-    if (this._disposed || !this.refs.routeButton) {
+    if (this._disposed || (!this.refs.routeButton && !this._hosted)) {
       return;
     }
     const open = this._routeState.open;
-    this.refs.viewport.classList.toggle("route-open", open);
-    if (this.refs.routeList) {
-      this.refs.routeList.hidden = !open;
+    if (!this._hosted) {
+      this.refs.viewport.classList.toggle("route-open", open);
+      if (this.refs.routeList) {
+        this.refs.routeList.hidden = !open;
+      }
     }
     const start = this.valuesStart();
     if (this._valuesShownStart !== start) {
@@ -937,6 +1084,83 @@ export class GamePlayerController {
       onChangePins: this.handleRouteChangePins,
       onPinLastRun: this.handleRoutePinLastRun,
     });
+    if (this._hosted) {
+      sendProtocolMessage(
+        DidChangeRouteViewMessage.type.notification({
+          view: this._barView.routeShown
+            ? {
+                ...this._routeState,
+                ...(values
+                  ? {
+                      load: {
+                        saves: this._saves.rows(),
+                        open: this._loadSaveOpen,
+                      },
+                    }
+                  : {}),
+              }
+            : null,
+        }),
+        this.host,
+      );
+    }
+  }
+
+  protected handleRouteViewAction = (
+    message: RouteViewActionMessage.Notification,
+  ) => {
+    const { action } = message.params;
+    switch (action.kind) {
+      case "open":
+      case "close":
+        this.setRouteOpen(action.kind === "open");
+        return;
+      case "toggle":
+        this.handleRouteToggle(action.routeKind, action.shown);
+        return;
+      case "changePins":
+        void this.handleRouteChangePins(action.change);
+        return;
+      case "pinLastRun":
+        void this.handleRoutePinLastRun();
+        return;
+      case "tab":
+        this.handleRouteTab(action.tab);
+        return;
+      case "values":
+        this.handleHostedValues(action.event);
+        return;
+    }
+  };
+
+  protected handleHostedValues(event: HostedValuesEvent) {
+    switch (event.kind) {
+      case "set":
+        this.valuesEvents.onSet(event.key, event.value);
+        return;
+      case "clear":
+        this.valuesEvents.onClear(event.key);
+        return;
+      case "draft":
+        this.valuesEvents.onDraft(event.key, event.text);
+        return;
+      case "resetAll":
+        this.valuesEvents.onResetAll();
+        return;
+      case "search":
+        this.valuesEvents.onSearch(event.search);
+        return;
+      case "undoLoad":
+        this.undoLoad();
+        return;
+      case "loadOpen":
+        this._loadSaveOpen = event.open;
+        this.renderRoute();
+        return;
+      case "loadPick":
+        void this.loadSave(event.id);
+        return;
+    }
   }
 
   protected valuesStart(): string | undefined {
@@ -1085,8 +1309,8 @@ export class GamePlayerController {
 
   protected savesTargets() {
     return {
-      button: this.refs.savesButton ?? null,
-      menu: this.refs.savesMenu ?? null,
+      button: this._hosted ? null : (this.refs.savesButton ?? null),
+      menu: this._hosted ? null : (this.refs.savesMenu ?? null),
       note: this.refs.saveNote ?? null,
     };
   }
@@ -1103,11 +1327,18 @@ export class GamePlayerController {
     try {
       do {
         this._savesRenderDue = false;
+        const state = this._saves.viewState();
         renderSavesViews(this.savesTargets(), {
-          state: this._saves.viewState(),
+          state,
           note: this._saves.note(),
           events: this._saves.events,
         });
+        if (this._hosted) {
+          sendProtocolMessage(
+            DidChangeSavesViewMessage.type.notification({ view: state }),
+            this.host,
+          );
+        }
       } while (this._savesRenderDue && !this._disposed);
     } finally {
       this._renderingSaves = false;
@@ -1121,16 +1352,10 @@ export class GamePlayerController {
     if (
       this._saves.open &&
       !inside(this.refs.savesMenu) &&
-      !inside(this.refs.savesButton)
+      !inside(this.refs.savesButton) &&
+      !rowMenuTakesPress(this._saves.viewState(), target)
     ) {
       this._saves.events.onOpen(false);
-    }
-    if (
-      this._loadSaveOpen &&
-      !(target instanceof Element && target.closest(".sv-load"))
-    ) {
-      this._loadSaveOpen = false;
-      this.renderRoute();
     }
   };
 
@@ -1138,27 +1363,22 @@ export class GamePlayerController {
     if (e.key !== "Escape") {
       return;
     }
-    if (this._loadSaveOpen) {
-      e.stopImmediatePropagation();
-      this._loadSaveOpen = false;
-      this.renderRoute();
+    const escape = savesEscape(this._saves.viewState(), draftKeyOf(e.target));
+    if (!escape) {
       return;
     }
-    if (this._saves.open) {
-      const view = this._saves.viewState();
-      const key = (e.target as Element | null)
-        ?.closest?.(".saves-value-row")
-        ?.getAttribute("data-key");
-      if (view.renaming || (key && view.values?.drafts[key] !== undefined)) {
-        return;
-      }
-      e.stopImmediatePropagation();
-      if (view.values) {
-        this._saves.events.onBack();
-      } else {
-        this._saves.events.onOpen(false);
-      }
+    e.stopImmediatePropagation();
+    if (escape === "back") {
+      this._saves.events.onBack();
+    } else {
+      this._saves.events.onOpen(false);
     }
+  };
+
+  protected handleSavesViewAction = (
+    message: SavesViewActionMessage.Notification,
+  ) => {
+    runSavesAction(this._saves.events, message.params.action);
   };
 
   protected async playFromSave(data: string) {
@@ -1175,8 +1395,10 @@ export class GamePlayerController {
     if (plays !== this._plays || !this._mounted || !this.playing) {
       return;
     }
-    this.hidePlayButton();
     sendProtocolMessage(GameStartedMessage.type.notification({}), this.host);
+    if (this._workerPlay?.ended) {
+      this.publishGameState();
+    }
   }
 
   protected handleRouteTab = (tab: RouteTab) => {
@@ -1196,31 +1418,8 @@ export class GamePlayerController {
       return;
     }
     this._routeState = { ...this._routeState, open };
-    if (open) {
-      window.addEventListener("keydown", this.handleRouteKeyDown, true);
-    } else {
-      window.removeEventListener("keydown", this.handleRouteKeyDown, true);
-    }
     this.renderRoute();
   }
-
-  protected handleRouteKeyDown = (e: KeyboardEvent) => {
-    if (e.key === "Escape" && this._routeState.open) {
-      const field = (e.target as Element | null)?.closest?.(".sv-row");
-      const key = field?.getAttribute("data-key");
-      const start = this.valuesStart();
-      if (
-        key != null &&
-        start !== undefined &&
-        fieldsView(this._valueFields, start, this.firstValueOf).drafts[key] !==
-          undefined
-      ) {
-        return;
-      }
-      e.stopPropagation();
-      this.setRouteOpen(false);
-    }
-  };
 
   protected handleRouteToggle = (kind: RouteKind, shown: boolean) => {
     const toggles = { ...this._routeState.toggles, [kind]: shown };
@@ -1249,33 +1448,95 @@ export class GamePlayerController {
     );
   };
 
-  getAspectRatio(width: number, height: number) {
-    for (const [w, h] of COMMON_ASPECT_RATIOS) {
-      const expectedHeight = (width * h) / w;
-      if (Math.round(height) === Math.round(expectedHeight)) {
-        return `${w}:${h}`;
-      }
+  protected _lastSizeReport?: GameResizedParams;
+
+  reportSize() {
+    this.fitToRatio();
+    const rect = this.refs.game.getBoundingClientRect();
+    const params: GameResizedParams = {
+      width: rect.width,
+      height: rect.height,
+      aspectRatio: matchAspectRatio(rect.width, rect.height),
+      fit: this._fit,
+    };
+    const last = this._lastSizeReport;
+    if (
+      last &&
+      last.width === params.width &&
+      last.height === params.height &&
+      last.aspectRatio === params.aspectRatio &&
+      last.fit === params.fit
+    ) {
+      return;
     }
-    return null;
+    this._lastSizeReport = params;
+    const notification = GameResizedMessage.type.notification(params);
+    this.updateBar(reducePlayerBar(this._bar, notification));
+    sendProtocolMessage(notification, this.host);
   }
 
-  updateSizeAndAspectRatioDisplay() {
-    const rect = this.refs.game.getBoundingClientRect();
-    const width = rect.width;
-    const height = rect.height;
-    const ratio = this.getAspectRatio(width, height);
-    const sizeLabel = `${Math.round(width)} × ${Math.round(height)}`;
-    const aspectRatioLabel = ratio ? `(${ratio})` : "";
-    if (this.refs.sizeLabel) {
-      this.refs.sizeLabel.textContent = sizeLabel;
+  protected setGameSize(
+    fit: GameFit,
+    size?: { width?: number; height: number; minHeight?: boolean; scale?: number },
+  ) {
+    this._fit = fit;
+    if (fit !== "ratio") {
+      this._fitRatio = null;
     }
-    if (this.refs.aspectRatioLabel) {
-      this.refs.aspectRatioLabel.textContent = aspectRatioLabel;
+    const style = this.refs.game.style;
+    style.width = size?.width != null ? `${size.width}px` : "";
+    style.height = size ? `${size.height}px` : "";
+    style.minHeight = size?.minHeight ? `${size.height}px` : "";
+    style.alignSelf = size?.width != null ? "center" : "";
+    const scale = size?.scale ?? 1;
+    const scaled = scale < 1 && size?.width != null;
+    style.transform = scaled ? `scale(${scale})` : "";
+    style.transformOrigin = scaled ? "0 0" : "";
+    style.marginRight = scaled ? `${size!.width! * (scale - 1)}px` : "";
+    style.marginBottom = scaled ? `${size!.height * (scale - 1)}px` : "";
+  }
+
+  protected fitToRatio() {
+    const ratio = this._fitRatio;
+    if (this._fit !== "ratio" || !ratio) {
+      return;
     }
+    const [w, h] = ratio.split(":").map(Number) as [number, number];
+    const availableWidth = this.refs.viewport.clientWidth;
+    const availableHeight =
+      this.refs.viewport.clientHeight - (this.refs.toolbar?.offsetHeight ?? 0);
+    const width = Math.max(0, Math.min(availableWidth, (availableHeight * w) / h));
+    const height = (width * h) / w;
+    const scale =
+      height > 0 ? Math.min(1, height / RATIO_REFERENCE_HEIGHT) : 1;
+    const layoutWidth = width / scale;
+    const layoutHeight = height / scale;
+    const transform = scale < 1 ? `scale(${scale})` : "";
+    const style = this.refs.game.style;
+    if (
+      style.width === `${layoutWidth}px` &&
+      style.height === `${layoutHeight}px` &&
+      style.transform === transform &&
+      style.alignSelf === "center"
+    ) {
+      return;
+    }
+    this.setGameSize("ratio", {
+      width: layoutWidth,
+      height: layoutHeight,
+      minHeight: true,
+      scale,
+    });
+  }
+
+  protected dragWidth() {
+    return this._fit === "ratio"
+      ? this.refs.viewport.clientWidth
+      : this.refs.game.offsetWidth;
   }
 
   protected handleResize = () => {
-    this.updateSizeAndAspectRatioDisplay();
+    this.reportSize();
   };
 
   protected handleContextMenu = (e: Event) => {
@@ -1289,11 +1550,11 @@ export class GamePlayerController {
   protected handlePointerDownToolbar = (e: PointerEvent) => {
     this._isResizing = true;
     this._resizeStartY = e.clientY;
-    this._resizeStartHeight = this.refs.game.offsetHeight;
+    this._resizeStartHeight = this.refs.game.getBoundingClientRect().height;
 
     document.body.style.cursor = "ns-resize";
 
-    const width = this.refs.game.offsetWidth;
+    const width = this.dragWidth();
     let minDiff = Infinity;
     let snapped = false;
 
@@ -1306,7 +1567,7 @@ export class GamePlayerController {
       }
     }
 
-    this.refs.toolbar?.classList.toggle("snapping", snapped);
+    this.updateBarView({ snapping: snapped });
 
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
   };
@@ -1321,7 +1582,7 @@ export class GamePlayerController {
     const maxHeight = window.innerHeight - this.refs.toolbar.offsetHeight;
     newHeight = Math.max(MIN_HEIGHT, Math.min(maxHeight, newHeight));
 
-    const width = this.refs.game.offsetWidth;
+    const width = this.dragWidth();
     let closestMatch = newHeight;
     let minDiff = Infinity;
     let snapped = false;
@@ -1337,27 +1598,20 @@ export class GamePlayerController {
     }
 
     if (closestMatch === maxHeight) {
-      this.refs.game.style.height = "";
-      this.refs.game.style.minHeight = "";
+      this.setGameSize("auto");
     } else {
-      this.refs.game.style.height = `${closestMatch}px`;
-      this.refs.game.style.minHeight = `${closestMatch}px`;
+      this.setGameSize("height", { height: closestMatch, minHeight: true });
     }
 
-    this.refs.toolbar.classList.toggle("snapping", snapped);
+    this.updateBarView({ snapping: snapped });
 
-    this.updateSizeAndAspectRatioDisplay();
-
-    sendProtocolMessage(
-      GameResizedMessage.type.notification({ width, height: closestMatch }),
-      this.host,
-    );
+    this.reportSize();
   };
 
   protected handlePointerUpToolbar = (e: PointerEvent) => {
     this._isResizing = false;
     document.body.style.cursor = "";
-    this.refs.toolbar?.classList.remove("snapping");
+    this.updateBarView({ snapping: false });
     (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId);
   };
 
@@ -1367,7 +1621,7 @@ export class GamePlayerController {
     }
     if (this._audioContext.state !== "running") {
       const context = this._audioContext;
-      // workaround(chromium): AudioContext.resume() stays pending in a webview until the first user gesture, so rendering must not await it
+      // workaround(chromium): AudioContext.resume() stays pending in a webview until the first user gesture, so rendering must not await it (seen with Chrome 157.0.8103.39)
       void context.resume().then(() => {
         if (!this._disposed && this._audioContext === context && context.state === "running") {
           this._app?.setAudioContext(context);
@@ -1380,10 +1634,23 @@ export class GamePlayerController {
   };
 
   protected handleUserInteraction = () => {
-    void this.ensureAudioContext();
+    void this.ensureAudioContext().catch(reportUnlessRestarted);
   };
 
-  protected handleClickPlayButton = async () => {
+  run = async () => {
+    if (this._barView.starting) {
+      return;
+    }
+    this.updateBarView({ starting: true });
+    try {
+      await this.runOrRestart();
+    } finally {
+      this.updateBarView({ starting: false });
+    }
+  };
+
+  protected async runOrRestart() {
+    markPlayStarted();
     const stops = this._stops;
     const clicked = this._plays;
     await this.ensureAudioContext();
@@ -1392,7 +1659,6 @@ export class GamePlayerController {
     }
     const plays = this._plays + 1;
     if (this._workerPlay?.ended) {
-      this.hidePlayButton();
       await this.restartGame();
       return;
     }
@@ -1400,22 +1666,31 @@ export class GamePlayerController {
     if (plays !== this._plays || !this._mounted || !this.playing) {
       return;
     }
-    if (!this._workerPlay?.ended) {
-      this.hidePlayButton();
-    }
     sendProtocolMessage(GameStartedMessage.type.notification({}), this.host);
+  }
+
+  restart = async () => {
+    if (this._barView.starting) {
+      return;
+    }
+    this.updateBarView({ starting: true });
+    try {
+      markPlayStarted();
+      await this.ensureAudioContext();
+      await this.restartPlay(true);
+    } finally {
+      this.updateBarView({ starting: false });
+    }
   };
 
-  protected handlePointerDownFullscreenButton = (e: PointerEvent) => {
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    e.stopPropagation();
+  stop = () => {
+    const ended = this._workerPlay?.ended;
+    return this.stopGame(
+      !ended ? "quit" : ended.kind === "error" ? "error" : "finished",
+    );
   };
 
-  protected handlePointerUpFullscreenButton = (e: PointerEvent) => {
-    (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId);
-  };
-
-  protected handleClickFullscreenButton = async () => {
+  toggleFullscreen = () => {
     sendProtocolMessage(
       GameToggledFullscreenModeMessage.type.notification({}),
       this.host,
@@ -1434,6 +1709,8 @@ export class GamePlayerController {
       this.handleRemovedCompilerFile,
     );
     p.onNotification(CompiledProgramMessage.type, this.handleCompiledProgram);
+    p.onNotification(RouteViewActionMessage.type, this.handleRouteViewAction);
+    p.onNotification(SavesViewActionMessage.type, this.handleSavesViewAction);
     p.onNotification(
       PreviewCompletionMessage.type,
       this.handlePreviewCompletion,
@@ -1468,9 +1745,26 @@ export class GamePlayerController {
     p.onRequest(StartGameMessage.type, this.handleStartGame, this.host);
     p.onRequest(StopGameMessage.type, this.handleStopGame, this.host);
     p.onRequest(RestartGameMessage.type, this.handleRestartGame, this.host);
+    p.onRequest(PlayBeatMessage.type, this.handlePlayBeat, this.host);
+    p.onRequest(
+      SetAutoPlayBeatsMessage.type,
+      this.handleSetAutoPlayBeats,
+      this.host,
+    );
+    p.onRequest(SetPlayAudioMessage.type, this.handleSetPlayAudio, this.host);
     p.onRequest(
       SetAnimatePortraitsMessage.type,
       this.handleSetAnimatePortraits,
+      this.host,
+    );
+    p.onRequest(
+      SetSimulatedColorSchemeMessage.type,
+      this.handleSetSimulatedColorScheme,
+      this.host,
+    );
+    p.onRequest(
+      SetStartingDisplayModeMessage.type,
+      this.handleSetStartingDisplayMode,
       this.host,
     );
     p.onRequest(
@@ -1486,8 +1780,13 @@ export class GamePlayerController {
     p.onRequest(SetRoutePinsMessage.type, this.handleSetRoutePins, this.host);
     p.onRequest(PauseGameMessage.type, this.handlePauseGame, this.host);
     p.onRequest(UnpauseGameMessage.type, this.handleUnpauseGame, this.host);
-    p.onRequest(StepGameClockMessage.type, this.handleStepGameClock, this.host);
     p.onRequest(StepGameMessage.type, this.handleStepGame, this.host);
+    p.onRequest(RollBackGameMessage.type, this.handleRollBackGame, this.host);
+    p.onRequest(
+      RollForwardGameMessage.type,
+      this.handleRollForwardGame,
+      this.host,
+    );
     p.onRequest(ContinueGameMessage.type, this.handleContinueGame, this.host);
     p.onRequest(
       GetGameScriptsMessage.type,
@@ -1515,6 +1814,11 @@ export class GamePlayerController {
       this.host,
     );
     p.onRequest(
+      SetGameVariableMessage.type,
+      this.handleSetGameVariable,
+      this.host,
+    );
+    p.onRequest(
       GetGameThreadsMessage.type,
       this.handleGetGameThreads,
       this.host,
@@ -1530,8 +1834,58 @@ export class GamePlayerController {
       this.host,
     );
     p.onRequest(GameStateMessage.type, (m) => GameStateMessage.type.response(m.id, this.getGameState()), this.host);
+    p.onNotification(ConfigureDefinitionPreview, ({ params }) => {
+      const previousVisible = this._inspectorVisible;
+      const previousFollow = this._inspectorFollowsCursor;
+      this._inspectorVisible = params.visible;
+      this._inspectorFollowsCursor = params.followsCursor;
+      this._inspectorConfigured = true;
+      this._playInspectorAudio = params.playInspectorAudio;
+      this._inspectors.setAudio(params.playInspectorAudio);
+      this.refreshPreviewAudioMenu();
+      if (!this.previewOutputVisible()) {
+        this.setPreviewOutputIntent({ kind: "hidden" });
+        this._inspectors.clear();
+      } else if (!params.followsCursor && previousFollow) {
+        this._inspectors.clear();
+        this.restoreHeldPreviewOutput();
+      } else if (params.followsCursor && (!previousVisible || !previousFollow)) {
+        this.resumePreviewOutput(params.caret);
+      } else if (!previousVisible) {
+        this.restoreHeldPreviewOutput();
+      }
+    });
+    p.onNotification(EditDefinitionInPreview, ({ params: { type, ...point } }) => this.editDefinitionInPreview(type, point));
+    p.onNotification(DraftDefinitionField, ({ params }) => this._inspectors.draftField(params));
+    p.onRequest(
+      AuditionDefinition,
+      async (message) => AuditionDefinition.response(message.id, { outcome: await this._inspectors.auditionField(message.params) }),
+      this.host,
+    );
+    p.onNotification(DidChangeTextDocumentMessage.type, ({ params }) => {
+      const caret = this._inspectorCaret;
+      if (caret?.uri === params.textDocument.uri) {
+        const moved = caretAfter(caret, params.contentChanges);
+        if (moved.line !== caret.line || moved.character !== caret.character) this._inspectorCaret = { ...caret, ...moved };
+      }
+      if (this._inspectors.invalidate(params.textDocument.uri, params.contentChanges, params.textDocument.version)) {
+        this.restoreHeldPreviewOutput();
+      }
+    });
     p.onNotification(DidSelectTextDocumentMessage.type, (m) => {
       if (m.params.userEvent) {
+        if (this._inspectorFollowsCursor) {
+          this._inspectorCaret = {
+            uri: m.params.textDocument.uri,
+            line: (m.params.caret ?? m.params.selectedRange.start).line,
+            character: (m.params.caret ?? m.params.selectedRange.start).character,
+          };
+          this._pendingInspectorCaret = this._inspectorCaret;
+          if (this.inspectorPreviewEligible() && !this.isCurrentPreviewBeat(this._inspectorCaret)) {
+            this.prepareBeatDestination(this._inspectorCaret);
+          }
+          this._inspectors.move(this._inspectorCaret, m.params.docChanged);
+        }
         this._selectionVersion++;
         this._previewPosition = null;
         this.publishGameState();
@@ -1556,33 +1910,68 @@ export class GamePlayerController {
   protected handleSelectedCompilerDocument = async (
     message: SelectedCompilerDocumentMessage.Notification,
   ) => {
-    const { textDocument, selectedRange, userEvent, programOutdated } =
+    const { textDocument, selectedRange, userEvent, docChanged, programOutdated } =
       message.params;
     if (userEvent) {
+      const startFrom = {
+        file: textDocument.uri,
+        line: selectedRange.start.line,
+      };
+      const expected = this._pendingInspectorCaret;
+      if (this._inspectorFollowsCursor && expected &&
+          (expected.uri !== startFrom.file || expected.line !== startFrom.line)) return;
+      this._pendingInspectorCaret = undefined;
+      const desired: DefinitionPreviewPoint = {
+        uri: startFrom.file,
+        line: startFrom.line,
+        character: expected?.character ?? selectedRange.start.character,
+      };
+      this._inspectorCaret = desired;
+      const follow = this._inspectorFollowsCursor && this.inspectorPreviewEligible();
+      if (follow && !docChanged && !programOutdated && this.isCurrentPreviewBeat(desired)) {
+        this._previewPosition = desired;
+        this.publishGameState();
+        return;
+      }
+      const pending = this.cancelLanding();
+      const landing = ++this._landings;
       if (
         this._completionSession &&
         this._completionSession.uri !== textDocument.uri
       ) {
         this.endCompletionPreview();
       }
-      const startFrom = {
-        file: textDocument.uri,
-        line: selectedRange.start.line,
-      };
       this._options ??= {};
       this._options.startFrom = startFrom;
       this._previewPosition = null;
       this.publishGameState();
-      if (this._program && !this.playing) {
-        if (!(startFrom.file in this._program.scripts)) {
-          if (workspace) {
-            await workspace.compileTextDocument({ textDocument });
-          }
-        } else if (!programOutdated && !this.completionPreviewHoldsScreen()) {
+      let inspectingDefinition = false;
+      let definitionCompileUri: string | undefined;
+      if (follow) {
+        const result = await this.inspectStoppedDefinition(desired);
+        if (result === undefined || landing !== this._landings || desired !== this._inspectorCaret) return;
+        inspectingDefinition = typeof result === "object" ? result.showing : result;
+        definitionCompileUri = typeof result === "object" ? result.compileUri : undefined;
+        if (inspectingDefinition) this.showInspectedPosition(desired);
+      }
+      const needsProgram = this._program && !Object.hasOwn(this._program.scripts, startFrom.file);
+      if (!this.playing && (needsProgram || (definitionCompileUri && !programOutdated))) {
+        await workspace?.compileTextDocument(definitionCompileUri ? { textDocument: { uri: definitionCompileUri } } : { textDocument });
+        return;
+      }
+      if (this._program && !this.playing && !inspectingDefinition) {
+        if (!programOutdated && !this.completionPreviewHoldsScreen()) {
           await this.updatePreview(
             this._program,
             startFrom.file,
             startFrom.line,
+            docChanged ? undefined : { landing: { pending, id: landing } },
+          );
+        } else if (programOutdated && docChanged && this._beatPlay) {
+          await this.updatePreview(
+            this._program,
+            this._beatPlay.file,
+            this._beatPlay.line,
           );
         }
       }
@@ -1593,12 +1982,21 @@ export class GamePlayerController {
     message: RemovedCompilerFileMessage.Notification,
   ) => {
     const { textDocument } = message.params;
+    if (this._inspectorCaret?.uri === textDocument.uri) this._inspectorCaret = undefined;
+    if (this._pendingInspectorCaret?.uri === textDocument.uri) this._pendingInspectorCaret = undefined;
+    if (this._previewBeat?.uri === textDocument.uri) this._previewBeat = undefined;
+    const intent = this._previewOutputIntent;
+    const destination = intent.kind === "inspector" ? intent.point : intent.kind === "beat" ? intent.destination : undefined;
+    this._inspectors.remove(textDocument.uri);
     this._options ??= {};
     if (this._options.startFrom?.file === textDocument.uri) {
       this._options.startFrom = undefined;
     }
+    if (destination?.uri === textDocument.uri) this.restoreHeldPreviewOutput();
+    else this.updateStoppedPreviewOutput();
     if (this._previewPosition?.uri === textDocument.uri || !this._options.startFrom) {
       this._previewPosition = null;
+      this._displayedBeatDescription = null;
       this._selectionVersion++;
       this.publishGameState();
     }
@@ -1883,65 +2281,65 @@ export class GamePlayerController {
   }
 
   setCompletionStatus(status: CompletionPreviewStatus | null) {
-    if (this._completionStatusTimer) {
-      clearTimeout(this._completionStatusTimer);
-      this._completionStatusTimer = 0;
-    }
-    const changed = status !== this._completionStatus;
-    this._completionStatus = status;
-    const element = this.refs.completionStatus;
-    if (element) {
-      const write = () => {
-        const text = this.completionStatusText(status);
-        element.textContent = text;
-        element.hidden = !text;
-        if (status) {
-          element.setAttribute("state", status);
-        } else {
-          element.removeAttribute("state");
-        }
-      };
-      if (status === "preparing" && element.hidden) {
-        this._completionStatusTimer = window.setTimeout(() => {
-          this._completionStatusTimer = 0;
-          write();
-        }, COMPLETION_PREPARING_STATUS_DELAY);
-      } else {
-        write();
-      }
-    }
-    if (changed) {
+    if (status !== this._completionStatus) {
+      this._completionStatus = status;
+      this.showCompletionStatus(status);
       this.publishGameState();
     }
   }
 
-  completionStatusText(status: CompletionPreviewStatus | null) {
-    const hasFrame = this._workerGame != null || this._workerPlay != null;
-    switch (status) {
-      case "preparing":
-        return "Preparing suggestion preview…";
-      case "showing":
-        return "Previewing suggestion";
-      case "unavailable":
-        return hasFrame
-          ? "Cannot preview this suggestion yet — showing the last valid preview"
-          : "Cannot preview this suggestion yet";
-      case "stale":
-        return "Cannot preview the current document — showing the last valid preview";
-      default:
-        return "";
+  protected showCompletionStatus(status: CompletionPreviewStatus | null) {
+    window.clearTimeout(this._completionStatusTimer);
+    this._completionStatusTimer = undefined;
+    if (status === "preparing" && this._completionStatusShown == null) {
+      this._completionStatusTimer = window.setTimeout(() => {
+        this._completionStatusTimer = undefined;
+        if (this._disposed) {
+          return;
+        }
+        this._completionStatusShown = status;
+        this.publishGameState();
+      }, COMPLETION_PREPARING_STATUS_DELAY);
+      return;
     }
+    this._completionStatusShown = status;
   }
+
 
   protected handleCompiledProgram = async (
     message: CompiledProgramMessage.Notification,
   ) => {
-    await this.loadProgram(message.params.program);
+    const { program, sources } = message.params;
+    if (!this.inspectorPreviewEligible()) return this.loadProgram(program);
+    const explicit = this._inspectors.explicitSelections;
+    const caret = !explicit.length && this._inspectorFollowsCursor
+      ? this._inspectorCaret ?? this.inspectorPoint(this._options?.startFrom ?? program.startFrom)
+      : undefined;
+    const points = (caret ? [caret] : explicit).filter(point => Object.hasOwn(program.scripts, point.uri));
+    if (!points.length) return this.loadProgram(program);
+    const accepted = this.acceptProgram(program);
+    if (!caret) await this._inspectors.compiled(program.scripts, sources);
+    const selected = caret ? undefined : this._inspectors.selectionAmong(points);
+    const shown = caret ?? selected?.point;
+    const refreshed = shown ? await this.inspectStoppedDefinition(shown, !caret, undefined, selected?.type) : undefined;
+    if (accepted) await this.loadNewestProgram(program);
+    if (typeof refreshed === "object" && refreshed.compileUri !== program.uri &&
+        this._inspectors.selectionAmong([refreshed.point])) {
+      await workspace?.compileTextDocument({ textDocument: { uri: refreshed.compileUri } });
+    }
   };
 
   protected handleResizeGame = async (message: ResizeGameMessage.Request) => {
-    const { height } = message.params;
-    this.refs.game.style.height = `${height}px`;
+    const { params } = message;
+    if (params.aspectRatio === undefined) {
+      this.setGameSize("height", { height: params.height });
+    } else if (params.aspectRatio === "auto") {
+      this.setGameSize("auto");
+    } else {
+      this._fitRatio = params.aspectRatio;
+      this._fit = "ratio";
+    }
+    this.reportSize();
     return ResizeGameMessage.type.response(message.id, {});
   };
 
@@ -2048,14 +2446,8 @@ export class GamePlayerController {
     if (this._workerPlay?.save !== undefined) {
       return StartGameMessage.type.response(message.id, { success: true });
     }
-    const hid = !this._playRefusal;
-    if (hid) {
-      this.hidePlayButton();
-    }
-    const { started: success, refusal, owned } = await this.startPlay();
-    if (!success && refusal && hid && owned) {
-      this.showPlayButton();
-    }
+    markPlayStarted();
+    const { started: success, refusal } = await this.startPlay();
     this.updateLaunchStateIcon();
     return success
       ? StartGameMessage.type.response(message.id, { success })
@@ -2070,14 +2462,12 @@ export class GamePlayerController {
   };
 
   protected handleStopGame = async (message: StopGameMessage.Request) => {
-    const ended = this._workerPlay?.ended;
-    await this.stopGame(
-      !ended ? "quit" : ended.kind === "error" ? "error" : "finished",
-    );
+    await this.stop();
     return StopGameMessage.type.response(message.id, {});
   };
 
   protected handleRestartGame = async (message: RestartGameMessage.Request) => {
+    markPlayStarted();
     const { started, refusal } = await this.restartPlay(true);
     return started || !refusal
       ? RestartGameMessage.type.response(message.id, {})
@@ -2095,10 +2485,7 @@ export class GamePlayerController {
     if (!play) {
       return true;
     }
-    if (play.state === "starting") {
-      if (type.method === StepGameClockMessage.method) {
-        play.stepped += (params as { seconds: number }).seconds;
-      }
+    if (this.startPending(play)) {
       return true;
     }
     try {
@@ -2108,6 +2495,10 @@ export class GamePlayerController {
       console.error(e);
       return false;
     }
+  }
+
+  protected startPending(play: WorkerPlay | undefined): boolean {
+    return play?.state === "starting" && !play.startSent;
   }
 
   protected _appPlay?: WorkerPlay;
@@ -2127,6 +2518,223 @@ export class GamePlayerController {
   ) => {
     this.morphs?.setEnabled(message.params.enabled);
     return SetAnimatePortraitsMessage.type.response(message.id, {});
+  };
+
+  protected _autoPlayBeats = false;
+
+  protected autoPlaySettleMS = AUTO_PLAY_SETTLE_MS;
+
+  protected _landingTimer: ReturnType<typeof setTimeout> | undefined;
+
+  protected _shownBeat: number | null = null;
+
+  protected _landings = 0;
+
+  protected handleSetAutoPlayBeats = async (
+    message: SetAutoPlayBeatsMessage.Request,
+  ) => {
+    this._autoPlayBeats = message.params.enabled;
+    if (!this._autoPlayBeats) {
+      this.cancelLanding();
+    }
+    return SetAutoPlayBeatsMessage.type.response(message.id, {});
+  };
+
+  protected _playAudio = false;
+
+  protected _switchingOn?: object;
+
+  protected handleSetPlayAudio = async (
+    message: SetPlayAudioMessage.Request,
+  ) => {
+    this._playAudio = message.params.enabled;
+    this.refreshPreviewAudioMenu();
+    const switching = this._playAudio ? {} : undefined;
+    this._switchingOn = switching;
+    this.updateStoppedPreviewOutput();
+    await workspace?.gameLink
+      ?.request(SetPreviewAudioMessage.type, { enabled: this._playAudio })
+      .catch((e) => reportUnlessRestarted(e));
+    if (switching && this._switchingOn === switching) {
+      this._switchingOn = undefined;
+      this.updateStoppedPreviewOutput();
+    }
+    return SetPlayAudioMessage.type.response(message.id, {});
+  };
+
+  private previewOutputVisible() {
+    return (!this._inspectorConfigured || this._inspectorVisible) && document.visibilityState !== "hidden";
+  }
+
+  private isCurrentPreviewBeat(point: DefinitionPreviewPoint): boolean {
+    const beat = this._previewBeat;
+    const intent = this._previewOutputIntent;
+    return intent.kind === "beat" && !intent.destination && beat?.confirmed === true && beat.program === this._program &&
+      beat.app === this._previewOutputApp && beat.uri === point.uri && beat.line === point.line &&
+      !this.displayingSpeculative;
+  }
+
+  private setPreviewOutputApp(app: Application | undefined) {
+    if (app === this._previewOutputApp) return;
+    this._previewOutputApp?.audio?.setOutputOpen(false);
+    this._previewOutputApp?.ui?.clearPreviewReplays();
+    this._previewOutputApp = app;
+    this._previewBeat = undefined;
+    this.updateStoppedPreviewOutput();
+  }
+
+  private setPreviewOutputIntent(intent: PreviewOutputIntent) {
+    if (intent.kind !== "beat" || intent.destination) this._previewOutputApp?.ui?.cancelPreviewReplay();
+    if (intent.kind !== "beat") this._previewOutputApp?.audio?.discardHeldMovies();
+    this._previewOutputIntent = intent;
+    this.updateStoppedPreviewOutput();
+    return intent;
+  }
+
+  private prepareBeatDestination(destination: DefinitionPreviewPoint) {
+    const current = this._previewOutputIntent;
+    const beat = this._previewBeat;
+    const carry = current.kind === "beat" &&
+      (current.carry === beat || (!current.destination && beat?.confirmed))
+      ? beat : undefined;
+    return this.setPreviewOutputIntent({ kind: "beat", destination, carry });
+  }
+
+  private updateStoppedPreviewOutput() {
+    const app = this._previewOutputApp;
+    const intent = this._previewOutputIntent;
+    const beat = this._previewBeat;
+    const audio = app?.audio;
+    if (!audio) return;
+    const carriesBeat = intent.kind === "beat" && beat != null && intent.carry === beat && beat.app === app;
+    const playsBeat = intent.kind === "beat" && !intent.destination && beat?.confirmed === true && beat.app === app;
+    if (carriesBeat) audio.setNewSourcesHeld(true);
+    audio.setPlaysAudio(this._playAudio);
+    audio.setOutputOpen(this._playAudio && !this._switchingOn && this.previewOutputVisible() && (carriesBeat || playsBeat));
+    if (playsBeat) audio.setNewSourcesHeld(false);
+  }
+
+  private restoreHeldPreviewOutput() {
+    const beat = this._previewBeat;
+    if (beat) {
+      this._options ??= {};
+      this._options.startFrom = { file: beat.uri, line: beat.line };
+    }
+    this.setPreviewOutputIntent(this.previewOutputVisible() ? { kind: "beat" } : { kind: "hidden" });
+    const start = this._options?.startFrom;
+    if (!beat?.confirmed && start && this._program && this._previewOutputIntent.kind === "beat" && !this._disposed) {
+      void this.updatePreview(this._program, start.file, start.line);
+    }
+  }
+
+  private resumePreviewOutput(caret?: DefinitionPreviewPoint) {
+    const point = this._inspectorFollowsCursor && (caret ?? this._inspectorCaret ?? this.inspectorPoint());
+    if (point && this.inspectorPreviewEligible()) {
+      this._inspectorCaret = point;
+      this._pendingInspectorCaret = undefined;
+      this.followInspectorCaret(point);
+    } else if (this.previewOutputVisible()) {
+      this.restoreHeldPreviewOutput();
+    }
+  }
+
+  protected handleVisibilityChange = () => {
+    const app = this._previewOutputApp;
+    if (document.visibilityState === "hidden") {
+      this.setPreviewOutputIntent({ kind: "hidden" });
+      this._inspectors.clear();
+      app?.audio?.pausePlayers();
+    } else {
+      this.resumePreviewOutput();
+      app?.audio?.unpausePlayers();
+    }
+  };
+
+  protected cancelLanding(): boolean {
+    const pending = this._landingTimer != null;
+    clearTimeout(this._landingTimer);
+    this._landingTimer = undefined;
+    return pending;
+  }
+
+  protected noteShownBeat(
+    beat: number | null,
+    update: number,
+    landing: { pending: boolean; id: number } | undefined,
+  ) {
+    const landed =
+      landing != null &&
+      landing.id === this._landings &&
+      beat != null &&
+      (beat !== this._shownBeat || landing.pending);
+    this._shownBeat = beat;
+    this.cancelLanding();
+    if (!landed || !this._autoPlayBeats) {
+      return;
+    }
+    this._landingTimer = setTimeout(() => {
+      this._landingTimer = undefined;
+      if (update === this._previewUpdates && this._autoPlayBeats) {
+        void this.playBeat();
+      }
+    }, this.autoPlaySettleMS);
+  }
+
+  protected _beatPlays = 0;
+
+  protected _beatPlay: { id: number; file: string; line: number } | null =
+    null;
+
+  protected _beatRefusal: string | null = NO_BEAT_REFUSAL;
+
+  protected handlePlayBeat = async (message: PlayBeatMessage.Request) => {
+    const playing = await this.playBeat();
+    return PlayBeatMessage.type.response(message.id, { playing });
+  };
+
+  protected async playBeat(): Promise<boolean> {
+    const startFrom = this._options?.startFrom;
+    if (
+      this.playing ||
+      !this._program ||
+      !startFrom ||
+      this.completionPreviewHoldsScreen()
+    ) {
+      return false;
+    }
+    const id = ++this._beatPlays;
+    this._beatPlay = { id, file: startFrom.file, line: startFrom.line };
+    this.morphs?.setPlaying(true);
+    this.publishGameState();
+    const shown = await this.updatePreview(
+      this._program,
+      startFrom.file,
+      startFrom.line,
+      { playId: id },
+    );
+    if (!shown) {
+      this.endBeatPlay(id);
+    }
+    return this._beatPlay?.id === id;
+  }
+
+  protected endBeatPlay(id: number) {
+    if (this._beatPlay?.id !== id) {
+      return;
+    }
+    this._beatPlay = null;
+    this.morphs?.setPlaying(false);
+    this.publishGameState();
+  }
+
+  protected handleSetSimulatedColorScheme = async (
+    message: SetSimulatedColorSchemeMessage.Request,
+  ) => {
+    const overlay = this.refs.gameUI;
+    if (overlay) {
+      ColorSchemeHost.for(overlay).simulate(message.params.color_scheme);
+    }
+    return SetSimulatedColorSchemeMessage.type.response(message.id, {});
   };
 
   protected handleSetRouteToggles = async (
@@ -2169,6 +2777,27 @@ export class GamePlayerController {
     } catch (e) {
       reportUnlessRestarted(e);
     }
+    await this.redrawIdlePreview();
+  }
+
+  protected handleSetStartingDisplayMode = async (
+    message: SetStartingDisplayModeMessage.Request,
+  ) => {
+    const { mode } = message.params;
+    if ((this._options?.startingDisplayMode ?? "textbox") !== mode) {
+      this._options ??= {};
+      this._options.startingDisplayMode = mode;
+      try {
+        await this.askWorkerGame(SetStartingDisplayModeMessage.type, { mode });
+      } catch (e) {
+        reportUnlessRestarted(e);
+      }
+      await this.redrawIdlePreview();
+    }
+    return SetStartingDisplayModeMessage.type.response(message.id, {});
+  };
+
+  protected async redrawIdlePreview() {
     if (this.playing) {
       return;
     }
@@ -2180,7 +2809,7 @@ export class GamePlayerController {
       }
       return;
     }
-    const startFrom = this._options.startFrom;
+    const startFrom = this._options?.startFrom;
     if (this._program && startFrom) {
       void this.updatePreview(this._program, startFrom.file, startFrom.line);
     }
@@ -2330,8 +2959,12 @@ export class GamePlayerController {
     if (app && this._workerPlay?.ended) {
       return PauseGameMessage.type.response(message.id, { run });
     }
+    const wasPaused = app?.paused;
     app?.pause();
     const told = app && (await this.tellWorkerPlay(PauseGameMessage.type, {}));
+    if (!told && !wasPaused) {
+      app?.unpause();
+    }
     this.updateLaunchStateIcon();
     return told
       ? PauseGameMessage.type.response(message.id, { run })
@@ -2343,9 +2976,13 @@ export class GamePlayerController {
 
   protected handleUnpauseGame = async (message: UnpauseGameMessage.Request) => {
     const app = this.controlledApp;
+    const wasPaused = app?.paused;
     app?.unpause();
     const told =
       app && (await this.tellWorkerPlay(UnpauseGameMessage.type, {}));
+    if (!told && wasPaused) {
+      app?.pause();
+    }
     this.updateLaunchStateIcon();
     return told
       ? UnpauseGameMessage.type.response(message.id, {})
@@ -2355,34 +2992,17 @@ export class GamePlayerController {
         });
   };
 
-  protected handleStepGameClock = async (
-    message: StepGameClockMessage.Request,
-  ) => {
-    const { seconds } = message.params;
-    const app = this.controlledApp;
-    app?.skip(seconds);
-    const told =
-      app &&
-      (await this.tellWorkerPlay(StepGameClockMessage.type, {
-        seconds,
-      }));
-    this.updateLaunchStateIcon();
-    return told
-      ? StepGameClockMessage.type.response(message.id, {})
-      : StepGameClockMessage.type.error(message.id, {
-          code: 1,
-          message: "no game loaded",
-        });
-  };
-
   protected handleStepGame = async (message: StepGameMessage.Request) => {
     const { traversal } = message.params;
     const run = this._workerPlay?.run ?? null;
     let answer: { done: boolean } | undefined;
+    this.setStepping(true);
     try {
       answer = await this.askWorkerGame(StepGameMessage.type, { traversal });
     } catch (e) {
       return StepGameMessage.type.error(message.id, toResponseError(e));
+    } finally {
+      this.setStepping(false);
     }
     if (answer) {
       return StepGameMessage.type.response(message.id, { ...answer, run });
@@ -2393,10 +3013,76 @@ export class GamePlayerController {
     });
   };
 
+  protected handleRollBackGame = (message: RollBackGameMessage.Request) =>
+    this.rollGame(RollBackGameMessage.type, message);
+
+  protected handleRollForwardGame = (message: RollForwardGameMessage.Request) =>
+    this.rollGame(RollForwardGameMessage.type, message);
+
+  protected async rollGame(
+    type: typeof RollBackGameMessage.type | typeof RollForwardGameMessage.type,
+    message: RollBackGameMessage.Request | RollForwardGameMessage.Request,
+  ) {
+    const play = this._workerPlay;
+    const run = play?.run ?? null;
+    let answer: RollBackGameMessage.Response["result"] | undefined;
+    try {
+      answer = await this.askWorkerGame(type, message.params);
+    } catch (e) {
+      return type.error(message.id, toResponseError(e));
+    }
+    if (answer?.held && this._workerPlay === play) {
+      this.controlledApp?.pause();
+      this.updateLaunchStateIcon();
+    }
+    if (answer) {
+      return type.response(message.id, { ...answer, run });
+    }
+    return type.error(message.id, {
+      code: 1,
+      message: "no game loaded",
+    });
+  }
+
+  protected setStepping(stepping: boolean) {
+    if (stepping !== this._stepping && !this._disposed) {
+      this._stepping = stepping;
+      this.publishGameState();
+    }
+  }
+
+  pauseGame() {
+    return this.handlePauseGame(PauseGameMessage.type.request({}));
+  }
+
+  resumeGame() {
+    return this.handleContinueGame(ContinueGameMessage.type.request({}));
+  }
+
+  stepGame(traversal: "in" | "out") {
+    return this.handleStepGame(StepGameMessage.type.request({ traversal }));
+  }
+
+  skipBeat(direction: -1 | 1) {
+    return this.requestHost(SkipBeatMessage.type, { direction }).catch(
+      (e: unknown) => {
+        console.error(e);
+        return { moved: false };
+      },
+    );
+  }
+
   protected handleContinueGame = async (
     message: ContinueGameMessage.Request,
   ) => {
     const run = this._workerPlay?.run ?? null;
+    const app = this.controlledApp;
+    const wasPaused = app?.paused;
+    app?.unpause();
+    if (this.startPending(this._workerPlay)) {
+      this.updateLaunchStateIcon();
+      return ContinueGameMessage.type.response(message.id, { done: false, run });
+    }
     let answer: { done: boolean } | undefined;
     try {
       answer = await this.askWorkerGame(
@@ -2405,6 +3091,11 @@ export class GamePlayerController {
       );
     } catch (e) {
       return ContinueGameMessage.type.error(message.id, toResponseError(e));
+    } finally {
+      if (!answer && wasPaused) {
+        app?.pause();
+      }
+      this.updateLaunchStateIcon();
     }
     if (answer) {
       return ContinueGameMessage.type.response(message.id, { ...answer, run });
@@ -2480,6 +3171,30 @@ export class GamePlayerController {
     });
   };
 
+  protected handleSetGameVariable = async (
+    message: SetGameVariableMessage.Request,
+  ) => {
+    let answer;
+    try {
+      answer = await this.askWorkerGame(
+        SetGameVariableMessage.type,
+        message.params,
+      );
+    } catch (e) {
+      return SetGameVariableMessage.type.error(message.id, {
+        code: 1,
+        message: (e as { message?: string })?.message ?? String(e),
+      });
+    }
+    if (answer) {
+      return SetGameVariableMessage.type.response(message.id, answer);
+    }
+    return SetGameVariableMessage.type.error(message.id, {
+      code: 1,
+      message: "no game loaded",
+    });
+  };
+
   protected handleGetGameEvaluationContext = async (
     message: GetGameEvaluationContextMessage.Request,
   ) => {
@@ -2513,10 +3228,14 @@ export class GamePlayerController {
   };
 
   loadProgram = async (program: SparkProgram) => {
+    if (this.acceptProgram(program)) await this.loadNewestProgram(program);
+  };
+
+  private acceptProgram(program: SparkProgram) {
     if (
       compiledElsewhere(program, this._options?.startFrom ?? program.startFrom)
     ) {
-      return;
+      return false;
     }
     this.refusePlay(playRefusalOf(program));
     for (const arrived of [...this._programWaiters]) {
@@ -2524,33 +3243,34 @@ export class GamePlayerController {
     }
     this._programAfterRestart?.arrive();
     this._programAfterRestart = undefined;
-    return this.loadNewestProgram(program);
-  };
+    if (!isRunnableProgram(program)) {
+      console.error("Program not compiled", program);
+      this._canonicalInvalid = true;
+      if (!this._completionSession && this.displayingSpeculative) {
+        this.setCompletionStatus("stale");
+      }
+      return false;
+    }
+    this._canonicalInvalid = false;
+    const isInitialProgram = !this._program;
+    this._program = program;
+    if (!this._startingPlay && !this._workerAppBuilding) {
+      workspace
+        ?.programHeld(programIdentity(program)!)
+        .catch((e) => reportUnlessRestarted(e));
+    }
+    if (isInitialProgram) this._resolveLoadingInitialProgram();
+    return true;
+  }
 
   protected loadNewestProgram = conflate(
     async (program: SparkProgram) => {
-      if (!isRunnableProgram(program)) {
-        console.error("Program not compiled", program);
-        this._canonicalInvalid = true;
-        if (!this._completionSession && this.displayingSpeculative) {
-          this.setCompletionStatus("stale");
-        }
-        return;
-      }
-      this._canonicalInvalid = false;
-      const isInitialProgram = !this._program;
-      this._program = program;
-      if (!this._startingPlay && !this._workerAppBuilding) {
-        workspace
-          ?.programHeld(programIdentity(program)!)
-          .catch((e) => reportUnlessRestarted(e));
-      }
-      if (this.playing) {
-        this.scheduleRestartGame();
-      } else {
+      if (this._program !== program || this._canonicalInvalid) return;
+      if (!this.playing) {
         this._options ??= {};
         this._options.startFrom ??= program.startFrom;
         this._options.workspace ??= program.workspace;
+        this.updateBarView({ workspace: this._options.workspace });
         if (this.completionPreviewHoldsScreen(program)) {
           void this.refreshCompletionFiles().catch(console.error);
         } else if (this._options.startFrom) {
@@ -2582,9 +3302,6 @@ export class GamePlayerController {
       }
       void this._saves.programChanged();
       this.updateLaunchStateIcon();
-      if (isInitialProgram) {
-        this._resolveLoadingInitialProgram();
-      }
     },
     true,
   );
@@ -2689,7 +3406,6 @@ export class GamePlayerController {
     const play: WorkerPlay = {
       program,
       state: "starting",
-      stepped: 0,
       ...(startFrom ? { startFrom } : {}),
       ...(save !== undefined ? { save } : {}),
     };
@@ -2715,6 +3431,9 @@ export class GamePlayerController {
       return false;
     };
     this._startingPlay = true;
+    this.setPreviewOutputApp(undefined);
+    this.setPreviewOutputIntent({ kind: "beat" });
+    this._inspectors.clear();
     try {
       await this.detachWorkerPreview();
       if (!current()) {
@@ -2800,14 +3519,11 @@ export class GamePlayerController {
         return abandon();
       }
       let workerPaused = app.paused;
-      const seconds = play.stepped;
-      play.stepped = 0;
       play.startSent = true;
       this._lastStartedRun = play;
       await link.request(StartPlayMessage.type, {
         run: play.run!,
         paused: workerPaused,
-        seconds,
       });
       for (;;) {
         if (!current()) {
@@ -2819,12 +3535,6 @@ export class GamePlayerController {
             workerPaused ? PauseGameMessage.type : UnpauseGameMessage.type,
             {},
           );
-          continue;
-        }
-        if (play.stepped !== 0) {
-          const seconds = play.stepped;
-          play.stepped = 0;
-          await this.askWorkerGame(StepGameClockMessage.type, { seconds });
           continue;
         }
         break;
@@ -2895,7 +3605,6 @@ export class GamePlayerController {
   }
 
   protected async releaseGames() {
-    this.cancelScheduledRestart();
     const plays = this._plays;
     const ending = this.endWorkerPlay();
     const detaching = this.detachWorkerPreview();
@@ -2917,6 +3626,14 @@ export class GamePlayerController {
 
   async detachWorkerPreview() {
     this._workerDetaches += 1;
+    this.setPreviewOutputApp(undefined);
+    if (this._displayedBeatDescription) {
+      this._displayedBeatDescription = null;
+      this.publishGameState();
+    }
+    if (this._beatPlay) {
+      this.endBeatPlay(this._beatPlay.id);
+    }
     for (const ended of [...this._displayWaiters]) {
       ended();
     }
@@ -2968,23 +3685,22 @@ export class GamePlayerController {
       GameEndedMessage.type.notification({ ...ending, run: play.run }),
       this.host,
     );
-    if (!this.refs.toolbar) {
-      this.showPlayButton();
+  }
+
+  protected releaseEndedPlay(owner: unknown) {
+    const play = this._workerPlay;
+    if (!play || play !== owner || !play.ended) {
+      return;
     }
+    play.ended = undefined;
+    this.updateLaunchStateIcon();
+    this.setEndingStatus(null);
   }
 
   protected setEndingStatus(ending: GameEnding | null) {
-    const element = this.refs.endingStatus;
-    if (!element) {
-      return;
-    }
-    element.textContent = ending ? endingStatusText(ending) : "";
-    element.title = ending ? endingStatusHover(ending) : "";
-    element.hidden = !ending;
-    if (ending) {
-      element.setAttribute("kind", ending.kind);
-    } else {
-      element.removeAttribute("kind");
+    if (ending !== this._ending) {
+      this._ending = ending;
+      this.publishGameState();
     }
   }
 
@@ -3015,7 +3731,6 @@ export class GamePlayerController {
     if (overtaken()) {
       return;
     }
-    this.showPlayButton();
     await new Promise((resolve) => window.requestAnimationFrame(resolve));
     if (overtaken()) {
       return;
@@ -3045,7 +3760,26 @@ export class GamePlayerController {
             selected.range.start.line,
           )
         : undefined;
+    const caret = this._inspectorCaret;
+    if (caret && reason !== "restart" && this._inspectorFollowsCursor &&
+        this.inspectorPreviewEligible() && options?.select !== false) {
+      const showedDefinition = await this.inspectStoppedDefinition(caret);
+      if (showedDefinition === undefined || overtaken() || caret !== this._inspectorCaret) return;
+      if (showedDefinition === true || (typeof showedDefinition === "object" && showedDefinition.showing)) {
+        this._pendingInspectorCaret = undefined;
+        this.showInspectedPosition(caret);
+      }
+      if (typeof showedDefinition === "object") {
+        this._pendingInspectorCaret = undefined;
+        this._options ??= {};
+        this._options.startFrom = { file: caret.uri, line: caret.line };
+        await workspace?.compileTextDocument({ textDocument: { uri: showedDefinition.compileUri } });
+        return;
+      }
+      if (showedDefinition) return;
+    }
     if (selected && workspace && options?.select !== false) {
+      this._pendingInspectorCaret = undefined;
       await workspace.selectTextDocument({
         textDocument: { uri: selected.uri },
         selectedRange: selected.range,
@@ -3140,7 +3874,6 @@ export class GamePlayerController {
           this.host,
         );
       }
-      this.showPlayButton();
       if (!outcome.previewShown) {
         await this.showPreviewAfterRefusal();
       }
@@ -3157,28 +3890,6 @@ export class GamePlayerController {
       });
     }
     return { started: false, refusal: outcome.refusal };
-  }
-
-  protected _restartGameTimeout?: ReturnType<typeof setTimeout>;
-
-  protected cancelScheduledRestart() {
-    if (this._restartGameTimeout != null) {
-      clearTimeout(this._restartGameTimeout);
-      this._restartGameTimeout = undefined;
-    }
-  }
-
-  protected scheduleRestartGame() {
-    this.cancelScheduledRestart();
-    this._restartGameTimeout = setTimeout(async () => {
-      this._restartGameTimeout = undefined;
-      if (this.playing && (await this.restartGame())) {
-        sendProtocolMessage(
-          GameReloadedMessage.type.notification({}),
-          this.host,
-        );
-      }
-    }, 1000);
   }
 
   async buildWorkerApp(link: WorkerGameLink, owned?: () => boolean) {
@@ -3200,6 +3911,7 @@ export class GamePlayerController {
   ) {
     const old = this._app;
     if (old && owned()) {
+      this.setPreviewOutputApp(undefined);
       profile("start", "app/destroy");
       await old.destroy(true);
       if (this._app === old) {
@@ -3211,9 +3923,15 @@ export class GamePlayerController {
     await this.ensureAudioContext();
     profile("start", "app/create");
     const app = this.createApp(game, previewing);
+    if (previewing) {
+      if (document.visibilityState === "hidden") {
+        app.audio?.pausePlayers();
+      }
+    }
     if (owned()) {
       this._app = app;
       this._appPlay = play;
+      if (previewing) this.setPreviewOutputApp(app);
     }
     profile("end", "app/create");
     profile("start", "app/init");
@@ -3232,6 +3950,7 @@ export class GamePlayerController {
   protected createApp(game: GameEndpoint, previewing: boolean): Application {
     return new Application(game, this.refs.gameView, this.refs.gameUI, {
       previewing,
+      placeholders: this._placeholders,
       audioContext: this._audioContext,
       assetCache: getSharedAssetCache(),
     });
@@ -3253,6 +3972,12 @@ export class GamePlayerController {
           const message = msg.params.message;
           const location = msg.params.location;
           this.recordRuntimeError(owner, { message, type, location });
+          if (!this.displayingSpeculative) {
+            sendProtocolMessage(
+              GameEncounteredRuntimeErrorMessage.type.notification(msg.params),
+              this.host,
+            );
+          }
           if (type === ErrorType.Error) {
             console.error(message, location);
           } else if (type === ErrorType.Warning) {
@@ -3260,6 +3985,20 @@ export class GamePlayerController {
           } else {
             console.log(message, location);
           }
+        }
+      },
+    );
+    game.connection.outgoing.addListener(
+      GameToggledConsoleMessage.method,
+      (msg) => {
+        if (
+          GameToggledConsoleMessage.type.isNotification(msg) &&
+          !this.displayingSpeculative
+        ) {
+          sendProtocolMessage(
+            GameToggledConsoleMessage.type.notification(msg.params),
+            this.host,
+          );
         }
       },
     );
@@ -3295,7 +4034,7 @@ export class GamePlayerController {
     );
     game.connection.outgoing.addListener(GameExecutedMessage.method, (msg) => {
       if (GameExecutedMessage.type.isNotification(msg)) {
-        this.updateExecutionLabels(msg.params);
+        this.updateExecutionLabels(msg.params, this.runOf(owner) ?? null);
         if (this.displayingSpeculative) {
           return;
         }
@@ -3316,10 +4055,29 @@ export class GamePlayerController {
         );
       }
     });
+    game.connection.outgoing.addListener(GamePlayedBeatMessage.method, (msg) => {
+      if (GamePlayedBeatMessage.type.isNotification(msg)) {
+        this.endBeatPlay(msg.params.playId);
+      }
+    });
     game.connection.outgoing.addListener(GameSteppedMessage.method, (msg) => {
       if (GameSteppedMessage.type.isNotification(msg)) {
+        this.updateBar(reducePlayerBar(this._bar, msg, this.runOf(owner) ?? null));
         sendProtocolMessage(
           GameSteppedMessage.type.notification({
+            ...msg.params,
+            run: this.runOf(owner),
+          }),
+          this.host,
+        );
+      }
+    });
+    game.connection.outgoing.addListener(GameRolledMessage.method, (msg) => {
+      if (GameRolledMessage.type.isNotification(msg)) {
+        this.releaseEndedPlay(owner);
+        this.updateBar(reducePlayerBar(this._bar, msg, this.runOf(owner) ?? null));
+        sendProtocolMessage(
+          GameRolledMessage.type.notification({
             ...msg.params,
             run: this.runOf(owner),
           }),
@@ -3355,6 +4113,15 @@ export class GamePlayerController {
         }
       },
     );
+    game.connection.outgoing.addListener(GameShownBeatMessage.method, (msg) => {
+      if (
+        GameShownBeatMessage.type.isNotification(msg) &&
+        msg.params.finished !== this._shownBeatFinished
+      ) {
+        this._shownBeatFinished = msg.params.finished;
+        this.publishGameState();
+      }
+    });
     game.connection.outgoing.addListener(
       GameAutoAdvancedToContinueMessage.method,
       (msg) => {
@@ -3453,10 +4220,12 @@ export class GamePlayerController {
     options?: {
       speculative?: boolean;
       current?: () => boolean;
+      playId?: number;
+      landing?: { pending: boolean; id: number };
     },
   ): Promise<boolean> => {
     const link = workspace?.gameLink;
-    if (!link || this._startingPlay || this._workerPlay) {
+    if (!link || this._startingPlay || this._workerPlay || this._disposed) {
       return false;
     }
     if (workspace?.isSetAside?.({ file, line })) {
@@ -3467,6 +4236,7 @@ export class GamePlayerController {
     }
     this.morphs?.setSession(`preview:${file}:${line}`);
     const selectionVersion = this._selectionVersion;
+    const intent = this._previewOutputIntent;
     const update = ++this._previewUpdates;
     for (const ended of [...this._displayWaiters]) {
       ended();
@@ -3518,6 +4288,18 @@ export class GamePlayerController {
     if (this._workerAppFresh) {
       this.restoreWorkerDebugger(link);
     }
+    if (intent !== this._previewOutputIntent) return false;
+    const displayedApp = this._previewOutputApp;
+    const replay = options?.playId;
+    const ui = displayedApp?.ui;
+    ui?.beginPreviewReplay(intent.kind === "beat" ? replay : undefined);
+    displayedApp?.audio?.discardHeldMovies();
+    displayedApp?.audio?.setNewSourcesHeld(true);
+    if (intent.kind === "beat" && (intent.carry?.program !== program || options?.speculative)) {
+      intent.carry = undefined;
+    }
+    if (this._previewBeat) this._previewBeat.confirmed = false;
+    this.updateStoppedPreviewOutput();
     const shown = this._completionShown;
     let result:
       | {
@@ -3526,6 +4308,10 @@ export class GamePlayerController {
           path?: string;
           refused?: string;
           ending?: GameEnding;
+          playing?: boolean;
+          beatRefusal?: string;
+          shownBeatDescription?: GameState["shownBeatDescription"];
+          shownAddress?: number;
         }
       | undefined;
     let ended!: () => void;
@@ -3543,12 +4329,13 @@ export class GamePlayerController {
           keep: shown ? programIdentity(shown.program) : undefined,
           real: programIdentity(this._program),
           fresh: this._workerAppFresh,
+          ...(options?.playId != null ? { playId: options.playId } : {}),
         }),
         ending,
       ]);
     } catch (e) {
       reportUnlessRestarted(e);
-      return false;
+      result = { displayed: false };
     } finally {
       this._displayWaiters.delete(ended);
     }
@@ -3560,27 +4347,63 @@ export class GamePlayerController {
     if (result.displayed && detaches === this._workerDetaches) {
       this._workerAppFresh = false;
     }
-    if (overtaken() || !result.displayed) {
+    if (options?.playId != null && !result.playing) {
+      this.endBeatPlay(options.playId);
+    }
+    if (overtaken() || intent !== this._previewOutputIntent) {
+      if (replay != null) ui?.cancelPreviewReplay(replay);
       return false;
+    }
+    if (!result.displayed) {
+      if (intent.kind === "beat") intent.carry = undefined;
+      if (replay != null) ui?.cancelPreviewReplay(replay);
+      displayedApp?.audio?.discardHeldMovies();
+      this.updateStoppedPreviewOutput();
+      return false;
+    }
+    if (!options?.speculative) {
+      this._beatRefusal = result.beatRefusal ?? null;
+      this.noteShownBeat(result.shownAddress ?? null, update, options?.landing);
     }
     this.setEndingStatus(result.ending ?? null);
     if (!options?.speculative) {
       this.beginPreviewRuntimeRun(program, link, file, line, result.errors ?? []);
     }
+    let accepted = false;
     if (selectionVersion === this._selectionVersion) {
       this._previewPosition = { uri: file, line };
+      const destination = intent.kind === "beat" ? intent.destination : undefined;
+      if (displayedApp && displayedApp === this._previewOutputApp &&
+          (!destination || (destination.uri === file && destination.line === line && !options?.speculative))) {
+        accepted = true;
+        ui?.confirmPreviewDisplay(replay, result.path === "repeat");
+        this._previewBeat = { ...this._previewPosition, program, app: displayedApp, confirmed: true };
+        if (destination) this.setPreviewOutputIntent({ kind: "beat" });
+        else this.updateStoppedPreviewOutput();
+      }
+      this._displayedBeatDescription = result.shownBeatDescription ?? null;
       this.publishGameState();
     }
+    if (!accepted && replay != null) ui?.cancelPreviewReplay(replay);
     return true;
   };
 
   protected restoreWorkerDebugger(link: WorkerGameLink) {
     const options = this._options;
-    const sent: Promise<unknown>[] = [];
+    const sent: Promise<unknown>[] = [
+      link.request(SetPreviewAudioMessage.type, { enabled: this._playAudio }),
+    ];
     if (options?.startingValues) {
       sent.push(
         link.request(SetGameStartingValuesMessage.type, {
           values: options.startingValues,
+        }),
+      );
+    }
+    if (options?.startingDisplayMode) {
+      sent.push(
+        link.request(SetStartingDisplayModeMessage.type, {
+          mode: options.startingDisplayMode,
         }),
       );
     }

@@ -1,0 +1,6 @@
+store total = 0
+
+scene start
+  & for _, v in { 1, 2, 3 } do total += v end
+  after
+end

@@ -1,0 +1,8 @@
+{
+  "area": "choice-line-styling",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/compiler/choiceLineStyling.test.ts",
+    "test": "a span in choice text closes at its region's end, a suppression bracket included > the label and the output write the span closed at the bracket, and a mark after it is text"
+  }
+}

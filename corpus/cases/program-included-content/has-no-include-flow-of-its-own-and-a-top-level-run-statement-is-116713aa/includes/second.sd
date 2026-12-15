@@ -1,0 +1,7 @@
+scene S
+  In S {bump()}.
+  -> .more
+  branch more
+    More.
+  end
+end

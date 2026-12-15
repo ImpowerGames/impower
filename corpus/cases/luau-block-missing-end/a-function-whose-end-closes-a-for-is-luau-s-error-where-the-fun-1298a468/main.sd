@@ -1,0 +1,7 @@
+function f()
+  for i = 1, 2 do
+    local a = 1
+end
+
+Hello there.
+done

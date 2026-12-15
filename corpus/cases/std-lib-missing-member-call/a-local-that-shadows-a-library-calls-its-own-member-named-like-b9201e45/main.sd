@@ -1,0 +1,12 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+local math = { pi = function() return 1 end }
+assert(math.pi() == 1, "got " .. tostring(math.pi()))
+
+end

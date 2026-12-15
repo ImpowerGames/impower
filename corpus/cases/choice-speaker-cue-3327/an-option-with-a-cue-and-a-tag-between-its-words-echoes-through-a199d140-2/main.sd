@@ -1,0 +1,7 @@
+scene start
+  choose
+    * Pick # quiet[ it] the lock # done
+  end
+  Done.
+  done
+end

@@ -1,28 +1,69 @@
 import type { NotificationMessage } from "@impower/jsonrpc/src/common/types/NotificationMessage";
 import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMessage";
+import type { ImageRecords, StyleImageRecords } from "../../modules/ui/classes/UIModule";
+import type { Event } from "../types/Event";
+import type { AudioInstruction } from "../types/Instruction";
 import type { Instructions } from "../types/Instructions";
 import { isAdvanceKey } from "../utils/isAdvanceKey";
+import { pageKey } from "../utils/pageKey";
 import { BEAT_LEAD_MS } from "../utils/sharedClock";
+
+const CARRIED_AUDIO_WAIT_MS = 1000;
 import { Clock } from "./Clock";
 import type { Game } from "./Game";
 import { EventMessage } from "./messages/EventMessage";
+import {
+  InteractiveFictionPresenter,
+  textstreamOpenAfter,
+} from "./presenters/InteractiveFictionPresenter";
+import type { PresentOptions, Presenter } from "./presenters/Presenter";
+import { StagePresenter } from "./presenters/StagePresenter";
+import {
+  layoutEvents,
+  openInitialLayouts,
+  presentsText,
+  routeLine,
+  textLayoutOpenAfter,
+  UNSHOWN_TEXT_MESSAGE,
+} from "./presenters/textLayouts";
+import { advancesInStream, streamRun } from "./presenters/streamRuns";
+import { VisualNovelPresenter } from "./presenters/VisualNovelPresenter";
 
-export function writeBeatText(
-  ui: Game["module"]["ui"],
-  instructions: Instructions,
-  instant = false,
-  time?: number,
-): Promise<void>[] {
-  return Object.entries(instructions.text ?? {}).map(([target, events]) =>
-    ui.text.write(
-      target,
-      events,
-      instant,
-      time,
-      instant ? 0 : (instructions.extended?.[target] ?? 0),
-    ),
-  );
+export { writeBeatText } from "./presenters/VisualNovelPresenter";
+
+interface PresenterKind {
+  presents(game: Game, instructions: Instructions): boolean;
+  create(game: Game, instructions: Instructions, options: PresentOptions): Presenter;
 }
+
+const PRESENTERS: readonly PresenterKind[] = [
+  {
+    presents: (game, instructions) =>
+      !presentsText(instructions) || textLayoutOpenAfter(game, instructions),
+    create: (game, instructions, options) =>
+      new VisualNovelPresenter(game, instructions, options),
+  },
+  {
+    presents: textstreamOpenAfter,
+    create: (game, instructions, options) =>
+      new InteractiveFictionPresenter(game, instructions, options),
+  },
+];
+
+const CHOICE_KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
+
+const NEXT_KEYS = ["ArrowDown", "ArrowRight"];
+
+const PREVIOUS_KEYS = ["ArrowUp", "ArrowLeft"];
+
+const reportedUnshownText = new WeakSet<Game>();
+
+const finishesPlay = (params: Event): boolean => {
+  if (params.type === "pointerdown") {
+    return params.button === 0;
+  }
+  return params.type === "keydown" && isAdvanceKey(params);
+};
 
 export class Coordinator<G extends Game> {
   protected _game: G;
@@ -43,23 +84,162 @@ export class Coordinator<G extends Game> {
 
   protected _onTick?: (deltaMS: number) => void;
 
-  constructor(game: G, instructions: Instructions) {
+  protected _recheckReadiness?: () => void;
+
+  protected _startLine?: () => void;
+
+  protected _still = false;
+
+  protected _imageRecordsBefore?: ImageRecords;
+  get imageRecordsBefore(): ImageRecords | undefined {
+    return this._imageRecordsBefore;
+  }
+
+  protected _styleImageRecordsAfter?: StyleImageRecords;
+  get styleImageRecordsAfter(): StyleImageRecords | undefined {
+    return this._styleImageRecordsAfter;
+  }
+
+  protected _presented = false;
+  get presented(): boolean {
+    return this._presented;
+  }
+
+  protected _lineStartedMS: number | null = 0;
+
+  protected _presenters: Presenter[] = [];
+
+  protected _displayed = false;
+
+  protected _routed = false;
+
+  protected _chosen = false;
+
+  protected _focused: number | null = null;
+
+  protected _plays = false;
+
+  protected _played?: () => void;
+
+  protected _motionEnded?: boolean;
+
+  protected _playId?: number;
+
+  protected _reportsShown = false;
+
+  protected _reportedFinished = false;
+
+  protected _whole = false;
+
+  protected _carriedAudio?: Record<string, AudioInstruction[]>;
+
+  protected _executes = false;
+
+  protected _finishingBeforeStart = false;
+
+  protected _audioTriggerIds: number[] = [];
+
+  constructor(
+    game: G,
+    instructions: Instructions,
+    options?: {
+      settled?: "restored" | "presented";
+      played?: () => void;
+      playId?: number;
+      held?: boolean;
+      still?: boolean;
+      imageRecordsBefore?: ImageRecords;
+      styleImageRecordsAfter?: StyleImageRecords;
+      whole?: boolean;
+      audio?: Record<string, AudioInstruction[]>;
+    },
+  ) {
     this._game = game;
+    this._still = Boolean(options?.still);
+    this._imageRecordsBefore = options?.imageRecordsBefore;
+    this._styleImageRecordsAfter = options?.styleImageRecordsAfter;
+    this._whole = Boolean(options?.whole);
+    this._playId = options?.playId;
+    this._carriedAudio = options?.audio;
     this._instructions = instructions;
-    if (game.context.system.previewing) {
+    this._reportsShown =
+      !game.context.system.previewing &&
+      !game.context.system.simulating &&
+      !game.replaying;
+    if (this._reportsShown) {
+      game.shownBeat(false);
+    }
+    if (options?.settled) {
+      this.onSettle(options.settled === "restored");
+    } else if (game.context.system.previewing && options?.played) {
+      this.onPlay(options.played);
+    } else if (game.context.system.previewing) {
       this.onPreview();
+    } else if (options?.held) {
+      this.onHold();
     } else {
       this.onExecute();
     }
+  }
+
+  endTurn(): void {
+    this._game.module.audio.endTurn(this._audioTriggerIds);
+  }
+
+  release(): void {
+    this._game.module.audio.releaseTriggers(this._audioTriggerIds);
+    this._audioTriggerIds = [];
+  }
+
+  get playing(): boolean {
+    return this._played != null;
   }
 
   onPreview() {
     this.display({ instant: true, preview: true });
   }
 
+  onPlay(played: () => void) {
+    this._plays = true;
+    this._played = played;
+    this._game.module.ui.setBeatPlaying(true);
+    this._onTick = this.display({ preview: true });
+    this._onTick?.(0);
+  }
+
+  settle(): void {
+    const played = this._played;
+    if (!played) {
+      return;
+    }
+    this._played = undefined;
+    this._onTick = undefined;
+    this._game.module.ui.setBeatPlaying(false);
+    this.display({ instant: true, preview: true });
+    played();
+  }
+
+  onSettle(restored: boolean) {
+    this._displayed = restored;
+    this.display({ instant: true, presented: !restored });
+    this._startedExecution = true;
+    this._onTick = () => {};
+  }
+
+  onHold() {
+    this._onTick = this.display();
+  }
+
   onExecute() {
+    this._executes = true;
     this._onTick = this.display();
     this._onTick?.(0);
+  }
+
+  recheckReadiness() {
+    if (this._onTick) {
+      this._recheckReadiness?.();
+    }
   }
 
   onUpdate(time: Clock) {
@@ -67,15 +247,35 @@ export class Coordinator<G extends Game> {
       this._onTick(time.deltaMS);
       this._elapsedMS += time.deltaMS;
     }
+    if (this._plays) {
+      if (this._finishedExecution && this._motionEnded === undefined) {
+        this._motionEnded = false;
+        void this._game.module.ui.motionEnded().then(() => {
+          this._motionEnded = true;
+        });
+      }
+      if (this._motionEnded) {
+        this.settle();
+      }
+      return;
+    }
     const advance = this.shouldContinue();
     if (advance === 1) {
       this._game.autoAdvancedToContinue();
     } else if (advance === 2) {
       this._game.clickedToContinue();
+    } else if (advance === 3) {
+      this._game.clickedToFinishRun();
     }
   }
 
   onMessage(msg: RequestMessage | NotificationMessage) {
+    if (this._plays) {
+      if (EventMessage.type.isNotification(msg) && finishesPlay(msg.params)) {
+        this.settle();
+      }
+      return;
+    }
     if (EventMessage.type.isNotification(msg)) {
       const params = msg.params;
       if (params.type === "pointerdown") {
@@ -83,11 +283,95 @@ export class Coordinator<G extends Game> {
           this.interact();
         }
       } else if (params.type === "keydown") {
+        if (this.handleChoiceKey(params)) {
+          return;
+        }
         if (isAdvanceKey(params)) {
           this.interact();
         }
       }
     }
+  }
+
+  protected handleChoiceKey(
+    params: Parameters<typeof isAdvanceKey>[0],
+  ): boolean {
+    const count = this._instructions.choices?.length ?? 0;
+    if (count === 0 || params.altKey || params.ctrlKey || params.metaKey) {
+      return false;
+    }
+    const key = params.key;
+    const number = CHOICE_KEYS.indexOf(key);
+    if (number >= 0) {
+      if (number < count && !params.repeat) {
+        this.choose(number);
+      }
+      return true;
+    }
+    const step = NEXT_KEYS.includes(key)
+      ? 1
+      : PREVIOUS_KEYS.includes(key)
+        ? -1
+        : 0;
+    if (step !== 0) {
+      const from = this._focused ?? (step > 0 ? -1 : count);
+      this.focusChoice((from + step + count) % count);
+      return true;
+    }
+    if (this._focused !== null && isAdvanceKey(params)) {
+      this.choose(this._focused);
+      return true;
+    }
+    return false;
+  }
+
+  protected focusChoice(index: number | null): void {
+    this._focused = index;
+    for (const presenter of this._presenters) {
+      presenter.focus?.(index);
+    }
+  }
+
+  protected choose(index: number): void {
+    const game = this._game;
+    const count = this._instructions.choices?.length ?? 0;
+    if (
+      this._plays ||
+      game.ending ||
+      this._chosen ||
+      index < 0 ||
+      index >= count
+    ) {
+      return;
+    }
+    this._chosen = true;
+    if (this._focused !== null) {
+      this.focusChoice(null);
+    }
+    for (const presenter of this._presenters) {
+      presenter.chose?.(index);
+    }
+    game.chosePathToContinue(index);
+  }
+
+  protected presenters(options: Omit<PresentOptions, "stage">): Presenter[] {
+    const game = this._game;
+    const instructions = this._instructions;
+    const open = PRESENTERS.filter((kind) => kind.presents(game, instructions));
+    if (open.length === 0) {
+      if (
+        presentsText(instructions) &&
+        !game.replaying &&
+        !reportedUnshownText.has(game)
+      ) {
+        reportedUnshownText.add(game);
+        game.warn(UNSHOWN_TEXT_MESSAGE, instructions.source);
+      }
+      return [new StagePresenter(game, instructions, { ...options, stage: true })];
+    }
+    return open.map((kind, index) =>
+      kind.create(game, instructions, { ...options, stage: index === 0 }),
+    );
   }
 
   protected interact(): void {
@@ -108,6 +392,39 @@ export class Coordinator<G extends Game> {
     const instructions = this._instructions;
     const waitingForChoice =
       instructions.choices && instructions.choices.length > 0;
+    if (this._whole && this._startedExecution) {
+      this._whole = false;
+      this.showWhole();
+    }
+    if (this._interacted && this._lineStartedMS == null && game.module.ui.endLeave()) {
+      this._interacted = false;
+      return 0;
+    }
+    if (
+      instructions.auto &&
+      !instructions.gatherEnds &&
+      this._interacted &&
+      !waitingForChoice &&
+      (!instructions.onward ||
+        advancesInStream(game, instructions, game.module.interpreter.queuedBeats))
+    ) {
+      if (!this._startedExecution) {
+        this._finishingBeforeStart = true;
+        return 0;
+      }
+      this._interacted = false;
+      if (!this._finishedExecution) {
+        this.showWhole();
+      }
+      return 3;
+    }
+    if (this._lineStartedMS == null) {
+      if (!this._interacted || waitingForChoice) {
+        return 0;
+      }
+      this._interacted = false;
+      this.showWhole();
+    }
     if (instructions.hold) {
       return this.continueOnInteraction(waitingForChoice);
     }
@@ -119,7 +436,7 @@ export class Coordinator<G extends Game> {
     }
     if (!instructions.text && !waitingForChoice && !instructions.audio) {
       const totalDurationMS = (instructions.end ?? 0) * 1000;
-      if (this._elapsedMS >= totalDurationMS) {
+      if (this._elapsedMS - (this._lineStartedMS ?? 0) >= totalDurationMS) {
         return 1;
       }
       return 0;
@@ -127,6 +444,7 @@ export class Coordinator<G extends Game> {
     const timeMSSinceTyped = this._elapsedMS - this._timeTypedMS;
     if (instructions.auto) {
       const autoAdvanceDelay =
+        instructions.pause ??
         game.context.preferences?.["flow"]?.["auto_advance_delay"];
       if (
         !waitingForChoice &&
@@ -139,6 +457,19 @@ export class Coordinator<G extends Game> {
     return this.continueOnInteraction(waitingForChoice);
   }
 
+  carryOn(): boolean {
+    if (
+      !this._executes ||
+      !this._instructions.onward ||
+      !this._finishedExecution ||
+      this.shouldContinue() !== 1
+    ) {
+      return false;
+    }
+    this._game.autoAdvancedToContinue();
+    return true;
+  }
+
   protected continueOnInteraction(waitingForChoice: boolean | undefined): number {
     if (this._interacted) {
       this._interacted = false;
@@ -147,182 +478,269 @@ export class Coordinator<G extends Game> {
         return 2;
       }
       if (this._startedExecution && !waitingForChoice) {
-        this.display({ instant: true });
-        this._finishedExecution = true;
+        this.showWhole();
       }
     }
     return 0;
   }
 
+  protected showWhole(): void {
+    this._startLine?.();
+    this.display({ instant: true, textOnly: true });
+    this.finishExecution();
+  }
+
+  protected finishExecution(): void {
+    if (!this._finishedExecution) {
+      const game = this._game;
+      game.module.ui.afterCompose(() => game.module.assets.onBeatSettled());
+    }
+    this._finishedExecution = true;
+    if (this._reportsShown && !this._reportedFinished) {
+      this._reportedFinished = true;
+      this._game.shownBeat(true);
+    }
+  }
+
   protected display(options?: {
     instant?: boolean;
     preview?: boolean;
+    presented?: boolean;
+    textOnly?: boolean;
   }): ((deltaMS: number) => void) | undefined {
+    this._recheckReadiness = undefined;
     const game = this._game;
-    const instructions = this._instructions;
-
-    const autoAdvance = instructions?.auto;
 
     const instant = options?.instant;
     const previewing = options?.preview;
 
-    const transientLayers: string[] = game.module.ui.getTransientTargets();
+    game.module.ui.setMotion(!instant && !this._still, this._still);
+
+    openInitialLayouts(
+      game,
+      Boolean(instant) || Boolean(game.context.system.simulating),
+    );
+
+    if (!this._routed) {
+      this._routed = true;
+      game.module.ui.premountOpened(layoutEvents(this._instructions));
+      this._instructions = routeLine(game, this._instructions);
+    }
+    const instructions = this._instructions;
+
+    if (!this._displayed) {
+      game.module.ui.page.shown(pageKey(instructions));
+      game.module.ui.streams.shown(pageKey(instructions));
+      game.module.ui.casts.shown(pageKey(instructions));
+    }
+    const presenters = this.presenters({
+      instant,
+      preview: previewing,
+      textOnly: options?.textOnly,
+      choose: (index) => this.choose(index),
+    });
+    this._displayed = true;
+    this._presenters = presenters;
+    for (const presenter of presenters) {
+      presenter.record?.();
+    }
+    game.module.ui.streams.record(
+      instructions,
+      streamRun(game, [instructions, ...game.module.interpreter.queuedBeats]),
+    );
+    game.module.ui.casts.record(instructions);
+    const presenter = {
+      present: (time?: number) => {
+        game.module.ui.takeImageRecordsBeforeWrite();
+        game.module.ui.line(instructions);
+        for (const p of presenters) {
+          p.present(time);
+        }
+        const written = game.module.ui.takeImageRecordsBeforeWrite();
+        if (written) {
+          this._imageRecordsBefore ??= written;
+          this._presented = true;
+          const kept = this._styleImageRecordsAfter;
+          this._styleImageRecordsAfter = undefined;
+          if (kept) {
+            game.module.ui.keepStyleImageRecords(game.module.ui.withStyleReports(kept));
+            game.module.ui.untrackStyleReports();
+          }
+        }
+      },
+      finish: () => {
+        game.module.ui.streams.typed();
+        for (const p of presenters) {
+          p.finish();
+        }
+      },
+    };
 
     const extended = Boolean(instructions.extended);
+    const silent = previewing && !instant && !game.previewAudio;
 
-    if (!instant && !extended) {
+    if ((!instant || options?.presented) && !extended && !silent) {
       game.module.audio.stopChannel("sound");
       game.module.audio.stopChannel("voice");
     }
-    game.module.audio.stopChannel("typewriter");
+    if (!silent) {
+      game.module.audio.stopChannel("typewriter");
+    }
 
-    const updateUI = (time?: number) => {
-      const composed = game.module.ui.beginCompose();
-      writeUI(time);
-      if (composed) {
-        void game.module.ui.endCompose(time != null ? { time } : {});
-      }
-    };
-    const writeUI = (time?: number) => {
-      if (!extended || instructions.text) {
-        game.module.ui.text.clearAll(transientLayers);
-      }
-      if (!extended) {
-        game.module.ui.image.clearAll(
-          transientLayers.filter((layer) => !instructions.image?.[layer]),
-        );
-      }
-      game.module.ui.image.restoreCleared(instructions);
-
-      game.module.ui.showLayout("main");
-      game.module.ui.reveal();
-
-      const indicatorStyle: Record<string, string | null> = {};
-      if (autoAdvance || game.shownEnding) {
-        indicatorStyle["display"] = "none";
-      } else {
-        indicatorStyle["transition"] = "none";
-        indicatorStyle["opacity"] = instant ? "1" : "0";
-        indicatorStyle["animation-play-state"] = "paused";
-        indicatorStyle["display"] = null;
-      }
-      game.module.ui.style.update("continue_indicator", indicatorStyle);
-
-      const choiceTargets = instructions.choices;
-      if (choiceTargets) {
-        choiceTargets.forEach((target, index) => {
-          const handleClick = (): void => {
-            if (game.ending) {
-              return;
-            }
-            game.module.ui.text.clearAll(choiceTargets);
-            game.module.ui.image.clearAll(choiceTargets);
-            game.module.ui.unobserve("click", target);
-            game.module.ui.hideAll(choiceTargets);
-            game.chosePathToContinue(index);
-          };
-          game.module.ui.observe("click", target, handleClick);
-        });
-      }
-
-      writeBeatText(game.module.ui, instructions, instant, time);
-
-      if (instructions.image) {
-        Object.entries(instructions.image).forEach(([target, events]) =>
-          game.module.ui.image.write(target, events, instant, time),
-        );
-      }
-
-      if (instructions.layout) {
-        const settle = !!instant || Boolean(game.context.system.simulating);
-        Object.values(instructions.layout).forEach((events) =>
-          game.module.ui.composeWait(
-            game.module.ui.applyLayoutInstructions(events, settle),
-          ),
-        );
-      }
-
-      game.module.ui.refreshLayouts();
-    };
-
+    const ownAudio = new Map(Object.entries(instructions.audio ?? {}));
+    const carriedAudio = new Map(Object.entries(this._carriedAudio ?? {}));
     const audioTriggerIds =
-      instant || !instructions.audio
+      instant || silent
         ? []
-        : Object.entries(instructions.audio).map(([target, events]) =>
-            game.module.audio.schedule(target, events),
+        : Array.from(
+            new Set([...ownAudio.keys(), ...carriedAudio.keys()]),
+            (target) => {
+              const carried = carriedAudio.get(target);
+              const own = ownAudio.get(target) ?? [];
+              return carried
+                ? game.module.audio.scheduleWithCarried(target, carried, own)
+                : game.module.audio.schedule(target, own);
+            },
           );
+    this._audioTriggerIds.push(...audioTriggerIds);
+    game.module.audio.awaitStart(audioTriggerIds);
 
     const assets = game.module.assets;
     const simulating = Boolean(game.context.system.simulating);
     const assetTriggerId =
       instant || simulating ? null : assets.prepareBeat(instructions);
     let loadTriggerId: number | null = null;
-    if (instructions.load && !simulating) {
-      if (!instant) {
-        loadTriggerId = assets.runLoad(instructions.load);
-      } else if (previewing) {
-        assets.runLoad(instructions.load);
-      }
+    let pendingLoad =
+      instructions.load && !simulating && !instant ? instructions.load : null;
+    if (instructions.load && !simulating && instant && previewing) {
+      assets.runLoad(instructions.load);
     }
-    const cutscene = instructions.cutscene?.[0];
+    const movie = instructions.cutscene?.[0];
+    const cutscene = movie && this._playId != null
+      ? { ...movie, playId: this._playId }
+      : movie;
     let cutsceneTriggerId: number | null = null;
 
     const handleFinished = (): void => {
-      const indicatorStyle: Record<string, string | null> = {};
-      indicatorStyle["transition"] = null;
-      indicatorStyle["opacity"] = "1";
-      indicatorStyle["animation-play-state"] = previewing
-        ? "paused"
-        : "running";
-      game.module.ui.style.update("continue_indicator", indicatorStyle);
-      this._finishedExecution = true;
+      presenter.finish();
+      this.finishExecution();
     };
 
     if (instant || game.context.system.simulating) {
       if (cutscene && (previewing || simulating)) {
         game.module.ui.runCutscene(cutscene);
       }
-      updateUI();
+      presenter.present();
       handleFinished();
-      if (previewing && !simulating) {
+      if ((previewing || options?.presented) && !simulating) {
         game.module.ui.afterCompose(() => assets.onBeatDisplayed());
       }
       return;
     }
 
     let elapsedMS = 0;
+    let carriedWaitedMS = 0;
+    let carriedWaitEnded = carriedAudio.size === 0;
+    const carriedWaitOver = () => {
+      if (!carriedWaitEnded) {
+        const audio = game.module.audio;
+        carriedWaitEnded =
+          carriedWaitedMS >= CARRIED_AUDIO_WAIT_MS ||
+          audioTriggerIds.every((n) => audio.carriedLoadsSettled(n)) ||
+          audioTriggerIds.some((n) => audio.carriedLoadFailed(n));
+        if (carriedWaitEnded) {
+          audio.endCarriedWait(audioTriggerIds);
+        }
+      }
+      return carriedWaitEnded;
+    };
     let ready = false;
+    let started = false;
+    let readyBetweenTicksAt: number | null = null;
     let finished = false;
+    let beatTime: number | undefined;
     const totalDurationMS = (instructions.end ?? 0) * 1000;
+    const atOnce = Boolean(instructions.onward) && totalDurationMS === 0;
+    const start = (time?: number, sound = true) => {
+      if (started) {
+        return;
+      }
+      started = true;
+      this._lineStartedMS = time === beatTime ? 0 : this._elapsedMS;
+      const now = game.context.system.now();
+      const at = time ?? now + BEAT_LEAD_MS;
+      if (sound) {
+        game.module.audio.triggerAll(audioTriggerIds, at);
+      }
+      game.module.audio.endTurn(audioTriggerIds);
+      elapsedMS = -(at - now + game.module.audio.outputLatency * 1000);
+    };
+    const becomeReady = (): boolean => {
+      if (pendingLoad) {
+        loadTriggerId = assets.runLoad(pendingLoad);
+        pendingLoad = null;
+      }
+      const audioLoaded = audioTriggerIds
+        .map((n) => game.module.audio.isReady(n))
+        .every(Boolean);
+      const carriedWaitDone = carriedWaitOver();
+      const audioReady =
+        this._finishingBeforeStart || (audioLoaded && carriedWaitDone);
+      const assetsReady =
+        assetTriggerId == null || assets.isReady(assetTriggerId);
+      const loadReady = loadTriggerId == null || assets.isReady(loadTriggerId);
+      if (!audioReady || !assetsReady || !loadReady) {
+        return false;
+      }
+      ready = true;
+      this._startedExecution = true;
+      const time = game.context.system.now() + BEAT_LEAD_MS;
+      beatTime = time;
+      const line = game.module.ui.beginLine(time);
+      if (assetTriggerId != null) {
+        assets.trigger(assetTriggerId);
+      }
+      if (loadTriggerId != null) {
+        assets.trigger(loadTriggerId);
+      }
+      if (cutscene) {
+        cutsceneTriggerId = game.module.ui.runCutscene(cutscene);
+        this._cutscenePlaying = true;
+      }
+      presenter.present(time);
+      game.module.ui.closeLine();
+      if (line) {
+        this._lineStartedMS = null;
+        this._startLine = () => start();
+        void line.then((at) =>
+          at === null ? start(undefined, false) : start(at),
+        );
+      } else {
+        start(time);
+      }
+      game.module.ui.afterCompose(() => assets.onBeatDisplayed());
+      return true;
+    };
+    this._recheckReadiness = () => {
+      if (!ready && becomeReady() && started) {
+        readyBetweenTicksAt = game.context.system.now();
+      }
+    };
     const handleTick = (deltaMS: number): void => {
       if (!ready) {
-        const audioReady = audioTriggerIds.every((n) =>
-          game.module.audio.isReady(n),
-        );
-        const assetsReady =
-          assetTriggerId == null || assets.isReady(assetTriggerId);
-        const loadReady = loadTriggerId == null || assets.isReady(loadTriggerId);
-        if (audioReady && assetsReady && loadReady) {
-          ready = true;
-          this._startedExecution = true;
-          const time = game.context.system.now() + BEAT_LEAD_MS;
-          game.module.audio.triggerAll(audioTriggerIds, time);
-          if (assetTriggerId != null) {
-            assets.trigger(assetTriggerId);
-          }
-          if (loadTriggerId != null) {
-            assets.trigger(loadTriggerId);
-          }
-          if (cutscene) {
-            cutsceneTriggerId = game.module.ui.runCutscene(cutscene);
-            this._cutscenePlaying = true;
-          }
-          updateUI(time);
-          elapsedMS = -(BEAT_LEAD_MS + game.module.audio.outputLatency * 1000);
-          game.module.ui.afterCompose(() => assets.onBeatDisplayed());
-        }
-      } else if (!finished) {
-        elapsedMS += deltaMS;
+        carriedWaitedMS += deltaMS;
+        becomeReady();
+      } else if (started && !finished) {
+        const sinceReady =
+          readyBetweenTicksAt == null
+            ? deltaMS
+            : Math.min(
+                deltaMS,
+                Math.max(0, game.context.system.now() - readyBetweenTicksAt) *
+                  (game.clock?.speed ?? 1),
+              );
+        readyBetweenTicksAt = null;
+        elapsedMS += sinceReady;
       }
       if (ready && !finished) {
         if (
@@ -333,7 +751,11 @@ export class Coordinator<G extends Game> {
           cutsceneTriggerId = null;
           this._cutscenePlaying = false;
         }
-        if (elapsedMS >= totalDurationMS && cutsceneTriggerId == null) {
+        if (
+          started &&
+          (atOnce || elapsedMS >= totalDurationMS) &&
+          cutsceneTriggerId == null
+        ) {
           finished = true;
           handleFinished();
         }

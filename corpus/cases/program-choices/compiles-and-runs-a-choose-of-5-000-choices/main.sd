@@ -1,0 +1,10006 @@
+scene start
+  Pick one.
+  choose
+    * Choice 0
+      Took 0.
+    * Choice 1
+      Took 1.
+    * Choice 2
+      Took 2.
+    * Choice 3
+      Took 3.
+    * Choice 4
+      Took 4.
+    * Choice 5
+      Took 5.
+    * Choice 6
+      Took 6.
+    * Choice 7
+      Took 7.
+    * Choice 8
+      Took 8.
+    * Choice 9
+      Took 9.
+    * Choice 10
+      Took 10.
+    * Choice 11
+      Took 11.
+    * Choice 12
+      Took 12.
+    * Choice 13
+      Took 13.
+    * Choice 14
+      Took 14.
+    * Choice 15
+      Took 15.
+    * Choice 16
+      Took 16.
+    * Choice 17
+      Took 17.
+    * Choice 18
+      Took 18.
+    * Choice 19
+      Took 19.
+    * Choice 20
+      Took 20.
+    * Choice 21
+      Took 21.
+    * Choice 22
+      Took 22.
+    * Choice 23
+      Took 23.
+    * Choice 24
+      Took 24.
+    * Choice 25
+      Took 25.
+    * Choice 26
+      Took 26.
+    * Choice 27
+      Took 27.
+    * Choice 28
+      Took 28.
+    * Choice 29
+      Took 29.
+    * Choice 30
+      Took 30.
+    * Choice 31
+      Took 31.
+    * Choice 32
+      Took 32.
+    * Choice 33
+      Took 33.
+    * Choice 34
+      Took 34.
+    * Choice 35
+      Took 35.
+    * Choice 36
+      Took 36.
+    * Choice 37
+      Took 37.
+    * Choice 38
+      Took 38.
+    * Choice 39
+      Took 39.
+    * Choice 40
+      Took 40.
+    * Choice 41
+      Took 41.
+    * Choice 42
+      Took 42.
+    * Choice 43
+      Took 43.
+    * Choice 44
+      Took 44.
+    * Choice 45
+      Took 45.
+    * Choice 46
+      Took 46.
+    * Choice 47
+      Took 47.
+    * Choice 48
+      Took 48.
+    * Choice 49
+      Took 49.
+    * Choice 50
+      Took 50.
+    * Choice 51
+      Took 51.
+    * Choice 52
+      Took 52.
+    * Choice 53
+      Took 53.
+    * Choice 54
+      Took 54.
+    * Choice 55
+      Took 55.
+    * Choice 56
+      Took 56.
+    * Choice 57
+      Took 57.
+    * Choice 58
+      Took 58.
+    * Choice 59
+      Took 59.
+    * Choice 60
+      Took 60.
+    * Choice 61
+      Took 61.
+    * Choice 62
+      Took 62.
+    * Choice 63
+      Took 63.
+    * Choice 64
+      Took 64.
+    * Choice 65
+      Took 65.
+    * Choice 66
+      Took 66.
+    * Choice 67
+      Took 67.
+    * Choice 68
+      Took 68.
+    * Choice 69
+      Took 69.
+    * Choice 70
+      Took 70.
+    * Choice 71
+      Took 71.
+    * Choice 72
+      Took 72.
+    * Choice 73
+      Took 73.
+    * Choice 74
+      Took 74.
+    * Choice 75
+      Took 75.
+    * Choice 76
+      Took 76.
+    * Choice 77
+      Took 77.
+    * Choice 78
+      Took 78.
+    * Choice 79
+      Took 79.
+    * Choice 80
+      Took 80.
+    * Choice 81
+      Took 81.
+    * Choice 82
+      Took 82.
+    * Choice 83
+      Took 83.
+    * Choice 84
+      Took 84.
+    * Choice 85
+      Took 85.
+    * Choice 86
+      Took 86.
+    * Choice 87
+      Took 87.
+    * Choice 88
+      Took 88.
+    * Choice 89
+      Took 89.
+    * Choice 90
+      Took 90.
+    * Choice 91
+      Took 91.
+    * Choice 92
+      Took 92.
+    * Choice 93
+      Took 93.
+    * Choice 94
+      Took 94.
+    * Choice 95
+      Took 95.
+    * Choice 96
+      Took 96.
+    * Choice 97
+      Took 97.
+    * Choice 98
+      Took 98.
+    * Choice 99
+      Took 99.
+    * Choice 100
+      Took 100.
+    * Choice 101
+      Took 101.
+    * Choice 102
+      Took 102.
+    * Choice 103
+      Took 103.
+    * Choice 104
+      Took 104.
+    * Choice 105
+      Took 105.
+    * Choice 106
+      Took 106.
+    * Choice 107
+      Took 107.
+    * Choice 108
+      Took 108.
+    * Choice 109
+      Took 109.
+    * Choice 110
+      Took 110.
+    * Choice 111
+      Took 111.
+    * Choice 112
+      Took 112.
+    * Choice 113
+      Took 113.
+    * Choice 114
+      Took 114.
+    * Choice 115
+      Took 115.
+    * Choice 116
+      Took 116.
+    * Choice 117
+      Took 117.
+    * Choice 118
+      Took 118.
+    * Choice 119
+      Took 119.
+    * Choice 120
+      Took 120.
+    * Choice 121
+      Took 121.
+    * Choice 122
+      Took 122.
+    * Choice 123
+      Took 123.
+    * Choice 124
+      Took 124.
+    * Choice 125
+      Took 125.
+    * Choice 126
+      Took 126.
+    * Choice 127
+      Took 127.
+    * Choice 128
+      Took 128.
+    * Choice 129
+      Took 129.
+    * Choice 130
+      Took 130.
+    * Choice 131
+      Took 131.
+    * Choice 132
+      Took 132.
+    * Choice 133
+      Took 133.
+    * Choice 134
+      Took 134.
+    * Choice 135
+      Took 135.
+    * Choice 136
+      Took 136.
+    * Choice 137
+      Took 137.
+    * Choice 138
+      Took 138.
+    * Choice 139
+      Took 139.
+    * Choice 140
+      Took 140.
+    * Choice 141
+      Took 141.
+    * Choice 142
+      Took 142.
+    * Choice 143
+      Took 143.
+    * Choice 144
+      Took 144.
+    * Choice 145
+      Took 145.
+    * Choice 146
+      Took 146.
+    * Choice 147
+      Took 147.
+    * Choice 148
+      Took 148.
+    * Choice 149
+      Took 149.
+    * Choice 150
+      Took 150.
+    * Choice 151
+      Took 151.
+    * Choice 152
+      Took 152.
+    * Choice 153
+      Took 153.
+    * Choice 154
+      Took 154.
+    * Choice 155
+      Took 155.
+    * Choice 156
+      Took 156.
+    * Choice 157
+      Took 157.
+    * Choice 158
+      Took 158.
+    * Choice 159
+      Took 159.
+    * Choice 160
+      Took 160.
+    * Choice 161
+      Took 161.
+    * Choice 162
+      Took 162.
+    * Choice 163
+      Took 163.
+    * Choice 164
+      Took 164.
+    * Choice 165
+      Took 165.
+    * Choice 166
+      Took 166.
+    * Choice 167
+      Took 167.
+    * Choice 168
+      Took 168.
+    * Choice 169
+      Took 169.
+    * Choice 170
+      Took 170.
+    * Choice 171
+      Took 171.
+    * Choice 172
+      Took 172.
+    * Choice 173
+      Took 173.
+    * Choice 174
+      Took 174.
+    * Choice 175
+      Took 175.
+    * Choice 176
+      Took 176.
+    * Choice 177
+      Took 177.
+    * Choice 178
+      Took 178.
+    * Choice 179
+      Took 179.
+    * Choice 180
+      Took 180.
+    * Choice 181
+      Took 181.
+    * Choice 182
+      Took 182.
+    * Choice 183
+      Took 183.
+    * Choice 184
+      Took 184.
+    * Choice 185
+      Took 185.
+    * Choice 186
+      Took 186.
+    * Choice 187
+      Took 187.
+    * Choice 188
+      Took 188.
+    * Choice 189
+      Took 189.
+    * Choice 190
+      Took 190.
+    * Choice 191
+      Took 191.
+    * Choice 192
+      Took 192.
+    * Choice 193
+      Took 193.
+    * Choice 194
+      Took 194.
+    * Choice 195
+      Took 195.
+    * Choice 196
+      Took 196.
+    * Choice 197
+      Took 197.
+    * Choice 198
+      Took 198.
+    * Choice 199
+      Took 199.
+    * Choice 200
+      Took 200.
+    * Choice 201
+      Took 201.
+    * Choice 202
+      Took 202.
+    * Choice 203
+      Took 203.
+    * Choice 204
+      Took 204.
+    * Choice 205
+      Took 205.
+    * Choice 206
+      Took 206.
+    * Choice 207
+      Took 207.
+    * Choice 208
+      Took 208.
+    * Choice 209
+      Took 209.
+    * Choice 210
+      Took 210.
+    * Choice 211
+      Took 211.
+    * Choice 212
+      Took 212.
+    * Choice 213
+      Took 213.
+    * Choice 214
+      Took 214.
+    * Choice 215
+      Took 215.
+    * Choice 216
+      Took 216.
+    * Choice 217
+      Took 217.
+    * Choice 218
+      Took 218.
+    * Choice 219
+      Took 219.
+    * Choice 220
+      Took 220.
+    * Choice 221
+      Took 221.
+    * Choice 222
+      Took 222.
+    * Choice 223
+      Took 223.
+    * Choice 224
+      Took 224.
+    * Choice 225
+      Took 225.
+    * Choice 226
+      Took 226.
+    * Choice 227
+      Took 227.
+    * Choice 228
+      Took 228.
+    * Choice 229
+      Took 229.
+    * Choice 230
+      Took 230.
+    * Choice 231
+      Took 231.
+    * Choice 232
+      Took 232.
+    * Choice 233
+      Took 233.
+    * Choice 234
+      Took 234.
+    * Choice 235
+      Took 235.
+    * Choice 236
+      Took 236.
+    * Choice 237
+      Took 237.
+    * Choice 238
+      Took 238.
+    * Choice 239
+      Took 239.
+    * Choice 240
+      Took 240.
+    * Choice 241
+      Took 241.
+    * Choice 242
+      Took 242.
+    * Choice 243
+      Took 243.
+    * Choice 244
+      Took 244.
+    * Choice 245
+      Took 245.
+    * Choice 246
+      Took 246.
+    * Choice 247
+      Took 247.
+    * Choice 248
+      Took 248.
+    * Choice 249
+      Took 249.
+    * Choice 250
+      Took 250.
+    * Choice 251
+      Took 251.
+    * Choice 252
+      Took 252.
+    * Choice 253
+      Took 253.
+    * Choice 254
+      Took 254.
+    * Choice 255
+      Took 255.
+    * Choice 256
+      Took 256.
+    * Choice 257
+      Took 257.
+    * Choice 258
+      Took 258.
+    * Choice 259
+      Took 259.
+    * Choice 260
+      Took 260.
+    * Choice 261
+      Took 261.
+    * Choice 262
+      Took 262.
+    * Choice 263
+      Took 263.
+    * Choice 264
+      Took 264.
+    * Choice 265
+      Took 265.
+    * Choice 266
+      Took 266.
+    * Choice 267
+      Took 267.
+    * Choice 268
+      Took 268.
+    * Choice 269
+      Took 269.
+    * Choice 270
+      Took 270.
+    * Choice 271
+      Took 271.
+    * Choice 272
+      Took 272.
+    * Choice 273
+      Took 273.
+    * Choice 274
+      Took 274.
+    * Choice 275
+      Took 275.
+    * Choice 276
+      Took 276.
+    * Choice 277
+      Took 277.
+    * Choice 278
+      Took 278.
+    * Choice 279
+      Took 279.
+    * Choice 280
+      Took 280.
+    * Choice 281
+      Took 281.
+    * Choice 282
+      Took 282.
+    * Choice 283
+      Took 283.
+    * Choice 284
+      Took 284.
+    * Choice 285
+      Took 285.
+    * Choice 286
+      Took 286.
+    * Choice 287
+      Took 287.
+    * Choice 288
+      Took 288.
+    * Choice 289
+      Took 289.
+    * Choice 290
+      Took 290.
+    * Choice 291
+      Took 291.
+    * Choice 292
+      Took 292.
+    * Choice 293
+      Took 293.
+    * Choice 294
+      Took 294.
+    * Choice 295
+      Took 295.
+    * Choice 296
+      Took 296.
+    * Choice 297
+      Took 297.
+    * Choice 298
+      Took 298.
+    * Choice 299
+      Took 299.
+    * Choice 300
+      Took 300.
+    * Choice 301
+      Took 301.
+    * Choice 302
+      Took 302.
+    * Choice 303
+      Took 303.
+    * Choice 304
+      Took 304.
+    * Choice 305
+      Took 305.
+    * Choice 306
+      Took 306.
+    * Choice 307
+      Took 307.
+    * Choice 308
+      Took 308.
+    * Choice 309
+      Took 309.
+    * Choice 310
+      Took 310.
+    * Choice 311
+      Took 311.
+    * Choice 312
+      Took 312.
+    * Choice 313
+      Took 313.
+    * Choice 314
+      Took 314.
+    * Choice 315
+      Took 315.
+    * Choice 316
+      Took 316.
+    * Choice 317
+      Took 317.
+    * Choice 318
+      Took 318.
+    * Choice 319
+      Took 319.
+    * Choice 320
+      Took 320.
+    * Choice 321
+      Took 321.
+    * Choice 322
+      Took 322.
+    * Choice 323
+      Took 323.
+    * Choice 324
+      Took 324.
+    * Choice 325
+      Took 325.
+    * Choice 326
+      Took 326.
+    * Choice 327
+      Took 327.
+    * Choice 328
+      Took 328.
+    * Choice 329
+      Took 329.
+    * Choice 330
+      Took 330.
+    * Choice 331
+      Took 331.
+    * Choice 332
+      Took 332.
+    * Choice 333
+      Took 333.
+    * Choice 334
+      Took 334.
+    * Choice 335
+      Took 335.
+    * Choice 336
+      Took 336.
+    * Choice 337
+      Took 337.
+    * Choice 338
+      Took 338.
+    * Choice 339
+      Took 339.
+    * Choice 340
+      Took 340.
+    * Choice 341
+      Took 341.
+    * Choice 342
+      Took 342.
+    * Choice 343
+      Took 343.
+    * Choice 344
+      Took 344.
+    * Choice 345
+      Took 345.
+    * Choice 346
+      Took 346.
+    * Choice 347
+      Took 347.
+    * Choice 348
+      Took 348.
+    * Choice 349
+      Took 349.
+    * Choice 350
+      Took 350.
+    * Choice 351
+      Took 351.
+    * Choice 352
+      Took 352.
+    * Choice 353
+      Took 353.
+    * Choice 354
+      Took 354.
+    * Choice 355
+      Took 355.
+    * Choice 356
+      Took 356.
+    * Choice 357
+      Took 357.
+    * Choice 358
+      Took 358.
+    * Choice 359
+      Took 359.
+    * Choice 360
+      Took 360.
+    * Choice 361
+      Took 361.
+    * Choice 362
+      Took 362.
+    * Choice 363
+      Took 363.
+    * Choice 364
+      Took 364.
+    * Choice 365
+      Took 365.
+    * Choice 366
+      Took 366.
+    * Choice 367
+      Took 367.
+    * Choice 368
+      Took 368.
+    * Choice 369
+      Took 369.
+    * Choice 370
+      Took 370.
+    * Choice 371
+      Took 371.
+    * Choice 372
+      Took 372.
+    * Choice 373
+      Took 373.
+    * Choice 374
+      Took 374.
+    * Choice 375
+      Took 375.
+    * Choice 376
+      Took 376.
+    * Choice 377
+      Took 377.
+    * Choice 378
+      Took 378.
+    * Choice 379
+      Took 379.
+    * Choice 380
+      Took 380.
+    * Choice 381
+      Took 381.
+    * Choice 382
+      Took 382.
+    * Choice 383
+      Took 383.
+    * Choice 384
+      Took 384.
+    * Choice 385
+      Took 385.
+    * Choice 386
+      Took 386.
+    * Choice 387
+      Took 387.
+    * Choice 388
+      Took 388.
+    * Choice 389
+      Took 389.
+    * Choice 390
+      Took 390.
+    * Choice 391
+      Took 391.
+    * Choice 392
+      Took 392.
+    * Choice 393
+      Took 393.
+    * Choice 394
+      Took 394.
+    * Choice 395
+      Took 395.
+    * Choice 396
+      Took 396.
+    * Choice 397
+      Took 397.
+    * Choice 398
+      Took 398.
+    * Choice 399
+      Took 399.
+    * Choice 400
+      Took 400.
+    * Choice 401
+      Took 401.
+    * Choice 402
+      Took 402.
+    * Choice 403
+      Took 403.
+    * Choice 404
+      Took 404.
+    * Choice 405
+      Took 405.
+    * Choice 406
+      Took 406.
+    * Choice 407
+      Took 407.
+    * Choice 408
+      Took 408.
+    * Choice 409
+      Took 409.
+    * Choice 410
+      Took 410.
+    * Choice 411
+      Took 411.
+    * Choice 412
+      Took 412.
+    * Choice 413
+      Took 413.
+    * Choice 414
+      Took 414.
+    * Choice 415
+      Took 415.
+    * Choice 416
+      Took 416.
+    * Choice 417
+      Took 417.
+    * Choice 418
+      Took 418.
+    * Choice 419
+      Took 419.
+    * Choice 420
+      Took 420.
+    * Choice 421
+      Took 421.
+    * Choice 422
+      Took 422.
+    * Choice 423
+      Took 423.
+    * Choice 424
+      Took 424.
+    * Choice 425
+      Took 425.
+    * Choice 426
+      Took 426.
+    * Choice 427
+      Took 427.
+    * Choice 428
+      Took 428.
+    * Choice 429
+      Took 429.
+    * Choice 430
+      Took 430.
+    * Choice 431
+      Took 431.
+    * Choice 432
+      Took 432.
+    * Choice 433
+      Took 433.
+    * Choice 434
+      Took 434.
+    * Choice 435
+      Took 435.
+    * Choice 436
+      Took 436.
+    * Choice 437
+      Took 437.
+    * Choice 438
+      Took 438.
+    * Choice 439
+      Took 439.
+    * Choice 440
+      Took 440.
+    * Choice 441
+      Took 441.
+    * Choice 442
+      Took 442.
+    * Choice 443
+      Took 443.
+    * Choice 444
+      Took 444.
+    * Choice 445
+      Took 445.
+    * Choice 446
+      Took 446.
+    * Choice 447
+      Took 447.
+    * Choice 448
+      Took 448.
+    * Choice 449
+      Took 449.
+    * Choice 450
+      Took 450.
+    * Choice 451
+      Took 451.
+    * Choice 452
+      Took 452.
+    * Choice 453
+      Took 453.
+    * Choice 454
+      Took 454.
+    * Choice 455
+      Took 455.
+    * Choice 456
+      Took 456.
+    * Choice 457
+      Took 457.
+    * Choice 458
+      Took 458.
+    * Choice 459
+      Took 459.
+    * Choice 460
+      Took 460.
+    * Choice 461
+      Took 461.
+    * Choice 462
+      Took 462.
+    * Choice 463
+      Took 463.
+    * Choice 464
+      Took 464.
+    * Choice 465
+      Took 465.
+    * Choice 466
+      Took 466.
+    * Choice 467
+      Took 467.
+    * Choice 468
+      Took 468.
+    * Choice 469
+      Took 469.
+    * Choice 470
+      Took 470.
+    * Choice 471
+      Took 471.
+    * Choice 472
+      Took 472.
+    * Choice 473
+      Took 473.
+    * Choice 474
+      Took 474.
+    * Choice 475
+      Took 475.
+    * Choice 476
+      Took 476.
+    * Choice 477
+      Took 477.
+    * Choice 478
+      Took 478.
+    * Choice 479
+      Took 479.
+    * Choice 480
+      Took 480.
+    * Choice 481
+      Took 481.
+    * Choice 482
+      Took 482.
+    * Choice 483
+      Took 483.
+    * Choice 484
+      Took 484.
+    * Choice 485
+      Took 485.
+    * Choice 486
+      Took 486.
+    * Choice 487
+      Took 487.
+    * Choice 488
+      Took 488.
+    * Choice 489
+      Took 489.
+    * Choice 490
+      Took 490.
+    * Choice 491
+      Took 491.
+    * Choice 492
+      Took 492.
+    * Choice 493
+      Took 493.
+    * Choice 494
+      Took 494.
+    * Choice 495
+      Took 495.
+    * Choice 496
+      Took 496.
+    * Choice 497
+      Took 497.
+    * Choice 498
+      Took 498.
+    * Choice 499
+      Took 499.
+    * Choice 500
+      Took 500.
+    * Choice 501
+      Took 501.
+    * Choice 502
+      Took 502.
+    * Choice 503
+      Took 503.
+    * Choice 504
+      Took 504.
+    * Choice 505
+      Took 505.
+    * Choice 506
+      Took 506.
+    * Choice 507
+      Took 507.
+    * Choice 508
+      Took 508.
+    * Choice 509
+      Took 509.
+    * Choice 510
+      Took 510.
+    * Choice 511
+      Took 511.
+    * Choice 512
+      Took 512.
+    * Choice 513
+      Took 513.
+    * Choice 514
+      Took 514.
+    * Choice 515
+      Took 515.
+    * Choice 516
+      Took 516.
+    * Choice 517
+      Took 517.
+    * Choice 518
+      Took 518.
+    * Choice 519
+      Took 519.
+    * Choice 520
+      Took 520.
+    * Choice 521
+      Took 521.
+    * Choice 522
+      Took 522.
+    * Choice 523
+      Took 523.
+    * Choice 524
+      Took 524.
+    * Choice 525
+      Took 525.
+    * Choice 526
+      Took 526.
+    * Choice 527
+      Took 527.
+    * Choice 528
+      Took 528.
+    * Choice 529
+      Took 529.
+    * Choice 530
+      Took 530.
+    * Choice 531
+      Took 531.
+    * Choice 532
+      Took 532.
+    * Choice 533
+      Took 533.
+    * Choice 534
+      Took 534.
+    * Choice 535
+      Took 535.
+    * Choice 536
+      Took 536.
+    * Choice 537
+      Took 537.
+    * Choice 538
+      Took 538.
+    * Choice 539
+      Took 539.
+    * Choice 540
+      Took 540.
+    * Choice 541
+      Took 541.
+    * Choice 542
+      Took 542.
+    * Choice 543
+      Took 543.
+    * Choice 544
+      Took 544.
+    * Choice 545
+      Took 545.
+    * Choice 546
+      Took 546.
+    * Choice 547
+      Took 547.
+    * Choice 548
+      Took 548.
+    * Choice 549
+      Took 549.
+    * Choice 550
+      Took 550.
+    * Choice 551
+      Took 551.
+    * Choice 552
+      Took 552.
+    * Choice 553
+      Took 553.
+    * Choice 554
+      Took 554.
+    * Choice 555
+      Took 555.
+    * Choice 556
+      Took 556.
+    * Choice 557
+      Took 557.
+    * Choice 558
+      Took 558.
+    * Choice 559
+      Took 559.
+    * Choice 560
+      Took 560.
+    * Choice 561
+      Took 561.
+    * Choice 562
+      Took 562.
+    * Choice 563
+      Took 563.
+    * Choice 564
+      Took 564.
+    * Choice 565
+      Took 565.
+    * Choice 566
+      Took 566.
+    * Choice 567
+      Took 567.
+    * Choice 568
+      Took 568.
+    * Choice 569
+      Took 569.
+    * Choice 570
+      Took 570.
+    * Choice 571
+      Took 571.
+    * Choice 572
+      Took 572.
+    * Choice 573
+      Took 573.
+    * Choice 574
+      Took 574.
+    * Choice 575
+      Took 575.
+    * Choice 576
+      Took 576.
+    * Choice 577
+      Took 577.
+    * Choice 578
+      Took 578.
+    * Choice 579
+      Took 579.
+    * Choice 580
+      Took 580.
+    * Choice 581
+      Took 581.
+    * Choice 582
+      Took 582.
+    * Choice 583
+      Took 583.
+    * Choice 584
+      Took 584.
+    * Choice 585
+      Took 585.
+    * Choice 586
+      Took 586.
+    * Choice 587
+      Took 587.
+    * Choice 588
+      Took 588.
+    * Choice 589
+      Took 589.
+    * Choice 590
+      Took 590.
+    * Choice 591
+      Took 591.
+    * Choice 592
+      Took 592.
+    * Choice 593
+      Took 593.
+    * Choice 594
+      Took 594.
+    * Choice 595
+      Took 595.
+    * Choice 596
+      Took 596.
+    * Choice 597
+      Took 597.
+    * Choice 598
+      Took 598.
+    * Choice 599
+      Took 599.
+    * Choice 600
+      Took 600.
+    * Choice 601
+      Took 601.
+    * Choice 602
+      Took 602.
+    * Choice 603
+      Took 603.
+    * Choice 604
+      Took 604.
+    * Choice 605
+      Took 605.
+    * Choice 606
+      Took 606.
+    * Choice 607
+      Took 607.
+    * Choice 608
+      Took 608.
+    * Choice 609
+      Took 609.
+    * Choice 610
+      Took 610.
+    * Choice 611
+      Took 611.
+    * Choice 612
+      Took 612.
+    * Choice 613
+      Took 613.
+    * Choice 614
+      Took 614.
+    * Choice 615
+      Took 615.
+    * Choice 616
+      Took 616.
+    * Choice 617
+      Took 617.
+    * Choice 618
+      Took 618.
+    * Choice 619
+      Took 619.
+    * Choice 620
+      Took 620.
+    * Choice 621
+      Took 621.
+    * Choice 622
+      Took 622.
+    * Choice 623
+      Took 623.
+    * Choice 624
+      Took 624.
+    * Choice 625
+      Took 625.
+    * Choice 626
+      Took 626.
+    * Choice 627
+      Took 627.
+    * Choice 628
+      Took 628.
+    * Choice 629
+      Took 629.
+    * Choice 630
+      Took 630.
+    * Choice 631
+      Took 631.
+    * Choice 632
+      Took 632.
+    * Choice 633
+      Took 633.
+    * Choice 634
+      Took 634.
+    * Choice 635
+      Took 635.
+    * Choice 636
+      Took 636.
+    * Choice 637
+      Took 637.
+    * Choice 638
+      Took 638.
+    * Choice 639
+      Took 639.
+    * Choice 640
+      Took 640.
+    * Choice 641
+      Took 641.
+    * Choice 642
+      Took 642.
+    * Choice 643
+      Took 643.
+    * Choice 644
+      Took 644.
+    * Choice 645
+      Took 645.
+    * Choice 646
+      Took 646.
+    * Choice 647
+      Took 647.
+    * Choice 648
+      Took 648.
+    * Choice 649
+      Took 649.
+    * Choice 650
+      Took 650.
+    * Choice 651
+      Took 651.
+    * Choice 652
+      Took 652.
+    * Choice 653
+      Took 653.
+    * Choice 654
+      Took 654.
+    * Choice 655
+      Took 655.
+    * Choice 656
+      Took 656.
+    * Choice 657
+      Took 657.
+    * Choice 658
+      Took 658.
+    * Choice 659
+      Took 659.
+    * Choice 660
+      Took 660.
+    * Choice 661
+      Took 661.
+    * Choice 662
+      Took 662.
+    * Choice 663
+      Took 663.
+    * Choice 664
+      Took 664.
+    * Choice 665
+      Took 665.
+    * Choice 666
+      Took 666.
+    * Choice 667
+      Took 667.
+    * Choice 668
+      Took 668.
+    * Choice 669
+      Took 669.
+    * Choice 670
+      Took 670.
+    * Choice 671
+      Took 671.
+    * Choice 672
+      Took 672.
+    * Choice 673
+      Took 673.
+    * Choice 674
+      Took 674.
+    * Choice 675
+      Took 675.
+    * Choice 676
+      Took 676.
+    * Choice 677
+      Took 677.
+    * Choice 678
+      Took 678.
+    * Choice 679
+      Took 679.
+    * Choice 680
+      Took 680.
+    * Choice 681
+      Took 681.
+    * Choice 682
+      Took 682.
+    * Choice 683
+      Took 683.
+    * Choice 684
+      Took 684.
+    * Choice 685
+      Took 685.
+    * Choice 686
+      Took 686.
+    * Choice 687
+      Took 687.
+    * Choice 688
+      Took 688.
+    * Choice 689
+      Took 689.
+    * Choice 690
+      Took 690.
+    * Choice 691
+      Took 691.
+    * Choice 692
+      Took 692.
+    * Choice 693
+      Took 693.
+    * Choice 694
+      Took 694.
+    * Choice 695
+      Took 695.
+    * Choice 696
+      Took 696.
+    * Choice 697
+      Took 697.
+    * Choice 698
+      Took 698.
+    * Choice 699
+      Took 699.
+    * Choice 700
+      Took 700.
+    * Choice 701
+      Took 701.
+    * Choice 702
+      Took 702.
+    * Choice 703
+      Took 703.
+    * Choice 704
+      Took 704.
+    * Choice 705
+      Took 705.
+    * Choice 706
+      Took 706.
+    * Choice 707
+      Took 707.
+    * Choice 708
+      Took 708.
+    * Choice 709
+      Took 709.
+    * Choice 710
+      Took 710.
+    * Choice 711
+      Took 711.
+    * Choice 712
+      Took 712.
+    * Choice 713
+      Took 713.
+    * Choice 714
+      Took 714.
+    * Choice 715
+      Took 715.
+    * Choice 716
+      Took 716.
+    * Choice 717
+      Took 717.
+    * Choice 718
+      Took 718.
+    * Choice 719
+      Took 719.
+    * Choice 720
+      Took 720.
+    * Choice 721
+      Took 721.
+    * Choice 722
+      Took 722.
+    * Choice 723
+      Took 723.
+    * Choice 724
+      Took 724.
+    * Choice 725
+      Took 725.
+    * Choice 726
+      Took 726.
+    * Choice 727
+      Took 727.
+    * Choice 728
+      Took 728.
+    * Choice 729
+      Took 729.
+    * Choice 730
+      Took 730.
+    * Choice 731
+      Took 731.
+    * Choice 732
+      Took 732.
+    * Choice 733
+      Took 733.
+    * Choice 734
+      Took 734.
+    * Choice 735
+      Took 735.
+    * Choice 736
+      Took 736.
+    * Choice 737
+      Took 737.
+    * Choice 738
+      Took 738.
+    * Choice 739
+      Took 739.
+    * Choice 740
+      Took 740.
+    * Choice 741
+      Took 741.
+    * Choice 742
+      Took 742.
+    * Choice 743
+      Took 743.
+    * Choice 744
+      Took 744.
+    * Choice 745
+      Took 745.
+    * Choice 746
+      Took 746.
+    * Choice 747
+      Took 747.
+    * Choice 748
+      Took 748.
+    * Choice 749
+      Took 749.
+    * Choice 750
+      Took 750.
+    * Choice 751
+      Took 751.
+    * Choice 752
+      Took 752.
+    * Choice 753
+      Took 753.
+    * Choice 754
+      Took 754.
+    * Choice 755
+      Took 755.
+    * Choice 756
+      Took 756.
+    * Choice 757
+      Took 757.
+    * Choice 758
+      Took 758.
+    * Choice 759
+      Took 759.
+    * Choice 760
+      Took 760.
+    * Choice 761
+      Took 761.
+    * Choice 762
+      Took 762.
+    * Choice 763
+      Took 763.
+    * Choice 764
+      Took 764.
+    * Choice 765
+      Took 765.
+    * Choice 766
+      Took 766.
+    * Choice 767
+      Took 767.
+    * Choice 768
+      Took 768.
+    * Choice 769
+      Took 769.
+    * Choice 770
+      Took 770.
+    * Choice 771
+      Took 771.
+    * Choice 772
+      Took 772.
+    * Choice 773
+      Took 773.
+    * Choice 774
+      Took 774.
+    * Choice 775
+      Took 775.
+    * Choice 776
+      Took 776.
+    * Choice 777
+      Took 777.
+    * Choice 778
+      Took 778.
+    * Choice 779
+      Took 779.
+    * Choice 780
+      Took 780.
+    * Choice 781
+      Took 781.
+    * Choice 782
+      Took 782.
+    * Choice 783
+      Took 783.
+    * Choice 784
+      Took 784.
+    * Choice 785
+      Took 785.
+    * Choice 786
+      Took 786.
+    * Choice 787
+      Took 787.
+    * Choice 788
+      Took 788.
+    * Choice 789
+      Took 789.
+    * Choice 790
+      Took 790.
+    * Choice 791
+      Took 791.
+    * Choice 792
+      Took 792.
+    * Choice 793
+      Took 793.
+    * Choice 794
+      Took 794.
+    * Choice 795
+      Took 795.
+    * Choice 796
+      Took 796.
+    * Choice 797
+      Took 797.
+    * Choice 798
+      Took 798.
+    * Choice 799
+      Took 799.
+    * Choice 800
+      Took 800.
+    * Choice 801
+      Took 801.
+    * Choice 802
+      Took 802.
+    * Choice 803
+      Took 803.
+    * Choice 804
+      Took 804.
+    * Choice 805
+      Took 805.
+    * Choice 806
+      Took 806.
+    * Choice 807
+      Took 807.
+    * Choice 808
+      Took 808.
+    * Choice 809
+      Took 809.
+    * Choice 810
+      Took 810.
+    * Choice 811
+      Took 811.
+    * Choice 812
+      Took 812.
+    * Choice 813
+      Took 813.
+    * Choice 814
+      Took 814.
+    * Choice 815
+      Took 815.
+    * Choice 816
+      Took 816.
+    * Choice 817
+      Took 817.
+    * Choice 818
+      Took 818.
+    * Choice 819
+      Took 819.
+    * Choice 820
+      Took 820.
+    * Choice 821
+      Took 821.
+    * Choice 822
+      Took 822.
+    * Choice 823
+      Took 823.
+    * Choice 824
+      Took 824.
+    * Choice 825
+      Took 825.
+    * Choice 826
+      Took 826.
+    * Choice 827
+      Took 827.
+    * Choice 828
+      Took 828.
+    * Choice 829
+      Took 829.
+    * Choice 830
+      Took 830.
+    * Choice 831
+      Took 831.
+    * Choice 832
+      Took 832.
+    * Choice 833
+      Took 833.
+    * Choice 834
+      Took 834.
+    * Choice 835
+      Took 835.
+    * Choice 836
+      Took 836.
+    * Choice 837
+      Took 837.
+    * Choice 838
+      Took 838.
+    * Choice 839
+      Took 839.
+    * Choice 840
+      Took 840.
+    * Choice 841
+      Took 841.
+    * Choice 842
+      Took 842.
+    * Choice 843
+      Took 843.
+    * Choice 844
+      Took 844.
+    * Choice 845
+      Took 845.
+    * Choice 846
+      Took 846.
+    * Choice 847
+      Took 847.
+    * Choice 848
+      Took 848.
+    * Choice 849
+      Took 849.
+    * Choice 850
+      Took 850.
+    * Choice 851
+      Took 851.
+    * Choice 852
+      Took 852.
+    * Choice 853
+      Took 853.
+    * Choice 854
+      Took 854.
+    * Choice 855
+      Took 855.
+    * Choice 856
+      Took 856.
+    * Choice 857
+      Took 857.
+    * Choice 858
+      Took 858.
+    * Choice 859
+      Took 859.
+    * Choice 860
+      Took 860.
+    * Choice 861
+      Took 861.
+    * Choice 862
+      Took 862.
+    * Choice 863
+      Took 863.
+    * Choice 864
+      Took 864.
+    * Choice 865
+      Took 865.
+    * Choice 866
+      Took 866.
+    * Choice 867
+      Took 867.
+    * Choice 868
+      Took 868.
+    * Choice 869
+      Took 869.
+    * Choice 870
+      Took 870.
+    * Choice 871
+      Took 871.
+    * Choice 872
+      Took 872.
+    * Choice 873
+      Took 873.
+    * Choice 874
+      Took 874.
+    * Choice 875
+      Took 875.
+    * Choice 876
+      Took 876.
+    * Choice 877
+      Took 877.
+    * Choice 878
+      Took 878.
+    * Choice 879
+      Took 879.
+    * Choice 880
+      Took 880.
+    * Choice 881
+      Took 881.
+    * Choice 882
+      Took 882.
+    * Choice 883
+      Took 883.
+    * Choice 884
+      Took 884.
+    * Choice 885
+      Took 885.
+    * Choice 886
+      Took 886.
+    * Choice 887
+      Took 887.
+    * Choice 888
+      Took 888.
+    * Choice 889
+      Took 889.
+    * Choice 890
+      Took 890.
+    * Choice 891
+      Took 891.
+    * Choice 892
+      Took 892.
+    * Choice 893
+      Took 893.
+    * Choice 894
+      Took 894.
+    * Choice 895
+      Took 895.
+    * Choice 896
+      Took 896.
+    * Choice 897
+      Took 897.
+    * Choice 898
+      Took 898.
+    * Choice 899
+      Took 899.
+    * Choice 900
+      Took 900.
+    * Choice 901
+      Took 901.
+    * Choice 902
+      Took 902.
+    * Choice 903
+      Took 903.
+    * Choice 904
+      Took 904.
+    * Choice 905
+      Took 905.
+    * Choice 906
+      Took 906.
+    * Choice 907
+      Took 907.
+    * Choice 908
+      Took 908.
+    * Choice 909
+      Took 909.
+    * Choice 910
+      Took 910.
+    * Choice 911
+      Took 911.
+    * Choice 912
+      Took 912.
+    * Choice 913
+      Took 913.
+    * Choice 914
+      Took 914.
+    * Choice 915
+      Took 915.
+    * Choice 916
+      Took 916.
+    * Choice 917
+      Took 917.
+    * Choice 918
+      Took 918.
+    * Choice 919
+      Took 919.
+    * Choice 920
+      Took 920.
+    * Choice 921
+      Took 921.
+    * Choice 922
+      Took 922.
+    * Choice 923
+      Took 923.
+    * Choice 924
+      Took 924.
+    * Choice 925
+      Took 925.
+    * Choice 926
+      Took 926.
+    * Choice 927
+      Took 927.
+    * Choice 928
+      Took 928.
+    * Choice 929
+      Took 929.
+    * Choice 930
+      Took 930.
+    * Choice 931
+      Took 931.
+    * Choice 932
+      Took 932.
+    * Choice 933
+      Took 933.
+    * Choice 934
+      Took 934.
+    * Choice 935
+      Took 935.
+    * Choice 936
+      Took 936.
+    * Choice 937
+      Took 937.
+    * Choice 938
+      Took 938.
+    * Choice 939
+      Took 939.
+    * Choice 940
+      Took 940.
+    * Choice 941
+      Took 941.
+    * Choice 942
+      Took 942.
+    * Choice 943
+      Took 943.
+    * Choice 944
+      Took 944.
+    * Choice 945
+      Took 945.
+    * Choice 946
+      Took 946.
+    * Choice 947
+      Took 947.
+    * Choice 948
+      Took 948.
+    * Choice 949
+      Took 949.
+    * Choice 950
+      Took 950.
+    * Choice 951
+      Took 951.
+    * Choice 952
+      Took 952.
+    * Choice 953
+      Took 953.
+    * Choice 954
+      Took 954.
+    * Choice 955
+      Took 955.
+    * Choice 956
+      Took 956.
+    * Choice 957
+      Took 957.
+    * Choice 958
+      Took 958.
+    * Choice 959
+      Took 959.
+    * Choice 960
+      Took 960.
+    * Choice 961
+      Took 961.
+    * Choice 962
+      Took 962.
+    * Choice 963
+      Took 963.
+    * Choice 964
+      Took 964.
+    * Choice 965
+      Took 965.
+    * Choice 966
+      Took 966.
+    * Choice 967
+      Took 967.
+    * Choice 968
+      Took 968.
+    * Choice 969
+      Took 969.
+    * Choice 970
+      Took 970.
+    * Choice 971
+      Took 971.
+    * Choice 972
+      Took 972.
+    * Choice 973
+      Took 973.
+    * Choice 974
+      Took 974.
+    * Choice 975
+      Took 975.
+    * Choice 976
+      Took 976.
+    * Choice 977
+      Took 977.
+    * Choice 978
+      Took 978.
+    * Choice 979
+      Took 979.
+    * Choice 980
+      Took 980.
+    * Choice 981
+      Took 981.
+    * Choice 982
+      Took 982.
+    * Choice 983
+      Took 983.
+    * Choice 984
+      Took 984.
+    * Choice 985
+      Took 985.
+    * Choice 986
+      Took 986.
+    * Choice 987
+      Took 987.
+    * Choice 988
+      Took 988.
+    * Choice 989
+      Took 989.
+    * Choice 990
+      Took 990.
+    * Choice 991
+      Took 991.
+    * Choice 992
+      Took 992.
+    * Choice 993
+      Took 993.
+    * Choice 994
+      Took 994.
+    * Choice 995
+      Took 995.
+    * Choice 996
+      Took 996.
+    * Choice 997
+      Took 997.
+    * Choice 998
+      Took 998.
+    * Choice 999
+      Took 999.
+    * Choice 1000
+      Took 1000.
+    * Choice 1001
+      Took 1001.
+    * Choice 1002
+      Took 1002.
+    * Choice 1003
+      Took 1003.
+    * Choice 1004
+      Took 1004.
+    * Choice 1005
+      Took 1005.
+    * Choice 1006
+      Took 1006.
+    * Choice 1007
+      Took 1007.
+    * Choice 1008
+      Took 1008.
+    * Choice 1009
+      Took 1009.
+    * Choice 1010
+      Took 1010.
+    * Choice 1011
+      Took 1011.
+    * Choice 1012
+      Took 1012.
+    * Choice 1013
+      Took 1013.
+    * Choice 1014
+      Took 1014.
+    * Choice 1015
+      Took 1015.
+    * Choice 1016
+      Took 1016.
+    * Choice 1017
+      Took 1017.
+    * Choice 1018
+      Took 1018.
+    * Choice 1019
+      Took 1019.
+    * Choice 1020
+      Took 1020.
+    * Choice 1021
+      Took 1021.
+    * Choice 1022
+      Took 1022.
+    * Choice 1023
+      Took 1023.
+    * Choice 1024
+      Took 1024.
+    * Choice 1025
+      Took 1025.
+    * Choice 1026
+      Took 1026.
+    * Choice 1027
+      Took 1027.
+    * Choice 1028
+      Took 1028.
+    * Choice 1029
+      Took 1029.
+    * Choice 1030
+      Took 1030.
+    * Choice 1031
+      Took 1031.
+    * Choice 1032
+      Took 1032.
+    * Choice 1033
+      Took 1033.
+    * Choice 1034
+      Took 1034.
+    * Choice 1035
+      Took 1035.
+    * Choice 1036
+      Took 1036.
+    * Choice 1037
+      Took 1037.
+    * Choice 1038
+      Took 1038.
+    * Choice 1039
+      Took 1039.
+    * Choice 1040
+      Took 1040.
+    * Choice 1041
+      Took 1041.
+    * Choice 1042
+      Took 1042.
+    * Choice 1043
+      Took 1043.
+    * Choice 1044
+      Took 1044.
+    * Choice 1045
+      Took 1045.
+    * Choice 1046
+      Took 1046.
+    * Choice 1047
+      Took 1047.
+    * Choice 1048
+      Took 1048.
+    * Choice 1049
+      Took 1049.
+    * Choice 1050
+      Took 1050.
+    * Choice 1051
+      Took 1051.
+    * Choice 1052
+      Took 1052.
+    * Choice 1053
+      Took 1053.
+    * Choice 1054
+      Took 1054.
+    * Choice 1055
+      Took 1055.
+    * Choice 1056
+      Took 1056.
+    * Choice 1057
+      Took 1057.
+    * Choice 1058
+      Took 1058.
+    * Choice 1059
+      Took 1059.
+    * Choice 1060
+      Took 1060.
+    * Choice 1061
+      Took 1061.
+    * Choice 1062
+      Took 1062.
+    * Choice 1063
+      Took 1063.
+    * Choice 1064
+      Took 1064.
+    * Choice 1065
+      Took 1065.
+    * Choice 1066
+      Took 1066.
+    * Choice 1067
+      Took 1067.
+    * Choice 1068
+      Took 1068.
+    * Choice 1069
+      Took 1069.
+    * Choice 1070
+      Took 1070.
+    * Choice 1071
+      Took 1071.
+    * Choice 1072
+      Took 1072.
+    * Choice 1073
+      Took 1073.
+    * Choice 1074
+      Took 1074.
+    * Choice 1075
+      Took 1075.
+    * Choice 1076
+      Took 1076.
+    * Choice 1077
+      Took 1077.
+    * Choice 1078
+      Took 1078.
+    * Choice 1079
+      Took 1079.
+    * Choice 1080
+      Took 1080.
+    * Choice 1081
+      Took 1081.
+    * Choice 1082
+      Took 1082.
+    * Choice 1083
+      Took 1083.
+    * Choice 1084
+      Took 1084.
+    * Choice 1085
+      Took 1085.
+    * Choice 1086
+      Took 1086.
+    * Choice 1087
+      Took 1087.
+    * Choice 1088
+      Took 1088.
+    * Choice 1089
+      Took 1089.
+    * Choice 1090
+      Took 1090.
+    * Choice 1091
+      Took 1091.
+    * Choice 1092
+      Took 1092.
+    * Choice 1093
+      Took 1093.
+    * Choice 1094
+      Took 1094.
+    * Choice 1095
+      Took 1095.
+    * Choice 1096
+      Took 1096.
+    * Choice 1097
+      Took 1097.
+    * Choice 1098
+      Took 1098.
+    * Choice 1099
+      Took 1099.
+    * Choice 1100
+      Took 1100.
+    * Choice 1101
+      Took 1101.
+    * Choice 1102
+      Took 1102.
+    * Choice 1103
+      Took 1103.
+    * Choice 1104
+      Took 1104.
+    * Choice 1105
+      Took 1105.
+    * Choice 1106
+      Took 1106.
+    * Choice 1107
+      Took 1107.
+    * Choice 1108
+      Took 1108.
+    * Choice 1109
+      Took 1109.
+    * Choice 1110
+      Took 1110.
+    * Choice 1111
+      Took 1111.
+    * Choice 1112
+      Took 1112.
+    * Choice 1113
+      Took 1113.
+    * Choice 1114
+      Took 1114.
+    * Choice 1115
+      Took 1115.
+    * Choice 1116
+      Took 1116.
+    * Choice 1117
+      Took 1117.
+    * Choice 1118
+      Took 1118.
+    * Choice 1119
+      Took 1119.
+    * Choice 1120
+      Took 1120.
+    * Choice 1121
+      Took 1121.
+    * Choice 1122
+      Took 1122.
+    * Choice 1123
+      Took 1123.
+    * Choice 1124
+      Took 1124.
+    * Choice 1125
+      Took 1125.
+    * Choice 1126
+      Took 1126.
+    * Choice 1127
+      Took 1127.
+    * Choice 1128
+      Took 1128.
+    * Choice 1129
+      Took 1129.
+    * Choice 1130
+      Took 1130.
+    * Choice 1131
+      Took 1131.
+    * Choice 1132
+      Took 1132.
+    * Choice 1133
+      Took 1133.
+    * Choice 1134
+      Took 1134.
+    * Choice 1135
+      Took 1135.
+    * Choice 1136
+      Took 1136.
+    * Choice 1137
+      Took 1137.
+    * Choice 1138
+      Took 1138.
+    * Choice 1139
+      Took 1139.
+    * Choice 1140
+      Took 1140.
+    * Choice 1141
+      Took 1141.
+    * Choice 1142
+      Took 1142.
+    * Choice 1143
+      Took 1143.
+    * Choice 1144
+      Took 1144.
+    * Choice 1145
+      Took 1145.
+    * Choice 1146
+      Took 1146.
+    * Choice 1147
+      Took 1147.
+    * Choice 1148
+      Took 1148.
+    * Choice 1149
+      Took 1149.
+    * Choice 1150
+      Took 1150.
+    * Choice 1151
+      Took 1151.
+    * Choice 1152
+      Took 1152.
+    * Choice 1153
+      Took 1153.
+    * Choice 1154
+      Took 1154.
+    * Choice 1155
+      Took 1155.
+    * Choice 1156
+      Took 1156.
+    * Choice 1157
+      Took 1157.
+    * Choice 1158
+      Took 1158.
+    * Choice 1159
+      Took 1159.
+    * Choice 1160
+      Took 1160.
+    * Choice 1161
+      Took 1161.
+    * Choice 1162
+      Took 1162.
+    * Choice 1163
+      Took 1163.
+    * Choice 1164
+      Took 1164.
+    * Choice 1165
+      Took 1165.
+    * Choice 1166
+      Took 1166.
+    * Choice 1167
+      Took 1167.
+    * Choice 1168
+      Took 1168.
+    * Choice 1169
+      Took 1169.
+    * Choice 1170
+      Took 1170.
+    * Choice 1171
+      Took 1171.
+    * Choice 1172
+      Took 1172.
+    * Choice 1173
+      Took 1173.
+    * Choice 1174
+      Took 1174.
+    * Choice 1175
+      Took 1175.
+    * Choice 1176
+      Took 1176.
+    * Choice 1177
+      Took 1177.
+    * Choice 1178
+      Took 1178.
+    * Choice 1179
+      Took 1179.
+    * Choice 1180
+      Took 1180.
+    * Choice 1181
+      Took 1181.
+    * Choice 1182
+      Took 1182.
+    * Choice 1183
+      Took 1183.
+    * Choice 1184
+      Took 1184.
+    * Choice 1185
+      Took 1185.
+    * Choice 1186
+      Took 1186.
+    * Choice 1187
+      Took 1187.
+    * Choice 1188
+      Took 1188.
+    * Choice 1189
+      Took 1189.
+    * Choice 1190
+      Took 1190.
+    * Choice 1191
+      Took 1191.
+    * Choice 1192
+      Took 1192.
+    * Choice 1193
+      Took 1193.
+    * Choice 1194
+      Took 1194.
+    * Choice 1195
+      Took 1195.
+    * Choice 1196
+      Took 1196.
+    * Choice 1197
+      Took 1197.
+    * Choice 1198
+      Took 1198.
+    * Choice 1199
+      Took 1199.
+    * Choice 1200
+      Took 1200.
+    * Choice 1201
+      Took 1201.
+    * Choice 1202
+      Took 1202.
+    * Choice 1203
+      Took 1203.
+    * Choice 1204
+      Took 1204.
+    * Choice 1205
+      Took 1205.
+    * Choice 1206
+      Took 1206.
+    * Choice 1207
+      Took 1207.
+    * Choice 1208
+      Took 1208.
+    * Choice 1209
+      Took 1209.
+    * Choice 1210
+      Took 1210.
+    * Choice 1211
+      Took 1211.
+    * Choice 1212
+      Took 1212.
+    * Choice 1213
+      Took 1213.
+    * Choice 1214
+      Took 1214.
+    * Choice 1215
+      Took 1215.
+    * Choice 1216
+      Took 1216.
+    * Choice 1217
+      Took 1217.
+    * Choice 1218
+      Took 1218.
+    * Choice 1219
+      Took 1219.
+    * Choice 1220
+      Took 1220.
+    * Choice 1221
+      Took 1221.
+    * Choice 1222
+      Took 1222.
+    * Choice 1223
+      Took 1223.
+    * Choice 1224
+      Took 1224.
+    * Choice 1225
+      Took 1225.
+    * Choice 1226
+      Took 1226.
+    * Choice 1227
+      Took 1227.
+    * Choice 1228
+      Took 1228.
+    * Choice 1229
+      Took 1229.
+    * Choice 1230
+      Took 1230.
+    * Choice 1231
+      Took 1231.
+    * Choice 1232
+      Took 1232.
+    * Choice 1233
+      Took 1233.
+    * Choice 1234
+      Took 1234.
+    * Choice 1235
+      Took 1235.
+    * Choice 1236
+      Took 1236.
+    * Choice 1237
+      Took 1237.
+    * Choice 1238
+      Took 1238.
+    * Choice 1239
+      Took 1239.
+    * Choice 1240
+      Took 1240.
+    * Choice 1241
+      Took 1241.
+    * Choice 1242
+      Took 1242.
+    * Choice 1243
+      Took 1243.
+    * Choice 1244
+      Took 1244.
+    * Choice 1245
+      Took 1245.
+    * Choice 1246
+      Took 1246.
+    * Choice 1247
+      Took 1247.
+    * Choice 1248
+      Took 1248.
+    * Choice 1249
+      Took 1249.
+    * Choice 1250
+      Took 1250.
+    * Choice 1251
+      Took 1251.
+    * Choice 1252
+      Took 1252.
+    * Choice 1253
+      Took 1253.
+    * Choice 1254
+      Took 1254.
+    * Choice 1255
+      Took 1255.
+    * Choice 1256
+      Took 1256.
+    * Choice 1257
+      Took 1257.
+    * Choice 1258
+      Took 1258.
+    * Choice 1259
+      Took 1259.
+    * Choice 1260
+      Took 1260.
+    * Choice 1261
+      Took 1261.
+    * Choice 1262
+      Took 1262.
+    * Choice 1263
+      Took 1263.
+    * Choice 1264
+      Took 1264.
+    * Choice 1265
+      Took 1265.
+    * Choice 1266
+      Took 1266.
+    * Choice 1267
+      Took 1267.
+    * Choice 1268
+      Took 1268.
+    * Choice 1269
+      Took 1269.
+    * Choice 1270
+      Took 1270.
+    * Choice 1271
+      Took 1271.
+    * Choice 1272
+      Took 1272.
+    * Choice 1273
+      Took 1273.
+    * Choice 1274
+      Took 1274.
+    * Choice 1275
+      Took 1275.
+    * Choice 1276
+      Took 1276.
+    * Choice 1277
+      Took 1277.
+    * Choice 1278
+      Took 1278.
+    * Choice 1279
+      Took 1279.
+    * Choice 1280
+      Took 1280.
+    * Choice 1281
+      Took 1281.
+    * Choice 1282
+      Took 1282.
+    * Choice 1283
+      Took 1283.
+    * Choice 1284
+      Took 1284.
+    * Choice 1285
+      Took 1285.
+    * Choice 1286
+      Took 1286.
+    * Choice 1287
+      Took 1287.
+    * Choice 1288
+      Took 1288.
+    * Choice 1289
+      Took 1289.
+    * Choice 1290
+      Took 1290.
+    * Choice 1291
+      Took 1291.
+    * Choice 1292
+      Took 1292.
+    * Choice 1293
+      Took 1293.
+    * Choice 1294
+      Took 1294.
+    * Choice 1295
+      Took 1295.
+    * Choice 1296
+      Took 1296.
+    * Choice 1297
+      Took 1297.
+    * Choice 1298
+      Took 1298.
+    * Choice 1299
+      Took 1299.
+    * Choice 1300
+      Took 1300.
+    * Choice 1301
+      Took 1301.
+    * Choice 1302
+      Took 1302.
+    * Choice 1303
+      Took 1303.
+    * Choice 1304
+      Took 1304.
+    * Choice 1305
+      Took 1305.
+    * Choice 1306
+      Took 1306.
+    * Choice 1307
+      Took 1307.
+    * Choice 1308
+      Took 1308.
+    * Choice 1309
+      Took 1309.
+    * Choice 1310
+      Took 1310.
+    * Choice 1311
+      Took 1311.
+    * Choice 1312
+      Took 1312.
+    * Choice 1313
+      Took 1313.
+    * Choice 1314
+      Took 1314.
+    * Choice 1315
+      Took 1315.
+    * Choice 1316
+      Took 1316.
+    * Choice 1317
+      Took 1317.
+    * Choice 1318
+      Took 1318.
+    * Choice 1319
+      Took 1319.
+    * Choice 1320
+      Took 1320.
+    * Choice 1321
+      Took 1321.
+    * Choice 1322
+      Took 1322.
+    * Choice 1323
+      Took 1323.
+    * Choice 1324
+      Took 1324.
+    * Choice 1325
+      Took 1325.
+    * Choice 1326
+      Took 1326.
+    * Choice 1327
+      Took 1327.
+    * Choice 1328
+      Took 1328.
+    * Choice 1329
+      Took 1329.
+    * Choice 1330
+      Took 1330.
+    * Choice 1331
+      Took 1331.
+    * Choice 1332
+      Took 1332.
+    * Choice 1333
+      Took 1333.
+    * Choice 1334
+      Took 1334.
+    * Choice 1335
+      Took 1335.
+    * Choice 1336
+      Took 1336.
+    * Choice 1337
+      Took 1337.
+    * Choice 1338
+      Took 1338.
+    * Choice 1339
+      Took 1339.
+    * Choice 1340
+      Took 1340.
+    * Choice 1341
+      Took 1341.
+    * Choice 1342
+      Took 1342.
+    * Choice 1343
+      Took 1343.
+    * Choice 1344
+      Took 1344.
+    * Choice 1345
+      Took 1345.
+    * Choice 1346
+      Took 1346.
+    * Choice 1347
+      Took 1347.
+    * Choice 1348
+      Took 1348.
+    * Choice 1349
+      Took 1349.
+    * Choice 1350
+      Took 1350.
+    * Choice 1351
+      Took 1351.
+    * Choice 1352
+      Took 1352.
+    * Choice 1353
+      Took 1353.
+    * Choice 1354
+      Took 1354.
+    * Choice 1355
+      Took 1355.
+    * Choice 1356
+      Took 1356.
+    * Choice 1357
+      Took 1357.
+    * Choice 1358
+      Took 1358.
+    * Choice 1359
+      Took 1359.
+    * Choice 1360
+      Took 1360.
+    * Choice 1361
+      Took 1361.
+    * Choice 1362
+      Took 1362.
+    * Choice 1363
+      Took 1363.
+    * Choice 1364
+      Took 1364.
+    * Choice 1365
+      Took 1365.
+    * Choice 1366
+      Took 1366.
+    * Choice 1367
+      Took 1367.
+    * Choice 1368
+      Took 1368.
+    * Choice 1369
+      Took 1369.
+    * Choice 1370
+      Took 1370.
+    * Choice 1371
+      Took 1371.
+    * Choice 1372
+      Took 1372.
+    * Choice 1373
+      Took 1373.
+    * Choice 1374
+      Took 1374.
+    * Choice 1375
+      Took 1375.
+    * Choice 1376
+      Took 1376.
+    * Choice 1377
+      Took 1377.
+    * Choice 1378
+      Took 1378.
+    * Choice 1379
+      Took 1379.
+    * Choice 1380
+      Took 1380.
+    * Choice 1381
+      Took 1381.
+    * Choice 1382
+      Took 1382.
+    * Choice 1383
+      Took 1383.
+    * Choice 1384
+      Took 1384.
+    * Choice 1385
+      Took 1385.
+    * Choice 1386
+      Took 1386.
+    * Choice 1387
+      Took 1387.
+    * Choice 1388
+      Took 1388.
+    * Choice 1389
+      Took 1389.
+    * Choice 1390
+      Took 1390.
+    * Choice 1391
+      Took 1391.
+    * Choice 1392
+      Took 1392.
+    * Choice 1393
+      Took 1393.
+    * Choice 1394
+      Took 1394.
+    * Choice 1395
+      Took 1395.
+    * Choice 1396
+      Took 1396.
+    * Choice 1397
+      Took 1397.
+    * Choice 1398
+      Took 1398.
+    * Choice 1399
+      Took 1399.
+    * Choice 1400
+      Took 1400.
+    * Choice 1401
+      Took 1401.
+    * Choice 1402
+      Took 1402.
+    * Choice 1403
+      Took 1403.
+    * Choice 1404
+      Took 1404.
+    * Choice 1405
+      Took 1405.
+    * Choice 1406
+      Took 1406.
+    * Choice 1407
+      Took 1407.
+    * Choice 1408
+      Took 1408.
+    * Choice 1409
+      Took 1409.
+    * Choice 1410
+      Took 1410.
+    * Choice 1411
+      Took 1411.
+    * Choice 1412
+      Took 1412.
+    * Choice 1413
+      Took 1413.
+    * Choice 1414
+      Took 1414.
+    * Choice 1415
+      Took 1415.
+    * Choice 1416
+      Took 1416.
+    * Choice 1417
+      Took 1417.
+    * Choice 1418
+      Took 1418.
+    * Choice 1419
+      Took 1419.
+    * Choice 1420
+      Took 1420.
+    * Choice 1421
+      Took 1421.
+    * Choice 1422
+      Took 1422.
+    * Choice 1423
+      Took 1423.
+    * Choice 1424
+      Took 1424.
+    * Choice 1425
+      Took 1425.
+    * Choice 1426
+      Took 1426.
+    * Choice 1427
+      Took 1427.
+    * Choice 1428
+      Took 1428.
+    * Choice 1429
+      Took 1429.
+    * Choice 1430
+      Took 1430.
+    * Choice 1431
+      Took 1431.
+    * Choice 1432
+      Took 1432.
+    * Choice 1433
+      Took 1433.
+    * Choice 1434
+      Took 1434.
+    * Choice 1435
+      Took 1435.
+    * Choice 1436
+      Took 1436.
+    * Choice 1437
+      Took 1437.
+    * Choice 1438
+      Took 1438.
+    * Choice 1439
+      Took 1439.
+    * Choice 1440
+      Took 1440.
+    * Choice 1441
+      Took 1441.
+    * Choice 1442
+      Took 1442.
+    * Choice 1443
+      Took 1443.
+    * Choice 1444
+      Took 1444.
+    * Choice 1445
+      Took 1445.
+    * Choice 1446
+      Took 1446.
+    * Choice 1447
+      Took 1447.
+    * Choice 1448
+      Took 1448.
+    * Choice 1449
+      Took 1449.
+    * Choice 1450
+      Took 1450.
+    * Choice 1451
+      Took 1451.
+    * Choice 1452
+      Took 1452.
+    * Choice 1453
+      Took 1453.
+    * Choice 1454
+      Took 1454.
+    * Choice 1455
+      Took 1455.
+    * Choice 1456
+      Took 1456.
+    * Choice 1457
+      Took 1457.
+    * Choice 1458
+      Took 1458.
+    * Choice 1459
+      Took 1459.
+    * Choice 1460
+      Took 1460.
+    * Choice 1461
+      Took 1461.
+    * Choice 1462
+      Took 1462.
+    * Choice 1463
+      Took 1463.
+    * Choice 1464
+      Took 1464.
+    * Choice 1465
+      Took 1465.
+    * Choice 1466
+      Took 1466.
+    * Choice 1467
+      Took 1467.
+    * Choice 1468
+      Took 1468.
+    * Choice 1469
+      Took 1469.
+    * Choice 1470
+      Took 1470.
+    * Choice 1471
+      Took 1471.
+    * Choice 1472
+      Took 1472.
+    * Choice 1473
+      Took 1473.
+    * Choice 1474
+      Took 1474.
+    * Choice 1475
+      Took 1475.
+    * Choice 1476
+      Took 1476.
+    * Choice 1477
+      Took 1477.
+    * Choice 1478
+      Took 1478.
+    * Choice 1479
+      Took 1479.
+    * Choice 1480
+      Took 1480.
+    * Choice 1481
+      Took 1481.
+    * Choice 1482
+      Took 1482.
+    * Choice 1483
+      Took 1483.
+    * Choice 1484
+      Took 1484.
+    * Choice 1485
+      Took 1485.
+    * Choice 1486
+      Took 1486.
+    * Choice 1487
+      Took 1487.
+    * Choice 1488
+      Took 1488.
+    * Choice 1489
+      Took 1489.
+    * Choice 1490
+      Took 1490.
+    * Choice 1491
+      Took 1491.
+    * Choice 1492
+      Took 1492.
+    * Choice 1493
+      Took 1493.
+    * Choice 1494
+      Took 1494.
+    * Choice 1495
+      Took 1495.
+    * Choice 1496
+      Took 1496.
+    * Choice 1497
+      Took 1497.
+    * Choice 1498
+      Took 1498.
+    * Choice 1499
+      Took 1499.
+    * Choice 1500
+      Took 1500.
+    * Choice 1501
+      Took 1501.
+    * Choice 1502
+      Took 1502.
+    * Choice 1503
+      Took 1503.
+    * Choice 1504
+      Took 1504.
+    * Choice 1505
+      Took 1505.
+    * Choice 1506
+      Took 1506.
+    * Choice 1507
+      Took 1507.
+    * Choice 1508
+      Took 1508.
+    * Choice 1509
+      Took 1509.
+    * Choice 1510
+      Took 1510.
+    * Choice 1511
+      Took 1511.
+    * Choice 1512
+      Took 1512.
+    * Choice 1513
+      Took 1513.
+    * Choice 1514
+      Took 1514.
+    * Choice 1515
+      Took 1515.
+    * Choice 1516
+      Took 1516.
+    * Choice 1517
+      Took 1517.
+    * Choice 1518
+      Took 1518.
+    * Choice 1519
+      Took 1519.
+    * Choice 1520
+      Took 1520.
+    * Choice 1521
+      Took 1521.
+    * Choice 1522
+      Took 1522.
+    * Choice 1523
+      Took 1523.
+    * Choice 1524
+      Took 1524.
+    * Choice 1525
+      Took 1525.
+    * Choice 1526
+      Took 1526.
+    * Choice 1527
+      Took 1527.
+    * Choice 1528
+      Took 1528.
+    * Choice 1529
+      Took 1529.
+    * Choice 1530
+      Took 1530.
+    * Choice 1531
+      Took 1531.
+    * Choice 1532
+      Took 1532.
+    * Choice 1533
+      Took 1533.
+    * Choice 1534
+      Took 1534.
+    * Choice 1535
+      Took 1535.
+    * Choice 1536
+      Took 1536.
+    * Choice 1537
+      Took 1537.
+    * Choice 1538
+      Took 1538.
+    * Choice 1539
+      Took 1539.
+    * Choice 1540
+      Took 1540.
+    * Choice 1541
+      Took 1541.
+    * Choice 1542
+      Took 1542.
+    * Choice 1543
+      Took 1543.
+    * Choice 1544
+      Took 1544.
+    * Choice 1545
+      Took 1545.
+    * Choice 1546
+      Took 1546.
+    * Choice 1547
+      Took 1547.
+    * Choice 1548
+      Took 1548.
+    * Choice 1549
+      Took 1549.
+    * Choice 1550
+      Took 1550.
+    * Choice 1551
+      Took 1551.
+    * Choice 1552
+      Took 1552.
+    * Choice 1553
+      Took 1553.
+    * Choice 1554
+      Took 1554.
+    * Choice 1555
+      Took 1555.
+    * Choice 1556
+      Took 1556.
+    * Choice 1557
+      Took 1557.
+    * Choice 1558
+      Took 1558.
+    * Choice 1559
+      Took 1559.
+    * Choice 1560
+      Took 1560.
+    * Choice 1561
+      Took 1561.
+    * Choice 1562
+      Took 1562.
+    * Choice 1563
+      Took 1563.
+    * Choice 1564
+      Took 1564.
+    * Choice 1565
+      Took 1565.
+    * Choice 1566
+      Took 1566.
+    * Choice 1567
+      Took 1567.
+    * Choice 1568
+      Took 1568.
+    * Choice 1569
+      Took 1569.
+    * Choice 1570
+      Took 1570.
+    * Choice 1571
+      Took 1571.
+    * Choice 1572
+      Took 1572.
+    * Choice 1573
+      Took 1573.
+    * Choice 1574
+      Took 1574.
+    * Choice 1575
+      Took 1575.
+    * Choice 1576
+      Took 1576.
+    * Choice 1577
+      Took 1577.
+    * Choice 1578
+      Took 1578.
+    * Choice 1579
+      Took 1579.
+    * Choice 1580
+      Took 1580.
+    * Choice 1581
+      Took 1581.
+    * Choice 1582
+      Took 1582.
+    * Choice 1583
+      Took 1583.
+    * Choice 1584
+      Took 1584.
+    * Choice 1585
+      Took 1585.
+    * Choice 1586
+      Took 1586.
+    * Choice 1587
+      Took 1587.
+    * Choice 1588
+      Took 1588.
+    * Choice 1589
+      Took 1589.
+    * Choice 1590
+      Took 1590.
+    * Choice 1591
+      Took 1591.
+    * Choice 1592
+      Took 1592.
+    * Choice 1593
+      Took 1593.
+    * Choice 1594
+      Took 1594.
+    * Choice 1595
+      Took 1595.
+    * Choice 1596
+      Took 1596.
+    * Choice 1597
+      Took 1597.
+    * Choice 1598
+      Took 1598.
+    * Choice 1599
+      Took 1599.
+    * Choice 1600
+      Took 1600.
+    * Choice 1601
+      Took 1601.
+    * Choice 1602
+      Took 1602.
+    * Choice 1603
+      Took 1603.
+    * Choice 1604
+      Took 1604.
+    * Choice 1605
+      Took 1605.
+    * Choice 1606
+      Took 1606.
+    * Choice 1607
+      Took 1607.
+    * Choice 1608
+      Took 1608.
+    * Choice 1609
+      Took 1609.
+    * Choice 1610
+      Took 1610.
+    * Choice 1611
+      Took 1611.
+    * Choice 1612
+      Took 1612.
+    * Choice 1613
+      Took 1613.
+    * Choice 1614
+      Took 1614.
+    * Choice 1615
+      Took 1615.
+    * Choice 1616
+      Took 1616.
+    * Choice 1617
+      Took 1617.
+    * Choice 1618
+      Took 1618.
+    * Choice 1619
+      Took 1619.
+    * Choice 1620
+      Took 1620.
+    * Choice 1621
+      Took 1621.
+    * Choice 1622
+      Took 1622.
+    * Choice 1623
+      Took 1623.
+    * Choice 1624
+      Took 1624.
+    * Choice 1625
+      Took 1625.
+    * Choice 1626
+      Took 1626.
+    * Choice 1627
+      Took 1627.
+    * Choice 1628
+      Took 1628.
+    * Choice 1629
+      Took 1629.
+    * Choice 1630
+      Took 1630.
+    * Choice 1631
+      Took 1631.
+    * Choice 1632
+      Took 1632.
+    * Choice 1633
+      Took 1633.
+    * Choice 1634
+      Took 1634.
+    * Choice 1635
+      Took 1635.
+    * Choice 1636
+      Took 1636.
+    * Choice 1637
+      Took 1637.
+    * Choice 1638
+      Took 1638.
+    * Choice 1639
+      Took 1639.
+    * Choice 1640
+      Took 1640.
+    * Choice 1641
+      Took 1641.
+    * Choice 1642
+      Took 1642.
+    * Choice 1643
+      Took 1643.
+    * Choice 1644
+      Took 1644.
+    * Choice 1645
+      Took 1645.
+    * Choice 1646
+      Took 1646.
+    * Choice 1647
+      Took 1647.
+    * Choice 1648
+      Took 1648.
+    * Choice 1649
+      Took 1649.
+    * Choice 1650
+      Took 1650.
+    * Choice 1651
+      Took 1651.
+    * Choice 1652
+      Took 1652.
+    * Choice 1653
+      Took 1653.
+    * Choice 1654
+      Took 1654.
+    * Choice 1655
+      Took 1655.
+    * Choice 1656
+      Took 1656.
+    * Choice 1657
+      Took 1657.
+    * Choice 1658
+      Took 1658.
+    * Choice 1659
+      Took 1659.
+    * Choice 1660
+      Took 1660.
+    * Choice 1661
+      Took 1661.
+    * Choice 1662
+      Took 1662.
+    * Choice 1663
+      Took 1663.
+    * Choice 1664
+      Took 1664.
+    * Choice 1665
+      Took 1665.
+    * Choice 1666
+      Took 1666.
+    * Choice 1667
+      Took 1667.
+    * Choice 1668
+      Took 1668.
+    * Choice 1669
+      Took 1669.
+    * Choice 1670
+      Took 1670.
+    * Choice 1671
+      Took 1671.
+    * Choice 1672
+      Took 1672.
+    * Choice 1673
+      Took 1673.
+    * Choice 1674
+      Took 1674.
+    * Choice 1675
+      Took 1675.
+    * Choice 1676
+      Took 1676.
+    * Choice 1677
+      Took 1677.
+    * Choice 1678
+      Took 1678.
+    * Choice 1679
+      Took 1679.
+    * Choice 1680
+      Took 1680.
+    * Choice 1681
+      Took 1681.
+    * Choice 1682
+      Took 1682.
+    * Choice 1683
+      Took 1683.
+    * Choice 1684
+      Took 1684.
+    * Choice 1685
+      Took 1685.
+    * Choice 1686
+      Took 1686.
+    * Choice 1687
+      Took 1687.
+    * Choice 1688
+      Took 1688.
+    * Choice 1689
+      Took 1689.
+    * Choice 1690
+      Took 1690.
+    * Choice 1691
+      Took 1691.
+    * Choice 1692
+      Took 1692.
+    * Choice 1693
+      Took 1693.
+    * Choice 1694
+      Took 1694.
+    * Choice 1695
+      Took 1695.
+    * Choice 1696
+      Took 1696.
+    * Choice 1697
+      Took 1697.
+    * Choice 1698
+      Took 1698.
+    * Choice 1699
+      Took 1699.
+    * Choice 1700
+      Took 1700.
+    * Choice 1701
+      Took 1701.
+    * Choice 1702
+      Took 1702.
+    * Choice 1703
+      Took 1703.
+    * Choice 1704
+      Took 1704.
+    * Choice 1705
+      Took 1705.
+    * Choice 1706
+      Took 1706.
+    * Choice 1707
+      Took 1707.
+    * Choice 1708
+      Took 1708.
+    * Choice 1709
+      Took 1709.
+    * Choice 1710
+      Took 1710.
+    * Choice 1711
+      Took 1711.
+    * Choice 1712
+      Took 1712.
+    * Choice 1713
+      Took 1713.
+    * Choice 1714
+      Took 1714.
+    * Choice 1715
+      Took 1715.
+    * Choice 1716
+      Took 1716.
+    * Choice 1717
+      Took 1717.
+    * Choice 1718
+      Took 1718.
+    * Choice 1719
+      Took 1719.
+    * Choice 1720
+      Took 1720.
+    * Choice 1721
+      Took 1721.
+    * Choice 1722
+      Took 1722.
+    * Choice 1723
+      Took 1723.
+    * Choice 1724
+      Took 1724.
+    * Choice 1725
+      Took 1725.
+    * Choice 1726
+      Took 1726.
+    * Choice 1727
+      Took 1727.
+    * Choice 1728
+      Took 1728.
+    * Choice 1729
+      Took 1729.
+    * Choice 1730
+      Took 1730.
+    * Choice 1731
+      Took 1731.
+    * Choice 1732
+      Took 1732.
+    * Choice 1733
+      Took 1733.
+    * Choice 1734
+      Took 1734.
+    * Choice 1735
+      Took 1735.
+    * Choice 1736
+      Took 1736.
+    * Choice 1737
+      Took 1737.
+    * Choice 1738
+      Took 1738.
+    * Choice 1739
+      Took 1739.
+    * Choice 1740
+      Took 1740.
+    * Choice 1741
+      Took 1741.
+    * Choice 1742
+      Took 1742.
+    * Choice 1743
+      Took 1743.
+    * Choice 1744
+      Took 1744.
+    * Choice 1745
+      Took 1745.
+    * Choice 1746
+      Took 1746.
+    * Choice 1747
+      Took 1747.
+    * Choice 1748
+      Took 1748.
+    * Choice 1749
+      Took 1749.
+    * Choice 1750
+      Took 1750.
+    * Choice 1751
+      Took 1751.
+    * Choice 1752
+      Took 1752.
+    * Choice 1753
+      Took 1753.
+    * Choice 1754
+      Took 1754.
+    * Choice 1755
+      Took 1755.
+    * Choice 1756
+      Took 1756.
+    * Choice 1757
+      Took 1757.
+    * Choice 1758
+      Took 1758.
+    * Choice 1759
+      Took 1759.
+    * Choice 1760
+      Took 1760.
+    * Choice 1761
+      Took 1761.
+    * Choice 1762
+      Took 1762.
+    * Choice 1763
+      Took 1763.
+    * Choice 1764
+      Took 1764.
+    * Choice 1765
+      Took 1765.
+    * Choice 1766
+      Took 1766.
+    * Choice 1767
+      Took 1767.
+    * Choice 1768
+      Took 1768.
+    * Choice 1769
+      Took 1769.
+    * Choice 1770
+      Took 1770.
+    * Choice 1771
+      Took 1771.
+    * Choice 1772
+      Took 1772.
+    * Choice 1773
+      Took 1773.
+    * Choice 1774
+      Took 1774.
+    * Choice 1775
+      Took 1775.
+    * Choice 1776
+      Took 1776.
+    * Choice 1777
+      Took 1777.
+    * Choice 1778
+      Took 1778.
+    * Choice 1779
+      Took 1779.
+    * Choice 1780
+      Took 1780.
+    * Choice 1781
+      Took 1781.
+    * Choice 1782
+      Took 1782.
+    * Choice 1783
+      Took 1783.
+    * Choice 1784
+      Took 1784.
+    * Choice 1785
+      Took 1785.
+    * Choice 1786
+      Took 1786.
+    * Choice 1787
+      Took 1787.
+    * Choice 1788
+      Took 1788.
+    * Choice 1789
+      Took 1789.
+    * Choice 1790
+      Took 1790.
+    * Choice 1791
+      Took 1791.
+    * Choice 1792
+      Took 1792.
+    * Choice 1793
+      Took 1793.
+    * Choice 1794
+      Took 1794.
+    * Choice 1795
+      Took 1795.
+    * Choice 1796
+      Took 1796.
+    * Choice 1797
+      Took 1797.
+    * Choice 1798
+      Took 1798.
+    * Choice 1799
+      Took 1799.
+    * Choice 1800
+      Took 1800.
+    * Choice 1801
+      Took 1801.
+    * Choice 1802
+      Took 1802.
+    * Choice 1803
+      Took 1803.
+    * Choice 1804
+      Took 1804.
+    * Choice 1805
+      Took 1805.
+    * Choice 1806
+      Took 1806.
+    * Choice 1807
+      Took 1807.
+    * Choice 1808
+      Took 1808.
+    * Choice 1809
+      Took 1809.
+    * Choice 1810
+      Took 1810.
+    * Choice 1811
+      Took 1811.
+    * Choice 1812
+      Took 1812.
+    * Choice 1813
+      Took 1813.
+    * Choice 1814
+      Took 1814.
+    * Choice 1815
+      Took 1815.
+    * Choice 1816
+      Took 1816.
+    * Choice 1817
+      Took 1817.
+    * Choice 1818
+      Took 1818.
+    * Choice 1819
+      Took 1819.
+    * Choice 1820
+      Took 1820.
+    * Choice 1821
+      Took 1821.
+    * Choice 1822
+      Took 1822.
+    * Choice 1823
+      Took 1823.
+    * Choice 1824
+      Took 1824.
+    * Choice 1825
+      Took 1825.
+    * Choice 1826
+      Took 1826.
+    * Choice 1827
+      Took 1827.
+    * Choice 1828
+      Took 1828.
+    * Choice 1829
+      Took 1829.
+    * Choice 1830
+      Took 1830.
+    * Choice 1831
+      Took 1831.
+    * Choice 1832
+      Took 1832.
+    * Choice 1833
+      Took 1833.
+    * Choice 1834
+      Took 1834.
+    * Choice 1835
+      Took 1835.
+    * Choice 1836
+      Took 1836.
+    * Choice 1837
+      Took 1837.
+    * Choice 1838
+      Took 1838.
+    * Choice 1839
+      Took 1839.
+    * Choice 1840
+      Took 1840.
+    * Choice 1841
+      Took 1841.
+    * Choice 1842
+      Took 1842.
+    * Choice 1843
+      Took 1843.
+    * Choice 1844
+      Took 1844.
+    * Choice 1845
+      Took 1845.
+    * Choice 1846
+      Took 1846.
+    * Choice 1847
+      Took 1847.
+    * Choice 1848
+      Took 1848.
+    * Choice 1849
+      Took 1849.
+    * Choice 1850
+      Took 1850.
+    * Choice 1851
+      Took 1851.
+    * Choice 1852
+      Took 1852.
+    * Choice 1853
+      Took 1853.
+    * Choice 1854
+      Took 1854.
+    * Choice 1855
+      Took 1855.
+    * Choice 1856
+      Took 1856.
+    * Choice 1857
+      Took 1857.
+    * Choice 1858
+      Took 1858.
+    * Choice 1859
+      Took 1859.
+    * Choice 1860
+      Took 1860.
+    * Choice 1861
+      Took 1861.
+    * Choice 1862
+      Took 1862.
+    * Choice 1863
+      Took 1863.
+    * Choice 1864
+      Took 1864.
+    * Choice 1865
+      Took 1865.
+    * Choice 1866
+      Took 1866.
+    * Choice 1867
+      Took 1867.
+    * Choice 1868
+      Took 1868.
+    * Choice 1869
+      Took 1869.
+    * Choice 1870
+      Took 1870.
+    * Choice 1871
+      Took 1871.
+    * Choice 1872
+      Took 1872.
+    * Choice 1873
+      Took 1873.
+    * Choice 1874
+      Took 1874.
+    * Choice 1875
+      Took 1875.
+    * Choice 1876
+      Took 1876.
+    * Choice 1877
+      Took 1877.
+    * Choice 1878
+      Took 1878.
+    * Choice 1879
+      Took 1879.
+    * Choice 1880
+      Took 1880.
+    * Choice 1881
+      Took 1881.
+    * Choice 1882
+      Took 1882.
+    * Choice 1883
+      Took 1883.
+    * Choice 1884
+      Took 1884.
+    * Choice 1885
+      Took 1885.
+    * Choice 1886
+      Took 1886.
+    * Choice 1887
+      Took 1887.
+    * Choice 1888
+      Took 1888.
+    * Choice 1889
+      Took 1889.
+    * Choice 1890
+      Took 1890.
+    * Choice 1891
+      Took 1891.
+    * Choice 1892
+      Took 1892.
+    * Choice 1893
+      Took 1893.
+    * Choice 1894
+      Took 1894.
+    * Choice 1895
+      Took 1895.
+    * Choice 1896
+      Took 1896.
+    * Choice 1897
+      Took 1897.
+    * Choice 1898
+      Took 1898.
+    * Choice 1899
+      Took 1899.
+    * Choice 1900
+      Took 1900.
+    * Choice 1901
+      Took 1901.
+    * Choice 1902
+      Took 1902.
+    * Choice 1903
+      Took 1903.
+    * Choice 1904
+      Took 1904.
+    * Choice 1905
+      Took 1905.
+    * Choice 1906
+      Took 1906.
+    * Choice 1907
+      Took 1907.
+    * Choice 1908
+      Took 1908.
+    * Choice 1909
+      Took 1909.
+    * Choice 1910
+      Took 1910.
+    * Choice 1911
+      Took 1911.
+    * Choice 1912
+      Took 1912.
+    * Choice 1913
+      Took 1913.
+    * Choice 1914
+      Took 1914.
+    * Choice 1915
+      Took 1915.
+    * Choice 1916
+      Took 1916.
+    * Choice 1917
+      Took 1917.
+    * Choice 1918
+      Took 1918.
+    * Choice 1919
+      Took 1919.
+    * Choice 1920
+      Took 1920.
+    * Choice 1921
+      Took 1921.
+    * Choice 1922
+      Took 1922.
+    * Choice 1923
+      Took 1923.
+    * Choice 1924
+      Took 1924.
+    * Choice 1925
+      Took 1925.
+    * Choice 1926
+      Took 1926.
+    * Choice 1927
+      Took 1927.
+    * Choice 1928
+      Took 1928.
+    * Choice 1929
+      Took 1929.
+    * Choice 1930
+      Took 1930.
+    * Choice 1931
+      Took 1931.
+    * Choice 1932
+      Took 1932.
+    * Choice 1933
+      Took 1933.
+    * Choice 1934
+      Took 1934.
+    * Choice 1935
+      Took 1935.
+    * Choice 1936
+      Took 1936.
+    * Choice 1937
+      Took 1937.
+    * Choice 1938
+      Took 1938.
+    * Choice 1939
+      Took 1939.
+    * Choice 1940
+      Took 1940.
+    * Choice 1941
+      Took 1941.
+    * Choice 1942
+      Took 1942.
+    * Choice 1943
+      Took 1943.
+    * Choice 1944
+      Took 1944.
+    * Choice 1945
+      Took 1945.
+    * Choice 1946
+      Took 1946.
+    * Choice 1947
+      Took 1947.
+    * Choice 1948
+      Took 1948.
+    * Choice 1949
+      Took 1949.
+    * Choice 1950
+      Took 1950.
+    * Choice 1951
+      Took 1951.
+    * Choice 1952
+      Took 1952.
+    * Choice 1953
+      Took 1953.
+    * Choice 1954
+      Took 1954.
+    * Choice 1955
+      Took 1955.
+    * Choice 1956
+      Took 1956.
+    * Choice 1957
+      Took 1957.
+    * Choice 1958
+      Took 1958.
+    * Choice 1959
+      Took 1959.
+    * Choice 1960
+      Took 1960.
+    * Choice 1961
+      Took 1961.
+    * Choice 1962
+      Took 1962.
+    * Choice 1963
+      Took 1963.
+    * Choice 1964
+      Took 1964.
+    * Choice 1965
+      Took 1965.
+    * Choice 1966
+      Took 1966.
+    * Choice 1967
+      Took 1967.
+    * Choice 1968
+      Took 1968.
+    * Choice 1969
+      Took 1969.
+    * Choice 1970
+      Took 1970.
+    * Choice 1971
+      Took 1971.
+    * Choice 1972
+      Took 1972.
+    * Choice 1973
+      Took 1973.
+    * Choice 1974
+      Took 1974.
+    * Choice 1975
+      Took 1975.
+    * Choice 1976
+      Took 1976.
+    * Choice 1977
+      Took 1977.
+    * Choice 1978
+      Took 1978.
+    * Choice 1979
+      Took 1979.
+    * Choice 1980
+      Took 1980.
+    * Choice 1981
+      Took 1981.
+    * Choice 1982
+      Took 1982.
+    * Choice 1983
+      Took 1983.
+    * Choice 1984
+      Took 1984.
+    * Choice 1985
+      Took 1985.
+    * Choice 1986
+      Took 1986.
+    * Choice 1987
+      Took 1987.
+    * Choice 1988
+      Took 1988.
+    * Choice 1989
+      Took 1989.
+    * Choice 1990
+      Took 1990.
+    * Choice 1991
+      Took 1991.
+    * Choice 1992
+      Took 1992.
+    * Choice 1993
+      Took 1993.
+    * Choice 1994
+      Took 1994.
+    * Choice 1995
+      Took 1995.
+    * Choice 1996
+      Took 1996.
+    * Choice 1997
+      Took 1997.
+    * Choice 1998
+      Took 1998.
+    * Choice 1999
+      Took 1999.
+    * Choice 2000
+      Took 2000.
+    * Choice 2001
+      Took 2001.
+    * Choice 2002
+      Took 2002.
+    * Choice 2003
+      Took 2003.
+    * Choice 2004
+      Took 2004.
+    * Choice 2005
+      Took 2005.
+    * Choice 2006
+      Took 2006.
+    * Choice 2007
+      Took 2007.
+    * Choice 2008
+      Took 2008.
+    * Choice 2009
+      Took 2009.
+    * Choice 2010
+      Took 2010.
+    * Choice 2011
+      Took 2011.
+    * Choice 2012
+      Took 2012.
+    * Choice 2013
+      Took 2013.
+    * Choice 2014
+      Took 2014.
+    * Choice 2015
+      Took 2015.
+    * Choice 2016
+      Took 2016.
+    * Choice 2017
+      Took 2017.
+    * Choice 2018
+      Took 2018.
+    * Choice 2019
+      Took 2019.
+    * Choice 2020
+      Took 2020.
+    * Choice 2021
+      Took 2021.
+    * Choice 2022
+      Took 2022.
+    * Choice 2023
+      Took 2023.
+    * Choice 2024
+      Took 2024.
+    * Choice 2025
+      Took 2025.
+    * Choice 2026
+      Took 2026.
+    * Choice 2027
+      Took 2027.
+    * Choice 2028
+      Took 2028.
+    * Choice 2029
+      Took 2029.
+    * Choice 2030
+      Took 2030.
+    * Choice 2031
+      Took 2031.
+    * Choice 2032
+      Took 2032.
+    * Choice 2033
+      Took 2033.
+    * Choice 2034
+      Took 2034.
+    * Choice 2035
+      Took 2035.
+    * Choice 2036
+      Took 2036.
+    * Choice 2037
+      Took 2037.
+    * Choice 2038
+      Took 2038.
+    * Choice 2039
+      Took 2039.
+    * Choice 2040
+      Took 2040.
+    * Choice 2041
+      Took 2041.
+    * Choice 2042
+      Took 2042.
+    * Choice 2043
+      Took 2043.
+    * Choice 2044
+      Took 2044.
+    * Choice 2045
+      Took 2045.
+    * Choice 2046
+      Took 2046.
+    * Choice 2047
+      Took 2047.
+    * Choice 2048
+      Took 2048.
+    * Choice 2049
+      Took 2049.
+    * Choice 2050
+      Took 2050.
+    * Choice 2051
+      Took 2051.
+    * Choice 2052
+      Took 2052.
+    * Choice 2053
+      Took 2053.
+    * Choice 2054
+      Took 2054.
+    * Choice 2055
+      Took 2055.
+    * Choice 2056
+      Took 2056.
+    * Choice 2057
+      Took 2057.
+    * Choice 2058
+      Took 2058.
+    * Choice 2059
+      Took 2059.
+    * Choice 2060
+      Took 2060.
+    * Choice 2061
+      Took 2061.
+    * Choice 2062
+      Took 2062.
+    * Choice 2063
+      Took 2063.
+    * Choice 2064
+      Took 2064.
+    * Choice 2065
+      Took 2065.
+    * Choice 2066
+      Took 2066.
+    * Choice 2067
+      Took 2067.
+    * Choice 2068
+      Took 2068.
+    * Choice 2069
+      Took 2069.
+    * Choice 2070
+      Took 2070.
+    * Choice 2071
+      Took 2071.
+    * Choice 2072
+      Took 2072.
+    * Choice 2073
+      Took 2073.
+    * Choice 2074
+      Took 2074.
+    * Choice 2075
+      Took 2075.
+    * Choice 2076
+      Took 2076.
+    * Choice 2077
+      Took 2077.
+    * Choice 2078
+      Took 2078.
+    * Choice 2079
+      Took 2079.
+    * Choice 2080
+      Took 2080.
+    * Choice 2081
+      Took 2081.
+    * Choice 2082
+      Took 2082.
+    * Choice 2083
+      Took 2083.
+    * Choice 2084
+      Took 2084.
+    * Choice 2085
+      Took 2085.
+    * Choice 2086
+      Took 2086.
+    * Choice 2087
+      Took 2087.
+    * Choice 2088
+      Took 2088.
+    * Choice 2089
+      Took 2089.
+    * Choice 2090
+      Took 2090.
+    * Choice 2091
+      Took 2091.
+    * Choice 2092
+      Took 2092.
+    * Choice 2093
+      Took 2093.
+    * Choice 2094
+      Took 2094.
+    * Choice 2095
+      Took 2095.
+    * Choice 2096
+      Took 2096.
+    * Choice 2097
+      Took 2097.
+    * Choice 2098
+      Took 2098.
+    * Choice 2099
+      Took 2099.
+    * Choice 2100
+      Took 2100.
+    * Choice 2101
+      Took 2101.
+    * Choice 2102
+      Took 2102.
+    * Choice 2103
+      Took 2103.
+    * Choice 2104
+      Took 2104.
+    * Choice 2105
+      Took 2105.
+    * Choice 2106
+      Took 2106.
+    * Choice 2107
+      Took 2107.
+    * Choice 2108
+      Took 2108.
+    * Choice 2109
+      Took 2109.
+    * Choice 2110
+      Took 2110.
+    * Choice 2111
+      Took 2111.
+    * Choice 2112
+      Took 2112.
+    * Choice 2113
+      Took 2113.
+    * Choice 2114
+      Took 2114.
+    * Choice 2115
+      Took 2115.
+    * Choice 2116
+      Took 2116.
+    * Choice 2117
+      Took 2117.
+    * Choice 2118
+      Took 2118.
+    * Choice 2119
+      Took 2119.
+    * Choice 2120
+      Took 2120.
+    * Choice 2121
+      Took 2121.
+    * Choice 2122
+      Took 2122.
+    * Choice 2123
+      Took 2123.
+    * Choice 2124
+      Took 2124.
+    * Choice 2125
+      Took 2125.
+    * Choice 2126
+      Took 2126.
+    * Choice 2127
+      Took 2127.
+    * Choice 2128
+      Took 2128.
+    * Choice 2129
+      Took 2129.
+    * Choice 2130
+      Took 2130.
+    * Choice 2131
+      Took 2131.
+    * Choice 2132
+      Took 2132.
+    * Choice 2133
+      Took 2133.
+    * Choice 2134
+      Took 2134.
+    * Choice 2135
+      Took 2135.
+    * Choice 2136
+      Took 2136.
+    * Choice 2137
+      Took 2137.
+    * Choice 2138
+      Took 2138.
+    * Choice 2139
+      Took 2139.
+    * Choice 2140
+      Took 2140.
+    * Choice 2141
+      Took 2141.
+    * Choice 2142
+      Took 2142.
+    * Choice 2143
+      Took 2143.
+    * Choice 2144
+      Took 2144.
+    * Choice 2145
+      Took 2145.
+    * Choice 2146
+      Took 2146.
+    * Choice 2147
+      Took 2147.
+    * Choice 2148
+      Took 2148.
+    * Choice 2149
+      Took 2149.
+    * Choice 2150
+      Took 2150.
+    * Choice 2151
+      Took 2151.
+    * Choice 2152
+      Took 2152.
+    * Choice 2153
+      Took 2153.
+    * Choice 2154
+      Took 2154.
+    * Choice 2155
+      Took 2155.
+    * Choice 2156
+      Took 2156.
+    * Choice 2157
+      Took 2157.
+    * Choice 2158
+      Took 2158.
+    * Choice 2159
+      Took 2159.
+    * Choice 2160
+      Took 2160.
+    * Choice 2161
+      Took 2161.
+    * Choice 2162
+      Took 2162.
+    * Choice 2163
+      Took 2163.
+    * Choice 2164
+      Took 2164.
+    * Choice 2165
+      Took 2165.
+    * Choice 2166
+      Took 2166.
+    * Choice 2167
+      Took 2167.
+    * Choice 2168
+      Took 2168.
+    * Choice 2169
+      Took 2169.
+    * Choice 2170
+      Took 2170.
+    * Choice 2171
+      Took 2171.
+    * Choice 2172
+      Took 2172.
+    * Choice 2173
+      Took 2173.
+    * Choice 2174
+      Took 2174.
+    * Choice 2175
+      Took 2175.
+    * Choice 2176
+      Took 2176.
+    * Choice 2177
+      Took 2177.
+    * Choice 2178
+      Took 2178.
+    * Choice 2179
+      Took 2179.
+    * Choice 2180
+      Took 2180.
+    * Choice 2181
+      Took 2181.
+    * Choice 2182
+      Took 2182.
+    * Choice 2183
+      Took 2183.
+    * Choice 2184
+      Took 2184.
+    * Choice 2185
+      Took 2185.
+    * Choice 2186
+      Took 2186.
+    * Choice 2187
+      Took 2187.
+    * Choice 2188
+      Took 2188.
+    * Choice 2189
+      Took 2189.
+    * Choice 2190
+      Took 2190.
+    * Choice 2191
+      Took 2191.
+    * Choice 2192
+      Took 2192.
+    * Choice 2193
+      Took 2193.
+    * Choice 2194
+      Took 2194.
+    * Choice 2195
+      Took 2195.
+    * Choice 2196
+      Took 2196.
+    * Choice 2197
+      Took 2197.
+    * Choice 2198
+      Took 2198.
+    * Choice 2199
+      Took 2199.
+    * Choice 2200
+      Took 2200.
+    * Choice 2201
+      Took 2201.
+    * Choice 2202
+      Took 2202.
+    * Choice 2203
+      Took 2203.
+    * Choice 2204
+      Took 2204.
+    * Choice 2205
+      Took 2205.
+    * Choice 2206
+      Took 2206.
+    * Choice 2207
+      Took 2207.
+    * Choice 2208
+      Took 2208.
+    * Choice 2209
+      Took 2209.
+    * Choice 2210
+      Took 2210.
+    * Choice 2211
+      Took 2211.
+    * Choice 2212
+      Took 2212.
+    * Choice 2213
+      Took 2213.
+    * Choice 2214
+      Took 2214.
+    * Choice 2215
+      Took 2215.
+    * Choice 2216
+      Took 2216.
+    * Choice 2217
+      Took 2217.
+    * Choice 2218
+      Took 2218.
+    * Choice 2219
+      Took 2219.
+    * Choice 2220
+      Took 2220.
+    * Choice 2221
+      Took 2221.
+    * Choice 2222
+      Took 2222.
+    * Choice 2223
+      Took 2223.
+    * Choice 2224
+      Took 2224.
+    * Choice 2225
+      Took 2225.
+    * Choice 2226
+      Took 2226.
+    * Choice 2227
+      Took 2227.
+    * Choice 2228
+      Took 2228.
+    * Choice 2229
+      Took 2229.
+    * Choice 2230
+      Took 2230.
+    * Choice 2231
+      Took 2231.
+    * Choice 2232
+      Took 2232.
+    * Choice 2233
+      Took 2233.
+    * Choice 2234
+      Took 2234.
+    * Choice 2235
+      Took 2235.
+    * Choice 2236
+      Took 2236.
+    * Choice 2237
+      Took 2237.
+    * Choice 2238
+      Took 2238.
+    * Choice 2239
+      Took 2239.
+    * Choice 2240
+      Took 2240.
+    * Choice 2241
+      Took 2241.
+    * Choice 2242
+      Took 2242.
+    * Choice 2243
+      Took 2243.
+    * Choice 2244
+      Took 2244.
+    * Choice 2245
+      Took 2245.
+    * Choice 2246
+      Took 2246.
+    * Choice 2247
+      Took 2247.
+    * Choice 2248
+      Took 2248.
+    * Choice 2249
+      Took 2249.
+    * Choice 2250
+      Took 2250.
+    * Choice 2251
+      Took 2251.
+    * Choice 2252
+      Took 2252.
+    * Choice 2253
+      Took 2253.
+    * Choice 2254
+      Took 2254.
+    * Choice 2255
+      Took 2255.
+    * Choice 2256
+      Took 2256.
+    * Choice 2257
+      Took 2257.
+    * Choice 2258
+      Took 2258.
+    * Choice 2259
+      Took 2259.
+    * Choice 2260
+      Took 2260.
+    * Choice 2261
+      Took 2261.
+    * Choice 2262
+      Took 2262.
+    * Choice 2263
+      Took 2263.
+    * Choice 2264
+      Took 2264.
+    * Choice 2265
+      Took 2265.
+    * Choice 2266
+      Took 2266.
+    * Choice 2267
+      Took 2267.
+    * Choice 2268
+      Took 2268.
+    * Choice 2269
+      Took 2269.
+    * Choice 2270
+      Took 2270.
+    * Choice 2271
+      Took 2271.
+    * Choice 2272
+      Took 2272.
+    * Choice 2273
+      Took 2273.
+    * Choice 2274
+      Took 2274.
+    * Choice 2275
+      Took 2275.
+    * Choice 2276
+      Took 2276.
+    * Choice 2277
+      Took 2277.
+    * Choice 2278
+      Took 2278.
+    * Choice 2279
+      Took 2279.
+    * Choice 2280
+      Took 2280.
+    * Choice 2281
+      Took 2281.
+    * Choice 2282
+      Took 2282.
+    * Choice 2283
+      Took 2283.
+    * Choice 2284
+      Took 2284.
+    * Choice 2285
+      Took 2285.
+    * Choice 2286
+      Took 2286.
+    * Choice 2287
+      Took 2287.
+    * Choice 2288
+      Took 2288.
+    * Choice 2289
+      Took 2289.
+    * Choice 2290
+      Took 2290.
+    * Choice 2291
+      Took 2291.
+    * Choice 2292
+      Took 2292.
+    * Choice 2293
+      Took 2293.
+    * Choice 2294
+      Took 2294.
+    * Choice 2295
+      Took 2295.
+    * Choice 2296
+      Took 2296.
+    * Choice 2297
+      Took 2297.
+    * Choice 2298
+      Took 2298.
+    * Choice 2299
+      Took 2299.
+    * Choice 2300
+      Took 2300.
+    * Choice 2301
+      Took 2301.
+    * Choice 2302
+      Took 2302.
+    * Choice 2303
+      Took 2303.
+    * Choice 2304
+      Took 2304.
+    * Choice 2305
+      Took 2305.
+    * Choice 2306
+      Took 2306.
+    * Choice 2307
+      Took 2307.
+    * Choice 2308
+      Took 2308.
+    * Choice 2309
+      Took 2309.
+    * Choice 2310
+      Took 2310.
+    * Choice 2311
+      Took 2311.
+    * Choice 2312
+      Took 2312.
+    * Choice 2313
+      Took 2313.
+    * Choice 2314
+      Took 2314.
+    * Choice 2315
+      Took 2315.
+    * Choice 2316
+      Took 2316.
+    * Choice 2317
+      Took 2317.
+    * Choice 2318
+      Took 2318.
+    * Choice 2319
+      Took 2319.
+    * Choice 2320
+      Took 2320.
+    * Choice 2321
+      Took 2321.
+    * Choice 2322
+      Took 2322.
+    * Choice 2323
+      Took 2323.
+    * Choice 2324
+      Took 2324.
+    * Choice 2325
+      Took 2325.
+    * Choice 2326
+      Took 2326.
+    * Choice 2327
+      Took 2327.
+    * Choice 2328
+      Took 2328.
+    * Choice 2329
+      Took 2329.
+    * Choice 2330
+      Took 2330.
+    * Choice 2331
+      Took 2331.
+    * Choice 2332
+      Took 2332.
+    * Choice 2333
+      Took 2333.
+    * Choice 2334
+      Took 2334.
+    * Choice 2335
+      Took 2335.
+    * Choice 2336
+      Took 2336.
+    * Choice 2337
+      Took 2337.
+    * Choice 2338
+      Took 2338.
+    * Choice 2339
+      Took 2339.
+    * Choice 2340
+      Took 2340.
+    * Choice 2341
+      Took 2341.
+    * Choice 2342
+      Took 2342.
+    * Choice 2343
+      Took 2343.
+    * Choice 2344
+      Took 2344.
+    * Choice 2345
+      Took 2345.
+    * Choice 2346
+      Took 2346.
+    * Choice 2347
+      Took 2347.
+    * Choice 2348
+      Took 2348.
+    * Choice 2349
+      Took 2349.
+    * Choice 2350
+      Took 2350.
+    * Choice 2351
+      Took 2351.
+    * Choice 2352
+      Took 2352.
+    * Choice 2353
+      Took 2353.
+    * Choice 2354
+      Took 2354.
+    * Choice 2355
+      Took 2355.
+    * Choice 2356
+      Took 2356.
+    * Choice 2357
+      Took 2357.
+    * Choice 2358
+      Took 2358.
+    * Choice 2359
+      Took 2359.
+    * Choice 2360
+      Took 2360.
+    * Choice 2361
+      Took 2361.
+    * Choice 2362
+      Took 2362.
+    * Choice 2363
+      Took 2363.
+    * Choice 2364
+      Took 2364.
+    * Choice 2365
+      Took 2365.
+    * Choice 2366
+      Took 2366.
+    * Choice 2367
+      Took 2367.
+    * Choice 2368
+      Took 2368.
+    * Choice 2369
+      Took 2369.
+    * Choice 2370
+      Took 2370.
+    * Choice 2371
+      Took 2371.
+    * Choice 2372
+      Took 2372.
+    * Choice 2373
+      Took 2373.
+    * Choice 2374
+      Took 2374.
+    * Choice 2375
+      Took 2375.
+    * Choice 2376
+      Took 2376.
+    * Choice 2377
+      Took 2377.
+    * Choice 2378
+      Took 2378.
+    * Choice 2379
+      Took 2379.
+    * Choice 2380
+      Took 2380.
+    * Choice 2381
+      Took 2381.
+    * Choice 2382
+      Took 2382.
+    * Choice 2383
+      Took 2383.
+    * Choice 2384
+      Took 2384.
+    * Choice 2385
+      Took 2385.
+    * Choice 2386
+      Took 2386.
+    * Choice 2387
+      Took 2387.
+    * Choice 2388
+      Took 2388.
+    * Choice 2389
+      Took 2389.
+    * Choice 2390
+      Took 2390.
+    * Choice 2391
+      Took 2391.
+    * Choice 2392
+      Took 2392.
+    * Choice 2393
+      Took 2393.
+    * Choice 2394
+      Took 2394.
+    * Choice 2395
+      Took 2395.
+    * Choice 2396
+      Took 2396.
+    * Choice 2397
+      Took 2397.
+    * Choice 2398
+      Took 2398.
+    * Choice 2399
+      Took 2399.
+    * Choice 2400
+      Took 2400.
+    * Choice 2401
+      Took 2401.
+    * Choice 2402
+      Took 2402.
+    * Choice 2403
+      Took 2403.
+    * Choice 2404
+      Took 2404.
+    * Choice 2405
+      Took 2405.
+    * Choice 2406
+      Took 2406.
+    * Choice 2407
+      Took 2407.
+    * Choice 2408
+      Took 2408.
+    * Choice 2409
+      Took 2409.
+    * Choice 2410
+      Took 2410.
+    * Choice 2411
+      Took 2411.
+    * Choice 2412
+      Took 2412.
+    * Choice 2413
+      Took 2413.
+    * Choice 2414
+      Took 2414.
+    * Choice 2415
+      Took 2415.
+    * Choice 2416
+      Took 2416.
+    * Choice 2417
+      Took 2417.
+    * Choice 2418
+      Took 2418.
+    * Choice 2419
+      Took 2419.
+    * Choice 2420
+      Took 2420.
+    * Choice 2421
+      Took 2421.
+    * Choice 2422
+      Took 2422.
+    * Choice 2423
+      Took 2423.
+    * Choice 2424
+      Took 2424.
+    * Choice 2425
+      Took 2425.
+    * Choice 2426
+      Took 2426.
+    * Choice 2427
+      Took 2427.
+    * Choice 2428
+      Took 2428.
+    * Choice 2429
+      Took 2429.
+    * Choice 2430
+      Took 2430.
+    * Choice 2431
+      Took 2431.
+    * Choice 2432
+      Took 2432.
+    * Choice 2433
+      Took 2433.
+    * Choice 2434
+      Took 2434.
+    * Choice 2435
+      Took 2435.
+    * Choice 2436
+      Took 2436.
+    * Choice 2437
+      Took 2437.
+    * Choice 2438
+      Took 2438.
+    * Choice 2439
+      Took 2439.
+    * Choice 2440
+      Took 2440.
+    * Choice 2441
+      Took 2441.
+    * Choice 2442
+      Took 2442.
+    * Choice 2443
+      Took 2443.
+    * Choice 2444
+      Took 2444.
+    * Choice 2445
+      Took 2445.
+    * Choice 2446
+      Took 2446.
+    * Choice 2447
+      Took 2447.
+    * Choice 2448
+      Took 2448.
+    * Choice 2449
+      Took 2449.
+    * Choice 2450
+      Took 2450.
+    * Choice 2451
+      Took 2451.
+    * Choice 2452
+      Took 2452.
+    * Choice 2453
+      Took 2453.
+    * Choice 2454
+      Took 2454.
+    * Choice 2455
+      Took 2455.
+    * Choice 2456
+      Took 2456.
+    * Choice 2457
+      Took 2457.
+    * Choice 2458
+      Took 2458.
+    * Choice 2459
+      Took 2459.
+    * Choice 2460
+      Took 2460.
+    * Choice 2461
+      Took 2461.
+    * Choice 2462
+      Took 2462.
+    * Choice 2463
+      Took 2463.
+    * Choice 2464
+      Took 2464.
+    * Choice 2465
+      Took 2465.
+    * Choice 2466
+      Took 2466.
+    * Choice 2467
+      Took 2467.
+    * Choice 2468
+      Took 2468.
+    * Choice 2469
+      Took 2469.
+    * Choice 2470
+      Took 2470.
+    * Choice 2471
+      Took 2471.
+    * Choice 2472
+      Took 2472.
+    * Choice 2473
+      Took 2473.
+    * Choice 2474
+      Took 2474.
+    * Choice 2475
+      Took 2475.
+    * Choice 2476
+      Took 2476.
+    * Choice 2477
+      Took 2477.
+    * Choice 2478
+      Took 2478.
+    * Choice 2479
+      Took 2479.
+    * Choice 2480
+      Took 2480.
+    * Choice 2481
+      Took 2481.
+    * Choice 2482
+      Took 2482.
+    * Choice 2483
+      Took 2483.
+    * Choice 2484
+      Took 2484.
+    * Choice 2485
+      Took 2485.
+    * Choice 2486
+      Took 2486.
+    * Choice 2487
+      Took 2487.
+    * Choice 2488
+      Took 2488.
+    * Choice 2489
+      Took 2489.
+    * Choice 2490
+      Took 2490.
+    * Choice 2491
+      Took 2491.
+    * Choice 2492
+      Took 2492.
+    * Choice 2493
+      Took 2493.
+    * Choice 2494
+      Took 2494.
+    * Choice 2495
+      Took 2495.
+    * Choice 2496
+      Took 2496.
+    * Choice 2497
+      Took 2497.
+    * Choice 2498
+      Took 2498.
+    * Choice 2499
+      Took 2499.
+    * Choice 2500
+      Took 2500.
+    * Choice 2501
+      Took 2501.
+    * Choice 2502
+      Took 2502.
+    * Choice 2503
+      Took 2503.
+    * Choice 2504
+      Took 2504.
+    * Choice 2505
+      Took 2505.
+    * Choice 2506
+      Took 2506.
+    * Choice 2507
+      Took 2507.
+    * Choice 2508
+      Took 2508.
+    * Choice 2509
+      Took 2509.
+    * Choice 2510
+      Took 2510.
+    * Choice 2511
+      Took 2511.
+    * Choice 2512
+      Took 2512.
+    * Choice 2513
+      Took 2513.
+    * Choice 2514
+      Took 2514.
+    * Choice 2515
+      Took 2515.
+    * Choice 2516
+      Took 2516.
+    * Choice 2517
+      Took 2517.
+    * Choice 2518
+      Took 2518.
+    * Choice 2519
+      Took 2519.
+    * Choice 2520
+      Took 2520.
+    * Choice 2521
+      Took 2521.
+    * Choice 2522
+      Took 2522.
+    * Choice 2523
+      Took 2523.
+    * Choice 2524
+      Took 2524.
+    * Choice 2525
+      Took 2525.
+    * Choice 2526
+      Took 2526.
+    * Choice 2527
+      Took 2527.
+    * Choice 2528
+      Took 2528.
+    * Choice 2529
+      Took 2529.
+    * Choice 2530
+      Took 2530.
+    * Choice 2531
+      Took 2531.
+    * Choice 2532
+      Took 2532.
+    * Choice 2533
+      Took 2533.
+    * Choice 2534
+      Took 2534.
+    * Choice 2535
+      Took 2535.
+    * Choice 2536
+      Took 2536.
+    * Choice 2537
+      Took 2537.
+    * Choice 2538
+      Took 2538.
+    * Choice 2539
+      Took 2539.
+    * Choice 2540
+      Took 2540.
+    * Choice 2541
+      Took 2541.
+    * Choice 2542
+      Took 2542.
+    * Choice 2543
+      Took 2543.
+    * Choice 2544
+      Took 2544.
+    * Choice 2545
+      Took 2545.
+    * Choice 2546
+      Took 2546.
+    * Choice 2547
+      Took 2547.
+    * Choice 2548
+      Took 2548.
+    * Choice 2549
+      Took 2549.
+    * Choice 2550
+      Took 2550.
+    * Choice 2551
+      Took 2551.
+    * Choice 2552
+      Took 2552.
+    * Choice 2553
+      Took 2553.
+    * Choice 2554
+      Took 2554.
+    * Choice 2555
+      Took 2555.
+    * Choice 2556
+      Took 2556.
+    * Choice 2557
+      Took 2557.
+    * Choice 2558
+      Took 2558.
+    * Choice 2559
+      Took 2559.
+    * Choice 2560
+      Took 2560.
+    * Choice 2561
+      Took 2561.
+    * Choice 2562
+      Took 2562.
+    * Choice 2563
+      Took 2563.
+    * Choice 2564
+      Took 2564.
+    * Choice 2565
+      Took 2565.
+    * Choice 2566
+      Took 2566.
+    * Choice 2567
+      Took 2567.
+    * Choice 2568
+      Took 2568.
+    * Choice 2569
+      Took 2569.
+    * Choice 2570
+      Took 2570.
+    * Choice 2571
+      Took 2571.
+    * Choice 2572
+      Took 2572.
+    * Choice 2573
+      Took 2573.
+    * Choice 2574
+      Took 2574.
+    * Choice 2575
+      Took 2575.
+    * Choice 2576
+      Took 2576.
+    * Choice 2577
+      Took 2577.
+    * Choice 2578
+      Took 2578.
+    * Choice 2579
+      Took 2579.
+    * Choice 2580
+      Took 2580.
+    * Choice 2581
+      Took 2581.
+    * Choice 2582
+      Took 2582.
+    * Choice 2583
+      Took 2583.
+    * Choice 2584
+      Took 2584.
+    * Choice 2585
+      Took 2585.
+    * Choice 2586
+      Took 2586.
+    * Choice 2587
+      Took 2587.
+    * Choice 2588
+      Took 2588.
+    * Choice 2589
+      Took 2589.
+    * Choice 2590
+      Took 2590.
+    * Choice 2591
+      Took 2591.
+    * Choice 2592
+      Took 2592.
+    * Choice 2593
+      Took 2593.
+    * Choice 2594
+      Took 2594.
+    * Choice 2595
+      Took 2595.
+    * Choice 2596
+      Took 2596.
+    * Choice 2597
+      Took 2597.
+    * Choice 2598
+      Took 2598.
+    * Choice 2599
+      Took 2599.
+    * Choice 2600
+      Took 2600.
+    * Choice 2601
+      Took 2601.
+    * Choice 2602
+      Took 2602.
+    * Choice 2603
+      Took 2603.
+    * Choice 2604
+      Took 2604.
+    * Choice 2605
+      Took 2605.
+    * Choice 2606
+      Took 2606.
+    * Choice 2607
+      Took 2607.
+    * Choice 2608
+      Took 2608.
+    * Choice 2609
+      Took 2609.
+    * Choice 2610
+      Took 2610.
+    * Choice 2611
+      Took 2611.
+    * Choice 2612
+      Took 2612.
+    * Choice 2613
+      Took 2613.
+    * Choice 2614
+      Took 2614.
+    * Choice 2615
+      Took 2615.
+    * Choice 2616
+      Took 2616.
+    * Choice 2617
+      Took 2617.
+    * Choice 2618
+      Took 2618.
+    * Choice 2619
+      Took 2619.
+    * Choice 2620
+      Took 2620.
+    * Choice 2621
+      Took 2621.
+    * Choice 2622
+      Took 2622.
+    * Choice 2623
+      Took 2623.
+    * Choice 2624
+      Took 2624.
+    * Choice 2625
+      Took 2625.
+    * Choice 2626
+      Took 2626.
+    * Choice 2627
+      Took 2627.
+    * Choice 2628
+      Took 2628.
+    * Choice 2629
+      Took 2629.
+    * Choice 2630
+      Took 2630.
+    * Choice 2631
+      Took 2631.
+    * Choice 2632
+      Took 2632.
+    * Choice 2633
+      Took 2633.
+    * Choice 2634
+      Took 2634.
+    * Choice 2635
+      Took 2635.
+    * Choice 2636
+      Took 2636.
+    * Choice 2637
+      Took 2637.
+    * Choice 2638
+      Took 2638.
+    * Choice 2639
+      Took 2639.
+    * Choice 2640
+      Took 2640.
+    * Choice 2641
+      Took 2641.
+    * Choice 2642
+      Took 2642.
+    * Choice 2643
+      Took 2643.
+    * Choice 2644
+      Took 2644.
+    * Choice 2645
+      Took 2645.
+    * Choice 2646
+      Took 2646.
+    * Choice 2647
+      Took 2647.
+    * Choice 2648
+      Took 2648.
+    * Choice 2649
+      Took 2649.
+    * Choice 2650
+      Took 2650.
+    * Choice 2651
+      Took 2651.
+    * Choice 2652
+      Took 2652.
+    * Choice 2653
+      Took 2653.
+    * Choice 2654
+      Took 2654.
+    * Choice 2655
+      Took 2655.
+    * Choice 2656
+      Took 2656.
+    * Choice 2657
+      Took 2657.
+    * Choice 2658
+      Took 2658.
+    * Choice 2659
+      Took 2659.
+    * Choice 2660
+      Took 2660.
+    * Choice 2661
+      Took 2661.
+    * Choice 2662
+      Took 2662.
+    * Choice 2663
+      Took 2663.
+    * Choice 2664
+      Took 2664.
+    * Choice 2665
+      Took 2665.
+    * Choice 2666
+      Took 2666.
+    * Choice 2667
+      Took 2667.
+    * Choice 2668
+      Took 2668.
+    * Choice 2669
+      Took 2669.
+    * Choice 2670
+      Took 2670.
+    * Choice 2671
+      Took 2671.
+    * Choice 2672
+      Took 2672.
+    * Choice 2673
+      Took 2673.
+    * Choice 2674
+      Took 2674.
+    * Choice 2675
+      Took 2675.
+    * Choice 2676
+      Took 2676.
+    * Choice 2677
+      Took 2677.
+    * Choice 2678
+      Took 2678.
+    * Choice 2679
+      Took 2679.
+    * Choice 2680
+      Took 2680.
+    * Choice 2681
+      Took 2681.
+    * Choice 2682
+      Took 2682.
+    * Choice 2683
+      Took 2683.
+    * Choice 2684
+      Took 2684.
+    * Choice 2685
+      Took 2685.
+    * Choice 2686
+      Took 2686.
+    * Choice 2687
+      Took 2687.
+    * Choice 2688
+      Took 2688.
+    * Choice 2689
+      Took 2689.
+    * Choice 2690
+      Took 2690.
+    * Choice 2691
+      Took 2691.
+    * Choice 2692
+      Took 2692.
+    * Choice 2693
+      Took 2693.
+    * Choice 2694
+      Took 2694.
+    * Choice 2695
+      Took 2695.
+    * Choice 2696
+      Took 2696.
+    * Choice 2697
+      Took 2697.
+    * Choice 2698
+      Took 2698.
+    * Choice 2699
+      Took 2699.
+    * Choice 2700
+      Took 2700.
+    * Choice 2701
+      Took 2701.
+    * Choice 2702
+      Took 2702.
+    * Choice 2703
+      Took 2703.
+    * Choice 2704
+      Took 2704.
+    * Choice 2705
+      Took 2705.
+    * Choice 2706
+      Took 2706.
+    * Choice 2707
+      Took 2707.
+    * Choice 2708
+      Took 2708.
+    * Choice 2709
+      Took 2709.
+    * Choice 2710
+      Took 2710.
+    * Choice 2711
+      Took 2711.
+    * Choice 2712
+      Took 2712.
+    * Choice 2713
+      Took 2713.
+    * Choice 2714
+      Took 2714.
+    * Choice 2715
+      Took 2715.
+    * Choice 2716
+      Took 2716.
+    * Choice 2717
+      Took 2717.
+    * Choice 2718
+      Took 2718.
+    * Choice 2719
+      Took 2719.
+    * Choice 2720
+      Took 2720.
+    * Choice 2721
+      Took 2721.
+    * Choice 2722
+      Took 2722.
+    * Choice 2723
+      Took 2723.
+    * Choice 2724
+      Took 2724.
+    * Choice 2725
+      Took 2725.
+    * Choice 2726
+      Took 2726.
+    * Choice 2727
+      Took 2727.
+    * Choice 2728
+      Took 2728.
+    * Choice 2729
+      Took 2729.
+    * Choice 2730
+      Took 2730.
+    * Choice 2731
+      Took 2731.
+    * Choice 2732
+      Took 2732.
+    * Choice 2733
+      Took 2733.
+    * Choice 2734
+      Took 2734.
+    * Choice 2735
+      Took 2735.
+    * Choice 2736
+      Took 2736.
+    * Choice 2737
+      Took 2737.
+    * Choice 2738
+      Took 2738.
+    * Choice 2739
+      Took 2739.
+    * Choice 2740
+      Took 2740.
+    * Choice 2741
+      Took 2741.
+    * Choice 2742
+      Took 2742.
+    * Choice 2743
+      Took 2743.
+    * Choice 2744
+      Took 2744.
+    * Choice 2745
+      Took 2745.
+    * Choice 2746
+      Took 2746.
+    * Choice 2747
+      Took 2747.
+    * Choice 2748
+      Took 2748.
+    * Choice 2749
+      Took 2749.
+    * Choice 2750
+      Took 2750.
+    * Choice 2751
+      Took 2751.
+    * Choice 2752
+      Took 2752.
+    * Choice 2753
+      Took 2753.
+    * Choice 2754
+      Took 2754.
+    * Choice 2755
+      Took 2755.
+    * Choice 2756
+      Took 2756.
+    * Choice 2757
+      Took 2757.
+    * Choice 2758
+      Took 2758.
+    * Choice 2759
+      Took 2759.
+    * Choice 2760
+      Took 2760.
+    * Choice 2761
+      Took 2761.
+    * Choice 2762
+      Took 2762.
+    * Choice 2763
+      Took 2763.
+    * Choice 2764
+      Took 2764.
+    * Choice 2765
+      Took 2765.
+    * Choice 2766
+      Took 2766.
+    * Choice 2767
+      Took 2767.
+    * Choice 2768
+      Took 2768.
+    * Choice 2769
+      Took 2769.
+    * Choice 2770
+      Took 2770.
+    * Choice 2771
+      Took 2771.
+    * Choice 2772
+      Took 2772.
+    * Choice 2773
+      Took 2773.
+    * Choice 2774
+      Took 2774.
+    * Choice 2775
+      Took 2775.
+    * Choice 2776
+      Took 2776.
+    * Choice 2777
+      Took 2777.
+    * Choice 2778
+      Took 2778.
+    * Choice 2779
+      Took 2779.
+    * Choice 2780
+      Took 2780.
+    * Choice 2781
+      Took 2781.
+    * Choice 2782
+      Took 2782.
+    * Choice 2783
+      Took 2783.
+    * Choice 2784
+      Took 2784.
+    * Choice 2785
+      Took 2785.
+    * Choice 2786
+      Took 2786.
+    * Choice 2787
+      Took 2787.
+    * Choice 2788
+      Took 2788.
+    * Choice 2789
+      Took 2789.
+    * Choice 2790
+      Took 2790.
+    * Choice 2791
+      Took 2791.
+    * Choice 2792
+      Took 2792.
+    * Choice 2793
+      Took 2793.
+    * Choice 2794
+      Took 2794.
+    * Choice 2795
+      Took 2795.
+    * Choice 2796
+      Took 2796.
+    * Choice 2797
+      Took 2797.
+    * Choice 2798
+      Took 2798.
+    * Choice 2799
+      Took 2799.
+    * Choice 2800
+      Took 2800.
+    * Choice 2801
+      Took 2801.
+    * Choice 2802
+      Took 2802.
+    * Choice 2803
+      Took 2803.
+    * Choice 2804
+      Took 2804.
+    * Choice 2805
+      Took 2805.
+    * Choice 2806
+      Took 2806.
+    * Choice 2807
+      Took 2807.
+    * Choice 2808
+      Took 2808.
+    * Choice 2809
+      Took 2809.
+    * Choice 2810
+      Took 2810.
+    * Choice 2811
+      Took 2811.
+    * Choice 2812
+      Took 2812.
+    * Choice 2813
+      Took 2813.
+    * Choice 2814
+      Took 2814.
+    * Choice 2815
+      Took 2815.
+    * Choice 2816
+      Took 2816.
+    * Choice 2817
+      Took 2817.
+    * Choice 2818
+      Took 2818.
+    * Choice 2819
+      Took 2819.
+    * Choice 2820
+      Took 2820.
+    * Choice 2821
+      Took 2821.
+    * Choice 2822
+      Took 2822.
+    * Choice 2823
+      Took 2823.
+    * Choice 2824
+      Took 2824.
+    * Choice 2825
+      Took 2825.
+    * Choice 2826
+      Took 2826.
+    * Choice 2827
+      Took 2827.
+    * Choice 2828
+      Took 2828.
+    * Choice 2829
+      Took 2829.
+    * Choice 2830
+      Took 2830.
+    * Choice 2831
+      Took 2831.
+    * Choice 2832
+      Took 2832.
+    * Choice 2833
+      Took 2833.
+    * Choice 2834
+      Took 2834.
+    * Choice 2835
+      Took 2835.
+    * Choice 2836
+      Took 2836.
+    * Choice 2837
+      Took 2837.
+    * Choice 2838
+      Took 2838.
+    * Choice 2839
+      Took 2839.
+    * Choice 2840
+      Took 2840.
+    * Choice 2841
+      Took 2841.
+    * Choice 2842
+      Took 2842.
+    * Choice 2843
+      Took 2843.
+    * Choice 2844
+      Took 2844.
+    * Choice 2845
+      Took 2845.
+    * Choice 2846
+      Took 2846.
+    * Choice 2847
+      Took 2847.
+    * Choice 2848
+      Took 2848.
+    * Choice 2849
+      Took 2849.
+    * Choice 2850
+      Took 2850.
+    * Choice 2851
+      Took 2851.
+    * Choice 2852
+      Took 2852.
+    * Choice 2853
+      Took 2853.
+    * Choice 2854
+      Took 2854.
+    * Choice 2855
+      Took 2855.
+    * Choice 2856
+      Took 2856.
+    * Choice 2857
+      Took 2857.
+    * Choice 2858
+      Took 2858.
+    * Choice 2859
+      Took 2859.
+    * Choice 2860
+      Took 2860.
+    * Choice 2861
+      Took 2861.
+    * Choice 2862
+      Took 2862.
+    * Choice 2863
+      Took 2863.
+    * Choice 2864
+      Took 2864.
+    * Choice 2865
+      Took 2865.
+    * Choice 2866
+      Took 2866.
+    * Choice 2867
+      Took 2867.
+    * Choice 2868
+      Took 2868.
+    * Choice 2869
+      Took 2869.
+    * Choice 2870
+      Took 2870.
+    * Choice 2871
+      Took 2871.
+    * Choice 2872
+      Took 2872.
+    * Choice 2873
+      Took 2873.
+    * Choice 2874
+      Took 2874.
+    * Choice 2875
+      Took 2875.
+    * Choice 2876
+      Took 2876.
+    * Choice 2877
+      Took 2877.
+    * Choice 2878
+      Took 2878.
+    * Choice 2879
+      Took 2879.
+    * Choice 2880
+      Took 2880.
+    * Choice 2881
+      Took 2881.
+    * Choice 2882
+      Took 2882.
+    * Choice 2883
+      Took 2883.
+    * Choice 2884
+      Took 2884.
+    * Choice 2885
+      Took 2885.
+    * Choice 2886
+      Took 2886.
+    * Choice 2887
+      Took 2887.
+    * Choice 2888
+      Took 2888.
+    * Choice 2889
+      Took 2889.
+    * Choice 2890
+      Took 2890.
+    * Choice 2891
+      Took 2891.
+    * Choice 2892
+      Took 2892.
+    * Choice 2893
+      Took 2893.
+    * Choice 2894
+      Took 2894.
+    * Choice 2895
+      Took 2895.
+    * Choice 2896
+      Took 2896.
+    * Choice 2897
+      Took 2897.
+    * Choice 2898
+      Took 2898.
+    * Choice 2899
+      Took 2899.
+    * Choice 2900
+      Took 2900.
+    * Choice 2901
+      Took 2901.
+    * Choice 2902
+      Took 2902.
+    * Choice 2903
+      Took 2903.
+    * Choice 2904
+      Took 2904.
+    * Choice 2905
+      Took 2905.
+    * Choice 2906
+      Took 2906.
+    * Choice 2907
+      Took 2907.
+    * Choice 2908
+      Took 2908.
+    * Choice 2909
+      Took 2909.
+    * Choice 2910
+      Took 2910.
+    * Choice 2911
+      Took 2911.
+    * Choice 2912
+      Took 2912.
+    * Choice 2913
+      Took 2913.
+    * Choice 2914
+      Took 2914.
+    * Choice 2915
+      Took 2915.
+    * Choice 2916
+      Took 2916.
+    * Choice 2917
+      Took 2917.
+    * Choice 2918
+      Took 2918.
+    * Choice 2919
+      Took 2919.
+    * Choice 2920
+      Took 2920.
+    * Choice 2921
+      Took 2921.
+    * Choice 2922
+      Took 2922.
+    * Choice 2923
+      Took 2923.
+    * Choice 2924
+      Took 2924.
+    * Choice 2925
+      Took 2925.
+    * Choice 2926
+      Took 2926.
+    * Choice 2927
+      Took 2927.
+    * Choice 2928
+      Took 2928.
+    * Choice 2929
+      Took 2929.
+    * Choice 2930
+      Took 2930.
+    * Choice 2931
+      Took 2931.
+    * Choice 2932
+      Took 2932.
+    * Choice 2933
+      Took 2933.
+    * Choice 2934
+      Took 2934.
+    * Choice 2935
+      Took 2935.
+    * Choice 2936
+      Took 2936.
+    * Choice 2937
+      Took 2937.
+    * Choice 2938
+      Took 2938.
+    * Choice 2939
+      Took 2939.
+    * Choice 2940
+      Took 2940.
+    * Choice 2941
+      Took 2941.
+    * Choice 2942
+      Took 2942.
+    * Choice 2943
+      Took 2943.
+    * Choice 2944
+      Took 2944.
+    * Choice 2945
+      Took 2945.
+    * Choice 2946
+      Took 2946.
+    * Choice 2947
+      Took 2947.
+    * Choice 2948
+      Took 2948.
+    * Choice 2949
+      Took 2949.
+    * Choice 2950
+      Took 2950.
+    * Choice 2951
+      Took 2951.
+    * Choice 2952
+      Took 2952.
+    * Choice 2953
+      Took 2953.
+    * Choice 2954
+      Took 2954.
+    * Choice 2955
+      Took 2955.
+    * Choice 2956
+      Took 2956.
+    * Choice 2957
+      Took 2957.
+    * Choice 2958
+      Took 2958.
+    * Choice 2959
+      Took 2959.
+    * Choice 2960
+      Took 2960.
+    * Choice 2961
+      Took 2961.
+    * Choice 2962
+      Took 2962.
+    * Choice 2963
+      Took 2963.
+    * Choice 2964
+      Took 2964.
+    * Choice 2965
+      Took 2965.
+    * Choice 2966
+      Took 2966.
+    * Choice 2967
+      Took 2967.
+    * Choice 2968
+      Took 2968.
+    * Choice 2969
+      Took 2969.
+    * Choice 2970
+      Took 2970.
+    * Choice 2971
+      Took 2971.
+    * Choice 2972
+      Took 2972.
+    * Choice 2973
+      Took 2973.
+    * Choice 2974
+      Took 2974.
+    * Choice 2975
+      Took 2975.
+    * Choice 2976
+      Took 2976.
+    * Choice 2977
+      Took 2977.
+    * Choice 2978
+      Took 2978.
+    * Choice 2979
+      Took 2979.
+    * Choice 2980
+      Took 2980.
+    * Choice 2981
+      Took 2981.
+    * Choice 2982
+      Took 2982.
+    * Choice 2983
+      Took 2983.
+    * Choice 2984
+      Took 2984.
+    * Choice 2985
+      Took 2985.
+    * Choice 2986
+      Took 2986.
+    * Choice 2987
+      Took 2987.
+    * Choice 2988
+      Took 2988.
+    * Choice 2989
+      Took 2989.
+    * Choice 2990
+      Took 2990.
+    * Choice 2991
+      Took 2991.
+    * Choice 2992
+      Took 2992.
+    * Choice 2993
+      Took 2993.
+    * Choice 2994
+      Took 2994.
+    * Choice 2995
+      Took 2995.
+    * Choice 2996
+      Took 2996.
+    * Choice 2997
+      Took 2997.
+    * Choice 2998
+      Took 2998.
+    * Choice 2999
+      Took 2999.
+    * Choice 3000
+      Took 3000.
+    * Choice 3001
+      Took 3001.
+    * Choice 3002
+      Took 3002.
+    * Choice 3003
+      Took 3003.
+    * Choice 3004
+      Took 3004.
+    * Choice 3005
+      Took 3005.
+    * Choice 3006
+      Took 3006.
+    * Choice 3007
+      Took 3007.
+    * Choice 3008
+      Took 3008.
+    * Choice 3009
+      Took 3009.
+    * Choice 3010
+      Took 3010.
+    * Choice 3011
+      Took 3011.
+    * Choice 3012
+      Took 3012.
+    * Choice 3013
+      Took 3013.
+    * Choice 3014
+      Took 3014.
+    * Choice 3015
+      Took 3015.
+    * Choice 3016
+      Took 3016.
+    * Choice 3017
+      Took 3017.
+    * Choice 3018
+      Took 3018.
+    * Choice 3019
+      Took 3019.
+    * Choice 3020
+      Took 3020.
+    * Choice 3021
+      Took 3021.
+    * Choice 3022
+      Took 3022.
+    * Choice 3023
+      Took 3023.
+    * Choice 3024
+      Took 3024.
+    * Choice 3025
+      Took 3025.
+    * Choice 3026
+      Took 3026.
+    * Choice 3027
+      Took 3027.
+    * Choice 3028
+      Took 3028.
+    * Choice 3029
+      Took 3029.
+    * Choice 3030
+      Took 3030.
+    * Choice 3031
+      Took 3031.
+    * Choice 3032
+      Took 3032.
+    * Choice 3033
+      Took 3033.
+    * Choice 3034
+      Took 3034.
+    * Choice 3035
+      Took 3035.
+    * Choice 3036
+      Took 3036.
+    * Choice 3037
+      Took 3037.
+    * Choice 3038
+      Took 3038.
+    * Choice 3039
+      Took 3039.
+    * Choice 3040
+      Took 3040.
+    * Choice 3041
+      Took 3041.
+    * Choice 3042
+      Took 3042.
+    * Choice 3043
+      Took 3043.
+    * Choice 3044
+      Took 3044.
+    * Choice 3045
+      Took 3045.
+    * Choice 3046
+      Took 3046.
+    * Choice 3047
+      Took 3047.
+    * Choice 3048
+      Took 3048.
+    * Choice 3049
+      Took 3049.
+    * Choice 3050
+      Took 3050.
+    * Choice 3051
+      Took 3051.
+    * Choice 3052
+      Took 3052.
+    * Choice 3053
+      Took 3053.
+    * Choice 3054
+      Took 3054.
+    * Choice 3055
+      Took 3055.
+    * Choice 3056
+      Took 3056.
+    * Choice 3057
+      Took 3057.
+    * Choice 3058
+      Took 3058.
+    * Choice 3059
+      Took 3059.
+    * Choice 3060
+      Took 3060.
+    * Choice 3061
+      Took 3061.
+    * Choice 3062
+      Took 3062.
+    * Choice 3063
+      Took 3063.
+    * Choice 3064
+      Took 3064.
+    * Choice 3065
+      Took 3065.
+    * Choice 3066
+      Took 3066.
+    * Choice 3067
+      Took 3067.
+    * Choice 3068
+      Took 3068.
+    * Choice 3069
+      Took 3069.
+    * Choice 3070
+      Took 3070.
+    * Choice 3071
+      Took 3071.
+    * Choice 3072
+      Took 3072.
+    * Choice 3073
+      Took 3073.
+    * Choice 3074
+      Took 3074.
+    * Choice 3075
+      Took 3075.
+    * Choice 3076
+      Took 3076.
+    * Choice 3077
+      Took 3077.
+    * Choice 3078
+      Took 3078.
+    * Choice 3079
+      Took 3079.
+    * Choice 3080
+      Took 3080.
+    * Choice 3081
+      Took 3081.
+    * Choice 3082
+      Took 3082.
+    * Choice 3083
+      Took 3083.
+    * Choice 3084
+      Took 3084.
+    * Choice 3085
+      Took 3085.
+    * Choice 3086
+      Took 3086.
+    * Choice 3087
+      Took 3087.
+    * Choice 3088
+      Took 3088.
+    * Choice 3089
+      Took 3089.
+    * Choice 3090
+      Took 3090.
+    * Choice 3091
+      Took 3091.
+    * Choice 3092
+      Took 3092.
+    * Choice 3093
+      Took 3093.
+    * Choice 3094
+      Took 3094.
+    * Choice 3095
+      Took 3095.
+    * Choice 3096
+      Took 3096.
+    * Choice 3097
+      Took 3097.
+    * Choice 3098
+      Took 3098.
+    * Choice 3099
+      Took 3099.
+    * Choice 3100
+      Took 3100.
+    * Choice 3101
+      Took 3101.
+    * Choice 3102
+      Took 3102.
+    * Choice 3103
+      Took 3103.
+    * Choice 3104
+      Took 3104.
+    * Choice 3105
+      Took 3105.
+    * Choice 3106
+      Took 3106.
+    * Choice 3107
+      Took 3107.
+    * Choice 3108
+      Took 3108.
+    * Choice 3109
+      Took 3109.
+    * Choice 3110
+      Took 3110.
+    * Choice 3111
+      Took 3111.
+    * Choice 3112
+      Took 3112.
+    * Choice 3113
+      Took 3113.
+    * Choice 3114
+      Took 3114.
+    * Choice 3115
+      Took 3115.
+    * Choice 3116
+      Took 3116.
+    * Choice 3117
+      Took 3117.
+    * Choice 3118
+      Took 3118.
+    * Choice 3119
+      Took 3119.
+    * Choice 3120
+      Took 3120.
+    * Choice 3121
+      Took 3121.
+    * Choice 3122
+      Took 3122.
+    * Choice 3123
+      Took 3123.
+    * Choice 3124
+      Took 3124.
+    * Choice 3125
+      Took 3125.
+    * Choice 3126
+      Took 3126.
+    * Choice 3127
+      Took 3127.
+    * Choice 3128
+      Took 3128.
+    * Choice 3129
+      Took 3129.
+    * Choice 3130
+      Took 3130.
+    * Choice 3131
+      Took 3131.
+    * Choice 3132
+      Took 3132.
+    * Choice 3133
+      Took 3133.
+    * Choice 3134
+      Took 3134.
+    * Choice 3135
+      Took 3135.
+    * Choice 3136
+      Took 3136.
+    * Choice 3137
+      Took 3137.
+    * Choice 3138
+      Took 3138.
+    * Choice 3139
+      Took 3139.
+    * Choice 3140
+      Took 3140.
+    * Choice 3141
+      Took 3141.
+    * Choice 3142
+      Took 3142.
+    * Choice 3143
+      Took 3143.
+    * Choice 3144
+      Took 3144.
+    * Choice 3145
+      Took 3145.
+    * Choice 3146
+      Took 3146.
+    * Choice 3147
+      Took 3147.
+    * Choice 3148
+      Took 3148.
+    * Choice 3149
+      Took 3149.
+    * Choice 3150
+      Took 3150.
+    * Choice 3151
+      Took 3151.
+    * Choice 3152
+      Took 3152.
+    * Choice 3153
+      Took 3153.
+    * Choice 3154
+      Took 3154.
+    * Choice 3155
+      Took 3155.
+    * Choice 3156
+      Took 3156.
+    * Choice 3157
+      Took 3157.
+    * Choice 3158
+      Took 3158.
+    * Choice 3159
+      Took 3159.
+    * Choice 3160
+      Took 3160.
+    * Choice 3161
+      Took 3161.
+    * Choice 3162
+      Took 3162.
+    * Choice 3163
+      Took 3163.
+    * Choice 3164
+      Took 3164.
+    * Choice 3165
+      Took 3165.
+    * Choice 3166
+      Took 3166.
+    * Choice 3167
+      Took 3167.
+    * Choice 3168
+      Took 3168.
+    * Choice 3169
+      Took 3169.
+    * Choice 3170
+      Took 3170.
+    * Choice 3171
+      Took 3171.
+    * Choice 3172
+      Took 3172.
+    * Choice 3173
+      Took 3173.
+    * Choice 3174
+      Took 3174.
+    * Choice 3175
+      Took 3175.
+    * Choice 3176
+      Took 3176.
+    * Choice 3177
+      Took 3177.
+    * Choice 3178
+      Took 3178.
+    * Choice 3179
+      Took 3179.
+    * Choice 3180
+      Took 3180.
+    * Choice 3181
+      Took 3181.
+    * Choice 3182
+      Took 3182.
+    * Choice 3183
+      Took 3183.
+    * Choice 3184
+      Took 3184.
+    * Choice 3185
+      Took 3185.
+    * Choice 3186
+      Took 3186.
+    * Choice 3187
+      Took 3187.
+    * Choice 3188
+      Took 3188.
+    * Choice 3189
+      Took 3189.
+    * Choice 3190
+      Took 3190.
+    * Choice 3191
+      Took 3191.
+    * Choice 3192
+      Took 3192.
+    * Choice 3193
+      Took 3193.
+    * Choice 3194
+      Took 3194.
+    * Choice 3195
+      Took 3195.
+    * Choice 3196
+      Took 3196.
+    * Choice 3197
+      Took 3197.
+    * Choice 3198
+      Took 3198.
+    * Choice 3199
+      Took 3199.
+    * Choice 3200
+      Took 3200.
+    * Choice 3201
+      Took 3201.
+    * Choice 3202
+      Took 3202.
+    * Choice 3203
+      Took 3203.
+    * Choice 3204
+      Took 3204.
+    * Choice 3205
+      Took 3205.
+    * Choice 3206
+      Took 3206.
+    * Choice 3207
+      Took 3207.
+    * Choice 3208
+      Took 3208.
+    * Choice 3209
+      Took 3209.
+    * Choice 3210
+      Took 3210.
+    * Choice 3211
+      Took 3211.
+    * Choice 3212
+      Took 3212.
+    * Choice 3213
+      Took 3213.
+    * Choice 3214
+      Took 3214.
+    * Choice 3215
+      Took 3215.
+    * Choice 3216
+      Took 3216.
+    * Choice 3217
+      Took 3217.
+    * Choice 3218
+      Took 3218.
+    * Choice 3219
+      Took 3219.
+    * Choice 3220
+      Took 3220.
+    * Choice 3221
+      Took 3221.
+    * Choice 3222
+      Took 3222.
+    * Choice 3223
+      Took 3223.
+    * Choice 3224
+      Took 3224.
+    * Choice 3225
+      Took 3225.
+    * Choice 3226
+      Took 3226.
+    * Choice 3227
+      Took 3227.
+    * Choice 3228
+      Took 3228.
+    * Choice 3229
+      Took 3229.
+    * Choice 3230
+      Took 3230.
+    * Choice 3231
+      Took 3231.
+    * Choice 3232
+      Took 3232.
+    * Choice 3233
+      Took 3233.
+    * Choice 3234
+      Took 3234.
+    * Choice 3235
+      Took 3235.
+    * Choice 3236
+      Took 3236.
+    * Choice 3237
+      Took 3237.
+    * Choice 3238
+      Took 3238.
+    * Choice 3239
+      Took 3239.
+    * Choice 3240
+      Took 3240.
+    * Choice 3241
+      Took 3241.
+    * Choice 3242
+      Took 3242.
+    * Choice 3243
+      Took 3243.
+    * Choice 3244
+      Took 3244.
+    * Choice 3245
+      Took 3245.
+    * Choice 3246
+      Took 3246.
+    * Choice 3247
+      Took 3247.
+    * Choice 3248
+      Took 3248.
+    * Choice 3249
+      Took 3249.
+    * Choice 3250
+      Took 3250.
+    * Choice 3251
+      Took 3251.
+    * Choice 3252
+      Took 3252.
+    * Choice 3253
+      Took 3253.
+    * Choice 3254
+      Took 3254.
+    * Choice 3255
+      Took 3255.
+    * Choice 3256
+      Took 3256.
+    * Choice 3257
+      Took 3257.
+    * Choice 3258
+      Took 3258.
+    * Choice 3259
+      Took 3259.
+    * Choice 3260
+      Took 3260.
+    * Choice 3261
+      Took 3261.
+    * Choice 3262
+      Took 3262.
+    * Choice 3263
+      Took 3263.
+    * Choice 3264
+      Took 3264.
+    * Choice 3265
+      Took 3265.
+    * Choice 3266
+      Took 3266.
+    * Choice 3267
+      Took 3267.
+    * Choice 3268
+      Took 3268.
+    * Choice 3269
+      Took 3269.
+    * Choice 3270
+      Took 3270.
+    * Choice 3271
+      Took 3271.
+    * Choice 3272
+      Took 3272.
+    * Choice 3273
+      Took 3273.
+    * Choice 3274
+      Took 3274.
+    * Choice 3275
+      Took 3275.
+    * Choice 3276
+      Took 3276.
+    * Choice 3277
+      Took 3277.
+    * Choice 3278
+      Took 3278.
+    * Choice 3279
+      Took 3279.
+    * Choice 3280
+      Took 3280.
+    * Choice 3281
+      Took 3281.
+    * Choice 3282
+      Took 3282.
+    * Choice 3283
+      Took 3283.
+    * Choice 3284
+      Took 3284.
+    * Choice 3285
+      Took 3285.
+    * Choice 3286
+      Took 3286.
+    * Choice 3287
+      Took 3287.
+    * Choice 3288
+      Took 3288.
+    * Choice 3289
+      Took 3289.
+    * Choice 3290
+      Took 3290.
+    * Choice 3291
+      Took 3291.
+    * Choice 3292
+      Took 3292.
+    * Choice 3293
+      Took 3293.
+    * Choice 3294
+      Took 3294.
+    * Choice 3295
+      Took 3295.
+    * Choice 3296
+      Took 3296.
+    * Choice 3297
+      Took 3297.
+    * Choice 3298
+      Took 3298.
+    * Choice 3299
+      Took 3299.
+    * Choice 3300
+      Took 3300.
+    * Choice 3301
+      Took 3301.
+    * Choice 3302
+      Took 3302.
+    * Choice 3303
+      Took 3303.
+    * Choice 3304
+      Took 3304.
+    * Choice 3305
+      Took 3305.
+    * Choice 3306
+      Took 3306.
+    * Choice 3307
+      Took 3307.
+    * Choice 3308
+      Took 3308.
+    * Choice 3309
+      Took 3309.
+    * Choice 3310
+      Took 3310.
+    * Choice 3311
+      Took 3311.
+    * Choice 3312
+      Took 3312.
+    * Choice 3313
+      Took 3313.
+    * Choice 3314
+      Took 3314.
+    * Choice 3315
+      Took 3315.
+    * Choice 3316
+      Took 3316.
+    * Choice 3317
+      Took 3317.
+    * Choice 3318
+      Took 3318.
+    * Choice 3319
+      Took 3319.
+    * Choice 3320
+      Took 3320.
+    * Choice 3321
+      Took 3321.
+    * Choice 3322
+      Took 3322.
+    * Choice 3323
+      Took 3323.
+    * Choice 3324
+      Took 3324.
+    * Choice 3325
+      Took 3325.
+    * Choice 3326
+      Took 3326.
+    * Choice 3327
+      Took 3327.
+    * Choice 3328
+      Took 3328.
+    * Choice 3329
+      Took 3329.
+    * Choice 3330
+      Took 3330.
+    * Choice 3331
+      Took 3331.
+    * Choice 3332
+      Took 3332.
+    * Choice 3333
+      Took 3333.
+    * Choice 3334
+      Took 3334.
+    * Choice 3335
+      Took 3335.
+    * Choice 3336
+      Took 3336.
+    * Choice 3337
+      Took 3337.
+    * Choice 3338
+      Took 3338.
+    * Choice 3339
+      Took 3339.
+    * Choice 3340
+      Took 3340.
+    * Choice 3341
+      Took 3341.
+    * Choice 3342
+      Took 3342.
+    * Choice 3343
+      Took 3343.
+    * Choice 3344
+      Took 3344.
+    * Choice 3345
+      Took 3345.
+    * Choice 3346
+      Took 3346.
+    * Choice 3347
+      Took 3347.
+    * Choice 3348
+      Took 3348.
+    * Choice 3349
+      Took 3349.
+    * Choice 3350
+      Took 3350.
+    * Choice 3351
+      Took 3351.
+    * Choice 3352
+      Took 3352.
+    * Choice 3353
+      Took 3353.
+    * Choice 3354
+      Took 3354.
+    * Choice 3355
+      Took 3355.
+    * Choice 3356
+      Took 3356.
+    * Choice 3357
+      Took 3357.
+    * Choice 3358
+      Took 3358.
+    * Choice 3359
+      Took 3359.
+    * Choice 3360
+      Took 3360.
+    * Choice 3361
+      Took 3361.
+    * Choice 3362
+      Took 3362.
+    * Choice 3363
+      Took 3363.
+    * Choice 3364
+      Took 3364.
+    * Choice 3365
+      Took 3365.
+    * Choice 3366
+      Took 3366.
+    * Choice 3367
+      Took 3367.
+    * Choice 3368
+      Took 3368.
+    * Choice 3369
+      Took 3369.
+    * Choice 3370
+      Took 3370.
+    * Choice 3371
+      Took 3371.
+    * Choice 3372
+      Took 3372.
+    * Choice 3373
+      Took 3373.
+    * Choice 3374
+      Took 3374.
+    * Choice 3375
+      Took 3375.
+    * Choice 3376
+      Took 3376.
+    * Choice 3377
+      Took 3377.
+    * Choice 3378
+      Took 3378.
+    * Choice 3379
+      Took 3379.
+    * Choice 3380
+      Took 3380.
+    * Choice 3381
+      Took 3381.
+    * Choice 3382
+      Took 3382.
+    * Choice 3383
+      Took 3383.
+    * Choice 3384
+      Took 3384.
+    * Choice 3385
+      Took 3385.
+    * Choice 3386
+      Took 3386.
+    * Choice 3387
+      Took 3387.
+    * Choice 3388
+      Took 3388.
+    * Choice 3389
+      Took 3389.
+    * Choice 3390
+      Took 3390.
+    * Choice 3391
+      Took 3391.
+    * Choice 3392
+      Took 3392.
+    * Choice 3393
+      Took 3393.
+    * Choice 3394
+      Took 3394.
+    * Choice 3395
+      Took 3395.
+    * Choice 3396
+      Took 3396.
+    * Choice 3397
+      Took 3397.
+    * Choice 3398
+      Took 3398.
+    * Choice 3399
+      Took 3399.
+    * Choice 3400
+      Took 3400.
+    * Choice 3401
+      Took 3401.
+    * Choice 3402
+      Took 3402.
+    * Choice 3403
+      Took 3403.
+    * Choice 3404
+      Took 3404.
+    * Choice 3405
+      Took 3405.
+    * Choice 3406
+      Took 3406.
+    * Choice 3407
+      Took 3407.
+    * Choice 3408
+      Took 3408.
+    * Choice 3409
+      Took 3409.
+    * Choice 3410
+      Took 3410.
+    * Choice 3411
+      Took 3411.
+    * Choice 3412
+      Took 3412.
+    * Choice 3413
+      Took 3413.
+    * Choice 3414
+      Took 3414.
+    * Choice 3415
+      Took 3415.
+    * Choice 3416
+      Took 3416.
+    * Choice 3417
+      Took 3417.
+    * Choice 3418
+      Took 3418.
+    * Choice 3419
+      Took 3419.
+    * Choice 3420
+      Took 3420.
+    * Choice 3421
+      Took 3421.
+    * Choice 3422
+      Took 3422.
+    * Choice 3423
+      Took 3423.
+    * Choice 3424
+      Took 3424.
+    * Choice 3425
+      Took 3425.
+    * Choice 3426
+      Took 3426.
+    * Choice 3427
+      Took 3427.
+    * Choice 3428
+      Took 3428.
+    * Choice 3429
+      Took 3429.
+    * Choice 3430
+      Took 3430.
+    * Choice 3431
+      Took 3431.
+    * Choice 3432
+      Took 3432.
+    * Choice 3433
+      Took 3433.
+    * Choice 3434
+      Took 3434.
+    * Choice 3435
+      Took 3435.
+    * Choice 3436
+      Took 3436.
+    * Choice 3437
+      Took 3437.
+    * Choice 3438
+      Took 3438.
+    * Choice 3439
+      Took 3439.
+    * Choice 3440
+      Took 3440.
+    * Choice 3441
+      Took 3441.
+    * Choice 3442
+      Took 3442.
+    * Choice 3443
+      Took 3443.
+    * Choice 3444
+      Took 3444.
+    * Choice 3445
+      Took 3445.
+    * Choice 3446
+      Took 3446.
+    * Choice 3447
+      Took 3447.
+    * Choice 3448
+      Took 3448.
+    * Choice 3449
+      Took 3449.
+    * Choice 3450
+      Took 3450.
+    * Choice 3451
+      Took 3451.
+    * Choice 3452
+      Took 3452.
+    * Choice 3453
+      Took 3453.
+    * Choice 3454
+      Took 3454.
+    * Choice 3455
+      Took 3455.
+    * Choice 3456
+      Took 3456.
+    * Choice 3457
+      Took 3457.
+    * Choice 3458
+      Took 3458.
+    * Choice 3459
+      Took 3459.
+    * Choice 3460
+      Took 3460.
+    * Choice 3461
+      Took 3461.
+    * Choice 3462
+      Took 3462.
+    * Choice 3463
+      Took 3463.
+    * Choice 3464
+      Took 3464.
+    * Choice 3465
+      Took 3465.
+    * Choice 3466
+      Took 3466.
+    * Choice 3467
+      Took 3467.
+    * Choice 3468
+      Took 3468.
+    * Choice 3469
+      Took 3469.
+    * Choice 3470
+      Took 3470.
+    * Choice 3471
+      Took 3471.
+    * Choice 3472
+      Took 3472.
+    * Choice 3473
+      Took 3473.
+    * Choice 3474
+      Took 3474.
+    * Choice 3475
+      Took 3475.
+    * Choice 3476
+      Took 3476.
+    * Choice 3477
+      Took 3477.
+    * Choice 3478
+      Took 3478.
+    * Choice 3479
+      Took 3479.
+    * Choice 3480
+      Took 3480.
+    * Choice 3481
+      Took 3481.
+    * Choice 3482
+      Took 3482.
+    * Choice 3483
+      Took 3483.
+    * Choice 3484
+      Took 3484.
+    * Choice 3485
+      Took 3485.
+    * Choice 3486
+      Took 3486.
+    * Choice 3487
+      Took 3487.
+    * Choice 3488
+      Took 3488.
+    * Choice 3489
+      Took 3489.
+    * Choice 3490
+      Took 3490.
+    * Choice 3491
+      Took 3491.
+    * Choice 3492
+      Took 3492.
+    * Choice 3493
+      Took 3493.
+    * Choice 3494
+      Took 3494.
+    * Choice 3495
+      Took 3495.
+    * Choice 3496
+      Took 3496.
+    * Choice 3497
+      Took 3497.
+    * Choice 3498
+      Took 3498.
+    * Choice 3499
+      Took 3499.
+    * Choice 3500
+      Took 3500.
+    * Choice 3501
+      Took 3501.
+    * Choice 3502
+      Took 3502.
+    * Choice 3503
+      Took 3503.
+    * Choice 3504
+      Took 3504.
+    * Choice 3505
+      Took 3505.
+    * Choice 3506
+      Took 3506.
+    * Choice 3507
+      Took 3507.
+    * Choice 3508
+      Took 3508.
+    * Choice 3509
+      Took 3509.
+    * Choice 3510
+      Took 3510.
+    * Choice 3511
+      Took 3511.
+    * Choice 3512
+      Took 3512.
+    * Choice 3513
+      Took 3513.
+    * Choice 3514
+      Took 3514.
+    * Choice 3515
+      Took 3515.
+    * Choice 3516
+      Took 3516.
+    * Choice 3517
+      Took 3517.
+    * Choice 3518
+      Took 3518.
+    * Choice 3519
+      Took 3519.
+    * Choice 3520
+      Took 3520.
+    * Choice 3521
+      Took 3521.
+    * Choice 3522
+      Took 3522.
+    * Choice 3523
+      Took 3523.
+    * Choice 3524
+      Took 3524.
+    * Choice 3525
+      Took 3525.
+    * Choice 3526
+      Took 3526.
+    * Choice 3527
+      Took 3527.
+    * Choice 3528
+      Took 3528.
+    * Choice 3529
+      Took 3529.
+    * Choice 3530
+      Took 3530.
+    * Choice 3531
+      Took 3531.
+    * Choice 3532
+      Took 3532.
+    * Choice 3533
+      Took 3533.
+    * Choice 3534
+      Took 3534.
+    * Choice 3535
+      Took 3535.
+    * Choice 3536
+      Took 3536.
+    * Choice 3537
+      Took 3537.
+    * Choice 3538
+      Took 3538.
+    * Choice 3539
+      Took 3539.
+    * Choice 3540
+      Took 3540.
+    * Choice 3541
+      Took 3541.
+    * Choice 3542
+      Took 3542.
+    * Choice 3543
+      Took 3543.
+    * Choice 3544
+      Took 3544.
+    * Choice 3545
+      Took 3545.
+    * Choice 3546
+      Took 3546.
+    * Choice 3547
+      Took 3547.
+    * Choice 3548
+      Took 3548.
+    * Choice 3549
+      Took 3549.
+    * Choice 3550
+      Took 3550.
+    * Choice 3551
+      Took 3551.
+    * Choice 3552
+      Took 3552.
+    * Choice 3553
+      Took 3553.
+    * Choice 3554
+      Took 3554.
+    * Choice 3555
+      Took 3555.
+    * Choice 3556
+      Took 3556.
+    * Choice 3557
+      Took 3557.
+    * Choice 3558
+      Took 3558.
+    * Choice 3559
+      Took 3559.
+    * Choice 3560
+      Took 3560.
+    * Choice 3561
+      Took 3561.
+    * Choice 3562
+      Took 3562.
+    * Choice 3563
+      Took 3563.
+    * Choice 3564
+      Took 3564.
+    * Choice 3565
+      Took 3565.
+    * Choice 3566
+      Took 3566.
+    * Choice 3567
+      Took 3567.
+    * Choice 3568
+      Took 3568.
+    * Choice 3569
+      Took 3569.
+    * Choice 3570
+      Took 3570.
+    * Choice 3571
+      Took 3571.
+    * Choice 3572
+      Took 3572.
+    * Choice 3573
+      Took 3573.
+    * Choice 3574
+      Took 3574.
+    * Choice 3575
+      Took 3575.
+    * Choice 3576
+      Took 3576.
+    * Choice 3577
+      Took 3577.
+    * Choice 3578
+      Took 3578.
+    * Choice 3579
+      Took 3579.
+    * Choice 3580
+      Took 3580.
+    * Choice 3581
+      Took 3581.
+    * Choice 3582
+      Took 3582.
+    * Choice 3583
+      Took 3583.
+    * Choice 3584
+      Took 3584.
+    * Choice 3585
+      Took 3585.
+    * Choice 3586
+      Took 3586.
+    * Choice 3587
+      Took 3587.
+    * Choice 3588
+      Took 3588.
+    * Choice 3589
+      Took 3589.
+    * Choice 3590
+      Took 3590.
+    * Choice 3591
+      Took 3591.
+    * Choice 3592
+      Took 3592.
+    * Choice 3593
+      Took 3593.
+    * Choice 3594
+      Took 3594.
+    * Choice 3595
+      Took 3595.
+    * Choice 3596
+      Took 3596.
+    * Choice 3597
+      Took 3597.
+    * Choice 3598
+      Took 3598.
+    * Choice 3599
+      Took 3599.
+    * Choice 3600
+      Took 3600.
+    * Choice 3601
+      Took 3601.
+    * Choice 3602
+      Took 3602.
+    * Choice 3603
+      Took 3603.
+    * Choice 3604
+      Took 3604.
+    * Choice 3605
+      Took 3605.
+    * Choice 3606
+      Took 3606.
+    * Choice 3607
+      Took 3607.
+    * Choice 3608
+      Took 3608.
+    * Choice 3609
+      Took 3609.
+    * Choice 3610
+      Took 3610.
+    * Choice 3611
+      Took 3611.
+    * Choice 3612
+      Took 3612.
+    * Choice 3613
+      Took 3613.
+    * Choice 3614
+      Took 3614.
+    * Choice 3615
+      Took 3615.
+    * Choice 3616
+      Took 3616.
+    * Choice 3617
+      Took 3617.
+    * Choice 3618
+      Took 3618.
+    * Choice 3619
+      Took 3619.
+    * Choice 3620
+      Took 3620.
+    * Choice 3621
+      Took 3621.
+    * Choice 3622
+      Took 3622.
+    * Choice 3623
+      Took 3623.
+    * Choice 3624
+      Took 3624.
+    * Choice 3625
+      Took 3625.
+    * Choice 3626
+      Took 3626.
+    * Choice 3627
+      Took 3627.
+    * Choice 3628
+      Took 3628.
+    * Choice 3629
+      Took 3629.
+    * Choice 3630
+      Took 3630.
+    * Choice 3631
+      Took 3631.
+    * Choice 3632
+      Took 3632.
+    * Choice 3633
+      Took 3633.
+    * Choice 3634
+      Took 3634.
+    * Choice 3635
+      Took 3635.
+    * Choice 3636
+      Took 3636.
+    * Choice 3637
+      Took 3637.
+    * Choice 3638
+      Took 3638.
+    * Choice 3639
+      Took 3639.
+    * Choice 3640
+      Took 3640.
+    * Choice 3641
+      Took 3641.
+    * Choice 3642
+      Took 3642.
+    * Choice 3643
+      Took 3643.
+    * Choice 3644
+      Took 3644.
+    * Choice 3645
+      Took 3645.
+    * Choice 3646
+      Took 3646.
+    * Choice 3647
+      Took 3647.
+    * Choice 3648
+      Took 3648.
+    * Choice 3649
+      Took 3649.
+    * Choice 3650
+      Took 3650.
+    * Choice 3651
+      Took 3651.
+    * Choice 3652
+      Took 3652.
+    * Choice 3653
+      Took 3653.
+    * Choice 3654
+      Took 3654.
+    * Choice 3655
+      Took 3655.
+    * Choice 3656
+      Took 3656.
+    * Choice 3657
+      Took 3657.
+    * Choice 3658
+      Took 3658.
+    * Choice 3659
+      Took 3659.
+    * Choice 3660
+      Took 3660.
+    * Choice 3661
+      Took 3661.
+    * Choice 3662
+      Took 3662.
+    * Choice 3663
+      Took 3663.
+    * Choice 3664
+      Took 3664.
+    * Choice 3665
+      Took 3665.
+    * Choice 3666
+      Took 3666.
+    * Choice 3667
+      Took 3667.
+    * Choice 3668
+      Took 3668.
+    * Choice 3669
+      Took 3669.
+    * Choice 3670
+      Took 3670.
+    * Choice 3671
+      Took 3671.
+    * Choice 3672
+      Took 3672.
+    * Choice 3673
+      Took 3673.
+    * Choice 3674
+      Took 3674.
+    * Choice 3675
+      Took 3675.
+    * Choice 3676
+      Took 3676.
+    * Choice 3677
+      Took 3677.
+    * Choice 3678
+      Took 3678.
+    * Choice 3679
+      Took 3679.
+    * Choice 3680
+      Took 3680.
+    * Choice 3681
+      Took 3681.
+    * Choice 3682
+      Took 3682.
+    * Choice 3683
+      Took 3683.
+    * Choice 3684
+      Took 3684.
+    * Choice 3685
+      Took 3685.
+    * Choice 3686
+      Took 3686.
+    * Choice 3687
+      Took 3687.
+    * Choice 3688
+      Took 3688.
+    * Choice 3689
+      Took 3689.
+    * Choice 3690
+      Took 3690.
+    * Choice 3691
+      Took 3691.
+    * Choice 3692
+      Took 3692.
+    * Choice 3693
+      Took 3693.
+    * Choice 3694
+      Took 3694.
+    * Choice 3695
+      Took 3695.
+    * Choice 3696
+      Took 3696.
+    * Choice 3697
+      Took 3697.
+    * Choice 3698
+      Took 3698.
+    * Choice 3699
+      Took 3699.
+    * Choice 3700
+      Took 3700.
+    * Choice 3701
+      Took 3701.
+    * Choice 3702
+      Took 3702.
+    * Choice 3703
+      Took 3703.
+    * Choice 3704
+      Took 3704.
+    * Choice 3705
+      Took 3705.
+    * Choice 3706
+      Took 3706.
+    * Choice 3707
+      Took 3707.
+    * Choice 3708
+      Took 3708.
+    * Choice 3709
+      Took 3709.
+    * Choice 3710
+      Took 3710.
+    * Choice 3711
+      Took 3711.
+    * Choice 3712
+      Took 3712.
+    * Choice 3713
+      Took 3713.
+    * Choice 3714
+      Took 3714.
+    * Choice 3715
+      Took 3715.
+    * Choice 3716
+      Took 3716.
+    * Choice 3717
+      Took 3717.
+    * Choice 3718
+      Took 3718.
+    * Choice 3719
+      Took 3719.
+    * Choice 3720
+      Took 3720.
+    * Choice 3721
+      Took 3721.
+    * Choice 3722
+      Took 3722.
+    * Choice 3723
+      Took 3723.
+    * Choice 3724
+      Took 3724.
+    * Choice 3725
+      Took 3725.
+    * Choice 3726
+      Took 3726.
+    * Choice 3727
+      Took 3727.
+    * Choice 3728
+      Took 3728.
+    * Choice 3729
+      Took 3729.
+    * Choice 3730
+      Took 3730.
+    * Choice 3731
+      Took 3731.
+    * Choice 3732
+      Took 3732.
+    * Choice 3733
+      Took 3733.
+    * Choice 3734
+      Took 3734.
+    * Choice 3735
+      Took 3735.
+    * Choice 3736
+      Took 3736.
+    * Choice 3737
+      Took 3737.
+    * Choice 3738
+      Took 3738.
+    * Choice 3739
+      Took 3739.
+    * Choice 3740
+      Took 3740.
+    * Choice 3741
+      Took 3741.
+    * Choice 3742
+      Took 3742.
+    * Choice 3743
+      Took 3743.
+    * Choice 3744
+      Took 3744.
+    * Choice 3745
+      Took 3745.
+    * Choice 3746
+      Took 3746.
+    * Choice 3747
+      Took 3747.
+    * Choice 3748
+      Took 3748.
+    * Choice 3749
+      Took 3749.
+    * Choice 3750
+      Took 3750.
+    * Choice 3751
+      Took 3751.
+    * Choice 3752
+      Took 3752.
+    * Choice 3753
+      Took 3753.
+    * Choice 3754
+      Took 3754.
+    * Choice 3755
+      Took 3755.
+    * Choice 3756
+      Took 3756.
+    * Choice 3757
+      Took 3757.
+    * Choice 3758
+      Took 3758.
+    * Choice 3759
+      Took 3759.
+    * Choice 3760
+      Took 3760.
+    * Choice 3761
+      Took 3761.
+    * Choice 3762
+      Took 3762.
+    * Choice 3763
+      Took 3763.
+    * Choice 3764
+      Took 3764.
+    * Choice 3765
+      Took 3765.
+    * Choice 3766
+      Took 3766.
+    * Choice 3767
+      Took 3767.
+    * Choice 3768
+      Took 3768.
+    * Choice 3769
+      Took 3769.
+    * Choice 3770
+      Took 3770.
+    * Choice 3771
+      Took 3771.
+    * Choice 3772
+      Took 3772.
+    * Choice 3773
+      Took 3773.
+    * Choice 3774
+      Took 3774.
+    * Choice 3775
+      Took 3775.
+    * Choice 3776
+      Took 3776.
+    * Choice 3777
+      Took 3777.
+    * Choice 3778
+      Took 3778.
+    * Choice 3779
+      Took 3779.
+    * Choice 3780
+      Took 3780.
+    * Choice 3781
+      Took 3781.
+    * Choice 3782
+      Took 3782.
+    * Choice 3783
+      Took 3783.
+    * Choice 3784
+      Took 3784.
+    * Choice 3785
+      Took 3785.
+    * Choice 3786
+      Took 3786.
+    * Choice 3787
+      Took 3787.
+    * Choice 3788
+      Took 3788.
+    * Choice 3789
+      Took 3789.
+    * Choice 3790
+      Took 3790.
+    * Choice 3791
+      Took 3791.
+    * Choice 3792
+      Took 3792.
+    * Choice 3793
+      Took 3793.
+    * Choice 3794
+      Took 3794.
+    * Choice 3795
+      Took 3795.
+    * Choice 3796
+      Took 3796.
+    * Choice 3797
+      Took 3797.
+    * Choice 3798
+      Took 3798.
+    * Choice 3799
+      Took 3799.
+    * Choice 3800
+      Took 3800.
+    * Choice 3801
+      Took 3801.
+    * Choice 3802
+      Took 3802.
+    * Choice 3803
+      Took 3803.
+    * Choice 3804
+      Took 3804.
+    * Choice 3805
+      Took 3805.
+    * Choice 3806
+      Took 3806.
+    * Choice 3807
+      Took 3807.
+    * Choice 3808
+      Took 3808.
+    * Choice 3809
+      Took 3809.
+    * Choice 3810
+      Took 3810.
+    * Choice 3811
+      Took 3811.
+    * Choice 3812
+      Took 3812.
+    * Choice 3813
+      Took 3813.
+    * Choice 3814
+      Took 3814.
+    * Choice 3815
+      Took 3815.
+    * Choice 3816
+      Took 3816.
+    * Choice 3817
+      Took 3817.
+    * Choice 3818
+      Took 3818.
+    * Choice 3819
+      Took 3819.
+    * Choice 3820
+      Took 3820.
+    * Choice 3821
+      Took 3821.
+    * Choice 3822
+      Took 3822.
+    * Choice 3823
+      Took 3823.
+    * Choice 3824
+      Took 3824.
+    * Choice 3825
+      Took 3825.
+    * Choice 3826
+      Took 3826.
+    * Choice 3827
+      Took 3827.
+    * Choice 3828
+      Took 3828.
+    * Choice 3829
+      Took 3829.
+    * Choice 3830
+      Took 3830.
+    * Choice 3831
+      Took 3831.
+    * Choice 3832
+      Took 3832.
+    * Choice 3833
+      Took 3833.
+    * Choice 3834
+      Took 3834.
+    * Choice 3835
+      Took 3835.
+    * Choice 3836
+      Took 3836.
+    * Choice 3837
+      Took 3837.
+    * Choice 3838
+      Took 3838.
+    * Choice 3839
+      Took 3839.
+    * Choice 3840
+      Took 3840.
+    * Choice 3841
+      Took 3841.
+    * Choice 3842
+      Took 3842.
+    * Choice 3843
+      Took 3843.
+    * Choice 3844
+      Took 3844.
+    * Choice 3845
+      Took 3845.
+    * Choice 3846
+      Took 3846.
+    * Choice 3847
+      Took 3847.
+    * Choice 3848
+      Took 3848.
+    * Choice 3849
+      Took 3849.
+    * Choice 3850
+      Took 3850.
+    * Choice 3851
+      Took 3851.
+    * Choice 3852
+      Took 3852.
+    * Choice 3853
+      Took 3853.
+    * Choice 3854
+      Took 3854.
+    * Choice 3855
+      Took 3855.
+    * Choice 3856
+      Took 3856.
+    * Choice 3857
+      Took 3857.
+    * Choice 3858
+      Took 3858.
+    * Choice 3859
+      Took 3859.
+    * Choice 3860
+      Took 3860.
+    * Choice 3861
+      Took 3861.
+    * Choice 3862
+      Took 3862.
+    * Choice 3863
+      Took 3863.
+    * Choice 3864
+      Took 3864.
+    * Choice 3865
+      Took 3865.
+    * Choice 3866
+      Took 3866.
+    * Choice 3867
+      Took 3867.
+    * Choice 3868
+      Took 3868.
+    * Choice 3869
+      Took 3869.
+    * Choice 3870
+      Took 3870.
+    * Choice 3871
+      Took 3871.
+    * Choice 3872
+      Took 3872.
+    * Choice 3873
+      Took 3873.
+    * Choice 3874
+      Took 3874.
+    * Choice 3875
+      Took 3875.
+    * Choice 3876
+      Took 3876.
+    * Choice 3877
+      Took 3877.
+    * Choice 3878
+      Took 3878.
+    * Choice 3879
+      Took 3879.
+    * Choice 3880
+      Took 3880.
+    * Choice 3881
+      Took 3881.
+    * Choice 3882
+      Took 3882.
+    * Choice 3883
+      Took 3883.
+    * Choice 3884
+      Took 3884.
+    * Choice 3885
+      Took 3885.
+    * Choice 3886
+      Took 3886.
+    * Choice 3887
+      Took 3887.
+    * Choice 3888
+      Took 3888.
+    * Choice 3889
+      Took 3889.
+    * Choice 3890
+      Took 3890.
+    * Choice 3891
+      Took 3891.
+    * Choice 3892
+      Took 3892.
+    * Choice 3893
+      Took 3893.
+    * Choice 3894
+      Took 3894.
+    * Choice 3895
+      Took 3895.
+    * Choice 3896
+      Took 3896.
+    * Choice 3897
+      Took 3897.
+    * Choice 3898
+      Took 3898.
+    * Choice 3899
+      Took 3899.
+    * Choice 3900
+      Took 3900.
+    * Choice 3901
+      Took 3901.
+    * Choice 3902
+      Took 3902.
+    * Choice 3903
+      Took 3903.
+    * Choice 3904
+      Took 3904.
+    * Choice 3905
+      Took 3905.
+    * Choice 3906
+      Took 3906.
+    * Choice 3907
+      Took 3907.
+    * Choice 3908
+      Took 3908.
+    * Choice 3909
+      Took 3909.
+    * Choice 3910
+      Took 3910.
+    * Choice 3911
+      Took 3911.
+    * Choice 3912
+      Took 3912.
+    * Choice 3913
+      Took 3913.
+    * Choice 3914
+      Took 3914.
+    * Choice 3915
+      Took 3915.
+    * Choice 3916
+      Took 3916.
+    * Choice 3917
+      Took 3917.
+    * Choice 3918
+      Took 3918.
+    * Choice 3919
+      Took 3919.
+    * Choice 3920
+      Took 3920.
+    * Choice 3921
+      Took 3921.
+    * Choice 3922
+      Took 3922.
+    * Choice 3923
+      Took 3923.
+    * Choice 3924
+      Took 3924.
+    * Choice 3925
+      Took 3925.
+    * Choice 3926
+      Took 3926.
+    * Choice 3927
+      Took 3927.
+    * Choice 3928
+      Took 3928.
+    * Choice 3929
+      Took 3929.
+    * Choice 3930
+      Took 3930.
+    * Choice 3931
+      Took 3931.
+    * Choice 3932
+      Took 3932.
+    * Choice 3933
+      Took 3933.
+    * Choice 3934
+      Took 3934.
+    * Choice 3935
+      Took 3935.
+    * Choice 3936
+      Took 3936.
+    * Choice 3937
+      Took 3937.
+    * Choice 3938
+      Took 3938.
+    * Choice 3939
+      Took 3939.
+    * Choice 3940
+      Took 3940.
+    * Choice 3941
+      Took 3941.
+    * Choice 3942
+      Took 3942.
+    * Choice 3943
+      Took 3943.
+    * Choice 3944
+      Took 3944.
+    * Choice 3945
+      Took 3945.
+    * Choice 3946
+      Took 3946.
+    * Choice 3947
+      Took 3947.
+    * Choice 3948
+      Took 3948.
+    * Choice 3949
+      Took 3949.
+    * Choice 3950
+      Took 3950.
+    * Choice 3951
+      Took 3951.
+    * Choice 3952
+      Took 3952.
+    * Choice 3953
+      Took 3953.
+    * Choice 3954
+      Took 3954.
+    * Choice 3955
+      Took 3955.
+    * Choice 3956
+      Took 3956.
+    * Choice 3957
+      Took 3957.
+    * Choice 3958
+      Took 3958.
+    * Choice 3959
+      Took 3959.
+    * Choice 3960
+      Took 3960.
+    * Choice 3961
+      Took 3961.
+    * Choice 3962
+      Took 3962.
+    * Choice 3963
+      Took 3963.
+    * Choice 3964
+      Took 3964.
+    * Choice 3965
+      Took 3965.
+    * Choice 3966
+      Took 3966.
+    * Choice 3967
+      Took 3967.
+    * Choice 3968
+      Took 3968.
+    * Choice 3969
+      Took 3969.
+    * Choice 3970
+      Took 3970.
+    * Choice 3971
+      Took 3971.
+    * Choice 3972
+      Took 3972.
+    * Choice 3973
+      Took 3973.
+    * Choice 3974
+      Took 3974.
+    * Choice 3975
+      Took 3975.
+    * Choice 3976
+      Took 3976.
+    * Choice 3977
+      Took 3977.
+    * Choice 3978
+      Took 3978.
+    * Choice 3979
+      Took 3979.
+    * Choice 3980
+      Took 3980.
+    * Choice 3981
+      Took 3981.
+    * Choice 3982
+      Took 3982.
+    * Choice 3983
+      Took 3983.
+    * Choice 3984
+      Took 3984.
+    * Choice 3985
+      Took 3985.
+    * Choice 3986
+      Took 3986.
+    * Choice 3987
+      Took 3987.
+    * Choice 3988
+      Took 3988.
+    * Choice 3989
+      Took 3989.
+    * Choice 3990
+      Took 3990.
+    * Choice 3991
+      Took 3991.
+    * Choice 3992
+      Took 3992.
+    * Choice 3993
+      Took 3993.
+    * Choice 3994
+      Took 3994.
+    * Choice 3995
+      Took 3995.
+    * Choice 3996
+      Took 3996.
+    * Choice 3997
+      Took 3997.
+    * Choice 3998
+      Took 3998.
+    * Choice 3999
+      Took 3999.
+    * Choice 4000
+      Took 4000.
+    * Choice 4001
+      Took 4001.
+    * Choice 4002
+      Took 4002.
+    * Choice 4003
+      Took 4003.
+    * Choice 4004
+      Took 4004.
+    * Choice 4005
+      Took 4005.
+    * Choice 4006
+      Took 4006.
+    * Choice 4007
+      Took 4007.
+    * Choice 4008
+      Took 4008.
+    * Choice 4009
+      Took 4009.
+    * Choice 4010
+      Took 4010.
+    * Choice 4011
+      Took 4011.
+    * Choice 4012
+      Took 4012.
+    * Choice 4013
+      Took 4013.
+    * Choice 4014
+      Took 4014.
+    * Choice 4015
+      Took 4015.
+    * Choice 4016
+      Took 4016.
+    * Choice 4017
+      Took 4017.
+    * Choice 4018
+      Took 4018.
+    * Choice 4019
+      Took 4019.
+    * Choice 4020
+      Took 4020.
+    * Choice 4021
+      Took 4021.
+    * Choice 4022
+      Took 4022.
+    * Choice 4023
+      Took 4023.
+    * Choice 4024
+      Took 4024.
+    * Choice 4025
+      Took 4025.
+    * Choice 4026
+      Took 4026.
+    * Choice 4027
+      Took 4027.
+    * Choice 4028
+      Took 4028.
+    * Choice 4029
+      Took 4029.
+    * Choice 4030
+      Took 4030.
+    * Choice 4031
+      Took 4031.
+    * Choice 4032
+      Took 4032.
+    * Choice 4033
+      Took 4033.
+    * Choice 4034
+      Took 4034.
+    * Choice 4035
+      Took 4035.
+    * Choice 4036
+      Took 4036.
+    * Choice 4037
+      Took 4037.
+    * Choice 4038
+      Took 4038.
+    * Choice 4039
+      Took 4039.
+    * Choice 4040
+      Took 4040.
+    * Choice 4041
+      Took 4041.
+    * Choice 4042
+      Took 4042.
+    * Choice 4043
+      Took 4043.
+    * Choice 4044
+      Took 4044.
+    * Choice 4045
+      Took 4045.
+    * Choice 4046
+      Took 4046.
+    * Choice 4047
+      Took 4047.
+    * Choice 4048
+      Took 4048.
+    * Choice 4049
+      Took 4049.
+    * Choice 4050
+      Took 4050.
+    * Choice 4051
+      Took 4051.
+    * Choice 4052
+      Took 4052.
+    * Choice 4053
+      Took 4053.
+    * Choice 4054
+      Took 4054.
+    * Choice 4055
+      Took 4055.
+    * Choice 4056
+      Took 4056.
+    * Choice 4057
+      Took 4057.
+    * Choice 4058
+      Took 4058.
+    * Choice 4059
+      Took 4059.
+    * Choice 4060
+      Took 4060.
+    * Choice 4061
+      Took 4061.
+    * Choice 4062
+      Took 4062.
+    * Choice 4063
+      Took 4063.
+    * Choice 4064
+      Took 4064.
+    * Choice 4065
+      Took 4065.
+    * Choice 4066
+      Took 4066.
+    * Choice 4067
+      Took 4067.
+    * Choice 4068
+      Took 4068.
+    * Choice 4069
+      Took 4069.
+    * Choice 4070
+      Took 4070.
+    * Choice 4071
+      Took 4071.
+    * Choice 4072
+      Took 4072.
+    * Choice 4073
+      Took 4073.
+    * Choice 4074
+      Took 4074.
+    * Choice 4075
+      Took 4075.
+    * Choice 4076
+      Took 4076.
+    * Choice 4077
+      Took 4077.
+    * Choice 4078
+      Took 4078.
+    * Choice 4079
+      Took 4079.
+    * Choice 4080
+      Took 4080.
+    * Choice 4081
+      Took 4081.
+    * Choice 4082
+      Took 4082.
+    * Choice 4083
+      Took 4083.
+    * Choice 4084
+      Took 4084.
+    * Choice 4085
+      Took 4085.
+    * Choice 4086
+      Took 4086.
+    * Choice 4087
+      Took 4087.
+    * Choice 4088
+      Took 4088.
+    * Choice 4089
+      Took 4089.
+    * Choice 4090
+      Took 4090.
+    * Choice 4091
+      Took 4091.
+    * Choice 4092
+      Took 4092.
+    * Choice 4093
+      Took 4093.
+    * Choice 4094
+      Took 4094.
+    * Choice 4095
+      Took 4095.
+    * Choice 4096
+      Took 4096.
+    * Choice 4097
+      Took 4097.
+    * Choice 4098
+      Took 4098.
+    * Choice 4099
+      Took 4099.
+    * Choice 4100
+      Took 4100.
+    * Choice 4101
+      Took 4101.
+    * Choice 4102
+      Took 4102.
+    * Choice 4103
+      Took 4103.
+    * Choice 4104
+      Took 4104.
+    * Choice 4105
+      Took 4105.
+    * Choice 4106
+      Took 4106.
+    * Choice 4107
+      Took 4107.
+    * Choice 4108
+      Took 4108.
+    * Choice 4109
+      Took 4109.
+    * Choice 4110
+      Took 4110.
+    * Choice 4111
+      Took 4111.
+    * Choice 4112
+      Took 4112.
+    * Choice 4113
+      Took 4113.
+    * Choice 4114
+      Took 4114.
+    * Choice 4115
+      Took 4115.
+    * Choice 4116
+      Took 4116.
+    * Choice 4117
+      Took 4117.
+    * Choice 4118
+      Took 4118.
+    * Choice 4119
+      Took 4119.
+    * Choice 4120
+      Took 4120.
+    * Choice 4121
+      Took 4121.
+    * Choice 4122
+      Took 4122.
+    * Choice 4123
+      Took 4123.
+    * Choice 4124
+      Took 4124.
+    * Choice 4125
+      Took 4125.
+    * Choice 4126
+      Took 4126.
+    * Choice 4127
+      Took 4127.
+    * Choice 4128
+      Took 4128.
+    * Choice 4129
+      Took 4129.
+    * Choice 4130
+      Took 4130.
+    * Choice 4131
+      Took 4131.
+    * Choice 4132
+      Took 4132.
+    * Choice 4133
+      Took 4133.
+    * Choice 4134
+      Took 4134.
+    * Choice 4135
+      Took 4135.
+    * Choice 4136
+      Took 4136.
+    * Choice 4137
+      Took 4137.
+    * Choice 4138
+      Took 4138.
+    * Choice 4139
+      Took 4139.
+    * Choice 4140
+      Took 4140.
+    * Choice 4141
+      Took 4141.
+    * Choice 4142
+      Took 4142.
+    * Choice 4143
+      Took 4143.
+    * Choice 4144
+      Took 4144.
+    * Choice 4145
+      Took 4145.
+    * Choice 4146
+      Took 4146.
+    * Choice 4147
+      Took 4147.
+    * Choice 4148
+      Took 4148.
+    * Choice 4149
+      Took 4149.
+    * Choice 4150
+      Took 4150.
+    * Choice 4151
+      Took 4151.
+    * Choice 4152
+      Took 4152.
+    * Choice 4153
+      Took 4153.
+    * Choice 4154
+      Took 4154.
+    * Choice 4155
+      Took 4155.
+    * Choice 4156
+      Took 4156.
+    * Choice 4157
+      Took 4157.
+    * Choice 4158
+      Took 4158.
+    * Choice 4159
+      Took 4159.
+    * Choice 4160
+      Took 4160.
+    * Choice 4161
+      Took 4161.
+    * Choice 4162
+      Took 4162.
+    * Choice 4163
+      Took 4163.
+    * Choice 4164
+      Took 4164.
+    * Choice 4165
+      Took 4165.
+    * Choice 4166
+      Took 4166.
+    * Choice 4167
+      Took 4167.
+    * Choice 4168
+      Took 4168.
+    * Choice 4169
+      Took 4169.
+    * Choice 4170
+      Took 4170.
+    * Choice 4171
+      Took 4171.
+    * Choice 4172
+      Took 4172.
+    * Choice 4173
+      Took 4173.
+    * Choice 4174
+      Took 4174.
+    * Choice 4175
+      Took 4175.
+    * Choice 4176
+      Took 4176.
+    * Choice 4177
+      Took 4177.
+    * Choice 4178
+      Took 4178.
+    * Choice 4179
+      Took 4179.
+    * Choice 4180
+      Took 4180.
+    * Choice 4181
+      Took 4181.
+    * Choice 4182
+      Took 4182.
+    * Choice 4183
+      Took 4183.
+    * Choice 4184
+      Took 4184.
+    * Choice 4185
+      Took 4185.
+    * Choice 4186
+      Took 4186.
+    * Choice 4187
+      Took 4187.
+    * Choice 4188
+      Took 4188.
+    * Choice 4189
+      Took 4189.
+    * Choice 4190
+      Took 4190.
+    * Choice 4191
+      Took 4191.
+    * Choice 4192
+      Took 4192.
+    * Choice 4193
+      Took 4193.
+    * Choice 4194
+      Took 4194.
+    * Choice 4195
+      Took 4195.
+    * Choice 4196
+      Took 4196.
+    * Choice 4197
+      Took 4197.
+    * Choice 4198
+      Took 4198.
+    * Choice 4199
+      Took 4199.
+    * Choice 4200
+      Took 4200.
+    * Choice 4201
+      Took 4201.
+    * Choice 4202
+      Took 4202.
+    * Choice 4203
+      Took 4203.
+    * Choice 4204
+      Took 4204.
+    * Choice 4205
+      Took 4205.
+    * Choice 4206
+      Took 4206.
+    * Choice 4207
+      Took 4207.
+    * Choice 4208
+      Took 4208.
+    * Choice 4209
+      Took 4209.
+    * Choice 4210
+      Took 4210.
+    * Choice 4211
+      Took 4211.
+    * Choice 4212
+      Took 4212.
+    * Choice 4213
+      Took 4213.
+    * Choice 4214
+      Took 4214.
+    * Choice 4215
+      Took 4215.
+    * Choice 4216
+      Took 4216.
+    * Choice 4217
+      Took 4217.
+    * Choice 4218
+      Took 4218.
+    * Choice 4219
+      Took 4219.
+    * Choice 4220
+      Took 4220.
+    * Choice 4221
+      Took 4221.
+    * Choice 4222
+      Took 4222.
+    * Choice 4223
+      Took 4223.
+    * Choice 4224
+      Took 4224.
+    * Choice 4225
+      Took 4225.
+    * Choice 4226
+      Took 4226.
+    * Choice 4227
+      Took 4227.
+    * Choice 4228
+      Took 4228.
+    * Choice 4229
+      Took 4229.
+    * Choice 4230
+      Took 4230.
+    * Choice 4231
+      Took 4231.
+    * Choice 4232
+      Took 4232.
+    * Choice 4233
+      Took 4233.
+    * Choice 4234
+      Took 4234.
+    * Choice 4235
+      Took 4235.
+    * Choice 4236
+      Took 4236.
+    * Choice 4237
+      Took 4237.
+    * Choice 4238
+      Took 4238.
+    * Choice 4239
+      Took 4239.
+    * Choice 4240
+      Took 4240.
+    * Choice 4241
+      Took 4241.
+    * Choice 4242
+      Took 4242.
+    * Choice 4243
+      Took 4243.
+    * Choice 4244
+      Took 4244.
+    * Choice 4245
+      Took 4245.
+    * Choice 4246
+      Took 4246.
+    * Choice 4247
+      Took 4247.
+    * Choice 4248
+      Took 4248.
+    * Choice 4249
+      Took 4249.
+    * Choice 4250
+      Took 4250.
+    * Choice 4251
+      Took 4251.
+    * Choice 4252
+      Took 4252.
+    * Choice 4253
+      Took 4253.
+    * Choice 4254
+      Took 4254.
+    * Choice 4255
+      Took 4255.
+    * Choice 4256
+      Took 4256.
+    * Choice 4257
+      Took 4257.
+    * Choice 4258
+      Took 4258.
+    * Choice 4259
+      Took 4259.
+    * Choice 4260
+      Took 4260.
+    * Choice 4261
+      Took 4261.
+    * Choice 4262
+      Took 4262.
+    * Choice 4263
+      Took 4263.
+    * Choice 4264
+      Took 4264.
+    * Choice 4265
+      Took 4265.
+    * Choice 4266
+      Took 4266.
+    * Choice 4267
+      Took 4267.
+    * Choice 4268
+      Took 4268.
+    * Choice 4269
+      Took 4269.
+    * Choice 4270
+      Took 4270.
+    * Choice 4271
+      Took 4271.
+    * Choice 4272
+      Took 4272.
+    * Choice 4273
+      Took 4273.
+    * Choice 4274
+      Took 4274.
+    * Choice 4275
+      Took 4275.
+    * Choice 4276
+      Took 4276.
+    * Choice 4277
+      Took 4277.
+    * Choice 4278
+      Took 4278.
+    * Choice 4279
+      Took 4279.
+    * Choice 4280
+      Took 4280.
+    * Choice 4281
+      Took 4281.
+    * Choice 4282
+      Took 4282.
+    * Choice 4283
+      Took 4283.
+    * Choice 4284
+      Took 4284.
+    * Choice 4285
+      Took 4285.
+    * Choice 4286
+      Took 4286.
+    * Choice 4287
+      Took 4287.
+    * Choice 4288
+      Took 4288.
+    * Choice 4289
+      Took 4289.
+    * Choice 4290
+      Took 4290.
+    * Choice 4291
+      Took 4291.
+    * Choice 4292
+      Took 4292.
+    * Choice 4293
+      Took 4293.
+    * Choice 4294
+      Took 4294.
+    * Choice 4295
+      Took 4295.
+    * Choice 4296
+      Took 4296.
+    * Choice 4297
+      Took 4297.
+    * Choice 4298
+      Took 4298.
+    * Choice 4299
+      Took 4299.
+    * Choice 4300
+      Took 4300.
+    * Choice 4301
+      Took 4301.
+    * Choice 4302
+      Took 4302.
+    * Choice 4303
+      Took 4303.
+    * Choice 4304
+      Took 4304.
+    * Choice 4305
+      Took 4305.
+    * Choice 4306
+      Took 4306.
+    * Choice 4307
+      Took 4307.
+    * Choice 4308
+      Took 4308.
+    * Choice 4309
+      Took 4309.
+    * Choice 4310
+      Took 4310.
+    * Choice 4311
+      Took 4311.
+    * Choice 4312
+      Took 4312.
+    * Choice 4313
+      Took 4313.
+    * Choice 4314
+      Took 4314.
+    * Choice 4315
+      Took 4315.
+    * Choice 4316
+      Took 4316.
+    * Choice 4317
+      Took 4317.
+    * Choice 4318
+      Took 4318.
+    * Choice 4319
+      Took 4319.
+    * Choice 4320
+      Took 4320.
+    * Choice 4321
+      Took 4321.
+    * Choice 4322
+      Took 4322.
+    * Choice 4323
+      Took 4323.
+    * Choice 4324
+      Took 4324.
+    * Choice 4325
+      Took 4325.
+    * Choice 4326
+      Took 4326.
+    * Choice 4327
+      Took 4327.
+    * Choice 4328
+      Took 4328.
+    * Choice 4329
+      Took 4329.
+    * Choice 4330
+      Took 4330.
+    * Choice 4331
+      Took 4331.
+    * Choice 4332
+      Took 4332.
+    * Choice 4333
+      Took 4333.
+    * Choice 4334
+      Took 4334.
+    * Choice 4335
+      Took 4335.
+    * Choice 4336
+      Took 4336.
+    * Choice 4337
+      Took 4337.
+    * Choice 4338
+      Took 4338.
+    * Choice 4339
+      Took 4339.
+    * Choice 4340
+      Took 4340.
+    * Choice 4341
+      Took 4341.
+    * Choice 4342
+      Took 4342.
+    * Choice 4343
+      Took 4343.
+    * Choice 4344
+      Took 4344.
+    * Choice 4345
+      Took 4345.
+    * Choice 4346
+      Took 4346.
+    * Choice 4347
+      Took 4347.
+    * Choice 4348
+      Took 4348.
+    * Choice 4349
+      Took 4349.
+    * Choice 4350
+      Took 4350.
+    * Choice 4351
+      Took 4351.
+    * Choice 4352
+      Took 4352.
+    * Choice 4353
+      Took 4353.
+    * Choice 4354
+      Took 4354.
+    * Choice 4355
+      Took 4355.
+    * Choice 4356
+      Took 4356.
+    * Choice 4357
+      Took 4357.
+    * Choice 4358
+      Took 4358.
+    * Choice 4359
+      Took 4359.
+    * Choice 4360
+      Took 4360.
+    * Choice 4361
+      Took 4361.
+    * Choice 4362
+      Took 4362.
+    * Choice 4363
+      Took 4363.
+    * Choice 4364
+      Took 4364.
+    * Choice 4365
+      Took 4365.
+    * Choice 4366
+      Took 4366.
+    * Choice 4367
+      Took 4367.
+    * Choice 4368
+      Took 4368.
+    * Choice 4369
+      Took 4369.
+    * Choice 4370
+      Took 4370.
+    * Choice 4371
+      Took 4371.
+    * Choice 4372
+      Took 4372.
+    * Choice 4373
+      Took 4373.
+    * Choice 4374
+      Took 4374.
+    * Choice 4375
+      Took 4375.
+    * Choice 4376
+      Took 4376.
+    * Choice 4377
+      Took 4377.
+    * Choice 4378
+      Took 4378.
+    * Choice 4379
+      Took 4379.
+    * Choice 4380
+      Took 4380.
+    * Choice 4381
+      Took 4381.
+    * Choice 4382
+      Took 4382.
+    * Choice 4383
+      Took 4383.
+    * Choice 4384
+      Took 4384.
+    * Choice 4385
+      Took 4385.
+    * Choice 4386
+      Took 4386.
+    * Choice 4387
+      Took 4387.
+    * Choice 4388
+      Took 4388.
+    * Choice 4389
+      Took 4389.
+    * Choice 4390
+      Took 4390.
+    * Choice 4391
+      Took 4391.
+    * Choice 4392
+      Took 4392.
+    * Choice 4393
+      Took 4393.
+    * Choice 4394
+      Took 4394.
+    * Choice 4395
+      Took 4395.
+    * Choice 4396
+      Took 4396.
+    * Choice 4397
+      Took 4397.
+    * Choice 4398
+      Took 4398.
+    * Choice 4399
+      Took 4399.
+    * Choice 4400
+      Took 4400.
+    * Choice 4401
+      Took 4401.
+    * Choice 4402
+      Took 4402.
+    * Choice 4403
+      Took 4403.
+    * Choice 4404
+      Took 4404.
+    * Choice 4405
+      Took 4405.
+    * Choice 4406
+      Took 4406.
+    * Choice 4407
+      Took 4407.
+    * Choice 4408
+      Took 4408.
+    * Choice 4409
+      Took 4409.
+    * Choice 4410
+      Took 4410.
+    * Choice 4411
+      Took 4411.
+    * Choice 4412
+      Took 4412.
+    * Choice 4413
+      Took 4413.
+    * Choice 4414
+      Took 4414.
+    * Choice 4415
+      Took 4415.
+    * Choice 4416
+      Took 4416.
+    * Choice 4417
+      Took 4417.
+    * Choice 4418
+      Took 4418.
+    * Choice 4419
+      Took 4419.
+    * Choice 4420
+      Took 4420.
+    * Choice 4421
+      Took 4421.
+    * Choice 4422
+      Took 4422.
+    * Choice 4423
+      Took 4423.
+    * Choice 4424
+      Took 4424.
+    * Choice 4425
+      Took 4425.
+    * Choice 4426
+      Took 4426.
+    * Choice 4427
+      Took 4427.
+    * Choice 4428
+      Took 4428.
+    * Choice 4429
+      Took 4429.
+    * Choice 4430
+      Took 4430.
+    * Choice 4431
+      Took 4431.
+    * Choice 4432
+      Took 4432.
+    * Choice 4433
+      Took 4433.
+    * Choice 4434
+      Took 4434.
+    * Choice 4435
+      Took 4435.
+    * Choice 4436
+      Took 4436.
+    * Choice 4437
+      Took 4437.
+    * Choice 4438
+      Took 4438.
+    * Choice 4439
+      Took 4439.
+    * Choice 4440
+      Took 4440.
+    * Choice 4441
+      Took 4441.
+    * Choice 4442
+      Took 4442.
+    * Choice 4443
+      Took 4443.
+    * Choice 4444
+      Took 4444.
+    * Choice 4445
+      Took 4445.
+    * Choice 4446
+      Took 4446.
+    * Choice 4447
+      Took 4447.
+    * Choice 4448
+      Took 4448.
+    * Choice 4449
+      Took 4449.
+    * Choice 4450
+      Took 4450.
+    * Choice 4451
+      Took 4451.
+    * Choice 4452
+      Took 4452.
+    * Choice 4453
+      Took 4453.
+    * Choice 4454
+      Took 4454.
+    * Choice 4455
+      Took 4455.
+    * Choice 4456
+      Took 4456.
+    * Choice 4457
+      Took 4457.
+    * Choice 4458
+      Took 4458.
+    * Choice 4459
+      Took 4459.
+    * Choice 4460
+      Took 4460.
+    * Choice 4461
+      Took 4461.
+    * Choice 4462
+      Took 4462.
+    * Choice 4463
+      Took 4463.
+    * Choice 4464
+      Took 4464.
+    * Choice 4465
+      Took 4465.
+    * Choice 4466
+      Took 4466.
+    * Choice 4467
+      Took 4467.
+    * Choice 4468
+      Took 4468.
+    * Choice 4469
+      Took 4469.
+    * Choice 4470
+      Took 4470.
+    * Choice 4471
+      Took 4471.
+    * Choice 4472
+      Took 4472.
+    * Choice 4473
+      Took 4473.
+    * Choice 4474
+      Took 4474.
+    * Choice 4475
+      Took 4475.
+    * Choice 4476
+      Took 4476.
+    * Choice 4477
+      Took 4477.
+    * Choice 4478
+      Took 4478.
+    * Choice 4479
+      Took 4479.
+    * Choice 4480
+      Took 4480.
+    * Choice 4481
+      Took 4481.
+    * Choice 4482
+      Took 4482.
+    * Choice 4483
+      Took 4483.
+    * Choice 4484
+      Took 4484.
+    * Choice 4485
+      Took 4485.
+    * Choice 4486
+      Took 4486.
+    * Choice 4487
+      Took 4487.
+    * Choice 4488
+      Took 4488.
+    * Choice 4489
+      Took 4489.
+    * Choice 4490
+      Took 4490.
+    * Choice 4491
+      Took 4491.
+    * Choice 4492
+      Took 4492.
+    * Choice 4493
+      Took 4493.
+    * Choice 4494
+      Took 4494.
+    * Choice 4495
+      Took 4495.
+    * Choice 4496
+      Took 4496.
+    * Choice 4497
+      Took 4497.
+    * Choice 4498
+      Took 4498.
+    * Choice 4499
+      Took 4499.
+    * Choice 4500
+      Took 4500.
+    * Choice 4501
+      Took 4501.
+    * Choice 4502
+      Took 4502.
+    * Choice 4503
+      Took 4503.
+    * Choice 4504
+      Took 4504.
+    * Choice 4505
+      Took 4505.
+    * Choice 4506
+      Took 4506.
+    * Choice 4507
+      Took 4507.
+    * Choice 4508
+      Took 4508.
+    * Choice 4509
+      Took 4509.
+    * Choice 4510
+      Took 4510.
+    * Choice 4511
+      Took 4511.
+    * Choice 4512
+      Took 4512.
+    * Choice 4513
+      Took 4513.
+    * Choice 4514
+      Took 4514.
+    * Choice 4515
+      Took 4515.
+    * Choice 4516
+      Took 4516.
+    * Choice 4517
+      Took 4517.
+    * Choice 4518
+      Took 4518.
+    * Choice 4519
+      Took 4519.
+    * Choice 4520
+      Took 4520.
+    * Choice 4521
+      Took 4521.
+    * Choice 4522
+      Took 4522.
+    * Choice 4523
+      Took 4523.
+    * Choice 4524
+      Took 4524.
+    * Choice 4525
+      Took 4525.
+    * Choice 4526
+      Took 4526.
+    * Choice 4527
+      Took 4527.
+    * Choice 4528
+      Took 4528.
+    * Choice 4529
+      Took 4529.
+    * Choice 4530
+      Took 4530.
+    * Choice 4531
+      Took 4531.
+    * Choice 4532
+      Took 4532.
+    * Choice 4533
+      Took 4533.
+    * Choice 4534
+      Took 4534.
+    * Choice 4535
+      Took 4535.
+    * Choice 4536
+      Took 4536.
+    * Choice 4537
+      Took 4537.
+    * Choice 4538
+      Took 4538.
+    * Choice 4539
+      Took 4539.
+    * Choice 4540
+      Took 4540.
+    * Choice 4541
+      Took 4541.
+    * Choice 4542
+      Took 4542.
+    * Choice 4543
+      Took 4543.
+    * Choice 4544
+      Took 4544.
+    * Choice 4545
+      Took 4545.
+    * Choice 4546
+      Took 4546.
+    * Choice 4547
+      Took 4547.
+    * Choice 4548
+      Took 4548.
+    * Choice 4549
+      Took 4549.
+    * Choice 4550
+      Took 4550.
+    * Choice 4551
+      Took 4551.
+    * Choice 4552
+      Took 4552.
+    * Choice 4553
+      Took 4553.
+    * Choice 4554
+      Took 4554.
+    * Choice 4555
+      Took 4555.
+    * Choice 4556
+      Took 4556.
+    * Choice 4557
+      Took 4557.
+    * Choice 4558
+      Took 4558.
+    * Choice 4559
+      Took 4559.
+    * Choice 4560
+      Took 4560.
+    * Choice 4561
+      Took 4561.
+    * Choice 4562
+      Took 4562.
+    * Choice 4563
+      Took 4563.
+    * Choice 4564
+      Took 4564.
+    * Choice 4565
+      Took 4565.
+    * Choice 4566
+      Took 4566.
+    * Choice 4567
+      Took 4567.
+    * Choice 4568
+      Took 4568.
+    * Choice 4569
+      Took 4569.
+    * Choice 4570
+      Took 4570.
+    * Choice 4571
+      Took 4571.
+    * Choice 4572
+      Took 4572.
+    * Choice 4573
+      Took 4573.
+    * Choice 4574
+      Took 4574.
+    * Choice 4575
+      Took 4575.
+    * Choice 4576
+      Took 4576.
+    * Choice 4577
+      Took 4577.
+    * Choice 4578
+      Took 4578.
+    * Choice 4579
+      Took 4579.
+    * Choice 4580
+      Took 4580.
+    * Choice 4581
+      Took 4581.
+    * Choice 4582
+      Took 4582.
+    * Choice 4583
+      Took 4583.
+    * Choice 4584
+      Took 4584.
+    * Choice 4585
+      Took 4585.
+    * Choice 4586
+      Took 4586.
+    * Choice 4587
+      Took 4587.
+    * Choice 4588
+      Took 4588.
+    * Choice 4589
+      Took 4589.
+    * Choice 4590
+      Took 4590.
+    * Choice 4591
+      Took 4591.
+    * Choice 4592
+      Took 4592.
+    * Choice 4593
+      Took 4593.
+    * Choice 4594
+      Took 4594.
+    * Choice 4595
+      Took 4595.
+    * Choice 4596
+      Took 4596.
+    * Choice 4597
+      Took 4597.
+    * Choice 4598
+      Took 4598.
+    * Choice 4599
+      Took 4599.
+    * Choice 4600
+      Took 4600.
+    * Choice 4601
+      Took 4601.
+    * Choice 4602
+      Took 4602.
+    * Choice 4603
+      Took 4603.
+    * Choice 4604
+      Took 4604.
+    * Choice 4605
+      Took 4605.
+    * Choice 4606
+      Took 4606.
+    * Choice 4607
+      Took 4607.
+    * Choice 4608
+      Took 4608.
+    * Choice 4609
+      Took 4609.
+    * Choice 4610
+      Took 4610.
+    * Choice 4611
+      Took 4611.
+    * Choice 4612
+      Took 4612.
+    * Choice 4613
+      Took 4613.
+    * Choice 4614
+      Took 4614.
+    * Choice 4615
+      Took 4615.
+    * Choice 4616
+      Took 4616.
+    * Choice 4617
+      Took 4617.
+    * Choice 4618
+      Took 4618.
+    * Choice 4619
+      Took 4619.
+    * Choice 4620
+      Took 4620.
+    * Choice 4621
+      Took 4621.
+    * Choice 4622
+      Took 4622.
+    * Choice 4623
+      Took 4623.
+    * Choice 4624
+      Took 4624.
+    * Choice 4625
+      Took 4625.
+    * Choice 4626
+      Took 4626.
+    * Choice 4627
+      Took 4627.
+    * Choice 4628
+      Took 4628.
+    * Choice 4629
+      Took 4629.
+    * Choice 4630
+      Took 4630.
+    * Choice 4631
+      Took 4631.
+    * Choice 4632
+      Took 4632.
+    * Choice 4633
+      Took 4633.
+    * Choice 4634
+      Took 4634.
+    * Choice 4635
+      Took 4635.
+    * Choice 4636
+      Took 4636.
+    * Choice 4637
+      Took 4637.
+    * Choice 4638
+      Took 4638.
+    * Choice 4639
+      Took 4639.
+    * Choice 4640
+      Took 4640.
+    * Choice 4641
+      Took 4641.
+    * Choice 4642
+      Took 4642.
+    * Choice 4643
+      Took 4643.
+    * Choice 4644
+      Took 4644.
+    * Choice 4645
+      Took 4645.
+    * Choice 4646
+      Took 4646.
+    * Choice 4647
+      Took 4647.
+    * Choice 4648
+      Took 4648.
+    * Choice 4649
+      Took 4649.
+    * Choice 4650
+      Took 4650.
+    * Choice 4651
+      Took 4651.
+    * Choice 4652
+      Took 4652.
+    * Choice 4653
+      Took 4653.
+    * Choice 4654
+      Took 4654.
+    * Choice 4655
+      Took 4655.
+    * Choice 4656
+      Took 4656.
+    * Choice 4657
+      Took 4657.
+    * Choice 4658
+      Took 4658.
+    * Choice 4659
+      Took 4659.
+    * Choice 4660
+      Took 4660.
+    * Choice 4661
+      Took 4661.
+    * Choice 4662
+      Took 4662.
+    * Choice 4663
+      Took 4663.
+    * Choice 4664
+      Took 4664.
+    * Choice 4665
+      Took 4665.
+    * Choice 4666
+      Took 4666.
+    * Choice 4667
+      Took 4667.
+    * Choice 4668
+      Took 4668.
+    * Choice 4669
+      Took 4669.
+    * Choice 4670
+      Took 4670.
+    * Choice 4671
+      Took 4671.
+    * Choice 4672
+      Took 4672.
+    * Choice 4673
+      Took 4673.
+    * Choice 4674
+      Took 4674.
+    * Choice 4675
+      Took 4675.
+    * Choice 4676
+      Took 4676.
+    * Choice 4677
+      Took 4677.
+    * Choice 4678
+      Took 4678.
+    * Choice 4679
+      Took 4679.
+    * Choice 4680
+      Took 4680.
+    * Choice 4681
+      Took 4681.
+    * Choice 4682
+      Took 4682.
+    * Choice 4683
+      Took 4683.
+    * Choice 4684
+      Took 4684.
+    * Choice 4685
+      Took 4685.
+    * Choice 4686
+      Took 4686.
+    * Choice 4687
+      Took 4687.
+    * Choice 4688
+      Took 4688.
+    * Choice 4689
+      Took 4689.
+    * Choice 4690
+      Took 4690.
+    * Choice 4691
+      Took 4691.
+    * Choice 4692
+      Took 4692.
+    * Choice 4693
+      Took 4693.
+    * Choice 4694
+      Took 4694.
+    * Choice 4695
+      Took 4695.
+    * Choice 4696
+      Took 4696.
+    * Choice 4697
+      Took 4697.
+    * Choice 4698
+      Took 4698.
+    * Choice 4699
+      Took 4699.
+    * Choice 4700
+      Took 4700.
+    * Choice 4701
+      Took 4701.
+    * Choice 4702
+      Took 4702.
+    * Choice 4703
+      Took 4703.
+    * Choice 4704
+      Took 4704.
+    * Choice 4705
+      Took 4705.
+    * Choice 4706
+      Took 4706.
+    * Choice 4707
+      Took 4707.
+    * Choice 4708
+      Took 4708.
+    * Choice 4709
+      Took 4709.
+    * Choice 4710
+      Took 4710.
+    * Choice 4711
+      Took 4711.
+    * Choice 4712
+      Took 4712.
+    * Choice 4713
+      Took 4713.
+    * Choice 4714
+      Took 4714.
+    * Choice 4715
+      Took 4715.
+    * Choice 4716
+      Took 4716.
+    * Choice 4717
+      Took 4717.
+    * Choice 4718
+      Took 4718.
+    * Choice 4719
+      Took 4719.
+    * Choice 4720
+      Took 4720.
+    * Choice 4721
+      Took 4721.
+    * Choice 4722
+      Took 4722.
+    * Choice 4723
+      Took 4723.
+    * Choice 4724
+      Took 4724.
+    * Choice 4725
+      Took 4725.
+    * Choice 4726
+      Took 4726.
+    * Choice 4727
+      Took 4727.
+    * Choice 4728
+      Took 4728.
+    * Choice 4729
+      Took 4729.
+    * Choice 4730
+      Took 4730.
+    * Choice 4731
+      Took 4731.
+    * Choice 4732
+      Took 4732.
+    * Choice 4733
+      Took 4733.
+    * Choice 4734
+      Took 4734.
+    * Choice 4735
+      Took 4735.
+    * Choice 4736
+      Took 4736.
+    * Choice 4737
+      Took 4737.
+    * Choice 4738
+      Took 4738.
+    * Choice 4739
+      Took 4739.
+    * Choice 4740
+      Took 4740.
+    * Choice 4741
+      Took 4741.
+    * Choice 4742
+      Took 4742.
+    * Choice 4743
+      Took 4743.
+    * Choice 4744
+      Took 4744.
+    * Choice 4745
+      Took 4745.
+    * Choice 4746
+      Took 4746.
+    * Choice 4747
+      Took 4747.
+    * Choice 4748
+      Took 4748.
+    * Choice 4749
+      Took 4749.
+    * Choice 4750
+      Took 4750.
+    * Choice 4751
+      Took 4751.
+    * Choice 4752
+      Took 4752.
+    * Choice 4753
+      Took 4753.
+    * Choice 4754
+      Took 4754.
+    * Choice 4755
+      Took 4755.
+    * Choice 4756
+      Took 4756.
+    * Choice 4757
+      Took 4757.
+    * Choice 4758
+      Took 4758.
+    * Choice 4759
+      Took 4759.
+    * Choice 4760
+      Took 4760.
+    * Choice 4761
+      Took 4761.
+    * Choice 4762
+      Took 4762.
+    * Choice 4763
+      Took 4763.
+    * Choice 4764
+      Took 4764.
+    * Choice 4765
+      Took 4765.
+    * Choice 4766
+      Took 4766.
+    * Choice 4767
+      Took 4767.
+    * Choice 4768
+      Took 4768.
+    * Choice 4769
+      Took 4769.
+    * Choice 4770
+      Took 4770.
+    * Choice 4771
+      Took 4771.
+    * Choice 4772
+      Took 4772.
+    * Choice 4773
+      Took 4773.
+    * Choice 4774
+      Took 4774.
+    * Choice 4775
+      Took 4775.
+    * Choice 4776
+      Took 4776.
+    * Choice 4777
+      Took 4777.
+    * Choice 4778
+      Took 4778.
+    * Choice 4779
+      Took 4779.
+    * Choice 4780
+      Took 4780.
+    * Choice 4781
+      Took 4781.
+    * Choice 4782
+      Took 4782.
+    * Choice 4783
+      Took 4783.
+    * Choice 4784
+      Took 4784.
+    * Choice 4785
+      Took 4785.
+    * Choice 4786
+      Took 4786.
+    * Choice 4787
+      Took 4787.
+    * Choice 4788
+      Took 4788.
+    * Choice 4789
+      Took 4789.
+    * Choice 4790
+      Took 4790.
+    * Choice 4791
+      Took 4791.
+    * Choice 4792
+      Took 4792.
+    * Choice 4793
+      Took 4793.
+    * Choice 4794
+      Took 4794.
+    * Choice 4795
+      Took 4795.
+    * Choice 4796
+      Took 4796.
+    * Choice 4797
+      Took 4797.
+    * Choice 4798
+      Took 4798.
+    * Choice 4799
+      Took 4799.
+    * Choice 4800
+      Took 4800.
+    * Choice 4801
+      Took 4801.
+    * Choice 4802
+      Took 4802.
+    * Choice 4803
+      Took 4803.
+    * Choice 4804
+      Took 4804.
+    * Choice 4805
+      Took 4805.
+    * Choice 4806
+      Took 4806.
+    * Choice 4807
+      Took 4807.
+    * Choice 4808
+      Took 4808.
+    * Choice 4809
+      Took 4809.
+    * Choice 4810
+      Took 4810.
+    * Choice 4811
+      Took 4811.
+    * Choice 4812
+      Took 4812.
+    * Choice 4813
+      Took 4813.
+    * Choice 4814
+      Took 4814.
+    * Choice 4815
+      Took 4815.
+    * Choice 4816
+      Took 4816.
+    * Choice 4817
+      Took 4817.
+    * Choice 4818
+      Took 4818.
+    * Choice 4819
+      Took 4819.
+    * Choice 4820
+      Took 4820.
+    * Choice 4821
+      Took 4821.
+    * Choice 4822
+      Took 4822.
+    * Choice 4823
+      Took 4823.
+    * Choice 4824
+      Took 4824.
+    * Choice 4825
+      Took 4825.
+    * Choice 4826
+      Took 4826.
+    * Choice 4827
+      Took 4827.
+    * Choice 4828
+      Took 4828.
+    * Choice 4829
+      Took 4829.
+    * Choice 4830
+      Took 4830.
+    * Choice 4831
+      Took 4831.
+    * Choice 4832
+      Took 4832.
+    * Choice 4833
+      Took 4833.
+    * Choice 4834
+      Took 4834.
+    * Choice 4835
+      Took 4835.
+    * Choice 4836
+      Took 4836.
+    * Choice 4837
+      Took 4837.
+    * Choice 4838
+      Took 4838.
+    * Choice 4839
+      Took 4839.
+    * Choice 4840
+      Took 4840.
+    * Choice 4841
+      Took 4841.
+    * Choice 4842
+      Took 4842.
+    * Choice 4843
+      Took 4843.
+    * Choice 4844
+      Took 4844.
+    * Choice 4845
+      Took 4845.
+    * Choice 4846
+      Took 4846.
+    * Choice 4847
+      Took 4847.
+    * Choice 4848
+      Took 4848.
+    * Choice 4849
+      Took 4849.
+    * Choice 4850
+      Took 4850.
+    * Choice 4851
+      Took 4851.
+    * Choice 4852
+      Took 4852.
+    * Choice 4853
+      Took 4853.
+    * Choice 4854
+      Took 4854.
+    * Choice 4855
+      Took 4855.
+    * Choice 4856
+      Took 4856.
+    * Choice 4857
+      Took 4857.
+    * Choice 4858
+      Took 4858.
+    * Choice 4859
+      Took 4859.
+    * Choice 4860
+      Took 4860.
+    * Choice 4861
+      Took 4861.
+    * Choice 4862
+      Took 4862.
+    * Choice 4863
+      Took 4863.
+    * Choice 4864
+      Took 4864.
+    * Choice 4865
+      Took 4865.
+    * Choice 4866
+      Took 4866.
+    * Choice 4867
+      Took 4867.
+    * Choice 4868
+      Took 4868.
+    * Choice 4869
+      Took 4869.
+    * Choice 4870
+      Took 4870.
+    * Choice 4871
+      Took 4871.
+    * Choice 4872
+      Took 4872.
+    * Choice 4873
+      Took 4873.
+    * Choice 4874
+      Took 4874.
+    * Choice 4875
+      Took 4875.
+    * Choice 4876
+      Took 4876.
+    * Choice 4877
+      Took 4877.
+    * Choice 4878
+      Took 4878.
+    * Choice 4879
+      Took 4879.
+    * Choice 4880
+      Took 4880.
+    * Choice 4881
+      Took 4881.
+    * Choice 4882
+      Took 4882.
+    * Choice 4883
+      Took 4883.
+    * Choice 4884
+      Took 4884.
+    * Choice 4885
+      Took 4885.
+    * Choice 4886
+      Took 4886.
+    * Choice 4887
+      Took 4887.
+    * Choice 4888
+      Took 4888.
+    * Choice 4889
+      Took 4889.
+    * Choice 4890
+      Took 4890.
+    * Choice 4891
+      Took 4891.
+    * Choice 4892
+      Took 4892.
+    * Choice 4893
+      Took 4893.
+    * Choice 4894
+      Took 4894.
+    * Choice 4895
+      Took 4895.
+    * Choice 4896
+      Took 4896.
+    * Choice 4897
+      Took 4897.
+    * Choice 4898
+      Took 4898.
+    * Choice 4899
+      Took 4899.
+    * Choice 4900
+      Took 4900.
+    * Choice 4901
+      Took 4901.
+    * Choice 4902
+      Took 4902.
+    * Choice 4903
+      Took 4903.
+    * Choice 4904
+      Took 4904.
+    * Choice 4905
+      Took 4905.
+    * Choice 4906
+      Took 4906.
+    * Choice 4907
+      Took 4907.
+    * Choice 4908
+      Took 4908.
+    * Choice 4909
+      Took 4909.
+    * Choice 4910
+      Took 4910.
+    * Choice 4911
+      Took 4911.
+    * Choice 4912
+      Took 4912.
+    * Choice 4913
+      Took 4913.
+    * Choice 4914
+      Took 4914.
+    * Choice 4915
+      Took 4915.
+    * Choice 4916
+      Took 4916.
+    * Choice 4917
+      Took 4917.
+    * Choice 4918
+      Took 4918.
+    * Choice 4919
+      Took 4919.
+    * Choice 4920
+      Took 4920.
+    * Choice 4921
+      Took 4921.
+    * Choice 4922
+      Took 4922.
+    * Choice 4923
+      Took 4923.
+    * Choice 4924
+      Took 4924.
+    * Choice 4925
+      Took 4925.
+    * Choice 4926
+      Took 4926.
+    * Choice 4927
+      Took 4927.
+    * Choice 4928
+      Took 4928.
+    * Choice 4929
+      Took 4929.
+    * Choice 4930
+      Took 4930.
+    * Choice 4931
+      Took 4931.
+    * Choice 4932
+      Took 4932.
+    * Choice 4933
+      Took 4933.
+    * Choice 4934
+      Took 4934.
+    * Choice 4935
+      Took 4935.
+    * Choice 4936
+      Took 4936.
+    * Choice 4937
+      Took 4937.
+    * Choice 4938
+      Took 4938.
+    * Choice 4939
+      Took 4939.
+    * Choice 4940
+      Took 4940.
+    * Choice 4941
+      Took 4941.
+    * Choice 4942
+      Took 4942.
+    * Choice 4943
+      Took 4943.
+    * Choice 4944
+      Took 4944.
+    * Choice 4945
+      Took 4945.
+    * Choice 4946
+      Took 4946.
+    * Choice 4947
+      Took 4947.
+    * Choice 4948
+      Took 4948.
+    * Choice 4949
+      Took 4949.
+    * Choice 4950
+      Took 4950.
+    * Choice 4951
+      Took 4951.
+    * Choice 4952
+      Took 4952.
+    * Choice 4953
+      Took 4953.
+    * Choice 4954
+      Took 4954.
+    * Choice 4955
+      Took 4955.
+    * Choice 4956
+      Took 4956.
+    * Choice 4957
+      Took 4957.
+    * Choice 4958
+      Took 4958.
+    * Choice 4959
+      Took 4959.
+    * Choice 4960
+      Took 4960.
+    * Choice 4961
+      Took 4961.
+    * Choice 4962
+      Took 4962.
+    * Choice 4963
+      Took 4963.
+    * Choice 4964
+      Took 4964.
+    * Choice 4965
+      Took 4965.
+    * Choice 4966
+      Took 4966.
+    * Choice 4967
+      Took 4967.
+    * Choice 4968
+      Took 4968.
+    * Choice 4969
+      Took 4969.
+    * Choice 4970
+      Took 4970.
+    * Choice 4971
+      Took 4971.
+    * Choice 4972
+      Took 4972.
+    * Choice 4973
+      Took 4973.
+    * Choice 4974
+      Took 4974.
+    * Choice 4975
+      Took 4975.
+    * Choice 4976
+      Took 4976.
+    * Choice 4977
+      Took 4977.
+    * Choice 4978
+      Took 4978.
+    * Choice 4979
+      Took 4979.
+    * Choice 4980
+      Took 4980.
+    * Choice 4981
+      Took 4981.
+    * Choice 4982
+      Took 4982.
+    * Choice 4983
+      Took 4983.
+    * Choice 4984
+      Took 4984.
+    * Choice 4985
+      Took 4985.
+    * Choice 4986
+      Took 4986.
+    * Choice 4987
+      Took 4987.
+    * Choice 4988
+      Took 4988.
+    * Choice 4989
+      Took 4989.
+    * Choice 4990
+      Took 4990.
+    * Choice 4991
+      Took 4991.
+    * Choice 4992
+      Took 4992.
+    * Choice 4993
+      Took 4993.
+    * Choice 4994
+      Took 4994.
+    * Choice 4995
+      Took 4995.
+    * Choice 4996
+      Took 4996.
+    * Choice 4997
+      Took 4997.
+    * Choice 4998
+      Took 4998.
+    * Choice 4999
+      Took 4999.
+  end
+  After.
+end

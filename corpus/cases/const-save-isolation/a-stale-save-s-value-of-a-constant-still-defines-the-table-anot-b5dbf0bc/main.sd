@@ -1,0 +1,7 @@
+store K = nil
+store alias = nil
+scene start
+  & K = { n = 1 }
+  & alias = K
+  {alias.n}
+end

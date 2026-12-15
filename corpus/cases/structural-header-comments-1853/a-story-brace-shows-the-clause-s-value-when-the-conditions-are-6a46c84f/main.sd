@@ -1,0 +1,5 @@
+store x = false
+store y = false
+scene start
+  The value is {if x then "big" elseif y then "medium" else "small"}.
+end

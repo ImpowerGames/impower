@@ -1,4 +1,6 @@
-export const MORPH_BLENDS = ["morph", "fade", "cut", "scale"] as const;
+import { MORPH_DEFAULT_FRAME_RATE, type MorphReplay } from "../../morph/types";
+
+export const MORPH_BLENDS =["morph", "fade", "cut", "scale"] as const;
 export const MORPH_FALLBACKS = ["fade", "cut", "scale"] as const;
 export const MORPH_METHODS = ["match", "bend", "trace"] as const;
 export const MORPH_DIRECTIONS = [
@@ -34,9 +36,31 @@ export const MORPH_ROOT_FIELDS = [
   "layers",
   "keyframes",
   "timing",
+  "replay",
   "clips",
   "paints",
+  "when",
+  "unless",
+  "rest",
+  "default",
 ] as const;
+
+export const MORPH_OWN_FIELDS: ReadonlySet<string> = new Set(["default"]);
+
+export function withoutMorphOwnFields<T>(struct: T): T {
+  if (!struct || typeof struct !== "object" || Array.isArray(struct)) return struct;
+  if (![...MORPH_OWN_FIELDS].some((field) => Object.hasOwn(struct, field))) return struct;
+  const result = { ...struct } as Record<string, unknown>;
+  for (const field of MORPH_OWN_FIELDS) delete result[field];
+  return result as T;
+}
+
+export const MORPH_DEFAULT_VALUES = ["true", "false"] as const;
+
+export const MORPH_CLAUSE_DOC =
+  "Picks the speech morph this directive plays, such as `morph talk_gritted`, among the speech morphs that play on its images and drive the same group; `morph none` plays no speech morph, so the directive's and the art's choices show in those groups. Without the clause, the one marked `default = true` plays, or the only one that plays there. The pick applies to every image in the directive the morph plays on, and lasts until the next directive shows an image on that layer.";
+
+export const MORPH_CONDITION_FIELDS = ["when", "unless"] as const;
 
 export const MORPH_POLICY_FIELDS = ["blend", "method", "fallback", "depth", "spread"] as const;
 
@@ -71,15 +95,131 @@ export function parseMorphSpan(value: unknown): number | undefined {
   return percent <= 100 ? percent / 100 : undefined;
 }
 
+export const MORPH_TRIGGERS = ["appear", "speech", "change"] as const;
+
+export const MORPH_SPEECH_EXCLUDED_TIMING = {
+  delay: "speech decides when its plays start",
+  iterations: "speech decides how many plays there are",
+} as const;
+
+export const MORPH_CHANGE_EXCLUDED_TIMING = {
+  iterations: "it plays once each time the options change",
+  direction: "it always plays from the old drawing to the new one",
+  iteration_delay_min: "it plays once each time the options change",
+  iteration_delay_max: "it plays once each time the options change",
+} as const;
+
+export const MORPH_CHANGE_KEYFRAME_POSITIONS = "A change morph's keyframes hold only `from` and `to`.";
+
+export const MORPH_CHANGE_KEYFRAME_MOVEMENT = "A change morph's keyframes name states, not movement.";
+
+export const MORPH_CHANGE_KEYFRAME_OFFSET_GROUP =
+  "A keyframe cannot pose a group named `offset`: in a keyframe `offset` is its position, so this pose is lost. Rename the group in the artwork.";
+
+export const changeKeyframeItemProblem = (written: string) => {
+  const qualified = /^([\w-]+)\.([\w-]+)$/.exec(written);
+  return qualified
+    ? `\`${written}\` is not a pose. Write \`${qualified[1]} { state = ${qualified[2]} }\`.`
+    : `${written ? `\`${written}\`` : "This entry"} is not a pose. Write a group with its state, such as \`eyes { state = closed }\`.`;
+};
+
+export const changeKeyframeEntryProblem = (key: string) =>
+  `\`${key}\` is not a keyframe. Write each keyframe as a position holding its pose, such as \`from { eyes { state = closed } }\`.`;
+
+export const changeKeyframeOffsetProblem = (position: string) =>
+  `A keyframe written as \`${position}\` takes its offset from that position. Remove \`offset\`.`;
+
+export type MorphChangeEnd = "from" | "to";
+
+const isPlainRecord = (value: unknown): value is Record<string, unknown> =>
+  value != null && typeof value === "object" && !Array.isArray(value);
+
+export const isChangeMorph = (morph: unknown): boolean =>
+  isPlainRecord(morph) && isPlainRecord(morph["timing"]) && morph["timing"]["trigger"] === "change";
+
+export function changeKeyframeEnd(keyframe: Record<string, unknown>, position: string | undefined, byOffset: boolean): MorphChangeEnd | undefined {
+  if (position === "from" || position === "to") return position;
+  if (!byOffset) return undefined;
+  return keyframe["offset"] === 0 ? "from" : keyframe["offset"] === 1 ? "to" : undefined;
+}
+
+export function changeKeyframeStates(keyframe: Record<string, unknown> | undefined): Map<string, string> {
+  const states = new Map<string, string>();
+  for (const [group, container] of Object.entries(keyframe ?? {})) {
+    if (!isPlainRecord(container) || typeof container["state"] !== "string" || container["state"] === "") continue;
+    states.set(group, container["state"]);
+  }
+  return states;
+}
+
+export function morphChangePoses(morph: Record<string, unknown>): Partial<Record<MorphChangeEnd, Record<string, string>>> {
+  const poses: Partial<Record<MorphChangeEnd, Record<string, string>>> = {};
+  const keyframes = morph["keyframes"];
+  for (const keyframe of Array.isArray(keyframes) ? keyframes : []) {
+    if (!isPlainRecord(keyframe)) continue;
+    const end = changeKeyframeEnd(keyframe, undefined, true);
+    const states = changeKeyframeStates(keyframe);
+    if (end && states.size > 0) poses[end] = Object.fromEntries(states);
+  }
+  return poses;
+}
+
+export const MORPH_CHANGE_UNUSED_REPLAY =
+  "`replay` does not apply to a change morph: it plays once, from the old drawing to the new one. Remove it, or use `trigger = appear`.";
+
+export const MORPH_SYNCS = ["none", "beep"] as const;
+
+export const MORPH_BEEP_EXCLUDED_TIMING = {
+  iteration_delay_min: "its character's beeps decide when its plays start",
+  iteration_delay_max: "its character's beeps decide when its plays start",
+} as const;
+
 export const MORPH_TIMING_FIELDS = [
+  "trigger",
+  "sync",
   "duration",
   "delay",
   "easing",
+  "frame_rate",
   "iterations",
   "direction",
   "iteration_delay_min",
   "iteration_delay_max",
 ] as const;
+
+export const MORPH_REPLAY_FIELDS = ["from", "to", "chance", "count", "delay_min", "delay_max"] as const;
+
+export const MORPH_REPLAY_COUNT_MAX = 1000;
+
+export const isMorphReplayCount = (value: unknown): value is number =>
+  typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= MORPH_REPLAY_COUNT_MAX;
+
+export function readMorphReplay(value: unknown): MorphReplay[] | undefined {
+  if (Array.isArray(value)) {
+    const ranges = value.map(readMorphReplayRange).filter((range) => range !== undefined);
+    return ranges.length ? ranges : undefined;
+  }
+  const range = readMorphReplayRange(value);
+  return range && [range];
+}
+
+export function readMorphReplayRange(value: unknown): MorphReplay | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
+  const block = value as Record<string, unknown>;
+  const span = (field: string, fallback: number) => (block[field] === undefined ? fallback : parseMorphSpan(block[field]));
+  const from = span("from", 0);
+  const to = span("to", 1);
+  const chance = block["chance"] === undefined ? undefined : parseMorphSpan(block["chance"]);
+  const count = block["count"] ?? 1;
+  if (from === undefined || to === undefined || chance === undefined || !(from < to)) return undefined;
+  if (!isMorphReplayCount(count)) return undefined;
+  const min = block["delay_min"];
+  const max = block["delay_max"];
+  const seconds = (s: unknown): s is number => typeof s === "number" && Number.isFinite(s) && s >= 0;
+  if (min === undefined && max === undefined) return { from, to, chance, count };
+  if (!seconds(min) || !seconds(max) || max < min) return undefined;
+  return { from, to, chance, count, delay_min: min, delay_max: max };
+}
 
 export const MORPH_LAYER_PROPERTIES = [
   "translate",
@@ -101,6 +241,10 @@ export const MORPH_CLIP_FIELDS = [...MORPH_CLIP_LIST_FIELDS, "spread"] as const;
 
 export const MORPH_CLIP_SPREAD_DEFAULT = 1;
 
+export const MORPH_MIN_DURATION = 0.001;
+
+export const MORPH_DURATION_MINIMUM_PROBLEM = `\`duration\` must be at least ${MORPH_MIN_DURATION} (one millisecond).`;
+
 export const MORPH_SPREAD_PROBLEM = "`spread` is a length in `px` or `0`, such as `spread = 1px` or `spread = -0.5px`.";
 
 export function parseMorphSpread(value: unknown): number | undefined {
@@ -115,16 +259,26 @@ export const MORPH_PAINT_FIELDS = ["targets", "state", "when", "fill", "stroke",
 
 export const MORPH_PAINT_SPAN_DEFAULT = 1;
 
-export const MORPH_LITERAL_KEYS: ReadonlySet<string> = new Set(["state", "depth", "when", "fill", "stroke", "partner"]);
+export const MORPH_LITERAL_KEYS: ReadonlySet<string> = new Set(["state", "depth", "when", "unless", "rest", "fill", "stroke", "partner"]);
 export const MORPH_LITERAL_LIST_KEYS: ReadonlySet<string> = new Set([
   ...MORPH_CLIP_LIST_FIELDS,
   ...MORPH_LAYER_FIELDS,
+  ...MORPH_CONDITION_FIELDS,
 ]);
 
+export function parseMorphConditions(value: unknown): { group: string; state: string }[] | undefined {
+  const list = typeof value === "string" ? [value] : Array.isArray(value) ? value : undefined;
+  if (!list || list.length === 0) return undefined;
+  const states = list.map(parseMorphQualifiedState);
+  return states.every((state) => state !== undefined) ? (states as { group: string; state: string }[]) : undefined;
+}
+
 export const MORPH_TIMING_DEFAULTS = {
+  trigger: "appear",
   duration: 0.25,
   delay: 0,
   easing: "ease-out",
+  frame_rate: MORPH_DEFAULT_FRAME_RATE,
   iterations: 1,
   direction: "normal",
 } as const;
@@ -132,7 +286,7 @@ export const MORPH_TIMING_DEFAULTS = {
 export const MORPH_FIELD_DOCS: Record<string, string> = {
   blend: "How shapes change between poses: `morph` (default), `fade`, `cut` or `scale`.",
   method:
-    "How matched shapes morph: `match` (same nodes in the same order), `bend` (a thin shape with two pointed ends bends while its ends keep their shape) or `trace` (any closed shape). Required wherever `blend = morph` applies.",
+    "How matched shapes morph: `match` (same nodes in the same order, carried past its end shape when the `easing` goes above 1 or below 0), `bend` (a thin shape with two pointed ends bends while its ends keep their shape) or `trace` (any closed shape). Required wherever `blend = morph` applies.",
   fallback:
     "What happens to a shape with no usable morph pair: `fade` (default), `cut` or `scale`.",
   depth:
@@ -143,20 +297,35 @@ export const MORPH_FIELD_DOCS: Record<string, string> = {
   partner:
     "The labels whose drawing this label's drawings take in a pose that draws none of them: one label, such as `eyelash-left`, or a list in priority order, such as `{ eyeball-shadow-left; eyelash-left }`. The first listed label the pose draws decides, and the label's own name in the list pairs by name at that rank. The drawing moves into the shape of that label's drawing nearest it, keeping its own paint and its place in paint order, and stays in that shape while the pose holds.",
   keyframes:
-    "The poses, as `{ … }` entries with an `offset` or as positions (`from { … }`, `50% { … }`, `to { … }`). Each pose holds containers such as `eyes { … }` with a `state` and layer properties. Every group the morph drives needs its `state` in the first pose, the state an image has to rest in for the morph to play. As in CSS keyframes, a pose that leaves a group or property out moves between the nearest poses that set it; a last pose that leaves a group out uses the image's resting state, and a first or last pose that leaves a layer property out uses its resting value (no movement, opacity 1).",
+    "The poses, as `{ … }` entries with an `offset` or as positions (`from { … }`, `50% { … }`, `to { … }`). Each pose holds containers such as `eyes { … }` with a `state` and layer properties. Every group the morph drives needs its `state` in the first pose. As in CSS keyframes, a pose that leaves a group or property out moves between the nearest poses that set it; a last pose that leaves a group out holds the morph's rest there, and a first or last pose that leaves a layer property out uses its resting value (no movement, opacity 1). Each group rests in the state `rest` gives it, or else in the state of the last pose that names it. A change morph's keyframes instead name the change it plays on: a `from` pose, a `to` pose or both, each giving groups a `state` and nothing else, with no group needing a state in both.",
   timing: "When and how often the morph plays.",
+  replay:
+    "A chance for each play to go back over part of its keyframes before it finishes: `replay { from = 0%; to = 66.667%; chance = 50% }`. Each time the play reaches `to` with a replay still to make, it holds the pose at `to` for a pause drawn between `delay_min` and `delay_max`, then continues from `from`. A replay lengthens its play by the time between `from` and `to` plus its pause; `duration` stays the time of one straight pass. To repeat more than one stretch, write each range inside the block as a `{ … }` entry on its own line, such as `{ from = 40%; to = 80%; chance = 25% }`, each with its own fields and its own rolls.",
+  "replay.from": "The keyframe position a replay resumes from: a percentage from `0%` to `100%`, or a number from 0 to 1, below `to`. Default `0%`.",
+  "replay.to":
+    "The keyframe position a play turns back at: a percentage from `0%` to `100%`, or a number from 0 to 1, above `from`. Default `100%`, the end of the play.",
+  "replay.chance":
+    "How likely each replay is: a percentage from `0%` to `100%`, or a number from 0 to 1. When a play starts it rolls `chance` up to `count` times and stops at the first roll that fails. `0%` never replays. Required.",
+  "replay.count": `The most replays this range makes in one play: a whole number from 1 to ${MORPH_REPLAY_COUNT_MAX}. Default 1. In a block of several \`{ … }\` entries each entry has its own \`count\`, so a play makes at most their total.`,
+  "replay.delay_min": "Shortest pause, in seconds, before a replay starts, holding the pose at `to`. Needs `delay_max`. Without both, a replay starts at once.",
+  "replay.delay_max": "Longest pause, in seconds, before a replay starts. Each pause is drawn uniformly between the two bounds. Needs `delay_min`.",
   clips:
     "Apertures cut from the facing edges of `between` layers and applied to the `targets` layers.",
-  duration: "Seconds one play lasts. Default 0.25.",
-  delay: "Seconds before the first play. Default 0.",
+  trigger:
+    "What starts the morph: `appear` (default) plays it on its own schedule from the moment its portrait appears; `speech` marks it as a speech morph, which never plays on its own schedule: in the preview, in play and in its still it shows its rest; `change` plays it once when the options chosen for a portrait already on screen change, from the drawing on screen to the drawing the new options choose. A speech morph takes no `delay` or `iterations`. A change morph's keyframes, when it has them, name the change it plays on with a `from` pose, a `to` pose or both, and for each changed group the most specific change morph plays. A change morph takes no `iterations`, `direction`, `iteration_delay_min`, `iteration_delay_max` or `replay`.",
+  sync:
+    "When a speech morph's plays start: `none` (default) plays it again and again while its character speaks; `beep` starts a play on each of its character's voice beeps that finds no play in progress, so a beep that arrives during a play is skipped. A line spoken by a clip on the `voice` channel has no beeps, and its plays follow one another. Only a `trigger = speech` morph takes it. A morph with `sync = beep` takes no `iteration_delay_min` or `iteration_delay_max`.",
+  duration: `Seconds one play lasts, at least ${MORPH_MIN_DURATION} (one millisecond). Default 0.25.`,
+  delay: "Seconds before the first play. Default 0. Not allowed with `trigger = speech`.",
   easing:
-    "The timing curve over a whole play: a CSS name (`ease-out` by default), `cubic-bezier(…)`, `steps(…)` or `linear(…)`.",
-  iterations: "How many plays: a whole number, or `infinite`. `0` disables playback. Default 1.",
+    "The timing curve over a whole play: a CSS name (`ease-out` by default), `cubic-bezier(…)`, `steps(…)` or `linear(…)`. A `cubic-bezier(…)` or `linear(…)` that goes above 1 or below 0 carries `match` shapes past their end shapes and back; every other shape, fade, colour, opening and moved layer holds its end meanwhile.",
+  frame_rate: `Frames a second this morph's poses are drawn at before its line shows: a number greater than 0. Default ${MORPH_DEFAULT_FRAME_RATE}. A morph whose \`easing\` is \`steps(…)\` draws one pose a step instead.`,
+  iterations: "How many plays: a whole number, or `infinite`. `0` disables playback. Default 1. Not allowed with `trigger = speech`.",
   direction: "`normal` (default), `reverse`, `alternate` or `alternate-reverse`.",
   iteration_delay_min:
-    "Shortest quiet time, in seconds, between the end of one play and the start of the next. Needs `iteration_delay_max`.",
+    "Shortest quiet time, in seconds, between the end of one play and the start of the next. Needs `iteration_delay_max`. Not allowed with `sync = beep`.",
   iteration_delay_max:
-    "Longest quiet time, in seconds, between plays. Each gap is drawn uniformly between the two bounds.",
+    "Longest quiet time, in seconds, between plays. Each gap is drawn uniformly between the two bounds. Not allowed with `sync = beep`.",
   offset: "Where this pose sits on the play, from 0 to 1.",
   state: "The attribute state this group shows at this pose, such as `closed` or `eyes.closed`.",
   translate: "Moves the layer by `x y`: lengths in `px`, the artwork's own units, or percentages of the layer's own box, such as `0 8px`. Default `0`.",
@@ -174,7 +343,12 @@ export const MORPH_FIELD_DOCS: Record<string, string> = {
   "paints.targets": "The layer labels whose drawings this entry paints, such as `eyelash-left`.",
   "paints.state":
     "The pose the colour belongs to, written with its group, such as `eyes.closed`: a state the keyframes name, other than the one the morph starts from. The colour shows while the pose is held and moves in over the neighbouring segments.",
-  when: "Applies the entry only in variants that draw a layer needing this state, written with its group, such as `mask.on`: a state of a group the morph does not drive. Without it the entry applies wherever the morph plays.",
+  "paints.when": "Applies the entry only in variants that draw a layer needing this state, written with its group, such as `mask.on`: a state of a group the morph does not drive. Without it the entry applies wherever the morph plays.",
+  when: "Plays the morph only on a look where every listed state is active, each written with its group: one state, such as `when = mouth.teeth`, or a block of several, such as `when { mouth.teeth; eyes.open }`. A state is active when the directive or a named look chooses it, or failing that the art's `default` does, in any visible folder that draws the group. A look it keeps out is not reported. A child morph's own `when` replaces its parent's.",
+  unless: "Keeps the morph off a look where any listed state is active, each written with its group: one state, such as `unless = eyes.closed`, or a block of several, such as `unless { eyes.closed; mask.on }`. A state is active when the directive or a named look chooses it, or failing that the art's `default` does, in any visible folder that draws the group. A look it keeps out is not reported. A child morph's own `unless` replaces its parent's.",
+  default:
+    "`true` marks the speech morph that plays where several speech morphs play on a look and drive the same group and the directive picks none with a `morph` clause; `false` (default) leaves it unmarked. A speech morph that is the only one playing there needs no mark. Only a `trigger = speech` morph takes it, and a child morph does not inherit it through `as`.",
+  rest: "The pose the morph holds its groups in wherever it plays and is not moving them: a block of group containers with a `state` each, written like a keyframe's, such as `rest { mouth { state = teeth } }`. A group `rest` leaves out rests in the state of the last keyframe that names it. Layer movement fields do not belong here: a moved layer rests where it is drawn.",
   fill: "The fill colour the drawings take at the pose: hex, `rgb()`, `rgba()`, `hsl()`, `hsla()` or a named colour.",
   stroke: "The stroke colour the drawings take at the pose: hex, `rgb()`, `rgba()`, `hsl()`, `hsla()` or a named colour.",
   "paints.opacity":

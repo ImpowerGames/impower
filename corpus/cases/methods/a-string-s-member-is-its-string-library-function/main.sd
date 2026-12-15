@@ -1,0 +1,4 @@
+scene start
+  local s = "abc"
+  {s:byte(1)} {s.byte(s, 2)} {type(s.byte)} {type(("x").format)} {type(s.nope)}
+end

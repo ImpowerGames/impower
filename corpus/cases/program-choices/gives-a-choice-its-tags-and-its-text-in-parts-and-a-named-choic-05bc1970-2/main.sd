@@ -1,0 +1,15 @@
+scene start
+  label top
+  choose
+    * Start [only] after # first # second
+      Took it {pick}.
+    * (pick) Named [choice]
+      Named {pick}.
+    + {top > 2 ? "Leave" : "Wait"}
+      -> out
+  end
+  -> top
+end
+scene out
+  -> start.pick
+end

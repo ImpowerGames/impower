@@ -1,0 +1,16 @@
+scene start
+  -> s
+end
+scene s
+  -> game
+
+end
+function pick(game)
+  game = 1
+  return game
+end
+scene there
+  Arrived.
+  fin
+
+end

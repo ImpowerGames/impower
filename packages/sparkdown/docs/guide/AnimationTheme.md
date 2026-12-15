@@ -8,20 +8,265 @@ and refer to them by name.
 
 ## 8.1 Using animations
 
-The quickest way to animate is to reference a named animation in a **transition
-clause** when you open, close, or navigate a view (see
-[Screens & Navigation](./Screens.md)):
+The quickest way to animate is to name a transition with `using` when you open,
+close, or navigate a view, and an animation with `with` to play beside its
+arrival or departure (see [Screens & Navigation](./Screens.md)):
 
 ```sparkdown
 scene start
-  [[open inventory with fade over 0.3s]]
-  [[navigate menu to settings with slide over 0.25s ease ease_out]]
+  [[open inventory using fade over 0.3s]]
+  [[close inventory using fade]]
+  [[open inventory with shake]]
+  [[navigate menu to settings using fade over 0.25s ease ease_out]]
 end
 ```
 
-Built-in animations: `fade`, `slide`, `shake`,
-`wavy`, `wave`, `spin`, `bounce`, and `ping`, plus the structural
-`show` / `hide` / `align_left` / `align_center` / `align_right`.
+Built-in animations, which follow `with`:
+
+- Movement: `shake`, `shaking`, `shaky`, `shiver`, `shivering`, `spin`,
+  `bounce`, `wave`, `wavy` and `ping`.
+- Fades and flashes: `fadein`, `fadeout`, `pulse`, `blackin`, `blackout`,
+  `blackpulse`, `whitein`, `whiteout`, `whitepulse`, `waitin` and `waitout`.
+- The structural `show` and `hide`: a `show` or `hide` line plays them as its
+  own motion unless it names a transition with `using` (see
+  [The line's own motion beside every `with`](#the-lines-own-motion-beside-every-with)).
+- For the built-in components: `tooltip_slide`, `tooltip_caret_slide` and
+  `progress_indeterminate`.
+
+Built-in transitions, which follow `using`:
+
+- `fade` fades the arriving picture in with `fadein` and the leaving one out
+  with `fadeout`.
+- `screenfade` pulses the screen black with `blackpulse` while the pictures
+  change.
+- `screenflash` pulses the screen white with `whitepulse` while the pictures
+  change.
+
+Each word takes only its own kind. A transition written after `with` is
+reported on its name: "`fade` is a transition: write `using fade`". The
+editor's quick fix rewrites the word to `using`. An `animate` that names no
+picture takes no `using`, so there the error asks for an animation instead:
+"`fade` is a transition, and this line takes none: name an animation after
+`with`". `clear` plays no animation at all, so a `with` there is reported
+whether it names a transition or an animation, and the error says to remove
+the clause. A line that already has a `using` takes no second one, so there the
+error asks you to keep one transition, after `using`, and offers no rewrite.
+
+### Several animations at once
+
+An `animate`, `show` or `hide` line, and the bare picture shorthand, takes any
+number of `with` clauses. They all start with the line and run together:
+
+```sparkdown
+scene start
+  [[animate portrait with shake over 1s with spin over 5s ease linear]]
+  [[animate portrait with shake loop with spin over 2s once]]
+end
+```
+
+The first line shakes the portrait for one second while it turns once every five
+seconds at a steady pace. The second shakes it without end while it makes a
+single turn over two seconds.
+
+Which `with` a clause belongs to:
+
+- `over`, `after`, `ease`, `loop` and `once` written after a `with` belong to
+  that `with`, up to the next `with`, the next `using` or the end of the line.
+- The same words written before the first `with`, or after `using`, belong to
+  the line itself. `over`, `after` and `ease` time the line's own motion, such
+  as the travel of `to` (see
+  [Framings](./Framings.md#193-travelling-to-a-framing)) or the transition of
+  `using` (see [Arriving and leaving with `using`](#arriving-and-leaving-with-using)).
+  `loop` and `once` there belong to a video the line shows.
+- `using`, `at`, `to`, `morph`, `wait`, `mute`, `unmute` and `now` belong to the
+  line wherever they are written.
+- A clause word written twice for one owner keeps the later value.
+
+A timing word times only what it is written on. Nothing passes between the line
+and its `with` clauses, in either direction. What is not written comes from the
+animation's own `timing` block:
+
+| Not written | Comes from the declaration's |
+| --- | --- |
+| `over` | `duration` |
+| `after` | `delay` |
+| `ease` | `easing` |
+| `loop`, `once` | `iterations` |
+
+The line's own motion follows the same rule. The built-in `show` and `hide`
+declare a duration of 0, so a `show` or `hide` with no `over` is instant. A
+travel has no declaration: with no `over` it arrives at once, with no `after` it
+starts with the line, and with no `ease` it takes the easing an animation gets
+when it names none.
+
+| Line | What plays |
+| --- | --- |
+| `[[animate backdrop to left over 4s with shake]]` | The travel takes 4s. The shake takes its declared 300ms. |
+| `[[animate backdrop to left with shake over 1s]]` | The shake takes 1s. The travel has no `over` and arrives at once. |
+| `[[animate backdrop to left over 1s ease linear with shake]]` | The travel is linear. The shake keeps its declared `ease-in-out`. |
+| `[[animate backdrop to left after 1s with shake]]` | The travel starts 1s in. The shake starts with the line. |
+| `[[animate portrait with shake over 1s with spin over 5s]]` | The shake takes 1s and the spin 5s. |
+| `[[animate portrait over 2s with shake]]` | The shake takes its declared 300ms. This line has no show, hide or travel, so its `over 2s` times nothing, and the editor warns. |
+
+An `animate` line that has no `to` and names no picture has no motion of its
+own, so an `over`, `after` or `ease` written for the line there times nothing.
+The editor warns on the word and its value: write it after the `with` it should
+time.
+
+`loop` after a `with` repeats that animation without end, and `once` plays it
+through one time, whatever its definition says. One definition then serves a
+single play and a continuous one: `with shake` and `with shake loop`.
+
+`wait` holds the story until the last of them has ended: the line's own motion
+and every `with`, each counted as its `after` plus its length, with a declared
+`delay` and `duration` standing in for an `after` and an `over` that are not
+written. A `with` that repeats counts one pass.
+
+How the `with` clauses of one line combine when they set the same property:
+
+- Movement adds up. When two `with` clauses move, turn or resize the same element
+  (`transform`, `translate`, `rotate` or `scale`), the element shows both, in the
+  order the `with` clauses are written: offsets and turns sum and sizes
+  multiply. `[[animate portrait with shake over 2s with spin over 2s]]` shakes
+  the portrait while it turns, and two animations that each double its size
+  make it four times as large.
+- For every other property, such as `opacity` or a colour, the `with` written
+  later wins while both run. `[[animate portrait with fadein over 2s with pulse
+  over 2s]]` shows the pulse's opacity.
+- The rule covers the `with` clauses of one line. An animation still running
+  from an earlier line does not add up with a new one: the newer one wins.
+
+`[[animate portrait with shake with pulse]]` shows both, because `shake` moves
+the portrait and `pulse` changes its opacity.
+
+### The line's own motion beside every `with`
+
+Every picture line has a motion of its own:
+
+| Line | Its own motion |
+| --- | --- |
+| `show`, and the bare picture line | The built-in `show` on the arriving picture, and the built-in `hide` on the picture it replaces |
+| `hide` | The built-in `hide` |
+| `animate … to` | The travel |
+| `animate` that names a picture | The built-in `show` on the picture it adds |
+| `animate` that names no picture and has no `to` | None |
+
+The line's own motion plays whether or not the line has a `with`, timed by the
+line's own `over`, `after` and `ease`. Each `with` starts with the line and runs
+beside it. The line's own motion counts as written before every `with`, so the
+rules above apply: movement adds up, and for `opacity` or a colour the `with`
+wins while both run.
+
+```sparkdown
+scene start
+  [[show backdrop bg_room over 2s with shake]]
+  [[show portrait hero with shake]]
+  [[hide portrait after 1s with spin over 1s once]]
+  [[animate backdrop dusk with shake with spin]]
+end
+```
+
+- The first line fades the new backdrop in from transparent over two seconds
+  while it shakes for the 300ms `shake` declares. The backdrop it replaces fades
+  out over the same two seconds and shakes too.
+- The second has no `over`, so its show and hide are instant: the hero is on
+  screen and shaking from the first frame, and the portrait it replaces is
+  hidden at once.
+- The third turns the portrait once over a second and then hides it.
+- The fourth shows the dusk picture at once and shakes and turns the whole
+  backdrop layer. On an `animate` that names a picture, every `with` plays on
+  the layer, however many there are; `using` is how the added picture arrives.
+
+A `with` on a `show` plays on both pictures: the one arriving and the one it
+replaces. To fade one picture in and the other out, name a transition with
+`using` instead: see [Arriving and leaving with `using`](#arriving-and-leaving-with-using).
+
+An instant hide takes effect at once. When a `with` on the leaving picture
+changes the same property of the same element as the hide, such as the opacity
+of `fadeout` or `pulse`, the hide holds until that `with` ends: the `with`
+plays from the look the picture has, and the picture is hidden when it ends.
+`[[hide portrait with spin over 1s once]]` hides the portrait at once, so the
+spin is not seen, and the editor warns on the `with`: "This `with` is not
+seen: the picture is hidden at once. Give the hide a length (`over 1s`), a
+delay (`after 1s`) or a transition (`using fade`)." The warning is given on a
+`hide` line that has a `with`, no `using`, and no `over` or `after` of its
+own, while the project's `hide` animation declares a duration and a delay of 0
+and the line's typewriter has no `fade_duration`: on a spoken line, the
+speaker's variant typewriter when the cue names one, and otherwise the layer's. It is not given on a line
+where a `with` sets the picture's `opacity`, such as `pulse`: the hide holds
+until that animation ends, so the picture and every `with` on it are seen.
+`[[hide portrait over 1s with spin once]]` fades the portrait out while it
+turns.
+
+A picture that leaves is removed once the longest of its animations has ended.
+
+`open`, `close` and `navigate` play every `with` on their line together, beside
+the layout's own arrival or departure. `load` and `play` take no `with`: they
+name their transition with `using`, and a `with` there is reported. Sound lines
+take one `with`, and a second is reported.
+
+### Arriving and leaving with `using`
+
+`using` names the transition a picture line arrives or leaves by. The picture
+lines are `show`, `hide`, the bare picture line, and an `animate` that names a
+picture:
+
+```sparkdown
+scene start
+  [[show portrait hero using fade over 2s with shake]]
+  [[hide portrait using fade over 1s with spin over 1s once]]
+  [[show portrait mia using screenfade over 1s]]
+  [[animate backdrop dusk using fade]]
+end
+```
+
+- The transition plays in place of the line's own show and hide: the arriving
+  picture gets its `on_show` animation and the picture leaving its `on_hide`
+  animation. Its other parts, such as the `screen` pulse of `screenfade`, play
+  on their own layers.
+- The line's `over` stretches the whole transition to that length, `after`
+  delays it and `ease` eases it. With none of them, each of its animations
+  plays its declared timing.
+- On an `animate` that names a picture, `using` is how the added picture
+  arrives.
+- Every `with` on the line plays beside the transition.
+- `wait` counts the transition as the line's own motion.
+
+So the first line fades the hero in over two seconds while it shakes for its
+declared 300ms, and the portrait it replaces fades out over the same two seconds
+and shakes too. The second fades the portrait out over a second while it makes
+one turn. The third pulses the screen black for a second while the portraits
+change, and the last fades the dusk backdrop in over the half second `fade`
+declares.
+
+A line takes one `using`, written anywhere on it; a second is reported. Only a
+transition follows `using`: `[[show portrait hero using shake]]` is reported on
+`shake`, and the editor's quick fix rewrites the line to `with shake`. `using`
+is also reported on an `animate` that names no picture, where nothing arrives or
+leaves, and on sound lines. `load` and `play` take `using` too, for the loading
+screen and the cutscene: see [Loading](./Loading.md) and [Video](./Video.md).
+
+`open`, `close` and `navigate` take `using` too. There it takes the place of the
+layout's `@initial`, `@show` and `@hide` blocks, or of the built-in `show` and
+`hide` on a layout with none, for that one change, and every `with` plays beside
+it. `[[open panel with shake]]` plays the panel's styled arrival and the shake
+together; `[[open panel using fade]]` fades it in instead of its styled arrival.
+On `navigate`, the departing half plays before the arriving half, each lasting
+as long as the stretched transition makes it, so `using fade over 2s` takes 4
+seconds in all, and `wait` holds until both have ended. See [Screens & Navigation](./Screens.md#64-transitions).
+
+Pan and zoom are framings, not animations: see [Framings](./Framings.md). An
+animation is for an effect that plays and returns to rest, such as `shake`. A
+framing is a place the view of a layer's picture stays, so you show a picture
+`at` one and move it `to` another:
+
+```sparkdown
+scene start
+  [[show backdrop bg_apartment at right]]
+  [[animate backdrop to left over 5s]]
+  The view pans across the room.
+end
+```
 
 You can also apply an animation to an element through the `animation` style prop
 (see the **Animation** table in [Styling](./StyleProps.md#animation)):
@@ -58,6 +303,7 @@ animation pulse {
   style props (`opacity`, `scale`, `translate`, `background-position`, …).
 - **`timing { … }`** controls `duration`, `delay`, `easing`, `iterations`,
   `direction`, and `fill`.
+- **`fill`** says whether the frame the animation ends on stays after it ends, which is the last keyframe for a whole forward play and the frame where a reversed, alternating or part play stops otherwise: `"both"` and `"forwards"` keep it, and `"none"` lets the element go back to how it was. An animation that names no `fill` takes `"both"`. In a [cast](./Streams.md#hiding-and-animating-one-character), an animation that holds a frame different from the one its play starts on, or that stops partway, is a pose, which the character holds through later pictures that write no `with`.
 - As in any block, entries are separated by a new line or a `;` (see
   [Blocks](./Structure.md#blocks)).
 - Refer to it by name (`pulse`) in a transition clause or the `animation` prop.

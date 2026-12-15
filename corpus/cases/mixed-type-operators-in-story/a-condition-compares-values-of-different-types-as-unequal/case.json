@@ -1,0 +1,8 @@
+{
+  "area": "mixed-type-operators-in-story",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/MixedTypeOperatorsInStory.test.ts",
+    "test": "mixed-type operators in story expressions > a condition compares values of different types as unequal"
+  }
+}

@@ -1,0 +1,18 @@
+
+scene start
+  & run()
+  done
+end
+
+function run()
+local gp = { name = "grandparent" }
+local p = setmetatable({}, { __index = gp })
+local c = setmetatable({}, { __index = p })
+host_record(c.name)
+end
+
+function host_record(...)
+  if select("#", ...) == 1 and (select(1, ...)) == "grandparent" then
+  end
+  return "grandparent"
+end

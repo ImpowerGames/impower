@@ -1,0 +1,8 @@
+{
+  "area": "extend-after-break",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/ExtendAfterBreak.test.ts",
+    "test": "a mark on one side of a break joins nothing > a plain `>` still ends its beat without offering the box"
+  }
+}

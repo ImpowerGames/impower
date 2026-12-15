@@ -1,0 +1,18 @@
+
+scene start
+  & run()
+  done
+end
+
+function run()
+local mt = { __sub = function(a, b) return a.n - b.n end }
+local x = setmetatable({ n = 10 }, mt)
+local y = setmetatable({ n = 3 }, mt)
+host_record(x - y)
+end
+
+function host_record(...)
+  if select("#", ...) == 1 and (select(1, ...)) == 7 then
+  end
+  return 7
+end

@@ -1,7 +1,9 @@
 import {
   combineConfig,
+  EditorState,
   Extension,
   Facet,
+  Line,
   Range,
   RangeSet,
   StateEffect,
@@ -15,7 +17,7 @@ import {
 } from "@codemirror/view";
 
 export interface HighlightsConfiguration {
-  isGap?: (text: string) => boolean;
+  isGap?: (line: Line, state: EditorState) => boolean;
 }
 
 export const highlightsConfig = Facet.define<
@@ -24,7 +26,7 @@ export const highlightsConfig = Facet.define<
 >({
   combine(configs) {
     return combineConfig(configs, {
-      isGap: (text: string) => !text.trim(),
+      isGap: (line: Line) => !line.text.trim(),
     });
   },
 });
@@ -65,15 +67,6 @@ const highlightedLineClass = "cm-highlightedLine";
 
 export const highlightDeco = Decoration.line({ class: highlightedLineClass });
 
-const highlightsTheme = EditorView.baseTheme({
-  [`&light .cm-line.${highlightedLineClass}`]: {
-    backgroundColor: "rgba(255, 255, 255, 0.04)",
-  },
-  [`&dark .cm-line.${highlightedLineClass}`]: {
-    backgroundColor: "rgba(0, 0, 0, 0.3)",
-  },
-});
-
 export const highlightsField = StateField.define<DecorationSet>({
   create() {
     return Decoration.none;
@@ -102,7 +95,7 @@ export const highlightsField = StateField.define<DecorationSet>({
                 i < highlightedLineNumber;
                 i++
               ) {
-                if (config.isGap(tr.state.doc.line(i).text)) {
+                if (config.isGap(tr.state.doc.line(i), tr.state)) {
                   consecutiveGapLines.add(i);
                 } else {
                   consecutiveGapLines.clear();
@@ -130,11 +123,10 @@ export const highlightsField = StateField.define<DecorationSet>({
 
     return decorations;
   },
-  provide: (f) => EditorView.decorations.from(f),
 });
 
 export function highlightLines(
   config: HighlightsConfiguration = {},
 ): Extension {
-  return [highlightsConfig.of(config), highlightsField, highlightsTheme];
+  return [highlightsConfig.of(config), highlightsField];
 }

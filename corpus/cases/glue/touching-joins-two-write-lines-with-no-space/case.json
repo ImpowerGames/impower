@@ -1,0 +1,8 @@
+{
+  "area": "glue",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/Glue.test.ts",
+    "test": "Glue - across all display statement types > touching `..` joins two write lines with no space"
+  }
+}

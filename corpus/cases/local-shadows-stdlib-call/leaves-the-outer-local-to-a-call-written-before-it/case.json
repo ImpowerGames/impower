@@ -1,0 +1,8 @@
+{
+  "area": "local-shadows-stdlib-call",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/LocalShadowsStdlibCall.test.ts",
+    "test": "a function's local of a stdlib name out of scope at the call > leaves the outer local to a call written before it"
+  }
+}

@@ -1,0 +1,18 @@
+store x = 0
+store o = nil
+
+scene start
+  & o = { left = 2, m = function(self, v) return show(v) end, more = function(self) self.left = self.left - 1 return self.left >= 0 end }
+  Before.
+  & x = x + o:m(10)
+  After {x}.
+  while o:more() do
+    Pass {o.left}.
+  end
+  The end.
+end
+
+function show(v)
+  display("Shown " .. v)
+  return v
+end

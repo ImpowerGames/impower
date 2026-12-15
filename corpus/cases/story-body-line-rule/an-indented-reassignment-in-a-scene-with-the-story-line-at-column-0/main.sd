@@ -1,0 +1,7 @@
+store ready = true
+store x = 0
+scene start
+  x = if ready then 1 else
+The hero waits.
+After this, the hero moves.
+end

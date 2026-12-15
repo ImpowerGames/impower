@@ -1,0 +1,13 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+@checked --[[ note ]] local function f(x: number) return x + 1 end
+assert(f(6) == 7)
+
+
+end

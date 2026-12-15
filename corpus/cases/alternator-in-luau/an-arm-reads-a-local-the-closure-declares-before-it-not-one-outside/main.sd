@@ -1,0 +1,10 @@
+store y = "out"
+function make()
+  return function()
+    local y = "in"
+    return cycle | y end
+  end
+end
+scene start
+  Value {make()()} {y}.
+end

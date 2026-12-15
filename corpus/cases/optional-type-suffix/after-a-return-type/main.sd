@@ -1,0 +1,6 @@
+function f(): number?
+  return 5
+end
+scene start
+  Value {f()}.
+end

@@ -1,0 +1,13 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+a = {b = {c = {}}}
+function a.b.c.f (p) return p * 2 end
+assert(a.b.c.f(3) == 6)
+
+end

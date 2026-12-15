@@ -1,0 +1,8 @@
+{
+  "area": "builtin-name-scene-targets",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/BuiltinNameSceneTargets.test.ts",
+    "test": "diverts captured by a builtin global > a parameter of the divert's own flow is a warning, and the story runs when entered at the head"
+  }
+}

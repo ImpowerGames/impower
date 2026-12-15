@@ -1,0 +1,5 @@
+{"op":"createVm","ok":true,"diagnostics":[]}
+{"op":"standing","status":"ready","untouched":true,"at":"main.sd:2:3","previous":null,"restsAfter":null,"callDepth":1}
+{"op":"run","stop":{"kind":"beat","beat":{"text":"Before.\n","styledText":"Before.\n","tags":[],"display":[{"target":"action","text":"Before."}]}},"standing":{"status":"ready","untouched":false,"at":"includes/first.sd:3:3","previous":"includes/first.sd:2:1","restsAfter":"includes/first.sd:2:1","callDepth":2},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}
+{"op":"run","stop":{"kind":"beat","beat":{"text":"Side one.\n","styledText":"Side one.\n","tags":[],"display":[{"target":"action","text":"Side one."}]}},"standing":{"status":"ready","untouched":false,"at":"includes/first.sd:10:1","previous":"includes/first.sd:9:1","restsAfter":"includes/first.sd:9:1","callDepth":3},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}
+{"op":"toSave","ok":true}

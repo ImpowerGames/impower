@@ -1,0 +1,7 @@
+function change()
+  function type(x) return 'replacement' end
+  return type(1)
+end
+scene start
+  Got {change()}.
+end

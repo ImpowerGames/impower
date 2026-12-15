@@ -1,0 +1,8 @@
+{
+  "area": "display-call-producers",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/display-transport/displayCallProducers.test.ts",
+    "test": "display statements > a load line's names may interpolate"
+  }
+}

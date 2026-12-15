@@ -1,0 +1,4 @@
+scene start
+  & while false do end for k, v
+  The hero waits.
+end

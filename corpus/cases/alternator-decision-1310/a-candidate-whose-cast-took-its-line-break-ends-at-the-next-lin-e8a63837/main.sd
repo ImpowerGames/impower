@@ -1,0 +1,12 @@
+function f(a)
+  local queue = function(s) return if type(s) == "table" then "table" else s end
+  local c = queue("a") :: string | number
+  match a
+    | x = print(1)
+  end
+  return c
+end
+
+scene start
+  Value {f("q")}.
+end

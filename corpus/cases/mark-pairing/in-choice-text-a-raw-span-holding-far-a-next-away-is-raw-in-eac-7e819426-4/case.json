@@ -1,0 +1,8 @@
+{
+  "area": "mark-pairing",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/compiler/markPairing.test.ts",
+    "test": "a backtick run is raw only where a run of its own length closes it > in choice text a raw span holding `far {[[a } -> next} away` is raw in each part, as on a display line"
+  }
+}

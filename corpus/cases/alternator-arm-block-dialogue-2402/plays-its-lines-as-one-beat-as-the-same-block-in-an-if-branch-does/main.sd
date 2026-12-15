@@ -1,0 +1,9 @@
+scene start
+  if true then
+    :
+      First line.
+      Second line.
+  else
+    Other line.
+  end
+end

@@ -1,0 +1,47 @@
+function f0(a0)
+  return 4
+end
+function f1(a0)
+  return a0
+end
+function f2(a0, a1)
+  return tostring(a0) .. "/" .. tostring(a1)
+end
+function h2(self, a1)
+  return type(self) .. "/" .. tostring(a1)
+end
+function v0(...)
+  return select("#", ...)
+end
+function v1(a, ...)
+  return tostring(a) .. ":" .. select("#", ...)
+end
+function vf(...)
+  local first = ...
+  return select("#", first)
+end
+function mk()
+  local t = {}
+  return 5
+end
+function nine()
+  return 9
+end
+function g0()
+end
+function g1()
+  return 1
+end
+function g2()
+  return 1, 2
+end
+function g3()
+  return 1, 2, 3
+end
+function run()
+  local t = { 0, f1(g2()) }
+  return tostring(t[1]) .. "," .. tostring(t[2]) .. "," .. tostring(t[3])
+end
+scene start
+  Got {run()}.
+end

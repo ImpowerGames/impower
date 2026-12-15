@@ -7,14 +7,20 @@ The web app at **impower.dev** — the Sparkdown screenplay/game editor. A
 > New here? Read [`docs/architecture.md`](./docs/architecture.md) for how the
 > system fits together, then [`docs/adding-an-editor-feature.md`](./docs/adding-an-editor-feature.md)
 > for the practical "where do I put things" guide.
+>
+> The Folio redesign's tokens, layouts and interface copy are in
+> [`docs/design/`](./docs/design/README.md).
+>
+> The component library's conventions (one component per Radix primitive, `cva`
+> variants, the gallery and its tests) are in
+> [`packages/impower-ui/README.md`](../packages/impower-ui/README.md).
 
 ## Quick start
 
-This package lives in an npm-workspaces monorepo. Install once from the **repo
-root**, then start everything with the root launcher (also from the root):
+Follow the [root dependency setup](../README.md#local-development), then start
+everything with the root launcher:
 
 ```sh
-npm install        # at the monorepo root — sets up all workspaces
 npm run web:dev    # at the monorepo root — starts BOTH servers, prints the URL
 ```
 
@@ -51,11 +57,11 @@ for a separate-origin iframe. See the [root README](../README.md).
 
 ```
 src/
-  api/        Fastify server: routes, plugins, Google Drive sync, static serving
+  api/        Fastify server for static assets and the development middleware
   pages/      Client entry points (index.ts → the editor) + HTML shells
   modules/
     spark-editor/
-      preact-registry.ts   The root Preact component the SSG + client both mount
+      preact-registry.ts   The root Preact component, for the server-render tests
       components/          The editor UI (Preact + Tailwind, shadcn-style)
       workspace/           Controllers + the reactive store (see architecture.md)
   workers/    Service worker
@@ -63,7 +69,7 @@ src/
 vite.config.ts   Vite config + custom plugins (see build-pipeline.md)
 build.ts         The multi-target build orchestrator + dev server
 test/            Vitest tests
-docs/            This documentation
+docs/            This documentation; docs/design/ is the Folio redesign reference
 ```
 
 ## Build & deploy

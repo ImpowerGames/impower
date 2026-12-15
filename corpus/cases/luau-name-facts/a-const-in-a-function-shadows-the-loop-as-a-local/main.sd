@@ -1,0 +1,4 @@
+scene start
+  Value {inspect()}.
+end
+function inspect() for n = 3, 3 do const n = 2; return n end end

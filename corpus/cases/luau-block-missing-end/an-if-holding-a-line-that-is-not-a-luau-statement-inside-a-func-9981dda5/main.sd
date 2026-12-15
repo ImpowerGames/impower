@@ -1,0 +1,9 @@
+function f()
+  if true then
+    Hi there.
+  end
+end
+
+scene A
+  Line one.
+end

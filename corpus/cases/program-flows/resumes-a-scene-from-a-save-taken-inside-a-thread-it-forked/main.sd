@@ -1,0 +1,12 @@
+scene start
+  Before.
+  <- side
+  After {side}.
+  <- side
+  Again {side}.
+  done
+end
+scene side
+  In side.
+  done
+end

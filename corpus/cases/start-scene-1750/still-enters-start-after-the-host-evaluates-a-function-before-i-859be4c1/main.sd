@@ -1,0 +1,7 @@
+function helper() return 7 end
+scene start
+  -> opening
+  branch opening
+    The opening, {count.visits(-> start)}.
+  end
+end

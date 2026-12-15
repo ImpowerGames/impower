@@ -1,0 +1,10 @@
+scene start
+  choose
+    Pick.
+    & print("Aside.")
+    * One
+  end
+end
+function quiet()
+  return 1
+end

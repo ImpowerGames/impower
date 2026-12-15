@@ -1,0 +1,12 @@
+scene start
+  Value {f()}.
+  -> after
+end
+function f()
+  local component = 7
+  return component
+end
+
+scene after
+  After.
+end

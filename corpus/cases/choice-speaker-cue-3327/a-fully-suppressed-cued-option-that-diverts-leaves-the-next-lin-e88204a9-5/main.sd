@@ -1,0 +1,10 @@
+scene start
+  choose
+    * BUNNY [send]: /* note */ # quiet[Say nothing] -> next
+  end
+end
+
+scene next
+  RAFFLES: Someone will come.
+  done
+end

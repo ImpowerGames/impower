@@ -1,4 +1,19 @@
 import {
+  colorValueOf,
+  lspColorOf,
+  storyColors,
+} from "@impower/codemirror-vscode-lsp-client/src/colorValue";
+import {
+  insertContext,
+  sceneSpansOf,
+  type InsertConstruct,
+  type InsertContext,
+} from "@impower/codemirror-vscode-lsp-client/src/insert";
+import { discardOnBack } from "./nameFieldBack";
+import { previewInStrip } from "./previewInStrip";
+import { layoutState, type Layout } from "@impower/impower-ui/layout";
+import { ApplyEditorColorMessage } from "@impower/spark-editor-protocol/src/protocols/editor/ApplyEditorColorMessage";
+import {
   onProtocolMessage,
   onProtocolRequest,
   sendProtocolMessage,
@@ -9,19 +24,36 @@ import {
   ChangedEditorBreakpointsParams,
 } from "@impower/spark-editor-protocol/src/protocols/editor/ChangedEditorBreakpointsMessage";
 import { ChangedEditorHighlightsMessage } from "@impower/spark-editor-protocol/src/protocols/editor/ChangedEditorHighlightsMessage";
+import { ChangedEditorHistoryMessage } from "@impower/spark-editor-protocol/src/protocols/editor/ChangedEditorHistoryMessage";
 import { ChangedEditorPinpointsMessage } from "@impower/spark-editor-protocol/src/protocols/editor/ChangedEditorPinpointsMessage";
 import {
   ScrolledEditorMessage,
   ScrolledEditorMethod,
   ScrolledEditorParams,
 } from "@impower/spark-editor-protocol/src/protocols/editor/ScrolledEditorMessage";
-import { SearchEditorMessage } from "@impower/spark-editor-protocol/src/protocols/editor/SearchEditorMessage";
+import {
+  EditorCommand,
+  ExecuteEditorCommandMessage,
+} from "@impower/spark-editor-protocol/src/protocols/editor/ExecuteEditorCommandMessage";
+import { ReadEditorKeybindingsMessage } from "@impower/spark-editor-protocol/src/protocols/editor/ReadEditorKeybindingsMessage";
+import { InsertEditorConstructMessage } from "@impower/spark-editor-protocol/src/protocols/editor/InsertEditorConstructMessage";
+import { AuditionEditorConstructMessage } from "@impower/spark-editor-protocol/src/protocols/editor/AuditionEditorConstructMessage";
+import { ToggleEditorBreakpointMessage } from "@impower/spark-editor-protocol/src/protocols/editor/ToggleEditorBreakpointMessage";
+import { ReadEditorMessage } from "@impower/spark-editor-protocol/src/protocols/editor/ReadEditorMessage";
+import type { MessageProtocolRequestType } from "@impower/spark-editor-protocol/src/protocols/MessageProtocolRequestType";
+import type { ResponseMessage } from "@impower/spark-editor-protocol/src/types/base/ResponseMessage";
 import { SelectEditorMessage } from "@impower/spark-editor-protocol/src/protocols/editor/SelectEditorMessage";
 import {
   SelectedEditorMessage,
   SelectedEditorMethod,
   SelectedEditorParams,
 } from "@impower/spark-editor-protocol/src/protocols/editor/SelectedEditorMessage";
+import { HideEditorHoverValuesMessage } from "@impower/spark-editor-protocol/src/protocols/editor/HideEditorHoverValuesMessage";
+import { EvaluateEditorHoverMessage } from "@impower/spark-editor-protocol/src/protocols/editor/EvaluateEditorHoverMessage";
+import {
+  type EditorBreakpoint,
+  SetEditorBreakpointsMessage,
+} from "@impower/spark-editor-protocol/src/protocols/editor/SetEditorBreakpointsMessage";
 import { SetEditorHighlightsMessage } from "@impower/spark-editor-protocol/src/protocols/editor/SetEditorHighlightsMessage";
 import { SetEditorPinpointsMessage } from "@impower/spark-editor-protocol/src/protocols/editor/SetEditorPinpointsMessage";
 import { SetEditorStartingValueLinesMessage } from "@impower/spark-editor-protocol/src/protocols/editor/SetEditorStartingValueLinesMessage";
@@ -50,45 +82,140 @@ import { LoadedProjectIdMessage } from "@impower/spark-editor-protocol/src/proto
 import { DidOpenFileEditorMessage } from "@impower/spark-editor-protocol/src/protocols/window/DidOpenFileEditorMessage";
 import { ApplyWorkspaceEditMessage } from "@impower/spark-editor-protocol/src/protocols/workspace/ApplyWorkspaceEditMessage";
 import {
+  applyEditorEdit,
+  failureOf,
+  type EditorEditKind,
+} from "./applyEditorEdit";
+import {
+  Color,
+  ColorInformation,
   EditorState,
+  GamePosition,
+  GameSize,
+  GameState,
+  ListsState,
   PaneType,
   PanelType,
-  PreviewMode,
   Range,
-  SyncStatus,
   WorkspaceCache,
+  WritingToolsView,
 } from "@impower/spark-editor-protocol/src/types";
 import { NotificationMessage } from "@impower/spark-editor-protocol/src/types/base/NotificationMessage";
-import type { PublishDiagnosticsParams } from "@impower/spark-editor-protocol/src/protocols/textDocument/PublishDiagnosticsMessage";
-import { DisableGameDebugMessage } from "@impower/spark-engine/src/game/core/classes/messages/DisableGameDebugMessage";
-import { EnableGameDebugMessage } from "@impower/spark-engine/src/game/core/classes/messages/EnableGameDebugMessage";
-import { PauseGameMessage } from "@impower/spark-engine/src/game/core/classes/messages/PauseGameMessage";
-import { SetAnimatePortraitsMessage } from "@impower/spark-engine/src/game/core/classes/messages/SetAnimatePortraitsMessage";
+import { ContinueGameMessage } from "@impower/spark-engine/src/game/core/classes/messages/ContinueGameMessage";
 import { RestartGameMessage } from "@impower/spark-engine/src/game/core/classes/messages/RestartGameMessage";
+import { PlayBeatMessage } from "@impower/spark-editor-protocol/src/protocols/preview/PlayBeatMessage";
 import { StartGameMessage } from "@impower/spark-engine/src/game/core/classes/messages/StartGameMessage";
-import { StepGameClockMessage } from "@impower/spark-engine/src/game/core/classes/messages/StepGameClockMessage";
 import { StopGameMessage } from "@impower/spark-engine/src/game/core/classes/messages/StopGameMessage";
-import { UnpauseGameMessage } from "@impower/spark-engine/src/game/core/classes/messages/UnpauseGameMessage";
 import { CompiledProgramMessage } from "@impower/sparkdown/src/compiler/classes/messages/CompiledProgramMessage";
 import { playRefusalOf } from "@impower/sparkdown/src/compiler/utils/startScene";
-import { type ShowDocumentResult } from "vscode-languageserver-protocol";
+import type { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
+import { startRefusalAt } from "@impower/spark-web-player/src/main/utils/startRefusal";
+import {
+  type DocumentSymbol,
+  type ShowDocumentResult,
+} from "vscode-languageserver-protocol";
 import { debounce } from "../utils/debounce";
+import { focusedElement } from "../utils/focusedElement";
 import { isScriptExtension } from "../utils/scriptFiles";
 import SingletonPromise from "./SingletonPromise";
+import WorkspaceDebugClient from "./WorkspaceDebugClient";
+import {
+  skipRefusal,
+  stepRefusals,
+  type SkipDirection,
+  type StepTraversal,
+} from "./stepStates";
+import type { RollDebugTarget } from "@impower/spark-editor-protocol/src/protocols/debug/RollDebugRequest";
+import type { SettledBeat } from "@impower/spark-engine/src/game/core/types/RunHistory";
+import {
+  checkName,
+  joinScriptPath,
+  type NameCheck,
+  splitScriptPath,
+} from "../utils/nameRules";
+import { showSnackbar } from "../utils/snackbar";
+import {
+  installOfferOf,
+  keepOnDevice,
+  settleStorage,
+  type InstallPromptEvent,
+  type StorageProbe,
+} from "../utils/storagePersistence";
+import { DEVICE_STORAGE_COPY } from "./saveStatus";
 import { WorkspaceConstants } from "./WorkspaceConstants";
 import type WorkspaceFileSystem from "./WorkspaceFileSystem";
+import type WorkspaceLanguageServer from "./WorkspaceLanguageServer";
+
+type WorkspaceLanguageServerAccess = PreviewBeatSkipperDeps["ls"] &
+  Partial<Pick<WorkspaceLanguageServer, "initialization" | "connection" | "getProgram">>;
+import {
+  definitionOf,
+  isCue,
+  isScriptUri,
+  kindOfDefinition,
+  lineOf,
+  nameRangeAt,
+  textOf,
+  type HighlightLike,
+  type NameAtCaret,
+} from "./nameAtCaret";
+import { assetsPageLists } from "./assetsListing";
 import workspace, {
   cacheableWorkspaceState,
   loadedProjectId,
+  type ShownBeatDescription,
 } from "./WorkspaceStore";
-import type WorkspaceSync from "./WorkspaceSync";
-import type { AccountInfo } from "./types/AccountInfo";
-import { RemoteStorage } from "./types/RemoteStorageTypes";
-import createTextFile from "./utils/createTextFile";
-import createZipFile from "./utils/createZipFile";
 import { PreviewSaveStore } from "@impower/spark-editor-protocol/src/utils/PreviewSaveStore";
 import { opfsSaveFiles } from "./opfsSaveFiles";
+import { countProjectFiles } from "./replaceProject";
+import { projectReplacing, uploadActive } from "./uploadSession";
+import {
+  loadExtensionDefaults,
+  projectSettingsFromJson,
+  projectSettingsJson,
+} from "./settings/settingsJson";
+import workspaceSettings from "./settings/WorkspaceSettings";
+import { playsGame, type PreviewMode } from "./settings/settingsSchema";
+import {
+  createPreviewBeatSkipper,
+  type PreviewBeatSkipperDeps,
+} from "./previewBeatSkipper";
+import {
+  hashOfRoute,
+  hashNamesRoute,
+  routeOfHash,
+  routeOfState,
+  sectionOfHash,
+  stateForRoute,
+  type Route,
+} from "./routes";
 import type { PreviewSave } from "@impower/spark-editor-protocol/src/protocols/preview/ListSavesMessage";
+import { renameOrReport } from "../utils/renameOrReport";
+import { FIX_OPEN_WAIT_MS, loadedVersion } from "./problems/openForFix";
+import {
+  keepImportOutcome,
+  ProjectImportError,
+  REFUSED_BEFORE_CHANGE,
+} from "./projectImport";
+import {
+  launchGameState,
+  launchPhaseOf,
+  launchStep,
+  type LaunchEffect,
+  type LaunchEvent,
+} from "./launchMachine";
+import statuses from "./statuses/StatusesStore";
+import problems from "./problems/ProblemsStore";
+import { ENTRY_SCRIPT, playRefusalTarget } from "./playRefusal";
+
+export const LAUNCH_LIMIT_MS = 15_000;
+
+export const COLLAPSED_STOP_LIMIT_MS = 1_000;
+
+export const LAUNCH_LIMIT_MESSAGE =
+  "The game player didn't respond. Try Play again.";
+
+const inPlay = (game: GameState) => Boolean(game.running || game.starting);
 
 export default class WorkspaceWindow {
   protected _loadProjectRef = new SingletonPromise(
@@ -97,24 +224,622 @@ export default class WorkspaceWindow {
 
   protected _disposers: (() => void)[] = [];
 
-  protected _workspace: { fs: WorkspaceFileSystem; sync: WorkspaceSync };
+  protected _workspace: {
+    fs: WorkspaceFileSystem;
+    ls?: WorkspaceLanguageServerAccess;
+  };
 
-  constructor(workspace: { fs: WorkspaceFileSystem; sync: WorkspaceSync }) {
+  protected _skipBeat?: (direction: -1 | 1) => Promise<boolean>;
+
+  readonly debug = new WorkspaceDebugClient({
+    onStop: (position) => this.followStop(position),
+    onRoll: (restored) => this.followRoll(restored),
+    onRefusal: (message) => showSnackbar({ message }),
+    saveWatch: (expressions) => this.setWatchExpressions(expressions),
+    source: (uri) => this.scriptSource(uri),
+  });
+
+  constructor(workspace: {
+    fs: WorkspaceFileSystem;
+    ls?: WorkspaceLanguageServerAccess;
+  }) {
     this._workspace = workspace;
     this.cacheProjectId(loadedProjectId());
-    this.restoreAnimatePortraits();
     this.registerProtocolHandlers();
-    const mediaQuery = window.matchMedia("(min-width: 960px)");
-    mediaQuery.addEventListener("change", this.handleScreenSizeChange);
-    this._disposers.push(() =>
-      mediaQuery.removeEventListener("change", this.handleScreenSizeChange),
+    this.handleLayoutChange(layoutState.current());
+    this._disposers.push(layoutState.subscribe(this.handleLayoutChange));
+    this.connectRoutes();
+    this.persistOnLeave();
+  }
+
+  persistNow() {
+    this.cacheProjectWorkspace.flush();
+  }
+
+  protected persistOnLeave() {
+    if (typeof window === "undefined") {
+      return;
+    }
+    const flush = () => this.persistNow();
+    const hide = () => {
+      if (document.visibilityState === "hidden") {
+        flush();
+      }
+    };
+    window.addEventListener("pagehide", flush);
+    document.addEventListener("visibilitychange", hide);
+    this._disposers.push(() => {
+      window.removeEventListener("pagehide", flush);
+      document.removeEventListener("visibilitychange", hide);
+    });
+  }
+
+  protected _routesConnected = false;
+
+  protected _route?: Route;
+
+  protected connectRoutes() {
+    if (typeof window === "undefined") {
+      return;
+    }
+    const onHashChange = () => {
+      const route = routeOfHash(window.location.hash);
+      if (!route) {
+        this.syncRouteHash();
+        return;
+      }
+      if (route !== routeOfState(this.store)) {
+        this.openRoute(route);
+      } else {
+        this.syncRouteHash();
+      }
+    };
+    const onPopState = () => {
+      discardOnBack();
+      onHashChange();
+    };
+    const initial = routeOfHash(window.location.hash);
+    if (initial && initial !== routeOfState(this.store)) {
+      this.update(stateForRoute(this.store, initial));
+    }
+    this._routesConnected = true;
+    this.syncRouteHash();
+    window.addEventListener("hashchange", onHashChange);
+    window.addEventListener("popstate", onPopState);
+    this._disposers.push(() => {
+      window.removeEventListener("hashchange", onHashChange);
+      window.removeEventListener("popstate", onPopState);
+      this._routesConnected = false;
+      this._route = undefined;
+    });
+  }
+
+  protected syncRouteHash() {
+    if (!this._routesConnected) {
+      return;
+    }
+    const route = routeOfState(this.store);
+    const hashRoute = routeOfHash(window.location.hash);
+    if (route === this._route && hashRoute && hashRoute !== route) {
+      return;
+    }
+    this._route = route;
+    if (!hashNamesRoute(window.location.hash, route)) {
+      const section =
+        route === "settings" ? sectionOfHash(window.location.hash) : undefined;
+      window.history.replaceState(
+        window.history.state,
+        "",
+        hashOfRoute(route, section),
+      );
+    }
+  }
+
+  openRoute(route: Route) {
+    if (typeof document !== "undefined" && route !== routeOfState(this.store)) {
+      const selection = document.getSelection();
+      if (selection?.type === "Range") {
+        // workaround(chromium): Chromium 149 crashes the renderer when a pushState route change mounts the script editor while the page holds a text selection; Chrome 157 does not, so retire this once the Playwright-pinned Chromium is 157 or later.
+        selection.removeAllRanges();
+      }
+    }
+    this.update(stateForRoute(this.store, route));
+  }
+
+  navigateTo(route: Route, section?: string) {
+    if (typeof window === "undefined") {
+      this.openRoute(route);
+      return;
+    }
+    const hash = hashOfRoute(route, section);
+    if (window.location.hash !== hash) {
+      window.history.pushState(window.history.state, "", hash);
+      if (section && routeOfState(this.store) === route) {
+        window.dispatchEvent(new HashChangeEvent("hashchange"));
+      }
+    }
+    this.openRoute(route);
+  }
+
+  setListState(lists: Partial<ListsState>) {
+    this.update({
+      ...this.store,
+      lists: { ...this.store.lists, ...lists },
+    });
+  }
+
+  browseScripts() {
+    this.navigateTo("scripts");
+  }
+
+  openScript(filename: string) {
+    const panel = this.getPanelType(filename);
+    if (!panel) {
+      return;
+    }
+    this.openPanel("logic", panel);
+    this.openFileEditor(filename);
+    this.navigateTo("story");
+  }
+
+  async writeScript(filename: string) {
+    const projectId = this.store.project.id;
+    if (!projectId) {
+      return;
+    }
+    const loaded = loadedVersion(
+      this._workspace.fs.getFileUri(projectId, filename),
+      FIX_OPEN_WAIT_MS,
     );
-    this.handleScreenSizeChange(mediaQuery as any as MediaQueryListEvent);
+    this.openScript(filename);
+    if ((await loaded) !== null) {
+      this.startEditing(filename);
+    }
+  }
+
+  closeSettings() {
+    if (!this.store.screen.settingsOpen) {
+      return;
+    }
+    this.update({
+      ...this.store,
+      screen: { ...this.store.screen, settingsOpen: false },
+    });
+  }
+
+  openChangeColor(filename: string, range: Range, value: string, color: Color) {
+    this.update({
+      ...this.store,
+      screen: {
+        ...this.store.screen,
+        appMenuOpen: false,
+        writingTools: {
+          view: "color",
+          fromMenu: false,
+          color: { filename, range, value, color },
+        },
+      },
+    });
+  }
+
+  async applyChangeColor(
+    value: string,
+  ): Promise<"applied" | "invalid" | "moved" | "locked"> {
+    const target = this.store.screen.writingTools?.color;
+    const projectId = this.store.project.id;
+    const color = colorValueOf(value);
+    if (!color) {
+      return "invalid";
+    }
+    if (!target || !projectId) {
+      return "moved";
+    }
+    const uri = this._workspace.fs.getFileUri(projectId, target.filename);
+    const result = await this.requestEditor(ApplyEditorColorMessage.type, {
+      textDocument: { uri },
+      range: target.range,
+      text: target.value,
+      color: lspColorOf(color),
+    });
+    if (!result?.applied) {
+      return result?.readOnly ? "locked" : "moved";
+    }
+    if (this.store.screen.writingTools?.color === target) {
+      this.closeWritingTools();
+    }
+    return "applied";
+  }
+
+  async readStoryColors(): Promise<string[]> {
+    const ls = this._workspace.ls;
+    const connection = ls?.connection;
+    if (!connection || !ls.getProgram) {
+      return [];
+    }
+    const program = await ls.getProgram().catch((error: unknown) => {
+      console.error("Story colors: no program to read scripts from", error);
+      return null;
+    });
+    const uris = Object.keys(program?.scripts ?? {});
+    const documents = await Promise.all(
+      uris.map(async (uri) => {
+        const infos = await connection
+          .sendRequest<ColorInformation[] | null>(
+            "textDocument/documentColor",
+            { textDocument: { uri } },
+          )
+          .catch((error: unknown) => {
+            console.error(`Story colors: documentColor failed for ${uri}`, error);
+            return null;
+          });
+        return [...(infos ?? [])]
+          .sort(
+            (a, b) =>
+              a.range.start.line - b.range.start.line ||
+              a.range.start.character - b.range.start.character,
+          )
+          .map((info) => info.color);
+      }),
+    );
+    return storyColors(documents);
+  }
+
+  setAppMenuOpen(open: boolean) {
+    if (!!this.store.screen.appMenuOpen === open) {
+      return;
+    }
+    this.update({
+      ...this.store,
+      screen: { ...this.store.screen, appMenuOpen: open },
+    });
+  }
+
+  openWritingTools(view: WritingToolsView = "menu") {
+    this.update({
+      ...this.store,
+      screen: {
+        ...this.store.screen,
+        appMenuOpen: false,
+        addPanel: undefined,
+        writingTools: { view, fromMenu: false },
+      },
+    });
+  }
+
+  showWritingToolsView(view: WritingToolsView) {
+    if (!this.store.screen.writingTools) {
+      return;
+    }
+    this.update({
+      ...this.store,
+      screen: {
+        ...this.store.screen,
+        writingTools: { view, fromMenu: view !== "menu" },
+      },
+    });
+  }
+
+  closeWritingTools() {
+    if (!this.store.screen.writingTools) {
+      return;
+    }
+    this.update({
+      ...this.store,
+      screen: { ...this.store.screen, writingTools: undefined },
+    });
+  }
+
+  openAddPanel() {
+    if (workspace.effectiveScriptMode.peek() === "reading") {
+      workspace.scriptMode.value = "editing";
+    }
+    this.update({
+      ...this.store,
+      screen: {
+        ...this.store.screen,
+        appMenuOpen: false,
+        writingTools: undefined,
+        addPanel: true,
+      },
+    });
+  }
+
+  closeAddPanel() {
+    if (!this.store.screen.addPanel) {
+      return;
+    }
+    this.update({
+      ...this.store,
+      screen: { ...this.store.screen, addPanel: undefined },
+    });
+  }
+
+  async readInsertContext(filename: string): Promise<InsertContext | null> {
+    const projectId = this.store.project.id;
+    const ls = this._workspace.ls;
+    if (!projectId || !ls?.initialization || !ls.connection) {
+      return null;
+    }
+    const uri = this._workspace.fs.getFileUri(projectId, filename);
+    const editor = await this.requestEditor(ReadEditorMessage.type, {
+      textDocument: { uri },
+    });
+    if (!editor) {
+      return null;
+    }
+    await ls.initialization();
+    const symbols = await ls.connection
+      .sendRequest<DocumentSymbol[] | null>("textDocument/documentSymbol", {
+        textDocument: { uri },
+      })
+      .catch(() => undefined);
+    if (symbols === undefined) {
+      return null;
+    }
+    const { text } = editor.textDocument;
+    const { line, character } = editor.caret;
+    const offset = text
+      .split("\n")
+      .slice(0, line)
+      .reduce((total, row) => total + row.length + 1, character);
+    return insertContext(text, offset, sceneSpansOf(symbols));
+  }
+
+  async auditionConstruct(
+    filename: string,
+    audition: { construct: InsertConstruct; name: string } | null,
+  ): Promise<boolean> {
+    const projectId = this.store.project.id;
+    if (!projectId) {
+      return false;
+    }
+    const uri = this._workspace.fs.getFileUri(projectId, filename);
+    const result = await this.requestEditor(
+      AuditionEditorConstructMessage.type,
+      { textDocument: { uri }, audition },
+    );
+    return !!result?.shown;
+  }
+
+  async insertReference(
+    filename: string,
+    construct: InsertConstruct,
+    reference: string,
+  ): Promise<boolean> {
+    const projectId = this.store.project.id;
+    if (!projectId) {
+      return false;
+    }
+    const uri = this._workspace.fs.getFileUri(projectId, filename);
+    const loaded = loadedVersion(uri, FIX_OPEN_WAIT_MS);
+    if (workspace.effectiveScriptMode.peek() === "reading") {
+      workspace.scriptMode.value = "editing";
+    }
+    await this.revealDocument(uri);
+    await loaded;
+    return this.insertConstruct(filename, construct, undefined, reference);
+  }
+
+  async insertConstruct(
+    filename: string,
+    construct: InsertConstruct,
+    name?: string,
+    reference?: string,
+  ): Promise<boolean> {
+    this.closeAddPanel();
+    const projectId = this.store.project.id;
+    if (!projectId) {
+      return false;
+    }
+    const uri = this._workspace.fs.getFileUri(projectId, filename);
+    const result = await this.requestEditor(InsertEditorConstructMessage.type, {
+      textDocument: { uri },
+      construct,
+      ...(name === undefined ? {} : { name }),
+      ...(reference === undefined ? {} : { reference }),
+    });
+    if (!result?.inserted) {
+      showSnackbar({
+        message: "Couldn't add that here. Move to another line and try again.",
+      });
+    }
+    return !!result?.inserted;
+  }
+
+  async toggleBreakpointAtCaret(filename: string) {
+    const projectId = this.store.project.id;
+    if (!projectId) {
+      return;
+    }
+    const uri = this._workspace.fs.getFileUri(projectId, filename);
+    await this.requestEditor(ToggleEditorBreakpointMessage.type, {
+      textDocument: { uri },
+    });
+  }
+
+  startEditing(filename: string) {
+    workspace.scriptMode.value = "editing";
+    this.executeEditorCommand(filename, "focusOnScreen");
+  }
+
+  finishEditing() {
+    if (workspace.scriptMode.peek() !== "editing") {
+      return;
+    }
+    const focused = focusedElement();
+    if (
+      focused instanceof HTMLElement &&
+      focused.closest(".sparkdown-script-editor-root .cm-content")
+    ) {
+      focused.blur();
+    }
+    workspace.scriptMode.value = "reading";
+  }
+
+  openSparkdownGuide() {
+    if (this._route !== "story") {
+      this.navigateTo("story");
+    }
+    this.openWritingTools("guide");
+  }
+
+  setRailWidth(width: number | undefined) {
+    this.update({
+      ...this.store,
+      shell: { ...this.store.shell, railWidth: width },
+    });
+  }
+
+  setOutlineSceneCollapsed(uri: string, scene: string, collapsed: boolean) {
+    const current = this.store.outline?.collapsed?.[uri] ?? [];
+    if (current.includes(scene) === collapsed) {
+      return;
+    }
+    const scenes = collapsed
+      ? [...current, scene]
+      : current.filter((key) => key !== scene);
+    const { [uri]: _previous, ...others } = this.store.outline?.collapsed ?? {};
+    this.update({
+      ...this.store,
+      outline: {
+        ...this.store.outline,
+        collapsed: scenes.length ? { ...others, [uri]: scenes } : others,
+      },
+    });
+  }
+
+  async openOutlineLocation(uri: string, range: Range) {
+    if (this.store.pane !== "logic" || this.store.screen.settingsOpen) {
+      this.navigateTo("story");
+    }
+    await this.showDocument(uri, range, true, true);
+  }
+
+  setRailCompactWidth(width: number | undefined) {
+    this.update({
+      ...this.store,
+      shell: { ...this.store.shell, railCompactWidth: width },
+    });
+  }
+
+  protected _installPrompt: InstallPromptEvent | null = null;
+
+  async refreshDeviceStorage() {
+    this.setDeviceStorage(
+      await settleStorage(navigator.storage, navigator.permissions),
+    );
+  }
+
+  async keepProjectOnDevice() {
+    const probe = await keepOnDevice(navigator.storage, navigator.permissions);
+    this.setDeviceStorage(probe);
+    if (!probe.persisted) {
+      showSnackbar({ message: DEVICE_STORAGE_COPY.keepRefused });
+    }
+  }
+
+  offerAppInstall(prompt: InstallPromptEvent | null) {
+    this._installPrompt = prompt;
+    const current = workspace.deviceStorage.peek();
+    if (current) {
+      this.setDeviceStorage(current);
+    }
+  }
+
+  async installApp() {
+    const prompt = this._installPrompt;
+    if (!prompt) {
+      return;
+    }
+    this.offerAppInstall(null);
+    try {
+      await prompt.prompt();
+    } catch (err) {
+      console.error(err);
+    }
+  }
+
+  protected setDeviceStorage(probe: StorageProbe) {
+    const standalone = (navigator as { standalone?: boolean }).standalone;
+    workspace.deviceStorage.value = {
+      ...probe,
+      install: installOfferOf({
+        installed:
+          standalone === true ||
+          window.matchMedia("(display-mode: standalone)").matches,
+        promptReady: this._installPrompt !== null,
+        homeScreen: standalone === false,
+      }),
+    };
+  }
+
+  openTrash() {
+    workspace.trashOpen.value = true;
+  }
+
+  protected _replacementFile?: File;
+
+  async requestProjectReplace(file: File) {
+    this._replacementFile = file;
+    await this.countProjectReplace(file);
+  }
+
+  async refreshProjectReplace() {
+    const file = this._replacementFile;
+    if (file && workspace.replaceProject.peek()) {
+      await this.countProjectReplace(file);
+    }
+  }
+
+  protected async countProjectReplace(file: File) {
+    const projectId = this.store.project.id;
+    if (!projectId) {
+      return;
+    }
+    const fs = this._workspace.fs;
+    const files = await fs.getFiles(projectId);
+    if (this._replacementFile !== file) {
+      return;
+    }
+    workspace.replaceProject.value = {
+      fileName: file.name,
+      projectName: this.store.project.name || "this project",
+      ...countProjectFiles(
+        Object.keys(files).map((uri) => fs.getRelativePath(projectId, uri)),
+      ),
+    };
+  }
+
+  cancelProjectReplace() {
+    this._replacementFile = undefined;
+    workspace.replaceProject.value = null;
+  }
+
+  async confirmProjectReplace() {
+    if (uploadActive() || projectReplacing()) {
+      return;
+    }
+    const file = this._replacementFile;
+    this.cancelProjectReplace();
+    if (file) {
+      workspace.replacing.value = true;
+      try {
+        await this.importLocalProject(file.name, file.arrayBuffer());
+      } finally {
+        workspace.replacing.value = false;
+      }
+    }
   }
 
   dispose() {
     this._disposers.forEach((dispose) => dispose());
     this._disposers = [];
+    clearTimeout(this._launchLimit);
+    this._launchLimit = undefined;
+    clearTimeout(this._stopWhenCollapsed);
+    this._stopWhenCollapsed = undefined;
+    this.debug.end();
+    this.cacheProjectWorkspace.flush();
   }
 
   protected registerProtocolHandlers() {
@@ -142,6 +867,13 @@ export default class WorkspaceWindow {
       onProtocolMessage(ChangedEditorBreakpointsMessage.type, (m) =>
         this.handleChangedEditorBreakpoints(m),
       ),
+      onProtocolRequest(EvaluateEditorHoverMessage.type, async (m) =>
+        EvaluateEditorHoverMessage.type.response(m.id, {
+          value: await this.debug.evaluate(m.params.expression),
+        }),
+      ),
+      this.followVerifiedBreakpoints(),
+      this.followStopEnds(),
       onProtocolMessage(ChangedEditorPinpointsMessage.type, (m) =>
         this.handleChangedEditorPinpoints(m),
       ),
@@ -150,6 +882,9 @@ export default class WorkspaceWindow {
       ),
       onProtocolMessage(ChangedEditorHighlightsMessage.type, (m) =>
         this.handleChangedEditorHighlights(m),
+      ),
+      onProtocolMessage(ChangedEditorHistoryMessage.type, (m) =>
+        this.handleChangedEditorHistory(m),
       ),
       onProtocolMessage(ChangedEditorStartingValueLinesMessage.type, (m) =>
         this.handleChangedEditorStartingValueLines(m),
@@ -171,11 +906,87 @@ export default class WorkspaceWindow {
   protected _startGameRequestId?: string | number;
 
   protected handleStartGameResponse = (message: StartGameMessage.Response) => {
-    this._startGameRequestId = undefined;
-    if ("error" in message && message.error) {
-      this.endGame();
-    }
+    this.launch("error" in message && message.error ? "refused" : "answered");
   };
+
+  protected _playerConnected = false;
+
+  protected _launchLimit?: ReturnType<typeof setTimeout>;
+
+  protected _playedFromScript = false;
+
+  protected _stopWhenCollapsed?: ReturnType<typeof setTimeout>;
+
+  protected launch(event: LaunchEvent) {
+    const game = this.store.preview.modes.game;
+    const from = launchPhaseOf(game, this._startGameRequestId !== undefined);
+    const next = launchStep(from, event, {
+      connected: this._playerConnected,
+      refused: Boolean(game.playRefusal || game.startRefusal),
+    });
+    if (!next) {
+      return;
+    }
+    const updated = launchGameState(game, from, next);
+    if (updated !== game) {
+      this.updateGame(updated);
+    }
+    for (const effect of next.effects) {
+      this.runLaunchEffect(effect);
+    }
+  }
+
+  protected runLaunchEffect(effect: LaunchEffect) {
+    switch (effect) {
+      case "armLimit":
+        clearTimeout(this._launchLimit);
+        this._launchLimit = setTimeout(() => {
+          this._launchLimit = undefined;
+          this.launch("limit");
+        }, LAUNCH_LIMIT_MS);
+        return;
+      case "clearLimit":
+        clearTimeout(this._launchLimit);
+        this._launchLimit = undefined;
+        return;
+      case "sendStart": {
+        const request = StartGameMessage.type.request({});
+        this._startGameRequestId = request.id;
+        sendProtocolMessage(request);
+        return;
+      }
+      case "forgetStart":
+        this._startGameRequestId = undefined;
+        return;
+      case "sendStop":
+        sendProtocolMessage(StopGameMessage.type.request({}));
+        return;
+      case "startDebug":
+        void this.debug.start(this.getOpenedDocumentUri() ?? "");
+        return;
+      case "endDebug":
+        this.debug.end();
+        return;
+      case "clearStatuses":
+        statuses.clear();
+        return;
+      case "sayLimit":
+        showSnackbar({ message: LAUNCH_LIMIT_MESSAGE });
+        return;
+      case "markEnded":
+        return;
+    }
+  }
+
+  connectPlayer() {
+    this._playerConnected = true;
+    this.launch("connected");
+  }
+
+  disconnectPlayer() {
+    this._playerConnected = false;
+    this.launch("lost");
+  }
 
   get store() {
     return workspace.current;
@@ -191,6 +1002,7 @@ export default class WorkspaceWindow {
   protected update(store: WorkspaceCache) {
     workspace.current = store;
     this.cacheProjectWorkspace(store);
+    this.syncRouteHash();
   }
 
   protected cacheProjectId(id: string) {
@@ -201,19 +1013,11 @@ export default class WorkspaceWindow {
     localStorage.setItem(WorkspaceConstants.LOADED_PROJECT_STORAGE_KEY, id);
   }
 
-  setAccount(info: AccountInfo | null) {
-    workspace.account.value = info ?? null;
-  }
-
-  clearAccount() {
-    workspace.account.value = null;
-  }
-
   protected handleShowDocument = async (
     message: ShowDocumentMessage.Request,
   ) => {
     const { uri, selection, takeFocus } = message.params;
-    const result = await this.showDocument(uri, selection, takeFocus);
+    const result = await this.revealDocument(uri, selection, takeFocus ?? true);
     return ShowDocumentMessage.type.response(message.id, result);
   };
 
@@ -221,11 +1025,15 @@ export default class WorkspaceWindow {
     message: ApplyWorkspaceEditMessage.Request,
   ) => {
     const { label, edit, metadata } = message.params;
-    const result = await this._workspace.fs.applyWorkspaceEdit(
+    const result = await applyEditorEdit(
+      this._workspace.fs,
       edit,
-      label,
-      metadata,
+      label ?? "Edit",
+      metadata?.action?.kind as EditorEditKind | undefined,
     );
+    if (!result.applied) {
+      showSnackbar({ message: failureOf(result, "Nothing was changed.") });
+    }
     return ApplyWorkspaceEditMessage.type.response(message.id, result);
   };
 
@@ -234,7 +1042,7 @@ export default class WorkspaceWindow {
   ) => {
     const { textDocument, visibleRange } = message.params;
     const uri = textDocument.uri;
-    const filename = uri.split("/").slice(-1).join("");
+    const filename = this.relativePathOf(uri);
     const pane = this.getPaneType(filename);
     const panel = this.getPanelType(filename);
     if (pane && panel) {
@@ -265,7 +1073,7 @@ export default class WorkspaceWindow {
   ) => {
     const { textDocument, selectedRange, hasFocus } = message.params;
     const uri = textDocument.uri;
-    const filename = uri.split("/").slice(-1).join("");
+    const filename = this.relativePathOf(uri);
     const pane = this.getPaneType(filename);
     const panel = this.getPanelType(filename);
     if (pane && panel) {
@@ -300,17 +1108,82 @@ export default class WorkspaceWindow {
   ) => {
     const { textDocument, breakpointLines } = message.params;
     const uri = textDocument.uri;
+    this.setBreakpointLines(uri, breakpointLines);
+    void this.debug.setBreakpoints(uri, breakpointLines);
+  };
+
+  protected setBreakpointLines(uri: string, lines: number[]) {
     this.update({
       ...this.store,
       debug: {
         ...this.store.debug,
         breakpoints: {
           ...this.store.debug.breakpoints,
-          [uri]: breakpointLines,
+          [uri]: lines,
         },
       },
     });
-  };
+  }
+
+  setWatchExpressions(expressions: readonly string[]) {
+    this.update({
+      ...this.store,
+      debug: { ...this.store.debug, watch: [...expressions] },
+    });
+  }
+
+  protected scriptSource(uri: string) {
+    const fs = this._workspace.fs;
+    const root = `${fs.getDirectoryUri(this.store.project.id ?? "")}/`;
+    return uri.startsWith(root)
+      ? { path: uri.slice(root.length), inProject: true }
+      : { path: fs.getFilename(uri), inProject: false };
+  }
+
+  protected followVerifiedBreakpoints() {
+    let followed = workspace.debugSession.peek().breakpoints;
+    return workspace.debugSession.subscribe(({ breakpoints }) => {
+      if (breakpoints === followed) {
+        return;
+      }
+      const previous = followed;
+      followed = breakpoints;
+      for (const [uri, verified] of Object.entries(breakpoints)) {
+        if (verified !== previous[uri]) {
+          this.applyVerifiedBreakpoints(uri, verified);
+        }
+      }
+    });
+  }
+
+  protected followStopEnds() {
+    let stopped = workspace.debugSession.peek().stopped;
+    return workspace.debugSession.subscribe((session) => {
+      const ended = stopped != null && session.stopped !== stopped;
+      stopped = session.stopped;
+      if (ended) {
+        sendProtocolMessage(HideEditorHoverValuesMessage.type.notification({}));
+      }
+    });
+  }
+
+  protected applyVerifiedBreakpoints(uri: string, verified: EditorBreakpoint[]) {
+    const lines = [...new Set(verified.map((b) => b.line))].sort((a, b) => a - b);
+    const states = lines.map((line): EditorBreakpoint => {
+      if (verified.some((b) => b.line === line && b.verified)) {
+        return { line, verified: true };
+      }
+      const message = verified.find((b) => b.line === line)?.message;
+      return message == null ? { line, verified: false } : { line, verified: false, message };
+    });
+    this.setBreakpointLines(uri, lines);
+    sendProtocolMessage(
+      SetEditorBreakpointsMessage.type.request({
+        textDocument: { uri },
+        breakpoints: states,
+      }),
+    );
+  }
 
   protected handleChangedEditorStartingValueLines = (
     message: ChangedEditorStartingValueLinesMessage.Notification,
@@ -357,27 +1230,14 @@ export default class WorkspaceWindow {
     });
   };
 
-  recordPublishedDiagnostics({ uri, diagnostics }: PublishDiagnosticsParams) {
-    const summary = { ...this.store.debug.diagnosticsSummary };
-    delete summary[uri];
-    const counts = { errors: 0, warnings: 0, infos: 0 };
-    for (const d of diagnostics) {
-      if (d.severity === 1) {
-        counts.errors++;
-      } else if (d.severity === 2) {
-        counts.warnings++;
-      } else {
-        counts.infos++;
-      }
-    }
-    this.update({
-      ...this.store,
-      debug: {
-        ...this.store.debug,
-        diagnosticsSummary:
-          diagnostics.length > 0 ? { ...summary, [uri]: counts } : summary,
-      },
-    });
+  protected handleChangedEditorHistory(
+    message: ChangedEditorHistoryMessage.Notification,
+  ) {
+    const { textDocument, canUndo, canRedo } = message.params;
+    workspace.editorHistory.value = {
+      ...workspace.editorHistory.peek(),
+      [this.relativePathOf(textDocument.uri)]: { canUndo, canRedo },
+    };
   }
 
   protected handleCompiledProgram = (
@@ -389,6 +1249,10 @@ export default class WorkspaceWindow {
     const story =
       !!projectId &&
       program.uri === this._workspace.fs.getFileUri(projectId, "main.sd");
+    if (story) {
+      this._storyProgram = program;
+      this.setStoryFrontMatter(program.frontMatter ?? {});
+    }
     this.update({
       ...this.store,
       preview: {
@@ -402,9 +1266,10 @@ export default class WorkspaceWindow {
         },
       },
     });
+    this.applyStartRefusal();
   };
-  protected handleScreenSizeChange = (query: MediaQueryListEvent) => {
-    const horizontalLayout = query.matches;
+  protected handleLayoutChange = (layout: Layout) => {
+    const horizontalLayout = layout !== "phone";
     this.update({
       ...this.store,
       screen: {
@@ -601,17 +1466,22 @@ export default class WorkspaceWindow {
   }
 
   getPanelType(filenameOrUri: string) {
-    const base = filenameOrUri.split("/").pop() ?? "";
-    const dot = base.lastIndexOf(".");
-    const name = dot > 0 ? base.slice(0, dot) : base;
-    const ext = dot > 0 ? base.slice(dot + 1) : "";
-    if (name === "main" && ext === "sd") {
+    if (this.relativePathOf(filenameOrUri) === "main.sd") {
       return "main";
     }
-    if (isScriptExtension(ext)) {
+    if (isScriptExtension(this.extOfBasename(filenameOrUri))) {
       return "scripts";
     }
     return null;
+  }
+
+  private relativePathOf(filenameOrUri: string) {
+    return filenameOrUri.includes("://")
+      ? this._workspace.fs.getRelativePath(
+          this.store.project.id ?? "",
+          filenameOrUri,
+        )
+      : filenameOrUri;
   }
 
   private extOfBasename(filenameOrUri: string) {
@@ -717,16 +1587,31 @@ export default class WorkspaceWindow {
     uri: string,
     range?: Range,
     takeFocus?: boolean,
+    userEvent?: boolean,
   ): Promise<ShowDocumentResult> {
-    const filename = this._workspace.fs.getRelativePath(
-      this.store.project.id ?? "",
-      uri,
-    );
+    const projectId = this.store.project.id ?? "";
+    if (!uri.startsWith(this._workspace.fs.getFileUri(projectId, ""))) {
+      return { success: false };
+    }
+    const filename = this._workspace.fs.getRelativePath(projectId, uri);
     const pane = this.getPaneType(filename);
     const panel = this.getPanelType(filename);
     if (!pane || !panel) {
       return { success: false };
     }
+    const panels = this.store.panes[pane].panels;
+    const scripts = (
+      panels as Record<string, { activeEditor?: EditorState } | undefined>
+    )["scripts"];
+    const coveringEditor =
+      panel === "main" && scripts?.activeEditor?.open
+        ? {
+            scripts: {
+              ...scripts,
+              activeEditor: { ...scripts.activeEditor, open: false },
+            },
+          }
+        : {};
     this.update({
       ...this.store,
       panes: {
@@ -736,11 +1621,13 @@ export default class WorkspaceWindow {
           view: panel === "main" ? "list" : "logic-editor",
           panel: panel,
           panels: {
-            ...this.store.panes[pane].panels,
+            ...panels,
+            ...coveringEditor,
             [panel]: {
               ...this.store.panes[pane].panels[panel],
               activeEditor: {
                 ...this.store.panes[pane].panels[panel]?.activeEditor,
+                open: true,
                 filename: filename,
                 focused:
                   takeFocus ??
@@ -749,7 +1636,10 @@ export default class WorkspaceWindow {
                 selectedRange: range
                   ? { ...range }
                   : this.store.panes[pane].panels[panel]?.activeEditor
-                      ?.selectedRange,
+                        ?.filename === filename
+                    ? this.store.panes[pane].panels[panel]?.activeEditor
+                        ?.selectedRange
+                    : undefined,
               },
             },
           },
@@ -763,15 +1653,152 @@ export default class WorkspaceWindow {
           range,
           scrollIntoView: "center",
           takeFocus,
+          userEvent,
         }),
       );
     }
     return { success: true };
   }
 
-  search(uri: string) {
+  protected setStoryFrontMatter(frontMatter: Record<string, string[]>) {
+    workspace.storyFrontMatter.value = frontMatter;
+  }
+
+  async editMainAt(line: number) {
+    const projectId = this.store.project.id;
+    if (!projectId) {
+      return;
+    }
+    const position = { line, character: 0 };
+    await this.showDocument(
+      this._workspace.fs.getFileUri(projectId, "main.sd"),
+      { start: position, end: position },
+      true,
+    );
+    this.navigateTo("story");
+  }
+
+  protected requestEditor<M extends string, P, R>(
+    type: MessageProtocolRequestType<M, P, R>,
+    params: P,
+    timeout = 3000,
+  ): Promise<R | null> {
+    const request = type.request(params);
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => {
+        stop();
+        resolve(null);
+      }, timeout);
+      const stop = onProtocolMessage(
+        {
+          is: (m: unknown): m is ResponseMessage<M, R> =>
+            type.isResponse(m, request.id),
+        },
+        (message) => {
+          clearTimeout(timer);
+          stop();
+          resolve(("result" in message ? message.result : null) ?? null);
+        },
+      );
+      sendProtocolMessage(request);
+    });
+  }
+
+  async readEditorKeybindings(filename: string) {
+    const projectId = this.store.project.id;
+    if (!projectId) {
+      return null;
+    }
+    const uri = this._workspace.fs.getFileUri(projectId, filename);
+    return this.requestEditor(ReadEditorKeybindingsMessage.type, {
+      textDocument: { uri },
+    });
+  }
+
+  async readNameAtCaret(filename: string): Promise<NameAtCaret | null> {
+    const projectId = this.store.project.id;
+    const ls = this._workspace.ls;
+    if (!projectId || !ls?.initialization || !ls.connection) {
+      return null;
+    }
+    const uri = this._workspace.fs.getFileUri(projectId, filename);
+    const editor = await this.requestEditor(ReadEditorMessage.type, {
+      textDocument: { uri },
+    });
+    if (!editor) {
+      return null;
+    }
+    const position = editor.caret;
+    const textDocument = { uri };
+    await ls.initialization();
+    const [highlights, definitions] = await Promise.all([
+      ls.connection.sendRequest<HighlightLike[] | null>(
+        "textDocument/documentHighlight",
+        { textDocument, position },
+      ),
+      ls.connection.sendRequest<HighlightLike[] | null>(
+        "textDocument/definition",
+        { textDocument, position },
+      ),
+    ]);
+    const range = nameRangeAt(highlights, position);
+    if (!range) {
+      return null;
+    }
+    const text = editor.textDocument.text;
+    const name = textOf(text, range);
+    if (!name.trim()) {
+      return null;
+    }
+    const definition = definitionOf(definitions);
+    if (!definition) {
+      return {
+        uri,
+        position,
+        name,
+        kind: isCue(lineOf(text, position.line), name) ? "character" : "name",
+        definition: null,
+      };
+    }
+    const definitionText =
+      definition.uri === uri
+        ? text
+        : isScriptUri(definition.uri)
+          ? await this._workspace.fs.getFileText(definition.uri)
+          : "";
+    return {
+      uri,
+      position,
+      name,
+      kind: kindOfDefinition(
+        definition.uri,
+        lineOf(definitionText, definition.range.start.line),
+      ),
+      definition,
+      ...(isScriptUri(definition.uri) || this.listsAssetUri(definition.uri)
+        ? {}
+        : { outsideAssets: true }),
+    };
+  }
+
+  private listsAssetUri(uri: string) {
+    return assetsPageLists(
+      this.relativePathOf(uri),
+      workspace.assetListing.peek()?.folders ?? [],
+    );
+  }
+
+  executeEditorCommand(filename: string, command: EditorCommand) {
+    const projectId = this.store.project.id;
+    if (!projectId) {
+      return;
+    }
+    const uri = this._workspace.fs.getFileUri(projectId, filename);
     sendProtocolMessage(
-      SearchEditorMessage.type.request({ textDocument: { uri } }),
+      ExecuteEditorCommandMessage.type.request({
+        textDocument: { uri },
+        command,
+      }),
     );
   }
 
@@ -888,7 +1915,69 @@ export default class WorkspaceWindow {
     sendProtocolMessage(DidExpandPreviewPaneMessage.type.notification({}));
   }
 
+  coversScript() {
+    return !!this.store.preview.revealed && previewInStrip(layoutState.current());
+  }
+
+  followExecutedLines(
+    executedLines: Record<string, { last?: number | null }> | undefined,
+  ) {
+    if (this.coversScript()) {
+      return;
+    }
+    const editor = this.getActiveEditorForPane("logic");
+    const line = editor ? executedLines?.[editor.uri]?.last : undefined;
+    if (editor && line != null) {
+      this.showDocument(
+        editor.uri,
+        { start: { line, character: 0 }, end: { line, character: 0 } },
+        false,
+      );
+    }
+  }
+
+  openFullView() {
+    this._playedFromScript = false;
+    this.expandPreviewPane();
+  }
+
+  playInFullView() {
+    if (!this.store.preview.revealed) {
+      this._playedFromScript = true;
+    }
+    if (!playsGame(workspaceSettings.preferences.peek().previewMode)) {
+      this.setPreviewMode("game");
+    }
+    const game = this.store.preview.modes.game;
+    if (launchPhaseOf(game, this._startGameRequestId !== undefined) === "idle") {
+      this.launch("press");
+    }
+    this.expandPreviewPane();
+  }
+
+  async revealPlayRefusal() {
+    const refusal = this.store.preview.modes.game.playRefusal;
+    const projectId = this.store.project.id;
+    if (!refusal || !projectId) {
+      return;
+    }
+    const target = playRefusalTarget(problems.problems.peek(), refusal);
+    await problems.jump({
+      uri: target.uri ?? this._workspace.fs.getFileUri(projectId, ENTRY_SCRIPT),
+      line: target.line,
+      character: target.character,
+    });
+  }
+
   collapsePreviewPane() {
+    this._playedFromScript = false;
+    if (this.coversScript()) {
+      clearTimeout(this._stopWhenCollapsed);
+      this._stopWhenCollapsed = setTimeout(
+        () => this.finishPreviewCollapse(),
+        COLLAPSED_STOP_LIMIT_MS,
+      );
+    }
     this.update({
       ...this.store,
       preview: {
@@ -899,14 +1988,26 @@ export default class WorkspaceWindow {
     sendProtocolMessage(DidCollapsePreviewPaneMessage.type.notification({}));
   }
 
+  finishPreviewCollapse() {
+    if (this._stopWhenCollapsed === undefined) {
+      return;
+    }
+    clearTimeout(this._stopWhenCollapsed);
+    this._stopWhenCollapsed = undefined;
+    if (!this.store.preview.revealed) {
+      this.stopGame();
+    }
+  }
+
   setPreviewMode(mode: PreviewMode) {
-    this.update({
-      ...this.store,
-      preview: {
-        ...this.store.preview,
-        mode,
-      },
-    });
+    const current = workspaceSettings.preferences.peek().previewMode;
+    if (current === mode) {
+      return;
+    }
+    if (!playsGame(current) || !playsGame(mode)) {
+      this.stopGame();
+    }
+    workspaceSettings.setPreference("previewMode", mode);
   }
 
   startEditingProjectName() {
@@ -921,9 +2022,13 @@ export default class WorkspaceWindow {
 
   async finishEditingProjectName(name: string) {
     const id = this.store.project.id;
-    const validName = name || WorkspaceConstants.DEFAULT_PROJECT_NAME;
     if (id) {
       const previousName = this.store.project.name;
+      const check = checkName(name, previousName || "");
+      const validName =
+        check.status === "empty"
+          ? previousName || WorkspaceConstants.DEFAULT_PROJECT_NAME
+          : name;
       this.update({
         ...this.store,
         project: {
@@ -938,81 +2043,101 @@ export default class WorkspaceWindow {
       const changedName = validName !== previousName;
       if (changedName) {
         await this._workspace.fs.writeProjectMetadata(id, "name", validName);
-        await this.recordScriptChange();
       }
       return changedName;
     }
     return false;
   }
 
-  startPickingRemoteProjectResource() {
-    this.update({
-      ...this.store,
-      screen: {
-        ...this.store.screen,
-        pickingResource: true,
-      },
-    });
-  }
-
-  finishPickingRemoteProjectResource() {
-    this.update({
-      ...this.store,
-      screen: {
-        ...this.store.screen,
-        pickingResource: false,
-      },
-    });
-  }
-
-  startGame() {
-    if (!this.store.preview.modes.game.running) {
-      this.update({
-        ...this.store,
-        preview: {
-          ...this.store.preview,
-          modes: {
-            ...this.store.preview.modes,
-            game: {
-              ...this.store.preview.modes.game,
-              loading: false,
-              running: true,
-            },
-          },
-        },
-      });
-      const request = StartGameMessage.type.request({});
-      this._startGameRequestId = request.id;
-      sendProtocolMessage(request);
-      if (this.store.preview.modes.game.paused) {
-        this.unpauseGame();
+  async renameScript(filename: string, draft: string): Promise<NameCheck> {
+    const projectId = this.store.project.id;
+    const { folder, name, ext } = splitScriptPath(filename);
+    if (!projectId || filename === "main.sd") {
+      return { status: "unchanged" };
+    }
+    const draftCheck = checkName(draft, name);
+    if (draftCheck.status !== "renamed") {
+      if (draftCheck.status === "invalid") {
+        showSnackbar({ message: "A script name can't contain a slash." });
+      } else if (draftCheck.status === "empty") {
+        showSnackbar({ message: "A script needs a name." });
       }
+      return draftCheck;
     }
+    const fs = this._workspace.fs;
+    const files = await fs.getFiles(projectId);
+    const taken = Object.keys(files)
+      .map((uri) => fs.getRelativePath(projectId, uri))
+      .filter((path) => path !== filename)
+      .map((path) => splitScriptPath(path))
+      .filter((other) => other.folder === folder && other.ext === ext)
+      .map((other) => other.name);
+    const check = checkName(draft, name, taken);
+    if (check.status === "collision") {
+      showSnackbar({ message: `A script named ${check.name} already exists.` });
+    }
+    if (check.status !== "renamed") {
+      return check;
+    }
+    const newFilename = joinScriptPath(folder, check.name, ext);
+    const rename = await renameOrReport(filename, newFilename, () =>
+      fs.renameFileWithReferences(projectId, filename, newFilename),
+    );
+    if (!rename.renamed) {
+      return check;
+    }
+    const { referencesUpdated } = rename.result;
+    this.followRenamedScript(filename, newFilename);
+    showSnackbar({
+      message:
+        referencesUpdated > 0
+          ? `Renamed to ${check.name}. Linked includes were updated.`
+          : `Renamed to ${check.name}.`,
+    });
+    return check;
   }
 
-  endGame() {
-    if (this.store.preview.modes.game.running) {
-      this.update({
-        ...this.store,
-        preview: {
-          ...this.store.preview,
-          modes: {
-            ...this.store.preview.modes,
-            game: {
-              ...this.store.preview.modes.game,
-              loading: false,
-              running: false,
-              ended: false,
-            },
+  private followRenamedScript(from: string, to: string) {
+    const logic = this.store.panes.logic;
+    const scripts = logic.panels.scripts;
+    const editor = scripts?.activeEditor;
+    if (!scripts || !editor || editor.filename !== from) {
+      return;
+    }
+    if (editor.open) {
+      this.openFileEditor(to, from);
+      return;
+    }
+    this.update({
+      ...this.store,
+      panes: {
+        ...this.store.panes,
+        logic: {
+          ...logic,
+          panels: {
+            ...logic.panels,
+            scripts: { ...scripts, activeEditor: { ...editor, filename: to } },
           },
         },
-      });
-    }
+      },
+    });
+  }
+
+  syncGameStarted() {
+    this.launch("reported");
+  }
+
+  syncGameExited() {
+    this.launch("exited");
   }
 
   syncGameEnded(ended: boolean) {
+    if (ended) {
+      this.launch("ended");
+      return;
+    }
     const game = this.store.preview.modes.game;
-    if (!game.running || (Boolean(game.ended) === ended && !game.loading)) {
+    if (!inPlay(game) || (!game.ended && !game.loading)) {
       return;
     }
     this.update({
@@ -1038,7 +2163,7 @@ export default class WorkspaceWindow {
         ...this.store.preview,
         modes: {
           ...this.store.preview.modes,
-          game: { ...game, loading: true },
+          game: { ...game, loading: true, picks: {} },
         },
       },
     });
@@ -1046,153 +2171,273 @@ export default class WorkspaceWindow {
   }
 
   stopGame() {
-    if (this.store.preview.modes.game.running) {
-      this.endGame();
-      sendProtocolMessage(StopGameMessage.type.request({}));
+    this.launch("stop");
+  }
+
+  async pauseGame() {
+    const game = this.store.preview.modes.game;
+    if (game.running && !game.paused && (await this.debug.pause())) {
+      this.syncGamePaused(true);
     }
   }
 
-  pauseGame() {
-    if (!this.store.preview.modes.game.paused) {
-      this.update({
-        ...this.store,
-        preview: {
-          ...this.store.preview,
-          modes: {
-            ...this.store.preview.modes,
-            game: {
-              ...this.store.preview.modes.game,
-              paused: true,
-            },
-          },
+  async unpauseGame() {
+    if (this.store.preview.modes.game.paused && (await this.debug.continue())) {
+      this.syncGamePaused(false);
+    }
+  }
+
+  syncGameSize(size: GameSize) {
+    const game = this.store.preview.modes.game;
+    const last = game.size;
+    if (
+      last &&
+      last.width === size.width &&
+      last.height === size.height &&
+      last.aspectRatio === size.aspectRatio
+    ) {
+      return;
+    }
+    this.updateGame({ ...game, size });
+  }
+
+  syncGamePosition(position: GamePosition) {
+    const game = this.store.preview.modes.game;
+    const last = game.position;
+    if (last?.uri === position.uri && last.line === position.line) {
+      return;
+    }
+    this.updateGame({ ...game, position });
+  }
+
+  protected updateGame(game: GameState) {
+    this.update({
+      ...this.store,
+      preview: {
+        ...this.store.preview,
+        modes: { ...this.store.preview.modes, game },
+      },
+    });
+  }
+
+  syncGameChose(option?: { uri: string; line: number }) {
+    const game = this.store.preview.modes.game;
+    if (!inPlay(game)) {
+      return;
+    }
+    const picks = game.picks ?? {};
+    const picked = option ? (picks[option.uri] ?? []) : [];
+    this.updateGame({
+      ...game,
+      choosing: false,
+      picks:
+        option && !picked.includes(option.line)
+          ? { ...picks, [option.uri]: [...picked, option.line] }
+          : picks,
+    });
+  }
+
+  syncGameChoosing(choosing: boolean) {
+    const game = this.store.preview.modes.game;
+    if (Boolean(game.choosing) === choosing || (choosing && !inPlay(game))) {
+      return;
+    }
+    this.updateGame({ ...game, choosing });
+  }
+
+  async revealDocument(uri: string, range?: Range, takeFocus = true) {
+    if (typeof document !== "undefined" && document.fullscreenElement) {
+      await document.exitFullscreen().catch(() => {});
+    }
+    if (this.store.preview.revealed) {
+      this.collapsePreviewPane();
+    }
+    const result = await this.showDocument(uri, range, takeFocus, true);
+    if (routeOfState(this.store) !== "story") {
+      this.navigateTo("story");
+    }
+    return result;
+  }
+
+  syncShownBeatDescription(description: ShownBeatDescription) {
+    const now = workspace.previewShownBeatDescription.value;
+    if (JSON.stringify(now) === JSON.stringify(description)) {
+      return;
+    }
+    workspace.previewShownBeatDescription.value = description;
+  }
+
+  syncPreviewBeat(beat: { playing: boolean; refusal: string | null }) {
+    const game = this.store.preview.modes.game;
+    const refusal = beat.refusal ?? undefined;
+    if (
+      Boolean(game.beatPlaying) === beat.playing &&
+      game.beatRefusal === refusal
+    ) {
+      return;
+    }
+    this.update({
+      ...this.store,
+      preview: {
+        ...this.store.preview,
+        modes: {
+          ...this.store.preview.modes,
+          game: { ...game, beatPlaying: beat.playing, beatRefusal: refusal },
         },
-      });
-      sendProtocolMessage(PauseGameMessage.type.request({}));
-    }
+      },
+    });
   }
 
-  unpauseGame() {
-    if (this.store.preview.modes.game.paused) {
-      this.update({
-        ...this.store,
-        preview: {
-          ...this.store.preview,
-          modes: {
-            ...this.store.preview.modes,
-            game: {
-              ...this.store.preview.modes.game,
-              paused: false,
-            },
-          },
+  protected _playerStartRefusal: string | null = null;
+
+  protected _heldStart: { file: string; line: number } | null = null;
+
+  protected _storyProgram?: SparkProgram;
+
+  syncStartRefusal(refusal: string | null) {
+    this._playerStartRefusal = refusal;
+    this.applyStartRefusal();
+  }
+
+  syncHeldStart(start: { file: string; line: number } | null) {
+    this._heldStart = start;
+    this.applyStartRefusal();
+  }
+
+  protected applyStartRefusal() {
+    const held = this._heldStart;
+    const program = this._storyProgram;
+    const refusal = held
+      ? program && held.file in (program.scripts ?? {})
+        ? startRefusalAt(program, held)
+        : null
+      : this._playerStartRefusal;
+    const game = this.store.preview.modes.game;
+    const startRefusal = refusal ?? undefined;
+    if (game.startRefusal === startRefusal) {
+      return;
+    }
+    this.updateGame({ ...game, startRefusal });
+  }
+
+  playBeat() {
+    const game = this.store.preview.modes.game;
+    if (
+      game.running ||
+      game.starting ||
+      game.loading ||
+      game.playRefusal ||
+      game.beatRefusal
+    ) {
+      return;
+    }
+    sendProtocolMessage(PlayBeatMessage.type.request({}));
+  }
+
+  syncGamePaused(paused: boolean) {
+    const game = this.store.preview.modes.game;
+    if (!inPlay(game) || Boolean(game.paused) === paused) {
+      return;
+    }
+    this.update({
+      ...this.store,
+      preview: {
+        ...this.store.preview,
+        modes: {
+          ...this.store.preview.modes,
+          game: { ...game, paused },
         },
+      },
+    });
+  }
+
+  async stepGame(traversal: StepTraversal) {
+    const game = this.store.preview.modes.game;
+    if (!game.running || stepRefusals(game, workspace.debugSession.peek())[traversal]) {
+      return false;
+    }
+    return traversal === "over"
+      ? this.debug.next()
+      : traversal === "in"
+        ? this.debug.stepIn()
+        : this.debug.stepOut();
+  }
+
+  followRoll(restored: SettledBeat) {
+    this.syncGameChoosing(restored.choices.length > 0);
+    const location = restored.location;
+    if (location) {
+      this.followPosition({
+        uri: location.uri,
+        line: location.range.start.line,
       });
-      sendProtocolMessage(UnpauseGameMessage.type.request({}));
     }
   }
 
-  stepGameClock(seconds: number) {
-    if (seconds < 0) {
-      const paused = this.store.preview.modes.game.paused;
-      if (!paused) {
-        this.pauseGame();
-      }
+  followPosition(position: GamePosition) {
+    this.syncGamePosition(position);
+    const at = { line: position.line, character: 0 };
+    void this.showDocument(position.uri, { start: at, end: at }, false);
+  }
+
+  followStop(position: GamePosition) {
+    this.syncGamePaused(true);
+    const highlights = this.store.debug.highlights ?? {};
+    const lines = highlights[position.uri] ?? [];
+    if (!lines.includes(position.line)) {
+      this.setHighlights({
+        ...highlights,
+        [position.uri]: [...lines, position.line].sort((a, b) => a - b),
+      });
     }
-    sendProtocolMessage(StepGameClockMessage.type.request({ seconds }));
+    this.followPosition(position);
+  }
+
+  continueGame() {
+    const game = this.store.preview.modes.game;
+    if (game.running && !game.ended && !game.paused) {
+      sendProtocolMessage(ContinueGameMessage.type.request({}));
+    }
+  }
+
+  async skipBeat(
+    direction: SkipDirection,
+    to: RollDebugTarget = "beat",
+  ): Promise<boolean> {
+    const game = this.store.preview.modes.game;
+    if (skipRefusal(game, workspace.debugSession.peek(), direction)) {
+      return false;
+    }
+    if (game.running) {
+      return direction < 0 ? this.debug.rollBack(to) : this.debug.rollForward(to);
+    }
+    const ls = this._workspace.ls;
+    if (!ls) {
+      return false;
+    }
+    this._skipBeat ??= createPreviewBeatSkipper({ window: this, ls });
+    return this._skipBeat(direction);
+  }
+
+  async goBackToChoice(checkpoint: number): Promise<boolean> {
+    if (!this.store.preview.modes.game.running) {
+      return false;
+    }
+    return this.debug.rollBack("choice", checkpoint);
   }
 
   toggleGameRunning() {
-    if (this.store.preview.modes.game.running) {
-      this.stopGame();
-    } else if (!this.store.preview.modes.game.playRefusal) {
-      this.startGame();
+    const game = this.store.preview.modes.game;
+    if (
+      this._playedFromScript &&
+      this.coversScript() &&
+      launchPhaseOf(game, this._startGameRequestId !== undefined) !== "idle"
+    ) {
+      this.collapsePreviewPane();
+      return;
     }
-  }
-
-  toggleGamePaused() {
-    if (this.store.preview.modes.game.paused) {
-      this.unpauseGame();
-    } else {
-      this.pauseGame();
-    }
-  }
-
-  protected restoreAnimatePortraits() {
-    const cached = localStorage.getItem(
-      WorkspaceConstants.ANIMATE_PORTRAITS_STORAGE_KEY,
-    );
-    workspace.animatePortraits.value = cached !== "false";
-  }
-
-  setAnimatePortraits(enabled: boolean) {
-    workspace.animatePortraits.value = enabled;
-    localStorage.setItem(
-      WorkspaceConstants.ANIMATE_PORTRAITS_STORAGE_KEY,
-      String(enabled),
-    );
-    sendProtocolMessage(SetAnimatePortraitsMessage.type.request({ enabled }));
-  }
-
-  toggleAnimatePortraits() {
-    this.setAnimatePortraits(!workspace.animatePortraits.peek());
-  }
-
-  enableDebugging() {
-    if (!this.store.preview.modes.game.debugging) {
-      this.update({
-        ...this.store,
-        preview: {
-          ...this.store.preview,
-          modes: {
-            ...this.store.preview.modes,
-            game: {
-              ...this.store.preview.modes.game,
-              debugging: true,
-            },
-          },
-        },
-      });
-      sendProtocolMessage(EnableGameDebugMessage.type.request({}));
-    }
-  }
-
-  disableDebugging() {
-    if (this.store.preview.modes.game.debugging) {
-      this.update({
-        ...this.store,
-        preview: {
-          ...this.store.preview,
-          modes: {
-            ...this.store.preview.modes,
-            game: {
-              ...this.store.preview.modes.game,
-              debugging: false,
-            },
-          },
-        },
-      });
-      sendProtocolMessage(DisableGameDebugMessage.type.request({}));
-    }
-  }
-
-  unloadProject() {
-    const id = WorkspaceConstants.LOCAL_PROJECT_ID;
-    this.update({
-      ...this.store,
-      project: {
-        ...this.store.project,
-        id,
-        directory: this._workspace.fs.getDirectoryUri(id),
-        name: undefined,
-      },
-      sync: {
-        ...this.store.sync,
-        status: "loading",
-      },
-      screen: {
-        ...this.store.screen,
-        editingName: false,
-      },
-    });
+    this._playedFromScript = false;
+    this.launch("press");
   }
 
   loadNewProject(id: string) {
@@ -1207,456 +2452,39 @@ export default class WorkspaceWindow {
   protected async _loadProject() {
     try {
       const id = this.store.project.id || WorkspaceConstants.LOCAL_PROJECT_ID;
-      if (id === WorkspaceConstants.LOCAL_PROJECT_ID) {
-        const name =
-          (await this._workspace.fs.readProjectMetadata(id, "name")) ||
-          WorkspaceConstants.DEFAULT_PROJECT_NAME;
-        this.update({
-          ...this.store,
-          project: {
-            ...this.store.project,
-            id,
-            directory: this._workspace.fs.getDirectoryUri(id),
-            name,
-          },
-          sync: {
-            ...this.store.sync,
-            status: "cached",
-          },
-          screen: {
-            ...this.store.screen,
-            editingName: false,
-          },
-        });
-      } else {
-        await this.syncProject(false);
-      }
+      const name =
+        (await this._workspace.fs.readProjectMetadata(id, "name")) ||
+        WorkspaceConstants.DEFAULT_PROJECT_NAME;
+      this.update({
+        ...this.store,
+        project: {
+          ...this.store.project,
+          id,
+          directory: this._workspace.fs.getDirectoryUri(id),
+          name,
+        },
+        storage: {
+          ...this.store.storage,
+          status: "cached",
+        },
+        screen: {
+          ...this.store.screen,
+          editingName: false,
+        },
+      });
       this.cacheProjectId(id);
       return id;
     } catch (err: any) {
       console.error(err, err.stack);
       this.update({
         ...this.store,
-        sync: {
-          ...this.store.sync,
+        storage: {
+          ...this.store.storage,
           status: "load_error",
         },
       });
     }
     return undefined;
-  }
-
-  async syncProject(pushLocalChanges = true) {
-    try {
-      const id = this.store.project.id;
-      if (id && id !== "local") {
-        this.update({
-          ...this.store,
-          sync: {
-            ...this.store.sync,
-            status: "syncing",
-          },
-        });
-        const revisions =
-          await this._workspace.sync.google.getFileRevisions(id);
-        if (revisions) {
-          this.update({
-            ...this.store,
-            sync: {
-              ...this.store.sync,
-              revisions,
-            },
-          });
-          const projectTextRevision = revisions.findLast(
-            (r) => r.mimeType === "text/plain",
-          );
-          const projectZipRevision = revisions.findLast(
-            (r) => r.mimeType === "application/zip",
-          );
-          const remoteProjectExists = projectTextRevision || projectZipRevision;
-          const textSyncStatus = remoteProjectExists
-            ? await this.syncText(id, projectTextRevision, pushLocalChanges)
-            : "cached";
-          const zipSyncStatus = remoteProjectExists
-            ? await this.syncZip(id, projectZipRevision, pushLocalChanges)
-            : "cached";
-          const syncState =
-            textSyncStatus === "unsynced" || zipSyncStatus === "unsynced"
-              ? "unsynced"
-              : textSyncStatus === "sync_conflict" ||
-                  zipSyncStatus === "sync_conflict"
-                ? "sync_conflict"
-                : textSyncStatus;
-          const name =
-            (await this._workspace.fs.readProjectMetadata(id, "name")) ||
-            WorkspaceConstants.DEFAULT_PROJECT_NAME;
-          this.update({
-            ...this.store,
-            project: {
-              ...this.store.project,
-              name,
-            },
-            sync: {
-              ...this.store.sync,
-              status: syncState,
-            },
-          });
-        } else {
-          console.error(`Could not fetch remote project file: ${id}`);
-          const name =
-            (await this._workspace.fs.readProjectMetadata(id, "name")) ||
-            WorkspaceConstants.DEFAULT_PROJECT_NAME;
-          this.update({
-            ...this.store,
-            project: {
-              ...this.store.project,
-              name,
-            },
-            sync: {
-              ...this.store.sync,
-              status: "offline",
-            },
-          });
-        }
-      }
-    } catch (err: any) {
-      console.error(err);
-      this.update({
-        ...this.store,
-        sync: {
-          ...this.store.sync,
-          status: "sync_error",
-        },
-      });
-    }
-  }
-
-  async resolveConflictWithPull() {
-    try {
-      const id = this.store.project.id;
-      if (id) {
-        this.update({
-          ...this.store,
-          sync: {
-            ...this.store.sync,
-            status: "syncing",
-          },
-        });
-        const revisions =
-          await this._workspace.sync.google.getFileRevisions(id);
-        if (revisions) {
-          const projectTextRevision = revisions.findLast(
-            (r) => r.mimeType === "text/plain",
-          );
-          const projectZipRevision = revisions.findLast(
-            (r) => r.mimeType === "application/zip",
-          );
-          if (projectTextRevision) {
-            await this.pullRemoteScriptBundleChanges(id, projectTextRevision);
-          }
-          if (projectZipRevision) {
-            await this.pullRemoteAssetBundleChanges(id, projectZipRevision);
-          }
-          const name =
-            (await this._workspace.fs.readProjectMetadata(id, "name")) ||
-            WorkspaceConstants.DEFAULT_PROJECT_NAME;
-          this.update({
-            ...this.store,
-            project: {
-              ...this.store.project,
-              name,
-            },
-            sync: {
-              ...this.store.sync,
-              status:
-                projectTextRevision && projectZipRevision ? "synced" : "cached",
-            },
-          });
-        } else {
-          console.error(`Could not fetch remote project file: ${id}`);
-          const name =
-            (await this._workspace.fs.readProjectMetadata(id, "name")) ||
-            WorkspaceConstants.DEFAULT_PROJECT_NAME;
-          this.update({
-            ...this.store,
-            project: {
-              ...this.store.project,
-              name,
-            },
-            sync: {
-              ...this.store.sync,
-              status: "offline",
-            },
-          });
-        }
-      }
-    } catch (err: any) {
-      console.error(err);
-      this.update({
-        ...this.store,
-        sync: {
-          ...this.store.sync,
-          status: "sync_error",
-        },
-      });
-    }
-  }
-
-  async resolveConflictWithPush() {
-    try {
-      const id = this.store.project.id;
-      if (id) {
-        this.update({
-          ...this.store,
-          sync: {
-            ...this.store.sync,
-            status: "syncing",
-          },
-        });
-        await this.pushLocalTextChanges(id);
-        await this.pushLocalZipChanges(id);
-        await this.pushLocalTextChanges(id);
-        const name =
-          (await this._workspace.fs.readProjectMetadata(id, "name")) ||
-          WorkspaceConstants.DEFAULT_PROJECT_NAME;
-        this.update({
-          ...this.store,
-          project: {
-            ...this.store.project,
-            name,
-          },
-          sync: {
-            ...this.store.sync,
-            status: "synced",
-          },
-        });
-      }
-    } catch (err: any) {
-      console.error(err);
-      this.update({
-        ...this.store,
-        sync: {
-          ...this.store.sync,
-          status: "sync_error",
-        },
-      });
-    }
-  }
-
-  protected async syncText(
-    fileId: string,
-    projectTextRevision: RemoteStorage.Revision | undefined,
-    pushLocalChanges: boolean,
-  ): Promise<SyncStatus> {
-    const textRevisionId = await this._workspace.fs.readProjectMetadata(
-      fileId,
-      "textRevisionId",
-    );
-    const textSynced = await this._workspace.fs.readProjectMetadata(
-      fileId,
-      "textSynced",
-    );
-    const remoteTextChanged =
-      projectTextRevision?.id && projectTextRevision?.id !== textRevisionId;
-    const localTextChanged = textSynced === "false";
-    if (!remoteTextChanged && localTextChanged) {
-      if (pushLocalChanges) {
-        await this.pushLocalTextChanges(fileId);
-        return "synced";
-      }
-      return "unsynced";
-    }
-    if (remoteTextChanged && !localTextChanged) {
-      await this.pullRemoteScriptBundleChanges(fileId, projectTextRevision);
-      return "synced";
-    }
-    if (remoteTextChanged && localTextChanged) {
-      return "sync_conflict";
-    }
-    return "synced";
-  }
-
-  protected async pushLocalTextChanges(fileId: string) {
-    const projectName =
-      (await this._workspace.fs.readProjectMetadata(fileId, "name")) ||
-      WorkspaceConstants.DEFAULT_PROJECT_NAME;
-    const content = await this._workspace.fs.readProjectScriptBundle(fileId);
-    const filename =
-      this._workspace.sync.google.getProjectFilename(projectName);
-    const remoteProjectFile =
-      await this._workspace.sync.google.updateProjectFile(
-        fileId,
-        createTextFile(filename, content),
-      );
-    const remoteProjectName = remoteProjectFile.name!.split(".")[0]!;
-    await Promise.all([
-      this._workspace.fs.writeProjectMetadata(
-        fileId,
-        "name",
-        remoteProjectName,
-      ),
-      this._workspace.fs.writeProjectMetadata(
-        fileId,
-        "textRevisionId",
-        remoteProjectFile.headRevisionId!,
-      ),
-      this._workspace.fs.writeProjectMetadata(
-        fileId,
-        "textSynced",
-        String(true),
-      ),
-    ]);
-    return remoteProjectFile;
-  }
-
-  async pullRemoteScriptBundleChanges(
-    fileId: string,
-    revision: RemoteStorage.Revision,
-  ) {
-    const remoteProjectTextContent =
-      await this._workspace.sync.google.getFileRevision(
-        fileId,
-        revision.id!,
-        "text",
-      );
-    const remoteProjectName = revision.originalFilename!.split(".")[0]!;
-    await this._workspace.fs.writeProjectScriptBundle(
-      fileId,
-      remoteProjectTextContent || "",
-    );
-    await Promise.all([
-      this._workspace.fs.writeProjectMetadata(
-        fileId,
-        "name",
-        remoteProjectName,
-      ),
-      this._workspace.fs.writeProjectMetadata(
-        fileId,
-        "textRevisionId",
-        revision.id!,
-      ),
-      this._workspace.fs.writeProjectMetadata(
-        fileId,
-        "textSynced",
-        String(true),
-      ),
-    ]);
-    this.update({
-      ...this.store,
-      sync: {
-        ...this.store.sync,
-        textPulledAt: revision.modifiedTime,
-      },
-    });
-  }
-
-  protected async syncZip(
-    fileId: string,
-    projectZipRevision: RemoteStorage.Revision | undefined,
-    pushLocalChanges: boolean,
-  ): Promise<SyncStatus> {
-    const zipRevisionId = await this._workspace.fs.readProjectMetadata(
-      fileId,
-      "zipRevisionId",
-    );
-    const zipSynced = await this._workspace.fs.readProjectMetadata(
-      fileId,
-      "zipSynced",
-    );
-    const remoteZipChanged =
-      projectZipRevision?.id && projectZipRevision?.id !== zipRevisionId;
-    const localZipChanged = zipSynced === "false";
-    if (!remoteZipChanged && localZipChanged) {
-      if (pushLocalChanges) {
-        await this.pushLocalZipChanges(fileId);
-        await this.pushLocalTextChanges(fileId);
-        return "synced";
-      }
-      return "unsynced";
-    }
-    if (remoteZipChanged && !localZipChanged) {
-      await this.pullRemoteAssetBundleChanges(fileId, projectZipRevision);
-      return "synced";
-    }
-    if (remoteZipChanged && localZipChanged) {
-      return "sync_conflict";
-    }
-    return "synced";
-  }
-
-  async pushLocalZipChanges(fileId: string) {
-    const projectName =
-      (await this._workspace.fs.readProjectMetadata(fileId, "name")) ||
-      WorkspaceConstants.DEFAULT_PROJECT_NAME;
-    const content = await this._workspace.fs.readProjectAssetBundle(fileId);
-    const filename =
-      this._workspace.sync.google.getProjectFilename(projectName);
-    const remoteProjectFile =
-      await this._workspace.sync.google.updateProjectFile(
-        fileId,
-        createZipFile(filename, content),
-      );
-    const remoteProjectName =
-      remoteProjectFile?.name?.split(".")[0] || projectName;
-    await Promise.all([
-      this._workspace.fs.writeProjectMetadata(
-        fileId,
-        "name",
-        remoteProjectName,
-      ),
-      this._workspace.fs.writeProjectMetadata(
-        fileId,
-        "zipRevisionId",
-        remoteProjectFile.headRevisionId!,
-      ),
-      this._workspace.fs.writeProjectMetadata(
-        fileId,
-        "zipSynced",
-        String(true),
-      ),
-    ]);
-    return remoteProjectFile;
-  }
-
-  protected async pullRemoteAssetBundleChanges(
-    fileId: string,
-    revision: RemoteStorage.Revision,
-  ) {
-    const remoteProjectZipContent =
-      await this._workspace.sync.google.getFileRevision(
-        fileId,
-        revision.id!,
-        "arraybuffer",
-      );
-    const remoteProjectName = revision.originalFilename!.split(".")[0]!;
-    await this._workspace.fs.writeProjectAssetBundle(
-      fileId,
-      remoteProjectZipContent,
-    );
-    await Promise.all([
-      this._workspace.fs.writeProjectMetadata(
-        fileId,
-        "name",
-        remoteProjectName,
-      ),
-      this._workspace.fs.writeProjectMetadata(
-        fileId,
-        "zipRevisionId",
-        revision.id!,
-      ),
-      this._workspace.fs.writeProjectMetadata(
-        fileId,
-        "zipSynced",
-        String(true),
-      ),
-    ]);
-    this.update({
-      ...this.store,
-      sync: {
-        ...this.store.sync,
-        zipPulledAt: revision.modifiedTime,
-      },
-    });
   }
 
   async exportLocalProject() {
@@ -1665,16 +2493,23 @@ export default class WorkspaceWindow {
       if (projectId) {
         this.update({
           ...this.store,
-          sync: {
-            ...this.store.sync,
+          storage: {
+            ...this.store.storage,
             status: "exporting",
           },
         });
-        const projectZip = await this._workspace.fs.readProjectZip(projectId);
+        const settingsJson = projectSettingsJson(
+          workspaceSettings.projectSettings.peek(),
+          await loadExtensionDefaults(),
+        );
+        const projectZip = await this._workspace.fs.readProjectZip(
+          projectId,
+          settingsJson,
+        );
         this.update({
           ...this.store,
-          sync: {
-            ...this.store.sync,
+          storage: {
+            ...this.store.storage,
             status: "cached",
           },
         });
@@ -1684,8 +2519,8 @@ export default class WorkspaceWindow {
       console.error(err);
       this.update({
         ...this.store,
-        sync: {
-          ...this.store.sync,
+        storage: {
+          ...this.store.storage,
           status: "export_error",
         },
       });
@@ -1693,27 +2528,35 @@ export default class WorkspaceWindow {
     return undefined;
   }
 
-  async importLocalProject(fileName: string, fileBuffer: ArrayBuffer) {
+  async importLocalProject(fileName: string, fileBuffer: ArrayBuffer | Promise<ArrayBuffer>) {
+    const statusBefore = this.store.storage.status;
     try {
       const projectId = this.store.project.id;
       if (projectId) {
         this.update({
           ...this.store,
-          sync: {
-            ...this.store.sync,
+          storage: {
+            ...this.store.storage,
             status: "importing",
+            importOutcome: undefined,
           },
         });
         const extIndex = fileName.indexOf(".");
         const name = extIndex >= 0 ? fileName.slice(0, extIndex) : fileName;
-        await Promise.all([
-          this._workspace.fs.writeProjectZip(projectId, fileBuffer),
-          this._workspace.fs.writeProjectMetadata(projectId, "name", name),
-        ]);
+        const { settingsJson, leftOut } =
+          await this._workspace.fs.writeProjectZip(projectId, await fileBuffer);
+        await this._workspace.fs.writeProjectMetadata(projectId, "name", name);
+        keepImportOutcome({ status: "imported", fileName, leftOut });
+        workspaceSettings.replaceProjectSettings(
+          projectId,
+          settingsJson === undefined
+            ? {}
+            : projectSettingsFromJson(settingsJson),
+        );
         this.update({
           ...this.store,
-          sync: {
-            ...this.store.sync,
+          storage: {
+            ...this.store.storage,
             status: "cached",
           },
         });
@@ -1721,136 +2564,27 @@ export default class WorkspaceWindow {
       }
     } catch (err: any) {
       console.error(err);
+      const failure =
+        err instanceof ProjectImportError
+          ? {
+              reason: err.reason,
+              folders: err.folders,
+              ...(err.rollback && { rollback: err.rollback }),
+            }
+          : { reason: "unknown" as const };
+      const unchanged =
+        REFUSED_BEFORE_CHANGE.has(failure.reason) ||
+        ("rollback" in failure && failure.rollback?.complete);
       this.update({
         ...this.store,
-        sync: {
-          ...this.store.sync,
-          status: "import_error",
+        storage: {
+          ...this.store.storage,
+          status: unchanged ? statusBefore : "import_error",
+          importOutcome: { status: "failed", fileName, ...failure },
         },
       });
     }
     return undefined;
   }
 
-  async saveRemoteProject(folderId: string) {
-    try {
-      const projectId = this.store.project.id;
-      if (projectId) {
-        this.update({
-          ...this.store,
-          sync: {
-            ...this.store.sync,
-            status: "exporting",
-          },
-        });
-        const projectName =
-          (await this._workspace.fs.readProjectMetadata(projectId, "name")) ||
-          WorkspaceConstants.DEFAULT_PROJECT_NAME;
-        const projectTextContent =
-          await this._workspace.fs.readProjectScriptBundle(projectId);
-        const projectZipContent =
-          await this._workspace.fs.readProjectAssetBundle(projectId);
-        const filename =
-          this._workspace.sync.google.getProjectFilename(projectName);
-        const remoteProjectZipFile =
-          await this._workspace.sync.google.createProjectFile(
-            folderId,
-            createZipFile(filename, projectZipContent),
-          );
-        const projectFileId = remoteProjectZipFile?.id;
-        if (projectFileId) {
-          const remoteProjectTextFile =
-            await this._workspace.sync.google.updateProjectFile(
-              projectFileId,
-              createTextFile(filename, projectTextContent),
-            );
-          await Promise.all([
-            this._workspace.fs.writeProjectMetadata(
-              projectFileId,
-              "name",
-              projectName,
-            ),
-            this._workspace.fs.writeProjectMetadata(
-              projectFileId,
-              "textRevisionId",
-              remoteProjectTextFile.headRevisionId!,
-            ),
-            this._workspace.fs.writeProjectMetadata(
-              projectFileId,
-              "textSynced",
-              String(true),
-            ),
-            this._workspace.fs.writeProjectMetadata(
-              projectFileId,
-              "zipRevisionId",
-              remoteProjectZipFile.headRevisionId!,
-            ),
-            this._workspace.fs.writeProjectMetadata(
-              projectFileId,
-              "zipSynced",
-              String(true),
-            ),
-          ]);
-          this.loadNewProject(projectFileId);
-        } else {
-          this.update({
-            ...this.store,
-            sync: {
-              ...this.store.sync,
-              status: "cached",
-            },
-          });
-        }
-      }
-    } catch (err: any) {
-      console.error(err);
-      this.update({
-        ...this.store,
-        sync: {
-          ...this.store.sync,
-          status: "export_error",
-        },
-      });
-    }
-  }
-
-  async recordScriptChange() {
-    const projectId = this.store.project.id;
-    if (projectId) {
-      await this._workspace.fs.writeProjectMetadata(
-        projectId,
-        "textSynced",
-        String(false),
-      );
-      if (projectId !== "local") {
-        this.update({
-          ...this.store,
-          sync: {
-            ...this.store.sync,
-            status: "unsynced",
-          },
-        });
-      }
-    }
-  }
-
-  async recordAssetChange() {
-    const projectId = this.store.project.id;
-    if (projectId) {
-      await this._workspace.fs.writeProjectMetadata(
-        projectId,
-        "zipSynced",
-        String(false),
-      );
-      if (projectId !== "local") {
-        this.update({
-          ...this.store,
-          sync: {
-            ...this.store.sync,
-            status: "unsynced",
-          },
-        });
-      }
-    }
-  }
 }

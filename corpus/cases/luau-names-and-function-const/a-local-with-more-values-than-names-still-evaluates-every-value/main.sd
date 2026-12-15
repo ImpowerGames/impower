@@ -1,0 +1,12 @@
+function f()
+  local t = {n = 0}
+  local function bump()
+    t.n += 1
+    return 2
+  end
+  local x = 1, bump()
+  return x + t.n
+end
+scene start
+  Go {f()}.
+end

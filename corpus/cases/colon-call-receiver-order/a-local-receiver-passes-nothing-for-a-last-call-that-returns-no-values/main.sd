@@ -1,0 +1,14 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+local t = { m = function(self, ...) return select("#", ...) end }
+local function r() t = { m = t.m } end
+local got = t:m(1, r())
+assert(got == 1, "got " .. tostring(got))
+
+end

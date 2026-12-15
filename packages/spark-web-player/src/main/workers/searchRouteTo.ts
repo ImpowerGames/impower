@@ -63,7 +63,7 @@ const searchRouteFrom = (
       startPlans: game.startPlans,
       pins: game.pinnedOptions,
     };
-    const route = Game.planRoute(game.story, game.program, from, to, budget);
+    const route = game.searchRoute(from, to, budget);
     profile("end", profilerId + " " + "game/planRoute");
     return route;
   };

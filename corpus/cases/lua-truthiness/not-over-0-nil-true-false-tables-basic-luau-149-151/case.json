@@ -1,0 +1,8 @@
+{
+  "area": "lua-truthiness",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/LuaTruthiness.test.ts",
+    "test": "not returns genuine booleans with Lua truthiness > not over 0 / '' / nil / true / false / tables (basic.luau 149-151)"
+  }
+}

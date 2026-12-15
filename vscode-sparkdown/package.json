@@ -40,6 +40,7 @@
     "onCommand:sparkdown:exportjson",
     "onCommand:sparkdown.previewScreenplay",
     "onCommand:sparkdown.previewGame",
+    "onCommand:sparkdown.editSynth",
     "onView:sparkdown-cheatsheet",
     "onWebviewPanel:sparkdown-preview-screenplay",
     "onWebviewPanel:sparkdown-preview-game",
@@ -396,7 +397,7 @@
         "extensions": [
           ".luau"
         ],
-        "configuration": "./language/sparkdown.language-config.json",
+        "configuration": "./language/sparkdown-luau.language-config.json",
         "icon": {
           "light": "icon-lang.png",
           "dark": "icon-lang.png"
@@ -407,7 +408,11 @@
       {
         "language": "sparkdown",
         "scopeName": "text.source.sparkdown",
-        "path": "./language/sparkdown.language-grammar.json"
+        "path": "./language/sparkdown.language-grammar.json",
+        "embeddedLanguages": {
+          "meta.embedded.block.luau": "sparkdown-luau",
+          "meta.embedded.line.luau": "sparkdown-luau"
+        }
       },
       {
         "language": "sparkdown-luau",
@@ -419,6 +424,10 @@
       {
         "language": "sparkdown",
         "path": "./language/sparkdown.language-snippets.json"
+      },
+      {
+        "language": "sparkdown-luau",
+        "path": "./language/sparkdown-luau.language-snippets.json"
       }
     ],
     "viewsContainers": {
@@ -452,6 +461,20 @@
       ]
     },
     "menus": {
+      "commandPalette": [
+        {
+          "command": "sparkdown.addAsset",
+          "when": "false"
+        },
+        {
+          "command": "sparkdown.increaseValue",
+          "when": "editorLangId == sparkdown"
+        },
+        {
+          "command": "sparkdown.decreaseValue",
+          "when": "editorLangId == sparkdown"
+        }
+      ],
       "view/title": [
         {
           "command": "sparkdown.previewGame",
@@ -474,9 +497,36 @@
           "command": "sparkdown.previewScreenplay",
           "when": "editorLangId == sparkdown",
           "group": "navigation@4"
+        },
+        {
+          "command": "sparkdown.game.playAsVisualNovel",
+          "when": "activeWebviewPanelId == 'sparkdown-preview-game' && config.sparkdown.game.previewStartingMode == interactiveFiction",
+          "group": "1_startingMode@1"
+        },
+        {
+          "command": "sparkdown.game.playAsInteractiveFiction",
+          "when": "activeWebviewPanelId == 'sparkdown-preview-game' && config.sparkdown.game.previewStartingMode != interactiveFiction",
+          "group": "1_startingMode@2"
+        }
+      ],
+      "editor/title/run": [
+        {
+          "command": "sparkdown.runGame",
+          "when": "resourceLangId == sparkdown",
+          "group": "navigation@1"
+        },
+        {
+          "command": "sparkdown.debugGame",
+          "when": "resourceLangId == sparkdown",
+          "group": "navigation@2"
         }
       ],
       "debug/toolBar": [
+        {
+          "command": "sparkdown.debug.skipForward",
+          "when": "debugType == game",
+          "group": "navigation@58"
+        },
         {
           "command": "sparkdown.debug.pin",
           "when": "!sparkdown.debug.pinned"
@@ -488,6 +538,11 @@
       ]
     },
     "commands": [
+      {
+        "command": "sparkdown.addAsset",
+        "title": "Add to Assets",
+        "category": "Sparkdown"
+      },
       {
         "command": "sparkdown.normalizePortraitLayerNames",
         "title": "Normalize Portrait Layer Names",
@@ -507,10 +562,44 @@
         "icon": "$(game)"
       },
       {
+        "command": "sparkdown.editSynth",
+        "title": "Edit Synth",
+        "category": "Sparkdown",
+        "enablement": "editorLangId == sparkdown"
+      },
+      {
         "command": "sparkdown.previewScreenplay",
         "when": "editorLangId == sparkdown",
         "title": "Preview Screenplay",
         "icon": "$(book)"
+      },
+      {
+        "command": "sparkdown.game.playAsVisualNovel",
+        "title": "Play as Visual Novel",
+        "category": "Sparkdown"
+      },
+      {
+        "command": "sparkdown.game.playAsInteractiveFiction",
+        "title": "Play as Interactive Fiction",
+        "category": "Sparkdown"
+      },
+      {
+        "command": "sparkdown.game.replayBeat",
+        "title": "Replay Beat",
+        "category": "Sparkdown",
+        "icon": "$(play-circle)"
+      },
+      {
+        "command": "sparkdown.increaseValue",
+        "title": "Increase Value",
+        "category": "Sparkdown",
+        "enablement": "editorLangId == sparkdown"
+      },
+      {
+        "command": "sparkdown.decreaseValue",
+        "title": "Decrease Value",
+        "category": "Sparkdown",
+        "enablement": "editorLangId == sparkdown"
       },
       {
         "command": "sparkdown.previewScreen",
@@ -563,6 +652,13 @@
         "icon": "$(play)"
       },
       {
+        "command": "sparkdown.debug.skipForward",
+        "title": "Skip Forward",
+        "icon": "$(redo)",
+        "category": "Debug",
+        "enablement": "debugType == game && sparkdown.debug.canSkipForward"
+      },
+      {
         "command": "sparkdown.debug.pin",
         "title": "Cursor is not synced with execution location",
         "icon": "$(pin)",
@@ -581,6 +677,12 @@
         "when": "editorLangId == sparkdown",
         "key": "f5",
         "mac": "f5"
+      },
+      {
+        "command": "sparkdown.game.replayBeat",
+        "when": "(editorTextFocus && editorLangId == sparkdown && !findWidgetVisible) || activeWebviewPanelId == 'sparkdown-preview-game'",
+        "key": "ctrl+alt+enter",
+        "mac": "cmd+alt+enter"
       },
       {
         "command": "sparkdown.exportpdf",
@@ -611,7 +713,7 @@
         "when": "editorTextFocus && !editorReadonly && editorLangId =~ /^sparkdown$/ && (editorHasSelection || sparkdown.extension.editor.cursor.inTextSymbol)"
       },
       {
-        "command": "sparkdown.extension.editing.toggleItalicAsterisk",
+        "command": "sparkdown.extension.editing.toggleBoldAsterisk",
         "key": "shift+8",
         "mac": "shift+8",
         "when": "editorTextFocus && !editorReadonly && editorLangId =~ /^sparkdown$/ && (editorHasSelection || sparkdown.extension.editor.cursor.inTextSymbol)"
@@ -661,6 +763,11 @@
             "default": "*.{mid,wav,mp3,mp2,ogg,aac,opus,flac}",
             "description": "Recognized filename patterns for audio files"
           },
+          "sparkdown.videoFiles": {
+            "type": "string",
+            "default": "*.{mp4,webm,mov,m4v,ogv,mkv}",
+            "description": "Recognized filename patterns for video files"
+          },
           "sparkdown.fontFiles": {
             "type": "string",
             "default": "*.{ttf,woff,woff2,otf}",
@@ -670,6 +777,26 @@
             "type": "string",
             "default": "*.{js}",
             "description": "Recognized filename patterns for world files"
+          },
+          "sparkdown.addMenu.folderBackdrop": {
+            "type": "string",
+            "default": "Backdrops",
+            "description": "Folder the web editor's Add menu puts new backdrops in"
+          },
+          "sparkdown.addMenu.folderPortrait": {
+            "type": "string",
+            "default": "Portraits",
+            "description": "Folder the web editor's Add menu puts new portraits in"
+          },
+          "sparkdown.addMenu.folderMusic": {
+            "type": "string",
+            "default": "Music",
+            "description": "Folder the web editor's Add menu puts new music in"
+          },
+          "sparkdown.addMenu.folderSound": {
+            "type": "string",
+            "default": "Sounds",
+            "description": "Folder the web editor's Add menu puts new sounds in"
           }
         }
       },
@@ -685,12 +812,7 @@
           "sparkdown.editor.autoCloseAngleBrackets": {
             "type": "boolean",
             "default": true,
-            "markdownDescription": "Automatically closes <> inside of text.\n\n*[If you are using a vim emulator, you should disable this setting.]*"
-          },
-          "sparkdown.formatter.convertInkSyntaxToSparkdownSyntax": {
-            "type": "boolean",
-            "default": true,
-            "markdownDescription": "When formatting, replace all ink-specific syntax with sparkdown-equivalent syntax\n\n(e.g. 'var' instead of 'VAR', 'temp' instead of '~ temp', etc.)."
+            "markdownDescription": "Lets the extension handle typing in a .sd script, which it needs for every pair it decides; turning this off gives up language-aware pairs in .sd documents, so `::` gets a closing `::` in Luau as in story text and a Luau long comment such as `--[=[` closes as brackets, as well as `<>` closing inside of text. When it is on, `::` closes in story text but not in Luau, and a Luau long comment closes with its own brackets. Takes effect after a reload.\n\n*[If you are using a vim emulator, you should disable this setting.]*"
           }
         }
       },
@@ -703,19 +825,33 @@
             "default": true,
             "description": "Synchronize game preview with editor's cursor position"
           },
-          "sparkdown.screenplay.previewTexture": {
+          "sparkdown.game.previewAutoPlayBeats": {
+            "type": "boolean",
+            "default": false,
+            "description": "When the caret lands on a line, its beat plays once, as it would in the game. Needs the game preview to follow the cursor, and stays off while VS Code reduces motion."
+          },
+          "sparkdown.game.previewPlayAudio": {
+            "type": "boolean",
+            "default": false,
+            "description": "Beats played in the preview play their sound, as Play From Here would. The Game Preview can stay silent until you first click or press a key in it."
+          },
+          "sparkdown.game.previewPlayInspectorAudio": {
             "type": "boolean",
             "default": true,
-            "description": "Show textured background in screenplay preview"
+            "description": "Allow Play in the stopped Game Preview synth inspector to audition the synth."
           },
-          "sparkdown.screenplay.previewTheme": {
+          "sparkdown.game.previewStartingMode": {
             "type": "string",
             "enum": [
-              "vscode",
-              "paper"
+              "visualNovel",
+              "interactiveFiction"
             ],
-            "description": "The theme to be used for the screenplay preview",
-            "default": "paper"
+            "enumDescriptions": [
+              "Start with dialogue in a textbox over the stage",
+              "Start with the story on a scrolling text page"
+            ],
+            "default": "visualNovel",
+            "description": "How the game preview starts the game; a script's own textstream commands still apply"
           },
           "sparkdown.screenplay.previewSynchronizedWithCursor": {
             "type": "boolean",
@@ -743,6 +879,11 @@
             "default": false,
             "description": "Print scene identifiers in screenplay"
           },
+          "sparkdown.screenplay.markup.printBranchIdentifiers": {
+            "type": "boolean",
+            "default": false,
+            "description": "Print branch identifiers in screenplay"
+          },
           "sparkdown.screenplay.markup.printKnotIdentifiers": {
             "type": "boolean",
             "default": false,
@@ -763,11 +904,6 @@
             ],
             "default": "none",
             "description": "Print scene numbers in screenplay"
-          },
-          "sparkdown.screenplay.numbering.printSectionNumbers": {
-            "type": "boolean",
-            "default": false,
-            "description": "Print section numbers in screenplay"
           },
           "sparkdown.screenplay.pages.printTitlePage": {
             "type": "boolean",
@@ -980,6 +1116,7 @@
     "typecheck": "node ../scripts/typecheck.mjs vscode-sparkdown/tsconfig.json"
   },
   "dependencies": {
+    "@impower/spark-debug-adapter": "file:../packages/spark-debug-adapter",
     "@impower/spark-editor-protocol": "file:../packages/spark-editor-protocol",
     "@impower/spark-engine": "file:../packages/spark-engine",
     "@impower/spark-web-player": "file:../packages/spark-web-player",
@@ -988,8 +1125,6 @@
     "@impower/sparkdown-screenplay": "file:../packages/sparkdown-screenplay",
     "@impower/sparkdown-screenplay-pdf": "file:../packages/sparkdown-screenplay-pdf",
     "@vscode/codicons": "^0.0.36",
-    "@vscode/debugadapter": "^1.68.0",
-    "@vscode/debugprotocol": "^1.68.0",
     "await-notify": "^1.0.1",
     "csv-stringify": "^6.5.2",
     "process": "^0.11.10",

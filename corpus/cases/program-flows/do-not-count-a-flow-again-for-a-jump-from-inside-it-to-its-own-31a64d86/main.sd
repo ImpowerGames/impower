@@ -1,0 +1,9 @@
+scene start
+  & k = k + 1
+  Pass {k}: {start}.
+  if k < 3 then
+    -> start
+  end
+  done
+end
+store k = 0

@@ -1,0 +1,15 @@
+scene start
+  -> main
+end
+scene main
+  label again
+  & n = n + 1
+  You have {n} .. plural(n)|apple|apples .. in the basket.
+  if n < 3 then
+    -> again
+  end
+  fin
+
+end
+store n = 0
+store lang = { current = "en" }

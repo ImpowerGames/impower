@@ -31,6 +31,9 @@ export class Range {
     readonly start: Position,
     readonly end: Position,
   ) {}
+  isEqual(other: Range) {
+    return this.start.isEqual(other.start) && this.end.isEqual(other.end);
+  }
 }
 
 export class Selection extends Range {
@@ -42,6 +45,9 @@ export class Selection extends Range {
       anchor.line < active.line ||
       (anchor.line === active.line && anchor.character <= active.character);
     super(forward ? anchor : active, forward ? active : anchor);
+  }
+  get isEmpty() {
+    return this.anchor.isEqual(this.active);
   }
 }
 
@@ -78,6 +84,9 @@ export const fakeVscode = () => {
   } = { inlineProviders: [] };
   const executed: { command: string; args: unknown[] }[] = [];
   const window = {
+    tabGroups: { activeTabGroup: { activeTab: undefined } },
+    activeColorTheme: { kind: 2 },
+    onDidChangeActiveColorTheme: () => ({ dispose: () => {} }),
     activeTextEditor: undefined as any,
     visibleTextEditors: [] as any[],
     onDidChangeActiveTextEditor: emitters.changeActiveTextEditor.event,
@@ -90,7 +99,7 @@ export const fakeVscode = () => {
     onDidCloseTextDocument: emitters.closeTextDocument.event,
     getWorkspaceFolder: (uri: { outside?: boolean }) =>
       uri.outside ? undefined : { uri },
-    getConfiguration: () => ({ get: () => undefined }),
+    getConfiguration: () => ({ get: (): unknown => undefined }),
   };
   return {
     EventEmitter,
@@ -99,6 +108,7 @@ export const fakeVscode = () => {
     Selection,
     SnippetString,
     TextEditorSelectionChangeKind: { Keyboard: 1, Mouse: 2, Command: 3 },
+    ColorThemeKind: { Light: 1, Dark: 2, HighContrast: 3, HighContrastLight: 4 },
     EndOfLine: { LF: 1, CRLF: 2 },
     languages: {
       registerInlineCompletionItemProvider: (

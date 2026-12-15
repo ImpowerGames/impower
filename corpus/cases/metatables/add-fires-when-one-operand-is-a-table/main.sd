@@ -1,0 +1,18 @@
+
+scene start
+  & run()
+  done
+end
+
+function run()
+local mt = { __add = function(a, b) return 99 end }
+local v = setmetatable({}, mt)
+local w = setmetatable({}, mt)
+host_record(v + w)
+end
+
+function host_record(...)
+  if select("#", ...) == 1 and (select(1, ...)) == 99 then
+  end
+  return 99
+end

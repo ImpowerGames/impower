@@ -1,0 +1,8 @@
+{
+  "area": "metatables",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/Metatables.test.ts",
+    "test": "__index metamethod > __index chain across multiple levels"
+  }
+}

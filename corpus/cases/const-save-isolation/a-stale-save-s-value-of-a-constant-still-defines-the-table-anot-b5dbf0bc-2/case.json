@@ -1,0 +1,8 @@
+{
+  "area": "const-save-isolation",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/ConstSaveIsolation.test.ts",
+    "test": "const save isolation > a stale save's value of a constant still defines the table another global shares"
+  }
+}

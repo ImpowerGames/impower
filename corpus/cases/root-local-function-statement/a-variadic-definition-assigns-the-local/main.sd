@@ -1,0 +1,8 @@
+scene start
+  local function g() return 1 end
+  local function change()
+    function g(...) return select("#", ...) + 3 end
+  end
+  & change()
+  Got {g()} {g(1, 2)}.
+end

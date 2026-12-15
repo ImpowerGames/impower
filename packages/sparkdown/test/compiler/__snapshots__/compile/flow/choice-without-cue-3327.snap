@@ -1,0 +1,638 @@
+{
+  "content": [
+    {
+      "type": "Knot",
+      "name": "start",
+      "args": [],
+      "isFunction": false
+    }
+  ]
+}
+
+{
+  "content": [
+    {
+      "type": "Weave",
+      "content": [
+        {
+          "type": "Weave",
+          "content": [
+            {
+              "type": "Choice",
+              "label": null,
+              "onceOnly": true,
+              "inner": [
+                {
+                  "type": "FunctionCall",
+                  "name": "display",
+                  "args": [
+                    {
+                      "type": "ObjectExpression",
+                      "entries": [
+                        {
+                          "key": "text",
+                          "value": {
+                            "type": "StringExpression",
+                            "content": [
+                              {
+                                "type": "ChoiceStartEcho"
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "FunctionCall",
+                  "name": "display",
+                  "args": [
+                    {
+                      "type": "ObjectExpression",
+                      "entries": [
+                        {
+                          "key": "target",
+                          "value": {
+                            "type": "StringExpression",
+                            "content": [
+                              "action"
+                            ]
+                          }
+                        },
+                        {
+                          "key": "text",
+                          "value": {
+                            "type": "StringExpression",
+                            "content": [
+                              "Picked."
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "Choice",
+              "label": null,
+              "onceOnly": true,
+              "inner": [
+                {
+                  "type": "FunctionCall",
+                  "name": "display",
+                  "args": [
+                    {
+                      "type": "ObjectExpression",
+                      "entries": [
+                        {
+                          "key": "text",
+                          "value": {
+                            "type": "StringExpression",
+                            "content": [
+                              " Let's wait."
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "Choice",
+              "label": null,
+              "onceOnly": true,
+              "inner": [
+                {
+                  "type": "FunctionCall",
+                  "name": "display",
+                  "args": [
+                    {
+                      "type": "ObjectExpression",
+                      "entries": [
+                        {
+                          "key": "text",
+                          "value": {
+                            "type": "StringExpression",
+                            "content": [
+                              {
+                                "type": "ChoiceStartEcho"
+                              },
+                              "!"
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "Choice",
+              "label": null,
+              "onceOnly": true,
+              "inner": [
+                {
+                  "type": "Text",
+                  "text": "\n"
+                }
+              ]
+            },
+            {
+              "type": "Choice",
+              "label": null,
+              "onceOnly": true,
+              "inner": [
+                {
+                  "type": "FunctionCall",
+                  "name": "display",
+                  "args": [
+                    {
+                      "type": "ObjectExpression",
+                      "entries": [
+                        {
+                          "key": "parts",
+                          "value": {
+                            "type": "ObjectExpression",
+                            "entries": [
+                              {
+                                "key": 1,
+                                "value": {
+                                  "type": "StringExpression",
+                                  "content": [
+                                    "Pick "
+                                  ]
+                                }
+                              },
+                              {
+                                "key": 2,
+                                "value": {
+                                  "type": "ObjectExpression",
+                                  "entries": [
+                                    {
+                                      "key": "tag",
+                                      "value": {
+                                        "type": "StringExpression",
+                                        "content": [
+                                          "quiet"
+                                        ]
+                                      }
+                                    }
+                                  ]
+                                }
+                              },
+                              {
+                                "key": 3,
+                                "value": {
+                                  "type": "StringExpression",
+                                  "content": [
+                                    " the lock "
+                                  ]
+                                }
+                              },
+                              {
+                                "key": 4,
+                                "value": {
+                                  "type": "ObjectExpression",
+                                  "entries": [
+                                    {
+                                      "key": "tag",
+                                      "value": {
+                                        "type": "StringExpression",
+                                        "content": [
+                                          "done"
+                                        ]
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "Choice",
+              "label": null,
+              "onceOnly": true,
+              "inner": [
+                {
+                  "type": "FunctionCall",
+                  "name": "display",
+                  "args": [
+                    {
+                      "type": "ObjectExpression",
+                      "entries": [
+                        {
+                          "key": "parts",
+                          "value": {
+                            "type": "ObjectExpression",
+                            "entries": [
+                              {
+                                "key": 1,
+                                "value": {
+                                  "type": "StringExpression",
+                                  "content": [
+                                    "Pick the lock "
+                                  ]
+                                }
+                              },
+                              {
+                                "key": 2,
+                                "value": {
+                                  "type": "ObjectExpression",
+                                  "entries": [
+                                    {
+                                      "key": "tag",
+                                      "value": {
+                                        "type": "StringExpression",
+                                        "content": [
+                                          "quiet"
+                                        ]
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "Choice",
+              "label": "lock",
+              "onceOnly": false,
+              "inner": [
+                {
+                  "type": "FunctionCall",
+                  "name": "display",
+                  "args": [
+                    {
+                      "type": "ObjectExpression",
+                      "entries": [
+                        {
+                          "key": "text",
+                          "value": {
+                            "type": "StringExpression",
+                            "content": [
+                              {
+                                "type": "ChoiceStartEcho"
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "Choice",
+              "label": null,
+              "onceOnly": true,
+              "inner": [
+                {
+                  "type": "FunctionCall",
+                  "name": "display",
+                  "args": [
+                    {
+                      "type": "ObjectExpression",
+                      "entries": [
+                        {
+                          "key": "text",
+                          "value": {
+                            "type": "StringExpression",
+                            "content": [
+                              {
+                                "type": "ChoiceStartEcho"
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "Choice",
+              "label": null,
+              "onceOnly": true,
+              "inner": [
+                {
+                  "type": "FunctionCall",
+                  "name": "display",
+                  "args": [
+                    {
+                      "type": "ObjectExpression",
+                      "entries": [
+                        {
+                          "key": "text",
+                          "value": {
+                            "type": "StringExpression",
+                            "content": [
+                              {
+                                "type": "ChoiceStartEcho"
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "Choice",
+              "label": null,
+              "onceOnly": true,
+              "inner": [
+                {
+                  "type": "FunctionCall",
+                  "name": "display",
+                  "args": [
+                    {
+                      "type": "ObjectExpression",
+                      "entries": [
+                        {
+                          "key": "text",
+                          "value": {
+                            "type": "StringExpression",
+                            "content": [
+                              {
+                                "type": "ChoiceStartEcho"
+                              },
+                              " "
+                            ]
+                          }
+                        },
+                        {
+                          "key": "open",
+                          "value": {
+                            "type": "NumberExpression",
+                            "value": true,
+                            "subtype": "bool"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "Divert",
+                  "path": [
+                    "next"
+                  ],
+                  "isTunnel": false,
+                  "isThread": false
+                }
+              ]
+            },
+            {
+              "type": "Choice",
+              "label": null,
+              "onceOnly": true,
+              "inner": [
+                {
+                  "type": "FunctionCall",
+                  "name": "display",
+                  "args": [
+                    {
+                      "type": "ObjectExpression",
+                      "entries": [
+                        {
+                          "key": "text",
+                          "value": {
+                            "type": "StringExpression",
+                            "content": [
+                              {
+                                "type": "ChoiceStartEcho"
+                              },
+                              "the key"
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "Choice",
+              "label": null,
+              "onceOnly": true,
+              "inner": [
+                {
+                  "type": "FunctionCall",
+                  "name": "display",
+                  "args": [
+                    {
+                      "type": "ObjectExpression",
+                      "entries": [
+                        {
+                          "key": "parts",
+                          "value": {
+                            "type": "ObjectExpression",
+                            "entries": [
+                              {
+                                "key": 1,
+                                "value": {
+                                  "type": "StringExpression",
+                                  "content": [
+                                    "Pick the lock "
+                                  ]
+                                }
+                              },
+                              {
+                                "key": 2,
+                                "value": {
+                                  "type": "ObjectExpression",
+                                  "entries": [
+                                    {
+                                      "key": "tag",
+                                      "value": {
+                                        "type": "StringExpression",
+                                        "content": [
+                                          "sfx: click"
+                                        ]
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "Choice",
+              "label": null,
+              "onceOnly": true,
+              "inner": [
+                {
+                  "type": "FunctionCall",
+                  "name": "display",
+                  "args": [
+                    {
+                      "type": "ObjectExpression",
+                      "entries": [
+                        {
+                          "key": "text",
+                          "value": {
+                            "type": "StringExpression",
+                            "content": [
+                              {
+                                "type": "ChoiceStartEcho"
+                              },
+                              " "
+                            ]
+                          }
+                        },
+                        {
+                          "key": "open",
+                          "value": {
+                            "type": "NumberExpression",
+                            "value": true,
+                            "subtype": "bool"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "Divert",
+                  "path": [
+                    "next"
+                  ],
+                  "isTunnel": false,
+                  "isThread": false
+                }
+              ]
+            },
+            {
+              "type": "Choice",
+              "label": null,
+              "onceOnly": true,
+              "inner": [
+                {
+                  "type": "FunctionCall",
+                  "name": "display",
+                  "args": [
+                    {
+                      "type": "ObjectExpression",
+                      "entries": [
+                        {
+                          "key": "text",
+                          "value": {
+                            "type": "StringExpression",
+                            "content": [
+                              {
+                                "type": "ChoiceStartEcho"
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "Choice",
+              "label": null,
+              "onceOnly": false,
+              "inner": [
+                {
+                  "type": "FunctionCall",
+                  "name": "display",
+                  "args": [
+                    {
+                      "type": "ObjectExpression",
+                      "entries": [
+                        {
+                          "key": "text",
+                          "value": {
+                            "type": "StringExpression",
+                            "content": [
+                              {
+                                "type": "ChoiceStartEcho"
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "Gather",
+              "name": null,
+              "depth": 1
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
+
+{}
+
+{
+  "content": [
+    {
+      "type": "Knot",
+      "name": "next",
+      "args": [],
+      "isFunction": false
+    }
+  ]
+}
+
+{
+  "content": [
+    {
+      "type": "Weave",
+      "content": [
+        {
+          "type": "Divert",
+          "path": [
+            "DONE"
+          ],
+          "isTunnel": false,
+          "isThread": false
+        }
+      ]
+    }
+  ]
+}
+
+{}

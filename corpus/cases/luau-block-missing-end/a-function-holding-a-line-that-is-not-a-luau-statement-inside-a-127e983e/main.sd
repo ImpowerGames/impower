@@ -1,0 +1,10 @@
+scene main
+  local function g()
+    Hi there.
+  end
+  done
+end
+
+scene A
+  Line one.
+end

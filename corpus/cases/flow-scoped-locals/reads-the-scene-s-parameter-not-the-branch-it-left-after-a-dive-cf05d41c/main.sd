@@ -1,0 +1,13 @@
+scene start
+  -> S(4)
+end
+scene S(x)
+  -> A
+  branch A
+    local y = 2
+    -> S.C
+  end
+  branch C
+    In C {tostring(x)} {tostring(y)}.
+  end
+end

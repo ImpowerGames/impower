@@ -14,6 +14,8 @@ import type { CompiledBlock } from "../../classes/annotators/CompilationAnnotato
 import type { SparkdownNodeName } from "../../types/SparkdownNodeName";
 import type { SparkdownSyntaxNodeRef } from "../../types/SparkdownSyntaxNodeRef";
 import type { LowerContext } from "../context";
+
+type SourceReader = Pick<LowerContext, "read" | "characterNumber">;
 import {
   FUNCTION_CALL_SHORTHAND_NODES,
   ifClauseValueNodes,
@@ -33,7 +35,14 @@ import {
   buildUnjoinedWarning,
   separateTags,
 } from "../utils/displayCall";
+import { collectDisplaySpans } from "../utils/displaySpans";
+import { readCueSource } from "../utils/cueSource";
 import { lowerTagContent } from "../utils/lowerTagContent";
+import {
+  SPAN_CLOSE,
+  readSpanOpen,
+  stripStyleCodes,
+} from "../../../display/displayStyle";
 import { forwardBlockDiagnostics } from "../utils/unwrapBlock";
 import { wrapInWeave } from "../utils/wrapInWeave";
 import { lowerSparkdownConditionalAlternatorBlock } from "./lowerSparkdownConditionalAlternatorBlock";
@@ -81,7 +90,19 @@ function buildDisplayCalls(
     return joined;
   };
   const ranges = splitBodyRangeAtBreaks(parent, bodyStart, bodyEnd, ctx, mode);
-  if (ranges.length === 1 && !ranges[0]!.pause && !ranges[0]!.leads && !leads) {
+  const cueDirectives =
+    lineType === "dialogue" &&
+    getDescendent(
+      "DialogueCharacterDirectives",
+      getDescendent("DialogueCharacter", parent) ?? parent,
+    ) != null;
+  if (
+    ranges.length === 1 &&
+    !ranges[0]!.pause &&
+    !ranges[0]!.onward &&
+    !ranges[0]!.leads &&
+    !leads
+  ) {
     const only = soleExpressionSegment(parent, ranges[0]!, ctx);
     const conditional =
       only &&
@@ -130,7 +151,10 @@ function buildDisplayCalls(
       (part) => !(part instanceof Text) || part.text.trim().length > 0,
     );
     const loadArgs = lineType === "action" && body[firstContent] instanceof LoadMark
-      ? body.slice(firstContent + 1) : null;
+      ? body
+          .slice(firstContent + 1)
+          .map((obj) => (obj instanceof Text ? new Text(stripStyleCodes(obj.text)) : obj))
+      : null;
     if (loadArgs) {
       if (trailingGlue) {
         reportLoadGlue(parent, range, ctx);
@@ -144,7 +168,7 @@ function buildDisplayCalls(
       );
     } else {
       const stamped =
-        body.length > 0 || range.pause || ranges.length > 1
+        body.length > 0 || range.pause || range.onward || ranges.length > 1
           ? range
           : { from: parent.from, to: parent.from };
       calls.push(
@@ -157,12 +181,14 @@ function buildDisplayCalls(
           tags,
           {
             pause: range.pause,
-            extend: trailingGlue != null && range.pause,
-            glue: trailingGlue != null && !range.pause && !divertJoins,
+            onward: range.onward,
+            extend: trailingGlue != null && (range.pause || range.onward),
+            glue: trailingGlue != null && !range.pause && !range.onward && !divertJoins,
             group: isContinuation
               ? `${ctx.filePath ?? ""}#${parent.from}`
               : undefined,
             inherit: isContinuation && i > 0,
+            repeats: cueDirectives && i > 0,
             open: divertJoins,
             continues: beatLeads,
           },
@@ -250,7 +276,7 @@ function splitBodyRangeAtBreaks(
   parent: SyntaxNode,
   bodyStart: number,
   bodyEnd: number,
-  ctx: LowerContext,
+  ctx: SourceReader,
   mode: "inline" | "block",
 ): BeatRange[] {
   const breaks = collectBreaksInRange(parent, bodyStart, bodyEnd);
@@ -268,7 +294,8 @@ function splitBodyRangeAtBreaks(
         ? lineEnd - 1
         : lineEnd
       : brk.from;
-    ranges.push({ from: segStart, to, pause: true, leads });
+    const onward = brk.name === "Carry";
+    ranges.push({ from: segStart, to, pause: !onward, onward, leads });
     if (endsLine) {
       segStart = Math.min(lineEnd + 1, bodyEnd);
       leads = false;
@@ -279,7 +306,7 @@ function splitBodyRangeAtBreaks(
     segStart = brk.to;
     leads = mark != null;
   }
-  ranges.push({ from: segStart, to: bodyEnd, pause: false, leads });
+  ranges.push({ from: segStart, to: bodyEnd, pause: false, onward: false, leads });
   const kept = ranges.filter(
     (range, i) =>
       hasBodyContent(parent, range.from, range.to, ctx) ||
@@ -287,13 +314,14 @@ function splitBodyRangeAtBreaks(
   );
   return kept.length > 0
     ? kept
-    : [{ from: bodyStart, to: bodyEnd, pause: false, leads: false }];
+    : [{ from: bodyStart, to: bodyEnd, pause: false, onward: false, leads: false }];
 }
 
 interface BeatRange {
   from: number;
   to: number;
   pause: boolean;
+  onward: boolean;
   leads: boolean;
 }
 
@@ -301,6 +329,7 @@ const BODY_MARKS: ReadonlySet<BodyInjection["kind"]> = new Set([
   "tag",
   "comment",
   "break",
+  "carry",
   "glue",
   "leadingGlue",
 ]);
@@ -309,7 +338,7 @@ function hasBodyContent(
   parent: SyntaxNode,
   from: number,
   to: number,
-  ctx: LowerContext,
+  ctx: SourceReader,
   marks: ReadonlySet<BodyInjection["kind"]> = BODY_MARKS,
 ): boolean {
   let pos = from;
@@ -331,7 +360,7 @@ function collectBreaksInRange(
   const out: SyntaxNode[] = [];
   const visit = (node: SyntaxNode): void => {
     if (node.to <= from || node.from >= to) return;
-    if (node !== parent && node.name === "Break") {
+    if (node !== parent && (node.name === "Break" || node.name === "Carry")) {
       out.push(node);
       return;
     }
@@ -400,7 +429,7 @@ function processDisplayBody(
     }
     const last = segments[segments.length - 1];
     if (last && last.kind === "text") {
-      last.raw = last.raw.replace(/\s+$/, "");
+      last.raw = last.raw.trimEnd();
     } else if (last?.kind === "load") {
       segments[segments.length - 1] = {
         kind: "text",
@@ -425,20 +454,7 @@ function processDisplayBody(
     } else if (seg.kind === "lead") {
       out.push(new LeadMark({ from: seg.from, to: seg.to }));
     } else if (seg.kind === "inlineGluedAlt") {
-      const lowered =
-        seg.node.name === "LuauSparkdownInlineGluedSequentialAlternatorBlock"
-          ? lowerSparkdownSequentialAlternatorBlock(
-              makeAltNodeRef(seg.node),
-              ctx,
-            )
-          : lowerSparkdownConditionalAlternatorBlock(
-              makeAltNodeRef(seg.node),
-              ctx,
-            );
-      forwardBlockDiagnostics(lowered, ctx);
-      if (lowered.content) {
-        for (const obj of lowered.content) out.push(obj);
-      }
+      out.push(...lowerInlineGluedAlternator(seg.node, ctx));
     } else if (seg.kind === "tag") {
       appendDisplayTags(seg.node, ctx, out);
     } else if (seg.kind === "expr") {
@@ -449,7 +465,7 @@ function processDisplayBody(
       } else {
         const inlineAlt = tryLowerInlineAlternator(seg.node, ctx);
         if (inlineAlt) {
-          for (const obj of inlineAlt) out.push(obj);
+          out.push(...inlineAlt);
         } else {
           const expr = lowerExpressionFromContainer(seg.node, ctx, "expression");
           if (expr) {
@@ -492,11 +508,34 @@ function collectBodySegments(
   ctx: LowerContext,
 ): BodySegment[] {
   const injections = collectTopLevelInjections(parent, bodyStart, bodyEnd);
+  const spans = collectDisplaySpans(
+    parent,
+    bodyStart,
+    bodyEnd,
+    ctx,
+    isBodyInjection,
+    true,
+  );
+  const codes = spans.codes.map((code) => {
+    const chain = code.closes
+      ? injections.find(
+          (injection) =>
+            CHAIN_MARKS.has(injection.kind) &&
+            injection.from < code.at &&
+            code.at <= injection.to,
+        )
+      : undefined;
+    return chain
+      ? { at: chain.from, code: code.code, beforeSpace: true }
+      : { at: code.at, code: code.code, beforeSpace: false };
+  });
   const out: BodySegment[] = [];
   let textBuf = "";
   let textStart = bodyStart;
   let i = bodyStart;
   let idx = 0;
+  let codeIdx = 0;
+  let markIdx = 0;
 
   const flush = () => {
     if (textBuf.length > 0) {
@@ -505,9 +544,21 @@ function collectBodySegments(
     }
   };
 
+  const addCodes = (at: number) => {
+    while (codeIdx < codes.length && codes[codeIdx]!.at <= at) {
+      const { code, beforeSpace } = codes[codeIdx++]!;
+      if (textBuf.length === 0) textStart = at;
+      textBuf = beforeSpace
+        // value-level: the buffered text, whose trailing spaces precede the glue
+        ? textBuf.replace(/[ \t]*$/, (space) => code + space)
+        : textBuf + code;
+    }
+  };
+
   while (i < bodyEnd) {
+    addCodes(i);
     const next = injections[idx];
-    if (next && next.from === i && next.kind === "break") {
+    if (next && next.from === i && (next.kind === "break" || next.kind === "carry")) {
       idx++;
       i = next.to;
       const after = injections[idx];
@@ -558,12 +609,73 @@ function collectBodySegments(
       idx++;
       continue;
     }
+    while (markIdx < spans.marks.length && spans.marks[markIdx]!.to <= i) {
+      markIdx++;
+    }
+    const mark = spans.marks[markIdx];
+    if (mark && mark.from <= i) {
+      i = mark.to;
+      continue;
+    }
     if (textBuf.length === 0) textStart = i;
     textBuf += ctx.read(i, i + 1);
     i++;
   }
+  addCodes(bodyEnd);
   flush();
   return out;
+}
+
+const CHAIN_MARKS: ReadonlySet<BodyInjection["kind"]> = new Set([
+  "glue",
+  "leadingGlue",
+  "break",
+  "carry",
+  "tag",
+]);
+
+function injectionKind(
+  node: SyntaxNode,
+): BodyInjection["kind"] | "opaque" | null {
+  if (node.name === "DisplayLoadKeyword") return "load";
+  if (node.name === "LuauInterpolatedString") return "opaque";
+  if (
+    isExplicitRuleName(node.name, "LuauInterpolatedStringExpression") ||
+    isExplicitRuleName(node.name, "LuauFunctionCallShorthand")
+  ) {
+    return "expr";
+  }
+  if (node.name === "Divert") return "divert";
+  if (INLINE_GLUED_ALTERNATOR_NAMES.has(node.name)) return "inlineGluedAlt";
+  if (isExplicitRuleName(node.name, "Tags")) return "tag";
+  if (
+    node.name === "SparkdownLineComment" ||
+    node.name === "SparkdownInlineComment" ||
+    node.name === "SparkdownBlockComment"
+  ) {
+    return "comment";
+  }
+  if (node.name === "Glue") return "glue";
+  if (node.name === "LeadingGlue") return "leadingGlue";
+  if (node.name === "Break") return "break";
+  if (node.name === "Carry") return "carry";
+  return null;
+}
+
+function injectionFrom(node: SyntaxNode, kind: BodyInjection["kind"]): number {
+  if (kind === "divert") {
+    return getDescendent("DivertMark", node)?.from ?? node.from;
+  }
+  if (kind === "inlineGluedAlt") {
+    const begin = findChildByNameDirect(node, `${node.name}_begin`);
+    return (begin && getDescendent("AlternatorGlue", begin)?.from) ?? node.from;
+  }
+  if (kind === "glue") return node.to - 2;
+  return node.from;
+}
+
+function isBodyInjection(node: SyntaxNode): boolean {
+  return injectionKind(node) !== null;
 }
 
 interface BodyInjection {
@@ -576,7 +688,8 @@ interface BodyInjection {
     | "comment"
     | "glue"
     | "leadingGlue"
-    | "break";
+    | "break"
+    | "carry";
   node: SyntaxNode;
   from: number;
   to: number;
@@ -590,75 +703,15 @@ function collectTopLevelInjections(
   const out: BodyInjection[] = [];
   const visit = (node: SyntaxNode): void => {
     if (node.to <= bodyStart || node.from >= bodyEnd) return;
-    if (node !== parent) {
-      if (node.name === "DisplayLoadKeyword") {
-        if (node.from >= bodyStart && node.to <= bodyEnd) {
-          out.push({ kind: "load", node, from: node.from, to: node.to });
-        }
-        return;
+    const kind = node === parent ? null : injectionKind(node);
+    if (kind === "opaque") return;
+    if (kind) {
+      const from = injectionFrom(node, kind);
+      const start = kind === "divert" ? from : node.from;
+      if (start >= bodyStart && node.to <= bodyEnd) {
+        out.push({ kind, node, from, to: node.to });
       }
-      if (node.name === "LuauInterpolatedString") return;
-      if (
-        isExplicitRuleName(node.name, "LuauInterpolatedStringExpression") ||
-        isExplicitRuleName(node.name, "LuauFunctionCallShorthand")
-      ) {
-        if (node.from >= bodyStart && node.to <= bodyEnd) {
-          out.push({ kind: "expr", node, from: node.from, to: node.to });
-        }
-        return;
-      }
-      if (node.name === "Divert") {
-        const mark = getDescendent("DivertMark", node);
-        const from = mark ? mark.from : node.from;
-        if (from >= bodyStart && node.to <= bodyEnd) {
-          out.push({ kind: "divert", node, from, to: node.to });
-        }
-        return;
-      }
-      if (INLINE_GLUED_ALTERNATOR_NAMES.has(node.name)) {
-        if (node.from >= bodyStart && node.to <= bodyEnd) {
-          const beginNode = findChildByNameDirect(node, `${node.name}_begin`);
-          const openingGlue = beginNode
-            ? getDescendent("AlternatorGlue", beginNode)
-            : null;
-          const from = openingGlue ? openingGlue.from : node.from;
-          out.push({ kind: "inlineGluedAlt", node, from, to: node.to });
-        }
-        return;
-      }
-      if (isExplicitRuleName(node.name, "Tags")) {
-        if (node.from >= bodyStart && node.to <= bodyEnd) {
-          out.push({ kind: "tag", node, from: node.from, to: node.to });
-        }
-        return;
-      }
-      if (
-        node.name === "SparkdownLineComment" ||
-        node.name === "SparkdownInlineComment"
-      ) {
-        if (node.from >= bodyStart && node.to <= bodyEnd) {
-          out.push({ kind: "comment", node, from: node.from, to: node.to });
-        }
-        return;
-      }
-      if (node.name === "Glue") {
-        if (node.from >= bodyStart && node.to <= bodyEnd) {
-          out.push({ kind: "glue", node, from: node.to - 2, to: node.to });
-        }
-        return;
-      }
-      if (node.name === "LeadingGlue") {
-        if (node.from >= bodyStart && node.to <= bodyEnd) {
-          out.push({ kind: "leadingGlue", node, from: node.from, to: node.to });
-        }
-        return;
-      }
-      if (node.name === "Break") {
-        if (node.from >= bodyStart && node.to <= bodyEnd) {
-          out.push({ kind: "break", node, from: node.from, to: node.to });
-        }
-        return;
-      }
+      return;
     }
     let child = node.firstChild;
     while (child) {
@@ -677,7 +730,15 @@ function applyDisplayEscapes(raw: string): string {
   let i = 0;
   while (i < input.length) {
     const c = input[i]!;
-    if (c === "\\") {
+    const opened = readSpanOpen(input, i);
+    if (opened?.mark[0] === "`") {
+      let close = opened.next;
+      while (close < input.length && input[close] !== SPAN_CLOSE) {
+        close++;
+      }
+      out += input.slice(i, close + 1);
+      i = close + 1;
+    } else if (c === "\\") {
       const next = input[i + 1];
       if (next === undefined) {
         out += "\\";
@@ -774,7 +835,7 @@ function startsItsLine(node: SyntaxNode, ctx: LowerContext): boolean {
   return !ctx.read(node.from - column, node.from).trim();
 }
 
-function beginsItsText(node: SyntaxNode, ctx: LowerContext): boolean {
+function beginsItsText(node: SyntaxNode, ctx: SourceReader): boolean {
   const column = ctx.characterNumber(node.from);
   return /^[ \t]*(?:\|[ \t]*)?$/.test(ctx.read(node.from - column, node.from));
 }
@@ -811,7 +872,7 @@ function reportLoadGlue(
   });
 }
 
-const DISPLAY_LINE_TYPES: Record<string, string> = {
+export const DISPLAY_LINE_TYPES: Readonly<Record<string, string>> = {
   InlineDialogue: "dialogue",
   BlockDialogue: "dialogue",
   InlineAction: "action",
@@ -853,7 +914,7 @@ function lexicalRouting(
     if (lineType === "dialogue") {
       return {
         target: "dialogue",
-        character: readCue(sib, ctx) || undefined,
+        character: readCueSource(sib, ctx) || undefined,
       };
     }
     if (lineType === "write") {
@@ -873,6 +934,8 @@ const GLUE_SKIP_SIBLINGS: ReadonlySet<string> = nodeNameSet([
   "TrailingWhitespace",
   "SparkdownLineComment",
   "SparkdownInlineComment",
+  "SparkdownBlockComment",
+  "SparkdownBlockCommentOnLine",
   "Tags",
 ]);
 
@@ -888,7 +951,7 @@ const BRANCH_BODIES: ReadonlySet<string> = nodeNameSet([
   "LuauSparkdownElseifBlock_content",
   "LuauSparkdownElseBlock_content",
   "LuauSparkdownSequentialAlternatorBlock_content",
-  "LuauSparkdownConditionalAlternatorBlock_content",
+  "LuauSparkdownAlternatorArmLines_content",
 ]);
 
 const BRANCHING_BLOCKS: ReadonlySet<string> = nodeNameSet([
@@ -915,7 +978,7 @@ function precedingConstruct(node: SyntaxNode): SyntaxNode | null {
 
 function extractBlockBodyRange(
   nodeRef: SparkdownSyntaxNodeRef,
-  ctx: LowerContext,
+  ctx: SourceReader,
 ): { from: number; to: number } {
   const fullText = ctx.read(nodeRef.from, nodeRef.to);
   const firstNewline = fullText.indexOf("\n");
@@ -933,21 +996,11 @@ function readIdentifier(
   return ctx.read(node.from, node.to).trim();
 }
 
-function readCue(node: SyntaxNode, ctx: LowerContext): string | null {
-  const name = getDescendent("DialogueCharacterName", node);
-  if (!name) return null;
-  const cue = ctx.read(name.from, name.to).trim();
-  const parenthetical = getDescendent("DialogueCharacterParenthetical", node);
-  return parenthetical
-    ? `${cue} ${ctx.read(parenthetical.from, parenthetical.to).trim()}`
-    : cue;
-}
-
 export function lowerInlineDialogue(
   nodeRef: SparkdownSyntaxNodeRef,
   ctx: LowerContext,
 ): CompiledBlock {
-  const character = readCue(nodeRef.node, ctx);
+  const character = readCueSource(nodeRef.node, ctx);
   const { from, to } = extractInlineBodyRange(nodeRef);
   return wrapInWeave(
     buildDisplayCalls(
@@ -1048,7 +1101,7 @@ export function lowerBlockDialogue(
   nodeRef: SparkdownSyntaxNodeRef,
   ctx: LowerContext,
 ): CompiledBlock {
-  const character = readCue(nodeRef.node, ctx);
+  const character = readCueSource(nodeRef.node, ctx);
   const { from, to } = extractBlockBodyRange(nodeRef, ctx);
   return wrapInWeave(
     buildDisplayCalls(
@@ -1155,6 +1208,26 @@ function tryLowerInlineAlternator(
     return lowered.content ?? null;
   }
   return null;
+}
+
+export function isInlineGluedAlternator(node: SyntaxNode): boolean {
+  return INLINE_GLUED_ALTERNATOR_NAMES.has(node.name);
+}
+
+export function inlineGluedAlternatorFrom(node: SyntaxNode): number {
+  return injectionFrom(node, "inlineGluedAlt");
+}
+
+export function lowerInlineGluedAlternator(
+  node: SyntaxNode,
+  ctx: LowerContext,
+): ParsedObject[] {
+  const lowered =
+    node.name === "LuauSparkdownInlineGluedSequentialAlternatorBlock"
+      ? lowerSparkdownSequentialAlternatorBlock(makeAltNodeRef(node), ctx)
+      : lowerSparkdownConditionalAlternatorBlock(makeAltNodeRef(node), ctx);
+  forwardBlockDiagnostics(lowered, ctx);
+  return lowered.content ?? [];
 }
 
 function makeAltNodeRef(node: SyntaxNode): SparkdownSyntaxNodeRef {
@@ -1294,4 +1367,59 @@ function findFirstDirectChild(
     scan = scan.nextSibling;
   }
   return null;
+}
+
+function displayBeatRanges(
+  node: SyntaxNode,
+  ctx: SourceReader,
+): BeatRange[] | undefined {
+  if (!Object.hasOwn(DISPLAY_LINE_TYPES, node.name)) return undefined;
+  const nodeRef = {
+    node,
+    name: node.name,
+    from: node.from,
+    to: node.to,
+  } as unknown as SparkdownSyntaxNodeRef;
+  const block = BLOCK_STATEMENTS.has(node.name);
+  let { from, to } =
+    node.name === "ImplicitAction"
+      ? { from: node.from, to: node.to }
+      : block
+        ? extractBlockBodyRange(nodeRef, ctx)
+        : extractInlineBodyRange(nodeRef);
+  if (node.name === "InlineAction") {
+    const glue = leadingGlue(node);
+    if (glue && beginsItsText(glue, ctx)) {
+      if (!hasBodyContent(node, from, to, ctx)) return undefined;
+    } else if (glue) {
+      from = glue.from;
+    }
+  }
+  return splitBodyRangeAtBreaks(
+    node,
+    from,
+    to,
+    ctx,
+    block ? "block" : "inline",
+  );
+}
+
+export function displayCaptionText(
+  node: SyntaxNode,
+  ctx: SourceReader,
+): string | undefined {
+  const ranges = displayBeatRanges(node, ctx);
+  if (!ranges) return undefined;
+  const last = ranges[ranges.length - 1]!;
+  let text = "";
+  let pos = last.from;
+  for (const injection of collectTopLevelInjections(node, last.from, last.to)) {
+    if (!BODY_MARKS.has(injection.kind)) continue;
+    if (injection.from > pos) {
+      text += applyDisplayEscapes(ctx.read(pos, injection.from));
+    }
+    pos = Math.max(pos, injection.to);
+  }
+  if (pos < last.to) text += applyDisplayEscapes(ctx.read(pos, last.to));
+  return text;
 }

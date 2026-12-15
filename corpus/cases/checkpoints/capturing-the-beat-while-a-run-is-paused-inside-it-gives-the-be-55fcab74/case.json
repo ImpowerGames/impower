@@ -1,0 +1,8 @@
+{
+  "area": "checkpoints",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/memory/Checkpoints.test.ts",
+    "test": "capturing and restoring the story > capturing the beat while a run is paused inside it gives the beat's start, whose restore runs the whole beat again"
+  }
+}

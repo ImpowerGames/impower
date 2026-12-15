@@ -1,0 +1,8 @@
+{
+  "area": "no-root-flow-1752",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/program/noRootFlow1752.test.ts",
+    "test": "a program has no root flow (I-1752) > starts the story in start"
+  }
+}

@@ -1,0 +1,11 @@
+scene start
+  -> tunnel ->
+end
+scene tunnel
+  In the tunnel.
+  ->-> after("onward", 2)
+end
+scene after(how, n)
+  After by {how} {n}.
+  done
+end

@@ -1,0 +1,1081 @@
+sparkdown [0..731]
+ ├─ Scene [0..11]
+ │   ├─ Scene_begin [0..6]
+ │   │   ├─ Scene_begin_c1 0
+ │   │   │   └─ OptionalWhitespace 0
+ │   │   ├─ Scene_begin_c2 [0..5]
+ │   │   │   └─ SceneKeyword [0..5]: "scene"
+ │   │   └─ Scene_begin_c3 [5..6]
+ │   │       └─ RequiredWhitespace [5..6]: " "
+ │   ├─ Scene_content [6..11]
+ │   │   └─ SceneWithoutParametersDeclaration [6..11]
+ │   │       ├─ SceneWithoutParametersDeclaration_c1 [6..11]
+ │   │       │   └─ SceneDeclarationName [6..11]: "start"
+ │   │       └─ SceneWithoutParametersDeclaration_c2 11
+ │   └─ Scene_end 11
+ ├─ Newline [11..12]: "\n"
+ ├─ ImplicitAction [12..38]
+ │   ├─ ImplicitAction_begin [12..14]
+ │   │   └─ ImplicitAction_begin_c1 [12..14]
+ │   │       └─ OptionalWhitespace [12..14]: "  "
+ │   ├─ ImplicitAction_content [14..38]
+ │   │   └─ ActionLineEnd [14..38]
+ │   │       ├─ ActionLineEnd_begin 14
+ │   │       │   └─ ActionLineEnd_begin_c1 14
+ │   │       │       └─ OptionalWhitespace 14
+ │   │       ├─ ActionLineEnd_content [14..38]
+ │   │       │   └─ TextChunk [14..38]
+ │   │       │       ├─ TextChunk_begin 14
+ │   │       │       ├─ TextChunk_content [14..38]
+ │   │       │       │   ├─ Word [14..16]: "Go"
+ │   │       │       │   ├─ Space [16..17]: " "
+ │   │       │       │   ├─ Bold [17..33]
+ │   │       │       │   │   ├─ Bold_begin [17..18]
+ │   │       │       │   │   │   └─ Bold_begin_c1 [17..18]
+ │   │       │       │   │   │       └─ SpanOpenMark [17..18]
+ │   │       │       │   │   │           └─ SpanOpenMark_c1 [17..18]: "*"
+ │   │       │       │   │   ├─ Bold_content [18..32]
+ │   │       │       │   │   │   ├─ Word [18..21]: "far"
+ │   │       │       │   │   │   ├─ SparkdownBlockCommentOnLine [21..27]
+ │   │       │       │   │   │   │   └─ SparkdownBlockCommentOnLine_c1 [21..27]
+ │   │       │       │   │   │   │       └─ SparkdownBlockComment [21..27]
+ │   │       │       │   │   │   │           ├─ SparkdownBlockComment_begin [21..24]
+ │   │       │       │   │   │   │           │   ├─ SparkdownBlockComment_begin_c1 [21..22]
+ │   │       │       │   │   │   │           │   │   └─ OptionalWhitespace [21..22]: " "
+ │   │       │       │   │   │   │           │   └─ SparkdownBlockComment_begin_c2 [22..24]: "/*"
+ │   │       │       │   │   │   │           ├─ SparkdownBlockComment_content [24..25]
+ │   │       │       │   │   │   │           │   └─ SparkdownBlockCommentContent [24..25]: "n"
+ │   │       │       │   │   │   │           └─ SparkdownBlockComment_end [25..27]
+ │   │       │       │   │   │   │               └─ SparkdownBlockComment_end_c1 [25..27]: "*/"
+ │   │       │       │   │   │   ├─ Space [27..28]: " "
+ │   │       │       │   │   │   └─ Word [28..32]: "away"
+ │   │       │       │   │   └─ Bold_end [32..33]
+ │   │       │       │   │       └─ Bold_end_c1 [32..33]
+ │   │       │       │   │           └─ SpanCloseMark [32..33]
+ │   │       │       │   │               └─ SpanCloseMark_c1 [32..33]: "*"
+ │   │       │       │   ├─ Space [33..34]: " "
+ │   │       │       │   └─ Word [34..38]: "home"
+ │   │       │       └─ TextChunk_end 38
+ │   │       └─ ActionLineEnd_end 38
+ │   └─ ImplicitAction_end 38
+ ├─ Newline [38..39]: "\n"
+ ├─ ImplicitAction [39..67]
+ │   ├─ ImplicitAction_begin [39..41]
+ │   │   └─ ImplicitAction_begin_c1 [39..41]
+ │   │       └─ OptionalWhitespace [39..41]: "  "
+ │   ├─ ImplicitAction_content [41..67]
+ │   │   └─ ActionLineEnd [41..67]
+ │   │       ├─ ActionLineEnd_begin 41
+ │   │       │   └─ ActionLineEnd_begin_c1 41
+ │   │       │       └─ OptionalWhitespace 41
+ │   │       ├─ ActionLineEnd_content [41..67]
+ │   │       │   └─ TextChunk [41..67]
+ │   │       │       ├─ TextChunk_begin 41
+ │   │       │       ├─ TextChunk_content [41..67]
+ │   │       │       │   ├─ Word [41..43]: "Go"
+ │   │       │       │   ├─ Space [43..44]: " "
+ │   │       │       │   ├─ Bold [44..62]
+ │   │       │       │   │   ├─ Bold_begin [44..46]
+ │   │       │       │   │   │   └─ Bold_begin_c1 [44..46]
+ │   │       │       │   │   │       └─ SpanOpenMark [44..46]
+ │   │       │       │   │   │           └─ SpanOpenMark_c1 [44..46]: "**"
+ │   │       │       │   │   ├─ Bold_content [46..60]
+ │   │       │       │   │   │   ├─ Word [46..49]: "far"
+ │   │       │       │   │   │   ├─ SparkdownBlockCommentOnLine [49..55]
+ │   │       │       │   │   │   │   └─ SparkdownBlockCommentOnLine_c1 [49..55]
+ │   │       │       │   │   │   │       └─ SparkdownBlockComment [49..55]
+ │   │       │       │   │   │   │           ├─ SparkdownBlockComment_begin [49..52]
+ │   │       │       │   │   │   │           │   ├─ SparkdownBlockComment_begin_c1 [49..50]
+ │   │       │       │   │   │   │           │   │   └─ OptionalWhitespace [49..50]: " "
+ │   │       │       │   │   │   │           │   └─ SparkdownBlockComment_begin_c2 [50..52]: "/*"
+ │   │       │       │   │   │   │           ├─ SparkdownBlockComment_content [52..53]
+ │   │       │       │   │   │   │           │   └─ SparkdownBlockCommentContent [52..53]: "n"
+ │   │       │       │   │   │   │           └─ SparkdownBlockComment_end [53..55]
+ │   │       │       │   │   │   │               └─ SparkdownBlockComment_end_c1 [53..55]: "*/"
+ │   │       │       │   │   │   ├─ Space [55..56]: " "
+ │   │       │       │   │   │   └─ Word [56..60]: "away"
+ │   │       │       │   │   └─ Bold_end [60..62]
+ │   │       │       │   │       └─ Bold_end_c1 [60..62]
+ │   │       │       │   │           └─ SpanCloseMark [60..62]
+ │   │       │       │   │               └─ SpanCloseMark_c1 [60..62]: "**"
+ │   │       │       │   ├─ Space [62..63]: " "
+ │   │       │       │   └─ Word [63..67]: "home"
+ │   │       │       └─ TextChunk_end 67
+ │   │       └─ ActionLineEnd_end 67
+ │   └─ ImplicitAction_end 67
+ ├─ Newline [67..68]: "\n"
+ ├─ ImplicitAction [68..98]
+ │   ├─ ImplicitAction_begin [68..70]
+ │   │   └─ ImplicitAction_begin_c1 [68..70]
+ │   │       └─ OptionalWhitespace [68..70]: "  "
+ │   ├─ ImplicitAction_content [70..98]
+ │   │   └─ ActionLineEnd [70..98]
+ │   │       ├─ ActionLineEnd_begin 70
+ │   │       │   └─ ActionLineEnd_begin_c1 70
+ │   │       │       └─ OptionalWhitespace 70
+ │   │       ├─ ActionLineEnd_content [70..98]
+ │   │       │   └─ TextChunk [70..98]
+ │   │       │       ├─ TextChunk_begin 70
+ │   │       │       ├─ TextChunk_content [70..98]
+ │   │       │       │   ├─ Word [70..72]: "Go"
+ │   │       │       │   ├─ Space [72..73]: " "
+ │   │       │       │   ├─ Bold [73..93]
+ │   │       │       │   │   ├─ Bold_begin [73..76]
+ │   │       │       │   │   │   └─ Bold_begin_c1 [73..76]
+ │   │       │       │   │   │       └─ SpanOpenMark [73..76]
+ │   │       │       │   │   │           └─ SpanOpenMark_c1 [73..76]: "***"
+ │   │       │       │   │   ├─ Bold_content [76..90]
+ │   │       │       │   │   │   ├─ Word [76..79]: "far"
+ │   │       │       │   │   │   ├─ SparkdownBlockCommentOnLine [79..85]
+ │   │       │       │   │   │   │   └─ SparkdownBlockCommentOnLine_c1 [79..85]
+ │   │       │       │   │   │   │       └─ SparkdownBlockComment [79..85]
+ │   │       │       │   │   │   │           ├─ SparkdownBlockComment_begin [79..82]
+ │   │       │       │   │   │   │           │   ├─ SparkdownBlockComment_begin_c1 [79..80]
+ │   │       │       │   │   │   │           │   │   └─ OptionalWhitespace [79..80]: " "
+ │   │       │       │   │   │   │           │   └─ SparkdownBlockComment_begin_c2 [80..82]: "/*"
+ │   │       │       │   │   │   │           ├─ SparkdownBlockComment_content [82..83]
+ │   │       │       │   │   │   │           │   └─ SparkdownBlockCommentContent [82..83]: "n"
+ │   │       │       │   │   │   │           └─ SparkdownBlockComment_end [83..85]
+ │   │       │       │   │   │   │               └─ SparkdownBlockComment_end_c1 [83..85]: "*/"
+ │   │       │       │   │   │   ├─ Space [85..86]: " "
+ │   │       │       │   │   │   └─ Word [86..90]: "away"
+ │   │       │       │   │   └─ Bold_end [90..93]
+ │   │       │       │   │       └─ Bold_end_c1 [90..93]
+ │   │       │       │   │           └─ SpanCloseMark [90..93]
+ │   │       │       │   │               └─ SpanCloseMark_c1 [90..93]: "***"
+ │   │       │       │   ├─ Space [93..94]: " "
+ │   │       │       │   └─ Word [94..98]: "home"
+ │   │       │       └─ TextChunk_end 98
+ │   │       └─ ActionLineEnd_end 98
+ │   └─ ImplicitAction_end 98
+ ├─ Newline [98..99]: "\n"
+ ├─ ImplicitAction [99..125]
+ │   ├─ ImplicitAction_begin [99..101]
+ │   │   └─ ImplicitAction_begin_c1 [99..101]
+ │   │       └─ OptionalWhitespace [99..101]: "  "
+ │   ├─ ImplicitAction_content [101..125]
+ │   │   └─ ActionLineEnd [101..125]
+ │   │       ├─ ActionLineEnd_begin 101
+ │   │       │   └─ ActionLineEnd_begin_c1 101
+ │   │       │       └─ OptionalWhitespace 101
+ │   │       ├─ ActionLineEnd_content [101..125]
+ │   │       │   └─ TextChunk [101..125]
+ │   │       │       ├─ TextChunk_begin 101
+ │   │       │       ├─ TextChunk_content [101..125]
+ │   │       │       │   ├─ Word [101..103]: "Go"
+ │   │       │       │   ├─ Space [103..104]: " "
+ │   │       │       │   ├─ Underline [104..120]
+ │   │       │       │   │   ├─ Underline_begin [104..105]
+ │   │       │       │   │   │   └─ Underline_begin_c1 [104..105]
+ │   │       │       │   │   │       └─ SpanOpenMark [104..105]
+ │   │       │       │   │   │           └─ SpanOpenMark_c1 [104..105]: "_"
+ │   │       │       │   │   ├─ Underline_content [105..119]
+ │   │       │       │   │   │   ├─ Word [105..108]: "far"
+ │   │       │       │   │   │   ├─ SparkdownBlockCommentOnLine [108..114]
+ │   │       │       │   │   │   │   └─ SparkdownBlockCommentOnLine_c1 [108..114]
+ │   │       │       │   │   │   │       └─ SparkdownBlockComment [108..114]
+ │   │       │       │   │   │   │           ├─ SparkdownBlockComment_begin [108..111]
+ │   │       │       │   │   │   │           │   ├─ SparkdownBlockComment_begin_c1 [108..109]
+ │   │       │       │   │   │   │           │   │   └─ OptionalWhitespace [108..109]: " "
+ │   │       │       │   │   │   │           │   └─ SparkdownBlockComment_begin_c2 [109..111]: "/*"
+ │   │       │       │   │   │   │           ├─ SparkdownBlockComment_content [111..112]
+ │   │       │       │   │   │   │           │   └─ SparkdownBlockCommentContent [111..112]: "n"
+ │   │       │       │   │   │   │           └─ SparkdownBlockComment_end [112..114]
+ │   │       │       │   │   │   │               └─ SparkdownBlockComment_end_c1 [112..114]: "*/"
+ │   │       │       │   │   │   ├─ Space [114..115]: " "
+ │   │       │       │   │   │   └─ Word [115..119]: "away"
+ │   │       │       │   │   └─ Underline_end [119..120]
+ │   │       │       │   │       └─ Underline_end_c1 [119..120]
+ │   │       │       │   │           └─ SpanCloseMark [119..120]
+ │   │       │       │   │               └─ SpanCloseMark_c1 [119..120]: "_"
+ │   │       │       │   ├─ Space [120..121]: " "
+ │   │       │       │   └─ Word [121..125]: "home"
+ │   │       │       └─ TextChunk_end 125
+ │   │       └─ ActionLineEnd_end 125
+ │   └─ ImplicitAction_end 125
+ ├─ Newline [125..126]: "\n"
+ ├─ ImplicitAction [126..152]
+ │   ├─ ImplicitAction_begin [126..128]
+ │   │   └─ ImplicitAction_begin_c1 [126..128]
+ │   │       └─ OptionalWhitespace [126..128]: "  "
+ │   ├─ ImplicitAction_content [128..152]
+ │   │   └─ ActionLineEnd [128..152]
+ │   │       ├─ ActionLineEnd_begin 128
+ │   │       │   └─ ActionLineEnd_begin_c1 128
+ │   │       │       └─ OptionalWhitespace 128
+ │   │       ├─ ActionLineEnd_content [128..152]
+ │   │       │   └─ TextChunk [128..152]
+ │   │       │       ├─ TextChunk_begin 128
+ │   │       │       ├─ TextChunk_content [128..152]
+ │   │       │       │   ├─ Word [128..130]: "Go"
+ │   │       │       │   ├─ Space [130..131]: " "
+ │   │       │       │   ├─ Centered [131..147]
+ │   │       │       │   │   ├─ Centered_begin [131..132]
+ │   │       │       │   │   │   └─ Centered_begin_c1 [131..132]
+ │   │       │       │   │   │       └─ SpanOpenMark [131..132]
+ │   │       │       │   │   │           └─ SpanOpenMark_c1 [131..132]: "^"
+ │   │       │       │   │   ├─ Centered_content [132..146]
+ │   │       │       │   │   │   ├─ Word [132..135]: "far"
+ │   │       │       │   │   │   ├─ SparkdownBlockCommentOnLine [135..141]
+ │   │       │       │   │   │   │   └─ SparkdownBlockCommentOnLine_c1 [135..141]
+ │   │       │       │   │   │   │       └─ SparkdownBlockComment [135..141]
+ │   │       │       │   │   │   │           ├─ SparkdownBlockComment_begin [135..138]
+ │   │       │       │   │   │   │           │   ├─ SparkdownBlockComment_begin_c1 [135..136]
+ │   │       │       │   │   │   │           │   │   └─ OptionalWhitespace [135..136]: " "
+ │   │       │       │   │   │   │           │   └─ SparkdownBlockComment_begin_c2 [136..138]: "/*"
+ │   │       │       │   │   │   │           ├─ SparkdownBlockComment_content [138..139]
+ │   │       │       │   │   │   │           │   └─ SparkdownBlockCommentContent [138..139]: "n"
+ │   │       │       │   │   │   │           └─ SparkdownBlockComment_end [139..141]
+ │   │       │       │   │   │   │               └─ SparkdownBlockComment_end_c1 [139..141]: "*/"
+ │   │       │       │   │   │   ├─ Space [141..142]: " "
+ │   │       │       │   │   │   └─ Word [142..146]: "away"
+ │   │       │       │   │   └─ Centered_end [146..147]
+ │   │       │       │   │       └─ Centered_end_c1 [146..147]
+ │   │       │       │   │           └─ SpanCloseMark [146..147]
+ │   │       │       │   │               └─ SpanCloseMark_c1 [146..147]: "^"
+ │   │       │       │   ├─ Space [147..148]: " "
+ │   │       │       │   └─ Word [148..152]: "home"
+ │   │       │       └─ TextChunk_end 152
+ │   │       └─ ActionLineEnd_end 152
+ │   └─ ImplicitAction_end 152
+ ├─ Newline [152..153]: "\n"
+ ├─ ImplicitAction [153..181]
+ │   ├─ ImplicitAction_begin [153..155]
+ │   │   └─ ImplicitAction_begin_c1 [153..155]
+ │   │       └─ OptionalWhitespace [153..155]: "  "
+ │   ├─ ImplicitAction_content [155..181]
+ │   │   └─ ActionLineEnd [155..181]
+ │   │       ├─ ActionLineEnd_begin 155
+ │   │       │   └─ ActionLineEnd_begin_c1 155
+ │   │       │       └─ OptionalWhitespace 155
+ │   │       ├─ ActionLineEnd_content [155..181]
+ │   │       │   └─ TextChunk [155..181]
+ │   │       │       ├─ TextChunk_begin 155
+ │   │       │       ├─ TextChunk_content [155..181]
+ │   │       │       │   ├─ Word [155..157]: "Go"
+ │   │       │       │   ├─ Space [157..158]: " "
+ │   │       │       │   ├─ EmphasisTilde [158..176]
+ │   │       │       │   │   ├─ EmphasisTilde_begin [158..160]
+ │   │       │       │   │   │   └─ EmphasisTilde_begin_c1 [158..160]
+ │   │       │       │   │   │       └─ SpanOpenMark [158..160]
+ │   │       │       │   │   │           └─ SpanOpenMark_c1 [158..160]: "~~"
+ │   │       │       │   │   ├─ EmphasisTilde_content [160..174]
+ │   │       │       │   │   │   ├─ Word [160..163]: "far"
+ │   │       │       │   │   │   ├─ SparkdownBlockCommentOnLine [163..169]
+ │   │       │       │   │   │   │   └─ SparkdownBlockCommentOnLine_c1 [163..169]
+ │   │       │       │   │   │   │       └─ SparkdownBlockComment [163..169]
+ │   │       │       │   │   │   │           ├─ SparkdownBlockComment_begin [163..166]
+ │   │       │       │   │   │   │           │   ├─ SparkdownBlockComment_begin_c1 [163..164]
+ │   │       │       │   │   │   │           │   │   └─ OptionalWhitespace [163..164]: " "
+ │   │       │       │   │   │   │           │   └─ SparkdownBlockComment_begin_c2 [164..166]: "/*"
+ │   │       │       │   │   │   │           ├─ SparkdownBlockComment_content [166..167]
+ │   │       │       │   │   │   │           │   └─ SparkdownBlockCommentContent [166..167]: "n"
+ │   │       │       │   │   │   │           └─ SparkdownBlockComment_end [167..169]
+ │   │       │       │   │   │   │               └─ SparkdownBlockComment_end_c1 [167..169]: "*/"
+ │   │       │       │   │   │   ├─ Space [169..170]: " "
+ │   │       │       │   │   │   └─ Word [170..174]: "away"
+ │   │       │       │   │   └─ EmphasisTilde_end [174..176]
+ │   │       │       │   │       └─ EmphasisTilde_end_c1 [174..176]
+ │   │       │       │   │           └─ SpanCloseMark [174..176]
+ │   │       │       │   │               └─ SpanCloseMark_c1 [174..176]: "~~"
+ │   │       │       │   ├─ Space [176..177]: " "
+ │   │       │       │   └─ Word [177..181]: "home"
+ │   │       │       └─ TextChunk_end 181
+ │   │       └─ ActionLineEnd_end 181
+ │   └─ ImplicitAction_end 181
+ ├─ Newline [181..182]: "\n"
+ ├─ ImplicitAction [182..210]
+ │   ├─ ImplicitAction_begin [182..184]
+ │   │   └─ ImplicitAction_begin_c1 [182..184]
+ │   │       └─ OptionalWhitespace [182..184]: "  "
+ │   ├─ ImplicitAction_content [184..210]
+ │   │   └─ ActionLineEnd [184..210]
+ │   │       ├─ ActionLineEnd_begin 184
+ │   │       │   └─ ActionLineEnd_begin_c1 184
+ │   │       │       └─ OptionalWhitespace 184
+ │   │       ├─ ActionLineEnd_content [184..210]
+ │   │       │   └─ TextChunk [184..210]
+ │   │       │       ├─ TextChunk_begin 184
+ │   │       │       ├─ TextChunk_content [184..210]
+ │   │       │       │   ├─ Word [184..186]: "Go"
+ │   │       │       │   ├─ Space [186..187]: " "
+ │   │       │       │   ├─ EmphasisColon [187..205]
+ │   │       │       │   │   ├─ EmphasisColon_begin [187..189]
+ │   │       │       │   │   │   └─ EmphasisColon_begin_c1 [187..189]
+ │   │       │       │   │   │       └─ SpanOpenMark [187..189]
+ │   │       │       │   │   │           └─ SpanOpenMark_c1 [187..189]: "::"
+ │   │       │       │   │   ├─ EmphasisColon_content [189..203]
+ │   │       │       │   │   │   ├─ Word [189..192]: "far"
+ │   │       │       │   │   │   ├─ SparkdownBlockCommentOnLine [192..198]
+ │   │       │       │   │   │   │   └─ SparkdownBlockCommentOnLine_c1 [192..198]
+ │   │       │       │   │   │   │       └─ SparkdownBlockComment [192..198]
+ │   │       │       │   │   │   │           ├─ SparkdownBlockComment_begin [192..195]
+ │   │       │       │   │   │   │           │   ├─ SparkdownBlockComment_begin_c1 [192..193]
+ │   │       │       │   │   │   │           │   │   └─ OptionalWhitespace [192..193]: " "
+ │   │       │       │   │   │   │           │   └─ SparkdownBlockComment_begin_c2 [193..195]: "/*"
+ │   │       │       │   │   │   │           ├─ SparkdownBlockComment_content [195..196]
+ │   │       │       │   │   │   │           │   └─ SparkdownBlockCommentContent [195..196]: "n"
+ │   │       │       │   │   │   │           └─ SparkdownBlockComment_end [196..198]
+ │   │       │       │   │   │   │               └─ SparkdownBlockComment_end_c1 [196..198]: "*/"
+ │   │       │       │   │   │   ├─ Space [198..199]: " "
+ │   │       │       │   │   │   └─ Word [199..203]: "away"
+ │   │       │       │   │   └─ EmphasisColon_end [203..205]
+ │   │       │       │   │       └─ EmphasisColon_end_c1 [203..205]
+ │   │       │       │   │           └─ SpanCloseMark [203..205]
+ │   │       │       │   │               └─ SpanCloseMark_c1 [203..205]: "::"
+ │   │       │       │   ├─ Space [205..206]: " "
+ │   │       │       │   └─ Word [206..210]: "home"
+ │   │       │       └─ TextChunk_end 210
+ │   │       └─ ActionLineEnd_end 210
+ │   └─ ImplicitAction_end 210
+ ├─ Newline [210..211]: "\n"
+ ├─ ImplicitAction [211..228]
+ │   ├─ ImplicitAction_begin [211..213]
+ │   │   └─ ImplicitAction_begin_c1 [211..213]
+ │   │       └─ OptionalWhitespace [211..213]: "  "
+ │   ├─ ImplicitAction_content [213..228]
+ │   │   └─ ActionLineEnd [213..228]
+ │   │       ├─ ActionLineEnd_begin 213
+ │   │       │   └─ ActionLineEnd_begin_c1 213
+ │   │       │       └─ OptionalWhitespace 213
+ │   │       ├─ ActionLineEnd_content [213..228]
+ │   │       │   └─ TextChunk [213..228]
+ │   │       │       ├─ TextChunk_begin 213
+ │   │       │       ├─ TextChunk_content [213..228]
+ │   │       │       │   ├─ Word [213..215]: "Go"
+ │   │       │       │   ├─ Space [215..216]: " "
+ │   │       │       │   └─ Bold [216..228]
+ │   │       │       │       ├─ Bold_begin [216..217]
+ │   │       │       │       │   └─ Bold_begin_c1 [216..217]
+ │   │       │       │       │       └─ SpanOpenMark [216..217]
+ │   │       │       │       │           └─ SpanOpenMark_c1 [216..217]: "*"
+ │   │       │       │       ├─ Bold_content [217..228]
+ │   │       │       │       │   ├─ Punctuation [217..218]: "/"
+ │   │       │       │       │   ├─ SparkdownBlockCommentOnLine [218..223]
+ │   │       │       │       │   │   └─ SparkdownBlockCommentOnLine_c1 [218..223]
+ │   │       │       │       │   │       └─ SparkdownBlockComment [218..223]
+ │   │       │       │       │   │           ├─ SparkdownBlockComment_begin [218..220]
+ │   │       │       │       │   │           │   ├─ SparkdownBlockComment_begin_c1 218
+ │   │       │       │       │   │           │   │   └─ OptionalWhitespace 218
+ │   │       │       │       │   │           │   └─ SparkdownBlockComment_begin_c2 [218..220]: "/*"
+ │   │       │       │       │   │           ├─ SparkdownBlockComment_content [220..221]
+ │   │       │       │       │   │           │   └─ SparkdownBlockCommentContent [220..221]: "n"
+ │   │       │       │       │   │           └─ SparkdownBlockComment_end [221..223]
+ │   │       │       │       │   │               └─ SparkdownBlockComment_end_c1 [221..223]: "*/"
+ │   │       │       │       │   ├─ Space [223..224]: " "
+ │   │       │       │       │   └─ Word [224..228]: "home"
+ │   │       │       │       └─ Bold_end 228
+ │   │       │       │           └─ Bold_end_c1 228
+ │   │       │       └─ TextChunk_end 228
+ │   │       └─ ActionLineEnd_end 228
+ │   └─ ImplicitAction_end 228
+ ├─ Newline [228..229]: "\n"
+ ├─ ImplicitAction [229..255]
+ │   ├─ ImplicitAction_begin [229..231]
+ │   │   └─ ImplicitAction_begin_c1 [229..231]
+ │   │       └─ OptionalWhitespace [229..231]: "  "
+ │   ├─ ImplicitAction_content [231..255]
+ │   │   └─ ActionLineEnd [231..255]
+ │   │       ├─ ActionLineEnd_begin 231
+ │   │       │   └─ ActionLineEnd_begin_c1 231
+ │   │       │       └─ OptionalWhitespace 231
+ │   │       ├─ ActionLineEnd_content [231..255]
+ │   │       │   ├─ TextChunk [231..242]
+ │   │       │   │   ├─ TextChunk_begin 231
+ │   │       │   │   ├─ TextChunk_content [231..242]
+ │   │       │   │   │   ├─ Word [231..233]: "Go"
+ │   │       │   │   │   ├─ Space [233..234]: " "
+ │   │       │   │   │   └─ Bold [234..242]
+ │   │       │   │   │       ├─ Bold_begin [234..235]
+ │   │       │   │   │       │   └─ Bold_begin_c1 [234..235]
+ │   │       │   │   │       │       └─ SpanOpenMark [234..235]
+ │   │       │   │   │       │           └─ SpanOpenMark_c1 [234..235]: "*"
+ │   │       │   │   │       ├─ Bold_content [235..241]
+ │   │       │   │   │       │   └─ Word [235..241]: "italic"
+ │   │       │   │   │       └─ Bold_end [241..242]
+ │   │       │   │   │           └─ Bold_end_c1 [241..242]
+ │   │       │   │   │               └─ SpanCloseMark [241..242]
+ │   │       │   │   │                   └─ SpanCloseMark_c1 [241..242]: "*"
+ │   │       │   │   └─ TextChunk_end 242
+ │   │       │   ├─ SparkdownBlockComment [242..249]
+ │   │       │   │   ├─ SparkdownBlockComment_begin [242..244]
+ │   │       │   │   │   ├─ SparkdownBlockComment_begin_c1 242
+ │   │       │   │   │   │   └─ OptionalWhitespace 242
+ │   │       │   │   │   └─ SparkdownBlockComment_begin_c2 [242..244]: "/*"
+ │   │       │   │   ├─ SparkdownBlockComment_content [244..247]
+ │   │       │   │   │   └─ SparkdownBlockCommentContent [244..247]: " n "
+ │   │       │   │   └─ SparkdownBlockComment_end [247..249]
+ │   │       │   │       └─ SparkdownBlockComment_end_c1 [247..249]: "*/"
+ │   │       │   └─ TextChunk [249..255]
+ │   │       │       ├─ TextChunk_begin 249
+ │   │       │       ├─ TextChunk_content [249..255]
+ │   │       │       │   ├─ Space [249..250]: " "
+ │   │       │       │   └─ Word [250..255]: "after"
+ │   │       │       └─ TextChunk_end 255
+ │   │       └─ ActionLineEnd_end 255
+ │   └─ ImplicitAction_end 255
+ ├─ Newline [255..256]: "\n"
+ ├─ ImplicitAction [256..267]
+ │   ├─ ImplicitAction_begin [256..258]
+ │   │   └─ ImplicitAction_begin_c1 [256..258]
+ │   │       └─ OptionalWhitespace [256..258]: "  "
+ │   ├─ ImplicitAction_content [258..267]
+ │   │   └─ ActionLineEnd [258..267]
+ │   │       ├─ ActionLineEnd_begin 258
+ │   │       │   └─ ActionLineEnd_begin_c1 258
+ │   │       │       └─ OptionalWhitespace 258
+ │   │       ├─ ActionLineEnd_content [258..267]
+ │   │       │   └─ TextChunk [258..267]
+ │   │       │       ├─ TextChunk_begin 258
+ │   │       │       ├─ TextChunk_content [258..267]
+ │   │       │       │   ├─ Word [258..260]: "Go"
+ │   │       │       │   ├─ Space [260..261]: " "
+ │   │       │       │   ├─ Bold [261..264]
+ │   │       │       │   │   ├─ Bold_begin [261..262]
+ │   │       │       │   │   │   └─ Bold_begin_c1 [261..262]
+ │   │       │       │   │   │       └─ SpanOpenMark [261..262]
+ │   │       │       │   │   │           └─ SpanOpenMark_c1 [261..262]: "*"
+ │   │       │       │   │   ├─ Bold_content [262..263]
+ │   │       │       │   │   │   └─ Word [262..263]: "a"
+ │   │       │       │   │   └─ Bold_end [263..264]
+ │   │       │       │   │       └─ Bold_end_c1 [263..264]
+ │   │       │       │   │           └─ SpanCloseMark [263..264]
+ │   │       │       │   │               └─ SpanCloseMark_c1 [263..264]: "*"
+ │   │       │       │   ├─ Punctuation [264..265]: "/"
+ │   │       │       │   ├─ Space [265..266]: " "
+ │   │       │       │   └─ Word [266..267]: "b"
+ │   │       │       └─ TextChunk_end 267
+ │   │       └─ ActionLineEnd_end 267
+ │   └─ ImplicitAction_end 267
+ ├─ Newline [267..268]: "\n"
+ ├─ ImplicitAction [268..302]
+ │   ├─ ImplicitAction_begin [268..270]
+ │   │   └─ ImplicitAction_begin_c1 [268..270]
+ │   │       └─ OptionalWhitespace [268..270]: "  "
+ │   ├─ ImplicitAction_content [270..302]
+ │   │   └─ ActionLineEnd [270..302]
+ │   │       ├─ ActionLineEnd_begin 270
+ │   │       │   └─ ActionLineEnd_begin_c1 270
+ │   │       │       └─ OptionalWhitespace 270
+ │   │       ├─ ActionLineEnd_content [270..302]
+ │   │       │   ├─ TextChunk [270..275]
+ │   │       │   │   ├─ TextChunk_begin 270
+ │   │       │   │   ├─ TextChunk_content [270..275]
+ │   │       │   │   │   ├─ Word [270..272]: "Go"
+ │   │       │   │   │   ├─ Space [272..273]: " "
+ │   │       │   │   │   └─ Bold [273..275]
+ │   │       │   │   │       ├─ Bold_begin [273..274]
+ │   │       │   │   │       │   └─ Bold_begin_c1 [273..274]
+ │   │       │   │   │       │       └─ SpanOpenMark [273..274]
+ │   │       │   │   │       │           └─ SpanOpenMark_c1 [273..274]: "*"
+ │   │       │   │   │       ├─ Bold_content [274..275]
+ │   │       │   │   │       │   └─ Word [274..275]: "x"
+ │   │       │   │   │       └─ Bold_end 275
+ │   │       │   │   │           └─ Bold_end_c1 275
+ │   │       │   │   └─ TextChunk_end 275
+ │   │       │   ├─ SparkdownBlockComment [275..294]
+ │   │       │   │   ├─ SparkdownBlockComment_begin [275..278]
+ │   │       │   │   │   ├─ SparkdownBlockComment_begin_c1 [275..276]
+ │   │       │   │   │   │   └─ OptionalWhitespace [275..276]: " "
+ │   │       │   │   │   └─ SparkdownBlockComment_begin_c2 [276..278]: "/*"
+ │   │       │   │   ├─ SparkdownBlockComment_content [278..292]
+ │   │       │   │   │   ├─ SparkdownBlockCommentContent [278..283]: " open"
+ │   │       │   │   │   ├─ Newline [283..284]: "\n"
+ │   │       │   │   │   └─ SparkdownBlockCommentContent [284..292]: "  still "
+ │   │       │   │   └─ SparkdownBlockComment_end [292..294]
+ │   │       │   │       └─ SparkdownBlockComment_end_c1 [292..294]: "*/"
+ │   │       │   └─ TextChunk [294..302]
+ │   │       │       ├─ TextChunk_begin 294
+ │   │       │       ├─ TextChunk_content [294..302]
+ │   │       │       │   ├─ Space [294..295]: " "
+ │   │       │       │   ├─ Word [295..296]: "y"
+ │   │       │       │   ├─ Punctuation [296..297]: "*"
+ │   │       │       │   ├─ Space [297..298]: " "
+ │   │       │       │   └─ Word [298..302]: "home"
+ │   │       │       └─ TextChunk_end 302
+ │   │       └─ ActionLineEnd_end 302
+ │   └─ ImplicitAction_end 302
+ ├─ Newline [302..303]: "\n"
+ ├─ ImplicitAction [303..326]
+ │   ├─ ImplicitAction_begin [303..305]
+ │   │   └─ ImplicitAction_begin_c1 [303..305]
+ │   │       └─ OptionalWhitespace [303..305]: "  "
+ │   ├─ ImplicitAction_content [305..326]
+ │   │   └─ ActionLineEnd [305..326]
+ │   │       ├─ ActionLineEnd_begin 305
+ │   │       │   └─ ActionLineEnd_begin_c1 305
+ │   │       │       └─ OptionalWhitespace 305
+ │   │       ├─ ActionLineEnd_content [305..326]
+ │   │       │   ├─ TextChunk [305..312]
+ │   │       │   │   ├─ TextChunk_begin 305
+ │   │       │   │   ├─ TextChunk_content [305..312]
+ │   │       │   │   │   ├─ Word [305..307]: "Go"
+ │   │       │   │   │   ├─ Space [307..308]: " "
+ │   │       │   │   │   └─ Bold [308..312]
+ │   │       │   │   │       ├─ Bold_begin [308..309]
+ │   │       │   │   │       │   └─ Bold_begin_c1 [308..309]
+ │   │       │   │   │       │       └─ SpanOpenMark [308..309]
+ │   │       │   │   │       │           └─ SpanOpenMark_c1 [308..309]: "*"
+ │   │       │   │   │       ├─ Bold_content [309..312]
+ │   │       │   │   │       │   └─ Word [309..312]: "far"
+ │   │       │   │   │       └─ Bold_end 312
+ │   │       │   │   │           └─ Bold_end_c1 312
+ │   │       │   │   └─ TextChunk_end 312
+ │   │       │   └─ SparkdownInlineComment [312..326]
+ │   │       │       ├─ SparkdownInlineComment_c1 [312..313]
+ │   │       │       │   └─ OptionalWhitespace [312..313]: " "
+ │   │       │       ├─ SparkdownInlineComment_c2 [313..315]: "//"
+ │   │       │       └─ SparkdownInlineComment_c3 [315..326]: " note* home"
+ │   │       └─ ActionLineEnd_end 326
+ │   └─ ImplicitAction_end 326
+ ├─ Newline [326..327]: "\n"
+ ├─ LuauSparkdownChooseBlock [327..726]
+ │   ├─ LuauSparkdownChooseBlock_begin [327..335]
+ │   │   ├─ LuauSparkdownChooseBlock_begin_c1 [327..329]
+ │   │   │   └─ OptionalWhitespace [327..329]: "  "
+ │   │   ├─ LuauSparkdownChooseBlock_begin_c2 [329..335]
+ │   │   │   └─ LuauChooseKeyword [329..335]: "choose"
+ │   │   └─ LuauSparkdownChooseBlock_begin_c3 335
+ │   │       └─ LuauSparkdownChooseBlock_begin_c3 335
+ │   │           └─ OptionalWhitespace 335
+ │   ├─ LuauSparkdownChooseBlock_content [335..721]
+ │   │   ├─ Newline [335..336]: "\n"
+ │   │   ├─ Choice [336..366]
+ │   │   │   ├─ Choice_begin [336..342]
+ │   │   │   │   ├─ Choice_begin_c1 [336..340]
+ │   │   │   │   │   └─ OptionalWhitespace [336..340]: "    "
+ │   │   │   │   ├─ Choice_begin_c2 [340..342]
+ │   │   │   │   │   └─ ChoiceMark [340..342]: "+ "
+ │   │   │   │   ├─ Choice_begin_c3 342
+ │   │   │   │   ├─ Choice_begin_c4 342
+ │   │   │   │   ├─ Choice_begin_c5 342
+ │   │   │   │   ├─ Choice_begin_c6 342
+ │   │   │   │   └─ Choice_begin_c7 342
+ │   │   │   ├─ Choice_content [342..366]
+ │   │   │   │   └─ ChoiceStartText [342..366]
+ │   │   │   │       ├─ ChoiceStartText_begin 342
+ │   │   │   │       ├─ ChoiceStartText_content [342..366]
+ │   │   │   │       │   ├─ ChoiceStartTextContent [342..345]
+ │   │   │   │       │   │   └─ ChoiceStartTextContent_c1 [342..345]
+ │   │   │   │       │   │       ├─ Word [342..344]: "Go"
+ │   │   │   │       │   │       └─ Space [344..345]: " "
+ │   │   │   │       │   ├─ ChoiceStartBold [345..361]
+ │   │   │   │       │   │   ├─ ChoiceStartBold_begin [345..346]
+ │   │   │   │       │   │   │   └─ ChoiceStartBold_begin_c1 [345..346]
+ │   │   │   │       │   │   │       └─ SpanOpenMark [345..346]
+ │   │   │   │       │   │   │           └─ SpanOpenMark_c1 [345..346]: "*"
+ │   │   │   │       │   │   ├─ ChoiceStartBold_content [346..360]
+ │   │   │   │       │   │   │   ├─ ChoiceStartSpanText [346..349]
+ │   │   │   │       │   │   │   │   └─ ChoiceStartSpanText_c1 [346..349]
+ │   │   │   │       │   │   │   │       └─ Word [346..349]: "far"
+ │   │   │   │       │   │   │   ├─ SparkdownBlockComment [349..355]
+ │   │   │   │       │   │   │   │   ├─ SparkdownBlockComment_begin [349..352]
+ │   │   │   │       │   │   │   │   │   ├─ SparkdownBlockComment_begin_c1 [349..350]
+ │   │   │   │       │   │   │   │   │   │   └─ OptionalWhitespace [349..350]: " "
+ │   │   │   │       │   │   │   │   │   └─ SparkdownBlockComment_begin_c2 [350..352]: "/*"
+ │   │   │   │       │   │   │   │   ├─ SparkdownBlockComment_content [352..353]
+ │   │   │   │       │   │   │   │   │   └─ SparkdownBlockCommentContent [352..353]: "n"
+ │   │   │   │       │   │   │   │   └─ SparkdownBlockComment_end [353..355]
+ │   │   │   │       │   │   │   │       └─ SparkdownBlockComment_end_c1 [353..355]: "*/"
+ │   │   │   │       │   │   │   └─ ChoiceStartSpanText [355..360]
+ │   │   │   │       │   │   │       └─ ChoiceStartSpanText_c1 [355..360]
+ │   │   │   │       │   │   │           ├─ Space [355..356]: " "
+ │   │   │   │       │   │   │           └─ Word [356..360]: "away"
+ │   │   │   │       │   │   └─ ChoiceStartBold_end [360..361]
+ │   │   │   │       │   │       └─ ChoiceStartBold_end_c1 [360..361]
+ │   │   │   │       │   │           └─ SpanCloseMark [360..361]
+ │   │   │   │       │   │               └─ SpanCloseMark_c1 [360..361]: "*"
+ │   │   │   │       │   └─ ChoiceStartTextContent [361..366]
+ │   │   │   │       │       └─ ChoiceStartTextContent_c1 [361..366]
+ │   │   │   │       │           ├─ Space [361..362]: " "
+ │   │   │   │       │           └─ Word [362..366]: "home"
+ │   │   │   │       └─ ChoiceStartText_end 366
+ │   │   │   └─ Choice_end 366
+ │   │   ├─ Newline [366..367]: "\n"
+ │   │   ├─ DoneStatement [367..377]
+ │   │   │   ├─ DoneStatement_c1 [367..373]
+ │   │   │   │   └─ OptionalWhitespace [367..373]: "      "
+ │   │   │   ├─ DoneStatement_c2 [373..377]
+ │   │   │   │   └─ DoneKeyword [373..377]: "done"
+ │   │   │   └─ DoneStatement_c3 377
+ │   │   │       └─ OptionalWhitespace 377
+ │   │   ├─ Newline [377..378]: "\n"
+ │   │   ├─ Choice [378..410]
+ │   │   │   ├─ Choice_begin [378..384]
+ │   │   │   │   ├─ Choice_begin_c1 [378..382]
+ │   │   │   │   │   └─ OptionalWhitespace [378..382]: "    "
+ │   │   │   │   ├─ Choice_begin_c2 [382..384]
+ │   │   │   │   │   └─ ChoiceMark [382..384]: "+ "
+ │   │   │   │   ├─ Choice_begin_c3 384
+ │   │   │   │   ├─ Choice_begin_c4 384
+ │   │   │   │   ├─ Choice_begin_c5 384
+ │   │   │   │   ├─ Choice_begin_c6 384
+ │   │   │   │   └─ Choice_begin_c7 384
+ │   │   │   ├─ Choice_content [384..410]
+ │   │   │   │   └─ ChoiceStartText [384..410]
+ │   │   │   │       ├─ ChoiceStartText_begin 384
+ │   │   │   │       ├─ ChoiceStartText_content [384..410]
+ │   │   │   │       │   ├─ ChoiceStartTextContent [384..387]
+ │   │   │   │       │   │   └─ ChoiceStartTextContent_c1 [384..387]
+ │   │   │   │       │   │       ├─ Word [384..386]: "Go"
+ │   │   │   │       │   │       └─ Space [386..387]: " "
+ │   │   │   │       │   ├─ ChoiceStartBold [387..405]
+ │   │   │   │       │   │   ├─ ChoiceStartBold_begin [387..389]
+ │   │   │   │       │   │   │   └─ ChoiceStartBold_begin_c1 [387..389]
+ │   │   │   │       │   │   │       └─ SpanOpenMark [387..389]
+ │   │   │   │       │   │   │           └─ SpanOpenMark_c1 [387..389]: "**"
+ │   │   │   │       │   │   ├─ ChoiceStartBold_content [389..403]
+ │   │   │   │       │   │   │   ├─ ChoiceStartSpanText [389..392]
+ │   │   │   │       │   │   │   │   └─ ChoiceStartSpanText_c1 [389..392]
+ │   │   │   │       │   │   │   │       └─ Word [389..392]: "far"
+ │   │   │   │       │   │   │   ├─ SparkdownBlockComment [392..398]
+ │   │   │   │       │   │   │   │   ├─ SparkdownBlockComment_begin [392..395]
+ │   │   │   │       │   │   │   │   │   ├─ SparkdownBlockComment_begin_c1 [392..393]
+ │   │   │   │       │   │   │   │   │   │   └─ OptionalWhitespace [392..393]: " "
+ │   │   │   │       │   │   │   │   │   └─ SparkdownBlockComment_begin_c2 [393..395]: "/*"
+ │   │   │   │       │   │   │   │   ├─ SparkdownBlockComment_content [395..396]
+ │   │   │   │       │   │   │   │   │   └─ SparkdownBlockCommentContent [395..396]: "n"
+ │   │   │   │       │   │   │   │   └─ SparkdownBlockComment_end [396..398]
+ │   │   │   │       │   │   │   │       └─ SparkdownBlockComment_end_c1 [396..398]: "*/"
+ │   │   │   │       │   │   │   └─ ChoiceStartSpanText [398..403]
+ │   │   │   │       │   │   │       └─ ChoiceStartSpanText_c1 [398..403]
+ │   │   │   │       │   │   │           ├─ Space [398..399]: " "
+ │   │   │   │       │   │   │           └─ Word [399..403]: "away"
+ │   │   │   │       │   │   └─ ChoiceStartBold_end [403..405]
+ │   │   │   │       │   │       └─ ChoiceStartBold_end_c1 [403..405]
+ │   │   │   │       │   │           └─ SpanCloseMark [403..405]
+ │   │   │   │       │   │               └─ SpanCloseMark_c1 [403..405]: "**"
+ │   │   │   │       │   └─ ChoiceStartTextContent [405..410]
+ │   │   │   │       │       └─ ChoiceStartTextContent_c1 [405..410]
+ │   │   │   │       │           ├─ Space [405..406]: " "
+ │   │   │   │       │           └─ Word [406..410]: "home"
+ │   │   │   │       └─ ChoiceStartText_end 410
+ │   │   │   └─ Choice_end 410
+ │   │   ├─ Newline [410..411]: "\n"
+ │   │   ├─ DoneStatement [411..421]
+ │   │   │   ├─ DoneStatement_c1 [411..417]
+ │   │   │   │   └─ OptionalWhitespace [411..417]: "      "
+ │   │   │   ├─ DoneStatement_c2 [417..421]
+ │   │   │   │   └─ DoneKeyword [417..421]: "done"
+ │   │   │   └─ DoneStatement_c3 421
+ │   │   │       └─ OptionalWhitespace 421
+ │   │   ├─ Newline [421..422]: "\n"
+ │   │   ├─ Choice [422..456]
+ │   │   │   ├─ Choice_begin [422..428]
+ │   │   │   │   ├─ Choice_begin_c1 [422..426]
+ │   │   │   │   │   └─ OptionalWhitespace [422..426]: "    "
+ │   │   │   │   ├─ Choice_begin_c2 [426..428]
+ │   │   │   │   │   └─ ChoiceMark [426..428]: "+ "
+ │   │   │   │   ├─ Choice_begin_c3 428
+ │   │   │   │   ├─ Choice_begin_c4 428
+ │   │   │   │   ├─ Choice_begin_c5 428
+ │   │   │   │   ├─ Choice_begin_c6 428
+ │   │   │   │   └─ Choice_begin_c7 428
+ │   │   │   ├─ Choice_content [428..456]
+ │   │   │   │   └─ ChoiceStartText [428..456]
+ │   │   │   │       ├─ ChoiceStartText_begin 428
+ │   │   │   │       ├─ ChoiceStartText_content [428..456]
+ │   │   │   │       │   ├─ ChoiceStartTextContent [428..431]
+ │   │   │   │       │   │   └─ ChoiceStartTextContent_c1 [428..431]
+ │   │   │   │       │   │       ├─ Word [428..430]: "Go"
+ │   │   │   │       │   │       └─ Space [430..431]: " "
+ │   │   │   │       │   ├─ ChoiceStartBold [431..451]
+ │   │   │   │       │   │   ├─ ChoiceStartBold_begin [431..434]
+ │   │   │   │       │   │   │   └─ ChoiceStartBold_begin_c1 [431..434]
+ │   │   │   │       │   │   │       └─ SpanOpenMark [431..434]
+ │   │   │   │       │   │   │           └─ SpanOpenMark_c1 [431..434]: "***"
+ │   │   │   │       │   │   ├─ ChoiceStartBold_content [434..448]
+ │   │   │   │       │   │   │   ├─ ChoiceStartSpanText [434..437]
+ │   │   │   │       │   │   │   │   └─ ChoiceStartSpanText_c1 [434..437]
+ │   │   │   │       │   │   │   │       └─ Word [434..437]: "far"
+ │   │   │   │       │   │   │   ├─ SparkdownBlockComment [437..443]
+ │   │   │   │       │   │   │   │   ├─ SparkdownBlockComment_begin [437..440]
+ │   │   │   │       │   │   │   │   │   ├─ SparkdownBlockComment_begin_c1 [437..438]
+ │   │   │   │       │   │   │   │   │   │   └─ OptionalWhitespace [437..438]: " "
+ │   │   │   │       │   │   │   │   │   └─ SparkdownBlockComment_begin_c2 [438..440]: "/*"
+ │   │   │   │       │   │   │   │   ├─ SparkdownBlockComment_content [440..441]
+ │   │   │   │       │   │   │   │   │   └─ SparkdownBlockCommentContent [440..441]: "n"
+ │   │   │   │       │   │   │   │   └─ SparkdownBlockComment_end [441..443]
+ │   │   │   │       │   │   │   │       └─ SparkdownBlockComment_end_c1 [441..443]: "*/"
+ │   │   │   │       │   │   │   └─ ChoiceStartSpanText [443..448]
+ │   │   │   │       │   │   │       └─ ChoiceStartSpanText_c1 [443..448]
+ │   │   │   │       │   │   │           ├─ Space [443..444]: " "
+ │   │   │   │       │   │   │           └─ Word [444..448]: "away"
+ │   │   │   │       │   │   └─ ChoiceStartBold_end [448..451]
+ │   │   │   │       │   │       └─ ChoiceStartBold_end_c1 [448..451]
+ │   │   │   │       │   │           └─ SpanCloseMark [448..451]
+ │   │   │   │       │   │               └─ SpanCloseMark_c1 [448..451]: "***"
+ │   │   │   │       │   └─ ChoiceStartTextContent [451..456]
+ │   │   │   │       │       └─ ChoiceStartTextContent_c1 [451..456]
+ │   │   │   │       │           ├─ Space [451..452]: " "
+ │   │   │   │       │           └─ Word [452..456]: "home"
+ │   │   │   │       └─ ChoiceStartText_end 456
+ │   │   │   └─ Choice_end 456
+ │   │   ├─ Newline [456..457]: "\n"
+ │   │   ├─ DoneStatement [457..467]
+ │   │   │   ├─ DoneStatement_c1 [457..463]
+ │   │   │   │   └─ OptionalWhitespace [457..463]: "      "
+ │   │   │   ├─ DoneStatement_c2 [463..467]
+ │   │   │   │   └─ DoneKeyword [463..467]: "done"
+ │   │   │   └─ DoneStatement_c3 467
+ │   │   │       └─ OptionalWhitespace 467
+ │   │   ├─ Newline [467..468]: "\n"
+ │   │   ├─ Choice [468..498]
+ │   │   │   ├─ Choice_begin [468..474]
+ │   │   │   │   ├─ Choice_begin_c1 [468..472]
+ │   │   │   │   │   └─ OptionalWhitespace [468..472]: "    "
+ │   │   │   │   ├─ Choice_begin_c2 [472..474]
+ │   │   │   │   │   └─ ChoiceMark [472..474]: "+ "
+ │   │   │   │   ├─ Choice_begin_c3 474
+ │   │   │   │   ├─ Choice_begin_c4 474
+ │   │   │   │   ├─ Choice_begin_c5 474
+ │   │   │   │   ├─ Choice_begin_c6 474
+ │   │   │   │   └─ Choice_begin_c7 474
+ │   │   │   ├─ Choice_content [474..498]
+ │   │   │   │   └─ ChoiceStartText [474..498]
+ │   │   │   │       ├─ ChoiceStartText_begin 474
+ │   │   │   │       ├─ ChoiceStartText_content [474..498]
+ │   │   │   │       │   ├─ ChoiceStartTextContent [474..477]
+ │   │   │   │       │   │   └─ ChoiceStartTextContent_c1 [474..477]
+ │   │   │   │       │   │       ├─ Word [474..476]: "Go"
+ │   │   │   │       │   │       └─ Space [476..477]: " "
+ │   │   │   │       │   ├─ ChoiceStartUnderline [477..493]
+ │   │   │   │       │   │   ├─ ChoiceStartUnderline_begin [477..478]
+ │   │   │   │       │   │   │   └─ ChoiceStartUnderline_begin_c1 [477..478]
+ │   │   │   │       │   │   │       └─ SpanOpenMark [477..478]
+ │   │   │   │       │   │   │           └─ SpanOpenMark_c1 [477..478]: "_"
+ │   │   │   │       │   │   ├─ ChoiceStartUnderline_content [478..492]
+ │   │   │   │       │   │   │   ├─ ChoiceStartSpanText [478..481]
+ │   │   │   │       │   │   │   │   └─ ChoiceStartSpanText_c1 [478..481]
+ │   │   │   │       │   │   │   │       └─ Word [478..481]: "far"
+ │   │   │   │       │   │   │   ├─ SparkdownBlockComment [481..487]
+ │   │   │   │       │   │   │   │   ├─ SparkdownBlockComment_begin [481..484]
+ │   │   │   │       │   │   │   │   │   ├─ SparkdownBlockComment_begin_c1 [481..482]
+ │   │   │   │       │   │   │   │   │   │   └─ OptionalWhitespace [481..482]: " "
+ │   │   │   │       │   │   │   │   │   └─ SparkdownBlockComment_begin_c2 [482..484]: "/*"
+ │   │   │   │       │   │   │   │   ├─ SparkdownBlockComment_content [484..485]
+ │   │   │   │       │   │   │   │   │   └─ SparkdownBlockCommentContent [484..485]: "n"
+ │   │   │   │       │   │   │   │   └─ SparkdownBlockComment_end [485..487]
+ │   │   │   │       │   │   │   │       └─ SparkdownBlockComment_end_c1 [485..487]: "*/"
+ │   │   │   │       │   │   │   └─ ChoiceStartSpanText [487..492]
+ │   │   │   │       │   │   │       └─ ChoiceStartSpanText_c1 [487..492]
+ │   │   │   │       │   │   │           ├─ Space [487..488]: " "
+ │   │   │   │       │   │   │           └─ Word [488..492]: "away"
+ │   │   │   │       │   │   └─ ChoiceStartUnderline_end [492..493]
+ │   │   │   │       │   │       └─ ChoiceStartUnderline_end_c1 [492..493]
+ │   │   │   │       │   │           └─ SpanCloseMark [492..493]
+ │   │   │   │       │   │               └─ SpanCloseMark_c1 [492..493]: "_"
+ │   │   │   │       │   └─ ChoiceStartTextContent [493..498]
+ │   │   │   │       │       └─ ChoiceStartTextContent_c1 [493..498]
+ │   │   │   │       │           ├─ Space [493..494]: " "
+ │   │   │   │       │           └─ Word [494..498]: "home"
+ │   │   │   │       └─ ChoiceStartText_end 498
+ │   │   │   └─ Choice_end 498
+ │   │   ├─ Newline [498..499]: "\n"
+ │   │   ├─ DoneStatement [499..509]
+ │   │   │   ├─ DoneStatement_c1 [499..505]
+ │   │   │   │   └─ OptionalWhitespace [499..505]: "      "
+ │   │   │   ├─ DoneStatement_c2 [505..509]
+ │   │   │   │   └─ DoneKeyword [505..509]: "done"
+ │   │   │   └─ DoneStatement_c3 509
+ │   │   │       └─ OptionalWhitespace 509
+ │   │   ├─ Newline [509..510]: "\n"
+ │   │   ├─ Choice [510..540]
+ │   │   │   ├─ Choice_begin [510..516]
+ │   │   │   │   ├─ Choice_begin_c1 [510..514]
+ │   │   │   │   │   └─ OptionalWhitespace [510..514]: "    "
+ │   │   │   │   ├─ Choice_begin_c2 [514..516]
+ │   │   │   │   │   └─ ChoiceMark [514..516]: "+ "
+ │   │   │   │   ├─ Choice_begin_c3 516
+ │   │   │   │   ├─ Choice_begin_c4 516
+ │   │   │   │   ├─ Choice_begin_c5 516
+ │   │   │   │   ├─ Choice_begin_c6 516
+ │   │   │   │   └─ Choice_begin_c7 516
+ │   │   │   ├─ Choice_content [516..540]
+ │   │   │   │   └─ ChoiceStartText [516..540]
+ │   │   │   │       ├─ ChoiceStartText_begin 516
+ │   │   │   │       ├─ ChoiceStartText_content [516..540]
+ │   │   │   │       │   ├─ ChoiceStartTextContent [516..519]
+ │   │   │   │       │   │   └─ ChoiceStartTextContent_c1 [516..519]
+ │   │   │   │       │   │       ├─ Word [516..518]: "Go"
+ │   │   │   │       │   │       └─ Space [518..519]: " "
+ │   │   │   │       │   ├─ ChoiceStartCentered [519..535]
+ │   │   │   │       │   │   ├─ ChoiceStartCentered_begin [519..520]
+ │   │   │   │       │   │   │   └─ ChoiceStartCentered_begin_c1 [519..520]
+ │   │   │   │       │   │   │       └─ SpanOpenMark [519..520]
+ │   │   │   │       │   │   │           └─ SpanOpenMark_c1 [519..520]: "^"
+ │   │   │   │       │   │   ├─ ChoiceStartCentered_content [520..534]
+ │   │   │   │       │   │   │   ├─ ChoiceStartSpanText [520..523]
+ │   │   │   │       │   │   │   │   └─ ChoiceStartSpanText_c1 [520..523]
+ │   │   │   │       │   │   │   │       └─ Word [520..523]: "far"
+ │   │   │   │       │   │   │   ├─ SparkdownBlockComment [523..529]
+ │   │   │   │       │   │   │   │   ├─ SparkdownBlockComment_begin [523..526]
+ │   │   │   │       │   │   │   │   │   ├─ SparkdownBlockComment_begin_c1 [523..524]
+ │   │   │   │       │   │   │   │   │   │   └─ OptionalWhitespace [523..524]: " "
+ │   │   │   │       │   │   │   │   │   └─ SparkdownBlockComment_begin_c2 [524..526]: "/*"
+ │   │   │   │       │   │   │   │   ├─ SparkdownBlockComment_content [526..527]
+ │   │   │   │       │   │   │   │   │   └─ SparkdownBlockCommentContent [526..527]: "n"
+ │   │   │   │       │   │   │   │   └─ SparkdownBlockComment_end [527..529]
+ │   │   │   │       │   │   │   │       └─ SparkdownBlockComment_end_c1 [527..529]: "*/"
+ │   │   │   │       │   │   │   └─ ChoiceStartSpanText [529..534]
+ │   │   │   │       │   │   │       └─ ChoiceStartSpanText_c1 [529..534]
+ │   │   │   │       │   │   │           ├─ Space [529..530]: " "
+ │   │   │   │       │   │   │           └─ Word [530..534]: "away"
+ │   │   │   │       │   │   └─ ChoiceStartCentered_end [534..535]
+ │   │   │   │       │   │       └─ ChoiceStartCentered_end_c1 [534..535]
+ │   │   │   │       │   │           └─ SpanCloseMark [534..535]
+ │   │   │   │       │   │               └─ SpanCloseMark_c1 [534..535]: "^"
+ │   │   │   │       │   └─ ChoiceStartTextContent [535..540]
+ │   │   │   │       │       └─ ChoiceStartTextContent_c1 [535..540]
+ │   │   │   │       │           ├─ Space [535..536]: " "
+ │   │   │   │       │           └─ Word [536..540]: "home"
+ │   │   │   │       └─ ChoiceStartText_end 540
+ │   │   │   └─ Choice_end 540
+ │   │   ├─ Newline [540..541]: "\n"
+ │   │   ├─ DoneStatement [541..551]
+ │   │   │   ├─ DoneStatement_c1 [541..547]
+ │   │   │   │   └─ OptionalWhitespace [541..547]: "      "
+ │   │   │   ├─ DoneStatement_c2 [547..551]
+ │   │   │   │   └─ DoneKeyword [547..551]: "done"
+ │   │   │   └─ DoneStatement_c3 551
+ │   │   │       └─ OptionalWhitespace 551
+ │   │   ├─ Newline [551..552]: "\n"
+ │   │   ├─ Choice [552..584]
+ │   │   │   ├─ Choice_begin [552..558]
+ │   │   │   │   ├─ Choice_begin_c1 [552..556]
+ │   │   │   │   │   └─ OptionalWhitespace [552..556]: "    "
+ │   │   │   │   ├─ Choice_begin_c2 [556..558]
+ │   │   │   │   │   └─ ChoiceMark [556..558]: "+ "
+ │   │   │   │   ├─ Choice_begin_c3 558
+ │   │   │   │   ├─ Choice_begin_c4 558
+ │   │   │   │   ├─ Choice_begin_c5 558
+ │   │   │   │   ├─ Choice_begin_c6 558
+ │   │   │   │   └─ Choice_begin_c7 558
+ │   │   │   ├─ Choice_content [558..584]
+ │   │   │   │   └─ ChoiceStartText [558..584]
+ │   │   │   │       ├─ ChoiceStartText_begin 558
+ │   │   │   │       ├─ ChoiceStartText_content [558..584]
+ │   │   │   │       │   ├─ ChoiceStartTextContent [558..561]
+ │   │   │   │       │   │   └─ ChoiceStartTextContent_c1 [558..561]
+ │   │   │   │       │   │       ├─ Word [558..560]: "Go"
+ │   │   │   │       │   │       └─ Space [560..561]: " "
+ │   │   │   │       │   ├─ ChoiceStartEmphasisTilde [561..579]
+ │   │   │   │       │   │   ├─ ChoiceStartEmphasisTilde_begin [561..563]
+ │   │   │   │       │   │   │   └─ ChoiceStartEmphasisTilde_begin_c1 [561..563]
+ │   │   │   │       │   │   │       └─ SpanOpenMark [561..563]
+ │   │   │   │       │   │   │           └─ SpanOpenMark_c1 [561..563]: "~~"
+ │   │   │   │       │   │   ├─ ChoiceStartEmphasisTilde_content [563..577]
+ │   │   │   │       │   │   │   ├─ ChoiceStartSpanText [563..566]
+ │   │   │   │       │   │   │   │   └─ ChoiceStartSpanText_c1 [563..566]
+ │   │   │   │       │   │   │   │       └─ Word [563..566]: "far"
+ │   │   │   │       │   │   │   ├─ SparkdownBlockComment [566..572]
+ │   │   │   │       │   │   │   │   ├─ SparkdownBlockComment_begin [566..569]
+ │   │   │   │       │   │   │   │   │   ├─ SparkdownBlockComment_begin_c1 [566..567]
+ │   │   │   │       │   │   │   │   │   │   └─ OptionalWhitespace [566..567]: " "
+ │   │   │   │       │   │   │   │   │   └─ SparkdownBlockComment_begin_c2 [567..569]: "/*"
+ │   │   │   │       │   │   │   │   ├─ SparkdownBlockComment_content [569..570]
+ │   │   │   │       │   │   │   │   │   └─ SparkdownBlockCommentContent [569..570]: "n"
+ │   │   │   │       │   │   │   │   └─ SparkdownBlockComment_end [570..572]
+ │   │   │   │       │   │   │   │       └─ SparkdownBlockComment_end_c1 [570..572]: "*/"
+ │   │   │   │       │   │   │   └─ ChoiceStartSpanText [572..577]
+ │   │   │   │       │   │   │       └─ ChoiceStartSpanText_c1 [572..577]
+ │   │   │   │       │   │   │           ├─ Space [572..573]: " "
+ │   │   │   │       │   │   │           └─ Word [573..577]: "away"
+ │   │   │   │       │   │   └─ ChoiceStartEmphasisTilde_end [577..579]
+ │   │   │   │       │   │       └─ ChoiceStartEmphasisTilde_end_c1 [577..579]
+ │   │   │   │       │   │           └─ SpanCloseMark [577..579]
+ │   │   │   │       │   │               └─ SpanCloseMark_c1 [577..579]: "~~"
+ │   │   │   │       │   └─ ChoiceStartTextContent [579..584]
+ │   │   │   │       │       └─ ChoiceStartTextContent_c1 [579..584]
+ │   │   │   │       │           ├─ Space [579..580]: " "
+ │   │   │   │       │           └─ Word [580..584]: "home"
+ │   │   │   │       └─ ChoiceStartText_end 584
+ │   │   │   └─ Choice_end 584
+ │   │   ├─ Newline [584..585]: "\n"
+ │   │   ├─ DoneStatement [585..595]
+ │   │   │   ├─ DoneStatement_c1 [585..591]
+ │   │   │   │   └─ OptionalWhitespace [585..591]: "      "
+ │   │   │   ├─ DoneStatement_c2 [591..595]
+ │   │   │   │   └─ DoneKeyword [591..595]: "done"
+ │   │   │   └─ DoneStatement_c3 595
+ │   │   │       └─ OptionalWhitespace 595
+ │   │   ├─ Newline [595..596]: "\n"
+ │   │   ├─ Choice [596..628]
+ │   │   │   ├─ Choice_begin [596..602]
+ │   │   │   │   ├─ Choice_begin_c1 [596..600]
+ │   │   │   │   │   └─ OptionalWhitespace [596..600]: "    "
+ │   │   │   │   ├─ Choice_begin_c2 [600..602]
+ │   │   │   │   │   └─ ChoiceMark [600..602]: "+ "
+ │   │   │   │   ├─ Choice_begin_c3 602
+ │   │   │   │   ├─ Choice_begin_c4 602
+ │   │   │   │   ├─ Choice_begin_c5 602
+ │   │   │   │   ├─ Choice_begin_c6 602
+ │   │   │   │   └─ Choice_begin_c7 602
+ │   │   │   ├─ Choice_content [602..628]
+ │   │   │   │   └─ ChoiceStartText [602..628]
+ │   │   │   │       ├─ ChoiceStartText_begin 602
+ │   │   │   │       ├─ ChoiceStartText_content [602..628]
+ │   │   │   │       │   ├─ ChoiceStartTextContent [602..605]
+ │   │   │   │       │   │   └─ ChoiceStartTextContent_c1 [602..605]
+ │   │   │   │       │   │       ├─ Word [602..604]: "Go"
+ │   │   │   │       │   │       └─ Space [604..605]: " "
+ │   │   │   │       │   ├─ ChoiceStartEmphasisColon [605..623]
+ │   │   │   │       │   │   ├─ ChoiceStartEmphasisColon_begin [605..607]
+ │   │   │   │       │   │   │   └─ ChoiceStartEmphasisColon_begin_c1 [605..607]
+ │   │   │   │       │   │   │       └─ SpanOpenMark [605..607]
+ │   │   │   │       │   │   │           └─ SpanOpenMark_c1 [605..607]: "::"
+ │   │   │   │       │   │   ├─ ChoiceStartEmphasisColon_content [607..621]
+ │   │   │   │       │   │   │   ├─ ChoiceStartSpanText [607..610]
+ │   │   │   │       │   │   │   │   └─ ChoiceStartSpanText_c1 [607..610]
+ │   │   │   │       │   │   │   │       └─ Word [607..610]: "far"
+ │   │   │   │       │   │   │   ├─ SparkdownBlockComment [610..616]
+ │   │   │   │       │   │   │   │   ├─ SparkdownBlockComment_begin [610..613]
+ │   │   │   │       │   │   │   │   │   ├─ SparkdownBlockComment_begin_c1 [610..611]
+ │   │   │   │       │   │   │   │   │   │   └─ OptionalWhitespace [610..611]: " "
+ │   │   │   │       │   │   │   │   │   └─ SparkdownBlockComment_begin_c2 [611..613]: "/*"
+ │   │   │   │       │   │   │   │   ├─ SparkdownBlockComment_content [613..614]
+ │   │   │   │       │   │   │   │   │   └─ SparkdownBlockCommentContent [613..614]: "n"
+ │   │   │   │       │   │   │   │   └─ SparkdownBlockComment_end [614..616]
+ │   │   │   │       │   │   │   │       └─ SparkdownBlockComment_end_c1 [614..616]: "*/"
+ │   │   │   │       │   │   │   └─ ChoiceStartSpanText [616..621]
+ │   │   │   │       │   │   │       └─ ChoiceStartSpanText_c1 [616..621]
+ │   │   │   │       │   │   │           ├─ Space [616..617]: " "
+ │   │   │   │       │   │   │           └─ Word [617..621]: "away"
+ │   │   │   │       │   │   └─ ChoiceStartEmphasisColon_end [621..623]
+ │   │   │   │       │   │       └─ ChoiceStartEmphasisColon_end_c1 [621..623]
+ │   │   │   │       │   │           └─ SpanCloseMark [621..623]
+ │   │   │   │       │   │               └─ SpanCloseMark_c1 [621..623]: "::"
+ │   │   │   │       │   └─ ChoiceStartTextContent [623..628]
+ │   │   │   │       │       └─ ChoiceStartTextContent_c1 [623..628]
+ │   │   │   │       │           ├─ Space [623..624]: " "
+ │   │   │   │       │           └─ Word [624..628]: "home"
+ │   │   │   │       └─ ChoiceStartText_end 628
+ │   │   │   └─ Choice_end 628
+ │   │   ├─ Newline [628..629]: "\n"
+ │   │   ├─ DoneStatement [629..639]
+ │   │   │   ├─ DoneStatement_c1 [629..635]
+ │   │   │   │   └─ OptionalWhitespace [629..635]: "      "
+ │   │   │   ├─ DoneStatement_c2 [635..639]
+ │   │   │   │   └─ DoneKeyword [635..639]: "done"
+ │   │   │   └─ DoneStatement_c3 639
+ │   │   │       └─ OptionalWhitespace 639
+ │   │   ├─ Newline [639..640]: "\n"
+ │   │   ├─ Choice [640..655]
+ │   │   │   ├─ Choice_begin [640..646]
+ │   │   │   │   ├─ Choice_begin_c1 [640..644]
+ │   │   │   │   │   └─ OptionalWhitespace [640..644]: "    "
+ │   │   │   │   ├─ Choice_begin_c2 [644..646]
+ │   │   │   │   │   └─ ChoiceMark [644..646]: "+ "
+ │   │   │   │   ├─ Choice_begin_c3 646
+ │   │   │   │   ├─ Choice_begin_c4 646
+ │   │   │   │   ├─ Choice_begin_c5 646
+ │   │   │   │   ├─ Choice_begin_c6 646
+ │   │   │   │   └─ Choice_begin_c7 646
+ │   │   │   ├─ Choice_content [646..655]
+ │   │   │   │   └─ ChoiceStartText [646..655]
+ │   │   │   │       ├─ ChoiceStartText_begin 646
+ │   │   │   │       ├─ ChoiceStartText_content [646..655]
+ │   │   │   │       │   ├─ ChoiceStartTextContent [646..649]
+ │   │   │   │       │   │   └─ ChoiceStartTextContent_c1 [646..649]
+ │   │   │   │       │   │       ├─ Word [646..648]: "Go"
+ │   │   │   │       │   │       └─ Space [648..649]: " "
+ │   │   │   │       │   ├─ ChoiceStartBold [649..652]
+ │   │   │   │       │   │   ├─ ChoiceStartBold_begin [649..650]
+ │   │   │   │       │   │   │   └─ ChoiceStartBold_begin_c1 [649..650]
+ │   │   │   │       │   │   │       └─ SpanOpenMark [649..650]
+ │   │   │   │       │   │   │           └─ SpanOpenMark_c1 [649..650]: "*"
+ │   │   │   │       │   │   ├─ ChoiceStartBold_content [650..651]
+ │   │   │   │       │   │   │   └─ ChoiceStartSpanText [650..651]
+ │   │   │   │       │   │   │       └─ ChoiceStartSpanText_c1 [650..651]
+ │   │   │   │       │   │   │           └─ Word [650..651]: "a"
+ │   │   │   │       │   │   └─ ChoiceStartBold_end [651..652]
+ │   │   │   │       │   │       └─ ChoiceStartBold_end_c1 [651..652]
+ │   │   │   │       │   │           └─ SpanCloseMark [651..652]
+ │   │   │   │       │   │               └─ SpanCloseMark_c1 [651..652]: "*"
+ │   │   │   │       │   ├─ ChoiceSpanMarkText [652..653]: "/"
+ │   │   │   │       │   └─ ChoiceStartTextContent [653..655]
+ │   │   │   │       │       └─ ChoiceStartTextContent_c1 [653..655]
+ │   │   │   │       │           ├─ Space [653..654]: " "
+ │   │   │   │       │           └─ Word [654..655]: "b"
+ │   │   │   │       └─ ChoiceStartText_end 655
+ │   │   │   └─ Choice_end 655
+ │   │   ├─ Newline [655..656]: "\n"
+ │   │   ├─ DoneStatement [656..666]
+ │   │   │   ├─ DoneStatement_c1 [656..662]
+ │   │   │   │   └─ OptionalWhitespace [656..662]: "      "
+ │   │   │   ├─ DoneStatement_c2 [662..666]
+ │   │   │   │   └─ DoneKeyword [662..666]: "done"
+ │   │   │   └─ DoneStatement_c3 666
+ │   │   │       └─ OptionalWhitespace 666
+ │   │   ├─ Newline [666..667]: "\n"
+ │   │   ├─ Choice [667..709]
+ │   │   │   ├─ Choice_begin [667..673]
+ │   │   │   │   ├─ Choice_begin_c1 [667..671]
+ │   │   │   │   │   └─ OptionalWhitespace [667..671]: "    "
+ │   │   │   │   ├─ Choice_begin_c2 [671..673]
+ │   │   │   │   │   └─ ChoiceMark [671..673]: "+ "
+ │   │   │   │   ├─ Choice_begin_c3 673
+ │   │   │   │   ├─ Choice_begin_c4 673
+ │   │   │   │   ├─ Choice_begin_c5 673
+ │   │   │   │   ├─ Choice_begin_c6 673
+ │   │   │   │   └─ Choice_begin_c7 673
+ │   │   │   ├─ Choice_content [673..709]
+ │   │   │   │   └─ ChoiceStartText [673..709]
+ │   │   │   │       ├─ ChoiceStartText_begin 673
+ │   │   │   │       ├─ ChoiceStartText_content [673..709]
+ │   │   │   │       │   ├─ ChoiceStartTextContent [673..676]
+ │   │   │   │       │   │   └─ ChoiceStartTextContent_c1 [673..676]
+ │   │   │   │       │   │       ├─ Word [673..675]: "Go"
+ │   │   │   │       │   │       └─ Space [675..676]: " "
+ │   │   │   │       │   ├─ ChoiceStartBold [676..678]
+ │   │   │   │       │   │   ├─ ChoiceStartBold_begin [676..677]
+ │   │   │   │       │   │   │   └─ ChoiceStartBold_begin_c1 [676..677]
+ │   │   │   │       │   │   │       └─ SpanOpenMark [676..677]
+ │   │   │   │       │   │   │           └─ SpanOpenMark_c1 [676..677]: "*"
+ │   │   │   │       │   │   ├─ ChoiceStartBold_content [677..678]
+ │   │   │   │       │   │   │   └─ ChoiceStartSpanText [677..678]
+ │   │   │   │       │   │   │       └─ ChoiceStartSpanText_c1 [677..678]
+ │   │   │   │       │   │   │           └─ Word [677..678]: "x"
+ │   │   │   │       │   │   └─ ChoiceStartBold_end 678
+ │   │   │   │       │   │       └─ ChoiceStartBold_end_c1 678
+ │   │   │   │       │   ├─ SparkdownBlockComment [678..701]
+ │   │   │   │       │   │   ├─ SparkdownBlockComment_begin [678..681]
+ │   │   │   │       │   │   │   ├─ SparkdownBlockComment_begin_c1 [678..679]
+ │   │   │   │       │   │   │   │   └─ OptionalWhitespace [678..679]: " "
+ │   │   │   │       │   │   │   └─ SparkdownBlockComment_begin_c2 [679..681]: "/*"
+ │   │   │   │       │   │   ├─ SparkdownBlockComment_content [681..699]
+ │   │   │   │       │   │   │   ├─ SparkdownBlockCommentContent [681..686]: " open"
+ │   │   │   │       │   │   │   ├─ Newline [686..687]: "\n"
+ │   │   │   │       │   │   │   └─ SparkdownBlockCommentContent [687..699]: "      still "
+ │   │   │   │       │   │   └─ SparkdownBlockComment_end [699..701]
+ │   │   │   │       │   │       └─ SparkdownBlockComment_end_c1 [699..701]: "*/"
+ │   │   │   │       │   ├─ ChoiceStartTextContent [701..703]
+ │   │   │   │       │   │   └─ ChoiceStartTextContent_c1 [701..703]
+ │   │   │   │       │   │       ├─ Space [701..702]: " "
+ │   │   │   │       │   │       └─ Word [702..703]: "y"
+ │   │   │   │       │   ├─ ChoiceSpanMarkText [703..704]: "*"
+ │   │   │   │       │   └─ ChoiceStartTextContent [704..709]
+ │   │   │   │       │       └─ ChoiceStartTextContent_c1 [704..709]
+ │   │   │   │       │           ├─ Space [704..705]: " "
+ │   │   │   │       │           └─ Word [705..709]: "home"
+ │   │   │   │       └─ ChoiceStartText_end 709
+ │   │   │   └─ Choice_end 709
+ │   │   ├─ Newline [709..710]: "\n"
+ │   │   ├─ DoneStatement [710..720]
+ │   │   │   ├─ DoneStatement_c1 [710..716]
+ │   │   │   │   └─ OptionalWhitespace [710..716]: "      "
+ │   │   │   ├─ DoneStatement_c2 [716..720]
+ │   │   │   │   └─ DoneKeyword [716..720]: "done"
+ │   │   │   └─ DoneStatement_c3 720
+ │   │   │       └─ OptionalWhitespace 720
+ │   │   └─ Newline [720..721]: "\n"
+ │   └─ LuauSparkdownChooseBlock_end [721..726]
+ │       ├─ LuauSparkdownChooseBlock_end_c1 [721..723]
+ │       │   └─ LuauSparkdownChooseBlock_end_c1 [721..723]
+ │       │       └─ OptionalWhitespace [721..723]: "  "
+ │       ├─ LuauSparkdownChooseBlock_end_c2 [723..726]
+ │       │   └─ LuauEndKeyword [723..726]: "end"
+ │       └─ LuauSparkdownChooseBlock_end_c3 726
+ ├─ Newline [726..727]: "\n"
+ ├─ LuauEndKeyword [727..730]: "end"
+ └─ Newline [730..731]: "\n"

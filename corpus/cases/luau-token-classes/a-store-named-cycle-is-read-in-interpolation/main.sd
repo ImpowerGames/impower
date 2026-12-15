@@ -1,0 +1,5 @@
+store cycle = 1
+
+scene start
+  You have {cycle} left.
+end

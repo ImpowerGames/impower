@@ -1,0 +1,11 @@
+scene start
+  -> a
+  branch a
+    local foo = 5
+    -> c
+  end
+  branch c
+    local f = function() return tostring(foo) end
+    Got {f()}.
+  end
+end

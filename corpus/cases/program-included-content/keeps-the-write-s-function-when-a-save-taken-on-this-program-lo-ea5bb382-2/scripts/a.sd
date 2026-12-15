@@ -1,0 +1,2 @@
+store added = function() return 101 end
+& store api = { decoy = function() return 2 end }; function api.f() return 7 end

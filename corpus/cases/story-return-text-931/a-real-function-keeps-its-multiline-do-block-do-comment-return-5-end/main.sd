@@ -1,0 +1,10 @@
+scene start
+  Value {f()}.
+end
+function f()
+  do
+    -- comment
+
+    return 5
+  end
+end

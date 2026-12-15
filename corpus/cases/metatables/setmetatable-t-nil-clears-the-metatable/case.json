@@ -1,0 +1,8 @@
+{
+  "area": "metatables",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/Metatables.test.ts",
+    "test": "setmetatable / getmetatable > setmetatable(t, nil) clears the metatable"
+  }
+}

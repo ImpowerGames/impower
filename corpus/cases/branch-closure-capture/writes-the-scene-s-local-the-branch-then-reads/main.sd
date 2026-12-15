@@ -1,0 +1,13 @@
+scene start
+  -> main
+end
+scene main
+  local foo = 5
+  -> b
+  branch b
+    local set = function(v) foo = v end
+    & set(8)
+    Got {foo}.
+    done
+  end
+end

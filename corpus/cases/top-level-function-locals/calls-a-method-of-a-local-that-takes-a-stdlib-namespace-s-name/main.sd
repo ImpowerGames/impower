@@ -1,0 +1,7 @@
+scene start
+  local table = { nogetn = function() return 1 end }
+  local function run()
+    return table:nogetn()
+  end
+  Got {run()}.
+end

@@ -1,0 +1,8 @@
+{
+  "area": "strings",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/Strings.test.ts",
+    "test": "Strings (ported from inkjs) > string constants flow through a store variable"
+  }
+}

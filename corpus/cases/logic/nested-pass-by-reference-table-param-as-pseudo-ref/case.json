@@ -1,0 +1,8 @@
+{
+  "area": "logic",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/Logic.test.ts",
+    "test": "Logic — ported from ink fixture rewrites > nested pass by reference (table param as pseudo-ref)"
+  }
+}

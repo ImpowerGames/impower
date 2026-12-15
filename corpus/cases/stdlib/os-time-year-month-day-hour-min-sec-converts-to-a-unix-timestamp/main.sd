@@ -1,0 +1,16 @@
+
+
+scene start
+  & run()
+  done
+end
+
+function run()
+host_record(os.time({ year = 2026, month = 1, day = 15 }))
+end
+
+function host_record(...)
+  if select("#", ...) == 1 and (select(1, ...)) == 1768478400 then
+  end
+  return 1768478400
+end

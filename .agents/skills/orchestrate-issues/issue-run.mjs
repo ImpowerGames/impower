@@ -4,17 +4,26 @@ import path from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { isDeepStrictEqual } from "node:util";
 import { spawnDetached as spawnDetachedProcess } from "../../../scripts/detached-launch.mjs";
-import { writeExclusive, readJson, alive, currentIdentity } from "../../../scripts/review-job-store.mjs";
+import { writeExclusive, readJson, alive, currentIdentity } from "../../scripts/review-job-store.mjs";
 import { processIdentity, reviewerSlotCount } from "../../../scripts/reviewer-slots.mjs";
 import { admissionSlots, poolSlotLimit } from "../../../scripts/test-suite-process.mjs";
-import { routeVendor, writerEfforts } from "../../../scripts/reviewer-defaults.mjs";
-import { writerRoutes } from "../../../scripts/writer-route-preflight.mjs";
-import { reviewJobFiles } from "../../../scripts/review-job-root.mjs";
+import { modelId, readReviewerDefaults, routeVendor, writerEfforts } from "../../scripts/reviewer-defaults.mjs";
+import { agyAppDataDir, agyTranscript, byteOrderMark } from "../../scripts/native-reviewer.mjs";
+import { writerRoutes } from "../../scripts/writer-route-preflight.mjs";
 import { liveDeps, removeJobDir, usersOf } from "../clean-worktrees/clean-worktrees.mjs";
 import { readRepos, reviewThread, ticketsRepo } from "../../repos.mjs";
 import { ACCOUNT_PULL_METADATA_QUERY, requestAccountPullMetadata } from "../../hooks/typed-issue-hook.mjs";
+import { answerText, fallbackCommitted, ghTracker, listRequests, readDataLine, requestFacts, stamp } from "../ask-maintainer/maintainer-request.mjs";
 import { autoCheckpoint, ensureSaved } from "./checkpoint.mjs";
+import { runWatch, WATCH_DEFAULTS } from "./watch.mjs";
+import { assertLiveWatch, samePath, startWatch } from "./watch-liveness.mjs";
+
+const WATCH_GATED = new Set(["claim", "launch", "start-check", "open", "resume", "release", "result"]);
+import { runParallel } from "./gh-parallel.mjs";
+import { approvalOf, approverLogin } from "../review-pr/approval.mjs";
+import { SUITE_FILE, SUITE_WORKFLOW, classifyChecks, countedChecks, rollupChecks, suiteRunsOf } from "./suite-run.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 export const RECORD_VERSION = 2;
@@ -26,17 +35,43 @@ export const BEFORE_RENAME = {
 };
 
 export const readWriterDefaults = (repo = repoRoot) => JSON.parse(fs.readFileSync(path.join(repo, ".claude", "writer-defaults.json"), "utf8"));
+export const DETACHED_ROUTES = new Set(["claude-cli", "agy-cli"]);
+
+function resolveModelId(name) {
+  try { return modelId(name, readReviewerDefaults(repoRoot)); }
+  catch (error) { if (error.code === "ENOENT") return name; throw error; }
+}
 
 export function resolveWriterModel(harness, override, defaults) {
   if (typeof override === "string" && /fable/i.test(override)) throw new Error(`Writer model ${override} is refused: agents launch Opus and below only`);
   if (override !== undefined) {
-    if (typeof override !== "string" || !routeVendor(override) || !defaults.routes[routeVendor(override)]) throw new Error(`Writer model ${override} has no supported writer route`);
-    return { model: override, source: "invocation" };
+    const resolved = resolveModelId(override);
+    if (typeof resolved !== "string" || /fable/i.test(resolved) || !routeVendor(resolved) || !defaults.routes[routeVendor(resolved)]) throw new Error(`Writer model ${override} has no supported writer route`);
+    return { model: resolved, source: "invocation" };
   }
   const entry = defaults.orchestrators[harness];
   if (!entry) throw new Error(`--harness must be one of ${Object.keys(defaults.orchestrators).join(", ")}`);
   return { model: entry.model, source: `${harness} orchestrator default` };
 }
+
+export function resolveTicketWriters(specs, invocation, defaults) {
+  if (specs === undefined) return undefined;
+  const writers = {};
+  for (const spec of specs) {
+    const match = /^#?(\d+)=([\w.\[\]-]+):([a-z]+)$/.exec(spec ?? "");
+    if (!match) throw new Error(`--ticket-writer ${JSON.stringify(spec)} must be <ticket>=<model>:<effort>, such as 3012=claude-fable-5-2:xhigh`);
+    const [, ticket, rawModel, effort] = match;
+    if (Object.hasOwn(writers, ticket)) throw new Error(`--ticket-writer names #${ticket} twice`);
+    if (!new RegExp(`#${ticket}(?!\\d)`).test(invocation ?? "")) throw new Error(`--ticket-writer for #${ticket} is refused: the invocation never names #${ticket}, and only the maintainer's own request assigns a ticket its writer`);
+    const model = resolveModelId(rawModel);
+    if (!routeVendor(model) || !defaults.routes[routeVendor(model)]) throw new Error(`Writer model ${rawModel} for #${ticket} has no supported writer route`);
+    if (!writerEfforts(model).includes(effort)) throw new Error(`Effort ${effort} for #${ticket} is not one ${model} runs at: ${writerEfforts(model).join(", ")}`);
+    writers[ticket] = { model, effort, source: "invocation" };
+  }
+  return writers;
+}
+
+export const ticketWriterOf = (record, number, ticketEffort) => record.ticketWriters?.[number] ?? { model: record.writer.model, effort: writerEffortOf(ticketEffort) };
 
 export function routeOptions(model, defaults) {
   const routes = defaults.routes[routeVendor(model)];
@@ -54,7 +89,7 @@ export const BYPASS = "bypassPermissions";
 const modeBlock = (record) => (record.coordinator.permissionMode === BYPASS ? null : `the coordinator runs in ${record.coordinator.permissionMode ?? "an unrecorded"} permission mode, not ${BYPASS}: writers launch in the coordinator's own mode, and writers on agent-launch tooling need bypass because auto mode's classifier refuses their edits; switch this session to bypass permissions, then record it with init --coordinator-mode ${BYPASS}`);
 
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
-const COORDINATOR_IDS = { claude: [new RegExp(`^local_${UUID}$`, "i"), "the desktop app's session id, local_<uuid>"], codex: [new RegExp(`^${UUID}$`, "i"), "the Codex thread id, a bare <uuid>"] };
+const COORDINATOR_IDS = { claude: [new RegExp(`^local_${UUID}$`, "i"), "the desktop app's session id, local_<uuid>"], codex: [new RegExp(`^${UUID}$`, "i"), "the Codex thread id, a bare <uuid>"], antigravity: [new RegExp(`^${UUID}$`, "i"), "the Antigravity conversation id, a bare <uuid>"] };
 export function checkCoordinatorId(harness, id) {
   const [shape, name] = COORDINATOR_IDS[harness] ?? [];
   if (!shape) throw new Error(`--harness must be one of ${Object.keys(COORDINATOR_IDS).join(", ")}`);
@@ -255,7 +290,7 @@ function writeAtomic(file, value) {
   fs.renameSync(temp, file);
 }
 
-function acquire(file, identify) {
+export function acquire(file, identify = processIdentity) {
   const lock = `${file}.lock`, token = randomUUID();
   try { writeExclusive(lock, { token, identity: currentIdentity() }); }
   catch (error) {
@@ -275,6 +310,7 @@ export function updateRecord(file, { expectRevision, coordinator }, mutate, { id
   const release = acquire(file, identify);
   try {
     const record = readRecord(file);
+    if (record.retired) throw new Error(`Issue #${record.issue}'s run retired at ${record.retired.time}; its record takes no further changes`);
     if (record.revision !== expectRevision) throw new Error(`The run record is at revision ${record.revision}, not ${expectRevision}; plan again from the current record`);
     if (record.coordinator.session !== coordinator) throw new Error(`Issue #${record.issue} is coordinated by ${record.coordinator.session} on ${record.coordinator.host}; ${coordinator} may not change its run record`);
     let pointer;
@@ -357,13 +393,16 @@ export function mergingFor(invocation, merging = "maintainer") {
 }
 export const authorityFor = (merging = "maintainer") => (merging === "coordinator" ? { ...AUTHORITY, merge: MERGE_GRANT } : AUTHORITY);
 export const coordinatorMerges = (record) => record.invocation?.merging === "coordinator" && record.authority?.merge === MERGE_GRANT && !stopsAtReady(record.invocation?.text);
-export function applyInvocation(file, { coordinator, invocation, merging }) {
+export function applyInvocation(file, { coordinator, invocation, merging, ticketWriters }) {
   const record = readRecord(file);
-  if (record.invocation?.text === invocation && record.invocation?.merging === merging) return { record, changed: false };
+  const sameText = record.invocation?.text === invocation && record.invocation?.merging === merging;
+  if (sameText && (ticketWriters === undefined || isDeepStrictEqual(ticketWriters, record.ticketWriters ?? {}))) return { record, changed: false };
   const { record: next } = updateRecord(file, { expectRevision: record.revision, coordinator }, (r) => {
-    r.log.push({ time: new Date().toISOString(), event: "invocation", coordinator, replaced: { text: r.invocation?.text, merging: r.invocation?.merging }, merging });
+    r.log.push({ time: new Date().toISOString(), event: "invocation", coordinator, replaced: { text: r.invocation?.text, merging: r.invocation?.merging, ...(r.ticketWriters && { ticketWriters: r.ticketWriters }) }, merging, ...(ticketWriters && { ticketWriters }) });
     r.invocation = { ...r.invocation, text: invocation, merging };
     r.authority = authorityFor(merging);
+    if (ticketWriters && Object.keys(ticketWriters).length) r.ticketWriters = ticketWriters;
+    else delete r.ticketWriters;
   });
   return { record: next, changed: true };
 }
@@ -469,6 +508,7 @@ export function initRecord(options, { defaults = readWriterDefaults(), freeBytes
   if (options.coordinatorMode !== undefined && !PERMISSION_MODES.includes(options.coordinatorMode)) throw new Error(`--coordinator-mode must be the coordinator's own permission mode: ${PERMISSION_MODES.join(", ")}`);
   const title = options.slug === undefined ? undefined : orchestrationTitle(issue, options.slug);
   const writer = resolveWriterModel(harness, options.writerModel, defaults);
+  const ticketWriters = resolveTicketWriters(options.ticketWriter, invocation, defaults);
   let concurrency = defaultConcurrency({ totalMemory });
   const diskAdmits = Math.floor((freeBytes ?? freeBytesAt(checkout)) / WRITER_DISK);
   if (options.concurrency !== undefined) {
@@ -477,14 +517,17 @@ export function initRecord(options, { defaults = readWriterDefaults(), freeBytes
   }
   const pointer = pointerFile(checkout, ticketsRepository ?? repository, issue);
   const self = { session: coordinator, host, harness, model: options.coordinatorModel, effort: options.coordinatorEffort, ...(options.coordinatorMode !== undefined && { permissionMode: options.coordinatorMode }), since: new Date().toISOString() };
-  const fresh = (carried = {}) => ({
+  const fresh = (carried = {}) => {
+    const assigned = ticketWriters ?? carried.ticketWriters;
+    return {
     version: RECORD_VERSION, revision: 1, runId: randomUUID(), repository, ...(ticketsRepository !== undefined && { ticketsRepository }), issue, checkout, coordinator: self,
     invocation: { text: invocation, merging, ...(options.writerModel !== undefined && { writerModel: options.writerModel }), ...(options.concurrency !== undefined && { concurrency: options.concurrency }) },
     authority: authorityFor(merging),
-    writer, concurrency, tickets: carried.tickets ?? {}, diskRecoveries: carried.diskRecoveries ?? [], previousCoordinators: carried.previousCoordinators ?? [], ...(carried.filed && { filed: carried.filed }), ...(carried.filedDismissed && { filedDismissed: carried.filedDismissed }),
+    writer, ...(assigned && Object.keys(assigned).length && { ticketWriters: assigned }), concurrency, tickets: carried.tickets ?? {}, diskRecoveries: carried.diskRecoveries ?? [], previousCoordinators: carried.previousCoordinators ?? [], ...(carried.filed && { filed: carried.filed }), ...(carried.filedDismissed && { filedDismissed: carried.filedDismissed }),
     ...(title && { title }), ...carried.run,
-    log: [{ time: self.since, event: carried.tickets ? "takeover" : "init", coordinator, writer: writer.model, concurrency: concurrency.limit }],
-  });
+    log: [{ time: self.since, event: carried.tickets ? "takeover" : "init", coordinator, writer: writer.model, ...(assigned && Object.keys(assigned).length && { ticketWriters: assigned }), concurrency: concurrency.limit }],
+    };
+  };
   fs.mkdirSync(path.dirname(pointer), { recursive: true });
   const releasePointer = acquire(pointer, identify);
   try {
@@ -496,7 +539,7 @@ export function initRecord(options, { defaults = readWriterDefaults(), freeBytes
       return { action: "init", record: readRecord(file), pointer, diskAdmits };
     }
     if (existing.coordinator === coordinator && existing.record === file) {
-      applyInvocation(file, { coordinator, invocation, merging });
+      applyInvocation(file, { coordinator, invocation, merging, ticketWriters });
       return { action: "resume", record: applyCoordinatorMode(file, { coordinator, permissionMode: options.coordinatorMode, title }), pointer };
     }
     if (!options.takeover) throw new Error(`Issue #${issue} already has coordinator ${existing.coordinator} on ${existing.host} (record ${existing.record}); a second coordinator would duplicate writers. Continue in that session, or confirm it ended and run init --takeover with an observation of it`);
@@ -506,7 +549,7 @@ export function initRecord(options, { defaults = readWriterDefaults(), freeBytes
     try {
       const old = readRecord(existing.record);
       if (!sameRepository(repositoriesOf(old).tickets, ticketsRepository ?? repository)) throw new Error(`Takeover refused: the run's tickets live in ${repositoriesOf(old).tickets}, but this takeover would read them from ${ticketsRepository ?? repository}; the cutover switch in .agents/repos.json moved since the run started, so finish the run where it started`);
-      writeExclusive(file, fresh({ tickets: old.tickets, diskRecoveries: old.diskRecoveries, filed: old.filed, filedDismissed: old.filedDismissed, previousCoordinators: [...old.previousCoordinators, { ...old.coordinator, record: existing.record, ended: prior.reason }], run: carriedRun(old, { file, record: { issue, coordinator: self }, defaults }) }));
+      writeExclusive(file, fresh({ tickets: old.tickets, ticketWriters: old.ticketWriters, diskRecoveries: old.diskRecoveries, filed: old.filed, filedDismissed: old.filedDismissed, previousCoordinators: [...old.previousCoordinators, { ...old.coordinator, record: existing.record, ended: prior.reason }], run: carriedRun(old, { file, record: { issue, coordinator: self }, defaults }) }));
       writeAtomic(pointer, { record: file, coordinator, host, since: self.since });
     } finally { releaseOld(); }
     return { action: "takeover", record: readRecord(file), pointer };
@@ -572,11 +615,107 @@ export function parseWorktrees(text) {
   return text.split(/\r?\n\r?\n/).map((block) => Object.fromEntries(block.split(/\r?\n/).filter(Boolean).map((line) => { const i = line.indexOf(" "); return i < 0 ? [line, true] : [line.slice(0, i), line.slice(i + 1)]; }))).filter((w) => w.worktree).map((w) => ({ path: w.worktree, head: w.HEAD ?? null, branch: typeof w.branch === "string" ? w.branch.replace(/^refs\/heads\//, "") : null }));
 }
 
-export function githubClient(names, checkout, { run = (cmd, args) => execFileSync(cmd, args, { cwd: checkout, encoding: "utf8", windowsHide: true, maxBuffer: 64 * 1024 * 1024 }) } = {}) {
+export const fieldOptions = (values) => { const option = (name) => values.find((v) => v.issue_field_name === name)?.single_select_option?.name ?? null; return { effort: option("Effort"), priority: option("Priority") }; };
+
+export const CONDITIONAL_CACHE_DIR = path.join(os.tmpdir(), "impower-gh-conditional");
+export function conditionalCache(dir = CONDITIONAL_CACHE_DIR) {
+  const fileOf = (key) => path.join(dir, `${createHash("sha256").update(key).digest("hex")}.json`);
+  return {
+    get: (key) => {
+      try {
+        const entry = JSON.parse(fs.readFileSync(fileOf(key), "utf8"));
+        return entry?.key === key && typeof entry.etag === "string" && entry.etag && Array.isArray(entry.body) ? entry : null;
+      } catch { return null; }
+    },
+    set: (key, etag, body) => {
+      const file = fileOf(key), temp = `${file}.${process.pid}.${randomUUID()}.tmp`;
+      try {
+        fs.mkdirSync(dir, { recursive: true });
+        fs.writeFileSync(temp, JSON.stringify({ key, etag, body }));
+        fs.renameSync(temp, file);
+        return null;
+      } catch (error) {
+        try { fs.rmSync(temp, { force: true }); } catch {}
+        return { file, message: error.message };
+      }
+    },
+  };
+}
+
+export function parseHttp(out) {
+  const text = String(out ?? ""), gap = /\r?\n\r?\n/.exec(text);
+  const head = gap ? text.slice(0, gap.index) : text;
+  const [first = "", ...lines] = head.split(/\r?\n/);
+  const headers = Object.fromEntries(lines.map((line) => { const i = line.indexOf(":"); return i < 0 ? null : [line.slice(0, i).trim().toLowerCase(), line.slice(i + 1).trim()]; }).filter(Boolean));
+  return { status: Number(/^HTTP\/[\d.]+ (\d{3})\b/.exec(first)?.[1]) || null, headers, body: gap ? text.slice(gap.index + gap[0].length) : "" };
+}
+const notModified = (out) => parseHttp(out).status === 304;
+
+export function githubClient(names, checkout, { run = (cmd, args) => execFileSync(cmd, args, { cwd: checkout, encoding: "utf8", windowsHide: true, maxBuffer: 64 * 1024 * 1024 }), parallel = (jobs) => runParallel(jobs, { cwd: checkout }), cache = conditionalCache() } = {}) {
   const { code, tickets, split, thread } = repositoriesOf(names);
-  const pages = (args) => JSON.parse(run("gh", ["api", "--paginate", "--slurp", ...args])).flat();
+  const pagesArgs = (args) => ["api", "--paginate", "--slurp", ...args];
+  const pagesOf = (out) => JSON.parse(out).flat();
+  const pages = (args) => pagesOf(run("gh", pagesArgs(args)));
+  let allowance = null, cacheFailure = null;
+  const noteAllowance = (headers) => {
+    const remaining = Number(headers["x-ratelimit-remaining"]), reset = Number(headers["x-ratelimit-reset"]);
+    if (!Number.isFinite(remaining) || !Number.isFinite(reset)) return;
+    allowance = { remaining, used: Number(headers["x-ratelimit-used"]) || null, limit: Number(headers["x-ratelimit-limit"]) || null, reset, resetsAt: new Date(reset * 1000).toISOString() };
+  };
+  const conditional = (endpoint) => (n) => {
+    const key = `repos/${tickets}/issues/${n}/${endpoint}`, hit = cache.get(key);
+    return {
+      args: ["api", "-i", ...(hit ? ["-H", `If-None-Match: ${hit.etag}`] : []), `${key}?per_page=100`],
+      parse: (out) => {
+        const response = parseHttp(out);
+        noteAllowance(response.headers);
+        if (response.status === 304 && hit) return hit.body;
+        if (response.status !== 200) return pages([key]);
+        const body = JSON.parse(response.body);
+        if (!Array.isArray(body) || /rel="next"/.test(response.headers.link ?? "")) return pages([key]);
+        if (response.headers.etag) cacheFailure ??= cache.set(key, response.headers.etag, body) ?? null;
+        return body;
+      },
+    };
+  };
+  const reads = {
+    subIssues: { conditional: conditional("sub_issues") },
+    blockedBy: { conditional: conditional("dependencies/blocked_by") },
+    timeline: { args: (n) => pagesArgs([`repos/${tickets}/issues/${n}/timeline`]), parse: pagesOf },
+    fields: {
+      args: (n) => pagesArgs(["-H", "X-GitHub-Api-Version: 2026-03-10", `repos/${tickets}/issues/${n}/issue-field-values`]),
+      parse: (out) => fieldOptions(pagesOf(out)),
+    },
+    comments: { args: ([pr, ticket]) => { const t = thread(pr, ticket); return pagesArgs([`repos/${t.repo}/issues/${t.number}/comments`]); }, parse: pagesOf },
+    checks: { args: (pr) => ["pr", "view", String(pr), "--repo", code, "--json", "statusCheckRollup"], parse: (out) => { const rollup = JSON.parse(out).statusCheckRollup; return rollupChecks(rollup, suiteRunsOf(rollup, (id) => JSON.parse(run("gh", ["api", `repos/${code}/actions/runs/${id}`])))); } },
+    reviews: { args: (pr) => pagesArgs([`repos/${code}/pulls/${pr}/reviews?per_page=100`]), parse: pagesOf },
+  };
+  const fetched = new Map();
+  const keyOf = (kind, key) => `${kind}:${JSON.stringify(key)}`;
+  const request = (kind, key) => (reads[kind].conditional ? reads[kind].conditional(key) : { args: reads[kind].args(key), parse: reads[kind].parse });
+  const runAccepting304 = (args) => {
+    try { return run("gh", args); } catch (error) {
+      if (notModified(error.stdout)) return String(error.stdout);
+      if (args[1] === "-i") noteAllowance(parseHttp(error.stdout).headers);
+      throw error;
+    }
+  };
+  const read = (kind, key) => {
+    const k = keyOf(kind, key);
+    if (fetched.has(k)) { const { out, parse } = fetched.get(k); fetched.delete(k); return parse(out); }
+    const r = request(kind, key);
+    return r.parse(runAccepting304(r.args));
+  };
+  const prefetch = (requests) => {
+    const wanted = [...new Map(Object.entries(requests).flatMap(([kind, keys]) => keys.map((key) => [keyOf(kind, key), [kind, key]]))).values()].filter(([kind, key]) => !fetched.has(keyOf(kind, key))).map(([kind, key]) => [kind, key, request(kind, key)]);
+    const results = parallel(wanted.map(([, , r]) => ["gh", r.args]));
+    wanted.forEach(([kind, key, r], i) => {
+      if (results[i]?.ok || (reads[kind].conditional && notModified(results[i]?.stdout))) fetched.set(keyOf(kind, key), { out: results[i].stdout, parse: r.parse });
+      else if (reads[kind].conditional) noteAllowance(parseHttp(results[i]?.stdout).headers);
+    });
+  };
   const fields = "number,state,isDraft,headRefName,headRefOid,baseRefName,closingIssuesReferences,mergeCommit,createdAt";
-  let account, listing;
+  let account, listing, mainCommits = null;
   const listAccountPulls = () => {
     const responses = JSON.parse(requestAccountPullMetadata(ACCOUNT_PULL_METADATA_QUERY, (query) => run("gh", ["api", "graphql", "--paginate", "--slurp", "-f", `query=${query}`])));
     if (!Array.isArray(responses) || !responses.length) throw new Error("The account pull request listing returned no pages");
@@ -631,27 +770,35 @@ export function githubClient(names, checkout, { run = (cmd, args) => execFileSyn
   };
   return {
     issue: (n) => JSON.parse(run("gh", ["api", `repos/${tickets}/issues/${n}`])),
-    subIssues: (n) => pages([`repos/${tickets}/issues/${n}/sub_issues`]),
-    blockedBy: (n) => pages([`repos/${tickets}/issues/${n}/dependencies/blocked_by`]),
-    fields: (n) => {
-      const values = pages(["-H", "X-GitHub-Api-Version: 2026-03-10", `repos/${tickets}/issues/${n}/issue-field-values`]);
-      const option = (name) => values.find((v) => v.issue_field_name === name)?.single_select_option?.name ?? null;
-      return { effort: option("Effort"), priority: option("Priority") };
+    subIssues: (n) => read("subIssues", n),
+    timeline: (n) => read("timeline", n),
+    blockedBy: (n) => read("blockedBy", n),
+    fields: (n) => read("fields", n),
+    prefetch,
+    allowance: (n) => {
+      if (n !== undefined) { allowance = null; try { read("subIssues", n); } catch (error) { if (!allowance) throw error; } }
+      return allowance;
     },
+    cacheFailure: () => cacheFailure,
     pull: (n) => JSON.parse(run("gh", ["pr", "view", String(n), "--repo", code, "--json", fields])),
     pulls: (n) => (split ? accountPulls(n) : JSON.parse(run("gh", ["pr", "list", "--repo", code, "--state", "all", "--search", String(n), "--limit", "100", "--json", fields]))),
-    comments: (pr, ticket) => { const t = thread(pr, ticket); return pages([`repos/${t.repo}/issues/${t.number}/comments`]); },
-    checks: (pr) => JSON.parse(run("gh", ["pr", "view", String(pr), "--repo", code, "--json", "statusCheckRollup"])).statusCheckRollup.map((c) => ({ name: c.name ?? c.context, state: c.conclusion || c.state || c.status })),
-    fetchMain: () => { run("git", ["fetch", "-q", "origin", "main"]); return run("git", ["rev-parse", "origin/main"]).trim(); },
-    onMain: (sha) => spawnSync("git", ["merge-base", "--is-ancestor", sha, "origin/main"], { cwd: checkout, windowsHide: true }).status === 0,
+    comments: (pr, ticket) => read("comments", [pr, ticket]),
+    checks: (pr) => read("checks", pr),
+    reviews: (pr) => read("reviews", pr),
+    fetchMain: () => { run("git", ["fetch", "-q", "origin", "main"]); mainCommits = null; return run("git", ["rev-parse", "origin/main"]).trim(); },
+    onMain: (sha) => {
+      mainCommits ??= new Set(run("git", ["rev-list", "origin/main"]).split("\n").map((s) => s.trim()).filter(Boolean));
+      return mainCommits.has(sha) || (!/^[0-9a-f]{40}$/.test(sha) && spawnSync("git", ["merge-base", "--is-ancestor", sha, "origin/main"], { cwd: checkout, windowsHide: true }).status === 0);
+    },
+    mergedAt: (pr) => JSON.parse(run("gh", ["api", `repos/${code}/pulls/${pr}`])).merged_at ?? null,
     worktrees: () => parseWorktrees(run("git", ["worktree", "list", "--porcelain"])),
-    mainRuns: (branch) => JSON.parse(run("gh", ["run", "list", "--repo", code, "--workflow", MAIN_WORKFLOW, "--branch", branch, "--event", "push", "--limit", "10", "--json", "databaseId,headSha,status,conclusion,createdAt,url"])).map((r) => ({ id: r.databaseId, headSha: r.headSha, status: r.status, conclusion: r.conclusion, createdAt: r.createdAt, url: r.url })),
+    mainRuns: (branch) => JSON.parse(run("gh", ["run", "list", "--repo", code, "--workflow", SUITE_FILE, "--branch", branch, "--event", "push", "--limit", "10", "--json", "databaseId,headSha,status,conclusion,createdAt,url"])).map((r) => ({ id: r.databaseId, headSha: r.headSha, status: r.status, conclusion: r.conclusion, createdAt: r.createdAt, url: r.url })),
     mainRunJobs: (id) => pages([`repos/${code}/actions/runs/${id}/jobs?per_page=100`]).flatMap((p) => p.jobs ?? []).map((j) => ({ name: j.name, conclusion: j.conclusion })),
   };
 }
 
 export const MAIN_BRANCH = "main";
-export const MAIN_WORKFLOW = "Test Suite";
+export const MAIN_WORKFLOW = SUITE_WORKFLOW;
 const GREEN_RUN = new Set(["SUCCESS", "NEUTRAL"]);
 const FAILED_JOB = new Set(["failure", "timed_out", "cancelled", "startup_failure", "action_required"]);
 export function mainVerdict(runs) {
@@ -660,7 +807,7 @@ export function mainVerdict(runs) {
   const decided = sorted.find((r) => String(r.status).toLowerCase() === "completed" && !["cancelled", "skipped"].includes(String(r.conclusion).toLowerCase()));
   if (!decided) return { verdict: "none", reason: sorted.length ? `no completed, uncancelled push run of ${MAIN_WORKFLOW} on ${MAIN_BRANCH}` : `no push run of ${MAIN_WORKFLOW} on ${MAIN_BRANCH}` };
   const green = GREEN_RUN.has(String(decided.conclusion).toUpperCase());
-  return { verdict: green ? "green" : "red", head: decided.headSha ?? null, run: decided.id ?? null, conclusion: decided.conclusion ?? null, url: decided.url ?? null };
+  return { verdict: green ? "green" : "red", head: decided.headSha ?? null, run: decided.id ?? null, conclusion: decided.conclusion ?? null, url: decided.url ?? null, createdAt: decided.createdAt ?? null };
 }
 const firstLine = (error) => String(error.stderr || error.message).trim().split("\n")[0];
 export function failedJobsOf(client, run) {
@@ -675,10 +822,9 @@ export function mainState(client) {
 }
 
 const mergedAt = (op, sha) => op.kind === "merge" && op.state === "confirmed" && typeof sha === "string" && sha.length >= 7 && (String(op.mergeCommit ?? "").startsWith(sha) || sha.startsWith(String(op.mergeCommit ?? "-")) || String(op.evidence ?? "").includes(sha));
-const PASSING_CHECK = new Set(["SUCCESS", "NEUTRAL"]);
 export function repairCandidates(snapshot, failedJobs) {
   if (!Array.isArray(failedJobs) || !failedJobs.length) return [];
-  return (snapshot?.tickets ?? []).flatMap((t) => (t.prs ?? []).filter((p) => p.state === "OPEN" && failedJobs.every((name) => (p.checks ?? []).some((c) => c.name === name && PASSING_CHECK.has(String(c.state).toUpperCase())))).map((p) => ({ ticket: t.number, pr: p.number, head: p.head ?? null })));
+  return (snapshot?.tickets ?? []).flatMap((t) => (t.prs ?? []).filter((p) => p.state === "OPEN" && failedJobs.every((name) => classifyChecks(countedChecks(p.checks ?? [], { pr: p.number, head: p.head }), []).some((c) => c.workflow === SUITE_WORKFLOW && c.name === name && c.result === "passed"))).map((p) => ({ ticket: t.number, pr: p.number, head: p.head ?? null })));
 }
 export function redMain(record, mainCi, snapshot = null) {
   if (mainCi?.verdict !== "red") return null;
@@ -687,13 +833,32 @@ export function redMain(record, mainCi, snapshot = null) {
   const run = `${MAIN_WORKFLOW} push run ${mainCi.run} on ${mainCi.head}${mainCi.url ? ` (${mainCi.url})` : ""}, failing jobs: ${jobs}`;
   const fix = merge ? repairCandidates(snapshot, mainCi.failedJobs) : [];
   const named = fix.length ? `; open PRs in this run whose checks pass every failing job, to confirm with the gate: ${fix.map((f) => `#${f.pr} for #${f.ticket}`).join(", ")}` : "; no open PR in this run passes every failing job yet";
-  if (!merge) return { action: "hold-merges", owned: false, run: mainCi.run, head: mainCi.head, url: mainCi.url ?? null, failedJobs: mainCi.failedJobs ?? null, reason: `${MAIN_BRANCH} is red at a commit this run did not merge (${run}); hold this run's merges except a repair the gate admits, and do not wait on the maintainer: the coordinator whose run merged it owns the fix` };
+  if (!merge) return { action: "hold-merges", owned: false, run: mainCi.run, head: mainCi.head, url: mainCi.url ?? null, failedJobs: mainCi.failedJobs ?? null, reason: `${MAIN_BRANCH} is red at a commit this run did not merge (${run}); hold only this run's merges, which the gate refuses unless one is a repair; dispatch, answer writers and decide checkpoints as on a green ${MAIN_BRANCH}, pause no writer for it and do not wait on the maintainer: the coordinator whose run merged it owns the fix` };
   return { action: "repair-main", owned: true, run: mainCi.run, head: mainCi.head, url: mainCi.url ?? null, failedJobs: mainCi.failedJobs ?? null, merge: { operation: merge.id, ticket: merge.ticket ?? null, pr: merge.pr ?? null }, fix, reason: `${MAIN_BRANCH} is red at ${short9(mainCi.head)}, this run's merge of PR #${merge.pr} for #${merge.ticket} (${run}); before any ticket action, find or dispatch the fix (an open ticket or PR that repairs the failing jobs, a revert of that merge, or a new ticket), merge it as soon as it is reviewed and green, and message every other coordinator on the machine${named}` };
 }
 const short9 = (sha) => String(sha ?? "none").slice(0, 9);
 
 export const MAX_SUB_ISSUE_DEPTH = 8;
-export const reviewRounds = (comments) => Math.max(0, ...comments.map((c) => [...(c.body ?? "").matchAll(/^#{2,4} Review round (\d+) state\b/gm)].map((m) => Number(m[1]))).flat());
+export function postedReviewRounds(comments) {
+  const rounds = new Set();
+  for (const { body } of comments) {
+    const lines = (body ?? "").split(/\r?\n/);
+    const fenced = fencedLines(lines, { strict: true });
+    for (const [index, line] of lines.entries()) {
+      if (fenced[index]) continue;
+      const heading = line.match(/^#{2,4} Review round (\d+) state\b/);
+      const firstLine = index === 0 && (
+        line.match(/^(?:#{2,4} )?Review round state: (?:PR )?[\w.-]+\/[\w.-]+#\d+, round (\d+)(?= of\b|, |\.?$)/) ??
+        line.match(/^(?:#{2,4} )?Review round (\d+)(?: state)? for [\w.-]+\/[\w.-]+#\d+(?=[ \t]|\.?$)/)
+      );
+      const round = Number((heading || firstLine)?.[1]);
+      if (Number.isSafeInteger(round) && round > 0) rounds.add(round);
+    }
+  }
+  return rounds;
+}
+
+export const reviewRounds = (comments) => Math.max(0, ...postedReviewRounds(comments));
 
 const CLOSING_REFERENCE = /\b(?:clos(?:e|es|ed)|fix(?:es|ed)?|resolv(?:e|es|ed))\s*:?\s+(?:https?:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/issues\/(\d+)|(?:([\w.-]+\/[\w.-]+))?#(\d+))/gi;
 export function closingReferences(body) {
@@ -710,12 +875,34 @@ const PR_PREFERENCE = { MERGED: 0, OPEN: 1 };
 const byPreference = (a, b) => (PR_PREFERENCE[a.state] ?? 2) - (PR_PREFERENCE[b.state] ?? 2);
 const viablePr = (p) => p.state === "MERGED" || p.state === "OPEN";
 
-export function walkSubIssues(issue, client, { tickets = null, split = false, pullsOf = pullsFilter(client, tickets, split) } = {}) {
+const knownCount = (summary, ...names) => (summary && names.every((name) => Number.isSafeInteger(summary[name])) ? Math.max(...names.map((name) => summary[name])) : null);
+export const hasNoSubIssues = (issue) => knownCount(issue?.sub_issues_summary, "total") === 0;
+export const hasNoBlockers = (issue) => knownCount(issue?.issue_dependencies_summary, "blocked_by", "total_blocked_by") === 0;
+
+export function walkSubIssues(issue, client, { tickets = null, split = false, pullsOf = pullsFilter(client, tickets, split), root = null, issues = new Map() } = {}) {
   const nodes = [];
   const isBug = (c) => (c.type?.name ?? null) === "Bug";
+  const listedSubs = new Map();
+  if (root) issues.set(issue, root);
+  const needsList = (n) => !listedSubs.has(n) && !hasNoSubIssues(issues.get(n));
+  const subsOf = (n) => {
+    if (!listedSubs.has(n)) {
+      const subs = hasNoSubIssues(issues.get(n)) ? [] : client.subIssues(n);
+      for (const s of subs) issues.set(s.number, s);
+      listedSubs.set(n, subs);
+    }
+    return listedSubs.get(n);
+  };
+  if (client.prefetch) {
+    for (let level = [issue], depth = 0; level.length && depth <= MAX_SUB_ISSUE_DEPTH; depth++) {
+      const listing = level.filter(needsList);
+      if (listing.length) client.prefetch({ subIssues: listing });
+      level = [...new Set(level.flatMap((n) => subsOf(n).map((s) => s.number)))].filter((n) => !listedSubs.has(n));
+    }
+  }
   const visit = (parent, depth) => {
-    for (const sub of client.subIssues(parent)) {
-      const children = client.subIssues(sub.number);
+    for (const sub of subsOf(parent)) {
+      const children = subsOf(sub.number);
       const closes = closingReferences(sub.body).filter((r) => r.repository === null || (tickets !== null && sameRepository(r.repository, tickets))).map((r) => r.number);
       nodes.push({ number: sub.number, title: sub.title, state: sub.state, stateReason: sub.state_reason ?? null, closedAt: sub.closed_at ?? null, type: sub.type?.name ?? null, parent, depth, children: children.map((c) => ({ number: c.number, bug: isBug(c) })), closes });
       if (children.length && depth < MAX_SUB_ISSUE_DEPTH) visit(sub.number, depth + 1);
@@ -777,6 +964,89 @@ export function closedBeforeRun(record, t) {
   return !(t.prs ?? []).some((p) => branchTicket(p.branch) === t.number && (p.state === "OPEN" || p.state === "MERGED"));
 }
 
+export function recordedDelivery(record, t) {
+  const d = record.tickets?.[t.number]?.delivery;
+  if (!d || t.container || t.state !== "closed" || !t.closedAt || t.closedAt !== d.closedAt) return null;
+  return t.stateReason === (d.duplicateOf ? "duplicate" : "completed") ? d : null;
+}
+
+export const deliveryText = (d) => (d.pull ? `delivered by ${d.pull.repository}#${d.pull.number}, merged as ${d.pull.mergeCommit} on its default branch when recorded` : d.duplicateOf ? `a duplicate of #${d.duplicateOf}, which is delivered` : "delivered without code") + ` (evidence ${d.evidence}; maintainer request #${d.maintainerRequest.request})`;
+
+function resolvedDeliveries(record, tickets) {
+  const byNumber = new Map(tickets.map((t) => [t.number, t]));
+  const candidates = new Map(tickets.map((t) => [t.number, recordedDelivery(record, t)]).filter(([, d]) => d));
+  const resolved = new Map();
+  const delivered = (n) => { const c = byNumber.get(n); return Boolean(c && ((c.state === "closed" && c.delivered) || resolved.has(n) || closedBeforeRun(record, c))); };
+  for (let changed = true; changed;) {
+    changed = false;
+    for (const [n, d] of candidates) if (!resolved.has(n) && (!d.duplicateOf || delivered(d.duplicateOf))) { resolved.set(n, d); changed = true; }
+  }
+  return resolved;
+}
+
+export function deliveryIdentities(record, snapshot) {
+  return Object.fromEntries(withDeliveries(record, snapshot).tickets.filter((t) => t.recordedDelivery).map((t) => [t.number, `${t.recordedDelivery.closedAt} ${t.recordedDelivery.time}`]).sort(([a], [b]) => a - b));
+}
+
+export function withDeliveries(record, snapshot) {
+  if (!snapshot?.tickets || snapshot.deliveriesApplied) return snapshot;
+  const recorded = resolvedDeliveries(record, snapshot.tickets);
+  const tickets = snapshot.tickets.map((t) => ({
+    ...t,
+    ...(recorded.has(t.number) && !t.delivered && { delivered: true, recordedDelivery: recorded.get(t.number) }),
+    blockers: (t.blockers ?? []).map((b) => (recorded.has(b.number) && !b.delivered ? { ...b, delivered: true } : b)),
+  }));
+  return { ...snapshot, tickets, deliveriesApplied: true };
+}
+
+export function externalDelivery(record, { ticket: number, snapshot, evidence, pull, duplicateOf, duplicateMarked, maintainerRequest }) {
+  if (!isTicketNumber(number)) throw new Error("--ticket must be the delivered sub-issue's number");
+  if (!/^https:\/\/\S+$/.test(evidence ?? "")) throw new Error("--evidence must be the URL where the delivery's acceptance evidence is published");
+  if (snapshot?.repository !== record.repository || snapshot.issue?.number !== record.issue) throw new Error("--snapshot must be a snapshot of this run's parent issue");
+  const t = snapshot.tickets.find((x) => x.number === number);
+  if (!t) throw new Error(`#${number} is not a sub-issue of #${record.issue} in the snapshot of ${snapshot.observedAt}`);
+  if (t.container) throw new Error(`#${number} has sub-issues of its own, which are delivered individually`);
+  if (pull && duplicateOf !== undefined) throw new Error("--pr and --duplicate-of are exclusive: a duplicate is delivered by its canonical ticket");
+  const reason = duplicateOf !== undefined ? "duplicate" : "completed";
+  if (t.state !== "closed" || t.stateReason !== reason) throw new Error(`GitHub shows #${number} ${t.state}${t.stateReason ? ` (${t.stateReason})` : ""} in the snapshot of ${snapshot.observedAt}; a recorded delivery needs it closed as ${reason}`);
+  if (t.delivered) throw new Error(`#${number} already has its merged deliverable on origin/main`);
+  const prior = record.tickets?.[number]?.delivery;
+  if (prior && prior.closedAt === t.closedAt) throw new Error(`#${number}'s delivery for its closure at ${t.closedAt} was already recorded at ${prior.time}`);
+  if (duplicateOf !== undefined) {
+    if (duplicateMarked !== duplicateOf) throw new Error(`GitHub's closure of #${number} names ${Number.isSafeInteger(duplicateMarked) ? `#${duplicateMarked}` : "no canonical issue"} as its original, not #${duplicateOf}`);
+    const canonical = withDeliveries(record, snapshot).tickets.find((x) => x.number === duplicateOf);
+    if (!canonical) throw new Error(`#${duplicateOf} is not a sub-issue of #${record.issue}; record the canonical ticket's delivery in the run that holds it`);
+    if (canonical.number === number) throw new Error(`#${number} cannot be a duplicate of itself`);
+    if (!(canonical.state === "closed" && canonical.delivered) && !closedBeforeRun(record, canonical)) throw new Error(`#${duplicateOf} is not delivered: record its delivery first`);
+  }
+  if (pull) {
+    if (!pull.repository || !isTicketNumber(pull.number)) throw new Error("--repo and --pr must name the delivering pull request");
+    if (pull.state !== "MERGED" || !/^[0-9a-f]{40}$/.test(pull.mergeCommit ?? "")) throw new Error(`${pull.repository}#${pull.number} reads back ${pull.state ?? "unknown"}, not merged`);
+    if (pull.base !== pull.defaultBranch) throw new Error(`${pull.repository}#${pull.number} merged into ${pull.base}, not ${pull.repository}'s default branch ${pull.defaultBranch}`);
+    if (pull.onDefault !== true) throw new Error(`${pull.repository}#${pull.number}'s merge commit ${pull.mergeCommit} is not on ${pull.defaultBranch}`);
+  }
+  heldRequest(record, maintainerRequest, number, { what: "external-delivery", kinds: ["decision", "task"] });
+  const answer = recordedAnswer(maintainerRequest, number, { what: "external-delivery", kinds: ["decision", "task"] });
+  const own = (record.tickets[number] ??= {});
+  own.delivery = { ...(pull && { pull: { repository: pull.repository, number: pull.number, mergeCommit: pull.mergeCommit, url: pull.url ?? null } }), ...(duplicateOf !== undefined && { duplicateOf }), evidence, closedAt: t.closedAt, maintainerRequest: { request: answer.request, url: answer.url, state: answer.state, answer: answer.text }, ...(prior && { replaces: { closedAt: prior.closedAt, time: prior.time } }), observedAt: snapshot.observedAt, time: new Date().toISOString() };
+  log(record, "external-delivery", { ticket: number, ...(pull && { pull: `${pull.repository}#${pull.number}` }), ...(duplicateOf !== undefined && { duplicateOf }), request: answer.request });
+  return own.delivery;
+}
+
+export function finishedContainers(record, snapshot) {
+  snapshot = withDeliveries(record, snapshot);
+  const tickets = snapshot.tickets ?? [], childrenOf = new Map();
+  for (const t of tickets) { if (!childrenOf.has(t.parent)) childrenOf.set(t.parent, []); childrenOf.get(t.parent).push(t); }
+  const subIssuesFinished = (c) => !c.truncated && (childrenOf.get(c.number) ?? []).length > 0 && childrenOf.get(c.number).every(finished);
+  function finished(t) {
+    if (closedBeforeRun(record, t)) return true;
+    if (!t.container) return t.state === "closed" && Boolean(t.delivered);
+    return t.state === "closed" && t.stateReason === "completed" && subIssuesFinished(t);
+  }
+  const containers = tickets.filter((t) => t.container);
+  return { ready: new Set(containers.filter((t) => t.state !== "closed" && subIssuesFinished(t)).map((t) => t.number)), closed: new Set(containers.filter(finished).map((t) => t.number)) };
+}
+
 const plannedNodes = (nodes) => nodes.filter((t) => !t.container || t.truncated);
 
 const pullsFilter = (client, tickets = null, split = false) => {
@@ -790,21 +1060,84 @@ const pullsFilter = (client, tickets = null, split = false) => {
   };
 };
 
-export function takeSnapshot({ repository, issue, tickets: ticketsRepository = repository }, client) {
+const labelNames = (issue) => (issue.labels ?? []).map((label) => (typeof label === "string" ? label : label?.name));
+
+export function maintainerRequest({ labels } = readRepos().maintainer) {
+  const names = new Set([labels.decision, labels.task]);
+  return (issue) => labelNames(issue).some((name) => names.has(name));
+}
+
+export function wentAheadRequest({ labels } = readRepos().maintainer) {
+  return (issue) => labelNames(issue).includes(labels.decidedWithoutYou);
+}
+
+export const requestMet = (blocker) => Boolean(blocker.request && (blocker.state === "closed" || blocker.wentAhead));
+
+export const requestOwner = (record) => `orchestrate-issues #${record.issue}`;
+const ASK_TOOL = ".agents/skills/ask-maintainer/maintainer-request.mjs";
+const fileRequest = (record, ticket, kind) => `file a maintainer ${kind} request with ${ASK_TOOL} file, naming #${ticket} in its tickets and "${requestOwner(record)}" as its owner`;
+const fileFirst = (record, ticket, kind) => `${fileRequest(record, ticket, kind)}, then pass its number with --maintainer-request`;
+
+export function heldRequest(record, facts, ticket, { what, kinds = ["decision", "task"] }) {
+  if (!facts) throw new Error(`${what} waits on the maintainer only through a filed request: ${fileFirst(record, ticket, kinds.length === 1 ? kinds[0] : "decision or task")}`);
+  if (typeof facts !== "object" || !Number.isSafeInteger(facts.number)) throw new Error(`${what} takes a maintainer request's number, not typed text: ${fileFirst(record, ticket, kinds.length === 1 ? kinds[0] : "decision or task")}`);
+  if (!kinds.includes(facts.kind)) throw new Error(`#${facts.number} is a maintainer ${facts.kind} request; ${what} needs a ${kinds.join(" or ")} request`);
+  if (!facts.tickets.includes(ticket)) throw new Error(`Maintainer request #${facts.number} does not hold up #${ticket} (it blocks ${facts.tickets.map((n) => `#${n}`).join(", ") || "no ticket"}); ${fileFirst(record, ticket, facts.kind)}`);
+  if (facts.holding !== ticket || facts.holds !== true) throw new Error(`GitHub does not block #${ticket} on maintainer request #${facts.number}, although the request names it, so the request holds nothing; ${fileFirst(record, ticket, facts.kind)}`);
+  if (facts.owner !== requestOwner(record)) throw new Error(`Maintainer request #${facts.number} is owned by ${JSON.stringify(facts.owner)}, not by this run (${JSON.stringify(requestOwner(record))}), so this run would never read its answer or take its fallback; ${fileFirst(record, ticket, facts.kind)}`);
+  if (facts.state === "withdrawn") throw new Error(`Maintainer request #${facts.number} was withdrawn; ${fileFirst(record, ticket, facts.kind)}`);
+  return { number: facts.number, url: facts.url, title: facts.title, kind: facts.kind };
+}
+
+export const fallbackTaken = (facts) => Boolean(facts?.state === "went-ahead" && facts.wentAhead?.option && facts.wentAhead.at);
+const fallbackOption = (marker) => `${marker.option}${marker.name ? ` · ${marker.name}` : ""}`;
+
+export function recordedAnswer(facts, ticket, { what, kinds = ["decision"], fallback = false }) {
+  if (typeof facts !== "object" || facts === null || !Number.isSafeInteger(facts.number)) throw new Error(`${what} takes the number of an answered maintainer request with --maintainer-request, never typed decision text: the words it carries are read from the request`);
+  if (!kinds.includes(facts.kind)) throw new Error(`#${facts.number} is a maintainer ${facts.kind} request; ${what} needs a ${kinds.join(" or ")} request`);
+  if (!facts.tickets.includes(ticket)) throw new Error(`Maintainer request #${facts.number} does not hold up #${ticket} (it blocks ${facts.tickets.map((n) => `#${n}`).join(", ") || "no ticket"}), so its answer is not a decision about it`);
+  if (fallback && fallbackTaken(facts)) return { request: facts.number, url: facts.url, state: "went-ahead", text: `Maintainer request #${facts.number} has no answer from the maintainer; the run went ahead with its fallback ${fallbackOption(facts.wentAhead)} at ${stamp(facts.wentAhead.at)}. This is not the maintainer's decision: they may still keep or change it, and a change is acted on when it is recorded.` };
+  if (!facts.answered && fallbackTaken(facts)) throw new Error(`Maintainer request #${facts.number} went ahead with its fallback, which is not the maintainer's decision; ${what} needs the maintainer's own answer, so it waits until they keep or change the fallback`);
+  if (!facts.answered) throw new Error(`Maintainer request #${facts.number} has no answer yet: it is ${facts.state}; wait for it, reply to a question with revise, or take its fallback, as ask-maintainer describes`);
+  if (!facts.recorded) throw new Error(`Maintainer request #${facts.number}'s answer is not recorded; run ${ASK_TOOL} record ${facts.number} before acting on it`);
+  return { request: facts.number, url: facts.url, state: facts.state, text: answerText(facts) };
+}
+
+export function takeSnapshot({ repository, issue, tickets: ticketsRepository = repository, scope = null, approver = approverLogin(readRepos()) }, client) {
   const originMain = client.fetchMain();
   const worktrees = client.worktrees();
   const pullsOf = pullsFilter(client, ticketsRepository, repositoriesOf({ repository, ticketsRepository }).split);
   const mergedOnMain = (p) => Boolean(p.state === "MERGED" && p.mergeCommit?.oid && client.onMain(p.mergeCommit.oid));
   const delivered = (n) => pullsOf(n).some(mergedOnMain);
+  const isRequest = maintainerRequest();
+  const wentAhead = wentAheadRequest();
   const parent = client.issue(issue);
-  const tickets = walkSubIssues(issue, client, { tickets: ticketsRepository, pullsOf }).map((node) => {
-    const n = node.number;
-    const prs = pullsOf(n).map((p) => ({ number: p.number, state: p.state, isDraft: p.isDraft, branch: p.headRefName, head: p.headRefOid, base: p.baseRefName, mergeCommit: p.mergeCommit?.oid ?? null, closes: (p.closingIssuesReferences ?? []).map((r) => r.number), ...(p.state === "MERGED" && { onMain: mergedOnMain(p) }), ...(p.state === "OPEN" && { rounds: reviewRounds(client.comments(p.number, n)), checks: client.checks(p.number) }) }));
-    const { effort, priority } = client.fields(n);
+  const issues = new Map();
+  const walked = walkSubIssues(issue, client, { tickets: ticketsRepository, pullsOf, root: parent, issues });
+  const members = scope === null ? null : new Set(walked.filter((t) => t.number === scope || t.deliveredBy?.ticket === scope).map((t) => t.number));
+  const inScope = (n) => members === null || members.has(n);
+  const read = walked.map((t) => t.number).filter(inScope);
+  const blocked = read.filter((n) => !hasNoBlockers(issues.get(n)));
+  const fieldValues = (n) => (Array.isArray(issues.get(n)?.issue_field_values) ? issues.get(n).issue_field_values : null);
+  const details = members === null ? read : [];
+  const openPrs = details.flatMap((n) => pullsOf(n).filter((p) => p.state === "OPEN").map((p) => [p.number, n]));
+  client.prefetch?.({ blockedBy: blocked, fields: details.filter((n) => !fieldValues(n)), comments: openPrs, checks: openPrs.map(([pr]) => pr), reviews: openPrs.map(([pr]) => pr) });
+  const tickets = walked.map((node) => {
+    const n = node.number, full = inScope(n), detailed = members === null;
+    const prs = pullsOf(n).map((p) => ({ number: p.number, state: p.state, isDraft: p.isDraft, branch: p.headRefName, head: p.headRefOid, base: p.baseRefName, mergeCommit: p.mergeCommit?.oid ?? null, closes: (p.closingIssuesReferences ?? []).map((r) => r.number), ...(p.state === "MERGED" && { onMain: mergedOnMain(p) }), ...(p.state === "OPEN" && detailed && { rounds: reviewRounds(client.comments(p.number, n)), checks: client.checks(p.number), approved: approvalOf(client.reviews(p.number), { login: approver, head: p.headRefOid }) !== null }) }));
+    if (node.state === "open" && node.stateReason === "reopened" && full) {
+      const landed = prs.filter((p) => p.onMain && p.closes.includes(n));
+      if (landed.length && client.mergedAt) {
+        const reopens = (client.timeline(n) ?? []).filter((e) => e.event === "reopened").map((e) => Date.parse(e.created_at)).filter(Number.isFinite);
+        const lastReopen = reopens.length ? Math.max(...reopens) : null;
+        for (const p of landed) { const merged = Date.parse(client.mergedAt(p.number) ?? ""); p.reopenedAfter = lastReopen !== null && Number.isFinite(merged) && lastReopen > merged; }
+      }
+    }
+    const { effort, priority } = !detailed ? { effort: null, priority: null } : fieldValues(n) ? fieldOptions(fieldValues(n)) : client.fields(n);
     return {
       ...node, effort, priority,
       delivered: node.state === "closed" && prs.some((p) => p.onMain),
-      blockers: client.blockedBy(n).map((b) => ({ number: b.number, state: b.state, delivered: b.state === "closed" && delivered(b.number) })),
+      blockers: full && !hasNoBlockers(issues.get(n)) ? client.blockedBy(n).map((b) => (isRequest(b) ? { number: b.number, state: b.state, delivered: false, request: true, ...(b.state === "open" && wentAhead(b) && fallbackCommitted(b, client.timeline(b.number)) && { wentAhead: true }) } : { number: b.number, state: b.state, delivered: b.state === "closed" && delivered(b.number) })) : [],
       prs, worktrees: worktrees.filter((w) => branchTicket(w.branch) === n),
     };
   });
@@ -818,13 +1151,13 @@ export function takeSnapshot({ repository, issue, tickets: ticketsRepository = r
     t.delivered = t.state === "closed" && t.deliveredBy.merged;
   }
   for (const t of tickets) for (const b of t.blockers) { const x = byNumber.get(b.number); if (x?.deliveredBy) b.delivered = x.delivered; }
-  return { repository, issue: { number: issue, state: parent.state, title: parent.title, type: parent.type?.name ?? null, criteria: parseCriteria(parent.body), acceptanceSha256: acceptanceHash(parent.body) }, observedAt: new Date().toISOString(), originMain, ...(client.mainRuns && { mainCi: mainState(client) }), tickets };
+  return { repository, issue: { number: issue, state: parent.state, title: parent.title, type: parent.type?.name ?? null, criteria: parseCriteria(parent.body), acceptanceSha256: acceptanceHash(parent.body) }, observedAt: new Date().toISOString(), originMain, ...(scope !== null && { scope: { ticket: scope } }), ...(client.mainRuns && { mainCi: mainState(client) }), tickets };
 }
 
 const scopeLine = (t) => [`#${t.number}`, t.state, ...(t.state === "closed" ? [t.stateReason, t.closedAt].filter(Boolean) : [])].join(" ");
 
 export function readIssueScope({ issue, tickets = null, split = false }, client) {
-  const slices = plannedNodes(walkSubIssues(issue, client, { tickets, split })).map(scopeLine);
+  const slices = plannedNodes(walkSubIssues(issue, client, { tickets, split, root: client.issue(issue) })).map(scopeLine);
   return { slices: slices.sort(), acceptanceSha256: acceptanceHash(client.issue(issue).body) };
 }
 export const snapshotScope = (snapshot) => ({ slices: plannedNodes(snapshot.tickets).map(scopeLine).sort(), acceptanceSha256: snapshot.issue.acceptanceSha256 ?? null });
@@ -843,48 +1176,25 @@ function transcriptOf(owner) {
   return `${handle.kind} ${handle.id}`;
 }
 
-const launcherLogs = (plan, journal, kind) => [...new Set([path.dirname(plan), path.dirname(journal)])].map((dir) => path.join(dir, `${path.basename(plan, path.extname(plan))}.coordinator.${kind}.log`));
-function launchPlans(files) {
-  const plans = [];
-  for (const { file, size } of files) {
-    if (size === 0 || size > 4 * 2 ** 20) continue;
-    let plan;
-    try { plan = readJson(file); } catch { continue; }
-    if (typeof plan?.journal === "string" && plan.steps && typeof plan.steps === "object") plans.push({ file, journal: path.resolve(path.dirname(file), plan.journal) });
-  }
-  return plans;
-}
-export function deadLaunches(jobRoot, prs, census = processCensus) {
-  const dead = [];
-  let list;
-  for (const { ticket, pr } of prs) {
-    const files = reviewJobFiles(path.join(jobRoot, `pr-${pr}`));
-    const sizes = new Map(files.map(({ file, size }) => [file, size]));
-    for (const { file, journal } of launchPlans(files)) {
-      const started = ["out", "err"].some((kind) => launcherLogs(file, journal, kind).some((log) => fs.existsSync(log)));
-      if (!started || (sizes.get(journal) || fs.statSync(journal, { throwIfNoEntry: false })?.size) > 0) continue;
-      if (list === undefined) { try { list = census(); } catch { list = null; } }
-      if (!Array.isArray(list)) return [];
-      if (usersOf(file, list, process.pid).length) continue;
-      const errLogs = launcherLogs(file, journal, "err");
-      const errLog = errLogs.find((log) => fs.existsSync(log)) ?? errLogs[0];
-      let error = "";
-      try { error = fs.readFileSync(errLog, "utf8").trim().split(/\r?\n/).slice(-5).join("\n"); } catch (failure) { if (failure.code !== "ENOENT") throw failure; }
-      dead.push({ ticket, pr, plan: file, journal, errLog, error });
-    }
-  }
-  return dead;
-}
-
 const FENCE = /^\s{0,3}(`{3,}|~{3,})/;
-function fencedLines(lines) {
+const STRICT_FENCE = /^ {0,3}(`{3,}|~{3,})(.*)$/;
+function fencedLines(lines, { strict = false } = {}) {
+  const pattern = strict ? STRICT_FENCE : FENCE;
   let fence = null, comment = false;
-  return lines.map((l) => {
-    if (comment) { if (l.includes("-->")) comment = false; return true; }
-    if (!fence && /^\s{0,3}<!--/.test(l)) { comment = !l.slice(l.indexOf("<!--") + 4).includes("-->"); return true; }
-    const f = FENCE.exec(l);
-    if (f) { if (!fence) fence = f[1]; else if (f[1][0] === fence[0] && f[1].length >= fence.length) fence = null; return true; }
-    return fence !== null;
+  return lines.map((line) => {
+    if (comment) { if (line.includes("-->")) comment = false; return true; }
+    if (!strict && !fence && /^\s{0,3}<!--/.test(line)) {
+      comment = !line.slice(line.indexOf("<!--") + 4).includes("-->");
+      return true;
+    }
+    const marker = pattern.exec(line);
+    if (fence) {
+      if (marker && marker[1][0] === fence[0] && marker[1].length >= fence.length && (!strict || !marker[2].trim())) fence = null;
+      return true;
+    }
+    if (!marker || (strict && marker[1][0] === "`" && marker[2].includes("`"))) return false;
+    fence = marker[1];
+    return true;
   });
 }
 const headingLevels = (lines) => { const fenced = fencedLines(lines); return lines.map((l, i) => (fenced[i] ? 0 : /^(#{1,6})\s/.exec(l)?.[1].length ?? 0)); };
@@ -917,7 +1227,9 @@ const sameCriteria = (a, b) => JSON.stringify(a.map((c) => c.text ?? c.criterion
 export function verificationGaps(record, snapshot, { running = null } = {}) {
   const v = (record.verifications ?? []).at(-1);
   if (v?.verdict !== "complete") return ["the latest verification is not complete"];
+  snapshot = withDeliveries(record, snapshot);
   const gaps = [];
+  if (JSON.stringify(deliveryIdentities(record, snapshot)) !== JSON.stringify(v.deliveries ?? {})) gaps.push("the recorded deliveries changed since the verification");
   if (snapshot.originMain !== v.mainSha) gaps.push(`origin/main is ${snapshot.originMain}, not the verified ${v.mainSha}`);
   if (!Array.isArray(snapshot.issue?.criteria) || !sameCriteria(snapshot.issue.criteria, v.criteria) || snapshot.issue.acceptanceSha256 !== v.acceptanceSha256) gaps.push("the parent issue's acceptance criteria changed");
   const slices = (snapshot.tickets ?? []).filter((t) => !t.container);
@@ -932,25 +1244,98 @@ export function verificationGaps(record, snapshot, { running = null } = {}) {
 export const verificationHolds = (record, snapshot) => verificationGaps(record, snapshot).length === 0;
 
 export function remainingFor(record, complete) {
-  if (complete) return ["Every slice is merged and the parent issue's acceptance criteria were verified on main; close the parent issue with integration.mjs close-issue if it is still open, and give the final report."];
+  if (complete) return ["Every slice is delivered (merged on main, or recorded with the maintainer's confirmation) and the parent issue's acceptance criteria were verified on main; close the parent issue with integration.mjs close-issue if it is still open, and give the final report."];
   return [
     `A writer's review reaches a checkpoint after round 3's verified fixes and after every later round's, and an acceptance of verified final corrections may be decided after any completed round; the coordinator decides each with review-checkpoint.mjs and publishes it on ${repositoriesOf(record).split ? "the slice's ticket, its review thread" : "the PR"}.`,
     coordinatorMerges(record)
-      ? "A ready PR merges only through integration.mjs's merge gate. The head must be the last independently reviewed head or the head covered by a valid published coordinator acceptance, with only clean merges of main and tree-identical commits allowed on top. Every reviewer must exit, every report must be adjudicated, and required CI must pass. Current main's relevant push Test Suite state must not be red. The PR head need only contain current main if branch protection requires it. Main's post-merge push run checks the combination that lands. Dependent tickets become eligible once a blocker's merge commit is on origin/main."
-      : "Ready PRs wait for the maintainer to merge them, since the invocation stops at ready; dependent tickets become eligible only once a blocker's merged deliverable is on origin/main.",
+      ? "A PR ready and approved at its current head merges only through integration.mjs's merge gate; a ready PR without that approval is still under review. The head must be the last independently reviewed head or the head covered by a valid published coordinator acceptance, with only clean merges of main and tree-identical commits allowed on top. Every reviewer must exit, every report must be adjudicated, and required CI must pass. Current main's relevant push Test Suite state must not be red. The PR head need only contain current main if branch protection requires it. Main's post-merge push run checks the combination that lands. Dependent tickets become eligible once a blocker's merge commit is on origin/main."
+      : "PRs ready and approved at their current head wait for the maintainer to merge them, since the invocation stops at finished pull requests; a ready PR without that approval is still under review; dependent tickets become eligible only once a blocker's merged deliverable is on origin/main.",
     "The run record is local to this coordinator's machine; another machine, account or harness continues only from a checkpoint saved on the parent issue's state branch, and work a writer has not pushed or snapshotted stays on its own host.",
-    "Once every slice is merged, the parent issue's own acceptance criteria are verified on main with integration.mjs verify-issue; the parent issue is complete only when that verification passes, never from merged PRs alone. A parent whose body has no \"Acceptance criteria\" section is refused there, with the section to add named, and stays open.",
+    "Once every slice is delivered (merged on main, or recorded with external-delivery), the parent issue's own acceptance criteria are verified on main with integration.mjs verify-issue; the parent issue is complete only when that verification passes, never from merged PRs alone. A parent whose body has no \"Acceptance criteria\" section is refused there, with the section to add named, and stays open.",
     ...(record.operations ?? []).filter((o) => o.kind === "close" && OPEN_OPERATION.has(o.state)).map((o) => `Closing issue #${o.pr} (${o.id}) is ${o.state}: settle it with checkpoint.mjs reconcile-operations from a fresh snapshot before any other attempt.`),
     ...filedActions(record).map((f) => `#${f.number} (${f.action}): ${f.reason}.`),
   ];
 }
 
 const OPEN_OPERATION = new Set(["intent", "uncertain"]);
+export const DECIDERS = ["maintainer", "coordinator"];
+
+export const waitKey = (entry) => (entry.action === "await-maintainer" ? `pr:${entry.pr}` : `reason:${createHash("sha256").update(entry.reason).digest("hex").slice(0, 16)}`);
+const waitKind = (entry) => (entry.action === "await-maintainer" ? "task" : entry.action === "decision-needed" && entry.decides === "maintainer" ? "decision" : null);
+
+function askMaintainer(record, snapshot, tickets) {
+  const byNumber = new Map(snapshot.tickets.map((t) => [t.number, t]));
+  for (const entry of tickets) {
+    const triage = Object.hasOwn(entry, "triageRequest");
+    const triageRequest = entry.triageRequest ?? null;
+    delete entry.triageRequest;
+    const kind = waitKind(entry);
+    if (!kind) continue;
+    const key = waitKey(entry);
+    const asked = triage ? triageRequest : (record.tickets?.[entry.number]?.waits ?? []).filter((w) => w.key === key).at(-1)?.request ?? null;
+    const what = kind === "task" ? `a maintainer task request asking the maintainer to merge PR #${entry.pr}` : "a maintainer decision request asking the question this reason raises";
+    const fileIt = `${fileRequest(record, entry.number, kind)} (${what}), then record it with issue-run.mjs asked --plan <this plan> --ticket ${entry.number} --maintainer-request <its number>, and the plan names it here`;
+    if (!asked) {
+      entry.maintainerRequest = { file: kind, key, ...(kind === "task" && { pr: entry.pr }), ...(triage && { triage: true }) };
+      entry.reason += `; the maintainer has no request for it yet: ${fileIt}`;
+      continue;
+    }
+    const blocker = (byNumber.get(entry.number)?.blockers ?? []).find((b) => b.request && b.number === asked.number);
+    if (!blocker) {
+      entry.maintainerRequest = { file: kind, key, ...(kind === "task" && { pr: entry.pr }), ...(triage && { triage: true }), unlinked: asked.number };
+      entry.reason += `; its maintainer request #${asked.number} no longer blocks it on GitHub, so it holds nothing: ${fileIt}`;
+      continue;
+    }
+    const state = blocker.state === "closed" ? `is closed: read it, then record its answer and act on it; only when read reports it withdrawn, unclear or will not be done, reopen an unclear one with revise or ${fileIt.replace(", and the plan names it here", ", which reads it again before replacing it")}` : blocker.wentAhead ? "went ahead without the maintainer: act on its fallback, and record their answer once they keep or change it" : "is open: the maintainer has not answered";
+    entry.maintainerRequest = { filed: { number: asked.number, state: blocker.state, ...(blocker.wentAhead && { wentAhead: true }) }, ...(!triage && { key }) };
+    entry.reason += `; maintainer request #${asked.number} ${state}`;
+  }
+}
+
+function askedWait(record, number, entry) {
+  const asking = entry.maintainerRequest ?? {};
+  if (asking.file) return { kind: asking.file, key: asking.key, pr: asking.pr };
+  const closed = asking.filed?.state === "closed" ? asking.filed.number : null;
+  if (closed === null) throw new Error(`The plan does not ask for a maintainer request for #${number}${asking.filed ? `: it already waits on #${asking.filed.number}` : ""}`);
+  const tied = (record.tickets?.[number]?.waits ?? []).filter((w) => w.key === asking.key).at(-1);
+  if (!asking.key || tied?.request.number !== closed) throw new Error(`The plan entry's wait for #${number} is not tied to maintainer request #${closed} in the record; plan again`);
+  return { kind: tied.request.kind ?? (entry.action === "await-maintainer" ? "task" : "decision"), key: tied.key, pr: tied.pr, closed };
+}
+
+const ended = (facts) => ENDED.includes(facts?.state) || facts?.holds === false;
+const endedText = "only a request read as withdrawn, unclear or will not be done, or one GitHub no longer blocks the ticket on, is replaced";
+
+function replaceRaised(record, number, outcome, { maintainerRequest, previousRequest }) {
+  const old = outcome.maintainerRequest ?? null;
+  if (old && (previousRequest?.number !== old.number || !ended(previousRequest))) throw new Error(`#${number} was raised with the maintainer in request #${old.number}, which is ${previousRequest?.number === old.number ? previousRequest.state : "unread"}; record its answer and act on it: ${endedText}`);
+  const filed = heldRequest(record, maintainerRequest, number, { what: `Replacing the request #${number} was raised with`, kinds: ["decision"] });
+  record.filed[number].outcome = { ...outcome, maintainerRequest: filed, ...(old && { replaced: [...(outcome.replaced ?? []), old] }) };
+  log(record, "asked", { ticket: number, triage: true, maintainerRequest: filed.number, ...(old && { replaced: old.number }) });
+  return { request: filed.number };
+}
+
+export function asked(record, { plan: planFile, ticket: number, maintainerRequest, previousRequest }) {
+  const outcome = record.filed?.[number]?.outcome;
+  if (outcome?.kind === "maintainer") return replaceRaised(record, number, outcome, { maintainerRequest, previousRequest });
+  if (!planFile) throw new Error(`--plan must name the plan whose entry for #${number} asks for a maintainer request`);
+  const entry = planEntry(readPlan(planFile, record), number, ["decision-needed", "await-maintainer"]);
+  const wait = askedWait(record, number, entry);
+  if (wait.closed !== undefined && (previousRequest?.number !== wait.closed || !ended(previousRequest))) throw new Error(`#${number} waits on maintainer request #${wait.closed}, which is ${previousRequest?.number === wait.closed ? previousRequest.state : "closed"}; record its answer and act on it: ${endedText}`);
+  const filed = heldRequest(record, maintainerRequest, number, { what: `Recording the request #${number}'s ${entry.action} entry waits on`, kinds: [wait.kind] });
+  const ticket = ticketOf(record, number);
+  (ticket.waits ??= []).push({ key: wait.key, action: entry.action, ...(wait.pr && { pr: wait.pr }), request: filed, time: new Date().toISOString() });
+  log(record, "asked", { ticket: number, key: wait.key, maintainerRequest: filed.number, ...(wait.closed !== undefined && { replaced: wait.closed }) });
+  return { request: filed.number };
+}
+
+export const finishedPull = (pr) => pr?.state === "OPEN" && pr.isDraft === false && pr.approved === true;
+const reviewState = (pr) => (pr.isDraft ? "draft" : "ready and unapproved");
 function readyAction(record, pr, why = "") {
   const op = (record.operations ?? []).find((o) => o.pr === pr.number && o.kind !== "close" && OPEN_OPERATION.has(o.state));
   if (op) return ["reconcile-pending", `${op.kind} ${op.id} of PR #${pr.number} at ${op.expectHead} is ${op.state}; settle it with checkpoint.mjs reconcile-operations from a fresh snapshot before any retry`];
-  if (coordinatorMerges(record)) return ["merge-gate", `PR #${pr.number} is ready at ${pr.head}${why}; run integration.mjs gate, and merge only when it admits that head`];
-  return ["await-maintainer", `PR #${pr.number} is ready at ${pr.head}${why}; the invocation stops at ready, so the maintainer merges it`];
+  if (!finishedPull(pr)) return null;
+  if (coordinatorMerges(record)) return ["merge-gate", `PR #${pr.number} is ready and approved at ${pr.head}${why}; run integration.mjs gate, and merge only when it admits that head`];
+  return ["await-maintainer", `PR #${pr.number} is ready and approved at ${pr.head}${why}; the invocation stops at finished pull requests, so the maintainer merges it`];
 }
 
 const latestWriterStart = (owner) => Date.parse(owner.resumes?.at(-1)?.time ?? owner.since);
@@ -976,40 +1361,48 @@ export const writerKnownEnded = (own) => !own.owner && !own.pending && Boolean(o
 
 const RANKED_ACTIONS = new Set(["dispatch", "adopt-pr", "adopt-worktree"]);
 
-export function planDispatch({ record, snapshot, observations = {}, preflights = [], freeBytes, defaults, host = os.hostname(), identify = processIdentity, now = Date.now(), reviewJobs = `${record.checkout}.review-jobs`, census = processCensus, env = process.env, machine }) {
+export function planDispatch({ record, snapshot, observations = {}, preflights = [], freeBytes, defaults, host = os.hostname(), identify = processIdentity, now = Date.now(), env = process.env, machine }) {
   if (snapshot.repository !== record.repository || snapshot.issue.number !== record.issue) throw new Error("The snapshot is of another repository or parent issue");
-  const model = record.writer.model;
-  const routes = routeOptions(model, defaults);
+  snapshot = withDeliveries(record, snapshot);
+  const routes = routeOptions(record.writer.model, defaults);
   const tickets = [], eligible = [], existingWork = [];
-  const sweep = { read: [], notRead: [], deadLaunches: [] }, reviewed = [];
+  const sweep = { read: [], notRead: [] };
   const interval = (record.checkIn?.interval ?? CHECK_IN_MINUTES) * 60000;
   const heldPlaces = new Set();
   const holdPlace = (number, own) => heldPlaces.add(writerPlace(record, number, own));
-  const add = (ticket, action, reason, extra = {}) => { const entry = { number: ticket.number, title: ticket.title, effort: writerEffortOf(ticket.effort), action, reason, ...extra }; tickets.push(entry); return entry; };
+  const add = (ticket, action, reason, { decides, ...extra } = {}) => {
+    if (action === "decision-needed" && !DECIDERS.includes(decides)) throw new Error(`#${ticket.number}'s decision-needed entry names no decider`);
+    const assigned = record.ticketWriters?.[ticket.number];
+    const entry = { number: ticket.number, title: ticket.title, effort: assigned?.effort ?? writerEffortOf(ticket.effort), ...(assigned && { model: assigned.model }), action, reason, ...(action === "decision-needed" && { decides }), ...extra };
+    tickets.push(entry);
+    return entry;
+  };
   const chooseRoute = (t) => {
-    const effort = writerEffortOf(t.effort);
+    const { model, effort } = ticketWriterOf(record, t.number, t.effort);
     const verdictOf = (route) => preflights.filter((p) => p.route === route && p.model === model).flatMap((p) => p.verdicts).find((v) => v.ticket === t.number && v.effort === effort);
     const reasons = [];
-    for (const r of routes) {
+    for (const r of routeOptions(model, defaults)) {
       const v = verdictOf(r.route);
       if (!v) { reasons.push(`${r.route}: no preflight result for ${model} at ${effort}`); continue; }
       if (v.verdict !== "available" && v.verdict !== "confirmed") { reasons.push(`${r.route}: ${v.reason}`); continue; }
-      return { effort, chosen: { ...r, launch: v.launch }, reasons };
+      return { model, effort, chosen: { ...r, launch: v.launch }, reasons };
     }
     for (const route of new Set(preflights.map((p) => p.route))) if (retiredReason(route, defaults)) reasons.push(retiredReason(route, defaults));
-    return { effort, chosen: null, reasons };
+    return { model, effort, chosen: null, reasons };
   };
-  const startWith = (choice) => ({ route: choice.chosen.route, model, effort: choice.effort, ...(choice.chosen.launch && { launch: choice.chosen.launch }) });
+  const startWith = (choice) => ({ route: choice.chosen.route, model: choice.model, effort: choice.effort, ...(choice.chosen.launch && { launch: choice.chosen.launch }) });
   const unlaunchable = modeBlock(record);
   const pendingNext = (p) => {
     if (p.host && p.host !== host) return `${p.operation} ${p.launchId} on ${p.route} was claimed on ${p.host} and has no recorded outcome; settle it on that host (reconcile there, or withdraw --observed-on ${p.host} with what was observed there) before any retry`;
     const retired = retiredReason(p.route, defaults);
-    return `launch ${p.launchId} on ${p.route} has no confirmed outcome; ${p.route === "claude-cli" ? "run reconcile" : `find the started writer and record it with launched, or withdraw with evidence that none started${retired ? `, and never retry it there, since ${retired}` : ""}`} before any retry`;
+    return `launch ${p.launchId} on ${p.route} has no confirmed outcome; ${DETACHED_ROUTES.has(p.route) ? "run reconcile" : `find the started writer and record it with launched, or withdraw with evidence that none started${retired ? `, and never retry it there, since ${retired}` : ""}`} before any retry`;
   };
   const historic = new Set(snapshot.tickets.filter((t) => closedBeforeRun(record, t)).map((t) => t.number));
-  const met = (b) => b.delivered || historic.has(b.number);
+  const containers = finishedContainers(record, snapshot);
+  const met = (b) => b.delivered || requestMet(b) || historic.has(b.number) || containers.closed.has(b.number);
   const undelivered = (t) => t.blockers.filter((b) => !met(b));
-  const waitingFor = (blockers) => `waiting for ${blockers.map((b) => `#${b.number} (${b.state === "closed" ? "closed, but no merged deliverable is on origin/main" : "open"})`).join(", ")}`;
+  const blockerState = (b) => (b.request ? "an open maintainer request" : b.state === "closed" ? "closed, but no merged deliverable is on origin/main" : "open");
+  const waitingFor = (blockers) => `waiting for ${blockers.map((b) => `#${b.number} (${blockerState(b)})`).join(", ")}`;
   const parentOf = new Map(snapshot.tickets.map((t) => [t.number, t.parent]));
   const heldContainers = new Set();
   const heldAncestor = (t) => { for (let p = t.parent; p !== undefined && p !== snapshot.issue.number; p = parentOf.get(p)) if (heldContainers.has(p)) return p; return null; };
@@ -1037,39 +1430,39 @@ export function planDispatch({ record, snapshot, observations = {}, preflights =
   const blockedDelivery = (n) => blockedDeliverers.get(n) ?? null;
   const triageHold = (t) => {
     const triaged = record.filed?.[t.number]?.outcome;
-    if (triaged?.kind === "maintainer") return { action: "decision-needed", reason: `filed during the run and raised with the maintainer: "${triaged.question}"; no writer starts on it until their answer is recorded with triage or interim` };
+    if (triaged?.kind === "maintainer") return { action: "decision-needed", decides: "maintainer", triageRequest: triaged.maintainerRequest ?? null, reason: `filed during the run and raised with the maintainer: "${triaged.question}"; no writer starts on it until their answer is recorded with triage or interim` };
     if (triaged?.kind !== "completes") return null;
     const fixOf = snapshot.tickets.find((x) => x.number === triaged.slice);
-    if (!fixOf) return { action: "decision-needed", reason: `it completes #${triaged.slice}'s fix (${triaged.reason}), but #${triaged.slice} is not in the parent's tree, so whether its PR made the proper fix is unknown; re-triage the ticket or restore #${triaged.slice}` };
+    if (!fixOf) return { action: "decision-needed", decides: "coordinator", reason: `it completes #${triaged.slice}'s fix (${triaged.reason}), but #${triaged.slice} is not in the parent's tree, so whether its PR made the proper fix is unknown; re-triage the ticket or restore #${triaged.slice}` };
     if (met(fixOf)) return null;
     return { action: "wait-dependency", waitingFor: [fixOf.number], reason: `it completes #${fixOf.number}'s fix (${triaged.reason}); ${triaged.interim ? `the maintainer accepted #${fixOf.number}'s narrow fix as an interim, so this ticket removes it once #${fixOf.number}'s PR has merged` : `#${fixOf.number}'s writer makes the proper fix in its PR with a closing reference to #${t.number}, which delivers it`}` };
   };
-  const blockedText = (list) => list.map((x) => `#${x.ticket}, which its PR delivers, waits for #${x.blocker.number} (${x.blocker.state === "closed" ? "closed, but no merged deliverable is on origin/main" : "open"})`).join("; ");
+  const blockedText = (list) => list.map((x) => `#${x.ticket}, which its PR delivers, waits for #${x.blocker.number} (${blockerState(x.blocker)})`).join("; ");
   const statuses = new Map();
   const statusOf = (n, owner) => { if (!statuses.has(n)) statuses.set(n, ownerStatus(owner, observations, { host, identify })); return statuses.get(n); };
   for (const t of snapshot.tickets) {
     const own = record.tickets[t.number] ?? {};
     const open = t.prs.filter((p) => p.state === "OPEN");
-    if (t.deliveryConflict) {
+    if (t.deliveryConflict && !t.recordedDelivery) {
       const reserves = Boolean(own.owner || own.pending || (t.worktrees.length && !writerKnownEnded(own)));
       if (reserves) holdPlace(t.number, own);
-      add(t, "decision-needed", `${t.deliveryConflict.map((n) => `#${n}`).join(" and ")} both claim it (by an open or merged PR or a body closing reference), so which slice delivers it is the maintainer's decision; it is not dispatched meanwhile${reserves ? ", and its writer, pending start or worktree keeps a place until it is settled" : ""}`, { deliveryConflict: t.deliveryConflict, ...(reserves && { reserves: true }) });
+      add(t, "decision-needed", `${t.deliveryConflict.map((n) => `#${n}`).join(" and ")} both claim it (by an open or merged PR or a body closing reference), so which slice delivers it is the maintainer's decision; it is not dispatched meanwhile${reserves ? ", and its writer, pending start or worktree keeps a place until it is settled" : ""}`, { decides: "maintainer", deliveryConflict: t.deliveryConflict, ...(reserves && { reserves: true }) });
       continue;
     }
-    if (t.claimInvalid) {
+    if (t.claimInvalid && !t.recordedDelivery) {
       const c = t.claimInvalid, reserves = Boolean(own.owner || own.pending || (t.worktrees.length && !writerKnownEnded(own)));
       if (reserves) holdPlace(t.number, own);
-      add(t, "decision-needed", `#${c.ticket}'s ${c.via === "pr" ? "PR" : "body"} claims it, but #${c.ticket} cannot deliver it (${c.reason}); remove the closing reference or move the work to a slice that delivers it, since it is not dispatched meanwhile${reserves ? ", and its writer, pending start or worktree keeps a place until it is settled" : ""}`, { claimInvalid: c, ...(reserves && { reserves: true }) });
+      add(t, "decision-needed", `#${c.ticket}'s ${c.via === "pr" ? "PR" : "body"} claims it, but #${c.ticket} cannot deliver it (${c.reason}); remove the closing reference or move the work to a slice that delivers it, since it is not dispatched meanwhile${reserves ? ", and its writer, pending start or worktree keeps a place until it is settled" : ""}`, { decides: "maintainer", claimInvalid: c, ...(reserves && { reserves: true }) });
       continue;
     }
     if (t.deliveredBy) {
       const d = t.deliveredBy, by = `#${d.ticket}'s PR${d.pr ? ` #${d.pr}` : ""}`;
       const how = { "sub-issue": `a Bug under slice #${d.ticket}`, body: `#${d.ticket}'s body claims it with a closing keyword`, pr: "that PR closes it" }[d.via];
-      if (own.owner || own.pending) { holdPlace(t.number, own); add(t, "decision-needed", `the record holds a writer or pending start for it, but ${by} delivers it (${how}); settle that writer, since the ticket is never dispatched, and #${d.ticket} waits until it is settled`, { deliveredBy: d }); continue; }
+      if (own.owner || own.pending) { holdPlace(t.number, own); add(t, "decision-needed", `the record holds a writer or pending start for it, but ${by} delivers it (${how}); settle that writer, since the ticket is never dispatched, and #${d.ticket} waits until it is settled`, { decides: "coordinator", deliveredBy: d }); continue; }
       if (t.worktrees.length && !writerKnownEnded(own)) { holdPlace(t.number, own); add(t, "adopt-worktree", `worktree ${t.worktrees.map((w) => w.path).join(", ")} holds work on it although ${by} delivers it (${how}); find that writer and record it with adopt, then release it once it ends, and #${d.ticket} waits until it is settled`, { worktrees: t.worktrees, reserves: true, deliveredBy: d }); continue; }
       if (t.state === "closed" && !t.delivered && closedBeforeRun(record, t)) { add(t, "done", HISTORY, { history: true }); continue; }
-      if (t.state === "closed") { add(t, t.delivered ? "done" : "decision-needed", t.delivered ? `delivered by ${by}, merged on origin/main` : `closed without a merged deliverable on origin/main, although ${by} delivers it; confirm whether the ticket is complete`, { deliveredBy: d }); continue; }
-      if (d.merged) { add(t, "decision-needed", `${by} is merged on origin/main, but GitHub left it open, so that PR's body may lack its closing reference; close it by hand once the merge delivers it, or confirm what remains`, { deliveredBy: d }); continue; }
+      if (t.state === "closed") { add(t, t.delivered ? "done" : "decision-needed", t.recordedDelivery ? deliveryText(t.recordedDelivery) : t.delivered ? `delivered by ${by}, merged on origin/main` : `closed without a merged deliverable on origin/main, although ${by} delivers it; confirm whether the ticket is complete`, { decides: "maintainer", deliveredBy: d }); continue; }
+      if (d.merged) { add(t, "decision-needed", `${by} is merged on origin/main, but GitHub left it open, so that PR's body may lack its closing reference; close it by hand once the merge delivers it, or confirm what remains`, { decides: "coordinator", deliveredBy: d }); continue; }
       add(t, "delivered-by", `${by} delivers it (${how}): it is never dispatched and holds no writer place, and it is done once that PR's merge commit is on origin/main and GitHub has closed it`, { deliveredBy: d });
       continue;
     }
@@ -1079,7 +1472,7 @@ export function planDispatch({ record, snapshot, observations = {}, preflights =
       const holds = Boolean(own.owner || own.pending || existing);
       if (holds) { heldContainers.add(t.number); holdPlace(t.number, own); }
       const work = existing ? `; existing work on it (${[...open.map((p) => `PR #${p.number}`), ...t.worktrees.map((w) => w.path)].join(", ")}) may still have a writer, so find it and record it with adopt, and its sub-issues wait until it is settled` : holds ? "; its recorded writer or pending start keeps a place and holds its sub-issues until settled" : "";
-      add(t, "decision-needed", `${c.tickets ? `${c.tickets.map((n) => `#${n}`).join(" and ")} both claim it` : `#${c.ticket}'s ${c.via === "pr" ? "PR" : "body"} claims it`}, but it has sub-issues of its own, which are planned individually; remove the closing reference, or settle which slice carries that work${work}`, { claimedContainer: c, ...(holds && { reserves: true }), ...(existing && { worktrees: t.worktrees, ...(open.length && { pr: open[0].number }) }) });
+      add(t, "decision-needed", `${c.tickets ? `${c.tickets.map((n) => `#${n}`).join(" and ")} both claim it` : `#${c.ticket}'s ${c.via === "pr" ? "PR" : "body"} claims it`}, but it has sub-issues of its own, which are planned individually; remove the closing reference, or settle which slice carries that work${work}`, { decides: "maintainer", claimedContainer: c, ...(holds && { reserves: true }), ...(existing && { worktrees: t.worktrees, ...(open.length && { pr: open[0].number }) }) });
       continue;
     }
     if (t.container) {
@@ -1087,14 +1480,17 @@ export function planDispatch({ record, snapshot, observations = {}, preflights =
         heldContainers.add(t.number);
         holdPlace(t.number, own);
         const held = own.owner ? `writer ${own.owner.handle.id ?? own.owner.handle.pid} (${statusOf(t.number, own.owner).status})` : `pending ${own.pending.operation} ${own.pending.launchId}`;
-        add(t, "decision-needed", `the ticket gained sub-issues while ${held} holds it; settle that writer before its sub-issues are dispatched`);
+        add(t, "decision-needed", `the ticket gained sub-issues while ${held} holds it; settle that writer before its sub-issues are dispatched`, { decides: "coordinator" });
       } else if (open.length || t.worktrees.length) {
         const reserves = !writerKnownEnded(own);
         if (reserves) { holdPlace(t.number, own); heldContainers.add(t.number); }
         const action = open.length ? "adopt-pr" : "adopt-worktree";
         add(t, action, `the ticket gained sub-issues while existing work on it (${[...open.map((p) => `PR #${p.number}`), ...t.worktrees.map((w) => w.path)].join(", ")}) may still have a writer; find that writer and record it with adopt, then settle it before its sub-issues are dispatched`, { ...(open.length && { pr: open[0].number, rounds: open[0].rounds, branch: open[0].branch }), worktrees: t.worktrees, container: true, continueBlocked: "the ticket is now a container; its sub-issues are planned individually" });
-      } else if (t.truncated) add(t, "decision-needed", "its sub-issues nest deeper than GitHub's limit, so the snapshot could not read them");
-      else add(t, "container", "its own sub-issues are planned individually");
+      } else if (t.truncated) add(t, "decision-needed", "its sub-issues nest deeper than GitHub's limit, so the snapshot could not read them", { decides: "maintainer" });
+      else if (containers.ready.has(t.number)) {
+        const unmet = record.containers?.[t.number];
+        add(t, "close-container", unmet ? `every sub-issue is delivered, but it stays open: the check on main ${unmet.mainSha} found ${unmet.unmet.map((c) => `"${c.criterion}" unmet (${c.gap})`).join("; ")}; check its criteria on main again once that is true` : "every sub-issue is delivered; check its acceptance criteria on main and close it with integration.mjs close-container", unmet ? { unmet: unmet.unmet, checkedOn: unmet.mainSha } : {});
+      } else add(t, "container", containers.closed.has(t.number) ? "closed with every sub-issue delivered" : "its own sub-issues are planned individually");
       continue;
     }
     if (t.state === "closed" && !t.delivered && closedBeforeRun(record, t)) { add(t, "done", HISTORY, { history: true }); continue; }
@@ -1103,15 +1499,15 @@ export function planDispatch({ record, snapshot, observations = {}, preflights =
       if (own.pending) { add(t, "reconcile-pending", `closed, but ${pendingNext(own.pending)}`, { pending: own.pending }); continue; }
       const lingering = !own.owner && !own.pending && t.worktrees.length > 0 && !writerKnownEnded(own);
       if (lingering) holdPlace(t.number, own);
-      const base = t.delivered ? "closed with its merged deliverable on origin/main" : `closed${t.stateReason === "not_planned" ? " as not planned" : ""} without a merged deliverable on origin/main; confirm whether the ticket is complete`;
-      if (own.owner?.resuming) { add(t, "reconcile-pending", `${base}; resume ${own.owner.resuming.id} of its writer has no recorded outcome; run reconcile before anything else, since the resumed writer may still run`, { owner: { route: own.owner.route, handle: own.owner.handle, status: statusOf(t.number, own.owner).status } }); continue; }
-      if (own.owner && statusOf(t.number, own.owner).status === "exited") { add(t, "release", `${base}; its writer ended (${statusOf(t.number, own.owner).reason}): read its transcript, then record release with that evidence`, { owner: { route: own.owner.route, handle: own.owner.handle, status: "exited" }, transcript: { from: transcriptOf(own.owner) } }); continue; }
+      const base = t.recordedDelivery ? `closed, ${deliveryText(t.recordedDelivery)}` : t.delivered ? "closed with its merged deliverable on origin/main" : `closed${t.stateReason === "not_planned" ? " as not planned" : ""} without a merged deliverable on origin/main; confirm whether the ticket is complete`;
+      if (own.owner?.resuming) { add(t, "reconcile-pending", `${base}; resume ${own.owner.resuming.id} of its writer has no recorded outcome; run reconcile before anything else, since the resumed writer may still run`, { owner: { route: own.owner.route, launchId: own.owner.launchId ?? null, sessionId: sessionOf(own.owner), handle: own.owner.handle, status: statusOf(t.number, own.owner).status } }); continue; }
+      if (own.owner && statusOf(t.number, own.owner).status === "exited") { add(t, "release", `${base}; its writer ended (${statusOf(t.number, own.owner).reason}): read its transcript, then record release with that evidence`, { owner: { route: own.owner.route, launchId: own.owner.launchId ?? null, sessionId: sessionOf(own.owner), handle: own.owner.handle, status: "exited" }, transcript: { from: transcriptOf(own.owner) } }); continue; }
       const report = own.owner && idleReleaseReport(own, statusOf(t.number, own.owner), observations);
       if (report && t.delivered && t.prs.some((p) => p.onMain && writerPull(own.owner, report, p.number, p.branch))) {
-        add(t, "release", `${base}; its session ended its turn and its final report names merged PR #${report.pr}: record release with the transcript evidence`, { owner: { route: own.owner.route, handle: own.owner.handle, status: "waiting" }, transcript: { from: transcriptOf(own.owner) } });
+        add(t, "release", `${base}; its session ended its turn and its final report names merged PR #${report.pr}: record release with the transcript evidence`, { owner: { route: own.owner.route, launchId: own.owner.launchId ?? null, sessionId: sessionOf(own.owner), handle: own.owner.handle, status: "waiting" }, transcript: { from: transcriptOf(own.owner) } });
         continue;
       }
-      add(t, t.delivered ? "done" : "decision-needed", lingering ? `${base}; its worktree ${t.worktrees.map((w) => w.path).join(", ")} remains and its writer is not settled in the record, so it keeps a place: find that writer and record it with adopt, then release it once it ends, or remove the merged worktree through clean-worktrees, which refuses a tree a process still uses` : base, lingering ? { worktrees: t.worktrees, reserves: true } : {});
+      add(t, t.delivered ? "done" : "decision-needed", lingering ? `${base}; its worktree ${t.worktrees.map((w) => w.path).join(", ")} remains and its writer is not settled in the record, so it keeps a place: find that writer and record it with adopt, then release it once it ends, or remove the merged worktree through clean-worktrees, which refuses a tree a process still uses` : base, { ...(!t.delivered && { decides: "maintainer" }), ...(lingering && { worktrees: t.worktrees, reserves: true }) });
       continue;
     }
     if (own.pending) {
@@ -1124,12 +1520,12 @@ export function planDispatch({ record, snapshot, observations = {}, preflights =
     if (own.owner) {
       const s = statusOf(t.number, own.owner);
       const transcript = ["waiting", "exited"].includes(s.status) ? { from: transcriptOf(own.owner) } : null;
-      const extra = { owner: { route: own.owner.route, handle: own.owner.handle, status: s.status }, ...(transcript && { transcript }), ...(open.length === 1 && { pr: open[0].number, rounds: open[0].rounds }) };
+      const extra = { owner: { route: own.owner.route, launchId: own.owner.launchId ?? null, sessionId: sessionOf(own.owner), handle: own.owner.handle, status: s.status }, ...(transcript && { transcript }), ...(open.length === 1 && { pr: open[0].number, rounds: open[0].rounds }) };
       if (own.owner.mismatch) { holdPlace(t.number, own); add(t, "stop-writer", `the writer does not run the requested route: ${own.owner.mismatch}; stop it and keep its evidence, never substitute`, extra); continue; }
       const opening = openPending(own.owner) ?? (own.owner.resuming && `resume ${own.owner.resuming.id} of session ${own.owner.sessionId} has no recorded outcome (${own.owner.resuming.reason ?? "it may have started"}); run reconcile, which looks for a process naming ${own.owner.resuming.launchDir}, and never resume again before it`);
       if (opening) { holdPlace(t.number, own); add(t, "reconcile-pending", opening, extra); continue; }
       const asked = openRequests(own);
-      const resumable = s.status === "exited" && own.owner.route === "claude-cli" && own.owner.handle.kind === "process";
+      const resumable = s.status === "exited" && DETACHED_ROUTES.has(own.owner.route) && own.owner.handle.kind === "process";
       if (asked.length && (s.status !== "exited" || resumable)) { holdPlace(t.number, own); add(t, "answer-request", `${asked.map((r) => requestNext(r, ["waiting", "exited"].includes(s.status))).join("; ")}${resumable ? `; its turn has ended, so deliver the answer by resuming its session: record answer, write the message it prints to a file, run resume with that file as the prompt, then record answered` : ""}`, { ...extra, requests: asked }); continue; }
       if (own.owner.coordinator && own.owner.coordinator !== record.coordinator.session && s.status !== "exited") {
         holdPlace(t.number, own);
@@ -1147,7 +1543,8 @@ export function planDispatch({ record, snapshot, observations = {}, preflights =
           continue;
         }
       }
-      if (s.status === "exited" && open.length === 1 && !open[0].isDraft) { const [action, reason] = readyAction(record, open[0], `; ${s.reason}`); add(t, action, reason, extra); continue; }
+      const ready = s.status === "exited" && open.length === 1 ? readyAction(record, open[0], `; ${s.reason}`) : null;
+      if (ready) { add(t, ready[0], ready[1], extra); continue; }
       if (resumable && !reportedSince(own)) { holdPlace(t.number, own); add(t, "collect-report", `${s.reason}; its turn ended with no final report recorded since its last start: read its transcript at ${transcriptOf(own.owner)}, then record its report with result and release it, record its request and answer it by resume, or, when it stopped with work left (a wait on a background task), resume it with a prompt to continue`, extra); continue; }
       holdPlace(t.number, own);
       const action = { live: "observe", waiting: "collect-report", unknown: "blocked-owner-unknown", exited: "release" }[s.status];
@@ -1155,26 +1552,30 @@ export function planDispatch({ record, snapshot, observations = {}, preflights =
       add(t, action, s.reason + advice, extra);
       continue;
     }
-    if (open.length > 1) { holdPlace(t.number, own); add(t, "decision-needed", `open PRs ${open.map((p) => `#${p.number}`).join(", ")} all belong to this ticket`); continue; }
+    if (open.length > 1) { holdPlace(t.number, own); add(t, "decision-needed", `open PRs ${open.map((p) => `#${p.number}`).join(", ")} all belong to this ticket`, { decides: "maintainer" }); continue; }
     if (open.length === 1) {
       const pr = open[0];
-      if (!pr.isDraft) {
+      const ready = readyAction(record, pr, ` after ${pr.rounds} review rounds`);
+      if (ready) {
         const reserves = !writerKnownEnded(own);
         if (reserves) holdPlace(t.number, own);
-        const [action, reason] = readyAction(record, pr, ` after ${pr.rounds} review rounds`);
+        const [action, reason] = ready;
         add(t, action, `${reason}${reserves ? "; its writer is not settled in the record and may still be running, so find it and record it with adopt, then release it once it ends" : ""}`, { pr: pr.number, rounds: pr.rounds, branch: pr.branch, worktrees: t.worktrees, ...(reserves && { reserves: true }) });
         continue;
       }
       const reserves = !writerKnownEnded(own);
       if (reserves) holdPlace(t.number, own);
-      existingWork.push({ t, reserves, entry: add(t, "adopt-pr", `draft PR #${pr.number} at ${pr.head} has started ${pr.rounds} review rounds; find its writer and record it with adopt, or, once that writer is known to have ended, claim --operation continue so a new writer continues the PR from round ${pr.rounds}`, { pr: pr.number, rounds: pr.rounds, branch: pr.branch, worktrees: t.worktrees }) });
+      existingWork.push({ t, reserves, entry: add(t, "adopt-pr", `${reviewState(pr)} PR #${pr.number} at ${pr.head} is under review and has started ${pr.rounds} review rounds; find its writer and record it with adopt, or, once that writer is known to have ended, claim --operation continue so a new writer continues the PR from round ${pr.rounds}`, { pr: pr.number, rounds: pr.rounds, branch: pr.branch, worktrees: t.worktrees }) });
       continue;
     }
-    if (t.worktrees.length) { const reserves = !writerKnownEnded(own); if (reserves) holdPlace(t.number, own); existingWork.push({ t, reserves, entry: add(t, "adopt-worktree", `worktree ${t.worktrees.map((w) => w.path).join(", ")} already holds this ticket's work; find its writer and record it with adopt, or, once that writer is known to have ended, claim --operation continue`, { worktrees: t.worktrees }) }); continue; }
+    const landedAll = t.prs.filter((p) => p.state === "MERGED" && p.onMain && (p.closes ?? []).includes(t.number) && !p.reopenedAfter), landed = landedAll[0];
+    const followUps = t.worktrees.filter((x) => !landedAll.some((p) => p.branch === x.branch));
+    if (landed && !followUps.length) { if (t.worktrees.length && !writerKnownEnded(own)) holdPlace(t.number, own); add(t, "decision-needed", `its PR #${landed.number} is merged with ${landed.mergeCommit} on origin/main and closes it, but GitHub has not closed it; close it by hand with that merge as evidence, never dispatch or continue it${t.worktrees.length ? `, and remove its merged worktree ${t.worktrees.map((w) => w.path).join(", ")} through clean-worktrees once its writer has ended` : ""}`, { decides: "coordinator", pr: landed.number, mergeCommit: landed.mergeCommit, ...(t.worktrees.length && { worktrees: t.worktrees }) }); continue; }
+    if (followUps.length) { const reserves = !writerKnownEnded(own); if (reserves) holdPlace(t.number, own); existingWork.push({ t, reserves, entry: add(t, "adopt-worktree", `worktree ${followUps.map((w) => w.path).join(", ")} already holds this ticket's work; find its writer and record it with adopt, or, once that writer is known to have ended, claim --operation continue`, { worktrees: followUps }) }); continue; }
     if (!t.effort) { add(t, "assign-effort", "the ticket has no Effort value: estimate one, publish and read it back through the issue-fields procedure, then snapshot and plan again"); continue; }
-    if (!writerEffortOf(t.effort)) { add(t, "decision-needed", `Effort ${t.effort} has no writer effort`); continue; }
+    if (!writerEffortOf(t.effort)) { add(t, "decision-needed", `Effort ${t.effort} has no writer effort`, { decides: "maintainer" }); continue; }
     const hold = triageHold(t);
-    if (hold) { add(t, hold.action, hold.reason, hold.waitingFor ? { waitingFor: hold.waitingFor } : {}); continue; }
+    if (hold) { add(t, hold.action, hold.reason, { ...(hold.decides && { decides: hold.decides }), ...(hold.triageRequest !== undefined && { triageRequest: hold.triageRequest }), ...(hold.waitingFor && { waitingFor: hold.waitingFor }) }); continue; }
     const waiting = undelivered(t);
     if (waiting.length) { add(t, "wait-dependency", waitingFor(waiting), { waitingFor: waiting.map((b) => b.number) }); continue; }
     const held = heldAncestor(t);
@@ -1189,8 +1590,9 @@ export function planDispatch({ record, snapshot, observations = {}, preflights =
   for (const [n, own] of Object.entries(record.tickets)) {
     if (listed.has(Number(n)) || (!own.owner && !own.pending)) continue;
     holdPlace(Number(n), own);
-    tickets.push({ number: Number(n), action: "decision-needed", reason: "the record holds a writer or pending start for a ticket that is no longer one of the parent issue's sub-issues; settle it before reusing its capacity" });
+    tickets.push({ number: Number(n), action: "decision-needed", decides: "coordinator", reason: "the record holds a writer or pending start for a ticket that is no longer one of the parent issue's sub-issues; settle it before reusing its capacity" });
   }
+  askMaintainer(record, snapshot, tickets);
   const free = freeBytes ?? Infinity;
   const room = Math.min(record.concurrency.limit, Math.floor(free / WRITER_DISK));
   const active = heldPlaces.size;
@@ -1218,11 +1620,11 @@ export function planDispatch({ record, snapshot, observations = {}, preflights =
     : room <= active ? `${active} distinct writer places are held against a limit of ${record.concurrency.limit}`
     : shared.reason;
   for (const t of eligible) {
-    const choice = chooseRoute(t), { effort, chosen, reasons } = choice;
+    const choice = chooseRoute(t), { model, effort, chosen, reasons } = choice;
     if (!chosen) { add(t, "blocked-route", `no supported route runs ${model} at ${effort}: ${reasons.join("; ")}`); continue; }
     if (unlaunchable) { add(t, "blocked-route", unlaunchable); continue; }
     if (full) { add(t, "wait-capacity", full); continue; }
-    add(t, "dispatch", `every blocker's deliverable is on origin/main`, startWith(choice));
+    add(t, "dispatch", `every blocker is delivered, merged on origin/main or recorded with external-delivery`, startWith(choice));
   }
   if (record.handoff) {
     const why = `a planned handoff stopped new dispatch at ${record.handoff.since}`;
@@ -1237,8 +1639,6 @@ export function planDispatch({ record, snapshot, observations = {}, preflights =
     if (["waiting", "exited"].includes(s.status)) sweep.read.push({ ticket: Number(n), from: transcriptOf(own.owner) });
     else sweep.notRead.push({ ticket: Number(n), reason: s.status === "live" ? "running; a running writer cannot be waiting on the coordinator" : s.reason });
   }
-  for (const t of snapshot.tickets) reviewed.push(...t.prs.filter((p) => p.state === "OPEN").map((p) => ({ ticket: t.number, pr: p.number })));
-  sweep.deadLaunches = deadLaunches(reviewJobs, reviewed, census);
   const waiters = new Map();
   for (const t of snapshot.tickets) {
     if (t.state !== "open") continue;
@@ -1265,7 +1665,7 @@ export function planDispatch({ record, snapshot, observations = {}, preflights =
   return {
     ...(main && { main }),
     repository: record.repository, issue: record.issue, parent: { type: snapshot.issue.type ?? null, title: snapshot.issue.title ?? null }, runId: record.runId, revision: record.revision, coordinator: record.coordinator.session,
-    writer: record.writer, concurrency: { limit: record.concurrency.limit, basis: record.concurrency.basis, active, capacityNow, ...(load && { machine: load }) },
+    writer: record.writer, ...(record.ticketWriters && { ticketWriters: record.ticketWriters }), concurrency: { limit: record.concurrency.limit, basis: record.concurrency.basis, active, capacityNow, ...(load && { machine: load }) },
     routes, tickets, filed: filedActions(record), sweep, checkIn: checkInStatus(record, now, { defaults, env, identify }), remaining: main?.owned ? [main.reason, ...remaining] : remaining, complete,
   };
 }
@@ -1345,7 +1745,7 @@ export function checkExternalStart(record, ticket, { assignment, ownerHandle, ob
   if (assignment !== undefined && ownerHandle !== undefined) throw new Error("Use either --assignment or --owner-handle");
   if (assignment === undefined && ownerHandle === undefined) {
     const pending = own.pending;
-    if (!pending || pending.operation !== "dispatch" || pending.route === "claude-cli") throw new Error(`#${ticket} has no pending external dispatch`);
+    if (!pending || pending.operation !== "dispatch" || DETACHED_ROUTES.has(pending.route)) throw new Error(`#${ticket} has no pending external dispatch`);
     assertStartable(record, pending, host);
     return { launchId: pending.launchId, machine: checkMachineStart(record, observe(record), { starting: ticket, observations, host, freeBytes }) };
   }
@@ -1385,7 +1785,7 @@ export function launched(record, { ticket: number, handleKind, handle, observedO
   const ticket = ticketOf(record, number);
   if (!ticket.pending) throw new Error(`#${number} has no pending start to confirm`);
   assertObservedOn(ticket.pending, number, host, observedOn, "confirm");
-  if (ticket.pending.route === "claude-cli") throw new Error("A detached CLI writer is started with launch and confirmed with reconcile");
+  if (DETACHED_ROUTES.has(ticket.pending.route)) throw new Error("A detached CLI writer is started with launch and confirmed with reconcile");
   if (!["session", "task"].includes(handleKind) || !handle) throw new Error("--handle-kind must be session or task, with --handle naming it");
   ticket.owner = ownerFrom(ticket.pending, { kind: handleKind, id: handle, host: ticket.pending.host ?? host }, sentBrief("start"), toldCoordinator(ticket.pending, undefined, record));
   log(record, "launched", { ticket: number, launchId: ticket.pending.launchId, handle: ticket.owner.handle });
@@ -1468,9 +1868,29 @@ export function release(record, { ticket: number, observations, evidence, host =
 }
 
 function noteSession(owner) {
-  if (!owner || owner.sessionId || owner.handle?.kind !== "process" || !owner.handle.launchDir) return;
-  try { owner.sessionId = streamSession(owner.handle.launchDir); } catch {}
+  const session = owner && sessionOf(owner);
+  if (session) {
+    owner.sessionId = session;
+    if (owner.route === "agy-cli") owner.conversationId = session;
+  }
 }
+
+export function sessionOf(owner) {
+  if (owner?.sessionId) return owner.sessionId;
+  if (owner?.handle?.kind !== "process" || !owner.handle.launchDir) return null;
+  try { return streamSession(owner.handle.launchDir); } catch { return null; }
+}
+
+export function recordSessions(file) {
+  const record = readRecord(file);
+  const owners = (r) => Object.values(r.tickets ?? {}).map((t) => t?.owner).filter(Boolean);
+  if (record.retired || !owners(record).some((o) => !o.sessionId && sessionOf(o))) return record;
+  return updateRecord(file, { expectRevision: record.revision, coordinator: record.coordinator.session }, (r) => {
+    for (const owner of owners(r)) if (!owner.sessionId && sessionOf(owner)) { noteSession(owner); log(r, "session-recorded", { launchId: owner.launchId ?? null, sessionId: owner.sessionId }); }
+  }).record;
+}
+
+export const writerIdentities = (record) => Object.entries(record.tickets ?? {}).flatMap(([number, t]) => (t?.owner ? [{ ticket: Number(number), launchId: t.owner.launchId ?? null, sessionId: sessionOf(t.owner), launchDir: t.owner.handle?.launchDir ?? null }] : []));
 
 export function writerSession(record, { ticket: number, writer, session, evidence }) {
   if (!new RegExp(`^${UUID}$`, "i").test(session ?? "") || !evidence) throw new Error("--session must be the writer's session id and --evidence say where it was read");
@@ -1516,6 +1936,7 @@ const requestsForOwner = (own) => (own.requests ?? []).filter((r) => own.owner &
 const openRequests = (own) => requestsForOwner(own).filter((r) => !r.closed && r.answer?.state !== "delivered");
 function requestNext(r, ended) {
   if (r.answer?.state === "intent") return `answer ${r.answer.deliveryId} to request ${r.id} has no recorded outcome and may still be queued; ${ended ? "if the writer's transcript shows it, record answered with that evidence; otherwise " : ""}wait, or resend with answer --retry, which tells the writer to ignore a second copy`;
+  if (r.relayed?.maintainerRequest) return `request ${r.id} "${r.text}" was relayed to ${r.relayed.to} at ${r.relayed.time} as maintainer request #${r.relayed.maintainerRequest.number} (${r.relayed.maintainerRequest.url}); once ${ASK_TOOL} read shows it answered, record it there, then record answer with the recorded words and send it`;
   if (r.relayed) return `request ${r.id} "${r.text}" was relayed to ${r.relayed.to} at ${r.relayed.time}; once they decide, record answer and send it`;
   return `the writer asked ${r.id}: "${r.text}"; decide or relay it, then record answer, send it and record answered`;
 }
@@ -1535,12 +1956,19 @@ export function request(record, { ticket: number, text, source }) {
   log(record, "request", { ticket: number, id });
   return { id };
 }
-export function relay(record, { ticket: number, request: id, to }) {
+const ENDED = ["withdrawn", "unclear", "will-not-do"];
+export function relay(record, { ticket: number, request: id, to = "the maintainer", maintainerRequest, relayedBefore }) {
   const r = findRequest(record, number, id);
-  if (!to) throw new Error("--to must name who decides, such as the maintainer");
+  if (!/\bmaintainer\b/i.test(to ?? "")) throw new Error(`--to names who decides, and only the maintainer decides what the coordinator does not: give --to "the maintainer", not ${JSON.stringify(to)}`);
   if (r.answer) throw new Error(`Request ${id} already has an answer at ${r.answer.state}`);
-  r.relayed = { time: new Date().toISOString(), to };
-  log(record, "relayed", { ticket: number, id, to });
+  const filed = heldRequest(record, maintainerRequest, number, { what: `Relaying request ${id} to the maintainer` });
+  const before = r.relayed?.maintainerRequest ?? null;
+  if (before && before.number !== filed.number) {
+    if (relayedBefore?.number !== before.number) throw new Error(`Request ${id} is relayed as maintainer request #${before.number}; relaying it as #${filed.number} needs #${before.number}'s state, which the command reads`);
+    if (!ENDED.includes(relayedBefore.state) && relayedBefore.holds !== false) throw new Error(`Request ${id} is relayed as maintainer request #${before.number}, which is ${relayedBefore.state}; it moves to another request only once #${before.number} is withdrawn, closed as not planned or no longer blocks #${number}, so an open question or a recorded answer is never set aside`);
+  }
+  r.relayed = { time: new Date().toISOString(), to, maintainerRequest: filed, ...(before && before.number !== filed.number && { replaced: [...(r.relayed.replaced ?? []), before] }) };
+  log(record, "relayed", { ticket: number, id, to, maintainerRequest: filed.number });
 }
 const coordinatorName = (record) => `coordinator session ${record.coordinator.session}${record.title ? ` (title ${JSON.stringify(record.title)})` : ""}`;
 function reportContact(record, owner, defaults = readWriterDefaults()) {
@@ -1552,13 +1980,24 @@ function reportContact(record, owner, defaults = readWriterDefaults()) {
 }
 const contactLine = (record, owner, defaults) => `Your coordinator is now session ${record.coordinator.session} on ${record.coordinator.host}, title ${JSON.stringify(record.title ?? null)}; send every further report, blocker and question using this contact instruction: ${reportContact(record, owner, defaults)}. This holds even if you set the rest of this message aside as a copy you already have.`;
 
-export function answer(record, { ticket: number, request: id, text, retry = false }) {
+function answerWords(number, r, { text, maintainerRequest }) {
+  const relayed = r.relayed?.maintainerRequest;
+  if (!relayed) {
+    if (maintainerRequest) throw new Error(`Request ${r.id} was not relayed to the maintainer as a filed request; relay it with --maintainer-request first`);
+    if (!text) throw new Error("--text must give the answer");
+    return text;
+  }
+  if (!maintainerRequest || maintainerRequest.number !== relayed.number) throw new Error(`Request ${r.id} was relayed as maintainer request #${relayed.number}; answer it with --maintainer-request ${relayed.number}, whose recorded answer is the words sent, and give only your own instructions with --text`);
+  const recorded = recordedAnswer(maintainerRequest, number, { what: `Answering request ${r.id}`, kinds: ["decision", "task"], fallback: true });
+  return text ? `${recorded.text}\nThe coordinator adds: ${text}` : recorded.text;
+}
+
+export function answer(record, { ticket: number, request: id, text, retry = false, maintainerRequest }) {
   const r = findRequest(record, number, id);
   if (r.answer?.state === "delivered") throw new Error(`Request ${id} was already answered at ${r.answer.time}`);
   if (r.answer?.state === "intent" && !retry) throw new Error(`Answer ${r.answer.deliveryId} to request ${id} has no recorded outcome; settle it from the writer's transcript, or resend with --retry`);
   if (!r.answer && retry) throw new Error(`Request ${id} has no answer to retry`);
-  const words = retry ? r.answer.text : text;
-  if (!words) throw new Error("--text must give the answer");
+  const words = retry ? r.answer.text : answerWords(number, r, { text, maintainerRequest });
   const owner = ticketOf(record, number).owner, to = record.coordinator.session;
   r.answer = { state: "intent", text: words, deliveryId: randomUUID().slice(0, 8), attempts: (r.answer?.attempts ?? 0) + 1, time: new Date().toISOString(), to };
   log(record, "answer-intent", { ticket: number, id, deliveryId: r.answer.deliveryId, attempt: r.answer.attempts });
@@ -1649,9 +2088,22 @@ export function dismiss(record, { filed: number, ticket: from, evidence }) {
   log(record, "filed-dismissed", { filed: number, from: from ?? named[0] });
 }
 
-export function triage(record, { filed: number, outcome: kind, slice, under, reason, question }) {
+const raisedRequest = (outcome) => (outcome?.kind === "maintainer" ? outcome.maintainerRequest ?? null : null);
+export function releaseRaised(raised, maintainerRequest, number, what, { fallback = false } = {}) {
+  const release = `#${number} waits on the maintainer's answer in request #${raised.number}; ${what} only once that answer is recorded${fallback ? ", its fallback is taken" : ""} or the request is withdrawn, passing --maintainer-request ${raised.number}`;
+  if (typeof maintainerRequest !== "object" || maintainerRequest === null || maintainerRequest.number !== raised.number) throw new Error(`${release}${maintainerRequest?.number ? `, not #${maintainerRequest.number}` : ""}`);
+  if (maintainerRequest.state === "withdrawn") return { request: raised.number, state: "withdrawn" };
+  return recordedAnswer(maintainerRequest, number, { what: release, fallback });
+}
+
+export function triage(record, { filed: number, outcome: kind, slice, under, reason, question, maintainerRequest }) {
   const entry = filedEntry(record, number);
   if (!FILED_OUTCOMES.includes(kind)) throw new Error(`--outcome must be ${FILED_OUTCOMES.join(", ")}`);
+  const raised = raisedRequest(entry.outcome);
+  const released = kind !== "maintainer" && raised ? releaseRaised(raised, maintainerRequest, number, `triage it as ${kind}`) : null;
+  const heldSlice = entry.outcome?.slice;
+  if (kind === "maintainer" && raised && (maintainerRequest?.number !== raised.number || (heldSlice !== undefined && slice !== heldSlice))) throw new Error(`#${number} waits on the maintainer's answer in request #${raised.number}${heldSlice !== undefined ? `, holding #${heldSlice}'s PR` : ""}; raising it again keeps that request${heldSlice !== undefined ? ` and --slice ${heldSlice}` : ""}. Replace the request with asked, or release the hold first by triaging it as another outcome with the request's recorded answer or withdrawal`);
+  if (kind !== "maintainer" && !raised && maintainerRequest !== undefined) throw new Error("--maintainer-request belongs to --outcome maintainer, which raises the ticket with the maintainer, or to re-triaging a ticket raised with a request, which names that request");
   let outcome;
   if (kind === "completes") {
     if (!Number.isSafeInteger(slice) || !reason) throw new Error("--slice must name the slice whose fix the ticket completes, and --reason say how (the same root cause, code it would replace or remove, or a workaround it names)");
@@ -1665,20 +2117,24 @@ export function triage(record, { filed: number, outcome: kind, slice, under, rea
   } else {
     if (!question) throw new Error("--question must give the question raised with the maintainer");
     if (slice !== undefined && !Number.isSafeInteger(slice)) throw new Error("--slice must be the number of the slice whose PR holds on the answer");
-    outcome = { kind, question, ...(slice !== undefined && { slice }) };
+    const filedRequest = heldRequest(record, maintainerRequest, number, { what: `Raising #${number} with the maintainer`, kinds: ["decision"] });
+    outcome = { kind, question, maintainerRequest: filedRequest, ...(slice !== undefined && { slice }) };
   }
   const previous = entry.outcome;
-  entry.outcome = { ...outcome, time: new Date().toISOString() };
+  entry.outcome = { ...outcome, ...(released && { released: { request: released.request, state: released.state } }), time: new Date().toISOString() };
   log(record, "triaged", { filed: number, outcome: kind, ...(previous && { replaced: previous.kind }) });
 }
 
-export function interim(record, { filed: number, decision, evidence }) {
+export function interim(record, { filed: number, maintainerRequest }) {
   const entry = filedEntry(record, number);
-  if (!decision || !evidence) throw new Error("--decision must quote the maintainer's decision and --evidence say where it was read");
   const o = entry.outcome;
   if (!o || !(o.kind === "completes" || (o.kind === "maintainer" && o.slice !== undefined))) throw new Error(`#${number} is not triaged as completing a slice's fix`);
-  entry.outcome = { kind: "completes", slice: o.slice, reason: o.reason ?? o.question, interim: { decision, evidence, time: new Date().toISOString() }, time: new Date().toISOString() };
-  log(record, "interim", { filed: number, slice: o.slice });
+  const raised = raisedRequest(o);
+  if (raised && Number.isSafeInteger(maintainerRequest?.number) && maintainerRequest.number !== raised.number) throw new Error(`#${number} was raised with the maintainer in request #${raised.number}; only that request's recorded answer accepts the narrow fix as an interim, not #${maintainerRequest.number}`);
+  const recorded = recordedAnswer(maintainerRequest, number, { what: "interim" });
+  const time = new Date().toISOString();
+  entry.outcome = { kind: "completes", slice: o.slice, reason: o.reason ?? o.question, interim: { request: recorded.request, url: recorded.url, state: recorded.state, decision: recorded.text, time }, time };
+  log(record, "interim", { filed: number, slice: o.slice, maintainerRequest: recorded.request });
 }
 
 export const completingTickets = (record, slice) => Object.values(record.filed ?? {}).filter((e) => e.outcome && (e.outcome.kind === "completes" || e.outcome.kind === "maintainer") && e.outcome.slice === slice && !e.outcome.interim);
@@ -1740,8 +2196,23 @@ export function checkLaunchArgs(args, pending) {
   const only = (flag) => { const at = args.flatMap((a, i) => (a === flag ? [i] : [])); if (at.length !== 1) throw new Error(`The launch needs exactly one ${flag}`); return args[at[0] + 1]; };
   if (only("--model") !== pending.model) throw new Error(`The launch's --model must be ${pending.model}`);
   if (only("--effort") !== pending.effort) throw new Error(`The launch's --effort must be ${pending.effort}`);
+  if (pending.route === "agy-cli") {
+    if (only("--output-format") !== "stream-json") throw new Error("The launch's --output-format must be stream-json");
+    if (!args.includes("--dangerously-skip-permissions")) throw new Error("The launch needs --dangerously-skip-permissions");
+    return;
+  }
   if (!pending.permissionMode) throw new Error("The claim recorded no permission mode; withdraw it and claim again");
   if (only("--permission-mode") !== pending.permissionMode) throw new Error(`The launch's --permission-mode must be ${pending.permissionMode}, the mode the claim requested`);
+}
+
+function agyLaunchCwd(record, worktree) {
+  return worktree && fs.existsSync(worktree) ? worktree : record.checkout;
+}
+
+function assertAgyWorktreeHooks(cwd) {
+  if (!fs.existsSync(path.join(cwd, ".agents", "hooks.json"))) {
+    throw new Error(`Worktree ${cwd} lacks .agents/hooks.json; agy-cli refuses to launch without the repository hook policy`);
+  }
 }
 
 function createThroughWmi(commandLine, cwd, exec) {
@@ -1770,18 +2241,24 @@ export const launchDirOf = (pending, number) => path.join(pending.artifactParent
 
 export function launch(record, { ticket: number, executable, args = [], prompt, host = os.hostname(), identify = processIdentity, spawner = startDetachedWriter, observe, observations }) {
   const ticket = ticketOf(record, number), pending = ticket.pending;
-  if (!pending || pending.operation !== "dispatch" || pending.route !== "claude-cli") throw new Error(`#${number} has no pending claude-cli dispatch to launch`);
+  if (!pending || pending.operation !== "dispatch" || !DETACHED_ROUTES.has(pending.route)) throw new Error(`#${number} has no pending detached CLI dispatch to launch`);
   assertStartable(record, pending, host);
+  if (pending.route === "agy-cli") {
+    const blocked = modeBlock(record);
+    if (blocked) throw new Error(blocked);
+  }
   if (!path.isAbsolute(executable ?? "") || UNSAFE.test(executable) || !path.isAbsolute(prompt ?? "")) throw new Error("--executable and --prompt must be absolute paths");
   checkLaunchArgs(args, pending);
+  const cwd = pending.route === "agy-cli" ? agyLaunchCwd(record, pending.worktree) : record.checkout;
+  if (pending.route === "agy-cli") assertAgyWorktreeHooks(cwd);
   const launchDir = launchDirOf(pending, number);
-  if (UNSAFE.test(launchDir) || UNSAFE.test(record.checkout)) throw new Error(`${launchDir} holds a character the command line would interpret`);
+  if (UNSAFE.test(launchDir) || UNSAFE.test(cwd)) throw new Error(`${launchDir} holds a character the command line would interpret`);
   if (fs.existsSync(launchDir)) throw new Error(`Launch ${pending.launchId} was already attempted; reconcile it`);
   if (observe) checkMachineStart(record, observe(record), { starting: number, observations, host, identify, freeBytes: freeBytesAt(record.checkout) });
   fs.mkdirSync(launchDir, { recursive: true });
   fs.copyFileSync(prompt, path.join(launchDir, "prompt.txt"));
   let outcome;
-  try { outcome = spawner({ executable, args: [...args, "--add-dir", launchDir], cwd: record.checkout, launchDir }); }
+  try { outcome = spawner({ executable, args: [...args, "--add-dir", launchDir], cwd, launchDir }); }
   catch (error) { throw new Error(`The outcome of launch ${pending.launchId} is uncertain (${error.message}); it stays pending, and reconcile settles it before any retry`); }
   if (!outcome.started) {
     log(record, "launch-failed", { ticket: number, launchId: pending.launchId, reason: outcome.reason });
@@ -1792,6 +2269,7 @@ export function launch(record, { ticket: number, executable, args = [], prompt, 
   const identity = identify(outcome.pid);
   const sent = fs.readFileSync(path.join(launchDir, "prompt.txt"), "utf8");
   ticket.owner = ownerFrom(pending, { kind: "process", pid: outcome.pid, start: identity?.start ?? null, host, launchDir }, sentBrief("prompt", sent), toldCoordinator(pending, sent, record));
+  noteSession(ticket.owner);
   log(record, "launched", { ticket: number, launchId: pending.launchId, handle: ticket.owner.handle });
   ticket.pending = null;
   return { started: true, owner: ticket.owner };
@@ -1800,18 +2278,48 @@ export function launch(record, { ticket: number, executable, args = [], prompt, 
 const step = (holder, name, state, detail = {}) => { (holder.steps ??= []).push({ step: name, state, time: new Date().toISOString(), ...detail }); };
 const lastOpenStep = (owner) => owner?.opened?.steps?.at(-1) ?? null;
 
-export function streamSession(launchDir) {
-  const out = path.join(launchDir ?? "", "out.jsonl");
-  if (!launchDir || !fs.existsSync(out)) throw new Error(`No stream at ${out}; only a detached CLI writer's session can be opened`);
-  for (const line of fs.readFileSync(out, "utf8").split(/\r?\n/)) {
+export function streamInitSession(text, label = "stream") {
+  for (const line of String(text ?? "").replace(byteOrderMark, "").split(/\r?\n/)) {
     let row;
     try { row = JSON.parse(line); } catch { continue; }
     if (row?.type === "system" && row.subtype === "init") {
-      if (!new RegExp(`^${UUID}$`, "i").test(row.session_id ?? "")) throw new Error(`The init line of ${out} names no session id`);
+      if (!new RegExp(`^${UUID}$`, "i").test(row.session_id ?? "")) throw new Error(`The init line of ${label} names no session id`);
       return row.session_id;
     }
+    if (row?.event === "init") {
+      if (!new RegExp(`^${UUID}$`, "i").test(row.conversation_id ?? "")) throw new Error(`The init line of ${label} names no conversation id`);
+      return row.conversation_id;
+    }
   }
+  return null;
+}
+
+export function streamSession(launchDir, use = "open") {
+  const out = path.join(launchDir ?? "", "out.jsonl");
+  if (!launchDir || !fs.existsSync(out)) throw new Error(`No stream at ${out}; the ${use} reads the writer's session from it, and only a detached CLI writer has one`);
+  const session = streamInitSession(fs.readFileSync(out, "utf8"), out);
+  if (session) return session;
   throw new Error(`${out} has no init line naming the writer's session`);
+}
+
+export function agyStreamOutcome(launchDir) {
+  const out = path.join(launchDir ?? "", "out.jsonl");
+  if (!launchDir || !fs.existsSync(out)) return { outcome: "not running", conversationId: null };
+  const text = fs.readFileSync(out, "utf8").replace(byteOrderMark, "");
+  if (!text.trim()) return { outcome: "not running", conversationId: null };
+  let conversationId = null;
+  let resultRow = null;
+  for (const line of text.split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    let row;
+    try { row = JSON.parse(line); } catch { continue; }
+    if (row?.event === "init" && new RegExp(`^${UUID}$`, "i").test(row.conversation_id ?? "")) conversationId = row.conversation_id;
+    if (row?.event === "result") resultRow = row;
+  }
+  if (!resultRow) return { outcome: "unconfirmed", conversationId };
+  const status = resultRow.result?.status ?? "ERROR";
+  if (status === "SUCCESS") return { outcome: "started and ended", status, conversationId };
+  return { outcome: "failed", status, ...(resultRow.result?.error && { error: String(resultRow.result.error).slice(0, 300) }), conversationId };
 }
 
 function savedIntent(file, coordinator, intent, number, afterIntent) {
@@ -1831,10 +2339,19 @@ export function runHandoff({ executable, sessionId, cwd }, { exec = execFileSync
 }
 
 export function openWriter(file, { coordinator, expectRevision, ticket: number, executable, runner = runHandoff, host = os.hostname(), identify = processIdentity, census = processCensus, afterIntent }) {
-  if (!path.isAbsolute(executable ?? "") || UNSAFE.test(executable)) throw new Error("--executable must be the absolute Claude CLI path");
+  const preview = readRecord(file);
+  if (preview.tickets?.[number]?.owner?.route !== "agy-cli") {
+    if (!path.isAbsolute(executable ?? "") || UNSAFE.test(executable)) throw new Error("--executable must be the absolute Claude CLI path");
+  }
   const intent = updateRecord(file, { expectRevision, coordinator }, (r) => {
     if (r.handoff) throw new Error(`A planned handoff stopped new work at ${r.handoff.since}; nothing was opened`);
     const owner = ticketOf(r, number).owner;
+    if (owner?.route === "agy-cli") {
+      const session = owner.sessionId ?? sessionOf(owner);
+      const transcript = session ? agyTranscript(agyAppDataDir(), session) : "<ANTIGRAVITY_APP_DATA_DIR>/brain/<conversationId>/.system_generated/logs/transcript.jsonl";
+      const out = owner.handle?.launchDir ? path.join(owner.handle.launchDir, "out.jsonl") : null;
+      throw new Error(`#${number}'s agy-cli Gemini writer has no desktop session; read its transcript at ${transcript}${out ? ` or stream at ${out}` : ""}`);
+    }
     if (owner?.route !== "claude-cli" || owner.handle.kind !== "process") throw new Error(`#${number} has no detached claude-cli writer to open`);
     if (owner.handle.host && owner.handle.host !== host) throw new Error(`#${number}'s writer runs on ${owner.handle.host}; open it there`);
     const s = ownerStatus(owner, {}, { host, identify, census });
@@ -1900,25 +2417,36 @@ export function resumeWriter(file, { coordinator, expectRevision, ticket: number
   const intent = updateRecord(file, { expectRevision, coordinator }, (r) => {
     if (r.handoff) throw new Error(`A planned handoff stopped new work at ${r.handoff.since}; nothing was resumed`);
     const owner = ticketOf(r, number).owner;
-    if (owner?.route !== "claude-cli" || owner.handle.kind !== "process" || !owner.artifactParent) throw new Error(`#${number} has no detached claude-cli writer to resume`);
+    if (!owner || !DETACHED_ROUTES.has(owner.route) || owner.handle.kind !== "process" || !owner.artifactParent) throw new Error(`#${number} has no detached CLI writer to resume`);
     if (owner.handle.host && owner.handle.host !== host) throw new Error(`#${number}'s writer runs on ${owner.handle.host}; resume it there`);
     if (owner.resuming) throw new Error(`Resume ${owner.resuming.id} has no recorded outcome; settle it with reconcile, and never resume again before it`);
     const s = ownerStatus(owner, {}, { host, identify, census });
     if (s.status !== "exited") throw new Error(`#${number}'s writer is ${s.status} (${s.reason}); only a writer whose turn has ended is resumed`);
-    const sessionId = owner.sessionId ?? streamSession(owner.handle.launchDir);
+    const isAgy = owner.route === "agy-cli";
+    if (isAgy) {
+      const blocked = modeBlock(r);
+      if (blocked) throw new Error(blocked);
+    }
+    const chosen = args.find((a) => (isAgy
+      ? /^(-r|--resume|-c|--continue|--conversation)(=.*)?$/
+      : /^(-r|--resume|-c|--continue|--session-id|--fork-session|--from-pr|--teleport|--cloud|--environment|--bg|--background|--remote-control|--no-session-persistence|--desktop)(=.*)?$/
+    ).test(a));
+    if (chosen) throw new Error(isAgy ? `The resume supplies --conversation with the conversation id the writer's stream names; drop ${chosen} from --arg` : `The resume supplies --resume with the session the writer's stream names; drop ${chosen} from --arg`);
     checkLaunchArgs(args, owner);
-    const at = args.flatMap((a, i) => (a === "--resume" ? [i] : []));
-    if (at.length !== 1 || args[at[0] + 1] !== sessionId) throw new Error(`The resume needs exactly one --resume ${sessionId}, the session the writer's stream names`);
+    const cwd = isAgy ? agyLaunchCwd(r, owner.worktree) : r.checkout;
+    if (isAgy) assertAgyWorktreeHooks(cwd);
+    const sessionId = owner.sessionId ?? streamSession(owner.handle.launchDir, "resume");
     const id = randomUUID();
     const launchDir = resumeDirOf(owner, number, id);
-    if (UNSAFE.test(launchDir) || UNSAFE.test(r.checkout)) throw new Error(`${launchDir} holds a character the command line would interpret`);
+    if (UNSAFE.test(launchDir) || UNSAFE.test(cwd)) throw new Error(`${launchDir} holds a character the command line would interpret`);
     admit(r);
     owner.sessionId = sessionId;
+    if (isAgy) owner.conversationId = sessionId;
     const moved = owner.coordinator && owner.coordinator !== r.coordinator.session ? r.coordinator.session : null;
-    owner.resuming = { id, launchDir, time: new Date().toISOString(), contactNote: contactLine(r, owner), ...(moved && { contactTo: moved }) };
+    owner.resuming = { id, launchDir, cwd, route: owner.route, time: new Date().toISOString(), contactNote: contactLine(r, owner), ...(moved && { contactTo: moved }) };
     log(r, "resume-intent", { ticket: number, id, sessionId });
   });
-  const { id, launchDir, contactNote } = intent.record.tickets[number].owner.resuming;
+  const { id, launchDir, cwd, route, contactNote } = intent.record.tickets[number].owner.resuming;
   if (afterIntent) {
     try { afterIntent(); }
     catch (error) {
@@ -1939,7 +2467,8 @@ export function resumeWriter(file, { coordinator, expectRevision, ticket: number
   const text = fs.readFileSync(prompt, "utf8");
   fs.writeFileSync(path.join(launchDir, "prompt.txt"), contactNote && !text.includes(contactNote) ? `${text.replace(/\s*$/, "")}\n${contactNote}\n` : text);
   let outcome;
-  try { outcome = spawner({ executable, args: [...args, "--add-dir", launchDir], cwd: intent.record.checkout, launchDir }); }
+  const sessionFlag = route === "agy-cli" ? "--conversation" : "--resume";
+  try { outcome = spawner({ executable, args: [...args, sessionFlag, intent.record.tickets[number].owner.sessionId, "--add-dir", launchDir], cwd: cwd ?? intent.record.checkout, launchDir }); }
   catch (error) { outcome = { started: false, uncertain: true, reason: error.message }; }
   const done = updateRecord(file, { expectRevision: intent.record.revision, coordinator }, (r) => {
     const o = ticketOf(r, number).owner;
@@ -1956,11 +2485,32 @@ export function resumeWriter(file, { coordinator, expectRevision, ticket: number
   return { revision: done.record.revision, id, ...outcome };
 }
 
+function reconcileActiveAgy(record, owner, number, { host, census, identify }) {
+  if (owner.handle.host && owner.handle.host !== host) throw new Error(`Writer on ${owner.handle.host}; reconcile it on that host`);
+  const s = ownerStatus(owner, {}, { host, identify, census });
+  if (s.status === "live") return { outcome: "running", owner };
+  if (s.status !== "exited") throw new Error(`#${number}'s writer state is ${s.status} (${s.reason}); reconcile again`);
+  const stream = agyStreamOutcome(owner.handle.launchDir);
+  noteSession(owner);
+  if (stream.outcome === "started and ended") {
+    log(record, "reconciled", { ticket: number, outcome: stream.outcome, status: stream.status, conversationId: stream.conversationId });
+    return { outcome: stream.outcome, status: stream.status, conversationId: stream.conversationId, owner };
+  }
+  if (stream.outcome === "failed") {
+    log(record, "reconciled", { ticket: number, outcome: stream.outcome, status: stream.status, ...(stream.error && { error: stream.error }), conversationId: stream.conversationId });
+    return { outcome: stream.outcome, status: stream.status, ...(stream.error && { error: stream.error }), conversationId: stream.conversationId, owner };
+  }
+  log(record, "reconciled", { ticket: number, outcome: "unconfirmed", conversationId: stream.conversationId });
+  return { outcome: "unconfirmed", conversationId: stream.conversationId, owner };
+}
+
 export function reconcile(record, { ticket: number, host = os.hostname(), census = processCensus, identify = processIdentity }) {
   const ticket = ticketOf(record, number), pending = ticket.pending;
+  noteSession(ticket.owner);
   if (!pending && ticket.owner?.resuming) return reconcileResume(record, ticket.owner, number, { host, census, identify });
+  if (!pending && ticket.owner?.route === "agy-cli") return reconcileActiveAgy(record, ticket.owner, number, { host, census, identify });
   if (!pending) throw new Error(`#${number} has nothing pending`);
-  if (pending.route !== "claude-cli") throw new Error(`A ${pending.route} start is confirmed with launched or withdrawn with evidence`);
+  if (!DETACHED_ROUTES.has(pending.route)) throw new Error(`A ${pending.route} start is confirmed with launched or withdrawn with evidence`);
   if (pending.host && pending.host !== host) throw new Error(`Launch ${pending.launchId} was claimed on ${pending.host}; reconcile it on that host`);
   const launchDir = launchDirOf(pending, number);
   if (!fs.existsSync(launchDir)) {
@@ -1979,11 +2529,29 @@ export function reconcile(record, { ticket: number, host = os.hostname(), census
     const prompt = path.join(launchDir, "prompt.txt");
     const sent = fs.existsSync(prompt) ? fs.readFileSync(prompt, "utf8") : undefined;
     ticket.owner = ownerFrom(pending, { kind: "process", ...identity, host, launchDir }, sentBrief("prompt", sent), toldCoordinator(pending, sent, record));
+    noteSession(ticket.owner);
     log(record, "reconciled", { ticket: number, launchId: pending.launchId, outcome: "running", handle: ticket.owner.handle });
     ticket.pending = null;
     return { outcome: "running", owner: ticket.owner };
   }
   const output = path.join(launchDir, "out.jsonl");
+  if (pending.route === "agy-cli") {
+    const stream = agyStreamOutcome(launchDir);
+    if (stream.outcome === "started and ended" || stream.outcome === "failed") {
+      const prompt = path.join(launchDir, "prompt.txt");
+      const sent = fs.existsSync(prompt) ? fs.readFileSync(prompt, "utf8") : undefined;
+      ticket.owner = ownerFrom(pending, { kind: "process", pid: null, start: null, host, launchDir }, sentBrief("prompt", sent), toldCoordinator(pending, sent, record));
+      noteSession(ticket.owner);
+      log(record, "reconciled", { ticket: number, launchId: pending.launchId, outcome: stream.outcome, status: stream.status, ...(stream.error && { error: stream.error }), conversationId: stream.conversationId, handle: ticket.owner.handle });
+      ticket.pending = null;
+      return { outcome: stream.outcome, status: stream.status, ...(stream.error && { error: stream.error }), conversationId: stream.conversationId, owner: ticket.owner };
+    }
+    const reason = stream.outcome === "unconfirmed" ? `stream ${output} ended without a result row (unconfirmed)` : "not running";
+    ticket.history.push(settledStart(pending, { withdrawn: `no process names ${launchDir} (${reason}); read its output before dispatching again`, ended: `the process census found no process naming ${launchDir}` }));
+    log(record, "reconciled", { ticket: number, launchId: pending.launchId, outcome: stream.outcome, ...(stream.conversationId && { conversationId: stream.conversationId }) });
+    ticket.pending = null;
+    return stream.outcome === "unconfirmed" ? { outcome: "unconfirmed", conversationId: stream.conversationId } : { outcome: "not running" };
+  }
   const outcome = fs.existsSync(output) && fs.statSync(output).size > 0 ? "started and ended" : "not running";
   if (outcome === "started and ended") {
     const prompt = path.join(launchDir, "prompt.txt");
@@ -2011,10 +2579,24 @@ function reconcileResume(record, owner, number, { host, census, identify }) {
     const identity = identify(writer.pid);
     if (!identity) throw new Error(`Process ${writer.pid} names the resume but exited during the census; reconcile again`);
     owner.handle = { kind: "process", ...identity, host, launchDir };
+    noteSession(owner);
     (owner.resumes ??= []).push({ id, time: new Date().toISOString(), launchDir });
     if (contactTo) moveContact(owner, contactTo);
     log(record, "reconciled", { ticket: number, resume: id, outcome: "running", handle: owner.handle });
     return { outcome: "running", owner };
+  }
+  if (owner.route === "agy-cli") {
+    const stream = agyStreamOutcome(launchDir);
+    if (stream.outcome === "started and ended" || stream.outcome === "failed") {
+      owner.handle = { ...owner.handle, launchDir };
+      noteSession(owner);
+      (owner.resumes ??= []).push({ id, time: new Date().toISOString(), launchDir });
+      if (contactTo) moveContact(owner, contactTo);
+      log(record, "reconciled", { ticket: number, resume: id, outcome: stream.outcome, status: stream.status, ...(stream.error && { error: stream.error }), conversationId: stream.conversationId });
+      return { outcome: stream.outcome, status: stream.status, ...(stream.error && { error: stream.error }), conversationId: stream.conversationId, owner };
+    }
+    log(record, "reconciled", { ticket: number, resume: id, outcome: stream.outcome, ...(stream.conversationId && { conversationId: stream.conversationId }) });
+    return stream.outcome === "unconfirmed" ? { outcome: "unconfirmed", conversationId: stream.conversationId } : { outcome: "not running" };
   }
   const output = path.join(launchDir, "out.jsonl");
   const outcome = fs.existsSync(output) && fs.statSync(output).size > 0 ? "started and ended" : "not running";
@@ -2023,12 +2605,15 @@ function reconcileResume(record, owner, number, { host, census, identify }) {
   return { outcome };
 }
 
-const assignmentHeader = (owner) => `Assignment ${owner.launchId} (delivery ${owner.brief.deliveryId}). If you have already received assignment ${owner.launchId}, ignore this copy and carry on with the first.`;
+const assignmentHeader = (owner) => `Assignment ${owner.launchId} (${sessionOf(owner) ? `CLI session ${sessionOf(owner)}, ` : ""}delivery ${owner.brief.deliveryId}). If you have already received assignment ${owner.launchId}, ignore this copy and carry on with the first.`;
 
 export function brief(record, planFile, number, decisions = [], defaults = readWriterDefaults()) {
   const owner = record.tickets[number]?.owner;
-  if (owner?.brief?.text) return `${assignmentHeader(owner)}\n${namingCoordinator(owner, record, owner.brief.text, defaults)}`;
-  return briefBody(record, planFile, number, decisions, defaults);
+  if (owner?.brief?.text) {
+    if (decisions.length) throw new Error(`#${number}'s brief was already delivered; a resend repeats it as stored, so send a later decision to the writer as an answer instead`);
+    return `${assignmentHeader(owner)}\n${namingCoordinator(owner, record, owner.brief.text, defaults)}`;
+  }
+  return briefBody(record, planFile, number, decisions.map((facts) => recordedAnswer(facts, number, { what: "brief" }).text), defaults);
 }
 
 function namingCoordinator(owner, record, text, defaults = readWriterDefaults()) {
@@ -2075,9 +2660,9 @@ function briefBody(record, planFile, number, decisions, defaults) {
     "Post an adjudication on the PR's review thread for every reviewer report, including reports with no findings. Put Adjudication in the first line and name the report's comment ID, round and reviewed head. Explicitly record no findings for a clean report and address any unverified concerns or coverage gaps.",
     "For an orchestrated merge, every tail commit, including non-behavioral tidy-ups, needs independent review or a valid published coordinator acceptance covering that head and range. Make tidy-ups before the final reviewer. Clean merges of main retain coverage: they have two parents, the other parent is on main, and the remerge diff is empty. So do tree-identical commits, whose tree equals their parent's, such as an empty commit pushed to rebuild CI's merge. A merge that resolves conflicts needs review or acceptance like any other tail commit.",
     "After every reviewer launch, read the launcher's exit and its <plan name>.coordinator.err.log at once, in the job directory you gave start-coordinator (the launch-state directory that holds the plan and its journal): a plan refused at validation writes its error only there and no journal, so a journal watcher would wait for nothing. Treat a refusal as a correction to make now.",
-    `The coordinator answers with a checkpoint decision it publishes on ${split ? `your ticket in ${tickets}, the PR's review thread` : "the PR"}. Launch a further round only under its extension, with reviewRoundLimit and extendedReviewAuthorization exactly as that decision gives them. Never waive your own review or post a checkpoint decision: accepting unreviewed corrections is the coordinator's decision alone, and under it the PR stays draft until the coordinator acts.`,
+    `The coordinator answers with a checkpoint decision it publishes on ${split ? `your ticket in ${tickets}, the PR's review thread` : "the PR"}. Launch a further round only under its extension, with reviewRoundLimit and extendedReviewAuthorization exactly as that decision gives them. Never waive your own review or post a checkpoint decision: accepting unreviewed corrections is the coordinator's decision alone, and under it the PR stays unapproved until the coordinator acts.`,
     "Your review jobs keep their own ownership, round counts, freezes and process-exit checks, and the machine-wide reviewer and test reservations stay authoritative. The coordinator holds no lock on your worktree.",
-    "Never merge, and never mark the PR ready before the review gates pass.",
+    "Never merge, and never approve the PR before the review gates pass.",
     `The root-cause fix of #${number}'s own defect is never filed: it belongs in your PR even when it crosses subsystems, and only an unsettled behavior decision turns it into a question to ${coordinator}, never a ticket. Every filing prompt you or your outstanding-work sweep send names ${parent} as the coordinated parent, and each filed ticket states how it relates to that parent's goal and to the fix it came from.`,
     `Final report, as fields: ${REPORT_FIELDS.join(", ")} (your model, effort and permission mode as you read them yourself; the PR number; the last independently reviewed commit; rounds used per reviewer route; outstanding findings or None; the verification evidence; the state of each CI check on the final head; the tickets you, your filing routes or review-pr filed or reused, as a list of { number, reading } entries giving your reading of how each relates to your fix, or None; your next action), plus each follow-up you proposed in your handoff without filing and any changes after the reviewed commit.`,
     how.mechanism
@@ -2096,7 +2681,7 @@ export function parseArgs(argv) {
     if (FLAGS.has(key)) { options[key] = true; continue; }
     if (i + 1 >= rest.length) throw new Error(`${arg} needs a value`);
     const value = rest[++i];
-    if (key === "arg" || key === "decision") (options[key] ??= []).push(value);
+    if (key === "arg" || key === "decision" || key === "maintainerRequest" || key === "ticketWriter") (options[key] ??= []).push(value);
     else if (Object.hasOwn(options, key)) throw new Error(`${arg} given twice`);
     else options[key] = value;
   }
@@ -2109,8 +2694,36 @@ const readOptional = (file) => (file ? readJson(absolute(file, "file")) : undefi
 
 const SIDE_EFFECTS = new Set(["launch", "open", "resume"]);
 
-export function main(argv, { defaults = readWriterDefaults(), github, runners = {}, repos, clientFor = githubClient } = {}) {
+const TYPED_DECISION = "takes no typed decision text: file the question with ask-maintainer, record its answer with maintainer-request.mjs record, and pass the request's number with --maintainer-request, whose recorded words are carried";
+export const requestsTracker = (record) => ghTracker(repositoriesOf(record).tickets);
+
+export function readMergedPull(repository, pr) {
+  const gh = (args) => JSON.parse(execFileSync("gh", args, { encoding: "utf8", windowsHide: true, stdio: ["ignore", "pipe", "pipe"] }));
+  const p = gh(["pr", "view", String(pr), "-R", repository, "--json", "state,mergeCommit,baseRefName,url"]);
+  const defaultBranch = gh(["repo", "view", repository, "--json", "defaultBranchRef"]).defaultBranchRef?.name ?? null;
+  const mergeCommit = p.mergeCommit?.oid ?? null;
+  const onDefault = Boolean(mergeCommit && defaultBranch) && ["identical", "behind"].includes(gh(["api", `repos/${repository}/compare/${defaultBranch}...${mergeCommit}`]).status);
+  return { repository, number: pr, state: p.state, mergeCommit, base: p.baseRefName, defaultBranch, onDefault, url: p.url };
+}
+
+export function proseLines(body) {
+  const lines = String(body ?? "").split(/\r?\n/), hidden = fencedLines(lines);
+  return lines.filter((_, i) => !hidden[i]);
+}
+
+export function duplicateMark(events) {
+  let latest = null, mark = null;
+  for (const e of events) {
+    if (e.event === "commented") { const found = proseLines(e.body).map((line) => /^Duplicate of #(\d+)\b/.exec(line)).find(Boolean); latest = found ? Number(found[1]) : null; }
+    else if (e.event === "closed") { mark = e.state_reason === "duplicate" ? latest : null; latest = null; }
+    else if (e.event === "reopened") { mark = null; latest = null; }
+  }
+  return mark;
+}
+
+export function main(argv, { defaults = readWriterDefaults(), github, runners = {}, repos, clientFor = githubClient, requestsFor = requestsTracker, pullFor = readMergedPull, liveness = {} } = {}) {
   const { command, options: o } = parseArgs(argv);
+  if (WATCH_GATED.has(command)) { const file = absolute(o.record, "record"); assertLiveWatch(readRecord(file), file, liveness); }
   const transition = () => `${command}${o.ticket ? ` of #${o.ticket}` : ""}`;
   if (SIDE_EFFECTS.has(command)) ensureSaved(absolute(o.record, "record"), { coordinator: o.coordinator, github });
   const saveIntent = () => ensureSaved(absolute(o.record, "record"), { coordinator: o.coordinator, github });
@@ -2121,6 +2734,9 @@ export function main(argv, { defaults = readWriterDefaults(), github, runners = 
     return { revision: record.revision, ...(output && typeof output === "object" ? { result: output } : {}), ...checkpointAfter(file) };
   };
   const number = () => integer(o.ticket, "ticket");
+  const requestNumbers = () => (o.maintainerRequest ?? []).map((value) => integer(String(value).replace(/^#/, ""), "maintainer-request"));
+  const requestsOf = (holding = null) => { const numbers = requestNumbers(); if (!numbers.length) return []; const tracker = requestsFor(readRecord(absolute(o.record, "record"))); return numbers.map((n) => requestFacts(n, { tracker, holding })); };
+  const oneRequest = (holding = null) => { if ((o.maintainerRequest?.length ?? 0) > 1) throw new Error("--maintainer-request given twice"); return requestsOf(holding)[0]; };
   switch (command) {
     case "init": {
       if (!o.merging) throw new Error(`--merging must record who merges: ${MERGING.join(" or ")}`);
@@ -2128,21 +2744,29 @@ export function main(argv, { defaults = readWriterDefaults(), github, runners = 
       if (!PERMISSION_MODES.includes(o.coordinatorMode)) throw new Error(`--coordinator-mode must be this session's own permission mode: ${PERMISSION_MODES.join(", ")}`);
       orchestrationTitle(o.issue, o.slug);
       const done = initRecord({ ...o, issue: integer(o.issue, "issue"), repository: o.repo, ticketsRepository: startRepositories(o.repo, repos ?? readRepos()).ticketsRepository, concurrency: o.concurrency === undefined ? undefined : integer(o.concurrency, "concurrency"), observations: readOptional(o.observations) }, { defaults });
-      return { action: done.action, revision: done.record.revision, pointer: done.pointer, title: done.record.title ?? null, permissionMode: done.record.coordinator.permissionMode, writer: done.record.writer, concurrency: done.record.concurrency, ...(done.diskAdmits !== undefined && { diskAdmitsNow: done.diskAdmits }), ...(modeBlock(done.record) && { dispatchBlocked: modeBlock(done.record) }) };
+      return { action: done.action, revision: done.record.revision, pointer: done.pointer, title: done.record.title ?? null, permissionMode: done.record.coordinator.permissionMode, writer: done.record.writer, ...(done.record.ticketWriters && { ticketWriters: done.record.ticketWriters }), concurrency: done.record.concurrency, ...(done.diskAdmits !== undefined && { diskAdmitsNow: done.diskAdmits }), ...(modeBlock(done.record) && { dispatchBlocked: modeBlock(done.record) }) };
     }
     case "schedule": { const file = absolute(o.record, "record"); return scheduleSpec(readRecord(file), file, defaults); }
     case "snapshot": {
-      const record = readRecord(absolute(o.record, "record"));
-      const snap = takeSnapshot({ repository: record.repository, issue: record.issue, tickets: repositoriesOf(record).tickets }, clientFor(record, record.checkout));
+      const record = recordSessions(absolute(o.record, "record"));
+      const client = clientFor(record, record.checkout);
+      const snap = takeSnapshot({ repository: record.repository, issue: record.issue, tickets: repositoriesOf(record).tickets }, client);
       fs.writeFileSync(absolute(o.out, "out"), JSON.stringify(snap, null, 2) + "\n");
-      return { tickets: snap.tickets.length, originMain: snap.originMain };
+      return { revision: record.revision, tickets: snap.tickets.length, originMain: snap.originMain, writers: writerIdentities(record), subIssueAllowance: client.allowance?.() ?? null, ...(client.cacheFailure?.() && { conditionalCacheFailure: client.cacheFailure() }) };
+    }
+    case "allowance": {
+      const record = readRecord(absolute(o.record, "record"));
+      const client = clientFor(record, record.checkout);
+      const allowance = client.allowance(record.issue);
+      if (!allowance) throw new Error(`The sub_issues read of #${record.issue} returned no X-Ratelimit-Remaining and X-Ratelimit-Reset headers`);
+      return { subIssueAllowance: allowance, ...(client.cacheFailure() && { conditionalCacheFailure: client.cacheFailure() }) };
     }
     case "plan": {
-      const record = readRecord(absolute(o.record, "record"));
+      const record = recordSessions(absolute(o.record, "record"));
       const plan = planDispatch({ record, snapshot: readJson(absolute(o.snapshot, "snapshot")), observations: readOptional(o.observations), preflights: (o.preflight ? o.preflight.split(",") : []).map((f) => readJson(absolute(f, "preflight"))), freeBytes: freeBytesAt(record.checkout), defaults, machine: observeWriterMachine(record) });
       if (o.out) fs.writeFileSync(absolute(o.out, "out"), JSON.stringify(plan, null, 2) + "\n");
       const checkpoint = autoCheckpoint(absolute(o.record, "record"), { coordinator: record.coordinator.session, transition: "a new plan", github, plan, onlyIfChanged: true });
-      return checkpoint ? { ...plan, checkpoint } : plan;
+      return { ...plan, writers: writerIdentities(record), ...(checkpoint && { checkpoint }) };
     }
     case "claim": return mutate((r) => claim(r, { plan: absolute(o.plan, "plan"), ticket: number(), worktree: o.worktree, branch: o.branch, artifactParent: o.artifactParent, operation: o.operation, evidence: o.evidence, machine: observeWriterMachine(r), observations: readOptional(o.observations), freeBytes: freeBytesAt(r.checkout) }));
     case "launch": return mutate((r) => launch(r, { ticket: number(), executable: o.executable, args: o.arg ?? [], prompt: o.prompt, observe: observeWriterMachine, observations: readOptional(o.observations) }));
@@ -2164,8 +2788,23 @@ export function main(argv, { defaults = readWriterDefaults(), github, runners = 
     case "deliver": return mutate((r) => deliver(r, { ticket: number(), retry: Boolean(o.retry) }));
     case "delivered": return mutate((r) => delivered(r, { ticket: number(), evidence: o.evidence }));
     case "request": return mutate((r) => request(r, { ticket: number(), text: o.text, source: o.source }));
-    case "relay": return mutate((r) => relay(r, { ticket: number(), request: o.request, to: o.to }));
-    case "answer": return mutate((r) => answer(r, { ticket: number(), request: o.request, text: o.text, retry: Boolean(o.retry) }));
+    case "asked": {
+      const filed = oneRequest(number());
+      const record = readRecord(absolute(o.record, "record"));
+      const plan = o.plan === undefined ? undefined : absolute(o.plan, "plan");
+      const raised = record.filed?.[number()]?.outcome?.kind === "maintainer" ? record.filed[number()].outcome.maintainerRequest?.number : undefined;
+      const waitingOn = raised ?? (plan ? readJson(plan).tickets?.find((t) => t.number === number())?.maintainerRequest?.filed : undefined);
+      const previous = typeof waitingOn === "number" ? waitingOn : waitingOn?.state === "closed" ? waitingOn.number : undefined;
+      const previousRequest = filed && previous !== undefined ? requestFacts(previous, { tracker: requestsFor(record), holding: number() }) : undefined;
+      return mutate((r) => asked(r, { plan, ticket: number(), maintainerRequest: filed, previousRequest }));
+    }
+    case "relay": {
+      const filed = oneRequest(number());
+      const before = readRecord(absolute(o.record, "record")).tickets?.[number()]?.requests?.find((q) => q.id === o.request)?.relayed?.maintainerRequest?.number;
+      const relayedBefore = filed && Number.isSafeInteger(before) && before !== filed.number ? requestFacts(before, { tracker: requestsFor(readRecord(absolute(o.record, "record"))), holding: number() }) : undefined;
+      return mutate((r) => relay(r, { ticket: number(), request: o.request, to: o.to, maintainerRequest: filed, relayedBefore }));
+    }
+    case "answer": { const filed = oneRequest(); return mutate((r) => answer(r, { ticket: number(), request: o.request, text: o.text, retry: Boolean(o.retry), maintainerRequest: filed })); }
     case "answered": return mutate((r) => answered(r, { ticket: number(), request: o.request, evidence: o.evidence }));
     case "launched": return mutate((r) => launched(r, { ticket: number(), handleKind: o.handleKind, handle: o.handle, observedOn: o.observedOn }));
     case "check-in": { const file = absolute(o.record, "record"); return mutate((r) => recordCheckIn(r, { job: o.job, none: o.none, file, defaults })); }
@@ -2180,18 +2819,54 @@ export function main(argv, { defaults = readWriterDefaults(), github, runners = 
     case "disk-recovery": return mutate((r) => diskRecovery(r, { removed: o.removed, branch: o.branch, classifier: o.classifier }));
     case "clean-artifacts": return mutate((r) => cleanArtifacts(r, { ticket: number() }));
     case "filed": return mutate((r) => filed(r, { filed: integer(o.filed, "filed"), ticket: o.ticket === undefined ? undefined : number(), pr: o.pr === undefined ? undefined : integer(o.pr, "pr"), source: o.source, reading: o.reading }));
+    case "external-delivery": {
+      if ((o.repo === undefined) !== (o.pr === undefined)) throw new Error("--repo and --pr go together: they name the pull request that delivered the ticket");
+      const pull = o.pr === undefined ? undefined : pullFor(o.repo, integer(o.pr, "pr"));
+      const request = oneRequest(number());
+      const snapshot = readJson(absolute(o.snapshot, "snapshot"));
+      const duplicateMarked = o.duplicateOf === undefined ? undefined : (() => { const record = readRecord(absolute(o.record, "record")); return duplicateMark(clientFor(record, record.checkout).timeline(number())); })();
+      return mutate((r) => externalDelivery(r, { ticket: number(), snapshot, evidence: o.evidence, pull, duplicateOf: o.duplicateOf === undefined ? undefined : integer(o.duplicateOf, "duplicate-of"), duplicateMarked, maintainerRequest: request }));
+    }
     case "dismiss": return mutate((r) => dismiss(r, { filed: integer(o.filed, "filed"), ticket: o.ticket === undefined ? undefined : number(), evidence: o.evidence }));
-    case "triage": return mutate((r) => triage(r, { filed: integer(o.filed, "filed"), outcome: o.outcome, slice: o.slice === undefined ? undefined : integer(o.slice, "slice"), under: o.under === undefined ? undefined : integer(o.under, "under"), reason: o.reason, question: o.question }));
-    case "interim": { if ((o.decision?.length ?? 0) > 1) throw new Error("--decision given twice"); return mutate((r) => interim(r, { filed: integer(o.filed, "filed"), decision: o.decision?.[0], evidence: o.evidence })); }
-    case "brief": return brief(readRecord(absolute(o.record, "record")), absolute(o.plan, "plan"), number(), o.decision ?? [], defaults);
+    case "triage": { const filed = oneRequest(integer(o.filed, "filed")); return mutate((r) => triage(r, { filed: integer(o.filed, "filed"), outcome: o.outcome, slice: o.slice === undefined ? undefined : integer(o.slice, "slice"), under: o.under === undefined ? undefined : integer(o.under, "under"), reason: o.reason, question: o.question, maintainerRequest: filed })); }
+    case "interim": {
+      if (o.decision || o.evidence) throw new Error(`interim ${TYPED_DECISION}`);
+      const filed = oneRequest();
+      return mutate((r) => interim(r, { filed: integer(o.filed, "filed"), maintainerRequest: filed }));
+    }
+    case "brief": {
+      if (o.decision) throw new Error(`brief ${TYPED_DECISION}`);
+      return brief(readRecord(absolute(o.record, "record")), absolute(o.plan, "plan"), number(), requestsOf(), defaults);
+    }
     case "recover-lock": return { result: recoverLock(absolute(o.record, "record")) };
-    default: throw new Error("Usage: issue-run.mjs init|snapshot|plan|claim|launch|launched|acknowledged|deliver|delivered|request|relay|answer|answered|adopt|reconcile|withdraw|verify|writer-session|release|result|open|opened|resume|contact|contacted|schedule|check-in|checked-in|disk-recovery|clean-artifacts|filed|dismiss|triage|interim|brief|recover-lock --option value ...");
+    case "watch": {
+      const file = absolute(o.record, "record");
+      const work = absolute(o.workDir, "work-dir");
+      const pass = (extra) => [...extra, "--record", file];
+      const observe = () => {
+        main(pass(["snapshot", "--out", path.join(work, "watch-snapshot.json")]), { defaults, github, repos, clientFor, requestsFor });
+        const plan = main(pass(["plan", "--snapshot", path.join(work, "watch-snapshot.json"), "--out", path.join(work, "watch-plan.json"), ...(o.observations ? ["--observations", o.observations] : []), ...(o.preflight ? ["--preflight", o.preflight] : [])]), { defaults, github, repos, clientFor, requestsFor });
+        const record = readRecord(file);
+        const groups = listRequests(requestsFor(record), repos ?? readRepos(), { owner: requestOwner(record) });
+        const requests = Object.entries(groups).flatMap(([group, list]) => list.map((issue) => ({ number: issue.number, group, fallback: readDataLine(issue.body ?? "")?.fallback ?? null })));
+        return { plan, requests };
+      };
+      const recordQuiet = (outcome) => {
+        const record = readRecord(file);
+        updateRecord(file, { expectRevision: record.revision, coordinator: o.coordinator }, (r) => checkedIn(r, { outcome }));
+        autoCheckpoint(file, { coordinator: o.coordinator, transition: "a quiet watch check", github });
+      };
+      const intervalMinutes = o.intervalMinutes === undefined ? undefined : Number(o.intervalMinutes);
+      if (!samePath(work, path.dirname(file))) throw new Error(`--work-dir must be the record's folder, ${path.dirname(file)}, where the gate reads the heartbeat`);
+      return startWatch({ workDir: work, record: file, intervalMinutes: intervalMinutes ?? WATCH_DEFAULTS.intervalMinutes, ...liveness, run: (beat) => runWatch({ observe: liveness.observe ?? observe, recordQuiet: liveness.recordQuiet ?? recordQuiet, beat, now: liveness.now, sleep: liveness.sleep ?? ((ms) => new Promise((done) => setTimeout(done, ms))), intervalMinutes, maxHours: o.maxHours === undefined ? undefined : Number(o.maxHours) }) });
+    }
+    default: throw new Error("Usage: issue-run.mjs init|snapshot|allowance|plan|watch|claim|launch|launched|acknowledged|deliver|delivered|request|relay|asked|answer|answered|adopt|reconcile|withdraw|verify|writer-session|release|result|open|opened|resume|contact|contacted|schedule|check-in|checked-in|disk-recovery|clean-artifacts|filed|dismiss|triage|interim|brief|recover-lock --option value ...");
   }
 }
 
 if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
-    const output = main(process.argv.slice(2));
+    const output = await main(process.argv.slice(2));
     console.log(typeof output === "string" ? output : JSON.stringify(output, null, 2));
     if (output?.checkpoint?.saved === false) { console.error(`The record changed locally, but its checkpoint was not saved: ${output.checkpoint.reason}`); process.exitCode = 3; }
   } catch (error) { console.error(error.message); process.exitCode = 1; }

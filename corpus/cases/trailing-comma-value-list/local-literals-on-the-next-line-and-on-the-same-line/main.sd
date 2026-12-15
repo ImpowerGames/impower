@@ -1,0 +1,10 @@
+function f()
+  local a, t, f, n = 1,
+    true, false,
+    nil
+  local b, u = 2, true
+  return tostring(t) .. tostring(f) .. tostring(n) .. tostring(u)
+end
+scene start
+  Value {f()}.
+end

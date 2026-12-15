@@ -1,67 +1,65 @@
 import {
-  FileCode,
-  FileText,
-  FileTypeCsv,
-  FileTypeHtml,
-  FileTypeJs,
-  FileTypeJsx,
-  FileTypePdf,
-  FileTypeTs,
-  FileTypeXml,
-  FileZip,
-  Folder,
-  FolderOpen,
+  BracketsIcon,
+  FolderIcon,
   type IconComponent,
-  Link,
-  Movie,
-  Music,
-  Photo,
-  Script,
-  WaveSaw,
+  ImageIcon,
+  LinkIcon,
+  MusicIcon,
+  OtherIcon,
+  SoundSpeakerIcon,
+  StoryIcon,
+  TextIcon,
+  VideoIcon,
 } from "@impower/impower-ui/icons";
+import { assetEndings } from "./assetTypes";
+
+const configuredCategory = (ext: string): "image" | "audio" | undefined => {
+  const { image, audio } = assetEndings.value;
+  return image.includes(ext) ? "image" : audio.includes(ext) ? "audio" : undefined;
+};
 
 const ICON_BY_EXT: Record<string, IconComponent> = {
-  sd: Script,
+  sd: StoryIcon,
 
-  txt: FileText,
-  md: FileText,
-  name: FileText,
+  txt: TextIcon,
+  md: TextIcon,
+  name: TextIcon,
 
-  json: FileCode,
-  js: FileTypeJs,
-  ts: FileTypeTs,
-  jsx: FileTypeJsx,
-  tsx: FileTypeJsx,
-  csv: FileTypeCsv,
-  xml: FileTypeXml,
+  json: BracketsIcon,
+  js: BracketsIcon,
+  ts: BracketsIcon,
+  jsx: BracketsIcon,
+  tsx: BracketsIcon,
+  csv: BracketsIcon,
+  xml: BracketsIcon,
 
-  png: Photo,
-  jpg: Photo,
-  jpeg: Photo,
-  gif: Photo,
-  webp: Photo,
-  svg: Photo,
+  png: ImageIcon,
+  jpg: ImageIcon,
+  jpeg: ImageIcon,
+  gif: ImageIcon,
+  webp: ImageIcon,
+  svg: ImageIcon,
 
-  mid: Music,
-  mp3: Music,
-  ogg: Music,
-  wav: Music,
-  m4a: Music,
+  mid: MusicIcon,
+  mp3: MusicIcon,
+  ogg: MusicIcon,
+  wav: MusicIcon,
+  m4a: MusicIcon,
 
-  mp4: Movie,
-  webm: Movie,
-  mov: Movie,
-  m4v: Movie,
-  ogv: Movie,
-  mkv: Movie,
-  avi: Movie,
+  mp4: VideoIcon,
+  webm: VideoIcon,
+  mov: VideoIcon,
+  m4v: VideoIcon,
+  ogv: VideoIcon,
+  mkv: VideoIcon,
+  avi: VideoIcon,
 
-  synth: WaveSaw,
+  synth: SoundSpeakerIcon,
 
-  url: Link,
-  zip: FileZip,
-  pdf: FileTypePdf,
-  html: FileTypeHtml,
+  url: LinkIcon,
+  zip: OtherIcon,
+  pdf: OtherIcon,
+  html: BracketsIcon,
 };
 
 export function extOf(path: string): string {
@@ -70,76 +68,17 @@ export function extOf(path: string): string {
   return dotIndex > 0 ? basename.slice(dotIndex + 1).toLowerCase() : "";
 }
 
-export type FileCategory = "image" | "audio" | "video" | "text" | "other";
-
-const CATEGORY_BY_EXT: Record<string, FileCategory> = {
-  png: "image",
-  jpg: "image",
-  jpeg: "image",
-  gif: "image",
-  webp: "image",
-  svg: "image",
-  bmp: "image",
-  ico: "image",
-  mid: "audio",
-  midi: "audio",
-  mp3: "audio",
-  ogg: "audio",
-  wav: "audio",
-  m4a: "audio",
-  aac: "audio",
-  flac: "audio",
-  mp4: "video",
-  webm: "video",
-  mov: "video",
-  avi: "video",
-  mkv: "video",
-  m4v: "video",
-  txt: "text",
-  md: "text",
-  name: "text",
-  sd: "text",
-  json: "text",
-  js: "text",
-  ts: "text",
-  jsx: "text",
-  tsx: "text",
-  csv: "text",
-  xml: "text",
-  html: "text",
-  url: "text",
-};
-
-export function fileCategory(path: string): FileCategory {
-  return CATEGORY_BY_EXT[extOf(path)] ?? "other";
-}
-
 export function iconForPath(
   path: string,
   isDirectory: boolean,
-  expanded = false,
 ): IconComponent {
   if (isDirectory) {
-    return expanded ? FolderOpen : Folder;
+    return FolderIcon;
   }
-  return ICON_BY_EXT[extOf(path)] ?? FileText;
-}
-
-export function isImagePath(path: string): boolean {
-  return ICON_BY_EXT[extOf(path)] === Photo;
-}
-
-export function iconForCategory(category: string | undefined): IconComponent {
-  switch (category) {
-    case "image":
-      return Photo;
-    case "audio":
-      return Music;
-    case "video":
-      return Movie;
-    case "text":
-      return FileText;
-    default:
-      return Link;
+  const ext = extOf(path);
+  const configured = configuredCategory(ext);
+  if (configured) {
+    return configured === "image" ? ImageIcon : MusicIcon;
   }
+  return ICON_BY_EXT[ext] ?? TextIcon;
 }

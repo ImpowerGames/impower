@@ -1,0 +1,8 @@
+{
+  "area": "program-divert-target-literal",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/program/programDivertTargetLiteral.test.ts",
+    "test": "an unresolved divert-target literal in an expression > to a missing target is an error at the literal, and the story plays"
+  }
+}

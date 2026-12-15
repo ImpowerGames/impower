@@ -1,0 +1,8 @@
+{
+  "area": "written-island-diagnostics-931",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/WrittenIslandDiagnostics931.test.ts",
+    "test": "written island syntax diagnostics own authored tokens > closed semicolon expression and genuine following function execute"
+  }
+}

@@ -1,0 +1,15 @@
+scene start
+  choose
+    Pick.
+    if false then
+      Also.
+    end
+    * One
+  end
+end
+function quiet()
+  local x = 1
+end
+function aside()
+  print("Aside.")
+end

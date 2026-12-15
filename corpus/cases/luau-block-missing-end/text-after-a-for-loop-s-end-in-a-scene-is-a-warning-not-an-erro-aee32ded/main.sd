@@ -1,0 +1,5 @@
+scene start
+  for i = 1, 2 do
+    x = 1
+  end of story.
+end

@@ -1,0 +1,15 @@
+store passes = 0
+scene main
+  label top
+  & passes = passes + 1
+  cycle
+    | Pick {cycle|b(1)|b(2)}.
+    | Pick {cycle|a(1)|a(2)}.
+  end
+  if passes < 3 then
+    -> top
+  end
+  done
+end
+function a(x) return "A" .. x end
+function b(x) return "B" .. x end

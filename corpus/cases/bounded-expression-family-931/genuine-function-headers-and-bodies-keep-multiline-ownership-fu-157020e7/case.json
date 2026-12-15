@@ -1,0 +1,8 @@
+{
+  "area": "bounded-expression-family-931",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/BoundedExpressionFamily931.test.ts",
+    "test": "closed narrative expression family > genuine function headers and bodies keep multiline ownership: function f(value)\n  local identity = function(\n    n\n  )\n    return n\n  end\n  return identity(value)\nend"
+  }
+}

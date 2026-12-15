@@ -1,0 +1,14 @@
+{"op":"createVm","ok":true,"diagnostics":[]}
+{"op":"capture","snapshot":"first"}
+{"op":"run","stop":{"kind":"beat","beat":{"text":"One 0 1.\n","styledText":"One 0 1.\n","tags":[],"display":[{"target":"action","text":"One 0 1."}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:6:1","previous":"main.sd:5:1","restsAfter":"main.sd:5:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}
+{"op":"capture","snapshot":"after-one"}
+{"op":"releaseSnapshot"}
+{"op":"restore","ok":false,"failure":{"kind":"staleSnapshot"}}
+{"op":"restore","ok":true}
+{"op":"run","stop":{"kind":"beat","beat":{"text":"One 0 1.\n","styledText":"One 0 1.\n","tags":[],"display":[{"target":"action","text":"One 0 1."}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:6:1","previous":"main.sd:5:1","restsAfter":"main.sd:5:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}
+{"op":"captureBeat","snapshot":"beat"}
+{"op":"releaseSnapshot"}
+{"op":"restore","ok":true}
+{"op":"reset","diagnostics":[]}
+{"op":"history","beats":[]}
+{"op":"restore","ok":false,"failure":{"kind":"staleSnapshot"}}

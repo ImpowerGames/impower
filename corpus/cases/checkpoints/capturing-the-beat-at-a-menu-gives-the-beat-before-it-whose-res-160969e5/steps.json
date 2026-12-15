@@ -1,0 +1,14 @@
+[
+  {"op":"createVm"},
+  {"op":"run"},
+  {"op":"run"},
+  {"op":"captureBeat","kind":"delta","as":"at-menu"},
+  {"op":"captureBeat","kind":"delta","as":"at-menu-again"},
+  {"op":"choose","index":1},
+  {"op":"run"},
+  {"op":"run"},
+  {"op":"restore","snapshot":"at-menu"},
+  {"op":"standing"},
+  {"op":"global","name":"picked"},
+  {"op":"run"}
+]

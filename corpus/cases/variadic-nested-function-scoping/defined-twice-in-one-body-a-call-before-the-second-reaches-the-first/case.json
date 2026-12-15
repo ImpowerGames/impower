@@ -1,0 +1,8 @@
+{
+  "area": "variadic-nested-function-scoping",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/VariadicNestedFunctionScoping.test.ts",
+    "test": "a variadic function statement in a function (I-1360) > defined twice in one body, a call before the second reaches the first"
+  }
+}

@@ -1,0 +1,8 @@
+scene start
+  Value {f()}.
+end
+function f()
+  type Alias = types
+    .Button
+  return 1
+end

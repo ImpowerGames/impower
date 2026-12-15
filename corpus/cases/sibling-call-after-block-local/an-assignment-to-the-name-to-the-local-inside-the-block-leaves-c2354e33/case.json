@@ -1,0 +1,8 @@
+{
+  "area": "sibling-call-after-block-local",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/SiblingCallAfterBlockLocal.test.ts",
+    "test": "a call by name after the block of a local of the name > an assignment to the name to the local inside the block leaves the function to the call after it"
+  }
+}

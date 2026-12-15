@@ -1,0 +1,13 @@
+function f()
+  print(
+    chain
+      | 1
+      | 2
+    end
+  )
+  return 3
+end
+
+scene start
+  Value {f()}.
+end

@@ -1,0 +1,9 @@
+theme dusk {
+  g = 7
+}
+function f()
+  return 0
+end
+scene start
+  Go {f()}. Registered {theme.dusk.g}.
+end

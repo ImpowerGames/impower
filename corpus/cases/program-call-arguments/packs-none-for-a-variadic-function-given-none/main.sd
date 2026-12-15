@@ -1,0 +1,21 @@
+function first(a)
+  return a
+end
+function pair(a, b)
+  return tostring(a) .. "/" .. tostring(b)
+end
+function count(...)
+  return select("#", ...)
+end
+function head(a, ...)
+  return tostring(a) .. ":" .. select("#", ...)
+end
+function noop()
+end
+scene start
+  Hello.
+  done
+end
+
+scene quiet
+end

@@ -1,0 +1,7 @@
+function f()
+  local a = 55 :: types.Number. --[[c]]
+if true then return 55 end
+end
+scene start
+  Value {f()}.
+end

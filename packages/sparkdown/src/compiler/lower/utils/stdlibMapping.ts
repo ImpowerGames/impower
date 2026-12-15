@@ -1,4 +1,6 @@
-import { lookupStdLibBuiltin } from "../../../runtime/StdLib";
+import {
+  lookupStdLibBuiltin,
+} from "../../../runtime/StdLibSignatures";
 
 export function mapStdLibCallToBuiltin(
   receiverName: string,

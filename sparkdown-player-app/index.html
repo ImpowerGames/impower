@@ -1,13 +1,33 @@
 <!doctype html>
-<html lang="en" style="background-color: hsl(210.6, 100%, 10%)">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <style id="first-paint">
+      html {
+        background-color: var(--panel);
+      }
+      html[data-backdrop="game"] {
+        background-color: #000;
+      }
+      html[data-backdrop="game"]:has(#game-view[inert]) {
+        background-color: var(--panel);
+      }
+    </style>
+    <script id="theme-pre-paint">
+      (() => {
+        const params = new URLSearchParams(location.hash.slice(1));
+        const theme = params.get("theme");
+        if (theme) document.documentElement.dataset.theme = theme;
+        const backdrop = params.get("backdrop");
+        if (backdrop) document.documentElement.dataset.backdrop = backdrop;
+      })();
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Sparkdown Player</title>
   </head>
 
   <body>
-    <spark-web-player toolbar fullscreen-button></spark-web-player>
+    <spark-web-player toolbar fullscreen-button placeholders></spark-web-player>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

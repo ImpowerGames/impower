@@ -1,0 +1,5 @@
+store s = queue | "x" | "y" end
+scene start
+  local v = cycle | "a" | "b" end
+  Top {v} {s}.
+end

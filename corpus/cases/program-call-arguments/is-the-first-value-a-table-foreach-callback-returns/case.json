@@ -1,0 +1,8 @@
+{
+  "area": "program-call-arguments",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/program/programCallArguments.test.ts",
+    "test": "what a metamethod or a builtin's callback returns > is the first value a `table.foreach` callback returns"
+  }
+}

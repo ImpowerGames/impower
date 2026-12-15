@@ -40,6 +40,7 @@ interface TextDocumentState {
   treeVersion?: number;
   text?: Text;
   annotators: SparkdownCombinedAnnotator;
+  validationNodes?: number;
 }
 
 export interface SparkdownDocumentSnapshot {
@@ -122,6 +123,7 @@ export class SparkdownDocumentRegistry {
         "incrementalParse",
         beforeDocument.uri,
       );
+      let validationNodes = 0;
       let changeDocument = new SparkdownDocument(
         beforeDocument.uri,
         beforeDocument.languageId,
@@ -198,9 +200,11 @@ export class SparkdownDocumentRegistry {
           this._annotate,
           afterDocument.uri,
         );
+        validationNodes += state.annotators.validationNodes;
       }
       state.treeVersion = afterDocument.version;
-      profile("end", this._profilerId, "incrementalParse", beforeDocument.uri);
+      state.validationNodes = validationNodes;
+      profile("end", this._profilerId, "incrementalParse", beforeDocument.uri, { validationNodes });
       if (DEBUG) {
         this.print(afterDocument.uri);
       }
@@ -214,7 +218,8 @@ export class SparkdownDocumentRegistry {
       state.treeFragments = TreeFragment.addTree(state.tree);
       state.annotators.create(state.tree, text, this._annotate, afterDocument.uri);
       state.treeVersion = afterDocument.version;
-      profile("end", this._profilerId, "fullParse", beforeDocument.uri);
+      state.validationNodes = state.annotators.validationNodes;
+      profile("end", this._profilerId, "fullParse", beforeDocument.uri, { validationNodes: state.validationNodes });
       if (DEBUG) {
         this.print(beforeDocument.uri);
       }
@@ -243,6 +248,10 @@ export class SparkdownDocumentRegistry {
     this.ensureParsed(uri);
     const state = this.getDocumentState(uri);
     return state.annotators.get();
+  }
+
+  validationNodes(uri: string): number | undefined {
+    return this._documentStates.get(uri)?.validationNodes;
   }
 
   memoStats(uri: string) {

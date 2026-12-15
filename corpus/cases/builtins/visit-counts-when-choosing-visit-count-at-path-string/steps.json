@@ -1,0 +1,22 @@
+[
+  {"op":"createVm"},
+  {"op":"saveValues"},
+  {"op":"saveValues"},
+  {"op":"start","target":{"kind":"flow","name":"TestKnot"}},
+  {"op":"saveValues"},
+  {"op":"saveValues"},
+  {"op":"standing"},
+  {"op":"run"},
+  {"op":"saveValues"},
+  {"op":"saveValues"},
+  {"op":"standing"},
+  {"op":"run"},
+  {"op":"saveValues"},
+  {"op":"choose","index":0},
+  {"op":"saveValues"},
+  {"op":"saveValues"},
+  {"op":"standing"},
+  {"op":"run"},
+  {"op":"saveValues"},
+  {"op":"saveValues"}
+]

@@ -1,0 +1,8 @@
+{
+  "area": "program-flows",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/program/programFlows.test.ts",
+    "test": "flows on the program engine > counts the labels written right before the label a jump lands on"
+  }
+}

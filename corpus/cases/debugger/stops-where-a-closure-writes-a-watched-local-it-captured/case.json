@@ -1,0 +1,8 @@
+{
+  "area": "debugger",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/memory/Debugger.test.ts",
+    "test": "a debugged run > stops where a closure writes a watched local it captured"
+  }
+}

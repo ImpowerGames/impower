@@ -1,0 +1,10 @@
+function f()
+  local t = {}
+  t.store = function(self) return 2 end
+  local x = 5
+  local a, b = t:store(), x
+  return a + b
+end
+scene start
+  Value {f()}.
+end

@@ -1,0 +1,10 @@
+scene start
+  choose
+    * BUNNY [send]: [Say nothing] ((play chime)) -> next
+  end
+end
+
+scene next
+  The door stays locked.
+  done
+end

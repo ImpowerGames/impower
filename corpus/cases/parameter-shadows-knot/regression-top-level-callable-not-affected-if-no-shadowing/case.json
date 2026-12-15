@@ -1,0 +1,8 @@
+{
+  "area": "parameter-shadows-knot",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/ParameterShadowsKnot.test.ts",
+    "test": "parameter / local shadowing of top-level knot names > regression: top-level callable not affected if no shadowing"
+  }
+}

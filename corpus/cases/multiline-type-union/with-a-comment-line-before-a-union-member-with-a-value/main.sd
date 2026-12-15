@@ -1,0 +1,9 @@
+scene start
+  Value {f()}.
+end
+function f()
+  local v: number
+  -- note
+  | string = 5
+  return v
+end

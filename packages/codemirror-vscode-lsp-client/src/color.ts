@@ -1,47 +1,32 @@
-import { EditorState, StateEffect, TransactionSpec } from "@codemirror/state";
 import {
-  Decoration,
-  DecorationSet,
-  EditorView,
-  ViewPlugin,
-  ViewUpdate,
-  WidgetType,
-} from "@codemirror/view";
+  ChangeDesc,
+  EditorState,
+  Extension,
+  Facet,
+  StateEffect,
+  StateField,
+  TransactionSpec,
+} from "@codemirror/state";
+import { Decoration, DecorationSet, EditorView } from "@codemirror/view";
 import type * as lsp from "vscode-languageserver-protocol";
 import { pullInBackground } from "./backgroundPull";
 import { LSPClient, LSPClientExtension } from "./client";
+import { colorValueOf, formatColorValue } from "./colorValue";
 import { LSPPlugin } from "./plugin";
 
-export const PICKER_WRAPPER_CLASS_NAME = "cm-color-picker";
-export const PICKER_BACKGROUND_CLASS_NAME = "cm-color-picker-background";
-export const PICKER_INPUT_CLASS_NAME = "cm-color-picker-input";
+const COLOR_SWATCH_CLASS_NAME = "cm-color-swatch";
+const COLOR_SWATCH_ALPHA_CLASS_NAME = "cm-color-swatch-alpha";
+const COLOR_PICKER_INPUT_CLASS_NAME = "cm-color-picker-input";
 
-export const colorPickerWidgetTheme = EditorView.baseTheme({
-  [`.${PICKER_WRAPPER_CLASS_NAME}`]: {
-    display: "inline-block",
-    cursor: "pointer",
-    border: "1px solid #888",
-    margin: "0 4px",
-    height: "14px",
-    width: "14px",
-    position: "relative",
-    borderRadius: "2px",
-  },
-  [`.${PICKER_BACKGROUND_CLASS_NAME}`]: {
-    position: "absolute",
-    inset: 0,
-    width: "100%",
-    height: "100%",
-    borderRadius: "1px",
-  },
-  [`.${PICKER_INPUT_CLASS_NAME}`]: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    opacity: 0,
-    width: "100%",
-    height: "100%",
-    cursor: "pointer",
+const colorSwatchTheme = EditorView.baseTheme({
+  [`.${COLOR_PICKER_INPUT_CLASS_NAME}`]: {
+    position: "fixed",
+    width: "1px",
+    height: "1px",
+    padding: "0",
+    border: "none",
+    opacity: "0",
+    pointerEvents: "none",
   },
 });
 
@@ -50,6 +35,27 @@ export interface DocumentColor {
   to: number;
   color: lsp.Color;
 }
+
+export interface ColorPick extends DocumentColor {
+  text: string;
+}
+
+export type ColorPickerPresenter = (pick: ColorPick) => void;
+
+const colorPickerPresenter = Facet.define<
+  ColorPickerPresenter,
+  ColorPickerPresenter | null
+>({
+  combine: (values) => values.at(-1) ?? null,
+});
+
+export function presentColorPicker(presenter: ColorPickerPresenter): Extension {
+  return colorPickerPresenter.of(presenter);
+}
+
+export const swatchPressChangesColor = Facet.define<boolean, boolean>({
+  combine: (values) => values.every(Boolean),
+});
 
 function numberToHex(c: number) {
   return Math.round(c).toString(16).padStart(2, "0");
@@ -144,136 +150,104 @@ export function getBestPresentationMatch(
   return looseMatch ?? presentations[0] ?? null;
 }
 
-export default class ColorPickerWidget extends WidgetType {
-  private readonly info: DocumentColor;
+export function colorPresentationFor(
+  presentations: lsp.ColorPresentation[],
+  text: string,
+): string | null {
+  if (presentations.length === 0) return null;
+  const best = getBestPresentationMatch(presentations, text.toLowerCase());
+  if (!best) return null;
+  const chosen = colorValueOf(best.label);
+  return chosen && text.trim().startsWith("#") && best.label.startsWith("#")
+    ? formatColorValue(chosen, text)
+    : best.label;
+}
 
-  constructor(info: DocumentColor) {
-    super();
-    this.info = info;
-  }
+export async function applyDocumentColor(
+  view: EditorView,
+  range: { from: number; to: number },
+  color: lsp.Color,
+): Promise<boolean> {
+  const plugin = LSPPlugin.get(view);
+  if (!plugin || view.state.readOnly) return false;
 
-  override eq(other: ColorPickerWidget) {
-    return (
-      other.info.color.red === this.info.color.red &&
-      other.info.color.green === this.info.color.green &&
-      other.info.color.blue === this.info.color.blue &&
-      other.info.color.alpha === this.info.color.alpha
-    );
-  }
+  const text = view.state.doc.sliceString(range.from, range.to);
 
-  override toDOM(view: EditorView) {
-    const wrapper = document.createElement("span");
-    wrapper.className = PICKER_WRAPPER_CLASS_NAME;
-
-    const rgba = colorToRGBA(this.info.color);
-
-    const backgroundColor = rgbaToCSS(rgba);
-
-    const backgroundSpan = document.createElement("span");
-    backgroundSpan.className = PICKER_BACKGROUND_CLASS_NAME;
-    backgroundSpan.style.backgroundColor = backgroundColor;
-    wrapper.appendChild(backgroundSpan);
-
-    const picker = document.createElement("input");
-    picker.className = PICKER_INPUT_CLASS_NAME;
-    picker.type = "color";
-    picker.value = rgbaToHex(rgba, false);
-
-    picker.onmousedown = (e) => {
-      e.stopPropagation();
-    };
-
-    picker.oninput = (e) => {
-      const hex = (e.target as HTMLInputElement).value;
-      const rgb = hexToRGB(hex);
-      const backgroundColor = rgbaToCSS({ ...rgb, a: rgba.a });
-      backgroundSpan.style.backgroundColor = backgroundColor;
-    };
-
-    picker.onchange = (e) => {
-      const hex = (e.target as HTMLInputElement).value;
-      const rgb = hexToRGB(hex);
-      const backgroundColor = rgbaToCSS({ ...rgb, a: rgba.a });
-      backgroundSpan.style.backgroundColor = backgroundColor;
-      this.handleColorChange(view, hex, this.info.color.alpha);
-    };
-
-    wrapper.appendChild(picker);
-    return wrapper;
-  }
-
-  override ignoreEvent(event: Event) {
+  try {
+    const presentations = await plugin.client.request<
+      lsp.ColorPresentationParams,
+      lsp.ColorPresentation[],
+      string
+    >("textDocument/colorPresentation", {
+      textDocument: { uri: plugin.uri },
+      color,
+      range: {
+        start: plugin.toPosition(range.from),
+        end: plugin.toPosition(range.to),
+      },
+    });
+    const insert = colorPresentationFor(presentations ?? [], text);
+    if (insert == null) return false;
     if (
-      event.target instanceof HTMLInputElement &&
-      event.target.type === "color"
+      view.state.readOnly ||
+      view.state.doc.sliceString(range.from, range.to) !== text
     ) {
       return false;
     }
-
-    const handledEvents = [
-      "mousedown",
-      "mouseup",
-      "click",
-      "mousemove",
-      "touchstart",
-    ];
-    if (handledEvents.includes(event.type)) {
-      return false;
-    }
-
+    view.dispatch({
+      changes: { from: range.from, to: range.to, insert },
+      userEvent: "input.color",
+    });
     return true;
+  } catch (err) {
+    console.error("LSP Color Presentation Error:", err);
+    return false;
   }
+}
 
-  private async handleColorChange(
-    view: EditorView,
-    hex: string,
-    alpha: number,
-  ) {
-    const plugin = LSPPlugin.get(view);
-    if (!plugin) return;
+function changeDocumentColor(view: EditorView, info: DocumentColor, hex: string) {
+  const rgb = hexToRGB(hex);
+  void applyDocumentColor(view, info, {
+    red: rgb.r / 255,
+    green: rgb.g / 255,
+    blue: rgb.b / 255,
+    alpha: info.color.alpha,
+  });
+}
 
-    const rgb = hexToRGB(hex);
-
-    const color: lsp.Color = {
-      red: rgb.r / 255,
-      green: rgb.g / 255,
-      blue: rgb.b / 255,
-      alpha: alpha,
-    };
-
-    const text = view.state.doc
-      .sliceString(this.info.from, this.info.to)
-      .toLowerCase();
-
+function openColorPicker(
+  view: EditorView,
+  info: DocumentColor,
+  rect: { left: number; bottom: number },
+): HTMLInputElement {
+  view.dom
+    .querySelectorAll(`.${COLOR_PICKER_INPUT_CLASS_NAME}`)
+    .forEach((el) => el.remove());
+  const picker = document.createElement("input");
+  picker.type = "color";
+  picker.className = COLOR_PICKER_INPUT_CLASS_NAME;
+  picker.tabIndex = -1;
+  picker.setAttribute("aria-hidden", "true");
+  picker.value = rgbaToHex(colorToRGBA(info.color), false);
+  picker.style.left = `${rect.left}px`;
+  picker.style.top = `${rect.bottom}px`;
+  picker.onchange = () => {
+    picker.remove();
+    changeDocumentColor(view, info, picker.value);
+  };
+  picker.onblur = () => picker.remove();
+  view.dom.appendChild(picker);
+  if (typeof picker.showPicker === "function") {
     try {
-      const presentations = await plugin.client.request<
-        lsp.ColorPresentationParams,
-        lsp.ColorPresentation[],
-        string
-      >("textDocument/colorPresentation", {
-        textDocument: { uri: plugin.uri },
-        color,
-        range: {
-          start: plugin.toPosition(this.info.from),
-          end: plugin.toPosition(this.info.to),
-        },
-      });
-
-      if (presentations && presentations.length > 0) {
-        const bestMatch = getBestPresentationMatch(presentations, text);
-
-        view.dispatch({
-          changes: {
-            from: this.info.from,
-            to: this.info.to,
-            insert: bestMatch!.label,
-          },
-        });
-      }
-    } catch (err) {
-      console.error("LSP Color Presentation Error:", err);
+      picker.showPicker();
+      return picker;
+    } catch {
+      picker.click();
+      return picker;
     }
   }
+  picker.click();
+  return picker;
 }
 
 const updateColorDecorationEffect = StateEffect.define<DocumentColor[]>({
@@ -310,39 +284,124 @@ export function setDocumentColors(
   return { effects };
 }
 
-const colorPickerPlugin = ViewPlugin.fromClass(
-  class {
-    decorations: DecorationSet;
+const swatchMark = (info: DocumentColor) =>
+  Decoration.mark({
+    class:
+      info.color.alpha < 1
+        ? `${COLOR_SWATCH_CLASS_NAME} ${COLOR_SWATCH_ALPHA_CLASS_NAME}`
+        : COLOR_SWATCH_CLASS_NAME,
+    attributes: { style: `--swatch: ${colorCSS(info)}` },
+  });
 
-    constructor() {
-      this.decorations = Decoration.none;
-    }
+interface DocumentColorSet {
+  colors: DocumentColor[];
+  decorations: DecorationSet;
+}
 
-    update(update: ViewUpdate) {
-      for (let tr of update.transactions) {
-        for (let e of tr.effects) {
-          if (e.is(updateColorDecorationEffect)) {
-            this.decorations = Decoration.set(
-              e.value.map((r) =>
-                Decoration.widget({
-                  widget: new ColorPickerWidget(r),
-                  side: 1,
-                }).range(r.from),
-              ),
-            );
-          }
-        }
-      }
+const mapDocumentColors = (colors: DocumentColor[], changes: ChangeDesc) =>
+  colors
+    .map((c) => ({
+      color: c.color,
+      from: changes.mapPos(c.from, 1),
+      to: changes.mapPos(c.to, -1),
+    }))
+    .filter((c) => c.from < c.to);
 
-      if (update.docChanged) {
-        this.decorations = this.decorations.map(update.changes);
-      }
-    }
+const documentColorField = StateField.define<DocumentColorSet>({
+  create() {
+    return { colors: [], decorations: Decoration.none };
   },
-  {
-    decorations: (v) => v.decorations,
+  update(value, tr) {
+    for (const effect of tr.effects) {
+      if (effect.is(updateColorDecorationEffect)) {
+        const colors = effect.value.filter((c) => c.from < c.to);
+        return {
+          colors,
+          decorations: Decoration.set(
+            colors.map((c) => swatchMark(c).range(c.from, c.to)),
+            true,
+          ),
+        };
+      }
+    }
+    if (tr.docChanged) {
+      return {
+        colors: mapDocumentColors(value.colors, tr.changes),
+        decorations: value.decorations.map(tr.changes),
+      };
+    }
+    return value;
   },
-);
+  provide: (f) => EditorView.decorations.from(f, (v) => v.decorations),
+});
+
+export function documentColorAt(
+  state: EditorState,
+  pos: number,
+): DocumentColor | null {
+  return (
+    state
+      .field(documentColorField, false)
+      ?.colors.find((c) => c.from <= pos && pos <= c.to) ?? null
+  );
+}
+
+export function changeableColorAt(
+  state: EditorState,
+  pos: number,
+): DocumentColor | null {
+  return state.readOnly ? null : documentColorAt(state, pos);
+}
+
+export function colorCSS(info: DocumentColor): string {
+  return rgbaToCSS(colorToRGBA(info.color));
+}
+
+function pickColor(
+  view: EditorView,
+  info: DocumentColor,
+  rect: () => { left: number; bottom: number },
+) {
+  const present = view.state.facet(colorPickerPresenter);
+  if (present) {
+    present({ ...info, text: view.state.doc.sliceString(info.from, info.to) });
+  } else {
+    openColorPicker(view, info, rect());
+  }
+}
+
+export function changeColorAt(view: EditorView, pos: number): boolean {
+  const info = changeableColorAt(view.state, pos);
+  if (!info) return false;
+  pickColor(view, info, () => {
+    const coords = view.coordsAtPos(info.from);
+    return { left: coords?.left ?? 0, bottom: coords?.bottom ?? 0 };
+  });
+  return true;
+}
+
+export const changeColor = (view: EditorView) =>
+  changeColorAt(view, view.state.selection.main.head);
+
+const colorSwatchPress = EditorView.domEventHandlers({
+  click(event, view) {
+    if (!(event.target instanceof Element)) return false;
+    if (view.state.readOnly || !view.state.facet(swatchPressChangesColor)) {
+      return false;
+    }
+    const swatch = event.target.closest<HTMLElement>(
+      `.${COLOR_SWATCH_CLASS_NAME}`,
+    );
+    if (!swatch || !view.contentDOM.contains(swatch)) return false;
+    const pos = view.posAtDOM(swatch, 0);
+    const info = view.state
+      .field(documentColorField)
+      .colors.find((c) => c.from <= pos && pos < c.to);
+    if (!info) return false;
+    pickColor(view, info, () => swatch.getBoundingClientRect());
+    return false;
+  },
+});
 
 export async function updateDocumentColors(client: LSPClient, uri: string) {
   let file = client.workspace.getFile(uri);
@@ -399,6 +458,6 @@ export function serverColorDecorations(): LSPClientExtension {
         );
       },
     },
-    editorExtension: [colorPickerPlugin, colorPickerWidgetTheme],
+    editorExtension: [documentColorField, colorSwatchPress, colorSwatchTheme],
   };
 }

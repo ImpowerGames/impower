@@ -1,0 +1,8 @@
+{
+  "area": "chained-value-call",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/ChainedValueCall.test.ts",
+    "test": "chained value-calls f(a)(b) > IIFE inside assert: assert((function() return X end)() == X)"
+  }
+}

@@ -1,0 +1,5 @@
+store x = "mage"
+
+scene start
+  Value {plural(1) | one = "is" | other = "are"}.
+end

@@ -1,0 +1,7 @@
+scene start
+  Value {f()}.
+end
+function f()
+  local a, g, b = 1, function() return 7 end, 2
+  return g() + b
+end

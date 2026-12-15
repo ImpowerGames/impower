@@ -1,0 +1,8 @@
+{
+  "area": "glued-bare-value-2500",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/compiler/gluedBareValue2500.test.ts",
+    "test": "a glued match or plural with a bare value is reported, asking for brackets (#2500) > story text [\"choose\",\"  + Wait .. match the colours | or not .. then go\",\"    Done.\",\"end\"] is not reported and plays as written"
+  }
+}

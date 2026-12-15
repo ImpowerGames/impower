@@ -1,0 +1,11 @@
+function f(c)
+  local x = 0
+  if c then
+    x = 1
+  end
+  return x
+end
+
+scene start
+  {f(true)} {f(false)}
+end

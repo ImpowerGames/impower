@@ -1,0 +1,9 @@
+scene start
+  choose
+    ALICE: Pick one.
+    & x = x + 1
+    * One
+    * Two
+  end
+end
+store x = 0

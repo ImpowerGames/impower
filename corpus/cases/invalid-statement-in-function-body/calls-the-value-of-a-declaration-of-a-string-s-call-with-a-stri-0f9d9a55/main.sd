@@ -1,0 +1,17 @@
+function size(t)
+  return #t
+end
+
+function id(s)
+  return s
+end
+
+function f()
+  local x = id
+    "a"
+  return x
+end
+
+scene start
+  {f()}
+end

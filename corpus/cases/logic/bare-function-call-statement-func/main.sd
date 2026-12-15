@@ -1,0 +1,13 @@
+store counter = 0
+
+scene start
+  & inc()
+  & inc()
+  & inc()
+  count is {counter}
+  -> DONE
+end
+
+function inc()
+  counter = counter + 1
+end

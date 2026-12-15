@@ -1,0 +1,9 @@
+function f()
+  local g = function(v) return function() end end
+  local w = 5
+  local r = g (function() print(1) end)()
+  return w
+end
+scene start
+  Value {f()}.
+end

@@ -1,0 +1,9 @@
+scene start
+  // a whole-line scene comment
+  Action line one.
+  RAFFLES
+  // a whole-line dialogue comment
+  Real dialogue.
+  Action line two.
+  done
+end

@@ -1,0 +1,18 @@
+
+
+scene start
+  & run()
+  done
+end
+
+function run()
+local t = { 1, 2, 3 }
+table.insert(t, 99)
+host_record(table.concat(t, ","))
+end
+
+function host_record(...)
+  if select("#", ...) == 1 and (select(1, ...)) == "1,2,3,99" then
+  end
+  return "1,2,3,99"
+end

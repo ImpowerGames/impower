@@ -1,0 +1,8 @@
+{
+  "area": "threads",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/Threads.test.ts",
+    "test": "Threads (ported from inkjs) > thread reaching DONE terminates without taking down the main flow"
+  }
+}

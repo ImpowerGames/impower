@@ -1,0 +1,16 @@
+
+scene start
+  & run()
+  done
+end
+
+function run()
+pcall(function() assert(false, "boom") end)
+host_record("after pcall")
+end
+
+function host_record(...)
+  if select("#", ...) == 1 and (select(1, ...)) == "after pcall" then
+  end
+  return "after pcall"
+end

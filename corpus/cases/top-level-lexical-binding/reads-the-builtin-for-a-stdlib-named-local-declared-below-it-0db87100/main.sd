@@ -1,0 +1,7 @@
+scene start
+  local function g()
+    return type(print)
+  end
+  local print = 5
+  Got {g()}.
+end

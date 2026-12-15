@@ -1,0 +1,5 @@
+scene start
+  local id = function(x) return x end
+  local w = 5
+  Value {id(w)}.
+end

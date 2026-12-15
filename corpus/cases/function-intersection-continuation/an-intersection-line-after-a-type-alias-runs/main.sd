@@ -1,0 +1,9 @@
+scene start
+  Value {f()}.
+end
+function f()
+  type Combined = { x: number }
+    & { y: string }
+  local value: Combined = { x = 1, y = "ok" }
+  return value.x
+end

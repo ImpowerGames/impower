@@ -1,0 +1,9 @@
+scene start
+  -> greet("Ann")
+end
+scene greet(name)
+  branch opening
+    Inner {name}.
+  end
+  Hello {name}.
+end

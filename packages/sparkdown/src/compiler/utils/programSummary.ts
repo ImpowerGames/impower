@@ -15,6 +15,9 @@ export const programSummary = (
   summary: true,
   runnable,
   playRefusal: playRefusalOf(program),
+  sceneSpans: program.sceneSpans,
+  frontMatter: program.frontMatter,
+  ...(program.imageSizeRequests ? { imageSizeRequests: program.imageSizeRequests } : {}),
 });
 
 export const isSameProgram = (

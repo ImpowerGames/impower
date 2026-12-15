@@ -3,6 +3,7 @@ import { SparkdownNodeName } from "@impower/sparkdown/src/compiler/types/Sparkdo
 import { runOperandNameSpan } from "@impower/sparkdown/src/compiler/utils/runOperand";
 import { GrammarSyntaxNode } from "@impower/textmate-grammar-tree/src/tree/types/GrammarSyntaxNode";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
+import { defineTypeNode, isDefineMemberContent, propertyKeyNode } from "@impower/sparkdown/src/compiler/utils/defineParts";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
 import { Tree } from "@lezer/common";
 import { Position } from "vscode-languageserver";
@@ -15,7 +16,9 @@ const findCharacterNameValue = (
   | { symbol: GrammarSyntaxNode<SparkdownNodeName>; nameRange: Range; canRename: true }
   | undefined => {
   const contentNode = stack.find(
-    (n) => n.name === "LuauDoubleQuotedString_content",
+    (n) =>
+      n.name === "LuauDoubleQuotedString_content" ||
+      n.name === "LuauSingleQuotedString_content",
   );
   if (!contentNode) {
     return undefined;
@@ -23,13 +26,27 @@ const findCharacterNameValue = (
   const propertyDefinition = stack.find(
     (n) => n.name === "LuauPropertyDefinition",
   );
-  if (!propertyDefinition) {
+  if (!propertyDefinition || !isDefineMemberContent(propertyDefinition.node.parent)) {
     return undefined;
   }
-  const propertyNameNode = getDescendent("LuauVariableName", propertyDefinition);
+  const keyNode = propertyKeyNode(propertyDefinition.node);
+  if (keyNode && keyNode.name !== "LuauVariableName") {
+    return undefined;
+  }
+  const assignmentBegin = keyNode
+    ? null
+    : getDescendent(["LuauVariableAssignment_begin", "LuauSparkdownExplicitVariableAssignment_begin"], propertyDefinition.node);
+  const propertyNameNode = keyNode ?? (assignmentBegin ? getDescendent("LuauVariableName", assignmentBegin) : null);
+  const propertyName = propertyNameNode
+    ? document.read(propertyNameNode.from, propertyNameNode.to).trim()
+    : "";
+  if (keyNode && propertyName !== "aliases") {
+    return undefined;
+  }
   if (
-    !propertyNameNode ||
-    document.read(propertyNameNode.from, propertyNameNode.to).trim() !== "name"
+    propertyName !== "aliases" &&
+    (propertyName !== "name" ||
+      contentNode.name !== "LuauDoubleQuotedString_content")
   ) {
     return undefined;
   }
@@ -37,7 +54,7 @@ const findCharacterNameValue = (
   if (!defineNode) {
     return undefined;
   }
-  const parentNode = getDescendent("LuauDefineParentName", defineNode);
+  const parentNode = defineTypeNode(defineNode.node);
   if (
     !parentNode ||
     document.read(parentNode.from, parentNode.to).trim() !== "character"
@@ -81,11 +98,13 @@ export const getSymbol = (
         n.name === "DivertPartName" ||
         n.name === "LuauDefineName" ||
         n.name === "LuauDefineParentName" ||
+        n.name === "LuauDefineKindName" ||
         n.name === "StylingDeclarationScalarPropertyName" ||
         n.name === "DeclarationScalarPropertyKey" ||
         n.name === "BuiltinComponentName" ||
         n.name === "CustomComponentName" ||
         n.name === "LuauSparkleElementName" ||
+        n.name === "LuauSparkleEntryElementName" ||
         n.name === "LuauSparkleClassName" ||
         n.name === "ComponentName" ||
         n.name === "PropertyName" ||
@@ -93,6 +112,7 @@ export const getSymbol = (
         n.name === "LuauVariableName" ||
         n.name === "TypeName" ||
         n.name === "DialogueCharacterName" ||
+        n.name === "DialogueCharacterSpeaker" ||
         n.name === "AssetCommandFileName" ||
         n.name === "AssetCommandTarget" ||
         n.name === "NameValue" ||

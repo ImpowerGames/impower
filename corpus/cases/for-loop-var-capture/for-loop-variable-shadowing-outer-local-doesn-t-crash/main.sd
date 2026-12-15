@@ -1,0 +1,12 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+local b = "outer"
+assert((function() local sum = 0 for b=1,3 do sum = sum + b end return sum end)() == 6)
+
+end

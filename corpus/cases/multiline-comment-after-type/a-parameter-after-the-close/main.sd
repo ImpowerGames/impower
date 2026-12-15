@@ -1,0 +1,7 @@
+function f(a: number --[[a
+  b]], c: number)
+  return a + c
+end
+scene start
+  Value {f(2, 3)}.
+end

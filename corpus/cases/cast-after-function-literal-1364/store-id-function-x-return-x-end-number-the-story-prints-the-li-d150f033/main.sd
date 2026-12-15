@@ -1,0 +1,5 @@
+store id = function(x) return x end :: () -> number
+scene start
+  local w = 5
+  Value {id(w)}.
+end

@@ -45,11 +45,7 @@ Key things to know:
   `[[image]]` / `((audio))` / `<text>` directives — none of these survive
   into the token stream. The token's `text` field for an action containing
   `the door [[show door]] opens` will already be `the door opens`.
-- **Inline emphasis markers stay literal in the token text.** The PDF only
-  resolves them at render time, via `styleText()`
-  (`packages/sparkdown-screenplay/src/utils/styleText.ts`). `**bold**` stays
-  as `**bold**` in the token text and becomes `{ text: "bold", bold: true }`
-  at render time.
+- **Inline emphasis stays in the token's styled text as tag codes.** The PDF only resolves them at render time, via `styleText()` (`packages/sparkdown-screenplay/src/utils/styleText.ts`). `*bold*` and `<b>bold</b>` both become `{ text: "bold", bold: true }` at render time; `<i>` or `/`, `<u>` or `_`, `<s>` or `-`, and `<align=center>` or `^` set `italic`, `underline`, `strike` and `align: "center"` the same way.
 - **The typesetter handles dual dialogue** by creating a `dual` span whose
   `positions.l` and `positions.r` hold each side's PageLines.
 

@@ -1,0 +1,4 @@
+scene start
+  local id: () -> --[[c]] <T>(T) -> T = function() return function(x) return x end end
+  Value {id()(5)}.
+end

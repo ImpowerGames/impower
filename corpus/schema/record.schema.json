@@ -1,0 +1,914 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "record.schema.json",
+  "title": "One expected record of a corpus case (a line of expected.jsonl)",
+  "type": "object",
+  "required": ["op"],
+  "properties": {
+    "op": {
+      "enum": [
+        "createVm",
+        "setProgram",
+        "reset",
+        "reseed",
+        "start",
+        "run",
+        "choose",
+        "call",
+        "standing",
+        "global",
+        "setGlobal",
+        "toSave",
+        "loadSave",
+        "capture",
+        "captureBeat",
+        "restore",
+        "releaseSnapshot",
+        "history",
+        "saveValues",
+        "applySaveValues",
+        "loadSaveValues",
+        "savedKey",
+        "placeSavedKey",
+        "setWatches",
+        "threads",
+        "frames",
+        "variables",
+        "setVariable",
+        "setDecisions",
+        "extendDecisions",
+        "decisionCursors",
+        "snapshotDigest",
+        "trackWrites",
+        "takeWriteSummary",
+        "trackChanges",
+        "callTracked",
+        "takeChanges",
+        "restoreChanges"
+      ]
+    }
+  },
+  "allOf": [
+    { "if": { "properties": { "op": { "const": "createVm" } } }, "then": { "$ref": "#/$defs/createVm" } },
+    { "if": { "properties": { "op": { "const": "setProgram" } } }, "then": { "$ref": "#/$defs/setProgram" } },
+    { "if": { "properties": { "op": { "const": "reset" } } }, "then": { "$ref": "#/$defs/reset" } },
+    { "if": { "properties": { "op": { "const": "reseed" } } }, "then": { "$ref": "#/$defs/reseed" } },
+    { "if": { "properties": { "op": { "const": "start" } } }, "then": { "$ref": "#/$defs/start" } },
+    { "if": { "properties": { "op": { "const": "run" } } }, "then": { "$ref": "#/$defs/run" } },
+    { "if": { "properties": { "op": { "const": "choose" } } }, "then": { "$ref": "#/$defs/choose" } },
+    { "if": { "properties": { "op": { "const": "call" } } }, "then": { "$ref": "#/$defs/call" } },
+    { "if": { "properties": { "op": { "const": "standing" } } }, "then": { "$ref": "#/$defs/standing" } },
+    { "if": { "properties": { "op": { "const": "global" } } }, "then": { "$ref": "#/$defs/global" } },
+    { "if": { "properties": { "op": { "const": "setGlobal" } } }, "then": { "$ref": "#/$defs/setGlobal" } },
+    { "if": { "properties": { "op": { "const": "toSave" } } }, "then": { "$ref": "#/$defs/toSave" } },
+    { "if": { "properties": { "op": { "const": "loadSave" } } }, "then": { "$ref": "#/$defs/loadSave" } },
+    { "if": { "properties": { "op": { "enum": ["capture", "captureBeat"] } } }, "then": { "$ref": "#/$defs/capture" } },
+    { "if": { "properties": { "op": { "const": "restore" } } }, "then": { "$ref": "#/$defs/restore" } },
+    { "if": { "properties": { "op": { "const": "releaseSnapshot" } } }, "then": { "$ref": "#/$defs/releaseSnapshot" } },
+    { "if": { "properties": { "op": { "const": "history" } } }, "then": { "$ref": "#/$defs/history" } },
+    { "if": { "properties": { "op": { "const": "saveValues" } } }, "then": { "$ref": "#/$defs/saveValues" } },
+    { "if": { "properties": { "op": { "const": "applySaveValues" } } }, "then": { "$ref": "#/$defs/applySaveValues" } },
+    { "if": { "properties": { "op": { "const": "loadSaveValues" } } }, "then": { "$ref": "#/$defs/loadSaveValues" } },
+    { "if": { "properties": { "op": { "const": "savedKey" } } }, "then": { "$ref": "#/$defs/savedKey" } },
+    { "if": { "properties": { "op": { "const": "placeSavedKey" } } }, "then": { "$ref": "#/$defs/placeSavedKey" } },
+    { "if": { "properties": { "op": { "enum": ["setWatches", "setDecisions", "extendDecisions", "trackWrites", "trackChanges", "restoreChanges"] } } }, "then": { "$ref": "#/$defs/releaseSnapshot" } },
+    { "if": { "properties": { "op": { "const": "threads" } } }, "then": { "$ref": "#/$defs/threads" } },
+    { "if": { "properties": { "op": { "const": "frames" } } }, "then": { "$ref": "#/$defs/frames" } },
+    { "if": { "properties": { "op": { "const": "variables" } } }, "then": { "$ref": "#/$defs/variables" } },
+    { "if": { "properties": { "op": { "const": "setVariable" } } }, "then": { "$ref": "#/$defs/setVariable" } },
+    { "if": { "properties": { "op": { "const": "decisionCursors" } } }, "then": { "$ref": "#/$defs/decisionCursors" } },
+    { "if": { "properties": { "op": { "const": "snapshotDigest" } } }, "then": { "$ref": "#/$defs/snapshotDigest" } },
+    { "if": { "properties": { "op": { "const": "takeWriteSummary" } } }, "then": { "$ref": "#/$defs/takeWriteSummary" } },
+    { "if": { "properties": { "op": { "const": "callTracked" } } }, "then": { "$ref": "#/$defs/callTracked" } },
+    { "if": { "properties": { "op": { "const": "takeChanges" } } }, "then": { "$ref": "#/$defs/takeChanges" } }
+  ],
+  "$defs": {
+    "whole": { "type": "integer", "minimum": 0 },
+    "position": { "type": "string", "pattern": "^([A-Za-z0-9_-]([A-Za-z0-9._-]*[A-Za-z0-9_-])?/)*[A-Za-z0-9_-]([A-Za-z0-9._-]*[A-Za-z0-9_-])?:[1-9][0-9]*:[1-9][0-9]*$" },
+    "menuSite": { "anyOf": [{ "const": "start" }, { "$ref": "#/$defs/position" }] },
+    "placed": { "anyOf": [{ "type": "null" }, { "$ref": "#/$defs/position" }] },
+    "texts": { "type": "array", "items": { "type": "string" } },
+    "positions": { "type": "array", "items": { "$ref": "#/$defs/position" } },
+    "names": { "type": "array", "items": { "$ref": "#/$defs/name" } },
+    "deps": {
+      "required": ["globals", "tables", "otherTables"],
+      "properties": {
+        "globals": { "$ref": "#/$defs/texts" },
+        "tables": { "$ref": "#/$defs/names" },
+        "otherTables": { "$ref": "#/$defs/whole" }
+      }
+    },
+    "valueRef": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["kind", "value"],
+          "additionalProperties": false,
+          "properties": {
+            "kind": { "const": "value" },
+            "value": { "$ref": "value.schema.json#/$defs/plain" }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["kind", "table"],
+          "additionalProperties": false,
+          "properties": { "kind": { "const": "table" }, "table": { "$ref": "#/$defs/name" } }
+        },
+        {
+          "type": "object",
+          "required": ["kind", "function"],
+          "additionalProperties": false,
+          "properties": { "kind": { "const": "function" }, "function": { "$ref": "#/$defs/name" } }
+        }
+      ]
+    },
+    "conditionCursors": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["site", "taken"],
+        "additionalProperties": false,
+        "properties": { "site": { "$ref": "#/$defs/position" }, "taken": { "$ref": "#/$defs/whole" } }
+      }
+    },
+    "menuCursors": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["site", "taken"],
+        "additionalProperties": false,
+        "properties": { "site": { "$ref": "#/$defs/menuSite" }, "taken": { "$ref": "#/$defs/whole" } }
+      }
+    },
+    "threads": {
+      "required": ["threads"],
+      "additionalProperties": false,
+      "properties": {
+        "op": true,
+        "threads": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["current"],
+            "additionalProperties": false,
+            "properties": { "current": { "type": "boolean" } }
+          }
+        }
+      }
+    },
+    "frames": {
+      "required": ["frames"],
+      "additionalProperties": false,
+      "properties": {
+        "op": true,
+        "frames": {
+          "anyOf": [
+            { "type": "null" },
+            {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["kind", "name", "scope", "address"],
+                "additionalProperties": false,
+                "properties": {
+                  "kind": { "enum": ["tunnel", "function", "call"] },
+                  "name": { "type": "string" },
+                  "scope": { "type": "string" },
+                  "address": { "$ref": "#/$defs/placed" }
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "variables": {
+      "required": ["variables"],
+      "additionalProperties": false,
+      "properties": {
+        "op": true,
+        "variables": {
+          "anyOf": [
+            { "type": "null" },
+            {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["name", "value"],
+                "additionalProperties": false,
+                "properties": { "name": { "type": "string" }, "value": { "$ref": "#/$defs/valueRef" } }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "setVariable": {
+      "oneOf": [
+        { "$ref": "#/$defs/done" },
+        {
+          "$ref": "#/$defs/declined",
+          "properties": {
+            "failure": {
+              "additionalProperties": false,
+              "properties": { "kind": { "enum": ["noSuchFrame", "unknownVariable", "constant", "boundElsewhere"] } }
+            }
+          }
+        }
+      ]
+    },
+    "decisionCursors": {
+      "required": ["taken", "conditions", "choices"],
+      "additionalProperties": false,
+      "properties": {
+        "op": true,
+        "taken": { "$ref": "#/$defs/whole" },
+        "conditions": { "$ref": "#/$defs/conditionCursors" },
+        "choices": { "$ref": "#/$defs/menuCursors" }
+      }
+    },
+    "snapshotDigest": {
+      "required": ["digest"],
+      "additionalProperties": false,
+      "properties": { "op": true, "digest": { "anyOf": [{ "type": "null" }, { "$ref": "#/$defs/name" }] } }
+    },
+    "takeWriteSummary": {
+      "$ref": "#/$defs/deps",
+      "required": ["captures", "visits", "calls", "random"],
+      "unevaluatedProperties": false,
+      "properties": {
+        "op": true,
+        "captures": { "$ref": "#/$defs/whole" },
+        "visits": { "$ref": "#/$defs/texts" },
+        "calls": { "$ref": "#/$defs/whole" },
+        "random": { "type": "boolean" }
+      }
+    },
+    "takeChanges": {
+      "$ref": "#/$defs/deps",
+      "unevaluatedProperties": false,
+      "properties": { "op": true }
+    },
+    "callTracked": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/callFields",
+          "required": ["ok", "values", "reads"],
+          "unevaluatedProperties": false,
+          "properties": {
+            "op": true,
+            "ok": { "const": true },
+            "values": { "type": "array", "items": { "$ref": "#/$defs/valueRef" } },
+            "reads": { "type": "object", "$ref": "#/$defs/deps", "unevaluatedProperties": false }
+          }
+        },
+        {
+          "$ref": "#/$defs/declined",
+          "properties": {
+            "failure": {
+              "oneOf": [
+                {
+                  "additionalProperties": false,
+                  "properties": { "kind": { "enum": ["unknownFunction", "paused"] } }
+                },
+                {
+                  "required": ["index"],
+                  "additionalProperties": false,
+                  "properties": { "kind": { "const": "staleArgument" }, "index": { "$ref": "#/$defs/whole" } }
+                },
+                {
+                  "$ref": "#/$defs/callFields",
+                  "required": ["reads"],
+                  "unevaluatedProperties": false,
+                  "properties": {
+                    "kind": { "const": "raised" },
+                    "reads": { "type": "object", "$ref": "#/$defs/deps", "unevaluatedProperties": false }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "beat": {
+      "type": "object",
+      "required": ["text", "styledText", "tags", "display"],
+      "additionalProperties": false,
+      "properties": {
+        "text": { "type": "string" },
+        "styledText": { "type": "string" },
+        "tags": { "$ref": "#/$defs/texts" },
+        "display": { "type": "array", "items": { "$ref": "value.schema.json#/$defs/plain" } }
+      }
+    },
+    "shownBeat": { "anyOf": [{ "type": "null" }, { "$ref": "#/$defs/beat" }] },
+    "choice": {
+      "type": "object",
+      "required": ["index", "address", "text", "styledText", "tags"],
+      "additionalProperties": false,
+      "properties": {
+        "index": { "$ref": "#/$defs/whole" },
+        "address": { "$ref": "#/$defs/position" },
+        "text": { "type": "string" },
+        "styledText": { "type": "string" },
+        "tags": { "$ref": "#/$defs/texts" }
+      }
+    },
+    "choices": { "type": "array", "items": { "$ref": "#/$defs/choice" } },
+    "stop": {
+      "type": "object",
+      "required": ["kind"],
+      "properties": { "kind": { "enum": ["beat", "choices", "chose", "ended", "stepLimit", "depthLimit", "breakpoint", "decision"] } },
+      "allOf": [
+        {
+          "if": { "properties": { "kind": { "const": "beat" } } },
+          "then": {
+            "required": ["beat"],
+            "additionalProperties": false,
+            "properties": { "kind": true, "beat": { "$ref": "#/$defs/beat" } }
+          }
+        },
+        {
+          "if": { "properties": { "kind": { "const": "choices" } } },
+          "then": {
+            "required": ["site", "caption", "choices"],
+            "additionalProperties": false,
+            "properties": {
+              "kind": true,
+              "site": { "$ref": "#/$defs/menuSite" },
+              "caption": { "$ref": "#/$defs/shownBeat" },
+              "choices": { "$ref": "#/$defs/choices" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "kind": { "const": "ended" } } },
+          "then": {
+            "required": ["ending", "last", "address", "tunnelReturn"],
+            "additionalProperties": false,
+            "properties": {
+              "kind": true,
+              "ending": { "enum": ["fin", "out", "error", null] },
+              "last": { "$ref": "#/$defs/shownBeat" },
+              "address": { "$ref": "#/$defs/placed" },
+              "tunnelReturn": { "type": "boolean" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "kind": { "const": "chose" } } },
+          "then": {
+            "required": ["site", "caption", "choices", "index"],
+            "additionalProperties": false,
+            "properties": {
+              "kind": true,
+              "site": { "$ref": "#/$defs/menuSite" },
+              "caption": { "$ref": "#/$defs/shownBeat" },
+              "choices": { "$ref": "#/$defs/choices" },
+              "index": { "$ref": "#/$defs/whole" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "kind": { "enum": ["stepLimit", "depthLimit", "breakpoint"] } } },
+          "then": { "additionalProperties": false, "properties": { "kind": true } }
+        },
+        {
+          "if": { "properties": { "kind": { "const": "decision" } } },
+          "then": {
+            "required": ["site", "on", "value", "raised"],
+            "additionalProperties": false,
+            "properties": {
+              "kind": true,
+              "site": { "$ref": "#/$defs/position" },
+              "on": { "enum": ["jump", "choice"] },
+              "value": { "type": ["boolean", "null"] },
+              "raised": { "$ref": "#/$defs/positions" }
+            }
+          }
+        }
+      ]
+    },
+    "standingFields": {
+      "required": ["status", "untouched", "at", "previous", "restsAfter", "callDepth"],
+      "properties": {
+        "status": { "enum": ["ready", "paused", "choosing", "stopped"] },
+        "untouched": { "type": "boolean" },
+        "at": { "$ref": "#/$defs/placed" },
+        "previous": { "$ref": "#/$defs/placed" },
+        "restsAfter": { "$ref": "#/$defs/placed" },
+        "callDepth": { "$ref": "#/$defs/whole" }
+      }
+    },
+    "diagnostic": {
+      "type": "object",
+      "required": ["severity", "message", "address"],
+      "additionalProperties": false,
+      "properties": {
+        "severity": { "enum": ["error", "warning"] },
+        "message": { "type": "string" },
+        "address": { "$ref": "#/$defs/placed" }
+      }
+    },
+    "diagnostics": { "type": "array", "items": { "$ref": "#/$defs/diagnostic" } },
+    "declarationDiagnostics": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["severity", "message", "address", "declaration", "global"],
+        "additionalProperties": false,
+        "properties": {
+          "severity": { "enum": ["error", "warning"] },
+          "message": { "type": "string" },
+          "address": { "$ref": "#/$defs/placed" },
+          "declaration": { "$ref": "#/$defs/position" },
+          "global": { "$ref": "#/$defs/whole" }
+        }
+      }
+    },
+    "callFields": {
+      "required": ["diagnostics", "conditions", "draws", "ambientReads"],
+      "properties": {
+        "diagnostics": { "$ref": "#/$defs/diagnostics" },
+        "conditions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["site", "value"],
+            "additionalProperties": false,
+            "properties": {
+              "site": { "$ref": "#/$defs/position" },
+              "value": { "type": "boolean" }
+            }
+          }
+        },
+        "draws": { "$ref": "#/$defs/whole" },
+        "ambientReads": { "$ref": "#/$defs/whole" }
+      }
+    },
+    "name": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+    "literal": { "$ref": "value.schema.json#/$defs/literal" },
+    "skippedValues": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": ["key", "reason"],
+            "additionalProperties": false,
+            "properties": { "key": { "type": "string" }, "reason": { "enum": ["unknownKey", "wrongType"] } }
+          },
+          {
+            "type": "object",
+            "required": ["form", "reason"],
+            "additionalProperties": false,
+            "properties": { "form": { "$ref": "#/$defs/name" }, "reason": { "enum": ["unknownKey", "wrongType"] } }
+          }
+        ]
+      }
+    },
+    "capture": {
+      "required": ["snapshot"],
+      "additionalProperties": false,
+      "properties": { "op": true, "snapshot": { "$ref": "#/$defs/name" } }
+    },
+    "restore": {
+      "oneOf": [
+        { "$ref": "#/$defs/done" },
+        {
+          "$ref": "#/$defs/declined",
+          "properties": {
+            "failure": {
+              "oneOf": [
+                { "additionalProperties": false, "properties": { "kind": { "const": "staleSnapshot" } } },
+                {
+                  "required": ["flow"],
+                  "additionalProperties": false,
+                  "properties": { "kind": { "const": "unplaced" }, "flow": { "type": ["string", "null"] } }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "releaseSnapshot": {
+      "additionalProperties": false,
+      "properties": { "op": true }
+    },
+    "history": {
+      "required": ["beats"],
+      "additionalProperties": false,
+      "properties": {
+        "op": true,
+        "beats": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["snapshot", "waited", "rewindFloor", "decisionsFixed", "decisions"],
+            "additionalProperties": false,
+            "properties": {
+              "snapshot": { "$ref": "#/$defs/name" },
+              "waited": { "type": "boolean" },
+              "rewindFloor": { "type": "boolean" },
+              "decisionsFixed": { "type": "boolean" },
+              "decisions": { "type": "array", "items": { "$ref": "#/$defs/position" } }
+            }
+          }
+        }
+      }
+    },
+    "saveValues": {
+      "required": ["values", "frames"],
+      "additionalProperties": false,
+      "properties": {
+        "op": true,
+        "values": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["key", "value"],
+            "additionalProperties": false,
+            "properties": { "key": { "type": "string" }, "value": { "$ref": "#/$defs/literal" } }
+          }
+        },
+        "frames": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["flow", "address", "scopes", "scopeFlows", "links"],
+            "additionalProperties": false,
+            "properties": {
+              "flow": { "type": ["string", "null"] },
+              "address": { "$ref": "#/$defs/placed" },
+              "scopes": {
+                "type": "array",
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": ["name"],
+                    "additionalProperties": false,
+                    "properties": { "name": { "type": "string" }, "value": { "$ref": "#/$defs/literal" } }
+                  }
+                }
+              },
+              "scopeFlows": { "$ref": "#/$defs/texts" },
+              "links": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["name", "frame", "scope"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "name": { "type": "string" },
+                    "frame": { "$ref": "#/$defs/whole" },
+                    "scope": { "$ref": "#/$defs/whole" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "applySaveValues": {
+      "required": ["skipped"],
+      "additionalProperties": false,
+      "properties": { "op": true, "skipped": { "$ref": "#/$defs/skippedValues" } }
+    },
+    "loadSaveValues": {
+      "oneOf": [
+        { "$ref": "#/$defs/done" },
+        {
+          "$ref": "#/$defs/declined",
+          "properties": {
+            "failure": {
+              "oneOf": [
+                {
+                  "required": ["message"],
+                  "additionalProperties": false,
+                  "properties": { "kind": { "const": "unreadable" }, "message": { "type": "string" } }
+                },
+                {
+                  "required": ["format", "message"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": { "const": "newerFormat" },
+                    "format": { "type": "integer" },
+                    "message": { "type": "string" }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "savedKey": {
+      "required": ["found"],
+      "additionalProperties": false,
+      "properties": { "op": true, "found": { "type": "boolean" } }
+    },
+    "placeSavedKey": {
+      "required": ["key"],
+      "additionalProperties": false,
+      "properties": { "op": true, "key": { "type": ["string", "null"] } }
+    },
+    "done": {
+      "type": "object",
+      "required": ["ok"],
+      "additionalProperties": false,
+      "properties": { "op": true, "ok": { "const": true } }
+    },
+    "declined": {
+      "type": "object",
+      "required": ["ok", "failure"],
+      "additionalProperties": false,
+      "properties": {
+        "op": true,
+        "ok": { "const": false },
+        "failure": { "type": "object", "required": ["kind"], "properties": { "kind": { "type": "string" } } }
+      }
+    },
+    "createVm": {
+      "required": ["ok", "diagnostics"],
+      "additionalProperties": false,
+      "properties": {
+        "op": true,
+        "ok": { "const": true },
+        "diagnostics": { "$ref": "#/$defs/declarationDiagnostics" }
+      }
+    },
+    "setProgram": {
+      "required": ["ok", "declarations", "diagnostics"],
+      "additionalProperties": false,
+      "properties": {
+        "op": true,
+        "ok": { "const": true },
+        "declarations": { "enum": ["carried", "rerun"] },
+        "diagnostics": { "$ref": "#/$defs/declarationDiagnostics" }
+      }
+    },
+    "reset": {
+      "required": ["diagnostics"],
+      "additionalProperties": false,
+      "properties": { "op": true, "diagnostics": { "$ref": "#/$defs/declarationDiagnostics" } }
+    },
+    "reseed": {
+      "oneOf": [
+        { "$ref": "#/$defs/done" },
+        {
+          "$ref": "#/$defs/declined",
+          "properties": {
+            "failure": {
+              "additionalProperties": false,
+              "properties": { "kind": { "enum": ["touched", "drawn"] } }
+            }
+          }
+        }
+      ]
+    },
+    "start": {
+      "oneOf": [
+        { "$ref": "#/$defs/done" },
+        {
+          "required": ["ok", "diagnostics", "skipped"],
+          "additionalProperties": false,
+          "properties": {
+            "op": true,
+            "ok": { "const": true },
+            "diagnostics": { "$ref": "#/$defs/declarationDiagnostics" },
+            "skipped": { "$ref": "#/$defs/skippedValues" }
+          }
+        },
+        {
+          "$ref": "#/$defs/declined",
+          "properties": {
+            "failure": {
+              "required": ["name"],
+              "additionalProperties": false,
+              "properties": { "kind": { "const": "unknownFlow" }, "name": { "type": "string" } }
+            }
+          }
+        }
+      ]
+    },
+    "run": {
+      "$ref": "#/$defs/callFields",
+      "required": ["stop", "standing"],
+      "unevaluatedProperties": false,
+      "properties": {
+        "op": true,
+        "stop": { "$ref": "#/$defs/stop" },
+        "breaks": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "required": ["kind", "address"],
+                "additionalProperties": false,
+                "properties": { "kind": { "const": "address" }, "address": { "$ref": "#/$defs/position" } }
+              },
+              {
+                "type": "object",
+                "required": ["kind", "watch"],
+                "additionalProperties": false,
+                "properties": { "kind": { "const": "write" }, "watch": { "$ref": "#/$defs/whole" } }
+              }
+            ]
+          }
+        },
+        "executed": { "$ref": "#/$defs/positions" },
+        "beatAddresses": { "$ref": "#/$defs/positions" },
+        "standing": {
+          "type": "object",
+          "$ref": "#/$defs/standingFields",
+          "unevaluatedProperties": false
+        }
+      }
+    },
+    "choose": {
+      "oneOf": [
+        { "$ref": "#/$defs/done" },
+        {
+          "$ref": "#/$defs/declined",
+          "properties": {
+            "failure": {
+              "oneOf": [
+                { "additionalProperties": false, "properties": { "kind": { "const": "noMenu" } } },
+                {
+                  "required": ["choices"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": { "const": "noSuchChoice" },
+                    "choices": { "$ref": "#/$defs/whole" }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "call": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/callFields",
+          "required": ["ok", "values"],
+          "unevaluatedProperties": false,
+          "properties": {
+            "op": true,
+            "ok": { "const": true },
+            "values": { "type": "array", "items": { "$ref": "value.schema.json#/$defs/plain" } }
+          }
+        },
+        {
+          "$ref": "#/$defs/declined",
+          "properties": {
+            "failure": {
+              "oneOf": [
+                {
+                  "additionalProperties": false,
+                  "properties": { "kind": { "enum": ["unknownFunction", "paused"] } }
+                },
+                {
+                  "$ref": "#/$defs/callFields",
+                  "unevaluatedProperties": false,
+                  "properties": { "kind": { "const": "raised" } }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "standing": {
+      "$ref": "#/$defs/standingFields",
+      "unevaluatedProperties": false,
+      "properties": { "op": true }
+    },
+    "global": {
+      "oneOf": [
+        {
+          "required": ["ok", "value"],
+          "additionalProperties": false,
+          "properties": { "op": true, "ok": { "const": true }, "value": { "$ref": "value.schema.json#/$defs/plain" } }
+        },
+        {
+          "$ref": "#/$defs/declined",
+          "properties": {
+            "failure": {
+              "additionalProperties": false,
+              "properties": { "kind": { "const": "unknownGlobal" } }
+            }
+          }
+        }
+      ]
+    },
+    "setGlobal": {
+      "oneOf": [
+        { "$ref": "#/$defs/done" },
+        {
+          "$ref": "#/$defs/declined",
+          "properties": {
+            "failure": {
+              "additionalProperties": false,
+              "properties": { "kind": { "enum": ["unknownGlobal", "constant"] } }
+            }
+          }
+        }
+      ]
+    },
+    "toSave": {
+      "oneOf": [
+        { "$ref": "#/$defs/done" },
+        {
+          "$ref": "#/$defs/declined",
+          "properties": {
+            "failure": {
+              "additionalProperties": false,
+              "properties": { "kind": { "const": "noBeatStart" } }
+            }
+          }
+        }
+      ]
+    },
+    "loadSave": {
+      "oneOf": [
+        {
+          "required": ["ok", "report", "chose", "diagnostics"],
+          "additionalProperties": false,
+          "properties": {
+            "op": true,
+            "ok": { "const": true },
+            "report": {
+              "type": "object",
+              "required": ["beat", "beats", "exact", "warnings", "chosen"],
+              "additionalProperties": false,
+              "properties": {
+                "beat": { "$ref": "#/$defs/whole" },
+                "beats": { "$ref": "#/$defs/whole" },
+                "exact": { "type": "boolean" },
+                "warnings": { "$ref": "#/$defs/texts" },
+                "chosen": { "enum": ["taken", "unplaced", null] }
+              }
+            },
+            "chose": {
+              "anyOf": [
+                { "type": "null" },
+                {
+                  "type": "object",
+                  "required": ["site", "caption", "choices", "index"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "site": { "$ref": "#/$defs/menuSite" },
+                    "caption": { "$ref": "#/$defs/shownBeat" },
+                    "choices": { "$ref": "#/$defs/choices" },
+                    "index": { "$ref": "#/$defs/whole" }
+                  }
+                }
+              ]
+            },
+            "diagnostics": { "$ref": "#/$defs/diagnostics" }
+          }
+        },
+        {
+          "$ref": "#/$defs/declined",
+          "properties": {
+            "failure": {
+              "oneOf": [
+                {
+                  "required": ["message"],
+                  "additionalProperties": false,
+                  "properties": { "kind": { "const": "unreadable" }, "message": { "type": "string" } }
+                },
+                {
+                  "required": ["format", "message"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": { "const": "newerFormat" },
+                    "format": { "type": "integer" },
+                    "message": { "type": "string" }
+                  }
+                },
+                {
+                  "required": ["flow", "message"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": { "const": "unplaced" },
+                    "flow": { "type": ["string", "null"] },
+                    "message": { "type": "string" }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  }
+}

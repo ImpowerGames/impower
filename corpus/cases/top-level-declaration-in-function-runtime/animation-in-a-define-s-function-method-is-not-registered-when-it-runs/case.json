@@ -1,0 +1,8 @@
+{
+  "area": "top-level-declaration-in-function-runtime",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/TopLevelDeclarationInFunctionRuntime.test.ts",
+    "test": "an animation or theme written inside a function (I-1405) > `animation` in a define's `function` method is not registered when it runs"
+  }
+}

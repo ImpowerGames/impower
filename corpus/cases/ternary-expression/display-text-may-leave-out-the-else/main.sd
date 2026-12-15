@@ -1,0 +1,6 @@
+scene start
+  A {if f() then "B"}.
+end
+function f()
+  return true
+end

@@ -1,0 +1,6 @@
+store five = 5
+scene start
+  {"5" == ("" .. five) and "same" or "different"}
+  {"blah" == ("" .. five) and "same" or "different"}
+  done
+end

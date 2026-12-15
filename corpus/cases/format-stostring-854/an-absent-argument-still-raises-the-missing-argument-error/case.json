@@ -1,0 +1,8 @@
+{
+  "area": "format-stostring-854",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/FormatSTostring854.test.ts",
+    "test": "string.format `%s` and `__tostring` > an absent argument still raises the missing-argument error"
+  }
+}

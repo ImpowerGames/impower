@@ -1,0 +1,8 @@
+{
+  "area": "luau-name-facts",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/compiler/luauNameFacts.test.ts",
+    "test": "shared AST name facts > a const in a function shadows the local as a local"
+  }
+}

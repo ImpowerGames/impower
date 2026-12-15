@@ -1,0 +1,8 @@
+{
+  "area": "program-updates",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/memory/ProgramUpdates.test.ts",
+    "test": "a program update > that changes no code a declaration runs carries the declared globals over, and the story plays again from its beginning with them"
+  }
+}

@@ -1,0 +1,9 @@
+scene start
+  ^: You see a ..
+  if c then
+    .. door.
+  else
+    .. wall.
+  end
+end
+store c = true

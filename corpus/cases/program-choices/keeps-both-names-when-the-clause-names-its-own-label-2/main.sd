@@ -1,0 +1,18 @@
+store back = false
+scene start
+  choose
+    * Up
+  then (after)
+    label inner
+    Then.
+  end
+  -> other
+end
+scene other
+  Back.
+  if not back then
+    back = true
+    -> start.inner
+  end
+  done
+end

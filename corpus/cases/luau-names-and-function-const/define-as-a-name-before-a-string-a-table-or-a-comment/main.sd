@@ -1,0 +1,26 @@
+function f()
+  local n = 0
+  local function define(x) n = n + #x end
+  define "abc"
+  define {1, 2}
+  define --[[ note ]] ("de")
+  return n
+end
+function g()
+  local define = 3
+  return
+    define
+end
+function h()
+  local define = 4
+  return define --[[ note
+  ]]
+end
+function k()
+  local define --[[ note
+  ]] = 5
+  return define
+end
+scene start
+  Go {f()} {g()} {h()} {k()}.
+end

@@ -1,0 +1,24 @@
+scene start
+  choose
+    * Pick the lock
+      Picked.
+    * [Wait] Let's wait.
+    * Hello[ there]!
+    * [Say nothing]
+    * Pick # quiet[ it] the lock # done
+    * Pick the lock # quiet
+    + (lock) if true Labelled
+    * Note\: the door is open
+    * Meet at 10:30
+    * Go -> next
+    * Ask about [Chapter 1: The Key] the key
+    * Pick the lock # sfx: click
+    * Pick the lock -> next # note: later
+    * Go <b: x> now
+    + Go <b: \> *x*> now
+  end
+end
+
+scene next
+  done
+end

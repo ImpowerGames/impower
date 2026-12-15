@@ -1,0 +1,8 @@
+{
+  "area": "story-block-comment",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/StoryBlockComment.test.ts",
+    "test": "`/* */` story block comments > a comment inside a styled span > is not shown inside ** on a display line, and the span's tag stays around its text"
+  }
+}

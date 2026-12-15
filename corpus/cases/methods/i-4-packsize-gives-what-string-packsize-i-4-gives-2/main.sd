@@ -1,0 +1,5 @@
+function run() return string.packsize("i4") end
+
+scene start
+  Got {run()}.
+end

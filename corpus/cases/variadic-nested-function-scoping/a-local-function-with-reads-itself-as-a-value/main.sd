@@ -1,0 +1,11 @@
+function run()
+  local function foo(n, ...)
+    if n == 0 then return type(foo) end
+    local again = foo
+    return again(n - 1)
+  end
+  return foo(2)
+end
+scene start
+  Got {run()}.
+end

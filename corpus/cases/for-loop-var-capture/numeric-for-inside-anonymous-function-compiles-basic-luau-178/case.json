@@ -1,0 +1,8 @@
+{
+  "area": "for-loop-var-capture",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/ForLoopVarCapture.test.ts",
+    "test": "for-loop variable is treated as locally bound > numeric for inside anonymous function compiles (basic.luau-178)"
+  }
+}

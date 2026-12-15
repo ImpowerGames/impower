@@ -1,0 +1,8 @@
+{
+  "area": "lua-truthiness",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/LuaTruthiness.test.ts",
+    "test": "Lua truthiness in conditions > nil and false still take the else-branch (basic.luau line 87)"
+  }
+}

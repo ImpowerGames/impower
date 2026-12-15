@@ -1,0 +1,8 @@
+{
+  "area": "evaluation",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/Evaluation.test.ts",
+    "test": "Evaluation (ported from inkjs) > exponentiation (Luau `^`)"
+  }
+}

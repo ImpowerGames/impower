@@ -1,0 +1,8 @@
+{
+  "area": "anon-outer-with-named-inner",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/AnonOuterWithNamedInner.test.ts",
+    "test": "anonymous IIFE containing a nested named function > basic.luau line ~59 shape: nested fn, then call it"
+  }
+}

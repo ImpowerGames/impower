@@ -1,0 +1,21 @@
+store trail = ""
+function add(s)
+  trail = trail .. s
+end
+function f()
+  for i = 1, 6 do
+    cycle
+      | add(tostring(i))
+      | continue
+      | break
+    end
+  end
+  return trail
+end
+function g()
+  cycle | return 1 | return 2 end
+  return 0
+end
+scene start
+  Value {f()} {g()} {g()}.
+end

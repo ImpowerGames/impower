@@ -1,0 +1,5 @@
+function run() return ("%d-%s"):format(5, "x") end
+
+scene start
+  Got {run()}.
+end

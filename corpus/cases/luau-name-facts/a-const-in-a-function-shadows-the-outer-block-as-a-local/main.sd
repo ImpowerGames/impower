@@ -1,0 +1,4 @@
+scene start
+  Value {inspect()}.
+end
+function inspect() local n = 1; do const n = 2 end; return n end

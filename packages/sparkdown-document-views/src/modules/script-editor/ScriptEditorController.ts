@@ -1,21 +1,94 @@
-import { openSearchPanel, searchPanelOpen } from "@codemirror/search";
-import { EditorSelection, EditorState, Transaction } from "@codemirror/state";
+import { setLoadingBarActive } from "@impower/impower-ui/loading-bar";
+import { scrollCaretIntoView } from "./utils/extensions/caretScrollMargin";
+import { focusOnScreen } from "./utils/caretOnScreen";
+import {
+  copyLineDown,
+  indentLess,
+  indentMore,
+  isolateHistory,
+  moveLineDown,
+  moveLineUp,
+  redo,
+  redoDepth,
+  selectAll,
+  selectLine,
+  toggleComment,
+  undo,
+  undoDepth,
+} from "@codemirror/commands";
+import {
+  ChangeSet,
+  EditorSelection,
+  EditorState,
+  Text,
+  Transaction,
+} from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import {
+  applyDocumentColor,
   convertFromPosition,
   convertToChangeEvents,
   convertToPosition,
+  type DiagnosticFix,
+  findReferences,
+  formatDocument,
   getDocumentVersion,
+  insertConstruct,
+  isCommandAction,
+  isInsertConstruct,
+  jumpToDefinition,
+  planConstruct,
+  structureFromServer,
+  type InsertPlan,
+  type ContextMenuPresenter,
   LSPClient,
   LSPPlugin,
+  openFind,
+  renameSymbol,
 } from "@impower/codemirror-vscode-lsp-client/src";
+import { endsDialogueBlock } from "@impower/sparkdown/src/compiler/utils/endsDialogueBlock";
+import { AuditionDefinition, DraftDefinitionField } from "@impower/spark-editor-protocol/src/protocols/preview/DefinitionPreviewMessages";
+import type { SynthScrubEvent } from "../../cm-synth-scrub/synthScrub";
+import { SYNTH_TYPE } from "@impower/sparkdown/src/compiler/utils/synthDeclarationAt";
+import { showLineProblems } from "../../cm-problem-marks/problemMarks";
 import { TextDocumentSaveReason } from "@impower/spark-editor-protocol/src/enums/TextDocumentSaveReason";
+import { ApplyEditorEditMessage } from "@impower/spark-editor-protocol/src/protocols/editor/ApplyEditorEditMessage";
+import { ChoseEditorFixMessage } from "@impower/spark-editor-protocol/src/protocols/editor/ChoseEditorFixMessage";
+import { ClaimedEditorEditMessage } from "@impower/spark-editor-protocol/src/protocols/editor/ClaimedEditorEditMessage";
+import {
+  RequestedEditorToolMessage,
+  type EditorTool,
+} from "@impower/spark-editor-protocol/src/protocols/editor/RequestedEditorToolMessage";
+import { SetEditorFindMatchesMessage } from "@impower/spark-editor-protocol/src/protocols/editor/SetEditorFindMatchesMessage";
+import {
+  ApplyEditorColorMessage,
+  ApplyEditorColorMethod,
+  ApplyEditorColorParams,
+} from "@impower/spark-editor-protocol/src/protocols/editor/ApplyEditorColorMessage";
 import { ChangedEditorBreakpointsMessage } from "@impower/spark-editor-protocol/src/protocols/editor/ChangedEditorBreakpointsMessage";
 import { ChangedEditorHighlightsMessage } from "@impower/spark-editor-protocol/src/protocols/editor/ChangedEditorHighlightsMessage";
+import { ChangedEditorHistoryMessage } from "@impower/spark-editor-protocol/src/protocols/editor/ChangedEditorHistoryMessage";
 import { ChangedEditorPinpointsMessage } from "@impower/spark-editor-protocol/src/protocols/editor/ChangedEditorPinpointsMessage";
 import { ConnectedEditorMessage } from "@impower/spark-editor-protocol/src/protocols/editor/ConnectedEditorMessage";
+import {
+  EditorCommand,
+  ExecuteEditorCommandMessage,
+  ExecuteEditorCommandMethod,
+  ExecuteEditorCommandParams,
+} from "@impower/spark-editor-protocol/src/protocols/editor/ExecuteEditorCommandMessage";
+import {
+  InsertEditorConstructMessage,
+  type InsertEditorConstructMethod,
+  type InsertEditorConstructParams,
+} from "@impower/spark-editor-protocol/src/protocols/editor/InsertEditorConstructMessage";
+import {
+  AuditionEditorConstructMessage,
+  type AuditionEditorConstructMethod,
+  type AuditionEditorConstructParams,
+} from "@impower/spark-editor-protocol/src/protocols/editor/AuditionEditorConstructMessage";
 import { FocusedEditorMessage } from "@impower/spark-editor-protocol/src/protocols/editor/FocusedEditorMessage";
 import { ReadEditorMessage } from "@impower/spark-editor-protocol/src/protocols/editor/ReadEditorMessage";
+import { ReadEditorKeybindingsMessage } from "@impower/spark-editor-protocol/src/protocols/editor/ReadEditorKeybindingsMessage";
 import { DidLoadEditorMessage } from "@impower/spark-editor-protocol/src/protocols/editor/DidLoadEditorMessage";
 import {
   HideEditorStatusBarMessage,
@@ -29,17 +102,16 @@ import {
   LoadEditorParams,
 } from "@impower/spark-editor-protocol/src/protocols/editor/LoadEditorMessage";
 import { ScrolledEditorMessage } from "@impower/spark-editor-protocol/src/protocols/editor/ScrolledEditorMessage";
-import {
-  SearchEditorMessage,
-  SearchEditorMethod,
-  SearchEditorParams,
-} from "@impower/spark-editor-protocol/src/protocols/editor/SearchEditorMessage";
 import { SelectedEditorMessage } from "@impower/spark-editor-protocol/src/protocols/editor/SelectedEditorMessage";
 import {
   SelectEditorMessage,
   SelectEditorMethod,
   SelectEditorParams,
 } from "@impower/spark-editor-protocol/src/protocols/editor/SelectEditorMessage";
+import { HideEditorHoverValuesMessage } from "@impower/spark-editor-protocol/src/protocols/editor/HideEditorHoverValuesMessage";
+import { EvaluateEditorHoverMessage } from "@impower/spark-editor-protocol/src/protocols/editor/EvaluateEditorHoverMessage";
+import { SetEditorBreakpointsMessage } from "@impower/spark-editor-protocol/src/protocols/editor/SetEditorBreakpointsMessage";
+import { ToggleEditorBreakpointMessage } from "@impower/spark-editor-protocol/src/protocols/editor/ToggleEditorBreakpointMessage";
 import { SetEditorHighlightsMessage } from "@impower/spark-editor-protocol/src/protocols/editor/SetEditorHighlightsMessage";
 import { SetEditorPinpointsMessage } from "@impower/spark-editor-protocol/src/protocols/editor/SetEditorPinpointsMessage";
 import { SetEditorStartingValueLinesMessage } from "@impower/spark-editor-protocol/src/protocols/editor/SetEditorStartingValueLinesMessage";
@@ -71,6 +143,7 @@ import {
 } from "@impower/spark-editor-protocol/src/protocols/preview/SelectedPreviewMessage";
 import { DidChangeTextDocumentMessage } from "@impower/spark-editor-protocol/src/protocols/textDocument/DidChangeTextDocumentMessage";
 import { DidOpenTextDocumentMessage } from "@impower/spark-editor-protocol/src/protocols/textDocument/DidOpenTextDocumentMessage";
+import { DidCloseTextDocumentMessage } from "@impower/spark-editor-protocol/src/protocols/textDocument/DidCloseTextDocumentMessage";
 import { DidSaveTextDocumentMessage } from "@impower/spark-editor-protocol/src/protocols/textDocument/DidSaveTextDocumentMessage";
 import { DidSelectTextDocumentMessage } from "@impower/spark-editor-protocol/src/protocols/textDocument/DidSelectTextDocumentMessage";
 import { PreviewCompletionMessage } from "@impower/spark-editor-protocol/src/protocols/textDocument/PreviewCompletionMessage";
@@ -89,28 +162,64 @@ import { ShowDocumentMessage } from "@impower/spark-editor-protocol/src/protocol
 import { ApplyWorkspaceEditMessage } from "@impower/spark-editor-protocol/src/protocols/workspace/ApplyWorkspaceEditMessage";
 import { DidChangeWatchedFilesMessage } from "@impower/spark-editor-protocol/src/protocols/workspace/DidChangeWatchedFilesMessage";
 import {
+  Color,
   MessageConnection,
   Range,
+  TextDocumentContentChangeEvent,
   TextDocumentItem,
 } from "@impower/spark-editor-protocol/src/types";
 import { NotificationMessage } from "@impower/spark-editor-protocol/src/types/base/NotificationMessage";
 import { RequestMessage } from "@impower/spark-editor-protocol/src/types/base/RequestMessage";
 import { getBoxValues } from "../../../../spec-component/src/utils/getBoxValues";
-import { getUnitlessValue } from "../../../../spec-component/src/utils/getUnitlessValue";
 import { setHighlights } from "../../cm-highlight-lines/highlightLines";
+import {
+  setBreakpointStates,
+  toggleBreakpointAtCaret,
+} from "../../cm-breakpoints/breakpoints";
 import { setPinpoints } from "../../cm-pinpoints/pinpoints";
 import { setRoutePinsEffect } from "../../cm-route-pins/routePins";
+import {
+  setChoiceMarkersEffect,
+  type ChoiceMarkerAction,
+} from "../../cm-choice-markers/choiceMarkers";
+import { setForcedLinesEffect } from "../../cm-line-bands/lineBands";
+import {
+  SetEditorRouteMarksMessage,
+  type SetEditorRouteMarksParams,
+} from "@impower/spark-editor-protocol/src/protocols/editor/SetEditorRouteMarksMessage";
+import { PressedEditorChoiceMarkMessage } from "@impower/spark-editor-protocol/src/protocols/editor/PressedEditorChoiceMarkMessage";
 import { getScrollableParent } from "../../utils/getScrollableParent";
 import { getScrollClientHeight } from "../../utils/getScrollClientHeight";
 import { getScrollTop } from "../../utils/getScrollTop";
 import { getVisibleRange } from "../../utils/getVisibleRange";
 import { scrollY } from "../../utils/scrollY";
+import { sharedEditorHistory } from "./classes/EditorHistoryCache";
 import { SparkdownCodemirrorWorkspace } from "./classes/SparkdownCodemirrorWorkspace";
+import { applyEditorFix, undoEditorFix } from "./utils/extensions/editorFixes";
+import { setFindMatchesEffect } from "./utils/extensions/findMatches";
 import createEditorView, {
   editableConfig,
   readOnlyConfig,
 } from "./utils/createEditorView";
-import { customGotoLinePanelOpen } from "./utils/extensions/customSearch";
+import {
+  customGotoLinePanelOpen,
+  openCustomGotoLinePanel,
+} from "./utils/extensions/gotoLinePanel";
+import {
+  setKeyboardToolbarHold,
+  type KeyboardToolbarHold,
+  type KeyboardToolbarTool,
+} from "./utils/extensions/keyboardToolbar";
+import { setScriptMode, type ScriptModeValue } from "./utils/extensions/scriptMode";
+import { setCoarsePointer } from "./utils/extensions/touchAffordances";
+import { editorKeybindings, shortcutPlatform } from "./utils/editorShortcuts";
+import { setScriptAppearance } from "../../cm-script-appearance/scriptAppearance";
+import {
+  closeHoverCards,
+  setEditorShortcuts,
+  type ShortcutCombos,
+} from "@impower/codemirror-vscode-lsp-client/src";
+import type { ScriptAppearance } from "../../cm-script-appearance/scriptAppearanceOptions";
 
 export interface ScriptEditorRefs {
   editor: HTMLElement;
@@ -121,9 +230,16 @@ export interface ScriptEditorRefs {
 
 export interface ScriptEditorOptions {
   readonly?: boolean;
+  coarsePointer?: boolean;
+  scriptMode?: ScriptModeValue | null;
+  keyboardHold?: KeyboardToolbarHold;
+  onToolbarTool?: (tool: KeyboardToolbarTool) => void;
+  appearance: ScriptAppearance;
+  shortcuts?: ShortcutCombos;
+  onContextMenu?: ContextMenuPresenter;
+  onChangeColor?: (range: Range, value: string, color: Color) => void;
+  onPasteRefused?: () => void;
   scrollMargin?: string;
-  top?: string;
-  bottom?: string;
   languageServerWorker: Worker;
   languageServerConnection: MessageConnection;
 }
@@ -132,12 +248,25 @@ const LOAD_REVEAL_TIMEOUT_MS = 5000;
 
 let completionPreviewRequests = 0;
 
+let auditionSessions = 0;
+
+interface ShownAudition {
+  uri: string;
+  session: number;
+  version: number;
+  contentChanges: TextDocumentContentChangeEvent[];
+}
+
+const chosenFixKey = (
+  uri: string,
+  changes: unknown,
+) => `${uri}|${JSON.stringify(changes)}`;
+
 export class ScriptEditorController {
   protected host: HTMLElement;
   protected refs: ScriptEditorRefs;
   protected options: ScriptEditorOptions;
 
-  protected _loadingRequest?: LoadEditorMessage.Request;
   protected _initialFocused?: boolean;
   protected _initialVisibleRange?:
     | Range
@@ -146,17 +275,28 @@ export class ScriptEditorController {
     | "end"
     | "center";
   protected _initialSelectedRange?: Range;
+  protected _selectionMoved = false;
+  protected _viewScrolled = false;
+  protected _focusLeft = false;
+  protected _focusWhenEditable = false;
+  protected _focusWhenLoaded = false;
+  protected _focusOnScreen = false;
+  protected _settling = false;
   protected _loaded = false;
   protected _editing = false;
   protected _textDocument?: TextDocumentItem;
   protected _view?: EditorView;
+
+  protected _audition: ShownAudition | null = null;
+
+  protected _auditionTicket = 0;
   protected _disposable?: { dispose: () => void };
   protected _scroller?: Window | Element | null;
   protected _visibleRange?: Range;
   protected _domClientY = 0;
   protected _userInitiatedScroll = false;
   protected _boundPanelInputs = new WeakSet<Element>();
-  protected _searchInputFocused = false;
+  protected _gotoLineInputFocused = false;
   protected _breakpoints: number[] = [];
   protected _highlightedLines = new Set<number>();
   protected _scrollMargin: {
@@ -165,12 +305,16 @@ export class ScriptEditorController {
     left?: number;
     right?: number;
   } = { top: 0, bottom: 0, left: 0, right: 0 };
-  protected _top: number = 0;
-  protected _bottom: number = 0;
   protected _focusIntervalTimeout = 0;
 
   protected _revealTimeout = 0;
+
+  protected _statusBarFrame = 0;
+
+  protected _pendingResponses = new Set<() => void>();
+
   protected _protocols = new ProtocolObserver();
+  protected _historyCache = sharedEditorHistory;
 
   constructor(
     host: HTMLElement,
@@ -192,6 +336,17 @@ export class ScriptEditorController {
     this.host.addEventListener("mouseleave", this.handlePointerLeaveScroller, {
       passive: true,
     });
+    this.host.addEventListener("wheel", this.handleAuthorScroll, {
+      passive: true,
+    });
+    this.host.addEventListener("touchmove", this.handleAuthorScroll, {
+      capture: true,
+      passive: true,
+    });
+    document.addEventListener("pointerdown", this.handleScrollbarPointerDown, {
+      passive: true,
+    });
+    document.addEventListener("focusin", this.handleDocumentFocusIn);
     this.registerProtocolHandlers();
     sendProtocolMessage(
       ConnectedEditorMessage.type.notification({}),
@@ -204,6 +359,11 @@ export class ScriptEditorController {
       clearTimeout(this._revealTimeout);
       this._revealTimeout = 0;
     }
+    clearInterval(this._focusIntervalTimeout);
+    this._focusIntervalTimeout = 0;
+    cancelAnimationFrame(this._statusBarFrame);
+    this._statusBarFrame = 0;
+    this._pendingResponses.forEach((abandon) => abandon());
     this.host.removeEventListener(
       "touchstart",
       this.handlePointerEnterScroller,
@@ -216,7 +376,19 @@ export class ScriptEditorController {
       "mouseleave",
       this.handlePointerLeaveScroller,
     );
+    this.host.removeEventListener("wheel", this.handleAuthorScroll);
+    this.host.removeEventListener("touchmove", this.handleAuthorScroll, true);
+    document.removeEventListener(
+      "pointerdown",
+      this.handleScrollbarPointerDown,
+    );
+    document.removeEventListener("focusin", this.handleDocumentFocusIn);
     this._protocols.dispose();
+    if (this._view && this._textDocument) {
+      this._historyCache.save(this._textDocument.uri, this._view.state);
+    }
+    this.announceClosed(window);
+    this._historyCache.holdOpen(this, undefined);
     if (this._textDocument) {
       if (this._editing) {
         sendProtocolMessage(
@@ -236,6 +408,79 @@ export class ScriptEditorController {
   setReadonly(readonly: boolean): void {
     this.options.readonly = readonly;
     this.allowEditing(!readonly);
+    if (!readonly && this._focusWhenEditable) {
+      this._focusWhenEditable = false;
+      this.focusAsRequested();
+    }
+  }
+
+  protected requestFocus(onScreen: boolean) {
+    this._focusOnScreen = onScreen;
+    if (!this._loaded) {
+      this._focusWhenLoaded = true;
+    } else if (this._view?.state.facet(EditorView.editable)) {
+      this.focusAsRequested();
+    } else {
+      this._focusWhenEditable = true;
+    }
+  }
+
+  protected focusAsRequested() {
+    const view = this._view;
+    if (!view) return;
+    if (this._focusOnScreen) {
+      focusOnScreen(view);
+    } else {
+      this.focusAtCaret();
+    }
+  }
+
+  setScriptMode(mode: ScriptModeValue | null): void {
+    this.options.scriptMode = mode;
+    if (mode === "reading") {
+      this._focusWhenEditable = false;
+      this._focusWhenLoaded = false;
+    }
+    const view = this._view;
+    if (!view) return;
+    view.dispatch({ effects: setScriptMode.of(mode) });
+    if (mode === "reading" && view.hasFocus) {
+      view.contentDOM.blur();
+    }
+  }
+
+  setKeyboardHold(hold: KeyboardToolbarHold): void {
+    this.options.keyboardHold = hold;
+    this._view?.dispatch({ effects: setKeyboardToolbarHold.of(hold) });
+  }
+
+  protected focusAtCaret() {
+    const view = this._view;
+    if (!view) return;
+    view.focus();
+    scrollCaretIntoView(view);
+  }
+
+  setCoarsePointer(coarse: boolean): void {
+    this.options.coarsePointer = coarse;
+    if (this._view) {
+      setCoarsePointer(this._view, coarse);
+    }
+  }
+
+  setAppearance(appearance: ScriptAppearance): void {
+    const previous = this.options.appearance;
+    this.options.appearance = appearance;
+    if (this._view) {
+      setScriptAppearance(this._view, previous, appearance);
+    }
+  }
+
+  setShortcuts(shortcuts: ShortcutCombos): void {
+    this.options.shortcuts = shortcuts;
+    if (this._view) {
+      setEditorShortcuts(this._view, shortcuts);
+    }
   }
 
   protected registerProtocolHandlers(): void {
@@ -244,6 +489,11 @@ export class ScriptEditorController {
     p.onNotification(SelectEditorMessage.type, (m) =>
       this.handleSelectEditor(m),
     );
+    p.onNotification(HideEditorHoverValuesMessage.type, () => {
+      if (this._view) {
+        closeHoverCards(this._view);
+      }
+    });
     p.onNotification(HoveredOnPreviewMessage.type, () =>
       this.handlePointerLeaveScroller(),
     );
@@ -285,7 +535,18 @@ export class ScriptEditorController {
       return ReadEditorMessage.type.response(message.id, {
         textDocument: { uri, version: getDocumentVersion(view.state), text: view.state.doc.toString() },
         selection: { start: convertToPosition(view.state.doc, view.state.selection.main.from), end: convertToPosition(view.state.doc, view.state.selection.main.to) },
+        caret: convertToPosition(view.state.doc, view.state.selection.main.head),
         coordinates,
+      });
+    }, this.host);
+    p.onRequest(ReadEditorKeybindingsMessage.type, (message) => {
+      const view = this._view;
+      const uri = this._textDocument?.uri;
+      if (!view || (message.params.textDocument && message.params.textDocument.uri !== uri)) return undefined;
+      const platform = shortcutPlatform();
+      return ReadEditorKeybindingsMessage.type.response(message.id, {
+        mac: platform === "mac",
+        commands: editorKeybindings(view.state, platform),
       });
     }, this.host);
     p.onRequest(
@@ -294,8 +555,23 @@ export class ScriptEditorController {
       this.host,
     );
     p.onRequest(
-      SearchEditorMessage.type,
-      (m) => this.handleSearchEditor(m),
+      ExecuteEditorCommandMessage.type,
+      (m) => this.handleExecuteEditorCommand(m),
+      this.host,
+    );
+    p.onRequest(
+      InsertEditorConstructMessage.type,
+      (m) => this.handleInsertEditorConstruct(m),
+      this.host,
+    );
+    p.onRequest(
+      AuditionEditorConstructMessage.type,
+      (m) => this.handleAuditionEditorConstruct(m),
+      this.host,
+    );
+    p.onRequest(
+      ApplyEditorColorMessage.type,
+      (m) => this.handleApplyEditorColor(m),
       this.host,
     );
     p.onRequest(
@@ -314,6 +590,16 @@ export class ScriptEditorController {
       this.host,
     );
     p.onRequest(
+      SetEditorBreakpointsMessage.type,
+      (m) => this.handleSetEditorBreakpoints(m),
+      this.host,
+    );
+    p.onRequest(
+      ToggleEditorBreakpointMessage.type,
+      (m) => this.handleToggleEditorBreakpoint(m),
+      this.host,
+    );
+    p.onRequest(
       SetEditorPinpointsMessage.type,
       (m) => this.handleSetEditorPinpoints(m),
       this.host,
@@ -328,6 +614,21 @@ export class ScriptEditorController {
       (m) => this.handleSetEditorRoutePins(m),
       this.host,
     );
+    p.onRequest(
+      SetEditorRouteMarksMessage.type,
+      (m) => this.handleSetEditorRouteMarks(m),
+      this.host,
+    );
+    p.onRequest(
+      SetEditorFindMatchesMessage.type,
+      (m) => this.handleSetEditorFindMatches(m),
+      this.host,
+    );
+    p.onRequest(
+      ApplyEditorEditMessage.type,
+      (m) => this.handleApplyEditorEdit(m),
+      this.host,
+    );
   }
 
   protected bindView(view: EditorView) {
@@ -336,7 +637,33 @@ export class ScriptEditorController {
     this._scroller?.addEventListener("scroll", this.handlePointerScroll);
   }
 
+  protected handleAuthorScroll = () => {
+    this._viewScrolled = true;
+  };
+
+  protected handleScrollbarPointerDown = (e: PointerEvent) => {
+    const view = this._view;
+    if (view && e.target === getScrollableParent(view.scrollDOM)) {
+      this._viewScrolled = true;
+    }
+  };
+
+  protected handleDocumentFocusIn = (e: FocusEvent) => {
+    const target = e.target;
+    if (
+      target instanceof Node &&
+      target !== this.host &&
+      !this._view?.contentDOM.contains(target)
+    ) {
+      this._focusLeft = true;
+      this._focusWhenLoaded = false;
+    }
+  };
+
   protected unbindView(view: EditorView) {
+    if (view === this._view) {
+      this.endAudition();
+    }
     this._scroller?.removeEventListener("scroll", this.handlePointerScroll);
     view.destroy();
     if (this._disposable) {
@@ -345,13 +672,9 @@ export class ScriptEditorController {
   }
 
   protected handleLoadEditor = async (message: LoadEditorMessage.Request) => {
-    this._loadingRequest = message;
-    await this.loadFonts();
-    if (this._loadingRequest.id === message.id) {
-      const params = message.params;
-      this.loadTextDocument(params);
-      sendProtocolMessage(DidLoadEditorMessage.type.notification({ textDocument: { uri: params.textDocument.uri, version: params.textDocument.version } }), this.host);
-    }
+    const params = message.params;
+    this.loadTextDocument(params);
+    sendProtocolMessage(DidLoadEditorMessage.type.notification({ textDocument: { uri: params.textDocument.uri, version: params.textDocument.version } }), this.host);
     return LoadEditorMessage.type.response(message.id, {});
   };
 
@@ -370,6 +693,9 @@ export class ScriptEditorController {
       DidCollapsePreviewPaneParams
     >,
   ) => {
+    if (this._loaded && this._visibleRange) {
+      this._viewScrolled = true;
+    }
     this.scrollToRange(this._visibleRange);
   };
 
@@ -382,25 +708,31 @@ export class ScriptEditorController {
     const scrollIntoView = params.scrollIntoView;
     const takeFocus = params.takeFocus;
     if (textDocument.uri === this._textDocument?.uri) {
-      this.selectRange(range, scrollIntoView ?? false, takeFocus);
+      this.selectRange(range, scrollIntoView ?? false, takeFocus, params.userEvent);
     }
   };
 
   protected handleScrolledPreview = (
     message: NotificationMessage<ScrolledPreviewMethod, ScrolledPreviewParams>,
   ) => {
-    if (this._loaded) {
-      this._userInitiatedScroll = false;
-      const params = message.params;
-      const textDocument = params.textDocument;
-      const range = params.visibleRange;
-      const target = params.target;
-      if (textDocument.uri === this._textDocument?.uri) {
-        this.cacheVisibleRange(range);
-        if (target === "element") {
-          this.scrollToRange(range);
-        }
+    const params = message.params;
+    const textDocument = params.textDocument;
+    const range = params.visibleRange;
+    const target = params.target;
+    if (textDocument.uri !== this._textDocument?.uri) {
+      return;
+    }
+    if (!this._loaded) {
+      if (target === "element") {
+        this._initialVisibleRange = range;
       }
+      return;
+    }
+    this._userInitiatedScroll = false;
+    this.cacheVisibleRange(range);
+    if (target === "element") {
+      this._viewScrolled = true;
+      this.scrollToRange(range);
     }
   };
 
@@ -419,17 +751,259 @@ export class ScriptEditorController {
     }
   };
 
-  protected handleSearchEditor = (
-    message: RequestMessage<SearchEditorMethod, SearchEditorParams>,
+
+  protected handleExecuteEditorCommand = (
+    message: RequestMessage<
+      ExecuteEditorCommandMethod,
+      ExecuteEditorCommandParams
+    >,
   ) => {
-    const params = message.params;
-    const textDocument = params.textDocument;
-    if (textDocument.uri === this._textDocument?.uri) {
-      this.openSearchPanel();
-      return SearchEditorMessage.type.response(message.id, {});
+    const { textDocument, command } = message.params;
+    const view = this._view;
+    if (!view || textDocument.uri !== this._textDocument?.uri) {
+      return undefined;
     }
-    return undefined;
+    const ran = this.executeCommand(view, command);
+    return ExecuteEditorCommandMessage.type.response(message.id, { ran });
   };
+
+  protected handleInsertEditorConstruct = async (
+    message: RequestMessage<
+      InsertEditorConstructMethod,
+      InsertEditorConstructParams
+    >,
+  ) => {
+    const { textDocument, construct, name, reference } = message.params;
+    const view = this._view;
+    if (!view || textDocument.uri !== this._textDocument?.uri) {
+      return undefined;
+    }
+    this._auditionTicket += 1;
+    const structure = isInsertConstruct(construct)
+      ? await structureFromServer(view, endsDialogueBlock)
+      : null;
+    const startState = view.state;
+    const plan =
+      structure && isInsertConstruct(construct)
+        ? planConstruct(view, construct, structure, name, reference)
+        : null;
+    const inserted =
+      !!structure &&
+      isInsertConstruct(construct) &&
+      insertConstruct(construct, structure, name, reference)(view);
+    this.endAudition(
+      inserted && plan ? this.auditionOf(startState, plan) : undefined,
+    );
+    if (inserted && this._view === view) {
+      this.focusAtCaret();
+    }
+    return InsertEditorConstructMessage.type.response(message.id, { inserted });
+  };
+
+  protected auditionOf(state: EditorState, plan: InsertPlan) {
+    const changes = ChangeSet.of(
+      { from: plan.from, to: plan.to, insert: plan.insert },
+      state.doc.length,
+    );
+    return {
+      version: getDocumentVersion(state),
+      contentChanges: convertToChangeEvents(state.doc, changes),
+    };
+  }
+
+  protected endAudition(accepted?: {
+    version: number;
+    contentChanges: TextDocumentContentChangeEvent[];
+  }) {
+    const shown = this._audition;
+    this._audition = null;
+    const view = this._view;
+    if (!shown || !view) {
+      return;
+    }
+    const kept =
+      accepted &&
+      accepted.version === shown.version &&
+      JSON.stringify(accepted.contentChanges) ===
+        JSON.stringify(shown.contentChanges);
+    sendProtocolMessage(
+      PreviewCompletionMessage.type.notification({
+        textDocument: { uri: shown.uri, version: getDocumentVersion(view.state) },
+        session: shown.session,
+        request: ++completionPreviewRequests,
+        state: "close",
+        accepted: kept ? accepted : undefined,
+      }),
+      this.host,
+    );
+  }
+
+  protected handleAuditionEditorConstruct = async (
+    message: RequestMessage<
+      AuditionEditorConstructMethod,
+      AuditionEditorConstructParams
+    >,
+  ) => {
+    const { textDocument, audition } = message.params;
+    const view = this._view;
+    const uri = this._textDocument?.uri;
+    if (!view || !uri || textDocument.uri !== uri) {
+      return undefined;
+    }
+    const respond = (shown: boolean) =>
+      AuditionEditorConstructMessage.type.response(message.id, { shown });
+    const ticket = ++this._auditionTicket;
+    if (!audition || !isInsertConstruct(audition.construct)) {
+      this.endAudition();
+      return respond(false);
+    }
+    const structure = await structureFromServer(view, endsDialogueBlock);
+    if (ticket !== this._auditionTicket) {
+      return respond(false);
+    }
+    const plan =
+      structure && this._view === view
+        ? planConstruct(view, audition.construct, structure, audition.name)
+        : null;
+    if (!plan) {
+      this.endAudition();
+      return respond(false);
+    }
+    const state = view.state;
+    const shown: ShownAudition = {
+      uri,
+      session: this._audition?.session ?? -++auditionSessions,
+      ...this.auditionOf(state, plan),
+    };
+    this._audition = shown;
+    const inserted = plan.insert.slice(0, Math.max(0, plan.anchor - plan.from));
+    const line =
+      state.doc.lineAt(plan.from).number -
+      1 +
+      inserted.split("\n").length -
+      1;
+    sendProtocolMessage(
+      PreviewCompletionMessage.type.notification({
+        textDocument: { uri, version: shown.version },
+        session: shown.session,
+        request: ++completionPreviewRequests,
+        state: "focus",
+        contentChanges: shown.contentChanges,
+        selectedRange: {
+          start: { line, character: 0 },
+          end: { line, character: 0 },
+        },
+      }),
+      this.host,
+    );
+    return respond(true);
+  };
+
+  protected reportSynthScrub = (event: SynthScrubEvent) => {
+    const { uri, line, path } = event;
+    sendProtocolMessage(
+      event.kind === "commit"
+        ? AuditionDefinition.request({ type: SYNTH_TYPE, uri, line, version: event.version })
+        : DraftDefinitionField.notification({ type: SYNTH_TYPE, uri, line, path, value: event.kind === "draft" ? event.value : null }),
+      this.host,
+    );
+  };
+
+  protected handleApplyEditorColor = async (
+    message: RequestMessage<ApplyEditorColorMethod, ApplyEditorColorParams>,
+  ) => {
+    const { textDocument, range, text, color } = message.params;
+    const view = this._view;
+    if (!view || textDocument.uri !== this._textDocument?.uri) {
+      return undefined;
+    }
+    const { doc } = view.state;
+    const from = convertFromPosition(doc, range.start);
+    const to = convertFromPosition(doc, range.end);
+    const applied =
+      doc.sliceString(from, to) === text &&
+      (await applyDocumentColor(view, { from, to }, color));
+    return ApplyEditorColorMessage.type.response(message.id, {
+      applied,
+      ...(!applied && view.state.readOnly ? { readOnly: true } : {}),
+    });
+  };
+
+  protected executeCommand(view: EditorView, command: EditorCommand) {
+    switch (command) {
+      case "focus":
+        this.requestFocus(false);
+        return true;
+      case "focusOnScreen":
+        this.requestFocus(true);
+        return true;
+      case "indent":
+        view.focus();
+        return indentMore(view);
+      case "dedent":
+        view.focus();
+        return indentLess(view);
+      case "format":
+        return formatDocument(view);
+      case "gotoLine":
+        return openCustomGotoLinePanel(view);
+      case "search":
+        return openFind(view);
+      case "undo":
+        return undo(view);
+      case "redo":
+        return redo(view);
+      case "selectAll":
+        view.focus();
+        return selectAll(view);
+      case "selectLine":
+        view.focus();
+        return selectLine(view);
+      case "moveLineUp":
+        return moveLineUp(view);
+      case "moveLineDown":
+        return moveLineDown(view);
+      case "duplicateLine":
+        return copyLineDown(view);
+      case "toggleComment":
+        return toggleComment(view);
+      case "rename":
+        view.focus();
+        return renameSymbol(view);
+      case "references":
+        return findReferences(view);
+      case "definition":
+        return jumpToDefinition(view);
+      case "problems":
+        return showLineProblems(view);
+    }
+  }
+
+  protected _history: { uri?: string; canUndo: boolean; canRedo: boolean } =
+    { canUndo: false, canRedo: false };
+
+  protected publishHistory(state: EditorState) {
+    const uri = this._textDocument?.uri;
+    const canUndo = undoDepth(state) > 0;
+    const canRedo = redoDepth(state) > 0;
+    if (
+      !uri ||
+      (uri === this._history.uri &&
+        canUndo === this._history.canUndo &&
+        canRedo === this._history.canRedo)
+    ) {
+      return;
+    }
+    this._history = { uri, canUndo, canRedo };
+    sendProtocolMessage(
+      ChangedEditorHistoryMessage.type.notification({
+        textDocument: { uri },
+        canUndo,
+        canRedo,
+      }),
+      this.host,
+    );
+  }
 
   protected handleShowEditorStatusBar = (
     message: RequestMessage<
@@ -444,7 +1018,9 @@ export class ScriptEditorController {
       bottomPanels.style.transition = "opacity 150ms";
       bottomPanels.hidden = false;
       this.refs.placeholder.hidden = true;
-      window.requestAnimationFrame(() => {
+      cancelAnimationFrame(this._statusBarFrame);
+      this._statusBarFrame = window.requestAnimationFrame(() => {
+        this._statusBarFrame = 0;
         if (bottomPanels) {
           bottomPanels.style.opacity = "1";
         }
@@ -491,6 +1067,73 @@ export class ScriptEditorController {
     return SetEditorHighlightsMessage.type.response(message.id, {});
   };
 
+  protected handleSetEditorBreakpoints = (
+    message: SetEditorBreakpointsMessage.Request,
+  ) => {
+    const { textDocument, breakpoints } = message.params;
+    if (this._view && textDocument.uri === this._textDocument?.uri) {
+      setBreakpointStates(
+        this._view,
+        breakpoints.map((b) => ({ ...b, line: b.line + 1 })),
+      );
+    }
+    return SetEditorBreakpointsMessage.type.response(message.id, {});
+  };
+
+  protected handleToggleEditorBreakpoint = (
+    message: ToggleEditorBreakpointMessage.Request,
+  ) => {
+    const view = this._view;
+    if (!view || message.params.textDocument.uri !== this._textDocument?.uri) {
+      return undefined;
+    }
+    const line = toggleBreakpointAtCaret(view) - 1;
+    return ToggleEditorBreakpointMessage.type.response(message.id, { line });
+  };
+
+  protected awaitResponse<T>(
+    request: Parameters<typeof sendProtocolMessage>[0],
+    isResponse: (message: unknown) => message is T,
+  ) {
+    return new Promise<T | undefined>((resolve) => {
+      const abandon = () => {
+        this._pendingResponses.delete(abandon);
+        window.removeEventListener(MessageProtocol.event, onProtocol);
+      };
+      const finish = (message?: T) => {
+        abandon();
+        resolve(message);
+      };
+      const onProtocol = (e: Event) => {
+        if (e instanceof CustomEvent && isResponse(e.detail)) {
+          finish(e.detail);
+        }
+      };
+      this._pendingResponses.add(abandon);
+      window.addEventListener(MessageProtocol.event, onProtocol);
+      if (!sendProtocolMessage(request, this.host) || !this.host.isConnected) {
+        finish();
+      }
+    });
+  }
+
+  protected evaluateHover = async (expression: string) => {
+    const uri = this._textDocument?.uri;
+    if (!uri) {
+      return null;
+    }
+    const request = EvaluateEditorHoverMessage.type.request({
+      textDocument: { uri },
+      expression,
+    });
+    const response = await this.awaitResponse(request, (message) =>
+      EvaluateEditorHoverMessage.type.isResponse(message, request.id),
+    );
+    return response && "result" in response
+      ? (response.result?.value ?? null)
+      : null;
+  };
+
   protected handleSetEditorPinpoints = (
     message: SetEditorPinpointsMessage.Request,
   ) => {
@@ -534,28 +1177,269 @@ export class ScriptEditorController {
     return SetEditorRoutePinsMessage.type.response(message.id, {});
   };
 
-  protected handleFocusFindInput = () => {
-    this._searchInputFocused = true;
+  protected _routeMarks: SetEditorRouteMarksParams = { choices: [], forced: [] };
+
+  protected handleSetEditorRouteMarks = (
+    message: SetEditorRouteMarksMessage.Request,
+  ) => {
+    this._routeMarks = message.params;
+    this.applyRouteMarks();
+    return SetEditorRouteMarksMessage.type.response(message.id, {});
   };
 
-  protected handleBlurFindInput = () => {
-    this._searchInputFocused = false;
+  protected applyRouteMarks() {
+    const uri = this._textDocument?.uri;
+    if (!this._view || !uri) {
+      return;
+    }
+    const { choices, forced } = this._routeMarks;
+    this._view.dispatch({
+      effects: [
+        setChoiceMarkersEffect.of(
+          choices
+            .filter((choice) => choice.uri === uri)
+            .map((choice) => ({
+              line: choice.line + 1,
+              icon: choice.icon,
+              title: choice.title,
+              text: choice.text,
+              options: choice.options,
+              unpin: choice.unpin,
+              note: choice.note,
+            })),
+        ),
+        setForcedLinesEffect.of(
+          forced
+            .filter((script) => script.uri === uri)
+            .flatMap((script) => script.lines.map((line) => line + 1)),
+        ),
+      ],
+    });
+  }
+
+  protected _chosenFixes = new Set<string>();
+
+  protected handleFix = ({ uri, version, range, action }: DiagnosticFix) => {
+    if (isCommandAction(action)) {
+      sendProtocolMessage(
+        ChoseEditorFixMessage.type.notification({
+          name: action.name,
+          command: action.command,
+        }),
+        this.host,
+      );
+      return;
+    }
+    const { name, done, expect, kind, changes } = action;
+    this._chosenFixes.add(chosenFixKey(uri, changes));
+    sendProtocolMessage(
+      ChoseEditorFixMessage.type.notification({
+        fix: { uri, version, range, changes, expect, kind },
+        name,
+        done,
+      }),
+      this.host,
+    );
   };
 
-  protected handleFocusReplaceInput = () => {
-    this._searchInputFocused = true;
+  protected handleChoiceMark = (line: number, action: ChoiceMarkerAction) => {
+    const uri = this._textDocument?.uri;
+    if (uri) {
+      sendProtocolMessage(
+        PressedEditorChoiceMarkMessage.type.notification({
+          textDocument: { uri },
+          line: line - 1,
+          action,
+        }),
+        this.host,
+      );
+    }
   };
 
-  protected handleBlurReplaceInput = () => {
-    this._searchInputFocused = false;
+  protected handleSetEditorFindMatches = (
+    message: SetEditorFindMatchesMessage.Request,
+  ) => {
+    const { textDocument, ranges } = message.params;
+    const view = this._view;
+    if (view && textDocument.uri === this._textDocument?.uri) {
+      const doc = view.state.doc;
+      view.dispatch({
+        effects: setFindMatchesEffect.of(
+          ranges.map((range) => ({
+            from: convertFromPosition(doc, range.start),
+            to: convertFromPosition(doc, range.end),
+          })),
+        ),
+      });
+    }
+    return SetEditorFindMatchesMessage.type.response(message.id, {});
   };
+
+  protected handleApplyEditorEdit = async (
+    message: ApplyEditorEditMessage.Request,
+  ) => {
+    const { edit, closedTexts, claim, expectedTexts, versions, fix, undoFix, replace } =
+      message.params;
+    const view = this._view;
+    const uri = this._textDocument?.uri;
+    if (replace) {
+      if (!view || replace.uri !== uri) {
+        return ApplyEditorEditMessage.type.response(message.id, {
+          applied: [],
+        });
+      }
+      if (view.state.doc.toString() !== replace.expected) {
+        return ApplyEditorEditMessage.type.response(message.id, {
+          applied: [],
+          refused: [uri],
+        });
+      }
+      view.dispatch({
+        changes: { from: 0, to: view.state.doc.length, insert: replace.text },
+        userEvent: "input.replace.all",
+        annotations: isolateHistory.of("full"),
+      });
+      return ApplyEditorEditMessage.type.response(message.id, {
+        applied: [uri],
+      });
+    }
+    const fixed = fix?.uri ?? undoFix?.uri;
+    if (fixed !== undefined) {
+      if (!view || fixed !== uri) {
+        return ApplyEditorEditMessage.type.response(message.id, {
+          applied: [],
+        });
+      }
+      sendProtocolMessage(
+        ClaimedEditorEditMessage.type.notification({
+          request: message.id,
+          uri,
+          text: view.state.doc.toString(),
+        }),
+        this.host,
+      );
+      if (fix) {
+        const chosen = this._chosenFixes.delete(
+          chosenFixKey(fix.uri, fix.changes),
+        );
+        const revert = applyEditorFix(view, fix, message.id, chosen);
+        return ApplyEditorEditMessage.type.response(
+          message.id,
+          revert ? { applied: [uri], revert } : { applied: [], refused: [uri] },
+        );
+      }
+      return ApplyEditorEditMessage.type.response(
+        message.id,
+        undoEditorFix(view, undoFix!)
+          ? { applied: [uri] }
+          : { applied: [], refused: [uri] },
+      );
+    }
+    const applied: string[] = [];
+    const textEdits = edit.documentChanges
+      ? edit.documentChanges.flatMap((change) =>
+          "textDocument" in change
+            ? [{ uri: change.textDocument.uri, edits: change.edits }]
+            : [],
+        )
+      : Object.entries(edit.changes ?? {}).map(([uri, edits]) => ({
+          uri,
+          edits,
+        }));
+    const holds =
+      view && uri && textEdits.some((change) => change.uri === uri);
+    if (claim) {
+      if (view && uri && holds) {
+        sendProtocolMessage(
+          ClaimedEditorEditMessage.type.notification({
+            request: message.id,
+            uri,
+            text: view.state.doc.toString(),
+          }),
+          this.host,
+        );
+      }
+      return ApplyEditorEditMessage.type.response(message.id, { applied: [] });
+    }
+    const expected = holds && uri ? expectedTexts?.[uri] : undefined;
+    const expectedVersion = holds && uri ? versions?.[uri] : undefined;
+    if (
+      view &&
+      uri &&
+      ((expected !== undefined && view.state.doc.toString() !== expected) ||
+        (expectedVersion !== undefined && getDocumentVersion(view.state) !== expectedVersion))
+    ) {
+      return ApplyEditorEditMessage.type.response(message.id, {
+        applied: [],
+        refused: [uri],
+      });
+    }
+    for (const change of textEdits) {
+      const edits = change.edits.filter((e) => "newText" in e);
+      if (!edits.length) {
+        continue;
+      }
+      if (view && change.uri === uri) {
+        if (expected === undefined && expectedVersion === undefined) {
+          continue;
+        }
+        const dispatch = (
+          offsetOf: (position: Range["start"]) => number,
+        ) =>
+          view.dispatch({
+            changes: edits.map((e) => ({
+              from: offsetOf(e.range.start),
+              to: offsetOf(e.range.end),
+              insert: e.newText,
+            })),
+            userEvent: "input.replace.all",
+            annotations: isolateHistory.of("full"),
+          });
+        const plugin = LSPPlugin.get(view);
+        if (plugin && expectedVersion === undefined) {
+          await plugin.client.withMapping(async (mapping) =>
+            dispatch((position) => mapping.mapPosition(change.uri, position)),
+          );
+        } else {
+          dispatch((position) => convertFromPosition(view.state.doc, position));
+        }
+        applied.push(change.uri);
+        continue;
+      }
+      const before = closedTexts?.[change.uri];
+      if (before != null) {
+        this._historyCache.record(change.uri, before, edits, message.id);
+      }
+    }
+    return ApplyEditorEditMessage.type.response(message.id, {
+      applied,
+      ...(view && uri && applied.includes(uri) && expectedVersion !== undefined
+        ? { versions: { [uri]: getDocumentVersion(view.state) } }
+        : {}),
+    });
+  };
+
+  protected requestEditorTool(tool: EditorTool) {
+    sendProtocolMessage(
+      RequestedEditorToolMessage.type.notification({ tool }),
+      this.host,
+    );
+  }
+
+  protected cachedEditorState(textDocument: TextDocumentItem) {
+    const restored = this._historyCache.restore(
+      textDocument.uri,
+      textDocument.text,
+    );
+    return restored ? { ...restored, folded: [] } : undefined;
+  }
 
   protected handleFocusGotoLineInput = () => {
-    this._searchInputFocused = true;
+    this._gotoLineInputFocused = true;
   };
 
   protected handleBlurGotoLineInput = () => {
-    this._searchInputFocused = false;
+    this._gotoLineInputFocused = false;
   };
 
   protected loadTextDocument(params: LoadEditorParams) {
@@ -575,36 +1459,25 @@ export class ScriptEditorController {
     } = params;
     if (preserveEditor && this._view) {
       this._textDocument = textDocument;
+      this._historyCache.holdOpen(this, textDocument.uri);
       const uri = textDocument.uri;
       const plugin = LSPPlugin.get(this._view);
       if (plugin) {
         plugin.uri = uri;
       }
       const state = this._view.state;
-      const cursorRange = state.selection.main;
-      const anchor = cursorRange.anchor;
-      const head = cursorRange.head;
-      const params: DidSelectTextDocumentMessage.Notification["params"] = {
-        textDocument: { uri },
-        selectedRange: {
-          start: convertToPosition(state.doc, anchor),
-          end: convertToPosition(state.doc, head),
-        },
-        hasFocus: this._view?.hasFocus,
-        docChanged: false,
-        userEvent: true,
-      };
-      sendProtocolMessage(
-        DidSelectTextDocumentMessage.type.notification(params),
-        this.host,
+      this.publishSelection(
+        uri,
+        state.doc,
+        state.selection.main.anchor,
+        state.selection.main.head,
+        false,
+        true,
       );
-      sendProtocolMessage(
-        SelectedEditorMessage.type.notification(params),
-        this.host,
-      );
+      this.publishHistory(state);
     } else {
       this.refs.editor.style.visibility = "hidden";
-      this.refs.loading.style.opacity = "1";
+      setLoadingBarActive(this.refs.loading, true);
       if (this._revealTimeout) {
         clearTimeout(this._revealTimeout);
       }
@@ -612,6 +1485,13 @@ export class ScriptEditorController {
         this.revealEditor,
         LOAD_REVEAL_TIMEOUT_MS,
       );
+      if (this._view && this._textDocument) {
+        this._historyCache.save(this._textDocument.uri, this._view.state);
+      }
+      this._historyCache.useRoot(
+        languageServerInitializeParams?.rootUri ?? undefined,
+      );
+      this._historyCache.holdOpen(this, textDocument.uri);
       if (this._view) {
         this.unbindView(this._view);
         this._view.destroy();
@@ -623,14 +1503,46 @@ export class ScriptEditorController {
       this._initialVisibleRange = visibleRange;
       this._initialSelectedRange = selectedRange;
       this._loaded = false;
-      this._searchInputFocused = false;
+      this._focusWhenLoaded = false;
+      this._gotoLineInputFocused = false;
+      this.announceClosed(this.host);
       this._textDocument = textDocument;
       const editorContainer = this.refs.editor;
       if (editorContainer) {
         this._scrollMargin = getBoxValues(this.options.scrollMargin ?? "");
-        this._top = getUnitlessValue(this.options.top ?? "", 0);
-        this._bottom = getUnitlessValue(this.options.bottom ?? "", 0);
         [this._view, this._disposable] = createEditorView(editorContainer, {
+          coarsePointer: !!this.options.coarsePointer,
+          readonly: this.options.readonly,
+          scriptMode: this.options.scriptMode,
+          keyboardHold: this.options.keyboardHold,
+          onToolbarTool: this.options.onToolbarTool,
+          appearance: this.options.appearance,
+          shortcuts: this.options.shortcuts,
+          onContextMenu: this.options.onContextMenu,
+          tools: {
+            find: () => this.requestEditorTool("find"),
+            findNext: () => this.requestEditorTool("findNext"),
+            findPrevious: () => this.requestEditorTool("findPrevious"),
+            rename: () => this.requestEditorTool("rename"),
+            references: () => this.requestEditorTool("references"),
+            problems: () => this.requestEditorTool("problems"),
+          },
+          onChangeColor: this.options.onChangeColor
+            ? ({ from, to, text, color }) => {
+                const doc = this._view?.state.doc;
+                if (!doc) return;
+                this.options.onChangeColor?.(
+                  {
+                    start: convertToPosition(doc, from),
+                    end: convertToPosition(doc, to),
+                  },
+                  text,
+                  color,
+                );
+              }
+            : undefined,
+          onScrubSynthField: this.reportSynthScrub,
+          onPasteRefused: this.options.onPasteRefused,
           serverWorker: this.options.languageServerWorker,
           serverConnection: this.options.languageServerConnection,
           serverInitializeParams: languageServerInitializeParams,
@@ -638,67 +1550,31 @@ export class ScriptEditorController {
           serverWorkspace: (client: LSPClient) =>
             new SparkdownCodemirrorWorkspace(client, {
               showDocument: async (params) => {
-                return new Promise((resolve) => {
-                  const request = ShowDocumentMessage.type.request(params);
-                  const onProtocol = (e: Event) => {
-                    if (e instanceof CustomEvent) {
-                      const message = e.detail;
-                      if (
-                        ShowDocumentMessage.type.isResponse(message, request.id)
-                      ) {
-                        resolve();
-                        window.removeEventListener(
-                          MessageProtocol.event,
-                          onProtocol,
-                        );
-                      }
-                    }
-                  };
-                  window.addEventListener(MessageProtocol.event, onProtocol);
-                  sendProtocolMessage(request, this.host);
-                });
+                const request = ShowDocumentMessage.type.request(params);
+                await this.awaitResponse(request, (message) =>
+                  ShowDocumentMessage.type.isResponse(message, request.id),
+                );
               },
               applyWorkspaceEdit: async (params) => {
-                return new Promise((resolve) => {
-                  const request =
-                    ApplyWorkspaceEditMessage.type.request(params);
-                  const onProtocol = (e: Event) => {
-                    if (e instanceof CustomEvent) {
-                      const message = e.detail;
-                      if (
-                        ApplyWorkspaceEditMessage.type.isResponse(
-                          message,
-                          request.id,
-                        )
-                      ) {
-                        resolve();
-                        window.removeEventListener(
-                          MessageProtocol.event,
-                          onProtocol,
-                        );
-                      }
-                    }
-                  };
-                  window.addEventListener(MessageProtocol.event, onProtocol);
-                  sendProtocolMessage(request, this.host);
-                });
-              },
-              onWillApplyWorkspaceEdit: () => {
-                this.allowEditing(false);
-              },
-              onDidApplyWorkspaceEdit: () => {
-                this.allowEditing(true);
+                const request = ApplyWorkspaceEditMessage.type.request(params);
+                await this.awaitResponse(request, (message) =>
+                  ApplyWorkspaceEditMessage.type.isResponse(
+                    message,
+                    request.id,
+                  ),
+                );
               },
             }),
           textDocument: this._textDocument,
+          defaultState: this.cachedEditorState(textDocument),
           scrollMargin: this._scrollMargin,
-          top: this._top,
-          bottom: this._bottom,
           breakpointLineNumbers: breakpointLines?.map((line) => line + 1),
           pinpointLineNumbers: pinpointLines?.map((line) => line + 1),
           startingValueLines,
           highlightLineNumbers: highlightLines?.map((line) => line + 1),
           routePins,
+          onChoiceMark: this.handleChoiceMark,
+          onFix: this.handleFix,
           scrollToLineNumber:
             visibleRange && typeof visibleRange !== "string"
               ? (visibleRange?.start.line ?? 0) + 1
@@ -719,7 +1595,7 @@ export class ScriptEditorController {
           onBlur: () => {
             this._editing = false;
             if (this._textDocument) {
-              if (!this._searchInputFocused) {
+              if (!this._gotoLineInputFocused) {
                 sendProtocolMessage(
                   UnfocusedEditorMessage.type.notification({
                     textDocument: this._textDocument,
@@ -785,26 +1661,15 @@ export class ScriptEditorController {
           onSelectionChanged: (update, anchor, head) => {
             const uri = this._textDocument?.uri;
             if (uri) {
-              const params: DidSelectTextDocumentMessage.Notification["params"] =
-                {
-                  textDocument: { uri },
-                  selectedRange: {
-                    start: convertToPosition(update.state.doc, anchor),
-                    end: convertToPosition(update.state.doc, head),
-                  },
-                  hasFocus: this._view?.hasFocus,
-                  docChanged: update.docChanged,
-                  userEvent: update.transactions.some((tr) =>
-                    tr.annotation(Transaction.userEvent),
-                  ),
-                };
-              sendProtocolMessage(
-                DidSelectTextDocumentMessage.type.notification(params),
-                this.host,
-              );
-              sendProtocolMessage(
-                SelectedEditorMessage.type.notification(params),
-                this.host,
+              this.publishSelection(
+                uri,
+                update.state.doc,
+                anchor,
+                head,
+                update.docChanged,
+                update.transactions.some((tr) =>
+                  tr.annotation(Transaction.userEvent),
+                ),
               );
             }
           },
@@ -874,6 +1739,7 @@ export class ScriptEditorController {
               );
             }
           },
+          hoverValue: this.evaluateHover,
           onCompletionPreview: (event, state) => {
             const uri = this._textDocument?.uri;
             if (!uri) {
@@ -921,20 +1787,11 @@ export class ScriptEditorController {
             );
           },
           onViewUpdate: (update) => {
-            if (
-              searchPanelOpen(update.state) ||
-              customGotoLinePanelOpen(update.state)
-            ) {
-              this.bindPanelInput(
-                ".cm-search [contenteditable][name='search']",
-                this.handleFocusFindInput,
-                this.handleBlurFindInput,
-              );
-              this.bindPanelInput(
-                ".cm-search [contenteditable][name='replace']",
-                this.handleFocusReplaceInput,
-                this.handleBlurReplaceInput,
-              );
+            this.publishHistory(update.state);
+            if (update.selectionSet && !this._settling) {
+              this._selectionMoved = true;
+            }
+            if (customGotoLinePanelOpen(update.state)) {
               this.bindPanelInput(
                 ".cm-gotoLine [contenteditable]",
                 this.handleFocusGotoLineInput,
@@ -943,12 +1800,26 @@ export class ScriptEditorController {
             }
           },
         });
+        this._selectionMoved = false;
+        this._viewScrolled = false;
+        this._focusLeft = false;
       }
     }
+    this.applyRouteMarks();
+    this._announcedOpen = textDocument.uri;
     sendProtocolMessage(
       DidOpenTextDocumentMessage.type.notification({ textDocument }),
       this.host,
     );
+  }
+
+  protected _announcedOpen?: string;
+
+  protected announceClosed(target: EventTarget) {
+    const uri = this._announcedOpen;
+    if (!uri) return;
+    this._announcedOpen = undefined;
+    sendProtocolMessage(DidCloseTextDocumentMessage.type.notification({ textDocument: { uri } }), target);
   }
 
   protected bindPanelInput(
@@ -964,81 +1835,6 @@ export class ScriptEditorController {
       if (input === input.ownerDocument.activeElement) {
         onFocus();
       }
-    }
-  }
-
-  protected async loadFonts() {
-    try {
-      const courierPrimeSans = new FontFace(
-        '"Courier Prime Sans"',
-        'url("/fonts/courier-prime-sans.ttf") format("truetype")',
-        { weight: "400", display: "block" },
-      );
-      const courierPrimeSansBold = new FontFace(
-        '"Courier Prime Sans"',
-        'url("/fonts/courier-prime-sans-bold.ttf") format("truetype")',
-        { weight: "700", display: "block" },
-      );
-      const courierPrimeSansItalic = new FontFace(
-        '"Courier Prime Sans"',
-        'url("/fonts/courier-prime-sans-italic.ttf") format("truetype")',
-        { style: "italic", weight: "400", display: "block" },
-      );
-      const courierPrimeSansBoldItalic = new FontFace(
-        '"Courier Prime Sans"',
-        'url("/fonts/courier-prime-sans-bold-italic.ttf") format("truetype")',
-        { style: "italic", weight: "700", display: "block" },
-      );
-      const courierPrime = new FontFace(
-        '"Courier Prime"',
-        'url("/fonts/courier-prime.ttf") format("truetype")',
-        { weight: "400", display: "block" },
-      );
-      const courierPrimeBold = new FontFace(
-        '"Courier Prime"',
-        'url("/fonts/courier-prime-bold.ttf") format("truetype")',
-        { weight: "700", display: "block" },
-      );
-      const courierPrimeItalic = new FontFace(
-        '"Courier Prime"',
-        'url("/fonts/courier-prime-italic.ttf") format("truetype")',
-        { style: "italic", weight: "400", display: "block" },
-      );
-      const courierPrimeBoldItalic = new FontFace(
-        '"Courier Prime"',
-        'url("/fonts/courier-prime-bold-italic.ttf") format("truetype")',
-        { style: "italic", weight: "700", display: "block" },
-      );
-      const notoColorEmoji = new FontFace(
-        '"Noto Color Emoji"',
-        'url("/fonts/noto-color-emoji.ttf") format("truetype")',
-        { style: "normal", weight: "normal", display: "swap" },
-      );
-      if ("add" in document.fonts && typeof document.fonts.add === "function") {
-        document.fonts.add(notoColorEmoji);
-      }
-      await Promise.all(
-        [
-          courierPrimeSans,
-          courierPrimeSansBold,
-          courierPrimeSansItalic,
-          courierPrimeSansBoldItalic,
-          courierPrime,
-          courierPrimeBold,
-          courierPrimeItalic,
-          courierPrimeBoldItalic,
-        ].map(async (fontFace) => {
-          if (
-            "add" in document.fonts &&
-            typeof document.fonts.add === "function"
-          ) {
-            document.fonts.add(fontFace);
-          }
-          await fontFace.load();
-        }),
-      );
-    } catch (err) {
-      console.error("Font failed to load", err);
     }
   }
 
@@ -1077,10 +1873,53 @@ export class ScriptEditorController {
     }
   }
 
+  protected publishSelection(
+    uri: string,
+    doc: Text,
+    anchor: number,
+    head: number,
+    docChanged: boolean,
+    userEvent: boolean,
+  ) {
+    const params: DidSelectTextDocumentMessage.Notification["params"] = {
+      textDocument: { uri },
+      selectedRange: {
+        start: convertToPosition(doc, anchor),
+        end: convertToPosition(doc, head),
+      },
+      caret: convertToPosition(doc, head),
+      hasFocus: this._view?.hasFocus,
+      docChanged,
+      userEvent,
+    };
+    sendProtocolMessage(
+      DidSelectTextDocumentMessage.type.notification(params),
+      this.host,
+    );
+    sendProtocolMessage(
+      SelectedEditorMessage.type.notification(params),
+      this.host,
+    );
+  }
+
+  protected settleSelection(
+    range: Range,
+    scrollIntoView: "nearest" | "start" | "end" | "center" | false,
+    takeFocus?: boolean,
+  ) {
+    this._settling = true;
+    try {
+      this.selectRange(range, scrollIntoView, takeFocus);
+    } finally {
+      this._settling = false;
+    }
+  }
+
   protected selectRange(
     range: Range,
     scrollIntoView: "nearest" | "start" | "end" | "center" | false,
     takeFocus?: boolean,
+    userEvent?: boolean,
   ) {
     const view = this._view;
     if (view) {
@@ -1100,6 +1939,7 @@ export class ScriptEditorController {
           : EditorView.scrollIntoView(EditorSelection.range(anchor, head), {
               y: scrollIntoView,
             }),
+        userEvent: userEvent ? "select" : undefined,
       });
     }
   }
@@ -1126,13 +1966,6 @@ export class ScriptEditorController {
     return false;
   }
 
-  protected openSearchPanel() {
-    const view = this._view;
-    if (view) {
-      openSearchPanel(view);
-    }
-  }
-
   protected revealEditor = () => {
     if (this._revealTimeout) {
       clearTimeout(this._revealTimeout);
@@ -1142,7 +1975,7 @@ export class ScriptEditorController {
       return;
     }
     if (this.refs.loading) {
-      this.refs.loading.style.opacity = "0";
+      setLoadingBarActive(this.refs.loading, false);
     }
     this.refs.editor.style.visibility = "visible";
     this.refs.editor.style.opacity = "1";
@@ -1168,7 +2001,9 @@ export class ScriptEditorController {
   protected handleIdle = () => {
     if (!this._loaded) {
       const initialFocused = this._initialFocused;
-      const initialSelectedRange = this._initialSelectedRange;
+      const initialSelectedRange = this._selectionMoved
+        ? undefined
+        : this._initialSelectedRange;
       const initialVisibleRange =
         this._initialVisibleRange == null ||
         typeof this._initialVisibleRange === "string"
@@ -1178,8 +2013,25 @@ export class ScriptEditorController {
         typeof this._initialVisibleRange === "string"
           ? this._initialVisibleRange
           : undefined;
-      this.scrollToRange(initialVisibleRange, scrollStrategy);
+      if (!this._selectionMoved && !this._viewScrolled) {
+        this.scrollToRange(initialVisibleRange, scrollStrategy);
+      }
+      if (initialSelectedRange) {
+        this.settleSelection(initialSelectedRange, false);
+      }
+      this._selectionMoved = false;
       const view = this._view;
+      if (view && this._textDocument) {
+        const { anchor, head } = view.state.selection.main;
+        this.publishSelection(
+          this._textDocument.uri,
+          view.state.doc,
+          anchor,
+          head,
+          false,
+          true,
+        );
+      }
       if (document.hasFocus() && this._view) {
         clearInterval(this._focusIntervalTimeout);
         this._focusIntervalTimeout = window.setInterval(() => {
@@ -1188,18 +2040,18 @@ export class ScriptEditorController {
             !this._view ||
             this._view.hasFocus ||
             !initialSelectedRange ||
+            this._selectionMoved ||
+            this._viewScrolled ||
             this.isSelectionRangeVisible(initialSelectedRange)
           ) {
             clearInterval(this._focusIntervalTimeout);
             return;
           }
-          if (initialSelectedRange) {
-            this.selectRange(
-              initialSelectedRange,
-              scrollStrategy ?? false,
-              initialFocused,
-            );
-          }
+          this.settleSelection(
+            initialSelectedRange,
+            scrollStrategy ?? false,
+            initialFocused && !this._focusLeft,
+          );
         }, 100);
       }
       if (this._textDocument) {
@@ -1209,6 +2061,10 @@ export class ScriptEditorController {
         this.bindView(this._view);
       }
       this._loaded = true;
+      if (this._focusWhenLoaded) {
+        this._focusWhenLoaded = false;
+        this.requestFocus(this._focusOnScreen);
+      }
     }
   };
 

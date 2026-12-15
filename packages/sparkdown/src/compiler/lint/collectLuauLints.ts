@@ -1,5 +1,8 @@
 import { Tree, TreeBuffer, type NodeSet, type SyntaxNode } from "@lezer/common";
-import { STDLIB, STDLIB_CONSTANTS } from "../../runtime/StdLib";
+import {
+  STDLIB_CONSTANT_NAMES,
+  STDLIB_SIGNATURES,
+} from "../../runtime/StdLibSignatures";
 import {
   AstExpr,
   AstExprBinary,
@@ -65,9 +68,11 @@ import { FLOW_HEADERS, NEUTRAL, RESERVED, isSparkdownExpression, SPARKDOWN_ONLY 
 import { readLuauExpression, readLuauMethod, readLuauStatements, type LuauAstUnit } from "../typecheck/readLuauAst";
 import { isExplicitRuleName } from "../utils/explicitRuleNames";
 import { nodeNameSet } from "../utils/nodeNameSet";
-import { numberLiteralValue } from "../utils/numberLiteralValue";
+import { integerLiteralOverflows, numberLiteralValue } from "../utils/numberLiteralValue";
 import { stringLiteralValue } from "../utils/stringLiteralValue";
 import { lintFormatStringCall } from "./formatString";
+import { isLuauName, LUAU_NAME_SOURCE } from "../utils/luauName";
+import { isDefineMemberContent } from "../utils/defineParts";
 import { collectNameFacts, isAuthoredLuauName, type LuauNameFacts, type LuauProgramNames, type NameRange, type NameRoot } from "./luauNames";
 export { indexProgramNames } from "./luauNames";
 
@@ -194,13 +199,13 @@ function lintSyntaxNodes(tree: Tree, text: string): SyntaxNode[] {
     if (bits & 1) return true;
     if (!(bits & 2)) return false;
     const name = text.slice(from, to);
-    return /^[A-Za-z_][A-Za-z0-9_]*$/.test(name) && !RESERVED.has(name);
+    return isLuauName(name) && !RESERVED.has(name);
   };
   const scan = (part: Tree | TreeBuffer, offset: number): void => {
     if (part instanceof TreeBuffer) {
       const buffer = part.buffer;
       let types = lintNodeTypes.get(part.set);
-      if (!types) {
+      if (!types || types.length !== part.set.types.length) {
         types = Uint8Array.from(part.set.types, (type) => flags(type.name));
         lintNodeTypes.set(part.set, types);
       }
@@ -232,7 +237,7 @@ function uncertainNames(nodes: SyntaxNode[], text: string, facts: LuauNameFacts)
   for (const node of nodes) {
     if (!node.name.startsWith("Luau") || !node.name.endsWith("Keyword") || represented.has(key(node))) continue;
     const name = text.slice(node.from, node.to);
-    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name) || RESERVED.has(name)) continue;
+    if (!isLuauName(name) || RESERVED.has(name)) continue;
     found.push({ name, from: node.from, to: node.to, reason: "grammar-keyword" });
     represented.add(key(node));
   }
@@ -240,7 +245,7 @@ function uncertainNames(nodes: SyntaxNode[], text: string, facts: LuauNameFacts)
 }
 
 function unplacedMention(tree: Tree, text: string, placed: ReadonlySet<number>, definitions: ReadonlySet<number>, misread: boolean, name: string): boolean {
-  const word = new RegExp(`(?<![A-Za-z0-9_])${name}(?![A-Za-z0-9_])`, "g");
+  const word = new RegExp(`(?<![A-Za-z0-9_]|[A-Za-z0-9_]@)${name}(?![A-Za-z0-9_]|@[A-Za-z0-9_])`, "g");
   for (const match of text.matchAll(word)) {
     if (definitions.has(match.index) || (!misread && placed.has(match.index))) continue;
     const node = tree.resolveInner(match.index, 1);
@@ -342,7 +347,7 @@ function expressionsOutsideUnits(nodes: SyntaxNode[], text: string, units: LuauA
       const above = opaqueAbove(node);
       if (above === null) continue;
       const context = above ? above.from : -1;
-      const method = node.parent?.name === "LuauDefine_content";
+      const method = isDefineMemberContent(node.parent);
       if (node.name === "LuauMethodDefinition") {
         readings.push({ from: node.from, to: node.to, context, read: () => ({ ...readLuauMethod(node, text), statements: false, method }) });
       } else if (node.name === "LuauSparkleHandlerClosure") {
@@ -577,7 +582,7 @@ function isLocalWrite(target: AstExpr): boolean {
 function keywordWords(tree: Tree, text: string, from: number, to: number, names: Set<string>): { name: string; at: number }[] {
   const found: { name: string; at: number }[] = [];
   if (names.size === 0) return found;
-  const word = /[A-Za-z_][A-Za-z0-9_]*/g;
+  const word = new RegExp(LUAU_NAME_SOURCE, "g");
   for (const match of text.slice(from, to).matchAll(word)) {
     if (!names.has(match[0])) continue;
     const at = from + match.index;
@@ -639,7 +644,7 @@ function lintLocalShadows(fn: AstExprFunction, tree: Tree, text: string, offsets
   }
 }
 
-const BUILTIN_GLOBALS = new Set([...Object.keys(STDLIB), ...Object.keys(STDLIB_CONSTANTS)].map((name) => name.split(".")[0]!));
+const BUILTIN_GLOBALS = new Set([...STDLIB_SIGNATURES.keys(), ...STDLIB_CONSTANT_NAMES].map((name) => name.split(".")[0]!));
 
 function flowParameters(tree: Tree, text: string, starts: Set<number>): { from: number; to: number; names: Set<string> }[] {
   const flows: { from: number; to: number; names: Set<string> }[] = [];
@@ -1260,6 +1265,11 @@ function lintIntegerParsing(root: AstNode, text: string, offsets: Offsets, out: 
       if (/[A-Za-z0-9_.]/.test(text[range.to] ?? "")) return true;
       const literal = text.slice(range.from, range.to).replaceAll("_", "");
       if (!/^(0[bB][01]+|0[xX][0-9a-fA-F]+|[0-9]+)$/.test(literal)) return true;
+      if (integerLiteralOverflows(literal)) {
+        const spelling = /^0[bB]/.test(literal) ? "Binary" : "Hexadecimal";
+        out.push({ code: "IntegerParsing", ...range, message: `${spelling} number literal exceeded available precision and was truncated to 2^64` });
+        return true;
+      }
       const value = numberLiteralValue(literal);
       if (Number.isSafeInteger(value)) return true;
       if (!Number.isFinite(value) || BigInt(value) !== BigInt(literal)) {

@@ -11,12 +11,13 @@ import { buildFilteredSrc } from "../../filters/filteredSvg";
 import { filterSVG } from "./filterSVG";
 import { buildSVGSource } from "./buildSVGSource";
 import { getContextEntry } from "./getContextEntry";
+import { getTypedImageEntry, resolveImageReference, UNTYPED_IMAGE_TYPES } from "./resolveImageReference";
 
 type ImageContext = { [type: string]: { [name: string]: any } };
 
 const lookup = (context: ImageContext, ref: any): any => {
   if (!ref?.$name) return undefined;
-  if (ref.$type) return getContextEntry(context, ref.$type, ref.$name);
+  if (ref.$type) return getTypedImageEntry(context, ref.$type, ref.$name);
   return getContextEntry(context, "filtered_image", ref.$name) ??
     getContextEntry(context, "layered_image", ref.$name) ??
     getContextEntry(context, "image", ref.$name);
@@ -88,7 +89,9 @@ const derivationOf = (entry: RootMemo, attributes: string[]): AttributeDerivatio
     selection: resolved.selection,
     diagnostics: [...entry.vocabulary!.diagnostics, ...resolved.diagnostics],
   };
-  if (entry.derivations.size >= MAX_DERIVATIONS_PER_ROOT) entry.derivations.clear();
+  if (entry.derivations.size >= MAX_DERIVATIONS_PER_ROOT) {
+    entry.derivations.delete(entry.derivations.keys().next().value!);
+  }
   entry.derivations.set(key, derivation);
   return derivation;
 };
@@ -130,6 +133,26 @@ const resolveChain = (context: ImageContext, struct: any): {
   return { image, attributes };
 };
 
+export const resolveImageRoot = (context: ImageContext | undefined, struct: any): any =>
+  context ? resolveChain(context, struct).image : undefined;
+
+export const resolveImageMember = (
+  context: ImageContext | undefined,
+  ref: any,
+  containing: ReadonlySet<any>,
+): any => {
+  if (!ref || typeof ref !== "object" || !ref.$name || ref.$type) {
+    return resolveImageReference(context, ref);
+  }
+  for (const type of UNTYPED_IMAGE_TYPES) {
+    const entry = getContextEntry(context, type, ref.$name);
+    if (entry === undefined || containing.has(entry)) continue;
+    if (type === "filtered_image" && containing.has(resolveImageRoot(context, entry))) continue;
+    return entry;
+  }
+  return undefined;
+};
+
 export const resolveImageAttributes = (context: ImageContext, struct: any, options?: {
   visibility?: boolean;
 }): {
@@ -153,6 +176,15 @@ export const resolveImageAttributes = (context: ImageContext, struct: any, optio
   const visibility = visibilityOf(entry, derivation);
   return { image, attributes, vocabulary: entry.vocabulary, selection,
     diagnostics: [...derivation.diagnostics, ...visibility.diagnostics] };
+};
+
+export const layeredImageShownKeys = (context: ImageContext, struct: any): string[] | undefined => {
+  const { image, attributes } = resolveChain(context, struct);
+  if (!image || typeof image !== "object" || image.$type !== "layered_image") return undefined;
+  const entry = rootMemo(image);
+  const derivation = entry.vocabulary ? derivationOf(entry, attributes) : undefined;
+  const visible = derivation && entry.vocabulary ? visibilityOf(entry, derivation).visible : undefined;
+  return Object.keys(image.assets ?? {}).filter((key) => !visible || visible[key] !== false);
 };
 
 export interface FilteredImageResult {

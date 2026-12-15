@@ -1,0 +1,8 @@
+{
+  "area": "program-flow-parameters",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/program/programFlowParameters.test.ts",
+    "test": "a flow's parameters on the program engine > binds a branch's parameters, and a scene's that a branch it diverts to reads"
+  }
+}

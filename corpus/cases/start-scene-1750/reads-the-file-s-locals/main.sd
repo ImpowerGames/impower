@@ -1,0 +1,4 @@
+run "helpers"
+scene start
+  Result {result}.
+end

@@ -1,0 +1,17 @@
+
+
+scene start
+  & run()
+  done
+end
+
+function run()
+local result = string.gsub("abc", "b", "%%%%")
+host_record(result)
+end
+
+function host_record(...)
+  if select("#", ...) == 1 and (select(1, ...)) == "a%%c" then
+  end
+  return "a%%c"
+end

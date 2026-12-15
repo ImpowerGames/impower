@@ -1,10 +1,11 @@
-import type { ProgramTable } from "./ProgramTable";
+import type { ProgramTableSnapshot } from "./ProgramTable";
 import type {
   AddressQuery,
   SourceLocation,
 } from "../compiler/types/ProgramAddress";
 import type { StructDefinitionTable } from "../runtime/StructDefinition";
 import {
+  START_FLOW_NAME,
   SymbolKind,
   UNDEFINED_KIND,
   readableSymbolLabel,
@@ -14,6 +15,7 @@ import { DONE_HOLD, Op, flagsOf, opOf } from "./ProgramInstructions";
 import {
   ANCHOR_STATEMENT,
   BLOCK_FUNCTION,
+  BLOCK_THEN,
   B_HEAD_LINES,
   B_SEQUENCE,
   HEADER_WORDS,
@@ -107,7 +109,6 @@ export interface DefinitionArrays {
   sequence: Int32Array;
   kind: Int8Array;
   parent: Int32Array;
-  start: Int32Array;
 }
 
 export const emptyDefinitions = (size = 0): DefinitionArrays => ({
@@ -116,7 +117,6 @@ export const emptyDefinitions = (size = 0): DefinitionArrays => ({
   sequence: new Int32Array(size).fill(-1),
   kind: new Int8Array(size).fill(UNDEFINED_KIND),
   parent: new Int32Array(size).fill(-1),
-  start: new Int32Array(size).fill(-1),
 });
 
 const entryIndexes = new WeakMap<SequenceArrays, Map<number, number>>();
@@ -131,21 +131,52 @@ const entryIndex = (arrays: SequenceArrays): Map<number, number> => {
   return index;
 };
 
+
+export const flowsByScript = (
+  flows: Iterable<number>,
+  sequences: ReadonlyMap<number, SequenceRow>,
+): Map<string, number[]> => {
+  const scripts = new Map<string, number[]>();
+  for (const id of flows) {
+    const { uri } = sequences.get(id)!;
+    const listed = scripts.get(uri);
+    if (listed) {
+      listed.push(id);
+    } else {
+      scripts.set(uri, [id]);
+    }
+  }
+  for (const ids of scripts.values()) {
+    ids.sort((a, b) => sequences.get(a)!.firstLine - sequences.get(b)!.firstLine);
+  }
+  return scripts;
+};
+
+export const chunkOf = (
+  arrays: SequenceArrays,
+  id: number,
+): ProgramChunk | undefined => {
+  const entry = entryIndex(arrays).get(id);
+  return entry === undefined ? undefined : arrays.chunks[entry];
+};
+
 export const holdsChunk = (
   arrays: SequenceArrays,
   chunk: ProgramChunk,
-): boolean => {
-  const entry = entryIndex(arrays).get(chunkId(chunk));
-  return entry !== undefined && arrays.chunks[entry] === chunk;
+): boolean => chunkOf(arrays, chunkId(chunk)) === chunk;
+
+export const chunkIn = (
+  root: ProgramRoot,
+  id: number,
+): ProgramChunk | undefined => {
+  const at = root.position(id);
+  return at?.sequence.arrays.chunks[at.entry];
 };
 
 export const holdsChunkIn = (
   root: ProgramRoot,
   chunk: ProgramChunk,
-): boolean => {
-  const at = root.position(chunkId(chunk));
-  return !!at && at.sequence.arrays.chunks[at.entry] === chunk;
-};
+): boolean => chunkIn(root, chunkId(chunk)) === chunk;
 
 export interface ProgramStoryTables {
   readonly structDefinitions: StructDefinitionTable;
@@ -158,24 +189,41 @@ export interface RunFile {
   readonly label: string;
 }
 
+export interface ProgramRootParts {
+  readonly table: ProgramTableSnapshot;
+  readonly id: number;
+  readonly since: number;
+  readonly generation: number;
+  readonly sequences: ReadonlyMap<number, SequenceRow>;
+  readonly chunkIndex: ChunkTable;
+  readonly flows: ReadonlyMap<number, number>;
+  readonly scriptFlows: ReadonlyMap<string, readonly number[]>;
+  readonly declarations: ReadonlyMap<string, number>;
+  readonly initialization: readonly ProgramChunk[];
+  readonly definitions: DefinitionArrays;
+  readonly labels: ReadonlyMap<number, string>;
+  readonly runFiles: ReadonlyMap<number, RunFile>;
+  readonly symbolRemaps: readonly Int32Array[];
+  readonly tables: ProgramStoryTables | null;
+}
+
 export class ProgramRoot {
-  constructor(
-    readonly table: ProgramTable,
-    readonly id: number,
-    readonly since: number,
-    protected _sequences: ReadonlyMap<number, SequenceRow>,
-    protected _flows: ReadonlyMap<number, number>,
-    protected _scriptFlows: ReadonlyMap<string, readonly number[]>,
-    protected _chunks: ChunkTable,
-    readonly generation: number,
-    readonly tables: ProgramStoryTables | null = null,
-    protected _declarations: ReadonlyMap<string, number> = new Map(),
-    readonly initialization: readonly ProgramChunk[] = [],
-    protected _definitions: DefinitionArrays = emptyDefinitions(),
-    protected _labels: ReadonlyMap<number, string> = new Map(),
-    protected _symbolRemaps: readonly Int32Array[] = [],
-    protected _runFiles: ReadonlyMap<number, RunFile> = new Map(),
-  ) {}
+  readonly table: ProgramTableSnapshot;
+  readonly id: number;
+  readonly since: number;
+  readonly generation: number;
+  readonly tables: ProgramStoryTables | null;
+  readonly initialization: readonly ProgramChunk[];
+  protected readonly _inFunction = new WeakMap<SequenceRow, boolean>();
+
+  constructor(readonly parts: ProgramRootParts) {
+    this.table = parts.table;
+    this.id = parts.id;
+    this.since = parts.since;
+    this.generation = parts.generation;
+    this.tables = parts.tables;
+    this.initialization = parts.initialization;
+  }
 
   symbolFrom(symbol: number, generation: number): number | undefined {
     if (generation > this.generation) {
@@ -183,7 +231,7 @@ export class ProgramRoot {
     }
     let id = symbol;
     for (let g = generation; g < this.generation; g += 1) {
-      const remap = this._symbolRemaps[g];
+      const remap = this.parts.symbolRemaps[g];
       id = remap && id < remap.length ? remap[id]! : -1;
       if (id < 0) {
         return undefined;
@@ -193,8 +241,8 @@ export class ProgramRoot {
   }
 
   flow(symbol: number): SequenceRow | undefined {
-    const id = this._flows.get(symbol);
-    return id === undefined ? undefined : this._sequences.get(id);
+    const id = this.parts.flows.get(symbol);
+    return id === undefined ? undefined : this.parts.sequences.get(id);
   }
 
   flowNamed(name: string): SequenceRow | undefined {
@@ -203,24 +251,24 @@ export class ProgramRoot {
   }
 
   sequence(id: number): SequenceRow | undefined {
-    return this._sequences.get(id);
+    return this.parts.sequences.get(id);
   }
 
   sequences(): IterableIterator<SequenceRow> {
-    return this._sequences.values();
+    return this.parts.sequences.values();
   }
 
   declarations(uri: string): SequenceRow | undefined {
-    const id = this._declarations.get(uri);
-    return id === undefined ? undefined : this._sequences.get(id);
+    const id = this.parts.declarations.get(uri);
+    return id === undefined ? undefined : this.parts.sequences.get(id);
   }
 
   flowSequences(): SequenceRow[] {
-    return [...this._flows.values()].map((id) => this._sequences.get(id)!);
+    return [...this.parts.flows.values()].map((id) => this.parts.sequences.get(id)!);
   }
 
   body(owner: ProgramChunk, block: number): SequenceRow | undefined {
-    return this._sequences.get(blockField(owner, block, B_SEQUENCE));
+    return this.parts.sequences.get(blockField(owner, block, B_SEQUENCE));
   }
 
   statementOrder(
@@ -346,11 +394,11 @@ export class ProgramRoot {
   }
 
   get chunkIndex(): ChunkTable {
-    return this._chunks;
+    return this.parts.chunkIndex;
   }
 
   get definitionArrays(): DefinitionArrays {
-    return this._definitions;
+    return this.parts.definitions;
   }
 
   definition(
@@ -365,7 +413,7 @@ export class ProgramRoot {
   place(
     symbol: number,
   ): { sequence: SequenceRow; entry: number; offset: number } | undefined {
-    const defs = this._definitions;
+    const defs = this.parts.definitions;
     if (symbol < 0 || symbol >= defs.kind.length) {
       return undefined;
     }
@@ -376,20 +424,38 @@ export class ProgramRoot {
         ? { sequence: at.sequence, entry: at.entry, offset: defs.offset[symbol]! }
         : undefined;
     }
-    const sequence = this._sequences.get(defs.sequence[symbol]!);
+    const sequence = this.parts.sequences.get(defs.sequence[symbol]!);
     return sequence ? { sequence, entry: 0, offset: 0 } : undefined;
   }
 
   kindOf(symbol: number): number {
-    return this._definitions.kind[symbol] ?? UNDEFINED_KIND;
+    return this.parts.definitions.kind[symbol] ?? UNDEFINED_KIND;
+  }
+
+  startSymbol(): number | undefined {
+    if (this.tables?.luauEntry) {
+      return undefined;
+    }
+    const symbol = this.table.symbolIds.get(START_FLOW_NAME);
+    return symbol !== undefined && this.kindOf(symbol) === SymbolKind.Scene
+      ? symbol
+      : undefined;
+  }
+
+  startsAwayFromStart(path: string): boolean {
+    const symbol = this.table.symbolIds.get(path);
+    if (symbol === undefined) {
+      return false;
+    }
+    const kind = this.kindOf(symbol);
+    return (
+      kind === SymbolKind.Branch ||
+      (kind === SymbolKind.Scene && symbol !== this.startSymbol())
+    );
   }
 
   parentOf(symbol: number): number {
-    return this._definitions.parent[symbol] ?? -1;
-  }
-
-  startOf(symbol: number): number {
-    return this._definitions.start[symbol] ?? -1;
+    return this.parts.definitions.parent[symbol] ?? -1;
   }
 
   functionEntry(
@@ -398,28 +464,28 @@ export class ProgramRoot {
     if (this.kindOf(symbol) !== SymbolKind.Function) {
       return undefined;
     }
-    return this._definitions.chunk[symbol]! >= 0 ? this.place(symbol) : undefined;
+    return this.parts.definitions.chunk[symbol]! >= 0 ? this.place(symbol) : undefined;
   }
 
   labelOf(symbol: number): string {
-    return this._labels.get(symbol) ?? this.table.symbols[symbol] ?? "";
+    return this.parts.labels.get(symbol) ?? this.table.symbols[symbol] ?? "";
   }
 
   runFileOf(symbol: number): RunFile | undefined {
-    return this._runFiles.get(symbol);
+    return this.parts.runFiles.get(symbol);
   }
 
   shownLabelOf(symbol: number): string {
-    const file = this._runFiles.get(symbol);
+    const file = this.parts.runFiles.get(symbol);
     if (file) {
       return file.label;
     }
     const label = readableSymbolLabel(this.labelOf(symbol));
-    if (this._runFiles.size === 0) {
+    if (this.parts.runFiles.size === 0) {
       return label;
     }
     const flow = this.place(symbol)?.sequence.flow;
-    const holder = flow === undefined ? undefined : this._runFiles.get(flow);
+    const holder = flow === undefined ? undefined : this.parts.runFiles.get(flow);
     const wrapper = holder ? this.table.symbols[flow!] : undefined;
     return holder && wrapper && label.startsWith(`${wrapper}.`)
       ? `${holder.label}${label.slice(wrapper.length)}`
@@ -427,7 +493,7 @@ export class ProgramRoot {
   }
 
   position(id: number, near?: number): ChunkPosition | undefined {
-    const sequence = this._sequences.get(this._chunks.get(id));
+    const sequence = this.parts.sequences.get(this.parts.chunkIndex.get(id));
     if (!sequence) {
       return undefined;
     }
@@ -451,8 +517,8 @@ export class ProgramRoot {
   }
 
   flows(uri: string): SequenceRow[] {
-    const ids = this._scriptFlows.get(uri) ?? [];
-    return ids.map((id) => this._sequences.get(id)!);
+    const ids = this.parts.scriptFlows.get(uri) ?? [];
+    return ids.map((id) => this.parts.sequences.get(id)!);
   }
 
   protected _bodyLines = new Map<number, number>();
@@ -486,12 +552,7 @@ export class ProgramRoot {
   }
 
   statementAt(uri: string, line: number): ChunkPosition | undefined {
-    let holder: SequenceRow | undefined;
-    for (const flow of this.flows(uri)) {
-      if (this.spans(flow, line)) {
-        holder = flow;
-      }
-    }
+    const holder = this.flowHolding(uri, line);
     let at = holder ? this.entryAt(holder, line) : undefined;
     while (at) {
       const chunk = at.sequence.arrays.chunks[at.entry]!;
@@ -611,6 +672,10 @@ export class ProgramRoot {
     const functions = query.functions ?? false;
     const end = this.scriptEnd(uri);
     for (let l = Math.max(0, line); l < end; l += 1) {
+      const holder = l > line ? this.flowHolding(uri, l) : undefined;
+      if (holder?.kind === SymbolKind.Branch && holder.firstLine > line + 1) {
+        continue;
+      }
       const address = this.addressOn(
         uri,
         l,
@@ -649,6 +714,52 @@ export class ProgramRoot {
     return undefined;
   }
 
+  protected _optionLines = new Map<string, Map<number, number[]>>();
+
+  optionEntriesOn(uri: string, line: number): readonly number[] | undefined {
+    let lines = this._optionLines.get(uri);
+    if (!lines) {
+      lines = this.optionLinesOf(uri);
+      this._optionLines.set(uri, lines);
+    }
+    return lines.get(line);
+  }
+
+  protected optionLinesOf(uri: string): Map<number, number[]> {
+    const lines = new Map<number, number[]>();
+    for (const sequence of this.sequences()) {
+      if (sequence.uri !== uri) {
+        continue;
+      }
+      for (const chunk of sequence.arrays.chunks) {
+        const id = chunkId(chunk);
+        const words = codeWords(chunk);
+        for (let offset = 0; offset < words; offset += 2) {
+          if (opOf(chunk[HEADER_WORDS + offset]!) !== Op.Choice) {
+            continue;
+          }
+          const option = this.locationOf(addressOf(id, offset));
+          if (!option || option.uri !== uri) {
+            continue;
+          }
+          const entry = addressOf(
+            id,
+            offset + 2 + chunk[HEADER_WORDS + offset + 1]!,
+          );
+          for (let l = option.startLine; l <= option.endLine; l += 1) {
+            let entries = lines.get(l);
+            if (!entries) {
+              entries = [];
+              lines.set(l, entries);
+            }
+            entries.push(entry);
+          }
+        }
+      }
+    }
+    return lines;
+  }
+
   protected scriptEnd(uri: string): number {
     let end = 0;
     for (const flow of this.flows(uri)) {
@@ -661,18 +772,23 @@ export class ProgramRoot {
     return end;
   }
 
-  protected addressOn(
-    uri: string,
-    line: number,
-    beat: "first" | "last",
-    functions: boolean,
-  ): number | undefined {
+  protected flowHolding(uri: string, line: number): SequenceRow | undefined {
     let holder: SequenceRow | undefined;
     for (const flow of this.flows(uri)) {
       if (this.spans(flow, line)) {
         holder = flow;
       }
     }
+    return holder;
+  }
+
+  protected addressOn(
+    uri: string,
+    line: number,
+    beat: "first" | "last",
+    functions: boolean,
+  ): number | undefined {
+    const holder = this.flowHolding(uri, line);
     if (holder && !functions && holder.kind === SymbolKind.Function) {
       return undefined;
     }
@@ -707,7 +823,11 @@ export class ProgramRoot {
         }
       }
       if (!body) {
-        return this.addressOnLine(at.sequence, at.entry, line, beat);
+        const menu =
+          beat === "last"
+            ? this.menuAddressOn(at.sequence, at.entry, line)
+            : undefined;
+        return menu ?? this.addressOnLine(at.sequence, at.entry, line, beat);
       }
       at = this.entryOn(body, line);
     }
@@ -740,6 +860,112 @@ export class ProgramRoot {
     return undefined;
   }
 
+  protected menuAddressOn(
+    sequence: SequenceRow,
+    entry: number,
+    line: number,
+  ): number | undefined {
+    const chunk = sequence.arrays.chunks[entry]!;
+    const offer = menuOfferIn(chunk);
+    if (offer < 0) {
+      return undefined;
+    }
+    const top = this.lineOf(sequence, entry);
+    const blocks = blockCount(chunk);
+    const end =
+      (blocks > 0 ? this.blockEndLine(sequence, entry, blocks - 1) : top) +
+      menuEndGapAt(chunk, offer);
+    let then = end;
+    for (let k = 0; k < blocks; k += 1) {
+      const body = this.body(chunk, k);
+      if (body && blockFlags(chunk, k) & BLOCK_THEN) {
+        then = Math.min(then, this.firstLineOf(body) - blockField(chunk, k, B_HEAD_LINES));
+      }
+    }
+    if (line < top || line > end || (line >= then && line < end)) {
+      return undefined;
+    }
+    const id = chunkId(chunk);
+    const firstChoice = firstOpIn(chunk, Op.Choice, 0, offer);
+    const question = firstChoice < 0 ? offer : firstChoice;
+    let next = -1;
+    let nextLine = Infinity;
+    let beatOnLine = -1;
+    let beatOver = -1;
+    const rows = chunk[H_LINE_ROWS]!;
+    for (let r = 0; r < rows; r += 1) {
+      const from = chunk[lineTableStart(chunk) + r * LINE_ROW_WORDS]!;
+      if (from >= offer) {
+        continue;
+      }
+      const to =
+        r + 1 < rows
+          ? Math.min(chunk[lineTableStart(chunk) + (r + 1) * LINE_ROW_WORDS]!, offer)
+          : offer;
+      const range = this.rowRange(sequence, entry, r);
+      const beatAt = firstOpIn(chunk, Op.LineStart, from, to);
+      if (beatAt >= 0 && beatAt < question) {
+        if (range.startLine > line && range.startLine < nextLine) {
+          next = beatAt;
+          nextLine = range.startLine;
+        }
+      }
+      if (range.startLine === top || range.startLine > line || range.endLine < line) {
+        continue;
+      }
+      if (beatAt >= 0) {
+        if (range.startLine === line) {
+          beatOnLine = Math.max(beatOnLine, beatAt);
+        }
+        beatOver = beatOver < 0 ? beatAt : Math.min(beatOver, beatAt);
+      }
+    }
+    const menu = this.menuOffsetIn(chunk, offer);
+    const offset =
+      line === top
+        ? menu
+        : beatOnLine >= 0
+          ? beatOnLine
+          : beatOver >= 0
+            ? beatOver
+            : next >= 0
+              ? next
+              : menu;
+    return addressOf(id, offset);
+  }
+
+  protected menuOffsetIn(chunk: ProgramChunk, offer: number): number {
+    const firstChoice = firstOpIn(chunk, Op.Choice, 0, offer);
+    const question = firstChoice < 0 ? offer : firstChoice;
+    const captionKey = this.table.stringIds.get("caption");
+    let caption = -1;
+    let optionStart = -1;
+    const rows = chunk[H_LINE_ROWS]!;
+    for (let r = 0; r < rows; r += 1) {
+      const from = chunk[lineTableStart(chunk) + r * LINE_ROW_WORDS]!;
+      if (from >= offer) {
+        continue;
+      }
+      const to =
+        r + 1 < rows
+          ? Math.min(chunk[lineTableStart(chunk) + (r + 1) * LINE_ROW_WORDS]!, offer)
+          : offer;
+      if (from <= firstChoice && firstChoice < to) {
+        optionStart = from;
+      }
+      const beatAt = firstOpIn(chunk, Op.LineStart, from, to);
+      if (
+        beatAt >= 0 &&
+        beatAt < question &&
+        captionKey !== undefined &&
+        holdsFlag(chunk, beatAt, to, captionKey)
+      ) {
+        caption = Math.max(caption, beatAt);
+      }
+    }
+    return caption >= 0 ? caption : Math.max(optionStart, 0);
+  }
+
   protected entryOn(sequence: SequenceRow, line: number): ChunkPosition | undefined {
     const at = this.entryAt(sequence, line);
     return at && this.lineOf(sequence, at.entry) <= line ? at : undefined;
@@ -768,7 +994,7 @@ export class ProgramRoot {
         r + 1 < rows
           ? chunk[lineTableStart(chunk) + (r + 1) * LINE_ROW_WORDS]!
           : words;
-      const beatAt = lineStartIn(chunk, from, to);
+      const beatAt = firstOpIn(chunk, Op.LineStart, from, to);
       if (beatAt >= 0) {
         if (firstBeat < 0 || beatAt < firstBeat) {
           firstBeat = beatAt;
@@ -806,6 +1032,37 @@ export class ProgramRoot {
     return row;
   }
 
+  functionAt(address: number): boolean {
+    const row = this.position(chunkOfAddress(address))?.sequence;
+    return row !== undefined && this.inFunction(row);
+  }
+
+  inFunction(sequence: SequenceRow): boolean {
+    const known = this._inFunction.get(sequence);
+    if (known !== undefined) {
+      return known;
+    }
+    let row: SequenceRow | undefined = sequence;
+    let inside = false;
+    while (row) {
+      if (row.owner < 0) {
+        inside = row.kind === SymbolKind.Function;
+        break;
+      }
+      const owner = this.position(row.owner);
+      if (!owner) {
+        break;
+      }
+      if (blockFlags(owner.sequence.arrays.chunks[owner.entry]!, row.block) & BLOCK_FUNCTION) {
+        inside = true;
+        break;
+      }
+      row = owner.sequence;
+    }
+    this._inFunction.set(sequence, inside);
+    return inside;
+  }
+
   flowEndAddress(uri: string, header: number): number | undefined {
     const flow = this.flowHeadedAt(uri, header);
     const entry = flow ? this.flowEndEntry(flow) : -1;
@@ -835,15 +1092,6 @@ export class ProgramRoot {
       (flagsOf(end[HEADER_WORDS]!) & DONE_HOLD) === 0
       ? chunks.length - 1
       : -1;
-  }
-
-  bindsParameters(uri: string, header: number): boolean {
-    const chunk = this.flowHeadedAt(uri, header)?.arrays.chunks[0];
-    return (
-      chunk !== undefined &&
-      codeWords(chunk) > 0 &&
-      opOf(chunk[HEADER_WORDS]!) === Op.SetVar
-    );
   }
 
   protected flowHeadedAt(uri: string, header: number): SequenceRow | undefined {
@@ -885,9 +1133,46 @@ export class ProgramRoot {
   }
 }
 
-const lineStartIn = (chunk: ProgramChunk, from: number, to: number): number => {
+const firstOpIn = (
+  chunk: ProgramChunk,
+  op: number,
+  from: number,
+  to: number,
+): number => {
   for (let offset = from; offset < to; offset += 2) {
-    if (opOf(chunk[HEADER_WORDS + offset]!) === Op.LineStart) {
+    if (opOf(chunk[HEADER_WORDS + offset]!) === op) {
+      return offset;
+    }
+  }
+  return -1;
+};
+
+const holdsFlag = (
+  chunk: ProgramChunk,
+  from: number,
+  to: number,
+  key: number,
+): boolean => {
+  for (let offset = from; offset + 2 < to; offset += 2) {
+    if (
+      opOf(chunk[HEADER_WORDS + offset]!) === Op.Str &&
+      chunk[HEADER_WORDS + offset + 1] === key &&
+      opOf(chunk[HEADER_WORDS + offset + 2]!) === Op.Const
+    ) {
+      return true;
+    }
+  }
+  return false;
+};
+
+const menuEndGapAt = (chunk: ProgramChunk, offer: number): number =>
+  chunk[HEADER_WORDS + offer + 1]!;
+
+const menuOfferIn = (chunk: ProgramChunk): number => {
+  const words = codeWords(chunk);
+  for (let offset = 0; offset < words; offset += 2) {
+    const word = chunk[HEADER_WORDS + offset]!;
+    if (opOf(word) === Op.Done && flagsOf(word) & DONE_HOLD) {
       return offset;
     }
   }

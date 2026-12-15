@@ -1,0 +1,6 @@
+store t2 = 5
+
+scene knot_in_2
+  The value when accessed from knot_in_2 is { t2 }.
+  fin
+end

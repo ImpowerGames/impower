@@ -1,0 +1,21 @@
+scene start
+  label top
+  choose
+    Caption {top}.
+    if true then
+      choose
+        * Inner A
+          Took inner A.
+      end
+      Still in the preamble.
+    end
+    + Outer
+      Took outer.
+    + Leave
+      -> out
+  end
+  -> top
+end
+scene out
+  Out.
+end

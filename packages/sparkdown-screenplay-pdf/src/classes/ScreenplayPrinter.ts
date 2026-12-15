@@ -7,13 +7,33 @@ import { PrintProfile } from "@impower/sparkdown-screenplay/src/types/PrintProfi
 import { ScreenplayConfig } from "@impower/sparkdown-screenplay/src/types/ScreenplayConfig";
 import { ScreenplayPrintData } from "@impower/sparkdown-screenplay/src/types/ScreenplayPrintData";
 import { ScreenplayTokenType } from "@impower/sparkdown-screenplay/src/types/ScreenplayTokenType";
+import { isHiddenIdentifier } from "@impower/sparkdown-screenplay/src/utils/isHiddenIdentifier";
+import {
+  hangingGroup,
+  levelIndent,
+  lineLeftMargin,
+  lineMaxWidth,
+  lineRightMargin,
+  SCENE_NUMBER_LEFT_GAP,
+  SCENE_NUMBER_RIGHT_GAP,
+  titleRegionWidth,
+} from "@impower/sparkdown-screenplay/src/utils/printGeometry";
 import { FormattedText } from "../textbox-for-pdfkit/src/types/FormattedText";
 import { TextOptions } from "../textbox-for-pdfkit/src/types/TextOptions";
 import { getHeightOfTextbox } from "../textbox-for-pdfkit/src/utils/getHeightOfTextbox";
 import { getWidthOfTextbox } from "../textbox-for-pdfkit/src/utils/getWidthOfTextbox";
 import { printTextbox } from "../textbox-for-pdfkit/src/utils/printTextbox";
 import { wrapTextbox } from "../textbox-for-pdfkit/src/utils/wrapTextbox";
-import { splitEmojiRuns } from "../emoji/emojiText";
+import { splitEmojiRuns } from "@impower/sparkdown-screenplay/src/utils/emojiRuns";
+import { printedFontOf } from "@impower/sparkdown-screenplay/src/utils/scriptFontAdvance";
+import {
+  TITLE_PLACEMENT_ORDER,
+  type TitleRegion,
+  type TitleRegionHeights,
+  titlePageLayout,
+} from "@impower/sparkdown-screenplay/src/utils/titlePageLayout";
+import { currentFaceName, drawFaceRuns } from "../utils/fallbackFonts";
+import { measureTextWidth } from "../textbox-for-pdfkit/src/utils/textMeasurement";
 
 const PDF_POINTS_PER_INCH = 72;
 
@@ -150,120 +170,29 @@ export default class ScreenplayPrinter {
   }
 
   printTitle(span: MetaLayout): boolean {
-    const innerWidth =
-      this._profile.page_width -
-      this._profile.left_margin -
-      this._profile.right_margin;
-    const innerHeight =
-      this._profile.page_height -
-      this._profile.top_margin -
-      this._profile.bottom_margin;
-    const innerWidthThird = innerWidth / 3;
-    const innerWidthHalf = innerWidth / 2;
-
-    if (this._config?.screenplay_print_title_page && span.positions) {
-      const tlText = this.getCombinedContent(span?.positions?.["tl"]);
-      const tlTextHeight = this.getHeightOfText(tlText, innerWidthThird, {
-        align: "left",
-      });
-      this.printText(
-        tlText,
-        this._profile.left_margin,
-        this._profile.top_margin,
-        {
-          width: innerWidthThird,
-          align: "left",
-          links: true,
-        },
-      );
-
-      const tcText = this.getCombinedContent(span?.positions?.["tc"]);
-      const tcTextHeight = this.getHeightOfText(tcText, innerWidthThird, {
-        align: "center",
-      });
-      this.printText(
-        tcText,
-        this._profile.left_margin + innerWidthThird,
-        this._profile.top_margin,
-        {
-          width: innerWidthThird,
-          align: "center",
-          links: true,
-        },
-      );
-
-      const trText = this.getCombinedContent(span?.positions?.["tr"]);
-      const trTextHeight = this.getHeightOfText(trText, innerWidthThird, {
-        align: "right",
-      });
-      this.printText(
-        trText,
-        this._profile.left_margin + innerWidthThird + innerWidthThird,
-        this._profile.top_margin,
-        {
-          width: innerWidthThird,
-          align: "right",
-          links: true,
-        },
-      );
-
-      const blText = this.getCombinedContent(span?.positions?.["bl"]);
-      const blTextHeight = this.getHeightOfText(blText, innerWidthHalf, {
-        align: "left",
-      });
-      this.printText(
-        blText,
-        this._profile.left_margin,
-        this._profile.top_margin + innerHeight - blTextHeight,
-        {
-          width: innerWidthHalf,
-          align: "left",
-          links: true,
-        },
-      );
-
-      const brText = this.getCombinedContent(span?.positions?.["br"]);
-      const brTextHeight = this.getHeightOfText(brText, innerWidthHalf, {
-        align: "right",
-      });
-      this.printText(
-        brText,
-        this._profile.left_margin + innerWidthHalf,
-        this._profile.top_margin + innerHeight - brTextHeight,
-        {
-          width: innerWidthHalf,
-          align: "right",
-          links: true,
-        },
-      );
-
-      const topHeight = Math.max(tlTextHeight, tcTextHeight, trTextHeight, 0);
-      const bottomHeight = Math.max(blTextHeight, brTextHeight, 0);
-
-      const ccText = this.getCombinedContent(span?.positions?.["cc"]);
-      const ccTextHeight = this.getHeightOfText(ccText, innerWidth, {
-        align: "center",
-      });
-      const centerStart =
-        this._profile.top_margin +
-        (innerHeight - topHeight - bottomHeight) / 2 -
-        ccTextHeight / 2;
-      this.printText(ccText, this._profile.left_margin, centerStart, {
-        width: innerWidth,
-        align: "center",
-        links: true,
-      });
-
-      return (
-        tlTextHeight > 0 ||
-        tcTextHeight > 0 ||
-        trTextHeight > 0 ||
-        blTextHeight > 0 ||
-        brTextHeight > 0 ||
-        ccTextHeight > 0
-      );
+    if (!this._config?.screenplay_print_title_page || !span.positions) {
+      return false;
     }
-    return false;
+    const left = this._profile.left_margin;
+    const third = titleRegionWidth(this._profile, "tc")!;
+    const half = titleRegionWidth(this._profile, "bl")!;
+    const regions: Record<TitleRegion, { x: number; width: number; align: "left" | "center" | "right" }> = {
+      tl: { x: left, width: third, align: "left" },
+      tc: { x: left + third, width: third, align: "center" },
+      tr: { x: left + third + third, width: third, align: "right" },
+      cc: { x: left, width: titleRegionWidth(this._profile, "cc")!, align: "center" },
+      bl: { x: left, width: half, align: "left" },
+      br: { x: left + half, width: half, align: "right" },
+    };
+    const heights: TitleRegionHeights = {};
+    for (const region of TITLE_PLACEMENT_ORDER) {
+      const { x, width, align } = regions[region];
+      const text = this.getCombinedContent(span.positions[region]);
+      heights[region] = this.getHeightOfText(text, width, { align });
+      const { tops } = titlePageLayout(this._profile, heights);
+      this.printText(text, x, tops[region], { width, align, links: true });
+    }
+    return TITLE_PLACEMENT_ORDER.some((region) => heights[region]! > 0);
   }
 
   printHeader(span: MetaLayout): void {
@@ -308,8 +237,9 @@ export default class ScreenplayPrinter {
         (Math.atan(this._profile.page_height / this._profile.page_width) *
           180) /
         Math.PI;
-      // workaround(pdfkit): underline combined with rotation renders wrongly, so formatting is reset first (suspected bug, no version recorded)
-      const len = watermarkString.length;
+      // workaround(pdfkit): underline combined with rotation renders wrongly, so formatting is reset first (seen with pdfkit 0.14.0)
+      const face = currentFaceName(this._doc);
+      const len = this.getWatermarkCells(watermarkString, face);
       let diagonal;
       diagonal = Math.sqrt(
         Math.pow(this._profile.page_width, 2) +
@@ -320,13 +250,15 @@ export default class ScreenplayPrinter {
       this._doc.fillColor(this.profile.settings?.["meta:watermark"]?.color ?? "#eeeeee");
       this._doc.fontSize(font_size);
       this._doc.rotate(angle, options);
-      this._doc.text(
+      drawFaceRuns(
+        this._doc,
         watermarkString,
         2 * PDF_POINTS_PER_INCH,
         -(font_size / 2),
-        {
-          lineBreak: false,
-        },
+        face,
+        { lineBreak: false },
+        "top",
+        font_size,
       );
       this._doc.rotate(-angle, options);
       this._doc.fontSize(this._profile.font_size ?? 12);
@@ -334,40 +266,33 @@ export default class ScreenplayPrinter {
     }
   }
 
+  getWatermarkCells(text: string, face: string | undefined): number {
+    this._doc.fontSize(1);
+    const cell = this._doc.widthOfString(" ");
+    const width = measureTextWidth({ text, font: face, fontSize: 1 }, this._doc);
+    return cell > 0 && width > 0 ? width / cell : text.length;
+  }
+
   printLine(span: PageLine) {
     let feed = this.getLineLeftMargin(span);
     const maxWidth = this.getLineMaxWidth(span);
-    for (const group of this.getAlignedGroups(span)) {
-      let content = group.content;
+    const hidden =
+      span.level != null && isHiddenIdentifier(span.tag, this._config);
+    let printedHeight = 0;
+    for (const [index, group] of this.getAlignedGroups(span).entries()) {
+      const content = hidden ? [] : group.content;
 
       const textOptions: TextOptions = {
         width: maxWidth,
         align: group.align,
       };
 
-      if (span.level != null) {
+      if (index === 0 && span.level != null) {
         let headingText = span.content?.map((c) => c.text).join("") || "";
-        const levelIndent = span.tag
-          ? (this._profile?.settings?.[span.tag]?.level_indent ?? 0)
-          : 0;
-        feed += span.level * levelIndent;
-        const invisible =
-          (span.tag === "function" &&
-            !this._config?.screenplay_print_function_identifiers) ||
-          (span.tag === "scene" &&
-            !this._config?.screenplay_print_scene_identifiers) ||
-          (span.tag === "branch" &&
-            !this._config?.screenplay_print_branch_identifiers) ||
-          (span.tag === "knot" &&
-            !this._config?.screenplay_print_knot_identifiers) ||
-          (span.tag === "stitch" &&
-            !this._config?.screenplay_print_stitch_identifiers);
-        if (invisible) {
-          content = [];
-        }
+        feed += levelIndent(this._profile, span.tag, span.level);
         if (
           this._config?.screenplay_print_bookmarks &&
-          (!invisible ||
+          (!hidden ||
             this._config?.screenplay_print_bookmarks_for_invisible_headings)
         ) {
           if (this._doc.outline) {
@@ -384,7 +309,7 @@ export default class ScreenplayPrinter {
         this._state.outlineDepth = span.level;
       }
 
-      if (span.scene != null) {
+      if (index === 0 && span.scene != null) {
         if (this._config?.screenplay_print_bookmarks) {
           if (this._doc.outline) {
             this.getOutlineChild(
@@ -397,14 +322,14 @@ export default class ScreenplayPrinter {
         const sceneNumber = String(span.scene);
         const sceneNumberWidth = sceneNumber.length * this._state.fontWidth;
         const sceneTextOptions = { ...textOptions };
-        if (this._config?.screenplay_print_headings_bold) {
+        if (span.sceneBold) {
           sceneTextOptions.bold = true;
         }
         if (
           this._config?.screenplay_print_scene_numbers === "both" ||
           this._config?.screenplay_print_scene_numbers === "left"
         ) {
-          const gap = 4 * this._state.fontWidth;
+          const gap = SCENE_NUMBER_LEFT_GAP * this._state.fontWidth;
           const sceneNumberX =
             this._profile.left_margin - gap - sceneNumberWidth;
           this.printText(
@@ -418,7 +343,7 @@ export default class ScreenplayPrinter {
           this._config?.screenplay_print_scene_numbers === "both" ||
           this._config?.screenplay_print_scene_numbers === "right"
         ) {
-          const gap = 1 * this._state.fontWidth;
+          const gap = SCENE_NUMBER_RIGHT_GAP * this._state.fontWidth;
           const sceneNumberX =
             this._profile.page_width - this._profile.right_margin + gap;
           this.printText(
@@ -431,17 +356,19 @@ export default class ScreenplayPrinter {
       }
 
       if (content.length > 0) {
+        const { lead, rest, indent } = this.getHangingGroup(content);
+        if (lead) this.printText([lead], feed, this._state.y, textOptions);
         const height = this.printText(
-          content,
-          feed,
+          rest,
+          feed + indent,
           this._state.y,
-          textOptions,
+          { ...textOptions, width: maxWidth - indent },
         );
         this._state.y += height;
-        return height;
+        printedHeight += height;
       }
     }
-    return 0;
+    return printedHeight;
   }
 
   getHeightOfLines(lines: PageLine[]) {
@@ -468,9 +395,10 @@ export default class ScreenplayPrinter {
       return [[], []];
     }
     const width = this.getLineMaxWidth(line);
-    const wrappedLines = this.wrapText(line.content, width).map((l) => ({
+    const { lead, rest, indent } = this.getHangingGroup(line.content);
+    const wrappedLines = this.wrapText(rest, width - indent).map((l, index) => ({
       tag: line.tag,
-      content: l.texts,
+      content: lead ? [index === 0 ? lead : { ...lead, text: " ".repeat(lead.text.length) }, ...l.texts] : l.texts,
     }));
 
     if (minLineCount) {
@@ -575,31 +503,15 @@ export default class ScreenplayPrinter {
   }
 
   getLineLeftMargin(line: PageLine) {
-    const tagSettingMargin =
-      line.position === "l"
-        ? this._profile.settings[line.tag]?.dual_first_left_margin
-        : line.position === "r"
-          ? this._profile.settings[line.tag]?.dual_second_left_margin
-          : this._profile.settings[line.tag]?.left_margin;
-    return tagSettingMargin ?? this._profile.left_margin ?? 0;
+    return lineLeftMargin(this._profile, line);
   }
 
   getLineRightMargin(line: PageLine) {
-    const tagSettingMargin =
-      line.position === "l"
-        ? this._profile.settings[line.tag]?.dual_first_right_margin
-        : line.position === "r"
-          ? this._profile.settings[line.tag]?.dual_second_right_margin
-          : this._profile.settings[line.tag]?.right_margin;
-    return tagSettingMargin ?? this._profile.right_margin ?? 0;
+    return lineRightMargin(this._profile, line);
   }
 
   getLineMaxWidth(line: PageLine) {
-    return (
-      this._profile.page_width -
-      this.getLineLeftMargin(line) -
-      this.getLineRightMargin(line)
-    );
+    return lineMaxWidth(this._profile, line);
   }
 
   getHeightOfLine(span: PageLine) {
@@ -607,15 +519,20 @@ export default class ScreenplayPrinter {
     if (span.content) {
       const maxWidth = this.getLineMaxWidth(span);
       for (const group of this.getAlignedGroups(span)) {
-        let content = group.content;
+        const { rest, indent } = this.getHangingGroup(group.content);
         const textOptions: TextOptions = {
-          width: maxWidth,
+          width: maxWidth - indent,
           align: group.align,
         };
-        height += this.getHeightOfText(content, maxWidth, textOptions);
+        height += this.getHeightOfText(rest, maxWidth - indent, textOptions);
       }
     }
     return height;
+  }
+
+  getHangingGroup(content: FormattedText[]): { lead?: FormattedText; rest: FormattedText[]; indent: number } {
+    const { lead, rest, hang } = hangingGroup(content);
+    return { lead, rest, indent: hang * this._state.fontWidth };
   }
 
   getIndentation(text: string): string {
@@ -636,15 +553,7 @@ export default class ScreenplayPrinter {
         ...options,
         ...c,
       };
-      const font =
-        base.font ??
-        (base.bold && base.italic
-          ? "bolditalic"
-          : base.bold
-            ? "bold"
-            : base.italic
-              ? "italic"
-              : "normal");
+      const font = printedFontOf(base);
       return splitEmojiRuns(base.text ?? "").map((run) => ({
         ...base,
         font,

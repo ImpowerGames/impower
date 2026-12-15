@@ -1,0 +1,13 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+function foo(...) return ... end
+function bar(...) return foo(...) end
+assert(tostring(bar(1)) == "1")
+
+end

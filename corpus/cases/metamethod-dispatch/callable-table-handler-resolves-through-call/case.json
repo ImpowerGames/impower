@@ -1,0 +1,8 @@
+{
+  "area": "metamethod-dispatch",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/MetamethodDispatch.test.ts",
+    "test": "__namecall > callable-table handler resolves through __call"
+  }
+}

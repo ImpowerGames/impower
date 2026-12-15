@@ -1,0 +1,8 @@
+function f()
+  local v = match match("x") | x = "mage" end| mage = "yes" end local after = 7
+  return after
+end
+
+scene start
+  Value {f()}.
+end

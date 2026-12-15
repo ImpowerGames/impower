@@ -1,9 +1,21 @@
 import type { ProgramAddress } from "../types/ProgramAddress";
 import GRAMMAR_DEFINITION from "../../../language/sparkdown.language-grammar.json";
 import {
+  LAYOUT_VERBS,
+  LayoutVerb,
+  isLayoutVerb,
+} from "../../../language/sparkdown.layout-verbs";
+import {
   type SceneAssetCapture,
   type SceneBeat,
+  type SceneImageWrite,
 } from "../types/SceneAssets";
+import {
+  SPAN_CLOSE,
+  isStyleCode,
+  readSpanOpen,
+} from "../../display/displayStyle";
+import { directiveOwners, readDirective } from "./readDirective";
 
 const VARIABLES = GRAMMAR_DEFINITION.variables as unknown as Record<
   string,
@@ -22,9 +34,6 @@ const AUDIO_CONTROL_KEYWORDS: string[] = VARIABLES["AUDIO_CONTROL_KEYWORDS"] ?? 
   "queue",
   "await",
 ];
-const LAYOUT_CONTROL_KEYWORDS: string[] = VARIABLES[
-  "LAYOUT_CONTROL_KEYWORDS"
-] ?? ["open", "close", "navigate"];
 const LOAD_CONTROL_KEYWORDS: string[] = VARIABLES["LOAD_CONTROL_KEYWORDS"] ?? [
   "load",
 ];
@@ -36,7 +45,7 @@ const OTHER_CONTROL_KEYWORDS: string[] = ["write"];
 const CONTROL_KEYWORDS = new Set<string>([
   ...IMAGE_CONTROL_KEYWORDS,
   ...AUDIO_CONTROL_KEYWORDS,
-  ...LAYOUT_CONTROL_KEYWORDS,
+  ...LAYOUT_VERBS,
   ...LOAD_CONTROL_KEYWORDS,
   ...MOVIE_CONTROL_KEYWORDS,
   ...OTHER_CONTROL_KEYWORDS,
@@ -45,8 +54,8 @@ const CLAUSE_KEYWORDS = new Set<string>([
   ...(VARIABLES["IMAGE_CLAUSE_KEYWORDS"] ?? []),
   ...(VARIABLES["AUDIO_CLAUSE_KEYWORDS"] ?? []),
 ]);
-const LAYOUT_CONTROLS = new Set<string>(LAYOUT_CONTROL_KEYWORDS);
 const LOAD_CONTROLS = new Set<string>(LOAD_CONTROL_KEYWORDS);
+const IMAGE_CONTROLS = new Set<string>(IMAGE_CONTROL_KEYWORDS);
 const MOVIE_CONTROLS = new Set<string>(MOVIE_CONTROL_KEYWORDS);
 
 const isCutsceneVerb = (verb: string | undefined, kind: "image" | "audio") =>
@@ -56,7 +65,7 @@ const NON_LOADING_CONTROLS = new Set<string>([
   "stop",
   "fade",
   "await",
-  "close",
+  LayoutVerb.close,
   "write",
 ]);
 
@@ -65,6 +74,7 @@ interface ScannedNames {
   audio: string[];
   layouts: string[];
   loads: string[];
+  writes: SceneImageWrite[];
 }
 
 const tokenize = (body: string): string[] =>
@@ -98,6 +108,9 @@ const scanBody = (
   }
   if (!CONTROL_KEYWORDS.has(verb)) {
     readNames(tokens, kind === "image" ? names.image : names.audio);
+    if (kind === "image") {
+      names.writes.push(imageWrite(body));
+    }
     return;
   }
   if (isCutsceneVerb(verb, kind)) {
@@ -113,14 +126,14 @@ const scanBody = (
     }
     return;
   }
-  if (LAYOUT_CONTROLS.has(verb)) {
-    if (verb === "navigate") {
+  if (isLayoutVerb(verb)) {
+    if (verb === LayoutVerb.navigate) {
       const toIndex = tokens.indexOf("to");
       const destination = toIndex >= 0 ? tokens[toIndex + 1] : undefined;
       if (destination && !CLAUSE_KEYWORDS.has(destination)) {
         names.layouts.push(destination);
       }
-    } else if (verb === "open") {
+    } else if (verb === LayoutVerb.open) {
       const layout = tokens[1];
       if (layout && !CLAUSE_KEYWORDS.has(layout)) {
         names.layouts.push(layout);
@@ -128,10 +141,54 @@ const scanBody = (
     }
     return;
   }
+  if (kind === "image" && IMAGE_CONTROLS.has(verb)) {
+    names.writes.push(imageWrite(body));
+  }
   if (NON_LOADING_CONTROLS.has(verb)) {
     return;
   }
   readNames(tokens.slice(2), kind === "image" ? names.image : names.audio);
+};
+
+const imageWrite = (body: string): SceneImageWrite => {
+  const reading = readDirective("image", body, "image");
+  const write: SceneImageWrite = {};
+  const target = reading.target?.text;
+  if (target) {
+    write.target = target;
+  }
+  const owners = directiveOwners(reading.kind, reading.clauses);
+  const effects = owners.withs.flatMap((entry) => (entry.name?.text ? [entry.name.text] : []));
+  if (effects.length > 0) {
+    write.with = effects;
+  }
+  const using = owners.using?.value?.text;
+  if (using) {
+    write.using = using;
+  }
+  if (reading.control?.text === "hide") {
+    write.hide = true;
+    return write;
+  }
+  if (reading.control?.text === "animate") {
+    write.animate = true;
+  }
+  const image = reading.names
+    .map((name) => name.text)
+    .filter((name) => name !== "none");
+  if (image.length > 0) {
+    write.image = image;
+  }
+  const at = reading.values["at"];
+  if (typeof at === "string" && at) {
+    write.at = at;
+  }
+  const to = reading.clauses.findLast((clause) => clause.word.text === "to")
+    ?.value?.text;
+  if (to) {
+    write.to = to;
+  }
+  return write;
 };
 
 const dynamicBaseOf = (
@@ -151,7 +208,7 @@ const dynamicBaseOf = (
   if (CLAUSE_KEYWORDS.has(last)) {
     return null;
   }
-  const base = last.split(/[:~]/)[0] ?? "";
+  const base = last.split(":")[0] ?? "";
   return base && base !== "none" ? base : null;
 };
 
@@ -160,14 +217,36 @@ export function scanAssetDirectives(
   address: ProgramAddress,
   capture: SceneAssetCapture,
 ): SceneBeat | undefined {
-  const names: ScannedNames = { image: [], audio: [], layouts: [], loads: [] };
+  const names: ScannedNames = {
+    image: [],
+    audio: [],
+    layouts: [],
+    loads: [],
+    writes: [],
+  };
   let raw = false;
+  let spans = 0;
   let escaped = false;
   for (let i = 0; i < text.length; ) {
     const char = text[i]!;
     const next = text[i + 1] ?? "";
     if (escaped) {
       escaped = false;
+      i += 1;
+      continue;
+    }
+    const span = readSpanOpen(text, i);
+    if (span) {
+      spans += 1;
+      i = span.next;
+      continue;
+    }
+    if (char === SPAN_CLOSE) {
+      spans = Math.max(0, spans - 1);
+      i += 1;
+      continue;
+    }
+    if (spans > 0) {
       i += 1;
       continue;
     }
@@ -225,13 +304,17 @@ export function scanAssetDirectives(
     names.image.length === 0 &&
     names.audio.length === 0 &&
     names.layouts.length === 0 &&
-    names.loads.length === 0
+    names.loads.length === 0 &&
+    names.writes.length === 0
   ) {
     return undefined;
   }
   const beat: SceneBeat = { address };
   if (names.image.length > 0) {
     beat.image = names.image;
+  }
+  if (names.writes.length > 0) {
+    beat.writes = names.writes;
   }
   if (names.audio.length > 0) {
     beat.audio = names.audio;
@@ -244,4 +327,48 @@ export function scanAssetDirectives(
   }
   capture.beats.push(beat);
   return beat;
+}
+
+export function showsText(text: string): boolean {
+  let raw = 0;
+  for (let i = 0; i < text.length; ) {
+    const char = text[i]!;
+    const open = readSpanOpen(text, i);
+    if (open) {
+      raw += 1;
+      i = open.next;
+      continue;
+    }
+    if (char === SPAN_CLOSE) {
+      raw = Math.max(0, raw - 1);
+      i += 1;
+      continue;
+    }
+    if (isStyleCode(char)) {
+      i += 1;
+      continue;
+    }
+    const next = text[i + 1] ?? "";
+    const closer =
+      raw > 0
+        ? null
+        : char === "[" && next === "["
+          ? "]]"
+          : char === "(" && next === "("
+            ? "))"
+            : null;
+    if (closer) {
+      const closeIndex = text.indexOf(closer, i + 2);
+      if (closeIndex < 0) {
+        return false;
+      }
+      i = closeIndex + 2;
+      continue;
+    }
+    if (char.trim() !== "") {
+      return true;
+    }
+    i += 1;
+  }
+  return false;
 }

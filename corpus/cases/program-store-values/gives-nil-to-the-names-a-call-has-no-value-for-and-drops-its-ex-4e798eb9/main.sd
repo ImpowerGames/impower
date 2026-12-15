@@ -1,0 +1,11 @@
+function pair()
+  return 3, 4
+end
+function triple()
+  return 5, 6, 7
+end
+store a, b, c = pair()
+
+scene start
+  Value {a}, {b} and {c}.
+end

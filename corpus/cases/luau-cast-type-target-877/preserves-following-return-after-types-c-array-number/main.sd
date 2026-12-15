@@ -1,0 +1,7 @@
+function f()
+  local a = 55 :: types. --[[c]] Array<number>
+  return a
+end
+scene start
+  Value {f()}.
+end

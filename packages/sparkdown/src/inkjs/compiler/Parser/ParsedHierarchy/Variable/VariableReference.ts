@@ -6,12 +6,13 @@ import { Story } from "../Story";
 import { Identifier } from "../Identifier";
 import { asOrNull, filterUndef } from "../../../../../runtime/TypeAssertion";
 import {
+  isStdLibConstantName,
   isStdLibFunctionName,
   isStdLibNamespaceName,
-  lookupStdLibConstant,
-} from "../../../../../runtime/StdLib";
+} from "../../../../../runtime/StdLibSignatures";
 import type { ProgramEmitter } from "../../../../../program/ProgramEmitter";
 import { Op } from "../../../../../program/ProgramInstructions";
+import { UNRESOLVED_PATH_CODE, UNRESOLVED_VARIABLE_CODE } from "../../../../../compiler/types/DiagnosticCode";
 import { NUMBERED_SYNTHETIC_NAME } from "../../../../../program/ProgramSymbols";
 
 export class VariableReference extends Expression {
@@ -185,6 +186,8 @@ export class VariableReference extends Expression {
         `Cannot find variable named \`${this.name}\``,
         this.diagnosticSource,
         true,
+        this,
+        { code: UNRESOLVED_VARIABLE_CODE, data: { unresolved: this.name } },
       );
     }
   }
@@ -219,7 +222,7 @@ export class VariableReference extends Expression {
     // function read where no local shadows its library (`table.concat`
     // before `local table`) exists too.
     if (
-      lookupStdLibConstant(pathStr) !== undefined ||
+      isStdLibConstantName(pathStr) ||
       isStdLibFunctionName(pathStr)
     ) {
       return;
@@ -231,7 +234,10 @@ export class VariableReference extends Expression {
     // back to `NullValue` for property reads (`_G.bar`,
     // `unknown.field`, ...). The diagnostic still surfaces in the
     // IDE as a probable typo / forgotten declaration.
-    this.Error(`Cannot find item or path named \`${pathStr}\``, source, true);
+    this.Error(`Cannot find item or path named \`${pathStr}\``, source, true, this, {
+      code: UNRESOLVED_PATH_CODE,
+      data: { unresolved: pathStr },
+    });
   }
 
   // Where a diagnostic about this reference is reported: the name or path

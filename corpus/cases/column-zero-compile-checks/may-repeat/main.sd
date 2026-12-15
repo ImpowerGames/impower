@@ -1,0 +1,7 @@
+function f(_, _, b)
+  return b
+end
+
+scene start
+  {f(1, 2, 3)}
+end

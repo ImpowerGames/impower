@@ -1,0 +1,14 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+local a = { add = function(self) return { 1, 2, 3 } end }
+local r = a:add()[2]
+function marker() return 1 end
+marker()
+
+end

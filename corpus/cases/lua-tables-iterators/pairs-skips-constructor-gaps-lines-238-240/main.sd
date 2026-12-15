@@ -1,0 +1,13 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+local a = ''
+for k in pairs({5, 6, 7, nil, 8}) do a = a .. k end
+assert(a == "1235", "got " .. a)
+
+end

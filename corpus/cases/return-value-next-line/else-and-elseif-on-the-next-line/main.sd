@@ -1,0 +1,22 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+local function f(x)
+  if x == 1 then
+    return
+  elseif x == 2 then
+    return
+  else
+    return 3
+  end
+end
+assert(f(1) == nil)
+assert(f(2) == nil)
+assert(f(3) == 3)
+
+end

@@ -1,217 +1,105 @@
+import {
+  SCAN_CLOSE,
+  SCAN_OPEN,
+  isStyleCode,
+  readSpanOpen,
+  readTagCode,
+} from "../../../sparkdown/src/display/displayStyle";
+import { readStoryTag } from "../../../sparkdown/src/display/storyTags";
 import { FormattedText } from "../types/FormattedText";
 import { TextOptions } from "../types/TextOptions";
 
-const MARKERS = ["^", "*", "_", "~~", "::"];
-const CHAR_REGEX =
-  /\p{RI}\p{RI}|\p{Emoji}(\p{EMod}+|\u{FE0F}\u{20E3}?|[\u{E0020}-\u{E007E}]+\u{E007F})?(\u{200D}\p{Emoji}(\p{EMod}+|\u{FE0F}\u{20E3}?|[\u{E0020}-\u{E007E}]+\u{E007F})?)+|\p{EPres}(\p{EMod}+|\u{FE0F}\u{20E3}?|[\u{E0020}-\u{E007E}]+\u{E007F})?|\p{Emoji}(\p{EMod}+|\u{FE0F}\u{20E3}?|[\u{E0020}-\u{E007E}]+\u{E007F})|./gsu;
+export const SOURCE_COLOR = "#808080";
 
-const isWhitespace = (part: string | undefined) => {
-  if (!part) {
-    return false;
-  }
-  for (let i = 0; i < part.length; i += 1) {
-    const c = part[i]!;
-    if (c !== " " && c !== "\t" && c !== "\n" && c !== "\r") {
-      return false;
-    }
-  }
-  return true;
+type PrintedLook = "bold" | "italic" | "underline" | "strike" | "center";
+
+const PRINTED_TAGS: Readonly<Record<string, (argument: string | undefined) => PrintedLook | undefined>> = {
+  b: () => "bold",
+  i: () => "italic",
+  u: () => "underline",
+  s: () => "strike",
+  align: (argument) => (argument?.trim().toLowerCase() === "center" ? "center" : undefined),
 };
 
-const isSpace = (part: string | undefined) => {
-  if (!part) {
-    return false;
+export const isPrintedTag = (content: string): boolean => {
+  const tag = readStoryTag(content);
+  return tag.known && tag.name in PRINTED_TAGS;
+};
+
+const styleTemplate = (
+  looks: readonly { name: string; look: PrintedLook | undefined }[],
+  fromSource: boolean,
+  overrides?: TextOptions,
+): Omit<FormattedText, "text"> => {
+  const template: Omit<FormattedText, "text"> = {};
+  const has = (look: PrintedLook) => looks.some((entry) => entry.look === look);
+  if (has("bold")) {
+    template.bold = true;
   }
-  for (let i = 0; i < part.length; i += 1) {
-    const c = part[i]!;
-    if (c !== " " && c !== "\t") {
-      return false;
-    }
+  if (has("italic")) {
+    template.italic = true;
   }
-  return true;
+  if (has("underline")) {
+    template.underline = true;
+  }
+  if (has("strike")) {
+    template.strike = true;
+  }
+  if (looks.findLast((entry) => entry.name === "align")?.look === "center") {
+    template.align = "center";
+  }
+  if (fromSource) {
+    template.color = SOURCE_COLOR;
+  }
+  return { ...template, ...overrides };
 };
 
 export const styleText = (
   text: string,
   overrides?: TextOptions,
+  at?: number[],
 ): FormattedText[] => {
   const textChunks: FormattedText[] = [];
-  const chars = text.replace("\t", "    ").match(CHAR_REGEX);
-  if (chars) {
-    const activeMarks: [string][] = [];
-    let escaped = false;
-    let logic = false;
-    let divert = false;
-    let raw = false;
-    for (let i = 0; i < chars.length; ) {
-      const char = chars[i] ?? "";
-      const nextChar = chars[i + 1] ?? "";
-      let charIsLogicCloser = false;
-      if (!escaped) {
-        if (char === "{") {
-          logic = true;
+  const looks: { name: string; look: PrintedLook | undefined }[] = [];
+  let source = 0;
+  const chars = text.replace("\t", "    ");
+  const tab = text.indexOf("\t");
+  const placed =
+    at && tab >= 0 ? [...at.slice(0, tab), ...new Array<number>(4).fill(at[tab]!), ...at.slice(tab + 1)] : at;
+  let template: Omit<FormattedText, "text"> | undefined;
+  for (let i = 0; i < chars.length; ) {
+    const code = readTagCode(chars, i);
+    if (code) {
+      const tag = readStoryTag(code.content);
+      if (tag.known && tag.name in PRINTED_TAGS) {
+        if (tag.closes) {
+          const index = looks.findLastIndex((entry) => entry.name === tag.name);
+          if (index >= 0) looks.splice(index, 1);
+        } else {
+          looks.push({ name: tag.name, look: PRINTED_TAGS[tag.name]!(tag.argument) });
         }
-        if (char === "}") {
-          if (logic) {
-            charIsLogicCloser = true;
-          }
-          logic = false;
-        }
-        if (char === "-" && nextChar === ">") {
-          divert = true;
-        }
-        if (char === "\n") {
-          divert = false;
-        }
-        if (char === "`") {
-          i += 1;
-          raw = !raw;
-          continue;
-        }
-        if (!logic && !divert && !raw) {
-          if (char === "\\") {
-            i += 1;
-            escaped = true;
-            continue;
-          }
-          if (char === "[" && nextChar === "[") {
-            let closed = false;
-            const startIndex = i;
-            i += 2;
-            while (i < chars.length) {
-              if (chars[i] === "]" && chars[i + 1] === "]") {
-                closed = true;
-                i += 2;
-                while (i < chars.length) {
-                  if (!isSpace(chars[i])) {
-                    break;
-                  }
-                  i += 1;
-                }
-                break;
-              }
-              i += 1;
-            }
-            if (!closed) {
-              i = startIndex;
-              escaped = true;
-            }
-            continue;
-          }
-          if (char === "(" && nextChar === "(") {
-            let closed = false;
-            const startIndex = i;
-            i += 2;
-            while (i < chars.length) {
-              if (chars[i] === ")" && chars[i + 1] === ")") {
-                closed = true;
-                i += 2;
-                while (i < chars.length) {
-                  if (!isSpace(chars[i])) {
-                    break;
-                  }
-                  i += 1;
-                }
-                break;
-              }
-              i += 1;
-            }
-            if (!closed) {
-              i = startIndex;
-              escaped = true;
-            }
-            continue;
-          }
-          if (char === "<" && !isWhitespace(chars[i + 1])) {
-            const startIndex = i;
-            i += 1;
-            while (chars[i] && chars[i] !== ">" && chars[i] !== ":") {
-              i += 1;
-            }
-            if (chars[i] === ":") {
-              i += 1;
-              while (chars[i] && chars[i] !== ">") {
-                i += 1;
-              }
-            }
-            const closed = chars[i] === ">";
-            if (closed) {
-              i += 1;
-            } else {
-              i = startIndex;
-              escaped = true;
-            }
-            continue;
-          }
-          const styleMarker = MARKERS.find(
-            (marker) => marker === chars.slice(i, i + marker.length).join(""),
-          );
-          if (styleMarker) {
-            let currentMarker = "";
-            const startIndex = i;
-            while (chars[i] && chars[i] === char) {
-              currentMarker += chars[i];
-              i += 1;
-            }
-            const lastMatchingMark =
-              activeMarks.findLast(
-                ([activeMarker]) => activeMarker === currentMarker,
-              ) ||
-              activeMarks.findLast(
-                ([activeMarker]) =>
-                  activeMarker.slice(0, styleMarker.length) ===
-                  currentMarker.slice(0, styleMarker.length),
-              );
-            if (lastMatchingMark) {
-              while (activeMarks.at(-1) !== lastMatchingMark) {
-                activeMarks.pop();
-              }
-              activeMarks.pop();
-              const [lastMatchingMarker] = lastMatchingMark;
-              i = startIndex + lastMatchingMarker.length;
-            } else {
-              activeMarks.push([currentMarker]);
-            }
-            continue;
-          }
-        }
+        template = undefined;
       }
-      escaped = false;
-      const activeCenteredMark = activeMarks.findLast(([m]) =>
-        m.startsWith("^"),
-      );
-      const activeUnderlineMark = activeMarks.findLast(([m]) =>
-        m.startsWith("_"),
-      );
-      const activeBoldItalicMark = activeMarks.findLast(([m]) =>
-        m.startsWith("***"),
-      );
-      const activeBoldMark = activeMarks.findLast(([m]) => m === "**");
-      const activeItalicMark = activeMarks.findLast(([m]) => m === "*");
-      const isCentered = Boolean(activeCenteredMark);
-      const isUnderlined = Boolean(activeUnderlineMark);
-      const isItalicized =
-        Boolean(activeBoldItalicMark) || Boolean(activeItalicMark);
-      const isBolded = Boolean(activeBoldItalicMark) || Boolean(activeBoldMark);
-      const chunk: FormattedText = { text: char };
-      if (isBolded) {
-        chunk.bold = true;
-      }
-      if (isItalicized) {
-        chunk.italic = true;
-      }
-      if (isUnderlined) {
-        chunk.underline = true;
-      }
-      if (isCentered) {
-        chunk.align = "center";
-      }
-      if (logic || charIsLogicCloser || divert) {
-        chunk.color = "#808080";
-      }
-      const overriddenChunk = { ...chunk, ...overrides };
-      textChunks.push(overriddenChunk);
-      i += 1;
+      i = code.next;
+      continue;
+    }
+    const opened = readSpanOpen(chars, i);
+    if (opened) {
+      i = opened.next;
+      continue;
+    }
+    const char = chars[i]!;
+    const position = placed?.[i];
+    i += 1;
+    if (char === SCAN_OPEN) {
+      source += 1;
+      template = undefined;
+    } else if (char === SCAN_CLOSE) {
+      source = Math.max(0, source - 1);
+      template = undefined;
+    } else if (!isStyleCode(char)) {
+      template ??= styleTemplate(looks, source > 0, overrides);
+      textChunks.push(position === undefined ? { text: char, ...template } : { text: char, ...template, at: [position] });
     }
   }
   return textChunks;

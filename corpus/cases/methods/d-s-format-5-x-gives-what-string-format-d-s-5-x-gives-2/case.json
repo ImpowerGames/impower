@@ -1,0 +1,8 @@
+{
+  "area": "methods",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/Methods.test.ts",
+    "test": "String library methods (I-856) > (\"%d-%s\"):format(5, \"x\") gives what string.format(\"%d-%s\", 5, \"x\") gives"
+  }
+}

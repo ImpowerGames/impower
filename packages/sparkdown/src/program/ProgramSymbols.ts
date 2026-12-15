@@ -1,4 +1,5 @@
-import type { ProgramTable } from "./ProgramTable";
+import { byteStringText, isAscii } from "./luauBytes";
+import type { ProgramTable, ProgramTableSnapshot } from "./ProgramTable";
 
 export const SymbolKind = {
   Scene: 1,
@@ -15,7 +16,7 @@ export const UNDEFINED_KIND = -1;
 
 export type SequenceKind = SymbolKindValue | typeof UNDEFINED_KIND;
 
-export const START_FLOW_NAME = "start";
+export { START_FLOW_NAME } from "../compiler/types/ProgramAddress";
 
 export const ANONYMOUS_FUNCTION_LABEL = "<anonymous>";
 
@@ -48,8 +49,23 @@ export const internSymbol = (
   return id;
 };
 
-export const snapshotTable = (table: ProgramTable): ProgramTable => ({
+export const parentScene = (
+  flow: { readonly name: string; readonly kind: SequenceKind },
+  symbolNamed: (name: string) => number | undefined,
+  flowKind: (symbol: number) => SequenceKind | undefined,
+): number => {
+  const dot = flow.kind === SymbolKind.Branch ? flow.name.lastIndexOf(".") : -1;
+  const scene = dot < 0 ? undefined : symbolNamed(flow.name.slice(0, dot));
+  return scene !== undefined && flowKind(scene) === SymbolKind.Scene ? scene : -1;
+};
+
+export const snapshotTable = (table: ProgramTable): ProgramTableSnapshot => ({
   ...table,
+  extent: {
+    strings: table.strings.length,
+    numbers: table.numbers.length,
+    symbols: table.symbols.length,
+  },
 });
 
 export const countIdOf = (table: ProgramTable, id: number): number =>
@@ -86,6 +102,21 @@ export const internString = (table: ProgramTable, text: string): number => {
     id = table.strings.length;
     table.strings.push(text);
     table.stringIds.set(text, id);
+  }
+  return id;
+};
+
+export const internBytes = (table: ProgramTable, bytes: Uint8Array): number => {
+  const text = byteStringText(bytes);
+  if (isAscii(bytes)) {
+    return internString(table, text);
+  }
+  let id = table.byteStringIds.get(text);
+  if (id === undefined) {
+    id = table.strings.length;
+    table.strings.push(text);
+    table.byteStrings.set(id, bytes);
+    table.byteStringIds.set(text, id);
   }
   return id;
 };

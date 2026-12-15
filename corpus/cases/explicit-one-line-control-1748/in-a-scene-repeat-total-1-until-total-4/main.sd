@@ -1,0 +1,6 @@
+store total = 0
+
+scene start
+  & repeat total += 1 until total >= 4
+  after
+end

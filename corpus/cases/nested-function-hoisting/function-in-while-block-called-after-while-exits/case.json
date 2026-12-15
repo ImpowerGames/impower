@@ -1,0 +1,8 @@
+{
+  "area": "nested-function-hoisting",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/NestedFunctionHoisting.test.ts",
+    "test": "nested function hoisting > function in while block, called after while exits"
+  }
+}

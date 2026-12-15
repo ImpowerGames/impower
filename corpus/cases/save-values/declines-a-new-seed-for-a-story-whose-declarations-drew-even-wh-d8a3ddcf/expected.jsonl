@@ -1,0 +1,4 @@
+{"op":"createVm","ok":true,"diagnostics":[]}
+{"op":"reset","diagnostics":[]}
+{"op":"reseed","ok":false,"failure":{"kind":"drawn"}}
+{"op":"saveValues","values":[{"key":"seed","value":-2147483646},{"key":"store:roll","value":1},{"key":"visits:start","value":0}],"frames":[{"flow":"start","address":"main.sd:4:1","scopes":[[],[]],"scopeFlows":["start"],"links":[]}]}

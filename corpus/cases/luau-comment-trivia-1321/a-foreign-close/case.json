@@ -1,0 +1,8 @@
+{
+  "area": "luau-comment-trivia-1321",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/LuauCommentTrivia1321.test.ts",
+    "test": "a comment after a type operator in a story statement keeps the type > a foreign close"
+  }
+}

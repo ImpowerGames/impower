@@ -9,10 +9,10 @@ import {
   SUPERSEDED,
   type StreamMessage,
 } from "../../../spark-engine/src/game/core/classes/Connection";
-import { AnimateElementsMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/AnimateElementsMessage";
 import { BatchElementsMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/BatchElementsMessage";
 import { BeatMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/BeatMessage";
 import type { Manager } from "./Manager";
+import { answeredInBeat } from "./utils/answeredInBeat";
 
 function carriedRequests(message: Message): RequestMessage[] {
   if (!BeatMessage.type.isNotification(message as NotificationMessage)) {
@@ -28,9 +28,7 @@ function carriedRequests(message: Message): RequestMessage[] {
             ?.messages ?? [])
         : [op],
     )
-    .filter((op): op is RequestMessage =>
-      AnimateElementsMessage.type.isRequest(op as RequestMessage),
-    );
+    .filter((op): op is RequestMessage => answeredInBeat(op));
 }
 
 type Answer =

@@ -1,0 +1,12 @@
+scene start
+  Value {f()}.
+  -> after
+end
+function f()
+  local theme = 7
+  return theme
+end
+
+scene after
+  After.
+end

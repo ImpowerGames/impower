@@ -1,0 +1,8 @@
+{
+  "area": "function-call-shorthand",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/FunctionCallShorthand.test.ts",
+    "test": "{{fn}} function-call shorthand > a bare {{fn}} line at statement position outputs the value"
+  }
+}

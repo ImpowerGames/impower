@@ -1,0 +1,10 @@
+scene start
+  choose
+    * <wait=1>[Say nothing] -> next
+  end
+end
+
+scene next
+  The door stays locked.
+  done
+end

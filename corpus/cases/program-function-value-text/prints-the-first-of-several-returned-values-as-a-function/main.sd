@@ -1,0 +1,12 @@
+function f()
+  return 1
+end
+
+function pair()
+  return f, 2
+end
+
+scene start
+  Value {pair()}.
+  done
+end

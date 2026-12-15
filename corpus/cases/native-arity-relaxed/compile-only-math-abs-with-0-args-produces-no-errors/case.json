@@ -1,0 +1,8 @@
+{
+  "area": "native-arity-relaxed",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/NativeArityRelaxed.test.ts",
+    "test": "native function arity check is a warning, not an error > compile-only: math.abs() with 0 args produces no errors"
+  }
+}

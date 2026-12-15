@@ -1,0 +1,8 @@
+{
+  "area": "trailing-comma-reassignment",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/TrailingCommaReassignment.test.ts",
+    "test": "Luau code: a target whose key is a string holding a bracket > continued after a trailing comma"
+  }
+}

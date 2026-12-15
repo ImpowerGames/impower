@@ -1,0 +1,8 @@
+scene start
+  Value {f(false)}.
+end
+function f(x)
+  return if x
+    then 1
+    else 3
+end

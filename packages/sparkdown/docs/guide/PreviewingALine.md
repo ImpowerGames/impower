@@ -2,6 +2,130 @@
 
 When you put the cursor on a line, the Game Preview runs your story from the top of the scene that line is in, with the starting values you set for that scene (every store at its first value when you set none), and shows what the game would show there. On the way it makes decisions no player sees: it takes an option at every menu, it can force an `if` the game would skip when your line is inside it, and it can leave a long loop before the game would. The route button and the route list show you each of these, so you can tell whether what is on screen is what a player would see.
 
+## Playing a beat
+
+The stopped preview shows the beat under the caret finished, as a still. It can also play that beat once, from its start, as the game would: letters type, transitions and enter and exit animations run, waits wait, a movie plays, and speech and idle morphs move. When the beat ends the preview rests on the same still it shows without playing. Click the preview while a beat plays to finish it at once, as a tap reveals the whole line in the game. A menu at the end of the beat appears and cannot be chosen from. A line with no beat of its own, such as a define, a comment or a blank line, plays the beat the preview shows for it.
+
+In the web editor, Replay beat, the outlined play button beside the viewing-mode menu at the left of the preview's bar, plays the beat shown; Ctrl+Alt+Enter (Cmd+Alt+Enter on a Mac) does the same. The button is pressed while its beat plays, and pressing it then plays the beat again from its start. When the line shows no beat to play, the button is off and its title says why. In the web editor, while the game plays the same place holds Pause or Resume, and Play Again when the game has ended.
+
+With "Auto-play beats" on, the beat plays by itself when the caret lands on another beat and rests there for a fifth of a second. Moving on sooner plays nothing, so holding an arrow key through many lines stays instant, and moving the caret to another beat stops the one playing. Moving within the same beat does not play it again. Editing never plays: typing, paste, undo and redo show the still, and so does any edit made without moving the caret, such as formatting the document or a change made outside the editor, once the script compiles again. Press Replay beat, or leave the beat and come back, to play it. With "Game preview follows cursor" off, nothing plays by itself, and Replay beat plays the beat shown. "Auto-play beats" stays off where the system asks for reduced motion; Replay beat still plays. In the web editor, while "Auto-play beats" is on, "Show idle animations" is checked and cannot be changed, so idle motion always plays; turning auto-play off gives the switch back its own value.
+
+With **Play beat audio** off, no beat sound is scheduled and a voiced line's mouth follows the typed text. With it on, a played beat sounds as Play From Here would, including voices, effects, typing blips and movie sound. Looping music and ambience follow the beat the preview shows. They fall silent while the page is hidden and stop when you turn off **Play beat audio** or start the game. Changing the setting during a beat finishes it on its still. Replay beat then uses the new setting.
+
+The browser allows no sound until you have clicked or pressed a key in the preview. Until then a beat plays silently, with the mouth following the typed text, and nothing says so; the first click in the preview allows sound from then on.
+
+**Auto-play beats** and **Play beat audio** default to off. In the web editor, auto-play is in Preview settings and beat audio is in **Audio**. The Preview section of Settings also has both. In VS Code they are `sparkdown.game.previewAutoPlayBeats` and `sparkdown.game.previewPlayAudio`. Auto-play stays off where VS Code or the system asks for reduced motion. Replay beat is beside Run in Game Preview, and the Replay Beat command, `sparkdown.game.replayBeat`, has the same shortcut. After the story ends, Restart plays the story again from the line the run started on. Stop returns to the line preview.
+
+## Inspecting and auditioning a synth
+
+Try this definition in your script.
+
+```sparkdown
+define coin as synth with
+  pitch = { frequency = 660 }
+end
+```
+
+With Game Preview open, stopped and following the cursor, place the caret in a synth declaration to see its sound over time and its effective parameters. The preview includes partial definitions and unsaved edits. The fields scroll below the graphs, and moving the caret into a parameter group reveals it. Move back into dialogue to see the corresponding story beat.
+
+Use **Edit Synth** in Story's Preview settings or the VS Code Command Palette to inspect a definition explicitly. With cursor following off, **Back to Game Preview** returns to the prior preview. On a phone, the compact strip identifies the selected synth. Use **Open the full preview** to see the inspector, then close the preview to return to the script.
+
+Press **Play** in the inspector to hear one note with the synth's envelope and effect tail. Hold it with the mouse, a finger, Space or Enter to hear the sound repeat at the pace dialogue voices it: after a short pause the note repeats every syllable, which is the dialogue typewriter's minimum syllable length or the envelope's length in letters, whichever is longer, times its letter pause. A short character beep repeats every 75 ms. Releasing stops the repeats and lets the last note finish. Selecting a definition is silent. The stopped preview's **Audio** menu has two independent preferences. **Play beat audio** defaults to off and **Play inspector audio** defaults to on. Turning off inspector audio stops the audition and leaves the graphs available. If the browser asks for another gesture, press **Play** again.
+
+### Reading the graphs
+
+Below the inspector's header, **Wave**, **Volume** and **Pitch** show the rendered sound on one time axis: the waveform, the effective volume, and the pitch against piano-key rows. **Scales** shows the range of each graph. Zoom with the mouse wheel, a two-finger pinch or the **+** and **−** buttons, and drag a zoomed graph or use the arrows to move earlier or later. All three graphs keep the same interval, and the zoom stays while you change values.
+
+### Trying notes
+
+The **Pitch** group has a two-octave keyboard, **Try a note**. Pressing a key plays the synth at that note right away, and sliding across the keys plays each key you enter. The arrows above the keys change the octaves shown. Trying notes never changes the script. When the last note you tried differs from the synth's base pitch, the right side offers **Use C♯4 as base pitch** (named for that note), which writes `pitch.frequency` as one edit that one Undo reverts. Otherwise it shows the current base pitch. A calculated frequency cannot be set this way, and the action names the line to edit.
+
+### Changing a synth's values
+
+In **Edit**, each group lists its fields with a slider, the exact value and its unit. A value the synth inherits has a dimmed label. A value set in the definition has a reset button beside it. While you drag a slider, the number and the graphs follow it and nothing sounds or changes in the script. Releasing writes the value into the script as one edit, which one Undo reverts, and plays the new sound once if **Play inspector audio** is on. Press Escape before releasing to cancel the drag. Releasing on the starting value changes nothing. Typing a value in the box beside the slider works the same way. Changing an inherited value adds just that field to the definition. A value calculated by an expression stays read-only and names the line to edit.
+
+In Story's script editor, numbers that set a synth value are underlined with dots. Drag one sideways to change it. The number and the preview follow the pointer without editing the script, and releasing writes one edit and plays the sound once. A click without dragging places the caret, and dragging up or down selects text.
+
+In VS Code, put the caret on a synth value and run **Sparkdown: Increase Value** or **Sparkdown: Decrease Value** to change it by one step. Each run is one edit and plays the sound once. The commands have no default shortcut; bind them in Keyboard Shortcuts.
+
+Below the Envelope controls and graph, **Envelope points** lists each `envelope.points` record as a numbered row with its **Time (ms)** and **Level (%)**. Select the list title to collapse or expand it. Typing a value writes it into that record in seconds or as a fraction, so 48.125 ms becomes `time = 0.048125` and 52.5% becomes `level = 0.525`. A value outside 0–5000 ms or 0–100% is refused at its row and changes nothing. **+ Add point** inserts a point in the widest gap at the level the envelope already has there, so adding it leaves the sound unchanged. The × on a row removes that record. Removing the last point the definition writes removes `points` and the inherited points apply again. Editing an inherited point copies the inherited list into the definition. Each change is one edit and one Undo, and plays the sound once if **Play inspector audio** is on. Putting the caret on a record in the script highlights its row. In Story's script editor, a point's numbers are dotted and can be dragged like any other synth value.
+
+Each optional effect has a switch. Switching on an effect the definition does not mention adds `name = { on = true }`. Switching off an effect you turned on removes its whole block, and switching it back on before any other change restores the numbers and choices it had. A calculated value such as `rate = 3 * 3` is not restored; Undo brings back the exact block. When the parent synth turns an effect on, switching it off writes `on = false` instead. Tremolo, Ring, Wah-wah, Bitcrush and Delay process the sound in the order their cards appear. The arrows beside them move an effect earlier or later by writing `order` values. The reset buttons on a field, on a group and at the bottom of the list remove those values from the definition so the inherited ones apply again.
+
+### Writing an arpeggio
+
+An arpeggio plays its notes as an ordered list of steps. Each step is one table in `arpeggio.steps` and holds only the values that differ from a plain note:
+
+```sparkdown
+define chime as synth with
+  shape = "sine"
+  arpeggio = {
+    on = true,
+    rate = 12,
+    steps = {
+      { tone = 0 },
+      { tone = 4, level = 0.65, shape = "triangle" },
+      { tone = 7 }
+    }
+  }
+end
+```
+
+- `tone` is the step's offset from the synth's pitch in semitones, 0 when left out.
+- `level` multiplies the step's volume, 1 when left out. A step with `level = 0` is silent and still takes its place in the rhythm.
+- `phase` offsets where the step's wave starts, 0 when left out.
+- `shape` is the step's oscillator, the synth's own `shape` when left out.
+
+A step that sets only `level` plays at the synth's pitch, so a list of level-only steps writes a volume rhythm on one note, as the built-in `typewriter` does. `{}` in the list is one plain step, and `steps = {}` is an arpeggio with no steps, which plays the plain note. `rate`, `rate_ramp`, `direction`, `glide`, `max_notes` and `max_octaves` belong to the whole arpeggio. The number of steps is one cycle: `direction` walks the list in that order and `max_octaves` raises or lowers each further cycle by an octave. A synth that sets `arpeggio` without `steps`, for example to change only `rate`, plays its parent's steps.
+
+While the Arpeggio switch is on, **Arpeggio steps** below its fields lists each record of `arpeggio.steps` as a numbered row with **Tone** in semitones, **Level (%)**, **Phase** and **Shape**, in the layout **Envelope points** uses. A value the step writes appears in its box. An empty box shows the value the step plays with as a dimmed placeholder, and Shape's first choice names the synth's own shape. Typing a value writes only that value into the step, so 65% becomes `level = 0.65`, and `0` stays written as `0`. Emptying a box, or choosing the synth's shape, removes that value from the step, and removing a step's last value leaves `{}`, which still plays as a plain step. A level outside 0–100% is refused at its row and changes nothing. **+ Add step** adds `{}` at the end. The arrows on a row move the step up or down, carrying all of its values, calculated ones included, and a comment at the end of its line; comment lines between steps stay where they are. The × on a row removes the step, and removing the last step writes `steps = {}`. Editing steps the synth inherits copies them into the definition with the values they write and nothing more. Each change is one edit and one Undo, and plays the sound once if **Play inspector audio** is on. A value calculated by an expression stays read-only and names its line. In a narrow pane, Phase and Shape move to a second line under Tone and Level, with their own labels.
+
+`arpeggio` has no `tones`, `levels`, `phases` or `shapes` lists. Write each position of those lists as one step: `tones = { 0, 4, 7 }` is `steps = { { tone = 0 }, { tone = 4 }, { tone = 7 } }`, and `tones = { 0 }, levels = { 1, 0.5 }` is `steps = { { level = 1 }, { level = 0.5 } }`. A field the arpeggio or one of its steps does not have, such as `tones`, is reported on the define, with the fields it does have.
+
+### Rolling a new sound
+
+Select **Randomize** beside **Edit** in the inspector's header to see one button for each of the engine's preset families: Any, Coin, Jump, Power-up, Lose, Zap, Hurt, Boom, Push, Blip, Beep, Tweet, Tap, Snap, Clack and Typewriter. Opening the tab is silent. Pressing a family draws one new variation of it and writes it straight into the definition as one edit, then plays that exact sound once if **Play inspector audio** is on. Press the same family again to roll again; the button keeps focus, so Space or Enter rolls once more. With inspector audio off, a roll still writes the script and redraws the graphs, and **Play** plays what was written.
+
+A roll writes only the values that differ from the synth's parent and removes local values the parent already supplies, so a family that turns an effect off removes that effect's block, or writes `on = false` when the parent turns it on. Comments, formatting and other values stay as they are. Typewriter writes its ten `envelope.points` records with their exact times and levels, which then appear in **Envelope points** for editing; rolling a family that has no points removes them again. A family that plays an arpeggio writes its notes as `arpeggio.steps` records holding only the values the family sets, such as `{ tone = 5 }` for Coin or `{ level = 0.2 }` for Clack, and replaces the values of steps already written there. A value calculated by an expression is kept when it already gives the rolled value. When a roll would have to replace a calculated value, nothing is written or played and the inspector names the field and its line.
+
+There is no separate history for rolls. Undo in the script editor steps back through rolls and field edits in the order you made them, and Redo brings back the exact rolled sound without drawing a new one. Undo and Redo are silent; press **Play** to hear the current sound. In Story and in VS Code the tab, the family buttons and their focus rings follow the editor's theme, including VS Code's high contrast themes.
+
+### Design walkthrough
+
+The following walkthrough records the planned editing and audition behavior for
+the same inspector. The stopped preview described above provides its shared
+header, waveform, effective fields and one-shot Play.
+
+1. Open the Typewriter preset. Wave, Volume and Pitch share one time axis, and
+   zoom or pan moves all three. Wave and Volume show the first impact and the
+   smaller return. In **Envelope points**, change point 7 at 46 ms from 91% to
+   50% to soften the second impact. Selecting the source record reveals its row.
+   In the `chime` example above, move its second step down in **Arpeggio
+   steps**, then choose **Sine (synth)** as its shape and hear the synth's own
+   oscillator. Undo once to bring back the triangle and once more to put the
+   step back. The script keeps its other values, its calculated values and its
+   comments.
+2. Follow `pitch.frequency` into Pitch. Glide across **Try a note** to audition
+   without touching the script. The octave range stays on the left and the
+   base-pitch action stays on the right. Use the action to write one pitch
+   change. On a voice, hold Play to hear it at the engine's dialogue cadence.
+3. Drag a numeric value in the inspector or the Story script editor. The value
+   and graphs update silently during the drag. Releasing a changed value makes
+   one native edit and one audition if enabled. Escape cancels the gesture.
+   Reset reveals the effective inherited value. For Delay, switching off a
+   locally enabled effect removes its block when the inherited value is off.
+   An inherited-on effect is disabled with a local `on = false`.
+4. Open **Randomize** and press a family more than once. Each roll applies one
+   script edit and, when enabled, auditions that exact sound. Undo and Redo
+   traverse rolls and field edits together. Muted edits and rolls still change
+   the script and update the graphs.
+
+The compact header and the plots stay visible while the fields scroll. Local
+graphs sit beside their group at wider widths and below it on narrower panes.
+Story and VS Code use the same controls and their own theme, canvas colors and
+focus styling. An incomplete definition shows its diagnostic. A superseded
+selection or a stale edit leaves the current source and audition alone.
+
 ## The route button
 
 The preview's toolbar names the route it took: the scene it starts in, the scene's first line, and the line it ends at.
@@ -42,8 +166,8 @@ When the route made no decisions at all, the list says "The preview runs this li
 
 | Kind | Icon | Meaning |
 | --- | --- | --- |
-| Pinned | pin | Choices you pinned |
-| Auto | options list | Choices the preview made where you have no pin |
+| Pinned | filled pin, in the accent colour | Choices you pinned |
+| Auto | hollow pin, in a muted colour | Choices the preview made where you have no pin; pinning one fills the pin in |
 | Forced | detour arrow | Conditions the preview forced to reach the target line; the game would not go this way |
 | Clipped | scissors | Loops the preview left before the game would; the game runs them to the end |
 

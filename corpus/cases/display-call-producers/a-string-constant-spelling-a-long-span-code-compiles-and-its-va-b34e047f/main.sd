@@ -1,0 +1,5 @@
+store v = "\u{E010}\u{E03F}\u{E03F}\u{E03F}\u{E03F}\u{E03F}\u{E03F}\u{E03F}"
+scene start
+  A {v} Z
+  done
+end

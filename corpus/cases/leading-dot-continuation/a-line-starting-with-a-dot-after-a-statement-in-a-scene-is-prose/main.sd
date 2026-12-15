@@ -1,0 +1,4 @@
+scene start
+  local y = 1
+  .hello there
+end

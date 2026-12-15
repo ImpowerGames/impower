@@ -1,0 +1,8 @@
+define cfg with
+  repeat = 3
+  if = 4
+  x = 5
+end
+scene start
+  Value {cfg['repeat']} {cfg['if']} {cfg.x}.
+end

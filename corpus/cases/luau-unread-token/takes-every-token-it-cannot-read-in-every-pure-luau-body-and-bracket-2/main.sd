@@ -1,0 +1,7 @@
+function f(c, t)
+  while c do $ break end
+  return 1
+end
+scene start
+  Value {f(true, {})}.
+end

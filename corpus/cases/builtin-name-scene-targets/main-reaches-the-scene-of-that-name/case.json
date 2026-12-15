@@ -1,0 +1,8 @@
+{
+  "area": "builtin-name-scene-targets",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/BuiltinNameSceneTargets.test.ts",
+    "test": "targets named after prelude entries that are not runtime globals > `-> main` reaches the scene of that name"
+  }
+}

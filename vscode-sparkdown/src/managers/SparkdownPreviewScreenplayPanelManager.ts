@@ -15,6 +15,7 @@ import { getEditor } from "../utils/getEditor";
 import { getNonce } from "../utils/getNonce";
 import { getServerRange } from "../utils/getServerRange";
 import { getSparkdownPreviewConfig } from "../utils/getSparkdownPreviewConfig";
+import { setEditorSelections } from "../utils/authorSelection";
 import { getUri } from "../utils/getUri";
 import { getWebviewUri } from "../utils/getWebviewUri";
 
@@ -115,6 +116,7 @@ export class SparkdownPreviewScreenplayPanelManager {
       if (ConnectedPreviewMessage.type.isNotification(message)) {
         if (message.params.type === "screenplay") {
           this._connected = true;
+          this.notifyConfiguredWorkspace();
           if (this._document) {
             this.loadDocument(this._document);
           }
@@ -161,7 +163,7 @@ export class SparkdownPreviewScreenplayPanelManager {
                 false,
               );
             }
-            editor.selection = new vscode.Selection(range.start, range.end);
+            setEditorSelections(editor, [new vscode.Selection(range.start, range.end)]);
             editor.revealRange(
               range,
               vscode.TextEditorRevealType.InCenterIfOutsideViewport,
@@ -319,7 +321,7 @@ export class SparkdownPreviewScreenplayPanelManager {
     const scriptNonce = getNonce();
     return `
       <!DOCTYPE html>
-      <html class="theme-dark se-theme" lang="en">
+      <html lang="en">
         <head>
           <meta charset="UTF-8">
           <meta name="viewport" content="width=device-width, initial-scale=1.0">

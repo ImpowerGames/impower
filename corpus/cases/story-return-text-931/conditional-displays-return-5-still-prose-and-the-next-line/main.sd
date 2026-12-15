@@ -1,0 +1,8 @@
+scene start
+  if true then
+    Before.
+    return 5; -- still prose
+    After.
+  end
+  done
+end

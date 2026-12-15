@@ -1,0 +1,9 @@
+scene start
+  -> F ->
+  Main one.
+  Main two.
+end
+
+scene S
+  In S.
+end

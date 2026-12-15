@@ -1,0 +1,10 @@
+store msg = "Cry: {{shout}}!"
+
+scene start
+  {msg}
+end
+
+function shout()
+  return "HEY"
+end
+

@@ -1,0 +1,3 @@
+{"op":"createVm","ok":true,"diagnostics":[]}
+{"op":"standing","status":"ready","untouched":true,"at":"main.sd:3:1","previous":null,"restsAfter":null,"callDepth":1}
+{"op":"run","stop":{"kind":"beat","beat":{"text":"A block line.\n","styledText":"A block line.\n","tags":[],"display":[{"target":"dialogue","character":"HERO","text":"A block line."}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:4:3","previous":"main.sd:3:1","restsAfter":"main.sd:3:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}

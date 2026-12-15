@@ -1,0 +1,14 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+local Y = function(le) return le end
+local F = 7
+local fat = Y(F)
+assert(fat == 7, "got " .. tostring(fat))
+
+end

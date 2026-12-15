@@ -1,0 +1,10 @@
+function f(c)
+  local v: number
+if c then
+  v = 1
+end
+  return v
+end
+scene start
+  Value {f(true)}.
+end

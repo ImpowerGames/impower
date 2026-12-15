@@ -1,0 +1,8 @@
+scene start
+  Value {f()}.
+end
+function f()
+  type A = string
+    .Button
+  return 1
+end

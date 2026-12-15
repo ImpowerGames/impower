@@ -1,0 +1,15 @@
+function f()
+  local store = 1
+  return
+store
+end
+function g()
+  local n = 0
+  local function store(x) n = n + #x end
+store "abc"
+store {1, 2}
+  return n
+end
+scene start
+  Go {f()} {g()}.
+end

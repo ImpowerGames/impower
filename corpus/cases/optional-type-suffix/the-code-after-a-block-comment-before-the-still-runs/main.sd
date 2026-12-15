@@ -1,0 +1,7 @@
+function f()
+  local v: number --[[c]] ? = 5
+  return v
+end
+scene start
+  Value {f()}.
+end

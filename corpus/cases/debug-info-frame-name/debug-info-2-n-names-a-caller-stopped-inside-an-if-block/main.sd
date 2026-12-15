@@ -1,0 +1,15 @@
+store s = ""
+scene start
+  s = outer()
+  T {s}.
+  done
+end
+function inner()
+  return debug.info(2, "n")
+end
+function outer()
+  if true then
+    return inner()
+  end
+  return ""
+end

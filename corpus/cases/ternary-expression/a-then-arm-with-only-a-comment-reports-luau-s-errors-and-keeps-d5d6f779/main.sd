@@ -1,0 +1,12 @@
+function f()
+  local y = if true then -- no value
+  else 2
+  return y
+end
+function g()
+  return 6
+end
+scene start
+  Sum {g()}.
+  You walk through it.
+end

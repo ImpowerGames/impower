@@ -1,0 +1,6 @@
+@native -- a note that ends with end
+function a() return 1 end
+@native function b() return 2 end
+scene start
+  Values {a()} {b()}.
+end

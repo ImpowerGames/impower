@@ -1,8 +1,22 @@
 import type { ProgramAddress } from "./ProgramAddress";
 
+export interface SceneImageWrite {
+  target?: string;
+  image?: string[];
+  hide?: true;
+  animate?: true;
+  at?: string;
+  to?: string;
+  with?: string[];
+  using?: string;
+}
+
 export interface SceneBeat {
   address: ProgramAddress;
+  text?: true;
   image?: string[];
+  writes?: SceneImageWrite[];
+  scope?: [number, number][];
   audio?: string[];
   layouts?: string[];
   loads?: string[];

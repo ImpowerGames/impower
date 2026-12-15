@@ -1,0 +1,6 @@
+function f()
+  x = 1 @@ 2
+end
+
+scene start
+end

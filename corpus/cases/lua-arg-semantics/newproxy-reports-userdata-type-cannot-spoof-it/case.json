@@ -1,0 +1,8 @@
+{
+  "area": "lua-arg-semantics",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/LuaArgSemantics.test.ts",
+    "test": "type/typeof/newproxy > newproxy reports userdata; __type cannot spoof it"
+  }
+}

@@ -1,0 +1,11 @@
+scene start
+  & local x = "outer"
+  & local get = function() return x end
+  First.
+  do
+    local x = "inner"
+    Read {get()}.
+  end
+  After {get()}.
+  fin
+end

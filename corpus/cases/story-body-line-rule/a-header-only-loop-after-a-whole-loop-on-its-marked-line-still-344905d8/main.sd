@@ -1,0 +1,4 @@
+scene start
+  & for i = 1, 0 do end for k, v
+  The hero waits.
+end

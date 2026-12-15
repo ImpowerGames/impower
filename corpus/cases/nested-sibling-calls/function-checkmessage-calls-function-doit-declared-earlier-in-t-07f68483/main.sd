@@ -1,0 +1,22 @@
+
+
+scene start
+  & run()
+  done
+end
+
+function run()
+function doit(s)
+  return s + 1
+end
+function checkmessage(prog)
+  return doit(prog)
+end
+host_record(checkmessage(41))
+end
+
+function host_record(...)
+  if select("#", ...) == 1 and (select(1, ...)) == 42 then
+  end
+  return 42
+end

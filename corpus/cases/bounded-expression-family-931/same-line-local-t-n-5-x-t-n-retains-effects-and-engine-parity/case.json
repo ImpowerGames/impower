@@ -1,0 +1,8 @@
+{
+  "area": "bounded-expression-family-931",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/BoundedExpressionFamily931.test.ts",
+    "test": "closed narrative expression family > same-line local t = {n = 5}; x = t.n retains effects and engine parity"
+  }
+}

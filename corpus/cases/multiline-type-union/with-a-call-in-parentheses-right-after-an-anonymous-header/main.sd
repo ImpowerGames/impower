@@ -1,0 +1,4 @@
+scene start
+  local f = function()(function() print(1) end)() return 5 end
+  Value {f()}.
+end

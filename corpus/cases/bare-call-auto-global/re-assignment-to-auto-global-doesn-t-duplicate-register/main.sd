@@ -1,0 +1,13 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+Y = function() return 1 end
+Y = function() return 2 end
+assert(Y() == 2, "got " .. tostring(Y()))
+
+end

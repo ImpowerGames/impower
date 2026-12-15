@@ -1,0 +1,7 @@
+function f()
+  local c, d, x = true, false, nil
+  return tostring(x)
+end
+scene start
+  Value {f()}.
+end

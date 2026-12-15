@@ -5,7 +5,7 @@
 import { GrammarNode } from "./GrammarNode";
 import { GrammarStack } from "./GrammarStack";
 
-type CallFrame = { ruleId: string; position: number };
+export type CallFrame = { ruleId: string; position: number; scoped: boolean };
 
 export class GrammarState {
   stack: GrammarStack = new GrammarStack([
@@ -23,6 +23,8 @@ export class GrammarState {
 
   visited: CallFrame[] = [];
 
+  enclosing: CallFrame[] = [];
+
   str: string;
 
   next?: (absolutePos: number) => string;
@@ -39,6 +41,8 @@ export class GrammarState {
 
   protected _lineStrLength = -1;
 
+  protected _exhaustedAt = -1;
+
   constructor(
     str: string,
     next?: (absolutePos: number) => string,
@@ -49,13 +53,20 @@ export class GrammarState {
     this.absolutePos = absolutePos;
   }
 
-  static ofLine(str: string) {
-    const state = new GrammarState(str);
-    state._lineStart = 0;
-    state._lineEnd = str.length;
-    state._lineText = str;
-    state._lineStrLength = str.length;
-    return state;
+  resetToLine(line: string, absolutePos: number, enclosing: CallFrame[]) {
+    this.stack.close(1);
+    this.anchor = -1;
+    this._anchorLineStart = -1;
+    this.visited.length = 0;
+    this.enclosing = enclosing;
+    this.str = line;
+    this.absolutePos = absolutePos;
+    this._matchDepth = 0;
+    this._lineStart = 0;
+    this._lineEnd = line.length;
+    this._lineText = line;
+    this._lineStrLength = line.length;
+    this._exhaustedAt = -1;
   }
 
   advance() {
@@ -66,8 +77,13 @@ export class GrammarState {
     this.str += next;
   }
 
-  line(from: number) {
+  exhaustLineAt(at: number) {
+    this._exhaustedAt = at;
+  }
+
+  line(at: number) {
     const str = this.str;
+    const from = at === this._exhaustedAt ? at - 1 : at;
     if (
       from >= this._lineStart &&
       (from < this._lineEnd ||
@@ -140,7 +156,7 @@ export class GrammarState {
       node,
       beginCaptures,
       this.anchor,
-      to > from && to === this._lineEnd && endsWithBreak(this._lineText),
+      to === this._lineEnd && endsWithBreak(this._lineText),
     );
     this.anchor = to;
   }
@@ -154,29 +170,75 @@ export class GrammarState {
     return popped;
   }
 
-  possibleStackOverflow(ruleId: string, position: number): boolean {
+  exceedsDepth(): boolean {
     if (this.visited.length > 10000) {
       console.warn("Possible stack overflow!", this.visited);
       return true;
     }
-    const hasVisited = this.visited.some(
-      (frame) => frame.ruleId === ruleId && frame.position === position,
-    );
-    if (hasVisited) {
-      console.warn("Infinite recursion detected!", ruleId, position);
-    }
-    return hasVisited;
+    return false;
   }
 
-  enter(ruleId: string, position: number) {
-    this.visited.push({ ruleId, position });
+  possibleStackOverflow(ruleId: string, position: number): boolean {
+    if (this.exceedsDepth()) {
+      return true;
+    }
+    const visited = this.visited;
+    for (let i = visited.length - 1; i >= 0; i--) {
+      const frame = visited[i]!;
+      if (frame.position < position) {
+        return false;
+      }
+      if (frame.position === position && frame.ruleId === ruleId) {
+        console.warn("Infinite recursion detected!", ruleId, position);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  enter(ruleId: string, position: number, scoped = false) {
+    this.visited.push({ ruleId, position, scoped });
+  }
+
+  enclosingAt(lineStart: number, captureId: string, captureAt: number) {
+    const position = captureAt - lineStart;
+    const frames: CallFrame[] = [
+      { ruleId: captureId, position, scoped: true },
+    ];
+    const visited = this.visited;
+    for (let i = visited.length - 1; i >= 0; i--) {
+      const frame = visited[i]!;
+      if (!frame.scoped) {
+        continue;
+      }
+      if (frame.position !== captureAt) {
+        return frames.reverse();
+      }
+      frames.push({ ruleId: frame.ruleId, position, scoped: true });
+    }
+    const enclosing = this.enclosing;
+    for (let i = enclosing.length - 1; i >= 0; i--) {
+      const frame = enclosing[i]!;
+      if (frame.position !== captureAt) {
+        break;
+      }
+      frames.push({ ruleId: frame.ruleId, position, scoped: true });
+    }
+    return frames.reverse();
   }
 
   exit(ruleId: string, position: number) {
-    const idx = this.visited.findIndex(
-      (f) => f.ruleId === ruleId && f.position === position,
-    );
-    if (idx >= 0) this.visited.splice(idx, 1);
+    const visited = this.visited;
+    for (let i = visited.length - 1; i >= 0; i--) {
+      const frame = visited[i]!;
+      if (frame.ruleId === ruleId && frame.position === position) {
+        for (let j = i + 1; j < visited.length; j++) {
+          visited[j - 1] = visited[j]!;
+        }
+        visited.pop();
+        return;
+      }
+    }
   }
 }
 

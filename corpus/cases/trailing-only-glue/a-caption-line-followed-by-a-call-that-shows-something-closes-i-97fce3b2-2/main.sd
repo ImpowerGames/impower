@@ -1,0 +1,12 @@
+scene start
+  choose
+    Pick.
+    if true then
+      & print("Aside.")
+    end
+    * One
+  end
+end
+function aside()
+  print("Aside.")
+end

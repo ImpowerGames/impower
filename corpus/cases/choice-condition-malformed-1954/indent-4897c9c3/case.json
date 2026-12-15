@@ -1,0 +1,8 @@
+{
+  "area": "choice-condition-malformed-1954",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/program/choiceConditionMalformed1954.test.ts",
+    "test": "a label on the line after a readable condition stays text (I-1954) > indent \"\""
+  }
+}

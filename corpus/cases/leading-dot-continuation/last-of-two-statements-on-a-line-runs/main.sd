@@ -1,0 +1,9 @@
+scene start
+  Value {f()}.
+end
+function f()
+  local t = { a = 5 }
+  local x = { a = 7 } local y = t
+    .a
+  return type(x) .. y
+end

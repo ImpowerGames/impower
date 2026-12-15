@@ -1,0 +1,8 @@
+scene start
+  ALICE: A ..
+  if true then
+    if true then
+      .. B > C
+    end
+  end
+end

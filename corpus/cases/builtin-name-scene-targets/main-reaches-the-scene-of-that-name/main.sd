@@ -1,0 +1,8 @@
+scene start
+  -> main
+end
+scene main
+  Hello from main.
+  fin
+
+end

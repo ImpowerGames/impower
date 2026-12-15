@@ -50,6 +50,7 @@ import WorkspaceConfiguration from "../../src/modules/spark-editor/workspace/Wor
 import WorkspaceLanguageServer from "../../src/modules/spark-editor/workspace/WorkspaceLanguageServer";
 import WorkspaceWindow from "../../src/modules/spark-editor/workspace/WorkspaceWindow";
 import workspace from "../../src/modules/spark-editor/workspace/WorkspaceStore";
+import problems from "../../src/modules/spark-editor/workspace/problems/ProblemsStore";
 import { useDiagnosticColor } from "../../src/modules/spark-editor/workspace/useDiagnosticColor";
 
 const MAIN = "file://proj/main.sd";
@@ -90,6 +91,7 @@ describe("asset rows coloured from the language server's published diagnostics",
   beforeEach(() => {
     connection.notifications.clear();
     workspace.current = { ...workspace.current, debug: {} };
+    problems.diagnostics.value = {};
     vi.stubGlobal(
       "Worker",
       class {
@@ -115,23 +117,23 @@ describe("asset rows coloured from the language server's published diagnostics",
   it("colours a row for a morph bake error that only the language server reports", () => {
     compiled();
     published(ARTWORK, [bakeError]);
-    expect(row()).toBe("text-danger-500");
+    expect(row()).toBe("text-error-strong");
   });
 
   it("keeps the colour when a later compile is relayed", () => {
     compiled();
     published(ARTWORK, [bakeError]);
     compiled();
-    expect(row()).toBe("text-danger-500");
+    expect(row()).toBe("text-error-strong");
   });
 
   it("follows a bake that finishes after the compile, then clears when the problem is fixed", () => {
     compiled();
     expect(row()).toBe("");
     published(ARTWORK, [unusedWarning]);
-    expect(row()).toBe("text-warning-500");
+    expect(row()).toBe("text-warning-strong");
     published(ARTWORK, [unusedWarning, bakeError]);
-    expect(row()).toBe("text-danger-500");
+    expect(row()).toBe("text-error-strong");
     published(ARTWORK, []);
     expect(row()).toBe("");
   });
@@ -142,6 +144,6 @@ describe("asset rows coloured from the language server's published diagnostics",
     published(MAIN, [bakeError]);
     expect(row()).toBe("");
     published("file://proj/scripts/util.luau", [unusedWarning]);
-    expect(row()).toBe("text-warning-500");
+    expect(row()).toBe("text-warning-strong");
   });
 });

@@ -1,0 +1,8 @@
+scene start
+  Value {f()}.
+end
+function f()
+  local shuffle = "q"
+  local s, t = shuffle, "|"
+  return s
+end

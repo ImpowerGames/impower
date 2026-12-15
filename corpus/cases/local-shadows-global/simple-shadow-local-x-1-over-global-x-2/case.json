@@ -1,0 +1,8 @@
+{
+  "area": "local-shadows-global",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/LocalShadowsGlobal.test.ts",
+    "test": "locals shadow same-named globals > simple shadow: local x = 1 over global x = 2"
+  }
+}

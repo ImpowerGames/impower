@@ -1,0 +1,8 @@
+scene start
+  -> loading
+end
+scene loading
+  Hello from loading.
+  fin
+
+end

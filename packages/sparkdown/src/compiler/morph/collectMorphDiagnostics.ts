@@ -6,14 +6,20 @@ import type {
   StructSource,
 } from "../lower/lowerers/lowerStructBodyTyped";
 import { findChildByName } from "../lower/utils/alternatorArms";
+import { findKeywordNodes } from "../utils/findKeywordNodes";
 import {
   bindMorph,
   groupHasState,
   morphImageLabels,
   morphImages,
 } from "./bindMorph";
-import { readMorphBody, type MorphIssue } from "./readMorphBody";
-import { morphValueProblems, validateMorphDeclaration } from "./validateMorph";
+import { ambiguousSpeechMorphs } from "../../morph/channel";
+import type { MorphProgramChannel } from "../../morph/types";
+import { isChangeMorph, parseMorphQualifiedState, withoutMorphOwnFields } from "./morphSchema";
+import { plainPoseStates, poseStateProblems, readMorphBody, type MorphIssue } from "./readMorphBody";
+import { validateMorphDeclaration, type MorphDeclaration } from "./validateMorph";
+import { configDefineKind } from "../utils/defineParts";
+import { readConfigDefineBody } from "../lower/lowerers/lowerConfigDefine";
 
 type Context = { [type: string]: { [name: string]: any } };
 
@@ -30,17 +36,19 @@ export interface MorphScript {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   value != null && typeof value === "object" && !Array.isArray(value);
 
-export function findMorphNodes(tree: Tree): SyntaxNode[] {
-  const nodes: SyntaxNode[] = [];
-  tree.iterate({
-    enter: (ref) => {
-      if (ref.name === "LuauMorph") {
-        nodes.push(ref.node);
-        return false;
-      }
-      return undefined;
-    },
-  });
+const morphNodesByTree = new WeakMap<Tree, { text: string; nodes: SyntaxNode[] }>();
+
+export function findMorphNodes(tree: Tree, text: string): SyntaxNode[] {
+  const memo = morphNodesByTree.get(tree);
+  if (memo && memo.text === text) return memo.nodes;
+  const read = (from: number, to: number) => text.slice(from, to);
+  const nodes = findKeywordNodes(
+    tree,
+    text,
+    ["morph"],
+    (node) => node.name === "LuauMorph" || (node.name === "LuauDefine" && configDefineKind(node, read) === "morph"),
+  );
+  morphNodesByTree.set(tree, { text, nodes });
   return nodes;
 }
 
@@ -64,12 +72,12 @@ export function compiledAncestor(
 ): { struct: Record<string, unknown>; parent?: string } | undefined {
   if (name.startsWith("$")) return undefined;
   const direct = context["morph"]?.[name];
-  if (isRecord(direct)) return { struct: direct };
+  if (isRecord(direct)) return { struct: plainPoseStates(direct) };
   for (const [type, table] of Object.entries(context)) {
     if (type === "morph" || !isRecord(table)) continue;
     const struct = table[name];
     if (isRecord(struct) && struct["$type"] === type) {
-      return { struct, parent: type };
+      return { struct: plainPoseStates(struct), parent: type };
     }
   }
   return undefined;
@@ -117,7 +125,7 @@ export function effectiveMorph(
   for (let i = ancestors.length - 1; i >= 0; i -= 1) {
     result = inherit(result, ancestors[i]!.struct);
   }
-  return inherit(result, own);
+  return inherit(withoutMorphOwnFields(result), own);
 }
 
 export function readWrittenMorphs(scripts: readonly (MorphScript & { uri: string })[]): WrittenMorph[] {
@@ -127,15 +135,23 @@ export function readWrittenMorphs(scripts: readonly (MorphScript & { uri: string
       read: script.read,
       lineNumber: (pos) => script.position(pos).line,
       characterNumber: (pos) => script.position(pos).character,
+      documentText: () => script.read(0, script.tree.length),
     };
-    for (const node of findMorphNodes(script.tree)) {
+    for (const node of findMorphNodes(script.tree, script.read(0, script.tree.length))) {
       const nameNode = getDescendent("LuauDefineName", node);
+      let own: ReturnType<typeof readMorphBody>;
+      if (node.name === "LuauDefine") {
+        const read = readConfigDefineBody(node, "morph", ctx, null);
+        own = { struct: read.body, sources: read.sources, issues: read.issues };
+      } else {
+        own = readMorphBody(findChildByName(node, "LuauMorph_content"), ctx);
+      }
       morphs.push({
         uri: script.uri,
         node,
         name: nameNode ? script.read(nameNode.from, nameNode.to).trim() : "",
         nameNode: nameNode ?? null,
-        own: readMorphBody(findChildByName(node, "LuauMorph_content"), ctx),
+        own,
       });
     }
   }
@@ -171,6 +187,9 @@ export function collectMorphIssues(
   scripts: readonly (MorphScript & { uri: string })[],
   context: Context,
   inherit: (base: any, override: any) => any,
+  declared: Context,
+  channel?: MorphProgramChannel,
+  withdrawn?: { uri: string; from: number; to: number }[],
 ): Map<string, LocatedMorphIssue[]> {
   const result = new Map<string, LocatedMorphIssue[]>();
   const morphs = readWrittenMorphs(scripts);
@@ -179,6 +198,7 @@ export function collectMorphIssues(
   const written = new Map<string, Record<string, unknown>>();
   const parents = new Map<string, string>();
   const parentSpans = new Map<WrittenMorph, SourceSpan>();
+  const writtenBodies = new Map(morphs.map((morph) => [morph.own.struct, morph]));
   for (const morph of morphs) {
     const parentNode = getDescendent("LuauDefineParentName", morph.node);
     if (parentNode) parentSpans.set(morph, parentNode);
@@ -194,24 +214,43 @@ export function collectMorphIssues(
       ? morphAncestors(morph.name, written, parents, context)
       : [];
     const effective = effectiveMorph(base, ancestors, morph.own.struct, inherit);
+    const ownKeyframes = morph.own.struct["keyframes"];
+    const mixed = Array.isArray(ownKeyframes) ? morph.own.sources.get(ownKeyframes)?.mixed : undefined;
+    if (mixed?.reported && isChangeMorph(effective)) withdrawn?.push({ uri: morph.uri, from: mixed.span.from, to: mixed.span.to });
     const nameSpan = morph.nameNode ?? {
       from: morph.node.from,
       to: morph.node.from + "morph".length,
     };
     const parentSpan = parentSpans.get(morph);
+    const parentEffective = ancestors[0]?.written
+      ? effectiveMorph(base, ancestors.slice(1), ancestors[0].struct, inherit)
+      : null;
+    const keyframesLayer = ancestors.find((layer) => Object.hasOwn(layer.struct, "keyframes"));
+    const keyframesSupplier = keyframesLayer?.written ? writtenBodies.get(keyframesLayer.struct) : undefined;
+    const suppliedFrames = keyframesSupplier?.own.struct["keyframes"];
     const issues = [
-      ...validateMorphDeclaration({
-        name: nameSpan,
-        parent: parentSpan ?? null,
-        block: morph.node,
-        own: morph.own,
-        effective,
-        parentEffective: ancestors[0]?.written
-          ? effectiveMorph(base, ancestors.slice(1), ancestors[0].struct, inherit)
-          : null,
+      ...validateWithUnwrittenParents(
+        {
+          name: nameSpan,
+          parent: parentSpan ?? null,
+          block: morph.node,
+          own: morph.own,
+          effective,
+          parentEffective,
+          timingWritten: writtenTimingFields(ancestors, morph.own.struct, declared),
+          ...(keyframesSupplier && Array.isArray(suppliedFrames)
+            ? { inheritedKeyframes: { frames: suppliedFrames, sources: keyframesSupplier.own.sources } }
+            : {}),
+        },
+        ancestors,
+        parentSpan ?? nameSpan,
+        inherit,
+      ),
+      ...coverageIssues(morph.name, nameSpan, morph.own, effective, context, images, {
+        span: parentSpan ?? nameSpan,
+        ancestors,
+        parentEffective,
       }),
-      ...coverageIssues(morph.name, nameSpan, morph.own, effective, context, images),
-      ...inheritedValueIssues(morph.own.struct, ancestors, parentSpan ?? nameSpan),
     ];
     const parentName = morph.name ? parents.get(morph.name) : undefined;
     if (parentSpan && parentName && ancestors[0]?.name !== parentName) {
@@ -226,56 +265,273 @@ export function collectMorphIssues(
       result.set(morph.uri, [...(result.get(morph.uri) ?? []), ...issues]);
     }
   }
+  for (const issue of ambiguityIssues(morphs, context, channel)) {
+    result.set(issue.uri, [...(result.get(issue.uri) ?? []), issue.issue]);
+  }
   return result;
 }
 
-function sets(obj: unknown, path: string): boolean {
-  let current: unknown = obj;
-  for (const key of path.split(".")) {
-    if (!isRecord(current) || !(key in current)) return false;
-    current = current[key];
+function ambiguityIssues(
+  morphs: readonly WrittenMorph[],
+  context: Context,
+  channel: MorphProgramChannel | undefined,
+): { uri: string; issue: LocatedMorphIssue }[] {
+  const byMorph = new Map<string, { image: string; cluster: string[]; images: Set<string> }>();
+  for (const variant of Object.keys(channel?.picks ?? {})) {
+    for (const cluster of ambiguousSpeechMorphs(context, channel, { $name: variant })) {
+      for (const name of cluster) {
+        const entry = byMorph.get(name) ?? { image: variant, cluster, images: new Set<string>() };
+        entry.images.add(variant);
+        byMorph.set(name, entry);
+      }
+    }
   }
-  return true;
+  const quote = (names: readonly string[]) =>
+    names.length > 1 ? `${names.slice(0, -1).map((n) => `\`${n}\``).join(", ")} and \`${names.at(-1)}\`` : `\`${names[0]}\``;
+  const found: { uri: string; issue: LocatedMorphIssue }[] = [];
+  for (const morph of morphs) {
+    const entry = morph.name ? byMorph.get(morph.name) : undefined;
+    if (!entry) continue;
+    const { image, cluster, images } = entry;
+    const marked = cluster.filter((name) => channel?.speech?.[name]?.default);
+    const why = marked.length === 0 ? "none is marked `default = true`" : `${quote(marked)} are all marked \`default = true\``;
+    const more = images.size > 1 ? ` (and ${images.size - 1} more)` : "";
+    const message = `${quote(cluster)} play on \`${image}\`${more} and drive the same group, and ${why}: nothing plays there unless a directive picks one with a \`morph\` clause. Mark exactly one of them \`default = true\`.`;
+    const at = morph.nameNode ?? { from: morph.node.from, to: morph.node.from + "morph".length };
+    found.push({ uri: morph.uri, issue: { from: at.from, to: at.to, severity: "warning", message } });
+  }
+  return found;
 }
 
-function inheritedValueIssues(
+function writtenTimingFields(
+  ancestors: readonly MorphLayer[],
   own: Record<string, unknown>,
+  declared: Context,
+): Set<string> {
+  const fields = new Set<string>();
+  for (const layer of [{ name: "", struct: own, written: true }, ...ancestors]) {
+    const timing = (layer.written ? layer.struct : compiledAncestor(declared, layer.name)?.struct)?.["timing"];
+    if (isRecord(timing)) for (const field of Object.keys(timing)) fields.add(field);
+  }
+  return fields;
+}
+
+function validateWithUnwrittenParents(
+  decl: MorphDeclaration,
   ancestors: readonly MorphLayer[],
   span: SourceSpan,
+  inherit: (base: any, override: any) => any,
 ): LocatedMorphIssue[] {
   const firstWritten = ancestors.findIndex((layer) => layer.written);
   const defines = ancestors.slice(0, firstWritten < 0 ? ancestors.length : firstWritten);
-  if (defines.length === 0) return [];
+  if (defines.length === 0) return validateMorphDeclaration(decl);
   let merged: Record<string, unknown> = {};
-  for (let i = defines.length - 1; i >= 0; i -= 1) {
-    const struct = defines[i]!.struct;
-    merged = mergeRecords(merged, struct);
-  }
-  const issues: LocatedMorphIssue[] = [];
-  for (const { field, message } of morphValueProblems(merged)) {
-    if (sets(own, field)) continue;
-    const supplier = defines.find((layer) => sets(layer.struct, field))?.name;
-    issues.push({
-      from: span.from,
-      to: span.to,
-      severity: "error",
-      message: `\`${field}\`, inherited from \`${supplier ?? defines[0]!.name}\`: ${message}`,
-    });
+  for (let i = defines.length - 1; i >= 0; i -= 1) merged = inherit(merged, defines[i]!.struct);
+  const own = decl.own.struct;
+  const inherited = inheritedFields(withoutMorphOwnFields(merged), own);
+  if (Object.keys(inherited).length === 0) return validateMorphDeclaration(decl);
+  const supplier = (field: string) => defines.find((layer) => Object.hasOwn(layer.struct, field))?.name ?? defines[0]!.name;
+  const aliases = new WeakMap<object, { written: object; unwritten: Set<string> }>();
+  const fromParent = new WeakSet<object>();
+  const mark = (value: unknown) => {
+    if (!value || typeof value !== "object" || fromParent.has(value)) return;
+    fromParent.add(value);
+    for (const child of Object.values(value)) mark(child);
+  };
+  const combine = (written: Record<string, unknown>, from: Record<string, unknown>): Record<string, unknown> => {
+    const combined: Record<string, unknown> = { ...written };
+    const unwritten = new Set<string>();
+    for (const [key, value] of Object.entries(from)) {
+      const mine = Object.hasOwn(written, key) ? written[key] : undefined;
+      if (isRecord(mine) && isRecord(value)) {
+        combined[key] = combine(mine, value);
+      } else if (!Object.hasOwn(written, key)) {
+        mark(value);
+        combined[key] = value;
+        unwritten.add(key);
+      }
+    }
+    aliases.set(combined, { written, unwritten });
+    return combined;
+  };
+  const struct = combine(own, inherited);
+  const everywhere = { get: () => span } as unknown as Map<string, SourceSpan>;
+  const everyItem = new Proxy([] as SourceSpan[], {
+    get: (target, prop) => (typeof prop === "string" && /^[0-9]+$/.test(prop) ? span : Reflect.get(target, prop)),
+  });
+  const atParent: StructSource = { line: span, keys: everywhere, values: everywhere, lines: everywhere, items: everyItem, itemValues: everyItem };
+  const base = decl.own.sources;
+  const combinedSources = new WeakMap<object, StructSource>();
+  const combinedSource = (obj: object, alias: { written: object; unwritten: Set<string> }): StructSource => {
+    const known = combinedSources.get(obj);
+    if (known) return known;
+    const own = base.get(alias.written);
+    const lookup = (map: Map<string, SourceSpan> | undefined) =>
+      ({ get: (key: string) => map?.get(key) ?? (alias.unwritten.has(key) ? span : undefined) }) as Map<string, SourceSpan>;
+    const source: StructSource = {
+      ...(own?.line ? { line: own.line } : {}),
+      keys: lookup(own?.keys),
+      values: lookup(own?.values),
+      lines: lookup(own?.lines),
+      items: own?.items ?? [],
+      itemValues: own?.itemValues ?? [],
+    };
+    combinedSources.set(obj, source);
+    return source;
+  };
+  const sources = {
+    get: (obj: object) => {
+      if (fromParent.has(obj)) return atParent;
+      const alias = aliases.get(obj);
+      return alias ? combinedSource(obj, alias) : base.get(obj);
+    },
+  } as WeakMap<object, StructSource>;
+  const issues: LocatedMorphIssue[] = validateMorphDeclaration({
+    ...decl,
+    own: { ...decl.own, struct, sources },
+    ...(Object.hasOwn(inherited, "keyframes") ? { keyframesFromUnwrittenParent: true as const } : {}),
+  });
+  for (const { group, keyframe, message } of poseStateProblems(inherited)) {
+    const label = keyframe === undefined ? `\`rest.${group}.state\`` : `\`keyframes\` (keyframe ${keyframe + 1})`;
+    const field = keyframe === undefined ? "rest" : "keyframes";
+    issues.push({ from: span.from, to: span.to, severity: "error", message: `${label}, inherited from \`${supplier(field)}\`: ${message}` });
   }
   return issues;
 }
 
-function mergeRecords(
-  base: Record<string, unknown>,
-  override: Record<string, unknown>,
+function inheritedFields(
+  effective: Record<string, unknown>,
+  own: Record<string, unknown>,
 ): Record<string, unknown> {
-  const result: Record<string, unknown> = { ...base };
-  for (const [key, value] of Object.entries(override)) {
+  const result: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(effective)) {
     if (key.startsWith("$")) continue;
-    const prior = result[key];
-    result[key] = isRecord(prior) && isRecord(value) ? mergeRecords(prior, value) : value;
+    if (!Object.hasOwn(own, key)) {
+      result[key] = value;
+      continue;
+    }
+    const written = own[key];
+    if (isRecord(value) && isRecord(written)) {
+      const nested = inheritedFields(value, written);
+      if (Object.keys(nested).length > 0) result[key] = nested;
+    }
   }
   return result;
+}
+
+type FieldWarn = (field: string, span: SourceSpan | undefined, message: string) => void;
+
+function fieldWarnings(
+  struct: Record<string, unknown>,
+  binding: ReturnType<typeof bindMorph>,
+  images: ReturnType<typeof morphImages>,
+  label: string,
+  src: (obj: unknown) => StructSource | undefined,
+  warn: FieldWarn,
+): void {
+  const allGroups = new Set(images.flatMap((image) => Object.keys(image.vocabulary.groups)));
+  const candidateLabels = new Set<string>();
+  const labelSource = binding.candidates.length > 0
+    ? binding.candidates.map((c) => c.vocabulary)
+    : images.map((image) => image.vocabulary);
+  for (const vocabulary of labelSource) {
+    for (const l of morphImageLabels(vocabulary)) candidateLabels.add(l);
+  }
+  const checkLabel = (field: string, value: string, span: SourceSpan | undefined) => {
+    if (!candidateLabels.has(value)) {
+      warn(field, span, `No image the morph applies to has a layer labelled \`${value}\`.`);
+    }
+  };
+  const keyframes = struct["keyframes"];
+  if (Array.isArray(keyframes) && images.length > 0) {
+    for (const keyframe of keyframes) {
+      if (!isRecord(keyframe)) continue;
+      for (const [key, container] of Object.entries(keyframe)) {
+        if (key === "offset" || !isRecord(container)) continue;
+        const state = container["state"];
+        if (typeof state === "string" && state && !state.includes(".")) {
+          if (!allGroups.has(key)) {
+            warn("keyframes", src(keyframe)?.keys.get(key), `No image has a \`${key}\` attribute group.`);
+          } else {
+            const having = binding.candidates.filter((c) => c.vocabulary.groups[key]);
+            if (!having.some((c) => groupHasState(c.vocabulary, key, state))) {
+              warn(
+                "keyframes",
+                src(container)?.values.get("state"),
+                `No image's \`${key}\` group has a \`${state}\` state.`,
+              );
+            }
+          }
+        }
+        if (Object.keys(container).some((k) => k !== "state")) {
+          checkLabel("keyframes", key, src(keyframe)?.keys.get(key));
+        }
+      }
+    }
+  }
+  const rest = struct["rest"];
+  if (isRecord(rest) && images.length > 0) {
+    for (const [group, container] of Object.entries(rest)) {
+      const state = isRecord(container) ? container["state"] : undefined;
+      if (typeof state !== "string" || !state || state.includes(".")) continue;
+      const having = binding.candidates.filter((c) => c.vocabulary.groups[group]);
+      if (having.length > 0 && !having.some((c) => groupHasState(c.vocabulary, group, state))) {
+        warn(`rest.${group}`, src(container)?.values.get("state"), `No image's \`${group}\` group has a \`${state}\` state.`);
+      }
+    }
+  }
+  const conditionVocabularies = binding.candidates.length > 0 ? binding.candidates.map((c) => c.vocabulary) : images.map((image) => image.vocabulary);
+  for (const field of ["when", "unless"]) {
+    const value = struct[field];
+    const list = typeof value === "string" ? [value] : Array.isArray(value) ? value : [];
+    if (images.length === 0) break;
+    list.forEach((item, index) => {
+      const condition = parseMorphQualifiedState(item);
+      if (!condition) return;
+      const span = Array.isArray(value)
+        ? (src(value)?.itemValues[index] ?? src(value)?.items[index])
+        : src(struct)?.values.get(field);
+      const having = conditionVocabularies.filter((vocabulary) => vocabulary.groups[condition.group]);
+      if (having.length === 0) {
+        warn(field, span, `No image ${label} could play on has a \`${condition.group}\` attribute group.`);
+      } else if (!having.some((vocabulary) => groupHasState(vocabulary, condition.group, condition.state))) {
+        warn(field, span, `No image's \`${condition.group}\` group has a \`${condition.state}\` state.`);
+      }
+    });
+  }
+  if (images.length > 0) {
+    const layers = struct["layers"];
+    if (isRecord(layers)) {
+      for (const key of Object.keys(layers)) {
+        if (key.startsWith("$")) continue;
+        const field = `layers.${key}`;
+        checkLabel(field, key, src(layers)?.keys.get(key));
+        const policy = layers[key];
+        const partner = isRecord(policy) ? policy["partner"] : undefined;
+        if (typeof partner === "string" && partner) checkLabel(field, partner, src(policy)?.values.get("partner"));
+        if (Array.isArray(partner)) {
+          partner.forEach((value, i) => {
+            if (typeof value === "string" && value) checkLabel(field, value, src(partner)?.itemValues[i] ?? src(partner)?.items[i]);
+          });
+        }
+      }
+    }
+    const clips = struct["clips"];
+    if (Array.isArray(clips)) {
+      for (const clip of clips) {
+        if (!isRecord(clip)) continue;
+        for (const field of ["between", "targets"]) {
+          const list = clip[field];
+          if (!Array.isArray(list)) continue;
+          list.forEach((value, i) => {
+            if (typeof value === "string" && value) {
+              checkLabel("clips", value, src(list)?.itemValues[i] ?? src(list)?.items[i]);
+            }
+          });
+        }
+      }
+    }
+  }
 }
 
 function coverageIssues(
@@ -285,9 +541,16 @@ function coverageIssues(
   effective: Record<string, unknown>,
   context: Context,
   images: ReturnType<typeof morphImages>,
+  inheritance: {
+    span: SourceSpan;
+    ancestors: readonly MorphLayer[];
+    parentEffective: Record<string, unknown> | null;
+  },
 ): LocatedMorphIssue[] {
   const issues: LocatedMorphIssue[] = [];
-  const binding = bindMorph(context, effective, images);
+  const change = isChangeMorph(effective);
+  const { rest: _rest, ...played } = effective;
+  const binding = change ? bindMorph(context, played, images, { perGroup: true }) : bindMorph(context, effective, images);
   const { sources } = own;
   const src = (obj: unknown): StructSource | undefined =>
     obj && typeof obj === "object" ? sources.get(obj) : undefined;
@@ -301,82 +564,34 @@ function coverageIssues(
   };
   const label = name ? `\`${name}\`` : "This morph";
 
-  const allGroups = new Set(images.flatMap((image) => Object.keys(image.vocabulary.groups)));
-  const candidateLabels = new Set<string>();
-  const labelSource = binding.candidates.length > 0
-    ? binding.candidates.map((c) => c.vocabulary)
-    : images.map((image) => image.vocabulary);
-  for (const vocabulary of labelSource) {
-    for (const l of morphImageLabels(vocabulary)) candidateLabels.add(l);
-  }
-  const checkLabel = (value: string, span: SourceSpan | undefined) => {
-    if (!candidateLabels.has(value)) {
-      warn(span, `No image the morph applies to has a layer labelled \`${value}\`.`);
+  fieldWarnings(own.struct, binding, images, label, src, (_field, span, message) => warn(span, message));
+
+  const inherited = inheritedFields(effective, own.struct);
+  if (Object.keys(inherited).length > 0) {
+    const reported = new Set<string>();
+    const { parentEffective } = inheritance;
+    if (parentEffective) {
+      fieldWarnings(parentEffective, bindMorph(context, parentEffective, images), images, label, () => undefined, (field, _span, message) =>
+        reported.add(`${field}\n${message}`),
+      );
     }
-  };
-  const keyframes = own.struct["keyframes"];
-  if (Array.isArray(keyframes) && images.length > 0) {
-    for (const keyframe of keyframes) {
-      if (!isRecord(keyframe)) continue;
-      for (const [key, container] of Object.entries(keyframe)) {
-        if (key === "offset" || !isRecord(container)) continue;
-        const state = container["state"];
-        if (typeof state === "string" && state && !state.includes(".")) {
-          if (!allGroups.has(key)) {
-            warn(src(keyframe)?.keys.get(key), `No image has a \`${key}\` attribute group.`);
-          } else {
-            const having = binding.candidates.filter((c) => c.vocabulary.groups[key]);
-            if (!having.some((c) => groupHasState(c.vocabulary, key, state))) {
-              warn(
-                src(container)?.values.get("state"),
-                `No image's \`${key}\` group has a \`${state}\` state.`,
-              );
-            }
-          }
-        }
-        if (Object.keys(container).some((k) => k !== "state")) {
-          checkLabel(key, src(keyframe)?.keys.get(key));
-        }
-      }
-    }
-  }
-  if (images.length > 0) {
-    const layers = own.struct["layers"];
-    if (isRecord(layers)) {
-      for (const key of Object.keys(layers)) {
-        checkLabel(key, src(layers)?.keys.get(key));
-        const policy = layers[key];
-        const partner = isRecord(policy) ? policy["partner"] : undefined;
-        if (typeof partner === "string" && partner) checkLabel(partner, src(policy)?.values.get("partner"));
-        if (Array.isArray(partner)) {
-          partner.forEach((value, i) => {
-            if (typeof value === "string" && value) checkLabel(value, src(partner)?.itemValues[i] ?? src(partner)?.items[i]);
-          });
-        }
-      }
-    }
-    const clips = own.struct["clips"];
-    if (Array.isArray(clips)) {
-      for (const clip of clips) {
-        if (!isRecord(clip)) continue;
-        for (const field of ["between", "targets"]) {
-          const list = clip[field];
-          if (!Array.isArray(list)) continue;
-          list.forEach((value, i) => {
-            if (typeof value === "string" && value) {
-              checkLabel(value, src(list)?.itemValues[i] ?? src(list)?.items[i]);
-            }
-          });
-        }
-      }
-    }
+    fieldWarnings(inherited, binding, images, label, () => undefined, (field, _span, message) => {
+      const key = `${field}\n${message}`;
+      if (reported.has(key)) return;
+      reported.add(key);
+      const top = field.split(".")[0]!;
+      const supplier = inheritance.ancestors.find((layer) => Object.hasOwn(layer.struct, top))?.name;
+      warn(inheritance.span, `\`${field}\`, inherited${supplier ? ` from \`${supplier}\`` : ""}: ${message}`);
+    });
   }
 
+  const groupList = (groups: readonly string[]) => [...new Set(groups)].map((g) => `\`${g}\``).join(" or ");
   for (const candidate of binding.candidates) {
+    if (candidate.excluded) continue;
     const related = candidate.uri
       ? { uri: candidate.uri, message: `Artwork for \`${candidate.image}\`` }
       : undefined;
-    if (candidate.missingGroups.length > 0) {
+    if (candidate.missingGroups.length > 0 && !change) {
       warn(
         nameSpan,
         `${label} does not apply to image \`${candidate.image}\`: it has no ${candidate.missingGroups.map((g) => `\`${g}\``).join(" or ")} group. A morph applies only to images with every group it drives.`,
@@ -386,7 +601,9 @@ function coverageIssues(
     for (const { group, state } of candidate.missingStates) {
       warn(
         nameSpan,
-        `${label} does not apply to image \`${candidate.image}\`: its \`${group}\` group has no \`${state}\` state.`,
+        change
+          ? `${label} cannot move \`${group}\` on image \`${candidate.image}\`: its \`${group}\` group has no \`${state}\` state.`
+          : `${label} does not apply to image \`${candidate.image}\`: its \`${group}\` group has no \`${state}\` state.`,
         related,
       );
     }
@@ -394,7 +611,9 @@ function coverageIssues(
       if (variant.status !== "skipped") continue;
       warn(
         nameSpan,
-        `${label} does not apply to \`${variant.name}\`: ${variant.problems.map((p) => p.message).join("; ")}.`,
+        change
+          ? `${label} cannot move ${groupList(variant.problems.map((p) => p.group))} on \`${variant.name}\`: ${variant.problems.map((p) => p.message).join("; ")}.`
+          : `${label} does not apply to \`${variant.name}\`: ${variant.problems.map((p) => p.message).join("; ")}.`,
         related,
       );
     }

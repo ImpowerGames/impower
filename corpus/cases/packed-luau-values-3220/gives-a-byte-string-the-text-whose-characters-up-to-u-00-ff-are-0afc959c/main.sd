@@ -1,0 +1,3 @@
+scene start
+  Lengths {#"\xC3\xA9"} {utf8.len("\xC3\xA9")} {utf8.len("\xC3\xA9B€")} {utf8.codepoint("\xE2\x82\xAC")}.
+end

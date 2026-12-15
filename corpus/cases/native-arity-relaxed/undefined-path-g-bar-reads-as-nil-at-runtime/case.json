@@ -1,0 +1,8 @@
+{
+  "area": "native-arity-relaxed",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/NativeArityRelaxed.test.ts",
+    "test": "dotted-path unresolved variable is a warning, not an error > undefined path: _G.bar reads as nil at runtime"
+  }
+}

@@ -1,0 +1,12 @@
+scene start
+  choose
+    + [A]
+      A.
+    + [B]
+      local math = { abs = function() return 5 end }
+  then
+    local alias = math.abs
+    local f = function() return math.abs(-1) end
+    Got {math.abs(-1)} {f()} {alias(-1)}.
+  end
+end

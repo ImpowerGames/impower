@@ -1,0 +1,9 @@
+function f()
+  local queue = "q"
+  local s = queue :: number | string
+  return s
+end
+
+scene start
+  Value {f()}.
+end

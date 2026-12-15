@@ -1,0 +1,10 @@
+function f()
+  local n = 0
+  for _, external in ipairs({1, 2}) do
+    n = n + external
+  end
+  return n
+end
+scene start
+  Go {f()}.
+end

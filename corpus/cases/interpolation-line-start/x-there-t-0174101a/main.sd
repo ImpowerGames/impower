@@ -1,0 +1,5 @@
+store x = "Hi"
+scene start
+  {x} > there # t
+  After.
+end

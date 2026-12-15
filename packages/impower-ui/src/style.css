@@ -1,125 +1,58 @@
 @import "tailwindcss";
-@import "tw-animate-css";
-@plugin 'tailwind-scrollbar';
+@import "./theme.css";
+@import "./mappings.css";
 @source ".";
+@source "../../spark-web-player/src/components";
+@source "../../spark-web-player/src/route";
+@source "../../spark-web-player/src/saves";
 
-@theme {
-  --font-sans:
-    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial,
-    system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji",
-    "Segoe UI Symbol";
-  --font-mono:
-    "Courier Prime Sans", SFMono-Regular, Consolas, "Liberation Mono", Menlo,
-    monospace;
-  --font-serif: Georgia, "Times New Roman", serif;
+@layer base {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar) var(--scrollbar-track);
+  }
 
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 8px;
+  :where(.overflow-auto, .overflow-y-auto, .overflow-scroll, .overflow-y-scroll) {
+    scrollbar-gutter: stable;
+  }
 
-  --color-background: rgb(0 0 0);
-  --color-foreground: rgb(255 255 255);
-  --color-surface: rgb(37 37 37);
-  --color-surface-border: rgb(255 255 255 / 0.12);
-  --color-divider: rgb(255 255 255 / 0.12);
-  --color-popup: rgb(18 18 18);
-  --color-tab-foreground: rgb(242 242 242);
+  :focus-visible {
+    outline: 1px solid var(--accent);
+    outline-offset: -1px;
+  }
 
-  --color-engine-50: hsl(210.6 20% 96%);
-  --color-engine-100: hsl(210.6 22% 90%);
-  --color-engine-200: hsl(210.6 24% 80%);
-  --color-engine-300: hsl(210.6 25% 70%);
-  --color-engine-400: hsl(210.6 25% 60%);
-  --color-engine-500: hsl(211 26% 48%);
-  --color-engine-600: hsl(210.7 35% 41%);
-  --color-engine-700: hsl(210.8 44.9% 34.9%);
-  --color-engine-800: hsl(210.7 89.1% 18%);
-  --color-engine-900: hsl(210.6 100% 10%);
-  --color-engine-950: hsl(210.6 100% 7%);
+  @media (forced-colors: active) {
+    :focus-visible {
+      outline-color: Highlight;
+    }
+  }
 
-  --color-primary-50: var(--color-sky-50);
-  --color-primary-100: var(--color-sky-100);
-  --color-primary-200: var(--color-sky-200);
-  --color-primary-300: var(--color-sky-300);
-  --color-primary-400: var(--color-sky-400);
-  --color-primary-500: var(--color-sky-500);
-  --color-primary-600: var(--color-sky-600);
-  --color-primary-700: var(--color-sky-700);
-  --color-primary-800: var(--color-sky-800);
-  --color-primary-900: var(--color-sky-900);
-  --color-primary-950: var(--color-sky-950);
-  --color-primary: var(--color-sky-400);
+  @media (pointer: coarse) {
+    :where(
+      button,
+      [role="button"],
+      [role="tab"],
+      [role="menuitem"],
+      [role="menuitemcheckbox"],
+      [role="menuitemradio"],
+      [role="option"],
+      summary,
+      select,
+      textarea,
+      input:not([type="hidden"], [type="checkbox"], [type="radio"], [type="range"], [type="file"])
+    ) {
+      min-height: 44px;
+    }
 
-  --color-success-50: var(--color-green-50);
-  --color-success-100: var(--color-green-100);
-  --color-success-200: var(--color-green-200);
-  --color-success-300: var(--color-green-300);
-  --color-success-400: var(--color-green-400);
-  --color-success-500: var(--color-green-500);
-  --color-success-600: var(--color-green-600);
-  --color-success-700: var(--color-green-700);
-  --color-success-800: var(--color-green-800);
-  --color-success-900: var(--color-green-900);
-  --color-success-950: var(--color-green-950);
-  --color-success: var(--color-green-400);
-
-  --color-warning-50: var(--color-amber-50);
-  --color-warning-100: var(--color-amber-100);
-  --color-warning-200: var(--color-amber-200);
-  --color-warning-300: var(--color-amber-300);
-  --color-warning-400: var(--color-amber-400);
-  --color-warning-500: var(--color-amber-500);
-  --color-warning-600: var(--color-amber-600);
-  --color-warning-700: var(--color-amber-700);
-  --color-warning-800: var(--color-amber-800);
-  --color-warning-900: var(--color-amber-900);
-  --color-warning-950: var(--color-amber-950);
-  --color-warning: var(--color-amber-400);
-
-  --color-danger-50: var(--color-red-50);
-  --color-danger-100: var(--color-red-100);
-  --color-danger-200: var(--color-red-200);
-  --color-danger-300: var(--color-red-300);
-  --color-danger-400: var(--color-red-400);
-  --color-danger-500: var(--color-red-500);
-  --color-danger-600: var(--color-red-600);
-  --color-danger-700: var(--color-red-700);
-  --color-danger-800: var(--color-red-800);
-  --color-danger-900: var(--color-red-900);
-  --color-danger-950: var(--color-red-950);
-  --color-danger: var(--color-red-400);
+    :where(
+      button,
+      [role="button"],
+      [role="tab"],
+      [role="menuitem"],
+      [role="menuitemcheckbox"],
+      [role="menuitemradio"]
+    ) {
+      min-width: 44px;
+    }
+  }
 }
-
-@keyframes s-sheen {
-  0% { background-position-x: 200%; }
-  100% { background-position-x: -200%; }
-}
-
-@utility skeleton-sheen {
-  background-image: linear-gradient(
-    270deg,
-    color-mix(in oklab, var(--color-foreground) 15%, transparent),
-    color-mix(in oklab, var(--color-foreground) 5%, transparent),
-    color-mix(in oklab, var(--color-foreground) 5%, transparent),
-    color-mix(in oklab, var(--color-foreground) 15%, transparent)
-  );
-  background-size: 400% 100%;
-  animation: s-sheen 8s ease-in-out infinite;
-}
-
-@keyframes menu-grow-in {
-  from { opacity: 0; transform: scale(0.75, 0.5625); }
-  to   { opacity: 1; transform: none; }
-}
-@keyframes menu-grow-out {
-  from { opacity: 1; transform: none; }
-  to   { opacity: 0; transform: scale(0.75, 0.5625); }
-}
-@utility anim-menu-in  { animation: menu-grow-in 200ms cubic-bezier(0.4, 0, 0.2, 1); }
-@utility anim-menu-out { animation: menu-grow-out 150ms cubic-bezier(0.4, 0, 0.2, 1) forwards; }
-
-@keyframes menu-sheet-up   { from { transform: translateY(100%); } to { transform: translateY(0); } }
-@keyframes menu-sheet-down { from { transform: translateY(0); } to { transform: translateY(100%); } }
-@keyframes menu-fade-in    { from { opacity: 0; } to { opacity: 1; } }
-@keyframes menu-fade-out   { from { opacity: 1; } to { opacity: 0; } }
-

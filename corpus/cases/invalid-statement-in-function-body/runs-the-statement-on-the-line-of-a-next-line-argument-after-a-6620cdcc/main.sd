@@ -1,0 +1,16 @@
+store got = ""
+
+function note(s)
+  got = got .. s
+  return s
+end
+
+function f()
+  local x = note
+    "a"; note("b")
+  return got
+end
+
+scene start
+  {f()}
+end

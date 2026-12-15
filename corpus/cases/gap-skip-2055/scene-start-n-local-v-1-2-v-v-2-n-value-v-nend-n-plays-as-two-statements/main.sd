@@ -1,0 +1,4 @@
+scene start
+  local v = 1 + 2 & v = v * 2
+  Value {v}.
+end

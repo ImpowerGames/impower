@@ -1,0 +1,10 @@
+function f(n)
+  plural (n) -- the end
+    | one = print(1)
+  end
+  return 3
+end
+
+scene start
+  Value {f(1)}.
+end

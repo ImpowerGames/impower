@@ -1,0 +1,9 @@
+function f()
+local a = false
+local x = if a then "a" else
+"c"
+return x
+end
+scene start
+  Value {f()}.
+end

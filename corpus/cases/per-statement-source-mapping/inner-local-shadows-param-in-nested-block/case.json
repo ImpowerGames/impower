@@ -1,0 +1,8 @@
+{
+  "area": "per-statement-source-mapping",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/PerStatementSourceMapping.test.ts",
+    "test": "Temp shadows parameter (Luau spec) > inner local shadows param in nested block"
+  }
+}

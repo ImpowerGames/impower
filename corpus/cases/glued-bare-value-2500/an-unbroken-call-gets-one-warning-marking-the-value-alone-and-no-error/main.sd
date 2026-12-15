@@ -1,0 +1,7 @@
+store n = 2
+store mood = "happy"
+store player = { mood = "happy" }
+
+scene start
+  It is .. match string.upper(mood)|HAPPY=a|other=b .. today.
+end

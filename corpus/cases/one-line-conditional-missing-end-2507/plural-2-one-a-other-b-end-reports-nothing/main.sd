@@ -1,0 +1,5 @@
+scene start
+  local mood = "happy"
+  plural(2) | one = A. | other = B. end
+  After.
+end

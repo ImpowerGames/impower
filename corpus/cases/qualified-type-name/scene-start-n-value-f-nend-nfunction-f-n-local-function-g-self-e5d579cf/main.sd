@@ -1,0 +1,9 @@
+scene start
+  Value {f()}.
+end
+function f()
+  local function g(self: types.Button)
+    return 3
+  end
+  return g(1)
+end

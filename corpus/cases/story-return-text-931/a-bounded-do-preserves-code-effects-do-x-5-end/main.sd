@@ -1,0 +1,7 @@
+store x = 0
+scene start
+  & do do x = 5 end end
+  return to the village
+  Value {x}.
+  done
+end

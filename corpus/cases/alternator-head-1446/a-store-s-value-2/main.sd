@@ -1,0 +1,5 @@
+store s = cycle | 'a' | 'b' end
+
+scene start
+  Value {s}.
+end

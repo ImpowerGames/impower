@@ -1,0 +1,6 @@
+{"op":"createVm","ok":true,"diagnostics":[]}
+{"op":"loadSave","ok":true,"report":{"beat":0,"beats":1,"exact":true,"warnings":[],"chosen":null},"chose":null,"diagnostics":[]}
+{"op":"standing","status":"ready","untouched":false,"at":null,"previous":null,"restsAfter":"main.sd:10:1","callDepth":1}
+{"op":"run","stop":{"kind":"beat","beat":{"text":"Pass 0.\n","styledText":"Pass 0.\n","tags":[],"display":[{"target":"action","text":"Pass 0."}]}},"standing":{"status":"ready","untouched":false,"at":null,"previous":"main.sd:10:1","restsAfter":"main.sd:10:1","callDepth":1},"diagnostics":[],"conditions":[{"site":"main.sd:9:3","value":true}],"draws":0,"ambientReads":0}
+{"op":"run","stop":{"kind":"beat","beat":{"text":"The end.\n","styledText":"The end.\n","tags":[],"display":[{"target":"action","text":"The end."}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:13:1","previous":"main.sd:12:1","restsAfter":"main.sd:12:1","callDepth":1},"diagnostics":[],"conditions":[{"site":"main.sd:9:3","value":false}],"draws":0,"ambientReads":0}
+{"op":"run","stop":{"kind":"ended","ending":"out","last":null,"address":"main.sd:13:1","tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":"main.sd:13:1","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}

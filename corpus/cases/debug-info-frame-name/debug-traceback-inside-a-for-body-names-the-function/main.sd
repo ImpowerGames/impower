@@ -1,0 +1,12 @@
+store s = ""
+scene start
+  s = outer()
+  T {s}
+  done
+end
+function outer()
+  for i = 1, 1 do
+    return debug.traceback()
+  end
+  return ""
+end

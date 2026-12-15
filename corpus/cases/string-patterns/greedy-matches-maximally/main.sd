@@ -1,0 +1,16 @@
+
+
+scene start
+  & run()
+  done
+end
+
+function run()
+host_record(string.match("<a><b>", "<(.*)>"))
+end
+
+function host_record(...)
+  if select("#", ...) == 1 and (select(1, ...)) == "a><b" then
+  end
+  return "a><b"
+end

@@ -1,0 +1,4 @@
+{"op":"createVm","ok":true,"diagnostics":[]}
+{"op":"standing","status":"ready","untouched":true,"at":"main.sd:2:1","previous":null,"restsAfter":null,"callDepth":1}
+{"op":"run","stop":{"kind":"beat","beat":{"text":"Some content with glue.\n","styledText":"Some content with glue.\n","tags":[],"display":[{"target":"action","text":"Some ","glue":true},{"text":"con","glue":true,"continues":true,"group":"__group$start$0"},{"text":"tent with glue.","continues":true,"group":"__group$start$1"}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:5:1","previous":"main.sd:4:5","restsAfter":"main.sd:4:5","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}
+{"op":"run","stop":{"kind":"ended","ending":"out","last":null,"address":"main.sd:5:1","tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":"main.sd:5:1","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}

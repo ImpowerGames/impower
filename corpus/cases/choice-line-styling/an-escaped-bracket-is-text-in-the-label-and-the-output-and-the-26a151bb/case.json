@@ -1,0 +1,8 @@
+{
+  "area": "choice-line-styling",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/compiler/choiceLineStyling.test.ts",
+    "test": "a backslash before a suppression bracket escapes it > an escaped bracket is text in the label and the output, and the grammar opens no suppression"
+  }
+}

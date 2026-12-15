@@ -1,0 +1,14 @@
+scene start
+  choose
+    if true then
+      * A
+    end
+    if true then
+      local saved = 7
+      * B
+        -> again
+        label again
+        Value {saved}.
+    end
+  end
+end

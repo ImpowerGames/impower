@@ -1,0 +1,7 @@
+function f() return 7 end
+scene start
+  & local k = 'n'
+  & n = 1
+  & _G[k] += 1
+  f is {f()}, n is {n}.
+end

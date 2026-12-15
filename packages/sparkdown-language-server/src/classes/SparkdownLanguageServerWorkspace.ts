@@ -10,10 +10,15 @@ import {
   SparkdownDocumentContentChangeEvent,
   SparkdownDocumentRegistry,
 } from "@impower/sparkdown/src/compiler/classes/SparkdownDocumentRegistry";
+import { FAST_TIER_ORIGIN } from "@impower/sparkdown/src/compiler/types/DiagnosticOrigin";
+import type { MarkupContent, SparkDiagnostic } from "@impower/sparkdown/src/compiler/types/SparkDiagnostic";
 import { type SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
+import { fastTierDiagnostics, reconcileLuauSyntax } from "@impower/sparkdown/src/compiler/utils/fastTierDiagnostics";
+import { profile } from "@impower/sparkdown/src/compiler/utils/profile";
 import { isLuauFile } from "@impower/sparkdown/src/compiler/typecheck/LuauUnitNodes";
 import { buildSVGSource } from "@impower/sparkdown/src/compiler/utils/buildSVGSource";
 import { getContextEntry } from "@impower/sparkdown/src/compiler/utils/getContextEntry";
+import { projectRootUri } from "@impower/sparkdown/src/compiler/utils/projectMembership";
 import { playRefusalOf } from "@impower/sparkdown/src/compiler/utils/startScene";
 import {
   hasLuauExtension,
@@ -24,16 +29,25 @@ import {
   findRunPath,
 } from "@impower/sparkdown/src/compiler/utils/runOperand";
 import { decodeSVGSource } from "@impower/sparkdown/src/attributes";
-import { morphRefsForStruct } from "@impower/sparkdown/src/morph/channel";
+import { channelRefs, morphRefsForStruct, morphSourceToken } from "@impower/sparkdown/src/morph/channel";
+import { resolvePictureLook } from "@impower/sparkdown/src/morph/look";
+import type { ImagePick } from "@impower/sparkdown/src/compiler/utils/getImageComposite";
 import { createMorphHost, type MorphHost } from "@impower/sparkdown/src/morph/hosts";
+import { layeredMorphArtwork } from "@impower/sparkdown/src/morph/layered";
+import { morphArtworkFiles, morphDiagnosticUri, morphEditorDiagnostics, type MorphEditorDiagnostic } from "@impower/sparkdown/src/morph/diagnostics";
 import { MorphBakeService } from "@impower/sparkdown/src/morph/service";
 import type { MorphBakeDiagnostic, MorphRef } from "@impower/sparkdown/src/morph/types";
 import COMPILER_INLINE_WORKER_STRING from "@impower/sparkdown/src/worker/sparkdown.worker";
 import { SparkdownWorkspace } from "@impower/sparkdown/src/workspace/classes/SparkdownWorkspace";
-import { getDiagnosticActions } from "../utils/providers/getCodeActions";
+import { getCodeActions, getDiagnosticActions, type ActionableDiagnostic } from "../utils/providers/getCodeActions";
 import { diffDirtyRange } from "../utils/providers/getFormatDirtyRange";
+import { getTodoNotes } from "../utils/providers/getTodoNotes";
+import { moveDiagnostics } from "../utils/movedDiagnostics";
 import {
+  type CodeAction,
+  type CodeActionParams,
   type Connection,
+  type Diagnostic,
   Disposable,
   type DocumentDiagnosticParams,
   type DocumentDiagnosticReport,
@@ -50,7 +64,48 @@ import {
 
 export const LUAU_DOCUMENT_OWNER = "luau-document";
 
+interface FastTierEdit {
+  version: number;
+  changes: SparkdownDocumentContentChangeEvent[];
+}
+
+interface FastTierLog {
+  floor: number;
+  edits: FastTierEdit[];
+  generation: number;
+}
+
+interface ScriptText {
+  text: string;
+  version: number;
+  generation: number;
+}
+
+interface ProjectBaseline {
+  program: SparkProgram;
+  owner: string | undefined;
+  compiledVersion: number;
+  version: number;
+  trail: FastTierEdit[] | undefined;
+  compiled: SparkDiagnostic[];
+  runtime: SparkDiagnostic[];
+}
+
+interface ClosedScript {
+  text: string;
+  version: number;
+  generation: number;
+  baseline: ProjectBaseline | undefined;
+}
+
 const LUAU_DOCUMENT_DELAY = 300;
+
+interface MorphConsumer {
+  variant: string;
+  ref: MorphRef;
+  uri?: string;
+  files?: Record<string, string>;
+}
 
 export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
   protected _documents: SparkdownDocumentRegistry;
@@ -73,6 +128,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
       "lenses",
       "references",
       "semantics",
+      "validations",
     ]);
     this._documents.profilerId = profilerId;
     this._connection = connection;
@@ -151,6 +207,42 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     return this._documents.keys();
   }
 
+  fileUris() {
+    return this._watchedFiles.keys();
+  }
+
+  hasFile(uri: string): boolean {
+    return this._watchedFiles.has(uri) || this.document(uri) != null;
+  }
+
+  runNameTaken(uri: string, name: string, except: string): boolean {
+    return (
+      findRunName(
+        name,
+        [
+          ...new Set([
+            ...this.runLuauFiles(uri),
+            ...[...this._documents.keys()].filter(hasLuauExtension),
+          ]),
+        ].filter((script) => script !== except),
+        this.compilerConfig?.uriPathsAsWritten,
+      ).matches.length > 0
+    );
+  }
+
+  scriptTexts(): { uri: string; text: string }[] {
+    const scripts = new Map<string, string>();
+    for (const uri of this._documents.keys()) {
+      scripts.set(uri, this._documents.get(uri)?.getText() ?? "");
+    }
+    for (const [uri, file] of this._watchedFiles) {
+      if (!scripts.has(uri) && hasLuauExtension(uri)) {
+        scripts.set(uri, this._documentTexts.get(uri)?.getText() ?? file.text ?? "");
+      }
+    }
+    return Array.from(scripts, ([uri, text]) => ({ uri, text }));
+  }
+
   document(uri: string) {
     return this._documents.get(uri);
   }
@@ -219,6 +311,15 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     });
   }
 
+  override async getFileImageSize(
+    uri: string,
+  ): Promise<{ width: number; height: number } | null | undefined> {
+    return this._connection?.sendRequest(ExecuteCommandRequest.type, {
+      command: "sparkdown.getFileImageSize",
+      arguments: [uri],
+    });
+  }
+
   override async getFileVersion(uri: string): Promise<number> {
     return this._connection?.sendRequest(ExecuteCommandRequest.type, {
       command: "sparkdown.getFileVersion",
@@ -273,8 +374,20 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
       text: string;
     };
   }) {
+    const uri = params.textDocument.uri;
+    this._deletedEntries?.delete(uri);
+    const previous = this._documents.get(uri);
+    const kept: ScriptText | undefined =
+      previous !== undefined && previous.getText() === params.textDocument.text.replace(/\r\n|\r/g, "\n")
+        ? { text: previous.getText(), version: previous.version, generation: this.sourceGeneration(uri) }
+        : undefined;
+    const reopened = !this.tracksFastTier(uri);
     this._documents.add(params);
-    this.scheduleLuauDocument(params.textDocument.uri);
+    if (!kept) {
+      this.replaceSource(uri);
+    }
+    this.scheduleLuauDocument(uri);
+    this.openFastTier(uri, params.textDocument.version, kept, reopened);
   }
 
   override async onChangeTextDocument(params: {
@@ -284,12 +397,26 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     };
     contentChanges: SparkdownDocumentContentChangeEvent[];
   }) {
-    this._documents.update(params);
+    const applied = this._documents.update(params);
     this.scheduleLuauDocument(params.textDocument.uri);
+    if (applied) {
+      this.editFastTier(params.textDocument.uri, params.textDocument.version, params.contentChanges);
+    }
   }
 
   override onCloseTextDocument(params: { textDocument: { uri: string } }) {
     const uri = params.textDocument.uri;
+    const document = this._documents.get(uri);
+    const log = this.fastTierEdits.get(uri);
+    if (log && document) {
+      this.closedScripts.set(uri, {
+        text: document.getText(),
+        version: document.version,
+        generation: log.generation,
+        baseline: this.projectBaselines.get(uri),
+      });
+    }
+    this.closeFastTier(uri);
     if (!isLuauFile(uri)) {
       return;
     }
@@ -297,6 +424,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     this._luauDocumentCompiles.delete(uri);
     if (this._lastPublishedDiagnostics.get(uri)?.owner === LUAU_DOCUMENT_OWNER) {
       this._lastPublishedDiagnostics.delete(uri);
+      this.forgetWrittenMessages(uri, "push");
       this.sendNotification(PublishDiagnosticsNotification.method, {
         uri,
         diagnostics: [],
@@ -337,6 +465,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
       uri,
       this.getDiagnostics(result.program, uri),
       LUAU_DOCUMENT_OWNER,
+      result.program,
     );
   }
 
@@ -350,7 +479,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     }
   >();
 
-  // workaround(vscode): the hover and completion markdown sanitizer loads only http(s) and data: image srcs, so filtered SVG previews stay data URIs
+  // workaround(vscode): the hover and completion markdown sanitizer loads only http(s) and data: image srcs, so filtered SVG previews stay data URIs (https://github.com/microsoft/vscode/blob/main/src/vs/base/browser/markdownRenderer.ts)
   protected attachLazyImageData(program: {
     context?: { image?: Record<string, any> };
   }): void {
@@ -399,115 +528,201 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     return (this._morphDiagnostics ??= new Map());
   }
 
+  protected _morphBakeBatches?: Map<string, AbortController>;
+
+  protected get morphBakeBatches() {
+    return (this._morphBakeBatches ??= new Map());
+  }
+
+  protected _decodedArtwork?: WeakMap<object, { data: string; text: string }>;
+
   protected morphHost(program: SparkProgram): MorphHost {
     return createMorphHost({
       service: this.morphService,
       channel: () => program.morphs,
-      readSource: async (ref) => {
-        const image = getContextEntry(program.context, "image", ref.image);
-        const uri = typeof image?.uri === "string" ? image.uri : undefined;
-        const file = uri ? this._watchedFiles.get(uri) : undefined;
-        const text =
-          file?.text ||
-          (file?.data ? decodeSVGSource(file.data) : undefined) ||
-          (typeof image?.data === "string" && image.data ? decodeSVGSource(image.data) : undefined);
-        return text ? { text, ...(uri ? { uri } : {}) } : undefined;
-      },
+      readSource: async (ref) => this.readMorphSource(program, ref),
     });
   }
 
-  protected morphRefs(program: SparkProgram): { variant: string; ref: MorphRef; uri?: string }[] {
-    const refs: { variant: string; ref: MorphRef; uri?: string }[] = [];
-    for (const [variant, list] of Object.entries(program.morphs?.variants ?? {})) {
-      for (const ref of list) {
-        const uri = getContextEntry(program.context, "image", ref.image)?.uri;
-        refs.push({ variant, ref, ...(typeof uri === "string" ? { uri } : {}) });
-      }
+  protected entryMorphHost(owner: string): MorphHost {
+    return createMorphHost({
+      service: this.morphService,
+      channel: () => this._entryPrograms.get(owner)?.morphs,
+      readSource: async (ref) => this.readMorphSource(this._entryPrograms.get(owner), ref),
+    });
+  }
+
+  protected readMorphSource(program: SparkProgram | undefined, ref: MorphRef): { text: string; uri?: string } | undefined {
+    if (!program) return undefined;
+    const image = ref.layered ? undefined : getContextEntry(program.context, "image", ref.image);
+    if (!image) {
+      const artwork = layeredMorphArtwork(program.context, getContextEntry(program.context, "layered_image", ref.image));
+      return artwork ? { text: artwork.text, ...(artwork.uri === undefined ? {} : { uri: artwork.uri }) } : undefined;
+    }
+    const uri = typeof image?.uri === "string" ? image.uri : undefined;
+    const file = uri ? this._watchedFiles.get(uri) : undefined;
+    const text =
+      file?.text ||
+      (file?.data ? this.decodedArtwork(file, file.data) : undefined) ||
+      (typeof image?.data === "string" && image.data ? this.decodedArtwork(image, image.data) : undefined);
+    return text ? { text, ...(uri ? { uri } : {}) } : undefined;
+  }
+
+  protected decodedArtwork(holder: object, data: string): string {
+    const decoded = (this._decodedArtwork ??= new WeakMap()).get(holder);
+    if (decoded?.data === data) return decoded.text;
+    const text = decodeSVGSource(data);
+    this._decodedArtwork.set(holder, { data, text });
+    return text;
+  }
+
+  protected morphRefs(program: SparkProgram): MorphConsumer[] {
+    return channelRefs(program.morphs).flatMap(({ variant, ref }) => {
+      const artwork = morphArtworkFiles(program.context, ref);
+      return artwork ? [{ variant, ref, ...artwork }] : [];
+    });
+  }
+
+  protected morphDiagnosticUri(consumer: MorphConsumer, diagnostic: MorphBakeDiagnostic): string | undefined {
+    return morphDiagnosticUri(consumer, diagnostic);
+  }
+
+  protected _programMorphRefs?: WeakMap<SparkProgram, MorphConsumer[]>;
+
+  protected programMorphRefs(program: SparkProgram): MorphConsumer[] {
+    const cache = (this._programMorphRefs ??= new WeakMap());
+    let refs = cache.get(program);
+    if (!refs) {
+      refs = this.morphRefs(program);
+      cache.set(program, refs);
     }
     return refs;
   }
 
+  protected _morphDiagnosticsGeneration?: number;
+
+  protected _programMorphEditorDiagnostics?: WeakMap<
+    SparkProgram,
+    { generation: number; byUri: Map<string, MorphEditorDiagnostic[]> }
+  >;
+
+  protected programMorphEditorDiagnostics(program: SparkProgram): Map<string, MorphEditorDiagnostic[]> {
+    const cache = (this._programMorphEditorDiagnostics ??= new WeakMap());
+    const cached = cache.get(program);
+    const generation = this._morphDiagnosticsGeneration ?? 0;
+    if (cached?.generation === generation) return cached.byUri;
+    const byUri = morphEditorDiagnostics(
+      this.programMorphRefs(program).map((consumer) => ({
+        ...consumer,
+        diagnostics: this.morphDiagnostics.get(consumer.ref.key) ?? [],
+      })),
+    );
+    cache.set(program, { generation, byUri });
+    return byUri;
+  }
+
   protected recordMorphDiagnostics(key: string, diagnostics: MorphBakeDiagnostic[]) {
+    this._morphDiagnosticsGeneration = (this._morphDiagnosticsGeneration ?? 0) + 1;
     this.morphDiagnostics.delete(key);
     this.morphDiagnostics.set(key, diagnostics);
+  }
+
+  protected pruneMorphDiagnostics(programs: Iterable<SparkProgram>) {
     const limit = SparkdownLanguageServerWorkspace.MORPH_DIAGNOSTIC_KEYS;
-    while (this.morphDiagnostics.size > limit) {
-      this.morphDiagnostics.delete(this.morphDiagnostics.keys().next().value!);
+    if (this.morphDiagnostics.size <= limit) return;
+    const live = new Set<string>();
+    for (const program of programs) {
+      for (const { ref } of this.programMorphRefs(program)) live.add(ref.key);
+    }
+    let unreferenced = 0;
+    for (const key of this.morphDiagnostics.keys()) if (!live.has(key)) unreferenced += 1;
+    for (const key of this.morphDiagnostics.keys()) {
+      if (unreferenced <= limit) break;
+      if (live.has(key)) continue;
+      this.morphDiagnostics.delete(key);
+      unreferenced -= 1;
     }
   }
 
-  protected morphDiagnosticsFor(program: SparkProgram, uri: string) {
-    type Group = { diagnostic: MorphBakeDiagnostic; variants: string[] };
-    const grouped = new Map<string, Group>();
-    for (const { variant, ref, uri: artwork } of this.morphRefs(program)) {
-      if (artwork !== uri) continue;
-      for (const d of this.morphDiagnostics.get(ref.key) ?? []) {
-        const key = JSON.stringify([d.morph, d.code, d.severity, d.layer, d.message]);
-        const group: Group = grouped.get(key) ?? { diagnostic: d, variants: [] };
-        if (!group.variants.includes(variant)) group.variants.push(variant);
-        grouped.set(key, group);
-      }
-    }
-    const out: ReturnType<SparkdownWorkspace["getDiagnostics"]> = [];
-    for (const { diagnostic: d, variants } of grouped.values()) {
-      const shown = variants.slice(0, 3).map((v) => `\`${v}\``).join(", ");
-      const more = variants.length > 3 ? ` and ${variants.length - 3} more` : "";
-      const where = d.layer ? ` (layer "${d.layer}")` : "";
-      out.push({
-        range: { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } },
-        severity: d.severity === "error" ? 1 : 2,
-        code: `morph-${d.code}`,
-        source: "sparkdown",
-        message: `Morph \`${d.morph}\` on ${shown}${more}${where}: ${d.message}`,
-      });
-    }
-    return out;
+  protected morphDiagnosticsFor(program: SparkProgram, uri: string): ReturnType<SparkdownWorkspace["getDiagnostics"]> {
+    return this.programMorphEditorDiagnostics(program).get(uri) ?? [];
   }
 
   protected bakeProgramMorphs(program: SparkProgram, owner: string | undefined) {
-    const consumers = this.morphRefs(program);
+    const consumers = this.programMorphRefs(program);
+    this.pruneMorphDiagnostics(new Set([program, ...this._entryPrograms.values()]));
     const pending = new Map<string, { variant: string; ref: MorphRef }>();
     for (const { variant, ref } of consumers) {
       if (!this.morphDiagnostics.has(ref.key) && !pending.has(ref.key)) pending.set(ref.key, { variant, ref });
     }
-    if (pending.size === 0) return;
-    const host = this.morphHost(program);
-    void Promise.allSettled(
-      [...pending.values()].map(({ variant, ref }) =>
-        host.resolve(ref).then(
-          (handle) => {
-            this.recordMorphDiagnostics(ref.key, handle.artifact.diagnostics);
-            handle.release();
-          },
-          (error) => {
-            this.recordMorphDiagnostics(ref.key, [
-              {
-                code: "source-unreadable",
-                severity: "warning",
-                message: `It could not be baked: ${error instanceof Error ? error.message : String(error)}`,
-                morph: ref.morph,
-                variant,
-              },
-            ]);
-          },
-        ),
+    const superseded = owner ? this.morphBakeBatches.get(owner) : undefined;
+    if (pending.size === 0) {
+      if (owner) this.morphBakeBatches.delete(owner);
+      superseded?.abort();
+      return;
+    }
+    const controller = new AbortController();
+    if (owner) this.morphBakeBatches.set(owner, controller);
+    const host = owner ? this.entryMorphHost(owner) : this.morphHost(program);
+    const requests = [...pending.values()].map(({ variant, ref }) =>
+      host.resolve(ref, { signal: controller.signal }).then(
+        (handle) => {
+          this.recordMorphDiagnostics(ref.key, handle.artifact.diagnostics);
+          handle.release();
+        },
+        (error) => {
+          if (controller.signal.aborted) return;
+          this.recordMorphDiagnostics(ref.key, [
+            {
+              code: "source-unreadable",
+              severity: "warning",
+              message: `It could not be baked: ${error instanceof Error ? error.message : String(error)}`,
+              morphs: ref.morphs,
+              variant,
+            },
+          ]);
+        },
       ),
-    ).then(() => {
+    );
+    superseded?.abort();
+    void Promise.allSettled(requests).then(() => {
+      if (owner && this.morphBakeBatches.get(owner) === controller) this.morphBakeBatches.delete(owner);
+      if (controller.signal.aborted) return;
       if (owner && this._entryPrograms.get(owner) !== program) return;
       const uris = new Set(
-        consumers.filter(({ ref, uri }) => uri && pending.has(ref.key)).map(({ uri }) => uri!),
+        consumers
+          .filter(({ ref }) => pending.has(ref.key))
+          .flatMap((consumer) => [
+            consumer.uri,
+            ...(this.morphDiagnostics.get(consumer.ref.key) ?? []).map((d: MorphBakeDiagnostic) => this.morphDiagnosticUri(consumer, d)),
+          ])
+          .filter((uri): uri is string => !!uri),
       );
-      for (const uri of uris) this.publishDiagnostics(uri, this.getDiagnostics(program, uri), owner);
+      for (const uri of uris) this.publishProgramDiagnostics(uri, program, owner);
     });
   }
 
-  async morphRestRender(context: SparkProgram["context"], struct: any): Promise<string | undefined> {
+  protected programOfContext(context: SparkProgram["context"]): SparkProgram | undefined {
     if (!context) return undefined;
-    const program = [...this._entryPrograms.values()].find(
+    return [...this._entryPrograms.values()].find(
       (p) => p.context === context || (!!p.context?.["image"] && p.context["image"] === context["image"]),
     );
-    const ref = program ? morphRefsForStruct(context, program.morphs, struct)[0] : undefined;
-    if (!program || !ref) return undefined;
+  }
+
+  morphLook(context: SparkProgram["context"], struct: any, pick?: ImagePick) {
+    return resolvePictureLook(context, this.programOfContext(context)?.morphs, struct, pick === undefined ? {} : { pick });
+  }
+
+  morphShownLayers(context: SparkProgram["context"], struct: any, pick?: ImagePick) {
+    return this.morphLook(context, struct, pick).rest;
+  }
+
+  async morphRestRender(context: SparkProgram["context"], struct: any, pick?: string): Promise<string | undefined> {
+    if (!context) return undefined;
+    const program = this.programOfContext(context);
+    const refs = program ? morphRefsForStruct(context, program.morphs, struct, pick) : [];
+    const ref = refs.length === 1 ? refs[0] : undefined;
+    if (!program || !ref || ref.layered || !getContextEntry(context, "image", ref.image)) return undefined;
     const wait = new Promise<undefined>((resolve) =>
       setTimeout(() => resolve(undefined), SparkdownLanguageServerWorkspace.MORPH_PREVIEW_WAIT_MS),
     );
@@ -526,6 +741,8 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     uri: string,
     diagnostics: ReturnType<SparkdownWorkspace["getDiagnostics"]>,
     owner: string | undefined,
+    program?: SparkProgram,
+    written?: { diagnostics: readonly SparkDiagnostic[]; messages: Map<string, MarkupContent> },
   ) {
     const last = this._lastPublishedDiagnostics.get(uri);
     if (
@@ -534,6 +751,11 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
       this.textDocumentIsOpen(uri)
     ) {
       return;
+    }
+    if (written) {
+      this.rememberWrittenIn(uri, "push", written.diagnostics, written.messages);
+    } else if (program) {
+      this.rememberWrittenMessages(program, uri, "push");
     }
     const version = this._documentVersions.get(uri);
     const fingerprint = JSON.stringify(diagnostics);
@@ -548,6 +770,279 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     });
   }
 
+  protected _projectBaselines?: Map<string, ProjectBaseline>;
+
+  protected get projectBaselines(): Map<string, ProjectBaseline> {
+    return (this._projectBaselines ??= new Map());
+  }
+
+  protected _fastTierEdits?: Map<string, FastTierLog>;
+
+  protected get fastTierEdits(): Map<string, FastTierLog> {
+    return (this._fastTierEdits ??= new Map());
+  }
+
+  protected _closedScripts?: Map<string, ClosedScript>;
+
+  protected get closedScripts(): Map<string, ClosedScript> {
+    return (this._closedScripts ??= new Map());
+  }
+
+  protected _fastTierPublishes?: Map<string, ReturnType<typeof setTimeout>>;
+
+  protected get fastTierPublishes(): Map<string, ReturnType<typeof setTimeout>> {
+    return (this._fastTierPublishes ??= new Map());
+  }
+
+  protected static readonly FAST_TIER_EDITS = 512;
+
+  protected static readonly FAST_TIER_DELAY = 5;
+
+  protected tracksFastTier(uri: string): boolean {
+    return this.fastTierEdits.has(uri);
+  }
+
+  protected openFastTier(uri: string, version: number, kept: ScriptText | undefined, reopened: boolean) {
+    const carried = reopened ? this.closedScripts.get(uri) : kept && { ...kept, baseline: this.projectBaselines.get(uri) };
+    this.closedScripts.delete(uri);
+    this.closeFastTier(uri);
+    if (!this.textDocumentIsOpen(uri) || !this.isScriptDocument(uri) || !this._documents.has(uri)) {
+      return;
+    }
+    this.fastTierEdits.set(uri, { floor: version, edits: [], generation: this.sourceGeneration(uri) });
+    if (!kept) {
+      return;
+    }
+    const program = this.programsHolding(uri).find((p) => this.compiledText(p, uri, kept, carried, reopened));
+    if (program) {
+      this.takeBaseline(uri, program, program.uri ?? uri, version, []);
+      return;
+    }
+    const baseline = carried?.text === kept.text ? carried.baseline : undefined;
+    if (!baseline || !this.isEntryProgram(baseline.program)) {
+      return;
+    }
+    if (baseline.trail) {
+      this.takeBaseline(uri, baseline.program, baseline.owner, version, baseline.trail);
+    } else {
+      this.projectBaselines.set(uri, { ...baseline, compiledVersion: version, version });
+    }
+  }
+
+  protected isEntryProgram(program: SparkProgram): boolean {
+    return !program.uri || this.compiledProgram(program.uri) === program;
+  }
+
+  protected programsHolding(uri: string): SparkProgram[] {
+    const state = this._programStates.get(uri)?.program;
+    const programs = [state?.uri ? this.compiledProgram(state.uri) : state, ...this._entryPrograms.values()];
+    return [...new Set(programs)].filter(
+      (program): program is SparkProgram => program?.scripts?.[uri] !== undefined,
+    );
+  }
+
+  protected compiledText(
+    program: SparkProgram,
+    uri: string,
+    kept: ScriptText,
+    carried: ClosedScript | undefined,
+    reopened: boolean,
+  ): boolean {
+    const compiled = program.scripts?.[uri];
+    const sources = this.programSources.get(program);
+    if (!sources) {
+      return compiled === kept.version;
+    }
+    if (sources[uri] === kept.generation && (reopened || compiled === kept.version)) {
+      return true;
+    }
+    return carried?.text === kept.text && sources[uri] === carried.generation && compiled === carried.version;
+  }
+
+  protected _programSources?: WeakMap<SparkProgram, Record<string, number>>;
+
+  protected get programSources(): WeakMap<SparkProgram, Record<string, number>> {
+    return (this._programSources ??= new WeakMap());
+  }
+
+  protected compiledFromCurrentSource(program: SparkProgram, uri: string): boolean {
+    const sources = this.programSources.get(program);
+    return !sources || sources[uri] === this.sourceGeneration(uri);
+  }
+
+  protected cancelFastTierPublish(uri: string) {
+    clearTimeout(this.fastTierPublishes.get(uri));
+    this.fastTierPublishes.delete(uri);
+  }
+
+  protected closeFastTier(uri: string) {
+    this.cancelFastTierPublish(uri);
+    this.fastTierEdits.delete(uri);
+    this.projectBaselines.delete(uri);
+  }
+
+  protected editFastTier(uri: string, version: number, changes: SparkdownDocumentContentChangeEvent[]) {
+    if (!this.tracksFastTier(uri)) {
+      return;
+    }
+    const log = this.fastTierEdits.get(uri)!;
+    log.edits.push({ version, changes });
+    if (log.edits.length > SparkdownLanguageServerWorkspace.FAST_TIER_EDITS) {
+      log.floor = log.edits.shift()!.version;
+    }
+    const baseline = this.projectBaselines.get(uri);
+    if (baseline) {
+      baseline.compiled = moveDiagnostics(baseline.compiled, uri, changes);
+      baseline.runtime = moveDiagnostics(baseline.runtime, uri, changes);
+      baseline.version = version;
+      baseline.trail?.push({ version, changes });
+      if ((baseline.trail?.length ?? 0) > SparkdownLanguageServerWorkspace.FAST_TIER_EDITS) {
+        baseline.trail = undefined;
+      }
+    }
+    clearTimeout(this.fastTierPublishes.get(uri));
+    this.fastTierPublishes.set(
+      uri,
+      setTimeout(() => this.publishFastTier(uri), SparkdownLanguageServerWorkspace.FAST_TIER_DELAY),
+    );
+  }
+
+  protected adoptProjectResult(uri: string, program: SparkProgram, owner: string | undefined, compiledVersion: number): boolean {
+    const log = this.fastTierEdits.get(uri);
+    const current = this.projectBaselines.get(uri);
+    const version = this._documents.get(uri)?.version;
+    if (
+      !log ||
+      version === undefined ||
+      compiledVersion < log.floor ||
+      compiledVersion > version ||
+      (current && current.compiledVersion > compiledVersion) ||
+      !this.compiledFromCurrentSource(program, uri)
+    ) {
+      return false;
+    }
+    log.edits = log.edits.filter((edit) => edit.version > compiledVersion);
+    log.floor = compiledVersion;
+    this.takeBaseline(uri, program, owner, compiledVersion, [...log.edits]);
+    return true;
+  }
+
+  protected takeBaseline(
+    uri: string,
+    program: SparkProgram,
+    owner: string | undefined,
+    compiledVersion: number,
+    trail: FastTierEdit[],
+  ) {
+    let compiled = [
+      ...(program.diagnostics?.[uri] ?? []).filter((d) => d.origin !== FAST_TIER_ORIGIN),
+      ...this.morphDiagnosticsFor(program, uri),
+    ];
+    let runtime = this.runtimeDiagnosticsFor(program, uri);
+    for (const edit of trail) {
+      compiled = moveDiagnostics(compiled, uri, edit.changes);
+      runtime = moveDiagnostics(runtime, uri, edit.changes);
+    }
+    this.projectBaselines.set(uri, {
+      program,
+      owner,
+      compiledVersion,
+      version: this._documents.get(uri)!.version,
+      trail,
+      compiled,
+      runtime,
+    });
+  }
+
+  protected publishProgramDiagnostics(uri: string, program: SparkProgram, owner: string | undefined) {
+    if (this.tracksFastTier(uri)) {
+      const current = this.projectBaselines.get(uri);
+      const compiledVersion = program.scripts?.[uri];
+      if (current?.program === program && current.trail) {
+        this.takeBaseline(uri, program, owner, current.compiledVersion, current.trail);
+      } else if (current?.program === program) {
+        current.runtime = [];
+      } else if (compiledVersion === undefined) {
+        if (owner === undefined) {
+          return;
+        }
+        const ownedBaseline = current?.owner === owner;
+        if (ownedBaseline) {
+          this.projectBaselines.delete(uri);
+        }
+        if (ownedBaseline || this._lastPublishedDiagnostics.get(uri)?.owner === owner) {
+          this.publishFastTier(uri);
+        }
+        return;
+      } else if (!this.adoptProjectResult(uri, program, owner, compiledVersion)) {
+        return;
+      }
+      if (this.projectBaselines.get(uri)!.trail?.length !== 0) {
+        this.publishFastTier(uri);
+        return;
+      }
+      this.cancelFastTierPublish(uri);
+    }
+    this.publishDiagnostics(uri, this.getDiagnostics(program, uri), owner, program);
+  }
+
+  protected fastTierOf(uri: string) {
+    const document = this._documents.get(uri);
+    if (!document) {
+      return undefined;
+    }
+    return fastTierDiagnostics(
+      uri,
+      document,
+      this._documents.tree(uri),
+      this._documents.annotations(uri).validations,
+      { luau: true },
+    );
+  }
+
+  protected publishFastTier(uri: string) {
+    this.cancelFastTierPublish(uri);
+    if (!this.tracksFastTier(uri)) {
+      return;
+    }
+    const document = this._documents.get(uri);
+    if (!document) {
+      return;
+    }
+    profile("start", this._profilerId, "fastTierDiagnostics", uri);
+    const fast = this.fastTierOf(uri)!;
+    const baseline = this.projectBaselines.get(uri);
+    const project = baseline?.version === document.version ? baseline : undefined;
+    const compiled = project?.compiled ?? [];
+    const { withheld, superseded, restored } = reconcileLuauSyntax(fast, compiled, document);
+    const raw = [
+      ...fast.diagnostics.filter((d) => !withheld.has(d)),
+      ...restored,
+      ...compiled.filter((d) => !superseded.has(d)),
+    ];
+    const messages = this.writtenMessagesIn(raw);
+    const diagnostics = [
+      ...this.withDiagnosticActions(
+        [...this.withPlainMessages(raw), ...this.todoNotesFor(uri)],
+        uri,
+        project?.program,
+        messages,
+      ),
+      ...(project?.runtime ?? []),
+    ];
+    this.publishDiagnostics(
+      uri,
+      diagnostics,
+      project?.owner,
+      undefined,
+      { diagnostics: raw, messages },
+    );
+    profile("end", this._profilerId, "fastTierDiagnostics", uri, {
+      validationNodes: this._documents.validationNodes(uri),
+      diagnostics: diagnostics.length,
+    });
+  }
+
   protected _runtimeDiagnostics?: {
     params: RuntimeDiagnosticsParams;
     files: number;
@@ -555,36 +1050,67 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
 
   protected _fileChanges = 0;
 
+  protected _programFileChanges?: WeakMap<SparkProgram, number>;
+
+  protected get programFileChanges() {
+    return (this._programFileChanges ??= new WeakMap());
+  }
+
+  protected runtimeMorphDiagnostics(params: RuntimeDiagnosticsParams | undefined) {
+    const program = params ? this.compiledProgram(params.program.uri) : undefined;
+    if (!params?.morphBakes?.length || !program || this.programFileChanges.get(program) !== this._fileChanges) {
+      return new Map<string, MorphEditorDiagnostic[]>();
+    }
+    return morphEditorDiagnostics(
+      params.morphBakes.flatMap((bake) => {
+        const image = getContextEntry(program.context, bake.layered ? "layered_image" : "image", bake.image);
+        if (bake.source === undefined || bake.source !== morphSourceToken(program.context, image)) return [];
+        const artwork = morphArtworkFiles(program.context, bake);
+        return artwork ? [{ variant: bake.variant, ...artwork, diagnostics: bake.diagnostics }] : [];
+      }),
+    );
+  }
+
+  protected runtimeMorphUris(params: RuntimeDiagnosticsParams | undefined): string[] {
+    const program = params ? this.compiledProgram(params.program.uri) : undefined;
+    if (!params?.morphBakes?.length || !program) return [];
+    return params.morphBakes.flatMap((bake) => {
+      const artwork = morphArtworkFiles(program.context, bake);
+      return artwork ? [artwork.uri, ...Object.values(artwork.files ?? {})].filter((uri): uri is string => !!uri) : [];
+    });
+  }
+
   reportRuntimeDiagnostics(params: RuntimeDiagnosticsParams) {
     const last = this._runtimeDiagnostics?.params;
     const uris = new Set([
       ...Object.keys(last?.diagnostics ?? {}),
       ...Object.keys(params.diagnostics ?? {}),
+      ...this.runtimeMorphUris(last),
+      ...this.runtimeMorphUris(params),
     ]);
     this._runtimeDiagnostics = { params, files: this._fileChanges };
     for (const uri of uris) {
       const published = this._lastPublishedDiagnostics.get(uri)?.owner;
       const owner = published === LUAU_DOCUMENT_OWNER ? undefined : published;
-      const entryUri = [
-        params.program.uri,
+      const entries = [
         owner,
+        params.program.uri,
         last?.program.uri,
         this.getMainScriptUri(uri),
         uri,
-      ].find((candidate) => candidate && this.compiledProgram(candidate));
+      ].filter((candidate): candidate is string => !!candidate && !!this.compiledProgram(candidate));
+      const entryUri = entries.find((candidate) => this.compiledProgram(candidate)!.scripts?.[uri] !== undefined) ?? entries[0];
       const program = entryUri ? this.compiledProgram(entryUri) : undefined;
       if (!program || !entryUri) {
         continue;
       }
-      this.publishDiagnostics(
-        uri,
-        this.getDiagnostics(program, uri),
-        owner ?? program.uri ?? entryUri,
-      );
+      this.publishProgramDiagnostics(uri, program, program.uri ?? entryUri);
     }
   }
 
   protected _entryPrograms = new Map<string, SparkProgram>();
+
+  protected _deletedEntries?: Set<string>;
 
   protected compiledProgram(uri: string): SparkProgram | undefined {
     return this._entryPrograms.get(uri);
@@ -621,19 +1147,62 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
       : undefined;
   }
 
+  projectRootOf(
+    uri: string,
+    program: SparkProgram | undefined = this.program(uri),
+  ) {
+    return projectRootUri(program?.uri ?? uri);
+  }
+
+  codeActions(params: CodeActionParams): CodeAction[] {
+    const uri = params.textDocument.uri;
+    const sent = new Map<object, Diagnostic>();
+    const diagnostics = params.context.diagnostics.map((diagnostic) => {
+      const written = this.writtenMessage(uri, diagnostic.range, diagnostic.message);
+      if (!written) {
+        return diagnostic;
+      }
+      const restored: ActionableDiagnostic = { ...diagnostic, message: written };
+      sent.set(restored, diagnostic);
+      return restored;
+    });
+    const actions = getCodeActions(
+      this.document(uri),
+      diagnostics,
+      this.startSceneMissingIn(uri),
+      this.projectRootOf(uri),
+    );
+    return actions.map((action) =>
+      action.diagnostics
+        ? { ...action, diagnostics: action.diagnostics.map((diagnostic) => sent.get(diagnostic) ?? diagnostic) }
+        : action,
+    );
+  }
+
   protected withDiagnosticActions<
     T extends ReturnType<SparkdownWorkspace["getDiagnostics"]>[number],
-  >(diagnostics: T[], uri: string, program: SparkProgram): T[] {
+  >(
+    diagnostics: T[],
+    uri: string,
+    program: SparkProgram | undefined,
+    writtenMessages: Map<string, MarkupContent> = program ? this.writtenMessagesOf(program, uri) : new Map(),
+  ): T[] {
     const document = this.document(uri);
     if (!document || this.clientCapabilities?.textDocument?.codeAction) {
       return diagnostics;
     }
     const startSceneMissingIn = this.startSceneMissingIn(uri, program);
+    const projectRoot = this.projectRootOf(uri, program);
     return diagnostics.map((diagnostic) => {
+      const written =
+        typeof diagnostic.message === "string"
+          ? writtenMessages.get(this.strippedMessageKey(diagnostic.range, diagnostic.message))
+          : undefined;
       const actions = getDiagnosticActions(
         document,
-        diagnostic,
+        written ? { ...diagnostic, message: written } : diagnostic,
         startSceneMissingIn,
+        projectRoot,
       );
       if (actions.length > 0) {
         return { ...diagnostic, data: actions };
@@ -643,18 +1212,37 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     });
   }
 
+  protected todoNotesFor(uri: string) {
+    const document = this.document(uri);
+    if (!document || isLuauFile(uri) || !/todo/i.test(document.getText())) return [];
+    return getTodoNotes(document, this.tree(uri));
+  }
+
   override getDiagnostics(program: SparkProgram, uri: string) {
-    const diagnostics = this.withDiagnosticActions(
-      [...super.getDiagnostics(program, uri), ...this.morphDiagnosticsFor(program, uri)],
-      uri,
-      program,
-    );
+    return [
+      ...this.withDiagnosticActions(
+        [
+          ...super.getDiagnostics(program, uri),
+          ...this.morphDiagnosticsFor(program, uri),
+          ...this.todoNotesFor(uri),
+        ],
+        uri,
+        program,
+      ),
+      ...this.runtimeDiagnosticsFor(program, uri),
+    ];
+  }
+
+  protected runtimeDiagnosticsFor(program: SparkProgram, uri: string): ReturnType<SparkdownWorkspace["getDiagnostics"]> {
     const report = this._runtimeDiagnostics;
-    const reported = report?.params.diagnostics?.[uri];
+    const reported = report && [
+      ...(report.params.diagnostics?.[uri] ?? []),
+      ...(this.runtimeMorphDiagnostics(report.params).get(uri) ?? []),
+    ];
     const entry = report?.params.program.uri;
     const ran = entry ? this.compiledProgram(entry) : program;
     if (!report || !reported?.length || !ran || !this.ranProgram(report, ran)) {
-      return diagnostics;
+      return [];
     }
     const seen = new Set<string>();
     const runtime = reported.filter((d) => {
@@ -665,26 +1253,38 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
       seen.add(key);
       return true;
     });
-    return [...diagnostics, ...(runtime as typeof diagnostics)];
+    return runtime as ReturnType<SparkdownWorkspace["getDiagnostics"]>;
   }
 
   override onCompiledTextDocument(params: {
     textDocument?: { uri: string };
     program: any;
+    sources?: Record<string, number>;
   }): void {
-    this.attachLazyImageData(params.program);
     const owner = params.program.uri ?? params.textDocument?.uri;
+    if (owner && this._deletedEntries?.has(owner)) {
+      return;
+    }
+    if (params.sources) {
+      this.programSources.set(params.program, params.sources);
+    }
+    this.attachLazyImageData(params.program);
     if (owner) {
       this._entryPrograms.set(owner, params.program);
     }
-    const morphUris = this.morphRefs(params.program)
+    this.programFileChanges.set(params.program, this._fileChanges);
+    const morphUris = this.programMorphRefs(params.program)
       .filter(({ ref, uri }) => uri && this.morphDiagnostics.get(ref.key)?.length)
       .map(({ uri }) => uri!);
+    const noteUris = Object.keys(params.program.scripts ?? {}).filter(
+      (uri) => this.isScriptDocument(uri) && this.todoNotesFor(uri).length > 0,
+    );
     const uris = new Set([
       ...this._documentVersions.keys(),
       ...Object.keys(params.program.diagnostics ?? {}),
       ...this._lastPublishedDiagnostics.keys(),
       ...morphUris,
+      ...noteUris,
     ]);
     for (const uri of uris) {
       const last = this._lastPublishedDiagnostics.get(uri);
@@ -700,7 +1300,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
       ) {
         continue;
       }
-      this.publishDiagnostics(uri, this.getDiagnostics(params.program, uri), owner);
+      this.publishProgramDiagnostics(uri, params.program, owner);
     }
     this.bakeProgramMorphs(params.program, owner);
     this.requestRefresh(FoldingRangeRefreshRequest.method);
@@ -709,6 +1309,10 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
 
   protected requestRefresh(method: string) {
     Promise.resolve(this.sendRequest(method, {})).catch(() => {});
+  }
+
+  protected override openDocumentText(uri: string) {
+    return this._documents.get(uri)?.getText();
   }
 
   override onCreatedFile(file: {
@@ -722,6 +1326,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     languageId?: string | null;
   }) {
     this._fileChanges += 1;
+    this._deletedEntries?.delete(file.uri);
     if (
       file &&
       file.type === "script" &&
@@ -789,15 +1394,31 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     this._fileChanges += 1;
     this._morphService?.invalidate((entry) => entry.uri === file.uri);
     this._entryPrograms.delete(file.uri);
+    (this._deletedEntries ??= new Set()).add(file.uri);
+    this._morphBakeBatches?.get(file.uri)?.abort();
+    this._morphBakeBatches?.delete(file.uri);
     this._documents.remove({ textDocument: { uri: file.uri } });
+    this.closeFastTier(file.uri);
+    this.closedScripts.delete(file.uri);
     this._lastFormattedText.delete(file.uri);
+    this.forgetWrittenMessages(file.uri);
     for (const [uri, published] of this._lastPublishedDiagnostics) {
-      if (uri !== file.uri && published.owner !== file.uri) continue;
+      if (uri !== file.uri && (published.owner !== file.uri || this.tracksFastTier(uri))) continue;
       this.sendNotification(PublishDiagnosticsNotification.method, {
         uri,
         diagnostics: [],
       });
       this._lastPublishedDiagnostics.delete(uri);
+      this.forgetWrittenMessages(uri, "push");
+    }
+    for (const uri of [...this.fastTierEdits.keys()]) {
+      const owned = this.projectBaselines.get(uri)?.owner === file.uri;
+      if (owned) {
+        this.projectBaselines.delete(uri);
+      }
+      if (owned || this._lastPublishedDiagnostics.get(uri)?.owner === file.uri) {
+        this.publishFastTier(uri);
+      }
     }
   }
 
@@ -837,6 +1458,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     const resultId = `${document?.version ?? -1}`;
     if (document && program) {
       const items = this.getDiagnostics(program, uri);
+      this.rememberWrittenMessages(program, uri, "pull");
       return {
         kind: "full",
         resultId,

@@ -1,0 +1,8 @@
+{
+  "area": "program-store-values",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/program/programStoreValues.test.ts",
+    "test": "a store with more names than values > evaluates the values after the last name > store x = 1, bump(), bump()"
+  }
+}

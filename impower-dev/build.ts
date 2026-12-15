@@ -7,7 +7,8 @@ import https from "node:https";
 import path from "path";
 import glob from "tiny-glob";
 import { build, createServer } from "vite";
-import staticallyRenderPage from "./src/build/staticallyRenderPage.js";
+import { markdownHtmlPlugin } from "./src/build/markdownHtml";
+import { withManifestColors } from "./src/build/themeColor.js";
 import {
   shouldProxyToPlayer,
   stripHopByHopHeaders,
@@ -20,7 +21,6 @@ import {
   dedupe,
   externalWorkerPaths,
   getServiceWorkerDefine,
-  impowerUiStyleCss,
   indir,
   MINIFY,
   outdir,
@@ -29,13 +29,14 @@ import {
   PRODUCTION,
   publicInDir,
   publicOutDir,
-  readEditorGlobalCss,
+  readManifestColor,
+  renderBuiltPages,
   serviceWorkerPaths,
   ssrNoExternal,
-  staticallyStylePage,
   viteStaticallyRenderedPagesPlugin,
   WATCH,
 } from "./vite.config.js";
+import { getWorkerUrl } from "./src/workers/workerUrl";
 
 const RESET = "\x1b[0m";
 const STRING = "%s";
@@ -51,6 +52,8 @@ const STEP_COLOR = BLUE;
 const SRC_COLOR = GREEN;
 const OUT_COLOR = MAGENTA;
 
+const BUILD_ID = String(Date.now());
+
 const getRelativePath = (p: string) =>
   p.replace(process.cwd() + "\\", "").replace(/\\/g, "/");
 
@@ -65,6 +68,14 @@ const copyPublic = async () => {
   console.log(OUT_COLOR, `    ⤷ ${publicOutDir}`);
   await fs.promises.mkdir(publicOutDir, { recursive: true });
   await fs.promises.cp(publicInDir, publicOutDir, { recursive: true });
+  const manifestPath = `${publicOutDir}/manifest.webmanifest`;
+  await fs.promises.writeFile(
+    manifestPath,
+    withManifestColors(
+      await fs.promises.readFile(manifestPath, "utf-8"),
+      readManifestColor(),
+    ),
+  );
 };
 
 const buildApi = async () => {
@@ -97,9 +108,6 @@ const buildApi = async () => {
         },
         external: [
           "fastify",
-          "@fastify/secure-session",
-          "@fastify/formbody",
-          "@fastify/multipart",
           "@fastify/middie",
           "pino-pretty",
         ],
@@ -130,8 +138,11 @@ const buildPages = async () => {
   await build({
     configFile: false,
     resolve: { alias, dedupe },
-    define: browserEnvDefine,
-    plugins: [tailwindcss()],
+    define: {
+      ...browserEnvDefine,
+      "import.meta.env.BUILD_ID": JSON.stringify(BUILD_ID),
+    },
+    plugins: [markdownHtmlPlugin(), tailwindcss()],
     build: {
       outDir: publicOutDir,
       emptyOutDir: false,
@@ -150,70 +161,15 @@ const buildPages = async () => {
 };
 
 const expandPageComponents = async () => {
-  const htmlFilePaths = await glob(`${pagesInDir}/**/*.{html}`);
-
-  console.log("");
-  console.log(STEP_COLOR, "Hoisting CSS...");
-  const documentHtml = await fs.promises
-    .readFile(`${publicInDir}/document.html`, "utf-8")
-    .catch(() => "");
-
-  let tailwindCss = "";
-  {
-    const cssServer = await createServer({
-      configFile: false,
-      root: process.cwd(),
-      resolve: { alias, dedupe },
-      plugins: [tailwindcss()],
-      server: { middlewareMode: true, hmr: false },
-      logLevel: "warn",
-    });
-    try {
-      const tw = await cssServer.transformRequest(
-        "/@fs/" + impowerUiStyleCss.replace(/\\/g, "/") + "?direct",
-      );
-      if (tw?.code) tailwindCss = tw.code;
-    } catch (err) {
-      console.warn(
-        "[ssg] Failed to compile impower-ui Tailwind CSS:",
-        err instanceof Error ? err.message : err,
-      );
-    } finally {
-      await cssServer.close();
-    }
-  }
-
-  const ssgCss = [readEditorGlobalCss(), tailwindCss]
-    .filter(Boolean)
-    .join("\n");
-
   console.log("");
   console.log(STEP_COLOR, "Expanding HTML...");
+  const pages = await renderBuiltPages();
   await Promise.all(
-    htmlFilePaths.map(async (entryPath) => {
-      const src = entryPath.replace("\\", "/");
-      const dest = src.replace(pagesInDir, publicOutDir);
+    pages.map(async ({ src, dest, html }) => {
       console.log(SRC_COLOR, `  ${getRelativePath(src)}`);
       console.log(OUT_COLOR, `    ⤷ ${getRelativePath(dest)}`);
-      const fileName = path.parse(src).name;
-      const basePath = path.dirname(dest);
-      const cssFilePath = `${basePath}/${fileName}.css`;
-      const jsFilePath = `${basePath}/${fileName}.js`;
-      const cssPath = fs.existsSync(cssFilePath)
-        ? cssFilePath.replace(publicOutDir, "")
-        : "";
-      const mjsPath = fs.existsSync(jsFilePath)
-        ? jsFilePath.replace(publicOutDir, "")
-        : "";
-      const html = await fs.promises.readFile(src, "utf-8").catch(() => "");
-      const renderedHtml = staticallyRenderPage(documentHtml, {
-        html,
-        cssPath,
-        mjsPath,
-      });
-      const styledHtml = staticallyStylePage(renderedHtml, ssgCss);
       await fs.promises.mkdir(path.dirname(dest), { recursive: true });
-      await fs.promises.writeFile(dest, styledHtml, "utf-8");
+      await fs.promises.writeFile(dest, html, "utf-8");
     }),
   );
 };
@@ -231,11 +187,10 @@ const buildWorkers = async () => {
   console.log(STEP_COLOR, "Building External Workers...");
   for (const externalWorkerPath of externalWorkerPaths) {
     const workerOutDir = path.resolve(process.cwd(), publicOutDir);
+    const workerName = path.basename(externalWorkerPath, ".ts");
+    const workerUrl = getWorkerUrl(workerName, BUILD_ID);
     console.log(SRC_COLOR, `  ${getRelativePath(externalWorkerPath)}`);
-    console.log(
-      OUT_COLOR,
-      `    ⤷ ${getRelativePath(workerOutDir)}/${path.basename(externalWorkerPath, ".ts")}.js`,
-    );
+    console.log(OUT_COLOR, `    ⤷ ${getRelativePath(workerOutDir)}${workerUrl}`);
     const workerPkgRoot = externalWorkerPath.substring(
       0,
       externalWorkerPath.indexOf("/src/"),
@@ -262,6 +217,10 @@ const buildWorkers = async () => {
         },
       );
     });
+    await fs.promises.rename(
+      path.join(workerOutDir, `${workerName}.js`),
+      path.join(workerOutDir, workerUrl),
+    );
   }
 
   console.log("");
@@ -270,7 +229,7 @@ const buildWorkers = async () => {
   const publicFilePaths = await glob(
     `${publicOutDir}/**/*.{css,html,js,mjs,ico,svg,png,ttf,woff,woff2}`,
   );
-  const SW_VERSION = Date.now();
+  const SW_VERSION = BUILD_ID;
   const SW_RESOURCES: string[] = ["/"];
   SW_RESOURCES.push(
     ...publicFilePaths
@@ -336,6 +295,7 @@ const serve = async () => {
     },
     ssr: { noExternal: ssrNoExternal },
     plugins: [
+      markdownHtmlPlugin(),
       preact(),
       viteStaticallyRenderedPagesPlugin(),
       tailwindcss(),

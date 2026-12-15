@@ -1,0 +1,8 @@
+{
+  "area": "quoted-string-interpolation",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/QuotedStringInterpolation.test.ts",
+    "test": "double-quoted strings interpolate > `hi {who}` -> hi world"
+  }
+}

@@ -1,0 +1,15 @@
+function count()
+  local n = 0
+  local seen = 0
+  while n < 2 do
+    n = n + 1
+    seen = seen + 10
+  end
+  return seen
+end
+scene start
+  & local total = count()
+  total is {total}.
+  fin
+
+end

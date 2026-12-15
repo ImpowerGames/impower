@@ -1,0 +1,22 @@
+[
+  {"op":"createVm"},
+  {"op":"run","options":{"stopAtBeats":false,"history":"skip","decisions":"pause"}},
+  {"op":"capture","kind":"keyframe","as":"paused"},
+  {"op":"restore","snapshot":"paused"},
+  {"op":"extendDecisions","verdicts":[{"kind":"condition","site":"main.sd:7:3","value":true}]},
+  {"op":"run","options":{"stopAtBeats":false,"history":"skip","decisions":"pause"}},
+  {"op":"capture","kind":"delta","as":"rich"},
+  {"op":"restore","snapshot":"paused"},
+  {"op":"extendDecisions","verdicts":[{"kind":"condition","site":"main.sd:7:3","value":true}]},
+  {"op":"run","options":{"stopAtBeats":false,"history":"skip","decisions":"pause"}},
+  {"op":"capture","kind":"delta","as":"rich-again"},
+  {"op":"extendDecisions","verdicts":[{"kind":"condition","site":"main.sd:12:3","value":true}]},
+  {"op":"run","options":{"stopAtBeats":false,"history":"skip","decisions":"pause"}},
+  {"op":"capture","kind":"delta","as":"second-round"},
+  {"op":"snapshotDigest","snapshot":"paused","as":"paused"},
+  {"op":"snapshotDigest","snapshot":"rich","as":"rich"},
+  {"op":"snapshotDigest","snapshot":"rich-again","as":"rich-again"},
+  {"op":"snapshotDigest","snapshot":"second-round","as":"second-round"},
+  {"op":"releaseSnapshot","snapshot":"second-round"},
+  {"op":"snapshotDigest","snapshot":"second-round","as":"released"}
+]

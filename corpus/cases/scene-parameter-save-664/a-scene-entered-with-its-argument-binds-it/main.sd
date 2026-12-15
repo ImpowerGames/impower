@@ -1,0 +1,5 @@
+scene entry(first: string)
+  Hello {first}.
+end
+scene start
+end

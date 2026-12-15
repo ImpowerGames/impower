@@ -10,9 +10,12 @@ import { fileURLToPath } from "node:url";
 import { spawnDetached } from "../../../scripts/detached-launch.mjs";
 import { systemTemp, useWorktreeTemp } from "../drive-web-editor/worktree-temp.mjs";
 import { desktop } from "./desktop.mjs";
+import { diagnostics } from "./diagnostics.mjs";
+import { pacing } from "./pacing.mjs";
 import { debugWorkbench } from "./web-debug.mjs";
 import {
   consoleLine,
+  parsePosition,
   partitionConsole,
   pidAlive,
   processStartedMs,
@@ -54,7 +57,7 @@ const firstLine = (err) => String(err?.message ?? err).split("\n")[0];
 const iso = (ms) => new Date(ms).toISOString();
 const samePath = (a, b) => path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase();
 
-// workaround(@vscode/test-web): the served build ships workbench.web.main.internal.css while its page links workbench.web.main.css
+// workaround(@vscode/test-web): the served build ships workbench.web.main.internal.css while its page links workbench.web.main.css (seen with @vscode/test-web 0.0.67)
 export function aliasWorkbenchCss(buildsDir, io = fs) {
   const aliased = [];
   const present = [];
@@ -108,7 +111,7 @@ const lockIo = {
   },
 };
 
-// workaround(@vscode/test-web): the server deletes the whole testRunnerDataDir before a download, so concurrent launches race; an exclusive lock serializes them
+// workaround(@vscode/test-web): the server deletes the whole testRunnerDataDir before a download, so concurrent launches race; an exclusive lock serializes them (seen with @vscode/test-web 0.0.67)
 export async function takeDownloadLock(lockPath, record, io, stands) {
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
@@ -233,10 +236,12 @@ export function sourceFiles(roots, io = fs) {
 }
 
 export const REBUILD_STEPS = ["npm run build:sparkdown-language-server", "node scripts/esbuild.ts"];
+const FULL_BUILD = "npm run build";
+const PDF_WORKER = path.join("out", "workers", "sparkdown-screenplay-pdf.js");
 
 export function rebuildCommand(groups) {
   const wanted = new Set(groups.flatMap((g) => g.steps));
-  if (wanted.has("npm run build")) return "cd vscode-sparkdown && npm run build";
+  if (wanted.has(FULL_BUILD)) return `cd vscode-sparkdown && ${FULL_BUILD}`;
   return `cd vscode-sparkdown && ${REBUILD_STEPS.filter((s) => wanted.has(s)).join(" && ")}`;
 }
 
@@ -258,9 +263,11 @@ export function buildRule(extDir, packagesDir, io = fs, surface = "editor") {
   }
   if (surface === "desktop") {
     const buildInputs = list(packagesDir).flatMap(p => ["esbuild.js", "package.json", "tsconfig.json"].map(file => path.join(packagesDir, p, file))).filter(present);
-    groups.push({ artifact: path.join(out, "workers", "sparkdown-screenplay-pdf.js"), sources: shared, steps: ["npm run build"] });
+    const webviewsDir = path.join(extDir, "webviews");
+    const sharedWebviewInputs = list(webviewsDir).map((f) => path.join(webviewsDir, f)).filter((p) => io.statSync(p).isFile());
+    groups.push({ artifact: path.join(extDir, PDF_WORKER), sources: shared, steps: [FULL_BUILD] });
     for (const name of ["game", "screenplay", "screen", "inspector"]) {
-      groups.push({ artifact: path.join(out, "webviews", `${name}-webview.js`), sources: [path.join(extDir, "webviews", `${name}-webview`), ...shared], steps: ["npm run build"] });
+      groups.push({ artifact: path.join(out, "webviews", `${name}-webview.js`), sources: [path.join(webviewsDir, `${name}-webview`), ...sharedWebviewInputs, ...shared], steps: [FULL_BUILD] });
     }
     for (const group of groups.filter(g => !g.copied)) {
       group.sources.push(path.join(extDir, "scripts"), path.join(extDir, "package.json"), path.join(extDir, "tsconfig.json"), ...buildInputs);
@@ -278,7 +285,8 @@ export function buildFreshness(groups, filesOf, io = fs) {
     let st;
     try {
       st = io.statSync(g.artifact);
-    } catch {
+    } catch {}
+    if (!st?.isFile()) {
       missing.push(g.artifact);
       continue;
     }
@@ -407,7 +415,7 @@ export function settleState(readings, { stableReads = SETTLE.stableReads, minRea
     return { settled: false, why: `${unchanged} and ${series.length} of the ${minReads} a clean file needs were taken; raise --settle so the ${minReads} readings fit` };
   if (!signal?.activated)
     return { settled: false, why: `${unchanged} and the extension never showed itself (no status bar item of its own in the page), which is what a build that never ran looks like; read consoleErrors past the pre-existing noise and the server log \`status\` names, and confirm --file and the served folder` };
-  if (!signal?.answered) return { settled: false, why: `${unchanged} and the language server never answered (no symbol after the file's name in the breadcrumbs); a file with a scene, a function or a label gives it one to answer with` };
+  if (!signal?.answered) return { settled: false, why: `${unchanged} and no document symbol appeared after the file's name in the breadcrumbs. If the scratch file already has a scene, enable breadcrumbs and set \`breadcrumbs.filePath\` and \`breadcrumbs.symbolPath\` to \`on\`. If it needs a symbol, add \`scene DriverProbe\` on the first line followed by \`end\` on the next line. Use \`scene start\` if the project has no start scene. Refresh the served copy with \`up --sd <scratch-file>\`, or edit the file in the already-served scratch project. To switch project folders, run \`down\` then \`up --project <scratch-folder>\`. Rerun verify on the served file` };
   return { settled: true, why: null };
 }
 export function isSettled(readings, thresholds, signal) {
@@ -644,9 +652,9 @@ async function pickPort() {
   die("could not find a free port");
 }
 
-const isFile = (p) => {
+const isFile = (p, io = fs) => {
   try {
-    return fs.statSync(p).isFile();
+    return io.statSync(p).isFile();
   } catch {
     return false;
   }
@@ -773,7 +781,14 @@ export function checkBuild(deps = liveDeps) {
     deps.die(firstLine(err));
   }
   const { missing, stale, artifacts } = buildFreshness(groups, filesOf, io);
-  if (missing.length) deps.die(`${rel(missing[0])} is missing; build the extension first: ${rebuildCommand(groups.filter((g) => missing.includes(g.artifact)))}`);
+  const pdfWorker = path.join(extDir, PDF_WORKER);
+  const missingArtifact = missing[0] ?? (deps.surface !== "desktop" && !isFile(pdfWorker, io) ? pdfWorker : null);
+  if (missingArtifact) {
+    const recovery = io.existsSync(missingArtifact)
+      ? "is not a file; move it aside, then run"
+      : "is missing; build the extension first";
+    deps.die(`${rel(missingArtifact)} ${recovery}: cd vscode-sparkdown && ${FULL_BUILD}`);
+  }
   const current = Object.fromEntries(artifacts.map((a) => [rel(a.path), { size: a.size, mtimeMs: a.mtimeMs }]));
   const roots = [...new Set(groups.flatMap((g) => g.sources))];
   const sources = [...new Set(roots.flatMap((root) => filesOf(root).map((f) => rel(f.path))))];
@@ -850,8 +865,11 @@ async function serveInto(existing, opts, deps) {
   if (opts["--project"] && !samePath(opts["--project"], existing.project)) {
     deps.die(`already serving ${existing.project} → ${existing.url}; \`down\` first to serve another folder`);
   }
+  if (opts["--sd"] && !existing.ownProject) {
+    deps.die(`already serving ${existing.project}, which --sd does not write into; \`down\` first`);
+  }
+  deps.checkBuild();
   if (opts["--sd"]) {
-    if (!existing.ownProject) deps.die(`already serving ${existing.project}, which --sd does not write into; \`down\` first`);
     const n = deps.writeProjectSd(existing.project, opts["--sd"]);
     deps.log(`already up → ${existing.url}; wrote ${n} chars to ${path.join(existing.project, "main.sd")}`);
     return;
@@ -871,7 +889,7 @@ async function refuseEmptiedBuild(builds, commit, first, deps) {
 
 async function launch(opts, deps) {
   if (!deps.exists(deps.serverEntry)) {
-    deps.die(`${deps.serverEntry} is missing; run PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm install at the repo root`);
+    deps.die(`${deps.serverEntry} is missing; run PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci at the repo root`);
   }
   deps.checkBuild();
   const data = path.resolve(opts["--data"] ?? deps.defaultDataDir);
@@ -977,6 +995,7 @@ async function down() {
 
 const VERIFY_FLAGS = {
   "--file": "value",
+  "--complete": "value",
   "--hover": "value",
   "--line": "value",
   "--shot": "value",
@@ -994,6 +1013,18 @@ const VERIFY_FLAGS = {
 export async function verify(args, deps = liveDeps) {
   const { opts, error } = parseFlags(args, VERIFY_FLAGS);
   if (error) deps.die(`verify: ${error}`);
+  let completion;
+  if (opts["--complete"]) {
+    const spec = opts["--complete"];
+    const equals = spec.indexOf("=");
+    const text = spec.slice(equals + 1);
+    try {
+      if (equals < 0 || !text) throw new Error();
+      completion = { ...parsePosition(spec.slice(0, equals)), text };
+    } catch {
+      deps.die("verify: --complete needs <line>:<col>=<text> with positive integers and non-empty text");
+    }
+  }
   for (const f of ["--hover-shot", "--hover-image", "--line"]) if (opts[f] && !opts["--hover"]) deps.die(`verify: ${f} needs --hover`);
   for (const f of ["--expression", "--result", "--debug-shot"]) if (opts[f] && !opts["--debug"]) deps.die(`verify: ${f} needs --debug`);
   const settleBudgetS = opts["--settle"] ?? DEFAULT_SETTLE_S;
@@ -1016,7 +1047,7 @@ export async function verify(args, deps = liveDeps) {
     await deps.withWorkbench(s.url, { headless: !opts["--headed"] }, async ({ page, consoleLines }) => {
       try {
         await page.waitForSelector(".monaco-workbench", { timeout: 120_000 });
-        await openFile(page, file, report, fail);
+        await openFile(page, file, report, fail, deps.now);
 
         if (report.opened) {
           const readings = [];
@@ -1038,6 +1069,7 @@ export async function verify(args, deps = liveDeps) {
         }
 
         if (opts["--hover"] && report.opened) await hoverOn(page, opts, report, fail, deps);
+        if (completion && report.opened) await completeOn(page, completion, report, fail);
         if (opts["--debug"] && report.opened) {
           report.debug = await debugWorkbench(page, { expression: opts["--expression"] ?? "1 + 1", result: opts["--result"] ?? "2", screenshot: opts["--debug-shot"] });
           report.failed.push(...report.debug.failed);
@@ -1078,16 +1110,47 @@ export async function verify(args, deps = liveDeps) {
 }
 
 export const TOP_ROW = '.explorer-folders-view .monaco-list-row[aria-level="1"]';
-async function openFile(page, file, report, fail) {
+const EXPLORER_TREE = '.explorer-folders-view .monaco-list[role="tree"]';
+const EXPLORER_ROW = ".explorer-folders-view .monaco-list-row";
+
+export async function revealExplorerRow(page, row, now) {
+  await page.locator(EXPLORER_ROW).first().waitFor({ timeout: 60_000 });
+  if (await row.count()) return;
+
+  const tree = page.locator(EXPLORER_TREE);
+  await tree.press("Home");
+  const deadline = now() + 60_000;
+  let previous;
+  for (;;) {
+    const position = await tree.evaluate((element) => {
+      const last = element.querySelector(".monaco-list-row:last-child");
+      return {
+        end: last?.getAttribute("data-last-element") === "true",
+        index: last?.getAttribute("data-index"),
+        focus: element.getAttribute("aria-activedescendant"),
+      };
+    });
+    if (await row.count()) return;
+    if (position.end) throw new Error("no exact match at the top level after scanning the Explorer. Use status to check the served folder");
+    if (position.index === previous?.index && position.focus === previous?.focus) {
+      throw new Error("the Explorer stopped scrolling. The requested file may still be off-screen");
+    }
+    if (now() >= deadline) throw new Error("the Explorer scan exceeded 60 seconds. The requested file may still be off-screen");
+    previous = position;
+    await tree.press("PageDown");
+  }
+}
+
+async function openFile(page, file, report, fail, now) {
   const exact = new RegExp(`^${file.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`);
   const row = page.locator(TOP_ROW).filter({ has: page.locator(".label-name", { hasText: exact }) }).first();
   try {
-    await row.waitFor({ timeout: 60_000 });
+    await revealExplorerRow(page, row, now);
     await row.click();
     await page.waitForSelector(".view-lines", { timeout: 60_000 });
   } catch (err) {
     report.opened = false;
-    fail(`could not open ${file} from the explorer: ${firstLine(err)}; \`status\` names the served folder, so check it exists and holds ${file} at its top level, since a file of that name in a subfolder is never clicked, then \`down\` and \`up\` again`);
+    fail(`could not open ${file} from the Explorer: ${firstLine(err)}`);
     return;
   }
   const name = (await page.locator(".tabs-container .tab.active .label-name").first().textContent({ timeout: 10_000 }).catch(() => null))?.trim() ?? null;
@@ -1098,6 +1161,69 @@ async function openFile(page, file, report, fail) {
   report.editor = title;
   report.opened = editorOpened(title, file);
   if (!report.opened) fail(`the editor that opened is titled ${JSON.stringify(title)}, not ${file}`);
+}
+
+function suggestionItems(widget) {
+  const options = [];
+  let selected = null;
+  for (const row of widget.querySelectorAll(".monaco-list-row")) {
+    const label = row.querySelector(".label-name")?.innerText.trim();
+    if (!label) continue;
+    options.push(label);
+    if (row.matches(".focused")) {
+      selected = { label, detail: row.querySelector(".details-label")?.innerText.trim() || null };
+    }
+  }
+  return { options, selected };
+}
+
+async function waitVisible(locator, timeout) {
+  try {
+    await locator.waitFor({ timeout });
+    return true;
+  } catch (err) {
+    if (err.name !== "TimeoutError") throw err;
+    return false;
+  }
+}
+
+async function completeOn(page, { line, col, text }, report, fail) {
+  const result = report.completion = { line, col, cursor: null, typed: null, popupPresent: false, options: [], selected: null };
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Control+g");
+  const input = page.locator(".quick-input-widget input:visible").first();
+  await input.fill(`:${line}:${col}`, { timeout: 5_000 });
+  const destination = await page.locator(".quick-input-widget .quick-input-list .monaco-list-row:visible").first().innerText({ timeout: 5_000 });
+  if (destination.trim() !== `Press 'Enter' to go to line ${line} at column ${col}.`) {
+    await input.press("Escape", { timeout: 5_000 });
+    fail(`completion requested ${line}:${col}, but Go to Line reported ${JSON.stringify(destination.trim())}. Check the one-based line and visual column`);
+    return;
+  }
+  await input.press("Enter", { timeout: 5_000 });
+  await input.waitFor({ state: "hidden", timeout: 5_000 });
+
+  const cursor = page.locator('.statusbar-item[id*="status.editor.selection"]');
+  await waitVisible(cursor.filter({ hasText: new RegExp(`^Ln ${line}, Col `) }), 2_000);
+  result.cursor = (await page.evaluate(caretOnPage)).text;
+  if (cursorAt(result.cursor)?.line !== line) {
+    fail(`completion requested ${line}:${col}, but Go to Line left the caret at ${JSON.stringify(result.cursor)}. Check the one-based line and visual column`);
+    return;
+  }
+
+  await page.keyboard.insertText(text);
+  result.typed = text;
+  const widget = page.locator(".suggest-widget.visible:visible").first();
+  const labels = widget.locator(".monaco-list-row .label-name").first();
+  if (!(await waitVisible(labels, 750))) {
+    await page.keyboard.press("Control+Space");
+    await waitVisible(labels, 10_000);
+  }
+  if (await widget.isVisible()) {
+    Object.assign(result, await widget.evaluate(suggestionItems), { popupPresent: true });
+  }
+  if (!result.options.length) {
+    fail(`no suggestions opened with labels at ${line}:${col} after typing ${JSON.stringify(text)}. Check the caret and text in --shot`);
+  }
 }
 
 async function hoverOn(page, opts, report, fail, deps) {
@@ -1156,8 +1282,17 @@ switch (cmd) {
     process.exitCode = await desktop(rest);
     break;
   }
+  case "pacing": {
+    process.exitCode = await pacing(rest);
+    break;
+  }
   case "verify": {
     const { exitCode } = await verify(rest);
+    process.exitCode = exitCode;
+    break;
+  }
+  case "diagnostics": {
+    const { exitCode } = await diagnostics(rest);
     process.exitCode = exitCode;
     break;
   }
@@ -1169,8 +1304,10 @@ switch (cmd) {
         "  up [options]       serve the built extension with vscode-test-web on a port pinned to this worktree",
         "  status             is it up? prints the URL and the served folder",
         "  down               stop the server",
-        "  verify [options]   open a file in the served workbench, read diagnostics and a hover, screenshot; JSON report",
+        "  verify [options]   open a file in the served workbench, read diagnostics, hover or completion, screenshot; JSON report",
+        "  diagnostics --file <path> --line <n> --word <text> [options]  time a typed edit to the language server's diagnostics; see references/reports.md",
         "  desktop --code <executable> --mode full|f5 [--project <folder>] [--scenario <json>] [--out <directory>] [--timeout <seconds>]",
+        "  pacing --code <executable> [--project <folder> --line <n>] [--runs <n>] [--out <directory>]  play lines in the Game Preview and report frame pacing; see references/pacing.md",
         "",
         "up options (one of --sd or --project):",
         "  --sd <file.sd>       serve a one-file project holding this script as main.sd",
@@ -1181,6 +1318,7 @@ switch (cmd) {
         "",
         "verify options:",
         "  --file <name>        the file to open from the explorer, a name at the top level of the served folder (default main.sd)",
+        "  --complete <line>:<col>=<text>  type at a one-based line and visual column and read the suggestion widget",
         "  --hover <word>       put the cursor on this whole word and open the hover with Ctrl+K Ctrl+I",
         "  --line <text>        only look for --hover's word on a line containing this text",
         "  --hover-image        the hover must carry an image, or the run fails",

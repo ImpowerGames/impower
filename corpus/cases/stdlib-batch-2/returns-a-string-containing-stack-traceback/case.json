@@ -1,0 +1,8 @@
+{
+  "area": "stdlib-batch-2",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/StdlibBatch2.test.ts",
+    "test": "debug.traceback > returns a string containing 'stack traceback:'"
+  }
+}

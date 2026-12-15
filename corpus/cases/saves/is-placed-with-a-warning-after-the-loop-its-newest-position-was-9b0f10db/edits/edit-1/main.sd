@@ -1,0 +1,13 @@
+store k = 0
+
+scene start
+  Intro.
+  while k < 1 do
+    W1.
+    W2.
+    W3.
+    W4.
+    & k = k + 1
+  end
+  Outro.
+end

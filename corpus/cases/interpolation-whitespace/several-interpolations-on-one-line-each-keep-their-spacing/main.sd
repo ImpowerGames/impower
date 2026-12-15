@@ -1,0 +1,6 @@
+const LIMIT = 5
+
+scene start
+  ALICE:
+    a {LIMIT} b {LIMIT} c
+end

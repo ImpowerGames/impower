@@ -1,0 +1,18 @@
+scene start
+  -> main
+end
+scene main
+  -> tunnel1 ->
+  The End.
+  done
+
+end
+scene tunnel1
+  Hello...
+  -> tunnel2 ->->
+
+end
+scene tunnel2
+  ...world.
+  ->->
+end

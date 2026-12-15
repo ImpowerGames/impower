@@ -1,0 +1,4 @@
+{"op":"createVm","ok":true,"diagnostics":[]}
+{"op":"standing","status":"ready","untouched":true,"at":"main.sd:12:1","previous":null,"restsAfter":null,"callDepth":1}
+{"op":"run","stop":{"kind":"beat","beat":{"text":"First 1.\n","styledText":"First 1.\n","tags":[],"display":[{"target":"action","text":"First 1."}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:14:1","previous":"main.sd:13:1","restsAfter":"main.sd:13:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}
+{"op":"toSave","ok":true}

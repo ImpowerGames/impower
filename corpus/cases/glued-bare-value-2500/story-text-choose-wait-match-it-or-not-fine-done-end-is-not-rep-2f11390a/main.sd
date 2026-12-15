@@ -1,0 +1,10 @@
+store n = 2
+store mood = "happy"
+store player = { mood = "happy" }
+
+scene start
+  choose
+    + Wait ... match it | or not ... fine
+      Done.
+  end
+end

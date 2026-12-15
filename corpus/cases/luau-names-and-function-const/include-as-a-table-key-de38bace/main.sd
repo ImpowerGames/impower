@@ -1,0 +1,8 @@
+function f()
+  local t = {include = 4}
+  t.include = t.include + 1
+  return t.include
+end
+scene start
+  Go {f()}.
+end

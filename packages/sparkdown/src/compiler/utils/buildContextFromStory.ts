@@ -1,0 +1,152 @@
+import type { Define, Value, ValueMap } from "../../vm";
+import { MORPH_OWN_FIELDS } from "../morph/morphSchema";
+import type { SparkProgram } from "../types/SparkProgram";
+import { applyBuiltinDefaults, inheritDefaults } from "./applyBuiltinDefaults";
+
+const OWN_FIELDS: Partial<Record<string, ReadonlySet<string>>> = { morph: MORPH_OWN_FIELDS };
+
+const META_PROP_KEYS = new Set<string>([
+  "__storeProps",
+  "__readProps",
+  "__writeProps",
+  "__define",
+  "__defineParent",
+  "__index",
+]);
+
+function setField(target: object, key: string, value: unknown): void {
+  Object.defineProperty(target, key, {
+    value,
+    writable: true,
+    enumerable: true,
+    configurable: true,
+  });
+}
+
+function isPlainMap(value: unknown): value is Record<string, unknown> {
+  return value != null && typeof value === "object" && !Array.isArray(value);
+}
+
+function deepMerge(base: unknown, override: unknown): unknown {
+  if (!isPlainMap(base) || !isPlainMap(override)) {
+    return override;
+  }
+  const result: Record<string, unknown> = { ...base };
+  for (const [k, v] of Object.entries(override)) {
+    const bv = Object.hasOwn(base, k) ? base[k] : undefined;
+    setField(result, k, isPlainMap(bv) && isPlainMap(v) ? deepMerge(bv, v) : v);
+  }
+  return result;
+}
+
+function convertValue(value: Value): unknown {
+  if (Array.isArray(value)) {
+    return value.map(convertValue);
+  }
+  if (isPlainMap(value)) {
+    return convertTable(value as ValueMap);
+  }
+  return value;
+}
+
+function convertTable(map: ValueMap): unknown {
+  const keys = Object.keys(map).filter((k) => !META_PROP_KEYS.has(k));
+  if (keys.length > 0 && keys.every((k, i) => k === String(i + 1))) {
+    return keys.map((k) => convertValue(map[k]!));
+  }
+  const obj: Record<string, unknown> = {};
+  for (const k of keys) {
+    setField(obj, k, convertValue(map[k]!));
+  }
+  return obj;
+}
+
+function levelProps(level: ValueMap): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [k, value] of Object.entries(level)) {
+    if (META_PROP_KEYS.has(k) || k.startsWith("$")) continue;
+    setField(out, k, convertValue(value));
+  }
+  return out;
+}
+
+export function convertDefine(
+  define: Define,
+  ownFields?: ReadonlySet<string>,
+): Record<string, unknown> {
+  let merged: Record<string, unknown> = {};
+  for (let i = define.levels.length - 1; i >= 0; i -= 1) {
+    const props = levelProps(define.levels[i]!);
+    if (i > 0) {
+      for (const field of ownFields ?? []) delete props[field];
+    }
+    merged = deepMerge(merged, props) as Record<string, unknown>;
+  }
+  merged["$type"] = define.type ?? "";
+  merged["$name"] = define.name;
+  return merged;
+}
+
+export function readRuntimeDefine(
+  defines: readonly Define[],
+  name: string,
+  type: string,
+  defaults: unknown,
+): Record<string, unknown> | undefined {
+  const named = defines.filter((d) => d.name === name && d.type === type);
+  const define = named.find((d) => d.within.includes(type)) ?? named.at(-1);
+  return define ? inheritDefaults(convertDefine(define), defaults) : undefined;
+}
+
+export function readProgramDefine(
+  defines: readonly Define[],
+  program: SparkProgram,
+  binding: string,
+  defaults: unknown,
+): Record<string, unknown> | undefined {
+  const parent = program.defineBindings?.get(binding)?.parent;
+  if (parent === undefined) return undefined;
+  const qualified = `$${parent}_`;
+  const name = binding.startsWith(qualified) ? binding.slice(qualified.length) : binding;
+  return readRuntimeDefine(defines, name, parent, defaults);
+}
+
+function listAnimationKeyframes(
+  context: Record<string, Record<string, unknown>>,
+): void {
+  for (const struct of Object.values(context["animation"] ?? {})) {
+    if (!struct || typeof struct !== "object") continue;
+    const animation = struct as Record<string, unknown>;
+    const keyframes = animation["keyframes"];
+    if (Array.isArray(keyframes)) continue;
+    animation["keyframes"] =
+      keyframes && typeof keyframes === "object" ? [keyframes] : [];
+  }
+}
+
+export function buildDefinesContext(
+  defines: readonly Define[],
+  onlyType?: string,
+): Record<string, Record<string, unknown>> {
+  const context: Record<string, Record<string, unknown>> = {};
+  for (const define of defines) {
+    if (!define.type && (!onlyType || define.name === onlyType)) {
+      const defaults = convertDefine(define);
+      if (Object.keys(defaults).some((k) => !k.startsWith("$"))) {
+        defaults["$type"] = define.name;
+        defaults["$name"] = "$default";
+        (context[define.name] ??= {})["$default"] ??= defaults;
+      }
+    }
+    if (!define.type) continue;
+    for (const lister of define.within) {
+      if (onlyType && lister !== onlyType) continue;
+      const structs = (context[lister] ??= {});
+      if (Object.hasOwn(structs, define.name)) continue;
+      setField(structs, define.name, convertDefine(define, OWN_FIELDS[lister]));
+    }
+  }
+  applyBuiltinDefaults(context);
+  listAnimationKeyframes(context);
+  return context;
+}

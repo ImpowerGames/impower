@@ -1,0 +1,11 @@
+store api = {}
+store g = 0
+
+scene start
+  & g = maker()
+  Before.
+  choose
+    * Go
+      Result {g()}.
+  end
+end

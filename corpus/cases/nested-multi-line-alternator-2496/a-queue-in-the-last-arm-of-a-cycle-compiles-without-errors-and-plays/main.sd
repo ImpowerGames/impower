@@ -1,0 +1,10 @@
+scene start
+  cycle
+  | Out.
+  | queue
+    | In A.
+    | In B.
+    end
+  end
+  After.
+end

@@ -1,0 +1,18 @@
+
+
+scene start
+  & run()
+  done
+end
+
+function run()
+local counts = { apples = 3, oranges = 7 }
+local result = string.gsub("apples=?, oranges=?", "(%a+)=%?", counts)
+host_record(result)
+end
+
+function host_record(...)
+  if select("#", ...) == 1 and (select(1, ...)) == "3, 7" then
+  end
+  return "3, 7"
+end

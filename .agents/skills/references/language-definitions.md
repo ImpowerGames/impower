@@ -5,24 +5,52 @@ repo root. Editing them directly _works_ — tests pass, the change ships — an
 then the next `definitions` build silently regenerates them and your change
 vanishes:
 
-| Generated (do NOT edit)                                        | Source of truth                                     |
-| -------------------------------------------------------------- | --------------------------------------------------- |
-| `packages/sparkdown/language/sparkdown.language-grammar.json`  | `definitions/yaml/sparkdown.language-grammar.yaml`  |
-| `packages/sparkdown/language/sparkdown.language-config.json`   | `definitions/yaml/sparkdown.language-config.yaml`   |
-| `packages/sparkdown/language/sparkdown.language-snippets.json` | `definitions/yaml/sparkdown.language-snippets.yaml` |
-| `vscode-sparkdown/language/sparkdown.language-grammar.json`    | `definitions/yaml/sparkdown.language-grammar.yaml`  |
-| `vscode-sparkdown/language/sparkdown.language-config.json`     | `definitions/yaml/sparkdown.language-config.yaml`   |
-| `vscode-sparkdown/language/sparkdown.language-snippets.json`   | `definitions/yaml/sparkdown.language-snippets.yaml` |
+| Generated (do NOT edit)                                             | Source of truth                                          |
+| ------------------------------------------------------------------- | -------------------------------------------------------- |
+| `packages/sparkdown/language/sparkdown.language-grammar.json`       | `definitions/yaml/sparkdown.language-grammar.yaml` and `definitions/yaml/sparkdown-luau.language-grammar.yaml` |
+| `packages/sparkdown/language/sparkdown-luau.language-grammar.json`  | `definitions/yaml/sparkdown.language-grammar.yaml`       |
+| `packages/sparkdown/language/sparkdown.language-config.json`        | `definitions/yaml/sparkdown.language-config.yaml` and `definitions/yaml/sparkdown.language-config-variables.yaml` |
+| `packages/sparkdown/language/sparkdown-luau.language-config.json`   | `definitions/yaml/sparkdown-luau.language-config.yaml` and `definitions/yaml/sparkdown.language-config-variables.yaml` |
+| `packages/sparkdown/language/sparkdown.language-snippets.json`      | `definitions/yaml/sparkdown.language-snippets.yaml`      |
+| `packages/sparkdown/language/sparkdown-luau.language-snippets.json` | `definitions/yaml/sparkdown-luau.language-snippets.yaml` |
+| `vscode-sparkdown/language/sparkdown.language-grammar.json`         | `definitions/yaml/sparkdown.language-grammar.yaml` and `definitions/yaml/sparkdown-luau.language-grammar.yaml` |
+| `vscode-sparkdown/language/sparkdown-luau.language-grammar.json`    | `definitions/yaml/sparkdown.language-grammar.yaml`       |
+| `vscode-sparkdown/language/sparkdown.language-config.json`          | `definitions/yaml/sparkdown.language-config.yaml` and `definitions/yaml/sparkdown.language-config-variables.yaml` |
+| `vscode-sparkdown/language/sparkdown-luau.language-config.json`     | `definitions/yaml/sparkdown-luau.language-config.yaml` and `definitions/yaml/sparkdown.language-config-variables.yaml` |
+| `vscode-sparkdown/language/sparkdown.language-snippets.json`        | `definitions/yaml/sparkdown.language-snippets.yaml`      |
+| `vscode-sparkdown/language/sparkdown-luau.language-snippets.json`   | `definitions/yaml/sparkdown-luau.language-snippets.yaml` |
+| `packages/sparkdown/language/sparkdown.stdlib.json`                 | `definitions/yaml/sparkdown.stdlib.yaml`                 |
+| `vscode-sparkdown/language/sparkdown.stdlib.json`                   | `definitions/yaml/sparkdown.stdlib.yaml`                 |
 
 (Each YAML source propagates to both `packages/sparkdown/language/` and
-`vscode-sparkdown/language/`; `definitions/yaml/sparkdown.language-completions.yaml`
-exists but is not currently propagated.)
+`vscode-sparkdown/language/`.)
+
+`sparkdown.stdlib.yaml` declares the standard library: each function's name, argument count (`variadic` for a variable count, with `minArgs`), purity mark, deprecation message, `validatesArgs` mark and `params`, the type Luau names when each required argument is missing (`any` for an argument Luau reports without naming the function or a type), plus the constant names, the table method names and the ink aliases. The compiler reads these through `packages/sparkdown/src/runtime/StdLibSignatures.ts`. `StdLib.ts` holds only the function implementations and the constant values, and `test/runtime/StdLibDefinition.test.ts` fails when a function, constant or method is on one side only. Adding a function means adding its YAML entry, regenerating, and adding its implementation to `STDLIB_IMPLEMENTATIONS`.
+
+The grammar has two sources that the build merges into the one
+`sparkdown.language-grammar.json`: every `Luau*` rule and every `LUAU_*` (or
+`_LUAU_*`) variable lives in `sparkdown-luau.language-grammar.yaml`, and every
+other rule and variable, the top-level keys and the root `patterns:` live in
+`sparkdown.language-grammar.yaml`. Rules and variables share one namespace
+across the two files, a name defined in both fails the build, and the grammar
+lint fails a name whose prefix and file disagree.
+`sparkdown-luau.language-grammar.json` is the `.luau` file grammar, written
+from the story file's `luauFile:` key; it holds no rules of its own.
 
 The sources are easy to miss: they live under `definitions/yaml/` at the repo
 root, NOT under `packages/`, and a grep for a rule's expanded regex won't find
 them — the YAML uses `{{VARIABLE}}` templating (e.g. `{{WS}}` expands to
-`(?:[^\S\n\r])`; the `variables:` block near the top of the grammar YAML defines
+`(?:[^\S\n\r])`; the `variables:` blocks of the two grammar YAML files define
 them). Rule NAMES do match, so grep for the rule name instead.
+
+A repository rule, or a rule in a `patterns` list, that has a `name`, `tag` or
+`captures` but no `match`, `begin`, `include` or `patterns` is a shorthand of
+the generator, which writes it out with `match: "(.+)"` (`applyDefaultMatch` in
+`definitions/src/language.ts`). An entry under `captures` is not a rule and is
+left as it is.
+Both engines read an unexpanded rule like that as matching nothing, so a grammar
+handed to the tree or to vscode-textmate without going through the generator
+must spell out the match itself.
 
 To change a grammar/config/snippets rule:
 

@@ -1,0 +1,8 @@
+scene start
+  local a = 1
+  local function bump()
+    a = a + 1
+    return a
+  end
+  Got {bump()} {bump()} {a}.
+end

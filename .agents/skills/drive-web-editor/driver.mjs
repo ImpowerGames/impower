@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import net from "node:net";
@@ -10,6 +10,10 @@ import { spawnDetached } from "../../../scripts/detached-launch.mjs";
 import { linuxProcesses, treeSurvivors, windowsProcessTable } from "../../../scripts/process-table.mjs";
 export { linuxProcesses, treeSurvivors, windowsProcessTable } from "../../../scripts/process-table.mjs";
 import { gitTopLevel, parseRedGreenArgs, runRedGreen, sameDir } from "./redgreen.mjs";
+import { contextOptions, displayReport, hasDisplayFlags, screenshotPath, seedThemePreference, takeDisplayFlags, themeMismatch, themeSeed } from "./viewport.mjs";
+import { LONG_PRESS_MS, ORIENTATIONS, SWIPE_MS, adbMissingMessage, findAdb, openAndroidDevice, pageVerdict, parseGesture, parsePoint, takeDeviceFlags } from "./android.mjs";
+import { NAMED_STEPS, SURFACE_SELECTORS, notBuiltYet, parseNamedStep, shotGate } from "./steps.mjs";
+import { isRefusedProjectDirectory } from "./project-paths.mjs";
 import { PROFILE_CLAIM_FILE, PROFILE_CLAIM_MS, PROFILE_LOCK_STALE_MS, SESSION_VARIABLES, checkoutStateFiles, driverSession, recordCheckoutOwner, sessionDir } from "./session-dir.mjs";
 
 const SKILL_DIR = path.dirname(fileURLToPath(import.meta.url));
@@ -43,6 +47,18 @@ function takeProfileFlag(argv) {
   return path.resolve(dir);
 }
 const PROFILE_DIR = takeProfileFlag(process.argv) ?? (process.env.IMPOWER_DRIVER_PROFILE ? path.resolve(process.env.IMPOWER_DRIVER_PROFILE) : path.join(SESSION_DIR, "profile"));
+
+function takeFlagsOrExit(take, argv) {
+  try {
+    return take(argv);
+  } catch (err) {
+    console.error("ERROR: " + err.message);
+    process.exit(1);
+  }
+}
+const DISPLAY = takeFlagsOrExit(takeDisplayFlags, process.argv);
+const DEVICE = takeFlagsOrExit(takeDeviceFlags, process.argv);
+const DISPLAY_COMMANDS = ["verify", "ui", "screenshot"];
 
 export const CACHE_STORAGE_SUFFIX = 139;
 export const WINDOWS_PATH_LIMIT = 259;
@@ -622,7 +638,7 @@ async function installHealth(root = REPO_ROOT, run = cmdOk) {
   if (!fs.existsSync(path.join(root, "node_modules"))) {
     return {
       ok: true,
-      detail: "not installed — fine for a change with nothing to boot; otherwise `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm install` at this worktree's root (a bare npm install fails on a Chromium download this network blocks)",
+      detail: "not installed — fine for a change with nothing to boot; otherwise `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci` at this worktree's root (installing without the skip variable fails on a Chromium download this network blocks)",
     };
   }
   const broken = [];
@@ -632,7 +648,7 @@ async function installHealth(root = REPO_ROOT, run = cmdOk) {
   if (broken.length === 0) return { ok: true, detail: "esbuild and vitest both run" };
   return {
     ok: false,
-    detail: `${broken.join(" and ")} cannot run, so node_modules is corrupt — a full disk truncates binaries and empties package directories without npm saying so. Repair it in one pass rather than piecemeal: \`npm cache clean --force\`, delete every node_modules (the root's and every workspace's), then \`PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm install\` once`,
+    detail: `${broken.join(" and ")} cannot run, so node_modules is corrupt — a full disk truncates binaries and empties package directories without npm saying so. Repair it in one pass rather than piecemeal: \`npm cache clean --force\`, delete every node_modules (the root's and every workspace's), then \`PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci\` once`,
   };
 }
 
@@ -680,12 +696,15 @@ async function importPlaywright() {
       `playwright could not be resolved from ${SKILL_DIR}: ` +
         "run the driver at its committed path inside the repo tree (Node resolves playwright from the script's own " +
         "directory, so a copy in a temp directory always fails here), and install the worktree's dependencies with " +
-        `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm install at its root. (${String(err.message || err).split("\n")[0]})`,
+        `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci at its root. (${String(err.message || err).split("\n")[0]})`,
     );
   }
 }
 
-export async function launchEditorBrowser({ headless, dir = PROFILE_DIR, platform = process.platform, playwright = importPlaywright }) {
+const themeLine = (display) =>
+  display.theme ? `theme: ${display.theme}, set as the theme preference before the page loads` : "theme: Automatic, the theme preference is cleared before the page loads";
+
+export async function launchEditorBrowser({ headless, dir = PROFILE_DIR, platform = process.platform, playwright = importPlaywright, display = DISPLAY, extra = {} }) {
   const tooDeep = profilePathProblem(dir, platform);
   if (tooDeep) throw new Error(tooDeep);
   if (dir === path.join(SESSION_DIR, "profile")) recordCheckoutOwner(REPO_ROOT);
@@ -693,12 +712,22 @@ export async function launchEditorBrowser({ headless, dir = PROFILE_DIR, platfor
   const { chromium } = await playwright();
   const executablePath = resolveChromiumExecutablePath(chromium, { headless });
   log(`browser: ${chromiumChoiceLine()}`);
-  return chromium.launchPersistentContext(dir, {
+  log(themeLine(display));
+  const ctx = await chromium.launchPersistentContext(dir, {
     headless,
-    viewport: { width: 1600, height: 1000 },
+    ...contextOptions(display),
+    ...extra,
     args: ["--autoplay-policy=no-user-gesture-required"],
     ...(executablePath ? { executablePath } : {}),
   });
+  await ctx.addInitScript(seedThemePreference, themeSeed(display));
+  return ctx;
+}
+
+async function renderedThemeProblem(page, result) {
+  if (!DISPLAY.theme) return null;
+  result.display.renderedTheme = await page.evaluate(() => document.documentElement.dataset.theme ?? null);
+  return themeMismatch(DISPLAY, result.display.renderedTheme);
 }
 
 const EDITOR_NAVIGATION = { waitUntil: "domcontentloaded", timeout: 120_000 };
@@ -719,7 +748,23 @@ export async function grantDurableStorage(ctx, page) {
   await cdp.send("Browser.grantPermissions", { permissions: ["durableStorage"] });
 }
 
-async function withEditor(fn, { headless = true, launch = launchEditorBrowser, state = readState, probe = state === readState ? isUp : async () => true } = {}) {
+export async function launchDeviceEditor({ record, display = DISPLAY, device = DEVICE, open = openAndroidDevice, playwright = importPlaywright }) {
+  log(themeLine(display));
+  const session = await open({
+    record,
+    viewport: display.viewport,
+    colorScheme: display.colorScheme,
+    waitSeconds: device.waitSeconds,
+    playwright,
+    log,
+    lockOptions: { session: SESSION, worktree: REPO_ROOT, command: process.argv.slice(2).join(" ") },
+  });
+  log(`device: ${session.device.model} ${session.device.serial}, Chrome ${session.device.chrome}`);
+  await session.ctx.addInitScript(seedThemePreference, themeSeed(display));
+  return session;
+}
+
+async function withEditor(fn, { headless = true, launch = launchEditorBrowser, device = DEVICE, launchDevice = launchDeviceEditor, state = readState, probe = state === readState ? isUp : async () => true } = {}) {
   const record = state();
   if (!record?.url)
     die(
@@ -735,18 +780,25 @@ async function withEditor(fn, { headless = true, launch = launchEditorBrowser, s
         "Run `up` to start them again (`up --keep` launches servers that keep running); `status` shows the record, and `down` removes one whose launcher has exited.",
     );
   const mode = record.mode ?? "same-origin";
-  const ctx = await launch({ headless });
-  const page = ctx.pages()[0] ?? (await ctx.newPage());
+  const session = device ? await launchDevice({ record }) : { ctx: await launch({ headless }), device: null, close: null };
+  const { ctx } = session;
   const consoleLines = [];
   const cleanups = [];
-  page.on("console", (m) => consoleLines.push(consoleLine(m)));
-  page.on("pageerror", (e) => consoleLines.push(`[pageerror] ${e.message}`));
   try {
-    await grantDurableStorage(ctx, page);
-    return await fn({ page, ctx, url, consoleLines, mode, cleanups });
+    const page = session.page ?? ctx.pages()[0] ?? (await ctx.newPage());
+    page.on("console", (m) => consoleLines.push(consoleLine(m)));
+    page.on("pageerror", (e) => consoleLines.push(`[pageerror] ${e.message}`));
+    await grantDurableStorage(ctx, page).catch((error) => {
+      if (!session.device) throw error;
+      log(`device: durable storage was not granted (${String(error.message || error).split("\n")[0]}); OPFS may be evicted under storage pressure`);
+    });
+    return await fn({ page, ctx, url, consoleLines, mode, cleanups, device: session.device });
   } finally {
     for (const cleanup of cleanups.reverse()) await cleanup().catch(() => {});
-    await ctx.close();
+    if (session.close) {
+      const problems = await session.close();
+      for (const problem of problems) log(`device: cleanup failed to ${problem}`);
+    } else await ctx.close();
   }
 }
 
@@ -766,8 +818,6 @@ async function writeMainSd(page, source) {
 const SEED_BATCH_BYTES = 8 * 1024 * 1024;
 
 const SEED_LIMITS = { files: 20_000, dirs: 20_000, bytes: 1024 * 1024 * 1024, fileBytes: 256 * 1024 * 1024 };
-
-const REFUSED_DIRS = ["node_modules", "dist"];
 
 const SEED_MARKER = ".seeding";
 
@@ -816,7 +866,7 @@ function walkProjectDir(dir, limits = SEED_LIMITS) {
           continue;
         }
         if (stat.isDirectory()) {
-          if (REFUSED_DIRS.includes(entry.name)) throw refusedDirError(nextRel);
+          if (isRefusedProjectDirectory(entry.name)) throw refusedDirError(nextRel);
           if (leadsBack(realpath(nextAbs))) {
             failed.push({ path: nextRel, reason: "links back to a directory the walk is inside, or to one above it" });
             continue;
@@ -843,53 +893,63 @@ function walkProjectDir(dir, limits = SEED_LIMITS) {
 
 function zipEntryPath(name) {
   const normalized = name.replace(/\\/g, "/");
-  if (normalized.endsWith("/")) return { path: null };
+  const directory = normalized.endsWith("/");
   if (normalized.startsWith("/") || /^[A-Za-z]:/.test(normalized)) {
     throw new Error(`zip entry "${name}" is not a relative path`);
   }
   const segments = normalized.split("/").filter((s) => s !== "" && s !== ".");
   if (segments.length === 0) return { path: null };
   if (segments.some((s) => s === "..")) throw new Error(`zip entry "${name}" climbs out of the project`);
-  if (segments.some((s) => s.startsWith("."))) return { path: null, skipped: true };
-  const refused = segments.slice(0, -1).find((s) => REFUSED_DIRS.includes(s));
-  if (refused) throw refusedDirError(segments.slice(0, segments.indexOf(refused) + 1).join("/"));
-  return { path: segments.join("/") };
-}
-
-export function zipProjectEntries(archive) {
-  let entries = [];
-  const paths = new Set();
-  let skipped = 0;
-  let unwrapped;
-  let kept;
-  for (const [name, bytes] of Object.entries(archive)) {
-    const read = zipEntryPath(name);
-    if (read.skipped) skipped += 1;
-    if (read.path == null) continue;
-    if (paths.has(read.path)) throw new Error(`the zip holds duplicate normalized path "${read.path}"`);
-    paths.add(read.path);
-    entries.push({ path: read.path, bytes });
-  }
-  const dirs = new Set();
-  for (const e of entries) {
-    const s = e.path.split("/");
-    for (let i = 1; i < s.length; i++) dirs.add(s.slice(0, i).join("/"));
-  }
-  const clash = entries.find((e) => dirs.has(e.path));
-  if (clash) throw new Error(`the zip holds both a file and a directory named "${clash.path}"`);
-  if (entries.length > 0) {
-    const first = entries[0].path.split("/")[0];
-    if (entries.every((e) => e.path.startsWith(`${first}/`))) {
-      if (entries.some((e) => e.path === `${first}/main.sd`)) {
-        unwrapped = first;
-        entries = entries.map((e) => ({ path: e.path.slice(first.length + 1), bytes: e.bytes }));
-      } else {
-        kept = first;
-      }
+  if (segments[0] === "__MACOSX" && (directory || segments.length > 1)) return { path: null, skipped: !directory };
+  for (const [index, segment] of segments.entries()) {
+    if (segment.startsWith(".")) return { path: null, skipped: !directory, parent: segments.slice(0, index).join("/") };
+    if ((directory || index < segments.length - 1) && isRefusedProjectDirectory(segment)) {
+      throw refusedDirError(segments.slice(0, index + 1).join("/"));
     }
   }
-  entries.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
-  return { files: entries, skipped, failed: [], ...(unwrapped ? { unwrapped } : {}), ...(kept ? { kept } : {}) };
+  return { path: segments.join("/"), directory };
+}
+
+function zipProjectInventory(directoryLimit = SEED_LIMITS.dirs) {
+  const names = new Map();
+  const dirs = new Set([""]);
+  let skipped = 0;
+  const overLimit = () => new Error(`the project has more than ${directoryLimit} directories, the bound on a seed`);
+  return {
+    admit(name) {
+      const read = zipEntryPath(name);
+      if (read.skipped) skipped += 1;
+      let parent = read.parent ?? "";
+      if (read.path != null) {
+        parent = read.directory ? read.path : read.path.substring(0, read.path.lastIndexOf("/"));
+      }
+      while (!dirs.has(parent)) {
+        dirs.add(parent);
+        if (dirs.size > directoryLimit + 1) throw overLimit();
+        parent = parent.substring(0, parent.lastIndexOf("/"));
+      }
+      if (read.path == null || read.directory) return null;
+      if (names.has(read.path)) throw new Error(`the zip holds duplicate normalized path "${read.path}"`);
+      names.set(read.path, name);
+      return read.path;
+    },
+    read(archive) {
+      const paths = [...names.keys()];
+      const clash = paths.find((entryPath) => dirs.has(entryPath));
+      if (clash) throw new Error(`the zip holds both a file and a directory named "${clash}"`);
+      const first = paths[0]?.split("/")[0];
+      const wrapper = first &&
+        paths.every((entryPath) => entryPath.startsWith(`${first}/`)) &&
+        [...dirs].every((dir) => dir === "" || dir === first || dir.startsWith(`${first}/`)) ? first : undefined;
+      const unwrapped = wrapper && names.has(`${wrapper}/main.sd`) ? wrapper : undefined;
+      const kept = unwrapped ? undefined : wrapper;
+      if (dirs.size - Number(Boolean(unwrapped)) > directoryLimit) throw overLimit();
+      const prefixLength = unwrapped ? unwrapped.length + 1 : 0;
+      paths.sort();
+      const files = paths.map((entryPath) => ({ path: entryPath.slice(prefixLength), bytes: archive[names.get(entryPath)] }));
+      return { files, skipped, failed: [], ...(unwrapped ? { unwrapped } : {}), ...(kept ? { kept } : {}) };
+    },
+  };
 }
 
 async function collectProject(source, limits = SEED_LIMITS) {
@@ -907,22 +967,21 @@ async function collectProject(source, limits = SEED_LIMITS) {
   }
   let bytes = 0;
   let count = 0;
-  let skipped = 0;
+  const inventory = zipProjectInventory(limits.dirs);
   const refused = (err) => Object.assign(err, { seedRefused: true });
   const filter = (entry) => {
-    let read;
+    let entryPath;
     try {
-      read = zipEntryPath(entry.name);
+      entryPath = inventory.admit(entry.name);
     } catch (err) {
       throw refused(err);
     }
-    if (read.skipped) skipped += 1;
-    if (read.path == null) return false;
-    if (entry.originalSize > limits.fileBytes) throw refused(new Error(`${read.path} is ${entry.originalSize} bytes, over the ${limits.fileBytes}-byte bound on one file`));
+    if (entryPath == null) return false;
+    if (entry.originalSize > limits.fileBytes) throw refused(new Error(`${entryPath} is ${entry.originalSize} bytes, over the ${limits.fileBytes}-byte bound on one file`));
     bytes += entry.originalSize;
-    if (bytes > limits.bytes) throw refused(new Error(`the project is over the ${limits.bytes}-byte bound on a seed (reached at ${read.path})`));
+    if (bytes > limits.bytes) throw refused(new Error(`the project is over the ${limits.bytes}-byte bound on a seed (reached at ${entryPath})`));
     count += 1;
-    if (count > limits.files) throw refused(new Error(`the project has more than ${limits.files} files, the bound on a seed (reached at ${read.path})`));
+    if (count > limits.files) throw refused(new Error(`the project has more than ${limits.files} files, the bound on a seed (reached at ${entryPath})`));
     return true;
   };
   let archive;
@@ -932,8 +991,7 @@ async function collectProject(source, limits = SEED_LIMITS) {
     if (err?.seedRefused) throw err;
     throw new Error(`--project ${source} could not be unpacked as a zip (${String(err?.message ?? err).split("\n")[0]})`);
   }
-  const entries = zipProjectEntries(archive);
-  return { kind: "zip", ...entries, skipped: skipped + entries.skipped };
+  return { kind: "zip", ...inventory.read(archive) };
 }
 
 export function planBatches(files, maxBytes = SEED_BATCH_BYTES) {
@@ -1627,9 +1685,9 @@ function programWarning(program, budget = PROGRAM_BUDGET_MS) {
   return `the player had not loaded a program within ${seconds(budget)} according to preview/gameState, and settled diagnostics report no errors in the open document: either the harness was not ready (the first compile was still running or never reached the player), or a file that is not open does not compile (an included script, on a --project run; this diagnostic read covers the open document alone). A scrub has no program to land on and the preview is not evidence; re-run, or open the included scripts in the editor to see their errors.`;
 }
 
-function scriptsViewWarning({ projectPath, sdPath }) {
+function otherScriptWarning({ projectPath, sdPath, uri }) {
   const which = projectPath ? "the seeded project's main.sd" : sdPath ? "the main.sd --sd wrote" : "the project's main.sd";
-  return `the logic pane is showing its fullscreen scripts view (another file is open), so the file on screen is not ${which}, and the scrub reads the file on screen. Close that file in the editor before trusting this run.`;
+  return `another script (${uri}) is open in the script editor and switching back to main.sd did not take, so the file on screen is not ${which}, and the scrub reads the file on screen. Run \`ui --screen main\` before trusting this run.`;
 }
 
 async function waitForPreviewSettle(page, { timeout = 30_000, quiet = 2500 } = {}) {
@@ -1668,8 +1726,8 @@ async function verify(args, deps = liveDeps) {
   if (projectPath && !fs.existsSync(path.resolve(projectPath))) deps.die(`--project ${projectPath} does not exist`);
 
   return deps.withEditor(
-    async ({ page, ctx, url, consoleLines, mode, cleanups = [] }) => {
-      const result = { url };
+    async ({ page, ctx, url, consoleLines, mode, cleanups = [], device = null }) => {
+      const result = { url, ...(hasDisplayFlags(DISPLAY) ? { display: displayReport(DISPLAY) } : {}) };
       let monitoredWorker;
       if (mode === "cross-origin") {
         result.gameMounted = null;
@@ -1689,6 +1747,22 @@ async function verify(args, deps = liveDeps) {
         process.exitCode = 1;
         return result;
       }
+      const themeProblem = await renderedThemeProblem(page, result);
+      if (themeProblem) {
+        result.error = themeProblem;
+        deps.log(JSON.stringify(result, null, 2));
+        process.exitCode = 1;
+        return result;
+      }
+      if (device) {
+        result.device = await deviceReport(page, device);
+        if (result.device.reason) {
+          result.error = result.device.reason;
+          deps.log(JSON.stringify(result, null, 2));
+          process.exitCode = 1;
+          return result;
+        }
+      }
       if (args.includes("--fresh-sw")) {
         const worker = await deps.reportFreshWorker(page, ctx, reloadEditorPage);
         monitoredWorker = worker;
@@ -1704,6 +1778,14 @@ async function verify(args, deps = liveDeps) {
           return result;
         }
       }
+      const reclaimed = await (deps.reclaimPreview ?? reclaimDriverPreview)(page);
+      if (reclaimed) result.previewReclaimed = reclaimed;
+      if (reclaimed?.reason) {
+        result.error = reclaimed.reason;
+        deps.log(JSON.stringify(result, null, 2));
+        process.exitCode = 1;
+        return result;
+      }
       const shell = await deps.ensureScriptEditor(page);
       if (shell.switched) result.switchedToLogic = true;
       if (!shell.present) {
@@ -1715,10 +1797,9 @@ async function verify(args, deps = liveDeps) {
         return result;
       }
       result.editorSettled = shell.settled;
-      result.editorView = await page.evaluate(() =>
-        document.querySelector('[role="tab"][id$="-trigger-main"]') ? "main" : "scripts-view",
-      );
-      if (result.editorView === "scripts-view") result.editorWarning = scriptsViewWarning({ projectPath, sdPath });
+      const shown = await readEditorView(page);
+      result.editorView = shown.view;
+      if (shown.view === "scripts-view") result.editorWarning = otherScriptWarning({ projectPath, sdPath, uri: shown.uri });
       const gameObservable = await page
         .waitForFunction(() => window.__preview != null, null, { timeout: 5_000 })
         .then(() => true, () => false);
@@ -1770,10 +1851,9 @@ async function verify(args, deps = liveDeps) {
           return result;
         }
         result.editorSettled = again.settled;
-        result.editorView = await page.evaluate(() =>
-          document.querySelector('[role="tab"][id$="-trigger-main"]') ? "main" : "scripts-view",
-        );
-        if (result.editorView === "scripts-view") result.editorWarning = scriptsViewWarning({ projectPath, sdPath });
+        const reloaded = await readEditorView(page);
+        result.editorView = reloaded.view;
+        if (reloaded.view === "scripts-view") result.editorWarning = otherScriptWarning({ projectPath, sdPath, uri: reloaded.uri });
         else delete result.editorWarning;
       }
 
@@ -1865,7 +1945,10 @@ async function verify(args, deps = liveDeps) {
         if (!(await deps.editorPainted(page, paintBudget))) {
           result.editorPaintWarning = `the script editor had not painted its lines and gutter within ${seconds(paintBudget)} of the screenshot; the editor half of the picture may be blank`;
         }
-        await page.screenshot({ path: out, fullPage: false });
+        if (device) {
+          await device.screenshot(out);
+          result.screenshotOf = "screen";
+        } else await page.screenshot({ path: out, fullPage: false });
         result.screenshot = out;
       }
 
@@ -1889,10 +1972,10 @@ async function verify(args, deps = liveDeps) {
 
 const SURFACES = {
   find: {
-    selector: ".sparkdown-script-editor-root .cm-search",
+    selector: ':is(section[data-view="find"], form[data-find-bar])',
     open: "Control+f",
-    fields: { search: "[name=search]", replace: "[name=replace]" },
-    buttons: ["next", "prev", "select", "replace", "replaceAll", "close"],
+    fields: { search: "input[name=search]", replace: "input[name=replace]" },
+    buttons: ["next", "prev", "replace", "replaceAll", "close"],
     toggles: ["case", "re", "word"],
   },
   goto: {
@@ -1904,19 +1987,171 @@ const SURFACES = {
   },
 };
 
+const SCRIPTS_PAGE_SELECTOR = 'section[aria-label="Scripts"]';
+const MAIN_ROW_SELECTOR = 'button[aria-label="Open script Main"], button[aria-label^="Open script Main,"]';
+const ROW_MENU_SELECTOR = 'button[aria-label^="Options for "]';
+const SCRIPTS_ROOT_SELECTOR = 'section[aria-label="Scripts"] nav[aria-label="Folder path"] button[aria-label="Scripts"]';
+const MAIN_SCRIPT_URI = /^[^:/]+:\/\/[^/]*\/main\.sd$/;
+
+export function editorViewOf(uri) {
+  if (uri == null) return null;
+  return MAIN_SCRIPT_URI.test(uri) ? "main" : "scripts-view";
+}
+
+export async function readEditorView(page, timeout = 1_000) {
+  const editor = await protocolRequest(page, "editor/read", {}, timeout).catch(() => null);
+  const uri = editor?.textDocument?.uri ?? null;
+  return { view: editorViewOf(uri), uri, editor };
+}
+
+async function onScriptsPage(page) {
+  return page.evaluate(() => /^#scripts(?:[?&]|$)/i.test(location.hash));
+}
+
+async function showScriptsPage(page, { timeout = 10_000 } = {}) {
+  if (!(await onScriptsPage(page))) await page.evaluate(() => { location.hash = "#scripts"; });
+  return page.locator(SCRIPTS_PAGE_SELECTOR).first().waitFor({ state: "visible", timeout }).then(() => true, () => false);
+}
+
+async function openMainScript(page, { timeout = 10_000 } = {}) {
+  if ((await activeScreen(page)) === "logic" && !(await onScriptsPage(page)) && (await readEditorView(page)).view === "main") return { opened: false };
+  if (!(await showScriptsPage(page, { timeout }))) {
+    return { opened: false, reason: `the Scripts page (${SCRIPTS_PAGE_SELECTOR}) did not appear within ${seconds(timeout)} of going to #scripts` };
+  }
+  await page.locator(`${MAIN_ROW_SELECTOR}, ${SCRIPTS_ROOT_SELECTOR}`).first().waitFor({ state: "visible", timeout }).catch(() => {});
+  const root = page.locator(SCRIPTS_ROOT_SELECTOR).first();
+  if (await root.isVisible().catch(() => false)) await root.click();
+  const row = page.locator(MAIN_ROW_SELECTOR).first();
+  try {
+    await row.waitFor({ state: "visible", timeout });
+  } catch {
+    return { opened: false, reason: `the Scripts page showed no Main row (Open script Main) within ${seconds(timeout)}` };
+  }
+  await row.click();
+  const left = await page
+    .waitForFunction(() => !/^#scripts(?:[?&]|$)/i.test(location.hash), null, { timeout })
+    .then(() => true, () => false);
+  if (!left) return { opened: true, reason: `pressing the Main row did not leave the Scripts page within ${seconds(timeout)}` };
+  return { opened: true };
+}
+
+export async function press(page, locator, { device = null } = {}) {
+  if (device) return touchPress(page, locator);
+  if (await page.evaluate(() => navigator.maxTouchPoints > 0)) await locator.tap();
+  else await locator.click();
+}
+
+async function touchPress(page, locator) {
+  await locator.scrollIntoViewIfNeeded();
+  const box = await locator.boundingBox();
+  if (!box) throw new Error("the element to press has no box on screen");
+  const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  const cdp = await page.context().newCDPSession(page);
+  try {
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  } finally {
+    await cdp.detach().catch(() => {});
+  }
+}
+
+export async function openFileMenu(page, { timeout = 10_000, device = null } = {}) {
+  if (!(await showScriptsPage(page, { timeout }))) {
+    return { step: "file-menu", ran: false, reason: `the Scripts page did not appear within ${timeout / 1000} s of going to #scripts` };
+  }
+  const buttons = page.locator(ROW_MENU_SELECTOR);
+  try {
+    await buttons.first().waitFor({ state: "visible", timeout });
+  } catch {
+    return { step: "file-menu", ran: false, reason: `no row menu button (Options for …) on the Scripts page within ${timeout / 1000} s` };
+  }
+  const names = await buttons.evaluateAll((els) => els.map((el) => el.getAttribute("aria-label").replace(/^Options for /, "")));
+  const index = Math.max(0, names.findIndex((name) => name !== "Main"));
+  const row = names[index];
+  await press(page, buttons.nth(index), { device });
+  const menu = page.locator('[role="menu"]').first();
+  try {
+    await menu.waitFor({ state: "visible", timeout });
+  } catch {
+    return { step: "file-menu", ran: false, row, reason: `the menu for ${row} did not open within ${timeout / 1000} s of pressing Options for ${row}` };
+  }
+  await menu.evaluate((el) => Promise.all(
+    document.getAnimations()
+      .filter((a) => a.effect?.target && (a.effect.target.contains(el) || el.contains(a.effect.target)) && a.effect.getTiming().iterations !== Infinity)
+      .map((a) => a.finished.catch(() => {})),
+  )).catch(() => {});
+  return { step: "file-menu", ran: true, row };
+}
+
 const SCREENS = {
-  logic: '[role="tab"][id$="-trigger-main"], .sparkdown-script-editor-root .cm-content',
-  assets: '[role="tab"][id$="-trigger-files"]',
-  share: '[role="tab"][id$="-trigger-game"]',
+  logic: `${SCRIPTS_PAGE_SELECTOR}, .sparkdown-script-editor-root .cm-content`,
+  assets: '[data-assets-action="add"]',
+  share: "#share-page",
 };
+const ASSET_ROW_SELECTOR = '[role="listitem"] button[aria-label^="Open "]:not([aria-label="Problems and playback messages"] *)';
+const ASSET_INSPECTOR_SELECTOR = SURFACE_SELECTORS.assetInspector;
+const ASSET_FOLDER_DEPTH = 4;
+
+export async function openAssetInspector(page, { timeout = 10_000 } = {}) {
+  const fail = (reason, extra = {}) => ({ step: "asset-inspector", ran: false, ...extra, reason });
+  await page.evaluate(() => {
+    if (!/^#assets(?:[?&]|$)/i.test(location.hash)) location.hash = "#assets";
+  });
+  try {
+    await page.locator(SCREENS.assets).first().waitFor({ state: "visible", timeout });
+  } catch {
+    return fail(`the Assets page did not appear within ${timeout / 1000} s of going to #assets`);
+  }
+  const rows = page.locator(ASSET_ROW_SELECTOR);
+  for (let depth = 0; depth <= ASSET_FOLDER_DEPTH; depth += 1) {
+    try {
+      await rows.first().waitFor({ state: "visible", timeout });
+    } catch {
+      break;
+    }
+    const entries = await rows.evaluateAll((els) => els.map((el) => ({
+      label: el.getAttribute("aria-label"),
+      path: el.closest("[data-asset-path]")?.getAttribute("data-asset-path"),
+    })));
+    const file = entries.findIndex(({ label }) => !label.startsWith("Open folder "));
+    if (file < 0) {
+      if (depth === ASSET_FOLDER_DEPTH) break;
+      const { label, path: folder } = entries[0];
+      const name = label.split(",")[0].replace(/^Open folder /, "");
+      if (!folder) return fail(`the asset row for ${name} has no folder path`);
+      await rows.nth(0).click();
+      const moved = await page
+        .waitForFunction(
+          ({ selector, prefix }) => [...document.querySelectorAll(selector)].some((el) =>
+            el.closest("[data-asset-path]")?.getAttribute("data-asset-path")?.startsWith(prefix)),
+          { selector: ASSET_ROW_SELECTOR, prefix: `${folder}/` },
+          { timeout },
+        )
+        .then(() => true, () => false);
+      if (!moved) return fail(`opening ${name} did not change the list within ${timeout / 1000} s`);
+      continue;
+    }
+    const asset = entries[file].label.split(",")[0].replace(/^Open \S+ /, "");
+    await rows.nth(file).click();
+    const inspector = page.locator(ASSET_INSPECTOR_SELECTOR).first();
+    try {
+      await inspector.waitFor({ state: "visible", timeout });
+    } catch {
+      return fail(`the inspector did not open within ${timeout / 1000} s of pressing ${asset}`, { asset });
+    }
+    return { step: "asset-inspector", ran: true, asset, host: await inspector.getAttribute("data-asset-inspector") };
+  }
+  return fail(`no file row on the Assets page within ${timeout / 1000} s, in its type folder or the ${ASSET_FOLDER_DEPTH} first folders inside it`);
+}
 const tabSelector = (value) => `[role="tab"][id$="-trigger-${value}"]`;
 const SELECTED_SCREEN_TAB = Object.keys(SCREENS).map((name) => `${tabSelector(name)}[aria-selected="true"]`).join(", ");
 const LANGUAGE_TARGETS = {
   hover: ".sparkdown-script-editor-root .cm-tooltip-hover",
+  diagnostic: ".sparkdown-script-editor-root .cm-tooltip-lint:not(:empty)",
   completion: ".sparkdown-script-editor-root .cm-tooltip-autocomplete",
   info: ".sparkdown-script-editor-root .cm-completionInfo",
 };
-const SHOT_TARGETS = { find: SURFACES.find.selector, goto: SURFACES.goto.selector, editor: ".sparkdown-script-editor-root .cm-editor", hover: LANGUAGE_TARGETS.hover, completion: LANGUAGE_TARGETS.completion, page: null };
+const SHOT_TARGETS = { find: SURFACES.find.selector, goto: SURFACES.goto.selector, editor: ".sparkdown-script-editor-root .cm-editor", hover: LANGUAGE_TARGETS.hover, completion: LANGUAGE_TARGETS.completion, page: null, screen: null };
 
 export function normalizeKeyCombo(combo) {
   const raw = String(combo ?? "").trim();
@@ -1945,6 +2180,40 @@ async function pressKey(page, combo) {
   const n = normalizeKeyCombo(combo);
   await page.keyboard.press(n.combo);
   return n;
+}
+
+async function pressFocused(page, combo, { wait = waitForDomQuiet } = {}) {
+  const focused = await page.evaluate(() => {
+    let scope = document;
+    let active = scope.activeElement;
+    while (active) {
+      const nested = active.shadowRoot?.activeElement
+        ? active.shadowRoot
+        : (active.localName === "iframe" ? active.contentDocument : null);
+      if (!nested) break;
+      scope = nested;
+      active = scope.activeElement;
+    }
+    if (!active || active.localName === "iframe" || active === scope.body || active === scope.documentElement) return null;
+    const root = active.getRootNode();
+    const role = active.getAttribute("role");
+    const labelledBy = (active.getAttribute("aria-labelledby") ?? "").split(/\s+/).filter(Boolean);
+    const contentLabel = () => active.matches("button, a[href], summary")
+      || /^(button|link|menuitem|menuitemcheckbox|menuitemradio|option|tab|treeitem)$/.test(role ?? "")
+      ? active.innerText?.trim().replace(/\s+/g, " ")
+      : null;
+    const label = labelledBy.map((id) => root.getElementById(id)?.textContent.trim()).filter(Boolean).join(" ")
+      || active.getAttribute("aria-label")
+      || Array.from(active.labels ?? [], (element) => element.textContent.trim()).join(" ")
+      || contentLabel()
+      || null;
+    return { tag: active.localName, role, label };
+  });
+  const report = { pressFocused: combo, focused };
+  if (!focused) return { ...report, sent: null, reason: "no control has focus for --press-focused" };
+  const n = await pressKey(page, combo);
+  await wait(page, { quiet: 300, timeout: 4_000 });
+  return { ...report, sent: n.combo, rewritten: n.rewritten };
 }
 
 async function focusEditor(page, editor) {
@@ -1980,6 +2249,7 @@ export async function pressInEditor(page, combo, { wait = waitForDomQuiet, comma
 
 const INSERT_TEXT_LIMIT = 4096;
 const PLAY_BUDGET_MS = 30_000;
+const RUN_SETTLE_MS = 3_000;
 const running = (s) => s?.launchState === "play" || s?.launchState === "pause" || s?.launchState === "ended";
 
 async function waitGameState(request, reached, { timeout, now = Date.now, pause }) {
@@ -1992,27 +2262,490 @@ async function waitGameState(request, reached, { timeout, now = Date.now, pause 
   return state;
 }
 
-export async function playPreview(page, action, { request = (method, params) => protocolRequest(page, method, params), timeout = PLAY_BUDGET_MS, now = Date.now, pause = (ms) => page.waitForTimeout(ms) } = {}) {
-  const start = action === "start";
-  const label = start ? "Play Game" : "Stop Game";
-  const other = start ? "Stop Game" : "Play Game";
-  const reached = (s) => (start ? running(s) : s?.launchState === "preview");
-  const before = await request("preview/gameState");
-  const out = { play: action, clicked: false, reached: false, launchStateBefore: before?.launchState ?? null };
-  const button = page.locator(`[aria-label="${label}"]`).first();
-  if (!(await button.isVisible().catch(() => false))) {
-    return { ...out, launchState: out.launchStateBefore, reason: `the ${label} control is not on screen (launch state ${out.launchStateBefore}); ${start ? "the game may already be running, or the preview pane is not showing" : "the game is not running"}` };
+const RAIL_SELECTOR = 'aside[aria-label="Sidebar"]';
+const DRAWER_BUTTON_SELECTOR = 'button[aria-label="Open Menu"]';
+const APP_MENU_BUTTON_SELECTOR = 'button[aria-label="App menu"], aside[aria-label="Sidebar"] button[aria-haspopup="menu"]';
+const APP_MENU_SELECTOR = SURFACE_SELECTORS.menu;
+
+function appMenuSettled(selector) {
+  const menu = document.querySelector(selector);
+  const sheet = menu?.closest('[role="dialog"]');
+  const root = sheet?.parentElement ?? menu;
+  if (!root || getComputedStyle(root).opacity !== "1") return false;
+  if (sheet && Math.abs(sheet.getBoundingClientRect().bottom - window.innerHeight) > 1) return false;
+  return !root.getAnimations({ subtree: true }).some((animation) => animation.playState === "running" && Number.isFinite(animation.effect?.getComputedTiming().endTime));
+}
+
+function documentSettled() {
+  return !document.getAnimations().some((animation) => animation.playState === "running" && Number.isFinite(animation.effect?.getComputedTiming().endTime));
+}
+
+export async function openAppMenu(page, { timeout = 5000, device = null } = {}) {
+  const button = page.locator(APP_MENU_BUTTON_SELECTOR).first();
+  if (!(await button.count())) return { step: "app-menu", ran: false, reason: "no app menu button on the page: neither the title bar's App menu nor the rail's footer" };
+  await press(page, button, { device });
+  try {
+    await page.locator(APP_MENU_SELECTOR).first().waitFor({ state: "visible", timeout });
+    await page.waitForFunction(appMenuSettled, APP_MENU_SELECTOR, { timeout });
+  } catch {
+    return { step: "app-menu", ran: false, reason: `the app menu did not open within ${timeout / 1000} s of pressing its button` };
+  }
+  const sheet = await page.evaluate((selector) => !!document.querySelector(selector)?.closest('[role="dialog"]'), APP_MENU_SELECTOR);
+  return { step: "app-menu", ran: true, opened: sheet ? "sheet" : "popover" };
+}
+const PROJECT_NAME_SELECTOR = SURFACE_SELECTORS.projectName;
+const SCRIPT_NAME_SELECTOR = SURFACE_SELECTORS.scriptName;
+
+export async function openDrawerOrRail(page, { timeout = 5000, device = null } = {}) {
+  const rail = await page.evaluate((selector) => {
+    const el = document.querySelector(selector);
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && r.height > 0 ? { x: Math.round(r.x), width: Math.round(r.width), collapsed: el.closest("[data-sidebar]")?.getAttribute("data-sidebar") === "collapsed" } : null;
+  }, RAIL_SELECTOR);
+  if (rail) return { step: "drawer", ran: true, opened: "rail", rail };
+  const button = page.locator(DRAWER_BUTTON_SELECTOR).first();
+  if (!(await button.count())) {
+    const menu = await openAppMenu(page, { timeout, device });
+    if (menu.ran) return { step: "drawer", ran: true, opened: "app-menu", menu: menu.opened };
+    return { step: "drawer", ran: false, reason: `neither the desktop rail, the drawer's Open Menu button nor the phone's app menu is on the page (${menu.reason})` };
   }
   await button.click();
+  try {
+    await page.waitForFunction(() => {
+      const drawer = document.querySelector('[role="dialog"][aria-label="Menu"]');
+      return !!drawer && !drawer.closest('[aria-hidden="true"]');
+    }, null, { timeout });
+  } catch {
+    return { step: "drawer", ran: false, reason: `the drawer did not open within ${timeout / 1000} s of pressing Open Menu` };
+  }
+  return { step: "drawer", ran: true, opened: "drawer" };
+}
+
+async function focusNameField(page, step, selector, label, timeout) {
+  const field = page.locator(selector).first();
+  try {
+    await field.waitFor({ state: "visible", timeout });
+  } catch {
+    return { step, ran: false, reason: `no ${label} field on the page within ${timeout / 1000} s` };
+  }
+  await field.click();
+  const state = await field.evaluate((el) => ({ focused: document.activeElement === el, selected: el.selectionStart === 0 && el.selectionEnd === el.value.length, value: el.value }));
+  if (!state.focused) return { step, ran: false, value: state.value, reason: `the ${label} field did not take focus` };
+  return { step, ran: true, value: state.value, selected: state.selected };
+}
+
+export function focusProjectName(page, { timeout = 10000 } = {}) {
+  return focusNameField(page, "focus-project-name", PROJECT_NAME_SELECTOR, "project name", timeout);
+}
+
+export function focusScriptName(page, { timeout = 10000 } = {}) {
+  return focusNameField(page, "focus-script-name", SCRIPT_NAME_SELECTOR, "script name (Main's name is fixed, so open another script first)", timeout);
+}
+
+const ADD_PANEL_SELECTOR = SURFACE_SELECTORS.addPanel;
+
+export async function openAddMenu(page, { timeout = 5000 } = {}) {
+  const desktop = page.locator("[data-add-trigger]").first();
+  let opened = "popover";
+  if (await desktop.isVisible().catch(() => false)) {
+    await desktop.click();
+  } else {
+    opened = "keyboard";
+    const edit = page.locator("[data-edit-script]").first();
+    if (await edit.isVisible().catch(() => false)) await edit.click();
+    const toolbarAdd = page.locator('.cm-keyboard-toolbar button[aria-label="Add"]').first();
+    try {
+      await toolbarAdd.waitFor({ state: "visible", timeout });
+    } catch {
+      return { step: "add-menu", ran: false, reason: "no Add button on screen: neither the writer's bar nor the keyboard toolbar shows one" };
+    }
+    await toolbarAdd.click();
+  }
+  try {
+    await page.locator(ADD_PANEL_SELECTOR).first().waitFor({ state: "visible", timeout });
+  } catch {
+    return { step: "add-menu", ran: false, reason: `the Add panel did not open within ${timeout / 1000} s of pressing Add` };
+  }
+  const rows = await page.evaluate(async (selector) => {
+    const panel = document.querySelector(selector);
+    await Promise.all((panel?.getAnimations({ subtree: true }) ?? []).filter((animation) => Number.isFinite(animation.effect?.getComputedTiming().endTime)).map((animation) => animation.finished.catch(() => null)));
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    return [...(panel?.querySelectorAll("[data-add-construct]") ?? [])].map((row) => ({ construct: row.getAttribute("data-add-construct"), disabled: row.getAttribute("aria-disabled") === "true" }));
+  }, ADD_PANEL_SELECTOR);
+  return { step: "add-menu", ran: true, opened, rows };
+}
+
+const PREVIEW_SETTINGS_SELECTOR = 'button[aria-label="Preview settings"]';
+const PREVIEW_SETTINGS_MENU_SELECTOR = '[role="menu"]:has([role="menuitemcheckbox"])';
+
+export async function openPreviewSettings(page, { timeout = 5000, device = null } = {}) {
+  const button = page.locator(PREVIEW_SETTINGS_SELECTOR).first();
+  if (!(await button.isVisible().catch(() => false))) return { step: "preview-settings", ran: false, reason: "the preview's settings button is not on screen; the preview pane may be hidden" };
+  await press(page, button, { device });
+  try {
+    await page.waitForFunction(() => [...document.querySelectorAll('[role="menu"]')].some((menu) => menu.querySelector('[role="menuitemcheckbox"]') && menu.getBoundingClientRect().height > 0), null, { timeout });
+    await page.waitForFunction(appMenuSettled, PREVIEW_SETTINGS_MENU_SELECTOR, { timeout });
+  } catch {
+    return { step: "preview-settings", ran: false, reason: `the preview's settings menu did not open within ${timeout / 1000} s of pressing Preview settings` };
+  }
+  const toggles = await page.evaluate(async () => {
+    const menus = [...document.querySelectorAll('[role="menu"]')];
+    await Promise.all(menus.flatMap((menu) => menu.closest('[role="dialog"]') ?? menu).flatMap((el) => el.getAnimations({ subtree: true })).filter((animation) => Number.isFinite(animation.effect?.getComputedTiming().endTime)).map((animation) => animation.finished.catch(() => null)));
+    return [...document.querySelectorAll('[role="menu"] [role="menuitemcheckbox"]')].map((row) => ({ name: row.querySelector("strong")?.textContent ?? row.textContent, checked: row.getAttribute("aria-checked") === "true" }));
+  });
+  return { step: "preview-settings", ran: true, toggles };
+}
+
+const PROBLEMS_TOGGLE_SELECTOR = '[role="group"][aria-label="Problems and playback messages"] > button:first-of-type';
+
+const PROBLEMS_DIALOG_TITLES = ["Problems to fix", "Problems and playback messages"];
+
+export async function openProblems(page, { timeout = 5000 } = {}) {
+  const toggle = page.locator(PROBLEMS_TOGGLE_SELECTOR).first();
+  if (!(await toggle.isVisible().catch(() => false))) return { step: "problems", ran: false, reason: "the problems toggle under the game is not on screen; the preview pane may be hidden" };
+  if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
+  try {
+    await page.waitForFunction((titles) => {
+      const shown = (el) => !!el && el.getBoundingClientRect().height > 0;
+      return shown(document.getElementById("problems-panel")) || [...document.querySelectorAll('[role="dialog"]')].some((dialog) => shown(dialog) && titles.some((title) => dialog.textContent.includes(title)));
+    }, PROBLEMS_DIALOG_TITLES, { timeout });
+  } catch {
+    return { step: "problems", ran: false, reason: `neither the Problems panel nor its dialog (${PROBLEMS_DIALOG_TITLES.join(" or ")}) opened within ${timeout / 1000} s of pressing the problems toggle` };
+  }
+  const opened = await page.evaluate(async (titles) => {
+    const panel = document.getElementById("problems-panel");
+    const root = panel ?? [...document.querySelectorAll('[role="dialog"]')].find((dialog) => titles.some((title) => dialog.textContent.includes(title)));
+    const settling = [root, root.closest('[role="presentation"], [data-state]')].filter(Boolean).flatMap((el) => el.getAnimations({ subtree: true }));
+    await Promise.all(settling.filter((animation) => Number.isFinite(animation.effect?.getComputedTiming().endTime)).map((animation) => animation.finished.catch(() => null)));
+    return {
+      surface: panel ? "panel" : "dialog",
+      cards: [...root.querySelectorAll("[aria-expanded]")].filter((button) => button.closest("#problems-panel")).map((button) => ({ name: button.getAttribute("aria-label"), open: button.getAttribute("aria-expanded") === "true" })),
+      entries: root.querySelectorAll("[data-message-entry]").length,
+    };
+  }, PROBLEMS_DIALOG_TITLES);
+  return { step: "problems", ran: true, toggle: (await toggle.textContent())?.trim() ?? "", ...opened };
+}
+
+export function wheelProbe([op, index, tops]) {
+  const shown = (el) => {
+    const r = el.getBoundingClientRect();
+    const s = getComputedStyle(el);
+    return r.width > 0 && r.height > 0 && s.visibility !== "hidden" && s.display !== "none";
+  };
+  const overflowsY = (el) => /^(auto|scroll)$/.test(getComputedStyle(el).overflowY) && el.scrollHeight > el.clientHeight + 1;
+  const describe = (el) => ({
+    tag: el.tagName.toLowerCase(),
+    class: (el.getAttribute("class") ?? "").slice(0, 160),
+    label: el.closest("[aria-label]")?.getAttribute("aria-label") ?? null,
+  });
+  const readTops = () => Object.fromEntries([...document.querySelectorAll("[data-driver-scroll]")].map((el) => [el.getAttribute("data-driver-scroll"), el.scrollTop]));
+  const scroller = (i) => document.querySelector(`[data-driver-wheel="${i}"]`);
+  if (op === "plan") {
+    for (const el of document.querySelectorAll("[data-driver-wheel], [data-driver-scroll]")) {
+      el.removeAttribute("data-driver-wheel");
+      el.removeAttribute("data-driver-scroll");
+    }
+    const layer = [...document.querySelectorAll('[role="dialog"]')].filter(shown).at(-1) ?? null;
+    const root = layer ?? document.body;
+    const roots = [document.documentElement, document.body, document.getElementById("app")].filter(Boolean);
+    [...roots, ...document.querySelectorAll("*")]
+      .filter((el, i, all) => all.indexOf(el) === i && (roots.includes(el) || (getComputedStyle(el).overflowY !== "visible" && el.scrollHeight > el.clientHeight + 1)))
+      .forEach((el, i) => el.setAttribute("data-driver-scroll", roots.includes(el) ? `page:${el.id || el.tagName.toLowerCase()}` : String(i)));
+    const lists = [root, ...root.querySelectorAll("*")].filter((el) => el instanceof HTMLElement && !el.closest(".cm-editor") && shown(el) && overflowsY(el));
+    lists.forEach((el, i) => el.setAttribute("data-driver-wheel", String(i)));
+    return { layer: layer ? describe(layer) : null, lists: lists.map((el, i) => ({ index: i, list: describe(el), scrollHeight: el.scrollHeight, clientHeight: el.clientHeight })) };
+  }
+  if (op === "pick") {
+    const el = scroller(index);
+    el.scrollTop = 0;
+    const box = el.getBoundingClientRect();
+    const view = { left: Math.max(box.left, 0), top: Math.max(box.top, 0), right: Math.min(box.right, innerWidth), bottom: Math.min(box.bottom, innerHeight) };
+    const rank = (c) => {
+      const s = getComputedStyle(c);
+      const kind = [s.overflowX, s.overflowY].some((v) => /^(hidden|auto|scroll)$/.test(v)) ? 0 : [s.overflowX, s.overflowY].includes("clip") ? 2 : 4;
+      return kind + (c.textContent.trim() ? 0 : 1);
+    };
+    const candidates = [...el.querySelectorAll("*")]
+      .filter((c) => {
+        if (!(c instanceof HTMLElement) || !shown(c) || overflowsY(c)) return false;
+        const s = getComputedStyle(c);
+        if (s.overflowX === "visible" && s.overflowY === "visible" && ![...c.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) return false;
+        const r = c.getBoundingClientRect();
+        const x = (r.left + r.right) / 2;
+        const y = (r.top + r.bottom) / 2;
+        if (x < view.left + 1 || x > view.right - 1 || y < view.top + 1 || y > view.bottom - 1) return false;
+        const hit = document.elementFromPoint(x, y);
+        return !!hit && (hit === c || c.contains(hit));
+      })
+      .sort((a, b) => rank(a) - rank(b));
+    const over = candidates[0];
+    const ancestors = [];
+    for (let up = el.parentElement; up; up = up.parentElement) if (up.hasAttribute("data-driver-scroll")) ancestors.push(up.getAttribute("data-driver-scroll"));
+    const own = el.getAttribute("data-driver-scroll");
+    const base = { own, ancestors, max: el.scrollHeight - el.clientHeight, tops: readTops() };
+    if (!over) return { ...base, over: null };
+    const r = over.getBoundingClientRect();
+    const s = getComputedStyle(over);
+    return {
+      ...base,
+      over: { ...describe(over), overflow: s.overflowX === s.overflowY ? s.overflowX : `${s.overflowX} ${s.overflowY}`, text: over.textContent.trim().slice(0, 60) },
+      point: { x: Math.round((r.left + r.right) / 2), y: Math.round((r.top + r.bottom) / 2) },
+    };
+  }
+  if (op === "tops") return readTops();
+  if (op === "extent") {
+    const el = scroller(index);
+    return { top: el.scrollTop, max: el.scrollHeight - el.clientHeight };
+  }
+  if (op === "restore") {
+    for (const el of document.querySelectorAll("[data-driver-scroll]")) {
+      const top = tops[el.getAttribute("data-driver-scroll")];
+      if (top !== undefined && el.scrollTop !== top) el.scrollTop = top;
+    }
+    for (const el of document.querySelectorAll("[data-driver-wheel], [data-driver-scroll]")) {
+      el.removeAttribute("data-driver-wheel");
+      el.removeAttribute("data-driver-scroll");
+    }
+    return true;
+  }
+  throw new Error(`wheelProbe: unknown op ${op}`);
+}
+
+export async function wheelList(page, { delta = 400, settleMs = 700 } = {}) {
+  const probe = (op, index = null, tops = null) => page.evaluate(wheelProbe, [op, index, tops]);
+  const plan = await probe("plan");
+  const layer = plan.layer;
+  if (!plan.lists.length) {
+    await probe("restore", null, {});
+    return { step: "wheel-list", ran: false, layer, lists: [], reason: `no list ${layer ? "in the open dialog" : "on screen"} holds more than fits; seed more rows than the screen shows, since a list that fits proves nothing` };
+  }
+  const startTops = await probe("tops");
+  const lists = [];
+  for (const entry of plan.lists) {
+    const pick = await probe("pick", entry.index);
+    if (!pick.over) {
+      lists.push({ ...entry, over: null, note: "no clipped element or text under a visible point of this list" });
+      continue;
+    }
+    await page.mouse.move(pick.point.x, pick.point.y);
+    await page.mouse.wheel(0, delta);
+    await page.waitForTimeout(settleMs);
+    const after = await probe("tops");
+    await page.mouse.wheel(0, pick.max + delta);
+    await page.waitForTimeout(settleMs);
+    await page.mouse.wheel(0, delta);
+    await page.waitForTimeout(settleMs);
+    const end = await probe("tops");
+    const extent = await probe("extent", entry.index);
+    const changed = Object.keys(end).filter((id) => id !== pick.own && end[id] !== pick.tops[id]);
+    lists.push({
+      ...entry,
+      over: pick.over,
+      point: pick.point,
+      scrollTop: { before: pick.tops[pick.own], afterWheel: after[pick.own], atEnd: extent.top, max: extent.max },
+      moved: after[pick.own] > pick.tops[pick.own],
+      reachedEnd: extent.top >= extent.max - 1,
+      chainedTo: changed.filter((id) => pick.ancestors.includes(id) && !id.startsWith("page:")),
+      leakedTo: changed.filter((id) => !pick.ancestors.includes(id) || id.startsWith("page:")),
+    });
+    await probe("restore", null, startTops);
+    await probe("plan");
+  }
+  await probe("restore", null, startTops);
+  const wheeled = lists.filter((list) => list.over);
+  const problems = [
+    ...(wheeled.length ? [] : [`no list ${layer ? "in the open dialog" : "on screen"} has clipped element or text under a visible point to wheel over`]),
+    ...wheeled.filter((list) => !list.moved).map((list) => `the wheel over ${list.over.tag}.${list.over.class.split(/\s+/)[0] || "(no class)"} (overflow ${list.over.overflow}) did not scroll the list ${list.list.label ? `"${list.list.label}"` : list.list.tag} (scrollTop ${list.scrollTop.before} -> ${list.scrollTop.afterWheel})`),
+    ...wheeled.filter((list) => list.moved && !list.reachedEnd).map((list) => `the wheel moved the list ${list.list.label ? `"${list.list.label}"` : list.list.tag} but it stopped at scrollTop ${list.scrollTop.atEnd} of ${list.scrollTop.max} before its end`),
+    ...wheeled.filter((list) => list.leakedTo.length).map((list) => `wheeling the list ${list.list.label ? `"${list.list.label}"` : list.list.tag} past its end also scrolled ${list.leakedTo.join(", ")}, which is not a list it sits in`),
+  ];
+  return { step: "wheel-list", ran: problems.length === 0, layer, lists, ...(problems.length ? { reason: problems.join("; ") } : {}) };
+}
+
+export async function openSettings(page, section, { timeout = 10000 } = {}) {
+  await page.evaluate((id) => {
+    window.location.hash = `#settings?section=${id}`;
+  }, section);
+  try {
+    await page.waitForFunction(
+      (id) => {
+        const heading = document.getElementById(`${id}-title`);
+        return !!heading && document.activeElement === heading;
+      },
+      section,
+      { timeout },
+    );
+  } catch {
+    const known = await page.evaluate(() => [...document.querySelectorAll("[data-settings-section]")].map((el) => el.id));
+    return {
+      step: "settings",
+      section,
+      ran: false,
+      reason: known.length
+        ? `no Settings section "${section}" took focus within ${timeout / 1000} s; the page has: ${known.join(", ")}`
+        : `the Settings page did not open within ${timeout / 1000} s of going to #settings?section=${section}`,
+    };
+  }
+  await page
+    .waitForFunction(documentSettled, null, { timeout: 3000 })
+    .catch(() => {});
+  const state = await page.evaluate(() => ({
+    hash: location.hash,
+    marked: document.querySelector('[data-index-jump][aria-current="true"]')?.getAttribute("data-index-jump") ?? null,
+  }));
+  return { step: "settings", section, ran: true, ...state };
+}
+
+export const playerReady = (state) => state?.launchState != null && state.programLoaded !== false;
+
+export function playReached(action, before, seen) {
+  if (action !== "start") return seen.some((s) => s?.launchState === "preview");
+  const was = before?.run ?? null;
+  return seen.some((s) => running(s) || (s?.run != null && s.run !== was));
+}
+
+export async function playPreview(page, action, { request = (method, params) => protocolRequest(page, method, params), notifications = () => gameStateNotifications(page), timeout = PLAY_BUDGET_MS, now = Date.now, pause = (ms) => page.waitForTimeout(ms) } = {}) {
+  const start = action === "start";
+  const label = start ? "Play From Here" : "Stop";
+  const other = start ? "Stop" : "Play From Here";
+  let before = await request("preview/gameState");
+  if (start && !playerReady(before)) before = await waitGameState(request, playerReady, { timeout, now, pause });
+  const out = { play: action, clicked: false, reached: false, launchStateBefore: before?.launchState ?? null };
+  if (start && !playerReady(before)) {
+    return { ...out, launchState: out.launchStateBefore, reason: `the player had not loaded the story within ${seconds(timeout)} (launch state ${out.launchStateBefore}), so Play was not pressed` };
+  }
+  let button = page.locator(`[aria-label="${label}"]`).first();
+  let viaStrip = false;
+  if (start && !(await button.isVisible().catch(() => false))) {
+    const strip = page.locator(SHOW_PREVIEW_SELECTOR).first();
+    if (await strip.isVisible().catch(() => false)) {
+      if (await strip.isDisabled?.().catch(() => false)) {
+        return { ...out, launchState: out.launchStateBefore, reason: STRIP_PLAY_DISABLED };
+      }
+      button = strip;
+      viaStrip = true;
+    }
+  }
+  if (!(await button.isVisible().catch(() => false))) {
+    return { ...out, launchState: out.launchStateBefore, reason: `the ${label} control is not on screen (launch state ${out.launchStateBefore}); ${start ? "the game may already be running, or neither the preview pane nor the preview strip is showing" : "the game is not running"}` };
+  }
+  const drain = await notifications();
+  await drain();
+  if (viaStrip) await previewOwnership(page, "claim");
+  await button.click();
   out.clicked = true;
-  const state = await waitGameState(request, reached, { timeout, now, pause });
+  if (viaStrip) out.revealed = "preview";
+  const seen = [];
+  const end = now() + timeout;
+  let state;
+  let reachedAt = null;
+  for (;;) {
+    state = await request("preview/gameState");
+    seen.push(...(await drain()), state);
+    if (reachedAt == null && playReached(action, before, seen)) reachedAt = now();
+    if (reachedAt != null && (!start || seen.some(running) || now() - reachedAt >= RUN_SETTLE_MS)) break;
+    if (now() >= end) break;
+    await pause(100);
+  }
   out.launchState = state?.launchState ?? null;
+  out.passedThrough = [...new Set(seen.map((s) => s?.launchState ?? null))];
   out.running = running(state);
   out.control = (await page.locator(`[aria-label="${other}"]`).first().isVisible().catch(() => false)) ? other : label;
-  out.reached = reached(state) && out.control === other;
-  if (!out.reached) out.reason = `PLAY was clicked but the game did not ${start ? "start" : "stop"} within ${seconds(timeout)} (launch state ${out.launchState}, control showing ${out.control})`;
+  out.reached = playReached(action, before, seen);
+  if (!out.reached) out.reason = `PLAY was clicked but the game did not ${start ? "start" : "stop"}: the player reported no ${start ? "new run" : "return to the preview"} within ${seconds(timeout)} (launch state ${out.launchState}, control showing ${out.control})`;
   return out;
 }
+
+async function gameStateNotifications(page) {
+  await waitForProtocol(page);
+  await page.evaluate(() => {
+    if (window.__driverStateLog) return;
+    window.__driverStateLog = [];
+    window.__editorProtocol.subscribe((message) => {
+      if (message?.method === "preview/didChangeGameState") window.__driverStateLog.push(message.params ?? null);
+    });
+  });
+  return () => page.evaluate(() => window.__driverStateLog.splice(0));
+}
+
+export const PREVIEW_PANE_SELECTOR = '[role="group"][aria-label="Playback controls"]';
+export const SHOW_PREVIEW_SELECTOR = 'button[aria-label="Play from this line"]';
+export const CLOSE_PREVIEW_SELECTOR = 'button[aria-label="Close the preview"]';
+export const STRIP_PLAY_DISABLED = "the preview strip's Play from this line is disabled: the caret's line sets up the story or the script has nothing to play yet; put the caret on a line of the story (--scrub <line>) first";
+export const DRIVER_PREVIEW_KEY = "impower-driver/revealed-preview";
+
+export function previewOwnership(page, op) {
+  return page.evaluate(([key, op]) => {
+    if (op === "claim") localStorage.setItem(key, "1");
+    if (op === "release") localStorage.removeItem(key);
+    return localStorage.getItem(key) === "1";
+  }, [DRIVER_PREVIEW_KEY, op]);
+}
+
+export function previewSavedHidden() {
+  const saved = localStorage.getItem(`workspace/${localStorage.getItem("project") || "local"}`);
+  try {
+    return !JSON.parse(saved)?.preview?.revealed;
+  } catch {
+    return true;
+  }
+}
+
+export async function revealPreview(page, { timeout = 10_000 } = {}) {
+  const pane = page.locator(PREVIEW_PANE_SELECTOR).first();
+  if (await pane.isVisible().catch(() => false)) return { revealed: false };
+  const show = page.locator(SHOW_PREVIEW_SELECTOR).first();
+  if (!(await show.isVisible().catch(() => false))) {
+    return { revealed: false, reason: "the preview pane is not on screen and the preview strip's Play from this line is not either; the strip shows on the Story screen with a script open" };
+  }
+  if (await show.isDisabled?.().catch(() => false)) {
+    return { revealed: false, reason: STRIP_PLAY_DISABLED };
+  }
+  await previewOwnership(page, "claim");
+  await show.click();
+  try {
+    await pane.waitFor({ state: "visible", timeout });
+  } catch {
+    return { revealed: true, reason: `the preview pane did not show within ${timeout / 1000} s of pressing the strip's Play from this line` };
+  }
+  return { revealed: true };
+}
+
+export async function hidePreview(page, { timeout = 5000 } = {}) {
+  const open = page.locator('[role="menu"], [role="dialog"]').first();
+  for (let presses = 0; presses < 3 && (await open.isVisible().catch(() => false)); presses++) {
+    await page.keyboard.press("Escape");
+    await open.waitFor({ state: "hidden", timeout: 1000 }).catch(() => {});
+  }
+  const pane = page.locator(PREVIEW_PANE_SELECTOR).first();
+  if (await pane.isVisible().catch(() => false)) {
+    const close = page.locator(CLOSE_PREVIEW_SELECTOR).first();
+    if (!(await close.isVisible().catch(() => false))) return { hidden: false, reason: "the preview pane is on screen and its Close the preview button is not" };
+    await close.click({ timeout });
+    try {
+      await pane.waitFor({ state: "hidden", timeout });
+    } catch {
+      return { hidden: false, reason: `the preview pane was still on screen ${timeout / 1000} s after pressing Close the preview` };
+    }
+  }
+  try {
+    await page.waitForFunction(previewSavedHidden, null, { timeout });
+  } catch {
+    return { hidden: false, reason: `the workspace had not saved the preview as hidden within ${timeout / 1000} s, so the next run would open with it showing` };
+  }
+  await previewOwnership(page, "release");
+  return { hidden: true };
+}
+
+export async function reclaimDriverPreview(page) {
+  if ((await previewOwnership(page, "read").catch(() => false)) !== true) return null;
+  await page.locator(`${PREVIEW_PANE_SELECTOR}, ${SHOW_PREVIEW_SELECTOR}`).first().waitFor({ state: "visible", timeout: 10_000 }).catch(() => {});
+  const hidden = await hidePreview(page);
+  return hidden.hidden ? { restored: true } : { restored: false, reason: `an earlier run revealed the preview pane and ended before hiding it, and it could not be hidden now: ${hidden.reason}` };
+}
+
+export const REVEALS = { preview: { show: revealPreview, hide: hidePreview } };
 
 async function gameNotifications(page) {
   await waitForProtocol(page);
@@ -2164,40 +2897,40 @@ async function activeScreen(page) {
 
 async function scriptEditorPresent(page, timeout = 10_000) {
   const screenNow = await activeScreen(page);
-  const budget = screenNow != null && screenNow !== "logic" ? 500 : timeout;
+  const elsewhere = (screenNow != null && screenNow !== "logic") || (await onScriptsPage(page));
+  const budget = elsewhere ? 500 : timeout;
   try {
     await waitForEditor(page, budget);
     return { present: true };
   } catch {
     const screen = await activeScreen(page);
+    const scriptsPage = await onScriptsPage(page);
     const panelTab = await page.evaluate(() =>
       [...document.querySelectorAll('[role="tab"][aria-selected="true"]')].map((t) => t.id.replace(/^.*-trigger-/, "")).find((v) => !["logic", "assets", "share"].includes(v)) ?? null,
     );
-    return { present: false, ...editorAbsentReason({ screen, panelTab, budgetMs: budget }) };
+    return { present: false, ...editorAbsentReason({ screen, panelTab, scriptsPage, budgetMs: budget }) };
   }
 }
 
-export function editorAbsentReason({ screen, panelTab, budgetMs }) {
-  const where = `the script editor is not on screen (active screen: ${screen ?? "none"}${panelTab ? `, tab: ${panelTab}` : ""})`;
-  const navigational =
-    screen === "logic" && panelTab && panelTab !== "main"
-      ? "put --screen main before this step"
-      : screen != null && screen !== "logic"
-        ? "put --screen logic before this step"
-        : null;
+export function editorAbsentReason({ screen, panelTab = null, scriptsPage = false, budgetMs }) {
+  const within = scriptsPage ? ", page: scripts" : panelTab ? `, tab: ${panelTab}` : "";
+  const where = `the script editor is not on screen (active screen: ${screen ?? "none"}${within})`;
+  const navigational = scriptsPage
+    ? "put --screen main before this step"
+    : screen != null && screen !== "logic"
+      ? "put --screen logic before this step"
+      : null;
   const advice = navigational ?? `the editor did not mount within ${seconds(budgetMs)}; the machine may be saturated, re-run`;
   return { reason: `${where}; ${advice}`, where, advice, navigational };
 }
 
 async function editorExpectedHere(page) {
+  if (await page.evaluate(() => /^#settings(?:$|[?&])/i.test(location.hash))) return false;
   await page.waitForSelector(SELECTED_SCREEN_TAB, { state: "attached", timeout: 5_000 }).catch(() => {});
   const screen = await activeScreen(page);
   if (screen == null) return null;
   if (screen !== "logic") return false;
-  return page.evaluate(() => {
-    const main = document.querySelector('[role="tab"][id$="-trigger-main"]');
-    return main == null || main.getAttribute("aria-selected") === "true";
-  });
+  return !(await onScriptsPage(page));
 }
 
 const MOUNT_BUDGET_MS = 20_000;
@@ -2220,6 +2953,47 @@ async function editorPainted(page, timeout = PAINT_BUDGET_MS) {
       { timeout },
     )
     .then(() => true, () => false);
+}
+
+export function surfaceSettled(selector) {
+  return [...document.querySelectorAll(selector)].some((el) => {
+    const rect = el.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0 || getComputedStyle(el).visibility === "hidden") return false;
+    if (el.checkVisibility?.({ opacityProperty: true }) === false) return false;
+    return !document.getAnimations().some((animation) => {
+      const target = animation.effect?.target;
+      return target && (target.contains(el) || el.contains(target)) && animation.playState === "running" && Number.isFinite(animation.effect.getComputedTiming().endTime);
+    });
+  });
+}
+
+const SURFACE_POLL_MS = 100;
+const FRAME_WAIT_MS = 1_000;
+
+async function twoFramesPainted(frame) {
+  let timer;
+  const stalled = new Promise((resolve) => {
+    timer = setTimeout(resolve, FRAME_WAIT_MS, `no animation frame fired within ${seconds(FRAME_WAIT_MS)}, so the tab is not painting`);
+  });
+  const painted = frame
+    .evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+    .then(() => true, (err) => `its frame failed while waiting for paint: ${String(err?.message || err).split("\n")[0]}`);
+  try {
+    return await Promise.race([painted, stalled]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function surfacePainted(page, waitsFor) {
+  const deadline = Date.now() + PAINT_BUDGET_MS;
+  for (;;) {
+    for (const frame of page.frames()) {
+      if (await frame.evaluate(surfaceSettled, waitsFor.selector).catch(() => false)) return twoFramesPainted(frame);
+    }
+    if (Date.now() >= deadline) return false;
+    await page.waitForTimeout(SURFACE_POLL_MS);
+  }
 }
 
 function editorGate({ expected = editorExpectedHere, present = scriptEditorPresent, settle = settleEditor, painted = editorPainted } = {}) {
@@ -2277,21 +3051,15 @@ async function ensureScriptEditor(page) {
   await waitForApp(page);
   let switched = false;
   let first = await scriptEditorPresent(page, 10_000);
-  if (!first.present) {
-    const clickIfNeeded = async (value, needed) => {
-      const tab = page.locator(tabSelector(value)).first();
-      if (!(await tab.isVisible().catch(() => false))) return false;
-      if (!(await needed(tab))) return false;
-      await tab.click();
-      await waitForDomQuiet(page, { quiet: 600, timeout: 10_000 });
-      return true;
-    };
-    const clickedLogic = await clickIfNeeded("logic", async () => (await activeScreen(page)) !== "logic");
-    const clickedMain = await clickIfNeeded("main", async (tab) => (await tab.getAttribute("aria-selected")) !== "true");
+  let openReason = null;
+  if (!first.present || (await readEditorView(page)).view !== "main") {
+    const main = await openMainScript(page);
+    switched = main.opened;
+    openReason = main.reason ?? null;
+    if (switched) await waitForDomQuiet(page, { quiet: 600, timeout: 10_000 });
     first = await scriptEditorPresent(page, 45_000);
-    switched = clickedLogic || clickedMain;
   }
-  if (!first.present) return { present: false, switched, reason: first.reason };
+  if (!first.present) return { present: false, switched, reason: openReason ? `${first.reason} (${openReason})` : first.reason };
   const settled = await settleEditor(page);
   return { present: true, switched, settled };
 }
@@ -2323,7 +3091,7 @@ async function openSurface(page, name, { settled = false } = {}) {
       surface: name,
       open: false,
       pressed: key.combo,
-      reason: `${s.selector} did not appear within 10s of pressing ${key.combo} with the editor focused; another panel may hold the focus (\`--close\` it), or the run may be off the logic screen's main tab (put \`--screen logic --screen main\` first) — if the editor is up and it still fails, the binding itself changed: check customSearch.ts's keymap`,
+      reason: `${s.selector} did not appear within 10s of pressing ${key.combo} with the editor focused; another panel may hold the focus (\`--close\` it), or the run may be off main.sd's script editor (put \`--screen main\` first) — if the editor is up and it still fails, the binding itself changed: check ${name === "find" ? "find-references-rename/useFindShortcut.ts" : "customSearch.ts's keymap"}`,
     };
   }
   return { surface: name, open: true, pressed: key.combo };
@@ -2359,7 +3127,7 @@ function fieldLocator(page, field) {
 async function readField(page, field) {
   const loc = fieldLocator(page, field);
   if ((await loc.count()) === 0) return null;
-  return loc.evaluate((el) => el.innerText.replace(/\n$/, ""));
+  return loc.evaluate((el) => (el instanceof HTMLInputElement ? el.value : el.innerText.replace(/\n$/, "")));
 }
 
 async function typeInto(page, field, text, { settled = false } = {}) {
@@ -2414,13 +3182,14 @@ async function toggleSurfaceOption(page, name) {
   const { owners, open } = await openSurfacesOwning(page, "toggles", name);
   if (open.length === 0) return { toggle: name, toggled: false, reason: `no panel with a "${name}" toggle is open (${owners.join(" or ")})` };
   const surface = open[0];
-  const box = page.locator(`${SURFACES[surface].selector} input[name=${name}]`).first();
-  const before = await box.isChecked();
+  const control = page.locator(`${SURFACES[surface].selector} [name=${name}]`).first();
+  const pressed = () => control.evaluate((el) => (el instanceof HTMLInputElement ? el.checked : el.getAttribute("aria-pressed") === "true"));
+  const before = await pressed();
   const label = page.locator(`${SURFACES[surface].selector} label:has(input[name=${name}])`).first();
   if ((await label.count()) > 0) await label.click();
-  else await box.click({ force: true });
+  else await control.click({ force: true });
   await waitForDomQuiet(page, { quiet: 300, timeout: 4_000 });
-  const after = await box.isChecked();
+  const after = await pressed();
   return {
     toggle: name,
     surface,
@@ -2431,58 +3200,69 @@ async function toggleSurfaceOption(page, name) {
 }
 
 async function switchScreen(page, name, { followedByMain = false } = {}) {
-  const tab = page.locator(tabSelector(name)).first();
-  try {
-    await tab.waitFor({ state: "visible", timeout: 10_000 });
-  } catch {
-    const known = await page.evaluate(() => [...document.querySelectorAll('[role="tab"]')].map((t) => t.id.replace(/^.*-trigger-/, "")));
-    const inScriptsView = !known.includes("main") && await protocolRequest(page, "editor/read", {}, 500).then(() => true, () => false);
-    if (inScriptsView && (name === "main" || name === "scripts")) {
-      return { screen: name, active: false, reason: `the logic pane is in its fullscreen scripts view (another file is open), which has no tab row; close that file with the view's own header button, then re-run` };
+  if (name === "scripts") {
+    if (!(await showScriptsPage(page))) {
+      return { screen: name, active: false, reason: `the Scripts page (${SCRIPTS_PAGE_SELECTOR}) did not appear within 10s of going to #scripts` };
     }
-    return { screen: name, active: false, reason: `no tab named "${name}" on the page (tabs present: ${known.join(", ")})` };
+    return { screen: name, active: true, settled: await waitForDomQuiet(page, { quiet: 600, timeout: 10_000 }) };
   }
-  await tab.click();
-  const isMain = name in SCREENS;
-  try {
-    if (isMain) {
-      await page.waitForFunction((selector) => document.querySelector(selector) != null, SCREENS[name], { timeout: 10_000 });
-    } else {
-      await page.locator(`${tabSelector(name)}[aria-selected="true"]`).first().waitFor({ state: "attached", timeout: 10_000 });
+  const opened = {};
+  if (name === "main") {
+    const main = await openMainScript(page);
+    if (main.reason) return { screen: name, active: false, reason: main.reason };
+    if (main.opened) opened.opened = true;
+  } else {
+    const tab = page.locator(tabSelector(name)).first();
+    try {
+      await tab.waitFor({ state: "visible", timeout: 10_000 });
+    } catch {
+      const known = await page.evaluate(() => [...document.querySelectorAll('[role="tab"]')].map((t) => t.id.replace(/^.*-trigger-/, "")));
+      return { screen: name, active: false, reason: `no tab named "${name}" on the page (tabs present: ${known.join(", ")})` };
     }
-  } catch {
-    return {
-      screen: name,
-      active: false,
-      reason: isMain ? `the ${name} screen's content never mounted after the click` : `the ${name} tab never reported itself selected after the click`,
-    };
+    await tab.click();
+    const isMain = name in SCREENS;
+    try {
+      if (isMain) {
+        await page.waitForFunction((selector) => document.querySelector(selector) != null, SCREENS[name], { timeout: 10_000 });
+      } else {
+        await page.locator(`${tabSelector(name)}[aria-selected="true"]`).first().waitFor({ state: "attached", timeout: 10_000 });
+      }
+    } catch {
+      return {
+        screen: name,
+        active: false,
+        reason: isMain ? `the ${name} screen's content never mounted after the click` : `the ${name} tab never reported itself selected after the click`,
+      };
+    }
   }
   let settled = await waitForDomQuiet(page, { quiet: 600, timeout: 10_000 });
-  const mainTabSelectedOrAbsent = await page.evaluate(() => {
-    const main = document.querySelector('[role="tab"][id$="-trigger-main"]');
-    return main == null || main.getAttribute("aria-selected") === "true";
-  });
-  const landsOnEditor = name === "main" || (name === "logic" && mainTabSelectedOrAbsent);
-  if (name === "logic" && !mainTabSelectedOrAbsent) {
-    return { screen: name, active: true, settled, editorHere: false, note: "the logic pane's own tab is scripts, so no script editor is on screen; use --screen main to reach it" };
+  if (name === "logic" && (await onScriptsPage(page))) {
+    return { screen: name, active: true, settled, editorHere: false, note: "the logic screen is showing the Scripts page, so no script editor is on screen; use --screen main to reach it" };
   }
+  const landsOnEditor = name === "main" || name === "logic";
   const mountBudget = MOUNT_BUDGET_MS;
   const editorHere = landsOnEditor
     ? (await scriptEditorPresent(page, mountBudget)).present
     : await protocolRequest(page, "editor/read", {}, 500).then(() => true, () => false);
+  const what = name === "main" ? "main.sd was opened" : `the ${name} tab is up`;
   if (landsOnEditor && !editorHere) {
-    const text = `the ${name} tab is up but no script editor mounted within ${seconds(mountBudget)}`;
-    if (name === "logic" && followedByMain) return { screen: name, active: true, settled, editorHere: false, note: `${text}; the --screen main that follows waits for it` };
-    return { screen: name, active: true, settled, editorHere: false, reason: `${text}. Re-run; if it persists the machine is saturated` };
+    const text = `${what} but no script editor mounted within ${seconds(mountBudget)}`;
+    if (name === "logic" && followedByMain) return { screen: name, active: true, ...opened, settled, editorHere: false, note: `${text}; the --screen main that follows waits for it` };
+    return { screen: name, active: true, ...opened, settled, editorHere: false, reason: `${text}. Re-run; if it persists the machine is saturated` };
   }
   if (editorHere) {
     const settleBudget = SETTLE_BUDGET_MS;
     const editorSettled = await settleEditor(page, settleBudget);
     settled = editorSettled && settled;
+    const shown = landsOnEditor ? await readEditorView(page) : null;
+    const view = shown ? { editorView: shown.view } : {};
     if (!editorSettled) {
-      return { screen: name, active: true, settled, editorHere: true, editorSettled: false, reason: `the ${name} tab is up but its script editor never settled within ${seconds(settleBudget)}; later steps may have run without settled diagnostics` };
+      return { screen: name, active: true, ...opened, settled, editorHere: true, ...view, editorSettled: false, reason: `${what} but its script editor never settled within ${seconds(settleBudget)}; later steps may have run without settled diagnostics` };
     }
-    return { screen: name, active: true, settled, editorHere: true, editorSettled: true };
+    if (name === "main" && shown.view !== "main") {
+      return { screen: name, active: true, ...opened, settled, editorHere: true, ...view, editorSettled: true, reason: `pressing the Main row left ${shown.uri ?? "no document"} in the script editor, not main.sd` };
+    }
+    return { screen: name, active: true, ...opened, settled, editorHere: true, ...view, editorSettled: true };
   }
   return { screen: name, active: true, settled };
 }
@@ -2498,18 +3278,23 @@ async function readSurfaces(page) {
   );
   out.screen = await activeScreen(page);
   out.panelTab = out.tabs.find((t) => t.selected && !(t.value in SCREENS))?.value ?? null;
-  const editor = await protocolRequest(page, "editor/read", {}, 500).catch(() => null);
-  out.editorView = editor ? await page.evaluate(() => document.querySelector('[role="tab"][id$="-trigger-main"]') ? "main" : "scripts-view") : null;
+  out.route = await page.evaluate(() => location.hash.replace(/^#/, "").split(/[?&]/)[0] || null);
+  const { view, editor } = await readEditorView(page, 500);
+  out.editorView = view;
 
   if (await surfaceOpen(page, "find")) {
     out.find = {
       open: true,
       search: await readField(page, "search"),
       replace: await readField(page, "replace"),
-      matches: await page.locator(".sparkdown-script-editor-root .cm-search .cm-search-matches-label").first().innerText().catch(() => ""),
-      toggles: await page.evaluate(() =>
-        Object.fromEntries([...document.querySelectorAll('.sparkdown-script-editor-root .cm-search input[type="checkbox"]')].map((c) => [c.name, c.checked])),
-      ),
+      matches: await page.evaluate((selector) => {
+        const view = document.querySelector(selector);
+        const count = view?.querySelector("[data-find-summary]") ?? view?.querySelector('[role="status"]');
+        return count?.textContent?.trim() ?? "";
+      }, SURFACES.find.selector),
+      toggles: await page.evaluate((selector) =>
+        Object.fromEntries([...document.querySelectorAll(`${selector} [role="group"] button[name]`)].map((b) => [b.getAttribute("name"), b.getAttribute("aria-pressed") === "true"])),
+      SURFACES.find.selector),
     };
   }
   if (await surfaceOpen(page, "goto")) {
@@ -2638,10 +3423,26 @@ export async function diagnosticsAt(page, position, { diagnostics = settledDiagn
     }));
 }
 
-async function lintTooltip(page, timeout = 5_000) {
-  const selector = ".sparkdown-script-editor-root .cm-tooltip-lint";
-  const shown = await page.locator(selector).first().waitFor({ state: "visible", timeout }).then(() => true, () => false);
-  return { present: shown, text: shown ? await page.locator(selector).first().innerText() : null };
+async function withVisibleTooltip(page, selectors, read, timeout = 5_000) {
+  const handle = await page.waitForFunction((candidates) => {
+    for (const selector of candidates) {
+      for (const element of document.querySelectorAll(selector)) {
+        const rect = element.getBoundingClientRect();
+        const style = getComputedStyle(element);
+        if (rect.width > 0 && rect.height > 0 && rect.right > 0 && rect.bottom > 0
+          && rect.left < innerWidth && rect.top < innerHeight && style.visibility === "visible" && style.opacity === "1") {
+          return element;
+        }
+      }
+    }
+    return null;
+  }, selectors, { timeout }).catch(() => null);
+  if (!handle) return null;
+  try {
+    return await read(handle.asElement());
+  } finally {
+    await handle.dispose();
+  }
 }
 
 export async function languageSurface(page, kind, position, text, { place = placeCaret, read = readLanguageSurface, wait = waitLanguageSurface, timeout = 15_000, diagnostics = settledDiagnostics } = {}) {
@@ -2653,8 +3454,8 @@ export async function languageSurface(page, kind, position, text, { place = plac
   out.caret = caret;
   if (!caret.placed) return { ...out, reason: caret.reason };
   if (kind === "completion") {
-    out.editorView = await page.evaluate(() => document.querySelector('[role="tab"][id$="-trigger-main"]') ? "main" : "scripts-view");
-    if (out.editorView !== "main") return { ...out, reason: "completion typing requires main.sd on screen; return with the fullscreen scripts view's header button before retrying" };
+    out.editorView = (await readEditorView(page)).view;
+    if (out.editorView !== "main") return { ...out, reason: "completion typing requires main.sd in the script editor; put --screen main before this step" };
     const before = await documentLines(page);
     await page.keyboard.type(text);
     const after = await documentLines(page);
@@ -2709,7 +3510,8 @@ export async function languageSurface(page, kind, position, text, { place = plac
       }
       out.tooltipPointer = spot;
       await page.mouse.move(spot.x, spot.y, { steps: 2 });
-      out.diagnosticTooltip = await lintTooltip(page);
+      const text = await withVisibleTooltip(page, [LANGUAGE_TARGETS.diagnostic], (tooltip) => tooltip.innerText());
+      out.diagnosticTooltip = { present: text !== null, text };
       if (!out.diagnosticTooltip.present) {
         out.reason = `a diagnostic is at this position (${found[0].message}) but its tooltip did not open under the pointer`;
       }
@@ -2731,9 +3533,9 @@ async function shotOf(page, what, out) {
   if (SHOT_TARGETS[what] == null) {
     await page.screenshot({ path: target, fullPage: false });
   } else if (what === "hover") {
-    const tooltip = page.locator(SHOT_TARGETS.hover).first();
-    try { await tooltip.screenshot({ path: target, timeout: 5000 }); }
-    catch { return { of: what, screenshot: null, reason: "Hover is not visible for its screenshot" }; }
+    const captured = await withVisibleTooltip(page, [LANGUAGE_TARGETS.hover, LANGUAGE_TARGETS.diagnostic],
+      (tooltip) => tooltip.screenshot({ path: target, timeout: 5000 }));
+    if (!captured) return { of: what, screenshot: null, reason: "Hover is not visible for its screenshot" };
   } else if (what === "completion") {
     const surface = await waitLanguageSurface(page, what, { timeout: 2000 });
     const clip = surface.surfaceRect && unionRect([surface.surfaceRect, surface.infoPanelRect], page.viewportSize());
@@ -2753,7 +3555,7 @@ export function followedByMain(steps, index) {
   return steps[index + 1]?.screen === "main";
 }
 
-export function parseUiSteps(args) {
+export function parseUiSteps(args, { device = DEVICE } = {}) {
   const steps = [];
   const screenName = /^[a-z][a-z0-9-]*$/;
   const fields = Object.values(SURFACES).flatMap((s) => Object.keys(s.fields));
@@ -2844,14 +3646,15 @@ export function parseUiSteps(args) {
         steps.push({ type: field, text: spec.slice(eq + 1).replace(/\\n/g, "\n") });
         break;
       }
-      case "--press": {
+      case "--press":
+      case "--press-focused": {
         const v = value();
         try {
           normalizeKeyCombo(v);
         } catch (e) {
           bad(e.message);
         }
-        steps.push({ press: v });
+        steps.push(a === "--press" ? { press: v } : { pressFocused: v });
         break;
       }
       case "--click": {
@@ -2867,13 +3670,42 @@ export function parseUiSteps(args) {
         break;
       }
       case "--shot":
-        steps.push({ shotOf: "page", out: value() });
+        steps.push({ shotOf: device ? "screen" : "page", out: value() });
         break;
       case "--shot-of": {
         const what = value();
         if (!(what in SHOT_TARGETS)) bad(`unknown --shot-of target "${what}" (know: ${Object.keys(SHOT_TARGETS).join(", ")})`);
+        if (what === "screen" && !device) bad("--shot-of screen captures a device's whole screen and needs --device android; use page for the page alone");
         const out = value();
         steps.push({ shotOf: what, out });
+        break;
+      }
+      case "--step":
+        try {
+          steps.push(parseNamedStep(value()));
+        } catch (e) {
+          bad(e.message);
+        }
+        break;
+      case "--tap":
+      case "--long-press":
+      case "--swipe": {
+        if (!device) bad(`${a} sends touch input to a device and needs --device android`);
+        const spec = value();
+        try {
+          if (a === "--tap") steps.push({ tap: parsePoint(spec, a) });
+          else if (a === "--long-press") steps.push({ longPress: parseGesture(spec, a, { twoPoints: false, defaultMs: LONG_PRESS_MS }) });
+          else steps.push({ swipe: parseGesture(spec, a, { twoPoints: true, defaultMs: SWIPE_MS }) });
+        } catch (e) {
+          bad(e.message);
+        }
+        break;
+      }
+      case "--rotate": {
+        if (!device) bad("--rotate turns a device's display and needs --device android");
+        const v = value();
+        if (!(v in ORIENTATIONS)) bad(`--rotate takes ${Object.keys(ORIENTATIONS).join(" or ")}, got "${v}"`);
+        steps.push({ rotate: v });
         break;
       }
       case "--probe":
@@ -2893,6 +3725,21 @@ export function parseUiSteps(args) {
   return steps;
 }
 
+export const NAMED_STEP_BODIES = {
+  drawer: (page, step, { device } = {}) => openDrawerOrRail(page, { device }),
+  "app-menu": (page, step, { device } = {}) => openAppMenu(page, { device }),
+  "focus-project-name": (page) => focusProjectName(page),
+  "file-menu": (page, step, { device } = {}) => openFileMenu(page, { device }),
+  "asset-inspector": (page) => openAssetInspector(page),
+  settings: (page, step) => openSettings(page, step.section),
+  "focus-script-name": (page) => focusScriptName(page),
+  "add-menu": (page) => openAddMenu(page),
+  "preview-settings": (page, step, { device } = {}) => openPreviewSettings(page, { device }),
+  problems: (page) => openProblems(page),
+  "wheel-list": (page) => wheelList(page),
+  play: async (page, step) => ({ step: step.step, ...(await playPreview(page, "start")) }),
+};
+
 function gatedStep(step, reason) {
   const gated = { gated: true, reason };
   if (step.sd) return { sd: step.sd, wroteChars: null, ...gated };
@@ -2901,6 +3748,7 @@ function gatedStep(step, reason) {
   if (step.close) return { surface: step.close, open: null, closed: false, ...gated };
   if (step.type) return { field: step.type, typed: false, text: step.text, readBack: null, matches: false, ...gated };
   if (step.press) return { press: step.press, sent: null, ...gated };
+  if (step.pressFocused) return { pressFocused: step.pressFocused, sent: null, ...gated };
   if (step.click) return { button: step.click, clicked: false, ...gated };
   if (step.toggle) return { toggle: step.toggle, toggled: false, ...gated };
   if (step.shotOf) return { of: step.shotOf, screenshot: null, ...gated };
@@ -2910,14 +3758,92 @@ function gatedStep(step, reason) {
   if (step.advance) return { advance: step.advance, clicked: 0, clicks: [], ...gated };
   if (step.insert) return { insert: step.insert, inserted: false, textMatches: false, ...gated };
   if (step.scrub) return { scrub: step.scrub, clicked: false, ...gated };
+  if (step.step) return { ...step, ran: false, ...gated };
   return { ...step, ...gated };
+}
+
+export function parseScreenshotArgs(args, display = DISPLAY) {
+  const [name, ...more] = args;
+  if (name == null || name.startsWith("--")) throw new Error("screenshot needs a name, such as `screenshot story`");
+  let outDir = ".";
+  let headed = false;
+  const setup = [];
+  const steps = [];
+  const needs = { "--out-dir": "directory", "--step": "step name", "--sd": "script file", "--project": "project directory", "--scrub": "line number" };
+  for (let i = 0; i < more.length; i++) {
+    const flagName = more[i];
+    if (flagName === "--headed") {
+      headed = true;
+      continue;
+    }
+    if (!(flagName in needs)) throw new Error(`screenshot: unknown argument ${flagName}`);
+    const v = more[++i];
+    if (v == null || v === "" || v.startsWith("--")) throw new Error(`${flagName} needs a ${needs[flagName]}`);
+    if (flagName === "--step") {
+      parseNamedStep(v);
+      steps.push(v);
+    } else if (flagName === "--out-dir") outDir = v;
+    else setup.push(flagName, v);
+  }
+  return { out: screenshotPath(name, display, outDir), headed, setup, steps };
+}
+
+export function screenshotUiArgs(parsed) {
+  return [...parsed.setup, ...parsed.steps.flatMap((step) => ["--step", step]), "--shot", parsed.out, ...(parsed.headed ? ["--headed"] : [])];
+}
+
+async function screenshot(args, deps = liveDeps) {
+  let parsed;
+  try {
+    parsed = parseScreenshotArgs(args);
+  } catch (e) {
+    deps.die(e.message);
+  }
+  fs.mkdirSync(path.dirname(parsed.out), { recursive: true });
+  return ui(screenshotUiArgs(parsed), deps);
+}
+
+async function deviceReport(page, device, display = DISPLAY) {
+  const { visibility, ...measured } = await page.evaluate(() => ({ width: innerWidth, height: innerHeight, devicePixelRatio, visibility: document.visibilityState }));
+  const report = { ...device.report(), page: measured };
+  if (display.viewport && Math.abs(report.page.width - display.viewport.width) > 1) {
+    report.note = `--viewport ${display.viewport.name} asked for a page ${display.viewport.width} wide and the device's density gives ${report.page.width}`;
+  }
+  const blank = pageVerdict({ ...measured, visibility });
+  if (blank) report.reason = blank;
+  return report;
+}
+
+async function deviceGesture(page, device, step, wait) {
+  const before = await page.evaluate(() => ({ width: innerWidth, height: innerHeight })).catch(() => null);
+  let out;
+  if (step.tap) {
+    await device.tap(step.tap);
+    out = { tap: step.tap, sent: true };
+  } else if (step.longPress) {
+    await device.longPress(step.longPress.at, step.longPress.ms);
+    out = { longPress: step.longPress.at, ms: step.longPress.ms, sent: true };
+  } else if (step.swipe) {
+    await device.swipe(step.swipe.from, step.swipe.to, step.swipe.ms);
+    out = { swipe: { from: step.swipe.from, to: step.swipe.to }, ms: step.swipe.ms, sent: true };
+  } else {
+    await device.rotate(step.rotate);
+    out = { rotate: step.rotate, sent: true };
+    if (before) {
+      await page.waitForFunction((was) => innerWidth !== was.width || innerHeight !== was.height, before, { timeout: 5_000 }).catch(() => {});
+    }
+  }
+  await wait(page, { quiet: 400, timeout: 8_000 });
+  const after = await page.evaluate(() => ({ width: innerWidth, height: innerHeight })).catch(() => null);
+  if (step.rotate) Object.assign(out, { page: after, changed: Boolean(before && after && (before.width !== after.width || before.height !== after.height)) });
+  return out;
 }
 
 async function ui(args, deps = liveDeps) {
   const headless = !args.includes("--headed");
   let steps;
   try {
-    steps = parseUiSteps(args);
+    steps = parseUiSteps(args, { device: deps.device ?? DEVICE });
   } catch (e) {
     deps.die(e.message);
   }
@@ -2926,8 +3852,8 @@ async function ui(args, deps = liveDeps) {
   }
 
   return deps.withEditor(
-    async ({ page, ctx, url, consoleLines, cleanups = [] }) => {
-      const result = { url, steps: [] };
+    async ({ page, ctx, url, consoleLines, cleanups = [], device = null }) => {
+      const result = { url, ...(hasDisplayFlags(DISPLAY) ? { display: displayReport(DISPLAY) } : {}), steps: [] };
       let monitoredWorker;
       const finishWorker = async () => {
         if (!monitoredWorker) return;
@@ -2938,7 +3864,7 @@ async function ui(args, deps = liveDeps) {
         monitoredWorker = null;
         return step.reason;
       };
-      const requireEditor = editorGate();
+      const requireEditor = (deps.editorGate ?? editorGate)();
       try {
         await openEditorPage(page, url);
         await deps.waitForApp(page);
@@ -2948,11 +3874,30 @@ async function ui(args, deps = liveDeps) {
         process.exitCode = 1;
         return result;
       }
+      const themeProblem = await renderedThemeProblem(page, result);
+      if (themeProblem) {
+        result.failed = [themeProblem];
+        deps.log(JSON.stringify(result, null, 2));
+        process.exitCode = 1;
+        return result;
+      }
+      if (device) {
+        result.device = await deviceReport(page, device);
+        if (result.device.reason) {
+          result.failed = [result.device.reason];
+          deps.log(JSON.stringify(result, null, 2));
+          process.exitCode = 1;
+          return result;
+        }
+      }
+      const revealed = new Set();
+      const reclaimed = await (deps.reclaimPreview ?? reclaimDriverPreview)(page);
+      if (reclaimed) result.previewReclaimed = reclaimed;
       result.startedOn = await deps.activeScreen(page);
       let gate = (await deps.interruptedSeed(page)) ? interruptedSeedError() : null;
       const expectedAtStart = await deps.editorExpectedHere(page);
       if (expectedAtStart === false) {
-        if (result.startedOn === "logic") result.startNote = "the run started on the logic screen's scripts tab, where there is no script editor; --screen main reaches it";
+        if (result.startedOn === "logic") result.startNote = "the run started on the Scripts page, where there is no script editor; --screen main reaches it";
       } else {
         const mountBudget = MOUNT_BUDGET_MS;
         const here = await deps.scriptEditorPresent(page, mountBudget);
@@ -3051,9 +3996,10 @@ async function ui(args, deps = liveDeps) {
                 const settleReason = `the script editor never settled within ${seconds(SETTLE_BUDGET_MS)} after the reload; later steps may have run without settled diagnostics`;
                 out.reason = out.reason ? `${out.reason}; also ${settleReason}` : settleReason;
               }
-              out.editorView = await page.evaluate(() => (document.querySelector('[role="tab"][id$="-trigger-main"]') ? "main" : "scripts-view"));
-              if (out.editorView === "scripts-view") {
-                const viewReason = `the logic pane is showing its fullscreen scripts view (another file is open); ${wrote} is not the file on screen. Close that file in the editor and re-run`;
+              const shown = await readEditorView(page);
+              out.editorView = shown.view;
+              if (shown.view === "scripts-view") {
+                const viewReason = `another script (${shown.uri}) is open in the script editor; ${wrote} is not the file on screen. Put --screen main before this step and re-run`;
                 out.reason = out.reason ? `${out.reason}; also ${viewReason}` : viewReason;
               }
             } else {
@@ -3088,6 +4034,8 @@ async function ui(args, deps = liveDeps) {
               continue;
             }
             result.steps.push(await typeInto(page, step.type, step.text, { settled: ready.ok === true }));
+          } else if (step.pressFocused) {
+            result.steps.push(await pressFocused(page, step.pressFocused, { wait: deps.waitForDomQuiet }));
           } else if (step.press) {
             const ready = await requireEditor(page, "key press", stepNo);
             if (ready.ok === false) {
@@ -3101,21 +4049,69 @@ async function ui(args, deps = liveDeps) {
               result.steps.push(gatedStep(step, ready.reason));
               continue;
             }
-            if (step.play) result.steps.push(await playPreview(page, step.play));
-            else if (step.advance) result.steps.push(await advanceGame(page, step.advance));
+            if (step.play) {
+              const played = await playPreview(page, step.play);
+              if (played.revealed) revealed.add(played.revealed);
+              result.steps.push(played);
+            } else if (step.advance) result.steps.push(await advanceGame(page, step.advance));
             else if (step.insert) result.steps.push(await insertText(page, step.insert, step.text, { settle: deps.waitForPreviewSettle, route: deps.routeLabel }));
             else result.steps.push(scrubReport(step.scrub, await scrubPreview(page, step.scrub, deps)));
+          } else if (step.step) {
+            const stub = notBuiltYet(step);
+            if (stub) {
+              result.steps.push(stub);
+              continue;
+            }
+            if (step.step === "play") {
+              const ready = await requireEditor(page, "PLAY", stepNo);
+              if (ready.ok === false) {
+                result.steps.push(gatedStep(step, ready.reason));
+                continue;
+              }
+            }
+            const { reveals, revealsItself } = NAMED_STEPS[step.step];
+            const reveal = revealsItself ? undefined : REVEALS[reveals];
+            const shown = reveal ? await reveal.show(page) : { revealed: false };
+            if (shown.revealed) revealed.add(reveals);
+            if (shown.reason) {
+              result.steps.push({ step: step.step, ran: false, reason: shown.reason });
+              continue;
+            }
+            const report = await NAMED_STEP_BODIES[step.step](page, step, { device });
+            if (report.revealed) revealed.add(report.revealed);
+            result.steps.push(shown.revealed ? { ...report, revealed: reveals } : report);
+          } else if (step.tap || step.longPress || step.swipe || step.rotate) {
+            result.steps.push(await deviceGesture(page, device, step, deps.waitForDomQuiet));
           } else if (step.click) {
             result.steps.push(await clickSurfaceButton(page, step.click));
           } else if (step.toggle) {
             result.steps.push(await toggleSurfaceOption(page, step.toggle));
           } else if (step.shotOf) {
-            const ready = await requireEditor(page, "screenshot", stepNo);
-            if (ready.ok === false) {
-              result.steps.push(gatedStep(step, ready.reason));
-              continue;
+            const { gate: shotNeeds, waitsFor } = shotGate(steps, index);
+            if (shotNeeds === "editor") {
+              const ready = await requireEditor(page, "screenshot", stepNo);
+              if (ready.ok === false) {
+                result.steps.push(gatedStep(step, ready.reason));
+                continue;
+              }
             }
-            result.steps.push(await shotOf(page, step.shotOf, step.out));
+            const painted = waitsFor ? await (deps.surfacePainted ?? surfacePainted)(page, waitsFor) : true;
+            let taken;
+            if (step.shotOf === "screen") {
+              const target = path.resolve(step.out);
+              fs.mkdirSync(path.dirname(target), { recursive: true });
+              await device.screenshot(target);
+              taken = { of: "screen", screenshot: target };
+            } else taken = await shotOf(page, step.shotOf, step.out);
+            if (waitsFor) {
+              taken.waitedFor = waitsFor.what;
+              if (painted !== true) {
+                const cause = typeof painted === "string" ? `settled but ${painted}` : `had not painted within ${seconds(PAINT_BUDGET_MS)} of the screenshot`;
+                const missed = `${waitsFor.what} ${cause}, so the picture may not show it`;
+                taken.reason = taken.reason ? `${taken.reason}; also ${missed}` : missed;
+              }
+            }
+            result.steps.push(taken);
           } else if (step.probe) {
             const code = fs.readFileSync(path.resolve(step.probe), "utf8");
             result.steps.push({
@@ -3147,8 +4143,14 @@ async function ui(args, deps = liveDeps) {
         result.readError = String(err.message || err).split("\n")[0];
       }
       await finishWorker();
+      for (const name of revealed) {
+        const hidden = await REVEALS[name].hide(page);
+        (result.hidAgain ??= []).push({ reveal: name, hidden: hidden.hidden, ...(hidden.reason ? { reason: hidden.reason } : {}) });
+      }
       result.failed = result.steps.filter((s) => s.reason).map((s) => s.reason);
       if (result.readError) result.failed.push(`read-back failed: ${result.readError}`);
+      if (result.previewReclaimed?.reason) result.failed.push(result.previewReclaimed.reason);
+      for (const hid of result.hidAgain ?? []) if (hid.reason) result.failed.push(`the ${hid.reveal} pane this run revealed was not hidden again: ${hid.reason}`);
       const captured = partitionConsole(consoleLines);
       result.consoleErrors = captured.errors;
       result.consoleNoise = captured.noise;
@@ -3235,6 +4237,7 @@ export {
   scriptEditorPresent,
   editorExpectedHere,
   editorGate,
+  openMainScript,
   activeScreen,
   waitForDomQuiet,
   focusEditor,
@@ -3289,6 +4292,7 @@ const liveDeps = {
   waitForDomQuiet,
   previewSummary,
   editorPainted,
+  surfacePainted,
   clickLine,
   documentLines,
   routeLabel,
@@ -3304,6 +4308,13 @@ const runAsCli =
   fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url));
 
 const [cmd, ...rest] = runAsCli ? process.argv.slice(2) : ["__imported__"];
+if (runAsCli && cmd === "audit" && hasDisplayFlags(DISPLAY)) {
+  die("audit chooses its own viewports and themes; --viewport, --color-scheme and --theme do not apply to it (--device android does)");
+}
+if (runAsCli && (hasDisplayFlags(DISPLAY) || DEVICE) && !DISPLAY_COMMANDS.includes(cmd) && cmd !== "audit") {
+  die(`--device, --viewport, --color-scheme and --theme apply to ${DISPLAY_COMMANDS.join(", ")} only, not ${cmd ?? "a missing command"}; --device also applies to audit`);
+}
+if (runAsCli && DEVICE && !findAdb()) die(adbMissingMessage());
 switch (cmd) {
   case "__imported__":
     break;
@@ -3324,6 +4335,9 @@ switch (cmd) {
     break;
   case "ui":
     await ui(rest);
+    break;
+  case "screenshot":
+    await screenshot(rest);
     break;
   case "seed":
     await seed(rest);
@@ -3354,9 +4368,81 @@ switch (cmd) {
     });
     break;
   }
+  case "audit": {
+    const { audit } = await import("./audit.mjs");
+    await audit(rest, {
+      device: DEVICE,
+      withEditor,
+      readState,
+      headCommit: () => execFileSync("git", ["rev-parse", "--short=10", "HEAD"], { cwd: REPO_ROOT, encoding: "utf8", windowsHide: true }).trim(),
+      launchEditorBrowser,
+      grantDurableStorage,
+      openEditorPage,
+      reloadEditorPage,
+      waitForApp,
+      seedProject,
+      switchScreen,
+      scriptEditorPresent,
+      settleEditor,
+      waitForDomQuiet,
+      protocolRequest,
+      placeCaret,
+      pressInEditor,
+      openAppMenu,
+      openAddMenu,
+      openPreviewSettings,
+      openProblems,
+      openFileMenu,
+      openAssetInspector,
+      log,
+      die,
+    });
+    break;
+  }
+  case "diagnostics": {
+    const { diagnostics } = await import("./diagnostics.mjs");
+    await diagnostics(rest, {
+      importPlaywright,
+      resolveChromiumExecutablePath,
+      chromiumChoiceLine,
+      withEditor,
+      openEditorPage,
+      reloadEditorPage,
+      waitForApp,
+      seedProject,
+      switchScreen,
+      scriptEditorPresent,
+      settleEditor,
+      log,
+      die,
+    });
+    break;
+  }
   case "timing": {
     const { timing } = await import("./timing.mjs");
     await timing(rest, {
+      importPlaywright,
+      resolveChromiumExecutablePath,
+      chromiumChoiceLine,
+      withEditor,
+      openEditorPage,
+      reloadEditorPage,
+      waitForApp,
+      seedProject,
+      switchScreen,
+      scriptEditorPresent,
+      settleEditor,
+      waitForGame,
+      waitForProgram,
+      clickLine,
+      log,
+      die,
+    });
+    break;
+  }
+  case "pacing": {
+    const { pacing } = await import("./pacing.mjs");
+    await pacing(rest, {
       importPlaywright,
       resolveChromiumExecutablePath,
       chromiumChoiceLine,
@@ -3387,11 +4473,15 @@ switch (cmd) {
         "  down [--force]        kill the server tree this session launched (--force: any session's)",
         "  verify [options]      drive the game preview and print a JSON report",
         "  ui [steps]            drive the editor's own panels and screens; print a JSON report",
+        "  screenshot <name> [--project <dir>] [--sd <file>] [--scrub <line>] [--step <name>]... [--out-dir <dir>] [--headed]  load the editor, seed and scrub as ui does, run the named steps and screenshot to <name>[-<viewport>][-<scheme>].png",
         "  seed --project <p>    load a project directory or exported zip into OPFS /local, then reload",
         "  seed --clear          empty OPFS /local (dot entries stay), then reload; with --project, clear first",
         "  redgreen [options]    prove a regression test fails on the base and passes on the fix",
-        "  measure [options]     time key press to painted preview at one line, in a browser profile of its own",
+        "  measure [options]     time a key press or a click to the painted preview at one line, in a browser profile of its own",
         "  timing input|metronome [options]  time input and audio against the running game, in a browser profile of its own",
+        "  diagnostics [options] time a typed edit to the language server's diagnostics for that file, in a browser profile of its own",
+        "  pacing [options]      play the pacing fixture's lines and report stalls, dropped frames and graphics work for each, in a browser profile of its own",
+        "  audit --out <dir> [--doc <file>] [options]  measure contrast, targets, keyboard, motion, forced colors and copy on every route",
         "",
         "verify options:",
         "  --fresh-sw       unregister and reload; report the controlling worker's script hash and console",
@@ -3408,17 +4498,37 @@ switch (cmd) {
         "  --complete <line>:<col>=<text>  type real keystrokes and read completion plus its info panel",
         "  --project <dir-or-zip>  replace OPFS /local with this project's files, then reload",
         "  --sd <file.sd>          load this script into OPFS /local/main.sd, then reload",
-        "  --screen <name>         click a tab: logic | assets | share, or one inside a pane: main | scripts | files | urls | game | screenplay",
+        "  --screen <name>         click a tab: logic | assets | share, or one inside a pane: image | audio | video | text | font | other (the Assets type tabs) | game | screenplay;",
+        "                          main opens main.sd from the Scripts page; scripts goes to the Scripts page",
         "  --open <panel>          open a panel on its shortcut: find (Ctrl+F) | goto (Ctrl+G)",
         "  --close <panel>         close it with Escape",
         "  --type <field>=<text>   real keystrokes into search | replace | line; \\n = Ctrl+Enter",
         "  --press <combo>         a key combo, e.g. Control+Shift+G (a shifted letter is uppercased)",
-        "  --click <button>        a panel button: next prev select replace replaceAll close submit",
+        "  --press-focused <combo> send a key combo to the focused control without focusing the script editor",
+        "  --click <button>        a panel button: next prev replace replaceAll close submit",
         "  --toggle <option>       flip a find-panel checkbox: case | re | word",
-        "  --shot <out.png>        screenshot the page",
-        "  --shot-of <what> <png>  screenshot one surface: find | goto | editor | hover | completion | page",
+        "  --shot <out.png>        screenshot the page (with --device android: the whole device screen, keyboard included)",
+        "  --shot-of <what> <png>  screenshot one surface: find | goto | editor | hover | completion | page | screen (device only)",
+        "  --step <name>           a named step: app-menu | dialog | drawer | file-menu | asset-inspector | add-menu | preview-settings",
+        "                          | play | problems | settings=<section> | focus-project-name | focus-script-name | wheel-list; one not built yet fails naming its ticket",
+        "  --tap X,Y               device only: tap at screen pixels X,Y",
+        "  --long-press X,Y[:MS]   device only: hold at X,Y (default 750 ms)",
+        "  --swipe X1,Y1:X2,Y2[:MS]  device only: swipe between two screen points (default 300 ms)",
+        "  --rotate <portrait|landscape>  device only: turn the display; restored when the run ends",
         "  --probe <file.js>       body of an async fn evaluated in the page; result -> JSON",
         "  --headed                run a visible browser instead of headless",
+        "",
+        "device options (verify, ui and screenshot):",
+        "  --device android        run in Chrome on the attached Android emulator over adb; see SKILL.md for its one-time setup",
+        "  --device-wait <seconds> how long to queue for the device while another driver holds it (default 900)",
+        "",
+        "display options (verify, ui and screenshot; any position on the command line):",
+        "  --viewport <preset|WxH> desktop 1440x900 | tablet 768x1024 | phone 360x780 | phone-large 430x932, or e.g. 1280x720;",
+        "                          phone and phone-large add touch, isMobile and device scale factor 3; without it the page is 1600x1000;",
+        "                          with --device android it sets the screen density so the page is that wide, restored when the run ends",
+        "  --color-scheme <light|dark>  the prefers-color-scheme the page sees, for checking the Automatic theme",
+        "  --theme <name>          the theme preference the page loads with, such as charcoal or chalk; without it the run starts under Automatic",
+        "  The emulator route is the bar for phone widths; the phone presets are quick checks, tablet and desktop are evidence.",
         "",
         "redgreen options:",
         "  --test <command>        the test invocation, run twice from the repo root",
@@ -3428,6 +4538,9 @@ switch (cmd) {
         "",
         "measure: see references/performance.md; `measure --help` lists its options.",
         "timing: see references/performance.md; `timing --help` lists its options.",
+        "diagnostics: see references/performance.md; `diagnostics --help` lists its options.",
+        "pacing: see references/pacing.md; `pacing --help` lists its options.",
+        "audit: see references/audit.md; `audit` without --out lists its options.",
       ].join("\n"),
     );
 }

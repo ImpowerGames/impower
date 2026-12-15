@@ -1,0 +1,6 @@
+scene start
+  local --[====[a]=====]b]====] function k(x: number)
+    return x
+  end
+  Value {k(5)}.
+end

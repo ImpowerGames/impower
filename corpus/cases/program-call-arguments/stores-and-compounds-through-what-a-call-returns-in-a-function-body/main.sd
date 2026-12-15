@@ -1,0 +1,59 @@
+function f0(a0)
+  return 4
+end
+function f1(a0)
+  return a0
+end
+function f2(a0, a1)
+  return tostring(a0) .. "/" .. tostring(a1)
+end
+function h2(self, a1)
+  return type(self) .. "/" .. tostring(a1)
+end
+function v0(...)
+  return select("#", ...)
+end
+function v1(a, ...)
+  return tostring(a) .. ":" .. select("#", ...)
+end
+function vf(...)
+  local first = ...
+  return select("#", first)
+end
+function mk()
+  local t = {}
+  return 5
+end
+function nine()
+  return 9
+end
+function g0()
+end
+function g1()
+  return 1
+end
+function g2()
+  return 1, 2
+end
+function g3()
+  return 1, 2, 3
+end
+function run()
+  local t = { a = { x = 1 }, s = "a", y = 5, 10 }
+  local gets = 0
+  local keys = 0
+  local o = { get = function() gets = gets + 1 return t end }
+  function o:me() return t end
+  local function key() keys = keys + 1 return "x" end
+  o.get().a.x += 2
+  o:me().a.x *= 10
+  o.get().a[key()] -= 1
+  o:me().s ..= "b"
+  o.get().y = 7
+  (t)[key()] = 4
+  o:me()[1] += 5
+  return t.a.x .. "/" .. t.s .. "/" .. t.y .. "/" .. t.x .. "/" .. t[1] .. "/" .. gets .. "/" .. keys
+end
+scene start
+  Got {run()}.
+end

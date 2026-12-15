@@ -1,0 +1,8 @@
+{
+  "area": "luau-cast-type-target-877",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/compiler/luauCastTypeTarget877.test.ts",
+    "test": "casts read their targets as types (#877) > reports only the extra qualifier in types.ui. --[[c]] Button"
+  }
+}

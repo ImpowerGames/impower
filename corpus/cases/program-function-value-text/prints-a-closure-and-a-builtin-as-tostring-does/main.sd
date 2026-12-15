@@ -1,0 +1,11 @@
+function make(n)
+  return function() return n end
+end
+
+scene start
+  local h = make(1)
+  local p = print
+  Values {h} and {p}.
+  Strings {tostring(h)} and {tostring(p)}.
+  done
+end

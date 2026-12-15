@@ -11,13 +11,25 @@ export interface MorphPolicy {
 }
 
 export interface MorphTiming {
+  trigger?: "appear" | "speech" | "change";
+  sync?: "none" | "beep";
   duration: number;
   delay: number;
   easing: string;
+  frame_rate: number;
   iterations: number | "infinite";
   direction: "normal" | "reverse" | "alternate" | "alternate-reverse";
   iteration_delay_min?: number;
   iteration_delay_max?: number;
+}
+
+export interface MorphReplayBlock {
+  from?: string | number;
+  to?: string | number;
+  chance?: string | number;
+  count?: number;
+  delay_min?: number;
+  delay_max?: number;
 }
 
 export interface MorphPose {
@@ -44,5 +56,7 @@ export interface Morph extends Reference<"morph">, MorphPolicy {
   layers: Record<string, MorphPolicy>;
   keyframes: MorphKeyframe[];
   timing: MorphTiming;
+  replay?: MorphReplayBlock;
   clips: MorphClip[];
+  default?: boolean;
 }

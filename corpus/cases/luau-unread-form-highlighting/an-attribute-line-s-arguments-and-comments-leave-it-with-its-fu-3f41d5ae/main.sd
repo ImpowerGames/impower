@@ -1,0 +1,4 @@
+@native --[=[x]]=] function f() return 7 end
+scene start
+  The answer is {f()}.
+end

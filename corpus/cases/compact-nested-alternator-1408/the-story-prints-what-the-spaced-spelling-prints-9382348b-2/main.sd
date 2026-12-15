@@ -1,0 +1,10 @@
+function f()
+  match match("x") | x = print(1) end | mage = print(2)
+    | other = print(3)
+  end
+  return 3
+end
+
+scene start
+  Value {f()}.
+end

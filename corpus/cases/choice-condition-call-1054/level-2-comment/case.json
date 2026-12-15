@@ -1,0 +1,8 @@
+{
+  "area": "choice-condition-call-1054",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/program/choiceConditionCall1054.test.ts",
+    "test": "a long string or block comment in a choice's condition ends at its own first close (I-1054) > level 2 comment"
+  }
+}

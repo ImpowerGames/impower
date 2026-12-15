@@ -1,0 +1,8 @@
+{
+  "area": "multiline-comment-after-type",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/MultilineCommentAfterType.test.ts",
+    "test": "a block comment spanning lines after a type, with a call after its close > return type runs the call"
+  }
+}

@@ -1,0 +1,9 @@
+function m()
+  local f = @native
+    ---@param x number
+    function(x) return x end
+  return f(4)
+end
+scene start
+  Value {m()}.
+end

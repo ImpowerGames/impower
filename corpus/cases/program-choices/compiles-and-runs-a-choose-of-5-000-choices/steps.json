@@ -1,0 +1,11 @@
+[
+  {"op":"createVm"},
+  {"op":"standing"},
+  {"op":"run"},
+  {"op":"run"},
+  {"op":"choose","index":4999},
+  {"op":"run"},
+  {"op":"run"},
+  {"op":"run"},
+  {"op":"run"}
+]

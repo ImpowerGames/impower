@@ -1,0 +1,8 @@
+function f()
+  local t = {branch = 4}
+  t.branch = t.branch + 1
+  return t.branch
+end
+scene start
+  Go {f()}.
+end

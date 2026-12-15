@@ -1,0 +1,19 @@
+
+scene start
+  & run()
+  done
+end
+
+function run()
+local mt = { __le = function(a, b) return a.n <= b.n end }
+local one = setmetatable({ n = 1 }, mt)
+local two = setmetatable({ n = 1 }, mt)
+host_record(one <= two)
+host_record(two <= one)
+end
+
+function host_record(...)
+  if select("#", ...) == 1 and (select(1, ...)) == true then
+  end
+  return true
+end

@@ -1,0 +1,13 @@
+const a = 0
+store fs = {}
+scene start
+  -> S(1)
+end
+scene S(v)
+  local a = v
+  & fs[v] = function() return a end
+  if v == 1 then
+    -> S(2)
+  end
+  Got {fs[1]()} {fs[2]()} {a}.
+end

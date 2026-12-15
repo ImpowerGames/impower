@@ -1,0 +1,8 @@
+{
+  "area": "lua-arithmetic",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/LuaArithmetic.test.ts",
+    "test": "fp specials: nan / inf / -0 (lines 95-103) > inf arithmetic and Lua-format tostring"
+  }
+}

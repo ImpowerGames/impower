@@ -5,8 +5,19 @@ import {
 import { CSS_UTILITIES } from "../constants/CSS_UTILITIES.js";
 import { STYLE_ALIASES } from "../constants/STYLE_ALIASES.js";
 import { STYLE_TRANSFORMERS } from "../constants/STYLE_TRANSFORMERS.js";
+import type {
+  StyleTransformer,
+  ThemeVariables,
+} from "../types/themeVariables.js";
+import {
+  escapeCssNames,
+  parseComponentValues,
+  splitAt,
+  TokenType,
+} from "./cssSyntax.js";
 import { getCssPropertyName } from "./getCssPropertyName.js";
 import { getCssWideKeyword } from "./getCssWideKeyword.js";
+import { resolveCustomPropertyNames } from "./resolveCustomPropertyNames.js";
 
 const LENGTH_PROPERTY_SUFFIX = /-(width|height|top|bottom|left|right)$/;
 
@@ -32,6 +43,14 @@ const getCssValueText = (value: unknown): string => {
 };
 
 const getUnrecognizedCssValue = (name: string, value: unknown): string => {
+  if (name === "animation-name") {
+    return splitAt(parseComponentValues(getCssValueText(value)), TokenType.Comma)
+      .map((part) => part.map(String).join(""))
+      .map((names, _, list) =>
+        escapeCssNames(list.length > 1 ? names.trim() : names),
+      )
+      .join(", ");
+  }
   if (LENGTH_PROPERTY_SUFFIX.test(name)) {
     if (Array.isArray(value)) {
       return value.map((x) => (isNumber(x) ? `${x}px` : x)).join(" ");
@@ -55,12 +74,23 @@ export const getSparklePropertyName = (key: string): string => {
   return aliases[name] ?? name;
 };
 
+const resolveAuthoredValue = (value: unknown): unknown => {
+  if (typeof value === "string") {
+    return resolveCustomPropertyNames(value);
+  }
+  if (Array.isArray(value)) {
+    return value.map(resolveAuthoredValue);
+  }
+  return value;
+};
+
 export const getCssEquivalent = (
   key: string,
-  value: unknown,
+  authoredValue: unknown,
+  theme: ThemeVariables,
   includeUnrecognized = true,
 ): [cssPropName: string, cssPropValue: string][] => {
-  const styleTransformers: Record<string, (v: string) => string> =
+  const styleTransformers: Record<string, StyleTransformer> =
     STYLE_TRANSFORMERS;
 
   const cssUtilities: Record<
@@ -70,6 +100,7 @@ export const getCssEquivalent = (
 
   const entries: [string, string][] = [];
 
+  const value = resolveAuthoredValue(authoredValue);
   const sparklePropName = getSparklePropertyName(key);
   const cssUtility = cssUtilities[sparklePropName];
   const text = getCssValueText(value);
@@ -85,7 +116,7 @@ export const getCssEquivalent = (
     if (defaultSelector) {
       for (let [k, v] of Object.entries(defaultSelector)) {
         if (v === "") {
-          v = resolve(text);
+          v = resolve(text, theme);
         }
         if (v) {
           entries.push([k, v]);
@@ -96,7 +127,7 @@ export const getCssEquivalent = (
     if (valueSelector && valueSelector !== defaultSelector) {
       for (let [k, v] of Object.entries(valueSelector)) {
         if (v === "") {
-          v = resolve(text);
+          v = resolve(text, theme);
         }
         if (v) {
           entries.push([k, v]);

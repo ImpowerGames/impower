@@ -1,0 +1,7 @@
+function f()
+  type Baz = ?
+  return 5
+end
+scene start
+  Value {f()}.
+end

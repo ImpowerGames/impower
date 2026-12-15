@@ -1,0 +1,8 @@
+{
+  "area": "upvalue-flattening",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/UpvalueFlattening.test.ts",
+    "test": "upvalue flattening (nested re-capture) > write through a flattened upvalue reaches the original cell"
+  }
+}

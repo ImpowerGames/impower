@@ -1,0 +1,8 @@
+{
+  "area": "choice-condition-call-1054",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/program/choiceConditionCall1054.test.ts",
+    "test": "a choice line whose condition cannot be read is reported and leaves the next choice alone (I-1054, I-1954) > an interpolation holding a long string"
+  }
+}

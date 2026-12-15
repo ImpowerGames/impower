@@ -1,0 +1,16 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+local function outer(g)
+  local function change() function g() return 3 end end
+  change()
+  return g()
+end
+assert(outer(nil) == 3, tostring(outer(nil)))
+
+end

@@ -1,0 +1,10 @@
+function f()
+  local b = 4
+  local a, g = 1,
+    b :: number
+  local c, h = 1, b :: number
+  return g + h
+end
+scene start
+  Value {f()}.
+end

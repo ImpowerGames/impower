@@ -1,0 +1,8 @@
+{
+  "area": "multi-target-property-assignment",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/MultiTargetPropertyAssignment.test.ts",
+    "test": "multi-target reassignment with property targets > multi-return spread into mixed targets"
+  }
+}

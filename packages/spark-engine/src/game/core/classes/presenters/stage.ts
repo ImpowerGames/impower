@@ -1,0 +1,77 @@
+import type { Instructions } from "../../types/Instructions";
+import type { Game } from "../Game";
+
+export function clearStage(
+  game: Game,
+  instructions: Instructions,
+  transientLayers: string[],
+): void {
+  if (!instructions.extended) {
+    const written = new Set(
+      Object.keys(instructions.image ?? {}).map((key) =>
+        key.replace(/#\d+$/, ""),
+      ),
+    );
+    game.module.ui.image.clearMarked(
+      transientLayers.filter((layer) => !written.has(layer)),
+    );
+  }
+  game.module.ui.image.restoreCleared(instructions);
+}
+
+export function applyLayoutDirectives(
+  game: Game,
+  instructions: Instructions,
+  instant?: boolean,
+): void {
+  if (instructions.layout) {
+    const settle =
+      !!instant || game.module.ui.still || Boolean(game.context.system.simulating);
+    Object.values(instructions.layout).forEach((events) =>
+      game.module.ui.composeWait(
+        game.module.ui.applyLayoutInstructions(events, settle),
+      ),
+    );
+  }
+}
+
+export function writeStage(
+  game: Game,
+  instructions: Instructions,
+  instant?: boolean,
+  time?: number,
+  layoutsApplied = false,
+  textOnly = false,
+): void {
+  if (textOnly) {
+    game.module.ui.settleLinePictures();
+  } else {
+    game.module.ui.noteImageRecordsBeforeWrite();
+    if (instructions.image) {
+      Object.entries(instructions.image).forEach(([target, events]) =>
+        game.module.ui.image.write(
+          target,
+          events,
+          instant,
+          time,
+          instructions.speaker?.character,
+        ),
+      );
+    }
+  }
+
+  game.module.ui.speak(instructions.speech, instant, time);
+
+  if (!layoutsApplied) {
+    applyLayoutDirectives(game, instructions, instant);
+  }
+
+  game.module.ui.streams.show(Boolean(instant), time);
+  if (textOnly) {
+    game.module.ui.casts.showText();
+  } else {
+    game.module.ui.casts.show(Boolean(instant), time);
+  }
+
+  game.module.ui.refreshLayouts();
+}

@@ -1,0 +1,10 @@
+
+function pick(scene, branch)
+  scene = "left"
+  branch += 1
+  return scene .. branch
+end
+scene start
+:
+  Got {pick("x", 1)}.
+end

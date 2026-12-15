@@ -1,0 +1,11 @@
+scene start
+  choose
+    + [A]
+      A.
+    + [B]
+      local foo = 4
+  then
+    local f = function() return foo end
+    Got {foo} {f()}.
+  end
+end

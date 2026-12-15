@@ -1,0 +1,7 @@
+scene start
+  choose
+    * (lock) if true BUNNY [send]: Pick the lock
+  end
+  Done.
+  done
+end

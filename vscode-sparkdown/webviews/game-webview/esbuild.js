@@ -1,6 +1,9 @@
 import * as esbuild from "esbuild";
 import fs from "fs";
 import path from "path";
+import { fileURLToPath } from "url";
+import { impowerUiBuildOptions } from "../impowerUiBuildOptions.mjs";
+import { tailwindLoader } from "../tailwindLoader.mjs";
 
 const PRODUCTION = process.argv.includes("--production");
 const WATCH = process.argv.includes("--watch");
@@ -29,6 +32,7 @@ const LOG_PREFIX =
   (WATCH ? "[watch] " : "") + `${path.basename(process.cwd())}: `;
 
 const workerInputs = new Set();
+const tailwindInputs = new Set();
 
 /** @type {import('esbuild').Plugin} **/
 const esbuildInlineWorkerPlugin = (extraConfig) => ({
@@ -96,7 +100,7 @@ const esbuildProblemMatcher = () => ({
 });
 
 /** @type {import('esbuild').BuildOptions} BuildOptions **/
-const config = {
+export const config = {
   bundle: true,
   minify: PRODUCTION,
   sourcemap: !PRODUCTION,
@@ -108,19 +112,25 @@ const config = {
   target: "es2020",
   platform: "browser",
   format: "esm",
+  ...impowerUiBuildOptions,
   entryPoints: ["./game-webview.ts"],
   outfile: "../../out/webviews/game-webview.js",
-  plugins: [rawPlugin, esbuildInlineWorkerPlugin(), esbuildProblemMatcher()],
+  plugins: [
+    rawPlugin,
+    tailwindLoader(tailwindInputs),
+    esbuildInlineWorkerPlugin(),
+    esbuildProblemMatcher(),
+  ],
   metafile: WATCH,
 };
 
 async function main() {
   const ctx = await esbuild.context(config);
   if (WATCH) {
-    // workaround(esbuild): ctx.watch() polls the build graph's files rather than using change notifications
+    // workaround(esbuild): ctx.watch() polls the build graph's files rather than using change notifications (seen with esbuild 0.25.12)
     const { watchBuild } = await import("../../../scripts/esbuild-watch.mjs");
     await watchBuild(ctx, {
-      extraInputs: () => workerInputs,
+      extraInputs: () => [...workerInputs, ...tailwindInputs],
       onError: (e) => console.error(LOG_PREFIX + "rebuild failed:", e?.message ?? e),
     });
   } else {
@@ -129,7 +139,12 @@ async function main() {
   }
 }
 
-main().catch((e) => {
-  console.error(e);
-  process.exit(1);
-});
+if (
+  process.argv[1] &&
+  fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
+) {
+  main().catch((e) => {
+    console.error(e);
+    process.exit(1);
+  });
+}

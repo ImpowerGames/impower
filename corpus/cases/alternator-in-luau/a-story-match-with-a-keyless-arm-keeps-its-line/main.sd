@@ -1,0 +1,4 @@
+scene start
+  Value {match "x" | | x = "m" end}.
+  Then {match "x" | "k" | x = "m" end}.
+end

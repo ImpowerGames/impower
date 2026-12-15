@@ -1,0 +1,8 @@
+scene start
+  Value {f()}.
+end
+function f()
+  local _v: number
+    | string
+  return 5
+end

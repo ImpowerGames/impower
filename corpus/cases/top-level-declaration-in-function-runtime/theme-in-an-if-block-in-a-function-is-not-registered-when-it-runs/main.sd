@@ -1,0 +1,14 @@
+theme dawn {
+  g = 1
+}
+function f()
+  if true then
+    theme dusk {
+      g = 7
+    }
+  end
+  return 0
+end
+scene start
+  Go {f()}. Registered {theme.dusk ~= nil}.
+end

@@ -1,0 +1,9 @@
+scene start
+  repeat
+    if true then
+      Hi.
+  until true
+
+  Closing line.
+  done
+end

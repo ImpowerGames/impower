@@ -1,0 +1,11 @@
+function a()
+  const X = 1
+  return X
+end
+function b()
+  const X = 2
+  return X
+end
+scene start
+  Go {a()} {b()}.
+end

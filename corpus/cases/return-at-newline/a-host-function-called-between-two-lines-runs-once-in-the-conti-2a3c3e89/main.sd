@@ -1,0 +1,10 @@
+
+scene start
+  First.
+  & tick()
+  Second.
+end
+
+function tick(...)
+  return 1
+end

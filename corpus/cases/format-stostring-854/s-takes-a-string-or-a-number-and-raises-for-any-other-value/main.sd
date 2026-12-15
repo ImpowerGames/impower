@@ -1,0 +1,29 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+
+local function raises(expected, ...)
+  local ok, err = pcall(string.format, ...)
+  assert(not ok and err == expected, tostring(err))
+end
+local t = setmetatable({}, { __tostring = function() return "gororoba" end })
+raises("invalid argument #2 to 'format' (string expected, got table)", "%s", t)
+raises("invalid argument #2 to 'format' (string expected, got table)", "%.3s", t)
+raises("invalid argument #2 to 'format' (string expected, got nil)", "%s", nil)
+raises("invalid argument #2 to 'format' (string expected, got boolean)", "%s", true)
+raises("invalid argument #3 to 'format' (string expected, got boolean)", "%s|%s", 1, true)
+raises("invalid argument #2 to 'format' (string expected, got function)", "%s", print)
+assert(string.format("%s", 42) == "42")
+assert(string.format("%s", 1.5) == "1.5")
+assert(string.format("%s", "x") == "x")
+assert(string.format("%.3s", "gororoba") == "gor")
+assert(string.format("[%10s]", "gororoba") == "[  gororoba]")
+assert(string.format("%s|%s", 1, "a") == "1|a")
+
+
+end

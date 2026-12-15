@@ -1,0 +1,6 @@
+const function f()
+  return 7
+end
+scene start
+  Value {f()}.
+end

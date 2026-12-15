@@ -1,0 +1,13 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+local obj = { count = 10 }
+obj.count += 5
+assert(obj.count == 15, "got " .. tostring(obj.count))
+
+end

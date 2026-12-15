@@ -1,0 +1,9 @@
+scene start
+  local T = 5
+  local get = function() return T end
+  local function peek() return T end
+  Got {get()} {peek()} {T}.
+end
+scene T
+  Visited.
+end

@@ -1,12 +1,15 @@
 import {
   type Input,
   NodeSet,
+  NodeType,
   type PartialParse,
   Tree,
   TreeBuffer,
   TreeFragment,
 } from "@lezer/common";
-import { Compiler } from "../../compiler/classes/Compiler";
+import { Compiler, type CompilerJournal } from "../../compiler/classes/Compiler";
+import { FlatBufferCursor } from "../../compiler/classes/FlatBufferCursor";
+import { type IReusedRecords } from "../../compiler/types/IReusedRecords";
 import { NodeID } from "../../core/enums/NodeID";
 import { Grammar } from "../../grammar/classes/Grammar";
 import { ResumableTokenizer } from "../../grammar/classes/ResumableTokenizer";
@@ -21,6 +24,8 @@ export class TextmateGrammarParse implements PartialParse {
   declare protected region: TextmateParseRegion;
 
   declare protected compiler: Compiler;
+
+  declare protected journal?: CompilerJournal;
 
   declare protected tokenizer: ResumableTokenizer;
 
@@ -53,14 +58,18 @@ export class TextmateGrammarParse implements PartialParse {
         const cachedCompiler = Object.values(
           (f.tree as any).props as any[],
         ).find((v) => v instanceof Compiler);
-        if (cachedCompiler) {
+        if (cachedCompiler && cachedCompiler.grammar === grammar) {
           const stampedEpoch = (f.tree as any).__compilerEpoch;
           if (
             stampedEpoch !== undefined &&
             stampedEpoch !== cachedCompiler.reuseEpoch
           ) {
-            break;
+            if (!cachedCompiler.canRollBackTo(stampedEpoch)) {
+              break;
+            }
+            cachedCompiler.rollback();
           }
+          this.journal = cachedCompiler.beginParseJournal();
           const restartFrom = cachedCompiler.reuse(
             this.region.edit.from,
             this.region.edit.to,
@@ -85,8 +94,8 @@ export class TextmateGrammarParse implements PartialParse {
     const resume = this.compiler.resumeState;
     this.compiler.resumeState = undefined;
     const base =
-      resume && resume.frames.length > 0
-        ? Math.min(resume.frames[0]!.openedAtAbs, this.region.from)
+      resume && resume.openedAtAbs.length > 0
+        ? Math.min(resume.openedAtAbs[0]!, this.region.from)
         : this.region.from;
     const anchor = this.findLineStart(base);
 
@@ -100,7 +109,7 @@ export class TextmateGrammarParse implements PartialParse {
     } else if (this.region.from > anchor) {
       this.tokenizer.skip(this.region.from - anchor);
     }
-    this.tokenizer.emitSplitSignals = this.region.from > 0 || !!this.region.edit;
+    this.tokenizer.emitSplitSignals = true;
   }
 
   get done() {
@@ -138,6 +147,9 @@ export class TextmateGrammarParse implements PartialParse {
   }
 
   protected finish(): Tree {
+    if (this.journal) {
+      this.journal.finished = true;
+    }
     const pending = this.tokenizer.flushPending();
     if (pending) {
       this.compiler.add(pending);
@@ -155,10 +167,12 @@ export class TextmateGrammarParse implements PartialParse {
 
     if (result) {
       const buffer = result.cursor;
-      const reused = result.reused.map(
-        (b) => new TreeBuffer(b.buffer, b.length, nodeSet),
-      ) as unknown as readonly Tree[];
       const maxBufferLength = result.maxBufferLength;
+      const reused = result.reused.map((b) =>
+        "buffer" in b
+          ? new TreeBuffer(b.buffer, b.length, nodeSet)
+          : this.reusedTree(b, maxBufferLength),
+      ) as unknown as readonly Tree[];
       const tree = Tree.build({
         topID,
         buffer,
@@ -168,7 +182,7 @@ export class TextmateGrammarParse implements PartialParse {
         length,
         maxBufferLength,
       });
-      // workaround(@lezer/common): Tree offers no public way to attach a NodeProp after construction, so the private props field is written directly
+      // workaround(@lezer/common): Tree offers no public way to attach a NodeProp after construction, so the private props field is written directly (seen with @lezer/common 1.5.2)
       const props = Object.create(null);
       props[(cachedCompilerProp as any).id] = this.compiler;
       (tree as any).props = props;
@@ -179,6 +193,23 @@ export class TextmateGrammarParse implements PartialParse {
     const topNode = this.compiler.grammar.nodes[topID];
     const topNodeType = topNode?.props["nodeType"];
     return new Tree(topNodeType, [], [], length);
+  }
+
+  protected reusedTree(run: IReusedRecords, maxBufferLength: number): Tree {
+    if (!run.tree || run.maxBufferLength !== maxBufferLength) {
+      const records = run.records();
+      const built = Tree.build({
+        topID: NodeID.none,
+        buffer: new FlatBufferCursor(records, records.length),
+        nodeSet: this.nodeSet,
+        start: 0,
+        length: run.length,
+        maxBufferLength,
+      });
+      run.tree = new Tree(NodeType.none, built.children, built.positions, run.length);
+      run.maxBufferLength = maxBufferLength;
+    }
+    return run.tree;
   }
 
   protected findLineStart(pos: number): number {
@@ -254,12 +285,23 @@ export class TextmateGrammarParse implements PartialParse {
   }
 
   protected tryImpureSplice(): boolean {
-    const ahead = this.compiler.ahead;
-    const first = ahead?.first;
-    if (!ahead || !first) {
+    let ahead = this.compiler.ahead;
+    if (!ahead?.first || !this.region.contiguous) {
       return false;
     }
-    if (!this.region.contiguous) {
+    if (this.parsedPos > ahead.first.from) {
+      const next = ahead.findAheadSplitPoint(this.parsedPos - 1);
+      if (!next.chunk || next.index == null) {
+        this.compiler.ahead = undefined;
+        return false;
+      }
+      if (next.index > 0) {
+        ahead = ahead.split(next.index).right;
+        this.compiler.ahead = ahead;
+      }
+    }
+    const first = ahead.first;
+    if (!first) {
       return false;
     }
     if ((ahead.last?.to ?? 0) < this.region.to) {
@@ -296,11 +338,11 @@ export class TextmateGrammarParse implements PartialParse {
     const deltas: number[] = [];
     const trueAbs: number[] = [];
     for (let i = 0; i < seedLen; i++) {
-      if (arriving.stack.ids[i] !== seeds.ids[i]) {
+      if (arriving.stack.id(i) !== seeds.ids[i]) {
         return false;
       }
-      deltas.push(arriving.stack.children[i]! - seeds.children[i]!);
-      trueAbs.push(arriving.from + (arriving.stack.positions[i]! | 0));
+      deltas.push(arriving.stack.childCount(i) - seeds.children[i]!);
+      trueAbs.push(arriving.from + arriving.stack.position(i));
     }
 
     const frameOpenPositions = this.tokenizer.frameOpenPositions();
@@ -358,6 +400,10 @@ export class TextmateGrammarParse implements PartialParse {
       }
 
       this.parsedPos = this.region.compensate(pos, matchLength);
+
+      if (this.tokenizer.emittedAtThisLineStart) {
+        this.compiler.packet.holdPureSplitAt(this.parsedPos);
+      }
 
       let addedChunk = false;
 

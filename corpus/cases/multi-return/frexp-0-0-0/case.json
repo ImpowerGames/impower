@@ -1,0 +1,8 @@
+{
+  "area": "multi-return",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/MultiReturn.test.ts",
+    "test": "math.frexp > frexp(0) = (0, 0)"
+  }
+}

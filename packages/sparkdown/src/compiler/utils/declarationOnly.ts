@@ -14,7 +14,9 @@ const DECLARATIONS = nodeNameSet([
   "LuauComponent",
   "LuauAnimation",
   "LuauTheme",
+  "LuauFraming",
   "LuauMorph",
+  "LuauStream",
   "LuauExternalDeclaration",
   "LuauDataTypeDeclaration",
   "LuauFunctionTypeDeclaration",
@@ -34,12 +36,12 @@ export const FLOWS = nodeNameSet(["Scene", "Branch"]);
 const STRUCTURE = nodeNameSet(["LuauEndKeyword", "Include", "FrontMatter"]);
 
 export function topLevelStatements(
-  top: SyntaxNode,
+  nodes: readonly SyntaxNode[],
   read: (from: number, to: number) => string,
 ): Map<number, boolean> {
   const found = new Map<number, boolean>();
   let depth = 0;
-  for (let node = top.firstChild; node; node = node.nextSibling) {
+  for (const node of nodes) {
     if (FLOWS.has(node.name)) {
       depth += 1;
     } else if (node.name === "LuauEndKeyword") {
@@ -50,6 +52,32 @@ export function topLevelStatements(
       !node.name.endsWith("Comment")
     ) {
       found.set(node.from, declares(node, read));
+    }
+  }
+  return found;
+}
+
+export function sceneStatementsAfterBranches(
+  nodes: readonly SyntaxNode[],
+): number[] {
+  const found: number[] = [];
+  let depth = 0;
+  let afterBranch = false;
+  for (const node of nodes) {
+    if (node.name === "Scene") {
+      if (depth === 0) {
+        afterBranch = false;
+      }
+      depth += 1;
+    } else if (node.name === "Branch") {
+      if (depth === 1) {
+        afterBranch = true;
+      }
+      depth += 1;
+    } else if (node.name === "LuauEndKeyword") {
+      depth = Math.max(0, depth - 1);
+    } else if (depth === 1 && afterBranch) {
+      found.push(node.from);
     }
   }
   return found;
@@ -100,7 +128,7 @@ const runsWholly = (
   return !declares(node, read);
 };
 
-const declares = (
+export const declares = (
   node: SyntaxNode,
   read: (from: number, to: number) => string,
 ): boolean => {

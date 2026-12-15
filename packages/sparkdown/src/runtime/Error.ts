@@ -13,10 +13,16 @@ export interface RaisedError {
   address?: number;
 }
 
+export interface DiagnosticDetail {
+  code: string;
+  data?: unknown;
+}
+
 export type ErrorHandler = (
   message: string,
   type: ErrorType,
   source: SourceMetadata | null,
+  detail?: DiagnosticDetail | null,
 ) => void;
 
 export type RuntimeErrorHandler = (

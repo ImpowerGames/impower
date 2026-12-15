@@ -1,0 +1,16 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+local a = 1
+function foo()
+  return function() a = a + 10 end
+end
+foo()()
+assert(a == 11, "got " .. tostring(a))
+
+end

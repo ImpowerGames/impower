@@ -1,0 +1,8 @@
+{
+  "area": "program-functions",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/program/programFunctions.test.ts",
+    "test": "upvalues > are shared by sibling closures, and each pass of a loop closes its own"
+  }
+}

@@ -1,0 +1,8 @@
+function f()
+  local x = 7
+  local a: number, b: number = 1, x
+  return b
+end
+scene start
+  Value {f()}.
+end

@@ -1,0 +1,8 @@
+{
+  "area": "glue",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/Glue.test.ts",
+    "test": "Glue — ported from ink fixture rewrites > inline interpolation of function-return string (rewrite of inkjs `implicit_inline_glue.ink`)"
+  }
+}

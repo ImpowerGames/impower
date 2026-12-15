@@ -1,0 +1,10 @@
+scene start
+  -> main
+end
+scene main
+  choose
+    + Say {"a // b"}
+      Hi.
+      done
+  end
+end

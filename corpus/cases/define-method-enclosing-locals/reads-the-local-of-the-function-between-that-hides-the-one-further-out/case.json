@@ -1,0 +1,8 @@
+{
+  "area": "define-method-enclosing-locals",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/DefineMethodEnclosingLocals.test.ts",
+    "test": "a method of a define written in a function > reads the local of the function between that hides the one further out"
+  }
+}

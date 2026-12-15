@@ -1,0 +1,9 @@
+scene start
+  -> later more words
+end
+
+scene later
+  Later.
+  fin
+
+end

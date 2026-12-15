@@ -1,0 +1,10 @@
+store f = nil
+scene start
+  local a = 1
+  repeat
+    local a = 2
+    & f = function() return a end
+  until true
+  local a = 3
+  Got {f()}.
+end

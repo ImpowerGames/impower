@@ -1,0 +1,16 @@
+store open = true
+scene start
+  choose
+    if open then
+      Before the gated choice.
+      * Pay
+        Paid.
+        Paid again.
+      + Wait
+        Waited.
+    end
+    + Leave
+      Left.
+  end
+  After.
+end

@@ -1,0 +1,8 @@
+{
+  "area": "alternator-in-luau",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/AlternatorInLuau.test.ts",
+    "test": "a sequential alternator used as a value in a function (I-1284) > cycle, as a statement: an arm's local is gone after the alternator"
+  }
+}

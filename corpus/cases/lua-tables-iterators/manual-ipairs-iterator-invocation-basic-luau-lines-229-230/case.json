@@ -1,0 +1,8 @@
+{
+  "area": "lua-tables-iterators",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/LuaTablesIterators.test.ts",
+    "test": "iterator protocol > manual ipairs iterator invocation (basic.luau lines 229-230)"
+  }
+}

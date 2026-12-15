@@ -1,0 +1,8 @@
+{
+  "area": "story-block-comment",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/StoryBlockComment.test.ts",
+    "test": "`/* */` story block comments > an inline comment keeps the text around it and drops the whitespace before it"
+  }
+}

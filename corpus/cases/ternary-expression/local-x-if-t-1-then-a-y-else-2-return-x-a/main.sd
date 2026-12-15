@@ -1,0 +1,8 @@
+scene start
+  Value {f()}.
+end
+function f()
+  local t = {1}
+  local x = if t[1] then {a = "y"} else 2
+  return x.a
+end

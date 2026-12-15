@@ -1,0 +1,8 @@
+{
+  "area": "glued-empty-arm",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/GluedEmptyArm.test.ts",
+    "test": "a glued alternator with an empty alternative > \"It is .. match(1) | cool | .. today.\" plays like \"It is .. match(1) | cool | warm .. today.\" without its words"
+  }
+}

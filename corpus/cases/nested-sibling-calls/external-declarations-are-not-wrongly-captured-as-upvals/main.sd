@@ -1,0 +1,19 @@
+
+
+scene start
+  & run()
+  done
+end
+
+function run()
+function inner()
+  host_record(99)
+end
+inner()
+end
+
+function host_record(...)
+  if select("#", ...) == 1 and (select(1, ...)) == 99 then
+  end
+  return 99
+end

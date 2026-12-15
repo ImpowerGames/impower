@@ -1,0 +1,8 @@
+{
+  "area": "flow-scoped-locals",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/program/flowScopedLocals.test.ts",
+    "test": "a closure written in the scene > calls an attributed local function of the scene named like a stdlib namespace"
+  }
+}

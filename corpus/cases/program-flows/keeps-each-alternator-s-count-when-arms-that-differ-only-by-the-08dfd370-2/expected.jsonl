@@ -1,0 +1,5 @@
+{"op":"createVm","ok":true,"diagnostics":[]}
+{"op":"loadSave","ok":true,"report":{"beat":4,"beats":5,"exact":true,"warnings":[],"chosen":null},"chose":null,"diagnostics":[]}
+{"op":"start","ok":true}
+{"op":"standing","status":"ready","untouched":false,"at":"main.sd:3:3","previous":null,"restsAfter":null,"callDepth":1}
+{"op":"run","stop":{"kind":"beat","beat":{"text":"Pick A1.\n","styledText":"Pick A1.\n","tags":[],"display":[{"target":"action","text":"Pick A1."}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:5:3","previous":"main.sd:7:7","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}

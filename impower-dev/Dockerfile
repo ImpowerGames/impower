@@ -8,14 +8,8 @@
 FROM node:20-slim AS builder
 WORKDIR /app
 
-# Public, client-side config baked into the browser bundle at build time. These
-# are exposed to the browser (hence the BROWSER_ prefix) and are not secrets.
 ARG VITE_SPARKDOWN_PLAYER_ORIGIN
-ARG BROWSER_GOOGLE_API_KEY
-ARG BROWSER_GOOGLE_OAUTH_CLIENT_ID
-ENV VITE_SPARKDOWN_PLAYER_ORIGIN=$VITE_SPARKDOWN_PLAYER_ORIGIN \
-    BROWSER_GOOGLE_API_KEY=$BROWSER_GOOGLE_API_KEY \
-    BROWSER_GOOGLE_OAUTH_CLIENT_ID=$BROWSER_GOOGLE_OAUTH_CLIENT_ID
+ENV VITE_SPARKDOWN_PLAYER_ORIGIN=$VITE_SPARKDOWN_PLAYER_ORIGIN
 
 # Copy the whole monorepo (.dockerignore prunes node_modules/, out/, dist/).
 COPY . .
@@ -27,7 +21,7 @@ RUN npm run build --workspace=impower-dev
 
 # Assemble a minimal production node_modules. build.ts bundles the entire server
 # into out/api/index.js and leaves only a few packages external (fastify, several
-# @fastify/* plugins, dotenv, googleapis). collect-runtime-deps.mjs derives that
+# @fastify/* plugins, dotenv). collect-runtime-deps.mjs derives that
 # closure from the built artifact itself — pinned to impower-dev's own ranges —
 # so the runtime image never drifts from what the bundle requires.
 RUN mkdir -p /deploy && \

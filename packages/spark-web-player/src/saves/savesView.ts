@@ -77,6 +77,35 @@ export const saveDetail = (row: SaveRow): string => {
     : `${place} · ${saveTime(row.time)}`;
 };
 
+export const savesEscape = (
+  state: SavesViewState,
+  draftKey: string | null,
+): "back" | "close" | null => {
+  if (!state.open || state.renaming || state.rowMenu) {
+    return null;
+  }
+  if (state.values) {
+    return draftKey !== null && state.values.drafts[draftKey] !== undefined
+      ? null
+      : "back";
+  }
+  return "close";
+};
+
+export const SAVE_ROW_MENU_ATTRIBUTE = "data-saves-row-menu";
+
+export const rowMenuTakesPress = (
+  state: SavesViewState,
+  target: EventTarget | null,
+): boolean =>
+  !!state.rowMenu ||
+  (target instanceof Element && !!target.closest(`[${SAVE_ROW_MENU_ATTRIBUTE}]`));
+
+export const draftKeyOf = (target: EventTarget | null): string | null =>
+  (target as Element | null)
+    ?.closest?.(".saves-value-row")
+    ?.getAttribute("data-key") ?? null;
+
 export const saveGroups = (
   saves: readonly SaveRow[],
 ): { kind: SaveRow["kind"]; label: string; rows: SaveRow[] }[] =>

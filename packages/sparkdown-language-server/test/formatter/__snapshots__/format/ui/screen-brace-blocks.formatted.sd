@@ -1,0 +1,6 @@
+screen menu {
+  config {
+    text "a"
+    nested { text "b"; text "c" }
+  }
+}

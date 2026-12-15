@@ -1,0 +1,8 @@
+{
+  "area": "packed-luau-values-3220",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/program/packedLuauValues3220.test.ts",
+    "test": "table constructors carry typed keys (I-3220) > spreads every value of a final unkeyed call, and only the first of a keyed one"
+  }
+}

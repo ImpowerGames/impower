@@ -1,0 +1,7 @@
+function f()
+  type Bar = |?
+  return 5
+end
+scene start
+  Value {f()}.
+end

@@ -1,0 +1,9 @@
+function inc()
+  count = count + 1
+end
+scene start
+  count = 0
+  & inc()
+  & inc()
+  Got {count}.
+end

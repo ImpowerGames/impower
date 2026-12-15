@@ -5,6 +5,7 @@ import {
   chunkId,
   exportCount,
   exportSymbol,
+  sameChunks,
   type ProgramChunk,
 } from "./ProgramChunk";
 
@@ -18,10 +19,6 @@ const definitionKey = (root: ProgramRoot, symbol: number): string => {
   const chunk = at.sequence.arrays.chunks[at.entry];
   return `${at.sequence.id}:${chunk ? chunkId(chunk) : -1}:${at.offset}`;
 };
-
-const sameInitialization = (before: ProgramRoot, after: ProgramRoot) =>
-  before.initialization.length === after.initialization.length &&
-  before.initialization.every((chunk, i) => chunk === after.initialization[i]);
 
 export const rootChanges = (
   before: ProgramRoot | undefined,
@@ -118,7 +115,7 @@ const wholeRootChanges = (
   }
   let initializers =
     !before ||
-    !sameInitialization(before, after) ||
+    !sameChunks(before.initialization, after.initialization) ||
     !before.tables?.luauEntry !== !after.tables?.luauEntry;
   if (!initializers) {
     const was = functionChunksOf(before!);

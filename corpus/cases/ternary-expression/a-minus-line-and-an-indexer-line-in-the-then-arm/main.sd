@@ -1,0 +1,11 @@
+scene start
+  Value {f({5})}.
+end
+function f(t)
+  local y = if t
+    then t
+      [1]
+      - 1
+    else 2
+  return y
+end

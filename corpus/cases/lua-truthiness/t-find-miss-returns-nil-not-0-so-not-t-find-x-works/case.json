@@ -1,0 +1,8 @@
+{
+  "area": "lua-truthiness",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/LuaTruthiness.test.ts",
+    "test": "Lua truthiness in the stdlib > t:find miss returns nil (not 0), so `not t:find(x)` works"
+  }
+}

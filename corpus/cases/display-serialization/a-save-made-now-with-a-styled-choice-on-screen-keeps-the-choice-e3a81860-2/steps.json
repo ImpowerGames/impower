@@ -1,0 +1,6 @@
+[
+  {"op":"createVm"},
+  {"op":"loadSave","save":"menu"},
+  {"op":"standing"},
+  {"op":"run"}
+]

@@ -1,9 +1,31 @@
 import { defineConfig } from "vitest/config";
+import { durationShards } from "../../scripts/vitest-duration-shards.mjs";
 
 export default defineConfig({
+  resolve: {
+    alias: [
+      { find: /^react(-dom)?$/, replacement: "preact/compat" },
+      { find: /^react\/jsx-runtime$/, replacement: "preact/jsx-runtime" },
+    ],
+    mainFields: ["module", "main"],
+  },
   test: {
+    sequence: durationShards(),
     environment: "jsdom",
-    include: ["src/**/*.{test,spec}.{ts,tsx}"],
+    setupFiles: ["test/setup.ts"],
+    include: ["test/**/*.{test,spec}.{ts,tsx}"],
     exclude: ["**/node_modules/**", "**/dist/**", "**/out/**"],
+    server: {
+      deps: {
+        inline: [
+          /@radix-ui\//,
+          /@floating-ui\/react-dom/,
+          /react-remove-scroll/,
+          /react-style-singleton/,
+          /use-callback-ref/,
+          /use-sidecar/,
+        ],
+      },
+    },
   },
 });

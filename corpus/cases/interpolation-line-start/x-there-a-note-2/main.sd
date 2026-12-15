@@ -1,0 +1,5 @@
+store x = "Hi"
+scene start
+  Hi there // a note
+  After.
+end

@@ -1,0 +1,8 @@
+{
+  "area": "trailing-comma-value-list",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/TrailingCommaValueList.test.ts",
+    "test": "Luau code: a declaration list continues after a trailing comma > local: a statement after a complete declaration on the same line"
+  }
+}

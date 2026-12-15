@@ -1,0 +1,10 @@
+scene start
+  In A {start}.
+  -> B.mid
+end
+scene B
+  B's start, not shown.
+  label mid
+  B's middle {B} {mid} {start}.
+  done
+end

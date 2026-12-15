@@ -1,0 +1,8 @@
+function f()
+  type K = --[[c]] number
+  local w: K = 5
+  return w
+end
+scene start
+  Value {f()}.
+end

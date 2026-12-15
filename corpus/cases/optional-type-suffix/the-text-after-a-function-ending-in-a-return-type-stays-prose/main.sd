@@ -1,0 +1,9 @@
+scene start
+  Before.
+  -> after
+end
+function f(): number?
+end
+scene after
+  After.
+end

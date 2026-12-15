@@ -1,0 +1,4 @@
+store api = {}
+scene start
+  Answer {api.f()}.
+end

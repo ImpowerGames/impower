@@ -1,0 +1,7 @@
+function f()
+  local a: "my store", b: number = "my store", 5
+  return b
+end
+scene start
+  Value {f()}.
+end

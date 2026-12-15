@@ -1,0 +1,8 @@
+function run()
+  function foo(n, ...) return n + select("#", ...) end
+  for foo = 7, 7 do end
+  return foo(1, 2)
+end
+scene start
+  Got {run()}.
+end

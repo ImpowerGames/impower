@@ -1,0 +1,11 @@
+function g0()
+end
+function g2()
+  return 7, 9
+end
+function run()
+  return select(2, pcall(math.max))
+end
+scene start
+  Got {run()}.
+end

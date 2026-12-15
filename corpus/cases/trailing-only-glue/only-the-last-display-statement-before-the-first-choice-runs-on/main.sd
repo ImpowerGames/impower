@@ -1,0 +1,7 @@
+scene start
+  choose
+    First.
+    Pick one.
+    * One
+  end
+end

@@ -1,0 +1,6 @@
+store a = 0
+scene start
+  a = 1 +
+  The first story line is story, not an operand.
+  After.
+end

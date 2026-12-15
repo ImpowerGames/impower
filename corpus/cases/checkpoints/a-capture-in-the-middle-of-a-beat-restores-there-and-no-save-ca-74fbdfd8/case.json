@@ -1,0 +1,8 @@
+{
+  "area": "checkpoints",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/memory/Checkpoints.test.ts",
+    "test": "capturing and restoring the story > a capture in the middle of a beat restores there, and no save can be written from it"
+  }
+}

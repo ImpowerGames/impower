@@ -1,0 +1,8 @@
+{
+  "area": "story-after-function-declaration",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/StoryAfterFunctionDeclaration.test.ts",
+    "test": "story lines after a function declaration > a function whose body is only lines of words ends at its `end`, and the line after it plays from the top"
+  }
+}

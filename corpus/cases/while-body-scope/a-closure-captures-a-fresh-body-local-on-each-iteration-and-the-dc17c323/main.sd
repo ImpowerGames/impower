@@ -1,0 +1,23 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+local fns = {}
+local i = 0
+local j = "outer"
+while i < 3 do
+  i = i + 1
+  local j = i
+  fns[i] = function() return j end
+end
+assert(fns[1]() == 1, "fns[1] is " .. tostring(fns[1]()))
+assert(fns[2]() == 2, "fns[2] is " .. tostring(fns[2]()))
+assert(fns[3]() == 3, "fns[3] is " .. tostring(fns[3]()))
+assert(j == "outer", "outer j replaced: " .. tostring(j))
+
+
+end

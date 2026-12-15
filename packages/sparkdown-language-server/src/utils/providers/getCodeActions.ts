@@ -1,4 +1,16 @@
+import {
+  closeMatchOf,
+  expectedTextOf,
+  stillExpected,
+  type FixKind,
+} from "@impower/sparkdown/src/compiler/utils/closeMatch";
+import { clauseWordKindFixOf, usingLineFixOf } from "@impower/sparkdown/src/compiler/utils/clauseWordKind";
 import { INCLUDE_LINE_MESSAGE } from "@impower/sparkdown/src/compiler/lower/lowerers/lowerInclude";
+import {
+  ADD_ASSET_COMMAND,
+  missingAssetOf,
+  type MissingAsset,
+} from "@impower/sparkdown/src/compiler/utils/missingAsset";
 import {
   TOP_LEVEL_STATEMENT_MESSAGE,
   runnableTopLevelRuns,
@@ -22,10 +34,28 @@ import {
   type TextEdit,
 } from "vscode-languageserver";
 import type { TextDocument } from "vscode-languageserver-textdocument";
+import { TODO_NOTE_SOURCE } from "./getTodoNotes";
 
 export type ActionableDiagnostic = Omit<Diagnostic, "message"> & {
   message: string | MarkupContent;
 };
+
+export interface DiagnosticEditAction {
+  name: string;
+  done: string;
+  expect?: string;
+  kind?: FixKind;
+  changes: { from: number; to: number; insert: string }[];
+}
+
+export interface DiagnosticCommandAction {
+  name: string;
+  command: { command: string; arguments?: unknown[] };
+}
+
+export type DiagnosticAction = DiagnosticEditAction | DiagnosticCommandAction;
+
+type QuickFixData = Pick<DiagnosticEditAction, "done" | "expect" | "kind">;
 
 const QUICK_FIXES = new Map<
   string,
@@ -38,7 +68,7 @@ const QUICK_FIXES = new Map<
   [
     INCLUDE_LINE_MESSAGE,
     (document, diagnostic) => [
-      quickFix("Delete this line", document, diagnostic, [
+      quickFix("Delete this line", "Line deleted.", document, diagnostic, [
         deleteLine(document, diagnostic.range.start.line),
       ]),
     ],
@@ -50,9 +80,13 @@ const QUICK_FIXES = new Map<
       return assignment === undefined
         ? []
         : [
-            quickFix("Change to an assignment", document, diagnostic, [
-              { range: diagnostic.range, newText: assignment },
-            ]),
+            quickFix(
+              "Change to an assignment",
+              "Changed to an assignment.",
+              document,
+              diagnostic,
+              [{ range: diagnostic.range, newText: assignment }],
+            ),
           ];
     },
   ],
@@ -63,7 +97,15 @@ const QUICK_FIXES = new Map<
         startSceneMissingIn &&
         wrapInStartScene(document, startSceneMissingIn, diagnostic);
       return wrap
-        ? [quickFix("Wrap in scene start", document, diagnostic, [wrap])]
+        ? [
+            quickFix(
+              "Wrap in scene start",
+              "Wrapped in scene start.",
+              document,
+              diagnostic,
+              [wrap],
+            ),
+          ]
         : [];
     },
   ],
@@ -73,33 +115,114 @@ export const getCodeActions = (
   document: TextDocument | undefined,
   diagnostics: readonly ActionableDiagnostic[],
   startSceneMissingIn?: SyntaxNode,
+  projectRoot?: string,
 ): CodeAction[] => {
   if (!document) {
     return [];
   }
-  return diagnostics.flatMap(
-    (diagnostic) =>
-      QUICK_FIXES.get(messageOf(diagnostic))?.(
-        document,
-        diagnostic,
-        startSceneMissingIn,
-      ) ?? runQuickFixes(document, diagnostic),
-  );
+  return diagnostics.flatMap((diagnostic) => {
+    const expected = expectedTextOf(diagnostic.data);
+    if (
+      expected !== undefined &&
+      !stillExpected(
+        document.getText(),
+        document.offsetAt(diagnostic.range.start),
+        document.offsetAt(diagnostic.range.end),
+        expected,
+        fixKindOf(diagnostic),
+      )
+    ) {
+      return [];
+    }
+    const byMessage = QUICK_FIXES.get(messageOf(diagnostic));
+    if (byMessage) {
+      return byMessage(document, diagnostic, startSceneMissingIn);
+    }
+    if (diagnostic.source === TODO_NOTE_SOURCE) {
+      return [
+        quickFix("Remove the note", "Note removed.", document, diagnostic, [
+          removeNote(document, diagnostic),
+        ]),
+      ];
+    }
+    const clauseWordKind = clauseWordKindFixOf(messageOf(diagnostic));
+    if (clauseWordKind) {
+      return clauseWordKindFixes(document, diagnostic, clauseWordKind);
+    }
+    const usingLine = usingLineFixOf(messageOf(diagnostic));
+    if (usingLine) {
+      return usingLineFixes(document, diagnostic, usingLine.transition);
+    }
+    const close = closeMatchOf(diagnostic.data);
+    const missing = missingAssetOf(diagnostic.data);
+    if (close || missing) {
+      return [
+        ...(close
+          ? [
+              quickFix(
+                `Use ${close.match} instead`,
+                `Changed to ${close.match}.`,
+                document,
+                diagnostic,
+                [{ range: diagnostic.range, newText: close.match }],
+              ),
+            ]
+          : []),
+        ...(missing ? [addAssetFix(diagnostic, missing, projectRoot)] : []),
+      ];
+    }
+    return runQuickFixes(document, diagnostic);
+  });
 };
 
 export const getDiagnosticActions = (
   document: TextDocument,
   diagnostic: ActionableDiagnostic,
   startSceneMissingIn?: SyntaxNode,
-): { name: string; changes: { from: number; to: number; insert: string }[] }[] =>
-  getCodeActions(document, [diagnostic], startSceneMissingIn).map((action) => ({
-    name: action.title,
-    changes: (action.edit?.changes?.[document.uri] ?? []).map((edit) => ({
-      from: document.offsetAt(edit.range.start),
-      to: document.offsetAt(edit.range.end),
-      insert: edit.newText,
-    })),
-  }));
+  projectRoot?: string,
+): DiagnosticAction[] =>
+  getCodeActions(document, [diagnostic], startSceneMissingIn, projectRoot).map((action) =>
+    action.command
+      ? {
+          name: action.title,
+          command: {
+            command: action.command.command,
+            arguments: action.command.arguments,
+          },
+        }
+      : {
+          name: action.title,
+          ...(action.data as QuickFixData),
+          changes: (action.edit?.changes?.[document.uri] ?? []).map((edit) => ({
+            from: document.offsetAt(edit.range.start),
+            to: document.offsetAt(edit.range.end),
+            insert: edit.newText,
+          })),
+        },
+  );
+
+const addAssetFix = (
+  diagnostic: ActionableDiagnostic,
+  { name, type }: MissingAsset,
+  root?: string,
+): CodeAction => {
+  const title = `Add ${name} to assets`;
+  const asset: MissingAsset = root ? { name, type, root } : { name, type };
+  return {
+    title,
+    kind: CodeActionKind.QuickFix,
+    diagnostics: [diagnostic as Diagnostic],
+    isPreferred: false,
+    command: { title, command: ADD_ASSET_COMMAND, arguments: [asset] },
+  };
+};
+
+const fixKindOf = (diagnostic: ActionableDiagnostic): FixKind | undefined =>
+  diagnostic.source === TODO_NOTE_SOURCE
+    ? "note"
+    : closeMatchOf(diagnostic.data)
+      ? "name"
+      : undefined;
 
 const messageOf = (diagnostic: ActionableDiagnostic): string =>
   typeof diagnostic.message === "string"
@@ -108,17 +231,65 @@ const messageOf = (diagnostic: ActionableDiagnostic): string =>
 
 const quickFix = (
   title: string,
+  done: string,
   document: TextDocument,
   diagnostic: ActionableDiagnostic,
   edits: TextEdit[],
   isPreferred = true,
-): CodeAction => ({
-  title,
-  kind: CodeActionKind.QuickFix,
-  diagnostics: [diagnostic as Diagnostic],
-  isPreferred,
-  edit: { changes: { [document.uri]: edits } },
-});
+): CodeAction => {
+  const expect = expectedTextOf(diagnostic.data);
+  const kind = fixKindOf(diagnostic);
+  const data: QuickFixData =
+    expect === undefined
+      ? { done }
+      : kind === undefined
+        ? { done, expect }
+        : { done, expect, kind };
+  return {
+    title,
+    kind: CodeActionKind.QuickFix,
+    diagnostics: [diagnostic as Diagnostic],
+    isPreferred,
+    edit: { changes: { [document.uri]: edits } },
+    data,
+  };
+};
+
+const clauseWordKindFixes = (
+  document: TextDocument,
+  diagnostic: ActionableDiagnostic,
+  { name, word, written: writtenWord }: { name: string; word: string; written: string },
+): CodeAction[] => {
+  const { start } = diagnostic.range;
+  const before = document.getText({ start: { line: start.line, character: 0 }, end: start });
+  const written = /(?<![^ \t])([a-z]+)[ \t]+$/.exec(before);
+  if (!written || written[1] !== writtenWord || document.getText(diagnostic.range) !== name) {
+    return [];
+  }
+  const range = {
+    start: { line: start.line, character: written.index },
+    end: { line: start.line, character: written.index + written[1]!.length },
+  };
+  return [
+    quickFix(`Write \`${word} ${name}\``, `Changed to \`${word} ${name}\`.`, document, diagnostic, [
+      { range, newText: word },
+    ]),
+  ];
+};
+
+const usingLineFixes = (document: TextDocument, diagnostic: ActionableDiagnostic, transition: string): CodeAction[] => {
+  const { end } = diagnostic.range;
+  const rest = document.getText({ start: end, end: { line: end.line + 1, character: 0 } });
+  const named = /^[ \t]+([^ \t\r\n\]]+)/.exec(rest)?.[1];
+  if (document.getText(diagnostic.range) !== "with" || named !== transition) {
+    return [];
+  }
+  return [
+    quickFix(`Write \`using ${transition}\``, `Changed to \`using ${transition}\`.`, document, diagnostic, [
+      { range: diagnostic.range, newText: "using" },
+    ]),
+  ];
+};
 
 const runQuickFixes = (
   document: TextDocument,
@@ -126,10 +297,11 @@ const runQuickFixes = (
 ): CodeAction[] => {
   const message = messageOf(diagnostic);
   const operand = document.getText(diagnostic.range);
-  const fixes = (choices: RunFix[]) =>
+  const fixes = (choices: RunFix[], done?: string) =>
     choices.map(({ title, newText }) =>
       quickFix(
         title,
+        done ?? `Changed to ${newText}.`,
         document,
         diagnostic,
         [{ range: diagnostic.range, newText }],
@@ -137,12 +309,42 @@ const runQuickFixes = (
       ),
     );
   if (message === quotePathMessage(operand)) {
-    return fixes([{ title: "Quote the path", newText: `"${operand}"` }]);
+    return fixes(
+      [{ title: "Quote the path", newText: `"${operand}"` }],
+      "Path quoted.",
+    );
   }
   if (operand && message === closeQuoteMessage(operand)) {
-    return fixes([{ title: "Close the quote", newText: operand + operand[0] }]);
+    return fixes(
+      [{ title: "Close the quote", newText: operand + operand[0] }],
+      "Quote closed.",
+    );
   }
   return fixes(runFixesOf(diagnostic.data));
+};
+
+const removeNote = (
+  document: TextDocument,
+  diagnostic: ActionableDiagnostic,
+): TextEdit => {
+  const { start, end } = diagnostic.range;
+  const before = document.getText({
+    start: { line: start.line, character: 0 },
+    end: start,
+  });
+  const lineEnd = document.positionAt(
+    document.offsetAt({ line: end.line, character: Number.MAX_SAFE_INTEGER }),
+  );
+  if (!before.trim()) {
+    return deleteLine(document, start.line);
+  }
+  return {
+    range: {
+      start: { line: start.line, character: before.trimEnd().length },
+      end: lineEnd,
+    },
+    newText: "",
+  };
 };
 
 const wrapInStartScene = (

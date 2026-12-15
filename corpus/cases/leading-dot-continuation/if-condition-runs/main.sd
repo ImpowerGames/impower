@@ -1,0 +1,11 @@
+scene start
+  Value {f()}.
+end
+function f()
+  local t = { a = false }
+  if t
+    .a then
+    return 1
+  end
+  return 2
+end

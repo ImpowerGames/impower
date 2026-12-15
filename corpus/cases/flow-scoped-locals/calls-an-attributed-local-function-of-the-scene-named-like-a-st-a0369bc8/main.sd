@@ -1,0 +1,5 @@
+scene start
+  @native local function math() return 7 end
+  local f = function() return math() end
+  Got {f()} {math()}.
+end

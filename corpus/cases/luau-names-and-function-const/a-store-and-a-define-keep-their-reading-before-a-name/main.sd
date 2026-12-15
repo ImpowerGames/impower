@@ -1,0 +1,15 @@
+store count = 1
+define Box with
+  size = 2
+end
+function f()
+  define Inner with
+    size = 3
+  end
+  local b = new Box()
+  local c = new Inner()
+  return count + b.size + c.size
+end
+scene start
+  Go {f()}.
+end

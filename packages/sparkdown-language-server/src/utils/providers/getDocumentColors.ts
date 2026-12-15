@@ -4,7 +4,7 @@ import { SparkdownDocument } from "@impower/sparkdown/src/compiler/classes/Spark
 import { colord } from "colord";
 import { Color, type ColorInformation } from "vscode-languageserver";
 
-const IDENTIFIER_REGEX = /^[_\p{L}][_\p{L}0-9-]*$/u;
+const IDENTIFIER_REGEX = /^[_\p{L}][_\p{L}0-9-]*(?:@[_\p{L}0-9][_\p{L}0-9-]*)*$/u;
 
 export const getDocumentColors = (
   document: SparkdownDocument | undefined,
@@ -53,28 +53,28 @@ const getColor = (
   if (text.startsWith("color.") || IDENTIFIER_REGEX.test(text)) {
     const [pathPart1, pathPart2] = text.split(".");
     const name = pathPart2 ? pathPart2 : pathPart1;
-    if (name) {
-      const colorStruct = program?.context?.["color"]?.[name];
+    const colorTable = program?.context?.["color"];
+    if (name && colorTable && Object.hasOwn(colorTable, name)) {
+      const colorStruct = colorTable[name];
       if (colorStruct) {
-        const value = colorStruct.value;
-        const rgb = colord(value).toRgb();
-        const color = Color.create(
-          rgb.r / 255,
-          rgb.g / 255,
-          rgb.b / 255,
-          rgb.a,
-        );
-        return color;
+        return parseColor(colorStruct.value);
       }
     }
     if (requireValidReference) {
       return null;
     }
   }
-  const trimmedText = stripQuotes(text);
-  if (trimmedText) {
-    const rgb = colord(trimmedText).toRgb();
-    return Color.create(rgb.r / 255, rgb.g / 255, rgb.b / 255, rgb.a);
+  return parseColor(stripQuotes(text));
+};
+
+const parseColor = (value: unknown) => {
+  if (typeof value !== "string" || !value) {
+    return null;
   }
-  return null;
+  const parsed = colord(value);
+  if (!parsed.isValid()) {
+    return null;
+  }
+  const rgb = parsed.toRgb();
+  return Color.create(rgb.r / 255, rgb.g / 255, rgb.b / 255, rgb.a);
 };

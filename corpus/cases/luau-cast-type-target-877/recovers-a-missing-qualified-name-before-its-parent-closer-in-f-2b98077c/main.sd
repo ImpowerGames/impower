@@ -1,0 +1,5 @@
+function f(a: types.Number. --[[c]] ) return 55 end
+
+scene start
+  Value {f(0)}.
+end

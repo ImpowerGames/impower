@@ -1,0 +1,6 @@
+function f() return 7 end
+function swap(k, x) _G[k], x = function() return 3 end, 1 end
+scene start
+  & swap('f', 0)
+  f is {f()}.
+end

@@ -1,0 +1,8 @@
+{
+  "area": "smoke",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/smoke.test.ts",
+    "test": "runtime test harness smoke > `->` is accepted as a divert-target type annotation"
+  }
+}

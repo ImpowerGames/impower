@@ -40,6 +40,7 @@ import { Wrap } from "../../inkjs/compiler/Parser/ParsedHierarchy/Wrap";
 import { ControlCommand as RuntimeControlCommand } from "../../runtime/ControlCommand";
 import { DebugMetadata } from "../../runtime/DebugMetadata";
 import type { ErrorType } from "../../inkjs/compiler/Parser/ErrorType";
+import type { DiagnosticDetail } from "../../runtime/Error";
 import type { ProgramChunk } from "../../program/ProgramChunk";
 import type {
   CompiledBlock,
@@ -128,6 +129,7 @@ export interface MemoHolder {
   readonly name: { readonly before: string; readonly shift: number | null; readonly after: string };
   readonly depth: number;
   readonly endsChooseBlock: boolean;
+  readonly endLinesAfterBody: number;
   readonly onceOnly: boolean;
   readonly anchor:
     | { readonly kind: "before" | "in"; readonly at: number }
@@ -182,6 +184,7 @@ export interface MemoReported {
   readonly endLine: number;
   readonly startCharacter: number;
   readonly endCharacter: number;
+  readonly detail?: DiagnosticDetail;
 }
 
 export interface MemoResolution {
@@ -206,6 +209,7 @@ export class StatementMemoRetry extends Error {
 
 export interface StatementMemoHost {
   enabled: boolean;
+  serving: boolean;
   usable(entry: StatementMemoEntry): boolean;
   provisional?: boolean;
 }
@@ -351,7 +355,7 @@ export class StatementMemoSession {
     lower: (ctx: LowerContext) => CompiledBlock | undefined,
     to = node.to,
   ): CompiledBlock | undefined {
-    if (TRIVIA.has(node.name)) {
+    if (TRIVIA.has(node.name) || node.name === "Run") {
       return lower(owned);
     }
     const ctx = rawContext(owned);
@@ -484,7 +488,7 @@ export class StatementMemoSession {
     ctx: LowerContext,
     shape: StatementShape,
   ): StatementMemoEntry | undefined {
-    if (!this.host.enabled || !this.servable(node, to, ctx)) {
+    if (!this.host.enabled || !this.host.serving || !this.servable(node, to, ctx)) {
       return undefined;
     }
     const entry = this.lookup.get(memoKey(syntax, this.before(node.from)));
@@ -783,6 +787,7 @@ const holdersInto = (
       case "label": {
         const gather = new Gather(name, holder.depth);
         gather.endsChooseBlock = holder.endsChooseBlock;
+        gather.endLinesAfterBody = holder.endLinesAfterBody;
         obj = gather;
         break;
       }
@@ -1094,6 +1099,7 @@ const holdersOf = (
         name: nameOf(name),
         depth: obj instanceof Gather || obj instanceof Choice ? obj.indentationDepth : 0,
         endsChooseBlock: obj instanceof Gather && obj.endsChooseBlock,
+        endLinesAfterBody: obj instanceof Gather ? obj.endLinesAfterBody : 0,
         onceOnly: obj instanceof Choice && obj.onceOnly,
         anchor: anchorOf(atOf(part)),
         place: first

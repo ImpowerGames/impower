@@ -1,56 +1,92 @@
-import { notifyFolderPathChanged } from "./folderPathChanges";
+import { isTrashBatchOf } from "@impower/spark-editor-protocol/src/protocols/workspace/WillDeleteFilesMessage";
+import type WorkspaceFileSystem from "../workspace/WorkspaceFileSystem";
+import store from "../workspace/WorkspaceStore";
+import { moveAll, reasonOf, reversed, type FileMove, type MovingFileSystem, type RenameOutcome } from "./fileMoves";
+import { renameOrReport } from "./renameOrReport";
 import { showSnackbar } from "./snackbar";
+import { keptMessage, trashAttempts } from "./trashSkipped";
 import { pushUndo, undo } from "./undoManager";
 
-async function findBatchesForUris(
-  projectId: string,
-  uris: string[],
-  sinceMs: number,
-): Promise<string[]> {
+async function findBatchesForKeys(projectId: string, batchKeys: string[]): Promise<string[]> {
+  if (batchKeys.length === 0) {
+    return [];
+  }
   const { Workspace } = await import("../workspace/Workspace");
   const batches = await Workspace.fs.listTrash(projectId);
-  const set = new Set(uris);
   return batches
-    .filter(
-      (b) => b.deletedAt >= sinceMs && b.entries.some((e) => set.has(e.originalUri)),
-    )
+    .filter((b) => batchKeys.some((key) => isTrashBatchOf(b.batchId, key)))
     .map((b) => b.batchId);
 }
 
-async function markProjectDirty() {
+async function restoreBatches(
+  projectId: string,
+  batchIds: string[],
+): Promise<{ uris: string[]; folders: string[] }> {
   const { Workspace } = await import("../workspace/Workspace");
-  await Workspace.window.recordScriptChange();
-  await Workspace.window.recordAssetChange();
+  const uris: string[] = [];
+  const folders: string[] = [];
+  for (const id of batchIds) {
+    const restored = await Workspace.fs.restoreTrash(projectId, id);
+    uris.push(...restored.files.map((f) => f.uri));
+    folders.push(...restored.folders);
+  }
+  return { uris, folders };
 }
+
+const reportKept = (skipped: string[]) => showSnackbar({ message: keptMessage(skipped) });
+
+const keyedIn = (projectId: string) => (batchKeys: string[]) =>
+  findBatchesForKeys(projectId, batchKeys);
 
 export async function recordTrashDeletion(
   projectId: string,
   deletedUris: string[],
   label: string,
-  since: number,
+  batchKeys: string[],
+  deletedFolders: string[] = [],
 ) {
-  let batchIds = await findBatchesForUris(projectId, deletedUris, since);
-  if (batchIds.length === 0) {
+  let batchIds = await findBatchesForKeys(projectId, batchKeys);
+  if (batchIds.length === 0 && deletedFolders.length === 0) {
     return;
   }
+  let uris = deletedUris;
+  let folders = deletedFolders;
+  const trashing = trashAttempts(reportKept);
   pushUndo({
     label: `Delete ${label}`,
     undo: async () => {
       const { Workspace } = await import("../workspace/Workspace");
-      for (const id of batchIds) {
-        await Workspace.fs.restoreTrash(projectId, id);
+      const restored = await restoreBatches(projectId, batchIds);
+      uris = restored.uris;
+      if (restored.folders.length > 0) {
+        folders = restored.folders;
+      } else {
+        await Workspace.fs.createFolders(projectId, folders);
       }
-      await markProjectDirty();
     },
     redo: async () => {
-      const redoSince = Date.now();
       const { Workspace } = await import("../workspace/Workspace");
-      await Workspace.fs.deleteFiles({
-        files: deletedUris.map((uri) => ({ uri })),
-        mode: "trash",
-      });
-      batchIds = await findBatchesForUris(projectId, deletedUris, redoSince);
-      await markProjectDirty();
+      const trashed = await trashing(async (batchKey) => {
+        if (uris.length > 0 || folders.length > 0) {
+          await Workspace.fs.deleteFiles({
+            files: uris.map((uri) => ({ uri })),
+            folders: folders.map((f) => ({
+              uri: Workspace.fs.getFileUri(projectId, f),
+            })),
+            mode: "trash",
+            batchKey,
+          });
+        }
+      }, keyedIn(projectId));
+      const recorded = new Set(folders);
+      const unrecorded = (await Workspace.fs.getFolders(projectId)).filter(
+        (f) => !recorded.has(f) && folders.some((r) => f.startsWith(`${r}/`)),
+      );
+      await Workspace.fs.deleteFolders(
+        projectId,
+        folders.filter((r) => !unrecorded.some((f) => f.startsWith(`${r}/`))),
+      );
+      batchIds = trashed;
     },
   });
   showSnackbar({
@@ -62,44 +98,91 @@ export async function recordTrashDeletion(
 
 const basename = (p: string) => p.split("/").pop() || p;
 
+const folderOf = (path: string) => path.slice(0, path.lastIndexOf("/") + 1);
+
+export type FileRenamer = {
+  fs: MovingFileSystem &
+    Pick<WorkspaceFileSystem, "renameFileWithReferences" | "renameFilesWithReferences">;
+  autoRenameFiles: () => boolean;
+};
+
+export async function renameFiles(
+  workspace: FileRenamer,
+  projectId: string,
+  moves: readonly FileMove[],
+): Promise<RenameOutcome> {
+  const follows =
+    moves.every((move) => !move.isDir && folderOf(move.from) === folderOf(move.to)) &&
+    workspace.autoRenameFiles();
+  if (!follows) {
+    return moveAll(workspace.fs, projectId, moves);
+  }
+  const [only] = moves;
+  if (moves.length === 1 && only) {
+    const result = await workspace.fs.renameFileWithReferences(projectId, only.from, only.to);
+    return { referencesUpdated: result.referencesUpdated, also: result.also ?? [] };
+  }
+  return workspace.fs.renameFilesWithReferences(projectId, moves);
+}
+
+export async function renameFile(
+  workspace: FileRenamer,
+  projectId: string,
+  fromPath: string,
+  toPath: string,
+): Promise<RenameOutcome> {
+  return renameFiles(workspace, projectId, [{ from: fromPath, to: toPath }]);
+}
+
+export function recordMoves(
+  projectId: string,
+  moves: readonly FileMove[],
+  label: string,
+  verb: "Rename" | "Move" = "Rename",
+  references = true,
+) {
+  const run = async (set: readonly FileMove[]) => {
+    const { Workspace: workspace } = await import("../workspace/Workspace");
+    const Workspace = references ? workspace : { fs: workspace.fs, autoRenameFiles: () => false };
+    const [only] = set;
+    store.movesReplayed.value = { moves: set, settled: false };
+    let landed = false;
+    try {
+      if (set.length === 1 && only) {
+        const move = await renameOrReport<unknown>(only.from, only.to, () =>
+          renameFiles(Workspace, projectId, set),
+        );
+        if (!move.renamed) {
+          throw new Error(`Rename of ${only.from} to ${only.to} was refused`);
+        }
+      } else {
+        try {
+          await renameFiles(Workspace, projectId, set);
+        } catch (error) {
+          showSnackbar({ message: reasonOf(error) });
+          throw error;
+        }
+      }
+      landed = true;
+    } finally {
+      store.movesReplayed.value = { moves: landed ? set : [], settled: true };
+    }
+  };
+  const all = [...moves];
+  pushUndo({
+    label: `${verb} ${label}`,
+    undo: () => run(reversed(all)),
+    redo: () => run(all),
+  });
+}
+
 export function recordMove(
   projectId: string,
   fromPath: string,
   toPath: string,
   isDir: boolean,
 ) {
-  const move = async (from: string, to: string) => {
-    const { Workspace } = await import("../workspace/Workspace");
-    if (isDir) {
-      await Workspace.fs.moveFolder(projectId, from, to);
-      notifyFolderPathChanged(from, to);
-    } else {
-      await Workspace.fs.moveFile(projectId, from, to);
-    }
-    await markProjectDirty();
-  };
-  pushUndo({
-    label: `Rename ${basename(toPath)}`,
-    undo: () => move(toPath, fromPath),
-    redo: () => move(fromPath, toPath),
-  });
-}
-
-export function recordReferenceRename(
-  projectId: string,
-  fromPath: string,
-  toPath: string,
-) {
-  const rename = async (from: string, to: string) => {
-    const { Workspace } = await import("../workspace/Workspace");
-    await Workspace.fs.renameFileWithReferences(projectId, from, to);
-    await markProjectDirty();
-  };
-  pushUndo({
-    label: `Rename ${basename(toPath)}`,
-    undo: () => rename(toPath, fromPath),
-    redo: () => rename(fromPath, toPath),
-  });
+  recordMoves(projectId, [{ from: fromPath, to: toPath, isDir }], basename(toPath));
 }
 
 export function recordCreate(
@@ -108,50 +191,48 @@ export function recordCreate(
   label: string,
 ) {
   let batchIds: string[] = [];
+  let uris = createdUris;
+  const trashing = trashAttempts(reportKept);
   pushUndo({
     label: `Create ${label}`,
     undo: async () => {
-      const since = Date.now();
       const { Workspace } = await import("../workspace/Workspace");
-      await Workspace.fs.deleteFiles({
-        files: createdUris.map((uri) => ({ uri })),
-        mode: "trash",
-      });
-      batchIds = await findBatchesForUris(projectId, createdUris, since);
-      await markProjectDirty();
+      batchIds = await trashing(
+        (batchKey) =>
+          Workspace.fs.deleteFiles({
+            files: uris.map((uri) => ({ uri })),
+            mode: "trash",
+            batchKey,
+          }),
+        keyedIn(projectId),
+      );
     },
     redo: async () => {
-      const { Workspace } = await import("../workspace/Workspace");
-      for (const id of batchIds) {
-        await Workspace.fs.restoreTrash(projectId, id);
-      }
-      await markProjectDirty();
+      uris = (await restoreBatches(projectId, batchIds)).uris;
     },
   });
 }
 
-export async function replaceAssetFile(
-  projectId: string,
-  path: string,
-  data: ArrayBuffer,
-  label: string,
-) {
-  const { Workspace } = await import("../workspace/Workspace");
-  const uri = Workspace.fs.getFileUri(projectId, path);
-  const oldData = await Workspace.fs.readFile({ file: { uri } });
-  const write = async (bytes: ArrayBuffer) => {
-    const { Workspace } = await import("../workspace/Workspace");
-    await Workspace.fs.createFiles({ files: [{ uri, data: bytes.slice(0) }] });
-    await markProjectDirty();
-  };
-  await write(data);
+export const REPLACED_MESSAGE = "Replaced. Every line that shows it now uses the new file.";
+
+export function recordReplace({
+  label,
+  message,
+  undo: restoreOld,
+  redo: restoreNew,
+}: {
+  label: string;
+  message: string;
+  undo: () => Promise<void>;
+  redo: () => Promise<void>;
+}) {
   pushUndo({
     label: `Replace ${label}`,
-    undo: () => write(oldData),
-    redo: () => write(data),
+    undo: restoreOld,
+    redo: restoreNew,
   });
   showSnackbar({
-    message: `Replaced ${label}`,
+    message,
     actionLabel: "Undo",
     onAction: () => void undo(),
   });
@@ -161,7 +242,7 @@ export async function recordResolvedUpload(
   projectId: string,
   newUris: string[],
   trashedOldUris: string[],
-  since: number,
+  replacedBatchKey: string,
   label: string,
 ) {
   if (newUris.length === 0 && trashedOldUris.length === 0) {
@@ -169,47 +250,51 @@ export async function recordResolvedUpload(
   }
   let replacedBatchIds =
     trashedOldUris.length > 0
-      ? await findBatchesForUris(projectId, trashedOldUris, since)
+      ? await findBatchesForKeys(projectId, [replacedBatchKey])
       : [];
   let newBatchIds: string[] = [];
+  let added = newUris;
+  let replaced = trashedOldUris;
+  const trashingAdded = trashAttempts(reportKept);
+  const trashingReplaced = trashAttempts(reportKept);
   pushUndo({
-    label: `Import ${label}`,
+    label: `Add ${label}`,
     undo: async () => {
       const { Workspace } = await import("../workspace/Workspace");
-      const t = Date.now();
-      if (newUris.length > 0) {
-        await Workspace.fs.deleteFiles({
-          files: newUris.map((uri) => ({ uri })),
-          mode: "trash",
-        });
-        newBatchIds = await findBatchesForUris(projectId, newUris, t);
+      if (added.length > 0) {
+        newBatchIds = await trashingAdded(
+          (batchKey) =>
+            Workspace.fs.deleteFiles({
+              files: added.map((uri) => ({ uri })),
+              mode: "trash",
+              batchKey,
+            }),
+          keyedIn(projectId),
+        );
       }
-      for (const id of replacedBatchIds) {
-        await Workspace.fs.restoreTrash(projectId, id);
-      }
-      await markProjectDirty();
+      replaced = (await restoreBatches(projectId, replacedBatchIds)).uris;
     },
     redo: async () => {
       const { Workspace } = await import("../workspace/Workspace");
-      const t = Date.now();
-      if (trashedOldUris.length > 0) {
-        await Workspace.fs.deleteFiles({
-          files: trashedOldUris.map((uri) => ({ uri })),
-          mode: "trash",
-        });
-        replacedBatchIds = await findBatchesForUris(projectId, trashedOldUris, t);
+      if (replaced.length > 0) {
+        replacedBatchIds = await trashingReplaced(
+          (batchKey) =>
+            Workspace.fs.deleteFiles({
+              files: replaced.map((uri) => ({ uri })),
+              mode: "trash",
+              batchKey,
+            }),
+          keyedIn(projectId),
+        );
       }
-      for (const id of newBatchIds) {
-        await Workspace.fs.restoreTrash(projectId, id);
-      }
-      await markProjectDirty();
+      added = (await restoreBatches(projectId, newBatchIds)).uris;
     },
   });
   showSnackbar({
     message:
       newUris.length > 0
-        ? `Imported ${label}`
-        : `Import failed — replaced files moved to recycle bin`,
+        ? `Added ${label}`
+        : `Not added — replaced files moved to recycle bin`,
     actionLabel: "Undo",
     onAction: () => void undo(),
   });

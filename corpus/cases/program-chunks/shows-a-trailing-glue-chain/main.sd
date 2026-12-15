@@ -1,0 +1,6 @@
+scene start
+  Some ..
+  .. content ..
+  .. with glue.
+  done
+end

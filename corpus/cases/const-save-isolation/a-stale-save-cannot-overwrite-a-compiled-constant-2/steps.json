@@ -1,0 +1,5 @@
+[
+  {"op":"createVm"},
+  {"op":"loadSave","save":"stored-1"},
+  {"op":"global","name":"LIMIT"}
+]

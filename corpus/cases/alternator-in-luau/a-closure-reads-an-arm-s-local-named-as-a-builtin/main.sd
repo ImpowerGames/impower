@@ -1,0 +1,8 @@
+function x() return 7 end
+function f()
+  return cycle | local math = 3 function() return math end end
+end
+scene start
+  local g = f()
+  Value {g()}.
+end

@@ -1,0 +1,16 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+g = false
+do
+  local function g() return 42 end
+  assert(g() == 42)
+end
+assert(g == false)
+
+end

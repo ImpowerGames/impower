@@ -1,0 +1,4 @@
+const t = {x = 1, y = 2}
+scene start
+  Value {t.y}.
+end

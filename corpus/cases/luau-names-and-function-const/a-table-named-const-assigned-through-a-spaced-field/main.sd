@@ -1,0 +1,8 @@
+function f()
+  local const = {x=1}
+  const .x = 3
+  return const.x
+end
+scene start
+  Go {f()}.
+end

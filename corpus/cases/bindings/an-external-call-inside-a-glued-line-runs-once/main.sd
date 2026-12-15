@@ -1,0 +1,12 @@
+
+
+scene start
+  One ..
+  & myAction()
+  .. Two
+  done
+end
+
+function myAction(...)
+  
+end

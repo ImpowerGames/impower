@@ -1,0 +1,7 @@
+function f()
+  const a, CONST = 1, 2
+  return a + CONST
+end
+scene start
+  Go {f()}.
+end

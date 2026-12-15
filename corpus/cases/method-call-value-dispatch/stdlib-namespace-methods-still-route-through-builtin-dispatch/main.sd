@@ -1,0 +1,12 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+local r = math.floor(3.7)
+assert(r == 3, "got " .. tostring(r))
+
+end

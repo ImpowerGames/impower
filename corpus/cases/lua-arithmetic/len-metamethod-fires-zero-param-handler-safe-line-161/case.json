@@ -1,0 +1,8 @@
+{
+  "area": "lua-arithmetic",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/LuaArithmetic.test.ts",
+    "test": "# length operator (lines 153-161) > __len metamethod fires, zero-param handler safe (line 161)"
+  }
+}

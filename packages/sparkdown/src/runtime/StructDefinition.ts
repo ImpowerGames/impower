@@ -1,5 +1,18 @@
 export type StructDefinitionTable = Record<string, Record<string, any>>;
 
+export const setStructField = (
+  holder: Record<string, unknown>,
+  name: string,
+  value: unknown,
+): void => {
+  Object.defineProperty(holder, name, {
+    value,
+    enumerable: true,
+    writable: true,
+    configurable: true,
+  });
+};
+
 export const structDefinitionTable = (
   structs: readonly StructDefinition[],
 ): StructDefinitionTable => {

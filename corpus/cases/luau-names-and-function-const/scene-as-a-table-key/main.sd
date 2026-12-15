@@ -1,0 +1,8 @@
+function f()
+  local t = {scene = 4}
+  t.scene = t.scene + 1
+  return t.scene
+end
+scene start
+  Go {f()}.
+end

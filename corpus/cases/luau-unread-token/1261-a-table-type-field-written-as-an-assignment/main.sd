@@ -1,0 +1,10 @@
+function f(t)
+  local x: {
+    bar
+    baz = 1 +
+  } = {}
+  2
+end
+scene start
+  After.
+end

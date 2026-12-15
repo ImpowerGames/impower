@@ -1,0 +1,8 @@
+{
+  "area": "compact-nested-alternator-1408",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/compiler/compactNestedAlternator1408.test.ts",
+    "test": "a nested alternator whose end stands against the outer bar reads as the spaced spelling (I-1408) > story braces, with an unkeyed first arm > the story prints what the spaced spelling prints"
+  }
+}

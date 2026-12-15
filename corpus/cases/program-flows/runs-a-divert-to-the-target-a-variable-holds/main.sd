@@ -1,0 +1,9 @@
+store target = -> there
+scene start
+  Here.
+  -> target
+end
+scene there
+  There {there}.
+  done
+end

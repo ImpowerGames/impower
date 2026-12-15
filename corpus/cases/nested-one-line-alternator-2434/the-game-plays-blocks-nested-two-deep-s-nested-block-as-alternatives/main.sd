@@ -1,0 +1,6 @@
+scene start
+  for i = 1, 4 do
+    cycle | cycle | cycle | D1. | D2. end | I2. end | O2. end
+  end
+  After.
+end

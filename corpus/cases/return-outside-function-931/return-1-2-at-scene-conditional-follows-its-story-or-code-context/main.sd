@@ -1,0 +1,5 @@
+scene start
+  if true then
+    return 1, 2
+  end
+end

@@ -1,0 +1,5 @@
+store x = 1
+scene start
+  & x +=
+  x is {x}.
+end

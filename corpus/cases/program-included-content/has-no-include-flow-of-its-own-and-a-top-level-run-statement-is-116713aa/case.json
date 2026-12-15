@@ -1,0 +1,8 @@
+{
+  "area": "program-included-content",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/program/programIncludedContent.test.ts",
+    "test": "a script other than main > has no `$include:` flow of its own, and a top-level `run` statement is a declaration chunk of main, on the run line"
+  }
+}

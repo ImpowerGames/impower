@@ -1,0 +1,6 @@
+layout main {
+  button @click={ @ x = (if c) }
+}
+
+scene start
+end

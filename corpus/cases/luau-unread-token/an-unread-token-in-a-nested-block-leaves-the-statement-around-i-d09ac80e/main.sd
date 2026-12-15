@@ -1,0 +1,9 @@
+define X with
+  greet()
+    local x: = function()
+    end
+  end
+end
+
+scene start
+end

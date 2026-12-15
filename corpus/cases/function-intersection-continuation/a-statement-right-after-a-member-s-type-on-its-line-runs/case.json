@@ -1,0 +1,8 @@
+{
+  "area": "function-intersection-continuation",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/FunctionIntersectionContinuation.test.ts",
+    "test": "a statement right after a member's type on its line runs"
+  }
+}

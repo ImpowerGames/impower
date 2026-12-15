@@ -1,0 +1,8 @@
+{
+  "area": "invalid-statement-in-function-body",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/compiler/invalidStatementInFunctionBody.test.ts",
+    "test": "an `=` that ends its line in Luau code (#1158) > gives a declaration the values on the next line"
+  }
+}

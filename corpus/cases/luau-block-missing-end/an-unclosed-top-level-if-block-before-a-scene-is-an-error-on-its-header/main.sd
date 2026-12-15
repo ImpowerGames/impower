@@ -1,0 +1,6 @@
+if true then
+  Hello.
+
+scene main
+  Hi.
+end

@@ -64,7 +64,7 @@ export async function main() {
   for await (const chunk of process.stdin) raw += chunk;
   const reason = decide(JSON.parse(raw || "{}"));
   if (reason) {
-    process.stderr.write(`no-fable hook: this launch ${reason}. Agents may launch Opus and below only; never start a Fable subagent, session or writer.\n`);
+    process.stderr.write(`no-fable hook: this launch ${reason}. Agents may launch Opus and below only; never start a Fable subagent or session. A Fable writer runs only on a ticket the maintainer assigned it through orchestrate-issues init --ticket-writer.\n`);
     process.exitCode = 2;
   }
 }

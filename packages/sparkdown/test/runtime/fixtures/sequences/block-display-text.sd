@@ -1,0 +1,18 @@
+scene start
+  -> main
+end
+scene main
+  label again
+  queue
+    | apple
+    | banana
+    | cherry
+  end
+  & i = i + 1
+  if i < 5 then
+    -> again
+  end
+  fin
+
+end
+store i = 0

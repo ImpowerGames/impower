@@ -1,0 +1,9 @@
+function f()
+  local queue = function(s) return if type(s) == "table" then "table" else s end
+  local s = queue("a") .. "|"
+  return s
+end
+
+scene start
+  Value {f()}.
+end

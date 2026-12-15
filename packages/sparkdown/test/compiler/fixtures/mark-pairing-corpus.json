@@ -1,0 +1,268 @@
+{
+ "lines": [
+  {
+   "line": "A *bold* b",
+   "styled": "A [bold: bold] b"
+  },
+  {
+   "line": "A **bolder** b",
+   "styled": "A [bold: bolder] b"
+  },
+  {
+   "line": "A ***boldest*** b",
+   "styled": "A [bold: boldest] b"
+  },
+  {
+   "line": "A /italic/ b",
+   "styled": "A [italic: italic] b"
+  },
+  {
+   "line": "A //more// b",
+   "styled": "A [italic: more] b"
+  },
+  {
+   "line": "A ///most/// b",
+   "styled": "A [italic: most] b"
+  },
+  {
+   "line": "A _under_ b",
+   "styled": "A [underline: under] b"
+  },
+  {
+   "line": "A __more__ b",
+   "styled": "A [underline: more] b"
+  },
+  {
+   "line": "A ___most___ b",
+   "styled": "A [underline: most] b"
+  },
+  {
+   "line": "A -struck- b",
+   "styled": "A [strike: struck] b"
+  },
+  {
+   "line": "A ~~wavy~~ b",
+   "styled": "A [wavy: wavy] b"
+  },
+  {
+   "line": "A ~~~wavier~~~ b",
+   "styled": "A [wavy: wavier] b"
+  },
+  {
+   "line": "A ::shaky:: b",
+   "styled": "A [shaky: shaky] b"
+  },
+  {
+   "line": "A :::shakier::: b",
+   "styled": "A [shaky: shakier] b"
+  },
+  {
+   "line": "A ^centred^ b",
+   "styled": "A [centered: centred] b"
+  },
+  {
+   "line": "He said \"*qualms*\" twice.",
+   "styled": "He said \"[bold: qualms]\" twice."
+  },
+  {
+   "line": "/Moonlight/. and _BANG_. and -struck-!",
+   "styled": "[italic: Moonlight]. and [underline: BANG]. and [strike: struck]!"
+  },
+  {
+   "line": "A (*a*) and '/b/' and [_c_] and (-d-)",
+   "styled": "A ([bold: a]) and '[italic: b]' and [[underline: c]] and ([strike: d])"
+  },
+  {
+   "line": "A *a*, /b/; _c_. -d-? ^e^!",
+   "styled": "A [bold: a], [italic: b]; [underline: c]. [strike: d]? [centered: e]!"
+  },
+  {
+   "line": "*/bold italic/*",
+   "styled": "[bold italic: bold italic]"
+  },
+  {
+   "line": "A */bold italic/* b",
+   "styled": "A [bold italic: bold italic] b"
+  },
+  {
+   "line": "foo_bar and Strong-willed and 01-A",
+   "styled": "foo_bar and Strong-willed and 01-A"
+  },
+  {
+   "line": "Farther -- wait -- ti--",
+   "styled": "Farther -- wait -- ti--"
+  },
+  {
+   "line": "50/50 and 1/2 and 5*6*78",
+   "styled": "50/50 and 1/2 and 5*6*78"
+  },
+  {
+   "line": "2 * 3 = 6 and a - b",
+   "styled": "2 * 3 = 6 and a - b"
+  },
+  {
+   "line": "Sign here _____",
+   "styled": "Sign here _____"
+  },
+  {
+   "line": "***",
+   "styled": "***"
+  },
+  {
+   "line": "A *** b",
+   "styled": "A *** b"
+  },
+  {
+   "line": "A x*y*z and x/y/z and x_y_z and x-y-z",
+   "styled": "A x*y*z and x/y/z and x_y_z and x-y-z"
+  },
+  {
+   "line": "A пристаням_стремятся_ and *привет*",
+   "styled": "A пристаням_стремятся_ and [bold: привет]"
+  },
+  {
+   "line": "A * a* b",
+   "styled": "A * a* b"
+  },
+  {
+   "line": "A *a * b",
+   "styled": "A [bold: a * b]"
+  },
+  {
+   "line": "A * a * b",
+   "styled": "A * a * b"
+  },
+  {
+   "line": "A *rest of the line",
+   "styled": "A [bold: rest of the line]"
+  },
+  {
+   "line": "A /rest of the line",
+   "styled": "A [italic: rest of the line]"
+  },
+  {
+   "line": "A _rest of the line",
+   "styled": "A [underline: rest of the line]"
+  },
+  {
+   "line": "A -rest of the line",
+   "styled": "A [strike: rest of the line]"
+  },
+  {
+   "line": "A ~~rest of the line",
+   "styled": "A [wavy: rest of the line]"
+  },
+  {
+   "line": "A ::rest of the line",
+   "styled": "A [shaky: rest of the line]"
+  },
+  {
+   "line": "A ^rest of the line",
+   "styled": "A [centered: rest of the line]"
+  },
+  {
+   "line": "A *a*b c",
+   "styled": "A [bold: a*b c]"
+  },
+  {
+   "line": "A **a* b",
+   "styled": "A [bold: a* b]"
+  },
+  {
+   "line": "A *a** b",
+   "styled": "A [bold: a** b]"
+  },
+  {
+   "line": "A ****x**** y",
+   "styled": "A [bold: x] y"
+  },
+  {
+   "line": "A *a /b/ c* d",
+   "styled": "A [bold: a ][bold italic: b][bold:  c] d"
+  },
+  {
+   "line": "A /a *b* c/ d",
+   "styled": "A [italic: a ][bold italic: b][italic:  c] d"
+  },
+  {
+   "line": "A _a *b* c_ d",
+   "styled": "A [underline: a ][bold underline: b][underline:  c] d"
+  },
+  {
+   "line": "A *a _b_ c* d",
+   "styled": "A [bold: a ][bold underline: b][bold:  c] d"
+  },
+  {
+   "line": "A ~~a *b* c~~ d",
+   "styled": "A [wavy: a ][bold wavy: b][wavy:  c] d"
+  },
+  {
+   "line": "A ::a /b/ c:: d",
+   "styled": "A [shaky: a ][italic shaky: b][shaky:  c] d"
+  },
+  {
+   "line": "A *a /b* c/ d",
+   "styled": "A [bold: a ][bold italic: b* c][bold:  d]"
+  },
+  {
+   "line": "A *a *b* c* d",
+   "styled": "A [bold: a *b] c* d"
+  },
+  {
+   "line": "A \\*a* b",
+   "styled": "A *a* b"
+  },
+  {
+   "line": "A *a\\* b* c",
+   "styled": "A [bold: a* b] c"
+  },
+  {
+   "line": "A *a `b*` c* d",
+   "styled": "A [bold: a ][bold raw: b*][bold:  c] d"
+  },
+  {
+   "line": "A `*a*` b",
+   "styled": "A [raw: *a*] b"
+  },
+  {
+   "line": "A *a /* c */ b* d",
+   "styled": "A [bold: a b] d"
+  },
+  {
+   "line": "A *a {x} b* c",
+   "styled": "A [bold: a {x} b] c"
+  },
+  {
+   "line": "A {x} *b* {x}",
+   "styled": "A {x} [bold: b] {x}"
+  },
+  {
+   "line": "A :-) smile",
+   "styled": "A :[strike: ) smile]"
+  },
+  {
+   "line": "A -5 degrees",
+   "styled": "A [strike: 5 degrees]"
+  },
+  {
+   "line": "INT./EXT. INTERCUT",
+   "styled": "INT.[italic: EXT. INTERCUT]"
+  },
+  {
+   "line": "http://example.com",
+   "styled": "http:[italic: example.com]"
+  },
+  {
+   "line": "A *a* *b* *c*",
+   "styled": "A [bold: a] [bold: b] [bold: c]"
+  },
+  {
+   "line": "A ~a~ b",
+   "styled": "A ~a~ b"
+  },
+  {
+   "line": "A :a: b",
+   "styled": "A :a: b"
+  }
+ ]
+}

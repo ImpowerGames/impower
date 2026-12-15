@@ -1,0 +1,11 @@
+scene start
+  choose
+    + Go {#{{{{1}}}}} /* draft {1}
+      hidden */ after
+      done
+  end
+end
+scene next
+  Next.
+  done
+end

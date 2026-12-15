@@ -3,6 +3,8 @@ import AudioMixer from "../../../../spark-dom/src/classes/AudioMixer";
 import AudioPlayer from "../../../../spark-dom/src/classes/AudioPlayer";
 import AudioProbe from "./AudioProbe";
 import { SynthBuffer } from "../../../../spark-engine/src/game/modules/audio/classes/helpers/SynthBuffer";
+import { AudioReleasedMessage } from "../../../../spark-engine/src/game/modules/audio/classes/messages/AudioReleasedMessage";
+import { AudioSampleRateMessage } from "../../../../spark-engine/src/game/modules/audio/classes/messages/AudioSampleRateMessage";
 import { ConfigureAudioMixerMessage } from "../../../../spark-engine/src/game/modules/audio/classes/messages/ConfigureAudioMixerMessage";
 import { LoadAudioPlayerMessage } from "../../../../spark-engine/src/game/modules/audio/classes/messages/LoadAudioPlayerMessage";
 import { UpdateAudioPlayersMessage } from "../../../../spark-engine/src/game/modules/audio/classes/messages/UpdateAudioPlayersMessage";
@@ -15,6 +17,13 @@ import type { UpdateAudioPlayersParams } from "../../../../spark-engine/src/game
 import { convertMidiToToneSequences } from "../../../../spark-engine/src/game/modules/audio/utils/convertMidiToToneSequences";
 import { parseMidi } from "../../../../spark-engine/src/game/modules/audio/utils/parseMidi";
 import { Manager } from "../Manager";
+import { markAudioStarted } from "../utils/AudioStartMarks";
+import { decodeAudioBytes } from "../utils/decodeAudioBytes";
+
+export interface LiveClip {
+  startedAt: number;
+  ended: Promise<unknown>;
+}
 
 export default class AudioManager extends Manager {
   protected _unsafeAudioContext?: AudioContext;
@@ -31,13 +40,25 @@ export default class AudioManager extends Manager {
 
   protected _audioChannels = new Map<string, Map<string, AudioPlayer>>();
 
-  protected _audioProbe = new AudioProbe(() => this._audioMixers.entries());
+  protected _audioProbe = new AudioProbe((): [string, AudioMixer][] => [
+    ...this._audioMixers.entries(),
+    ...(this._output ? [["$output", this._output] as [string, AudioMixer]] : []),
+  ]);
   get audioProbe() {
     return this._audioProbe;
   }
 
   override async onInit(): Promise<void> {
     this.exposeAudioProbe();
+    this.reportSampleRate();
+  }
+
+  protected reportSampleRate() {
+    const sampleRate =
+      this.app.audioContext?.sampleRate ?? this.app.audioClock?.sampleRate;
+    if (sampleRate) {
+      this.app.emit(AudioSampleRateMessage.type.notification({ sampleRate }));
+    }
   }
 
   protected _exposedProbe?: () => unknown;
@@ -67,8 +88,11 @@ export default class AudioManager extends Manager {
       delete (window as any).__audioProbe;
     }
     this._audioMixers.clear();
+    this._output = undefined;
     this._mixerGains.clear();
     this._waitingMovies.clear();
+    this._heldMovies.clear();
+    this._pendingPlayers.clear();
     this._synthKeys.clear();
     for (const c of this._audioChannels.values()) {
       for (const p of c.values()) {
@@ -84,8 +108,15 @@ export default class AudioManager extends Manager {
     const audioContext = this.app.audioContext || this.unsafeAudioContext;
     if (params.src) {
       const response = await fetch(params.src);
-      const buffer = await response.arrayBuffer();
-      const audioBuffer = await audioContext.decodeAudioData(buffer);
+      return decodeAudioBytes(audioContext, await response.arrayBuffer());
+    }
+    if (params.samples && params.sampleRate) {
+      const audioBuffer = audioContext.createBuffer(
+        1,
+        Math.max(1, params.samples.length),
+        params.sampleRate,
+      );
+      audioBuffer.copyToChannel(params.samples, 0);
       return audioBuffer;
     }
     if (params.synth && params.tones) {
@@ -124,6 +155,49 @@ export default class AudioManager extends Manager {
     return keys;
   }
 
+  liveClips(channel: string): LiveClip[] {
+    const context = this.app.audioContext;
+    const players = this._audioChannels.get(channel);
+    if (!context || context.state !== "running" || !players) {
+      return [];
+    }
+    const now = context.currentTime;
+    return [...players.values()].flatMap((player) =>
+      player.instances
+        .filter((instance) => instance.stoppedAt == null || instance.stoppedAt > now)
+        .map(({ startedAt, ended }) => ({ startedAt, ended })),
+    );
+  }
+
+  protected _clipStartListeners = new Map<string, Set<(clip: LiveClip) => void>>();
+
+  onClipStart(channel: string, listener: (clip: LiveClip) => void): () => void {
+    let listeners = this._clipStartListeners.get(channel);
+    if (!listeners) {
+      listeners = new Set();
+      this._clipStartListeners.set(channel, listeners);
+    }
+    listeners.add(listener);
+    return () => {
+      listeners.delete(listener);
+    };
+  }
+
+  protected clipStarted(
+    channel: string | undefined,
+    instance: AudioPlayer["instances"][number],
+  ) {
+    const context = this.app.audioContext;
+    const listeners = channel ? this._clipStartListeners.get(channel) : undefined;
+    if (!context || context.state !== "running" || !listeners?.size) {
+      return;
+    }
+    const clip = { startedAt: instance.startedAt, ended: instance.ended };
+    for (const listener of [...listeners]) {
+      listener(clip);
+    }
+  }
+
   protected async getAudioBuffer(
     params: LoadAudioPlayerParams,
   ): Promise<AudioBuffer> {
@@ -134,17 +208,68 @@ export default class AudioManager extends Manager {
     if (!cache || !params.src) {
       return this.loadAudioBuffer(params);
     }
-    const resident = cache.getAudio(params.key);
+    const resident = cache.getAudio(params.key, params.src);
     if (resident) {
       return resident;
     }
     const pin = `play:${params.key}`;
     await cache.request([{ kind: "audio", params }], 0, pin);
     cache.release([pin], false);
-    return cache.getAudio(params.key) ?? this.loadAudioBuffer(params);
+    return (
+      cache.getAudio(params.key, params.src) ?? this.loadAudioBuffer(params)
+    );
   }
 
   protected _mixerGains = new Map<string, number>();
+
+  protected _output?: AudioMixer;
+
+  protected _outputOpen = !this.app.previewing;
+
+  protected _playsAudio = false;
+  private _newSourcesHeld = false;
+
+  setPlaysAudio(plays: boolean): void {
+    this._playsAudio = plays;
+  }
+
+  setOutputOpen(open: boolean): void {
+    const context = this.app.audioContext;
+    if (open && !this._outputOpen && this.app.previewing && context) {
+      const now = context.currentTime;
+      for (const channel of this._audioChannels.values()) {
+        for (const player of channel.values()) {
+          player.finishDueStops(now);
+        }
+      }
+    }
+    this._outputOpen = open;
+    if (this._output) {
+      this._output.gain = open ? 1 : 0;
+    }
+  }
+
+  setNewSourcesHeld(held: boolean): void {
+    if (held === this._newSourcesHeld) return;
+    this._newSourcesHeld = held;
+    for (const channel of this._audioChannels.values()) {
+      for (const player of channel.values()) {
+        player.setNewSourcesHeld(held);
+      }
+    }
+    if (!held) {
+      this._heldMovies.clear();
+      this.routeWaitingMovies();
+    }
+  }
+
+  protected getOutput(audioContext: AudioContext): AudioMixer {
+    if (!this._output) {
+      this._output = new AudioMixer(audioContext);
+      this._output.gain = this._outputOpen ? 1 : 0;
+    }
+    return this._output;
+  }
 
   protected getAudioMixer(
     mixer: string,
@@ -157,7 +282,7 @@ export default class AudioManager extends Manager {
     if (this.app.audioContext) {
       const destination =
         mixer === "main"
-          ? this.app.audioContext.destination
+          ? this.getOutput(this.app.audioContext).volumeNode
           : this.getAudioMixer("main")?.volumeNode;
       const audioMixer = new AudioMixer(this.app.audioContext, destination);
       const initialGain = this._mixerGains.get(mixer) ?? gain;
@@ -198,8 +323,16 @@ export default class AudioManager extends Manager {
         audioChannel.delete(key);
         this._synthKeys.delete(key);
         player.dispose();
+        this.app.emit(AudioReleasedMessage.type.notification({ channel, key }));
       }
     });
+  }
+
+  protected holds(params: LoadAudioPlayerParams): boolean {
+    return (
+      this.getAudioChannel(params.channel).has(params.key) ||
+      this._pendingPlayers.has(`${params.channel}/${params.key}`)
+    );
   }
 
   protected async getAudioPlayer(
@@ -209,28 +342,60 @@ export default class AudioManager extends Manager {
     if (audioChannel.get(params.key)) {
       return audioChannel.get(params.key)!;
     }
+    if (
+      params.synth &&
+      this._pendingPlayers.has(`${params.channel}/${params.key}`)
+    ) {
+      return undefined;
+    }
     const audioBuffer = await this.getAudioBuffer(params);
     if (audioChannel.get(params.key)) {
       return audioChannel.get(params.key)!;
     }
-    const mixerName = params.mixer || params.channel || "sound";
-    const audioMixer = this.getAudioMixer(mixerName, params.mixerGain ?? 1);
-    if (audioBuffer && this.app.audioContext) {
-      const audioPlayer = new AudioPlayer(audioBuffer, this.app.audioContext, {
-        volume: params.volume,
-        cues: params.cues,
-        loop: params.loop,
-        loopStart: params.loopStart,
-        loopEnd: params.loopEnd,
-        destination: audioMixer?.volumeNode,
-      });
-      audioChannel.set(params.key, audioPlayer);
-      if (params.synth && params.tones) {
-        this._synthKeys.add(params.key);
-      }
-      return audioPlayer;
+    if (!audioBuffer) {
+      return undefined;
     }
-    return undefined;
+    if (!this.app.audioContext) {
+      this._pendingPlayers.set(`${params.channel}/${params.key}`, {
+        params,
+        audioBuffer,
+      });
+      return undefined;
+    }
+    return this.createAudioPlayer(params, audioBuffer, this.app.audioContext);
+  }
+
+  protected _pendingPlayers = new Map<
+    string,
+    { params: LoadAudioPlayerParams; audioBuffer: AudioBuffer }
+  >();
+
+  protected createAudioPlayer(
+    params: LoadAudioPlayerParams,
+    audioBuffer: AudioBuffer,
+    audioContext: AudioContext,
+  ): AudioPlayer {
+    const audioChannel = this.getAudioChannel(params.channel);
+    const existing = audioChannel.get(params.key);
+    if (existing) {
+      return existing;
+    }
+    const mixerName = params.mixer || params.channel;
+    const audioMixer = this.getAudioMixer(mixerName, params.mixerGain ?? 1);
+    const audioPlayer = new AudioPlayer(audioBuffer, audioContext, {
+      volume: params.volume,
+      cues: params.cues,
+      loop: params.loop,
+      loopStart: params.loopStart,
+      loopEnd: params.loopEnd,
+      destination: audioMixer?.volumeNode,
+    });
+    audioPlayer.setNewSourcesHeld(this._newSourcesHeld);
+    audioChannel.set(params.key, audioPlayer);
+    if (params.synth && params.tones) {
+      this._synthKeys.add(params.key);
+    }
+    return audioPlayer;
   }
 
   protected async updateAudioPlayer(
@@ -254,7 +419,19 @@ export default class AudioManager extends Manager {
       audioPlayer.loop = update.loop;
     }
     if (update.control === "start") {
-      audioPlayer.start(when, over, gain, at);
+      if (this.app.previewing && !this._playsAudio) {
+        return;
+      }
+      const instance = audioPlayer.start(when, over, gain, at);
+      if (this._playersPaused && this.app.previewing) {
+        audioPlayer.pause(currentTime);
+      } else if (channel && key && !this._synthKeys.has(key)) {
+        markAudioStarted(
+          `${channel}:${key}`,
+          (instance.startedAt - currentTime) * 1000,
+        );
+      }
+      this.clipStarted(channel, instance);
       if (channel && key) {
         this.pruneWhenDone(channel, key, audioPlayer);
       }
@@ -271,48 +448,108 @@ export default class AudioManager extends Manager {
     HTMLMediaElement,
     { mixer: string; mixerGain: number }
   >();
+  private _heldMovies = new Set<HTMLMediaElement>();
+  private _confirmedMovies = new WeakSet<HTMLMediaElement>();
+  private _retiredMovies = new WeakSet<HTMLMediaElement>();
+
+  confirmPreviewMovie(video: HTMLMediaElement) {
+    this._confirmedMovies.add(video);
+    this._heldMovies.delete(video);
+  }
+
+  discardHeldMovies() {
+    for (const video of this._heldMovies) {
+      this._waitingMovies.delete(video);
+      this._retiredMovies.add(video);
+    }
+    this._heldMovies.clear();
+  }
 
   connectMovie(video: HTMLMediaElement, mixer: string, mixerGain: number) {
+    if (this.routeMovie(video, mixer, mixerGain)) {
+      if ((video as any).__sdUnrouted) {
+        delete (video as any).__sdUnrouted;
+        video.muted = false;
+      }
+    } else if (this.app.previewing && !video.muted) {
+      (video as any).__sdUnrouted = true;
+      video.muted = true;
+    }
+  }
+
+  protected routeMovie(
+    video: HTMLMediaElement,
+    mixer: string,
+    mixerGain: number,
+  ): boolean {
+    if (this._retiredMovies.has(video)) return false;
+    if (this._newSourcesHeld && !this._confirmedMovies.has(video) && !(video as any).__sdAudioTarget &&
+        (!this._waitingMovies.has(video) || this._heldMovies.has(video))) {
+      this._heldMovies.add(video);
+      this._waitingMovies.set(video, { mixer, mixerGain });
+      return false;
+    }
     const audioContext = this.app.audioContext;
     if (!audioContext) {
       this._waitingMovies.set(video, { mixer, mixerGain });
-      return;
+      return false;
     }
     this._waitingMovies.delete(video);
     const audioMixer = this.getAudioMixer(mixer, mixerGain);
     if (!audioMixer) {
-      return;
+      return false;
     }
     let source = (video as any).__sdAudioSource as
       | MediaElementAudioSourceNode
       | undefined;
     if (source && source.context !== audioContext) {
-      return;
+      return false;
     }
     if (!source) {
       source = audioContext.createMediaElementSource(video);
       (video as any).__sdAudioSource = source;
     }
-    if ((video as any).__sdAudioTarget === audioMixer.volumeNode) {
-      return;
+    if ((video as any).__sdAudioTarget !== audioMixer.volumeNode) {
+      source.disconnect();
+      source.connect(audioMixer.volumeNode);
+      (video as any).__sdAudioTarget = audioMixer.volumeNode;
     }
-    source.disconnect();
-    source.connect(audioMixer.volumeNode);
-    (video as any).__sdAudioTarget = audioMixer.volumeNode;
+    return true;
   }
 
   disconnectMovie(video: HTMLMediaElement) {
     this._waitingMovies.delete(video);
+    this._heldMovies.delete(video);
+    this._confirmedMovies.delete(video);
+    this._retiredMovies.delete(video);
+    delete (video as any).__sdUnrouted;
     ((video as any).__sdAudioSource as AudioNode | undefined)?.disconnect();
     delete (video as any).__sdAudioTarget;
   }
 
   onAudioContextRunning() {
+    this.reportSampleRate();
+    const audioContext = this.app.audioContext;
+    if (audioContext) {
+      const pending = [...this._pendingPlayers.values()];
+      this._pendingPlayers.clear();
+      for (const { params, audioBuffer } of pending) {
+        this.createAudioPlayer(params, audioBuffer, audioContext);
+      }
+      for (const [mixer, gain] of this._mixerGains) {
+        this.getAudioMixer(mixer, gain);
+      }
+    }
+    this.routeWaitingMovies();
+  }
+
+  private routeWaitingMovies() {
     for (const [video, { mixer, mixerGain }] of this._waitingMovies) {
       if (video.isConnected) {
         this.connectMovie(video, mixer, mixerGain);
       } else {
         this._waitingMovies.delete(video);
+        this._heldMovies.delete(video);
       }
     }
   }
@@ -392,18 +629,18 @@ export default class AudioManager extends Manager {
     }
   }
 
-  override onSkip(seconds: number): void {
-    if (this.app.audioContext) {
-      const scheduledTime = this.app.audioContext.currentTime;
-      for (const c of this._audioChannels.values()) {
-        for (const p of c.values()) {
-          p.step(scheduledTime, seconds);
-        }
-      }
-    }
+  override onPause(): void {
+    this.pausePlayers();
   }
 
-  override onPause(): void {
+  override onUnpause(): void {
+    this.unpausePlayers();
+  }
+
+  protected _playersPaused = false;
+
+  pausePlayers(): void {
+    this._playersPaused = true;
     if (this.app.audioContext) {
       const scheduledTime = this.app.audioContext.currentTime;
       for (const c of this._audioChannels.values()) {
@@ -414,7 +651,8 @@ export default class AudioManager extends Manager {
     }
   }
 
-  override onUnpause(): void {
+  unpausePlayers(): void {
+    this._playersPaused = false;
     if (this.app.audioContext) {
       const scheduledTime = this.app.audioContext.currentTime;
       for (const c of this._audioChannels.values()) {
@@ -452,8 +690,15 @@ export default class AudioManager extends Manager {
       return ConfigureAudioMixerMessage.type.result(msg.params);
     }
     if (LoadAudioPlayerMessage.type.isRequest(msg)) {
+      const { samples, ...loaded } = msg.params;
+      if (msg.params.held && !this.holds(msg.params)) {
+        return LoadAudioPlayerMessage.type.result({
+          ...loaded,
+          needsSamples: true,
+        });
+      }
       await this.onLoadAudioPlayer(msg.params);
-      return LoadAudioPlayerMessage.type.result(msg.params);
+      return LoadAudioPlayerMessage.type.result(loaded);
     }
     if (UpdateAudioPlayersMessage.type.isRequest(msg)) {
       await this.onUpdateAudioPlayers(msg.params);

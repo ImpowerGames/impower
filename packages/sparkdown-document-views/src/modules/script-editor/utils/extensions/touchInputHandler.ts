@@ -11,19 +11,13 @@ import {
   ViewPlugin,
   ViewUpdate,
 } from "@codemirror/view";
+import { keyboard } from "@impower/impower-ui/layout";
 
 const touchInputTheme = EditorView.baseTheme({
   "& .cm-content .cm-line": {
     paddingLeft: "0",
   },
 });
-
-const isTouchEnvironment = () =>
-  /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(
-    navigator.userAgent,
-  ) ||
-  (window.matchMedia && window.matchMedia("(pointer: coarse)").matches) ||
-  navigator.maxTouchPoints > 0;
 
 let startedFocused = false;
 let isDragging = false;
@@ -60,16 +54,11 @@ const DOUBLE_TAP_SLOP = 24;
 let lastTap: { time: number; x: number; y: number; focused: boolean } | null =
   null;
 
-const isKeyboardOpen = () => {
-  const vv = window.visualViewport;
-  return vv != null && window.innerHeight - vv.height > 0;
-};
-
-// workaround(android): focusing an already-focused field does not reopen an on-screen keyboard dismissed with Back, so blur then refocus
+// workaround(android): focusing an already-focused field does not reopen an on-screen keyboard dismissed with Back, so blur then refocus (https://html.spec.whatwg.org/multipage/interaction.html#focusing-steps)
 const focusWithKeyboard = (view: EditorView) => {
   if (!view.hasFocus) {
     view.focus();
-  } else if (!isKeyboardOpen()) {
+  } else if (!keyboard().open) {
     view.contentDOM.blur();
     view.focus();
   }
@@ -158,7 +147,7 @@ const selectionHandleTheme = EditorView.baseTheme({
     position: "absolute",
     width: "20px",
     height: "20px",
-    backgroundColor: "#1976d2",
+    backgroundColor: "var(--editor-touch-handle)",
     borderRadius: "50%",
     zIndex: 100,
     pointerEvents: "auto",
@@ -572,7 +561,10 @@ const touchEventsPlugin = ViewPlugin.fromClass(
       if (
         this.touchesOnView === 0 ||
         !this.focusedAtTouch ||
-        (next instanceof Node && this.view.dom.contains(next))
+        (next instanceof Node && this.view.dom.contains(next)) ||
+        this.view.state.facet(touchInputHandlerConfig).isContextMenuOpen?.(
+          this.view,
+        )
       ) {
         return;
       }
@@ -582,6 +574,10 @@ const touchEventsPlugin = ViewPlugin.fromClass(
     };
 
     onTouchStart = (event: TouchEvent) => {
+      if (!this.view.state.facet(EditorView.editable)) {
+        return;
+      }
+
       event.preventDefault();
       event.stopPropagation();
 
@@ -630,6 +626,10 @@ const touchEventsPlugin = ViewPlugin.fromClass(
     };
 
     onTouchMove = (event: TouchEvent) => {
+      if (!this.view.state.facet(EditorView.editable)) {
+        return;
+      }
+
       event.preventDefault();
       event.stopPropagation();
 
@@ -707,6 +707,10 @@ const touchEventsPlugin = ViewPlugin.fromClass(
     };
 
     onTouchEnd = (event: TouchEvent) => {
+      if (!this.view.state.facet(EditorView.editable)) {
+        return;
+      }
+
       event.preventDefault();
       event.stopPropagation();
 
@@ -715,6 +719,10 @@ const touchEventsPlugin = ViewPlugin.fromClass(
       clearTimeout(longPressTimer);
 
       const config = this.view.state.facet(touchInputHandlerConfig);
+
+      if (isScrolling || stoppedMomentum) {
+        this.skipKeyboardRequest();
+      }
 
       if (isScrolling) {
         const now = performance.now();
@@ -802,6 +810,21 @@ const touchEventsPlugin = ViewPlugin.fromClass(
       selectionHead = null;
     };
 
+    keyboardPolicyTimer: ReturnType<typeof setTimeout> | undefined;
+
+    // workaround(android): Chrome asks to show the on-screen keyboard after a touch ends on a focused editable, and when the keyboard is already open it scrolls the caret into view; a manual virtualkeyboardpolicy until the touchend task has run skips that request (https://w3c.github.io/virtual-keyboard/#the-virtualkeyboardpolicy-attribute)
+    skipKeyboardRequest() {
+      clearTimeout(this.keyboardPolicyTimer);
+      this.view.contentDOM.setAttribute("virtualkeyboardpolicy", "manual");
+      this.keyboardPolicyTimer = setTimeout(() => this.restoreKeyboardPolicy());
+    }
+
+    restoreKeyboardPolicy() {
+      clearTimeout(this.keyboardPolicyTimer);
+      this.keyboardPolicyTimer = undefined;
+      this.view.contentDOM.removeAttribute("virtualkeyboardpolicy");
+    }
+
     onTouchCancel = (event: TouchEvent) => {
       this.setTouching(event.touches.length > 0);
       clearTimeout(longPressTimer);
@@ -829,6 +852,7 @@ const touchEventsPlugin = ViewPlugin.fromClass(
 
     destroy() {
       this.unbind();
+      this.restoreKeyboardPolicy();
       clearTimeout(longPressTimer);
       if (rafId) {
         cancelAnimationFrame(rafId);
@@ -855,16 +879,11 @@ export interface TouchInputHandlerOptions {
   ) => void;
   hideContextMenu?: (view: EditorView) => void;
   isContextMenuOpen?: (view: EditorView) => boolean;
-  isTouchEnvironment?: () => boolean;
-}
-
-export interface TouchInputHandlerConfig extends TouchInputHandlerOptions {
-  isTouchEnvironment: () => boolean;
 }
 
 const touchInputHandlerConfig = Facet.define<
-  TouchInputHandlerConfig,
-  TouchInputHandlerConfig
+  TouchInputHandlerOptions,
+  TouchInputHandlerOptions
 >({
   combine(configs) {
     return combineConfig(configs, {});
@@ -872,17 +891,8 @@ const touchInputHandlerConfig = Facet.define<
 });
 
 export function touchInputHandler(options: TouchInputHandlerOptions = {}) {
-  const config: TouchInputHandlerConfig = {
-    isTouchEnvironment,
-    ...options,
-  };
-
-  if (!config.isTouchEnvironment()) {
-    return [];
-  }
-
   return [
-    touchInputHandlerConfig.of(config),
+    touchInputHandlerConfig.of(options),
     touchInputTheme,
 
     drawSelection(),
@@ -893,10 +903,10 @@ export function touchInputHandler(options: TouchInputHandlerOptions = {}) {
     touchEventsPlugin,
 
     EditorView.domEventHandlers({
-      touchstart: () => true,
-      touchmove: () => true,
-      touchend: () => true,
-      touchcancel: () => true,
+      touchstart: (_, view) => view.state.facet(EditorView.editable),
+      touchmove: (_, view) => view.state.facet(EditorView.editable),
+      touchend: (_, view) => view.state.facet(EditorView.editable),
+      touchcancel: (_, view) => view.state.facet(EditorView.editable),
     }),
   ];
 }

@@ -1,0 +1,12 @@
+scene start
+  One.
+  branch a
+    In a.
+  end
+  Two.
+  branch b
+    In b.
+  end
+  Three.
+  -> b
+end

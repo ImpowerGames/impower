@@ -1,0 +1,8 @@
+{
+  "area": "checkpoints",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/memory/Checkpoints.test.ts",
+    "test": "capturing and restoring the story > a keyframe captured at a beat restores the globals and tables it held, and the run draws again what it drew"
+  }
+}

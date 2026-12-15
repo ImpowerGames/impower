@@ -1,0 +1,3 @@
+scene start
+  Visits {count.visits(-> start)}, turns {count.turns(-> start)}.
+end

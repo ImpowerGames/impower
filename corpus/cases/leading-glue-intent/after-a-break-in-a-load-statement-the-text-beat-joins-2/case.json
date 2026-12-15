@@ -1,0 +1,8 @@
+{
+  "area": "leading-glue-intent",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/LeadingGlueIntent.test.ts",
+    "test": "after a break in a `load` statement, the text beat joins"
+  }
+}

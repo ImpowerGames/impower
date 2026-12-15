@@ -1,0 +1,18 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+
+local keys = {}
+local t = setmetatable({}, { __newindex = function(_, k) table.insert(keys, k) end })
+t[2] = 1
+t.b = 1
+assert(type(keys[1]) == "number" and keys[1] == 2)
+assert(type(keys[2]) == "string" and keys[2] == "b")
+
+
+end

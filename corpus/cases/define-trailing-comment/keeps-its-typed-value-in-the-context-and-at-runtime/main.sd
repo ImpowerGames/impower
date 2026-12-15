@@ -1,0 +1,10 @@
+define thing with
+  count = 5 -- note
+  hidden = false -- for now
+  label = "x" --[[ why ]]
+  ["key"] = 2 -- bracket key
+end
+
+scene start
+  {type(thing.count)} {thing.count + 1} {type(thing.hidden)} {thing.hidden} {thing.label} {thing.key}
+end

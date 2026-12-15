@@ -71,9 +71,9 @@ function listNameEnd(child: SyntaxNode): number | null {
 }
 
 const ENDS_GOING_ON =
-  /(?:(?<![A-Za-z0-9_])(?:then|else|elseif|and|or|not|in|return)|[=,(\[{+\-*\/%^#:<>.])$/;
+  /(?:(?<![A-Za-z0-9_]|[A-Za-z0-9_]@)(?:then|else|elseif|and|or|not|in|return)|[=,(\[{+\-*\/%^#:<>.])$/;
 
-const BEGINS_GOING_ON = /^\s*(?:["'`{(\[.:]|(?:and|or)\b|[+\-*\/%^<>=~])/;
+const BEGINS_GOING_ON = /^\s*(?:["'`{(\[.:]|(?:and|or)(?![A-Za-z0-9_]|@[A-Za-z0-9_])|[+\-*\/%^<>=~])/;
 
 function extendToValueListEnd(
   tree: Tree,
@@ -170,6 +170,11 @@ export class SparkdownCombinedAnnotator {
   protected _currentEntries: [string, SparkdownAnnotator][];
 
   protected _defineTypeNames = new DefineTypeNameIndex();
+
+  protected _validationNodes = 0;
+  get validationNodes(): number {
+    return this._validationNodes;
+  }
   get defineTypeNames(): ReadonlySet<string> | undefined {
     return this._defineTypeNames.names;
   }
@@ -265,6 +270,7 @@ export class SparkdownCombinedAnnotator {
 
     const iteratingFrom = from ?? 0;
     const iteratingTo = to ?? tree.length;
+    const validating = !annotate || annotate.has("validations");
 
     for (const [key, annotator] of this._currentEntries) {
       if (!annotate || annotate?.has(key as keyof SparkdownAnnotators)) {
@@ -275,6 +281,7 @@ export class SparkdownCombinedAnnotator {
       from,
       to,
       enter: (nodeRef) => {
+        if (validating) this._validationNodes++;
         for (const [key, annotator] of this._currentEntries) {
           if (!annotate || annotate?.has(key as keyof SparkdownAnnotators)) {
             annotator.enter(
@@ -361,6 +368,7 @@ export class SparkdownCombinedAnnotator {
     annotate?: Set<keyof SparkdownAnnotators>,
     uri?: string,
   ) {
+    this._validationNodes = 0;
     const cachedCompiler = tree.prop(cachedCompilerProp);
     const reparsedFrom = cachedCompiler?.reparsedFrom;
     const reparsedTo = cachedCompiler?.reparsedTo;

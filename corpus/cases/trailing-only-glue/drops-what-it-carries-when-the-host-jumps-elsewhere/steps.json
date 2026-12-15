@@ -1,0 +1,9 @@
+[
+  {"op":"createVm"},
+  {"op":"standing"},
+  {"op":"run"},
+  {"op":"toSave","gameVersion":"","as":"save-1"},
+  {"op":"start","target":{"kind":"flow","name":"other"}},
+  {"op":"standing"},
+  {"op":"run"}
+]

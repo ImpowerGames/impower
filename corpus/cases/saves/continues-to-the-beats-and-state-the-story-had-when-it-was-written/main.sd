@@ -1,0 +1,20 @@
+store n = 0
+store t = { k = 0 }
+
+function tick()
+  return 0
+end
+
+scene start
+  One {n}.
+  & n = n + 1
+  & t.k = t.k + 10
+  & tick()
+  Two {n} {t.k}.
+  & n = n + 1
+  & t.k = t.k + 10
+  & tick()
+  Three {n} {t.k}.
+  & n = n + 5
+  Four {n} {t.k}.
+end

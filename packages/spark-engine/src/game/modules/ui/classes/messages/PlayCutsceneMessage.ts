@@ -13,6 +13,7 @@ export interface PlayCutsceneParams {
   enter?: Animation;
   exit?: Animation;
   preview?: boolean;
+  playId?: number;
 }
 
 export class PlayCutsceneMessage {

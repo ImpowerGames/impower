@@ -1,0 +1,5 @@
+scene start
+  local mood = "happy"
+  match mood | happy = A. | other = B.
+  After.
+end

@@ -1,0 +1,8 @@
+{
+  "area": "bindings",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/Bindings.test.ts",
+    "test": "Bindings (ported from inkjs) > external bindings (BindExternalFunction across return/side-effect shapes)"
+  }
+}

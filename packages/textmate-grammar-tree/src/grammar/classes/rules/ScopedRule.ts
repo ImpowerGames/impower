@@ -2,7 +2,6 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-import { NodeID } from "../../../core/enums/NodeID";
 import { Wrapping } from "../../enums/Wrapping";
 import type {
 MatchRuleDefinition,
@@ -10,15 +9,17 @@ ScopedRuleDefinition,
 SwitchRuleDefinition,
 } from "../../types/GrammarDefinition";
 import type { Rule } from "../../types/Rule";
+import {
+  expandCaptureReferences,
+  hasCaptureReferences,
+} from "../../utils/captureReferences";
 import { createID } from "../../utils/createID";
 import { GrammarNode } from "../GrammarNode";
 import type { GrammarRepository } from "../GrammarRepository";
-import { GrammarState } from "../GrammarState";
-import { Matched } from "../Matched";
+import type { GrammarState } from "../GrammarState";
+import type { Matched } from "../Matched";
 import type { MatchRule } from "./MatchRule";
-import { SwitchRule } from "./SwitchRule";
-
-const EMPTY_MATCH_LIMIT = 10;
+import type { SwitchRule } from "./SwitchRule";
 
 export class ScopedRule implements Rule {
   repo: GrammarRepository;
@@ -35,6 +36,10 @@ export class ScopedRule implements Rule {
 
   applyEndPatternLast: boolean;
 
+  nameTemplate: string | undefined;
+
+  contentNameTemplate: string | undefined;
+
   constructor(repo: GrammarRepository, def: ScopedRuleDefinition) {
     this.repo = repo;
 
@@ -47,158 +52,62 @@ export class ScopedRule implements Rule {
     this.node = new GrammarNode(
       repo.nextTypeIndex(),
       def,
-      repo.grammar.declarator,
+      repo.declarator,
     );
 
-    const beginId = this.id + "_begin";
-    const endId = this.id + "_end";
     const contentId = this.id + "_content";
 
     const beginRuleItem: MatchRuleDefinition = {
-      id: beginId,
       match: def.begin,
       captures: def.beginCaptures ?? def.captures,
-      closedBy: (def.closedBy ?? def.brackets) ? endId : undefined,
     };
-    this.beginRule = repo.add(beginRuleItem, beginId);
-
     const endRuleItem: MatchRuleDefinition = {
-      id: endId,
       match: def.end,
       captures: def.endCaptures ?? def.captures,
-      openedBy: (def.openedBy ?? def.brackets) ? beginId : undefined,
     };
+    const beginId = repo.claim(beginRuleItem, this.id + "_begin");
+    const endId = repo.claim(endRuleItem, this.id + "_end");
+    beginRuleItem.id = beginId;
+    beginRuleItem.closedBy =
+      (def.closedBy ?? def.brackets) ? repo.local(endId) : undefined;
+    endRuleItem.id = endId;
+    endRuleItem.openedBy =
+      (def.openedBy ?? def.brackets) ? repo.local(beginId) : undefined;
+    this.beginRule = repo.add(beginRuleItem, beginId);
     this.endRule = repo.add(endRuleItem, endId);
 
     const contentRuleItem: SwitchRuleDefinition = {
       id: contentId,
+      name: def.contentName,
       patterns: def.patterns ?? [],
       tag: def.contentTag,
     };
     this.contentRule = repo.add(contentRuleItem, contentId);
 
     this.applyEndPatternLast = def.applyEndPatternLast ?? false;
+
+    this.nameTemplate = hasCaptureReferences(def.name) ? def.name : undefined;
+    this.contentNameTemplate = hasCaptureReferences(def.contentName)
+      ? def.contentName
+      : undefined;
   }
 
-  match(state: GrammarState, from: number) {
-    if (state.possibleStackOverflow(this.id, from)) {
-      return null;
-    }
-    state.enter(this.id, from);
-    const wrappedBeginChildren: Matched[] = [];
-    let wrappedContentChildren: Matched[] = [];
-    const wrappedEndChildren: Matched[] = [];
+  nodeFor(beginCaptures: readonly string[]): GrammarNode {
+    return this.nameTemplate === undefined
+      ? this.node
+      : this.repo.expand(
+          this.node,
+          expandCaptureReferences(this.nameTemplate, beginCaptures),
+        );
+  }
 
-    let pos = from;
-    let totalLength = 0;
-
-    let beginMatched = this.begin(state, pos);
-    if (!beginMatched) {
-      state.exit(this.id, from);
-      return null;
-    }
-    wrappedBeginChildren.push(beginMatched.children?.[0]!);
-    totalLength += beginMatched.length;
-    pos += beginMatched.length;
-    if (pos >= state.str.length) {
-      state.advance();
-    }
-
-    const contentChildren: Matched[] = [];
-    let endMatched = this.applyEndPatternLast ? false : this.end(state, pos);
-
-    let emptyMatchCount = 0;
-
-    while (!endMatched && pos < state.str.length) {
-      const patternMatched = this.content(state, pos);
-      if (patternMatched) {
-        if (patternMatched.length === 0) {
-          emptyMatchCount++;
-          if (emptyMatchCount >= EMPTY_MATCH_LIMIT) {
-            console.warn(
-              `[ScopedRule:${
-                this.id
-              }] Too many consecutive empty matches at pos=${
-                state.absolutePos + pos
-              }. Possible infinite loop!`,
-              patternMatched,
-            );
-            break;
-          }
-        } else {
-          emptyMatchCount = 0;
-          pos += patternMatched.length;
-          totalLength += patternMatched.length;
-        }
-        contentChildren.push(patternMatched);
-        if (pos >= state.str.length) {
-          state.advance();
-        }
-        if (!this.applyEndPatternLast) {
-          endMatched = this.end(state, pos);
-        }
-      } else {
-        endMatched = this.end(state, pos);
-        break;
-      }
-    }
-    if (!endMatched && pos >= state.str.length) {
-      endMatched = this.end(state, pos);
-    }
-    const closedAtEof = !endMatched && pos >= state.str.length;
-    if (contentChildren.length === 1) {
-      const wrapped = contentChildren[0]!.wrap(
-        this.contentRule.node,
-        Wrapping.FULL,
-      );
-      wrappedContentChildren = [wrapped];
-    } else if (contentChildren.length > 1) {
-      const wrapped: Matched[] = [];
-      for (let i = 0; i < contentChildren.length; i++) {
-        const contentChild = contentChildren[i];
-        if (contentChild) {
-          if (i === 0) {
-            wrapped.push(
-              contentChild.wrap(this.contentRule.node, Wrapping.BEGIN),
-            );
-          } else if (i === contentChildren.length - 1) {
-            wrapped.push(
-              contentChild.wrap(this.contentRule.node, Wrapping.END),
-            );
-          } else {
-            wrapped.push(contentChild);
-          }
-        }
-      }
-      wrappedContentChildren = wrapped;
-    }
-
-    if (endMatched || closedAtEof) {
-      if (endMatched) {
-        wrappedEndChildren.push(endMatched.children?.[0]!);
-        totalLength += endMatched.length;
-      }
-      state.exit(this.id, from);
-      return Matched.create(this.node, from, totalLength, [
-        ...wrappedBeginChildren,
-        ...wrappedContentChildren,
-        ...wrappedEndChildren,
-      ]);
-    } else {
-      const incompleteMarker = Matched.create(
-        this.repo.grammar.nodes[NodeID.incomplete]!,
-        from + totalLength,
-        0,
-      );
-
-      const incompleteNode = Matched.create(this.node, from, totalLength, [
-        ...wrappedBeginChildren,
-        ...wrappedContentChildren,
-        incompleteMarker,
-      ]);
-      state.exit(this.id, from);
-      return incompleteNode;
-    }
+  contentNodeFor(beginCaptures: readonly string[]): GrammarNode {
+    return this.contentNameTemplate === undefined
+      ? this.contentRule.node
+      : this.repo.expand(
+          this.contentRule.node,
+          expandCaptureReferences(this.contentNameTemplate, beginCaptures),
+        );
   }
 
   begin(state: GrammarState, from: number) {
@@ -207,28 +116,36 @@ export class ScopedRule implements Rule {
       return null;
     }
     const captures = begun.groups.map((group) => group ?? "");
-    const beginMatched = begun.matched.wrap(this.node, Wrapping.BEGIN);
+    const beginMatched = begun.matched.wrap(
+      this.nodeFor(captures),
+      Wrapping.BEGIN,
+    );
     this.contentRule.resolve();
     state.pushScope(this.node, captures, from, from + beginMatched.length);
     return beginMatched;
   }
 
-  end(state: GrammarState, from: number) {
-    const begin = state.stack.at(-1);
-    const beginCaptures = begin?.beginCaptures;
+  matchEnd(state: GrammarState, from: number) {
+    const beginCaptures = state.stack.at(-1)?.beginCaptures;
     if (beginCaptures) {
       this.endRule.matcher.backReferences = beginCaptures;
     }
-    let endMatched = this.endRule.match(state, from);
-    if (!endMatched) {
-      return null;
-    }
-    endMatched = endMatched.wrap(this.node, Wrapping.END);
-    state.popScope(from);
-    return endMatched;
+    return this.endRule.match(state, from);
   }
 
-  content(state: GrammarState, from: number) {
-    return this.contentRule.match(state, from);
+  endsAt(state: GrammarState, from: number) {
+    return this.matchEnd(state, from) != null;
+  }
+
+  close(state: GrammarState, from: number, endMatched: Matched) {
+    const popped = state.popScope(from);
+    return endMatched.wrap(
+      popped ? this.nodeFor(popped.beginCaptures) : this.node,
+      Wrapping.END,
+    );
+  }
+
+  get skipped() {
+    return this.contentRule.skipped;
   }
 }

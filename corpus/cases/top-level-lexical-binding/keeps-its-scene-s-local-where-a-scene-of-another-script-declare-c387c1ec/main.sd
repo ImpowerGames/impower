@@ -1,0 +1,7 @@
+scene start
+  local x = 1
+  local function g()
+    return x
+  end
+  -> S(g)
+end

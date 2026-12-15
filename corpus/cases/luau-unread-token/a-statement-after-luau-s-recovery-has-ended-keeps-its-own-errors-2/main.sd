@@ -1,0 +1,6 @@
+function f(c)
+@ x = 1; local y = (if c)
+end
+scene start
+  After.
+end

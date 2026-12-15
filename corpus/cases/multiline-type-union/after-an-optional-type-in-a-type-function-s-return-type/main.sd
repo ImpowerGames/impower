@@ -1,0 +1,10 @@
+scene start
+  Value {f()}.
+end
+type function tf(t): number?
+    | string
+  return t
+end
+function f()
+  return 5
+end

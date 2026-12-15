@@ -1,11 +1,16 @@
 import type { SyntaxNode } from "@lezer/common";
-import { ALTERNATOR_CANDIDATES, opensAlternator } from "../utils/alternatorDecision";
+import { ALTERNATOR_CANDIDATES, opensAlternator, STORY_CONDITIONAL_HEAD } from "../utils/alternatorDecision";
 import { loweredDefinePropertyOf, loweredDefineStatementOf } from "../utils/defineStatement";
 import { explicitRuleNames, isExplicitRuleName } from "../utils/explicitRuleNames";
 import { REASSIGNMENT_NAMES } from "../utils/reassignmentNames";
 import { RUN_QUERY, runWrapperName } from "../utils/runWrapper";
 import { VARIABLE_DEFINITION_NAMES } from "../utils/variableDefinitionNames";
 import { RESERVED } from "../utils/luauReservedWords";
+import { LUAU_NAME_SOURCE } from "../utils/luauName";
+import { isDefineMemberContent } from "../utils/defineParts";
+
+const LAST_NAME = new RegExp(`(?:^|[^A-Za-z0-9_@])(${LUAU_NAME_SOURCE})$`);
+const FIRST_NAME = new RegExp(String.raw`^\s*(${LUAU_NAME_SOURCE})(\s+[A-Za-z_])?`);
 
 export const LUAU_STATEMENTS = new Set([
   ...VARIABLE_DEFINITION_NAMES,
@@ -51,8 +56,10 @@ export const SPARKDOWN_ONLY = new Set([
   "LuauScreen",
   "LuauAnimation",
   "LuauTheme",
+  "LuauFraming",
   "LuauComponent",
   "LuauMorph",
+  "LuauStream",
   "LuauSparkdownAlternatorBlocks",
   "LuauSparkdownConditionalAlternatorBlock",
   "LuauSparkdownSequentialAlternatorBlock",
@@ -125,7 +132,7 @@ export function loweredLuauBodyOf(node: SyntaxNode | null): SyntaxNode | null {
     const content = n.parent;
     const method =
       content.name === "LuauMethodDefinition_content" ||
-      (content.name === "LuauFunctionDefinition_content" && content.parent?.parent?.name === "LuauDefine_content");
+      (content.name === "LuauFunctionDefinition_content" && isDefineMemberContent(content.parent?.parent));
     if (method) return METHOD_HEADER.has(n.name) ? null : content.parent;
     if (content.name === "LuauSparkleHandlerClosure_content") return content.parent;
   }
@@ -185,12 +192,14 @@ export const STATEMENT_BREAKS = new Set([
   "LuauScreen",
   "LuauAnimation",
   "LuauTheme",
+  "LuauFraming",
   "LuauComponent",
   "LuauMorph",
+  "LuauStream",
 ]);
 
 export function breaksStatement(text: string): boolean {
-  const words = /^\s*([A-Za-z_][A-Za-z0-9_]*)(\s+[A-Za-z_])?/.exec(text);
+  const words = FIRST_NAME.exec(text);
   const word = words?.[1];
   if (word === "function") return words?.[2] !== undefined;
   return word !== undefined && !RESERVED.has(word);
@@ -221,7 +230,13 @@ export function checkerReadsOnTo(node: SyntaxNode, tokenFrom: number | undefined
 }
 
 const STORY_BRACES = new Set(["LuauInterpolatedStringExpression", "LuauFunctionCallShorthand"].flatMap(explicitRuleNames));
-const STORY_TEXT = new Set(["TextChunk", "ChoiceTextContent"]);
+const STORY_TEXT = new Set([
+  "TextChunk",
+  "ChoiceStartText",
+  "ChoiceStartTextContent",
+  "ChoiceOnlyText",
+  "ChoiceOnlyTextContent",
+]);
 const ARM_STORY = new Set(["LuauSparkdownAlternatorArm", "LuauSparkdownInlineGluedAlternatorArm"]);
 const ALTERNATOR_HEADS = new Set(["LuauAlternatorHead", "LuauAlternatorLineStartHead"].flatMap(explicitRuleNames));
 const STORY_CONDITIONAL_ALTERNATORS = new Set(
@@ -239,8 +254,9 @@ export function loweredExpressionOf(node: SyntaxNode | null): SyntaxNode | null 
   for (let n = node; n?.parent; n = n.parent) {
     if (isExplicitRuleName(n.name, "ChoiceCondition")) return n;
     if (ALTERNATOR_HEADS.has(n.name)) return enclosingAlternator(n.parent);
-    if (isExplicitRuleName(n.name, "LuauConditionalAlternatorCondition") && STORY_CONDITIONAL_ALTERNATORS.has(n.parent.parent?.name ?? "")) {
-      return n.parent.parent;
+    if (isExplicitRuleName(n.name, "LuauConditionalAlternatorCondition")) {
+      const holder = n.parent.parent?.name === STORY_CONDITIONAL_HEAD ? n.parent.parent.parent?.parent : n.parent.parent;
+      if (holder && STORY_CONDITIONAL_ALTERNATORS.has(holder.name)) return holder;
     }
     const arms = n.parent.parent;
     if (arms && isExplicitRuleName(arms.name, "LuauAlternatorArms") && n.parent.name === `${arms.name}_content`) {
@@ -272,7 +288,7 @@ export function readingCarriesOnTo(node: SyntaxNode, tokenFrom: number, read: (f
   for (let n: SyntaxNode | null = token; n; n = n.parent) {
     if (!STATEMENT_BREAKS.has(n.name)) continue;
     const own = textWithoutComments(node, read).trimEnd();
-    const lastWord = /(?:^|[^A-Za-z0-9_])([A-Za-z_][A-Za-z0-9_]*)$/.exec(own)?.[1];
+    const lastWord = LAST_NAME.exec(own)?.[1];
     if (!endsStatementBefore(n.name, lastWord)) return true;
     const text = read(n.from, n.to);
     if (n.from + text.length - text.trimStart().length !== tokenFrom || !breaksStatement(text)) return true;

@@ -1,0 +1,6 @@
+[
+  {"op":"createVm"},
+  {"op":"reset","seed":-2147483646},
+  {"op":"reseed","seed":5},
+  {"op":"saveValues"}
+]

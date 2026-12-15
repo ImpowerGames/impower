@@ -1,0 +1,11 @@
+function f()
+  local a, g, continue = 0, 0, 7
+  for i = 1, 2 do
+    a, g = 1,
+    continue
+  end
+  return g
+end
+scene start
+  Value {f()}.
+end

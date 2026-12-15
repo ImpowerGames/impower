@@ -1,0 +1,9 @@
+function g()
+  local before = type(7)
+  local type = function(v) return 'custom' end
+  local math = { abs = function(v) return 77 end }
+  return before .. ' ' .. type(7) .. ' ' .. math.abs(-3)
+end
+scene start
+  Got {g()}.
+end

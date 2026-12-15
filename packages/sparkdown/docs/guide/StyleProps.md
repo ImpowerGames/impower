@@ -88,16 +88,175 @@ style button {
 
 - `> selector { … }` targets a direct child; `>> selector { … }` targets any
   descendant. Add a class to a selector with a dot: `> text.headline`.
+- `+ selector { … }` targets an element that comes straight after the styled element, in the same parent. See [Styling an element by the one before it](#styling-an-element-by-the-one-before-it).
 - `&.class { … }` targets the styled element itself when it also has that class.
 - `@screen-size(xs|sm|md|lg|xl) { … }` is a responsive breakpoint.
 - `@hovered { … }` / `@focused { … }` / `@pressed { … }` / `@checked { … }` /
   `@disabled { … }` target interaction states.
+- `@showing(name) { … }` applies while a layout or an element named `name` is on screen (see [What is on screen](#what-is-on-screen)).
+- `@variant(name) { … }` and `@speaker(name) { … }` apply while the newest line showing has that variant or is spoken by that character, and `#variant=name { … }` and `#speaker=name { … }` select the elements written with that prop (see [Variants](./Variants.md)).
+- `@initial { … }` / `@show { … }` / `@hide { … }` say how an element appears and leaves (see [Appearing and leaving](#appearing-and-leaving)).
+- `@latest { … }` targets the newest entry of a [stream](./Streams.md), and the entry of whoever is speaking now in a [cast](./Streams.md#a-cast-keeps-one-entry-per-character). `@carried { … }` targets a stream entry that was kept through a clear (see [Clearing at each run](./Streams.md#clearing-at-each-run)). `@typing { … }` targets a stream entry while its line types, and `@speaker_repeated { … }` a stream entry whose speaker is the speaker of the entry before it (see [The built-in chat](./Streams.md#the-built-in-chat)).
+- One selector can hold a state and a condition such as `@screen-size(sm)` or `@theme(dark)`: `@hovered @screen-size(sm) { … }` applies while both hold, in either order. In a list separated by commas, every selector needs the same conditions; write the selectors as separate rules when they differ.
+- Write an element's name before a condition (`button @media (min-width: 600px)`), since a word after a condition is read as part of it.
+- A condition that lists several queries with commas, such as `@media (min-width: 600px), print`, cannot share a key with a selector or a state. Write them as nested blocks instead: `@media (min-width: 600px), print { @hovered { … } }`.
+- A key that combines a selector or a state with a condition cannot hold a backslash before a space, a brace, a semicolon, a quote, `=`, `,` or `[`, or at its end; nest the blocks instead, with the condition outside: `@media print { @hovered { … } }`.
 - A rule's properties are separated by a new line or a `;`, as the entries of
   any block are (see [Blocks](./Structure.md#blocks)).
+
+#### Styling an element by the one before it
+
+`+` in a nested rule selects the element that comes straight after the styled one, inside the same parent. Write the name of the element to select after it. In a message thread, a received bubble that follows another received bubble is a second message from the same sender, so `+ incoming` tucks it closer to the one before:
+
+```sparkdown
+layout phone {
+  stream.thread {
+    template.dialogue.bubble.incoming #variant=receive { text }
+    template.dialogue.bubble.outgoing #variant=send { text }
+  }
+}
+
+style thread {
+  gap = 0.42em
+}
+
+style incoming {
+  + incoming { margin-top = -0.2em }
+}
+```
+
+The rule applies to the second bubble of each pair, so in a run of three messages from one sender the second and third sit closer and the first keeps the thread's full gap from the reply before it. `+ outgoing` would select a reply that follows a received message. The entries of a [stream](./Streams.md) keep the order the script wrote them in, whatever their `stack` and `order`, so `+` reads them as the conversation runs. The sample project in `packages/sparkdown/docs/samples/phone-thread` groups its bubbles this way ([A phone thread that stacks from the bottom](./TextBoxes.md#2213-a-phone-thread-that-stacks-from-the-bottom)).
+
+#### What is on screen
+
+`@showing(name)` applies while a layout or an element named `name` is on screen. A layout is on screen while it is open, and while it plays the animation it leaves with. An element is on screen while it, or an element inside it, has content: text written in its layout, the text of the line it shows, or a picture. A picture hidden with an animation stays on screen until that animation ends, or until it holds the hidden element, or its picture, at full transparency with nothing left to play that could show it again. A fade on an element outside the one the hide names, or a hide animation that sets `display` or animates a custom property, keeps the picture on screen until the animation ends. A style that hides an element does not change what is on screen.
+
+The condition holds across the whole game, so a style can react to what another layout shows. This frame changes colour while an action line is on screen, wherever the frame is:
+
+```sparkdown
+style frame {
+  @showing(action) { background-color = neutral_95 }
+}
+```
+
+Write `@showing(name)` as a state of the style's own selector, alone or beside other states such as `@hovered` or `@theme(dark)`, or as its own nested block, read together with the blocks it sits in; anywhere else, inside another function's parentheses, an at-rule or after a combinator (`> icon { @showing(hud) { … } }` included), it gets a warning and its block never applies. For the look while a name is not showing, write it as the style's own properties, and the `@showing` block as the look while it is.
+
+A name that is no layout and no element gets a warning, because the block would never apply.
 
 > **Inline vs block:** inline props take a `#` and can be dynamic (`#child-gap={n}`);
 > `style`-block properties use `key = value` and are evaluated once. For a value
 > that changes per frame, use an inline `#prop={expr}` or toggle a class.
+
+### Appearing and leaving
+
+Three blocks in a style say how an element appears and leaves:
+
+- `@initial { … }` is the look at the instant the element appears.
+- `@show { … }` applies only while the element is arriving. The settled look is the style's own properties, so an arrival can have its own time and ease.
+- `@hide { … }` is the look the element moves to when it leaves. The element stays in place until that motion ends, and is then removed.
+
+```sparkdown
+style frame {
+  opacity = 1
+  transition-duration = 80ms
+  @initial { opacity = 0 }
+  @show { transition-duration = 280ms }
+  @hide { opacity = 0; transition-duration = 0s }
+}
+```
+
+The frame fades in over 280ms, takes 80ms for any later change of look, and goes at once when it leaves.
+
+An element appears when it gains its content, when its layout opens with no `using` clause, and when the `if`, `for` or `match` branch that holds it is added. It leaves when it loses its content, when its layout closes with no `using` clause, and when its branch is removed. A `using` clause on `open`, `close` or `navigate` plays its transition in place of the blocks for that change, and a `with` clause plays its animation beside them. An element whose styles hold no `@hide` is removed at once.
+
+The blocks apply to the element that appears or leaves and to everything inside it, so a child can change only while its parent arrives. An arrival lasts as long as the longest transition or finite animation it starts, on the element or inside it. Here the typing dots show while the bubble fades in, and are gone once it has arrived:
+
+```sparkdown
+style dots {
+  display = none
+}
+
+style bubble {
+  opacity = 1
+  transition-duration = 0.6s
+  @initial { opacity = 0 }
+  @show {
+    > dots { display = flex }
+  }
+}
+```
+
+An `animation` may be set inside any of the three blocks. It plays with the timing its declaration gives:
+
+```sparkdown
+animation pop {
+  keyframes {
+    from { opacity = "0" }
+    to { opacity = "1" }
+  }
+  timing { duration = 0.26 }
+}
+
+style badge {
+  @show {
+    animation = pop
+  }
+}
+```
+
+An [`image`](#image) may be set inside any of the three blocks too, so an element drawn as one layered picture can bend in as it appears and bend out as it leaves:
+
+```sparkdown
+layout menu {
+  box { image }
+}
+
+style box {
+  image = ui_box
+  @initial { image = ui_box:shape.folded }
+  @hide { image = ui_box:shape.folded }
+}
+
+morph unfold {
+  method = match
+  timing {
+    trigger = change
+    duration = 0.2
+  }
+}
+```
+
+The box appears folded and unfolds as it arrives, and folds again before it is removed.
+
+- `@initial`: the element appears showing that picture, with no motion, and bends to its settled picture as part of its arrival.
+- `@show`: the picture holds while the element arrives, as any `@show` property does, and bends to the settled one when the arrival ends.
+- `@hide`: the element bends to that picture when it leaves, and is removed when the bend ends.
+- An arrival or a departure lasts at least as long as the bend it starts, so a line that waits for the arrival waits for the bend, and one click finishes both.
+
+A line waits for the motion it causes. The elements that leave because of the line play their `@hide` and are removed, then the elements whose place or size the line changes move there where their style names a `layout` transition, then the elements that arrive because of it play their arrival, and only then does the line's own timeline start: its typing, and the pictures, sounds and animations written on it. A line that makes nothing appear or leave and changes the shape of no box with a `layout` transition starts at once. A screen line's `wait` holds for exactly that motion and adds nothing after it, so `[[open inventory using fade over 2s wait]]` continues after 2 seconds, and a screen line with nothing to play continues at once. When the game plays no transitions, a line does not wait for its motion: its animations play all at once, and a screen line's `wait` holds for the longest animation the line names, as declared or as `over` stretches it, so a `navigate` with `using fade over 2s` waits 2 seconds there.
+
+Text that takes no time to type, such as a line at `<speed=0>` or under a typewriter with `letter_pause = 0`, is there from the moment its element appears; only typed text waits. One click during the wait or the typing finishes the motion and shows the whole line.
+
+Pausing the game holds a motion where it is. The editor preview on a line, a step back and a loaded save show the settled look with no motion, and so does a click that shows a whole line at once.
+
+### Custom properties
+
+A custom property is a CSS variable you name yourself. Write its name with a leading `__`: as an inline prop, `#__gutter=20px` sets it on that element and the elements inside it, and in a `style` block, `__accent = red` sets it on every element the style applies to. Read it in a value with `var(__name)`, which also takes a fallback after a comma:
+
+```sparkdown
+style card {
+  __accent = red
+  border-color = var(__accent)
+}
+
+layout main {
+  column.card #__gutter=20px {
+    text "Score" #padding="var(__gutter, 8px)"
+  }
+}
+```
+
+Each theme entry is a custom property too, named `__theme_` followed by its kind and its name: the colour `sky_40` is `__theme_color_sky_40`. `var(__theme_color_sky_40)` reads it, and `#__theme_color_sky_40="#ff0000"` on an element replaces it for that element and the elements inside it.
 
 ---
 
@@ -325,6 +484,81 @@ among its siblings.
 > - `auto 100%` contains the image vertically (useful if the image will be panned left or right)
 > - `100% auto` contains the image horizontally (useful if the image will be panned up or down)
 
+A background is drawn still, and takes no options. To choose a layered picture's options, and to let it bend when they change, set [`image`](#image).
+
+---
+
+## Image
+
+`image` sets the picture an element shows in its `image`, the same place where a script line's `[[show box ui_box:shape.action]]` shows one. The element needs an `image` inside it.
+
+```sparkdown
+screen textbox {
+  frame {
+    box { image }
+    slot
+  }
+}
+
+style box {
+  image = ui_box
+  @showing(action) { image = ui_box:shape.action }
+}
+
+morph box_shape {
+  method = match
+  timing {
+    trigger = change
+    duration = 0.08
+  }
+}
+```
+
+`ui_box` is one layered picture whose `shape` group draws `dialogue`, its default, and `action`. While an action line shows, the box bends to its action shape, and it bends back when a dialogue line follows. The script writes nothing for the box.
+
+- The value is a picture written as a script line writes it: its name, then a colon and an option for each thing to set, such as `ui_box:shape.action:header.on`. A [named look](./Portraits.md#named-looks) works too, and `none` shows no picture.
+- `image` may be written wherever a style property may be: as the style's own property, under any condition or state, under `#variant=` and `#speaker=`, in a nested selector, and inline on an element as `#image=ui_box:shape.action`. The last block that holds wins. A bound value, `#image={…}`, is not read, and the editor warns "`image` takes a written picture, not a bound value."
+- The picture is drawn the way a script line's picture is, so the morphs that fit it play on it. A looping morph plays from the moment the picture appears, and a [change morph](./PortraitMorphs.md#playing-on-a-change) plays when the value changes to other options of the same picture. A change to a different picture replaces the old one at once, and a picture that appears shows its state with no motion. When no block that holds sets `image`, the element shows no picture.
+- A line waits for the bend it causes. Elements that leave go, the box bends while the elements that stay move, elements that arrive play their arrival, and then the line's text starts. One click during the wait finishes the bend and the text together.
+- The editor preview on a line, a step back, a loaded save, skipping and the click that finishes a line show the style's picture at once, with no bend.
+
+Because any condition or state may choose the picture, the same property serves art outside the text box. This button bends to its raised shape while the pointer is over it, and to its pressed shape while it is held:
+
+```sparkdown
+layout menu {
+  confirm {
+    image
+    text "Start"
+  }
+}
+
+style confirm {
+  image = ui_button
+  @hovered { image = ui_button:pose.raised }
+  @pressed { image = ui_button:pose.pressed }
+}
+```
+
+### A script line and a style on one element
+
+A script line may still show a picture in an element whose style sets `image`, such as `[[show box ui_box:shape.torn]]`. Its picture replaces the style's, with a change morph where the picture is the same, and stays until the style next writes. The style writes:
+
+- when the element appears;
+- each time a `@showing`, `@variant` or `@speaker` condition that one of its `image` blocks tests starts or stops holding;
+- each time the picture its blocks choose changes for another reason, such as a hover or a change of screen size.
+
+A condition that changes puts the style's picture back even when it is the picture the style showed before the line, so the editor's preview of a line shows what play shows. `[[hide box]]` hides the picture until the style next writes. A save, a checkpoint and a step back keep which picture each element shows and which one its style last wrote.
+
+Each element keeps the script's picture on its own, and a script line holds only the elements its picture reaches. A condition puts the style's picture back only in the elements whose own style blocks test it, and a block tests the elements its whole selector reaches. In `box.left` and `box.right` with styles of their own, `@showing(hud)` in the left one's style ends the script's picture in the left box and leaves it in the right one. In the same way, `style frame { @showing(hud) { > box { image = ui_box:shape.action } } }` tests the boxes inside `frame` and leaves a `box` elsewhere holding the script's picture. `[[show box#0 ui_box:shape.torn]]` holds the first box only.
+
+The editor's preview of a line replays the story without drawing any style, so it counts an element whose style sets a picture under no condition or state as showing while its layout is open. A `@showing` that holds only because a picture chosen under a condition or state is showing, such as one under `@hovered`, is not seen while the preview replays, and neither is an element inside an `if`, `match` or `for`, so the preview can then differ from play.
+
+### Warnings
+
+- An option the picture does not draw, or a name that is no picture, gets the warning a script line gets.
+- `image` in a style whose elements hold no `image`: "`box` has no `image` to show a picture in."
+- `background-image` written with options: "A background image is drawn still and takes no options. Set `image` to choose a layered picture's options."
+
 ---
 
 ## Effects
@@ -405,7 +639,7 @@ For full keyframed motion sequences, see [Animation](#animation) below.
 | `transition-delay`    | How long to wait before starting a transition.        | `<time>`                                                                                                    |
 | `transition-duration` | How long the transition takes once it begins.         | `<time>`                                                                                                    |
 | `transition-easing`   | Controls the speed curve of the transition over time. | `ease`, `ease-in`, `ease-out`, `ease-in-out`, `linear`, `cubic-bezier(<number>,<number>,<number>,<number>)` |
-| `transition-property` | Sets which properties will animate on change.         | `<property-name>`                                                                                           |
+| `transition-property` | Sets which properties will animate on change.         | `<property-name>`, `layout`                                                                                 |
 
 > The following properties will be transitioned by default `opacity`, `translate`, `rotate`, `scale`, `filter`, `backdrop-filter`, `mix-blend-mode`, `box-shadow`, `color`, `background-color`, `border-color`, `text-decoration-color`.
 >
@@ -415,7 +649,30 @@ For full keyframed motion sequences, see [Animation](#animation) below.
 >
 > - For example, if `transition-property` is set to `background-color, opacity` and `transition-duration` is set to `0.5s, 1s`, the background-color will fade over 0.5 seconds while the opacity fades over 1 second.
 
-> Transitions only work for numeric or color-based properties — they won't animate layout changes like display or visibility.
+> Transitions only work for numeric or color-based properties — they won't animate `display` or `visibility`.
+
+### Animating place and size with `layout`
+
+Name `layout` in an element's transition to animate any change in its place or size, whatever caused it: its text grew, a sibling was added, removed or moved above it, or a style changed its size. `layout` takes its own duration, easing and delay, wherever a transition names a property.
+
+```sparkdown
+style frame {
+  transition = layout 0.2s cubic-bezier(0.3, 1.6, 0.55, 1)
+}
+
+style line {
+  transition-property = opacity, layout
+  transition-duration = 0.4s
+}
+```
+
+A box that fits its text grows to each new line's height, and lines in a column slide to make room for a new one instead of jumping.
+
+- The element's real size changes during the motion, so its text, borders and corners keep their shape. A change of place is drawn with `translate`.
+- A size that changes because its padding, border or `box-sizing` changed animates the same way, starting from the box's old size on screen.
+- An element inside a rotated, skewed, mirrored or 3D-transformed element takes its new place and size at once. A `scale` or `transform` on the element itself, mirrored or not, and a positive scale on the elements around it still animate.
+- The motion runs on the game's clock: pausing, stepping and scrubbing hold it.
+- The editor preview on a line, a step back, a loaded save and skipping show the new place and size at once.
 
 ---
 
@@ -426,7 +683,7 @@ Animations are full motion sequences, defined by an
 
 | Prop Name              | What it does                                                           | Supported Values                                                                                            |
 | ---------------------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `animation`            | Plays a named animation with default timing.                           | `none`, `<animation-name>`                                                                                  |
+| `animation`            | Plays a named animation with its declaration's timing.                 | `none`, `<animation-name>`                                                                                  |
 | `animation-state`      | Controls whether the animation is running or paused.                   | `running`, `paused`                                                                                         |
 | `animation-delay`      | Overrides how long to wait before the animation begins.       | `<time>`                                                                                                    |
 | `animation-duration`   | Overrides how long each cycle of the animation takes.                  | `<time>`                                                                                                    |
@@ -437,7 +694,7 @@ Animations are full motion sequences, defined by an
 
 > `animation-delay`, `animation-duration`, `animation-easing`, `animation-iterations`, `animation-direction`, and `animation-fill` will override equivalent timing settings defined in an [animation declaration](./AnimationTheme.md#82-defining-your-own-animation) as long as they are set **after** the `animation` property is set.
 
-- `animation=bounce animation-duration=3s` overrides the duration defined in `bounce`'s animation declaration
+- `animation=bounce animation-duration=3s` overrides the duration defined in `bounce`'s animation declaration, and the animation loops, as `bounce` declares
 - `animation-duration=3s animation=bounce` — the animation plays with its default duration **(not 3s)**
 
 > Set `animation-iterations` to `infinite` for looping effects.

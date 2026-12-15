@@ -1,0 +1,7 @@
+function f()
+  local w: true --[[c]] ? = true
+  return w
+end
+scene start
+  Value {f()}.
+end

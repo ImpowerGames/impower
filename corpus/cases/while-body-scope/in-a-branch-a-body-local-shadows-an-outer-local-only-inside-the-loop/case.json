@@ -1,0 +1,8 @@
+{
+  "area": "while-body-scope",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/WhileBodyScope.test.ts",
+    "test": "while body scope in a scene or a branch > in a branch, a body local shadows an outer local only inside the loop"
+  }
+}

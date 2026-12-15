@@ -1,0 +1,8 @@
+{
+  "area": "first-class-functions",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/FirstClassFunctions.test.ts",
+    "test": "closures (capture-by-value) > only locally-bound names ARE bound (params + locals don't capture)"
+  }
+}

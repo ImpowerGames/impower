@@ -37,32 +37,44 @@ git worktree add -b fix/302-filterimage-layers ../impower.worktrees/fix/302-filt
 
 If the checkout you are launched from is itself a worktree, resolve the sibling directory from the main checkout (`git worktree list | head -1`) rather than from `../`. Where worktrees live is a local preference: follow whatever `git worktree list` already shows rather than creating a second layout. `git worktree add` creates the `<type>/` directory, and removing the worktree leaves it behind empty; `rmdir` it.
 
-A fresh worktree has no `node_modules`. Install dependencies when the work will run anything from `node_modules` (a build, a test, the driver's browser commands); a hooks-only, skills-only or docs-only change skips the install, runs `node .agents/skills/drive-web-editor/driver.mjs preflight --tooling-only` (which keeps the disk, `gh` and Git checks and skips the browser and install probes), and runs `node scripts/link-agent-skills.mjs` so the standalone checks find the skill discovery links the install would have created. The monorepo is npm workspaces, so install once at the new worktree's root, always with the variable set:
+A fresh worktree has no `node_modules`. Install dependencies when the work will run anything from `node_modules` (a build, a test, the driver's browser commands); a hooks-only, skills-only or docs-only change skips the install, runs `node .agents/skills/drive-web-editor/driver.mjs preflight --tooling-only` (which keeps the disk, `gh` and Git checks and skips the browser and install probes), and runs `node .agents/scripts/link-agent-skills.mjs` so the standalone checks find the skill discovery links the install would have created. The monorepo is npm workspaces, so install once at the new worktree's root, always with the variable set:
 
 ```bash
-PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm install
+PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci
 ```
 
 On Windows, Git Bash accepts a literal MSYS `/c/...` or drive-qualified `C:/...` worktree path, including a log redirect:
 
 ```bash
-cd "C:/absolute/worktree" && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm install > "C:/absolute/artifacts/npm-install.log" 2>&1
+cd "C:/absolute/worktree" && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci > "C:/absolute/artifacts/npm-install.log" 2>&1
 ```
 
 PowerShell accepts the direct shell form:
 
 ```powershell
-Set-Location 'C:/absolute/worktree'; $env:PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD='1'; npm install *> 'C:/absolute/artifacts/npm-install.log'
+Set-Location 'C:/absolute/worktree'; $env:PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD='1'; npm ci *> 'C:/absolute/artifacts/npm-install.log'
 ```
 
-Replace the paths with literal absolute paths whose parent directories exist. Both forms also accept `npm ci` when a lockfile exists. Git Bash accepts `> /dev/null 2>&1`, and PowerShell accepts `*> $null`. Run directly in the named shell; `cmd /c` remains refused. Owned filing trees use their guarded lifecycle.
+Replace the paths with literal absolute paths whose parent directories exist. Git Bash accepts `> /dev/null 2>&1`, and PowerShell accepts `*> $null`. Run directly in the named shell; `cmd /c` remains refused. Owned filing trees use their guarded lifecycle. `npm ci` installs from the committed lockfile without rewriting it.
 
-A bare `npm install` fails outright here: a workspace pulls in `@playwright/browser-chromium`, whose install script fetches a Chromium build from `cdn.playwright.dev`, a host outside this network's allowlist, and npm aborts the whole install on that 403. Skipping the download is safe; the driver runs against the Chromium build the sandbox pre-installs under `PLAYWRIGHT_BROWSERS_PATH`.
+If the runner supplies no shell identity to the hook, use drive-qualified paths in Git Bash. In PowerShell, run without a redirect or use `> 'C:/absolute/artifacts/npm-install.log'` for stdout. The `*>` form above logs all streams when the runner identifies PowerShell.
+
+Run the first install and any reinstall after a lockfile change from the worktree root. On Windows, the hook refuses dependency setup with `--prefix` or `-C` targeting a registered checkout root. A prefixed install from another checkout can add that checkout as a local dependency and link it into the worktree. If [guarded cleanup](../../clean-worktrees/SKILL.md) refuses an external junction, stop and keep the worktree, link path and target for recovery.
+
+For read-only help, run `npm ci --help` from the worktree root. The hook can also recognize prefixed help when it can verify the installed npm and its effective usage option. This check uses the Node installation's npm before any worktree dependencies are installed.
+
+Installing without `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1` fails outright here: a workspace pulls in `@playwright/browser-chromium`, whose install script fetches a Chromium build from `cdn.playwright.dev`, a host outside this network's allowlist, and npm aborts the whole install on that 403. Skipping the download is safe; the driver runs against the Chromium build the sandbox pre-installs under `PLAYWRIGHT_BROWSERS_PATH`.
 
 The install takes several minutes and roughly 2–3 GB. Run the preflight again afterwards: its `node_modules` line executes `esbuild` and `vitest` rather than measuring them, because a full disk leaves an install that looks complete and is not (truncated binaries, empty package directories, a missing `dist/*.mjs`) and surfaces much later as a baffling build error. A `FAIL` there names the one-pass repair; the line also passes, with a note, in a worktree that deliberately has no install.
 
 Everything from here runs inside the new worktree.
 
 If postinstall or the standalone installer refuses a copied canonical skills directory in an app-created worktree, follow [copy adoption](../../references/runner-recovery.md) using the refusal's `--adopt-copy` command and an existing private backup parent outside the checkout, then rerun the installer and preflight. A postinstall refusal alone does not establish that dependencies are missing.
+
+## Troubleshooting
+
+| Symptom | Action |
+| --- | --- |
+| `git worktree remove` reports `Directory not empty` | Use clean-worktrees `--remove <path>` (unmerged too; keeps the branch), which refuses external targets. Never bypass refusal with recursive deletion. |
 
 ---

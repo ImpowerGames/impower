@@ -1,0 +1,8 @@
+{
+  "area": "checkpoints",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/memory/Checkpoints.test.ts",
+    "test": "capturing and restoring the story > capturing the beat at a menu gives the beat before it, whose restore runs the menu's logic again and raises the menu"
+  }
+}

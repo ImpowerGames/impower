@@ -1,0 +1,8 @@
+scene start
+  local function g() return 1 end
+  local function change()
+    function g(n) if n > 0 then return g(n - 1) + 1 end return 0 end
+  end
+  & change()
+  Got {g(3)}.
+end

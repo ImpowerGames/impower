@@ -1,0 +1,5 @@
+scene start
+  local x = math.max(1,
+    2)
+  Value {x}.
+end

@@ -1,0 +1,8 @@
+{
+  "area": "choices",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/Choices.test.ts",
+    "test": "Choices (ported from inkjs) > a fallback choice a thread registered is followed after the line"
+  }
+}

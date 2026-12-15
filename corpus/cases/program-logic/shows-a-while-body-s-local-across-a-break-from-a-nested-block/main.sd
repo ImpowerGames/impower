@@ -1,0 +1,11 @@
+scene start
+  local x = "outer"
+  while true do
+    local x = "inner"
+    if x == "inner" then
+      local y = 1
+      break
+    end
+  end
+  After {x}.
+end

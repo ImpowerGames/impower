@@ -1,0 +1,8 @@
+{
+  "area": "bindings",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/Bindings.test.ts",
+    "test": "Bindings (ported from inkjs) > an external call inside a glued line runs once"
+  }
+}

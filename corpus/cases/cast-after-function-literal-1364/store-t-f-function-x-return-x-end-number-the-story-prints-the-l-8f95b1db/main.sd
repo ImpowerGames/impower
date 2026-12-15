@@ -1,0 +1,5 @@
+store t = { f = function(x) return x end :: () -> number }
+scene start
+  local w = 5
+  Value {t.f(w)}.
+end

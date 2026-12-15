@@ -1,0 +1,8 @@
+{
+  "area": "dynamic-global-key-rebind",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/dynamicGlobalKeyRebind.test.ts",
+    "test": "rebinding a top-level function through _G with a dynamic key (I-1394) > a dynamic write through _G inside a function rebinds the global"
+  }
+}

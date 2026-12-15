@@ -37,7 +37,7 @@ const FORMATTER_ONLY_JOINING_PAIRS = new Set([".="]);
 
 const NUMBER_NODE_REGEX = /^(?:LuauNumeric[A-Za-z]*|NumberLiteral|NumberValue)(?:_|$)/;
 
-const STRING_NODE_REGEX = /String$/;
+const VERBATIM_LINES_NODE_REGEX = /String$|^SparkdownBlockComment$/;
 const LITERAL_NODE_REGEX = /(?:String|Comment)$/;
 
 function insideNode(tree: Tree, pos: number, regex: RegExp): boolean {
@@ -127,6 +127,8 @@ const INDENTING_BLOCKS = nodeNameSet([
   "LuauSparkleMatchBlock",
   "LuauSparkleCaseClause",
   "LuauDefine",
+  "LuauDefineBody",
+  "LuauDefineBlock",
   "LuauMethodDefinition",
   "LuauTable",
   "LuauParenthetical",
@@ -455,6 +457,8 @@ function computeBlockIndent(
 
     if (isHeaderOpenerLine(stack, node)) continue;
 
+    if (node.name === "LuauDefine" && stack[i - 2]?.name === "LuauDefineBody") continue;
+
     level += 1;
   }
   return level;
@@ -665,7 +669,7 @@ export const getFormatting = (
         line: range.start.line + 1,
         character: 0,
       });
-      if (insideNode(tree, lineStart, STRING_NODE_REGEX)) return;
+      if (insideNode(tree, lineStart, VERBATIM_LINES_NODE_REGEX)) return;
       const lineText = document.read(lineStart, lineEnd);
       const firstNonWs = lineText.search(/\S/);
       const stackPos = firstNonWs >= 0 ? lineStart + firstNonWs : from;
@@ -682,7 +686,9 @@ export const getFormatting = (
                   n.name === "LuauComponent_content" ||
                   n.name === "LuauAnimation_content" ||
                   n.name === "LuauTheme_content" ||
-                  n.name === "LuauMorph_content"),
+                  n.name === "LuauFraming_content" ||
+                  n.name === "LuauMorph_content" ||
+                  n.name === "LuauStream_content"),
             )
           : undefined;
       if (sparkleContentNode) {
@@ -1308,10 +1314,11 @@ export const getFormatting = (
       enter: (nodeRef) => {
         if (!EMPTY_COMPACTABLE_BLOCKS.has(nodeRef.name)) return;
         const node = nodeRef.node;
-        let contentNode, endNode;
+        let beginNode, contentNode, endNode;
         let child = node.firstChild;
         while (child) {
-          if (child.name === `${nodeRef.name}_content`) contentNode = child;
+          if (child.name === `${nodeRef.name}_begin`) beginNode = child;
+          else if (child.name === `${nodeRef.name}_content`) contentNode = child;
           else if (child.name === `${nodeRef.name}_end`) endNode = child;
           child = child.nextSibling;
         }
@@ -1321,9 +1328,12 @@ export const getFormatting = (
           "LuauFunctionParameters",
           "LuauFunctionReturnType",
           "LuauFunctionDeclarationName",
-          "LuauDefineNameAndInheritance",
         ]);
-        let signatureEnd: number | undefined;
+        let signatureEnd: number | undefined =
+          nodeRef.name === "LuauDefine" && beginNode
+            ? beginNode.from +
+              document.read(beginNode.from, beginNode.to).trimEnd().length
+            : undefined;
         let bodyHasContent = false;
         const isInsignificant = (name: string): boolean =>
           name === "Newline" ||
@@ -1378,6 +1388,30 @@ export const getFormatting = (
           range,
           oldText: document.getText(range),
           newText: " ",
+          type: "empty_block_compact",
+        });
+      },
+    });
+    const EMPTY_BRACE_BODIES = nodeNameSet(["LuauDefineBody", "LuauDefineBlock"]);
+    tree.iterate({
+      from: treeIterFrom,
+      to: treeIterTo,
+      enter: (nodeRef) => {
+        if (!EMPTY_BRACE_BODIES.has(nodeRef.name)) return;
+        const begin = nodeRef.node.getChild(`${nodeRef.name}_begin`);
+        const end = nodeRef.node.getChild(`${nodeRef.name}_end`);
+        if (!begin || !end || end.to === end.from) return;
+        const inner = document.read(begin.to, end.from);
+        if (!inner.includes("\n") || inner.trim() !== "") return;
+        const range: Range = {
+          start: document.positionAt(begin.to),
+          end: document.positionAt(end.from),
+        };
+        pushIfInRange({
+          lineNumber: range.start.line + 1,
+          range,
+          oldText: inner,
+          newText: "",
           type: "empty_block_compact",
         });
       },
@@ -1561,7 +1595,7 @@ export const getFormatting = (
         }
         if (!beginNode || !contentNode || !endNode) return;
         const contentText = document.read(contentNode.from, contentNode.to);
-        if (contentText.includes('"')) return;
+        if (contentText.includes('"') || contentText.includes("{")) return;
         const newContent = contentText.split("\\'").join("'");
         if (document.read(endNode.from, endNode.from + 1) !== "'") return;
         const range: Range = {

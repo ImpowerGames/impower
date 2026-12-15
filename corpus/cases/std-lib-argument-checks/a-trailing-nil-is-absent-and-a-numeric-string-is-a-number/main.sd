@@ -1,0 +1,19 @@
+scene start
+  & run()
+  : __LUAU_CONFORMANCE_OK__
+  done
+end
+
+function run()
+
+
+local t = {1, 2, 3}
+assert(t:concat(",", nil) == "1,2,3", t:concat(",", nil))
+assert(t:concat(",", 1, nil) == "1,2,3", t:concat(",", 1, nil))
+assert(t:concat(",", 2, 3) == "2,3")
+assert(("ab"):rep("2") == "abab")
+local appended = t:insert("x")
+assert(#appended == 4 and appended[4] == "x")
+
+
+end

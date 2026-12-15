@@ -1,8 +1,12 @@
 import type { NotificationMessage } from "@impower/jsonrpc/src/common/types/NotificationMessage";
 import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMessage";
 import { EventMessage } from "@impower/spark-engine/src/game/core/classes/messages/EventMessage";
-import AnimationPlayer from "../../../../spark-dom/src/classes/AnimationPlayer";
+import AnimationHold from "../../../../spark-dom/src/classes/AnimationHold";
+import AnimationPlayer, { getEffectTiming } from "../../../../spark-dom/src/classes/AnimationPlayer";
+import LayoutMotion, { layoutRuleClasses, namesLayoutTransition, type LayoutBox, type LayoutChanges, type LayoutStart } from "../../../../spark-dom/src/classes/LayoutMotion";
+import PresencePlayer from "../../../../spark-dom/src/classes/PresencePlayer";
 import { createImageElement } from "../../../../spark-dom/src/utils/createImageElement";
+import { copyPictureState, endTravelsWithin, haltPicture, pictureZoomReach, placePicture, scheduledTravelPreviews, scheduleTravel, travelAnimations, travelPicture, type TravelPreview } from "../../../../spark-dom/src/utils/placePicture";
 import {
   createCutsceneElement,
   createVideoElement,
@@ -12,6 +16,14 @@ import { getCssTokenValue } from "../../../../spark-dom/src/utils/getCssTokenVal
 import { getElementContent } from "../../../../spark-dom/src/utils/getElementContent";
 import { getHiddenUntilAnimation } from "../../../../spark-dom/src/utils/getHiddenUntilAnimation";
 import { getRevealAnimation } from "../../../../spark-dom/src/utils/getRevealAnimation";
+import { whenUnseen } from "../../../../spark-dom/src/utils/whenUnseen";
+import { BeatMarks } from "../utils/BeatMarks";
+import {
+  STREAM_FROM_ATTRIBUTE,
+  STREAM_ORIGIN_ATTRIBUTE,
+  STREAM_RESERVED_ATTRIBUTE,
+  STREAM_STACK_ATTRIBUTE,
+} from "../../../../sparkdown/src/compiler/constants/dataAttributeProps";
 import type { TextInstruction } from "../../../../spark-engine/src/game/core/types/Instruction";
 import type { Animation } from "../../../../spark-engine/src/game/modules/ui/types/Animation";
 import { AnimateElementsMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/AnimateElementsMessage";
@@ -21,29 +33,66 @@ import { CreateElementMessage } from "../../../../spark-engine/src/game/modules/
 import { DestroyElementMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/DestroyElementMessage";
 import { MoveElementMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/MoveElementMessage";
 import { ObserveElementMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/ObserveElementMessage";
+import { PresenceElementsMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/PresenceElementsMessage";
+import { LayoutMotionMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/LayoutMotionMessage";
+import { StyleImageMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/StyleImageMessage";
+import { StyleImagesMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/StyleImagesMessage";
+import { MotionBeginMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/MotionBeginMessage";
+import { MotionEndedMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/MotionEndedMessage";
+import { scriptDriven, untilMotionEnds } from "../utils/motionEnded";
 import {
   type PlayCutsceneParams,
   PlayCutsceneMessage,
 } from "../../../../spark-engine/src/game/modules/ui/classes/messages/PlayCutsceneMessage";
 import { SetThemeMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/SetThemeMessage";
+import {
+  type ShowingParams,
+  ShowingMessage,
+} from "../../../../spark-engine/src/game/modules/ui/classes/messages/ShowingMessage";
+import {
+  LINE_SPEAKER_ATTRIBUTE,
+  LINE_VARIANT_ATTRIBUTE,
+  SHOWING_ATTRIBUTE,
+} from "../../../../spark-dom/src/utils/getStyleContent";
+import { ColorSchemeHost } from "../ColorSchemeHost";
 import { SkipCutsceneMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/SkipCutsceneMessage";
+import { EndLeaveMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/EndLeaveMessage";
 import { SweepReconcileMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/SweepReconcileMessage";
 import { UnobserveElementMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/UnobserveElementMessage";
 import { UpdateElementMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/UpdateElementMessage";
 import {
+  type LayeredPicture,
+  type MorphImageContent,
   type WriteImageInstruction,
   WriteImageMessage,
 } from "../../../../spark-engine/src/game/modules/ui/classes/messages/WriteImageMessage";
 import { WriteTextMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/WriteTextMessage";
 import { MorphArtifactMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/MorphArtifactMessage";
 import { MorphNeedMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/MorphNeedMessage";
+import { MorphStillMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/MorphStillMessage";
+import {
+  SpeechMessage,
+  type SpeechParams,
+} from "../../../../spark-engine/src/game/modules/ui/classes/messages/SpeechMessage";
+import type { ThemeVariables } from "../../../../sparkle-style-transformer/src/types/themeVariables";
+import { escapeCssIdentifier } from "../../../../sparkle-style-transformer/src/utils/themeVariableName";
+import { PRESENCE_ATTRIBUTE, STYLE_IMAGE_ATTRIBUTE } from "../../../../sparkle-style-transformer/src/utils/sparkleSelector";
 import { getCssEquivalent } from "../../../../sparkle-style-transformer/src/utils/getCssEquivalent";
+import { readCssPictureName } from "../../../../sparkle-style-transformer/src/utils/transformers";
+import { answeredInBeat } from "../utils/answeredInBeat";
 import { getCssPropertyNames } from "../../../../sparkle-style-transformer/src/utils/getCssPropertyNames";
 import type { Clock } from "../../../../spark-engine/src/game/core/classes/Clock";
 import type { StreamMessage } from "../../../../spark-engine/src/game/core/classes/Connection";
 import { isAdvanceKey } from "../../../../spark-engine/src/game/core/utils/isAdvanceKey";
 import { Manager } from "../Manager";
-import { MorphPlayback } from "../morph/MorphPlayback";
+import type { LiveClip } from "./AudioManager";
+import { MorphGroup, MorphPlayback, pictureGauge, type MorphLayer, type PictureGauge } from "../morph/MorphPlayback";
+import { keyframesScale } from "@impower/spark-engine/src/game/modules/ui/utils/keyframeScale";
+import { inert, MeasureFrame, type Replica } from "../utils/replicate";
+import type { IApplication } from "../IApplication";
+import { ConfigureAssetsMessage } from "../../../../spark-engine/src/game/modules/assets/classes/messages/ConfigureAssetsMessage";
+import { DrawAheadMessage, type DrawAheadPicture } from "../../../../spark-engine/src/game/modules/assets/classes/messages/DrawAheadMessage";
+import { DrawAhead } from "./DrawAhead";
 import { getEventData } from "../utils/getEventData";
 import type { IMessage } from "@impower/jsonrpc/src/common/types/IMessage";
 import {
@@ -58,6 +107,45 @@ type WriteDecision =
   | "rebuild";
 
 type WriteKind = typeof WriteTextMessage.type | typeof WriteImageMessage.type;
+
+const FOLLOW_END_SLACK_PX = 4;
+
+const BOTTOM_STREAM = `[${STREAM_STACK_ATTRIBUTE}="bottom"]`;
+
+const SUBPIXEL_SLACK_PX = 0.5;
+
+const PAINT_ONLY_STYLES = new Set(["opacity", "visibility"]);
+
+const LAYOUT_NEUTRAL_METHODS = new Set<string>([
+  LayoutMotionMessage.method,
+  BeatMessage.method,
+  MotionBeginMessage.method,
+  MotionEndedMessage.method,
+  ObserveElementMessage.method,
+  UnobserveElementMessage.method,
+  StyleImagesMessage.method,
+]);
+
+const READER_SCROLL_SETTLE_MS = 200;
+
+const SCROLL_KEYS = new Map([
+  ["ArrowUp", -1],
+  ["ArrowDown", 1],
+  ["PageUp", -1],
+  ["PageDown", 1],
+  ["Home", -1],
+  ["End", 1],
+  [" ", 1],
+  ["Spacebar", 1],
+]);
+
+const offsetTopOf = (node: HTMLElement) => {
+  let top = 0;
+  for (let at: HTMLElement | null = node; at; at = at.offsetParent as HTMLElement | null) {
+    top += at.offsetTop;
+  }
+  return top;
+};
 
 type WriteParams = { target: string; instructions: any[]; elements?: string[] };
 
@@ -77,21 +165,175 @@ interface PendingBeat {
   ops: IMessage[];
   plan: Map<IMessage, WriteDecision>;
   at: number;
+  lag: number;
   timer?: ReturnType<typeof setTimeout>;
   owner: UIManager;
+  drawing?: MorphLayer[];
+  drawTimer?: ReturnType<typeof setTimeout>;
+  veil?: boolean;
+  leaving?: boolean;
 }
 
-type OverlayWithBeat = HTMLElement & { __sdBeat?: PendingBeat };
+type OverlayWithBeat = HTMLElement & { __sdBeat?: PendingBeat; __sdStaged?: StagedSwap };
+
+type Answer = Awaited<ReturnType<Manager["onReceiveRequest"]>>;
+
+interface DirectOp {
+  msg: IMessage;
+  settle?: { resolve: (value: Answer | PromiseLike<Answer>) => void; reject: (reason: unknown) => void };
+}
+
+type Waiting = BeatParams & { direct?: DirectOp };
+
+interface StagedSwap {
+  owner: UIManager;
+  params: BeatParams;
+  ops: Set<IMessage>;
+  roots: Set<HTMLElement>;
+  initial: Element[];
+}
+
+const subtreeAnimations = (roots: Iterable<Element>): globalThis.Animation[] =>
+  [...roots].flatMap(
+    (el) =>
+      (el as Element & { getAnimations?: (options?: { subtree?: boolean }) => globalThis.Animation[] }).getAnimations?.({
+        subtree: true,
+      }) ?? [],
+  );
+
+const finishTransitions = (roots: Iterable<Element>): void => {
+  for (const animation of subtreeAnimations(roots)) {
+    if ("transitionProperty" in animation) {
+      animation.finish();
+    }
+  }
+};
+
+const STAGED_ATTRIBUTE = "data-sd-staged";
+
+const STAGED_PROPERTIES = new Set([
+  "position",
+  "top",
+  "left",
+  "right",
+  "bottom",
+  "visibility",
+  "pointer-events",
+  "max-height",
+  "overflow",
+  "overflow-x",
+  "overflow-y",
+  "animation-play-state",
+]);
+
+const STAGED_SHEET = `[${STAGED_ATTRIBUTE}]{position:absolute!important;top:0!important;left:0!important;right:auto!important;bottom:auto!important;max-height:0!important;overflow:hidden!important}[${STAGED_ATTRIBUTE}],[${STAGED_ATTRIBUTE}] *,[${STAGED_ATTRIBUTE}]::before,[${STAGED_ATTRIBUTE}]::after,[${STAGED_ATTRIBUTE}] *::before,[${STAGED_ATTRIBUTE}] *::after{visibility:hidden!important;pointer-events:none!important;animation-play-state:paused!important}`;
+
+const STRUCTURAL = /[+]|~(?!=)|:(first-child|last-child|only-child|nth-child|nth-last-child|first-of-type|last-of-type|only-of-type|nth-of-type|nth-last-of-type|empty|has)\b/;
+
+interface StagedPlace {
+  parent: Element;
+  next: Element | null;
+  root: string;
+}
+
+interface StagedShape {
+  type: string;
+  name: string;
+  attributes: Record<string, string>;
+  children: string[];
+  text: boolean;
+}
+
+const PSEUDO_ELEMENT = /::?(before|after|marker|placeholder|selection|backdrop|first-line|first-letter|file-selector-button|-webkit-[a-z-]+|-moz-[a-z-]+)(\([^)]*\))?/g;
+
+const STRUCTURAL_SELECTORS = new WeakMap<CSSStyleSheet, string[]>();
+
+const HALTS_DRAWING_AHEAD = new Set([
+  "ui/beat",
+  "ui/batch",
+  "ui/reconcile-begin",
+  "ui/reconcile-sweep",
+  "ui/create",
+  "ui/destroy",
+  "ui/move",
+  "ui/layout",
+  "ui/theme",
+  "ui/write-image",
+]);
+
+const INTERRUPTS_DRAWING_AHEAD = new Set(["ui/update", "ui/animate", "ui/presence", "ui/write-text"]);
+
+type OverlayWithShowing = HTMLElement & { __sdShowing?: Map<string, number> };
+
+function showingMarks(counts: Map<string, number>, params: ShowingParams): [string, string | null][] {
+  for (const [name, change] of Object.entries(params.changes)) {
+    const count = (counts.get(name) ?? 0) + change;
+    if (count === 0) {
+      counts.delete(name);
+    } else {
+      counts.set(name, count);
+    }
+  }
+  const value = [...counts]
+    .filter(([, count]) => count > 0)
+    .map(([name]) => name)
+    .sort()
+    .join(" ");
+  const marks: [string, string | null][] = [[SHOWING_ATTRIBUTE, value || null]];
+  if (params.line) {
+    marks.push(
+      [LINE_VARIANT_ATTRIBUTE, params.line.variant || null],
+      [LINE_SPEAKER_ATTRIBUTE, params.line.speaker || null],
+    );
+  }
+  return marks;
+}
 
 interface Cutscene {
   element: HTMLElement;
+  video: HTMLVideoElement;
   end: (immediate?: boolean) => void;
   previewEpoch?: number;
 }
 
 type OverlayWithCutscene = HTMLElement & { __sdCutscene?: Cutscene };
 
+interface PreviewReplay {
+  id: number;
+  cutscene?: Cutscene;
+}
+
+interface ImageEffect {
+  element: HTMLElement;
+  animations: Animation[];
+  after?: AnimationPlayer;
+}
+
+const registerStyleImageProperty = (view: (Window & typeof globalThis) | null | undefined) => {
+  const css = view?.CSS as { registerProperty?: (definition: { name: string; syntax: string; inherits: boolean }) => void } | undefined;
+  if (typeof css?.registerProperty !== "function") {
+    return;
+  }
+  try {
+    css.registerProperty({ name: "--image", syntax: "*", inherits: false });
+  } catch {
+    return;
+  }
+};
+
 const COMMIT_WAIT_LIMIT_MS = 1_000;
+
+const HELD_REVEAL_MS = 3_600_000;
+
+const PREPARED_FRAME_MS = 1000 / 60;
+
+const PREPARED_FIRE_LIMIT_MS = 100;
+
+const UNENDED_SPEECH = 1e9;
+
+interface Speech {
+  clips?: { retime: () => void; stopHearing?: () => void };
+}
 
 let playSessions = 0;
 
@@ -108,6 +350,23 @@ function beatOps(params: BeatParams): IMessage[] {
   );
 }
 
+function remainingMs(el: Element, subtree: boolean): number {
+  const animations = (el as Element & { getAnimations?: (options?: { subtree?: boolean }) => globalThis.Animation[] }).getAnimations?.({ subtree }) ?? [];
+  return Math.max(
+    0,
+    ...animations.map((animation) => {
+      const end = Number(animation.effect?.getComputedTiming().endTime);
+      if (!Number.isFinite(end) || animation.playState === "finished" || animation.playState === "idle") {
+        return 0;
+      }
+      if (animation.playState === "paused") {
+        return Infinity;
+      }
+      return (end - Number(animation.currentTime ?? 0)) / Math.abs(animation.playbackRate || 1);
+    }),
+  );
+}
+
 function retiredOnly(msg: IMessage): boolean {
   if (BatchElementsMessage.type.isNotification(msg as NotificationMessage)) {
     const ops = ((msg as NotificationMessage).params as { messages?: IMessage[] })?.messages ?? [];
@@ -120,14 +379,245 @@ function sameElements(a: HTMLElement[], b: HTMLElement[]): boolean {
   return a.length === b.length && a.every((el) => b.includes(el));
 }
 
-function createSignature(params: {
-  type: string;
-  name?: string;
-  content?: unknown;
-  style?: unknown;
-  attributes?: unknown;
-}): string {
+function isTextLeafName(name: string | null | undefined): boolean {
+  const names = (name ?? "").split(" ");
+  return names.includes("text") || names.includes("stroke");
+}
+
+function isTextLeaf(el: Element): boolean {
+  return isTextLeafName(el.className);
+}
+
+function leafOwners(node: Element, overlay: Element | null, isLeaf: (el: Element) => boolean): Element[] {
+  const owners = [node];
+  for (let n: Element | null = node; n && n !== overlay; n = n.parentElement) {
+    if (n.parentElement && n.parentElement !== overlay && isLeaf(n)) {
+      owners.push(n.parentElement);
+    }
+  }
+  return owners;
+}
+
+type Touch = [node: Element | null | undefined, reshapes: boolean, from?: Element | null];
+
+function touchedLeafOwners(
+  [node, reshapes, from]: Touch,
+  overlay: Element | null,
+  isLeaf: (el: Element) => boolean,
+): Element[] {
+  if (!node || node === overlay) {
+    return [];
+  }
+  if (reshapes) {
+    return leafOwners(node, overlay, isLeaf);
+  }
+  return from ? leafOwners(from, overlay, isLeaf).slice(1) : [];
+}
+
+function movesPicture(instruction: WriteImageInstruction): boolean {
+  if (!instruction.travel) {
+    return false;
+  }
+  const { delay = 0, duration = 0 } = getEffectTiming(instruction.travel.timing);
+  return Number(delay) > 0 || Number(duration) > 0;
+}
+
+const STYLE_SCOPE = "spark-web-player #game";
+
+const PLAYER_ELEMENT = "spark-web-player";
+
+const updatedOnly = (el: Element, created: Record<string, unknown> | null | undefined): string[] =>
+  [...(((el as any).__sdUpdatedAttrs as Set<string> | undefined) ?? [])].filter(
+    (name) =>
+      name !== PRESENCE_ATTRIBUTE &&
+      name !== "class" &&
+      name !== "id" &&
+      !(created && name in created) &&
+      el.hasAttribute(name),
+  );
+
+
+const WRITTEN_STATE = [
+  "__sdId",
+  "__sdRev",
+  "__sdLeafRev",
+  "__sdCreate",
+  "__sdAttrs",
+  "__sdUpdatedAttrs",
+  "__sdUpdatedContent",
+  "__sdImg",
+  "__sdImgRev",
+  "__sdTxt",
+  "__sdTxtRev",
+  "__sdTxtAtOnce",
+  "__sdAll",
+  "__sdAllRev",
+  "__sdLeaves",
+  "__sdShows",
+  "__sdSrcs",
+  "__sdShowing",
+];
+
+interface RehearsedMount {
+  span: HTMLElement;
+  content: MorphImageContent;
+  background: string;
+  kind: "background" | "mask";
+  base: string;
+  group: MorphGroup;
+  pictures: LayeredPicture[];
+  reach?: { zoom?: number; scale?: number };
+  instruction?: WriteImageInstruction;
+}
+
+class RehearsedMorphs {
+  mounts: RehearsedMount[] = [];
+
+  released = new Set<Element>();
+
+  asked?: { instruction: WriteImageInstruction; base: string };
+
+  mount(
+    span: HTMLElement,
+    content: MorphImageContent,
+    background: string,
+    kind: "background" | "mask",
+    base: string,
+    group: MorphGroup = new MorphGroup(),
+    pictures: LayeredPicture[] = [],
+    _held = false,
+    ahead: { reach?: { zoom?: number; scale?: number } } = {},
+  ): undefined {
+    const asked = this.asked?.base === base ? this.asked : undefined;
+    this.asked = undefined;
+    this.mounts.push({
+      span,
+      content,
+      background,
+      kind,
+      base,
+      group,
+      pictures,
+      ...(ahead.reach ? { reach: ahead.reach } : {}),
+      ...(asked ? { instruction: asked.instruction } : {}),
+    });
+    return undefined;
+  }
+
+  releaseWithin(root: Element) {
+    this.released.add(root);
+    for (const el of Array.from(root.querySelectorAll("*"))) {
+      this.released.add(el);
+    }
+  }
+
+  releases(el: Element): boolean {
+    return this.released.has(el);
+  }
+
+  requestRelayout() {}
+
+  beginPass() {}
+
+  endPass() {}
+
+  freezeWithin() {}
+
+  adoptPrepared() {}
+
+  undrawnWithin(): MorphLayer[] {
+    return [];
+  }
+}
+
+class RehearsalHold extends AnimationHold {
+  added: globalThis.Animation[] = [];
+
+  override add(animation: globalThis.Animation): Promise<unknown> {
+    this.added.push(animation);
+    return super.add(animation);
+  }
+}
+
+let travelWrites = 0;
+
+function instantAnimation(animation: Animation | undefined): boolean {
+  if (!animation) {
+    return true;
+  }
+  const { delay = 0, duration = 0, endDelay = 0 } = getEffectTiming(animation.timing ?? {});
+  return Number(delay) <= 0 && Number(duration) <= 0 && Number(endDelay) <= 0;
+}
+
+function shownPicture(property: string, content: NonNullable<WriteImageInstruction["content"]>): string {
+  const { enterAnimations, exitAnimations: _exit, previousHideAnimations: _hide, morph, ...drawn } = content;
+  const entrance = enterAnimations?.length
+    ? enterAnimations.map((animation) => ({
+        ...animation,
+        timing: { ...animation.timing, delay: undefined, duration: undefined },
+      }))
+    : null;
+  return JSON.stringify([property, drawn, morph ? { ...morph, epoch: undefined } : null, entrance]);
+}
+
+interface ShownPicture {
+  key: string;
+  write: { count: number; owner: object };
+}
+
+function shownOf(el: Element): ShownPicture | undefined {
+  return (el as Element & { __sdShows?: ShownPicture }).__sdShows;
+}
+
+function setShown(el: Element, shown: ShownPicture | undefined) {
+  const holder = el as Element & { __sdShows?: ShownPicture };
+  if (shown) {
+    holder.__sdShows = shown;
+  } else {
+    delete holder.__sdShows;
+  }
+}
+
+function drawsPicture(instruction: WriteImageInstruction): boolean {
+  const content = instruction.content;
+  return instruction.control !== "hide" && !!content && !content.video && (!!content.morph || (content.pictures?.length ?? 0) > 0);
+}
+
+function imageSignature(instructions: WriteImageInstruction[]): string {
+  const sig = JSON.stringify(instructions);
+  if (!instructions.some(movesPicture)) {
+    return sig;
+  }
+  travelWrites += 1;
+  return `${sig}#travel-${travelWrites}`;
+}
+
+function getThemeKey(variables: readonly string[]): string {
+  let hash = 0x811c9dc5;
+  for (const char of [...variables].sort().join("\n")) {
+    hash = Math.imul(hash ^ char.charCodeAt(0), 0x01000193);
+  }
+  return `${variables.length}:${(hash >>> 0).toString(36)}`;
+}
+
+function createSignature(
+  themeKey: string,
+  params: {
+    type: string;
+    name?: string;
+    content?: unknown;
+    style?: unknown;
+    attributes?: unknown;
+  },
+): string {
+  const content = params.content;
+  const themed =
+    params.style != null ||
+    (typeof content === "object" &&
+      content !== null &&
+      ("styles" in content || "animations" in content));
   return JSON.stringify([
+    themed ? themeKey : null,
     params.type,
     params.name ?? null,
     params.content ?? null,
@@ -199,6 +689,80 @@ function applyAttributes(
 export default class UIManager extends Manager {
   protected _breakpoints: Record<string, number> = {};
 
+  protected _theme: ThemeVariables = new Set();
+
+  protected _hold = new AnimationHold();
+
+  protected _layoutMotion = new LayoutMotion(this._hold);
+
+  protected _originBoxes = new WeakMap<HTMLElement, LayoutBox | null>();
+
+  protected _motion: { before: WeakSet<globalThis.Animation> } = { before: new WeakSet() };
+
+  protected _presenting = 0;
+  protected _presence = new PresencePlayer(this._hold);
+
+  protected _heldAt?: number;
+
+  protected _lag = 0;
+
+  protected _hiding = new Set<Element>();
+
+  protected _hidden = new WeakSet<Element>();
+
+  protected _presenceTurn = new WeakMap<Element, Promise<void>>();
+
+  protected _leaveCheck?: () => void;
+
+  protected _leaveCut = false;
+
+  protected get stagedSwap(): StagedSwap | undefined {
+    return (this.app.overlay as OverlayWithBeat | undefined)?.__sdStaged;
+  }
+
+  protected set stagedSwap(staged: StagedSwap | undefined) {
+    const overlay = this.app.overlay as OverlayWithBeat | undefined;
+    if (overlay) {
+      overlay.__sdStaged = staged;
+    }
+  }
+
+  protected _fresh?: { made: Set<Element>; initial: Set<Element> };
+
+  protected _swapWait?: { beat: Waiting; timer: ReturnType<typeof setTimeout> | undefined; expired: boolean };
+
+  protected _beatMarks = new BeatMarks();
+
+  protected _drawTimeouts = { beat: 8, restore: 2 };
+
+  protected _drawAhead = new DrawAhead({
+    overlay: () => this.app.overlay ?? undefined,
+    morphs: () => this.morphs,
+    busy: () => this.busy(),
+    seconds: () => this.drawSeconds(),
+    box: (picture) =>
+      [
+        this.app.overlay?.ownerDocument.defaultView?.devicePixelRatio ?? 1,
+        ...this.findTargetElements(picture.target).flatMap((el) =>
+          [el, ...this.getContentElements(el, "image"), ...this.getContentElements(el, "mask")].map((box) => `${box.offsetWidth}x${box.offsetHeight}`),
+        ),
+      ].join(" "),
+    mount: (picture) => this.mountAhead(picture),
+    unmount: (layers) => {
+      for (const layer of layers) {
+        const span = layer.span;
+        layer.dispose();
+        span.remove();
+      }
+    },
+  });
+
+  protected _prepared = new Map<WriteImageInstruction, Map<string, HTMLElement>>();
+
+  protected _replica?: Replica;
+
+  protected _themeKey = getThemeKey([]);
+
   protected _listeners: Record<string, Record<string, (event: Event) => void>> =
     {};
 
@@ -218,15 +782,35 @@ export default class UIManager extends Manager {
 
   override async onInit() {
     await super.onInit();
+    const overlay = this.app.overlay;
+    if (overlay?.parentElement) {
+      MeasureFrame.for(overlay);
+    }
+    registerStyleImageProperty(overlay?.ownerDocument.defaultView);
     const morphs = this.morphs;
     if (morphs) {
       morphs.askGame = (key) => this.app.emit(MorphNeedMessage.type.notification({ key }));
+      morphs.reportStill = (params) => this.app.emit(MorphStillMessage.type.notification(params));
+      morphs.keepWhole = (srcs) => (this.app.assets?.cache ?? this.app.assetCache)?.keepWhole(srcs);
+      morphs.placeholders = this.app.placeholders === true;
+      morphs.frameBudget = () => (this.app.assets?.cache ?? this.app.assetCache)?.predictionRoom ?? Infinity;
+      morphs.residentPicture = (src) => {
+        const picture = (this.app.assets?.cache ?? this.app.assetCache)?.picture(src);
+        return picture ? { ...picture, image: picture.image as unknown as CanvasImageSource } : undefined;
+      };
     }
     this.beginReconcilePass();
     this.endCutscene(true);
   }
 
   beginReconcilePass(content = false) {
+    if (content) {
+      for (const holder of this._imageHolders) {
+        this._styleImageSampled.delete(holder);
+      }
+    } else {
+      this._styleImageSampled = new WeakMap();
+    }
     this._staleIds.clear();
     this._staleImageTargets.clear();
     this._staleTextTargets.clear();
@@ -257,7 +841,7 @@ export default class UIManager extends Manager {
 
   sweepReconcile() {
     for (const id of this._staleIds) {
-      this.touch([this.getElement(id)?.parentElement]);
+      this.touch([[this.getElement(id)?.parentElement, true]]);
       this.removeElementById(id);
     }
     this._staleIds.clear();
@@ -292,7 +876,7 @@ export default class UIManager extends Manager {
     delete (el as any).__sdTxt;
     delete (el as any).__sdTxtRev;
     (el as any).__sdAll = [];
-    (el as any).__sdAllRev = (el as any).__sdRev ?? 0;
+    (el as any).__sdAllRev = (el as any).__sdLeafRev ?? 0;
   }
 
   protected removeWritten(leaf: HTMLElement) {
@@ -308,6 +892,7 @@ export default class UIManager extends Manager {
       for (const contentEl of this.getContentElements(el, tag)) {
         this.releaseMovies(contentEl);
         this.morphs?.releaseWithin(contentEl);
+        endTravelsWithin(contentEl);
         contentEl.replaceChildren();
       }
     }
@@ -342,6 +927,8 @@ export default class UIManager extends Manager {
       });
       this.releaseMovies(el);
       this.morphs?.releaseWithin(el);
+      endTravelsWithin(el);
+      this._presence.endWithin(el);
       el.remove();
     }
     this._staleIds.delete(id);
@@ -356,6 +943,7 @@ export default class UIManager extends Manager {
     const morphs = this.morphs;
     morphs?.attachClock(this);
     morphs?.setSession(`play:${++playSessions}`);
+    this.endSpeech();
     this._morphClockSeen = undefined;
   }
 
@@ -371,29 +959,189 @@ export default class UIManager extends Manager {
     this.settleMovies();
   }
 
-  override onSkip(seconds: number) {
-    this.morphs?.step(seconds);
-    this.skipMovies(seconds);
+  protected _imageHolders = new Set<HTMLElement>();
+
+  protected _styleImageSampled = new WeakMap<HTMLElement, string>();
+
+  protected _styleImagesAsked = new Map<string, number>();
+
+  protected _styleImagesFrame?: object;
+
+  protected holdImage(holder: HTMLElement) {
+    this._imageHolders.add(holder);
+    this._styleImageSampled.delete(holder);
+    this.watchStyleImages();
+  }
+
+  protected watchStyleImages() {
+    if (this._styleImagesFrame || this._imageHolders.size === 0 || this._disposed) {
+      return;
+    }
+    const view = this.app.overlay?.ownerDocument.defaultView;
+    if (!view?.requestAnimationFrame) {
+      return;
+    }
+    const frame = {};
+    this._styleImagesFrame = frame;
+    view.requestAnimationFrame(() => {
+      if (this._styleImagesFrame !== frame) {
+        return;
+      }
+      this._styleImagesFrame = undefined;
+      this.readStyleImages();
+      this.watchStyleImages();
+    });
+  }
+
+  protected unwatchStyleImages() {
+    this._styleImagesFrame = undefined;
+  }
+
+  protected async answerStyleImages(elements: readonly string[]): Promise<Record<string, string>> {
+    for (const id of elements) {
+      this._styleImagesAsked.set(id, (this._styleImagesAsked.get(id) ?? 0) + 1);
+    }
+    const sampled = this._styleImageSampled;
+    try {
+      await this.nextFrame();
+      return this.readStyleImages(new Set(elements), sampled);
+    } finally {
+      for (const id of elements) {
+        const count = (this._styleImagesAsked.get(id) ?? 1) - 1;
+        if (count > 0) {
+          this._styleImagesAsked.set(id, count);
+        } else {
+          this._styleImagesAsked.delete(id);
+        }
+      }
+    }
+  }
+
+  protected styleImageHolderId(holder: HTMLElement): string | undefined {
+    const id = (holder as { __sdId?: unknown }).__sdId;
+    if (typeof id !== "string" || this._elements.get(id) !== holder || !holder.hasAttribute(STYLE_IMAGE_ATTRIBUTE)) {
+      this._imageHolders.delete(holder);
+      this._styleImageSampled.delete(holder);
+      return undefined;
+    }
+    return id;
+  }
+
+  protected sampleStyleImage(
+    holder: HTMLElement,
+    sampled = this._styleImageSampled,
+  ): { picture: string; last: string | undefined } {
+    const view = holder.ownerDocument.defaultView;
+    const picture = view ? readCssPictureName(view.getComputedStyle(holder).getPropertyValue("--image")) : "";
+    const last = sampled.get(holder);
+    sampled.set(holder, picture);
+    return { picture, last };
+  }
+
+  protected readStyleImages(
+    asked?: ReadonlySet<string>,
+    askedSampled = this._styleImageSampled,
+  ): Record<string, string> {
+    const values: Record<string, string> = {};
+    for (const holder of this._imageHolders) {
+      const id = this.styleImageHolderId(holder);
+      if (id === undefined || !holder.isConnected) {
+        continue;
+      }
+      if (!asked && this.withinStaged(holder)) {
+        continue;
+      }
+      if (asked?.has(id)) {
+        values[id] = this.sampleStyleImage(holder, askedSampled).picture;
+        continue;
+      }
+      if (!asked && this._styleImagesAsked.has(id)) {
+        continue;
+      }
+      const { picture, last } = this.sampleStyleImage(holder);
+      if (last === undefined || picture !== last) {
+        this.app.emit(StyleImageMessage.type.notification({ element: id, image: picture }));
+      }
+    }
+    return values;
+  }
+
+  protected reportArrivingStyleImages(arriving: HTMLElement) {
+    for (const holder of this._imageHolders) {
+      const id = this.styleImageHolderId(holder);
+      if (id === undefined || !holder.isConnected || !(arriving === holder || arriving.contains(holder))) {
+        continue;
+      }
+      const { picture } = this.sampleStyleImage(holder);
+      this.app.emit(StyleImageMessage.type.notification({ element: id, image: picture, presence: "show" }));
+    }
+  }
+
+  protected nextFrame(): Promise<void> {
+    const view = this.app.overlay?.ownerDocument.defaultView;
+    return new Promise((resolve) => {
+      if (view?.requestAnimationFrame) {
+        view.requestAnimationFrame(() => resolve());
+      } else {
+        setTimeout(resolve, 16);
+      }
+    });
   }
 
   override onPause() {
+    if (this._heldAt == null) {
+      this._heldAt = this.documentNow();
+    }
+    this._hold.pause();
+    this.scheduleCommit();
     this.morphs?.setPaused(true);
     this.pauseMovies();
   }
 
   override onUnpause() {
+    if (this._heldAt != null) {
+      this._lag += this.documentNow() - this._heldAt;
+      this._heldAt = undefined;
+    }
+    this._hold.resume();
     this.morphs?.setPaused(false);
+    this._speech?.clips?.retime();
     this.resumeMovies();
+    this.scheduleCommit();
+  }
+
+  protected documentNow(): number {
+    const doc = this.app.overlay?.ownerDocument;
+    return Number(
+      doc?.timeline?.currentTime ?? doc?.defaultView?.performance.now(),
+    );
+  }
+
+  protected lag(now = this.documentNow()): number {
+    return this._lag + (this._heldAt != null ? now - this._heldAt : 0);
   }
 
   override onDispose() {
+    this.unwatchStyleImages();
+    this._motion = { before: new WeakSet() };
+    this._drawAhead.dispose();
+    this.endSpeech();
+    this._layoutMotion.settle();
+    this._presence.endAll();
+    this._hiding.clear();
+    this._leaveCheck = undefined;
+    this._leaveCut = false;
+    this._unfired?.drop();
+    this._hold.release();
     for (const id of Object.keys(this._listeners)) {
       this.removeListeners(id);
     }
     this._listeners = {};
     this._elements.clear();
+    this._followed.clear();
     this._disposed = true;
     this._unsettledMovies.clear();
+    this.clearPreviewReplays();
     this.endCutscene(true);
     for (const video of this.movies()) {
       video.pause();
@@ -409,14 +1157,275 @@ export default class UIManager extends Manager {
     if (overlay && pending?.owner === this) {
       overlay.__sdBeat = undefined;
       clearTimeout(pending.timer);
+      clearTimeout(pending.drawTimer);
+      morphs?.abandonPrepared();
+      this._beatMarks.dropped(pending.params);
       for (const op of pending.ops) {
-        if (AnimateElementsMessage.type.isRequest(op as RequestMessage)) {
+        if (answeredInBeat(op)) {
           this.app.answer(
             op as RequestMessage,
             Promise.reject(new Error("the beat was called off")),
           );
         }
       }
+    }
+    this.dropStaged();
+    for (const waiting of this._waitingBeats.splice(0)) {
+      if (waiting.direct) {
+        waiting.direct.settle?.reject(new Error("the beat was called off"));
+      } else {
+        this._beatMarks.dropped(waiting);
+      }
+    }
+    this.liftVeil();
+    this._beatMarks.clear();
+    this.discardAllPrepared();
+    MeasureFrame.release(overlay);
+    clearTimeout(this._clearingTimer);
+    this._clearingTimer = undefined;
+    this._clearing.clear();
+  }
+
+  protected _followed = new Set<HTMLElement>();
+
+  protected holdFollowedPlaces() {
+    for (const el of this._followed) {
+      if (el.isConnected) {
+        (el as any).__sdFollow?.hold();
+      } else {
+        this._followed.delete(el);
+      }
+    }
+  }
+
+  protected followEnd(el: HTMLElement) {
+    if ((el as any).__sdFollow) {
+      return;
+    }
+    let observer: MutationObserver | undefined;
+    const follow: {
+      pinned: boolean;
+      moving: boolean;
+      anchors: { node: HTMLElement; view: number }[];
+      touching: boolean;
+      pressing: boolean;
+      readerUntil: number;
+      toward: number;
+      seen: number;
+      hold: () => void;
+    } = {
+      pinned: true,
+      moving: false,
+      anchors: [],
+      touching: false,
+      pressing: false,
+      readerUntil: -Infinity,
+      toward: 0,
+      seen: el.scrollTop,
+      hold: () => {
+        if (holdsBottom()) {
+          hold(observer?.takeRecords() ?? []);
+        }
+      },
+    };
+    (el as any).__sdFollow = follow;
+    this._followed.add(el);
+    const atEnd = () =>
+      el.scrollHeight - el.scrollTop - el.clientHeight <= FOLLOW_END_SLACK_PX;
+    const view = el.ownerDocument.defaultView;
+    const now = () => view?.performance.now() ?? Date.now();
+    const settle = () => {
+      follow.readerUntil = now() + READER_SCROLL_SETTLE_MS;
+    };
+    const readerScrolling = () => follow.touching || follow.pressing || now() <= follow.readerUntil;
+    const holdsBottom = () =>
+      el.matches(BOTTOM_STREAM) || el.querySelector(`:scope > ${BOTTOM_STREAM}`) != null;
+    const placed = (node: Element) =>
+      Array.from(node.children).filter(
+        (child): child is HTMLElement =>
+          !child.hasAttribute(STREAM_RESERVED_ATTRIBUTE) && "offsetTop" in child && !this.staged(child),
+      );
+    const entries = () =>
+      el.matches(BOTTOM_STREAM)
+        ? placed(el)
+        : placed(el).flatMap((child) => (child.matches(BOTTOM_STREAM) ? placed(child) : []));
+    const layoutTop = (node: HTMLElement) => offsetTopOf(node) - offsetTopOf(el);
+    const jump = (top: number) => {
+      if (typeof el.scrollTo === "function") {
+        el.scrollTo({ top, behavior: "instant" });
+      } else {
+        el.scrollTop = top;
+      }
+      follow.seen = el.scrollTop;
+    };
+    const laidOut = (node: HTMLElement) => node.getClientRects().length > 0;
+    const remember = () => {
+      const frame = el.getBoundingClientRect();
+      const scale = el.offsetHeight > 0 ? frame.height / el.offsetHeight : 1;
+      const viewTop = frame.top + el.clientTop * scale;
+      const viewBottom = viewTop + el.clientHeight * scale;
+      const seen: { node: HTMLElement; top: number }[] = [];
+      for (const node of entries()) {
+        if (!laidOut(node)) {
+          continue;
+        }
+        const box = node.getBoundingClientRect();
+        if (box.bottom > viewTop && box.top < viewBottom) {
+          seen.push({ node, top: box.top });
+        }
+      }
+      follow.anchors = seen
+        .sort((a, b) => a.top - b.top)
+        .map(({ node }) => ({ node, view: layoutTop(node) - el.scrollTop }));
+    };
+    const holding = (node: HTMLElement) =>
+      node !== el &&
+      el.contains(node) &&
+      !node.hasAttribute(STREAM_RESERVED_ATTRIBUTE) &&
+      laidOut(node);
+    const hold = (records: MutationRecord[]) => {
+      if (!holdsBottom()) {
+        if (follow.pinned && records.some((record) => record.type === "childList" || record.attributeName === STAGED_ATTRIBUTE)) {
+          toEnd();
+        }
+        return;
+      }
+      const unreported = readerScrolling() && !atEnd() ? el.scrollTop - follow.seen : 0;
+      if (follow.pinned) {
+        if (unreported <= -SUBPIXEL_SLACK_PX) {
+          follow.pinned = false;
+          follow.seen = el.scrollTop;
+          remember();
+          return;
+        }
+        follow.moving = false;
+        jump(el.scrollHeight - el.clientHeight);
+        return;
+      }
+      follow.anchors = follow.anchors.filter((anchor) => holding(anchor.node));
+      const anchor = follow.anchors[0];
+      if (!anchor) {
+        remember();
+        return;
+      }
+      if (Math.abs(unreported) >= SUBPIXEL_SLACK_PX) {
+        anchor.view -= unreported;
+      }
+      const at = layoutTop(anchor.node);
+      const target = at - anchor.view;
+      if (Math.abs(target - el.scrollTop) >= SUBPIXEL_SLACK_PX) {
+        jump(target);
+      } else {
+        follow.seen = el.scrollTop;
+      }
+      for (const kept of follow.anchors) {
+        kept.view = anchor.view + layoutTop(kept.node) - at;
+      }
+    };
+    const toEnd = () => {
+      follow.moving = true;
+      if (typeof el.scrollTo === "function") {
+        el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+      } else {
+        el.scrollTop = el.scrollHeight;
+      }
+      if (atEnd()) {
+        follow.moving = false;
+      }
+    };
+    const doc = el.ownerDocument;
+    const releases = ["pointerup", "pointercancel"];
+    const unpressed = () => {
+      for (const event of releases) {
+        doc.removeEventListener(event, unpressed, true);
+      }
+      follow.pressing = false;
+      settle();
+    };
+    const reading = (event: Event) => {
+      follow.moving = false;
+      if (event.type === "keydown") {
+        const key = event as KeyboardEvent;
+        const toward = SCROLL_KEYS.get(key.key);
+        if (toward === undefined) {
+          return;
+        }
+        follow.toward = key.shiftKey && (key.key === " " || key.key === "Spacebar") ? -1 : toward;
+      }
+      if (event.type === "wheel") {
+        const deltaY = (event as WheelEvent).deltaY;
+        if (deltaY === 0) {
+          return;
+        }
+        follow.toward = Math.sign(deltaY);
+      }
+      if (event.type === "pointerdown") {
+        const press = event as PointerEvent;
+        if (press.target !== el || (press.offsetX < el.clientWidth && press.offsetY < el.clientHeight)) {
+          return;
+        }
+        follow.pressing = true;
+        follow.toward = 0;
+        for (const release of releases) {
+          doc.addEventListener(release, unpressed, { passive: true, capture: true });
+        }
+      }
+      if (event.type === "touchstart") {
+        follow.touching = true;
+        follow.toward = 0;
+      }
+      settle();
+      if (event.type === "wheel" && follow.toward > 0 && atEnd() && holdsBottom()) {
+        follow.pinned = true;
+      }
+    };
+    for (const event of ["wheel", "touchstart", "pointerdown", "keydown"]) {
+      el.addEventListener(event, reading, { passive: true });
+    }
+    const lifted = (event: Event) => {
+      if (follow.touching && (event as TouchEvent).touches.length === 0) {
+        follow.touching = false;
+        settle();
+      }
+    };
+    for (const event of ["touchend", "touchcancel"]) {
+      el.addEventListener(event, lifted, { passive: true });
+    }
+    el.addEventListener(
+      "scroll",
+      () => {
+        const moved = el.scrollTop - follow.seen;
+        follow.seen = el.scrollTop;
+        if (follow.moving) {
+          if (atEnd()) {
+            follow.moving = false;
+          }
+          return;
+        }
+        if (holdsBottom()) {
+          if (!readerScrolling() || moved * follow.toward <= -SUBPIXEL_SLACK_PX) {
+            return;
+          }
+          settle();
+          follow.pinned = atEnd() && (follow.pinned || follow.toward >= 0);
+        } else {
+          follow.pinned = atEnd();
+        }
+        if (!follow.pinned && holdsBottom()) {
+          remember();
+        }
+      },
+      { passive: true },
+    );
+    const Observer = el.ownerDocument.defaultView?.MutationObserver;
+    if (Observer) {
+      observer = new Observer(hold);
+      observer.observe(el, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: [STREAM_RESERVED_ATTRIBUTE, STREAM_STACK_ATTRIBUTE, STAGED_ATTRIBUTE, "style", "class"],
+      });
     }
   }
 
@@ -428,52 +1437,1210 @@ export default class UIManager extends Manager {
     if (cached) {
       return cached;
     }
-    let found: HTMLElement | undefined;
-    this.app.overlay?.querySelectorAll("*").forEach((node) => {
-      if (!found && (node as any).__sdId === id) {
-        found = node as HTMLElement;
-      }
-    });
+    const found = this.findElement(id);
     if (found) {
       this._elements.set(id, found);
     }
     return found;
   }
 
+  protected peekElement(id: string | null | undefined) {
+    return id ? (this._elements.get(id) ?? this.findElement(id)) : this.app.overlay;
+  }
+
+  protected findElement(id: string) {
+    let found: HTMLElement | undefined;
+    this.app.overlay?.querySelectorAll("*").forEach((node) => {
+      if (!found && (node as any).__sdId === id) {
+        found = node as HTMLElement;
+      }
+    });
+    return found;
+  }
+
+  protected _waitingBeats: Waiting[] = [];
+
+  protected _runningDirect = false;
+
+  protected _draining = false;
+
+  protected _applying = 0;
+
   protected receiveBeat(params: BeatParams) {
-    this.flushPendingBeat();
+    this._beatReceived = true;
+    clearTimeout(this._clearingTimer);
+    this._clearingTimer = undefined;
+    this._beatMarks.received(params);
+    this._waitingBeats.push(params);
+    this.drainWaiting();
+  }
+
+  protected busy(): boolean {
+    return (
+      this._waitingBeats.length > 0 ||
+      this._applying > 0 ||
+      !!this._unfired ||
+      !!this._veil ||
+      !!(this.app.overlay as OverlayWithBeat | undefined)?.__sdBeat
+    );
+  }
+
+  protected drawingPending(): boolean {
+    const pending = (this.app.overlay as OverlayWithBeat | undefined)?.__sdBeat;
+    return !!this._veil || (!!pending && pending.owner === this && (!!pending.drawing || !!pending.leaving));
+  }
+
+  protected drainWaiting() {
+    if (this._draining || this._applying > 0) {
+      return;
+    }
+    this._draining = true;
+    try {
+      while (this._waitingBeats.length > 0 && !this._unfired && !this.drawingPending()) {
+        const next = this._waitingBeats.shift()!;
+        this.flushPendingBeat();
+        if (this._unfired || this.drawingPending()) {
+          this._waitingBeats.unshift(next);
+          break;
+        }
+        if (next.direct) {
+          this.runDirect(next.direct);
+          continue;
+        }
+        if (next.waitsForSwap) {
+          const follower = this._waitingBeats[0];
+          if (!follower && this.awaitSwap(next)) {
+            this._waitingBeats.unshift(next);
+            break;
+          }
+          this.endSwapWait();
+          if (follower?.swap && !follower.direct) {
+            this.stageSwap(follower, next);
+          }
+        }
+        this.processBeat(next);
+      }
+    } finally {
+      this._draining = false;
+    }
+  }
+
+  protected awaitSwap(beat: Waiting): boolean {
+    const waiting = this._swapWait;
+    if (waiting?.beat === beat) {
+      return !waiting.expired;
+    }
+    this.endSwapWait();
+    const seconds = this.drawSeconds();
+    const wait: NonNullable<UIManager["_swapWait"]> = {
+      beat,
+      expired: false,
+      timer:
+        seconds > 0
+          ? setTimeout(() => {
+              if (this._swapWait === wait) {
+                wait.expired = true;
+                this.drainWaiting();
+              }
+            }, seconds * 1000)
+          : undefined,
+    };
+    this._swapWait = wait;
+    return true;
+  }
+
+  protected endSwapWait(): void {
+    clearTimeout(this._swapWait?.timer);
+    this._swapWait = undefined;
+  }
+
+  protected staged(el: Element): boolean {
+    return this.stagedSwap?.roots.has(el as HTMLElement) === true;
+  }
+
+  protected withinStaged(el: Element): boolean {
+    const roots = this.stagedSwap?.roots;
+    for (let node: Element | null = el; node && roots; node = node.parentElement) {
+      if (roots.has(node as HTMLElement)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  protected stageSwap(params: BeatParams, preceding: BeatParams): void {
+    if (this.stagedSwap || params.sweep || preceding.sweep || !this.app.overlay || this.reshapes(beatOps(preceding))) {
+      return;
+    }
+    const ops = beatOps(params);
+    const split = this.splitSwap(ops, beatOps(preceding));
+    if (!split) {
+      return;
+    }
+    this.stagedSheet();
+    const stagedOps = ops.filter((op) => split.staged.has(op));
+    const plan = this.planBeat(stagedOps);
+    const staged: StagedSwap = { owner: this, params, ops: split.staged, roots: new Set(), initial: [] };
+    const fresh = { made: new Set<Element>(), initial: new Set<Element>() };
+    this.stagedSwap = staged;
+    this._fresh = fresh;
+    this._applying += 1;
+    try {
+      for (const op of stagedOps) {
+        const decision = plan.get(op);
+        if (decision !== "skip") {
+          this.applyBeatMessage(op, decision);
+        }
+        const doomed = split.roots.get(op);
+        if (doomed) {
+          this.placeStaged(op as RequestMessage, doomed, staged);
+        }
+        this.hideStaged(staged);
+      }
+    } finally {
+      this._applying -= 1;
+      this._fresh = undefined;
+    }
+    const initial = [...fresh.initial].filter((el) => el.isConnected);
+    staged.initial = initial;
+    if (initial.length > 0) {
+      for (const el of initial) {
+        el.setAttribute(PRESENCE_ATTRIBUTE, "initial");
+      }
+      finishTransitions(staged.roots);
+    }
+  }
+
+  protected presentsWithin(op: IMessage, roots: ReadonlySet<HTMLElement>): boolean {
+    const msg = op as RequestMessage;
+    if (!PresenceElementsMessage.type.isRequest(msg)) {
+      return false;
+    }
+    return msg.params.effects.some((effect) => {
+      const el = effect.element ? this.peekElement(effect.element) : undefined;
+      return !!el && [...roots].some((root) => root.contains(el));
+    });
+  }
+
+  protected restage(staged: StagedSwap): void {
+    const roots = [...staged.roots].filter((el) => el.isConnected);
+    const initial = staged.initial.filter((el) => el.isConnected && el.getAttribute(PRESENCE_ATTRIBUTE) === "initial");
+    for (const el of initial) {
+      el.removeAttribute(PRESENCE_ATTRIBUTE);
+    }
+    finishTransitions(roots);
+    if (initial.length > 0) {
+      const settle = this._presence.enterInitial(initial);
+      for (const el of initial) {
+        el.setAttribute(PRESENCE_ATTRIBUTE, "initial");
+      }
+      settle();
+    }
+    finishTransitions(roots);
+  }
+
+  protected deferredPresence(element: HTMLElement, attributes: Record<string, string | null> | null | undefined): boolean {
+    const fresh = this._fresh;
+    if (!fresh?.made.has(element)) {
+      return false;
+    }
+    if (attributes === null) {
+      fresh.initial.delete(element);
+      return false;
+    }
+    if (!attributes || !(PRESENCE_ATTRIBUTE in attributes)) {
+      return false;
+    }
+    if (attributes[PRESENCE_ATTRIBUTE] === "initial") {
+      fresh.initial.add(element);
+      return true;
+    }
+    fresh.initial.delete(element);
+    return false;
+  }
+
+  protected reshapes(ops: IMessage[]): boolean {
+    return ops.some((op) => {
+      const msg = op as RequestMessage;
+      return (
+        CreateElementMessage.type.isRequest(msg) ||
+        DestroyElementMessage.type.isRequest(msg) ||
+        MoveElementMessage.type.isRequest(msg) ||
+        (UpdateElementMessage.type.isRequest(msg) && msg.params.content != undefined) ||
+        ((WriteTextMessage.type.isRequest(msg) || WriteImageMessage.type.isRequest(msg)) && !msg.params.elements) ||
+        BeginReconcileMessage.type.isNotification(op as NotificationMessage) ||
+        SweepReconcileMessage.type.isNotification(op as NotificationMessage)
+      );
+    });
+  }
+
+  protected splitSwap(
+    ops: IMessage[],
+    preceding: IMessage[] = [],
+  ): { staged: Set<IMessage>; roots: Map<IMessage, Set<Element>> } | undefined {
+    const made = new Map<string, string>();
+    const late = new Set<string>();
+    const frozen = new Set<string>();
+    const placed = new Set<Element>();
+    const rewritten = new Set<Element>();
+    const doomed = new Set<Element>();
+    const staged = new Set<IMessage>();
+    const roots = new Map<IMessage, Set<Element>>();
+    const found = new Map<string, HTMLElement | null | undefined>();
+    const peek = (id: string | null | undefined) => {
+      const key = id ?? "";
+      if (!found.has(key)) {
+        found.set(key, this.peekElement(id));
+      }
+      return found.get(key);
+    };
+    for (const op of ops) {
+      const msg = op as RequestMessage;
+      const p = (msg.params ?? {}) as any;
+      if ((CreateElementMessage.type.isRequest(msg) || UpdateElementMessage.type.isRequest(msg)) && p.content != undefined) {
+        const existing = p.element ? peek(p.element) : undefined;
+        if (existing) {
+          rewritten.add(existing);
+        }
+      }
+      if (CreateElementMessage.type.isRequest(msg)) {
+        if (String(p.type).toLowerCase() === "style") {
+          return undefined;
+        }
+        const existing = p.element ? peek(p.element) : undefined;
+        if (existing && existing.tagName.toLowerCase() !== String(p.type).toLowerCase()) {
+          rewritten.add(existing);
+        }
+        if (!p.element) {
+          const parent = peek(p.parent);
+          if (parent) {
+            placed.add(parent);
+          }
+        }
+        if (existing?.parentElement) {
+          placed.add(existing.parentElement);
+        }
+        const parent = peek(p.parent);
+        if (existing && parent && parent !== existing.parentElement) {
+          placed.add(parent);
+        }
+      } else if (MoveElementMessage.type.isRequest(msg)) {
+        const parent = peek(p.element)?.parentElement;
+        if (parent) {
+          placed.add(parent);
+        }
+      } else if (
+        BeginReconcileMessage.type.isNotification(op as NotificationMessage) ||
+        SweepReconcileMessage.type.isNotification(op as NotificationMessage)
+      ) {
+        return undefined;
+      }
+    }
+    const gone = (node: Element | null | undefined) => !!node && [...doomed].some((d) => d === node || d.contains(node));
+    const places: StagedPlace[] = [];
+    const shapes = new Map<string, StagedShape>();
+    const shape = (id: string, attributes: Record<string, string | null> | null | undefined) => {
+      const target = shapes.get(id);
+      if (!target) {
+        return;
+      }
+      if (attributes === null) {
+        target.attributes = {};
+        return;
+      }
+      for (const [name, value] of Object.entries(attributes ?? {})) {
+        if (value == null) {
+          delete target.attributes[name];
+        } else {
+          target.attributes[name] = String(value);
+        }
+      }
+    };
+    const freeze = (id: unknown) => {
+      if (typeof id === "string" && made.has(id)) {
+        frozen.add(made.get(id)!);
+      }
+    };
+    const open = (id: unknown) => typeof id === "string" && made.has(id) && !frozen.has(made.get(id)!);
+    for (const op of ops) {
+      const msg = op as RequestMessage;
+      const p = (msg.params ?? {}) as any;
+      if (CreateElementMessage.type.isRequest(msg)) {
+        const id = p.element as string | undefined;
+        if (id && !made.has(id) && !late.has(id) && !peek(id)) {
+          if (open(p.parent)) {
+            made.set(id, made.get(p.parent)!);
+            shapes.set(id, { type: String(p.type || "div"), name: p.name ?? "", attributes: {}, children: [], text: false });
+            shape(id, p.attributes);
+            shapes.get(p.parent)?.children.push(id);
+            staged.add(op);
+            continue;
+          }
+          const parent = made.has(p.parent) || late.has(p.parent) ? undefined : peek(p.parent);
+          if (parent && !placed.has(parent) && !gone(parent) && ![...rewritten].some((el) => el === parent || el.contains(parent))) {
+            const cursor = this._placeCursor.get(parent);
+            const anchor = p.before ? peek(p.before) : undefined;
+            const next = p.before
+              ? anchor && !gone(anchor)
+                ? anchor
+                : null
+              : cursor
+                ? cursor.isConnected && !gone(cursor)
+                  ? cursor.nextElementSibling
+                  : null
+                : parent.firstElementChild;
+            places.push({ parent, next, root: id });
+            shapes.set(id, { type: String(p.type || "div"), name: p.name ?? "", attributes: {}, children: [], text: false });
+            shape(id, p.attributes);
+            made.set(id, id);
+            roots.set(op, new Set(doomed));
+            staged.add(op);
+            continue;
+          }
+          late.add(id);
+        }
+        freeze(id);
+        freeze(p.parent);
+        continue;
+      }
+      if (UpdateElementMessage.type.isRequest(msg)) {
+        if (open(p.element)) {
+          if (p.attributes !== undefined) {
+            shape(p.element, p.attributes);
+          }
+          staged.add(op);
+        } else {
+          freeze(p.element);
+        }
+        continue;
+      }
+      if (WriteTextMessage.type.isRequest(msg) || WriteImageMessage.type.isRequest(msg)) {
+        const elements = p.elements as string[] | undefined;
+        if (!elements) {
+          return undefined;
+        }
+        if (
+          WriteTextMessage.type.isRequest(msg) &&
+          (p.instant || p.held || typeof p.time === "number") &&
+          elements.length > 0 &&
+          elements.every(open)
+        ) {
+          staged.add(op);
+          if (p.instructions?.length) {
+            for (const id of elements) {
+              const target = shapes.get(id);
+              if (target) {
+                target.text = true;
+              }
+            }
+          }
+        } else {
+          elements.forEach(freeze);
+        }
+        continue;
+      }
+      if (DestroyElementMessage.type.isRequest(msg)) {
+        freeze(p.element);
+        const el = made.has(p.element) ? undefined : peek(p.element);
+        if (el && el !== this.app.overlay) {
+          doomed.add(el);
+        }
+        continue;
+      }
+      if (MoveElementMessage.type.isRequest(msg)) {
+        freeze(p.element);
+        continue;
+      }
+      for (const effect of (p.effects ?? []) as { element?: string }[]) {
+        freeze(effect.element);
+      }
+    }
+    return roots.size > 0 && !this.structuralRisk(places, shapes, preceding) ? { staged, roots } : undefined;
+  }
+
+  protected placeStaged(create: RequestMessage, doomed: Set<Element>, staged: StagedSwap): void {
+    const p = create.params as { element: string; parent?: string; before?: string };
+    const el = this.peekElement(p.element);
+    const parent = el?.parentElement;
+    if (!el || !parent) {
+      return;
+    }
+    staged.roots.add(el);
+    const gone = (node: Element | null | undefined) => !!node && [...doomed].some((d) => d === node || d.contains(node));
+    const after = p.before ? this.peekElement(p.before) : el.previousElementSibling;
+    if (p.before ? gone(after) : after != null && gone(after)) {
+      parent.appendChild(el);
+    }
+  }
+
+  protected hideStaged(staged: StagedSwap): void {
+    for (const el of staged.roots) {
+      if (!el.hasAttribute(STAGED_ATTRIBUTE)) {
+        el.setAttribute(STAGED_ATTRIBUTE, "");
+      }
+    }
+  }
+
+  protected revealStaged(params: BeatParams): StagedSwap | undefined {
+    const staged = this.stagedSwap;
+    if (!staged || staged.params !== params) {
+      return undefined;
+    }
+    this.stagedSwap = undefined;
+    for (const el of staged.roots) {
+      el.removeAttribute(STAGED_ATTRIBUTE);
+    }
+    for (const animation of subtreeAnimations(staged.roots)) {
+      const property = (animation as CSSTransition).transitionProperty;
+      if (typeof property === "string" && STAGED_PROPERTIES.has(property)) {
+        animation.finish();
+      }
+    }
+    return staged;
+  }
+
+  protected stagedSheet(): void {
+    const doc = this.app.overlay?.ownerDocument;
+    if (!doc || doc.getElementById(STAGED_ATTRIBUTE)) {
+      return;
+    }
+    const sheet = doc.createElement("style");
+    sheet.id = STAGED_ATTRIBUTE;
+    sheet.textContent = STAGED_SHEET;
+    (doc.head ?? doc.documentElement).appendChild(sheet);
+  }
+
+  protected structuralSelectors(doc: Document): string[] {
+    const selectors: string[] = [];
+    for (const sheet of Array.from(doc.styleSheets)) {
+      if ((sheet.ownerNode as Element | null)?.id === STAGED_ATTRIBUTE) {
+        continue;
+      }
+      let found = STRUCTURAL_SELECTORS.get(sheet);
+      if (!found) {
+        const collected: string[] = [];
+        const visit = (rules: CSSRuleList, parent?: string) => {
+          for (const rule of Array.from(rules)) {
+            const own = (rule as CSSStyleRule).selectorText;
+            const selector =
+              typeof own === "string" && parent
+                ? own.includes("&")
+                  ? own.split("&").join(`:is(${parent})`)
+                  : `:is(${parent}) :is(${own})`
+                : own;
+            if (typeof selector === "string" && STRUCTURAL.test(selector)) {
+              collected.push(selector.replace(PSEUDO_ELEMENT, "").trim() || "*");
+            }
+            const nested = (rule as CSSGroupingRule).cssRules;
+            if (nested) {
+              visit(nested, typeof selector === "string" ? selector : parent);
+            }
+          }
+        };
+        visit(sheet.cssRules);
+        found = collected;
+        STRUCTURAL_SELECTORS.set(sheet, found);
+      }
+      selectors.push(...found);
+    }
+    return [...new Set(selectors)];
+  }
+
+  protected structuralRisk(
+    places: readonly StagedPlace[],
+    shapes: ReadonlyMap<string, StagedShape>,
+    preceding: readonly IMessage[],
+  ): boolean {
+    const overlay = this.app.overlay;
+    const doc = overlay?.ownerDocument;
+    if (!overlay || !doc) {
+      return true;
+    }
+    const probes: Element[] = [];
+    const restore: [Element, string, string | null][] = [];
+    try {
+      const selectors = this.structuralSelectors(doc);
+      if (selectors.length === 0) {
+        return false;
+      }
+      const set = (el: Element | null | undefined, name: string, value: string | null) => {
+        if (!el) {
+          return;
+        }
+        restore.push([el, name, el.getAttribute(name)]);
+        if (value == null) {
+          el.removeAttribute(name);
+        } else {
+          el.setAttribute(name, value);
+        }
+      };
+      const changes: [Element | null | undefined, string, string | null][] = [];
+      for (const op of preceding) {
+        const msg = op as RequestMessage;
+        const p = (msg.params ?? {}) as any;
+        if (ShowingMessage.type.isNotification(op as NotificationMessage)) {
+          return true;
+        }
+        if (UpdateElementMessage.type.isRequest(msg) && p.attributes !== undefined) {
+          if (p.attributes === null) {
+            return true;
+          }
+          const el = this.peekElement(p.element);
+          for (const [name, value] of Object.entries(p.attributes as Record<string, string | null>)) {
+            changes.push([el, name, value == null ? null : String(value)]);
+          }
+        } else if (PresenceElementsMessage.type.isRequest(msg)) {
+          for (const effect of p.effects ?? []) {
+            changes.push([this.peekElement(effect.element), PRESENCE_ATTRIBUTE, effect.presence]);
+          }
+        }
+      }
+      const matched = () =>
+        selectors.map((selector) => {
+          const found = new Set<Element>(Array.from(overlay.querySelectorAll(selector)));
+          if (overlay.matches(selector)) {
+            found.add(overlay);
+          }
+          return found;
+        });
+      const build = (id: string, written = false): Element => {
+        const model = shapes.get(id)!;
+        const el = doc.createElement(model.type);
+        el.className = model.name;
+        for (const [name, value] of Object.entries(model.attributes)) {
+          if (name !== "id") {
+            el.setAttribute(name, value);
+          }
+        }
+        for (const child of model.children) {
+          el.appendChild(build(child, model.text));
+        }
+        if (written && model.name.split(" ").some((name) => name === "text" || name === "stroke")) {
+          el.appendChild(doc.createTextNode("x"));
+        }
+        return el;
+      };
+      const before = matched();
+      for (const { parent, next, root } of places) {
+        const probe = build(root);
+        probe.setAttribute(STAGED_ATTRIBUTE, "");
+        parent.insertBefore(probe, next);
+        probes.push(probe);
+      }
+      const after = matched();
+      for (const [el, name, value] of changes) {
+        set(el, name, value);
+      }
+      const clickedAfter = matched();
+      for (const probe of probes.splice(0)) {
+        probe.remove();
+      }
+      const clickedBefore = matched();
+      const differs = (was: Set<Element>[], now: Set<Element>[]) =>
+        was.some((found, i) => {
+          const kept = [...now[i]!].filter((el) => !el.closest(`[${STAGED_ATTRIBUTE}]`));
+          return kept.length !== found.size || kept.some((el) => !found.has(el));
+        });
+      return differs(before, after) || differs(clickedBefore, clickedAfter);
+    } catch {
+      return true;
+    } finally {
+      for (const probe of probes) {
+        probe.remove();
+      }
+      for (const [el, name, value] of restore.reverse()) {
+        if (value == null) {
+          el.removeAttribute(name);
+        } else {
+          el.setAttribute(name, value);
+        }
+      }
+    }
+  }
+
+  protected dropStaged(): void {
+    this.endSwapWait();
+    const staged = this.stagedSwap;
+    if (staged?.owner !== this) {
+      return;
+    }
+    this.stagedSwap = undefined;
+    for (const el of staged.roots.keys()) {
+      const id = (el as any).__sdId;
+      if (typeof id === "string") {
+        this.removeElementById(id);
+      } else {
+        el.remove();
+      }
+    }
+  }
+
+  protected processBeat(params: BeatParams, force = false) {
     const overlay = this.app.overlay as OverlayWithBeat | undefined;
     const ops = beatOps(params);
     const plan = this.planBeat(ops);
-    const wait = this.waitToCommit(params, ops, plan);
-    if (!overlay || wait <= 0) {
-      this.applyBeat(params, ops, plan);
+    if (this.stagedSwap?.params === params) {
+      for (const op of this.stagedSwap.ops) {
+        plan.set(op, "skip");
+      }
+    }
+    const now = this.documentNow();
+    const lag = this._heldAt != null ? this._lag : this.lag(now);
+    const storyNow = now - (this.lag(now) - lag);
+    const wait = params.swap ? 0 : this.waitToCommit(params, ops, plan, storyNow);
+    const leaving = params.swap && !force ? this.leaveEnded(params.after ?? []) : undefined;
+    const prepared = overlay ? this.prepareDrawing(params, ops, plan) : { layers: [], unprepared: false };
+    let drawing = prepared.layers.filter((layer) => !layer.drawn);
+    if (force) {
+      for (const layer of drawing) {
+        layer.overdue();
+      }
+      drawing = [];
+    }
+    const veil = prepared.unprepared;
+    if (drawing.length === 0 && !veil) {
+      this._beatMarks.ready(params);
+    }
+    if (!overlay || force || (wait <= 0 && drawing.length === 0 && !leaving)) {
+      this.shiftBeat(params, ops, this.lag(now) - lag);
+      this.applyBeat(params, ops, plan, veil, force || params.swap === true);
+      if (force) {
+        this._veil?.overdue();
+      }
       return;
     }
-    const at = Number(overlay.ownerDocument.timeline?.currentTime) + wait;
-    const pending: PendingBeat = { params, ops, plan, at, owner: this };
-    pending.timer = setTimeout(() => pending.owner.commitWhenDue(pending), wait);
+    const pending: PendingBeat = { params, ops, plan, at: storyNow + wait, lag, owner: this, ...(veil ? { veil } : {}) };
     overlay.__sdBeat = pending;
+    if (leaving) {
+      pending.leaving = true;
+      void leaving.then(() => {
+        if (overlay.__sdBeat !== pending || !pending.leaving) {
+          return;
+        }
+        pending.leaving = false;
+        pending.owner.scheduleCommit();
+        pending.owner.drainWaiting();
+      });
+    }
+    if (drawing.length > 0) {
+      pending.drawing = drawing;
+      const landed = () => {
+        if (overlay.__sdBeat !== pending || !pending.drawing) {
+          return;
+        }
+        pending.drawing = undefined;
+        clearTimeout(pending.drawTimer);
+        pending.drawTimer = undefined;
+        if (!pending.veil) {
+          this._beatMarks.ready(params);
+        }
+        pending.owner.scheduleCommit();
+        pending.owner.drainWaiting();
+      };
+      void Promise.all(drawing.map((layer) => layer.whenDrawn())).then(landed);
+      const seconds = this.drawSeconds();
+      if (seconds > 0) {
+        pending.drawTimer = setTimeout(() => {
+          if (overlay.__sdBeat !== pending || !pending.drawing) {
+            return;
+          }
+          for (const layer of pending.drawing) {
+            if (!layer.drawn) {
+              layer.overdue();
+            }
+          }
+          landed();
+        }, seconds * 1000);
+      }
+    }
+    this.scheduleCommit();
+  }
+
+  protected leaveEnded(after: readonly string[]): Promise<void> | undefined {
+    const overlay = this.app.overlay;
+    const view = overlay?.ownerDocument.defaultView;
+    const layout = () => (overlay ? this._layoutMotion.moving(overlay) : []);
+    const waiting = () =>
+      after.flatMap((id) => {
+        const el = this.peekElement(id);
+        return el && el.isConnected && !this._hidden.has(el) ? [el] : [];
+      });
+    if (!overlay || !view?.requestAnimationFrame || (waiting().length === 0 && layout().length === 0)) {
+      return undefined;
+    }
+    const giveUp = this.documentNow() + this.drawSeconds() * 1000;
+    return new Promise((resolve) => {
+      const check = () => {
+        if (this._leaveCheck !== check) {
+          return;
+        }
+        const hiding = waiting();
+        const remaining = this._leaveCut
+          ? 0
+          : Math.max(
+              0,
+              ...hiding.map((el) => (this._hiding.has(el) ? remainingMs(el, true) : Infinity)),
+              ...layout().map((el) => remainingMs(el, false)),
+            );
+        if (remaining > PREPARED_FRAME_MS && this.documentNow() < giveUp) {
+          view.requestAnimationFrame(check);
+          return;
+        }
+        this._leaveCheck = undefined;
+        for (const el of hiding) {
+          this._presence.settle(el);
+        }
+        resolve();
+      };
+      this._leaveCheck = check;
+      view.requestAnimationFrame(check);
+    });
+  }
+  protected endLeave(): void {
+    for (const el of this._hiding) {
+      this._presence.settle(el);
+    }
+    this._layoutMotion.settle();
+    if (this.swapHeld()) {
+      this._leaveCut = true;
+      this._leaveCheck?.();
+    } else {
+      this._presence.settleAll();
+    }
+  }
+
+  protected swapHeld(): boolean {
+    const pending = (this.app.overlay as OverlayWithBeat | undefined)?.__sdBeat;
+    return (pending?.owner === this && pending.params.swap === true) || this._waitingBeats.some((waiting) => waiting.swap === true);
+  }
+
+  protected holdsDirect(): boolean {
+    return this._applying === 0 && !this._runningDirect && this.swapHeld();
+  }
+
+  protected runDirect(direct: DirectOp): void {
+    this._runningDirect = true;
+    try {
+      if (direct.settle) {
+        direct.settle.resolve(this.onReceiveRequest(direct.msg as RequestMessage));
+      } else {
+        this.onReceiveNotification(direct.msg as NotificationMessage);
+      }
+    } finally {
+      this._runningDirect = false;
+    }
+  }
+
+  protected drawSeconds(): number {
+    return this.app.previewing === true ? this._drawTimeouts.restore : this._drawTimeouts.beat;
+  }
+
+  protected prepareDrawing(
+    params: BeatParams,
+    ops: IMessage[],
+    plan: Map<IMessage, WriteDecision>,
+  ): { layers: MorphLayer[]; unprepared: boolean } {
+    const morphs = this.morphs;
+    const overlay = this.app.overlay;
+    if (!morphs || !overlay) {
+      return { layers: [], unprepared: false };
+    }
+    const draws = ops.some((op) => {
+      const msg = op as RequestMessage;
+      return WriteImageMessage.type.isRequest(msg) && plan.get(op) !== "skip" && msg.params.instructions.some(drawsPicture);
+    });
+    const shown = morphs.layersIn(overlay);
+    const frame = overlay.parentElement ? MeasureFrame.for(overlay) : undefined;
+    if (!draws && shown.length === 0) {
+      return { layers: [], unprepared: false };
+    }
+    const rehearsal = frame ? this.rehearse(frame, params, ops, plan) : undefined;
+    if (!rehearsal) {
+      return { layers: [], unprepared: draws };
+    }
+    const { replica, rehearsed } = rehearsal;
+    try {
+      const gauged: [MorphLayer, HTMLElement, number, TravelPreview[]][] = [];
+      for (const layer of shown) {
+        const span = replica.of(layer.span);
+        if (span?.isConnected && !rehearsed.releases(span)) {
+          gauged.push([layer, span, pictureZoomReach(span), scheduledTravelPreviews(span)]);
+        }
+      }
+      const mounted = rehearsed.mounts
+        .filter((mount) => mount.instruction && mount.span.isConnected && !rehearsed.releases(mount.span))
+        .map((mount) => ({ mount, zoom: pictureZoomReach(mount.span), moves: scheduledTravelPreviews(mount.span) }));
+      rehearsal.settle();
+      for (const span of [...gauged.map(([, gauge]) => gauge), ...mounted.map(({ mount }) => mount.span)]) {
+        rehearsal.reveal(span);
+      }
+      replica.align();
+      if (!frame!.settled()) {
+        return { layers: [], unprepared: draws };
+      }
+      const gauges = gauged.map(([layer, span, zoom, moves]): [MorphLayer, HTMLElement, PictureGauge["reach"], TravelPreview[]] => [
+        layer,
+        span,
+        { zoom, scale: rehearsal.scaleOf(span) },
+        moves,
+      ]);
+      const mounts = mounted.map(({ mount, zoom, moves }) => ({ mount, moves, reach: { zoom, scale: rehearsal.scaleOf(mount.span) } }));
+      const layers: MorphLayer[] = [];
+      for (const [layer, span, reach, moves] of gauges) {
+        if (layer.prepareLayout(pictureGauge(span, reach), moves) && !layer.drawn) {
+          layers.push(layer);
+        }
+      }
+      for (const { mount, reach, moves } of mounts) {
+        const layer = morphs.mount(mount.span, mount.content, mount.background, mount.kind, mount.base, mount.group, mount.pictures, true, {
+          reach: { zoom: Math.max(reach.zoom, mount.reach?.zoom ?? 1), scale: Math.max(reach.scale, mount.reach?.scale ?? 1) },
+        });
+        layer.prepareHeld(moves);
+        let byBase = this._prepared.get(mount.instruction!);
+        if (!byBase) {
+          byBase = new Map();
+          this._prepared.set(mount.instruction!, byBase);
+        }
+        const replaced = byBase.get(mount.base);
+        if (replaced) {
+          this.discardPrepared(replaced);
+        }
+        byBase.set(mount.base, mount.span);
+        layers.push(layer);
+      }
+      if (mounts.length > 0) {
+        this._replica?.dispose();
+        this._replica = replica;
+      }
+      return { layers, unprepared: false };
+    } finally {
+      if (this._replica !== replica) {
+        replica.dispose();
+      }
+    }
+  }
+
+  protected rehearse(frame: MeasureFrame, params: BeatParams, ops: IMessage[], plan: Map<IMessage, WriteDecision>): BeatRehearsal | undefined {
+    const overlay = this.app.overlay;
+    if (!overlay?.parentElement) {
+      return undefined;
+    }
+    frame.sync();
+    if (!frame.settled()) {
+      return undefined;
+    }
+    const top = overlay.parentElement.closest(PLAYER_ELEMENT) ?? undefined;
+    const replica = frame.replicate(overlay, { carried: WRITTEN_STATE, copy: copyPictureState, ...(top ? { top } : {}) });
+    const app = Object.create(this.app, {
+      overlay: { value: replica.root },
+      answer: { value: () => undefined },
+      emit: { value: () => undefined },
+      assets: { value: undefined },
+      assetCache: { value: undefined },
+      audio: { value: undefined },
+    }) as IApplication;
+    const rehearsal = new BeatRehearsal(app, replica);
+    const twin = (el: Element) => replica.of(el);
+    const twins = (els: Iterable<HTMLElement>) => new Set([...els].flatMap((el) => twin(el) ?? []));
+    rehearsal._breakpoints = this._breakpoints;
+    rehearsal._theme = this._theme;
+    rehearsal._themeKey = this._themeKey;
+    rehearsal._heldAt = this._heldAt;
+    rehearsal._lag = this._lag;
+    rehearsal._drawTimeouts = this._drawTimeouts;
+    rehearsal._passBegun = this._passBegun;
+    rehearsal._beatApplied = this._beatApplied;
+    rehearsal._beatReceived = this._beatReceived;
+    rehearsal._elements = new Map([...this._elements].flatMap(([id, el]): [string, HTMLElement][] => (twin(el) ? [[id, twin(el)!]] : [])));
+    rehearsal._staleIds = new Set(this._staleIds);
+    rehearsal._staleImageTargets = twins(this._staleImageTargets);
+    rehearsal._staleTextTargets = twins(this._staleTextTargets);
+    rehearsal._clearing = twins(this._clearing);
+    rehearsal._placeCursor = new Map(
+      [...this._placeCursor].flatMap(([parent, last]): [Element, Element][] => (twin(parent) && twin(last) ? [[twin(parent)!, twin(last)!]] : [])),
+    );
+    const stagedSwap = this.stagedSwap;
+    for (const el of stagedSwap?.roots ?? []) {
+      const staged = twin(el);
+      if (staged && stagedSwap!.params === params) {
+        staged.removeAttribute(STAGED_ATTRIBUTE);
+      } else if (staged) {
+        staged.remove();
+      }
+    }
+    rehearsal._drawAhead = {
+      halt: () => undefined,
+      interrupt: () => undefined,
+      receive: () => undefined,
+      dispose: () => undefined,
+      reachOf: (target: string, background: string) => this._drawAhead.reachOf(target, background),
+    } as unknown as DrawAhead;
+    try {
+      rehearsal.applyBeat(params, ops, plan);
+      inert(replica.root);
+      replica.settleSheets();
+    } catch (error) {
+      replica.dispose();
+      console.warn("a beat could not be measured before it fires", error);
+      return undefined;
+    } finally {
+      ColorSchemeHost.release(replica.root);
+    }
+    return rehearsal;
+  }
+
+  protected mountAhead(picture: DrawAheadPicture): MorphLayer[] {
+    const morphs = this.morphs;
+    if (!morphs || !this.app.overlay) {
+      return [];
+    }
+    const { target, content } = picture;
+    const layers: MorphLayer[] = [];
+    const group = new MorphGroup();
+    for (const targetEl of this.findTargetElements(target)) {
+      if (!targetEl.isConnected) {
+        continue;
+      }
+      for (const [property, els] of [
+        ["background_image", this.getContentElements(targetEl, "image")],
+        ["mask_image", this.getContentElements(targetEl, "mask")],
+      ] as const) {
+        els.forEach((contentEl, index) => {
+          const span = createImageElement(
+            contentEl,
+            property,
+            content.background,
+            content.imageNames,
+            content.sources ?? (content.src ? [content.src] : []),
+            this.applyStyle.bind(this),
+          );
+          span.style.setProperty("visibility", "hidden");
+          const layer = morphs.mount(
+            span,
+            content.morph ?? { plays: [], epoch: 0 },
+            content.background,
+            property === "mask_image" ? "mask" : "background",
+            `ahead:${(targetEl as any).__sdId ?? target}:${property}:${index}`,
+            group,
+            content.pictures ?? [],
+            true,
+            {
+              forecast: picture.distance,
+              reach: { zoom: picture.zoom, scale: picture.scale },
+              measure: (made) => {
+                made.presize();
+                this.presizeHidden(span, made);
+              },
+            },
+          );
+          if (!layer.measured) {
+            layer.dispose();
+            span.remove();
+            return;
+          }
+          layers.push(layer);
+        });
+      }
+    }
+    return layers;
+  }
+
+  protected _veil?: { lift: () => void; overdue: () => void };
+
+  protected liftVeil() {
+    this._veil?.lift();
+  }
+
+  protected veilMade(params: BeatParams, before: WeakSet<Element>) {
+    const overlay = this.app.overlay;
+    const layers = overlay ? (this.morphs?.undrawnWithin(overlay) ?? []) : [];
+    const roots: HTMLElement[] = [];
+    for (const layer of layers) {
+      let root: HTMLElement | undefined;
+      for (let el: HTMLElement | null = layer.span; el && el !== overlay; el = el.parentElement) {
+        if (!before.has(el)) {
+          root = el;
+        }
+      }
+      if (!root || roots.some((other) => other.contains(root!))) {
+        continue;
+      }
+      const kept = roots.filter((other) => !root!.contains(other));
+      roots.splice(0, roots.length, ...kept, root);
+    }
+    if (roots.length === 0) {
+      this._beatMarks.ready(params);
+      this._beatMarks.fired(params);
+      return;
+    }
+    const veiled = roots.map((el) => ({ el, value: el.style.getPropertyValue("visibility"), priority: el.style.getPropertyPriority("visibility") }));
+    for (const { el } of veiled) {
+      el.style.setProperty("visibility", "hidden", "important");
+    }
+    const waiting = layers.filter((layer) => roots.some((root) => root.contains(layer.span)));
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const veil = {
+      lift: () => {
+        if (this._veil !== veil) {
+          return;
+        }
+        this._veil = undefined;
+        clearTimeout(timer);
+        for (const { el, value, priority } of veiled) {
+          if (value) {
+            el.style.setProperty("visibility", value, priority);
+          } else {
+            el.style.removeProperty("visibility");
+          }
+        }
+        this._beatMarks.ready(params);
+        this._beatMarks.fired(params);
+        this.drainWaiting();
+      },
+      overdue: () => {
+        for (const layer of waiting) {
+          if (!layer.drawn) {
+            layer.overdue();
+          }
+        }
+        veil.lift();
+      },
+    };
+    this._veil = veil;
+    void Promise.all(waiting.map((layer) => layer.whenDrawn())).then(() => veil.lift());
+    const seconds = this.drawSeconds();
+    if (seconds > 0) {
+      timer = setTimeout(() => veil.overdue(), seconds * 1000);
+    }
+  }
+
+  protected presizeHidden(span: HTMLElement, layer: MorphLayer) {
+    if (span.offsetWidth > 0 || span.offsetHeight > 0) {
+      return;
+    }
+    const lifted: { el: HTMLElement; priority: string }[] = [];
+    for (let el = span.parentElement; el && el !== this.app.overlay; el = el.parentElement) {
+      if (el.style.getPropertyValue("display") === "none") {
+        lifted.push({ el, priority: el.style.getPropertyPriority("display") });
+        el.style.removeProperty("display");
+      }
+    }
+    if (lifted.length === 0) {
+      return;
+    }
+    try {
+      layer.presize();
+    } finally {
+      for (const { el, priority } of lifted) {
+        el.style.setProperty("display", "none", priority);
+      }
+    }
+  }
+
+  protected takePrepared(instruction: WriteImageInstruction, base: string, contentEl: HTMLElement): HTMLElement | undefined {
+    const byBase = this._prepared.get(instruction);
+    const span = byBase?.get(base);
+    byBase?.delete(base);
+    if (!span) {
+      return undefined;
+    }
+    if (!span.isConnected) {
+      this.discardPrepared(span);
+      return undefined;
+    }
+    (span as HTMLElement & { __sdMorph?: MorphLayer }).__sdMorph?.holdArea();
+    contentEl.appendChild(span);
+    return span;
+  }
+
+  protected discardPrepared(span: HTMLElement) {
+    this.morphs?.releaseWithin(span);
+    endTravelsWithin(span);
+    span.remove();
+  }
+
+  protected discardAllPrepared() {
+    for (const byBase of this._prepared.values()) {
+      for (const span of byBase.values()) {
+        this.discardPrepared(span);
+      }
+    }
+    this._prepared.clear();
+    this._replica?.dispose();
+    this._replica = undefined;
+  }
+
+  protected dueAt(pending: PendingBeat, now: number): number {
+    return pending.at + this.lag(now) - pending.lag;
+  }
+
+  protected scheduleCommit() {
+    const overlay = this.app.overlay as OverlayWithBeat | undefined;
+    const pending = overlay?.__sdBeat;
+    if (!pending || pending.owner !== this) {
+      return;
+    }
+    clearTimeout(pending.timer);
+    pending.timer = undefined;
+    if (pending.drawing || pending.leaving) {
+      return;
+    }
+    const now = this.documentNow();
+    const due = this.dueAt(pending, now);
+    if (due - now <= 0) {
+      this.flushPendingBeat();
+      return;
+    }
+    if (this._heldAt == null) {
+      pending.timer = setTimeout(() => pending.owner.commitWhenDue(pending), Math.max(0, due - this.preciseNow(now)));
+    }
+  }
+
+  protected preciseNow(now: number): number {
+    const view = this.app.overlay?.ownerDocument.defaultView as (Window & typeof globalThis) | null | undefined;
+    const Timeline = view?.DocumentTimeline;
+    if (!view || typeof Timeline !== "function" || !(view.document.timeline instanceof Timeline)) {
+      return now;
+    }
+    return Math.max(now, view.performance.now());
   }
 
   protected commitWhenDue(pending: PendingBeat) {
     const overlay = this.app.overlay as OverlayWithBeat | undefined;
-    if (overlay?.__sdBeat !== pending) {
+    if (overlay?.__sdBeat !== pending || this._heldAt != null || pending.drawing || pending.leaving) {
       return;
     }
-    const doc = overlay.ownerDocument;
-    const view = doc.defaultView;
-    if (
-      view?.requestAnimationFrame &&
-      Number(doc.timeline?.currentTime) < pending.at
-    ) {
+    const view = overlay.ownerDocument.defaultView;
+    const now = this.documentNow();
+    if (view?.requestAnimationFrame && now < this.dueAt(pending, now)) {
       view.requestAnimationFrame(() => pending.owner.commitWhenDue(pending));
       return;
     }
     this.flushPendingBeat();
   }
 
-  protected flushPendingBeat() {
+  protected flushPendingBeat(force = false) {
+    if (force) {
+      this._unfired?.fire();
+    }
+    this.applyPendingBeat(force);
+    if (!force || this._applying > 0) {
+      this.drainWaiting();
+      return;
+    }
+    this._veil?.overdue();
+    this.applyPendingBeat(true);
+    this.endSwapWait();
+    for (let next = this._waitingBeats.shift(); next; next = this._waitingBeats.shift()) {
+      if (next.direct) {
+        this.runDirect(next.direct);
+      } else {
+        this.processBeat(next, true);
+      }
+    }
+  }
+
+  protected applyPendingBeat(force: boolean) {
     const overlay = this.app.overlay as OverlayWithBeat | undefined;
     const pending = overlay?.__sdBeat;
     if (!overlay || !pending) {
@@ -481,18 +2648,65 @@ export default class UIManager extends Manager {
     }
     overlay.__sdBeat = undefined;
     clearTimeout(pending.timer);
-    this.applyBeat(pending.params, pending.ops, pending.plan);
+    clearTimeout(pending.drawTimer);
+    for (const layer of pending.drawing ?? []) {
+      if (!layer.drawn) {
+        layer.overdue();
+      }
+    }
+    pending.drawing = undefined;
+    if (pending.leaving) {
+      pending.leaving = false;
+      this._leaveCheck = undefined;
+    }
+    this.shiftBeat(pending.params, pending.ops, this.lag() - pending.lag);
+    this.applyBeat(pending.params, pending.ops, pending.plan, pending.veil, force || pending.params.swap === true);
+  }
+
+  protected applyShowing(params: ShowingParams) {
+    const overlay = this.app.overlay as OverlayWithShowing | undefined;
+    if (!overlay) {
+      return;
+    }
+    this.markShowing(overlay, params);
+  }
+
+  protected markShowing(overlay: OverlayWithShowing, params: ShowingParams) {
+    const counts = params.reset || !overlay.__sdShowing ? new Map<string, number>() : overlay.__sdShowing;
+    overlay.__sdShowing = counts;
+    for (const [attribute, mark] of showingMarks(counts, params)) {
+      if (mark) {
+        overlay.setAttribute(attribute, mark);
+      } else {
+        overlay.removeAttribute(attribute);
+      }
+    }
+  }
+
+  protected shiftBeat(params: BeatParams, ops: IMessage[], shift: number) {
+    if (shift === 0 || !Number.isFinite(shift)) {
+      return;
+    }
+    if (params.time != null) {
+      params.time += shift;
+    }
+    for (const op of ops) {
+      const stamped = (op as { params?: { time?: unknown } }).params;
+      if (typeof stamped?.time === "number") {
+        stamped.time += shift;
+      }
+    }
   }
 
   protected waitToCommit(
     params: BeatParams,
     ops: IMessage[],
     plan: Map<IMessage, WriteDecision>,
+    now: number,
   ): number {
     if (params.time == null) {
       return 0;
     }
-    const now = Number(this.app.overlay?.ownerDocument?.timeline?.currentTime);
     const shown = this.getDisplayTime(params.time);
     if (!Number.isFinite(now) || shown == null || shown - now > COMMIT_WAIT_LIMIT_MS) {
       return 0;
@@ -505,7 +2719,11 @@ export default class UIManager extends Manager {
       }
       const decision = plan.get(op);
       const write = msg.params;
-      if (write.instructions.length === 0 || (decision !== "write" && decision !== "rebuild")) {
+      if (
+        write.held ||
+        write.instructions.length === 0 ||
+        (decision !== "write" && decision !== "rebuild")
+      ) {
         continue;
       }
       for (const instruction of write.instructions.slice(write.shown ?? 0)) {
@@ -520,21 +2738,306 @@ export default class UIManager extends Manager {
     return wait >= 1 ? wait : 0;
   }
 
+  protected measureLayouts(params: BeatParams, ops: IMessage[]) {
+    const overlay = this.app.overlay;
+    if (!overlay || params.time == null) {
+      this._layoutMotion.settle();
+      return undefined;
+    }
+    let written: string[] | undefined;
+    const writtenOps = () => (written ??= ops.map((op) => JSON.stringify((op as { params?: unknown }).params ?? null)));
+    let names: boolean | undefined;
+    const incoming = () => (names ??= writtenOps().some((text) => namesLayoutTransition(text)));
+    let styles: boolean | undefined;
+    const styling = () => {
+      if (styles === undefined) {
+        const classes = layoutRuleClasses(overlay);
+        styles = incoming() || writtenOps().some((text) => classes.some((name) => text.includes(name)));
+      }
+      return styles;
+    };
+    return this._layoutMotion.measure(
+      overlay,
+      styling,
+      (el) => el.closest(`[${STREAM_RESERVED_ATTRIBUTE}]`) != null || this.staged(el),
+      this.layoutChangesOf(params, ops, incoming),
+    );
+  }
+
+  protected layoutChangesOf(
+    params: BeatParams,
+    ops: IMessage[],
+    incoming: () => boolean,
+  ): LayoutChanges | undefined {
+    const overlay = this.app.overlay as OverlayWithShowing | undefined;
+    const changed = new Set<Element>();
+    const add = (el: Element | null | undefined) => {
+      if (el) {
+        changed.add(el);
+      }
+    };
+    const made = new Set<string>();
+    const peek = (id: string | null | undefined) => (id && made.has(id) ? undefined : this.peekElement(id));
+    const points = new Map<Element, Element | null>();
+    const insert = (parent: Element, at: Element | null) => add(at ?? parent.lastElementChild ?? parent);
+    let showing = overlay?.__sdShowing;
+    const sheets = (el: Element | null | undefined) =>
+      el != null && (el.tagName === "STYLE" || el.querySelector("style") != null);
+    for (const op of ops) {
+      const msg = op as RequestMessage;
+      const p = (msg.params ?? {}) as any;
+      if (WriteTextMessage.type.isRequest(msg) || WriteImageMessage.type.isRequest(msg)) {
+        (p.elements ? (p.elements as string[]).map((id) => peek(id)) : this.findTargetElements(p.target)).forEach(add);
+      } else if (UpdateElementMessage.type.isRequest(msg)) {
+        if (
+          p.content != undefined ||
+          p.attributes != undefined ||
+          Object.keys(p.style ?? {}).some((key) => !PAINT_ONLY_STYLES.has(key))
+        ) {
+          const element = peek(p.element);
+          if (element?.tagName === "STYLE" || (p.content != undefined && sheets(element))) {
+            return undefined;
+          }
+          add(element);
+        }
+      } else if (CreateElementMessage.type.isRequest(msg)) {
+        const existing = p.element ? this._elements.get(p.element) : undefined;
+        const type = String(p.type).toLowerCase();
+        if (type === "style" || existing?.tagName === "STYLE" || (existing && existing.tagName.toLowerCase() !== type && sheets(existing))) {
+          return undefined;
+        }
+        add(existing);
+        if (p.element && !existing) {
+          made.add(p.element);
+        }
+        const parent = peek(p.parent);
+        if (parent) {
+          const at = p.before
+            ? (peek(p.before) ?? null)
+            : points.has(parent)
+              ? points.get(parent)!
+              : (this._placeCursor.get(parent)?.nextElementSibling ?? (this._placeCursor.has(parent) ? null : parent.firstElementChild));
+          const placed = existing?.parentElement === parent && (p.before ? existing.nextElementSibling === at : existing === at);
+          if (!placed) {
+            insert(parent, at);
+            points.set(parent, at);
+          } else {
+            points.set(parent, existing!.nextElementSibling);
+          }
+        }
+      } else if (DestroyElementMessage.type.isRequest(msg)) {
+        const element = peek(p.element);
+        if (sheets(element)) {
+          return undefined;
+        }
+        add(element);
+      } else if (MoveElementMessage.type.isRequest(msg)) {
+        const element = peek(p.element);
+        add(element);
+        if (element?.parentElement) {
+          insert(element.parentElement, p.before ? (peek(p.before) ?? null) : null);
+        }
+      } else if (AnimateElementsMessage.type.isRequest(msg) || PresenceElementsMessage.type.isRequest(msg)) {
+        for (const effect of p.effects ?? []) {
+          add(peek(effect.element));
+        }
+      } else if (ShowingMessage.type.isNotification(op as NotificationMessage)) {
+        const shown = (op as NotificationMessage).params as ShowingParams;
+        showing = new Map(shown.reset ? [] : (showing ?? []));
+        if (overlay && showingMarks(showing, shown).some(([attribute, value]) => overlay.getAttribute(attribute) !== value)) {
+          add(overlay);
+        }
+      } else if (msg.method.startsWith("ui/") && !LAYOUT_NEUTRAL_METHODS.has(msg.method)) {
+        return undefined;
+      }
+    }
+    for (const el of this._clearing) {
+      if (sheets(el)) {
+        return undefined;
+      }
+      add(el);
+    }
+    for (const el of this.stagedSwap?.params === params ? this.stagedSwap.roots.keys() : []) {
+      const parent = el.parentElement;
+      let next = el.nextElementSibling;
+      while (next && this.staged(next)) {
+        next = next.nextElementSibling;
+      }
+      let last = parent?.lastElementChild ?? null;
+      while (last && this.staged(last)) {
+        last = last.previousElementSibling;
+      }
+      add(el);
+      add(next ?? last ?? parent);
+    }
+    if (params.sweep && this._passBegun) {
+      for (const id of this._staleIds) {
+        const element = peek(id);
+        if (sheets(element)) {
+          return undefined;
+        }
+        add(element);
+      }
+      this._staleImageTargets.forEach(add);
+      this._staleTextTargets.forEach(add);
+    }
+    return incoming() ? undefined : { changed };
+  }
+
   protected applyBeat(
     params: BeatParams,
     ops: IMessage[],
     plan: Map<IMessage, WriteDecision>,
+    veil = false,
+    now = false,
   ) {
+    this._unfired?.fire();
+    const overlay = this.app.overlay;
+    const staged = this.stagedSwap?.params === params;
+    const before =
+      veil && overlay
+        ? new WeakSet<Element>(Array.from(overlay.querySelectorAll("*")).filter((el) => !staged || !this.withinStaged(el)))
+        : undefined;
+    const gated = !before && this.gatesBeat();
+    if (gated) {
+      this._hold.gate();
+    }
+    let moves = false;
+    this._applying += 1;
+    try {
+      moves = this.applyBeatOps(params, ops, plan);
+      if (params.swap && this._leaveCut) {
+        this._leaveCut = false;
+        this._layoutMotion.settle();
+        this._presence.settleAll();
+        moves = false;
+      }
+    } finally {
+      this._applying -= 1;
+      if (gated) {
+        this.armFire(params, now || !moves);
+      } else if (!before) {
+        this._beatMarks.fired(params);
+      }
+    }
+    if (before) {
+      this.veilMade(params, before);
+    }
+  }
+
+  protected _unfired?: { fire: () => void; drop: () => void };
+
+  protected gatesBeat(): boolean {
+    return true;
+  }
+
+  protected armFire(params: BeatParams, now: boolean) {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const settled = () => {
+      if (this._unfired !== unfired) {
+        return false;
+      }
+      this._unfired = undefined;
+      clearTimeout(timer);
+      return true;
+    };
+    const drop = () => {
+      if (settled()) {
+        this._beatMarks.dropped(params);
+      }
+    };
+    const fire = () => {
+      if (settled()) {
+        this._beatMarks.fired(params);
+        this._hold.open();
+      }
+    };
+    const unfired = { fire, drop };
+    this._unfired = unfired;
+    const view = this.app.overlay?.ownerDocument.defaultView;
+    if (now || !view?.requestAnimationFrame) {
+      fire();
+      return;
+    }
+    const fireThenDrain = () => {
+      if (this._unfired === unfired) {
+        fire();
+        setTimeout(() => this.drainWaiting(), 0);
+      }
+    };
+    const due = this.preciseNow(this.documentNow()) + PREPARED_FRAME_MS;
+    const frame = (time: number) => {
+      if (this._unfired !== unfired) {
+        return;
+      }
+      if (time < due) {
+        view.requestAnimationFrame(frame);
+        return;
+      }
+      fireThenDrain();
+    };
+    timer = setTimeout(fireThenDrain, PREPARED_FIRE_LIMIT_MS);
+    view.requestAnimationFrame(frame);
+  }
+
+  protected applyBeatOps(params: BeatParams, ops: IMessage[], plan: Map<IMessage, WriteDecision>): boolean {
+    const layouts = this.measureLayouts(params, ops);
+    let revealed = this.revealStaged(params);
     for (const op of ops) {
+      if (revealed && this.presentsWithin(op, revealed.roots)) {
+        this.restage(revealed);
+        revealed = undefined;
+      }
       const decision = plan.get(op);
       if (decision !== "skip") {
         this.applyBeatMessage(op, decision);
       }
     }
+    if (revealed) {
+      this.restage(revealed);
+    }
+    this._beatApplied = true;
+    this.settleClears();
+    this.discardAllPrepared();
+    this.morphs?.adoptPrepared();
     if (params.sweep && this._passBegun) {
       this._passBegun = false;
       this.sweepReconcile();
     }
+    this.holdFollowedPlaces();
+    return this._layoutMotion.play(layouts, this.startsOf(ops, layouts));
+  }
+
+  protected startsOf(
+    ops: IMessage[],
+    boxes: Map<HTMLElement, LayoutBox> | undefined,
+  ): Map<HTMLElement, LayoutStart> {
+    const starts = new Map<HTMLElement, LayoutStart>();
+    for (const op of ops) {
+      const msg = op as RequestMessage;
+      if (!UpdateElementMessage.type.isRequest(msg) && !CreateElementMessage.type.isRequest(msg)) {
+        continue;
+      }
+      const p = (msg.params ?? {}) as { element?: string; attributes?: Record<string, string | null> };
+      const el = p.element ? this.peekElement(p.element) : undefined;
+      if (!el) {
+        continue;
+      }
+      if (p.attributes?.[STREAM_ORIGIN_ATTRIBUTE] != null) {
+        this._originBoxes.set(el, boxes?.get(el) ?? null);
+      }
+      const origin = p.attributes?.[STREAM_FROM_ATTRIBUTE];
+      const from = origin ? this.peekElement(origin) : undefined;
+      if (!from || from === el || el.getAttribute(STREAM_FROM_ATTRIBUTE) !== origin) {
+        continue;
+      }
+      const held = this._originBoxes.get(from);
+      const box = held === undefined ? boxes?.get(from) : held;
+      if (box) {
+        starts.set(el, { box, origin: from });
+      }
+    }
+    return starts;
   }
 
   protected applyBeatMessage(message: IMessage, decision?: WriteDecision) {
@@ -547,16 +3050,41 @@ export default class UIManager extends Manager {
       } finally {
         this._decision = undefined;
       }
-      if (AnimateElementsMessage.type.isRequest(request)) {
-        this.app.answer(request, done);
-      } else {
-        done.catch((error) => {
-          console.error(`${request.method} failed in a beat`, error);
-        });
-      }
+      this.settleRequest(request, done);
     } else {
       this.onReceiveNotification(message as NotificationMessage);
     }
+  }
+
+  protected settleRequest(request: RequestMessage, done: Promise<unknown>) {
+    if (answeredInBeat(request)) {
+      this.app.answer(request, done);
+    } else {
+      done.catch((error) => {
+        console.error(`${request.method} failed in a beat`, error);
+      });
+    }
+  }
+
+  protected applyDocumentTheme(colorScheme: Parameters<ColorSchemeHost["configure"]>[0], rootTextSize: string | undefined) {
+    const overlay = this.app.overlay;
+    if (overlay) {
+      ColorSchemeHost.for(overlay).configure(colorScheme);
+    }
+    if (rootTextSize) {
+      const doc = overlay?.ownerDocument;
+      if (doc?.documentElement) {
+        doc.documentElement.style.fontSize = rootTextSize;
+      }
+    }
+  }
+
+  protected writeContent(el: HTMLElement, content: Parameters<typeof getElementContent>[0], breakpoints: Record<string, number>) {
+    el.textContent = getElementContent(content, { breakpoints, scope: STYLE_SCOPE, theme: this._theme });
+  }
+
+  protected animating(el: Element): boolean {
+    return el.getAnimations?.().some((animation) => animation.playState === "running" || animation.pending) ?? false;
   }
 
   protected planBeat(ops: IMessage[]): Map<IMessage, WriteDecision> {
@@ -564,6 +3092,10 @@ export default class UIManager extends Manager {
     const overlay = this.app.overlay;
     const revs = new Map<Element, number>();
     const rev = (el: Element): number => revs.get(el) ?? (el as any).__sdRev ?? 0;
+    const leafRevs = new Map<Element, number>();
+    const leafRev = (el: Element): number => leafRevs.get(el) ?? (el as any).__sdLeafRev ?? 0;
+    const revOf = (kind: WriteKind, el: Element): number =>
+      kind === WriteTextMessage.type ? leafRev(el) : rev(el);
     const states = new Map<HTMLElement, HeldState>();
     const state = (el: HTMLElement): HeldState => {
       let s = states.get(el);
@@ -612,19 +3144,34 @@ export default class UIManager extends Manager {
       making.set(m.key, m);
       return m;
     };
-    const bump = (n: Element | null | undefined) => {
+    const reshaped = new Set<Element>();
+    const classes = new Map<Element, string>();
+    const isLeaf = (el: Element) => isTextLeafName(classes.get(el) ?? el.className);
+    const bump = (touch: Touch) => {
+      let n = touch[0];
+      if (n && touch[1]) {
+        reshaped.add(n);
+      }
+      for (const owner of touchedLeafOwners(touch, overlay, isLeaf)) {
+        leafRevs.set(owner, leafRev(owner) + 1);
+      }
       for (; n && n !== overlay; n = n.parentElement) {
         revs.set(n, rev(n) + 1);
       }
     };
     const bumpMade = (m: Made | undefined, anchor?: Element | null) => {
       let last: Made | undefined;
+      if (m) {
+        reshaped.add(m.key);
+      }
       for (let n = m; n; n = n.parent) {
         revs.set(n.key, rev(n.key) + 1);
+        leafRevs.set(n.key, leafRev(n.key) + 1);
         last = n;
       }
-      bump(last ? last.anchor : anchor);
+      bump([last ? last.anchor : anchor, true]);
     };
+    const leafless = (el: HTMLElement) => !state(el).leaves && !reshaped.has(el);
     const leafMade = (name: string, m: Made | undefined, el: Element | null | undefined) => {
       if (!/(^|\s)(text|stroke)(\s|$)/.test(name ?? "")) {
         return;
@@ -658,7 +3205,6 @@ export default class UIManager extends Manager {
     const waiting: {
       clears: IMessage[];
       kind: WriteKind;
-      target: string;
       els: HTMLElement[];
       at: Map<HTMLElement, { rev: number; held: HeldState }>;
     }[] = [];
@@ -674,12 +3220,28 @@ export default class UIManager extends Manager {
           s.txtRev = at;
           s.all = [];
           s.allRev = at;
-          s.empty = s.leaves && rev(el) === at;
+          s.empty = s.leaves && revOf(w.kind, el) === at;
         } else {
           s.img = "[]";
           s.imgRev = at;
         }
       }
+    };
+    const join = (kind: WriteKind, els: HTMLElement[]) => {
+      const [into, ...rest] = waiting.filter(
+        (w) => w.kind === kind && w.els.some((el) => els.includes(el)),
+      );
+      for (const w of rest) {
+        waiting.splice(waiting.indexOf(w), 1);
+        into!.clears.push(...w.clears);
+        for (const el of w.els) {
+          if (!into!.at.has(el)) {
+            into!.els.push(el);
+            into!.at.set(el, w.at.get(el)!);
+          }
+        }
+      }
+      return into;
     };
     let passOpen = this._passBegun;
     let passInBeat = false;
@@ -722,17 +3284,19 @@ export default class UIManager extends Manager {
             if (params.element) {
               make(params.element, undefined, parent);
             }
-            bump(parent);
+            bump([parent, true]);
             leafMade(params.name, undefined, parent);
           } else {
-            for (const node of this.touchesOf(msg, cursor)) {
-              bump(node);
+            for (const touch of this.createTouches(params, cursor, isLeaf)) {
+              bump(touch);
             }
             if (existing.tagName.toLowerCase() !== params.type.toLowerCase()) {
               remove(existing);
               make(params.element, undefined, parent);
-              leafMade(params.name, undefined, parent);
+            } else if ((existing as any).__sdCreate !== createSignature(this._themeKey, params)) {
+              classes.set(existing, params.name || "");
             }
+            leafMade(params.name, undefined, parent);
           }
           if (parent) {
             cursor.set(parent, existing && !gone.has(existing) ? existing : null);
@@ -764,8 +3328,16 @@ export default class UIManager extends Manager {
           continue;
         }
         const el = this.getElement(params.element);
-        for (const node of this.touchesOf(msg, cursor)) {
-          bump(node);
+        for (const touch of this.touchesOf(msg, cursor, isLeaf)) {
+          bump(touch);
+        }
+        if (
+          el &&
+          UpdateElementMessage.type.isRequest(msg) &&
+          params.attributes != null &&
+          "class" in params.attributes
+        ) {
+          classes.set(el, params.attributes.class ?? "");
         }
         if (DestroyElementMessage.type.isRequest(msg)) {
           remove(el);
@@ -774,7 +3346,10 @@ export default class UIManager extends Manager {
       }
       const p = msg.params as WriteParams;
       const els = targets(p);
-      const sig = JSON.stringify(p.instructions);
+      const sig =
+        kind === WriteTextMessage.type
+          ? JSON.stringify(p.instructions)
+          : imageSignature(p.instructions);
       if (kind === WriteTextMessage.type && els) {
         const replaced = els.filter(
           (el) =>
@@ -791,22 +3366,25 @@ export default class UIManager extends Manager {
           waiting.push({
             clears: [],
             kind,
-            target: p.target,
             els: replaced,
-            at: new Map(replaced.map((el) => [el, { rev: rev(el), held: { ...state(el) } }])),
+            at: new Map(replaced.map((el) => [el, { rev: revOf(kind, el), held: { ...state(el) } }])),
           });
         }
       }
-      for (const w of [...waiting]) {
-        if (w.kind !== kind || !els || !w.els.some((el) => els.includes(el))) {
-          continue;
+      const w = els ? join(kind, els) : undefined;
+      if (w && els && p.instructions.length === 0) {
+        w.clears.push(op);
+        for (const el of els) {
+          if (!w.at.has(el)) {
+            w.els.push(el);
+            w.at.set(el, { rev: revOf(kind, el), held: { ...state(el) } });
+          }
         }
-        const same = w.target === p.target && sameElements(w.els, els);
-        if (same && p.instructions.length === 0) {
-          w.clears.push(op);
-          plan.set(op, "skip");
-          break;
-        }
+        plan.set(op, "skip");
+        continue;
+      }
+      if (w && els) {
+        const same = sameElements(w.els, els);
         waiting.splice(waiting.indexOf(w), 1);
         const shows =
           kind === WriteTextMessage.type ||
@@ -820,19 +3398,40 @@ export default class UIManager extends Manager {
           els.every((el) => {
             const at = w.at.get(el)!;
             const h = at.held;
+            if (kind === WriteTextMessage.type && leafless(el)) {
+              return h.txt === sig && JSON.stringify(h.all) === sig;
+            }
             return (
-              rev(el) === at.rev &&
+              revOf(kind, el) === at.rev &&
               (kind === WriteTextMessage.type
                 ? h.txt === sig && JSON.stringify(h.all) === sig && h.allRev === at.rev
                 : h.img === sig && h.imgRev === at.rev)
             );
           });
-        if (undone) {
+        const kept =
+          !undone &&
+          same &&
+          kind === WriteImageMessage.type &&
+          shows &&
+          els.every((el) => {
+            const at = w.at.get(el)!;
+            return (
+              !making.has(el) &&
+              rev(el) === at.rev &&
+              at.held.img === (el as any).__sdImg &&
+              (p.instructions as WriteImageInstruction[]).every(
+                (instruction) => !instruction.content || !!this.keptPictures(instruction, this.pictureTargets(el)),
+              )
+            );
+          });
+        if (undone || kept) {
           for (const clear of w.clears) {
             plan.set(clear, "skip");
           }
+        }
+        if (undone) {
           plan.set(op, "same");
-        } else {
+        } else if (!kept) {
           applyClear(w);
         }
       }
@@ -848,9 +3447,8 @@ export default class UIManager extends Manager {
         waiting.push({
           clears: [op],
           kind,
-          target: p.target,
           els,
-          at: new Map(els.map((el) => [el, { rev: rev(el), held: { ...state(el) } }])),
+          at: new Map(els.map((el) => [el, { rev: revOf(kind, el), held: { ...state(el) } }])),
         });
         continue;
       }
@@ -859,7 +3457,7 @@ export default class UIManager extends Manager {
         const shown = els.every((el) => state(el).txt === sig);
         decision = !shown
           ? "write"
-          : els.every((el) => state(el).txtRev === rev(el))
+          : els.every((el) => leafless(el) || state(el).txtRev === leafRev(el))
             ? "same"
             : els.every((el) => JSON.stringify(state(el).all) === sig)
               ? "rebuild"
@@ -879,10 +3477,10 @@ export default class UIManager extends Manager {
           const empty = decision === "rebuild" ? s.leaves : s.empty;
           s.all = empty ? [...p.instructions] : s.all ? [...s.all, ...p.instructions] : undefined;
           if (empty) {
-            s.allRev = rev(el);
+            s.allRev = leafRev(el);
           }
           s.txt = sig;
-          s.txtRev = rev(el);
+          s.txtRev = leafRev(el);
           s.empty = false;
         } else {
           s.img = sig;
@@ -905,81 +3503,123 @@ export default class UIManager extends Manager {
       .filter((el): el is HTMLElement => el != null && el !== this.app.overlay);
   }
 
+  protected createTouches(
+    params: any,
+    cursor: Map<Element, Element | null>,
+    isLeaf: (el: Element) => boolean = isTextLeaf,
+  ): Touch[] {
+    const parent = this.getElement(params.parent);
+    const existing = params.element ? this.getElement(params.element) : undefined;
+    if (!existing || existing.tagName.toLowerCase() !== params.type.toLowerCase()) {
+      return [
+        [existing?.parentElement, true],
+        [parent, true],
+      ];
+    }
+    const touched: Touch[] = [];
+    if (
+      (existing as any).__sdCreate !==
+      createSignature(this._themeKey, params)
+    ) {
+      touched.push([params.content ? existing : existing.parentElement, true]);
+      if (params.content && isLeaf(existing) !== isTextLeafName(params.name)) {
+        touched.push([existing.parentElement, true]);
+      }
+    } else if ((existing as any).__sdUpdatedContent && params.content) {
+      touched.push([existing, true]);
+    } else if (updatedOnly(existing, params.attributes).length > 0) {
+      touched.push([existing.parentElement, false, existing]);
+    }
+    if (parent && existing.parentElement !== parent) {
+      touched.push([existing.parentElement, true], [parent, true]);
+    } else if (parent) {
+      const moves = params.before
+        ? existing.nextElementSibling !== this.getElement(params.before)
+        : existing.previousElementSibling !== (cursor.get(parent) ?? null);
+      if (moves) {
+        touched.push([parent, true]);
+      }
+    }
+    return touched;
+  }
+
   protected touchesOf(
     m: IMessage,
     cursor: Map<Element, Element | null> = this._placeCursor,
-  ): (Element | null | undefined)[] {
+    isLeaf: (el: Element) => boolean = isTextLeaf,
+  ): Touch[] {
     const msg = m as RequestMessage;
     const params = msg.params as any;
     if (CreateElementMessage.type.isRequest(msg)) {
-      const parent = this.getElement(params.parent);
-      const existing = params.element ? this.getElement(params.element) : undefined;
-      if (!existing || existing.tagName.toLowerCase() !== params.type.toLowerCase()) {
-        return [existing?.parentElement, parent];
-      }
-      const touched: (Element | null | undefined)[] = [];
-      if ((existing as any).__sdCreate !== createSignature(params)) {
-        touched.push(params.content ? existing : existing.parentElement);
-      } else if ((existing as any).__sdUpdatedContent && params.content) {
-        touched.push(existing);
-      }
-      if (parent && existing.parentElement !== parent) {
-        touched.push(existing.parentElement, parent);
-      } else if (parent) {
-        const moves = params.before
-          ? existing.nextElementSibling !== this.getElement(params.before)
-          : existing.previousElementSibling !== (cursor.get(parent) ?? null);
-        if (moves) {
-          touched.push(parent);
-        }
-      }
-      return touched;
+      return this.createTouches(params, cursor, isLeaf);
     }
     if (UpdateElementMessage.type.isRequest(msg)) {
       const element = this.getElement(params.element);
+      const reshapes =
+        params.content != undefined ||
+        (params.attributes != null && "class" in params.attributes);
       return [
-        params.content != undefined ? element : undefined,
-        params.style != undefined || params.attributes != undefined
-          ? element?.parentElement
-          : undefined,
+        [params.content != undefined ? element : undefined, reshapes],
+        [
+          params.style != undefined || params.attributes != undefined
+            ? element?.parentElement
+            : undefined,
+          reshapes,
+          element,
+        ],
       ];
     }
     if (
       DestroyElementMessage.type.isRequest(msg) ||
       MoveElementMessage.type.isRequest(msg)
     ) {
-      return [this.getElement(params.element)?.parentElement];
+      return [[this.getElement(params.element)?.parentElement, true]];
     }
     return [];
   }
 
-  protected touch(nodes: (Element | null | undefined)[]) {
+  protected touch(touches: Touch[]) {
     const overlay = this.app.overlay;
-    for (const node of nodes) {
-      for (let n = node; n && n !== overlay; n = n.parentElement) {
+    for (const touch of touches) {
+      for (let n = touch[0]; n && n !== overlay; n = n.parentElement) {
         (n as any).__sdRev = ((n as any).__sdRev ?? 0) + 1;
+      }
+      for (const owner of touchedLeafOwners(touch, overlay, isTextLeaf)) {
+        (owner as any).__sdLeafRev = ((owner as any).__sdLeafRev ?? 0) + 1;
       }
     }
   }
 
   override async onReceiveRequest(msg: RequestMessage) {
+    if (MotionEndedMessage.type.isRequest(msg)) {
+      await this.motionEnded();
+      return MotionEndedMessage.type.result(null);
+    }
+    if (msg.method.startsWith("ui/") && !retiredOnly(msg) && this.holdsDirect()) {
+      return new Promise<Answer>((resolve, reject) => {
+        this._waitingBeats.push({ messages: [], direct: { msg, settle: { resolve, reject } } });
+      });
+    }
+    if (HALTS_DRAWING_AHEAD.has(msg.method)) {
+      this._drawAhead.halt();
+    } else if (INTERRUPTS_DRAWING_AHEAD.has(msg.method)) {
+      this._drawAhead.interrupt();
+    }
     const decision = this._decision;
     this.endPreviewCutscene(msg);
     if (msg.method.startsWith("ui/") && !retiredOnly(msg)) {
-      this.flushPendingBeat();
+      if (!this._runningDirect) {
+        this.flushPendingBeat(true);
+      }
       this.morphs?.requestRelayout();
     }
     this.touch(this.touchesOf(msg));
     if (SetThemeMessage.type.isRequest(msg)) {
       const params = msg.params;
       this._breakpoints = params.breakpoints;
-      const rootTextSize = params.root_text_size;
-      if (rootTextSize) {
-        const doc = this.app.overlay?.ownerDocument;
-        if (doc?.documentElement) {
-          doc.documentElement.style.fontSize = rootTextSize;
-        }
-      }
+      this._theme = new Set(params.variables);
+      this._themeKey = getThemeKey(params.variables);
+      this.applyDocumentTheme(params.color_scheme ?? "system", params.root_text_size);
       return SetThemeMessage.type.result("");
     }
     if (CreateElementMessage.type.isRequest(msg)) {
@@ -1000,6 +3640,7 @@ export default class UIManager extends Manager {
       const reused = el != null;
       if (!el) {
         el = document.createElement(params.type);
+        this._fresh?.made.add(el);
       }
       if (id) {
         (el as any).__sdId = id;
@@ -1010,25 +3651,41 @@ export default class UIManager extends Manager {
         this._elements.set(id, el);
         this._staleIds.delete(id);
       }
-      const sig = createSignature(params);
+      if (
+        reused &&
+        el.hasAttribute(PRESENCE_ATTRIBUTE) &&
+        !(params.attributes && PRESENCE_ATTRIBUTE in params.attributes)
+      ) {
+        this._presence.settle(el);
+        el.removeAttribute(PRESENCE_ATTRIBUTE);
+      }
+      if (reused) {
+        for (const name of updatedOnly(el, params.attributes)) {
+          applyAttribute(el, name, null);
+        }
+      }
+      delete (el as any).__sdUpdatedAttrs;
+      const sig = createSignature(this._themeKey, params);
       const changed = !reused || (el as any).__sdCreate !== sig;
       if (changed) {
         el.className = params.name || "";
         if (params.content) {
           this.morphs?.releaseWithin(el);
-          el.textContent = getElementContent(params.content, {
-            breakpoints: params.breakpoints,
-            scope: "spark-web-player #game",
-          });
+          endTravelsWithin(el);
+          this.writeContent(el, params.content, params.breakpoints);
         }
         if (params.style) {
           el.style.cssText = Object.entries(params.style)
             .flatMap(([k, v]) => {
               const arr = [];
               if (v != null) {
-                const cssEntries = getCssEquivalent(k, getCssTokenValue(v));
+                const cssEntries = getCssEquivalent(
+                  k,
+                  getCssTokenValue(v),
+                  this._theme,
+                );
                 for (const [k, v] of cssEntries) {
-                  arr.push(`${k}:${v}`);
+                  arr.push(`${escapeCssIdentifier(k)}:${v}`);
                 }
               }
               return arr;
@@ -1052,13 +3709,14 @@ export default class UIManager extends Manager {
           }
           (el as any).__sdAttrs = written;
         }
+        if (el.getAttribute("data-follow") === "end") {
+          this.followEnd(el);
+        }
         (el as any).__sdCreate = sig;
       } else if ((el as any).__sdUpdatedContent && params.content) {
         this.morphs?.releaseWithin(el);
-        el.textContent = getElementContent(params.content, {
-          breakpoints: params.breakpoints,
-          scope: "spark-web-player #game",
-        });
+        endTravelsWithin(el);
+        this.writeContent(el, params.content, params.breakpoints);
       }
       if (params.content) {
         delete (el as any).__sdUpdatedContent;
@@ -1080,6 +3738,9 @@ export default class UIManager extends Manager {
           }
         }
         this._placeCursor.set(parent, el);
+        if (el.classList.contains("image") && parent.hasAttribute(STYLE_IMAGE_ATTRIBUTE)) {
+          this.holdImage(parent);
+        }
       }
       return CreateElementMessage.type.result(params.element);
     }
@@ -1104,17 +3765,47 @@ export default class UIManager extends Manager {
       this._staleIds.delete(params.element);
       const element = this.getElement(params.element);
       if (element) {
+        const deferred = this.deferredPresence(element, params.attributes);
+        const settled =
+          params.attributes && PRESENCE_ATTRIBUTE in params.attributes && !deferred
+            ? this._presence.change(
+                element,
+                params.attributes[PRESENCE_ATTRIBUTE] ?? null,
+              )
+            : undefined;
         if (params.content != undefined) {
           this.morphs?.releaseWithin(element);
+          endTravelsWithin(element);
           (element as any).__sdUpdatedContent = true;
-          element.textContent = getElementContent(params.content, {
-            breakpoints: params.breakpoints,
-            scope: "spark-web-player #game",
-          });
+          this.writeContent(element, params.content, params.breakpoints);
         }
         if (params.attributes != undefined) {
           if (params.attributes) {
-            applyAttributes(element, params.attributes);
+            const updated: Set<string> = ((element as any).__sdUpdatedAttrs ??= new Set());
+            for (const name of Object.keys(params.attributes)) {
+              updated.add(name);
+            }
+            applyAttributes(
+              element,
+              deferred
+                ? Object.fromEntries(Object.entries(params.attributes).filter(([name]) => name !== PRESENCE_ATTRIBUTE))
+                : params.attributes,
+            );
+            if (Object.hasOwn(params.attributes, STREAM_ORIGIN_ATTRIBUTE) && params.attributes[STREAM_ORIGIN_ATTRIBUTE] == null) {
+              this._originBoxes.delete(element);
+            }
+            if (element.getAttribute("data-follow") === "end") {
+              this.followEnd(element);
+            }
+            if (STYLE_IMAGE_ATTRIBUTE in params.attributes) {
+              this._styleImageSampled.delete(element);
+              if (
+                params.attributes[STYLE_IMAGE_ATTRIBUTE] != null &&
+                Array.from(element.children).some((child) => child.classList.contains("image"))
+              ) {
+                this.holdImage(element);
+              }
+            }
           } else {
             Array.from(element.attributes).forEach((attr) =>
               element.removeAttribute(attr.name),
@@ -1131,7 +3822,11 @@ export default class UIManager extends Manager {
                   }
                 }
               } else {
-                const cssEntries = getCssEquivalent(k, getCssTokenValue(v));
+                const cssEntries = getCssEquivalent(
+                  k,
+                  getCssTokenValue(v),
+                  this._theme,
+                );
                 for (const [cssProp, cssValue] of cssEntries) {
                   if (element) {
                     element.style.setProperty(cssProp, cssValue);
@@ -1143,6 +3838,7 @@ export default class UIManager extends Manager {
             element.style.cssText = "";
           }
         }
+        settled?.();
       }
       return UpdateElementMessage.type.result(params.element);
     }
@@ -1156,6 +3852,7 @@ export default class UIManager extends Manager {
         params.shown,
         params.elements,
         decision,
+        params.held,
       );
       return WriteTextMessage.type.result(params.target);
     }
@@ -1167,26 +3864,94 @@ export default class UIManager extends Manager {
         this.getDisplayTime(params.time),
         params.elements,
         decision,
+        params.reportsExit,
+        params.bends,
       );
       return WriteImageMessage.type.result(params.target);
     }
     if (AnimateElementsMessage.type.isRequest(msg)) {
       const params = msg.params;
-      const player = new AnimationPlayer();
+      const player = new AnimationPlayer(this._theme, this._hold);
       const validEffects: number[] = [];
+      const played: ReturnType<AnimationPlayer["add"]> = [];
       for (let i = 0; i < params.effects.length; i += 1) {
         const effect = params.effects[i];
         if (effect) {
           const element = this.getElement(effect.element);
           const animations = effect.animations;
           if (element) {
-            player.add({ element, animations });
+            const added = player.add({ element, animations });
+            this._presence.follow(element, added);
+            played.push(...added);
             validEffects.push(i);
           }
         }
       }
       await player.play();
+      for (const animation of played) {
+        this.dropSettledAnimation(animation);
+      }
       return AnimateElementsMessage.type.result(validEffects);
+    }
+    if (LayoutMotionMessage.type.isRequest(msg)) {
+      if (msg.params.settle) {
+        this._layoutMotion.settle();
+        return LayoutMotionMessage.type.result([]);
+      }
+      await Promise.resolve();
+      const overlay = this.app.overlay;
+      const moving = overlay ? this._layoutMotion.moving(overlay) : [];
+      if (overlay && moving.length > 0) {
+        await this._layoutMotion.finished(overlay);
+      }
+      return LayoutMotionMessage.type.result(
+        moving.flatMap((el) => {
+          const id = (el as any).__sdId;
+          return typeof id === "string" ? [id] : [];
+        }),
+      );
+    }
+    if (StyleImagesMessage.type.isRequest(msg)) {
+      return StyleImagesMessage.type.result(await this.answerStyleImages(msg.params.elements));
+    }
+    if (PresenceElementsMessage.type.isRequest(msg)) {
+      const played: string[] = [];
+      const motions: Promise<void>[] = [];
+      for (const effect of msg.params.effects) {
+        const element = effect.element ? this.getElement(effect.element) : undefined;
+        if (element?.isConnected) {
+          played.push(effect.element);
+          this._hidden.delete(element);
+          this._hiding.delete(element);
+          const presence = this._presence.play(
+            element,
+            effect.presence,
+            effect.presence === "show" ? () => this.reportArrivingStyleImages(element) : undefined,
+          );
+          this._presenceTurn.set(element, presence);
+          if (effect.presence === "hide") {
+            this._hiding.add(element);
+            void presence.then(() => {
+              if (this._presenceTurn.get(element) === presence) {
+                this._hiding.delete(element);
+                this._hidden.add(element);
+              }
+            });
+          }
+          motions.push(
+            effect.presence === "hide"
+              ? presence.then(() => this._layoutMotion.finished(element))
+              : presence,
+          );
+        }
+      }
+      this._presenting += 1;
+      try {
+        await Promise.all(motions);
+      } finally {
+        this._presenting -= 1;
+      }
+      return PresenceElementsMessage.type.result(played);
     }
     if (PlayCutsceneMessage.type.isRequest(msg)) {
       await this.playCutscene(msg.params, (msg as StreamMessage).epoch);
@@ -1195,10 +3960,62 @@ export default class UIManager extends Manager {
     return undefined;
   }
 
+  protected playedAnimations(): globalThis.Animation[] {
+    return this.overlayAnimations(scriptDriven);
+  }
+
+  protected overlayAnimations(keep: (animation: globalThis.Animation) => boolean): globalThis.Animation[] {
+    const overlay = this.app.overlay;
+    const doc = overlay?.ownerDocument as (Document & { getAnimations?: () => globalThis.Animation[] }) | undefined;
+    if (!overlay || typeof doc?.getAnimations !== "function") {
+      return [];
+    }
+    return doc.getAnimations().filter((animation) => {
+      const target = (animation.effect as KeyframeEffect | null)?.target;
+      return keep(animation) && target != null && overlay.contains(target);
+    });
+  }
+
+  protected motionEnded(): Promise<void> {
+    const motion = this._motion;
+    const view = this.app.overlay?.ownerDocument.defaultView ?? globalThis;
+    return untilMotionEnds(
+      () => this._motion !== motion,
+      () => this._heldAt != null || this.busy() || this._presenting > 0,
+      () => this.playedAnimations().filter((animation) => !motion.before.has(animation)),
+      () => new Promise((resolve) => view.requestAnimationFrame(resolve)),
+    );
+  }
+
   override onReceiveNotification(msg: NotificationMessage) {
+    if (MotionBeginMessage.type.isNotification(msg)) {
+      this._motion = { before: new WeakSet(this.playedAnimations()) };
+      return;
+    }
+    if (HALTS_DRAWING_AHEAD.has(msg.method)) {
+      this._drawAhead.halt();
+    } else if (INTERRUPTS_DRAWING_AHEAD.has(msg.method)) {
+      this._drawAhead.interrupt();
+    }
+    if (DrawAheadMessage.type.isNotification(msg)) {
+      this._drawAhead.receive(msg.params.pictures);
+      return;
+    }
     this.endPreviewCutscene(msg);
+    if (ConfigureAssetsMessage.type.isNotification(msg)) {
+      const { beatTimeout, restoreTimeout } = msg.params;
+      this._drawTimeouts = {
+        beat: Number.isFinite(beatTimeout) && beatTimeout >= 0 ? beatTimeout : this._drawTimeouts.beat,
+        restore: Number.isFinite(restoreTimeout) && restoreTimeout >= 0 ? restoreTimeout : this._drawTimeouts.restore,
+      };
+      return;
+    }
     if (MorphArtifactMessage.type.isNotification(msg)) {
       this.morphs?.deliver(msg.params);
+      return;
+    }
+    if (SpeechMessage.type.isNotification(msg)) {
+      this.speak(msg.params);
       return;
     }
     if (BeatMessage.type.isNotification(msg)) {
@@ -1210,11 +4027,23 @@ export default class UIManager extends Manager {
       this.endCutscene();
       return;
     }
+    if (EndLeaveMessage.type.isNotification(msg)) {
+      this.endLeave();
+      return;
+    }
+    if (msg.method.startsWith("ui/") && !retiredOnly(msg) && this.holdsDirect()) {
+      this._waitingBeats.push({ messages: [], direct: { msg } });
+      return;
+    }
     if (msg.method.startsWith("ui/")) {
       this.morphs?.requestRelayout();
     }
-    if (msg.method.startsWith("ui/") && !retiredOnly(msg)) {
-      this.flushPendingBeat();
+    if (msg.method.startsWith("ui/") && !retiredOnly(msg) && !this._runningDirect) {
+      this.flushPendingBeat(true);
+    }
+    if (ShowingMessage.type.isNotification(msg)) {
+      this.applyShowing(msg.params);
+      return;
     }
     if (BeginReconcileMessage.type.isNotification(msg)) {
       this.beginReconcilePass(msg.params?.content === true);
@@ -1308,7 +4137,7 @@ export default class UIManager extends Manager {
     style: Record<string, string | number | null>,
   ) {
     for (const [k, v] of Object.entries(style)) {
-      const cssEntries = getCssEquivalent(k, getCssTokenValue(v));
+      const cssEntries = getCssEquivalent(k, getCssTokenValue(v), this._theme);
       if (v == null) {
         for (const [cssProp] of cssEntries) {
           el.style.removeProperty(cssProp);
@@ -1359,10 +4188,10 @@ export default class UIManager extends Manager {
       const text = e.text;
       const isNewline = text === "\n";
       const isSpace = text === " " || text === "\t" || text === "\n";
-      const textAlign = e.style?.text_align;
+      const textAlign = e.style?.["text-align"];
       const alignStyle = textAlign
         ? {
-            text_align: textAlign,
+            "text-align": textAlign,
           }
         : undefined;
       if (textAlign !== prevTextAlign) {
@@ -1434,6 +4263,98 @@ export default class UIManager extends Manager {
     }
   }
 
+  protected _speech?: Speech;
+
+  protected endSpeech() {
+    this._speech?.clips?.stopHearing?.();
+    this._speech = undefined;
+  }
+
+  protected speak({ character, spans, beeps, voiced, revealed, time }: SpeechParams) {
+    const morphs = this.morphs;
+    if (!morphs) {
+      return;
+    }
+    if (revealed && this._speech?.clips) {
+      return;
+    }
+    this.endSpeech();
+    const speech: Speech = {};
+    this._speech = speech;
+    const clips = voiced && character ? (this.app.audio?.liveClips("voice") ?? []) : [];
+    if (character && clips.length > 0) {
+      this.speakClips(morphs, character, clips, speech);
+      return;
+    }
+    const shown = this.getDisplayTime(time);
+    const doc = this.app.overlay?.ownerDocument;
+    const now = Number(
+      doc?.timeline?.currentTime ?? doc?.defaultView?.performance.now(),
+    );
+    const lead =
+      shown != null && Number.isFinite(now) ? (shown - now) / 1000 : 0;
+    morphs.speak(
+      character,
+      spans.map(([start, end]): [number, number] => [start + lead, end + lead]),
+      (beeps ?? []).map((beep) => beep + lead),
+    );
+  }
+
+  protected speakClips(
+    morphs: MorphPlayback,
+    character: string,
+    clips: LiveClip[],
+    speech: Speech,
+  ) {
+    const latency = this.app.audioClock.reading.outputLatency;
+    const audioNow = () => this.app.audioContext?.currentTime ?? 0;
+    const heard: { clip: LiveClip; start: number; end: number }[] = [];
+    const seen = new Set<Promise<unknown>>();
+    const update = () => {
+      if (this._speech !== speech || this._disposed) {
+        return;
+      }
+      const now = morphs.now;
+      morphs.speak(
+        character,
+        heard.map(({ start, end }): [number, number] => [
+          start - now,
+          Number.isFinite(end) ? end - now : UNENDED_SPEECH,
+        ]),
+      );
+    };
+    const hear = (clip: LiveClip) => {
+      if (seen.has(clip.ended)) {
+        return;
+      }
+      seen.add(clip.ended);
+      const span = { clip, start: morphs.now + (clip.startedAt - audioNow()) + latency, end: Infinity };
+      heard.push(span);
+      void clip.ended.then(() => {
+        span.end = morphs.now + latency;
+        update();
+      });
+    };
+    clips.forEach(hear);
+    speech.clips = {
+      retime: () => {
+        const now = morphs.now;
+        const pending = heard.filter((span) => span.start > now);
+        for (const span of pending) {
+          span.start = now + Math.max(0, span.clip.startedAt - audioNow()) + latency;
+        }
+        if (pending.length > 0) {
+          update();
+        }
+      },
+      stopHearing: this.app.audio?.onClipStart("voice", (clip) => {
+        hear(clip);
+        update();
+      }),
+    };
+    update();
+  }
+
   protected getDisplayTime(time: number | undefined): number | undefined {
     if (time == null) {
       return undefined;
@@ -1452,8 +4373,9 @@ export default class UIManager extends Manager {
     shown = 0,
     elements?: string[],
     decision?: WriteDecision,
+    held = false,
   ) {
-    const targetEls = this.writeTargets(target, elements);
+    let targetEls = this.writeTargets(target, elements);
     const stale = this._passBegun
       ? targetEls.filter((el) => this._staleTextTargets.has(el))
       : [];
@@ -1465,34 +4387,77 @@ export default class UIManager extends Manager {
       const txt = (el as any).__sdTxt;
       return txt === undefined || txt === "[]";
     };
+    const leavesOf = (el: HTMLElement) => [
+      ...this.getContentElements(el, "text"),
+      ...this.getContentElements(el, "stroke"),
+    ];
+    const kept = (el: HTMLElement) =>
+      leavesOf(el).every((leaf) => (el as any).__sdLeaves?.includes(leaf));
     const holds = (el: HTMLElement) => {
       const a = el as any;
       return (
         a.__sdTxt === sig &&
+        kept(el) &&
         (!stale.includes(el) ||
-          (JSON.stringify(a.__sdAll) === sig && a.__sdAllRev === (a.__sdRev ?? 0)))
+          (JSON.stringify(a.__sdAll) === sig &&
+            (leavesOf(el).length === 0 || a.__sdAllRev === (a.__sdLeafRev ?? 0))))
       );
     };
-    if (
+    const holding =
       decision === "same" ||
-      (decision == null && targetEls.length > 0 && targetEls.every(holds))
-    ) {
+      (decision == null && targetEls.length > 0 && targetEls.every(holds));
+    const replays =
+      holding &&
+      !instant &&
+      this.app.previewing === true &&
+      instructions.slice(shown).some((e) => (e.after ?? 0) > 0) &&
+      targetEls.every((el) => (el as any).__sdTxtAtOnce === true);
+    if (holding && !replays) {
       if (instant) {
         for (const el of targetEls) {
           this.revealAtOnce(el);
+          (el as any).__sdTxtAtOnce = true;
         }
+      } else if (!held) {
+        this.startHeldReveal(targetEls, startTime);
       }
       return;
+    }
+    const resumed =
+      decision === "rebuild" || held || instructions.length === 0
+        ? []
+        : targetEls.filter((el) => (el as any).__sdHeldReveal && holds(el));
+    if (resumed.length > 0) {
+      if (instant) {
+        for (const el of resumed) {
+          delete (el as any).__sdHeldReveal;
+          this.revealAtOnce(el);
+          (el as any).__sdTxtAtOnce = true;
+        }
+      } else {
+        this.startHeldReveal(resumed, startTime);
+      }
+      targetEls = targetEls.filter((el) => !resumed.includes(el));
+      if (targetEls.length === 0) {
+        return;
+      }
     }
     for (const el of targetEls) {
       if (
         instructions.length > 0 &&
-        (decision === "rebuild" || stale.includes(el) || holdsNoWrite(el))
+        (decision === "rebuild" ||
+          replays ||
+          stale.includes(el) ||
+          holdsNoWrite(el) ||
+          !kept(el))
       ) {
         this.clearWrittenText(el, true);
       }
       (el as any).__sdTxt = sig;
-      (el as any).__sdTxtRev = (el as any).__sdRev ?? 0;
+      (el as any).__sdLeaves = leavesOf(el);
+
+      (el as any).__sdTxtRev = (el as any).__sdLeafRev ?? 0;
+      (el as any).__sdTxtAtOnce = instant;
     }
     const enter: {
       element: HTMLElement;
@@ -1517,7 +4482,7 @@ export default class UIManager extends Manager {
         (targetEl as any).__sdWait?.cancel();
         delete (targetEl as any).__sdWait;
       }
-      if (!instant && !atOnce && instructions.length > 0 && empty) {
+      if (!instant && !atOnce && !held && instructions.length > 0 && empty) {
         waiting.push(targetEl);
       }
       if (instructions.length > 0) {
@@ -1529,7 +4494,7 @@ export default class UIManager extends Manager {
         }
         const held: unknown[] | undefined = (targetEl as any).__sdAll;
         if (empty) {
-          (targetEl as any).__sdAllRev = (targetEl as any).__sdRev ?? 0;
+          (targetEl as any).__sdAllRev = (targetEl as any).__sdLeafRev ?? 0;
         }
         (targetEl as any).__sdAll = empty
           ? [...instructions]
@@ -1541,19 +4506,26 @@ export default class UIManager extends Manager {
           this.removeWritten(contentEl);
         }
         (targetEl as any).__sdAll = [];
-        (targetEl as any).__sdAllRev = (targetEl as any).__sdRev ?? 0;
+        (targetEl as any).__sdAllRev = (targetEl as any).__sdLeafRev ?? 0;
       }
     }
-    const shownNow = new AnimationPlayer();
+    if (!this.revealsText()) {
+      enter.length = 0;
+      enterNow.length = 0;
+      waiting.length = 0;
+    }
+    const settle = (reveal: ReturnType<AnimationPlayer["add"]>[number]) =>
+      this.settleReveal(reveal);
+    const shownNow = new AnimationPlayer(this._theme, this._hold);
     for (const { element, animation } of enterNow) {
       (element as any).__sdReveal = shownNow.add({
         element,
         animations: [animation],
       })[0];
     }
-    const showing = enterNow.length > 0 ? shownNow.play() : undefined;
+    const showing = enterNow.length > 0 ? shownNow.play(undefined, settle) : undefined;
     if (enter.length > 0 || waiting.length > 0) {
-      const player = new AnimationPlayer();
+      const player = new AnimationPlayer(this._theme, this._hold);
       for (const { element, animation } of enter) {
         (element as any).__sdReveal = player.add({
           element,
@@ -1566,14 +4538,114 @@ export default class UIManager extends Manager {
           animations: [getHiddenUntilAnimation(wait)],
         })[0];
       }
-      await player.play(startTime);
+      for (const el of targetEls) {
+        if (held) {
+          (el as any).__sdHeldReveal = player;
+        } else {
+          delete (el as any).__sdHeldReveal;
+        }
+      }
+      await player.play(
+        held ? this.documentNow() + HELD_REVEAL_MS : startTime,
+        settle,
+      );
     }
     await showing;
+  }
+
+  protected revealsText(): boolean {
+    return true;
+  }
+
+  protected startHeldReveal(targetEls: HTMLElement[], startTime?: number) {
+    for (const el of targetEls) {
+      const reveal: AnimationPlayer | undefined = (el as any).__sdHeldReveal;
+      if (reveal) {
+        delete (el as any).__sdHeldReveal;
+        reveal.retime(startTime ?? this.documentNow());
+      }
+    }
+  }
+
+  protected settleReveal(reveal: ReturnType<AnimationPlayer["add"]>[number]) {
+    const effect = reveal.effect;
+    const element = effect instanceof KeyframeEffect ? effect.target : null;
+    if (
+      !(effect instanceof KeyframeEffect) ||
+      !(element instanceof HTMLElement) ||
+      (element as any).__sdReveal !== reveal
+    ) {
+      return;
+    }
+    const time = reveal.currentTime;
+    const end = effect.getComputedTiming().endTime;
+    const ended =
+      reveal.playState === "finished" ||
+      (reveal.playState === "paused" &&
+        time != null &&
+        end != null &&
+        Number(time) >= Number(end));
+    if (!ended) {
+      return;
+    }
+    const keyframes = effect.getKeyframes();
+    const last = keyframes[keyframes.length - 1] ?? {};
+    for (const [prop, value] of Object.entries(last)) {
+      if (
+        value == null ||
+        ["offset", "computedOffset", "easing", "composite"].includes(prop)
+      ) {
+        continue;
+      }
+      if (prop.startsWith("--")) {
+        element.style.setProperty(prop, String(value));
+      } else {
+        (element.style as unknown as Record<string, string>)[prop] = String(value);
+      }
+    }
+    reveal.cancel();
+    delete (element as any).__sdReveal;
+  }
+
+  protected dropSettledAnimation(
+    animation: ReturnType<AnimationPlayer["add"]>[number],
+  ) {
+    const effect = animation.effect;
+    if (animation.playState !== "finished" || !(effect instanceof KeyframeEffect)) {
+      return;
+    }
+    const target = effect.target;
+    if (!target) {
+      return;
+    }
+    const props = new Set<string>();
+    for (const keyframe of effect.getKeyframes()) {
+      for (const prop of Object.keys(keyframe)) {
+        if (!["offset", "computedOffset", "easing", "composite"].includes(prop)) {
+          props.add(prop);
+        }
+      }
+    }
+    const read = () => {
+      const style = getComputedStyle(target);
+      return Array.from(props, (prop) =>
+        prop.startsWith("--")
+          ? style.getPropertyValue(prop)
+          : String((style as unknown as Record<string, unknown>)[prop] ?? ""),
+      );
+    };
+    const settled = read();
+    animation.cancel();
+    const without = read();
+    if (settled.some((value, i) => value !== without[i])) {
+      animation.finish();
+    }
   }
 
   protected revealAtOnce(targetEl: HTMLElement) {
     (targetEl as any).__sdWait?.cancel();
     delete (targetEl as any).__sdWait;
+    delete (targetEl as any).__sdHeldReveal;
     for (const contentEl of [
       ...this.getContentElements(targetEl, "text"),
       ...this.getContentElements(targetEl, "stroke"),
@@ -1586,21 +4658,132 @@ export default class UIManager extends Manager {
     }
   }
 
+  protected _clearing = new Set<HTMLElement>();
+
+  protected _beatApplied = false;
+
+  protected _beatReceived = false;
+
+  protected holdClear(contentEl: HTMLElement): boolean {
+    if (this._beatApplied) {
+      return false;
+    }
+    const children = Array.from(contentEl.children) as HTMLElement[];
+    const shown = children.filter((el) => shownOf(el) && shownOf(el)!.write.owner !== this);
+    if (shown.length === 0) {
+      return false;
+    }
+    for (const el of children) {
+      if (shown.includes(el)) {
+        this._clearing.add(el);
+      } else {
+        this.releaseMovies(el);
+        this.morphs?.releaseWithin(el);
+        endTravelsWithin(el);
+        el.remove();
+      }
+    }
+    if (
+      this._clearingTimer === undefined &&
+      !this._beatReceived &&
+      this._drawTimeouts.beat > 0 &&
+      this._drawTimeouts.restore > 0
+    ) {
+      this._clearingTimer = setTimeout(
+        () => this.settleClears(),
+        Math.max(this._drawTimeouts.beat, this._drawTimeouts.restore) * 1000,
+      );
+    }
+    return true;
+  }
+
+  protected _clearingTimer?: ReturnType<typeof setTimeout>;
+
+  protected settleClears() {
+    clearTimeout(this._clearingTimer);
+    this._clearingTimer = undefined;
+    for (const el of this._clearing) {
+      if (el.isConnected) {
+        this.releaseMovies(el);
+        this.morphs?.releaseWithin(el);
+        endTravelsWithin(el);
+        el.remove();
+      }
+    }
+    this._clearing.clear();
+  }
+
+  protected pictureTargets(targetEl: HTMLElement): { els: HTMLElement[]; property: string }[] {
+    return [
+      { els: this.getContentElements(targetEl, "image"), property: "background_image" },
+      { els: this.getContentElements(targetEl, "mask"), property: "mask_image" },
+    ];
+  }
+
+  protected keptPictures(
+    instruction: WriteImageInstruction,
+    contentTargets: { els: HTMLElement[]; property: string }[],
+  ): Map<HTMLElement, HTMLElement> | undefined {
+    const content = instruction.content;
+    if (
+      instruction.control !== "show" ||
+      !content ||
+      content.video ||
+      !(content.enterAnimations ?? []).every(instantAnimation) ||
+      !(content.previousHideAnimations ?? []).every(instantAnimation)
+    ) {
+      return undefined;
+    }
+    const kept = new Map<HTMLElement, HTMLElement>();
+    let write: ShownPicture["write"] | undefined;
+    for (const { els, property } of contentTargets) {
+      const key = shownPicture(property, content);
+      for (const contentEl of els) {
+        const shown = (Array.from(contentEl.children) as HTMLElement[])
+          .filter((el) => shownOf(el))
+          .at(-1);
+        const marker = shown ? shownOf(shown) : undefined;
+        if (
+          !shown ||
+          !marker ||
+          marker.key !== key ||
+          (write && marker.write !== write) ||
+          this.animating(shown)
+        ) {
+          return undefined;
+        }
+        write = marker.write;
+        kept.set(contentEl, shown);
+      }
+    }
+    return write && kept.size === write.count ? kept : undefined;
+  }
+
   protected async writeImage(
     target: string,
     instructions: WriteImageInstruction[],
     startTime?: number,
     elements?: string[],
     decision?: WriteDecision,
+    reportsExit?: boolean,
+    bends?: boolean,
   ) {
     const targetEls = this.writeTargets(target, elements);
     for (const el of targetEls) {
       this._staleImageTargets.delete(el);
     }
-    const sig = JSON.stringify(instructions);
+    const sig = imageSignature(instructions);
+    const holding =
+      this._clearing.size > 0 &&
+      targetEls.some((el) =>
+        this.pictureTargets(el).some(({ els }) =>
+          els.some((contentEl) => Array.from(contentEl.children).some((child) => this._clearing.has(child as HTMLElement))),
+        ),
+      );
     if (
       decision === "same" ||
       (decision == null &&
+        !holding &&
         targetEls.length > 0 &&
         targetEls.every(
           (el) =>
@@ -1624,19 +4807,33 @@ export default class UIManager extends Manager {
           }
         }
       }
+      for (const el of targetEls) {
+        for (const { els } of this.pictureTargets(el)) {
+          for (const contentEl of els) {
+            for (const child of Array.from(contentEl.children)) {
+              const shown = shownOf(child);
+              if (shown) {
+                shown.write.owner = this;
+              }
+            }
+          }
+        }
+      }
       return;
     }
     for (const el of targetEls) {
       (el as any).__sdImg = sig;
       (el as any).__sdImgRev = (el as any).__sdRev ?? 0;
     }
-    const targetEffects: { element: HTMLElement; animations: Animation[] }[] =
-      [];
-    const enterEffects: { element: HTMLElement; animations: Animation[] }[] = [];
-    const exitEffects: { element: HTMLElement; animations: Animation[] }[] = [];
+    const targetPlayers: AnimationPlayer[] = [];
+    const enterEffects: ImageEffect[] = [];
+    const exitEffects: ImageEffect[] = [];
     const toDestroy: HTMLElement[] = [];
-    const newMovies: HTMLVideoElement[] = [];
-    const hiddenMovies: HTMLVideoElement[] = [];
+    const outgoing: HTMLElement[] = [];
+    const hiding: { pictureEl: HTMLElement; exits: ReturnType<AnimationPlayer["add"]> }[] = [];
+    const starting: { pictureEl: HTMLElement; animation: globalThis.Animation; start: () => void }[] = [];
+    const newMovies: { video: HTMLVideoElement; after: AnimationPlayer }[] = [];
+    const hiddenMovies = new Map<HTMLVideoElement, ReturnType<AnimationPlayer["add"]>>();
 
     const applyStyle = this.applyStyle.bind(this);
 
@@ -1645,8 +4842,12 @@ export default class UIManager extends Manager {
       const maskEls = this.getContentElements(targetEl, "mask");
       if (instructions.length === 0) {
         for (const contentEl of [...imageEls, ...maskEls]) {
+          if (decision == null && !reportsExit && this.holdClear(contentEl)) {
+            continue;
+          }
           this.releaseMovies(contentEl);
           this.morphs?.releaseWithin(contentEl);
+          endTravelsWithin(contentEl);
           contentEl.replaceChildren();
         }
         continue;
@@ -1656,39 +4857,139 @@ export default class UIManager extends Manager {
         { els: maskEls, property: "mask_image" },
       ];
       for (const instruction of instructions) {
-        this.addAnimationEffects(
-          targetEffects,
-          targetEl,
-          instruction.targetAnimations,
-        );
-        if (instruction.affected) {
-          for (const a of instruction.affected) {
-            for (const el of this.findTargetElements(a.target)) {
-              this.addAnimationEffects(enterEffects, el, a.animations);
+        const after = new AnimationPlayer(this._theme, this._hold);
+        targetPlayers.push(after);
+        const together =
+          instruction.control === "animate" ? new AnimationPlayer(this._theme, this._hold, after) : undefined;
+        if (together) {
+          targetPlayers.push(together);
+        }
+        const targetAnimations: globalThis.Animation[] = [];
+        for (const animation of instruction.targetAnimations ?? []) {
+          const els = animation.arm == null ? [targetEl] : this.findTargetElements(animation.arm);
+          const player = animation.arm == null ? after : together;
+          if (!player) {
+            for (const el of els) {
+              this.addAnimationEffects(enterEffects, el, [animation], after);
             }
+            continue;
+          }
+          const effects: ImageEffect[] = [];
+          for (const el of els) {
+            this.addAnimationEffects(effects, el, [animation]);
+          }
+          const created = effects.flatMap((e) => player.add(e));
+          if (player === after) {
+            targetAnimations.push(...created);
           }
         }
         const content = instruction.content;
         if (!content) {
+          const pictureEls = [...imageEls, ...maskEls].flatMap((contentEl) =>
+            Array.from(contentEl.children) as HTMLElement[],
+          );
+          const travel = instruction.travel;
+          if (travel) {
+            const timing = { ...travel.timing, fill: "backwards" as const };
+            const mover = movesPicture(instruction)
+              ? new AnimationPlayer(this._theme, this._hold)
+              : undefined;
+            if (mover) {
+              targetPlayers.push(mover);
+            }
+            const delayed = Number(getEffectTiming(timing).delay ?? 0) > 0;
+            for (const pictureEl of pictureEls) {
+              if (mover && delayed) {
+                const animation = mover.addKeyframes(pictureEl, [], timing);
+                const start = scheduleTravel(
+                  pictureEl,
+                  travel.framing,
+                  { animation, drop: () => mover.remove(animation) },
+                  instructions,
+                );
+                starting.push({ pictureEl, animation, start });
+                continue;
+              }
+              travelPicture(pictureEl, travel.framing, (keyframes) => {
+                if (!mover) {
+                  return undefined;
+                }
+                const animation = mover.addKeyframes(pictureEl, keyframes, timing);
+                return { animation, drop: () => mover.remove(animation) };
+              }, instructions);
+            }
+          }
+          if (instruction.control === "show") {
+            for (const pictureEl of pictureEls) {
+              placePicture(pictureEl, instruction.framing);
+            }
+          }
+          if (travel || instruction.control === "show") {
+            this.morphs?.requestRelayout();
+          }
           if (instruction.control === "hide") {
+            for (const pictureEl of pictureEls) {
+              hiding.push({ pictureEl, exits: targetAnimations });
+            }
             for (const imageEl of imageEls) {
               for (const video of Array.from(imageEl.querySelectorAll("video"))) {
-                if (!hiddenMovies.includes(video)) {
-                  hiddenMovies.push(video);
-                }
+                hiddenMovies.set(video, [...(hiddenMovies.get(video) ?? []), ...targetAnimations]);
               }
             }
           }
           continue;
         }
+        const morphGroup = new MorphGroup();
+        const kept = this.keptPictures(instruction, contentTargets);
+        const write =
+          instruction.control === "show" && !content.video
+            ? { count: contentTargets.reduce((count, { els }) => count + els.length, 0), owner: this }
+            : undefined;
+        const previousHideAnimations = content.previousHideAnimations ?? [];
+        const retire = (prevSpanEls: HTMLElement[]) => {
+          for (const prevSpanEl of prevSpanEls) {
+            if (previousHideAnimations.length === 0) {
+              haltPicture(prevSpanEl);
+              continue;
+            }
+            if (!outgoing.includes(prevSpanEl)) {
+              outgoing.push(prevSpanEl);
+            }
+            this.addAnimationEffects(
+              exitEffects,
+              prevSpanEl,
+              previousHideAnimations,
+              after,
+            );
+            if (!toDestroy.includes(prevSpanEl)) {
+              toDestroy.push(prevSpanEl);
+            }
+          }
+        };
         for (const { els, property } of contentTargets) {
           for (const contentEl of els) {
-            const prevSpanEls = Array.from(contentEl.children) as HTMLElement[];
+            const keptSpanEl = kept?.get(contentEl);
+            const prevSpanEls = (Array.from(contentEl.children) as HTMLElement[]).filter(
+              (el) => el !== keptSpanEl,
+            );
+            for (const prevSpanEl of prevSpanEls) {
+              setShown(prevSpanEl, undefined);
+            }
+            if (keptSpanEl) {
+              this._clearing.delete(keptSpanEl);
+              (keptSpanEl as HTMLElement & { __sdMorph?: MorphLayer }).__sdMorph?.renew(content.morph?.epoch ?? 0);
+              placePicture(keptSpanEl, instruction.framing);
+              setShown(keptSpanEl, { key: shownPicture(property, content), write: write! });
+              retire(prevSpanEls);
+              continue;
+            }
             const video =
               content.video && property === "background_image"
                 ? content.video
                 : undefined;
-            const newSpanEl = video
+            const base = `${(targetEl as any).__sdId ?? target}:${property}:${els.indexOf(contentEl)}`;
+            const prepared = !video ? this.takePrepared(instruction, base, contentEl) : undefined;
+            const newSpanEl = prepared ?? (video
               ? createVideoElement(
                   contentEl,
                   property,
@@ -1708,9 +5009,11 @@ export default class UIManager extends Manager {
                   property,
                   content.background,
                   content.imageNames,
-                  content.src,
+                  content.sources ?? (content.src ? [content.src] : []),
                   applyStyle,
-                );
+                ));
+            placePicture(newSpanEl, instruction.framing);
+            setShown(newSpanEl, write && { key: shownPicture(property, content), write });
             const videoEl = newSpanEl.querySelector("video");
             if (videoEl && video) {
               (videoEl as any).__sdMixer = {
@@ -1719,95 +5022,279 @@ export default class UIManager extends Manager {
               };
             }
             if (videoEl && !video?.preview && instruction.control !== "hide") {
-              newMovies.push(videoEl);
+              newMovies.push({ video: videoEl, after });
             }
             (newSpanEl as any).__sdSrcs =
               content.video && !video
                 ? content.srcs.filter((src) => src !== content.video?.src)
                 : content.srcs;
-            if (content.morph && instruction.control !== "hide") {
+            const morph = instruction.control !== "hide" ? content.morph : undefined;
+            const pictures = !video ? (content.pictures ?? []) : [];
+            const composited = new Set(
+              (property === "background_image" ? pictures : []).flatMap((picture) => picture.files.map((file) => file.src)),
+            );
+            (this.app.assets?.cache ?? this.app.assetCache)?.keepWhole(content.srcs.filter((src) => !composited.has(src)));
+            const preparedLayer = prepared ? (prepared as HTMLElement & { __sdMorph?: MorphLayer }).__sdMorph : undefined;
+            if (preparedLayer) {
+              preparedLayer.release();
+            } else if (morph || pictures.length > 0) {
+              const ahead = this._drawAhead.reachOf(target, content.background);
               this.morphs?.mount(
                 newSpanEl,
-                content.morph,
+                morph ?? { plays: [], epoch: 0 },
                 content.background,
                 property === "mask_image" ? "mask" : "background",
-                `${(targetEl as any).__sdId ?? target}:${property}:${els.indexOf(contentEl)}`,
+                base,
+                morphGroup,
+                pictures,
+                false,
+                ahead ? { reach: ahead } : {},
               );
             }
             if (instruction.control === "show") {
-              if (content.previousHideAnimation) {
-                for (const prevSpanEl of prevSpanEls) {
-                  this.morphs?.freezeWithin(prevSpanEl);
-                  this.addAnimationEffects(exitEffects, prevSpanEl, [
-                    content.previousHideAnimation,
-                  ]);
-                  if (!toDestroy.includes(prevSpanEl)) {
-                    toDestroy.push(prevSpanEl);
-                  }
-                }
-              }
-              if (content.enterAnimation) {
-                this.addAnimationEffects(enterEffects, newSpanEl, [
-                  content.enterAnimation,
-                ]);
-              }
+              retire(prevSpanEls);
+              this.addAnimationEffects(enterEffects, newSpanEl, content.enterAnimations, after);
             } else if (instruction.control === "hide") {
-              if (content.exitAnimation) {
-                this.addAnimationEffects(exitEffects, newSpanEl, [
-                  content.exitAnimation,
-                ]);
-              }
+              this.addAnimationEffects(exitEffects, newSpanEl, content.exitAnimations, after);
               if (!toDestroy.includes(newSpanEl)) {
                 toDestroy.push(newSpanEl);
               }
             } else if (instruction.control === "animate") {
-              if (content.enterAnimation) {
-                this.addAnimationEffects(enterEffects, newSpanEl, [
-                  content.enterAnimation,
-                ]);
-              }
+              this.addAnimationEffects(enterEffects, newSpanEl, content.enterAnimations);
             }
           }
         }
       }
     }
 
-    if (targetEffects.length > 0) {
-      const player = new AnimationPlayer();
-      for (const e of targetEffects) {
-        player.add(e);
-      }
-      await player.play(startTime);
-      if (startTime != null) {
-        startTime += player.endTime;
-      }
+    if (targetPlayers.some((player) => player.endTimeUndelayed > 0)) {
+      startTime ??= Number(document.timeline.currentTime);
     }
-    for (const video of newMovies) {
-      this.startMovie(video);
-    }
-    const playEffects = (
-      effects: { element: HTMLElement; animations: Animation[] }[],
-    ) => {
-      if (effects.length === 0) {
-        return Promise.resolve();
+    const ended = new Set<globalThis.Animation>();
+    const endWaiters = new Set<() => void>();
+    const onExitEnd = (animation: globalThis.Animation) => {
+      ended.add(animation);
+      for (const check of [...endWaiters]) {
+        check();
       }
-      const player = new AnimationPlayer();
-      for (const e of effects) {
-        player.add(e);
-      }
-      return player.play(startTime);
     };
-    await Promise.all([playEffects(enterEffects), playEffects(exitEffects)]);
-    for (const el of toDestroy) {
+    const targetsPlayed = new Map(
+      targetPlayers.map((player) => [player, player.play(startTime, onExitEnd)]),
+    );
+    for (const { video, after } of newMovies) {
+      void targetsPlayed.get(after)?.then(() => this.startMovie(video));
+    }
+    const exiting = new Map<HTMLElement, ReturnType<AnimationPlayer["add"]>>();
+    const playEffects = (
+      effects: ImageEffect[],
+      created?: Map<HTMLElement, ReturnType<AnimationPlayer["add"]>>,
+      onEnd?: (animation: globalThis.Animation) => void,
+    ) => {
+      const sequenced = new Map<AnimationPlayer | undefined, AnimationPlayer>();
+      const players: { after?: AnimationPlayer; player: AnimationPlayer }[] = [];
+      for (const e of effects) {
+        let player = sequenced.get(e.after);
+        if (!player) {
+          player = new AnimationPlayer(this._theme, this._hold);
+          sequenced.set(e.after, player);
+          players.push({ after: e.after, player });
+        }
+        const animations = player.add(e);
+        created?.set(e.element, [...(created.get(e.element) ?? []), ...animations]);
+      }
+      return players.map(({ after, player }) =>
+        player.play(
+          startTime == null
+            ? undefined
+            : startTime + (after?.endTimeUndelayed ?? 0),
+          onEnd,
+        ),
+      );
+    };
+    const played = Promise.all([
+      ...targetsPlayed.values(),
+      ...playEffects(enterEffects),
+      ...playEffects(exitEffects, exiting, onExitEnd),
+    ]);
+    const exitsOf = (el: HTMLElement) =>
+      [...exiting].flatMap(([target, animations]) =>
+        target === el || el.contains(target) ? animations : [],
+      );
+    const exitsEnded = (exits: globalThis.Animation[]): Promise<void> => {
+      if (exits.length === 0) {
+        return played.then(() => undefined);
+      }
+      return Promise.race([
+        played.then(() => undefined),
+        new Promise<void>((resolve) => {
+          const check = () => {
+            if (exits.every((exit) => ended.has(exit))) {
+              endWaiters.delete(check);
+              resolve();
+            }
+          };
+          endWaiters.add(check);
+          check();
+        }),
+      ]);
+    };
+    const destroy = (el: HTMLElement) => {
       this.releaseMovies(el);
       this.morphs?.releaseWithin(el);
+      endTravelsWithin(el);
       el.remove();
+    };
+    for (const el of outgoing) {
+      this.freezeWhenExitStarts(el, exiting.get(el) ?? []);
     }
-    for (const video of hiddenMovies) {
-      const span = video.closest("span.instance");
-      this.releaseMovies(video);
-      (span ?? video).remove();
+    for (const { pictureEl, exits } of hiding) {
+      this.whenExitStarts(pictureEl, exits, () => haltPicture(pictureEl));
     }
+    for (const { pictureEl, animation, start } of starting) {
+      this.whenExitStarts(pictureEl, [animation], () => {
+        start();
+        this.morphs?.requestRelayout();
+      });
+    }
+    const removals = [
+      ...toDestroy.map((el) => exitsEnded(exitsOf(el)).then(() => destroy(el))),
+      ...[...hiddenMovies].map(([video, exits]) =>
+        exitsEnded(exits).then(() => {
+          const span = video.closest("span.instance");
+          this.releaseMovies(video);
+          endTravelsWithin(span ?? video);
+          (span ?? video).remove();
+        }),
+      ),
+    ];
+    const removed = Promise.all([played, ...removals]);
+    if (!reportsExit) {
+      await (bends ? this.bendEnded(instructions, targetEls, toDestroy, removed) : removed);
+      return;
+    }
+    const shown = targetEls.flatMap((targetEl) =>
+      [...this.getContentElements(targetEl, "image"), ...this.getContentElements(targetEl, "mask")].flatMap(
+        (contentEl) =>
+          (Array.from(contentEl.children) as HTMLElement[]).map((element) => ({ element, target: targetEl })),
+      ),
+    );
+    removed.catch((error) => {
+      console.error("a hidden picture could not be removed", error);
+    });
+    await Promise.race([removed, whenUnseen(shown, removed)]);
+  }
+
+  protected async bendEnded(
+    instructions: WriteImageInstruction[],
+    targetEls: readonly HTMLElement[],
+    leaving: readonly HTMLElement[],
+    removed: Promise<unknown>,
+  ): Promise<void> {
+    const span = Math.max(
+      0,
+      ...instructions.flatMap((instruction) =>
+        (instruction.content?.morph?.plays ?? [])
+          .filter((play) => play.timing.trigger === "change")
+          .map((play) => Math.max(0, play.timing.delay || 0) + Math.max(0, play.timing.duration || 0)),
+      ),
+    );
+    const morphs = this.morphs;
+    if (!(span > 0) || !morphs) {
+      await removed;
+      return;
+    }
+    const pictures = targetEls.flatMap((targetEl) =>
+      this.getContentElements(targetEl, "image").flatMap((contentEl) =>
+        Array.from(contentEl.children).filter((child) => !leaving.includes(child as HTMLElement)),
+      ),
+    );
+    await Promise.all([removed, morphs.after(span, pictures)]);
+    await morphs.after(0, pictures);
+  }
+
+  protected freezeWhenExitStarts(
+    el: HTMLElement,
+    exits: ReturnType<AnimationPlayer["add"]>,
+  ) {
+    this.whenExitStarts(el, exits, () => {
+      this.morphs?.freezeWithin(el);
+      haltPicture(el);
+    });
+  }
+
+  protected whenExitStarts(
+    el: HTMLElement,
+    exits: ReturnType<AnimationPlayer["add"]>,
+    run: () => void,
+  ) {
+    const doc = el.ownerDocument;
+    const view = doc.defaultView;
+    const startOf = (exit: globalThis.Animation, now: number) =>
+      exit.startTime != null
+        ? Number(exit.startTime)
+        : exit.currentTime != null
+          ? now - Number(exit.currentTime) / exit.playbackRate
+          : NaN;
+    const check = () => {
+      if (!el.isConnected) {
+        return;
+      }
+      const now = Number(doc.timeline?.currentTime);
+      const starts = exits
+        .map(
+          (exit) =>
+            startOf(exit, now) + Number(exit.effect?.getTiming?.().delay ?? 0),
+        )
+        .filter((at) => Number.isFinite(at));
+      const at = starts.length > 0 ? Math.min(...starts) : -Infinity;
+      if (!(now < at)) {
+        run();
+        return;
+      }
+      if (view?.requestAnimationFrame) {
+        view.requestAnimationFrame(check);
+      } else {
+        setTimeout(check, Math.max(1, at - now));
+      }
+    };
+    check();
+  }
+
+  private _tracksPreviewReplays = false;
+  private _pendingPreviewReplay?: PreviewReplay;
+  private _heldPreviewReplay?: PreviewReplay;
+
+  beginPreviewReplay(playId?: number) {
+    this._tracksPreviewReplays = true;
+    this.cancelPreviewReplay();
+    if (playId != null) this._pendingPreviewReplay = { id: playId };
+  }
+
+  cancelPreviewReplay(playId = this._pendingPreviewReplay?.id) {
+    const pending = this._pendingPreviewReplay;
+    if (!pending || pending.id !== playId) return;
+    this._pendingPreviewReplay = undefined;
+    pending.cutscene?.end(true);
+  }
+
+  confirmPreviewDisplay(playId: number | undefined, repeating: boolean) {
+    const previous = this._heldPreviewReplay;
+    if (playId != null) {
+      const pending = this._pendingPreviewReplay;
+      if (pending?.id !== playId) return;
+      this._pendingPreviewReplay = undefined;
+      this._heldPreviewReplay = pending;
+      if (pending.cutscene) this.app.audio?.confirmPreviewMovie(pending.cutscene.video);
+    } else {
+      if (repeating) return;
+      this._heldPreviewReplay = undefined;
+    }
+    previous?.cutscene?.end(true);
+  }
+
+  clearPreviewReplays() {
+    this.cancelPreviewReplay();
+    this.confirmPreviewDisplay(undefined, false);
   }
 
   protected async playCutscene(
@@ -1818,7 +5305,16 @@ export default class UIManager extends Manager {
     if (!overlay || this._disposed) {
       return;
     }
-    this.endCutscene(true);
+    const pending = this._pendingPreviewReplay;
+    const held = this._heldPreviewReplay;
+    const replay = params.playId == null ? undefined
+      : params.playId === pending?.id ? pending
+        : params.playId === held?.id ? held : undefined;
+    if (params.playId != null && this._tracksPreviewReplays && !replay) return;
+    const behind = replay && replay === held ? pending?.cutscene : undefined;
+    const preserve = replay && replay === pending ? held?.cutscene : undefined;
+    if (behind) replay?.cutscene?.end(true);
+    else if (!preserve || overlay.__sdCutscene !== preserve) this.endCutscene(true);
     const element = createCutsceneElement(overlay, {
       src: this.getVideoSrc(params.src),
       fileSrc: params.src,
@@ -1826,19 +5322,31 @@ export default class UIManager extends Manager {
       muted: params.muted,
       preview: params.preview,
     });
+    if (behind) overlay.insertBefore(element, behind.element);
+    const show = (cutscene: Cutscene) => {
+      if (replay) replay.cutscene = cutscene;
+      if (replay && replay === this._heldPreviewReplay) this.app.audio?.confirmPreviewMovie(cutscene.video);
+      if (!behind) overlay.__sdCutscene = cutscene;
+    };
+    const release = (cutscene: Cutscene) => {
+      if (replay?.cutscene === cutscene) replay.cutscene = undefined;
+      if (overlay.__sdCutscene === cutscene) {
+        overlay.__sdCutscene = this._heldPreviewReplay?.cutscene;
+      }
+      if (element.isConnected) {
+        this.releaseMovies(element);
+        element.remove();
+      }
+    };
     const video = element.querySelector("video") as HTMLVideoElement;
     if (params.preview) {
-      overlay.__sdCutscene = {
+      const cutscene: Cutscene = {
         element,
+        video,
         previewEpoch: epoch ?? 0,
-        end: () => {
-          if (overlay.__sdCutscene?.element === element) {
-            delete overlay.__sdCutscene;
-          }
-          this.releaseMovies(element);
-          element.remove();
-        },
+        end: () => release(cutscene),
       };
+      show(cutscene);
       return;
     }
     (video as any).__sdMixer = {
@@ -1847,7 +5355,7 @@ export default class UIManager extends Manager {
     };
     let transition: ReturnType<AnimationPlayer["add"]> = [];
     const playTransition = (animation: Animation) => {
-      const player = new AnimationPlayer();
+      const player = new AnimationPlayer(this._theme, this._hold);
       transition = player.add({ element, animations: [animation] });
       return player.play().finally(() => {
         transition = [];
@@ -1881,12 +5389,12 @@ export default class UIManager extends Manager {
       end();
     };
     const onPointerDown = (e: PointerEvent) => {
-      if (e.button === 0) {
+      if (e.button === 0 && overlay.__sdCutscene === cutscene) {
         skip(e);
       }
     };
     const onKeyDown = (e: KeyboardEvent) => {
-      if (isAdvanceKey(e)) {
+      if (isAdvanceKey(e) && overlay.__sdCutscene === cutscene) {
         skip(e);
       }
     };
@@ -1896,20 +5404,14 @@ export default class UIManager extends Manager {
       }
     };
     const win = overlay.ownerDocument.defaultView;
-    const cutscene: Cutscene = { element, end };
+    const cutscene: Cutscene = { element, video, end };
     const remove = () => {
       element.removeEventListener("pointerdown", onPointerDown);
       win?.removeEventListener("keydown", onKeyDown, true);
       video.removeEventListener("ended", onEnded);
-      if (overlay.__sdCutscene === cutscene) {
-        delete overlay.__sdCutscene;
-      }
-      if (element.isConnected) {
-        this.releaseMovies(element);
-        element.remove();
-      }
+      release(cutscene);
     };
-    overlay.__sdCutscene = cutscene;
+    show(cutscene);
     element.addEventListener("pointerdown", onPointerDown);
     win?.addEventListener("keydown", onKeyDown, true);
     video.addEventListener("ended", onEnded);
@@ -2091,10 +5593,6 @@ export default class UIManager extends Manager {
       clock != null ? { time, clock } : undefined;
   }
 
-  protected moviePosition(video: HTMLVideoElement): number {
-    return this.moviePlace(video, this.clockTime(video)).anchor;
-  }
-
   protected clockTime(video: HTMLVideoElement): number {
     const anchor = (video as any).__sdAnchor as
       | { time: number; clock: number }
@@ -2182,18 +5680,11 @@ export default class UIManager extends Manager {
     video.currentTime = time;
   }
 
-  protected skipMovies(seconds: number) {
-    for (const video of this.movies()) {
-      const place = this.moviePlace(video, this.moviePosition(video) + seconds);
-      this.anchorMovie(video, place.anchor);
-      this.seekMovie(video, place.element);
-    }
-  }
-
   private addAnimationEffects(
-    effects: { element: HTMLElement; animations: Animation[] }[],
+    effects: ImageEffect[],
     element: HTMLElement,
     animations: Animation[] | undefined,
+    after?: AnimationPlayer,
   ) {
     if (!animations?.length) {
       return;
@@ -2203,8 +5694,134 @@ export default class UIManager extends Manager {
         element,
         animation.target?.$name,
       )) {
-        effects.push({ element: el, animations: [animation] });
+        effects.push({ element: el, animations: [animation], after });
       }
     }
+  }
+}
+
+class BeatRehearsal extends UIManager {
+  readonly rehearsed = new RehearsedMorphs();
+
+  protected scales?: Map<Element, number>;
+
+  constructor(
+    app: IApplication,
+    readonly replica: Replica,
+  ) {
+    super(app);
+    const hold = new RehearsalHold();
+    this._hold = hold;
+    this._layoutMotion = new LayoutMotion(hold);
+    this._presence = new PresencePlayer(hold);
+    this._beatMarks = { received: () => undefined, ready: () => undefined, fired: () => undefined, dropped: () => undefined, clear: () => undefined } as unknown as BeatMarks;
+  }
+
+  override get morphs(): MorphPlayback | undefined {
+    return this.rehearsed as unknown as MorphPlayback;
+  }
+
+  protected override gatesBeat(): boolean {
+    return false;
+  }
+
+  protected override holdImage() {}
+
+  protected override answerStyleImages(): Promise<Record<string, string>> {
+    return Promise.resolve({});
+  }
+
+  protected override async bendEnded(
+    _instructions: WriteImageInstruction[],
+    _targetEls: readonly HTMLElement[],
+    _leaving: readonly HTMLElement[],
+    removed: Promise<unknown>,
+  ): Promise<void> {
+    await removed;
+  }
+
+  scaleOf(span: Element): number {
+    const scales = this.scales;
+    let scale = 1;
+    for (let el: Element | null = span; el; el = el === this.replica.root ? null : el.parentElement) {
+      scale *= scales?.get(el) ?? 1;
+    }
+    return scale;
+  }
+
+  settle() {
+    const root = this.replica.root;
+    const scales = new Map<Element, number>();
+    const record = (animation: globalThis.Animation) => {
+      const effect = animation.effect as KeyframeEffect | null;
+      const target = effect?.target;
+      if (!target || effect.pseudoElement || typeof effect.getKeyframes !== "function") {
+        return;
+      }
+      scales.set(target, (scales.get(target) ?? 1) * keyframesScale(effect.getKeyframes()));
+    };
+    const held = (this._hold as RehearsalHold).added;
+    const travels = new Set([root, ...Array.from(root.querySelectorAll(".instance"))].flatMap((el) => travelAnimations(el)));
+    for (const animation of held) {
+      if (!travels.has(animation)) {
+        record(animation);
+      }
+    }
+    endTravelsWithin(root);
+    for (const animation of held) {
+      animation.cancel();
+    }
+    for (const animation of root.getAnimations?.({ subtree: true }) ?? []) {
+      if (typeof (animation as CSSAnimation).animationName === "string") {
+        record(animation);
+      }
+      animation.cancel();
+    }
+    this.scales = scales;
+  }
+
+  reveal(span: HTMLElement) {
+    if (span.offsetWidth > 0 || span.offsetHeight > 0) {
+      return;
+    }
+    for (let el = span.parentElement; el && el !== this.replica.root; el = el.parentElement) {
+      if (el.style.getPropertyValue("display") === "none") {
+        el.style.removeProperty("display");
+      }
+    }
+  }
+
+  protected override revealsText(): boolean {
+    return false;
+  }
+
+  protected override flushPendingBeat() {}
+
+  protected override takePrepared(instruction: WriteImageInstruction, base: string): HTMLElement | undefined {
+    this.rehearsed.asked = { instruction, base };
+    return undefined;
+  }
+
+  protected override startMovie() {}
+
+  protected override async playCutscene() {}
+
+  protected override endPreviewCutscene() {}
+
+  protected override speak() {}
+
+  protected override followEnd() {}
+
+  protected override getVideoSrc(): string {
+    return "";
+  }
+
+  protected override settleRequest(_request: RequestMessage, done: Promise<unknown>) {
+    done.catch(() => undefined);
+  }
+
+  protected override animating(el: Element): boolean {
+    const source = this.replica.source(el);
+    return source ? super.animating(source) : false;
   }
 }

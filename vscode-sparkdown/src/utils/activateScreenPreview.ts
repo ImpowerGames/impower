@@ -1,3 +1,4 @@
+import { configDefineKind } from "@impower/sparkdown/src/compiler/utils/defineParts";
 import { nodeNameSet } from "@impower/sparkdown/src/compiler/utils/nodeNameSet";
 import { SparkdownNodeName } from "@impower/sparkdown/src/compiler/types/SparkdownNodeName";
 import * as vscode from "vscode";
@@ -5,6 +6,7 @@ import * as yaml from "yaml";
 import { getStack } from "../../../packages/textmate-grammar-tree/src/tree/utils/getStack";
 import { onDidChangeCodeLensesEmitter } from "../events/onDidChangeCodeLensesEmitter";
 import { SparkdownDocumentManager } from "../managers/SparkdownDocumentManager";
+import { SparkProgramManager } from "../managers/SparkProgramManager";
 import { getOpenTextDocument } from "./getOpenTextDocument";
 
 interface ScreenPreviewPanelState {
@@ -127,6 +129,8 @@ const DEPENDENCY_NODES = nodeNameSet([
   "LuauTheme",
 ]);
 
+const DEPENDENCY_KINDS: ReadonlySet<string> = new Set(["style", "animation", "theme"]);
+
 function getAllScreenRanges(document: vscode.TextDocument) {
   const parsedDoc = SparkdownDocumentManager.instance.get(document.uri);
   const tree = SparkdownDocumentManager.instance.tree(document.uri);
@@ -183,7 +187,12 @@ function getAllScreenDependencyRanges(document: vscode.TextDocument) {
     while (cur.value) {
       if (cur.value.type === "define") {
         const stack = getStack<SparkdownNodeName>(tree, cur.from, -1);
-        const declarationNode = stack.find((n) => DEPENDENCY_NODES.has(n.name));
+        const declarationNode = stack.find(
+          (n) =>
+            DEPENDENCY_NODES.has(n.name) ||
+            (n.name === "LuauDefine" &&
+              DEPENDENCY_KINDS.has(configDefineKind(n.node, (from, to) => parsedDoc.read(from, to)) ?? "")),
+        );
         if (declarationNode) {
           const range = parsedDoc.range(
             declarationNode.from,
@@ -362,14 +371,7 @@ function initializeWebviewPanel(
   panel.webview.onDidReceiveMessage(
     async (message) => {
       if (message.method === "initialized") {
-        panel.webview.postMessage({
-          method: "load",
-          params: {
-            textDocument,
-            ranges,
-            text,
-          },
-        });
+        postLoad(panel, document.uri, { textDocument, ranges, text });
       }
       if (message.method === "update") {
         const { textDocument, path, value } = message.params;
@@ -451,13 +453,36 @@ async function updateWebviewContent(
     screenPreviewPanel.state.ranges = ranges;
   }
 
+  postLoad(panel, document.uri, { textDocument, ranges, text });
+}
+
+let loadSequence = 0;
+
+async function postLoad(
+  panel: vscode.WebviewPanel,
+  uri: vscode.Uri,
+  params: {
+    textDocument: { uri: string };
+    ranges: ScreenPreviewPanelState["ranges"];
+    text: string;
+  },
+) {
+  const sequence = ++loadSequence;
+  const breakpoints = await SparkProgramManager.instance
+    .uiBreakpoints(uri)
+    .catch((error: unknown) => {
+      console.error(
+        `Screen Preview: sparkdown/uiBreakpoints failed for ${uri.toString()}; using the builtin breakpoints`,
+        error,
+      );
+      return undefined;
+    });
+  if (sequence !== loadSequence) {
+    return;
+  }
   panel.webview.postMessage({
     method: "load",
-    params: {
-      textDocument,
-      ranges,
-      text,
-    },
+    params: { ...params, breakpoints },
   });
 }
 
