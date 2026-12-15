@@ -14,7 +14,7 @@ function yieldEventLoop() {
 
 export default class RpcSafeTestRunner extends VitestTestRunner {
   _lastYieldNs = realHrtime();
-  _pendingTaskUpdate = undefined;
+  _pendingTaskUpdates = new Set();
   _trackingTaskUpdates = false;
 
   onBeforeRunFiles(files) {
@@ -22,13 +22,11 @@ export default class RpcSafeTestRunner extends VitestTestRunner {
     if (!this._trackingTaskUpdates && typeof this.onTaskUpdate === "function") {
       this._trackingTaskUpdates = true;
       const sendUpdate = this.onTaskUpdate.bind(this);
-      this.onTaskUpdate = (packs) => {
-        const pending = sendUpdate(packs);
-        this._pendingTaskUpdate = pending;
+      this.onTaskUpdate = (...args) => {
+        const pending = Promise.resolve(sendUpdate(...args));
+        this._pendingTaskUpdates.add(pending);
         const clear = () => {
-          if (this._pendingTaskUpdate === pending) {
-            this._pendingTaskUpdate = undefined;
-          }
+          this._pendingTaskUpdates.delete(pending);
         };
         pending.then(clear, clear);
         return pending;
@@ -42,12 +40,13 @@ export default class RpcSafeTestRunner extends VitestTestRunner {
       return;
     }
     const nowNs = realHrtime();
-    if (this._pendingTaskUpdate || nowNs - this._lastYieldNs >= YIELD_INTERVAL_NS) {
+    if (this._pendingTaskUpdates.size > 0 || nowNs - this._lastYieldNs >= YIELD_INTERVAL_NS) {
       await yieldEventLoop();
       this._lastYieldNs = realHrtime();
     }
-    while (this._pendingTaskUpdate) {
-      await this._pendingTaskUpdate;
+    while (this._pendingTaskUpdates.size > 0) {
+      await Promise.all([...this._pendingTaskUpdates]);
+      await yieldEventLoop();
       this._lastYieldNs = realHrtime();
     }
   }

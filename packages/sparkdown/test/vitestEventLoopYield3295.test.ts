@@ -1,4 +1,6 @@
 import { afterAll, describe, expect, test, vi } from "vitest";
+// @ts-expect-error untyped ESM runner script
+import RpcSafeTestRunner from "../../../scripts/vitest-rpc-safe-runner.mjs";
 
 function busySpinMs(ms: number): void {
   const end = performance.now() + ms;
@@ -61,5 +63,82 @@ describe("vitest worker yields to the event loop between microtask-chained tests
       vi.useRealTimers();
     }
     expect(vi.isFakeTimers()).toBe(false);
+  });
+});
+
+describe("RpcSafeTestRunner onTaskUpdate tracking and draining", () => {
+  function createStubRunner() {
+    const runner = Object.create(RpcSafeTestRunner.prototype);
+    runner.config = { clearMocks: false, mockReset: false, restoreMocks: false, unstubEnvs: false, unstubGlobals: false };
+    runner.snapshotClient = { clear() {} };
+    runner.workerState = { current: undefined };
+    runner.cancelRun = false;
+    runner._lastYieldNs = process.hrtime.bigint();
+    runner._pendingTaskUpdates = new Set();
+    runner._trackingTaskUpdates = false;
+    return runner;
+  }
+
+  test("forwards all arguments and drains chained in-flight onTaskUpdate calls before starting the next test", async () => {
+    const runner = createStubRunner();
+    const received: unknown[][] = [];
+    let resolveFirst!: () => void;
+    let resolveSecond!: () => void;
+    const first = new Promise<void>((resolve) => {
+      resolveFirst = resolve;
+    });
+    const second = new Promise<void>((resolve) => {
+      resolveSecond = resolve;
+    });
+    let calls = 0;
+    runner.onTaskUpdate = (...args: unknown[]) => {
+      received.push(args);
+      calls += 1;
+      return calls === 1 ? first : second;
+    };
+    runner.onBeforeRunFiles([]);
+
+    const p1 = runner.onTaskUpdate([["t1", { state: "run" }, {}]], [{ type: "test-prepare" }]);
+    p1.then(() => {
+      runner.onTaskUpdate([["t1", { state: "pass" }, {}]], [{ type: "test-finished" }]);
+    });
+
+    let startedNext = false;
+    const beforeNext = runner.onBeforeRunTask({ mode: "run" }).then(() => {
+      startedNext = true;
+    });
+
+    await new Promise((resolve) => setTimeout(resolve, 15));
+    expect(startedNext).toBe(false);
+
+    resolveFirst();
+    await new Promise((resolve) => setTimeout(resolve, 15));
+    expect(startedNext).toBe(false);
+
+    resolveSecond();
+    await beforeNext;
+    expect(startedNext).toBe(true);
+    expect(received).toHaveLength(2);
+    expect(received[0]).toEqual([[["t1", { state: "run" }, {}]], [{ type: "test-prepare" }]]);
+    expect(received[1]).toEqual([[["t1", { state: "pass" }, {}]], [{ type: "test-finished" }]]);
+  });
+
+  test("propagates an in-flight onTaskUpdate rejection out of onBeforeRunTask", async () => {
+    const runner = createStubRunner();
+    let rejectUpdate!: (err: Error) => void;
+    const inflight = new Promise<void>((_, reject) => {
+      rejectUpdate = reject;
+    });
+    runner.onTaskUpdate = () => inflight;
+    runner.onBeforeRunFiles([]);
+
+    const p = runner.onTaskUpdate([["t1", { state: "run" }, {}]]);
+    p.catch(() => {});
+
+    const waiting = runner.onBeforeRunTask({ mode: "run" });
+    setTimeout(() => rejectUpdate(new Error("rpc failed")), 10);
+
+    await expect(waiting).rejects.toThrow("rpc failed");
+    expect(runner._pendingTaskUpdates.size).toBe(0);
   });
 });
