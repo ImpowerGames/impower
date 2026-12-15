@@ -10,6 +10,7 @@ import type { ParsedObject } from "../../src/inkjs/compiler/Parser/ParsedHierarc
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
 import { NUMBERED_SYNTHETIC_NAME } from "../../src/program/ProgramSymbols";
 import { loweredOutsideRebuilt } from "./memoLowering";
+import { memosOf, StatementMemoSession } from "../../src/compiler/lower/statementMemo";
 
 const CHARACTERS = "inmemory:///scripts/characters.sd";
 
@@ -221,21 +222,50 @@ describe("an edit to one line inside a long `then` clause", () => {
         };
         const s = session(texts);
         s.edit("Beat 10 of the clause.", "Beat 10 of the clause, at first.");
+        const lookups = vi.spyOn(StatementMemoSession.prototype, "syntaxOf");
         s.edit(find, replace);
+        const lookedUp = lookups.mock.calls.length;
+        lookups.mockRestore();
         expect(loweredOutside(s)).toEqual([]);
         const whole = cold({ ...texts, [MAIN_URI]: s.text });
         expect(describeRoot(s.root)).toEqual(describeRoot(whole.chunks!));
         expect(diagnostics(s.program)).toEqual(diagnostics(whole));
-        return { ...s.stats };
+        return { ...s.stats, lookedUp };
       };
       const short = edited(50);
       const long = edited(100);
-      expect(short.carried).toBeGreaterThan(150);
-      expect(long.carried).toBeGreaterThan(short.carried + 150);
-      expect(long.served - long.carried).toBe(short.served - short.carried);
       expect(long.lowered).toBe(short.lowered);
+      expect(long.served).toBeGreaterThan(short.served + 150);
+      expect(long.lookedUp).toBe(short.lookedUp);
+      expect(long.served - long.carried).toBe(short.served - short.carried);
     },
   );
+
+  it("lowers again a statement whose place holds the memo of other text of the same length", () => {
+    const s = warmSession();
+    const shapes = compiledBlocks(s, "LuauSparkdownChooseBlock")
+      .flatMap((block) => {
+        const { served, lowered } = memosOf(block.statement);
+        return [...served, ...lowered];
+      })
+      .filter((shape) => shape.memo!.complete && shape.bodies.length === 0);
+    const names = (shape: StatementShape) =>
+      shape.memo!.syntax.slice(0, shape.memo!.syntax.lastIndexOf(String.fromCharCode(0)));
+    const [first, second] = shapes
+      .flatMap((a) => shapes.map((b) => [a, b] as const))
+      .find(
+        ([a, b]) =>
+          a.memo!.syntax !== b.memo!.syntax &&
+          a.memo!.syntax.length === b.memo!.syntax.length &&
+          names(a) === names(b),
+      )!;
+    first.memo = second.memo;
+    const { line, from } = clauseLine(s.text, 120);
+    s.edit(line, `${line} Still.`, from);
+    expect(describeRoot(s.root)).toEqual(
+      describeRoot(cold({ ...fixture(), [MAIN_URI]: s.text }).chunks!),
+    );
+  });
 });
 
 const compiledBlocks = (s: ReturnType<typeof session>, node: string): CompiledBlock[] => {
