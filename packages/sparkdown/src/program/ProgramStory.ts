@@ -417,6 +417,7 @@ export class ProgramStory implements StoryEngine {
   protected _tracker: SnapshotTracker;
   protected _snapshotsOn = false;
   keepBeatSnapshots = false;
+  protected countsMetamethods = true;
   readonly history: BeatHistory;
   saveHistory: number;
   protected _chosenAt: BeatRecord | null = null;
@@ -1284,8 +1285,6 @@ export class ProgramStory implements StoryEngine {
     this._currentAtStep = this.stepCount;
     return returnTextOutput ? { returned: result, output: textOutput } : result;
   }
-
-  protected countsMetamethods = true;
 
   CallMetamethod(handler: AbstractValue, args: AbstractValue[], counted = true): AbstractValue[] {
     const counting = this.countsMetamethods;
