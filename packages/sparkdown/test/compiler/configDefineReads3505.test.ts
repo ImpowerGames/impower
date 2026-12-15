@@ -65,7 +65,7 @@ const quiet = <T>(fn: () => T): T => {
   }
 };
 
-describe("one compile reads each config define's body once (#3505)", () => {
+describe("outside the lowering, which reads each config define again for its diagnostics, one compile reads each body once (#3505)", () => {
   test("the annotators, the style image check and the morph passes share one reading of each body", () => {
     const reads = vi.mocked(readConfigDefineBody);
     reads.mockClear();
@@ -83,5 +83,29 @@ describe("one compile reads each config define's body once (#3505)", () => {
       morph: perDefine.get(SCRIPT.indexOf("define morph.blink")),
     }).toEqual({ style: 1, morph: 1 });
     expect(starts.map((start) => perDefine.get(start) ?? 0).filter((count) => count > 1)).toEqual([]);
+  });
+
+  test("an edit that moves the style defines after it reads only the edited define's body again", () => {
+    const styles = Array.from({ length: 10 }, (_, i) =>
+      [`define style.card_${i} {`, `  image = "hero_${i}"`, '  background_color = "red"', "}", ""].join("\n"),
+    ).join("\n");
+    const text = `${styles}\nscene start\n  Hello.\nend\n`;
+    const compiler = new SparkdownCompiler();
+    compiler.configure({
+      useBuiltinsPrelude: false,
+      files: [{ uri: MAIN, type: "script", name: "main", ext: "sd", text, version: 1, languageId: "sparkdown" }],
+    } as never);
+    quiet(() => compiler.compile({ textDocument: { uri: MAIN } }));
+    const reads = vi.mocked(readConfigDefineBody);
+    reads.mockClear();
+    const at = text.indexOf('"red"') + 3;
+    const line = text.slice(0, at).split("\n").length - 1;
+    const character = at - text.lastIndexOf("\n", at - 1) - 1;
+    compiler.updateDocument({
+      textDocument: { uri: MAIN, version: 2 },
+      contentChanges: [{ range: { start: { line, character }, end: { line, character } }, text: "dd" }],
+    } as never);
+    quiet(() => compiler.compile({ textDocument: { uri: MAIN } }));
+    expect(new Set(reads.mock.calls.map(([define]) => define.from)).size).toBe(1);
   });
 });

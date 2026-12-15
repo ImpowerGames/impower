@@ -125,15 +125,29 @@ export const holdContextReads = (context: Context, reads: ContextReads): ((other
 const entryHashes = new WeakMap<object, string>();
 let unhashable = 0;
 
+const tagged = (_key: string, value: unknown): unknown => {
+  if (value === undefined) return { $undefined: true };
+  if (typeof value === "number" && !Number.isFinite(value)) return { $number: String(value) };
+  if (typeof value === "bigint") return { $bigint: String(value) };
+  if (typeof value === "function") return { $function: value.name };
+  if (value instanceof Map) return { $map: [...value] };
+  if (value instanceof Set) return { $set: [...value] };
+  if (value !== null && typeof value === "object" && !Array.isArray(value)) {
+    const prototype = Object.getPrototypeOf(value);
+    if (prototype !== Object.prototype && prototype !== null) return { $class: prototype?.constructor?.name ?? "", own: { ...value } };
+  }
+  return value;
+};
+
 const valueHash = (value: unknown): string => {
   if (value === null || typeof value !== "object") {
-    return typeof value === "function" ? "f" : `v${JSON.stringify(value) ?? "u"}`;
+    return typeof value === "function" ? "f" : `v${JSON.stringify(value, tagged)}`;
   }
   const known = entryHashes.get(value);
   if (known !== undefined) return known;
   let hash: string;
   try {
-    hash = `h${hashText(JSON.stringify(value) ?? "u")}`;
+    hash = `h${hashText(JSON.stringify(value, tagged))}`;
   } catch {
     hash = `x${(unhashable += 1)}`;
   }

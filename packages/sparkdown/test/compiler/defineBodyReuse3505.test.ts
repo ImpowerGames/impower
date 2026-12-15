@@ -1,5 +1,9 @@
+import type { SyntaxNode } from "@lezer/common";
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+import { readConfigDefine } from "../../src/compiler/lower/lowerers/configDefineReading";
+import { createSparkdownParser } from "../../src/compiler/utils/createSparkdownParser";
+import { sameContextEntry } from "../../src/compiler/utils/contextReads";
 
 const MAIN = "file:///proj/main.sd";
 
@@ -97,5 +101,27 @@ describe("define-form fields are reused across compiles (#3505)", () => {
     for (const table of ["assignedValueType", "expectedSelectorTypes", "expectedPropertyValue"]) {
       expect(evaluated(table), table).toBeLessThanOrEqual(4);
     }
+  });
+
+  test("context entries that serialize alike but hold different values are not taken as unchanged", () => {
+    expect(sameContextEntry({ speed: Infinity }, { speed: null })).toBe(false);
+    expect(sameContextEntry({ speed: NaN }, { speed: null })).toBe(false);
+    expect(sameContextEntry({ a: undefined }, {})).toBe(false);
+    expect(sameContextEntry({ a: 1, b: { c: [1, "x"] } }, { a: 1, b: { c: [1, "x"] } })).toBe(true);
+  });
+});
+
+describe("a define's reading belongs to the text its tree was parsed from (#3505)", () => {
+  test("a define of an earlier tree is read from that tree's text after another reader has moved on", () => {
+    const before = ['define style.a {', '  image = "hero"', "}", "", "define morph.blink {", '  blend = "cut"', "}", ""].join("\n");
+    const after = `-- padding\n${before.replace('"cut"', '"ease"')}`;
+    const defines: SyntaxNode[] = [];
+    createSparkdownParser()
+      .parse(before)
+      .iterate({ enter: (node) => (node.name === "LuauDefine" ? (defines.push(node.node), false) : undefined) });
+    let annotatorText = before;
+    readConfigDefine(defines[0]!, (from, to) => annotatorText.slice(from, to));
+    annotatorText = after;
+    expect(readConfigDefine(defines[1]!, (from, to) => before.slice(from, to))?.body).toMatchObject({ blend: "cut" });
   });
 });

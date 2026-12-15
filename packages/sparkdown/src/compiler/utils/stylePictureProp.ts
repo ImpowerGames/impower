@@ -5,7 +5,8 @@ import { joinSparkleContinuations } from "../lower/utils/sparkleContinuations";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { sparkleElementKeyParts, structBlockKeyNode } from "./braceBlocks";
 import { configDefineKind, defineHeader } from "./defineParts";
-import { configDefineFields, configDefineTextKey, readConfigDefine } from "../lower/lowerers/configDefineReading";
+import { configDefineFields, readConfigDefine } from "../lower/lowerers/configDefineReading";
+import { hashText } from "../../morph/hash";
 import { AstExprConstantString } from "../typecheck/Ast";
 import { readSelectorPath, subjectsAlong } from "./styleImageConditions";
 
@@ -82,25 +83,39 @@ export const readStylePictureProps = (
     const prop = readStylePictureProp(node, read);
     return prop ? [prop] : [];
   }
-  if (configDefineKind(node, read) !== "style" || !PICTURE_WORD.test(read(node.from, node.to))) return [];
-  const key = configDefineTextKey(node, read);
-  const known = recentDefinePictureProps.get(key);
-  if (known) {
+  if (configDefineKind(node, read) !== "style") return [];
+  const text = read(node.from, node.to);
+  if (!PICTURE_WORD.test(text)) return [];
+  const key = `${text.length}:${hashText(text)}`;
+  let relative = recentDefinePictureProps.get(key);
+  if (relative) {
     recentDefinePictureProps.delete(key);
-    recentDefinePictureProps.set(key, known);
-    return known;
+  } else {
+    relative = readDefinePictureProps(node, read).map((prop) => shiftPictureProp(prop, -node.from));
+    if (recentDefinePictureProps.size >= RECENT_DEFINE_PICTURE_PROPS) {
+      recentDefinePictureProps.delete(recentDefinePictureProps.keys().next().value!);
+    }
   }
-  const props = readDefinePictureProps(node, read);
-  recentDefinePictureProps.set(key, props);
-  if (recentDefinePictureProps.size > RECENT_DEFINE_PICTURE_PROPS) {
-    recentDefinePictureProps.delete(recentDefinePictureProps.keys().next().value!);
-  }
-  return props;
+  recentDefinePictureProps.set(key, relative);
+  return relative.map((prop) => shiftPictureProp(prop, node.from));
 };
 
 const RECENT_DEFINE_PICTURE_PROPS = 1024;
 
 const recentDefinePictureProps = new Map<string, StylePictureProp[]>();
+
+const shiftSpan = <Span extends { from: number; to: number }>(span: Span, by: number): Span => ({
+  ...span,
+  from: span.from + by,
+  to: span.to + by,
+});
+
+const shiftPictureProp = (prop: StylePictureProp, by: number): StylePictureProp => ({
+  ...prop,
+  key: shiftSpan(prop.key, by),
+  ...(prop.value ? { value: shiftSpan(prop.value, by) } : {}),
+  ...(prop.bound ? { bound: shiftSpan(prop.bound, by) } : {}),
+});
 
 const readDefinePictureProps = (node: SyntaxNode, read: (from: number, to: number) => string): StylePictureProp[] => {
   const reading = readConfigDefine(node, read);

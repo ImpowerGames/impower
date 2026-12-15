@@ -1,5 +1,4 @@
 import type { SyntaxNode, Tree } from "@lezer/common";
-import { hashText } from "../../../morph/hash";
 import { AstExprConstantString, AstExprError, AstExprSparkdownInterpString } from "../../typecheck/Ast";
 import { configDefineKind, type ConfigDefineKind, defineBody } from "../../utils/defineParts";
 import type { LowerContext } from "../context";
@@ -15,16 +14,13 @@ export interface ConfigDefineReading extends ConfigDefineBody {
 
 type Read = (from: number, to: number) => string;
 
-const documentContext = (top: SyntaxNode, read: Read): LowerContext => {
-  let text: string | undefined;
+const documentContext = (text: string): LowerContext => {
   let starts: number[] | undefined;
-  const documentText = () => (text ??= read(0, top.to));
   const lineStarts = () => {
     if (!starts) {
-      const all = documentText();
       starts = [0];
       // value-level: document text, mapping AST line positions to offsets
-      for (let i = all.indexOf("\n"); i >= 0; i = all.indexOf("\n", i + 1)) starts.push(i + 1);
+      for (let i = text.indexOf("\n"); i >= 0; i = text.indexOf("\n", i + 1)) starts.push(i + 1);
     }
     return starts;
   };
@@ -40,8 +36,8 @@ const documentContext = (top: SyntaxNode, read: Read): LowerContext => {
     return low;
   };
   return {
-    read,
-    documentText,
+    read: (from, to) => text.slice(from, to),
+    documentText: () => text,
     lineNumber,
     characterNumber: (pos) => pos - lineStarts()[lineNumber(pos)]!,
   };
@@ -60,14 +56,9 @@ function readingsOf(define: SyntaxNode, read: Read): TreeReadings {
   const tree = top.tree;
   const known = tree ? treeReadings.get(tree) : undefined;
   if (known) return known;
-  const created = { context: documentContext(top, read), readings: new Map<number, ConfigDefineReading>() };
+  const created = { context: documentContext(read(0, top.to)), readings: new Map<number, ConfigDefineReading>() };
   if (tree) treeReadings.set(tree, created);
   return created;
-}
-
-export function configDefineTextKey(define: SyntaxNode, read: Read): string {
-  const { context } = readingsOf(define, read);
-  return `${define.from}:${context.lineNumber(define.from)}:${context.characterNumber(define.from)}:${define.to}:${hashText(read(define.from, define.to))}`;
 }
 
 export function readConfigDefine(define: SyntaxNode, read: Read): ConfigDefineReading | null {
