@@ -261,7 +261,7 @@ Each theme entry is a custom property too, named `__theme_` followed by its kind
 
 ### How to read these tables
 
-- Some props have **short aliases** — `w` for `width`, `bg-color` for `background-color`. Either form works.
+- Some props have **short aliases** — `w` for `width`, `bg_color` for `background_color`. Either form works.
 - In each Supported Values column, the **first value listed is the default**. If the first value is `<number>`, `<length>`, or `<time>`, the default is `0`.
 - Keyword values appear as-is (`auto`, `bold`); data-types appear in angle brackets (`<length>`, `<color>`) — see [Data-Type Syntax](#data-type-syntax) at the end of this page.
 
@@ -285,10 +285,10 @@ Each theme entry is a custom property too, named `__theme_` followed by its kind
 | Prop Name              | What it does                                                    | Supported Values   |
 | ---------------------- | --------------------------------------------------------------- | ------------------ |
 | `margin`, `m`          | Sets the space _outside_ an element, separating it from others. | `<length>`, `auto` |
-| `margin-top`, `m-t`    | Sets the margin above the element.                              | `<length>`, `auto` |
-| `margin-right`, `m-r`  | Sets the margin to the right of the element.                    | `<length>`, `auto` |
-| `margin-bottom`, `m-b` | Sets the margin below the element.                              | `<length>`, `auto` |
-| `margin-left`, `m-l`   | Sets the margin to the left of the element.                     | `<length>`, `auto` |
+| `margin_top`, `m_t`    | Sets the margin above the element.                              | `<length>`, `auto` |
+| `margin_right`, `m_r`  | Sets the margin to the right of the element.                    | `<length>`, `auto` |
+| `margin_bottom`, `m_b` | Sets the margin below the element.                              | `<length>`, `auto` |
+| `margin_left`, `m_l`   | Sets the margin to the left of the element.                     | `<length>`, `auto` |
 
 > Multi-value shorthand can be used for `margin` and `m`:
 >
@@ -303,10 +303,10 @@ Each theme entry is a custom property too, named `__theme_` followed by its kind
 | Prop Name               | What it does                                                    | Supported Values |
 | ----------------------- | --------------------------------------------------------------- | ---------------- |
 | `padding`, `p`          | Sets the space _inside_ an element, between content and border. | `<length>`       |
-| `padding-top`, `p-t`    | Sets the padding above the content.                             | `<length>`       |
-| `padding-right`, `p-r`  | Sets the padding to the right of the content.                   | `<length>`       |
-| `padding-bottom`, `p-b` | Sets the padding below the content.                             | `<length>`       |
-| `padding-left`, `p-l`   | Sets the padding to the left of the content.                    | `<length>`       |
+| `padding_top`, `p_t`    | Sets the padding above the content.                             | `<length>`       |
+| `padding_right`, `p_r`  | Sets the padding to the right of the content.                   | `<length>`       |
+| `padding_bottom`, `p_b` | Sets the padding below the content.                             | `<length>`       |
+| `padding_left`, `p_l`   | Sets the padding to the left of the content.                    | `<length>`       |
 
 > Multi-value shorthand can be used for `padding` and `p`:
 >
@@ -321,11 +321,11 @@ Each theme entry is a custom property too, named `__theme_` followed by its kind
 | Prop Name             | What it does                                                          | Supported Values                   |
 | --------------------- | --------------------------------------------------------------------- | ---------------------------------- |
 | `width`, `w`          | Sets how much horizontal space an element takes up by default.        | `auto`, `<length>`, `<percentage>` |
-| `width-min`, `w-min`  | Sets the minimum amount of horizontal space the element will take up. | `none`, `<length>`, `<percentage>` |
-| `width-max`, `w-max`  | Sets the maximum amount of horizontal space the element will take up. | `none`, `<length>`, `<percentage>` |
+| `width_min`, `w_min`  | Sets the minimum amount of horizontal space the element will take up. | `none`, `<length>`, `<percentage>` |
+| `width_max`, `w_max`  | Sets the maximum amount of horizontal space the element will take up. | `none`, `<length>`, `<percentage>` |
 | `height`, `h`         | Sets how much vertical space an element takes up by default.          | `auto`, `<length>`, `<percentage>` |
-| `height-min`, `h-min` | Sets the minimum amount of vertical space the element will take up.   | `none`, `<length>`, `<percentage>` |
-| `height-max`, `h-max` | Sets the maximum amount of vertical space the element will take up.   | `none`, `<length>`, `<percentage>` |
+| `height_min`, `h_min` | Sets the minimum amount of vertical space the element will take up.   | `none`, `<length>`, `<percentage>` |
+| `height_max`, `h_max` | Sets the maximum amount of vertical space the element will take up.   | `none`, `<length>`, `<percentage>` |
 
 > A percentage width or height makes the element take up that share of its parent's width or height.
 
@@ -337,18 +337,18 @@ Each theme entry is a custom property too, named `__theme_` followed by its kind
 
 | Prop Name                          | What it does                                         | Supported Values |
 | ---------------------------------- | ---------------------------------------------------- | ---------------- |
-| `border-width`, `b-width`          | Sets the width of the element’s border on all sides. | `<length>`       |
-| `border-width-top`, `b-width-t`    | Sets the width of the top border.                    | `<length>`       |
-| `border-width-right`, `b-width-r`  | Sets the width of the right border.                  | `<length>`       |
-| `border-width-bottom`, `b-width-b` | Sets the width of the bottom border.                 | `<length>`       |
-| `border-width-left`, `b-width-l`   | Sets the width of the left border.                   | `<length>`       |
-| `border-color`, `b-color`          | Sets the border color on all sides.                  | `<color>`        |
-| `border-color-top`, `b-color-t`    | Sets the top border color.                           | `<color>`        |
-| `border-color-right`, `b-color-r`  | Sets the right border color.                         | `<color>`        |
-| `border-color-bottom`, `b-color-b` | Sets the bottom border color.                        | `<color>`        |
-| `border-color-left`, `b-color-l`   | Sets the left border color.                          | `<color>`        |
+| `border_width`, `b_width`          | Sets the width of the element’s border on all sides. | `<length>`       |
+| `border_width_top`, `b_width_t`    | Sets the width of the top border.                    | `<length>`       |
+| `border_width_right`, `b_width_r`  | Sets the width of the right border.                  | `<length>`       |
+| `border_width_bottom`, `b_width_b` | Sets the width of the bottom border.                 | `<length>`       |
+| `border_width_left`, `b_width_l`   | Sets the width of the left border.                   | `<length>`       |
+| `border_color`, `b_color`          | Sets the border color on all sides.                  | `<color>`        |
+| `border_color_top`, `b_color_t`    | Sets the top border color.                           | `<color>`        |
+| `border_color_right`, `b_color_r`  | Sets the right border color.                         | `<color>`        |
+| `border_color_bottom`, `b_color_b` | Sets the bottom border color.                        | `<color>`        |
+| `border_color_left`, `b_color_l`   | Sets the left border color.                          | `<color>`        |
 
-> Multi-value shorthand can be used for `border-width`:
+> Multi-value shorthand can be used for `border_width`:
 >
 > - `8px` → all sides
 > - `8px 4px` → top/bottom and left/right
@@ -363,10 +363,10 @@ Each theme entry is a custom property too, named `__theme_` followed by its kind
 | Prop Name                     | What it does                         | Supported Values             |
 | ----------------------------- | ------------------------------------ | ---------------------------- |
 | `corner`, `c`                 | Rounds all corners equally.          | `<length>`, `pill`, `circle` |
-| `corner-top-left`, `c-tl`     | Rounds just the top-left corner.     | `<length>`, `pill`, `circle` |
-| `corner-top-right`, `c-tr`    | Rounds just the top-right corner.    | `<length>`, `pill`, `circle` |
-| `corner-bottom-left`, `c-bl`  | Rounds just the bottom-left corner.  | `<length>`, `pill`, `circle` |
-| `corner-bottom-right`, `c-br` | Rounds just the bottom-right corner. | `<length>`, `pill`, `circle` |
+| `corner_top_left`, `c_tl`     | Rounds just the top-left corner.     | `<length>`, `pill`, `circle` |
+| `corner_top_right`, `c_tr`    | Rounds just the top-right corner.    | `<length>`, `pill`, `circle` |
+| `corner_bottom_left`, `c_bl`  | Rounds just the bottom-left corner.  | `<length>`, `pill`, `circle` |
+| `corner_bottom_right`, `c_br` | Rounds just the bottom-right corner. | `<length>`, `pill`, `circle` |
 
 > Set `corner` to `circle` to make the element a perfect circle.
 
@@ -386,10 +386,10 @@ Each theme entry is a custom property too, named `__theme_` followed by its kind
 | ---------------------- | ------------------------------------------------------------ | ---------------------------------- |
 | `position`             | Sets whether or not an element takes up space in the layout. | `relative`, `absolute`             |
 | `anchor`, `a`          | Anchors the element to its parent from all four sides.       | `auto`, `<length>`, `<percentage>` |
-| `anchor-top`, `a-t`    | Anchors the top of the element to its parent.                | `auto`, `<length>`, `<percentage>` |
-| `anchor-right`, `a-r`  | Anchors the right side of the element to its parent.         | `auto`, `<length>`, `<percentage>` |
-| `anchor-bottom`, `a-b` | Anchors the bottom of the element to its parent.             | `auto`, `<length>`, `<percentage>` |
-| `anchor-left`, `a-l`   | Anchors the left side of the element to its parent.          | `auto`, `<length>`, `<percentage>` |
+| `anchor_top`, `a_t`    | Anchors the top of the element to its parent.                | `auto`, `<length>`, `<percentage>` |
+| `anchor_right`, `a_r`  | Anchors the right side of the element to its parent.         | `auto`, `<length>`, `<percentage>` |
+| `anchor_bottom`, `a_b` | Anchors the bottom of the element to its parent.             | `auto`, `<length>`, `<percentage>` |
+| `anchor_left`, `a_l`   | Anchors the left side of the element to its parent.          | `auto`, `<length>`, `<percentage>` |
 
 > Set `position` to `absolute` to remove an element from the layout flow entirely (so it takes up no space in the layout).
 
@@ -403,8 +403,8 @@ Each theme entry is a custom property too, named `__theme_` followed by its kind
 
 > When using percentages, the direction matters:
 >
-> - `anchor-top` and `anchor-bottom` use a percentage of the element’s height
-> - `anchor-left` and `anchor-right` use a percentage of the element’s width
+> - `anchor_top` and `anchor_bottom` use a percentage of the element’s height
+> - `anchor_left` and `anchor_right` use a percentage of the element’s width
 
 ---
 
@@ -416,11 +416,11 @@ among its siblings.
 
 | Prop Name        | What it does                                                                                    | Supported Values                                                   |
 | ---------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| `child-layout`   | Arranges the children of this element into a row or column.                                     | `column`, `row`                                                    |
-| `child-gap`, `gap` | Sets the space between children.                                                                | `<length>`                                                         |
-| `child-align`    | Aligns children vertically inside a row or horizontally inside a column.                        | `stretch`, `start`, `end`, `center`                                |
-| `child-justify`  | Aligns children horizontally inside a row or vertically inside a column.                        | `start`, `end`, `center`, `stretch`, `between`, `around`, `evenly` |
-| `child-overflow` | Controls whether or not children will wrap when there isn't enough space.                       | `nowrap`, `wrap`, `wrap-reverse`                                   |
+| `child_layout`   | Arranges the children of this element into a row or column.                                     | `column`, `row`                                                    |
+| `child_gap`, `gap` | Sets the space between children.                                                                | `<length>`                                                         |
+| `child_align`    | Aligns children vertically inside a row or horizontally inside a column.                        | `stretch`, `start`, `end`, `center`                                |
+| `child_justify`  | Aligns children horizontally inside a row or vertically inside a column.                        | `start`, `end`, `center`, `stretch`, `between`, `around`, `evenly` |
+| `child_overflow` | Controls whether or not children will wrap when there isn't enough space.                       | `nowrap`, `wrap`, `wrap-reverse`                                   |
 | `align`          | Aligns this element among its siblings.                                                         | `start`, `end`, `center`                                           |
 | `grow`           | Controls how much this element should grow relative to siblings.                                | `0`, `1`, `<number>`                                               |
 | `shrink`         | Controls how much this element should shrink relative to its siblings.                          | `1`, `0`, `<number>`                                               |
@@ -444,23 +444,23 @@ among its siblings.
 
 | Prop Name                   | What it does                                                      | Supported Values                       |
 | --------------------------- | ----------------------------------------------------------------- | -------------------------------------- |
-| `text-font`                 | Sets which font family to use.                                    | `sans`, `serif`, `mono`, `<font-name>` |
-| `text-color`                | Sets the color of the text.                                       | `<color>`                              |
-| `text-size`                 | Controls how large the text appears.                              | `<length>`                             |
-| `text-leading`              | Controls the vertical spacing between lines of text.              | `normal`, `<number>`, `none`           |
-| `text-tracking`             | Adjusts the spacing between individual letters.                   | `<length>`                             |
-| `text-align`                | Aligns text inside its container.                                 | `left`, `center`, `right`, `justify`   |
-| `text-overflow`             | Handles how text behaves when it’s too long to fit.               | `clip`, `wrap`, `ellipsis`, `visible`  |
-| `text-weight`               | Determines if the text is bold or not.                            | `normal`, `bold`                       |
-| `text-style`                | Determines if the text is italic or not.                          | `normal`, `italic`                     |
-| `text-stroke`               | Adds an outline (stroke) around the text.                         | `<length>`, `<length> <color>`         |
-| `text-decoration-line`      | Adds underlines or strikethroughs.                                | `none`, `underline`, `strikethrough`   |
-| `text-decoration-color`     | Sets the color of the underline or strikethrough.                 | `<color>`                              |
-| `text-decoration-thickness` | Sets the thickness of the underline or strikethrough.             | `<length>`                             |
-| `text-underline-offset`     | Adjusts how far below the text the underline appears.             | `<length>`                             |
+| `text_font`                 | Sets which font family to use.                                    | `sans`, `serif`, `mono`, `<font-name>` |
+| `text_color`                | Sets the color of the text.                                       | `<color>`                              |
+| `text_size`                 | Controls how large the text appears.                              | `<length>`                             |
+| `text_leading`              | Controls the vertical spacing between lines of text.              | `normal`, `<number>`, `none`           |
+| `text_tracking`             | Adjusts the spacing between individual letters.                   | `<length>`                             |
+| `text_align`                | Aligns text inside its container.                                 | `left`, `center`, `right`, `justify`   |
+| `text_overflow`             | Handles how text behaves when it’s too long to fit.               | `clip`, `wrap`, `ellipsis`, `visible`  |
+| `text_weight`               | Determines if the text is bold or not.                            | `normal`, `bold`                       |
+| `text_style`                | Determines if the text is italic or not.                          | `normal`, `italic`                     |
+| `text_stroke`               | Adds an outline (stroke) around the text.                         | `<length>`, `<length> <color>`         |
+| `text_decoration_line`      | Adds underlines or strikethroughs.                                | `none`, `underline`, `strikethrough`   |
+| `text_decoration_color`     | Sets the color of the underline or strikethrough.                 | `<color>`                              |
+| `text_decoration_thickness` | Sets the thickness of the underline or strikethrough.             | `<length>`                             |
+| `text_underline_offset`     | Adjusts how far below the text the underline appears.             | `<length>`                             |
 | `text-direction`            | Determines whether text is written left-to-right or right-to-left | `auto`, `ltr`, `rtl`                   |
 
-> When using `ellipsis` for `text-overflow`, make sure the element has `overflow` set to `false` and a fixed width (not `auto`).
+> When using `ellipsis` for `text_overflow`, make sure the element has `overflow` set to `false` and a fixed width (not `auto`).
 
 ---
 
@@ -468,13 +468,13 @@ among its siblings.
 
 | Prop Name                        | What it does                                           | Supported Values                                                                                          |
 | -------------------------------- | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
-| `background-color`, `bg-color`   | Sets the background color of the element.              | `<color>`                                                                                                 |
-| `background-image`, `bg-image`   | Displays an image behind the element.                  | `none`, `<asset-name>`                                                                                    |
-| `background-repeat`, `bg-repeat` | Controls if the background image should tile (repeat). | `repeat`, `no-repeat`                                                                                     |
-| `background-align`, `bg-align`   | Sets the starting position of the background image.    | `center`, `top`, `left`, `right`, `bottom`                                                                |
-| `background-fit`, `bg-fit`       | Scales the background image to fit inside the element. | `cover`, `fill`, `contain`, `auto`, `<percentage> <percentage>`, `auto <percentage>`, `<percentage> auto` |
+| `background_color`, `bg_color`   | Sets the background color of the element.              | `<color>`                                                                                                 |
+| `background_image`, `bg_image`   | Displays an image behind the element.                  | `none`, `<asset-name>`                                                                                    |
+| `background_repeat`, `bg_repeat` | Controls if the background image should tile (repeat). | `repeat`, `no-repeat`                                                                                     |
+| `background_align`, `bg_align`   | Sets the starting position of the background image.    | `center`, `top`, `left`, `right`, `bottom`                                                                |
+| `background_fit`, `bg_fit`       | Scales the background image to fit inside the element. | `cover`, `fill`, `contain`, `auto`, `<percentage> <percentage>`, `auto <percentage>`, `<percentage> auto` |
 
-> `background-fit` controls how the image scales:
+> `background_fit` controls how the image scales:
 >
 > - `cover` fills the element, cropping if needed
 > - `fill` stretches to fit (may distort)
@@ -556,7 +556,7 @@ The editor's preview of a line replays the story without drawing any style, so i
 
 - An option the picture does not draw, or a name that is no picture, gets the warning a script line gets.
 - `image` in a style whose elements hold no `image`: "`box` has no `image` to show a picture in."
-- `background-image` written with options: "A background image is drawn still and takes no options. Set `image` to choose a layered picture's options."
+- `background_image` written with options: "A background image is drawn still and takes no options. Set `image` to choose a layered picture's options."
 
 ---
 
@@ -570,7 +570,7 @@ The editor's preview of a line replays the story without drawing any style, so i
 | `mask`            | Applies a mask shape to the element.                           | `none`, `<asset-name>`                                                                                                                                                                                                                                                    |
 | `blend`           | Sets how this element blends with what’s underneath.           | `normal`, `plus-lighter`, `plus-darker`, `multiply`, `screen`, `overlay`, `darken`, `lighten`, `color-dodge`, `color-burn`, `hard-light`, `soft-light`, `difference`, `exclusion`, `hue`, `saturation`, `color`, `luminosity`                                             |
 | `filter`          | Applies a visual filter effect (e.g. blur, grayscale).         | `blur(<length>)`, `brightness(<number>)`, `contrast(<percentage>)`, `grayscale(<percentage>)`, `hue-rotate(<angle>)`, `invert(<percentage>)`, `opacity(<percentage>)`, `saturate(<percentage>)`, `sepia(<percentage>)`, `drop-shadow(<length> <length> <length> <color>)` |
-| `backdrop-filter` | Applies filter effects to the background _behind_ the element. | Same as `filter`                                                                                                                                                                                                                                                          |
+| `backdrop_filter` | Applies filter effects to the background _behind_ the element. | Same as `filter`                                                                                                                                                                                                                                                          |
 
 > `shadow` uses pre-defined levels (`1`, `2`, `3`, etc.) or a full specification of `<offset-x> <offset-y> <blur-radius> <spread-radius> <color>`. You can specify multiple shadows by separating them with commas like so: `3px 3px 3px 3px red, 4px 4px 4px 4px green`
 
@@ -578,7 +578,7 @@ The editor's preview of a line replays the story without drawing any style, so i
 
 > `ring` acts like a solid outline and is defined by specifying a spread-radius and color like so: `4px blue`. (It is shorthand for specifying a single shadow with no offset and no blur-radius)
 
-> `filter` and `backdrop-filter` accept a space-separated list of built-in filters like:
+> `filter` and `backdrop_filter` accept a space-separated list of built-in filters like:
 > `brightness(3%) contrast(175%) saturate(30%)`.
 
 > `blend` controls how an element's colors interact with what's beneath it (like layer blend modes in an image editing program).
@@ -635,18 +635,18 @@ For full keyframed motion sequences, see [Animation](#animation) below.
 
 | Prop Name             | What it does                                          | Supported Values                                                                                            |
 | --------------------- | ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `transition-delay`    | How long to wait before starting a transition.        | `<time>`                                                                                                    |
-| `transition-duration` | How long the transition takes once it begins.         | `<time>`                                                                                                    |
-| `transition-easing`   | Controls the speed curve of the transition over time. | `ease`, `ease-in`, `ease-out`, `ease-in-out`, `linear`, `cubic-bezier(<number>,<number>,<number>,<number>)` |
-| `transition-property` | Sets which properties will animate on change.         | `<property-name>`, `layout`                                                                                 |
+| `transition_delay`    | How long to wait before starting a transition.        | `<time>`                                                                                                    |
+| `transition_duration` | How long the transition takes once it begins.         | `<time>`                                                                                                    |
+| `transition_easing`   | Controls the speed curve of the transition over time. | `ease`, `ease-in`, `ease-out`, `ease-in-out`, `linear`, `cubic-bezier(<number>,<number>,<number>,<number>)` |
+| `transition_property` | Sets which properties will animate on change.         | `<property-name>`, `layout`                                                                                 |
 
-> The following properties will be transitioned by default `opacity`, `translate`, `rotate`, `scale`, `filter`, `backdrop-filter`, `mix-blend-mode`, `box-shadow`, `color`, `background-color`, `border-color`, `text-decoration-color`.
+> The following properties will be transitioned by default `opacity`, `translate`, `rotate`, `scale`, `filter`, `backdrop_filter`, `mix_blend_mode`, `box_shadow`, `color`, `background_color`, `border_color`, `text_decoration_color`.
 >
-> - Use `transition-property` to override which properties are transitioned.
+> - Use `transition_property` to override which properties are transitioned.
 
-> `transition-property`, `transition-delay`, `transition-duration`, and `transition-easing` can take **multiple comma-separated values** — one for each property.
+> `transition_property`, `transition_delay`, `transition_duration`, and `transition_easing` can take **multiple comma-separated values** — one for each property.
 >
-> - For example, if `transition-property` is set to `background-color, opacity` and `transition-duration` is set to `0.5s, 1s`, the background-color will fade over 0.5 seconds while the opacity fades over 1 second.
+> - For example, if `transition_property` is set to `background-color, opacity` and `transition_duration` is set to `0.5s, 1s`, the background-color will fade over 0.5 seconds while the opacity fades over 1 second.
 
 > Transitions only work for numeric or color-based properties — they won't animate `display` or `visibility`.
 
@@ -683,24 +683,24 @@ Animations are full motion sequences, defined by an
 | Prop Name              | What it does                                                           | Supported Values                                                                                            |
 | ---------------------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
 | `animation`            | Plays a named animation with its declaration's timing.                 | `none`, `<animation-name>`                                                                                  |
-| `animation-state`      | Controls whether the animation is running or paused.                   | `running`, `paused`                                                                                         |
-| `animation-delay`      | Overrides how long to wait before the animation begins.       | `<time>`                                                                                                    |
-| `animation-duration`   | Overrides how long each cycle of the animation takes.                  | `<time>`                                                                                                    |
-| `animation-easing`     | Overrides the speed curve of the animation over time.                  | `ease`, `ease-in`, `ease-out`, `ease-in-out`, `linear`, `cubic-bezier(<number>,<number>,<number>,<number>)` |
-| `animation-iterations` | Overrides how many times the animation should repeat.                  | `1`, `<number>`, `infinite`, etc.                                                                           |
-| `animation-direction`  | Overrides whether the animation runs forward, backward, or alternates. | `normal`, `reverse`, `alternate`, `alternate-reverse`                                                       |
-| `animation-fill`       | Overrides whether styles are applied before/after the animation runs.  | `none`, `forwards`, `backwards`, `both`                                                                     |
+| `animation_state`      | Controls whether the animation is running or paused.                   | `running`, `paused`                                                                                         |
+| `animation_delay`      | Overrides how long to wait before the animation begins.       | `<time>`                                                                                                    |
+| `animation_duration`   | Overrides how long each cycle of the animation takes.                  | `<time>`                                                                                                    |
+| `animation_easing`     | Overrides the speed curve of the animation over time.                  | `ease`, `ease-in`, `ease-out`, `ease-in-out`, `linear`, `cubic-bezier(<number>,<number>,<number>,<number>)` |
+| `animation_iterations` | Overrides how many times the animation should repeat.                  | `1`, `<number>`, `infinite`, etc.                                                                           |
+| `animation_direction`  | Overrides whether the animation runs forward, backward, or alternates. | `normal`, `reverse`, `alternate`, `alternate-reverse`                                                       |
+| `animation_fill`       | Overrides whether styles are applied before/after the animation runs.  | `none`, `forwards`, `backwards`, `both`                                                                     |
 
-> `animation-delay`, `animation-duration`, `animation-easing`, `animation-iterations`, `animation-direction`, and `animation-fill` will override equivalent timing settings defined in an [animation declaration](./AnimationTheme.md#82-defining-your-own-animation) as long as they are set **after** the `animation` property is set.
+> `animation_delay`, `animation_duration`, `animation_easing`, `animation_iterations`, `animation_direction`, and `animation_fill` will override equivalent timing settings defined in an [animation declaration](./AnimationTheme.md#82-defining-your-own-animation) as long as they are set **after** the `animation` property is set.
 
 - `animation=bounce animation_duration=3s` overrides the duration defined in `bounce`'s animation declaration, and the animation loops, as `bounce` declares
 - `animation_duration=3s animation=bounce` — the animation plays with its default duration **(not 3s)**
 
-> Set `animation-iterations` to `infinite` for looping effects.
+> Set `animation_iterations` to `infinite` for looping effects.
 
-> Set `animation-direction` to `alternate` to make the animation reverse on every other cycle.
+> Set `animation_direction` to `alternate` to make the animation reverse on every other cycle.
 
-> `animation-fill` defines how the element looks **before** or **after** the animation:
+> `animation_fill` defines how the element looks **before** or **after** the animation:
 >
 > - `forwards` keeps the final state
 > - `backwards` shows the first frame even during delay
@@ -755,7 +755,7 @@ Supports the following literal color values and functions:
 
 ### `<property-name>`
 
-The name of a styling property — e.g. `background-color`, `opacity`, `scale`, etc.
+The name of a styling property — e.g. `background_color`, `opacity`, `scale`, etc.
 
 ### `<font-name>`
 
@@ -773,7 +773,7 @@ The name of a [defined `animation`](./AnimationTheme.md#82-defining-your-own-ani
 
 ## Advanced Usage & Compatibility Notes
 
-If you're already familiar with CSS, you can use **standard CSS property names and property values** inside styles:
+If you're already familiar with CSS, you can use **standard CSS property names and property values** inside styles, writing each `-` in a name as `_`:
 
 ```sparkdown
 define style.fancy_box {

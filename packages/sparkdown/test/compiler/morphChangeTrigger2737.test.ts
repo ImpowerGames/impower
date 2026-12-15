@@ -83,7 +83,7 @@ describe("a morph with `trigger = change`", () => {
     const chapter = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "../../docs/guide/PortraitMorphs.md"), "utf8");
     const section = chapter.slice(chapter.indexOf("### Playing on a change"), chapter.indexOf("### Replaying part of a play"));
     const example = [...section.matchAll(/^```sparkdown\n([\s\S]*?)^```$/gm)].map((m) => m[1]!)[0]!;
-    expect(example).toContain("trigger = change");
+    expect(example).toContain('trigger = "change"');
     const compiler = new SparkdownCompiler();
     compiler.configure({
       files: [

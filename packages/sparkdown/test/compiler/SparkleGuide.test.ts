@@ -13,6 +13,7 @@ import {
 } from "./guideExamples";
 
 const DECLARATIONS = new Set([
+  "LuauDefine",
   "LuauLayout",
   "LuauComponent",
   "LuauStyle",
@@ -86,8 +87,10 @@ function readDeclarations(code: string) {
       } else if (node.name === "LuauStructBlockItemMark") {
         oldForms.push(`${where}: a \`-\` item`);
       } else if (
-        node.name === "LuauStructBlockKey" &&
-        stack.some((n) => n.name === "LuauStyle")
+        (node.name === "LuauStructBlockKey" &&
+          stack.some((n) => n.name === "LuauStyle")) ||
+        (node.name === "LuauDefineParenKeyText" &&
+          stack.some((n) => n.name === "LuauDefine" && /^define\s+style\./.test(textOf(n.from, n.to))))
       ) {
         const check = checkSelector(textOf(node.from, node.to));
         for (const word of check.bareClasses) {

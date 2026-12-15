@@ -499,6 +499,7 @@ interface Literal {
   cooked: string;
   starts: number[];
   quote: string;
+  substitutions: { from: number; to: number }[];
 }
 
 const SIMPLE_ESCAPES: Readonly<Record<string, string>> = { n: "\n", t: "\t", r: "\r", b: "\b", f: "\f", v: "\v", "0": "\0" };
@@ -506,6 +507,7 @@ const SIMPLE_ESCAPES: Readonly<Record<string, string>> = { n: "\n", t: "\t", r: 
 function cook(raw: string, rawFrom: number, quote: string, masks: { from: number; to: number }[]): Literal {
   let cooked = "";
   const starts: number[] = [];
+  const substitutions: { from: number; to: number }[] = [];
   let i = 0;
   const push = (text: string, at: number) => {
     for (const ch of text) {
@@ -516,7 +518,9 @@ function cook(raw: string, rawFrom: number, quote: string, masks: { from: number
   while (i < raw.length) {
     const mask = masks.find((m) => m.from === rawFrom + i);
     if (mask) {
-      for (let k = mask.from; k < mask.to; k += 1) push(raw[k - rawFrom] === "\n" ? "\n" : " ", k);
+      const from = cooked.length;
+      for (let k = mask.from; k < mask.to; k += 1) push(raw[k - rawFrom] === "\n" ? "\n" : "_", k);
+      substitutions.push({ from, to: cooked.length });
       i = mask.to - rawFrom;
       continue;
     }
@@ -549,7 +553,7 @@ function cook(raw: string, rawFrom: number, quote: string, masks: { from: number
     }
   }
   starts.push(rawFrom + raw.length);
-  return { rawFrom, cooked, starts, quote };
+  return { rawFrom, cooked, starts, quote, substitutions };
 }
 
 function encode(text: string, quote: string): string {
@@ -639,8 +643,13 @@ export function migrateScriptDeclarations(
     const literalLine = lineOf(source, literal.rawFrom) - 1;
     for (const skip of result.skipped) skipped.push({ ...skip, line: skip.line + literalLine });
     if (result.text === literal.cooked) continue;
+    const changes = cookedEdits(literal.cooked, result.text);
+    if (changes.some((edit) => literal.substitutions.some((s) => edit.from <= s.to && edit.to >= s.from))) {
+      skipped.push({ line: literalLine + 1, keyword: "template", reason: "its rewrite would touch a `${…}` substitution" });
+      continue;
+    }
     migrated += result.migrated;
-    for (const edit of cookedEdits(literal.cooked, result.text)) {
+    for (const edit of changes) {
       edits.push({ from: literal.starts[edit.from]!, to: literal.starts[edit.to]!, insert: encode(edit.insert, literal.quote) });
     }
   }

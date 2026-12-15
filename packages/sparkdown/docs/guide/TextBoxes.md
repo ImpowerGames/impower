@@ -70,13 +70,13 @@ define style.frame {
 }
 ```
 
-The box is the same element for both kinds of line, so it changes colour in place, over the 80ms its transition gives `background-color`.
+The box is the same element for both kinds of line, so it changes colour in place, over the 80ms its transition gives `background_color`.
 
 ## 22.4 Changes of place and size
 
 Naming `layout` in a transition animates every change in the element's place or size ([Animating place and size with `layout`](./StyleProps.md#animating-place-and-size-with-layout)). The sample's box springs to each new size, whether a longer line, a line of action or an exchange changed it.
 
-A style's `transition-property` is one list, and a later one replaces an earlier one, so the frame's full transition names every property it animates: the fade from 22.2, the colour from 22.3, the lean toward a speaker from 22.8, and `layout`. Each property takes the duration and easing at the same place in its list, and the `@show` list does the same for the arrival:
+A style's `transition_property` is one list, and a later one replaces an earlier one, so the frame's full transition names every property it animates: the fade from 22.2, the colour from 22.3, the lean toward a speaker from 22.8, and `layout`. Each property takes the duration and easing at the same place in its list, and the `@show` list does the same for the arrival:
 
 ```sparkdown
 define style.frame {
@@ -488,7 +488,7 @@ define style.handset {
 
 The `phone` layout's own element fills the screen and holds the handset at its bottom centre, 7% of the screen's height above the edge, so a handset that grows or shrinks keeps its bottom where it is. The handset sets no height. Each page's run is gathered before its first message shows, so the thread already has the page's height and the handset fits it from the start ([Runs are gathered](./Streams.md#runs-are-gathered)). At a send, the handset keeps the old page's height while those messages leave, then takes the new page's height in one move by its `layout` transition. The handset slides up from below the screen when the thread opens and drops away when it closes ([How an element appears and leaves](#222-how-an-element-appears-and-leaves)).
 
-The handset's `font-size` is the smallest of 25px, 3.6% of the screen's height and 4% of its width, and the header, the bubbles, the strip and the spacing between them are sized in `em`, so the whole phone shrinks together on a small screen, such as a phone held upright or the VS Code Game Preview, and its tallest page still fits.
+The handset's `font_size` is the smallest of 25px, 3.6% of the screen's height and 4% of its width, and the header, the bubbles, the strip and the spacing between them are sized in `em`, so the whole phone shrinks together on a small screen, such as a phone held upright or the VS Code Game Preview, and its tallest page still fits.
 
 ### The bubbles
 
@@ -624,7 +624,7 @@ define style.continue_indicator {
 - The draft holds room for the page's reply from the page's first message, with nothing visible, so the strip is as tall as the reply will be, even one that wraps, and the messages above do not move when the reply starts to type ([Runs are gathered](./Streams.md#runs-are-gathered)).
 - When the reply starts, the draft fades in with its rule over 220ms. The rule is inside the draft, so it fades in with it.
 - The draft is a `dialogue` element, and the built-in style centres a dialogue element at 68% of the width around it. `width = "100%"` and `margin = 0` let the draft and its rule span the strip.
-- `min-height` gives the strip its height on a page with no reply, so the arrow has room there.
+- `min_height` gives the strip its height on a page with no reply, so the arrow has room there.
 - The continue indicator is placed against the strip, `position = "relative"` on `compose`, just past its right edge, so the arrow waits beside the reply. It shows only while the story waits for a click.
 
 ### The send
@@ -640,7 +640,7 @@ define style.outgoing {
 }
 ```
 
-The outgoing style's `transition-duration` list replaces the bubble's, in the same order as `transition-property`, so its `layout` transition takes 380ms. The outgoing bubble has no `@initial` look, so that rise is its only motion. The first message of the next page then arrives below it, and each later one pushes it up.
+The outgoing style's `transition_duration` list replaces the bubble's, in the same order as `transition_property`, so its `layout` transition takes 380ms. The outgoing bubble has no `@initial` look, so that rise is its only motion. The first message of the next page then arrives below it, and each later one pushes it up.
 
 ### The ends of pages
 

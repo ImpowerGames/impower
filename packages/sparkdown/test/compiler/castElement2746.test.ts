@@ -44,7 +44,7 @@ describe("the cast element (#2746)", () => {
   test("the guide's cast layout and style compile together with no diagnostics", () => {
     const examples = guideExamples("Streams.md")
       .map((example) => example.code)
-      .filter((code) => (code.includes("cast {") && code.includes("backdrop")) || code.includes("style actor"));
+      .filter((code) => (code.includes("cast {") && code.includes("backdrop")) || code.includes("define style.actor"));
     expect(examples).toHaveLength(2);
     const uri = "file:///main.sd";
     const compiler = new SparkdownCompiler();

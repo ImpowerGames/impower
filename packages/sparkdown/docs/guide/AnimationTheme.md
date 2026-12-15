@@ -300,7 +300,7 @@ define animation.pulse {
 
 - **`keyframes { … }`** is a list. A list's entries are bare: they have no
   name before them. Here each entry is a block, `{ … }`, holding one keyframe's
-  style props (`opacity`, `scale`, `translate`, `background-position`, …).
+  style props (`opacity`, `scale`, `translate`, `background_position`, …).
 - **`timing { … }`** controls `duration`, `delay`, `easing`, `iterations`,
   `direction`, and `fill`.
 - **`fill`** says whether the frame the animation ends on stays after it ends, which is the last keyframe for a whole forward play and the frame where a reversed, alternating or part play stops otherwise: `"both"` and `"forwards"` keep it, and `"none"` lets the element go back to how it was. An animation that names no `fill` takes `"both"`. In a [cast](./Streams.md#hiding-and-animating-one-character), an animation that holds a frame different from the one its play starts on, or that stops partway, is a pose, which the character holds through later pictures that write no `with`.

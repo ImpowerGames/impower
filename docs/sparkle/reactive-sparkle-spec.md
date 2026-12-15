@@ -373,14 +373,14 @@ The single sources of truth, imported — never copied:
 - `packages/sparkle-style-transformer/src/constants/STYLE_TRANSFORMERS.ts` — ~130 canonical
   props (layout, corner, border, anchor, spacing, flex/grid children, text*, background*,
   effects, transform, transition, animation, form-control CSS vars).
-- `STYLE_ALIASES.ts` / `CSS_ALIASES.ts` — short forms (`c`,`m`,`p`,`w`,`h`,`bg-color`,…) and
-  web-name aliases (`display`→`displayed`, `gap`→`child-gap`).
+- `STYLE_ALIASES.ts` / `CSS_ALIASES.ts` — short forms (`c`,`m`,`p`,`w`,`h`,`bg_color`,…) and
+  web-name aliases (`display`→`displayed`, `gap`→`child_gap`).
 - `packages/spark-dom/src/utils/getStyleContent.ts` — `getCSSSelector` (pseudo-aliases, `>>`
   descendant, `#a=v`→`[a=v]`, breakpoints), `getStyleContent` (struct→CSS).
 - `getCssEquivalent` — prop→CSS, including 1→many expansions.
 
 **Bindable (dynamic) surfaces:** element text/content, `value`/`checked`/`src`, and any
-numeric/color style prop (`width`, `opacity`, `text-color`, `translate`, …).
+numeric/color style prop (`width`, `opacity`, `text_color`, `translate`, …).
 **Static surfaces:** selectors, pseudo-aliases, breakpoints, `animation`/`theme`/`font` defs.
 
 > **[BUG — B1] Breakpoint mismatch.** `getStyleContent.DEFAULT_BREAKPOINTS` is

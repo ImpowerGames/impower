@@ -16,3 +16,17 @@ export const STRING = "define character.K {\n  name = \"Keeper\"\n}\n\nlayout hu
 export const PROSE = "style is a word, and this string holds no declaration.";
 
 export const PLAIN = `no Sparkdown here`;
+
+const spelling = "text_color";
+
+export const SUBSTITUTED_KEY = `
+define style.ink {
+  ${spelling} = "red_50"
+}
+`;
+
+export const SUBSTITUTED_VALUE = `
+style ink {
+  text-color = ${"red_50"}
+}
+`;

@@ -371,11 +371,11 @@ describe("incremental compiles of the fixture equal cold compiles (#1233, #3387)
     compile(compiler, MAIN);
     const steps: { uri: string; find: string; by: string }[] = [
       { uri: MAIN, find: "A CRASH of thunder.", by: "A CRASH of lightning." },
-      { uri: FIXTURE_DEFINITIONS, find: "  height = 100%", by: "  height = 90%" },
+      { uri: FIXTURE_DEFINITIONS, find: '  height = "100%"', by: '  height = "90%"' },
       { uri: MAIN, find: "  end\nend\n", by: "  end\nend\n\nscene EXTRA\n  The house is quiet.\nend\n" },
       { uri: MAIN, find: "  end\nend\n", by: "  end\nend\n\nfunction tally_up()\n  return 1\nend\n" },
       { uri: MAIN, find: "The house is quiet.", by: "[[show backdrop hero_clam]]" },
-      { uri: FIXTURE_DEFINITIONS, find: "  height = 90%", by: "  height = 100%" },
+      { uri: FIXTURE_DEFINITIONS, find: '  height = "90%"', by: '  height = "100%"' },
     ];
     const versions = new Map<string, number>();
     for (const [index, step] of steps.entries()) {

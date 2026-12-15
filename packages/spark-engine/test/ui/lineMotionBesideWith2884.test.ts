@@ -153,10 +153,10 @@ describe("a picture line's own show or hide plays beside every `with` (I-2884)",
 
   it("the arriving picture's `show` starts from the `hide` look, while the layer's reveal keeps the `show` look alone", async () => {
     const { instruction } = await played("show backdrop bg_room after 5s over 1s with shake");
-    expect(instruction.content.enterAnimations[0].keyframes).toEqual([{ opacity: "0" }, { opacity: "1" }]);
-    expect(instruction.content.previousHideAnimations[0].keyframes).toEqual([{ opacity: "0" }]);
+    expect(instruction.content.enterAnimations[0].keyframes).toEqual([{ opacity: 0 }, { opacity: 1 }]);
+    expect(instruction.content.previousHideAnimations[0].keyframes).toEqual([{ opacity: 0 }]);
     const reveal = instruction.targetAnimations.find((animation: any) => animation.$name === "show");
-    expect(reveal.keyframes).toEqual([{ opacity: "1" }]);
+    expect(reveal.keyframes).toEqual([{ opacity: 1 }]);
     expect(reveal.timing.delay).toBe("5s");
   });
 
@@ -166,7 +166,7 @@ describe("a picture line's own show or hide plays beside every `with` (I-2884)",
       { name: "hide", delay: "0.5s", duration: 0 },
       { name: "fadeout", delay: "0s", duration: "0.5s" },
     ]);
-    expect(replaced.content.previousHideAnimations[1].keyframes).toEqual([{ opacity: "0" }]);
+    expect(replaced.content.previousHideAnimations[1].keyframes).toEqual([{ opacity: 0 }]);
     const hidden = (await played("hide portrait with fadeout over 1s with spin over 2s once")).instruction;
     expect(names(hidden.targetAnimations)).toEqual([
       { name: "hide", delay: "1s", duration: 0 },
@@ -184,7 +184,7 @@ describe("a picture line's own show or hide plays beside every `with` (I-2884)",
     const timed = (await played("hide portrait over 1s with fadeout over 2s")).instruction;
     expect(names(timed.targetAnimations)[0]).toEqual({ name: "hide", delay: "0s", duration: "1s" });
     const using = (await played("hide portrait using fade")).instruction;
-    expect(using.targetAnimations.map((a: any) => a.keyframes)).toEqual([[{ opacity: "0" }]]);
+    expect(using.targetAnimations.map((a: any) => a.keyframes)).toEqual([[{ opacity: 0 }]]);
   });
 
   it("an instant own hide holds through every pass of a finite repeated `with`, while `wait` counts one pass", async () => {

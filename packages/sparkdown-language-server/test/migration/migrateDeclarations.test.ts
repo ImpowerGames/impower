@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
@@ -35,8 +35,16 @@ function filesUnder(dir: string): string[] {
   });
 }
 
-function run(...args: string[]) {
-  return spawnSync(process.execPath, [SCRIPT, ...args], { cwd: ROOT, encoding: "utf8" });
+function run(...args: string[]): Promise<{ status: number | null; stdout: string; stderr: string }> {
+  return new Promise((done, fail) => {
+    const child = spawn(process.execPath, [SCRIPT, ...args], { cwd: ROOT });
+    let stdout = "";
+    let stderr = "";
+    child.stdout.setEncoding("utf8").on("data", (chunk: string) => (stdout += chunk));
+    child.stderr.setEncoding("utf8").on("data", (chunk: string) => (stderr += chunk));
+    child.on("error", fail);
+    child.on("close", (status) => done({ status, stdout, stderr }));
+  });
 }
 
 function compiled(text: string) {
@@ -67,11 +75,12 @@ function underscoreKeys(value: unknown): unknown {
 }
 
 describe("scripts/migrate-declarations.mjs", () => {
-  test("rewrites a fixture directory of .sd, .md and .ts files to the expected output", { timeout: 120_000 }, () => {
+  test("rewrites a fixture directory of .sd, .md and .ts files to the expected output", { timeout: 120_000 }, async () => {
     const dir = copyOf(join(FIXTURES, "input"));
-    const result = run(dir);
+    const result = await run(dir);
     expect(result.status, result.stderr).toBe(0);
     expect(result.stdout).toContain("nested/unreadable.sd:1: define left unchanged, it has no closing end");
+    expect(result.stdout).toContain("nested/embedded.ts:28: template left unchanged, its rewrite would touch a `${…}` substitution");
     expect(result.stdout).toContain("migrated 12 declarations in");
     const expected = join(FIXTURES, "expected");
     const names = filesUnder(expected).map((f) => relative(expected, f)).sort();
@@ -81,26 +90,26 @@ describe("scripts/migrate-declarations.mjs", () => {
     }
   });
 
-  test("--check reports what would change and writes nothing", { timeout: 120_000 }, () => {
+  test("--check reports what would change and writes nothing", { timeout: 120_000 }, async () => {
     const dir = copyOf(join(FIXTURES, "input"));
     const before = readFileSync(join(dir, "declarations.sd"), "utf8");
-    const pending = run(dir, "--check");
+    const pending = await run(dir, "--check");
     expect(pending.status).toBe(1);
     expect(pending.stdout).toContain("would migrate 12 declarations in");
     expect(readFileSync(join(dir, "declarations.sd"), "utf8")).toBe(before);
-    const done = run(join(copyOf(join(FIXTURES, "expected")), "declarations.sd"), "--check");
+    const done = await run(join(copyOf(join(FIXTURES, "expected")), "declarations.sd"), "--check");
     expect(done.status, done.stdout).toBe(0);
     expect(done.stdout).toContain("0 files to migrate, 0 declarations left unchanged");
   });
 
-  test("a declaration left unchanged fails --check", { timeout: 120_000 }, () => {
-    const result = run(join(copyOf(join(FIXTURES, "expected")), "nested", "unreadable.sd"), "--check");
+  test("a declaration left unchanged fails --check", { timeout: 120_000 }, async () => {
+    const result = await run(join(copyOf(join(FIXTURES, "expected")), "nested", "unreadable.sd"), "--check");
     expect(result.status).toBe(1);
     expect(result.stdout).toContain("1 declaration left unchanged");
   });
 
-  test("refuses a missing target", () => {
-    const result = run(join(tmpdir(), "migrate-declarations-missing-dir"));
+  test("refuses a missing target", async () => {
+    const result = await run(join(tmpdir(), "migrate-declarations-missing-dir"));
     expect(result.status).toBe(2);
     expect(result.stderr).toContain("usage:");
   });
@@ -168,6 +177,15 @@ describe("migrateScriptDeclarations", () => {
     expect(migrateScriptDeclarations(source, ts, "file.ts").text).toBe(
       'const s = "define style.t {\\n  font = \\"\\\\\\"A\\\\\\", B\\"\\n}\\n";\n',
     );
+  });
+
+  test("a substituted key is read as a name, and a literal whose rewrite would touch a substitution is left as written", () => {
+    const key = "const s = `\nstyle ink {\n  ${spelling} = red_50\n}\n`;\n";
+    expect(migrateScriptDeclarations(key, ts, "file.ts").text).toBe("const s = `\ndefine style.ink {\n  ${spelling} = \"red_50\"\n}\n`;\n");
+    const value = "const s = `\nstyle ink {\n  text-color = ${color}\n}\n`;\n";
+    const result = migrateScriptDeclarations(value, ts, "file.ts");
+    expect(result.text).toBe(value);
+    expect(result.skipped).toEqual([{ line: 1, keyword: "template", reason: "its rewrite would touch a `${…}` substitution" }]);
   });
 
   test("a template literal's substitutions are left as written", () => {

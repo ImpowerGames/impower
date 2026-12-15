@@ -25,8 +25,8 @@ const EDITS: Record<EditName, Edit> = {
   },
   "unread definition": {
     uri: DEFINITIONS,
-    find: "  height = 100%",
-    by: "  height = 90%",
+    find: '  height = "100%"',
+    by: '  height = "90%"',
     touched: { statements: 1, "top-level nodes": 1, marks: 0, keys: 1, files: 1, "distance computations": 0 },
   },
   "scene heading": {

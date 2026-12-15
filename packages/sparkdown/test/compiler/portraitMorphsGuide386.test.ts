@@ -86,7 +86,7 @@ function diagnosticsOf(text: string, portraits = [PORTRAIT, SPLIT_LASHES], shown
   }));
 }
 
-const TALKING_DEFINE = "define raffles as character";
+const TALKING_DEFINE = "define character.raffles";
 
 function talkingDiagnostics(text: string) {
   const compiler = new SparkdownCompiler();
@@ -136,7 +136,7 @@ describe("the talking section of the portrait morphs guide chapter", () => {
       expect.stringContaining("`delay` does not apply to a speech morph"),
       expect.stringContaining("`delay`, inherited, does not apply to a speech morph"),
     ]);
-    expect(messages(text.replace("  blend = cut\n  default = true", "  blend = cut").replace("morph blink {\n", "morph blink {\n  default = true\n"))).toContainEqual(
+    expect(messages(text.replace('  blend = "cut"\n  default = true', '  blend = "cut"').replace("define morph.blink {\n", "define morph.blink {\n  default = true\n"))).toContainEqual(
       expect.stringContaining("this morph is not a speech morph"),
     );
     expect(messages(text.replace("morph talk_gritted]]", "morph blink]]"))).toEqual([expect.stringContaining("`blink` is not a speech morph")]);
@@ -146,7 +146,7 @@ describe("the talking section of the portrait morphs guide chapter", () => {
   });
 
   test("the beep-synced example compiles, and the rules it states are the rules the compiler reports", () => {
-    const beep = examples().find((text) => text.includes("sync = beep"))!;
+    const beep = examples().find((text) => text.includes('sync = "beep"'))!;
     expect(chapter()).toMatch(/\| `sync` \| `none` \|/);
     expect(talking()).toContain("### Flapping on the beeps");
     expect(diagnosticsOf(beep)).toEqual([]);
@@ -155,7 +155,7 @@ describe("the talking section of the portrait morphs guide chapter", () => {
       expect.stringContaining("`iteration_delay_min` does not apply to a morph with `sync = beep`"),
       expect.stringContaining("`iteration_delay_max` does not apply to a morph with `sync = beep`"),
     ]);
-    expect(messages(beep.replace("    trigger = speech\n", ""))).toEqual([expect.stringContaining("`sync` applies only to a speech morph")]);
+    expect(messages(beep.replace('    trigger = "speech"\n', ""))).toEqual([expect.stringContaining("`sync` applies only to a speech morph")]);
   });
 });
 
@@ -187,9 +187,9 @@ describe("the portrait morphs guide chapter", () => {
 
   test("the first blink's `unless` keeps a closed look silent; without it the closed choice warns, and a folder lacking a state warns on the morph", () => {
     const first = examples()[0]!;
-    expect(first).toContain("unless = eyes.closed");
+    expect(first).toContain('unless = "eyes.closed"');
     expect(diagnosticsOf(first, undefined, "[[mia:eyes.closed]]")).toEqual([]);
-    const plain = first.replace("  unless = eyes.closed\n", "");
+    const plain = first.replace('  unless = "eyes.closed"\n', "");
     const overridden = diagnosticsOf(plain, undefined, "[[mia:eyes.closed]]");
     expect(overridden.map((d) => d.message)).toEqual([expect.stringContaining("`blink` plays on this look and rests its `eyes` on `open`")]);
     expect(diagnosticsOf(plain)).toEqual([]);
@@ -202,8 +202,8 @@ describe("the portrait morphs guide chapter", () => {
   });
 
   test("the chapter's `rest` example rests on a state its keyframes never show, on looks its `when` admits", () => {
-    const smile = examples().find((example) => example.includes("morph talk_smile"))!;
-    expect(smile).toContain("when = mouth.teeth");
+    const smile = examples().find((example) => example.includes("define morph.talk_smile"))!;
+    expect(smile).toContain('when = "mouth.teeth"');
     expect(diagnosticsOf(smile, undefined, "[[mia:mouth.teeth]]")).toEqual([]);
     expect(chapter()).toContain("### Keeping a morph off a look");
     expect(chapter()).toContain("### Where a morph rests");
@@ -265,7 +265,7 @@ describe("the portrait morphs guide chapter", () => {
     expect(chapter()).not.toMatch(/where the morph starts|than the morph starts from|first pose is the state a portrait has to rest in/);
 
     const text = chapter();
-    expect(text).toContain("the last pose with the default `direction = normal`, the first with `reverse`, and for the alternating directions whichever end the final play reaches");
+    expect(text).toContain("the last pose with the default `direction = \"normal\"`, the first with `reverse`, and for the alternating directions whichever end the final play reaches");
     expect(text).not.toMatch(/returns to the state it was drawn in|holds its last pose when it finishes|End on it too/);
   });
 
@@ -278,12 +278,12 @@ describe("the portrait morphs guide chapter", () => {
 
   test("the moving-layers section teaches the values, rest values and order the player uses", () => {
     const text = chapter();
-    const moving = examples().find((example) => example.includes("eyebrows { translate = 0 8px }"))!;
+    const moving = examples().find((example) => example.includes('eyebrows { translate = "0 8px" }'))!;
     expect(moving).toBeDefined();
     expect(diagnosticsOf(moving)).toEqual([]);
-    const second = examples().find((example) => example.includes("brows { state = down }"))!;
+    const second = examples().find((example) => example.includes('brows { state = "down" }'))!;
     expect(diagnosticsOf(second)).toEqual([]);
-    const late = second.replace("      brows { state = up }\n    }\n    50%", "    }\n    50%");
+    const late = second.replace('      brows { state = "up" }\n    }\n    (50%)', "    }\n    (50%)");
     expect(late).not.toBe(second);
     expect(diagnosticsOf(late).map((d) => d.message)).toContainEqual(expect.stringContaining("`brows` takes a `state` in a later keyframe but not in the first one"));
     const rest = buildMorphMotion([{ eyes: { state: "open" } }, { eyes: { state: "closed" }, nose: { translate: "0 1px", rotate: "1deg", scale: "2", transform: "skewX(1deg)", transform_origin: "left top", opacity: 0.5 } }])!;
@@ -444,7 +444,7 @@ describe("the art and warnings the portrait morphs guide teaches", () => {
     expect(partnerTracks(skipsUndrawn).length).toBeGreaterThan(0);
     const text = chapter();
     expect(text).toContain("`partner` may also list several labels in priority order. In each pose the first listed label that pose draws decides");
-    expect(examples().some((example) => example.includes("eyeball-shadow-right {") && example.includes("eyelash-right\n        eyelash-top-right"))).toBe(true);
+    expect(examples().some((example) => example.includes("(eyeball-shadow-right) {") && example.includes('"eyelash-right"\n        "eyelash-top-right"'))).toBe(true);
   });
 
   test("the troubleshooting list covers the warnings the bake reports", () => {
@@ -498,16 +498,16 @@ describe("the portraits made of image files section of the portrait morphs guide
     (program.diagnostics?.[URI] ?? []).map((d) => (typeof d.message === "string" ? d.message : d.message.value));
 
   test("the overlay blink and the talk compile against the painted files with no diagnostics and play on the picture", () => {
-    const ava = imageFilesExamples().find((text) => text.includes("define ava as character"))!;
-    expect(ava).toContain("50% { lids { state = on } }");
+    const ava = imageFilesExamples().find((text) => text.includes("define character.ava"))!;
+    expect(ava).toContain('(50%) { lids { state = "on" } }');
     const program = compilePainted(ava);
     expect(diagnostics(program)).toEqual([]);
     expect(program.morphs?.picks?.["ava"]?.["talk"]).toEqual([expect.objectContaining({ morphs: ["blink", "talk"], image: "ava" })]);
   });
 
   test("the keyed layered_image compiles with no diagnostics, and the overlay blink plays on it", () => {
-    const kit = imageFilesExamples().find((text) => text.includes("define kit as layered_image"))!;
-    const blink = imageFilesExamples()[0]!.slice(imageFilesExamples()[0]!.indexOf("morph blink"), imageFilesExamples()[0]!.indexOf("morph talk"));
+    const kit = imageFilesExamples().find((text) => text.includes("define layered_image.kit"))!;
+    const blink = imageFilesExamples()[0]!.slice(imageFilesExamples()[0]!.indexOf("define morph.blink"), imageFilesExamples()[0]!.indexOf("define morph.talk"));
     const program = compilePainted(`${kit}\n${blink}\nscene start\n  [[kit]]\nend\n`);
     expect(diagnostics(program)).toEqual([]);
     expect(program.morphs?.variants["kit"]).toEqual([expect.objectContaining({ morphs: ["blink"], image: "kit" })]);
@@ -515,8 +515,8 @@ describe("the portraits made of image files section of the portrait morphs guide
 
   test("an unkeyed list gives its layers no group, as the section says", () => {
     expect(imageFilesSection()).toContain("A list without keys, such as `assets = { kit_base, kit_lids }`, gives its layers no names");
-    const blink = imageFilesExamples()[0]!.slice(imageFilesExamples()[0]!.indexOf("morph blink"), imageFilesExamples()[0]!.indexOf("morph talk"));
-    const program = compilePainted(`define kit as layered_image with\n  assets = { kit_base, kit_lids }\nend\n\n${blink}\nscene start\n  [[kit]]\nend\n`);
+    const blink = imageFilesExamples()[0]!.slice(imageFilesExamples()[0]!.indexOf("define morph.blink"), imageFilesExamples()[0]!.indexOf("define morph.talk"));
+    const program = compilePainted(`define layered_image.kit {\n  assets = { kit_base, kit_lids }\n}\n\n${blink}\nscene start\n  [[kit]]\nend\n`);
     expect(program.morphs?.variants["kit"]).toBeUndefined();
   });
 });

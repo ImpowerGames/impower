@@ -105,8 +105,8 @@ describe("the bending box sample and its worked example in Screens (#3066)", () 
     for (const line of [...screen!.split("\n"), ...story!.split("\n").slice(1, -2)]) {
       expect(SAMPLE_SCRIPT).toContain(line);
     }
-    expect(SAMPLE_SCRIPT).toContain("  image = ui_arrow");
-    expect(around).toContain("@pressed { image = ui_button:pose.pressed }");
+    expect(SAMPLE_SCRIPT).toContain('  image = "ui_arrow"');
+    expect(around).toContain('(@pressed) { image = "ui_button:pose.pressed" }');
   });
 
   test("the layer names in the worked section are the art's", () => {
