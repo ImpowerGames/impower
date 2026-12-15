@@ -139,7 +139,9 @@ export default function Preview(_props: PreviewProps) {
           : "bg-preview-mat",
       )}
     >
-      {inStrip ? null : <PreviewTopBar />}
+      {inStrip ? null : (
+        <PreviewTopBar class={framed ? "mt-preview-stage-gap" : undefined} />
+      )}
       {phone ? (
         <>
           {card}
