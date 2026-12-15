@@ -745,6 +745,7 @@ async function measureRun(options, deps) {
                 await page.waitForTimeout(options.settle + 1500);
                 offered = await listed();
                 for (let waited = 0; !offered.options && waited < options.timeout; waited += COMPLETION_RETRY_MS) {
+                  for (const character of [spot.start, spot.start + options.accept.length]) await select(character, character);
                   await page.keyboard.press("Control+Space");
                   await deps.waitLanguageSurface(page, "completion", { timeout: COMPLETION_RETRY_MS });
                   offered = await listed();
@@ -752,6 +753,7 @@ async function measureRun(options, deps) {
                   await page.waitForTimeout(options.settle + 1500);
                   offered = await listed();
                 }
+                if (!offered.options) await shoot("unoffered");
                 if (!offered.options) throw new Error(`the editor offers no completion after ${JSON.stringify(options.accept)} on line ${options.line}, so there is no suggestion to accept`);
                 versionBefore = await page.evaluate(() => window.__measureState?.programVersion ?? null);
                 await takeLog(page);
