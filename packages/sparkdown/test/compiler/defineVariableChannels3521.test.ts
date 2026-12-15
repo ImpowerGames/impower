@@ -104,6 +104,19 @@ describe("a variable written as a value in a define, in the compile-time channel
     expect(diagnostics.map((d: any) => d.message).join("\n")).not.toContain("is required");
   });
 
+  test("a layer's `method` naming a variable with no literal initial value is reported on that value, in place of the layer's missing-method message", () => {
+    const { diagnostics } = compile(`const how = string.lower("BEND")\n${morph(`  blend = "fade"\n  layers {\n    lip {\n      blend = "morph"\n      method = how\n    }\n  }\n  timing {\n    trigger = "change"\n  }`)}`);
+    const messages = diagnostics.map((d: any) => d.message).join("\n");
+    expect(diagnostics.filter((d: any) => d.severity === 1).map((d: any) => [d.text, d.message.includes("before the game starts")])).toEqual([["how", true]]);
+    expect(messages).not.toContain("needs a `method`");
+  });
+
+  test("`timing.trigger` naming a variable with no literal initial value is reported on that value", () => {
+    const { diagnostics } = compile(`const when_ = string.lower("CHANGE")\n${morph(`  method = "match"\n  timing {\n    trigger = when_\n  }`)}`);
+    const reported = diagnostics.filter((d: any) => d.text === "when_");
+    expect(reported.map((d: any) => [d.severity, d.message.includes("needs `trigger` before the game starts")])).toEqual([[1, true]]);
+  });
+
   for (const keyword of ["const", "store"]) {
     test(`a style picture reads \`image = pic\` with \`${keyword} pic = "bg"\` as \`image = "bg"\``, () => {
       const literal = compile(`define style.card {\n  image = "bg"\n}\n`);

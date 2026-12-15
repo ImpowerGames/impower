@@ -412,10 +412,14 @@ function scalarText(expr: AstExpr, ctx: LowerContext): string | null {
 // value-level: an already-read string value, holding only a number
 const NUMBER_TEXT = /^[-+]?(?:\d+(?:[.]\d*)?|[.]\d+)(?:[eE][-+]?\d+)?$/;
 
+function typedText(text: string, reading: ScalarReading): string | number {
+  // value-level: an already-read string value, holding only a number
+  return reading === "typed" && NUMBER_TEXT.test(text) ? Number(text) : text;
+}
+
 function readScalar(expr: AstExpr, reading: ScalarReading, ctx: LowerContext): unknown {
   const text = scalarText(expr, ctx);
-  // value-level: an already-read string value, holding only a number
-  if (text !== null) return reading === "typed" && NUMBER_TEXT.test(text) ? Number(text) : text;
+  if (text !== null) return typedText(text, reading);
   const range = rangeOf(expr.location, ctx);
   const source = ctx.read(range.from, range.to).trim();
   if (reading === "literal") return source;
@@ -439,7 +443,7 @@ function readScalar(expr: AstExpr, reading: ScalarReading, ctx: LowerContext): u
 function variableLiteral(name: PathName[], reading: ScalarReading, options: ScalarOptions): unknown {
   const value = options.lookup?.(name[0]!.name);
   if (value === null || value === undefined) return undefined;
-  return reading === "typed" && typeof value === "string" && NUMBER_TEXT.test(value) ? Number(value) : value;
+  return typeof value === "string" ? typedText(value, reading) : value;
 }
 
 function variableName(expr: AstExpr, reading: ScalarReading) {
