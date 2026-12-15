@@ -148,16 +148,42 @@ describe("a story with no start scene (#3452)", () => {
 });
 
 describe("a function or an orphan branch named for a builtin global (#3452)", () => {
+  const FUNCTION = ["function game()", "  return 1", "end"];
+  const BRANCH = ["branch game", "  Ho.", "end"];
+  const collisions = (program: SparkProgram, uri: string) =>
+    reportsIn(program, uri)
+      .filter(({ message }) => message.includes("`game` is a builtin global"))
+      .map(({ at, origin }) => ({ at, origin }));
+
   test.each([
-    ["function", ["function game()", "  return 1", "end"]],
-    ["branch", ["branch game", "  Ho.", "end"]],
-  ])("a %s is reported by the fast tier, in any script", (_, declared) => {
+    ["function", FUNCTION, 9],
+    ["branch", BRANCH, 7],
+  ])("a %s is reported by the fast tier, in any script", (_, declared, character) => {
     const program = project({ [MAIN]: lines(...declared, ...START), [OTHER]: lines(...declared) }).compile();
     for (const uri of [MAIN, OTHER]) {
-      expect(reportsIn(program, uri).filter(({ message }) => message.includes("`game` is a builtin global")).map(({ origin }) => origin)).toEqual([
-        FAST_TIER_ORIGIN,
-      ]);
+      expect(collisions(program, uri)).toEqual([{ at: `0:${character}`, origin: FAST_TIER_ORIGIN }]);
     }
+  });
+
+  test.each([
+    ["a line comment above a function", ["-- helper function", ...FUNCTION, ...START], "1:9"],
+    ["a block comment above a function", ["--[[ helper function ]]", ...FUNCTION, ...START], "1:9"],
+    ["a comment between the keyword and the name", ["function --[[ the function ]] game()", "  return 1", "end", ...START], "0:30"],
+    ["a line comment above a branch", ["-- next branch", ...BRANCH, ...START], "1:7"],
+    ["a line of story above a function", ["scene start", "  This is a function", "  function game() return 1 end", "end"], "2:11"],
+  ])("is reported when the word function or branch stands right before it: %s", (_, script, at) => {
+    expect(collisions(project({ [MAIN]: lines(...script) }).compile(), MAIN)).toEqual([{ at, origin: FAST_TIER_ORIGIN }]);
+  });
+
+  test("stays reported when an edit puts such a comment above it", () => {
+    const { compile, edit } = project({ [MAIN]: lines(...FUNCTION, ...START) });
+    compile();
+    expect(collisions(edit(MAIN, "function game", "-- helper function\nfunction game"), MAIN)).toEqual([{ at: "1:9", origin: FAST_TIER_ORIGIN }]);
+  });
+
+  test("is looked for in reasonable time after the word function and a long rule of dashes", () => {
+    const { compile } = project({ [MAIN]: lines("scene start", `  A function ${"-".repeat(200)}`, "  [[clear]]", "  function game() return 1 end", "end") });
+    expect(collisions(compile(), MAIN)).toEqual([{ at: "3:11", origin: FAST_TIER_ORIGIN }]);
   });
 });
 

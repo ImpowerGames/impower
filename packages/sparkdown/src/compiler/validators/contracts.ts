@@ -116,13 +116,14 @@ export interface LoweredFlow {
   to: number;
 }
 
-export interface StoryFlows {
+export interface ScriptStory {
+  read(from: number, to: number): string;
   flowsAt(statementFrom: number): readonly LoweredFlow[];
 }
 
 export interface ScriptRule {
   name: string;
-  check(statements: readonly NodeView[], script: ScriptFacts, story: StoryFlows): Outcome[];
+  check(statements: readonly NodeView[], script: ScriptFacts, story: ScriptStory): Outcome[];
 }
 
 export interface ProjectItem {

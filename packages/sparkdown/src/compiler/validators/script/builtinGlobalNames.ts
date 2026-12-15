@@ -1,12 +1,28 @@
+import { skipComment } from "../../typecheck/readLuauAst";
 import { DiagnosticSeverity } from "../../types/SparkDiagnostic";
 import { findWithin } from "../../utils/declarationOnly";
 import { diagnosticMarkup } from "../../utils/diagnosticMarkup";
-import type { LoweredFlow, NodeView, Outcome, ScriptFacts, ScriptRule } from "../contracts";
-import { scriptReader } from "../viewReader";
+import type { LoweredFlow, NodeView, Outcome, ScriptFacts, ScriptRule, ScriptStory } from "../contracts";
 
 export const BUILTIN_GLOBAL_NAME_CODE = "builtin-global-name";
 
-const FLOW_NAME = /\b(?:function|branch)\b(?:\s|--\[(=*)\[[^]*?\]\1\]|--.*)*(\w+)/g;
+const FLOW_KEYWORD = /\b(?:function|branch)\b/g;
+const WORD = /\w+/y;
+const SPACE = /\s+/y;
+
+function matchAt(pattern: RegExp, text: string, at: number): string | undefined {
+  pattern.lastIndex = at;
+  return pattern.exec(text)?.[0];
+}
+
+function wordAfter(text: string, from: number): string | undefined {
+  let at = from;
+  for (;;) {
+    const next = text.startsWith("--", at) ? skipComment(text, at, text.length) : at + (matchAt(SPACE, text, at)?.length ?? 0);
+    if (next === at) return matchAt(WORD, text, at);
+    at = next;
+  }
+}
 
 function sceneNames(statements: readonly NodeView[], script: ScriptFacts): LoweredFlow[] {
   return statements.flatMap((statement) => {
@@ -16,12 +32,13 @@ function sceneNames(statements: readonly NodeView[], script: ScriptFacts): Lower
   });
 }
 
-function statementsNamingFlows(statements: readonly NodeView[], script: ScriptFacts): Set<number> {
+function statementsNamingFlows(statements: readonly NodeView[], script: ScriptFacts, story: ScriptStory): Set<number> {
   const found = new Set<number>();
-  const text = scriptReader(statements)(0, statements.at(-1)?.to ?? 0);
+  const text = story.read(0, statements.at(-1)?.to ?? 0);
   let at = 0;
-  for (const match of text.matchAll(FLOW_NAME)) {
-    if (!script.builtinNames.has(match[2]!)) continue;
+  for (const match of text.matchAll(FLOW_KEYWORD)) {
+    const name = wordAfter(text, match.index + match[0].length);
+    if (!name || !script.builtinNames.has(name)) continue;
     while (at < statements.length && statements[at]!.to <= match.index) at += 1;
     const statement = statements[at];
     if (statement && statement.from <= match.index) found.add(statement.from);
@@ -32,7 +49,7 @@ function statementsNamingFlows(statements: readonly NodeView[], script: ScriptFa
 export const BUILTIN_GLOBAL_NAMES: ScriptRule = {
   name: "builtinGlobalNames",
   check(statements, script, story) {
-    const flows = [...statementsNamingFlows(statements, script)]
+    const flows = [...statementsNamingFlows(statements, script, story)]
       .flatMap((from) => story.flowsAt(from))
       .filter(({ name }) => script.builtinNames.has(name));
     const reported = new Set<string>();

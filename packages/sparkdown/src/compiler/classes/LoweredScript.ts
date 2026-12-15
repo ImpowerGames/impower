@@ -19,10 +19,10 @@ import {
   refusedAtTopLevel,
 } from "../utils/storyAssembly";
 import { topLevelNodes } from "../utils/topLevelNodes";
-import type { LoweredFlow, ScriptFacts, StoryFlows } from "../validators/contracts";
+import type { LoweredFlow, ScriptFacts, ScriptStory } from "../validators/contracts";
 import { CompilationAnnotator, type CompiledBlock } from "./annotators/CompilationAnnotator";
 
-export class LoweredScript implements StoryFlows {
+export class LoweredScript implements ScriptStory {
   protected _annotator?: CompilationAnnotator;
   protected _text?: Text;
   protected _nodes?: readonly SyntaxNode[];
@@ -31,7 +31,7 @@ export class LoweredScript implements StoryFlows {
 
   constructor(
     protected readonly tree: Tree,
-    protected readonly read: (from: number, to: number) => string,
+    readonly read: (from: number, to: number) => string,
     protected readonly facts: ScriptFacts,
   ) {}
 

@@ -16,7 +16,6 @@ import {
   type OpenBlock,
 } from "../../utils/openBlocks";
 import type { NodeView, Outcome, ScriptRule } from "../contracts";
-import { scriptReader } from "../viewReader";
 
 export const UNEXPECTED_END_CODE = "unexpected-end";
 export const END_IN_STORY_TEXT_CODE = "end-in-story-text";
@@ -38,9 +37,8 @@ function textAfterEnd(statement: NodeView, endKeyword: { from: number; to: numbe
 
 export const OPEN_BLOCKS: ScriptRule = {
   name: "openBlocks",
-  check(statements, script) {
+  check(statements, script, { read }) {
     const outcomes: Outcome[] = [];
-    const read = scriptReader(statements);
     const documentText = () => read(0, statements.at(-1)?.to ?? 0);
     const open: OpenEntry[] = [];
     const report = (

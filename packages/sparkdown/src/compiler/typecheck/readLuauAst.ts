@@ -1034,7 +1034,7 @@ function appendAll<T>(target: T[], items: readonly T[]): void {
   for (const item of items) target.push(item);
 }
 
-function skipComment(text: string, at: number, to: number): number {
+export function skipComment(text: string, at: number, to: number): number {
   const long = /^--\[(=*)\[/.exec(text.slice(at, at + 64));
   if (long) {
     const close = text.indexOf(`]${long[1]}]`, at + long[0].length);
