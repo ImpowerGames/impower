@@ -85,6 +85,17 @@ describe("a variable name completes in a define value (I-3513)", () => {
     });
   }
 
+  it("not after a dot", () => {
+    expect(labelsAt(VARIABLES + "define style.card {\n  margin = theme.ra|\n}\n")).not.toContain("radius");
+    expect(labelsAt(VARIABLES + "define morph.blink {\n  duration = theme.|\n}\n")).not.toContain("radius");
+  });
+
+  it("not a const declared inside a function", () => {
+    const labels = labelsAt('function helper()\n  const inner_pad = "10px"\nend\n\n' + VARIABLES + "define style.card {\n  margin = ra|\n}\n");
+    expect(labels).toContain("radius");
+    expect(labels).not.toContain("inner_pad");
+  });
+
   it("in a color and a character value, as before", () => {
     expect(labelsAt(VARIABLES + "define color.x {\n  value = ti|\n}\n")).toEqual(expect.arrayContaining(VARIABLE_NAMES));
     expect(labelsAt(VARIABLES + "define character.x {\n  name = he|\n}\n")).toEqual(expect.arrayContaining(VARIABLE_NAMES));
@@ -165,5 +176,38 @@ describe("hovering a variable in a define value shows its declaration (I-3513)",
   it("a key that shares a variable's name shows no declaration", async () => {
     const value = await hoverAt("const gap = 4\n\ndefine stream.log {\n  gap = 2\n}\n", "gap");
     expect(value).not.toContain("const gap");
+  });
+
+  it("the top-level declaration, not a const of the same name inside a function", async () => {
+    const text = 'function helper()\n  const radius = "99px"\nend\n\n' + VARIABLES + "define style.card {\n  margin = radius\n}\n";
+    expect(await hoverAt(text, "radius")).toContain('const radius = "0px"');
+    const local = 'function helper()\n  const inner_pad = "10px"\nend\n\ndefine style.card {\n  margin = inner_pad\n}\n';
+    expect(await hoverAt(local, "inner_pad")).not.toContain("const inner_pad");
+  });
+
+  it("a variable declared in another script", async () => {
+    const OTHER = "file:///proj/vars.sd";
+    const documents = new SparkdownDocumentRegistry(["declarations", "references"]);
+    const text = "define style.card {\n  margin = radius\n}\n";
+    documents.set({ textDocument: { uri: OTHER, text: VARIABLES, version: 1, languageId: "sparkdown" } });
+    documents.set({ textDocument: { uri: MAIN, text, version: 1, languageId: "sparkdown" } });
+    const scripts = new Map(
+      [OTHER, MAIN].map((uri) => [
+        uri,
+        { annotations: documents.annotations(uri), tree: documents.tree(uri), read: (from: number, to: number) => documents.get(uri)!.read(from, to) },
+      ]),
+    );
+    const document = documents.get(MAIN)!;
+    const hover = await getHover(
+      document,
+      documents.tree(MAIN),
+      documents.annotations(MAIN),
+      compile(text),
+      config,
+      document.positionAt(text.indexOf("radius") + 1),
+      undefined,
+      () => scripts,
+    );
+    expect((hover?.contents as { value: string } | undefined)?.value ?? "").toContain('const radius = "0px"');
   });
 });

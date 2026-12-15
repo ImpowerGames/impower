@@ -1,7 +1,7 @@
 import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/classes/SparkdownDocument";
 import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types/SparkdownNodeName";
 import { ancestorMatching } from "@impower/sparkdown/src/compiler/utils/ancestorMatching";
-import { getLocalScope } from "@impower/sparkdown/src/compiler/utils/localScopes";
+import { getLocalScope, LOCAL_SCOPE_NODES } from "@impower/sparkdown/src/compiler/utils/localScopes";
 import { VARIABLE_DEFINITION_NAMES } from "@impower/sparkdown/src/compiler/utils/variableDefinitionNames";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
@@ -15,13 +15,20 @@ import {
 } from "vscode-languageserver";
 import { type AnnotatedScript } from "../annotations/getDeclarationScopes";
 
-export interface DefineVariable {
+interface DefineVariable {
   name: string;
   keyword: string;
   declaration: string;
 }
 
-export const defineVariables = (scripts: Map<string, AnnotatedScript>): Map<string, DefineVariable> => {
+const insideFunction = (node: SyntaxNode) => {
+  for (let parent = node.parent; parent; parent = parent.parent) {
+    if (LOCAL_SCOPE_NODES.constScopes.has(parent.name)) return true;
+  }
+  return false;
+};
+
+const defineVariables = (scripts: Map<string, AnnotatedScript>): Map<string, DefineVariable> => {
   const variables = new Map<string, DefineVariable>();
   for (const { annotations, tree, read } of scripts.values()) {
     if (!tree) continue;
@@ -33,7 +40,7 @@ export const defineVariables = (scripts: Map<string, AnnotatedScript>): Map<stri
         if (!variables.has(name) && getLocalScope(tree, cur.from, read, false, "var") === undefined) {
           const definition: SyntaxNode | null = ancestorMatching(tree.resolveInner(cur.from, 1), VARIABLE_DEFINITION_NAMES);
           const modifier = definition ? getDescendent("LuauScopeModifier", definition) : null;
-          if (definition && modifier) {
+          if (definition && modifier && !insideFunction(definition)) {
             variables.set(name, {
               name,
               keyword: read(modifier.from, modifier.to).trim(),
@@ -71,6 +78,7 @@ export const addDefineVariableCompletions = (
   const position = document.positionAt(offset);
   const line = document.getLineText(position.line);
   const from = offset - NAME_BEFORE.exec(line.slice(0, position.character))![0].length;
+  if (line[position.character - (offset - from) - 1] === ".") return;
   const to = offset + NAME_AFTER.exec(line.slice(position.character))![0].length;
   const range = document.range(from, to);
   for (const { name, keyword } of defineVariables(scripts).values()) {
