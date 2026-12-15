@@ -1,22 +1,21 @@
-import { writtenText } from "../../../sparkdown/src/display/displayStyle";
+import { writtenRuns } from "../../../sparkdown/src/display/displayRuns";
 import { ScreenplayToken } from "../types/ScreenplayToken";
 
 const INDENT = "  ";
 
-const cleanLine = (line: string): string => writtenText(line);
+const written = (t: ScreenplayToken): string => (t.styled ? writtenRuns(t.styled) : (t.text ?? ""));
 
 const cleanMultiline = (raw: string): string[] => {
-  const lines = raw.split("\n").map(cleanLine);
+  const lines = raw.split("\n");
   while (lines.length > 0 && lines[0] === "") lines.shift();
   while (lines.length > 0 && lines[lines.length - 1] === "") lines.pop();
   return lines;
 };
 
-const cleanInline = (raw: string): string =>
-  cleanLine(raw.replace(/\n+/g, " "));
+const cleanInline = (raw: string): string => raw.replace(/\n+/g, " ");
 
 const formatMeta = (key: string, rawValue: string): string[] => {
-  const lines = writtenText(rawValue)
+  const lines = rawValue
     .split("\n")
     .map((l) => l.replace(/^[ \t]+|[ \t]+$/g, ""));
   while (lines.length > 0 && lines[0] === "") lines.shift();
@@ -53,7 +52,7 @@ export const generateScreenplayReadingCopy = (tokens: ScreenplayToken[]): string
     }
     if (typeof t.tag === "string" && t.tag.startsWith("meta:")) {
       const key = t.tag.slice("meta:".length);
-      metaLines.push(...formatMeta(key, t.styled ?? t.text ?? ""));
+      metaLines.push(...formatMeta(key, written(t)));
       continue;
     }
 
@@ -71,45 +70,45 @@ export const generateScreenplayReadingCopy = (tokens: ScreenplayToken[]): string
       case "stitch":
         break;
       case "title": {
-        const lines = cleanMultiline(t.styled ?? t.text ?? "");
+        const lines = cleanMultiline(written(t));
         if (lines.length === 0) out.push("^:");
         else if (lines.length === 1) out.push(`^: ${lines[0]}`);
         else out.push("^:", ...lines.map((l) => `${INDENT}${l}`));
         break;
       }
       case "heading": {
-        const lines = cleanMultiline(t.styled ?? t.text ?? "").filter((l) => l.length > 0);
+        const lines = cleanMultiline(written(t)).filter((l) => l.length > 0);
         out.push(lines.length === 0 ? "$:" : `$: ${lines.join(" ")}`);
         break;
       }
       case "transitional": {
-        const lines = cleanMultiline(t.styled ?? t.text ?? "").filter((l) => l.length > 0);
+        const lines = cleanMultiline(written(t)).filter((l) => l.length > 0);
         out.push(lines.length === 0 ? "%:" : `%: ${lines.join(" ")}`);
         break;
       }
       case "action": {
-        const lines = cleanMultiline(t.styled ?? t.text ?? "");
+        const lines = cleanMultiline(written(t));
         if (lines.length > 0) out.push(...lines);
         break;
       }
       case "dialogue_character": {
-        const name = cleanInline(t.styled ?? t.text ?? "");
+        const name = cleanInline(written(t));
         const pos = positionMarker(t.position);
         out.push(pos ? `${name} ${pos}:` : `${name}:`);
         break;
       }
       case "dialogue_parenthetical": {
-        const text = cleanInline(t.styled ?? t.text ?? "");
+        const text = cleanInline(written(t));
         if (text.length > 0) out.push(`${INDENT}${text}`);
         break;
       }
       case "dialogue_content": {
-        const lines = cleanMultiline(t.styled ?? t.text ?? "");
+        const lines = cleanMultiline(written(t));
         if (lines.length > 0) out.push(...lines.map((l) => `${INDENT}${l}`));
         break;
       }
       case "choice": {
-        const inner = cleanInline(t.styled ?? t.text ?? "");
+        const inner = cleanInline(written(t));
         if (inner.length === 0) break;
         const wrapped =
           inner.startsWith("[") && inner.endsWith("]") ? inner : `[${inner}]`;

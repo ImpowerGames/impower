@@ -4,6 +4,7 @@ import { keyframeScale } from "@impower/spark-engine/src/game/modules/ui/utils/k
 import { captureProperty, restoreProperty } from "./domGlobalsRegistry";
 import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
 import { animations, TimedAnimation, TimedEffect, timeline } from "./timedAnimation";
+import { runsOf } from "@impower/spark-engine/test/harness/markedRuns";
 
 const source = `define P as image with
   src = "https://example.com/p.png"
@@ -46,7 +47,7 @@ const SETS = (keyframes: unknown) =>
 
 async function play(line: string) {
   const h = await setup();
-  const beat = h.game.module.interpreter.parse(line, "main", {} as any);
+  const beat = h.game.module.interpreter.parse(runsOf(line), "main", {} as any);
   void h.game.module.ui.image.write("portrait", beat.image!["portrait"]!, false);
   for (let i = 0; i < 10; i += 1) {
     await flushMicrotasks(10);

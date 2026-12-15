@@ -2,11 +2,13 @@ import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
 import {
   continueShowedSomething,
+  shownRuns,
   makeRuntimeStoryFromSource, type RecordingContext,
 } from "./runtimeRecordingHarness";
 import { testCompiler, testStory } from "../engineUnderTest";
 import { programContent, rootOf } from "../programListing";
-import { writtenText } from "../../src/display/displayStyle";
+import { writtenRuns, type DisplayRun } from "../../src/display/displayRuns";
+
 
 const URI = "inmemory:///main.sd";
 
@@ -51,10 +53,14 @@ function run(
         const read = (key: string) =>
           (table.value?.get(key) as { value?: unknown } | undefined)?.value;
         const out: Table = {};
-        for (const key of ["target", "character", "text"] as const) {
-          const value = read(key);
-          if (typeof value === "string") out[key] = value;
+        const target = read("target");
+        if (typeof target === "string") out.target = target;
+        const cue = read("cue") as { name?: DisplayRun[]; parenthetical?: DisplayRun[] } | null | undefined;
+        if (cue && typeof cue === "object") {
+          out.character = [writtenRuns(cue.name ?? []), writtenRuns(cue.parenthetical ?? [])].filter(Boolean).join(" ");
         }
+        const text = read("text");
+        if (Array.isArray(text)) out.text = shownRuns(text as DisplayRun[]);
         for (const key of [
           "pause",
           "extend",
@@ -71,7 +77,7 @@ function run(
 }
 
 const text = (step: Table[]) =>
-  step.map((table) => writtenText(table.text ?? "")).join("");
+  step.map((table) => table.text ?? "").join("");
 
 describe("a `..` on each side of a break carries on in the box after the click", () => {
   test.for<[string, string, string, string, string?]>([

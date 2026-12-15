@@ -55,18 +55,26 @@
                               }
                             },
                             {
-                              "key": "character",
+                              "key": "cue",
                               "value": {
-                                "type": "StringExpression",
-                                "content": [
-                                  "N"
+                                "type": "ObjectExpression",
+                                "entries": [
+                                  {
+                                    "key": "name",
+                                    "value": {
+                                      "type": "RunsExpression",
+                                      "content": [
+                                        "N"
+                                      ]
+                                    }
+                                  }
                                 ]
                               }
                             },
                             {
                               "key": "text",
                               "value": {
-                                "type": "StringExpression",
+                                "type": "RunsExpression",
                                 "content": [
                                   "I trust you."
                                 ]
@@ -111,18 +119,26 @@
                               }
                             },
                             {
-                              "key": "character",
+                              "key": "cue",
                               "value": {
-                                "type": "StringExpression",
-                                "content": [
-                                  "N"
+                                "type": "ObjectExpression",
+                                "entries": [
+                                  {
+                                    "key": "name",
+                                    "value": {
+                                      "type": "RunsExpression",
+                                      "content": [
+                                        "N"
+                                      ]
+                                    }
+                                  }
                                 ]
                               }
                             },
                             {
                               "key": "text",
                               "value": {
-                                "type": "StringExpression",
+                                "type": "RunsExpression",
                                 "content": [
                                   "Stay a while."
                                 ]

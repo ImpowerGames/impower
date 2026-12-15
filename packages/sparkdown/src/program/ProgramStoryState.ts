@@ -5,17 +5,8 @@ import type { InkObject } from "../runtime/Object";
 import { PushPopType } from "../runtime/PushPop";
 import { SimpleJson } from "../runtime/SimpleJson";
 import { StringBuilder } from "../runtime/StringBuilder";
-import { writtenText } from "../display/displayStyle";
-import {
-  codeWrittenTags,
-  equalsInColonTags,
-  equalsInColonTagsInSavedStrings,
-} from "../display/storyTags";
-import {
-  codeWrittenTagsInTable,
-  equalsInColonTagsInTable,
-  scannedTable,
-} from "../runtime/displayTables";
+import { hasContent, plainText, type DisplayRun } from "../display/displayRuns";
+import { RunMark, runsOf, tableRuns } from "../runtime/RunsValue";
 import { Tag } from "../runtime/Tag";
 import {
   MultiValue,
@@ -189,7 +180,7 @@ export interface ThreadCopy {
 
 export interface ChoiceCopy {
   readonly text: string;
-  readonly styledText: string;
+  readonly runs: readonly DisplayRun[];
   readonly tags: readonly string[] | null;
   readonly index: number;
   readonly sourcePath: string;
@@ -341,20 +332,20 @@ export interface SuspendedLineEnd {
   joined: boolean;
 }
 
-export function equalsInSavedValues(obj: Record<string, any>): void {
-  if (obj["tagEquals"] !== true) equalsInColonTagsInSavedStrings(obj, ["output", "carried"]);
+function savedRuns(saved: unknown, text: string): readonly DisplayRun[] {
+  if (typeof saved === "string") {
+    try {
+      const runs = JSON.parse(saved);
+      if (Array.isArray(runs)) return runs as DisplayRun[];
+    } catch {
+      return text ? [{ kind: "text", text }] : [];
+    }
+  }
+  return text ? [{ kind: "text", text }] : [];
 }
 
-function readOutput(
-  json: any[],
-  styleCodes: boolean,
-  tagCodes: boolean,
-  tagEquals: boolean,
-): InkObject[] {
-  const output = JsonSerialisation.JArrayToRuntimeObjList(json).map((obj) =>
-    !styleCodes ? scannedTable(obj) : !tagCodes ? codeWrittenTagsInTable(obj) : obj,
-  );
-  return tagEquals ? output : output.map((obj) => equalsInColonTagsInTable(obj));
+function readOutput(json: any[]): InkObject[] {
+  return JsonSerialisation.JArrayToRuntimeObjList(json);
 }
 
 export class ProgramStoryState {
@@ -398,7 +389,7 @@ export class ProgramStoryState {
   constructor(
     protected _root: ProgramRoot,
     public variablesState: VariablesState,
-    protected _cleanWhitespace: (text: string) => string,
+    protected _cleanRuns: (runs: readonly DisplayRun[]) => DisplayRun[],
     protected _noteChanged: () => void = () => {},
     public callStack: CallStack,
   ) {
@@ -649,7 +640,7 @@ export class ProgramStoryState {
         this.outputCut = this.outputStream.length;
       }
     }
-    if (obj instanceof StringValue) {
+    if (obj instanceof StringValue || obj instanceof RunMark) {
       if (this.inStringEvaluation) {
         const currEl = this.callStack.currentElement!;
         if (
@@ -657,14 +648,14 @@ export class ProgramStoryState {
           currEl.functionStartInOutputStream > this._openStringIndex &&
           this.innermostOpenString < currEl.functionStartInOutputStream
         ) {
-          if (obj.isNewline) return;
-          if (obj.isNonWhitespace) this.MarkFunctionsShown();
+          if (obj instanceof RunMark || obj.isNonWhitespace) this.MarkFunctionsShown();
+          else if (obj.isNewline) return;
         }
         this.outputStream.push(obj);
         this.OutputStreamDirty();
         return;
       }
-      const listText = this.TrySplittingHeadTailWhitespace(obj);
+      const listText = obj instanceof StringValue ? this.TrySplittingHeadTailWhitespace(obj) : null;
       if (listText !== null) {
         for (const textObj of listText) {
           this.PushToOutputStreamIndividual(textObj);
@@ -704,14 +695,11 @@ export class ProgramStoryState {
         }
       }
     } else if (obj instanceof ObjectValue) {
-      const tableText = obj.value?.get("text");
-      if (
-        tableText instanceof StringValue &&
-        tableText.isNonWhitespace &&
-        new StringValue(writtenText(tableText.value ?? "")).isNonWhitespace
-      ) {
+      if (hasContent(tableRuns(obj))) {
         this.MarkFunctionsShown();
       }
+    } else if (obj instanceof RunMark) {
+      this.MarkFunctionsShown();
     }
     if (includeInOutput) {
       this.outputStream.push(obj);
@@ -743,7 +731,7 @@ export class ProgramStoryState {
     }
     for (let i = this.outputStream.length - 1; i >= functionStartPoint; i--) {
       const obj = this.outputStream[i];
-      if (obj instanceof ObjectValue) break;
+      if (obj instanceof ObjectValue || obj instanceof RunMark) break;
       if (!(obj instanceof StringValue)) continue;
       if (obj.isNewline || obj.isInlineWhitespace) {
         this.outputStream.splice(i, 1);
@@ -768,7 +756,7 @@ export class ProgramStoryState {
   get outputStreamEndsInNewline(): boolean {
     for (let i = this.outputStream.length - 1; i >= 0; i--) {
       const obj = this.outputStream[i];
-      if (obj instanceof ControlCommand) break;
+      if (obj instanceof ControlCommand || obj instanceof RunMark) break;
       if (obj instanceof StringValue) {
         if (obj.isNewline) return true;
         else if (obj.isNonWhitespace) break;
@@ -779,7 +767,7 @@ export class ProgramStoryState {
 
   get outputStreamContainsContent(): boolean {
     for (const content of this.outputStream) {
-      if (content instanceof StringValue || content instanceof ObjectValue) {
+      if (content instanceof StringValue || content instanceof ObjectValue || content instanceof RunMark) {
         return true;
       }
     }
@@ -920,57 +908,47 @@ export class ProgramStoryState {
     this.didSafeExit = true;
   }
 
-  protected _textDirty = true;
-  protected _styledTextDirty = true;
+  protected _runsDirty = true;
   protected _tagsDirty = true;
-  protected _currentText: string | null = null;
-  protected _currentStyledText: string | null = null;
+  protected _currentRuns: readonly DisplayRun[] = [];
   protected _currentTags: string[] = [];
 
   OutputStreamDirty(): void {
-    this._textDirty = true;
-    this._styledTextDirty = true;
+    this._runsDirty = true;
     this._tagsDirty = true;
   }
 
-  get currentText(): string | null {
-    if (this._textDirty) {
-      this._currentText = this._cleanWhitespace(
-        writtenText(this.outputText()),
-      );
-      this._textDirty = false;
+  get currentRuns(): readonly DisplayRun[] {
+    if (this._runsDirty) {
+      this._currentRuns = this._cleanRuns(this.outputRuns());
+      this._runsDirty = false;
     }
-    return this._currentText;
+    return this._currentRuns;
   }
 
-  get currentStyledText(): string | null {
-    if (this._styledTextDirty) {
-      this._currentStyledText = this._cleanWhitespace(this.outputText());
-      this._styledTextDirty = false;
-    }
-    return this._currentStyledText;
+  get currentText(): string {
+    return plainText(this.currentRuns);
   }
 
-  protected outputText(): string {
-    const sb = new StringBuilder();
+  protected outputRuns(): DisplayRun[] {
+    const shown: InkObject[] = [];
     let inTag = false;
     for (const outputObj of this.outputStream) {
-      if (!inTag && outputObj instanceof StringValue) {
-        sb.Append(outputObj.value);
-      } else if (!inTag && outputObj instanceof ObjectValue) {
-        const tableText = outputObj.value?.get("text");
-        if (tableText instanceof StringValue && tableText.value) {
-          sb.Append(tableText.value);
-        }
-      } else if (outputObj instanceof ControlCommand) {
+      if (outputObj instanceof ControlCommand) {
         if (outputObj.commandType == ControlCommand.CommandType.BeginTag) {
           inTag = true;
         } else if (outputObj.commandType == ControlCommand.CommandType.EndTag) {
           inTag = false;
         }
+      } else if (!inTag) {
+        shown.push(outputObj);
       }
     }
-    return sb.toString();
+    return runsOf(shown);
+  }
+
+  protected cleanTagText(text: string): string {
+    return plainText(this._cleanRuns([{ kind: "text", text }]));
   }
 
   get currentTags(): string[] {
@@ -982,13 +960,13 @@ export class ProgramStoryState {
         if (outputObj instanceof ControlCommand) {
           if (outputObj.commandType == ControlCommand.CommandType.BeginTag) {
             if (inTag && sb.Length > 0) {
-              this._currentTags.push(this._cleanWhitespace(writtenText(sb.toString())));
+              this._currentTags.push(this.cleanTagText(sb.toString()));
               sb.Clear();
             }
             inTag = true;
           } else if (outputObj.commandType == ControlCommand.CommandType.EndTag) {
             if (sb.Length > 0) {
-              this._currentTags.push(this._cleanWhitespace(writtenText(sb.toString())));
+              this._currentTags.push(this.cleanTagText(sb.toString()));
               sb.Clear();
             }
             inTag = false;
@@ -1006,7 +984,7 @@ export class ProgramStoryState {
         }
       }
       if (sb.Length > 0) {
-        this._currentTags.push(this._cleanWhitespace(writtenText(sb.toString())));
+        this._currentTags.push(this.cleanTagText(sb.toString()));
         sb.Clear();
       }
       this._tagsDirty = false;
@@ -1137,9 +1115,6 @@ export class ProgramStoryState {
     writer.WriteProperty("output", (w) =>
       JsonSerialisation.WriteListRuntimeObjs(w, this.outputStream),
     );
-    writer.WriteProperty("styleCodes", true);
-    writer.WriteProperty("tagCodes", true);
-    writer.WriteProperty("tagEquals", true);
     if (this.carried) {
       const carried = this.carried;
       writer.WriteProperty("carried", (w) =>
@@ -1192,7 +1167,7 @@ export class ProgramStoryState {
         for (const choice of this.generatedChoices) {
           w.WriteObjectStart();
           w.WriteProperty("text", choice.text);
-          w.WriteProperty("styled", choice.styledText);
+          w.WriteProperty("runs", JSON.stringify(choice.runs));
           w.WriteProperty("tags", (tw) => {
             tw.WriteArrayStart();
             for (const tag of choice.tags ?? []) {
@@ -1379,7 +1354,7 @@ export class ProgramStoryState {
       threadCounter: this.callStack._threadCounter,
       choices: this.generatedChoices.map((choice) => ({
         text: choice.text,
-        styledText: choice.styledText,
+        runs: choice.runs,
         tags: choice.tags ? choice.tags.slice() : null,
         index: choice.index,
         sourcePath: choice.sourcePath,
@@ -1544,7 +1519,7 @@ export class ProgramStoryState {
         remap(saved.previousFlow),
       );
       choice.text = saved.text;
-      choice.styledText = saved.styledText;
+      choice.runs = saved.runs;
       choice.tags = saved.tags ? saved.tags.slice() : null;
       choice.index = saved.index;
       choice.sourcePath = placedChoice.sourcePath ?? saved.sourcePath;
@@ -1673,7 +1648,6 @@ export class ProgramStoryState {
 
   readState(obj: Record<string, any>, codec: StateCodec): void {
     codec.check?.(obj);
-    equalsInSavedValues(obj);
     this.beginLoad();
     codec.beginRead?.();
     try {
@@ -1726,15 +1700,12 @@ export class ProgramStoryState {
     this.evaluationStack = JsonSerialisation.JArrayToRuntimeObjList(
       obj["evalStack"],
     );
-    const styleCodes = obj["styleCodes"] === true;
-    const tagCodes = obj["tagCodes"] === true;
-    const tagEquals = obj["tagEquals"] === true;
-    this.outputStream = readOutput(obj["output"], styleCodes, tagCodes, tagEquals);
+    this.outputStream = readOutput(obj["output"]);
     this.ForgetOpenStrings();
     this._openStringIndex = -1;
     this.carried = obj["carried"]
       ? {
-          output: readOutput(obj["carried"], styleCodes, tagCodes, tagEquals),
+          output: readOutput(obj["carried"]),
           lineEndPending: obj["carriedLineEndPending"] === true,
           addresses: codec.readAddresses(obj["carriedAddresses"]),
         }
@@ -1813,11 +1784,7 @@ export class ProgramStoryState {
         this.readPreviousFlow(saved),
       );
       choice.text = String(saved["text"] ?? "");
-      const styled =
-        typeof saved["styled"] === "string" ? saved["styled"] : choice.text;
-      const coded = obj["tagCodes"] === true ? styled : codeWrittenTags(styled);
-      choice.styledText =
-        obj["tagEquals"] === true ? coded : equalsInColonTags(coded);
+      choice.runs = savedRuns(saved["runs"], choice.text);
       choice.tags = Array.isArray(saved["tags"])
         ? saved["tags"].map(String)
         : [];
@@ -1995,7 +1962,7 @@ const writePosition = (
 
 function showsOutput(obj: InkObject | null): boolean {
   if (obj instanceof StringValue) return /[^ \t\n]/.test(obj.value ?? "");
-  if (obj instanceof ObjectValue || obj instanceof Tag) return true;
+  if (obj instanceof ObjectValue || obj instanceof Tag || obj instanceof RunMark) return true;
   return (
     obj instanceof ControlCommand &&
     obj.commandType == ControlCommand.CommandType.BeginTag

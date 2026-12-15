@@ -2153,15 +2153,22 @@ export class GamePlayerController {
     evaluation: CompletionEvaluation,
     result: Omit<ShownCompletion, "evaluation">,
   ) {
+    const show = (publish: boolean) => {
+      this._completionShown = { evaluation, ...result };
+      this.setCompletionStatus("showing", publish);
+    };
     const drawn = await this.updatePreview(
       result.program,
       evaluation.params.textDocument.uri,
       evaluation.params.selectedRange?.start.line ?? 0,
-      { speculative: true, current: () => this.isWantedCompletion(evaluation) },
+      {
+        speculative: true,
+        current: () => this.isWantedCompletion(evaluation),
+        onAccepted: () => show(false),
+      },
     );
     if (drawn) {
-      this._completionShown = { evaluation, ...result };
-      this.setCompletionStatus("showing");
+      show(true);
     }
     return drawn;
   }
@@ -2285,11 +2292,13 @@ export class GamePlayerController {
     this.setCompletionStatus(null);
   }
 
-  setCompletionStatus(status: CompletionPreviewStatus | null) {
+  setCompletionStatus(status: CompletionPreviewStatus | null, publish = true) {
     if (status !== this._completionStatus) {
       this._completionStatus = status;
       this.showCompletionStatus(status);
-      this.publishGameState();
+      if (publish) {
+        this.publishGameState();
+      }
     }
   }
 
@@ -4238,6 +4247,7 @@ export class GamePlayerController {
       current?: () => boolean;
       playId?: number;
       landing?: { pending: boolean; id: number };
+      onAccepted?: () => void;
     },
   ): Promise<boolean> => {
     const link = workspace?.gameLink;
@@ -4398,6 +4408,7 @@ export class GamePlayerController {
         else this.updateStoppedPreviewOutput();
       }
       this._displayedBeatDescription = result.shownBeatDescription ?? null;
+      options?.onAccepted?.();
       this.publishGameState();
     }
     if (!accepted && replay != null) ui?.cancelPreviewReplay(replay);

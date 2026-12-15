@@ -59,6 +59,7 @@ export class BeatTimelineCompiler {
       const typewriter = this._contextView.typewriterFor(phraseTarget, options);
       const fadeDuration = typewriter?.fade_duration ?? 0;
       for (const chunk of phrase.chunks ?? []) {
+        if (chunk.shown) this.settleShownChunk(chunk);
         if (chunk.text != null) {
           this.emitTextAndSpeech(state, phraseTarget, chunk, typewriter);
         }
@@ -104,7 +105,7 @@ export class BeatTimelineCompiler {
     const animationOffset = typewriter?.animation_offset ?? 0;
     const event: TextInstruction = { control: "show", text: chunk.text };
     if (state.time) event.after = state.time;
-    if (fadeDuration) event.over = fadeDuration;
+    if (fadeDuration && !chunk.shown) event.over = fadeDuration;
     if (chunk.centered) {
       event.style ??= {};
       event.style["text-align"] = "center";
@@ -203,6 +204,13 @@ export class BeatTimelineCompiler {
       voiced: false,
       time: options?.delay || 0,
     };
+  }
+
+  protected settleShownChunk(chunk: Chunk): void {
+    chunk.duration = 0;
+    chunk.voiced = false;
+    chunk.voicedSyllable = false;
+    chunk.punctuatedSyllable = false;
   }
 
   protected applyPhrasePunctuation(phrase: Phrase, options?: InstructionOptions): void {

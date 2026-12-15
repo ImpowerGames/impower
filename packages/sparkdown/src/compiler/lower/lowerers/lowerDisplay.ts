@@ -10,6 +10,7 @@ import { Expression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expre
 import { ParsedObject } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Object";
 import { Tag } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Tag";
 import { Text } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Text";
+import { RunObject } from "../utils/runObjects";
 import type { CompiledBlock } from "../../classes/annotators/CompilationAnnotator";
 import type { SparkdownNodeName } from "../../types/SparkdownNodeName";
 import type { SparkdownSyntaxNodeRef } from "../../types/SparkdownSyntaxNodeRef";
@@ -30,19 +31,21 @@ import {
 } from "../utils/buildDivert";
 import { ErrorType } from "../../../inkjs/compiler/Parser/ErrorType";
 import {
+  authoredAlternator,
   buildDisplayCall,
   buildLoadCall,
   buildUnjoinedWarning,
   separateTags,
 } from "../utils/displayCall";
-import { collectDisplaySpans } from "../utils/displaySpans";
-import { readCueSource } from "../utils/cueSource";
-import { lowerTagContent } from "../utils/lowerTagContent";
 import {
-  SPAN_CLOSE,
-  readSpanOpen,
-  stripStyleCodes,
-} from "../../../display/displayStyle";
+  appendPiece,
+  collectDisplayRuns,
+  type RunPiece,
+} from "../utils/displaySpans";
+import { readCueNode } from "../utils/cueSource";
+import { lowerTagContent } from "../utils/lowerTagContent";
+import { pieceObjects } from "../utils/runObjects";
+import type { DisplayCue } from "../../../display/displayRuns";
 import { forwardBlockDiagnostics } from "../utils/unwrapBlock";
 import { wrapInWeave } from "../utils/wrapInWeave";
 import { lowerSparkdownConditionalAlternatorBlock } from "./lowerSparkdownConditionalAlternatorBlock";
@@ -57,23 +60,24 @@ function buildDisplayCalls(
   mode: "inline" | "block",
   lineType: string,
   identifier: string | null,
+  cueOfLine: DisplayCue | null = null,
 ): ParsedObject[] {
   const leads = statementLeads(parent, ctx);
   const isContinuation = leads && lineType === "action";
   let target: string | undefined;
-  let character: string | undefined;
+  let cue: DisplayCue | undefined;
   if (isContinuation) {
     target = undefined;
-    character = undefined;
+    cue = undefined;
   } else if (lineType === "dialogue") {
     target = "dialogue";
-    character = identifier ?? undefined;
+    cue = cueOfLine ?? undefined;
   } else if (lineType === "write") {
     target = identifier || undefined;
-    character = undefined;
+    cue = undefined;
   } else {
     target = lineType;
-    character = undefined;
+    cue = undefined;
   }
 
   let joined: ReturnType<typeof lexicalRouting> | undefined;
@@ -91,11 +95,8 @@ function buildDisplayCalls(
   };
   const ranges = splitBodyRangeAtBreaks(parent, bodyStart, bodyEnd, ctx, mode);
   const cueDirectives =
-    lineType === "dialogue" &&
-    getDescendent(
-      "DialogueCharacterDirectives",
-      getDescendent("DialogueCharacter", parent) ?? parent,
-    ) != null;
+    cue !== undefined &&
+    [...cue.name, ...(cue.parenthetical ?? [])].some((run) => run.kind === "directive");
   if (
     ranges.length === 1 &&
     !ranges[0]!.pause &&
@@ -107,7 +108,7 @@ function buildDisplayCalls(
     const conditional =
       only &&
       tryLowerInlineConditional(only, ctx, (body) => [
-        buildDisplayCall(target, character, body, ranges[0]!, ctx),
+        buildDisplayCall(target, cue, body, ranges[0]!, ctx),
       ]);
     if (conditional) {
       reportInlineIfReading(only!, ctx);
@@ -151,9 +152,7 @@ function buildDisplayCalls(
       (part) => !(part instanceof Text) || part.text.trim().length > 0,
     );
     const loadArgs = lineType === "action" && body[firstContent] instanceof LoadMark
-      ? body
-          .slice(firstContent + 1)
-          .map((obj) => (obj instanceof Text ? new Text(stripStyleCodes(obj.text)) : obj))
+      ? body.slice(firstContent + 1).filter((obj) => !(obj instanceof RunObject))
       : null;
     if (loadArgs) {
       if (trailingGlue) {
@@ -174,7 +173,7 @@ function buildDisplayCalls(
       calls.push(
         buildDisplayCall(
           isContinuation && i > 0 ? joinedRouting()?.target : target,
-          isContinuation && i > 0 ? joinedRouting()?.character : character,
+          isContinuation && i > 0 ? joinedRouting()?.cue : cue,
           body,
           stamped,
           ctx,
@@ -209,7 +208,7 @@ function soleExpressionSegment(
   ctx: LowerContext,
 ): SyntaxNode | null {
   const segments = collectBodySegments(parent, range.from, range.to, ctx).filter(
-    (seg) => !(seg.kind === "text" && seg.raw.trim().length === 0),
+    (seg) => !(seg.kind === "text" && isBlankPieces(seg.pieces)),
   );
   const only = segments.length === 1 ? segments[0]! : null;
   return only?.kind === "expr" ? only.node : null;
@@ -376,7 +375,7 @@ function collectBreaksInRange(
 }
 
 type BodySegment =
-  | { kind: "text"; raw: string; start: number }
+  | { kind: "text"; pieces: RunPiece[]; start: number }
   | { kind: "load"; node: SyntaxNode }
   | { kind: "expr"; node: SyntaxNode }
   | { kind: "divert"; node: SyntaxNode }
@@ -408,45 +407,41 @@ function processDisplayBody(
       if (seg.kind === "text") {
         const startsSourceLine =
           seg.start <= 0 || ctx.read(seg.start - 1, seg.start) === "\n";
-        seg.raw = seg.raw
-          .split(/\r?\n/)
-          .map((line, lineIndex) =>
-            lineIndex === 0 && !startsSourceLine
-              ? line
-              : line.replace(/^[ \t]+/, ""),
-          )
-          .join("\n");
+        seg.pieces = withoutLineIndents(seg.pieces, startsSourceLine);
       }
     }
     const last = segments[segments.length - 1];
     if (last && last.kind === "text") {
-      last.raw = last.raw.replace(/\n+$/, "");
+      editLastText(last.pieces, (text) => text.replace(/\n+$/, ""));
     }
   } else {
     const first = segments[0];
-    if (first && first.kind === "text") {
-      first.raw = first.raw.replace(/^\s+/, "");
+    if (first && first.kind === "text" && typeof first.pieces[0] === "string") {
+      first.pieces[0] = first.pieces[0].replace(/^\s+/, "");
     }
     const last = segments[segments.length - 1];
     if (last && last.kind === "text") {
-      last.raw = last.raw.trimEnd();
+      editLastText(last.pieces, (text) => text.trimEnd());
     } else if (last?.kind === "load") {
       segments[segments.length - 1] = {
         kind: "text",
-        raw: ctx.read(last.node.from, last.node.to).trimEnd(),
+        pieces: [ctx.read(last.node.from, last.node.to).trimEnd()],
         start: last.node.from,
       };
     }
   }
 
-  segments = segments.filter((s) => !(s.kind === "text" && s.raw.length === 0));
+  segments = segments.filter((s) => !(s.kind === "text" && s.pieces.every((piece) => piece === "")));
 
   const out: ParsedObject[] = [];
   for (let i = 0; i < segments.length; i++) {
     const seg = segments[i]!;
     if (seg.kind === "text") {
-      const text = applyDisplayEscapes(seg.raw);
-      if (text.length > 0) out.push(new Text(text));
+      out.push(
+        ...pieceObjects(
+          seg.pieces.map((piece) => (typeof piece === "string" ? applyDisplayEscapes(piece) : piece)),
+        ),
+      );
     } else if (seg.kind === "load") {
       out.push(new LoadMark(ctx.read(seg.node.from, seg.node.to)));
     } else if (seg.kind === "glue") {
@@ -508,13 +503,12 @@ function collectBodySegments(
   ctx: LowerContext,
 ): BodySegment[] {
   const injections = collectTopLevelInjections(parent, bodyStart, bodyEnd);
-  const spans = collectDisplaySpans(
+  const spans = collectDisplayRuns(
     parent,
     bodyStart,
     bodyEnd,
     ctx,
     isBodyInjection,
-    true,
   );
   const codes = spans.codes.map((code) => {
     const chain = code.closes
@@ -526,11 +520,11 @@ function collectBodySegments(
         )
       : undefined;
     return chain
-      ? { at: chain.from, code: code.code, beforeSpace: true }
-      : { at: code.at, code: code.code, beforeSpace: false };
+      ? { at: chain.from, run: code.run, beforeSpace: true }
+      : { at: code.at, run: code.run, beforeSpace: false };
   });
   const out: BodySegment[] = [];
-  let textBuf = "";
+  let textBuf: RunPiece[] = [];
   let textStart = bodyStart;
   let i = bodyStart;
   let idx = 0;
@@ -539,19 +533,24 @@ function collectBodySegments(
 
   const flush = () => {
     if (textBuf.length > 0) {
-      out.push({ kind: "text", raw: textBuf, start: textStart });
-      textBuf = "";
+      out.push({ kind: "text", pieces: textBuf, start: textStart });
+      textBuf = [];
     }
   };
 
   const addCodes = (at: number) => {
     while (codeIdx < codes.length && codes[codeIdx]!.at <= at) {
-      const { code, beforeSpace } = codes[codeIdx++]!;
+      const { run, beforeSpace } = codes[codeIdx++]!;
       if (textBuf.length === 0) textStart = at;
-      textBuf = beforeSpace
-        // value-level: the buffered text, whose trailing spaces precede the glue
-        ? textBuf.replace(/[ \t]*$/, (space) => code + space)
-        : textBuf + code;
+      const last = textBuf[textBuf.length - 1];
+      // value-level: the buffered text, whose trailing spaces precede the glue
+      const space = beforeSpace && typeof last === "string" ? /[ \t]*$/.exec(last)![0] : "";
+      if (space) {
+        textBuf[textBuf.length - 1] = (last as string).slice(0, -space.length);
+        textBuf.push(run, space);
+      } else {
+        textBuf.push(run);
+      }
     }
   };
 
@@ -618,7 +617,7 @@ function collectBodySegments(
       continue;
     }
     if (textBuf.length === 0) textStart = i;
-    textBuf += ctx.read(i, i + 1);
+    appendPiece(textBuf, ctx.read(i, i + 1));
     i++;
   }
   addCodes(bodyEnd);
@@ -724,21 +723,50 @@ function collectTopLevelInjections(
   return out;
 }
 
+function isBlankPieces(pieces: readonly RunPiece[]): boolean {
+  return pieces.every((piece) => typeof piece === "string" && piece.trim().length === 0);
+}
+
+function editLastText(pieces: RunPiece[], edit: (text: string) => string): void {
+  const last = pieces.length - 1;
+  if (typeof pieces[last] === "string") pieces[last] = edit(pieces[last]);
+}
+
+function withoutLineIndents(pieces: readonly RunPiece[], startsSourceLine: boolean): RunPiece[] {
+  const out: RunPiece[] = [];
+  let lineStart = startsSourceLine;
+  for (const piece of pieces) {
+    if (typeof piece !== "string") {
+      out.push(piece);
+      lineStart = false;
+      continue;
+    }
+    let text = "";
+    for (let i = 0; i < piece.length; i++) {
+      const c = piece[i]!;
+      if (c === "\r" && piece[i + 1] === "\n") continue;
+      if (c === "\n") {
+        text += c;
+        lineStart = true;
+      } else if (lineStart && (c === " " || c === "\t")) {
+        continue;
+      } else {
+        text += c;
+        lineStart = false;
+      }
+    }
+    out.push(text);
+  }
+  return out;
+}
+
 function applyDisplayEscapes(raw: string): string {
   const input = raw.replace(/\r\n?/g, "\n");
   let out = "";
   let i = 0;
   while (i < input.length) {
     const c = input[i]!;
-    const opened = readSpanOpen(input, i);
-    if (opened?.mark[0] === "`") {
-      let close = opened.next;
-      while (close < input.length && input[close] !== SPAN_CLOSE) {
-        close++;
-      }
-      out += input.slice(i, close + 1);
-      i = close + 1;
-    } else if (c === "\\") {
+    if (c === "\\") {
       const next = input[i + 1];
       if (next === undefined) {
         out += "\\";
@@ -898,7 +926,7 @@ export function continuationRoutingRead(
 function lexicalRouting(
   node: SyntaxNode,
   ctx: LowerContext,
-): { target?: string; character?: string } | null {
+): { target?: string; cue?: DisplayCue } | null {
   let sib = precedingConstruct(node);
   while (sib) {
     const lineType = DISPLAY_LINE_TYPES[sib.name];
@@ -912,10 +940,8 @@ function lexicalRouting(
       return found ? ctx.read(found.from, found.to).trim() : undefined;
     };
     if (lineType === "dialogue") {
-      return {
-        target: "dialogue",
-        character: readCueSource(sib, ctx) || undefined,
-      };
+      const cue = readCueNode(sib, ctx);
+      return cue ? { target: "dialogue", cue } : { target: "dialogue" };
     }
     if (lineType === "write") {
       return { target: read("WriteTarget") || undefined };
@@ -1000,7 +1026,7 @@ export function lowerInlineDialogue(
   nodeRef: SparkdownSyntaxNodeRef,
   ctx: LowerContext,
 ): CompiledBlock {
-  const character = readCueSource(nodeRef.node, ctx);
+  const cue = readCueNode(nodeRef.node, ctx);
   const { from, to } = extractInlineBodyRange(nodeRef);
   return wrapInWeave(
     buildDisplayCalls(
@@ -1010,7 +1036,8 @@ export function lowerInlineDialogue(
       ctx,
       "inline",
       "dialogue",
-      character,
+      null,
+      cue,
     ),
   );
 }
@@ -1101,7 +1128,7 @@ export function lowerBlockDialogue(
   nodeRef: SparkdownSyntaxNodeRef,
   ctx: LowerContext,
 ): CompiledBlock {
-  const character = readCueSource(nodeRef.node, ctx);
+  const cue = readCueNode(nodeRef.node, ctx);
   const { from, to } = extractBlockBodyRange(nodeRef, ctx);
   return wrapInWeave(
     buildDisplayCalls(
@@ -1111,7 +1138,8 @@ export function lowerBlockDialogue(
       ctx,
       "block",
       "dialogue",
-      character,
+      null,
+      cue,
     ),
   );
 }
@@ -1227,7 +1255,7 @@ export function lowerInlineGluedAlternator(
       ? lowerSparkdownSequentialAlternatorBlock(makeAltNodeRef(node), ctx)
       : lowerSparkdownConditionalAlternatorBlock(makeAltNodeRef(node), ctx);
   forwardBlockDiagnostics(lowered, ctx);
-  return lowered.content ?? [];
+  return authoredAlternator(lowered.content ?? []);
 }
 
 function makeAltNodeRef(node: SyntaxNode): SparkdownSyntaxNodeRef {

@@ -1,3 +1,4 @@
+import { plainText, type DisplayRun } from "../../src/display/displayRuns";
 import type { Scalar, Value, VmOptions } from "../../src/vm";
 import { callingTestExternals, type TestExternals } from "../engineUnderTest";
 import type {
@@ -160,7 +161,11 @@ export class CorpusStory {
   }
 
   get currentText(): string {
-    return this._shown?.text ?? "";
+    return this._shown ? plainText(this._shown.runs as unknown as DisplayRun[]) : "";
+  }
+
+  get currentRuns(): readonly DisplayRun[] {
+    return this._shown ? (this._shown.runs as unknown as DisplayRun[]) : [];
   }
 
   get currentTags(): readonly string[] {
@@ -211,14 +216,14 @@ export class CorpusStory {
     return this.currentText !== "" || this.currentDisplay.length > 0 || this.currentChoices.length > 0;
   }
 
-  get currentChoices(): readonly ChoiceRecord[] {
+  get currentChoices(): readonly ShownChoice[] {
     if (this._menu === null) {
       this._menu = [];
       if (this.status() === "choosing") {
         this.ran(this.play({ op: "run" }));
       }
     }
-    return this._menu;
+    return this._menu.map((choice) => ({ ...choice, text: plainText(choice.runs as unknown as DisplayRun[]) }));
   }
 
   Continue(): string {
@@ -409,6 +414,10 @@ export class CorpusStory {
     }
     return value;
   };
+}
+
+export interface ShownChoice extends ChoiceRecord {
+  readonly text: string;
 }
 
 export interface DisplayTable {

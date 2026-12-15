@@ -1,3 +1,5 @@
+import type { DisplayRun } from "../../display/displayRuns";
+import { RunMark, RunsValue } from "../../runtime/RunsValue";
 import { ObjectValue, StringValue, VariablePointerValue } from "../../runtime/Value";
 import type { ProgramSnapshot, ProgramSnapshots } from "../ProgramSnapshots";
 import type { ThreadCopy } from "../ProgramStoryState";
@@ -13,12 +15,21 @@ interface Parts {
   readonly children: readonly unknown[];
 }
 
+const runBytes = (run: DisplayRun): number =>
+  ENTRY_BYTES + ("text" in run ? run.text.length * 2 : OBJECT_BYTES);
+
 const valueParts = (value: unknown, snapshots: ProgramSnapshots): Parts => {
   if (typeof value === "string") {
     return { bytes: value.length * 2, children: NO_CHILDREN };
   }
   if (value instanceof StringValue) {
     return { bytes: OBJECT_BYTES + (value.value?.length ?? 0) * 2, children: NO_CHILDREN };
+  }
+  if (value instanceof RunsValue) {
+    return { bytes: OBJECT_BYTES + value.runs.reduce((sum, run) => sum + runBytes(run), 0), children: NO_CHILDREN };
+  }
+  if (value instanceof RunMark) {
+    return { bytes: OBJECT_BYTES + (value.mark.kind === "raw" ? value.mark.text.length * 2 : 0), children: NO_CHILDREN };
   }
   if (value instanceof ObjectValue) {
     const entries = value.value;
@@ -117,7 +128,11 @@ const measureSnapshot = (snapshot: ProgramSnapshot): SnapshotParts => {
   carried.forEach(hold);
   positional.threads.forEach(thread);
   for (const choice of positional.choices) {
-    bytes += OBJECT_BYTES + choice.text.length * 2 + choice.sourcePath.length * 2;
+    bytes +=
+      OBJECT_BYTES +
+      choice.text.length * 2 +
+      choice.sourcePath.length * 2 +
+      choice.runs.reduce((sum, run) => sum + runBytes(run), 0);
     thread(choice.thread);
   }
   return { bytes, roots };

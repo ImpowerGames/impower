@@ -136,6 +136,67 @@ const speakerShown = (game: any) => {
   return { dialogue: text("dialogue"), name: text("character_name"), speaker: beat?.speaker };
 };
 
+const STYLED_CUE = `${DEFS}
+define a as image with
+  src = "https://example.com/a.png"
+end
+
+-> start
+
+scene start
+  [[show portrait a]] RAFFLES *the* (very /softly/) [<]: First line. > Second line. >
+end
+`;
+
+const cueShown = (game: any) => {
+  const beat = game._shownBeatOnScreen;
+  const text = (target: string) => (beat?.text?.[target] ?? []).map((event: any) => event.text ?? "").join("");
+  const styled = (beat?.text?.["character_name"] ?? []).map((event: any) => [event.text ?? "", event.style?.["text-weight"] ?? ""]);
+  return {
+    dialogue: text("dialogue"),
+    name: text("character_name"),
+    styled,
+    parenthetical: text("character_parenthetical"),
+    speaker: beat?.speaker,
+    variant: beat?.variant,
+    images: Object.values(beat?.image ?? {}).flat().flatMap((event: any) => event.assets ?? []),
+  };
+};
+
+describe("a cue's runs survive a save and load (I-3275)", () => {
+  test("a save on a cue's first beat resumes with its styled name, parenthetical and variant, and its directive does not play again", () => {
+    const { program } = compileSrc(STYLED_CUE);
+    const game = playGame(program);
+    game.start();
+    for (let i = 0; i < 10 && cueShown(game).dialogue !== "First line."; i++) game.clickedToContinue();
+    const first = cueShown(game);
+    expect(first).toMatchObject({
+      dialogue: "First line.",
+      name: "RAFFLES the",
+      parenthetical: "(very softly)",
+      variant: "left",
+      images: ["a"],
+    });
+    expect(first.speaker).toEqual({ name: "RAFFLES the", parenthetical: "(very softly)" });
+    expect(first.styled).toEqual([
+      ["RAFFLES", ""],
+      [" ", ""],
+      ["the", "700"],
+    ]);
+    const save: GameSave = game.saveHere();
+    game.clickedToContinue();
+    const second = cueShown(game);
+    expect(second).toMatchObject({ dialogue: "Second line.", name: "RAFFLES the", images: [] });
+
+    const other = playGame(program);
+    expect(other.loadToResume(JSON.parse(JSON.stringify(save.data)))).toBe(true);
+    other.start();
+    expect(cueShown(other)).toEqual(first);
+    other.clickedToContinue();
+    expect(cueShown(other)).toEqual(second);
+  });
+});
+
 describe("the speaker `as` names survives a save and load (#2283)", () => {
   test("a save taken inside a continued box plays on with the speaker", () => {
     const { program } = compileSrc(SAVED);

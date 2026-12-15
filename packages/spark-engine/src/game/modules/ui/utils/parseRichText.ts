@@ -1,3 +1,7 @@
+import { FLAG_TAGS, VALUE_TAGS } from "@impower/sparkdown/src/display/tagLooks";
+
+export { FLAG_TAGS, VALUE_TAGS };
+
 export interface RichTextRun {
   text: string;
   style?: Record<string, string>;
@@ -7,31 +11,6 @@ export interface RichTextRun {
 const ELEMENT_RUN_TAGS: Record<string, string> = {
   sub: "sub",
   sup: "sup",
-};
-
-export const FLAG_TAGS: Record<string, Record<string, string>> = {
-  b: { "text-weight": "700" },
-  i: { "text-style": "italic" },
-  u: { "text-decoration-line": "underline" },
-  s: { "text-decoration-line": "line-through" },
-  uppercase: { "text-case": "uppercase" },
-  allcaps: { "text-case": "uppercase" },
-  lowercase: { "text-case": "lowercase" },
-  smallcaps: { "font-variant": "small-caps" },
-  nobr: { "text-whitespace": "nowrap" },
-};
-
-export const VALUE_TAGS: Record<string, (value: string) => Record<string, string>> = {
-  color: (v) => ({ "text-color": v }),
-  mark: (v) => ({ "background-color": v }),
-  size: (v) => ({ "text-size": v }),
-  align: (v) => ({ "text-align": v }),
-  alpha: (v) => ({ opacity: alphaToOpacity(v) }),
-  "font-weight": (v) => ({ "text-weight": v }),
-  "line-height": (v) => ({ "text-leading": v }),
-  cspace: (v) => ({ "text-tracking": v }),
-  voffset: (v) => ({ "vertical-align": v }),
-  indent: (v) => ({ "padding-left": v }),
 };
 
 const JOINED_STYLES: ReadonlySet<string> = new Set(["text-decoration-line"]);
@@ -51,15 +30,6 @@ export function mergeStyles(
     }
   }
   return merged;
-}
-
-function alphaToOpacity(value: string): string {
-  const hex = value.startsWith("#") ? value.slice(1) : value;
-  const n = Number.parseInt(hex, 16);
-  if (Number.isNaN(n)) {
-    return value;
-  }
-  return String(Math.max(0, Math.min(1, n / 255)));
 }
 
 const TAG_RE = /^<(\/?)([a-zA-Z][a-zA-Z0-9-]*)(?:=("[^"]*"|[^>]*))?>/;
@@ -147,7 +117,7 @@ export function parseRichText(input: string): RichTextRun[] {
     }
 
     const isKnown =
-      name in FLAG_TAGS || name in VALUE_TAGS || name in ELEMENT_RUN_TAGS;
+      Object.hasOwn(FLAG_TAGS, name) || Object.hasOwn(VALUE_TAGS, name) || Object.hasOwn(ELEMENT_RUN_TAGS, name);
     if (!isKnown) {
       buffer += "<";
       i += 1;
@@ -168,7 +138,7 @@ export function parseRichText(input: string): RichTextRun[] {
 
     const value = rawValue?.trim().replace(/^"|"$/g, "") ?? "";
     const style =
-      name in VALUE_TAGS ? VALUE_TAGS[name]!(value) : (FLAG_TAGS[name] ?? {});
+      Object.hasOwn(VALUE_TAGS, name) ? VALUE_TAGS[name]!(value) : Object.hasOwn(FLAG_TAGS, name) ? FLAG_TAGS[name]! : {};
     flush();
     open.push({ tag: name, style });
     i += raw.length;
