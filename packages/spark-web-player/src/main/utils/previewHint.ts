@@ -1,3 +1,4 @@
+import { appendResolvedImageSrcs } from "@impower/spark-engine/src/game/modules/assets/resolve/AssetItemResolver";
 import { type AssetItem } from "@impower/spark-engine/src/game/modules/assets/types/AssetItem";
 import {
   loads,
@@ -7,9 +8,18 @@ import {
   beatIndexIn,
   previewWindow,
 } from "@impower/spark-engine/src/game/modules/assets/utils/previewWindow";
-import { type SceneBeat } from "@impower/sparkdown/src/compiler/types/SceneAssets";
+import { isLayeredImage } from "@impower/spark-engine/src/game/modules/ui/utils/imageFiles";
+import {
+  createSceneAssetCapture,
+  type SceneBeat,
+} from "@impower/sparkdown/src/compiler/types/SceneAssets";
 import { type SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
+import { getContextEntry } from "@impower/sparkdown/src/compiler/utils/getContextEntry";
 import { programLocator } from "@impower/sparkdown/src/compiler/utils/programLocator";
+import { resolveImageReference } from "@impower/sparkdown/src/compiler/utils/resolveImageReference";
+import { scanAssetDirectives } from "@impower/sparkdown/src/compiler/utils/scanAssetDirectives";
+import { sortFilteredName } from "@impower/sparkdown/src/compiler/utils/sortFilteredName";
+import { resolvePictureLook } from "@impower/sparkdown/src/morph/look";
 import { resolveImageSrcs } from "./resolveImageSrcs";
 
 export const HINT_BEATS = 2;
@@ -151,6 +161,64 @@ export function planPreviewHint(
       ? null
       : items(namesOf(rest).filter((name) => !nearNames.has(name))),
   };
+}
+
+type PictureContext = { [type: string]: { [name: string]: any } };
+
+const withImplicitLooks = (
+  context: PictureContext,
+  names: readonly string[],
+): PictureContext => {
+  const looks: Record<string, unknown> = {};
+  for (const name of names) {
+    const [base, ...attributes] = name.split(":");
+    if (
+      attributes.length > 0 &&
+      !getContextEntry(context, "filtered_image", name)
+    ) {
+      looks[name] = {
+        $type: "filtered_image",
+        $name: name,
+        image: { $name: base },
+        attributes,
+      };
+    }
+  }
+  return Object.keys(looks).length > 0
+    ? { ...context, filtered_image: { ...context["filtered_image"], ...looks } }
+    : context;
+};
+
+export function planPreviewCompileHint(
+  program: SparkProgram,
+  slices: readonly string[],
+): AssetItem[] {
+  const capture = createSceneAssetCapture();
+  for (const slice of slices) {
+    scanAssetDirectives(slice, 0, capture);
+  }
+  const names = new Set(
+    capture.beats.flatMap((beat) => beat.image ?? []).map(sortFilteredName),
+  );
+  const items: AssetItem[] = [];
+  if (names.size === 0 || !program.context) {
+    return items;
+  }
+  const context = withImplicitLooks(program.context, [...names]);
+  const seen = new Set<string>();
+  for (const $name of names) {
+    const struct = resolveImageReference(context, { $name });
+    if (struct) {
+      const { rest } = resolvePictureLook(context, program.morphs, struct);
+      appendResolvedImageSrcs(
+        rest.map((layer) => layer.src),
+        isLayeredImage(rest),
+        seen,
+        items,
+      );
+    }
+  }
+  return items;
 }
 
 export function applyPreviewHint(
