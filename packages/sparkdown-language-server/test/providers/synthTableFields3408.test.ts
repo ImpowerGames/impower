@@ -108,6 +108,19 @@ describe("synth define table values offer their nested fields (#3408)", { timeou
     }
   });
 
+  it("offers nothing inside a string and reads past strings before the entry", () => {
+    for (const source of [
+      "define chime as synth with\n  arpeggio = { direction = [[\n st@1\n]] }\nend\n",
+      "define chime as synth with\n  arpeggio = { direction = [[\n st@1",
+      "define chime as synth with\n  arpeggio = { direction = \"st@1\" }\nend\n",
+      "define chime as synth with\n  arpeggio = { \"st@1\" }\nend\n",
+    ]) {
+      expect(labels(source)).toEqual([]);
+    }
+    expect(labels("define chime as synth with\n  arpeggio = { direction = \"a, -- b\", st@1 }\nend\n")).toContain("steps");
+    expect(labels("define chime as synth with\n  arpeggio = { direction = [[x]], st@1 }\nend\n")).toContain("steps");
+  });
+
   it("describes no field a synth does not have", async () => {
     const text = "define chime as synth with\n  arpeggio = { step = { { pitch = 0 } } }\nend\n";
     expect(await hoverAt("arpeggio", text)).toContain("**arpeggio**");

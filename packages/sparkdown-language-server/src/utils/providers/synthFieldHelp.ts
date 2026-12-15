@@ -22,7 +22,14 @@ const LIST_ITEM = "[]";
 
 const LUAU_COMMENT = /--\[(=*)\[[\s\S]*?(?:\]\1\]|$)|--[^\n]*/g;
 
-const ENTRY_BOUNDARIES = new Set(["LuauTable_content", "LuauAssignmentOperation", "LuauPropertyDefinition", "LuauDefine"]);
+const LUAU_STRINGS = new Set([
+  "LuauDoubleQuotedString",
+  "LuauSingleQuotedString",
+  "LuauInterpolatedString",
+  "LuauMultilineString",
+]);
+
+const ENTRY_BOUNDARIES =new Set(["LuauTable_content", "LuauAssignmentOperation", "LuauPropertyDefinition", "LuauDefine"]);
 
 type FieldShape = "table" | "list" | "value";
 
@@ -219,6 +226,17 @@ const writtenKeys = (table: SyntaxNode, read: (from: number, to: number) => stri
   return keys;
 };
 
+const insideString = (tree: Tree, offset: number) => {
+  for (let node: SyntaxNode | null = tree.resolveInner(offset, -1); node; node = node.parent) {
+    if (LUAU_STRINGS.has(node.name) && node.from < offset) {
+      const end = node.getChild(`${node.name}_end`);
+      return offset < node.to || !end || end.from === end.to;
+    }
+    if (node.name === "LuauTable") return false;
+  }
+  return false;
+};
+
 const typedEntry = (
   table: SyntaxNode,
   offset: number,
@@ -247,7 +265,7 @@ export const getSynthFieldCompletions = (
   const table = innermostTable(tree, offset);
   if (!table || !enclosingSynthDefine(table, read, program)) return null;
   const entry = typedEntry(table, offset, read);
-  if (entry.inComment) return [];
+  if (entry.inComment || insideString(tree, offset)) return [];
   const path = entry.typed == null ? null : tablePath(table, read);
   const field = path ? fieldAt(path, program, config) : null;
   if (!path || !field || field.shape === "value") return null;
