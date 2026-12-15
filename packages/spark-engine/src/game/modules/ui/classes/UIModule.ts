@@ -9278,8 +9278,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
               this._streamElements.has(el) ||
               this._castElements.has(el) ||
               this.insideStream(el) ||
-              this.insideCast(el) ||
-              this.inside(el, this._leavingRoots)
+              this.insideCast(el)
             ),
         )
       : [];
@@ -9994,10 +9993,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         time?: number,
         shown = 0,
       ) {
-        const elements = $.textElements(target);
+        const staying = (el: Element) => !sequence || !$.inside(el, $._leavingRoots);
+        const elements = $.textElements(target).filter(staying);
         const admitted = sequence
           ? $.lineTargets(target, $._state.line).filter(
-              (el) => holdsWords(sequence) || !$._clearMarked.has(el),
+              (el) => staying(el) && (holdsWords(sequence) || !$._clearMarked.has(el)),
             )
           : elements;
         if (admitted.length === 0 && elements.length > 0) {
