@@ -2,6 +2,7 @@ import type { RangeSet } from "@codemirror/state";
 import type { SyntaxNode, Tree } from "@lezer/common";
 import type { Range } from "../types/SparkDiagnostic";
 import type { SparkProgram } from "../types/SparkProgram";
+import { sameContextEntry } from "../utils/contextReads";
 import { getContextEntry } from "../utils/getContextEntry";
 import { profile } from "../utils/profile";
 import { evaluatedIn, PassWorkCounter, type PassWork } from "../utils/passWork";
@@ -322,7 +323,8 @@ class Session {
     try {
       for (const read of reads) {
         this.comparedReads += 1;
-        if (this.answer(read) !== read.value) return false;
+        const answer = this.answer(read);
+        if (answer !== read.value && !(read.op === READ_ENTRY && sameContextEntry(answer, read.value))) return false;
       }
       return true;
     } finally {
