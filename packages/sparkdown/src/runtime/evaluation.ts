@@ -169,7 +169,7 @@ function indexThroughMetatable(
   const indexFn = lookupMetamethod(base, "__index");
   if (indexFn == null) return null;
   if (isMetamethodFunction(indexFn)) {
-    const results = story.CallLuauFunction(indexFn, [
+    const results = story.CallMetamethod(indexFn, [
       base,
       key ?? new StringValue(keyStr),
     ]);
@@ -384,7 +384,7 @@ function tryBinaryMetamethod(
     if (handler == null && metaName === "__le") {
       const lt = sameComparisonHandler(callRhs, callLhs, "__lt");
       if (lt == null) return null;
-      const results = story.CallLuauFunction(lt, [callRhs, callLhs]) as
+      const results = story.CallMetamethod(lt, [callRhs, callLhs]) as
         | AbstractValue[]
         | null;
       const first = oneValue((results && results[0]) || new NullValue());
@@ -397,7 +397,7 @@ function tryBinaryMetamethod(
       lookupMetamethod(callLhs, metaName) ?? lookupMetamethod(callRhs, metaName);
   }
   if (handler == null) return null;
-  const results = story.CallLuauFunction(handler, [callLhs, callRhs]) as
+  const results = story.CallMetamethod(handler, [callLhs, callRhs]) as
     | AbstractValue[]
     | null;
   const first = oneValue((results && results[0]) || new NullValue());
@@ -441,7 +441,7 @@ function tryUnaryMetamethod(
   if (!(operand instanceof ObjectValue)) return null;
   const handler = lookupMetamethod(operand, metaName);
   if (handler == null) return null;
-  const results = story.CallLuauFunction(handler, [operand]) as
+  const results = story.CallMetamethod(handler, [operand]) as
     | AbstractValue[]
     | null;
   const result = oneValue((results && results[0]) || new NullValue());
@@ -721,7 +721,7 @@ function callThroughHandler(
   }
   pushCallResults(
     story,
-    story.CallLuauFunction(callHandler, [table, ...userArgs]) as
+    story.CallMetamethod(callHandler, [table, ...userArgs]) as
       | AbstractValue[]
       | null,
   );
@@ -903,7 +903,7 @@ export function callValueAsFunction(
         spreadCallArgs(nmArgs);
         pushCallResults(
           story,
-          story.CallLuauFunction(nmHandler, nmArgs) as AbstractValue[] | null,
+          story.CallMetamethod(nmHandler, nmArgs) as AbstractValue[] | null,
         );
         return;
       }
@@ -953,7 +953,7 @@ function newindexThroughMetatable(
   const passedKey =
     (key as AbstractValue | null) ?? (new NullValue() as AbstractValue);
   if (isMetamethodFunction(newindexFn)) {
-    story.CallLuauFunction(newindexFn, [base, passedKey, newVal]);
+    story.CallMetamethod(newindexFn, [base, passedKey, newVal]);
     return true;
   }
   if (newindexFn instanceof ObjectValue) {
