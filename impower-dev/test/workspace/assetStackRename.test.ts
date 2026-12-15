@@ -20,6 +20,8 @@ afterEach(async () => {
   for (const timer of pendingTimers) clearTimeout(timer);
   pendingTimers.clear();
   await new Promise((resolve) => setTimeout(resolve, 0));
+  for (const timer of pendingTimers) clearTimeout(timer);
+  pendingTimers.clear();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   delete (navigator as { storage?: unknown }).storage;
