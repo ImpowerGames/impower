@@ -66,6 +66,11 @@ describe("style name completion in a define style header", () => {
     expect(labels("define style.panel as base |\n")).toEqual(["{"]);
   });
 
+  it("does not offer style names after a misspelled kind or separator", () => {
+    expect(labels("define styles.|\n")).not.toContain("exchange_bubble");
+    expect(labels("define style:|\n")).not.toContain("exchange_bubble");
+  });
+
   it("does not offer style names after the brace or inside a body", () => {
     expect(labels("define style.panel {|\n}\n")).not.toContain(
       "exchange_bubble",
