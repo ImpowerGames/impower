@@ -229,8 +229,9 @@ export class Story extends FlowBase {
    *  captures every `-> name` divert as a variable divert, exactly as the
    *  real global does in a seeded compile, so a name that is not a runtime
    *  global would make a same-named scene unreachable. The compiler reports
-   *  each divert so captured, and each top-level scene or function that
-   *  shares a real global's name
+   *  each divert so captured, each top-level scene that shares a real
+   *  global's name (validators/script/builtinGlobalNames), and each function
+   *  or branch outside a scene that does
    *  (SparkdownCompiler.reportBuiltinGlobalCollisions). */
   public DeclareBuiltinGlobals(names: Iterable<string>): void {
     const declared = new Set<string>();

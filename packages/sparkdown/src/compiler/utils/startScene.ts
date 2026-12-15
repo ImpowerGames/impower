@@ -1,7 +1,7 @@
 import type { SyntaxNode } from "@lezer/common";
 import { START_FLOW_NAME } from "../../program/ProgramSymbols";
 import type { SparkProgram } from "../types/SparkProgram";
-import { NO_START_SCENE_CODE, START_SCENE_PARAMETERS_CODE } from "../types/DiagnosticCode";
+import { NO_START_SCENE_CODE } from "../types/DiagnosticCode";
 import { findWithin } from "./declarationOnly";
 
 export const NO_START_SCENE_MESSAGE =
@@ -38,7 +38,7 @@ export const startSceneProblems = (
 ): { uri: string; from: number; message: string; code: string }[] => {
   const problems: { uri: string; from: number; message: string; code: string }[] = [];
   let declared = false;
-  for (const { uri, top, read } of scripts) {
+  for (const { top, read } of scripts) {
     for (let node = top.firstChild; node; node = node.nextSibling) {
       if (node.name !== "Scene") {
         continue;
@@ -48,14 +48,6 @@ export const startSceneProblems = (
         continue;
       }
       declared = true;
-      const parameters = findWithin(node, "LuauFunctionParameters");
-      if (
-        parameters &&
-        (findWithin(parameters, "LuauFunctionParameter") ||
-          findWithin(parameters, "LuauVariadicParameter"))
-      ) {
-        problems.push({ uri, from: node.from, message: START_SCENE_PARAMETERS_MESSAGE, code: START_SCENE_PARAMETERS_CODE });
-      }
     }
   }
   const entry = scripts[0];
