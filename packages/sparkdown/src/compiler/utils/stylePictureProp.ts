@@ -28,6 +28,8 @@ export interface StylePictureProp {
 
 const PICTURE_PROPS = new Set<string>(["image", "background-image"]);
 
+const PICTURE_WORD = /image/i;
+
 const BOUND_VALUES = new Set(["LuauSparklePropClosure", "LuauInterpolatedStringExpression", "LuauFunctionCallShorthand"]);
 
 const STYLE_HOSTS = new Set(["LuauStyle"]);
@@ -80,7 +82,7 @@ export const readStylePictureProps = (
     const prop = readStylePictureProp(node, read);
     return prop ? [prop] : [];
   }
-  if (configDefineKind(node, read) !== "style") return [];
+  if (configDefineKind(node, read) !== "style" || !PICTURE_WORD.test(read(node.from, node.to))) return [];
   const key = configDefineTextKey(node, read);
   const known = recentDefinePictureProps.get(key);
   if (known) {
