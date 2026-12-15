@@ -214,6 +214,7 @@ export class ProgramRoot {
   readonly generation: number;
   readonly tables: ProgramStoryTables | null;
   readonly initialization: readonly ProgramChunk[];
+  protected readonly _inFunction = new WeakMap<SequenceRow, boolean>();
 
   constructor(readonly parts: ProgramRootParts) {
     this.table = parts.table;
@@ -1029,6 +1030,37 @@ export class ProgramRoot {
       row = this.position(row.owner)?.sequence;
     }
     return row;
+  }
+
+  functionAt(address: number): boolean {
+    const row = this.position(chunkOfAddress(address))?.sequence;
+    return row !== undefined && this.inFunction(row);
+  }
+
+  inFunction(sequence: SequenceRow): boolean {
+    const known = this._inFunction.get(sequence);
+    if (known !== undefined) {
+      return known;
+    }
+    let row: SequenceRow | undefined = sequence;
+    let inside = false;
+    while (row) {
+      if (row.owner < 0) {
+        inside = row.kind === SymbolKind.Function;
+        break;
+      }
+      const owner = this.position(row.owner);
+      if (!owner) {
+        break;
+      }
+      if (blockFlags(owner.sequence.arrays.chunks[owner.entry]!, row.block) & BLOCK_FUNCTION) {
+        inside = true;
+        break;
+      }
+      row = owner.sequence;
+    }
+    this._inFunction.set(sequence, inside);
+    return inside;
   }
 
   flowEndAddress(uri: string, header: number): number | undefined {

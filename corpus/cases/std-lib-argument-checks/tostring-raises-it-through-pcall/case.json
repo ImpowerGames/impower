@@ -1,0 +1,8 @@
+{
+  "area": "std-lib-argument-checks",
+  "layer": "luau",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/luau-conformance/StdLibArgumentChecks.test.ts",
+    "test": "a state-aware builtin given too few arguments > tostring() raises it through pcall"
+  }
+}

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
 import { invertContentChanges } from "../../src/compiler/utils/invertContentChanges";
+import { programLocator } from "../../src/compiler/utils/programLocator";
 import { playRefusalOf } from "../../src/compiler/utils/startScene";
 import { programContent } from "../programListing";
 
@@ -34,12 +35,31 @@ function screenplay(): string {
   return L.join("\n");
 }
 
+const locatedSceneAssets = (p: any) => {
+  if (!p.sceneAssets) {
+    return p.sceneAssets;
+  }
+  const locator = programLocator(p);
+  return Object.fromEntries(
+    Object.entries(p.sceneAssets).map(([name, entry]: [string, any]) => [
+      name,
+      {
+        ...entry,
+        beats: entry.beats.map((beat: any) => ({
+          ...beat,
+          address: locator.locationOf(beat.address),
+        })),
+      },
+    ]),
+  );
+};
+
 const pickExecution = (p: any) => ({
   chunks: programContent(p.chunks),
   functionLocations: p.functionLocations,
   sceneLocations: p.sceneLocations,
   context: p.context,
-  sceneAssets: p.sceneAssets,
+  sceneAssets: locatedSceneAssets(p),
   playRefusal: playRefusalOf(p) ?? null,
 });
 

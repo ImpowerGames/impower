@@ -6,6 +6,7 @@ import type {
   ProgramAddress,
   ProgramLocator,
 } from "@impower/sparkdown/src/compiler/types/ProgramAddress";
+import { shownIndex } from "./loadingBeats";
 
 export function beatIndexIn(
   beats: readonly SceneBeat[],
@@ -53,8 +54,16 @@ export function previewWindow(
     return { near: [...beats], rest: [] };
   }
   const at = Math.min(Math.max(0, index), beats.length - 1);
-  const from = Math.max(0, at - distance);
-  const to = Math.min(beats.length, at + distance + 1);
+  const shown = shownIndex(beats);
+  const centre = shown[at]!;
+  let from = at;
+  while (from > 0 && shown[from - 1]! >= centre - distance) {
+    from -= 1;
+  }
+  let to = at + 1;
+  while (to < beats.length && shown[to]! <= centre + distance) {
+    to += 1;
+  }
   return {
     near: beats.slice(from, to),
     rest: [...beats.slice(to), ...beats.slice(0, from)],

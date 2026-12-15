@@ -1,6 +1,8 @@
 export interface ProgramEmitter {
   emit(op: number, arg?: number, aux?: number, flags?: number): void;
   emitObject(obj: EmittedObject): void;
+  emitDecisionTest(obj: EmittedObject): void;
+  readonly inDecisionTest: boolean;
   emitObjects(objects: readonly EmittedObject[]): void;
   emitBranchBody(branch: object): void;
   emitFunctionInPlace(fn: object): void;

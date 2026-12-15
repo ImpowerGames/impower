@@ -1,0 +1,9 @@
+define morph.blink {
+  method = "match"
+  timing { duration = 1, trigger = speech }
+  keyframes {
+    (from) { eyes { state = "open" } }
+    (to) { eyes { state = eyes.closed } }
+  }
+  clips { { between { "eyelash-right" }, targets { "a", "b" } } }
+}

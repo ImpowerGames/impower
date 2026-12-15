@@ -33,15 +33,34 @@ scene start
 end
 `;
 
+const WITH_CHOICE_CUE = `${DEFS}
+scene start
+  BUNNY: Hi.
+  choose
+    * BUNNY [send]: Pick the lock
+  end
+end
+`;
+
+const DIALOGUE_ONLY = `${DEFS}
+scene start
+  BUNNY: Hi.
+end
+`;
+
 const characterLabels = (labels: string[]) =>
   labels.filter((label) => ["bunny", "raffles", "BUNNY", "RAFFLES"].includes(label)).sort();
 
 describe("a choice option's speaker cue in the editor (I-3327)", () => {
   let program: SparkProgram;
+  let withChoiceCueProgram: SparkProgram;
+  let dialogueOnlyProgram: SparkProgram;
 
   beforeAll(() => {
     program = compileProject(scene("* BUNNY [send]: Pick the lock"));
-  });
+    withChoiceCueProgram = compileProject(WITH_CHOICE_CUE);
+    dialogueOnlyProgram = compileProject(DIALOGUE_ONLY);
+  }, 60_000);
 
   test.each([
     ["a name", "BUN@1: Pick the lock"],
@@ -185,7 +204,7 @@ end
     expect(characterLabels(complete(scene("* BUNNY: RA@1"), { program }).labels)).toEqual([]);
   });
 
-  const renameAt = (source: string, at: string, newName: string) => {
+  const renameAt = (source: string, at: string, newName: string, compiledProgram: SparkProgram) => {
     const documents = new SparkdownDocumentRegistry(["characters", "declarations", "references"]);
     documents.set({ textDocument: { uri: URI, text: source, version: 1, languageId: "sparkdown" } });
     const workspace = {
@@ -202,7 +221,7 @@ end
         undefined,
         document,
         documents.tree(URI),
-        compileProject(source),
+        compiledProgram,
         workspace,
         newName,
         document.positionAt(source.indexOf(at) + 1),
@@ -220,20 +239,11 @@ end
     }
   };
 
-  const WITH_CHOICE_CUE = `${DEFS}
-scene start
-  BUNNY: Hi.
-  choose
-    * BUNNY [send]: Pick the lock
-  end
-end
-`;
-
   test.each(["BUNNY <1>", "BUNNY #1", "(BUNNY)", "BUNNY [x]"])(
     "renaming a character a choice cue names to %s, which no choice cue can hold, is refused",
     (newName) => {
       for (const at of ["BUNNY: Hi.", "BUNNY [send]: Pick"]) {
-        const { text, refusal } = renameAt(WITH_CHOICE_CUE, at, newName);
+        const { text, refusal } = renameAt(WITH_CHOICE_CUE, at, newName, withChoiceCueProgram);
         expect(refusal).toMatch(/not a valid cue name for a choice option/);
         expect(text).toBe(WITH_CHOICE_CUE);
       }
@@ -241,15 +251,14 @@ end
   );
 
   test("renaming a character a choice cue names to a name a choice cue can hold rewrites the cue and keeps it a cue", () => {
-    const { text, refusal } = renameAt(WITH_CHOICE_CUE, "BUNNY [send]: Pick", "BUNNY TWO");
+    const { text, refusal } = renameAt(WITH_CHOICE_CUE, "BUNNY [send]: Pick", "BUNNY TWO", withChoiceCueProgram);
     expect(refusal).toBeNull();
     expect(text).toContain("    * BUNNY TWO [send]: Pick the lock");
     expect(text).toContain("  BUNNY TWO: Hi.");
   });
 
   test("a name only a dialogue line can hold is still accepted when no choice cue names the character", () => {
-    const source = `${DEFS}\nscene start\n  BUNNY: Hi.\nend\n`;
-    const { text, refusal } = renameAt(source, "BUNNY: Hi.", "BUNNY <1>");
+    const { text, refusal } = renameAt(DIALOGUE_ONLY, "BUNNY: Hi.", "BUNNY <1>", dialogueOnlyProgram);
     expect(refusal).toBeNull();
     expect(text).toContain("  BUNNY <1>: Hi.");
   });
@@ -258,14 +267,7 @@ end
     ["a dialogue line's cue", "BUNNY: Hi."],
     ["a choice cue", "BUNNY [send]: Pick"],
   ])("references to the character from %s include the choice cue and the dialogue line", (_label, from) => {
-    const source = `${DEFS}
-scene start
-  BUNNY: Hi.
-  choose
-    * BUNNY [send]: Pick the lock
-  end
-end
-`;
+    const source = WITH_CHOICE_CUE;
     const documents = new SparkdownDocumentRegistry(["characters", "declarations", "references"]);
     documents.set({ textDocument: { uri: URI, text: source, version: 1, languageId: "sparkdown" } });
     const workspace = {
@@ -280,7 +282,7 @@ end
     const found = getReferences(
       document,
       documents.tree(URI),
-      compileProject(source),
+      withChoiceCueProgram,
       workspace,
       document.positionAt(source.indexOf(from) + 2),
       {

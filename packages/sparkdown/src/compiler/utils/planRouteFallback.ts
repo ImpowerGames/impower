@@ -2,11 +2,13 @@ import type { ProgramRoot } from "../../program/ProgramRoot";
 import type { DecisionCursors, Vm } from "../../vm";
 import type { ProgramAddress } from "../types/ProgramAddress";
 import {
+  CALL_DEPTH_LIMIT,
   DEFAULT_MAX_NODES,
   DEFAULT_MAX_STEPS,
   DEFAULT_SEARCH_TIMEOUT,
   enterStart,
   extendSeq,
+  followsNaturally,
   lastSearchStats,
   noteSearchError,
   overranBy,
@@ -69,11 +71,13 @@ interface SearchBudget {
 
 interface FallbackSearch {
   readonly vm: Vm;
+  readonly root: ProgramRoot;
   readonly states: SearchStates;
   readonly budget: SearchBudget;
   readonly target: ProgramAddress | null;
   readonly within: string | undefined;
   readonly tunnelAtBase: "error" | "end";
+  readonly callDepthLimit: number;
   readonly pinned: PinnedOptions;
   readonly raisedErrors: Set<string>;
 }
@@ -168,11 +172,13 @@ export const planRouteFallback = (
   const states = new SearchStates(vm);
   const search: FallbackSearch = {
     vm,
+    root,
     states,
     budget,
     target: to,
     within: searchWithin(from, options),
     tunnelAtBase: root.startsAwayFromStart(from) ? "end" : "error",
+    callDepthLimit: options?.callDepthLimit ?? CALL_DEPTH_LIMIT,
     pinned: options?.pins ?? NO_PINS,
     raisedErrors: new Set<string>(),
   };
@@ -250,6 +256,11 @@ const runUntilDecisionOrBranch = (
 
   let seq = node.seq;
   const stepsEncountered: RouteStep[] = [];
+  const followed: FallbackNode = {
+    ...node,
+    decisions: [...node.decisions],
+    conditions: [...node.conditions],
+  };
 
   const passed = (previous: ProgramAddress | undefined): boolean => {
     budget.stepsRemaining -= 1;
@@ -261,7 +272,7 @@ const runUntilDecisionOrBranch = (
       seq = extendSeq(seq, previous);
       stepsEncountered.push({
         checkpoint: undefined,
-        decision: node.decisions.length - 1,
+        decision: followed.decisions.length - 1,
         address: previous,
         seq,
       });
@@ -291,6 +302,7 @@ const runUntilDecisionOrBranch = (
       target,
       within: search.within,
       tunnelAtBase: search.tunnelAtBase,
+      callDepthLimit: search.callDepthLimit,
     });
     const overran = overranBy(run, limit);
     for (const error of searchErrorsOf(run, overranBy(run, limit + 1))) {
@@ -350,7 +362,7 @@ const runUntilDecisionOrBranch = (
           forkChoice(
             states,
             forkState,
-            node,
+            followed,
             stepsEncountered,
             { kind: "choice", site, value: sources[i]! },
             { options, selected: i, sources },
@@ -361,14 +373,23 @@ const runUntilDecisionOrBranch = (
       break;
     }
 
-    if (stop.kind === "ended" || stop.kind === "left") {
+    if (stop.kind === "ended" || stop.kind === "left" || stop.kind === "depthLimit") {
       terminal = true;
       break;
     }
 
     if (stop.kind === "decision") {
       stepsEncountered.pop();
+      seq = stepsEncountered.at(-1)?.seq ?? node.seq;
       const site = stop.site;
+      const programVerdict = stop.value;
+      if (programVerdict !== null && followsNaturally(search.root, pinned, site)) {
+        followed.decisions.push({ kind: "condition", site, value: programVerdict });
+        followed.conditions.push({ selected: programVerdict });
+        vm.extendDecisions([{ kind: "condition", site, value: programVerdict }]);
+        standingPassed = true;
+        continue;
+      }
       const fork = states.fork();
       const forkState = fork.state;
       if (!claimForkSite(search, site, fork.key, node.overrides)) {
@@ -377,12 +398,11 @@ const runUntilDecisionOrBranch = (
         break;
       }
 
-      const programVerdict = stop.value;
       const forkVerdict = (value: boolean) =>
         forkCondition(
           states,
           forkState,
-          node,
+          followed,
           stepsEncountered,
           { kind: "condition", site, value },
           programVerdict,
@@ -412,8 +432,8 @@ const runUntilDecisionOrBranch = (
     hitTarget,
     branches,
     steps: [...node.steps, ...stepsEncountered],
-    decisions: node.decisions,
-    conditions: node.conditions,
+    decisions: followed.decisions,
+    conditions: followed.conditions,
     choices: node.choices,
     terminal,
   };

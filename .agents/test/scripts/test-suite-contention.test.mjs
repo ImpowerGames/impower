@@ -137,7 +137,7 @@ await check("a denied private write probe refuses without retrying admission", a
   assert.equal(waits, 0);assert.equal(fs.existsSync(path.join(root, "reservation.json")), false);
 });
 
-await check("persistent file contention consumes the wait and leaves no admission", async () => {
+await check("persistent file contention consumes the wait and leaves no admission", () => withReservationClock(async () => {
   const root = path.join(scratch, "persistent"), rename = fs.renameSync;let waits = 0;
   fs.renameSync = (from, to) => { if (to === path.join(root, "reservation.json")) throw fault("EPERM");return rename(from, to); };
   const began = Date.now();
@@ -146,7 +146,7 @@ await check("persistent file contention consumes the wait and leaves no admissio
   assert.ok(Date.now() - began >= 120);assert.ok(waits > 0);
   assert.equal(fs.existsSync(path.join(root, "reservation.json")), false);
   assert.equal(fs.readdirSync(root).some(file => file.endsWith(".tmp") || file === "guard.json"), false);
-});
+}));
 
 await check("a transient queue read cannot let a newcomer overtake an eligible waiter", async () => {
   const root = path.join(scratch, "queue-read");fs.mkdirSync(root);
@@ -311,21 +311,23 @@ process.disconnect();`;
   try {
     peer = await new Promise((resolve, reject) => { child.once("message", resolve);child.once("exit", () => reject(new Error(stderr || "holder exited before readiness"))); });
     assert.equal(peer.pid, child.pid);
-    let waits = 0, publicationWait = 0;const began = Date.now();
-    await assert.rejects(acquireWaiting("expired waiter", { ...config, waitMs: 100, pollMs: 5,
-      identify: pid => pid === peer.pid ? peer : pid === owner.pid ? owner : null,
-      onWait: () => {
-        if (waits++ !== 0) return;
-        assert.equal(fs.readdirSync(root).filter(file => file.startsWith("waiting-")).length, 1);
-        assert.equal(fs.existsSync(guard), false, "the parent transaction released the guard before onWait");
-        const requested = Date.now();
-        fs.writeFileSync(start, "start");
-        while (!fs.existsSync(published) && Date.now() - requested < 2000) Atomics.wait(sleeper, 0, 0, 5);
-        publicationWait = Date.now() - requested;
-        assert.ok(fs.existsSync(published), "the child must publish before the waiter retries");
-        assert.deepEqual(read(guard).owner, peer);
-      } }), /waited/);
-    assert.ok(waits > 0);assert.ok(Date.now() - began - publicationWait < 300, "withdrawal cannot add another guard wait");
+    const realNow = Date.now, realWait = Atomics.wait;
+    await withReservationClock(async () => {
+      let waits = 0;const began = Date.now();
+      await assert.rejects(acquireWaiting("expired waiter", { ...config, waitMs: 100, pollMs: 5,
+        identify: pid => pid === peer.pid ? peer : pid === owner.pid ? owner : null,
+        onWait: () => {
+          if (waits++ !== 0) return;
+          assert.equal(fs.readdirSync(root).filter(file => file.startsWith("waiting-")).length, 1);
+          assert.equal(fs.existsSync(guard), false, "the parent transaction released the guard before onWait");
+          const requested = realNow();
+          fs.writeFileSync(start, "start");
+          while (!fs.existsSync(published) && realNow() - requested < 2000) realWait(sleeper, 0, 0, 5);
+          assert.ok(fs.existsSync(published), "the child must publish before the waiter retries");
+          assert.deepEqual(read(guard).owner, peer);
+        } }), /waited/);
+      assert.ok(waits > 0);assert.equal(Date.now() - began, 100, "withdrawal cannot add another guard wait");
+    });
     assert.deepEqual(read(guard).owner, peer, "the child still owns the guard after withdrawal");
     assert.equal(fs.readdirSync(root).filter(file => file.startsWith("waiting-")).length, 1, "unavailable withdrawal preserves the waiting evidence");
   } finally {

@@ -76,6 +76,9 @@ export function parseBenchArgs(args) {
       case "--cpu-prof":
         out.cpuProf = value(args, i++, name);
         break;
+      case "--high-priority":
+        out.highPriority = true;
+        break;
       default:
         throw new Error(`unknown argument ${name}`);
     }
@@ -85,9 +88,10 @@ export function parseBenchArgs(args) {
   if (out.heapProbe && out.cpuProf) throw new Error("--heap-probe and --cpu-prof are exclusive");
   if (!out.project && !out.fixture) throw new Error("pass --project <dir> or --fixture");
   if (out.mode === "packed") {
-    const unread = ["--no-flow-reuse", "--heap-probe", "--starting-values", "--cpu-prof"].filter((flag) => given.has(flag));
+    const unread = ["--no-flow-reuse", "--heap-probe", "--starting-values", "--cpu-prof", "--high-priority"].filter((flag) => given.has(flag));
     if (unread.length) throw new Error(`${unread.join(", ")} does not apply to --mode packed`);
   }
+  if (out.mode === "coverage" && out.highPriority) throw new Error("--high-priority does not apply to --mode coverage, which times nothing");
   if ((out.mode === "select") !== (out.from != null)) throw new Error("--mode select and --from go together");
   if (out.mode === "select") {
     if (out.structural || out.word != null || out.options) throw new Error("--mode select takes --line and --from, and edits nothing");
@@ -174,7 +178,7 @@ async function main(args) {
     if (options.mode === "cold") {
       const script = await bundleBench("previewBench.ts", scratch, cpuProfDir);
       const json = options.json ? path.resolve(`${options.json}.cold.json`) : undefined;
-      const config = { project, line, word, options: [], mode: "cold", samples: options.samples, warmup: options.warmup, json, heapProbe: heapProbe && `${heapProbe}.cold`, windows: cpuProfDir && path.join(cpuProfDir, "cold.windows.json") };
+      const config = { project, line, word, options: [], mode: "cold", samples: options.samples, warmup: options.warmup, highPriority: options.highPriority, json, heapProbe: heapProbe && `${heapProbe}.cold`, windows: cpuProfDir && path.join(cpuProfDir, "cold.windows.json") };
       const profile = cpuProfDir ? ["--cpu-prof", "--cpu-prof-dir", cpuProfDir, "--cpu-prof-name", "cold.cpuprofile"] : [];
       const run = spawnSync(process.execPath, ["--max-old-space-size=4096", "--expose-gc", ...profile, script, JSON.stringify(config)], { stdio: "inherit", windowsHide: true });
       process.exitCode = run.status === 0 ? 0 : 1;
@@ -197,7 +201,7 @@ async function main(args) {
     for (const mode of modes) {
       const json = options.json ? path.resolve(`${options.json}.${mode}.json`) : path.join(scratch, `${mode}.json`);
       const gaps = cpuProf ? path.join(cpuProf, `${mode}.gaps.json`) : undefined;
-      const config = { project, line, from: options.from, word, options: replacements, structural, mode, samples: options.samples, warmup: options.warmup, json, gaps, noFlowReuse: options.noFlowReuse, heapProbe: heapProbe && `${heapProbe}.${mode}`, windows: cpuProf && path.join(cpuProf, `${mode}.windows.json`), startingValues: options.startingValues };
+      const config = { project, line, from: options.from, word, options: replacements, structural, mode, samples: options.samples, warmup: options.warmup, highPriority: options.highPriority, json, gaps, noFlowReuse: options.noFlowReuse, heapProbe: heapProbe && `${heapProbe}.${mode}`, windows: cpuProf && path.join(cpuProf, `${mode}.windows.json`), startingValues: options.startingValues };
       const profile = cpuProf ? ["--cpu-prof", "--cpu-prof-dir", cpuProf, "--cpu-prof-name", `${mode}.cpuprofile`] : [];
       const run = spawnSync(process.execPath, ["--max-old-space-size=4096", "--expose-gc", ...profile, script, JSON.stringify(config)], { stdio: "inherit", windowsHide: true });
       if (run.status !== 0) failed = true;

@@ -6,6 +6,7 @@ import {
   StateField,
   type Range,
 } from "@codemirror/state";
+import { syntaxTree } from "@codemirror/language";
 import { EditorView, LayerMarker, layer } from "@codemirror/view";
 import {
   highlightsConfig,
@@ -71,16 +72,23 @@ export interface RouteRuleSegment {
 }
 
 export const getRouteRuleSegments = (state: EditorState): RouteRuleSegment[] => {
-  const forced = forcedLineNumbers(state);
+  const forced = [...forcedLineNumbers(state)];
   const { isGap } = state.facet(highlightsConfig);
+  const gap = (line: number) => isGap(state.doc.line(line), state);
   const segments: RouteRuleSegment[] = [];
   for (const [first, last] of getRouteLineRuns(state)) {
-    for (let line = first; line <= last; line++) {
-      let owner = line;
-      while (owner < last && isGap(state.doc.line(owner), state)) {
-        owner += 1;
+    const owned = new Set<number>();
+    for (const owner of forced) {
+      if (owner < first || owner > last || (owner !== last && gap(owner))) {
+        continue;
       }
-      const isForced = forced.has(owner);
+      owned.add(owner);
+      for (let line = owner - 1; line >= first && gap(line); line--) {
+        owned.add(line);
+      }
+    }
+    for (let line = first; line <= last; line++) {
+      const isForced = owned.has(line);
       const previous = segments[segments.length - 1];
       if (previous && previous.last === line - 1 && previous.forced === isForced) {
         previous.last = line;
@@ -91,6 +99,29 @@ export const getRouteRuleSegments = (state: EditorState): RouteRuleSegment[] => 
   }
   return segments;
 };
+
+const routeSegmentsField = StateField.define<RouteRuleSegment[]>({
+  create(state) {
+    return getRouteRuleSegments(state);
+  },
+  update(segments, tr) {
+    if (
+      !tr.docChanged &&
+      !tr.reconfigured &&
+      tr.startState.field(highlightsField, false) === tr.state.field(highlightsField, false) &&
+      tr.startState.field(forcedLinesField, false) === tr.state.field(forcedLinesField, false) &&
+      syntaxTree(tr.startState) === syntaxTree(tr.state)
+    ) {
+      return segments;
+    }
+    const next = getRouteRuleSegments(tr.state);
+    return sameSegments(segments, next) ? segments : next;
+  },
+});
+
+const sameSegments = (a: readonly RouteRuleSegment[], b: readonly RouteRuleSegment[]) =>
+  a.length === b.length &&
+  a.every((segment, i) => segment.first === b[i]!.first && segment.last === b[i]!.last && segment.forced === b[i]!.forced);
 
 class BandMarker implements LayerMarker {
   constructor(
@@ -165,7 +196,13 @@ const bandMarkers = (view: EditorView): BandMarker[] => {
   const left = scroller.scrollLeft;
   const width = scroller.clientWidth;
   const markers: BandMarker[] = [];
-  for (const { first, last, forced } of getRouteRuleSegments(view.state)) {
+  const doc = view.state.doc;
+  const shownFirst = doc.lineAt(view.viewport.from).number;
+  const shownLast = doc.lineAt(view.viewport.to).number;
+  for (const { first, last, forced } of view.state.field(routeSegmentsField)) {
+    if (last < shownFirst || first > shownLast) {
+      continue;
+    }
     const top = view.lineBlockAt(view.state.doc.line(first).from).top;
     const bottom = view.lineBlockAt(view.state.doc.line(last).from).bottom;
     markers.push(
@@ -215,12 +252,11 @@ export const lineBands = () => [
       update.selectionSet ||
       update.viewportChanged ||
       update.geometryChanged ||
-      update.startState.field(highlightsField, false) !==
-        update.state.field(highlightsField, false) ||
-      update.startState.field(forcedLinesField, false) !==
-        update.state.field(forcedLinesField, false),
+      update.startState.field(routeSegmentsField, false) !==
+        update.state.field(routeSegmentsField, false),
   }),
   forcedLinesField,
+  routeSegmentsField,
   lineBandsTheme,
 ];
 

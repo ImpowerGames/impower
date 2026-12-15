@@ -82,6 +82,7 @@
 .agents/test/skills/filing-parent.test.mjs
 .agents/test/skills/link-paths.test.mjs
 .agents/test/skills/mechanism-counts.test.mjs
+.agents/test/skills/orchestrate-issues/agy-writer.test.mjs
 .agents/test/skills/orchestrate-issues/checkpoint.test.mjs
 .agents/test/skills/orchestrate-issues/container-close.test.mjs
 .agents/test/skills/orchestrate-issues/coordinator-address.test.mjs

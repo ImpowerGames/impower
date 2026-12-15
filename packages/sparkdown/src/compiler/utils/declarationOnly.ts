@@ -37,12 +37,12 @@ export const FLOWS = nodeNameSet(["Scene", "Branch"]);
 const STRUCTURE = nodeNameSet(["LuauEndKeyword", "Include", "FrontMatter"]);
 
 export function topLevelStatements(
-  top: SyntaxNode,
+  nodes: readonly SyntaxNode[],
   read: (from: number, to: number) => string,
 ): Map<number, boolean> {
   const found = new Map<number, boolean>();
   let depth = 0;
-  for (let node = top.firstChild; node; node = node.nextSibling) {
+  for (const node of nodes) {
     if (FLOWS.has(node.name)) {
       depth += 1;
     } else if (node.name === "LuauEndKeyword") {
@@ -58,11 +58,13 @@ export function topLevelStatements(
   return found;
 }
 
-export function sceneStatementsAfterBranches(top: SyntaxNode): number[] {
+export function sceneStatementsAfterBranches(
+  nodes: readonly SyntaxNode[],
+): number[] {
   const found: number[] = [];
   let depth = 0;
   let afterBranch = false;
-  for (let node = top.firstChild; node; node = node.nextSibling) {
+  for (const node of nodes) {
     if (node.name === "Scene") {
       if (depth === 0) {
         afterBranch = false;

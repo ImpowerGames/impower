@@ -1,4 +1,5 @@
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
+import { configKindAt } from "@impower/sparkdown/src/compiler/utils/defineParts";
 import { SparkdownDocument } from "@impower/sparkdown/src/compiler/classes/SparkdownDocument";
 import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types/SparkdownNodeName";
 import {
@@ -45,7 +46,7 @@ export const getPresenceBlockHover = (
 ): Hover | null => {
   const offset = document.offsetAt(position);
   const stack = getStack<SparkdownNodeName>(tree, offset, 1);
-  if (!stack.some((node) => node.name === "LuauStyle")) {
+  if (configKindAt(stack, (from, to) => document.read(from, to)) !== "style") {
     return null;
   }
   const state = stack.find((node) => node.name === "SelectorStateName");

@@ -12,6 +12,7 @@ export default defineConfig({
   test: {
     sequence: durationShards(),
     environment: "jsdom",
+    setupFiles: ["test/setup.ts"],
     include: ["test/**/*.{test,spec}.{ts,tsx}"],
     exclude: ["**/node_modules/**", "**/dist/**", "**/out/**"],
     server: {

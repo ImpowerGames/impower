@@ -2,7 +2,7 @@
 import type { TextDocumentContentChangeEvent } from "vscode-languageserver-textdocument";
 import type { SyntaxNode, Tree } from "@lezer/common";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
-import { defineKindNode, defineParentNode, headerTypeNode, OWN_KEYWORD_KINDS } from "../utils/defineParts";
+import { configDefineKind, defineKindNode, defineParentNode, headerTypeNode, isConfigDefineKind, OWN_KEYWORD_KINDS } from "../utils/defineParts";
 import { ASSET_TYPES } from "../constants/assetTypes";
 import { resolveImageAttributes } from "../utils/filterImage";
 import { fingerprintSource } from "../utils/fingerprintSource";
@@ -101,6 +101,8 @@ import type { LowerContext } from "../lower/context";
 import { ContinuationGroup } from "../lower/utils/displayCall";
 import { isLoopInternal, loopExitOf } from "../lower/utils/statementShape";
 import { nodeNameSet } from "../utils/nodeNameSet";
+import { findKeywordNodes } from "../utils/findKeywordNodes";
+import type { SparkdownNodeName } from "../types/SparkdownNodeName";
 import type {
   ScriptBody,
   ScriptLoop,
@@ -205,18 +207,20 @@ const OTHER_LOOP_NODES = nodeNameSet([
   "LuauSparkdownExplicitLoop",
 ]);
 const FUNCTION_BODY_NODES = nodeNameSet(["LuauFunctionBody"]);
-const UI_DECLARATION_NODES = nodeNameSet([
-  "LuauLayout",
-  "LuauScreen",
-  "LuauComponent",
-  "LuauStyle",
-  "LuauAnimation",
-  "LuauTheme",
-  "LuauFraming",
-  "LuauMorph",
-  "LuauStream",
-]);
+const UI_DECLARATION_KEYWORDS: [SparkdownNodeName, string][] = [
+  ["LuauLayout", "layout"],
+  ["LuauScreen", "screen"],
+  ["LuauComponent", "component"],
+  ["LuauStyle", "style"],
+  ["LuauAnimation", "animation"],
+  ["LuauTheme", "theme"],
+  ["LuauFraming", "framing"],
+  ["LuauMorph", "morph"],
+  ["LuauStream", "stream"],
+];
+const UI_DECLARATION_NODES = nodeNameSet(UI_DECLARATION_KEYWORDS.map(([name]) => name));
 const DEFINE_NODES = nodeNameSet(["LuauDefine"]);
+const UI_SPAN_KEYWORDS = [...UI_DECLARATION_KEYWORDS.map(([, keyword]) => keyword), "define"];
 const UI_DEFINE_TYPES = new Set(["config", "color"]);
 import {
   IDENTIFIER_FIELDS,
@@ -253,6 +257,7 @@ import {
 } from "../utils/clauseWordKind";
 import { closeMatch } from "../utils/closeMatch";
 import { evaluatedIn, PassWorkCounter, topLevelNodeCount, TreeIndex, type PassWorkReading } from "../utils/passWork";
+import { topLevelNodes } from "../utils/topLevelNodes";
 import {
   imageHolders,
   layoutElementNames,
@@ -262,9 +267,9 @@ import {
   type ImageHolderEntry,
 } from "../utils/layoutElementNames";
 import { collectInlineImages, collectStyleImages } from "../utils/styleImageConditions";
-import { readStylePictureProp, stylePictureTargets } from "../utils/stylePictureProp";
+import { readStylePictureProps, stylePictureTargets } from "../utils/stylePictureProp";
 import { GAME_WIDE_STATES, isAtRuleState, SHOWING_STATE } from "../constants/selectorStates";
-import { selectorRefusalAt } from "../utils/selectorRefusal";
+import { inPlainDefineKey, selectorRefusalAt } from "../utils/selectorRefusal";
 import { cueVariant } from "../utils/readCue";
 import { morphClauseOf, type MorphClause } from "../utils/morphClause";
 import { layoutElementName, PICTURE_ELEMENT_NAME, sameTargetElement } from "../utils/elementMatch";
@@ -2802,7 +2807,7 @@ export class SparkdownCompiler {
     const topLevel =
       tree && document
         ? this._topLevelStatements.get(this._passWork, uri, tree, () =>
-            topLevelStatements(tree.topNode, (from, to) => document.read(from, to)),
+            topLevelStatements(topLevelNodes(tree), (from, to) => document.read(from, to)),
           )
         : undefined;
     const refused = (rec: { block: any; from: number }): boolean => {
@@ -2815,7 +2820,7 @@ export class SparkdownCompiler {
     const flowTree = hasLuauExtension(uri) ? undefined : this.documents.tree(uri);
     this._passWork.pass(this._sceneResumes.name, "top-level nodes");
     const sceneResumes: ReadonlySet<number> = flowTree
-      ? this._sceneResumes.get(this._passWork, uri, flowTree, () => new Set(sceneStatementsAfterBranches(flowTree.topNode)))
+      ? this._sceneResumes.get(this._passWork, uri, flowTree, () => new Set(sceneStatementsAfterBranches(topLevelNodes(flowTree))))
       : new Set();
     const resumesScene = (from: number): boolean => sceneResumes.has(from);
     const firstLineSource = (from: number): SourceMetadata => {
@@ -3093,7 +3098,12 @@ export class SparkdownCompiler {
           }
           this._chunkStampOffset.set(compiledBlock, lineNumberOffset);
         } else {
-          remapContent(content, lineNumberOffset);
+          if (
+            content !== rec.block.content ||
+            this._chunkStampOffset.get(compiledBlock) !== lineNumberOffset
+          ) {
+            remapContent(content, lineNumberOffset);
+          }
           this._chunkStampOffset.set(compiledBlock, lineNumberOffset);
           const flow = content[0];
           if (flow) {
@@ -3263,7 +3273,9 @@ export class SparkdownCompiler {
       }
     }
 
-    this.validateSceneStructure(uri, onDiagnostic);
+    if (!this._config.skipValidation) {
+      this.validateSceneStructure(uri, onDiagnostic);
+    }
 
     const autoTerminate = (flow: FlowBase): void => {
       if (!flow.isFunction) {
@@ -4381,18 +4393,13 @@ export class SparkdownCompiler {
       const type = headerTypeNode(header);
       return type ? doc.read(type.from, type.to).trim() : "";
     };
-    tree.iterate({
-      enter: (node) => {
-        const ui =
-          UI_DECLARATION_NODES.has(node.name) ||
-          (DEFINE_NODES.has(node.name) && UI_DEFINE_TYPES.has(defineType(node.node)));
-        if (!ui) {
-          return undefined;
-        }
-        spans.push([doc.lineAt(node.from), doc.lineAt(Math.max(node.from, node.to - 1))]);
-        return false;
-      },
-    });
+    const ui = (node: SyntaxNode) =>
+      UI_DECLARATION_NODES.has(node.name) ||
+      (DEFINE_NODES.has(node.name) &&
+        (UI_DEFINE_TYPES.has(defineType(node)) || !!configDefineKind(node, (from, to) => doc.read(from, to))));
+    for (const node of findKeywordNodes(tree, doc.read(0, doc.length), UI_SPAN_KEYWORDS, ui)) {
+      spans.push([doc.lineAt(node.from), doc.lineAt(Math.max(node.from, node.to - 1))]);
+    }
     return spans;
   }
 
@@ -5716,7 +5723,8 @@ export class SparkdownCompiler {
     for (const scriptUri of Object.keys(program.scripts)) {
       const doc = this.documents.get(scriptUri);
       if (doc) this._passWork.walked("morphSources", scriptUri, this.documents.tree(scriptUri));
-      if (!doc || !/\bmorph\b/.test(doc.read(0, doc.length))) continue;
+      const text = doc?.read(0, doc.length);
+      if (!doc || text === undefined || !/\bmorph\b/.test(text)) continue;
       const tree = this.documents.tree(scriptUri);
       if (!tree) continue;
       scripts.push({
@@ -5726,7 +5734,7 @@ export class SparkdownCompiler {
         tree,
       });
       parts.push(`U${scriptUri}`);
-      for (const node of findMorphNodes(tree)) {
+      for (const node of findMorphNodes(tree, text)) {
         morphs.set(scriptUri, (morphs.get(scriptUri) ?? 0) + 1);
         const start = doc.positionAt(node.from);
         const shape: string[] = [];
@@ -6039,6 +6047,9 @@ export class SparkdownCompiler {
           if (!GAME_WIDE_STATES.has(state)) {
             return undefined;
           }
+          if (inPlainDefineKey(node.node, (from, to) => doc.read(from, to))) {
+            return false;
+          }
           if (selectorRefusalAt(node.node, (from, to) => doc.read(from, to))) return false;
           if (state !== SHOWING_STATE) {
             return false;
@@ -6094,26 +6105,30 @@ export class SparkdownCompiler {
       const read = (from: number, to: number) => doc.read(from, to);
       tree.iterate({
         enter: (node) => {
-          if (node.name !== "LuauStructBlockProperty") {
+          if (node.name !== "LuauStructBlockProperty" && node.name !== "LuauDefine") {
             return undefined;
           }
-          const prop = readStylePictureProp(node.node, read);
-          if (prop?.property !== "image") {
-            return false;
+          const pictures = readStylePictureProps(node.node, read)
+            .filter((prop) => prop.property === "image")
+            .map((prop) => ({ prop, targets: prop.targets ?? stylePictureTargets(node.node, read) }));
+          if (pictures.length === 0) {
+            return node.name === "LuauDefine" ? undefined : false;
           }
           if (!holders) {
             holders = imageHolders(program);
             holderWork.evaluated += holders.length;
           }
           const known = holders;
-          for (const target of stylePictureTargets(node.node, read).filter((subject) => subjectHolds(known, subject) === false)) {
-            ((program.diagnostics ??= {})[scriptUri] ??= []).push({
-              range: doc.range(prop.key.from, prop.key.to),
-              code: "style-image-holder",
-              severity: DiagnosticSeverity.Warning,
-              message: { kind: "markdown", value: `\`${target}\` has no \`image\` to show a picture in.` },
-              source: LANGUAGE_NAME,
-            });
+          for (const { prop, targets } of pictures) {
+            for (const target of targets.filter((subject) => subjectHolds(known, subject) === false)) {
+              ((program.diagnostics ??= {})[scriptUri] ??= []).push({
+                range: doc.range(prop.key.from, prop.key.to),
+                code: "style-image-holder",
+                severity: DiagnosticSeverity.Warning,
+                message: { kind: "markdown", value: `\`${target}\` has no \`image\` to show a picture in.` },
+                source: LANGUAGE_NAME,
+              });
+            }
           }
           return false;
         },
@@ -6201,13 +6216,16 @@ export class SparkdownCompiler {
     };
     for (const check of checks) {
       if (OWN_KEYWORD_KINDS.has(check.kind) || OWN_KEYWORD_KINDS.has(check.parent)) continue;
-      if (reaches(check.parent, check.kind) !== false) continue;
+      const config = isConfigDefineKind(check.kind);
+      if (config ? Object.hasOwn(context[check.kind] ?? {}, check.parent) : reaches(check.parent, check.kind) !== false) continue;
       const doc = this.documents.get(check.uri);
       if (!doc) continue;
       ((program.diagnostics ??= {})[check.uri] ??= []).push({
         range: doc.range(check.from, check.to),
         severity: DiagnosticSeverity.Error,
-        message: `\`${check.parent}\` is not a kind of \`${check.kind}\`. A define's \`as\` parent is of the kind before its name: \`define ${check.kind}.NAME as PARENT { … }\`.`,
+        message: config
+          ? `No ${check.kind} is named \`${check.parent}\`. The \`as\` parent of \`define ${check.kind}.NAME as PARENT { … }\` is declared as \`define ${check.kind}.PARENT { … }\`.`
+          : `\`${check.parent}\` is not a kind of \`${check.kind}\`. A define's \`as\` parent is of the kind before its name: \`define ${check.kind}.NAME as PARENT { … }\`.`,
         source: LANGUAGE_NAME,
       });
     }
@@ -6226,7 +6244,10 @@ export class SparkdownCompiler {
       this._passWork.walked("validateStreamLayouts", scriptUri, tree);
       tree.iterate({
         enter: (node) => {
-          if (node.name !== "LuauStream") {
+          if (node.name === "LuauDefine" && configDefineKind(node.node, (from, to) => doc.read(from, to)) !== "stream") {
+            return false;
+          }
+          if (node.name !== "LuauStream" && node.name !== "LuauDefine") {
             return undefined;
           }
           const nameNode = getDescendent("LuauDefineName", node.node);

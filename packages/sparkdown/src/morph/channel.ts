@@ -5,6 +5,7 @@ import {
   groupHasState,
   lookChoices,
   morphImages,
+  morphLooks,
   morphRequirements,
   poseSelection,
   type MorphRequirements,
@@ -151,6 +152,7 @@ export function buildMorphChannel(
   if (morphs.size === 0) return undefined;
   const channel: MorphProgramChannel = { recipes: table(), variants: table() };
   const images = morphImages(context);
+  const looks = morphLooks(context);
   const playing = new Map<string, { image: string; type: "image" | "layered_image"; selection: Record<string, string>; members: MorphMember[] }>();
   for (const [name, effective] of morphs) {
     const recipe = buildMorphRecipe(name, effective);
@@ -167,7 +169,7 @@ export function buildMorphChannel(
       (channel.change ??= table())[name] = morphChangePoses(effective);
       continue;
     }
-    const binding = bindMorph(context, effective, images);
+    const binding = bindMorph(context, effective, images, { looks });
     if (!startsEveryGroup(binding.requirements)) continue;
     const member: MorphMember = { recipe, text, groups: [...binding.requirements.groups.keys()] };
     for (const candidate of binding.candidates) {
@@ -181,24 +183,64 @@ export function buildMorphChannel(
     }
   }
   const checked = new Set<string>();
+  const memo = variantRefsMemo(JSON.stringify([channel.recipes, channel.speech ?? null]));
   for (const [variant, { image, type, selection, members }] of playing) {
     const struct = own(context[type], image);
     if (type === "layered_image" && onLayeredPicture && !checked.has(image)) {
       checked.add(image);
       onLayeredPicture(image, layeredSizeCheck(context, struct));
     }
-    const refsFor = (pick: string | undefined) =>
-      makeRefs(context, chooseSpeechMorphs(choiceMembers(members), channel.speech, pick).chosen, image, struct, selection);
-    const refs = refsFor(undefined);
-    if (refs.length) channel.variants[variant] = refs;
-    const speech = members.map((member) => member.recipe.name).filter((name) => own(channel.speech, name) !== undefined);
-    if (speech.length === 0) continue;
-    const picks: Record<string, MorphRef[]> = table();
-    for (const pick of [MORPH_PICK_NONE, ...speech]) picks[pick] = refsFor(pick);
-    (channel.picks ??= table())[variant] = picks;
+    const token = morphSourceToken(context, struct);
+    const build = (): VariantRefs => {
+      const refsFor = (pick: string | undefined) =>
+        makeRefs(context, chooseSpeechMorphs(choiceMembers(members), channel.speech, pick).chosen, image, struct, selection);
+      const refs = refsFor(undefined);
+      const speech = members.map((member) => member.recipe.name).filter((name) => own(channel.speech, name) !== undefined);
+      if (speech.length === 0) return { refs };
+      const picks: Record<string, MorphRef[]> = table();
+      for (const pick of [MORPH_PICK_NONE, ...speech]) picks[pick] = refsFor(pick);
+      return { refs, picks };
+    };
+    const key = token === undefined ? undefined : variantKey(token, image, struct, selection, members);
+    let found = key === undefined ? undefined : memo.get(key);
+    if (!found) {
+      found = build();
+      if (key !== undefined) {
+        if (memo.size >= VARIANT_MEMO_LIMIT) memo.clear();
+        memo.set(key, found);
+      }
+    }
+    if (found.refs.length) channel.variants[variant] = found.refs;
+    if (found.picks) (channel.picks ??= table())[variant] = found.picks;
   }
   return channel;
 }
+
+interface VariantRefs {
+  refs: MorphRef[];
+  picks?: Record<string, MorphRef[]>;
+}
+
+const VARIANT_MEMO_LIMIT = 4096;
+
+let variantRefs: { signature: string; memo: Map<string, VariantRefs> } | undefined;
+
+const variantRefsMemo = (signature: string): Map<string, VariantRefs> => {
+  if (variantRefs?.signature !== signature) variantRefs = { signature, memo: new Map() };
+  return variantRefs.memo;
+};
+
+const spelled = (...parts: string[]): string => parts.map((part) => `${part.length}:${part}`).join("");
+
+const variantKey = (token: string, image: string, struct: any, selection: Record<string, string>, members: readonly MorphMember[]) =>
+  spelled(
+    token,
+    image,
+    String(struct?.$type),
+    struct?.$type === "image" && !struct.data ? spelled(String(struct.src), String(struct.ext)) : "",
+    canonicalSelection(selection),
+    ...members.map((member) => spelled(member.recipe.name, ...member.groups)),
+  );
 
 export function channelRefs(channel: MorphProgramChannel | undefined): { variant: string; ref: MorphRef }[] {
   const seen = new Set<string>();
