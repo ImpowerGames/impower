@@ -9,6 +9,7 @@ import {
 } from "@lezer/common";
 import { Compiler, type CompilerJournal } from "../../compiler/classes/Compiler";
 import { FlatBufferCursor } from "../../compiler/classes/FlatBufferCursor";
+import { SpecialRecord } from "../../compiler/enums/SpecialRecord";
 import { type IReusedRecords } from "../../compiler/types/IReusedRecords";
 import { NodeID } from "../../core/enums/NodeID";
 import { Grammar } from "../../grammar/classes/Grammar";
@@ -170,7 +171,7 @@ export class TextmateGrammarParse implements PartialParse {
       const maxBufferLength = result.maxBufferLength;
       const reused = result.reused.map((b) =>
         "buffer" in b
-          ? new TreeBuffer(b.buffer, b.length, nodeSet)
+          ? (b.tree ??= new TreeBuffer(b.buffer, b.length, nodeSet))
           : this.reusedTree(b, maxBufferLength),
       ) as unknown as readonly Tree[];
       const tree = Tree.build({
@@ -197,11 +198,12 @@ export class TextmateGrammarParse implements PartialParse {
 
   protected reusedTree(run: IReusedRecords, maxBufferLength: number): Tree {
     if (!run.tree || run.maxBufferLength !== maxBufferLength) {
-      const records = run.records();
+      const { records, reused } = this.runRecords(run, maxBufferLength);
       const built = Tree.build({
         topID: NodeID.none,
         buffer: new FlatBufferCursor(records, records.length),
         nodeSet: this.nodeSet,
+        reused: reused as unknown as readonly Tree[],
         start: 0,
         length: run.length,
         maxBufferLength,
@@ -210,6 +212,51 @@ export class TextmateGrammarParse implements PartialParse {
       run.maxBufferLength = maxBufferLength;
     }
     return run.tree;
+  }
+
+  protected runRecords(
+    run: IReusedRecords,
+    maxBufferLength: number,
+  ): { records: number[]; reused: TreeBuffer[] } {
+    const records: number[] = [];
+    const reused: TreeBuffer[] = [];
+    const pieceStarts: number[] = [];
+    const pieceRecords: number[] = [];
+    const runFrom = run.members[0]!.from;
+    let index = 0;
+    for (const chunk of run.members) {
+      const base = chunk.from - runFrom;
+      const compiled = chunk.compiled;
+      for (const piece of chunk.pieces(maxBufferLength)) {
+        const pieceStart = index + piece.start;
+        const pieceRecord = records.length / 4;
+        pieceStarts.push(pieceStart);
+        pieceRecords.push(pieceRecord);
+        if (piece.buffer) {
+          piece.tree ??= new TreeBuffer(piece.buffer, piece.to - piece.from, this.nodeSet);
+          records.push(reused.length, base + piece.from, base + piece.to, SpecialRecord.Reuse);
+          reused.push(piece.tree);
+          continue;
+        }
+        for (let k = piece.start; k < piece.end; k++) {
+          const size = compiled[k * 4 + 3]!;
+          const at = records.length / 4;
+          const first = index + k + 1 - size / 4;
+          const firstAt =
+            first >= pieceStart
+              ? pieceRecord + first - pieceStart
+              : pieceRecords[indexOfSorted(pieceStarts, first)]!;
+          records.push(
+            compiled[k * 4]!,
+            compiled[k * 4 + 1]! + base,
+            compiled[k * 4 + 2]! + base,
+            (at - firstAt) * 4 + 4,
+          );
+        }
+      }
+      index += chunk.nodeCount;
+    }
+    return { records, reused };
   }
 
   protected findLineStart(pos: number): number {
@@ -476,4 +523,22 @@ export class TextmateGrammarParse implements PartialParse {
     }
     return false;
   }
+}
+
+function indexOfSorted(values: readonly number[], target: number): number {
+  let low = 0;
+  let high = values.length - 1;
+  while (low <= high) {
+    const mid = (low + high) >> 1;
+    const value = values[mid]!;
+    if (value === target) {
+      return mid;
+    }
+    if (value < target) {
+      low = mid + 1;
+    } else {
+      high = mid - 1;
+    }
+  }
+  throw new RangeError(`A node spanning chunks starts at record ${target}, inside a piece`);
 }
