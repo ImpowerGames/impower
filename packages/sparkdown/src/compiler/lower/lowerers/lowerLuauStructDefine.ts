@@ -28,6 +28,7 @@ import {
 import { validateBlockStructure } from "../utils/validateBlockStructure";
 import { validateFramingBody } from "../utils/validateFramingBody";
 import { validateStreamBody } from "../utils/validateStreamBody";
+import { onlyVariables, withoutVariables } from "../utils/configVariable";
 
 const CONTENT_NODE = {
   animation: "LuauAnimation_content",
@@ -40,7 +41,7 @@ const CONTENT_NODE = {
 export function lowerLuauStructDefine(
   nodeRef: SparkdownSyntaxNodeRef,
   ctx: LowerContext,
-  type: StructKind,
+  type: keyof typeof CONTENT_NODE,
 ): CompiledBlock {
   ctx.diagnostics?.push(...validateBlockStructure(nodeRef.node, ctx, type));
   const nameNode = getDescendent("LuauDefineName", nodeRef.node);
@@ -63,7 +64,7 @@ export function lowerLuauStructDefine(
   return lowerStructDeclaration(type, name, parent, body, sources, nameNode, ctx, diagnostics);
 }
 
-export type StructKind = "animation" | "theme" | "framing" | "morph" | "stream";
+export type StructKind = "style" | "animation" | "theme" | "framing" | "morph" | "stream";
 
 export function lowerStructDeclaration(
   type: StructKind,
@@ -85,22 +86,31 @@ export function lowerStructDeclaration(
     body[KEYFRAMES_KEY] = keyframesAsList(body[KEYFRAMES_KEY]);
   }
 
+  const literal = withoutVariables(body);
   const struct: Record<string, unknown> = {
     $type: type,
     $name: name,
     ...(parent ? { $extends: parent } : {}),
-    ...body,
+    ...literal,
   };
+  if (type === "style" && literal === body) {
+    return {
+      content: [],
+      context: { [type]: { [name]: struct } },
+      ...(diagnostics.length > 0 ? { diagnostics } : {}),
+    };
+  }
 
+  const declared = type === "style" ? onlyVariables(body) : body;
   const defineExpr = new FunctionCall(new Identifier("__defs"), [
     new ObjectExpression(
-      Object.entries(body).map(
+      Object.entries(declared).map(
         ([k, v]) => new ObjectExpressionEntry(k, contextValueToExpression(v)),
       ),
     ),
     new StringExpression([new Text(name)]),
     new StringExpression([new Text(type)]),
-    new StringExpression([new Text(parent)]),
+    new StringExpression([new Text(type === "style" ? "" : parent)]),
   ]);
   const declaration = new VariableAssignment({
     variableIdentifier: new Identifier(`$${type}_${name}`),
