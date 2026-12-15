@@ -385,7 +385,7 @@ export function astIdentifier(
   return identifier;
 }
 
-function lowerNamePath(
+export function lowerNamePath(
   names: PathName[],
   location: Location,
   ctx: LowerContext,
