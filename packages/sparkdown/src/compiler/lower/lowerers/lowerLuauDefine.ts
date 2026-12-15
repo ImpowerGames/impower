@@ -800,7 +800,6 @@ export function propertyValueNodes(
 ): {
   opNode: SyntaxNode | undefined;
   consumed: SyntaxNode[];
-  continued: ReturnType<typeof readExpressionAst>;
   reading: ReturnType<typeof readExpressionAst>;
 } {
   const own = findChildByName(propNode, "LuauPropertyDefinition_content");
@@ -815,7 +814,8 @@ export function propertyValueNodes(
   const continued = readExpressionAst(candidates, ctx);
   const end = continued ? rangeOf(continued.expr.location, ctx).to : propNode.to;
   const consumed = end <= propNode.to ? valueNodes : candidates.filter((node) => node.from < end);
-  return { opNode, consumed, continued, reading: candidates.slice(consumed.length).every(isTrivia) ? continued : null };
+  const whole = continued !== null && continued.source.errors.length === 0 && candidates.slice(consumed.length).every(isTrivia);
+  return { opNode, consumed, reading: whole ? continued : null };
 }
 
 const OWN_OPERATION_NAMES: ("LuauAssignmentOperation" | "LuauSparkdownExplicitAssignmentOperation" | "LuauPropertyColonOperation")[] = [

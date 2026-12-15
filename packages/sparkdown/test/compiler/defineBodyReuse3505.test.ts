@@ -111,7 +111,44 @@ describe("define-form fields are reused across compiles (#3505)", () => {
     expect(sameContextEntry({ r: /foo/i }, { r: /bar/g })).toBe(false);
     expect(sameContextEntry({ d: new Date(0) }, { d: "1970-01-01T00:00:00.000Z" })).toBe(false);
     expect(sameContextEntry({ m: new Map([["a", 1]]) }, { m: new Map([["a", 2]]) })).toBe(false);
+    expect(sameContextEntry({ v: { toJSON: () => "x", a: 1 } }, { v: "x" })).toBe(false);
+    expect(sameContextEntry({ toJSON: () => 1, a: 1 }, { toJSON: () => 1, a: 2 })).toBe(false);
+    expect(sameContextEntry({ a: Symbol("x") }, {})).toBe(false);
+    expect(sameContextEntry([Symbol("x")], [null])).toBe(false);
+    expect(sameContextEntry({ a: { $undefined: true } }, { a: undefined })).toBe(false);
+    expect(sameContextEntry({ a: { $$undefined: true } }, { a: { $undefined: true } })).toBe(false);
     expect(sameContextEntry({ a: 1, b: { c: [1, "x"] } }, { a: 1, b: { c: [1, "x"] } })).toBe(true);
+    expect(sameContextEntry({ a: { $undefined: true, $type: "x" } }, { a: { $undefined: true, $type: "x" } })).toBe(true);
+  });
+});
+
+const compiledProgram = (text: string) => {
+  const compiler = new SparkdownCompiler();
+  compiler.configure({
+    useBuiltinsPrelude: false,
+    files: [{ uri: MAIN, type: "script", name: "main", ext: "sd", text, version: 1, languageId: "sparkdown" }],
+  } as never);
+  return quiet(() => compiler.compile({ textDocument: { uri: MAIN } })).program;
+};
+
+const messagesOf = (program: ReturnType<typeof compiledProgram>) =>
+  Object.values(program.diagnostics ?? {})
+    .flat()
+    .map((d) => (typeof d.message === "string" ? d.message : d.message.value));
+
+describe("a define value followed by an unclosed block comment reads as it does alone (#3505)", () => {
+  test.each([
+    ["  age = 42", { age: 42 }],
+    ['  name = "Mia"', { name: "Mia" }],
+    ["  target = character.ally", { target: { $type: "character", $name: "ally" } }],
+  ])("a character's `%s` keeps its value", (line, expected) => {
+    const program = compiledProgram(["define character.ally {", '  name = "Ally"', "}", "define character.hero {", line, "--[[ unclosed comment"].join("\n"));
+    expect(program.context?.["character"]?.["hero"]).toMatchObject(expected);
+  });
+
+  test("a style value the config reader cannot take is still reported", () => {
+    const program = compiledProgram(["define style.card {", "  width = 1 + 2", "--[[ unclosed comment"].join("\n"));
+    expect(messagesOf(program)).toContain("Initial value must be a number, string, boolean, or reference");
   });
 });
 
