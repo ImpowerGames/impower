@@ -1,0 +1,100 @@
+import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/classes/SparkdownDocument";
+import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types/SparkdownNodeName";
+import { ancestorMatching } from "@impower/sparkdown/src/compiler/utils/ancestorMatching";
+import { getLocalScope } from "@impower/sparkdown/src/compiler/utils/localScopes";
+import { VARIABLE_DEFINITION_NAMES } from "@impower/sparkdown/src/compiler/utils/variableDefinitionNames";
+import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
+import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
+import { type SyntaxNode, type Tree } from "@lezer/common";
+import {
+  CompletionItemKind,
+  MarkupKind,
+  type CompletionItem,
+  type Hover,
+  type Position,
+  type Range,
+} from "vscode-languageserver";
+import { type AnnotatedScript } from "../annotations/getDeclarationScopes";
+
+export interface DefineVariable {
+  name: string;
+  keyword: string;
+  declaration: string;
+}
+
+export const defineVariables = (scripts: Map<string, AnnotatedScript>): Map<string, DefineVariable> => {
+  const variables = new Map<string, DefineVariable>();
+  for (const { annotations, tree, read } of scripts.values()) {
+    if (!tree) continue;
+    const cur = annotations.declarations?.iter();
+    while (cur?.value) {
+      const type = cur.value.type;
+      if (type === "const" || type === "var") {
+        const name = read(cur.from, cur.to);
+        if (!variables.has(name) && getLocalScope(tree, cur.from, read, false, "var") === undefined) {
+          const definition: SyntaxNode | null = ancestorMatching(tree.resolveInner(cur.from, 1), VARIABLE_DEFINITION_NAMES);
+          const modifier = definition ? getDescendent("LuauScopeModifier", definition) : null;
+          if (definition && modifier) {
+            variables.set(name, {
+              name,
+              keyword: read(modifier.from, modifier.to).trim(),
+              declaration: read(definition.from, definition.to).trim(),
+            });
+          }
+        }
+      }
+      cur.next();
+    }
+  }
+  return variables;
+};
+
+export const addDefineVariableCompletions = (
+  completions: Map<string, CompletionItem>,
+  scripts: Map<string, AnnotatedScript>,
+  range: Range,
+) => {
+  for (const { name, keyword } of defineVariables(scripts).values()) {
+    completions.set(`${keyword} ${name}`, {
+      label: name,
+      filterText: name,
+      textEdit: { range, newText: name },
+      labelDetails: { description: keyword },
+      kind: CompletionItemKind.Variable,
+    });
+  }
+};
+
+const variableNameAt = (stack: SyntaxNode[]): SyntaxNode | null => {
+  const name = stack[0];
+  if (name?.name !== "LuauVariableName") return null;
+  const part = name.parent?.parent?.parent;
+  const path = part?.parent?.parent;
+  if (part?.name !== "LuauAccessPart" || path?.name !== "LuauAccessPath" || part.prevSibling) return null;
+  for (const node of stack) {
+    if (node.name === "LuauDefine") return name;
+    if (node.name.startsWith("LuauFunction") || node.name === "LuauVariableAssignment_begin") return null;
+  }
+  return null;
+};
+
+export const getDefineVariableHover = (
+  document: SparkdownDocument,
+  tree: Tree,
+  position: Position,
+  scripts: () => Map<string, AnnotatedScript>,
+): Hover | null => {
+  const offset = document.offsetAt(position);
+  for (const side of [1, -1] as const) {
+    const stack = getStack<SparkdownNodeName>(tree, offset, side);
+    const name = variableNameAt(stack);
+    if (!name || !stack.some((node) => node.name === "LuauAssignmentOperation")) continue;
+    const variable = defineVariables(scripts()).get(document.read(name.from, name.to));
+    if (!variable) return null;
+    return {
+      contents: { kind: MarkupKind.Markdown, value: "```sparkdown\n" + variable.declaration + "\n```" },
+      range: document.range(name.from, name.to),
+    };
+  }
+  return null;
+};

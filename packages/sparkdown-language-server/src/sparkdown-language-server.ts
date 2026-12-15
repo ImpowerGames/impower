@@ -247,6 +247,7 @@ try {
         config,
         params.position,
         imageCompositeOptions,
+        () => getAnnotatedScripts(uri, program?.scripts, workspace),
       ),
     );
     return result;

@@ -62,6 +62,7 @@ import {
 } from "@impower/sparkdown/src/compiler/utils/defineParts";
 import { inPlainDefineKey } from "@impower/sparkdown/src/compiler/utils/selectorRefusal";
 import { type ConfigDefineCursor, configCursorAt, textAfterCursor, wordAfterCursor } from "./configCursor";
+import { addDefineVariableCompletions } from "./defineVariableHelp";
 import {
   type ConfigDefineFieldAt,
   configDefineFields,
@@ -2187,10 +2188,17 @@ const completionsAt = (
     if (morphCompletions) {
       if (!defineEntry) return morphCompletions;
       const fieldTable = morphCursor?.container.form === "table";
-      return morphCompletions.map((item) => {
+      const written = morphCompletions.map((item) => {
         const written = defineMorphItem(item, defineEntry, fieldTable);
         return fieldTable ? asTableEntry(written) : written;
       });
+      const morphValue = morphCursor?.value;
+      if (morphValue?.key && !morphValue.quote) {
+        const variables = new Map(written.map((item) => [String(item.label), item]));
+        addDefineVariableCompletions(variables, scripts, document.range(morphValue.typedFrom, morphValue.restTo));
+        return [...variables.values()];
+      }
+      return written;
     }
   }
 
@@ -2277,6 +2285,10 @@ const completionsAt = (
     }
     for (const item of getStylePictureNameCompletions(program, pictureTyping, (from, to) => document.range(from, to), documentCursorOffset)) {
       completions.set(String(item.label), item);
+    }
+    const pictureValue = pictureCursor?.value;
+    if (pictureValue?.key && !pictureValue.quote) {
+      addDefineVariableCompletions(completions, scripts, document.range(pictureValue.typedFrom, pictureValue.restTo));
     }
     return buildCompletions();
   }
@@ -3271,6 +3283,9 @@ const completionsAt = (
         document.range(typedFrom, restTo),
         context,
       );
+      if (!quote) {
+        addDefineVariableCompletions(completions, scripts, document.range(typedFrom, restTo));
+      }
       return buildCompletions();
     }
   }
