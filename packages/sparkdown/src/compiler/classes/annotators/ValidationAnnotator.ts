@@ -496,6 +496,7 @@ const PURE_LUAU_BODY_CONTENT = nodeNameSet([
 ]);
 
 const ALTERNATOR_CONTENT = nodeNameSet(["LuauAlternatorArms_content"]);
+const MEMBER_FUNCTIONS = nodeNameSet(["LuauMethodDefinition", "LuauFunctionDefinition"]);
 const MEMBER_CONTENT = nodeNameSet(["LuauDefine_content", "LuauDefineBody_content", "LuauSparkleHandlerClosure_content"]);
 
 function armNodeOf(node: SyntaxNode | null): SyntaxNode | null {
@@ -586,9 +587,12 @@ export class ValidationAnnotator extends SparkdownAnnotator<
     if (!this.tree) return false;
     let found = false;
     eachNodeTouching(this.tree, this.walked.from, this.walked.to, (nodeRef) => {
+      found ||= UNREAD_TOKENS.has(nodeRef.name);
       if (found) return false;
-      if (!PURE_LUAU_BODY_CONTENT.has(nodeRef.name)) return true;
-      found = containsUnreadToken(outermostStatementOf(nodeRef.node));
+      if (isDefineMemberContent(nodeRef)) return true;
+      const handler = nodeRef.name === "LuauSparkleHandlerClosure_content";
+      if (!handler && !PURE_LUAU_BODY_CONTENT.has(nodeRef.name) && !MEMBER_FUNCTIONS.has(nodeRef.name)) return true;
+      found = containsUnreadToken(handler ? nodeRef.node : outermostStatementOf(nodeRef.node));
       return false;
     });
     return found;
@@ -635,7 +639,7 @@ export class ValidationAnnotator extends SparkdownAnnotator<
     const statement = bodyStatementOf(node);
     if (!statement) return false;
     const top = outermostStatementOf(statement);
-    if (isDefineMemberContent(top.parent) && top.name !== "LuauMethodDefinition" && top.name !== "LuauFunctionDefinition") {
+    if (isDefineMemberContent(top.parent) && !MEMBER_FUNCTIONS.has(top.name)) {
       return UNREAD_TOKENS.has(statement.name);
     }
     const reading = top.parent?.name === "LuauSparkleHandlerClosure_content" ? top.parent : top;

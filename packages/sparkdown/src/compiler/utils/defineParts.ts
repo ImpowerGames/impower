@@ -97,7 +97,7 @@ export function defineOfMemberContent(content: SyntaxNode): SyntaxNode | null {
   return null;
 }
 
-export function isDefineMemberContent(node: SyntaxNode | null | undefined): boolean {
+export function isDefineMemberContent(node: { readonly name: string } | null | undefined): boolean {
   return !!node && DEFINE_MEMBER_CONTENT.has(node.name);
 }
 

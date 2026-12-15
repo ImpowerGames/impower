@@ -134,6 +134,34 @@ describe("validating an edit walks the statements it changed (I-3493)", () => {
   });
 });
 
+describe("the search for unread tokens reads the bodies an edit touches (I-3493)", () => {
+  const define = (members: number) => {
+    const others = (name: string) =>
+      Array.from({ length: members }, (_, n) => `  function ${name}_${n}(a)\n    local b = a + ${n}\n    return b\n  end\n`).join("");
+    return `define gun as object with\n${others("before")}  function fire(a)\n    local edited = a + 41\n    return edited\n  end\n${others("after")}end\n`;
+  };
+  const layout = (buttons: number) => {
+    const others = (name: string) => Array.from({ length: buttons }, (_, n) => `  button "${name} ${n}" @click={ print(${n}) }\n`).join("");
+    return `layout main {\n${others("before")}  button "Go" @click={ print(1 + 41) }\n${others("after")}}\n`;
+  };
+
+  it.each([
+    ["one method of a define", define],
+    ["one event handler of a layout", layout],
+  ] as [string, (others: number) => string][])("%s", (_, build) => {
+    const searchedIn = (others: number) => {
+      const text = build(others);
+      const registry = openRegistry(text);
+      const { change } = changeAt(text, "+ 41", "+ 42");
+      return movesMade(["next"], () => registry.update({ textDocument: { uri: URI, version: 2 }, contentChanges: [change] }));
+    };
+    const short = searchedIn(4);
+    const long = searchedIn(80);
+    expect(short).toBeGreaterThan(0);
+    expect(long, `${short} nodes among few neighbours, ${long} among many`).toBeLessThan(short + 100);
+  });
+});
+
 describe("a walk over the nodes touching a range (I-3493)", () => {
   it("takes the same steps in a short and a long script", () => {
     const stepsIn = (scenes: number) => {
@@ -162,6 +190,27 @@ describe("a walk over the nodes touching a range (I-3493)", () => {
       }
     }
   });
+
+  it("enters nothing past the end and nothing under a node its caller declines", () => {
+    const text = script(1, CHOICES);
+    const tree = openRegistry(text).tree(URI)!;
+    const entered = (from: number, to: number, declined?: string) => {
+      const iterated: string[] = [];
+      const enter = (names: string[]) => (ref: { name: string }) => {
+        names.push(ref.name);
+        return ref.name !== declined;
+      };
+      tree.iterate({ from, to, enter: enter(iterated) });
+      const walked: string[] = [];
+      eachNodeTouching(tree, from, to, enter(walked));
+      expect(walked).toEqual(iterated);
+      return walked;
+    };
+    expect(entered(text.length + 1, text.length + 5)).toEqual([]);
+    const whole = entered(0, text.length);
+    const block = whole.find((name) => /Choose.*_content$/.test(name))!;
+    expect(entered(0, text.length, block).length).toBeLessThan(whole.length);
+  });
 });
 
 const ISLANDS = `store trust = 0
@@ -184,9 +233,22 @@ function answer(n)
   return other
 end
 
+define gun as object with
+  hp = 10
+  function fire(n)
+    local hits = n + 1
+    return hits
+  end
+end
+
+layout main {
+  button "Go" @click={ print(1) }
+}
+
 scene last
 The lamps go out.
 trust = 5
+Words {queue: first|second|third}.
 end
 `;
 
@@ -240,6 +302,31 @@ describe("an edited script reports what a fresh one does (I-3493)", () => {
         ["local other = total + 2", "local other = {\n    n;\n    1;\n    2;\n    3;\n    4;\n    5;\n    @;\n  }"],
         ["    n;", "    word = 'left open;"],
         ["    word = 'left open;", "    n;"],
+      ],
+    ],
+    [
+      "an unread token written in a define's method, then in its header and among its members",
+      [
+        ["local hits = n + 1", "local hits = {\n      n;\n      1;\n      2;\n      3;\n      4;\n      5;\n      @;\n    }"],
+        ["      n;", "      word = 'left open;"],
+        ["function fire(n)", "function fire(n, 5)"],
+        ["function fire(n, 5)", "function fire(n, @)"],
+        ["hp = 10", "hp = 10 )"],
+        ["function fire(n, @)", "function fire(n)"],
+        ["hp = 10 )", "hp = 10"],
+        ["      @;", "      6;"],
+      ],
+    ],
+    [
+      "an unread token written in an event handler and in an alternator's arm",
+      [
+        ["print(1)", "print(1 @)"],
+        ["print(1 @)", "print('left open @)"],
+        ["Quiet words", "Louder words"],
+        ["|second|", "|second @|"],
+        ["{queue: first|", "{queue: first +|"],
+        ["print('left open @)", "print(2)"],
+        ["|second @|", "|second|"],
       ],
     ],
     [
