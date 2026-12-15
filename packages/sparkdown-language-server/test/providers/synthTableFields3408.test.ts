@@ -21,16 +21,16 @@ let program: SparkProgram;
 
 const labels = (source: string) => complete(source, { program, config }).labels;
 
-const hoverAt = async (word: string) => {
+const hoverAt = async (word: string, text = CHIME) => {
   const documents = new SparkdownDocumentRegistry(["references"]);
-  documents.set({ textDocument: { uri: MAIN, text: CHIME, version: 1, languageId: "sparkdown" } });
+  documents.set({ textDocument: { uri: MAIN, text, version: 1, languageId: "sparkdown" } });
   const hover = await getHover(
     documents.get(MAIN),
     documents.tree(MAIN),
     documents.annotations(MAIN),
     program,
     config,
-    { line: 1, character: CHIME.split("\n")[1]!.indexOf(word) + 1 },
+    { line: 1, character: text.split("\n")[1]!.indexOf(word) + 1 },
   );
   return (hover?.contents as { value: string } | undefined)?.value ?? "";
 };
@@ -73,5 +73,23 @@ describe("synth define table values offer their nested fields (#3408)", { timeou
     expect(await hoverAt("steps")).toContain("**arpeggio.steps**");
     expect(await hoverAt("tone")).toContain("**arpeggio.steps[].tone**");
     expect(await hoverAt("shape")).toContain("**arpeggio.steps[].shape**");
+  });
+
+  it("keeps completing inside a table whose closing brace is not written yet", () => {
+    const result = labels("define chime as synth with\n  arpeggio = { steps = { { tone = 0, l@1\nend\n");
+    expect(result).toEqual(expect.arrayContaining(["level", "phase", "shape"]));
+    expect(result).not.toContain("tone");
+  });
+
+  it("describes no field a synth does not have", async () => {
+    const text = "define chime as synth with\n  arpeggio = { step = { { pitch = 0 } } }\nend\n";
+    expect(await hoverAt("arpeggio", text)).toContain("**arpeggio**");
+    expect(await hoverAt("step", text)).toBe("");
+    expect(await hoverAt("pitch", text)).toBe("");
+  });
+
+  it("offers no synth fields in a define of another kind", async () => {
+    expect(labels("define bag with\n  arpeggio = { @1 }\nend\n")).not.toContain("steps");
+    expect(await hoverAt("rate", "define bag with\n  arpeggio = { rate = 1 }\nend\n")).toBe("");
   });
 });
