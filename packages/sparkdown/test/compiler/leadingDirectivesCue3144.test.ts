@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { readCueNode } from "../../src/compiler/lower/utils/cueSource";
 import { createSparkdownParser } from "../../src/compiler/utils/createSparkdownParser";
-import { plainText, type DisplayRun } from "../../src/display/displayRuns";
+import { plainText, type StoryPart } from "../../src/display/storyParts";
 import { compileScript, errorsOf, MAIN_URI, recordedScript, storyBeats, type RecordingContext } from "../program/programHarness";
 
 const DEFS = `define ada as character with
@@ -28,9 +28,9 @@ end
     .flatMap((table) => table.filter(([key]) => key === "cue").map(([, value]) => value as [string, unknown][]));
   expect(cues).toHaveLength(1);
   const cue = Object.fromEntries(cues[0]!) as Record<string, unknown>;
-  const name = cue["name"] as DisplayRun[];
+  const name = cue["name"] as StoryPart[];
   const directives = name.filter((run) => run.kind === "directive").length;
-  const parenthetical = cue["parenthetical"] as DisplayRun[] | undefined;
+  const parenthetical = cue["parenthetical"] as StoryPart[] | undefined;
   return [
     ...(directives ? [`${directives} directives`] : []),
     plainText(name),

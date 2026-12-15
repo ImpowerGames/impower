@@ -17,7 +17,7 @@ import { VariableAssignment } from "./VariableAssignment";
 import { NativeFunctionCall } from "./NativeFunctionCall";
 import { Void } from "./Void";
 import { Tag } from "./Tag";
-import { RunMark, RunsValue, VALUE_CLOSE, VALUE_OPEN } from "./RunsValue";
+import { PartMark, PartsValue, VALUE_CLOSE, VALUE_OPEN } from "./PartsValue";
 import { InkObject } from "./Object";
 import { asOrNull } from "./TypeAssertion";
 import { throwNullException } from "./NullException";
@@ -488,14 +488,14 @@ export class JsonSerialisation {
       return;
     }
 
-    if (obj instanceof RunsValue) {
+    if (obj instanceof PartsValue) {
       writer.WriteObjectStart();
-      writer.WriteProperty("^runs", JSON.stringify(obj.runs));
+      writer.WriteProperty("^runs", JSON.stringify(obj.parts));
       writer.WriteObjectEnd();
       return;
     }
 
-    if (obj instanceof RunMark) {
+    if (obj instanceof PartMark) {
       writer.WriteObjectStart();
       writer.WriteProperty("^run", JSON.stringify(obj.mark));
       writer.WriteObjectEnd();
@@ -722,12 +722,12 @@ export class JsonSerialisation {
       let propValue;
 
       if (typeof obj["^runs"] === "string") {
-        return new RunsValue(JSON.parse(obj["^runs"]));
+        return new PartsValue(JSON.parse(obj["^runs"]));
       }
 
       if (typeof obj["^run"] === "string") {
         const mark = JSON.parse(obj["^run"]);
-        return mark.kind === "valueOpen" ? VALUE_OPEN : mark.kind === "valueClose" ? VALUE_CLOSE : new RunMark(mark);
+        return mark.kind === "valueOpen" ? VALUE_OPEN : mark.kind === "valueClose" ? VALUE_CLOSE : new PartMark(mark);
       }
 
       if (typeof obj["^symsave"] === "string") {

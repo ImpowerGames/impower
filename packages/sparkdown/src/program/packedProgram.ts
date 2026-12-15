@@ -1,4 +1,4 @@
-import type { CarriedDirective, CompiledTag } from "../display/displayRuns";
+import type { CompiledDirective, CompiledTag } from "../display/storyParts";
 import type { StructDefinitionTable } from "../runtime/StructDefinition";
 import type { ChunkParts } from "./chunkParts";
 import type { ProgramChunk } from "./ProgramChunk";
@@ -67,7 +67,7 @@ export interface PackedSections {
   readonly structDefinitions: StructDefinitionTable;
   readonly chunkParts: KeyedSection<ChunkParts>;
   readonly tags: ListSection<CompiledTag>;
-  readonly directives: ListSection<CarriedDirective>;
+  readonly directives: ListSection<CompiledDirective>;
 }
 
 export type KeyedSectionName = {

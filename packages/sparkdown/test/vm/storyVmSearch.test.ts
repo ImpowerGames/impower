@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { runToStop, script, vmOf } from "./storyVmHarness";
-import { plainText } from "../../src/display/displayRuns";
+import { plainText } from "../../src/display/storyParts";
 
 const STORY = script(
   "store open = true",
@@ -57,7 +57,7 @@ describe("the story VM's search operations over ProgramStory", () => {
     vm.extendDecisions([{ kind: "condition", site, value: true }]);
     const ran = vm.run({ decisions: "pause" });
     expect(ran.conditions).toContainEqual({ site, value: true });
-    expect(ran.stop.kind === "beat" && plainText(ran.stop.beat.runs).trim()).toBe("Positive.");
+    expect(ran.stop.kind === "beat" && plainText(ran.stop.beat.parts).trim()).toBe("Positive.");
     expect(vm.decisionCursors()).toEqual({
       taken: 1,
       conditions: [{ site, taken: 1 }],
@@ -69,7 +69,7 @@ describe("the story VM's search operations over ProgramStory", () => {
     const probe = vmOf(LINES).vm;
     expect(probe.run({ decisions: "pause" }).stop.kind).toBe("beat");
     let fourth = probe.run({ recordExecuted: true });
-    while (fourth.stop.kind !== "beat" || plainText(fourth.stop.beat.runs).trim() !== "Four.") {
+    while (fourth.stop.kind !== "beat" || plainText(fourth.stop.beat.parts).trim() !== "Four.") {
       fourth = probe.run({ recordExecuted: true });
     }
     const target = fourth.executed[0]!;
@@ -92,7 +92,7 @@ describe("the story VM's search operations over ProgramStory", () => {
     const menu = vm.run({ stopAtBeats: false });
     expect(menu.stop.kind).toBe("choices");
     if (menu.stop.kind !== "choices") throw new Error("no menu");
-    expect(menu.stop.choices.map((choice) => plainText(choice.runs))).toEqual(["Go"]);
+    expect(menu.stop.choices.map((choice) => plainText(choice.parts))).toEqual(["Go"]);
   });
 
   test("leaves the story ready after a step-limit stop on the instruction that finished a line", () => {
@@ -107,7 +107,7 @@ describe("the story VM's search operations over ProgramStory", () => {
     expect(statuses).toContain("paused");
 
     const next = vm.run();
-    expect(next.stop.kind === "beat" && plainText(next.stop.beat.runs).trim()).toBe("Two.");
+    expect(next.stop.kind === "beat" && plainText(next.stop.beat.parts).trim()).toBe("Two.");
   });
 
   test("pauses only before a site with no condition verdict waiting", () => {
@@ -118,7 +118,7 @@ describe("the story VM's search operations over ProgramStory", () => {
     let stop = vm.run({ decisions: "pause" }).stop;
     const texts: string[] = [];
     while (stop.kind === "beat") {
-      texts.push(plainText(stop.beat.runs).trim());
+      texts.push(plainText(stop.beat.parts).trim());
       stop = vm.run({ decisions: "pause" }).stop;
     }
     expect(texts).toEqual(["Zero."]);
@@ -129,7 +129,7 @@ describe("the story VM's search operations over ProgramStory", () => {
     const { vm } = vmOf(STORY);
     const menu = runToStop(vm).last.stop;
     if (menu.kind !== "choices") throw new Error("no menu");
-    const wait = menu.choices.find((choice) => plainText(choice.runs) === "Wait")!;
+    const wait = menu.choices.find((choice) => plainText(choice.parts) === "Wait")!;
 
     vm.extendDecisions([{ kind: "choice", site: menu.site, choice: -5 }]);
     expect(vm.run().stop.kind).toBe("choices");

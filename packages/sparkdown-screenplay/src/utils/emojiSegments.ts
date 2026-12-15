@@ -5,16 +5,16 @@ try {
   EMOJI_REGEX = null;
 }
 
-export interface EmojiTextRun {
+export interface EmojiSegment {
   text: string;
   isEmoji: boolean;
 }
 
-export const splitEmojiRuns = (text: string): EmojiTextRun[] => {
+export const splitEmojiSegments = (text: string): EmojiSegment[] => {
   if (!EMOJI_REGEX || !text) {
     return [{ text, isEmoji: false }];
   }
-  const runs: EmojiTextRun[] = [];
+  const runs: EmojiSegment[] = [];
   let last = 0;
   EMOJI_REGEX.lastIndex = 0;
   for (let m = EMOJI_REGEX.exec(text); m; m = EMOJI_REGEX.exec(text)) {

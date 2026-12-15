@@ -1,10 +1,10 @@
-import type { DisplayRun } from "../display/displayRuns";
+import type { StoryPart } from "../display/storyParts";
 import { CallStack } from "./CallStack";
 import { InkObject } from "./Object";
 
 export class Choice extends InkObject {
   public text: string = "";
-  public runs: readonly DisplayRun[] = [];
+  public parts: readonly StoryPart[] = [];
   public index: number = 0;
   public threadAtGeneration: CallStack.Thread | null = null;
   public sourcePath: string = "";

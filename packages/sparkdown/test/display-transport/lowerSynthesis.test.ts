@@ -1,9 +1,9 @@
 import { describe, expect, test } from "vitest";
 import { makeRuntimeStoryFromSource, type RecordingContext } from "../runtime/runtimeRecordingHarness";
-import { styleRuns } from "./styleRuns";
+import { styleSegments } from "./styleSegments";
 import type { DisplayTable } from "../corpus/CorpusStory";
-import { writtenRuns, type DisplayRun } from "../../src/display/displayRuns";
-import { plainTableValue, shownRuns } from "../runtime/runtimeTestHarness";
+import { writtenParts, type StoryPart } from "../../src/display/storyParts";
+import { plainTableValue, shownParts } from "../runtime/runtimeTestHarness";
 
 function run(context: RecordingContext, source: string) {
   const { story } = makeRuntimeStoryFromSource(source, context);
@@ -39,7 +39,7 @@ describe("lowerer synthesis: display() from authored prose", () => {
     const instructions = story.currentDisplayInstructions;
     expect(instructions).toHaveLength(1);
     expect(field(instructions[0]!, "target")).toBe("action");
-    expect(styleRuns(field(instructions[0]!, "text") as DisplayRun[])).toEqual([
+    expect(styleSegments(field(instructions[0]!, "text") as StoryPart[])).toEqual([
       { text: "You have " },
       { text: "5", value: true },
       { text: " gold." },
@@ -83,7 +83,7 @@ describe("lowerer synthesis: display() from authored prose", () => {
     expect(errors).toEqual([]);
     const instructions = story.currentDisplayInstructions;
     expect(instructions).toHaveLength(1);
-    expect(styleRuns(field(instructions[0]!, "text") as DisplayRun[])).toEqual([
+    expect(styleSegments(field(instructions[0]!, "text") as StoryPart[])).toEqual([
       { text: "You feel " },
       { text: "great", value: true },
       { text: " today." },
@@ -98,10 +98,10 @@ describe("lowerer synthesis: display() from authored prose", () => {
     expect(errors).toEqual([]);
     const instructions = story.currentDisplayInstructions;
     expect(instructions).toHaveLength(1);
-    expect(shownRuns(field(instructions[0]!, "text") as DisplayRun[])).toBe(
+    expect(shownParts(field(instructions[0]!, "text") as StoryPart[])).toBe(
       "The sun rises. [[show backdrop BG]]",
     );
-    expect((field(instructions[0]!, "text") as DisplayRun[]).at(-1)).toEqual({
+    expect((field(instructions[0]!, "text") as StoryPart[]).at(-1)).toEqual({
       kind: "directive",
       directive: { kind: "image", control: "show", target: "backdrop", assets: ["BG"], clauses: {} },
     });
@@ -116,20 +116,20 @@ describe("lowerer synthesis: display() from authored prose", () => {
     expect(story.currentTags).toEqual(["ominous"]);
   });
 
-  const runsOf = (context: RecordingContext, line: string, prefix = "") => {
+  const segmentsOf = (context: RecordingContext, line: string, prefix = "") => {
     const { story, errors } = run(context, `${prefix}scene start\n  ${line}\n  done\nend\n`);
     expect(errors).toEqual([]);
     const instructions = story.currentDisplayInstructions;
     expect(instructions).toHaveLength(1);
     return {
-      runs: styleRuns(field(instructions[0]!, "text") as DisplayRun[]),
-      text: writtenRuns(story.currentRuns).trim(),
+      segments: styleSegments(field(instructions[0]!, "text") as StoryPart[]),
+      text: writtenParts(story.currentParts).trim(),
     };
   };
 
   test("a styled span rides the table as a run with its marks, and the text writes it as its tag", (context) => {
-    expect(runsOf(context, "This is **bold** here.")).toEqual({
-      runs: [
+    expect(segmentsOf(context, "This is **bold** here.")).toEqual({
+      segments: [
         { text: "This is " },
         { text: "bold", marks: ["**"] },
         { text: " here." },
@@ -139,7 +139,7 @@ describe("lowerer synthesis: display() from authored prose", () => {
   });
 
   test("nested spans and mark lengths ride as the grammar reads them", (context) => {
-    expect(runsOf(context, "A **a /b/ c** ~~~d~~~ __e__").runs).toEqual([
+    expect(segmentsOf(context, "A **a /b/ c** ~~~d~~~ __e__").segments).toEqual([
       { text: "A " },
       { text: "a ", marks: ["**"] },
       { text: "b", marks: ["**", "/"] },
@@ -152,7 +152,7 @@ describe("lowerer synthesis: display() from authored prose", () => {
   });
 
   test("a bold-italic span reads an interpolation after its italic", (context) => {
-    expect(runsOf(context, "A */a/ {x}* end", `store x = "v"\n`).runs).toEqual([
+    expect(segmentsOf(context, "A */a/ {x}* end", `store x = "v"\n`).segments).toEqual([
       { text: "A " },
       { text: "a", marks: ["*", "/"] },
       { text: " ", marks: ["*"] },
@@ -163,19 +163,19 @@ describe("lowerer synthesis: display() from authored prose", () => {
 
   test("a mark of any length rides whole and is written as its tag's strength", (context) => {
     const mark = "_".repeat(40);
-    expect(runsOf(context, `A ${mark}long${mark} B`)).toEqual({
-      runs: [{ text: "A " }, { text: "long", marks: [mark] }, { text: " B" }],
+    expect(segmentsOf(context, `A ${mark}long${mark} B`)).toEqual({
+      segments: [{ text: "A " }, { text: "long", marks: [mark] }, { text: " B" }],
       text: "A <u=40>long</u> B",
     });
   });
 
   test("a mark with no closer styles the rest of its line", (context) => {
-    expect(runsOf(context, "A *rest of line").runs).toEqual([{ text: "A " }, { text: "rest of line", marks: ["*"] }]);
+    expect(segmentsOf(context, "A *rest of line").segments).toEqual([{ text: "A " }, { text: "rest of line", marks: ["*"] }]);
   });
 
   test("an interpolation inside a span is a value run that keeps the span's marks", (context) => {
-    expect(runsOf(context, "*far {x} away* now", `store x = "a* b"\n`)).toEqual({
-      runs: [
+    expect(segmentsOf(context, "*far {x} away* now", `store x = "a* b"\n`)).toEqual({
+      segments: [
         { text: "far ", marks: ["*"] },
         { text: "a* b", marks: ["*"], value: true },
         { text: " away", marks: ["*"] },
@@ -186,7 +186,7 @@ describe("lowerer synthesis: display() from authored prose", () => {
   });
 
   test("an escaped mark and a raw span ride as text, without the escape's or the span's marks", (context) => {
-    expect(runsOf(context, "Esc \\*a\\* `raw *b*` c").runs).toEqual([
+    expect(segmentsOf(context, "Esc \\*a\\* `raw *b*` c").segments).toEqual([
       { text: "Esc \\*a\\* " },
       { text: "raw *b*", marks: ["`"] },
       { text: " c" },
@@ -197,9 +197,9 @@ describe("lowerer synthesis: display() from authored prose", () => {
     const { story, errors } = run(context, `scene start\n  *NOVA* (_sad_): Hey\n  done\nend\n`);
     expect(errors).toEqual([]);
     const [instruction] = story.currentDisplayInstructions;
-    const cue = field(instruction!, "cue") as { name: DisplayRun[]; parenthetical: DisplayRun[] };
-    expect(styleRuns(cue.name)).toEqual([{ text: "NOVA", marks: ["*"] }]);
-    expect(styleRuns(cue.parenthetical)).toEqual([
+    const cue = field(instruction!, "cue") as { name: StoryPart[]; parenthetical: StoryPart[] };
+    expect(styleSegments(cue.name)).toEqual([{ text: "NOVA", marks: ["*"] }]);
+    expect(styleSegments(cue.parenthetical)).toEqual([
       { text: "(" },
       { text: "sad", marks: ["_"] },
       { text: ")" },
@@ -239,7 +239,7 @@ describe("lowerer synthesis: display() from authored prose", () => {
     expect(errors).toEqual([]);
     const instructions = story.currentDisplayInstructions;
     expect(instructions).toHaveLength(1);
-    expect(styleRuns(field(instructions[0]!, "text") as DisplayRun[])).toEqual([
+    expect(styleSegments(field(instructions[0]!, "text") as StoryPart[])).toEqual([
       { text: "The light " },
       { text: "flickers", value: true },
       { text: " now." },

@@ -33,7 +33,7 @@
                 {
                   "key": "text",
                   "value": {
-                    "type": "RunsExpression",
+                    "type": "PartsExpression",
                     "content": [
                       "They walk forward.\nThey look at the sky."
                     ]

@@ -8,7 +8,7 @@ import {
 } from "./runtimeRecordingHarness";
 import * as internal from "./runtimeTestHarness";
 import { programListing, stringCount } from "../programListing";
-import { writtenRuns, type DisplayRun } from "../../src/display/displayRuns";
+import { writtenParts, type StoryPart } from "../../src/display/storyParts";
 
 type Routing = { target?: string; character?: string };
 
@@ -22,7 +22,7 @@ function stepsWith<T>(
     if (!continueShowedSomething(story)) continue;
     const text = story.currentDisplayInstructions
       .map((table) =>
-        writtenRuns(((table.value?.get("text") as { value?: unknown } | undefined)?.value ?? []) as DisplayRun[]),
+        writtenParts(((table.value?.get("text") as { value?: unknown } | undefined)?.value ?? []) as StoryPart[]),
       )
       .join("");
     out.push([`${text}\n`, read(story)]);

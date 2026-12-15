@@ -188,9 +188,9 @@ import { finishedProgramView } from "@impower/sparkdown/src/compiler/validators/
 import { bodyChildLists } from "../utils/bodyChildren";
 import { getVarName } from "../utils/getVarName";
 import {
-  isPlainRun,
+  isPlainRichText,
   parseRichText,
-  type RichTextRun,
+  type RichTextSegment,
 } from "../utils/parseRichText";
 import { Element } from "./helpers/Element";
 import {
@@ -6949,7 +6949,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const runs = parseRichText(text);
     const span = this.createElement(
       parent,
-      isPlainRun(runs)
+      isPlainRichText(runs)
         ? {
             type: "span",
             content: { text: runs[0]?.text ?? "" },
@@ -6957,8 +6957,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           }
         : { type: "span", style: { display: "inline" } },
     );
-    if (!isPlainRun(runs)) {
-      this.mountRichTextRuns(span, runs);
+    if (!isPlainRichText(runs)) {
+      this.mountRichTextSegments(span, runs);
     }
     if (this.contentHasBinding(content)) {
       scope.texts.push({ element: span, content, last: text, deps });
@@ -6970,15 +6970,15 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     for (const child of [...el.children]) {
       this.destroyElement(child);
     }
-    if (isPlainRun(runs)) {
+    if (isPlainRichText(runs)) {
       this.updateElement(el, { content: { text: runs[0]?.text ?? "" } });
       return;
     }
     this.updateElement(el, { content: { text: "" } });
-    this.mountRichTextRuns(el, runs);
+    this.mountRichTextSegments(el, runs);
   }
 
-  protected mountRichTextRuns(parent: Element, runs: RichTextRun[]): void {
+  protected mountRichTextSegments(parent: Element, runs: RichTextSegment[]): void {
     for (const run of runs) {
       this.createElement(parent, {
         type: run.tag ?? "span",

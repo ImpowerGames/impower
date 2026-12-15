@@ -3,7 +3,7 @@ import {
   type SceneAssetCapture,
   type SceneBeat,
 } from "../compiler/types/SceneAssets";
-import { scanAssetDirectives, scanCarriedDirective, showsText, type ScannedTexts } from "../compiler/utils/scanAssetDirectives";
+import { scanAssetDirectives, scanCompiledDirective, showsText, type ScannedTexts } from "../compiler/utils/scanAssetDirectives";
 import { CALL_TUNNEL, Op, RunKind, STRING_RUNS, auxOf, flagsOf, opOf } from "./ProgramInstructions";
 import type { ProgramRoot, SequenceRow } from "./ProgramRoot";
 import { SymbolKind } from "./ProgramSymbols";
@@ -316,7 +316,7 @@ export const captureProgramAssets = (
           const directive = kind === RunKind.Directive ? directives[arg] : undefined;
           if (directive) {
             const address = addressOf(id, beat >= 0 ? beat : offset);
-            const scanned = scanCarriedDirective(directive, address, capture, texts, scannedTexts);
+            const scanned = scanCompiledDirective(directive, address, capture, texts, scannedTexts);
             lineBeat = placeBeat(capture, address, scanned, firstSegment) ?? lineBeat;
             directed = true;
           } else if (kind === RunKind.ValueOpen && directed) {

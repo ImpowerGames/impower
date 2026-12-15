@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { testCompiler, testStory } from "../engineUnderTest";
-import { makeRuntimeStoryFromSource, runToEnd, shownRuns, type RecordingContext } from "./runtimeRecordingHarness";
+import { makeRuntimeStoryFromSource, runToEnd, shownParts, type RecordingContext } from "./runtimeRecordingHarness";
 
 const render = (context: RecordingContext, source: string): string => {
   const ctx = makeRuntimeStoryFromSource(source, context);
@@ -132,7 +132,7 @@ end
       let text = "";
       while (ctx.story.canContinue) {
         ctx.story.Continue();
-        text += shownRuns(ctx.story.currentRuns);
+        text += shownParts(ctx.story.currentParts);
       }
       return text;
     };

@@ -1,5 +1,5 @@
 import { EPILOGUE, OK_MARKER_SHOWN, PREAMBLE, wrapConformanceSource } from "../luau-conformance/conformanceWrapper";
-import { plainText, type DisplayRun } from "../../src/display/displayRuns";
+import { plainText, type StoryPart } from "../../src/display/storyParts";
 import type { LuauVm } from "../luau-conformance/officialLuauVm";
 import { MAIN_FILE, type BeatRecord, type CorpusCase, type Plain, type StepRecord } from "./caseFormat";
 import { firstDifference, type Difference } from "./compareRecords";
@@ -55,7 +55,7 @@ interface PrintedBeat {
   readonly line: string;
 }
 
-const beatText = (beat: BeatRecord): string => plainText(beat.runs as unknown as DisplayRun[]);
+const beatText = (beat: BeatRecord): string => plainText(beat.parts as unknown as StoryPart[]);
 
 const beatOf = (record: StepRecord): BeatRecord | null =>
   record.op === "run" && record.stop.kind === "beat" ? record.stop.beat : null;
@@ -100,18 +100,18 @@ const sameTranscript =(a: Transcript, b: Transcript): boolean =>
 
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 
-const valueRuns = (text: string): Plain[] => (text ? [{ kind: "value", text }] : []);
+const valueParts = (text: string): Plain[] => (text ? [{ kind: "value", text }] : []);
 
-const printedRuns = (text: string): Plain[] => [...valueRuns(text), { kind: "text", text: "\n" }];
+const printedRuns = (text: string): Plain[] => [...valueParts(text), { kind: "text", text: "\n" }];
 
 const restatedBeat = (beat: BeatRecord, from: string, to: string): BeatRecord | string => {
-  if (JSON.stringify(beat.runs) !== JSON.stringify(printedRuns(from))) {
+  if (JSON.stringify(beat.parts) !== JSON.stringify(printedRuns(from))) {
     return "a printed beat's runs are not the line it printed";
   }
-  if (JSON.stringify(beat.display) !== JSON.stringify([{ text: valueRuns(from) }])) {
+  if (JSON.stringify(beat.display) !== JSON.stringify([{ text: valueParts(from) }])) {
     return "a printed line that differs from Luau's carries a display table other than its text";
   }
-  return { ...beat, runs: printedRuns(to), display: [{ text: valueRuns(to) }] };
+  return { ...beat, parts: printedRuns(to), display: [{ text: valueParts(to) }] };
 };
 
 const restate = (

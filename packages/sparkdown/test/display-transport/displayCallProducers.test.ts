@@ -1,11 +1,11 @@
 import { describe, expect, test } from "vitest";
-import { continueShowedSomething, cueText, shownRuns } from "../runtime/runtimeTestHarness";
+import { continueShowedSomething, cueText, shownParts } from "../runtime/runtimeTestHarness";
 import { makeRuntimeStoryFromSource, type RecordingContext } from "../runtime/runtimeRecordingHarness";
-import type { DisplayRun } from "../../src/display/displayRuns";
+import type { StoryPart } from "../../src/display/storyParts";
 import { testCompiler, testStory } from "../engineUnderTest";
 import { ControlCommand } from "../../src/runtime/ControlCommand";
 import { ObjectValue, StringValue } from "../../src/runtime/Value";
-import { RunsValue } from "../../src/runtime/RunsValue";
+import { PartsValue } from "../../src/runtime/PartsValue";
 
 interface Step {
   text: string;
@@ -47,7 +47,7 @@ function steps(source: string): Step[] {
     if (story.canContinue) {
       story.Continue();
       if (!continueShowedSomething(story)) continue;
-      const text = shownRuns(story.currentRuns);
+      const text = shownParts(story.currentParts);
       const tags = story.currentTags ?? [];
       let flatText = "";
       let inTag = false;
@@ -77,8 +77,8 @@ function steps(source: string): Step[] {
                       ? [...(v.value?.values() ?? [])].map(
                           (e) => (e as { value?: unknown }).value,
                         )
-                      : v instanceof RunsValue
-                        ? shownRuns(v.runs)
+                      : v instanceof PartsValue
+                        ? shownParts(v.parts)
                         : (v as { value?: unknown }).value,
                   ],
             ),
@@ -115,7 +115,7 @@ function recordedSteps(context: RecordingContext, source: string): Omit<Step, "f
                 : [
                     k,
                     Array.isArray(v)
-                      ? shownRuns(v as DisplayRun[])
+                      ? shownParts(v as StoryPart[])
                       : v !== null && typeof v === "object"
                         ? Object.values(v)
                         : v,

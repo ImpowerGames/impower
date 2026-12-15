@@ -8,7 +8,7 @@ import type { PrintProfile } from "../types/PrintProfile";
 import type { ScreenplayConfig } from "../types/ScreenplayConfig";
 import type { ScreenplayTokenType } from "../types/ScreenplayTokenType";
 import { isHiddenIdentifier } from "./isHiddenIdentifier";
-import { splitEmojiRuns } from "./emojiRuns";
+import { splitEmojiSegments } from "./emojiSegments";
 import { PAGE_POSITIONS } from "../constants/PAGE_POSITIONS";
 import type { MetadataTokenType } from "../types/ScreenplayTokenType";
 import { cellWidth, emojiWidth, hangingGroup, lineMaxWidth, printProfileOf, titleRegionWidth } from "./printGeometry";
@@ -18,7 +18,7 @@ import { scriptFaceOf, scriptTextWidth } from "./scriptFontAdvance";
 import { TITLE_REGIONS, type TitleRegion, type TitleRegionHeights } from "./titlePageLayout";
 import { getCharChunks, wrapParagraph } from "./wrapRows";
 
-export interface PrintedRun {
+export interface PrintedRange {
   from: number;
   to: number;
   style: FormattedText;
@@ -58,7 +58,7 @@ export interface PageRow {
 }
 
 export interface PrintedPlaces {
-  runs: PrintedRun[];
+  ranges: PrintedRange[];
   inserts: PageInsert[];
   rows: PageRow[];
   unplaced: string[];
@@ -104,7 +104,7 @@ export const placePrintedLine = (line: PageLine, script: string, places: Printed
     let start = -1;
     let previous = -1;
     const close = () => {
-      if (start >= 0) places.runs.push({ from: start, to: previous + 1, style: piece });
+      if (start >= 0) places.ranges.push({ from: start, to: previous + 1, style: piece });
       start = -1;
     };
     for (let index = 0; index < piece.text.length; ) {
@@ -121,7 +121,7 @@ export const placePrintedLine = (line: PageLine, script: string, places: Printed
         places.unplaced.push(printed);
       } else if (printed !== script[position]) {
         close();
-        places.runs.push({ from: position, to: position + 1, style: piece, text: printed });
+        places.ranges.push({ from: position, to: position + 1, style: piece, text: printed });
       } else if (start >= 0 && position === previous + 1) {
         previous = position;
       } else {
@@ -148,7 +148,7 @@ export const printedRowOffsets = (line: PageLine, profile: PrintProfile, regionW
   const wrapGroup = () => {
     const { lead, rest, hang } = hangingGroup(group);
     const pieces = rest
-      .flatMap((piece) => splitEmojiRuns(piece.text).map((run) => ({ ...run, face: scriptFaceOf(piece) })))
+      .flatMap((piece) => splitEmojiSegments(piece.text).map((run) => ({ ...run, face: scriptFaceOf(piece) })))
       .map((run) => ({ ...run, width: measure(run) }));
     const rows = wrapParagraph(pieces, width - hang * cell, measure);
     let offset = groupStart + (lead?.text.length ?? 0);
@@ -238,7 +238,7 @@ export const screenplayPageLayout = (
   const printed: number[] = [];
   const actionStarts: number[] = [];
   const printedLines: { at: number; lines: FormattedText[][] }[] = [];
-  const places: PrintedPlaces = { runs: [], inserts: [], rows: [], unplaced: [] };
+  const places: PrintedPlaces = { ranges: [], inserts: [], rows: [], unplaced: [] };
   const scenes: PrintedScene[] = [];
   const wrapStarts: PrintedRowStart[] = [];
   const names: PrintedName[] = [];
@@ -263,12 +263,12 @@ export const screenplayPageLayout = (
       }
       const content = breakRows(line.content, offsets);
       if (line.source || line.row) {
-        const runs = places.runs.length;
+        const runs = places.ranges.length;
         const inserts = places.inserts.length;
         const rows = places.rows.length;
         placePrintedLine(line, script, places);
         let placed = -1;
-        for (let index = runs; index < places.runs.length; index++) placed = Math.max(placed, places.runs[index]!.to);
+        for (let index = runs; index < places.ranges.length; index++) placed = Math.max(placed, places.ranges[index]!.to);
         for (let index = inserts; index < places.inserts.length; index++) placed = Math.max(placed, places.inserts[index]!.at);
         for (let index = rows; index < places.rows.length; index++) placed = Math.max(placed, places.rows[index]!.at);
         if (placed >= 0) printedEnd = placed;
@@ -328,7 +328,7 @@ export const screenplayPageLayout = (
     printed: mergeRanges(printed),
     actionStarts,
     printedLines: printedLines.sort((a, b) => a.at - b.at),
-    runs: places.runs.sort((a, b) => a.from - b.from),
+    ranges: places.ranges.sort((a, b) => a.from - b.from),
     inserts: places.inserts.sort((a, b) => a.at - b.at),
     rows: places.rows,
     unplaced: places.unplaced,
