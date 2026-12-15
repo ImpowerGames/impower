@@ -98,7 +98,7 @@ export const readStylePictureProps = (
   return props;
 };
 
-const RECENT_DEFINE_PICTURE_PROPS = 4096;
+const RECENT_DEFINE_PICTURE_PROPS = 1024;
 
 const recentDefinePictureProps = new Map<string, StylePictureProp[]>();
 

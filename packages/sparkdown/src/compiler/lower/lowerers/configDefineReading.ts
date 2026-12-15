@@ -1,4 +1,5 @@
 import type { SyntaxNode, Tree } from "@lezer/common";
+import { hashText } from "../../../morph/hash";
 import { AstExprConstantString, AstExprError, AstExprSparkdownInterpString } from "../../typecheck/Ast";
 import { configDefineKind, type ConfigDefineKind, defineBody } from "../../utils/defineParts";
 import type { LowerContext } from "../context";
@@ -66,7 +67,7 @@ function readingsOf(define: SyntaxNode, read: Read): TreeReadings {
 
 export function configDefineTextKey(define: SyntaxNode, read: Read): string {
   const { context } = readingsOf(define, read);
-  return `${define.from}:${context.lineNumber(define.from)}:${context.characterNumber(define.from)}:${read(define.from, define.to)}`;
+  return `${define.from}:${context.lineNumber(define.from)}:${context.characterNumber(define.from)}:${define.to}:${hashText(read(define.from, define.to))}`;
 }
 
 export function readConfigDefine(define: SyntaxNode, read: Read): ConfigDefineReading | null {
