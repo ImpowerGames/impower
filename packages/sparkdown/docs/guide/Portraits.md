@@ -293,10 +293,10 @@ Press Enter to keep the option you are looking at, or Escape to leave the line a
 When you use the same combination often, give it a name:
 
 ```
-define mia_party as filtered_image with
+define filtered_image.mia_party {
   image = image.mia
   attributes = { "happy", "hat", "look.left" }
-end
+}
 ```
 
 `image.mia` refers to the image asset named `mia`. The attributes are written in quotes because a bare `look.left` would be read as a table lookup inside a define. Then `[[mia_party]]` is the same as `[[mia:happy:hat:look.left]]`, and you can still adjust it: `[[mia_party:sad]]` keeps the hat and the look and changes the face, because the later choice in the `face` group wins.
@@ -306,10 +306,10 @@ end
 A name may hold `@` after its first character. The part before the first `@` says whose picture it is, and the part after it says which picture: an image file named `mia@night.svg` is the image `mia@night`, a picture of `mia`.
 
 ```
-define mia@party as filtered_image with
+define filtered_image.mia@party {
   image = image.mia@night
   attributes = { "happy", "hat" }
-end
+}
 
 scene start
   [[mia@night]]
@@ -320,7 +320,7 @@ scene start
 end
 ```
 
-The rule is the same for every name Sparkdown reads: an image, a named look, a define, a variable or function in code, and each name in a directive. A name does not begin or end with `@`, and two `@` never sit together, so `@mia`, `mia@` and `mia@@night` are not names. An `@` joins a name as `_` does, even next to a word Luau reserves: `end@night` and `mia@end` are names, as `end_night` and `mia_end` are. The forms that begin with `@` keep their meaning: a style's state rule (`@hovered { … }`), an event (`@click`), a regular expression (`@/a+/`) and a function attribute (`@native`). An `@` followed by `/` is never part of a name.
+The rule is the same for every name Sparkdown reads: an image, a named look, a define, a variable or function in code, and each name in a directive. A name does not begin or end with `@`, and two `@` never sit together, so `@mia`, `mia@` and `mia@@night` are not names. An `@` joins a name as `_` does, even next to a word Luau reserves: `end@night` and `mia@end` are names, as `end_night` and `mia_end` are. The forms that begin with `@` keep their meaning: a style's state rule (`(@hovered) { … }`), an event (`@click`), a regular expression (`@/a+/`) and a function attribute (`@native`). An `@` followed by `/` is never part of a name.
 
 A file can still be named that way. A file whose name begins or ends with `@`, such as `@night.png` or `night@.png`, is one ordinary picture named by its whole file name up to its first dot: `@night` and `night@`. It has no alternate and no layers. It shows on the Assets page under that name, but no script line can name it: `[[@night]]` is a syntax error. Rename the file to show it: `mia@night.png` for a picture of `mia`, or `mia night.png` for a layer `night` of `mia`. A file whose name is a picture and a stacking number with nothing after it, such as `ava 2.png`, is a layer of `ava` with no name. The compiler warns on each such file: it says the layer has no name after its stacking number and shows how to name it, as in `ava blush.png`.
 
@@ -490,7 +490,7 @@ A picture with layer files is still named `image.ava` in a define, so a named lo
 
 A picture made of layer files, from a portrait folder, from layer files beside a picture, or from a `layered_image`, is drawn by stacking its files on a canvas inside the element that shows it. So is a picture that is an SVG file, and a layered picture with an SVG layer file: its rest pose is drawn on a canvas inside its element, on a backdrop, a portrait or an element you lay out yourself. A single image file (PNG, WebP, JPEG, GIF) keeps its usual drawing. A picture used as a `mask` takes its outline from that drawing ([How a mask is drawn](#how-a-mask-is-drawn)).
 
-Export every layer at the size of the whole document, so the files line up. The empty part of a layer costs nothing: as the player loads a layer file it cuts it to the box of its painted pixels, plus a 2-pixel margin, and draws it back at its place. Only a pixel that is fully transparent counts as empty. A layer counts against the [loading budgets](./Loading.md#91-what-happens-on-its-own) at its cut size, so a prop that covers a tenth of the backdrop costs about a tenth of a whole file. The picture looks the same either way. `trim_layers = false` in `define assets as config` turns the cutting off.
+Export every layer at the size of the whole document, so the files line up. The empty part of a layer costs nothing: as the player loads a layer file it cuts it to the box of its painted pixels, plus a 2-pixel margin, and draws it back at its place. Only a pixel that is fully transparent counts as empty. A layer counts against the [loading budgets](./Loading.md#91-what-happens-on-its-own) at its cut size, so a prop that covers a tenth of the backdrop costs about a tenth of a whole file. The picture looks the same either way. `trim_layers = false` in `define config.assets` turns the cutting off.
 
 These pictures keep the usual CSS drawing, and their files count at their whole size once they are shown:
 
@@ -536,11 +536,11 @@ layout main {
   }
 }
 
-style shadow {
+define style.shadow {
   opacity = 0.3
-  translate = 10px -10px
-  > * {
-    background_color = black
+  translate = "10px -10px"
+  (> *) {
+    background_color = "black"
   }
 }
 ```

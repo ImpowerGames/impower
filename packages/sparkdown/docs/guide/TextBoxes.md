@@ -30,13 +30,13 @@ layout heading {
 Three blocks in a style give an element its arrival and its departure ([Appearing and leaving](./StyleProps.md#appearing-and-leaving)): `@initial` is the look it appears with, `@show` applies while it arrives, and `@hide` is the look it leaves to. The box in the sample fades in over 280ms, takes 80ms for any later change of look, and fades out over 200ms:
 
 ```sparkdown
-style frame {
+define style.frame {
   opacity = 1
-  transition-property = opacity, background-color
-  transition-duration = 0.08s
-  @initial { opacity = 0 }
-  @show { transition-duration = 0.28s, 0.08s }
-  @hide { opacity = 0; transition-duration = 0.2s }
+  transition_property = "opacity, background-color"
+  transition_duration = "0.08s"
+  (@initial) { opacity = 0 }
+  (@show) { transition_duration = "0.28s, 0.08s" }
+  (@hide) { opacity = 0, transition_duration = "0.2s" }
 }
 ```
 
@@ -45,11 +45,11 @@ A transition moves only the properties it names, so an `@initial` look whose pro
 A line waits for the motion it causes. The elements it removes play their `@hide` and leave, the elements it moves or resizes go to their new place, the elements it adds play their arrival, and only then does the line start typing. The sample's first line of dialogue waits for the box to fade in, and the first line after the heading waits for nothing to leave, since the heading leaves at once:
 
 ```sparkdown
-style heading {
+define style.heading {
   opacity = 1
-  transition = opacity 0.6s
-  @initial { opacity = 0 }
-  @hide { opacity = 0; transition-duration = 0s }
+  transition = "opacity 0.6s"
+  (@initial) { opacity = 0 }
+  (@hide) { opacity = 0, transition_duration = "0s" }
 }
 ```
 
@@ -60,12 +60,12 @@ One click during the wait finishes the motion and shows the whole line.
 `@showing(name)` holds while a layout or an element named `name` is on screen, anywhere in the game ([What is on screen](./StyleProps.md#what-is-on-screen)). The sample's box turns dark for a line of action:
 
 ```sparkdown
-style frame {
-  background-color = #f8f4ea
-  color = #111111
-  @showing(action) {
-    background-color = #222222
-    color = #f8f4ea
+define style.frame {
+  background_color = "#f8f4ea"
+  color = "#111111"
+  (@showing(action)) {
+    background_color = "#222222"
+    color = "#f8f4ea"
   }
 }
 ```
@@ -79,13 +79,13 @@ Naming `layout` in a transition animates every change in the element's place or 
 A style's `transition-property` is one list, and a later one replaces an earlier one, so the frame's full transition names every property it animates: the fade from 22.2, the colour from 22.3, the lean toward a speaker from 22.8, and `layout`. Each property takes the duration and easing at the same place in its list, and the `@show` list does the same for the arrival:
 
 ```sparkdown
-style frame {
-  width = 70%
-  transition-property = opacity, background-color, translate, layout
-  transition-duration = 0.08s, 0.08s, 0.2s, 0.2s
-  transition-easing = ease, ease, cubic-bezier(0.3, 1.6, 0.55, 1), cubic-bezier(0.3, 1.6, 0.55, 1)
-  @show { transition-duration = 0.28s, 0.08s, 0.2s, 0.2s }
-  @showing(exchange) { width = 92% }
+define style.frame {
+  width = "70%"
+  transition_property = "opacity, background-color, translate, layout"
+  transition_duration = "0.08s, 0.08s, 0.2s, 0.2s"
+  transition_easing = "ease, ease, cubic-bezier(0.3, 1.6, 0.55, 1), cubic-bezier(0.3, 1.6, 0.55, 1)"
+  (@show) { transition_duration = "0.28s, 0.08s, 0.2s, 0.2s" }
+  (@showing(exchange)) { width = "92%" }
 }
 ```
 
@@ -128,35 +128,35 @@ A word in a cue's brackets is the line's variant: `MIA [left]:`, `SAM [send]:` (
 
 - In a layout, `#variant=left` limits an element to lines of that variant, and `#speaker=mia` to Mia's lines ([An element for one variant or one speaker](./Variants.md#an-element-for-one-variant-or-one-speaker)). `#speaker` takes the character's define name, the word after `define`, never a word from a cue's brackets: `#speaker=left` matches no character, so the element it is on takes no lines at all.
 - A labelled line opens the layout that holds an element of its kind limited to its variant ([A layout that opens for a variant](./Variants.md#a-layout-that-opens-for-a-variant)).
-- In a style, `#variant=left { … }` selects the elements that carry that prop, and `@variant(left)` and `@speaker(mia)` hold while the newest line showing has that variant or speaker ([Styling by variant and speaker](./Variants.md#styling-by-variant-and-speaker)).
+- In a style, `(#variant=left) { … }` selects the elements that carry that prop, and `@variant(left)` and `@speaker(mia)` hold while the newest line showing has that variant or speaker ([Styling by variant and speaker](./Variants.md#styling-by-variant-and-speaker)).
 - A typewriter named after a variant types that variant's lines ([Typing a variant's lines](./Variants.md#typing-a-variants-lines)).
 
 The sample's received messages appear whole, because their variant has its own typewriter:
 
 ```sparkdown
-define receive as typewriter with
+define typewriter.receive {
   letter_pause = 0
-end
+}
 ```
 
 ## 22.7 Streams
 
-A `text` element holds one line. A `stream` adds a copy of one of the `template` elements written inside it for each line that goes to it, and each copy is an entry ([Streams and Casts](./Streams.md)). A `stream NAME { }` block sets the streams in the layout of that name ([A stream that advances by itself](./Streams.md#a-stream-that-advances-by-itself)):
+A `text` element holds one line. A `stream` adds a copy of one of the `template` elements written inside it for each line that goes to it, and each copy is an entry ([Streams and Casts](./Streams.md)). `define stream.NAME { … }` sets the streams in the layout of that name ([A stream that advances by itself](./Streams.md#a-stream-that-advances-by-itself)):
 
 ```sparkdown
-stream phone {
-  advance = auto
-  pause = 0.6s
-  clear = run
+define stream.phone {
+  advance = "auto"
+  pause = "0.6s"
+  clear = "run"
   carry = 1
 }
 ```
 
-- With `advance = auto`, each line starts `pause` after the one before it finishes, and the stream waits for a click at a line that ends with `>` and at the last line before the story leaves the stream.
+- With `advance = "auto"`, each line starts `pause` after the one before it finishes, and the stream waits for a click at a line that ends with `>` and at the last line before the story leaves the stream.
 - A run is the lines from one wait to the next. The game reads a run before showing it, and the stream makes room for all of its lines at once ([Runs are gathered](./Streams.md#runs-are-gathered)).
 - A line that ends with `>>` carries on at once, with no click and no `pause` ([Carrying on without a click](./JoiningLines.md#133-carrying-on-without-a-click)). A `<wait=0.6>` before it gives a beat first ([Pacing a line](./JoiningLines.md#134-pacing-a-line-with-speed-and-wait)).
 - `stack` decides where each line lands: with `top`, the built-in value, each entry takes its own place in the room kept for the run; with `bottom`, each line lands under the entries already shown, which move up ([Stacking from the bottom](./Streams.md#stacking-from-the-bottom)).
-- With `clear = run`, the entries of earlier runs leave when a new run starts, and `carry` keeps that many of the newest through the clear ([Clearing at each run](./Streams.md#clearing-at-each-run)). `[[clear phone]]` clears it by hand.
+- With `clear = "run"`, the entries of earlier runs leave when a new run starts, and `carry` keeps that many of the newest through the clear ([Clearing at each run](./Streams.md#clearing-at-each-run)). `[[clear phone]]` clears it by hand.
 - `@latest` holds on the newest entry and `@carried` on an entry kept through a clear. Every entry carries `#variant` and `#speaker` for its own line.
 
 ## 22.8 An exchange, step by step
@@ -175,8 +175,8 @@ layout exchange in textbox {
   }
 }
 
-stream exchange {
-  advance = auto
+define stream.exchange {
+  advance = "auto"
 }
 ```
 
@@ -185,25 +185,25 @@ stream exchange {
 Then style the lines so each slides in from its own side and the older ones step back:
 
 ```sparkdown
-style line {
-  max-width = 60%
+define style.line {
+  max_width = "60%"
   opacity = 0.5
   scale = 0.9
-  transition-property = opacity, scale, translate, layout
-  transition-duration = 0.4s
-  @latest { opacity = 1; scale = 1 }
-  @initial { scale = 0.85 }
-  #variant=left {
-    align-self = flex-start
-    @initial { translate = -150px 0 }
+  transition_property = "opacity, scale, translate, layout"
+  transition_duration = "0.4s"
+  (@latest) { opacity = 1, scale = 1 }
+  (@initial) { scale = 0.85 }
+  (#variant=left) {
+    align_self = "flex-start"
+    (@initial) { translate = "-150px 0" }
   }
-  #variant=right {
-    align-self = flex-end
-    @initial { translate = 150px 0 }
+  (#variant=right) {
+    align_self = "flex-end"
+    (@initial) { translate = "150px 0" }
   }
-  @show {
-    transition-duration = 0.26s
-    transition-easing = cubic-bezier(0.3, 1.6, 0.55, 1)
+  (@show) {
+    transition_duration = "0.26s"
+    transition_easing = "cubic-bezier(0.3, 1.6, 0.55, 1)"
   }
 }
 ```
@@ -213,27 +213,27 @@ Each line arrives from 150px off its side over 260ms with a little overshoot, an
 Last, the frame widens for the exchange and leans toward whoever is speaking, the two names share one row with one at each end, and each name dims when its side is not speaking:
 
 ```sparkdown
-style frame {
-  @showing(exchange) { width = 92% }
-  @variant(left) { translate = -6px 0 }
-  @variant(right) { translate = 6px 0 }
+define style.frame {
+  (@showing(exchange)) { width = "92%" }
+  (@variant(left)) { translate = "-6px 0" }
+  (@variant(right)) { translate = "6px 0" }
 }
 
-style names {
-  display = flex
-  flex-direction = row
-  justify-content = space-between
+define style.names {
+  display = "flex"
+  flex_direction = "row"
+  justify_content = "space-between"
 }
 
-style character_name {
+define style.character_name {
   opacity = 0.5
-  transition = opacity 0.2s
-  @initial { opacity = 0 }
-  #variant=left {
-    @variant(left) { opacity = 1 }
+  transition = "opacity 0.2s"
+  (@initial) { opacity = 0 }
+  (#variant=left) {
+    (@variant(left)) { opacity = 1 }
   }
-  #variant=right {
-    @variant(right) { opacity = 1 }
+  (#variant=right) {
+    (@variant(right)) { opacity = 1 }
   }
 }
 ```
@@ -276,15 +276,15 @@ layout phone {
 The typing dots are a child of the received bubble that shows only while the bubble arrives. An arrival lasts as long as the longest transition it starts, so a `@show` that gives the bubble a 900ms transition holds the dots up for 900ms, and the text appears when they go:
 
 ```sparkdown
-style dots {
-  display = none
+define style.dots {
+  display = "none"
 }
 
-style typing {
-  @show {
-    transition-duration = 0.9s
-    > dots { display = block }
-    > text { display = none }
+define style.typing {
+  (@show) {
+    transition_duration = "0.9s"
+    (> dots) { display = "block" }
+    (> text) { display = "none" }
   }
 }
 ```
@@ -292,14 +292,14 @@ style typing {
 The bubbles fade up into place as they arrive and fade out when the thread clears:
 
 ```sparkdown
-style bubble {
+define style.bubble {
   opacity = 1
-  transition-property = opacity, translate, layout
-  transition-duration = 0.38s
-  @initial { opacity = 0; translate = 0 12px }
-  @hide { opacity = 0; transition-duration = 0.22s }
-  #variant=earlier {
-    @initial { opacity = 1; translate = 0 0 }
+  transition_property = "opacity, translate, layout"
+  transition_duration = "0.38s"
+  (@initial) { opacity = 0, translate = "0 12px" }
+  (@hide) { opacity = 0, transition_duration = "0.22s" }
+  (#variant=earlier) {
+    (@initial) { opacity = 1, translate = "0 0" }
   }
 }
 ```
@@ -307,14 +307,14 @@ style bubble {
 The received messages appear whole because of the `receive` typewriter from [22.6](#226-variants-and-speakers), and the earlier ones need a typewriter of their own that does not pause between letters either ([Typing a variant's lines](./Variants.md#typing-a-variants-lines)). Without it, they would type at the dialogue typewriter's pace:
 
 ```sparkdown
-define earlier as typewriter with
+define typewriter.earlier {
   letter_pause = 0
-end
+}
 ```
 
 A project defines each typewriter once, so keep the `receive` definition from 22.6 rather than writing it again.
 
-With the `stream phone` block from [22.7](#227-streams) (`advance = auto`, `clear = run`, `carry = 1`), this story plays a whole conversation:
+With the `define stream.phone` from [22.7](#227-streams) (`advance = "auto"`, `clear = "run"`, `carry = 1`), this story plays a whole conversation:
 
 ```sparkdown
 scene start
@@ -337,7 +337,7 @@ end
 - At `maybe`, a new run starts and the thread clears: the older messages fade out over 220ms, Sam's last question is carried and moves to the top by its `layout` transition, and then the dots for `maybe` appear.
 - `You know how to pick lo--` is cut off: it ends with `>>`, so Mia's answer follows it at once, with no pause and no click.
 
-The thread fills from the top, the stream's default `stack = top`. Each run's room is made before its first message shows, so every message appears in its own place below the ones before it. For a thread where each new message lands at the bottom and the older ones move up, add `stack = bottom` to the `stream phone` block ([Stacking from the bottom](./Streams.md#stacking-from-the-bottom)). The built-in `chat` layout is a finished thread of this kind, with avatars, typing dots and a reply strip ([The built-in chat](./Streams.md#the-built-in-chat)).
+The thread fills from the top, the stream's default `stack = "top"`. Each run's room is made before its first message shows, so every message appears in its own place below the ones before it. For a thread where each new message lands at the bottom and the older ones move up, add `stack = "bottom"` to `define stream.phone` ([Stacking from the bottom](./Streams.md#stacking-from-the-bottom)). The built-in `chat` layout is a finished thread of this kind, with avatars, typing dots and a reply strip ([The built-in chat](./Streams.md#the-built-in-chat)).
 
 ## 22.10 Casts
 
@@ -361,24 +361,24 @@ layout main {
 The style places each entry by the variant of its character's newest line, slides a new entry in, and dims everyone but the speaker:
 
 ```sparkdown
-style actor {
-  left = 50%
-  transition-property = left, translate
-  transition-duration = 0.18s
-  @initial { translate = 64px 0 }
-  #variant=left {
-    left = 26%
-    scale = -1 1
-    @initial { translate = -64px 0 }
+define style.actor {
+  left = "50%"
+  transition_property = "left, translate"
+  transition_duration = "0.18s"
+  (@initial) { translate = "64px 0" }
+  (#variant=left) {
+    left = "26%"
+    scale = "-1 1"
+    (@initial) { translate = "-64px 0" }
   }
-  #variant=right { left = 74% }
-  @latest { > portrait { filter = none } }
+  (#variant=right) { left = "74%" }
+  (@latest) { (> portrait) { filter = "none" } }
 }
 
-style portrait {
-  filter = brightness(55%) saturate(85%)
-  transition-property = filter
-  transition-duration = 0.26s
+define style.portrait {
+  filter = "brightness(55%) saturate(85%)"
+  transition_property = "filter"
+  transition_duration = "0.26s"
 }
 ```
 
@@ -448,41 +448,41 @@ layout phone {
 ### Pages and stacking
 
 ```sparkdown
-stream phone {
-  advance = auto
-  pause = 0.4s
-  clear = run
-  stack = bottom
+define stream.phone {
+  advance = "auto"
+  pause = "0.4s"
+  clear = "run"
+  stack = "bottom"
 }
 ```
 
-With `advance = auto` the messages follow each other `pause` apart, and the thread waits for a click at each reply, which ends with `>` in the story ([A stream that advances by itself](./Streams.md#a-stream-that-advances-by-itself)). `clear = run` turns to a fresh page at each run, so each page holds the messages from one reply to the next ([Clearing at each run](./Streams.md#clearing-at-each-run)). With `stack = bottom` each message lands at the bottom of the thread and the messages before it move up ([Stacking from the bottom](./Streams.md#stacking-from-the-bottom)). No `carry` is needed: the sent reply's bubble joins the next page as its first entry because of `#add=after`.
+With `advance = "auto"` the messages follow each other `pause` apart, and the thread waits for a click at each reply, which ends with `>` in the story ([A stream that advances by itself](./Streams.md#a-stream-that-advances-by-itself)). `clear = "run"` turns to a fresh page at each run, so each page holds the messages from one reply to the next ([Clearing at each run](./Streams.md#clearing-at-each-run)). With `stack = "bottom"` each message lands at the bottom of the thread and the messages before it move up ([Stacking from the bottom](./Streams.md#stacking-from-the-bottom)). No `carry` is needed: the sent reply's bubble joins the next page as its first entry because of `#add=after`.
 
 ### A handset sized to each page
 
 ```sparkdown
-style phone {
-  position = absolute
+define style.phone {
+  position = "absolute"
   inset = 0
-  display = flex
-  flex-direction = column
-  justify-content = flex-end
-  align-items = center
-  padding-bottom = 7vh
+  display = "flex"
+  flex_direction = "column"
+  justify_content = "flex-end"
+  align_items = "center"
+  padding_bottom = "7vh"
 }
 
-style handset {
-  width = 95%
-  max-width = 900px
-  padding = 1.3em 0 1.45em
-  font-size = min(25px, 3.6vh, 4vw)
-  background-color = #0c0a08
-  translate = 0 0
-  transition-property = translate, layout
-  transition-duration = 0.42s, 0.26s
-  transition-easing = cubic-bezier(0.3, 1.25, 0.42, 1)
-  @initial { translate = 0 120% }
-  @hide { translate = 0 120%; transition-duration = 0.28s }
+define style.handset {
+  width = "95%"
+  max_width = "900px"
+  padding = "1.3em 0 1.45em"
+  font_size = "min(25px, 3.6vh, 4vw)"
+  background_color = "#0c0a08"
+  translate = "0 0"
+  transition_property = "translate, layout"
+  transition_duration = "0.42s, 0.26s"
+  transition_easing = "cubic-bezier(0.3, 1.25, 0.42, 1)"
+  (@initial) { translate = "0 120%" }
+  (@hide) { translate = "0 120%", transition_duration = "0.28s" }
 }
 ```
 
@@ -495,52 +495,52 @@ The handset's `font-size` is the smallest of 25px, 3.6% of the screen's height a
 Both templates carry the `bubble` class, so one style gives every message its shape and its motion, and the `incoming` and `outgoing` styles below add each side's look:
 
 ```sparkdown
-style bubble {
-  position = relative
-  max-width = 72%
-  padding = 0.34em 0.6em
-  line-height = 1.22
-  transition-property = opacity, translate, layout
-  transition-duration = 0.2s, 0.2s, 0.3s
-  transition-easing = ease, cubic-bezier(0.2, 0.9, 0.3, 1), cubic-bezier(0.2, 0.9, 0.3, 1)
-  @hide { opacity = 0; transition-duration = 0.22s }
+define style.bubble {
+  position = "relative"
+  max_width = "72%"
+  padding = "0.34em 0.6em"
+  line_height = 1.22
+  transition_property = "opacity, translate, layout"
+  transition_duration = "0.2s, 0.2s, 0.3s"
+  transition_easing = "ease, cubic-bezier(0.2, 0.9, 0.3, 1), cubic-bezier(0.2, 0.9, 0.3, 1)"
+  (@hide) { opacity = 0, transition_duration = "0.22s" }
 }
 ```
 
-- `position = relative` makes the bubble the box the typing dots are laid over.
+- `position = "relative"` makes the bubble the box the typing dots are laid over.
 - The transition names `opacity` and `translate`, which the received bubbles' `@initial` look changes, and `layout`, which moves the bubbles already shown up the thread by 0.3s as each new one lands ([Animating place and size with `layout`](./StyleProps.md#animating-place-and-size-with-layout)).
 - `@hide` fades every bubble out over 220ms when a send clears the page.
 
 ### Typing dots in a bubble that already has its size
 
 ```sparkdown
-style incoming {
-  align-self = flex-start
-  background-color = #b22a38
-  color = #ffffff
-  @initial { opacity = 0; translate = -26px 0 }
-  @show {
-    > dots { display = flex; animation = typing }
-    > text { opacity = 0 }
+define style.incoming {
+  align_self = "flex-start"
+  background_color = "#b22a38"
+  color = "#ffffff"
+  (@initial) { opacity = 0, translate = "-26px 0" }
+  (@show) {
+    (> dots) { display = "flex", animation = "typing" }
+    (> text) { opacity = 0 }
   }
-  + incoming { margin-top = -0.2em }
+  (+ incoming) { margin_top = "-0.2em" }
 }
 
-style dots {
-  display = none
-  position = absolute
+define style.dots {
+  display = "none"
+  position = "absolute"
   inset = 0
-  align-items = center
-  padding = 0 0.6em
-  color = #f2e6c9
-  letter-spacing = 0.1em
+  align_items = "center"
+  padding = "0 0.6em"
+  color = "#f2e6c9"
+  letter_spacing = "0.1em"
 }
 
-animation typing {
+define animation.typing {
   keyframes {
-    from { translate = "0 0" }
-    50% { translate = "0 -0.2em" }
-    to { translate = "0 0" }
+    (from) { translate = "0 0" }
+    (50%) { translate = "0 -0.2em" }
+    (to) { translate = "0 0" }
   }
   timing {
     duration = 0.5
@@ -549,14 +549,14 @@ animation typing {
 }
 ```
 
-A received bubble arrives with its message's words already laid out, so it has the size of its message from its first frame. While it arrives, its `@show` lays the dots over the bubble and hides the words, and when the arrival ends the dots go and the words show in the same place, so nothing around the bubble moves. An arrival lasts as long as the longest transition or finite animation it starts ([Appearing and leaving](./StyleProps.md#appearing-and-leaving)): the bubble fades in over 0.2s, and the dots bounce twice for half a second each, so they show for a second. Hiding the words with `display = none`, as the first sample's thread does, would size the bubble to its dots instead.
+A received bubble arrives with its message's words already laid out, so it has the size of its message from its first frame. While it arrives, its `@show` lays the dots over the bubble and hides the words, and when the arrival ends the dots go and the words show in the same place, so nothing around the bubble moves. An arrival lasts as long as the longest transition or finite animation it starts ([Appearing and leaving](./StyleProps.md#appearing-and-leaving)): the bubble fades in over 0.2s, and the dots bounce twice for half a second each, so they show for a second. Hiding the words with `display = "none"`, as the first sample's thread does, would size the bubble to its dots instead.
 
 Received messages appear whole rather than typing, because their variant has a typewriter with no pause between letters ([Typing a variant's lines](./Variants.md#typing-a-variants-lines)):
 
 ```sparkdown
-define receive as typewriter with
+define typewriter.receive {
   letter_pause = 0
-end
+}
 ```
 
 ### Grouping messages from one sender
@@ -564,79 +564,79 @@ end
 The thread lays its bubbles out in a column with a gap between them:
 
 ```sparkdown
-style thread {
-  display = flex
-  flex-direction = column
-  gap = 0.42em
-  padding = 0.52em 9.5% 0
+define style.thread {
+  display = "flex"
+  flex_direction = "column"
+  gap = "0.42em"
+  padding = "0.52em 9.5% 0"
 }
 ```
 
-`+ incoming { margin-top = -0.2em }` in the `incoming` style selects an incoming bubble that comes straight after another one and takes 0.2em off that gap, so two or more messages from Mia in a row sit 0.22em apart while a message after Sam's reply keeps the full 0.42em ([Styling an element by the one before it](./StyleProps.md#styling-an-element-by-the-one-before-it)). Entries keep the order the script wrote them in, even in a stream that stacks from the bottom, so the selector reads the thread as the conversation runs.
+`(+ incoming) { margin_top = "-0.2em" }` in the `incoming` style selects an incoming bubble that comes straight after another one and takes 0.2em off that gap, so two or more messages from Mia in a row sit 0.22em apart while a message after Sam's reply keeps the full 0.42em ([Styling an element by the one before it](./StyleProps.md#styling-an-element-by-the-one-before-it)). Entries keep the order the script wrote them in, even in a stream that stacks from the bottom, so the selector reads the thread as the conversation runs.
 
 ### The reply strip
 
 ```sparkdown
-style compose {
-  position = relative
-  min-height = 2.5em
-  margin = 0.15em 9.5% 0
+define style.compose {
+  position = "relative"
+  min_height = "2.5em"
+  margin = "0.15em 9.5% 0"
 }
 
-style draft {
-  width = 100%
+define style.draft {
+  width = "100%"
   margin = 0
-  display = flex
-  flex-direction = column
-  align-items = flex-end
-  transition = opacity 0.22s
-  @initial { opacity = 0 }
-  @hide { opacity = 0 }
-  > text {
-    max-width = 72%
-    padding = 0.5em 0.6em 0
-    line-height = 1.22
-    color = #f2e6c9
+  display = "flex"
+  flex_direction = "column"
+  align_items = "flex-end"
+  transition = "opacity 0.22s"
+  (@initial) { opacity = 0 }
+  (@hide) { opacity = 0 }
+  (> text) {
+    max_width = "72%"
+    padding = "0.5em 0.6em 0"
+    line_height = 1.22
+    color = "#f2e6c9"
   }
 }
 
-style rule {
-  align-self = stretch
-  height = 4px
-  background-color = #e5bd2f
+define style.rule {
+  align_self = "stretch"
+  height = "4px"
+  background_color = "#e5bd2f"
 }
 
-style continue_indicator {
-  position = absolute
-  right = -1.65em
-  top = 0.5em
-  width = 1.5em
-  height = 1.5em
-  display = flex
-  align-items = center
-  justify-content = center
-  background-color = #e5bd2f
-  color = #000000
-  font-size = 0.7em
+define style.continue_indicator {
+  position = "absolute"
+  right = "-1.65em"
+  top = "0.5em"
+  width = "1.5em"
+  height = "1.5em"
+  display = "flex"
+  align_items = "center"
+  justify_content = "center"
+  background_color = "#e5bd2f"
+  color = "#000000"
+  font_size = "0.7em"
 }
 ```
 
 - The draft holds room for the page's reply from the page's first message, with nothing visible, so the strip is as tall as the reply will be, even one that wraps, and the messages above do not move when the reply starts to type ([Runs are gathered](./Streams.md#runs-are-gathered)).
 - When the reply starts, the draft fades in with its rule over 220ms. The rule is inside the draft, so it fades in with it.
-- The draft is a `dialogue` element, and the built-in style centres a dialogue element at 68% of the width around it. `width = 100%` and `margin = 0` let the draft and its rule span the strip.
+- The draft is a `dialogue` element, and the built-in style centres a dialogue element at 68% of the width around it. `width = "100%"` and `margin = 0` let the draft and its rule span the strip.
 - `min-height` gives the strip its height on a page with no reply, so the arrow has room there.
-- The continue indicator is placed against the strip, `position = relative` on `compose`, just past its right edge, so the arrow waits beside the reply. It shows only while the story waits for a click.
+- The continue indicator is placed against the strip, `position = "relative"` on `compose`, just past its right edge, so the arrow waits beside the reply. It shows only while the story waits for a click.
 
 ### The send
 
 A click on a finished reply sends it. The draft empties and fades with its rule, the page's messages fade out over 220ms, and then, together, the handset takes the next page's height and the reply's bubble rises from the strip to its place in the thread, just above the room for the first message of the next page:
 
 ```sparkdown
-style outgoing {
-  align-self = flex-end
-  background-color = #f2e6c9
-  color = #161311
-  transition-duration = 0.2s, 0.2s, 0.38s
+define style.outgoing {
+  align_self = "flex-end"
+  background_color = "#f2e6c9"
+  color = "#161311"
+  transition_duration = "0.2s, 0.2s, 0.38s"
 }
 ```
 

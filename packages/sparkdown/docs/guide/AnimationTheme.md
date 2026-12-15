@@ -272,18 +272,18 @@ You can also apply an animation to an element through the `animation` style prop
 (see the **Animation** table in [Styling](./StyleProps.md#animation)):
 
 ```sparkdown
-text "New!" #animation=bounce #animation-duration=0.5s #animation-iterations=infinite
+text "New!" #animation=bounce #animation_duration=0.5s #animation_iterations=infinite
 ```
 
 ---
 
 ## 8.2 Defining your own animation
 
-Use the `animation` keyword. An animation has **keyframes** (a list of states to
+Write `define animation.NAME { … }`. An animation has **keyframes** (a list of states to
 move through) and **timing** (how it plays):
 
 ```sparkdown
-animation pulse {
+define animation.pulse {
   keyframes {
     { scale = "1" }
     { scale = "1.1" }
@@ -304,8 +304,7 @@ animation pulse {
 - **`timing { … }`** controls `duration`, `delay`, `easing`, `iterations`,
   `direction`, and `fill`.
 - **`fill`** says whether the frame the animation ends on stays after it ends, which is the last keyframe for a whole forward play and the frame where a reversed, alternating or part play stops otherwise: `"both"` and `"forwards"` keep it, and `"none"` lets the element go back to how it was. An animation that names no `fill` takes `"both"`. In a [cast](./Streams.md#hiding-and-animating-one-character), an animation that holds a frame different from the one its play starts on, or that stops partway, is a pose, which the character holds through later pictures that write no `with`.
-- As in any block, entries are separated by a new line or a `;` (see
-  [Blocks](./Structure.md#blocks)).
+- Fields are separated by a new line or a `,`.
 - Refer to it by name (`pulse`) in a transition clause or the `animation` prop.
 
 ### Writing keyframes by position
@@ -315,11 +314,11 @@ instead of as an `offset` property inside it. Write `from` for the start, `to`
 for the end, or a percentage for anywhere in between:
 
 ```sparkdown
-animation fade {
+define animation.fade {
   keyframes {
-    from { opacity = "0" }
-    40% { opacity = "1" }
-    to { opacity = "0" }
+    (from) { opacity = "0" }
+    (40%) { opacity = "1" }
+    (to) { opacity = "0" }
   }
   timing { duration = 0.4 }
 }
@@ -328,11 +327,11 @@ animation fade {
 That block means exactly the same thing as the list with explicit offsets:
 
 ```sparkdown
-animation fade {
+define animation.fade {
   keyframes {
-    { offset = 0; opacity = "0" }
-    { offset = 0.4; opacity = "1" }
-    { offset = 1; opacity = "0" }
+    { offset = 0, opacity = "0" }
+    { offset = 0.4, opacity = "1" }
+    { offset = 1, opacity = "0" }
   }
   timing { duration = 0.4 }
 }
@@ -341,7 +340,7 @@ animation fade {
 - `from` is `0%` and `to` is `100%`; a percentage becomes the matching
   `offset` (`40%` is `offset = 0.4`).
 - Positions may be written in any order — the keyframes are sorted by
-  position, so a block that starts with `to { … }` still plays last.
+  position, so a block that starts with `(to) { … }` still plays last.
 - Pick one form per block. Mixing position headers with bare `{ … }` entries,
   repeating a position, or writing a position outside `0%` to `100%` is
   reported as an error.
@@ -354,20 +353,20 @@ To make a layered portrait move between its drawn states, such as a blink, write
 
 A **theme** collects shared design values — colors, sizes, spacing — in one
 place, so your UI stays consistent and is easy to re-skin. It's static config:
-define it with the `theme` keyword and reference its values from your styles.
+define it with `define theme.NAME { … }` and reference its values from your styles.
 
 ```sparkdown
-theme dusk {
-  color = #112233
-  radius = 8px
+define theme.dusk {
+  color = "#112233"
+  radius = "8px"
 }
 ```
 
 <!-- TODO(docs): how styles reference theme values isn't documented yet — add it once settled. -->
 
-> Theme bodies are `key = value` pairs, like `style` blocks. How styles reference
-> those values isn't documented yet. For most UIs you'll get far with `style`
-> blocks and the built-in colors — reach for a custom `theme` when you want a
+> Theme bodies are `key = value` pairs, like styles. How styles reference
+> those values isn't documented yet. For most UIs you'll get far with styles
+> and the built-in colors — reach for a custom `theme` when you want a
 > whole game's look defined in one place.
 
 ---

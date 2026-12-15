@@ -1,7 +1,7 @@
 # 7. Styling
 
 You style Sparkle UI with the same props two ways: **inline** on a single
-element, or in a reusable **`style` block**. This page explains both, then lists
+element, or in a reusable style, `define style.NAME { … }`. This page explains both, then lists
 every built-in style prop you can use.
 
 ## Inline props
@@ -10,27 +10,27 @@ Put a prop right on an element with a leading `#`. This is the quick, one-off
 way — great for a single tweak:
 
 ```sparkdown
-button "Save" #text-color=white #background-color=blue
+button "Save" #text_color=white #background_color=blue
 ```
 
 Inline props can be **dynamic** — wrap the value in `{ }` to bind it to state,
 and it re-applies when that state changes:
 
 ```sparkdown
-row #background-color={team_color} {
+row #background_color={team_color} {
   text "…"
 }
 ```
 
-## `style` blocks
+## Styles
 
-When you want a look you reuse, define a `style` block. Its properties use
-`key = value` (with spaces around `=`, and **no** `#`):
+When you want a look you reuse, declare a style with `define style.NAME { … }`. Its properties use
+`key = value` (with spaces around `=`, and **no** `#`). A text value is quoted; a number, `true` and `false` are written bare:
 
 ```sparkdown
-style blue {
-  text-color = white
-  background-color = blue
+define style.blue {
+  text_color = "white"
+  background_color = "blue"
 }
 ```
 
@@ -38,14 +38,14 @@ A style block targets elements by **name**: any element carrying that name as a
 class (or as its tag) gets the style.
 
 ```sparkdown
-style panel { -- applies to any element with the `panel` class
-  background-color = rgb(0 0 0 / 40%)
-  corner = 8px
-  padding = 16px
+define style.panel { -- applies to any element with the `panel` class
+  background_color = "rgb(0 0 0 / 40%)"
+  corner = "8px"
+  padding = "16px"
 }
 
-style button { -- the tag is a class too, so this styles EVERY button
-  cursor = pointer
+define style.button { -- the tag is a class too, so this styles EVERY button
+  cursor = "pointer"
 }
 
 layout main {
@@ -57,52 +57,51 @@ layout main {
 
 ### Nested selectors, breakpoints & states
 
-Inside a `style` block you can nest rules that target descendants, screen sizes,
-and interaction states. A nested rule is a selector followed by a block of
-properties, `selector { … }`:
+Inside a style you can nest rules that target descendants, screen sizes,
+and interaction states. A nested rule is a selector in parentheses followed by a
+block of properties, `(selector) { … }`:
 
 ```sparkdown
-style dialogue {
-  height = 100%
+define style.dialogue {
+  height = "100%"
   -- a direct child `text`
-  > text {
-    text-color = black
+  (> text) {
+    text_color = "black"
   }
   -- a direct child `text` that has the `headline` class
-  > text.headline { text-size = 24px; text-weight = bold }
+  (> text.headline) { text_size = "24px", text_weight = "bold" }
   -- any descendant `image`
-  >> image { opacity = 0.5 }
+  (>> image) { opacity = 0.5 }
   -- responsive: at or below the `sm` breakpoint
-  @screen-size(sm) {
-    width = 100%
+  (@screen_size(sm)) {
+    width = "100%"
   }
   -- on hover
-  @hovered { background-color = black }
+  (@hovered) { background_color = "black" }
 }
 
-style button {
+define style.button {
   -- a button that also has the `secondary` class
-  &.secondary { background-color = black }
+  (&.secondary) { background_color = "black" }
 }
 ```
 
-- `> selector { … }` targets a direct child; `>> selector { … }` targets any
+- `(> selector) { … }` targets a direct child; `(>> selector) { … }` targets any
   descendant. Add a class to a selector with a dot: `> text.headline`.
-- `+ selector { … }` targets an element that comes straight after the styled element, in the same parent. See [Styling an element by the one before it](#styling-an-element-by-the-one-before-it).
-- `&.class { … }` targets the styled element itself when it also has that class.
-- `@screen-size(xs|sm|md|lg|xl) { … }` is a responsive breakpoint.
-- `@hovered { … }` / `@focused { … }` / `@pressed { … }` / `@checked { … }` /
-  `@disabled { … }` target interaction states.
-- `@showing(name) { … }` applies while a layout or an element named `name` is on screen (see [What is on screen](#what-is-on-screen)).
-- `@variant(name) { … }` and `@speaker(name) { … }` apply while the newest line showing has that variant or is spoken by that character, and `#variant=name { … }` and `#speaker=name { … }` select the elements written with that prop (see [Variants](./Variants.md)).
-- `@initial { … }` / `@show { … }` / `@hide { … }` say how an element appears and leaves (see [Appearing and leaving](#appearing-and-leaving)).
-- `@latest { … }` targets the newest entry of a [stream](./Streams.md), and the entry of whoever is speaking now in a [cast](./Streams.md#a-cast-keeps-one-entry-per-character). `@carried { … }` targets a stream entry that was kept through a clear (see [Clearing at each run](./Streams.md#clearing-at-each-run)). `@typing { … }` targets a stream entry while its line types, and `@speaker_repeated { … }` a stream entry whose speaker is the speaker of the entry before it (see [The built-in chat](./Streams.md#the-built-in-chat)).
-- One selector can hold a state and a condition such as `@screen-size(sm)` or `@theme(dark)`: `@hovered @screen-size(sm) { … }` applies while both hold, in either order. In a list separated by commas, every selector needs the same conditions; write the selectors as separate rules when they differ.
+- `(+ selector) { … }` targets an element that comes straight after the styled element, in the same parent. See [Styling an element by the one before it](#styling-an-element-by-the-one-before-it).
+- `(&.class) { … }` targets the styled element itself when it also has that class.
+- `(@screen_size(xs|sm|md|lg|xl)) { … }` is a responsive breakpoint.
+- `(@hovered) { … }` / `(@focused) { … }` / `(@pressed) { … }` / `(@checked) { … }` /
+  `(@disabled) { … }` target interaction states.
+- `(@showing(name)) { … }` applies while a layout or an element named `name` is on screen (see [What is on screen](#what-is-on-screen)).
+- `(@variant(name)) { … }` and `(@speaker(name)) { … }` apply while the newest line showing has that variant or is spoken by that character, and `(#variant=name) { … }` and `(#speaker=name) { … }` select the elements written with that prop (see [Variants](./Variants.md)).
+- `(@initial) { … }` / `(@show) { … }` / `(@hide) { … }` say how an element appears and leaves (see [Appearing and leaving](#appearing-and-leaving)).
+- `(@latest) { … }` targets the newest entry of a [stream](./Streams.md), and the entry of whoever is speaking now in a [cast](./Streams.md#a-cast-keeps-one-entry-per-character). `(@carried) { … }` targets a stream entry that was kept through a clear (see [Clearing at each run](./Streams.md#clearing-at-each-run)). `(@typing) { … }` targets a stream entry while its line types, and `(@speaker_repeated) { … }` a stream entry whose speaker is the speaker of the entry before it (see [The built-in chat](./Streams.md#the-built-in-chat)).
+- One selector can hold a state and a condition such as `@screen_size(sm)` or `@theme(dark)`: `(@hovered @screen_size(sm)) { … }` applies while both hold, in either order. In a list separated by commas, every selector needs the same conditions; write the selectors as separate rules when they differ.
 - Write an element's name before a condition (`button @media (min-width: 600px)`), since a word after a condition is read as part of it.
-- A condition that lists several queries with commas, such as `@media (min-width: 600px), print`, cannot share a key with a selector or a state. Write them as nested blocks instead: `@media (min-width: 600px), print { @hovered { … } }`.
-- A key that combines a selector or a state with a condition cannot hold a backslash before a space, a brace, a semicolon, a quote, `=`, `,` or `[`, or at its end; nest the blocks instead, with the condition outside: `@media print { @hovered { … } }`.
-- A rule's properties are separated by a new line or a `;`, as the entries of
-  any block are (see [Blocks](./Structure.md#blocks)).
+- A condition that lists several queries with commas, such as `@media (min-width: 600px), print`, cannot share a key with a selector or a state. Write them as nested blocks instead: `(@media (min-width: 600px), print) { (@hovered) { … } }`.
+- A key that combines a selector or a state with a condition cannot hold a backslash before a space, a brace, a semicolon, a quote, `=`, `,` or `[`, or at its end; nest the blocks instead, with the condition outside: `(@media print) { (@hovered) { … } }`.
+- A rule's properties are separated by a new line or a `,`.
 
 #### Styling an element by the one before it
 
@@ -116,12 +115,12 @@ layout phone {
   }
 }
 
-style thread {
-  gap = 0.42em
+define style.thread {
+  gap = "0.42em"
 }
 
-style incoming {
-  + incoming { margin-top = -0.2em }
+define style.incoming {
+  (+ incoming) { margin_top = "-0.2em" }
 }
 ```
 
@@ -134,34 +133,34 @@ The rule applies to the second bubble of each pair, so in a run of three message
 The condition holds across the whole game, so a style can react to what another layout shows. This frame changes colour while an action line is on screen, wherever the frame is:
 
 ```sparkdown
-style frame {
-  @showing(action) { background-color = neutral_95 }
+define style.frame {
+  (@showing(action)) { background_color = "neutral_95" }
 }
 ```
 
-Write `@showing(name)` as a state of the style's own selector, alone or beside other states such as `@hovered` or `@theme(dark)`, or as its own nested block, read together with the blocks it sits in; anywhere else, inside another function's parentheses, an at-rule or after a combinator (`> icon { @showing(hud) { … } }` included), it gets a warning and its block never applies. For the look while a name is not showing, write it as the style's own properties, and the `@showing` block as the look while it is.
+Write `@showing(name)` as a state of the style's own selector, alone or beside other states such as `@hovered` or `@theme(dark)`, or as its own nested block, read together with the blocks it sits in; anywhere else, inside another function's parentheses, an at-rule or after a combinator (`(> icon) { (@showing(hud)) { … } }` included), it gets a warning and its block never applies. For the look while a name is not showing, write it as the style's own properties, and the `@showing` block as the look while it is.
 
 A name that is no layout and no element gets a warning, because the block would never apply.
 
-> **Inline vs block:** inline props take a `#` and can be dynamic (`#child-gap={n}`);
-> `style`-block properties use `key = value` and are evaluated once. For a value
+> **Inline vs block:** inline props take a `#` and can be dynamic (`#child_gap={n}`);
+> a style's properties use `key = value` and are evaluated once. For a value
 > that changes per frame, use an inline `#prop={expr}` or toggle a class.
 
 ### Appearing and leaving
 
 Three blocks in a style say how an element appears and leaves:
 
-- `@initial { … }` is the look at the instant the element appears.
-- `@show { … }` applies only while the element is arriving. The settled look is the style's own properties, so an arrival can have its own time and ease.
-- `@hide { … }` is the look the element moves to when it leaves. The element stays in place until that motion ends, and is then removed.
+- `(@initial) { … }` is the look at the instant the element appears.
+- `(@show) { … }` applies only while the element is arriving. The settled look is the style's own properties, so an arrival can have its own time and ease.
+- `(@hide) { … }` is the look the element moves to when it leaves. The element stays in place until that motion ends, and is then removed.
 
 ```sparkdown
-style frame {
+define style.frame {
   opacity = 1
-  transition-duration = 80ms
-  @initial { opacity = 0 }
-  @show { transition-duration = 280ms }
-  @hide { opacity = 0; transition-duration = 0s }
+  transition_duration = "80ms"
+  (@initial) { opacity = 0 }
+  (@show) { transition_duration = "280ms" }
+  (@hide) { opacity = 0, transition_duration = "0s" }
 }
 ```
 
@@ -172,16 +171,16 @@ An element appears when it gains its content, when its layout opens with no `usi
 The blocks apply to the element that appears or leaves and to everything inside it, so a child can change only while its parent arrives. An arrival lasts as long as the longest transition or finite animation it starts, on the element or inside it. Here the typing dots show while the bubble fades in, and are gone once it has arrived:
 
 ```sparkdown
-style dots {
-  display = none
+define style.dots {
+  display = "none"
 }
 
-style bubble {
+define style.bubble {
   opacity = 1
-  transition-duration = 0.6s
-  @initial { opacity = 0 }
-  @show {
-    > dots { display = flex }
+  transition_duration = "0.6s"
+  (@initial) { opacity = 0 }
+  (@show) {
+    (> dots) { display = "flex" }
   }
 }
 ```
@@ -189,17 +188,17 @@ style bubble {
 An `animation` may be set inside any of the three blocks. It plays with the timing its declaration gives:
 
 ```sparkdown
-animation pop {
+define animation.pop {
   keyframes {
-    from { opacity = "0" }
-    to { opacity = "1" }
+    (from) { opacity = "0" }
+    (to) { opacity = "1" }
   }
   timing { duration = 0.26 }
 }
 
-style badge {
-  @show {
-    animation = pop
+define style.badge {
+  (@show) {
+    animation = "pop"
   }
 }
 ```
@@ -211,16 +210,16 @@ layout menu {
   box { image }
 }
 
-style box {
-  image = ui_box
-  @initial { image = ui_box:shape.folded }
-  @hide { image = ui_box:shape.folded }
+define style.box {
+  image = "ui_box"
+  (@initial) { image = "ui_box:shape.folded" }
+  (@hide) { image = "ui_box:shape.folded" }
 }
 
-morph unfold {
-  method = match
+define morph.unfold {
+  method = "match"
   timing {
-    trigger = change
+    trigger = "change"
     duration = 0.2
   }
 }
@@ -241,12 +240,12 @@ Pausing the game holds a motion where it is. The editor preview on a line, a ste
 
 ### Custom properties
 
-A custom property is a CSS variable you name yourself. Write its name with a leading `__`: as an inline prop, `#__gutter=20px` sets it on that element and the elements inside it, and in a `style` block, `__accent = red` sets it on every element the style applies to. Read it in a value with `var(__name)`, which also takes a fallback after a comma:
+A custom property is a CSS variable you name yourself. Write its name with a leading `__`: as an inline prop, `#__gutter=20px` sets it on that element and the elements inside it, and in a style, `__accent = "red"` sets it on every element the style applies to. Read it in a value with `var(__name)`, which also takes a fallback after a comma:
 
 ```sparkdown
-style card {
-  __accent = red
-  border-color = var(__accent)
+define style.card {
+  __accent = "red"
+  border_color = "var(__accent)"
 }
 
 layout main {
@@ -500,15 +499,15 @@ screen textbox {
   }
 }
 
-style box {
-  image = ui_box
-  @showing(action) { image = ui_box:shape.action }
+define style.box {
+  image = "ui_box"
+  (@showing(action)) { image = "ui_box:shape.action" }
 }
 
-morph box_shape {
-  method = match
+define morph.box_shape {
+  method = "match"
   timing {
-    trigger = change
+    trigger = "change"
     duration = 0.08
   }
 }
@@ -532,10 +531,10 @@ layout menu {
   }
 }
 
-style confirm {
-  image = ui_button
-  @hovered { image = ui_button:pose.raised }
-  @pressed { image = ui_button:pose.pressed }
+define style.confirm {
+  image = "ui_button"
+  (@hovered) { image = "ui_button:pose.raised" }
+  (@pressed) { image = "ui_button:pose.pressed" }
 }
 ```
 
@@ -549,7 +548,7 @@ A script line may still show a picture in an element whose style sets `image`, s
 
 A condition that changes puts the style's picture back even when it is the picture the style showed before the line, so the editor's preview of a line shows what play shows. `[[hide box]]` hides the picture until the style next writes. A save, a checkpoint and a step back keep which picture each element shows and which one its style last wrote.
 
-Each element keeps the script's picture on its own, and a script line holds only the elements its picture reaches. A condition puts the style's picture back only in the elements whose own style blocks test it, and a block tests the elements its whole selector reaches. In `box.left` and `box.right` with styles of their own, `@showing(hud)` in the left one's style ends the script's picture in the left box and leaves it in the right one. In the same way, `style frame { @showing(hud) { > box { image = ui_box:shape.action } } }` tests the boxes inside `frame` and leaves a `box` elsewhere holding the script's picture. `[[show box#0 ui_box:shape.torn]]` holds the first box only.
+Each element keeps the script's picture on its own, and a script line holds only the elements its picture reaches. A condition puts the style's picture back only in the elements whose own styles test it, and a rule tests the elements its whole selector reaches. In `box.left` and `box.right` with styles of their own, `@showing(hud)` in the left one's style ends the script's picture in the left box and leaves it in the right one. In the same way, `define style.frame { (@showing(hud)) { (> box) { image = "ui_box:shape.action" } } }` tests the boxes inside `frame` and leaves a `box` elsewhere holding the script's picture. `[[show box#0 ui_box:shape.torn]]` holds the first box only.
 
 The editor's preview of a line replays the story without drawing any style, so it counts an element whose style sets a picture under no condition or state as showing while its layout is open. A `@showing` that holds only because a picture chosen under a condition or state is showing, such as one under `@hovered`, is not seen while the preview replays, and neither is an element inside an `if`, `match` or `for`, so the preview can then differ from play.
 
@@ -656,13 +655,13 @@ For full keyframed motion sequences, see [Animation](#animation) below.
 Name `layout` in an element's transition to animate any change in its place or size, whatever caused it: its text grew, a sibling was added, removed or moved above it, or a style changed its size. `layout` takes its own duration, easing and delay, wherever a transition names a property.
 
 ```sparkdown
-style frame {
-  transition = layout 0.2s cubic-bezier(0.3, 1.6, 0.55, 1)
+define style.frame {
+  transition = "layout 0.2s cubic-bezier(0.3, 1.6, 0.55, 1)"
 }
 
-style line {
-  transition-property = opacity, layout
-  transition-duration = 0.4s
+define style.line {
+  transition_property = "opacity, layout"
+  transition_duration = "0.4s"
 }
 ```
 
@@ -694,8 +693,8 @@ Animations are full motion sequences, defined by an
 
 > `animation-delay`, `animation-duration`, `animation-easing`, `animation-iterations`, `animation-direction`, and `animation-fill` will override equivalent timing settings defined in an [animation declaration](./AnimationTheme.md#82-defining-your-own-animation) as long as they are set **after** the `animation` property is set.
 
-- `animation=bounce animation-duration=3s` overrides the duration defined in `bounce`'s animation declaration, and the animation loops, as `bounce` declares
-- `animation-duration=3s animation=bounce` — the animation plays with its default duration **(not 3s)**
+- `animation=bounce animation_duration=3s` overrides the duration defined in `bounce`'s animation declaration, and the animation loops, as `bounce` declares
+- `animation_duration=3s animation=bounce` — the animation plays with its default duration **(not 3s)**
 
 > Set `animation-iterations` to `infinite` for looping effects.
 
@@ -774,23 +773,23 @@ The name of a [defined `animation`](./AnimationTheme.md#82-defining-your-own-ani
 
 ## Advanced Usage & Compatibility Notes
 
-If you're already familiar with CSS, you can use **standard CSS property names and property values** inside `style` blocks:
+If you're already familiar with CSS, you can use **standard CSS property names and property values** inside styles:
 
 ```sparkdown
-style fancy_box {
-  max-width = 100%
-  justify-content = space-between
+define style.fancy_box {
+  max_width = "100%"
+  justify_content = "space-between"
 }
 ```
 
 You can also use standard CSS names and values **inline** on elements — as long as the property has a known equivalent in the Sparkle system:
 
 ```sparkdown
-row #max-width=100% #justify-content=space-between
+row #max_width=100% #justify_content=space-between
 ```
 
 ### Portability warning
 
 These raw CSS values will work fine on the web — but they may not work on other platforms like game consoles or mobile devices.
 
-For full cross-platform support, it’s best to stick to the **Sparkle prop names, value keywords, and data-type syntax** listed in this guide (like `width-max=100%`, `child-justify=between`, etc.).
+For full cross-platform support, it’s best to stick to the **Sparkle prop names, value keywords, and data-type syntax** listed in this guide (like `width_max=100%`, `child_justify=between`, etc.).

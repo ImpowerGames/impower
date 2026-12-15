@@ -17,12 +17,15 @@
 > is not covered here; this doc has been swept so every old "screen" that meant the
 > element-tree block now reads "layout". (Genuine non-keyword uses kept: the
 > `sparkle-screen-renderer` package, the `screen` structural-overlay builtin style, CSS
-> `@screen-size`/`@container`.)
+> `@screen_size`/`@container`.)
 
 > **Brace bodies ([#1222](https://github.com/ImpowerGames/impower/issues/1222)).** Bodies
-> no longer nest by indentation. An element's children, a style's nested rules and an
-> animation's keyframes go in `{ … }` blocks whose entries are separated by a newline or
-> `;`, and a class is written with a dot (`button.primary`). Section 4.1's indentation
+> nest by braces. An element's children go in `{ … }` blocks whose entries are separated
+> by a newline or `;`, and a class is written with a dot (`button.primary`). A data or
+> config kind, a style or an animation among them, is declared with
+> `define KIND.NAME { … }`, with a style's nested rules and an animation's keyframes as
+> parenthesised keys (`(@hovered) { … }`, `(50%) { … }`), and `layout`, `component` and
+> `screen` are declared with `KIND NAME { … }`. Section 4.1's indentation
 > rule, decision D1 (the trailing `:`) and section 4.2's class rule are marked
 > **SUPERSEDED** where they stand, and the examples are written in the brace form. The
 > author-facing guide is `packages/sparkdown/docs/guide/`.
@@ -106,9 +109,9 @@ path and migrates to runtime Luau objects only after reactivity is verified.
 layout    NAME [in SCREEN] [as PARENT] { … }
 screen    NAME { … }
 component NAME [as PARENT] { … }
-style     NAME [as PARENT] { … }
-animation NAME { … }
-theme     NAME { … }
+define    style.NAME [as PARENT] { … }
+define    animation.NAME { … }
+define    theme.NAME { … }
 ```
 
 - `NAME` is a Luau identifier (snake_case recommended for authors).
@@ -136,7 +139,7 @@ The atom of a `layout`/`component` body is an **element**:
   ~~Classes are bare words after the tag (not dot-prefixed): `button primary`, `text title`.~~
   **SUPERSEDED ([#1222](https://github.com/ImpowerGames/impower/issues/1222)):** each class
   is written with a dot after the tag: `button.primary`, `row.hud`.
-  Tag-as-class: the tag name is itself a class, so `style button { … }` styles every button.
+  Tag-as-class: the tag name is itself a class, so `define style.button { … }` styles every button.
 - **`"content"`** — quoted text content (for text-like elements) or `src`/value for
   `image`/`mask`. May contain `{interp}` (§4.4). Exactly one content string per element.
 - **`#prop=value`** — an inline style/attribute (the inline equivalent of a `style` rule).
@@ -199,12 +202,10 @@ Literal text inside a target that beats write to (`dialogue { text "Says:" }`) i
 placeholder: it shows until the first write reaches the target and is replaced by it, so a
 fixed prefix belongs in a sibling element outside the written target.
 
-> **[DIVERGES — D2] Content delimiter.** The wired struct grammar writes element content as
-> `image = "black"` (a `key = value` property). The (dead) element grammar and the docs use
-> adjacency: `image "black"`. **Recommend adjacency** (`tag "content"`) — it reads better,
-> matches the docs non-technical users will see, and cleanly separates *content* (quoted,
-> positional) from *props* (`#k=v`) and *events* (`@e=h`). This re-migrates the existing
-> `ui.sd` (the migration pipeline already exists). `=` stays for `style` properties and
+> **[D2] Content delimiter.** Element content is written by adjacency: `image "black"`
+> (`tag "content"`). It reads better, matches the docs non-technical users will see, and
+> cleanly separates *content* (quoted, positional) from *props* (`#k=v`) and *events*
+> (`@e=h`). `=` is for the fields of a `define`, a style's properties among them, and for
 > `#prop=value` inline props.
 
 ### 4.4 Interpolation
@@ -214,7 +215,7 @@ fixed prefix belongs in a sibling element outside the written target.
 ```
 text "Level {player.level} — {player.hp}/{player.max_hp} HP"
 image #src={player.portrait}
-row #background-color={team_color}
+row #background_color={team_color}
 ```
 
 - The braces' contents are compiled as a Luau expression and re-evaluated when any state it
@@ -340,22 +341,20 @@ layout sheet {
 `style` blocks keep the CSS-like body that exists today (this part is already good):
 
 ```
-style dialogue {
-  height = 100%
-  @screen-size(sm) { width = 100% }
-  > text {
-    color = black
-    font-size = 3cqh
+define style.dialogue {
+  height = "100%"
+  (@screen_size(sm)) { width = "100%" }
+  (> text) {
+    color = "black"
+    font_size = "3cqh"
   }
-  > text.headline { font-size = 4cqh }
+  (> text.headline) { font_size = "4cqh" }
 }
 ```
 
-- `key = value` properties; `> selector { … }` nested rules, with a selector's classes
-  written with a dot (`> text.headline`, `&.secondary`); `@pseudo { … }` /
-  `@breakpoint { … }` directives. (Before
-  [#1222](https://github.com/ImpowerGames/impower/issues/1222) these were `selector:` headers
-  over indented lines.)
+- `key = value` properties; `(> selector) { … }` nested rules, with a selector's classes
+  written with a dot (`(> text.headline)`, `(&.secondary)`); `(@pseudo) { … }` /
+  `(@breakpoint) { … }` directives.
 - Selectors, pseudo-aliases (`@hovered`→`:hover`), breakpoints, and `prop→CSS` come from
   `spark-dom`/`sparkle-style-transformer` (§7).
 - Style values are evaluated **once** at compile/first-render (they rarely change per frame).
@@ -710,7 +709,7 @@ Genuinely Unity-shaped, touches the most code; doing it speculatively is prematu
   selectors. This is the one part that does *not* port at all. Replace with
   `DefineStyleRules { rules: { selector:{classes,state?,breakpoint?}, declarations: StyleMap }[] }`;
   web reassembles `getStyleContent` from it, Unity maps class+state to `AddToClassList` against
-  a pre-authored `.uss`. Isolated to `define…as style`; not a prerequisite for the reactive
+  a pre-authored `.uss`. Isolated to `define style.NAME { … }`; not a prerequisite for the reactive
   element/binding layer.
 - **Type keyframes** as `{offset, style: StyleMap}[]` (today `any[]`); move fonts to a typed
   `RegisterFont` message (Unity loads font assets, not `@font-face`).
@@ -760,7 +759,7 @@ layout settings {
     text.headline "Settings"
     slider "Master Volume" #min=0 #max=100 #value={volume} @input={ volume = event.value }
     checkbox "Mute Music" #checked={music_muted} @change={ music_muted = event.checked }
-    row #gap=16 #child-justify=space-between {
+    row #gap=16 #child_justify=space-between {
       button "Back" @click=go_back
       button "Apply" @click=save_settings
     }
