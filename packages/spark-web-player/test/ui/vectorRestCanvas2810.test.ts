@@ -2792,4 +2792,24 @@ describe("a ui/ message outside a beat waits for the pending beat's pictures ins
     expect(t.h.overlay.querySelector(".cutscene")).toBeNull();
     expect(undrawn(t, "backdrop")).toBe(false);
   });
+
+  test("a newer display that arrives while a preview cutscene request waits behind the drawing beat answers the request and never shows the stale cutscene", async () => {
+    const t = await setup({ holdRasters: true, placeholders: true });
+    t.beat([show("backdrop", "dusk", ["/src/dusk.svg"])], 68);
+    await until(() => t.rasters.length === 1, "the beat's raster");
+    let answered = false;
+    void t.h.ui
+      .onReceiveRequest({ jsonrpc: "2.0", id: "cutscene-2", method: "ui/play-cutscene", params: { src: "/src/intro.webm", preview: true }, epoch: 5 } as never)
+      .then(() => {
+        answered = true;
+      });
+    await flushMicrotasks(20);
+    expect(answered).toBe(false);
+    t.h.ui.onReceiveNotification({ jsonrpc: "2.0", method: "game/executed", params: {}, epoch: 6 } as never);
+    draw(t.rasters[0]!);
+    await until(() => t.events.includes("applied") && answered, "the beat and the stale cutscene's answer");
+    await flushMicrotasks(20);
+    expect(t.h.overlay.querySelector(".cutscene")).toBeNull();
+    expect(undrawn(t, "backdrop")).toBe(false);
+  });
 });

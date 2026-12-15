@@ -278,27 +278,87 @@ describe("a picture's shadows reuse the picture's rest-pose drawing (#2811)", ()
     expect(t.outlines[0]!.release).not.toHaveBeenCalled();
   });
 
-  test("a ui/ message outside a beat that arrives while a pose change's outline is being made leaves the old outline on the shadows and waits for the new one (I-3518)", async () => {
-    const t = await setup({ holdOutlines: true });
-    t.beat([show("nova", ["/src/nova.svg"])], 34);
-    await until(() => t.outlines.length === 1, "the first outline");
-    t.outlines[0]!.land();
-    await until(() => t.events.includes("applied"), "the first beat");
-    t.beat([show("nova smiling", ["/src/nova-smile.svg"])], 36);
-    await until(() => t.outlines.length === 2, "the second outline");
-    const stage = t.h.overlay.querySelector(".stage") as HTMLElement & { __sdId?: string };
-    t.h.ui.onReceiveNotification({
-      jsonrpc: "2.0",
-      method: "ui/batch",
-      params: { messages: [{ jsonrpc: "2.0", id: "batch-1", method: "ui/create", params: { parent: stage.__sdId, element: "made-later", type: "div", name: "made-later", breakpoints: {} } }] },
-    } as never);
-    await flushMicrotasks(20);
-    expect(t.events.filter((event) => event === "applied")).toHaveLength(1);
-    expect(t.masks()).toEqual(Array(SHADOWS).fill('url("blob:outline-1")'));
-    expect(t.h.overlay.querySelector(".made-later")).toBeNull();
-    t.outlines[1]!.land();
-    await until(() => t.events.filter((event) => event === "applied").length === 2 && !!t.h.overlay.querySelector(".made-later"), "the second beat and the batch after it");
-    expect(t.masks()).toEqual(Array(SHADOWS).fill('url("blob:outline-2")'));
+  describe("a ui/ message outside a beat during a pose change waits, and the new pose and its shadows' outline land in the same frame (I-3518)", () => {
+    const watchCommits = (t: Awaited<ReturnType<typeof setup>>) => {
+      const shown = () =>
+        (Array.from(t.h.overlay.querySelectorAll(".portrait > .image > .instance")) as HTMLElement[])
+          .filter((span) => span.isConnected && !span.closest("[data-sd-staged]"))
+          .flatMap((span) => Array.from(span.querySelector(":scope > span.morph")?.shadowRoot?.querySelectorAll("canvas") ?? []))
+          .flatMap((canvas) => t.paints.filter((paint) => paint.canvas === canvas).flatMap((paint) => paint.draws))
+          .map((draw) => draw.split(" ")[1] ?? draw)
+          .filter((src, index, all) => all.indexOf(src) === index);
+      const snapshot = () => ({ picture: shown(), masks: t.masks() });
+      const commits: { before: ReturnType<typeof snapshot>; after: ReturnType<typeof snapshot> }[] = [];
+      const ui = t.h.ui as unknown as { applyBeat: (...args: unknown[]) => void };
+      const apply = ui.applyBeat.bind(t.h.ui);
+      ui.applyBeat = (...args: unknown[]) => {
+        const before = snapshot();
+        apply(...args);
+        commits.push({ before, after: snapshot() });
+      };
+      return { commits, snapshot };
+    };
+
+    const batch = (t: Awaited<ReturnType<typeof setup>>) => {
+      const stage = t.h.overlay.querySelector(".stage") as HTMLElement & { __sdId?: string };
+      t.h.ui.onReceiveNotification({
+        jsonrpc: "2.0",
+        method: "ui/batch",
+        params: { messages: [{ jsonrpc: "2.0", id: "batch-1", method: "ui/create", params: { parent: stage.__sdId, element: "made-later", type: "div", name: "made-later", breakpoints: {} } }] },
+      } as never);
+    };
+
+    const OLD = { picture: ["/src/nova.svg"], masks: Array(SHADOWS).fill('url("blob:outline-1")') };
+    const NEW = { picture: ["/src/nova-smile.svg"], masks: Array(SHADOWS).fill('url("blob:outline-2")') };
+
+    test("when the outline is the last thing to finish", async () => {
+      const t = await setup({ holdOutlines: true });
+      const { commits, snapshot } = watchCommits(t);
+      t.beat([show("nova", ["/src/nova.svg"])], 34);
+      await until(() => t.outlines.length === 1, "the first outline");
+      t.outlines[0]!.land();
+      await until(() => commits.length === 1, "the first beat");
+      expect(snapshot()).toEqual(OLD);
+      t.beat([show("nova smiling", ["/src/nova-smile.svg"])], 36);
+      await until(() => t.outlines.length === 2, "the second outline, made from the new pose's drawing");
+      batch(t);
+      await flushMicrotasks(20);
+      expect(commits).toHaveLength(1);
+      expect(snapshot()).toEqual(OLD);
+      expect(t.h.overlay.querySelector(".made-later")).toBeNull();
+      t.outlines[1]!.land();
+      await until(() => commits.length === 2 && !!t.h.overlay.querySelector(".made-later"), "the second beat and the batch after it");
+      expect(commits[1]!.before).toEqual(OLD);
+      expect(commits[1]!.after.masks).toEqual(NEW.masks);
+      expect(commits[1]!.after.picture).toContain(NEW.picture[0]);
+      expect(t.reports).not.toHaveBeenCalled();
+    });
+
+    test("when the new pose's file is still loading", async () => {
+      let finish: (() => void) | undefined;
+      const t = await setup({
+        load: (src) =>
+          src.includes("smile") ? new Promise<PictureBitmap | undefined>((resolve) => (finish = () => resolve(vector(src)))) : Promise.resolve(vector(src)),
+      });
+      const { commits, snapshot } = watchCommits(t);
+      t.beat([show("nova", ["/src/nova.svg"])], 38);
+      await until(() => commits.length === 1, "the first beat");
+      expect(snapshot()).toEqual(OLD);
+      t.beat([show("nova smiling", ["/src/nova-smile.svg"])], 40);
+      await until(() => !!finish, "the new pose's file to be asked for");
+      batch(t);
+      await flushMicrotasks(20);
+      expect(commits).toHaveLength(1);
+      expect(t.outlines).toHaveLength(1);
+      expect(snapshot()).toEqual(OLD);
+      expect(t.h.overlay.querySelector(".made-later")).toBeNull();
+      finish!();
+      await until(() => commits.length === 2 && !!t.h.overlay.querySelector(".made-later"), "the second beat and the batch after it");
+      expect(commits[1]!.before).toEqual(OLD);
+      expect(commits[1]!.after.masks).toEqual(NEW.masks);
+      expect(commits[1]!.after.picture).toContain(NEW.picture[0]);
+      expect(t.reports).not.toHaveBeenCalled();
+    });
   });
 
   test("an outline still being made when the beat times out leaves the shadows empty until it lands", async () => {
