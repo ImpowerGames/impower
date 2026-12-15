@@ -149,7 +149,7 @@ export function textLayoutOpenAfter(
     .some((name) => ui.layoutHolds(name, targets));
 }
 
-export function opensTextLayout(
+export function changesTextLayout(
   game: Game,
   instructions: Instructions,
 ): boolean {
@@ -161,8 +161,9 @@ export function opensTextLayout(
   const after = ui.openedLayoutsAfter(layoutEvents(instructions));
   const holds = (names: string[], target: string) =>
     names.some((name) => ui.layoutHolds(name, [target]));
+  const closed = before.filter((name) => !after.includes(name));
   return beatTargets(instructions).some(
-    (target) => !holds(before, target) && holds(after, target),
+    (target) => (!holds(before, target) && holds(after, target)) || holds(closed, target),
   );
 }
 
