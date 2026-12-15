@@ -1,5 +1,17 @@
+import {
+  plainText,
+  type CarriedDirective,
+  type CompiledTag,
+  type DisplayRun,
+} from "@impower/sparkdown/src/display/displayRuns";
 import type { Chunk } from "../types/Chunk";
-import { FLAG_TAGS, VALUE_TAGS } from "../../ui/utils/parseRichText";
+
+export type Cell =
+  | { kind: "char"; char: string; raw: boolean; value: boolean }
+  | { kind: "tag"; tag: CompiledTag }
+  | { kind: "directive"; directive: CarriedDirective }
+  | { kind: "valueOpen" }
+  | { kind: "valueClose" };
 
 export const SCANNED_MARKS: readonly string[] = ["^", "*", "_", "~~", "::"];
 
@@ -10,8 +22,6 @@ export const PARENTHETICAL_REGEX =
   /^([ \t]*)((?:[=].*?[=]|[<].*?[>]|[ \t]*)*)([ \t]*)([(][^()]*?[)])([ \t]*)((?:[=].*?[=]|[<].*?[>]|[ \t]*)*)$/;
 
 export const WHITESPACE_REGEX = /[ \t\r\n]+/;
-
-export const ASSET_LINE_REGEX = /^[ \t]*(?:(?:\[\[.*?\]\]|\(\(.*?\)\))[ \t]*)+$/;
 
 export type StressPauseMark =
   | "bolded"
@@ -47,12 +57,43 @@ export const isDash = (part: string | undefined): boolean => {
   return true;
 };
 
-export const lookStyle = (name: string, argument = ""): Record<string, string> =>
-  name === "alpha"
-    ? { filter: `opacity(${VALUE_TAGS["alpha"]!(argument)["opacity"]})` }
-    : name === "sub" || name === "sup"
-      ? { "vertical-align": name === "sub" ? "sub" : "super" }
-      : (VALUE_TAGS[name]?.(argument) ?? FLAG_TAGS[name] ?? {});
+export const parentheticalText = (line: readonly DisplayRun[]): string | undefined => {
+  if (line.some((run) => run.kind === "directive")) return undefined;
+  return PARENTHETICAL_REGEX.exec(plainText(line))?.[4];
+};
+
+export const cellsOf = (line: readonly DisplayRun[]): Cell[] => {
+  const cells: Cell[] = [];
+  const chars = (text: string, raw: boolean, value: boolean) => {
+    for (const char of text.match(CHAR_REGEX) ?? []) {
+      cells.push({ kind: "char", char, raw, value });
+    }
+  };
+  for (const run of line) {
+    if (run.kind === "tag") {
+      cells.push({ kind: "tag", tag: run.tag });
+    } else if (run.kind === "directive") {
+      cells.push({ kind: "directive", directive: run.directive });
+    } else if (run.kind === "value") {
+      cells.push({ kind: "valueOpen" });
+      chars(run.text, false, true);
+      cells.push({ kind: "valueClose" });
+    } else {
+      chars(run.text, run.kind === "raw", false);
+    }
+  }
+  return cells;
+};
+
+export const valueText = (cells: readonly Cell[], from: number): string => {
+  let text = "";
+  for (let at = from; at < cells.length; at += 1) {
+    const cell = cells[at]!;
+    if (cell.kind !== "char" || !cell.value) break;
+    text += cell.char;
+  }
+  return text;
+};
 
 export const sameLook = (
   a: Record<string, string> | undefined,

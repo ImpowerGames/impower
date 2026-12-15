@@ -10,6 +10,7 @@ import { describe, expect, it } from "vitest";
 import { resolveImageSrcs } from "../../../src/main/utils/resolveImageSrcs";
 import {
   applyPreviewHint,
+  planPreviewCompileHint,
   planPreviewHint,
   predictDistanceOf,
   type PreviewHintCache,
@@ -93,6 +94,100 @@ const items = (program: SparkProgram, names: string[]): AssetItem[] =>
   }));
 
 const src = (name: string) => `/file:/proj/${name}.png?v=1`;
+
+describe("planPreviewCompileHint (#3499)", () => {
+  const BLINK = `morph blink {
+  blend = cut
+  keyframes {
+    0% {
+      eyes {
+        state = open
+      }
+    }
+    100% {
+      eyes {
+        state = closed
+      }
+    }
+  }
+}
+`;
+  const scene = (directive: string) =>
+    `${BLINK}
+scene A
+  ${directive}
+  Line one.
+  done
+end
+`;
+  const posed = (name: string, ext: string): File => ({
+    ...asset(name),
+    uri: `file://proj/${name}.${ext}`,
+    ext,
+    src: `/file:/proj/${name}.${ext}?v=1`,
+  });
+  const ava: File = {
+    ...posed("ava", "svg"),
+    attribute_vocabulary: buildAttributeVocabulary(
+      ["eyes.open default", "eyes.closed", "mood.calm default", "mood.sad"].map(
+        (name) => ({ key: name, name }),
+      ),
+    ),
+  };
+  const layers = (root: string, ext: string) =>
+    ["", " eyes.open default", " eyes.closed", " mood.calm default", " mood.sad"].map(
+      (layer) => posed(`${root}${layer}`, ext),
+    );
+  const planned = (before: string, after: string, files: File[]) => {
+    const canonical = compile(scene(before), 1, files);
+    const context = JSON.stringify(canonical.context!["filtered_image"]);
+    const hint = planPreviewCompileHint(canonical, [`  ${after}`]);
+    expect(JSON.stringify(canonical.context!["filtered_image"])).toBe(context);
+    const edited = compile(scene(after), 2, files);
+    const names = edited.sceneAssets!["A"]!.beats.flatMap((b) => b.image ?? []);
+    const game = new Game({ program: edited } as any);
+    return {
+      hint,
+      engine: game.module.assets.resolveImageItems(names),
+      known: names.every((name) => name in (canonical.context!["filtered_image"] ?? {})),
+    };
+  };
+
+  it("asks for the file the engine shows for a look the script does not name yet, at its morph's rest pose", () => {
+    const { hint, engine, known } = planned("[[show portrait ava]]", "[[show portrait ava:sad]]", [ava]);
+    expect(known).toBe(false);
+    expect(hint).toEqual(engine);
+    expect(hint).toHaveLength(1);
+    const look = new URL(srcs(hint)![0]!, "https://example.invalid").searchParams.get("attributes")!;
+    expect(JSON.parse(look)).toMatchObject({ mood: "sad", eyes: "closed" });
+  });
+
+  it("marks the files of a layered bitmap portrait as layers, at its morph's rest pose", () => {
+    const { hint, engine, known } = planned("[[show portrait bea]]", "[[show portrait bea:sad]]", layers("bea", "png"));
+    expect(known).toBe(false);
+    expect(hint).toEqual(engine);
+    expect(srcs(hint)).toEqual([
+      "/file:/proj/bea.png?v=1",
+      "/file:/proj/bea eyes.closed.png?v=1",
+      "/file:/proj/bea mood.sad.png?v=1",
+    ]);
+    expect(hint.every((item) => "layer" in item && item.layer === true)).toBe(true);
+  });
+
+  it("never marks the files of a layered SVG portrait as layers", () => {
+    const { hint, engine } = planned("[[show portrait cal]]", "[[show portrait cal:sad]]", layers("cal", "svg"));
+    expect(hint).toEqual(engine);
+    expect(hint.length).toBeGreaterThan(1);
+    expect(hint.some((item) => "layer" in item && item.layer)).toBe(false);
+  });
+
+  it("asks for nothing for a line without a picture, a name with no file, or a hidden picture", () => {
+    const canonical = compile(scene("[[show portrait ava]]"), 1, [ava]);
+    for (const line of ["  Line one.", "  [[show portrait nobody:sad]]", "  [[hide portrait ava]]", "  ((play music ava))"]) {
+      expect({ line, hint: planPreviewCompileHint(canonical, [line]) }).toEqual({ line, hint: [] });
+    }
+  });
+});
 
 describe("planPreviewHint", () => {
   const program = compile(STORY);

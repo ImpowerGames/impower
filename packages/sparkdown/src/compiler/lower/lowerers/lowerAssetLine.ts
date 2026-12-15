@@ -1,11 +1,12 @@
 import { type SyntaxNode } from "@lezer/common";
 import { getDescendents } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendents";
 import { ParsedObject } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Object";
-import { Text } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Text";
 import type { CompiledBlock } from "../../classes/annotators/CompilationAnnotator";
 import type { SparkdownSyntaxNodeRef } from "../../types/SparkdownSyntaxNodeRef";
 import type { LowerContext } from "../context";
 import { buildDisplayCall } from "../utils/displayCall";
+import { directiveRun } from "../utils/displaySpans";
+import { RunObject } from "../utils/runObjects";
 import { wrapInWeave } from "../utils/wrapInWeave";
 
 export function lowerImageLine(
@@ -33,7 +34,8 @@ function buildAssetContent(node: SyntaxNode, ctx: LowerContext): CompiledBlock {
   const content: ParsedObject[] = [];
   const commands = getDescendents(["ImageCommand", "AudioCommand"], node);
   for (const cmd of commands) {
-    content.push(new Text(extractCommandText(cmd, ctx)));
+    const run = directiveRun(cmd, ctx);
+    if (run?.kind === "directive") content.push(new RunObject(run));
   }
   if (content.length === 0) {
     return wrapInWeave(content);
@@ -41,8 +43,4 @@ function buildAssetContent(node: SyntaxNode, ctx: LowerContext): CompiledBlock {
   return wrapInWeave([
     buildDisplayCall(undefined, undefined, content, node, ctx),
   ]);
-}
-
-function extractCommandText(cmd: SyntaxNode, ctx: LowerContext): string {
-  return ctx.read(cmd.from, cmd.to).trim();
 }

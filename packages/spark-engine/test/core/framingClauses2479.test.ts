@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { type File } from "@impower/sparkdown/src/compiler/types/File";
 import { createHarness } from "../ui/harness/uiTestHarness";
+import { runsOf } from "../harness/markedRuns";
 
 const ASSETS: File[] = [
   { uri: "inmemory:///bg.png", type: "image", name: "bg", ext: "png", src: "/file:/proj/bg.png?v=1" },
@@ -17,7 +18,7 @@ const SOFA = `framing sofa {
 const imagesOf = async (line: string) => {
   const h = createHarness(`${SOFA}scene start\n  Hi.\nend\n`);
   await h.ready;
-  return h.game.module.interpreter.parse(`${line} Hello`, "main", {} as any).image ?? {};
+  return h.game.module.interpreter.parse(runsOf(`${line} Hello`), "main", {} as any).image ?? {};
 };
 
 const flat = (messages: any[]): any[] =>

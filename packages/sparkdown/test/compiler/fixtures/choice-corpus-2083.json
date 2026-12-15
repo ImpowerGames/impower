@@ -19476,7 +19476,7 @@
   {
    "id": "plain-styled-159",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + (lbl) if x `{x}``{x}` {x + 1}\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
-   "first": "`{x}``{x}`",
+   "first": "```{x}``{x}```",
    "choices": [],
    "runs": [],
    "rt": [
@@ -23432,11 +23432,11 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + Go <wait {#{{{{1}}}}}> now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "Go <wait {#{{{{1}}}}}> now"
+    "Go <wait> now"
    ],
    "runs": [
     {
-     "out": "Go <wait {#{{{{1}}}}}> now\nBody.\n",
+     "out": "Go <wait> now\nBody.\n",
      "errs": []
     }
    ],
@@ -23453,7 +23453,7 @@
    ],
    "runs": [
     {
-     "out": "Go <wait {#{{{{1}}}}}> now\nBody.\n",
+     "out": "Go <wait> now\nBody.\n",
      "errs": []
     }
    ],
@@ -23466,7 +23466,7 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + Go [<wait {#{{{{1}}}}}>] now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "Go <wait {#{{{{1}}}}}>"
+    "Go <wait>"
    ],
    "runs": [
     {
@@ -23483,11 +23483,11 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + Go *far <wait {#{{{{1}}}}}> away* now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "Go <b=1>far <wait {#{{{{1}}}}}> away</b> now"
+    "Go <b=1>far <wait> away</b> now"
    ],
    "runs": [
     {
-     "out": "Go <b=1>far <wait {#{{{{1}}}}}> away</b> now\nBody.\n",
+     "out": "Go <b=1>far <wait> away</b> now\nBody.\n",
      "errs": []
     }
    ],
@@ -23829,7 +23829,7 @@
    ],
    "runs": [
     {
-     "out": "Go <wait {[[a]]}> now\nBody.\n",
+     "out": "Go <wait> now\nBody.\n",
      "errs": []
     }
    ],
@@ -24215,7 +24215,7 @@
    ],
    "runs": [
     {
-     "out": "Go <wait {[=[a]=]}> now\nBody.\n",
+     "out": "Go <wait> now\nBody.\n",
      "errs": []
     }
    ],
@@ -24434,7 +24434,7 @@
    ],
    "runs": [
     {
-     "out": "Go ((a {1 --[[c]] + 1} b)) now\nBody.\n",
+     "out": "Go ((a {1 --[[c]] 1} b)) now\nBody.\n",
      "errs": []
     }
    ],
@@ -24606,7 +24606,7 @@
    ],
    "runs": [
     {
-     "out": "Go <wait {1 --[[c]] + 1}> now\nBody.\n",
+     "out": "Go <wait> now\nBody.\n",
      "errs": []
     }
    ],
@@ -25387,11 +25387,11 @@
    "class": "A",
    "first": "",
    "choices": [
-    "Go <wait {t[1]}> now"
+    "Go <wait> now"
    ],
    "runs": [
     {
-     "out": "Go <wait {t[1]}> now\nBody.\n",
+     "out": "Go <wait> now\nBody.\n",
      "errs": []
     }
    ],
@@ -25408,7 +25408,7 @@
    ],
    "runs": [
     {
-     "out": "Go <wait {t[1]}> now\nBody.\n",
+     "out": "Go <wait> now\nBody.\n",
      "errs": []
     }
    ],
@@ -25422,7 +25422,7 @@
    "class": "A",
    "first": "",
    "choices": [
-    "Go <wait {t[1]}>"
+    "Go <wait>"
    ],
    "runs": [
     {
@@ -25770,11 +25770,11 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + Go <wait {x}> now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "Go <wait {x}> now"
+    "Go <wait> now"
    ],
    "runs": [
     {
-     "out": "Go <wait {x}> now\nBody.\n",
+     "out": "Go <wait> now\nBody.\n",
      "errs": []
     }
    ],
@@ -25791,7 +25791,7 @@
    ],
    "runs": [
     {
-     "out": "Go <wait {x}> now\nBody.\n",
+     "out": "Go <wait> now\nBody.\n",
      "errs": []
     }
    ],
@@ -25804,7 +25804,7 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + Go [<wait {x}>] now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "Go <wait {x}>"
+    "Go <wait>"
    ],
    "runs": [
     {
@@ -25821,11 +25821,11 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + Go *far <wait {x}> away* now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "Go <b=1>far <wait {x}> away</b> now"
+    "Go <b=1>far <wait> away</b> now"
    ],
    "runs": [
     {
-     "out": "Go <b=1>far <wait {x}> away</b> now\nBody.\n",
+     "out": "Go <b=1>far <wait> away</b> now\nBody.\n",
      "errs": []
     }
    ],
@@ -26172,11 +26172,11 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + Go <wait {x -- c}> now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "Go <wait {x -- c}> now"
+    "Go <wait> now"
    ],
    "runs": [
     {
-     "out": "Go <wait {x -- c}> now\nBody.\n",
+     "out": "Go <wait> now\nBody.\n",
      "errs": []
     }
    ],
@@ -26193,7 +26193,7 @@
    ],
    "runs": [
     {
-     "out": "Go <wait {x -- c}> now\nBody.\n",
+     "out": "Go <wait> now\nBody.\n",
      "errs": []
     }
    ],
@@ -26206,7 +26206,7 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + Go [<wait {x -- c}>] now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "Go <wait {x -- c}>"
+    "Go <wait>"
    ],
    "runs": [
     {
@@ -26223,11 +26223,11 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + Go *far <wait {x -- c}> away* now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "Go <b=1>far <wait {x -- c}> away</b> now"
+    "Go <b=1>far <wait> away</b> now"
    ],
    "runs": [
     {
-     "out": "Go <b=1>far <wait {x -- c}> away</b> now\nBody.\n",
+     "out": "Go <b=1>far <wait> away</b> now\nBody.\n",
      "errs": []
     }
    ],
@@ -26492,11 +26492,11 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + Go ``far {#{{{{1}}}}} away`` now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "Go ``far {#{{{{1}}}}} away`` now"
+    "Go `far {#{{{{1}}}}} away` now"
    ],
    "runs": [
     {
-     "out": "Go ``far {#{{{{1}}}}} away`` now\nBody.\n",
+     "out": "Go `far {#{{{{1}}}}} away` now\nBody.\n",
      "errs": []
     }
    ],
@@ -26513,7 +26513,7 @@
    ],
    "runs": [
     {
-     "out": "Go ``far {#{{{{1}}}}} away`` now\nBody.\n",
+     "out": "Go `far {#{{{{1}}}}} away` now\nBody.\n",
      "errs": []
     }
    ],
@@ -26526,7 +26526,7 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + Go [``far {#{{{{1}}}}} away``] now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "Go ``far {#{{{{1}}}}} away``"
+    "Go `far {#{{{{1}}}}} away`"
    ],
    "runs": [
     {
@@ -26543,11 +26543,11 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + Go *a ``far {#{{{{1}}}}} away`` b* now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "Go <b=1>a ``far {#{{{{1}}}}} away`` b</b> now"
+    "Go <b=1>a `far {#{{{{1}}}}} away` b</b> now"
    ],
    "runs": [
     {
-     "out": "Go <b=1>a ``far {#{{{{1}}}}} away`` b</b> now\nBody.\n",
+     "out": "Go <b=1>a `far {#{{{{1}}}}} away` b</b> now\nBody.\n",
      "errs": []
     }
    ],
@@ -26696,11 +26696,11 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + Go ``far {[[a]]} away`` now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "Go ``far {[[a]]} away`` now"
+    "Go `far {[[a]]} away` now"
    ],
    "runs": [
     {
-     "out": "Go ``far {[[a]]} away`` now\nBody.\n",
+     "out": "Go `far {[[a]]} away` now\nBody.\n",
      "errs": []
     }
    ],
@@ -26717,7 +26717,7 @@
    ],
    "runs": [
     {
-     "out": "Go ``far {[[a]]} away`` now\nBody.\n",
+     "out": "Go `far {[[a]]} away` now\nBody.\n",
      "errs": []
     }
    ],
@@ -26730,7 +26730,7 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + Go [``far {[[a]]} away``] now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "Go ``far {[[a]]} away``"
+    "Go `far {[[a]]} away`"
    ],
    "runs": [
     {
@@ -26747,11 +26747,11 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + Go *a ``far {[[a]]} away`` b* now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "Go <b=1>a ``far {[[a]]} away`` b</b> now"
+    "Go <b=1>a `far {[[a]]} away` b</b> now"
    ],
    "runs": [
     {
-     "out": "Go <b=1>a ``far {[[a]]} away`` b</b> now\nBody.\n",
+     "out": "Go <b=1>a `far {[[a]]} away` b</b> now\nBody.\n",
      "errs": []
     }
    ],
@@ -26900,11 +26900,11 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + Go ``far {[=[a]=]} away`` now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "Go ``far {[=[a]=]} away`` now"
+    "Go `far {[=[a]=]} away` now"
    ],
    "runs": [
     {
-     "out": "Go ``far {[=[a]=]} away`` now\nBody.\n",
+     "out": "Go `far {[=[a]=]} away` now\nBody.\n",
      "errs": []
     }
    ],
@@ -26921,7 +26921,7 @@
    ],
    "runs": [
     {
-     "out": "Go ``far {[=[a]=]} away`` now\nBody.\n",
+     "out": "Go `far {[=[a]=]} away` now\nBody.\n",
      "errs": []
     }
    ],
@@ -26934,7 +26934,7 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + Go [``far {[=[a]=]} away``] now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "Go ``far {[=[a]=]} away``"
+    "Go `far {[=[a]=]} away`"
    ],
    "runs": [
     {
@@ -26951,11 +26951,11 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + Go *a ``far {[=[a]=]} away`` b* now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "Go <b=1>a ``far {[=[a]=]} away`` b</b> now"
+    "Go <b=1>a `far {[=[a]=]} away` b</b> now"
    ],
    "runs": [
     {
-     "out": "Go <b=1>a ``far {[=[a]=]} away`` b</b> now\nBody.\n",
+     "out": "Go <b=1>a `far {[=[a]=]} away` b</b> now\nBody.\n",
      "errs": []
     }
    ],
@@ -27104,11 +27104,11 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + Go ``far {1 --[[c]] + 1} away`` now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "Go ``far {1 --[[c]] + 1} away`` now"
+    "Go `far {1 --[[c]] + 1} away` now"
    ],
    "runs": [
     {
-     "out": "Go ``far {1 --[[c]] + 1} away`` now\nBody.\n",
+     "out": "Go `far {1 --[[c]] + 1} away` now\nBody.\n",
      "errs": []
     }
    ],
@@ -27125,7 +27125,7 @@
    ],
    "runs": [
     {
-     "out": "Go ``far {1 --[[c]] + 1} away`` now\nBody.\n",
+     "out": "Go `far {1 --[[c]] + 1} away` now\nBody.\n",
      "errs": []
     }
    ],
@@ -27138,7 +27138,7 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + Go [``far {1 --[[c]] + 1} away``] now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "Go ``far {1 --[[c]] + 1} away``"
+    "Go `far {1 --[[c]] + 1} away`"
    ],
    "runs": [
     {
@@ -27155,11 +27155,11 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + Go *a ``far {1 --[[c]] + 1} away`` b* now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "Go <b=1>a ``far {1 --[[c]] + 1} away`` b</b> now"
+    "Go <b=1>a `far {1 --[[c]] + 1} away` b</b> now"
    ],
    "runs": [
     {
-     "out": "Go <b=1>a ``far {1 --[[c]] + 1} away`` b</b> now\nBody.\n",
+     "out": "Go <b=1>a `far {1 --[[c]] + 1} away` b</b> now\nBody.\n",
      "errs": []
     }
    ],
@@ -27309,11 +27309,11 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + Go ``far {\"->\"} away`` now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "Go ``far {\"->\"} away`` now"
+    "Go `far {\"->\"} away` now"
    ],
    "runs": [
     {
-     "out": "Go ``far {\"->\"} away`` now\nBody.\n",
+     "out": "Go `far {\"->\"} away` now\nBody.\n",
      "errs": []
     }
    ],
@@ -27330,7 +27330,7 @@
    ],
    "runs": [
     {
-     "out": "Go ``far {\"->\"} away`` now\nBody.\n",
+     "out": "Go `far {\"->\"} away` now\nBody.\n",
      "errs": []
     }
    ],
@@ -27344,7 +27344,7 @@
    "class": "D",
    "first": "",
    "choices": [
-    "Go ``far {\"->\"} away``"
+    "Go `far {\"->\"} away`"
    ],
    "runs": [
     {
@@ -27361,11 +27361,11 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + Go *a ``far {\"->\"} away`` b* now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "Go <b=1>a ``far {\"->\"} away`` b</b> now"
+    "Go <b=1>a `far {\"->\"} away` b</b> now"
    ],
    "runs": [
     {
-     "out": "Go <b=1>a ``far {\"->\"} away`` b</b> now\nBody.\n",
+     "out": "Go <b=1>a `far {\"->\"} away` b</b> now\nBody.\n",
      "errs": []
     }
    ],
@@ -27515,11 +27515,11 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + Go ``far {t[1]} away`` now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "Go ``far {t[1]} away`` now"
+    "Go `far {t[1]} away` now"
    ],
    "runs": [
     {
-     "out": "Go ``far {t[1]} away`` now\nBody.\n",
+     "out": "Go `far {t[1]} away` now\nBody.\n",
      "errs": []
     }
    ],
@@ -27536,7 +27536,7 @@
    ],
    "runs": [
     {
-     "out": "Go ``far {t[1]} away`` now\nBody.\n",
+     "out": "Go `far {t[1]} away` now\nBody.\n",
      "errs": []
     }
    ],
@@ -27549,7 +27549,7 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + Go [``far {t[1]} away``] now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "Go ``far {t[1]} away``"
+    "Go `far {t[1]} away`"
    ],
    "runs": [
     {
@@ -27566,11 +27566,11 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + Go *a ``far {t[1]} away`` b* now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "Go <b=1>a ``far {t[1]} away`` b</b> now"
+    "Go <b=1>a `far {t[1]} away` b</b> now"
    ],
    "runs": [
     {
-     "out": "Go <b=1>a ``far {t[1]} away`` b</b> now\nBody.\n",
+     "out": "Go <b=1>a `far {t[1]} away` b</b> now\nBody.\n",
      "errs": []
     }
    ],
@@ -27719,11 +27719,11 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + Go ``far {x} away`` now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "Go ``far {x} away`` now"
+    "Go `far {x} away` now"
    ],
    "runs": [
     {
-     "out": "Go ``far {x} away`` now\nBody.\n",
+     "out": "Go `far {x} away` now\nBody.\n",
      "errs": []
     }
    ],
@@ -27740,7 +27740,7 @@
    ],
    "runs": [
     {
-     "out": "Go ``far {x} away`` now\nBody.\n",
+     "out": "Go `far {x} away` now\nBody.\n",
      "errs": []
     }
    ],
@@ -27753,7 +27753,7 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + Go [``far {x} away``] now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "Go ``far {x} away``"
+    "Go `far {x} away`"
    ],
    "runs": [
     {
@@ -27770,11 +27770,11 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + Go *a ``far {x} away`` b* now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "Go <b=1>a ``far {x} away`` b</b> now"
+    "Go <b=1>a `far {x} away` b</b> now"
    ],
    "runs": [
     {
-     "out": "Go <b=1>a ``far {x} away`` b</b> now\nBody.\n",
+     "out": "Go <b=1>a `far {x} away` b</b> now\nBody.\n",
      "errs": []
     }
    ],
@@ -27923,11 +27923,11 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + Go ``far {x -- c} away`` now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "Go ``far {x -- c} away`` now"
+    "Go `far {x -- c} away` now"
    ],
    "runs": [
     {
-     "out": "Go ``far {x -- c} away`` now\nBody.\n",
+     "out": "Go `far {x -- c} away` now\nBody.\n",
      "errs": []
     }
    ],
@@ -27944,7 +27944,7 @@
    ],
    "runs": [
     {
-     "out": "Go ``far {x -- c} away`` now\nBody.\n",
+     "out": "Go `far {x -- c} away` now\nBody.\n",
      "errs": []
     }
    ],
@@ -27957,7 +27957,7 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + Go [``far {x -- c} away``] now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "Go ``far {x -- c} away``"
+    "Go `far {x -- c} away`"
    ],
    "runs": [
     {
@@ -27974,11 +27974,11 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + Go *a ``far {x -- c} away`` b* now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "Go <b=1>a ``far {x -- c} away`` b</b> now"
+    "Go <b=1>a `far {x -- c} away` b</b> now"
    ],
    "runs": [
     {
-     "out": "Go <b=1>a ``far {x -- c} away`` b</b> now\nBody.\n",
+     "out": "Go <b=1>a `far {x -- c} away` b</b> now\nBody.\n",
      "errs": []
     }
    ],
@@ -28147,11 +28147,11 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + Go <wait \\/* c */ b> now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "Go <wait /* c */ b> now"
+    "Go <wait> now"
    ],
    "runs": [
     {
-     "out": "Go <wait /* c */ b> now\nBody.\n",
+     "out": "Go <wait> now\nBody.\n",
      "errs": []
     }
    ],
@@ -28164,11 +28164,11 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + Go ((a \\/* c */ b)) now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "Go ((a /* c */ b)) now"
+    "Go ((a \\/* c */ b)) now"
    ],
    "runs": [
     {
-     "out": "Go ((a /* c */ b)) now\nBody.\n",
+     "out": "Go ((a \\/* c */ b)) now\nBody.\n",
      "errs": []
     }
    ],
@@ -28467,11 +28467,11 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + Go <wait \\/* ] */ b> now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "Go <wait /* ] */ b> now"
+    "Go <wait> now"
    ],
    "runs": [
     {
-     "out": "Go <wait /* ] */ b> now\nBody.\n",
+     "out": "Go <wait> now\nBody.\n",
      "errs": []
     }
    ],
@@ -28484,11 +28484,11 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + Go ((a \\/* ] */ b)) now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "Go ((a /* ] */ b)) now"
+    "Go ((a \\/* ] */ b)) now"
    ],
    "runs": [
     {
-     "out": "Go ((a /* ] */ b)) now\nBody.\n",
+     "out": "Go ((a \\/* ] */ b)) now\nBody.\n",
      "errs": []
     }
    ],
@@ -28629,11 +28629,11 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + Go <wait \\/* c b> now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "Go <wait /* c b> now"
+    "Go <wait> now"
    ],
    "runs": [
     {
-     "out": "Go <wait /* c b> now\nBody.\n",
+     "out": "Go <wait> now\nBody.\n",
      "errs": []
     }
    ],
@@ -28646,11 +28646,11 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + Go ((a \\/* c b)) now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "Go ((a /* c b)) now"
+    "Go ((a \\/* c b)) now"
    ],
    "runs": [
     {
-     "out": "Go ((a /* c b)) now\nBody.\n",
+     "out": "Go ((a \\/* c b)) now\nBody.\n",
      "errs": []
     }
    ],
@@ -28789,11 +28789,11 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + Go <wait \\// c b> now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "Go <wait // c b> now"
+    "Go <wait> now"
    ],
    "runs": [
     {
-     "out": "Go <wait // c b> now\nBody.\n",
+     "out": "Go <wait> now\nBody.\n",
      "errs": []
     }
    ],
@@ -28806,11 +28806,11 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + Go ((a \\// c b)) now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "Go ((a // c b)) now"
+    "Go ((a \\// c b)) now"
    ],
    "runs": [
     {
-     "out": "Go ((a // c b)) now\nBody.\n",
+     "out": "Go ((a \\// c b)) now\nBody.\n",
      "errs": []
     }
    ],
@@ -28949,11 +28949,11 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + Go <wait \\/*\\/* c */ b> now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "Go <wait /*/* c */ b> now"
+    "Go <wait> now"
    ],
    "runs": [
     {
-     "out": "Go <wait /*/* c */ b> now\nBody.\n",
+     "out": "Go <wait> now\nBody.\n",
      "errs": []
     }
    ],
@@ -28966,11 +28966,11 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + Go ((a \\/*\\/* c */ b)) now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "Go ((a /*/* c */ b)) now"
+    "Go ((a \\/*\\/* c */ b)) now"
    ],
    "runs": [
     {
-     "out": "Go ((a /*/* c */ b)) now\nBody.\n",
+     "out": "Go ((a \\/*\\/* c */ b)) now\nBody.\n",
      "errs": []
     }
    ],
@@ -29114,11 +29114,11 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + Go <wait \\/* > */ b> now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "Go <wait /* > <b=1>/ b</b>> now"
+    "Go <wait> <b=1>/ b</b>> now"
    ],
    "runs": [
     {
-     "out": "Go <wait /* > <b=1>/ b</b>> now\nBody.\n",
+     "out": "Go <wait> <b=1>/ b</b>> now\nBody.\n",
      "errs": []
     }
    ],
@@ -29131,11 +29131,11 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + Go ((a \\/* > */ b)) now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "Go ((a /* > */ b)) now"
+    "Go ((a \\/* > */ b)) now"
    ],
    "runs": [
     {
-     "out": "Go ((a /* > */ b)) now\nBody.\n",
+     "out": "Go ((a \\/* > */ b)) now\nBody.\n",
      "errs": []
     }
    ],
@@ -29276,11 +29276,11 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + Go <wait \\/* )) */ b> now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "Go <wait /* )) */ b> now"
+    "Go <wait> now"
    ],
    "runs": [
     {
-     "out": "Go <wait /* )) */ b> now\nBody.\n",
+     "out": "Go <wait> now\nBody.\n",
      "errs": []
     }
    ],
@@ -29293,11 +29293,11 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + Go ((a \\/* )) */ b)) now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "Go ((a /* )) <b=1>/ b)) now</b>"
+    "Go ((a \\/*)) <b=1>/ b)) now</b>"
    ],
    "runs": [
     {
-     "out": "Go ((a /* )) <b=1>/ b)) now</b>\nBody.\n",
+     "out": "Go ((a \\/*)) <b=1>/ b)) now</b>\nBody.\n",
      "errs": []
     }
    ],

@@ -1,3 +1,4 @@
+import type { DisplayRun } from "../display/displayRuns";
 import type { CallStack } from "../runtime/CallStack";
 import type { ErrorType, RaisedError } from "../runtime/Error";
 import type { PushPopType } from "../runtime/PushPop";
@@ -44,8 +45,8 @@ export interface StoryEngine {
   stepCount: number;
   stepLimit: number | null;
 
-  readonly currentText: string | null;
-  readonly currentStyledText: string | null;
+  readonly currentText: string;
+  readonly currentRuns: readonly DisplayRun[];
   readonly currentTags: string[];
   readonly currentDisplayInstructions: ObjectValue[];
   readonly currentChoices: ProgramChoice[];

@@ -13,8 +13,15 @@ const tableEntries = (table: ObjectValue): unknown[] =>
     value instanceof ObjectValue ? tableEntries(value) : value?.valueObject,
   ]);
 
+const RUN_KINDS: ReadonlySet<unknown> = new Set(["text", "raw", "value", "tag", "directive"]);
+
+const isRunList = (value: Value): boolean =>
+  Array.isArray(value) &&
+  value.length > 0 &&
+  value.every((item) => item !== null && typeof item === "object" && !Array.isArray(item) && RUN_KINDS.has(item["kind"]));
+
 const plainEntry = (value: Value): unknown =>
-  value !== null && typeof value === "object" ? plainEntries(value) : value;
+  isRunList(value) ? value : value !== null && typeof value === "object" ? plainEntries(value) : value;
 
 const plainEntries = (table: Value): unknown[] => {
   if (Array.isArray(table)) {

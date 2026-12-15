@@ -3,12 +3,8 @@ import {
   type SceneAssetCapture,
   type SceneBeat,
 } from "../compiler/types/SceneAssets";
-import {
-  scanAssetDirectives,
-  showsText,
-  type ScannedTexts,
-} from "../compiler/utils/scanAssetDirectives";
-import { CALL_TUNNEL, Op, flagsOf, opOf } from "./ProgramInstructions";
+import { scanAssetDirectives, scanCarriedDirective, showsText, type ScannedTexts } from "../compiler/utils/scanAssetDirectives";
+import { CALL_TUNNEL, Op, RunKind, STRING_RUNS, auxOf, flagsOf, opOf } from "./ProgramInstructions";
 import type { ProgramRoot, SequenceRow } from "./ProgramRoot";
 import { SymbolKind } from "./ProgramSymbols";
 import {
@@ -22,7 +18,7 @@ import {
   type ProgramChunk,
 } from "./ProgramChunk";
 
-const mergeBeat = (into: SceneBeat, from: SceneBeat): void => {
+const mergeBeat = (into: SceneBeat, from: SceneBeat, repeats: boolean): void => {
   for (const key of ["image", "audio", "layouts", "loads"] as const) {
     const names = from[key];
     if (!names) {
@@ -30,7 +26,7 @@ const mergeBeat = (into: SceneBeat, from: SceneBeat): void => {
     }
     const merged = [...(into[key] ?? [])];
     for (const name of names) {
-      if (!merged.includes(name)) {
+      if (repeats || !merged.includes(name)) {
         merged.push(name);
       }
     }
@@ -47,29 +43,35 @@ interface DisplayValue {
   table?: [string | undefined, DisplayValue][];
 }
 
-const OUTPUT_PLACEHOLDER = "?";
+const textShows = (text: string | undefined, runs: boolean): boolean =>
+  text !== undefined && (runs ? /\S/.test(text) : showsText(text));
 
 class DisplayCallReader {
   private readonly stack: DisplayValue[] = [];
   private depth = 0;
   private built = "";
+  private builtShows = false;
   private unknown = false;
   private result: boolean | undefined;
 
-  read(op: number, arg: number, text: string | undefined): boolean {
+  read(op: number, aux: number, flags: number, arg: number, text: string | undefined): boolean {
     if (this.depth > 0) {
       if (op === Op.BeginString) {
         this.depth += 1;
       } else if (op === Op.EndString) {
         this.depth -= 1;
         if (this.depth === 0) {
-          this.stack.push({ text: this.built, shows: showsText(this.built) });
+          this.stack.push({ text: this.built, shows: this.builtShows });
           this.built = "";
+          this.builtShows = false;
         }
       } else if (op === Op.Str || op === Op.Text) {
         this.built += text ?? "";
+        this.builtShows ||= textShows(text, op === Op.Text || Boolean(flags & STRING_RUNS));
       } else if (op === Op.Out) {
-        this.built += OUTPUT_PLACEHOLDER;
+        this.builtShows = true;
+      } else if (op === Op.Run && aux === RunKind.Raw) {
+        this.builtShows ||= textShows(text, true);
       }
       return true;
     }
@@ -78,7 +80,7 @@ class DisplayCallReader {
         this.depth = 1;
         return true;
       case Op.Str:
-        this.stack.push({ text, shows: text !== undefined && showsText(text) });
+        this.stack.push({ text, shows: textShows(text, Boolean(flags & STRING_RUNS)) });
         return true;
       case Op.Int:
       case Op.Const:
@@ -200,10 +202,12 @@ export const captureProgramAssets = (
   const flows = new Map<string, CapturedFlow>();
   const strings = root.table.strings;
   const symbols = root.table.symbols;
+  const directives = root.table.directives;
   const known =
     previous &&
     previous.root.table.strings === strings &&
-    previous.root.table.symbols === symbols
+    previous.root.table.symbols === symbols &&
+    previous.root.table.directives === directives
       ? previous
       : undefined;
   const flowOfName = (name: string | undefined): string | undefined => {
@@ -213,6 +217,25 @@ export const captureProgramAssets = (
     return name.split(".")[0] || undefined;
   };
   const scopes: [number, number][] = [];
+  const placeBeat = (
+    capture: SceneAssetCapture,
+    address: number,
+    scanned: SceneBeat | undefined,
+    repeats: boolean,
+  ): SceneBeat | undefined => {
+    if (!scanned) return undefined;
+    if (scopes.length > 0) {
+      scanned.scope = scopes.map(([decision, arm]) => [decision, arm]);
+    }
+    const index = capture.beats.indexOf(scanned);
+    const before = capture.beats[index - 1];
+    if (before?.address === address) {
+      capture.beats.splice(index, 1);
+      mergeBeat(before, scanned, repeats);
+      return before;
+    }
+    return scanned;
+  };
   let bodies = new Map<number, SequenceRow | undefined>();
   const visitChunk = (chunk: ProgramChunk, capture: SceneAssetCapture) => {
     const id = chunkId(chunk);
@@ -232,6 +255,8 @@ export const captureProgramAssets = (
       }
     };
     let beat = -1;
+    let directed = false;
+    let firstSegment = true;
     let lineBeat: SceneBeat | undefined;
     let shown = false;
     let call: DisplayCallReader | undefined;
@@ -262,10 +287,12 @@ export const captureProgramAssets = (
       if (op === Op.LineStart) {
         finishLine();
         beat = offset;
+        directed = false;
+        firstSegment = true;
         call = new DisplayCallReader();
         continue;
       }
-      if (call && !call.read(op, arg, strings[arg])) {
+      if (call && !call.read(op, auxOf(word0), flagsOf(word0), arg, strings[arg])) {
         shown = call.shows();
         call = undefined;
       }
@@ -273,23 +300,27 @@ export const captureProgramAssets = (
         case Op.EnterBlock:
           visitBody(arg);
           break;
-        case Op.Str:
-        case Op.Text: {
-          const text = strings[arg];
+        case Op.EndString:
+          if (directed) firstSegment = false;
+          break;
+        case Op.Str: {
+          const text = flagsOf(word0) & STRING_RUNS ? undefined : strings[arg];
           if (text && (text.includes("[[") || text.includes("(("))) {
             const address = addressOf(id, beat >= 0 ? beat : offset);
-            const before = capture.beats.at(-1);
-            const scanned = scanAssetDirectives(text, address, capture, texts, scannedTexts);
-            if (scanned && scopes.length > 0) {
-              scanned.scope = scopes.map(([decision, arm]) => [decision, arm]);
-            }
-            if (scanned && before?.address === address) {
-              capture.beats.pop();
-              mergeBeat(before, scanned);
-              lineBeat = before;
-            } else if (scanned) {
-              lineBeat = scanned;
-            }
+            lineBeat = placeBeat(capture, address, scanAssetDirectives(text, address, capture, texts, scannedTexts), false) ?? lineBeat;
+          }
+          break;
+        }
+        case Op.Run: {
+          const kind = auxOf(word0);
+          const directive = kind === RunKind.Directive ? directives[arg] : undefined;
+          if (directive) {
+            const address = addressOf(id, beat >= 0 ? beat : offset);
+            const scanned = scanCarriedDirective(directive, address, capture, texts, scannedTexts);
+            lineBeat = placeBeat(capture, address, scanned, firstSegment) ?? lineBeat;
+            directed = true;
+          } else if (kind === RunKind.ValueOpen && directed) {
+            firstSegment = false;
           }
           break;
         }

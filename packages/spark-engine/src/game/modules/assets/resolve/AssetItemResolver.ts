@@ -76,7 +76,7 @@ export function parseAssetsConfig(
   };
 }
 
-function appendResolvedImageSrcs(
+export function appendResolvedImageSrcs(
   srcs: readonly (string | null | undefined)[],
   layer: boolean,
   seen: Set<string>,
