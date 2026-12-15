@@ -164,9 +164,16 @@ describe("AudioAssetCatalog pure lookups", () => {
     expect(layered[0]?.key).toBe("audio.rain");
     expect(layered[0]?.syncedTo).toBe("layered_audio.storm");
     expect(layered[0]?.cues).toEqual([2, 6]);
+    expect(layered[0]?.tones).toBeUndefined();
     expect(layered[1]?.key).toBe("audio.theme");
     expect(layered[1]?.syncedTo).toBe("audio.theme");
     expect(layered[1]?.cues).toEqual([0, 4, 8]);
+    expect(layered[1]?.tones).toBeUndefined();
+
+    const bareSynthItems = catalog.resolveLoadParams("sound", ["beep"]);
+    expect(bareSynthItems).toHaveLength(1);
+    expect(bareSynthItems[0]?.synth?.$name).toBe("beep");
+    expect(bareSynthItems[0]?.tones).toEqual([{}]);
 
     const synthItems = catalog.resolveLoadParams("sound", ["synth.beep~C4~E4"]);
     expect(synthItems).toHaveLength(1);

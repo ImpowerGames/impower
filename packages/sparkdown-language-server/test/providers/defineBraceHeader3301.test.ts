@@ -180,10 +180,10 @@ describe("completion in a brace define header", () => {
     expect(items.map((item) => item.label)).toEqual(expect.arrayContaining(["character", "companion"]));
   });
 
-  test("leaves out the kinds declared with their own keyword", () => {
+  test("leaves out the kinds declared with their own keyword and offers the config kinds", () => {
     const { labels } = complete("define @0\n", { program });
-    expect(labels).not.toContain("animation");
-    expect(labels).not.toContain("style");
+    expect(labels).toContain("animation");
+    expect(labels).toContain("style");
     expect(labels).not.toContain("layout");
   });
 

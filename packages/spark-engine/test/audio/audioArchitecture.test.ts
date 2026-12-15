@@ -130,6 +130,9 @@ describe("AudioModule architecture and structural drift", () => {
       audio: {
         theme: { $type: "audio", $name: "theme", src: "theme.ogg", loop: true },
       },
+      synth: {
+        chime: { $type: "synth", $name: "chime", shape: "sine" },
+      },
       channel: {
         music: { $type: "channel", $name: "music", loop: true, play_behavior: "replace" },
       },
@@ -191,7 +194,7 @@ describe("AudioModule architecture and structural drift", () => {
 
     const hooked = new HookedAudioModule(game);
     await hooked.load(initialState);
-    hooked.resolveLoadParams("music", ["theme"]);
+    hooked.resolveLoadParams("music", ["theme", "chime"]);
     hooked.recordBeat({ music: [{ control: "fade", to: 0.5 }] });
     await hooked.onRestore();
     expect(hookCalls).toContain("getData");

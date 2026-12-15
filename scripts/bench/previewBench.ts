@@ -442,8 +442,8 @@ async function main() {
   const loadClock = new StepClock();
   const connectClock = new StepClock();
   const previewClock = new StepClock();
-  const prepare = (game: Game, checkpoint: StoredCheckpoint | undefined) => {
-    game.reportsExecutedLines = config.mode !== "preview";
+  const prepare = (game: Game, checkpoint: StoredCheckpoint | undefined, speculative: boolean) => {
+    game.reportsExecutedLines = !speculative;
     game.markPreviewing(searched?.to);
     game.module.ui.forgetDisplayedImages();
     loadClock.reset();
@@ -467,6 +467,20 @@ async function main() {
     return { previewed };
   };
   let standing: StandingDisplay | undefined;
+  const refusalFor = (game: Game, speculative: boolean, checkpoint: StoredCheckpoint | undefined) => {
+    const offered = workerBeatOnly(standing, { game, fresh: false, speculative, checkpoint });
+    return offered === true ? game.beatOnlyRefusal(searched?.to) : offered;
+  };
+  const showUntimed = async (game: Game, speculative: boolean, line: number) => {
+    const checkpoint = searched?.checkpoint;
+    lastCheckpoint = () => (checkpoint && game.checkpointJson(checkpoint)) || "";
+    const refused = refusalFor(game, speculative, checkpoint);
+    prepare(game, checkpoint, speculative);
+    await display(game, refused === null, line);
+    standing = { game, speculative };
+    takeMeasures();
+  };
+  const acceptsPreview = config.mode === "edit" && !structural;
   const residueOf = (game: any) => ({
     state: game.state,
     simulation: game._simulation,
@@ -506,12 +520,11 @@ async function main() {
       const park = config.from! - 1;
       const game = workerGame!;
       routeGameTo(game, { file: mainUri, line: park }, "last", routeSearches, selectSearch, PROFILER_ID);
-      const offered = workerBeatOnly(standing, { game, fresh: false, speculative: false, checkpoint: searched?.checkpoint });
-      const refused = offered === true ? game.beatOnlyRefusal(searched?.to) : offered;
-      prepare(game, searched?.checkpoint);
-      await display(game, refused === null, park);
-      standing = { game, speculative: false };
-      takeMeasures();
+      await showUntimed(game, false, park);
+    }
+    if (acceptsPreview) {
+      compiler.previewCompile({ textDocument: { uri: mainUri, version }, contentChanges, root: { uri: mainUri }, startFrom } as any);
+      await showUntimed(workerGame!, true, previewLine);
     }
     gameClock.reset();
     routeClock.reset();
@@ -550,10 +563,9 @@ async function main() {
     let written: string | undefined;
     lastCheckpoint = () => (written ??= (checkpoint && workerGame?.checkpointJson(checkpoint)) || "");
     const speculative = config.mode === "preview";
-    const offered = workerBeatOnly(standing, { game, fresh: false, speculative, checkpoint });
-    const refused = offered === true ? game.beatOnlyRefusal(searched?.to) : offered;
+    const refused = refusalFor(game, speculative, checkpoint);
     standing = undefined;
-    prepare(game, searched?.checkpoint);
+    prepare(game, checkpoint, speculative);
     const shown = await display(game, refused === null, previewLine);
     standing = { game, speculative };
     const { sums: phases, cpu: cpuPhases, intervals } = takeMeasures();
@@ -622,6 +634,7 @@ async function main() {
     ...(selecting ? { from: config.from, fromText: mainFile.text.split(/\r?\n/)[config.from! - 1] ?? "" } : {}),
     token,
     options,
+    ...(acceptsPreview ? { acceptsPreview } : {}),
     ...(structural ? { structural: { inserted: structural.inserted, linesBefore: (originalText ?? "").split("\n").length }, restoredMatches } : {}),
     warmup: config.warmup,
     samples: samples.length,
@@ -679,7 +692,7 @@ function printReport(report: any) {
       ? `mode ${report.mode}, structural: line ${report.line} ${JSON.stringify(report.lineText)}, inserting ${JSON.stringify(s.inserted)} after it and removing it, alternately`
       : report.mode === "select"
         ? `mode select: line ${report.line} ${JSON.stringify(report.lineText)}, selected after the caret stood on line ${report.from} ${JSON.stringify(report.fromText)}`
-        : `mode ${report.mode}: line ${report.line} ${JSON.stringify(report.lineText)}, replacing ${report.token}`,
+        : `mode ${report.mode}: line ${report.line} ${JSON.stringify(report.lineText)}, replacing ${report.token}${report.acceptsPreview ? ", each replacement displayed as a speculative preview first, untimed, and then accepted" : ""}`,
     `${report.samples} samples after ${report.warmup} warm-up; route ${report.routeSteps} steps; heap ${report.heapUsedMB} MB; process priority ${report.priority}`,
     `first compile and route search, from the top: ${report.firstCompile.ms.toFixed(1)} ms (game/planRoute ${report.firstCompile.planRouteMs.toFixed(1)} ms)`,
     `heap after full collections: ${report.heapAfterFirstSampleMB} MB after the first sample, ${report.heapEvery50SamplesMB.map((mb: number) => `${mb} MB`).join(", ") || "-"} after every 50th, ${report.heapAfterLastSampleMB} MB after the last`,

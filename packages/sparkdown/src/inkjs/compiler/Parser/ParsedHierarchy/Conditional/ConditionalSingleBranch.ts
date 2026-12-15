@@ -113,7 +113,7 @@ export class ConditionalSingleBranch extends ParsedObject {
         // of the value, which compared with nothing leaves the value below
         // it for the branch to pop.
         if (this.ownExpression) {
-          emitter.emitObject(this.ownExpression);
+          emitter.emitDecisionTest(this.ownExpression);
           if (this.matchingEquality) {
             emitter.emit(Op.Native, emitter.string("=="), 2);
           }

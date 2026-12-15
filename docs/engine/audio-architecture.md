@@ -38,7 +38,7 @@ The standalone DSP synthesis kernel `packages/spark-engine/src/game/modules/audi
 
 - Resolves bare names across `audio`, `layered_audio`, and `synth` tables using `getContextEntry` so prototype property names (`constructor`, `toString`, `__proto__`) never shadow authored assets.
 - Expands `layered_audio` asset lists and propagates layer-level `cues` and `syncedTo` identifiers onto child entries that do not define their own cues.
-- Decodes `~`-delimited tone suffixes on synth keys (`parseTones`) and attaches resolved `Synth` definitions via `isSynth`.
+- Decodes `~`-delimited tone suffixes on synth keys (`parseTones`, defaulting bare synth keys without `~` to `[{}]` per `I-3409`) and attaches resolved `Synth` definitions and tone lists exclusively to synth assets via `isSynth`.
 - Resolves channel mixer names (defaulting to the channel name when unconfigured, or `""` when empty) and mixer gain factors.
 
 ### `AudioChannelPlanner`

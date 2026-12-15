@@ -60,12 +60,10 @@ export class AudioAssetCatalog implements AudioCatalogPort {
 
   parseTones(key: string): Tone[] {
     const indexOfFirstSeparator = key.indexOf("~");
-    const suffix =
-      indexOfFirstSeparator >= 0 ? key.slice(indexOfFirstSeparator + 1) : "";
-    if (suffix) {
-      return parseTones(suffix, "~");
+    if (indexOfFirstSeparator < 0) {
+      return [{}];
     }
-    return [];
+    return parseTones(key.slice(indexOfFirstSeparator + 1), "~");
   }
 
   private populateResolvedAsset(
@@ -97,8 +95,8 @@ export class AudioAssetCatalog implements AudioCatalogPort {
     }
     if (isSynth(resolvedAsset, d.type ?? "")) {
       d.synth = resolvedAsset as unknown as Synth;
+      d.tones = this._hooks?.parseTones ? this._hooks.parseTones(d.key) : this.parseTones(d.key);
     }
-    d.tones = this._hooks?.parseTones ? this._hooks.parseTones(d.key) : this.parseTones(d.key);
   }
 
   private resolveData(channel: string, asset: unknown, suffix: string): LoadAudioPlayerParams | null {

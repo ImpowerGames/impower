@@ -1,0 +1,10 @@
+define style.card as panel {
+  text_color = "white"
+  corner = radius
+  background_image = image.logo
+  text_weight = 400
+  (> text) { text_size = "24px" }
+  (@hovered @before, @focused @before) { opacity = 1 }
+  (@screen_size(sm)) { corner = "4px" }
+  (& >> :where(#data_ui_handler)) { cursor = "pointer" }
+}

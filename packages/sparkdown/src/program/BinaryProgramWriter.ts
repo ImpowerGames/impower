@@ -49,6 +49,8 @@ import {
   ConstValue,
   DONE_HOLD,
   JUMP_DECISION,
+  JUMP_LUAU,
+  KEEP_DECISION,
   LEAVE_CONTINUE,
   LINE_START_CONTINUES,
   NUM_FLOAT,
@@ -207,6 +209,7 @@ export class BinaryProgramWriter implements ProgramEmitter {
   protected _choices: number[] = [];
   protected _choose: ChooseState | null = null;
   protected _inlineLoops: InlineLoop[] = [];
+  protected _decisionTests = 0;
 
   constructor(
     public readonly table: ProgramTable,
@@ -309,6 +312,7 @@ export class BinaryProgramWriter implements ProgramEmitter {
     this._choices = [];
     this._choose = null;
     this._inlineLoops = [];
+    this._decisionTests = 0;
     this.row(input.range);
   }
 
@@ -372,8 +376,14 @@ export class BinaryProgramWriter implements ProgramEmitter {
         `${op}:${flags & ~CALL_STYLED}:${aux}:${this.describeArg(op, arg)}`,
       );
     } else {
+      const layoutFlags =
+        op === Op.JumpIfKeep
+          ? flags & ~KEEP_DECISION
+          : op === Op.JumpIfFalse && flags & JUMP_LUAU
+            ? flags & ~JUMP_DECISION
+            : flags;
       this._layout.push(
-        `${op}:${flags}:${aux}:${this.describeArg(op, operandInLayout(op, arg))}`,
+        `${op}:${layoutFlags}:${aux}:${this.describeArg(op, operandInLayout(op, arg))}`,
       );
     }
     if (op === Op.BeginScope) {
@@ -426,6 +436,16 @@ export class BinaryProgramWriter implements ProgramEmitter {
       this._ranges.pop();
       this.row(this._ranges[this._ranges.length - 1] ?? null);
     }
+  }
+
+  get inDecisionTest(): boolean {
+    return this._decisionTests > 0;
+  }
+
+  emitDecisionTest(obj: EmittedObject): void {
+    this._decisionTests += 1;
+    this.emitObject(obj);
+    this._decisionTests -= 1;
   }
 
   jump(op: number, flags = 0, aux = 0): ProgramLabel {
@@ -911,7 +931,7 @@ export class BinaryProgramWriter implements ProgramEmitter {
         flags |= CHOICE_ONLY;
       }
       if (choice.condition) {
-        this.emitObject(choice.condition);
+        this.emitDecisionTest(choice.condition);
         flags |= CHOICE_CONDITION | CHOICE_DECISION;
       }
       if (choice.onceOnly) {
@@ -1260,7 +1280,7 @@ export class BinaryProgramWriter implements ProgramEmitter {
         !test.matchingEquality,
       "a loop's test",
     );
-    this.emitObject(test.ownExpression!);
+    this.emitDecisionTest(test.ownExpression!);
     const exit = this.jump(Op.JumpIfFalse, JUMP_DECISION);
     if (!test.isInline) {
       this.emit(Op.Newline);
