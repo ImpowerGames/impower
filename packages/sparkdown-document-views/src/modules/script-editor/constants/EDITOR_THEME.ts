@@ -25,7 +25,7 @@ const THEME: {
   ".lsp-semantic-token.lsp-type-function *": {
     color: "var(--syntax-function-name)",
   },
-  ".lsp-semantic-token.lsp-type-function.lsp-mod-defaultLibrary *": {
+  ".lsp-semantic-token.lsp-type-function.lsp-modifier-defaultLibrary *": {
     color: "var(--syntax-standard-function)",
   },
   ".lsp-semantic-token.lsp-type-class *": {
@@ -34,8 +34,14 @@ const THEME: {
   ".lsp-semantic-token.lsp-type-namespace *": {
     color: "var(--syntax-standard-type)",
   },
-  ".lsp-semantic-token.lsp-type-variable.lsp-mod-readonly *": {
+  ".lsp-semantic-token.lsp-type-variable.lsp-modifier-readonly *": {
     color: "var(--syntax-constant-variable-name)",
+  },
+  ".lsp-semantic-token.lsp-type-type *": {
+    color: "var(--syntax-type-name)",
+  },
+  ".lsp-semantic-token.lsp-type-property *": {
+    color: "var(--syntax-property-name)",
   },
   ".lsp-semantic-token.lsp-type-parameter *": {
     color: "var(--syntax-parameter-name)",

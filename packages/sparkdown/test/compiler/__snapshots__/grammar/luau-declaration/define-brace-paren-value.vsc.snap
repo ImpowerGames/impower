@@ -12,10 +12,9 @@ text.source.sparkdown [0..85]
  ├─ meta.function.luau [21..32]
  │   └─ meta.embedded.block.luau [21..32]
  │       ├─ punctuation.whitespace.optional.sd [21..23]: "  "
- │       ├─ string.unquoted.paren-key.luau [23..24]
- │       │   └─ punctuation.definition.template-expression.begin.sd [23..24]: "("
- │       ├─ string.unquoted.paren-key.luau [24..27]: "end"
- │       ├─ string.unquoted.paren-key.luau [27..28]
+ │       ├─ string.unquoted.paren-key.luau [23..28]
+ │       │   ├─ punctuation.definition.template-expression.begin.sd [23..24]: "("
+ │       │   ├─ entity.name.type.class.view.sd [24..27]: "end"
  │       │   └─ punctuation.definition.template-expression.end.sd [27..28]: ")"
  │       ├─ punctuation.whitespace.optional.sd [28..29]: " "
  │       ├─ keyword.operator.assignment.luau [29..30]: "="
@@ -25,10 +24,9 @@ text.source.sparkdown [0..85]
  ├─ meta.function.luau [33..51]
  │   └─ meta.embedded.block.luau [33..51]
  │       ├─ punctuation.whitespace.optional.sd [33..35]: "  "
- │       ├─ string.unquoted.paren-key.luau [35..36]
- │       │   └─ punctuation.definition.template-expression.begin.sd [35..36]: "("
- │       ├─ string.unquoted.paren-key.luau [36..40]: "else"
- │       ├─ string.unquoted.paren-key.luau [40..41]
+ │       ├─ string.unquoted.paren-key.luau [35..41]
+ │       │   ├─ punctuation.definition.template-expression.begin.sd [35..36]: "("
+ │       │   ├─ entity.name.type.class.view.sd [36..40]: "else"
  │       │   └─ punctuation.definition.template-expression.end.sd [40..41]: ")"
  │       ├─ punctuation.whitespace.optional.sd [41..42]: " "
  │       ├─ punctuation.definition.template-expression.begin.sd [42..43]: "{"

@@ -254,7 +254,7 @@ end
 
 ${talk("    trigger = speech", "child", "morph child as base {")}`;
     const found = errorsOf(text);
-    expect(found).toEqual(expect.arrayContaining([expect.objectContaining({ line: 0, message: expect.stringContaining("A morph is declared with its own keyword") })]));
+    expect(found).toEqual(expect.arrayContaining([expect.objectContaining({ line: 0, message: expect.stringContaining("A morph is declared as `define morph.NAME { … }`.") })]));
     expect(found.filter((d) => d.message.includes("speech morph")).map((d) => [d.line, d.text, d.message.split(" does")[0]])).toEqual([
       [lineOf(text, "morph child as base"), "base", "`delay`, inherited,"],
       [lineOf(text, "morph child as base"), "base", "`iterations`, inherited,"],

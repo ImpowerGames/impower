@@ -50,8 +50,8 @@ import { RUN_WRAPPER_SUFFIX, runWrapperName } from "../../utils/runWrapper";
 import { propClosureHoldsExpression } from "../../utils/propClosureHoldsExpression";
 import { luauNameAtStart, LUAU_NAME_SOURCE } from "../../utils/luauName";
 import { usingRefusalOf, type UsingRefusal } from "../../utils/clauseWordKind";
-import { isPictureWithOptions, readStylePictureProp } from "../../utils/stylePictureProp";
-import { isDefineMemberContent } from "../../utils/defineParts";
+import { isPictureWithOptions, readStylePictureProps, STYLE_PICTURE_HOSTS } from "../../utils/stylePictureProp";
+import { configDefineKindAround, isDefineMemberContent } from "../../utils/defineParts";
 import {
   DIRECTIVE_CLAUSE_WORDS,
   DIRECTIVE_FLAG_WORDS,
@@ -1280,10 +1280,24 @@ export class ValidationAnnotator extends SparkdownAnnotator<
     );
   }
 
+  private plainKeyTo = -1;
+
+  override begin(iterateFrom: number, iterateTo: number): void {
+    super.begin(iterateFrom, iterateTo);
+    this.plainKeyTo = -1;
+  }
+
   override enter(
     annotations: Range<SparkdownAnnotation<Diagnostic>>[],
     nodeRef: SparkdownSyntaxNodeRef,
   ): Range<SparkdownAnnotation<Diagnostic>>[] {
+    if (nodeRef.from < this.plainKeyTo) {
+      return annotations;
+    }
+    if (nodeRef.name === "LuauDefineParenKeyText" && !configDefineKindAround(nodeRef.node, (from, to) => this.read(from, to) ?? "")) {
+      this.plainKeyTo = nodeRef.to;
+      return annotations;
+    }
     if (nodeRef.name === "SparkdownBlockComment") {
       if (!childNamed(nodeRef.node, "SparkdownBlockComment_end")) {
         const begin = childNamed(nodeRef.node, "SparkdownBlockComment_begin");
@@ -1810,23 +1824,24 @@ export class ValidationAnnotator extends SparkdownAnnotator<
         return annotations;
       }
     }
-    if (nodeRef.name === "LuauStructBlockProperty" || nodeRef.name === "LuauSparklePropAttribute") {
-      const prop = readStylePictureProp(nodeRef.node, (from, to) => this.read(from, to));
-      if (prop?.property === "image" && prop.bound) {
-        annotations.push(
-          SparkdownAnnotation.mark<Diagnostic>({
-            message: "`image` takes a written picture, not a bound value.",
-            severity: "warning",
-          }).range(prop.bound.from, prop.bound.to),
-        );
-      }
-      if (prop?.property === "background-image" && prop.value && isPictureWithOptions(prop.value.text)) {
-        annotations.push(
-          SparkdownAnnotation.mark<Diagnostic>({
-            message: "A background image is drawn still and takes no options. Set `image` to choose a layered picture's options.",
-            severity: "warning",
-          }).range(prop.value.from, prop.value.to),
-        );
+    if (STYLE_PICTURE_HOSTS.has(nodeRef.name)) {
+      for (const prop of readStylePictureProps(nodeRef.node, (from, to) => this.read(from, to))) {
+        if (prop.property === "image" && prop.bound) {
+          annotations.push(
+            SparkdownAnnotation.mark<Diagnostic>({
+              message: "`image` takes a written picture, not a bound value.",
+              severity: "warning",
+            }).range(prop.bound.from, prop.bound.to),
+          );
+        }
+        if (prop.property === "background-image" && prop.value && isPictureWithOptions(prop.value.text)) {
+          annotations.push(
+            SparkdownAnnotation.mark<Diagnostic>({
+              message: "A background image is drawn still and takes no options. Set `image` to choose a layered picture's options.",
+              severity: "warning",
+            }).range(prop.value.from, prop.value.to),
+          );
+        }
       }
     }
     if (LUAU_SPARKLE_PROP_ATTRIBUTES.has(nodeRef.name)) {

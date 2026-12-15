@@ -18,6 +18,9 @@ import { rasterLayerOfPath } from "@impower/sparkdown/src/attributes/rasterSourc
 import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types/SparkdownNodeName";
 import { MORPH_CLAUSE_DOC, MORPH_FIELD_DOCS } from "@impower/sparkdown/src/compiler/morph/morphSchema";
 import { braceBlockPathAt } from "@impower/sparkdown/src/compiler/utils/braceBlocks";
+import { configDeclarationAt } from "@impower/sparkdown/src/compiler/utils/defineParts";
+import { configCursorAt, configDefineKeyAt } from "./configCursor";
+import { inPlainDefineKey } from "@impower/sparkdown/src/compiler/utils/selectorRefusal";
 import { own } from "@impower/sparkdown/src/morph/own";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
 import { type SyntaxNode, type Tree } from "@lezer/common";
@@ -121,7 +124,7 @@ const getShowingHover = (
   const offset = document.offsetAt(position);
   const stack = getStack<SparkdownNodeName>(tree, offset, 1);
   const state = stack.find((node) => node.name === "SelectorStateName");
-  if (!state || document.read(state.from, state.to) !== "showing") {
+  if (!state || document.read(state.from, state.to) !== "showing" || inPlainDefineKey(state, (from, to) => document.read(from, to))) {
     return null;
   }
   return {
@@ -151,7 +154,8 @@ const getLineHover = (
 ): Hover | null => {
   const offset = document.offsetAt(position);
   const stack = getStack<SparkdownNodeName>(tree, offset, 1);
-  const state = stack.find((node) => node.name === "SelectorStateName");
+  const found = stack.find((node) => node.name === "SelectorStateName");
+  const state = found && !inPlainDefineKey(found, (from, to) => document.read(from, to)) ? found : undefined;
   const hover = state ? LINE_HOVERS.get(document.read(state.from, state.to)) : undefined;
   if (state && hover) {
     return {
@@ -224,10 +228,15 @@ const getStyleValueHover = (
   const stack = getStack<SparkdownNodeName>(tree, document.offsetAt(position), 1);
   const value = stack.find((node) => node.name === "StylingValue");
   const property = stack.find((node) => node.name === "LuauStructBlockProperty");
-  if (!value || !property) {
+  const defineCursor =
+    !value && stack.some((node) => node.name === "LuauDefine")
+      ? configCursorAt(tree, document.offsetAt(position), (from, to) => document.read(from, to))
+      : null;
+  const defineKey = defineCursor?.reading.kind === "style" ? defineCursor.value?.key : undefined;
+  if ((!value || !property) && !defineKey) {
     return null;
   }
-  const key = /^\s*([\w-]+)\s*=\s*$/.exec(document.read(property.from, value.from))?.[1];
+  const key = defineKey ?? /^\s*([\w-]+)\s*=\s*$/.exec(document.read(property!.from, value!.from))?.[1];
   const description = key ? getStyleValueDescription(key, word) : undefined;
   if (!description) {
     return null;
@@ -297,28 +306,37 @@ const getMorphFieldHover = (
   position: Position,
 ): Hover | null => {
   const offset = document.offsetAt(position);
-  let inMorph = false;
-  for (let node: SyntaxNode | null = tree.resolveInner(offset, -1); node; node = node.parent) {
-    if (node.name === "LuauMorph") {
-      inMorph = true;
-      break;
-    }
-  }
-  if (!inMorph) {
-    return null;
-  }
-  const line = document.getLineText(position.line);
-  const isNameChar = (ch: string | undefined) => !!ch && /[\w]/.test(ch);
-  let start = position.character;
-  let end = position.character;
-  while (isNameChar(line[start - 1])) start -= 1;
-  while (isNameChar(line[end])) end += 1;
-  const name = line.slice(start, end);
-  if (!name || !/^[ \t]*(=|\{)/.test(line.slice(end))) {
-    return null;
-  }
   const read = (from: number, to: number) => document.read(from, to);
-  const path = braceBlockPathAt(tree, offset, read)?.path ?? [];
+  const morph = configDeclarationAt(getStack<SparkdownNodeName>(tree, offset, -1), read);
+  if (morph?.kind !== "morph") {
+    return null;
+  }
+  let name: string;
+  let path: string[];
+  let range: { start: Position; end: Position };
+  if (morph.node.name === "LuauDefine") {
+    const cursor = configCursorAt(tree, offset, read);
+    const key = cursor ? configDefineKeyAt(cursor, offset, read) : null;
+    if (!cursor || !key) {
+      return null;
+    }
+    name = key.field.key;
+    path = cursor.path;
+    range = document.range(key.from, key.to);
+  } else {
+    const line = document.getLineText(position.line);
+    const isNameChar = (ch: string | undefined) => !!ch && /[\w]/.test(ch);
+    let start = position.character;
+    let end = position.character;
+    while (isNameChar(line[start - 1])) start -= 1;
+    while (isNameChar(line[end])) end += 1;
+    name = line.slice(start, end);
+    if (!name || !/^[ \t]*(=|\{)/.test(line.slice(end))) {
+      return null;
+    }
+    path = braceBlockPathAt(tree, offset, read)?.path ?? [];
+    range = { start: { line: position.line, character: start }, end: { line: position.line, character: end } };
+  }
   if (path[0] === "layers" && path.length === 1) {
     return null;
   }
@@ -330,10 +348,7 @@ const getMorphFieldHover = (
   }
   return {
     contents: { kind: MarkupKind.Markdown, value: doc },
-    range: {
-      start: { line: position.line, character: start },
-      end: { line: position.line, character: end },
-    },
+    range,
   };
 };
 
