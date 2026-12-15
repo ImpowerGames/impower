@@ -126,6 +126,46 @@ const HOST_FREE_SYNTAX = importFormSyntax(
   "packages/spark-debug-adapter runs in a browser page as well as the extension host: import neither vscode nor a Node built-in there; take host services through a constructor option.",
 );
 
+const AUDIO_ENFORCED_FILES = [
+  "packages/spark-engine/src/game/modules/audio/{classes,catalog,plan,transport}/**/*.ts",
+];
+
+const AUDIO_COLLABORATOR_FILES = [
+  "packages/spark-engine/src/game/modules/audio/{catalog,plan,transport}/**",
+];
+
+const AUDIO_PURE_FILES = [
+  "packages/spark-engine/src/game/modules/audio/{catalog,plan}/**",
+];
+
+const AUDIO_CATALOG_FILES = [
+  "packages/spark-engine/src/game/modules/audio/catalog/**",
+];
+
+const AUDIO_MODULE_FILES = [
+  "packages/spark-engine/src/game/modules/audio/classes/AudioModule.ts",
+];
+
+const AUDIO_UPWARD_SYNTAX = importFormSyntax(
+  "/(^|[\\\\/])(AudioModule|InterpreterModule|AssetModule|UIModule|WorldModule|CoreModule|DEFAULT_MODULES|Coordinator|Game)(\\.[cm]?[jt]s)?$/",
+  "Collaborators under packages/spark-engine/src/game/modules/audio/{catalog,plan,transport} stay isolated from coordinators: import neither AudioModule, sibling Modules, Coordinator nor Game there; take narrow structural ports instead.",
+);
+
+const AUDIO_PURE_SYNTAX = importFormSyntax(
+  "/^(node:)?timers([\\\\/].*)?$|(^|[\\\\/])(Connection|Module|Clock|SynthBuffer|AudioPlaybackTransport)(\\.[cm]?[jt]s)?$|(^|[\\\\/])transport([\\\\/]|$)|(^|[\\\\/])classes[\\\\/]messages([\\\\/]|$)|Message(\\.[cm]?[jt]s)?$/",
+  "Pure collaborators under packages/spark-engine/src/game/modules/audio/{catalog,plan} run without wire, timer, synthesis or transport side effects: import neither AudioPlaybackTransport, Connection, Module, Clock, timers, SynthBuffer nor message classes there.",
+);
+
+const AUDIO_CATALOG_SYNTAX = importFormSyntax(
+  "/(^|[\\\\/])AudioChannelPlanner(\\.[cm]?[jt]s)?$|(^|[\\\\/])plan([\\\\/]|$)/",
+  "AudioAssetCatalog is the leaf lookup layer under packages/spark-engine/src/game/modules/audio/catalog: import neither AudioChannelPlanner nor modules/audio/plan there.",
+);
+
+const AUDIO_REVERSE_SYNTAX = importFormSyntax(
+  "/(^|[\\\\/])(SynthBuffer|parseTones|synthesizeSound)(\\.[cm]?[jt]s)?$/",
+  "AudioModule.ts is a thin coordinator: delegate tone parsing to AudioAssetCatalog and SynthBuffer synthesis to AudioPlaybackTransport instead of importing SynthBuffer, parseTones or synthesizeSound directly.",
+);
+
 const FORM_CONTROL_MESSAGE =
   "Render form controls only inside packages/impower-ui; use its Switch, Select, TextField or ChoiceGroup instead of a bare <input>, <select> or <textarea>.";
 
@@ -266,6 +306,50 @@ export default [
     files: ["packages/spark-engine/src/game/modules/assets/classes/AssetModule.ts"],
     rules: {
       "no-restricted-syntax": ["error", ...RADIX_SYNTAX, ...ASSET_MODULE_REVERSE_SYNTAX],
+    },
+  },
+  {
+    files: AUDIO_ENFORCED_FILES,
+    rules: {
+      "max-lines": ["error", { max: 900, skipBlankLines: true, skipComments: true }],
+      "max-lines-per-function": ["error", { max: 100, skipBlankLines: true, skipComments: true }],
+      complexity: ["error", 25],
+      "max-params": ["error", 7],
+    },
+  },
+  {
+    files: AUDIO_COLLABORATOR_FILES,
+    rules: {
+      "no-restricted-syntax": ["error", ...RADIX_SYNTAX, ...AUDIO_UPWARD_SYNTAX],
+    },
+  },
+  {
+    files: AUDIO_PURE_FILES,
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...RADIX_SYNTAX,
+        ...AUDIO_UPWARD_SYNTAX,
+        ...AUDIO_PURE_SYNTAX,
+      ],
+    },
+  },
+  {
+    files: AUDIO_CATALOG_FILES,
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...RADIX_SYNTAX,
+        ...AUDIO_UPWARD_SYNTAX,
+        ...AUDIO_PURE_SYNTAX,
+        ...AUDIO_CATALOG_SYNTAX,
+      ],
+    },
+  },
+  {
+    files: AUDIO_MODULE_FILES,
+    rules: {
+      "no-restricted-syntax": ["error", ...RADIX_SYNTAX, ...AUDIO_REVERSE_SYNTAX],
     },
   },
 ];
