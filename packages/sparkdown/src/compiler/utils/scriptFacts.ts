@@ -8,7 +8,7 @@ export function builtinTypeNames(builtins: object | undefined): NameSet {
   if (!builtins) return NO_NAMES;
   let names = typeNameSets.get(builtins);
   if (!names) {
-    names = { has: (name) => Boolean((builtins as Record<string, unknown>)[name]) };
+    names = { has: (name) => Object.hasOwn(builtins, name) };
     typeNameSets.set(builtins, names);
   }
   return names;

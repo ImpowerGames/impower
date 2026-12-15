@@ -154,7 +154,7 @@ import type { StackFrame } from "../types/StackFrame";
 import type { SystemConfiguration } from "../types/SystemConfiguration";
 import type { Thread } from "../types/Thread";
 import type { Variable,VariablePresentationHint } from "../types/Variable";
-import { buildDefinesContext } from "@impower/sparkdown/src/compiler/utils/buildContextFromStory";
+import { buildDefinesContext, overlayStructs } from "@impower/sparkdown/src/compiler/utils/buildContextFromStory";
 import { lineRanges } from "../utils/executedLineRanges";
 import {
   programAssignmentAddresses,
@@ -1198,9 +1198,31 @@ export class Game<T extends M = {}> {
     if (this._program.components) {
       this._context["component"] = this._program.components;
     }
-    if (this._program.styles) {
-      this._context["style"] = this._program.styles;
+    this._context["style"] = this.styles();
+  }
+
+  protected _declaredStyles?: Record<string, unknown>;
+
+  protected _overlaidStyles?: {
+    compiled: Record<string, unknown> | undefined;
+    declared: Record<string, unknown>;
+    styles: Record<string, unknown>;
+  };
+
+  protected styles(): Record<string, unknown> | undefined {
+    const compiled = this._program.styles;
+    const declared = this._declaredStyles;
+    if (!declared) {
+      this._overlaidStyles = undefined;
+      return compiled;
     }
+    const cached = this._overlaidStyles;
+    if (cached && cached.compiled === compiled && cached.declared === declared) {
+      return cached.styles;
+    }
+    const styles = overlayStructs(compiled, declared);
+    this._overlaidStyles = { compiled, declared, styles };
+    return styles;
   }
 
   protected assignRuntimeDefines() {
@@ -1214,6 +1236,7 @@ export class Game<T extends M = {}> {
     }
     const defines = this._vm.defines();
     if (defines.length === 0) {
+      this._declaredStyles = undefined;
       return;
     }
     const runtime = buildDefinesContext(defines);
@@ -1222,7 +1245,9 @@ export class Game<T extends M = {}> {
         "spark-engine: the runtime story carries no builtin defines — was the program compiled without `seedBuiltinsIntoStory`? Builtin types (colors, synths, typewriters, …) will be missing from the game context.",
       );
     }
-    for (const [type, structs] of Object.entries(runtime)) {
+    const { style, ...others } = runtime;
+    this._declaredStyles = style;
+    for (const [type, structs] of Object.entries(others)) {
       this._context[type] = structs;
     }
     this._definesContextRevision = revision;
