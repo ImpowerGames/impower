@@ -96,8 +96,6 @@ const CEILINGS: Record<string, Partial<Record<EditName, number>>> = {
   validateTypes: { "story word": 1051, "unread definition": 1051, "scene heading": 1052, function: 1052, "portrait look": 1051 },
   validateStores: { "story word": 1051, "unread definition": 1051, "scene heading": 1052, function: 1052, "portrait look": 1051 },
   validateSynthFields: { "story word": 12, "unread definition": 11, "scene heading": 11, function: 11, "portrait look": 11 },
-  morphBindings: { "portrait look": 2 },
-  populateMorphChannel: { "portrait look": 2 },
   uiSpans: { "story word": 817, "unread definition": 25, "scene heading": 818, function: 818, "portrait look": 817 },
   validateMorphs: { "portrait look": 3 },
 };
