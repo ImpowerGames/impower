@@ -24,10 +24,36 @@
                 {
                   "key": "text",
                   "value": {
-                    "type": "StringExpression",
+                    "type": "RunsExpression",
                     "content": [
-                      "[[show backdrop rooftop_night]]",
-                      "((play music stars))"
+                      {
+                        "run": {
+                          "kind": "directive",
+                          "directive": {
+                            "kind": "image",
+                            "control": "show",
+                            "target": "backdrop",
+                            "assets": [
+                              "rooftop_night"
+                            ],
+                            "clauses": {}
+                          }
+                        }
+                      },
+                      {
+                        "run": {
+                          "kind": "directive",
+                          "directive": {
+                            "kind": "audio",
+                            "control": "play",
+                            "target": "music",
+                            "assets": [
+                              "stars"
+                            ],
+                            "clauses": {}
+                          }
+                        }
+                      }
                     ]
                   }
                 }

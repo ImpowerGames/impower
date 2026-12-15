@@ -20,8 +20,8 @@ export const nextBeat = (game: Game): Instructions | undefined => {
     if (shown) {
       interpreter.queue(
         shown.display,
-        shown.choices.map((choice: { styledText: string }) => choice.styledText),
-        shown.styledText,
+        shown.choices.map((choice: { runs: unknown }) => choice.runs),
+        shown.runs,
       );
     }
   }

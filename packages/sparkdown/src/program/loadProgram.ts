@@ -280,7 +280,7 @@ class ProgramLoad {
   }
 
   protected appended<T>(
-    name: "strings" | "numbers" | "symbols" | "countIds",
+    name: "strings" | "numbers" | "symbols" | "countIds" | "tags" | "directives",
     list: ListSection<T> | undefined,
     held: number,
   ): readonly T[] {
@@ -303,8 +303,17 @@ class ProgramLoad {
       numbers: this.appended("numbers", this._sections.numbers, extent.numbers),
       symbols: this.appended("symbols", this._sections.symbols, extent.symbols),
       countIds: this.appended("countIds", this._sections.countIds, extent.symbols),
+      tags: this.appended("tags", this._sections.tags, extent.tags),
+      directives: this.appended("directives", this._sections.directives, extent.directives),
     };
     this.checkStrings(growth.strings);
+    this.checkTexts("tags", growth.tags.map((tag) => JSON.stringify(tag)), was.tagIds, extent.tags);
+    this.checkTexts(
+      "directives",
+      growth.directives.map((directive) => JSON.stringify(directive)),
+      was.directiveIds,
+      extent.directives,
+    );
     this.checkNumbers(growth.numbers);
     this.checkTexts("symbols", growth.symbols, was.symbolIds, extent.symbols);
     if (growth.symbols.length !== growth.countIds.length) {
@@ -357,7 +366,7 @@ class ProgramLoad {
   }
 
   protected checkTexts(
-    name: "strings" | "symbols",
+    name: "strings" | "symbols" | "tags" | "directives",
     added: readonly string[],
     ids: ReadonlyMap<string, number>,
     held: number,

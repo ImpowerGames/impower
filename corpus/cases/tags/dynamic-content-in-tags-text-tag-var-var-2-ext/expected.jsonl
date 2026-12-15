@@ -1,3 +1,3 @@
 {"op":"createVm","ok":true,"diagnostics":[]}
 {"op":"standing","status":"ready","untouched":true,"at":"main.sd:4:1","previous":null,"restsAfter":null,"callDepth":1}
-{"op":"run","stop":{"kind":"beat","beat":{"text":"tag\n","styledText":"tag\n","tags":["pic8red.jpg"],"display":[{"target":"action","text":"tag","tags":["pic8red.jpg"]}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:5:3","previous":"main.sd:4:1","restsAfter":"main.sd:4:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}
+{"op":"run","stop":{"kind":"beat","beat":{"runs":[{"kind":"text","text":"tag\n"}],"tags":["pic8red.jpg"],"display":[{"target":"action","text":[{"kind":"text","text":"tag"}],"tags":["pic8red.jpg"]}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:5:3","previous":"main.sd:4:1","restsAfter":"main.sd:4:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}

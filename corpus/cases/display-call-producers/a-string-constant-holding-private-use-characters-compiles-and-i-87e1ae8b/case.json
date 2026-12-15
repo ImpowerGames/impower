@@ -1,0 +1,8 @@
+{
+  "area": "display-call-producers",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/display-transport/displayCallProducers.test.ts",
+    "test": "producers outside display statements > a string constant holding private use characters compiles, and its value shows them as text"
+  }
+}

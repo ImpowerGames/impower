@@ -141,4 +141,15 @@ describe("the story VM's snapshot operations over ProgramStory", () => {
     expect(vm.snapshotNeeds(historyId)).not.toBeNull();
     expect(vm.loadSnapshot(historyId)).toEqual({ ok: true });
   });
+
+  test("counts a menu's choice runs in the size of a snapshot taken at the menu", () => {
+    const sizeAtMenu = (option: string) => {
+      const { vm } = vmOf(script("scene start", "  choose", `    * ${option}`, "      Done.", "  end", "end"));
+      expect(runToStop(vm).last.stop.kind).toBe("choices");
+      const snapshot = vm.capture("keyframe");
+      expect(vm.programSnapshotOf(snapshot)!.positional.choices).toHaveLength(1);
+      return vm.snapshotsSize([snapshot])!;
+    };
+    expect(sizeAtMenu(`<b>${"y".repeat(4000)}</b>`) - sizeAtMenu("<b>y</b>")).toBeGreaterThanOrEqual(4 * 3999);
+  });
 });

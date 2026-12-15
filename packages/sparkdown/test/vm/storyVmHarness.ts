@@ -3,6 +3,7 @@ import type { StoryVm } from "../../src/program/storyVm/StoryVm";
 import type { DeclarationDiagnostic, Host, RunOptions, RunResult, VmOptions } from "../../src/vm";
 import { fixedHost, testVm } from "../engineUnderTest";
 import { compileScript } from "../program/programHarness";
+import { plainText } from "../../src/display/displayRuns";
 
 export const script = (...lines: string[]): string => `${lines.join("\n")}\n`;
 
@@ -35,7 +36,7 @@ export const runToStop = (
   for (let guard = 0; guard < 1000; guard += 1) {
     const result = vm.run(options);
     if (result.stop.kind === "beat") {
-      texts.push(result.stop.beat.text.trim());
+      texts.push(plainText(result.stop.beat.runs).trim());
     }
     if (kinds.includes(result.stop.kind)) {
       return { texts, last: result };

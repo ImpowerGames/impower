@@ -3,7 +3,8 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 import { continueShowedSomething, makeRuntimeStoryFromSource, type RecordingContext } from "../runtime/runtimeRecordingHarness";
-import { writtenText } from "../../src/display/displayStyle";
+import { cueText, shownRuns } from "../runtime/runtimeTestHarness";
+import type { DisplayRun } from "../../src/display/displayRuns";
 import { isExplicitRuleName } from "../../src/compiler/utils/explicitRuleNames";
 import { parseSource } from "../compiler/grammarSnapshot";
 
@@ -232,7 +233,16 @@ function play(context: RecordingContext, source: string) {
         Object.fromEntries(
           [...t.value.entries()]
             .filter(([k]) => k !== "parts")
-            .map(([k, { value: v }]) => [k, typeof v === "string" ? writtenText(v) : v]),
+            .map(([k, { value: v }]) =>
+              k === "cue"
+                ? ["character", cueText(v)]
+                : [
+                    k,
+                    Array.isArray(v) && v.every((item) => item !== null && typeof item === "object" && "kind" in item)
+                      ? shownRuns(v as unknown as DisplayRun[])
+                      : v,
+                  ],
+            ),
         ),
       );
       if (tables.length > 0) played.shown.push(tables);

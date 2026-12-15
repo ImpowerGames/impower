@@ -1,3 +1,4 @@
+import { runsOf } from "../harness/markedRuns";
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
@@ -301,9 +302,9 @@ end
 end
 `);
     const interpreter: any = h.game.module.interpreter;
-    const withCharacter = interpreter.parse("[[mia@happy]] [[hide mia]]", "action");
+    const withCharacter = interpreter.parse(runsOf("[[mia@happy]] [[hide mia]]"), "action");
     expect(withCharacter.imageOrder).toEqual(["portrait", "mia"]);
-    const withoutCharacter = interpreter.parse("[[mia@happy]] [[hide portrait]]", "action");
+    const withoutCharacter = interpreter.parse(runsOf("[[mia@happy]] [[hide portrait]]"), "action");
     expect(withoutCharacter.imageOrder).toBeUndefined();
   });
 });

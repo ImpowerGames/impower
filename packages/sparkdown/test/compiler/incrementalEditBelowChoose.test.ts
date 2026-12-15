@@ -198,7 +198,7 @@ describe("an incremental compile of an edit in a scene", () => {
 
         expect(c.documents.get(URI)!.getText()).toBe(after);
         expect(programListing(incremental.chunks)).toContain(
-          `Str ${JSON.stringify(`Beat 1 ${side}, changed.`)}`,
+          `Str ${JSON.stringify(`Beat 1 ${side}, changed.`)} runs`,
         );
         expect(stable(pick(incremental))).toBe(
           stable(pick(compileOf(compilerFor(after)))),
