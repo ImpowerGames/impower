@@ -186,7 +186,8 @@ describe("the page's watchdog", () => {
 });
 
 describe("the worker's notices", () => {
-  const runFor = (h: any, game: any, busyMs: number) => {
+  const runFor = async (h: any, game: any, busyMs: number) => {
+    await new Promise<void>((resolve) => queueMicrotask(resolve));
     const progress = h.workerState.gameState.systemConfiguration.progress;
     const at = game.vm.standing().previous;
     const now = vi.spyOn(performance, "now");
@@ -197,6 +198,7 @@ describe("the worker's notices", () => {
       progress(game, at);
     } finally {
       now.mockRestore();
+      await new Promise<void>((resolve) => queueMicrotask(resolve));
     }
   };
 
@@ -212,7 +214,7 @@ describe("the worker's notices", () => {
       await h.compile();
       await h.select(LAST);
       const earlier = busyNotices(h).length;
-      runFor(h, h.workerState.gameState.game!, BUSY_NOTICE_AFTER_MS);
+      await runFor(h, h.workerState.gameState.game!, BUSY_NOTICE_AFTER_MS);
       await settle();
       const notice = busyNotices(h)[earlier];
       expect(notice.params.busyMs).toBe(BUSY_NOTICE_AFTER_MS);
@@ -237,11 +239,39 @@ describe("the worker's notices", () => {
       const running = h.playing();
       expect(running != null).toBe(true);
       const earlier = busyNotices(h).length;
-      runFor(h, running!, BUSY_NOTICE_AFTER_MS);
+      await runFor(h, running!, BUSY_NOTICE_AFTER_MS);
       await settle();
       const notice = busyNotices(h)[earlier];
       expect(notice.params.routingTo).toBeNull();
       await h.controller.stopGame("quit");
+    } finally {
+      h.dispose();
+    }
+  }, 60_000);
+
+  it("ignores an earlier unmocked stretch when timing a busy notice", async () => {
+    const h = await createPlayerHarness({
+      files: [{ uri: MAIN_URI, text: SOURCE }],
+      startFrom: { file: MAIN_URI, line: FIRST },
+    });
+    try {
+      await h.compile();
+      await h.select(LAST);
+      const game = h.workerState.gameState.game!;
+      const progress = h.workerState.gameState.systemConfiguration.progress;
+      const at = game.vm.standing().previous;
+      const earlier = busyNotices(h).length;
+      const now = vi.spyOn(performance, "now");
+      try {
+        now.mockReturnValue(998);
+        progress!(game, at);
+      } finally {
+        now.mockRestore();
+      }
+      await runFor(h, game, BUSY_NOTICE_AFTER_MS);
+      await settle();
+      const notice = busyNotices(h)[earlier];
+      expect(notice.params.busyMs).toBe(BUSY_NOTICE_AFTER_MS);
     } finally {
       h.dispose();
     }

@@ -89,14 +89,24 @@ const exitedProcess = async () => {
 const standIns = await Promise.all([exitedProcess(), exitedProcess(), exitedProcess(), exitedProcess()]);
 const [launcherGone, upChild, stopped, serverLauncher] = standIns.map((standIn) => standIn.identity);
 const recordedAt = new Date(Math.min(...standIns.map((standIn) => standIn.exitedAt)) - 1000);
-const closedPort = async () => {
-  const server = net.createServer();
-  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const { port } = server.address();
-  await new Promise((resolve) => server.close(resolve));
-  return port;
+const closedPorts = async (count) => {
+  const servers = [];
+  try {
+    const drawn = [];
+    for (let i = 0; i < count; i++) {
+      const server = net.createServer();
+      servers.push(server);
+      await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+      drawn.push(server.address().port);
+    }
+    return drawn;
+  } finally {
+    await Promise.all(servers.map((server) => (server.listening ? new Promise((resolve) => server.close(resolve)) : Promise.resolve())));
+  }
 };
-const ports = { editor: await closedPort(), player: await closedPort(), hmr: await closedPort() };
+const [editorPort, playerPort, hmrPort] = await closedPorts(3);
+const ports = { editor: editorPort, player: playerPort, hmr: hmrPort };
+assert.equal(new Set(Object.values(ports)).size, 3, "the fixture draws three distinct closed ports");
 const head = "85c2ec9b2930617de3da95c4e78da826498855c4";
 const thread = { repo: "ImpowerGames/impower-internal", number: 1091, issueUrl: "https://api.github.com/repos/ImpowerGames/impower-internal/issues/1091" };
 const goodComment = (t, id) => ({ id, issue_url: t.issueUrl, body: `Report for ${head}` });
