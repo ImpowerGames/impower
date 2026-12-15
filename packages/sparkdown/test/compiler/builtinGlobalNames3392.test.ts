@@ -61,7 +61,7 @@ describe("a scene, function or orphan branch named after a builtin global is ref
     ["after a store", "& store x = 1; function game()\n  return 1\nend", ["game 0:24-0:28"]],
     ["after a statement that declares nothing", "& x = 2; function game() return 1 end", []],
     ["before a local", "& function game() return 1 end; local b = 2", []],
-    ["with an attribute", "& @native function game() return 1 end", []],
+    ["with an attribute", "& @native function game() return 1 end", ["game 0:19-0:23"]],
     ["after an empty statement", "& function a() return 1 end; ; function game() return 1 end", []],
   ])("at the top level, a function marked with `&` is reported when its whole line declares: %s", (_, marked, reports) => {
     expect(collisionsOf(`${marked}${SCENE}`)).toEqual(reports);
