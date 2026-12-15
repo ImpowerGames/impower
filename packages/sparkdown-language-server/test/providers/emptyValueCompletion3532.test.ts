@@ -52,6 +52,15 @@ describe("completion after a config key with an empty value (I-3532)", () => {
     expect([range.start.character, range.end.character]).toEqual(["  margin = ".length, "  margin = au".length]);
   });
 
+  it("offers the next key's own options right after its equals sign", () => {
+    expect(labelsAt("  padding = \n  margin =| ")).toContain("auto");
+    expect(labelsAt("  padding = \n  margin =| auto")).toContain("auto");
+  });
+
+  it("offers no value options in the indentation of the next line", () => {
+    expect(labelsAt("  margin = \n |  padding = ")).not.toContain("auto");
+  });
+
   it("offers key names, not the previous key's options, on a fresh line after it", () => {
     const labels = labelsAt("  margin = \n  pa|");
     expect(labels).not.toContain("auto");

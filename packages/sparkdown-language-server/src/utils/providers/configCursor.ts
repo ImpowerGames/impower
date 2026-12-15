@@ -29,34 +29,52 @@ const outsideEmptyValue = (cursor: ConfigDefineCursor, offset: number, read: Rea
   const before = read(entry.keySpan.to, offset);
   if (!EMPTY_VALUE_LINE.test(before)) return cursor;
   const lineStart = entry.keySpan.to + before.lastIndexOf("\n") + 1;
-  const after = read(offset, Math.max(offset, entry.line.to));
+  const after = read(offset, Math.max(offset, cursor.container.close));
   const lineEnd = offset + (after.search(/\r?\n/) < 0 ? after.length : after.search(/\r?\n/));
   const line = read(lineStart, lineEnd);
-  const entryFrom = lineStart + line.length - line.replace(/^[\s,;]*/, "").length;
+  const entryFrom = Math.min(offset, lineStart + line.length - line.replace(/^[\s,;]*/, "").length);
   const unread = { ...cursor, entry: null, entryFrom, entryText: read(entryFrom, offset), value: null };
   const field = NEXT_FIELD.exec(read(entryFrom, lineEnd));
   if (!field) return unread;
   const keyTo = entryFrom + field[1]!.length;
-  const valueFrom = entryFrom + field[0].length - field[2]!.length;
-  if (offset < valueFrom) return unread;
+  const equalsTo = keyTo + field[2]!.length;
+  if (offset < equalsTo) return unread;
+  const valueFrom = equalsTo + field[3]!.length;
   const pending: ConfigDefineCursor["entry"] = {
     kind: "pending",
     key: field[1]!,
     keySpan: { from: entryFrom, to: keyTo },
     line: { from: entryFrom, to: lineEnd },
   };
-  return { ...unread, entry: pending, value: nextValueAt(field[1]!, valueFrom, lineEnd, offset, read) };
+  const value =
+    offset < valueFrom
+      ? emptyValueAt(field[1]!, offset)
+      : nextValueAt(field[1]!, valueFrom, lineEnd, offset, read);
+  return { ...unread, entry: pending, value };
 };
 
-const NEXT_FIELD = /^([\p{L}\p{N}_-]+)[ \t]*=[ \t]*(.*)$/u;
+const NEXT_FIELD = /^([\p{L}\p{N}_-]+)([ \t]*=)([ \t]*)/u;
+
+const QUOTED = /^(["'])(?:\\.|(?!\1)[^\\])*(\1)?/;
+
+const emptyValueAt = (key: string, offset: number): ConfigDefineCursor["value"] => ({
+  key,
+  from: offset,
+  to: offset,
+  quote: null,
+  closed: false,
+  typedFrom: offset,
+  restTo: offset,
+});
 
 const nextValueAt = (key: string, from: number, lineEnd: number, offset: number, read: Read): ConfigDefineCursor["value"] => {
-  const text = read(from, lineEnd).trimEnd();
-  if (!text) return { key, from: offset, to: offset, quote: null, closed: false, typedFrom: offset, restTo: offset };
+  const line = read(from, lineEnd);
+  const quoted = QUOTED.exec(line);
+  const text = quoted ? quoted[0] : line.replace(/[ \t]*(--.*)?$/, "").replace(/[,;]+$/, "");
+  if (!text) return emptyValueAt(key, offset);
   const to = from + text.length;
-  const first = text.charAt(0);
-  const quote = first === '"' || first === "'" ? first : null;
-  const closed = !!quote && text.length > 1 && text.endsWith(quote);
+  const quote = quoted ? (quoted[1] as '"' | "'") : null;
+  const closed = !!quoted?.[2];
   if (quote && (offset <= from || (closed && offset >= to))) return null;
   const end = closed ? to - 1 : to;
   const rest = offset < end ? WORD_AFTER.exec(read(offset, end))![0].length : 0;
