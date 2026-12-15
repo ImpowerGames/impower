@@ -85,7 +85,7 @@ export interface AudioTransportHost {
   getEpoch(): number;
   getPage(): number;
   superseded(epoch: number): boolean;
-  getRestoreTimeoutSeconds(): number;
+  getBeatTimeoutSeconds(): number;
   setTimeout(handler: () => void, timeoutMs: number): unknown;
   emitSettled<M extends string, P, R>(
     msg: RequestMessage<M, P, R>,
@@ -455,7 +455,7 @@ export class AudioPlaybackTransport {
       return item;
     });
     const all = Promise.all(loading.map(({ promise }) => promise));
-    const timeoutSeconds = this._host.getRestoreTimeoutSeconds();
+    const timeoutSeconds = this._host.getBeatTimeoutSeconds();
     const settled =
       timeoutSeconds > 0
         ? Promise.race([

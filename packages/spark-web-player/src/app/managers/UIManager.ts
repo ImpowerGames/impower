@@ -733,7 +733,7 @@ export default class UIManager extends Manager {
 
   protected _beatMarks = new BeatMarks();
 
-  protected _drawTimeouts = { beat: 8, restore: 2 };
+  protected _drawTimeout = 8;
 
   protected _drawAhead = new DrawAhead({
     overlay: () => this.app.overlay ?? undefined,
@@ -2232,7 +2232,7 @@ export default class UIManager extends Manager {
   }
 
   protected drawSeconds(): number {
-    return this.app.previewing === true ? this._drawTimeouts.restore : this._drawTimeouts.beat;
+    return this._drawTimeout;
   }
 
   protected prepareDrawing(
@@ -2347,7 +2347,7 @@ export default class UIManager extends Manager {
     rehearsal._themeKey = this._themeKey;
     rehearsal._heldAt = this._heldAt;
     rehearsal._lag = this._lag;
-    rehearsal._drawTimeouts = this._drawTimeouts;
+    rehearsal._drawTimeout = this._drawTimeout;
     rehearsal._passBegun = this._passBegun;
     rehearsal._beatApplied = this._beatApplied;
     rehearsal._beatReceived = this._beatReceived;
@@ -4013,11 +4013,10 @@ export default class UIManager extends Manager {
     }
     this.endPreviewCutscene(msg);
     if (ConfigureAssetsMessage.type.isNotification(msg)) {
-      const { beatTimeout, restoreTimeout } = msg.params;
-      this._drawTimeouts = {
-        beat: Number.isFinite(beatTimeout) && beatTimeout >= 0 ? beatTimeout : this._drawTimeouts.beat,
-        restore: Number.isFinite(restoreTimeout) && restoreTimeout >= 0 ? restoreTimeout : this._drawTimeouts.restore,
-      };
+      const { beatTimeout } = msg.params;
+      if (Number.isFinite(beatTimeout) && beatTimeout >= 0) {
+        this._drawTimeout = beatTimeout;
+      }
       return;
     }
     if (MorphArtifactMessage.type.isNotification(msg)) {
@@ -4696,12 +4695,11 @@ export default class UIManager extends Manager {
     if (
       this._clearingTimer === undefined &&
       !this._beatReceived &&
-      this._drawTimeouts.beat > 0 &&
-      this._drawTimeouts.restore > 0
+      this._drawTimeout > 0
     ) {
       this._clearingTimer = setTimeout(
         () => this.settleClears(),
-        Math.max(this._drawTimeouts.beat, this._drawTimeouts.restore) * 1000,
+        this._drawTimeout * 1000,
       );
     }
     return true;

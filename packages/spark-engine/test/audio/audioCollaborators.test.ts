@@ -327,7 +327,7 @@ describe("AudioPlaybackTransport epoch, page and timeout gating", () => {
       getEpoch: () => epoch,
       getPage: () => page,
       superseded: (e) => epoch !== e,
-      getRestoreTimeoutSeconds: () => 0.05,
+      getBeatTimeoutSeconds: () => 0.05,
       setTimeout: (fn) => {
         timers.push(fn);
         return timers.length;

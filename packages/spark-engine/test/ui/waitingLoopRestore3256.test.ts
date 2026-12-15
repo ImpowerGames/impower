@@ -582,7 +582,7 @@ end
       h.heldAudioLoads().filter((m) => m.params?.key === "audio.theme");
     expect(themeLoads()).toHaveLength(1);
     expect(h.timerDelays()).toContain(
-      h.game.module.assets.config.restore_timeout * 1000,
+      h.game.module.assets.config.beat_timeout * 1000,
     );
     h.flushTimers();
     await reconnecting;

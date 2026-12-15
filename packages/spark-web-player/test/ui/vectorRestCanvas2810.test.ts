@@ -1475,7 +1475,7 @@ describe("a layered bitmap picture a morph plays on is drawn before its beat fir
     t.h.ui.onReceiveNotification({
       jsonrpc: "2.0",
       method: "assets/configure",
-      params: { predictBytes: 0, loadBytes: 0, trimLayers: true, beatTimeout: 0.05, restoreTimeout: 0.05 },
+      params: { predictBytes: 0, loadBytes: 0, trimLayers: true, beatTimeout: 0.05 },
     } as never);
     t.playback.configure({ host: { resolve: () => new Promise(() => {}) } as never });
     const files = KIT.map((name) => ({ src: `/src/${name}.png`, name: `${name}.png` }));
@@ -1819,7 +1819,7 @@ describe("a picture that cannot be drawn shows a placeholder in the previews and
     t.h.ui.onReceiveNotification({
       jsonrpc: "2.0",
       method: "assets/configure",
-      params: { predictBytes: 0, loadBytes: 0, trimLayers: true, beatTimeout: 0.05, restoreTimeout: 0.05 },
+      params: { predictBytes: 0, loadBytes: 0, trimLayers: true, beatTimeout: 0.05 },
     } as never);
     t.beat([show("backdrop", "dusk", ["/src/dusk.svg"])]);
     await until(() => t.events.includes("applied"), "the beat after its timeout");
@@ -1835,7 +1835,7 @@ describe("a picture that cannot be drawn shows a placeholder in the previews and
     t.h.ui.onReceiveNotification({
       jsonrpc: "2.0",
       method: "assets/configure",
-      params: { predictBytes: 0, loadBytes: 0, trimLayers: true, beatTimeout: 0.05, restoreTimeout: 0.05 },
+      params: { predictBytes: 0, loadBytes: 0, trimLayers: true, beatTimeout: 0.05 },
     } as never);
     t.playback.configure({ host: { resolve: () => new Promise(() => {}) } as never });
     const files = [
@@ -1883,7 +1883,7 @@ describe("a picture that cannot be drawn shows a placeholder in the previews and
     t.h.ui.onReceiveNotification({
       jsonrpc: "2.0",
       method: "assets/configure",
-      params: { predictBytes: 0, loadBytes: 0, trimLayers: true, beatTimeout: 0.05, restoreTimeout: 0.05 },
+      params: { predictBytes: 0, loadBytes: 0, trimLayers: true, beatTimeout: 0.05 },
     } as never);
     t.beat([show("backdrop", "dusk", ["/src/dusk.svg"])]);
     await until(() => t.events.includes("applied"), "the beat after its timeout");
@@ -1899,7 +1899,7 @@ describe("a picture that cannot be drawn shows a placeholder in the previews and
     t.h.ui.onReceiveNotification({
       jsonrpc: "2.0",
       method: "assets/configure",
-      params: { predictBytes: 0, loadBytes: 0, trimLayers: true, beatTimeout: 0.05, restoreTimeout: 0.05 },
+      params: { predictBytes: 0, loadBytes: 0, trimLayers: true, beatTimeout: 0.05 },
     } as never);
     t.beat([show("backdrop", "dusk", ["/src/dusk.svg"])]);
     await until(() => t.events.includes("applied"), "the beat after its timeout");

@@ -251,7 +251,7 @@ export class AssetPinCoordinator {
       items,
       0,
       `layout:${name}`,
-      this._resolver.config.restore_timeout,
+      this._resolver.config.beat_timeout,
       `layout "${name}" fonts`,
     ).then(() => undefined);
   }
@@ -291,7 +291,7 @@ export class AssetPinCoordinator {
       items,
       0,
       "restore",
-      this._resolver.config.restore_timeout,
+      this._resolver.config.beat_timeout,
       "restore",
     );
   }
@@ -329,7 +329,7 @@ export class AssetPinCoordinator {
       items,
       0,
       pin,
-      this._resolver.config.restore_timeout,
+      this._resolver.config.beat_timeout,
       "preview",
       () => this._previewPins.has(pin),
     );

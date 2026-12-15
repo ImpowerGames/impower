@@ -92,7 +92,7 @@ describe("AssetModule, after review", () => {
 
   it("tells the page to give up on what each gate waited out, at the limit the gate is set to", async () => {
     const h = createHarness(
-      `define assets as config with\n  beat_timeout = 3\n  restore_timeout = 1\nend\n\nstyle hud {\n  font_family = "Fancy"\n}\n\nlayout hud {\n  text "Score"\n}\n\nscene A\n  Hi.\nend\n`,
+      `define assets as config with\n  beat_timeout = 3\nend\n\nstyle hud {\n  font_family = "Fancy"\n}\n\nlayout hud {\n  text "Score"\n}\n\nscene A\n  Hi.\nend\n`,
       0,
       { assets: ASSETS, beforeConnect: playing, holdAssets: true, autoOpenAll: false },
     );
@@ -110,9 +110,9 @@ describe("AssetModule, after review", () => {
     };
     try {
       expect(await waitedOut(() => assets.prepareBeat(instructions))).toEqual([[3000], [expect.stringMatching(/^beat:/)]]);
-      expect(await waitedOut(() => assets.prepareLayout("hud"))).toEqual([[1000], ["layout:hud"]]);
-      expect(await waitedOut(() => assets._pins.gateRestore(["room"]))).toEqual([[1000], ["restore"]]);
-      expect(await waitedOut(() => assets.gatePreviewBeat(instructions))).toEqual([[1000], ["preview:1"]]);
+      expect(await waitedOut(() => assets.prepareLayout("hud"))).toEqual([[3000], ["layout:hud"]]);
+      expect(await waitedOut(() => assets._pins.gateRestore(["room"]))).toEqual([[3000], ["restore"]]);
+      expect(await waitedOut(() => assets.gatePreviewBeat(instructions))).toEqual([[3000], ["preview:1"]]);
       const answered = assets.gatePreviewBeat(instructions).settled;
       h.reset();
       h.releaseAssets();

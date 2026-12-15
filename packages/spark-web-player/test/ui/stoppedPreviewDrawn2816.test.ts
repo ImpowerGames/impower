@@ -365,7 +365,7 @@ describe("the stopped preview shows a drawn picture from the same drawing as pla
     t.ui().onReceiveNotification({
       jsonrpc: "2.0",
       method: "assets/configure",
-      params: { predictBytes: 0, loadBytes: 0, trimLayers: true, beatTimeout: 0.1, restoreTimeout: 0.05 },
+      params: { predictBytes: 0, loadBytes: 0, trimLayers: true, beatTimeout: 0.05 },
     } as never);
     await t.ui().onReceiveRequest({ jsonrpc: "2.0", id: "clear-3", method: "ui/write-image", params: { target: "portrait", instant: false, instructions: [] } } as never);
     expect(picture.isConnected).toBe(true);
@@ -385,7 +385,7 @@ describe("the stopped preview shows a drawn picture from the same drawing as pla
     t.ui().onReceiveNotification({
       jsonrpc: "2.0",
       method: "assets/configure",
-      params: { predictBytes: 0, loadBytes: 0, trimLayers: true, beatTimeout: 0, restoreTimeout: 0 },
+      params: { predictBytes: 0, loadBytes: 0, trimLayers: true, beatTimeout: 0 },
     } as never);
     await t.ui().onReceiveRequest({ jsonrpc: "2.0", id: "clear-6", method: "ui/write-image", params: { target: "portrait", instant: false, instructions: [] } } as never);
     await new Promise((resolve) => setTimeout(resolve, 300));
@@ -408,7 +408,7 @@ describe("the stopped preview shows a drawn picture from the same drawing as pla
     t.ui().onReceiveNotification({
       jsonrpc: "2.0",
       method: "assets/configure",
-      params: { predictBytes: 0, loadBytes: 0, trimLayers: true, beatTimeout: 0.4, restoreTimeout: 0.4 },
+      params: { predictBytes: 0, loadBytes: 0, trimLayers: true, beatTimeout: 0.4 },
     } as never);
     await t.ui().onReceiveRequest({ jsonrpc: "2.0", id: "clear-7", method: "ui/write-image", params: { target: "portrait", instant: false, instructions: [] } } as never);
     await new Promise((resolve) => setTimeout(resolve, 250));
@@ -507,16 +507,16 @@ describe("the stopped preview shows a drawn picture from the same drawing as pla
     expect(t.pictureOf("image")).not.toBe(picture);
   });
 
-  test("in the stopped preview a picture not drawn within `restore_timeout` shows the placeholder, and its drawing replaces it when it lands", async () => {
+  test("in the stopped preview a picture not drawn within `beat_timeout` shows the placeholder, and its drawing replaces it when it lands", async () => {
     let finish: (() => void) | undefined;
     const t = await setup({ load: (src) => new Promise((resolve) => (finish = () => resolve(vector(src)))) });
     t.ui().onReceiveNotification({
       jsonrpc: "2.0",
       method: "assets/configure",
-      params: { predictBytes: 0, loadBytes: 0, trimLayers: true, beatTimeout: 8, restoreTimeout: 0.05 },
+      params: { predictBytes: 0, loadBytes: 0, trimLayers: true, beatTimeout: 0.05 },
     } as never);
     t.beat([show("nova-late", 0)]);
-    await until(() => t.events.includes("applied"), "the beat after `restore_timeout`");
+    await until(() => t.events.includes("applied"), "the beat after `beat_timeout`");
     const root = () => t.pictureOf("image")?.querySelector(":scope > .morph")?.shadowRoot;
     expect(root()?.querySelector("[data-undrawn]")?.getAttribute("data-undrawn")).toBe("late");
     expect(t.reports).toHaveBeenCalledWith({ image: "nova", file: "nova.svg", reason: "late", placeholder: true });

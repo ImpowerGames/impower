@@ -282,7 +282,6 @@ export class AssetModule extends Module<
         loadBytes: Math.max(0, config.load_cache_size) * MEGABYTE,
         trimLayers: config.trim_layers,
         beatTimeout: config.beat_timeout,
-        restoreTimeout: config.restore_timeout,
       }),
     );
     await this._pins.gateRestore(this._game.module.ui.restoredPictureNames());

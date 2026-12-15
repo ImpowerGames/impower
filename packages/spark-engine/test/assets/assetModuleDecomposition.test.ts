@@ -463,7 +463,6 @@ describe("docs/engine/assets-architecture.md and ESLint boundaries", () => {
             load_cache_size: 0,
             trim_layers: true,
             beat_timeout: 0,
-            restore_timeout: 0,
             load_timeout: 0,
           },
           interpreter: { fallbacks: { layer: "portrait" } },
@@ -568,7 +567,6 @@ describe("AssetItemResolver", () => {
       trim_layers: true,
       load_distance: 0,
       beat_timeout: 0,
-      restore_timeout: 0,
       load_timeout: 0,
       loading_min: 0,
       loading_transition: undefined,
@@ -581,7 +579,6 @@ describe("AssetItemResolver", () => {
       trim_layers: false,
       load_distance: 8,
       beat_timeout: "2.5s",
-      restore_timeout: 3,
       load_timeout: "500ms",
       loading_min: -1,
       loading_transition: "fade",
@@ -593,7 +590,6 @@ describe("AssetItemResolver", () => {
       trim_layers: false,
       load_distance: 8,
       beat_timeout: 2.5,
-      restore_timeout: 3,
       load_timeout: 0.5,
       loading_min: 0,
       loading_transition: "fade",
@@ -1019,7 +1015,6 @@ describe("AssetPinCoordinator", () => {
     previewing?: boolean;
     silent?: boolean;
     beatTimeout?: number;
-    restoreTimeout?: number;
     loadTimeout?: number;
     loadDistance?: number;
     sceneAssets?: Record<string, SceneAssets>;
@@ -1034,7 +1029,6 @@ describe("AssetPinCoordinator", () => {
         fonts: { HudFont: { src: "/fonts/hud.woff2" } },
         rawAssetsConfig: {
           beat_timeout: options.beatTimeout ?? 2,
-          restore_timeout: options.restoreTimeout ?? 1,
           load_timeout: options.loadTimeout ?? 5,
           load_distance: options.loadDistance ?? 0,
         },
@@ -1126,7 +1120,7 @@ describe("AssetPinCoordinator", () => {
   }
 
   it("coordinates beat, layout, retiring, restore, and abandoned preview gates with timeout races", async () => {
-    const h = createPinHarness({ beatTimeout: 4, restoreTimeout: 2 });
+    const h = createPinHarness({ beatTimeout: 4 });
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     try {
       const gate1 = h.pins.gatePreviewBeat({

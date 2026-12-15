@@ -53,7 +53,7 @@ export class AudioModule extends Module<AudioState, AudioMessageMap, AudioBuilti
     getEpoch: () => this._game.connection.epoch,
     getPage: () => this._game.connection.page,
     superseded: (epoch) => this.superseded(epoch),
-    getRestoreTimeoutSeconds: () => this._game.module?.assets?.config.restore_timeout ?? 0,
+    getBeatTimeoutSeconds: () => this._game.module?.assets?.config.beat_timeout ?? 0,
     setTimeout: (handler, timeoutMs) => this.context.system.setTimeout(handler, timeoutMs),
     emitSettled: (msg, transfer) => this.emitSettled(msg, transfer),
     update: (channel, updates, time) => this.update(channel, updates, time),
