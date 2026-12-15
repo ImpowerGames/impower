@@ -402,7 +402,7 @@ describe("the editor's readers see a define of the six kinds as its keyword form
     const bare = pictureReads("define style.card {\n  image = ui_box\n}\n");
     for (const link of quoted) expect(bare).not.toContainEqual(link);
     const { program } = compileScript(`const ui_box = "ui_box"\ndefine style.card {\n  image = ui_box\n}\n${SCENE}`);
-    expect(diagnosticsOf(program).filter((d) => d.severity <= 2)).toEqual([]);
+    expect(diagnosticsOf(program).filter((d) => d.severity === 1 || d.severity === 2)).toEqual([]);
   });
 
   it("a style's `image` inside `= { … }` declares the filtered image it declares inside `{ … }`", () => {
