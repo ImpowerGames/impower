@@ -823,7 +823,7 @@ export function validateMorphDeclaration(decl: MorphDeclaration): MorphIssue[] {
   const rootBlend = effective["blend"] ?? "morph";
   const rootMethod = effective["method"];
   const methodHint = `Choose ${quoteList(MORPH_METHODS)}.`;
-  if (rootBlend === "morph" && rootMethod === undefined) {
+  if (rootBlend === "morph" && rootMethod === undefined && !keySpan(own, "method")) {
     push(
       decl.name,
       `\`method\` is required when \`blend = morph\`. ${methodHint}`,
@@ -834,8 +834,9 @@ export function validateMorphDeclaration(decl: MorphDeclaration): MorphIssue[] {
     for (const [label, policy] of Object.entries(effectiveLayers)) {
       if (!isRecord(policy)) continue;
       const blend = policy["blend"] ?? rootBlend;
-      if (blend === "morph" && policy["method"] === undefined && rootBlend !== "morph") {
-        const ownLayers = own["layers"];
+      const ownLayers = own["layers"];
+      const writtenMethod = isRecord(ownLayers) && keySpan(ownLayers[label], "method");
+      if (blend === "morph" && policy["method"] === undefined && rootBlend !== "morph" && !writtenMethod) {
         push(
           (isRecord(ownLayers) && keySpan(ownLayers, label)) || decl.name,
           `\`${label}\` morphs, so it needs a \`method\`. ${methodHint}`,

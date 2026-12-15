@@ -1,0 +1,243 @@
+import { describe, expect, test } from "vitest";
+import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+
+const URI = "file:///main.sd";
+
+const FACE = `<svg xmlns="http://www.w3.org/2000/svg">
+<g data-name="mouth.smile default"><path data-name="lip" d="M0,50 C30,75 70,75 100,50Z"/></g>
+<g data-name="mouth.frown"><path data-name="lip" d="M0,50 C30,25 70,25 100,50Z"/></g>
+</svg>`;
+
+const BG = `<svg xmlns="http://www.w3.org/2000/svg"><rect width="10" height="10"/></svg>`;
+
+const SCENE = `scene start
+  [[mia:mouth.smile]]
+  Mia smiles.
+  [[mia:mouth.frown]]
+  Then she does not.
+end
+`;
+
+function compilerFor(text: string) {
+  const compiler = new SparkdownCompiler();
+  compiler.configure({
+    files: [
+      { uri: URI, type: "script", name: "main", ext: "sd", text: `${text}\n${SCENE}`, version: 1, languageId: "sparkdown" },
+      { uri: "file:///mia.svg", type: "image", name: "mia", ext: "svg", data: FACE },
+      { uri: "file:///bg.svg", type: "image", name: "bg", ext: "svg", data: BG },
+    ],
+  } as any);
+  return compiler;
+}
+
+function readProgram(program: any, source: string) {
+  const lines = source.split("\n");
+  return {
+    program,
+    diagnostics: (program.diagnostics?.[URI] ?? []).map((d: any) => {
+      const { start, end } = d.range;
+      return {
+        message: typeof d.message === "string" ? d.message : d.message.value,
+        severity: d.severity,
+        text: start.line === end.line ? lines[start.line]!.slice(start.character, end.character) : lines[start.line]!.slice(start.character),
+      };
+    }),
+  };
+}
+
+function compile(text: string) {
+  const program = compilerFor(text).compile({ textDocument: { uri: URI } }).program;
+  return readProgram(program, `${text}\n${SCENE}`);
+}
+
+const morph = (fields: string) => `define morph.bend {
+${fields}
+}
+`;
+
+const BAKED = {
+  blend: ['"morph"', '"fade"'],
+  method: ['"bend"', '"trace"'],
+  fallback: ['"cut"', '"scale"'],
+  spread: ['"1px"', '"2px"'],
+  default: ["true", "false"],
+} as const;
+
+describe("a variable written as a value in a define, in the compile-time channels", () => {
+  for (const keyword of ["const", "store"]) {
+    test(`a morph recipe reads \`method = how\` with \`${keyword} how = "bend"\` as \`method = "bend"\``, () => {
+      const timing = `  timing {\n    trigger = "change"\n    duration = 0.08\n  }`;
+      const literal = compile(morph(`  method = "bend"\n${timing}`));
+      const variable = compile(`${keyword} how = "bend"\n${morph(`  method = how\n${timing}`)}`);
+      expect(JSON.parse(literal.program.morphs?.recipes?.["bend"] ?? "{}").method).toBe("bend");
+      expect(variable.program.morphs).toEqual(literal.program.morphs);
+      expect(variable.diagnostics).toEqual(literal.diagnostics);
+    });
+  }
+
+  for (const [field, [first, second]] of Object.entries(BAKED)) {
+    test(`a morph recipe reads \`${field}\` written as a variable as the literal it holds`, () => {
+      const timing = `  timing {\n    trigger = "change"\n  }`;
+      const extra = field === "method" ? "" : `  method = "match"\n`;
+      for (const value of [first, second]) {
+        const literal = compile(morph(`${extra}  ${field} = ${value}\n${timing}`));
+        const variable = compile(`const v = ${value}\n${morph(`${extra}  ${field} = v\n${timing}`)}`);
+        expect(variable.program.morphs).toEqual(literal.program.morphs);
+        expect(variable.diagnostics).toEqual(literal.diagnostics);
+      }
+    });
+  }
+
+  test("a morph recipe reads `timing.trigger` written as a variable as the literal it holds", () => {
+    const literal = compile(morph(`  method = "match"\n  timing {\n    trigger = "change"\n  }`));
+    const variable = compile(`const when_ = "change"\n${morph(`  method = "match"\n  timing {\n    trigger = when_\n  }`)}`);
+    expect(literal.program.morphs?.change).toEqual({ bend: {} });
+    expect(variable.program.morphs).toEqual(literal.program.morphs);
+    expect(variable.diagnostics).toEqual(literal.diagnostics);
+  });
+
+  test("a baked morph field naming a variable with no literal initial value is reported on that value", () => {
+    const { diagnostics } = compile(`const how = string.lower("BEND")\n${morph(`  method = how\n  timing {\n    trigger = "change"\n  }`)}`);
+    const errors = diagnostics.filter((d: any) => d.severity === 1);
+    expect(errors.map((d: any) => d.text)).toEqual(["how"]);
+    expect(errors[0]!.message).toContain("before the game starts");
+    expect(diagnostics.map((d: any) => d.message).join("\n")).not.toContain("is required");
+  });
+
+  for (const keyword of ["const", "store"]) {
+    test(`a style picture reads \`image = pic\` with \`${keyword} pic = "bg"\` as \`image = "bg"\``, () => {
+      const literal = compile(`define style.card {\n  image = "bg"\n}\n`);
+      const variable = compile(`${keyword} pic = "bg"\ndefine style.card {\n  image = pic\n}\n`);
+      expect(literal.program.styleImages).toEqual({ card: { always: true } });
+      expect(variable.program.styleImages).toEqual(literal.program.styleImages);
+      expect(variable.diagnostics).toEqual(literal.diagnostics);
+    });
+  }
+
+  test("a style picture naming a variable with no literal initial value is left unpreloaded, with no diagnostic", () => {
+    const { program, diagnostics } = compile(`const pic = string.lower("BG")\ndefine style.card {\n  image = pic\n}\n`);
+    expect(program.styleImages).toBeUndefined();
+    expect(diagnostics).toEqual([]);
+  });
+
+  test("a variable in a layer's `method`, a clip's `spread` and a paint's `opacity` reads as the literal it holds", () => {
+    const body = (method: string, spread: string, opacity: string) => `  blend = "fade"
+  layers {
+    lip {
+      blend = "morph"
+      method = ${method}
+    }
+  }
+  clips {
+    {
+      between = { "lip" }
+      targets = { "lip" }
+      spread = ${spread}
+    }
+  }
+  paints {
+    {
+      targets = { "lip" }
+      state = mouth.frown
+      opacity = ${opacity}
+    }
+  }
+  keyframes {
+    from { mouth { state = smile } }
+    to { mouth { state = frown } }
+  }`;
+    const literal = compile(morph(body('"bend"', '"2px"', "0.5")));
+    const variable = compile(`const m = "bend"\nconst s = "2px"\nconst o = 0.5\n${morph(body("m", "s", "o"))}`);
+    expect(JSON.parse(literal.program.morphs?.recipes?.["bend"] ?? "{}").layers.lip.method).toBe("bend");
+    expect(variable.program.morphs).toEqual(literal.program.morphs);
+    expect(variable.diagnostics).toEqual(literal.diagnostics);
+  });
+});
+
+const SESSION_TEXT = `const how = "bend"
+const pic = "bg"
+
+define morph.bend {
+  method = how
+  timing {
+    trigger = "change"
+  }
+}
+
+define style.card {
+  image = pic
+}
+`;
+
+const positionOf = (text: string, offset: number) => {
+  const before = text.slice(0, offset).split("\n");
+  return { line: before.length - 1, character: before.at(-1)!.length };
+};
+
+function session() {
+  const compiler = compilerFor(SESSION_TEXT);
+  let text = `${SESSION_TEXT}\n${SCENE}`;
+  let version = 1;
+  const first = compiler.compile({ textDocument: { uri: URI } }).program;
+  return {
+    compiler,
+    first,
+    replace(find: string, by: string) {
+      const from = text.indexOf(find);
+      expect(from).toBeGreaterThanOrEqual(0);
+      const range = { start: positionOf(text, from), end: positionOf(text, from + find.length) };
+      text = text.slice(0, from) + by + text.slice(from + find.length);
+      version += 1;
+      compiler.updateDocument({ textDocument: { uri: URI, version }, contentChanges: [{ range, text: by }] } as never);
+      return readProgram(compiler.compile({ textDocument: { uri: URI } }).program, text);
+    },
+    cold() {
+      const fresh = new SparkdownCompiler();
+      fresh.configure({
+        files: [
+          { uri: URI, type: "script", name: "main", ext: "sd", text, version: 1, languageId: "sparkdown" },
+          { uri: "file:///mia.svg", type: "image", name: "mia", ext: "svg", data: FACE },
+          { uri: "file:///bg.svg", type: "image", name: "bg", ext: "svg", data: BG },
+        ],
+      } as any);
+      return readProgram(fresh.compile({ textDocument: { uri: URI } }).program, text);
+    },
+  };
+}
+
+describe("an edit after a compile that read a variable in a define", () => {
+  test("an edit that touches neither the variable nor the define reads no morph again and matches a cold compile", () => {
+    const edit = session();
+    const before = { ...edit.compiler.morphWorkStats };
+    const after = edit.replace("Mia smiles.", "Mia grins.");
+    expect(edit.compiler.morphWorkStats).toEqual(before);
+    const cold = edit.cold();
+    expect(after.program.morphs).toEqual(cold.program.morphs);
+    expect(after.program.styleImages).toEqual(cold.program.styleImages);
+    expect(after.program.styleImages).toEqual({ card: { always: true } });
+    expect(after.diagnostics).toEqual(cold.diagnostics);
+  });
+
+  test("a change to the variable's value updates the morph recipe and matches a cold compile", () => {
+    const edit = session();
+    expect(JSON.parse(edit.first.morphs?.recipes?.["bend"] ?? "{}").method).toBe("bend");
+    const before = { ...edit.compiler.morphWorkStats };
+    const after = edit.replace('const how = "bend"', 'const how = "trace"');
+    expect(JSON.parse(after.program.morphs?.recipes?.["bend"] ?? "{}").method).toBe("trace");
+    expect(edit.compiler.morphWorkStats.basesPrepared).toBe(before.basesPrepared + 1);
+    expect(edit.compiler.morphWorkStats.issueCollections).toBe(before.issueCollections + 1);
+    const cold = edit.cold();
+    expect(after.program.morphs).toEqual(cold.program.morphs);
+    expect(after.diagnostics).toEqual(cold.diagnostics);
+  });
+
+  test("a change of the variable to a value read only when the game starts is reported, and its style picture is left unpreloaded", () => {
+    const edit = session();
+    const after = edit.replace('const how = "bend"\nconst pic = "bg"', 'const how = string.lower("BEND")\nconst pic = string.lower("BG")');
+    const cold = edit.cold();
+    expect(after.program.styleImages).toBeUndefined();
+    expect(after.diagnostics.filter((d: any) => d.severity === 1).map((d: any) => d.text)).toEqual(["how"]);
+    expect(after.program.morphs).toEqual(cold.program.morphs);
+    expect(after.diagnostics).toEqual(cold.diagnostics);
+  });
+});

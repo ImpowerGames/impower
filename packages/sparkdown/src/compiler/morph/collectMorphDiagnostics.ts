@@ -20,6 +20,7 @@ import { plainPoseStates, poseStateProblems, readMorphBody, type MorphIssue } fr
 import { validateMorphDeclaration, type MorphDeclaration } from "./validateMorph";
 import { configDefineKind } from "../utils/defineParts";
 import { readConfigDefineBody } from "../lower/lowerers/lowerConfigDefine";
+import type { VariableLookup } from "../utils/variableLiterals";
 
 type Context = { [type: string]: { [name: string]: any } };
 
@@ -128,7 +129,52 @@ export function effectiveMorph(
   return inherit(withoutMorphOwnFields(result), own);
 }
 
-export function readWrittenMorphs(scripts: readonly (MorphScript & { uri: string })[]): WrittenMorph[] {
+const BAKED_POLICY_FIELDS = ["blend", "method", "fallback", "spread"] as const;
+
+function bakedFields(struct: Record<string, unknown>): [Record<string, unknown>, string][] {
+  const fields: [Record<string, unknown>, string][] = [];
+  for (const key of [...BAKED_POLICY_FIELDS, "default"]) fields.push([struct, key]);
+  const layers = struct["layers"];
+  if (isRecord(layers)) {
+    for (const policy of Object.values(layers)) {
+      if (isRecord(policy)) for (const key of BAKED_POLICY_FIELDS) fields.push([policy, key]);
+    }
+  }
+  const timing = struct["timing"];
+  if (isRecord(timing)) fields.push([timing, "trigger"]);
+  for (const [list, keys] of [["clips", ["spread"]], ["paints", ["opacity", "span"]]] as const) {
+    const items = struct[list];
+    if (!Array.isArray(items)) continue;
+    for (const item of items) {
+      if (isRecord(item)) for (const key of keys) fields.push([item, key]);
+    }
+  }
+  return fields;
+}
+
+function unreadVariableIssues(
+  struct: Record<string, unknown>,
+  sources: WeakMap<object, StructSource>,
+  read: (from: number, to: number) => string,
+  lookup: VariableLookup,
+): MorphIssue[] {
+  const issues: MorphIssue[] = [];
+  for (const [holder, key] of bakedFields(struct)) {
+    const span = sources.get(holder)?.values.get(key);
+    if (!span || Object.hasOwn(holder, key)) continue;
+    const name = read(span.from, span.to).trim();
+    if (lookup(name) !== null) continue;
+    issues.push({
+      from: span.from,
+      to: span.to,
+      severity: "error",
+      message: `A morph needs \`${key}\` before the game starts, and \`${name}\` has no value until then. Give \`${name}\` a string, number or boolean as its initial value, or write the value here.`,
+    });
+  }
+  return issues;
+}
+
+export function readWrittenMorphs(scripts: readonly (MorphScript & { uri: string })[], lookup?: VariableLookup): WrittenMorph[] {
   const morphs: WrittenMorph[] = [];
   for (const script of scripts) {
     const ctx: LowerContext = {
@@ -141,8 +187,9 @@ export function readWrittenMorphs(scripts: readonly (MorphScript & { uri: string
       const nameNode = getDescendent("LuauDefineName", node);
       let own: ReturnType<typeof readMorphBody>;
       if (node.name === "LuauDefine") {
-        const read = readConfigDefineBody(node, "morph", ctx, null);
-        own = { struct: read.body, sources: read.sources, issues: read.issues };
+        const read = readConfigDefineBody(node, "morph", ctx, null, lookup);
+        const unread = lookup ? unreadVariableIssues(read.body, read.sources, script.read, lookup) : [];
+        own = { struct: read.body, sources: read.sources, issues: [...read.issues, ...unread] };
       } else {
         own = readMorphBody(findChildByName(node, "LuauMorph_content"), ctx);
       }
@@ -162,9 +209,10 @@ export function collectEffectiveMorphs(
   scripts: readonly (MorphScript & { uri: string })[],
   context: Context,
   inherit: (base: any, override: any) => any,
+  lookup?: VariableLookup,
 ): Map<string, Record<string, unknown>> {
   const result = new Map<string, Record<string, unknown>>();
-  const morphs = readWrittenMorphs(scripts).filter((m) => m.name);
+  const morphs = readWrittenMorphs(scripts, lookup).filter((m) => m.name);
   if (morphs.length === 0) return result;
   const written = new Map<string, Record<string, unknown>>();
   const parents = new Map<string, string>();
@@ -190,9 +238,10 @@ export function collectMorphIssues(
   declared: Context,
   channel?: MorphProgramChannel,
   withdrawn?: { uri: string; from: number; to: number }[],
+  lookup?: VariableLookup,
 ): Map<string, LocatedMorphIssue[]> {
   const result = new Map<string, LocatedMorphIssue[]>();
-  const morphs = readWrittenMorphs(scripts);
+  const morphs = readWrittenMorphs(scripts, lookup);
   if (morphs.length === 0) return result;
   const images = morphImages(context);
   const written = new Map<string, Record<string, unknown>>();

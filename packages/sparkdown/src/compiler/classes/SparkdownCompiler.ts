@@ -275,6 +275,17 @@ import {
   type ImageHolderEntry,
 } from "../utils/layoutElementNames";
 import { collectInlineImages, collectStyleImages } from "../utils/styleImageConditions";
+import {
+  defineVariablesOf,
+  holdsVariableReads,
+  recordVariableReads,
+  resolveVariableFields,
+  variableLiteralOf,
+  type VariableFields,
+  type VariableLiteral,
+  type VariableLiterals,
+  withResolvedFields,
+} from "../utils/variableLiterals";
 import { readStylePictureProps, stylePictureTargets } from "../utils/stylePictureProp";
 import { GAME_WIDE_STATES, isAtRuleState, SHOWING_STATE } from "../constants/selectorStates";
 import { inPlainDefineKey, selectorRefusalAt } from "../utils/selectorRefusal";
@@ -808,9 +819,12 @@ export class SparkdownCompiler {
     string,
     { source: object; value: { [name: string]: any } }
   >;
+  protected _variableLiterals: VariableLiterals = new Map();
+  protected _styleVariables: ReadonlyMap<string, VariableFields> = new Map();
   protected _effectiveMorphsCache?: {
     scripts: string;
     holds: (context: NonNullable<SparkProgram["context"]>) => boolean;
+    variableReads: ReadonlyMap<string, VariableLiteral | null | undefined>;
     morphs: Map<string, Record<string, unknown>>;
     signature: string;
   };
@@ -834,6 +848,7 @@ export class SparkdownCompiler {
     contextFingerprint: string;
     declaredReads: ContextReads;
     declaredFingerprint: string;
+    variableReads: ReadonlyMap<string, VariableLiteral | null | undefined>;
     withdrawn: { uri: string; from: number; to: number }[];
     issuesByUri: Map<string, LocatedMorphIssue[]>;
   };
@@ -1931,6 +1946,8 @@ export class SparkdownCompiler {
     this._memoCandidates = new Map();
     this._contextContributions = [];
     this._contextKeyIds = [];
+    this._variableLiterals = new Map();
+    this._styleVariables = new Map();
     this._contextLayerTypes = new Set();
     this._contextLayerAdded = [];
     this._flowAssetAccum = undefined;
@@ -4049,7 +4066,13 @@ export class SparkdownCompiler {
     if (!unsupported) {
       program.chunks = build.root;
       const defineBindings = new Map<string, { parent: string; site?: DefineSite }>();
+      const literals = new Map<string, VariableLiteral | null>();
+      const styleVariables = new Map<string, VariableFields>();
       for (const [key, value] of parsedStory.variableDeclarations) {
+        const literal = variableLiteralOf(value);
+        if (literal !== undefined) literals.set(key, literal);
+        const variables = defineVariablesOf(value);
+        if (variables?.type === "style") styleVariables.set(variables.name, variables.fields);
         const struct = value.structDefinition;
         const parent = struct?.type?.name;
         const position = struct?.name?.debugMetadata ?? value.identifier?.debugMetadata;
@@ -4063,6 +4086,8 @@ export class SparkdownCompiler {
         }
       }
       program.defineBindings = defineBindings;
+      this._variableLiterals = literals;
+      this._styleVariables = styleVariables;
       this.maybeReseedBinaryTable();
     }
     profile("end", this._profilerId, "program/chunks", uri);
@@ -5798,12 +5823,15 @@ export class SparkdownCompiler {
   protected effectiveMorphs(program: SparkProgram, context: NonNullable<SparkProgram["context"]>) {
     const { scripts, signature: written } = this.morphSources(program);
     const cached = this._effectiveMorphsCache;
-    if (cached && cached.scripts === written && cached.holds(context)) return cached;
+    const literals = this._variableLiterals;
+    if (cached && cached.scripts === written && cached.holds(context) && holdsVariableReads(literals, cached.variableReads)) return cached;
     const { view, reads } = recordContextReads(context);
-    const morphs = collectEffectiveMorphs(scripts, view, (base, override) => this.inheritDefaults(base, override));
+    const variables = recordVariableReads(literals);
+    const morphs = collectEffectiveMorphs(scripts, view, (base, override) => this.inheritDefaults(base, override), variables.lookup);
     const effective = {
       scripts: written,
       holds: holdContextReads(context, reads),
+      variableReads: variables.reads,
       morphs,
       signature: JSON.stringify([...morphs]),
     };
@@ -5905,7 +5933,8 @@ export class SparkdownCompiler {
       cached.scripts === sources.signature &&
       cached.channel === program.morphs &&
       cached.contextFingerprint === contextReadsFingerprint(program.context, cached.contextReads) &&
-      cached.declaredFingerprint === contextReadsFingerprint(declared, cached.declaredReads)
+      cached.declaredFingerprint === contextReadsFingerprint(declared, cached.declaredReads) &&
+      holdsVariableReads(this._variableLiterals, cached.variableReads)
     ) {
       withdrawn = cached.withdrawn;
       issuesByUri = cached.issuesByUri;
@@ -5914,6 +5943,7 @@ export class SparkdownCompiler {
       for (const [scriptUri, count] of sources.morphs) evaluatedIn(morphWork, scriptUri, count);
       const context = recordContextReads(program.context);
       const definitions = recordContextReads(declared);
+      const variables = recordVariableReads(this._variableLiterals);
       withdrawn = [];
       issuesByUri = collectMorphIssues(
         sources.scripts,
@@ -5922,6 +5952,7 @@ export class SparkdownCompiler {
         definitions.view,
         program.morphs,
         withdrawn,
+        variables.lookup,
       );
       this._morphWorkStats.issueCollections += 1;
       if (!this._previewing) {
@@ -5932,6 +5963,7 @@ export class SparkdownCompiler {
           contextFingerprint: contextReadsFingerprint(program.context, context.reads),
           declaredReads: definitions.reads,
           declaredFingerprint: contextReadsFingerprint(declared, definitions.reads),
+          variableReads: variables.reads,
           withdrawn,
           issuesByUri,
         };
@@ -6135,10 +6167,23 @@ export class SparkdownCompiler {
     profile("end", this._profilerId, "validateShowingNames", uri);
   }
 
+  protected stylesWithVariableLiterals(styles: { [name: string]: any } | undefined): { [name: string]: any } | undefined {
+    if (!styles || this._styleVariables.size === 0) return styles;
+    let view: { [name: string]: any } | undefined;
+    for (const [name, fields] of this._styleVariables) {
+      if (!Object.hasOwn(styles, name)) continue;
+      const resolved = resolveVariableFields(fields, (variable) => this._variableLiterals.get(variable));
+      if (!resolved) continue;
+      view ??= { ...styles };
+      view[name] = withResolvedFields(styles[name], resolved);
+    }
+    return view ?? styles;
+  }
+
   populateStyleImages(program: SparkProgram) {
     this._passWork.pass("populateStyleImages", "keys").evaluated +=
       Object.keys(program.context?.["style"] ?? {}).length + this.sparkleKeys(program);
-    const found = collectStyleImages(program.context?.["style"]);
+    const found = collectStyleImages(this.stylesWithVariableLiterals(program.context?.["style"]));
     const sparkle = program.sparkle;
     const inline = collectInlineImages([sparkle?.layouts, sparkle?.screens, sparkle?.components]);
     for (const name of inline) {
