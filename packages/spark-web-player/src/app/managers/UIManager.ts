@@ -2398,15 +2398,31 @@ export default class UIManager extends Manager {
     if (!morphs || !overlay) {
       return { layers: [], unprepared: false };
     }
-    const draws = ops.some((op) => {
+    const drawn = ops.flatMap((op) => {
       const msg = op as RequestMessage;
-      return WriteImageMessage.type.isRequest(msg) && plan.get(op) !== "skip" && msg.params.instructions.some(drawsPicture);
+      return WriteImageMessage.type.isRequest(msg) && plan.get(op) !== "skip" ? msg.params.instructions.filter(drawsPicture) : [];
     });
-    const shown = morphs.layersIn(overlay);
-    const frame = overlay.parentElement ? MeasureFrame.for(overlay) : undefined;
-    if (!draws && shown.length === 0) {
+    if (drawn.length === 0 && morphs.layersIn(overlay).length === 0) {
       return { layers: [], unprepared: false };
     }
+    const letGo = morphs.request(drawn.map((instruction) => instruction.content!));
+    try {
+      return this.measureDrawing(morphs, overlay, params, ops, plan, drawn.length > 0);
+    } finally {
+      letGo();
+    }
+  }
+
+  protected measureDrawing(
+    morphs: MorphPlayback,
+    overlay: HTMLElement,
+    params: BeatParams,
+    ops: IMessage[],
+    plan: Map<IMessage, WriteDecision>,
+    draws: boolean,
+  ): { layers: MorphLayer[]; unprepared: boolean } {
+    const shown = morphs.layersIn(overlay);
+    const frame = overlay.parentElement ? MeasureFrame.for(overlay) : undefined;
     const rehearsal = frame ? this.rehearse(frame, params, ops, plan) : undefined;
     if (!rehearsal) {
       return { layers: [], unprepared: draws };
