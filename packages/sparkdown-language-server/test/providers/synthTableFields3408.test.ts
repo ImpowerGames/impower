@@ -121,6 +121,39 @@ describe("synth define table values offer their nested fields (#3408)", { timeou
     expect(labels("define chime as synth with\n  arpeggio = { direction = [[x]], st@1 }\nend\n")).toContain("steps");
   });
 
+  it("offers nothing inside a positional long string", () => {
+    for (const source of [
+      "define chime as synth with\n  arpeggio = { [[\n    st@1\n  ]] }\nend\n",
+      "define chime as synth with\n  arpeggio = { [=[st@1]=] }\nend\n",
+      "define chime as synth with\n  arpeggio = { [[\n    st@1",
+    ]) {
+      expect(labels(source)).toEqual([]);
+    }
+  });
+
+  it("reads a key whose = follows a comment", async () => {
+    expect(labels("define chime as synth with\n  arpeggio = {\n    steps --[[ note ]] = { { t@1 } }\n  }\nend\n")).toEqual(
+      expect.arrayContaining(["tone", "level", "phase", "shape"]),
+    );
+    expect(labels("define chime as synth with\n  arpeggio = {\n    rate --[[ note ]] = 40,\n    st@1\n  }\nend\n")).not.toContain("rate");
+    const text = "define chime as synth with\n  arpeggio = { rate --[[ note ]] = 40 }\nend\n";
+    expect(await hoverAt("rate", text)).toContain("**arpeggio.rate**");
+  });
+
+  it("never offers a define's top-level fields inside a table value", () => {
+    for (const source of [
+      "define chime as synth with\n  arpeggio = {\n    rate = 40\n    st@1\n  }\nend\n",
+      "define chime as synth with\n  arpeggio = {\n    direction =\n      u@1\n  }\nend\n",
+      "define chime as synth with\n  arpeggio = {\n    unknown = {\n      st@1\n    }\n  }\nend\n",
+      "define chime as synth with\n  shape = {\n    st@1\n  }\nend\n",
+    ]) {
+      const result = labels(source);
+      expect(result).not.toContain("envelope");
+      expect(result).not.toContain("steps");
+    }
+    expect(labels("define chime as synth with\n  env@1\nend\n")).toContain("envelope");
+  });
+
   it("describes no field a synth does not have", async () => {
     const text = "define chime as synth with\n  arpeggio = { step = { { pitch = 0 } } }\nend\n";
     expect(await hoverAt("arpeggio", text)).toContain("**arpeggio**");

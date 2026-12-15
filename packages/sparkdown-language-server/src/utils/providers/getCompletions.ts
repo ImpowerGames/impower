@@ -84,7 +84,7 @@ import { getParentSectionPath } from "../syntax/getParentSectionPath";
 import { addPropPlace, getAddValueCompletions } from "./addPropHelp";
 import { getFromValueCompletions, layoutWords } from "./fromPropHelp";
 import { getLayoutPropCompletions } from "./clearPropHelp";
-import { getSynthFieldCompletions } from "./synthFieldHelp";
+import { getSynthFieldCompletions, insideDefineTable } from "./synthFieldHelp";
 import { customPropertyTypingAt, getCustomPropertyCompletions } from "./customPropertyHelp";
 import { getStylePictureNameCompletions, pictureAttributeRequest, stylePictureTypingAt } from "./styleImageHelp";
 import { getMorphCompletions } from "./getMorphCompletions";
@@ -2936,7 +2936,8 @@ const completionsAt = (
     if (
       keying &&
       (!braceStructPath || !braceBlock) &&
-      /^\s*[A-Za-z_][\w-]*$/.test(entryBefore)
+      /^\s*[A-Za-z_][\w-]*$/.test(entryBefore) &&
+      !insideDefineTable(tree, documentCursorOffset)
     ) {
       const blockPath = defineBlockPathAt(tree, documentCursorOffset, read);
       addStructPropertyNameCompletions(

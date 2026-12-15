@@ -5,6 +5,7 @@ import { type DefinitionDeclaration } from "@impower/sparkdown/src/compiler/util
 import { defineTypeNode } from "@impower/sparkdown/src/compiler/utils/defineParts";
 import { getContextEntry } from "@impower/sparkdown/src/compiler/utils/getContextEntry";
 import { declarationKind, SYNTH_TYPE } from "@impower/sparkdown/src/compiler/utils/synthDeclarationAt";
+import { readLuauTrivia } from "@impower/sparkdown/src/compiler/typecheck/readLuauAst";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { type SyntaxNode, type Tree } from "@lezer/common";
 import {
@@ -20,16 +21,15 @@ import {
 
 const LIST_ITEM = "[]";
 
-const LUAU_COMMENT = /--\[(=*)\[[\s\S]*?(?:\]\1\]|$)|--[^\n]*/g;
+const IDENTIFIER = /^[A-Za-z_]\w*$/;
 
-const LUAU_STRINGS = new Set([
-  "LuauDoubleQuotedString",
-  "LuauSingleQuotedString",
-  "LuauInterpolatedString",
-  "LuauMultilineString",
-]);
+const LONG_BRACKET = /^\[(=*)\[/;
 
-const ENTRY_BOUNDARIES =new Set(["LuauTable_content", "LuauAssignmentOperation", "LuauPropertyDefinition", "LuauDefine"]);
+const OPENERS = new Set(["{", "(", "["]);
+
+const CLOSERS = new Set(["}", ")", "]"]);
+
+const ENTRY_BOUNDARIES = new Set(["LuauTable_content", "LuauAssignmentOperation", "LuauPropertyDefinition", "LuauDefine"]);
 
 type FieldShape = "table" | "list" | "value";
 
@@ -149,15 +149,18 @@ const ancestorNamed = (node: SyntaxNode, name: string) => {
   return null;
 };
 
+const isTrivia = (node: SyntaxNode) =>
+  node.name === "ExtraWhitespace" || node.name === "Newline" || node.name.endsWith("Comment");
+
 const previousSibling = (node: SyntaxNode) => {
   let sibling = node.prevSibling;
-  while (sibling && (sibling.name === "ExtraWhitespace" || sibling.name === "Newline")) sibling = sibling.prevSibling;
+  while (sibling && isTrivia(sibling)) sibling = sibling.prevSibling;
   return sibling;
 };
 
 const nextSibling = (node: SyntaxNode) => {
   let sibling = node.nextSibling;
-  while (sibling && (sibling.name === "ExtraWhitespace" || sibling.name === "Newline")) sibling = sibling.nextSibling;
+  while (sibling && isTrivia(sibling)) sibling = sibling.nextSibling;
   return sibling;
 };
 
@@ -226,34 +229,51 @@ const writtenKeys = (table: SyntaxNode, read: (from: number, to: number) => stri
   return keys;
 };
 
-const insideString = (tree: Tree, offset: number) => {
-  for (let node: SyntaxNode | null = tree.resolveInner(offset, -1); node; node = node.parent) {
-    if (LUAU_STRINGS.has(node.name) && node.from < offset) {
-      const end = node.getChild(`${node.name}_end`);
-      return offset < node.to || !end || end.from === end.to;
-    }
-    if (node.name === "LuauTable") return false;
-  }
-  return false;
+const closesLongBracket = (text: string, from: number) => {
+  const open = LONG_BRACKET.exec(text.slice(from));
+  return !!open && text.length >= from + open[0].length * 2 && text.endsWith(`]${open[1]}]`);
+};
+
+const unterminatedString = (text: string) => {
+  if (LONG_BRACKET.test(text)) return !closesLongBracket(text, 0);
+  const quote = text[0];
+  if (quote !== '"' && quote !== "'" && quote !== "`") return false;
+  if (text.length < 2 || !text.endsWith(quote)) return true;
+  const escapes = /\\*$/.exec(text.slice(1, -1))![0].length;
+  return escapes % 2 === 1;
 };
 
 const typedEntry = (
   table: SyntaxNode,
   offset: number,
   read: (from: number, to: number) => string,
-): { inComment: true } | { inComment: false; typed: string | null } => {
-  const content = table.getChild("LuauTable_content");
-  let start = content?.from ?? table.getChild("LuauTable_begin")?.to ?? table.from + 1;
-  for (let child = content?.firstChild; child && child.from < offset; child = child.nextSibling) {
-    if (child.name === "LuauCommaSeparator" || child.name === "LuauSemicolonSeparator") start = child.from + 1;
+): { inTrivia: true } | { inTrivia: false; typed: string | null } => {
+  const text = read(table.getChild("LuauTable_begin")?.to ?? table.from + 1, offset);
+  const { tokens, comments } = readLuauTrivia(text, 0, text.length);
+  const comment = comments.at(-1);
+  if (comment && comment.to === text.length) {
+    if (comment.line || !closesLongBracket(text.slice(comment.from, comment.to), 2)) return { inTrivia: true };
   }
-  const raw = read(start, offset);
-  const last = [...raw.matchAll(LUAU_COMMENT)].at(-1);
-  const closedBlock = last?.[1] !== undefined && last[0].endsWith(`]${last[1]}]`) && last[0].length >= last[1].length * 2 + 6;
-  if (last && !closedBlock && last.index + last[0].length === raw.length) return { inComment: true };
-  const typed = raw.replace(LUAU_COMMENT, "");
-  return { inComment: false, typed: /^\s*(?:[A-Za-z_]\w*)?$/.test(typed) ? typed.trim() : null };
+  const last = tokens.at(-1);
+  if (last && last.to === text.length && unterminatedString(last.text)) return { inTrivia: true };
+  let depth = 0;
+  let entryStart = 0;
+  tokens.forEach((token, index) => {
+    if (OPENERS.has(token.text)) depth += 1;
+    else if (CLOSERS.has(token.text)) depth -= 1;
+    else if (depth === 0 && (token.text === "," || token.text === ";")) entryStart = index + 1;
+  });
+  const entry = tokens.slice(entryStart);
+  const typed =
+    entry.length === 0
+      ? ""
+      : entry.length === 1 && IDENTIFIER.test(entry[0]!.text) && entry[0]!.to === text.length
+        ? entry[0]!.text
+        : null;
+  return { inTrivia: false, typed };
 };
+
+export const insideDefineTable = (tree: Tree, offset: number) => innermostTable(tree, offset) != null;
 
 export const getSynthFieldCompletions = (
   tree: Tree,
@@ -265,7 +285,7 @@ export const getSynthFieldCompletions = (
   const table = innermostTable(tree, offset);
   if (!table || !enclosingSynthDefine(table, read, program)) return null;
   const entry = typedEntry(table, offset, read);
-  if (entry.inComment || insideString(tree, offset)) return [];
+  if (entry.inTrivia) return [];
   const path = entry.typed == null ? null : tablePath(table, read);
   const field = path ? fieldAt(path, program, config) : null;
   if (!path || !field || field.shape === "value") return null;
