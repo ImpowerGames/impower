@@ -83,6 +83,18 @@ describe("editor help for the stream block (I-2743)", () => {
     });
   });
 
+  it("describes the kind on hover in `define stream.NAME { … }`", async () => {
+    const define = `${LAYOUT}\ndefine stream.phone {\n  advance = "auto"\n}\n`;
+    expect(await hoverAt(define, "stream.phone")).toEqual({
+      value: STREAM_BLOCK_DESCRIPTION,
+      marked: "stream",
+    });
+    expect(await hoverAt(define, "advance =")).toEqual({
+      value: STREAM_SETTING_DOCS["advance"],
+      marked: "advance",
+    });
+  });
+
   it("describes each setting on hover", async () => {
     expect(await hoverAt(BLOCK, "advance =")).toEqual({
       value: STREAM_SETTING_DOCS["advance"],

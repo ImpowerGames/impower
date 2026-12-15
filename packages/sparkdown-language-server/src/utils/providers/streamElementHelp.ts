@@ -42,11 +42,11 @@ export const AVATAR_ELEMENT_DESCRIPTION =
 export const STREAM_BLOCK_DESCRIPTION = [
   "`define stream.NAME { … }` sets the streams in the layout of that name.",
   "",
-  "- `advance`: `click` (the built-in value), where each line waits for a click, or `auto`, where each line follows the one before it.",
-  "- `pause`: with `auto`, how long after a line finishes typing the next one starts. The built-in value is `0.4s`.",
-  "- `clear`: `never` (the built-in value), where entries stay until `[[clear NAME]]`, or `run`, where the entries of earlier runs leave when a new run starts.",
+  "- `advance`: `\"click\"` (the built-in value), where each line waits for a click, or `\"auto\"`, where each line follows the one before it.",
+  "- `pause`: with `\"auto\"`, how long after a line finishes typing the next one starts. The built-in value is `\"0.4s\"`.",
+  "- `clear`: `\"never\"` (the built-in value), where entries stay until `[[clear NAME]]`, or `\"run\"`, where the entries of earlier runs leave when a new run starts.",
   "- `carry`: how many of the newest entries stay through a clear. The built-in value is `0`.",
-  "- `stack`: `top` (the built-in value), where lines fill the stream from its top, or `bottom`, where each line arrives at the bottom and the entries before it move up.",
+  "- `stack`: `\"top\"` (the built-in value), where lines fill the stream from its top, or `\"bottom\"`, where each line arrives at the bottom and the entries before it move up.",
   "",
   "A stream that advances by itself waits for a click at the last line before the story leaves it and at any line that ends with `>`. Its lines are gathered first, so it makes room for all of them before the first one shows.",
   "",
@@ -62,15 +62,15 @@ export const STREAM_BLOCK_DESCRIPTION = [
 
 export const STREAM_SETTING_DOCS: Readonly<Record<string, string>> = {
   advance:
-    "`click` or `auto`. With `click`, the built-in value, each line waits for a click. With `auto`, each line follows the one before it, and the stream waits for a click at the last line before the story leaves it and at any line that ends with `>`.",
+    "`\"click\"` or `\"auto\"`. With `\"click\"`, the built-in value, each line waits for a click. With `\"auto\"`, each line follows the one before it, and the stream waits for a click at the last line before the story leaves it and at any line that ends with `>`.",
   pause:
-    "A time, such as `0.6s` or `600ms`. With `advance = \"auto\"`, how long after a line finishes typing the next one starts. The built-in value is `0.4s`.",
+    "A time, such as `\"0.6s\"` or `\"600ms\"`. With `advance = \"auto\"`, how long after a line finishes typing the next one starts. The built-in value is `\"0.4s\"`.",
   clear:
-    "`never` or `run`. With `never`, the built-in value, entries stay until `[[clear NAME]]` or `[[close NAME]]`. With `run`, the entries of earlier runs leave when a new run starts, and the stream is gathered to its next clear, so each page is sized on its own. The leaving entries play their `@hide`, the carried ones move to their new place, and then the next line starts. The stream's box keeps the leaving page's size until those entries are removed, then changes size once, unless an entry's own `@hide` or `@initial` look changes its size.",
+    "`\"never\"` or `\"run\"`. With `\"never\"`, the built-in value, entries stay until `[[clear NAME]]` or `[[close NAME]]`. With `\"run\"`, the entries of earlier runs leave when a new run starts, and the stream is gathered to its next clear, so each page is sized on its own. The leaving entries play their `@hide`, the carried ones move to their new place, and then the next line starts. The stream's box keeps the leaving page's size until those entries are removed, then changes size once, unless an entry's own `@hide` or `@initial` look changes its size.",
   carry:
     "A count, such as `1`. How many of the newest entries stay through a clear, with `clear = \"run\"` and with `[[clear NAME]]`. A kept entry is `@carried`. The built-in value is `0`.",
   stack:
-    "`top` or `bottom`. With `top`, the built-in value, lines fill the stream from its top. With `bottom`, each line arrives at the bottom of the stream and the entries before it move up, by their `layout` transition when they have one. A gathered run keeps the room for its lines that have not started above the shown entries, and a stream taller than its entries holds them at its bottom unless its own style aligns them. At a clear, the carried entries move once, to the place just above the new run's first line, which then arrives at the bottom without moving them; a line that continues a carried entry with another speaker or variant builds it anew there.",
+    "`\"top\"` or `\"bottom\"`. With `\"top\"`, the built-in value, lines fill the stream from its top. With `\"bottom\"`, each line arrives at the bottom of the stream and the entries before it move up, by their `layout` transition when they have one. A gathered run keeps the room for its lines that have not started above the shown entries, and a stream taller than its entries holds them at its bottom unless its own style aligns them. At a clear, the carried entries move once, to the place just above the new run's first line, which then arrives at the bottom without moving them; a line that continues a carried entry with another speaker or variant builds it anew there.",
 };
 
 const STACK_VALUE_DOCS: Readonly<Record<string, string>> = {
@@ -231,7 +231,11 @@ export const getStreamBlockHover = (
 ): Hover | null => {
   const offset = document.offsetAt(position);
   const stack = getStack<SparkdownNodeName>(tree, offset, 1);
-  const keyword = stack.find((node) => node.name === "LuauStreamKeyword");
+  const keyword = stack.find(
+    (node) =>
+      node.name === "LuauStreamKeyword" ||
+      (node.name === "LuauDefineKindName" && document.read(node.from, node.to) === STREAM_ELEMENT),
+  );
   if (keyword) {
     return {
       contents: { kind: MarkupKind.Markdown, value: STREAM_BLOCK_DESCRIPTION },

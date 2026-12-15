@@ -410,7 +410,7 @@ Each theme entry is a custom property too, named `__theme_` followed by its kind
 
 ## Layout
 
-The `child-*` props go on the **parent** and arrange its children; `align`,
+The `child_*` props go on the **parent** and arrange its children; `align`,
 `grow`, `shrink`, `basis`, and `order` go on a **child** and control how it sits
 among its siblings.
 
@@ -458,7 +458,7 @@ among its siblings.
 | `text_decoration_color`     | Sets the color of the underline or strikethrough.                 | `<color>`                              |
 | `text_decoration_thickness` | Sets the thickness of the underline or strikethrough.             | `<length>`                             |
 | `text_underline_offset`     | Adjusts how far below the text the underline appears.             | `<length>`                             |
-| `text-direction`            | Determines whether text is written left-to-right or right-to-left | `auto`, `ltr`, `rtl`                   |
+| `text_direction`            | Determines whether text is written left-to-right or right-to-left | `auto`, `ltr`, `rtl`                   |
 
 > When using `ellipsis` for `text_overflow`, make sure the element has `overflow` set to `false` and a fixed width (not `auto`).
 

@@ -54,9 +54,9 @@ define config.ui {
 // matching a design system should be a per-project override, not a fork of the
 // builtins.
 //
-// A colour is a `define … as color`, and `--theme-color-<name>` is generated
-// from those. (The `theme NAME { … }` keyword is a separate token struct and
-// does not feed this — worth knowing before reaching for it.) So overriding the
+// A colour is a `define color.NAME { … }`, and `--theme-color-<name>` is
+// generated from those. (A `define theme.NAME { … }` is a separate token struct
+// and does not feed this — worth knowing before reaching for it.) So overriding the
 // ~16 tokens the builtin styles actually reference repaints everything built on
 // them, without touching a single style rule.
 //
@@ -89,10 +89,8 @@ define config.ui {
 //   slate_70  h5                                      sky_60    link text, accent
 //                                                     sky_70    link hover text
 //
-// (Annotating each `define` on its own line would be the obvious thing and is a
-// trap: after `end`, a `--` opens an EM DASH in display context, not a comment,
-// so `end -- primary` parses as a character named "-- primary". `//` is the
-// comment that survives here, and only on a line of its own.)
+// (A note can follow each `define` on its own line: after the closing `}`, a
+// `--` is a comment, as in `define color.sky_50 { value = "#017fc0" } -- link`.)
 
 define color.slate_20 { value = "#13171f" }
 define color.slate_30 { value = "#1c212c" }
