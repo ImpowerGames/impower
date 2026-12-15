@@ -1,11 +1,9 @@
 import type { Expression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/Expression";
+import { setStructField } from "../../../runtime/StructDefinition";
 
 export class ConfigVariable {
   constructor(readonly expression: Expression) {}
 }
-
-const setField = (target: Record<string, unknown>, key: string, value: unknown) =>
-  Object.defineProperty(target, key, { value, writable: true, enumerable: true, configurable: true });
 
 export function withoutVariables(value: Record<string, unknown>): Record<string, unknown>;
 export function withoutVariables(value: unknown): unknown;
@@ -30,9 +28,9 @@ export function withoutVariables(value: unknown): unknown {
     if (copy === null && kept === item) continue;
     if (copy === null) {
       copy = {};
-      for (const [k, v] of entries.slice(0, index)) setField(copy, k, v);
+      for (const [k, v] of entries.slice(0, index)) setStructField(copy, k, v);
     }
-    if (kept !== undefined) setField(copy, key, kept);
+    if (kept !== undefined) setStructField(copy, key, kept);
   }
   return copy ?? value;
 }
@@ -41,10 +39,10 @@ export function onlyVariables(value: Record<string, unknown>): Record<string, un
   const kept: Record<string, unknown> = {};
   for (const [key, item] of Object.entries(value)) {
     if (item instanceof ConfigVariable || (Array.isArray(item) && withoutVariables(item) !== item)) {
-      setField(kept, key, item);
+      setStructField(kept, key, item);
     } else if (item && typeof item === "object" && !Array.isArray(item)) {
       const inner = onlyVariables(item as Record<string, unknown>);
-      if (Object.keys(inner).length > 0) setField(kept, key, inner);
+      if (Object.keys(inner).length > 0) setStructField(kept, key, inner);
     }
   }
   return kept;
