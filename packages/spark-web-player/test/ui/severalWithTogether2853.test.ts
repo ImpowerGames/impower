@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
 import { animations, TimedAnimation, TimedEffect, timeline } from "./timedAnimation";
-import { runsOf } from "@impower/spark-engine/test/harness/markedRuns";
+import { partsOf } from "@impower/spark-engine/test/harness/markedParts";
 
 const source = `define P as image with
   src = "https://example.com/p.png"
@@ -36,7 +36,7 @@ async function setup() {
 
 async function play(line: string) {
   const h = await setup();
-  const beat = h.game.module.interpreter.parse(runsOf(line), "main", {} as any);
+  const beat = h.game.module.interpreter.parse(partsOf(line), "main", {} as any);
   void h.game.module.ui.image.write("portrait", beat.image!["portrait"]!, false);
   for (let i = 0; i < 10; i += 1) {
     await flushMicrotasks(10);

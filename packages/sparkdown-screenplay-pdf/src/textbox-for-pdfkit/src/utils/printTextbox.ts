@@ -6,7 +6,7 @@ import { TextOptions } from "../types/TextOptions";
 import { wrapTextbox } from "./wrapTextbox";
 import { getFontAscent } from "./fontHandler";
 import { drawEmojiChunk, getEmojiProvider } from "../../../emoji/emojiText";
-import { drawFaceRuns } from "../../../utils/fallbackFonts";
+import { drawFaceSegments } from "../../../utils/fallbackFonts";
 
 export const printTextbox = (
   doc: PDFKit.PDFDocument,
@@ -82,7 +82,7 @@ const printLines = (
           textPart.fontSize ??
           (doc as unknown as { _fontSize?: number })._fontSize ??
           12;
-        drawnEnd = drawFaceRuns(
+        drawnEnd = drawFaceSegments(
           doc,
           textPart.text,
           xPosition,

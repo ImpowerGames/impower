@@ -40,18 +40,18 @@ import {
   displayText,
 } from "../utils/displayCall";
 import {
-  collectDisplayRuns,
-  writeRunRange,
-  type RunPiece,
+  collectStoryParts,
+  writePartRange,
+  type PartPiece,
 } from "../utils/displaySpans";
-import { pieceObjects } from "../utils/runObjects";
+import { pieceObjects } from "../utils/partObjects";
 import {
   inlineGluedAlternatorFrom,
   isInlineGluedAlternator,
   lowerInlineGluedAlternator,
 } from "./lowerDisplay";
 import { readCueNode } from "../utils/cueSource";
-import type { DisplayCue } from "../../../display/displayRuns";
+import type { StoryCue } from "../../../display/storyParts";
 import { lowerTagContent } from "../utils/lowerTagContent";
 import { recordAlternatorSource } from "../utils/statementShape";
 import { statementSource } from "../utils/statementSource";
@@ -270,7 +270,7 @@ function chosenTextAsDisplayCall(
   relowerStart: () => ContentList,
   endsFlow: boolean,
   onward: boolean,
-  cue: DisplayCue | undefined,
+  cue: StoryCue | undefined,
   ctx: LowerContext,
 ): {
   inner: ParsedObject[];
@@ -397,7 +397,7 @@ function appendNodeContent(
   from = captureNode.from,
   to = captureNode.to,
 ): boolean {
-  const spans = collectDisplayRuns(captureNode, from, to, ctx, isChoiceTextOpaque);
+  const spans = collectStoryParts(captureNode, from, to, ctx, isChoiceTextOpaque);
   const spanCursor = { code: 0, mark: 0 };
   const alternators: SyntaxNode[] = [];
   const findAlternators = (node: SyntaxNode): void => {
@@ -420,7 +420,7 @@ function appendNodeContent(
 
   let appended = false;
   let cursor = from;
-  let buffer: RunPiece[] = [];
+  let buffer: PartPiece[] = [];
   const flushBuffer = (): void => {
     const leading = trimStart && list.content.length === 0;
     const pieces = leading ? withoutLeadingWhitespace(buffer) : buffer;
@@ -431,7 +431,7 @@ function appendNodeContent(
     }
   };
   const flushText = (until: number): void => {
-    buffer.push(...writeRunRange(spans, cursor, until, ctx, spanCursor));
+    buffer.push(...writePartRange(spans, cursor, until, ctx, spanCursor));
     cursor = Math.max(cursor, until);
   };
   for (const m of inRange) {
@@ -467,7 +467,7 @@ function appendNodeContent(
   return appended;
 }
 
-function withoutLeadingWhitespace(pieces: readonly RunPiece[]): RunPiece[] {
+function withoutLeadingWhitespace(pieces: readonly PartPiece[]): PartPiece[] {
   const out = [...pieces];
   while (typeof out[0] === "string") {
     const text = out[0].trimStart();

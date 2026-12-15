@@ -2,9 +2,9 @@ import {
   canonicalDirective,
   canonicalTag,
   deepFreeze,
-  type CarriedDirective,
+  type CompiledDirective,
   type CompiledTag,
-} from "../display/displayRuns";
+} from "../display/storyParts";
 import { setStructField, type StructDefinitionTable } from "../runtime/StructDefinition";
 import { ByteReader } from "./ByteReader";
 import { ByteWriter } from "./ByteWriter";
@@ -584,7 +584,7 @@ const SECTIONS: { readonly [K in keyof PackedSections]: Codec<PackedSections[K]>
   structDefinitions,
   chunkParts: keyedOf(RECORDS.chunkParts),
   tags: listOf(jsonItem<CompiledTag>("tag", canonicalTag)),
-  directives: listOf(jsonItem<CarriedDirective>("directive", canonicalDirective)),
+  directives: listOf(jsonItem<CompiledDirective>("directive", canonicalDirective)),
 };
 
 export const PACKED_SECTION_NAMES = Object.keys(SECTIONS) as readonly (keyof PackedSections)[];

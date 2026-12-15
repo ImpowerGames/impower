@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { testCompiler } from "../engineUnderTest";
-import { continueShown, makeRuntimeStoryFromSource, shownRuns, type RecordingContext } from "./runtimeRecordingHarness";
+import { continueShown, makeRuntimeStoryFromSource, shownParts, type RecordingContext } from "./runtimeRecordingHarness";
 
 const compile = (text: string) => {
   const compiler = testCompiler();
@@ -473,7 +473,7 @@ end
       expect(errors).toEqual([]);
       const story = makeRuntimeStoryFromSource(source, context).story;
       story.Continue();
-      expect(story.currentChoices.map((c: any) => shownRuns(c.runs))).toEqual([
+      expect(story.currentChoices.map((c: any) => shownParts(c.parts))).toEqual([
         `Go ${open}far away${close} home`,
       ]);
     });
@@ -484,7 +484,7 @@ end
       expect(errors).toEqual([]);
       const story = makeRuntimeStoryFromSource(source, context).story;
       story.Continue();
-      expect(story.currentChoices.map((c: any) => shownRuns(c.runs))).toEqual(["Go <b=1>far</b> away* home"]);
+      expect(story.currentChoices.map((c: any) => shownParts(c.parts))).toEqual(["Go <b=1>far</b> away* home"]);
     });
 
     test("a lone `*/` before a comment stays text and the comment is not shown", (context) => {

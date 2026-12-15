@@ -27,7 +27,7 @@ import { VariableAssignment } from "../../src/inkjs/compiler/Parser/ParsedHierar
 import { VariableReference } from "../../src/inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableReference";
 import { Weave } from "../../src/inkjs/compiler/Parser/ParsedHierarchy/Weave";
 import { CompiledBlock } from "../../src/compiler/classes/annotators/CompilationAnnotator";
-import { RunObject, RunsExpression } from "../../src/compiler/lower/utils/runObjects";
+import { PartObject, PartsExpression } from "../../src/compiler/lower/utils/partObjects";
 import { collectDefineTypeNames } from "../../src/compiler/utils/collectDefineTypeNames";
 import { scopeDefineInstances } from "../../src/compiler/utils/scopeDefineInstances";
 import { createLowerContextFromSource } from "../../src/compiler/lower/context";
@@ -264,12 +264,12 @@ function expressionToJson(expr: Expression | null | undefined): unknown {
         }) ?? [],
     };
   }
-  if (expr instanceof RunsExpression) {
+  if (expr instanceof PartsExpression) {
     return {
-      type: "RunsExpression",
+      type: "PartsExpression",
       content: expr.content.map((c) => {
         if (c instanceof Text) return c.text;
-        if (c instanceof RunObject) return { run: c.run };
+        if (c instanceof PartObject) return { part: c.part };
         if (c instanceof Expression) return expressionToJson(c);
         return { type: c.constructor.name };
       }),

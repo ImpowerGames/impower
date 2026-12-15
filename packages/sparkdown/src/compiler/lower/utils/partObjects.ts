@@ -1,15 +1,15 @@
 import { Expression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/Expression";
 import { ParsedObject } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Object";
 import { Text } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Text";
-import type { DisplayRun } from "../../../display/displayRuns";
+import type { StoryPart } from "../../../display/storyParts";
 import type { ProgramEmitter } from "../../../program/ProgramEmitter";
 import { Op, RunKind, STRING_RUNS } from "../../../program/ProgramInstructions";
-import type { RunPiece } from "./displaySpans";
+import type { PartPiece } from "./displaySpans";
 
-export type RunMarker = Exclude<DisplayRun, { kind: "text" } | { kind: "value" }> | "valueOpen" | "valueClose";
+export type PartMarker = Exclude<StoryPart, { kind: "text" } | { kind: "value" }> | "valueOpen" | "valueClose";
 
-export class RunObject extends ParsedObject {
-  constructor(public readonly run: RunMarker) {
+export class PartObject extends ParsedObject {
+  constructor(public readonly part: PartMarker) {
     super();
   }
 
@@ -22,7 +22,7 @@ export class RunObject extends ParsedObject {
   }
 
   public override EmitProgram(emitter: ProgramEmitter): void {
-    const run = this.run;
+    const run = this.part;
     if (run === "valueOpen") {
       emitter.emit(Op.Run, 0, RunKind.ValueOpen);
     } else if (run === "valueClose") {
@@ -39,7 +39,7 @@ export class RunObject extends ParsedObject {
   public override readonly toString = (): string => "";
 }
 
-export class RunsExpression extends Expression {
+export class PartsExpression extends Expression {
   constructor(content: ParsedObject[]) {
     super();
     this.AddContent(content);
@@ -78,14 +78,14 @@ export class RunsExpression extends Expression {
   }
 }
 
-export function pieceObjects(pieces: readonly RunPiece[]): ParsedObject[] {
+export function pieceObjects(pieces: readonly PartPiece[]): ParsedObject[] {
   return pieces.flatMap((piece): ParsedObject[] => {
     if (typeof piece === "string") return piece ? [new Text(piece)] : [];
     if (piece.kind === "text" || piece.kind === "value") return piece.text ? [new Text(piece.text)] : [];
-    return [new RunObject(piece)];
+    return [new PartObject(piece)];
   });
 }
 
 export function valueObjects(obj: ParsedObject): ParsedObject[] {
-  return [new RunObject("valueOpen"), obj, new RunObject("valueClose")];
+  return [new PartObject("valueOpen"), obj, new PartObject("valueClose")];
 }

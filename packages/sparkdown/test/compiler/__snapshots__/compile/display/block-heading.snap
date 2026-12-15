@@ -33,7 +33,7 @@
                 {
                   "key": "text",
                   "value": {
-                    "type": "RunsExpression",
+                    "type": "PartsExpression",
                     "content": [
                       "A MOONLIT ROOFTOP"
                     ]

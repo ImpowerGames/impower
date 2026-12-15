@@ -17,7 +17,7 @@ export {
   directiveText,
   displayRouting,
   runToEnd,
-  shownRuns,
+  shownParts,
 } from "./runtimeTestHarness";
 export type { RecordingContext } from "../corpus/recordedStory";
 export type { CorpusStory } from "../corpus/CorpusStory";
