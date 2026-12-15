@@ -623,11 +623,11 @@ interface Written extends Seen {
 }
 
 function spyOnChunks(harness: ReturnType<typeof createHarness>): Seen[] {
-  const interpreter = (harness.game.module as any).interpreter;
+  const parser = (harness.game.module as any).interpreter._parser;
   const seen: Seen[] = [];
-  const original = interpreter.directiveChunk.bind(interpreter);
-  interpreter.directiveChunk = (directive: { kind: string; assets: string[] }) => {
-    const chunk = original(directive);
+  const original = parser.directiveChunk.bind(parser);
+  parser.directiveChunk = (state: unknown, directive: { kind: string; assets: string[] }) => {
+    const chunk = original(state, directive);
     seen.push({ bracket: directive.kind === "audio" ? "audio" : "image", assets: directive.assets, chunk });
     return chunk;
   };
