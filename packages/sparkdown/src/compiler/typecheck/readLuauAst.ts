@@ -156,7 +156,7 @@ class LineIndex {
   readonly starts: number[];
 
   constructor(
-    readonly text: string,
+    public text: string,
     starts?: number[],
   ) {
     this.starts = starts ?? [0];
@@ -214,8 +214,8 @@ let lastIndex: LineIndex | undefined;
 function lineIndex(text: string): LineIndex {
   const last = lastIndex;
   if (last?.text === text) {
-    lastIndex = new LineIndex(text, last.starts);
-    return lastIndex;
+    last.text = text;
+    return last;
   }
   const edit = editTo(indexEdit, text);
   indexEdit = undefined;

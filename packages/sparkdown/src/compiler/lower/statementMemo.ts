@@ -859,28 +859,11 @@ export class StatementMemoSession {
   protected keepPrevious(): void {
     const taken = (entry: StatementMemoEntry) =>
       this.used.has(entry) && !this._declined.has(entry);
-    let byPlace: Map<number, StatementMemoEntry[]> | undefined;
-    const at = (place: number): StatementMemoEntry[] => {
-      if (!byPlace) {
-        byPlace = new Map();
-        for (const [key, entry] of this.lookup) {
-          const where = Number(key.slice(key.lastIndexOf("\u0001") + 1));
-          const list = byPlace.get(where);
-          if (list) {
-            list.push(entry);
-          } else {
-            byPlace.set(where, [entry]);
-          }
-        }
-      }
-      return byPlace.get(place) ?? [];
-    };
     for (const pending of this._pending) {
       const place = this.before(pending.from);
-      const there = at(place);
       const previous =
         this.lookup.get(memoKey(pending.syntax, place)) ??
-        (there.length === 1 ? there[0] : undefined);
+        this.placed().get(place);
       if (previous && previous.complete && !previous.stale && !taken(previous)) {
         previewKept.set(pending.shape, previous);
       }
