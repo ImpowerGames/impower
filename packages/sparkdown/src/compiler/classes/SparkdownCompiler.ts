@@ -403,6 +403,7 @@ import { H_CODE_WORDS, HEADER_WORDS } from "../../program/ProgramChunk";
 import { NUMBERED_SYNTHETIC_NAME } from "../../program/ProgramSymbols";
 import { rootChanges } from "../../program/rootChanges";
 import { captureProgramAssets } from "../../program/programSceneAssets";
+import type { ScannedTexts } from "../utils/scanAssetDirectives";
 import {
   noteResolved,
   watchStatements,
@@ -2140,11 +2141,16 @@ export class SparkdownCompiler {
         uri,
         fileResolutionState.runFiles,
       );
+      const assetTexts = this._passWork.pass("sceneAssetTexts", "keys");
       if (chunked) {
         state.produced = true;
         state.structDefinitions =
           program.chunks!.tables?.structDefinitions ?? {};
-        this._flowAssetAccum = captureProgramAssets(program.chunks!);
+        this._flowAssetAccum = captureProgramAssets(
+          program.chunks!,
+          assetTexts,
+          this._scannedTexts,
+        );
       }
       this._prevCompilationIds = this._compilationIds;
       this._prevFlowRuns = this._nextFlowRuns;
@@ -4445,13 +4451,24 @@ export class SparkdownCompiler {
     });
   }
 
-  uiSpansOf(uri: string): [firstLine: number, lastLine: number][] {
+  protected _scannedTexts: ScannedTexts = new Map();
+
+  protected _uiSpans = new WeakMap<Tree, readonly [firstLine: number, lastLine: number][]>();
+
+  uiSpansOf(uri: string): readonly [firstLine: number, lastLine: number][] {
     const doc = this.documents.get(uri);
     const tree = doc ? this.documents.tree(uri) : undefined;
-    const spans: [number, number][] = [];
     if (!doc || !tree) {
-      return spans;
+      return [];
     }
+    const work = this._passWork.pass("uiSpans", "top-level nodes");
+    const known = this._uiSpans.get(tree);
+    if (known) {
+      work.reused += topLevelNodeCount(tree);
+      return known;
+    }
+    evaluatedIn(work, uri, topLevelNodeCount(tree));
+    const spans: [number, number][] = [];
     const defineType = (define: SyntaxNode) => {
       const header = getDescendent("LuauDefineNameAndInheritance", define);
       const type = headerTypeNode(header);
@@ -4464,6 +4481,7 @@ export class SparkdownCompiler {
     for (const node of findKeywordNodes(tree, doc.read(0, doc.length), UI_SPAN_KEYWORDS, ui)) {
       spans.push([doc.lineAt(node.from), doc.lineAt(Math.max(node.from, node.to - 1))]);
     }
+    this._uiSpans.set(tree, spans);
     return spans;
   }
 
@@ -5867,6 +5885,7 @@ export class SparkdownCompiler {
     }
     delete program.imageSizeRequests;
     const channelWork = this._passWork.pass("populateMorphChannel", "keys");
+    const bindingWork = this._passWork.pass("morphBindings", "keys");
     if (effective.size === 0) {
       delete program.morphs;
     } else {
@@ -5891,7 +5910,7 @@ export class SparkdownCompiler {
         const channel = buildMorphChannel(context, effective, (picture, { mismatches, unsized }) => {
           warnings.push(...layeredSizeWarnings(picture, getContextEntry(context, "layered_image", picture)?.uri, mismatches));
           for (const uri of unsized) requested.add(uri);
-        });
+        }, bindingWork);
         imageSizeRequests = [...requested];
         this._morphWorkStats.channelBuilds += 1;
         if (channel) program.morphs = channel;
