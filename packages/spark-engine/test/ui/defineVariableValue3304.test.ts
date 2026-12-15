@@ -125,6 +125,20 @@ describe("only a style that names a variable is declared at initialisation (I-33
   });
 });
 
+describe("a list item naming a `const` takes the constant's value (I-3304)", () => {
+  it("in `define theme.dusk`", async () => {
+    const source = ['const first = "amber"', 'define theme.dusk { palette = { first, "slate" } }'].join("\n");
+    expect((await declared(source, "theme", "dusk"))?.["palette"]).toEqual(["amber", "slate"]);
+  });
+
+  it("in `define style.ledger`, the whole list reaching the game", async () => {
+    const source = ['const lead = "Georgia"', 'define style.ledger { text_font = { lead, "serif" }, opacity = "0.5" }'].join("\n");
+    const style = await declared(source, "style", "ledger");
+    expect(style?.["text_font"]).toEqual(["Georgia", "serif"]);
+    expect(style?.["opacity"]).toBe("0.5");
+  });
+});
+
 describe("a value naming a `store` variable takes the variable's initial value, as in a `color` define (I-3304)", () => {
   it("in `define style.card` and `define color.accent`", async () => {
     const source = [
