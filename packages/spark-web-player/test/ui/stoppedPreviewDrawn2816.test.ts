@@ -214,7 +214,7 @@ async function setup(options: { load?: (src: string) => Promise<PictureBitmap> }
     else delete (proto as unknown as Record<string, unknown>)["offsetHeight"];
     if (rect) Object.defineProperty(proto, "getBoundingClientRect", rect);
   };
-  return { h, ui: () => ui, events, paints, rasterized, reports, beat, playback, pictureOf, switchGame, fresh };
+  return { h, app: app as { previewing?: boolean; assetCache?: unknown; assets?: unknown }, ui: () => ui, events, paints, rasterized, reports, beat, playback, pictureOf, switchGame, fresh };
 }
 
 describe("the stopped preview shows a drawn picture from the same drawing as play (#2816)", () => {
@@ -505,6 +505,35 @@ describe("the stopped preview shows a drawn picture from the same drawing as pla
     await new Promise((resolve) => setTimeout(resolve, 400));
     expect(t.pictureOf("image")).toBeDefined();
     expect(t.pictureOf("image")).not.toBe(picture);
+  });
+
+  test("a beat does not wait for a picture the cache has given up on, and the picture shows with the next beat after it arrives", async () => {
+    let stuck = true;
+    const loads: string[] = [];
+    const t = await setup({
+      load: (src) => {
+        loads.push(src);
+        return stuck ? new Promise<PictureBitmap>(() => {}) : Promise.resolve(vector(src));
+      },
+    });
+    t.app.assetCache = { hasGivenUp: (src: string) => src === FILE && stuck, picture: () => undefined, keepWhole: () => {}, predictionRoom: Infinity };
+    const applied = () => t.events.filter((event) => event === "applied").length;
+    const root = () => t.pictureOf("image")?.querySelector(":scope > .morph")?.shadowRoot;
+    for (let update = 1; update < 4; update++) {
+      t.beat([show("nova-stuck", update)], 20 + update);
+      await flushMicrotasks(20);
+      expect(applied()).toBe(update);
+      expect(root()?.querySelector("canvas")).toBeNull();
+    }
+    expect(loads).toEqual([]);
+
+    stuck = false;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(root()?.querySelector("canvas")).toBeNull();
+    t.beat([show("nova-stuck", 4)], 24);
+    await until(() => applied() === 4, "the next beat");
+    expect(root()?.querySelector("canvas")).not.toBeNull();
+    expect(root()?.querySelector("[data-undrawn]")).toBeNull();
   });
 
   test("in the stopped preview a picture not drawn within `beat_timeout` shows the placeholder, and its drawing replaces it when it lands", async () => {

@@ -534,7 +534,7 @@ export class AssetCache {
 
   hasGivenUp(key: string): boolean {
     const e = this._entries.get(key);
-    return !!e && e.givenUp && e.state !== "resident";
+    return !!e && (e.givenUp || e.state === "failed") && e.state !== "resident";
   }
 
   release(pins: string[], drop: boolean): void {
@@ -566,7 +566,7 @@ export class AssetCache {
         !drop ||
         e.pins.size > 0 ||
         derived!.has(e.key) ||
-        this.hasGivenUp(e.key)
+        (e.givenUp && e.state !== "resident")
       ) {
         continue;
       }

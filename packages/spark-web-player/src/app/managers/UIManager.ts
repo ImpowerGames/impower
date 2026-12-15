@@ -569,6 +569,13 @@ function shownOf(el: Element): ShownPicture | undefined {
   return (el as Element & { __sdShows?: ShownPicture }).__sdShows;
 }
 
+const UNREAD_PICTURE: PictureBitmap = {
+  image: undefined as unknown as CanvasImageSource,
+  width: 1,
+  height: 1,
+  unread: true,
+};
+
 function setShown(el: Element, shown: ShownPicture | undefined) {
   const holder = el as Element & { __sdShows?: ShownPicture };
   if (shown) {
@@ -735,6 +742,8 @@ export default class UIManager extends Manager {
 
   protected _drawTimeout = 8;
 
+  protected _leftOut = new Set<string>();
+
   protected _drawAhead = new DrawAhead({
     overlay: () => this.app.overlay ?? undefined,
     morphs: () => this.morphs,
@@ -795,7 +804,12 @@ export default class UIManager extends Manager {
       morphs.placeholders = this.app.placeholders === true;
       morphs.frameBudget = () => (this.app.assets?.cache ?? this.app.assetCache)?.predictionRoom ?? Infinity;
       morphs.residentPicture = (src) => {
-        const picture = (this.app.assets?.cache ?? this.app.assetCache)?.picture(src);
+        const cache = this.app.assets?.cache ?? this.app.assetCache;
+        if (cache?.hasGivenUp(src)) {
+          this._leftOut.add(src);
+          return UNREAD_PICTURE;
+        }
+        const picture = cache?.picture(src);
         return picture ? { ...picture, image: picture.image as unknown as CanvasImageSource } : undefined;
       };
     }
@@ -2075,9 +2089,31 @@ export default class UIManager extends Manager {
     }
   }
 
+  protected forgetLeftOutPictures(): void {
+    const overlay = this.app.overlay;
+    if (this._leftOut.size === 0 || !overlay) {
+      return;
+    }
+    const cache = this.app.assets?.cache ?? this.app.assetCache;
+    const arrived = [...this._leftOut].filter((src) => !cache?.hasGivenUp(src));
+    if (arrived.length === 0) {
+      return;
+    }
+    for (const src of arrived) {
+      this._leftOut.delete(src);
+    }
+    for (const layer of this.morphs?.layersIn(overlay) ?? []) {
+      const srcs: string[] = (layer.span as any).__sdSrcs ?? [];
+      if (srcs.some((src) => arrived.includes(src))) {
+        setShown(layer.span, undefined);
+      }
+    }
+  }
+
   protected processBeat(params: BeatParams, force = false) {
     const overlay = this.app.overlay as OverlayWithBeat | undefined;
     const ops = beatOps(params);
+    this.forgetLeftOutPictures();
     const plan = this.planBeat(ops);
     if (this.stagedSwap?.params === params) {
       for (const op of this.stagedSwap.ops) {
