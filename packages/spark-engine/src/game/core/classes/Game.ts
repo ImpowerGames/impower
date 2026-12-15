@@ -3036,6 +3036,27 @@ export class Game<T extends M = {}> {
     return out;
   }
 
+  protected liveExecuted(executed: RecencyEntry[]): RecencyEntry[] {
+    const live = new Set(
+      this._vm.placedInstructions(
+        executed.filter((entry): entry is number => typeof entry === "number"),
+      ),
+    );
+    const out: RecencyEntry[] = [];
+    for (const entry of executed) {
+      const address =
+        typeof entry === "number"
+          ? live.has(entry)
+            ? entry
+            : null
+          : this._vm.placeSavedInstruction(entry);
+      if (address !== null) {
+        out.push(address);
+      }
+    }
+    return out;
+  }
+
   protected buildSave(omitDeltaState: boolean, withStory = true): string {
     let story = "";
     let watchedCells: SaveData["watchedCells"] = [];
@@ -3397,7 +3418,7 @@ export class Game<T extends M = {}> {
       this.checkSaveModules(saveData);
       const rt = checkpoint.runtime;
       const runtime = RuntimeState.of({
-        pe: this.placedExecuted(this.durableExecuted(rt.pe)),
+        pe: this.liveExecuted(rt.pe),
         ce: rt.ce,
         cde: rt.cde,
       });

@@ -2389,6 +2389,50 @@ interface DurableAddress {
   o: number;
 }
 
+const chunkPlacesBack = (root: ProgramRoot, chunkIdOfAddress: number): boolean => {
+  const at = root.position(chunkIdOfAddress);
+  if (!at || !at.sequence.arrays.chunks[at.entry]) {
+    return false;
+  }
+  let sequence: SequenceRow = at.sequence;
+  while (sequence.owner >= 0) {
+    const owner = root.position(sequence.owner);
+    if (!owner) {
+      return false;
+    }
+    sequence = owner.sequence;
+  }
+  const top =
+    sequence.flow >= 0
+      ? root.flowNamed(root.table.symbols[sequence.flow]!)
+      : root.declarations(sequence.uri);
+  return top === sequence;
+};
+
+export const placedAddresses = (
+  root: ProgramRoot,
+  addresses: readonly number[],
+): number[] => {
+  const chunks = new Map<number, boolean>();
+  const placed: number[] = [];
+  for (const address of addresses) {
+    const id = chunkOfAddress(address);
+    let places = chunks.get(id);
+    if (places === undefined) {
+      places = chunkPlacesBack(root, id);
+      chunks.set(id, places);
+    }
+    if (!places) {
+      continue;
+    }
+    const at = root.position(id)!;
+    if (isInstructionOffset(at.sequence.arrays.chunks[at.entry]!, offsetOfAddress(address))) {
+      placed.push(address);
+    }
+  }
+  return placed;
+};
+
 export const durableAddress = (
   root: ProgramRoot,
   address: number,

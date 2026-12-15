@@ -114,6 +114,7 @@ import {
   SaveRefused,
   durableAddress,
   placeDurableAddress,
+  placedAddresses,
   placeStatement,
   statementSave,
 } from "../ProgramSave";
@@ -906,6 +907,10 @@ export class StoryVm implements Vm {
 
   placeSavedInstruction(saved: string): ProgramAddress | null {
     return this.operate(() => readSavedForm(() => placeDurableAddress(this._story.root, saved)));
+  }
+
+  placedInstructions(addresses: readonly ProgramAddress[]): ProgramAddress[] {
+    return this.operate(() => placedAddresses(this._story.root, addresses));
   }
 
   savedStatement(address: ProgramAddress): string | null {

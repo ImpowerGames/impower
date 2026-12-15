@@ -508,6 +508,10 @@ The saved form of one instruction, or `null` when the program holds none at the 
 
 The address the saved instruction has in the program the VM holds, or `null`.
 
+#### `placedInstructions(addresses)`
+
+The addresses, in their order, that `placeSavedInstruction(savedInstruction(address))` would give back unchanged in the program the VM holds; the others are left out. It reads the program's positions and builds no saved form, so it costs a lookup per address.
+
 #### `savedStatement(address)`
 
 The saved form of the statement an address is in, with enough of its neighbourhood to find the statement after edits around it, as a save's positions are found.
@@ -1084,6 +1088,7 @@ None is on the surface, as I-3011 settles.
 | `locationOf` | Program root. |
 | `durableAddress` | `savedInstruction`. |
 | `placeDurableAddress` | `placeSavedInstruction`. |
+| `placedAddresses` | `placedInstructions`. |
 | `statementSave` | `savedStatement`. |
 | `placesStatement` | `placeSavedStatement`. |
 | `countOfFormKey` | `placeSavedKey`. |
