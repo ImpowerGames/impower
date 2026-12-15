@@ -133,10 +133,20 @@ const idOf = (h: UIHarness, name: string): string => {
   return created.params.element;
 };
 
-const writesTo = (h: UIHarness, id: string): string[] =>
-  sent(h)
+const writesTo = (h: UIHarness, id: string): string[] => {
+  const held = new Set<string>();
+  return sent(h)
     .filter((m: any) => m.method === "ui/write-text" && (m.params.elements ?? []).includes(id))
-    .map((m: any) => m.params.instructions.map((e: any) => e.text ?? "").join(""));
+    .flatMap((m: any) => {
+      const text = m.params.instructions.map((e: any) => e.text ?? "").join("");
+      const key = JSON.stringify([m.params.elements, text]);
+      if (m.params.held) {
+        held.add(key);
+        return [text];
+      }
+      return held.delete(key) ? [] : [text];
+    });
+};
 
 const shownIn = (h: UIHarness, id: string): string => writesTo(h, id).at(-1) ?? "";
 
