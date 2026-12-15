@@ -535,4 +535,7 @@ if(dependencies) {
       }
     });
   }
+  if(process.env.CI!=='true'&&process.env.IMPOWER_REQUIRE_VITEST_INTEGRATION==='1') {
+    test('required real API cases cannot be skipped',()=>assert.fail('Required configured API cases cannot be skipped outside CI'));
+  }
 }

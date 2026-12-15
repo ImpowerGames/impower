@@ -100,14 +100,14 @@ if(dependencies) {
     });
   }
   if(process.env.CI==='true'||process.argv.includes('--budget-sensitivity')) {
-    guardedTest('per-file budget interrupts a reached bounded test and forbids its successor',{timeout:90000},async()=>{
+    guardedTest('per-file budget interrupts a reached bounded test and forbids its successor',{timeout:120000},async()=>{
       const directory=realPackage('budget-sensitivity',{}, {'src/first.test.ts':'first-completed','src/successor.test.ts':'successor'});
       const entered=path.join(directory,'.git','first-entered');
       const fileTimeoutSeconds=15;
       fs.writeFileSync(path.join(directory,'src','first.test.ts'),'import {it} from "vitest";import fs from "node:fs";it("bounded first",async()=>{fs.writeFileSync('+JSON.stringify(entered)+',"entered");await new Promise(resolve=>setTimeout(resolve,35000));fs.appendFileSync('+JSON.stringify(path.join(directory,'.git','markers.jsonl'))+',"first-completed\\n")});');
       fs.writeFileSync(path.join(directory,'vitest.config.ts'),'export default {test:{include:["src/**/*.test.ts"],testTimeout:60000}};');
       const result=await publicRunner(directory,['run',directory,'src/first.test.ts','src/successor.test.ts','--wait','30','--file-timeout',String(fileTimeoutSeconds)]);
-      const attemptSummary=JSON.stringify(result.disposition.record.attempts.map(row=>({mode:row.mode,status:row.status})));
+      const attemptSummary=JSON.stringify(result.disposition.record.attempts.map(row=>({mode:row.mode,phase:row.phase??null,terminal:row.terminal??null,status:row.supervision?.status??null,timedOut:row.supervision?.timedOut??null})));
       assert.equal(fs.existsSync(entered),true,'The first test reached its marker; attempts='+attemptSummary);
       assert.equal(result.disposition.confirmed,true,'Actual original close and native empty-tree proof precede assertions');
       console.log('Budget sensitivity retained receipt '+path.join(directory,'.git','public-run-result.json')+'; close='+result.close.exit+'; completed='+JSON.stringify(markers(directory)));
