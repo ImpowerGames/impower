@@ -2,6 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
+import { DIALOGUE_WORDS, FIXTURE_PORTRAIT, besideTarget, dialogueEditProblem, dialogueSpot } from "../../../scripts/bench/dialogue-edit.mjs";
 import { STRUCTURAL_TEXT } from "../../../scripts/bench/preview-fixture.mjs";
 
 export { STRUCTURAL_TEXT };
@@ -19,14 +20,22 @@ export const MEASURE_USAGE = [
   "                          the keystroke compiles it caused (--word is not needed)",
   "  --structural            insert a dialogue line after --line, at its indentation, then remove it, alternating,",
   "                          one per sample, and time each like --edit (--word is not needed)",
+  "  --dialogue              type another word over --word inside the dialogue line --line, a key every 80 to 120 ms,",
+  "                          and time the last key and its compile to the paint (--fixture: its dialogue line)",
+  "  --accept <opening>      with --dialogue, type <opening> in the word's place (such as \"{tr\"), and accept the",
+  "                          suggestion the completion list highlights for it, instead of typing the whole edit",
+  "  --beside <line>:<word>  with --dialogue, also measure the portrait swap at that line and word, accepted and",
+  "                          highlighted, each in a browser of its own, and report every figure side by side",
+  "                          (with --fixture, --beside portrait names its portrait line)",
   "  --text <text>           what a burst types (default: a 52-character clause, about five seconds), or the",
-  `                          line --structural inserts after the indentation (default "${STRUCTURAL_TEXT}")`,
+  `                          line --structural inserts after the indentation (default "${STRUCTURAL_TEXT}"), or the`,
+  `                          word --dialogue types, by turns with --word (default: ${DIALOGUE_WORDS.join(", ")})`,
   "  --click                 click --line with the mouse after the caret stands on --from, one click per sample,",
   "                          and time the click to the preview reaching the line and to its paint (--word is not needed)",
   "  --from <N>              with --click, the line of main.sd the caret stands on before each click",
   "  --budget <ms>           fail the run when the median of the measured samples is over <ms>",
   "  --indent <n>            with --structural, the inserted line's indentation in spaces instead of --line's own",
-  "  --screenshots <dir>     with --structural, also write before.png, inserted.png (after the first insert painted)",
+  "  --screenshots <dir>     with --structural or --dialogue, also write before.png, inserted.png or edited.png (after the first edit painted)",
   "                          and restored.png (after the run put the document back) into <dir>",
   "  --timeout <ms>          how long one sample may take before it is a failure (default 20000)",
   "  --settle <ms>           wait after each result so its trailing measures arrive (default 1500)",
@@ -78,6 +87,15 @@ export function parseMeasureArgs(args) {
       case "--structural":
         out.structural = true;
         break;
+      case "--dialogue":
+        out.dialogue = true;
+        break;
+      case "--accept":
+        out.accept = value(args, i++, name);
+        break;
+      case "--beside":
+        out.beside = besideTarget(value(args, i++, name));
+        break;
       case "--click":
         out.click = true;
         break;
@@ -117,14 +135,18 @@ export function parseMeasureArgs(args) {
   }
   if (out.project && out.fixture) throw new Error("--project and --fixture are exclusive");
   if (!out.project && !out.fixture) throw new Error("measure needs --project <dir-or-zip> or --fixture");
-  if ([out.edit, out.burst, out.structural, out.click].filter(Boolean).length > 1) throw new Error("--edit, --burst, --structural and --click are exclusive");
+  if ([out.edit, out.burst, out.structural, out.dialogue, out.click].filter(Boolean).length > 1) throw new Error("--edit, --burst, --structural, --dialogue and --click are exclusive");
+  if (out.accept != null && !out.dialogue) throw new Error("--accept needs --dialogue");
+  if (out.beside && !out.dialogue) throw new Error("--beside needs --dialogue");
+  if (out.beside === FIXTURE_PORTRAIT && !out.fixture) throw new Error("--beside portrait needs --fixture");
+  if (out.accept != null && out.text != null && !out.beside) throw new Error("--text is what the typed form types, and --accept measures the accepted form");
   if (Boolean(out.click) !== (out.from != null)) throw new Error("--click and --from go together");
   if (out.budget != null && out.burst) throw new Error("--budget reads a sample's ms, which a burst does not report");
   if (out.click && out.word != null) throw new Error("--click edits nothing, so it takes no --word");
   if (out.click && out.from === out.line) throw new Error("--from names the line the caret leaves, so it differs from --line");
-  if (out.text != null && !out.burst && !out.structural) throw new Error("--text needs --burst or --structural");
-  if (out.structural && out.text != null && (!out.text.trim() || /[\r\n]/.test(out.text))) throw new Error("--text is one line of text");
-  if (out.screenshots != null && !out.structural) throw new Error("--screenshots needs --structural");
+  if (out.text != null && !out.burst && !out.structural && !out.dialogue) throw new Error("--text needs --burst, --structural or --dialogue");
+  if ((out.structural || out.dialogue) && out.text != null && (!out.text.trim() || /[\r\n]/.test(out.text))) throw new Error("--text is one line of text");
+  if (out.screenshots != null && !out.structural && !out.dialogue) throw new Error("--screenshots needs --structural or --dialogue");
   if (out.indent != null && !out.structural) throw new Error("--indent needs --structural");
   if (out.burst || out.structural || out.click) {
     if (out.project && out.line == null) throw new Error(`--project ${out.burst ? "--burst" : out.click ? "--click" : "--structural"} needs --line`);
@@ -133,6 +155,7 @@ export function parseMeasureArgs(args) {
 }
 
 export function fixtureTarget(options, target) {
+  if (options.dialogue) return { line: options.line ?? target.dialogue.line, word: options.word ?? target.dialogue.word };
   const line = options.line ?? target.line;
   if (options.click && options.from === line) throw new Error(`--from names the line the caret leaves, so it differs from the fixture's target line ${line}; pass another --line`);
   const word = options.burst || options.structural || options.click ? options.word : (options.word ?? target.word);
@@ -264,7 +287,7 @@ function offTarget(position, target) {
 export function attributeEditSample(events, versionBefore, target, key = "Enter") {
   const press = events.find((e) => e.kind === "key" && e.key === key);
   if (!press) return { failure: `no ${key} keydown was recorded` };
-  const compile = events.find((e) => e.kind === "measure" && e.start >= press.t && /\bworkspace compile\b/.test(e.name));
+  const compile = events.find((e) => isCompile(e) && e.start >= press.t);
   const painted = events.find((e) => e.kind === "state" && e.t >= press.t && e.programVersion != null && e.programVersion > (versionBefore ?? -1) && e.position != null);
   if (!compile) return { failure: "the edit started no workspace compile" };
   if (!painted) return { failure: `no preview/didChangeGameState carried a program newer than version ${versionBefore}` };
@@ -278,6 +301,58 @@ export function attributeEditSample(events, versionBefore, target, key = "Enter"
     phases: phasesBetween(events, press.t, painted.t),
     paths: pathsBetween(events, press.t, painted.t),
     longtasks: longtasksFrom(events, press.t),
+  };
+}
+
+const COMPLETION_RETRY_MS = 4000;
+
+const isCompile = (e) => e.kind === "measure" && /\bworkspace compile\b/.test(e.name);
+
+const measuresNamed = (events, name) => events.filter((e) => e.kind === "measure" && name.test(e.name)).sort((a, b) => a.start - b.start);
+
+export function programOfLastKey(events, keyCount) {
+  const clockGrain = 0.5;
+  const updates = measuresNamed(events, / send request compiler\/updateDocument$/);
+  if (updates.length < keyCount) return { failure: `${updates.length} of ${keyCount} edits reached the compiler` };
+  const compile = measuresNamed(events, /\bworkspace compile\b/).find((e) => e.start >= updates[keyCount - 1].start);
+  if (!compile) return { failure: "the last key started no workspace compile" };
+  const published = measuresNamed(events, /^compiler\/didCompile$/).find((e) => e.start > compile.start + clockGrain);
+  if (!published) return { failure: "the compile that holds the last key published no program" };
+  return { compileStart: compile.start, publishedAt: published.start };
+}
+
+export function paintOfLastKey(events, keyCount) {
+  const clockGrain = 0.5;
+  const { failure, compileStart, publishedAt } = programOfLastKey(events, keyCount);
+  if (failure) return { failure };
+  const display = measuresNamed(events, / send request player\/displayPreview$/).find((e) => e.start >= publishedAt);
+  if (!display) return { failure: "no display followed the program that holds the last key" };
+  const shown = measuresNamed(events, / displayPreview path /).find((e) => e.start >= display.start);
+  if (!shown) return { failure: "the display of the last key's program did not complete" };
+  const painted = events.find((e) => e.kind === "state" && e.t >= shown.start - clockGrain && e.position != null);
+  if (!painted) return { failure: "no preview/didChangeGameState with a position followed the display of the last key's program" };
+  return { compileStart, painted };
+}
+
+export function attributeTypedSample(events, target, keyCount) {
+  const keys = events.filter((e) => e.kind === "key");
+  if (keys.length !== keyCount) return { failure: `${keys.length} of ${keyCount} keydowns were recorded` };
+  const last = keys.at(-1);
+  const base = { keys: keys.length, inputDelay: ms(last.t - (last.ts ?? last.t)) };
+  const { compileStart, painted, failure } = paintOfLastKey(events, keyCount);
+  if (failure) return { ...base, failure };
+  const { programVersion } = painted;
+  const elsewhere = offTarget(painted.position, target);
+  if (elsewhere) return { ...base, programVersion, failure: `program ${programVersion} was painted at ${elsewhere}` };
+  return {
+    ...base,
+    programVersion,
+    ms: ms(painted.t - compileStart),
+    msFromKey: ms(painted.t - last.t),
+    debounce: ms(compileStart - last.t),
+    phases: phasesBetween(events, compileStart, painted.t),
+    paths: pathsBetween(events, compileStart, painted.t),
+    longtasks: longtasksFrom(events, compileStart),
   };
 }
 
@@ -445,7 +520,32 @@ const answeredAny = () => {
   const log = window.__measureLog;
   return log.some((r) => r.kind === "request" && r.state === "focus" && log.some((e) => e.kind === "state" && e.completion?.request === r.request && e.completion.status !== "preparing"));
 };
+const answeredHighlight = () => {
+  const log = window.__measureLog;
+  const request = log.filter((e) => e.kind === "request" && e.state === "focus").at(-1);
+  return !!request && log.some((e) => e.kind === "state" && e.completion?.request === request.request && e.completion.status !== "preparing");
+};
+const onceKeysLogged = (reached) => `(keyCount) => {
+  const measuresNamed = ${measuresNamed};
+  ${programOfLastKey}
+  ${paintOfLastKey}
+  const log = window.__measureLog;
+  return log.filter((e) => e.kind === "key").length >= keyCount && !${reached.name}(log, keyCount).failure;
+}`;
 const paintedAfter = (versionBefore) => window.__measureLog.some((e) => e.kind === "state" && e.programVersion != null && e.programVersion > (versionBefore ?? -1) && e.position != null);
+
+async function typeOnSchedule(page, text) {
+  const typed = [];
+  const startedAt = Date.now();
+  let at = 0;
+  for (let k = 0; k < text.length; k++) {
+    const wait = startedAt + at - Date.now();
+    if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
+    typed.push(page.keyboard.type(text[k]));
+    at += BURST_GAPS[k % BURST_GAPS.length];
+  }
+  await Promise.all(typed);
+}
 
 async function pageHeapMB(page) {
   const cdp = await page.context().newCDPSession(page);
@@ -473,6 +573,20 @@ export function privateLaunch(deps, dir) {
   };
 }
 
+export function besideRuns(options) {
+  const { beside, accept, text, screenshots, json, dialogue, line, word, ...shared } = options;
+  const at = { line, word, dialogue, screenshots };
+  const portrait = beside === FIXTURE_PORTRAIT ? {} : beside;
+  return {
+    dialogueTyped: { ...shared, ...at, text },
+    ...(accept != null ? { dialogueAccepted: { ...shared, ...at, accept, screenshots: screenshots && path.join(screenshots, "accepted") } } : {}),
+    portraitSwapAccepted: { ...shared, ...portrait, edit: true },
+    portraitSuggestionHighlighted: { ...shared, ...portrait },
+  };
+}
+
+const withoutEvents = (report) => ({ ...report, samples: report.samples.map(({ events, ...rest }) => rest) });
+
 export async function measure(args, deps) {
   let options;
   try {
@@ -480,8 +594,31 @@ export async function measure(args, deps) {
   } catch (error) {
     return deps.die([error.message, "", ...MEASURE_USAGE].join("\n"));
   }
+  if (!options.beside) {
+    const report = await measureRun(options, deps);
+    if (options.json) fs.writeFileSync(options.json, JSON.stringify(report, null, 2));
+    deps.log(JSON.stringify(withoutEvents(report), null, 2));
+    if (runFailed(report)) process.exitCode = 1;
+    return report;
+  }
+  const runs = {};
+  for (const [name, run] of Object.entries(besideRuns(options))) runs[name] = await measureRun(run, deps);
+  const summary = Object.fromEntries(
+    Object.entries(runs).map(([name, { line, lineText, error, summary: s }]) => [
+      name,
+      { line, lineText, ...(error ? { error } : {}), samples: s.samples, failures: s.failures + s.warmupFailures, ms: s.ms, msFromKey: s.msFromKey ?? s.ms, ...(s.debounce ? { debounce: s.debounce } : {}), paths: s.paths },
+    ]),
+  );
+  const report = { mode: "beside", runs, summary };
+  if (options.json) fs.writeFileSync(options.json, JSON.stringify(report, null, 2));
+  deps.log(JSON.stringify({ ...report, runs: Object.fromEntries(Object.entries(runs).map(([name, run]) => [name, withoutEvents(run)])) }, null, 2));
+  if (Object.values(runs).some(runFailed)) process.exitCode = 1;
+  return report;
+}
+
+async function measureRun(options, deps) {
   const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "impower-measure-"));
-  const report = { mode: options.burst ? "burst" : options.structural ? "structural" : options.click ? "click" : options.edit ? "edit" : "preview", line: options.line, word: options.word, samples: [], warmup: options.warmup };
+  const report = { mode: options.burst ? "burst" : options.structural ? "structural" : options.dialogue ? "dialogue" : options.click ? "click" : options.edit ? "edit" : "preview", line: options.line, word: options.word, samples: [], warmup: options.warmup };
   let pageConsole = [];
   try {
     let project = options.project;
@@ -517,7 +654,8 @@ export async function measure(args, deps) {
         const lineText = text.split("\n")[options.line - 1];
         report.lineText = lineText ?? null;
         if (lineText == null) throw new Error(`${uri} has no line ${options.line}`);
-        const wordAt = options.burst || options.structural || options.click ? lineText.length : lineText.indexOf(options.word);
+        const spot = options.dialogue ? dialogueSpot(text, options.line, options.word) : null;
+        const wordAt = options.burst || options.structural || options.click ? lineText.length : spot ? spot.start : lineText.indexOf(options.word);
         if (wordAt < 0) throw new Error(`"${options.word}" is not on line ${options.line} of ${uri}: ${JSON.stringify(lineText)}`);
         const target = { uri, line: options.line - 1 };
         report.playerFramesObserved = await instrument(page);
@@ -549,8 +687,135 @@ export async function measure(args, deps) {
           }
         };
 
+        const readText = async () => (await send(page, "editor/read")).textDocument.text;
+        const shoot = async (name) => {
+          if (!options.screenshots) return;
+          fs.mkdirSync(options.screenshots, { recursive: true });
+          const file = path.resolve(options.screenshots, `${name}.png`);
+          await page.screenshot({ path: file, fullPage: false });
+          (report.screenshots ??= []).push(file);
+        };
+        const restoreDocument = async (caret) => {
+          try {
+            const span = restoreSpan(await readText(), text);
+            if (span) {
+              await notify(page, "editor/select", { textDocument: { uri }, range: span.range, takeFocus: true });
+              if (span.text) await page.keyboard.insertText(span.text);
+              else await page.keyboard.press("Backspace");
+              await page.waitForTimeout(3000);
+            }
+            const restored = await readText();
+            report.restoredMatches = restored === text;
+            report.linesAfter = restored.split("\n").length;
+            report.restored = await readLine(page, options.line);
+          } catch (error) {
+            report.restoreError = String(error?.message ?? error);
+            report.restoredMatches = false;
+          }
+          if (options.screenshots) {
+            try {
+              await select(caret, caret, options.dialogue ? { userEvent: true } : {});
+              await page.waitForTimeout(options.settle);
+              await shoot("restored");
+            } catch (error) {
+              report.screenshotError = String(error?.message ?? error);
+            }
+          }
+        };
+
         const total = options.warmup + options.samples;
-        if (options.click) {
+        if (options.dialogue) {
+          const accepting = options.accept != null;
+          const words = options.text != null ? [options.text, options.word] : DIALOGUE_WORDS.filter((w) => w !== options.word);
+          report.form = accepting ? "accepted" : "typed";
+          report[accepting ? "opening" : "words"] = accepting ? options.accept : words;
+          const caret = spot.start + spot.word.length;
+          let standing = spot.word;
+          let edited = false;
+          const pressAndWait = async (reached, keyCount, press) => {
+            await takeLog(page);
+            await press();
+            return waitInPage(page, `(${onceKeysLogged(reached)})(${keyCount})`, undefined, options.timeout);
+          };
+          const listed = async () => {
+            const popup = await deps.readLanguageSurface(page, "completion");
+            return { options: popup.popupPresent ? (popup.options?.length ?? 0) : 0, selected: popup.popupPresent ? (popup.selected ?? null) : null };
+          };
+          try {
+            for (let i = 0; i < total; i++) {
+              const before = dialogueEditProblem(text, await readText(), spot, standing);
+              if (before) throw new Error(`before dialogue sample ${i + 1}, ${before}`);
+              await select(spot.start, spot.start + standing.length);
+              await page.waitForTimeout(options.settle + 1500);
+              if (i === 0) await shoot("before");
+              let unready;
+              let offered;
+              let sample;
+              if (accepting) {
+                const openingCompiled = await pressAndWait(programOfLastKey, options.accept.length + 1, async () => {
+                  await page.keyboard.press("Backspace");
+                  await typeOnSchedule(page, options.accept);
+                });
+                await page.waitForTimeout(options.settle + 1500);
+                offered = await listed();
+                for (let waited = 0; !offered.options && waited < options.timeout; waited += COMPLETION_RETRY_MS) {
+                  for (const character of [spot.start, spot.start + options.accept.length]) await select(character, character);
+                  await page.keyboard.press("Control+Space");
+                  await deps.waitLanguageSurface(page, "completion", { timeout: COMPLETION_RETRY_MS });
+                  offered = await listed();
+                  if (!offered.options) continue;
+                  await page.waitForTimeout(options.settle + 1500);
+                  offered = await listed();
+                }
+                if (!offered.options) await shoot("unoffered");
+                if (!offered.options) throw new Error(`the editor offers no completion after ${JSON.stringify(options.accept)} on line ${options.line}, so there is no suggestion to accept`);
+                const answered = await waitInPage(page, answeredHighlight, null, options.timeout);
+                await page.waitForTimeout(options.settle);
+                offered = await listed();
+                if (!offered.options) throw new Error(`the completion list closed before dialogue sample ${i + 1} could accept a suggestion`);
+                if (!openingCompiled) unready = "the opening was still compiling when Enter was pressed";
+                else if (!answered) unready = "the highlighted suggestion's preview was not answered before Enter";
+                await pressAndWait(paintOfLastKey, 1, () => page.keyboard.press("Enter"));
+              } else {
+                const word = words[i % words.length];
+                await pressAndWait(paintOfLastKey, word.length, () => typeOnSchedule(page, word));
+              }
+              await page.waitForTimeout(options.settle);
+              const events = await takeLog(page);
+              const after = await readText();
+              const line = after.split("\n")[options.line - 1] ?? "";
+              const typed = accepting ? replacedSpan(`${lineText.slice(0, spot.start)}\n${lineText.slice(caret)}`, "\n", line)?.text : words[i % words.length];
+              if (accepting) {
+                sample = attributeTypedSample(events, target, 1);
+                if (unready) sample.failure = unready;
+                if (typed === options.accept && !sample.failure) sample.failure = "accepting the suggestion changed nothing";
+              } else {
+                sample = attributeTypedSample(events, target, typed.length);
+                offered = await listed();
+                if (offered.options) await page.keyboard.press("Escape");
+              }
+              const problem = typed == null ? `line ${options.line} lost the text around the word: ${JSON.stringify(line)}` : dialogueEditProblem(text, after, spot, typed);
+              if (problem) sample.failure = problem;
+              if (!sample.failure && !edited) {
+                edited = true;
+                await shoot("edited");
+              }
+              report.samples.push({ index: i + 1, warmup: i < options.warmup, line, offered, ...sample, events });
+              if (problem) break;
+              standing = typed;
+            }
+            if (!accepting && standing !== spot.word) {
+              const end = spot.start + standing.length;
+              await select(end, end);
+              await page.keyboard.press("Control+Space");
+              await page.waitForTimeout(options.settle + 1500);
+              report.wordCompletions = (await listed()).options;
+            }
+          } finally {
+            await page.keyboard.press("Escape");
+            await restoreDocument(caret);
+          }
+        } else if (options.click) {
           const fromText = text.split("\n")[options.from - 1];
           if (fromText == null) throw new Error(`${uri} has no line ${options.from}`);
           report.from = options.from;
@@ -597,16 +862,7 @@ export async function measure(args, deps) {
               await select(end, end);
               await page.waitForTimeout(options.settle + 2500);
               await takeLog(page);
-              const typed = [];
-              const startedAt = Date.now();
-              let at = 0;
-              for (let k = 0; k < text.length; k++) {
-                const wait = startedAt + at - Date.now();
-                if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
-                typed.push(page.keyboard.type(text[k]));
-                at += BURST_GAPS[k % BURST_GAPS.length];
-              }
-              await Promise.all(typed);
+              await typeOnSchedule(page, text);
               await waitInPage(page, compiledAfterLastKey, null, options.timeout);
               await page.waitForTimeout(options.settle);
               const events = await takeLog(page);
@@ -634,14 +890,6 @@ export async function measure(args, deps) {
           const end = lineText.length;
           const targets = { insert: { uri, line: options.line }, remove: target };
           const selectInserted = () => notify(page, "editor/select", { textDocument: { uri }, range: { start: at(end), end: { line: options.line, character: inserted.length } }, takeFocus: true });
-          const readText = async () => (await send(page, "editor/read")).textDocument.text;
-          const shoot = async (name) => {
-            if (!options.screenshots) return;
-            fs.mkdirSync(options.screenshots, { recursive: true });
-            const file = path.resolve(options.screenshots, `${name}.png`);
-            await page.screenshot({ path: file, fullPage: false });
-            (report.screenshots ??= []).push(file);
-          };
           try {
             for (let i = 0; i < total; i++) {
               const direction = i % 2 === 0 ? "insert" : "remove";
@@ -673,31 +921,7 @@ export async function measure(args, deps) {
               if (after !== wanted) break;
             }
           } finally {
-            try {
-              const span = restoreSpan(await readText(), text);
-              if (span) {
-                await notify(page, "editor/select", { textDocument: { uri }, range: span.range, takeFocus: true });
-                if (span.text) await page.keyboard.insertText(span.text);
-                else await page.keyboard.press("Backspace");
-                await page.waitForTimeout(3000);
-              }
-              const restored = await readText();
-              report.restoredMatches = restored === text;
-              report.linesAfter = restored.split("\n").length;
-              report.restored = await readLine(page, options.line);
-            } catch (error) {
-              report.restoreError = String(error?.message ?? error);
-              report.restoredMatches = false;
-            }
-            if (options.screenshots) {
-              try {
-                await select(end, end);
-                await page.waitForTimeout(options.settle);
-                await shoot("restored");
-              } catch (error) {
-                report.screenshotError = String(error?.message ?? error);
-              }
-            }
+            await restoreDocument(end);
           }
         } else try {
           if (!options.edit) {
@@ -785,9 +1009,5 @@ export async function measure(args, deps) {
     report.budget = options.budget;
     report.overBudget = overBudget(report.summary, options.budget);
   }
-  if (options.json) fs.writeFileSync(options.json, JSON.stringify(report, null, 2));
-  const printed = { ...report, samples: report.samples.map(({ events, ...rest }) => rest) };
-  deps.log(JSON.stringify(printed, null, 2));
-  if (runFailed(report)) process.exitCode = 1;
   return report;
 }

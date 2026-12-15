@@ -19,7 +19,8 @@ import {
   TableItemKind,
   UnaryOp,
 } from "../../typecheck/Ast";
-import { containerValueNodes, pathNames } from "../expression/lowerExpression";
+import { containerValueNodes, lowerNamePath, pathNames } from "../expression/lowerExpression";
+import { ConfigVariable } from "../utils/configVariable";
 import type { LuauSyntaxError } from "../../typecheck/readLuauAst";
 import { isDefineMethodCall } from "../../utils/defineMethodCall";
 import { isDefineStatementStart } from "../../utils/defineStatement";
@@ -115,19 +116,6 @@ export function lowerConfigDefine(
   if (!nameNode || !name) return {};
   const parentNode = header ? getDescendent("LuauDefineParentName", header) : null;
   const parent = parentNode ? ctx.read(parentNode.from, parentNode.to).trim() : "";
-  if (kind === "style") {
-    const struct: Record<string, unknown> = {
-      $type: "style",
-      $name: name,
-      ...(parent ? { $extends: parent } : {}),
-      ...body,
-    };
-    return {
-      content: [],
-      context: { style: { [name]: struct } },
-      ...(diagnostics.length > 0 ? { diagnostics } : {}),
-    };
-  }
   return lowerStructDeclaration(kind, name, parent, body, sources, nameNode, ctx, diagnostics);
 }
 
@@ -177,7 +165,8 @@ export function readConfigDefineBody<N extends SyntaxNodeLike>(
   const contentNode = defineMemberContent(define);
   const fields = reader.members(contentNode, true);
   const sources = new WeakMap<object, StructSource>();
-  const evaluated = evaluate(fields, reader.scalarOptions(), ctx, reporting?.diagnostics, sources, "");
+  const options = { ...reader.scalarOptions(), variables: reporting !== null };
+  const evaluated = evaluate(fields, options, ctx, reporting?.diagnostics, sources, "");
   const body = Array.isArray(evaluated.value) ? { ...evaluated.value } : evaluated.value;
   if (body !== evaluated.value) sources.set(body, newSource());
   const issues = kind === "morph" ? settleMorphPoseStates(body, sources) : [];
@@ -188,6 +177,7 @@ interface ScalarOptions {
   reading: ScalarReading;
   literalKeys?: ReadonlySet<string>;
   literalListKeys?: ReadonlySet<string>;
+  variables?: boolean;
 }
 
 class ConfigBodyReader<N extends SyntaxNodeLike> {
@@ -464,8 +454,13 @@ function readScalar(expr: AstExpr, reading: ScalarReading, ctx: LowerContext): u
   }
   const path = pathNames(expr);
   if (path?.length === 2) return { $type: path[0]!.name, $name: path[1]!.name };
-  if (path?.length === 1) return path[0]!.name;
   return undefined;
+}
+
+function variableName(expr: AstExpr, reading: ScalarReading) {
+  if (reading === "literal") return null;
+  const path = pathNames(expr);
+  return path?.length === 1 ? path : null;
 }
 
 // value-level: the already-read text of a keyframe key, naming its position
@@ -511,7 +506,17 @@ function evaluate(
         source.items.push(field.line);
         source.itemValues.push(null);
       } else {
-        const value = readScalar(field.value.expr, literalItems ? "literal" : options.reading, ctx);
+        const reading = literalItems ? "literal" : options.reading;
+        const name = variableName(field.value.expr, reading);
+        if (name) {
+          if (options.variables) {
+            arr.push(new ConfigVariable(lowerNamePath(name, field.value.expr.location, ctx)));
+            source.items.push(field.line);
+            source.itemValues.push(field.value.span);
+          }
+          continue;
+        }
+        const value = readScalar(field.value.expr, reading, ctx);
         if (value === undefined) {
           unreadable(field.value);
           continue;
@@ -535,11 +540,17 @@ function evaluate(
       source.lines.set(key, line);
       continue;
     }
-    const value = readScalar(
-      field.value.expr,
-      options.literalKeys?.has(key) ? "literal" : options.reading,
-      ctx,
-    );
+    const reading = options.literalKeys?.has(key) ? "literal" : options.reading;
+    const name = variableName(field.value.expr, reading);
+    if (name) {
+      if (options.variables) setStructField(obj, key, new ConfigVariable(lowerNamePath(name, field.value.expr.location, ctx)));
+      source.keys.set(key, keySpan);
+      source.lines.set(key, line);
+      source.values.set(key, field.value.span);
+      loose.push({ key, span: line });
+      continue;
+    }
+    const value = readScalar(field.value.expr, reading, ctx);
     if (value === undefined) {
       unreadable(field.value);
       continue;

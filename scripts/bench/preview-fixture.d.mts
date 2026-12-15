@@ -5,6 +5,7 @@ export interface PreviewFixtureTarget {
   line: number;
   word: string;
   lineText: string;
+  dialogue: { line: number; word: string };
   sceneLines: number;
   thenLines: number;
 }
