@@ -26,15 +26,21 @@ export interface ChunkResume {
 }
 
 export interface ChunkRun {
-  members: Chunk[];
-  stamps: Int32Array;
+  members: readonly Chunk[];
+  versions: Int32Array;
   reused: IReusedRecords;
 }
 
-export class Chunk {
-  declare from: number;
+export class Shift {
+  delta = 0;
+}
 
-  declare to: number;
+export const UNSHIFTED: Readonly<Shift> = Object.freeze(new Shift());
+
+export class Chunk {
+  declare start: number;
+
+  shift: Readonly<Shift> = UNSHIFTED;
 
   length = 0;
 
@@ -68,7 +74,17 @@ export class Chunk {
 
   version = 0;
 
+  contentVersion = 0;
+
   run?: ChunkRun = undefined;
+
+  get from() {
+    return this.start + this.shift.delta;
+  }
+
+  get to() {
+    return this.start + this.shift.delta + this.length;
+  }
 
   get endsPure() {
     return !this.scopes || this.scopes.length === 0;
@@ -79,14 +95,13 @@ export class Chunk {
   }
 
   constructor(from: number, isSplitPoint: boolean = false) {
-    this.from = from;
-    this.to = from;
+    this.start = from;
     this.isSplitPoint = isSplitPoint;
   }
 
-  offset(offset: number) {
-    this.from += offset;
-    this.to = this.from + this.length;
+  rebase(shift: Readonly<Shift>) {
+    this.start += this.shift.delta - shift.delta;
+    this.shift = shift;
   }
 
   attachResume(resume: TokenizerResume) {
@@ -130,14 +145,15 @@ export class Chunk {
 
     this.treeBuffer = undefined;
     this.version++;
+    this.contentVersion++;
 
-    if (to > this.to) {
-      this.to = to;
-      this.length = to - this.from;
+    const chunkFrom = this.from;
+    if (to - chunkFrom > this.length) {
+      this.length = to - chunkFrom;
     }
 
-    from -= this.from;
-    to -= this.from;
+    from -= chunkFrom;
+    to -= chunkFrom;
 
     if (open) {
       for (const o of open) {
