@@ -1,6 +1,5 @@
 #!/usr/bin/env node
 // agent-tooling-timeout-ms: 600000
-// agent-tooling-serial: its dead-owner fixtures record an exited child's pid, which a concurrent check's process can be handed before --apply runs (#1810)
 
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
@@ -8,11 +7,11 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { CHECKOUT_OWNER_FILE, PROFILE_CLAIM_FILE, checkoutDir, recordCheckoutOwner } from "../../../skills/drive-web-editor/session-dir.mjs";
+import { CHECKOUT_OWNER_FILE, PROFILE_CLAIM_FILE, PROFILE_CLAIM_MS, PROFILE_LOCK_STALE_MS, checkoutDir, recordCheckoutOwner } from "../../../skills/drive-web-editor/session-dir.mjs";
 
 const here = fileURLToPath(new URL("../../../skills/clean-worktrees", import.meta.url));
 const SCRIPT = path.join(here, "clean-worktrees.mjs");
-const { classify, readReflog, parseArgs, serversFrom, serverRows, probeServers, recordedServer, usersOf, strayDirs, strayReason, unfinishedRemovals, strandedBranches, readLogRows, parseWorktreeList, formatBytes, scanTree, linkReason, main, LOG_NAME, jobRootOf, journalProcesses, recordedProcessAlive, removeWorktree, gatherFacts, detachedHistory, cleanJobs, classifyJob, removeJobDir, liveDeps, cleanScratch, classifyRedgreen, classifyTestRun, parseProcesses, cleanFilerJobs, cleanWriterArtifacts, sessionScratchRoot, classifyBranch, classifyRootFile, embeddedRepoDependency } = await import(pathToFileURL(SCRIPT));
+const { classify, readReflog, parseArgs, serversFrom, serverRows, probeServers, recordedServer, usersOf, strayDirs, strayReason, unfinishedRemovals, strandedBranches, readLogRows, parseWorktreeList, formatBytes, scanTree, linkReason, main, LOG_NAME, jobRootOf, journalProcesses, recordedProcessAlive, removeWorktree, gatherFacts, detachedHistory, cleanJobs, classifyJob, removeJobDir, liveDeps, cleanScratch, classifyRedgreen, classifyTestRun, parseProcesses, cleanFilerJobs, cleanWriterArtifacts, sessionScratchRoot, classifyBranch, classifyRootFile, embeddedRepoDependency, driverDirKeeps } = await import(pathToFileURL(SCRIPT));
 const liveDepsListDirs = liveDeps.listDirs;
 const WIN = process.platform === "win32";
 const skip = (name, reason) => console.log(`SKIP: ${name} (Windows only: ${reason})`);
@@ -217,7 +216,13 @@ await check("probeServers asks every driver the worktree has, in order, names ea
     [path.join(wt, ".agents", "skills", "drive-web-editor", "driver.mjs")]: "DOWN  url=http://localhost:1  pid=7  mode=same-origin",
     [path.join(wt, ".agents", "skills", "drive-vscode-web", "driver.mjs")]: "UP  url=http://localhost:2  pid=8  project=p  log=l",
   };
-  const files = {};
+  const beside = path.join(wt, ".agents", "skills", "drive-web-editor", ".state.json");
+  const previous = path.join(wt, ".agents", "skills", "resolve-issue", ".state.json");
+  const stateFile = path.join(wt, ".agents", "skills", "drive-vscode-web", ".state.json");
+  const files = {
+    [beside]: '{"url":"http://localhost:1","pid":7}',
+    [stateFile]: '{"url":"http://localhost:2","pid":8}',
+  };
   const ran = [];
   const read = [];
   const deps = {
@@ -231,6 +236,7 @@ await check("probeServers asks every driver the worktree has, in order, names ea
       return { status: 0, out: outputs[args[0]], err: "" };
     },
     pidAlive: (pid) => pid === 7,
+    sessionStates: () => [],
   };
   assert.deepEqual(probeServers(wt, deps), [
     { state: "launching", url: "http://localhost:1", pid: 7, driver: "drive-web-editor" },
@@ -239,16 +245,17 @@ await check("probeServers asks every driver the worktree has, in order, names ea
   assert.deepEqual(ran.map((r) => [r[1], r[2]]), [["status", wt], ["status", wt]]);
   assert.deepEqual(read, [], "a driver that answered is not second-guessed by its state file");
   assert.deepEqual(probeServers(path.join("C:", "elsewhere"), deps), [], "a worktree with no driver has no answers");
-  const stateFile = path.join(wt, ".agents", "skills", "drive-vscode-web", ".state.json");
+  delete files[beside];
+  delete files[stateFile];
+  ran.length = 0;
   outputs[path.join(wt, ".agents", "skills", "drive-vscode-web", "driver.mjs")] = "file:///x/driver.mjs:33\nError [ERR_MODULE_NOT_FOUND]: Cannot find module";
-  assert.deepEqual(probeServers(wt, deps)[1], { state: "down", detail: "Error [ERR_MODULE_NOT_FOUND]: Cannot find module", driver: "drive-vscode-web" }, "a crashed driver with no state file started nothing");
+  assert.deepEqual(probeServers(wt, deps)[1], { state: "down", driver: "drive-vscode-web" }, "a driver with no state file is down without spawning Node");
+  assert.deepEqual(ran, [], "zero driver subprocesses spawn when all candidate state files are absent");
   files[stateFile] = '{"url":"http://localhost:2","pid":7}';
   assert.deepEqual(probeServers(wt, deps)[1], { state: "recorded", url: "http://localhost:2", pid: 7, detail: "Error [ERR_MODULE_NOT_FOUND]: Cannot find module", driver: "drive-vscode-web" });
   assert.deepEqual(read, [stateFile]);
   outputs[path.join(wt, ".agents", "skills", "drive-web-editor", "driver.mjs")] = "file:///x/driver.mjs:1\nSyntaxError: bad";
-  const beside = path.join(wt, ".agents", "skills", "drive-web-editor", ".state.json");
-  const previous = path.join(wt, ".agents", "skills", "resolve-issue", ".state.json");
-  assert.deepEqual(probeServers(wt, deps)[0], { state: "down", detail: "SyntaxError: bad", driver: "drive-web-editor" });
+  assert.deepEqual(probeServers(wt, deps)[0], { state: "down", driver: "drive-web-editor" });
   files[previous] = '{"url":"http://localhost:3","pid":7}';
   read.length = 0;
   assert.deepEqual(probeServers(wt, deps)[0], { state: "recorded", url: "http://localhost:3", pid: 7, detail: "SyntaxError: bad", driver: "drive-web-editor" }, "the state file under resolve-issue/ is the web editor driver's when none sits beside it");
@@ -591,12 +598,15 @@ function makeWorld() {
   };
   const OLD_DRIVER = path.join(".agents", "skills", "resolve-issue", "driver.mjs");
   const VSCODE_DRIVER = path.join(".agents", "skills", "drive-vscode-web", "driver.mjs");
+  const WEB_STATE = path.join(".agents", "skills", "drive-web-editor", ".state.json");
   const VSCODE_STATE = path.join(".agents", "skills", "drive-vscode-web", ".state.json");
   const WEB_OLD_STATE = path.join(".agents", "skills", "resolve-issue", ".state.json");
   const stateAt = (p) => {
     for (const t of w.trees) {
       if (t.vscodeState != null && same(path.join(t.path, VSCODE_STATE), p)) return t.vscodeState;
       if (t.webState != null && same(path.join(t.path, WEB_OLD_STATE), p)) return t.webState;
+      if (t.driver && /^(UP|DOWN)\b/.test(t.driver) && same(path.join(t.path, t.oldDriver ? WEB_OLD_STATE : WEB_STATE), p)) return {};
+      if (t.vscodeDriver && /^(UP|DOWN)\b/.test(t.vscodeDriver) && same(path.join(t.path, VSCODE_STATE), p)) return {};
     }
     return undefined;
   };
@@ -1327,7 +1337,7 @@ try {
   await control("the default branch is not refused", [["if (facts.isDefault) keep.push(", "if (false) keep.push("]], [`${rel(R("impower.worktrees/main-copy"))}: expected keep, got remove`]);
   await control("the default branch is removed once the classification lets it through", [["if (facts.isDefault) keep.push(", "if (false) keep.push("], ["if (entry.branch && ctx.defaultBranches.has(entry.branch)) return kept(", "if (false) return kept("]], [`${rel(R("impower.worktrees/main-copy"))}: expected kept, got removed`]);
   await control("a relative --root is accepted", [["if (!path.isAbsolute(opts.root)) die(", "if (false) die("]], ["--apply with a relative --root is refused before anything is fetched"]);
-  await control("the probe's leftover beside a missing worktree is not seen", [["facts.probeLeft = facts.missing && deps.exists(`${abs}${PROBE_SUFFIX}`);", "facts.probeLeft = false;"]], ["row for fix/41-probe-left does not say"]);
+  await control("the probe's leftover beside a missing worktree is not seen", [["facts.probeLeft = facts.missing && deps.exists(`${abs}${PROBE_SUFFIX}`);", "facts.probeLeft = false;"], ["facts.probeLeft = facts.missing && deps.exists(`${abs}${PROBE_SUFFIX}`);", "facts.probeLeft = false;"]], ["row for fix/41-probe-left does not say"]);
   await control("a detached head is not refused", [['if (entry.detached && !facts.headOnMain) keep.push("detached head', 'if (false) keep.push("detached head']], ["(detached): expected keep, got remove"]);
   await control("an unborn branch is not refused", [['if (facts.unborn) keep.push("unborn branch', 'if (false) keep.push("unborn branch']], ["fix/18-unborn: expected keep, got remove"]);
   await control("a locked worktree is not refused", [["if (entry.locked) keep.push", "if (false) keep.push"]], ["fix/12-locked: expected keep, got remove"]);
@@ -1360,9 +1370,9 @@ try {
   await control("the web editor driver's older state file location is not looked at", [['states: [".agents/skills/drive-web-editor/.state.json", ".agents/skills/resolve-issue/.state.json", ".claude/skills/drive-web-editor/.state.json", ".claude/skills/resolve-issue/.state.json"]', 'states: [".agents/skills/drive-web-editor/.state.json"]']], ["fix/51-web-old-state: expected keep, got remove"]);
   await control("only one live server is reported", [['  return results.filter((s) => s.state !== "down");', '  return results.filter((s) => s.state !== "down").slice(0, 1);']], ["row for fix/47-two-servers does not say 'dev servers up at http://localhost:6 (pid 1) through drive-vscode-web'"]);
   await control("a driver that cannot answer loses its row to another driver's down", [['  return results.filter((s) => s.state !== "down");', '  return results.some((s) => s.state === "down") ? [] : results.filter((s) => s.state !== "down");']], ["fix/49-recorded-server: expected keep, got remove", "fix/50-unknown-state: expected keep, got remove"]);
-  await control("a driver that cannot answer is not judged by its state file", [['    const judged = answer.state === "unknown" ? recordedServers([stateFileOf(worktree, d, deps.exists), ...(d.sessions ? (deps.sessionStates ?? checkoutStateFiles)(worktree) : [])], deps, answer.detail) : answer;', "    const judged = answer;"]], ["fix/48-crashed-driver: expected remove, got keep", "row for fix/49-recorded-server does not say", "row for fix/51-web-old-state does not say"]);
+  await control("a driver that cannot answer is not judged by its state file", [['    judged = recordedServers([stateFileOf(worktree, d, deps.exists), ...(extra ?? [])], deps, answer.detail);', "    judged = answer;"]], ["row for fix/49-recorded-server does not say", "row for fix/51-web-old-state does not say"]);
   await control("a worktree git cannot answer for stops the run", [["      verdict = { remove: false, reasons: [`git could not judge it (${err.message}); left for a person`] };", "      throw err;"]], ["the dry run classifies every worktree and removes nothing"]);
-  await control("a worktree git no longer sees, or whose directory is gone, is asked for its status", [["if (facts.isMain || facts.isDefault || entry.prunable || facts.missing || facts.unborn) return facts;", "if (facts.isMain || facts.isDefault || facts.unborn) return facts;"]], ["row for fix/19-broken does not say", "row for fix/20-missing does not say"]);
+  await control("a worktree git no longer sees, or whose directory is gone, is asked for its status", [["if (facts.isMain || facts.isDefault || entry.prunable || facts.missing || facts.unborn) return facts;", "if (facts.isMain || facts.isDefault || facts.unborn) return facts;"], ["if (facts.isMain || facts.isDefault || entry.prunable || facts.missing || facts.unborn) return facts;", "if (facts.isMain || facts.isDefault || facts.unborn) return facts;"]], ["row for fix/19-broken does not say", "row for fix/20-missing does not say"]);
   await control("a link leading outside the tree is not refused", [["if (out.length) return `", "if (false) return `"]], ["fix/44-link-out: expected keep, got remove"]);
   await control("a directory the walk cannot read is not refused", [["if (scan.unreadable.length) return `", "if (false) return `"]], ["fix/46-unreadable: expected keep, got remove"]);
   await control("a probe that could not be renamed back is reported as kept", [["return failed(`the directory was renamed to ${probe} to test whether a process holds it and could not be renamed back", "return kept(`the directory was renamed to ${probe} to test whether a process holds it and could not be renamed back"]], ["fix/43-rename-back-fails: expected failed, got kept"]);
@@ -1567,7 +1577,59 @@ try {
   const ownerLive = owned(path.join(root, "fix", "99-gone-b"), { "state.json": JSON.stringify({ pid: process.pid }) });
   const ownerClaimed = owned(path.join(root, "fix", "99-gone-c"), { [path.join("profile", PROFILE_CLAIM_FILE)]: JSON.stringify({ session: "s", at: Date.now() }) });
   const ownerPresent = owned(scratch);
+  const refreshFreshClaims = () => {
+    const now = Date.now();
+    fs.writeFileSync(path.join(driverDir("fix/12-ff-merged"), "abc123", "profile", PROFILE_CLAIM_FILE), JSON.stringify({ session: "s", at: now - 60_000 }));
+    fs.writeFileSync(path.join(ownerClaimed, "s1", "profile", PROFILE_CLAIM_FILE), JSON.stringify({ session: "s", at: now }));
+    fs.utimesSync(freshLock, new Date(now), new Date(now));
+  };
   const driverRow = (out, dir) => out.split(/\r?\n/).find((l) => l.includes(`  ${path.basename(dir)}  `));
+
+  await check("driverDirKeeps enforces profile claim and lock expiry boundaries under a controlled clock", () => {
+    const baseMs = 1_700_000_000_000;
+    const makeDeps = ({ claimAt = null, lockMtimeMs = null }) => {
+      const claimPath = path.join("/driver", "s1", "profile", PROFILE_CLAIM_FILE);
+      const lockPath = `${claimPath}.lock`;
+      const dirent = (name, dir = true) => ({ name, isDirectory: () => dir, isFile: () => !dir });
+      return {
+        readEntries: (p) => (p === "/driver" ? [dirent("s1", true)] : []),
+        lstat: (p) => {
+          if (p === claimPath && claimAt !== null) return { isSymbolicLink: () => false, mtimeMs: claimAt };
+          if (p === lockPath && lockMtimeMs !== null) return { isSymbolicLink: () => false, mtimeMs: lockMtimeMs };
+          const err = new Error("ENOENT");
+          err.code = "ENOENT";
+          throw err;
+        },
+        readFile: (p) => {
+          if (p === claimPath && claimAt !== null) return JSON.stringify({ session: "s", at: claimAt });
+          throw new Error(`unexpected read ${p}`);
+        },
+        pidAlive: () => false,
+        pid: () => 99999,
+      };
+    };
+    const procs = { ok: true, list: [] };
+    assert.deepEqual(
+      driverDirKeeps("/driver", makeDeps({ claimAt: baseMs - 60_000 }), baseMs, procs),
+      [`session s1: its profile was claimed 1 min ago, under the driver's ${PROFILE_CLAIM_MS / 60_000} min`],
+    );
+    assert.deepEqual(
+      driverDirKeeps("/driver", makeDeps({ claimAt: baseMs - (PROFILE_CLAIM_MS - 1) }), baseMs, procs),
+      [`session s1: its profile was claimed ${PROFILE_CLAIM_MS / 60_000} min ago, under the driver's ${PROFILE_CLAIM_MS / 60_000} min`],
+    );
+    assert.deepEqual(
+      driverDirKeeps("/driver", makeDeps({ claimAt: baseMs - PROFILE_CLAIM_MS }), baseMs, procs),
+      [],
+    );
+    assert.deepEqual(
+      driverDirKeeps("/driver", makeDeps({ lockMtimeMs: baseMs - PROFILE_LOCK_STALE_MS }), baseMs, procs),
+      ["session s1: a launch holds its profile claim lock"],
+    );
+    assert.deepEqual(
+      driverDirKeeps("/driver", makeDeps({ lockMtimeMs: baseMs - (PROFILE_LOCK_STALE_MS + 1) }), baseMs, procs),
+      [],
+    );
+  });
 
   await check("as a command, --apply on a repository that never recorded origin/HEAD exits 1 and touches nothing, until `git remote set-head` records it", () => {
     const r = cli(mainRoot, "--apply", "--root", mainRoot);
@@ -1603,7 +1665,7 @@ try {
   });
 
   await check("as a command, the dry run on a real repository classifies and removes nothing", () => {
-    fs.utimesSync(freshLock, new Date(), new Date());
+    refreshFreshClaims();
     const r = cli(mainRoot);
     assert.equal(r.status, 0, r.out);
     expectRows(r.out, [
@@ -1646,6 +1708,7 @@ try {
   });
 
   await check("as a command, --apply removes the merged worktrees and their branches, finishes the one git could not, keeps the dirty one, the fresh ones, the expired one and a held tree untouched, and records every row with a removing row before each removal", () => {
+    refreshFreshClaims();
     const r = cli(mainRoot, "--apply", "--root", mainRoot);
     assert.equal(r.status, 0, r.out);
     expectRows(r.out, [
@@ -1827,10 +1890,9 @@ try {
     const outside = path.join(scratch, "junction-target");
     fs.mkdirSync(path.join(outside, "node_modules"), { recursive: true });
     fs.writeFileSync(path.join(outside, "node_modules", "kept.js"), "kept");
-    const dead = spawnSync(process.execPath, ["-e", ""], { windowsHide: true }).pid;
     const deadJob = path.join(jobs, "test-dead");
     fs.mkdirSync(path.join(deadJob, "probe"), { recursive: true });
-    fs.writeFileSync(path.join(deadJob, "owner.jsonl"), JSON.stringify({ event: "test-owner", pid: dead }) + "\n");
+    fs.writeFileSync(path.join(deadJob, "owner.jsonl"), JSON.stringify({ event: "test-owner", pid: process.pid, start: "1" }) + "\n");
     fs.symlinkSync(path.join(outside, "node_modules"), path.join(deadJob, "probe", "node_modules"), "junction");
     const liveJob = path.join(jobs, "test-live");
     fs.mkdirSync(liveJob, { recursive: true });
@@ -1862,14 +1924,13 @@ try {
       fs.utimesSync(dir, dayAgo, dayAgo);
       return dir;
     };
-    const dead = spawnSync(process.execPath, ["-e", ""], { windowsHide: true }).pid;
-    const oldSnap = redgreen("redgreen-cmdold", { "red.log": "red", "owner.json": JSON.stringify({ pid: dead }) });
+    const oldSnap = redgreen("redgreen-cmdold", { "red.log": "red", "owner.json": JSON.stringify({ pid: process.pid, start: "1" }) });
     const heldSnap = redgreen("redgreen-cmdheld", { "owner.json": JSON.stringify({ pid: process.pid }) });
     const suites = path.join(mainRoot, ".git", "test-suites");
     const finished = path.join(suites, "finished-run");
     const live = path.join(suites, "live-run");
     fs.mkdirSync(finished, { recursive: true });
-    fs.writeFileSync(path.join(finished, "run.json"), JSON.stringify({ version: 1, active: false, owner: { pid: dead }, attempts: [] }));
+    fs.writeFileSync(path.join(finished, "run.json"), JSON.stringify({ version: 1, active: false, owner: { pid: process.pid, start: "1" }, attempts: [] }));
     fs.mkdirSync(live, { recursive: true });
     fs.writeFileSync(path.join(live, "run.json"), JSON.stringify({ version: 1, active: true, owner: { pid: process.pid }, attempts: [] }));
     const dry = cli(mainRoot);
@@ -2322,6 +2383,36 @@ await check("a merged review job whose recorded pid was recycled is removed; one
       const run = classifyTestRun(path.join(suites, "live-child"), { ...deps, pidAlive: () => false }, { mainRoot, processes: { ok: false, err: "fixture" } });
       assert.equal(run.remove, false);
     });
+
+    await check("a reused pid with a different recorded start is treated as dead for redgreen snapshots and test-suite runs", () => {
+      const snap = path.join(tmp, "redgreen-reused");
+      fs.mkdirSync(snap, { recursive: true });
+      fs.writeFileSync(path.join(snap, "owner.json"), JSON.stringify({ pid: 4242, start: "old-start" }));
+      const oldTime = new Date(NOW_MS - 30 * HOUR);
+      fs.utimesSync(snap, oldTime, oldTime);
+      const baseDeps = { ...deps, pidAlive: (p) => p === 4242, processStart: () => "new-start" };
+      const reusedSnap = classifyRedgreen(snap, baseDeps, ctx);
+      assert.equal(reusedSnap.remove, true, reusedSnap.reason);
+      const sameSnap = classifyRedgreen(snap, { ...baseDeps, processStart: () => "old-start" }, ctx);
+      assert.equal(sameSnap.remove, false);
+      assert.match(sameSnap.reason, /names pid 4242, which is running/);
+      const opaqueSnap = classifyRedgreen(snap, { ...baseDeps, processStart: () => { throw new Error("access denied"); } }, ctx);
+      assert.equal(opaqueSnap.remove, false);
+      assert.match(opaqueSnap.reason, /start time cannot be read/);
+
+      const runDir = path.join(suites, "reused-run");
+      fs.mkdirSync(runDir, { recursive: true });
+      fs.writeFileSync(path.join(runDir, "run.json"), JSON.stringify({ version: 1, active: true, owner: { pid: 4242, start: "old-start" }, attempts: [{ status: "running", child: { pid: 4242, start: "old-start" } }] }));
+      const reusedRun = classifyTestRun(runDir, baseDeps, ctx);
+      assert.equal(reusedRun.remove, true, reusedRun.reason);
+      const sameRun = classifyTestRun(runDir, { ...baseDeps, processStart: () => "old-start" }, ctx);
+      assert.equal(sameRun.remove, false);
+      assert.match(sameRun.reason, /coordinator pid 4242 is running/);
+      assert.match(sameRun.reason, /child is still running \(pid 4242\)/);
+      const opaqueRun = classifyTestRun(runDir, { ...baseDeps, processStart: () => { throw new Error("access denied"); } }, ctx);
+      assert.equal(opaqueRun.remove, false);
+      assert.match(opaqueRun.reason, /start time cannot be read/);
+    });
   } finally {
     fs.rmSync(scratch, { recursive: true, force: true });
   }
@@ -2690,7 +2781,8 @@ await check("a merged review job whose recorded pid was recycled is removed; one
       const ctxG = { root: droot, mainRoot: dmain, defaultBranches: new Set(["main"]), firstParent: new Set(), processes: { ok: true, list: [{ pid: 4242, name: "node.exe", cmd: `node ${p}` }] } };
       const deps = {
         ...liveDeps,
-        exists: (q) => liveDeps.exists(q) || q.endsWith(path.join("drive-web-editor", "driver.mjs")),
+        exists: (q) => liveDeps.exists(q) || q.endsWith(path.join("drive-web-editor", "driver.mjs")) || q.endsWith(path.join("drive-web-editor", ".state.json")),
+        lstat: (q) => (q.endsWith(path.join("drive-web-editor", ".state.json")) ? {} : liveDeps.lstat(q)),
         exec: (cmd, args, cwd, t) => (cmd === "git" ? liveDeps.exec(cmd, args, cwd, t) : { status: 0, out: "UP  url=http://localhost:1  pid=1  mode=same-origin  state=s", err: "" }),
       };
       const verdict = classify(e, gatherFacts(e, ctxG, deps));
@@ -2726,6 +2818,105 @@ await check("a merged review job whose recorded pid was recycled is removed; one
     fs.rmSync(dscratch, { recursive: true, force: true });
   }
 }
+
+await check("probeServers skips absent drivers and still probes on non-ENOENT lstat or sessionStates errors", () => {
+  const wt = path.join("C:", "wt-probe");
+  const webDriver = path.join(wt, ".agents", "skills", "drive-web-editor", "driver.mjs");
+  const vscodeDriver = path.join(wt, ".agents", "skills", "drive-vscode-web", "driver.mjs");
+  const enoent = Object.assign(new Error("ENOENT"), { code: "ENOENT" });
+  const eperm = Object.assign(new Error("EPERM"), { code: "EPERM" });
+  const ran = [];
+  const base = {
+    exists: (p) => p === webDriver || p === vscodeDriver,
+    lstat: () => { throw enoent; },
+    sessionStates: () => [],
+    readFile: () => { throw enoent; },
+    exec: (cmd, args) => {
+      ran.push(args[0]);
+      return { status: 1, out: "", err: "boom" };
+    },
+    pidAlive: () => false,
+  };
+  assert.deepEqual(probeServers(wt, base), [
+    { state: "down", driver: "drive-web-editor" },
+    { state: "down", driver: "drive-vscode-web" },
+  ]);
+  assert.deepEqual(ran, []);
+  const onLstatErr = probeServers(wt, {
+    ...base,
+    lstat: (p) => { if (p.includes("drive-vscode-web")) throw eperm; throw enoent; },
+  });
+  assert.deepEqual(ran, [vscodeDriver]);
+  assert.equal(onLstatErr[0].state, "down");
+  assert.equal(onLstatErr[1].state, "down");
+  ran.length = 0;
+  const onSessionErr = probeServers(wt, {
+    ...base,
+    sessionStates: () => { throw eperm; },
+  });
+  assert.deepEqual(ran, [webDriver]);
+  assert.equal(onSessionErr[0].state, "unknown");
+  assert.match(onSessionErr[0].detail, /session state directory could not be read/);
+});
+
+await check("parseProcesses reads 6-column Windows start ticks and classifyJob uses them without calling processStart", () => {
+  const parsed = parseProcesses("101\t1\t500\t639328808430113635\tnode.exe\tnode app.js\n102\t1\t200\tnode.exe\tnode legacy.js\n", true);
+  assert.equal(parsed[0].start, "639328808430113635");
+  assert.equal(parsed[0].name, "node.exe");
+  assert.equal(parsed[1].start, undefined);
+  assert.equal(parsed[1].name, "node.exe");
+  let startCalls = 0;
+  const deps = {
+    pidAlive: (pid) => pid === 101 || pid === 102,
+    processStart: () => { startCalls++; throw new Error("unreadable"); },
+  };
+  const starts = new Map([[101, "639328808430113635"]]);
+  assert.equal(recordedProcessAlive(101, new Set(["639328808430113635"]), deps, starts), true);
+  assert.equal(recordedProcessAlive(101, new Set(["999"]), deps, starts), false);
+  assert.equal(startCalls, 0);
+  assert.equal(recordedProcessAlive(102, new Set(["639328808430113635"]), deps, starts), "unreadable");
+  assert.equal(startCalls, 1);
+});
+
+await check("cleanJobs shares one registeredWorktrees read during dry-run classification and refreshes on --apply", () => {
+  const tmp = fs.realpathSync.native(fs.mkdtempSync(path.join(process.env.IMPOWER_SYSTEM_TMPDIR || os.tmpdir(), "clean-worktrees-inv-")));
+  try {
+    const mRoot = path.join(tmp, "impower");
+    fs.mkdirSync(mRoot);
+    const jRoot = jobRootOf(mRoot);
+    fs.mkdirSync(jRoot);
+    for (const name of ["pr-1", "pr-2", "pr-3"]) {
+      const dir = path.join(jRoot, name);
+      fs.mkdirSync(dir);
+      fs.writeFileSync(path.join(dir, "job.jsonl"), '{"pid":999999,"start":"1"}\n');
+    }
+    let worktreeListCalls = 0;
+    const deps = {
+      ...liveDeps,
+      pid: () => 1,
+      pidAlive: () => false,
+      log: () => {},
+      exec: (cmd, args) => {
+        if (cmd === "git" && args[0] === "worktree") {
+          worktreeListCalls++;
+          return { status: 0, out: `worktree ${mRoot}\nHEAD aaaa\nbranch refs/heads/main\n`, err: "" };
+        }
+        if (cmd === "gh") return { status: 0, out: "closed PR", err: "" };
+        return { status: 1, out: "", err: "unexpected" };
+      },
+    };
+    const ctx = { mainRoot: mRoot, processes: { ok: true, list: [] } };
+    const dry = cleanJobs(ctx, deps, false, () => {});
+    assert.equal(dry.rows.length, 3);
+    assert.equal(worktreeListCalls, 1, "dry-run cleanJobs should run git worktree list once for all job directories");
+    worktreeListCalls = 0;
+    const applied = cleanJobs(ctx, deps, true, () => {});
+    assert.equal(applied.rows.filter((r) => r.decision === "removed").length, 3);
+    assert.ok(worktreeListCalls > 3, "--apply should refresh registeredWorktrees inside each removal guard");
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
 
 if (failures) {
   console.log(`${failures} failing`);

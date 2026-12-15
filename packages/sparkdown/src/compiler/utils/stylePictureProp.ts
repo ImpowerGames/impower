@@ -2,8 +2,18 @@ import type { SyntaxNode } from "@lezer/common";
 import { getSparklePropertyName } from "../../../../sparkle-style-transformer/src/utils/getCssEquivalent";
 import { getPictureName } from "../../../../sparkle-style-transformer/src/utils/transformers";
 import { joinSparkleContinuations } from "../lower/utils/sparkleContinuations";
+import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { sparkleElementKeyParts, structBlockKeyNode } from "./braceBlocks";
+import { defineHeader } from "./defineParts";
+import { configDefineFields, readConfigDefine } from "../lower/lowerers/configDefineReading";
+import { AstExprConstantString, AstExprGlobal, AstExprLocal } from "../typecheck/Ast";
 import { readSelectorPath, subjectsAlong } from "./styleImageConditions";
+
+export const STYLE_PICTURE_HOSTS: ReadonlySet<string> = new Set([
+  "LuauStructBlockProperty",
+  "LuauSparklePropAttribute",
+  "LuauDefine",
+]);
 
 export type StylePictureName = "image" | "background-image";
 
@@ -13,6 +23,7 @@ export interface StylePictureProp {
   value?: { text: string; from: number; to: number };
   bound?: { from: number; to: number };
   inline: boolean;
+  targets?: string[];
 }
 
 const PICTURE_PROPS = new Set<string>(["image", "background-image"]);
@@ -59,6 +70,37 @@ const pictureValue = (read: (from: number, to: number) => string, from: number, 
     valueTo -= 1;
   }
   return { text: getPictureName(trimmed), from: valueFrom, to: valueTo };
+};
+
+export const readStylePictureProps = (
+  node: SyntaxNode,
+  read: (from: number, to: number) => string,
+): StylePictureProp[] => {
+  if (node.name !== "LuauDefine") {
+    const prop = readStylePictureProp(node, read);
+    return prop ? [prop] : [];
+  }
+  const reading = readConfigDefine(node, read);
+  if (reading?.kind !== "style") return [];
+  const header = defineHeader(node);
+  const nameNode = header ? getDescendent("LuauDefineName", header) : null;
+  const styleName = nameNode ? read(nameNode.from, nameNode.to).trim() : "";
+  return configDefineFields(reading.fields, (key) => PICTURE_PROPS.has(getSparklePropertyName(key))).map(({ path, field }) => {
+    const expr = field.value.kind === "scalar" ? field.value.expr : null;
+    const value =
+      field.value.kind === "scalar" &&
+      (expr instanceof AstExprConstantString || expr instanceof AstExprGlobal || expr instanceof AstExprLocal)
+        ? field.value.span
+        : null;
+    const readings = readSelectorPath(path);
+    return {
+      property: getSparklePropertyName(field.key) as StylePictureName,
+      key: field.keySpan,
+      ...(value ? { value: pictureValue(read, value.from, value.to) } : {}),
+      inline: false,
+      targets: readings && styleName ? subjectsAlong(readings, styleName) : [],
+    };
+  });
 };
 
 export const readStylePictureProp = (

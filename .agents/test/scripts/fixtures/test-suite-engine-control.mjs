@@ -14,7 +14,10 @@ if (mode === "discover") {
   if (!control.discoverMissingReport) result(specifications.map(spec => spec.file));
   process.exitCode = control.discoverExit || 0;
 }
-else if (mode === "select") result({ version: 1, specifications, coverage: { enabled: false } });
+else if (mode === "select") {
+  if (control.selectDelayMs) await new Promise(resolve => setTimeout(resolve, control.selectDelayMs));
+  result({ version: 1, specifications, coverage: { enabled: false } });
+}
 else if (mode === "merge") {
   if (control.mergeDelayMs) await new Promise(resolve => setTimeout(resolve, control.mergeDelayMs));
   result({ version: 1, status: control.mergeExit ? "failed" : "passed" });

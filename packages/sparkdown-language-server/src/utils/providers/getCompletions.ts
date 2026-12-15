@@ -9,7 +9,6 @@ import { SparkdownNodeName } from "@impower/sparkdown/src/compiler/types/Sparkdo
 import { type SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
 import {
   braceBlockPathAt,
-  braceBodyHolds,
   braceEntryAt,
   entryInsideValue,
   insideElementValue,
@@ -52,13 +51,23 @@ import { ASSET_VALUE_CLAUSE_WORDS } from "@impower/sparkdown/language/sparkdown.
 import { type GrammarSyntaxNode } from "@impower/textmate-grammar-tree/src/tree/types/GrammarSyntaxNode";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import {
+  configDeclarationAt,
+  configDefineKind,
+  defineBlockPathAt,
   defineHeader,
   defineKindNode,
   defineTypeNode,
+  isConfigDefineKind,
   OWN_KEYWORD_KINDS,
-  parenKeyText,
-  propertyKeyNode,
 } from "@impower/sparkdown/src/compiler/utils/defineParts";
+import { inPlainDefineKey } from "@impower/sparkdown/src/compiler/utils/selectorRefusal";
+import { type ConfigDefineCursor, configCursorAt, textAfterCursor, wordAfterCursor } from "./configCursor";
+import {
+  type ConfigDefineFieldAt,
+  configDefineFields,
+  readConfigDefine,
+} from "@impower/sparkdown/src/compiler/lower/lowerers/configDefineReading";
+import { AstExprConstantString } from "@impower/sparkdown/src/compiler/typecheck/Ast";
 import { getDescendentInsideParent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendentInsideParent";
 import { getDescendentsInsideParent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendentsInsideParent";
 import { getOtherNodesInsideParent } from "@impower/textmate-grammar-tree/src/tree/utils/getOtherNodesInsideParent";
@@ -86,7 +95,12 @@ import { getFromValueCompletions, layoutWords } from "./fromPropHelp";
 import { getLayoutPropCompletions } from "./clearPropHelp";
 import { getSynthFieldCompletions, insideDefineTable } from "./synthFieldHelp";
 import { customPropertyTypingAt, getCustomPropertyCompletions } from "./customPropertyHelp";
-import { getStylePictureNameCompletions, pictureAttributeRequest, stylePictureTypingAt } from "./styleImageHelp";
+import {
+  getStylePictureNameCompletions,
+  pictureAttributeRequest,
+  stylePictureTypingAt,
+  stylePictureTypingInDefine,
+} from "./styleImageHelp";
 import { getMorphCompletions } from "./getMorphCompletions";
 import {
   ALTERNATOR_KEYWORDS,
@@ -254,8 +268,12 @@ const getDefineContext = (
   }
   const defineNode = leftStack.find((n) => n.name === "LuauDefine");
   if (defineNode) {
+    const configKind = configDefineKind(defineNode.node, read);
     const parentNode = defineTypeNode(defineNode.node);
     const nameNode = getDescendent("LuauDefineName", defineNode);
+    if (configKind) {
+      return { type: configKind, name: nameNode ? read(nameNode.from, nameNode.to).trim() : "$default" };
+    }
     const parent = parentNode
       ? read(parentNode.from, parentNode.to).trim()
       : "";
@@ -269,11 +287,35 @@ const DEFINE_VALUE_ASSET_TYPES: ReadonlySet<string> = new Set(ASSET_TYPES);
 
 const KEYFRAME_POSITION_KEYWORDS = ["from", "to"];
 
+const defineFieldText = (field: ConfigDefineFieldAt["field"], read: (from: number, to: number) => string): string => {
+  if (field.value.kind !== "scalar") return "";
+  const { expr, span } = field.value;
+  return expr instanceof AstExprConstantString ? expr.value.trim() : read(span.from, span.to).trim();
+};
+
+const defineBlockStates = (
+  define: SyntaxNode,
+  read: (from: number, to: number) => string,
+): { states: { container: string; state: string }[]; keyframes: boolean; trigger?: string } => {
+  const reading = readConfigDefine(define, read);
+  if (!reading) return { states: [], keyframes: false };
+  const states = configDefineFields(reading.fields, (key) => key === "state").flatMap(({ path, field }) => {
+    const container = path.at(-1);
+    return container ? [{ container: container === "0" ? "-" : container, state: defineFieldText(field, read) }] : [];
+  });
+  const keyframes = reading.fields.some((field) => field.kind !== "item" && field.key === "keyframes");
+  const written = configDefineFields(reading.fields, (key) => key === "trigger").find(
+    ({ path }) => path.length === 1 && path[0] === "timing",
+  );
+  return { states, keyframes, ...(written ? { trigger: defineFieldText(written.field, read) } : {}) };
+};
+
 const blockStates = (
   declaration: SyntaxNode,
   tree: Tree,
   read: (from: number, to: number) => string,
 ): { states: { container: string; state: string }[]; keyframes: boolean; trigger?: string } => {
+  if (declaration.name === "LuauDefine") return defineBlockStates(declaration, read);
   const states: { container: string; state: string }[] = [];
   let keyframes = false;
   let trigger: string | undefined;
@@ -311,6 +353,113 @@ const morphParent = (declaration: SyntaxNode, read: (from: number, to: number) =
   return parentNode ? read(parentNode.from, parentNode.to).trim() || null : null;
 };
 
+interface DefineMorphEntry {
+  entry: string;
+  quoted: boolean;
+  value: boolean;
+  opened: boolean;
+  closed: boolean;
+  quoteClosed: boolean;
+  mark: string;
+  rest: number;
+  positionRest: number;
+}
+
+const KEYFRAME_POSITION_REST = /^[\p{L}\p{N}_.%]*/u;
+
+const BLOCK_INSERT = /^(\s*)\(?([^(){}]+?)\)?\s*\{ \$0 \}$/;
+
+const tableEntryText = (text: string): string => {
+  if (text.includes("=")) return text;
+  const block = BLOCK_INSERT.exec(text);
+  if (!block) return text;
+  const key = block[2]!.trim();
+  return `${block[1]}${/^[\p{L}_][\p{L}\p{N}_]*$/u.test(key) ? key : `["${key}"]`} = { $0 }`;
+};
+
+const asTableEntry = (item: CompletionItem): CompletionItem => {
+  const edit = item.textEdit && "range" in item.textEdit ? item.textEdit : null;
+  if (edit) {
+    const newText = tableEntryText(edit.newText);
+    return newText === edit.newText ? item : { ...item, textEdit: { ...edit, newText } };
+  }
+  if (typeof item.insertText === "string") {
+    const insertText = tableEntryText(item.insertText);
+    return insertText === item.insertText ? item : { ...item, insertText };
+  }
+  return item;
+};
+
+const defineMorphEntry = (
+  cursor: ConfigDefineCursor,
+  offset: number,
+  read: (from: number, to: number) => string,
+): DefineMorphEntry | null => {
+  const value = cursor.value;
+  if (!value && cursor.entry && cursor.entry.kind !== "item" && offset > cursor.entry.keySpan.to) return null;
+  if (value) {
+    const typed = read(value.typedFrom, offset);
+    const entry = value.key ? `${value.key} = ${typed}` : typed;
+    return {
+      entry,
+      quoted: !!value.quote,
+      mark: value.quote ?? '"',
+      quoteClosed: value.closed,
+      rest: value.restTo - offset,
+      value: true,
+      opened: false,
+      closed: false,
+      positionRest: 0,
+    };
+  }
+  const written = cursor.entryText;
+  const opened = /^\s*\(/.test(written);
+  const after = textAfterCursor(cursor, offset, read);
+  const positionRest = KEYFRAME_POSITION_REST.exec(after)![0].length;
+  return {
+    entry: opened ? written.replace("(", "") : written,
+    quoted: false,
+    mark: '"',
+    quoteClosed: false,
+    rest: wordAfterCursor(cursor, offset, read),
+    value: false,
+    opened,
+    closed: after.startsWith(")", positionRest),
+    positionRest,
+  };
+};
+const defineMorphItem = (item: CompletionItem, entry: DefineMorphEntry, table: boolean): CompletionItem => {
+  const edit = item.textEdit && "range" in item.textEdit ? item.textEdit : null;
+  if (!edit) return item;
+  const text = edit.newText;
+  if (item.labelDetails === undefined && item.detail === "keyframe position") {
+    const position = String(item.label);
+    if (table) {
+      const opened = entry.opened ? 1 : 0;
+      const closing = entry.opened && entry.closed ? 1 : 0;
+      const range = {
+        start: { ...edit.range.start, character: edit.range.start.character - opened },
+        end: { ...edit.range.end, character: edit.range.end.character + entry.positionRest + closing },
+      };
+      return { ...item, filterText: position, textEdit: { range, newText: `${position} = { $0 }` } };
+    }
+    const newText = !entry.opened ? `(${position}) { $0 }` : entry.closed ? position : `${position}) { $0 }`;
+    const range = { ...edit.range, end: { ...edit.range.end, character: edit.range.end.character + entry.positionRest } };
+    return { ...item, filterText: position, textEdit: { range, newText } };
+  }
+  const key = text.endsWith("{ $0 }") || text.endsWith(" = ");
+  if (key) return item;
+  const valueItem = entry.value || item.kind === CompletionItemKind.EnumMember;
+  const range = valueItem ? { ...edit.range, end: { ...edit.range.end, character: edit.range.end.character + entry.rest } } : edit.range;
+  if (entry.quoted) {
+    const value = text.trimStart();
+    return { ...item, textEdit: { range, newText: entry.quoteClosed ? value : `${value}${entry.mark}` } };
+  }
+  if (!valueItem) return item;
+  if (/[\p{L}\p{N}_-]\.[\p{L}\p{N}_.-]*$/u.test(entry.entry)) return { ...item, textEdit: { range, newText: text } };
+  const leading = /^\s*/.exec(text)![0];
+  return { ...item, textEdit: { range, newText: `${leading}"${text.slice(leading.length)}"` } };
+};
 const writtenMorphTrigger = (
   name: string,
   scripts: Map<string, AnnotatedScript>,
@@ -325,7 +474,8 @@ const writtenMorphTrigger = (
     tree.iterate({
       enter: (ref) => {
         if (found) return false;
-        if (ref.name !== "LuauMorph") return undefined;
+        if (ref.name === "LuauDefine" && configDefineKind(ref.node, script.read) !== "morph") return false;
+        if (ref.name !== "LuauMorph" && ref.name !== "LuauDefine") return undefined;
         const nameNode = getDescendent("LuauDefineName", ref.node);
         if (nameNode && script.read(nameNode.from, nameNode.to).trim() === name) found = ref.node;
         return false;
@@ -767,25 +917,6 @@ const addStructTypeNameCompletions = (
   }
 };
 
-const defineBlockPathAt = (
-  tree: Tree,
-  offset: number,
-  read: (from: number, to: number) => string,
-): string[] => {
-  const path: string[] = [];
-  for (let node: SyntaxNode | null = tree.resolveInner(offset, -1); node; node = node.parent) {
-    if (node.name !== "LuauDefineBlock" || offset <= node.from || !braceBodyHolds(node, offset)) continue;
-    const assignment = node.parent?.parent;
-    const property = assignment?.name === "LuauDefineBlockAssignment" ? assignment.parent?.parent : null;
-    const key = property ? propertyKeyNode(property) : null;
-    if (key) {
-      path.unshift(key.name === "LuauDefineParenKey" ? parenKeyText(key, read) : read(key.from, key.to).trim());
-      continue;
-    }
-    path.unshift("0");
-  }
-  return path;
-};
 
 const addDefineKindCompletions = (
   completions: Map<string, CompletionItem>,
@@ -1514,6 +1645,46 @@ const addStructPropertyValueContextCompletions = (
   }
 };
 
+
+const addConfigValueCompletions = (
+  completions: Map<string, CompletionItem>,
+  program: SparkProgram | undefined,
+  config: SparkdownCompilerConfig | undefined,
+  type: string,
+  name: string,
+  path: string,
+  quote: "none" | "open" | "closed",
+  mark: string,
+  range: Range,
+  context: CompletionContext | undefined,
+) => {
+  const quoted = quote !== "none";
+  const options = new Map<string, CompletionItem>();
+  addStructPropertyValueCompletions(options, program, config, "", type, name, path, "", 0, context);
+  if (type === "stream") {
+    for (const item of streamSettingValueCompletions(path.slice(1), "")) options.set(String(item.label), item);
+  }
+  for (const [label, item] of options) {
+    const reference = item.kind === CompletionItemKind.Constructor ? item.labelDetails?.description : undefined;
+    if (reference && type !== "style") {
+      if (!quoted) {
+        completions.set(label, { ...item, filterText: label, textEdit: { range, newText: `${reference}.${label}` } });
+      }
+      continue;
+    }
+    const option = String(item.insertText ?? label).trim().replace(INSERT_TEXT_CURSOR_REGEX, "").replace(/^"(.*)"$/, "$1");
+    if (!option) continue;
+    const text = option.replace(mark === "'" ? /['\\]/g : /["\\]/g, "\\$&");
+    completions.set(option, {
+      ...item,
+      label: option,
+      filterText: option,
+      insertText: undefined,
+      insertTextFormat: undefined,
+      textEdit: { range, newText: quote === "closed" ? text : quote === "open" ? `${text}${mark}` : `${mark}${text}${mark}` },
+    });
+  }
+};
 const addStructPropertyValueCompletions = (
   completions: Map<string, CompletionItem>,
   program: SparkProgram | undefined,
@@ -1823,6 +1994,9 @@ const completionsAt = (
   }
 
   const read = (from: number, to: number) => document.read(from, to);
+  let configCursorCache: ConfigDefineCursor | null | undefined;
+  const configCursor = () =>
+    configCursorCache === undefined ? (configCursorCache = configCursorAt(tree, documentCursorOffset, read)) : configCursorCache;
 
   const getNodeText = (node: SyntaxNode | undefined | null) =>
     node ? read(node.from, node.to) : "";
@@ -1896,8 +2070,9 @@ const completionsAt = (
   };
 
   const buildCompletions = () => {
+    const fieldTable = configCursor()?.container.form === "table";
     return Array.from(completions.values()).map((c, index) => ({
-      ...c,
+      ...(fieldTable ? asTableEntry(c) : c),
       sortText: c.sortText ?? String(index).padStart(10, "0"),
     }));
   };
@@ -1942,7 +2117,9 @@ const completionsAt = (
     }
   };
 
-  const showingTyped = leftStack.some((node) => node.name === "SimpleSelectorFunction")
+  const selectorFunction = leftStack.find((node) => node.name === "SimpleSelectorFunction");
+  const styleSelectorFunction = !!selectorFunction && !inPlainDefineKey(selectorFunction, read);
+  const showingTyped = styleSelectorFunction
     ? SHOWING_ARGUMENT_BEFORE.exec(
         read(document.offsetAt({ line: position.line, character: 0 }), documentCursorOffset),
       )
@@ -1951,7 +2128,7 @@ const completionsAt = (
     addShowingNameCompletions(completions, program);
     return buildCompletions();
   }
-  const lineTyped = leftStack.some((node) => node.name === "SimpleSelectorFunction")
+  const lineTyped = styleSelectorFunction
     ? LINE_ARGUMENT_BEFORE.exec(
         read(document.offsetAt({ line: position.line, character: 0 }), documentCursorOffset),
       )
@@ -1961,38 +2138,60 @@ const completionsAt = (
     return buildCompletions();
   }
 
-  const morphNode = leftStack.find((node) => node.name === "LuauMorph");
+  const morphDeclaration = configDeclarationAt(leftStack, read);
+  const morphNode = morphDeclaration?.kind === "morph" ? morphDeclaration.node : null;
   if (morphNode) {
-    const endNode = getDescendent("LuauMorph_end", morphNode);
+    const defineForm = morphNode.name === "LuauDefine";
+    const endNode = defineForm ? null : getDescendent("LuauMorph_end", morphNode);
+    const morphCursor = defineForm ? configCursor() : null;
     const nameNode = getDescendent("LuauDefineName", morphNode);
-    const braceBlock = braceBlockPathAt(tree, documentCursorOffset, read);
+    const morphName = nameNode ? getNodeText(nameNode).trim() : "";
+    const braceBlock = defineForm ? null : braceBlockPathAt(tree, documentCursorOffset, read);
+    const defineEntry = morphCursor ? defineMorphEntry(morphCursor, documentCursorOffset, read) : null;
+    if (morphCursor && !defineEntry) {
+      return [];
+    }
     const morphCompletions = getMorphCompletions(
       (line) => document.getLineText(line),
       {
-        startLine: document.positionAt(morphNode.from).line,
+        startLine: morphCursor ? position.line - 1 : document.positionAt(morphNode.from).line,
         endLine: endNode
           ? document.positionAt(endNode.from).line
-          : document.positionAt(morphNode.to).line + 1,
-        name: nameNode ? getNodeText(nameNode).trim() : "",
+          : defineForm
+            ? morphCursor
+              ? position.line + 1
+              : document.positionAt(morphNode.from).line
+            : document.positionAt(morphNode.to).line + 1,
+        name: morphName,
       },
       program,
       position,
       {
-        path:
-          braceBlock && braceBlock.body.from > morphNode.from
+        path: defineForm
+          ? (morphCursor?.path ?? []).map((key) => (key === "0" ? "-" : key))
+          : braceBlock && braceBlock.body.from > morphNode.from
             ? braceBlock.path
             : null,
-        entry: braceEntryAt(
-          tree,
-          documentCursorOffset,
-          document.offsetAt({ line: position.line, character: 0 }),
-          read,
-        ),
+        entry: defineEntry
+          ? defineEntry.entry
+          : braceEntryAt(
+              tree,
+              documentCursorOffset,
+              document.offsetAt({ line: position.line, character: 0 }),
+              read,
+            ),
         ...blockStates(morphNode, tree, read),
         ...morphParentTrigger(morphParent(morphNode, read), scripts, config),
       },
     );
-    if (morphCompletions) return morphCompletions;
+    if (morphCompletions) {
+      if (!defineEntry) return morphCompletions;
+      const fieldTable = morphCursor?.container.form === "table";
+      return morphCompletions.map((item) => {
+        const written = defineMorphItem(item, defineEntry, fieldTable);
+        return fieldTable ? asTableEntry(written) : written;
+      });
+    }
   }
 
   const optionStart = alternatorOptionStartAt(tree, documentCursorOffset, read);
@@ -2044,11 +2243,17 @@ const completionsAt = (
     }
   }
 
-  const pictureTyping = stylePictureTypingAt(
-    leftStack,
-    read(document.offsetAt({ line: position.line, character: 0 }), documentCursorOffset),
-    documentCursorOffset,
-  );
+  const pictureCursor = leftStack.some((node) => node.name === "LuauDefine") ? configCursor() : null;
+  const pictureTyping = pictureCursor
+    ? pictureCursor.value
+      ? stylePictureTypingInDefine(pictureCursor.value, pictureCursor.reading.kind, documentCursorOffset, read)
+      : undefined
+    : stylePictureTypingAt(
+        leftStack,
+        read(document.offsetAt({ line: position.line, character: 0 }), documentCursorOffset),
+        documentCursorOffset,
+        read,
+      );
   if (program?.context && pictureTyping) {
     const request = pictureAttributeRequest(pictureTyping);
     if (request) {
@@ -2148,7 +2353,7 @@ const completionsAt = (
   const propPlace = addPropPlace(leftStack, read);
   const propLineBefore = read(document.offsetAt({ line: position.line, character: 0 }), documentCursorOffset);
   const propLineAfter = document.getLineText(position.line).slice(position.character);
-  const customPropertyTyping = customPropertyTypingAt(leftStack, propLineBefore, documentCursorOffset);
+  const customPropertyTyping = customPropertyTypingAt(leftStack, propLineBefore, documentCursorOffset, read, leftStack.some((node) => node.name === "LuauDefine") ? configCursor() : null);
   if (customPropertyTyping) {
     for (const item of getCustomPropertyCompletions(program, customPropertyTyping, propLineAfter, (from, to) => document.range(from, to))) {
       completions.set(String(item.label), item);
@@ -2835,21 +3040,29 @@ const completionsAt = (
       : null;
   if (braceDefine && leftStack.some((node) => node.name.endsWith("_content") || node.name === "LuauStructBlockLine" || node.name === "LuauSparkleBlockLine")) {
     const lineText = document.getLineText(position.line);
-    const entryBefore = braceEntryAt(
-      tree,
-      documentCursorOffset,
-      document.offsetAt({ line: position.line, character: 0 }),
-      read,
-    );
+    const configDefine = isConfigDefineKind(braceDefine.type) && leftStack.some((node) => node.name === "LuauDefine");
+    const bodyCursor = configDefine ? configCursor() : null;
+    const entryBefore = bodyCursor
+      ? bodyCursor.entryText
+      : braceEntryAt(tree, documentCursorOffset, document.offsetAt({ line: position.line, character: 0 }), read);
     const keying =
       !entryInsideValue(entryBefore) &&
       !insideElementValue(tree, documentCursorOffset);
-    const typedState = /@[\w-]*$/.exec(entryBefore);
+    const parenKey = leftStack.some((node) => node.name === "LuauDefine")
+      ? /^(\s*)\((?![^()]*\))/.exec(entryBefore)
+      : null;
+    const keyBefore = parenKey
+      ? parenKey[1] + entryBefore.slice(parenKey[0].length)
+      : entryBefore;
+    const withBlock = (key: string) => (parenKey ? key : `${key} { $0 }`);
+    const typedState = /@[\w-]*$/.exec(keyBefore);
+    const selectorKey = !configDefine || (!!bodyCursor && !!parenKey);
     if (
       keying &&
+      selectorKey &&
       braceDefine.type === "style" &&
       typedState &&
-      /^\s*@[\w-]*$/.test(entryBefore)
+      /^\s*@[\w-]*$/.test(keyBefore)
     ) {
       const range = document.range(
         documentCursorOffset - typedState[0].length,
@@ -2859,7 +3072,7 @@ const completionsAt = (
         completions.set(`@${presence}`, {
           label: `@${presence}`,
           filterText: `@${presence}`,
-          textEdit: { range, newText: `@${presence} { $0 }` },
+          textEdit: { range, newText: withBlock(`@${presence}`) },
           insertTextFormat: InsertTextFormat.Snippet,
           labelDetails: { description: "appearing and leaving" },
           kind: CompletionItemKind.Keyword,
@@ -2882,7 +3095,7 @@ const completionsAt = (
         completions.set(`@${state}`, {
           label: `@${state}`,
           filterText: `@${state}`,
-          textEdit: { range, newText: `@${state} { $0 }` },
+          textEdit: { range, newText: withBlock(`@${state}`) },
           insertTextFormat: InsertTextFormat.Snippet,
           labelDetails: { description: "stream entry" },
           kind: CompletionItemKind.Keyword,
@@ -2891,8 +3104,9 @@ const completionsAt = (
       }
       return buildCompletions();
     }
-    const typedSelector = SELECTOR_ATTRIBUTE_BEFORE.exec(entryBefore);
+    const typedSelector = SELECTOR_ATTRIBUTE_BEFORE.exec(keyBefore);
     if (
+      selectorKey &&
       braceDefine.type === "style" &&
       typedSelector &&
       !insideElementValue(tree, documentCursorOffset)
@@ -2904,7 +3118,7 @@ const completionsAt = (
       const nameRest = /^[\p{L}\p{N}_-]*/u.exec(after)![0];
       const written = /^\s*[~|^$*]?=/.test(after.slice(nameRest.length))
         ? "value"
-        : after.trim()
+        : after.trim() || parenKey
           ? "text"
           : "nothing";
       addSelectorAttributeCompletions(
@@ -2933,13 +3147,44 @@ const completionsAt = (
       );
       return buildCompletions();
     }
+    if (keying && bodyCursor && /^\s*\(?[A-Za-z]*$/.test(entryBefore)) {
+      if (bodyCursor.path.at(-1) === "keyframes") {
+        const typed = /[A-Za-z]*$/.exec(entryBefore)![0];
+        const opened = entryBefore.slice(0, entryBefore.length - typed.length).endsWith("(");
+        const after = textAfterCursor(bodyCursor, documentCursorOffset, read);
+        const positionRest = KEYFRAME_POSITION_REST.exec(after)![0].length;
+        const closed = after.startsWith(")", positionRest);
+        const table = bodyCursor.container.form === "table";
+        const range = table
+          ? document.range(
+              documentCursorOffset - typed.length - (opened ? 1 : 0),
+              documentCursorOffset + positionRest + (opened && closed ? 1 : 0),
+            )
+          : document.range(documentCursorOffset - typed.length, documentCursorOffset + positionRest);
+        for (const keyword of KEYFRAME_POSITION_KEYWORDS) {
+          completions.set(keyword, {
+            label: keyword,
+            filterText: keyword,
+            textEdit: {
+              range,
+              newText: table ? `${keyword} = { $0 }` : !opened ? `(${keyword}) { $0 }` : closed ? keyword : `${keyword}) { $0 }`,
+            },
+            insertTextFormat: InsertTextFormat.Snippet,
+            labelDetails: { description: "keyframe position" },
+            kind: CompletionItemKind.Constant,
+          });
+        }
+        return buildCompletions();
+      }
+    }
     if (
       keying &&
       (!braceStructPath || !braceBlock) &&
-      /^\s*[A-Za-z_][\w-]*$/.test(entryBefore) &&
-      !insideDefineTable(tree, documentCursorOffset)
+      (!configDefine || bodyCursor) &&
+      (/^\s*[A-Za-z_][\w-]*$/.test(entryBefore) || (bodyCursor && /^\s*$/.test(entryBefore))) &&
+      (bodyCursor || !insideDefineTable(tree, documentCursorOffset))
     ) {
-      const blockPath = defineBlockPathAt(tree, documentCursorOffset, read);
+      const blockPath = bodyCursor ? bodyCursor.path : defineBlockPathAt(tree, documentCursorOffset, read);
       addStructPropertyNameCompletions(
         completions,
         program,
@@ -2991,6 +3236,24 @@ const completionsAt = (
       );
       return buildCompletions();
     }
+
+    const valueTyping = bodyCursor && !insideElementValue(tree, documentCursorOffset) ? bodyCursor.value : null;
+    if (bodyCursor && valueTyping?.key) {
+      const { key, quote, closed, typedFrom, restTo } = valueTyping;
+      addConfigValueCompletions(
+        completions,
+        program,
+        config,
+        braceDefine.type,
+        braceDefine.name,
+        "." + [...bodyCursor.path, key].join("."),
+        quote ? (closed ? "closed" : "open") : "none",
+        quote ?? '"',
+        document.range(typedFrom, restTo),
+        context,
+      );
+      return buildCompletions();
+    }
   }
 
   const structKeyNode = leftStack.find(
@@ -3007,7 +3270,7 @@ const completionsAt = (
     structKeyNode &&
     document.positionAt(structKeyNode.from).line === position.line
   ) {
-    if (isCursorAfterNodeText(structKeyNode)) {
+    if (isCursorAfterNodeText(structKeyNode) && !leftStack.some((node) => node.name === "LuauDefineParenKeyText")) {
       const defineContext = getDefineContext(leftStack, read);
       if (defineContext) {
         const lineText = document.getLineText(position.line);

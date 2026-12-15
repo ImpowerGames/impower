@@ -39,6 +39,7 @@ const FOR_HEADER_ENDS = nodeNameSet([
   "LuauSparkdownExplicitAssignmentOperation",
 ]);
 const LOOP_CONDITIONS = nodeNameSet(["LuauForCondition", "LuauSparkdownExplicitLoopCondition"]);
+const FOR_LOOPS = nodeNameSet(["LuauForLoop", "LuauSparkdownForLoop", "LuauSparkdownExplicitLoop"]);
 
 const BLOCKS = nodeNameSet([
   "LuauIfBlock",
@@ -91,9 +92,9 @@ export class RootLocals {
   protected readonly blocks: { from: number; to: number }[] = [];
   protected readonly blockDeclarations = new Map<string, { from: number; to: number }[]>();
 
-  constructor(top: SyntaxNode, read: (from: number, to: number) => string) {
+  constructor(nodes: readonly SyntaxNode[], read: (from: number, to: number) => string) {
     const open: number[] = [];
-    for (let node = top.firstChild; node; node = node.nextSibling) {
+    for (const node of nodes) {
       if (FLOWS.has(node.name)) {
         this.flows.push({
           from: node.from,
@@ -374,9 +375,18 @@ function ordinal(list: readonly RootDeclaration[], i: number): string {
     : String(i + 1);
 }
 
+function hasDescendentName(node: SyntaxNode, name: string): boolean {
+  if (node.name === name) return true;
+  for (let child = node.firstChild; child; child = child.nextSibling) {
+    if (hasDescendentName(child, name)) return true;
+  }
+  return false;
+}
+
 function forCondition(node: SyntaxNode): SyntaxNode | null {
+  if (!FOR_LOOPS.has(node.name)) return null;
   const begin = childEndingWith(node, "_begin");
-  if (!begin || !getDescendent("LuauForKeyword", begin)) return null;
+  if (!begin || !hasDescendentName(begin, "LuauForKeyword")) return null;
   const condition = childEndingWith(node, "_content")?.firstChild;
   return condition && LOOP_CONDITIONS.has(condition.name) ? condition : null;
 }

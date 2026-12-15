@@ -1,0 +1,46 @@
+text.source.sparkdown [0..59]
+ ├─ meta.function.luau [0..21]
+ │   ├─ keyword.control.define.luau [0..6]: "define"
+ │   ├─ punctuation.whitespace.optional.sd [6..7]: " "
+ │   ├─ entity.name.type.define.kind.luau [7..14]: "framing"
+ │   ├─ meta.template.expression.accessor.sd [14..15]: "."
+ │   ├─ entity.name.type.define.luau [15..19]: "sofa"
+ │   ├─ punctuation.whitespace.extra.sd [19..20]: " "
+ │   └─ meta.embedded.block.luau [20..21]
+ │       └─ punctuation.definition.template-expression.begin.sd [20..21]: "{"
+ ├─ Newline [21..22]: "\n"
+ ├─ meta.function.luau [22..33]
+ │   └─ meta.embedded.block.luau [22..33]
+ │       ├─ punctuation.whitespace.optional.sd [22..24]: "  "
+ │       ├─ variable.other.readwrite.luau [24..25]: "x"
+ │       ├─ punctuation.whitespace.optional.sd [25..26]: " "
+ │       ├─ keyword.operator.assignment.luau [26..27]: "="
+ │       ├─ punctuation.whitespace.optional.sd [27..28]: " "
+ │       └─ string.quoted.double.luau [28..33]
+ │           ├─ punctuation.definition.string.double.begin.sd [28..29]: "\""
+ │           ├─ markup.raw.text.sd [29..31]: "60"
+ │           ├─ markup.raw.punctuation.sd [31..32]: "%"
+ │           └─ punctuation.definition.string.double.end.sd [32..33]: "\""
+ ├─ Newline [33..34]: "\n"
+ ├─ meta.function.luau [34..43]
+ │   └─ meta.embedded.block.luau [34..43]
+ │       ├─ punctuation.whitespace.optional.sd [34..36]: "  "
+ │       ├─ variable.other.readwrite.luau [36..37]: "y"
+ │       ├─ punctuation.whitespace.optional.sd [37..38]: " "
+ │       ├─ keyword.operator.assignment.luau [38..39]: "="
+ │       ├─ punctuation.whitespace.optional.sd [39..40]: " "
+ │       └─ variable.other.readwrite.luau [40..43]: "top"
+ ├─ Newline [43..44]: "\n"
+ ├─ meta.function.luau [44..56]
+ │   └─ meta.embedded.block.luau [44..56]
+ │       ├─ punctuation.whitespace.optional.sd [44..46]: "  "
+ │       ├─ variable.other.readwrite.luau [46..50]: "zoom"
+ │       ├─ punctuation.whitespace.optional.sd [50..51]: " "
+ │       ├─ keyword.operator.assignment.luau [51..52]: "="
+ │       ├─ punctuation.whitespace.optional.sd [52..53]: " "
+ │       └─ constant.numeric.decimal.luau [53..56]: "1.2"
+ ├─ Newline [56..57]: "\n"
+ ├─ meta.function.luau [57..58]
+ │   └─ meta.embedded.block.luau [57..58]
+ │       └─ punctuation.definition.template-expression.end.sd [57..58]: "}"
+ └─ Newline [58..59]: "\n"
