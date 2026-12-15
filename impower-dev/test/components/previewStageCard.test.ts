@@ -15,7 +15,10 @@ vi.mock(
 );
 vi.mock(
   "../../src/modules/spark-editor/components/preview-top-bar/PreviewTopBar",
-  () => ({ default: () => h("div", { "data-top-bar": "" }) }),
+  () => ({
+    default: (props: { class?: string }) =>
+      h("div", { "data-top-bar": "", class: props.class }),
+  }),
 );
 vi.mock("../../src/modules/spark-editor/workspace/Workspace", () => ({
   Workspace: {
@@ -90,7 +93,7 @@ const ENDED: GameStatuses = {
 
 const card = () => document.querySelector<HTMLElement>("[data-preview-card]");
 
-const topBar = () => document.querySelector<HTMLElement>('[role="group"][aria-label="Playback controls"]');
+const topBar = () => document.querySelector<HTMLElement>("[data-top-bar]");
 
 const expectInsetCard = () => {
   const frame = card();
@@ -242,7 +245,6 @@ describe("the preview stage's game card", () => {
       reveal(expanded);
       return h(PreviewStrip, { label: "ACTION", words: "Rain.", expanded, picture: h(Preview, {}) });
     };
-    const topBar = () => document.querySelector("[data-top-bar]");
     const close = () => document.querySelector('button[aria-label="Close the preview"]');
     try {
       host = document.body.appendChild(document.createElement("div"));
