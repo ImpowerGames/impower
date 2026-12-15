@@ -690,7 +690,7 @@ describe("text the export inserts", () => {
   });
 
   it("places each insert at its own anchor and reports text with no place", () => {
-    const places: PrintedPlaces = { runs: [], inserts: [], rows: [], unplaced: [] };
+    const places: PrintedPlaces = { ranges: [], inserts: [], rows: [], unplaced: [] };
     const style = { text: "", italic: true };
     placePrintedLine(
       {
@@ -706,7 +706,7 @@ describe("text the export inserts", () => {
       "abc",
       places,
     );
-    expect(places.runs.map(({ from, to }) => [from, to])).toEqual([[0, 1], [1, 2], [2, 3]]);
+    expect(places.ranges.map(({ from, to }) => [from, to])).toEqual([[0, 1], [1, 2], [2, 3]]);
     expect(places.inserts.map(({ at, text, style }) => [at, text, style.italic])).toEqual([
       [1, " / ", true],
       [2, " / ", true],
@@ -715,7 +715,7 @@ describe("text the export inserts", () => {
   });
 
   it("places a row of inserted text at its anchor, on its side, and reports text in it with no place", () => {
-    const places: PrintedPlaces = { runs: [], inserts: [], rows: [], unplaced: [] };
+    const places: PrintedPlaces = { ranges: [], inserts: [], rows: [], unplaced: [] };
     const brace = (text: string, anchor: number) => Array.from(text, () => insertedAt(anchor));
     placePrintedLine({ tag: "action", row: "above", source: [], content: [{ text: "| {", at: brace("| {", 4) }] }, "abcdef", places);
     placePrintedLine(
@@ -737,7 +737,7 @@ describe("text the export inserts", () => {
       [4, "above", [["| {", false]]],
       [5, "below", [["  ", false], ["}", true]]],
     ]);
-    expect(places.runs).toEqual([]);
+    expect(places.ranges).toEqual([]);
     expect(places.inserts).toEqual([]);
     expect(places.unplaced).toEqual(["x", "y", "z"]);
   });
@@ -747,7 +747,7 @@ describe("text the export inserts", () => {
     ["a piece with fewer positions than characters", [{ text: "ab", at: [0] }], ["b"]],
     ["an unmapped space between mapped characters", [{ text: "a b", at: [0, -1, 1] }], [" "]],
   ])("reports %s as text with no place", (_name, content, unplaced) => {
-    const places: PrintedPlaces = { runs: [], inserts: [], rows: [], unplaced: [] };
+    const places: PrintedPlaces = { ranges: [], inserts: [], rows: [], unplaced: [] };
     placePrintedLine({ tag: "action", source: [0, 2], content }, "ab", places);
     expect(places.unplaced).toEqual(unplaced);
   });

@@ -1,4 +1,4 @@
-import { RunsValue } from "./RunsValue";
+import { PartsValue } from "./PartsValue";
 import { ObjectValue, StringValue } from "./Value";
 
 export function withValueText<T>(payload: T): T | ObjectValue {
@@ -8,7 +8,7 @@ export function withValueText<T>(payload: T): T | ObjectValue {
   return new ObjectValue(
     new Map((payload as ObjectValue).value).set(
       "text",
-      new RunsValue(text.value ? [{ kind: "value", text: text.value }] : []),
+      new PartsValue(text.value ? [{ kind: "value", text: text.value }] : []),
     ),
   );
 }

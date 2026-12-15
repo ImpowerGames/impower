@@ -1,4 +1,4 @@
-import { plainText, type DisplayRun } from "../../src/display/displayRuns";
+import { plainText, type StoryPart } from "../../src/display/storyParts";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -123,10 +123,10 @@ describe("recording a case from a test", () => {
     expect(names).toContain(`${name}-2`);
     expect(names).not.toContain(`${name}-3`);
     expect(readCase(corpusRoot, caseNamed(name)).expected.at(-1)).toMatchObject({
-      stop: { beat: { runs: [{ kind: "text", text: "First.\n" }] } },
+      stop: { beat: { parts: [{ kind: "text", text: "First.\n" }] } },
     });
     expect(readCase(corpusRoot, caseNamed(`${name}-2`)).expected.at(-1)).toMatchObject({
-      stop: { beat: { runs: [{ kind: "text", text: "Second.\n" }] } },
+      stop: { beat: { parts: [{ kind: "text", text: "Second.\n" }] } },
     });
   });
 
@@ -541,7 +541,7 @@ describe("recording a test's externals and what reaches the machine", () => {
       stop: {
         kind: "beat",
         beat: {
-          runs: [
+          parts: [
             { kind: "text", text: "It costs " },
             { kind: "value", text: "15" },
             { kind: "text", text: ".\n" },
@@ -875,7 +875,7 @@ describe("a case with an edit step", () => {
       declarations: "carried",
       diagnostics: [],
     });
-    expect(corpusCase.expected[4]).toMatchObject({ stop: { beat: { runs: [{ kind: "text", text: "Once more.\n" }] } } });
+    expect(corpusCase.expected[4]).toMatchObject({ stop: { beat: { parts: [{ kind: "text", text: "Once more.\n" }] } } });
     writeCase(corpusRoot, corpusCase);
     const read = readCase(corpusRoot, corpusCase);
     expect(read).toEqual(corpusCase);
@@ -904,7 +904,7 @@ describe("a recorded test that loads a save it stores and edits its project", ()
       if (record.stop.kind !== "beat") {
         break;
       }
-      shown.push(plainText(record.stop.beat.runs as unknown as DisplayRun[]));
+      shown.push(plainText(record.stop.beat.parts as unknown as StoryPart[]));
     }
     expect(shown).toContain("Once more.\n");
     expect(shown).not.toContain("Again.\n");

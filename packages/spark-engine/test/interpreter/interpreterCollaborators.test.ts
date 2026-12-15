@@ -12,7 +12,7 @@ import {
 import { BeatTimelineCompiler } from "../../src/game/modules/interpreter/timeline/BeatTimelineCompiler";
 import type { InterpreterBuiltins } from "../../src/game/modules/interpreter/types/InterpreterBuiltins";
 import { preludeContext } from "../harness/compilePrelude";
-import { runsOf, scanned, tagCode } from "../harness/markedRuns";
+import { partsOf, scanned, tagCode } from "../harness/markedParts";
 
 const PRELUDE = preludeContext() as Record<string, any>;
 
@@ -53,7 +53,7 @@ const table = (fields: Record<string, unknown>): ValueMap => ({
   ...(fields as Record<string, Value>),
 });
 
-const cueOf = (name: string) => ({ name: runsOf(name) });
+const cueOf = (name: string) => ({ name: partsOf(name) });
 
 const textOf = (events: readonly { text?: string }[] | undefined): string =>
   (events ?? []).map((event) => event.text ?? "").join("");
@@ -62,27 +62,27 @@ describe("InterpreterContextView, StoryLineParser, BeatTimelineCompiler and Beat
   it("resolves character cues, speaker overrides, variants and leading directives without Module or Game", () => {
     const { contextView } = createPurePipeline();
     const cue = contextView.resolveCue({
-      name: runsOf("[[show portrait hero_smile]] ???"),
+      name: partsOf("[[show portrait hero_smile]] ???"),
       speaker: "hero",
-      parenthetical: runsOf("(whispering)"),
+      parenthetical: partsOf("(whispering)"),
       variant: "left",
     });
     expect(cue).toEqual({
-      name: runsOf("[[show portrait hero_smile]] ???"),
-      parenthetical: runsOf("(whispering)"),
+      name: partsOf("[[show portrait hero_smile]] ???"),
+      parenthetical: partsOf("(whispering)"),
       variant: "left",
       character: "hero",
     });
 
     const implicitName = contextView.resolveCue(cueOf("hero"));
     expect(implicitName.character).toBe("hero");
-    expect(implicitName.name).toEqual(runsOf(scanned("HERO")));
+    expect(implicitName.name).toEqual(partsOf(scanned("HERO")));
   });
 
   it("scans tags, value marks and [[...]] / ((...)) directives purely, returning noticedImages and noticedAudio as plain data", () => {
     const { parser } = createPurePipeline();
     const parsed = parser.parse(
-      runsOf(`[[show backdrop courtyard]] [[hide portrait]] [[play intro_clip]] ((play music theme loop)) ((stop sound)) Hello ${scanned("*world*")} ${tagCode("speed=0.5")}slow!`),
+      partsOf(`[[show backdrop courtyard]] [[hide portrait]] [[play intro_clip]] ((play music theme loop)) ((stop sound)) Hello ${scanned("*world*")} ${tagCode("speed=0.5")}slow!`),
       "dialogue",
       { character: "hero", spoken: true },
     );
@@ -111,7 +111,7 @@ describe("InterpreterContextView, StoryLineParser, BeatTimelineCompiler and Beat
       },
     });
 
-    const parsedSpoken = parser.parse(runsOf("Hello there!"), "dialogue", {
+    const parsedSpoken = parser.parse(partsOf("Hello there!"), "dialogue", {
       character: "hero",
       spoken: true,
     });
@@ -132,7 +132,7 @@ describe("InterpreterContextView, StoryLineParser, BeatTimelineCompiler and Beat
     expect(synthAssets).toHaveLength(1);
     expect(synthAssets[0]).toMatch(/^character~t0s1b/);
 
-    const parsedPunct = parser.parse(runsOf("?!"), "textbox");
+    const parsedPunct = parser.parse(partsOf("?!"), "textbox");
     const punctInstructions = timeline.compile(parsedPunct.phrases, [], "textbox");
     expect(punctInstructions.end).toBeGreaterThanOrEqual(0.4);
     expect(punctInstructions.audio?.["typewriter"]?.[0]?.assets?.[0]).toMatch(
@@ -148,14 +148,14 @@ describe("InterpreterContextView, StoryLineParser, BeatTimelineCompiler and Beat
         table({
           target: "dialogue",
           cue: cueOf("HERO"),
-          text: runsOf("First part.. "),
+          text: partsOf("First part.. "),
           extend: true,
           pause: true,
           group: "g1",
         }),
       ],
       [],
-      runsOf("First part.. "),
+      partsOf("First part.. "),
     );
     const first = queueStore.flush()!;
     expect(textOf(first.text?.["dialogue"])).toBe("First part..");
@@ -176,14 +176,14 @@ describe("InterpreterContextView, StoryLineParser, BeatTimelineCompiler and Beat
         table({
           target: "action",
           cue: cueOf("ALLY"),
-          text: runsOf("(quietly)\nsecond part."),
+          text: partsOf("(quietly)\nsecond part."),
           continues: true,
           inherit: true,
           group: "g1",
         }),
       ],
       [],
-      runsOf("(quietly)\nsecond part."),
+      partsOf("(quietly)\nsecond part."),
     );
     const continued = queueStore.flush()!;
     expect(textOf(continued.text?.["dialogue"])).toBe(
@@ -203,8 +203,8 @@ describe("InterpreterContextView, StoryLineParser, BeatTimelineCompiler and Beat
     queueStore.appendBeat({
       target: "dialogue",
       cue: cueOf("ALLY"),
-      content: runsOf("Pick a path."),
-      choices: [runsOf("North"), runsOf("South")],
+      content: partsOf("Pick a path."),
+      choices: [partsOf("North"), partsOf("South")],
     });
     const withChoices = queueStore.flush()!;
     expect(withChoices.options).toEqual(["North", "South"]);
@@ -228,7 +228,7 @@ describe("InterpreterContextView, StoryLineParser, BeatTimelineCompiler and Beat
     const interpreter = new InterpreterModule(game);
     interpreter.setup();
     const beat = interpreter.parse(
-      runsOf("[[show backdrop forest]] [[play intro_movie]] ((play music prelude_theme)) ((queue sound bell)) Welcome!"),
+      partsOf("[[show backdrop forest]] [[play intro_movie]] ((play music prelude_theme)) ((queue sound bell)) Welcome!"),
       "dialogue",
     );
 

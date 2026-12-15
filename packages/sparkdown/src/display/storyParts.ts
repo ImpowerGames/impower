@@ -8,17 +8,18 @@ import { LOOK_TAGS, readStoryTag, storyTagLevel, type StoryTag } from "./storyTa
 import { tagLook } from "./tagLooks";
 
 import type {
-  CarriedDirective,
-  CarriedWith,
+  CompiledDirective,
+  CompiledWith,
   ClauseValue,
   CompiledTag,
-  DisplayCue,
-  DisplayRun,
-} from "../vm/DisplayRun";
+  StoryCue,
+  StoryPart,
+  StoryText,
+} from "../vm/StoryPart";
 
-export type { CarriedDirective, CarriedWith, ClauseValue, CompiledTag, DisplayCue, DisplayRun };
+export type { CompiledDirective, CompiledWith, ClauseValue, CompiledTag, StoryCue, StoryPart, StoryText };
 
-export type TextRun = Extract<DisplayRun, { text: string }>;
+export type TextPart = Extract<StoryPart, { text: string }>;
 
 export function deepFreeze<T>(value: T): T {
   if (value && typeof value === "object" && !Object.isFrozen(value)) {
@@ -28,135 +29,135 @@ export function deepFreeze<T>(value: T): T {
   return value;
 }
 
-export const isTextRun = (run: DisplayRun): run is TextRun =>
-  run.kind === "text" || run.kind === "raw" || run.kind === "value";
+export const isTextPart = (part: StoryPart): part is TextPart =>
+  part.kind === "text" || part.kind === "raw" || part.kind === "value";
 
-export function plainText(runs: readonly DisplayRun[]): string {
+export function plainText(parts: StoryText): string {
   let text = "";
-  for (const run of runs) {
-    if (isTextRun(run)) text += run.text;
+  for (const part of parts) {
+    if (isTextPart(part)) text += part.text;
   }
   return text;
 }
 
-export function hasContent(runs: readonly DisplayRun[]): boolean {
-  return runs.some((run) => !isTextRun(run) || /\S/.test(run.text));
+export function hasContent(parts: StoryText): boolean {
+  return parts.some((part) => !isTextPart(part) || /\S/.test(part.text));
 }
 
-export function withoutDirectives(runs: readonly DisplayRun[]): DisplayRun[] {
-  const out: DisplayRun[] = [];
+export function withoutDirectives(parts: StoryText): StoryPart[] {
+  const out: StoryPart[] = [];
   let removed = false;
-  for (const run of runs) {
-    if (run.kind === "directive") {
+  for (const part of parts) {
+    if (part.kind === "directive") {
       removed = true;
       continue;
     }
-    appendRun(out, removed && run.kind === "text" ? { kind: "text", text: run.text.replace(/^[ \t]+/, "") } : run);
+    appendPart(out, removed && part.kind === "text" ? { kind: "text", text: part.text.replace(/^[ \t]+/, "") } : part);
     removed = false;
   }
   return out;
 }
 
-export function sameRuns(a: readonly DisplayRun[], b: readonly DisplayRun[]): boolean {
+export function sameParts(a: StoryText, b: StoryText): boolean {
   return a.length === b.length && JSON.stringify(a) === JSON.stringify(b);
 }
 
-export function appendRun(runs: DisplayRun[], run: DisplayRun): void {
-  if (isTextRun(run)) {
-    if (!run.text) return;
-    const last = runs.at(-1);
-    if (last && last.kind === run.kind && run.kind !== "value") {
-      runs[runs.length - 1] = { kind: run.kind, text: last.text + run.text };
+export function appendPart(parts: StoryPart[], part: StoryPart): void {
+  if (isTextPart(part)) {
+    if (!part.text) return;
+    const last = parts.at(-1);
+    if (last && last.kind === part.kind && part.kind !== "value") {
+      parts[parts.length - 1] = { kind: part.kind, text: last.text + part.text };
       return;
     }
   }
-  runs.push(run);
+  parts.push(part);
 }
 
-export function joinRuns(...parts: readonly (readonly DisplayRun[])[]): DisplayRun[] {
-  const runs: DisplayRun[] = [];
-  for (const part of parts) {
-    for (const run of part) appendRun(runs, run);
+export function joinParts(...texts: readonly StoryText[]): StoryPart[] {
+  const parts: StoryPart[] = [];
+  for (const text of texts) {
+    for (const part of text) appendPart(parts, part);
   }
-  return runs;
+  return parts;
 }
 
-const mapRunText = (
-  runs: readonly DisplayRun[],
-  map: (text: string, run: TextRun) => string,
-): DisplayRun[] => {
-  const out: DisplayRun[] = [];
-  for (const run of runs) {
-    appendRun(out, isTextRun(run) ? { kind: run.kind, text: map(run.text, run) } : run);
+const mapPartText = (
+  parts: StoryText,
+  map: (text: string, part: TextPart) => string,
+): StoryPart[] => {
+  const out: StoryPart[] = [];
+  for (const part of parts) {
+    appendPart(out, isTextPart(part) ? { kind: part.kind, text: map(part.text, part) } : part);
   }
   return out;
 };
 
-export function trimRuns(
-  runs: readonly DisplayRun[],
+export function trimParts(
+  parts: StoryText,
   {
     start = true,
     end = true,
     throughDirectives = false,
   }: { start?: boolean; end?: boolean; throughDirectives?: boolean } = {},
-): DisplayRun[] {
-  const out = [...runs];
-  const passes = (run: DisplayRun) => run.kind === "tag" || (throughDirectives && run.kind === "directive");
+): StoryPart[] {
+  const out = [...parts];
+  const passes = (part: StoryPart) => part.kind === "tag" || (throughDirectives && part.kind === "directive");
   if (start) {
     for (let i = 0; i < out.length; i += 1) {
-      const run = out[i]!;
-      if (passes(run)) continue;
-      if (!isTextRun(run) || run.kind === "raw") break;
-      const text = run.text.replace(/^\s+/, "");
-      out[i] = { kind: run.kind, text };
+      const part = out[i]!;
+      if (passes(part)) continue;
+      if (!isTextPart(part) || part.kind === "raw") break;
+      const text = part.text.replace(/^\s+/, "");
+      out[i] = { kind: part.kind, text };
       if (text) break;
     }
   }
   if (end) {
     for (let i = out.length - 1; i >= 0; i -= 1) {
-      const run = out[i]!;
-      if (passes(run)) continue;
-      if (!isTextRun(run) || run.kind === "raw") break;
-      const text = run.text.replace(/\s+$/, "");
-      out[i] = { kind: run.kind, text };
+      const part = out[i]!;
+      if (passes(part)) continue;
+      if (!isTextPart(part) || part.kind === "raw") break;
+      const text = part.text.replace(/\s+$/, "");
+      out[i] = { kind: part.kind, text };
       if (text) break;
     }
   }
-  return out.filter((run) => !isTextRun(run) || run.text);
+  return out.filter((part) => !isTextPart(part) || part.text);
 }
 
 export function trimmedCounts(
-  runs: readonly DisplayRun[],
+  parts: StoryText,
   { start = true, end = true }: { start?: boolean; end?: boolean } = {},
 ): { lead: number; trail: number } {
-  const count = (ordered: readonly DisplayRun[], edge: RegExp): number => {
+  const count = (ordered: StoryText, edge: RegExp): number => {
     let trimmed = 0;
-    for (const run of ordered) {
-      if (run.kind === "tag") continue;
-      if (!isTextRun(run) || run.kind === "raw") break;
-      const space = edge.exec(run.text)![0].length;
+    for (const part of ordered) {
+      if (part.kind === "tag") continue;
+      if (!isTextPart(part) || part.kind === "raw") break;
+      const space = edge.exec(part.text)![0].length;
       trimmed += space;
-      if (space < run.text.length) break;
+      if (space < part.text.length) break;
     }
     return trimmed;
   };
-  const lead = start ? count(runs, /^\s*/) : 0;
-  const total = plainText(runs).length;
-  const trail = end ? Math.min(total - lead, count([...runs].reverse(), /\s*$/)) : 0;
+  const lead = start ? count(parts, /^\s*/) : 0;
+  const total = plainText(parts).length;
+  const trail = end ? Math.min(total - lead, count([...parts].reverse(), /\s*$/)) : 0;
   return { lead, trail };
 }
 
-export function splitRunLines(runs: readonly DisplayRun[]): DisplayRun[][] {
-  const lines: DisplayRun[][] = [[]];
-  for (const run of runs) {
-    if (!isTextRun(run) || !run.text.includes("\n")) {
-      appendRun(lines.at(-1)!, run);
+export function splitPartLines(parts: StoryText): StoryPart[][] {
+  const lines: StoryPart[][] = [[]];
+  for (const part of parts) {
+    if (!isTextPart(part) || !part.text.includes("\n")) {
+      appendPart(lines.at(-1)!, part);
       continue;
     }
-    const parts = run.text.split("\n");
-    parts.forEach((part, index) => {
+    const pieces = part.text.split("\n");
+    pieces.forEach((piece, index) => {
       if (index > 0) lines.push([]);
-      appendRun(lines.at(-1)!, { kind: run.kind, text: part });
+      appendPart(lines.at(-1)!, { kind: part.kind, text: piece });
     });
   }
   return lines;
@@ -178,32 +179,32 @@ function withoutEscapes(text: string): string {
   return out;
 }
 
-export function cleanRuns(
-  runs: readonly DisplayRun[],
+export function cleanParts(
+  parts: StoryText,
   processEscapes: boolean,
   collapseWhitespace: boolean,
-): DisplayRun[] {
+): StoryPart[] {
   const escaped = processEscapes
-    ? mapRunText(runs, (text, run) => (run.kind === "raw" ? text : withoutEscapes(text)))
-    : [...runs];
+    ? mapPartText(parts, (text, part) => (part.kind === "raw" ? text : withoutEscapes(text)))
+    : [...parts];
   if (!collapseWhitespace) return escaped;
-  const out: DisplayRun[] = [];
+  const out: StoryPart[] = [];
   let spaced = false;
   let lineStart = true;
   const spaceBefore = () => {
-    appendRun(out, { kind: "text", text: " " });
+    appendPart(out, { kind: "text", text: " " });
   };
-  for (const run of escaped) {
-    if (run.kind !== "text" && run.kind !== "value") {
-      if (run.kind === "raw" && !run.text) continue;
+  for (const part of escaped) {
+    if (part.kind !== "text" && part.kind !== "value") {
+      if (part.kind === "raw" && !part.text) continue;
       if (spaced && !lineStart) spaceBefore();
       spaced = false;
-      appendRun(out, run);
-      lineStart = run.kind === "raw" && run.text.endsWith("\n");
+      appendPart(out, part);
+      lineStart = part.kind === "raw" && part.text.endsWith("\n");
       continue;
     }
     let text = "";
-    for (const c of run.text) {
+    for (const c of part.text) {
       if (c === " " || c === "\t") {
         spaced = true;
         continue;
@@ -216,7 +217,7 @@ export function cleanRuns(
       text += c;
       lineStart = c === "\n";
     }
-    appendRun(out, { kind: run.kind, text });
+    appendPart(out, { kind: part.kind, text });
   }
   return out;
 }
@@ -286,7 +287,7 @@ const canonicalClauses = (value: unknown): Record<string, ClauseValue> | undefin
     : undefined;
 };
 
-export function canonicalDirective(value: unknown): CarriedDirective | undefined {
+export function canonicalDirective(value: unknown): CompiledDirective | undefined {
   if (!isRecord(value) || !DIRECTIVE_KINDS.has(value["kind"])) return undefined;
   const { control, target, assets } = value;
   if (control !== undefined && typeof control !== "string") return undefined;
@@ -294,7 +295,7 @@ export function canonicalDirective(value: unknown): CarriedDirective | undefined
   if (!Array.isArray(assets) || !assets.every((asset) => typeof asset === "string")) return undefined;
   const clauses = canonicalClauses(value["clauses"]);
   if (!clauses) return undefined;
-  let withs: CarriedWith[] | undefined;
+  let withs: CompiledWith[] | undefined;
   if (value["with"] !== undefined) {
     if (!Array.isArray(value["with"]) || value["with"].length === 0) return undefined;
     withs = [];
@@ -305,7 +306,7 @@ export function canonicalDirective(value: unknown): CarriedDirective | undefined
     }
   }
   return {
-    kind: value["kind"] as CarriedDirective["kind"],
+    kind: value["kind"] as CompiledDirective["kind"],
     ...(control !== undefined ? { control } : {}),
     ...(target !== undefined ? { target } : {}),
     assets: [...(assets as string[])],
@@ -331,27 +332,27 @@ function shorthandTag(tag: CompiledTag, open: string[]): string {
 }
 
 const writtenRaw = (text: string): string => {
-  const longest = Math.max(0, ...(text.match(/`+/g) ?? []).map((run) => run.length));
+  const longest = Math.max(0, ...(text.match(/`+/g) ?? []).map((ticks) => ticks.length));
   const fence = "`".repeat(longest + 1);
   return `${fence}${text}${fence}`;
 };
 
-export function writtenRuns(runs: readonly DisplayRun[]): string {
+export function writtenParts(parts: StoryText): string {
   let text = "";
-  for (const run of runs) {
-    if (run.kind === "raw") text += writtenRaw(run.text);
-    else if (isTextRun(run)) text += run.text;
-    else if (run.kind === "tag") text += writtenTag(run.tag);
+  for (const part of parts) {
+    if (part.kind === "raw") text += writtenRaw(part.text);
+    else if (isTextPart(part)) text += part.text;
+    else if (part.kind === "tag") text += writtenTag(part.tag);
   }
   return text;
 }
 
-export function shorthandRuns(runs: readonly DisplayRun[]): string {
+export function shorthandParts(parts: StoryText): string {
   const open: string[] = [];
   let text = "";
-  for (const run of runs) {
-    if (isTextRun(run)) text += run.text;
-    else if (run.kind === "tag") text += shorthandTag(run.tag, open);
+  for (const part of parts) {
+    if (isTextPart(part)) text += part.text;
+    else if (part.kind === "tag") text += shorthandTag(part.tag, open);
   }
   return text;
 }
@@ -394,7 +395,7 @@ const numberValue = (written: string | undefined): number | undefined => {
   return Number.isFinite(value) ? value : undefined;
 };
 
-export function carryDirective(reading: DirectiveReading): CarriedDirective {
+export function compileDirective(reading: DirectiveReading): CompiledDirective {
   const kind = reading.kind;
   const owners = directiveOwners(kind, reading.clauses);
   const clauses = clauseValues(owners.line);
@@ -403,7 +404,7 @@ export function carryDirective(reading: DirectiveReading): CarriedDirective {
     if (framing?.value) clauses["to"] = framing.value.text;
     else if (framing) delete clauses["to"];
   }
-  const withs = owners.withs.flatMap((entry): CarriedWith[] =>
+  const withs = owners.withs.flatMap((entry): CompiledWith[] =>
     entry.name ? [{ name: entry.name.text, clauses: clauseValues(entry.clauses) }] : [],
   );
   const navigates = kind === "layout" && reading.destination !== undefined;

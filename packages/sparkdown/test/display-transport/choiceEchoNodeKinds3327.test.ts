@@ -3,8 +3,8 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 import { continueShowedSomething, makeRuntimeStoryFromSource, type RecordingContext } from "../runtime/runtimeRecordingHarness";
-import { cueText, shownRuns } from "../runtime/runtimeTestHarness";
-import type { DisplayRun } from "../../src/display/displayRuns";
+import { cueText, shownParts } from "../runtime/runtimeTestHarness";
+import type { StoryPart } from "../../src/display/storyParts";
 import { isExplicitRuleName } from "../../src/compiler/utils/explicitRuleNames";
 import { parseSource } from "../compiler/grammarSnapshot";
 
@@ -239,7 +239,7 @@ function play(context: RecordingContext, source: string) {
                 : [
                     k,
                     Array.isArray(v) && v.every((item) => item !== null && typeof item === "object" && "kind" in item)
-                      ? shownRuns(v as unknown as DisplayRun[])
+                      ? shownParts(v as unknown as StoryPart[])
                       : v,
                   ],
             ),

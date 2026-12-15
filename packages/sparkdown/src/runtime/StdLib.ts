@@ -6,8 +6,8 @@ import { drawStoryRandom } from "./StoryRandom";
 import type { VmContext } from "./VmContext";
 import { Void } from "./Void";
 import { withValueText } from "./displayTables";
-import { RunsValue } from "./RunsValue";
-import { appendRun, type DisplayRun } from "../display/displayRuns";
+import { PartsValue } from "./PartsValue";
+import { appendPart, type StoryPart } from "../display/storyParts";
 import { isStdLibMarker, stdLibMarkerMapName } from "./StdLibMarker";
 import {
   ObjectValue,
@@ -2140,16 +2140,16 @@ function mergeIntoRootTable(
 function joinDisplayParts(table: Map<string, AbstractValue>): boolean {
   const parts = table.get("parts");
   if (!(parts instanceof ObjectValue) || !parts.value) return false;
-  const runs: DisplayRun[] = [];
+  const runs: StoryPart[] = [];
   const tags = new Map<string, AbstractValue>();
   const ordered = [...parts.value.entries()].sort(
     ([a], [b]) => Number(a) - Number(b),
   );
   for (const [, part] of ordered) {
-    if (part instanceof RunsValue) {
-      for (const run of part.runs) appendRun(runs, run);
+    if (part instanceof PartsValue) {
+      for (const run of part.parts) appendPart(runs, run);
     } else if (part instanceof StringValue) {
-      appendRun(runs, { kind: "value", text: part.value ?? "" });
+      appendPart(runs, { kind: "value", text: part.value ?? "" });
     } else if (part instanceof ObjectValue) {
       const tag = part.value?.get("tag");
       if (tag instanceof StringValue) {
@@ -2157,7 +2157,7 @@ function joinDisplayParts(table: Map<string, AbstractValue>): boolean {
       }
     }
   }
-  table.set("text", new RunsValue(runs));
+  table.set("text", new PartsValue(runs));
   if (tags.size > 0) {
     table.set("tags", new ObjectValue(tags));
   }
@@ -2434,7 +2434,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
     }
     const table = new ObjectValue(
       new Map<string, AbstractValue>([
-        ["text", new RunsValue(text ? [{ kind: "value", text }] : [])],
+        ["text", new PartsValue(text ? [{ kind: "value", text }] : [])],
       ]),
     );
     story.state.PushToOutputStream(table);

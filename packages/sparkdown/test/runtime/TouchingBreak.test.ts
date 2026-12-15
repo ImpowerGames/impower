@@ -3,7 +3,7 @@ import {
   collectDiagnostics,
   continueShowedSomething,
   cueText,
-  shownRuns,
+  shownParts,
   makeRuntimeStoryFromSource, type RecordingContext, type CorpusStory,
 } from "./runtimeRecordingHarness";
 
@@ -22,7 +22,7 @@ function steps(story: CorpusStory): Step[] {
   while (story.canContinue && guard++ < 50) {
     story.Continue();
     if (!continueShowedSomething(story)) continue;
-    const step: Step = { text: shownRuns(story.currentRuns) };
+    const step: Step = { text: shownParts(story.currentParts) };
     for (const table of story.currentDisplayInstructions) {
       const read = (key: string) =>
         (table.value?.get(key) as { value?: unknown } | undefined)?.value;

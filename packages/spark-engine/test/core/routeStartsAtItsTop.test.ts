@@ -1,4 +1,4 @@
-import { plainText } from "@impower/sparkdown/src/display/displayRuns";
+import { plainText } from "@impower/sparkdown/src/display/storyParts";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
@@ -88,7 +88,7 @@ const run = (game: any, start: () => void) => {
     errors.push(...result.diagnostics.map((diagnostic: any) => diagnostic.message));
     const stop = result.stop;
     const beat = stop.kind === "beat" ? stop.beat : stop.kind === "ended" ? stop.last : null;
-    text.push(beat ? plainText(beat.runs) : "");
+    text.push(beat ? plainText(beat.parts) : "");
     if (stop.kind !== "beat") {
       break;
     }

@@ -2,9 +2,9 @@ import { describe, expect, test } from "vitest";
 import { testCompiler, testStory } from "../engineUnderTest";
 import { makeRuntimeStoryFromSource, type CorpusStory } from "../runtime/runtimeRecordingHarness";
 import { ObjectValue } from "../../src/runtime/Value";
-import { RunMark } from "../../src/runtime/RunsValue";
-import { plainText, type DisplayRun } from "../../src/display/displayRuns";
-import { styleRuns } from "./styleRuns";
+import { PartMark } from "../../src/runtime/PartsValue";
+import { plainText, type StoryPart } from "../../src/display/storyParts";
+import { styleSegments } from "./styleSegments";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
 
 function compile(source: string): ProgramRoot {
@@ -75,14 +75,14 @@ end
     const story = testStory(compiled);
     story.Continue();
     expect(story.currentText.trim()).toBe("A \u{e000}\u{e004}\u{e1ff} b c.");
-    expect(styleRuns(story.currentRuns)).toEqual([
+    expect(styleSegments(story.currentParts)).toEqual([
       { text: "A \u{e000}\u{e004}\u{e1ff} " },
       { text: "b", marks: ["*"] },
       { text: " c.\n" },
     ]);
     const loaded = testStory(compiled);
     loaded.state.LoadJson(story.state.ToJson() as string);
-    expect(loaded.currentRuns).toEqual(story.currentRuns);
+    expect(loaded.currentParts).toEqual(story.currentParts);
   });
 });
 
@@ -127,7 +127,7 @@ describe("a save made now", () => {
     );
     const story = testStory(compiled);
     const valueOpened = () =>
-      story.state.outputStream.some((obj) => obj instanceof RunMark && obj.mark.kind === "valueOpen");
+      story.state.outputStream.some((obj) => obj instanceof PartMark && obj.mark.kind === "valueOpen");
     for (let guard = 0; !valueOpened() && guard < 1000; guard++) story.Step();
     expect(valueOpened()).toBe(true);
     const save = story.saveOfSnapshot(story.capture())!;
@@ -135,14 +135,14 @@ describe("a save made now", () => {
     expect(anchors?.length).toBeGreaterThan(0);
     const loaded = testStory(compiled);
     loaded.loadSave(save);
-    expect(loaded.currentRuns).toEqual(story.currentRuns);
+    expect(loaded.currentParts).toEqual(story.currentParts);
     for (let guard = 0; story.canContinue && guard < 1000; guard++) {
       story.Step();
       loaded.Step();
     }
     expect(loaded.canContinue).toBe(false);
-    expect(loaded.currentRuns).toEqual(story.currentRuns);
-    const values = (loaded.currentRuns as readonly DisplayRun[]).filter((run) => run.kind === "value");
+    expect(loaded.currentParts).toEqual(story.currentParts);
+    const values = (loaded.currentParts as readonly StoryPart[]).filter((run) => run.kind === "value");
     expect(values.map((run) => plainText([run]))).toEqual(["literal"]);
   });
 
@@ -169,19 +169,19 @@ describe("a save made now", () => {
         directive: { kind: "image", control: "show", target: "portrait", assets: ["ada"], clauses: {} },
       },
     ]);
-    expect(plainText(cue.parenthetical as DisplayRun[])).toBe("(very softly)");
+    expect(plainText(cue.parenthetical as StoryPart[])).toBe("(very softly)");
     const loaded = testStory(compiled);
     loaded.loadSave(story.toSave());
     expect(cueOf(loaded.currentDisplayInstructions)).toEqual(cue);
-    expect(loaded.currentRuns).toEqual(story.currentRuns);
+    expect(loaded.currentParts).toEqual(story.currentParts);
   });
 
   test("with a styled choice on screen keeps the choice's runs", (context) => {
     const source = `scene start\n  The gate.\n  choose\n    + *Go* [**now**] there\n      Gone.\n      done\n  end\nend\n`;
     const { story } = makeRuntimeStoryFromSource(source, context);
     story.ContinueMaximally();
-    const runs = story.currentChoices.map((choice) => choice.runs);
-    expect(styleRuns(runs[0] as readonly DisplayRun[])).toEqual([
+    const runs = story.currentChoices.map((choice) => choice.parts);
+    expect(styleSegments(runs[0] as readonly StoryPart[])).toEqual([
       { text: "Go", marks: ["*"] },
       { text: " " },
       { text: "now", marks: ["**"] },
@@ -189,7 +189,7 @@ describe("a save made now", () => {
     const { story: loaded } = makeRuntimeStoryFromSource(source, context);
     loadStored(loaded, "menu", story.state.ToJson());
     while (loaded.canContinue) loaded.Continue();
-    expect(loaded.currentChoices.map((choice) => choice.runs)).toEqual(runs);
+    expect(loaded.currentChoices.map((choice) => choice.parts)).toEqual(runs);
     expect(loaded.currentChoices.map((choice) => choice.text)).toEqual(["Go now"]);
   });
 });

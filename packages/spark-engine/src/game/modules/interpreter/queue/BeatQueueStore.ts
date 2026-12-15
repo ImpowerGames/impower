@@ -1,13 +1,13 @@
 import {
-  isTextRun,
-  plainText as runsText,
-  sameRuns,
-  splitRunLines,
-  trimRuns,
+  isTextPart,
+  plainText as partsText,
+  sameParts,
+  splitPartLines,
+  trimParts,
   withoutDirectives,
-  type DisplayCue,
-  type DisplayRun,
-} from "@impower/sparkdown/src/display/displayRuns";
+  type StoryCue,
+  type StoryPart,
+} from "@impower/sparkdown/src/display/storyParts";
 import type { Value, ValueMap } from "@impower/sparkdown/src/vm";
 import { beatKindOfTarget } from "../../../core/constants/BEAT_KIND_OF_TARGET";
 import type { CutsceneInstruction, LoadInstruction } from "../../../core/types/Instruction";
@@ -23,20 +23,20 @@ import type { InstructionOptions } from "../types/InstructionOptions";
 export interface ShownBox {
   target: string;
   cue?: Cue;
-  runs: DisplayRun[];
+  parts: StoryPart[];
 }
 
 export interface InterpreterState {
   buffer?: Instructions[];
   box?: ShownBox;
-  routing?: { target: string; cue?: DisplayCue; group?: string };
+  routing?: { target: string; cue?: StoryCue; group?: string };
 }
 
 export interface AppendBeatOptions {
   target: string;
-  cue?: DisplayCue;
-  content: readonly DisplayRun[];
-  choices: readonly (readonly DisplayRun[])[];
+  cue?: StoryCue;
+  content: readonly StoryPart[];
+  choices: readonly (readonly StoryPart[])[];
   pause?: boolean;
   extend?: boolean;
   source?: ScriptLocation;
@@ -51,16 +51,16 @@ export interface BeatQueueStoreOptions {
   state?: InterpreterState;
   getState?: () => InterpreterState;
   parseLine?: (
-    content: readonly DisplayRun[],
+    content: readonly StoryPart[],
     target: string,
     options?: InstructionOptions,
   ) => Instructions;
-  resolveCue?: (written: DisplayCue) => Cue;
+  resolveCue?: (written: StoryCue) => Cue;
 }
 
 interface LiftedParenthetical {
-  parenthetical: DisplayRun[];
-  rest: DisplayRun[];
+  parenthetical: StoryPart[];
+  rest: StoryPart[];
 }
 
 interface ResolvedBoxBeat {
@@ -69,7 +69,7 @@ interface ResolvedBoxBeat {
   textTarget: string;
   cue: Cue | undefined;
   cueOptions: InstructionOptions;
-  boxContent: DisplayRun[];
+  boxContent: StoryPart[];
   boxOptions: InstructionOptions;
   characterNameInstructions: Instructions | undefined;
   characterParentheticalInstructions: Instructions | undefined;
@@ -80,16 +80,16 @@ const readTableField = (table: Value | undefined, key: string): unknown =>
     ? (table as ValueMap)[key]
     : undefined;
 
-const tableRuns = (table: Value | undefined): readonly DisplayRun[] => {
+const tableParts = (table: Value | undefined): readonly StoryPart[] => {
   const text = readTableField(table, "text");
   return Array.isArray(text)
-    ? (text as readonly DisplayRun[])
+    ? (text as readonly StoryPart[])
     : typeof text === "string" && text
       ? [{ kind: "value", text }]
       : [];
 };
 
-const namesSpeaker = (cue: Cue): boolean => runsText(cue.name).trim() !== "";
+const namesSpeaker = (cue: Cue): boolean => partsText(cue.name).trim() !== "";
 
 const withoutCueDirectives = (cue: Cue): Cue => ({
   ...cue,
@@ -97,15 +97,15 @@ const withoutCueDirectives = (cue: Cue): Cue => ({
   parenthetical: withoutDirectives(cue.parenthetical),
 });
 
-const withoutLineEnd = (runs: readonly DisplayRun[]): DisplayRun[] => {
+const withoutLineEnd = (runs: readonly StoryPart[]): StoryPart[] => {
   const last = runs.at(-1);
   if (last?.kind !== "text" || !last.text.endsWith("\n")) return [...runs];
   const text = last.text.replace(/\r?\n$/, "");
   return text ? [...runs.slice(0, -1), { kind: "text", text }] : runs.slice(0, -1);
 };
 
-const withoutDirectiveLineBreaks = (runs: readonly DisplayRun[]): DisplayRun[] => {
-  const out: DisplayRun[] = [];
+const withoutDirectiveLineBreaks = (runs: readonly StoryPart[]): StoryPart[] => {
+  const out: StoryPart[] = [];
   let directive = false;
   let scanning = true;
   for (const run of runs) {
@@ -214,12 +214,12 @@ export class BeatQueueStore {
   protected readonly _getState: () => InterpreterState;
 
   protected readonly _parseLine?: (
-    content: readonly DisplayRun[],
+    content: readonly StoryPart[],
     target: string,
     options?: InstructionOptions,
   ) => Instructions;
 
-  protected readonly _resolveCue?: (written: DisplayCue) => Cue;
+  protected readonly _resolveCue?: (written: StoryCue) => Cue;
 
   constructor(options: BeatQueueStoreOptions) {
     this._contextView = options.contextView;
@@ -279,7 +279,7 @@ export class BeatQueueStore {
     this.clearBoxAndRouting();
   }
 
-  plainText(content: readonly DisplayRun[]): string {
+  plainText(content: readonly StoryPart[]): string {
     const target = "plain";
     const instructions = this.parseInstructions(content, target, {
       choice: true,
@@ -335,13 +335,13 @@ export class BeatQueueStore {
     return joined;
   }
 
-  liftParenthetical(content: readonly DisplayRun[]): LiftedParenthetical | null {
-    const lines = splitRunLines(content);
+  liftParenthetical(content: readonly StoryPart[]): LiftedParenthetical | null {
+    const lines = splitPartLines(content);
     for (let i = 0; i < lines.length; i += 1) {
       const line = lines[i]!;
-      const blank = !runsText(line).trim();
+      const blank = !partsText(line).trim();
       const assetsOnly = line.every(
-        (run) => run.kind === "directive" || (isTextRun(run) && !run.text.trim()),
+        (run) => run.kind === "directive" || (isTextPart(run) && !run.text.trim()),
       );
       if (
         (blank && !line.some((run) => run.kind === "directive")) ||
@@ -353,7 +353,7 @@ export class BeatQueueStore {
       if (parenthetical === undefined) return null;
       lines.splice(i, 1);
       return {
-        parenthetical: parenthetical ? trimRuns(line) : [],
+        parenthetical: parenthetical ? trimParts(line) : [],
         rest: lines.flatMap((rest, index) =>
           index === 0 ? rest : [{ kind: "text" as const, text: "\n" }, ...rest],
         ),
@@ -375,8 +375,8 @@ export class BeatQueueStore {
     }
     if (cue && (namesSpeaker(cue) || cue.character)) {
       beat.speaker = {
-        name: runsText(withoutDirectives(cue.name)),
-        parenthetical: runsText(withoutDirectives(cue.parenthetical)),
+        name: partsText(withoutDirectives(cue.name)),
+        parenthetical: partsText(withoutDirectives(cue.parenthetical)),
       };
       if (cue.character) beat.speaker.character = cue.character;
     } else {
@@ -407,8 +407,8 @@ export class BeatQueueStore {
 
   queueBeat(
     tables: readonly Value[],
-    choices: readonly (readonly DisplayRun[])[],
-    content: readonly DisplayRun[],
+    choices: readonly (readonly StoryPart[])[],
+    content: readonly StoryPart[],
     source?: ScriptLocation,
   ): void {
     if (tables.some((table) => typeof readTableField(table, "load") === "string")) {
@@ -435,7 +435,7 @@ export class BeatQueueStore {
   }
 
   protected parseInstructions(
-    content: readonly DisplayRun[],
+    content: readonly StoryPart[],
     target: string,
     options?: InstructionOptions,
   ): Instructions {
@@ -448,7 +448,7 @@ export class BeatQueueStore {
     return result;
   }
 
-  protected resolveCueFor(written: DisplayCue): Cue {
+  protected resolveCueFor(written: StoryCue): Cue {
     return this._resolveCue ? this._resolveCue(written) : this._contextView.resolveCue(written);
   }
 
@@ -505,9 +505,9 @@ export class BeatQueueStore {
     box: ShownBox | undefined,
     ownCue: Cue | undefined,
     speaks: boolean,
-    content: DisplayRun[],
+    content: StoryPart[],
   ): {
-    boxContent: DisplayRun[];
+    boxContent: StoryPart[];
     boxCue: Cue | undefined;
     lifted: LiftedParenthetical | null;
   } {
@@ -573,7 +573,7 @@ export class BeatQueueStore {
       resolved.carries && box
         ? this.parseInstructions(resolved.boxContent, box.target, {
             ...resolved.boxOptions,
-            shown: box.runs,
+            shown: box.parts,
           })
         : this.parseInstructions(content, resolved.textTarget, {
             ...resolved.cueOptions,
@@ -603,14 +603,14 @@ export class BeatQueueStore {
       const extended: Record<string, number> = {
         [textTarget]: contentInstructions.extended?.[textTarget] ?? 0,
       };
-      if (cue?.name.length && box.cue && sameRuns(withoutDirectives(cue.name), box.cue.name)) {
+      if (cue?.name.length && box.cue && sameParts(withoutDirectives(cue.name), box.cue.name)) {
         extended["character_name"] =
           resolved.characterNameInstructions?.text?.["character_name"]?.length ?? 0;
       }
       if (
         cue?.parenthetical.length &&
         box.cue &&
-        sameRuns(withoutDirectives(cue.parenthetical), box.cue.parenthetical)
+        sameParts(withoutDirectives(cue.parenthetical), box.cue.parenthetical)
       ) {
         extended["character_parenthetical"] =
           resolved.characterParentheticalInstructions?.text?.["character_parenthetical"]?.length ??
@@ -673,9 +673,9 @@ export class BeatQueueStore {
     if (options.extend) {
       this.state.box = {
         target: resolved.textTarget,
-        runs:
+        parts:
           carries && box
-            ? [...box.runs, ...withoutLineEnd(resolved.boxContent)]
+            ? [...box.parts, ...withoutLineEnd(resolved.boxContent)]
             : withoutLineEnd(options.content),
       };
       if (cue) this.state.box.cue = withoutCueDirectives(cue);
@@ -686,7 +686,7 @@ export class BeatQueueStore {
 
   protected appendChoiceBeat(
     cueOptions: InstructionOptions,
-    choices: readonly (readonly DisplayRun[])[],
+    choices: readonly (readonly StoryPart[])[],
     source: ScriptLocation | undefined,
   ): void {
     delete this.state.box;
@@ -715,18 +715,18 @@ export class BeatQueueStore {
 
   protected queueLoadTables(
     tables: readonly Value[],
-    choices: readonly (readonly DisplayRun[])[],
+    choices: readonly (readonly StoryPart[])[],
     source: ScriptLocation | undefined,
   ): void {
     this.state.buffer ??= [];
     let before: Value[] = [];
     let load: string | null = null;
     const flushGroup = () => {
-      const runs = before.flatMap((table) => tableRuns(table));
+      const runs = before.flatMap((table) => tableParts(table));
       if (load === null) {
         if (before.length > 0) this.queueBeat(before, [], runs, source);
       } else {
-        const loadInstructions: LoadInstruction[] = `${load}${runsText(runs)}`
+        const loadInstructions: LoadInstruction[] = `${load}${partsText(runs)}`
           .split(WHITESPACE_REGEX)
           .filter(Boolean)
           .map((name) => ({ name }));
@@ -750,11 +750,11 @@ export class BeatQueueStore {
   }
 
   protected resolveTableRouting(tables: readonly Value[]): {
-    routing: { target: string; cue?: DisplayCue };
+    routing: { target: string; cue?: StoryCue };
     ownsDirectives: boolean;
     extend: boolean;
   } {
-    const showsText = (table: Value): boolean => /\S/.test(this.plainText(tableRuns(table)));
+    const showsText = (table: Value): boolean => /\S/.test(this.plainText(tableParts(table)));
     const routed = tables.find((table) => {
       const target = readTableField(table, "target");
       if (typeof target !== "string" || !target) return false;
@@ -772,15 +772,15 @@ export class BeatQueueStore {
     const remembered = this.state.routing;
     const inherits =
       inheritGroup != null && remembered?.group === inheritGroup && remembered.target !== "";
-    let routing: { target: string; cue?: DisplayCue } = { target: "" };
+    let routing: { target: string; cue?: StoryCue } = { target: "" };
     if (inherits) {
       routing = { target: remembered!.target };
       if (remembered!.cue) routing.cue = remembered!.cue;
     } else if (routed) {
       const cue = readTableField(routed, "cue");
       routing = { target: readTableField(routed, "target") as string };
-      if (cue !== null && typeof cue === "object" && Array.isArray((cue as DisplayCue).name)) {
-        routing.cue = cue as DisplayCue;
+      if (cue !== null && typeof cue === "object" && Array.isArray((cue as StoryCue).name)) {
+        routing.cue = cue as StoryCue;
       }
     }
     if (tables.length > 0) {

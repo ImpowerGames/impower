@@ -15,8 +15,8 @@ import { TextOptions } from "../types/TextOptions";
 import { markAlternativeRows } from "../utils/alternativeMarks";
 import { isHiddenIdentifier } from "../utils/isHiddenIdentifier";
 import { styleText } from "../utils/styleText";
-import { sliceRuns, styledLength, textRuns } from "../utils/styledRuns";
-import { joinRuns, plainText, type DisplayRun } from "../../../sparkdown/src/display/displayRuns";
+import { sliceParts, styledLength, textParts } from "../utils/styledParts";
+import { joinParts, plainText, type StoryPart } from "../../../sparkdown/src/display/storyParts";
 
 export default class ScreenplayTypesetter {
   getInfo(spans: DocumentSpan[]) {
@@ -357,7 +357,7 @@ export default class ScreenplayTypesetter {
 
   protected format(
     tag: ScreenplayTokenType,
-    text: string | readonly DisplayRun[] = "",
+    text: string | readonly StoryPart[] = "",
     profile?: PrintProfile,
     affixOptions: { prefix?: string; suffix?: string } = {},
     textOptions: TextOptions = {},
@@ -375,24 +375,24 @@ export default class ScreenplayTypesetter {
 
   protected formatLines(
     tag: ScreenplayTokenType,
-    text: string | readonly DisplayRun[] = "",
+    text: string | readonly StoryPart[] = "",
     profile?: PrintProfile,
     affixOptions: { prefix?: string; suffix?: string } = {},
     textOptions: TextOptions = {},
     lineOptions: LineOptions = {},
     at?: number[],
   ): PageLine[] {
-    const affixed = joinRuns(
-      textRuns(affixOptions.prefix ?? ""),
-      typeof text === "string" ? textRuns(text) : text,
-      textRuns(affixOptions.suffix ?? ""),
+    const affixed = joinParts(
+      textParts(affixOptions.prefix ?? ""),
+      typeof text === "string" ? textParts(text) : text,
+      textParts(affixOptions.suffix ?? ""),
     );
     const affixedText = plainText(affixed);
     const pageLines: PageLine[] = [];
     let start = 0;
     for (const lineBreak of [...affixedText.matchAll(/\r\n|\r|\n/g), undefined]) {
       const end = lineBreak?.index ?? affixedText.length;
-      const textLine = sliceRuns(affixed, start, end);
+      const textLine = sliceParts(affixed, start, end);
       if (styledLength(textLine) > 0) {
         pageLines.push(
           this.line(tag, textLine, profile, textOptions, lineOptions, at?.slice(start, end)),
@@ -405,7 +405,7 @@ export default class ScreenplayTypesetter {
 
   protected line(
     tag: ScreenplayTokenType,
-    text: readonly DisplayRun[] = [],
+    text: readonly StoryPart[] = [],
     profile?: PrintProfile,
     textOptions: TextOptions = {},
     lineOptions: LineOptions = {},
@@ -422,7 +422,7 @@ export default class ScreenplayTypesetter {
 
   protected style(
     tag: ScreenplayTokenType,
-    text: string | readonly DisplayRun[] | undefined,
+    text: string | readonly StoryPart[] | undefined,
     textOptions: TextOptions = {},
     profile?: PrintProfile,
     at?: number[],
@@ -430,7 +430,7 @@ export default class ScreenplayTypesetter {
     if (text == null) {
       return [];
     }
-    const runs = typeof text === "string" ? textRuns(text) : text;
+    const runs = typeof text === "string" ? textParts(text) : text;
     if (styledLength(runs) === 0) {
       return [{ text: "" }];
     }
