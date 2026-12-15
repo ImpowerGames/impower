@@ -35,7 +35,7 @@ import {
   VARIABLE_DEFINITION_NAMES,
   valueListAssignmentName,
 } from "../../utils/variableDefinitionNames";
-import { RootLocals } from "../../utils/rootLocals";
+import { rootLocalsOf, type RootLocals } from "../../utils/rootLocals";
 import { scopeOf } from "../../utils/declarationOnly";
 import { topLevelNodes } from "../../utils/topLevelNodes";
 import { SparkdownAnnotation } from "../SparkdownAnnotation";
@@ -295,16 +295,8 @@ export class CompilationAnnotator extends SparkdownAnnotator<
 
   private rootLocals(): RootLocals | undefined {
     const tree = this.tree;
-    if (!tree) return undefined;
-    if (this._rootLocalsTree !== tree || !this._rootLocals) {
-      this._rootLocals = new RootLocals(topLevelNodes(tree), (a, b) => this.read(a, b));
-      this._rootLocalsTree = tree;
-    }
-    return this._rootLocals;
+    return tree && rootLocalsOf(tree, (from, to) => this.read(from, to));
   }
-
-  private _rootLocals?: RootLocals;
-  private _rootLocalsTree?: unknown;
 
   private rootLocalsForLowering(): LowerContext["rootLocals"] {
     const locals = this.rootLocals();
