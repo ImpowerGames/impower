@@ -57,9 +57,12 @@ import {
 import { buildDebugMetadata, statementBounds } from "./utils/debugMetadata";
 import type { SparkdownNodeName } from "../types/SparkdownNodeName";
 import {
+  closeStatement,
   isLoopInternal,
   loopExitOf,
   loopOf,
+  openStatement,
+  type BodyShape,
   type StatementShape,
 } from "./utils/statementShape";
 import { holdsCheckedBlock } from "./utils/validateBlockEnds";
@@ -73,6 +76,7 @@ export class StatementMemoEntry {
   chunk?: ProgramChunk;
   generation = -1;
   stale = false;
+  bounds?: { readonly length: number; readonly at: MemoPosition };
 
   constructor(
     readonly syntax: string,
@@ -161,6 +165,39 @@ const placedAt = (first: DebugMetadata, at: MemoPosition): DebugMetadata => {
   return position;
 };
 
+const boundsOf = (
+  entry: StatementMemoEntry,
+  from: number,
+  to: number,
+  ctx: LowerContext,
+): DebugMetadata => {
+  const line = ctx.lineNumber(from) + 1;
+  if (entry.bounds?.length !== to - from) {
+    const range = statementBounds(from, to, ctx);
+    const own = buildDebugMetadata(range.from, range.to, ctx);
+    entry.bounds = {
+      length: to - from,
+      at: {
+        line: own.startLineNumber - line,
+        endLine: own.endLineNumber - line,
+        start: own.startCharacterNumber,
+        end: own.endCharacterNumber,
+      },
+    };
+    return own;
+  }
+  const { at } = entry.bounds;
+  const own = new DebugMetadata();
+  own.startLineNumber = line + at.line;
+  own.endLineNumber = line + at.endLine;
+  own.startCharacterNumber = at.start;
+  own.endCharacterNumber = at.end;
+  if (ctx.filePath) {
+    own.filePath = ctx.filePath;
+  }
+  return own;
+};
+
 export interface MemoAssignmentGroup {
   readonly kind: "group";
   readonly parts: readonly (MemoAssignment | MemoMultiAssignment)[];
@@ -219,11 +256,12 @@ const previewKept = new WeakMap<StatementShape, StatementMemoEntry>();
 export interface MemoStats {
   lowered: number;
   served: number;
+  carried: number;
   loweredAt: number[];
   rebuilt?: { from: number; to: number };
 }
 
-export const noMemoStats = (): MemoStats => ({ lowered: 0, served: 0, loweredAt: [] });
+export const noMemoStats = (): MemoStats => ({ lowered: 0, served: 0, carried: 0, loweredAt: [] });
 
 const eachStatement = (shape: StatementShape, visit: (statement: StatementShape) => void) => {
   for (const body of shape.bodies) {
@@ -280,7 +318,40 @@ const TRIVIA: ReadonlySet<string> = new Set([
   "ExtraWhitespace",
   "OptionalWhitespace",
   "RequiredWhitespace",
+  "SparkdownBlockComment",
+  "SparkdownLineComment",
 ]);
+
+const namesOf = (node: SparkdownNode, to: number): string => {
+  const names: string[] = [];
+  for (
+    let at: SparkdownNode | null = node;
+    at && at.from < to;
+    at = at.nextSibling as SparkdownNode | null
+  ) {
+    const children: string[] = [];
+    for (
+      let child = at.firstChild as SparkdownNode | null;
+      child;
+      child = child.nextSibling as SparkdownNode | null
+    ) {
+      children.push(child.name);
+    }
+    names.push(`${at.name}(${children.join(",")})`);
+    if (at.to >= to) {
+      break;
+    }
+  }
+  return names.join(" ");
+};
+
+const ancestorsOf = (node: SparkdownNode): string => {
+  const ancestors: string[] = [];
+  for (let at = node.parent as SparkdownNode | null; at; at = at.parent as SparkdownNode | null) {
+    ancestors.push(at.name);
+  }
+  return ancestors.join(" ");
+};
 
 interface Pending {
   shape: StatementShape;
@@ -314,38 +385,104 @@ export class StatementMemoSession {
       node: string,
       from: number,
     ) => string | undefined,
+    protected readonly unchanged: (from: number, to: number) => boolean = () => false,
   ) {}
 
   syntaxOf(node: SparkdownNode, ctx: LowerContext, to = node.to): string {
-    const names: string[] = [];
-    for (
-      let at: SparkdownNode | null = node;
-      at && at.from < to;
-      at = at.nextSibling as SparkdownNode | null
-    ) {
-      const children: string[] = [];
-      for (
-        let child = at.firstChild as SparkdownNode | null;
-        child;
-        child = child.nextSibling as SparkdownNode | null
-      ) {
-        children.push(child.name);
-      }
-      names.push(`${at.name}(${children.join(",")})`);
-      if (at.to >= to) {
-        break;
-      }
-    }
-    const ancestors: string[] = [];
-    for (let at = node.parent as SparkdownNode | null; at; at = at.parent as SparkdownNode | null) {
-      ancestors.push(at.name);
-    }
     return [
-      names.join(" "),
-      ancestors.join(" "),
+      namesOf(node, to),
+      ancestorsOf(node),
       ctx.characterNumber(node.from),
       ctx.read(node.from, to),
     ].join("\u0000");
+  }
+
+  carry(
+    nodes: readonly SparkdownNode[],
+    from: number,
+    eligible: (at: number) => boolean,
+    owned: LowerContext,
+    body: BodyShape,
+    into: ParsedObject[],
+  ): number {
+    const first = nodes[from];
+    if (!first || this.lookup.size === 0 || !this.host.enabled || !this.host.serving) {
+      return 0;
+    }
+    const ctx = rawContext(owned);
+    if ((ctx as { inChoosePreamble?: boolean }).inChoosePreamble === true) {
+      return 0;
+    }
+    let ancestors: string | undefined;
+    let at = from;
+    while (at < nodes.length && eligible(at)) {
+      const node = nodes[at]!;
+      if (!TRIVIA.has(node.name)) {
+        ancestors ??= ancestorsOf(first);
+        const statement = this.carryOne(node, ancestors, owned, ctx, body);
+        if (!statement) {
+          break;
+        }
+        into.push(statement);
+      }
+      at += 1;
+    }
+    return at - from;
+  }
+
+  protected carryOne(
+    node: SparkdownNode,
+    ancestors: string,
+    owned: LowerContext,
+    ctx: LowerContext,
+    body: BodyShape,
+  ): ParsedObject | undefined {
+    const column = ctx.characterNumber(node.from);
+    if (!this.unchanged(Math.max(0, node.from - column - 1), node.to)) {
+      return undefined;
+    }
+    const entry = this.placed().get(this.before(node.from));
+    if (
+      !entry ||
+      entry.blockDiagnostics.length > 0 ||
+      this.used.has(entry) ||
+      entry.stale ||
+      !entry.complete ||
+      !this.servable(node, node.to, ctx) ||
+      !this.host.usable(entry)
+    ) {
+      return undefined;
+    }
+    if (entry.syntax !== `${namesOf(node, node.to)}\u0000${ancestors}\u0000${column}\u0000${ctx.read(node.from, node.to)}`) {
+      return undefined;
+    }
+    const shape = openStatement(owned, node);
+    if (!this.holds(entry, node, ctx, shape)) {
+      const stack = owned.statementStack!;
+      if (stack[stack.length - 1] === shape) {
+        stack.pop();
+      }
+      return undefined;
+    }
+    this.used.add(entry);
+    const served = this.stats.served;
+    const statement = this.serve(entry, node, node.to, ctx, shape).content![0]!;
+    this.stats.carried += this.stats.served - served;
+    closeStatement(owned, shape, body, node, [statement], 0);
+    return statement;
+  }
+
+  protected _placed?: Map<number, StatementMemoEntry | null>;
+
+  protected placed(): Map<number, StatementMemoEntry | null> {
+    if (!this._placed) {
+      this._placed = new Map();
+      for (const [key, entry] of this.lookup) {
+        const at = Number(key.slice(key.lastIndexOf("\u0001") + 1));
+        this._placed.set(at, this._placed.has(at) ? null : entry);
+      }
+    }
+    return this._placed;
   }
 
   lowerStatement(
@@ -506,15 +643,27 @@ export class StatementMemoSession {
     }
     const callable = new Map(shape.reads.callable);
     const defineType = new Map(shape.reads.defineType);
+    if (!this.holds(entry, node, ctx, shape)) {
+      shape.reads.callable = callable;
+      shape.reads.defineType = defineType;
+      return undefined;
+    }
+    return entry;
+  }
+
+  protected holds(
+    entry: StatementMemoEntry,
+    node: SparkdownNode,
+    ctx: LowerContext,
+    shape: StatementShape,
+  ): boolean {
     const holds =
       readsHold(ctx, node.from, entry.reads) &&
       entry.loweringReads.every(
         (read) => this.askAgain(read.kind, read.node, node.from + read.at) === read.value,
       );
     if (!holds || (entry.owner && !this.insideHolds(entry.owner, node, ctx, shape))) {
-      shape.reads.callable = callable;
-      shape.reads.defineType = defineType;
-      return undefined;
+      return false;
     }
     for (const read of entry.loweringReads) {
       ctx.recordRead?.({
@@ -524,7 +673,7 @@ export class StatementMemoSession {
         from: node.from + read.at,
       });
     }
-    return entry;
+    return true;
   }
 
   protected insideHolds(
@@ -555,8 +704,7 @@ export class StatementMemoSession {
           : entry.stand?.kind === "gather"
             ? new MemoizedGather(entry, entry.stand)
             : new MemoizedStatement(entry);
-    const range = statementBounds(from, to, ctx);
-    statement.debugMetadata = buildDebugMetadata(range.from, range.to, ctx);
+    statement.debugMetadata = boundsOf(entry, from, to, ctx);
     if (statement instanceof MultiVariableAssignment && entry.stand?.kind === "multi") {
       placeTargets(statement, entry.stand);
     } else if (entry.stand?.kind === "group") {
@@ -711,28 +859,11 @@ export class StatementMemoSession {
   protected keepPrevious(): void {
     const taken = (entry: StatementMemoEntry) =>
       this.used.has(entry) && !this._declined.has(entry);
-    let byPlace: Map<number, StatementMemoEntry[]> | undefined;
-    const at = (place: number): StatementMemoEntry[] => {
-      if (!byPlace) {
-        byPlace = new Map();
-        for (const [key, entry] of this.lookup) {
-          const where = Number(key.slice(key.lastIndexOf("\u0001") + 1));
-          const list = byPlace.get(where);
-          if (list) {
-            list.push(entry);
-          } else {
-            byPlace.set(where, [entry]);
-          }
-        }
-      }
-      return byPlace.get(place) ?? [];
-    };
     for (const pending of this._pending) {
       const place = this.before(pending.from);
-      const there = at(place);
       const previous =
         this.lookup.get(memoKey(pending.syntax, place)) ??
-        (there.length === 1 ? there[0] : undefined);
+        this.placed().get(place);
       if (previous && previous.complete && !previous.stale && !taken(previous)) {
         previewKept.set(pending.shape, previous);
       }
