@@ -447,6 +447,7 @@ describe("AudioPlaybackTransport epoch, page and timeout gating", () => {
         ],
       },
     };
+    timers.length = 0;
     const restorePromise = transport.onRestore(context.mixer);
     await new Promise((r) => setTimeout(r, 0));
     expect(timers).toHaveLength(1);

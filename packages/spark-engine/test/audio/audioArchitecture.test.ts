@@ -171,7 +171,7 @@ describe("AudioModule architecture and structural drift", () => {
       { control: "play", assets: ["theme"] },
     ]);
     expect(module.isReady(scheduledId)).toBe(false);
-    for (let tick = 0; tick < 10; tick += 1) {
+    for (let tick = 0; tick < 20; tick += 1) {
       await Promise.resolve();
     }
     expect(module.isReady(scheduledId)).toBe(true);

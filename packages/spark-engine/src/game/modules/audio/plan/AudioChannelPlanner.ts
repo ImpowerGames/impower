@@ -190,16 +190,48 @@ export class AudioChannelPlanner {
     this._channelsCurrentlyPlaying = this.playingFromState();
   }
 
-  recordBeat(audio: Record<string, AudioInstruction[]> | undefined): void {
+  recordBeat(
+    audio: Record<string, AudioInstruction[]> | undefined,
+  ): LoadAudioPlayerParams[] {
     this._channelsCurrentlyPlaying = this.playingFromState();
+    const starting: LoadAudioPlayerParams[] = [];
     for (const [channel, sequence] of Object.entries(audio ?? {})) {
-      if (this._planHook) {
-        this._planHook(channel, sequence);
-      } else {
-        this.plan(channel, sequence);
-      }
+      const { audioToLoad } = this._planHook
+        ? this._planHook(channel, sequence)
+        : this.plan(channel, sequence);
+      starting.push(...audioToLoad);
     }
     this._channelsCurrentlyPlaying = this.playingFromState();
+    return starting;
+  }
+
+  previewBeat(audio: Record<string, AudioInstruction[]> | undefined): {
+    looping: Map<string, NonNullable<ChannelState["looping"]>>;
+    starting: LoadAudioPlayerParams[];
+  } {
+    const state = this.state;
+    const { channels } = state;
+    const playing = this._channelsCurrentlyPlaying;
+    const plans = this._plans;
+    if (channels) {
+      state.channels = JSON.parse(JSON.stringify(channels)) as Record<string, ChannelState>;
+    }
+    this._plans = new Map(plans);
+    try {
+      const starting = this.recordBeat(audio);
+      const looping = new Map(
+        this.savedChannels().map((channel) => [channel, this.savedLoops(channel) ?? []]),
+      );
+      return { looping, starting };
+    } finally {
+      if (channels) {
+        state.channels = channels;
+      } else {
+        delete state.channels;
+      }
+      this._channelsCurrentlyPlaying = playing;
+      this._plans = plans;
+    }
   }
 
   process(

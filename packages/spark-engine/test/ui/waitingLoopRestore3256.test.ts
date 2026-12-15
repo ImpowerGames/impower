@@ -607,9 +607,10 @@ ${LOOP_LINE}end
     await h.ready;
     h.game.setPreviewAudio(true);
     h.holdAudioLoads(true);
-    expect(
-      await h.game.preview(MAIN_URI, line, undefined, undefined, { playId: 1 }),
-    ).not.toBeNull();
+    const previewed = h.game.preview(MAIN_URI, line, undefined, undefined, { playId: 1 });
+    await flushMicrotasks(30);
+    h.flushTimers();
+    expect(await previewed).not.toBeNull();
     await flushMicrotasks(30);
     expect(h.game.playingBeat).toBe(true);
 
@@ -633,9 +634,10 @@ ${LOOP_LINE}end
     await h.ready;
     h.game.setPreviewAudio(true);
     h.holdAudioLoads(true);
-    expect(
-      await h.game.preview(MAIN_URI, line, undefined, undefined, { playId: 1 }),
-    ).not.toBeNull();
+    const previewed = h.game.preview(MAIN_URI, line, undefined, undefined, { playId: 1 });
+    await flushMicrotasks(30);
+    h.flushTimers();
+    expect(await previewed).not.toBeNull();
     await flushMicrotasks(30);
     expect(h.game.playingBeat).toBe(true);
     expect(starts(h.messages)).toEqual([]);
@@ -661,9 +663,10 @@ ${LOOP_LINE}end
     await h.ready;
     h.game.setPreviewAudio(true);
     h.holdAudioLoads(true);
-    expect(
-      await h.game.preview(MAIN_URI, line, undefined, undefined, { playId: 1 }),
-    ).not.toBeNull();
+    const previewed = h.game.preview(MAIN_URI, line, undefined, undefined, { playId: 1 });
+    await flushMicrotasks(30);
+    h.flushTimers();
+    expect(await previewed).not.toBeNull();
     await flushMicrotasks(30);
     expect(h.game.playingBeat).toBe(true);
     expect(starts(h.messages)).toEqual([]);

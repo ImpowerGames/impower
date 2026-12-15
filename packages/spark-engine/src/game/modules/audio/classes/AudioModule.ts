@@ -139,6 +139,14 @@ export class AudioModule extends Module<AudioState, AudioMessageMap, AudioBuilti
     this._planner.recordBeat(audio);
   }
 
+  whenBeatAudioLoaded(
+    audio: Record<string, AudioInstruction[]> | undefined,
+    playing: boolean,
+    timeoutSeconds: number,
+  ): Promise<void> | undefined {
+    return this._transport.whenBeatAudioLoaded(audio, playing, timeoutSeconds);
+  }
+
   awaitStart(triggerIds: number[]): void {
     this._transport.awaitStart(triggerIds);
   }

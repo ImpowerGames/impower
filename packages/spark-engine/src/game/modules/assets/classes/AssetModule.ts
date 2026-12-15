@@ -312,8 +312,14 @@ export class AssetModule extends Module<
     this._pins.completeRestore();
   }
 
-  gatePreviewBeat(instructions: Instructions | null) {
-    return this._pins.gatePreviewBeat(instructions);
+  gatePreviewBeat(instructions: Instructions | null, playing = false) {
+    return this._pins.gatePreviewBeat(instructions, (timeoutSeconds) =>
+      this._game.module.audio.whenBeatAudioLoaded(
+        instructions?.audio,
+        playing,
+        timeoutSeconds,
+      ),
+    );
   }
 
   override onEnterScene(scene: string, _previous: string | null, stack: string[]): void {

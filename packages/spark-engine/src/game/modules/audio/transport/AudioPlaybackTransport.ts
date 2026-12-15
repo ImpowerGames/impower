@@ -19,6 +19,7 @@ import type { AudioPlayerUpdate } from "../types/AudioPlayerUpdate";
 import type { ChannelState } from "../types/ChannelState";
 import type { LoadAudioPlayerParams } from "../types/LoadAudioPlayerParams";
 import type { Mixer } from "../types/Mixer";
+import { AudioLoadLimit, type AudioLoad } from "./AudioLoadLimit";
 
 const BEAT_SCOPED_CHANNELS = new Set(["sound", "voice"]);
 
@@ -29,6 +30,7 @@ export interface AudibleLoop {
 
 export interface TriggerLoad {
   audio: LoadAudioPlayerParams[];
+  loading: Map<string, Promise<unknown>>;
   reloadAlso?: () => void;
   fire: (time?: number) => void;
   page: number;
@@ -129,9 +131,12 @@ export class AudioPlaybackTransport {
   private _plannedFrom = new Map<number, PlannedFrom>();
   private _awaitingStart = new Map<string, ChannelState | undefined>();
   private _awaitingTriggers = new Set<number>();
+  private _endBeatWait?: () => void;
+  private readonly _limit: AudioLoadLimit;
 
   constructor(host: AudioTransportHost) {
     this._host = host;
+    this._limit = new AudioLoadLimit((handler, timeoutMs) => host.setTimeout(handler, timeoutMs));
   }
 
   get outputLatency(): number {
@@ -228,6 +233,7 @@ export class AudioPlaybackTransport {
   }
 
   silence(): void {
+    this._endBeatWait?.();
     const channels = new Set([
       ...this._audible.keys(),
       ...this._sounding.keys(),
@@ -412,6 +418,59 @@ export class AudioPlaybackTransport {
     }
   }
 
+  whenBeatAudioLoaded(
+    audio: Record<string, AudioInstruction[]> | undefined,
+    playing: boolean,
+    timeoutSeconds: number,
+  ): Promise<void> | undefined {
+    if (!this._host.isPreviewing() || !this._host.isPreviewAudio()) {
+      return undefined;
+    }
+    const { looping, starting } = this._host.planner.previewBeat(audio);
+    const wanted = new Map<string, LoadAudioPlayerParams>();
+    const want = (d: LoadAudioPlayerParams) => {
+      if (!this._limit.hasGivenUp(d)) wanted.set(`${d.channel}/${d.key}`, d);
+    };
+    for (const [channel, loops] of looping) {
+      for (const loop of loops) {
+        if (loop.key && !this._audible.get(channel)?.get(loop.key)?.looping) {
+          this.loopData(channel, loop).forEach(want);
+        }
+      }
+    }
+    if (playing) {
+      starting.forEach(want);
+    }
+    if (wanted.size === 0) {
+      return undefined;
+    }
+    return Promise.race([
+      this._limit.within(
+        [...wanted.values()].map((d) => this.startLoad(d)),
+        timeoutSeconds,
+      ),
+      new Promise<void>((resolve) => {
+        this._endBeatWait = resolve;
+      }),
+    ]);
+  }
+
+  private startLoad(d: LoadAudioPlayerParams): AudioLoad {
+    return { data: [d], promise: this._host.loadAllAudio([d]) };
+  }
+
+  private loopData(
+    channel: string,
+    loop: NonNullable<ChannelState["looping"]>[number],
+  ): LoadAudioPlayerParams[] {
+    const dataArray = loop.key ? this._host.catalog.getAudioData(channel, loop.key) : [];
+    const cues = loop.syncedTo ? this._host.catalog.getCues(loop.syncedTo) : undefined;
+    if (cues) {
+      for (const d of dataArray) d.cues = cues;
+    }
+    return dataArray;
+  }
+
   private collectRestorableEntries(channel: string, only?: ReadonlySet<string>): RestorableEntry[] {
     const restored: RestorableEntry[] = [];
     const awaiting = this._awaitingStart.has(channel);
@@ -427,12 +486,8 @@ export class AudioPlaybackTransport {
         loop: true,
         now: true,
       };
-      const dataArray = state.key ? this._host.catalog.getAudioData(channel, state.key) : [];
+      const dataArray = this.loopData(channel, state);
       for (const d of dataArray) {
-        if (state.syncedTo) {
-          const cues = this._host.catalog.getCues(state.syncedTo);
-          if (cues) d.cues = cues;
-        }
         if (!awaiting) {
           this.recordPlaying(channel, update, d);
         }
@@ -454,18 +509,10 @@ export class AudioPlaybackTransport {
       });
       return item;
     });
-    const all = Promise.all(loading.map(({ promise }) => promise));
-    const timeoutSeconds = this._host.getBeatTimeoutSeconds();
-    const settled =
-      timeoutSeconds > 0
-        ? Promise.race([
-            all,
-            new Promise<void>((resolve) => {
-              this._host.setTimeout(resolve, timeoutSeconds * 1000);
-            }),
-          ])
-        : all;
-    return { loading, settled };
+    return {
+      loading,
+      settled: this._limit.within(loading, this._host.getBeatTimeoutSeconds()),
+    };
   }
 
   private resolveStartableRestore(
@@ -637,8 +684,14 @@ export class AudioPlaybackTransport {
   }
 
   async performLoadAudio(data: LoadAudioPlayerParams): Promise<boolean> {
+    const epoch = this._host.getEpoch();
     const outcome = await this.requestLoad(data);
     this._loadOutcomes.set(data, outcome);
+    if (outcome === "loaded") {
+      this._limit.arrived(data);
+    } else if (outcome === "rejected" && !this._host.superseded(epoch)) {
+      this._limit.giveUp(data);
+    }
     return outcome === "loaded";
   }
 
@@ -805,8 +858,16 @@ export class AudioPlaybackTransport {
     }
     const pending: TriggerLoad = {
       audio: Array.from(audioToLoad),
+      loading: new Map(),
       reloadAlso,
-      fire,
+      fire: (time) => {
+        const { loading } = pending;
+        const updates = updatesToSend().filter(
+          ({ control, key }) => control !== "start" || !key || !loading.has(key),
+        );
+        this._host.update(channel, updates, time);
+        this.startLoopsOnArrival(channel, loading);
+      },
       page: this._host.getPage(),
     };
     this._triggerLoads.set(id, pending);
@@ -818,7 +879,15 @@ export class AudioPlaybackTransport {
     const page = this._host.getPage();
     pending.page = page;
     this._host.deleteTriggerReady(id);
-    void this._host.loadAllAudio(pending.audio).then(() => {
+    const loading = new Map<string, Promise<unknown>>();
+    pending.loading = loading;
+    const loads = pending.audio.map((d) => {
+      const { data, promise } = this.startLoad(d);
+      const load = { data, promise: promise.then(() => loading.delete(d.key)) };
+      loading.set(d.key, load.promise);
+      return load;
+    });
+    void this._limit.within(loads, this._host.getBeatTimeoutSeconds()).then(() => {
       if (
         this._triggerLoads.get(id) === pending &&
         pending.page === page &&
@@ -827,6 +896,22 @@ export class AudioPlaybackTransport {
         this._host.enableTrigger(id, pending.fire);
       }
     });
+  }
+
+  private startLoopsOnArrival(
+    channel: string,
+    loading: ReadonlyMap<string, Promise<unknown>>,
+  ): void {
+    const epoch = this._host.getEpoch();
+    for (const [key, arrival] of [...loading]) {
+      void arrival.then(() => {
+        const held = this._host.planner.loopsHeld(this._awaitingStart).get(channel);
+        const sounding = this._audible.get(channel)?.get(key)?.looping;
+        if (!this._host.superseded(epoch) && held?.has(key) && !sounding) {
+          void this.restoreChannel(channel, new Set([key]));
+        }
+      });
+    }
   }
 
   loadedOnPage(triggerId: number): boolean {

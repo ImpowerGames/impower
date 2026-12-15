@@ -325,7 +325,10 @@ export class AssetPinCoordinator {
     }
   }
 
-  gatePreviewBeat(instructions: Instructions | null): {
+  gatePreviewBeat(
+    instructions: Instructions | null,
+    loadAudio?: (timeoutSeconds: number) => Promise<unknown> | undefined,
+  ): {
     settled: Promise<unknown>;
     release: () => void;
     abandon: () => void;
@@ -340,17 +343,19 @@ export class AssetPinCoordinator {
           )
           .filter((item) => this._host.timed || item.kind !== "video")
       : [];
-    if (items.length === 0) {
-      this._previewWait = undefined;
+    const waitSeconds = this.waitSeconds();
+    this._previewWait = undefined;
+    const audio = loadAudio?.(waitSeconds);
+    if (items.length === 0 && !audio) {
       this.releaseAbandoned();
       return null;
     }
-    const waitSeconds = this.waitSeconds();
-    this._previewWait = undefined;
     this._previewGates += 1;
     const pin = `preview:${this._previewGates}`;
-    this._previewPins.add(pin);
-    const settled = this.ensureResident(
+    if (items.length > 0) {
+      this._previewPins.add(pin);
+    }
+    const pictures = this.ensureResident(
       items,
       0,
       pin,
@@ -358,6 +363,7 @@ export class AssetPinCoordinator {
       "preview",
       () => this._previewPins.has(pin),
     );
+    const settled = Promise.all([pictures, audio]);
     this.releaseAbandoned();
     return {
       settled,
@@ -369,7 +375,7 @@ export class AssetPinCoordinator {
       abandon: () => {
         if (this._previewPins.delete(pin)) {
           this._abandonedPins.add(pin);
-          void settled.then(() => this.releaseAbandoned([pin]));
+          void pictures.then(() => this.releaseAbandoned([pin]));
         }
       },
     };
