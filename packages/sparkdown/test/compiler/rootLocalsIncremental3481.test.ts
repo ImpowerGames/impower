@@ -199,6 +199,17 @@ describe("the locals table after an edit (I-3481)", () => {
     expect(editor.difference(unread)).toBe("");
   }, 120_000);
 
+  it("is carried over an edit that joins two choose blocks and one that splits them again", () => {
+    const option = (n: number) => `    + Pick ${n}.\n      & local picked_${n} = ${n}\n      A line of story goes here.\n`;
+    const options = (from: number) => [0, 1, 2, 3].map((n) => option(from + n)).join("");
+    const between = "  end\n  choose\n";
+    const editor = new Editor(`scene street\n  choose\n${options(0)}${between}${options(4)}  end\nend\n`);
+    const split = editor.edit(between, "");
+    expect(editor.difference(unread)).toBe("");
+    split();
+    expect(editor.difference(unread)).toBe("");
+  }, 120_000);
+
   it("answers for the restored script after a preview of an edit", () => {
     const editor = new Editor(SCRIPT);
     const before = answers(editor.table(), SCRIPT, 1);
