@@ -8,6 +8,11 @@ import { AudioClock, type AudioClockContext } from "../../src/app/AudioClock";
 import AudioManager from "../../src/app/managers/AudioManager";
 import UIManager from "../../src/app/managers/UIManager";
 import { getEventData } from "../../src/app/utils/getEventData";
+import {
+  captureProperty,
+  restoreProperty,
+  type SavedProperty,
+} from "../ui/domGlobalsRegistry";
 
 const ORIGIN = 1_000_000;
 
@@ -82,10 +87,17 @@ const writeText = (time: number) =>
   });
 
 let animations: { startTime: number | null }[] = [];
+let savedGlobals: Map<string, SavedProperty> | null = null;
 
 beforeEach(() => {
   animations = [];
   const g = globalThis as any;
+  savedGlobals = new Map(
+    ["Animation", "KeyframeEffect", "CSS"].map((name) => [
+      name,
+      captureProperty(g, name),
+    ]),
+  );
   g.Animation = class {
     startTime: number | null = null;
     finished = Promise.resolve();
@@ -120,6 +132,13 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  if (savedGlobals) {
+    const g = globalThis as Record<string, unknown>;
+    for (const [name, saved] of savedGlobals) {
+      restoreProperty(g, name, saved);
+    }
+    savedGlobals = null;
+  }
 });
 
 describe("a beat stamped on the shared clock", () => {

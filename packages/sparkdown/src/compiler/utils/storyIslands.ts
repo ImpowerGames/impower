@@ -127,17 +127,15 @@ export function cutIslands(tree: Tree, text: string): { from: number; to: number
   const islands: { from: number; to: number }[] = [];
   tree.iterate({
     enter: (ref) => {
-      if (isCutIsland(ref.node, text)) islands.push({ from: ref.from, to: ref.to });
+      if (
+        (ref.name === "LuauSparkdownVariableDefinition" || ref.name === "LuauSparkdownReassignment") &&
+        isCutIsland(ref.node, text)
+      ) {
+        islands.push({ from: ref.from, to: ref.to });
+      }
     },
   });
   return islands;
-}
-
-export function insideCutIsland(tree: Tree, text: string, at: number): boolean {
-  for (let node: SyntaxNode | null = tree.resolve(at, 1); node; node = node.parent) {
-    if (node.from <= at && at < node.to && isCutIsland(node, text)) return true;
-  }
-  return false;
 }
 
 function inMarkedStatementOrFunction(node: SyntaxNode): boolean {
@@ -152,8 +150,9 @@ function isStoryUntilCondition(node: SyntaxNode): boolean {
 }
 
 function isHeaderOnlyLoop(node: SyntaxNode): boolean {
+  if (!STORY_LOOPS.has(node.name)) return false;
   const content = node.getChild(`${node.name}_content`);
-  return STORY_LOOPS.has(node.name) && !LOOP_DO_BLOCKS.some((name) => content?.getChild(name));
+  return !LOOP_DO_BLOCKS.some((name) => content?.getChild(name));
 }
 
 function isMarkedStatementLoop(node: SyntaxNode): boolean {
