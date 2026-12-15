@@ -16,8 +16,9 @@ const bounded=(promise,ms)=>{
   let timer;
   return Promise.race([promise,new Promise(resolve=>{timer=setTimeout(()=>resolve(boundary),ms);})]).finally(()=>clearTimeout(timer));
 };
-const ordinary=file=>{
-  const stat=fs.lstatSync(file);
+const observeImmediately=action=>action();
+const ordinary=(file,observe=observeImmediately)=>{
+  const stat=observe(()=>fs.lstatSync(file));
   if(!stat.isFile()||stat.isSymbolicLink())throw new Error(`Expected an ordinary proof file: ${file}`);
 };
 const synchronous=(callback,value)=>{
@@ -43,15 +44,15 @@ export function assertAttemptBinding(expected,{id,directory}={}) {
 export const confirmedNoHelper = evidence => evidence?.helperLaunched === false && evidence.launchAuthorized === false
   && evidence.exitConfirmed === true && evidence.status === 'not-run';
 
-export function readTreeProof(expected,{identify=processIdentity,close}={}) {
+export function readTreeProof(expected,{identify=processIdentity,close,observe=observeImmediately}={}) {
   if(!identity(expected.launcher))throw new Error('Recorded launcher identity is missing or invalid');
   if(expected.platform==='linux'&&!same(expected.launcher,expected.helper))throw new Error('Linux launcher/helper identity differs');
-  const directory=fs.realpathSync.native(expected.directory);
+  const directory=observe(()=>fs.realpathSync.native(expected.directory));
   if(directory!==expected.directory)throw new Error('Recorded attempt directory changed');
   if(path.resolve(expected.proofFile)!==path.join(path.resolve(expected.directory),'tree-proof.json'))throw new Error('Unexpected tree-proof path');
-  ordinary(expected.proofFile);
-  if(path.dirname(fs.realpathSync.native(expected.proofFile))!==directory)throw new Error('Tree proof redirected outside its attempt');
-  const proof=JSON.parse(fs.readFileSync(expected.proofFile,'utf8'));
+  ordinary(expected.proofFile,observe);
+  if(path.dirname(observe(()=>fs.realpathSync.native(expected.proofFile)))!==directory)throw new Error('Tree proof redirected outside its attempt');
+  const proof=JSON.parse(observe(()=>fs.readFileSync(expected.proofFile,'utf8')));
   return validateTreeProof(expected,proof,{identify,close});
 }
 
@@ -108,29 +109,29 @@ export function readRecordedTreeProof(expected,{identify=processIdentity}={}) {
 
 const digest=value=>createHash('sha256').update(value).digest('hex');
 const environmentDigest=env=>digest(JSON.stringify(Object.entries(env).sort(([a],[b])=>a.localeCompare(b))));
-const fileBinding=file=>{
-  ordinary(file);
-  return {file:fs.realpathSync.native(file),sha256:digest(fs.readFileSync(file))};
+const fileBinding=(file,observe=observeImmediately)=>{
+  ordinary(file,observe);
+  return {file:observe(()=>fs.realpathSync.native(file)),sha256:digest(observe(()=>fs.readFileSync(file)))};
 };
-const validateBindings=bindings=>{
+const validateBindings=(bindings,observe=observeImmediately)=>{
   for(const binding of bindings) {
-    const current=fileBinding(binding.file);
+    const current=fileBinding(binding.file,observe);
     if(current.file!==binding.file||current.sha256!==binding.sha256)throw new Error('Prepared supervisor artifact changed');
   }
 };
-export function readWindowsJobRecovery(expected) {
+export function readWindowsJobRecovery(expected,{observe=observeImmediately}={}) {
   if(process.platform!=='win32'||expected.platform!=='win32'||!identity(expected.helper)
     ||!identity(expected.launcher)||!uuid(expected.reservationToken)||!uuid(expected.launchNonce))
     throw new Error('Missing Windows job identity/binding');
-  const directory=fs.realpathSync.native(expected.directory);
+  const directory=observe(()=>fs.realpathSync.native(expected.directory));
   if(directory!==expected.directory||expected.proofFile!==path.join(directory,'tree-proof.json'))
     throw new Error('Recovery attempt directory/proof binding changed');
-  try {fs.lstatSync(expected.proofFile);throw new Error('Existing terminal proof must be validated');}
+  try {observe(()=>fs.lstatSync(expected.proofFile));throw new Error('Existing terminal proof must be validated');}
   catch(error) {if(error.code!=='ENOENT')throw error;}
   const load=name=>{
-    const file=path.join(directory,name);ordinary(file);
-    if(fs.realpathSync.native(file)!==file)throw new Error('Recovery artifact redirected');
-    return JSON.parse(fs.readFileSync(file,'utf8'));
+    const file=path.join(directory,name);ordinary(file,observe);
+    if(observe(()=>fs.realpathSync.native(file))!==file)throw new Error('Recovery artifact redirected');
+    return JSON.parse(observe(()=>fs.readFileSync(file,'utf8')));
   };
   const prepared=load('prepared.json'),request=load('child-request.json');
   if(prepared.version!==1||prepared.status!=='prepared'||prepared.platform!=='win32'
@@ -141,25 +142,25 @@ export function readWindowsJobRecovery(expected) {
     ||prepared.helper!==prepared.runtime.helper||prepared.executable!==prepared.runtime.executable
     ||JSON.stringify(prepared.bindings)!==JSON.stringify(prepared.runtime.bindings))
     throw new Error('Recovery preparation/request binding changed');
-  validateBindings(prepared.bindings);
+  validateBindings(prepared.bindings,observe);
   const includes=binding=>prepared.bindings.some(saved=>saved.file===binding.file&&saved.sha256===binding.sha256);
   for(const name of ['test-suite-child-windows.cs','test-suite-child-windows.ps1','detached-launch.mjs']) {
-    const audited=fileBinding(path.join(here,name));
+    const audited=fileBinding(path.join(here,name),observe);
     const matches=prepared.bindings.filter(saved=>path.basename(saved.file)===name&&saved.sha256===audited.sha256);
     if(matches.length!==1||name==='test-suite-child-windows.ps1'&&matches[0].file!==prepared.helper
       ||name==='test-suite-child-windows.cs'&&path.dirname(matches[0].file)!==path.dirname(prepared.helper))
       throw new Error('Recovery requires audited Windows job artifacts');
   }
-  if(!includes(fileBinding(prepared.executable)))throw new Error('Recovery assembly binding missing');
-  validateAssembly(prepared.executable,fs.realpathSync.native(prepared.runtime.directory));
+  if(!includes(fileBinding(prepared.executable,observe)))throw new Error('Recovery assembly binding missing');
+  validateAssembly(prepared.executable,observe(()=>fs.realpathSync.native(prepared.runtime.directory)),observe);
   return {mechanism:'windows-job',observation:'sole-non-inherited-job-handle-owner-exited'};
 }
-const validateAssembly=(assembly,directory)=>{
-  ordinary(assembly);
-  const descriptor=fs.openSync(assembly,'r'),signature=Buffer.alloc(2);
-  try {fs.readSync(descriptor,signature,0,2,0);} finally {fs.closeSync(descriptor);}
-  if(signature.toString('ascii')!=='MZ'||fs.statSync(assembly).size<256
-    ||path.dirname(fs.realpathSync.native(assembly))!==directory)throw new Error('Fresh supervisor assembly is invalid');
+const validateAssembly=(assembly,directory,observe=observeImmediately)=>{
+  ordinary(assembly,observe);
+  const descriptor=observe(()=>fs.openSync(assembly,'r')),signature=Buffer.alloc(2);
+  try {observe(()=>fs.readSync(descriptor,signature,0,2,0));} finally {fs.closeSync(descriptor);}
+  if(signature.toString('ascii')!=='MZ'||observe(()=>fs.statSync(assembly)).size<256
+    ||path.dirname(observe(()=>fs.realpathSync.native(assembly)))!==directory)throw new Error('Fresh supervisor assembly is invalid');
 };
 export function validatePreparedChild(prepared,{env=process.env,consumed=false}={}) {
   if(prepared.version!==1||prepared.status!=='prepared'||!uuid(prepared.attemptId)||!uuid(prepared.launchNonce)
