@@ -1,6 +1,5 @@
 import type { SyntaxNode } from "@lezer/common";
-import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
-import { findChildByName } from "./findChildByName";
+import type { LinkedNode, NodeOf, SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import { getSparklePropertyName } from "../../../../sparkle-style-transformer/src/utils/getCssEquivalent";
 import { getPictureName } from "../../../../sparkle-style-transformer/src/utils/transformers";
 import { joinSparkleContinuations } from "../lower/utils/sparkleContinuations";
@@ -42,6 +41,13 @@ const insideStyle = (node: SyntaxNodeLike): boolean => {
     if (STOP_HOSTS.has(parent.name)) return false;
   }
   return false;
+};
+
+const childNamed = <N extends SyntaxNodeLike>(node: N, name: string): NodeOf<N> | null => {
+  for (let child = (node as unknown as LinkedNode).firstChild; child; child = child.nextSibling) {
+    if (child.name === name) return child as NodeOf<N>;
+  }
+  return null;
 };
 
 const firstDescendantIn = (node: SyntaxNodeLike, names: ReadonlySet<string>): SyntaxNodeLike | null => {
@@ -106,7 +112,7 @@ export const readStylePictureProp = (
     if (!keyNode || !insideStyle(node)) return undefined;
     const name = getSparklePropertyName(read(keyNode.from, keyNode.to).trim());
     if (!PICTURE_PROPS.has(name)) return undefined;
-    const valueNode = findChildByName(node, "LuauStructBlockProperty_c3");
+    const valueNode = childNamed(node, "LuauStructBlockProperty_c3");
     return {
       property: name as StylePictureName,
       key: { from: keyNode.from, to: keyNode.to },
@@ -158,7 +164,7 @@ const SPARKLE_HOSTS = new Set(["LuauLayout", "LuauComponent", "LuauScreen"]);
 const continuedElement = (continuation: SyntaxNode, owners: ContinuationOwners): SyntaxNode | null => {
   let host = continuation.parent;
   while (host && !SPARKLE_HOSTS.has(host.name)) host = host.parent;
-  const body = host ? findChildByName(host, `${host.name}_content`) : null;
+  const body = host ? childNamed(host, `${host.name}_content`) : null;
   if (!body) return null;
   let byLine = owners.get(body.from);
   if (!byLine) {
