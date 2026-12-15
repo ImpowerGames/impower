@@ -175,7 +175,7 @@ describe("incremental sceneAssets", () => {
     };
 
     const capturesOf = (compiler: SparkdownCompiler) =>
-      new Map((compiler as any)._capturedSceneAssets.captures as Map<string, object>);
+      new Map<string, object>((compiler as any)._capturedSceneAssets?.captures);
 
     const keptScenes = (before: Map<string, object>, after: Map<string, object>) =>
       [...after]
