@@ -1,6 +1,6 @@
 # Asset preloading and unloading
 
-This document specifies how the Spark engine loads assets ahead of need, waits for them when it must, and releases them. It is the reference for the `sceneAssets` compiler channel, the `assets/*` message protocol between the engine and the page, the `load` syntax, the `loading` layout, and the `assets` config block.
+This document specifies how the Spark engine loads assets ahead of need, waits for them when it must, and releases them. It is the reference for the `sceneAssets` compiler channel, the `assets/*` message protocol between the engine and the page, the `load` syntax, the `loading` layout, and the `assets` config block. For the internal decomposition of `AssetModule` into `AssetItemResolver`, `SceneAssetPredictor`, and `AssetPinCoordinator`, see [Asset module architecture](./assets-architecture.md).
 
 ## Goals
 

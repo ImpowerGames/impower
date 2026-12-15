@@ -74,6 +74,49 @@ const INTERPRETER_FACADE_SYNTAX = importFormSyntax(
   "InterpreterModule.ts is a thin coordinator facade: delegate display scanning, directive reading and cue resolution to InterpreterContextView, StoryLineParser, BeatQueueStore and BeatTimelineCompiler instead of importing @impower/sparkdown/src/display/*, readDirective or readCue directly.",
 );
 
+const ASSETS_MODULE_SIZE_RULES = {
+  "max-lines": ["error", { max: 900, skipBlankLines: true, skipComments: true }],
+  "max-lines-per-function": ["error", { max: 100, skipBlankLines: true, skipComments: true }],
+  complexity: ["error", 25],
+  "max-params": ["error", 7],
+};
+
+const ASSETS_COLLABORATOR_SYNTAX = importFormSyntax(
+  "/(^|\\/)(AssetModule|Game|UIModule|AudioModule|WorldModule|InterpreterModule|CoreModule)(\\.[cm]?[jt]s)?$/",
+  "Collaborators under packages/spark-engine/src/game/modules/assets/{resolve,predict,pins} must not import AssetModule, sibling Module classes, or Game; pass cross-module access through narrow structural ports.",
+);
+
+const ASSETS_PURE_MESSAGE_MESSAGE =
+  "Pure asset collaborators under packages/spark-engine/src/game/modules/assets/{resolve,predict} must not import Connection, Module, or request/notification message classes (aside from type-only DrawAheadPicture).";
+
+const DRAW_AHEAD_MESSAGE_SOURCE = "/(^|\\/)DrawAheadMessage(\\.[cm]?[jt]s)?$/";
+
+const ASSETS_PURE_SYNTAX = [
+  ...importFormSyntax(
+    "/^@impower\\/jsonrpc(\\/.*)?$|(^|\\/)(Connection|Module|(?!DrawAheadMessage(?:\\.[cm]?[jt]s)?$)[A-Za-z0-9_]+Message)(\\.[cm]?[jt]s)?$/",
+    ASSETS_PURE_MESSAGE_MESSAGE,
+  ),
+  ...[
+    `ImportDeclaration[source.value=${DRAW_AHEAD_MESSAGE_SOURCE}][specifiers.length=0]`,
+    `ImportDeclaration[source.value=${DRAW_AHEAD_MESSAGE_SOURCE}]:has(ImportDefaultSpecifier, ImportNamespaceSpecifier)`,
+    `ImportDeclaration[source.value=${DRAW_AHEAD_MESSAGE_SOURCE}]:has(ImportSpecifier:not([imported.name="DrawAheadPicture"]))`,
+    `ImportDeclaration[source.value=${DRAW_AHEAD_MESSAGE_SOURCE}][importKind!="type"]:has(ImportSpecifier[importKind!="type"])`,
+    `ExportNamedDeclaration[source.value=${DRAW_AHEAD_MESSAGE_SOURCE}]`,
+    `ExportAllDeclaration[source.value=${DRAW_AHEAD_MESSAGE_SOURCE}]`,
+    `TSImportEqualsDeclaration[moduleReference.expression.value=${DRAW_AHEAD_MESSAGE_SOURCE}]`,
+    `ImportExpression[source.value=${DRAW_AHEAD_MESSAGE_SOURCE}]`,
+    `ImportExpression[source.quasis.0.value.raw=${DRAW_AHEAD_MESSAGE_SOURCE}]`,
+    `CallExpression[callee.name="require"][arguments.0.value=${DRAW_AHEAD_MESSAGE_SOURCE}]`,
+    `CallExpression[callee.name="require"][arguments.0.quasis.0.value.raw=${DRAW_AHEAD_MESSAGE_SOURCE}]`,
+    `TSImportType[argument.literal.value=${DRAW_AHEAD_MESSAGE_SOURCE}]:not([qualifier.name="DrawAheadPicture"])`,
+  ].map((selector) => ({ selector, message: ASSETS_PURE_MESSAGE_MESSAGE })),
+];
+
+const ASSET_MODULE_REVERSE_SYNTAX = importFormSyntax(
+  "/(^|\\/)(loadingBeats|pictureRuns|previewWindow)(\\.[cm]?[jt]s)?$/",
+  "AssetModule.ts delegates preloading and lookahead math to AssetItemResolver, SceneAssetPredictor, and AssetPinCoordinator; do not import loadingBeats, pictureRuns, or previewWindow directly in AssetModule.ts.",
+);
+
 const HOST_FREE_FILES = ["packages/spark-debug-adapter/**"];
 
 const NODE_BUILTINS = builtinModules.filter((name) => /^[a-z][a-z0-9_]*$/.test(name));
@@ -196,6 +239,33 @@ export default [
         ...FORM_CONTROL_SYNTAX,
         ...BUTTON_DIALOG_SYNTAX,
       ],
+    },
+  },
+  {
+    files: ["packages/spark-engine/src/game/modules/assets/**/*.ts"],
+    rules: ASSETS_MODULE_SIZE_RULES,
+  },
+  {
+    files: ["packages/spark-engine/src/game/modules/assets/pins/**"],
+    rules: {
+      "no-restricted-syntax": ["error", ...RADIX_SYNTAX, ...ASSETS_COLLABORATOR_SYNTAX],
+    },
+  },
+  {
+    files: ["packages/spark-engine/src/game/modules/assets/{resolve,predict}/**"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...RADIX_SYNTAX,
+        ...ASSETS_COLLABORATOR_SYNTAX,
+        ...ASSETS_PURE_SYNTAX,
+      ],
+    },
+  },
+  {
+    files: ["packages/spark-engine/src/game/modules/assets/classes/AssetModule.ts"],
+    rules: {
+      "no-restricted-syntax": ["error", ...RADIX_SYNTAX, ...ASSET_MODULE_REVERSE_SYNTAX],
     },
   },
 ];
