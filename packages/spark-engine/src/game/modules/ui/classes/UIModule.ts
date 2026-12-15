@@ -1105,6 +1105,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected _endsTransitions = true;
 
+  protected _settlingMotion = false;
+
   protected _contents = new WeakMap<Element, Set<ContentKind>>();
 
   protected _slots = new WeakMap<Element, Element[]>();
@@ -4017,23 +4019,28 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   setMotion(motion: boolean, still = false, endsTransitions = true): void {
+    this._endsTransitions = endsTransitions;
     if (!motion) {
-      this.settleLine();
-      this.settlePresence();
+      this._settlingMotion = true;
+      try {
+        this.settleLine();
+        this.settlePresence();
+      } finally {
+        this._settlingMotion = false;
+      }
     }
     this._motion = motion;
     this._still = still;
-    this._endsTransitions = endsTransitions;
   }
 
   protected endsTransitions(): boolean {
-    return !this._motion && this._endsTransitions;
+    return (!this._motion || this._settlingMotion) && this._endsTransitions;
   }
 
   protected directBatch(messages: IMessage[]) {
     return BatchElementsMessage.type.notification({
       messages,
-      ...(this.endsTransitions() && !this._compose ? { settled: true } : {}),
+      ...(this.endsTransitions() ? { settled: true } : {}),
     });
   }
 
@@ -4843,6 +4850,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   protected forgetPresence(): void {
     this.settleLine();
     this._motion = false;
+    this._endsTransitions = true;
     this._presence.clear();
     this._leaving.clear();
   }
