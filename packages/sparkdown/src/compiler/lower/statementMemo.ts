@@ -453,12 +453,7 @@ export class StatementMemoSession {
     ) {
       return undefined;
     }
-    const head = `${namesOf(node, node.to)}\u0000${ancestors}\u0000${column}\u0000`;
-    if (
-      entry.syntax.length !== head.length + node.to - node.from ||
-      !entry.syntax.startsWith(head) ||
-      !entry.syntax.endsWith(ctx.read(node.from, node.to))
-    ) {
+    if (entry.syntax !== `${namesOf(node, node.to)}\u0000${ancestors}\u0000${column}\u0000${ctx.read(node.from, node.to)}`) {
       return undefined;
     }
     const shape = openStatement(owned, node);
