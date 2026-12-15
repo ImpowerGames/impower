@@ -1219,6 +1219,7 @@ export class Game<T extends M = {}> {
     const compiled = this._program.styles;
     const declared = this._declaredStyles;
     if (!declared) {
+      this._overlaidStyles = undefined;
       return compiled;
     }
     const cached = this._overlaidStyles;
@@ -1241,6 +1242,7 @@ export class Game<T extends M = {}> {
     }
     const defines = this._vm.defines();
     if (defines.length === 0) {
+      this._declaredStyles = undefined;
       return;
     }
     const runtime = buildDefinesContext(defines);
