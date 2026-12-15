@@ -97,7 +97,11 @@ export class RuntimeState {
     };
   }
 
-  protected fromSerializable(serializable: SerializableRuntimeState) {
+  protected fromSerializable(
+    serializable: Omit<SerializableRuntimeState, "pathsExecutedThisFrame"> & {
+      pathsExecutedThisFrame: Iterable<RecencyEntry>;
+    },
+  ) {
     this.pathsExecutedThisFrame = RecencySet.from(
       serializable.pathsExecutedThisFrame,
     );
@@ -140,7 +144,11 @@ export class RuntimeState {
     return obj;
   }
 
-  static of(collections: RuntimeDelta): RuntimeState {
+  static of(collections: {
+    readonly pe: Iterable<RecencyEntry>;
+    readonly ce: readonly { readonly options: readonly string[]; readonly selected: number }[];
+    readonly cde: readonly { readonly selected: boolean }[];
+  }): RuntimeState {
     const obj = new RuntimeState();
     obj.fromSerializable({
       pathsExecutedThisFrame: collections.pe,

@@ -63,7 +63,7 @@ describe("the stream block (I-2743)", () => {
     expect(found).toEqual([]);
   });
 
-  test("`define NAME as stream` is refused with the keyword form, as the other struct keywords are", () => {
+  test("`define NAME as stream` is refused with the form a stream is declared with", () => {
     const source = `${PHONE}\ndefine phone as stream with\n  advance = "auto"\nend\n${SCENE}`;
     const line = source.split("\n").findIndex((text) => text.startsWith("define phone"));
     expect(compiled(source).found).toEqual([
@@ -72,7 +72,7 @@ describe("the stream block (I-2743)", () => {
         line,
         word: "stream",
         message:
-          "A stream is declared with its own keyword: `stream NAME { … }`. `define` bodies are Luau and cannot hold style values.",
+          "A stream is declared as `define stream.NAME { … }`.",
       },
     ]);
   });

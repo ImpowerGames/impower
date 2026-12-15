@@ -5,6 +5,7 @@ import type {
 } from "../../../../../program/ProgramEmitter";
 import {
   ConstValue,
+  JUMP_DECISION,
   JUMP_LUAU,
   Op,
 } from "../../../../../program/ProgramInstructions";
@@ -62,8 +63,11 @@ export class TernaryExpression extends Expression {
         ends.forEach((end) => emitter.bind(end));
         return;
       }
-      emitter.emitObject(branch.condition);
-      const next = emitter.jump(Op.JumpIfFalse, JUMP_LUAU);
+      emitter.emitDecisionTest(branch.condition);
+      const next = emitter.jump(
+        Op.JumpIfFalse,
+        JUMP_LUAU | (emitter.inDecisionTest ? 0 : JUMP_DECISION),
+      );
       emitter.emitObject(branch.value);
       ends.push(emitter.jump(Op.Jump));
       emitter.bind(next);

@@ -1,5 +1,6 @@
 import { nextBeat } from "@impower/spark-engine/test/harness/nextBeat";
 import { JSDOM, VirtualConsole } from "jsdom";
+import { onTestFinished } from "vitest";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
 import { writeBeatText } from "@impower/spark-engine/src/game/core/classes/Coordinator";
 import { Game } from "@impower/spark-engine/src/game/core/classes/Game";
@@ -14,6 +15,10 @@ import { Manager } from "../../src/app/Manager";
 import { MessageRouter } from "../../src/app/MessageRouter";
 import AssetManager from "../../src/app/managers/AssetManager";
 import UIManager from "../../src/app/managers/UIManager";
+import {
+  pushDOMGlobals,
+  type DOMHarnessGlobalName,
+} from "./domGlobalsRegistry";
 
 const MAIN_URI = "inmemory:///main.sd";
 
@@ -33,6 +38,7 @@ export interface DOMHarness {
   nextBeat(): Instructions | undefined;
   display(instructions: Instructions, instant: boolean): Promise<void>;
   snapshotDOM(): unknown;
+  dispose(): void;
 }
 
 export function compile(source: string, files: Record<string, unknown>[] = []) {
@@ -134,20 +140,6 @@ function installWAAPIStub(win: any) {
   }
 }
 
-const GLOBALS = [
-  "window",
-  "document",
-  "HTMLElement",
-  "HTMLInputElement",
-  "HTMLSelectElement",
-  "Element",
-  "Node",
-  "Animation",
-  "KeyframeEffect",
-  "FontFace",
-  "CSS",
-];
-
 export function installJSDOM() {
   const virtualConsole = new VirtualConsole();
   virtualConsole.on("jsdomError", () => {});
@@ -157,25 +149,27 @@ export function installJSDOM() {
   );
   const win = dom.window as any;
   installWAAPIStub(win);
-  const g = globalThis as any;
-  const previous = new Map(GLOBALS.map((name) => [name, g[name]]));
-  g.window = win;
-  g.document = win.document;
-  g.HTMLElement = win.HTMLElement;
-  g.HTMLInputElement = win.HTMLInputElement;
-  g.HTMLSelectElement = win.HTMLSelectElement;
-  g.Element = win.Element;
-  g.Node = win.Node;
-  g.Animation = win.Animation;
-  g.KeyframeEffect = win.KeyframeEffect;
-  g.FontFace = win.FontFace ?? class {};
-  g.CSS = win.CSS;
+  const values = new Map<DOMHarnessGlobalName, unknown>([
+    ["window", win],
+    ["document", win.document],
+    ["HTMLElement", win.HTMLElement],
+    ["HTMLInputElement", win.HTMLInputElement],
+    ["HTMLSelectElement", win.HTMLSelectElement],
+    ["Element", win.Element],
+    ["Node", win.Node],
+    ["Animation", win.Animation],
+    ["KeyframeEffect", win.KeyframeEffect],
+    ["FontFace", win.FontFace ?? class {}],
+    ["CSS", win.CSS],
+  ]);
+  const restore = pushDOMGlobals(values);
+  try {
+    onTestFinished(() => {
+      restore();
+    });
+  } catch {
+  }
   const overlay = win.document.getElementById("overlay") as HTMLElement;
-  const restore = () => {
-    for (const [name, value] of previous) {
-      g[name] = value;
-    }
-  };
   return { win, overlay, restore };
 }
 
@@ -244,7 +238,7 @@ export function createDOMHarness(
 ): DOMHarness {
   const files = opts?.files;
   const program = compile(source, files);
-  const { overlay } = installJSDOM();
+  const { overlay, restore } = installJSDOM();
 
   const pendingTimers: Array<{ fn: Function; args: any[] }> = [];
 
@@ -367,6 +361,9 @@ export function createDOMHarness(
     },
     snapshotDOM() {
       return serializeDOM(overlay);
+    },
+    dispose() {
+      restore();
     },
   };
 }

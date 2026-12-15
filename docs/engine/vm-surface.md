@@ -15,7 +15,7 @@ The declarations are in `packages/sparkdown/src/vm`, one file per group of this 
 - Beginning: where a story stands when nothing has placed it, the top of the scene named `start`. A program with no such scene has no beginning. Neither has a program compiled from a Luau script, whatever scenes it holds, and none of that program's declarations run.
 - Line and beat: a line is what the story writes up to a line end. A beat is what one finished line shows: its text, styled text, tags and display tables.
 - Menu: the choices showing while the story waits for one to be taken.
-- Decision site: a conditional jump or a choice that the compiler marked as a decision. Its address names it.
+- Decision site: a conditional jump or a choice that the compiler marked as a decision. A Luau `if` expression's test or an `and` or `or` the compiler marked is a decision site only outside a function body. Its address names it.
 - Snapshot: a capture of the story, whole (a keyframe) or as what changed since the snapshot before it (a delta). A snapshot id names one.
 - Diagnostic: an error or a warning the story raised. Failure: the reason the VM declined an operation.
 - Host: the functions a VM is given for everything it asks of, or tells, its environment.
@@ -48,7 +48,7 @@ Every operation is synchronous, so outside a host function no run or call is eve
 
 `start`, `reset`, `restore`, `loadSnapshot`, `loadSave`, `loadSaveValues`, `setProgram` and `end` may be called in any status. They abandon a paused line and a showing menu.
 
-The script runs only inside `run`, `call` and `callTracked`; inside the operations that run the declarations, which are `createVm`, `sibling`, `reset`, `start` with a preset when it resets the story, and `setProgram` when the declarations do not carry; and inside `loadSave` when it takes a recorded choice again. The operations that read a program's save-value keys, which are `saveValues`, `applySaveValues`, `savedKey`, `placeSavedKey` and `start` with a preset, may also run the declarations on stories of the VM's own that no caller sees, the first time any of them reads that program's keys, to learn the declared stores and their fields; nothing they run reaches the caller's story. Every other operation reads and writes a table's own entries and runs no metamethod.
+The script runs only inside `run`, `call`, `callTracked` and `textTracked`, which runs a table's `__tostring` metamethod; inside the operations that run the declarations, which are `createVm`, `sibling`, `reset`, `start` with a preset when it resets the story, and `setProgram` when the declarations do not carry; and inside `loadSave` when it takes a recorded choice again. The operations that read a program's save-value keys, which are `saveValues`, `applySaveValues`, `savedKey`, `placeSavedKey` and `start` with a preset, may also run the declarations on stories of the VM's own that no caller sees, the first time any of them reads that program's keys, to learn the declared stores and their fields; nothing they run reaches the caller's story. Every other operation reads and writes a table's own entries and runs no metamethod.
 
 A VM holds more than its story. The table says what each operation that replaces the story does to the rest:
 
@@ -104,7 +104,7 @@ An `Argument` is a `ValueRef` whose `value` may be any `Value`: a list or map gi
 A table id or function id is good, which is to say it names its table or function, in each of three cases:
 
 - While the story reaches the table or function.
-- From the operation that returned it until the script next runs, which is when the next `run`, `call` or `callTracked` begins. It may be passed to that operation as an argument. So a list a binding built and returned can be read with `entries`, and handed to the next binding, though nothing in the story reaches it.
+- From the operation that returned it until the script next runs, which is when the next `run`, `call`, `callTracked` or `textTracked` begins. It may be passed to that operation as an argument. So a list a binding built and returned can be read with `entries`, and handed to the next binding, though nothing in the story reaches it.
 - While a caller holds it. `holdRef` keeps one across any number of runs and `releaseRef` ends one hold. A caller holds what it keeps, as a layout holds the items of a list it shows, and holds first what it passes to more than one call.
 
 Outside these cases an id may be stale. When a VM reclaims what nothing reaches is its own concern, so whether such an id still answers differs between VMs and nothing depends on it. Every id goes stale when the story's tables are replaced (the table of ids above), whoever holds it, and that ends its holds.
@@ -234,7 +234,7 @@ The result's `stop` is one of:
 | `stepLimit` | is `paused` | |
 | `depthLimit` | is `paused` | |
 | `breakpoint` | is `paused`, and `breaks` says what it hit | |
-| `decision` | is `paused` before a decision site | `site`; `on`, `"jump"` or `"choice"`; `value`, what the site's condition holds now, or `null` for a choice with no condition; `raised`, the addresses of the choices raised so far in this beat, in the order raised, hidden default choices included |
+| `decision` | is `paused` before a decision site | `site`; `on`, `"jump"` or `"choice"`; `value`, what the site's condition holds now, read by Luau truthiness at a Luau expression decision, or `null` for a choice with no condition; `raised`, the addresses of the choices raised so far in this beat, in the order raised, hidden default choices included |
 | `left` | is `paused` before an instruction outside `within` | `scene`, the scene it stands in |
 
 An `ended` stop carries `ending`: `"fin"` when the story reached an end statement, `"out"` when it ran out of story, `"error"` when it raised an error, and `null` when the story was `stopped` already when the run began, so that the run ended nothing. `last` is the beat written since the last line end, or `null`. `address` is the end statement for `"fin"`, the instruction executed last for `"out"`, and `null` otherwise. `tunnelReturn` is `true` when the story ended at a tunnel return under `tunnelAtBase: "end"`.
@@ -255,7 +255,7 @@ The rest of the result:
 | `executed` | every address the run executed, in order |
 | `beatAddresses` | the addresses the run executed, each listed once its line is settled. An instruction the story runs after a line end, while it finds out whether the next line joins it, is held back until that is known: when the next line joins, it is listed with the beat it joined, and when it does not, with the beat that follows, by the run that settles it. What is held back is part of the story, so a snapshot holds it |
 | `draws` | how many times the run drew from the story's random generator |
-| `ambientReads` | how many times the run read something the story does not hold, so that running the same story again could answer differently: the host's time, clock or local time zone, and the identity `tostring` prints for a table or a function |
+| `ambientReads` | how many times the run read something the story does not hold, so that running the same story again could answer differently: the host's time, clock or local time zone, and the identity `tostring` prints for a table or a function. The identity `textTracked` writes for a table is the one exception: it is not counted, as its section says. |
 
 A run on a `stopped` story returns `ended` and executes nothing. A run on a `choosing` story returns the menu again, or `chose` when a menu verdict is now waiting at its site. Both answer so whatever limits the run was given, since no instruction is executed.
 
@@ -636,6 +636,13 @@ Runs a function as `call` does, with two differences. Tables and functions cross
 
 A caller that evaluates several bindings for one element makes one tracked call for each and joins their reads.
 
+#### `textTracked(value)`
+
+Writes a value as text the way the story writes an interpolated `{value}`, which is the way Luau's `tostring` writes it: `nil`, `true` or `false`, a number in Luau's form, a string as itself, a function as `function: ` and its name, a table with a `__tostring` metamethod as the string or number the metamethod returns, and any other table as its identity, such as `table: 0x00000001`. `value` is an `Argument`, so a table or function a tracked call returned passes by id. A `__tostring` metamethod runs as script, inside the operation, and its reads are tracked as a tracked call's are, so a layout that shows a table writes it again when something its metamethod read changes. A scalar is written without running the script: it reads nothing and never fails.
+
+- **Returns:** `text`; `reads`, `diagnostics`, `conditions`, `draws` and `ambientReads`, as `callTracked`. The identity of a table is not counted as an ambient read, so a layout that shows a table keeps its beat-only display; a later display may keep an identity that a rebuilt story would number differently. Running `__tostring` counts no visit, as a tracked call's function counts none.
+- **Fails:** `paused`, as `call` fails with it, for a table or a function; `staleArgument`, with `index` 0, when the value's id is stale, and nothing has run then; and `raised`, with `reads`, when the metamethod raises or returns neither a string nor a number, which raises `'__tostring' must return a string`.
+
 #### `takeChanges()`
 
 Returns the changed set, the names of the globals assigned and the ids of the tables written since it was last taken, and empties it.
@@ -868,11 +875,19 @@ A snapshot captured while the story is `paused` restores into the same line, so 
 
 ### A search departs only conditions outside functions
 
-**Decision:** functions are monolithic and deterministic to the route search. Both planners take a condition's own value when it stands inside a function body (`followsNaturally` in `planRoute.ts`), with no fork, no snapshot and no deferred alternative, and depart only conditions in scene, branch and choice-option code (`if`, `elseif` and loop tests). A function body is a function flow or a block the program flags `BLOCK_FUNCTION`, which covers a local function, an anonymous function and a function literal stored at the top level (`ProgramRoot.functionAt`). A condition with no value of its own, or one at a site a pinned option gates, still forks both ways. Each search run passes the game's call-depth limit (`callDepthLimit`, by default `CALL_DEPTH_LIMIT`, the limit the game's playback stops at), and a `depthLimit` stop ends that lineage as a dead end. A line that only forcing a condition inside a function would reach has no route, and the preview reports it unroutable.
+**Decision:** functions are monolithic and deterministic to the route search. Both planners take a condition's own value when it stands inside a function body (`followsNaturally` in `planRoute.ts`), with no fork, no snapshot and no deferred alternative, and depart only conditions in scene, branch and choice-option code (`if`, `elseif` and loop tests, and the Luau expression decisions the next decision names). A function body is a function flow or a block the program flags `BLOCK_FUNCTION`, which covers a local function, an anonymous function and a function literal stored at the top level (`ProgramRoot.functionAt`). A condition with no value of its own, or one at a site a pinned option gates, still forks both ways. Each search run passes the game's call-depth limit (`callDepthLimit`, by default `CALL_DEPTH_LIMIT`, the limit the game's playback stops at), and a `depthLimit` stop ends that lineage as a dead end. A line that only forcing a condition inside a function would reach has no route, and the preview reports it unroutable.
 
 **Reason:** no line a route can target lies inside a function, and a function reaches the scene only through values that scene conditions read, which the search can still depart. Departing a recursive function's base-case guard sent the function into recursion without end, and every level then forked a snapshot whose capture and digest grow with the call stack, so one click spent the whole search budget, about 25 to 29 s. `recursiveRouteSearch.test.ts` checks that such a line fails at once as exhausted, that a route through an 800-deep natural call chain is still found with no departure, and that a line needing a forced condition inside a function is unroutable. Across every addressable line of Raffles & Bunny no route was lost and no departure count changed.
 
 **Alternative:** charging each fork its call depth against the step budget, which bounds the time but cuts a deep natural chain short, so its route came back with two departures in place of none. Making snapshot capture and digest share unchanged stack frames, which needs the runtime to track writes into frames below the top, reference parameters and upvalues included.
+
+### A Luau expression in story scope is a decision
+
+**Decision:** the test of each arm of a Luau `if ... then ... else` expression, and each `and` and `or`, is a decision site when it stands in scene, branch or choice-option code and is not part of an `if`, `elseif`, loop or choice condition. The compiler marks such a site (`JUMP_LUAU | JUMP_DECISION` on the arm's `JumpIfFalse`, `KEEP_DECISION` on the `JumpIfKeep`), leaving a site inside a condition to that condition's own decision. The VM treats a marked site as a decision only outside a function body (`ProgramRoot.inFunction`), so inside a function it pauses for nothing, records nothing and takes no verdict, and the expression runs as Luau runs it. At a decision the condition's value is its Luau truthiness, and a verdict replaces it: a forced `if` arm takes or skips its value, and a forced `and` or `or` evaluates its right operand or keeps its left one. When a verdict keeps a left operand whose truthiness disagrees, the kept value is `false` for an `and` and `true` for an `or`.
+
+**Reason:** a line gated only by the value such an expression picks, as a branch jumped to through a variable it chose, could not be routed, since the search took only the value the story computed and then retried from the top of the line's branch, losing what the scene did before the jump. Forcing an `if` statement was already allowed in story scope, and the expression is the same choice written as a value, so both are decisions. A site inside a condition adds no route the condition's own decision does not already give, and forking it as well would multiply the forks of every compound condition, including the `and`/`or` the compiler writes for each numeric `for` loop's test. `routeForcesStoryTernaries.test.ts` checks that both planners route such a line from the scene's top with one departure, and that the same expression inside a function is not forced.
+
+**Alternative:** marking every `and`, `or` and `if` expression, which made each pass of a story-scope numeric `for` loop stop at three decisions in place of one and cut the passes a search's budget runs. Deciding the function rule in the compiler, which would need the emitter to know every form a function body takes, where the program root already answers it for each sequence, as the planners' `followsNaturally` reads it.
 
 ### Open points other slices settle
 

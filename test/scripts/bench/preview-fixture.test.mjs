@@ -507,16 +507,17 @@ if (!esbuildInstalled) {
     }
   });
 
-  await check("the benchmark's edit mode accepts each replacement over its speculative preview, as the editor's highlight and accept do, and the switch from the suggestion's program to the real one refuses nothing on its own (#3451, #3453)", () => {
+  await check("the benchmark's edit mode accepts each replacement over its speculative preview, as the editor's highlight and accept do, and the worker no longer refuses the committed display for following a speculative one (#3451, #3443)", () => {
     const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "impower-preview-accept-"));
     try {
       const json = path.join(scratch, "report");
       const run = spawnSync(process.execPath, [path.join(HERE, "preview-bench.mjs"), "--fixture", "--mode", "edit", "--options", "hero_angry", "--samples", "3", "--warmup", "1", "--json", json], { encoding: "utf8", timeout: 600_000, windowsHide: true });
       assert.equal(run.status, 0, run.stdout + run.stderr);
       const report = JSON.parse(fs.readFileSync(`${json}.edit.json`, "utf8"));
-      assert.match(run.stdout, /each replacement displayed as a speculative preview first, untimed, and then accepted/);
-      assert.equal(Object.values(report.paths).reduce((a, b) => a + b, 0), 3);
+      assert.equal(report.acceptsPreview, true);
+      assert.equal(Object.values(report.paths).reduce((sum, count) => sum + count, 0), 3);
       assert.equal(report.paths["full: swap"], undefined);
+      assert.doesNotMatch(run.stdout, /full: swap/);
     } finally {
       fs.rmSync(scratch, { recursive: true, force: true });
     }

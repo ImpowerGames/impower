@@ -33,6 +33,7 @@ jobs:
         .github/scripts/changed-paths.mjs
         .github/scripts/vitest-packages.sh
         scripts/vitest-duration-shards.mjs
+        scripts/vitest-rpc-safe-runner.mjs
         scripts/test-durations.json
 
   vitest:

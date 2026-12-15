@@ -488,3 +488,312 @@ test("interpreter files enforce max-lines, max-lines-per-function, complexity an
   assert.ok(results.length >= 20, `only ${results.length} interpreter files linted`);
   assert.deepEqual(violations, []);
 });
+
+const ASSET_COLLABORATOR_PROBES = [
+  "packages/spark-engine/src/game/modules/assets/resolve/probe.ts",
+  "packages/spark-engine/src/game/modules/assets/predict/probe.ts",
+  "packages/spark-engine/src/game/modules/assets/pins/probe.ts",
+];
+
+const ASSET_PURE_PROBES = [
+  "packages/spark-engine/src/game/modules/assets/resolve/probe.ts",
+  "packages/spark-engine/src/game/modules/assets/predict/probe.ts",
+];
+
+const ASSET_MODULE_FILE = "packages/spark-engine/src/game/modules/assets/classes/AssetModule.ts";
+
+test("asset collaborators cannot import AssetModule, Game, UIModule, AudioModule or WorldModule", async () => {
+  for (const file of ASSET_COLLABORATOR_PROBES) {
+    for (const spec of [
+      "../classes/AssetModule",
+      "../../../core/classes/Game",
+      "../../ui/classes/UIModule",
+      "../../audio/classes/AudioModule",
+      "../../world/classes/WorldModule",
+      "../classes/AssetModule.ts",
+    ]) {
+      for (const code of IMPORT_FORMS(spec)) {
+        const messages = await lint(file, code);
+        assert.equal(messages.length, 1, `${file} ${code}: ${messages.join("; ")}`);
+        assert.ok(messages[0].startsWith("no-restricted-syntax: "), messages[0]);
+      }
+    }
+    const disabled = await lint(
+      file,
+      '// eslint-disable-next-line no-restricted-syntax\nimport type { Game } from "../../../core/classes/Game";\nexport type G = Game;\n',
+    );
+    assert.equal(disabled.length, 1, `${file}: ${disabled.join("; ")}`);
+  }
+});
+
+test("pure asset collaborators cannot import Connection, Module or runtime message classes except type-only DrawAheadPicture", async () => {
+  for (const file of ASSET_PURE_PROBES) {
+    for (const spec of [
+      "../../../core/classes/Connection",
+      "../../../core/classes/Module",
+      "@impower/jsonrpc/src/common/types/NotificationMessage",
+      "../classes/messages/LoadAssetsMessage",
+      "../classes/messages/PrefetchAssetsMessage",
+      "../classes/messages/ReleaseAssetsMessage",
+      "../classes/messages/ConfigureAssetsMessage",
+      "../classes/messages/AssetsProgressMessage",
+      "../../ui/classes/messages/WriteImageMessage",
+    ]) {
+      for (const code of IMPORT_FORMS(spec)) {
+        const messages = await lint(file, code);
+        assert.equal(messages.length, 1, `${file} ${code}: ${messages.join("; ")}`);
+        assert.ok(messages[0].startsWith("no-restricted-syntax: "), messages[0]);
+      }
+    }
+    for (const badDrawAhead of [
+      'import { DrawAheadMessage } from "../classes/messages/DrawAheadMessage";\nexport const m = DrawAheadMessage;\n',
+      'import type { DrawAheadMessage } from "../classes/messages/DrawAheadMessage";\nexport type M = DrawAheadMessage;\n',
+      'import { DrawAheadPicture } from "../classes/messages/DrawAheadMessage";\nexport const p = DrawAheadPicture;\n',
+      'import type { DrawAheadPicture, DrawAheadParams } from "../classes/messages/DrawAheadMessage";\nexport type P = [DrawAheadPicture, DrawAheadParams];\n',
+      'import "../classes/messages/DrawAheadMessage";\n',
+      'export type { DrawAheadPicture } from "../classes/messages/DrawAheadMessage";\n',
+      'export * from "../classes/messages/DrawAheadMessage";\n',
+      'export const load = () => import("../classes/messages/DrawAheadMessage");\n',
+      'export type T = typeof import("../classes/messages/DrawAheadMessage");\n',
+      '// eslint-disable-next-line no-restricted-syntax\nimport { DrawAheadMessage } from "../classes/messages/DrawAheadMessage";\nexport const m = DrawAheadMessage;\n',
+    ]) {
+      const messages = await lint(file, badDrawAhead);
+      assert.ok(messages.length >= 1, `${file} should refuse: ${badDrawAhead}`);
+      assert.ok(messages.every((m) => m.startsWith("no-restricted-syntax: ")), messages.join("; "));
+    }
+    for (const allowedDrawAhead of [
+      'import type { DrawAheadPicture } from "../classes/messages/DrawAheadMessage";\nexport type P = DrawAheadPicture;\n',
+      'import { type DrawAheadPicture } from "../classes/messages/DrawAheadMessage";\nexport type P = DrawAheadPicture;\n',
+      'export type P = import("../classes/messages/DrawAheadMessage").DrawAheadPicture;\n',
+    ]) {
+      assert.deepEqual(await lint(file, allowedDrawAhead), [], `${file}: ${allowedDrawAhead}`);
+    }
+  }
+  assert.deepEqual(
+    await lint(
+      "packages/spark-engine/src/game/modules/assets/pins/probe.ts",
+      'import { LoadAssetsMessage } from "../classes/messages/LoadAssetsMessage";\nexport const m = LoadAssetsMessage;\n',
+    ),
+    [],
+  );
+});
+
+test("AssetModule.ts reverse boundary forbids direct loadingBeats, pictureRuns and previewWindow imports", async () => {
+  for (const spec of [
+    "../utils/loadingBeats",
+    "../utils/pictureRuns",
+    "../utils/previewWindow",
+    "../utils/loadingBeats.ts",
+  ]) {
+    for (const code of IMPORT_FORMS(spec)) {
+      const messages = await lint(ASSET_MODULE_FILE, code);
+      assert.equal(messages.length, 1, `${code}: ${messages.join("; ")}`);
+      assert.ok(messages[0].startsWith("no-restricted-syntax: "), messages[0]);
+    }
+  }
+  const disabled = await lint(
+    ASSET_MODULE_FILE,
+    '// eslint-disable-next-line no-restricted-syntax\nimport { loadingBeats } from "../utils/loadingBeats";\nexport const b = loadingBeats;\n',
+  );
+  assert.equal(disabled.length, 1, disabled.join("; "));
+  assert.deepEqual(
+    await lint(
+      ASSET_MODULE_FILE,
+      'import { AssetItemResolver } from "../resolve/AssetItemResolver";\nimport { SceneAssetPredictor } from "../predict/SceneAssetPredictor";\nimport { AssetPinCoordinator } from "../pins/AssetPinCoordinator";\nexport const c = [AssetItemResolver, SceneAssetPredictor, AssetPinCoordinator];\n',
+    ),
+    [],
+  );
+});
+
+test("modules/assets enforces max-lines 900, max-lines-per-function 100, complexity 25 and max-params 7 across all files", async () => {
+  const probe = "packages/spark-engine/src/game/modules/assets/resolve/probe.ts";
+  const tooLongFile = Array.from({ length: 905 }, (_, i) => `export const v${i} = ${i};`).join("\n") + "\n";
+  assert.ok((await lint(probe, tooLongFile)).some((m) => m.startsWith("max-lines: ")));
+
+  const tooLongFn = ["export function big() {", ...Array.from({ length: 102 }, (_, i) => `  const x${i} = ${i};`), "  return x0;", "}"].join("\n") + "\n";
+  assert.ok((await lint(probe, tooLongFn)).some((m) => m.startsWith("max-lines-per-function: ")));
+
+  const tooComplex = [
+    "export function branchy(n: number) {",
+    ...Array.from({ length: 26 }, (_, i) => `  if (n === ${i}) return ${i};`),
+    "  return -1;",
+    "}",
+  ].join("\n") + "\n";
+  assert.ok((await lint(probe, tooComplex)).some((m) => m.startsWith("complexity: ")));
+
+  const tooManyParams = "export const many = (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => a + b + c + d + e + f + g + h;\n";
+  assert.ok((await lint(probe, `// eslint-disable-next-line max-params\n${tooManyParams}`)).some((m) => m.startsWith("max-params: ")));
+
+  const results = await eslint().lintFiles(["packages/spark-engine/src/game/modules/assets/**/*.ts"]);
+  const violations = results.flatMap((result) =>
+    result.messages.map((m) => `${path.relative(ROOT, result.filePath)}:${m.line}: ${m.ruleId}: ${m.message}`),
+  );
+  assert.ok(results.length >= 16, `only ${results.length} assets TypeScript files linted`);
+  assert.deepEqual(violations, []);
+});
+
+const AUDIO_COLLABORATOR_PROBES = [
+  "packages/spark-engine/src/game/modules/audio/catalog/probe.ts",
+  "packages/spark-engine/src/game/modules/audio/plan/probe.ts",
+  "packages/spark-engine/src/game/modules/audio/transport/probe.ts",
+];
+
+const AUDIO_PURE_PROBES = [
+  "packages/spark-engine/src/game/modules/audio/catalog/probe.ts",
+  "packages/spark-engine/src/game/modules/audio/plan/probe.ts",
+];
+
+const AUDIO_MODULE_FILE = "packages/spark-engine/src/game/modules/audio/classes/AudioModule.ts";
+
+test("audio collaborators cannot import AudioModule, sibling Modules or Game in any import form", async () => {
+  for (const file of AUDIO_COLLABORATOR_PROBES) {
+    for (const spec of [
+      "../classes/AudioModule",
+      "../classes/AudioModule.ts",
+      "../../../../core/classes/Game",
+      "@impower/spark-engine/src/game/modules/audio/classes/AudioModule",
+      "@impower/spark-engine/src/game/core/classes/Game",
+      "../../ui/classes/UIModule",
+      "../../interpreter/classes/InterpreterModule",
+      "../../assets/classes/AssetModule",
+    ]) {
+      for (const code of IMPORT_FORMS(spec)) {
+        const messages = await lint(file, code);
+        assert.equal(messages.length, 1, `${file} (${spec}): ${messages.join("; ")}`);
+        assert.ok(messages[0].startsWith("no-restricted-syntax: "), messages[0]);
+      }
+    }
+    const disabled = '// eslint-disable-next-line no-restricted-syntax\nimport type { AudioModule } from "../classes/AudioModule";\nexport type A = AudioModule;\n';
+    const disabledMessages = await lint(file, disabled);
+    assert.equal(disabledMessages.length, 1, `${file}: ${disabledMessages.join("; ")}`);
+    await assertRefused(file, PROBE, "no-restricted-syntax");
+  }
+});
+
+test("pure audio catalog and planner collaborators cannot import transport, Connection, Module, SynthBuffer or message classes, and catalog cannot import plan", async () => {
+  for (const file of AUDIO_PURE_PROBES) {
+    for (const spec of [
+      "../transport/AudioPlaybackTransport",
+      "../transport/AudioPlaybackTransport.ts",
+      "@impower/spark-engine/src/game/modules/audio/transport/AudioPlaybackTransport",
+      "../../../../core/classes/Connection",
+      "../../../../core/classes/Module",
+      "../../../../core/classes/Clock",
+      "node:timers",
+      "timers",
+      "timers/promises",
+      "../classes/helpers/SynthBuffer",
+      "../classes/messages/LoadAudioPlayerMessage",
+      "../classes/messages/UpdateAudioPlayersMessage",
+      "../classes/messages/AudioClockMessage",
+      "@impower/jsonrpc/src/common/types/RequestMessage",
+      "@impower/jsonrpc/src/common/types/NotificationMessage",
+    ]) {
+      for (const code of IMPORT_FORMS(spec)) {
+        const messages = await lint(file, code);
+        assert.equal(messages.length, 1, `${file} (${spec}): ${messages.join("; ")}`);
+        assert.ok(messages[0].startsWith("no-restricted-syntax: "), messages[0]);
+      }
+    }
+  }
+  for (const spec of [
+    "../plan/AudioChannelPlanner",
+    "../plan/AudioChannelPlanner.ts",
+    "@impower/spark-engine/src/game/modules/audio/plan/AudioChannelPlanner",
+  ]) {
+    for (const code of IMPORT_FORMS(spec)) {
+      const messages = await lint("packages/spark-engine/src/game/modules/audio/catalog/probe.ts", code);
+      assert.equal(messages.length, 1, `catalog (${spec}): ${messages.join("; ")}`);
+      assert.ok(messages[0].startsWith("no-restricted-syntax: "), messages[0]);
+    }
+  }
+  assert.deepEqual(
+    await lint(
+      "packages/spark-engine/src/game/modules/audio/plan/probe.ts",
+      'import type { AudioCatalogPort } from "../catalog/AudioAssetCatalog";\nexport type P = AudioCatalogPort;\n',
+    ),
+    [],
+  );
+  assert.deepEqual(
+    await lint(
+      "packages/spark-engine/src/game/modules/audio/transport/probe.ts",
+      'import { SynthBuffer } from "../classes/helpers/SynthBuffer";\nimport { LoadAudioPlayerMessage } from "../classes/messages/LoadAudioPlayerMessage";\nimport type { AudioChannelPlanner } from "../plan/AudioChannelPlanner";\nexport const probe = [SynthBuffer, LoadAudioPlayerMessage];\nexport type P = AudioChannelPlanner;\n',
+    ),
+    [],
+  );
+  assert.deepEqual(
+    await lint(
+      "packages/spark-engine/src/game/modules/audio/catalog/probe.ts",
+      'import type { GameContext } from "../../../../core/types/GameContext";\nimport { parseTones } from "../utils/parseTones";\nexport const probe = parseTones;\nexport type C = GameContext;\n',
+    ),
+    [],
+  );
+});
+
+test("AudioModule.ts reverse boundary refuses direct SynthBuffer or parseTones imports", async () => {
+  for (const spec of [
+    "./helpers/SynthBuffer",
+    "./helpers/SynthBuffer.ts",
+    "../utils/parseTones",
+    "../utils/parseTones.ts",
+    "../utils/synthesizeSound",
+    "@impower/spark-engine/src/game/modules/audio/classes/helpers/SynthBuffer",
+    "@impower/spark-engine/src/game/modules/audio/utils/parseTones",
+  ]) {
+    for (const code of IMPORT_FORMS(spec)) {
+      const messages = await lint(AUDIO_MODULE_FILE, code);
+      assert.equal(messages.length, 1, `${spec}: ${messages.join("; ")}`);
+      assert.ok(messages[0].startsWith("no-restricted-syntax: "), messages[0]);
+    }
+  }
+  const disabled = '// eslint-disable-next-line no-restricted-syntax\nimport { SynthBuffer } from "./helpers/SynthBuffer";\nexport const probe = SynthBuffer;\n';
+  const disabledMessages = await lint(AUDIO_MODULE_FILE, disabled);
+  assert.equal(disabledMessages.length, 1, disabledMessages.join("; "));
+  await assertRefused(AUDIO_MODULE_FILE, PROBE, "no-restricted-syntax");
+});
+
+test("audio classes, catalog, plan and transport enforce max-lines, max-lines-per-function, complexity and max-params", async () => {
+  const probeFile = "packages/spark-engine/src/game/modules/audio/plan/probe.ts";
+  const tooManyLines = Array.from({ length: 905 }, (_, i) => `export const v${i} = ${i};`).join("\n") + "\n";
+  const lineMessages = await lint(probeFile, tooManyLines);
+  assert.ok(lineMessages.some((m) => m.startsWith("max-lines:")), lineMessages.join("; "));
+
+  const tooLongFn =
+    "export function big() {\n" +
+    Array.from({ length: 102 }, (_, i) => `  const s${i} = ${i};`).join("\n") +
+    "\n  return s0;\n}\n";
+  const fnMessages = await lint(probeFile, tooLongFn);
+  assert.ok(fnMessages.some((m) => m.startsWith("max-lines-per-function:")), fnMessages.join("; "));
+
+  const tooComplex =
+    "export function branchy(x: number) {\n" +
+    Array.from({ length: 26 }, (_, i) => `  if (x === ${i}) return ${i};`).join("\n") +
+    "\n  return -1;\n}\n";
+  const complexMessages = await lint(probeFile, tooComplex);
+  assert.ok(complexMessages.some((m) => m.startsWith("complexity:")), complexMessages.join("; "));
+
+  const tooManyParams = "export function wide(a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) {\n  return a + b + c + d + e + f + g + h;\n}\n";
+  const paramMessages = await lint(probeFile, tooManyParams);
+  assert.ok(paramMessages.some((m) => m.startsWith("max-params:")), paramMessages.join("; "));
+
+  const disableAttempt = `// eslint-disable max-params\n${tooManyParams}`;
+  const disabledParamMessages = await lint(probeFile, disableAttempt);
+  assert.ok(disabledParamMessages.some((m) => m.startsWith("max-params:")), disabledParamMessages.join("; "));
+
+  const untouchedResults = await eslint().lintFiles([
+    "packages/spark-engine/src/game/modules/audio/utils/synthesizeSound.ts",
+    "packages/spark-engine/src/game/modules/audio/constants/MIDI_POLYPHONIC_OSCILLATORS.ts",
+  ]);
+  assert.deepEqual(
+    untouchedResults.flatMap((r) => r.messages.map((m) => `${path.relative(ROOT, r.filePath)}:${m.line}: ${m.ruleId}`)),
+    [],
+  );
+
+  const audioResults = await eslint().lintFiles([
+    "packages/spark-engine/src/game/modules/audio/{classes,catalog,plan,transport}/**/*.ts",
+  ]);
+  assert.deepEqual(
+    audioResults.flatMap((r) => r.messages.map((m) => `${path.relative(ROOT, r.filePath)}:${m.line}: ${m.ruleId}: ${m.message}`)),
+    [],
+  );
+});

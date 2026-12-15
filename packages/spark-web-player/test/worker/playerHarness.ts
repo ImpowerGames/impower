@@ -568,15 +568,32 @@ export async function createPlayerHarness(options: PlayerHarnessOptions) {
       });
       await settle(40);
     },
-    async closeSuggestions(accepted?: any[]) {
-      const version = versions.get(MAIN_URI)!;
+    async closeSuggestions() {
       await controller.handlePreviewCompletion({
         params: {
-          textDocument: { uri: MAIN_URI, version: accepted ? version + 1 : version },
+          textDocument: { uri: MAIN_URI, version: versions.get(MAIN_URI)! },
           session: 1,
           request: ++completionRequest,
           state: "close",
-          ...(accepted ? { accepted: { version, contentChanges: accepted } } : {}),
+        },
+      });
+      await settle(40);
+    },
+    async acceptSuggestion(contentChanges: any[]) {
+      const shownVersion = versions.get(MAIN_URI)!;
+      const version = shownVersion + 1;
+      versions.set(MAIN_URI, version);
+      await page.sendRequest(UpdateCompilerDocumentMessage.type, {
+        textDocument: { uri: MAIN_URI, version },
+        contentChanges,
+      } as any);
+      await controller.handlePreviewCompletion({
+        params: {
+          textDocument: { uri: MAIN_URI, version },
+          session: 1,
+          request: ++completionRequest,
+          state: "close",
+          accepted: { version: shownVersion, contentChanges },
         },
       });
       await settle(40);

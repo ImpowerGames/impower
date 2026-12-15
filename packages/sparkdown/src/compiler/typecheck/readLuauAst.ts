@@ -2,6 +2,7 @@ import { isExplicitRuleName } from "../utils/explicitRuleNames";
 import { continuesPastLine, isStoryHeaderOnlyLoop, isStoryStatementIsland, enclosingUnclosedIslandEnd, lastLineEnd, unclosedIslandEnd } from "../utils/storyIslands";
 
 import type { SyntaxNode, Tree } from "@lezer/common";
+import { topLevelNodes } from "../utils/topLevelNodes";
 import {
   AstAttr,
   AstAttrType,
@@ -4061,7 +4062,7 @@ export function readLuauUnits(tree: Tree, documentText: string, options: ReadOpt
         const parameters = readParameters(node);
         const own = scene.variadic ? scene.varargs[0] : undefined;
         const branchVararg = parameters?.vararg;
-        roots ??= new RootLocals(tree.topNode, (from, to) => documentText.slice(from, to));
+        roots ??= new RootLocals(topLevelNodes(tree), (from, to) => documentText.slice(from, to));
         const sceneLocals = scene.sceneHeader ? [] : roots.flowLocals(scene.header.from);
         const flow: Flow = {
           header: node,

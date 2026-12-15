@@ -777,18 +777,15 @@ async function player(text: string, line: number, refuse = false) {
       const { range } = rangeOf(find, after);
       await h.suggest([{ range, text: replace }], line);
     },
-    async accept(find: string, replace: string, also?: { find: string; replace: string }) {
+    async accept(find: string, replace: string, then?: { find: string; replace: string }) {
       const { offset, range } = rangeOf(find);
-      const suggestion = [{ range, text: replace }];
-      await h.closeSuggestions(suggestion);
+      await h.acceptSuggestion([{ range, text: replace }]);
       current = current.slice(0, offset) + replace + current.slice(offset + find.length);
-      const changes: any[] = [...suggestion];
-      if (also) {
-        const more = rangeOf(also.find);
-        changes.push({ range: more.range, text: also.replace });
-        current = current.slice(0, more.offset) + also.replace + current.slice(more.offset + also.find.length);
+      if (then) {
+        const more = rangeOf(then.find);
+        await h.edit([{ range: more.range, text: then.replace }]);
+        current = current.slice(0, more.offset) + then.replace + current.slice(more.offset + then.find.length);
       }
-      await h.edit(changes);
       await h.compile();
       await settle(40);
     },
@@ -961,7 +958,7 @@ describe("a beat-only display", () => {
       expectBeatOnly(a.first);
       expectBeatOnly(a.next);
       expect(shows(a.next.frame, showing)).toBe(true);
-      expect(a.closed.path).not.toEqual({ beatOnly: false, refused: "swap" });
+      expectFull(a.closed, "declarations");
       for (const step of ["first", "next", "closed"] as const) {
         expect(a[step].frame).toEqual(full[step].frame);
       }
@@ -971,20 +968,22 @@ describe("a beat-only display", () => {
 
   it.each([
     { change: "a portrait", line: PORTRAIT, find: "HAPPY]]", replace: "SAD]]", showing: "sad.png" },
-    { change: "a line of dialogue", line: SECOND, find: "The second line.", replace: "The proposed line.", showing: "The proposed line." },
+    { change: "a line of dialogue", line: SECOND, find: "The second line.", replace: "The accepted line.", showing: "The accepted line." },
   ])(
-    "shows $change changed by an accepted suggestion, as a full display shows it, without connecting",
+    "shows $change from an accepted suggestion's program over its suggestion, as a full display shows it",
     async ({ line, find, replace, showing }) => {
       const { a, full } = await twins(SOURCE, line, async (p) => {
         await p.suggest(find, replace);
-        const highlighted = after(p);
+        const suggested = after(p);
         await p.accept(find, replace);
-        return { highlighted, accepted: after(p) };
+        return { suggested, accepted: after(p) };
       });
-      expectBeatOnly(a.highlighted);
+      expectBeatOnly(a.suggested);
       expectBeatOnly(a.accepted);
+      expectFull(full.accepted, "refused");
       expect(shows(a.accepted.frame, showing)).toBe(true);
-      for (const step of ["highlighted", "accepted"] as const) {
+      expect(a.accepted.answers).toEqual([expect.objectContaining({ displayed: true, path: "beat" })]);
+      for (const step of ["suggested", "accepted"] as const) {
         expect(a[step].frame).toEqual(full[step].frame);
       }
     },

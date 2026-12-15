@@ -22,6 +22,7 @@ import {
   KEYFRAMES_KEY,
   keyframesAsList,
   parseStructBodyTyped,
+  type SourceSpan,
   type StructSource,
 } from "./lowerStructBodyTyped";
 import { validateBlockStructure } from "../utils/validateBlockStructure";
@@ -39,7 +40,7 @@ const CONTENT_NODE = {
 export function lowerLuauStructDefine(
   nodeRef: SparkdownSyntaxNodeRef,
   ctx: LowerContext,
-  type: "animation" | "theme" | "framing" | "morph" | "stream",
+  type: StructKind,
 ): CompiledBlock {
   ctx.diagnostics?.push(...validateBlockStructure(nodeRef.node, ctx, type));
   const nameNode = getDescendent("LuauDefineName", nodeRef.node);
@@ -59,6 +60,21 @@ export function lowerLuauStructDefine(
     type === "morph"
       ? readMorphBody(contentNode, ctx, diagnostics).struct
       : parseStructBodyTyped(contentNode, ctx, diagnostics, type === "framing" || type === "stream" ? { sources } : {});
+  return lowerStructDeclaration(type, name, parent, body, sources, nameNode, ctx, diagnostics);
+}
+
+export type StructKind = "animation" | "theme" | "framing" | "morph" | "stream";
+
+export function lowerStructDeclaration(
+  type: StructKind,
+  name: string,
+  parent: string,
+  body: Record<string, unknown>,
+  sources: WeakMap<object, StructSource>,
+  nameNode: SourceSpan,
+  ctx: LowerContext,
+  diagnostics: InkDiagnostic[],
+): CompiledBlock {
   if (type === "framing") {
     diagnostics.push(...validateFramingBody(body, sources.get(body), nameNode, ctx));
   }

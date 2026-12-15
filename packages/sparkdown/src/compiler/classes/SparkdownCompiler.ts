@@ -2,7 +2,7 @@
 import type { TextDocumentContentChangeEvent } from "vscode-languageserver-textdocument";
 import type { SyntaxNode, Tree } from "@lezer/common";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
-import { defineKindNode, defineParentNode, headerTypeNode, OWN_KEYWORD_KINDS } from "../utils/defineParts";
+import { configDefineKind, defineKindNode, defineParentNode, headerTypeNode, isConfigDefineKind, OWN_KEYWORD_KINDS } from "../utils/defineParts";
 import { ASSET_TYPES } from "../constants/assetTypes";
 import { resolveImageAttributes } from "../utils/filterImage";
 import { fingerprintSource } from "../utils/fingerprintSource";
@@ -315,6 +315,7 @@ import {
 } from "../utils/clauseWordKind";
 import { closeMatch } from "../utils/closeMatch";
 import { evaluatedIn, PassWorkCounter, topLevelNodeCount, type PassWorkReading } from "../utils/passWork";
+import { topLevelNodes } from "../utils/topLevelNodes";
 import {
   imageHolders,
   layoutElementNames,
@@ -324,9 +325,9 @@ import {
   type ImageHolderEntry,
 } from "../utils/layoutElementNames";
 import { collectInlineImages, collectStyleImages } from "../utils/styleImageConditions";
-import { readStylePictureProp, stylePictureTargets } from "../utils/stylePictureProp";
+import { readStylePictureProps, stylePictureTargets } from "../utils/stylePictureProp";
 import { GAME_WIDE_STATES, isAtRuleState, SHOWING_STATE } from "../constants/selectorStates";
-import { selectorRefusalAt } from "../utils/selectorRefusal";
+import { inPlainDefineKey, selectorRefusalAt } from "../utils/selectorRefusal";
 import { cueVariant } from "../utils/readCue";
 import { layoutElementName, PICTURE_ELEMENT_NAME, sameTargetElement } from "../utils/elementMatch";
 import { getContextEntry } from "../utils/getContextEntry";
@@ -402,6 +403,7 @@ import { H_CODE_WORDS, HEADER_WORDS } from "../../program/ProgramChunk";
 import { NUMBERED_SYNTHETIC_NAME } from "../../program/ProgramSymbols";
 import { rootChanges } from "../../program/rootChanges";
 import { captureProgramAssets } from "../../program/programSceneAssets";
+import type { ScannedTexts } from "../utils/scanAssetDirectives";
 import {
   noteResolved,
   watchStatements,
@@ -2139,11 +2141,16 @@ export class SparkdownCompiler {
         uri,
         fileResolutionState.runFiles,
       );
+      const assetTexts = this._passWork.pass("sceneAssetTexts", "keys");
       if (chunked) {
         state.produced = true;
         state.structDefinitions =
           program.chunks!.tables?.structDefinitions ?? {};
-        this._flowAssetAccum = captureProgramAssets(program.chunks!);
+        this._flowAssetAccum = captureProgramAssets(
+          program.chunks!,
+          assetTexts,
+          this._scannedTexts,
+        );
       }
       this._prevCompilationIds = this._compilationIds;
       this._prevFlowRuns = this._nextFlowRuns;
@@ -2819,7 +2826,7 @@ export class SparkdownCompiler {
     this._passWork.walked("topLevelStatements", uri, tree && document ? tree : undefined);
     const topLevel =
       tree && document
-        ? topLevelStatements(tree.topNode, (from, to) =>
+        ? topLevelStatements(topLevelNodes(tree), (from, to) =>
             document.read(from, to),
           )
         : undefined;
@@ -2833,7 +2840,7 @@ export class SparkdownCompiler {
     const flowTree = hasLuauExtension(uri) ? undefined : this.documents.tree(uri);
     this._passWork.walked("sceneStatementsAfterBranches", uri, flowTree);
     const sceneResumes = new Set(
-      flowTree ? sceneStatementsAfterBranches(flowTree.topNode) : [],
+      flowTree ? sceneStatementsAfterBranches(topLevelNodes(flowTree)) : [],
     );
     const resumesScene = (from: number): boolean => sceneResumes.has(from);
     const misplacedLocals = new Set<number>();
@@ -2844,7 +2851,7 @@ export class SparkdownCompiler {
     this._passWork.walked("misplacedDeclarations", uri, placementTree && document ? placementTree : undefined);
     if (placementTree && document) {
       for (const misplaced of misplacedDeclarations(
-        placementTree.topNode,
+        topLevelNodes(placementTree),
         (from, to) => document.read(from, to),
       )) {
         if (misplaced.statement !== undefined) {
@@ -3148,7 +3155,12 @@ export class SparkdownCompiler {
           }
           this._chunkStampOffset.set(compiledBlock, lineNumberOffset);
         } else {
-          remapContent(content, lineNumberOffset);
+          if (
+            content !== rec.block.content ||
+            this._chunkStampOffset.get(compiledBlock) !== lineNumberOffset
+          ) {
+            remapContent(content, lineNumberOffset);
+          }
           this._chunkStampOffset.set(compiledBlock, lineNumberOffset);
           const flow = content[0];
           if (flow) {
@@ -4439,13 +4451,24 @@ export class SparkdownCompiler {
     });
   }
 
-  uiSpansOf(uri: string): [firstLine: number, lastLine: number][] {
+  protected _scannedTexts: ScannedTexts = new Map();
+
+  protected _uiSpans = new WeakMap<Tree, readonly [firstLine: number, lastLine: number][]>();
+
+  uiSpansOf(uri: string): readonly [firstLine: number, lastLine: number][] {
     const doc = this.documents.get(uri);
     const tree = doc ? this.documents.tree(uri) : undefined;
-    const spans: [number, number][] = [];
     if (!doc || !tree) {
-      return spans;
+      return [];
     }
+    const work = this._passWork.pass("uiSpans", "top-level nodes");
+    const known = this._uiSpans.get(tree);
+    if (known) {
+      work.reused += topLevelNodeCount(tree);
+      return known;
+    }
+    evaluatedIn(work, uri, topLevelNodeCount(tree));
+    const spans: [number, number][] = [];
     const defineType = (define: SyntaxNode) => {
       const header = getDescendent("LuauDefineNameAndInheritance", define);
       const type = headerTypeNode(header);
@@ -4453,10 +4476,12 @@ export class SparkdownCompiler {
     };
     const ui = (node: SyntaxNode) =>
       UI_DECLARATION_NODES.has(node.name) ||
-      (DEFINE_NODES.has(node.name) && UI_DEFINE_TYPES.has(defineType(node)));
+      (DEFINE_NODES.has(node.name) &&
+        (UI_DEFINE_TYPES.has(defineType(node)) || !!configDefineKind(node, (from, to) => doc.read(from, to))));
     for (const node of findKeywordNodes(tree, doc.read(0, doc.length), UI_SPAN_KEYWORDS, ui)) {
       spans.push([doc.lineAt(node.from), doc.lineAt(Math.max(node.from, node.to - 1))]);
     }
+    this._uiSpans.set(tree, spans);
     return spans;
   }
 
@@ -5860,6 +5885,7 @@ export class SparkdownCompiler {
     }
     delete program.imageSizeRequests;
     const channelWork = this._passWork.pass("populateMorphChannel", "keys");
+    const bindingWork = this._passWork.pass("morphBindings", "keys");
     if (effective.size === 0) {
       delete program.morphs;
     } else {
@@ -5884,7 +5910,7 @@ export class SparkdownCompiler {
         const channel = buildMorphChannel(context, effective, (picture, { mismatches, unsized }) => {
           warnings.push(...layeredSizeWarnings(picture, getContextEntry(context, "layered_image", picture)?.uri, mismatches));
           for (const uri of unsized) requested.add(uri);
-        });
+        }, bindingWork);
         imageSizeRequests = [...requested];
         this._morphWorkStats.channelBuilds += 1;
         if (channel) program.morphs = channel;
@@ -6136,6 +6162,9 @@ export class SparkdownCompiler {
           if (!GAME_WIDE_STATES.has(state)) {
             return undefined;
           }
+          if (inPlainDefineKey(node.node, (from, to) => doc.read(from, to))) {
+            return false;
+          }
           const refusal = selectorRefusalAt(node.node, (from, to) => doc.read(from, to));
           if (refusal) {
             const example = GAME_WIDE_EXAMPLES[state]!;
@@ -6205,26 +6234,30 @@ export class SparkdownCompiler {
       const read = (from: number, to: number) => doc.read(from, to);
       tree.iterate({
         enter: (node) => {
-          if (node.name !== "LuauStructBlockProperty") {
+          if (node.name !== "LuauStructBlockProperty" && node.name !== "LuauDefine") {
             return undefined;
           }
-          const prop = readStylePictureProp(node.node, read);
-          if (prop?.property !== "image") {
-            return false;
+          const pictures = readStylePictureProps(node.node, read)
+            .filter((prop) => prop.property === "image")
+            .map((prop) => ({ prop, targets: prop.targets ?? stylePictureTargets(node.node, read) }));
+          if (pictures.length === 0) {
+            return node.name === "LuauDefine" ? undefined : false;
           }
           if (!holders) {
             holders = imageHolders(program);
             holderWork.evaluated += holders.length;
           }
           const known = holders;
-          for (const target of stylePictureTargets(node.node, read).filter((subject) => subjectHolds(known, subject) === false)) {
-            ((program.diagnostics ??= {})[scriptUri] ??= []).push({
-              range: doc.range(prop.key.from, prop.key.to),
-              code: "style-image-holder",
-              severity: DiagnosticSeverity.Warning,
-              message: { kind: "markdown", value: `\`${target}\` has no \`image\` to show a picture in.` },
-              source: LANGUAGE_NAME,
-            });
+          for (const { prop, targets } of pictures) {
+            for (const target of targets.filter((subject) => subjectHolds(known, subject) === false)) {
+              ((program.diagnostics ??= {})[scriptUri] ??= []).push({
+                range: doc.range(prop.key.from, prop.key.to),
+                code: "style-image-holder",
+                severity: DiagnosticSeverity.Warning,
+                message: { kind: "markdown", value: `\`${target}\` has no \`image\` to show a picture in.` },
+                source: LANGUAGE_NAME,
+              });
+            }
           }
           return false;
         },
@@ -6354,13 +6387,16 @@ export class SparkdownCompiler {
     };
     for (const check of checks) {
       if (OWN_KEYWORD_KINDS.has(check.kind) || OWN_KEYWORD_KINDS.has(check.parent)) continue;
-      if (reaches(check.parent, check.kind) !== false) continue;
+      const config = isConfigDefineKind(check.kind);
+      if (config ? Object.hasOwn(context[check.kind] ?? {}, check.parent) : reaches(check.parent, check.kind) !== false) continue;
       const doc = this.documents.get(check.uri);
       if (!doc) continue;
       ((program.diagnostics ??= {})[check.uri] ??= []).push({
         range: doc.range(check.from, check.to),
         severity: DiagnosticSeverity.Error,
-        message: `\`${check.parent}\` is not a kind of \`${check.kind}\`. A define's \`as\` parent is of the kind before its name: \`define ${check.kind}.NAME as PARENT { … }\`.`,
+        message: config
+          ? `No ${check.kind} is named \`${check.parent}\`. The \`as\` parent of \`define ${check.kind}.NAME as PARENT { … }\` is declared as \`define ${check.kind}.PARENT { … }\`.`
+          : `\`${check.parent}\` is not a kind of \`${check.kind}\`. A define's \`as\` parent is of the kind before its name: \`define ${check.kind}.NAME as PARENT { … }\`.`,
         source: LANGUAGE_NAME,
       });
     }
@@ -6379,7 +6415,10 @@ export class SparkdownCompiler {
       this._passWork.walked("validateStreamLayouts", scriptUri, tree);
       tree.iterate({
         enter: (node) => {
-          if (node.name !== "LuauStream") {
+          if (node.name === "LuauDefine" && configDefineKind(node.node, (from, to) => doc.read(from, to)) !== "stream") {
+            return false;
+          }
+          if (node.name !== "LuauStream" && node.name !== "LuauDefine") {
             return undefined;
           }
           const nameNode = getDescendent("LuauDefineName", node.node);

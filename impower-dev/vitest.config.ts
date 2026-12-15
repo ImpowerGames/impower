@@ -17,6 +17,7 @@ export default defineConfig({
     mainFields: ["module", "main"],
   },
   test: {
+    runner: fileURLToPath(new URL("../scripts/vitest-rpc-safe-runner.mjs", import.meta.url)),
     sequence: durationShards(),
     include: ["test/**/*.test.ts"],
     exclude: ["**/node_modules/**", "**/dist/**", "**/out/**"],
