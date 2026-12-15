@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
 import type { File } from "../../src/compiler/types/File";
 import { SparkdownWorkspace } from "../../src/workspace/classes/SparkdownWorkspace";
-import { buildMorphChannel, morphRefsForStruct, type ChangeShare } from "../../src/morph/channel";
+import { materializeMorphChannel, morphRefsForStruct, prepareMorphChannelBase, type ChangeShare } from "../../src/morph/channel";
 
 const MAIN = "file:///proj/main.sd";
 const asset = (path: string): File => ({
@@ -39,7 +39,7 @@ const RIM_IN = change([
 const LIFT = change([{ offset: 1, header: { state: "on" } }]);
 
 const refsOf = (morphs: Record<string, Record<string, unknown>>, shared: ChangeShare[] = []) => {
-  const channel = buildMorphChannel(context, new Map(Object.entries(morphs)));
+  const { channel } = materializeMorphChannel(prepareMorphChannelBase(new Map(Object.entries(morphs)), context), context);
   return morphRefsForStruct(context, channel, look("rim.action", "header.on"), undefined, { struct: look("rim.dialogue", "header.off") }, (found) =>
     shared.push(...found),
   );

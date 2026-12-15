@@ -15,6 +15,7 @@ import {
 } from "../morph/collectMorphDiagnostics";
 import {
   contextReadsFingerprint,
+  holdContextReads,
   recordContextReads,
   type ContextReads,
 } from "../utils/contextReads";
@@ -32,8 +33,15 @@ import type { ProjectInputs } from "../validators/contracts";
 import { STATEMENT_VALIDATORS } from "../validators/registry";
 import { reconcileDiagnostics } from "../utils/reconcileDiagnostics";
 import { ProjectValidationRunner, type CheckStep, type PlacedOutcome, type ValidationScripts } from "./ProjectValidationRunner";
-import { buildMorphChannel, shownLook, shownLookStruct } from "../../morph/channel";
-import { layeredSizeWarnings, type LayeredSizeWarning } from "../../morph/layered";
+import {
+  keepCompiledAndLatest,
+  materializeMorphChannel,
+  prepareMorphChannelBase,
+  rebaseMorphChannel,
+  shownLook,
+  shownLookStruct,
+  type MorphChannelBase,
+} from "../../morph/channel";
 import { resolvePictureLook } from "../../morph/look";
 import { MORPH_PICK_NONE } from "../../morph/types";
 import { directiveOwners, readSourceDirectives, type SourceDirective } from "../utils/readDirective";
@@ -800,14 +808,19 @@ export class SparkdownCompiler {
     string,
     { source: object; value: { [name: string]: any } }
   >;
-  protected _morphChannelCache?: {
+  protected _effectiveMorphsCache?: {
+    scripts: string;
+    holds: (context: NonNullable<SparkProgram["context"]>) => boolean;
+    morphs: Map<string, Record<string, unknown>>;
+    signature: string;
+  };
+  protected _morphChannelBases: {
     signature: string;
     reads: ContextReads;
     fingerprint: string;
-    channel: MorphProgramChannel;
-    warnings: LayeredSizeWarning[];
-    imageSizeRequests: string[];
-  };
+    holds: (context: NonNullable<SparkProgram["context"]>) => boolean;
+    base: MorphChannelBase;
+  }[] = [];
   protected _morphSources?: {
     program: SparkProgram;
     scripts: (MorphScript & { uri: string })[];
@@ -824,7 +837,7 @@ export class SparkdownCompiler {
     withdrawn: { uri: string; from: number; to: number }[];
     issuesByUri: Map<string, LocatedMorphIssue[]>;
   };
-  protected _morphWorkStats = { channelBuilds: 0, issueCollections: 0 };
+  protected _morphWorkStats = { basesPrepared: 0, looksEvaluated: 0, issueCollections: 0 };
   get morphWorkStats() {
     return this._morphWorkStats;
   }
@@ -5782,16 +5795,61 @@ export class SparkdownCompiler {
     return this._morphSources;
   }
 
+  protected effectiveMorphs(program: SparkProgram, context: NonNullable<SparkProgram["context"]>) {
+    const { scripts, signature: written } = this.morphSources(program);
+    const cached = this._effectiveMorphsCache;
+    if (cached && cached.scripts === written && cached.holds(context)) return cached;
+    const { view, reads } = recordContextReads(context);
+    const morphs = collectEffectiveMorphs(scripts, view, (base, override) => this.inheritDefaults(base, override));
+    const effective = {
+      scripts: written,
+      holds: holdContextReads(context, reads),
+      morphs,
+      signature: JSON.stringify([...morphs]),
+    };
+    this._effectiveMorphsCache = effective;
+    return effective;
+  }
+
+  protected morphChannelBase(
+    context: NonNullable<SparkProgram["context"]>,
+    morphs: ReadonlyMap<string, Record<string, unknown>>,
+    signature: string,
+  ): { base: MorphChannelBase; prepared: boolean } {
+    const bases = this._morphChannelBases;
+    const written = bases.filter((entry) => entry.signature === signature);
+    let found = written.find((entry) => entry.holds(context));
+    if (!found) {
+      found = written.find((entry) => entry.fingerprint === contextReadsFingerprint(context, entry.reads));
+      if (found) {
+        rebaseMorphChannel(found.base, context);
+        found.holds = holdContextReads(context, found.reads);
+      }
+    }
+    const prepared = !found;
+    if (!found) {
+      const { view, reads } = recordContextReads(context);
+      const base = prepareMorphChannelBase(morphs, view);
+      found = {
+        signature,
+        reads,
+        fingerprint: contextReadsFingerprint(context, reads),
+        holds: holdContextReads(context, reads),
+        base,
+      };
+      this._morphWorkStats.basesPrepared += 1;
+    }
+    this._morphChannelBases = keepCompiledAndLatest(bases, found, this._previewing);
+    return { base: found.base, prepared };
+  }
+
   populateMorphChannel(program: SparkProgram) {
-    if (!program.context) return;
+    const context = program.context;
+    if (!context) return;
     const uri = program.uri;
     profile("start", this._profilerId, "populateMorphChannel", uri);
-    const effective = collectEffectiveMorphs(
-      this.morphSources(program).scripts,
-      program.context,
-      (base, override) => this.inheritDefaults(base, override),
-    );
-    const morphs = program.context["morph"];
+    const { morphs: effective, signature } = this.effectiveMorphs(program, context);
+    const morphs = context["morph"];
     for (const [name, fields] of effective) {
       const compiled = morphs?.[name];
       if (compiled?.["$extends"] === undefined) continue;
@@ -5808,45 +5866,13 @@ export class SparkdownCompiler {
     if (effective.size === 0) {
       delete program.morphs;
     } else {
-      const signature = JSON.stringify([...effective]);
-      const cached = this._morphChannelCache;
-      let warnings: LayeredSizeWarning[];
-      let imageSizeRequests: string[];
-      if (
-        cached &&
-        cached.signature === signature &&
-        cached.fingerprint === contextReadsFingerprint(program.context, cached.reads)
-      ) {
-        program.morphs = cached.channel;
-        warnings = cached.warnings;
-        imageSizeRequests = cached.imageSizeRequests;
-        channelWork.reused += effective.size;
-      } else {
-        channelWork.evaluated += effective.size;
-        const { view: context, reads } = recordContextReads(program.context);
-        warnings = [];
-        const requested = new Set<string>();
-        const channel = buildMorphChannel(context, effective, (picture, { mismatches, unsized }) => {
-          warnings.push(...layeredSizeWarnings(picture, getContextEntry(context, "layered_image", picture)?.uri, mismatches));
-          for (const uri of unsized) requested.add(uri);
-        }, bindingWork);
-        imageSizeRequests = [...requested];
-        this._morphWorkStats.channelBuilds += 1;
-        if (channel) program.morphs = channel;
-        else delete program.morphs;
-        if (!this._previewing) {
-          this._morphChannelCache = channel
-            ? {
-                signature,
-                reads,
-                fingerprint: contextReadsFingerprint(program.context, reads),
-                channel,
-                warnings,
-                imageSizeRequests,
-              }
-            : undefined;
-        }
-      }
+      const { base, prepared } = this.morphChannelBase(context, effective, signature);
+      channelWork[prepared ? "evaluated" : "reused"] += effective.size;
+      const { channel, warnings, imageSizeRequests, evaluatedLooks, reusedLooks } = materializeMorphChannel(base, context, this._previewing);
+      bindingWork.evaluated += evaluatedLooks;
+      bindingWork.reused += reusedLooks;
+      this._morphWorkStats.looksEvaluated += evaluatedLooks;
+      program.morphs = channel;
       if (imageSizeRequests.length > 0) program.imageSizeRequests = imageSizeRequests;
       for (const warning of warnings) {
         const range = { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } };
