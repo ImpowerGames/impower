@@ -9278,7 +9278,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
               this._streamElements.has(el) ||
               this._castElements.has(el) ||
               this.insideStream(el) ||
-              this.insideCast(el)
+              this.insideCast(el) ||
+              this.inside(el, this._leavingRoots)
             ),
         )
       : [];
