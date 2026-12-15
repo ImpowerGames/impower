@@ -89,6 +89,20 @@ describe("drawing the next beats' pictures, sized from the beats ahead (#2813)",
     ]);
   });
 
+  it("is sent for a stopped preview of the script's own line and for PLAY, and not for a suggestion's preview (#3499)", async () => {
+    for (const beforeConnect of [undefined, playing]) {
+      const h = createHarness(STORY, LINE_ZERO, { assets: ASSETS, ...(beforeConnect ? { beforeConnect } : {}) });
+      await h.ready;
+      h.reset();
+      h.game.module.assets.onBeatSettled();
+      expect(draws(h.messages)).toHaveLength(1);
+      h.reset();
+      h.game.reportsExecutedLines = false;
+      h.game.module.assets.onBeatSettled();
+      expect(draws(h.messages)).toEqual([]);
+    }
+  });
+
   it("lists the pictures of both branches of a choice while the choice is on screen", async () => {
     const CHOICE = `scene start
   Pick a door:

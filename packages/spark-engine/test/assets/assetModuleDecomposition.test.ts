@@ -474,6 +474,7 @@ describe("docs/engine/assets-architecture.md and ESLint boundaries", () => {
       sceneTracker: { current: "A" },
       executingAddress: 1 as ProgramAddress,
       holdingFlush: false,
+      reportsExecutedLines: true,
       sceneOf: () => {
         throw new Error("sceneOf must not run during non-preview play");
       },

@@ -33,6 +33,7 @@ import { linePick } from "@impower/sparkdown/src/compiler/utils/linePick";
 import { default_morph } from "../constructors/default_morph";
 import { pageKey } from "../../../core/utils/pageKey";
 import { streamSettings, type StreamRun } from "../../../core/classes/presenters/streamRuns";
+import { isLayeredImage, isPictureFile, isVectorFile } from "../utils/imageFiles";
 import { holdsWords, lineLabelled, streamAt, streamKey, streamTemplate, writesWords } from "../utils/streamTemplate";
 import { ownEntry, ownList } from "../../../core/utils/ownEntry";
 import {
@@ -325,19 +326,6 @@ function pictureFileName(file: { src: string; uri?: string; name?: string }): st
   } catch {
     return leaf || name;
   }
-}
-
-function isVectorFile(layer: ImageLayer): boolean {
-  const ext = typeof layer.struct?.ext === "string" ? layer.struct.ext.toLowerCase() : "";
-  return ext === "svg" || /^data:image\/svg\+xml/i.test(layer.src) || [layer.uri ?? "", layer.src].some((path) => /\.svg(?:[?#]|$)/i.test(path));
-}
-
-function isPictureFile(layer: ImageLayer): boolean {
-  return layer.struct?.$type === "image" || (layer.struct?.$type === "filtered_image" && !!layer.src);
-}
-
-function isImageFile(layer: ImageLayer): boolean {
-  return layer.struct?.$type === "image" && !isVectorFile(layer);
 }
 
 function marksClear(node: ElementNode): boolean {
@@ -5247,7 +5235,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   layeredImageFiles(name: string, pick?: ImagePick): ImageLayer[] | undefined {
     const layers = this.pictureLook("", name, pick)?.rest ?? [];
-    return layers.length > 1 && layers.every(isImageFile) ? layers : undefined;
+    return isLayeredImage(layers) ? layers : undefined;
   }
 
   vectorImageFiles(name: string, pick?: ImagePick): ImageLayer[] | undefined {
