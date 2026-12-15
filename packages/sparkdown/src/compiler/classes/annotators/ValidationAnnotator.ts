@@ -23,6 +23,7 @@ import { isKnownSelectorState, selectorStateArguments } from "../../constants/se
 import type { SparkdownNodeName } from "../../types/SparkdownNodeName";
 import type { SparkdownSyntaxNodeRef } from "../../types/SparkdownSyntaxNodeRef";
 import { formatList } from "../../utils/formatList";
+import { MALFORMED_NUMBER, UNSUPPORTED_INTEGER } from "../../utils/numberLiteralMessages";
 import { cutIslands, isStoryCondition } from "../../utils/storyIslands";
 import {
   isLineContinuation,
@@ -156,9 +157,6 @@ const BACKTICK_INTERPOLATION_ENDS = nodeNameSet([
   "LuauBacktickStringInterpolation_end",
   "LuauBacktickFunctionCallShorthand_end",
 ]);
-const MALFORMED_NUMBER = "Malformed number";
-const UNSUPPORTED_INTEGER =
-  "Luau 64-bit integer literals are not supported in Sparkdown";
 const UNFINISHED_COMMENT =
   "Expected identifier when parsing expression, got unfinished comment";
 const STRAY_OPTIONAL = "Expected type, got '?'";
