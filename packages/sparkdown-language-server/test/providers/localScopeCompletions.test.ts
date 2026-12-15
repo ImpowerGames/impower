@@ -47,11 +47,11 @@ describe("completion · Luau local scope", () => {
     expect(chained).not.toContain("a2");
   });
 
-  test("a store or const written inside a function is offered in another function", () => {
+  test("a store written inside a function is offered in another function and a const is not", () => {
     const source =
       "function main()\n  store saved = 1\n  const limit = 3\nend\nfunction other()\n  return s@1\nend\nfunction third()\n  return l@2\nend\n";
     expect(labelsAt(source, { at: "1" })).toContain("saved");
-    expect(labelsAt(source, { at: "2" })).toContain("limit");
+    expect(labelsAt(source, { at: "2" })).not.toContain("limit");
   });
 
   test("a define method's local and parameter are offered only in the method", () => {
