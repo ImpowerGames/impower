@@ -238,5 +238,57 @@ describe("incremental sceneAssets", () => {
         }
       });
     });
+
+    it("reads every scene again after the string and symbol tables are reseeded, and keeps them from then on", () => {
+      quiet(() => {
+        const compiler = started();
+        const seeded = capturesOf(compiler);
+        (compiler as any)._chunkStore.reseed();
+        const first = changeOf(STORY, "location_1", "elsewhere");
+        compiler.updateDocument({ textDocument: { uri: URI, version: 2 }, contentChanges: first.contentChanges } as never);
+        expect(sceneAssetsOf(compiler.compile({ textDocument: { uri: URI } }).program)).toEqual(coldSceneAssets(first.after));
+        const reseeded = capturesOf(compiler);
+        expect(keptScenes(seeded, reseeded)).toEqual([]);
+        const second = changeOf(first.after, "left_1", "leftward");
+        compiler.updateDocument({ textDocument: { uri: URI, version: 3 }, contentChanges: second.contentChanges } as never);
+        expect(sceneAssetsOf(compiler.compile({ textDocument: { uri: URI } }).program)).toEqual(coldSceneAssets(second.after));
+        expect(keptScenes(reseeded, capturesOf(compiler))).toEqual(OTHER_SCENES);
+      });
+    });
+
+    it("across two scripts that declare one scene twice, keeps the scenes an edit did not touch", () => {
+      quiet(() => {
+        const CHAPTER = "file://proj/chapter.sd";
+        const chapterText = STORY.slice(STORY.indexOf("scene scene_0"), STORY.indexOf("function tally")).replace(
+          /scene_([012])/g,
+          (_, s) => `scene_${Number(s) + 4}`,
+        );
+        const project = (main: string, chapter: string) => {
+          const compiler = new SparkdownCompiler();
+          compiler.configure({ files: [file(main, 1), { ...file(chapter, 1), uri: CHAPTER, name: "chapter" }] });
+          return compiler;
+        };
+        const assets = (compiler: SparkdownCompiler) =>
+          sceneAssetsOf(compiler.compile({ textDocument: { uri: URI } }).program);
+        const compiler = project(STORY, chapterText);
+        assets(compiler);
+        const before = capturesOf(compiler);
+        const inMain = changeOf(STORY, "  Line one in scene 0.", "  A new line.\n  Line one in scene 0.");
+        compiler.updateDocument({ textDocument: { uri: URI, version: 2 }, contentChanges: inMain.contentChanges } as never);
+        expect(assets(compiler)).toEqual(assets(project(inMain.after, chapterText)));
+        const between = capturesOf(compiler);
+        expect(keptScenes(before, between).sort()).toEqual(["scene_1", "scene_2", "scene_3", "scene_4", "scene_5", "scene_6"]);
+        const inChapter = changeOf(chapterText, "left_1", "leftward");
+        compiler.updateDocument({ textDocument: { uri: CHAPTER, version: 2 }, contentChanges: inChapter.contentChanges } as never);
+        expect(assets(compiler)).toEqual(assets(project(inMain.after, inChapter.after)));
+        expect(keptScenes(between, capturesOf(compiler)).sort()).toEqual(["scene_0", "scene_1", "scene_2", "scene_3", "scene_4", "scene_6"]);
+        const mainTwice = changeOf(inMain.after, "nested_3", "deeper");
+        compiler.updateDocument({ textDocument: { uri: URI, version: 3 }, contentChanges: mainTwice.contentChanges } as never);
+        expect(assets(compiler)).toEqual(assets(project(mainTwice.after, inChapter.after)));
+        const chapterTwice = changeOf(inChapter.after, "right_3", "rightward");
+        compiler.updateDocument({ textDocument: { uri: CHAPTER, version: 3 }, contentChanges: chapterTwice.contentChanges } as never);
+        expect(assets(compiler)).toEqual(assets(project(mainTwice.after, chapterTwice.after)));
+      });
+    });
   });
 });
