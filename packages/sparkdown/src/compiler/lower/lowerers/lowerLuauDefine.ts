@@ -785,7 +785,7 @@ function findAssignmentValueNode(
   return null;
 }
 
-function reportUnreadValueErrors(propNode: SyntaxNode, ctx: LowerContext): void {
+export function reportUnreadValueErrors(propNode: SyntaxNode, ctx: LowerContext): void {
   const { consumed } = propertyValueNodes(propNode, ctx);
   const reading = consumed.length > 0 ? readExpressionAst(consumed, ctx) : null;
   if (!reading) return;

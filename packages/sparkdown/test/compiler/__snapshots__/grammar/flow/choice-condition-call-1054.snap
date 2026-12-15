@@ -856,11 +856,9 @@ sparkdown [0..368]
  │   │   │   │   │       │       │       │       │       │   │   │       │       ├─ LuauAssignmentOperation_content [339..344]
  │   │   │   │   │       │       │       │       │       │   │   │       │       │   ├─ LuauAssignmentOperator [339..341]
  │   │   │   │   │       │       │       │       │       │   │   │       │       │   │   ├─ LuauAssignmentOperator_begin [339..341]
- │   │   │   │   │       │       │       │       │       │   │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 339
- │   │   │   │   │       │       │       │       │       │   │   │       │       │   │   │   │   └─ OptionalWhitespace 339
- │   │   │   │   │       │       │       │       │       │   │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c2 [339..340]: "="
- │   │   │   │   │       │       │       │       │       │   │   │       │       │   │   │   └─ LuauAssignmentOperator_begin_c3 [340..341]
- │   │   │   │   │       │       │       │       │       │   │   │       │       │   │   │       └─ LuauAssignmentOperator_begin_c3 [340..341]
+ │   │   │   │   │       │       │       │       │       │   │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [339..340]: "="
+ │   │   │   │   │       │       │       │       │       │   │   │       │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [340..341]
+ │   │   │   │   │       │       │       │       │       │   │   │       │       │   │   │       └─ LuauAssignmentOperator_begin_c2 [340..341]
  │   │   │   │   │       │       │       │       │       │   │   │       │       │   │   │           └─ OptionalWhitespace [340..341]: " "
  │   │   │   │   │       │       │       │       │       │   │   │       │       │   │   └─ LuauAssignmentOperator_end 341
  │   │   │   │   │       │       │       │       │       │   │   │       │       │   └─ LuauDoubleQuotedString [341..344]

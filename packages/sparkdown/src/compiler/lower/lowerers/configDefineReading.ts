@@ -68,7 +68,7 @@ export function readConfigDefine(define: SyntaxNode, read: Read): ConfigDefineRe
   const { context, readings } = readingsOf(define, read);
   const known = readings.get(define.from);
   if (known) return known.define === define ? known : { ...known, define };
-  const body = readConfigDefineBody(define, kind, context, null);
+  const body = readConfigDefineBody(define, kind, context);
   const reading = { ...body, content: defineBody(define) ? body.content : null, kind, define };
   readings.set(define.from, reading);
   return reading;

@@ -233,11 +233,9 @@ sparkdown [0..304]
  │   │       │   │   │       │       ├─ LuauAssignmentOperation_content [111..151]
  │   │       │   │   │       │       │   ├─ LuauAssignmentOperator [111..133]
  │   │       │   │   │       │       │   │   ├─ LuauAssignmentOperator_begin [111..113]
- │   │       │   │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 111
- │   │       │   │   │       │       │   │   │   │   └─ OptionalWhitespace 111
- │   │       │   │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c2 [111..112]: "="
- │   │       │   │   │       │       │   │   │   └─ LuauAssignmentOperator_begin_c3 [112..113]
- │   │       │   │   │       │       │   │   │       └─ LuauAssignmentOperator_begin_c3 [112..113]
+ │   │       │   │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [111..112]: "="
+ │   │       │   │   │       │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [112..113]
+ │   │       │   │   │       │       │   │   │       └─ LuauAssignmentOperator_begin_c2 [112..113]
  │   │       │   │   │       │       │   │   │           └─ OptionalWhitespace [112..113]: " "
  │   │       │   │   │       │       │   │   ├─ LuauAssignmentOperator_content [113..133]
  │   │       │   │   │       │       │   │   │   ├─ LuauBlockComment [113..123]
@@ -757,11 +755,9 @@ sparkdown [0..304]
  │   │       │       ├─ LuauSparkdownAssignmentOperation_content [258..264]
  │   │       │       │   ├─ LuauAssignmentOperator [258..260]
  │   │       │       │   │   ├─ LuauAssignmentOperator_begin [258..260]
- │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 258
- │   │       │       │   │   │   │   └─ OptionalWhitespace 258
- │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c2 [258..259]: "="
- │   │       │       │   │   │   └─ LuauAssignmentOperator_begin_c3 [259..260]
- │   │       │       │   │   │       └─ LuauAssignmentOperator_begin_c3 [259..260]
+ │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [258..259]: "="
+ │   │       │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [259..260]
+ │   │       │       │   │   │       └─ LuauAssignmentOperator_begin_c2 [259..260]
  │   │       │       │   │   │           └─ OptionalWhitespace [259..260]: " "
  │   │       │       │   │   └─ LuauAssignmentOperator_end 260
  │   │       │       │   └─ LuauBoolean [260..264]

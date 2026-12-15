@@ -495,6 +495,10 @@ Now the lowerer does `getDescendent("IncludeKeyword", node)` or `getDescendent("
 
 **Rule of thumb:** the auto-generated `_cN` wrappers are a parser implementation detail; named rules are the public surface. If you find yourself reaching for a `_cN` name, stop and add a named wrapper instead.
 
+### 6.5 An optional part costs a node only when it is there
+
+A capture group at the top level of a regex always gets its wrapper node, even when it took no part in the match, so `(store)?` leaves an empty `_cN` node in every match without the word. A capture group nested inside another capturing group that took no part in the match gets no node at all. An optional part that is usually absent is therefore written inside a capturing group of its own that carries no capture entry: `LuauPropertyDefinition`'s begin puts its modifier, the whitespace after the modifier and its keyword key inside its second group, so a field written without them gets only its indent node. A group the regex never leaves empty gains nothing from this, and a part that is always empty where its rule is reached is better removed: `LuauAssignmentOperator` is reached only where the operation's begin has already taken the whitespace before the operator, so its begin starts at the operator.
+
 ## 7. Variables
 
 Real grammars repeat the same regex fragments everywhere — whitespace patterns, identifier shapes, keyword lists. Without a way to share them, you'd copy-paste the same regex into a hundred rules and silently drift out of sync the first time one of them needed to change.
