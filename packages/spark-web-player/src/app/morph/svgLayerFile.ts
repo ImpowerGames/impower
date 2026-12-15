@@ -246,7 +246,10 @@ export function readSvgLayer(
   options: { view?: View; natural?: { width: number; height: number } } = {},
 ): SvgLayerVerdict {
   const root = parse(text, parser);
-  if (!root) return { reason: "unread" };
+  return root ? readSvgRoot(root, text, options) : { reason: "unread" };
+}
+
+function readSvgRoot(root: SVGSVGElement, text: string, options: { view?: View; natural?: { width: number; height: number } }): SvgLayerVerdict {
   if (SMIL.some((name) => root.getElementsByTagNameNS(SVG_NS, name).length > 0)) return { reason: "animated" };
   const elements = Array.from(root.getElementsByTagName("*"));
   const sheets = elements.filter((element) => element.localName === "style").map((style) => style.textContent ?? "");
@@ -280,7 +283,10 @@ export function fittedSvgLayer(
   serializer: XMLSerializer,
 ): string | undefined {
   const root = parse(source.text, parser);
-  if (!root) return undefined;
+  return root && fitSvgRoot(root, natural, width, height) ? serializer.serializeToString(root.ownerDocument) : undefined;
+}
+
+function fitSvgRoot(root: SVGSVGElement, natural: { width: number; height: number }, width: number, height: number): boolean {
   if (!root.hasAttribute("viewBox")) {
     root.setAttribute("viewBox", `0 0 ${natural.width} ${natural.height}`);
     root.setAttribute("preserveAspectRatio", "none");
@@ -288,17 +294,18 @@ export function fittedSvgLayer(
   root.setAttribute("width", String(width));
   root.setAttribute("height", String(height));
   const style = (root as unknown as ElementCSSInlineStyle).style;
-  if (!style) return undefined;
+  if (!style) return false;
   style.setProperty("width", `${width}px`, "important");
   style.setProperty("height", `${height}px`, "important");
-  return serializer.serializeToString(root.ownerDocument);
+  return true;
 }
 
 export const browserSvgLayerRasterizer: SvgLayerRasterizer = async (source, natural, width, height, doc) => {
   const view = doc.defaultView as (Window & typeof globalThis) | null;
   if (!view?.DOMParser || !view.XMLSerializer || !view.Image) return undefined;
-  const text = fittedSvgLayer(source, natural, width, height, new view.DOMParser(), new view.XMLSerializer());
-  if (!text || !("source" in readSvgLayer(text, new view.DOMParser(), { view }))) return undefined;
+  const root = parse(source.text, new view.DOMParser());
+  if (!root || !fitSvgRoot(root, natural, width, height) || !("source" in readSvgRoot(root, source.text, { view }))) return undefined;
+  const text = new view.XMLSerializer().serializeToString(root.ownerDocument);
   const img = new view.Image();
   img.decoding = "async";
   img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(text)}`;

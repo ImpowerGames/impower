@@ -2548,9 +2548,18 @@ export default class UIManager extends Manager {
       this.discardPrepared(span);
       return undefined;
     }
-    (span as HTMLElement & { __sdMorph?: MorphLayer }).__sdMorph?.holdArea();
     contentEl.appendChild(span);
     return span;
+  }
+
+  protected holdPreparedAreas() {
+    for (const byBase of this._prepared.values()) {
+      for (const span of byBase.values()) {
+        if (span.isConnected) {
+          (span as HTMLElement & { __sdMorph?: MorphLayer }).__sdMorph?.holdArea();
+        }
+      }
+    }
   }
 
   protected discardPrepared(span: HTMLElement) {
@@ -2905,6 +2914,7 @@ export default class UIManager extends Manager {
     let moves = false;
     this._applying += 1;
     try {
+      this.holdPreparedAreas();
       moves = this.applyBeatOps(params, ops, plan);
       if (params.swap && this._leaveCut) {
         this._leaveCut = false;
