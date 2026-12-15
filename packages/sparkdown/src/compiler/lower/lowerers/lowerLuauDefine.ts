@@ -781,7 +781,10 @@ function reportUnreadValueErrors(propNode: SyntaxNode, ctx: LowerContext): void 
 
 export const VALUE_ENDS = nodeNameSet(["LuauDefineBlock", "LuauCommaSeparator", "LuauSemicolonSeparator"]);
 
-export function propertyValueNodes(propNode: SyntaxNode, ctx: LowerContext): { opNode: SyntaxNode | undefined; consumed: SyntaxNode[] } {
+export function propertyValueNodes(
+  propNode: SyntaxNode,
+  ctx: LowerContext,
+): { opNode: SyntaxNode | undefined; consumed: SyntaxNode[]; reading: ReturnType<typeof readExpressionAst> } {
   const own = findChildByName(propNode, "LuauPropertyDefinition_content");
   const opNode = (own && ownAssignmentOperation(own)) ?? undefined;
   const valueNodes = opNode ? containerValueNodes(opNode) : [];
@@ -794,7 +797,7 @@ export function propertyValueNodes(propNode: SyntaxNode, ctx: LowerContext): { o
   const continued = readExpressionAst(candidates, ctx);
   const end = continued ? rangeOf(continued.expr.location, ctx).to : propNode.to;
   const consumed = end <= propNode.to ? valueNodes : candidates.filter((node) => node.from < end);
-  return { opNode, consumed };
+  return { opNode, consumed, reading: consumed.length === candidates.length ? continued : null };
 }
 
 const OWN_OPERATION_NAMES: ("LuauAssignmentOperation" | "LuauSparkdownExplicitAssignmentOperation" | "LuauPropertyColonOperation")[] = [

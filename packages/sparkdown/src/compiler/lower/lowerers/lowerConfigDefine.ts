@@ -310,8 +310,8 @@ class ConfigBodyReader {
       expr = prop.value?.expr ?? null;
       reported = readEnd !== null || (prop.value?.source.errors.length ?? 0) > 0;
     } else {
-      const { consumed } = propertyValueNodes(propNode, ctx);
-      const reading = consumed.length > 0 ? readExpressionAst(consumed, ctx) : null;
+      const { consumed, reading: whole } = propertyValueNodes(propNode, ctx);
+      const reading = consumed.length > 0 ? (whole ?? readExpressionAst(consumed, ctx)) : null;
       end = reading ? rangeOf(reading.expr.location, ctx).to : propNode.to;
       key = keyNode === propNode ? null : this.keyText(keyNode);
       expr = reading?.expr ?? null;

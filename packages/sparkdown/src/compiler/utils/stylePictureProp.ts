@@ -4,7 +4,7 @@ import { getPictureName } from "../../../../sparkle-style-transformer/src/utils/
 import { joinSparkleContinuations } from "../lower/utils/sparkleContinuations";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { sparkleElementKeyParts, structBlockKeyNode } from "./braceBlocks";
-import { defineHeader } from "./defineParts";
+import { configDefineKind, defineHeader } from "./defineParts";
 import { configDefineFields, readConfigDefine } from "../lower/lowerers/configDefineReading";
 import { AstExprConstantString, AstExprGlobal, AstExprLocal } from "../typecheck/Ast";
 import { readSelectorPath, subjectsAlong } from "./styleImageConditions";
@@ -80,8 +80,9 @@ export const readStylePictureProps = (
     const prop = readStylePictureProp(node, read);
     return prop ? [prop] : [];
   }
+  if (configDefineKind(node, read) !== "style") return [];
   const reading = readConfigDefine(node, read);
-  if (reading?.kind !== "style") return [];
+  if (!reading) return [];
   const header = defineHeader(node);
   const nameNode = header ? getDescendent("LuauDefineName", header) : null;
   const styleName = nameNode ? read(nameNode.from, nameNode.to).trim() : "";

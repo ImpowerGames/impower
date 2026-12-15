@@ -1,4 +1,4 @@
-import type { SyntaxNode } from "@lezer/common";
+import type { SyntaxNode, Tree } from "@lezer/common";
 import { AstExprConstantString, AstExprError, AstExprSparkdownInterpString } from "../../typecheck/Ast";
 import { configDefineKind, type ConfigDefineKind, defineBody } from "../../utils/defineParts";
 import type { LowerContext } from "../context";
@@ -14,9 +14,7 @@ export interface ConfigDefineReading extends ConfigDefineBody {
 
 type Read = (from: number, to: number) => string;
 
-const documentContext = (define: SyntaxNode, read: Read): LowerContext => {
-  let top = define;
-  while (top.parent) top = top.parent;
+const documentContext = (top: SyntaxNode, read: Read): LowerContext => {
   let text: string | undefined;
   let starts: number[] | undefined;
   const documentText = () => (text ??= read(0, top.to));
@@ -48,12 +46,35 @@ const documentContext = (define: SyntaxNode, read: Read): LowerContext => {
   };
 };
 
+interface TreeReadings {
+  context: LowerContext;
+  readings: Map<number, ConfigDefineReading>;
+}
+
+const treeReadings = new WeakMap<Tree, TreeReadings>();
+
+function readingsOf(define: SyntaxNode, read: Read): TreeReadings {
+  let top = define;
+  while (top.parent) top = top.parent;
+  const tree = top.tree;
+  const known = tree ? treeReadings.get(tree) : undefined;
+  if (known) return known;
+  const created = { context: documentContext(top, read), readings: new Map<number, ConfigDefineReading>() };
+  if (tree) treeReadings.set(tree, created);
+  return created;
+}
+
 export function readConfigDefine(define: SyntaxNode, read: Read): ConfigDefineReading | null {
   if (define.name !== "LuauDefine") return null;
   const kind = configDefineKind(define, read);
   if (!kind) return null;
-  const reading = readConfigDefineBody(define, kind, documentContext(define, read), null);
-  return { ...reading, content: defineBody(define) ? reading.content : null, kind, define };
+  const { context, readings } = readingsOf(define, read);
+  const known = readings.get(define.from);
+  if (known) return known.define === define ? known : { ...known, define };
+  const body = readConfigDefineBody(define, kind, context, null);
+  const reading = { ...body, content: defineBody(define) ? body.content : null, kind, define };
+  readings.set(define.from, reading);
+  return reading;
 }
 
 export interface ConfigDefineContainer {
