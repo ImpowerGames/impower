@@ -57,14 +57,15 @@ export function lowerSparkdownChooseBlock(
   let currentChoice: Choice | null = null;
   let currentBody: BodyShape | undefined;
   let sawChoice = false;
-  let child = content?.firstChild ?? null;
+  const children: SyntaxNode[] = [];
+  for (let child = content?.firstChild ?? null; child; child = child.nextSibling) children.push(child);
   const diagnostics: InkDiagnostic[] = [];
-  while (child) {
+  for (let i = 0; i < children.length; i++) {
+    const child = children[i]!;
     if (child.name === "LuauSparkdownChooseThenClause") {
       thenClause = child;
       currentChoice = null;
       currentBody = undefined;
-      child = child.nextSibling;
       continue;
     }
     if (child.name === "Choice") {
@@ -112,8 +113,23 @@ export function lowerSparkdownChooseBlock(
           recordChoiceBody(currentChoice, currentBody);
         }
       }
-      child = child.nextSibling;
       continue;
+    }
+    if (currentChoice && currentBody && ctx.statementMemo) {
+      const carried: ParsedObject[] = [];
+      const count = ctx.statementMemo.carry(
+        children as GrammarSyntaxNode<SparkdownNodeName>[],
+        i,
+        (at) => children[at]!.name !== "Choice" && children[at]!.name !== "LuauSparkdownChooseThenClause",
+        ctx,
+        currentBody,
+        carried,
+      );
+      if (count > 0) {
+        for (const item of carried) currentChoice.innerContent.AddContent(item);
+        i += count - 1;
+        continue;
+      }
     }
     (ctx as MutableCtx).inChoosePreamble = currentChoice === null;
     const shape = currentBody ? openStatement(ctx, child) : undefined;
@@ -161,7 +177,6 @@ export function lowerSparkdownChooseBlock(
         weaveContent.push(item);
       }
     }
-    child = child.nextSibling;
   }
 
   (ctx as MutableCtx).inChoosePreamble = false;

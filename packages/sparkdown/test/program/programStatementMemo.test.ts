@@ -183,6 +183,59 @@ describe("an edit to one line inside a long `then` clause", () => {
       diagnostics(cold({ ...fixture(), [MAIN_URI]: s.text })),
     );
   });
+
+  it.each([
+    ["inside the `then` clause", "Beat 40 of the clause.", "Beat 40 of the clause, still."],
+    ["inside a choice's body", "Beat 40 of the choice.", "Beat 40 of the choice, still."],
+    ["that adds a line above the clause", "      You go.", "      You go.\n      You go again."],
+  ])(
+    "carries the block's unchanged statements through an edit %s, so those looked up one by one do not grow with the block",
+    (_where, find, replace) => {
+      const beats = (count: number, pad: string, where: string) =>
+        Array.from({ length: count }, (_, at) => [
+          `${pad}HERO:`,
+          `${pad}  Beat ${at} of the ${where}.`,
+          "",
+          `${pad}The rain falls on beat ${at}.`,
+          "",
+          `${pad}// a note on beat ${at}`,
+          "",
+        ]).flat();
+      const edited = (count: number) => {
+        const texts = {
+          [MAIN_URI]: [
+            "scene MAIN",
+            "  choose",
+            "    + [Stay]",
+            ...beats(count, "      ", "choice"),
+            "    + [Go]",
+            "      You go.",
+            "  then",
+            "",
+            ...beats(count, "    ", "clause"),
+            "  end",
+            "end",
+            "",
+          ].join("\n"),
+          [CHARACTERS]: fixture()[CHARACTERS]!,
+        };
+        const s = session(texts);
+        s.edit("Beat 10 of the clause.", "Beat 10 of the clause, at first.");
+        s.edit(find, replace);
+        expect(loweredOutside(s)).toEqual([]);
+        const whole = cold({ ...texts, [MAIN_URI]: s.text });
+        expect(describeRoot(s.root)).toEqual(describeRoot(whole.chunks!));
+        expect(diagnostics(s.program)).toEqual(diagnostics(whole));
+        return { ...s.stats };
+      };
+      const short = edited(50);
+      const long = edited(100);
+      expect(short.carried).toBeGreaterThan(150);
+      expect(long.carried).toBeGreaterThan(short.carried + 150);
+      expect(long.served - long.carried).toBe(short.served - short.carried);
+      expect(long.lowered).toBe(short.lowered);
+    },
+  );
 });
 
 const compiledBlocks = (s: ReturnType<typeof session>, node: string): CompiledBlock[] => {

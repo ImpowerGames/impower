@@ -57,9 +57,12 @@ import {
 import { buildDebugMetadata, statementBounds } from "./utils/debugMetadata";
 import type { SparkdownNodeName } from "../types/SparkdownNodeName";
 import {
+  closeStatement,
   isLoopInternal,
   loopExitOf,
   loopOf,
+  openStatement,
+  type BodyShape,
   type StatementShape,
 } from "./utils/statementShape";
 import { holdsCheckedBlock } from "./utils/validateBlockEnds";
@@ -219,11 +222,12 @@ const previewKept = new WeakMap<StatementShape, StatementMemoEntry>();
 export interface MemoStats {
   lowered: number;
   served: number;
+  carried: number;
   loweredAt: number[];
   rebuilt?: { from: number; to: number };
 }
 
-export const noMemoStats = (): MemoStats => ({ lowered: 0, served: 0, loweredAt: [] });
+export const noMemoStats = (): MemoStats => ({ lowered: 0, served: 0, carried: 0, loweredAt: [] });
 
 const eachStatement = (shape: StatementShape, visit: (statement: StatementShape) => void) => {
   for (const body of shape.bodies) {
@@ -282,6 +286,37 @@ const TRIVIA: ReadonlySet<string> = new Set([
   "RequiredWhitespace",
 ]);
 
+const namesOf = (node: SparkdownNode, to: number): string => {
+  const names: string[] = [];
+  for (
+    let at: SparkdownNode | null = node;
+    at && at.from < to;
+    at = at.nextSibling as SparkdownNode | null
+  ) {
+    const children: string[] = [];
+    for (
+      let child = at.firstChild as SparkdownNode | null;
+      child;
+      child = child.nextSibling as SparkdownNode | null
+    ) {
+      children.push(child.name);
+    }
+    names.push(`${at.name}(${children.join(",")})`);
+    if (at.to >= to) {
+      break;
+    }
+  }
+  return names.join(" ");
+};
+
+const ancestorsOf = (node: SparkdownNode): string => {
+  const ancestors: string[] = [];
+  for (let at = node.parent as SparkdownNode | null; at; at = at.parent as SparkdownNode | null) {
+    ancestors.push(at.name);
+  }
+  return ancestors.join(" ");
+};
+
 interface Pending {
   shape: StatementShape;
   syntax: string;
@@ -314,38 +349,105 @@ export class StatementMemoSession {
       node: string,
       from: number,
     ) => string | undefined,
+    protected readonly unchanged: (from: number, to: number) => boolean = () => false,
   ) {}
 
   syntaxOf(node: SparkdownNode, ctx: LowerContext, to = node.to): string {
-    const names: string[] = [];
-    for (
-      let at: SparkdownNode | null = node;
-      at && at.from < to;
-      at = at.nextSibling as SparkdownNode | null
-    ) {
-      const children: string[] = [];
-      for (
-        let child = at.firstChild as SparkdownNode | null;
-        child;
-        child = child.nextSibling as SparkdownNode | null
-      ) {
-        children.push(child.name);
-      }
-      names.push(`${at.name}(${children.join(",")})`);
-      if (at.to >= to) {
-        break;
-      }
-    }
-    const ancestors: string[] = [];
-    for (let at = node.parent as SparkdownNode | null; at; at = at.parent as SparkdownNode | null) {
-      ancestors.push(at.name);
-    }
     return [
-      names.join(" "),
-      ancestors.join(" "),
+      namesOf(node, to),
+      ancestorsOf(node),
       ctx.characterNumber(node.from),
       ctx.read(node.from, to),
     ].join("\u0000");
+  }
+
+  carry(
+    nodes: readonly SparkdownNode[],
+    from: number,
+    eligible: (at: number) => boolean,
+    owned: LowerContext,
+    body: BodyShape,
+    into: ParsedObject[],
+  ): number {
+    const first = nodes[from];
+    if (!first || this.lookup.size === 0 || !this.host.enabled || !this.host.serving) {
+      return 0;
+    }
+    const ctx = rawContext(owned);
+    if ((ctx as { inChoosePreamble?: boolean }).inChoosePreamble === true) {
+      return 0;
+    }
+    let ancestors: string | undefined;
+    let at = from;
+    while (at < nodes.length && eligible(at)) {
+      const node = nodes[at]!;
+      if (!TRIVIA.has(node.name)) {
+        ancestors ??= ancestorsOf(first);
+        const statement = this.carryOne(node, ancestors, owned, ctx, body);
+        if (!statement) {
+          break;
+        }
+        into.push(statement);
+      }
+      at += 1;
+    }
+    return at - from;
+  }
+
+  protected carryOne(
+    node: SparkdownNode,
+    ancestors: string,
+    owned: LowerContext,
+    ctx: LowerContext,
+    body: BodyShape,
+  ): ParsedObject | undefined {
+    const column = ctx.characterNumber(node.from);
+    if (!this.unchanged(Math.max(0, node.from - column - 1), node.to)) {
+      return undefined;
+    }
+    const entry = this.placed().get(this.before(node.from));
+    if (
+      !entry ||
+      entry.blockDiagnostics.length > 0 ||
+      this.used.has(entry) ||
+      entry.stale ||
+      !entry.complete ||
+      !this.servable(node, node.to, ctx) ||
+      !this.host.usable(entry)
+    ) {
+      return undefined;
+    }
+    const head = `${namesOf(node, node.to)}\u0000${ancestors}\u0000${column}\u0000`;
+    if (entry.syntax.length !== head.length + node.to - node.from || !entry.syntax.startsWith(head)) {
+      return undefined;
+    }
+    const shape = openStatement(owned, node);
+    if (!this.holds(entry, node, ctx, shape)) {
+      const stack = owned.statementStack!;
+      if (stack[stack.length - 1] === shape) {
+        stack.pop();
+      }
+      return undefined;
+    }
+    this.used.add(entry);
+    const served = this.stats.served;
+    const statement = this.serve(entry, node, node.to, ctx, shape).content![0]!;
+    this.stats.carried += this.stats.served - served;
+    closeStatement(owned, shape, body, node, [statement], 0);
+    return statement;
+  }
+
+  protected _placed?: Map<number, StatementMemoEntry | null>;
+
+  protected placed(): Map<number, StatementMemoEntry | null> {
+    if (!this._placed) {
+      this._placed = new Map();
+      for (const [key, entry] of this.lookup) {
+        const at = Number(key.slice(key.lastIndexOf("\u0001") + 1));
+        this._placed.set(at, this._placed.has(at) ? null : entry);
+      }
+    }
+    return this._placed;
   }
 
   lowerStatement(
@@ -504,6 +606,15 @@ export class StatementMemoSession {
     ) {
       return undefined;
     }
+    return this.holds(entry, node, ctx, shape) ? entry : undefined;
+  }
+
+  protected holds(
+    entry: StatementMemoEntry,
+    node: SparkdownNode,
+    ctx: LowerContext,
+    shape: StatementShape,
+  ): boolean {
     const callable = new Map(shape.reads.callable);
     const defineType = new Map(shape.reads.defineType);
     const holds =
@@ -514,7 +625,7 @@ export class StatementMemoSession {
     if (!holds || (entry.owner && !this.insideHolds(entry.owner, node, ctx, shape))) {
       shape.reads.callable = callable;
       shape.reads.defineType = defineType;
-      return undefined;
+      return false;
     }
     for (const read of entry.loweringReads) {
       ctx.recordRead?.({
@@ -524,7 +635,7 @@ export class StatementMemoSession {
         from: node.from + read.at,
       });
     }
-    return entry;
+    return true;
   }
 
   protected insideHolds(
