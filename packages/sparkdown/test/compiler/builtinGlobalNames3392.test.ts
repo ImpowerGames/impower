@@ -79,6 +79,32 @@ describe("a scene, function or orphan branch named after a builtin global is ref
     expect(collisionsOf(inScene(marked))).toEqual(reports);
   });
 
+  test.each([
+    ["alone on its line", "scene game\n  Hi.\nend\n", ["game 0:6-0:10"]],
+    ["indented, with a parameter of the same name", "  scene game(game)\n    Hi.\n  end\n", ["game 0:8-0:12"]],
+    ["without its `end`", "scene config", ["config 0:6-0:12"]],
+    ["twice", "scene game\n  Hi.\nend\nscene game\n  Ho.\nend\n", ["game 0:6-0:10", "game 3:6-3:10"]],
+    ["beside a function of the same name", "scene game\n  Hi.\nend\nfunction game() return 1 end\n", ["game 0:6-0:10", "game 3:9-3:13"]],
+    ["under a name no builtin has", "scene intro\n  Hi.\nend\n", []],
+  ])("a scene is reported at its name: %s", (_, text, reports) => {
+    expect(collisionsOf(text).sort()).toEqual(reports);
+  });
+
+  test.each([
+    ["after a store", `store x = 1 --[[c]] function game() return 1 end${SCENE}`, ["game 0:29-0:33"]],
+    ["after a constant", `const x = 1 --[[c]] function game() return 1 end${SCENE}`, ["game 0:29-0:33"]],
+    ["after a store of the same name", `store game = 1 --[[c]] function game() return 1 end${SCENE}`, ["game 0:6-0:10"]],
+    ["named on the line after its keyword", `store x = 1 --[[c]] function\n  game()\n  return 1\nend${SCENE}`, ["game 0:20-3:3"]],
+    ["after a store whose value spans lines", `store x = (\n  1\n) --[[c]] function game() return 1 end${SCENE}`, ["game 2:19-2:23"]],
+    ["after a store below a scene's external", "scene start\n  external foo()\n  store x = 1 --[[c]] function game() return 1 end\nend\n", ["game 2:31-2:35"]],
+    ["after a local below a scene's external", "scene start\n  external foo()\n  local x = 1 --[[c]] function game() return 1 end\nend\n", ["game 2:31-2:35"]],
+    ["on a marked line whose store runs into an assignment", `& store x = 1 --[[c]] x = 2; function game() return 1 end${SCENE}`, []],
+    ["on a marked line that also calls a function", `& function game() return 1 end; store x = 1 --[[c]] foo()${SCENE}`, []],
+    ["on a marked line that also assigns", `& function game() return 1 end; const x = 1 --[[c]] y = 2${SCENE}`, []],
+  ])("a function joined to another statement by a block comment is reported when the story holds it: %s", (_, text, reports) => {
+    expect(collisionsOf(text)).toEqual(reports);
+  });
+
   test("functions of one name on one line share a single report at the name's first place on the line", () => {
     expect(collisionsOf(`& function game() return 1 end; function game() return 2 end${SCENE}`)).toEqual(["game 0:11-0:15"]);
     expect(collisionsOf(inScene("local function game() return 1 end function game() return 2 end"))).toEqual(["game 1:17-1:21"]);

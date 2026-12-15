@@ -1,6 +1,5 @@
 import type { SyntaxNode } from "@lezer/common";
-import { luauPositionOffset, readLuauBlock, statementsBeforeError } from "../typecheck/readLuauAst";
-import type { LuauStatementSpan, NodeView } from "../validators/contracts";
+import type { NodeView } from "../validators/contracts";
 
 type ReadText = (from: number, to: number) => string;
 
@@ -72,19 +71,6 @@ export class TreeNodeView implements NodeView {
 
   text(): string {
     return this.read(this.syntax.from, this.syntax.to);
-  }
-
-  luauStatements(): readonly LuauStatementSpan[] {
-    let top = this.syntax;
-    for (let above = top.parent; above; above = above.parent) top = above;
-    const text = this.read(0, top.to);
-    const offsetOf = (position: Parameters<typeof luauPositionOffset>[0]) => luauPositionOffset(position, text);
-    const { statements, errors } = readLuauBlock([this.syntax], text);
-    return statementsBeforeError(this.syntax, statements, errors, offsetOf).map(({ statement }) => ({
-      statement,
-      from: offsetOf(statement.location.begin) - this.base,
-      to: Math.min(offsetOf(statement.location.end), this.syntax.to) - this.base,
-    }));
   }
 
   protected sibling(node: SyntaxNode | null): NodeView | null {
