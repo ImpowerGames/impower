@@ -852,6 +852,7 @@ const FAILURES: Record<string, readonly string[]> = {
   setVariable: ["boundElsewhere", "constant", "noSuchFrame", "unknownVariable"],
   setEntry: ["frozen", "nanKey", "staleTable"],
   callTracked: ["paused", "raised", "staleArgument", "unknownFunction"],
+  textTracked: ["paused", "raised", "staleArgument"],
 };
 
 const INVENTORY: Record<string, readonly string[]> = {
