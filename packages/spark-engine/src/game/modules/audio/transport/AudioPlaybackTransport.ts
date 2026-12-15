@@ -442,7 +442,10 @@ export class AudioPlaybackTransport {
     return restored;
   }
 
-  private async awaitRestoreLoads(entries: RestorableEntry[]): Promise<RestoreLoadItem[]> {
+  private startRestoreLoads(entries: RestorableEntry[]): {
+    loading: RestoreLoadItem[];
+    settled: Promise<unknown>;
+  } {
     const loading: RestoreLoadItem[] = entries.map((entry) => {
       const item: RestoreLoadItem = { ...entry, loaded: false, failed: false, promise: Promise.resolve() };
       item.promise = this._host.loadAllAudio(entry.data).then((answered) => {
@@ -453,17 +456,16 @@ export class AudioPlaybackTransport {
     });
     const all = Promise.all(loading.map(({ promise }) => promise));
     const timeoutSeconds = this._host.getRestoreTimeoutSeconds();
-    if (timeoutSeconds > 0) {
-      await Promise.race([
-        all,
-        new Promise<void>((resolve) => {
-          this._host.setTimeout(resolve, timeoutSeconds * 1000);
-        }),
-      ]);
-    } else {
-      await all;
-    }
-    return loading;
+    const settled =
+      timeoutSeconds > 0
+        ? Promise.race([
+            all,
+            new Promise<void>((resolve) => {
+              this._host.setTimeout(resolve, timeoutSeconds * 1000);
+            }),
+          ])
+        : all;
+    return { loading, settled };
   }
 
   private resolveStartableRestore(
@@ -499,7 +501,8 @@ export class AudioPlaybackTransport {
   ): Promise<void> {
     const epoch = this._host.getEpoch();
     const entries = this.collectRestorableEntries(channel, only);
-    const loading = await this.awaitRestoreLoads(entries);
+    const { loading, settled } = this.startRestoreLoads(entries);
+    await settled;
     if (this._host.superseded(epoch) || this.muted()) return;
     let stopsSent = false;
     const withStops = (starts: AudioPlayerUpdate[]): AudioPlayerUpdate[] => {

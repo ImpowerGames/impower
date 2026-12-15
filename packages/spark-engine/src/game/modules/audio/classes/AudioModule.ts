@@ -119,8 +119,8 @@ export class AudioModule extends Module<AudioState, AudioMessageMap, AudioBuilti
     this._transport.onConnected();
   }
 
-  override async onRestore(): Promise<void> {
-    await this._transport.onRestore(this.context.mixer);
+  override onRestore(): Promise<void> {
+    return this._transport.onRestore(this.context.mixer);
   }
 
   forgetHeard(): void {
@@ -226,11 +226,11 @@ export class AudioModule extends Module<AudioState, AudioMessageMap, AudioBuilti
     this._transport.configure(mixer, gain);
   }
 
-  protected async loadAudio(data: LoadAudioPlayerParams): Promise<boolean> {
+  protected loadAudio(data: LoadAudioPlayerParams): Promise<boolean> {
     return this._transport.performLoadAudio(data);
   }
 
-  protected async loadAllAudio(dataArray: LoadAudioPlayerParams[]): Promise<boolean | void> {
+  protected loadAllAudio(dataArray: LoadAudioPlayerParams[]): Promise<boolean | void> {
     return this._transport.performLoadAllAudio(dataArray);
   }
 

@@ -147,9 +147,11 @@ describe("AudioModule architecture and structural drift", () => {
       connection: {
         epoch: 1,
         page: 1,
-        emit: async (msg: unknown) => {
+        emit: (msg: unknown) => {
           emitted.push(msg);
-          return {};
+          return new Promise((resolve) => {
+            queueMicrotask(() => resolve({}));
+          });
         },
       },
       updateCheckpointState: () => {},
@@ -164,6 +166,15 @@ describe("AudioModule architecture and structural drift", () => {
       "audio.theme",
     ]);
     expect(module.loopsHeld().get("music")?.get("audio.theme")).toBe(0.8);
+
+    const scheduledId = module.schedule("music", [
+      { control: "play", assets: ["theme"] },
+    ]);
+    expect(module.isReady(scheduledId)).toBe(false);
+    for (let tick = 0; tick < 10; tick += 1) {
+      await Promise.resolve();
+    }
+    expect(module.isReady(scheduledId)).toBe(true);
 
     const hookCalls: string[] = [];
     class HookedAudioModule extends AudioModule {
