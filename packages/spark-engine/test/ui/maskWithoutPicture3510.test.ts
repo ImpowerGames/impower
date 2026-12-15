@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { Coordinator } from "../../src/game/core/classes/Coordinator";
+import { pictureStyleValue } from "../../src/game/modules/ui/classes/messages/WriteImageMessage";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 
 const HIDDEN = "linear-gradient(transparent, transparent)";
@@ -91,5 +92,17 @@ describe("a mask with no picture paints nothing (#3510)", () => {
     const all = maskPictures(h.messages);
     expect(counts.at(-1)).toBeGreaterThan(atStart.length);
     expect(all.map((span) => span.maskImage)).toEqual(all.map(() => HIDDEN));
+  });
+
+  test("a mask background with no layer to show becomes the transparent mask, and any other value is kept", () => {
+    for (const empty of ["", "none", "none, none", " none ,none "]) {
+      expect(pictureStyleValue("mask_image", empty)).toBe(HIDDEN);
+    }
+    for (const shown of ['url("a.png")', 'none, url("a.png")', HIDDEN]) {
+      expect(pictureStyleValue("mask_image", shown)).toBe(shown);
+    }
+    for (const background of ["", "none", 'url("a.png")']) {
+      expect(pictureStyleValue("background_image", background)).toBe(background);
+    }
   });
 });
