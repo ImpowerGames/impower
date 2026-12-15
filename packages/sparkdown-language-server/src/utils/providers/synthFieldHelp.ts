@@ -20,6 +20,10 @@ import {
 
 const LIST_ITEM = "[]";
 
+const LUAU_COMMENT = /--\[(=*)\[[\s\S]*?\]\1\]|--[^\n]*/g;
+
+const ENTRY_BOUNDARIES = new Set(["LuauTable_content", "LuauAssignmentOperation", "LuauPropertyDefinition", "LuauDefine"]);
+
 type FieldShape = "table" | "list" | "value";
 
 interface SynthField {
@@ -130,6 +134,14 @@ const enclosingSynthDefine = (node: SyntaxNode | null, read: (from: number, to: 
   return null;
 };
 
+const ancestorNamed = (node: SyntaxNode, name: string) => {
+  for (let cursor = node.parent; cursor; cursor = cursor.parent) {
+    if (cursor.name === name) return cursor;
+    if (ENTRY_BOUNDARIES.has(cursor.name) || cursor.name === "LuauTable") return null;
+  }
+  return null;
+};
+
 const previousSibling = (node: SyntaxNode) => {
   let sibling = node.prevSibling;
   while (sibling && (sibling.name === "ExtraWhitespace" || sibling.name === "Newline")) sibling = sibling.prevSibling;
@@ -186,7 +198,10 @@ const tablePath = (table: SyntaxNode, read: (from: number, to: number) => string
 
 const innermostTable = (tree: Tree, offset: number) => {
   for (let node: SyntaxNode | null = tree.resolveInner(offset, -1); node; node = node.parent) {
-    if (node.name === "LuauTable" && node.from < offset && offset < node.to) return node;
+    if (node.name === "LuauTable" && node.from < offset && offset <= node.to) {
+      const end = node.getChild("LuauTable_end");
+      if (offset < node.to || !end || end.from === end.to) return node;
+    }
     if (node.name === "LuauPropertyDefinition" || node.name === "LuauDefine") return null;
   }
   return null;
@@ -210,7 +225,10 @@ const typedEntry = (table: SyntaxNode, offset: number, read: (from: number, to: 
   for (let child = content?.firstChild; child && child.from < offset; child = child.nextSibling) {
     if (child.name === "LuauCommaSeparator" || child.name === "LuauSemicolonSeparator") start = child.from + 1;
   }
-  const typed = read(start, offset);
+  const raw = read(start, offset);
+  const last = [...raw.matchAll(LUAU_COMMENT)].at(-1);
+  if (last && last[1] === undefined && last.index + last[0].length === raw.length) return null;
+  const typed = raw.replace(LUAU_COMMENT, "");
   return /^\s*(?:[A-Za-z_]\w*)?$/.test(typed) ? typed.trim() : null;
 };
 
@@ -268,12 +286,9 @@ export const getSynthFieldHover = (
   if (name.name !== "LuauVariableName" || !enclosingSynthDefine(name, read, program)) return null;
   const word = read(name.from, name.to).trim();
   let path: string[] | null = null;
-  const assignment = name.parent?.parent;
-  const accessPath = name.parent?.parent?.parent?.parent?.parent;
-  if (
-    assignment?.name === "LuauVariableAssignment_begin" &&
-    assignment.parent?.parent?.parent?.name === "LuauPropertyDefinition"
-  ) {
+  const assignment = ancestorNamed(name, "LuauVariableAssignment_begin");
+  const accessPath = ancestorNamed(name, "LuauAccessPath");
+  if (assignment && ancestorNamed(assignment, "LuauPropertyDefinition")) {
     path = [word];
   } else if (
     accessPath?.name === "LuauAccessPath" &&

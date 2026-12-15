@@ -81,6 +81,22 @@ describe("synth define table values offer their nested fields (#3408)", { timeou
     expect(result).not.toContain("tone");
   });
 
+  it("keeps completing in an unclosed table at the end of the file", () => {
+    expect(labels("define chime as synth with\n  arpeggio = { st@1")).toEqual(expect.arrayContaining(["steps", "rate"]));
+    expect(labels("define chime as synth with\n  arpeggio = { steps = { { t@1")).toEqual(
+      expect.arrayContaining(["tone", "level", "phase", "shape"]),
+    );
+  });
+
+  it("reads past comments in a table and offers nothing inside one", () => {
+    const afterComment = labels("define chime as synth with\n  arpeggio = {\n    rate = 40, -- Hz\n    s@1\n  }\nend\n");
+    expect(afterComment).toEqual(expect.arrayContaining(["steps", "glide"]));
+    expect(afterComment).not.toContain("rate");
+    expect(afterComment).not.toContain("envelope");
+    expect(labels("define chime as synth with\n  arpeggio = { --[[ note ]] s@1 }\nend\n")).toContain("steps");
+    expect(labels("define chime as synth with\n  arpeggio = { rate = 4, -- st@1 }\nend\n")).not.toContain("steps");
+  });
+
   it("describes no field a synth does not have", async () => {
     const text = "define chime as synth with\n  arpeggio = { step = { { pitch = 0 } } }\nend\n";
     expect(await hoverAt("arpeggio", text)).toContain("**arpeggio**");
