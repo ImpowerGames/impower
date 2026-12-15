@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { FAST_TIER_ORIGIN } from "../../src/compiler/types/DiagnosticOrigin";
+import { DiagnosticSeverity } from "../../src/compiler/types/SparkDiagnostic";
 import type { SparkProgram } from "../../src/compiler/types/SparkProgram";
 import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
 import { NO_START_SCENE_MESSAGE, playRefusalOf } from "../../src/compiler/utils/startScene";
@@ -123,6 +124,41 @@ describe("a store declaration's syntax errors (#3452)", () => {
     expect(reports.map(({ message }) => message)).toEqual(
       expect.arrayContaining([expect.stringContaining("Unknown tag"), "Expected identifier when parsing expression, got 'end'"]),
     );
+  });
+
+  const UNCLOSED = "This function is missing its closing `end` keyword.";
+
+  test.each<[string, string[], string[]]>([
+    ["an if expression with no else", ["store x = if a then 1"], ["0:10 Expected 'else' when parsing if then else expression"]],
+    [
+      "a value that is missing inside a function",
+      ["store f = function(a, b)", "  function inner = )", "end"],
+      [`0:10 ${UNCLOSED}`, "1:17 Expected '(' when parsing function, got '='", "1:19 Expected identifier when parsing expression, got ')'"],
+    ],
+    ["a function that is never closed", ["store x = function() return 1"], [`0:10 ${UNCLOSED}`]],
+    ["a value that is missing at the end of the line", ["store x = not"], ["0:13 Expected identifier when parsing expression, got <eof>"]],
+    [
+      "a method with no name",
+      ["store x = a:"],
+      ["0:11 Expected identifier when parsing method name, got <eof>", "0:12 Expected identifier when parsing method name, got <eof>"],
+    ],
+    [
+      "a type that is a number",
+      ["store a: 1 ) 3 4"],
+      [
+        "0:8 Expected type, got '1'",
+        "0:9 Expected identifier when parsing expression, got '1'",
+        "0:11 Expected identifier when parsing expression, got ')'",
+        "0:11 statement must be inside a scene or branch; the top level holds declarations only",
+        "0:13 Expected identifier when parsing expression, got '3'",
+        "0:15 Expected identifier when parsing expression, got '4'",
+      ],
+    ],
+  ])("leave out what the compile already says, and nothing else: %s", (_, declared, expected) => {
+    const { diagnostics } = project({ [MAIN]: lines(...declared, ...START) }).compile();
+    const errors = (diagnostics?.[MAIN] ?? []).filter((d) => d.severity === DiagnosticSeverity.Error);
+    const found = errors.map((d) => `${d.range.start.line}:${d.range.start.character} ${wordsOf(d.message)}`.replace(/(keyword\.) Without it.*/, "$1"));
+    expect(found.sort()).toEqual([...expected].sort());
   });
 });
 
