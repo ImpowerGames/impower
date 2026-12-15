@@ -1,3 +1,4 @@
+import type { DisplayRun } from "../../../sparkdown/src/display/displayRuns";
 import type { PrintedRowSide } from "./LineOptions";
 import { ScreenplayTokenType } from "./ScreenplayTokenType";
 
@@ -5,7 +6,7 @@ export interface ScreenplayToken {
   tag: ScreenplayTokenType;
   id?: string;
   text?: string;
-  styled?: string;
+  styled?: DisplayRun[];
   scene?: string | number;
   position?: "l" | "r";
   prefix?: string;

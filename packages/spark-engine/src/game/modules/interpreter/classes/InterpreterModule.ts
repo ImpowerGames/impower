@@ -1,5 +1,10 @@
 import { getCharacterIdentifier } from "@impower/sparkdown/src/compiler/utils/getCharacterIdentifier";
-import type { Value } from "@impower/sparkdown/src/vm";
+import type {
+  CarriedDirective,
+  DisplayCue,
+  DisplayRun,
+  Value,
+} from "@impower/sparkdown/src/vm";
 import { Module } from "../../../core/classes/Module";
 import type { Instructions } from "../../../core/types/Instructions";
 import type { ScriptLocation } from "../../../core/types/ScriptLocation";
@@ -54,12 +59,10 @@ export class InterpreterModule extends Module<
   );
 
   protected readonly _parser = new StoryLineParser(this._contextView, {
-    assetClauses: (kind, parsed) => this.assetClauses(kind, parsed),
-    createImageChunk: (content) => this.createImageChunk(content),
-    createAudioChunk: (content) => this.createAudioChunk(content),
-    createLoadChunk: (content) => this.createLoadChunk(content),
-    createLayoutChunk: (content) => this.createLayoutChunk(content),
-    createCutsceneChunk: (content) => this.createCutsceneChunk(content),
+    createImageChunk: (directive) => this.createImageChunk(directive),
+    createAudioChunk: (directive) => this.createAudioChunk(directive),
+    createLayoutChunk: (directive) => this.createLayoutChunk(directive),
+    createCutsceneChunk: (directive) => this.createCutsceneChunk(directive),
   });
 
   protected readonly _timeline = new BeatTimelineCompiler(this._contextView);
@@ -70,7 +73,7 @@ export class InterpreterModule extends Module<
     timeline: this._timeline,
     getState: () => this._state,
     parseLine: (content, target, options) => this.parse(content, target, options),
-    resolveCue: (declaration) => this.resolveCue(declaration),
+    resolveCue: (written) => this.resolveCue(written),
   });
 
   protected createContextSource(): InterpreterContextSource {
@@ -119,8 +122,8 @@ export class InterpreterModule extends Module<
 
   queue(
     tables: readonly Value[],
-    choices: string[],
-    content: string,
+    choices: readonly (readonly DisplayRun[])[],
+    content: readonly DisplayRun[],
     source?: ScriptLocation,
     presented?: boolean,
   ): void {
@@ -161,13 +164,17 @@ export class InterpreterModule extends Module<
     this._queueStore.clearQueuedBeats();
   }
 
-  plainText(content: string): string {
+  plainText(content: readonly DisplayRun[]): string {
     const target = "plain";
-    const instructions = this.parse(content, target, { choice: true });
+    const instructions = this.parse(content, target, { choice: true, playsDirectives: false });
     return (instructions.text?.[target] ?? []).map((event) => event.text ?? "").join("");
   }
 
-  parse(content: string, target: string, options?: InstructionOptions): Instructions {
+  parse(
+    content: readonly DisplayRun[],
+    target: string,
+    options?: InstructionOptions,
+  ): Instructions {
     const wasCollecting = this._collectingDirectives;
     this._collectingDirectives = true;
     let parsed: StoryLineParseResult;
@@ -177,7 +184,9 @@ export class InterpreterModule extends Module<
       this._collectingDirectives = wasCollecting;
     }
     this.forwardNoticedAssets(parsed);
-    return this.chunksToInstructions(parsed.phrases, [], target, options);
+    const result = this.chunksToInstructions(parsed.phrases, [], target, options);
+    if (parsed.shownEvents !== undefined) result.extended = { [target]: parsed.shownEvents };
+    return result;
   }
 
   protected forwardNoticedAssets(parsed: StoryLineParseResult): void {
@@ -189,8 +198,8 @@ export class InterpreterModule extends Module<
     }
   }
 
-  protected resolveCue(characterDeclaration: string): Cue {
-    return this._contextView.resolveCue(characterDeclaration);
+  protected resolveCue(written: DisplayCue): Cue {
+    return this._contextView.resolveCue(written);
   }
 
   protected getMinSynthDuration(
@@ -199,32 +208,28 @@ export class InterpreterModule extends Module<
     return this._contextView.getMinSynthDuration(synth);
   }
 
-  protected createImageChunk(imageTagContent: string): Chunk {
-    const chunk = this._parser.createImageChunk(imageTagContent);
+  protected createImageChunk(directive: CarriedDirective): Chunk {
+    const chunk = this._parser.createImageChunk(directive);
     if (!this._collectingDirectives && chunk.control !== "hide" && chunk.assets?.length) {
       this._assetNotice.notice("image", chunk.assets);
     }
     return chunk;
   }
 
-  protected createLayoutChunk(layoutTagContent: string): Chunk {
-    return this._parser.createLayoutChunk(layoutTagContent);
+  protected createLayoutChunk(directive: CarriedDirective): Chunk {
+    return this._parser.createLayoutChunk(directive);
   }
 
-  protected createLoadChunk(loadTagContent: string): Chunk {
-    return this._parser.createLoadChunk(loadTagContent);
-  }
-
-  protected createCutsceneChunk(cutsceneTagContent: string): Chunk {
-    const chunk = this._parser.createCutsceneChunk(cutsceneTagContent);
+  protected createCutsceneChunk(directive: CarriedDirective): Chunk {
+    const chunk = this._parser.createCutsceneChunk(directive);
     if (!this._collectingDirectives && chunk.target) {
       this._assetNotice.notice("image", [chunk.target]);
     }
     return chunk;
   }
 
-  protected createAudioChunk(audioTagContent: string): Chunk {
-    const chunk = this._parser.createAudioChunk(audioTagContent);
+  protected createAudioChunk(directive: CarriedDirective): Chunk {
+    const chunk = this._parser.createAudioChunk(directive);
     if (
       !this._collectingDirectives &&
       (chunk.control === "play" || chunk.control === "queue") &&
@@ -236,18 +241,12 @@ export class InterpreterModule extends Module<
   }
 
   protected createAssetChunk(
-    assetTagContent: string,
+    directive: CarriedDirective,
     tag: string,
     defaultControl: string,
     defaultTarget: string | undefined,
   ): Chunk {
-    return this._parser.createAssetChunk(assetTagContent, tag, defaultControl, defaultTarget);
-  }
-
-  protected assetClauses(
-    ...args: Parameters<StoryLineParser["assetClauses"]>
-  ): ReturnType<StoryLineParser["assetClauses"]> {
-    return this._parser.assetClauses(...args);
+    return this._parser.createAssetChunk(directive, tag, defaultControl, defaultTarget);
   }
 
   protected chunksToInstructions(

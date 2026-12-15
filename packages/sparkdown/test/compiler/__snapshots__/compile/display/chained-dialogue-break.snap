@@ -31,18 +31,26 @@
                   }
                 },
                 {
-                  "key": "character",
+                  "key": "cue",
                   "value": {
-                    "type": "StringExpression",
-                    "content": [
-                      "RAFFLES"
+                    "type": "ObjectExpression",
+                    "entries": [
+                      {
+                        "key": "name",
+                        "value": {
+                          "type": "RunsExpression",
+                          "content": [
+                            "RAFFLES"
+                          ]
+                        }
+                      }
                     ]
                   }
                 },
                 {
                   "key": "text",
                   "value": {
-                    "type": "StringExpression",
+                    "type": "RunsExpression",
                     "content": [
                       "Different rope!"
                     ]
@@ -77,18 +85,26 @@
                   }
                 },
                 {
-                  "key": "character",
+                  "key": "cue",
                   "value": {
-                    "type": "StringExpression",
-                    "content": [
-                      "RAFFLES"
+                    "type": "ObjectExpression",
+                    "entries": [
+                      {
+                        "key": "name",
+                        "value": {
+                          "type": "RunsExpression",
+                          "content": [
+                            "RAFFLES"
+                          ]
+                        }
+                      }
                     ]
                   }
                 },
                 {
                   "key": "text",
                   "value": {
-                    "type": "StringExpression",
+                    "type": "RunsExpression",
                     "content": [
                       "...I think."
                     ]

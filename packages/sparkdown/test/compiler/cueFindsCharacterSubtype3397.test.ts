@@ -130,9 +130,9 @@ describe("a define whose parent type descends from character (#3397)", () => {
   test("the runtime cue lookup resolves the cue to the subtype define", () => {
     const context = compile(scene(`  HERO:\n    Hi.\n`)).context as any;
     const names = characterNames(context);
-    expect(cueCharacter(context, names, "HERO")).toBe("hero");
-    expect(cueCharacter(context, names, "STRANGER")).toBe("hero");
-    expect(cueCharacter(context, names, "SARGE")).toBe("sergeant");
+    expect(cueCharacter(context, names, { name: [{ kind: "text", text: "HERO" }] })).toBe("hero");
+    expect(cueCharacter(context, names, { name: [{ kind: "text", text: "STRANGER" }] })).toBe("hero");
+    expect(cueCharacter(context, names, { name: [{ kind: "text", text: "SARGE" }] })).toBe("sergeant");
   });
 
   test("two defines that name each other as parent compile, stay out of character, and leave a valid subtype found", () => {

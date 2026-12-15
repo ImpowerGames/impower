@@ -3,7 +3,8 @@ import type { PageLine } from "../types/DocumentSpan";
 import type { FormattedText } from "../types/FormattedText";
 import type { PrintedRowSide } from "../types/LineOptions";
 import type { ScreenplayToken } from "../types/ScreenplayToken";
-import { isStyleCode } from "../../../sparkdown/src/display/displayStyle";
+import { plainText } from "../../../sparkdown/src/display/displayRuns";
+import { textRuns } from "./styledRuns";
 import { insertAnchor, insertedAt, UNPLACED } from "./printedPosition";
 
 export const GLUED_ALTERNATOR_BLOCKS: ReadonlySet<string> = new Set([
@@ -92,9 +93,10 @@ const anchorAfter = (at: readonly number[]): number | undefined => {
 const insertedRun = (length: number, anchor: number | undefined): number[] =>
   new Array<number>(length).fill(anchor === undefined ? UNPLACED : insertedAt(anchor));
 
-const printedValue = (token: ScreenplayToken) => (token.prefix ?? "") + (token.styled ?? token.text ?? "");
+const printedValue = (token: ScreenplayToken) =>
+  (token.prefix ?? "") + (token.styled ? plainText(token.styled) : (token.text ?? ""));
 
-const isPrinted = (character: string) => !isStyleCode(character) && /\S/.test(character);
+const isPrinted = (character: string) => /\S/.test(character);
 
 const printsText = (token: ScreenplayToken) => [...printedValue(token)].some(isPrinted);
 
@@ -118,7 +120,7 @@ const markRow = (
   return {
     tag: "action",
     text,
-    styled: text,
+    styled: textRuns(text),
     source: [],
     row,
     ...(positions ? { at: insertedRun(text.length, anchor) } : {}),

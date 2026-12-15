@@ -31,37 +31,53 @@
                   }
                 },
                 {
-                  "key": "character",
+                  "key": "cue",
                   "value": {
-                    "type": "StringExpression",
-                    "content": [
-                      "N"
+                    "type": "ObjectExpression",
+                    "entries": [
+                      {
+                        "key": "name",
+                        "value": {
+                          "type": "RunsExpression",
+                          "content": [
+                            "N"
+                          ]
+                        }
+                      }
                     ]
                   }
                 },
                 {
                   "key": "text",
                   "value": {
-                    "type": "StringExpression",
+                    "type": "RunsExpression",
                     "content": [
                       "Hello ",
-                      "",
+                      {
+                        "run": "valueOpen"
+                      },
                       {
                         "type": "VariableReference",
                         "path": [
                           "name"
                         ]
                       },
-                      "",
+                      {
+                        "run": "valueClose"
+                      },
                       ".\nScore is ",
-                      "",
+                      {
+                        "run": "valueOpen"
+                      },
                       {
                         "type": "VariableReference",
                         "path": [
                           "score"
                         ]
                       },
-                      "",
+                      {
+                        "run": "valueClose"
+                      },
                       "."
                     ]
                   }

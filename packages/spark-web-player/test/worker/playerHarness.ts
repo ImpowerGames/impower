@@ -195,6 +195,22 @@ export const lettersIn = (root: SnapshotNode, cls: string): string => {
   return out;
 };
 
+const paintsNothing = (node: any) =>
+  node.class === "instance" &&
+  node.tag === "span" &&
+  !node.children &&
+  !node.attrs &&
+  (node.style === undefined || node.style === "background-image: none;");
+
+export const atRest = (node: any): any => {
+  if (!node?.children) {
+    return node;
+  }
+  const { children, ...rest } = node;
+  const kept = children.filter((child: any) => !paintsNothing(child)).map(atRest);
+  return kept.length > 0 ? { ...rest, children: kept } : rest;
+};
+
 export interface PlayerHarnessOptions {
   files: { uri: string; text?: string; type?: string; name?: string; ext?: string; data?: string }[];
   startFrom: { file: string; line: number };

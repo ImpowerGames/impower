@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { Coordinator } from "../../src/game/core/classes/Coordinator";
 import { BEAT_LEAD_MS } from "../../src/game/core/utils/sharedClock";
 import { createHarness, flushMicrotasks } from "../ui/harness/uiTestHarness";
+import { runsOf } from "../harness/markedRuns";
 
 const ASSETS: File[] = [
   { uri: "inmemory:///room.png", type: "image", name: "room", ext: "png", src: "/file:/proj/room.png?v=1" },
@@ -117,7 +118,7 @@ describe("AssetModule, after review", () => {
     const h = createHarness(`scene A\n  Hi.\nend\n`, 0, { assets: ASSETS, beforeConnect: playing });
     await h.ready;
     h.reset();
-    h.game.module.interpreter.parse("[[show backdrop room2]] Hello", "main", {} as any);
+    h.game.module.interpreter.parse(runsOf("[[show backdrop room2]] Hello"), "main", {} as any);
     const prefetch = byMethod(h.messages, "assets/prefetch");
     expect(prefetch).toHaveLength(1);
     expect(itemKeys(prefetch[0])).toEqual(["/file:/proj/room2.png?v=1"]);

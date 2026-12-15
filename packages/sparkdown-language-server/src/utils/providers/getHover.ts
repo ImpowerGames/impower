@@ -43,6 +43,8 @@ import { getPresenceBlockHover, SHOWING_DOCUMENTATION } from "./presenceBlockHel
 import { getSelectorAttributeHover } from "./selectorAttributeHelp";
 import { getVariantPropHover } from "./variantPropHelp";
 import { getSynthFieldHover } from "./synthFieldHelp";
+import { getDefineVariableHover } from "./defineVariableHelp";
+import { type AnnotatedScript } from "../annotations/getDeclarationScopes";
 import {
   MarkupKind,
   type Hover,
@@ -473,6 +475,7 @@ export const getHover = async (
   config: SparkdownCompilerConfig | undefined,
   position: Position,
   options?: ImageCompositeOptions,
+  scripts?: () => Map<string, AnnotatedScript>,
 ): Promise<Hover | null> => {
   if (document && tree) {
     const glueHover = getGlueHover(document, tree, position);
@@ -538,6 +541,17 @@ export const getHover = async (
     const kindLayoutHover = getKindLayoutHover(document, tree, position, program);
     if (kindLayoutHover) {
       return kindLayoutHover;
+    }
+    const defineVariableHover = annotations
+      ? getDefineVariableHover(
+          document,
+          tree,
+          position,
+          scripts ?? (() => new Map([[document.uri, { annotations, tree, read: (from: number, to: number) => document.read(from, to) }]])),
+        )
+      : null;
+    if (defineVariableHover) {
+      return defineVariableHover;
     }
     const styleValueHover = getStyleValueHover(document, tree, position);
     if (styleValueHover) {

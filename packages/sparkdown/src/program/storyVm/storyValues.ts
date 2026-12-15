@@ -1,6 +1,8 @@
 import { tableFromPairs } from "../../runtime/evaluation";
 import type { InkObject } from "../../runtime/Object";
 import type { VmContext } from "../../runtime/VmContext";
+import type { DisplayRun } from "../../display/displayRuns";
+import { RunsValue } from "../../runtime/RunsValue";
 import { stdLibMarkerMapName } from "../../runtime/StdLibMarker";
 import {
   AbstractValue,
@@ -105,6 +107,8 @@ const copyTable = (table: ObjectValue, within: Set<ObjectValue>): Value => {
 export const copyFields = (table: ObjectValue, keep: (field: InkObject) => boolean): ValueMap =>
   copyMap(table, new Set([table]), keep);
 
+export const copyRuns = (runs: readonly DisplayRun[]): DisplayRun[] => JSON.parse(JSON.stringify(runs)) as DisplayRun[];
+
 const copyOutOrUndefined = (
   value: InkObject | null | undefined,
   within: Set<ObjectValue>,
@@ -112,6 +116,9 @@ const copyOutOrUndefined = (
   const one = single(value);
   if (isStoryTable(one)) {
     return copyTable(one, within);
+  }
+  if (one instanceof RunsValue) {
+    return copyRuns(one.runs) as unknown as Value;
   }
   return scalarOf(one);
 };

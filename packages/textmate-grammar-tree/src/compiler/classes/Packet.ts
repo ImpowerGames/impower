@@ -6,7 +6,13 @@ import { type GrammarToken, type ParserAction } from "../../core";
 import { type TokenizerResume } from "../../grammar/classes/ResumableTokenizer";
 
 import { search } from "../utils/search";
-import { Chunk } from "./Chunk";
+import { Chunk, type Shift, UNSHIFTED } from "./Chunk";
+
+export interface RebasedChunk {
+  chunk: Chunk;
+  start: number;
+  shift: Readonly<Shift>;
+}
 
 export class Packet {
   chunks: Chunk[] = [];
@@ -85,18 +91,19 @@ export class Packet {
     if (this.pendingSplits.length > 0 && from >= this.pendingSplits[0]!.at) {
       const { at, resume } = this.pendingSplits.shift()!;
       if (current && !current.endsPure && current.from < at && current.to <= at) {
+        const previous = this.chunks[this.chunks.length - 1]!;
         current = new Chunk(at, true);
-        current.inheritFrom(this.chunks[this.chunks.length - 1]!);
+        this.open(current);
+        current.inheritFrom(previous);
         current.attachResume(resume);
         current.spliceSafe = spliceStateAccountsForSeeds(resume, current);
-        this.chunks.push(current);
         newChunk = true;
       }
     }
 
     if (!current || current.endsPure) {
       current = new Chunk(from);
-      this.chunks.push(current);
+      this.open(current);
       newChunk = true;
     }
 
@@ -105,7 +112,7 @@ export class Packet {
     if (current.endsPure && current.to !== this.heldPureSplitAt) {
       const splitAt = current.to;
       current = new Chunk(splitAt, true);
-      this.chunks.push(current);
+      this.open(current);
     }
 
     return newChunk;
@@ -188,32 +195,40 @@ export class Packet {
     return { left, right };
   }
 
-  slide(index: number, offset: number, cutLeft = false) {
+  slide(
+    offset: number,
+    shift: Shift,
+    behind: readonly Chunk[],
+    rebased?: RebasedChunk[],
+  ) {
     if (!offset) {
-      return this;
+      return;
     }
-    if (this.chunks.length === 0) {
-      return this;
+    for (let i = behind.length - 1; i >= 0 && behind[i]!.shift === shift; i--) {
+      Packet.rebase(behind[i]!, UNSHIFTED, rebased);
     }
-    if (this.chunks.length === 1) {
-      this.last!.offset(offset);
-      return this;
+    const chunks = this.chunks;
+    for (let i = 0; i < chunks.length && chunks[i]!.shift !== shift; i++) {
+      Packet.rebase(chunks[i]!, shift, rebased);
     }
+    shift.delta += offset;
+  }
 
-    if (!this.get(index)) {
-      throw new Error(`Tried to slide packet on invalid index: ${index}`);
-    }
+  private static rebase(
+    chunk: Chunk,
+    shift: Readonly<Shift>,
+    rebased: RebasedChunk[] | undefined,
+  ) {
+    rebased?.push({ chunk, start: chunk.start, shift: chunk.shift });
+    chunk.rebase(shift);
+  }
 
-    if (cutLeft) {
-      this.chunks = this.chunks.slice(index);
+  private open(chunk: Chunk) {
+    const previous = this.chunks[this.chunks.length - 1];
+    if (previous) {
+      chunk.rebase(previous.shift);
     }
-
-    for (let i = cutLeft ? 0 : index; i < this.chunks.length; i++) {
-      const chunk = this.chunks[i]!;
-      chunk.offset(offset);
-    }
-
-    return this;
+    this.chunks.push(chunk);
   }
 
   append(right: Packet) {

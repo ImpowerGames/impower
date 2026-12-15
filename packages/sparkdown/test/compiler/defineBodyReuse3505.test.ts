@@ -136,6 +136,28 @@ const messagesOf = (program: ReturnType<typeof compiledProgram>) =>
     .flat()
     .map((d) => (typeof d.message === "string" ? d.message : d.message.value));
 
+describe("a morph body naming a variable follows the variable's declaration in another script (#3505)", () => {
+  const VARS = "file:///proj/vars.sd";
+  const MORPH = ["define morph.bend {", "  method = how", "  timing {", '    trigger = "change"', "  }", "}", "", "scene start", "  Hi.", "end", ""].join("\n");
+  const methodOf = (program: { morphs?: { recipes?: Record<string, string> } }) => JSON.parse(program.morphs?.recipes?.["bend"] ?? "{}").method;
+
+  test("an edit to the variable's script alone, leaving the morph's tree as it was, changes the morph's value", () => {
+    const compiler = new SparkdownCompiler();
+    compiler.configure({
+      files: [
+        { uri: MAIN, type: "script", name: "main", ext: "sd", text: MORPH, version: 1, languageId: "sparkdown" },
+        { uri: VARS, type: "script", name: "vars", ext: "sd", text: 'const how = "bend"\n', version: 1, languageId: "sparkdown" },
+      ],
+    } as never);
+    expect(methodOf(quiet(() => compiler.compile({ textDocument: { uri: MAIN } })).program as never)).toBe("bend");
+    compiler.updateDocument({
+      textDocument: { uri: VARS, version: 2 },
+      contentChanges: [{ range: { start: { line: 0, character: 12 }, end: { line: 0, character: 18 } }, text: '"trace"' }],
+    } as never);
+    expect(methodOf(quiet(() => compiler.compile({ textDocument: { uri: MAIN } })).program as never)).toBe("trace");
+  });
+});
+
 describe("a define value followed by an unclosed block comment reads as it does alone (#3505)", () => {
   test.each([
     ["  age = 42", { age: 42 }],

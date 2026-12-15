@@ -1,4 +1,3 @@
-import { stripStyleCodes } from "@impower/sparkdown/src/display/displayStyle";
 import { beatKindOfTarget } from "../constants/BEAT_KIND_OF_TARGET";
 import type { TextInstruction } from "../types/Instruction";
 import type { Instructions } from "../types/Instructions";
@@ -6,7 +5,7 @@ import type { ShownBeatDescription, ShownBeatWrite } from "../types/ShownBeatDes
 
 const NAME_TARGET = "character_name";
 
-const plain = (text: string) => stripStyleCodes(text).replace(/\s+/g, " ").trim();
+const plain = (text: string) => text.replace(/\s+/g, " ").trim();
 
 const written = (events: readonly TextInstruction[] | undefined) =>
   (events ?? []).map((event) => event.text ?? "").join("");

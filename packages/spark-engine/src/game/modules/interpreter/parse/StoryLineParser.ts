@@ -1,32 +1,16 @@
 import { LayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
+import { readDirective } from "@impower/sparkdown/src/compiler/utils/readDirective";
 import {
-  directiveKind,
-  directiveOwners,
-  readDirective,
-  type DirectiveClause,
-  type DirectiveKind,
-} from "@impower/sparkdown/src/compiler/utils/readDirective";
-import {
-  SCAN_CLOSE,
-  SCAN_OPEN,
-  SPAN_CLOSE,
-  isStyleCode,
-  readSpanOpen,
-  readTagCode,
-  stripTagCodes,
-  trimStyled,
-} from "@impower/sparkdown/src/display/displayStyle";
+  carryDirective,
+  compileTag,
+  splitRunLines,
+  trimRuns,
+  type CarriedDirective,
+  type CompiledTag,
+  type DisplayRun,
+} from "@impower/sparkdown/src/display/displayRuns";
 import { markTags } from "@impower/sparkdown/src/display/shorthandTags";
-import {
-  EFFECT_TAGS,
-  LOOK_TAGS,
-  readStoryTag,
-  readTextCommandAt,
-  storyTagLevel,
-} from "@impower/sparkdown/src/display/storyTags";
-import type { WithInstruction } from "../../../core/types/Instruction";
-import { getNumberValue } from "../../../core/utils/getNumberValue";
-import { getTimeValue } from "../../../core/utils/getTimeValue";
+import { EFFECT_TAGS, LOOK_TAGS, readTextCommandAt } from "@impower/sparkdown/src/display/storyTags";
 import { mergeStyles } from "../../ui/utils/parseRichText";
 import type { Matcher } from "../classes/helpers/Matcher";
 import type { InterpreterContextView } from "../context/InterpreterContextView";
@@ -35,17 +19,25 @@ import type { InstructionOptions } from "../types/InstructionOptions";
 import type { Phrase } from "../types/Phrase";
 import { getSyllableLength } from "../utils/getSyllableLength";
 import {
-  CHAR_REGEX,
-  PARENTHETICAL_REGEX,
   SCANNED_MARKS,
+  cellsOf,
   isDash,
   isSpace,
   isWhitespace,
-  lookStyle,
+  parentheticalText,
   sameLook,
   stressPauseScale,
+  valueText,
+  type Cell,
   type StressPauseMark,
 } from "./storyLineTokens";
+
+const SHOWN_END: CompiledTag = { name: "" };
+
+interface ScannedLine {
+  readonly cells: readonly Cell[];
+  readonly chars: readonly string[];
+}
 
 interface ActiveLook {
   name: string;
@@ -88,9 +80,9 @@ interface LineScanState {
   hidden: boolean;
   raw: boolean;
   currChunk: Chunk | undefined;
+  showing: boolean;
+  shownEvents: number;
   readonly activeMarks: string[];
-  readonly spanMarks: string[];
-  scanDepth: number;
   spanRaw: boolean;
   alignModifier: string;
   speedModifier: number;
@@ -104,18 +96,14 @@ export interface StoryLineParseResult {
   phrases: Phrase[];
   noticedImages: string[];
   noticedAudio: string[];
+  shownEvents?: number;
 }
 
 export interface StoryDirectiveHooks {
-  assetClauses?: (
-    kind: DirectiveKind,
-    parsed: readonly DirectiveClause<{ text: string }>[],
-  ) => { clauses: Record<string, unknown>; with?: WithInstruction[] };
-  createImageChunk?: (content: string) => Chunk;
-  createAudioChunk?: (content: string) => Chunk;
-  createLoadChunk?: (content: string) => Chunk;
-  createLayoutChunk?: (content: string) => Chunk;
-  createCutsceneChunk?: (content: string) => Chunk;
+  createImageChunk?: (directive: CarriedDirective) => Chunk;
+  createAudioChunk?: (directive: CarriedDirective) => Chunk;
+  createLayoutChunk?: (directive: CarriedDirective) => Chunk;
+  createCutsceneChunk?: (directive: CarriedDirective) => Chunk;
 }
 
 const startNewPhrase = (state: LineScanState): void => {
@@ -151,13 +139,20 @@ export class StoryLineParser {
     this._hooks = hooks;
   }
 
-  parse(content: string, target: string, options?: InstructionOptions): StoryLineParseResult {
+  parse(
+    content: readonly DisplayRun[],
+    target: string,
+    options?: InstructionOptions,
+  ): StoryLineParseResult {
     const state = this.createScanState(target, options);
-    const lines = trimStyled(content ?? "").split("\n");
+    const runs: readonly DisplayRun[] = options?.shown
+      ? [...options.shown, { kind: "tag", tag: SHOWN_END }, ...(content ?? [])]
+      : (content ?? []);
+    const lines = splitRunLines(trimRuns(runs));
     for (let l = 0; l < lines.length; l += 1) {
-      const line = trimStyled(lines[l]!, { end: false });
+      const line = trimRuns(lines[l]!, { end: false });
       resetLineTags(state);
-      if (stripTagCodes(line).match(PARENTHETICAL_REGEX)) {
+      if (parentheticalText(line) !== undefined) {
         state.alignModifier = "center";
         state.speedModifier = 0;
         this.processLine(state, line);
@@ -168,52 +163,32 @@ export class StoryLineParser {
         this.appendLineBreak(state, line, linePhrases);
       }
     }
+    if (state.showing) this.closeShown(state);
     return {
       phrases: state.allPhrases,
       noticedImages: state.noticedImages,
       noticedAudio: state.noticedAudio,
+      ...(options?.shown ? { shownEvents: state.shownEvents } : {}),
     };
   }
 
-  createImageChunk(imageTagContent: string): Chunk {
-    return this.createAssetChunk(imageTagContent, "image", "show", this._contextView.defaultLayer);
+  createImageChunk(directive: CarriedDirective): Chunk {
+    return this.createAssetChunk(directive, "image", "show", this._contextView.defaultLayer);
   }
 
-  createLayoutChunk(layoutTagContent: string): Chunk {
-    const verb = layoutTagContent.replaceAll("\t", " ").trim().split(" ")[0];
-    const layoutChunk =
-      verb === LayoutVerb.navigate
-        ? this.createNavigateChunk(layoutTagContent)
-        : this.createAssetChunk(layoutTagContent, "layout", LayoutVerb.open, "");
+  createLayoutChunk(directive: CarriedDirective): Chunk {
+    const layoutChunk = this.createAssetChunk(directive, "layout", LayoutVerb.open, "");
     this.applyScreenWaitDuration(layoutChunk);
     return layoutChunk;
   }
 
-  createNavigateChunk(navigateTagContent: string): Chunk {
-    const reading = readDirective("image", navigateTagContent, "layout");
-    const resolveClauses = this._hooks?.assetClauses ?? this.assetClauses.bind(this);
-    return {
-      tag: "layout",
-      control: LayoutVerb.navigate,
-      target: reading.target?.text ?? "",
-      assets: reading.destination ? [reading.destination.text] : [],
-      ...resolveClauses("layout", reading.clauses),
-      duration: 0,
-      speed: 1,
-    };
+  createCutsceneChunk(directive: CarriedDirective): Chunk {
+    return this.createAssetChunk(directive, "cutscene", "play", "");
   }
 
-  createLoadChunk(loadTagContent: string): Chunk {
-    return this.createAssetChunk(loadTagContent, "load", "load", "");
-  }
-
-  createCutsceneChunk(cutsceneTagContent: string): Chunk {
-    return this.createAssetChunk(cutsceneTagContent, "cutscene", "play", "");
-  }
-
-  createAudioChunk(audioTagContent: string): Chunk {
+  createAudioChunk(directive: CarriedDirective): Chunk {
     const audioChunk = this.createAssetChunk(
-      audioTagContent,
+      directive,
       "audio",
       "play",
       this._contextView.defaultChannel,
@@ -226,59 +201,23 @@ export class StoryLineParser {
   }
 
   createAssetChunk(
-    assetTagContent: string,
+    directive: CarriedDirective,
     tag: string,
     defaultControl: string,
     defaultTarget: string | undefined,
   ): Chunk {
-    const kind = tag as DirectiveKind;
-    const reading = readDirective(kind === "audio" ? "audio" : "image", assetTagContent, kind);
-    const resolveClauses = this._hooks?.assetClauses ?? this.assetClauses.bind(this);
-    const { clauses, ...owned } = resolveClauses(kind, reading.clauses);
-    const framing =
-      kind === "image"
-        ? reading.clauses.findLast((clause) => clause.word.text === "to")
-        : undefined;
-    if (framing) clauses["to"] = framing.value?.text;
     return {
       tag,
-      control: reading.control?.text ?? defaultControl,
-      target: reading.target?.text ?? defaultTarget,
-      assets: reading.names.map((name) => name.text),
-      clauses,
-      ...owned,
+      control: directive.control ?? defaultControl,
+      target: directive.target ?? defaultTarget,
+      assets: [...directive.assets],
+      clauses: { ...directive.clauses },
+      ...(directive.with
+        ? { with: directive.with.map((entry) => ({ name: entry.name, ...entry.clauses })) }
+        : {}),
       duration: 0,
       speed: 1,
     };
-  }
-
-  assetClauses(
-    kind: DirectiveKind,
-    parsed: readonly DirectiveClause<{ text: string }>[],
-  ): { clauses: Record<string, unknown>; with?: WithInstruction[] } {
-    const owners = directiveOwners(kind, parsed);
-    const entries = owners.withs.flatMap((entry): WithInstruction[] =>
-      entry.name ? [{ name: entry.name.text, ...this.assetClauseValues(entry.clauses) }] : [],
-    );
-    return {
-      clauses: this.assetClauseValues(owners.line),
-      ...(entries.length > 0 ? { with: entries } : {}),
-    };
-  }
-
-  assetClauseValues(parsed: readonly DirectiveClause<{ text: string }>[]): Record<string, unknown> {
-    const clauses: Record<string, unknown> = {};
-    for (const { word, takesValue, value } of parsed) {
-      const key = word.text;
-      clauses[key] = !takesValue
-        ? true
-        : key === "after" || key === "over"
-          ? getTimeValue(value?.text)
-          : key === "to"
-            ? getNumberValue(value?.text)
-            : value?.text;
-    }
-    return clauses;
   }
 
   protected applyScreenWaitDuration(screenChunk: Chunk): void {
@@ -307,9 +246,9 @@ export class StoryLineParser {
       hidden: false,
       raw: false,
       currChunk: undefined,
+      showing: options?.shown !== undefined,
+      shownEvents: 0,
       activeMarks: [],
-      spanMarks: [],
-      scanDepth: 0,
       spanRaw: false,
       alignModifier: "",
       speedModifier: 1,
@@ -348,8 +287,12 @@ export class StoryLineParser {
     };
   }
 
-  protected appendLineBreak(state: LineScanState, line: string, linePhrases: Phrase[]): void {
-    if (line) {
+  protected appendLineBreak(
+    state: LineScanState,
+    line: readonly DisplayRun[],
+    linePhrases: Phrase[],
+  ): void {
+    if (line.length > 0) {
       const lastTextPhrase = linePhrases.findLast((phrase) => phrase.text);
       if (lastTextPhrase) {
         lastTextPhrase.text += "\n";
@@ -365,179 +308,194 @@ export class StoryLineParser {
     }
   }
 
-  protected processLine(state: LineScanState, textLine: string): Phrase[] {
+  protected processLine(state: LineScanState, textLine: readonly DisplayRun[]): Phrase[] {
     state.linePhrases = [];
     state.timing = this.resolveLineTiming(state.textTarget, state.options);
     startNewPhrase(state);
-    const chars = textLine.match(CHAR_REGEX);
-    if (!chars) return state.linePhrases;
-
+    const cells = cellsOf(textLine);
+    const line: ScannedLine = {
+      cells,
+      chars: cells.map((cell) => (cell.kind === "char" ? cell.char : "")),
+    };
     let i = 0;
-    while (i < chars.length) {
-      const afterCode = this.consumeTagOrStyleCode(state, chars, i);
-      if (afterCode !== null) {
-        i = afterCode;
+    while (i < cells.length) {
+      const next = this.consumeCell(state, line, i);
+      if (next !== null) {
+        i = next;
         continue;
       }
-      if (!state.escaped) {
-        const afterSyntax = this.consumeUnescapedSyntax(state, chars, i);
-        if (afterSyntax !== null) {
-          i = afterSyntax;
-          continue;
-        }
-      }
+      const cell = cells[i]!;
+      state.spanRaw = cell.kind === "char" && cell.raw;
       state.escaped = false;
       if (state.hidden) {
-        if (chars[i] === "\n") state.hidden = false;
+        if (line.chars[i] === "\n") state.hidden = false;
         i += 1;
         continue;
       }
-      this.appendVisibleChar(state, chars, i);
+      this.appendVisibleChar(state, line.chars, i);
       i += 1;
     }
     return state.linePhrases;
   }
 
-  protected consumeTagOrStyleCode(
-    state: LineScanState,
-    chars: readonly string[],
-    index: number,
-  ): number | null {
-    const tagCode = readTagCode(chars as string[], index);
-    if (tagCode) {
-      this.actOnTag(state, tagCode.content);
-      return tagCode.next;
+  protected consumeCell(state: LineScanState, line: ScannedLine, index: number): number | null {
+    const cell = line.cells[index]!;
+    if (cell.kind === "tag") {
+      this.actOnTag(state, cell.tag);
+      return index + 1;
     }
-    const char = chars[index] ?? "";
-    if (!isStyleCode(char)) return null;
-    const opened = readSpanOpen(chars as string[], index);
-    const next = opened ? opened.next : index + 1;
-    if (char === SCAN_OPEN || char === SCAN_CLOSE) {
-      state.scanDepth = Math.max(0, state.scanDepth + (char === SCAN_OPEN ? 1 : -1));
+    if (cell.kind === "directive") {
+      this.playDirective(state, cell.directive);
+      let next = index + 1;
+      while (next < line.cells.length && this.isUnrawSpace(line, next)) next += 1;
+      return next;
+    }
+    if (cell.kind === "valueOpen" || cell.kind === "valueClose") {
       this.closeMarks(state, state.activeMarks.length);
       state.raw = false;
       state.escaped = false;
-    } else if (opened) {
-      state.spanMarks.push(opened.mark);
-    } else if (char === SPAN_CLOSE) {
-      state.spanMarks.pop();
+      return index + 1;
     }
-    state.spanRaw = state.spanMarks.some((mark) => mark.startsWith("`"));
-    return next;
+    if (state.escaped) return null;
+    if (!cell.value && !cell.raw && cell.char === "\\") {
+      state.escaped = true;
+      return index + 1;
+    }
+    return cell.value ? this.consumeValueSyntax(state, line, index) : null;
   }
 
-  protected consumeUnescapedSyntax(
+  protected isUnrawSpace(line: ScannedLine, index: number): boolean {
+    const cell = line.cells[index];
+    return cell?.kind === "char" && !cell.raw && isSpace(line.chars[index]);
+  }
+
+  protected consumeValueSyntax(
     state: LineScanState,
-    chars: readonly string[],
+    line: ScannedLine,
     index: number,
   ): number | null {
+    const { chars } = line;
     const char = chars[index] ?? "";
     const nextChar = chars[index + 1] ?? "";
-    const scanning = state.scanDepth > 0;
-    if (scanning && char === "`") {
+    if (char === "`") {
       state.raw = !state.raw;
       return index + 1;
     }
-    if (state.raw || state.spanRaw) return null;
+    if (state.raw) return null;
     if (char === "\\") {
       state.escaped = true;
       return index + 1;
     }
-    if (char === "[" && nextChar === "[") return this.scanBracketDirective(state, chars, index, "]");
-    if (char === "(" && nextChar === "(") return this.scanBracketDirective(state, chars, index, ")");
-    if (scanning && char === "<") {
-      const afterCommand = this.consumeScannedTextCommand(state, chars, index);
+    if (char === "[" && nextChar === "[") return this.scanBracketDirective(state, line, index, "image");
+    if (char === "(" && nextChar === "(") return this.scanBracketDirective(state, line, index, "audio");
+    if (char === "<") {
+      const afterCommand = this.consumeScannedTextCommand(state, line, index);
       if (afterCommand !== null) return afterCommand;
     }
-    const styleMarker = scanning
-      ? SCANNED_MARKS.find((m) => m === chars.slice(index, index + m.length).join(""))
-      : undefined;
+    const styleMarker = SCANNED_MARKS.find(
+      (m) => m === chars.slice(index, index + m.length).join(""),
+    );
     return styleMarker ? this.consumeScannedStyleMarker(state, chars, index, styleMarker) : null;
   }
 
   protected scanBracketDirective(
     state: LineScanState,
-    chars: readonly string[],
+    line: ScannedLine,
     startIndex: number,
-    closer: "]" | ")",
+    bracket: "image" | "audio",
   ): number {
-    let tagContent = "";
-    let i = startIndex + 2;
-    while (i < chars.length) {
-      if (chars[i] === closer && chars[i + 1] === closer) {
-        const chunk =
-          closer === "]"
-            ? this.buildImageBracketChunk(state, tagContent)
-            : this.buildAudioBracketChunk(state, tagContent);
-        const phrase: Phrase = { target: chunk.target, chunks: [chunk] };
-        state.linePhrases.push(phrase);
-        state.allPhrases.push(phrase);
-        startNewPhrase(state);
-        i += 2;
-        while (i < chars.length && isSpace(chars[i])) i += 1;
-        return i;
-      }
-      tagContent += chars[i];
-      i += 1;
+    const { chars } = line;
+    const body = valueText(line.cells, startIndex + 2);
+    const close = body.indexOf(bracket === "image" ? "]]" : "))");
+    if (close < 0) {
+      state.escaped = true;
+      return startIndex;
     }
-    state.escaped = true;
-    return startIndex;
+    this.playDirective(state, carryDirective(readDirective(bracket, body.slice(0, close))));
+    let i = startIndex;
+    for (let read = 0; read < close + 4; i += 1) {
+      read += chars[i]!.length;
+    }
+    while (i < chars.length && isSpace(chars[i])) i += 1;
+    return i;
   }
 
-  protected buildImageBracketChunk(state: LineScanState, imageTagContent: string): Chunk {
-    const kind = directiveKind("image", imageTagContent);
-    if (kind === "load") {
-      return (this._hooks?.createLoadChunk ?? this.createLoadChunk.bind(this))(imageTagContent);
+  protected playDirective(state: LineScanState, directive: CarriedDirective): void {
+    if (state.showing || state.options?.playsDirectives === false) {
+      startNewPhrase(state);
+      return;
     }
-    if (kind === "layout") {
-      return (this._hooks?.createLayoutChunk ?? this.createLayoutChunk.bind(this))(imageTagContent);
+    const chunk = this.directiveChunk(state, directive);
+    const phrase: Phrase = { target: chunk.target, chunks: [chunk] };
+    state.linePhrases.push(phrase);
+    state.allPhrases.push(phrase);
+    startNewPhrase(state);
+  }
+
+  protected directiveChunk(state: LineScanState, directive: CarriedDirective): Chunk {
+    switch (directive.kind) {
+      case "load":
+        return this.createAssetChunk(directive, "load", "load", "");
+      case "layout":
+        return (this._hooks?.createLayoutChunk ?? this.createLayoutChunk.bind(this))(directive);
+      case "cutscene":
+        return this.buildCutsceneChunk(state, directive);
+      case "audio":
+        return this.buildAudioChunk(state, directive);
+      default:
+        return this.buildImageChunk(state, directive);
     }
-    if (kind === "cutscene") {
-      const chunk = (this._hooks?.createCutsceneChunk ?? this.createCutsceneChunk.bind(this))(
-        imageTagContent,
-      );
-      if (chunk.target) state.noticedImages.push(chunk.target);
-      return chunk;
-    }
-    const chunk = (this._hooks?.createImageChunk ?? this.createImageChunk.bind(this))(
-      imageTagContent,
+  }
+
+  protected buildCutsceneChunk(state: LineScanState, directive: CarriedDirective): Chunk {
+    const chunk = (this._hooks?.createCutsceneChunk ?? this.createCutsceneChunk.bind(this))(
+      directive,
     );
+    if (chunk.target) state.noticedImages.push(chunk.target);
+    return chunk;
+  }
+
+  protected buildImageChunk(state: LineScanState, directive: CarriedDirective): Chunk {
+    const chunk = (this._hooks?.createImageChunk ?? this.createImageChunk.bind(this))(directive);
     if (chunk.control !== "hide" && chunk.assets?.length) {
       state.noticedImages.push(...chunk.assets);
     }
     return chunk;
   }
 
-  protected buildAudioBracketChunk(state: LineScanState, audioTagContent: string): Chunk {
-    const chunk = (this._hooks?.createAudioChunk ?? this.createAudioChunk.bind(this))(
-      audioTagContent,
-    );
+  protected buildAudioChunk(state: LineScanState, directive: CarriedDirective): Chunk {
+    const chunk = (this._hooks?.createAudioChunk ?? this.createAudioChunk.bind(this))(directive);
     if ((chunk.control === "play" || chunk.control === "queue") && chunk.assets?.length) {
       state.noticedAudio.push(...chunk.assets);
     }
     return chunk;
   }
 
+  protected closeShown(state: LineScanState): void {
+    state.showing = false;
+    state.currChunk = undefined;
+    for (const phrase of state.allPhrases) {
+      for (const chunk of phrase.chunks ?? []) {
+        chunk.shown = true;
+        if (chunk.text != null && (phrase.target || "") === state.textTarget) {
+          state.shownEvents += 1;
+        }
+      }
+    }
+  }
+
   protected consumeScannedTextCommand(
     state: LineScanState,
-    chars: readonly string[],
+    line: ScannedLine,
     startIndex: number,
   ): number | null {
-    let valueEnd = startIndex;
-    while (
-      valueEnd < chars.length &&
-      chars[valueEnd] !== SCAN_OPEN &&
-      chars[valueEnd] !== SCAN_CLOSE
-    ) {
-      valueEnd += 1;
-    }
-    const tag = readTextCommandAt(chars.slice(startIndex, valueEnd).join(""), 0);
+    const tag = readTextCommandAt(valueText(line.cells, startIndex), 0);
     if (!tag) return null;
     let next = startIndex;
     for (let read = 0; read < tag.next; next += 1) {
-      read += chars[next]!.length;
+      read += line.chars[next]!.length;
     }
-    this.actOnTag(state, tag.content);
+    this.actOnTag(state, compileTag(tag.content));
     return next;
   }
 
@@ -574,14 +532,14 @@ export class StoryLineParser {
     const tags = markTags(mark);
     if (!tags) return;
     state.activeMarks.push(mark);
-    this.actOnTag(state, tags.open);
+    this.actOnTag(state, compileTag(tags.open));
   }
 
   protected closeMarks(state: LineScanState, count: number): void {
     for (let n = 0; n < count; n += 1) {
       const mark = state.activeMarks.pop();
       const tags = mark ? markTags(mark) : undefined;
-      if (tags) this.actOnTag(state, tags.close);
+      if (tags) this.actOnTag(state, compileTag(tags.close));
     }
   }
 
@@ -591,24 +549,26 @@ export class StoryLineParser {
       : undefined;
   }
 
-  protected actOnTag(state: LineScanState, content: string): void {
-    const tag = readStoryTag(content);
-    if (!tag.known) return;
+  protected actOnTag(state: LineScanState, tag: CompiledTag | undefined): void {
+    if (!tag) return;
+    if (tag === SHOWN_END) {
+      this.closeShown(state);
+      return;
+    }
     if (tag.closes) {
       this.closeTag(state, tag.name);
       return;
     }
     if (EFFECT_TAGS.includes(tag.name)) {
-      state.effects.push({ name: tag.name, level: storyTagLevel(tag)?.level ?? 1, letters: 0 });
+      state.effects.push({ name: tag.name, level: tag.level ?? 1, letters: 0 });
       return;
     }
-    if (this.applyControlTag(state, tag.name, tag.argument)) return;
+    if (this.applyControlTag(state, tag)) return;
     if (LOOK_TAGS.includes(tag.name)) {
-      const level = storyTagLevel(tag)?.level;
       state.looks.push({
         name: tag.name,
-        style: lookStyle(tag.name, level === undefined ? tag.argument : ""),
-        ...(level !== undefined ? { level } : {}),
+        style: { ...tag.look },
+        ...(tag.level !== undefined ? { level: tag.level } : {}),
       });
       this.refreshLook(state);
     }
@@ -624,24 +584,21 @@ export class StoryLineParser {
     if (effectIndex >= 0) state.effects.splice(effectIndex, 1);
   }
 
-  protected applyControlTag(
-    state: LineScanState,
-    name: string,
-    argument: string | undefined,
-  ): boolean {
+  protected applyControlTag(state: LineScanState, tag: CompiledTag): boolean {
+    const { name } = tag;
     if (name === "speed") {
-      state.speedModifier = getNumberValue(argument, 1);
+      state.speedModifier = tag.value ?? 1;
       return true;
     }
     if (name === "pitch" || name === "p") {
-      state.pitchModifier = getNumberValue(argument, 0);
+      state.pitchModifier = tag.value ?? 0;
       return true;
     }
     if (name === "wait" || name === "w") {
       const waitChunk: Chunk = {
-        duration: getNumberValue(argument, 0),
+        duration: tag.value ?? 0,
         speed: 1,
-        ...(!argument ? { text: "" } : {}),
+        ...(tag.value === undefined ? { text: "" } : {}),
       };
       const phrase: Phrase = { target: state.textTarget, chunks: [waitChunk] };
       state.linePhrases.push(phrase);
