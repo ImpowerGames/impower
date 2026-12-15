@@ -135,6 +135,11 @@ describe("a variable written as a value in a define, in the compile-time channel
     expect(diagnostics).toEqual([]);
   });
 
+  test("a style picture naming a variable called `none` with no literal initial value still marks the style's element", () => {
+    const { program } = compile(`const none = string.lower("BG")\ndefine style.card {\n  image = none\n}\n`);
+    expect(program.styleImages).toEqual({ card: { always: true } });
+  });
+
   test("a style picture naming an undeclared variable marks nothing", () => {
     const { program } = compile(`define style.card {\n  image = nowhere\n}\n`);
     expect(program.styleImages).toBeUndefined();
@@ -176,6 +181,7 @@ describe("a variable written as a value in a define, in the compile-time channel
 
 const SESSION_TEXT = `const how = "bend"
 const pic = "bg"
+const other = 1
 
 define morph.bend {
   method = how
@@ -236,6 +242,27 @@ describe("an edit after a compile that read a variable in a define", () => {
     expect(after.program.styleImages).toEqual(cold.program.styleImages);
     expect(after.program.styleImages).toEqual({ card: { always: true } });
     expect(after.diagnostics).toEqual(cold.diagnostics);
+  });
+
+  test("an edit to a variable no define names reads no morph again and matches a cold compile", () => {
+    const edit = session();
+    const before = { ...edit.compiler.morphWorkStats };
+    const after = edit.replace("const other = 1", "const other = 2");
+    expect(edit.compiler.morphWorkStats).toEqual(before);
+    const cold = edit.cold();
+    expect(after.program.morphs).toEqual(cold.program.morphs);
+    expect(after.program.styleImages).toEqual(cold.program.styleImages);
+    expect(after.diagnostics).toEqual(cold.diagnostics);
+  });
+
+  test("a change of the picture variable to `none` updates the style picture channel and matches a cold compile", () => {
+    const edit = session();
+    const before = { ...edit.compiler.morphWorkStats };
+    const after = edit.replace('const pic = "bg"', 'const pic = "none"');
+    expect(edit.compiler.morphWorkStats.basesPrepared).toBe(before.basesPrepared);
+    const cold = edit.cold();
+    expect(after.program.styleImages).toEqual({ card: {} });
+    expect(after.program.styleImages).toEqual(cold.program.styleImages);
   });
 
   test("a change to the variable's value updates the morph recipe and matches a cold compile", () => {

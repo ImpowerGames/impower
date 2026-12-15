@@ -6169,14 +6169,14 @@ export class SparkdownCompiler {
 
   protected stylesWithVariableValues(styles: { [name: string]: any } | undefined): { [name: string]: any } | undefined {
     if (!styles || this._styleVariables.size === 0) return styles;
-    const valueOrName = (variable: string) => {
+    const valueOrRuntimePicture = (variable: string) => {
       const value = this._variableLiterals.get(variable);
-      return value === null ? variable : value;
+      return value === null ? true : value;
     };
     let view: { [name: string]: any } | undefined;
     for (const [name, fields] of this._styleVariables) {
       if (!Object.hasOwn(styles, name)) continue;
-      const resolved = resolveVariableFields(fields, valueOrName);
+      const resolved = resolveVariableFields(fields, valueOrRuntimePicture);
       if (!resolved) continue;
       view ??= { ...styles };
       view[name] = withResolvedFields(styles[name], resolved);
