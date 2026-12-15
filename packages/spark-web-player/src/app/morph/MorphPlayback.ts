@@ -105,7 +105,7 @@ function outlineWorker(scope: { onmessage: ((event: MessageEvent) => void) | nul
 const OUTLINE_WORKER_IDLE_MS = 5000;
 const OUTLINE_WORKER_ANSWER_MS = 5000;
 
-type OutlineWorkerEncode = (canvas: HTMLCanvasElement) => Promise<Blob | undefined>;
+type OutlineWorkerEncode = (picture: HTMLCanvasElement | ImageBitmap) => Promise<Blob | undefined>;
 
 const outlineWorkers = new WeakMap<Window, OutlineWorkerEncode | null>();
 
@@ -171,11 +171,11 @@ export function workerOutlineEncode(view: Window & typeof globalThis): OutlineWo
     };
     return worker;
   };
-  const encode: OutlineWorkerEncode = async (canvas) => {
+  const encode: OutlineWorkerEncode = async (picture) => {
     if (broken) return undefined;
     let image: ImageBitmap;
     try {
-      image = await view.createImageBitmap(canvas);
+      image = await view.createImageBitmap(picture);
     } catch {
       return undefined;
     }
@@ -907,7 +907,7 @@ export class MorphPlayback {
       key: source.key,
       width: source.width,
       height: source.height,
-      bytes,
+      bytes: 0,
       holders: new Holders(),
       ready: Promise.resolve(undefined),
       ...(forecast !== undefined ? { distance: forecast } : {}),
@@ -939,6 +939,7 @@ export class MorphPlayback {
           outline.bytes = encoded.bytes ?? bytes;
           outline.image = encoded.image;
           outline.release = encoded.release;
+          this.trimOutlines();
           return encoded.url;
         });
     }
@@ -1213,7 +1214,6 @@ export class MorphPlayback {
 
   dropForecasts() {
     this.refused.clear();
-    this.shelf?.clear();
     for (const drawing of [...this.drawings.values()]) {
       if (drawing.holders.idle) this.dropDrawing(drawing);
       else delete drawing.distance;
@@ -1225,9 +1225,13 @@ export class MorphPlayback {
     }
   }
 
+  emptyShelf() {
+    this.shelf?.clear();
+  }
+
   protected clearDrawings() {
     for (const drawing of [...this.drawings.values()]) this.dropDrawing(drawing);
-    this.shelf?.clear();
+    this.emptyShelf();
   }
 
   protected reporting: MorphHost = {
@@ -4063,7 +4067,7 @@ export class MorphLayer {
       if (set.released || !this.active || owner.poses !== poses) return;
       poses.last = undefined;
       this.renderPoses(owner);
-      this.drawPoses(owner, set, true);
+      this.drawPoses(owner, set, ownTask);
     });
   }
 

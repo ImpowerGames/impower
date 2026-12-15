@@ -23,12 +23,12 @@ const IDLE_FALLBACK_MS = 200;
 
 export function browserDrawingPacker(
   view: View | null | undefined,
-  encoder: (view: View) => ((canvas: HTMLCanvasElement) => Promise<Blob | undefined>) | undefined,
+  encoder: (view: View) => ((picture: HTMLCanvasElement | ImageBitmap) => Promise<Blob | undefined>) | undefined,
 ): DrawingPacker | undefined {
   const encode = view ? encoder(view) : undefined;
   if (!view || !encode) return undefined;
   return {
-    pack: (image) => (image instanceof view.HTMLCanvasElement ? encode(image) : Promise.resolve(undefined)),
+    pack: (image) => (image instanceof view.HTMLCanvasElement || image instanceof view.ImageBitmap ? encode(image) : Promise.resolve(undefined)),
     open: async (blob) => {
       const image = await view.createImageBitmap(blob);
       return { image, release: () => image.close() };

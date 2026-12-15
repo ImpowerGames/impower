@@ -3,7 +3,7 @@ import { createMorphHost } from "@impower/sparkdown/src/morph/hosts";
 import { serializeMorphRecipe } from "@impower/sparkdown/src/morph/recipe";
 import { MorphBakeService } from "@impower/sparkdown/src/morph/service";
 import type { MorphTiming } from "@impower/sparkdown/src/morph/types";
-import { blink, portrait } from "@impower/sparkdown/test/morph/fixtures";
+import { blink, talk, talkingPortrait } from "@impower/sparkdown/test/morph/fixtures";
 import type { WriteImageParams } from "@impower/spark-engine/src/game/modules/ui/classes/messages/WriteImageMessage";
 import { pictureViewOf } from "../../../spark-dom/src/utils/placePicture";
 import UIManager from "../../src/app/managers/UIManager";
@@ -36,13 +36,15 @@ const BOX = { width: 400, height: 300 };
 const NATURAL = { width: 160, height: 120 };
 const LOOKS = 12;
 
-const artOf = (look: number) => portrait().replace("<svg", `<svg data-look="${look}"`).replace("</svg>", `<path data-name="badge" d="M${look} 0h4v4z" fill="#123"/></svg>`);
+const artOf = (look: number) => talkingPortrait().replace("<svg", `<svg data-look="${look}"`).replace("</svg>", `<path data-name="badge" d="M${look} 0h4v4z" fill="#123"/></svg>`);
 
 const loop = { duration: 0.2, delay: 0, easing: "linear", iterations: "infinite", direction: "normal", iteration_delay_min: 0.3, iteration_delay_max: 0.3 } as MorphTiming;
 
 const SHOW = { $type: "animation", $name: "show", keyframes: [], timing: { delay: 0, duration: 0 } };
 
-const show = (look: number): WriteImageParams => ({
+const speech = { trigger: "speech", duration: 0.4, delay: 0, easing: "linear", iterations: 1, direction: "normal" } as MorphTiming;
+
+const show = (look: number, morphs: ("blink" | "talk")[] = ["blink"]): WriteImageParams => ({
   target: "portrait",
   instant: false,
   instructions: [
@@ -54,16 +56,14 @@ const show = (look: number): WriteImageParams => ({
         srcs: [`/src/nova-${look}.svg`],
         pictures: [{ layer: 0, span: 1, name: `nova-${look}`, vector: true, files: [{ src: `/src/nova-${look}.svg`, name: `nova-${look}.svg` }] }],
         morph: {
-          plays: [
-            {
-              layer: 0,
-              ref: { morphs: ["blink"], key: `nova-${look}`, image: `nova-${look}`, selection: "{}", groups: ["eyes"] },
-              morph: "blink",
-              owner: "nova",
-              timing: loop,
-              definition: "d",
-            },
-          ],
+          plays: morphs.map((morph) => ({
+            layer: 0,
+            ref: { morphs, key: `nova-${look}-${morphs.join("-")}`, image: `nova-${look}`, selection: "{}", groups: ["mouth", "eyes"] },
+            morph,
+            owner: "nova",
+            timing: morph === "blink" ? loop : speech,
+            definition: "d",
+          })),
           epoch: 0,
         },
         enterAnimations: [SHOW as never],
@@ -88,7 +88,14 @@ async function until(check: () => boolean, what: string) {
   throw new Error(`Timed out waiting for ${what}`);
 }
 
-async function setup() {
+interface SetupOptions {
+  pack?: (image: { pose?: number }) => Blob | undefined;
+  onOpen?: () => void;
+  onPose?: () => void;
+  encode?: (look: number) => Promise<void>;
+}
+
+async function setup(options: SetupOptions = {}) {
   const h = createDOMHarness(SOURCE, 0, { compose: true });
   await h.ready;
   await h.rerender(SOURCE, 0);
@@ -121,7 +128,7 @@ async function setup() {
       return { x: 0, y: 0, left: 0, top: 0, right: across, bottom: down, width: across, height: down, toJSON() {} };
     },
   });
-  const work = { rest: 0, pose: 0, outline: 0, rehearsed: 0, replicated: 0, applied: 0 };
+  const work = { rest: 0, pose: 0, outline: 0, packed: 0, rehearsed: 0, replicated: 0, applied: 0 };
   const vectors = new Map<string, PictureBitmap>();
   const playback = MorphPlayback.for(h.overlay);
   playback.configure({
@@ -129,7 +136,7 @@ async function setup() {
     cancelFrame: (handle) => win.clearTimeout(handle),
     host: createMorphHost({
       service: new MorphBakeService(),
-      channel: () => ({ recipes: { blink: serializeMorphRecipe(blink({ blend: "cut", clips: [] })) }, variants: {} }),
+      channel: () => ({ recipes: { blink: serializeMorphRecipe(blink({ blend: "cut", clips: [] })), talk: serializeMorphRecipe(talk({ blend: "cut", clips: [] })) }, variants: {} }),
       readSource: async (ref) => ({ text: artOf(Number(ref.image.split("-")[1])) }),
     }),
     pictureCanvas: () => ({ globalAlpha: 1, imageSmoothingEnabled: true, setTransform() {}, clearRect() {}, drawImage() {} }),
@@ -142,16 +149,25 @@ async function setup() {
       return bitmap;
     },
     rasterizeSvgLayer: async (source) => {
-      work[(source as { src?: string }).src ? "rest" : "pose"] += 1;
-      return { image: {} as never, release() {} };
+      const rest = !!(source as { src?: string }).src;
+      work[rest ? "rest" : "pose"] += 1;
+      if (!rest) options.onPose?.();
+      return { image: (rest ? {} : { pose: work.pose }) as never, release() {} };
     },
     encodeOutline: async () => {
       work.outline += 1;
+      await options.encode?.(work.outline);
       return { url: `blob:outline-${work.outline}`, bytes: 120_000, release() {} };
     },
     packDrawings: {
-      pack: async () => new Blob(["drawing"]),
-      open: async () => ({ image: {} as never, release() {} }),
+      pack: async (image) => {
+        work.packed += 1;
+        return options.pack ? options.pack(image as never) : new Blob(["drawing"]);
+      },
+      open: async () => {
+        options.onOpen?.();
+        return { image: {} as never, release() {} };
+      },
       whenIdle: (run) => {
         const handle = setTimeout(run, 0);
         return () => clearTimeout(handle);
@@ -184,16 +200,19 @@ async function setup() {
   });
   cleanups.push(() => h.ui.onDispose());
   let id = 0;
-  const beat = async (look: number) => {
-    const applied = work.applied;
+  const send = (look: number, morphs?: ("blink" | "talk")[]) => {
     h.ui.onReceiveNotification({
       jsonrpc: "2.0",
       method: "ui/beat",
       params: {
-        messages: [{ jsonrpc: "2.0", id: `write-${++id}`, method: "ui/write-image", params: show(look) }],
+        messages: [{ jsonrpc: "2.0", id: `write-${++id}`, method: "ui/write-image", params: show(look, morphs) }],
         source: { uri: "file:///main.sd", range: { start: { line: look, character: 0 }, end: { line: look, character: 1 } } },
       },
     } as never);
+  };
+  const beat = async (look: number, morphs?: ("blink" | "talk")[]) => {
+    const applied = work.applied;
+    send(look, morphs);
     await until(() => work.applied > applied, `beat ${look}`);
     await new Promise((resolve) => setTimeout(resolve, 20));
     await flushMicrotasks(10);
@@ -204,7 +223,7 @@ async function setup() {
     return Object.fromEntries(Object.entries(work).map(([name, count]) => [name, count - before[name as keyof typeof before]])) as typeof work;
   };
   const shown = () => [...h.overlay.querySelectorAll(".portrait > .image > .instance")].length;
-  return { beat, pass, order, shown };
+  return { ui: h.ui, work, send, beat, pass, order, shown };
 }
 
 describe("showing a beat in the stopped preview costs the page only the work that beat adds (#3489)", () => {
@@ -214,7 +233,7 @@ describe("showing a beat in the stopped preview costs the page only the work tha
     expect(first).toMatchObject({ rest: LOOKS, outline: LOOKS, rehearsed: LOOKS, replicated: LOOKS, applied: LOOKS });
     expect(first.pose).toBeGreaterThanOrEqual(LOOKS);
     expect(t.shown()).toBe(1);
-    expect(await t.pass()).toEqual({ rest: 0, pose: 0, outline: 0, rehearsed: LOOKS, replicated: LOOKS, applied: LOOKS });
+    expect(await t.pass()).toMatchObject({ rest: 0, pose: 0, outline: 0, rehearsed: LOOKS, replicated: LOOKS, applied: LOOKS });
   });
 
   test("the areas of a beat's prepared pictures are measured before its first write", async () => {
@@ -224,5 +243,41 @@ describe("showing a beat in the stopped preview costs the page only the work tha
     await t.beat(1);
     expect(t.order.filter((step) => step === "measure").length).toBeGreaterThan(0);
     expect(t.order.lastIndexOf("measure")).toBeLessThan(t.order.indexOf("write"));
+  });
+
+  test("a pose still to be drawn waits for a task of its own when the poses before it were at hand", async () => {
+    const opening: boolean[] = [];
+    let sameTask = false;
+    const t = await setup({
+      pack: ({ pose }) => (pose === undefined || pose === 1 ? new Blob(["drawing"]) : undefined),
+      onOpen: () => {
+        sameTask = true;
+        setTimeout(() => (sameTask = false), 0);
+      },
+      onPose: () => void opening.push(sameTask),
+    });
+    await t.beat(0, ["blink", "talk"]);
+    expect(t.work.pose).toBeGreaterThan(2);
+    await t.beat(1);
+    await until(() => t.work.packed > 3, "the first look's drawings to be packed");
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    opening.length = 0;
+    await t.beat(0, ["blink", "talk"]);
+    expect(opening.length).toBeGreaterThan(0);
+    expect(opening).not.toContain(true);
+  });
+
+  test("disposing the interface while a beat is prepared leaves nothing of that beat waiting to be packed", async () => {
+    const t = await setup({ encode: (count) => (count === 1 ? Promise.resolve() : new Promise(() => {})) });
+    await t.beat(0);
+    const drawn = t.work.pose;
+    t.send(1);
+    await until(() => t.work.rest === 2 && t.work.pose > drawn, "the next beat's drawings");
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(t.work.applied).toBe(1);
+    const packed = t.work.packed;
+    t.ui.onDispose();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(t.work.packed).toBe(packed);
   });
 });
