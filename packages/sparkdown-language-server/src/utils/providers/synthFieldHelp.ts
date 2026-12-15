@@ -20,7 +20,7 @@ import {
 
 const LIST_ITEM = "[]";
 
-const LUAU_COMMENT = /--\[(=*)\[[\s\S]*?\]\1\]|--[^\n]*/g;
+const LUAU_COMMENT = /--\[(=*)\[[\s\S]*?(?:\]\1\]|$)|--[^\n]*/g;
 
 const ENTRY_BOUNDARIES = new Set(["LuauTable_content", "LuauAssignmentOperation", "LuauPropertyDefinition", "LuauDefine"]);
 
@@ -219,7 +219,11 @@ const writtenKeys = (table: SyntaxNode, read: (from: number, to: number) => stri
   return keys;
 };
 
-const typedEntry = (table: SyntaxNode, offset: number, read: (from: number, to: number) => string) => {
+const typedEntry = (
+  table: SyntaxNode,
+  offset: number,
+  read: (from: number, to: number) => string,
+): { inComment: true } | { inComment: false; typed: string | null } => {
   const content = table.getChild("LuauTable_content");
   let start = content?.from ?? table.getChild("LuauTable_begin")?.to ?? table.from + 1;
   for (let child = content?.firstChild; child && child.from < offset; child = child.nextSibling) {
@@ -227,9 +231,10 @@ const typedEntry = (table: SyntaxNode, offset: number, read: (from: number, to: 
   }
   const raw = read(start, offset);
   const last = [...raw.matchAll(LUAU_COMMENT)].at(-1);
-  if (last && last[1] === undefined && last.index + last[0].length === raw.length) return null;
+  const closedBlock = last?.[1] !== undefined && last[0].endsWith(`]${last[1]}]`) && last[0].length >= last[1].length * 2 + 6;
+  if (last && !closedBlock && last.index + last[0].length === raw.length) return { inComment: true };
   const typed = raw.replace(LUAU_COMMENT, "");
-  return /^\s*(?:[A-Za-z_]\w*)?$/.test(typed) ? typed.trim() : null;
+  return { inComment: false, typed: /^\s*(?:[A-Za-z_]\w*)?$/.test(typed) ? typed.trim() : null };
 };
 
 export const getSynthFieldCompletions = (
@@ -241,8 +246,9 @@ export const getSynthFieldCompletions = (
 ): CompletionItem[] | null => {
   const table = innermostTable(tree, offset);
   if (!table || !enclosingSynthDefine(table, read, program)) return null;
-  const typed = typedEntry(table, offset, read);
-  const path = typed == null ? null : tablePath(table, read);
+  const entry = typedEntry(table, offset, read);
+  if (entry.inComment) return [];
+  const path = entry.typed == null ? null : tablePath(table, read);
   const field = path ? fieldAt(path, program, config) : null;
   if (!path || !field || field.shape === "value") return null;
   if (field.shape === "list") return [];

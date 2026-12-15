@@ -95,6 +95,17 @@ describe("synth define table values offer their nested fields (#3408)", { timeou
     expect(afterComment).not.toContain("envelope");
     expect(labels("define chime as synth with\n  arpeggio = { --[[ note ]] s@1 }\nend\n")).toContain("steps");
     expect(labels("define chime as synth with\n  arpeggio = { rate = 4, -- st@1 }\nend\n")).not.toContain("steps");
+    expect(labels("define chime as synth with\n  arpeggio = {\n    --[[ a\n b ]]\n    st@1\n  }\nend\n")).toContain("steps");
+  });
+
+  it("offers nothing on any line of a block comment in a table", () => {
+    for (const source of [
+      "define chime as synth with\n  arpeggio = {\n    --[[\n      st@1\n    ]]\n  }\nend\n",
+      "define chime as synth with\n  arpeggio = {\n    --[=[\n  st@1\n]=]\n  }\nend\n",
+      "define chime as synth with\n  arpeggio = {\n    --[[\n      st@1",
+    ]) {
+      expect(labels(source)).toEqual([]);
+    }
   });
 
   it("describes no field a synth does not have", async () => {
