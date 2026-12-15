@@ -38,7 +38,7 @@
                       {
                         "key": "name",
                         "value": {
-                          "type": "RunsExpression",
+                          "type": "PartsExpression",
                           "content": [
                             "N"
                           ]
@@ -50,11 +50,11 @@
                 {
                   "key": "text",
                   "value": {
-                    "type": "RunsExpression",
+                    "type": "PartsExpression",
                     "content": [
                       "Hi ",
                       {
-                        "run": "valueOpen"
+                        "part": "valueOpen"
                       },
                       {
                         "type": "VariableReference",
@@ -63,11 +63,11 @@
                         ]
                       },
                       {
-                        "run": "valueClose"
+                        "part": "valueClose"
                       },
                       ", you have ",
                       {
-                        "run": "valueOpen"
+                        "part": "valueOpen"
                       },
                       {
                         "type": "VariableReference",
@@ -76,7 +76,7 @@
                         ]
                       },
                       {
-                        "run": "valueClose"
+                        "part": "valueClose"
                       },
                       " messages."
                     ]

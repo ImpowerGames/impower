@@ -1,10 +1,10 @@
 import { readDirective } from "@impower/sparkdown/src/compiler/utils/readDirective";
 import {
-  appendRun,
-  carryDirective,
+  appendPart,
+  compileDirective,
   compileTag,
-  type DisplayRun,
-} from "@impower/sparkdown/src/display/displayRuns";
+  type StoryPart,
+} from "@impower/sparkdown/src/display/storyParts";
 import { markTags } from "@impower/sparkdown/src/display/shorthandTags";
 
 const TAG_OPEN = "⟨";
@@ -29,7 +29,7 @@ export const span = (mark: string, text: string): string => opens(mark) + text +
 const directiveAt = (
   text: string,
   at: number,
-): { run: DisplayRun; next: number } | undefined => {
+): { run: StoryPart; next: number } | undefined => {
   const bracket = text.startsWith("[[", at) ? "image" : text.startsWith("((", at) ? "audio" : undefined;
   if (!bracket) return undefined;
   const close = text.indexOf(bracket === "image" ? "]]" : "))", at + 2);
@@ -37,13 +37,13 @@ const directiveAt = (
   let next = close + 2;
   while (text[next] === " " || text[next] === "\t") next += 1;
   return {
-    run: { kind: "directive", directive: carryDirective(readDirective(bracket, text.slice(at + 2, close))) },
+    run: { kind: "directive", directive: compileDirective(readDirective(bracket, text.slice(at + 2, close))) },
     next,
   };
 };
 
-export function runsOf(marked: string): DisplayRun[] {
-  const runs: DisplayRun[] = [];
+export function partsOf(marked: string): StoryPart[] {
+  const runs: StoryPart[] = [];
   let at = 0;
   while (at < marked.length) {
     const c = marked[at]!;
@@ -55,7 +55,7 @@ export function runsOf(marked: string): DisplayRun[] {
         const tag = compileTag(content);
         if (tag) runs.push({ kind: "tag", tag });
       } else {
-        appendRun(runs, { kind: c === VALUE_OPEN ? "value" : "raw", text: content });
+        appendPart(runs, { kind: c === VALUE_OPEN ? "value" : "raw", text: content });
       }
       at = end + 1;
       continue;
@@ -67,11 +67,11 @@ export function runsOf(marked: string): DisplayRun[] {
       continue;
     }
     if (c === "\\" && at + 1 < marked.length) {
-      appendRun(runs, { kind: "text", text: marked.slice(at, at + 2) });
+      appendPart(runs, { kind: "text", text: marked.slice(at, at + 2) });
       at += 2;
       continue;
     }
-    appendRun(runs, { kind: "text", text: c });
+    appendPart(runs, { kind: "text", text: c });
     at += 1;
   }
   return runs;

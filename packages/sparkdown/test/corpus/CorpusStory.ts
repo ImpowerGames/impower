@@ -1,4 +1,4 @@
-import { plainText, type DisplayRun } from "../../src/display/displayRuns";
+import { plainText, type StoryPart } from "../../src/display/storyParts";
 import type { Scalar, Value, VmOptions } from "../../src/vm";
 import { callingTestExternals, type TestExternals } from "../engineUnderTest";
 import type {
@@ -161,11 +161,11 @@ export class CorpusStory {
   }
 
   get currentText(): string {
-    return this._shown ? plainText(this._shown.runs as unknown as DisplayRun[]) : "";
+    return this._shown ? plainText(this._shown.parts as unknown as StoryPart[]) : "";
   }
 
-  get currentRuns(): readonly DisplayRun[] {
-    return this._shown ? (this._shown.runs as unknown as DisplayRun[]) : [];
+  get currentParts(): readonly StoryPart[] {
+    return this._shown ? (this._shown.parts as unknown as StoryPart[]) : [];
   }
 
   get currentTags(): readonly string[] {
@@ -223,7 +223,7 @@ export class CorpusStory {
         this.ran(this.play({ op: "run" }));
       }
     }
-    return this._menu.map((choice) => ({ ...choice, text: plainText(choice.runs as unknown as DisplayRun[]) }));
+    return this._menu.map((choice) => ({ ...choice, text: plainText(choice.parts as unknown as StoryPart[]) }));
   }
 
   Continue(): string {

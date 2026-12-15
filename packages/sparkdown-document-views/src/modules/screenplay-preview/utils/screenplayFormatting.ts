@@ -17,7 +17,7 @@ import { SOURCE_COLOR } from "../../../../../sparkdown-screenplay/src/utils/styl
 import {
   type PageInsert,
   type PageRow,
-  type PrintedRun,
+  type PrintedRange,
   type PrintedName,
   type PrintedRowStart,
   type PrintedScene,
@@ -197,7 +197,7 @@ interface CachedPageLayout {
   inserts: PageInsert[];
   rows: PageRow[];
   printedLines: { at: number; lines: FormattedText[][] }[];
-  runs: PrintedRun[];
+  ranges: PrintedRange[];
   scenes: PrintedScene[];
   wrapStarts: PrintedRowStart[];
   names: PrintedName[];
@@ -278,7 +278,7 @@ const cachedPageLayout = (tree: Tree, doc: Text, config: ScreenplayConfig | unde
     inserts: layout.inserts,
     rows: layout.rows,
     printedLines: layout.printedLines,
-    runs: layout.runs,
+    ranges: layout.ranges,
     scenes: layout.scenes,
     wrapStarts: layout.wrapStarts,
     names: layout.names,
@@ -346,7 +346,7 @@ export const decorate = (
 
   const isBlankLine = blankLineTest(tree);
 
-  const { blankPositions, printed, actionStarts, inserts, rows, printedLines, runs, scenes, wrapStarts, names, titleRows } =
+  const { blankPositions, printed, actionStarts, inserts, rows, printedLines, ranges, scenes, wrapStarts, names, titleRows } =
     cachedPageLayout(tree, doc, config, scenesBefore);
 
   const nameIn = (from: number, to: number) => names.find((name) => name.at >= from && name.at < to);
@@ -386,7 +386,7 @@ export const decorate = (
   };
 
   const actionStartSet = new Set(actionStarts);
-  const drawnPositions = [...runs.map((run) => run.from), ...inserts.map((insert) => insert.at)].sort((a, b) => a - b);
+  const drawnPositions = [...ranges.map((range) => range.from), ...inserts.map((insert) => insert.at)].sort((a, b) => a - b);
   const drawnIn = (from: number, to: number) => {
     let low = 0;
     let high = drawnPositions.length;
@@ -1089,7 +1089,7 @@ export const decorate = (
     }
     align = "";
   };
-  for (const run of runs) {
+  for (const run of ranges) {
     if (!inRange(run.from)) continue;
     if (!printedLine || run.from > printedLine.to) {
       closeAlign();

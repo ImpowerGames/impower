@@ -1,4 +1,4 @@
-import { plainText, type DisplayRun } from "../../src/display/displayRuns";
+import { plainText, type StoryPart } from "../../src/display/storyParts";
 import type { VmOptions } from "../../src/vm";
 import { MAIN_FILE, type Files, type RecordOf, type StopRecord } from "../corpus/caseFormat";
 import type { CorpusStory } from "../corpus/CorpusStory";
@@ -21,11 +21,11 @@ export const memoryStory = (
 export const shownText = (stop: StopRecord): string | null => {
   switch (stop.kind) {
     case "beat":
-      return plainText(stop.beat.runs as unknown as DisplayRun[]).trim();
+      return plainText(stop.beat.parts as unknown as StoryPart[]).trim();
     case "choices":
-      return stop.caption ? plainText(stop.caption.runs as unknown as DisplayRun[]).trim() : null;
+      return stop.caption ? plainText(stop.caption.parts as unknown as StoryPart[]).trim() : null;
     case "ended":
-      return stop.last ? plainText(stop.last.runs as unknown as DisplayRun[]).trim() : null;
+      return stop.last ? plainText(stop.last.parts as unknown as StoryPart[]).trim() : null;
     default:
       return null;
   }
@@ -56,4 +56,4 @@ export const playOn = (story: CorpusStory, limit = 64): Played => {
 };
 
 export const choicesOf = (stop: StopRecord): string[] =>
-  stop.kind === "choices" ? stop.choices.map((choice) => plainText(choice.runs as unknown as DisplayRun[])) : [];
+  stop.kind === "choices" ? stop.choices.map((choice) => plainText(choice.parts as unknown as StoryPart[])) : [];

@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import CORPUS from "./fixtures/choice-corpus-2083.json";
 import { testCompiler, testStory } from "../engineUnderTest";
 import { compareEngines, vscodeScopeStacksPerChar } from "./scopeEquality";
-import { continueShown, shownRuns } from "../runtime/runtimeTestHarness";
+import { continueShown, shownParts } from "../runtime/runtimeTestHarness";
 
 interface Run {
   out: string;
@@ -76,10 +76,10 @@ const play = (result: any) => {
     let guard = 0;
     while (story.canContinue && guard++ < 200) {
       story.Continue();
-      beats.push(shownRuns(story.currentRuns));
+      beats.push(shownParts(story.currentParts));
     }
     first = beats.join("|BEAT|");
-    choices = story.currentChoices.map((c) => shownRuns(c.runs));
+    choices = story.currentChoices.map((c) => shownParts(c.parts));
   } catch (e: any) {
     rt.push("THROW " + String(e?.message ?? e).slice(0, 200));
   }
@@ -92,7 +92,7 @@ const play = (result: any) => {
       story.ContinueMaximally();
       story.ChooseChoiceIndex(i);
       out = continueShown(story);
-      const next = story.currentChoices.map((c) => shownRuns(c.runs));
+      const next = story.currentChoices.map((c) => shownParts(c.parts));
       if (next.length) out += " ||NEXT " + JSON.stringify(next);
     } catch (e: any) {
       errs.push("THROW " + String(e?.message ?? e).slice(0, 200));

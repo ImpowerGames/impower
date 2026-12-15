@@ -7,7 +7,7 @@ import {
   cueNameSpellings,
 } from "@impower/sparkdown/src/compiler/utils/cueCharacter";
 import { getContextEntry } from "@impower/sparkdown/src/compiler/utils/getContextEntry";
-import type { DisplayCue, DisplayRun } from "@impower/sparkdown/src/display/displayRuns";
+import type { StoryCue, StoryPart } from "@impower/sparkdown/src/display/storyParts";
 import type { GameContext } from "../../../core/types/GameContext";
 import type { ImageInstruction } from "../../../core/types/Instruction";
 import {
@@ -28,8 +28,8 @@ import type { InterpreterBuiltins } from "../types/InterpreterBuiltins";
 import type { Typewriter } from "../types/Typewriter";
 
 export interface Cue {
-  name: DisplayRun[];
-  parenthetical: DisplayRun[];
+  name: StoryPart[];
+  parenthetical: StoryPart[];
   variant?: string;
   character?: string;
 }
@@ -112,7 +112,7 @@ export class InterpreterContextView {
     return matcher;
   }
 
-  resolveCue(written: DisplayCue): Cue {
+  resolveCue(written: StoryCue): Cue {
     const characterMap = this.context?.["character"] as
       | Record<string, { $name?: string; name?: string }>
       | undefined;
@@ -129,7 +129,7 @@ export class InterpreterContextView {
         (spelling) =>
           spelling === characterObj.$name || spelling === characterObj.name,
       );
-    const name: DisplayRun[] =
+    const name: StoryPart[] =
       !written.speaker &&
       !namedByAlias &&
       typeof characterObj?.name === "string" &&

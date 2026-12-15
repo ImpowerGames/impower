@@ -155,11 +155,11 @@ Values are the engine's value classes, and a pushed constant is a value object c
 | `Out` | | pops 1 | appends its text; Void appends nothing | | |
 | `BeginTag`, `EndTag` | | inside a capture `EndTag` pushes the tag for the next `Choice` | otherwise the tag markers | | |
 | `BeginString` | | | opens a capture | | |
-| `EndString` | flag: runs | pushes the captured text, or with the flag the captured runs (`RunsValue`) | closes the capture | | |
-| `Run` | aux: tag 0, directive 1, raw 2, value open 3, value close 4; arg: tag id, directive id or string id | | appends a run mark (`RunMark`): the pooled tag or directive, the raw text, or the edge of a value, which a capture with the runs flag reads into runs | | |
+| `EndString` | flag: runs | pushes the captured text, or with the flag the captured parts (`PartsValue`) | closes the capture | | |
+| `Run` | aux: tag 0, directive 1, raw 2, value open 3, value close 4; arg: tag id, directive id or string id | | appends a part mark (`PartMark`): the pooled tag or directive, the raw text, or the edge of a value, which a capture with the runs flag reads into parts | | |
 | `Int` | arg: the value | pushes | | | |
 | `Num` | arg: number id; flag: float | pushes | | | |
-| `Str` | arg: string id, a text or a byte string (section 11); flag: runs | pushes the string, or with the flag a run list holding the text as its one text run (`RunsValue`) | | | |
+| `Str` | arg: string id, a text or a byte string (section 11); flag: runs | pushes the string, or with the flag a part list holding the text as its one text part (`PartsValue`) | | | |
 | `Const` | aux: nil, void, true or false | pushes | | | |
 | `Sym` | arg: symbol | pushes a symbol value (section 10) | | | |
 | `VarPtr` | arg: name; flags: root slot, root global | pushes a variable pointer resolved against the current frame, reusing an open upvalue for the same variable; with the root-slot flag, `arg` names the slot of one declaration of a name the document declares more than once in the root frame's own scope (a local, or a scene's or a branch's parameter), and it pushes the cell that slot holds (where the slot is missing, the cell `<name>$0` keeps of a binding a save written before the slots holds, or that binding by name while the scope holds no slot of the name, and otherwise a pointer at the global); with the root-global flag, a pointer at the global of the name, for a closure built in the root frame that reads a name the scope declares only out of its scope (I-1374) | | registers the open upvalue on its frame | |
@@ -216,8 +216,8 @@ The writer gives each class that generates runtime objects an emit path beside i
 | `Wrap` | the instruction of what it wraps: a legacy tag's markers, `BeginScope`, `EndScope` |
 | `Text` | `Text`, or `Newline` when the text is a newline |
 | `Tag` | `BeginTag` or `EndTag` |
-| `RunObject` | `Run`: a tag or directive run names its pool entry, a raw run its text |
-| `RunsExpression` | `Str` with the runs flag when its content is text alone; otherwise `BeginString`, its content, and `EndString` with the runs flag |
+| `PartObject` | `Run`: a tag or directive part names its pool entry, a raw part its text |
+| `PartsExpression` | `Str` with the runs flag when its content is text alone; otherwise `BeginString`, its content, and `EndString` with the runs flag |
 | `ContentList` | the code of its children in order, with no container |
 | `Statement` | the code of its children; the chunk is the statement, so the named container it exists to provide is not needed |
 | `Expression` and its subclasses | the code of `GenerateIntoContainer`: `Int`, `Num`, `Str`, `Const` for literals; `BeginString` to `EndString` for an interpolated string; `MakeTable` for a table; `Sym`, the captured `VarPtr`s and `MakeClosure` for a function value; `Index`; `Native` for an operator; `JumpIfKeep` for `and` and `or`; `JumpIfFalse` and `Jump` for the `if` expression; `GetVar`, `SetVar` and `Native` for an increment; `Dup` and `SetVar` for a stash and reread; `VarPtr`; then `Out` when the expression is output |
@@ -632,7 +632,7 @@ Every other section is a value, which an update that holds the section replaces 
 | 13 | `structDefinitions` | value | `u32` type count; per type its name as a text and `u32` definition count; per definition its name as a text and one value |
 | 14 | `chunkParts` | keyed by chunk id | the parts of a statement's chunk, which a save names it by (section 8): for each of its functions, alternators, choices and heads in that order, a `u32` count and, per part, its fingerprint as a text, `i32` symbol and `i32` block, each -1 where the part has none. A chunk with no part of any kind has no record. A chunk's parts belong to that chunk, so a file holds a record only beside the chunk's own record in `chunks` |
 | 15 | `tags` | list of text | the tag pool (`ProgramTable.tags`), by tag id: each `CompiledTag` a `Run` instruction names, as its JSON text. A reader parses and freezes each |
-| 16 | `directives` | list of text | the directive pool (`ProgramTable.directives`), by directive id: each `CarriedDirective` a `Run` instruction names, as its JSON text. A reader parses and freezes each |
+| 16 | `directives` | list of text | the directive pool (`ProgramTable.directives`), by directive id: each `CompiledDirective` a `Run` instruction names, as its JSON text. A reader parses and freezes each |
 
 A value in `structDefinitions` is a `u32` kind and what the kind calls for: 0 is nil, 1 false and 2 true, with nothing after; 3 is a number, an `f64`; 4 is a text; 5 is a list, a `u32` count and that many values; 6 is a map, a `u32` count and that many pairs of a text key and a value. A map's keys, like the types and a type's definitions, are written in the order a JavaScript object keeps them: the keys that are whole numbers below 4,294,967,295, written without a sign or a leading zero, come first in ascending order, and the rest follow in the order they were added. A reader refuses a map written otherwise or naming a key twice, so two readers that keep the order of the bytes hold the same map. A struct definition is plain data, and the packer refuses a root whose definition holds anything else, a field that is computed each time it is read among them, or holds itself. A list is its values in order and nothing more: a property an array holds beside them is not written, and is no difference between two roots. Lists and maps nest as deep as the definition does. The layout sets no bound of its own on the depth, because any bound would refuse a define that compiles and runs: what the compiler builds, the packer writes, and the size of the file is the only limit a reader meets. A list's or a map's count is followed by its values in order, each written whole before the next, so a reader keeps the lists and maps it is inside on a stack of its own, as the packer and the loader do, and makes no call per level.
 

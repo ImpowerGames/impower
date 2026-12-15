@@ -1,4 +1,4 @@
-import type { DisplayRun } from "../../../sparkdown/src/display/displayRuns";
+import type { StoryPart } from "../../../sparkdown/src/display/storyParts";
 import { readStoryTag } from "../../../sparkdown/src/display/storyTags";
 import { FormattedText } from "../types/FormattedText";
 import { TextOptions } from "../types/TextOptions";
@@ -49,7 +49,7 @@ const styleTemplate = (
 };
 
 export const styleText = (
-  runs: readonly DisplayRun[],
+  runs: readonly StoryPart[],
   overrides?: TextOptions,
   at?: number[],
 ): FormattedText[] => {

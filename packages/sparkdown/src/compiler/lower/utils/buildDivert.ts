@@ -14,7 +14,7 @@ import {
   lowerExpressionFromNodes,
 } from "../expression/lowerExpression";
 import type { LowerContext } from "../context";
-import { RunObject } from "./runObjects";
+import { PartObject } from "./partObjects";
 import { buildDisplayCall } from "./displayCall";
 import { divertPartIdentifier, lowerDivertPath } from "./lowerDivertPath";
 
@@ -194,7 +194,7 @@ export function withDivertLoad(
   const directive = buildDisplayCall(
     undefined,
     undefined,
-    [new RunObject({ kind: "directive", directive: { kind: "load", control: "load", target: name, assets: [], clauses: {} } })],
+    [new PartObject({ kind: "directive", directive: { kind: "load", control: "load", target: name, assets: [], clauses: {} } })],
     divertNode,
     ctx,
   );

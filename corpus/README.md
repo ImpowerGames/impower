@@ -210,7 +210,7 @@ A save is compared by what it loads and never by its text: a case writes a save,
 
 | Shape | Fields |
 | --- | --- |
-| beat | `runs` (a list of values, the beat's `DisplayRun`s), `tags` (a list of strings) and `display` (a list of values, one for each display table) |
+| beat | `parts` (a list of values, the beat's `StoryPart`s), `tags` (a list of strings) and `display` (a list of values, one for each display table) |
 | choice | `index`, `address` (a position), `runs` and `tags` |
 | menu | `site` (a position), `caption` (a beat or `null`) and `choices` (a list of choices) |
 | standing | `status`, `untouched`, `at`, `previous` and `restsAfter` (each a position or `null`), and `callDepth` |
