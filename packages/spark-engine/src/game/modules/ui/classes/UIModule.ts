@@ -1016,6 +1016,35 @@ const IMPLICIT_LABEL_TAGS: Record<string, { type: string; name: string }> = {
 
 const CUTSCENE_MUSIC_FADE = 0.5;
 
+const keysByWord = (keys: Iterable<string>): Map<string, string[]> => {
+  const index = new Map<string, string[]>();
+  for (const key of keys) {
+    for (const word of new Set(key.split(" "))) {
+      let list = index.get(word);
+      if (!list) {
+        list = [];
+        index.set(word, list);
+      }
+      list.push(key);
+    }
+  }
+  return index;
+};
+
+const keysCovering = (index: ReadonlyMap<string, readonly string[]>, target: string): string[] => {
+  const words = target.split(" ");
+  let fewest: readonly string[] | undefined;
+  for (const word of words) {
+    const keys = index.get(word) ?? [];
+    if (!fewest || keys.length < fewest.length) {
+      fewest = keys;
+    }
+  }
+  return (fewest ?? []).filter(
+    (key) => key === target || words.every((w) => key.split(" ").includes(w)),
+  );
+};
+
 const SHOWING_CONDITION =
   /@showing\(\s*([_\p{L}][\p{L}\p{N}_-]*(?:@[\p{L}\p{N}_][\p{L}\p{N}_-]*)*)\s*\)/gu;
 
@@ -7621,6 +7650,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this._unmarkedKeys = new Set();
     this._markedPathsOf = new Map();
     this._fullyMarkedOf = new Map();
+    this._clearKeysByWord = undefined;
+    this._unmarkedKeysByWord = undefined;
     this._allMarkedPaths = undefined;
     this._slotPaths = new Set();
     this._roots = new Map();
@@ -9267,12 +9298,16 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected _allMarkedPaths: ReadonlySet<string> | undefined;
 
+  protected _clearKeysByWord: Map<string, string[]> | undefined;
+
+  protected _unmarkedKeysByWord: Map<string, string[]> | undefined;
+
   protected markedPaths(target: string): readonly string[] {
     let paths = this._markedPathsOf.get(target);
     if (!paths) {
-      const words = target.split(" ");
-      paths = [...this._clearPaths].flatMap(([key, keyPaths]) =>
-        key === target || words.every((w) => key.split(" ").includes(w)) ? keyPaths : [],
+      this._clearKeysByWord ??= keysByWord(this._clearPaths.keys());
+      paths = keysCovering(this._clearKeysByWord, target).flatMap(
+        (key) => this._clearPaths.get(key)!,
       );
       this._markedPathsOf.set(target, paths);
     }
@@ -9282,10 +9317,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   protected fullyMarked(target: string): boolean {
     let fully = this._fullyMarkedOf.get(target);
     if (fully === undefined) {
-      const words = target.split(" ");
-      fully = ![...this._unmarkedKeys].some(
-        (key) => key === target || words.every((w) => key.split(" ").includes(w)),
-      );
+      this._unmarkedKeysByWord ??= keysByWord(this._unmarkedKeys);
+      fully = keysCovering(this._unmarkedKeysByWord, target).length === 0;
       this._fullyMarkedOf.set(target, fully);
     }
     return fully;
@@ -9535,7 +9568,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           this.#present(targets, sequence!, instant, time, shown);
           this.#save(targets, sequence!);
           if (rule.recordsStamp) {
-            this.#mark("textWritten", targets);
+            this.#mark("textWritten", [targets]);
           }
           if (rendering) {
             await this.applyChanges(targets, sequence!, instant, time, shown);
@@ -9561,9 +9594,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
               this.#presented.delete(target);
             }
             if (rule.recordsStamp) {
-              for (const path of $.markedPaths(target)) {
-                this.#mark("textCleared", path);
-              }
+              this.#mark("textCleared", $.markedPaths(target));
             }
             if (rendering) {
               await this.writeElements(target, elements, null, true);
@@ -9677,14 +9708,20 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         $._state.textLine = Math.max(0, ...this.#stamps()) + 1;
       }
 
-      #mark(kind: "textWritten" | "textCleared", target: string) {
+      #mark(kind: "textWritten" | "textCleared", targets: readonly string[]) {
+        if (targets.length === 0) {
+          return;
+        }
         const line = $._state.textLine ?? 0;
-        Object.defineProperty(($._state[kind] ??= {}), target, {
-          value: line,
-          writable: true,
-          enumerable: true,
-          configurable: true,
-        });
+        const stamped = ($._state[kind] ??= {});
+        for (const target of targets) {
+          Object.defineProperty(stamped, target, {
+            value: line,
+            writable: true,
+            enumerable: true,
+            configurable: true,
+          });
+        }
         const rank = new Map(
           [...new Set(this.#stamps())]
             .filter((v) => v > 0)
