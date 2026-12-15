@@ -123,7 +123,7 @@ describe("the reference the tester writes", () => {
     });
     const program = compiler.compile({ textDocument: { uri: main } }).program!;
     expect(program.diagnostics?.[main] ?? []).toEqual([]);
-    const shown = (program.chunks?.table.strings ?? []).join("\n");
+    const shown = JSON.stringify(program.chunks?.table.directives ?? []);
     expect(shown).toContain("mia@night");
     expect(shown).toContain("harbor@dusk");
   });

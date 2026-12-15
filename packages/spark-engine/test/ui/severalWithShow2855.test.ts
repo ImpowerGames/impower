@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { type File } from "@impower/sparkdown/src/compiler/types/File";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
+import { runsOf } from "../harness/markedRuns";
 
 const ASSETS: File[] = [
   { uri: "inmemory:///bg.png", type: "image", name: "bg", ext: "png", src: "/file:/proj/bg.png?v=1" },
@@ -30,7 +31,7 @@ async function played(line: string, shown: readonly (readonly [layer: string, pi
     await ui.image.write(layer, [{ control: "show", assets: [picture] }], true);
   }
   await flushMicrotasks();
-  const beat = h.game.module.interpreter.parse(`[[${line}]] Hello`, "main", {} as any);
+  const beat = h.game.module.interpreter.parse(runsOf(`[[${line}]] Hello`), "main", {} as any);
   const target = Object.keys(beat.image ?? {})[0]!;
   h.reset();
   await ui.image.write(target, beat.image![target]!, false);

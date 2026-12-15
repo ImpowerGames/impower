@@ -22,6 +22,10 @@ import {
 } from "@impower/spark-engine/src/worker/installGameWorker";
 import { AddCompilerFileMessage } from "@impower/sparkdown/src/compiler/classes/messages/AddCompilerFileMessage";
 import { RemoveCompilerFileMessage } from "@impower/sparkdown/src/compiler/classes/messages/RemoveCompilerFileMessage";
+import {
+  PreviewCompileProgramMessage,
+  type PreviewCompileProgramParams,
+} from "@impower/sparkdown/src/compiler/classes/messages/PreviewCompileProgramMessage";
 import { SelectCompilerDocumentMessage } from "@impower/sparkdown/src/compiler/classes/messages/SelectCompilerDocumentMessage";
 import { SetGameStartingValuesMessage } from "@impower/spark-engine/src/game/core/classes/messages/SetGameStartingValuesMessage";
 import { SetStartingDisplayModeMessage } from "@impower/spark-engine/src/game/core/classes/messages/SetStartingDisplayModeMessage";
@@ -41,7 +45,12 @@ import { createDefinitionResolver } from "../../inspector/createDefinitionResolv
 import { profile } from "../../utils/profile";
 import { compiledElsewhere } from "../../utils/compiledElsewhere";
 import { programIdentity } from "../../utils/programIdentity";
-import { planPreviewHint, type PreviewHintState } from "../utils/previewHint";
+import { editedLines } from "../utils/editedLines";
+import {
+  planPreviewCompileHint,
+  planPreviewHint,
+  type PreviewHintState,
+} from "../utils/previewHint";
 import { workerBeatOnly, type StandingDisplay } from "./classifyDisplay";
 import { displayPreviewFrom, type DisplayPath } from "./displayPreviewFrom";
 import {
@@ -164,6 +173,9 @@ export function installPlayerWorker(connection: MessageConnection) {
     }
     if (SelectCompilerDocumentMessage.type.is(message)) {
       sendPreviewHint(message.params);
+    }
+    if (PreviewCompileProgramMessage.type.isRequest(message)) {
+      sendPreviewCompileHint(message.params);
     }
     if (
       SetGameStartingValuesMessage.type.isRequest(message) ||
@@ -422,6 +434,31 @@ export function installPlayerWorker(connection: MessageConnection) {
       });
     } catch (e) {
       console.warn("Could not prefetch the selected scene's images:", e);
+    }
+  };
+
+  const sendPreviewCompileHint = (params: PreviewCompileProgramParams) => {
+    try {
+      const program = canonicalId
+        ? displayable.get(canonicalId)?.program
+        : undefined;
+      const document = compiler.documents.get(params.textDocument.uri);
+      if (!program || document?.version !== params.textDocument.version) {
+        return;
+      }
+      const cursor = planPreviewCompileHint(
+        program,
+        editedLines(document, params.contentChanges),
+      );
+      if (cursor.length > 0) {
+        connection.sendNotification(PreviewHintMessage.type, {
+          cursor,
+          near: [],
+          rest: null,
+        });
+      }
+    } catch (e) {
+      console.warn("Could not prefetch the suggestion's images:", e);
     }
   };
 

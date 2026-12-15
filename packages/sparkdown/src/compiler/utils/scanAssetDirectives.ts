@@ -10,11 +10,7 @@ import {
   type SceneBeat,
   type SceneImageWrite,
 } from "../types/SceneAssets";
-import {
-  SPAN_CLOSE,
-  isStyleCode,
-  readSpanOpen,
-} from "../../display/displayStyle";
+import type { CarriedDirective } from "../../display/displayRuns";
 import { directiveOwners, readDirective } from "./readDirective";
 
 const VARIABLES = GRAMMAR_DEFINITION.variables as unknown as Record<
@@ -191,6 +187,88 @@ const imageWrite = (body: string): SceneImageWrite => {
   return write;
 };
 
+const shownNames = (names: readonly string[]): string[] =>
+  names.flatMap((name) => name.split("+")).filter((name) => name && name !== "none");
+
+const carriedImageWrite = (directive: CarriedDirective): SceneImageWrite => {
+  const write: SceneImageWrite = {};
+  if (directive.target) {
+    write.target = directive.target;
+  }
+  const effects = (directive.with ?? []).map((entry) => entry.name);
+  if (effects.length > 0) {
+    write.with = effects;
+  }
+  const using = directive.clauses["using"];
+  if (typeof using === "string" && using) {
+    write.using = using;
+  }
+  if (directive.control === "hide") {
+    write.hide = true;
+    return write;
+  }
+  if (directive.control === "animate") {
+    write.animate = true;
+  }
+  const image = shownNames(directive.assets);
+  if (image.length > 0) {
+    write.image = image;
+  }
+  const at = directive.clauses["at"];
+  if (typeof at === "string" && at) {
+    write.at = at;
+  }
+  const to = directive.clauses["to"];
+  if (typeof to === "string" && to) {
+    write.to = to;
+  }
+  return write;
+};
+
+const scanCarried = (directive: CarriedDirective, names: ScannedNames): void => {
+  const control = directive.control;
+  if (directive.kind === "audio") {
+    if (!control || !NON_LOADING_CONTROLS.has(control)) names.audio.push(...shownNames(directive.assets));
+    return;
+  }
+  if (directive.kind === "cutscene") {
+    if (directive.target) names.image.push(directive.target);
+    return;
+  }
+  if (directive.kind === "load") {
+    names.loads.push(...shownNames([...(directive.target ? [directive.target] : []), ...directive.assets]));
+    return;
+  }
+  if (directive.kind === "layout") {
+    if (control === LayoutVerb.navigate) {
+      names.layouts.push(...directive.assets);
+    } else if (control === LayoutVerb.open && directive.target) {
+      names.layouts.push(directive.target);
+    }
+    return;
+  }
+  if (!control) {
+    names.image.push(...shownNames(directive.assets));
+    names.writes.push(carriedImageWrite(directive));
+    return;
+  }
+  if (IMAGE_CONTROLS.has(control)) {
+    names.writes.push(carriedImageWrite(directive));
+  }
+  if (NON_LOADING_CONTROLS.has(control)) {
+    return;
+  }
+  names.image.push(...shownNames(directive.assets));
+};
+
+const emptyNames = (): ScannedNames => ({
+  image: [],
+  audio: [],
+  layouts: [],
+  loads: [],
+  writes: [],
+});
+
 const dynamicBaseOf = (
   fragment: string,
   hasVerb: boolean,
@@ -229,26 +307,39 @@ const copyWrite = (write: SceneImageWrite): SceneImageWrite => {
   return copy;
 };
 
-export function scanAssetDirectives(
-  text: string,
+type ScanWork = { evaluated: number; reused: number };
+
+const TEXT_KEY = "t";
+
+const DIRECTIVE_KEY = "d";
+
+const cachedScan = (
+  key: string,
+  scan: () => ScannedText,
+  work?: ScanWork,
+  scannedTexts?: ScannedTexts,
+): ScannedText => {
+  const cached = scannedTexts?.get(key);
+  if (cached) {
+    if (work) work.reused += 1;
+    return cached;
+  }
+  const scanned = scan();
+  if (scannedTexts) {
+    if (scannedTexts.size >= SCANNED_TEXT_LIMIT) {
+      scannedTexts.clear();
+    }
+    scannedTexts.set(key, scanned);
+  }
+  if (work) work.evaluated += 1;
+  return scanned;
+};
+
+const placeScanned = (
+  scanned: ScannedText,
   address: ProgramAddress,
   capture: SceneAssetCapture,
-  work?: { evaluated: number; reused: number },
-  scannedTexts?: ScannedTexts,
-): SceneBeat | undefined {
-  let scanned = scannedTexts?.get(text);
-  if (scanned) {
-    if (work) work.reused += 1;
-  } else {
-    scanned = scanText(text);
-    if (scannedTexts) {
-      if (scannedTexts.size >= SCANNED_TEXT_LIMIT) {
-        scannedTexts.clear();
-      }
-      scannedTexts.set(text, scanned);
-    }
-    if (work) work.evaluated += 1;
-  }
+): SceneBeat | undefined => {
   if (scanned.dynamic) {
     capture.dynamic = true;
     const base = scanned.dynamicBase;
@@ -278,41 +369,59 @@ export function scanAssetDirectives(
   }
   capture.beats.push(beat);
   return beat;
+};
+
+const hasNames = (names: ScannedNames): boolean =>
+  names.image.length > 0 ||
+  names.audio.length > 0 ||
+  names.layouts.length > 0 ||
+  names.loads.length > 0 ||
+  names.writes.length > 0;
+
+export function scanAssetDirectives(
+  text: string,
+  address: ProgramAddress,
+  capture: SceneAssetCapture,
+  work?: ScanWork,
+  scannedTexts?: ScannedTexts,
+): SceneBeat | undefined {
+  return placeScanned(
+    cachedScan(`${TEXT_KEY}${text}`, () => scanText(text), work, scannedTexts),
+    address,
+    capture,
+  );
+}
+
+export function scanCarriedDirective(
+  directive: CarriedDirective,
+  address: ProgramAddress,
+  capture: SceneAssetCapture,
+  work?: ScanWork,
+  scannedTexts?: ScannedTexts,
+): SceneBeat | undefined {
+  const scan = (): ScannedText => {
+    const names = emptyNames();
+    scanCarried(directive, names);
+    return { names: hasNames(names) ? names : undefined, dynamic: false, dynamicBase: null };
+  };
+  return placeScanned(
+    cachedScan(`${DIRECTIVE_KEY}${JSON.stringify(directive)}`, scan, work, scannedTexts),
+    address,
+    capture,
+  );
 }
 
 function scanText(text: string): ScannedText {
   let dynamic = false;
   let dynamicBase: string | null = null;
-  const names: ScannedNames = {
-    image: [],
-    audio: [],
-    layouts: [],
-    loads: [],
-    writes: [],
-  };
+  const names = emptyNames();
   let raw = false;
-  let spans = 0;
   let escaped = false;
   for (let i = 0; i < text.length; ) {
     const char = text[i]!;
     const next = text[i + 1] ?? "";
     if (escaped) {
       escaped = false;
-      i += 1;
-      continue;
-    }
-    const span = readSpanOpen(text, i);
-    if (span) {
-      spans += 1;
-      i = span.next;
-      continue;
-    }
-    if (char === SPAN_CLOSE) {
-      spans = Math.max(0, spans - 1);
-      i += 1;
-      continue;
-    }
-    if (spans > 0) {
       i += 1;
       continue;
     }
@@ -373,33 +482,15 @@ function scanText(text: string): ScannedText {
 }
 
 export function showsText(text: string): boolean {
-  let raw = 0;
   for (let i = 0; i < text.length; ) {
     const char = text[i]!;
-    const open = readSpanOpen(text, i);
-    if (open) {
-      raw += 1;
-      i = open.next;
-      continue;
-    }
-    if (char === SPAN_CLOSE) {
-      raw = Math.max(0, raw - 1);
-      i += 1;
-      continue;
-    }
-    if (isStyleCode(char)) {
-      i += 1;
-      continue;
-    }
     const next = text[i + 1] ?? "";
     const closer =
-      raw > 0
-        ? null
-        : char === "[" && next === "["
-          ? "]]"
-          : char === "(" && next === "("
-            ? "))"
-            : null;
+      char === "[" && next === "["
+        ? "]]"
+        : char === "(" && next === "("
+          ? "))"
+          : null;
     if (closer) {
       const closeIndex = text.indexOf(closer, i + 2);
       if (closeIndex < 0) {

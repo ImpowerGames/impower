@@ -32,7 +32,7 @@
                         {
                           "key": "text",
                           "value": {
-                            "type": "StringExpression",
+                            "type": "RunsExpression",
                             "content": [
                               " "
                             ]

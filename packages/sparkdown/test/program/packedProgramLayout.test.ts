@@ -51,7 +51,7 @@ const keyed = (removed: number[], records: KeyedEntry[]): Uint8Array =>
   );
 
 const HEADER_BYTES = 36;
-const SECTIONS = 15;
+const SECTIONS = 17;
 
 const file = (header: Uint8Array, sections: (Uint8Array | undefined)[]): Uint8Array => {
   expect(header).toHaveLength(HEADER_BYTES);
@@ -92,7 +92,7 @@ const MAP = 6;
 
 const MAIN = "file:///main.sd";
 
-const VERSION = 4;
+const VERSION = 5;
 const GENERATION = 1;
 const ROOT = 9;
 const SINCE = 5;
@@ -129,6 +129,18 @@ const OWNER_CHUNK = [
 const LAST_CHUNK = [2, 1, 0, 0, 0, 8, 0x81, 0x82, 0x83, 0x84, 0x0401, 31, 0, NONE, 0, 2, 0, 7];
 
 const BODY_CHUNK = [2, 0, 0, 0, 0, 9, 0x91, 0x92, 0x93, 0x94, 0x0501, 41];
+
+const BOLD = { name: "b", argument: "1", level: 1, look: { "text-weight": "700" } };
+const BOLD_CLOSE = { name: "b", closes: true };
+const BACKDROP = {
+  kind: "image",
+  control: "show",
+  target: "backdrop",
+  assets: ["beach"],
+  clauses: { over: 0.5 },
+};
+
+const json = (value: unknown): Uint8Array => text(JSON.stringify(value));
 
 const program = (flags: number): Uint8Array =>
   file(
@@ -213,6 +225,8 @@ const program = (flags: number): Uint8Array =>
             f64(2.5),
           ),
       keyed([], [{ key: 6, body: joined(u32(0, 0, 1), text("c1"), u32(OTHER, 0, 0)) }]),
+      joined(u32(0, 1), json(BOLD)),
+      joined(u32(0, 1), json(BACKDROP)),
     ],
   );
 
@@ -248,6 +262,8 @@ const UPDATE = file(
     joined(u32(2), text("LIMIT"), text("FLOOR")),
     undefined,
     undefined,
+    joined(u32(1, 1), json(BOLD_CLOSE)),
+    undefined,
   ],
 );
 
@@ -258,7 +274,7 @@ const definitionsOf = (root: ReturnType<typeof loadProgram>) =>
 
 describe("a packed program written out by hand from section 11 of the format's description", () => {
   test("loads as the program its bytes spell out, with the parts the file does not hold rebuilt from its rows and chunks", () => {
-    expect(PROGRAM).toHaveLength(1272);
+    expect(PROGRAM).toHaveLength(1476);
     const root = loadProgram(PROGRAM);
     const { parts } = root;
     expect({
@@ -281,6 +297,8 @@ describe("a packed program written out by hand from section 11 of the format's d
       constantNames: [...parts.tables!.constantNames],
       luauEntry: parts.tables!.luauEntry,
       structDefinitions: JSON.stringify(parts.tables!.structDefinitions),
+      tags: parts.table.tags,
+      directives: parts.table.directives,
     }).toEqual({
       id: ROOT,
       since: SINCE,
@@ -304,6 +322,8 @@ describe("a packed program written out by hand from section 11 of the format's d
       constantNames: ["LIMIT"],
       luauEntry: true,
       structDefinitions: '{"character":{"hero":{"name":"Hero","tags":[null,true,false,2.5]}}}',
+      tags: [BOLD],
+      directives: [BACKDROP],
     });
     expect(
       [...root.sequences()].map((row) => ({
@@ -396,7 +416,7 @@ describe("a packed program written out by hand from section 11 of the format's d
   });
 
   test("takes an update written out the same way, which is what the packer writes between the two", () => {
-    expect(UPDATE).toHaveLength(260);
+    expect(UPDATE).toHaveLength(320);
     const base = loadProgram(PROGRAM);
     const next = loadProgramUpdate(base, UPDATE);
     expect({
@@ -409,6 +429,8 @@ describe("a packed program written out by hand from section 11 of the format's d
       runFiles: [...next.parts.runFiles],
       kinds: definitionsOf(next)["kind"],
       flows: [...next.parts.flows],
+      tags: next.table.tags.slice(0, next.table.extent.tags),
+      directives: next.table.directives.slice(0, next.table.extent.directives),
     }).toEqual({
       id: NEXT_ROOT,
       since: NEXT_SINCE,
@@ -422,6 +444,8 @@ describe("a packed program written out by hand from section 11 of the format's d
         [START, START_SEQUENCE],
         [SIDE, SIDE_SEQUENCE],
       ],
+      tags: [BOLD, BOLD_CLOSE],
+      directives: [BACKDROP],
     });
     expect(firstDifference(packProgramUpdate(next, base), UPDATE)).toBe(-1);
     expect(next.sequence(START_SEQUENCE)).toBe(base.sequence(START_SEQUENCE));

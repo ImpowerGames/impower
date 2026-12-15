@@ -18,6 +18,7 @@ import type { ParsedObject } from "../inkjs/compiler/Parser/ParsedHierarchy/Obje
 import { Story as ParsedStory } from "../inkjs/compiler/Parser/ParsedHierarchy/Story";
 import { Sequence } from "../inkjs/compiler/Parser/ParsedHierarchy/Sequence/Sequence";
 import { Text } from "../inkjs/compiler/Parser/ParsedHierarchy/Text";
+import { RunObject } from "../compiler/lower/utils/runObjects";
 import { ConstantDeclaration } from "../inkjs/compiler/Parser/ParsedHierarchy/Declaration/ConstantDeclaration";
 import { VariableAssignment } from "../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableAssignment";
 import { VariableReference } from "../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableReference";
@@ -3663,7 +3664,9 @@ const choiceFingerprint = (
   }
   const text = (list: ParsedObject): string =>
     list.content
-      .map((obj) => (obj instanceof Text ? obj.text : obj.typeName))
+      .map((obj) =>
+        obj instanceof Text ? obj.text : obj instanceof RunObject ? `Run:${JSON.stringify(obj.run)}` : obj.typeName,
+      )
       .join("");
   return `choice|${text(choice.startContent)}[${text(choice.choiceOnlyContent)}]`;
 };
@@ -3684,6 +3687,9 @@ const alternatorFingerprint = (
     }
     if (obj instanceof Sequence) {
       return `Sequence(${arms(obj)})`;
+    }
+    if (obj instanceof RunObject) {
+      return `Run:${JSON.stringify(obj.run)}`;
     }
     const children = obj instanceof FunctionCall ? obj.args : (obj.content ?? []);
     const own = `${obj.typeName}:${String(obj)}`;

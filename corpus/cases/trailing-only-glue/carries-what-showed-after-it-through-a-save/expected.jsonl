@@ -1,4 +1,4 @@
 {"op":"createVm","ok":true,"diagnostics":[]}
 {"op":"standing","status":"ready","untouched":true,"at":"main.sd:3:1","previous":null,"restsAfter":null,"callDepth":1}
-{"op":"run","stop":{"kind":"beat","beat":{"text":"Pick.\n","styledText":"Pick.\n","tags":[],"display":[{"target":"action","text":"Pick.","caption":true}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:5:5","previous":"main.sd:4:1","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}
+{"op":"run","stop":{"kind":"beat","beat":{"runs":[{"kind":"text","text":"Pick.\n"}],"tags":[],"display":[{"target":"action","text":[{"kind":"text","text":"Pick."}],"caption":true}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:5:5","previous":"main.sd:4:1","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}
 {"op":"toSave","ok":true}

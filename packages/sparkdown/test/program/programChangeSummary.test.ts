@@ -70,6 +70,7 @@ const sorted = (changes: ChunkChanges | undefined) =>
   changes && {
     dropped: [...changes.dropped].sort((a, b) => a - b),
     emitted: [...changes.emitted].sort((a, b) => a - b),
+    rewritten: changes.rewritten,
     moved: [...changes.moved].sort((a, b) => a - b),
     initializers: changes.initializers,
   };

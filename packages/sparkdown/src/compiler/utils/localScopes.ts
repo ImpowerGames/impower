@@ -16,6 +16,7 @@ type Node = GrammarSyntaxNode<SparkdownNodeName>;
 export type LocalScope = { from: number; to: number };
 
 const LOCAL_ONLY: ReadonlySet<string> = new Set(["local"]);
+const LOCAL_OR_CONST: ReadonlySet<string> = new Set(["local", "const"]);
 
 export const LOCAL_SCOPE_NODES = {
   functionLike: nodeNameSet(["LuauFunctionDefinition", "LuauMethodDefinition", "LuauFunctionTypeDeclaration"]),
@@ -58,6 +59,12 @@ export const LOCAL_SCOPE_NODES = {
   ]),
   eventParameters: new Set(["event"]),
 };
+
+export const insideConstScope = (node: { parent?: unknown } | undefined): boolean =>
+  ancestorMatching(node, LOCAL_SCOPE_NODES.constScopes, Infinity) !== null;
+
+export const localModifiers = (node: { parent?: unknown } | undefined): ReadonlySet<string> =>
+  insideConstScope(node) ? LOCAL_OR_CONST : LOCAL_ONLY;
 
 const LUAU_BLOCKS = nodeNameSet([
   "LuauFunctionBody",

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { type File } from "@impower/sparkdown/src/compiler/types/File";
+import { runsOf } from "../harness/markedRuns";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 
 const SCENE = `
@@ -94,7 +95,7 @@ const played = async (declaration: string) => {
   const ui = h.game.module.ui;
   await ui.image.write("portrait", [{ control: "show", assets: ["bunny"] }], true);
   await flushMicrotasks();
-  const beat = h.game.module.interpreter.parse("[[animate portrait with pulse]] Hello", "main", {} as any);
+  const beat = h.game.module.interpreter.parse(runsOf("[[animate portrait with pulse]] Hello"), "main", {} as any);
   h.reset();
   await ui.image.write("portrait", beat.image!["portrait"]!, false);
   await flushMicrotasks();

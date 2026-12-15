@@ -48,6 +48,7 @@ export const Op = {
   ShuffleIndex: 47,
   Tag: 48,
   Choice: 49,
+  Run: 50,
   DeclareValue: 51,
   MakeClosure: 52,
 } as const;
@@ -71,7 +72,16 @@ export const TABLE_SPREAD = 1;
 
 export const CALL_DISCARD = 1;
 export const CALL_OPEN = 2;
-export const CALL_STYLED = 4;
+
+export const RunKind = {
+  Tag: 0,
+  Directive: 1,
+  Raw: 2,
+  ValueOpen: 3,
+  ValueClose: 4,
+} as const;
+
+export const STRING_RUNS = 1;
 
 export const NATIVE_CALL_ARGS = 1;
 

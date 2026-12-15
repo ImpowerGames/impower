@@ -141,7 +141,7 @@ describe("the packed-program command", () => {
   });
 
   test("lets a runner with no compiler replay a case, its edit included, from the build folder alone", () => {
-    expect(edits.expected[5]).toMatchObject({ stop: { beat: { text: "Once more.\n" } } });
+    expect(edits.expected[5]).toMatchObject({ stop: { beat: { runs: [{ kind: "text", text: "Once more.\n" }] } } });
     expect(edits.expected[2]).toMatchObject({ at: "main.sd:4:1", previous: "main.sd:3:1" });
     expect(edits.expected[6]).toMatchObject({ at: "main.sd:5:1", previous: "main.sd:4:1" });
     for (const corpusCase of [plays, edits]) {

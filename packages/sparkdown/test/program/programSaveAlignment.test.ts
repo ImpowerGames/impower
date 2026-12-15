@@ -5,6 +5,7 @@ import { ProgramStory } from "../../src/program/ProgramStory";
 import { countIdOf } from "../../src/program/ProgramSymbols";
 import { chunkOfAddress } from "../../src/program/ProgramChunk";
 import { compileScript, programSession } from "./programHarness";
+import { writtenRuns } from "../../src/display/displayRuns";
 
 const silence = <T>(run: () => T): T => {
   const { warn, error, log } = console;
@@ -31,7 +32,7 @@ const engine = (root: ProgramRoot, saveHistory?: number): ProgramStory => {
   return story;
 };
 
-const shown = (story: ProgramStory) => story.currentText?.trim() ?? "";
+const shown = (story: ProgramStory) => writtenRuns(story.currentRuns).trim();
 
 const advance = (story: ProgramStory, count: number): string[] => {
   const out: string[] = [];

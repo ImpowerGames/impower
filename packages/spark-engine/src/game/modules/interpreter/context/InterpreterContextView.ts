@@ -7,8 +7,7 @@ import {
   cueNameSpellings,
 } from "@impower/sparkdown/src/compiler/utils/cueCharacter";
 import { getContextEntry } from "@impower/sparkdown/src/compiler/utils/getContextEntry";
-import { cueVariant, readCue } from "@impower/sparkdown/src/compiler/utils/readCue";
-import { scanned } from "@impower/sparkdown/src/display/displayStyle";
+import type { DisplayCue, DisplayRun } from "@impower/sparkdown/src/display/displayRuns";
 import type { GameContext } from "../../../core/types/GameContext";
 import type { ImageInstruction } from "../../../core/types/Instruction";
 import {
@@ -29,9 +28,8 @@ import type { InterpreterBuiltins } from "../types/InterpreterBuiltins";
 import type { Typewriter } from "../types/Typewriter";
 
 export interface Cue {
-  name: string;
-  directives?: string;
-  parenthetical: string;
+  name: DisplayRun[];
+  parenthetical: DisplayRun[];
   variant?: string;
   character?: string;
 }
@@ -114,9 +112,7 @@ export class InterpreterContextView {
     return matcher;
   }
 
-  resolveCue(characterDeclaration: string): Cue {
-    const cue = readCue(characterDeclaration);
-    const characterNameMatch = cue.name.text;
+  resolveCue(written: DisplayCue): Cue {
     const characterMap = this.context?.["character"] as
       | Record<string, { $name?: string; name?: string }>
       | undefined;
@@ -124,12 +120,8 @@ export class InterpreterContextView {
       characterMap && Object.hasOwn(characterMap, key)
         ? characterMap[key]
         : undefined;
-    const spellings = cueNameSpellings(characterNameMatch);
-    const character = cueCharacter(
-      this.context,
-      this._characterNames,
-      characterDeclaration,
-    );
+    const spellings = cueNameSpellings(written.name);
+    const character = cueCharacter(this.context, this._characterNames, written);
     const characterObj = character ? ownCharacter(character) : undefined;
     const namedByAlias =
       characterObj &&
@@ -137,27 +129,21 @@ export class InterpreterContextView {
         (spelling) =>
           spelling === characterObj.$name || spelling === characterObj.name,
       );
-    const characterName =
-      !cue.speaker &&
+    const name: DisplayRun[] =
+      !written.speaker &&
       !namedByAlias &&
       typeof characterObj?.name === "string" &&
       characterObj.name &&
       !spellings.includes(characterObj.name)
-        ? scanned(characterObj.name)
-        : characterNameMatch;
-    const variant = cue.variant ? cueVariant(cue.variant.text) : undefined;
+        ? [
+            ...written.name.filter((run) => run.kind === "directive"),
+            { kind: "value", text: characterObj.name },
+          ]
+        : [...written.name];
     return {
-      name: characterName,
-      ...(cue.directives
-        ? {
-            directives: characterDeclaration.slice(
-              cue.directives.from,
-              cue.name.from,
-            ),
-          }
-        : {}),
-      parenthetical: cue.parenthetical?.text ?? "",
-      ...(variant ? { variant } : {}),
+      name,
+      parenthetical: [...(written.parenthetical ?? [])],
+      ...(written.variant ? { variant: written.variant } : {}),
       character: characterObj?.$name,
     };
   }

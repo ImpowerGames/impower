@@ -73,24 +73,32 @@
                 {
                   "key": "text",
                   "value": {
-                    "type": "StringExpression",
+                    "type": "RunsExpression",
                     "content": [
-                      "",
+                      {
+                        "run": "valueOpen"
+                      },
                       {
                         "type": "VariableReference",
                         "path": [
                           "x"
                         ]
                       },
-                      "",
-                      "",
+                      {
+                        "run": "valueClose"
+                      },
+                      {
+                        "run": "valueOpen"
+                      },
                       {
                         "type": "VariableReference",
                         "path": [
                           "y"
                         ]
                       },
-                      ""
+                      {
+                        "run": "valueClose"
+                      }
                     ]
                   }
                 }

@@ -2,6 +2,7 @@ import { WriteImageMessage } from "@impower/spark-engine/src/game/modules/ui/cla
 import { describe, expect, test } from "vitest";
 import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
 import { animations, TimedAnimation, TimedEffect, timeline } from "./timedAnimation";
+import { runsOf } from "@impower/spark-engine/test/harness/markedRuns";
 
 const svg = (fill: string) =>
   `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect width="100" height="100" fill="${fill}"/></svg>`)}`;
@@ -85,7 +86,7 @@ async function sizedFor(line: string) {
     ui.prepareDrawing({}, [WriteImageMessage.type.request({ target, instructions: instructions as never, instant: false })], new Map());
     return writeImage(target, instructions, ...rest);
   };
-  const beat = h.game.module.interpreter.parse(line, "main", {} as any);
+  const beat = h.game.module.interpreter.parse(runsOf(line), "main", {} as any);
   void h.game.module.ui.image.write("portrait", beat.image!["portrait"]!, false);
   for (let i = 0; i < 10; i += 1) {
     await flushMicrotasks(10);
