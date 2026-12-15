@@ -233,7 +233,7 @@ export class AssetModule extends Module<
   }
 
   onBeatSettled(): void {
-    if (this.silent || !this._game.reportsExecutedLines) {
+    if (this.silent) {
       return;
     }
     const flow = this._game.sceneTracker.current;

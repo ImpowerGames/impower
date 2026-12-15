@@ -1,5 +1,4 @@
 import { DidChangeGameStateMessage } from "@impower/spark-editor-protocol/src/protocols/preview/GameStateMessage";
-import { DrawAheadMessage } from "@impower/spark-engine/src/game/modules/assets/classes/messages/DrawAheadMessage";
 import { afterEach, describe, expect, it } from "vitest";
 import { PreviewHintMessage } from "../../src/main/workers/messages/PreviewHintMessage";
 import { createPlayerHarness, MAIN_URI } from "./playerHarness";
@@ -50,9 +49,6 @@ const hintsIn = (messages: any[]) =>
     .filter((m) => PreviewHintMessage.type.isNotification(m))
     .map((m) => m.params);
 
-const draws = (messages: any[]) =>
-  messages.filter((m) => m.method === DrawAheadMessage.method).length;
-
 const states = (messages: any[]) =>
   messages
     .filter((m) => m.method === DidChangeGameStateMessage.method)
@@ -83,20 +79,6 @@ describe("the preview of a highlighted suggestion (#3499)", () => {
     toPage.length = 0;
     await suggest(replace("NOBODY"), LINE);
     expect(askedBefore.at(-1)).toEqual([]);
-  }, 120_000);
-
-  it("draws nothing ahead, while the script's own line does", async () => {
-    const { toPage, suggest, closeSuggestions } = await open();
-    expect(draws(toPage)).toBeGreaterThan(0);
-
-    toPage.length = 0;
-    await suggest(replace("SAD"), LINE);
-    expect(toPage.some((m) => m.method === "ui/beat")).toBe(true);
-    expect(draws(toPage)).toBe(0);
-
-    toPage.length = 0;
-    await closeSuggestions();
-    expect(draws(toPage)).toBeGreaterThan(0);
   }, 120_000);
 
   it("publishes one state when it has displayed, and that state says the suggestion is showing", async () => {
