@@ -108,4 +108,49 @@ describe("createScreenplayPageRunner", () => {
 
     expect(opened).toHaveLength(2);
   });
+
+  it("closes a late-resolving openPage after timeout without overwriting sharedPage or invoking operation", async () => {
+    const opened: FakePage[] = [];
+    const seenIds: number[] = [];
+    let resolveStalledOpen: ((page: FakePage) => void) | undefined;
+
+    const runner = createScreenplayPageRunner({
+      openPage: async () => {
+        const id = opened.length + 1;
+        const page = makeFakePage(id);
+        opened.push(page);
+        if (id === 1) {
+          return new Promise<FakePage>((resolve) => {
+            resolveStalledOpen = resolve;
+          });
+        }
+        return page;
+      },
+      resetPage: async (page) => {
+        page.resets += 1;
+      },
+      attemptTimeoutMs: 25,
+      closeTimeoutMs: 25,
+      maxAttempts: 2,
+    });
+
+    const first = await runner.run("late-open", { width: 800, height: 600 }, async (page) => {
+      seenIds.push(page.id);
+      return page.id;
+    });
+
+    resolveStalledOpen!(opened[0]!);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    const second = await runner.run("after-late-open", { width: 800, height: 600 }, async (page) => {
+      seenIds.push(page.id);
+      return page.id;
+    });
+    await runner.close();
+
+    expect([first, second]).toEqual([2, 2]);
+    expect(seenIds).toEqual([2, 2]);
+    expect(opened[0]!.closed).toBe(true);
+    expect(opened[1]!.closed).toBe(true);
+  });
 });

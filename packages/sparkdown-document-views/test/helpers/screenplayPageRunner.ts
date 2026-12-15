@@ -70,25 +70,39 @@ export const createScreenplayPageRunner = <TPage extends ManagedPage>({
   ): Promise<T> => {
     let lastError: unknown;
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      let abandoned = false;
       try {
         return await withTimeout(
           (async () => {
-            if (!sharedPage) {
-              sharedPage = await openPage(viewport);
+            let page = sharedPage;
+            if (!page) {
+              const opened = await openPage(viewport);
+              if (abandoned) {
+                await closeSafely(opened, closeTimeoutMs);
+                return undefined as T;
+              }
+              sharedPage = opened;
               sharedViewport = { ...viewport };
+              page = opened;
             } else {
               if (sharedViewport?.width !== viewport.width || sharedViewport?.height !== viewport.height) {
-                await sharedPage.setViewportSize(viewport);
+                await page.setViewportSize(viewport);
+                if (abandoned) return undefined as T;
                 sharedViewport = { ...viewport };
               }
-              await resetPage(sharedPage);
+              await resetPage(page);
+              if (abandoned) return undefined as T;
             }
-            return await operation(sharedPage);
+            return await operation(page);
           })(),
           attemptTimeoutMs,
-          () => new AttemptTimeoutError(label, attemptTimeoutMs, attempt, maxAttempts),
+          () => {
+            abandoned = true;
+            return new AttemptTimeoutError(label, attemptTimeoutMs, attempt, maxAttempts);
+          },
         );
       } catch (error) {
+        abandoned = true;
         lastError = error;
         await discardPage();
         if (!(error instanceof AttemptTimeoutError) || attempt === maxAttempts) {
