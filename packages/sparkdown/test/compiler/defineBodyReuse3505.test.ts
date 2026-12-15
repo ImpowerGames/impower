@@ -138,23 +138,36 @@ const messagesOf = (program: ReturnType<typeof compiledProgram>) =>
 
 describe("a morph body naming a variable follows the variable's declaration in another script (#3505)", () => {
   const VARS = "file:///proj/vars.sd";
-  const MORPH = ["define morph.bend {", "  method = how", "  timing {", '    trigger = "change"', "  }", "}", "", "scene start", "  Hi.", "end", ""].join("\n");
-  const methodOf = (program: { morphs?: { recipes?: Record<string, string> } }) => JSON.parse(program.morphs?.recipes?.["bend"] ?? "{}").method;
+  const TIMING = ["  timing {", '    trigger = "change"', "  }"];
+  const SCENE = ["", "scene start", "  Hi.", "end", ""];
+  const methodsOf = (program: { morphs?: { recipes?: Record<string, string> } }, names: string[]) =>
+    names.map((name) => JSON.parse(program.morphs?.recipes?.[name] ?? "{}").method);
 
-  test("an edit to the variable's script alone, leaving the morph's tree as it was, changes the morph's value", () => {
+  const methodsAroundVariableEdit = (main: string, names: string[]) => {
     const compiler = new SparkdownCompiler();
     compiler.configure({
       files: [
-        { uri: MAIN, type: "script", name: "main", ext: "sd", text: MORPH, version: 1, languageId: "sparkdown" },
+        { uri: MAIN, type: "script", name: "main", ext: "sd", text: main, version: 1, languageId: "sparkdown" },
         { uri: VARS, type: "script", name: "vars", ext: "sd", text: 'const how = "bend"\n', version: 1, languageId: "sparkdown" },
       ],
     } as never);
-    expect(methodOf(quiet(() => compiler.compile({ textDocument: { uri: MAIN } })).program as never)).toBe("bend");
+    const before = methodsOf(quiet(() => compiler.compile({ textDocument: { uri: MAIN } })).program as never, names);
     compiler.updateDocument({
       textDocument: { uri: VARS, version: 2 },
       contentChanges: [{ range: { start: { line: 0, character: 12 }, end: { line: 0, character: 18 } }, text: '"trace"' }],
     } as never);
-    expect(methodOf(quiet(() => compiler.compile({ textDocument: { uri: MAIN } })).program as never)).toBe("trace");
+    const after = methodsOf(quiet(() => compiler.compile({ textDocument: { uri: MAIN } })).program as never, names);
+    return { before, after };
+  };
+
+  test("an edit to the variable's script alone, leaving the morph's tree as it was, changes the morph's value", () => {
+    const main = ["define morph.bend {", "  method = how", ...TIMING, "}", ...SCENE].join("\n");
+    expect(methodsAroundVariableEdit(main, ["bend"])).toEqual({ before: ["bend"], after: ["trace"] });
+  });
+
+  test("a morph inheriting from one that names the variable follows the same edit", () => {
+    const main = ["define morph.base {", "  method = how", ...TIMING, "}", "", "define morph.child as base {", '  blend = "fade"', "}", ...SCENE].join("\n");
+    expect(methodsAroundVariableEdit(main, ["base", "child"])).toEqual({ before: ["bend", "bend"], after: ["trace", "trace"] });
   });
 });
 
