@@ -357,6 +357,16 @@ export class AssetCache {
     return e?.state === "resident" ? e.audio : undefined;
   }
 
+  whenLoaded(key: string): Promise<void> {
+    const e = this._entries.get(key);
+    if (e?.state !== "queued" && e?.state !== "loading") {
+      return Promise.resolve();
+    }
+    return new Promise((resolve) => {
+      e.waiters.push(resolve);
+    });
+  }
+
   getVideoUrl(src: string): string | undefined {
     const e = this._entries.get(src);
     return e?.state === "resident" ? e.videoUrl : undefined;

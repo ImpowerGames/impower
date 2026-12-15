@@ -5,6 +5,11 @@ export interface AudioLoad {
   promise: Promise<unknown>;
 }
 
+export interface AudioWaitListener {
+  current: () => boolean;
+  wanted: () => boolean;
+}
+
 const loadId = (data: LoadAudioPlayerParams): string =>
   `${data.channel}/${data.key}/${data.src ?? ""}`;
 
@@ -29,7 +34,12 @@ export class AudioLoadLimit {
     return this._givenUp.has(loadId(data));
   }
 
-  whenSettled(loads: AudioLoad[], timeoutSeconds: number, settled: () => void): void {
+  whenSettled(
+    loads: AudioLoad[],
+    timeoutSeconds: number,
+    settled: () => void,
+    listener: AudioWaitListener,
+  ): void {
     const waiting = new Set(loads.filter(({ data }) => !data.some((d) => this.hasGivenUp(d))));
     let over = false;
     const finish = () => {
@@ -52,16 +62,23 @@ export class AudioLoadLimit {
     }
     if (timeoutSeconds > 0) {
       this._setTimeout(() => {
-        if (!over) {
-          const missing = [...waiting].flatMap(({ data }) => data);
-          missing.forEach((d) => this.giveUp(d));
-          console.warn(
-            `spark-engine: audio still loading after ${Math.round(timeoutSeconds * 10) / 10}s: ${missing
-              .map((d) => d.key)
-              .join(", ")}`,
-          );
-          finish();
+        if (over) {
+          return;
         }
+        if (listener.current()) {
+          const missing = [...waiting]
+            .flatMap(({ data }) => data)
+            .filter((d) => !this.hasGivenUp(d));
+          missing.forEach((d) => this.giveUp(d));
+          if (missing.length > 0 && listener.wanted()) {
+            console.warn(
+              `spark-engine: audio still loading after ${Math.round(timeoutSeconds * 10) / 10}s: ${missing
+                .map((d) => d.key)
+                .join(", ")}`,
+            );
+          }
+        }
+        finish();
       }, timeoutSeconds * 1000);
     }
   }

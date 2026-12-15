@@ -536,6 +536,44 @@ describe("the stopped preview shows a drawn picture from the same drawing as pla
     expect(root()?.querySelector("[data-undrawn]")).toBeNull();
   });
 
+  test.each([
+    ["writes the picture unchanged", () => [show("nova-stuck", 1)]],
+    ["does not write the picture", () => []],
+  ])("a left-out picture shows with the next beat after its file arrives when that beat %s", async (_, writes) => {
+    let stuck = true;
+    let finish = () => {};
+    const t = await setup({
+      load: (src) => new Promise((resolve) => (finish = () => resolve(vector(src)))),
+    });
+    t.app.assetCache = { hasGivenUp: (src: string) => src === FILE && stuck, picture: () => undefined, keepWhole: () => {}, predictionRoom: Infinity };
+    const applied = () => t.events.filter((event) => event === "applied").length;
+    const roots = () => Array.from(t.pictureOf("image")?.querySelectorAll(":scope > .morph") ?? []).map((el) => el.shadowRoot!);
+    const placeholder = () => roots().some((root) => root.querySelector("[data-undrawn]"));
+    t.beat([show("nova-stuck", 1)], 21);
+    await flushMicrotasks(20);
+    expect(applied()).toBe(1);
+    expect(placeholder()).toBe(true);
+
+    await t.fresh();
+    stuck = false;
+    t.beat(writes(), 22);
+    await flushMicrotasks(20);
+    expect(applied()).toBe(1);
+    expect(placeholder()).toBe(true);
+    finish();
+    await until(() => applied() === 2, "the next beat");
+    await flushMicrotasks(20);
+    expect(placeholder()).toBe(false);
+    expect(roots()).toHaveLength(1);
+    expect(roots()[0]!.querySelector("canvas")).not.toBeNull();
+
+    const layer = t.pictureOf("image")!.__sdMorph;
+    expect(layer.drawn).toBe(true);
+    t.beat(writes(), 23);
+    await until(() => applied() === 3, "a later beat");
+    expect(t.pictureOf("image")!.__sdMorph === layer).toBe(true);
+  });
+
   test("in the stopped preview a picture not drawn within `beat_timeout` shows the placeholder, and its drawing replaces it when it lands", async () => {
     let finish: (() => void) | undefined;
     const t = await setup({ load: (src) => new Promise((resolve) => (finish = () => resolve(vector(src)))) });

@@ -1245,6 +1245,31 @@ describe("AssetPinCoordinator", () => {
     expect(delays()).toEqual([8000, 8000]);
   });
 
+  it("gives a line the whole limit when an earlier update waited and then showed nothing", async () => {
+    const h = createPinHarness({ previewing: true, beatTimeout: 8 });
+    const beat = {
+      image: { portrait: [{ control: "show" as const, assets: ["hero"] }] },
+      end: 0,
+    };
+    const restored = h.pins.gateRestore(["room"]);
+    h.state.now = 2000;
+    h.pendingLoads.get("restore")?.({ loaded: [], failed: [], pinned: [] });
+    await restored;
+    h.pins.completeRestore();
+    h.timers.splice(0);
+    h.state.now = 60000;
+    h.pins.gatePreviewBeat(beat);
+    expect(h.timers.splice(0).map((t) => t.delay)).toEqual([8000]);
+  });
+
+  it("never waits longer than a `beat_timeout` below a tenth of a second", () => {
+    const h = createPinHarness({ previewing: true, beatTimeout: 0.05 });
+    void h.pins.gateRestore(["room"]);
+    h.state.now = 500;
+    void h.pins.prepareLayout("hud");
+    expect(h.timers.map((t) => t.delay)).toEqual([50, 50]);
+  });
+
   it("manages runLoad progress, load_cache_size warnings, stack-drop eviction, timeouts, and releaseAll", async () => {
     const sceneAssets: Record<string, SceneAssets> = {
       A: makeSceneAssets([

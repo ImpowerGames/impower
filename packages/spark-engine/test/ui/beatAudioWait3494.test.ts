@@ -199,6 +199,11 @@ describe("a previewed line and the looping sounds heard with it show together (#
     expect(left.yet).toBe(false);
     expect((await move(h, QUIET)).yet).toBe(true);
     expect(left.yet).toBe(false);
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
+    h.flushTimers();
+    await flushMicrotasks(60);
+    expect(warned).not.toHaveBeenCalled();
+    warned.mockRestore();
   });
 
   test("switching beat audio off ends the wait for a loop", async () => {
@@ -208,8 +213,56 @@ describe("a previewed line and the looping sounds heard with it show together (#
     h.game.setPreviewAudio(false);
     await flushMicrotasks(60);
     expect(shown.yet).toBe(true);
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
+    h.flushTimers();
+    await flushMicrotasks(60);
+    expect(warned).not.toHaveBeenCalled();
+    warned.mockRestore();
     h.releaseAudioLoads();
     await flushMicrotasks(60);
+    expect(startsOf(h, "audio.theme")).toEqual([]);
+  });
+
+  test("a game whose page is replaced while a loop loads waits for that loop again", async () => {
+    const h = await stopped(true);
+    await move(h, MUSIC);
+    await h.reconnect();
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
+    h.flushTimers();
+    expect(warned).not.toHaveBeenCalled();
+    warned.mockRestore();
+    await move(h, QUIET);
+    expect((await move(h, MUSIC)).yet).toBe(false);
+  });
+
+  test.each([
+    ["is switched off before it arrives", true],
+    ["fails to load", false],
+  ])("a loop played past its limit requests nothing more when beat audio or the file %s", async (_, off) => {
+    const h = await stopped(true);
+    await move(h, MUSIC, 1);
+    h.flushTimers();
+    await flushMicrotasks(60);
+    for (let i = 0; i < 4; i += 1) {
+      h.game.update(tick(16));
+      await flushMicrotasks(20);
+    }
+    h.reset();
+    if (off) {
+      h.game.setPreviewAudio(false);
+      h.releaseAudioLoads();
+    } else {
+      for (const { id, method } of h.heldAudioLoads()) {
+        h.game.connection.receive({
+          jsonrpc: "2.0",
+          id,
+          method,
+          error: { code: -32603, message: "unreadable" },
+        } as never);
+      }
+    }
+    await flushMicrotasks(60);
+    expect(audioLoads(h)).toEqual([]);
     expect(startsOf(h, "audio.theme")).toEqual([]);
   });
 

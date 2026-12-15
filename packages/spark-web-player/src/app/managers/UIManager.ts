@@ -576,6 +576,37 @@ const UNREAD_PICTURE: PictureBitmap = {
   unread: true,
 };
 
+type MountArgs = Parameters<MorphPlayback["mount"]>;
+
+interface LeftOut {
+  srcs: Set<string>;
+  redraws: Map<MorphLayer, { group: MorphGroup; prepared?: MorphLayer }>;
+}
+
+type PictureSpan = HTMLElement & { __sdSrcs?: string[] };
+
+const DRAWN_STYLES = ["background-image", "mask-image", "mask-size"];
+
+function removeMorphHosts(span: HTMLElement): void {
+  for (const host of Array.from(span.children)) {
+    if (host.classList.contains("morph")) {
+      host.remove();
+    }
+  }
+}
+
+const leftOutOf = new WeakMap<Element, LeftOut>();
+
+const mountArgs = new WeakMap<MorphLayer, MountArgs>();
+
+function mountPicture(morphs: MorphPlayback, ...args: MountArgs): MorphLayer {
+  const layer: MorphLayer | undefined = morphs.mount(...args);
+  if (layer) {
+    mountArgs.set(layer, args);
+  }
+  return layer;
+}
+
 function setShown(el: Element, shown: ShownPicture | undefined) {
   const holder = el as Element & { __sdShows?: ShownPicture };
   if (shown) {
@@ -742,7 +773,14 @@ export default class UIManager extends Manager {
 
   protected _drawTimeout = 8;
 
-  protected _leftOut = new Set<string>();
+  protected leftOut(overlay: HTMLElement): LeftOut {
+    let leftOut = leftOutOf.get(overlay);
+    if (!leftOut) {
+      leftOut = { srcs: new Set(), redraws: new Map() };
+      leftOutOf.set(overlay, leftOut);
+    }
+    return leftOut;
+  }
 
   protected _drawAhead = new DrawAhead({
     overlay: () => this.app.overlay ?? undefined,
@@ -797,7 +835,8 @@ export default class UIManager extends Manager {
     }
     registerStyleImageProperty(overlay?.ownerDocument.defaultView);
     const morphs = this.morphs;
-    if (morphs) {
+    if (morphs && overlay) {
+      const leftOut = this.leftOut(overlay);
       morphs.askGame = (key) => this.app.emit(MorphNeedMessage.type.notification({ key }));
       morphs.reportStill = (params) => this.app.emit(MorphStillMessage.type.notification(params));
       morphs.keepWhole = (srcs) => (this.app.assets?.cache ?? this.app.assetCache)?.keepWhole(srcs);
@@ -806,7 +845,7 @@ export default class UIManager extends Manager {
       morphs.residentPicture = (src) => {
         const cache = this.app.assets?.cache ?? this.app.assetCache;
         if (cache?.hasGivenUp(src)) {
-          this._leftOut.add(src);
+          leftOut.srcs.add(src);
           return UNREAD_PICTURE;
         }
         const picture = cache?.picture(src);
@@ -2089,31 +2128,109 @@ export default class UIManager extends Manager {
     }
   }
 
-  protected forgetLeftOutPictures(): void {
+  protected findArrivedPictures(): void {
     const overlay = this.app.overlay;
-    if (this._leftOut.size === 0 || !overlay) {
+    const leftOut = overlay && leftOutOf.get(overlay);
+    if (!leftOut || leftOut.srcs.size === 0) {
       return;
     }
     const cache = this.app.assets?.cache ?? this.app.assetCache;
-    const arrived = [...this._leftOut].filter((src) => !cache?.hasGivenUp(src));
+    const arrived = [...leftOut.srcs].filter((src) => !cache?.hasGivenUp(src));
     if (arrived.length === 0) {
       return;
     }
     for (const src of arrived) {
-      this._leftOut.delete(src);
+      leftOut.srcs.delete(src);
     }
+    const groups = new Map<MorphGroup | undefined, MorphGroup>();
     for (const layer of this.morphs?.layersIn(overlay) ?? []) {
       const srcs: string[] = (layer.span as any).__sdSrcs ?? [];
-      if (srcs.some((src) => arrived.includes(src))) {
-        setShown(layer.span, undefined);
+      const args = mountArgs.get(layer);
+      if (args && srcs.some((src) => arrived.includes(src))) {
+        const group = groups.get(args[5]) ?? new MorphGroup();
+        groups.set(args[5], group);
+        leftOut.redraws.set(layer, { group });
       }
+    }
+  }
+
+  protected prepareRedraw(
+    layer: MorphLayer,
+    span: HTMLElement,
+    reach: { zoom: number; scale: number },
+    moves: TravelPreview[],
+    groups: Map<MorphGroup, MorphGroup>,
+  ): MorphLayer | undefined {
+    const overlay = this.app.overlay;
+    const redraw = overlay && leftOutOf.get(overlay)?.redraws.get(layer);
+    const args = mountArgs.get(layer);
+    if (!redraw || !args || !this.morphs) {
+      return undefined;
+    }
+    const [, content, background, kind, base, , pictures, , ahead] = args;
+    const group = groups.get(redraw.group) ?? new MorphGroup();
+    groups.set(redraw.group, group);
+    this.discardRedraw(redraw);
+    removeMorphHosts(span);
+    const prepared = mountPicture(this.morphs, span, content, background, kind, base, group, pictures, true, {
+      reach: { zoom: Math.max(reach.zoom, ahead?.reach?.zoom ?? 1), scale: Math.max(reach.scale, ahead?.reach?.scale ?? 1) },
+    });
+    prepared.prepareHeld(moves);
+    redraw.prepared = prepared;
+    return prepared;
+  }
+
+  protected discardRedraw(redraw: { prepared?: MorphLayer }): void {
+    if (redraw.prepared) {
+      this.discardPrepared(redraw.prepared.span);
+      redraw.prepared = undefined;
+    }
+  }
+
+  protected showRedraws(): void {
+    const overlay = this.app.overlay;
+    const leftOut = overlay && leftOutOf.get(overlay);
+    for (const [layer, redraw] of [...(leftOut?.redraws ?? [])]) {
+      const prepared = redraw.prepared;
+      const old = layer.span as PictureSpan;
+      if (!layer.active || !old.isConnected) {
+        this.discardRedraw(redraw);
+        leftOut!.redraws.delete(layer);
+        continue;
+      }
+      if (!prepared?.active || !prepared.span.isConnected) {
+        this.discardRedraw(redraw);
+        continue;
+      }
+      leftOut!.redraws.delete(layer);
+      const span = prepared.span as PictureSpan;
+      const drawn = DRAWN_STYLES.map((name) => [name, span.style.getPropertyValue(name)] as const);
+      span.style.cssText = old.style.cssText;
+      for (const [name, value] of drawn) {
+        span.style.setProperty(name, value);
+      }
+      span.__sdSrcs = old.__sdSrcs;
+      setShown(span, shownOf(old));
+      if (this._clearing.delete(old)) {
+        this._clearing.add(span);
+      }
+      prepared.holdArea();
+      old.after(span);
+      for (const animation of old.getAnimations?.() ?? []) {
+        const effect = animation.effect as KeyframeEffect | null;
+        if (effect?.target === old) {
+          effect.target = span;
+        }
+      }
+      this.discardPrepared(old);
+      prepared.release();
     }
   }
 
   protected processBeat(params: BeatParams, force = false) {
     const overlay = this.app.overlay as OverlayWithBeat | undefined;
     const ops = beatOps(params);
-    this.forgetLeftOutPictures();
+    this.findArrivedPictures();
     const plan = this.planBeat(ops);
     if (this.stagedSwap?.params === params) {
       for (const op of this.stagedSwap.ops) {
@@ -2322,13 +2439,19 @@ export default class UIManager extends Manager {
       ]);
       const mounts = mounted.map(({ mount, zoom, moves }) => ({ mount, moves, reach: { zoom, scale: rehearsal.scaleOf(mount.span) } }));
       const layers: MorphLayer[] = [];
+      const redrawGroups = new Map<MorphGroup, MorphGroup>();
       for (const [layer, span, reach, moves] of gauges) {
+        const redraw = this.prepareRedraw(layer, span, reach as { zoom: number; scale: number }, moves, redrawGroups);
+        if (redraw) {
+          layers.push(redraw);
+          continue;
+        }
         if (layer.prepareLayout(pictureGauge(span, reach), moves) && !layer.drawn) {
           layers.push(layer);
         }
       }
       for (const { mount, reach, moves } of mounts) {
-        const layer = morphs.mount(mount.span, mount.content, mount.background, mount.kind, mount.base, mount.group, mount.pictures, true, {
+        const layer = mountPicture(morphs, mount.span, mount.content, mount.background, mount.kind, mount.base, mount.group, mount.pictures, true, {
           reach: { zoom: Math.max(reach.zoom, mount.reach?.zoom ?? 1), scale: Math.max(reach.scale, mount.reach?.scale ?? 1) },
         });
         layer.prepareHeld(moves);
@@ -2344,7 +2467,7 @@ export default class UIManager extends Manager {
         byBase.set(mount.base, mount.span);
         layers.push(layer);
       }
-      if (mounts.length > 0) {
+      if (mounts.length > 0 || redrawGroups.size > 0) {
         this._replica?.dispose();
         this._replica = replica;
       }
@@ -3027,6 +3150,7 @@ export default class UIManager extends Manager {
   }
 
   protected applyBeatOps(params: BeatParams, ops: IMessage[], plan: Map<IMessage, WriteDecision>): boolean {
+    this.showRedraws();
     const layouts = this.measureLayouts(params, ops);
     let revealed = this.revealStaged(params);
     for (const op of ops) {
@@ -5022,7 +5146,13 @@ export default class UIManager extends Manager {
             }
             if (keptSpanEl) {
               this._clearing.delete(keptSpanEl);
-              (keptSpanEl as HTMLElement & { __sdMorph?: MorphLayer }).__sdMorph?.renew(content.morph?.epoch ?? 0);
+              const keptLayer = (keptSpanEl as HTMLElement & { __sdMorph?: MorphLayer }).__sdMorph;
+              const epoch = content.morph?.epoch ?? 0;
+              keptLayer?.renew(epoch);
+              const keptArgs = keptLayer && mountArgs.get(keptLayer);
+              if (keptArgs) {
+                keptArgs[1] = { ...keptArgs[1], epoch };
+              }
               placePicture(keptSpanEl, instruction.framing);
               setShown(keptSpanEl, { key: shownPicture(property, content), write: write! });
               retire(prevSpanEls);
@@ -5082,9 +5212,10 @@ export default class UIManager extends Manager {
             const preparedLayer = prepared ? (prepared as HTMLElement & { __sdMorph?: MorphLayer }).__sdMorph : undefined;
             if (preparedLayer) {
               preparedLayer.release();
-            } else if (morph || pictures.length > 0) {
+            } else if (this.morphs && (morph || pictures.length > 0)) {
               const ahead = this._drawAhead.reachOf(target, content.background);
-              this.morphs?.mount(
+              mountPicture(
+                this.morphs,
                 newSpanEl,
                 morph ?? { plays: [], epoch: 0 },
                 content.background,

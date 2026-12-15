@@ -39,6 +39,8 @@ export interface AssetTransportHost {
 
 const MIN_PREVIEW_WAIT_SECONDS = 0.1;
 
+const PREVIEW_UPDATE_GAP_MS = 1000;
+
 interface CollectedLoadPlan {
   names: string[];
   pins: string[];
@@ -63,7 +65,12 @@ export class AssetPinCoordinator {
 
   protected _restorePending = false;
 
-  protected _previewWait?: { epoch: number; since: number };
+  protected _previewWait?: {
+    epoch: number;
+    since: number;
+    waits: number;
+    lastEnded: number;
+  };
 
   protected _previewGates = 0;
 
@@ -162,13 +169,35 @@ export class AssetPinCoordinator {
     }
     const { epoch } = this._host;
     const now = this._host.now();
-    if (this._previewWait?.epoch !== epoch) {
-      this._previewWait = { epoch, since: now };
+    let wait = this._previewWait;
+    if (
+      wait?.epoch !== epoch ||
+      (wait.waits === 0 && now - wait.lastEnded > PREVIEW_UPDATE_GAP_MS)
+    ) {
+      wait = { epoch, since: now, waits: 0, lastEnded: now };
+      this._previewWait = wait;
     }
     return Math.max(
-      MIN_PREVIEW_WAIT_SECONDS,
-      limit - (now - this._previewWait.since) / 1000,
+      Math.min(limit, MIN_PREVIEW_WAIT_SECONDS),
+      limit - (now - wait.since) / 1000,
     );
+  }
+
+  protected async waitWithinUpdate(
+    items: AssetItem[],
+    pin: string,
+    what: string,
+  ): Promise<void> {
+    const seconds = this.waitSeconds();
+    const wait = this._previewWait;
+    if (wait) {
+      wait.waits += 1;
+    }
+    await this.ensureResident(items, 0, pin, seconds, what);
+    if (wait) {
+      wait.waits -= 1;
+      wait.lastEnded = this._host.now();
+    }
   }
 
   ensureResident(
@@ -269,13 +298,11 @@ export class AssetPinCoordinator {
       return undefined;
     }
     this._layoutPins.add(name);
-    return this.ensureResident(
+    return this.waitWithinUpdate(
       items,
-      0,
       `layout:${name}`,
-      this.waitSeconds(),
       `layout "${name}" fonts`,
-    ).then(() => undefined);
+    );
   }
 
   releaseLayout(name: string): void {
@@ -309,13 +336,7 @@ export class AssetPinCoordinator {
       .resolveImageItems(names)
       .filter((item) => this._host.timed || item.kind !== "video");
     this._restorePending = true;
-    await this.ensureResident(
-      items,
-      0,
-      "restore",
-      this.waitSeconds(),
-      "restore",
-    );
+    await this.waitWithinUpdate(items, "restore", "restore");
   }
 
   completeRestore(): void {
