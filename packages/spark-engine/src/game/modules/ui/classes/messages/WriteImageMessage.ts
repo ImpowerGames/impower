@@ -1,7 +1,15 @@
 import { MessageProtocolRequestType } from "@impower/jsonrpc/src/common/classes/MessageProtocolRequestType";
 import type { MorphMotion } from "@impower/sparkdown/src/morph/motion";
 import type { MorphRef, MorphTiming } from "@impower/sparkdown/src/morph/types";
+import { cssList } from "@impower/sparkdown/src/morph/cssList";
 import type { Animation } from "../../types/Animation";
+
+export const HIDDEN_MASK_IMAGE = "linear-gradient(transparent, transparent)";
+
+export const pictureStyleValue = (property: string, background: string): string =>
+  property === "mask_image" && cssList(background).every((layer) => layer === "" || layer === "none")
+    ? HIDDEN_MASK_IMAGE
+    : background;
 
 export interface PictureFraming {
   x: number;

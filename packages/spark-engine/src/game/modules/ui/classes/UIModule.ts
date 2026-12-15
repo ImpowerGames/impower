@@ -305,6 +305,7 @@ import {
   type PictureFraming,
   type PictureTravel,
   type WriteImageInstruction,
+  pictureStyleValue,
   WriteImageMessage,
   type WriteImageMessageMap,
   type WriteImageParams,
@@ -502,6 +503,8 @@ interface LineWait {
   cut?: boolean;
   cutPending?: boolean;
   afterLeave?: (() => void)[];
+  joins?: Promise<void>[];
+  arriving?: boolean;
   settling: Promise<void>;
   settle: () => void;
   resolve: (time: number | null) => void;
@@ -1097,6 +1100,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   protected _retiring = new Set<Retirement>();
 
   protected _leavingRoots = new WeakSet<Element>();
+
+  protected _vacating = new WeakMap<Element, LineWait>();
+
+  protected _awaitingEntry = new WeakSet<Element>();
 
 
   protected _exits = new Set<PictureExit>();
@@ -3144,7 +3151,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
     };
     claim([
-      ...this._mountedLayouts.keys(),
+      ...[...this._mountedLayouts].filter(([, entry]) => !this._awaitingEntry.has(entry.element)).map(([name]) => name),
       ...(this._root ? this.heldNames(this._root) : []),
     ]);
     for (const retiring of this._retiring) {
@@ -3728,7 +3735,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       name: PICTURE_ELEMENT_NAME,
       type: "span",
       ...state,
-      style: { ...(state?.style || {}), [property]: background },
+      style: { ...(state?.style || {}), [property]: pictureStyleValue(property, background) },
     });
     if (background) {
       this._showingContent.add(el);
@@ -4022,6 +4029,50 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return c.adopted && c.adopted === this._line ? c.adopted : undefined;
   }
 
+  joinLine(): void {
+    const c = this._compose;
+    const line = this._line;
+    if (!c || c.line || c.adopted || !line || line.arriving || line.motions.length === 0) {
+      return;
+    }
+    c.adopted = line;
+    (line.joins ??= []).push(
+      new Promise<void>((resolve) => {
+        c.afterSent.push(resolve);
+      }),
+    );
+  }
+
+  protected enterAfterVacate(element: Element, frame: Element): void {
+    const line = this._vacating.get(frame);
+    if (!line || line !== this._line || line.leavePlayed) {
+      return;
+    }
+    this.updateElement(element, { style: { display: "none" } });
+    this._awaitingEntry.add(element);
+    this.noteHidden(element, true);
+    let entered = false;
+    const enter = () => {
+      if (!entered) {
+        entered = true;
+        this._awaitingEntry.delete(element);
+        this.noteHidden(element, false);
+        if (this.attached(element)) {
+          this.updateElement(element, { style: { display: "flex" } });
+        }
+      }
+    };
+    this.own(line, {
+      phase: "move",
+      start: () => {
+        enter();
+        return Promise.resolve();
+      },
+      finish: enter,
+      settle: enter,
+    });
+  }
+
   protected composingLine(): LineWait | undefined {
     const c = this._compose;
     return c ? (this.lineOf(c) ?? this.adoptedLine(c)) : undefined;
@@ -4137,6 +4188,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   protected startPhase(line: LineWait, phase: MotionPhase): OwnedMotion[] {
+    if (phase === "arrive") {
+      line.arriving = true;
+    }
     const due = line.motions.filter((m) => m.phase === phase);
     for (const motion of due) {
       motion.started ??= motion.start();
@@ -4267,6 +4321,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const leaving = this.leavesEnded(line, left);
     if (leaving) {
       await leaving;
+      if (this._line !== line) {
+        this.dropHeld(line);
+        return;
+      }
+    }
+    for (let joins = line.joins?.splice(0) ?? []; joins.length > 0; joins = line.joins?.splice(0) ?? []) {
+      await Promise.race([Promise.all(joins), line.settling]);
       if (this._line !== line) {
         this.dropHeld(line);
         return;
@@ -8237,6 +8298,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const frame = layout.screen
       ? this._mountedScreens.get(layout.screen)
       : undefined;
+    if (frame && !premount) {
+      this.enterAfterVacate(element, frame.element);
+    }
     const arriving = frame && frame !== framed ? frame.element : element;
     const styled =
       layoutArrivesByStyle("enter", clauses, this.looksOf({ layout: layout.name })) && !instant && this.moving();
@@ -8338,20 +8402,29 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       : this.resolveLayoutAnimations("exit", clauses, instant, styled);
     const effects = exit.length ? [{ element, animations: exit }] : [];
     const traveling = travel ? this.composingLine() : undefined;
+    const vacates =
+      frame && !leaving
+        ? (traveling ?? (styled || (effects.length && !instant) ? this.composingLine() : undefined))
+        : undefined;
+    if (vacates) {
+      this._vacating.set(frame!.element, vacates);
+    }
     if (travel && traveling) {
       this._mountedLayouts.delete(name);
       let retiring: Retirement | undefined;
       let exited: Promise<unknown> | undefined;
+      let closed = false;
       const closeNow = () => {
         if (retiring) {
           this._presence.delete(element);
           this.retire(retiring);
           return;
         }
-        if (exited) {
+        if (closed) {
           return;
         }
-        exited = Promise.resolve();
+        closed = true;
+        exited ??= Promise.resolve();
         this.flushUIBatch();
         this.destroyElement(element);
         this._game.module.assets?.releaseLayout(name);
@@ -8364,7 +8437,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           return exited;
         }
         if (!styled && effects.length === 0) {
-          closeNow();
+          if (vacates) {
+            exited = Promise.resolve();
+          } else {
+            closeNow();
+          }
           return exited!;
         }
         const retired: Retirement = {
@@ -8381,9 +8458,19 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         this._retiring.add(retired);
         exited = Promise.all([
           styled
-            ? this.present([element], "hide", () => ({ retiring: retired }), null).then(() => this.retire(retired, "presence"))
+            ? this.present([element], "hide", () => ({ retiring: retired }), null).then(() => {
+                if (!vacates) {
+                  this.retire(retired, "presence");
+                }
+              })
             : undefined,
-          effects.length ? this.animateElements(effects).then(() => this.retire(retired, "beside")) : undefined,
+          effects.length
+            ? this.animateElements(effects).then(() => {
+                if (!vacates) {
+                  this.retire(retired, "beside");
+                }
+              })
+            : undefined,
         ]);
         return exited;
       };

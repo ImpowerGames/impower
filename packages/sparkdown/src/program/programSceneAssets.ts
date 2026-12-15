@@ -9,8 +9,10 @@ import type { ProgramRoot, SequenceRow } from "./ProgramRoot";
 import { SymbolKind } from "./ProgramSymbols";
 import {
   HEADER_WORDS,
+  B_SEQUENCE,
   addressOf,
   blockCount,
+  blockField,
   chunkId,
   codeWords,
   type ProgramChunk,
@@ -129,15 +131,85 @@ class DisplayCallReader {
   }
 }
 
+interface CaptureWork {
+  evaluated: number;
+  reused: number;
+}
+
+interface CapturedFlow {
+  readonly rows: readonly SequenceRow[];
+  readonly bodies: ReadonlyMap<number, SequenceRow | undefined>;
+}
+
+export interface CapturedProgramAssets {
+  readonly root: ProgramRoot;
+  readonly captures: Map<string, SceneAssetCapture>;
+  readonly flows: ReadonlyMap<string, CapturedFlow>;
+}
+
+const sameArrays = (a: SequenceRow, b: SequenceRow): boolean =>
+  a.arrays === b.arrays ||
+  (a.arrays.chunks === b.arrays.chunks &&
+    a.arrays.lineStarts === b.arrays.lineStarts);
+
+const sameFlow = (
+  root: ProgramRoot,
+  rows: readonly SequenceRow[],
+  captured: CapturedFlow,
+): boolean => {
+  const before = captured.rows;
+  if (rows.length !== before.length) {
+    return false;
+  }
+  const { uri } = rows[0]!;
+  const shift = rows[0]!.firstLine - before[0]!.firstLine;
+  for (let i = 0; i < rows.length; i += 1) {
+    const row = rows[i]!;
+    const was = before[i]!;
+    if (
+      row.uri !== uri ||
+      was.uri !== uri ||
+      row.firstLine - was.firstLine !== shift ||
+      !sameArrays(row, was)
+    ) {
+      return false;
+    }
+  }
+  for (const [id, was] of captured.bodies) {
+    const row = root.sequence(id);
+    if (
+      row !== was &&
+      (!row ||
+        !was ||
+        row.uri !== was.uri ||
+        row.span !== was.span ||
+        !sameArrays(row, was))
+    ) {
+      return false;
+    }
+  }
+  return true;
+};
+
 export const captureProgramAssets = (
   root: ProgramRoot,
-  work?: { evaluated: number; reused: number },
+  texts?: CaptureWork,
   scannedTexts?: ScannedTexts,
-): Map<string, SceneAssetCapture> => {
+  previous?: CapturedProgramAssets,
+  scenes?: CaptureWork,
+): CapturedProgramAssets => {
   const captures = new Map<string, SceneAssetCapture>();
+  const flows = new Map<string, CapturedFlow>();
   const strings = root.table.strings;
   const symbols = root.table.symbols;
   const directives = root.table.directives;
+  const known =
+    previous &&
+    previous.root.table.strings === strings &&
+    previous.root.table.symbols === symbols &&
+    previous.root.table.directives === directives
+      ? previous
+      : undefined;
   const flowOfName = (name: string | undefined): string | undefined => {
     if (name === undefined) {
       return undefined;
@@ -164,6 +236,7 @@ export const captureProgramAssets = (
     }
     return scanned;
   };
+  let bodies = new Map<number, SequenceRow | undefined>();
   const visitChunk = (chunk: ProgramChunk, capture: SceneAssetCapture) => {
     const id = chunkId(chunk);
     const words = codeWords(chunk);
@@ -174,6 +247,7 @@ export const captureProgramAssets = (
       }
       visited.add(k);
       const body = root.body(chunk, k);
+      bodies.set(blockField(chunk, k, B_SEQUENCE), body);
       if (body) {
         scopes.push([id, k]);
         visitSequence(body, capture);
@@ -233,7 +307,7 @@ export const captureProgramAssets = (
           const text = flagsOf(word0) & STRING_RUNS ? undefined : strings[arg];
           if (text && (text.includes("[[") || text.includes("(("))) {
             const address = addressOf(id, beat >= 0 ? beat : offset);
-            lineBeat = placeBeat(capture, address, scanAssetDirectives(text, address, capture, work, scannedTexts), false) ?? lineBeat;
+            lineBeat = placeBeat(capture, address, scanAssetDirectives(text, address, capture, texts, scannedTexts), false) ?? lineBeat;
           }
           break;
         }
@@ -242,7 +316,7 @@ export const captureProgramAssets = (
           const directive = kind === RunKind.Directive ? directives[arg] : undefined;
           if (directive) {
             const address = addressOf(id, beat >= 0 ? beat : offset);
-            const scanned = scanCarriedDirective(directive, address, capture, work, scannedTexts);
+            const scanned = scanCarriedDirective(directive, address, capture, texts, scannedTexts);
             lineBeat = placeBeat(capture, address, scanned, firstSegment) ?? lineBeat;
             directed = true;
           } else if (kind === RunKind.ValueOpen && directed) {
@@ -291,6 +365,7 @@ export const captureProgramAssets = (
       visitChunk(chunk, capture);
     }
   };
+  const rowsByFlow = new Map<string, SequenceRow[]>();
   const uris = new Set<string>();
   for (const row of root.flowSequences()) {
     uris.add(row.uri);
@@ -308,16 +383,39 @@ export const captureProgramAssets = (
       if (name === undefined) {
         continue;
       }
-      let capture = captures.get(name);
-      if (!capture) {
-        capture = createSceneAssetCapture();
-        captures.set(name, capture);
+      const rows = rowsByFlow.get(name);
+      if (rows) {
+        rows.push(row);
+      } else {
+        rowsByFlow.set(name, [row]);
       }
-      visitSequence(row, capture);
     }
   }
   const scripts = new Map<string, number>();
-  for (const capture of captures.values()) {
+  for (const [name, rows] of rowsByFlow) {
+    const captured = known?.flows.get(name);
+    if (captured && sameFlow(root, rows, captured)) {
+      const capture = known!.captures.get(name)!;
+      captures.set(name, capture);
+      flows.set(name, { rows, bodies: captured.bodies });
+      if (capture.beats.length > 0 && !scripts.has(rows[0]!.uri)) {
+        scripts.set(rows[0]!.uri, scripts.size);
+      }
+      if (scenes) {
+        scenes.reused += 1;
+      }
+      continue;
+    }
+    const capture = createSceneAssetCapture();
+    bodies = new Map();
+    for (const row of rows) {
+      visitSequence(row, capture);
+    }
+    captures.set(name, capture);
+    flows.set(name, { rows, bodies });
+    if (scenes) {
+      scenes.evaluated += 1;
+    }
     const keys = new Map<SceneBeat, [number, number, number]>();
     for (const beat of capture.beats) {
       const at = root.locationOf(beat.address);
@@ -337,5 +435,5 @@ export const captureProgramAssets = (
       return ka[0] - kb[0] || ka[1] - kb[1] || ka[2] - kb[2];
     });
   }
-  return captures;
+  return { root, captures, flows };
 };

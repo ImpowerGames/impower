@@ -2,6 +2,7 @@ import { isExplicitRuleName } from "../utils/explicitRuleNames";
 import { ALTERNATOR_CANDIDATES } from "../utils/alternatorDecision";
 import { nodeNameSet } from "../utils/nodeNameSet";
 import { documentString } from "../utils/documentString";
+import { eachNodeTouching } from "../utils/eachNodeTouching";
 import {
   ChangeDesc,
   ChangeSet,
@@ -277,10 +278,11 @@ export class SparkdownCombinedAnnotator {
         annotator.begin(iteratingFrom, iteratingTo);
       }
     }
-    tree.iterate({
-      from,
-      to,
-      enter: (nodeRef) => {
+    eachNodeTouching(
+      tree,
+      iteratingFrom,
+      iteratingTo,
+      (nodeRef) => {
         if (validating) this._validationNodes++;
         for (const [key, annotator] of this._currentEntries) {
           if (!annotate || annotate?.has(key as keyof SparkdownAnnotators)) {
@@ -293,7 +295,7 @@ export class SparkdownCombinedAnnotator {
           }
         }
       },
-      leave: (nodeRef) => {
+      (nodeRef) => {
         for (const [key, annotator] of this._currentEntries) {
           if (!annotate || annotate?.has(key as keyof SparkdownAnnotators)) {
             annotator.leave(
@@ -305,7 +307,7 @@ export class SparkdownCombinedAnnotator {
           }
         }
       },
-    });
+    );
     return ranges;
   }
 
@@ -387,16 +389,7 @@ export class SparkdownCombinedAnnotator {
       this.current.compilations.rebuilt = { from: 0, to: text.length };
       const rebuiltAll = this.annotate(tree, undefined, undefined, annotate);
       this.current.compilations.settle();
-      for (const [key, add] of Object.entries(rebuiltAll)) {
-        if (!annotate || annotate?.has(key as keyof SparkdownAnnotators)) {
-          const annotator = this.current[key as keyof SparkdownAnnotators];
-          if (annotator) {
-            annotator.current =
-              add.length > 0 ? RangeSet.of(add, true) : RangeSet.empty;
-            annotator.end();
-          }
-        }
-      }
+      this.replace(rebuiltAll, annotate);
       if (runsCompilations) {
         this.current.compilations.markDocumentNamesChecked();
       }
@@ -462,6 +455,68 @@ export class SparkdownCombinedAnnotator {
       this.relowerStaleCompilations(tree);
     }
     return this.current;
+  }
+
+  annotateWhole(
+    tree: Tree,
+    text: Text,
+    annotate: Set<keyof SparkdownAnnotators>,
+    uri?: string,
+  ) {
+    for (const key of annotate) {
+      this.current[key].update(tree, text, uri);
+    }
+    this.replace(this.annotate(tree, undefined, undefined, annotate), annotate);
+  }
+
+  validationsWithin(
+    tree: Tree,
+    text: Text,
+    from: number,
+    to: number,
+    uri?: string,
+  ): SparkdownAnnotations["validations"] {
+    const validations: SparkdownAnnotator = new ValidationAnnotator(
+      this._config?.validations,
+    );
+    validations.update(tree, text, uri);
+    const window = this.validationWindow(tree, text, from, to);
+    const walkFrom = window.from > 0 ? text.lineAt(window.from - 1).from : 0;
+    const walkTo = window.to ?? tree.length;
+    const found: SparkdownAnnotationRanges["validations"] = [];
+    validations.begin(walkFrom, walkTo);
+    eachNodeTouching(
+      tree,
+      walkFrom,
+      walkTo,
+      (nodeRef) => {
+        validations.enter(found, nodeRef, walkFrom, walkTo);
+      },
+      (nodeRef) => {
+        validations.leave(found, nodeRef, walkFrom, walkTo);
+      },
+    );
+    validations.end();
+    return RangeSet.of(
+      found.filter((mark) => mark.to >= from && mark.from <= to),
+      true,
+    );
+  }
+
+  protected replace(
+    ranges: SparkdownAnnotationRanges,
+    annotate?: Set<keyof SparkdownAnnotators>,
+  ) {
+    for (const [key, add] of Object.entries(ranges)) {
+      if (!annotate || annotate.has(key as keyof SparkdownAnnotators)) {
+        const annotator = this.current[key as keyof SparkdownAnnotators];
+        if (annotator) {
+          annotator.current =
+            add.length > 0 ? RangeSet.of(add, true) : RangeSet.empty;
+          annotator.end();
+        }
+      }
+    }
   }
 
   protected validationWindow(

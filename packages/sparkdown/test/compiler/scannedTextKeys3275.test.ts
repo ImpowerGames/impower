@@ -62,8 +62,8 @@ end
 `;
     const session = programSession(source);
     expect(session.root.table.strings).toContain(`\u0000carried:${json}`);
-    const withoutCache = captureProgramAssets(session.root);
-    const withCache = captureProgramAssets(session.root, undefined, new Map());
+    const withoutCache = captureProgramAssets(session.root).captures;
+    const withCache = captureProgramAssets(session.root, undefined, new Map()).captures;
     expect(withCache.get("second")?.beats).toEqual(withoutCache.get("second")?.beats);
     expect(withCache.get("second")?.beats).toHaveLength(1);
     expect(withCache.get("second")?.dynamic).toBe(withoutCache.get("second")?.dynamic);

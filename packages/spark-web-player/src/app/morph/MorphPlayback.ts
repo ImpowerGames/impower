@@ -22,12 +22,13 @@ import { MorphBakeService } from "../../../../sparkdown/src/morph/service";
 import { MorphTimeline, morphRandom } from "../../../../sparkdown/src/morph/timeline";
 import { MORPH_DEFAULT_FRAME_RATE, type MorphArtifact, type MorphRef, type MorphTiming } from "../../../../sparkdown/src/morph/types";
 import type { MorphStillParams } from "../../../../spark-engine/src/game/modules/ui/classes/messages/MorphStillMessage";
-import type {
-  LayeredPicture,
-  MorphImageContent,
-  MorphLayerPlay,
-  MorphPicture,
-  MorphPlay,
+import {
+  HIDDEN_MASK_IMAGE,
+  type LayeredPicture,
+  type MorphImageContent,
+  type MorphLayerPlay,
+  type MorphPicture,
+  type MorphPlay,
 } from "../../../../spark-engine/src/game/modules/ui/classes/messages/WriteImageMessage";
 import { pictureViewOf, pictureZoomReach, sameTravelMove, watchScheduledTravels, type TravelMove, type TravelPreview } from "../../../../spark-dom/src/utils/placePicture";
 import { backgroundRect, cssList, layerValue, svgIntrinsicSize, type Rect } from "./backgroundFit";
@@ -307,8 +308,6 @@ interface MaskOutline {
   natural?: { width: number; height: number };
   late?: boolean;
 }
-
-const HIDDEN_MASK = "linear-gradient(transparent, transparent)";
 
 interface PictureFiles {
   bitmaps: Map<number, PictureBitmap>;
@@ -2997,7 +2996,7 @@ export class MorphLayer {
       if (entry.state === "css") continue;
       const { layer, span } = entry.picture;
       for (let k = 0; k < span; k++) layers[layer + k] = "none";
-      layers[layer] = entry.shown?.outline.url ? `url("${entry.shown.outline.url}")` : HIDDEN_MASK;
+      layers[layer] = entry.shown?.outline.url ? `url("${entry.shown.outline.url}")` : HIDDEN_MASK_IMAGE;
       if (entry.shown?.outline.url && entry.natural) sized.push({ cssIndex: this.layers.length - 1 - layer, natural: entry.natural });
     }
     const value = [...layers].reverse().join(", ");
