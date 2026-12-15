@@ -308,8 +308,8 @@ const COMPLETION_RETRY_MS = 4000;
 
 const isCompile = (e) => e.kind === "measure" && /\bworkspace compile\b/.test(e.name);
 
-export function paintOfLastKey(events, versionBefore, keyCount) {
-  const clockGrain = 0.1;
+export function paintOfLastKey(events, keyCount) {
+  const clockGrain = 0.5;
   const end = (e) => e.start + e.dur;
   const measures = (name) => events.filter((e) => e.kind === "measure" && name.test(e.name)).sort((a, b) => a.start - b.start);
   const updates = measures(/ send request compiler\/updateDocument$/);
@@ -321,18 +321,19 @@ export function paintOfLastKey(events, versionBefore, keyCount) {
     (d) => d.start >= end(compiles[0]) - clockGrain && !compiles.some((c) => c.start <= d.start && d.start < end(c) - clockGrain),
   );
   if (!display) return { failure: "no display followed the compile that holds the last key" };
-  const standing = Math.max(versionBefore ?? -1, ...events.filter((e) => e.kind === "state" && e.t < compileStart && e.programVersion != null).map((e) => e.programVersion));
-  const painted = events.find((e) => e.kind === "state" && e.t >= display.start && e.position != null && e.programVersion > standing);
-  if (!painted) return { failure: `no preview/didChangeGameState carried a program newer than version ${standing} with a position after the compile that holds the last key` };
+  const shown = measures(/ displayPreview path /).find((e) => e.start >= display.start);
+  if (!shown) return { failure: "the display of the last key's program did not complete" };
+  const painted = events.find((e) => e.kind === "state" && e.t >= shown.start - clockGrain && e.position != null);
+  if (!painted) return { failure: "no preview/didChangeGameState with a position followed the display of the last key's program" };
   return { compileStart, painted };
 }
 
-export function attributeTypedSample(events, versionBefore, target, keyCount) {
+export function attributeTypedSample(events, target, keyCount) {
   const keys = events.filter((e) => e.kind === "key");
   if (keys.length !== keyCount) return { failure: `${keys.length} of ${keyCount} keydowns were recorded` };
   const last = keys.at(-1);
   const base = { keys: keys.length, inputDelay: ms(last.t - (last.ts ?? last.t)) };
-  const { compileStart, painted, failure } = paintOfLastKey(events, versionBefore, keyCount);
+  const { compileStart, painted, failure } = paintOfLastKey(events, keyCount);
   if (failure) return { ...base, failure };
   const { programVersion } = painted;
   const elsewhere = offTarget(painted.position, target);
@@ -518,10 +519,10 @@ const answeredHighlight = () => {
   const request = log.filter((e) => e.kind === "request" && e.state === "focus").at(-1);
   return !!request && log.some((e) => e.kind === "state" && e.completion?.request === request.request && e.completion.status !== "preparing");
 };
-const paintedLastKey = `({ versionBefore, keyCount }) => {
+const paintedLastKey = `(keyCount) => {
   ${paintOfLastKey}
   const log = window.__measureLog;
-  return log.filter((e) => e.kind === "key").length >= keyCount && Boolean(paintOfLastKey(log, versionBefore, keyCount).painted);
+  return log.filter((e) => e.kind === "key").length >= keyCount && Boolean(paintOfLastKey(log, keyCount).painted);
 }`;
 const paintedAfter = (versionBefore) => window.__measureLog.some((e) => e.kind === "state" && e.programVersion != null && e.programVersion > (versionBefore ?? -1) && e.position != null);
 
@@ -724,11 +725,9 @@ async function measureRun(options, deps) {
           let standing = spot.word;
           let edited = false;
           const paintKeys = async (keyCount, press) => {
-            const versionBefore = await page.evaluate(() => window.__measureState?.programVersion ?? null);
             await takeLog(page);
             await press();
-            const painted = await waitInPage(page, `(${paintedLastKey})(${JSON.stringify({ versionBefore, keyCount })})`, undefined, options.timeout);
-            return { painted, versionBefore };
+            return waitInPage(page, `(${paintedLastKey})(${keyCount})`, undefined, options.timeout);
           };
           const listed = async () => {
             const popup = await deps.readLanguageSurface(page, "completion");
@@ -741,12 +740,11 @@ async function measureRun(options, deps) {
               await select(spot.start, spot.start + standing.length);
               await page.waitForTimeout(options.settle + 1500);
               if (i === 0) await shoot("before");
-              let versionBefore;
               let unready;
               let offered;
               let sample;
               if (accepting) {
-                const opening = await paintKeys(options.accept.length + 1, async () => {
+                const openingPainted = await paintKeys(options.accept.length + 1, async () => {
                   await page.keyboard.press("Backspace");
                   await typeOnSchedule(page, options.accept);
                 });
@@ -767,12 +765,12 @@ async function measureRun(options, deps) {
                 await page.waitForTimeout(options.settle);
                 offered = await listed();
                 if (!offered.options) throw new Error(`the completion list closed before dialogue sample ${i + 1} could accept a suggestion`);
-                if (!opening.painted) unready = "the program holding the opening was not painted before Enter";
+                if (!openingPainted) unready = "the program holding the opening was not painted before Enter";
                 else if (!answered) unready = "the highlighted suggestion's preview was not answered before Enter";
-                ({ versionBefore } = await paintKeys(1, () => page.keyboard.press("Enter")));
+                await paintKeys(1, () => page.keyboard.press("Enter"));
               } else {
                 const word = words[i % words.length];
-                ({ versionBefore } = await paintKeys(word.length, () => typeOnSchedule(page, word)));
+                await paintKeys(word.length, () => typeOnSchedule(page, word));
               }
               await page.waitForTimeout(options.settle);
               const events = await takeLog(page);
@@ -780,11 +778,11 @@ async function measureRun(options, deps) {
               const line = after.split("\n")[options.line - 1] ?? "";
               const typed = accepting ? replacedSpan(`${lineText.slice(0, spot.start)}\n${lineText.slice(caret)}`, "\n", line)?.text : words[i % words.length];
               if (accepting) {
-                sample = attributeTypedSample(events, versionBefore, target, 1);
+                sample = attributeTypedSample(events, target, 1);
                 if (unready) sample.failure = unready;
                 if (typed === options.accept && !sample.failure) sample.failure = "accepting the suggestion changed nothing";
               } else {
-                sample = attributeTypedSample(events, versionBefore, target, typed.length);
+                sample = attributeTypedSample(events, target, typed.length);
                 offered = await listed();
                 if (offered.options) await page.keyboard.press("Escape");
               }

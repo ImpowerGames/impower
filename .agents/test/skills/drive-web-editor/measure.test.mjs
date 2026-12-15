@@ -578,9 +578,11 @@ const typedKeys = [key(100, "a"), key(200, "b"), key(300, "c")];
 const workspaceCompile = (start, dur) => measure(start, dur, "player workspace compile file:///main.sd");
 const update = (start) => measure(start, 0, "player workspace send request compiler/updateDocument");
 const display = (start) => measure(start, 0, "player workspace send request player/displayPreview");
-const typedPaint = (t, programVersion, line = 3514) => state(t, null, null, { programVersion, position: { uri: "file:///main.sd", line } });
+const path = (start, name = "beat") => measure(start, 0, `player displayPreview path ${name}`);
+const positioned = (t, programVersion, line = 3514) => state(t, null, null, { programVersion, position: { uri: "file:///main.sd", line } });
+const typedPaint = (t, programVersion, line) => [path(t - 5), positioned(t, programVersion, line)];
 const typed = [...typedKeys, update(110), update(210), update(310)];
-const typedSample = (events, count = 3) => measureModule.attributeTypedSample(events, 7, TARGET, count);
+const typedSample = (events, count = 3) => measureModule.attributeTypedSample(events.flat(), TARGET, count);
 
 await check("a typed word is timed from its last key and the compile that key caused, to the paint of that compile's program", () => {
   const sample = typedSample([...typed, workspaceCompile(150, 100), typedPaint(310, 8), workspaceCompile(360, 60), typedPaint(380, 8), display(425), typedPaint(500, 9), typedPaint(520, 9)]);
@@ -597,15 +599,20 @@ await check("an earlier key's program, painted after the last key, is never coun
   assert.deepEqual([own.ms, own.debounce], [140, 60]);
   assert.match(typedSample([...typed.slice(0, 5), workspaceCompile(302, 40), display(343), typedPaint(350, 8)]).failure, /2 of 3 edits reached the compiler/);
   assert.match(typedSample([...typed, workspaceCompile(250, 100), display(351), typedPaint(400, 8)]).failure, /the last key started no workspace compile/);
-  const stale = [...typed, workspaceCompile(250, 100), typedPaint(355, 8), workspaceCompile(360, 60), display(425), typedPaint(430, 8)];
-  assert.match(typedSample(stale).failure, /newer than version 8 with a position/);
-  assert.equal(typedSample([...stale, typedPaint(500, 9)]).ms, 140);
   assert.match(typedSample([...typed, workspaceCompile(360, 60), display(425), typedPaint(500, 8)], 4).failure, /3 of 4 keydowns/);
   assert.match(typedSample([...typed, workspaceCompile(360, 60), display(425), typedPaint(500, 8, 12)]).failure, /painted at file:\/\/\/main\.sd line 13/);
 });
 
+await check("a state that still stands where an earlier key's display put it is no paint of the last key's, whichever program it carries", () => {
+  for (const stamped of [8, 9]) {
+    const stale = [...typed, workspaceCompile(250, 100), display(355), workspaceCompile(360, 60), typedPaint(380, 8), display(425), positioned(430, stamped)];
+    assert.match(typedSample(stale).failure, /the display of the last key's program did not complete/);
+    assert.deepEqual([typedSample([...stale, typedPaint(500, 9)])].map((s) => [s.ms, s.programVersion]), [[140, 9]]);
+  }
+});
+
 await check("compiles that touch end to start, and clocks that round, leave the last key's program where it was", () => {
-  const touching = typedSample([...typed, workspaceCompile(150, 100.00000001), workspaceCompile(250, 110.00000001), workspaceCompile(360, 60.00000001), display(420), typedPaint(500, 10)]);
+  const touching = typedSample([...typed, workspaceCompile(150, 100.00000001), workspaceCompile(250, 110.00000001), workspaceCompile(360, 60.00000001), display(420), path(500.1), positioned(500, 10)]);
   assert.equal(touching.failure, undefined, touching.failure);
   assert.deepEqual([touching.ms, touching.programVersion], [140, 10]);
 });
@@ -620,8 +627,7 @@ await check("a compile the worker's restart aborted counts neither as a program 
 
 await check("a typed sample's phases and paths start with the last key's compile, without the earlier keys' work", () => {
   const longtask = (start, dur) => ({ t: start, kind: "longtask", start, dur });
-  const path = (start, name) => measure(start, 0, `player displayPreview path ${name}`);
-  const sample = typedSample([...typed, workspaceCompile(305, 50), path(355, "full fresh"), workspaceCompile(360, 60), display(425), path(480, "beat"), typedPaint(500, 9), longtask(305, 60), longtask(400, 70)]);
+  const sample = typedSample([...typed, workspaceCompile(305, 50), path(355, "full fresh"), workspaceCompile(360, 60), display(425), typedPaint(500, 9), longtask(305, 60), longtask(400, 70)]);
   assert.deepEqual(sample.phases["player workspace compile"], 60);
   assert.deepEqual(sample.paths, ["beat"]);
   assert.deepEqual(sample.longtasks, [70]);
