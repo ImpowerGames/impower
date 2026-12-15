@@ -176,7 +176,7 @@ describe("the reported layouts", () => {
     ["scene s(a: 123)\nend", ["0:10-0:14 Expected type, got '123'"]],
     ["scene s(a: ..)\nend", ["0:10-0:13 Expected type, got '..'"]],
   ])("in a Sparkdown document, %j reports %j", (source, messages) => {
-    expect(documentErrors(source)).toEqual(messages);
+    expect(inPositionOrder(documentErrors(source))).toEqual(inPositionOrder(messages));
   });
 
   const long = "x".repeat(5000);

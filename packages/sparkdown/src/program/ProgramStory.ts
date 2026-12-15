@@ -417,6 +417,7 @@ export class ProgramStory implements StoryEngine {
   protected _tracker: SnapshotTracker;
   protected _snapshotsOn = false;
   keepBeatSnapshots = false;
+  protected countsMetamethods = true;
   readonly history: BeatHistory;
   saveHistory: number;
   protected _chosenAt: BeatRecord | null = null;
@@ -1257,6 +1258,8 @@ export class ProgramStory implements StoryEngine {
     const held = state.beatSnapshot;
     const keep = this.keepBeatSnapshots;
     this.keepBeatSnapshots = false;
+    const counting = this.countsMetamethods;
+    this.countsMetamethods = false;
     const choices = state.generatedChoices;
     state.generatedChoices = [];
     const stringOutput = new StringBuilder();
@@ -1266,6 +1269,7 @@ export class ProgramStory implements StoryEngine {
       }
     } finally {
       state.generatedChoices = choices;
+      this.countsMetamethods = counting;
       this.keepBeatSnapshots = keep;
       state.previousFlow = previousFlow;
       state.previousAddress = previousAddress;
@@ -1280,6 +1284,16 @@ export class ProgramStory implements StoryEngine {
     this._currentBeat = beat;
     this._currentAtStep = this.stepCount;
     return returnTextOutput ? { returned: result, output: textOutput } : result;
+  }
+
+  CallMetamethod(handler: AbstractValue, args: AbstractValue[], counted = true): AbstractValue[] {
+    const counting = this.countsMetamethods;
+    this.countsMetamethods = counting && counted;
+    try {
+      return this.CallLuauFunction(handler, args, this.countsMetamethods);
+    } finally {
+      this.countsMetamethods = counting;
+    }
   }
 
   CallLuauFunction(fnValue: AbstractValue, args: AbstractValue[], counted = true): AbstractValue[] {
@@ -1310,7 +1324,7 @@ export class ProgramStory implements StoryEngine {
           for (let i = 0; i < callArgs.length; i++) state.PopEvaluationStack();
           const callHandler = lookupMetamethod(fnValue, "__call");
           if (callHandler != null && !(callHandler instanceof NullValue)) {
-            return this.CallLuauFunction(callHandler, [fnValue, ...args], counted);
+            return this.CallMetamethod(callHandler, [fnValue, ...args], counted);
           }
           throw luauRuntimeError(`attempt to call a ${luauTypeOf(fnValue)} value`);
         }
@@ -1357,6 +1371,7 @@ export class ProgramStory implements StoryEngine {
   CallLuauFunctionProtected(
     fnValue: AbstractValue,
     args: AbstractValue[],
+    counted = true,
   ): {
     ok: boolean;
     values: AbstractValue[];
@@ -1374,7 +1389,7 @@ export class ProgramStory implements StoryEngine {
           errorMessage: "pcall: variable pointer references unresolved variable",
         };
       }
-      return this.CallLuauFunctionProtected(resolved, args);
+      return this.CallLuauFunctionProtected(resolved, args, counted);
     }
 
     const state = this._state;
@@ -1421,7 +1436,7 @@ export class ProgramStory implements StoryEngine {
           for (let i = 0; i < callArgs.length; i++) state.PopEvaluationStack();
           const callHandler = lookupMetamethod(fnValue, "__call");
           if (callHandler != null && !(callHandler instanceof NullValue)) {
-            return this.CallLuauFunctionProtected(callHandler, [fnValue, ...args]);
+            return this.CallLuauFunctionProtected(callHandler, [fnValue, ...args], this.countsMetamethods);
           }
           return {
             ok: false,
@@ -1447,7 +1462,7 @@ export class ProgramStory implements StoryEngine {
           errorMessage: "pcall: could not resolve function value to a path",
         };
       }
-      this.EnterFunction(target);
+      this.EnterFunction(target, counted);
 
       const MAX_STEPS = 100000;
       const firstStep = this.stepCount;

@@ -1,4 +1,5 @@
 import { type SyntaxNode, type Tree } from "@lezer/common";
+import type { LinkedNode, NodeOf, SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import { findChildByName } from "./findChildByName";
 import { nodeNameSet } from "./nodeNameSet";
 
@@ -128,7 +129,7 @@ export function braceBodyOwner(body: SyntaxNode): SyntaxNode {
     : body;
 }
 
-export function structBlockKeyNode(block: SyntaxNode): SyntaxNode | null {
+export const structBlockKeyNode = ((block: LinkedNode): LinkedNode | null => {
   const begin = findChildByName(block, "LuauStructBlock_begin");
   if (!begin) return null;
   for (let capture = begin.firstChild; capture; capture = capture.nextSibling) {
@@ -137,7 +138,7 @@ export function structBlockKeyNode(block: SyntaxNode): SyntaxNode | null {
     if (capture.name === "LuauStructBlockKey") return capture;
   }
   return null;
-}
+}) as <N extends SyntaxNodeLike>(block: N) => NodeOf<N> | null;
 
 export function structKeyToken(key: SyntaxNode): SyntaxNode {
   const walk = (node: SyntaxNode): SyntaxNode | null => {

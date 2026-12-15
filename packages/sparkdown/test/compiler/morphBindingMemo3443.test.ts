@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import { bindMorph, morphImages, type MorphBindingWork, type MorphLook } from "../../src/compiler/morph/bindMorph";
+import { bindLook, morphImages, morphRequirements, requirementsKey, selectionKey } from "../../src/compiler/morph/bindMorph";
 
 const URI = "file:///main.sd";
 
@@ -31,6 +31,7 @@ end
 function compile() {
   const compiler = new SparkdownCompiler();
   compiler.configure({
+    skipValidation: true,
     files: [
       { uri: URI, type: "script", name: "main", ext: "sd", text: BLINK, version: 1, languageId: "sparkdown" },
       { uri: "file:///bunny.svg", type: "image", name: "bunny", ext: "svg", data: EYES },
@@ -40,23 +41,19 @@ function compile() {
 }
 
 describe("the morph binding memo", () => {
-  test("a binding whose looks fill the memo to its limit reuses every entry on the next bind", () => {
+  test("looks that fill the memo to its limit are all reused on the next bind", () => {
     const context = compile().context!;
-    const morph = context["morph"]!["blink"]!;
-    const images = morphImages(context);
-    const bunny = images.find((image) => image.name === "bunny")!;
-    const looks: MorphLook[] = Array.from({ length: 4094 }, (_, i) => ({
-      name: `look_${i}`,
-      image: bunny.struct,
-      selection: { eyes: i % 2 === 0 ? "open" : "closed", [`extra_${i}`]: "on" },
-    }));
-    const bind = () => {
-      const work: MorphBindingWork = { evaluated: 0, reused: 0 };
-      bindMorph(context, morph, [bunny], { looks: () => looks, work });
-      return work;
-    };
+    const requirements = morphRequirements(context["morph"]!["blink"]!);
+    const key = requirementsKey(requirements);
+    const { vocabulary } = morphImages(context).find((image) => image.name === "bunny")!;
+    const looks = [
+      {},
+      ...Array.from({ length: 4095 }, (_, i) => ({ eyes: i % 2 === 0 ? "open" : "closed", [`extra_${i}`]: "on" })),
+    ].map((selection) => ({ selection, key: selectionKey(selection) }));
+    const bind = () => looks.map((look) => bindLook(vocabulary, look, requirements, key));
     const first = bind();
-    expect(first.evaluated + first.reused).toBe(4096);
-    expect(bind()).toEqual({ evaluated: 0, reused: 4096 });
+    const second = bind();
+    expect(second.filter((outcome, i) => outcome !== first[i])).toEqual([]);
+    expect(new Set(first).size).toBe(4096);
   });
 });

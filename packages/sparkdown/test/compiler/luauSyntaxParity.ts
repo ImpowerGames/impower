@@ -14,7 +14,7 @@ import { DiagnosticSeverity, type Range, type SparkDiagnostic } from "../../src/
 import type { SparkProgram } from "../../src/compiler/types/SparkProgram";
 import { isPlacementMessage } from "../../src/compiler/utils/declarationPlacement";
 import { isExplicitRuleName } from "../../src/compiler/utils/explicitRuleNames";
-import { validationDiagnostics, type FastTierDiagnostics } from "../../src/compiler/utils/fastTierDiagnostics";
+import { validationDiagnostics, type FastTierDiagnostics, type FastTierRelation } from "../../src/compiler/utils/fastTierDiagnostics";
 import { LANGUAGE_NAME } from "../../src/compiler/utils/languageName";
 import { rangeContains } from "../../src/compiler/utils/rangeContains";
 import { isStartSceneMessage } from "../../src/compiler/utils/startScene";
@@ -169,14 +169,19 @@ function preSliceSyntax(text: string, tree: Tree, checks: readonly LuauUnitCheck
 class PreSliceCompiler extends SparkdownCompiler {
   typesSyntax: string[] = [];
 
-  override validateSyntax(program: SparkProgram): Map<string, FastTierDiagnostics> {
+  protected override copyFastTier(program: SparkProgram): Map<string, FastTierDiagnostics> {
+    const related = new Map<string, FastTierDiagnostics>();
     for (const scriptUri of Object.keys(program.scripts)) {
       const doc = this.documents.get(scriptUri);
       if (!doc) continue;
-      const marks = validationDiagnostics(scriptUri, doc, this.documents.annotations(scriptUri).validations);
+      const relations = new Map<SparkDiagnostic, FastTierRelation>();
+      const rules = this.scriptRuleDiagnostics(scriptUri);
+      const marks = [...validationDiagnostics(scriptUri, doc, this.documents.annotations(scriptUri).validations, relations), ...rules.diagnostics];
+      for (const [diagnostic, relation] of rules.relations) relations.set(diagnostic, relation);
       if (marks.length > 0) ((program.diagnostics ??= {})[scriptUri] ??= []).push(...marks);
+      if (relations.size > 0) related.set(scriptUri, { diagnostics: marks, relations, luauSyntax: [] });
     }
-    return new Map();
+    return related;
   }
 
   override validateTypes(program: SparkProgram) {
