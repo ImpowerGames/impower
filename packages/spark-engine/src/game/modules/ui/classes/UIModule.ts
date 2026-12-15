@@ -305,6 +305,7 @@ import {
   type PictureFraming,
   type PictureTravel,
   type WriteImageInstruction,
+  pictureStyleValue,
   WriteImageMessage,
   type WriteImageMessageMap,
   type WriteImageParams,
@@ -3734,7 +3735,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       name: PICTURE_ELEMENT_NAME,
       type: "span",
       ...state,
-      style: { ...(state?.style || {}), [property]: background },
+      style: { ...(state?.style || {}), [property]: pictureStyleValue(property, background) },
     });
     if (background) {
       this._showingContent.add(el);

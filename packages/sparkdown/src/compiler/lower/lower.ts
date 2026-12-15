@@ -90,6 +90,7 @@ import {
 } from "./utils/debugMetadata";
 import { CONSTRAINT_GENERATOR_RECURSION_LIMIT } from "../typecheck/ConstraintGenerator";
 import { offsetAt, readBlockAst } from "./utils/luauAst";
+import { readsNoTokens } from "../typecheck/readLuauAst";
 import { forwardBlockDiagnostics, unwrapBlockContent } from "./utils/unwrapBlock";
 import {
   closeStatement,
@@ -335,8 +336,15 @@ function lowerBlockStatements(
   const nodeIndex = (ref: { name: string; from: number }) =>
     indexOf.get(`${ref.name}@${ref.from}`);
   const beginning: LuauStatementSource[][] = nodes.map(() => []);
+  let readEnd = nodes.length;
+  while (readEnd > 0 && readsNoTokens(nodes[readEnd - 1]!)) readEnd--;
+  if (readEnd < nodes.length && readEnd > 0 && nodes[readEnd - 1]!.type.isError) readEnd = nodes.length;
+  let readStart = 0;
+  while (!afterType && readStart < readEnd && readsNoTokens(nodes[readStart]!)) readStart++;
   const readFrom = (from: number) => {
-    const read = readBlockAst(nodes.slice(from), ctx, afterType && from === 0);
+    const start = Math.max(from, readStart);
+    const read =
+      start < readEnd ? readBlockAst(nodes.slice(start, readEnd), ctx, afterType && start === 0) : null;
     for (let i = from; i < nodes.length; i++) beginning[i] = [];
     for (const source of read?.unit.statements ?? []) {
       const at = source.nodes[0] && nodeIndex(source.nodes[0]);
@@ -409,6 +417,21 @@ function lowerBlockStatements(
     if (isLineContinuation(child)) {
       if (!taken.has(i)) reportUntakenContinuation(child, previous, ctx);
       continue;
+    }
+    if (recording && ctx.statementMemo && statements.length === 0) {
+      const carried = ctx.statementMemo.carry(
+        nodes as GrammarSyntaxNode<SparkdownNodeName>[],
+        i,
+        (at) =>
+          (rereadAt === undefined || at < rereadAt) && !taken.has(at) && beginning[at]!.length === 0,
+        ctx,
+        recording,
+        result,
+      );
+      if (carried > 0) {
+        i += carried - 1;
+        continue;
+      }
     }
     const start = result.length;
     const shape = recording ? openStatement(ctx, child) : undefined;

@@ -157,7 +157,7 @@ class LineIndex {
   readonly starts: number[];
 
   constructor(
-    readonly text: string,
+    public text: string,
     starts?: number[],
   ) {
     this.starts = starts ?? [0];
@@ -214,7 +214,10 @@ let lastIndex: LineIndex | undefined;
 
 function lineIndex(text: string): LineIndex {
   const last = lastIndex;
-  if (last?.text === text) return last;
+  if (last?.text === text) {
+    last.text = text;
+    return last;
+  }
   const edit = editTo(indexEdit, text);
   indexEdit = undefined;
   lastIndex = last && edit ? editedLineIndex(last, text, edit) : new LineIndex(text);
@@ -469,6 +472,11 @@ const readsFromTree = (node: SyntaxNode): boolean =>
 const isNumber = nameTest(NUMBER);
 const isComment = nameTest(COMMENT);
 const isNeutral = nameTest(NEUTRAL);
+const isWhitespace = nameTest(/^(Newline|OptionalWhitespace|RequiredWhitespace|ExtraWhitespace|Whitespace)$/);
+
+export function readsNoTokens(node: SyntaxNode): boolean {
+  return !node.type.isError && !node.name.startsWith("Luau") && (!isNeutral(node) || isWhitespace(node));
+}
 
 const DOUBLE_QUOTED_INTERPOLATION = "LuauDoubleQuotedStringInterpolation";
 const BACKTICK_INTERPOLATION = "LuauBacktickStringInterpolation";
