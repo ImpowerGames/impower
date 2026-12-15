@@ -144,4 +144,26 @@ describe("resimulating from the checkpoint the previous resimulation started at"
     expect(runtimeOf(12)).toBe(kept);
     expect(point.executed.has(9999)).toBe(false);
   });
+
+  test("keeps a restore point of the newest checkpoint unchanged by the captures after it", () => {
+    const { live, store, expected, capture, runtimeOf } = countedStore();
+    for (let n = 0; n < 15; n += 1) {
+      runBeat(live.state, n);
+      capture();
+    }
+    const point = store.restorePointAt(-1)!;
+    const executed = [...point.executed];
+    const choices = point.ce.length;
+    const conditions = point.cde.length;
+    for (let n = 15; n < 22; n += 1) {
+      runBeat(live.state, 400 + n);
+      capture();
+    }
+    expect([...point.executed]).toEqual(executed);
+    expect(point.ce.length).toBe(choices);
+    expect(point.cde.length).toBe(conditions);
+    for (let i = 0; i < store.length; i += 1) {
+      expect(runtimeOf(i)).toBe(expected[i]);
+    }
+  });
 });

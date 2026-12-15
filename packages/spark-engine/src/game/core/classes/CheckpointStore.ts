@@ -362,6 +362,10 @@ export class CheckpointStore {
     }
     const entry = this._entries[i]!;
     const chain = this.chainAt(i);
+    if (chain === this._chainEnd) {
+      this._chainEnd = null;
+      this._chainMemo = { index: i, chain };
+    }
     return this.handOut({
       snapshot: entry.snapshot,
       body: entry.body,

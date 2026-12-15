@@ -4,9 +4,11 @@ import { StorySnapshots } from "../../src/program/storyVm/StorySnapshots";
 
 const counter = { parents: 0 };
 
-function chain(length: number): ProgramSnapshot[] {
+function chain(
+  length: number,
+  owner: { unbridgeTo: (snapshot: ProgramSnapshot) => void } = { unbridgeTo: () => {} },
+): ProgramSnapshot[] {
   const snapshots: ProgramSnapshot[] = [];
-  const owner = { unbridgeTo: () => {} };
   for (let i = 0; i < length; i += 1) {
     const parent = snapshots[i - 1] ?? null;
     const snapshot = { snapshots: owner, depth: i } as unknown as ProgramSnapshot & { keyframe: ProgramSnapshot };
@@ -78,5 +80,25 @@ describe("settling released story snapshots", () => {
     snapshots.noteHistory();
     expect(snapshots.programSnapshot(ids[60]!)).toBeNull();
     expect(snapshots.programSnapshot(ids[63]!)).toBeNull();
+  });
+
+  test("keeps an unowned bridged snapshot bridged while an owned snapshot needs it, and unbridges it once none does", () => {
+    const unbridged: ProgramSnapshot[] = [];
+    let history: ProgramSnapshot[] = [];
+    const snapshots = new StorySnapshots(() => history);
+    const deltas = chain(3, { unbridgeTo: (snapshot) => unbridged.push(snapshot) });
+    const ids = deltas.slice(1).map((snapshot) => snapshots.own(snapshot, false));
+    history = [deltas[0]!];
+    expect(snapshots.bridgeable(deltas[0]!)).toBe(true);
+    snapshots.noteHistory();
+    history = [];
+    snapshots.noteHistory();
+    expect(unbridged).toEqual([]);
+    for (const id of ids) {
+      snapshots.release(id);
+    }
+    snapshots.settle();
+    snapshots.noteHistory();
+    expect(unbridged).toContain(deltas[0]);
   });
 });
