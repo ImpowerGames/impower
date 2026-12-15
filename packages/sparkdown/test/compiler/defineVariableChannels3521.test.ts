@@ -127,10 +127,17 @@ describe("a variable written as a value in a define, in the compile-time channel
     });
   }
 
-  test("a style picture naming a variable with no literal initial value is left unpreloaded, with no diagnostic", () => {
-    const { program, diagnostics } = compile(`const pic = string.lower("BG")\ndefine style.card {\n  image = pic\n}\n`);
-    expect(program.styleImages).toBeUndefined();
+  test("a style picture naming a variable with no literal initial value still marks the style's element, with no diagnostic", () => {
+    const { program, diagnostics } = compile(`const pic = string.lower("BG")\ndefine style.card {\n  image = pic\n  (@hovered) { image = pic }\n}\n`);
+    const literal = compile(`define style.card {\n  image = "bg"\n  (@hovered) { image = "bg" }\n}\n`);
+    expect(program.styleImages).toEqual(literal.program.styleImages);
+    expect(program.styleImages?.["card"]?.always).toBe(true);
     expect(diagnostics).toEqual([]);
+  });
+
+  test("a style picture naming an undeclared variable marks nothing", () => {
+    const { program } = compile(`define style.card {\n  image = nowhere\n}\n`);
+    expect(program.styleImages).toBeUndefined();
   });
 
   test("a variable in a layer's `method`, a clip's `spread` and a paint's `opacity` reads as the literal it holds", () => {
@@ -244,11 +251,12 @@ describe("an edit after a compile that read a variable in a define", () => {
     expect(after.diagnostics).toEqual(cold.diagnostics);
   });
 
-  test("a change of the variable to a value read only when the game starts is reported, and its style picture is left unpreloaded", () => {
+  test("a change of the variable to a value read only when the game starts is reported, and its style picture still marks the element", () => {
     const edit = session();
     const after = edit.replace('const how = "bend"\nconst pic = "bg"', 'const how = string.lower("BEND")\nconst pic = string.lower("BG")');
     const cold = edit.cold();
-    expect(after.program.styleImages).toBeUndefined();
+    expect(after.program.styleImages).toEqual({ card: { always: true } });
+    expect(after.program.styleImages).toEqual(cold.program.styleImages);
     expect(after.diagnostics.filter((d: any) => d.severity === 1).map((d: any) => d.text)).toEqual(["how"]);
     expect(after.program.morphs).toEqual(cold.program.morphs);
     expect(after.diagnostics).toEqual(cold.diagnostics);
