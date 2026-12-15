@@ -22,6 +22,7 @@ import {
 import { isKnownSelectorState, selectorStateArguments } from "../../constants/selectorStates";
 import type { SparkdownNodeName } from "../../types/SparkdownNodeName";
 import type { SparkdownSyntaxNodeRef } from "../../types/SparkdownSyntaxNodeRef";
+import { eachNodeTouching } from "../../utils/eachNodeTouching";
 import { formatList } from "../../utils/formatList";
 import { cutIslands, isStoryCondition } from "../../utils/storyIslands";
 import {
@@ -536,18 +537,15 @@ export class ValidationAnnotator extends SparkdownAnnotator<
   SparkdownAnnotation<Diagnostic>
 > {
   private diagnosticDocument?: { text: Text; source: string };
-  private cutIslandsCache?: { tree: Tree; islands: readonly { from: number; to: number }[] };
-  private hasUnreadCache?: { tree: Tree; value: boolean };
+  private walked = { from: 0, to: 0 };
+  private walkedCutIslands?: readonly { from: number; to: number }[];
+  private walkedUnreadTokens?: boolean;
   private unreadReadings = new Map<string, ReadonlySet<string>>();
   private loweredReadings = new Map<string, readonly { message: string; from: number; to: number }[]>();
 
 
   override update(tree: Tree, text: Text, uri?: string): void {
     if (text !== this.text) this.diagnosticDocument = undefined;
-    if (tree !== this.tree) {
-      this.cutIslandsCache = undefined;
-      this.hasUnreadCache = undefined;
-    }
     this.unreadReadings.clear();
     this.loweredReadings.clear();
     super.update(tree, text, uri);
@@ -575,19 +573,25 @@ export class ValidationAnnotator extends SparkdownAnnotator<
   private inCutIsland(at: number): boolean {
     const tree = this.tree;
     if (!tree) return false;
-    if (this.cutIslandsCache?.tree !== tree) {
-      this.cutIslandsCache = { tree, islands: cutIslands(tree, this.statementDocumentText()) };
-    }
-    return this.cutIslandsCache.islands.some((r) => r.from <= at && at < r.to);
+    this.walkedCutIslands ??= cutIslands(tree, this.statementDocumentText(), this.walked.from, this.walked.to);
+    return this.walkedCutIslands.some((island) => island.from <= at && at < island.to);
   }
 
-  private hasUnreadTokens(): boolean {
-    const tree = this.tree;
-    if (!tree) return false;
-    if (this.hasUnreadCache?.tree !== tree) {
-      this.hasUnreadCache = { tree, value: containsUnreadToken(tree.topNode) };
-    }
-    return this.hasUnreadCache.value;
+  private walksUnreadTokens(): boolean {
+    this.walkedUnreadTokens ??= this.bodiesWalkedHoldUnreadToken();
+    return this.walkedUnreadTokens;
+  }
+
+  private bodiesWalkedHoldUnreadToken(): boolean {
+    if (!this.tree) return false;
+    let found = false;
+    eachNodeTouching(this.tree, this.walked.from, this.walked.to, (nodeRef) => {
+      if (found) return false;
+      if (!PURE_LUAU_BODY_CONTENT.has(nodeRef.name)) return true;
+      found = containsUnreadToken(outermostStatementOf(nodeRef.node));
+      return false;
+    });
+    return found;
   }
 
   private loweredReadingReports(message: string, from: number, to: number): boolean {
@@ -1303,6 +1307,9 @@ export class ValidationAnnotator extends SparkdownAnnotator<
   override begin(iterateFrom: number, iterateTo: number): void {
     super.begin(iterateFrom, iterateTo);
     this.plainKeyTo = -1;
+    this.walked = { from: iterateFrom, to: iterateTo };
+    this.walkedCutIslands = undefined;
+    this.walkedUnreadTokens = undefined;
   }
 
   override enter(
@@ -1333,7 +1340,7 @@ export class ValidationAnnotator extends SparkdownAnnotator<
       return annotations;
     }
     this.validateLineEndOperator(annotations, nodeRef);
-    if (nodeRef.name.startsWith("Luau") && this.hasUnreadTokens() && this.ownedByUnreadReading(nodeRef.node)) {
+    if (nodeRef.name.startsWith("Luau") && this.walksUnreadTokens() && this.ownedByUnreadReading(nodeRef.node)) {
       return annotations;
     }
     if (this.validateLuauLiteral(annotations, nodeRef)) {
