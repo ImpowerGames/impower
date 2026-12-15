@@ -394,7 +394,7 @@ await check("the restoring edit replaces whole lines, with a line break no input
   }
 });
 
-function structuralPage(lineText, { paintAt = {}, garble = {}, suggestion = "", above = "x", unpainted = [], unanswered = false } = {}) {
+function structuralPage(lineText, { paintAt = {}, garble = {}, suggestion = "", above = "x", uncompiled = [], undisplayed = [], unanswered = false } = {}) {
   const uri = "file://local/main.sd";
   let doc = [...Array(3512).fill("x"), above, lineText, "      (searching his face)", "end"].join("\n");
   const original = doc;
@@ -418,10 +418,14 @@ function structuralPage(lineText, { paintAt = {}, garble = {}, suggestion = "", 
     if (typeof garble[edits] === "function") doc = garble[edits](doc);
     version++;
     clock += 1000;
-    if (unpainted.includes(edits)) return;
+    if (uncompiled.includes(edits)) return;
     pending.push(
       { t: clock + 50, kind: "measure", name: "player workspace send request compiler/updateDocument", start: clock + 50, dur: 0 },
       { t: clock + 140, kind: "measure", name: "player workspace compile file://local/main.sd", start: clock + 100, dur: 40 },
+      { t: clock + 240, kind: "measure", name: "compiler/didCompile", start: clock + 140, dur: 100 },
+    );
+    if (undisplayed.includes(edits)) return;
+    pending.push(
       { t: clock + 145, kind: "measure", name: "player workspace send request player/displayPreview", start: clock + 145, dur: 0 },
       { t: clock + 150, kind: "measure", name: "player displayPreview path beat", start: clock + 150, dur: 0 },
       { t: clock + 200, kind: "state", completion: null, position: { uri, line: paintAt[edits] ?? lineOf(selection.head) }, programVersion: version },
@@ -575,7 +579,8 @@ await check("--beside runs the dialogue forms and then the portrait swap, accept
 });
 
 const typedKeys = [key(100, "a"), key(200, "b"), key(300, "c")];
-const workspaceCompile = (start, dur) => measure(start, dur, "player workspace compile file:///main.sd");
+const aborted = (start, dur) => [measure(start, dur, "player workspace compile file:///main.sd")];
+const workspaceCompile = (start, dur) => [...aborted(start, dur), measure(start + dur - 0.2, 100, "compiler/didCompile")];
 const update = (start) => measure(start, 0, "player workspace send request compiler/updateDocument");
 const display = (start) => measure(start, 0, "player workspace send request player/displayPreview");
 const completed = (start, name = "beat") => measure(start, 0, `player displayPreview path ${name}`);
@@ -591,7 +596,7 @@ await check("a typed word is timed from its last key and the compile that key ca
 });
 
 await check("an earlier key's program, painted after the last key, is never counted as the last key's", () => {
-  const unshown = /no display followed the compile that holds the last key/;
+  const unshown = /no display followed the program that holds the last key/;
   assert.match(typedSample([...typed, workspaceCompile(250, 100), workspaceCompile(360, 60), display(355), typedPaint(400, 8)]).failure, unshown);
   const queued = [...typed.slice(0, 5), workspaceCompile(302, 58), update(330), workspaceCompile(360, 60), display(361), typedPaint(400, 8)];
   assert.match(typedSample(queued).failure, unshown);
@@ -617,12 +622,18 @@ await check("compiles that touch end to start, and clocks that round, leave the 
   assert.deepEqual([touching.ms, touching.programVersion], [140, 10]);
 });
 
-await check("a compile the worker's restart aborted counts neither as a program nor as the last key's", () => {
-  const early = typedSample([...typed, workspaceCompile(150, 100), workspaceCompile(250, 100), workspaceCompile(360, 60), display(425), typedPaint(500, 8)]);
+await check("a compile the worker's restart aborted publishes no program, so the last key's paint is the next compile's", () => {
+  const early = typedSample([...typed, workspaceCompile(150, 100), aborted(250, 100), workspaceCompile(360, 60), display(425), typedPaint(500, 8)]);
   assert.deepEqual([early.ms, early.programVersion, early.failure], [140, 8, undefined]);
-  const aborted = [...typed, workspaceCompile(360, 60), workspaceCompile(420, 100), display(440), typedPaint(450, 7)];
-  assert.match(typedSample(aborted).failure, /no display followed/);
-  assert.equal(typedSample([...aborted, display(525), typedPaint(600, 8)]).ms, 240);
+  const restarted = [...typed, aborted(360, 60), display(440), typedPaint(450, 7)];
+  assert.match(typedSample(restarted).failure, /the compile that holds the last key published no program/);
+  assert.equal(typedSample([...restarted, workspaceCompile(470, 100), display(575), typedPaint(600, 8)]).ms, 240);
+});
+
+await check("a display sent while the compile that published its program is still returning belongs to that program", () => {
+  const compile = [measure(360, 60, "player workspace compile file:///main.sd"), measure(410, 100, "compiler/didCompile")];
+  const sample = typedSample([...typed, workspaceCompile(250, 109), display(361), typedPaint(380, 8), compile, display(412), typedPaint(500, 9)]);
+  assert.deepEqual([sample.failure, sample.ms, sample.programVersion], [undefined, 140, 9]);
 });
 
 await check("a typed sample's phases and paths start with the last key's compile, without the earlier keys' work", () => {
@@ -677,8 +688,11 @@ await check("the accepted form types its opening and takes the highlighted sugge
     assert.equal(pressed.exitCode, 1);
     assert.equal(behind.text(), behind.original());
   };
-  await refused({ unpainted: [4] }, /the program holding the opening was not painted before Enter/);
+  await refused({ uncompiled: [4] }, /the opening was still compiling when Enter was pressed/);
   await refused({ unanswered: true }, /the highlighted suggestion's preview was not answered before Enter/);
+  const held = speechPage({ suggestion: "ust", undisplayed: [1, 2, 3, 4] });
+  const heldBack = await runMeasure(dialogueArgs("--accept", "{tr", "--warmup", "0", "--samples", "1"), inSpeech(held, { popupPresent: true, options: ["trust"], selected: "trust" }));
+  assert.deepEqual(heldBack.report.samples.map((s) => [s.ms, s.failure]), [[100, undefined]], "the suggestion's preview holds the screen, so the opening's program is never displayed");
   const late = speechPage({ suggestion: "ust" });
   let openings = 0;
   const reopened = await runMeasure(dialogueArgs("--accept", "{tr", "--warmup", "0", "--samples", "1"), {

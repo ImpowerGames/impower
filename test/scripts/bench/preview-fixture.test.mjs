@@ -188,6 +188,10 @@ await check("the fixture holds a dialogue line beside its portrait, and only a s
   assert.match(shows("Do you understand?", { typed: "bel" }), /the display does not show "Do bel understand"/);
   assert.match(shows("Do believe understand?", { typed: "bel" }), /the display does not show "Do bel understand"/);
   assert.match(shows("Do bel understand?", { typed: "bel" }, 11), /landed on file:\/\/\/local\/main\.sd line 12, not line/);
+  const marked = { line: spot.line, start: 3, word: "you", lineText: "Do you _really_ know?" };
+  const saysMarked = (said) => dialoguePaintProblem(stream(spot.line - 2, said), uri, marked, { typed: "bel" });
+  assert.equal(saysMarked("Do bel really know?"), null);
+  assert.match(saysMarked("Do believe really know?"), /the display does not show "Do bel"/);
   const accepted = { opening: "Do  understand?", suggestion: "Do 5 understand?" };
   assert.equal(shows("Do 5 understand?", accepted), null);
   assert.match(shows("Do  understand?", accepted), /as it did before the suggestion was accepted/);

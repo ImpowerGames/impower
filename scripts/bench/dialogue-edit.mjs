@@ -54,8 +54,10 @@ export function dialoguePaintProblem(stream, uri, spot, { typed, opening, sugges
   }
   const said = dialogueShown(stream);
   const before = /[\p{L}\p{N}' ]*$/u.exec(spot.lineText.slice(0, spot.start))[0].trimStart();
-  const after = /^[\p{L}\p{N}' .,?!]*/u.exec(spot.lineText.slice(spot.start + spot.word.length))[0].trimEnd();
-  if (typed != null) return said.includes(before + typed + after) ? null : `the display does not show ${JSON.stringify(before + typed + after)}`;
+  const follows = /^[\p{L}\p{N}' .,?!]*/u.exec(spot.lineText.slice(spot.start + spot.word.length))[0];
+  const after = follows.trimEnd();
+  const wordEnds = (text) => !follows || Boolean(after) || !WORD_CHARACTER.test(text[0] ?? "");
+  if (typed != null) return said.split(before + typed + after).slice(1).some(wordEnds) ? null : `the display does not show ${JSON.stringify(before + typed + after)}`;
   const at = said.indexOf(before);
   if (at < 0 || !said.includes(after, at + before.length)) return `the display shows ${JSON.stringify(said)}, without the text around the accepted suggestion`;
   if (said === opening) return `the display shows ${JSON.stringify(said)}, as it did before the suggestion was accepted`;

@@ -308,20 +308,26 @@ const COMPLETION_RETRY_MS = 4000;
 
 const isCompile = (e) => e.kind === "measure" && /\bworkspace compile\b/.test(e.name);
 
+const measuresNamed = (events, name) => events.filter((e) => e.kind === "measure" && name.test(e.name)).sort((a, b) => a.start - b.start);
+
+export function programOfLastKey(events, keyCount) {
+  const clockGrain = 0.5;
+  const updates = measuresNamed(events, / send request compiler\/updateDocument$/);
+  if (updates.length < keyCount) return { failure: `${updates.length} of ${keyCount} edits reached the compiler` };
+  const compile = measuresNamed(events, /\bworkspace compile\b/).find((e) => e.start >= updates[keyCount - 1].start);
+  if (!compile) return { failure: "the last key started no workspace compile" };
+  const published = measuresNamed(events, /^compiler\/didCompile$/).find((e) => e.start > compile.start + clockGrain);
+  if (!published) return { failure: "the compile that holds the last key published no program" };
+  return { compileStart: compile.start, publishedAt: published.start };
+}
+
 export function paintOfLastKey(events, keyCount) {
   const clockGrain = 0.5;
-  const end = (e) => e.start + e.dur;
-  const measures = (name) => events.filter((e) => e.kind === "measure" && name.test(e.name)).sort((a, b) => a.start - b.start);
-  const updates = measures(/ send request compiler\/updateDocument$/);
-  if (updates.length < keyCount) return { failure: `${updates.length} of ${keyCount} edits reached the compiler` };
-  const compiles = measures(/\bworkspace compile\b/).filter((e) => e.start >= updates[keyCount - 1].start);
-  if (!compiles.length) return { failure: "the last key started no workspace compile" };
-  const compileStart = compiles[0].start;
-  const display = measures(/ send request player\/displayPreview$/).find(
-    (d) => d.start >= end(compiles[0]) - clockGrain && !compiles.some((c) => c.start <= d.start && d.start < end(c) - clockGrain),
-  );
-  if (!display) return { failure: "no display followed the compile that holds the last key" };
-  const shown = measures(/ displayPreview path /).find((e) => e.start >= display.start);
+  const { failure, compileStart, publishedAt } = programOfLastKey(events, keyCount);
+  if (failure) return { failure };
+  const display = measuresNamed(events, / send request player\/displayPreview$/).find((e) => e.start >= publishedAt);
+  if (!display) return { failure: "no display followed the program that holds the last key" };
+  const shown = measuresNamed(events, / displayPreview path /).find((e) => e.start >= display.start);
   if (!shown) return { failure: "the display of the last key's program did not complete" };
   const painted = events.find((e) => e.kind === "state" && e.t >= shown.start - clockGrain && e.position != null);
   if (!painted) return { failure: "no preview/didChangeGameState with a position followed the display of the last key's program" };
@@ -519,10 +525,12 @@ const answeredHighlight = () => {
   const request = log.filter((e) => e.kind === "request" && e.state === "focus").at(-1);
   return !!request && log.some((e) => e.kind === "state" && e.completion?.request === request.request && e.completion.status !== "preparing");
 };
-const paintedLastKey = `(keyCount) => {
+const onceKeysLogged = (reached) => `(keyCount) => {
+  const measuresNamed = ${measuresNamed};
+  ${programOfLastKey}
   ${paintOfLastKey}
   const log = window.__measureLog;
-  return log.filter((e) => e.kind === "key").length >= keyCount && Boolean(paintOfLastKey(log, keyCount).painted);
+  return log.filter((e) => e.kind === "key").length >= keyCount && !${reached.name}(log, keyCount).failure;
 }`;
 const paintedAfter = (versionBefore) => window.__measureLog.some((e) => e.kind === "state" && e.programVersion != null && e.programVersion > (versionBefore ?? -1) && e.position != null);
 
@@ -724,10 +732,10 @@ async function measureRun(options, deps) {
           const caret = spot.start + spot.word.length;
           let standing = spot.word;
           let edited = false;
-          const paintKeys = async (keyCount, press) => {
+          const pressAndWait = async (reached, keyCount, press) => {
             await takeLog(page);
             await press();
-            return waitInPage(page, `(${paintedLastKey})(${keyCount})`, undefined, options.timeout);
+            return waitInPage(page, `(${onceKeysLogged(reached)})(${keyCount})`, undefined, options.timeout);
           };
           const listed = async () => {
             const popup = await deps.readLanguageSurface(page, "completion");
@@ -744,7 +752,7 @@ async function measureRun(options, deps) {
               let offered;
               let sample;
               if (accepting) {
-                const openingPainted = await paintKeys(options.accept.length + 1, async () => {
+                const openingCompiled = await pressAndWait(programOfLastKey, options.accept.length + 1, async () => {
                   await page.keyboard.press("Backspace");
                   await typeOnSchedule(page, options.accept);
                 });
@@ -765,12 +773,12 @@ async function measureRun(options, deps) {
                 await page.waitForTimeout(options.settle);
                 offered = await listed();
                 if (!offered.options) throw new Error(`the completion list closed before dialogue sample ${i + 1} could accept a suggestion`);
-                if (!openingPainted) unready = "the program holding the opening was not painted before Enter";
+                if (!openingCompiled) unready = "the opening was still compiling when Enter was pressed";
                 else if (!answered) unready = "the highlighted suggestion's preview was not answered before Enter";
-                await paintKeys(1, () => page.keyboard.press("Enter"));
+                await pressAndWait(paintOfLastKey, 1, () => page.keyboard.press("Enter"));
               } else {
                 const word = words[i % words.length];
-                await paintKeys(word.length, () => typeOnSchedule(page, word));
+                await pressAndWait(paintOfLastKey, word.length, () => typeOnSchedule(page, word));
               }
               await page.waitForTimeout(options.settle);
               const events = await takeLog(page);
