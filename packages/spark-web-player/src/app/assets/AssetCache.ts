@@ -400,7 +400,11 @@ export class AssetCache {
       }
       seen.add(entry.key);
       entry.pins.add(pin);
-      if (priority === 0 && this.hasGivenUp(entry.key)) {
+      if (
+        priority === 0 &&
+        entry.state !== "resident" &&
+        this.hasGivenUp(entry.key)
+      ) {
         unawaited.push(entry.key);
         continue;
       }
@@ -544,7 +548,10 @@ export class AssetCache {
 
   hasGivenUp(key: string): boolean {
     const e = this._entries.get(key);
-    return !!e && (e.givenUp || e.state === "failed") && e.state !== "resident";
+    if (e?.state === "resident") {
+      return e.givenUp && !!e.inspecting;
+    }
+    return !!e && (e.givenUp || e.state === "failed");
   }
 
   release(pins: string[], drop: boolean): void {
