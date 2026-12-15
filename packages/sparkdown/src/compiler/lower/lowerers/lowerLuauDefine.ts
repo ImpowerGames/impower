@@ -814,7 +814,8 @@ export function propertyValueNodes(
   const continued = readExpressionAst(candidates, ctx);
   const end = continued ? rangeOf(continued.expr.location, ctx).to : propNode.to;
   const consumed = end <= propNode.to ? valueNodes : candidates.filter((node) => node.from < end);
-  const whole = continued !== null && continued.source.errors.length === 0 && candidates.slice(consumed.length).every(isTrivia);
+  const trailing = candidates.slice(consumed.length);
+  const whole = trailing.length === 0 || (continued !== null && continued.source.errors.length === 0 && trailing.every(isTrivia));
   return { opNode, consumed, reading: whole ? continued : null };
 }
 
