@@ -707,7 +707,7 @@ async function measureRun(options, deps) {
           }
           if (options.screenshots) {
             try {
-              await select(caret, caret, { userEvent: true });
+              await select(caret, caret, options.dialogue ? { userEvent: true } : {});
               await page.waitForTimeout(options.settle);
               await shoot("restored");
             } catch (error) {
