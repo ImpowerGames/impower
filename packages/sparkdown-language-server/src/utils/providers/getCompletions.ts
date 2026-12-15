@@ -2195,7 +2195,7 @@ const completionsAt = (
       const morphValue = morphCursor?.value;
       if (morphValue?.key && !morphValue.quote) {
         const variables = new Map(written.map((item) => [String(item.label), item]));
-        addDefineVariableCompletions(variables, scripts, document, tree, documentCursorOffset);
+        addDefineVariableCompletions(variables, scripts, document, tree, documentCursorOffset, "morph", morphValue.key);
         return [...variables.values()];
       }
       return written;
@@ -2287,8 +2287,8 @@ const completionsAt = (
       completions.set(String(item.label), item);
     }
     const pictureValue = pictureCursor?.value;
-    if (pictureValue?.key && !pictureValue.quote) {
-      addDefineVariableCompletions(completions, scripts, document, tree, documentCursorOffset);
+    if (pictureCursor && pictureValue?.key && !pictureValue.quote) {
+      addDefineVariableCompletions(completions, scripts, document, tree, documentCursorOffset, pictureCursor.reading.kind, pictureValue.key);
     }
     return buildCompletions();
   }
@@ -3284,7 +3284,7 @@ const completionsAt = (
         context,
       );
       if (!quote) {
-        addDefineVariableCompletions(completions, scripts, document, tree, documentCursorOffset);
+        addDefineVariableCompletions(completions, scripts, document, tree, documentCursorOffset, braceDefine.type, key);
       }
       return buildCompletions();
     }

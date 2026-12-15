@@ -85,6 +85,12 @@ describe("a variable name completes in a define value (I-3513)", () => {
     });
   }
 
+  it("not in a morph field read as literal text, beside an ordinary morph field", () => {
+    expect(labelsAt(VARIABLES + "define morph.blink {\n  when = ra|\n}\n")).not.toContain("radius");
+    expect(labelsAt(VARIABLES + "define morph.blink {\n  targets = { ra| }\n}\n")).not.toContain("radius");
+    expect(labelsAt(VARIABLES + "define morph.blink {\n  duration = ra|\n}\n")).toContain("radius");
+  });
+
   it("not after a dot", () => {
     expect(labelsAt(VARIABLES + "define style.card {\n  margin = theme.ra|\n}\n")).not.toContain("radius");
     expect(labelsAt(VARIABLES + "define morph.blink {\n  duration = theme.|\n}\n")).not.toContain("radius");
@@ -171,6 +177,17 @@ describe("hovering a variable in a define value shows its declaration (I-3513)",
   it("a field after a dot that shares a variable's name shows no declaration", async () => {
     const value = await hoverAt(VARIABLES + "define style.card {\n  margin = theme.radius\n}\n", "radius");
     expect(value).not.toContain("const radius");
+  });
+
+  it("no declaration in a morph field or list item read as literal text, beside an ordinary morph field", async () => {
+    expect(await hoverAt(VARIABLES + "define morph.blink {\n  when = radius\n}\n", "radius")).not.toContain("const radius");
+    expect(await hoverAt(VARIABLES + "define morph.blink {\n  targets = { radius, eyes }\n}\n", "radius")).not.toContain("const radius");
+    expect(await hoverAt(VARIABLES + "define morph.blink {\n  paints {\n    - { when = radius }\n  }\n}\n", "radius")).not.toContain("const radius");
+    expect(await hoverAt(VARIABLES + "define morph.blink {\n  duration = radius\n}\n", "radius")).toContain('const radius = "0px"');
+  });
+
+  it("no declaration for the first name of a dotted value in a config define, which reads no variable", async () => {
+    expect(await hoverAt(VARIABLES + "define style.card {\n  margin = radius.x\n}\n", "radius")).not.toContain("const radius");
   });
 
   it("a key that shares a variable's name shows no declaration", async () => {
