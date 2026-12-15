@@ -71,7 +71,7 @@ A display whose state before the beat is unchanged is beat-only (#657): the game
 - building the tree under it wrote none of the story's state (a global, a table, a closed-over cell, the random state, a visit count or an error) and read nothing no story state holds, such as the host's clock or an object's identity (`bindings`);
 - the program runs the declarations the tree was built under (`declarations`) in a context of the same base (`context`);
 - it builds the same tree, every picture the tree resolved by name included (`layouts`);
-- the display shows the same beat, reached along the same route steps with the same decisions, and neither replay drew from the story's seed or read a value no story state holds along the route, nor wrote the story's state from the step before the beat to the checkpoint, nor counted other visits there than the last display's replay, which is taken after the beat's own statement has run (`checkpoint`);
+- the display shows the same beat, reached along the same route steps with the same decisions (a step inside a statement the compile wrote again is the same step while it lies in the code the new statement shares with the one it replaces, so an edit in a later beat of a dialogue block keeps the steps of the beats above it, `sameRouteToBeat`), and neither replay drew from the story's seed or read a value no story state holds along the route, nor wrote the story's state from the step before the beat to the checkpoint, nor counted other visits there than the last display's replay, which is taken after the beat's own statement has run (`checkpoint`);
 - no other flow changed (`flows`);
 - the scenes are those observed, apart from the beat at the cursor (`scenes`).
 

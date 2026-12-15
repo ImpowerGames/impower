@@ -167,6 +167,11 @@ import {
   levelZeroHolds,
   validAddressPrefixLength,
 } from "../utils/routeResume";
+import {
+  noteRewrittenChunks,
+  sameRouteToBeat,
+  type RewrittenSince,
+} from "../utils/routeToBeat";
 import { storyPositions, type StoryPositions } from "../utils/storyPositions";
 import { listedSaveValues } from "../utils/listedSaveValues";
 import {
@@ -445,6 +450,7 @@ export class Game<T extends M = {}> {
     targetVisits?: string;
     unrepeatable?: boolean;
     scenes: Set<string>;
+    rewritten: RewrittenSince;
     unmeasured: boolean;
   };
 
@@ -1012,6 +1018,7 @@ export class Game<T extends M = {}> {
       targetVisits: this._routeTargetVisits,
       unrepeatable: this._routeUnrepeatable,
       scenes: new Set(),
+      rewritten: new Map(),
       unmeasured: false,
     };
   }
@@ -1057,20 +1064,6 @@ export class Game<T extends M = {}> {
       : undefined;
   }
 
-  protected static sameRouteToBeat(before: RoutePlan, route: RoutePlan): boolean {
-    const a = before.steps;
-    const b = route.steps;
-    if (before.from !== route.from || a.length !== b.length || b.length === 0) {
-      return false;
-    }
-    for (let i = 0; i < b.length - 1; i += 1) {
-      if (a[i]!.address !== b[i]!.address || a[i]!.decision !== b[i]!.decision) {
-        return false;
-      }
-    }
-    return true;
-  }
-
   protected beatStart(
     address: ProgramAddress,
   ): { uri: string; line: number } | undefined {
@@ -1109,6 +1102,7 @@ export class Game<T extends M = {}> {
     for (const id of chunks.dropped) {
       since.scenes.add(sceneIn(before.chunks, id));
     }
+    noteRewrittenChunks(since.rewritten, chunks.rewritten);
   }
 
   protected settleSceneMap(cursor: ProgramAddress | null | undefined): void {
@@ -1693,7 +1687,7 @@ export class Game<T extends M = {}> {
       since.beat.line !== beat.line ||
       !since.route ||
       !route ||
-      !Game.sameRouteToBeat(since.route, route)
+      !sameRouteToBeat(since.route, route, since.rewritten)
     ) {
       return "checkpoint";
     }
