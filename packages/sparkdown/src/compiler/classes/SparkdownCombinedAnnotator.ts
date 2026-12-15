@@ -2,6 +2,7 @@ import { isExplicitRuleName } from "../utils/explicitRuleNames";
 import { ALTERNATOR_CANDIDATES } from "../utils/alternatorDecision";
 import { nodeNameSet } from "../utils/nodeNameSet";
 import { documentString } from "../utils/documentString";
+import { eachNodeTouching } from "../utils/eachNodeTouching";
 import {
   ChangeDesc,
   ChangeSet,
@@ -277,10 +278,11 @@ export class SparkdownCombinedAnnotator {
         annotator.begin(iteratingFrom, iteratingTo);
       }
     }
-    tree.iterate({
-      from,
-      to,
-      enter: (nodeRef) => {
+    eachNodeTouching(
+      tree,
+      iteratingFrom,
+      iteratingTo,
+      (nodeRef) => {
         if (validating) this._validationNodes++;
         for (const [key, annotator] of this._currentEntries) {
           if (!annotate || annotate?.has(key as keyof SparkdownAnnotators)) {
@@ -293,7 +295,7 @@ export class SparkdownCombinedAnnotator {
           }
         }
       },
-      leave: (nodeRef) => {
+      (nodeRef) => {
         for (const [key, annotator] of this._currentEntries) {
           if (!annotate || annotate?.has(key as keyof SparkdownAnnotators)) {
             annotator.leave(
@@ -305,7 +307,7 @@ export class SparkdownCombinedAnnotator {
           }
         }
       },
-    });
+    );
     return ranges;
   }
 

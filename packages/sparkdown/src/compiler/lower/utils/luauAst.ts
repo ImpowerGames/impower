@@ -38,6 +38,8 @@ function lineStarts(text: string): number[] {
       starts.push(i + 1);
     }
     lastLines = { text, starts };
+  } else {
+    lastLines.text = text;
   }
   return lastLines.starts;
 }

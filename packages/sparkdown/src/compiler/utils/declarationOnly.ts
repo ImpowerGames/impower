@@ -30,7 +30,9 @@ const FUNCTIONS = nodeNameSet([
 
 export const EXPLICIT = nodeNameSet(["LuauSparkdownExplicitStatement"]);
 
-const SEPARATORS = nodeNameSet(["LuauSemicolonSeparator"]);
+const ATTRIBUTES = nodeNameSet(["LuauAttribute", "LuauAttributeList"]);
+
+const SEPARATORS =nodeNameSet(["LuauSemicolonSeparator"]);
 
 export const FLOWS = nodeNameSet(["Scene", "Branch"]);
 
@@ -165,13 +167,24 @@ export const statementsOf = (content: SyntaxNode): SyntaxNode[] => {
   for (let child = content.firstChild; child; child = child.nextSibling) {
     if (
       !SEPARATORS.has(child.name) &&
-      !child.name.endsWith("Whitespace") &&
-      !child.name.endsWith("Comment")
+      !isTrivia(child) &&
+      !(ATTRIBUTES.has(child.name) && leadsToFunction(child))
     ) {
       statements.push(child);
     }
   }
   return statements;
+};
+
+const isTrivia = (node: SyntaxNode): boolean =>
+  node.name.endsWith("Whitespace") || node.name.endsWith("Comment");
+
+const leadsToFunction = (attribute: SyntaxNode): boolean => {
+  let next = attribute.nextSibling;
+  while (next && (ATTRIBUTES.has(next.name) || isTrivia(next))) {
+    next = next.nextSibling;
+  }
+  return next !== null && FUNCTIONS.has(next.name);
 };
 
 export const findWithin = <N extends SyntaxNodeLike>(node: N, name: string): NodeOf<N> | undefined => {

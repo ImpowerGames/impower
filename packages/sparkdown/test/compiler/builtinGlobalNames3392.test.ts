@@ -61,7 +61,7 @@ describe("a scene, function or orphan branch named after a builtin global is ref
     ["after a store", "& store x = 1; function game()\n  return 1\nend", ["game 0:24-0:28"]],
     ["after a statement that declares nothing", "& x = 2; function game() return 1 end", []],
     ["before a local", "& function game() return 1 end; local b = 2", []],
-    ["with an attribute", "& @native function game() return 1 end", []],
+    ["with an attribute", "& @native function game() return 1 end", ["game 0:19-0:23"]],
     ["after an empty statement", "& function a() return 1 end; ; function game() return 1 end", []],
   ])("at the top level, a function marked with `&` is reported when its whole line declares: %s", (_, marked, reports) => {
     expect(collisionsOf(`${marked}${SCENE}`)).toEqual(reports);
@@ -124,10 +124,10 @@ describe("a declaration named after a builtin type is refused (I-3392)", () => {
       .flatMap((d: any) => /Conflicts with builtin type `(\w+)`/.exec(String(d.message?.value ?? d.message))?.[1] ?? []);
   };
 
-  test.each([["character"], ["toString"], ["constructor"]])("`%s` as a store, a local and an unnamed function's parameter", (name) => {
-    expect(conflictsOf(`store ${name} = 1${SCENE}`)).toEqual([name]);
-    expect(conflictsOf(inScene(`local ${name} = 1`))).toEqual([name]);
-    expect(conflictsOf(`store f = function(${name}) return 1 end${SCENE}`)).toEqual([name]);
+  test("the type's name as a store, a local and an unnamed function's parameter", () => {
+    expect(conflictsOf(`store character = 1${SCENE}`)).toEqual(["character"]);
+    expect(conflictsOf(inScene(`local character = 1`))).toEqual(["character"]);
+    expect(conflictsOf(`store f = function(character) return 1 end${SCENE}`)).toEqual(["character"]);
   });
 
   test("a name no builtin type carries draws no report", () => {

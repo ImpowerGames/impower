@@ -546,6 +546,7 @@ export class CompilationAnnotator extends SparkdownAnnotator<
               this.memoStats,
               this._served,
               (kind, node, from) => this.loweringReadAt(kind, node, from),
+              (from, to) => this._inverse !== undefined && this._inverse.touchesRange(from, to) === false,
             )
           : undefined;
       ctx.statementMemo = session;

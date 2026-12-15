@@ -106,6 +106,7 @@ export function enclosingUnclosedIslandEnd(node: SyntaxNodeLike, text: string): 
   const parent = node.parent;
   if (!parent) return undefined;
   if (enclosingEnds.text !== text) enclosingEnds = { text, byParent: new Map() };
+  else enclosingEnds.text = text;
   const key = `${parent.name}:${parent.from}:${parent.to}`;
   const known = enclosingEnds.byParent.get(key);
   if (known !== undefined) return known ?? undefined;
