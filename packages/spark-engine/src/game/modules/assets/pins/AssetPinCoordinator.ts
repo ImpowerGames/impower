@@ -3,6 +3,7 @@ import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMe
 import { type SceneAssets } from "@impower/sparkdown/src/compiler/types/SceneAssets";
 import { type LoadInstruction } from "../../../core/types/Instruction";
 import { type Instructions } from "../../../core/types/Instructions";
+import { GiveUpAssetsMessage } from "../classes/messages/GiveUpAssetsMessage";
 import { LoadAssetsMessage } from "../classes/messages/LoadAssetsMessage";
 import { PrefetchAssetsMessage } from "../classes/messages/PrefetchAssetsMessage";
 import { ReleaseAssetsMessage } from "../classes/messages/ReleaseAssetsMessage";
@@ -120,6 +121,13 @@ export class AssetPinCoordinator {
     );
   }
 
+  protected giveUp(pin: string): void {
+    if (this._host.destroyed) {
+      return;
+    }
+    void this._host.emit(GiveUpAssetsMessage.type.notification({ pin }));
+  }
+
   releaseAbandoned(pins?: string[]): void {
     const going = (pins ?? [...this._abandonedPins]).filter((pin) =>
       this._abandonedPins.delete(pin),
@@ -182,6 +190,7 @@ export class AssetPinCoordinator {
             return;
           }
           settled = true;
+          this.giveUp(pin);
           if (!this._host.destroyed && wanted()) {
             console.warn(
               `spark-engine: ${what} timed out after ${timeoutSeconds}s waiting for ${items

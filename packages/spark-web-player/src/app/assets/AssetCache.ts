@@ -103,7 +103,8 @@ interface Entry {
   lastUsed: number;
   attempts: number;
   failedAt: number;
-  retrying: boolean;
+  givenUp: boolean;
+  slot?: "gate" | "background";
   stale: boolean;
   image?: ImageTarget;
   warm?: WarmHandle;
@@ -388,11 +389,11 @@ export class AssetCache {
         continue;
       }
       seen.add(entry.key);
-      if (priority === 0 && entry.retrying) {
+      entry.pins.add(pin);
+      if (priority === 0 && this.hasGivenUp(entry.key)) {
         unawaited.push(entry.key);
         continue;
       }
-      entry.pins.add(pin);
       if (priority === 0) {
         entry.gatePins.add(pin);
         if (entry.state === "loading") {
@@ -444,7 +445,7 @@ export class AssetCache {
       (e) => e.state !== "resident" && e.state !== "failed",
     );
     const inspecting = entries.flatMap((e) =>
-      e.state === "resident" && e.inspecting ? [this.bounded(e.inspecting)] : [],
+      e.state === "resident" && e.inspecting && !e.givenUp ? [this.bounded(e.inspecting)] : [],
     );
     if (pending.length === 0 && inspecting.length === 0) {
       this.pump();
@@ -498,11 +499,42 @@ export class AssetCache {
     this._hinted = [];
     for (const item of items) {
       const entry = this.ensure(item, 0);
-      if (entry && !entry.retrying) {
+      if (entry && !entry.givenUp) {
         this._hinted.push(entry);
       }
     }
     this.pump();
+  }
+
+  giveUp(pin: string): void {
+    for (const e of this._entries.values()) {
+      if (
+        !e.gatePins.has(pin) ||
+        e.state === "failed" ||
+        (e.state === "resident" && !e.inspecting)
+      ) {
+        continue;
+      }
+      e.givenUp = true;
+      e.gatePins.delete(pin);
+      if (e.gatePins.size > 0) {
+        continue;
+      }
+      if (e.state === "queued") {
+        this.dequeue(e);
+        e.priority = 2;
+        this._queues[2]!.push(e);
+      } else if (e.state === "loading") {
+        e.priority = 2;
+        this.freeSlot(e);
+      }
+    }
+    this.pump();
+  }
+
+  hasGivenUp(key: string): boolean {
+    const e = this._entries.get(key);
+    return !!e && e.givenUp && e.state !== "resident";
   }
 
   release(pins: string[], drop: boolean): void {
@@ -529,7 +561,13 @@ export class AssetCache {
       ) {
         this.demote(e);
       }
-      if (!touched || !drop || e.pins.size > 0 || derived!.has(e.key)) {
+      if (
+        !touched ||
+        !drop ||
+        e.pins.size > 0 ||
+        derived!.has(e.key) ||
+        this.hasGivenUp(e.key)
+      ) {
         continue;
       }
       if (e.state === "queued") {
@@ -663,9 +701,9 @@ export class AssetCache {
         entry.state === "failed" &&
         this.now() - entry.failedAt >= FAILED_RETRY_COOLDOWN_MS;
       if (retry) {
-        entry.retrying = true;
+        entry.givenUp = true;
       }
-      const lane = entry.retrying && priority === 0 ? 2 : priority;
+      const lane = entry.givenUp && priority === 0 ? 2 : priority;
       if (entry.state === "queued" && lane < entry.priority) {
         this.dequeue(entry);
         entry.priority = lane;
@@ -690,7 +728,7 @@ export class AssetCache {
       lastUsed: this._tick,
       attempts: 0,
       failedAt: 0,
-      retrying: false,
+      givenUp: false,
       stale: false,
       waiters: [],
     };
@@ -827,6 +865,7 @@ export class AssetCache {
       this._hinted.some(
         (e) =>
           this._entries.get(e.key) === e &&
+          !e.givenUp &&
           (e.state === "queued" || e.state === "loading"),
       )
     );
@@ -910,13 +949,26 @@ export class AssetCache {
     }
   }
 
+  protected freeSlot(entry: Entry): void {
+    if (entry.slot === "background") {
+      this._inFlightBackground--;
+    } else if (entry.slot === "gate") {
+      this._inFlightGate--;
+    }
+    entry.slot = undefined;
+    if (this._predictedFilter === entry) {
+      this._predictedFilter = undefined;
+    }
+  }
+
   protected start(entry: Entry): void {
     entry.state = "loading";
     this._inFlight++;
-    const background = entry.priority > 0;
-    if (background) {
+    if (entry.priority > 0) {
+      entry.slot = "background";
       this._inFlightBackground++;
     } else {
+      entry.slot = "gate";
       this._inFlightGate++;
     }
     this._loading.add(entry);
@@ -935,15 +987,8 @@ export class AssetCache {
         timer = undefined;
       }
       this._loading.delete(entry);
-      if (this._predictedFilter === entry) {
-        this._predictedFilter = undefined;
-      }
       this._inFlight--;
-      if (background) {
-        this._inFlightBackground--;
-      } else {
-        this._inFlightGate--;
-      }
+      this.freeSlot(entry);
       if (entry.stale || this._entries.get(entry.key) !== entry) {
         this.releasePlatform(entry);
         this.pump();
@@ -954,7 +999,7 @@ export class AssetCache {
           bytes = this.imageBytes(entry);
         }
         entry.state = "resident";
-        entry.retrying = false;
+        entry.givenUp = false;
         entry.bytes = bytes;
         entry.lastUsed = this._tick;
         this._bytes += bytes;
@@ -1098,6 +1143,7 @@ export class AssetCache {
       if (this._entries.get(entry.key) === entry && entry.image) {
         this.adopt(entry, file);
         this.recount(entry);
+        entry.givenUp = false;
       } else {
         file.trimmed?.image.close?.();
       }

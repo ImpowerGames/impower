@@ -322,6 +322,94 @@ describe("AssetCache", () => {
     expect((await load).loaded).toEqual([src]);
   });
 
+  it("makes no later update wait for a file one update waited out, while its other files still load", async () => {
+    const { cache, inFlight, finish } = makeCache();
+    const stuck = image("/file:/stuck.png?v=1");
+    void cache.request([stuck], 0, "preview:1");
+    cache.giveUp("preview:1");
+    cache.release(["preview:1"], false);
+    for (let update = 2; update < 7; update++) {
+      const own = image(`/file:/own${update}.png?v=1`);
+      const request = cache.request([stuck, own], 0, `preview:${update}`);
+      expect(inFlight().map((i) => i.src)).toEqual([stuck.src, own.src]);
+      await finish(own.src);
+      expect(await request).toEqual({ loaded: [own.src], failed: [stuck.src], pinned: [own.src] });
+      cache.release([`preview:${update}`], false);
+      expect((await cache.request([stuck], 0, `preview:${update}b`)).failed).toEqual([stuck.src]);
+    }
+  });
+
+  it("waits for a file again once the load an update waited out has finished", async () => {
+    const { cache, finish } = makeCache();
+    const slow = image("/file:/slow.png?v=1");
+    const first = cache.request([slow], 0, "preview:1");
+    cache.giveUp("preview:1");
+    expect(cache.hasGivenUp(slow.src)).toBe(true);
+    await finish(slow.src);
+    expect((await first).loaded).toEqual([slow.src]);
+    expect(cache.hasGivenUp(slow.src)).toBe(false);
+    expect((await cache.request([slow], 0, "preview:2")).loaded).toEqual([slow.src]);
+  });
+
+  it("waits for a file again once it changes", () => {
+    const { cache, created } = makeCache();
+    const stuck = image("/file:/stuck.png?v=1");
+    void cache.request([stuck], 0, "preview:1");
+    cache.giveUp("preview:1");
+    cache.evictFile("/file:/stuck.png?v=2");
+    expect(cache.hasGivenUp(stuck.src)).toBe(false);
+    void cache.request([stuck], 0, "preview:2");
+    expect(created).toHaveLength(2);
+  });
+
+  it("gives back the slots of files an update waited out, to updates and predictions", async () => {
+    const { cache, inFlight, finish } = makeCache();
+    const stuck = Array.from({ length: 6 }, (_, i) => image(`/file:/stuck${i}.png?v=1`));
+    void cache.request(stuck, 0, "preview:1");
+    cache.giveUp("preview:1");
+    cache.release(["preview:1"], false);
+    void cache.request(images(6), 0, "preview:2");
+    const started = () => inFlight().filter((i) => !i.src.includes("stuck"));
+    expect(started()).toHaveLength(6);
+    for (const item of images(6)) {
+      await finish(item.src);
+    }
+    cache.prefetch(filtered(1), 3);
+    expect(started().map((i) => i.src)).toEqual([filtered(1)[0]!.src]);
+    for (const item of stuck) {
+      await finish(item.src);
+    }
+    expect(stuck.every((item) => cache.isResident(item.src))).toBe(true);
+    await finish(filtered(1)[0]!.src);
+    expect(cache.inFlightCount).toBe(0);
+    cache.prefetch(Array.from({ length: 8 }, (_, i) => image(`/file:/later${i}.png?v=1`)), 3);
+    expect(inFlight()).toHaveLength(4);
+  });
+
+  it("gives up only on what is still missing, and only for the update that waited", async () => {
+    const { cache, finish } = makeCache();
+    const [here, slow, other] = images(3);
+    void cache.request([here!, slow!], 0, "preview:1");
+    void cache.request([other!], 0, "preview:2");
+    await finish(here!.src);
+    cache.giveUp("preview:1");
+    expect([here!, slow!, other!].map((i) => cache.hasGivenUp(i.src))).toEqual([false, true, false]);
+  });
+
+  it("lets a load that waits for a queued picture one update gave up on finish in the background", async () => {
+    const { cache, inFlight, finish } = makeCache({ maxConcurrent: 1, expressSlots: 0 });
+    const [first, queued] = images(2);
+    void cache.request([first!], 0, "preview:1");
+    void cache.request([queued!], 0, "preview:2");
+    cache.giveUp("preview:2");
+    cache.release(["preview:2"], false);
+    expect((await cache.request([queued!], 0, "preview:3")).failed).toEqual([queued!.src]);
+    await finish(first!.src);
+    expect(inFlight().map((i) => i.src)).toEqual([queued!.src]);
+    await finish(queued!.src);
+    expect((await cache.request([queued!], 0, "preview:4")).loaded).toEqual([queued!.src]);
+  });
+
   it("forgets every entry of a file when it changes, and ignores a stale load that finishes late", async () => {
     const { cache, created, finish } = makeCache();
     void cache.request(
