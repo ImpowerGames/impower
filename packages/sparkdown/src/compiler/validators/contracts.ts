@@ -1,4 +1,5 @@
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
+import type { AstStat } from "../typecheck/Ast";
 import type {
   DiagnosticRelatedInformation,
   DiagnosticSeverity,
@@ -64,6 +65,12 @@ export interface AnnotationItem<Value> {
   value: Value;
 }
 
+export interface LuauStatementSpan {
+  statement: AstStat;
+  from: number;
+  to: number;
+}
+
 export interface NodeView extends SyntaxNodeLike {
   readonly parent: NodeView | null;
   readonly firstChild: NodeView | null;
@@ -72,6 +79,7 @@ export interface NodeView extends SyntaxNodeLike {
   readonly prevSibling: NodeView | null;
   children(): readonly NodeView[];
   text(): string;
+  luauStatements(): readonly LuauStatementSpan[];
 }
 
 export interface ScriptFacts {

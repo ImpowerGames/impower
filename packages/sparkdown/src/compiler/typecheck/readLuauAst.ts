@@ -4406,6 +4406,21 @@ export function readLuauBlock(nodes: readonly SyntaxNode[], documentText: string
   return { ...unit, statements: unit.statements.slice(1) };
 }
 
+export function statementsBeforeError(
+  node: { from: number; to: number },
+  statements: readonly LuauStatementSource[],
+  errors: readonly LuauSyntaxError[],
+  offsetOf: (position: Position) => number,
+): LuauStatementSource[] {
+  if (statements.length <= 1) return [...statements];
+  let firstError = Infinity;
+  for (const error of errors) {
+    const at = offsetOf(error.location.begin);
+    if (at >= node.from && at < node.to && at < firstError) firstError = at;
+  }
+  return statements.filter((s, i) => i === 0 || offsetOf(s.statement.location.begin) < firstError);
+}
+
 export function readLuauStatementCandidate(
   node: SyntaxNode,
   documentText: string,

@@ -130,7 +130,7 @@ const runsWholly = (
 };
 
 export const declares = (
-  node: SyntaxNode,
+  node: SyntaxNodeLike,
   read: (from: number, to: number) => string,
 ): boolean => {
   if (DECLARATIONS.has(node.name)) {

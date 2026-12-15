@@ -23,7 +23,7 @@ import {
   AstStatSparkdownStore,
   AstStatWhile,
 } from "../../typecheck/Ast";
-import type { LuauStatementSource } from "../../typecheck/readLuauAst";
+import { statementsBeforeError, type LuauStatementSource } from "../../typecheck/readLuauAst";
 import type { CompiledBlock } from "../../classes/annotators/CompilationAnnotator";
 import { nodeNameSet } from "../../utils/nodeNameSet";
 import { REASSIGNMENT_NAMES } from "../../utils/reassignmentNames";
@@ -164,15 +164,7 @@ export function readStatements(
   source: LuauSource,
   ctx: LowerContext,
 ): LuauStatementSource[] {
-  if (statements.length <= 1) return [...statements];
-  let firstError = Infinity;
-  for (const error of source.errors) {
-    const at = offsetAt(error.location.begin, ctx);
-    if (at >= node.from && at < node.to && at < firstError) firstError = at;
-  }
-  return statements.filter(
-    (s, i) => i === 0 || offsetAt(s.statement.location.begin, ctx) < firstError,
-  );
+  return statementsBeforeError(node, statements, source.errors, (position) => offsetAt(position, ctx));
 }
 
 export function lowerLuauStatementNode(
