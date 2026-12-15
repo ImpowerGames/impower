@@ -1,0 +1,24 @@
+store plain = { name = "Ana" }
+
+function fn()
+  return 1
+end
+
+function mk()
+  return setmetatable({}, { __tostring = function() return "META" end })
+end
+
+function bad()
+  return setmetatable({}, { __tostring = function() return {} end })
+end
+
+function v()
+  return fn
+end
+
+scene start
+  Want {tostring(v())}
+  choose
+    * Want {v()}
+  end
+end

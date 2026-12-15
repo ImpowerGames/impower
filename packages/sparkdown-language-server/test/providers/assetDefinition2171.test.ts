@@ -1,6 +1,6 @@
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
 import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/classes/SparkdownDocumentRegistry";
-import { describe, expect, test, vi } from "vitest";
+import { beforeAll, describe, expect, test, vi } from "vitest";
 vi.mock("@impower/sparkdown/src/worker/sparkdown.worker", () => ({ default: "" }));
 
 const server = vi.hoisted(() => ({
@@ -110,8 +110,9 @@ const serve = async () => {
   return server.handlers["connection.onDefinition"]!;
 };
 
+let onDefinition: (...args: unknown[]) => unknown;
+
 const definitionAt = async (line: number, word: string) => {
-  const onDefinition = await serve();
   const character = SOURCE.split(NEWLINE)[line]!.indexOf(word) + 1;
   const answer = (await onDefinition({ textDocument: { uri: MAIN }, position: { line, character } })) as
     | { uri: string; range: { start: { line: number } } }[]
@@ -120,6 +121,10 @@ const definitionAt = async (line: number, word: string) => {
 };
 
 describe("go to definition on an asset name answers its file (#2171)", () => {
+  beforeAll(async () => {
+    onDefinition = await serve();
+  }, 60000);
+
   test("a picture name answers the picture's file", async () => {
     expect(await definitionAt(8, "mara_smile")).toEqual([[SMILE, 0]]);
   });

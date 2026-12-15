@@ -74,8 +74,8 @@ describe("choice lines without a comment that read differently from main, as the
   });
 
   test("B: a `{` whose only later `}` closes another interpolation reads on past its line, as on a display line", (context) => {
-    expect(choiceNodeLines("+ Go { {1} home").to).toBeGreaterThan(CHOICE_LINE);
-    const malformed = outcome(context, "+ Go { {1} home").errors.find((e) =>
+    expect(choiceNodeLines("+ Go { #{1} home").to).toBeGreaterThan(CHOICE_LINE);
+    const malformed = outcome(context, "+ Go { #{1} home").errors.find((e) =>
       e.message.startsWith("Malformed interpolated string"),
     );
     expect(malformed?.line).toBe(CHOICE_LINE);

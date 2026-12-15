@@ -2013,6 +2013,9 @@ async function ownedPublicationReplay(base, fixture) {
 
   for (const interruption of ["before-spawn", "before-authorization", "after-authorization", "after-start", "unpublished-start", "none"]) {
     const options = fixture("publication-" + interruption);
+    if (interruption === "after-start") {
+      fs.writeFileSync(path.join(options.packageRoot, ".git", "engine-control.json"), JSON.stringify({ selectDelayMs: 60000 }));
+    }
     const run = interruption === "none" ? execute : runVitest;
     const directory = path.join(options.packageRoot, ".git", "publication-status");
     const published = new Map();

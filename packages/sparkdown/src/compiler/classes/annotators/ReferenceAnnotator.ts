@@ -13,7 +13,14 @@ import {
   structKeyToken,
 } from "../../utils/braceBlocks";
 import { findChildByName } from "../../utils/findChildByName";
-import { defineHeader, defineKindNode, defineParentNode, isDefineMemberContent, propertyKeyNode } from "../../utils/defineParts";
+import {
+  configDefineKind,
+  defineHeader,
+  defineKindNode,
+  defineParentNode,
+  isDefineMemberContent,
+  propertyKeyNode,
+} from "../../utils/defineParts";
 import { nodeNameSet } from "../../utils/nodeNameSet";
 import {
   VARIABLE_DEFINITION_NAMES,
@@ -32,7 +39,8 @@ import {
   type ContinuationOwners,
   pictureNameParts,
   readImageElementContent,
-  readStylePictureProp,
+  readStylePictureProps,
+  STYLE_PICTURE_HOSTS,
 } from "../../utils/stylePictureProp";
 import { SparkdownAnnotation } from "../SparkdownAnnotation";
 import { SparkdownAnnotator } from "../SparkdownAnnotator";
@@ -693,32 +701,34 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
     nodeRef: SparkdownSyntaxNodeRef,
   ): Range<SparkdownAnnotation<Reference>>[] {
     const read = (from: number, to: number) => this.read(from, to);
-    const prop =
-      nodeRef.name === "LuauStructBlockProperty" || nodeRef.name === "LuauSparklePropAttribute"
-        ? readStylePictureProp(nodeRef.node, read)
-        : undefined;
-    if (nodeRef.name === "LuauSparklePropAttribute" && prop?.property !== "image") {
+    const props = STYLE_PICTURE_HOSTS.has(nodeRef.name) ? readStylePictureProps(nodeRef.node, read) : [];
+    if (nodeRef.name === "LuauSparklePropAttribute" && props[0]?.property !== "image") {
       this.pushPropAssetPath(annotations, nodeRef.node);
     }
-    const declaresFiltered = prop?.property === "image";
-    const value = declaresFiltered ? prop.value : readImageElementContent(nodeRef.node, read, this.continuationOwners);
-    if (value && value.text && value.text !== "none") {
-      const { base } = pictureNameParts(value.text);
-      const shown = (from: number, to: number, types: string[], name: string) =>
-        annotations.push(
-          SparkdownAnnotation.mark<Reference>({
-            selectors: [{ types, name, displayType: "image" }],
-            symbolIds: types.map((type) => `${type}.${name}`),
-            kind: "read",
-            linkable: true,
-          }).range(from, to),
-        );
-      if (declaresFiltered && value.text.includes(":")) {
-        shown(value.from, value.to, ["filtered_image", "layered_image", "image"], value.text);
+    const pictures = props.filter((prop) => prop.property === "image");
+    const shownValues =
+      pictures.length > 0
+        ? pictures.map((prop) => ({ value: prop.value, declaresFiltered: true }))
+        : [{ value: readImageElementContent(nodeRef.node, read, this.continuationOwners), declaresFiltered: false }];
+    for (const { value, declaresFiltered } of shownValues) {
+      if (value && value.text && value.text !== "none") {
+        const { base } = pictureNameParts(value.text);
+        const shown = (from: number, to: number, types: string[], name: string) =>
+          annotations.push(
+            SparkdownAnnotation.mark<Reference>({
+              selectors: [{ types, name, displayType: "image" }],
+              symbolIds: types.map((type) => `${type}.${name}`),
+              kind: "read",
+              linkable: true,
+            }).range(from, to),
+          );
+        if (declaresFiltered && value.text.includes(":")) {
+          shown(value.from, value.to, ["filtered_image", "layered_image", "image"], value.text);
+        }
+        const raw = this.read(value.from, value.to);
+        const baseFrom = value.from + (raw.length - raw.trimStart().length);
+        shown(baseFrom, baseFrom + raw.trimStart().split(":")[0]!.trimEnd().length, ["filtered_image", "layered_image", "image"], base);
       }
-      const raw = this.read(value.from, value.to);
-      const baseFrom = value.from + (raw.length - raw.trimStart().length);
-      shown(baseFrom, baseFrom + raw.trimStart().split(":")[0]!.trimEnd().length, ["filtered_image", "layered_image", "image"], base);
     }
     if (
       nodeRef.name === "LuauEventAttribute" ||
@@ -833,6 +843,14 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
 
     if (nodeRef.name === "LuauDefine") {
       this.resetDefineState();
+      const configKind = configDefineKind(nodeRef.node, (from, to) => this.read(from, to) ?? "");
+      if (configKind) {
+        this.inStructural = true;
+        this.defineType = configKind;
+        const configHeader = defineHeader(nodeRef.node);
+        this.defineName = configHeader ? this.textOf(getDescendent("LuauDefineName", configHeader)) : "";
+        return annotations;
+      }
       this.inStructural = false;
       const parent = defineParentNode(nodeRef.node);
       this.oopHasParent = !!parent;
@@ -905,6 +923,7 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
       return annotations;
     }
     if (nodeRef.name === "LuauDefineKindName") {
+      if (this.inStructural) return annotations;
       const kind = this.read(nodeRef.from, nodeRef.to).trim();
       if (!this.oopHasParent) this.defineType = kind;
       annotations.push(

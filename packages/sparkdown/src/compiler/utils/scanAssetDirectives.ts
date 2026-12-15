@@ -334,11 +334,77 @@ const dynamicBaseOf = (
   return base && base !== "none" ? base : null;
 };
 
+export interface ScannedText {
+  names: ScannedNames | undefined;
+  dynamic: boolean;
+  dynamicBase: string | null;
+}
+
+export type ScannedTexts = Map<string, ScannedText>;
+
+const SCANNED_TEXT_LIMIT = 16384;
+
+const copyWrite = (write: SceneImageWrite): SceneImageWrite => {
+  const copy: SceneImageWrite = { ...write };
+  if (write.image) copy.image = [...write.image];
+  if (write.with) copy.with = [...write.with];
+  return copy;
+};
+
 export function scanAssetDirectives(
   text: string,
   address: ProgramAddress,
   capture: SceneAssetCapture,
+  work?: { evaluated: number; reused: number },
+  scannedTexts?: ScannedTexts,
 ): SceneBeat | undefined {
+  let scanned = scannedTexts?.get(text);
+  if (scanned) {
+    if (work) work.reused += 1;
+  } else {
+    scanned = scanText(text);
+    if (scannedTexts) {
+      if (scannedTexts.size >= SCANNED_TEXT_LIMIT) {
+        scannedTexts.clear();
+      }
+      scannedTexts.set(text, scanned);
+    }
+    if (work) work.evaluated += 1;
+  }
+  if (scanned.dynamic) {
+    capture.dynamic = true;
+    const base = scanned.dynamicBase;
+    if (base && !capture.dynamicBases.includes(base)) {
+      capture.dynamicBases.push(base);
+    }
+  }
+  const names = scanned.names;
+  if (!names) {
+    return undefined;
+  }
+  const beat: SceneBeat = { address };
+  if (names.image.length > 0) {
+    beat.image = [...names.image];
+  }
+  if (names.writes.length > 0) {
+    beat.writes = names.writes.map(copyWrite);
+  }
+  if (names.audio.length > 0) {
+    beat.audio = [...names.audio];
+  }
+  if (names.layouts.length > 0) {
+    beat.layouts = [...names.layouts];
+  }
+  if (names.loads.length > 0) {
+    beat.loads = [...names.loads];
+  }
+  capture.beats.push(beat);
+  return beat;
+}
+
+function scanText(text: string): ScannedText {
+  let dynamic = false;
+  let dynamicBase: string | null = null;
   const names = emptyNames();
   let raw = false;
   let escaped = false;
@@ -378,7 +444,7 @@ export function scanAssetDirectives(
     const bodyStart = i + 2;
     const closeIndex = text.indexOf(closer, bodyStart);
     if (closeIndex < 0) {
-      capture.dynamic = true;
+      dynamic = true;
       const fragment = text.slice(bodyStart);
       const verb = tokenize(fragment)[0];
       const hasVerb = verb !== undefined && CONTROL_KEYWORDS.has(verb);
@@ -386,21 +452,24 @@ export function scanAssetDirectives(
         opener === "image" &&
         (!hasVerb || (verb && !NON_LOADING_CONTROLS.has(verb)))
       ) {
-        const base = dynamicBaseOf(
+        dynamicBase = dynamicBaseOf(
           fragment,
           hasVerb,
           isCutsceneVerb(verb, opener),
         );
-        if (base && !capture.dynamicBases.includes(base)) {
-          capture.dynamicBases.push(base);
-        }
       }
       break;
     }
     scanBody(text.slice(bodyStart, closeIndex), opener, names);
     i = closeIndex + 2;
   }
-  return capturedBeat(names, address, capture);
+  const empty =
+    names.image.length === 0 &&
+    names.audio.length === 0 &&
+    names.layouts.length === 0 &&
+    names.loads.length === 0 &&
+    names.writes.length === 0;
+  return { names: empty ? undefined : names, dynamic, dynamicBase };
 }
 
 export function showsText(text: string): boolean {

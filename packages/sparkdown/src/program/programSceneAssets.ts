@@ -3,7 +3,7 @@ import {
   type SceneAssetCapture,
   type SceneBeat,
 } from "../compiler/types/SceneAssets";
-import { scanAssetDirectives, scanCarriedDirective, showsText } from "../compiler/utils/scanAssetDirectives";
+import { scanAssetDirectives, scanCarriedDirective, showsText, type ScannedTexts } from "../compiler/utils/scanAssetDirectives";
 import { CALL_TUNNEL, Op, RunKind, STRING_RUNS, auxOf, flagsOf, opOf } from "./ProgramInstructions";
 import type { ProgramRoot, SequenceRow } from "./ProgramRoot";
 import { SymbolKind } from "./ProgramSymbols";
@@ -131,6 +131,8 @@ class DisplayCallReader {
 
 export const captureProgramAssets = (
   root: ProgramRoot,
+  work?: { evaluated: number; reused: number },
+  scannedTexts?: ScannedTexts,
 ): Map<string, SceneAssetCapture> => {
   const captures = new Map<string, SceneAssetCapture>();
   const strings = root.table.strings;
@@ -231,7 +233,7 @@ export const captureProgramAssets = (
           const text = flagsOf(word0) & STRING_RUNS ? undefined : strings[arg];
           if (text && (text.includes("[[") || text.includes("(("))) {
             const address = addressOf(id, beat >= 0 ? beat : offset);
-            lineBeat = placeBeat(capture, address, scanAssetDirectives(text, address, capture), false) ?? lineBeat;
+            lineBeat = placeBeat(capture, address, scanAssetDirectives(text, address, capture, work, scannedTexts), false) ?? lineBeat;
           }
           break;
         }

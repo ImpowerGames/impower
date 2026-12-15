@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BinaryProgramReader } from "../../src/program/BinaryProgramReader";
+import { BinaryProgramWriter } from "../../src/program/BinaryProgramWriter";
 import { Op } from "../../src/program/ProgramInstructions";
 import { ProgramStory } from "../../src/program/ProgramStory";
 import {
@@ -81,6 +82,34 @@ describe("the writer", () => {
     expect(at("One.\nThe same line.\n")).toEqual(
       at("One.\n\n\nTwo.\n  The same line.\n"),
     );
+  });
+
+  it("keeps a chunk's layout whether its `and`, `or` and `if` expression carry decision flags", () => {
+    const layouts = () => {
+      const { program } = compileScript(
+        inStart("local n = 0\nlocal a = n and 5\nlocal b = n or 6\nlocal c = if n then 7 else 8\nValues {a} {b} {c}.\n"),
+      );
+      const root = program.chunks!;
+      const flow = root.flowNamed("start")!;
+      return {
+        layout: flow.arrays.chunks.map((chunk) => [...chunk.subarray(H_LAYOUT_HASH, H_LAYOUT_HASH + 2)]),
+        jumps: new BinaryProgramReader(root).listing(flow).filter((line) => line.includes("JumpIf")),
+      };
+    };
+    const flagged = layouts();
+    expect(flagged.jumps.join("\n")).toMatch(/flags [23]/);
+    const descriptor = Object.getOwnPropertyDescriptor(BinaryProgramWriter.prototype, "inDecisionTest")!;
+    Object.defineProperty(BinaryProgramWriter.prototype, "inDecisionTest", {
+      configurable: true,
+      get: () => true,
+    });
+    try {
+      const unflagged = layouts();
+      expect(unflagged.jumps).not.toEqual(flagged.jumps);
+      expect(unflagged.layout).toEqual(flagged.layout);
+    } finally {
+      Object.defineProperty(BinaryProgramWriter.prototype, "inDecisionTest", descriptor);
+    }
   });
 
   it("gives each display call a line table row of its own range", () => {

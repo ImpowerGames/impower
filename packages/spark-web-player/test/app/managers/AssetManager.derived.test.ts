@@ -1,12 +1,26 @@
 import { WriteImageMessage } from "@impower/spark-engine/src/game/modules/ui/classes/messages/WriteImageMessage";
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { AssetCache } from "../../../src/app/assets/AssetCache";
 import AssetManager from "../../../src/app/managers/AssetManager";
 import UIManager from "../../../src/app/managers/UIManager";
+import {
+  captureProperty,
+  restoreProperty,
+  type SavedProperty,
+} from "../../ui/domGlobalsRegistry";
 
-const g = globalThis as any;
-g.CSS ??= {};
-g.CSS.escape ??= (value: string) => value;
+let savedCSS: SavedProperty | undefined;
+
+beforeAll(() => {
+  const g = globalThis as any;
+  savedCSS = captureProperty(g, "CSS");
+  g.CSS ??= {};
+  g.CSS.escape ??= (value: string) => value;
+});
+
+afterAll(() => {
+  restoreProperty(globalThis as Record<string, unknown>, "CSS", savedCSS);
+});
 
 class FakeImage {
   src = "";

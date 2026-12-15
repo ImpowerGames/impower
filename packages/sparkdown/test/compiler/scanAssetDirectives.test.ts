@@ -109,4 +109,19 @@ describe("scanAssetDirectives", () => {
     scanAssetDirectives("((play music b))", 2, capture);
     expect(capture.beats.map((b) => b.address)).toEqual([0, 2]);
   });
+
+  it("gives each caller of a remembered text its own beat to change", () => {
+    const texts = new Map();
+    const work = { evaluated: 0, reused: 0 };
+    const text = "[[show portrait hero:happy]] ((play music theme))";
+    const first = scanAssetDirectives(text, 0, createSceneAssetCapture(), work, texts)!;
+    const pristine = structuredClone(first);
+    first.image?.push("changed");
+    first.audio?.push("changed");
+    first.writes?.[0]?.image?.push("changed");
+    if (first.writes?.[0]) first.writes[0].target = "changed";
+    const second = scanAssetDirectives(text, 1, createSceneAssetCapture(), work, texts)!;
+    expect(work).toEqual({ evaluated: 1, reused: 1 });
+    expect({ ...second, address: 0 }).toEqual(pristine);
+  });
 });
