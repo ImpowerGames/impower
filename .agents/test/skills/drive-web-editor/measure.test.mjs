@@ -578,9 +578,9 @@ const typedKeys = [key(100, "a"), key(200, "b"), key(300, "c")];
 const workspaceCompile = (start, dur) => measure(start, dur, "player workspace compile file:///main.sd");
 const update = (start) => measure(start, 0, "player workspace send request compiler/updateDocument");
 const display = (start) => measure(start, 0, "player workspace send request player/displayPreview");
-const path = (start, name = "beat") => measure(start, 0, `player displayPreview path ${name}`);
+const completed = (start, name = "beat") => measure(start, 0, `player displayPreview path ${name}`);
 const positioned = (t, programVersion, line = 3514) => state(t, null, null, { programVersion, position: { uri: "file:///main.sd", line } });
-const typedPaint = (t, programVersion, line) => [path(t - 5), positioned(t, programVersion, line)];
+const typedPaint = (t, programVersion, line) => [completed(t - 5), positioned(t, programVersion, line)];
 const typed = [...typedKeys, update(110), update(210), update(310)];
 const typedSample = (events, count = 3) => measureModule.attributeTypedSample(events.flat(), TARGET, count);
 
@@ -612,7 +612,7 @@ await check("a state that still stands where an earlier key's display put it is 
 });
 
 await check("compiles that touch end to start, and clocks that round, leave the last key's program where it was", () => {
-  const touching = typedSample([...typed, workspaceCompile(150, 100.00000001), workspaceCompile(250, 110.00000001), workspaceCompile(360, 60.00000001), display(420), path(500.1), positioned(500, 10)]);
+  const touching = typedSample([...typed, workspaceCompile(150, 100.00000001), workspaceCompile(250, 110.00000001), workspaceCompile(360, 60.00000001), display(420), completed(500.1), positioned(500, 10)]);
   assert.equal(touching.failure, undefined, touching.failure);
   assert.deepEqual([touching.ms, touching.programVersion], [140, 10]);
 });
@@ -627,7 +627,7 @@ await check("a compile the worker's restart aborted counts neither as a program 
 
 await check("a typed sample's phases and paths start with the last key's compile, without the earlier keys' work", () => {
   const longtask = (start, dur) => ({ t: start, kind: "longtask", start, dur });
-  const sample = typedSample([...typed, workspaceCompile(305, 50), path(355, "full fresh"), workspaceCompile(360, 60), display(425), typedPaint(500, 9), longtask(305, 60), longtask(400, 70)]);
+  const sample = typedSample([...typed, workspaceCompile(305, 50), completed(355, "full fresh"), workspaceCompile(360, 60), display(425), typedPaint(500, 9), longtask(305, 60), longtask(400, 70)]);
   assert.deepEqual(sample.phases["player workspace compile"], 60);
   assert.deepEqual(sample.paths, ["beat"]);
   assert.deepEqual(sample.longtasks, [70]);
