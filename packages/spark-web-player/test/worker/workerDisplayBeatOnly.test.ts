@@ -643,6 +643,42 @@ end
 `;
 const TYPES = lineIn(TYPED, "HERO: Spoken.");
 
+const ALTERNATING = `layout hud {
+  stats {
+    text "HUD"
+  }
+}
+
+
+
+scene start
+  HERO:
+    Beat one.
+
+  The rain falls on beat one.
+
+  [[open hud]]
+  HERO:
+    Beat two.
+
+  [[close hud]]
+  The rain falls on beat two.
+
+  [[open hud]]
+  HERO:
+    Beat three.
+
+  The rain falls on beat three.
+
+  HERO:
+    Beat four.
+
+  The rain falls on beat four.
+
+  HERO: Beat five.
+end
+`;
+
 const badge = (p: { h: { overlay: HTMLElement } }) =>
   (p.h.overlay.querySelector(".badge")?.textContent ?? "").trim();
 
@@ -986,6 +1022,51 @@ describe("a beat-only display", () => {
       for (const step of ["suggested", "accepted"] as const) {
         expect(a[step].frame).toEqual(full[step].frame);
       }
+    },
+    120_000,
+  );
+
+  it.each([
+    { beat: "speech after narration", find: "Beat four." },
+    { beat: "narration after speech", find: "The rain falls on beat four." },
+  ])(
+    "keeps the one layout of $beat, where the route to it opened and closed that layout before",
+    async ({ find }) => {
+      const { a, full } = await twins(ALTERNATING, lineIn(ALTERNATING, find), async (p) => {
+        const layouts = () =>
+          [...p.h.overlay.querySelectorAll("[class^='layout_']")].map((el) => [el.className, el.id]);
+        const start = { ...after(p), layouts: layouts() };
+        await p.edit(find, `Now, ${find}`);
+        const edited = { ...after(p), layouts: layouts() };
+        await p.edit(`Now, ${find}`, `And now, ${find}`);
+        return { start, edited, again: { ...after(p), layouts: layouts() } };
+      });
+      for (const step of [a.edited, a.again]) {
+        expect(step.layouts).toEqual(a.start.layouts);
+        expectBeatOnly(step);
+      }
+      expect(shows(a.start.frame, "HUD")).toBe(true);
+      expect(a.start.frame).toEqual(full.start.frame);
+      expect(a.edited.frame).toEqual(full.edited.frame);
+      expect(a.again.frame).toEqual(full.again.frame);
+      expect(letters(a.again.frame)).toContain(`And now, ${find}`);
+    },
+    120_000,
+  );
+
+  it.each([
+    { change: "narration edited into speech", at: "The rain falls on beat four.", find: "The rain falls", replace: "HERO: The rain falls", from: "Beat four.", mounted: "layout_dialogue" },
+    { change: "speech edited into narration", at: "HERO: Beat five.", find: "HERO: Beat five.", replace: "Beat five.", from: undefined, mounted: "layout_action" },
+  ])(
+    "mounts the layout of $change in place of the other, as a full display does",
+    async ({ at, find, replace, from, mounted }) => {
+      const { a, full } = await twins(ALTERNATING, lineIn(ALTERNATING, at), async (p) => {
+        await p.edit(find, replace, from);
+        const layouts = [...p.h.overlay.querySelector(".textbox_content")!.children];
+        return { ...after(p), layouts: layouts.map((el) => el.className) };
+      });
+      expect(a.layouts).toEqual([mounted]);
+      expect(a.frame).toEqual(full.frame);
     },
     120_000,
   );

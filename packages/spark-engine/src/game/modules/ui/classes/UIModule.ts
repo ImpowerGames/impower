@@ -1549,11 +1549,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this._reconcileLayouts = false;
     const edits = this._screenEdits;
     const open = new Set((this._state.layout ?? []).map((s) => s.name));
-    for (const name of [...this._mountedLayouts.keys()]) {
-      if (!UIModule.MANAGED_LAYOUTS.has(name) && !open.has(name)) {
-        void this.closeLayout(name, undefined, true, true);
-      }
-    }
+    const stale = [...this._mountedLayouts.keys()].filter(
+      (name) => !UIModule.MANAGED_LAYOUTS.has(name) && !open.has(name),
+    );
     const missing = [...open].filter((name) => !this._mountedLayouts.has(name));
     if (missing.length > 0) {
       const epoch = this._game.connection.epoch;
@@ -1567,6 +1565,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           void Promise.all(this.restoreTexts());
         }
       });
+    }
+    for (const name of stale) {
+      void this.closeLayout(name, undefined, true, true);
     }
     this._screenEdits = edits;
   }
@@ -8077,7 +8078,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   premountOpened(events: readonly LayoutInstruction[]): void {
     const sparkle = this._game.program?.sparkle;
-    if (!this._reactive || !sparkle?.layouts) {
+    if (!this._reactive || !sparkle?.layouts || this._game.replaying) {
       return;
     }
     for (const event of events) {
@@ -8975,6 +8976,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       this.saveLayoutState(e);
     }
     this.pruneLineText();
+    if (this._game.replaying) {
+      return;
+    }
     if (instructions.some((e) => !e.auto)) {
       this._screenEdits += 1;
     }
@@ -9032,10 +9036,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         }),
       ),
     ];
-    if (this._game.replaying && instant) {
-      void this.holdingScreens(opened(instructions), () => Promise.all(instructions.map(run)));
-      return;
-    }
     const epoch = this._game.connection.epoch;
     const segments: LayoutInstruction[][] = [[]];
     for (const e of instructions) {
