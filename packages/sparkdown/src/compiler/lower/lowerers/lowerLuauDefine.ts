@@ -144,20 +144,24 @@ export function reportDefineStatement(
   return last;
 }
 
-export type PropertyValues = ReturnType<typeof propertyValueNodes>;
+type PropertyValues = ReturnType<typeof propertyValueNodes>;
+
+export function propertyValuesOf(propNode: SyntaxNode, ctx: LowerContext): () => PropertyValues {
+  let values: PropertyValues | undefined;
+  return () => (values ??= propertyValueNodes(propNode, ctx));
+}
 
 export function reportDefineProperty(
   propNode: SyntaxNode,
   ctx: LowerContext,
   structureErrors: InkDiagnostic[],
-  valuesOf?: () => PropertyValues,
+  valuesOf: () => PropertyValues,
 ): number | null {
   if (!readsDefineProperty(propNode)) return null;
-  const values = valuesOf?.();
-  const { opNode, consumed } = values ?? propertyValueNodes(propNode, ctx);
+  const { opNode, consumed, reading } = valuesOf();
   const last = consumed[consumed.length - 1];
   if (!last || (!findAssignmentValueNode(opNode ?? null) && last.to <= propNode.to)) return null;
-  const value = values?.reading ?? readExpressionAst(consumed, ctx);
+  const value = reading ?? readExpressionAst(consumed, ctx);
   if (value && value.source.errors.length === 0) return null;
   const end = Math.max(propNode.to, last.to);
   const colon = getDescendent("LuauStructInvalidColon", propNode);
@@ -445,8 +449,9 @@ export function lowerLuauDefine(
         openLine = null;
       } else if (child.name === "LuauPropertyDefinition") {
         if (body && openLine === ctx.lineNumber(child.from)) reportUnseparated(child, ctx);
-        const readEnd = inBody(child) ? reportDefineProperty(child, ctx, structureErrors) : null;
-        const prop = nameNode ? readPropertyDefinition(child, ctx, readEnd !== null) : null;
+        const valuesOf = propertyValuesOf(child, ctx);
+        const readEnd = inBody(child) ? reportDefineProperty(child, ctx, structureErrors, valuesOf) : null;
+        const prop = nameNode ? readPropertyDefinition(child, ctx, readEnd !== null, valuesOf) : null;
         if (prop) properties.push(prop);
         const end = prop ? (prop.value ? rangeOf(prop.value.expr.location, ctx).to : child.to) : readEnd;
         if (end !== null) {
@@ -942,8 +947,9 @@ function lowerDefineBlock(block: SyntaxNode, ctx: LowerContext): ObjectExpressio
       openLine = null;
     } else if (child.name === "LuauPropertyDefinition") {
       startEntry(child);
-      const readEnd = reportDefineProperty(child, ctx, []);
-      const prop = readPropertyDefinition(child, ctx, readEnd !== null);
+      const valuesOf = propertyValuesOf(child, ctx);
+      const readEnd = reportDefineProperty(child, ctx, [], valuesOf);
+      const prop = readPropertyDefinition(child, ctx, readEnd !== null, valuesOf);
       if (prop) {
         entries.push(
           new ObjectExpressionEntry(
@@ -988,8 +994,8 @@ function lowerDefineBlock(block: SyntaxNode, ctx: LowerContext): ObjectExpressio
 export function readPropertyDefinition(
   propNode: SyntaxNode,
   ctx: LowerContext,
-  reported = false,
-  valuesOf?: () => PropertyValues,
+  reported: boolean,
+  valuesOf: () => PropertyValues,
 ): DefineProperty | null {
   let name: string | null = null;
   let nameBytes: Uint8Array | undefined;
@@ -1036,9 +1042,9 @@ export function readPropertyDefinition(
     name = ctx.read(nameNode.from, nameNode.to);
   }
 
-  const values = valuesOf?.();
-  const { opNode, consumed } = values ?? propertyValueNodes(propNode, ctx);
-  const reading = values?.reading ?? readExpressionAst(consumed, ctx);
+  const values = valuesOf();
+  const { opNode, consumed } = values;
+  const reading = values.reading ?? readExpressionAst(consumed, ctx);
   if (reading && !reported) reportReadingErrors(reading.source.errors, consumed[0]!, ctx, "string");
   if (opNode && !reported && (!reading || reading.source.errors.length > 0)) validateAssignmentValue(opNode, ctx);
   const expr = reading

@@ -40,8 +40,8 @@ import { UNREAD_TOKENS } from "../../utils/unreadTokens";
 import {
   BLOCK_SEPARATORS,
   modifiersOf,
-  type PropertyValues,
   propertyValueNodes,
+  propertyValuesOf,
   readBracketKey,
   readPropertyDefinition,
   reportDefineProperty,
@@ -292,8 +292,7 @@ class ConfigBodyReader {
     let end: number | null;
     let reported = false;
     if (this.structureErrors) {
-      let values: PropertyValues | undefined;
-      const valuesOf = () => (values ??= propertyValueNodes(propNode, ctx));
+      const valuesOf = propertyValuesOf(propNode, ctx);
       const readEnd = reportDefineProperty(propNode, ctx, this.structureErrors, valuesOf);
       const prop = readPropertyDefinition(propNode, ctx, readEnd !== null, valuesOf);
       if (!prop) return readEnd;

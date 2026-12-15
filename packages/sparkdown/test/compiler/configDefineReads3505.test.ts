@@ -18,6 +18,10 @@ const SCRIPT = [
   "  }",
   "}",
   "",
+  "define style.plain {",
+  '  background_color = "blue"',
+  "}",
+  "",
   "define character.mia {",
   '  name = "Mia"',
   "}",
@@ -66,7 +70,7 @@ const quiet = <T>(fn: () => T): T => {
 };
 
 describe("outside the lowering, which reads each config define again for its diagnostics, one compile reads each body once (#3505)", () => {
-  test("the annotators, the style image check and the morph passes share one reading of each body", () => {
+  test("the annotators, the style image check and the morph passes share one reading of each body, and a style without a picture is never read", () => {
     const reads = vi.mocked(readConfigDefineBody);
     reads.mockClear();
     const compiler = new SparkdownCompiler();
@@ -80,8 +84,9 @@ describe("outside the lowering, which reads each config define again for its dia
     const starts = [...SCRIPT.matchAll(/^define /gm)].map((match) => match.index!);
     expect({
       style: perDefine.get(SCRIPT.indexOf("define style.card")),
+      plain: perDefine.get(SCRIPT.indexOf("define style.plain")) ?? 0,
       morph: perDefine.get(SCRIPT.indexOf("define morph.blink")),
-    }).toEqual({ style: 1, morph: 1 });
+    }).toEqual({ style: 1, plain: 0, morph: 1 });
     expect(starts.map((start) => perDefine.get(start) ?? 0).filter((count) => count > 1)).toEqual([]);
   });
 

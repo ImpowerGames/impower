@@ -107,6 +107,10 @@ describe("define-form fields are reused across compiles (#3505)", () => {
     expect(sameContextEntry({ speed: Infinity }, { speed: null })).toBe(false);
     expect(sameContextEntry({ speed: NaN }, { speed: null })).toBe(false);
     expect(sameContextEntry({ a: undefined }, {})).toBe(false);
+    expect(sameContextEntry({ fn: () => 1 }, { fn: () => 2 })).toBe(false);
+    expect(sameContextEntry({ r: /foo/i }, { r: /bar/g })).toBe(false);
+    expect(sameContextEntry({ d: new Date(0) }, { d: "1970-01-01T00:00:00.000Z" })).toBe(false);
+    expect(sameContextEntry({ m: new Map([["a", 1]]) }, { m: new Map([["a", 2]]) })).toBe(false);
     expect(sameContextEntry({ a: 1, b: { c: [1, "x"] } }, { a: 1, b: { c: [1, "x"] } })).toBe(true);
   });
 });

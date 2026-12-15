@@ -59,7 +59,7 @@ sparkdown [0..345]
  │   │   │               └─ LuauWithKeyword [27..31]: "with"
  │   │   ├─ LuauDefine_begin_c12 31
  │   │   ├─ LuauDefine_begin_c13 31
- │   │   └─ LuauDefine_begin_c15 31
+ │   │   └─ LuauDefine_begin_c14 31
  │   ├─ LuauDefine_content [31..43]
  │   │   ├─ Newline [31..32]: "\n"
  │   │   ├─ LuauPropertyDefinition [32..42]
@@ -157,7 +157,7 @@ sparkdown [0..345]
  │   │       │   │   │   │               └─ LuauWithKeyword [75..79]: "with"
  │   │       │   │   │   ├─ LuauDefine_begin_c12 79
  │   │       │   │   │   ├─ LuauDefine_begin_c13 79
- │   │       │   │   │   └─ LuauDefine_begin_c15 79
+ │   │       │   │   │   └─ LuauDefine_begin_c14 79
  │   │       │   │   ├─ LuauDefine_content [79..93]
  │   │       │   │   │   ├─ Newline [79..80]: "\n"
  │   │       │   │   │   ├─ LuauPropertyDefinition [80..92]

@@ -28,7 +28,7 @@ sparkdown [0..57]
  │   │   │               └─ LuauWithKeyword [26..30]: "with"
  │   │   ├─ LuauDefine_begin_c12 30
  │   │   ├─ LuauDefine_begin_c13 30
- │   │   └─ LuauDefine_begin_c15 30
+ │   │   └─ LuauDefine_begin_c14 30
  │   ├─ LuauDefine_content [30..53]
  │   │   ├─ Newline [30..31]: "\n"
  │   │   ├─ LuauPropertyDefinition [31..52]

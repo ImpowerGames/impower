@@ -125,19 +125,20 @@ export const holdContextReads = (context: Context, reads: ContextReads): ((other
 const entryHashes = new WeakMap<object, string>();
 let unhashable = 0;
 
-const tagged = (_key: string, value: unknown): unknown => {
-  if (value === undefined) return { $undefined: true };
-  if (typeof value === "number" && !Number.isFinite(value)) return { $number: String(value) };
-  if (typeof value === "bigint") return { $bigint: String(value) };
-  if (typeof value === "function") return { $function: value.name };
-  if (value instanceof Map) return { $map: [...value] };
-  if (value instanceof Set) return { $set: [...value] };
-  if (value !== null && typeof value === "object" && !Array.isArray(value)) {
-    const prototype = Object.getPrototypeOf(value);
-    if (prototype !== Object.prototype && prototype !== null) return { $class: prototype?.constructor?.name ?? "", own: { ...value } };
+function tagged(this: unknown, key: string, value: unknown): unknown {
+  const original = (this as Record<string, unknown>)[key];
+  if (original === undefined) return { $undefined: true };
+  if (typeof original === "number" && !Number.isFinite(original)) return { $number: String(original) };
+  if (typeof original === "bigint") return { $bigint: String(original) };
+  if (original instanceof Map) return { $map: [...original] };
+  if (original instanceof Set) return { $set: [...original] };
+  if (typeof original === "function") throw new Error("A function holds no value to compare");
+  if (original !== null && typeof original === "object" && !Array.isArray(original)) {
+    const prototype = Object.getPrototypeOf(original);
+    if (prototype !== Object.prototype && prototype !== null) throw new Error("An instance holds no value to compare");
   }
   return value;
-};
+}
 
 const valueHash = (value: unknown): string => {
   if (value === null || typeof value !== "object") {
