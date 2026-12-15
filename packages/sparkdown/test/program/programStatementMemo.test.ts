@@ -49,6 +49,7 @@ vi.resetModules();
 const { parsedChildren, ProgramResolver } = await import("../../src/program/ProgramResolver");
 const { describeRoot, MAIN_URI, programCompiler, rootChunks } = await import("./programHarness");
 const { programStatements } = await import("./programStatements");
+const { memosOf, StatementMemoSession } = await import("../../src/compiler/lower/statementMemo");
 
 function posAt(text: string, offset: number) {
   const before = text.slice(0, offset).split("\n");
@@ -181,6 +182,88 @@ describe("an edit to one line inside a long `then` clause", () => {
     );
     expect(diagnostics(s.program)).toEqual(
       diagnostics(cold({ ...fixture(), [MAIN_URI]: s.text })),
+    );
+  });
+
+  it.each([
+    ["inside the `then` clause", "Beat 40 of the clause.", "Beat 40 of the clause, still."],
+    ["inside a choice's body", "Beat 40 of the choice.", "Beat 40 of the choice, still."],
+    ["that adds a line above the clause", "      You go.", "      You go.\n      You go again."],
+  ])(
+    "carries the block's unchanged statements through an edit %s, so those looked up one by one do not grow with the block",
+    (_where, find, replace) => {
+      const beats = (count: number, pad: string, where: string) =>
+        Array.from({ length: count }, (_, at) => [
+          `${pad}HERO:`,
+          `${pad}  Beat ${at} of the ${where}.`,
+          "",
+          `${pad}The rain falls on beat ${at}.`,
+          "",
+          `${pad}// a note on beat ${at}`,
+          "",
+        ]).flat();
+      const edited = (count: number) => {
+        const texts = {
+          [MAIN_URI]: [
+            "scene MAIN",
+            "  choose",
+            "    + [Stay]",
+            ...beats(count, "      ", "choice"),
+            "    + [Go]",
+            "      You go.",
+            "  then",
+            "",
+            ...beats(count, "    ", "clause"),
+            "  end",
+            "end",
+            "",
+          ].join("\n"),
+          [CHARACTERS]: fixture()[CHARACTERS]!,
+        };
+        const s = session(texts);
+        s.edit("Beat 10 of the clause.", "Beat 10 of the clause, at first.");
+        const lookups = vi.spyOn(StatementMemoSession.prototype, "syntaxOf");
+        s.edit(find, replace);
+        const lookedUp = lookups.mock.calls.length;
+        lookups.mockRestore();
+        expect(loweredOutside(s)).toEqual([]);
+        const whole = cold({ ...texts, [MAIN_URI]: s.text });
+        expect(describeRoot(s.root)).toEqual(describeRoot(whole.chunks!));
+        expect(diagnostics(s.program)).toEqual(diagnostics(whole));
+        return { ...s.stats, lookedUp };
+      };
+      const short = edited(50);
+      const long = edited(100);
+      expect(long.lowered).toBe(short.lowered);
+      expect(long.served).toBeGreaterThan(short.served + 150);
+      expect(long.lookedUp).toBe(short.lookedUp);
+      expect(long.served - long.carried).toBe(short.served - short.carried);
+    },
+  );
+
+  it("lowers again a statement whose place holds the memo of other text of the same length", () => {
+    const s = warmSession();
+    const shapes = compiledBlocks(s, "LuauSparkdownChooseBlock")
+      .flatMap((block) => {
+        const { served, lowered } = memosOf(block.statement);
+        return [...served, ...lowered];
+      })
+      .filter((shape) => shape.memo!.complete && shape.bodies.length === 0);
+    const names = (shape: StatementShape) =>
+      shape.memo!.syntax.slice(0, shape.memo!.syntax.lastIndexOf(String.fromCharCode(0)));
+    const [first, second] = shapes
+      .flatMap((a) => shapes.map((b) => [a, b] as const))
+      .find(
+        ([a, b]) =>
+          a.memo!.syntax !== b.memo!.syntax &&
+          a.memo!.syntax.length === b.memo!.syntax.length &&
+          names(a) === names(b),
+      )!;
+    first.memo = second.memo;
+    const { line, from } = clauseLine(s.text, 120);
+    s.edit(line, `${line} Still.`, from);
+    expect(describeRoot(s.root)).toEqual(
+      describeRoot(cold({ ...fixture(), [MAIN_URI]: s.text }).chunks!),
     );
   });
 });
