@@ -91,9 +91,9 @@ export class RootLocals {
   protected readonly blocks: { from: number; to: number }[] = [];
   protected readonly blockDeclarations = new Map<string, { from: number; to: number }[]>();
 
-  constructor(top: SyntaxNode, read: (from: number, to: number) => string) {
+  constructor(nodes: readonly SyntaxNode[], read: (from: number, to: number) => string) {
     const open: number[] = [];
-    for (let node = top.firstChild; node; node = node.nextSibling) {
+    for (const node of nodes) {
       if (FLOWS.has(node.name)) {
         this.flows.push({
           from: node.from,

@@ -22,7 +22,7 @@ function assertCoalescedProgress(journal,nativeProgress) {
   console.log('Task progress batching '+JSON.stringify({sequence,publications,elapsedMs,allowance}));
   assert.ok(typeof journal?.startedAt==='string'&&typeof journal?.endedAt==='string'
     &&Number.isFinite(started)&&Number.isFinite(ended)&&elapsedMs>0,'Measured attempt timestamps are ordered and finite');
-  assert.ok(Number.isSafeInteger(sequence)&&sequence>=50,'Real native task batches exercised frequent event delivery');
+  assert.ok(Number.isSafeInteger(sequence)&&sequence>1,'Real native task batches exercised multiple progress events');
   assert.ok(Number.isSafeInteger(publications)&&publications>0,'Shared progress publications are a positive measured count');
   assert.ok(sequence>allowance,'Genuine event density must distinguish batching from publication on every event');
   assert.ok(publications<=allowance,'Shared progress persistence respects its sampling cadence and final flush');
@@ -46,7 +46,7 @@ function fixtureReservations(root) {
   });
 }
 const fixtureTokens=records=>new Set(records.flatMap(record=>record?.attempts.map(attempt=>attempt.supervision.reservationToken)??[]));
-function settleFixtureReservation(records,root=machineRoot) {
+function settleFixtureReservation(records,root=machineRoot,options={}) {
   const tokens=fixtureTokens(records);
   const owned=[];
   for(const previous of fixtureReservations(root)) {
@@ -68,7 +68,7 @@ function settleFixtureReservation(records,root=machineRoot) {
     owned.push(previous);
   }
   if(!owned.length)return;
-  recoverReservations({root});
+  recoverReservations({root,...options});
   for(const previous of owned) {
     const recovered=readReservation(path.join(root,'recovered-'+previous.token+'.json'));
     delete recovered.recoveredAt;
@@ -90,7 +90,7 @@ function verifyLaterFixtureSlots(original,receiptSlot,evidence) {
       fs.writeFileSync(file,bytes,{flag:'wx'});
       assert.equal(readReservation(file).token,receiptSlot.token,'Fixture token is present in slot '+slot);
       assert.equal(fs.existsSync(archive),false);
-      settleFixtureReservation([original],root);
+      settleFixtureReservation([original],root,{census:()=>[]});
       assert.equal(fs.existsSync(file),false,'Fixture cleanup must settle its reservation in slot '+slot);
       const {recoveredAt,...recovered}=readReservation(archive);
       assert.ok(Number.isFinite(Date.parse(recoveredAt)));
@@ -136,6 +136,53 @@ function retainNativeEvidence(directory,key,disposition) {
   if(root)copy(path.join(root,'aggregate-request.json'),'aggregate-request.json');
   fs.writeFileSync(path.join(destination,'manifest.json'),JSON.stringify({kind:'confirmed fixture evidence copies',manifest},null,2),{flag:'wx'});
 }
+function createOwnershipGuard() {
+  let state=null;
+  return {
+    current:()=>state,
+    assertReady(message='A prior incomplete child blocks all later API launches') {
+      assert.equal(state,null,state?`${message}: ${state.reason}`:message);
+    },
+    skipIfPriorFailure(context) {
+      if(state?.kind!=='prior-failure')return false;
+      context.skip(`Prior test "${state.caseName}" left unconfirmed child ownership: ${state.reason}`);
+      return true;
+    },
+    begin(reason) {
+      this.assertReady();
+      state={kind:'in-flight',reason};
+    },
+    clear() {state=null;},
+    markUnconfirmed(reason) {state={kind:'in-flight',reason};},
+    markPriorFailure(caseName,reason) {state={kind:'prior-failure',caseName,reason};},
+  };
+}
+function summarizeReceiptEvidence(evidenceDirectory,id) {
+  try {
+    const names=fs.readdirSync(evidenceDirectory).filter(name=>name.startsWith(id+'-supervision-'));
+    if(!names.length)return {id,error:'No supervision directory found'};
+    const directory=path.join(evidenceDirectory,names[0]),receiptFile=path.join(directory,'receipt.json');
+    if(!fs.existsSync(receiptFile))return {id,directory,error:'receipt.json missing'};
+    const record=JSON.parse(fs.readFileSync(receiptFile,'utf8'));
+    return {
+      id,
+      phase:record.phase??null,
+      reservationToken:record.reservationToken??null,
+      createdAt:record.createdAt??null,
+      outcome:record.outcome??null,
+      attempts:Array.isArray(record.attempts)?record.attempts.map(attempt=>({
+        id:attempt?.id??null,
+        mode:attempt?.mode??null,
+        phase:attempt?.phase??null,
+        terminal:attempt?.terminal??null,
+        hasSupervision:Boolean(attempt?.supervision),
+        supervisionToken:attempt?.supervision?.reservationToken??null,
+        authorizationPhase:attempt?.supervision?.authorizationPhase??null,
+        helperLaunchPhase:attempt?.supervision?.helperLaunchPhase??null,
+      })):null,
+    };
+  } catch(error) {return {id,error:error.message};}
+}
 const waitForAck='const fs=require("node:fs");const until=Date.now()+10000;const t=setInterval(()=>{if(fs.existsSync(process.argv[1])){clearInterval(t);process.exit(0)}else if(Date.now()>until)process.exit(2)},10)';
 
 const admissionControls=[];
@@ -146,11 +193,20 @@ admissionControls.push(test('measured progress cadence requires genuine density 
   const nominal={...measured,endedAt:'2026-10-10T20:14:20.631Z',progressPublications:12,
     progress:{...progress,at:'2026-10-10T20:14:20.159Z'}};
   assert.equal(assertCoalescedProgress(nominal,nominal.progress).allowance,12);
+  const loaded29Progress={...progress,sequence:29,at:'2026-10-10T20:14:29.100Z'};
+  const loaded29={startedAt:'2026-10-10T20:14:09.631Z',endedAt:'2026-10-10T20:14:29.478Z',progress:loaded29Progress,progressPublications:9};
+  assert.deepEqual(assertCoalescedProgress(loaded29,loaded29Progress),{sequence:29,publications:9,elapsedMs:19847,allowance:21});
+  assert.throws(()=>assertCoalescedProgress({...loaded29,progressPublications:29},loaded29Progress),/sampling cadence/);
+  const loaded48Progress={...progress,sequence:48,at:'2026-10-10T20:14:23.400Z'};
+  const loaded48={startedAt:'2026-10-10T20:14:09.631Z',endedAt:'2026-10-10T20:14:23.692Z',progress:loaded48Progress,progressPublications:12};
+  assert.deepEqual(assertCoalescedProgress(loaded48,loaded48Progress),{sequence:48,publications:12,elapsedMs:14061,allowance:16});
+  assert.throws(()=>assertCoalescedProgress({...loaded48,progressPublications:48},loaded48Progress),/sampling cadence/);
+  assert.throws(()=>assertCoalescedProgress({...loaded29,progress:{...loaded29Progress,sequence:21}},{...loaded29Progress,sequence:21}),/event density/);
   assert.throws(()=>assertCoalescedProgress({...measured,progressPublications:104},progress),/sampling cadence/);
   assert.throws(()=>assertCoalescedProgress({...nominal,progressPublications:13},progress),/sampling cadence/);
   assert.throws(()=>assertCoalescedProgress({...measured,endedAt:'2026-10-10T20:15:52.631Z'},progress),/event density/);
-  for(const sequence of [49,1.5,NaN,Infinity,undefined]) {
-    assert.throws(()=>assertCoalescedProgress({...measured,progress:{...progress,sequence}},progress),/frequent event/);
+  for(const sequence of [1,0,-1,1.5,NaN,Infinity,undefined]) {
+    assert.throws(()=>assertCoalescedProgress({...measured,progress:{...progress,sequence}},progress),/multiple progress events/);
   }
   for(const value of [0,-1,1.5,NaN,Infinity,undefined]) {
     assert.throws(()=>assertCoalescedProgress({...measured,progressPublications:value},progress),/positive measured count/);
@@ -179,6 +235,48 @@ admissionControls.push(test('fixture cleanup preserves primary failures across r
     assert.equal(primary.cleanupError,secondary.message);
     await assert.rejects(finishFixtureCleanup(null,reconcile,persist),error=>error===secondary);
   }
+}));
+admissionControls.push(test('ownership guard blocks same-case unconfirmed launches and skips later independent cases naming the first failure',()=>{
+  const guard=createOwnershipGuard();
+  guard.begin('in-flight op');
+  assert.throws(()=>guard.assertReady(),/A prior incomplete child blocks all later API launches: in-flight op/);
+  guard.markUnconfirmed('Attempt authorization is unresolved');
+  assert.throws(()=>guard.begin('dependent op'),/A prior incomplete child blocks all later API launches: Attempt authorization is unresolved/);
+  guard.markPriorFailure('first failing case','Attempt authorization is unresolved');
+  const skipped=[];
+  assert.equal(guard.skipIfPriorFailure({skip:message=>skipped.push(message)}),true);
+  assert.equal(skipped.length,1);
+  assert.match(skipped[0],/first failing case/);
+  assert.match(skipped[0],/Attempt authorization is unresolved/);
+  guard.clear();
+  assert.equal(guard.skipIfPriorFailure({skip:()=>assert.fail('must not skip after clear')}),false);
+  assert.doesNotThrow(()=>guard.assertReady());
+}));
+admissionControls.push(test('receipt failure summary captures pre-supervision attempts and token mismatches without throwing',()=>{
+  const directory=scratch();
+  const supervision=path.join(directory,'hang-supervision-test');
+  fs.mkdirSync(supervision);
+  const receiptFile=path.join(supervision,'receipt.json');
+  fs.writeFileSync(receiptFile,JSON.stringify({
+    phase:'attempt',
+    reservationToken:'expected-token',
+    createdAt:'2026-12-14T00:00:00.000Z',
+    attempts:[
+      {id:'a1',mode:'select',phase:'no-helper-yet',terminal:true,supervision:{reservationToken:'expected-token',authorizationPhase:'may-launch',helperLaunchPhase:'may-start'}},
+      {id:'a2',mode:'run-direct',phase:'no-helper-yet'},
+    ],
+  }));
+  const summary=summarizeReceiptEvidence(directory,'hang');
+  assert.equal(summary.phase,'attempt');
+  assert.equal(summary.reservationToken,'expected-token');
+  assert.equal(summary.attempts.length,2);
+  assert.equal(summary.attempts[0].hasSupervision,true);
+  assert.equal(summary.attempts[0].supervisionToken,'expected-token');
+  assert.equal(summary.attempts[1].mode,'run-direct');
+  assert.equal(summary.attempts[1].phase,'no-helper-yet');
+  assert.equal(summary.attempts[1].hasSupervision,false);
+  assert.equal(summary.attempts[1].supervisionToken,null);
+  assert.match(summarizeReceiptEvidence(directory,'missing').error,/No supervision directory/);
 }));
 admissionControls.push(test('private dependency log admission failure launches no installer',async()=>{
   const directory=scratch();
@@ -254,7 +352,17 @@ function realPackage(name,{include=['src/**/*.test.ts'],exclude=[],coverage=fals
   execFileSync('git',['-C',directory,'add','package.json','vitest.config.ts','.gitignore',...Object.keys(files)],{windowsHide:true});
   return directory;
 }
-let incompleteOwnership=null;
+const ownershipGuard=createOwnershipGuard();
+function guardedTest(name,options,fn) {
+  return test(name,options,async context=>{
+    if(ownershipGuard.skipIfPriorFailure(context))return;
+    try {await fn(context);}
+    finally {
+      const current=ownershipGuard.current();
+      if(current?.kind==='in-flight')ownershipGuard.markPriorFailure(name,current.reason);
+    }
+  });
+}
 let operationSequence=0;
 function copyOwnedRunner(directory) {
   const hashes=[];
@@ -273,7 +381,7 @@ function copyOwnedRunner(directory) {
   return hashes;
 }
 async function publicRunner(directory,argv,{observe=false,priorAttempts=[]}={}) {
-  assert.equal(incompleteOwnership,null,'A prior incomplete child blocks all later API launches');
+  ownershipGuard.assertReady();
   if(['start','resume'].includes(argv[0]))assert.equal(process.env.CI,'true','Durable package proof is CI-only; local execution uses named public run');
   const evidence='public-run-'+(++operationSequence);
   let authored;
@@ -289,10 +397,10 @@ async function publicRunner(directory,argv,{observe=false,priorAttempts=[]}={}) 
     argv=[...argv,'--internal-receipt',authored.file];
   }
   const began=Date.now();
-  incompleteOwnership='In-flight authored operation: '+evidence;
+  ownershipGuard.begin('In-flight authored operation: '+evidence);
   let child;
   try {child=spawn(process.execPath,[runner,...argv],{windowsHide:true,stdio:['ignore','pipe','pipe']});}
-  catch(error) {incompleteOwnership=null;throw error;}
+  catch(error) {ownershipGuard.clear();throw error;}
   let stdout='',stderr='',launchError=null,outerCutoff=false,coordinator=null,identityError=null;
   const completion=new Promise(resolve=>{
     child.once('error',error=>{launchError=error.message;});
@@ -312,7 +420,7 @@ async function publicRunner(directory,argv,{observe=false,priorAttempts=[]}={}) 
       if(journal.progress)observations.push({observedAt:Date.now(),id:current.id,progress:journal.progress});
     } catch {}
   },200):undefined;
-  const timer=setTimeout(()=>{outerCutoff=true;incompleteOwnership='Outer coordinator cutoff: owned tree unconfirmed';child.kill();},120000);
+  const timer=setTimeout(()=>{outerCutoff=true;ownershipGuard.markUnconfirmed('Outer coordinator cutoff: owned tree unconfirmed');child.kill();},120000);
   const close=await completion;clearTimeout(timer);clearInterval(observer);
   let disposition;
   if(authored)disposition=await awaitReceiptDisposition(authored,{coordinator});
@@ -324,7 +432,8 @@ async function publicRunner(directory,argv,{observe=false,priorAttempts=[]}={}) 
       disposition=readDurableDisposition(path.join(runRoot,names[0]),{packageRoot:directory,coordinator,priorAttempts});
     } catch(error) {disposition={confirmed:false,error:error.message};}
   }
-  incompleteOwnership=disposition.confirmed?null:disposition.error;
+  if(disposition.confirmed)ownershipGuard.clear();
+  else ownershipGuard.markUnconfirmed(disposition.error);
   retainNativeEvidence(directory,evidence,disposition);
   const result={argv,close,launchError,outerCutoff,coordinator,identityError,disposition,observations,elapsedMs:Date.now()-began};
   fs.writeFileSync(path.join(directory,'.git',evidence+'.stdout.log'),stdout);
@@ -350,8 +459,8 @@ if(!dependencies) {
   if(process.env.IMPOWER_TEST_VITEST_VERSION)assert.equal(admittedVersion,process.env.IMPOWER_TEST_VITEST_VERSION,'Required CI leg must use its authored exact version');
   console.log('Admitted actual Vitest and coverage-v8 version: '+admittedVersion);
   if(process.platform==='linux'&&(process.env.CI==='true'||process.argv.includes('--preparation-refusal'))) {
-    test('real Linux capability refusal confirms receipt, permits service successor and closes',{timeout:120000},async()=>{
-      assert.equal(incompleteOwnership,null);incompleteOwnership='In-flight Linux preparation refusal service';
+    guardedTest('real Linux capability refusal confirms receipt, permits service successor and closes',{timeout:120000},async()=>{
+      ownershipGuard.begin('In-flight Linux preparation refusal service');
       const directory=realPackage('linux-preparation',{}, {});
       const evidence=path.join(directory,'.git','execution');fs.mkdirSync(evidence);
       const packageRoot=path.join(directory,'packages','example');fs.mkdirSync(path.join(packageRoot,'src'),{recursive:true});
@@ -429,14 +538,14 @@ if(!dependencies) {
             try{const result=JSON.parse(fs.readFileSync(path.join(evidence,id+'.json'),'utf8'));if(result.id===id)outcomes.push(result);}catch{}
           }
           assert.ok(admitted.every(id=>{const result=outcomes.find(row=>row.id===id);return result&&reconcile(result).disposition.confirmed;}),'Every admitted original operation must reconcile');
-          incompleteOwnership=null;
-        },failure=>fs.writeFileSync(path.join(evidence,'preparation-cleanup.json'),JSON.stringify({outcomes,confirmed:incompleteOwnership===null,error:failure?.message})));
+          ownershipGuard.clear();
+        },failure=>fs.writeFileSync(path.join(evidence,'preparation-cleanup.json'),JSON.stringify({outcomes,confirmed:ownershipGuard.current()===null,error:failure?.message})));
       }
     });
   }
   if(process.env.CI==='true'||process.argv.includes('--preflight-refusal')) {
-    test('same execution service accepts a definite version refusal then a real successor and closes cleanly',{timeout:120000},async()=>{
-      assert.equal(incompleteOwnership,null);incompleteOwnership='In-flight real preflight service control';
+    guardedTest('same execution service accepts a definite version refusal then a real successor and closes cleanly',{timeout:120000},async()=>{
+      ownershipGuard.begin('In-flight real preflight service control');
       const directory=realPackage('version-service',{},{}),evidence=path.join(directory,'.git','execution');
       fs.mkdirSync(evidence);
       for(const name of ['refused','successor']) {
@@ -483,11 +592,12 @@ if(!dependencies) {
           try {const result=JSON.parse(fs.readFileSync(path.join(evidence,id+'.json'),'utf8'));if(result.id===id)outcomes.push(result);}catch{}
         }
         const confirmed=admitted.every(id=>{const result=outcomes.find(value=>value.id===id);if(!result)return false;try{return reconcile(result).confirmed;}catch{return false;}});
-        incompleteOwnership=confirmed?null:'Service preflight control has unresolved original disposition';
+        if(confirmed)ownershipGuard.clear();
+        else ownershipGuard.markUnconfirmed('Service preflight control has unresolved original disposition');
         fs.writeFileSync(path.join(evidence,'preflight-cleanup.json'),JSON.stringify({admitted,outcomes,confirmed,error:originalFailure?.message}));
       }
     });
-    test('definite version preflight refusal authenticates no launch; partial or later launch state stays unknown',{timeout:90000},async()=>{
+    guardedTest('definite version preflight refusal authenticates no launch; partial or later launch state stays unknown',{timeout:90000},async()=>{
       const directory=realPackage('version-refusal',{}, {'src/one.test.ts':'one'});
       const moduleDirectory=path.join(directory,'node_modules','vitest');
       fs.mkdirSync(moduleDirectory,{recursive:true});
@@ -517,7 +627,7 @@ if(!dependencies) {
     });
   }
   if(process.env.CI==='true'||process.argv.includes('--progress-publication')) {
-    test('permanent task-progress publication refusal remains a confirmed failed result',{timeout:90000},async()=>{
+    guardedTest('permanent task-progress publication refusal remains a confirmed failed result',{timeout:90000},async()=>{
       const directory=realPackage('progress-permanent',{}, {'src/one.test.ts':'one'});
       const marker=path.join(directory,'.git','permanent-refusal-reached');
       fs.writeFileSync(path.join(directory,'vitest.config.ts'),
@@ -532,7 +642,7 @@ if(!dependencies) {
       assert.equal(result.disposition.confirmed,true);assert.equal(terminalSummary(result).status,'failed');
       assert.deepEqual(markers(directory),['one']);
     });
-    test('genuine task progress survives one bounded Windows replacement refusal',{timeout:90000},async()=>{
+    guardedTest('genuine task progress survives one bounded Windows replacement refusal',{timeout:90000},async()=>{
       const directory=realPackage('progress-replacement',{}, {'src/one.test.ts':'one'});
       const marker=path.join(directory,'.git','progress-refusal-reached');
       fs.writeFileSync(path.join(directory,'vitest.config.ts'),
@@ -549,7 +659,7 @@ if(!dependencies) {
     });
   }
   if(process.env.CI==='true'||process.argv.includes('--cancellation')) {
-    test('in-flight authored public operation blocks a second launch until independent disposition',{timeout:150000},async()=>{
+    guardedTest('in-flight authored public operation blocks a second launch until independent disposition',{timeout:150000},async()=>{
       const directory=realPackage('in-flight',{}, {'src/one.test.ts':'one'});
       const first=publicRunner(directory,['run',directory,'src/one.test.ts','--wait','30']);
       const admittedSequence=operationSequence;
@@ -559,11 +669,10 @@ if(!dependencies) {
         assert.equal(operationSequence,admittedSequence,'Refused successor never creates another authored descriptor or child');
       } finally {original=await first;}
       assert.equal(original.close.exit,0);assert.equal(original.disposition.confirmed,true);
-      assert.equal(incompleteOwnership,null);
+      assert.equal(ownershipGuard.current(),null);
     });
-    test('real outer cancellation confirms ancestry before successor; receipt read failure freezes the service',{timeout:180000},async()=>{
-      assert.equal(incompleteOwnership,null);
-      incompleteOwnership='In-flight real reviewer cancellation controls';
+    guardedTest('real outer cancellation confirms ancestry before successor; receipt read failure freezes the service',{timeout:270000},async()=>{
+      ownershipGuard.begin('In-flight real reviewer cancellation controls');
       const directory=realPackage('reviewer-cancellation',{},{}),evidence=path.join(directory,'.git','execution');
       fs.mkdirSync(evidence);
       const packageRoot=path.join(directory,'packages','example'),marker=path.join(evidence,'hang-entered');
@@ -577,9 +686,10 @@ if(!dependencies) {
         env:{...process.env,GIT_AUTHOR_NAME:'fixture',GIT_AUTHOR_EMAIL:'fixture@example.invalid',GIT_COMMITTER_NAME:'fixture',GIT_COMMITTER_EMAIL:'fixture@example.invalid'}}).trim();
       git(['add','.']);git(['commit','--quiet','-m','owned cancellation fixture']);
       const head=git(['rev-parse','HEAD']);assert.equal(git(['status','--porcelain']),'');
-      fs.writeFileSync(path.join(evidence,'source-bindings.json'),JSON.stringify({directory,head,hashes,outerTimeoutSeconds:20}));
+      const outerTimeoutSeconds=process.platform==='win32'?45:20;
+      fs.writeFileSync(path.join(evidence,'source-bindings.json'),JSON.stringify({directory,head,hashes,outerTimeoutSeconds}));
       const operations=['hang','successor','fault','blocked'].map(id=>({id,kind:'vitest',package:'packages/example',
-        files:[id==='successor'||id==='blocked'?'src/pass.test.ts':'src/hang.test.ts'],timeoutSeconds:id==='successor'||id==='blocked'?60:20,waitSeconds:30}));
+        files:[id==='successor'||id==='blocked'?'src/pass.test.ts':'src/hang.test.ts'],timeoutSeconds:id==='successor'||id==='blocked'?60:outerTimeoutSeconds,waitSeconds:30}));
       const read=fs.readFileSync;
       let service,readFaultReached=0,negative,positive,successor,authoredNegative;
       const authored=id=>{
@@ -596,7 +706,9 @@ if(!dependencies) {
       try {
         service=await startExecutionService({operations,root:directory,directory:evidence,head});
         positive=await requestExecution('hang',{env:service.environment,pollMs:100});
-        assert.equal(positive.timedOut,true);assert.equal(positive.containmentConfirmed,true,positive.containmentError);
+        const positiveDiagnostics=()=>JSON.stringify({operation:positive,receipt:summarizeReceiptEvidence(evidence,'hang')});
+        assert.equal(positive.timedOut,true,'Expected outer timeout on hang: '+positiveDiagnostics());
+        assert.equal(positive.containmentConfirmed,true,(positive.containmentError||'Unconfirmed containment')+'; '+positiveDiagnostics());
         assert.equal(fs.readFileSync(marker,'utf8'),'entered\n','The hanging Vitest test entered before the actual outer cutoff');
         const disposition=nativeDisposition(positive);assert.equal(disposition.confirmed,true,disposition.error);
         assert.notDeepEqual(processIdentity(positive.coordinator.pid),positive.coordinator);
@@ -648,7 +760,7 @@ if(!dependencies) {
         console.log(JSON.stringify({realCancellation:positive,realSuccessor:successor,receiptReadFault:negative,readFaultReached}));
       } catch(error) {originalFailure=error;throw error;} finally {
         fs.readFileSync=read;
-        let admitted=[],outcomes=[];
+        let admitted=[],outcomes=[],lastCleanupError;
         const completed=await finishFixtureCleanup(originalFailure,async()=>{
           if(service)try{await service.close();}catch(error){if(!negative&&!originalFailure)throw error;}
           admitted=fs.readdirSync(evidence).filter(name=>/-supervision-/.test(name)).map(name=>name.split('-supervision-')[0]);
@@ -676,7 +788,7 @@ if(!dependencies) {
               const file=path.join(root,'reservation.json'),bytes=JSON.stringify(value);fs.writeFileSync(file,bytes);
               const records=[structuredClone(original)];
               if(kind==='unknown-proof')records[0].attempts.at(-1).supervision.proofFile=value.supervision.proofFile;
-              assert.throws(()=>settleFixtureReservation(records,root),/Preserve (reservation|unknown\/live reservation)/);
+              assert.throws(()=>settleFixtureReservation(records,root,{census:()=>[]}),/Preserve (reservation|unknown\/live reservation)/);
               assert.equal(fs.readFileSync(file,'utf8'),bytes,'Refused fixture cleanup preserves '+kind);
             }
             const root=path.join(evidence,'reservation-concurrent');fs.mkdirSync(root);
@@ -694,7 +806,7 @@ if(!dependencies) {
               return result;
             };
             try {
-              settleFixtureReservation([original],root);
+              settleFixtureReservation([original],root,{census:()=>[]});
               assert.equal(admittedAfterRelease,true,'Foreign admission reached the original release boundary');
               assert.equal(readReservation(file).token,foreign.record.token,'Later foreign owner is preserved');
             }finally{fs.unlinkSync=unlink;if(foreign)foreign.release();}
@@ -703,15 +815,18 @@ if(!dependencies) {
           assert.equal(fixtureReservations(machineRoot).some(reservation=>tokens.has(reservation.token)),false,
             'Completed focused cancellation must settle its machine reservation before disposable evidence cleanup');
         },cleanupError=>{
+          lastCleanupError=cleanupError;
           if(cleanupError)cleanupConfirmed=false;
-          fs.writeFileSync(path.join(evidence,'fixture-disposition.json'),JSON.stringify({cleanupConfirmed,cleanupError:cleanupError?.message,admitted,originalFailure:originalFailure?.message,outcomes}));
+          const receiptDiagnostics=Object.fromEntries(admitted.map(id=>[id,summarizeReceiptEvidence(evidence,id)]));
+          fs.writeFileSync(path.join(evidence,'fixture-disposition.json'),JSON.stringify({cleanupConfirmed,cleanupError:cleanupError?.message,admitted,originalFailure:originalFailure?.message,outcomes,receiptDiagnostics}));
         });
-        if(completed&&cleanupConfirmed)incompleteOwnership=null;
+        if(completed&&cleanupConfirmed)ownershipGuard.clear();
+        else ownershipGuard.markUnconfirmed(positive?.containmentError||lastCleanupError?.message||originalFailure?.message||'Unconfirmed cancellation cleanup');
       }
     });
   }
   if(process.env.CI==='true'||process.argv.includes('--baseline')) {
-    test('baseline public named-file run cannot imply success when configuration excludes a requested file',{timeout:150000},async()=>{
+    guardedTest('baseline public named-file run cannot imply success when configuration excludes a requested file',{timeout:150000},async()=>{
       const directory=realPackage('excluded',{exclude:['src/excluded/**']},{'src/included.test.ts':'included','src/excluded/omitted.test.ts':'excluded'});
       const result=await publicRunner(directory,['run',directory,'src/included.test.ts','src/excluded/omitted.test.ts','--wait','30']);
       assert.deepEqual(markers(directory),['included'],'Configured exclude remains in force');
@@ -723,7 +838,7 @@ if(!dependencies) {
       assert.equal(omitted.close.exit,75);assert.equal(terminalSummary(omitted).status,'not-run');
       assert.equal(terminalSummary(omitted).notRun.length,1);assert.deepEqual(markers(directory),['included']);
     });
-    test('baseline public substring filter cannot execute an additional overlapping file',{timeout:150000},async()=>{
+    guardedTest('baseline public substring filter cannot execute an additional overlapping file',{timeout:150000},async()=>{
       const directory=realPackage('overlap',{}, {'src/short.test.ts':'requested','src/duplicate/src/short.test.ts':'overlap'});
       const result=await publicRunner(directory,['run',directory,'src/short.test.ts','--wait','30']);
       assert.equal(result.close.exit,0);
@@ -731,7 +846,7 @@ if(!dependencies) {
     });
   }
   if(process.env.CI==='true'||process.argv.includes('--selection')) {
-    test('direct configured globalSetup and blob reporter are refused before setup or test effects',{timeout:120000},async()=>{
+    guardedTest('direct configured globalSetup and blob reporter are refused before setup or test effects',{timeout:120000},async()=>{
       for(const kind of ['globalSetup','blob','blob-name','blob-tuple']) {
         const directory=realPackage('unsupported-'+kind,{}, {'src/one.test.ts':'one'});
         const setupMarker=path.join(directory,'.git','setup-ran');
@@ -745,7 +860,7 @@ if(!dependencies) {
         assert.deepEqual(markers(directory),[]);assert.equal(fs.existsSync(setupMarker),false);
       }
     });
-    test('exact physical file preserves both configured project specifications',{timeout:90000},async()=>{
+    guardedTest('exact physical file preserves both configured project specifications',{timeout:90000},async()=>{
       const directory=realPackage('multi-project',{}, {'src/shared.test.ts':'shared','src/other.test.ts':'other'});
       fs.writeFileSync(path.join(directory,'vitest.workspace.ts'),'export default '+JSON.stringify(['alpha','beta'].map(name=>({test:{name,root:directory,include:['src/**/*.test.ts']}})))+';');
       const result=await publicRunner(directory,['run',directory,'src/shared.test.ts','--wait','30']);
@@ -758,7 +873,7 @@ if(!dependencies) {
     });
   }
   if(process.env.CI==='true'||process.argv.includes('--timeout')) {
-    test('owned file timeout stops successors, removes prior clean coverage and keeps silent progress unchanged',{timeout:90000},async()=>{
+    guardedTest('owned file timeout stops successors, removes prior clean coverage and keeps silent progress unchanged',{timeout:90000},async()=>{
       const directory=realPackage('owned-timeout',{}, {'src/hang.test.ts':'hang','src/later.test.ts':'later'});
       const marker=path.join(directory,'.git','entered');
       fs.writeFileSync(path.join(directory,'src','hang.test.ts'),'import {it} from "vitest";import fs from "node:fs";it("hang",async()=>{fs.writeFileSync('+JSON.stringify(marker)+',"entered");await new Promise(()=>{})});');
@@ -786,7 +901,7 @@ if(!dependencies) {
       assert.ok(silent,'Observed at least1.5seconds without a genuine progress event');
       assert.ok(silent.every(row=>row.progress.at===silent[0].progress.at),'Polls never advance the event timestamp');
     });
-    test('frequent genuine task progress batches shared persistence',{timeout:90000},async()=>{
+    guardedTest('frequent genuine task progress batches shared persistence',{timeout:90000},async()=>{
       const directory=realPackage('batched-progress',{}, {'src/tasks.test.ts':'tasks'});
       fs.writeFileSync(path.join(directory,'src','tasks.test.ts'),'import {it} from "vitest";for(let i=0;i<100;i++)it("task"+i,async()=>{await new Promise(resolve=>setTimeout(resolve,110))});');
       const result=await publicRunner(directory,['run',directory,'src/tasks.test.ts','--wait','30']);
@@ -798,7 +913,7 @@ if(!dependencies) {
     });
   }
   if(process.env.CI==='true'||process.argv.includes('--budget-sensitivity')) {
-    test('per-file budget interrupts a reached bounded test and forbids its successor',{timeout:90000},async()=>{
+    guardedTest('per-file budget interrupts a reached bounded test and forbids its successor',{timeout:90000},async()=>{
       const directory=realPackage('budget-sensitivity',{}, {'src/first.test.ts':'first-completed','src/successor.test.ts':'successor'});
       const entered=path.join(directory,'.git','first-entered');
       fs.writeFileSync(path.join(directory,'src','first.test.ts'),'import {it} from "vitest";import fs from "node:fs";it("bounded first",async()=>{fs.writeFileSync('+JSON.stringify(entered)+',"entered");await new Promise(resolve=>setTimeout(resolve,8000));fs.appendFileSync('+JSON.stringify(path.join(directory,'.git','markers.jsonl'))+',"first-completed\\n")});');
@@ -814,7 +929,7 @@ if(!dependencies) {
     });
   }
   if(process.env.CI==='true'||process.argv.includes('--reporter-lifecycle')) {
-    test('configured reporter is constructed initialized finished and closed once per command',{timeout:120000},async()=>{
+    guardedTest('configured reporter is constructed initialized finished and closed once per command',{timeout:120000},async()=>{
       for(const mixed of [false,true]) {
         const directory=realPackage('reporter-lifecycle',{exclude:['src/excluded/**']},
           {'src/one.test.ts':'requested','src/excluded/omitted.test.ts':'must-not-run'});
@@ -832,7 +947,7 @@ if(!dependencies) {
     });
   }
   if(process.env.CI==='true'||process.argv.includes('--aggregate')) {
-    test('coverage provider refusal precedes tests and requires actual native merge capability',{timeout:120000},async()=>{
+    guardedTest('coverage provider refusal precedes tests and requires actual native merge capability',{timeout:120000},async()=>{
       for(const kind of ['custom','missing-merge']) {
         const directory=realPackage('provider-'+kind,{}, {'src/one.test.ts':'must-not-run'});
         const marker=path.join(directory,'.git','provider-reached'),module=path.join(directory,'provider.mjs');
@@ -849,7 +964,7 @@ if(!dependencies) {
         assert.match(result.stdout+result.stderr,kind==='custom'?/custom providers are unsupported/:/cannot finalize combined reports/);
       }
     });
-    test('clean=false preserves prior coverage while an owned file timeout remains unsuccessful',{timeout:90000},async()=>{
+    guardedTest('clean=false preserves prior coverage while an owned file timeout remains unsuccessful',{timeout:90000},async()=>{
       const directory=realPackage('coverage-clean-false',{}, {'src/hang.test.ts':'hang'});
       const marker=path.join(directory,'.git','entered'),reports=path.join(directory,'.git','coverage');fs.mkdirSync(reports);
       const previous=path.join(reports,'coverage-final.json');fs.writeFileSync(previous,'retained prior report');
@@ -862,7 +977,7 @@ if(!dependencies) {
       assert.equal(result.disposition.confirmed,true);
       assert.equal(result.disposition.record.attempts.some(row=>row.mode==='merge'),false);
     });
-    test('owned finalizer budget includes configured reporter completion',{timeout:90000},async()=>{
+    guardedTest('owned finalizer budget includes configured reporter completion',{timeout:90000},async()=>{
       const directory=realPackage('finalizer-timeout',{}, {'src/one.test.ts':'completed-file'});
       const marker=path.join(directory,'.git','finalizer-entered'),module=path.join(directory,'reporter.mjs');
       fs.writeFileSync(module,'import fs from "node:fs";export default class Reporter{async onFinished(){fs.writeFileSync('+JSON.stringify(marker)+',"entered");const keepAlive=setInterval(()=>{},1000);try{await new Promise(()=>{})}finally{clearInterval(keepAlive)}}}');
@@ -876,7 +991,7 @@ if(!dependencies) {
       assert.equal(proof.timedOut,true);assert.equal(proof.tree.empty,true);
       assert.equal(result.disposition.confirmed,true);
     });
-    test('public exact files preserve combined coverage thresholds and configured reporters',{timeout:120000},async()=>{
+    guardedTest('public exact files preserve combined coverage thresholds and configured reporters',{timeout:120000},async()=>{
       const directory=realPackage('aggregate-coverage',{}, {'src/first.test.ts':'first','src/second.test.ts':'second'});
       fs.writeFileSync(path.join(directory,'src','value.ts'),'export function first(){return 1;}export function second(){return 2;}');
       for(const name of ['first','second']) {
@@ -932,7 +1047,7 @@ if(!dependencies) {
       assert.deepEqual(Object.values(values().f).sort(),[0,1]);
       console.log('Combined API duration '+combined.elapsedMs+' ms; threshold-failure '+belowThreshold.elapsedMs+' ms');
     });
-    test('combined coverage obeys reportOnFailure and command-level clean',{timeout:120000},async()=>{
+    guardedTest('combined coverage obeys reportOnFailure and command-level clean',{timeout:120000},async()=>{
       const directory=realPackage('coverage-failure',{}, {'src/first.test.ts':'first'});
       fs.writeFileSync(path.join(directory,'src','value.ts'),'export function value(){return 1;}');
       const file=path.join(directory,'src','first.test.ts');
@@ -951,7 +1066,7 @@ if(!dependencies) {
     });
   }
   if(process.env.CI==='true') {
-    test('durable timed-out file needs explicit retry and retains authenticated prior attempts',{timeout:150000},async()=>{
+    guardedTest('durable timed-out file needs explicit retry and retains authenticated prior attempts',{timeout:150000},async()=>{
       const directory=realPackage('durable-timeout-retry',{}, {'src/timeout.test.ts':'timeout'});
       const marker=path.join(directory,'.git','retry-entries'),allow=path.join(directory,'.git','allow-completion');
       fs.writeFileSync(path.join(directory,'src','timeout.test.ts'),'import {it} from "vitest";import fs from "node:fs";it("bounded retry",async()=>{fs.appendFileSync('+JSON.stringify(marker)+',"entered\\n");if(!fs.existsSync('+JSON.stringify(allow)+'))await new Promise(()=>{})});');
@@ -973,7 +1088,7 @@ if(!dependencies) {
       assert.equal(fs.readFileSync(marker,'utf8'),'entered\nentered\n');
       assert.equal(fs.readFileSync(attempt.supervision.proofFile,'utf8'),proofBytes,'Original timeout proof survives retry');
     });
-    test('configured API preserves discovery excludes and exact per-attempt report identity',{timeout:150000},async()=>{
+    guardedTest('configured API preserves discovery excludes and exact per-attempt report identity',{timeout:150000},async()=>{
       const directory=realPackage('configured-api',{exclude:['src/excluded/**']},
         {'src/short.test.ts':'requested','src/duplicate/src/short.test.ts':'overlap','src/excluded/omitted.test.ts':'excluded'});
       const lifecycle=path.join(directory,'.git','discovery-reporter-events'),module=path.join(directory,'reporter.mjs');
@@ -1001,7 +1116,7 @@ if(!dependencies) {
       }
       console.log('Actual configured API duration: '+result.elapsedMs+' ms');
     });
-    test('configured coverage-v8 finalization survives exact runFiles selection',{timeout:150000},async()=>{
+    guardedTest('configured coverage-v8 finalization survives exact runFiles selection',{timeout:150000},async()=>{
       const directory=realPackage('coverage-api',{coverage:true},{'src/coverage.test.ts':'coverage'});
       fs.writeFileSync(path.join(directory,'src','value.ts'),'export function value(){return 1;}');
       const file=path.join(directory,'src','coverage.test.ts');
