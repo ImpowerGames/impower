@@ -161,6 +161,20 @@ describe("a function or an orphan branch named for a builtin global (#3452)", ()
   });
 });
 
+describe("a stream whose layout is not declared (#3452)", () => {
+  const STREAM = ["stream phone {", "  advance = auto", "}"];
+  const unnamed = (...text: string[]) =>
+    reportsIn(project({ [MAIN]: lines(...text, ...START) }).compile(), MAIN).filter(({ message }) => message === "No layout is named `phone`.");
+
+  test("is reported at its name", () => {
+    expect(unnamed(...STREAM).map(({ at }) => at)).toEqual(["0:7"]);
+  });
+
+  test("is not reported while an unfinished define above it takes it in", () => {
+    expect(unnamed("define raffles as character with", '  name = "Raffles"', "", ...STREAM)).toEqual([]);
+  });
+});
+
 describe("the statements a change to the layouts evaluates (#3452)", () => {
   const LAYOUT = lines("layout tray {", "  text clock", "  text gauge", "}");
   const scene = (name: string, ...body: string[]) => ["", `scene ${name}`, ...body.map((line) => `  ${line}`), "end"];

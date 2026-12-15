@@ -336,6 +336,7 @@ class Session {
   }
 
   stillValid(reads: readonly RecordedRead[]): boolean {
+    if (reads.length === 0) return true;
     const previous = this.time("compare");
     try {
       for (const read of reads) {
