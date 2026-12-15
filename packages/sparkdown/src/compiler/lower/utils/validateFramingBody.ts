@@ -3,6 +3,7 @@ import type { InkDiagnostic } from "../../classes/annotators/CompilationAnnotato
 import type { LowerContext } from "../context";
 import type { SourceSpan, StructSource } from "../lowerers/lowerStructBodyTyped";
 import { makeSource } from "./validateDefineStructure";
+import { ConfigVariable } from "./configVariable";
 
 const FRAMING_FIELDS: ReadonlySet<string> = new Set(["x", "y", "zoom"]);
 
@@ -26,6 +27,8 @@ export function validateFramingBody(
         `\`${key}\` is not a framing field. A framing sets \`x\`, \`y\` and \`zoom\`.\n> e.g. \`define framing.sofa { x = "60%", y = "100%", zoom = 1.2 }\``,
         source?.keys.get(key),
       );
+    } else if (value instanceof ConfigVariable) {
+      continue;
     } else if (key === "zoom") {
       if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) {
         report(

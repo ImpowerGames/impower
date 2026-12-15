@@ -4,6 +4,7 @@ import { directiveValueKind } from "../../utils/readDirective";
 import type { LowerContext } from "../context";
 import type { SourceSpan, StructSource } from "../lowerers/lowerStructBodyTyped";
 import { makeSource } from "./validateDefineStructure";
+import { ConfigVariable } from "./configVariable";
 
 export const STREAM_FIELDS: ReadonlySet<string> = new Set([
   "advance",
@@ -46,6 +47,8 @@ export function validateStreamBody(
         `\`${key}\` is not a stream setting. A stream sets \`advance\`, \`pause\`, \`clear\`, \`carry\` and \`stack\`.\n> e.g. \`define stream.phone { advance = "auto", pause = "0.6s" }\``,
         source?.keys.get(key),
       );
+    } else if (value instanceof ConfigVariable) {
+      continue;
     } else if (key === "advance") {
       if (typeof value !== "string" || !STREAM_ADVANCES.has(value)) {
         report(

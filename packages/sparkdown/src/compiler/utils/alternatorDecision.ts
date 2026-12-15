@@ -54,6 +54,11 @@ export function opensAlternator(node: SyntaxNode): boolean {
   return !ALTERNATOR_CANDIDATES.has(node.name) || alternatorArms(node) !== null || headSeparator(node) !== null;
 }
 
+export const STORY_SETS: ReadonlySet<string> = new Set([
+  "LuauSparkdownConditionalAlternatorBlock",
+  "LuauSparkdownSingleLineConditionalAlternatorBlock",
+]);
+
 const STORY_ARMS: ReadonlySet<string> = new Set([
   "LuauSparkdownSingleLineAlternatorArms",
   "LuauSparkdownAlternatorArmLines",
@@ -62,6 +67,7 @@ const STORY_ARMS: ReadonlySet<string> = new Set([
 export const STORY_CONDITIONAL_HEAD = "LuauSparkdownConditionalAlternatorHead";
 
 export function storyAlternatorArms(node: SyntaxNode): SyntaxNode | null {
+  if (!STORY_SETS.has(node.name)) return null;
   const content = node.getChild(`${node.name}_content`);
   for (let child = content?.firstChild ?? null; child; child = child.nextSibling) {
     if (STORY_ARMS.has(child.name)) return child;

@@ -21,6 +21,7 @@ jobs:
         .agents/**
         .claude/**
         .codex/**
+        scripts/bench/dialogue-edit.mjs
         scripts/bench/preview-fixture.mjs
         scripts/detached-launch.mjs
         scripts/dev-preview.mjs
@@ -90,6 +91,7 @@ jobs:
         .claude/reviewer-defaults.json
         .claude/reviewer-models.json
         .codex/**
+        scripts/bench/dialogue-edit.mjs
         scripts/bench/preview-fixture.mjs
         scripts/detached-launch.mjs
         scripts/dev-preview.mjs
@@ -133,6 +135,7 @@ jobs:
             /.agents/
             /.claude/
             /.codex/
+            /scripts/bench/dialogue-edit.mjs
             /scripts/bench/preview-fixture.mjs
             /scripts/detached-launch.mjs
             /scripts/dev-preview.mjs
@@ -208,6 +211,7 @@ jobs:
             /.agents/
             /.claude/
             /.codex/
+            /scripts/bench/dialogue-edit.mjs
             /scripts/bench/preview-fixture.mjs
             /scripts/detached-launch.mjs
             /scripts/dev-preview.mjs
@@ -295,6 +299,7 @@ jobs:
             /.agents/
             /.claude/
             /.codex/
+            /scripts/bench/dialogue-edit.mjs
             /scripts/bench/preview-fixture.mjs
             /scripts/detached-launch.mjs
             /scripts/dev-preview.mjs

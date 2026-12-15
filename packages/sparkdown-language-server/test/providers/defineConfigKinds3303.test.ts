@@ -233,6 +233,17 @@ describe("a picture name completes in quotes after `image =` in `define style.NA
     });
   }
 
+  for (const [where, source] of [
+    ["after `background_image = `", "define style.card {\n  background_image = |\n}\n"],
+    ["inside closed quotes after `background_image = `", 'define style.card {\n  background_image = "u|"\n}\n'],
+    ["after `background_image = ` in a parenthesised rule", "define style.card {\n  (@hovered) { background_image = | }\n}\n"],
+  ] as const) {
+    it(`${where}, in quotes (I-3304)`, () => {
+      const expected = source.replace(/"u\|"|\|/, '"ui_box"');
+      expect(accept(source, pictureItem(source, "ui_box")).text).toBe(expected);
+    });
+  }
+
   it("inside the name before a spaced option, keeping the option", () => {
     const source = 'define style.card {\n  image = "u|i_box : shape"\n}\n';
     expect(accept(source, pictureItem(source, "ui_box")).text).toBe('define style.card {\n  image = "ui_box : shape"\n}\n');
