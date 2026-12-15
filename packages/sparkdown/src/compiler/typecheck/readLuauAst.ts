@@ -2,7 +2,6 @@ import { isExplicitRuleName } from "../utils/explicitRuleNames";
 import { continuesPastLine, isStoryHeaderOnlyLoop, isStoryStatementIsland, enclosingUnclosedIslandEnd, lastLineEnd, unclosedIslandEnd } from "../utils/storyIslands";
 
 import type { SyntaxNode, Tree } from "@lezer/common";
-import { topLevelNodes } from "../utils/topLevelNodes";
 import {
   AstAttr,
   AstAttrType,
@@ -94,7 +93,7 @@ import { breaksAcrossLine, breaksStatement, COMMENT, endsStatementBefore, FLOW_H
 import type { HotComment } from "./Module";
 import { RUN_WRAPPER_SUFFIX } from "../utils/runWrapper";
 import { scopeOf } from "../utils/declarationOnly";
-import { RootLocals } from "../utils/rootLocals";
+import { rootLocalsOf } from "../utils/rootLocals";
 import { containsUnreadToken, UNREAD_TOKENS } from "../utils/unreadTokens";
 import { luauNameAtStart } from "../utils/luauName";
 import { MALFORMED_NUMBER } from "../utils/numberLiteralMessages";
@@ -4062,7 +4061,6 @@ export function readLuauUnits(tree: Tree, documentText: string, options: ReadOpt
   const preludeNodes: SyntaxNode[] = [];
   const flows: Flow[] = [];
   const open: Flow[] = [];
-  let roots: RootLocals | undefined;
   for (let node = tree.topNode.firstChild; node; node = node.nextSibling) {
     if (FLOW_HEADERS.has(node.name)) {
       const enclosing = open[open.length - 1];
@@ -4071,7 +4069,7 @@ export function readLuauUnits(tree: Tree, documentText: string, options: ReadOpt
         const parameters = readParameters(node);
         const own = scene.variadic ? scene.varargs[0] : undefined;
         const branchVararg = parameters?.vararg;
-        roots ??= new RootLocals(topLevelNodes(tree), (from, to) => documentText.slice(from, to));
+        const roots = rootLocalsOf(tree, (from, to) => documentText.slice(from, to));
         const sceneLocals = scene.sceneHeader ? [] : roots.flowLocals(scene.header.from);
         const flow: Flow = {
           header: node,
