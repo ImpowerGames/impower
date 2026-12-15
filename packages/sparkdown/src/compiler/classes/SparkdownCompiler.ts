@@ -146,6 +146,7 @@ const UI_DECLARATION_NODES = nodeNameSet(UI_DECLARATION_KEYWORDS.map(([name]) =>
 const DEFINE_NODES = nodeNameSet(["LuauDefine"]);
 const UI_SPAN_KEYWORDS = [...UI_DECLARATION_KEYWORDS.map(([, keyword]) => keyword), "define"];
 const UI_DEFINE_TYPES = new Set(["config", "color"]);
+const VALIDATION_ANNOTATORS = ["references", "validations"] as const;
 import {
   IDENTIFIER_FIELDS,
   NAME_STRING_FIELDS,
@@ -246,7 +247,7 @@ import {
 import { H_CODE_WORDS, HEADER_WORDS } from "../../program/ProgramChunk";
 import { NUMBERED_SYNTHETIC_NAME } from "../../program/ProgramSymbols";
 import { rootChanges } from "../../program/rootChanges";
-import { captureProgramAssets } from "../../program/programSceneAssets";
+import { captureProgramAssets, type CapturedProgramAssets } from "../../program/programSceneAssets";
 import type { ScannedTexts } from "../utils/scanAssetDirectives";
 import {
   noteResolved,
@@ -353,6 +354,7 @@ function getCompiledPrelude(): {
   const compiler = new SparkdownCompiler();
   compiler.configure({
     useBuiltinsPrelude: false,
+    skipValidation: true,
     definitions: { builtins: {} as any },
     files: [
       {
@@ -609,6 +611,29 @@ const PLAY_REFUSAL_FIELD: FieldPass = {
   },
 };
 
+type DeclarationRange = [
+  startLine: number,
+  startColumn: number,
+  endLine: number,
+  endColumn: number,
+];
+
+const DECLARATION_LOCATION_KEYS = [
+  "functionLocations",
+  "sceneLocations",
+  "branchLocations",
+  "labelLocations",
+] as const;
+
+type ScriptDeclarations = Record<
+  (typeof DECLARATION_LOCATION_KEYS)[number],
+  [name: string, range: DeclarationRange][]
+> & {
+  flowEnds: [headerLine: number, endLine: number][];
+  sceneSpans: [headerLine: number, lastLine: number][];
+  storeTypes: [name: string, annotation: string][];
+};
+
 export class SparkdownCompiler {
   protected _profilerId?: string;
   get profilerId() {
@@ -722,6 +747,8 @@ export class SparkdownCompiler {
   protected _declaredParentTypes = new WeakMap<object, readonly string[]>();
   protected _declaredParentType = new WeakMap<object, string>();
   protected _topLevelStatements = new TreeIndex<Map<number, boolean>>("topLevelStatements");
+  protected _scriptDeclarations = new TreeIndex<ScriptDeclarations>("populateDeclarationLocations");
+  protected _flowEnds = new WeakMap<Tree, [headerLine: number, endLine: number][]>();
   protected _sceneResumes = new TreeIndex<ReadonlySet<number>>("sceneStatementsAfterBranches");
   protected get _passWork(): PassWorkCounter {
     return this._runner.work;
@@ -739,6 +766,7 @@ export class SparkdownCompiler {
     return this._defineScope.stats;
   }
   protected _flowAssetAccum?: Map<string, SceneAssetCapture>;
+  protected _capturedSceneAssets?: CapturedProgramAssets;
 
   protected _binaryTable: ProgramTable = createProgramTable();
 
@@ -818,6 +846,7 @@ export class SparkdownCompiler {
 
   protected _filesEpoch = 0;
   protected _projectFiles?: { uri: string; filesEpoch: number; files: File[] };
+  protected _programFiles?: { files: File[]; bySource: SparkProgram["files"] };
   protected _lastCompileResult?: {
     uri: string;
     scripts: Record<string, number>;
@@ -980,6 +1009,7 @@ export class SparkdownCompiler {
       );
       this._documents.profilerId = this._profilerId;
     }
+    this._documents.skipAnnotators(this._config.skipValidation ? VALIDATION_ANNOTATORS : []);
     if (config.files !== undefined && config.files !== this._config.files) {
       this._config.files = config.files;
       for (const file of config.files) {
@@ -1412,7 +1442,7 @@ export class SparkdownCompiler {
   private defineError(declaration: DefinitionDeclaration, document: SparkdownDocument, program?: SparkProgram) {
     const start = document.offsetAt(declaration.range.start);
     const end = document.offsetAt(declaration.range.end);
-    const syntax = this.documents.annotations(document.uri).validations.iter(start);
+    const syntax = this.documents.validationsWithin(document.uri, start, end).iter(start);
     while (syntax.value && syntax.from < end) {
       if (syntax.to >= start && syntax.value.type.severity === "error") {
         return { message: syntax.value.type.message, line: document.positionAt(syntax.from).line };
@@ -2003,15 +2033,19 @@ export class SparkdownCompiler {
         fileResolutionState.runFiles,
       );
       const assetTexts = this._passWork.pass("sceneAssetTexts", "keys");
+      const capturedScenes = this._passWork.pass("sceneAssetCaptures", "keys");
       if (chunked) {
         state.produced = true;
         state.structDefinitions =
           program.chunks!.tables?.structDefinitions ?? {};
-        this._flowAssetAccum = captureProgramAssets(
+        this._capturedSceneAssets = captureProgramAssets(
           program.chunks!,
           assetTexts,
           this._scannedTexts,
+          this._capturedSceneAssets,
+          capturedScenes,
         );
+        this._flowAssetAccum = this._capturedSceneAssets.captures;
       }
       this._prevCompilationIds = this._compilationIds;
       this._prevFlowRuns = this._nextFlowRuns;
@@ -4017,26 +4051,38 @@ export class SparkdownCompiler {
     const uri = program.uri;
     profile("start", this._profilerId, "populateFiles", uri);
     const work = this._passWork.pass("populateFiles", "files");
-    for (const file of this.projectFilesOf(uri)) {
-      evaluatedIn(work, file.uri);
-      if (file.src) {
-        const f = { ...file };
-        delete f.src;
-        delete f.text;
-        delete f.data;
-        program.files[file.src] = f;
+    const files = this.projectFilesOf(uri);
+    if (this._programFiles?.files === files) {
+      work.reused += files.length;
+      program.files = this._programFiles.bySource;
+    } else {
+      for (const file of files) {
+        evaluatedIn(work, file.uri);
+        if (file.src) {
+          const f = { ...file };
+          delete f.src;
+          delete f.text;
+          delete f.data;
+          program.files[file.src] = f;
+        }
       }
+      this._programFiles = { files, bySource: program.files };
     }
     profile("end", this._profilerId, "populateFiles", uri);
   }
 
   flowEndsOf(uri: string): [headerLine: number, endLine: number][] {
     const doc = this.documents.get(uri);
-    const cur = doc ? this.documents.annotations(uri).declarations.iter() : undefined;
-    const ends: [number, number][] = [];
-    if (!doc || !cur) {
-      return ends;
+    const tree = doc ? this.documents.tree(uri) : undefined;
+    if (!doc || !tree) {
+      return [];
     }
+    const known = this._flowEnds.get(tree);
+    if (known) {
+      return known;
+    }
+    const ends: [number, number][] = [];
+    const cur = this.documents.annotations(uri).declarations.iter();
     let open: { kind: "scene" | "branch"; line: number }[] = [];
     while (cur.value) {
       const type = cur.value.type;
@@ -4053,6 +4099,7 @@ export class SparkdownCompiler {
       }
       cur.next();
     }
+    this._flowEnds.set(tree, ends);
     return ends;
   }
 
@@ -4186,124 +4233,98 @@ export class SparkdownCompiler {
   populateDeclarationLocations(program: SparkProgram) {
     const uri = program.uri;
     profile("start", this._profilerId, "populateDeclarationLocations", uri);
-    const scripts = Object.keys(program.scripts);
-    this._passWork.pass("populateDeclarationLocations", "top-level nodes");
-    for (const uri of scripts) {
-      const doc = this.documents.get(uri);
-      if (doc) this._passWork.walked("populateDeclarationLocations", uri, this.documents.tree(uri));
-      const scriptIndex = scripts.indexOf(uri);
-      const ends = this.flowEndsOf(uri);
-      if (ends.length > 0) {
-        program.flowEnds ??= {};
-        program.flowEnds[uri] = ends;
+    this._passWork.pass(this._scriptDeclarations.name, "top-level nodes");
+    for (const [scriptIndex, uri] of Object.keys(program.scripts).entries()) {
+      const tree = this.documents.get(uri) && this.documents.tree(uri);
+      if (!tree) {
+        continue;
       }
-      const spans = this.sceneSpansOf(uri, ends);
-      if (spans.length > 0) {
-        program.sceneSpans ??= {};
-        program.sceneSpans[uri] = spans;
+      const script = this._scriptDeclarations.get(this._passWork, uri, tree, () =>
+        this.declarationsOf(uri),
+      );
+      if (script.flowEnds.length > 0) {
+        (program.flowEnds ??= {})[uri] = script.flowEnds;
+      }
+      if (script.sceneSpans.length > 0) {
+        (program.sceneSpans ??= {})[uri] = script.sceneSpans;
       }
       const ui = this.uiSpansOf(uri);
       if (ui.length > 0) {
-        program.uiSpans ??= {};
-        program.uiSpans[uri] = ui;
+        (program.uiSpans ??= {})[uri] = ui;
       }
-      if (doc) {
-        const annotations = this.documents.annotations(uri);
-        const cur = annotations.declarations.iter();
-        let scopePathParts: {
-          kind: "scene" | "branch" | "label";
-          name: string;
-        }[] = [];
-        if (cur) {
-          while (cur.value) {
-            const name = doc.read(cur.from, cur.to);
-            const range = doc.range(cur.from, cur.to);
-            if (cur.value.type === "function") {
-              program.functionLocations ??= {};
-              program.functionLocations[name] = [
-                scriptIndex,
-                range.start.line,
-                range.start.character,
-                range.end.line,
-                range.end.character,
-              ];
-            }
-            if (cur.value.type === "end") {
-              const closed = scopePathParts.findLastIndex(
-                (p) => p.kind === "scene" || p.kind === "branch",
-              );
-              if (closed >= 0) {
-                scopePathParts.length = closed;
-              }
-            }
-            if (cur.value.type === "scene") {
-              scopePathParts = [];
-              scopePathParts.push({
-                kind: "scene",
-                name: doc.read(cur.from, cur.to),
-              });
-              program.sceneLocations ??= {};
-              program.sceneLocations[name] = [
-                scriptIndex,
-                range.start.line,
-                range.start.character,
-                range.end.line,
-                range.end.character,
-              ];
-            }
-            if (cur.value.type === "branch") {
-              scopePathParts.length =
-                scopePathParts.findLastIndex((p) => p.kind === "scene") + 1;
-              scopePathParts.push({
-                kind: "branch",
-                name: doc.read(cur.from, cur.to),
-              });
-              const name = scopePathParts.map((p) => p.name).join(".");
-              program.branchLocations ??= {};
-              program.branchLocations[name] = [
-                scriptIndex,
-                range.start.line,
-                range.start.character,
-                range.end.line,
-                range.end.character,
-              ];
-            }
-            if (cur.value.type === "var" && scopePathParts.length === 0) {
-              const line = doc.getLineText(range.end.line) ?? "";
-              const annotation = /^\s*store\b/.test(line)
-                ? annotationAt(line.slice(range.end.character), (index) =>
-                    doc.getLineText(range.end.line + 1 + index),
-                  )
-                : undefined;
-              if (annotation) {
-                program.storeTypes ??= Object.create(null) as {};
-                program.storeTypes[name] = annotation;
-              }
-            }
-            if (cur.value.type === "label") {
-              if (scopePathParts.at(-1)?.kind === "label") {
-                scopePathParts.pop();
-              }
-              scopePathParts.push({
-                kind: "label",
-                name: doc.read(cur.from, cur.to),
-              });
-              const name = scopePathParts.map((p) => p.name).join(".");
-              program.labelLocations ??= {};
-              program.labelLocations[name] = [
-                scriptIndex,
-                range.start.line,
-                range.start.character,
-                range.end.line,
-                range.end.character,
-              ];
-            }
-            cur.next();
-          }
+      for (const key of DECLARATION_LOCATION_KEYS) {
+        for (const [name, range] of script[key]) {
+          (program[key] ??= {})[name] = [scriptIndex, ...range];
         }
+      }
+      for (const [name, annotation] of script.storeTypes) {
+        (program.storeTypes ??= Object.create(null))[name] = annotation;
       }
     }
     profile("end", this._profilerId, "populateDeclarationLocations", uri);
+  }
+
+  protected declarationsOf(uri: string): ScriptDeclarations {
+    const doc = this.documents.get(uri)!;
+    const flowEnds = this.flowEndsOf(uri);
+    const script: ScriptDeclarations = {
+      flowEnds,
+      sceneSpans: this.sceneSpansOf(uri, flowEnds),
+      functionLocations: [],
+      sceneLocations: [],
+      branchLocations: [],
+      labelLocations: [],
+      storeTypes: [],
+    };
+    let path: { kind: "scene" | "branch" | "label"; name: string }[] = [];
+    const cur = this.documents.annotations(uri).declarations.iter();
+    while (cur.value) {
+      const type = cur.value.type;
+      const name = doc.read(cur.from, cur.to);
+      const { start, end } = doc.range(cur.from, cur.to);
+      const range: DeclarationRange = [
+        start.line,
+        start.character,
+        end.line,
+        end.character,
+      ];
+      const pathName = () => path.map((part) => part.name).join(".");
+      if (type === "function") {
+        script.functionLocations.push([name, range]);
+      } else if (type === "end") {
+        const closed = path.findLastIndex(
+          (part) => part.kind === "scene" || part.kind === "branch",
+        );
+        if (closed >= 0) {
+          path.length = closed;
+        }
+      } else if (type === "scene") {
+        path = [{ kind: "scene", name }];
+        script.sceneLocations.push([name, range]);
+      } else if (type === "branch") {
+        path.length = path.findLastIndex((part) => part.kind === "scene") + 1;
+        path.push({ kind: "branch", name });
+        script.branchLocations.push([pathName(), range]);
+      } else if (type === "var" && path.length === 0) {
+        const line = doc.getLineText(end.line) ?? "";
+        const annotation = /^\s*store\b/.test(line)
+          ? annotationAt(line.slice(end.character), (index) =>
+              doc.getLineText(end.line + 1 + index),
+            )
+          : undefined;
+        if (annotation) {
+          script.storeTypes.push([name, annotation]);
+        }
+      } else if (type === "label") {
+        if (path.at(-1)?.kind === "label") {
+          path.pop();
+        }
+        path.push({ kind: "label", name });
+        script.labelLocations.push([pathName(), range]);
+      }
+      cur.next();
+    }
+    return script;
   }
 
   buildContext(state: SparkdownCompilerState, program: SparkProgram) {

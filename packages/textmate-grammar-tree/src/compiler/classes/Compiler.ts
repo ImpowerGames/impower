@@ -11,10 +11,10 @@ import type { IReusedRecords } from "../types/IReusedRecords";
 import type { ITreeBuffer } from "../types/ITreeBuffer";
 
 export type ReusedNode = ITreeBuffer | IReusedRecords;
-import { Chunk } from "./Chunk";
+import { Chunk, Shift } from "./Chunk";
 import { CompileStack } from "./CompileStack";
 import { FlatBufferCursor } from "./FlatBufferCursor";
-import { Packet } from "./Packet";
+import { Packet, type RebasedChunk } from "./Packet";
 
 export const FINISH_INCOMPLETE_NODES = true;
 
@@ -69,62 +69,128 @@ function settledChunk(chunks: Chunk[]): { index: number; chunk?: Chunk } {
 
 function cachedRunEnd(chunks: Chunk[], start: number): number {
   const first = chunks[start]!;
-  const cached = first.run;
-  if (!cached || start + cached.members.length > chunks.length) {
+  if (!first.run || start + first.run.members.length > chunks.length) {
     return -1;
   }
-  for (let k = 0; k < cached.members.length; k++) {
+  const { members, versions, reused } = first.run;
+  const { offsets } = reused;
+  for (let k = 0; k < members.length; k++) {
     const chunk = chunks[start + k]!;
     if (
-      cached.members[k] !== chunk ||
-      cached.stamps[k * 2] !== chunk.version ||
-      cached.stamps[k * 2 + 1] !== chunk.from - first.from
+      members[k] !== chunk ||
+      versions[k] !== chunk.version ||
+      offsets[k] !== chunk.from - first.from
     ) {
       return -1;
     }
   }
-  return start + cached.members.length - 1;
+  return start + members.length - 1;
 }
 
-function runRecords(members: readonly Chunk[]): Int32Array {
-  const first = members[0]!;
-  let length = 0;
-  for (const chunk of members) {
-    length += chunk.nodeCount * 4;
-  }
-  const records = new Int32Array(length);
-  let at = 0;
-  for (const chunk of members) {
-    const base = chunk.from - first.from;
-    const compiled = chunk.compiled;
-    for (let j = 0; j < chunk.nodeCount * 4; j += 4) {
-      records[at] = compiled[j]!;
-      records[at + 1] = compiled[j + 1]! + base;
-      records[at + 2] = compiled[j + 2]! + base;
-      records[at + 3] = compiled[j + 3]!;
-      at += 4;
+function lastRun(chunks: readonly Chunk[], end: number): IReusedRecords | undefined {
+  for (let i = end - 1; i >= 0; i--) {
+    const run = chunks[i]!.run;
+    if (run) {
+      return run.reused;
     }
   }
-  return records;
+  return undefined;
 }
 
-function runReused(chunks: Chunk[], start: number, end: number): IReusedRecords {
+function runReused(
+  chunks: Chunk[],
+  start: number,
+  end: number,
+  edited: IReusedRecords | undefined,
+): IReusedRecords {
   const first = chunks[start]!;
   if (cachedRunEnd(chunks, start) === end) {
     return first.run!.reused;
   }
   const members = chunks.slice(start, end + 1);
-  const stamps = new Int32Array(members.length * 2);
+  const versions = new Int32Array(members.length);
+  const offsets = new Int32Array(members.length);
+  const contents = new Int32Array(members.length);
+  const starts = new Int32Array(members.length + 1);
   for (let k = 0; k < members.length; k++) {
-    stamps[k * 2] = members[k]!.version;
-    stamps[k * 2 + 1] = members[k]!.from - first.from;
+    const chunk = members[k]!;
+    versions[k] = chunk.version;
+    offsets[k] = chunk.from - first.from;
+    contents[k] = chunk.contentVersion;
+    starts[k + 1] = starts[k]! + chunk.nodeCount;
   }
+  const before = first.run?.reused ?? edited;
   const reused: IReusedRecords = {
-    records: () => runRecords(members),
+    members,
+    offsets,
+    contents,
+    starts,
     length: chunks[end]!.to - first.from,
+    previous: before?.tree ? before : before?.previous,
   };
-  first.run = { members, stamps, reused };
+  first.run = { members, versions, reused };
   return reused;
+}
+
+interface AheadOutput {
+  chunks: readonly Chunk[];
+  nodeCountBefore: number;
+  reusedCountBefore: number;
+  compiled: Int32Array;
+  reused: readonly ReusedNode[];
+  offset: number;
+}
+
+interface CarriedOutput {
+  appendedAt: number;
+  start: number;
+  chunks: readonly Chunk[];
+  last: Chunk;
+  version: number;
+  nodeCount: number;
+  reusedCount: number;
+  endNodeCount: number;
+  endReusedCount: number;
+  compiled: Int32Array;
+  reused: readonly ReusedNode[];
+  offset: number;
+}
+
+function carriedOutput(
+  ahead: AheadOutput,
+  appended: readonly Chunk[],
+  packetLength: number,
+): CarriedOutput | undefined {
+  const { chunks } = ahead;
+  const skipped = chunks.length - appended.length;
+  const last = chunks[chunks.length - 1];
+  if (skipped < 0 || !last || chunks[skipped] !== appended[0]) {
+    return undefined;
+  }
+  let first = skipped;
+  while (first < chunks.length && !chunks[first]!.startsPure) {
+    first++;
+  }
+  const before = chunks[first - 1];
+  const nodeCount = before ? before.compilerNodeCount : ahead.nodeCountBefore;
+  const reusedCount = before ? before.compilerReusedCount : ahead.reusedCountBefore;
+  if (first >= chunks.length || nodeCount === IN_RUN || last.compilerNodeCount === IN_RUN) {
+    return undefined;
+  }
+  return {
+    appendedAt: packetLength,
+    start: packetLength + first - skipped,
+    chunks: first === 0 ? chunks : chunks.slice(first),
+    last,
+    version: last.version,
+    nodeCount,
+    reusedCount,
+    endNodeCount: last.compilerNodeCount,
+    endReusedCount: last.compilerReusedCount,
+    compiled: ahead.compiled,
+    reused: ahead.reused,
+    offset: ahead.offset,
+  };
 }
 
 let lastReuseEpoch = 0;
@@ -204,6 +270,7 @@ export class Compiler {
 
   reset() {
     this.runScan = undefined;
+    this.releasePreviousParse();
     this.compiled = new Int32Array(COMPILER_ARRAY_INTERVAL);
     this.packet = new Packet([]);
     this.index = 0;
@@ -218,18 +285,46 @@ export class Compiler {
     const settled = settledChunk(left.chunks);
     this.index = settled.index;
     this.nodeCount = settled.chunk?.compilerNodeCount ?? 0;
-    if (this._journal) {
-      this.reused = this.reused.slice(0, settled.chunk?.compilerReusedCount ?? 0);
-    } else {
-      this.reused.length = settled.chunk?.compilerReusedCount ?? 0;
-    }
+    this.reused = this.reused.slice(0, settled.chunk?.compilerReusedCount ?? 0);
+    const kept = this.compiled.subarray(0, this.nodeCount * 4);
+    this.compiled = new Int32Array(kept.length + COMPILER_ARRAY_INTERVAL);
+    this.compiled.set(kept);
     this.maxTreeBufferLength =
       settled.chunk?.compilerMaxTreeBufferLength ?? DEFAULT_MAX_TREE_BUFFER_LENGTH;
     this.reparsedFrom = left.last?.to ?? 0;
+    this.resumeRunScan(left.chunks, settled.index);
     return right;
   }
 
+  private resumeRunScan(chunks: Chunk[], start: number) {
+    const next = chunks.length - 1;
+    const first = chunks[start];
+    if (first && next > start) {
+      this.runScan = {
+        chunks,
+        start: first,
+        next,
+        counted: chunks[next - 1]!,
+        length: first.nodeCount * 4,
+      };
+    }
+  }
+
   reuseEpoch = 0;
+
+  protected readonly shift = new Shift();
+
+  protected editedRun?: IReusedRecords;
+
+  protected aheadOutput?: AheadOutput;
+
+  protected carried?: CarriedOutput;
+
+  private releasePreviousParse() {
+    this.editedRun = undefined;
+    this.aheadOutput = undefined;
+    this.carried = undefined;
+  }
 
   protected _journal?: CompilerJournal;
 
@@ -286,6 +381,7 @@ export class Compiler {
     }
     this._journal = undefined;
     this.runScan = undefined;
+    this.releasePreviousParse();
     for (let i = journal.undo.length - 1; i >= 0; i--) {
       journal.undo[i]!();
     }
@@ -368,7 +464,7 @@ export class Compiler {
       return;
     }
     journal.savedContent.add(chunk);
-    const { to, length, nodeCount, compiled, treeBuffer, inheritedCloseRecords } = chunk;
+    const { length, nodeCount, compiled, treeBuffer, inheritedCloseRecords } = chunk;
     const closes = inheritedCloseRecords?.length ?? 0;
     const scopes = chunk.scopes;
     const scopesCopy = scopes?.slice();
@@ -379,7 +475,7 @@ export class Compiler {
     const entriesCopy = entries.slice(0, stackLength * 3);
     journal.undo.push(() => {
       chunk.version++;
-      chunk.to = to;
+      chunk.contentVersion++;
       chunk.length = length;
       chunk.nodeCount = nodeCount;
       chunk.compiled = compiled;
@@ -440,7 +536,9 @@ export class Compiler {
     this.resumeState = undefined;
     this.retokenized = undefined;
     this.ahead = undefined;
+    this.releasePreviousParse();
     this.packet.clearScheduledSplit();
+    const { compiled, reused } = this;
     const packetEnd = this.packet.last?.to ?? 0;
     if (
       editedOffset === 0 &&
@@ -481,19 +579,32 @@ export class Compiler {
         });
         chunk.resume = undefined;
       }
-      if (this._journal && editedOffset) {
-        const slid = right.chunks;
-        this._journal.undo.push(() => {
-          for (const chunk of slid) {
-            chunk.offset(-editedOffset);
+      const shift = this.shift;
+      const rebased: RebasedChunk[] | undefined = this._journal ? [] : undefined;
+      right.slide(editedOffset, shift, this.packet.chunks, rebased);
+      if (rebased && editedOffset) {
+        this._journal!.undo.push(() => {
+          shift.delta -= editedOffset;
+          for (const { chunk, start, shift: before } of rebased) {
+            chunk.start = start;
+            chunk.shift = before;
           }
         });
       }
-      right.slide(0, editedOffset, true);
       const splitAhead = right.findAheadSplitPoint(editedTo);
+      this.editedRun = lastRun(right.chunks, splitAhead.index ?? right.chunks.length);
       if (splitAhead.chunk && splitAhead.index != null) {
+        const before = right.get(splitAhead.index - 1) ?? this.packet.last;
         const aheadSplitBuffer = right.split(splitAhead.index);
         this.ahead = aheadSplitBuffer.right;
+        this.aheadOutput = {
+          chunks: aheadSplitBuffer.right.chunks,
+          nodeCountBefore: before?.compilerNodeCount ?? 0,
+          reusedCountBefore: before?.compilerReusedCount ?? 0,
+          compiled,
+          reused,
+          offset: editedOffset,
+        };
       }
       return from;
     }
@@ -565,6 +676,10 @@ export class Compiler {
 
   append(aheadBuffer: Packet) {
     this.reparsedTo = aheadBuffer.first!.from;
+    this.carried =
+      this.aheadOutput &&
+      carriedOutput(this.aheadOutput, aheadBuffer.chunks, this.packet.chunks.length);
+    this.aheadOutput = undefined;
     this.packet.append(aheadBuffer);
   }
 
@@ -647,6 +762,17 @@ export class Compiler {
     const limit = force
       ? this.packet.chunks.length
       : this.packet.chunks.length - 1;
+    if (this.carried?.start === this.index) {
+      if (!force) {
+        return false;
+      }
+      const carried = this.carried;
+      this.carried = undefined;
+      if (this.canReplay(carried)) {
+        this.replay(carried);
+        return true;
+      }
+    }
     if (this.index < limit) {
       const runEnd = this.runEnd(this.index, limit, force);
       if (runEnd === RUN_PENDING) {
@@ -704,11 +830,6 @@ export class Compiler {
     if (!first.startsPure || first.endsPure) {
       return start;
     }
-    const cachedEnd = cachedRunEnd(chunks, start);
-    if (cachedEnd >= 0 && cachedEnd < limit) {
-      this.cachedRun = first;
-      return cachedEnd;
-    }
     const scan = this.runScan;
     let next = start + 1;
     let length = first.nodeCount * 4;
@@ -721,9 +842,19 @@ export class Compiler {
     ) {
       next = scan.next;
       length = scan.length;
+    } else {
+      const cachedEnd = cachedRunEnd(chunks, start);
+      if (cachedEnd >= 0 && cachedEnd < limit) {
+        this.cachedRun = first;
+        return cachedEnd;
+      }
     }
+    const carried = this.carried;
     this.runScan = undefined;
     for (let i = next; i < chunks.length; i++) {
+      if (carried && i >= carried.appendedAt && i < carried.start) {
+        i = carried.start - 1;
+      }
       const chunk = chunks[i]!;
       if (chunk.startsPure) {
         return start;
@@ -755,7 +886,7 @@ export class Compiler {
     const first = chunks[start]!;
     const last = chunks[end]!;
     const reused =
-      this.cachedRun === first ? first.run!.reused : runReused(chunks, start, end);
+      this.cachedRun === first ? first.run!.reused : runReused(chunks, start, end, this.editedRun);
     this.cachedRun = undefined;
     this.emitNode(this.reused.length, first.from, last.to, SpecialRecord.Reuse);
     this.reused.push(reused);
@@ -777,6 +908,70 @@ export class Compiler {
       last.treeBuffer,
     );
     this.index = end + 1;
+  }
+
+  private canReplay(carried: CarriedOutput): boolean {
+    const chunks = this.packet.chunks;
+    const end = this.index + carried.chunks.length - 1;
+    return (
+      chunks[this.index] === carried.chunks[0] &&
+      chunks[end] === carried.last &&
+      carried.last.version === carried.version
+    );
+  }
+
+  private replay(carried: CarriedOutput) {
+    const nodeDelta = this.nodeCount - carried.nodeCount;
+    const reusedDelta = this.reused.length - carried.reusedCount;
+    const from = carried.nodeCount * 4;
+    const to = carried.endNodeCount * 4;
+    const at = this.nodeCount * 4;
+    if (at + to - from > this.compiled.length) {
+      const old = this.compiled;
+      this.compiled = new Int32Array(at + to - from + COMPILER_ARRAY_INTERVAL);
+      this.compiled.set(old.subarray(0, at));
+    }
+    const compiled = this.compiled;
+    const before = carried.compiled;
+    for (let i = from, j = at; i < to; i += 4, j += 4) {
+      const size = before[i + 3]!;
+      compiled[j] = before[i]! + (size === SpecialRecord.Reuse ? reusedDelta : 0);
+      compiled[j + 1] = before[i + 1]! + carried.offset;
+      compiled[j + 2] = before[i + 2]! + carried.offset;
+      compiled[j + 3] = size;
+    }
+    this.nodeCount += (to - from) / 4;
+    for (let i = carried.reusedCount; i < carried.endReusedCount; i++) {
+      this.reused.push(carried.reused[i]!);
+    }
+    const chunks = carried.chunks;
+    const maxBefore = this._journal && new Int32Array(chunks.length);
+    for (let i = 0; i < chunks.length; i++) {
+      const chunk = chunks[i]!;
+      if (chunk.compilerNodeCount === IN_RUN) {
+        continue;
+      }
+      if (maxBefore) {
+        maxBefore[i] = chunk.compilerMaxTreeBufferLength;
+      }
+      chunk.compilerNodeCount += nodeDelta;
+      chunk.compilerReusedCount += reusedDelta;
+      chunk.compilerMaxTreeBufferLength = this.maxTreeBufferLength;
+    }
+    if (maxBefore) {
+      this._journal!.undo.push(() => {
+        for (let i = 0; i < chunks.length; i++) {
+          const chunk = chunks[i]!;
+          if (chunk.compilerNodeCount === IN_RUN) {
+            continue;
+          }
+          chunk.compilerNodeCount -= nodeDelta;
+          chunk.compilerReusedCount -= reusedDelta;
+          chunk.compilerMaxTreeBufferLength = maxBefore[i]!;
+        }
+      });
+    }
+    this.index += chunks.length;
   }
 
   private emitTreeBuffer(chunk: Chunk, treeBuffer: ITreeBuffer) {
@@ -816,11 +1011,12 @@ export class Compiler {
     reused: ReusedNode[];
     maxBufferLength: number;
   } | null {
+    this.advanceFully();
+    this.releasePreviousParse();
+
     if (!this.packet.chunks.length) {
       return null;
     }
-
-    this.advanceFully();
 
     if (FINISH_INCOMPLETE_NODES) {
       const lastChunk = this.packet.last;

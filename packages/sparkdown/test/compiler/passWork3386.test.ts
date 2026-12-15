@@ -52,9 +52,8 @@ const EDITS: Record<EditName, Edit> = {
 };
 
 const CEILINGS: Record<string, Partial<Record<EditName, number>>> = {
-  populateFiles: { "story word": 30, "unread definition": 30, "scene heading": 30, function: 30, "portrait look": 30 },
   warnSharedLuauNames: { "story word": 1, "unread definition": 1, "scene heading": 1, function: 1, "portrait look": 1 },
-  populateDeclarationLocations: { "story word": 1051, "unread definition": 1051, "scene heading": 1052, function: 1052, "portrait look": 1051 },
+  sceneAssetCaptures: { "story word": 1 },
   populateSceneAssets: { "story word": 3, "unread definition": 2, "scene heading": 3, function: 3, "portrait look": 2 },
   buildContext: { "unread definition": 658 },
   populateImplicitDefs: { "story word": 302, "unread definition": 302, "scene heading": 300, function: 301, "portrait look": 302 },
@@ -91,6 +90,7 @@ const EDITED_SCRIPT_ONLY: ReadonlySet<string> = new Set([
   ...SCRIPT_RULES.map((rule) => rule.name),
   "topLevelStatements",
   "sceneStatementsAfterBranches",
+  "populateDeclarationLocations",
   FAST_TIER_COPY,
 ]);
 
@@ -110,6 +110,7 @@ const COUNTED_PASSES = [
   "copyFastTier",
   "morphBindings",
   "sceneAssetTexts",
+  "sceneAssetCaptures",
   "uiSpans",
   "declaredParentTypes",
   "validateImageAttributes",
@@ -254,6 +255,19 @@ describe("each compile pass counts the rows it evaluated and reused (#3386)", ()
       expect(elsewhere).toEqual([]);
     },
   );
+
+  test.each(Object.keys(EDITS) as EditName[])("after %s, the project's files are listed from the last compile", (name) => {
+    const run = session();
+    const listed = run.compiler.validationWorkStats["populateFiles"]!.evaluated;
+    const before = run.compile().files;
+    run.apply(EDITS[name]);
+    expect(run.compiler.validationWorkStats["populateFiles"]).toMatchObject({ evaluated: 0, reused: listed });
+    expect(run.compile().files).toEqual(before);
+    run.compiler.addFile({
+      file: { uri: `${ROOT}added.png`, type: "image", name: "added", ext: "png", src: "/src/added.png", version: 1 },
+    } as never);
+    expect(Object.keys(run.compile().files)).toEqual([...Object.keys(before), "/src/added.png"]);
+  });
 
   test("every ceiling names a pass the compiler reports", () => {
     const { compiler } = session();
