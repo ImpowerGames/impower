@@ -50,25 +50,24 @@ function openCompiler(text: string) {
 const diagnosticsOf = (compiler: SparkdownCompiler) =>
   (compiler.compile({ textDocument: { uri: URI } }).program.diagnostics?.[URI] ?? []).map((d) => JSON.stringify(d)).sort();
 
-function nodesWalked(run: () => void): number {
-  const cursor = TreeCursor.prototype as unknown as Record<"enterChild" | "next", (...args: unknown[]) => unknown>;
-  const { enterChild, next } = cursor;
-  let walked = 0;
-  cursor.enterChild = function (...args) {
-    walked++;
-    return enterChild.apply(this, args);
-  };
-  cursor.next = function (...args) {
-    walked++;
-    return next.apply(this, args);
-  };
+type CursorMove = "enterChild" | "next" | "sibling";
+
+function movesMade(moves: CursorMove[], run: () => void): number {
+  const cursor = TreeCursor.prototype as unknown as Record<CursorMove, (...args: unknown[]) => unknown>;
+  const originals = moves.map((move) => [move, cursor[move]] as const);
+  let made = 0;
+  for (const [move, original] of originals) {
+    cursor[move] = function (...args) {
+      made++;
+      return original.apply(this, args);
+    };
+  }
   try {
     run();
   } finally {
-    cursor.enterChild = enterChild;
-    cursor.next = next;
+    for (const [move, original] of originals) cursor[move] = original;
   }
-  return walked;
+  return made;
 }
 
 function script(scenes: number, middle: string) {
@@ -123,7 +122,7 @@ describe("validating an edit walks the statements it changed (I-3493)", () => {
       const text = script(scenes, middle);
       const registry = openRegistry(text);
       const { change } = changeAt(text, find, insert);
-      const walked = nodesWalked(() =>
+      const walked = movesMade(["enterChild", "next"], () =>
         registry.update({ textDocument: { uri: URI, version: 2 }, contentChanges: [change] }),
       );
       expect(walked).toBeGreaterThan(0);
@@ -135,8 +134,20 @@ describe("validating an edit walks the statements it changed (I-3493)", () => {
   });
 });
 
-describe("a walk over a range visits what a whole-tree iteration of that range does (I-3493)", () => {
-  it("for ranges at, inside and between nodes", () => {
+describe("a walk over the nodes touching a range (I-3493)", () => {
+  it("takes the same steps in a short and a long script", () => {
+    const stepsIn = (scenes: number) => {
+      const text = script(scenes, PLAIN);
+      const tree = openRegistry(text).tree(URI)!;
+      const from = text.indexOf("Quiet words");
+      return movesMade(["enterChild", "next", "sibling"], () => eachNodeTouching(tree, from, from + 5, () => {}));
+    };
+    const short = stepsIn(10);
+    const long = stepsIn(160);
+    expect(long, `${short} steps in the short script, ${long} in the long one`).toBeLessThan(short + 20);
+  });
+
+  it("enters the nodes a whole-tree iteration enters for ranges at, inside and between nodes", () => {
     const text = script(6, CHOICES);
     const tree = openRegistry(text).tree(URI)!;
     const edges = [0, text.indexOf("choose"), text.indexOf("choose") + 3, text.indexOf("& trust = 77") - 1, text.length];
@@ -221,6 +232,14 @@ describe("an edited script reports what a fresh one does (I-3493)", () => {
         ["store trust = 0", "store trust = 10"],
         ["local total = n + 1 @", "local total = n + 1"],
         ["return other )", "return other"],
+      ],
+    ],
+    [
+      "a string left open in a table whose unread token is rows away",
+      [
+        ["local other = total + 2", "local other = {\n    n;\n    1;\n    2;\n    3;\n    4;\n    5;\n    @;\n  }"],
+        ["    n;", "    word = 'left open;"],
+        ["    word = 'left open;", "    n;"],
       ],
     ],
     [
