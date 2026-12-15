@@ -53,7 +53,7 @@ export class VisualNovelPresenter implements Presenter {
     if (composed) {
       void game.module.ui.endCompose(time != null ? { time } : {});
     }
-    this.redeliverAfterLayouts(presentation, written);
+    this.redeliverAfterLayouts(presentation, written, time);
   }
 
   finish(): void {
@@ -190,6 +190,7 @@ export class VisualNovelPresenter implements Presenter {
   protected redeliverAfterLayouts(
     presentation: number,
     written: string[][],
+    time?: number,
   ): void {
     const game = this._game;
     const ui = game.module.ui;
@@ -216,6 +217,9 @@ export class VisualNovelPresenter implements Presenter {
         return;
       }
       const composed = ui.beginCompose();
+      if (composed) {
+        ui.joinLine();
+      }
       this.writeIndicator(true);
       this.bindChoices();
       for (const { target, added } of arrivals) {
@@ -224,7 +228,7 @@ export class VisualNovelPresenter implements Presenter {
       ui.reveal();
       ui.refreshLayouts();
       if (composed) {
-        void ui.endCompose({});
+        void ui.endCompose(time != null ? { time } : {});
       }
     });
   }
