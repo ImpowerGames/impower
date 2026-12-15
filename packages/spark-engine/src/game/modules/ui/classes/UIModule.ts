@@ -1382,6 +1382,32 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this.casts.loaded();
   }
 
+  protected _returnMounts?: () => void;
+
+  override onReplay(): void {
+    this._returnMounts = this.setMountsAside();
+  }
+
+  override onReplayEnd(): void {
+    this._returnMounts?.();
+    this._returnMounts = undefined;
+  }
+
+  protected setMountsAside(): () => void {
+    const layouts = this._mountedLayouts;
+    const screens = this._mountedScreens;
+    const returnStreams = this.streams.setMountsAside();
+    const returnCasts = this.casts.setMountsAside();
+    this._mountedLayouts = new Map();
+    this._mountedScreens = new Map();
+    return () => {
+      this._mountedLayouts = layouts;
+      this._mountedScreens = screens;
+      returnStreams();
+      returnCasts();
+    };
+  }
+
   override onPreview() {
     this._clearedPictures = undefined;
     this._clearedStyleShows = undefined;
@@ -1964,6 +1990,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
     }
     this.text.settle();
+    this.recordNamedStyleImages();
     const tasks: Promise<void>[] = [...this.restoreTexts()];
     if (this._state.image) {
       for (const [target] of Object.entries(this._state.image)) {
@@ -2490,6 +2517,22 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this._state.styleImage = adopted;
   }
 
+  protected recordNamedStyleImages(): void {
+    if (!this._state.styleImageNames) {
+      return;
+    }
+    this.adoptStyleImageRecords();
+    for (const element of this.styleImageElements()) {
+      if (this._state.styleImage?.[element.id] || !this._state.styleImageNames[this.styleImageTarget(element)]) {
+        continue;
+      }
+      const record = this.styleImageRecord(element);
+      if (record.held || record.due) {
+        record.shows = structuredClone(this.nameShownOn(element));
+      }
+    }
+  }
+
   protected styleConditionKeys(conditions: StyleImageConditions): string[] {
     return [
       ...(conditions.showing ?? []).map((name) => `showing:${name}`),
@@ -2518,10 +2561,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   protected styleShowingNames(): Set<string> {
-    const names = new Set(this.showingClaims().keys());
     if (!this.context?.system?.simulating) {
-      return names;
+      return new Set(this.showingClaims().keys());
     }
+    const names = new Set<string>();
     for (const open of this._state.layout ?? []) {
       names.add(open.name);
       if (open.screen) {
@@ -11163,6 +11206,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         return this._mounted.size > 0;
       }
 
+      setMountsAside(): () => void {
+        const mounted = this._mounted;
+        this._mounted = new Map();
+        return () => {
+          this._mounted = mounted;
+        };
+      }
+
       typed(): void {
         for (const [view, reveal] of this._typing) {
           this._typed.add(reveal);
@@ -12579,6 +12630,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
       get active(): boolean {
         return this._mounted.size > 0;
+      }
+
+      setMountsAside(): () => void {
+        const mounted = this._mounted;
+        this._mounted = new Map();
+        return () => {
+          this._mounted = mounted;
+        };
       }
 
       entries(layout: string, index = 0): readonly CastEntry[] {

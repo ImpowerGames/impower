@@ -1065,6 +1065,8 @@ describe("a beat-only display", () => {
         const layouts = [...p.h.overlay.querySelector(".textbox_content")!.children];
         return { ...after(p), layouts: layouts.map((el) => el.className) };
       });
+      expect(a.path).toEqual({ beatOnly: true });
+      expect(a.seen).toMatchObject({ connects: 0, redisplays: 1 });
       expect(a.layouts).toEqual([mounted]);
       expect(a.frame).toEqual(full.frame);
     },
