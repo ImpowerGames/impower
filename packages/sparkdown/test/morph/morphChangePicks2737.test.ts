@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { buildMorphChannel, morphRefsForStruct } from "../../src/morph/channel";
+import { materializeMorphChannel, morphRefsForStruct, prepareMorphChannelBase } from "../../src/morph/channel";
 import { parseMorphRecipe } from "../../src/morph/recipe";
 import { MORPH_PICK_NONE } from "../../src/morph/types";
 
@@ -18,7 +18,8 @@ const talk = {
     { offset: 1, mouth: { state: "frown" } },
   ],
 };
-const channel = buildMorphChannel(context, new Map<string, Record<string, unknown>>([["bend", bend], ["talk", talk]]));
+const morphs = new Map<string, Record<string, unknown>>([["bend", bend], ["talk", talk]]);
+const { channel } = materializeMorphChannel(prepareMorphChannelBase(morphs, context), context);
 const states = (refs: ReturnType<typeof morphRefsForStruct>) =>
   refs.flatMap((ref) => (ref.recipes?.["bend"] ? [parseMorphRecipe(ref.recipes["bend"])?.keyframes.map((frame) => frame.states)] : []));
 

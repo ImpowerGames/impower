@@ -1,0 +1,367 @@
+import { TreeCursor } from "@lezer/common";
+import { describe, expect, it } from "vitest";
+import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+import { SparkdownDocumentRegistry } from "../../src/compiler/classes/SparkdownDocumentRegistry";
+import { eachNodeTouching } from "../../src/compiler/utils/eachNodeTouching";
+import { cutIslands } from "../../src/compiler/utils/storyIslands";
+import { containsUnreadToken } from "../../src/compiler/utils/unreadTokens";
+
+const URI = "inmemory:///main.sd";
+
+function position(text: string, offset: number) {
+  const before = text.slice(0, offset).split("\n");
+  return { line: before.length - 1, character: before.at(-1)!.length };
+}
+
+function changeAt(text: string, find: string, insert: string) {
+  const from = text.indexOf(find);
+  expect(from, `the script holds ${JSON.stringify(find)}`).toBeGreaterThanOrEqual(0);
+  const to = from + find.length;
+  return {
+    change: { range: { start: position(text, from), end: position(text, to) }, text: insert },
+    text: text.slice(0, from) + insert + text.slice(to),
+  };
+}
+
+function openRegistry(text: string) {
+  const registry = new SparkdownDocumentRegistry(["validations"]);
+  registry.add({ textDocument: { uri: URI, text, version: 1, languageId: "sparkdown" } });
+  return registry;
+}
+
+function validations(registry: SparkdownDocumentRegistry) {
+  const found: string[] = [];
+  const iter = registry.annotations(URI).validations.iter(0);
+  while (iter.value) {
+    found.push(`${iter.from}-${iter.to} ${JSON.stringify(iter.value.type)}`);
+    iter.next();
+  }
+  return found.sort();
+}
+
+function openCompiler(text: string) {
+  const compiler = new SparkdownCompiler();
+  compiler.configure({
+    files: [{ uri: URI, type: "script", name: "main", ext: "sd", text, version: 1, languageId: "sparkdown" }],
+  } as never);
+  return compiler;
+}
+
+const diagnosticsOf = (compiler: SparkdownCompiler) =>
+  (compiler.compile({ textDocument: { uri: URI } }).program.diagnostics?.[URI] ?? []).map((d) => JSON.stringify(d)).sort();
+
+type CursorMove = "enterChild" | "next" | "sibling";
+
+function movesMade(moves: CursorMove[], run: () => void): number {
+  const cursor = TreeCursor.prototype as unknown as Record<CursorMove, (...args: unknown[]) => unknown>;
+  const originals = moves.map((move) => [move, cursor[move]] as const);
+  let made = 0;
+  for (const [move, original] of originals) {
+    cursor[move] = function (...args) {
+      made++;
+      return original.apply(this, args);
+    };
+  }
+  try {
+    run();
+  } finally {
+    for (const [move, original] of originals) cursor[move] = original;
+  }
+  return made;
+}
+
+function script(scenes: number, middle: string) {
+  const padding = (name: string) =>
+    Array.from({ length: scenes }, (_, n) =>
+      [
+        `scene ${name}_${n}`,
+        ":",
+        `  The rain keeps falling on street ${n}.`,
+        "hero:",
+        `  Did you hear that, number ${n}?`,
+        `& local seen_${n} = ${n} + 1`,
+        "end",
+        "",
+      ].join("\n"),
+    ).join("\n");
+  return `store trust = 0\n\n${padding("before")}\n${middle}\n${padding("after")}`;
+}
+
+const PLAIN = `scene edited
+hero:
+  Quiet words here.
+& trust = trust + 41
+if trust > 1 then
+  trust = 77
+end
+end
+`;
+
+const CHOICES = `scene edited
+choose
+  + Ask about the rain.
+    hero:
+      Quiet words here.
+    & trust = trust + 41
+  + Walk away.
+    & trust = 77
+end
+end
+`;
+
+describe("validating an edit walks the statements it changed (I-3493)", () => {
+  const edits: [label: string, middle: string, find: string, insert: string][] = [
+    ["a dialogue line", PLAIN, "Quiet words", "Quiet, careful words"],
+    ["an assignment", PLAIN, "+ 41", "+ 42"],
+    ["a dialogue line in a choose block", CHOICES, "Quiet words", "Quiet, careful words"],
+    ["an assignment in a choose block", CHOICES, "+ 41", "+ 42"],
+  ];
+
+  it.each(edits)("%s costs the same in a short and a long script", (_, middle, find, insert) => {
+    const walkedIn = (scenes: number) => {
+      const text = script(scenes, middle);
+      const registry = openRegistry(text);
+      const { change } = changeAt(text, find, insert);
+      const walked = movesMade(["enterChild", "next"], () =>
+        registry.update({ textDocument: { uri: URI, version: 2 }, contentChanges: [change] }),
+      );
+      expect(walked).toBeGreaterThan(0);
+      return walked;
+    };
+    const short = walkedIn(10);
+    const long = walkedIn(160);
+    expect(long, `${short} nodes in the short script, ${long} in the long one`).toBeLessThan(short + 100);
+  });
+});
+
+describe("the search for unread tokens reads the bodies an edit touches (I-3493)", () => {
+  const define = (members: number) => {
+    const others = (name: string) =>
+      Array.from({ length: members }, (_, n) => `  function ${name}_${n}(a)\n    local b = a + ${n}\n    return b\n  end\n`).join("");
+    return `define gun as object with\n${others("before")}  function fire(a)\n    local edited = a + 41\n    return edited\n  end\n${others("after")}end\n`;
+  };
+  const layout = (buttons: number) => {
+    const others = (name: string) => Array.from({ length: buttons }, (_, n) => `  button "${name} ${n}" @click={ print(${n}) }\n`).join("");
+    return `layout main {\n${others("before")}  button "Go" @click={ print(1 + 41) }\n${others("after")}}\n`;
+  };
+
+  it.each([
+    ["one method of a define", define],
+    ["one event handler of a layout", layout],
+  ] as [string, (others: number) => string][])("%s", (_, build) => {
+    const searchedIn = (others: number) => {
+      const text = build(others);
+      const registry = openRegistry(text);
+      const { change } = changeAt(text, "+ 41", "+ 42");
+      return movesMade(["next"], () => registry.update({ textDocument: { uri: URI, version: 2 }, contentChanges: [change] }));
+    };
+    const short = searchedIn(4);
+    const long = searchedIn(80);
+    expect(short).toBeGreaterThan(0);
+    expect(long, `${short} nodes among few neighbours, ${long} among many`).toBeLessThan(short + 100);
+  });
+});
+
+describe("a walk over the nodes touching a range (I-3493)", () => {
+  it("takes the same steps in a short and a long script", () => {
+    const stepsIn = (scenes: number) => {
+      const text = script(scenes, PLAIN);
+      const tree = openRegistry(text).tree(URI)!;
+      const from = text.indexOf("Quiet words");
+      return movesMade(["enterChild", "next", "sibling"], () => eachNodeTouching(tree, from, from + 5, () => {}));
+    };
+    const short = stepsIn(10);
+    const long = stepsIn(160);
+    expect(long, `${short} steps in the short script, ${long} in the long one`).toBeLessThan(short + 20);
+  });
+
+  it("enters the nodes a whole-tree iteration enters for ranges at, inside and between nodes", () => {
+    const text = script(6, CHOICES);
+    const tree = openRegistry(text).tree(URI)!;
+    const edges = [0, text.indexOf("choose"), text.indexOf("choose") + 3, text.indexOf("& trust = 77") - 1, text.length];
+    for (let at = 7; at < text.length; at += 97) edges.push(at);
+    for (const from of edges) {
+      for (const to of [from, from + 1, from + 60, text.length]) {
+        const iterated: string[] = [];
+        tree.iterate({ from, to, enter: (ref) => void iterated.push(`${ref.name} ${ref.from}-${ref.to}`) });
+        const walked: string[] = [];
+        eachNodeTouching(tree, from, to, (ref) => void walked.push(`${ref.name} ${ref.from}-${ref.to}`));
+        expect(walked, `${from} to ${to}`).toEqual(iterated);
+      }
+    }
+  });
+
+  it("enters nothing past the end and nothing under a node its caller declines", () => {
+    const text = script(1, CHOICES);
+    const tree = openRegistry(text).tree(URI)!;
+    const entered = (from: number, to: number, declined?: string) => {
+      const iterated: string[] = [];
+      const enter = (names: string[]) => (ref: { name: string }) => {
+        names.push(ref.name);
+        return ref.name !== declined;
+      };
+      tree.iterate({ from, to, enter: enter(iterated) });
+      const walked: string[] = [];
+      eachNodeTouching(tree, from, to, enter(walked));
+      expect(walked).toEqual(iterated);
+      return walked;
+    };
+    expect(entered(text.length + 1, text.length + 5)).toEqual([]);
+    const whole = entered(0, text.length);
+    const block = whole.find((name) => /Choose.*_content$/.test(name))!;
+    expect(entered(0, text.length, block).length).toBeLessThan(whole.length);
+  });
+});
+
+const ISLANDS = `store trust = 0
+
+scene start
+& local first = 1
+trust = trust + 1
+The village waits.
+if trust > 1 then
+  trust = trust + 2
+  Nothing moves.
+end
+hero:
+  Quiet words here.
+end
+
+function answer(n)
+  local total = n + 1
+  local other = total + 2
+  return other
+end
+
+define gun as object with
+  hp = 10
+  function fire(n)
+    local hits = n + 1
+    return hits
+  end
+end
+
+layout main {
+  button "Go" @click={ print(1) }
+}
+
+scene last
+The lamps go out.
+trust = 5
+Words {queue: first|second|third}.
+end
+`;
+
+describe("an edited script reports what a fresh one does (I-3493)", () => {
+  const sequences: [label: string, edits: [find: string, insert: string][]][] = [
+    [
+      "an island opened, edited far below and above, then closed",
+      [
+        ["trust = trust + 1\n", "trust = (trust + 1\n"],
+        ["The lamps go out.", "The lamps go out slowly."],
+        ["store trust = 0", "store trust = 10"],
+        ["trust = 5", "trust = {5"],
+        ["Quiet words", "Louder words"],
+        ["trust = (trust + 1\n", "trust = (trust + 1)\n"],
+        ["trust = {5", "trust = {5}"],
+      ],
+    ],
+    [
+      "an island that starts its block",
+      [
+        ["then\n  trust = trust + 2\n", "then trust = (trust + 2\n"],
+        ["Nothing moves.", "Nothing moves here."],
+        ["Quiet words", "Louder words"],
+        ["then trust = (trust + 2\n", "then trust = trust + 2\n"],
+      ],
+    ],
+    [
+      "a repeat block that opens with an island",
+      [
+        ["hero:\n", "repeat trust = {1\nhero:\n"],
+        ["Quiet words", "Louder words"],
+        ["The lamps go out.", "The lamps go out slowly."],
+        ["repeat trust = {1\n", "repeat trust = {1}\n"],
+      ],
+    ],
+    [
+      "an unread token written in a function, edited far away and in its own body, then removed",
+      [
+        ["local total = n + 1", "local total = n + 1 @"],
+        ["The lamps go out.", "The lamps go out slowly."],
+        ["local other = total + 2", "local other = total +"],
+        ["return other", "return other )"],
+        ["store trust = 0", "store trust = 10"],
+        ["local total = n + 1 @", "local total = n + 1"],
+        ["return other )", "return other"],
+      ],
+    ],
+    [
+      "a string left open in a table whose unread token is rows away",
+      [
+        ["local other = total + 2", "local other = {\n    n;\n    1;\n    2;\n    3;\n    4;\n    5;\n    @;\n  }"],
+        ["    n;", "    word = 'left open;"],
+        ["    word = 'left open;", "    n;"],
+      ],
+    ],
+    [
+      "an unread token written in a define's method, then in its header and among its members",
+      [
+        ["local hits = n + 1", "local hits = {\n      n;\n      1;\n      2;\n      3;\n      4;\n      5;\n      @;\n    }"],
+        ["      n;", "      word = 'left open;"],
+        ["function fire(n)", "function fire(n, 5)"],
+        ["function fire(n, 5)", "function fire(n, @)"],
+        ["hp = 10", "hp = 10 )"],
+        ["function fire(n, @)", "function fire(n)"],
+        ["hp = 10 )", "hp = 10"],
+        ["      @;", "      6;"],
+      ],
+    ],
+    [
+      "an unread token written in an event handler and in an alternator's arm",
+      [
+        ["print(1)", "print(1 @)"],
+        ["print(1 @)", "print('left open @)"],
+        ["Quiet words", "Louder words"],
+        ["|second|", "|second @|"],
+        ["{queue: first|", "{queue: first +|"],
+        ["print('left open @)", "print(2)"],
+        ["|second @|", "|second|"],
+      ],
+    ],
+    [
+      "a function closed and reopened above an island",
+      [
+        ["trust = 5", "trust = (5"],
+        ["  return other\nend", "  return other"],
+        ["The lamps go out.", "The lamps go out slowly."],
+        ["  return other", "  return other\nend"],
+      ],
+    ],
+  ];
+
+  it.each(sequences)("%s", (_, edits) => {
+    let text = ISLANDS;
+    const registry = openRegistry(text);
+    const compiler = openCompiler(text);
+    diagnosticsOf(compiler);
+    let version = 2;
+    let cut = 0;
+    let unread = 0;
+    for (const [find, insert] of edits) {
+      const edit = changeAt(text, find, insert);
+      text = edit.text;
+      const params = { textDocument: { uri: URI, version: version++ }, contentChanges: [edit.change] };
+      registry.update(params);
+      compiler.updateDocument(params);
+      const label = `${JSON.stringify(find)} to ${JSON.stringify(insert)}`;
+      const fresh = openRegistry(text);
+      const tree = fresh.tree(URI)!;
+      cut += cutIslands(tree, text).length;
+      unread += containsUnreadToken(tree.topNode) ? 1 : 0;
+      expect(validations(registry), `annotations after ${label}`).toEqual(validations(fresh));
+      expect(diagnosticsOf(compiler), `diagnostics after ${label}`).toEqual(diagnosticsOf(openCompiler(text)));
+    }
+    expect(cut + unread, "the edits write an island or a token under test").toBeGreaterThan(0);
+  });
+});

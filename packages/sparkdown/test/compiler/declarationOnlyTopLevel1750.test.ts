@@ -1,5 +1,6 @@
 
 import { describe, expect, it } from "vitest";
+import { LOCAL_OUTSIDE_FLOW_MESSAGE } from "../../src/compiler/utils/declarationPlacement";
 import { ProgramStory } from "../../src/program/ProgramStory";
 import {
   MAIN_URI,
@@ -191,6 +192,46 @@ describe("a declaration at the top level", () => {
       [HELPERS]: lines("helped = true"),
     });
     expect(found.filter((d) => d.message === TOP_LEVEL)).toEqual([]);
+  });
+});
+
+describe("a marked function with attributes at the top level", () => {
+  const HELPER = "function helper() return 1 end";
+  const CALLS = ["scene start", "  Got {helper()}.", "end"];
+
+  it.each([
+    ["no attribute", `& ${HELPER}`],
+    ["an attribute", `& @native ${HELPER}`],
+    ["two attributes", `& @native @checked ${HELPER}`],
+    ["an attribute list", `& @[native, checked] ${HELPER}`],
+    ["a comment after the attribute", `& @native --[[ c ]] ${HELPER}`],
+    ["a declaration before it", `& function a() return 2 end; @native ${HELPER}`],
+  ])("accepts and compiles a function with %s", (_, written) => {
+    const text = lines(written, ...CALLS);
+    expect(diagnose({ [MAIN]: text })).toEqual([]);
+    const { program } = quiet(() => programCompiler({ [MAIN]: text }).compile(MAIN));
+    const { beats } = quiet(() => storyRun(new ProgramStory(program.chunks!)));
+    expect(beats.map((beat) => beat.text)).toEqual(["Got 1." + NEWLINE]);
+  });
+
+  it.each([
+    ["no function", "& @native"],
+    ["an assignment", "& @native x = 1"],
+    ["a separator before the function", `& @native; ${HELPER}`],
+    ["an assignment before the attributed function", `& x = 1; @native ${HELPER}`],
+    ["a call after the attributed function", `& @native ${HELPER}; helper()`],
+  ])("refuses an attribute with %s", (_, written) => {
+    const found = diagnose({ [MAIN]: lines("store x = 0", written, ...START) });
+    expect(found.filter((d) => d.message === TOP_LEVEL)).toEqual([
+      { uri: MAIN, line: 1, message: TOP_LEVEL, text: written },
+    ]);
+  });
+
+  it("refuses an attributed local function", () => {
+    const written = `& @native local ${HELPER}`;
+    expect(diagnose({ [MAIN]: lines(written, ...START) })).toEqual([
+      { uri: MAIN, line: 0, message: LOCAL_OUTSIDE_FLOW_MESSAGE, text: written },
+    ]);
   });
 });
 

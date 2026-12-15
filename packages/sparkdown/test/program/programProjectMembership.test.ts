@@ -154,10 +154,10 @@ describe("a script other than main", () => {
     });
     expect(reported(program, OUTSIDE_SCENE)).toEqual([[LIB, 0]]);
     expect(reported(program, LOCAL_AT_TOP)).toEqual([[LIB, 1]]);
-    expect(errorsOf(program).map(([, message]) => message)).toEqual([
+    expect(errorsOf(program).map(([, message]) => message).sort()).toEqual([
       LOCAL_AT_TOP,
       OUTSIDE_SCENE,
-    ]);
+    ].sort());
     const shown = quiet(() => storyRun(new ProgramStory(program.chunks!)));
     expect(shown.beats.map((beat) => beat.text)).toEqual(["Main.\n", "The intro.\n"]);
   });

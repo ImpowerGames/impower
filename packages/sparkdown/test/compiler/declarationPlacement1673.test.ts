@@ -107,6 +107,17 @@ describe("a local outside a flow", () => {
     ]);
   });
 
+  it.each([
+    ["before a local", "x = 1 local a = 1", ["x = 1 local a = 1"], "local a = 1"],
+    ["after a local", "local a = 1; x = 2", ["; x = 2"], "local a = 1"],
+    ["after a local function", "local function f() return 1 end; x = 2", ["; x = 2"], "local function f() return 1 end"],
+    ["on a line of its own", "local a = 1", [], "local a = 1"],
+  ])("a top-level statement %s on its line keeps its own report (I-3392)", (_, line, outside, local) => {
+    const found = diagnose(lines(line, "", "scene start", "  Hi.", "end"));
+    expect(found.filter((d) => d.message === OUTSIDE_SCENE).map((d) => d.text)).toEqual(outside);
+    expect(found.filter((d) => d.message === LOCAL).map((d) => d.text)).toEqual([local]);
+  });
+
   it("keeps the misplaced line's own syntax errors beside it", () => {
     expect(diagnose(lines("local a = {1 ? 2}", "scene start", "end"))).toEqual([
       { message: LOCAL, text: "local a = {1 ? 2}" },
