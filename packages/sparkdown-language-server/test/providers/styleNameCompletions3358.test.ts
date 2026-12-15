@@ -25,6 +25,17 @@ describe("style name completion in a define style header", () => {
     expect(offered).not.toContain("exchange_fade");
   });
 
+  it("does not offer the name being typed", () => {
+    const typing = {
+      context: {
+        style: { ...program.context.style, exch: { $type: "style", $name: "exch" } },
+      },
+    };
+    const offered = completeAt("define style.exch|\n", typing).map((item) => String(item.label));
+    expect(offered).toContain("exchange_bubble");
+    expect(offered).not.toContain("exch");
+  });
+
   it("offers every style name right after the kind", () => {
     const offered = labels("define style.|\n");
     expect(offered).toEqual(

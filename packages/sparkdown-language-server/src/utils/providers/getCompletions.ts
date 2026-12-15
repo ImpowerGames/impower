@@ -2983,7 +2983,7 @@ const completionsAt = (
     if (headerKind && getNodeText(headerKind).trim() === "style") {
       const typed = leftStack[0]?.name === "LuauDefineName" ? getNodeText(leftStack[0]).trim() : "";
       for (const name of definedNamesOfKind(program, "style")) {
-        if (!name.startsWith(typed) || completions.has(name)) continue;
+        if (name === typed || !name.startsWith(typed) || completions.has(name)) continue;
         completions.set(name, {
           label: name,
           labelDetails: { description: "style" },
