@@ -6,7 +6,7 @@ import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/get
 import { sparkleElementKeyParts, structBlockKeyNode } from "./braceBlocks";
 import { configDefineKind, defineHeader } from "./defineParts";
 import { configDefineFields, configDefineTextKey, readConfigDefine } from "../lower/lowerers/configDefineReading";
-import { AstExprConstantString, AstExprGlobal, AstExprLocal } from "../typecheck/Ast";
+import { AstExprConstantString } from "../typecheck/Ast";
 import { readSelectorPath, subjectsAlong } from "./styleImageConditions";
 
 export const STYLE_PICTURE_HOSTS: ReadonlySet<string> = new Set([
@@ -111,8 +111,7 @@ const readDefinePictureProps = (node: SyntaxNode, read: (from: number, to: numbe
   return configDefineFields(reading.fields, (key) => PICTURE_PROPS.has(getSparklePropertyName(key))).map(({ path, field }) => {
     const expr = field.value.kind === "scalar" ? field.value.expr : null;
     const value =
-      field.value.kind === "scalar" &&
-      (expr instanceof AstExprConstantString || expr instanceof AstExprGlobal || expr instanceof AstExprLocal)
+      field.value.kind === "scalar" && expr instanceof AstExprConstantString
         ? field.value.span
         : null;
     const readings = readSelectorPath(path);

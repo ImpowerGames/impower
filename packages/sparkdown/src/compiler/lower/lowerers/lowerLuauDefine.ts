@@ -14,6 +14,7 @@ import { nextLuauToken } from "../../typecheck/readLuauAst";
 import { checkerReadsOnTo } from "../../typecheck/LuauUnitNodes";
 import { ErrorType } from "../../../inkjs/compiler/Parser/ErrorType";
 import { setStructField } from "../../../runtime/StructDefinition";
+import { ConfigVariable } from "../utils/configVariable";
 import { type SyntaxNode } from "@lezer/common";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { Argument } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Argument";
@@ -379,6 +380,9 @@ function isMapTable(expr: Expression): boolean {
 }
 
 export function contextValueToExpression(value: unknown): Expression {
+  if (value instanceof ConfigVariable) {
+    return value.expression;
+  }
   if (typeof value === "boolean") {
     return new NumberExpression(value, "bool");
   }
