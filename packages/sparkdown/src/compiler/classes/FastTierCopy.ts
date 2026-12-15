@@ -55,8 +55,8 @@ export class FastTierCopy {
       }
       if (fast.diagnostics.length > 0) {
         ((program.diagnostics ??= {})[uri] ??= []).push(...fast.diagnostics);
+        found.set(uri, fast);
       }
-      if (fast.luauSyntax.length > 0 || fast.relations.size > 0) found.set(uri, fast);
     }
     return found;
   }

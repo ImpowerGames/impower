@@ -9,6 +9,7 @@ import { DiagnosticSeverity, type Range, type SparkDiagnostic } from "../types/S
 import { PLACEMENT_CODES, START_SCENE_CODES, VALIDATION_CODE } from "../types/DiagnosticCode";
 import { diagnosticMarkup } from "./diagnosticMarkup";
 import { LANGUAGE_NAME } from "./languageName";
+import { MALFORMED_NUMBER, UNSUPPORTED_INTEGER } from "./numberLiteralMessages";
 import { rangeContains, rangeCovers, rangesStartTogether } from "./rangeContains";
 
 export interface LuauSyntaxEntry {
@@ -194,6 +195,19 @@ export function fastTierDiagnostics(
   };
 }
 
+const reportKey = ({ start, end }: Range, message: string) => `${start.line}:${start.character}-${end.line}:${end.character} ${message}`;
+
+function copiesOfMarks(fast: FastTierDiagnostics, covering: readonly SparkDiagnostic[]): SparkDiagnostic[] {
+  const marked = new Set<string>();
+  for (const mark of fast.diagnostics) {
+    if (!coversAsError(mark) || fast.relations.has(mark)) continue;
+    const message = messageOf(mark);
+    marked.add(reportKey(mark.range, message));
+    if (message === UNSUPPORTED_INTEGER) marked.add(reportKey(mark.range, MALFORMED_NUMBER));
+  }
+  return marked.size === 0 ? [] : covering.filter((e) => marked.has(reportKey(e.range, messageOf(e))));
+}
+
 export function reconcileLuauSyntax(
   fast: FastTierDiagnostics,
   others: readonly SparkDiagnostic[],
@@ -223,5 +237,6 @@ export function reconcileLuauSyntax(
     const token = lastTokenOf(entry.diagnostic.range);
     if (covering.some((e) => !superseded.has(e) && rangeContains(e.range, token))) withheld.add(entry.diagnostic);
   }
+  for (const copy of copiesOfMarks(fast, covering)) superseded.add(copy);
   return { withheld, superseded, restored };
 }
