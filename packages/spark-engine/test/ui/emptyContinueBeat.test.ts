@@ -4,7 +4,7 @@ import type { ValueMap } from "@impower/sparkdown/src/vm";
 import { Game } from "../../src/game/core/classes/Game";
 import { createHarness } from "./harness/uiTestHarness";
 import { requireChunks } from "../harness/compileProgram";
-import { runsOf } from "../harness/markedRuns";
+import { partsOf } from "../harness/markedParts";
 
 const DEFS = `define HERO as character with
   name = "HERO"
@@ -41,8 +41,8 @@ const table = (fields: Record<string, string | boolean>): ValueMap => {
   const { character, text, ...rest } = fields;
   return {
     ...rest,
-    ...(typeof character === "string" ? { cue: { name: runsOf(character) as unknown as ValueMap[] } } : {}),
-    ...(typeof text === "string" ? { text: runsOf(text) as unknown as ValueMap[] } : {}),
+    ...(typeof character === "string" ? { cue: { name: partsOf(character) as unknown as ValueMap[] } } : {}),
+    ...(typeof text === "string" ? { text: partsOf(text) as unknown as ValueMap[] } : {}),
   };
 };
 
@@ -67,10 +67,10 @@ describe("a beat of choices alone", () => {
         }),
       ],
       [],
-      runsOf("A"),
+      partsOf("A"),
     );
     interpreter.flush();
-    interpreter.queue(between, between.length ? [] : [runsOf("One")], runsOf(between.length ? "Aside." : ""));
+    interpreter.queue(between, between.length ? [] : [partsOf("One")], partsOf(between.length ? "Aside." : ""));
     interpreter.flush();
     interpreter.queue(
       [
@@ -83,7 +83,7 @@ describe("a beat of choices alone", () => {
         }),
       ],
       [],
-      runsOf("B"),
+      partsOf("B"),
     );
     return cue(interpreter.flush());
   };

@@ -1,10 +1,10 @@
 import {
-  shorthandRuns,
+  shorthandParts,
   withoutDirectives,
-  writtenRuns,
-  type DisplayCue,
-  type DisplayRun,
-} from "../../display/displayRuns";
+  writtenParts,
+  type StoryCue,
+  type StoryPart,
+} from "../../display/storyParts";
 
 export type CharacterNames = Record<string, string>;
 
@@ -36,7 +36,7 @@ export const characterNames = (
 export const cueCharacter = (
   context: Record<string, any> | undefined,
   names: CharacterNames,
-  cue: DisplayCue,
+  cue: StoryCue,
 ): string | undefined => {
   const characters = context?.["character"];
   const own = (key: string) =>
@@ -61,7 +61,7 @@ export const cueCharacter = (
   return firstOf(own) ?? firstOf(named) ?? firstOf((spelling) => own(names[spelling] || ""));
 };
 
-export const cueNameSpellings = (name: readonly DisplayRun[]): string[] => {
+export const cueNameSpellings = (name: readonly StoryPart[]): string[] => {
   const shown = withoutDirectives(name);
-  return [...new Set([writtenRuns(shown).trim(), shorthandRuns(shown).trim()])];
+  return [...new Set([writtenParts(shown).trim(), shorthandParts(shown).trim()])];
 };

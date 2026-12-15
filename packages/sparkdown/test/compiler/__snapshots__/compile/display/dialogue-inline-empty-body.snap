@@ -38,7 +38,7 @@
                       {
                         "key": "name",
                         "value": {
-                          "type": "RunsExpression",
+                          "type": "PartsExpression",
                           "content": [
                             "N"
                           ]
@@ -50,7 +50,7 @@
                 {
                   "key": "text",
                   "value": {
-                    "type": "RunsExpression",
+                    "type": "PartsExpression",
                     "content": []
                   }
                 }

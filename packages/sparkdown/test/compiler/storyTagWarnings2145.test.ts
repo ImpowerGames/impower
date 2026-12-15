@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import { writtenRuns, type DisplayRun } from "../../src/display/displayRuns";
+import { writtenParts, type StoryPart } from "../../src/display/storyParts";
 import { flowListings } from "../programListing";
 import { vmOf } from "../vm/storyVmHarness";
 
@@ -16,17 +16,17 @@ function compile(source: string) {
   return compiler.compile({ textDocument: { uri: URI } }).program;
 }
 
-const shownRuns = (source: string): readonly DisplayRun[] => {
+const shownParts = (source: string): readonly StoryPart[] => {
   const { vm } = vmOf(source);
   vm.start({ kind: "flow", name: "main" });
   for (let guard = 0; guard < 20; guard += 1) {
     const stop = vm.run().stop;
-    if (stop.kind === "choices") return stop.choices[0]?.runs ?? [];
+    if (stop.kind === "choices") return stop.choices[0]?.parts ?? [];
     if (stop.kind === "beat") {
-      const table = stop.beat.display[0] as { text?: readonly DisplayRun[] } | undefined;
-      return table?.text ?? stop.beat.runs;
+      const table = stop.beat.display[0] as { text?: readonly StoryPart[] } | undefined;
+      return table?.text ?? stop.beat.parts;
     }
-    if (stop.kind === "ended") return stop.last?.runs ?? [];
+    if (stop.kind === "ended") return stop.last?.parts ?? [];
   }
   return [];
 };
@@ -126,7 +126,7 @@ describe("the compiler carries a tag in the line's text, not as written (#2145)"
   test("no compiled string holds the tag's brackets, and the written text is the source", () => {
     const strings = texts("A <b>word</b> here.");
     expect(strings.filter((s) => s.includes("<b>"))).toEqual([]);
-    expect(writtenRuns(shownRuns("scene main\n  A <b>word</b> here.\nend\n"))).toBe("A <b>word</b> here.");
+    expect(writtenParts(shownParts("scene main\n  A <b>word</b> here.\nend\n"))).toBe("A <b>word</b> here.");
   });
 });
 
@@ -162,7 +162,7 @@ describe("written text writes every tag as a tag and compiles back to the same p
     ["+ Go *a > b* now", "Go <b=1>a</b> > b* now"],
   ])("%s", (line, written) => {
     const program = compiled(line);
-    expect(writtenRuns(shownRuns(scriptOf(line)))).toBe(written);
+    expect(writtenParts(shownParts(scriptOf(line)))).toBe(written);
     expect(compiled(line.startsWith("+ ") ? `+ ${written}` : written)).toEqual(program);
   });
 
@@ -174,7 +174,7 @@ describe("written text writes every tag as a tag and compiles back to the same p
     ["+ Go *a* [b] c", "+ Go <b=1>a</b> [b] c", ["Go <b=1>a</b> "]],
   ])("%s, whose text is written in pieces", (line, written, pieces) => {
     const program = compiled(line);
-    const shown = writtenRuns(shownRuns(scriptOf(line)).filter((run) => run.kind !== "value"));
+    const shown = writtenParts(shownParts(scriptOf(line)).filter((run) => run.kind !== "value"));
     for (const piece of pieces) expect(shown).toContain(piece);
     expect(compiled(written)).toEqual(program);
   });
@@ -184,7 +184,7 @@ describe("written text writes every tag as a tag and compiles back to the same p
     ["A *hello *x world*", ["A <b=1>hello *x world</b>"]],
     ["A /a //b c/", ["A <i=1>a //b c</i>"]],
   ])("a run of a span's own mark inside it is written as the text it is: %s", (line, pieces) => {
-    const written = writtenRuns(shownRuns(scriptOf(line)).filter((run) => run.kind !== "value"));
+    const written = writtenParts(shownParts(scriptOf(line)).filter((run) => run.kind !== "value"));
     for (const piece of pieces) expect(written).toContain(piece);
   });
 });

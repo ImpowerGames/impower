@@ -3,7 +3,7 @@ import { create } from "fontkit";
 import { type FallbackFontFaces, fallbackScriptOf, RIGHT_TO_LEFT } from "./fallbackFontSources";
 import { noteUnprintable } from "./unprintableCharacters";
 
-export interface FaceRun {
+export interface FaceSegment {
   text: string;
   font?: string;
   fallback: boolean;
@@ -129,12 +129,12 @@ export const currentFaceName = (doc: PDFKit.PDFDocument): string | undefined => 
   return name == null ? undefined : faceSets.get(doc)?.faceNames.get(name);
 };
 
-export const faceRuns = (doc: PDFKit.PDFDocument, text: string, font: string | undefined): FaceRun[] => {
+export const faceSegments = (doc: PDFKit.PDFDocument, text: string, font: string | undefined): FaceSegment[] => {
   const set = faceSets.get(doc);
   if (!set || font == null || !set.coverage.has(font)) {
     return [{ text, font, fallback: false }];
   }
-  const runs: FaceRun[] = [];
+  const runs: FaceSegment[] = [];
   for (const character of text) {
     const fallback = fallbackFor(set, font, character.codePointAt(0)!);
     const runFont = fallback ?? font;
@@ -156,7 +156,7 @@ interface AdvanceSource {
   glyphForCodePoint(codePoint: number): { advanceWidth: number };
 }
 
-export const fallbackRunWidth = (doc: PDFKit.PDFDocument, text: string): number => {
+export const fallbackTextWidth = (doc: PDFKit.PDFDocument, text: string): number => {
   const state = doc as unknown as { _font: { font: AdvanceSource }; _fontSize: number };
   const font = state._font.font;
   let units = 0;
@@ -164,7 +164,7 @@ export const fallbackRunWidth = (doc: PDFKit.PDFDocument, text: string): number 
   return (units / font.unitsPerEm) * state._fontSize;
 };
 
-export const decorateFallbackRun = (
+export const decorateFallback = (
   doc: PDFKit.PDFDocument,
   primary: string,
   x: number,
@@ -191,7 +191,7 @@ export const decorateFallbackRun = (
   doc.restore();
 };
 
-export interface FaceRunStyle {
+export interface FaceTextStyle {
   link?: string;
   lineBreak?: boolean;
   oblique?: number;
@@ -199,18 +199,18 @@ export interface FaceRunStyle {
   strike?: boolean;
 }
 
-export const drawFaceRuns = (
+export const drawFaceSegments = (
   doc: PDFKit.PDFDocument,
   text: string,
   x: number,
   y: number,
   font: string | undefined,
-  style: FaceRunStyle,
+  style: FaceTextStyle,
   baseline: string | number,
   fontSize: number,
 ): number => {
   let runX = x;
-  const runs = faceRuns(doc, text, font);
+  const runs = faceSegments(doc, text, font);
   for (const run of runs) {
     const primary = run.fallback ? font : undefined;
     const runBaseline = primary != null ? baselineShift(doc, primary, baseline, fontSize) : baseline;
@@ -229,9 +229,9 @@ export const drawFaceRuns = (
     };
     doc.text(run.text, runX, y, options);
     const drawn = doc.widthOfString(run.text, options);
-    const advance = run.fallback ? Math.max(fallbackRunWidth(doc, run.text), drawn) : drawn;
+    const advance = run.fallback ? Math.max(fallbackTextWidth(doc, run.text), drawn) : drawn;
     if (primary != null) {
-      decorateFallbackRun(doc, primary, runX, y, advance, style);
+      decorateFallback(doc, primary, runX, y, advance, style);
     }
     runX += advance;
   }

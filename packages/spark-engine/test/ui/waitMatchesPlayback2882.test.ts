@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { type File } from "@impower/sparkdown/src/compiler/types/File";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 import { seconds, wire } from "./harness/wireMessages";
-import { runsOf } from "../harness/markedRuns";
+import { partsOf } from "../harness/markedParts";
 
 const DECLARATIONS = `define animation with
   show = { timing = { delay = 0.5 } }
@@ -61,7 +61,7 @@ async function screen(verb: string, effect: string, styled = false) {
   if (verb === "navigate") await ui.applyLayoutInstructions([{ control: "open", name: "other" }], true);
   ui.setMotion(true);
   const beat = h.game.module.interpreter.parse(
-    runsOf(`[[${verb} ${verb === "navigate" ? "to " : ""}inventory ${effect} wait]] Hello`),
+    partsOf(`[[${verb} ${verb === "navigate" ? "to " : ""}inventory ${effect} wait]] Hello`),
     "main",
     {} as any,
   );
@@ -87,7 +87,7 @@ async function picture(directive: string, prefix = "") {
   expect(h.errors).toEqual([]);
   const ui = h.game.module.ui;
   await ui.image.write("backdrop", [{ control: "show", assets: ["bg"] }], true);
-  const beat = h.game.module.interpreter.parse(runsOf(`[[${directive} wait]] Hello`), "main", {} as any);
+  const beat = h.game.module.interpreter.parse(partsOf(`[[${directive} wait]] Hello`), "main", {} as any);
   h.reset();
   await ui.image.write("backdrop", beat.image!["backdrop"]!, false);
   await flushMicrotasks(50);

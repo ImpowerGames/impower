@@ -1,26 +1,26 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { getDescendents } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendents";
 import { type SyntaxNode } from "@lezer/common";
-import { joinRuns, trimRuns, type DisplayCue, type DisplayRun } from "../../../display/displayRuns";
+import { joinParts, trimParts, type StoryCue, type StoryPart } from "../../../display/storyParts";
 import { cueVariant } from "../../utils/readCue";
 import type { LowerContext } from "../context";
-import { readDisplayRuns, type RunPiece } from "./displaySpans";
+import { readStoryParts, type PartPiece } from "./displaySpans";
 
 type SourceReader = Pick<LowerContext, "read">;
 
-function piecesToRuns(pieces: readonly RunPiece[]): DisplayRun[] {
-  return joinRuns(
-    pieces.map((piece): DisplayRun => (typeof piece === "string" ? { kind: "text", text: piece } : piece)),
+function piecesToParts(pieces: readonly PartPiece[]): StoryPart[] {
+  return joinParts(
+    pieces.map((piece): StoryPart => (typeof piece === "string" ? { kind: "text", text: piece } : piece)),
   );
 }
 
-const nodeRuns = (node: SyntaxNode, ctx: SourceReader): DisplayRun[] =>
-  piecesToRuns(readDisplayRuns(node, node.from, node.to, ctx));
+const nodeParts = (node: SyntaxNode, ctx: SourceReader): StoryPart[] =>
+  piecesToParts(readStoryParts(node, node.from, node.to, ctx));
 
 export function readCueNode(
   node: SyntaxNode,
   ctx: SourceReader,
-): DisplayCue | null {
+): StoryCue | null {
   const cue = getDescendent("DialogueCharacter", node);
   if (!cue) return null;
   const name = getDescendent("DialogueCharacterName", cue);
@@ -29,13 +29,13 @@ export function readCueNode(
   const parenthetical = getDescendent("DialogueCharacterParenthetical", cue);
   const position = getDescendent("DialogueCharacterPositionContent", cue);
   const variant = position ? cueVariant(ctx.read(position.from, position.to)) : undefined;
-  const parentheticalRuns = parenthetical ? trimRuns(nodeRuns(parenthetical, ctx), { throughDirectives: true }) : [];
+  const parentheticalRuns = parenthetical ? trimParts(nodeParts(parenthetical, ctx), { throughDirectives: true }) : [];
   const speakerName = speaker ? ctx.read(speaker.from, speaker.to).trim() : "";
   return {
-    name: trimRuns(
-      joinRuns(
-        ...directives.map((found) => nodeRuns(found, ctx).filter((run) => run.kind !== "text" || run.text.trim())),
-        name ? nodeRuns(name, ctx) : [],
+    name: trimParts(
+      joinParts(
+        ...directives.map((found) => nodeParts(found, ctx).filter((run) => run.kind !== "text" || run.text.trim())),
+        name ? nodeParts(name, ctx) : [],
       ),
       { throughDirectives: true },
     ),

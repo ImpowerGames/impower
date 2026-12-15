@@ -289,9 +289,9 @@ describe("a case that loads a stored save", () => {
     const loaded = recorded.steps.findIndex((step) => step.op === "loadSave");
     const run = recorded.steps.findIndex((step, index) => index > loaded && step.op === "run");
     const expected = JSON.parse(JSON.stringify(recorded.expected)) as StepRecord[];
-    const record = expected[run] as unknown as { stop: { beat: { runs: { text: string }[] } } };
-    const shown = record.stop.beat.runs[0]!.text;
-    record.stop.beat.runs[0]!.text = `${shown}!`;
+    const record = expected[run] as unknown as { stop: { beat: { parts: { text: string }[] } } };
+    const shown = record.stop.beat.parts[0]!.text;
+    record.stop.beat.parts[0]!.text = `${shown}!`;
     return { changed: { ...recorded, expected }, step: run + 1, shown };
   };
 
@@ -302,7 +302,7 @@ describe("a case that loads a stored save", () => {
       replayCase(recorded);
       const { changed, step, shown } = withFirstBeatAfterLoad(recorded);
       expect(() => replayCase(changed)).toThrow(
-        `differs at step ${step} (run), field stop.beat.runs[0].text: the case expects ${JSON.stringify(`${shown}!`)}, and the VM gave ${JSON.stringify(shown)}.`,
+        `differs at step ${step} (run), field stop.beat.parts[0].text: the case expects ${JSON.stringify(`${shown}!`)}, and the VM gave ${JSON.stringify(shown)}.`,
       );
     });
   }

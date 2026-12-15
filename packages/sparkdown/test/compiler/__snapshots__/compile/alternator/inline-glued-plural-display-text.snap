@@ -64,11 +64,11 @@
                 {
                   "key": "text",
                   "value": {
-                    "type": "RunsExpression",
+                    "type": "PartsExpression",
                     "content": [
                       "You have ",
                       {
-                        "run": "valueOpen"
+                        "part": "valueOpen"
                       },
                       {
                         "type": "VariableReference",
@@ -77,7 +77,7 @@
                         ]
                       },
                       {
-                        "run": "valueClose"
+                        "part": "valueClose"
                       },
                       " ",
                       {

@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { testVm } from "../engineUnderTest";
 import { MAIN_URI } from "../program/programHarness";
 import { runToStop, script, vmOf } from "./storyVmHarness";
-import { plainText } from "../../src/display/displayRuns";
+import { plainText } from "../../src/display/storyParts";
 
 const MENU = script(
   "store gold = 3",
@@ -29,11 +29,11 @@ describe("the story VM's running operations over ProgramStory", () => {
     expect(vm.standing()).toMatchObject({ status: "ready", untouched: true, callDepth: 1 });
 
     const hello = vm.run().stop;
-    expect(hello.kind === "beat" && plainText(hello.beat.runs).trim()).toBe("Hello.");
+    expect(hello.kind === "beat" && plainText(hello.beat.parts).trim()).toBe("Hello.");
     const first = vm.run();
     expect(first.stop).toMatchObject({ kind: "choices", caption: null });
     if (first.stop.kind !== "choices") throw new Error("no menu");
-    expect(first.stop.choices.map((choice) => [choice.index, plainText(choice.runs)])).toEqual([
+    expect(first.stop.choices.map((choice) => [choice.index, plainText(choice.parts)])).toEqual([
       [0, "Pay"],
       [1, "Leave"],
     ]);
@@ -60,11 +60,11 @@ describe("the story VM's running operations over ProgramStory", () => {
 
   test("ends with the tags a line wrote after the last line end as its last beat", () => {
     const { vm } = vmOf(script("scene start", "  Content.", "  # closing tag", "  fin", "end"));
-    expect(vm.run().stop).toMatchObject({ kind: "beat", beat: { runs: [{ kind: "text", text: "Content.\n" }] } });
+    expect(vm.run().stop).toMatchObject({ kind: "beat", beat: { parts: [{ kind: "text", text: "Content.\n" }] } });
     const ended = runToStop(vm).last.stop;
     expect(ended).toMatchObject({ kind: "ended", ending: "fin" });
     expect(ended.kind === "ended" ? ended.last : null).toEqual({
-      runs: [],
+      parts: [],
       tags: [expect.stringMatching(/^\s*closing tag\s*$/)],
       display: [],
     });

@@ -1,8 +1,8 @@
 import { type File } from "@impower/sparkdown/src/compiler/types/File";
 import { createSceneAssetCapture } from "@impower/sparkdown/src/compiler/types/SceneAssets";
-import { scanAssetDirectives, scanCarriedDirective } from "@impower/sparkdown/src/compiler/utils/scanAssetDirectives";
+import { scanAssetDirectives, scanCompiledDirective } from "@impower/sparkdown/src/compiler/utils/scanAssetDirectives";
 import { readDirective } from "@impower/sparkdown/src/compiler/utils/readDirective";
-import { carryDirective } from "@impower/sparkdown/src/display/displayRuns";
+import { compileDirective } from "@impower/sparkdown/src/display/storyParts";
 import { describe, expect, it } from "vitest";
 import { createHarness } from "../ui/harness/uiTestHarness";
 
@@ -21,11 +21,11 @@ const scanned = (body: string): string[] => {
   return scanAssetDirectives(`[[${body}]]`, 0, capture)?.image ?? [];
 };
 
-const carried = (body: string) => carryDirective(readDirective("image", body));
+const carried = (body: string) => compileDirective(readDirective("image", body));
 
 const scannedCarried = (body: string): string[] => {
   const capture = createSceneAssetCapture();
-  return scanCarriedDirective(carried(body), 0, capture)?.image ?? [];
+  return scanCompiledDirective(carried(body), 0, capture)?.image ?? [];
 };
 
 const interpreter = async () => {

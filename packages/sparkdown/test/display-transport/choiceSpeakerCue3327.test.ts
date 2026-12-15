@@ -2,8 +2,8 @@ import { describe, expect, test } from "vitest";
 import { testCompiler } from "../engineUnderTest";
 import type { DisplayTable } from "../corpus/CorpusStory";
 import { continueShowedSomething, makeRuntimeStoryFromSource, type RecordingContext } from "../runtime/runtimeRecordingHarness";
-import { cueText, shownRuns } from "../runtime/runtimeTestHarness";
-import type { DisplayRun } from "../../src/display/displayRuns";
+import { cueText, shownParts } from "../runtime/runtimeTestHarness";
+import type { StoryPart } from "../../src/display/storyParts";
 import { parseSource } from "../compiler/grammarSnapshot";
 
 interface Played {
@@ -21,7 +21,7 @@ const tableOf = (t: DisplayTable): Record<string, unknown> =>
           : [
               k,
               Array.isArray(v) && v.every((item) => item !== null && typeof item === "object" && "kind" in item)
-                ? shownRuns(v as unknown as DisplayRun[])
+                ? shownParts(v as unknown as StoryPart[])
                 : !Array.isArray(v) && v !== null && typeof v === "object"
                   ? Object.values(v)
                   : v,

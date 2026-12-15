@@ -294,10 +294,10 @@
     },
     "beat": {
       "type": "object",
-      "required": ["runs", "tags", "display"],
+      "required": ["parts", "tags", "display"],
       "additionalProperties": false,
       "properties": {
-        "runs": { "type": "array", "items": { "$ref": "value.schema.json#/$defs/plain" } },
+        "parts": { "type": "array", "items": { "$ref": "value.schema.json#/$defs/plain" } },
         "tags": { "$ref": "#/$defs/texts" },
         "display": { "type": "array", "items": { "$ref": "value.schema.json#/$defs/plain" } }
       }
@@ -305,12 +305,12 @@
     "shownBeat": { "anyOf": [{ "type": "null" }, { "$ref": "#/$defs/beat" }] },
     "choice": {
       "type": "object",
-      "required": ["index", "address", "runs", "tags"],
+      "required": ["index", "address", "parts", "tags"],
       "additionalProperties": false,
       "properties": {
         "index": { "$ref": "#/$defs/whole" },
         "address": { "$ref": "#/$defs/position" },
-        "runs": { "type": "array", "items": { "$ref": "value.schema.json#/$defs/plain" } },
+        "parts": { "type": "array", "items": { "$ref": "value.schema.json#/$defs/plain" } },
         "tags": { "$ref": "#/$defs/texts" }
       }
     },

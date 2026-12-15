@@ -109,11 +109,11 @@ A table id or function id is good, which is to say it names its table or functio
 
 Outside these cases an id may be stale. When a VM reclaims what nothing reaches is its own concern, so whether such an id still answers differs between VMs and nothing depends on it. Every id goes stale when the story's tables are replaced (the table of ids above), whoever holds it, and that ends its holds.
 
-### DisplayRun and DisplayCue
+### StoryPart, StoryText and StoryCue
 
-A `DisplayRun` is one piece of what a line shows, and plain data. `{ kind: "text", text }` is text the script wrote, `{ kind: "raw", text }` text a raw span wrote, kept as written, and `{ kind: "value", text }` the text of a value the story computed, such as an interpolation or what `print` wrote, which the player still reads for marks, tags and directives. `{ kind: "tag", tag }` is a `CompiledTag`: `name`, `closes` when it closes, `argument` as written, `level` for a stress or effect tag, `value` for `speed`, `pitch` and `wait`, and `look`, the style keys a look tag adds. `{ kind: "directive", directive }` is a `CarriedDirective`: `kind` (`image`, `layout`, `load`, `cutscene` or `audio`), `control`, `target`, `assets`, `clauses` (each clause's value, `after` and `over` in seconds, `to` a number but an image's framing name) and `with`, each named effect and its own clauses. Runs carry no codes in their text: a character a script writes is text, whatever it is. `plainText` (`display/displayRuns.ts`) is a list's visible text: its text, raw and value runs joined, without tags and directives.
+A `StoryPart` is one piece of what a line shows, and plain data, and a `StoryText` (`readonly StoryPart[]`) is a sequence of them. `{ kind: "text", text }` is text the script wrote, `{ kind: "raw", text }` text a raw span wrote, kept as written, and `{ kind: "value", text }` the text of a value the story computed, such as an interpolation or what `print` wrote, which the player still reads for marks, tags and directives. `{ kind: "tag", tag }` is a `CompiledTag`: `name`, `closes` when it closes, `argument` as written, `level` for a stress or effect tag, `value` for `speed`, `pitch` and `wait`, and `look`, the style keys a look tag adds. `{ kind: "directive", directive }` is a `CompiledDirective`: `kind` (`image`, `layout`, `load`, `cutscene` or `audio`), `control`, `target`, `assets`, `clauses` (each clause's value, `after` and `over` in seconds, `to` a number but an image's framing name) and `with`, each named effect and its own clauses. Parts carry no codes in their text: a character a script writes is text, whatever it is. `plainText` (`display/storyParts.ts`) is a `StoryText`'s visible text: its text, raw and value parts joined, without tags and directives.
 
-A display table's `cue` is a `DisplayCue`: `name` and `parenthetical` are run lists, so a directive or tag written in a cue plays where it stands, `speaker` is the name after `as`, and `variant` the position.
+A display table's `cue` is a `StoryCue`: `name` and `parenthetical` are `StoryText`s, so a directive or tag written in a cue plays where it stands, `speaker` is the name after `as`, and `variant` the position.
 
 ### Literal
 
@@ -245,7 +245,7 @@ The result's `stop` is one of:
 
 An `ended` stop carries `ending`: `"fin"` when the story reached an end statement, `"out"` when it ran out of story, `"error"` when it raised an error, and `null` when the story was `stopped` already when the run began, so that the run ended nothing. `last` is the beat written since the last line end, or `null`. `address` is the end statement for `"fin"`, the instruction executed last for `"out"`, and `null` otherwise. `tunnelReturn` is `true` when the story ended at a tunnel return under `tunnelAtBase: "end"`.
 
-A `beat` is `runs`, the line as a list of `DisplayRun`s ([DisplayRun](#displayrun-and-displaycue)); `tags`, in the order the line gave them; and `display`, a copy of each table the line's `display` calls wrote, in order, each table's `text` a list of runs. A caller that shows beats passes over one with no runs and no display table. A `Choice` is its `index` in the menu, `address` (the address of its `Choice` instruction, which is what identifies it), `runs` and `tags`. A menu's `site` is the address of the instruction the story executed last before the menu showed, or `TOP_LEVEL_START` when it has executed none since it was placed. A menu verdict for the menu carries that site.
+A `beat` is `parts`, the line as a `StoryText` ([StoryPart](#storypart-storytext-and-storycue)); `tags`, in the order the line gave them; and `display`, a copy of each table the line's `display` calls wrote, in order, each table's `text` a list of parts. A caller that shows beats passes over one with no parts and no display table. A `Choice` is its `index` in the menu, `address` (the address of its `Choice` instruction, which is what identifies it), `parts` and `tags`. A menu's `site` is the address of the instruction the story executed last before the menu showed, or `TOP_LEVEL_START` when it has executed none since it was placed. A menu verdict for the menu carries that site.
 
 One instruction can meet several of these at once, and the stop is then the first that applies in this order: `ended`, `choices` or `chose`, `beat`, `breakpoint`, `depthLimit`, `stepLimit`. `breaks` lists what was hit whichever stop is reported, so a breakpoint on the instruction that ends a line is not lost. `left` and `decision` are met before an instruction, not after one. They are looked at only when the instruction before it stopped nothing, and `left` comes first. Under `stopAtBeats: false`, a `breakpoint`, `depthLimit` or `stepLimit` stop after an instruction that finished a line leaves the story `ready`, since it stands between two lines.
 
@@ -925,7 +925,7 @@ Each table takes one list of the inventory in I-3011 in that list's order. A row
 | `stateIsPristine` | `Standing.untouched`, and `reseed` and `start` with a preset, which keep an untouched story's declared values. The current VM clears its flag on a write only when a global is assigned, so a field written into a table of an untouched story survives a preset start there. On the surface every write of the story's ends `untouched`, and the adapter holds that flag itself. |
 | `stepCount` | `RunResult.steps`. |
 | `stepLimit` | `RunOptions.steps` and `RunOptions.callbackSteps`, and the `stepLimit` stop in place of `StepLimitExceeded`. |
-| `currentRuns` | `Beat.runs`. |
+| `currentParts` | `Beat.parts`. |
 | `currentDisplayInstructions` | `Beat.display`. |
 | `currentChoices` | `choices` of a `choices` or `chose` stop. |
 | `processEscapes` | `VmOptions.processEscapes`. |
@@ -998,7 +998,7 @@ None is on the surface, as I-3011 settles.
 | Member | Goes to |
 | --- | --- |
 | `ResetErrors` | No counterpart: diagnostics belong to the result of the operation that raised them. |
-| `currentText` | The plain text of `Beat.runs` (`plainText`), for the tests and benches that read it. |
+| `currentText` | The plain text of `Beat.parts` (`plainText`), for the tests and benches that read it. |
 | `currentTags` | `Beat.tags`, for the tests and benches that read it. |
 | `CallLuauFunction` | No counterpart: the standard library calls it inside the VM. |
 | `CallLuauFunctionProtected` | No counterpart: the standard library calls it inside the VM. |

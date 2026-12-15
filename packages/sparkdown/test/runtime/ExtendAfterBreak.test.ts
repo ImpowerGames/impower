@@ -2,12 +2,12 @@ import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
 import {
   continueShowedSomething,
-  shownRuns,
+  shownParts,
   makeRuntimeStoryFromSource, type RecordingContext,
 } from "./runtimeRecordingHarness";
 import { testCompiler, testStory } from "../engineUnderTest";
 import { programContent, rootOf } from "../programListing";
-import { writtenRuns, type DisplayRun } from "../../src/display/displayRuns";
+import { writtenParts, type StoryPart } from "../../src/display/storyParts";
 
 
 const URI = "inmemory:///main.sd";
@@ -55,12 +55,12 @@ function run(
         const out: Table = {};
         const target = read("target");
         if (typeof target === "string") out.target = target;
-        const cue = read("cue") as { name?: DisplayRun[]; parenthetical?: DisplayRun[] } | null | undefined;
+        const cue = read("cue") as { name?: StoryPart[]; parenthetical?: StoryPart[] } | null | undefined;
         if (cue && typeof cue === "object") {
-          out.character = [writtenRuns(cue.name ?? []), writtenRuns(cue.parenthetical ?? [])].filter(Boolean).join(" ");
+          out.character = [writtenParts(cue.name ?? []), writtenParts(cue.parenthetical ?? [])].filter(Boolean).join(" ");
         }
         const text = read("text");
-        if (Array.isArray(text)) out.text = shownRuns(text as DisplayRun[]);
+        if (Array.isArray(text)) out.text = shownParts(text as StoryPart[]);
         for (const key of [
           "pause",
           "extend",

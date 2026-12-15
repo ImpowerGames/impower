@@ -23,7 +23,7 @@ import type { ParsedObject } from "../inkjs/compiler/Parser/ParsedHierarchy/Obje
 import { MultiVariableAssignment } from "../inkjs/compiler/Parser/ParsedHierarchy/Variable/MultiVariableAssignment";
 import type { VariableAssignment } from "../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableAssignment";
 import { Wrap } from "../inkjs/compiler/Parser/ParsedHierarchy/Wrap";
-import type { CarriedDirective, CompiledTag } from "../display/displayRuns";
+import type { CompiledDirective, CompiledTag } from "../display/storyParts";
 import { displayTableFlag } from "./displayCallFlags";
 import { hash64 } from "./hash64";
 import { heldObjectsOf } from "./programFlows";
@@ -494,7 +494,7 @@ export class BinaryProgramWriter implements ProgramEmitter {
     return internTag(this.table, tag);
   }
 
-  directive(directive: CarriedDirective): number {
+  directive(directive: CompiledDirective): number {
     return internDirective(this.table, directive);
   }
 

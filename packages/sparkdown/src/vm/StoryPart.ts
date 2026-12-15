@@ -9,32 +9,34 @@ export interface CompiledTag {
   readonly look?: Readonly<Record<string, string>>;
 }
 
-export interface CarriedWith {
+export interface CompiledWith {
   readonly name: string;
   readonly clauses: Readonly<Record<string, ClauseValue>>;
 }
 
 export type DirectiveKind = "image" | "layout" | "load" | "cutscene" | "audio";
 
-export interface CarriedDirective {
+export interface CompiledDirective {
   readonly kind: DirectiveKind;
   readonly control?: string;
   readonly target?: string;
   readonly assets: readonly string[];
   readonly clauses: Readonly<Record<string, ClauseValue>>;
-  readonly with?: readonly CarriedWith[];
+  readonly with?: readonly CompiledWith[];
 }
 
-export type DisplayRun =
+export type StoryPart =
   | { readonly kind: "text"; readonly text: string }
   | { readonly kind: "raw"; readonly text: string }
   | { readonly kind: "value"; readonly text: string }
   | { readonly kind: "tag"; readonly tag: CompiledTag }
-  | { readonly kind: "directive"; readonly directive: CarriedDirective };
+  | { readonly kind: "directive"; readonly directive: CompiledDirective };
 
-export interface DisplayCue {
-  readonly name: readonly DisplayRun[];
+export type StoryText = readonly StoryPart[];
+
+export interface StoryCue {
+  readonly name: StoryText;
   readonly speaker?: string;
-  readonly parenthetical?: readonly DisplayRun[];
+  readonly parenthetical?: StoryText;
   readonly variant?: string;
 }
