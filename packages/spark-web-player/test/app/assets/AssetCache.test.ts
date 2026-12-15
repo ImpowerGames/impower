@@ -239,7 +239,7 @@ describe("AssetCache", () => {
     expect(created.length).toBe(MAX_LOAD_ATTEMPTS + 1);
   });
 
-  it("gives a failed item a fresh set of attempts once the cool-down has passed", async () => {
+  const failedOnce = async () => {
     let clock = 1000;
     const created: FakeImage[] = [];
     const cache = new AssetCache({
@@ -251,22 +251,75 @@ describe("AssetCache", () => {
       now: () => clock,
     });
     const src = "/file:/b.png?v=1";
+    const failAll = async () => {
+      for (let i = 0; i < MAX_LOAD_ATTEMPTS; i++) {
+        created.find((c) => c.src === src && !c.done)!.fail();
+        await settle();
+      }
+    };
     const first = cache.request([image(src)], 0, "beat:1");
-    for (let i = 0; i < MAX_LOAD_ATTEMPTS; i++) {
-      created.find((c) => !c.done)!.fail();
-      await settle();
-    }
+    await failAll();
     expect((await first).failed).toEqual([src]);
-    clock += FAILED_RETRY_COOLDOWN_MS - 1;
+    const attempts = () => created.filter((c) => c.src === src).length;
+    return { cache, created, src, failAll, attempts, advance: (ms: number) => (clock += ms) };
+  };
+
+  it("retries a failed item in the background once the cool-down has passed, and no update waits for it", async () => {
+    const { cache, created, src, attempts, advance } = await failedOnce();
+    advance(FAILED_RETRY_COOLDOWN_MS - 1);
     expect((await cache.request([image(src)], 0, "beat:2")).failed).toEqual([src]);
-    expect(created.length).toBe(MAX_LOAD_ATTEMPTS);
-    clock += 1;
-    const again = cache.request([image(src)], 0, "beat:3");
-    expect(created.length).toBe(MAX_LOAD_ATTEMPTS + 1);
-    created[created.length - 1]!.finishLoad();
+    expect(attempts()).toBe(MAX_LOAD_ATTEMPTS);
+    advance(1);
+    expect((await cache.request([image(src)], 0, "beat:3")).failed).toEqual([src]);
+    expect(attempts()).toBe(MAX_LOAD_ATTEMPTS + 1);
+    expect((await cache.request([image(src)], 0, "beat:4")).failed).toEqual([src]);
+    expect(attempts()).toBe(MAX_LOAD_ATTEMPTS + 1);
+    created.at(-1)!.finishLoad();
     await settle();
-    expect((await again).loaded).toEqual([src]);
-    expect(cache.isResident(src)).toBe(true);
+    expect((await cache.request([image(src)], 0, "beat:5")).loaded).toEqual([src]);
+  });
+
+  it("keeps an update waiting for its other pictures while a failed one retries", async () => {
+    const { cache, created, src, advance } = await failedOnce();
+    advance(FAILED_RETRY_COOLDOWN_MS);
+    const other = "/file:/c.png?v=1";
+    let answered = false;
+    const update = cache.request([image(src), image(other)], 0, "beat:2");
+    void update.then(() => (answered = true));
+    await settle();
+    expect(answered).toBe(false);
+    created.find((c) => c.src === other)!.finishLoad();
+    const result = await update;
+    expect(result.loaded).toEqual([other]);
+    expect(result.failed).toEqual([src]);
+  });
+
+  it("keeps retrying a failed item after each cool-down, without an update waiting", async () => {
+    const { cache, src, failAll, attempts, advance } = await failedOnce();
+    for (let round = 2; round < 4; round++) {
+      advance(FAILED_RETRY_COOLDOWN_MS);
+      expect((await cache.request([image(src)], 0, `beat:${round}`)).failed).toEqual([src]);
+      await failAll();
+      expect(cache.stateOf(src)).toBe("failed");
+      expect(attempts()).toBe(MAX_LOAD_ATTEMPTS * round);
+    }
+  });
+
+  it("keeps predictions loading while a hinted file that failed retries", async () => {
+    const { cache, created, src, advance } = await failedOnce();
+    advance(FAILED_RETRY_COOLDOWN_MS);
+    cache.hint([image(src)]);
+    const [predicted] = filtered(1);
+    cache.prefetch([predicted!], 3);
+    expect(created.filter((c) => !c.done).map((c) => c.src)).toEqual([src, predicted!.src]);
+  });
+
+  it("makes a scene load wait for a failed item it retries", async () => {
+    const { cache, created, src, advance } = await failedOnce();
+    advance(FAILED_RETRY_COOLDOWN_MS);
+    const load = cache.request([image(src)], 1, "load:A");
+    created.at(-1)!.finishLoad();
+    expect((await load).loaded).toEqual([src]);
   });
 
   it("forgets every entry of a file when it changes, and ignores a stale load that finishes late", async () => {

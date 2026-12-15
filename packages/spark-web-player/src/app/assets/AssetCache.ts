@@ -103,6 +103,7 @@ interface Entry {
   lastUsed: number;
   attempts: number;
   failedAt: number;
+  retrying: boolean;
   stale: boolean;
   image?: ImageTarget;
   warm?: WarmHandle;
@@ -379,6 +380,7 @@ export class AssetCache {
   ): Promise<LoadAssetsResult> {
     this.tick();
     const entries: Entry[] = [];
+    const unawaited: string[] = [];
     const seen = new Set<string>();
     for (const item of items) {
       const entry = this.ensure(item, priority);
@@ -386,6 +388,10 @@ export class AssetCache {
         continue;
       }
       seen.add(entry.key);
+      if (priority === 0 && entry.retrying) {
+        unawaited.push(entry.key);
+        continue;
+      }
       entry.pins.add(pin);
       if (priority === 0) {
         entry.gatePins.add(pin);
@@ -409,7 +415,7 @@ export class AssetCache {
           : Number.POSITIVE_INFINITY;
     const settle = (): LoadAssetsResult => {
       const loaded: string[] = [];
-      const failed: string[] = [];
+      const failed: string[] = [...unawaited];
       const pinned: string[] = [];
       let pinnedBytes = isLoadPin
         ? this.loadPinnedBytesExcept(pin)
@@ -441,6 +447,7 @@ export class AssetCache {
       e.state === "resident" && e.inspecting ? [this.bounded(e.inspecting)] : [],
     );
     if (pending.length === 0 && inspecting.length === 0) {
+      this.pump();
       return Promise.resolve(settle());
     }
     return new Promise((resolve) => {
@@ -491,7 +498,7 @@ export class AssetCache {
     this._hinted = [];
     for (const item of items) {
       const entry = this.ensure(item, 0);
-      if (entry) {
+      if (entry && !entry.retrying) {
         this._hinted.push(entry);
       }
     }
@@ -652,18 +659,22 @@ export class AssetCache {
       if (entry.state === "resident") {
         this.promote(entry);
       }
-      if (entry.state === "queued" && priority < entry.priority) {
-        this.dequeue(entry);
-        entry.priority = priority;
-        this._queues[priority]!.push(entry);
-      } else if (
+      const retry =
         entry.state === "failed" &&
-        this.now() - entry.failedAt >= FAILED_RETRY_COOLDOWN_MS
-      ) {
+        this.now() - entry.failedAt >= FAILED_RETRY_COOLDOWN_MS;
+      if (retry) {
+        entry.retrying = true;
+      }
+      const lane = entry.retrying && priority === 0 ? 2 : priority;
+      if (entry.state === "queued" && lane < entry.priority) {
+        this.dequeue(entry);
+        entry.priority = lane;
+        this._queues[lane]!.push(entry);
+      } else if (retry) {
         entry.state = "queued";
         entry.attempts = 0;
-        entry.priority = priority;
-        this._queues[priority]!.push(entry);
+        entry.priority = lane;
+        this._queues[lane]!.push(entry);
       }
       return entry;
     }
@@ -679,6 +690,7 @@ export class AssetCache {
       lastUsed: this._tick,
       attempts: 0,
       failedAt: 0,
+      retrying: false,
       stale: false,
       waiters: [],
     };
@@ -942,6 +954,7 @@ export class AssetCache {
           bytes = this.imageBytes(entry);
         }
         entry.state = "resident";
+        entry.retrying = false;
         entry.bytes = bytes;
         entry.lastUsed = this._tick;
         this._bytes += bytes;
