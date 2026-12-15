@@ -3,24 +3,32 @@ import type { SyntaxNode, Tree } from "@lezer/common";
 import { ExternalDeclaration } from "../../inkjs/compiler/Parser/ParsedHierarchy/Declaration/ExternalDeclaration";
 import { FlowBase } from "../../inkjs/compiler/Parser/ParsedHierarchy/Flow/FlowBase";
 import { Knot } from "../../inkjs/compiler/Parser/ParsedHierarchy/Knot";
-import type { ParsedObject } from "../../inkjs/compiler/Parser/ParsedHierarchy/Object";
 import { Stitch } from "../../inkjs/compiler/Parser/ParsedHierarchy/Stitch";
 import { Weave } from "../../inkjs/compiler/Parser/ParsedHierarchy/Weave";
 import type { SparkdownSyntaxNodeRef } from "../types/SparkdownSyntaxNodeRef";
 import { topLevelStatements } from "../utils/declarationOnly";
 import { documentText } from "../utils/documentString";
 import { indexOfWord } from "../utils/indexOfWord";
+import { nodeNameSet } from "../utils/nodeNameSet";
 import {
   addToWeave,
   closestWeave,
   isClosedFunctionFlow,
-  lastStoryEntry,
   placedContent,
   refusedAtTopLevel,
 } from "../utils/storyAssembly";
 import { topLevelNodes } from "../utils/topLevelNodes";
 import type { LoweredFlow, ScriptFacts, ScriptStory } from "../validators/contracts";
 import { CompilationAnnotator, type CompiledBlock } from "./annotators/CompilationAnnotator";
+
+const HEADERS = nodeNameSet(["Scene", "Branch", "LuauExternalDeclaration"]);
+const FUNCTIONS = nodeNameSet(["LuauFunctionDefinition", "LuauFunctionAttributes"]);
+const EXPLICIT = nodeNameSet(["LuauSparkdownExplicitStatement", "LuauSparkdownExplicitBlockStatement"]);
+
+interface StoryEntry {
+  index: number;
+  entry: FlowBase | ExternalDeclaration;
+}
 
 export class LoweredScript implements ScriptStory {
   protected _annotator?: CompilationAnnotator;
@@ -78,39 +86,52 @@ export class LoweredScript implements ScriptStory {
   protected storyFlows(index: number, block: CompiledBlock): FlowBase[] {
     const placed = block.content?.[0];
     if (placed instanceof Knot) return [placed];
-    if (placed instanceof Stitch) return lastStoryEntry(this.entriesBefore(index)) instanceof Knot ? [] : [placed];
+    if (placed instanceof Stitch) {
+      const owner = this.entryBefore(index, (entry) => !(entry instanceof Stitch));
+      return owner?.entry instanceof Knot ? [] : [placed];
+    }
     if (!(placed instanceof Weave)) return [];
     const flows = placedContent(placed, block.uuid).filter((obj) => obj instanceof FlowBase);
     if (flows.length === 0 || this.declares.get(this.nodes[index]!.from) === true) return flows;
-    const entries = this.entriesBefore(index);
-    if (lastStoryEntry(entries) instanceof FlowBase) return [];
+    const before = this.entryBefore(index);
+    if (before?.entry instanceof FlowBase) return [];
+    const entries = this.weavesBefore(index, before);
     const open = closestWeave(entries);
     return !open || entries.includes(open) ? flows : [];
   }
 
-  protected entriesBefore(index: number): ParsedObject[] {
-    let start = index - 1;
-    for (; start > 0; start -= 1) {
-      const flow = this.placedBlock(start)?.content?.[0];
-      if (flow instanceof Knot && !isClosedFunctionFlow(flow)) break;
+  protected entryBefore(index: number, matches: (entry: StoryEntry["entry"]) => boolean = () => true): StoryEntry | undefined {
+    for (let i = index - 1; i >= 0; i -= 1) {
+      const entry = this.entryAt(i);
+      if (entry && matches(entry)) return { index: i, entry };
     }
-    const entries: ParsedObject[] = [];
-    for (let i = Math.max(0, start); i < index; i += 1) {
+    return undefined;
+  }
+
+  protected entryAt(index: number): StoryEntry["entry"] | undefined {
+    const node = this.nodes[index]!;
+    const opens =
+      HEADERS.has(node.name) ||
+      (FUNCTIONS.has(node.name) && !node.getChild(`${node.name}_end`)) ||
+      (EXPLICIT.has(node.name) && /\bfunction\b/.test(this.read(node.from, node.to)));
+    const entry = opens ? this.placedBlock(index)?.content?.[0] : undefined;
+    const open = entry instanceof ExternalDeclaration || (entry instanceof FlowBase && !isClosedFunctionFlow(entry));
+    return open ? entry : undefined;
+  }
+
+  protected weavesBefore(index: number, before: StoryEntry | undefined): Weave[] {
+    const weaves = before ? [new Weave([before.entry])] : [];
+    for (let i = before ? before.index + 1 : 0; i < index; i += 1) {
+      if (this.declares.has(this.nodes[i]!.from)) continue;
       const block = this.placedBlock(i);
-      const flow = block?.content?.[0];
-      const last = lastStoryEntry(entries);
-      if (flow instanceof Knot || (flow instanceof Stitch && !(last instanceof Knot))) {
-        entries.push(flow);
-      } else if (flow instanceof ExternalDeclaration) {
-        entries.push(new Weave([flow]));
-      } else if (flow instanceof Weave && !(last instanceof FlowBase) && this.declares.get(this.nodes[i]!.from) !== true) {
-        const content = placedContent(flow, block!.uuid);
-        const open = closestWeave(entries);
-        if (open) addToWeave(open, content);
-        else entries.push(new Weave(content));
-      }
+      const placed = block?.content?.[0];
+      if (!(placed instanceof Weave)) continue;
+      const content = placedContent(placed, block!.uuid);
+      const open = closestWeave(weaves);
+      if (open) addToWeave(open, content);
+      else weaves.push(new Weave(content));
     }
-    return entries;
+    return weaves;
   }
 
   protected named(flow: FlowBase, statementFrom: number): LoweredFlow | undefined {

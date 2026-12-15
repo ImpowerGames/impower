@@ -1,7 +1,9 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { FAST_TIER_ORIGIN } from "../../src/compiler/types/DiagnosticOrigin";
 import { DiagnosticSeverity } from "../../src/compiler/types/SparkDiagnostic";
 import type { SparkProgram } from "../../src/compiler/types/SparkProgram";
+import { CompilationAnnotator } from "../../src/compiler/classes/annotators/CompilationAnnotator";
+import { LoweredScript } from "../../src/compiler/classes/LoweredScript";
 import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
 import { NO_START_SCENE_MESSAGE, playRefusalOf } from "../../src/compiler/utils/startScene";
 
@@ -220,6 +222,34 @@ describe("a function or an orphan branch named for a builtin global (#3452)", ()
   test("is looked for in reasonable time after the word function and a long rule of dashes", () => {
     const { compile } = project({ [MAIN]: lines("scene start", `  A function ${"-".repeat(200)}`, "  [[clear]]", "  function game() return 1 end", "end") });
     expect(collisions(compile(), MAIN)).toEqual([{ at: "3:11", origin: FAST_TIER_ORIGIN }]);
+  });
+});
+
+describe("finding the function or branch a builtin's name declares in a long script (#3452)", () => {
+  const STORY = Array.from({ length: 100 }, (_, i) => [`  Line ${i} of dialogue.`, `  & count = ${i}`, "  [[show backdrop room]]"]).flat();
+  const HELPERS = Array.from({ length: 100 }, (_, i) => [`function helper_${i}()`, `  return ${i}`, "end"]).flat();
+
+  test.each<[string, string[], string[], number]>([
+    ["a branch of a long scene is not one", ["scene start", ...STORY, "  branch shadow", "    Ho.", "  end", "end"], [], 2],
+    ["nor is one after other branches", ["scene start", "  branch first", ...STORY, "  end", "  branch shadow", "    Ho.", "  end", "end"], [], 3],
+    ["an orphan branch after many functions is", [...HELPERS, "branch shadow", "  Ho.", "end"], ["shadow"], 1],
+    ["a function between the two is", ["scene start", ...STORY, "end", ...HELPERS, "function shadow()", "  return 1", "end"], ["shadow"], 1],
+  ])("%s, and only the statements that can hold it are lowered", (_, script, names, lowered) => {
+    const text = lines(...script);
+    const tree = project({ [MAIN]: text }).compiler.documents.tree(MAIN)!;
+    const entered = vi.spyOn(CompilationAnnotator.prototype, "enter");
+    try {
+      const story = new LoweredScript(tree, (from, to) => text.slice(from, to), {
+        uri: MAIN,
+        builtinNames: new Set(["shadow"]),
+        builtinTypes: new Set(),
+      });
+      const at = tree.topNode.childAfter(text.search(/(?:branch|function) shadow/))!.from;
+      expect(story.flowsAt(at).map(({ name }) => name)).toEqual(names);
+      expect(entered.mock.calls.length).toBeLessThanOrEqual(lowered);
+    } finally {
+      entered.mockRestore();
+    }
   });
 });
 

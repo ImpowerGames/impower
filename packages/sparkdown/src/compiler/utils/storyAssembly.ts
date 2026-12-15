@@ -40,7 +40,7 @@ export const assemblyWeave = (weave: Weave): Weave => {
   return copy;
 };
 
-export const withAssemblyWeaves = (content: ParsedObject[]): ParsedObject[] => {
+const withAssemblyWeaves = (content: ParsedObject[]): ParsedObject[] => {
   const last = content.at(-1);
   return last instanceof Weave ? [...content.slice(0, -1), assemblyWeave(last)] : content;
 };
@@ -60,12 +60,12 @@ export const addToWeave = (weave: Weave, content: ParsedObject[]): void => {
   weave.AddContent(content);
 };
 
-export const isHoistedDeclaration = (obj: ParsedObject): boolean =>
+const isHoistedDeclaration = (obj: ParsedObject): boolean =>
   (obj instanceof VariableAssignment && obj.isGlobalDeclaration) ||
   obj instanceof ConstantDeclaration ||
   obj instanceof ExternalDeclaration;
 
-export const onlyDeclares = (content: readonly ParsedObject[] | undefined): boolean =>
+const onlyDeclares = (content: readonly ParsedObject[] | undefined): boolean =>
   (content ?? []).every(
     (obj) =>
       obj instanceof FlowBase ||

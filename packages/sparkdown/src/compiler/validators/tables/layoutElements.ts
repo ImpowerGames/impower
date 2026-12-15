@@ -7,7 +7,7 @@ import {
   type StructElementNames,
 } from "../../utils/layoutElementNames";
 import type { DerivedTable, ProjectReadView } from "../contracts";
-import { sameJson, SPARKLE_ORDER, SPARKLE_TREE, type SparkleKind } from "../inputTables";
+import { sameJson, SPARKLE_NAMES, SPARKLE_ORDER, SPARKLE_TREE, type SparkleKind } from "../inputTables";
 
 export const SPARKLE_KINDS: readonly SparkleKind[] = ["layouts", "screens", "components"];
 
@@ -34,7 +34,9 @@ const findInTrees = <T>(read: ProjectReadView, find: (elements: SparkleElementNa
 };
 
 const inLayouts = (read: ProjectReadView, name: string, part: "named" | "content"): boolean =>
-  findInTrees(read, (elements) => elements[part].includes(name) || undefined) ??
+  SPARKLE_KINDS.some((kind) =>
+    read.get(SPARKLE_NAMES, kind).some((tree) => read.get(SPARKLE_ELEMENTS, [kind, tree])[part].includes(name)),
+  ) ||
   read.names("layout").some((layout) => read.get(STRUCT_ELEMENTS, layout)[part].includes(name));
 
 export const ELEMENT_NAMED: DerivedTable<string, boolean> = {
@@ -75,7 +77,7 @@ export const ELEMENT_LABEL: DerivedTable<string, string | undefined> = {
 export const LAYOUT_NAMED: DerivedTable<string, boolean> = {
   name: "layoutNamed",
   compute: (name, read) =>
-    !name.startsWith("$") && (read.get(SPARKLE_ORDER, "layouts").includes(name) || read.has("layout", name)),
+    !name.startsWith("$") && (read.get(SPARKLE_NAMES, "layouts").includes(name) || read.has("layout", name)),
 };
 
 export const SHOWING_NAMED: DerivedTable<string, boolean> = {
