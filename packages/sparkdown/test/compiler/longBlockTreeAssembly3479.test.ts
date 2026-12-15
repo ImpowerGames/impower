@@ -6,6 +6,7 @@ import { stripAnsi } from "./grammarSnapshot";
 import { SparkdownDocumentRegistry } from "../../src/compiler/classes/SparkdownDocumentRegistry";
 
 const EDITED = "      [[raffles@frustrated:gloves]]";
+const FIRST_CHOICE = { line: 3, character: "    + [".length, text: "Success" };
 
 function story(blockBeats: number, tailBeats: number, editedBeat: number) {
   const lines = [
@@ -48,6 +49,32 @@ function bufferArrays(tree: Tree, into = new Set<Uint16Array>()) {
     }
   }
   return into;
+}
+
+function buffersHeldOutsideUndo(root: object) {
+  const seen = new Set<object>([root]);
+  const buffers = new Set<Uint16Array>();
+  for (const value of seen) {
+    if (value instanceof TreeBuffer) {
+      buffers.add(value.buffer);
+      continue;
+    }
+    if (ArrayBuffer.isView(value)) {
+      continue;
+    }
+    const held =
+      value instanceof Map
+        ? [...value.keys(), ...value.values()]
+        : value instanceof Set
+          ? [...value]
+          : Object.entries(value).map(([key, next]) => (key === "_journal" ? undefined : next));
+    for (const next of held) {
+      if (next && typeof next === "object") {
+        seen.add(next);
+      }
+    }
+  }
+  return buffers;
 }
 
 const repositioning = ["offset", "rebase"] as const;
@@ -130,11 +157,16 @@ function editInsideBlock(
       copied += buffer.length;
     }
   }
+  const current = bufferArrays(tree);
+  const retained = buffersHeldOutsideUndo(tree);
+  const replaced = [...before].filter((buffer) => !current.has(buffer));
   const finalText = reg.get(uri)!.getText();
   const fresh = new SparkdownDocumentRegistry();
   fresh.set({ textDocument: { uri: "file:///fresh.sd", text: finalText, version: 1, languageId: "sparkdown" } });
   return {
     copied,
+    replaced: replaced.length,
+    retained: replaced.filter((buffer) => retained.has(buffer)).length,
     buffers: bufferArrays(tree).size,
     coldBuffers: bufferArrays(fresh.tree("file:///fresh.sd")!).size,
     repositioned,
@@ -154,9 +186,8 @@ describe("tree assembly after a one-line edit inside a long block (impower-inter
   });
 
   test("the tree buffers copied by an edit of the block's first choice do not grow with the block", () => {
-    const target = { line: 3, character: "    + [".length, text: "Success" };
-    const short = editInsideBlock(80, 10, ["Caught"], undefined, target);
-    const long = editInsideBlock(320, 10, ["Caught"], undefined, target);
+    const short = editInsideBlock(80, 10, ["Caught"], undefined, FIRST_CHOICE);
+    const long = editInsideBlock(320, 10, ["Caught"], undefined, FIRST_CHOICE);
     expect(long.incremental).toBe(long.cold);
     expect(long.copied).toBeGreaterThan(0);
     expect(long.copied).toBeLessThanOrEqual(short.copied * 2);
@@ -173,6 +204,7 @@ describe("tree assembly after a one-line edit inside a long block (impower-inter
     const short = editInsideBlock(20, 10, ["concerned", "happy"]);
     const long = editInsideBlock(20, 400, ["concerned", "happy"]);
     expect(long.incremental).toBe(long.cold);
+    expect(short.repositioned).toBeGreaterThan(0);
     expect(long.repositioned).toBe(short.repositioned);
   });
 
@@ -180,8 +212,15 @@ describe("tree assembly after a one-line edit inside a long block (impower-inter
     const short = editInsideBlock(20, 10, ["concerned"]);
     const longBlock = editInsideBlock(320, 10, ["concerned"]);
     const longTail = editInsideBlock(20, 400, ["concerned"]);
+    expect(short.purityReads).toBeGreaterThan(0);
     expect(longBlock.purityReads).toBe(short.purityReads);
     expect(longTail.purityReads).toBe(short.purityReads);
+  });
+
+  test("only the undo journal holds the buffers an edit replaced", () => {
+    const edited = editInsideBlock(40, 10, ["Caught"], undefined, FIRST_CHOICE);
+    expect(edited.replaced).toBeGreaterThan(0);
+    expect(edited.retained).toBe(0);
   });
 
   test.each([

@@ -270,9 +270,7 @@ export class Compiler {
 
   reset() {
     this.runScan = undefined;
-    this.editedRun = undefined;
-    this.aheadOutput = undefined;
-    this.carried = undefined;
+    this.releasePreviousParse();
     this.compiled = new Int32Array(COMPILER_ARRAY_INTERVAL);
     this.packet = new Packet([]);
     this.index = 0;
@@ -321,6 +319,12 @@ export class Compiler {
   protected aheadOutput?: AheadOutput;
 
   protected carried?: CarriedOutput;
+
+  private releasePreviousParse() {
+    this.editedRun = undefined;
+    this.aheadOutput = undefined;
+    this.carried = undefined;
+  }
 
   protected _journal?: CompilerJournal;
 
@@ -377,9 +381,7 @@ export class Compiler {
     }
     this._journal = undefined;
     this.runScan = undefined;
-    this.editedRun = undefined;
-    this.aheadOutput = undefined;
-    this.carried = undefined;
+    this.releasePreviousParse();
     for (let i = journal.undo.length - 1; i >= 0; i--) {
       journal.undo[i]!();
     }
@@ -534,9 +536,7 @@ export class Compiler {
     this.resumeState = undefined;
     this.retokenized = undefined;
     this.ahead = undefined;
-    this.editedRun = undefined;
-    this.aheadOutput = undefined;
-    this.carried = undefined;
+    this.releasePreviousParse();
     this.packet.clearScheduledSplit();
     const { compiled, reused } = this;
     const packetEnd = this.packet.last?.to ?? 0;
@@ -1011,11 +1011,12 @@ export class Compiler {
     reused: ReusedNode[];
     maxBufferLength: number;
   } | null {
+    this.advanceFully();
+    this.releasePreviousParse();
+
     if (!this.packet.chunks.length) {
       return null;
     }
-
-    this.advanceFully();
 
     if (FINISH_INCOMPLETE_NODES) {
       const lastChunk = this.packet.last;
