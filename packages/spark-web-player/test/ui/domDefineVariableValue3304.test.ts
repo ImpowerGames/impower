@@ -47,6 +47,46 @@ describe("a style value naming a variable is evaluated when the defines initiali
     expect(body).not.toMatch(/radius;/);
   });
 
+  const FAMILY = (declarations: string) => `${declarations}
+
+layout inventory {
+  box.ledger_base { text "Rope" }
+  box.ledger_child { text "Twine" }
+}
+
+scene start
+  [[open inventory]]
+  You rummage through your pack.
+end
+`;
+
+  const rules = (h: DOMHarness) => ({
+    base: ruleBody(stylesheet(h), ".ledger_base"),
+    child: ruleBody(stylesheet(h), ".ledger_child"),
+  });
+
+  test("a parent style naming a constant gives the parent and child rules the written value gives", async () => {
+    const variable = await play(
+      FAMILY('const radius = "8px"\n\ndefine style.ledger_base { corner = radius }\ndefine style.ledger_child as ledger_base { text_color = "white" }'),
+    );
+    const written = await play(
+      FAMILY('define style.ledger_base { corner = "8px" }\ndefine style.ledger_child as ledger_base { text_color = "white" }'),
+    );
+    expect(rules(written).base).toMatch(/border-radius: 8px;/);
+    expect(rules(variable)).toEqual(rules(written));
+  });
+
+  test("a child style overriding its parent's written value with a constant gives the rules the written value gives", async () => {
+    const variable = await play(
+      FAMILY('const radius = "8px"\n\ndefine style.ledger_base { corner = "4px" }\ndefine style.ledger_child as ledger_base { corner = radius }'),
+    );
+    const written = await play(
+      FAMILY('define style.ledger_base { corner = "4px" }\ndefine style.ledger_child as ledger_base { corner = "8px" }'),
+    );
+    expect(rules(written).child).toMatch(/border-radius: 8px;/);
+    expect(rules(variable)).toEqual(rules(written));
+  });
+
   test("the written value gives the same rule as the constant", async () => {
     const variable = await play(SOURCE('const radius = "8px"\n\ndefine style.card { corner = radius }'));
     const written = await play(SOURCE('define style.card { corner = "8px" }'));

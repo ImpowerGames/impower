@@ -125,6 +125,57 @@ describe("only a style that names a variable is declared at initialisation (I-33
   });
 });
 
+describe("a variable in a define that another extends gives what the written value gives (I-3304)", () => {
+  const both = async (variable: string, written: string, kind: string, names: string[]) => {
+    const fromVariable = await Promise.all(names.map((name) => declared(variable, kind, name)));
+    const fromWritten = await Promise.all(names.map((name) => declared(written, kind, name)));
+    for (const struct of fromWritten) expect(struct).toBeDefined();
+    expect(fromVariable).toEqual(fromWritten);
+    return fromVariable;
+  };
+
+  it("a style's parent naming a `const`", async () => {
+    const [base, child] = await both(
+      ['const radius = "8px"', "define style.ledger_base { corner = radius }", 'define style.ledger_child as ledger_base { text_color = "white" }'].join("\n"),
+      ['define style.ledger_base { corner = "8px" }', 'define style.ledger_child as ledger_base { text_color = "white" }'].join("\n"),
+      "style",
+      ["ledger_base", "ledger_child"],
+    );
+    expect(base?.["corner"]).toBe("8px");
+    expect(child?.["text_color"]).toBe("white");
+  });
+
+  it("a style's child overriding its parent's written value with a `const`", async () => {
+    const [, child] = await both(
+      ['const radius = "8px"', 'define style.ledger_base { corner = "4px" }', "define style.ledger_child as ledger_base { corner = radius }"].join("\n"),
+      ['define style.ledger_base { corner = "4px" }', 'define style.ledger_child as ledger_base { corner = "8px" }'].join("\n"),
+      "style",
+      ["ledger_base", "ledger_child"],
+    );
+    expect(child?.["corner"]).toBe("8px");
+  });
+
+  it("an animation's parent naming a `const`", async () => {
+    const [, child] = await both(
+      ["const pace = 0.8", "define animation.pulse_base { timing { duration = pace } }", "define animation.pulse_child as pulse_base { timing { delay = 1 } }"].join("\n"),
+      ["define animation.pulse_base { timing { duration = 0.8 } }", "define animation.pulse_child as pulse_base { timing { delay = 1 } }"].join("\n"),
+      "animation",
+      ["pulse_base", "pulse_child"],
+    );
+    expect(child?.["timing"]).toMatchObject({ duration: 0.8, delay: 1 });
+  });
+
+  it("an animation's child overriding its parent's written value with a `const`", async () => {
+    const [, child] = await both(
+      ["const pace = 0.8", "define animation.pulse_base { timing { duration = 2 } }", "define animation.pulse_child as pulse_base { timing { duration = pace } }"].join("\n"),
+      ["define animation.pulse_base { timing { duration = 2 } }", "define animation.pulse_child as pulse_base { timing { duration = 0.8 } }"].join("\n"),
+      "animation",
+      ["pulse_base", "pulse_child"],
+    );
+    expect((child?.["timing"] as Record<string, unknown>)?.["duration"]).toBe(0.8);
+  });
+});
+
 describe("a list item naming a `const` takes the constant's value (I-3304)", () => {
   it("in `define theme.dusk`", async () => {
     const source = ['const first = "amber"', 'define theme.dusk { palette = { first, "slate" } }'].join("\n");
