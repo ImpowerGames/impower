@@ -23,7 +23,7 @@ import { isKnownSelectorState, selectorStateArguments } from "../../constants/se
 import type { SparkdownNodeName } from "../../types/SparkdownNodeName";
 import type { SparkdownSyntaxNodeRef } from "../../types/SparkdownSyntaxNodeRef";
 import { formatList } from "../../utils/formatList";
-import { insideCutIsland, isStoryCondition } from "../../utils/storyIslands";
+import { cutIslands, isStoryCondition } from "../../utils/storyIslands";
 import {
   isLineContinuation,
   TYPE_NAME_EXTRA_QUALIFIER,
@@ -536,12 +536,18 @@ export class ValidationAnnotator extends SparkdownAnnotator<
   SparkdownAnnotation<Diagnostic>
 > {
   private diagnosticDocument?: { text: Text; source: string };
+  private cutIslandsCache?: { tree: Tree; islands: readonly { from: number; to: number }[] };
+  private hasUnreadCache?: { tree: Tree; value: boolean };
   private unreadReadings = new Map<string, ReadonlySet<string>>();
   private loweredReadings = new Map<string, readonly { message: string; from: number; to: number }[]>();
 
 
   override update(tree: Tree, text: Text, uri?: string): void {
     if (text !== this.text) this.diagnosticDocument = undefined;
+    if (tree !== this.tree) {
+      this.cutIslandsCache = undefined;
+      this.hasUnreadCache = undefined;
+    }
     this.unreadReadings.clear();
     this.loweredReadings.clear();
     super.update(tree, text, uri);
@@ -569,7 +575,19 @@ export class ValidationAnnotator extends SparkdownAnnotator<
   private inCutIsland(at: number): boolean {
     const tree = this.tree;
     if (!tree) return false;
-    return insideCutIsland(tree, this.statementDocumentText(), at);
+    if (this.cutIslandsCache?.tree !== tree) {
+      this.cutIslandsCache = { tree, islands: cutIslands(tree, this.statementDocumentText()) };
+    }
+    return this.cutIslandsCache.islands.some((r) => r.from <= at && at < r.to);
+  }
+
+  private hasUnreadTokens(): boolean {
+    const tree = this.tree;
+    if (!tree) return false;
+    if (this.hasUnreadCache?.tree !== tree) {
+      this.hasUnreadCache = { tree, value: containsUnreadToken(tree.topNode) };
+    }
+    return this.hasUnreadCache.value;
   }
 
   private loweredReadingReports(message: string, from: number, to: number): boolean {
@@ -1301,7 +1319,7 @@ export class ValidationAnnotator extends SparkdownAnnotator<
       return annotations;
     }
     this.validateLineEndOperator(annotations, nodeRef);
-    if (nodeRef.name.startsWith("Luau") && this.ownedByUnreadReading(nodeRef.node)) {
+    if (nodeRef.name.startsWith("Luau") && this.hasUnreadTokens() && this.ownedByUnreadReading(nodeRef.node)) {
       return annotations;
     }
     if (this.validateLuauLiteral(annotations, nodeRef)) {
