@@ -1103,6 +1103,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected _still = false;
 
+  protected _endsTransitions = true;
+
   protected _contents = new WeakMap<Element, Set<ContentKind>>();
 
   protected _slots = new WeakMap<Element, Element[]>();
@@ -2050,12 +2052,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
     const messages = this._uiBatch;
     this._uiBatch = [];
-    this.emit(
-      BatchElementsMessage.type.notification({
-        messages,
-        ...(!this._motion && !this._compose ? { settled: true } : {}),
-      }),
-    );
+    this.emit(this.directBatch(messages));
   }
 
   protected showingWatched(): ReadonlySet<string> {
@@ -3475,7 +3472,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       return;
     }
     c.ending = true;
-    c.settled = !this._motion;
+    c.settled = this.endsTransitions();
     c.time = options.time;
     c.sweep = options.sweep;
     c.swap = options.swap;
@@ -3524,7 +3521,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         ...(c.time != null ? { time: c.time } : {}),
         ...(c.sweep ? { sweep: true } : {}),
         ...(c.swap ? { swap: true } : {}),
-        ...((c.settled ?? !this._motion) ? { settled: true } : {}),
+        ...((c.settled ?? this.endsTransitions()) ? { settled: true } : {}),
         ...(c.after ? { after: c.after } : {}),
         ...(swaps ? { waitsForSwap: true } : {}),
         ...(c.source
@@ -4019,13 +4016,25 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return played;
   }
 
-  setMotion(motion: boolean, still = false): void {
+  setMotion(motion: boolean, still = false, endsTransitions = true): void {
     if (!motion) {
       this.settleLine();
       this.settlePresence();
     }
     this._motion = motion;
     this._still = still;
+    this._endsTransitions = endsTransitions;
+  }
+
+  protected endsTransitions(): boolean {
+    return !this._motion && this._endsTransitions;
+  }
+
+  protected directBatch(messages: IMessage[]) {
+    return BatchElementsMessage.type.notification({
+      messages,
+      ...(this.endsTransitions() && !this._compose ? { settled: true } : {}),
+    });
   }
 
   get still(): boolean {
@@ -8647,7 +8656,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const messages = this._uiBatch;
     this._uiBatch = [];
     if (messages.length > 0) {
-      const batch = BatchElementsMessage.type.notification({ messages });
+      const batch = this.directBatch(messages);
       if (this._lineRemovals) {
         void this.emit(batch);
       } else {

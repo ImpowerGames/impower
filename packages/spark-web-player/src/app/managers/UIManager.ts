@@ -2749,7 +2749,7 @@ export default class UIManager extends Manager {
 
   protected measureLayouts(params: BeatParams, ops: IMessage[]) {
     const overlay = this.app.overlay;
-    if (!overlay || params.time == null) {
+    if (!overlay || params.time == null || params.settled) {
       this._layoutMotion.settle();
       return undefined;
     }

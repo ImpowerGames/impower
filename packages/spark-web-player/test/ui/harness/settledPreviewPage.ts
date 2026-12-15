@@ -7,6 +7,7 @@ interface Moving {
   owner: string;
   property: string;
   duration: number;
+  currentTime: number;
 }
 
 interface Sample {
@@ -36,7 +37,7 @@ function moving(): Moving[] {
       return [];
     }
     const target = (animation.effect as KeyframeEffect | null)?.target as Element | null;
-    return [{ owner: target?.className ?? "", property, duration }];
+    return [{ owner: target?.className ?? "", property, duration, currentTime: Number(animation.currentTime ?? 0) }];
   });
 }
 
@@ -82,6 +83,23 @@ async function preview(line: number, frames = 30): Promise<Sample[]> {
   return record(frames);
 }
 
+async function replay(line: number, ms = 800): Promise<Sample[]> {
+  await game.preview(MAIN_URI, line, undefined, undefined, { playId: 1 });
+  await flush(10);
+  const samples: Sample[] = [sample()];
+  const start = performance.now();
+  let previous = start;
+  while (performance.now() - start < ms) {
+    const now = (await frame()) as number;
+    coordinator()?.onUpdate({ deltaMS: Math.max(1, now - previous) });
+    previous = now;
+    await flush();
+    ui.flushPendingBeat();
+    samples.push(sample());
+  }
+  return samples;
+}
+
 async function advance(frames = 60): Promise<Sample[]> {
   for (let i = 0; i < 500 && !coordinator()?._finishedExecution; i += 1) {
     coordinator()?.onUpdate({ deltaMS: 20 });
@@ -96,6 +114,7 @@ async function advance(frames = 60): Promise<Sample[]> {
 (window as unknown as { settledPreviewProbe: unknown }).settledPreviewProbe = {
   boot,
   preview,
+  replay,
   advance,
   sample,
 };

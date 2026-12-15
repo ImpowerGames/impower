@@ -11,6 +11,7 @@ interface Moving {
   owner: string;
   property: string;
   duration: number;
+  currentTime: number;
 }
 
 interface Sample {
@@ -56,6 +57,7 @@ scene start
   The door opens.
   SAM: Back again.
   MIA: Seriously?
+  Go.
 end
 `;
 
@@ -136,6 +138,22 @@ describe("in Chromium, a click on a line in the stopped preview (I-3543)", () =>
       }
       const mia = await call<Sample[]>(page, "preview", lineOf("MIA: Seriously?"));
       expectSettled(mia, "Seriously?", BLUE);
+    } finally {
+      await page.context().close();
+    }
+  }, 120_000);
+
+  test("leaves the author's transitions running to their end when Replay beat plays a line that finishes before them", async () => {
+    const page = await open(false);
+    try {
+      await call<Sample[]>(page, "preview", lineOf("MIA: Seriously?"));
+      const frames = await call<Sample[]>(page, "replay", lineOf("Go."));
+      const times = frames.flatMap((sample) =>
+        sample.moving.filter((m) => m.owner === "frame" && m.property === "background-color").map((m) => m.currentTime),
+      );
+      expect(times.length, `the frame's background-color transition runs when the beat plays\n${describeFrames(frames)}`).toBeGreaterThan(0);
+      expect(Math.max(...times), `the transition is not cut when the played beat settles\n${describeFrames(frames)}`).toBeGreaterThan(350);
+      expect(frames.at(-1)!.colors).toEqual([RED]);
     } finally {
       await page.context().close();
     }
