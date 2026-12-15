@@ -36,6 +36,21 @@ describe("style name completion in a define style header", () => {
     expect(offered).not.toContain("exch");
   });
 
+  it("matches and replaces only the text before a cursor inside the name", () => {
+    const source = "define style.ex|ch\n";
+    const items = completeAt(source, program);
+    const item = items.find((i) => i.label === "exchange_bubble");
+    expect(item).toBeDefined();
+    expect(items.map((i) => String(i.label))).not.toContain("textbox_content");
+    expect(accept(source, item!).text).toBe("define style.exchange_bubblech\n");
+    expect(labels("define style.ex|foo\n")).toContain("exchange_bubble");
+  });
+
+  it("does not offer style names inside the kind", () => {
+    expect(labels("define style|.panel\n")).not.toContain("exchange_bubble");
+    expect(labels("define st|yle.panel\n")).not.toContain("exchange_bubble");
+  });
+
   it("offers every style name right after the kind", () => {
     const offered = labels("define style.|\n");
     expect(offered).toEqual(
