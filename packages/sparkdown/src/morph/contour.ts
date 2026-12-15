@@ -94,6 +94,8 @@ function polygonOverlapsItself(points: Point[], evenodd: boolean, tolerance: num
     return { i, minX: Math.min(a[0], b[0]), maxX: Math.max(a[0], b[0]), minY: Math.min(a[1], b[1]), maxY: Math.max(a[1], b[1]) };
   });
   const order = [...bounds].sort((p, q) => p.minX - q.minX);
+  const along = points.map((_, i) => minus(edge(i)[1], edge(i)[0]));
+  const lengths = along.map(([x, y]) => Math.hypot(x, y));
   const splits: number[][] = points.map(() => [0, 1]);
   const overlapped = points.map(() => false);
   const active: typeof bounds = [];
@@ -106,16 +108,14 @@ function polygonOverlapsItself(points: Point[], evenodd: boolean, tolerance: num
       const j = Math.max(a.i, e.i);
       const adjacent = j === i + 1 || (i === 0 && j === n - 1);
       if (a.maxY < e.minY || e.maxY < a.minY) continue;
-      const [p, q] = edge(i);
-      const [c, d] = edge(j);
-      const r = minus(q, p);
-      const s = minus(d, c);
+      const r = along[i]!;
+      const s = along[j]!;
       const denominator = cross(r, s);
-      const cp = minus(c, p);
-      const parallel = Math.abs(denominator) <= tiny * Math.hypot(...r) * Math.hypot(...s);
+      const cp = minus(points[j]!, points[i]!);
+      const parallel = Math.abs(denominator) <= tiny * lengths[i]! * lengths[j]!;
       if (adjacent && !parallel) continue;
       if (parallel) {
-        if (Math.abs(cross(cp, r)) > tiny * Math.hypot(...r)) continue;
+        if (Math.abs(cross(cp, r)) > tiny * lengths[i]!) continue;
         const length = r[0] * r[0] + r[1] * r[1];
         const t0 = (cp[0] * r[0] + cp[1] * r[1]) / length;
         const t1 = t0 + (s[0] * r[0] + s[1] * r[1]) / length;
@@ -163,9 +163,9 @@ function polygonOverlapsItself(points: Point[], evenodd: boolean, tolerance: num
   type Piece = { a: Point; b: Point; lo: number; hi: number; deepOnLeft: boolean; minX: number; maxX: number; minY: number; maxY: number };
   const pieces: Piece[] = [];
   for (let i = 0; i < n; i++) {
-    const [a, b] = edge(i);
-    const r = minus(b, a);
-    const length = Math.hypot(...r);
+    const a = points[i]!;
+    const r = along[i]!;
+    const length = lengths[i]!;
     const left: Point = [-r[1] / length, r[0] / length];
     const at = (t: number): Point => [a[0] + r[0] * t, a[1] + r[1] * t];
     const ts = splits[i]!.length === 2 ? splits[i]! : [...new Set(splits[i])].sort((x, y) => x - y);
