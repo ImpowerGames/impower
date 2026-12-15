@@ -4,9 +4,9 @@ import type { Game } from "../Game";
 import type { PresentOptions, Presenter } from "./Presenter";
 import { applyLayoutDirectives, clearStage, writeStage } from "./stage";
 import {
+  changesTextLayout,
   keptThroughMenu,
   menuLeavesWithItsLayout,
-  opensTextLayout,
   presentsText,
 } from "./textLayouts";
 
@@ -80,7 +80,7 @@ export class VisualNovelPresenter implements Presenter {
     const stage = this._options.stage;
     const textOnly = Boolean(this._options.textOnly);
 
-    const layoutsFirst = stage && !textOnly && opensTextLayout(game, instructions);
+    const layoutsFirst = stage && !textOnly && changesTextLayout(game, instructions);
     if (layoutsFirst) {
       applyLayoutDirectives(game, instructions, instant);
     }
