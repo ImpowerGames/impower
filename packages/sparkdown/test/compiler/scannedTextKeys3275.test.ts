@@ -2,14 +2,14 @@ import { describe, expect, test } from "vitest";
 import { createSceneAssetCapture } from "../../src/compiler/types/SceneAssets";
 import {
   scanAssetDirectives,
-  scanCarriedDirective,
+  scanCompiledDirective,
   type ScannedTexts,
 } from "../../src/compiler/utils/scanAssetDirectives";
 import { captureProgramAssets } from "../../src/program/programSceneAssets";
-import type { CarriedDirective } from "../../src/display/displayRuns";
+import type { CompiledDirective } from "../../src/display/storyParts";
 import { programSession } from "../program/programHarness";
 
-const DIRECTIVE: CarriedDirective = {
+const DIRECTIVE: CompiledDirective = {
   kind: "image",
   control: "show",
   target: "illustration",
@@ -28,9 +28,9 @@ describe("a scanned text and a scanned directive never share a cache entry (I-32
       scanAssetDirectives(text, 10, textCapture, undefined, cache);
       expect(textCapture.beats).toEqual([]);
       const cached = createSceneAssetCapture();
-      scanCarriedDirective(DIRECTIVE, 20, cached, undefined, cache);
+      scanCompiledDirective(DIRECTIVE, 20, cached, undefined, cache);
       const fresh = createSceneAssetCapture();
-      scanCarriedDirective(DIRECTIVE, 20, fresh);
+      scanCompiledDirective(DIRECTIVE, 20, fresh);
       expect(cached.beats).toEqual(fresh.beats);
       expect(cached.beats).toHaveLength(1);
     },
@@ -40,7 +40,7 @@ describe("a scanned text and a scanned directive never share a cache entry (I-32
     "a directive scanned first leaves a text %j's scan as it is without a cache",
     (text) => {
       const cache: ScannedTexts = new Map();
-      scanCarriedDirective(DIRECTIVE, 10, createSceneAssetCapture(), undefined, cache);
+      scanCompiledDirective(DIRECTIVE, 10, createSceneAssetCapture(), undefined, cache);
       const cached = createSceneAssetCapture();
       scanAssetDirectives(text, 20, cached, undefined, cache);
       expect(cached.beats).toEqual([]);

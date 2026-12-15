@@ -1,4 +1,4 @@
-import { timeValue } from "@impower/sparkdown/src/display/displayRuns";
+import { timeValue } from "@impower/sparkdown/src/display/storyParts";
 
 export const getSeconds = (value: string): number | undefined => timeValue(value);
 

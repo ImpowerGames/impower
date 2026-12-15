@@ -737,7 +737,7 @@ export class CasePlayer {
         (choice: Choice): ChoiceRecord => ({
           index: choice.index,
           address: this.decision(choice.address),
-          runs: runsRecordOf(choice.runs),
+          parts: partsRecordOf(choice.parts),
           tags: [...choice.tags],
         }),
       ),
@@ -778,10 +778,10 @@ export class CasePlayer {
   }
 }
 
-const runsRecordOf = (runs: Beat["runs"]): readonly Plain[] => runs.map((run) => toPlain(run as unknown as Value));
+const partsRecordOf = (runs: Beat["parts"]): readonly Plain[] => runs.map((run) => toPlain(run as unknown as Value));
 
 const beatRecordOf = (beat: Beat): BeatRecord => ({
-  runs: runsRecordOf(beat.runs),
+  parts: partsRecordOf(beat.parts),
   tags: [...beat.tags],
   display: beat.display.map(toPlain),
 });

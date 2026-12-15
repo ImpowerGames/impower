@@ -4,13 +4,13 @@ import type { SparkdownNodeName } from "../../../sparkdown/src/compiler/types/Sp
 import { readSkipping } from "../../../sparkdown/src/compiler/utils/readSkipping";
 import { cueVariant } from "../../../sparkdown/src/compiler/utils/readCue";
 import {
-  isTextRun,
-  joinRuns,
+  isTextPart,
+  joinParts,
   plainText,
-  splitRunLines,
-  trimRuns,
-  type DisplayRun,
-} from "../../../sparkdown/src/display/displayRuns";
+  splitPartLines,
+  trimParts,
+  type StoryPart,
+} from "../../../sparkdown/src/display/storyParts";
 import { TextmateGrammarParser } from "../../../textmate-grammar-tree/src/tree/classes/TextmateGrammarParser";
 import { ScreenplayToken } from "../types/ScreenplayToken";
 import { MetadataTokenType } from "../types/ScreenplayTokenType";
@@ -28,7 +28,7 @@ import { isLineWords, printedLineStart } from "../utils/leadingLinePieces";
 import { insertedAt, UNPLACED } from "../utils/printedPosition";
 import { blankLineTest } from "../utils/printsAsBlankLine";
 import { type OpenTag, openTagsBefore, readStyled, withTagsRestored } from "../utils/readStyled";
-import { styledLength, textRuns, trimmedCounts } from "../utils/styledRuns";
+import { styledLength, textParts, trimmedCounts } from "../utils/styledParts";
 import { isRootFunctionName } from "../utils/rootFunctionName";
 
 const COMPILER_FIELDS = new Set(["typecheck"]);
@@ -57,13 +57,13 @@ type Positions = readonly number[] | JoinedPositions;
 
 interface Reading {
   text: string;
-  styled: DisplayRun[];
+  styled: StoryPart[];
   at?: Positions;
 }
 
 const NO_TEXT: Reading = { text: "", styled: [] };
 
-const NEWLINE: Reading = { text: "\n", styled: textRuns("\n") };
+const NEWLINE: Reading = { text: "\n", styled: textParts("\n") };
 
 const isFlat = (positions: Positions): positions is readonly number[] => Array.isArray(positions);
 
@@ -89,7 +89,7 @@ const withoutLast = (positions: Positions): Positions => {
   return { parts: [...parts, withoutLast(last)], length: positions.length - 1 };
 };
 
-const placedOf = (reading: { styled: readonly DisplayRun[]; at?: Positions }): Positions =>
+const placedOf = (reading: { styled: readonly StoryPart[]; at?: Positions }): Positions =>
   reading.at ?? new Array<number>(styledLength(reading.styled)).fill(UNPLACED);
 
 const join = (...parts: Reading[]): Reading => {
@@ -97,27 +97,27 @@ const join = (...parts: Reading[]): Reading => {
   for (const part of parts) {
     text += part.text;
   }
-  const styled = joinRuns(...parts.map((part) => part.styled));
+  const styled = joinParts(...parts.map((part) => part.styled));
   return parts.some((part) => part.at)
     ? { text, styled, at: { parts: parts.map(placedOf), length: styledLength(styled) } }
     : { text, styled };
 };
 
-const printsNothing = (line: readonly DisplayRun[]) =>
+const printsNothing = (line: readonly StoryPart[]) =>
   !line.some((run) => run.kind === "value") && plainText(line).trim() === "";
 
 const withoutUnprintedCodes = (
-  styled: DisplayRun[],
+  styled: StoryPart[],
   at: number[] | undefined,
-): { styled: DisplayRun[]; at?: number[] } => {
-  const lines = splitRunLines(styled);
-  if (!lines.some((line) => line.some((run) => !isTextRun(run)) && printsNothing(line))) {
+): { styled: StoryPart[]; at?: number[] } => {
+  const lines = splitPartLines(styled);
+  if (!lines.some((line) => line.some((run) => !isTextPart(run)) && printsNothing(line))) {
     return at ? { styled, at } : { styled };
   }
-  const kept = joinRuns(
+  const kept = joinParts(
     ...lines.map((line, number) => [
-      ...(printsNothing(line) ? line.filter(isTextRun) : line),
-      ...(number < lines.length - 1 ? textRuns("\n") : []),
+      ...(printsNothing(line) ? line.filter(isTextPart) : line),
+      ...(number < lines.length - 1 ? textParts("\n") : []),
     ]),
   );
   return at ? { styled: kept, at } : { styled: kept };
@@ -126,27 +126,27 @@ const withoutUnprintedCodes = (
 const flatReading = <T extends { at?: Positions }>(reading: T): Omit<T, "at"> & { at?: number[] } =>
   reading.at ? { ...reading, at: flatten(reading.at) } : (reading as Omit<T, "at">);
 
-const plain = (text: string): Reading => ({ text, styled: textRuns(text) });
+const plain = (text: string): Reading => ({ text, styled: textParts(text) });
 
 const trimReading = (
-  reading: { styled: DisplayRun[]; at?: Positions },
+  reading: { styled: StoryPart[]; at?: Positions },
   options: { start?: boolean; end?: boolean } = {},
-): { styled: DisplayRun[]; at?: number[] } => {
-  const styled = trimRuns(reading.styled, options);
+): { styled: StoryPart[]; at?: number[] } => {
+  const styled = trimParts(reading.styled, options);
   if (!reading.at) return { styled };
   const placed = flatten(reading.at);
   const { lead, trail } = trimmedCounts(reading.styled, options);
   return { styled, at: placed.slice(lead, placed.length - trail) };
 };
 
-const trimAcrossCodes = (reading: { styled: DisplayRun[]; at?: number[] }): { styled: DisplayRun[]; at?: number[] } =>
+const trimAcrossCodes = (reading: { styled: StoryPart[]; at?: number[] }): { styled: StoryPart[]; at?: number[] } =>
   trimReading(reading);
 
-const withoutLastNewline = (runs: readonly DisplayRun[]): DisplayRun[] => {
+const withoutLastNewline = (runs: readonly StoryPart[]): StoryPart[] => {
   const out = [...runs];
-  const last = out.findLastIndex(isTextRun);
+  const last = out.findLastIndex(isTextPart);
   const run = out[last];
-  if (run && isTextRun(run)) {
+  if (run && isTextPart(run)) {
     const text = run.text.slice(0, -1);
     if (text) out[last] = { kind: run.kind, text };
     else out.splice(last, 1);
@@ -289,7 +289,7 @@ export const screenplayTokens = (tree: Tree, script: string, positions = false):
       };
     };
     const inserted = (text: string, anchor: number): Reading =>
-      positions ? { text, styled: textRuns(text), at: new Array<number>(text.length).fill(insertedAt(anchor)) } : plain(text);
+      positions ? { text, styled: textParts(text), at: new Array<number>(text.length).fill(insertedAt(anchor)) } : plain(text);
     const printedLineStartOf = (at: number): number => {
       let start = script.lastIndexOf("\n", at - 1) + 1;
       for (let comment: SyntaxNode | null = tree.resolveInner(start, 1); comment; comment = comment.parent) {
@@ -350,7 +350,7 @@ export const screenplayTokens = (tree: Tree, script: string, positions = false):
     const appendReading = (token: ScreenplayToken, reading: Reading) => {
       const before = token.styled ?? [];
       token.text = `${token.text ?? ""}${reading.text}`;
-      token.styled = joinRuns(before, reading.styled);
+      token.styled = joinParts(before, reading.styled);
       if (token.at || reading.at) {
         const at = token.at ?? new Array<number>(styledLength(before)).fill(UNPLACED);
         for (const position of flatten(placedOf(reading))) at.push(position);

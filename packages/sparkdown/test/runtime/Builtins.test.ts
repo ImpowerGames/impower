@@ -9,7 +9,7 @@ import {
   type CorpusStory,
 } from "./runtimeRecordingHarness";
 import * as internal from "./runtimeTestHarness";
-import { plainText } from "../../src/display/displayRuns";
+import { plainText } from "../../src/display/storyParts";
 
 const visitsOf = (story: CorpusStory, flow: string) =>
   story.perform({ op: "saveValues" }).values.find((value) => value.key === `visits:${flow}`)?.value;
@@ -17,7 +17,7 @@ const visitsOf = (story: CorpusStory, flow: string) =>
 const beatTexts = (vm: ReturnType<typeof testVm>["vm"]): string[] => {
   const out: string[] = [];
   for (let run = vm.run(); run.stop.kind === "beat"; run = vm.run()) {
-    out.push(plainText(run.stop.beat.runs).trim());
+    out.push(plainText(run.stop.beat.parts).trim());
   }
   return out;
 };

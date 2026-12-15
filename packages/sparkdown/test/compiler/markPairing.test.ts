@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import type { RecordingContext } from "../corpus/recordedTests";
 import { testCompiler } from "../engineUnderTest";
 import { recordedScript } from "../program/programHarness";
-import { writtenRuns, type DisplayRun } from "../../src/display/displayRuns";
+import { writtenParts, type StoryPart } from "../../src/display/storyParts";
 import CORPUS from "./fixtures/mark-pairing-corpus.json";
 import { parseSource } from "./grammarSnapshot";
 import { treeScopeStackAt, vscodeScopeStacksPerChar } from "./scopeEquality";
@@ -86,7 +86,7 @@ const choiceStory = (text: string, context: RecordingContext) => {
 
 const choiceTextOf = (text: string, context: RecordingContext): string =>
   choiceStory(text, context)
-    .currentChoices.map((choice) => writtenRuns(choice.runs as unknown as DisplayRun[]))
+    .currentChoices.map((choice) => writtenParts(choice.parts as unknown as StoryPart[]))
     .join("|");
 
 const chosenOutputOf = (text: string, context: RecordingContext): string => {
@@ -95,7 +95,7 @@ const chosenOutputOf = (text: string, context: RecordingContext): string => {
   let out = "";
   while (story.canContinue) {
     story.Continue();
-    out += writtenRuns(story.currentRuns);
+    out += writtenParts(story.currentParts);
   }
   return out;
 };

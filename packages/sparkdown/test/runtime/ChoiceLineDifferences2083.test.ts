@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { testCompiler } from "../engineUnderTest";
-import { continueShown, makeRuntimeStoryFromSource, shownRuns, type RecordingContext } from "./runtimeRecordingHarness";
+import { continueShown, makeRuntimeStoryFromSource, shownParts, type RecordingContext } from "./runtimeRecordingHarness";
 import { parseSource } from "../compiler/grammarSnapshot";
 import { tokenize } from "../compiler/vscodeGrammarSnapshot";
 import { compareEngines } from "../compiler/scopeEquality";
@@ -45,7 +45,7 @@ const outcome = (context: RecordingContext, line: string) => {
   const { errors } = compile(choose(line));
   const story = makeRuntimeStoryFromSource(choose(line), context).story;
   story.Continue();
-  const choices = story.currentChoices.map((c: any) => shownRuns(c.runs));
+  const choices = story.currentChoices.map((c: any) => shownParts(c.parts));
   story.ChooseChoiceIndex(0);
   return { errors, choices, chosen: continueShown(story) };
 };

@@ -73,10 +73,10 @@
                 {
                   "key": "text",
                   "value": {
-                    "type": "RunsExpression",
+                    "type": "PartsExpression",
                     "content": [
                       {
-                        "run": "valueOpen"
+                        "part": "valueOpen"
                       },
                       {
                         "type": "VariableReference",
@@ -85,10 +85,10 @@
                         ]
                       },
                       {
-                        "run": "valueClose"
+                        "part": "valueClose"
                       },
                       {
-                        "run": "valueOpen"
+                        "part": "valueOpen"
                       },
                       {
                         "type": "VariableReference",
@@ -97,7 +97,7 @@
                         ]
                       },
                       {
-                        "run": "valueClose"
+                        "part": "valueClose"
                       }
                     ]
                   }

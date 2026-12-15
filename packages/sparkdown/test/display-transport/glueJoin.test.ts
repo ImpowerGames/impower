@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
-import { continueShowedSomething, cueText, shownRuns, type ContinuingStory } from "../runtime/runtimeTestHarness";
+import { continueShowedSomething, cueText, shownParts, type ContinuingStory } from "../runtime/runtimeTestHarness";
 import { makeRuntimeStoryFromSource, type RecordingContext } from "../runtime/runtimeRecordingHarness";
-import type { DisplayRun } from "../../src/display/displayRuns";
+import type { StoryPart } from "../../src/display/storyParts";
 import { testCompiler, testStory } from "../engineUnderTest";
 import type { Simulator } from "../../src/runtime/Simulator";
 
@@ -69,7 +69,7 @@ function stepsOf(story: ContinuingStory, errors: string[]): Step[] {
         return {
           target: field(t, "target"),
           character: cueText(field(t, "cue")),
-          text: Array.isArray(text) ? shownRuns(text as DisplayRun[]) : text,
+          text: Array.isArray(text) ? shownParts(text as StoryPart[]) : text,
         };
       }),
     });

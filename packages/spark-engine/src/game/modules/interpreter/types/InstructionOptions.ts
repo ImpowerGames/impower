@@ -1,4 +1,4 @@
-import type { DisplayRun } from "@impower/sparkdown/src/display/displayRuns";
+import type { StoryPart } from "@impower/sparkdown/src/display/storyParts";
 
 export interface InstructionOptions {
   delay?: number;
@@ -7,5 +7,5 @@ export interface InstructionOptions {
   variant?: string;
   spoken?: boolean;
   playsDirectives?: boolean;
-  shown?: readonly DisplayRun[];
+  shown?: readonly StoryPart[];
 }

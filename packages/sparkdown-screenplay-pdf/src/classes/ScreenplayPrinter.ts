@@ -24,7 +24,7 @@ import { getHeightOfTextbox } from "../textbox-for-pdfkit/src/utils/getHeightOfT
 import { getWidthOfTextbox } from "../textbox-for-pdfkit/src/utils/getWidthOfTextbox";
 import { printTextbox } from "../textbox-for-pdfkit/src/utils/printTextbox";
 import { wrapTextbox } from "../textbox-for-pdfkit/src/utils/wrapTextbox";
-import { splitEmojiRuns } from "@impower/sparkdown-screenplay/src/utils/emojiRuns";
+import { splitEmojiSegments } from "@impower/sparkdown-screenplay/src/utils/emojiSegments";
 import { printedFontOf } from "@impower/sparkdown-screenplay/src/utils/scriptFontAdvance";
 import {
   TITLE_PLACEMENT_ORDER,
@@ -32,7 +32,7 @@ import {
   type TitleRegionHeights,
   titlePageLayout,
 } from "@impower/sparkdown-screenplay/src/utils/titlePageLayout";
-import { currentFaceName, drawFaceRuns } from "../utils/fallbackFonts";
+import { currentFaceName, drawFaceSegments } from "../utils/fallbackFonts";
 import { measureTextWidth } from "../textbox-for-pdfkit/src/utils/textMeasurement";
 
 const PDF_POINTS_PER_INCH = 72;
@@ -250,7 +250,7 @@ export default class ScreenplayPrinter {
       this._doc.fillColor(this.profile.settings?.["meta:watermark"]?.color ?? "#eeeeee");
       this._doc.fontSize(font_size);
       this._doc.rotate(angle, options);
-      drawFaceRuns(
+      drawFaceSegments(
         this._doc,
         watermarkString,
         2 * PDF_POINTS_PER_INCH,
@@ -554,7 +554,7 @@ export default class ScreenplayPrinter {
         ...c,
       };
       const font = printedFontOf(base);
-      return splitEmojiRuns(base.text ?? "").map((run) => ({
+      return splitEmojiSegments(base.text ?? "").map((run) => ({
         ...base,
         font,
         text: run.text,
