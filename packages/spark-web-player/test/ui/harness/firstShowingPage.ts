@@ -89,6 +89,34 @@ async function drawTwice() {
   return after;
 }
 
+const early = (playback: MorphPlayback, key: string) => {
+  const ref: MorphRef = { morphs: ["blink"], key, image: key, selection: "{}", groups: [], src: key };
+  return playback.request([{ morph: { plays: [{ ref }] } as never }]);
+};
+
+async function callsOff() {
+  const own = window.fetch;
+  let signal: AbortSignal | null | undefined;
+  window.fetch = (_input, init) => {
+    signal = init?.signal;
+    return new Promise(() => {});
+  };
+  try {
+    const playback = new MorphPlayback(overlay);
+    const first = early(playback, "a");
+    const second = early(playback, "a");
+    await settled();
+    const called = [signal?.aborted];
+    first();
+    called.push(signal?.aborted);
+    second();
+    called.push(signal?.aborted);
+    return called;
+  } finally {
+    window.fetch = own;
+  }
+}
+
 async function artifactsAskedFor(keys: string[], megabytes: number) {
   const asked: string[] = [];
   const own = window.fetch;
@@ -99,8 +127,7 @@ async function artifactsAskedFor(keys: string[], megabytes: number) {
   try {
     const playback = new MorphPlayback(overlay);
     for (const key of keys) {
-      const ref: MorphRef = { morphs: ["blink"], key, image: key, selection: "{}", groups: [], src: key };
-      playback.request([{ morph: { plays: [{ ref }] } as never }]);
+      early(playback, key);
       await settled();
     }
   } finally {
@@ -109,4 +136,4 @@ async function artifactsAskedFor(keys: string[], megabytes: number) {
   return asked;
 }
 
-Object.assign(window, { parsesPerRaster, drawOutline, showOutline, drawTwice, artifactsAskedFor });
+Object.assign(window, { parsesPerRaster, drawOutline, showOutline, drawTwice, artifactsAskedFor, callsOff });

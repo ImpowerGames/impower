@@ -73,6 +73,11 @@ describe("what a look no longer shown leaves behind (#3524)", () => {
     ]);
   });
 
+  test("an artifact asked for early is called off once nobody wants it, and not before", { timeout: 60_000 }, async () => {
+    const aborted = await inChromium((page) => page.evaluate(() => (window as unknown as { callsOff(): Promise<unknown> }).callsOff()));
+    expect(aborted).toEqual([false, false, true]);
+  });
+
   test("artifacts no look uses are kept to 8 MB, the one used longest ago dropped first", { timeout: 60_000 }, async () => {
     const asked = await inChromium((page) =>
       page.evaluate(() => (window as unknown as { artifactsAskedFor(keys: string[], megabytes: number): Promise<string[]> }).artifactsAskedFor(["a", "b", "c", "c", "b", "a"], 3)),
