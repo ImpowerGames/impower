@@ -1,5 +1,5 @@
 import { type File } from "@impower/sparkdown/src/compiler/types/File";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import type { Clock } from "../../src/game/core/classes/Clock";
 import { Coordinator } from "../../src/game/core/classes/Coordinator";
 import type { Game } from "../../src/game/core/classes/Game";
@@ -168,6 +168,28 @@ describe("a previewed line and the looping sounds heard with it show together (#
     h.holdAudioLoads(false);
     h.releaseAudioLoads();
     await flushMicrotasks(60);
+    expect(startsOf(h, "audio.theme")).toHaveLength(1);
+  });
+
+  test("a loop given up on is waited for again once its file changes", async () => {
+    const h = await stopped(true);
+    await move(h, MUSIC);
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
+    h.flushTimers();
+    expect(warned).toHaveBeenCalledWith(
+      `spark-engine: audio still loading after ${LIMIT_SECONDS}s: audio.theme`,
+    );
+    warned.mockRestore();
+    await flushMicrotasks(60);
+    await move(h, QUIET);
+    const theme = h.game.module.audio.context.audio!["theme"] as { src: string };
+    theme.src = "https://example.com/theme-fixed.mp3";
+    const shown = await move(h, MUSIC);
+    expect(shown.yet).toBe(false);
+    h.holdAudioLoads(false);
+    h.releaseAudioLoads();
+    await flushMicrotasks(60);
+    expect(shown.yet).toBe(true);
     expect(startsOf(h, "audio.theme")).toHaveLength(1);
   });
 

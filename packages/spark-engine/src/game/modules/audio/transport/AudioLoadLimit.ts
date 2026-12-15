@@ -5,7 +5,8 @@ export interface AudioLoad {
   promise: Promise<unknown>;
 }
 
-const loadId = (data: LoadAudioPlayerParams): string => `${data.channel}/${data.key}`;
+const loadId = (data: LoadAudioPlayerParams): string =>
+  `${data.channel}/${data.key}/${data.src ?? ""}`;
 
 export class AudioLoadLimit {
   private readonly _setTimeout: (handler: () => void, timeoutMs: number) => unknown;
@@ -52,9 +53,13 @@ export class AudioLoadLimit {
     if (timeoutSeconds > 0) {
       this._setTimeout(() => {
         if (!over) {
-          for (const { data } of waiting) {
-            data.forEach((d) => this.giveUp(d));
-          }
+          const missing = [...waiting].flatMap(({ data }) => data);
+          missing.forEach((d) => this.giveUp(d));
+          console.warn(
+            `spark-engine: audio still loading after ${Math.round(timeoutSeconds * 10) / 10}s: ${missing
+              .map((d) => d.key)
+              .join(", ")}`,
+          );
           finish();
         }
       }, timeoutSeconds * 1000);
