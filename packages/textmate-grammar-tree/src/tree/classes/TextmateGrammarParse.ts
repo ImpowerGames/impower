@@ -10,6 +10,7 @@ import {
 import { Compiler, type CompilerJournal } from "../../compiler/classes/Compiler";
 import { FlatBufferCursor } from "../../compiler/classes/FlatBufferCursor";
 import { type IReusedRecords } from "../../compiler/types/IReusedRecords";
+import { runRecords } from "../../compiler/utils/runRecords";
 import { NodeID } from "../../core/enums/NodeID";
 import { Grammar } from "../../grammar/classes/Grammar";
 import { ResumableTokenizer } from "../../grammar/classes/ResumableTokenizer";
@@ -170,7 +171,7 @@ export class TextmateGrammarParse implements PartialParse {
       const maxBufferLength = result.maxBufferLength;
       const reused = result.reused.map((b) =>
         "buffer" in b
-          ? new TreeBuffer(b.buffer, b.length, nodeSet)
+          ? (b.tree ??= new TreeBuffer(b.buffer, b.length, nodeSet))
           : this.reusedTree(b, maxBufferLength),
       ) as unknown as readonly Tree[];
       const tree = Tree.build({
@@ -197,17 +198,19 @@ export class TextmateGrammarParse implements PartialParse {
 
   protected reusedTree(run: IReusedRecords, maxBufferLength: number): Tree {
     if (!run.tree || run.maxBufferLength !== maxBufferLength) {
-      const records = run.records();
+      const { records, reused } = runRecords(run, maxBufferLength);
       const built = Tree.build({
         topID: NodeID.none,
         buffer: new FlatBufferCursor(records, records.length),
         nodeSet: this.nodeSet,
+        reused: reused as unknown as readonly Tree[],
         start: 0,
         length: run.length,
         maxBufferLength,
       });
       run.tree = new Tree(NodeType.none, built.children, built.positions, run.length);
       run.maxBufferLength = maxBufferLength;
+      run.previous = undefined;
     }
     return run.tree;
   }
