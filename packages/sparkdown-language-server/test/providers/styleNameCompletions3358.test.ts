@@ -1,0 +1,66 @@
+import { describe, expect, it } from "vitest";
+import { accept, completeAt } from "./braceCompletionHarness";
+
+const program = {
+  context: {
+    style: {
+      exchange_bubble: { $type: "style", $name: "exchange_bubble" },
+      textbox_content: { $type: "style", $name: "textbox_content" },
+      base: { $type: "style", $name: "base" },
+    },
+    animation: {
+      exchange_fade: { $type: "animation", $name: "exchange_fade" },
+    },
+  },
+} as any;
+
+const labels = (source: string) =>
+  completeAt(source, program).map((item) => String(item.label));
+
+describe("style name completion in a define style header", () => {
+  it("offers matching style names at the name position", () => {
+    const offered = labels("define style.exch|\n");
+    expect(offered).toContain("exchange_bubble");
+    expect(offered).not.toContain("textbox_content");
+    expect(offered).not.toContain("exchange_fade");
+  });
+
+  it("offers every style name right after the kind", () => {
+    const offered = labels("define style.|\n");
+    expect(offered).toEqual(
+      expect.arrayContaining(["exchange_bubble", "textbox_content", "base"]),
+    );
+    expect(offered).not.toContain("exchange_fade");
+  });
+
+  it("completes the typed name when accepted", () => {
+    const source = "define style.exch|\n";
+    const item = completeAt(source, program).find(
+      (i) => i.label === "exchange_bubble",
+    )!;
+    expect(accept(source, item).text).toBe("define style.exchange_bubble\n");
+  });
+
+  it("offers style names after as", () => {
+    expect(labels("define style.panel as |\n")).toEqual(
+      expect.arrayContaining(["exchange_bubble", "textbox_content", "base"]),
+    );
+    expect(labels("define style.panel as exch|\n")).toContain(
+      "exchange_bubble",
+    );
+  });
+
+  it("still offers the body brace after a finished name", () => {
+    expect(labels("define style.exchange_bubble |\n")).toEqual(["{"]);
+    expect(labels("define style.panel as base |\n")).toEqual(["{"]);
+  });
+
+  it("does not offer style names after the brace or inside a body", () => {
+    expect(labels("define style.panel {|\n}\n")).not.toContain(
+      "exchange_bubble",
+    );
+    expect(labels("define style.panel {\n  |\n}\n")).not.toContain(
+      "exchange_bubble",
+    );
+  });
+});
