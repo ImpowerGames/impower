@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { CompileProgramMessage } from "@impower/sparkdown/src/compiler/classes/messages/CompileProgramMessage";
-import { createPlayerHarness, MAIN_URI, settle } from "./playerHarness";
+import { atRest, createPlayerHarness, MAIN_URI, settle } from "./playerHarness";
 
 const IMAGES = `define BG as image with
   src = "https://example.com/bg.png"
@@ -128,22 +128,6 @@ const rangeIn = (text: string, find: string) => {
 
 const applied = (text: string, edits: readonly Edit[]) =>
   edits.reduce((now, { find, replace }) => now.replace(find, () => replace), text);
-
-const paintsNothing = (node: any) =>
-  node.class === "instance" &&
-  node.tag === "span" &&
-  !node.children &&
-  !node.attrs &&
-  (node.style === undefined || node.style === "background-image: none;");
-
-const atRest = (node: any): any => {
-  if (!node?.children) {
-    return node;
-  }
-  const { children, ...rest } = node;
-  const kept = children.filter((child: any) => !paintsNothing(child)).map(atRest);
-  return kept.length > 0 ? { ...rest, children: kept } : rest;
-};
 
 async function player(text: string, line: number, refuse: boolean) {
   const h = await createPlayerHarness({

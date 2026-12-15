@@ -2,7 +2,7 @@ import { AddCompilerFileMessage } from "@impower/sparkdown/src/compiler/classes/
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DisplayPreviewMessage } from "../../src/main/workers/messages/DisplayPreviewMessage";
 import { programIdentity } from "../../src/utils/programIdentity";
-import { createPlayerHarness, MAIN_URI, settle } from "./playerHarness";
+import { atRest, createPlayerHarness, MAIN_URI, settle } from "./playerHarness";
 
 const SOURCE = `define BG as image with
   src = "https://example.com/bg.png"
@@ -817,25 +817,6 @@ async function twins<T>(
   const full = await take(true);
   return { a, full };
 }
-
-const paintsNothing = (node: any) =>
-  node.class === "instance" &&
-  node.tag === "span" &&
-  !node.children &&
-  !node.attrs &&
-  (node.style === undefined || node.style === "background-image: none;");
-
-const atRest = (node: any): any => {
-  if (!node || typeof node !== "object") {
-    return node;
-  }
-  if (!node.children) {
-    return node;
-  }
-  const { children, ...rest } = node;
-  const kept = children.filter((child: any) => !paintsNothing(child)).map(atRest);
-  return kept.length > 0 ? { ...rest, children: kept } : rest;
-};
 
 const ops = (sent: any[]): any[] =>
   sent.flatMap((m) =>
