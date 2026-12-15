@@ -521,6 +521,52 @@ end
   expect({ cleared: picturesOn(cleared!), kept: picturesOn(kept!) }).toEqual({ cleared: ["ui_box"], kept: ["portrait"] });
 });
 
+const PARTIAL_EXTENDED = (tail: string) => `define hero as character with
+  name = "HERO"
+end
+
+layout main {
+  box #clear {
+    image
+  }
+  box {
+    image
+  }
+  dialogue #clear {
+    text
+  }
+}
+
+${STYLED_BOX}
+scene start
+  [[show box portrait]]
+
+  HERO:
+    Line one.
+
+  HERO: Line two .. >
+  .. ${tail}
+end
+`;
+
+test("an edit of an extended beat keeps a partially marked #clear box's style picture on every frame after its line picture was cleared", async () => {
+  const initial = PARTIAL_EXTENDED("and more before.");
+  const line = initial.split("\n").findIndex((l) => l.includes("and more before."));
+  const { h, show, tick } = await previewing(initial);
+  await show(initial, "and more before.");
+  const [cleared, kept] = [...h.overlay.querySelectorAll(".box")] as HTMLElement[];
+  expect({ cleared: picturesOn(cleared!), kept: picturesOn(kept!) }).toEqual({ cleared: ["ui_box"], kept: ["portrait"] });
+
+  await h.edit(PARTIAL_EXTENDED("and more after."), line);
+  const frames = [picturesOn(cleared!)];
+  await tick();
+  frames.push(picturesOn(cleared!));
+  await tick();
+  frames.push(picturesOn(cleared!));
+  expect(frames).toEqual([["ui_box"], ["ui_box"], ["ui_box"]]);
+  expect(picturesOn(kept!)).toEqual(["portrait"]);
+});
+
 test("the line after a previewed extended beat still empties a #clear box's line picture", async () => {
   const text = `define hero as character with
   name = "HERO"

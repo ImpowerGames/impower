@@ -22,7 +22,7 @@ const report = (args) => {
   }
 };
 
-const edits = (column) => [0, 1, 2].flatMap((i) => ["--insert", `24:${column + i}=${"xyz"[i]}`]);
+const edits = (column, line = 24) => [0, 1, 2].flatMap((i) => ["--insert", `${line}:${column + i}=${"xyz"[i]}`]);
 
 const cases = [
   {
@@ -38,6 +38,11 @@ const cases = [
       "--play", "start", "--probe", start, "--advance", "2", "--probe", read, "--play", "stop",
     ],
     lines: ["Second line.", "Third line."],
+  },
+  {
+    name: "edits of an extended beat after a partially marked #clear box's line picture was cleared",
+    args: ["ui", "--project", path.join(fixtures, "partial-extended"), "--scrub", "35", "--probe", start, ...edits(22, 35), "--probe", read],
+    lines: [],
   },
 ];
 

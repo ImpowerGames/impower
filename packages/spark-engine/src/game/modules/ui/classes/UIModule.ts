@@ -1463,7 +1463,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (!carried) {
       return [];
     }
-    const parked = new Set(Object.values(this._clearedStyleShows ?? {}).flatMap((shows) => Object.keys(shows)));
+    const parked = new Map<string, Record<string, ImageState[]>>();
+    for (const shows of Object.values(this._clearedStyleShows ?? {})) {
+      for (const id of Object.keys(shows)) {
+        parked.set(id, shows);
+      }
+    }
     const tasks: Promise<void>[] = [];
     for (const element of this.styleImageElements()) {
       const picture = carried.get(element.id);
@@ -1471,11 +1476,16 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       if (picture === undefined || record?.wrote !== undefined) {
         continue;
       }
-      if (record && (record.held || parked.has(element.id))) {
+      const slot = parked.get(element.id);
+      if (record?.held && slot) {
         record.wrote = picture;
         continue;
       }
       const written = this.applyStyleImage(element, picture);
+      const shows = this._state.styleImage?.[element.id]?.shows;
+      if (slot && shows) {
+        slot[element.id] = structuredClone(shows);
+      }
       if (written) {
         tasks.push(written);
       }
