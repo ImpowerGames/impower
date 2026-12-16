@@ -1,4 +1,5 @@
 import type { GrammarSyntaxNode } from "@impower/textmate-grammar-tree/src/tree/types/GrammarSyntaxNode";
+import type { LinkedNode, NodeOf, SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { ErrorType } from "../../../inkjs/compiler/Parser/ErrorType";
 import type { SparkdownNodeName } from "../../types/SparkdownNodeName";
@@ -9,10 +10,10 @@ import { nodeNameSet } from "../../utils/nodeNameSet";
 
 const LUAU_LOOPS = nodeNameSet(["LuauWhileLoop", "LuauForLoop"]);
 
-export function loopBodyBlock(
-  loop: GrammarSyntaxNode<SparkdownNodeName>,
-): GrammarSyntaxNode<SparkdownNodeName> | undefined {
-  return getDescendent(["LuauDoBlock", "LuauSparkdownDoBlock", "LuauSparkdownExplicitDoBlock"], loop);
+export function loopBodyBlock<N extends SyntaxNodeLike>(loop: N): NodeOf<N> | undefined {
+  return getDescendent(["LuauDoBlock", "LuauSparkdownDoBlock", "LuauSparkdownExplicitDoBlock"], loop as unknown as LinkedNode) as
+    | NodeOf<N>
+    | undefined;
 }
 
 export function findLoopDoBlock(
@@ -20,8 +21,8 @@ export function findLoopDoBlock(
   ctx: LowerContext,
 ): GrammarSyntaxNode<SparkdownNodeName> | undefined {
   const node = loop as GrammarSyntaxNode<SparkdownNodeName>;
-  const doBlock = loopBodyBlock(node);
-  if (doBlock) return doBlock;
+  const doBlock = loopBodyBlock(loop);
+  if (doBlock) return doBlock as GrammarSyntaxNode<SparkdownNodeName>;
   if (isStoryHeaderOnlyLoop(loop)) return undefined;
   if (LUAU_LOOPS.has(loop.name)) return undefined;
   const keyword =

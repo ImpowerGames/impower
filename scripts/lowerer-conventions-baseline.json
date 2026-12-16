@@ -10,7 +10,6 @@
     "packages/sparkdown/src/compiler/lower/utils/lowerTagContent.ts": 2,
     "packages/sparkdown/src/compiler/lower/utils/statementShape.ts": 1,
     "packages/sparkdown/src/compiler/lower/utils/validateAssignmentValue.ts": 3,
-    "packages/sparkdown/src/compiler/lower/utils/validateBlockEnds.ts": 2,
     "packages/sparkdown/src/compiler/lower/utils/validateDefineStructure.ts": 3
   },
   "parentNames": {

@@ -1636,6 +1636,9 @@ export class ScriptEditorController {
                     },
                     contentChanges,
                     changedAt: Date.now(),
+                    ...(tr.isUserEvent("input.complete")
+                      ? { acceptsCompletion: true }
+                      : {}),
                     selection,
                   }),
                   this.host,

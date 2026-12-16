@@ -12,6 +12,7 @@ import {
   type InputTable,
   type Outcome,
   type ProjectInputs,
+  type ProjectItem,
   type ProjectReadView,
   type StatementValidator,
   type Table,
@@ -28,7 +29,12 @@ export interface ValidatedDocument {
   range(from: number, to: number): Range;
 }
 
+export interface ProjectPlace extends ProjectItem {
+  uri: string;
+}
+
 export interface ValidationScripts {
+  readonly project?: ProjectPlace;
   readonly uris: readonly string[];
   document(uri: string): ValidatedDocument | undefined;
   tree(uri: string): Tree | undefined;
@@ -107,25 +113,37 @@ const sameMarks = (kept: readonly PlacedMark[] | undefined, marks: readonly Plac
   kept.length === marks.length &&
   kept.every((item, i) => item.mark === marks[i]!.mark && item.from === marks[i]!.from && item.length === marks[i]!.length);
 
-const bufferTokens = new WeakMap<object, Map<number, object>>();
+const bufferedStatements = new WeakMap<object, Map<number, string>>();
 
-const statementIdentity = (node: SyntaxNode): object | undefined => {
+const structureOf = (nodes: Uint16Array, at: number): string => {
+  const from = nodes[at + 1]!;
+  let structure = "";
+  for (let i = at; i < nodes[at + 3]!; i += 4) {
+    structure += String.fromCharCode(nodes[i]!, nodes[i + 1]! - from, nodes[i + 2]! - from, nodes[i + 3]! - at);
+  }
+  return structure;
+};
+
+const statementIdentity = (
+  node: SyntaxNode,
+  read: (from: number, to: number) => string,
+): object | string | undefined => {
   if (node.tree) return node.tree;
-  const internals = node as unknown as { context?: { buffer?: object }; index?: unknown };
+  const internals = node as unknown as { context?: { buffer?: { buffer: Uint16Array } }; index?: unknown };
   const buffer = internals.context?.buffer;
   const index = internals.index;
   if (!buffer || typeof index !== "number") return undefined;
-  let tokens = bufferTokens.get(buffer);
-  if (!tokens) {
-    tokens = new Map();
-    bufferTokens.set(buffer, tokens);
+  let statements = bufferedStatements.get(buffer);
+  if (!statements) {
+    statements = new Map();
+    bufferedStatements.set(buffer, statements);
   }
-  let token = tokens.get(index);
-  if (!token) {
-    token = {};
-    tokens.set(index, token);
+  let identity = statements.get(index);
+  if (identity === undefined) {
+    identity = structureOf(buffer.buffer, index) + read(node.from, node.to);
+    statements.set(index, identity);
   }
-  return token;
+  return identity;
 };
 
 interface NameArray {
@@ -319,6 +337,7 @@ class Session {
   }
 
   stillValid(reads: readonly RecordedRead[]): boolean {
+    if (reads.length === 0) return true;
     const previous = this.time("compare");
     try {
       for (const read of reads) {
@@ -584,6 +603,9 @@ export class ProjectValidationRunner {
     }
     const relative = shift(outcomes, -itemFrom);
     if (this.strict) {
+      if (reads.length === 0 && outcomes.some((outcome) => outcome.kind === "diagnostic")) {
+        throw new Error(`Validator ${validator.name} reported without reading the project: that report belongs to a LocalSyntaxRule or a ScriptRule`);
+      }
       deepFreeze(outcomes);
       deepFreeze(relative);
       deepFreeze(facts);
@@ -625,7 +647,34 @@ export class ProjectValidationRunner {
         items,
       };
     });
-    const nodeStates = states.filter((state) => "nodes" in state.validator.items);
+    const nodeStates = states.filter((state) => state.validator.items !== "project" && "nodes" in state.validator.items);
+    const project = scripts.project;
+    const projectDocument = project && scripts.document(project.uri);
+    if (project && projectDocument) {
+      const key = `${project.from}:${project.to}`;
+      const item: ProjectItem = { from: project.from, to: project.to };
+      for (const state of states) {
+        if (state.validator.items !== "project") continue;
+        const kept = state.previousByUri?.get(project.uri)?.get(key);
+        let entry: ResultEntry;
+        if (this.reusable(session, kept, project.to - project.from)) {
+          state.work.reused += 1;
+          entry = kept;
+        } else {
+          evaluatedIn(state.work, project.uri);
+          entry = this.evaluate(session, state.validator, item, 0, project.to - project.from);
+        }
+        state.nextByUri.set(project.uri, new Map([[key, entry]]));
+        for (const outcome of entry.outcomes) {
+          placed.push({
+            uri: project.uri,
+            range: projectDocument.range(outcome.from, outcome.to),
+            validator: state.validator.name,
+            outcome,
+          });
+        }
+      }
+    }
     for (const uri of scripts.uris) {
       const document = scripts.document(uri);
       const tree = scripts.tree(uri);
@@ -637,6 +686,7 @@ export class ProjectValidationRunner {
       };
       for (const state of states) {
         const items = state.validator.items;
+        if (items === "project") continue;
         const next = new Map<unknown, ResultEntry>();
         state.nextByUri.set(uri, next);
         if ("annotations" in items) {
@@ -759,8 +809,9 @@ export class ProjectValidationRunner {
     document: ValidatedDocument,
     tree: Tree,
   ): void {
+    const read = (from: number, to: number) => document.read(from, to);
     for (let node = tree.topNode.firstChild; node; node = node.nextSibling) {
-      const key = statementIdentity(node);
+      const key = statementIdentity(node, read);
       const length = node.to - node.from;
       const rebuilt: { state: (typeof states)[number]; outcomes: Outcome[]; reads: RecordedRead[]; facts: (readonly [string, unknown])[] }[] = [];
       for (const state of states) {
@@ -788,7 +839,6 @@ export class ProjectValidationRunner {
         }
       }
       const statement = node;
-      const read = (from: number, to: number) => document.read(from, to);
       const cursor = node.cursor();
       let depth = 0;
       for (;;) {

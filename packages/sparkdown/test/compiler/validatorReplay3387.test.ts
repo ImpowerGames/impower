@@ -49,7 +49,31 @@ const SURFACE = [
   "  }",
   "}",
   "",
+  "style tray {",
+  "  @showing(text) { color = red }",
+  "  @showing(image) { color = red }",
+  "}",
+  "",
+  "define board as layout with",
+  "  panel = { text = 1 }",
+  "end",
+  "",
+  "define gem as object with",
+  "end",
+  "",
+  "define gem.ruby as lamp with",
+  "end",
+  "",
+  "animation swell {",
+  "  keyframes {",
+  "    from { scale = 1 }",
+  "    to { scale = 2 }",
+  "  }",
+  "}",
+  "",
   "scene extra",
+  "  @clokk: 12:00",
+  "  [[hide tray with swell]]",
   "  [[hide hero]]",
   "  [[hide tray]]",
   "  STRANGER:",
@@ -134,7 +158,7 @@ describe("replaying every evaluation against only what it read (#3387)", () => {
     expect(mismatches(evaluations)).toEqual([]);
   });
 
-  test("a validator with a second path to the project fails its replay", () => {
+  const runOverOneStatement = (validator: StatementValidator<AnnotationItem<{ name: string }>>) => {
     const [script, statementType, nameType] = ["Script", "Statement", "Name"].map((name, id) => NodeType.define({ id, name, top: id === 0 })) as [
       NodeType,
       NodeType,
@@ -143,21 +167,12 @@ describe("replaying every evaluation against only what it read (#3387)", () => {
     const text = "show bg";
     const mark = SparkdownAnnotation.mark({ name: "bg" });
     const tree = new Tree(script, [new Tree(statementType, [new Tree(nameType, [], [], 2)], [5], text.length)], [0], text.length);
-    const outside = { declared: false };
-    const sneaky: StatementValidator<AnnotationItem<{ name: string }>> = {
-      name: "sneaky",
-      items: { annotations: "references" },
-      check: (item, read) =>
-        read.has("image", item.value.name) || outside.declared
-          ? []
-          : [{ kind: "diagnostic", from: item.from, to: item.to, code: "missing", severity: DiagnosticSeverity.Warning, message: "missing" }],
-    };
     const runner = new ProjectValidationRunner({ strict: true });
     runner.run({
       program: { uri: "file:///s.sd", scripts: { "file:///s.sd": 1 }, files: {} } as SparkProgram,
       commit: true,
       fill: [],
-      check: [sneaky],
+      check: [validator],
       scripts: () => ({
         uris: ["file:///s.sd"],
         document: () => ({
@@ -169,6 +184,36 @@ describe("replaying every evaluation against only what it read (#3387)", () => {
       }),
       context: () => ({}),
       inputs: () => ({}),
+    });
+    return runner;
+  };
+
+  const missing = (item: AnnotationItem<unknown>) => ({
+    kind: "diagnostic" as const,
+    from: item.from,
+    to: item.to,
+    code: "missing",
+    severity: DiagnosticSeverity.Warning,
+    message: "missing",
+  });
+
+  test("a validator that reports without reading the project is refused by name", () => {
+    expect(() =>
+      runOverOneStatement({ name: "single-script", items: { annotations: "references" }, check: (item) => [missing(item)] }),
+    ).toThrow("Validator single-script reported without reading the project");
+  });
+
+  test("a validator that reads nothing and reports nothing is not refused", () => {
+    const runner = runOverOneStatement({ name: "idle", items: { annotations: "references" }, check: () => [] });
+    expect(mismatches(runner.evaluations)).toEqual([]);
+  });
+
+  test("a validator with a second path to the project fails its replay", () => {
+    const outside = { declared: false };
+    const runner = runOverOneStatement({
+      name: "sneaky",
+      items: { annotations: "references" },
+      check: (item, read) => (read.has("image", item.value.name) || outside.declared ? [] : [missing(item)]),
     });
     expect(mismatches(runner.evaluations)).toEqual([]);
     outside.declared = true;

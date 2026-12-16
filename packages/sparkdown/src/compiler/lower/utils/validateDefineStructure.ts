@@ -20,7 +20,7 @@ const TRIVIA = new Set([
   "RequiredWhitespace",
 ]);
 
-export function isTrivia(node: SyntaxNode): boolean {
+export function isTrivia(node: { readonly name: string }): boolean {
   return TRIVIA.has(node.name) || node.name.includes("Comment");
 }
 
@@ -42,7 +42,7 @@ export function makeSource(
 export function lineTextSpan(
   from: number,
   limit: number,
-  ctx: LowerContext,
+  ctx: Pick<LowerContext, "read">,
 ): { from: number; to: number; text: string } | null {
   const text = ctx.read(from, limit);
   const start = text.search(/\S/);

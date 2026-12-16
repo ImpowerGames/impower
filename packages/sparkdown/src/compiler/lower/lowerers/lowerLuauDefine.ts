@@ -1,3 +1,4 @@
+import type { NodeOf, SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import { isExplicitRuleName } from "../../utils/explicitRuleNames";
 import { nodeNameSet } from "../../utils/nodeNameSet";
 import { luauStatementErrors, type LuauStatementError } from "../../utils/luauStatementError";
@@ -144,7 +145,7 @@ export function reportDefineStatement(
   return last;
 }
 
-type PropertyValues = ReturnType<typeof propertyValueNodes>;
+type PropertyValues = ReturnType<typeof propertyValueNodes<SyntaxNode>>;
 
 export function propertyValuesOf(propNode: SyntaxNode, ctx: LowerContext): () => PropertyValues {
   let values: PropertyValues | undefined;
@@ -794,29 +795,29 @@ function reportUnreadValueErrors(propNode: SyntaxNode, ctx: LowerContext): void 
 
 export const VALUE_ENDS = nodeNameSet(["LuauDefineBlock", "LuauCommaSeparator", "LuauSemicolonSeparator"]);
 
-export function propertyValueNodes(
-  propNode: SyntaxNode,
+export function propertyValueNodes<N extends SyntaxNodeLike>(
+  propNode: N,
   ctx: LowerContext,
 ): {
-  opNode: SyntaxNode | undefined;
-  consumed: SyntaxNode[];
-  reading: ReturnType<typeof readExpressionAst>;
+  opNode: NodeOf<N> | undefined;
+  consumed: NodeOf<N>[];
+  reading: ReturnType<typeof readExpressionAst<NodeOf<N>>>;
 } {
   const own = findChildByName(propNode, "LuauPropertyDefinition_content");
   const opNode = (own && ownAssignmentOperation(own)) ?? undefined;
-  const valueNodes = opNode ? containerValueNodes(opNode) : [];
+  const valueNodes = (opNode ? containerValueNodes(opNode) : []) as NodeOf<N>[];
   const candidates = [...valueNodes];
   for (let next = propNode.nextSibling; next; next = next.nextSibling) {
     if (opNode && next.to <= opNode.to) continue;
     if (isDefineMember(next) || VALUE_ENDS.has(next.name)) break;
-    candidates.push(next);
+    candidates.push(next as NodeOf<N>);
   }
   const continued = readExpressionAst(candidates, ctx);
   const end = continued ? rangeOf(continued.expr.location, ctx).to : propNode.to;
   const consumed = end <= propNode.to ? valueNodes : candidates.filter((node) => node.from < end);
   const trailing = candidates.slice(consumed.length);
   const whole = trailing.length === 0 || (continued !== null && continued.source.errors.length === 0 && trailing.every(isTrivia));
-  return { opNode, consumed, reading: whole ? continued : null };
+  return { opNode: opNode as NodeOf<N> | undefined, consumed, reading: whole ? continued : null };
 }
 
 const OWN_OPERATION_NAMES: ("LuauAssignmentOperation" | "LuauSparkdownExplicitAssignmentOperation" | "LuauPropertyColonOperation")[] = [
@@ -826,11 +827,11 @@ const OWN_OPERATION_NAMES: ("LuauAssignmentOperation" | "LuauSparkdownExplicitAs
 ];
 const OWN_OPERATIONS = nodeNameSet(OWN_OPERATION_NAMES);
 
-function ownAssignmentOperation(content: SyntaxNode): SyntaxNode | null {
+function ownAssignmentOperation(content: SyntaxNodeLike): SyntaxNodeLike | null {
   for (let child = content.firstChild; child; child = child.nextSibling) {
     if (OWN_OPERATIONS.has(child.name)) return child;
     if (child.name === "LuauDefineBlockAssignment") return null;
-    const inner = getDescendent(OWN_OPERATION_NAMES, child);
+    const inner: SyntaxNodeLike | undefined = getDescendent(OWN_OPERATION_NAMES, child);
     if (inner) return inner;
   }
   return null;
@@ -845,17 +846,18 @@ interface DefineKey {
 const readParenKey = (keyNode: SyntaxNode, ctx: LowerContext): string =>
   parenKeyText(keyNode, (from, to) => ctx.read(from, to));
 
-export function readBracketKey(indexNode: SyntaxNode, ctx: LowerContext): DefineKey | null {
+export function constantBracketKey(expr: AstExpr | undefined, ctx: LowerContext): DefineKey | null {
+  if (!(expr instanceof AstExprConstantString) || expr.quoteStyle === QuoteStyle.QuotedRaw) return null;
+  const range = rangeOf(expr.location, ctx);
+  const value = luauEscapedBytes(stripQuotes(ctx.read(range.from, range.to)));
+  return { name: luauStringText(value), ...(value.raw ? { nameBytes: value.bytes } : {}) };
+}
+
+function readBracketKey(indexNode: SyntaxNode, ctx: LowerContext): DefineKey | null {
   const key = readExpressionAst(containerValueNodes(indexNode), ctx);
   if (key) reportReadingErrors(key.source.errors, indexNode, ctx, "string");
-  if (
-    key?.expr instanceof AstExprConstantString &&
-    key.expr.quoteStyle !== QuoteStyle.QuotedRaw
-  ) {
-    const range = rangeOf(key.expr.location, ctx);
-    const value = luauEscapedBytes(stripQuotes(ctx.read(range.from, range.to)));
-    return { name: luauStringText(value), ...(value.raw ? { nameBytes: value.bytes } : {}) };
-  }
+  const constant = constantBracketKey(key?.expr, ctx);
+  if (constant) return constant;
   if (!key) return null;
   const keyExpr = lowerExpression(key.expr, key.source, ctx);
   if (!keyExpr) return null;
@@ -863,7 +865,7 @@ export function readBracketKey(indexNode: SyntaxNode, ctx: LowerContext): Define
   return { name: "", keyExpr };
 }
 
-export function modifiersOf(propNode: SyntaxNode, ctx: LowerContext): { scope: string; access: string } {
+export function modifiersOf(propNode: SyntaxNodeLike, ctx: LowerContext): { scope: string; access: string } {
   const begin = findChildByName(propNode, "LuauPropertyDefinition_begin");
   const scopeNode = begin ? getDescendent("LuauScopeModifier", begin) : null;
   const accessNode = begin ? getDescendent("LuauAccessModifier", begin) : null;
