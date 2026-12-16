@@ -4021,13 +4021,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   setMotion(motion: boolean, still = false, endsTransitions = true): void {
     this._endsTransitions = endsTransitions;
     if (!motion) {
-      this._settlingMotion = true;
-      try {
-        this.settleLine();
-        this.settlePresence();
-      } finally {
-        this._settlingMotion = false;
-      }
+      this.settleLine();
+      this.settlePresence();
     }
     this._motion = motion;
     this._still = still;
@@ -4286,13 +4281,25 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected settleLine(line = this._line): void {
     if (line && this._line === line) {
-      line.settle();
-      this.endLine(line, null);
-      for (const motion of line.motions) {
-        motion.settle();
-      }
-      this.endLeave(line);
-      this.runAfterLeave(line);
+      this.whileSettling(() => {
+        line.settle();
+        this.endLine(line, null);
+        for (const motion of line.motions) {
+          motion.settle();
+        }
+        this.endLeave(line);
+        this.runAfterLeave(line);
+      });
+    }
+  }
+
+  protected whileSettling(work: () => void): void {
+    const settling = this._settlingMotion;
+    this._settlingMotion = true;
+    try {
+      work();
+    } finally {
+      this._settlingMotion = settling;
     }
   }
 
@@ -4610,14 +4617,16 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this._leaving.clear();
     const motions = [...this._presence];
     this._presence.clear();
-    for (const [element, leave] of leaving) {
-      if (this.attached(element)) {
-        leave.hide(false);
+    this.whileSettling(() => {
+      for (const [element, leave] of leaving) {
+        if (this.attached(element)) {
+          leave.hide(false);
+        }
       }
-    }
-    for (const [element, motion] of motions) {
-      this.settleElement(element, motion);
-    }
+      for (const [element, motion] of motions) {
+        this.settleElement(element, motion);
+      }
+    });
   }
 
   protected settleElement(element: Element, motion: PresenceRecord): void {

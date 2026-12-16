@@ -99,14 +99,18 @@ describe("the settled mark on what a display without motion sends (I-3543)", () 
   });
 
   test("a played beat that ends on its own sends no settled mark, through the still it rests on", async () => {
-    const h = await harness();
-    await h.preview(lineOf("SAM: Hello there."));
+    const h = createHarness(LEAVING);
+    await h.ready;
+    composeBeats(h);
+    const line = (text: string) => LEAVING.split("\n").findIndex((l) => l.includes(text));
+    await h.preview(line("SAM: Hello there."));
     await flushMicrotasks(10);
     h.reset();
-    await playToItsEnd(h, lineOf("The door opens."));
+    await playToItsEnd(h, line("The door opens."));
     const played = sent(h, "ui/beat").filter((m) => typeof m.params.time === "number");
     expect(played.length).toBeGreaterThan(0);
     expect(sent(h, "ui/beat").every((m) => m.params.settled !== true)).toBe(true);
+    expect(sent(h, "ui/batch").every((m) => m.params.settled !== true)).toBe(true);
   });
 
   test("after a played beat ends on its own, a reconnect and a click on another line mark everything they send", async () => {
@@ -144,28 +148,51 @@ describe("the settled mark on what a display without motion sends (I-3543)", () 
   });
 
   test("a step back while a layout is still leaving marks the batch that retires it", async () => {
-    const h = createHarness(LEAVING, 0, { holdPresence: true });
-    await h.ready;
-    composeBeats(h);
-    h.game.context.system.previewing = undefined;
-    h.game.start();
-    for (let i = 0; i < 100 && !(h.game as any)._coordinator?._finishedExecution; i += 1) {
-      h.game.update(tick(50));
-      await flushMicrotasks(5);
-    }
-    h.game.clickedToContinue();
-    for (let i = 0; i < 20; i += 1) {
-      h.game.update(tick(16));
-      await flushMicrotasks(5);
-    }
-    expect(h.heldPresence().length).toBeGreaterThan(0);
-    h.reset();
+    const h = await whileLeaving();
     await h.game.rollBack("beat");
     await flushMicrotasks(10);
-    const retiring = sent(h, "ui/batch").filter((m) =>
-      (m.params.messages as any[]).some((inner) => inner?.params?.retired === true),
-    );
-    expect(retiring.length).toBeGreaterThan(0);
-    expect(retiring.every((m) => m.params.settled === true)).toBe(true);
+    expectRetiredMarked(h);
+  });
+
+  test("a reconnect while a layout is still leaving marks the batch that retires it", async () => {
+    const h = await whileLeaving();
+    await h.reconnect();
+    await flushMicrotasks(10);
+    expectRetiredMarked(h);
+  });
+
+  test("a reset while a layout is still leaving marks the batch that retires it", async () => {
+    const h = await whileLeaving();
+    h.game.reset();
+    await flushMicrotasks(10);
+    expectRetiredMarked(h);
   });
 });
+
+async function whileLeaving(): Promise<UIHarness> {
+  const h = createHarness(LEAVING, 0, { holdPresence: true });
+  await h.ready;
+  composeBeats(h);
+  h.game.context.system.previewing = undefined;
+  h.game.start();
+  for (let i = 0; i < 100 && !(h.game as any)._coordinator?._finishedExecution; i += 1) {
+    h.game.update(tick(50));
+    await flushMicrotasks(5);
+  }
+  h.game.clickedToContinue();
+  for (let i = 0; i < 20; i += 1) {
+    h.game.update(tick(16));
+    await flushMicrotasks(5);
+  }
+  expect(h.heldPresence().length).toBeGreaterThan(0);
+  h.reset();
+  return h;
+}
+
+function expectRetiredMarked(h: UIHarness) {
+  const retiring = sent(h, "ui/batch").filter((m) =>
+    (m.params.messages as any[]).some((inner) => inner?.params?.retired === true),
+  );
+  expect(retiring.length).toBeGreaterThan(0);
+  expect(retiring.every((m) => m.params.settled === true)).toBe(true);
+}
