@@ -44,6 +44,12 @@ interface TextDocumentState {
   validationNodes?: number;
   skipped: Set<keyof SparkdownAnnotators>;
   requested: Set<keyof SparkdownAnnotators>;
+  warming?: Warming;
+}
+
+interface Warming {
+  key: "compilations";
+  at: number;
 }
 
 export interface SparkdownDocumentSnapshot {
@@ -56,6 +62,7 @@ export interface SparkdownDocumentSnapshot {
   annotators: SparkdownCombinedAnnotatorSnapshot;
   skipped: Set<keyof SparkdownAnnotators>;
   requested: Set<keyof SparkdownAnnotators>;
+  warming?: Warming;
   compiler?: Compiler;
   edited?: { from: number; suffix: number };
 }
@@ -141,13 +148,48 @@ export class SparkdownDocumentRegistry {
   }
 
   isRequested(uri: string, key: keyof SparkdownAnnotators): boolean {
-    return this._documentStates.get(uri)?.requested.has(key) ?? false;
+    const state = this._documentStates.get(uri);
+    return (state?.requested.has(key) ?? false) && state?.warming?.key !== key;
+  }
+
+  isWarming(uri: string, key: keyof SparkdownAnnotators): boolean {
+    return this._documentStates.get(uri)?.warming?.key === key;
+  }
+
+  warm(uri: string, key: "compilations", more: () => boolean): boolean {
+    if (!this._syncedDocuments.has(uri) || !this._onRequest.has(key)) {
+      return true;
+    }
+    this.ensureParsed(uri);
+    const state = this.getDocumentState(uri);
+    if (!state.tree || !state.text) {
+      return true;
+    }
+    if (!state.warming) {
+      if (state.requested.has(key) || !this._active.has(key)) {
+        return true;
+      }
+      state.requested.add(key);
+      state.skipped.delete(key);
+      state.annotators.beginLowering(state.tree, state.text, uri);
+      state.warming = { key, at: 0 };
+    }
+    const next = state.annotators.lowerAhead(state.tree, state.warming.at, more);
+    if (next === undefined) {
+      state.warming = undefined;
+      return true;
+    }
+    state.warming.at = next;
+    return false;
   }
 
   release(uri: string, key: keyof SparkdownAnnotators) {
     const state = this._documentStates.get(uri);
     if (!state || !this._onRequest.has(key) || !state.requested.delete(key)) {
       return;
+    }
+    if (state.warming?.key === key) {
+      state.warming = undefined;
     }
     state.skipped.add(key);
     state.annotators.forget(key);
@@ -231,6 +273,12 @@ export class SparkdownDocumentRegistry {
           treeChange,
         ]);
         const documentLengthBeforeChange = changeDocument.length;
+        if (state.warming) {
+          state.warming.at =
+            state.warming.at >= toA
+              ? state.warming.at + change.text.length - (toA - fromA)
+              : Math.min(state.warming.at, fromA);
+        }
         this.noteSnapshotEdit(
           afterDocument.uri,
           fromA,
@@ -283,7 +331,15 @@ export class SparkdownDocumentRegistry {
       state.text = text;
       state.tree = this.parserFor(afterDocument.uri).parse(afterDocument);
       state.treeFragments = TreeFragment.addTree(state.tree);
+      const warming = state.warming;
+      if (warming) {
+        active.delete(warming.key);
+      }
       state.annotators.create(state.tree, text, active, afterDocument.uri);
+      if (warming) {
+        state.annotators.beginLowering(state.tree, text, afterDocument.uri);
+        warming.at = 0;
+      }
       state.treeVersion = afterDocument.version;
       state.skipped = this.skippedAnnotators(state);
       state.validationNodes = state.annotators.validationNodes;
@@ -323,6 +379,19 @@ export class SparkdownDocumentRegistry {
         get: () => {
           this.annotateSkipped(uri, state, [key]);
           return state.annotators.current[key].current;
+        },
+      });
+    }
+    const warming = state.warming;
+    if (warming) {
+      Object.defineProperty(annotations, warming.key, {
+        configurable: true,
+        enumerable: true,
+        get: () => {
+          if (state.warming === warming) {
+            this.warm(uri, warming.key, () => true);
+          }
+          return state.annotators.current[warming.key].current;
         },
       });
     }
@@ -537,6 +606,7 @@ export class SparkdownDocumentRegistry {
       annotators: state.annotators.snapshot(this._annotate),
       skipped: new Set(state.skipped),
       requested: new Set(state.requested),
+      warming: state.warming && { ...state.warming },
       compiler: compiler?.beginJournal() ? compiler : undefined,
     };
     this._snapshots.set(uri, snapshot);
@@ -565,6 +635,7 @@ export class SparkdownDocumentRegistry {
     state.annotators.restore(snapshot.annotators);
     state.skipped = snapshot.skipped;
     state.requested = snapshot.requested;
+    state.warming = snapshot.warming && { ...snapshot.warming };
   }
 
   protected mintSplitPoints(
