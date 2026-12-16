@@ -134,12 +134,12 @@ const SHAPES: Record<
     source: (decl) =>
       [
         "store g = 0",
-        "define thing with",
+        "define thing {",
         "  function go()",
         ...indent(decl, 4),
         "    return 0",
         "  end",
-        "end",
+        "}",
         "scene start",
         "  Go.",
         "end",
@@ -150,7 +150,7 @@ const SHAPES: Record<
     line: 3,
     column: 4,
     source: (decl) =>
-      ["store g = 0", "define thing with", "  go()", ...indent(decl, 4), "    return 0", "  end", "end", "scene start", "  Go.", "end", ""].join(
+      ["store g = 0", "define thing {", "  go()", ...indent(decl, 4), "    return 0", "  end", "}", "scene start", "  Go.", "end", ""].join(
         "\n",
       ),
   },

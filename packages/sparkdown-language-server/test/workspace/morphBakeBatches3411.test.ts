@@ -423,12 +423,12 @@ describe("the language server's morph bakes while a project loads and changes (I
       { uri: KIT, name: "kit", ext: "png" },
       { uri: OVERLAY, name: "overlay", ext: "png" },
     ];
-    const layered = (name: string) => `define ${name} as layered_image with
+    const layered = (name: string) => `define layered_image.${name} {
   assets = {
     ["base"] = kit,
     ["lids.on"] = overlay,
   }
-end`;
+}`;
     const before = compileProgram(
       MAIN,
       `${BLINK}\n${CUT_BLINK}\n${layered("kit_a")}\n${layered("kit_b")}\nscene start\n  [[blocker]]\n  [[kit_a]]\n  [[kit_b]]\nend\n`,

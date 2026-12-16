@@ -104,7 +104,7 @@ ${padding}
   color = color.brick
 }
 `;
-    const after = before.replace('name = "Bob"', "name = 5").replace("color.brick", "color.crimson");
+    const after = before.replace('name = "Bob"', "name = 5").replace("color = color.brick", "color = color.crimson");
     const compiler = new SparkdownCompiler();
     compiler.configure({
       useBuiltinsPrelude: true,
@@ -123,7 +123,7 @@ ${padding}
     compiler.updateDocument({
       textDocument: { uri: URI, version: 2 },
       contentChanges: [
-        { range: at("color.brick"), text: "color.crimson" },
+        { range: at("color = color.brick"), text: "color = color.crimson" },
         { range: at('name = "Bob"'), text: "name = 5" },
       ],
     } as never);

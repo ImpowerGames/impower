@@ -799,7 +799,7 @@ describe("a statement that writes a function", () => {
     expect(shows(s.root)).toEqual(["Got 2.", "More text."]);
     const define = () =>
       programStatements(s.compiler).find(
-        (statement) => statement.from === text.indexOf("define Point with"),
+        (statement) => statement.from === text.indexOf("define Point {"),
       )!.chunk;
     const before = s.root;
     const owner = define();

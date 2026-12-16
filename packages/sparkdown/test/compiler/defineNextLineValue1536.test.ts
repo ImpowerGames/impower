@@ -48,7 +48,7 @@ const VALID = [
 
 describe("a define property's value on the line after its `=` (I-1536)", () => {
   for (const body of [...MALFORMED, ...VALID]) {
-    const text = `define X with\n${body}end\n${STORY}`;
+    const text = `define X {\n${body}}\n${STORY}`;
     test(`${JSON.stringify(body)}: the official parser's errors for the body`, () => {
       expect(errors(text), stripAnsi(dumpTree(text))).toEqual(official(body));
     });
@@ -61,7 +61,7 @@ describe("a define property's value on the line after its `=` (I-1536)", () => {
   }
   test("a named function after a line-ending `=` stays a member (I-1560)", () => {
     const body = "  y =\n  function f() return 1 end\n";
-    const text = `define X with\n${body}end\n${STORY}`;
+    const text = `define X {\n${body}}\n${STORY}`;
     expect(errors(text)).toEqual(["1:4-1:5 Expected identifier when parsing expression, got 'function'"]);
     expect(official(body)).toEqual(["2:11-2:12 Expected '(' when parsing function, got 'f'"]);
     expect(nodeNames(text)).toContain("LuauDefine_end");

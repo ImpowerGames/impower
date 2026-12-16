@@ -425,10 +425,10 @@ describe("a line in a function body that is not a Luau statement (#1158)", () =>
   });
 
   it("gives a define property's value its argument on the next line, as on one line", () => {
-    const head = "function id(s)\n  return s\nend\n\ndefine foo as object with\n";
+    const head = "function id(s)\n  return s\nend\n\ndefine layer.foo as object {\n";
     const message = (source: string) => errorsOf(source).map((d) => d.message);
-    expect(message(`${head}  name = id\n    "x"\nend\n`)).toEqual(
-      message(`${head}  name = id "x"\nend\n`),
+    expect(message(`${head}  name = id\n    "x"\n}\n`)).toEqual(
+      message(`${head}  name = id "x"\n}\n`),
     );
   });
 
@@ -505,10 +505,10 @@ describe("a line in a function body that is not a Luau statement (#1158)", () =>
   });
 
   it("gives a define property the value on the line after its `=`, as on one line", () => {
-    const head = "define thing as object with\n";
+    const head = "define layer.thing as object {\n";
     const found = (source: string) => errorsOf(source).map((d) => d.message);
-    expect(found(`${head}  value =\n  -- property comment\n  12\nend\n`)).toEqual(
-      found(`${head}  value = 12\nend\n`),
+    expect(found(`${head}  value =\n  -- property comment\n  12\n}\n`)).toEqual(
+      found(`${head}  value = 12\n}\n`),
     );
   });
 

@@ -23,11 +23,11 @@ function compile(source: string): any {
 const robin = (trailing: string) =>
   compile(
     `define Bird {\n  name = ""\n  delay = 0\n  fill = false\n}\n` +
-      `define robin as Bird with\n` +
+      `define Bird.robin {\n` +
       `  name = "red"${trailing}\n` +
       `  delay = 5${trailing}\n` +
       `  fill = true${trailing}\n` +
-      `end\n`,
+      `}\n`,
   ).context?.Bird?.robin;
 
 describe("a trailing comment does not change a typed field's value", () => {

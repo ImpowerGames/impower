@@ -85,9 +85,9 @@ opacity = 0
   });
 
   test("an unclosed block folds to its last line", () => {
-    const folds = foldsOf(`style card {
-> text {
-text-color = white
+    const folds = foldsOf(`define style.card {
+(> text) {
+text_color = "white"
 `);
     expect(folds).toEqual(expect.arrayContaining([[1, 2]]));
   });

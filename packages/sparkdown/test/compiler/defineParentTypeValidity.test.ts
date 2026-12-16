@@ -101,7 +101,7 @@ define character.companion {
     "does not accept the builtin instance %s as an undeclared parent",
     (parent) => {
       const diagnostics = diagnosticsFor(
-        `define O as ${parent} with\n  name = "Orion"\nend\n`,
+        `define ${({ red: "color", linear: "ease", loading: "style" } as Record<string, string>)[parent]}.O as ${parent} {\n  name = "Orion"\n}\n`,
       );
       expect(missingType(diagnostics, parent)).toBe(true);
     },
@@ -111,7 +111,7 @@ define character.companion {
     "does not accept a structural %s instance as an OOP parent",
     (keyword) => {
       const diagnostics = diagnosticsFor(
-        `${keyword} card {\n}\ndefine character.O as card {\n  name = "Orion"\n}\n`,
+        `${["screen", "component", "layout"].includes(keyword) ? `${keyword} card` : `define ${keyword}.card`} {\n}\ndefine character.O as card {\n  name = "Orion"\n}\n`,
       );
       expect(missingType(diagnostics, "card")).toBe(true);
     },

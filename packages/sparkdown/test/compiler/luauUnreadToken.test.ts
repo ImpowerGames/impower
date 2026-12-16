@@ -293,8 +293,8 @@ describe("the errors are Luau's, in Luau's words at Luau's ranges", () => {
     const body = "(c)\n    x = (if c)then\n  end\n";
     const asFunction = officialErrors(`function greet${body}`, 1);
     expect(asFunction).toContain("3:2-3:5 Expected identifier when parsing expression, got 'end'");
-    expect(read(context, `define X with\n  greet${body}end\n`).errors).toEqual(asFunction);
-    expect(read(context, `define X with\n  function greet${body}end\n`).errors).toEqual(asFunction);
+    expect(read(context, `define X {\n  greet${body}}\n`).errors).toEqual(asFunction);
+    expect(read(context, `define X {\n  function greet${body}}\n`).errors).toEqual(asFunction);
   });
 
   it("a token no rule of a define's body reads is reported", (context) => {

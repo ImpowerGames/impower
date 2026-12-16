@@ -114,7 +114,7 @@ describe("an alternator's arm in these bodies is reported as in a function (I-13
   });
   for (const header of ["f()", "function f()"]) {
     test(`a method spelled ${header}`, () => {
-      expect(sparkdownErrors(`define X {\n  ${header}\n    ${ARM}\n  }\nend\n`)).toEqual([`2:28-2:29 ${MISSING}`]);
+      expect(sparkdownErrors(`define X {\n  ${header}\n    ${ARM}\n  end\n}\n`)).toEqual([`2:28-2:29 ${MISSING}`]);
     });
   }
   test("a handler closure", () => {
@@ -125,7 +125,7 @@ describe("an alternator's arm in these bodies is reported as in a function (I-13
 describe("a method left open is ranged as a function is (I-1368)", () => {
   for (const header of ["f()", "function f()"]) {
     test(header, () => {
-      expect(sparkdownErrors(`define X with\n  ${header}\n    while true\n  end\nend\n`)).toEqual([
+      expect(sparkdownErrors(`define X {\n  ${header}\n    while true\n  end\n}\n`)).toEqual([
         "3:2-3:5 Expected 'do' when parsing while loop, got 'end'",
         "3:5-4:0 Expected 'end' (to close 'function' at line 2), got <eof>",
       ]);

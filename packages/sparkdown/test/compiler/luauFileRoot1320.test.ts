@@ -100,7 +100,7 @@ describe("a .luau file's Sparkdown-looking lines get the official parser's error
       .filter((d) => d.file === "snippet.luau" && d.severity === DiagnosticSeverity.Error)
       .map(({ range, message }) => `${range!.start.line}:${range!.start.character}-${range!.end.line}:${range!.end.character} ${message}`)
       .sort();
-  for (const snippet of ["define X {\n}\n", "define X with\n", "store x = 1\n", "-> start\n", "layout main {\n}\n"]) {
+  for (const snippet of ["define X {\n}\n", "define X {\n", "store x = 1\n", "-> start\n", "layout main {\n}\n"]) {
     test(JSON.stringify(snippet), () => {
       const official = officialErrorList(snippet, { luauFile: true }).sort();
       expect(official.length).toBeGreaterThan(0);

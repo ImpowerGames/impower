@@ -322,9 +322,9 @@ export const EDITS: Edit[] = [
   { name: "rename a scene (cross-flow divert target)", find: "scene scene_4", replace: "scene scene_renamed" },
   { name: "delete a whole line above many flows", find: "store visited_count = 0\n", replace: "" },
   { name: "append a whole new scene at end", find: 'layout hud {\n  text "{trust} {t.a}"\n}\n', replace: 'layout hud {\n  text "{trust} {t.a}"\n}\n\nscene scene_extra\n= INT. NEW - DAY\n:\n  Brand new action.\n-> DONE\nend\n' },
-  { name: "insert a top-level function at the top of the file", find: "define hero as character with", replace: "function later()\n  return 7\nend\n\ndefine hero as character with" },
-  { name: "insert a define at the top of the file", find: "define hero as character with", replace: "define thing {\n  x = 1\n}\n\ndefine thing.sidekick {\n  x = 2\n}\n\ndefine hero as character with" },
-  { name: "insert a tag line at the top of the file", find: "define hero as character with", replace: "# opening\n\ndefine hero as character with" },
+  { name: "insert a top-level function at the top of the file", find: "define character.hero {", replace: "function later()\n  return 7\nend\n\ndefine character.hero {" },
+  { name: "insert a define at the top of the file", find: "define character.hero {", replace: "define thing {\n  x = 1\n}\n\ndefine thing.sidekick {\n  x = 2\n}\n\ndefine character.hero {" },
+  { name: "insert a tag line at the top of the file", find: "define character.hero {", replace: "# opening\n\ndefine character.hero {" },
   { name: "change a function's parameter list", find: "function bonus(x):", replace: "function bonus(x, y):" },
   { name: "rename a callee", find: "function bonus(", replace: "function bonus_renamed(" },
   { name: "edit a line of the then clause below a choice", find: "The rest of the scene runs on here.", replace: "The rest of the scene runs on and on here." },
@@ -350,8 +350,8 @@ export const EDITS: Edit[] = [
 export const SHAPED_EDITS: [string, string][] = [
   ["store trust = 0", "function later()\n  return 7\nend\n\nstore trust = 0"],
   [
-    "define hero as character with",
-    "define thing {\n  x = 1\n}\n\ndefine thing.sidekick {\n  x = 2\n}\n\ndefine hero as character with",
+    "define character.hero {",
+    "define thing {\n  x = 1\n}\n\ndefine thing.sidekick {\n  x = 2\n}\n\ndefine character.hero {",
   ],
   ["function bonus(x):", "function bonus(x, y):"],
   ["function bonus(", "function bonus_b("],
@@ -389,8 +389,8 @@ export function cumulativeRun(
       edit = undo;
       undo = undefined;
     }
-    if (edit.insert === "\ndefine header with\n") {
-      edit = { ...edit, insert: `\ndefine header_${n} with\n` };
+    if (edit.insert === "\ndefine header {\n") {
+      edit = { ...edit, insert: `\ndefine header_${n} {\n` };
     }
     if (edit.kind !== "undo" && shaped.length && rand() < 0.1) {
       const [a, b] = shaped[Math.floor(rand() * shaped.length)]!;

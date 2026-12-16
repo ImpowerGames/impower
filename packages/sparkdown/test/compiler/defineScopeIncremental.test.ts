@@ -92,9 +92,9 @@ const chapter = (): string => {
 
 const main = (): string => {
   const L: string[] = [];
-  L.push("define villain as character with");
+  L.push("define character.villain {");
   L.push('  name = "Villain"');
-  L.push("end");
+  L.push("}");
   L.push("");
   L.push("function make()");
   L.push("  local s = new spawner()");

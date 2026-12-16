@@ -68,8 +68,8 @@ describe("framing names complete after at and to (I-2479)", () => {
 
 describe("framing fields complete inside a framing body (I-2479)", () => {
   it("completes x, y and zoom", () => {
-    expect(labels(`define framing.close {\n  "zo@0"\n}\n`)).toEqual(["x", "y", "zoom"]);
-    expect(labels(`define framing.close { x = "10%", "y@0" }\n`)).toEqual(expect.arrayContaining(["y", "zoom"]));
+    expect(labels(`define framing.close {\n  zo@0\n}\n`)).toEqual(["x", "y", "zoom"]);
+    expect(labels(`define framing.close { x = "10%", y@0 }\n`)).toEqual(expect.arrayContaining(["y", "zoom"]));
   });
 });
 

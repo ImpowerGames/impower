@@ -46,14 +46,14 @@ describe("unclosed styling value function parameter list", () => {
 
   test("reports an unclosed function in a property value", () => {
     const diagnostics = diagnose(
-      "define style.card {\n  color = \"rgb(1, 2, 3\"\n}\n",
+      "style card {\n  color = rgb(1, 2, 3\n}\n",
     );
     expect(diagnostics).toContain(`1:13-14 ${MISSING}`);
   });
 
   test("reports only the unclosed outer list of a nested function", () => {
     const diagnostics = diagnose(
-      "define style.card {\n  width = \"calc(min(1px, 2px) + 3px\"\n}\n",
+      "style card {\n  width = calc(min(1px, 2px) + 3px\n}\n",
     );
     expect(diagnostics).toContain(`1:14-15 ${MISSING}`);
     expect(diagnostics.filter((d) => d.includes(MISSING))).toHaveLength(1);
@@ -61,8 +61,8 @@ describe("unclosed styling value function parameter list", () => {
 
   test("names the ';' that ends the property before the list closes", () => {
     for (const source of [
-      "define style.panel {\n  background_color = \"rgb(1\", 2, \"3)\"\n}\n",
-      "define style.panel {\n  background_color = \"rgb(1\" , 2, \"3)\"\n}\n",
+      "style panel {\n  background-color = rgb(1; 2; 3)\n}\n",
+      "style panel {\n  background-color = rgb(1 ; 2; 3)\n}\n",
     ]) {
       const diagnostics = diagnose(source);
       expect(diagnostics).toContain(`1:24-25 ${SEMICOLON}`);
@@ -72,7 +72,7 @@ describe("unclosed styling value function parameter list", () => {
 
   test("reports an unclosed list whose last argument is a closed color", () => {
     const diagnostics = diagnose(
-      "define style.card {\n  background_image = \"linear-gradient(rgba(0, 0, 0, 0) 0%, hsl(0, 0%, 0%)\"\n}\n",
+      "style card {\n  background_image = linear-gradient(rgba(0, 0, 0, 0) 0%, hsl(0, 0%, 0%)\n}\n",
     );
     expect(diagnostics).toContain(`1:36-37 ${MISSING}`);
     expect(diagnostics.filter((d) => d.includes(MISSING))).toHaveLength(1);
@@ -80,7 +80,7 @@ describe("unclosed styling value function parameter list", () => {
 
   test("closed styling functions report nothing", () => {
     const diagnostics = diagnose(
-      "define style.card {\n  (@theme(dark)) {\n    color = \"gray\"\n  }\n  color = \"rgb(1, 2, 3)\"\n  width = \"calc(min(1px, 2px) + 3px)\"\n  background_image = \"linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 1) 100%)\"\n  border_image = \"linear-gradient(hsla(0, 0%, 0%, 0) 0%, hsl(0, 0%, 0%) 100%)\"\n}\n",
+      "style card {\n  @theme(dark) {\n    color = gray\n  }\n  color = rgb(1, 2, 3)\n  width = calc(min(1px, 2px) + 3px)\n  background_image = linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 1) 100%)\n  border_image = linear-gradient(hsla(0, 0%, 0%, 0) 0%, hsl(0, 0%, 0%) 100%)\n}\n",
     );
     expect(diagnostics.filter((d) => d.includes(MISSING))).toEqual([]);
   });

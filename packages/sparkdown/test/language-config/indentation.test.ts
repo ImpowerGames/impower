@@ -137,11 +137,11 @@ describe.each([
       ["layout", "  column {", "    row = {", "}"],
       ["layout", "  column {", '    row { text "a"; text "b" }; row {', "}"],
       ["layout", "  if open then", "    row.busy {", "}"],
-      ["style", "style card {", "  > text {", "}"],
-      ["style", "style card {", "  &.wide {", " }"],
-      ["style", "style card {", "  @hovered, @pressed {", "}"],
-      ["style", "style card {", "  &[data-label='a;b'] {", "}"],
-      ["style", "  @hovered {", "    > text {", "}"],
+      ["style", "define style.card {", "  (> text) {", "}"],
+      ["style", "define style.card {", "  (&.wide) {", " }"],
+      ["style", "define style.card {", "  (@hovered, @pressed) {", "}"],
+      ["style", "define style.card {", "  (&[data-label='a;b']) {", "}"],
+      ["style", "  (@hovered) {", "    (> text) {", "}"],
     ];
 
     it.each(cases)("%s: `%s` / `%s|%s`", (_body, previousLine, before, after) => {

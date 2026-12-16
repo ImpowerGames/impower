@@ -69,14 +69,14 @@ describe("custom property and theme names complete (I-3339)", () => {
   });
 
   it("at the start of a style key", () => {
-    const found = labels(`define style.panel {\n  "__|"\n}\n`);
+    const found = labels(`define style.panel {\n  __|\n}\n`);
     expect(found).toEqual(expect.arrayContaining(EXPECTED));
     expect(found.every((label) => label.startsWith("__"))).toBe(true);
   });
 
   it.each([
-    ["after the brace of a one-line rule", `define style.panel {\n  (@hovered) { "__|" }\n}\n`],
-    ["after a semicolon", `define style.panel {\n  opacity = 1, "__|"\n}\n`],
+    ["after the brace of a one-line rule", `define style.panel {\n  (@hovered) { __| }\n}\n`],
+    ["after a semicolon", `define style.panel {\n  opacity = 1, __|\n}\n`],
   ])("at the start of a style key %s", (_, source) => {
     expect(labels(source)).toEqual(expect.arrayContaining(EXPECTED));
   });
@@ -92,17 +92,17 @@ describe("custom property and theme names complete (I-3339)", () => {
   });
 
   it("keeps a theme entry's underscores as the author wrote them", () => {
-    expect(labels(`define style.panel {\n  "__|"\n}\n`)).toContain("__theme_ease_in_out_sine");
+    expect(labels(`define style.panel {\n  __|\n}\n`)).toContain("__theme_ease_in_out_sine");
   });
 
   it("names a theme block entry by the CSS property it sets, as the runtime does", () => {
-    const found = labels(`define style.panel {\n  "__|"\n}\n`);
+    const found = labels(`define style.panel {\n  __|\n}\n`);
     expect(found).toContain("__theme_size_border_radius");
     expect(found).not.toContain("__theme_size_corner");
   });
 
   it("leaves a theme block's own custom property out of the theme names", () => {
-    const found = labels(`define style.panel {\n  "__|"\n}\n`);
+    const found = labels(`define style.panel {\n  __|\n}\n`);
     expect(found.filter((label) => label.includes("tint"))).toEqual([]);
   });
 

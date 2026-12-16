@@ -52,13 +52,13 @@ const hoverOn = async (text: string, needle: string) => {
 
 describe("editor help for `stack` (I-3167)", () => {
   test("offers `stack` among a stream block's settings", () => {
-    const labels = complete(`${LAYOUT}\ndefine stream.phone {\n  advance = "auto"\n  "st@0"\n}\n`, {
+    const labels = complete(`${LAYOUT}\ndefine stream.phone {\n  advance = "auto"\n  st@0\n}\n`, {
       program,
     }).labels;
     expect(labels).toEqual(expect.arrayContaining(["stack"]));
     for (const setting of ["advance", "pause", "clear", "carry"]) {
       expect(
-        complete(`${LAYOUT}\nstream phone {\n  stack = bottom\n  ${setting.slice(0, 2)}@0\n}\n`, {
+        complete(`${LAYOUT}\ndefine stream.phone {\n  stack = "bottom"\n  ${setting.slice(0, 2)}@0\n}\n`, {
           program,
         }).labels,
         setting,

@@ -63,8 +63,8 @@ const expectBlockInserted = (source: string, label: string) => {
   expect(text.slice(0, cursor).endsWith(`${label} { `), text).toBe(true);
 };
 
-const KEYFRAMES = (body: string) => `morph blink {
-  method = bend
+const KEYFRAMES = (body: string) => `define morph.blink {
+  method = "bend"
   keyframes {
 ${body}
   }
@@ -75,7 +75,7 @@ describe("morph completion in brace bodies", () => {
   test("root fields in a body written with blocks insert blocks", () => {
     const source = `define morph.blink {
   layers { creases { fallback = "scale" } }
-  "|"
+  |
 }
 `;
     const labels = labelsAt(source);
@@ -105,20 +105,20 @@ describe("morph completion in brace bodies", () => {
     expect(
       labelsAt(`define morph.blink {
   timing {
-    "|"
+    |
   }
 }
 `),
     ).toEqual(fields);
     expect(
       labelsAt(`define morph.blink {
-  timing { "|" }
+  timing { | }
 }
 `),
     ).toEqual(fields);
     expect(
       labelsAt(`define morph.blink {
-  timing { duration = 1, "|" }
+  timing { duration = 1, | }
 }
 `),
     ).toEqual(fields);
@@ -170,7 +170,7 @@ describe("morph completion in brace bodies", () => {
     }
     const field = itemAt(`define morph.talk {
   timing {
-    "|"
+    |
   }
 }
 `, "trigger");
@@ -199,7 +199,7 @@ describe("morph completion in brace bodies", () => {
       labelsAt(`define morph.blink {
   layers {
     (eyelash-left) {
-      "|"
+      |
     }
   }
 }
@@ -208,11 +208,11 @@ describe("morph completion in brace bodies", () => {
   });
 
   test("`partner` under a label offers the candidate artwork's labels in its value", () => {
-    const keyframes = "  keyframes {\n    from { eyes { state = open } }\n  }\n";
-    for (const value of ["partner = |", "partner = { eye| }", "partner { eye| }", "partner {\n        pupil-left\n        eye|\n      }"]) {
-      const labels = labelsAt(`morph blink {
+    const keyframes = '  keyframes {\n    (from) { eyes { state = "open" } }\n  }\n';
+    for (const value of ['partner = "|"', 'partner = { "eye|" }', 'partner { "eye|" }', 'partner {\n        "pupil-left"\n        "eye|"\n      }']) {
+      const labels = labelsAt(`define morph.blink {
   layers {
-    pupil-left {
+    (pupil-left) {
       ${value}
     }
   }
@@ -221,13 +221,13 @@ ${keyframes}}
       expect(labels, value).toEqual(expect.arrayContaining(["eyelash-left", "pupil-left", "creases"]));
       expect(labels, value).not.toContain("leaves");
     }
-    const item = itemAt(`morph blink {
-  layers { pupil-left { partner = | } }
+    const item = itemAt(`define morph.blink {
+  layers { (pupil-left) { partner = "|" } }
 ${keyframes}}
 `, "eyelash-left");
     expect(insertedText(item)).toBe("eyelash-left");
     expect(itemAt(`define morph.blink {
-  layers { (pupil-left) { "|" } }
+  layers { (pupil-left) { | } }
 }
 `, "partner").documentation).toEqual(expect.objectContaining({ value: expect.stringContaining("priority order") }));
   });
@@ -247,7 +247,7 @@ ${keyframes}}
   test("layer labels under `layers` come from the candidate artwork and insert blocks", () => {
     const source = `define morph.blink {
   layers {
-    "eye|"
+    eye|
   }
   keyframes {
     (from) {
@@ -264,8 +264,8 @@ ${keyframes}}
 
   test("states after `state =`, with partial coverage", () => {
     const items = completeAt(
-      KEYFRAMES(`    from {
-      eyes { state = | }
+      KEYFRAMES(`    (from) {
+      eyes { state = "|" }
     }`),
       program,
     );
@@ -277,10 +277,10 @@ ${keyframes}}
   });
 
   test("states after a group prefix replace only the text after the dot", () => {
-    const line = "      eyes { state = eyes.cl";
+    const line = '      eyes { state = "eyes.cl';
     const items = completeAt(
       KEYFRAMES(`    {
-${line}| }
+${line}|" }
     }`),
       program,
     );
@@ -296,10 +296,10 @@ ${line}| }
     expect(labelsAt(positions)).toEqual(["from", "to"]);
     expectBlockInserted(positions, "from");
     expectBlockInserted(positions, "to");
-    const containersSource = KEYFRAMES(`    from {
-      eyes { state = open }
+    const containersSource = KEYFRAMES(`    (from) {
+      eyes { state = "open" }
     }
-    to {
+    (to) {
       |
     }`);
     const containers = labelsAt(containersSource);
@@ -312,7 +312,7 @@ ${line}| }
     expect(labelsAt(KEYFRAMES("    { | }"))).toContain("offset");
     expect(
       labelsAt(
-        KEYFRAMES(`    from {
+        KEYFRAMES(`    (from) {
       creases {
         |
       }
@@ -325,7 +325,7 @@ ${line}| }
     const fieldsSource = `define morph.blink {
   clips {
     {
-      "|"
+      |
     }
   }
 }
@@ -367,7 +367,7 @@ ${line}| }
     const labels = completeAt(
       `define morph.child as base {
   layers {
-    "|"
+    |
   }
 }
 `,
@@ -413,7 +413,7 @@ ${line}| }
   test("a state written in a block drives its group's candidates", () => {
     const labels = labelsAt(`define morph.blink {
   layers {
-    "|"
+    |
   }
   keyframes {
     (from) { mouth { state = "open" } }
@@ -425,22 +425,22 @@ ${line}| }
   });
 
   test("`depth` after `=` offers `rest` and each `group.state` the keyframes name", () => {
-    const raise = (layer: string, root = "") => `morph blink {
-  method = bend
-${root}  layers { eyelash-left { ${layer} } }
+    const raise = (layer: string, root = "") => `define morph.blink {
+  method = "bend"
+${root}  layers { (eyelash-left) { ${layer} } }
   keyframes {
-    from { eyes { state = open } }
-    50% { eyes { state = eyes.closed } }
-    to { eyes { state = open } }
+    (from) { eyes { state = "open" } }
+    (50%) { eyes { state = "eyes.closed" } }
+    (to) { eyes { state = "open" } }
   }
 }
 `;
-    expect(labelsAt(raise("depth = |"))).toEqual(["rest", "eyes.open", "eyes.closed"]);
-    expect(labelsAt(raise("", "  depth = |\n"))).toEqual(["rest", "eyes.open", "eyes.closed"]);
-    const items = completeAt(raise("depth = eyes.cl|"), program);
+    expect(labelsAt(raise('depth = "|"'))).toEqual(["rest", "eyes.open", "eyes.closed"]);
+    expect(labelsAt(raise("", '  depth = "|"\n'))).toEqual(["rest", "eyes.open", "eyes.closed"]);
+    const items = completeAt(raise('depth = "eyes.cl|"'), program);
     expect(items.map((i) => i.label)).toEqual(["open", "closed"]);
     expect(insertedText(items[1]!)).toBe("closed");
-    const item = itemAt(raise("depth = |"), "eyes.closed");
+    const item = itemAt(raise('depth = "|"'), "eyes.closed");
     expect(item.documentation).toMatchObject({ value: expect.stringContaining("stacking") });
   });
 
@@ -527,12 +527,12 @@ describe("`paints` completion", () => {
   const masked = {
     context: { morph: { $default: {} }, image: { masked: image("masked", MASKED), tree: image("tree", TREE) } },
   } as any;
-  const PAINTED = (entry: string, root = "") => `morph blink {
-  method = bend
+  const PAINTED = (entry: string, root = "") => `define morph.blink {
+  method = "bend"
   keyframes {
-    from { eyes { state = open } }
-    50% { eyes { state = closed } }
-    to { eyes { state = open } }
+    (from) { eyes { state = "open" } }
+    (50%) { eyes { state = "closed" } }
+    (to) { eyes { state = "open" } }
   }
 ${root}  paints {
     { ${entry} }
@@ -544,7 +544,7 @@ ${root}  paints {
 
   test("`paints` is offered at the root and inserts a block", () => {
     const source = `define morph.blink {
-  "|"
+  |
 }
 `;
     expect(labelsAt(source)).toContain("paints");
@@ -553,44 +553,44 @@ ${root}  paints {
 
   test("an entry offers its fields, and `targets` inserts a block", () => {
     expect(labels(PAINTED("|"))).toEqual(["targets", "state", "when", "fill", "stroke", "opacity", "span"]);
-    expect(labels(PAINTED("fill = red; |"))).toEqual(["targets", "state", "when", "fill", "stroke", "opacity", "span"]);
+    expect(labels(PAINTED('fill = "red", |'))).toEqual(["targets", "state", "when", "fill", "stroke", "opacity", "span"]);
     const item = at(PAINTED("|")).find((i) => i.label === "targets")!;
     expect(insertedText(item)).toBe("targets {  }");
     expect(insertedText(at(PAINTED("|")).find((i) => i.label === "fill")!)).toBe("fill = ");
   });
 
   test("`targets` offers the candidate artwork's labels", () => {
-    const found = labels(PAINTED("targets { | }"));
+    const found = labels(PAINTED('targets { "|" }'));
     expect(found).toEqual(expect.arrayContaining(["eyelash-left", "darkness"]));
     expect(found).not.toContain("leaves");
   });
 
   test("`state =` offers the keyframes' `group.state` poses other than the one the first keyframe starts each group from", () => {
-    const compiled = compileProject(PAINTED("targets { eyelash-left }; state = eyes.closed; fill = red"));
+    const compiled = compileProject(PAINTED('targets { "eyelash-left" }, state = "eyes.closed", fill = "red"'));
     const stateAt = (source: string) => completeAt(source, compiled);
-    expect(stateAt(PAINTED("state = |")).map((i) => String(i.label))).toEqual(["eyes.closed"]);
-    const items = stateAt(PAINTED("state = eyes.cl|"));
+    expect(stateAt(PAINTED('state = "|"')).map((i) => String(i.label))).toEqual(["eyes.closed"]);
+    const items = stateAt(PAINTED('state = "eyes.cl|"'));
     expect(items.map((i) => i.label)).toEqual(["closed"]);
     expect(insertedText(items[0]!)).toBe("closed");
-    const omitted = (entry: string) => `morph blink {
-  method = bend
+    const omitted = (entry: string) => `define morph.blink {
+  method = "bend"
   keyframes {
-    from { mouth { state = open } }
-    50% { eyes { state = closed } }
-    to { eyes { state = open }; mouth { state = closed } }
+    (from) { mouth { state = "open" } }
+    (50%) { eyes { state = "closed" } }
+    (to) { eyes { state = "open" }, mouth { state = "closed" } }
   }
   paints {
     { ${entry} }
   }
 }
 `;
-    const late = compileProject(omitted("targets { eyelash-left }; state = eyes.closed; fill = red"));
-    expect(completeAt(omitted("state = |"), late).map((i) => String(i.label))).toEqual(["mouth.closed", "eyes.closed", "eyes.open"]);
+    const late = compileProject(omitted('targets { "eyelash-left" }, state = "eyes.closed", fill = "red"'));
+    expect(completeAt(omitted('state = "|"'), late).map((i) => String(i.label))).toEqual(["mouth.closed", "eyes.closed", "eyes.open"]);
   }, 60_000);
 
   test("`when =` offers the states of groups the morph does not drive, from the candidate artwork", () => {
-    expect(labels(PAINTED("when = |"))).toEqual(["mask.on", "mask.off", "face.plain", "face.masked"]);
-    const items = at(PAINTED("when = mask.|"));
+    expect(labels(PAINTED('when = "|"'))).toEqual(["mask.on", "mask.off", "face.plain", "face.masked"]);
+    const items = at(PAINTED('when = "mask.|"'));
     expect(items.map((i) => i.label)).toEqual(["on", "off"]);
     expect(insertedText(items[0]!)).toBe("on");
   });
@@ -598,7 +598,7 @@ ${root}  paints {
   test("each field's documentation comes with it", () => {
     const docOf = (source: string, label: string) => (at(source).find((i) => i.label === label)?.documentation as any)?.value as string;
     expect(docOf(`define morph.blink {
-  "|"
+  |
 }
 `, "paints")).toContain("Colours and opacities that layers take at one pose");
     expect(docOf(PAINTED("|"), "targets")).toContain("whose drawings this entry paints");
@@ -608,20 +608,20 @@ ${root}  paints {
     expect(docOf(PAINTED("|"), "stroke")).toContain("stroke colour");
     expect(docOf(PAINTED("|"), "opacity")).toContain("The opacity the drawings take at the pose");
     expect(docOf(PAINTED("|"), "span")).toContain("Default `\"100%\"`");
-    expect(docOf(PAINTED("state = |"), "eyes.closed")).toContain("The pose the colour belongs to");
-    expect(docOf(PAINTED("when = |"), "mask.on")).toContain("does not drive");
+    expect(docOf(PAINTED('state = "|"'), "eyes.closed")).toContain("The pose the colour belongs to");
+    expect(docOf(PAINTED('when = "|"'), "mask.on")).toContain("does not drive");
   });
 });
 
 describe("a drawing's `spread` in brace bodies", () => {
   test("`spread` is offered at the root and under a label with the drawing text, and inside a clip entry with the clip text", () => {
     const root = `define morph.blink {
-  "|"
+  |
 }
 `;
     const label = `define morph.blink {
   layers {
-    (eyeball-shadow-left) { "|" }
+    (eyeball-shadow-left) { | }
   }
 }
 `;
@@ -632,7 +632,7 @@ describe("a drawing's `spread` in brace bodies", () => {
     }
     const clip = itemAt(`define morph.blink {
   clips {
-    { "|" }
+    { | }
   }
 }
 `, "spread");
@@ -642,10 +642,10 @@ describe("a drawing's `spread` in brace bodies", () => {
 
 describe("the replay block in completions and hover (#2580)", () => {
   test("replay is offered at the morph root as a block, and its six fields inside it", () => {
-    expectBlockInserted(`define morph.blink {\n  timing { duration = 0.25 }\n  "|"\n}\n`, "replay");
-    expect(labelsAt(`define morph.blink {\n  replay {\n    "|"\n  }\n}\n`)).toEqual(["from", "to", "chance", "count", "delay_min", "delay_max"]);
-    expect(labelsAt(`define morph.blink {\n  replay { chance = "50%", "|" }\n}\n`)).toEqual(["from", "to", "chance", "count", "delay_min", "delay_max"]);
-    expect(itemAt(`define morph.blink {\n  replay {\n    "|"\n  }\n}\n`, "chance").documentation).toEqual(
+    expectBlockInserted(`define morph.blink {\n  timing { duration = 0.25 }\n  |\n}\n`, "replay");
+    expect(labelsAt(`define morph.blink {\n  replay {\n    |\n  }\n}\n`)).toEqual(["from", "to", "chance", "count", "delay_min", "delay_max"]);
+    expect(labelsAt(`define morph.blink {\n  replay { chance = "50%", | }\n}\n`)).toEqual(["from", "to", "chance", "count", "delay_min", "delay_max"]);
+    expect(itemAt(`define morph.blink {\n  replay {\n    |\n  }\n}\n`, "chance").documentation).toEqual(
       expect.objectContaining({ value: expect.stringContaining("How likely each replay is") }),
     );
   });
@@ -671,9 +671,9 @@ describe("replay entries in completions and hover (#2581)", () => {
   const FIELDS = ["from", "to", "chance", "count", "delay_min", "delay_max"];
 
   test("the six fields are offered inside an entry, on its own lines or on one line", () => {
-    expect(labelsAt(`define morph.talk {\n  replay {\n    { from = "0%", to = "40%", chance = "50%" }\n    {\n      "|"\n    }\n  }\n}\n`)).toEqual(FIELDS);
-    expect(labelsAt(`define morph.talk {\n  replay {\n    { chance = "50%", "|" }\n  }\n}\n`)).toEqual(FIELDS);
-    expect(itemAt(`define morph.talk {\n  replay {\n    { "|" }\n  }\n}\n`, "to").documentation).toEqual(
+    expect(labelsAt(`define morph.talk {\n  replay {\n    { from = "0%", to = "40%", chance = "50%" }\n    {\n      |\n    }\n  }\n}\n`)).toEqual(FIELDS);
+    expect(labelsAt(`define morph.talk {\n  replay {\n    { chance = "50%", | }\n  }\n}\n`)).toEqual(FIELDS);
+    expect(itemAt(`define morph.talk {\n  replay {\n    { | }\n  }\n}\n`, "to").documentation).toEqual(
       expect.objectContaining({ value: MORPH_FIELD_DOCS["replay.to"] }),
     );
   });

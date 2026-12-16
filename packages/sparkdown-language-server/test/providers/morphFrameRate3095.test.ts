@@ -20,7 +20,7 @@ describe("`frame_rate` in a morph's `timing` in the editor (#3095)", () => {
   test("completion offers `frame_rate` inside a `timing` block", () => {
     const labels = completeAt(`define morph.rim_in {
   timing {
-    "|"
+    |
   }
 }
 `, program).map((item) => String(item.label));

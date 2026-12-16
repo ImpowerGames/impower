@@ -35,7 +35,7 @@ function diagnose(source: string): string[] {
 }
 
 const style = (selector: string) =>
-  `style ink {\n  text-color = slate_20\n  ${selector} {\n    text-color = slate_90\n  }\n}\n`;
+  `define style.ink {\n  text_color = "slate_20"\n  (${selector}) {\n    text_color = "slate_90"\n  }\n}\n`;
 
 const themeDiagnostics = (selector: string) =>
   diagnose(style(selector)).filter((d) => d.includes(THEME));
@@ -46,10 +46,10 @@ describe("a mistyped @theme selector is diagnosed (#2062)", () => {
   });
 
   test.each([
-    ["@theme(darkness)", "2:2-18"],
-    ["@theme(Dark)", "2:2-14"],
-    ["@theme[dark]", "2:2-8"],
-    ["@theme", "2:2-8"],
+    ["@theme(darkness)", "2:3-19"],
+    ["@theme(Dark)", "2:3-15"],
+    ["@theme[dark]", "2:3-9"],
+    ["@theme", "2:3-9"],
   ])("%s is a warning on the selector", (selector, range) => {
     const found = themeDiagnostics(selector);
     expect(found).toHaveLength(1);

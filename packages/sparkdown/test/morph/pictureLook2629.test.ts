@@ -12,10 +12,10 @@ const png = (path: string) => {
   return { uri: `${P}/${path}`, type: "image", name: leaf.slice(0, leaf.lastIndexOf(".")), ext: "png", src: `/src/${path}`, version: 1 };
 };
 
-const lidsMorph = (name: string, states: string[], extra = "") => `morph ${name} {
-  blend = cut
+const lidsMorph = (name: string, states: string[], extra = "") => `define morph.${name} {
+  blend = "cut"
 ${extra}  keyframes {
-${states.map((state, index) => `    ${Math.round((index / (states.length - 1)) * 100)}% {\n      lids {\n        state = ${state}\n      }\n    }`).join("\n")}
+${states.map((state, index) => `    (${Math.round((index / (states.length - 1)) * 100)}%) {\n      lids {\n        state = "${state}"\n      }\n    }`).join("\n")}
   }
 }
 `;
@@ -66,7 +66,7 @@ describe("resolvePictureLook (#2629)", () => {
   });
 
   test("the picture itself takes part in the pick: a pick function decides the picture even with no visible layer", () => {
-    const speech = lidsMorph("chatter", ["off", "on"], "  timing {\n    trigger = speech\n  }\n");
+    const speech = lidsMorph("chatter", ["off", "on"], '  timing {\n    trigger = "speech"\n  }\n');
     const program = compile(`${overlayOnly("lids.on")}\n${speech}`, OVERLAY);
     const kit = program.context!["layered_image"]!["kit"];
     const seen: unknown[] = [];
@@ -112,7 +112,7 @@ describe("resolvePictureLook (#2629)", () => {
   test("a picture's own speech morph is offered where, picked, it plays on the whole picture, beside its SVG layer's own (#2632)", () => {
     const face = { uri: "file:///proj/face.svg", type: "image", name: "face", ext: "svg", data: talkingPortrait() };
     const smile = `define morph.smile {\n  blend = "cut"\n  keyframes {\n    (from) {\n      mouth {\n        state = "closed"\n      }\n    }\n    (to) {\n      mouth {\n        state = "open"\n      }\n    }\n  }\n}\n`;
-    const chatter = lidsMorph("chatter", ["off", "on", "off"], "  timing {\n    trigger = speech\n  }\n");
+    const chatter = lidsMorph("chatter", ["off", "on", "off"], '  timing {\n    trigger = "speech"\n  }\n');
     const kit = (assets: string) => `define layered_image.kit {\n  assets = {\n${assets}  }\n}\n`;
     const both = compile(`${smile}\n${chatter}\n${kit('    ["base"] = face,\n    ["lids.on"] = overlay,\n')}`, [...OVERLAY, face]);
     const playing = resolvePictureLook(both.context, both.morphs, both.context!["layered_image"]!["kit"]);

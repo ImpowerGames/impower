@@ -266,11 +266,11 @@ describe("a define's method written at the top level", () => {
     expect(
       play(
         [
-          "define thing with",
+          "define thing {",
           "  function get()",
           "    return a",
           "  end",
-          "end",
+          "}",
           ...inScene(["local a = 1", "Got {tostring(thing.get())}."]),
         ],
         context,

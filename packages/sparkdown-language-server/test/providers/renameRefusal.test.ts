@@ -249,8 +249,8 @@ describe("rename across scripts and asset files", () => {
     const { rename } = setup(
       [IMAGE],
       lines(
-        "define imani as character with",
-        "end",
+        "define character.imani {",
+        "}",
         "scene start",
         "  [[show backdrop imani]]",
         "  imani: Have you heard?",
@@ -268,8 +268,8 @@ describe("rename across scripts and asset files", () => {
   const NO_PICTURE = lines("scene chapter_one", "  A quiet page.", "end", "");
 
   const CHARACTER_ONLY = lines(
-    "define imani as character with",
-    "end",
+    "define character.imani {",
+    "}",
     "scene start",
     "  imani: Have you heard?",
     "end",

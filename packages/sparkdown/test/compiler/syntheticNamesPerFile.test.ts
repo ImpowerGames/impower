@@ -108,7 +108,7 @@ describe("synthetic names in two files", () => {
 
   it("two define methods at the same offset of their files compile", () => {
     const defineIn = (name: string) =>
-      [`define ${name} with`, "  function get()", `    return ${name === "ca" ? 1 : 2}`, "  end", "end", ""].join("\n");
+      [`define ${name} {`, "  function get()", `    return ${name === "ca" ? 1 : 2}`, "  end", "}", ""].join("\n");
     const program = compileOnce({
       main: ["store x = 0", "scene start", "  & x = ca:get() + cb:get()", "end", ""].join("\n"),
       fa: defineIn("ca"),

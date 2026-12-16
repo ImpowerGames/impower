@@ -11,10 +11,10 @@ const animationProgram = {
 
 test.each([
   "keyframes { { off| } }",
-  "keyframes { { opacity = 1; off| } }",
+  "keyframes { { opacity = 1, off| } }",
   "keyframes {\n{\noff|\n}\n}",
 ])("anonymous list item completes and replaces only its property: %s", body => {
-  const source = `animation fade {\n${body}\n}\n`;
+  const source = `define animation.fade {\n${body}\n}\n`;
   const item = completeAt(source, animationProgram).find(i => i.label === "offset");
   expect(item).toBeDefined();
   const result = accept(source, item!);

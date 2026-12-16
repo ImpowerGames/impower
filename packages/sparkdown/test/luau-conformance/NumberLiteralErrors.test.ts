@@ -55,7 +55,7 @@ describe("number contexts", () => {
   test.each([
     ["define field", "define my_thing {\n  version = 1.0.0\n}\n"],
     ["define field with a unit", "define my_thing {\n  delay = 100ms\n}\n"],
-    ["config field", "config my_config with\n  version = 1.0.0\nend\n"],
+    ["config field", "define config.my_config {\n  version = 1.0.0\n}\n"],
   ])("%s is a Luau expression", (_label, source) => {
     expect(diagnose(source)).toContain("Malformed number");
   });

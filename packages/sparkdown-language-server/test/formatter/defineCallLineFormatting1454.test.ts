@@ -19,8 +19,8 @@ describe("formatter · a define's call lines (I-1454)", () => {
 
   test("a call whose arguments go on at the next line keeps the lines after it", () => {
     const formatted = formatSource("define X {\n  print(1,\n    2)\n  y = 2\n}\n");
-    expect(formatted.startsWith("define X with\n  print(1,\n"), formatted).toBe(true);
-    expect(formatted.endsWith("\n  y = 2\nend\n"), formatted).toBe(true);
+    expect(formatted.startsWith("define X {\n  print(1,\n"), formatted).toBe(true);
+    expect(formatted.endsWith("\n  y = 2\n}\n"), formatted).toBe(true);
   });
 
   test("an empty method compacts onto one line", () => {

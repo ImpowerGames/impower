@@ -12,22 +12,22 @@ const FACE = `<svg xmlns="http://www.w3.org/2000/svg">
 <g data-name="lips mouth.teeth" id="m-teeth"/>
 </svg>`;
 
-const speech = (name: string, peak: string, extra = "") => `morph ${name} {
-  blend = cut
+const speech = (name: string, peak: string, extra = "") => `define morph.${name} {
+  blend = "cut"
 ${extra}  keyframes {
-    from { mouth { state = closed } }
-    50% { mouth { state = ${peak} } }
-    to { mouth { state = closed } }
+    (from) { mouth { state = "closed" } }
+    (50%) { mouth { state = "${peak}" } }
+    (to) { mouth { state = "closed" } }
   }
   timing {
-    trigger = speech
+    trigger = "speech"
   }
 }
 `;
 
 const MORPHS = `${speech("talk", "open", "  default = true\n")}
 ${speech("talk_gritted", "teeth")}
-${speech("talk_smile", "open", "  when = mouth.teeth\n")}
+${speech("talk_smile", "open", '  when = "mouth.teeth"\n')}
 define morph.blink {
   blend = "cut"
   keyframes {
@@ -129,14 +129,14 @@ describe("completion and hover for the `morph` clause (I-2112)", () => {
 
 describe("completion and hover for `default` (I-2112)", () => {
   const program = { context: { morph: { $default: {} } } } as any;
-  const TALK = (field: string) => `morph talk {
-  blend = cut
+  const TALK = (field: string) => `define morph.talk {
+  blend = "cut"
 ${field}
   keyframes {
-    from { mouth { state = closed } }
-    to { mouth { state = open } }
+    (from) { mouth { state = "closed" } }
+    (to) { mouth { state = "open" } }
   }
-  timing { trigger = speech }
+  timing { trigger = "speech" }
 }
 `;
 

@@ -8,22 +8,22 @@ const FACE = `<svg xmlns="http://www.w3.org/2000/svg">
 <g data-name="lips mouth.closed" id="m-closed"/>
 </svg>`;
 
-const talk = (timing: string, name = "talk", head = `morph ${name} {`) => `${head}
-  blend = cut
+const talk = (timing: string, name = "talk", head = `define morph.${name} {`) => `${head}
+  blend = "cut"
   keyframes {
-    from {
+    (from) {
       mouth {
-        state = closed
+        state = "closed"
       }
     }
-    50% {
+    (50%) {
       mouth {
-        state = open
+        state = "open"
       }
     }
-    to {
+    (to) {
       mouth {
-        state = closed
+        state = "closed"
       }
     }
   }
@@ -70,13 +70,13 @@ const lineOf = (text: string, needle: string, from = 0) =>
 
 describe("`sync` in a speech morph's `timing` (#2261)", () => {
   test.each(["beep", "none"])("`sync = %s` compiles on a speech morph without problems", (sync) => {
-    const text = talk(`    trigger = speech\n    sync = ${sync}\n    duration = 0.12`);
+    const text = talk(`    trigger = "speech"\n    sync = "${sync}"\n    duration = 0.12`);
     expect(diagnosticsOf(text)).toEqual([]);
     expect(compile(text).context!["morph"]!["talk"]["timing"]["sync"]).toBe(sync);
   });
 
   test("an unknown value is reported on the value", () => {
-    const text = talk("    trigger = speech\n    sync = typing");
+    const text = talk("    trigger = \"speech\"\n    sync = \"typing\"");
     expect(errorsOf(text)).toEqual([
       expect.objectContaining({
         line: lineOf(text, "sync"),
@@ -87,8 +87,8 @@ describe("`sync` in a speech morph's `timing` (#2261)", () => {
   });
 
   test.each([
-    ["no trigger", "    sync = beep"],
-    ["`trigger = appear`", "    trigger = appear\n    sync = none"],
+    ["no trigger", "    sync = \"beep\""],
+    ["`trigger = appear`", "    trigger = \"appear\"\n    sync = \"none\""],
   ])("`sync` on a morph with %s is reported on the field", (_, timing) => {
     const text = talk(timing);
     expect(errorsOf(text)).toEqual([
@@ -97,15 +97,15 @@ describe("`sync` in a speech morph's `timing` (#2261)", () => {
   });
 
   test("a child that makes its parent's `sync` an appear morph's is reported on the `as`", () => {
-    const text = `${talk("    trigger = speech\n    sync = beep", "base")}
-${talk("    trigger = appear", "child", "morph child as base {")}`;
+    const text = `${talk("    trigger = \"speech\"\n    sync = \"beep\"", "base")}
+${talk("    trigger = \"appear\"", "child", "define morph.child as base {")}`;
     expect(errorsOf(text)).toEqual([
-      expect.objectContaining({ line: lineOf(text, "morph child as base"), text: "base", message: expect.stringContaining("`sync`, inherited,") }),
+      expect.objectContaining({ line: lineOf(text, "morph.child as base"), text: "base", message: expect.stringContaining("`sync`, inherited,") }),
     ]);
   });
 
   test("`iteration_delay_min` and `iteration_delay_max` are errors on the fields of a beep-synced morph", () => {
-    const text = talk("    trigger = speech\n    sync = beep\n    iteration_delay_min = 0\n    iteration_delay_max = 0.08");
+    const text = talk("    trigger = \"speech\"\n    sync = \"beep\"\n    iteration_delay_min = 0\n    iteration_delay_max = 0.08");
     expect(errorsOf(text)).toEqual([
       expect.objectContaining({ line: lineOf(text, "iteration_delay_min"), text: "iteration_delay_min", message: expect.stringContaining("beep") }),
       expect.objectContaining({ line: lineOf(text, "iteration_delay_max"), text: "iteration_delay_max", message: expect.stringContaining("beep") }),
@@ -113,19 +113,19 @@ ${talk("    trigger = appear", "child", "morph child as base {")}`;
   });
 
   test("the quiet-time fields stay allowed with `sync = none`", () => {
-    const text = talk("    trigger = speech\n    sync = none\n    iteration_delay_min = 0\n    iteration_delay_max = 0.08");
+    const text = talk("    trigger = \"speech\"\n    sync = \"none\"\n    iteration_delay_min = 0\n    iteration_delay_max = 0.08");
     expect(diagnosticsOf(text)).toEqual([]);
   });
 
   test("a child that syncs its parent's quiet times to beeps is reported on the `as`", () => {
-    const text = `${talk("    trigger = speech\n    iteration_delay_min = 0\n    iteration_delay_max = 0.08", "base")}
+    const text = `${talk("    trigger = \"speech\"\n    iteration_delay_min = 0\n    iteration_delay_max = 0.08", "base")}
 define morph.child as base {
   timing {
     sync = "beep"
   }
 }
 `;
-    const asLine = lineOf(text, "morph child as base");
+    const asLine = lineOf(text, "morph.child as base");
     expect(errorsOf(text)).toEqual([
       expect.objectContaining({ line: asLine, text: "base", message: expect.stringContaining("`iteration_delay_min`, inherited,") }),
       expect.objectContaining({ line: asLine, text: "base", message: expect.stringContaining("`iteration_delay_max`, inherited,") }),
@@ -133,7 +133,7 @@ define morph.child as base {
   });
 
   test("a child's `sync = none` switches its parent's `sync = beep` back, so its own quiet times are allowed", () => {
-    const text = `${talk("    trigger = speech\n    sync = beep", "base")}
+    const text = `${talk("    trigger = \"speech\"\n    sync = \"beep\"", "base")}
 define morph.child as base {
   timing {
     sync = "none"

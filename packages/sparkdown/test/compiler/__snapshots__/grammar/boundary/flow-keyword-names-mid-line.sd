@@ -10,7 +10,7 @@ function enter(scene, branch)
   branch += 1
   go(scene, branch)
 end
-define after with
+define after {
   a = 1
 scene Start
   Real content.

@@ -319,13 +319,13 @@ end
     "an override of the dual-named root `%s` reaches a member defined after it",
     (type) => {
       shows(
-        `define ${type} with
+        `define ${type} {
   probe_field = 7
-end
+}
 
-define hero as ${type} with
+define ${type}.hero {
   other = 3
-end
+}
 `,
         `{${type}.hero.probe_field} {${type}.hero.other}`,
         "7 3",

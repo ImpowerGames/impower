@@ -9,22 +9,22 @@ const png = (path: string) => {
   return { uri: `${P}/${path}`, type: "image", name: leaf.slice(0, leaf.lastIndexOf(".")), ext: "png", src: `/src/${path}`, version: 1 };
 };
 
-const speech = (name: string, group: string, from: string, to: string) => `morph ${name} {
-  blend = cut
+const speech = (name: string, group: string, from: string, to: string) => `define morph.${name} {
+  blend = "cut"
   keyframes {
-    from {
+    (from) {
       ${group} {
-        state = ${from}
+        state = "${from}"
       }
     }
-    to {
+    (to) {
       ${group} {
-        state = ${to}
+        state = "${to}"
       }
     }
   }
   timing {
-    trigger = speech
+    trigger = "speech"
   }
 }
 `;

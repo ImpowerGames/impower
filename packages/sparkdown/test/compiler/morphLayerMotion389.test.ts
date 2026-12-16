@@ -37,13 +37,13 @@ function morphIssues(text: string) {
     }));
 }
 
-const morph = (first: string, middle: string, last = "eyes { state = open }") => `morph blink {
-  method = bend
-  layers { brow { blend = fade } }
+const morph = (first: string, middle: string, last = 'eyes { state = "open" }') => `define morph.blink {
+  method = "bend"
+  layers { brow { blend = "fade" } }
   keyframes {
-    0% { ${first} }
-    33.333% { ${middle} }
-    100% { ${last} }
+    (0%) { ${first} }
+    (33.333%) { ${middle} }
+    (100%) { ${last} }
   }
 }
 `;
@@ -51,9 +51,9 @@ const morph = (first: string, middle: string, last = "eyes { state = open }") =>
 describe("secondary states and layer motion in a morph declaration", () => {
   test("a pose drives a second group and moves layers with supported 2D values, without a diagnostic", () => {
     const text = morph(
-      "eyes { state = open }; brows { state = up }",
-      "eyes { state = closed }; brows { state = brows.down }; eyebrows { translate = 0 8px; transform_origin = left top }; nose { transform = skewX(4deg) translate(0, -2px); opacity = 90% }",
-      "eyes { state = open }; brows { state = up }",
+      'eyes { state = "open" }, brows { state = "up" }',
+      'eyes { state = "closed" }, brows { state = "brows.down" }, eyebrows { translate = "0 8px", transform_origin = "left top" }, nose { transform = "skewX(4deg) translate(0, -2px)", opacity = "90%" }',
+      'eyes { state = "open" }, brows { state = "up" }',
     );
     expect(morphIssues(text)).toEqual([]);
     const program = compile(text);
@@ -68,7 +68,7 @@ describe("secondary states and layer motion in a morph declaration", () => {
   });
 
   test("a group whose first state comes after the first keyframe is refused: every driven group starts from an explicit state, and the morph plays nowhere", () => {
-    const text = morph("eyes { state = open }", "eyes { state = closed }; brows { state = down }", "eyes { state = open }; brows { state = up }");
+    const text = morph('eyes { state = "open" }', 'eyes { state = "closed" }, brows { state = "down" }', 'eyes { state = "open" }, brows { state = "up" }');
     const issues = morphIssues(text);
     expect(issues).toContainEqual(
       expect.objectContaining({ severity: 1, text: "down", message: expect.stringContaining("`brows` takes a `state` in a later keyframe but not in the first one") }),
@@ -76,7 +76,7 @@ describe("secondary states and layer motion in a morph declaration", () => {
     const program = compile(text);
     expect(program.morphs!.recipes["blink"]).toBeDefined();
     expect(program.morphs!.variants["bunny"]).toBeUndefined();
-    const fixed = compile(morph("eyes { state = open }; brows { state = up }", "eyes { state = closed }; brows { state = down }", "eyes { state = open }; brows { state = up }"));
+    const fixed = compile(morph('eyes { state = "open" }, brows { state = "up" }', 'eyes { state = "closed" }, brows { state = "down" }', 'eyes { state = "open" }, brows { state = "up" }'));
     expect(fixed.morphs!.variants["bunny"]).toHaveLength(1);
   });
 
@@ -88,18 +88,18 @@ describe("secondary states and layer motion in a morph declaration", () => {
   });
 
   test.each([
-    ["a bare length", "nose { translate = 0 8 }", "0 8", "A bare number other than `0` needs `px`"],
-    ["an individual 3D rotation", "nose { rotate = x 30deg }", "x 30deg", "Only 2D rotation is supported"],
-    ["a 3D function in a list", "nose { transform = translate(1px, 0) rotateY(10deg) }", "translate(1px, 0) rotateY(10deg)", "3D transforms are not supported"],
-    ["a 3D origin", "nose { transform_origin = left top 5px }", "left top 5px", "Only a 2D `transform_origin` is supported"],
-    ["an unknown layer property", "nose { skew = 2deg }", "skew", "Unknown morph field `skew`"],
+    ["a bare length", 'nose { translate = "0 8" }', "0 8", "A bare number other than `0` needs `px`"],
+    ["an individual 3D rotation", 'nose { rotate = "x 30deg" }', "x 30deg", "Only 2D rotation is supported"],
+    ["a 3D function in a list", 'nose { transform = "translate(1px, 0) rotateY(10deg)" }', "translate(1px, 0) rotateY(10deg)", "3D transforms are not supported"],
+    ["a 3D origin", 'nose { transform_origin = "left top 5px" }', "left top 5px", "Only a 2D `transform_origin` is supported"],
+    ["an unknown layer property", 'nose { skew = "2deg" }', "skew", "Unknown morph field `skew`"],
   ])("%s is refused where it is written", (_name, container, text, message) => {
-    const issues = morphIssues(morph("eyes { state = open }", `eyes { state = closed }; ${container}`));
+    const issues = morphIssues(morph('eyes { state = "open" }', `eyes { state = "closed" }, ${container}`));
     expect(issues).toContainEqual(expect.objectContaining({ severity: 1, text, message: expect.stringContaining(message) }));
   });
 
   test("a moved label no image draws is reported on the container", () => {
-    const issues = morphIssues(morph("eyes { state = open }", "eyes { state = closed }; whiskers { translate = 0 1px }"));
+    const issues = morphIssues(morph('eyes { state = "open" }', 'eyes { state = "closed" }, whiskers { translate = "0 1px" }'));
     expect(issues).toContainEqual(expect.objectContaining({ severity: 2, text: "whiskers", message: "No image the morph applies to has a layer labelled `whiskers`." }));
   });
 });

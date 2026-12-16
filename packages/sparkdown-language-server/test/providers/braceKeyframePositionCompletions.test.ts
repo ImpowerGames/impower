@@ -20,7 +20,7 @@ describe("provider · keyframe position completions in brace bodies", () => {
   test("offers `from` and `to` on a line inside a `keyframes` block", () => {
     const labels = labelsAt(`define animation.fade {
   keyframes {
-    "|"
+    |
   }
 }
 `);
@@ -30,11 +30,11 @@ describe("provider · keyframe position completions in brace bodies", () => {
 
   test("offers them inside a one-line `keyframes` block and after a `;`", () => {
     expect(labelsAt(`define animation.fade {
-  keyframes { "|" }
+  keyframes { | }
 }
 `)).toEqual(expect.arrayContaining(["from", "to"]));
     expect(labelsAt(`define animation.fade {
-  keyframes { (from) { opacity = 0 }, "|" }
+  keyframes { (from) { opacity = 0 }, | }
 }
 `)).toEqual(expect.arrayContaining(["from", "to"]));
   });
@@ -42,7 +42,7 @@ describe("provider · keyframe position completions in brace bodies", () => {
   test("offers them after a partly typed position", () => {
     const labels = labelsAt(`define animation.fade {
   keyframes {
-    "fr|"
+    fr|
   }
 }
 `);
@@ -53,18 +53,18 @@ describe("provider · keyframe position completions in brace bodies", () => {
     for (const source of [
       `define animation.fade {
   keyframes {
-    "|"
+    |
   }
 }
 `,
       `define animation.fade {
   keyframes {
-    "fr|"
+    fr|
   }
 }
 `,
       `define animation.fade {
-  keyframes { "|" }
+  keyframes { | }
 }
 `,
     ]) {
@@ -87,7 +87,7 @@ describe("provider · keyframe position completions in brace bodies", () => {
     (from) {
       opacity = 0
     }
-    "|"
+    |
   }
 }
 `);
@@ -98,7 +98,7 @@ describe("provider · keyframe position completions in brace bodies", () => {
   test("does not offer them inside a sibling block", () => {
     const labels = labelsAt(`define animation.fade {
   timing {
-    "|"
+    |
   }
 }
 `);
@@ -111,13 +111,13 @@ describe("provider · keyframe position completions in brace bodies", () => {
       `define animation.fade {
   keyframes {
     (from) {
-      "|"
+      |
     }
   }
 }
 `,
       `define animation.fade {
-  keyframes { (from) { "|" } }
+  keyframes { (from) { | } }
 }
 `,
     ]) {
@@ -128,7 +128,7 @@ describe("provider · keyframe position completions in brace bodies", () => {
   test("does not offer them after the `keyframes` block closes", () => {
     const labels = labelsAt(`define animation.fade {
   keyframes { (from) { opacity = 0 } }
-  "|"
+  |
 }
 `);
     expect(labels).not.toContain("from");

@@ -191,9 +191,9 @@ describe("asset usage for the whole project in one request (#1033)", { timeout: 
     const { workspace, program } = setup(
       {
         [MAIN]: lines(
-          "define collage as layered_image with",
+          "define layered_image.collage {",
           "  assets = { image.harbor, image.harbor }",
-          "end",
+          "}",
           "scene start",
           "  [[show backdrop collage]]",
           "end",
@@ -213,12 +213,12 @@ describe("asset usage for the whole project in one request (#1033)", { timeout: 
     const { workspace, program } = setup(
       {
         [MAIN]: lines(
-          "define imani as character with",
+          "define character.imani {",
           '  name = "Imani"',
-          "end",
-          "define collage as layered_image with",
+          "}",
+          "define layered_image.collage {",
           "  assets = { image.harbor }",
-          "end",
+          "}",
           "scene start",
           "  [[show backdrop harbor]]",
           "  [[imani]]",
@@ -238,7 +238,7 @@ describe("asset usage for the whole project in one request (#1033)", { timeout: 
   test("counts a style's font family as a use of the font file, in the Style font role", () => {
     const FONT = `${ROOT}Assets/Fonts/review_font.ttf`;
     const { workspace, program } = setup(
-      { [MAIN]: lines("define dialogue_text as style with", "  font_family = font.review_font", "end", "scene start", "  Hello.", "end") },
+      { [MAIN]: lines("define style.dialogue_text {", "  font_family = font.review_font", "}", "scene start", "  Hello.", "end") },
       [FONT, UNUSED],
     );
     const usage = provider.getAssetUsage(workspace, program, MAIN)!;
@@ -250,10 +250,10 @@ describe("asset usage for the whole project in one request (#1033)", { timeout: 
     const FONT = `${ROOT}Assets/Fonts/review_font.ttf`;
     const BRACE = {
       [MAIN]: lines(
-        "style panel {",
+        "define style.panel {",
         "  background_image = image.ui_box",
         "}",
-        "style dialogue_text {",
+        "define style.dialogue_text {",
         "  font_family = font.review_font",
         "}",
         "scene start",

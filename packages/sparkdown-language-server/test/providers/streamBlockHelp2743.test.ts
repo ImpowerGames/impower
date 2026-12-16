@@ -72,8 +72,8 @@ describe("editor help for the stream block (I-2743)", () => {
 
   it("completes the two settings inside a stream block", () => {
     const labels = (source: string) => complete(source, { program }).labels;
-    expect(labels(`${LAYOUT}\ndefine stream.phone {\n  "ad@0"\n}\n`)).toContain("advance");
-    expect(labels(`${LAYOUT}\ndefine stream.phone {\n  advance = "auto"\n  "pa@0"\n}\n`)).toContain("pause");
+    expect(labels(`${LAYOUT}\ndefine stream.phone {\n  ad@0\n}\n`)).toContain("advance");
+    expect(labels(`${LAYOUT}\ndefine stream.phone {\n  advance = "auto"\n  pa@0\n}\n`)).toContain("pause");
   });
 
   it("describes the keyword on hover", async () => {

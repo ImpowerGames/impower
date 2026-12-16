@@ -176,8 +176,9 @@ describe("a closed brace body whose entries are shaped like declaration headers"
     ["theme", "dusk"],
   ] as const) {
     test(`compiles the same in a ${kind} at column 0 as indented`, () => {
-      const columnZero = compile(`${kind} ${name} {\n${at("")}\n}\n${SCENE}`);
-      const indented = compile(`${kind} ${name} {\n${at("  ")}\n}\n${SCENE}`);
+      const header = kind === "layout" ? `${kind} ${name}` : `define ${kind}.${name}`;
+      const columnZero = compile(`${header} {\n${at("")}\n}\n${SCENE}`);
+      const indented = compile(`${header} {\n${at("  ")}\n}\n${SCENE}`);
       expect(compiled(columnZero.program, kind, name).context).toBeDefined();
       expect(compiled(columnZero.program, kind, name)).toEqual(
         compiled(indented.program, kind, name),
@@ -192,12 +193,12 @@ describe("a closed brace body whose entries are shaped like declaration headers"
 
 describe("valid brace bodies report nothing", () => {
   const FORMS = [
-    ["style", "style s", "  color = red"],
+    ["style", "define style.s", '  color = "red"'],
     ["layout", "layout main", "  box {\n  }"],
     ["screen", "screen menu", ""],
     ["component", "component card(t)", "  box {\n  }"],
-    ["animation", "animation a", "  timing { duration = 1 }"],
-    ["theme", "theme t", "  x = 1"],
+    ["animation", "define animation.a", "  timing { duration = 1 }"],
+    ["theme", "define theme.t", "  x = 1"],
   ] as const;
   for (const [keyword, header, body] of FORMS) {
     test(`an empty one-line ${keyword}`, () => {

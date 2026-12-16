@@ -43,7 +43,7 @@ describe("a define header missing `as`", () => {
 
   test("a method on the header line still reads as a method", () => {
     for (const define of [
-      "define typewriter.display { render() return 1 end }",
+      "define display typewriter with render() return 1 end end",
       "define display typewriter with --[[note]] render() return 1 end end",
       "define display typewriter with --[[a]] --[[b]]render() return 1 end end",
     ]) {
@@ -77,7 +77,7 @@ describe("a define header missing `as`", () => {
 
   test("a header the begin does not finish opens no method on its line", () => {
     for (const define of [
-      "define X { with f() return 1 } end",
+      "define X with with f() return 1 end end",
       "define X as with f() return 1 end end",
       "define X typewriter --[[note]] with f() return 1 end end",
       "define X true with f() return 1 end end",

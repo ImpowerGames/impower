@@ -54,13 +54,13 @@ const sourceWith = (value: string) =>
     "  A coin.",
     "end",
     "",
-    "define brick as color with",
+    "define color.brick {",
     '  value = "#aa3322"',
-    "end",
+    "}",
     "",
-    "define bob as character with",
+    "define character.bob {",
     `  color = ${value}`,
-    "end",
+    "}",
     "",
   ].join(NEWLINE);
 

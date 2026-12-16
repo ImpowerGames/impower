@@ -90,7 +90,7 @@ describe("renaming a character's shown names to a cue-shaped name (#2361)", () =
       expect(text).toContain(`  ${newName}:\n    It's me.`);
       expect(text).toContain("  STRANGER:\n    Bunny--?");
       expect(text).toContain("  raffles:\n    Me again.");
-      expect(text).toContain("define raffles as character with");
+      expect(text).toContain("define character.raffles {");
     }
   });
 

@@ -222,7 +222,7 @@ describe("the speaker a cue names with `as` in the editor (#2283)", () => {
 
   test("renaming the define renames the word after `as`, and leaves the shown names", () => {
     const text = renamed(SOURCE, "raffles", 1, "arthur");
-    expect(text).toContain("define arthur as character with");
+    expect(text).toContain("define character.arthur {");
     expect(text).toContain("  ??? as arthur:\n");
     expect(text).toContain("  BUNNY as arthur (O.S.):\n");
   });
@@ -235,7 +235,7 @@ describe("the speaker a cue names with `as` in the editor (#2283)", () => {
 
   test("renaming from the word after `as` renames the define", () => {
     const text = renamed(SOURCE, "raffles (O.S.)", 1, "arthur");
-    expect(text).toContain("define arthur as character with");
+    expect(text).toContain("define character.arthur {");
     expect(text).toContain("  ??? as arthur:\n");
     expect(text).toContain("  BUNNY as arthur (O.S.):\n");
   });

@@ -31,9 +31,9 @@ function diagnose(source: string): string[] {
   return out;
 }
 
-const PREFIX = "style card {\n  ";
+const PREFIX = "define style.card {\n  (";
 
-const style = (key: string) => `${PREFIX}${key} {\n    color = red\n  }\n}\n`;
+const style = (key: string) => `${PREFIX}${key}) {\n    color = "red"\n  }\n}\n`;
 
 const COMPONENT_NODES = new Set(["CustomComponentName", "BuiltinComponentName"]);
 
@@ -183,11 +183,11 @@ describe("raw CSS in a style block's selector key (I-2556)", () => {
   });
 
   test.each([
-    ["@media(min-width: sm", "1:8-9"],
-    ["@media (min-width: sm", "1:9-10"],
-    ["@supports (display: grid", "1:12-13"],
-    ["@supports (display: grid) and (selector(card)", "1:32-33"],
-    ["@supports selector(card", "1:20-21"],
+    ["@media(min-width: sm", "1:9-10"],
+    ["@media (min-width: sm", "1:10-11"],
+    ["@supports (display: grid", "1:13-14"],
+    ["@supports (display: grid) and (selector(card)", "1:33-34"],
+    ["@supports selector(card", "1:21-22"],
   ])("reports the unclosed prelude group of %s at its paren", (key, range) => {
     expect(diagnose(style(key))).toContain(`${range} ${MISSING}`);
   });

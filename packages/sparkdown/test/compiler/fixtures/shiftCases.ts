@@ -88,8 +88,8 @@ export const SHIFT_CASES: ShiftCase[] = [
     name: "#870: define methods at the same offset of two files",
     project: {
       main: lines("store x = 0", "scene start", "  & x = ca:get() + cb:get()", "end"),
-      fa: lines("define ca with", "  function get()", "    return 1", "  end", "end"),
-      fb: lines("define cb with", "  function get()", "    return 2", "  end", "end"),
+      fa: lines("define ca {", "  function get()", "    return 1", "  end", "}"),
+      fb: lines("define cb {", "  function get()", "    return 2", "  end", "}"),
     },
   },
   {

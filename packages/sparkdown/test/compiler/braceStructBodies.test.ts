@@ -948,11 +948,11 @@ describe("indentation inside a block", () => {
 
 describe("a field named __proto__", () => {
   test.each([
-    ["a scalar property", "__proto__ = pointer", "pointer"],
-    ["an object property", "__proto__ = { color = red }", { color: "red" }],
-    ["a nested block", "__proto__ { color = red }", { color: "red" }],
+    ["a scalar property", '__proto__ = "pointer"', "pointer"],
+    ["an object property", '__proto__ = { color = "red" }', { color: "red" }],
+    ["a nested block", '__proto__ { color = "red" }', { color: "red" }],
   ])("%s is an own field of the record", (_, line, value) => {
-    const button = structOf(`style button {\n  ${line}\n  width = 1px\n}\n`, "style", "button");
+    const button = structOf(`define style.button {\n  ${line}\n  width = "1px"\n}\n`, "style", "button");
     expect(Object.hasOwn(button, "__proto__")).toBe(true);
     expect(button["__proto__"]).toEqual(value);
     expect(Object.getPrototypeOf(button)).toBe(Object.prototype);

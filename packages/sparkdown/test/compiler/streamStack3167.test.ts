@@ -40,19 +40,19 @@ layout phone {
 
 const SCENE = "\nscene start\n  [[open phone]]\n  RAFFLES: slight problem\nend\n";
 
-const block = (lines: string) => `${PHONE}\nstream phone {\n${lines}\n}\n${SCENE}`;
+const block = (lines: string) => `${PHONE}\ndefine stream.phone {\n${lines}\n}\n${SCENE}`;
 
 describe("the `stack` stream setting (I-3167)", () => {
   test("a stream block accepts `top` and `bottom` and compiles them as written", () => {
     for (const value of ["top", "bottom"]) {
-      const { program, found } = compiled(block(`  advance = auto\n  stack = ${value}`));
+      const { program, found } = compiled(block(`  advance = "auto"\n  stack = "${value}"`));
       expect(found, value).toEqual([]);
       expect(program.context?.["stream"]?.["phone"]).toMatchObject({ stack: value });
     }
   });
 
   test("the built-in value is `top`", () => {
-    const { program, found } = compiled(block("  advance = auto"));
+    const { program, found } = compiled(block('  advance = "auto"'));
     expect(found).toEqual([]);
     expect(program.context?.["stream"]?.["phone"]).toMatchObject({ stack: "top" });
     expect(program.context?.["stream"]?.["$default"]).toMatchObject({ stack: "top" });
@@ -61,7 +61,7 @@ describe("the `stack` stream setting (I-3167)", () => {
 
   test("any other value gets a warning at the value with the setting's message", () => {
     for (const value of ["middle", "end", "1", "Bottom"]) {
-      const source = block(`  stack = ${value}`);
+      const source = block(`  stack = "${value}"`);
       const line = source.split("\n").findIndex((text) => text.trim().startsWith("stack"));
       const found = compiled(source).found;
       expect(
@@ -89,7 +89,7 @@ describe("the `stack` stream setting (I-3167)", () => {
   });
 
   test("a value left out after an earlier valid one is reported at the empty setting, not at the earlier value", () => {
-    const source = block("  stack = bottom\n  stack =");
+    const source = block('  stack = "bottom"\n  stack =');
     const lines = source.split("\n");
     const empty = lines.findIndex((text) => text.trim() === "stack =");
     const found = compiled(source).found;
@@ -112,7 +112,7 @@ describe("the `stack` stream setting (I-3167)", () => {
   });
 
   test("a colon in place of `=` is reported at the colon", () => {
-    const source = block("  stack: bottom");
+    const source = block('  stack: "bottom"');
     const line = source.split("\n").findIndex((text) => text.trim().startsWith("stack"));
     const found = compiled(source).found;
     expect(found.map(({ line, word, severity }) => [line, word, severity])).toEqual([[line, ":", 1]]);

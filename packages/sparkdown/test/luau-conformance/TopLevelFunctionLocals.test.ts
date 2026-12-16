@@ -225,11 +225,11 @@ describe("a define written in a function", () => {
     "  function foo()",
     "    return a",
     "  end",
-    "  define thing with",
+    "  define thing {",
     "    function get()",
     ...read.map((line) => `      ${line}`),
     "    end",
-    "  end",
+    "  }",
     "  return thing.get()",
     "end",
   ];

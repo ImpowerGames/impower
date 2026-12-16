@@ -33,8 +33,8 @@ beforeAll(() => {
 }, 60_000);
 
 const styled = (name: string) => `${LAYOUTS}
-style frame {
-  @showing(${name}) {
+define style.frame {
+  (@showing(${name})) {
     opacity = 1
   }
 }
@@ -53,7 +53,7 @@ const showingWarnings = (text: string) =>
 describe("@showing(name) names a layout or an element (#2734)", () => {
   it("warns on a name that is no layout and no element", () => {
     expect(showingWarnings(styled("nmae"))).toEqual([
-      { message: "No layout or element is named `nmae`.", line: 13, from: 11, to: 15 },
+      { message: "No layout or element is named `nmae`.", line: 13, from: 12, to: 16 },
     ]);
   });
 
@@ -68,8 +68,8 @@ describe("@showing(name) names a layout or an element (#2734)", () => {
 describe("@showing(name) is refused where it cannot be lifted to the game's root (#2734)", () => {
   const positionWarnings = (selector: string) =>
     (compile(`${LAYOUTS}
-style frame {
-  ${selector} {
+define style.frame {
+  (${selector}) {
     opacity = 1
   }
 }
@@ -95,7 +95,7 @@ style frame {
     ["@supports selector(frame @showing(hud))", "inside an `@supports` prelude"],
     ["icon > @showing(hud)", "in a compound after a combinator"],
   ])("warns on %s, naming the position, on the condition", (selector, where) => {
-    const from = 2 + selector.indexOf("@showing");
+    const from = 3 + selector.indexOf("@showing");
     expect(positionWarnings(selector)).toEqual([
       {
         message: `\`@showing\` cannot be written ${where}, so this block never applies.\n> Write it as a state of the style's own selector, as in \`(@showing(action) @hovered)\`; the style's own properties are its look while the name is not showing`,
@@ -115,12 +115,12 @@ style frame {
 
   const nestedWarnings = (outer: string, inner: string) =>
     (compile(`${LAYOUTS}
-style frame {
-  icon > badge {
+define style.frame {
+  (icon > badge) {
     opacity = 1
   }
-  ${outer} {
-    ${inner} {
+  (${outer}) {
+    (${inner}) {
       opacity = 1
     }
   }
@@ -143,7 +143,7 @@ style frame {
       {
         message: `\`@showing\` cannot be written in a compound after a combinator, so this block never applies.\n> Write it as a state of the style's own selector, as in \`(@showing(action) @hovered)\`; the style's own properties are its look while the name is not showing`,
         line: 17,
-        from: 4,
+        from: 5,
       },
     ]);
   });
@@ -151,7 +151,7 @@ style frame {
   it.each([
     ["@hovered", "@showing(hud)"],
     ["icon", "@showing(hud)"],
-    ["@screen-size(sm)", "@showing(hud)"],
+    ["@screen_size(sm)", "@showing(hud)"],
     ["@showing(hud)", "@hovered"],
   ])("does not warn on a block nested under %s, after a sibling block with a combinator", (outer, inner) => {
     expect(nestedWarnings(outer, inner)).toEqual([]);
@@ -206,7 +206,7 @@ define style.frame {
       documents.annotations(MAIN),
       compile(text),
       undefined,
-      { line: 13, character: 5 },
+      { line: 13, character: 6 },
     );
     expect((hover?.contents as { value: string }).value).toContain(
       "`@showing(name)` applies while a layout or an element named `name` is on screen",

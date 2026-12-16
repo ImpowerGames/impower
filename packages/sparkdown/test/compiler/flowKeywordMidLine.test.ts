@@ -39,7 +39,7 @@ describe("scene and branch as names inside a define", () => {
     ["{ scene_count = 1, branch_total = 2 }", { scene_count: 1, branch_total: 2 }],
   ])("t = %s keeps every field in the table", (literal, expected) => {
     const settings = defaults(
-      ["define settings with", `  t = ${literal}`, "  y = 2", "end", ""].join(
+      ["define settings {", `  t = ${literal}`, "  y = 2", "}", ""].join(
         "\n",
       ),
     );
@@ -69,7 +69,7 @@ describe("scene and branch as names inside a define", () => {
   it("a define directly followed by a scene declaration still ends there", (context) => {
     const source = [
       "",
-      "define settings with",
+      "define settings {",
       "  t = { x = 1 }",
       "scene start",
       ":",

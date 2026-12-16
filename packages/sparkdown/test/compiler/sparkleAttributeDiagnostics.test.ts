@@ -70,7 +70,7 @@ describe("Sparkle @event name validation", () => {
   for (const sel of selectors) {
     test(`the style selector \`${sel} { … }\` does not warn`, () => {
       const ds = diagnose(
-        `style card {\n  ${sel} {\n    color = blue\n  }\n}\n`,
+        `define style.card {\n  (${sel}) {\n    color = "blue"\n  }\n}\n`,
       );
       expect(has(ds, "Unrecognized event")).toBe(false);
     });

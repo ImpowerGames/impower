@@ -11,7 +11,7 @@ const SPACINGS: [text: string, readings: string[], errors?: string[]][] = [
   ["define X { f()\n  return 1\n  end\n}\n", ["f:method"]],
   ["define X {  f()\n  return 1\n  end\n}\n", ["f:method"]],
   ["define X {   f()\n return 1\n  end\n}\n", ["f:method"]],
-  ["define X with --[[c]] f()\nreturn 1\n  end\nend\n", ["f:method"]],
+  ["define X { --[[c]] f()\nreturn 1\n  end\n}\n", ["f:method"]],
   ["define X {\tf()\n  return 1\n  end\n}\n", ["f:method"]],
   ["define X typewriter with --[[c]]   f()\n return 1\n  end\nend\n", ["f:method"], [MISSING_AS]],
   ["define X {  f()\n  return 1\n  end\n  g()\n    return 2\n  end\n}\n", ["f:method", "g:method"]],

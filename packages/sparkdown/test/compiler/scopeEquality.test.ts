@@ -197,7 +197,7 @@ const TARGETED: Record<string, string> = {
   "story-line-rule-type-lines":
     "local v: number?\n| string\nlocal w: number\n& w = 2\nstore second = @[native]\nfunction() return 9 end\n",
   "unread-character-in-open-statement":
-    "function f()\n  x = 1 @@ 2\n  y = $5\nend\ndefine X with\n  b = $5\nend\nlayout main {\n  button @click={ x = 1 @@ 2 }\n}\n",
+    "function f()\n  x = 1 @@ 2\n  y = $5\nend\ndefine X {\n  b = $5\n}\nlayout main {\n  button @click={ x = 1 @@ 2 }\n}\n",
   "capture-context-trailing-whitespace-1566":
     "BUNNY:   \nHello there.   \n@ ACE  \n  Hi.  \n(quietly)  \nscene main\n  BUNNY:  \n  Hello.  \n  (beat)  \nend\n",
   "capture-context-doc-param-1566":

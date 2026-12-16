@@ -383,12 +383,12 @@ describe("a call after a function statement named after a builtin", () => {
     expect(
       play(
         [
-          "define thing with",
+          "define thing {",
           "  function m()",
           `  ${def}`,
           "    return type(1)",
           "  end",
-          "end",
+          "}",
           ...inScene(["Got {thing.m()}."]),
         ],
         context,
@@ -421,12 +421,12 @@ describe("a call after a function statement named after a builtin", () => {
       "end",
     ];
     const inMethod = [
-      "define thing with",
+      "define thing {",
       "  function m()",
       ...recursive.map((l) => `  ${l}`),
       "    return type(1)",
       "  end",
-      "end",
+      "}",
     ];
     expect(play([...inBlock, ...inScene(["A {a()}."])], context)).toEqual(got("A replacement."));
     expect(play([...inInner, ...inScene(["B {b()}."])], context)).toEqual(got("B replacement."));

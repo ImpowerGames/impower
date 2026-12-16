@@ -165,7 +165,7 @@ describe("a morph mints references for pictures made of image files (#2629)", ()
   test("a picture whose SVG layer plays a morph of its own gets the same diagnostics for its own morph's rest as a picture without one (#2632)", () => {
     const face = { uri: "file:///proj/face.svg", type: "image", name: "face", ext: "svg", data: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 30"><rect data-name="mouth.closed default" width="40" height="30"/><circle data-name="mouth.open" cx="20" cy="15" r="10"/></svg>' };
     const cut = (name: string, group: string, from: string, to: string) =>
-      `morph ${name} {\n  blend = cut\n  keyframes {\n    from {\n      ${group} {\n        state = ${from}\n      }\n    }\n    to {\n      ${group} {\n        state = ${to}\n      }\n    }\n  }\n}\n`;
+      `define morph.${name} {\n  blend = "cut"\n  keyframes {\n    (from) {\n      ${group} {\n        state = "${from}"\n      }\n    }\n    (to) {\n      ${group} {\n        state = "${to}"\n      }\n    }\n  }\n}\n`;
     const define = `define layered_image.pip {\n  assets = {\n    ["base"] = face,\n    ["eyes.open default"] = kit_open,\n    ["eyes.closed"] = kit_closed,\n    ["look.left default"] = kit_lids,\n  }\n}\n`;
     const text = `${cut("shut", "eyes", "open", "closed")}\n${cut("smile", "mouth", "closed", "open")}\n${define}\nscene start\n  [[pip:look.left]]\nend\n`;
     const compiler = new SparkdownCompiler();

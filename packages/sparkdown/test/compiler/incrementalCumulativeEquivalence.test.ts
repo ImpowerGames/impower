@@ -34,8 +34,8 @@ function constructChunks(c: SparkdownCompiler, text: string) {
 const SHAPED_EDITS: [string, string][] = [
   ["store trust = 0", "function later()\n  return 7\nend\n\nstore trust = 0"],
   [
-    "define hero as character with",
-    "define thing {\n  x = 1\n}\n\ndefine thing.sidekick {\n  x = 2\n}\n\ndefine hero as character with",
+    "define character.hero {",
+    "define thing {\n  x = 1\n}\n\ndefine thing.sidekick {\n  x = 2\n}\n\ndefine character.hero {",
   ],
   ["function bonus(x):", "function bonus(x, y):"],
   ["function bonus(", "function bonus_b("],
@@ -81,7 +81,7 @@ describe("compiler cumulative incremental equivalence", () => {
         seed = (seed * 1103515245 + 12345) & 0x7fffffff;
         return seed / 0x7fffffff;
       };
-      const DEFINE_HEADER = "\ndefine header with\n";
+      const DEFINE_HEADER = "\ndefine header {\n";
       const inserts = ["x", "\n", " ", "1", "}", "{", "{trust}", "// c", "->", "end", ")", "", "{scene_2}", "hero:", "-> scene_5", "\n& f = function() return 9 end\n", "then", ":add(1)", " += 1", "{t.a}", "function() return 1 end", DEFINE_HEADER];
 
       let version = 1;
@@ -90,7 +90,7 @@ describe("compiler cumulative incremental equivalence", () => {
       const EDITS = 200;
       for (let n = 0; n < EDITS; n++) {
         let insert = inserts[Math.floor(rand() * inserts.length)]!;
-        if (insert === DEFINE_HEADER) insert = `\ndefine header_${n} with\n`;
+        if (insert === DEFINE_HEADER) insert = `\ndefine header_${n} {\n`;
         let delLen = rand() < 0.4 ? Math.min(1 + Math.floor(rand() * 10), 16) : 0;
         let offset = Math.floor(rand() * text.length);
         let shaped = false;

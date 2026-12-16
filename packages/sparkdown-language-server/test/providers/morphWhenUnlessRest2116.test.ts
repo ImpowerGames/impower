@@ -23,13 +23,13 @@ const program = {
 
 const labels = (source: string) => completeAt(source, program).map((item) => String(item.label));
 
-const TALK = (field: string) => `morph talk {
-  blend = cut
+const TALK = (field: string) => `define morph.talk {
+  blend = "cut"
 ${field}
   keyframes {
-    from { mouth { state = closed } }
-    50% { mouth { state = open } }
-    to { mouth { state = closed } }
+    (from) { mouth { state = "closed" } }
+    (50%) { mouth { state = "open" } }
+    (to) { mouth { state = "closed" } }
   }
 }
 `;
@@ -44,15 +44,15 @@ describe("completion for `when`, `unless` and `rest`", () => {
   });
 
   test("a condition's value offers every group's states with the group, and after a dot that group's states", () => {
-    expect(labels(TALK("  unless = |"))).toEqual(expect.arrayContaining(["eyes.open", "eyes.closed", "mouth.teeth"]));
-    expect(labels(TALK("  when = mouth.|")).sort()).toEqual(["closed", "open", "teeth"]);
-    expect(labels(TALK("  when {\n    |\n  }"))).toEqual(expect.arrayContaining(["eyes.closed", "mouth.teeth"]));
+    expect(labels(TALK('  unless = "|"'))).toEqual(expect.arrayContaining(["eyes.open", "eyes.closed", "mouth.teeth"]));
+    expect(labels(TALK('  when = "mouth.|"')).sort()).toEqual(["closed", "open", "teeth"]);
+    expect(labels(TALK('  when {\n    "|"\n  }'))).toEqual(expect.arrayContaining(["eyes.closed", "mouth.teeth"]));
   });
 
   test("`rest` offers the groups the keyframes drive, a group's `state`, and the states its portraits draw", () => {
-    expect(labels(TALK("  rest {\n    |\n  }"))).toEqual(["mouth"]);
+    expect(labels(TALK('  rest {\n    "|"\n  }'))).toEqual(["mouth"]);
     expect(labels(TALK("  rest {\n    mouth { | }\n  }"))).toEqual(["state"]);
-    expect(labels(TALK("  rest {\n    mouth { state = | }\n  }")).sort()).toEqual(["closed", "open", "teeth"]);
+    expect(labels(TALK('  rest {\n    mouth { state = "|" }\n  }')).sort()).toEqual(["closed", "open", "teeth"]);
   });
 
   test("`rest` in a child offers the groups its own keyframes drive, not those of keyframes it replaced", () => {
@@ -77,7 +77,7 @@ describe("completion for `when`, `unless` and `rest`", () => {
 }
 `;
     expect(completeAt(source, inherited).map((item) => String(item.label))).toEqual(["mouth"]);
-    const inheriting = source.replace("  keyframes {\n    from { mouth { state = closed } }\n    to { mouth { state = open } }\n  }\n", "");
+    const inheriting = source.replace('  keyframes {\n    (from) { mouth { state = "closed" } }\n    (to) { mouth { state = "open" } }\n  }\n', "");
     expect(completeAt(inheriting, inherited).map((item) => String(item.label))).toEqual(["eyes"]);
   });
 
@@ -118,9 +118,9 @@ describe("hover for `when`, `unless` and `rest`", () => {
   }
 }
 `;
-    expect(await hoverAt(text, "when = mouth")).toContain("Plays the morph only on a look where every listed state is active");
+    expect(await hoverAt(text, 'when = "mouth')).toContain("Plays the morph only on a look where every listed state is active");
     expect(await hoverAt(text, "unless")).toContain("Keeps the morph off a look");
     expect(await hoverAt(text, "rest {")).toContain("The pose the morph holds its groups in");
-    expect(await hoverAt(text, "when = eyes")).toContain("Applies the entry only in variants");
+    expect(await hoverAt(text, 'when = "eyes')).toContain("Applies the entry only in variants");
   });
 });

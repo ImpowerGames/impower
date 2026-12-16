@@ -213,9 +213,9 @@ const NEW_LOOK: Edit = { uri: MAIN, find: "[[mia:gloves]]", by: "[[mia:gloves:mo
 const NEW_LOOK_OF_LAYERED: Edit = { uri: MAIN, find: "[[kit:mouth.open]]", by: "[[kit:eyes.closed]]" };
 const LOOK_OF_OTHER_PICTURE: Edit = { uri: MAIN, find: "[[mia:gloves]]", by: "[[rival:gloves]]" };
 const STORY_WORD: Edit = { uri: MAIN, find: "The rain", by: "The snow" };
-const MORPH: Edit = { uri: CAST, find: "  unless = hat\n", by: "  unless = gloves\n" };
+const MORPH: Edit = { uri: CAST, find: '  unless = "hat"\n', by: '  unless = "gloves"\n' };
 const PICTURE: Edit = { uri: CAST, find: `["eyes.closed"] = kit_closed`, by: `["eyes.closed"] = kit_wide` };
-const STYLE: Edit = { uri: CAST, find: "height = 100%", by: "height = 90%" };
+const STYLE: Edit = { uri: CAST, find: 'height = "100%"', by: 'height = "90%"' };
 
 const OUTCOMES: [string, Edit, { bases: number; looks: number | "every" }][] = [
   ["a portrait's expression to a look no line shows", NEW_LOOK, { bases: 0, looks: 1 }],
@@ -290,7 +290,7 @@ describe("an edit or a preview binds the morphs only on the looks it adds (I-344
 
   test.each<[string, Edit[]]>([
     ["expressions", [NEW_LOOK, { ...NEW_LOOK, by: "[[mia:gloves:eyes.closed]]" }, NEW_LOOK_OF_LAYERED]],
-    ["morphs", [MORPH, { ...MORPH, by: "  unless = mouth.open\n" }, { ...MORPH, by: "" }]],
+    ["morphs", [MORPH, { ...MORPH, by: '  unless = "mouth.open"\n' }, { ...MORPH, by: "" }]],
     ["pictures", [PICTURE, { ...PICTURE, by: `["eyes.closed"] = kit_open` }]],
   ])("previews of several %s leave the last compile's morphs and their checks in place", (_kind, previews) => {
     const run = session();
@@ -306,8 +306,8 @@ describe("an edit or a preview binds the morphs only on the looks it adds (I-344
     const run = session();
     const shadow: Edit = {
       uri: CAST,
-      find: "style title {",
-      by: "define filtered_image.kit_open {\n  image = mia,\n  attributes = { \"gloves\" }\n}\n\nstyle title {",
+      find: "define style.title {",
+      by: "define filtered_image.kit_open {\n  image = mia,\n  attributes = { \"gloves\" }\n}\n\ndefine style.title {",
     };
     const result = run.edit(shadow);
     expect(result.bases).toBe(1);
@@ -326,8 +326,8 @@ describe("an edit or a preview binds the morphs only on the looks it adds (I-344
     const run = session();
     const result = run.edit({
       uri: CAST,
-      find: "define mia_grin as filtered_image with\n  image = mia,",
-      by: "define rival as filtered_image with\n  image = mia,",
+      find: "define filtered_image.mia_grin {\n  image = mia,",
+      by: "define filtered_image.rival {\n  image = mia,",
     });
     expect(morphsOf(result.value)).toEqual(morphsOf(run.cold()));
   });

@@ -263,7 +263,7 @@ describe("a stream whose layout is not declared (#3452)", () => {
   });
 
   test("is not reported while an unfinished define above it takes it in", () => {
-    expect(unnamed("define raffles as character with", '  name = "Raffles"', "", ...STREAM)).toEqual([]);
+    expect(unnamed("define character.raffles {", '  name = "Raffles"', "", ...STREAM)).toEqual([]);
   });
 });
 
