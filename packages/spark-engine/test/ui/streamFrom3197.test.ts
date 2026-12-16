@@ -276,15 +276,15 @@ async function pressHeld(h: Harness) {
 
 describe("a `#from` entry's appearance, a close's own exit and a click (I-3197)", () => {
   test("a picture held in a layout that closes while its entry travels is neither saved nor passed to the layout that replaces it (#3541)", async () => {
-    const script = `define SEAL as image with
+    const script = `define image.SEAL {
   src = "https://example.com/seal.svg"
-end
+}
 
-define PLAIN as image with
+define image.PLAIN {
   src = "https://example.com/plain.svg"
-end
+}
 
-style emblem { image = PLAIN }
+define style.emblem { image = "PLAIN" }
 
 ${source(
   "  clear = run",
@@ -307,17 +307,17 @@ SAM [send]: reply >
   });
 
   test("a layout that closes while its entry travels neither refills nor records the picture of the layout that replaces it (#3541)", async () => {
-    const script = `define SEAL as image with
+    const script = `define image.SEAL {
   src = "https://example.com/seal.svg"
-end
+}
 
-define PLAIN as image with
+define image.PLAIN {
   src = "https://example.com/plain.svg"
-end
+}
 
 layout holder { emblem { image } }
 
-style emblem { image = PLAIN }
+define style.emblem { image = "PLAIN" }
 
 ${source(
   "  clear = run",
@@ -349,17 +349,17 @@ SAM [send]: reply >
   });
 
   test("a layout that closes while its entry travels keeps no style picture record from a report the player sends meanwhile (#3541)", async () => {
-    const script = `define SEAL as image with
+    const script = `define image.SEAL {
   src = "https://example.com/seal.svg"
-end
+}
 
-define PLAIN as image with
+define image.PLAIN {
   src = "https://example.com/plain.svg"
-end
+}
 
 layout holder { emblem { image } }
 
-style emblem { image = PLAIN }
+define style.emblem { image = "PLAIN" }
 
 ${source(
   "  clear = run",
