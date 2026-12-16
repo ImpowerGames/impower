@@ -82,7 +82,8 @@ A click on another line of the scene displays another beat, so the `checkpoint` 
 - the state the two beats start from differs only in what a beat writes: its text, its pictures, what they cleared and the box shown. The open layouts, styles, attributes, conditions and casts are equal;
 - the bindings of the standing tree read only globals, with operators between them, and each of those globals holds the same text, number, boolean or nil as when the tree was built. A call, a read of a table's field or a global that holds a table refuses;
 - no element waits for input, and no style gives an element its picture;
-- each element that lost its own words or picture to a line and isn't cleared by the next one is written again by the checkpoint. The tree doesn't hold what such an element said in the layout, so only a new tree can say it again.
+- the open layouts are stacked in the order the checkpoint opens them;
+- no element has lost words or a picture the layout gives it, because a line wrote over them since the tree was built. Only a new tree can give them back. An element the checkpoint writes again is allowed, unless it is marked `#clear`, since its next line empties it.
 
 Such a display clears what a connect clears after it has built the tree, the slots the checkpoint leaves unwritten included, and goes on as any beat-only display. Anything else is a full display, with `checkpoint` as its reason.
 

@@ -552,7 +552,7 @@ describe("a click on another line of the scene (I-3554)", () => {
     const beats = ["Action one.", "Action two.", "Later.", "Action three.", "Later.", "Action two.", "Action one."];
     const shown = await walksAlike(CLEARED_WORDS, beats);
     expect(shown.map(({ text }) => text.includes("Meanwhile"))).toEqual([true, false, true, false, true, true]);
-    expect(pathsOf(shown)).toEqual(["beat", "beat", "checkpoint", "beat", "checkpoint", "beat"]);
+    expect(pathsOf(shown)).toEqual(["beat", "beat", "checkpoint", "beat", "checkpoint", "checkpoint"]);
   }, 240_000);
 
   it("shows the pictures a style gives as a full display shows them", async () => {
