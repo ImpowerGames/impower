@@ -114,6 +114,29 @@ describe("the relations among one script's fast-tier diagnostics are settled by 
     const found = settled(BROKEN, fast(), [lowering]);
     expect(found.diagnostics).toEqual([read!.diagnostic]);
   });
+
+  test("a rule's diagnostic a Luau syntax error replaced suppresses and supersedes nothing, and a lowering error it replaced still suppresses", () => {
+    const BROKEN = "function f(t)\n  store x = 1 +\nend\n";
+    const [read] = settled(BROKEN, fast()).luauSyntax;
+    const copy = (code: string) => ({ ...diagnostic(code, range(2, 15, 1)), message: read!.diagnostic.message });
+    const yielding = diagnostic("store-syntax", range(4, 8, 1));
+    const statement = diagnostic("top-level-statement", range(2, 10, 1));
+    const ofRule = fast([copy("validation"), { supersedes: ["top-level-statement"] }], [yielding, { suppressedBy: ["validation", "lowering"] }]);
+    expect(settled(BROKEN, ofRule, [statement]).diagnostics).toEqual([statement, yielding, read!.diagnostic]);
+    expect(settled(BROKEN, fast([yielding, { suppressedBy: ["lowering"] }]), [copy("lowering")]).diagnostics).toEqual([read!.diagnostic]);
+  });
+
+  test("a rule's diagnostic that yielded in its own script supersedes no project diagnostic, as in the compile", () => {
+    const rule: SparkDiagnostic = { ...diagnostic("declaration-placement", range(2, 5, 1)), origin: FAST_TIER_ORIGIN };
+    const lowering: SparkDiagnostic = { ...diagnostic("lowering", range(0, 6, 1)), origin: FAST_TIER_ORIGIN };
+    const project: SparkDiagnostic = { ...diagnostic("unknown-name", range(2, 5, 1)), origin: "references" };
+    const found = settled(PLAIN, fast([rule, { suppressedBy: ["lowering"], supersedes: ["unknown-name"] }]), [lowering]);
+    expect(found.diagnostics).toEqual([lowering]);
+    expect(relateFastTier(found, [project]).superseded.size).toBe(0);
+    const document = { offsetAt: () => 0, read: () => "" } as unknown as SparkdownDocument;
+    const compiled = reconcileDiagnostics({ [URI]: [...found.diagnostics, project] }, [], { fastTier: new Map([[URI, found]]), document: () => document });
+    expect(compiled.diagnostics[URI]).toEqual([lowering, project]);
+  });
 });
 
 describe("a validator's outcome yields to every Luau syntax error the fast tier found, including one it holds back (I-3392)", () => {

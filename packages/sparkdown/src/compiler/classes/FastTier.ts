@@ -2,6 +2,7 @@ import { scriptLintDiagnostics } from "../lint/scriptLints";
 import { topLevelStatements } from "../utils/declarationOnly";
 import { fastTierDiagnostics, type FastTierDiagnostics } from "../utils/fastTierDiagnostics";
 import { loweringDiagnostics } from "../utils/loweringDiagnostics";
+import { hasLuauExtension } from "../utils/projectMembership";
 import { NO_NAMES, type NameSet } from "../utils/scriptFacts";
 import { topLevelNodes } from "../utils/topLevelNodes";
 import { loweringWithoutStory } from "./annotators/CompilationAnnotator";
@@ -64,14 +65,16 @@ export class FastTier {
     if (!document || !tree) {
       return undefined;
     }
-    const { validations, compilations } = this.documents.annotations(uri);
-    return fastTierDiagnostics(uri, document, tree, validations, {
+    const annotations = this.documents.annotations(uri);
+    return fastTierDiagnostics(uri, document, tree, annotations.validations, {
       luau: true,
       rules: this._scriptRules.diagnostics(document, tree, { uri, ...this._names }),
-      lowering: loweringDiagnostics(uri, document, {
-        compilations,
-        topLevel: () => topLevelStatements(topLevelNodes(tree), (from, to) => document.read(from, to)),
-      }),
+      lowering: hasLuauExtension(uri)
+        ? []
+        : loweringDiagnostics(uri, document, {
+            compilations: annotations.compilations,
+            topLevel: () => topLevelStatements(topLevelNodes(tree), (from, to) => document.read(from, to)),
+          }),
       lints: scriptLintDiagnostics(uri, document, tree),
     });
   }

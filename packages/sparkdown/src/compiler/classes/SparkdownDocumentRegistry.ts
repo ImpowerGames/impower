@@ -349,7 +349,7 @@ export class SparkdownDocumentRegistry {
     if (!this._documentStates.get(uri)?.tree) return;
     this.ensureParsed(uri);
     const state = this.getDocumentState(uri);
-    if (!this._active.has("validations")) {
+    if (!this.activeAnnotators(state).has("validations")) {
       if (this._annotate.has("validations")) {
         state.skipped.add("validations");
       }

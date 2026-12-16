@@ -121,6 +121,7 @@ export function heldLuauSyntax(fast: FastTierDiagnostics): SparkDiagnostic[] {
 
 function relatedIn(
   relations: ReadonlyMap<SparkDiagnostic, FastTierRelation>,
+  stands: (diagnostic: SparkDiagnostic) => boolean,
   others: readonly SparkDiagnostic[],
   held: readonly SparkDiagnostic[],
 ): FastTierRelated {
@@ -128,26 +129,29 @@ function relatedIn(
   const superseded = new Set<SparkDiagnostic>();
   const suppressible = (d: SparkDiagnostic) => suppressibleOf(d, relations.get(d));
   const placed = [...relations.keys()].map(suppressible);
-  for (const [diagnostic, { supersedes, suppressedBy, suppressedAt }] of relations) {
-    if (supersedes?.length) {
-      for (const other of others) {
-        if (other !== diagnostic && typeof other.code === "string" && supersedes.includes(other.code) && rangesStartTogether(other.range, diagnostic.range)) superseded.add(other);
-      }
-    }
-    if (suppressedBy?.length) {
-      const covering = (other: SparkDiagnostic) =>
-        other !== diagnostic &&
-        typeof other.code === "string" &&
-        suppressedBy.includes(other.code) &&
-        suppresses(suppressible(other), suppressible(diagnostic), placed);
-      if (others.some(covering) || (!suppressedAt && held.some(covering))) yielded.add(diagnostic);
+  const standing = [...relations].filter(([diagnostic]) => stands(diagnostic));
+  for (const [diagnostic, { suppressedBy, suppressedAt }] of standing) {
+    if (!suppressedBy?.length) continue;
+    const covering = (other: SparkDiagnostic) =>
+      other !== diagnostic &&
+      typeof other.code === "string" &&
+      suppressedBy.includes(other.code) &&
+      suppresses(suppressible(other), suppressible(diagnostic), placed);
+    if (others.some(covering) || (!suppressedAt && held.some(covering))) yielded.add(diagnostic);
+  }
+  for (const [diagnostic, { supersedes }] of standing) {
+    if (!supersedes?.length || yielded.has(diagnostic)) continue;
+    for (const other of others) {
+      if (other !== diagnostic && typeof other.code === "string" && supersedes.includes(other.code) && rangesStartTogether(other.range, diagnostic.range)) superseded.add(other);
     }
   }
   return { yielded, superseded };
 }
 
-export const relateFastTier = (fast: FastTierDiagnostics, others: readonly SparkDiagnostic[]): FastTierRelated =>
-  relatedIn(fast.relations, others, []);
+export function relateFastTier(fast: FastTierDiagnostics, others: readonly SparkDiagnostic[]): FastTierRelated {
+  const reported = new Set(fast.diagnostics);
+  return relatedIn(fast.relations, (d) => reported.has(d), others, []);
+}
 
 export interface LuauSyntaxReconciliation {
   withheld: ReadonlySet<SparkDiagnostic>;
@@ -247,8 +251,9 @@ export function fastTierDiagnostics(
   const { replaced, luauSyntax } = settleLuauSyntax(uri, document, sources.luau ? tree : undefined, marks, relations);
   const syntaxErrors = luauSyntax.filter((entry) => !entry.held).map((entry) => entry.diagnostic);
   const held = luauSyntax.filter((entry) => entry.held).map((entry) => entry.diagnostic);
-  const { yielded, superseded } = relatedIn(relations, [...marks, ...syntaxErrors], held);
-  const isReported = (d: SparkDiagnostic) => !replaced.has(d) && !yielded.has(d) && !superseded.has(d);
+  const stands = (d: SparkDiagnostic) => !replaced.has(d);
+  const { yielded, superseded } = relatedIn(relations, stands, [...lowering, ...ofRules.filter(stands), ...syntaxErrors], held);
+  const isReported = (d: SparkDiagnostic) => stands(d) && !yielded.has(d) && !superseded.has(d);
   const once = new Set(oncePerPlace([...ofRules, ...lowering, ...syntaxErrors, ...lints].filter(isReported)));
   return { diagnostics: [...marks, ...syntaxErrors, ...lints].filter((d) => once.has(d)), luauSyntax, relations };
 }

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { buildPreviewFixture } from "../../../../scripts/bench/preview-fixture.mjs";
+import { FastTier } from "../../src/compiler/classes/FastTier";
 import { FAST_TIER_ORIGIN } from "../../src/compiler/types/DiagnosticOrigin";
 import type { SparkDiagnostic } from "../../src/compiler/types/SparkDiagnostic";
 import { TOP_LEVEL_STATEMENT_MESSAGE } from "../../src/compiler/utils/declarationOnly";
@@ -22,9 +23,10 @@ const quietly = <T>(run: () => T): T => {
   }
 };
 
-const cold = (texts: Texts) => {
+const cold = (texts: Texts, config: object = {}) => {
   const compiler = new FastTierCompiler();
   compiler.configure({
+    ...config,
     files: [...texts].map(([uri, text]) => ({
       uri,
       type: "script",
@@ -113,6 +115,56 @@ describe("the language server's thread reports an edited script's lowering diagn
     expect([...kinds]).toEqual(expect.arrayContaining(["lowering", "top-level-statement", "SyntaxError", "LocalUnused"]));
     expect(served).toBeGreaterThan(1000);
   }, 600_000);
+});
+
+describe("the language server's thread keeps a script's lowering only while it is asked for (#3402)", () => {
+  const SCENE = "\nscene start\n  Hi.\nend\n";
+  const opened = (uri: string, text: string, languageId = "sparkdown") => {
+    const tier = new FastTier();
+    tier.documents.add({ textDocument: { uri, languageId, version: 1, text } });
+    return tier;
+  };
+  const codes = (tier: FastTier, uri: string) => tier.diagnostics(uri)!.diagnostics.map((d) => d.code);
+  const retype = (tier: FastTier, text: string) => {
+    const document = tier.documents.get(MAIN)!;
+    const end = document.positionAt(document.getText().length);
+    tier.documents.update({ textDocument: { uri: MAIN, version: document.version + 1 }, contentChanges: [{ range: { start: { line: 0, character: 0 }, end }, text }] });
+  };
+
+  test("the first request lowers it, an edit keeps it, and a release drops it until the next request", () => {
+    const tier = opened(MAIN, `Hello there.\n${SCENE}`);
+    expect(tier.isReady(MAIN)).toBe(false);
+    retype(tier, `Hello again.\n${SCENE}`);
+    expect(tier.documents.memoStats(MAIN)!.topLevelAt).toEqual([]);
+    expect(codes(tier, MAIN)).toEqual(["top-level-statement"]);
+    expect(tier.isReady(MAIN)).toBe(true);
+    tier.release(MAIN);
+    expect(tier.isReady(MAIN)).toBe(false);
+    retype(tier, `function f()\n  return 1\nend\n${SCENE}`);
+    expect(codes(tier, MAIN)).toEqual([]);
+    retype(tier, `Hello there.\n${SCENE}`);
+    expect(codes(tier, MAIN)).toEqual(["top-level-statement"]);
+  });
+
+  test("a Luau file has no statements outside scenes and is not lowered", () => {
+    const util = `${ROOT}util.luau`;
+    const tier = opened(util, "local x = 1\nprint(x)\nreturn x\n", "luau");
+    expect(codes(tier, util)).toEqual([]);
+    expect(tier.isReady(util)).toBe(false);
+  });
+
+  test("the builtin type names arriving after a script was lowered are used for it, as the compile uses them", () => {
+    const texts: Texts = new Map([[MAIN, `store character = 1\n${SCENE}`]]);
+    const { compiler } = cold(texts, { useBuiltinsPrelude: true });
+    const compiled = compiler.fastTierFor(MAIN);
+    const names = compiler.builtinTypeNames();
+    expect(names).toContain("character");
+    const tier = opened(MAIN, texts.get(MAIN)!);
+    const shown = () => tier.diagnostics(MAIN)!.diagnostics.map((d) => describeDiagnostic(MAIN, d)).sort();
+    expect(shown()).not.toEqual(compiled);
+    tier.useLoweringTypeNames(new Set(names));
+    expect(shown()).toEqual(compiled);
+  });
 });
 
 describe("each diagnostic of one script is reported once (#3402)", () => {
