@@ -350,7 +350,7 @@ class ConfigBodyReader {
     const bracket = content ? findChildByName(content, "LuauBracketKeyAssignment") : null;
     const index = bracket ? getDescendent("LuauTableIndexDeclaration", bracket) : null;
     if (index && this.isComputedKey(index)) return this.computedKeyProperty(propNode, keyNode, reported, readEnd);
-    const parts = readPropertyKeyAndValue(propNode, ctx, reported, valuesOf, (node) => readBracketKey(node, ctx));
+    const parts = readPropertyKeyAndValue(propNode, ctx, reported, valuesOf);
     if (!parts) return readEnd;
     const key = parts.key.name;
     const reading = parts.reading;

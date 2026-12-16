@@ -2,6 +2,17 @@ import { describe, expect, test, vi } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
 import { defineMemberContent } from "../../src/compiler/utils/defineParts";
 
+const loweredDefines = vi.hoisted(() => [] as number[]);
+
+vi.mock("../../src/compiler/lower/lowerers/lowerConfigDefine", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../src/compiler/lower/lowerers/lowerConfigDefine")>();
+  const lowerConfigDefine: typeof actual.lowerConfigDefine = (nodeRef, ...rest) => {
+    loweredDefines.push(nodeRef.node.from);
+    return actual.lowerConfigDefine(nodeRef, ...rest);
+  };
+  return { ...actual, lowerConfigDefine };
+});
+
 vi.mock("../../src/compiler/utils/defineParts", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../src/compiler/utils/defineParts")>();
   return { ...actual, defineMemberContent: vi.fn(actual.defineMemberContent) };
@@ -138,7 +149,7 @@ describe("the lowering reports a config define's reading diagnostics where the d
     );
   });
 
-  test("lines named in messages follow the define when lines are inserted above it, whether its compiled block is reused or lowered again", () => {
+  test("lines named in messages follow the define when lines are inserted above it, with its compiled block reused and then lowered again where it moved", () => {
     const text = [
       ...Array.from({ length: 30 }, (_, i) => `define style.p_${i} { opacity = 1 }`),
       "",
@@ -162,12 +173,23 @@ describe("the lowering reports a config define's reading diagnostics where the d
         [5, `Expected '}' (to close '{' at line ${header + 5}), got 'b'`],
       ]);
     const header = text.split("\n").indexOf("define style.broken {");
+    const from = text.indexOf("define style.broken {");
+    const blank = "\n\n\n\n\n";
+    const loweredAt = (at: number) => loweredDefines.filter((define) => define === at).length;
     const compiler = compiled(text);
     expect(reportedBelow(compiler, header)).toEqual(expected(header));
-    insertAtTop(compiler, 2, "\n\n\n\n\n");
+    loweredDefines.length = 0;
+    insertAtTop(compiler, 2, blank);
     expect(reportedBelow(compiler, header + 5)).toEqual(expected(header + 5));
-    insertAtTop(compiler, 3, "function f()\n  return 1\nend\n");
-    expect(reportedBelow(compiler, header + 8)).toEqual(expected(header + 8));
+    expect(loweredAt(from + blank.length)).toBe(0);
+    loweredDefines.length = 0;
+    const line = header + 5 + 5;
+    compiler.updateDocument({
+      textDocument: { uri: MAIN, version: 3 },
+      contentChanges: [{ range: { start: { line, character: 6 }, end: { line, character: 7 } }, text: "4" }],
+    } as never);
+    expect(reportedBelow(compiler, header + 5)).toEqual(expected(header + 5));
+    expect(loweredAt(from + blank.length)).toBe(1);
   });
 
   test("a computed key whose expression holds a malformed alternator reports each diagnostic once", () => {

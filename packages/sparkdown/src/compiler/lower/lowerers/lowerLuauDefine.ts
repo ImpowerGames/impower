@@ -792,7 +792,7 @@ function findAssignmentValueNode(
   return null;
 }
 
-export function reportUnreadValueErrors(propNode: SyntaxNode, ctx: LowerContext): void {
+function reportUnreadValueErrors(propNode: SyntaxNode, ctx: LowerContext): void {
   const { consumed } = propertyValueNodes(propNode, ctx);
   const reading = consumed.length > 0 ? readExpressionAst(consumed, ctx) : null;
   if (!reading) return;
@@ -843,7 +843,7 @@ function ownAssignmentOperation(content: SyntaxNode): SyntaxNode | null {
   return null;
 }
 
-export interface DefineKey {
+interface DefineKey {
   name: string;
   nameBytes?: Uint8Array;
   keyExpr?: Expression;
@@ -1010,7 +1010,6 @@ export function readPropertyKeyAndValue(
   ctx: LowerContext,
   reported: boolean,
   valuesOf: () => PropertyValues,
-  bracketKey: (indexNode: SyntaxNode) => DefineKey | null,
 ): PropertyKeyAndValue | null {
   const own = findChildByName(propNode, "LuauPropertyDefinition_content");
   const parenAssignment = own ? findChildByName(own, "LuauDefineParenKeyAssignment") : null;
@@ -1022,7 +1021,7 @@ export function readPropertyKeyAndValue(
     key = { name: readParenKey(keyNode, ctx) };
   } else if (bracketAssignment) {
     const indexNode = getDescendent("LuauTableIndexDeclaration", bracketAssignment);
-    key = indexNode ? bracketKey(indexNode) : null;
+    key = indexNode ? readBracketKey(indexNode, ctx) : null;
     if (!key) {
       if (!reported) reportUnreadValueErrors(propNode, ctx);
       return null;
@@ -1059,7 +1058,7 @@ export function readPropertyDefinition(
   const own = findChildByName(propNode, "LuauPropertyDefinition_content");
   const blockAssignment = own ? findChildByName(own, "LuauDefineBlockAssignment") : null;
   if (blockAssignment) return readBlockProperty(propNode, blockAssignment, ctx);
-  const parts = readPropertyKeyAndValue(propNode, ctx, reported, valuesOf, (indexNode) => readBracketKey(indexNode, ctx));
+  const parts = readPropertyKeyAndValue(propNode, ctx, reported, valuesOf);
   if (!parts) return null;
   const { name, nameBytes, keyExpr } = parts.key;
   const { opNode, consumed } = parts.values;
