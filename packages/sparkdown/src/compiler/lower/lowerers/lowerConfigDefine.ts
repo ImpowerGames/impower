@@ -335,12 +335,11 @@ class ConfigBodyReader<N extends SyntaxNodeLike> {
         }
         openLine = null;
       } else if (!top && !isTrivia(child)) {
-        const ruleKey = ctx.read(child.from, child.to).startsWith("@")
-          ? lineTextSpan(child.from, content?.to ?? child.to, ctx)
-          : null;
-        if (ruleKey?.text.includes("{")) {
-          this.reports?.at(NOT_A_FIELD, ruleKey.from, ruleKey.to);
-          child = skipThrough(child, ruleKey.to);
+        let ruleBlock = child.name === "LuauAttribute" ? child.nextSibling : null;
+        while (ruleBlock && isTrivia(ruleBlock)) ruleBlock = ruleBlock.nextSibling;
+        if (ruleBlock?.name === "LuauDefineBlock") {
+          this.reports?.at(NOT_A_FIELD, child.from, ruleBlock.to);
+          child = ruleBlock;
           openLine = null;
           child = child.nextSibling;
           continue;
