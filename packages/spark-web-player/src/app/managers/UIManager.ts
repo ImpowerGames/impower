@@ -65,6 +65,7 @@ import {
   type MorphImageContent,
   type WriteImageInstruction,
   WriteImageMessage,
+  type WriteImageParams,
 } from "../../../../spark-engine/src/game/modules/ui/classes/messages/WriteImageMessage";
 import { WriteTextMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/WriteTextMessage";
 import { MorphArtifactMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/MorphArtifactMessage";
@@ -172,6 +173,13 @@ interface PendingBeat {
   drawTimer?: ReturnType<typeof setTimeout>;
   veil?: boolean;
   leaving?: boolean;
+  later?: LaterDrawing;
+}
+
+interface LaterDrawing {
+  layers: MorphLayer[];
+  writes: (string | number)[];
+  release: () => void;
 }
 
 type OverlayWithBeat = HTMLElement & { __sdBeat?: PendingBeat; __sdStaged?: StagedSwap };
@@ -806,6 +814,8 @@ export default class UIManager extends Manager {
 
   protected _prepared = new Map<WriteImageInstruction, Map<string, HTMLElement>>();
 
+  protected _lateWrites?: Set<string | number>;
+
   protected _replica?: Replica;
 
   protected _themeKey = getThemeKey([]);
@@ -1211,6 +1221,7 @@ export default class UIManager extends Manager {
       overlay.__sdBeat = undefined;
       clearTimeout(pending.timer);
       clearTimeout(pending.drawTimer);
+      pending.later?.release();
       morphs?.abandonPrepared();
       this._beatMarks.dropped(pending.params);
       for (const op of pending.ops) {
@@ -2243,8 +2254,9 @@ export default class UIManager extends Manager {
     const wait = params.swap ? 0 : this.waitToCommit(params, ops, plan, storyNow);
     const leaving = params.swap && !force ? this.leaveEnded(params.after ?? []) : undefined;
     const prepared = overlay ? this.prepareDrawing(params, ops, plan) : { layers: [], unprepared: false };
-    let drawing = prepared.layers.filter((layer) => !layer.drawn);
-    if (force) {
+    const later = overlay && !force && !prepared.unprepared ? this.drawLater(params, ops) : undefined;
+    let drawing = [...prepared.layers, ...(later?.layers ?? [])].filter((layer) => !layer.drawn);
+    if (force || this.lateWritesIn(ops)) {
       for (const layer of drawing) {
         layer.overdue();
       }
@@ -2257,12 +2269,22 @@ export default class UIManager extends Manager {
     if (!overlay || force || (wait <= 0 && drawing.length === 0 && !leaving)) {
       this.shiftBeat(params, ops, this.lag(now) - lag);
       this.applyBeat(params, ops, plan, veil, force || params.swap === true);
+      later?.release();
       if (force) {
         this._veil?.overdue();
       }
       return;
     }
-    const pending: PendingBeat = { params, ops, plan, at: storyNow + wait, lag, owner: this, ...(veil ? { veil } : {}) };
+    const pending: PendingBeat = {
+      params,
+      ops,
+      plan,
+      at: storyNow + wait,
+      lag,
+      owner: this,
+      ...(veil ? { veil } : {}),
+      ...(later ? { later } : {}),
+    };
     overlay.__sdBeat = pending;
     if (leaving) {
       pending.leaving = true;
@@ -2296,6 +2318,9 @@ export default class UIManager extends Manager {
         pending.drawTimer = setTimeout(() => {
           if (overlay.__sdBeat !== pending || !pending.drawing) {
             return;
+          }
+          if (pending.later?.layers.some((layer) => !layer.drawn)) {
+            this._lateWrites = new Set(pending.later.writes);
           }
           for (const layer of pending.drawing) {
             if (!layer.drawn) {
@@ -2411,6 +2436,76 @@ export default class UIManager extends Manager {
     } finally {
       letGo();
     }
+  }
+
+  protected drawLater(params: BeatParams, ops: IMessage[]): LaterDrawing | undefined {
+    const morphs = this.morphs;
+    const overlay = this.app.overlay;
+    const later = (params.waitsForPictures ?? []).filter(
+      (op): op is RequestMessage<string, WriteImageParams> =>
+        WriteImageMessage.type.isRequest(op as RequestMessage) && (op as RequestMessage<string, WriteImageParams>).params.instructions.some(drawsPicture),
+    );
+    if (!morphs || !overlay?.parentElement || later.length === 0) {
+      return undefined;
+    }
+    const instructions = later.flatMap((op) => op.params.instructions.filter(drawsPicture));
+    const letGo = morphs.request(instructions.map((instruction) => instruction.content!));
+    try {
+      const frame = MeasureFrame.for(overlay);
+      const all = [...ops, ...later];
+      const rehearsal = this.rehearse(frame, params, all, this.planBeat(all));
+      if (!rehearsal) {
+        return undefined;
+      }
+      const { replica, rehearsed } = rehearsal;
+      const drawn = new Set<WriteImageInstruction>(instructions);
+      const mounted = rehearsed.mounts
+        .filter((mount) => mount.instruction && drawn.has(mount.instruction) && mount.span.isConnected && !rehearsed.releases(mount.span))
+        .map((mount) => ({ mount, zoom: pictureZoomReach(mount.span), moves: scheduledTravelPreviews(mount.span) }));
+      rehearsal.settle();
+      for (const { mount } of mounted) {
+        rehearsal.reveal(mount.span);
+      }
+      replica.align();
+      if (mounted.length === 0 || !frame.settled()) {
+        replica.dispose();
+        return undefined;
+      }
+      const layers = mounted.map(({ mount, zoom, moves }) => {
+        const layer = mountPicture(morphs, mount.span, mount.content, mount.background, mount.kind, mount.base, mount.group, mount.pictures, true, {
+          forecast: 0,
+          reach: { zoom: Math.max(zoom, mount.reach?.zoom ?? 1), scale: Math.max(rehearsal.scaleOf(mount.span), mount.reach?.scale ?? 1) },
+        });
+        layer.prepareHeld(moves);
+        return layer;
+      });
+      let released = false;
+      return {
+        layers,
+        writes: later.map((op) => op.id),
+        release: () => {
+          if (released) {
+            return;
+          }
+          released = true;
+          for (const { mount } of mounted) {
+            this.discardPrepared(mount.span);
+          }
+          replica.dispose();
+        },
+      };
+    } finally {
+      letGo();
+    }
+  }
+
+  protected lateWritesIn(ops: IMessage[]): boolean {
+    const late = this._lateWrites;
+    if (!late || !ops.some((op) => late.has((op as RequestMessage).id))) {
+      return false;
+    }
+    this._lateWrites = undefined;
+    return true;
   }
 
   protected measureDrawing(
@@ -2845,6 +2940,7 @@ export default class UIManager extends Manager {
     }
     this.shiftBeat(pending.params, pending.ops, this.lag() - pending.lag);
     this.applyBeat(pending.params, pending.ops, pending.plan, pending.veil, force || pending.params.swap === true);
+    pending.later?.release();
   }
 
   protected applyShowing(params: ShowingParams) {

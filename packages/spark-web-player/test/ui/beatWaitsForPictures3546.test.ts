@@ -1,0 +1,222 @@
+import { afterEach, describe, expect, test, vi } from "vitest";
+import type { LayeredPicture, WriteImageParams } from "@impower/spark-engine/src/game/modules/ui/classes/messages/WriteImageMessage";
+import { pictureViewOf } from "../../../spark-dom/src/utils/placePicture";
+import { MorphPlayback, type PictureBitmap, type PictureCanvasContext } from "../../src/app/morph/MorphPlayback";
+import type { SvgLayerRaster } from "../../src/app/morph/svgLayerFile";
+import { createDOMHarness, flushMicrotasks, untilShown } from "./domTestHarness";
+
+vi.setConfig({ testTimeout: 60_000 });
+
+const SOURCE = `layout main {
+  stage {
+    sigil {
+      image
+    }
+  }
+  textbox {
+    dialogue #clear {
+      text
+    }
+  }
+}
+
+scene start
+  Nothing yet.
+end
+`;
+
+const BOX = { width: 400, height: 225 };
+
+const SVG = { text: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 90"/>', viewBox: true };
+
+const vector = (src: string): PictureBitmap => ({ image: { src } as never, width: 160, height: 90, vector: { ...SVG, src } as never });
+
+const picture = (name: string, src: string): LayeredPicture => ({
+  layer: 0,
+  span: 1,
+  name,
+  vector: true,
+  files: [{ src, name: src.slice(src.lastIndexOf("/") + 1) }],
+});
+
+const show = (target: string, name: string, src: string): WriteImageParams => ({
+  target,
+  instant: false,
+  instructions: [{ control: "show", content: { background: `url("${src}")`, imageNames: name, srcs: [src], pictures: [picture(name, src)] } }],
+});
+
+interface Asked {
+  src: string;
+  width: number;
+  height: number;
+  resolve: (raster: SvgLayerRaster | undefined) => void;
+}
+
+const raster = (src: string, width: number, height: number): SvgLayerRaster => ({ image: { src: `raster ${src} ${width}x${height}` } as never, release: vi.fn() });
+
+let cleanup: (() => void) | undefined;
+
+afterEach(() => {
+  cleanup?.();
+  cleanup = undefined;
+});
+
+async function until(check: () => boolean, what: string) {
+  for (let i = 0; i < 2000; i++) {
+    if (check()) return;
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+  throw new Error(`Timed out waiting for ${what}`);
+}
+
+async function setup() {
+  const h = createDOMHarness(SOURCE, 0, { compose: true });
+  await h.ready;
+  await h.rerender(SOURCE, 0);
+  await untilShown(h.overlay);
+  const win = h.overlay.ownerDocument.defaultView as Window & typeof globalThis;
+  const effect = (win as unknown as { KeyframeEffect: { prototype: Record<string, unknown> } }).KeyframeEffect.prototype;
+  effect["getTiming"] ??= () => ({ delay: 0, duration: 0 });
+  effect["getComputedTiming"] ??= () => ({ progress: 0, endTime: 0 });
+  Object.defineProperty(win, "devicePixelRatio", { configurable: true, value: 1 });
+  const sheet = win.document.createElement("style");
+  sheet.textContent = `.instance { width: ${BOX.width}px !important; height: ${BOX.height}px !important; background-size: 100% 100% !important; background-position: 0% 0% !important; background-repeat: no-repeat !important; } [style*="display: none"] .instance { width: auto !important; height: auto !important; }`;
+  win.document.head.appendChild(sheet);
+  const proto = win.HTMLElement.prototype as HTMLElement;
+  const laidOut = (el: HTMLElement) => {
+    for (let at: HTMLElement | null = el; at; at = at.parentElement) if (at.style.getPropertyValue("display") === "none") return false;
+    return el.classList.contains("instance");
+  };
+  const width = Object.getOwnPropertyDescriptor(proto, "offsetWidth");
+  const height = Object.getOwnPropertyDescriptor(proto, "offsetHeight");
+  const rect = Object.getOwnPropertyDescriptor(proto, "getBoundingClientRect");
+  Object.defineProperty(proto, "offsetWidth", { configurable: true, get(this: HTMLElement) { return laidOut(this) ? BOX.width : 0; } });
+  Object.defineProperty(proto, "offsetHeight", { configurable: true, get(this: HTMLElement) { return laidOut(this) ? BOX.height : 0; } });
+  Object.defineProperty(proto, "getBoundingClientRect", {
+    configurable: true,
+    value(this: HTMLElement) {
+      const zoom = laidOut(this) ? pictureViewOf(this).zoom : 0;
+      const across = BOX.width * zoom;
+      const down = BOX.height * zoom;
+      return { x: 0, y: 0, left: 0, top: 0, right: across, bottom: down, width: across, height: down, toJSON() {} };
+    },
+  });
+  const events: string[] = [];
+  const rasters: Asked[] = [];
+  const playback = MorphPlayback.for(h.overlay);
+  playback.configure({
+    requestFrame: (callback) => win.setTimeout(() => callback(win.performance.now()), 16) as unknown as number,
+    cancelFrame: (handle) => win.clearTimeout(handle),
+    pictureCanvas: () => ({ globalAlpha: 1, imageSmoothingEnabled: true, setTransform: () => {}, clearRect: () => {}, drawImage: () => {} }) as PictureCanvasContext,
+    loadPicture: async (src) => vector(src),
+    rasterizeSvgLayer: (source, _natural, w, hgt) =>
+      new Promise((resolve) => rasters.push({ width: w, height: hgt, src: (source as unknown as { src?: string }).src ?? "svg", resolve })),
+  });
+  playback.placeholders = true;
+  playback.reportStill = vi.fn();
+  const ui = h.ui as unknown as { applyBeat: (...args: unknown[]) => void; _drawTimeout: number };
+  const apply = ui.applyBeat.bind(h.ui);
+  ui.applyBeat = (...args: unknown[]) => {
+    events.push(`applied ${(args[0] as { source?: { range: { start: { line: number } } } }).source?.range.start.line}`);
+    apply(...args);
+  };
+  const send = (line: number, messages: { id?: string; method: string; params: unknown }[], waitsForPictures?: { id: string; method: string; params: unknown }[]) => {
+    h.ui.onReceiveNotification({
+      jsonrpc: "2.0",
+      method: "ui/beat",
+      params: {
+        messages: messages.map((message, i) => ({ jsonrpc: "2.0", id: `op-${line}-${i}`, ...message })),
+        ...(waitsForPictures ? { waitsForPictures: waitsForPictures.map((message) => ({ jsonrpc: "2.0", ...message })) } : {}),
+        source: { uri: "file:///main.sd", range: { start: { line, character: 0 }, end: { line, character: 1 } } },
+      },
+    } as never);
+  };
+  const idOf = (selector: string) => (h.overlay.querySelector(selector) as HTMLElement & { __sdId?: string }).__sdId;
+  const pending = () => (h.overlay as HTMLElement & { __sdBeat?: unknown }).__sdBeat !== undefined;
+  const spanOf = (target: string) => (Array.from(h.overlay.querySelectorAll(`.${target} > .image > .instance`)) as HTMLElement[]).at(-1);
+  cleanup = () => {
+    h.ui.onDispose();
+    if (width) Object.defineProperty(proto, "offsetWidth", width);
+    else delete (proto as unknown as Record<string, unknown>)["offsetWidth"];
+    if (height) Object.defineProperty(proto, "offsetHeight", height);
+    else delete (proto as unknown as Record<string, unknown>)["offsetHeight"];
+    if (rect) Object.defineProperty(proto, "getBoundingClientRect", rect);
+  };
+  return { h, ui, events, rasters, send, idOf, pending, spanOf };
+}
+
+type T = Awaited<ReturnType<typeof setup>>;
+
+const resolveRaster = (asked: Asked) => asked.resolve(raster(asked.src, asked.width, asked.height));
+
+const boxChange = (t: T) => ({ method: "ui/update", params: { element: t.idOf(".dialogue"), attributes: { class: "dialogue speaking" }, breakpoints: {} } });
+
+const portrait = { id: "portrait-write", method: "ui/write-image", params: show("sigil", "mia", "/src/mia.svg") };
+
+describe("a beat that changes the box waits for the pictures its line shows in a later beat (#3546)", () => {
+  test("the box change fires only once the later picture is drawn, and the later beat then fires without drawing it again", async () => {
+    const t = await setup();
+    t.send(10, [boxChange(t)], [portrait]);
+    await until(() => t.rasters.length === 1 || t.events.length > 0, "the later picture's raster");
+    await flushMicrotasks(20);
+    expect(t.events).toEqual([]);
+    expect(t.pending()).toBe(true);
+    expect(t.h.overlay.querySelector(".dialogue")?.classList.contains("speaking")).toBe(false);
+    expect(t.spanOf("sigil")).toBeUndefined();
+
+    resolveRaster(t.rasters[0]!);
+    await until(() => t.events.length === 1, "the box change");
+    expect(t.events).toEqual(["applied 10"]);
+    expect(t.h.overlay.querySelector(".dialogue")?.classList.contains("speaking")).toBe(true);
+    expect(t.spanOf("sigil")).toBeUndefined();
+
+    t.send(12, [portrait]);
+    await until(() => t.events.length === 2, "the picture's beat");
+    expect(t.events).toEqual(["applied 10", "applied 12"]);
+    expect(t.rasters).toHaveLength(1);
+    expect(t.spanOf("sigil")?.style.getPropertyValue("visibility")).toBe("");
+  });
+
+  test("the drawing time limit bounds the wait, and the later beat does not wait the limit out again", async () => {
+    const t = await setup();
+    t.ui._drawTimeout = 0.3;
+    t.send(20, [boxChange(t)], [portrait]);
+    await until(() => t.rasters.length === 1 || t.events.length > 0, "the later picture's raster");
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(t.events).toEqual([]);
+    await until(() => t.events.length === 1, "the box change after the time limit");
+    expect(t.events).toEqual(["applied 20"]);
+
+    const sent = performance.now();
+    t.send(22, [portrait]);
+    await until(() => t.events.length === 2, "the picture's beat");
+    expect(performance.now() - sent).toBeLessThan(250);
+  });
+
+  test("a picture for an element the box change creates is drawn at that element before the box change fires", async () => {
+    const t = await setup();
+    const stage = t.idOf(".stage");
+    t.send(
+      30,
+      [
+        boxChange(t),
+        { method: "ui/create", params: { parent: stage, element: "made-actor", type: "div", name: "actor", breakpoints: {} } },
+        { method: "ui/create", params: { parent: "made-actor", element: "made-actor-image", type: "div", name: "image", breakpoints: {} } },
+      ],
+      [{ id: "actor-write", method: "ui/write-image", params: show("actor", "bunny", "/src/bunny.svg") }],
+    );
+    await until(() => t.rasters.length === 1 || t.events.length > 0, "the joining entry's raster");
+    await flushMicrotasks(20);
+    expect(t.events).toEqual([]);
+    expect([t.rasters[0]!.width, t.rasters[0]!.height]).toEqual([BOX.width, BOX.height]);
+    expect(t.h.overlay.querySelector(".actor")).toBeNull();
+
+    resolveRaster(t.rasters[0]!);
+    await until(() => t.events.length === 1, "the box change");
+    expect(t.h.overlay.querySelector(".actor")).not.toBeNull();
+
+    t.send(32, [{ id: "actor-write", method: "ui/write-image", params: show("actor", "bunny", "/src/bunny.svg") }]);
+    await until(() => t.events.length === 2, "the picture's beat");
+    expect(t.rasters).toHaveLength(1);
+  });
+});

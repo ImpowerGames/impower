@@ -3509,6 +3509,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const holder = line ?? this.adoptedLine(c);
     const waits = holder != null && holder.motions.length > 0;
     const swaps = line != null && waits && this.swapsAfterLeave(line);
+    const pictures = waits
+      ? c.messages.filter((m) => holder.held.includes(m) && WriteImageMessage.type.isRequest(m as RequestMessage))
+      : [];
     void super.emit(
       BeatMessage.type.notification({
         messages: waits
@@ -3526,6 +3529,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         ...((c.settled ?? this.endsTransitions()) ? { settled: true } : {}),
         ...(c.after ? { after: c.after } : {}),
         ...(swaps ? { waitsForSwap: true } : {}),
+        ...(pictures.length > 0 ? { waitsForPictures: structuredClone(pictures) } : {}),
         ...(c.source
           ? { source: this._game.getDocumentLocation(c.source) }
           : {}),
