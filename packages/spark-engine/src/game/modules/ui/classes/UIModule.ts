@@ -1962,6 +1962,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   override async onRestore() {
+    this._layoutsAfterBeat = undefined;
     const epoch = this._game.connection.epoch;
     if (this._state.layout && this._reactive) {
       let remounted = false;
@@ -9339,7 +9340,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     for (const e of instructions) {
       this.saveLayoutState(e);
     }
-    this._layoutsAfterBeat = undefined;
+    const open = this._state.layout ?? [];
+    if (
+      this._layoutsAfterBeat?.length === open.length &&
+      this._layoutsAfterBeat.every(({ name }) => open.some((layout) => layout.name === name))
+    ) {
+      this._layoutsAfterBeat = undefined;
+    }
     this.pruneLineText();
     if (this._game.replaying) {
       return;
@@ -9734,6 +9741,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const candidates = this.writeCandidates(target);
     const settled = candidates.some((el) => el.name === target && !this.limited(el));
     return candidates.filter((el) => el.name === target || (!settled && !holdsContent(el)));
+  }
+
+  protected placedElements(target: string, within?: (element: Element) => boolean): Element[] {
+    const place = within && target.includes("#") ? this.indexedPlace(target) : undefined;
+    return place === undefined
+      ? this.textElements(target)
+      : this.textElements(target.split("#")[0]!).filter((el) => this.elementPath(el) === place);
   }
 
   protected lineTargets(target: string, line: LineLabels | undefined): Element[] {
@@ -10663,7 +10677,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             undefined,
             undefined,
             false,
-            $.textElements(target).filter(
+            $.placedElements(target, within).filter(
               (el) => (!within || within(el)) && !emptied.has($.elementPath(el) ?? "") && !$.stylePinned(el),
             ),
           );
@@ -11090,8 +11104,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         }
       }
 
-      async clearUnsaved(target: string) {
-        const emptied = new Set($._state.pictureCleared ?? []);
+      async clearFilled(target: string, empty: readonly string[]) {
+        const emptied = new Set($._state.pictureCleared?.filter((path) => !empty.includes(path)));
         const elements = $.textElements(target).filter((el) => emptied.has($.elementPath(el) ?? ""));
         if (elements.length > 0) {
           await this.applyChanges(target, null, true, undefined, undefined, false, elements);

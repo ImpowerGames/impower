@@ -287,6 +287,7 @@ interface BeatPlay<G extends Game> {
 interface Stage {
   text: string[];
   image: string[];
+  pictureCleared: string[];
   style: Map<string, string[]>;
   attributes: Map<string, string[]>;
   layout: string[];
@@ -295,6 +296,7 @@ interface Stage {
 const stageOf = (state: RecursiveReadonly<UIState>): Stage => ({
   text: Object.keys(state.text ?? {}),
   image: Object.keys(state.image ?? {}),
+  pictureCleared: [...(state.pictureCleared ?? [])],
   style: new Map(
     Object.entries(state.style ?? {}).map(([target, set]) => [
       target,
@@ -3001,7 +3003,7 @@ export class Game<T extends M = {}> {
       ),
     ];
     for (const target of stage.image) {
-      cleared.push(now.image?.[target] ? ui.image.clearUnsaved(target) : ui.image.clear(target));
+      cleared.push(now.image?.[target] ? ui.image.clearFilled(target, stage.pictureCleared) : ui.image.clear(target));
     }
     for (const [target, keys] of stage.style) {
       const unset = unsetKeys(keys, now.style?.[target]);

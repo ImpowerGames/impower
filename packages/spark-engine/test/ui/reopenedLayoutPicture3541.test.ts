@@ -422,6 +422,29 @@ end
     expect([drawn(after, "bare", 0), drawn(after, "bare", 1)]).toEqual([[["PLAIN"]], [["PLAIN"]]]);
   });
 
+  test("draws nothing for a number past the elements the line leaves open", async () => {
+    const source = `layout board {
+  bare { image }
+}
+${HOLDER}
+scene start
+  [[open board]] First.
+  [[open holder]] [[close board]] [[show bare#1 SEAL]] Second.
+end
+`;
+    const h = await start(source);
+    await play(h, "Second.");
+    const id = h.game.module.ui.findIds("bare").find((el) => el.includes("holder"))!;
+    expect(
+      wire(h.messages).filter(
+        (m: any) =>
+          m?.method === "ui/write-image" && m.params.elements?.includes(id) && m.params.instructions.length > 0,
+      ),
+    ).toEqual([]);
+    const loaded = await start(source, { loadCheckpoint: h.game.save() });
+    expect(drawn(loaded, "bare")).toEqual([]);
+  });
+
   test("is empty again when the reader steps back from a line that filled it", async () => {
     const h = createHarness(
       `${DEFS}
@@ -432,7 +455,8 @@ scene start
   [[close board]] Second.
   [[open board]] Third.
   Fourth.
-  [[show bare PLAIN]] Fifth.
+  Fifth.
+  [[show bare PLAIN]] Sixth.
 end
 `,
       0,
@@ -447,12 +471,12 @@ end
     );
     await h.ready;
     h.game.start();
-    for (let i = 0; i < 12 && h.game.story.currentText?.trim() !== "Fifth."; i += 1) {
+    for (let i = 0; i < 12 && h.game.story.currentText?.trim() !== "Sixth."; i += 1) {
       await settle(h);
       await clickToContinue(h);
     }
     await settle(h);
-    expect(h.game.story.currentText?.trim()).toBe("Fifth.");
+    expect(h.game.story.currentText?.trim()).toBe("Sixth.");
     const ui = h.game.module.ui;
     const inLayout = (layout: string) => ui.findIds("bare").find((id) => id.includes(layout))!;
     const last = (id: string) =>
@@ -468,9 +492,16 @@ end
     h.reset();
     expect((await h.game.rollBack("beat")).moved).toBe(true);
     await settle(h);
-    expect(h.game.story.currentText?.trim()).toBe("Fourth.");
+    expect(h.game.story.currentText?.trim()).toBe("Fifth.");
     expect(last(inLayout("holder"))).toEqual(["SEAL"]);
     expect(last(inLayout("board"))).toEqual([]);
+
+    h.reset();
+    expect((await h.game.rollBack("beat")).moved).toBe(true);
+    await settle(h);
+    expect(h.game.story.currentText?.trim()).toBe("Fourth.");
+    expect(last(inLayout("holder"))).toEqual(["SEAL"]);
+    expect(last(inLayout("board"))).toBeUndefined();
   });
 
   test("keeps the picture of a screen that stays while its layouts take turns", async () => {
