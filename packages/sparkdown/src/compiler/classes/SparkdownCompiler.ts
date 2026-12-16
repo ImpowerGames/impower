@@ -278,7 +278,6 @@ import {
 import { FAST_TIER_COPY, FastTierCopy, type FastTierScripts } from "./FastTierCopy";
 import { ScriptRuleHost } from "./ScriptRuleHost";
 import { isLuauDocument } from "../typecheck/LuauUnitNodes";
-import { indexOfWord } from "../utils/indexOfWord";
 import {
   addToWeave,
   assemblyWeave,
@@ -736,10 +735,11 @@ export class SparkdownCompiler {
     program: SparkProgram;
     scripts: (MorphScript & { uri: string })[];
     signature: string;
-    morphs: Map<string, number>;
+    starts: Map<string, number[]>;
   };
   protected _morphIssuesCache?: {
     scripts: string;
+    starts: ReadonlyMap<string, readonly number[]>;
     channel: MorphProgramChannel | undefined;
     contextReads: ContextReads;
     contextFingerprint: string;
@@ -4579,8 +4579,6 @@ export class SparkdownCompiler {
     const report = (
       message: string,
       dm: DebugMetadata | null | undefined,
-      name: string,
-      exact: boolean,
       severity: DiagnosticSeverity = DiagnosticSeverity.Error,
     ): void => {
       if (!dm) {
@@ -4588,21 +4586,7 @@ export class SparkdownCompiler {
       }
       const diagUri = dm.filePath || uri;
       const line = dm.startLineNumber - 1;
-      let startCharacter = dm.startCharacterNumber - 1;
-      let endLine = dm.endLineNumber - 1;
-      let endCharacter = dm.endCharacterNumber - 1;
-      if (!exact) {
-        const lineText = this.documents.get(diagUri)?.getText({
-          start: { line, character: 0 },
-          end: { line: line + 1, character: 0 },
-        });
-        const at = lineText ? indexOfWord(lineText, name) : -1;
-        if (at >= 0) {
-          startCharacter = at;
-          endLine = line;
-          endCharacter = at + name.length;
-        }
-      }
+      const startCharacter = dm.startCharacterNumber - 1;
       const key = `${diagUri}:${line}:${startCharacter}:${message}`;
       if (reported.has(key)) {
         return;
@@ -4614,8 +4598,8 @@ export class SparkdownCompiler {
         diagUri,
         line,
         startCharacter,
-        endLine,
-        endCharacter,
+        dm.endLineNumber - 1,
+        dm.endCharacterNumber - 1,
       );
       if (diagnostic) {
         program.diagnostics ??= {};
@@ -4630,23 +4614,18 @@ export class SparkdownCompiler {
         if (name && names.has(name)) {
           report(
             `\`${name}\` is a builtin global, so it cannot also be the name of a scene or function`,
-            child.debugMetadata,
-            name,
-            false,
+            child.identifier?.debugMetadata,
           );
         }
       }
     }
     for (const { name, divert, warning } of parsedStory.builtinGlobalDiverts) {
       const target = divert instanceof Divert ? divert.pathIdentifiers?.[0] : null;
-      const stamped = target?.debugMetadata ?? null;
       report(
         warning
           ? `\`${name}\` is a builtin global; unless the \`${name}\` this divert reads holds a divert target when it runs, the divert binds to the builtin and cannot reach a scene, branch, or label named \`${name}\``
           : `\`${name}\` is a builtin global, so this divert binds to it and cannot reach a scene, branch, or label named \`${name}\``,
-        stamped ?? divert.debugMetadata,
-        name,
-        stamped !== null,
+        target?.debugMetadata ?? divert.debugMetadata,
         warning ? DiagnosticSeverity.Warning : DiagnosticSeverity.Error,
       );
     }
@@ -5445,13 +5424,13 @@ export class SparkdownCompiler {
     }
   }
 
-  protected morphSources(program: SparkProgram): { scripts: (MorphScript & { uri: string })[]; signature: string; morphs: Map<string, number> } {
+  protected morphSources(program: SparkProgram): { scripts: (MorphScript & { uri: string })[]; signature: string; starts: Map<string, number[]> } {
     if (this._morphSources?.program === program) {
       return this._morphSources;
     }
     const scripts: (MorphScript & { uri: string })[] = [];
     const parts: string[] = [];
-    const morphs = new Map<string, number>();
+    const starts = new Map<string, number[]>();
     this._passWork.pass("morphSources", "top-level nodes");
     for (const scriptUri of Object.keys(program.scripts)) {
       const doc = this.documents.get(scriptUri);
@@ -5460,25 +5439,26 @@ export class SparkdownCompiler {
       if (!doc || text === undefined || !/\bmorph\b/.test(text)) continue;
       const tree = this.documents.tree(scriptUri);
       if (!tree) continue;
+      const nodes = findMorphNodes(tree, text);
+      if (nodes.length === 0) continue;
       scripts.push({
         uri: scriptUri,
         read: (from, to) => doc.read(from, to),
         position: (offset) => doc.positionAt(offset),
         tree,
       });
+      starts.set(scriptUri, nodes.map((node) => node.from));
       parts.push(`U${scriptUri}`);
-      for (const node of findMorphNodes(tree, text)) {
-        morphs.set(scriptUri, (morphs.get(scriptUri) ?? 0) + 1);
-        const start = doc.positionAt(node.from);
+      for (const node of nodes) {
         const shape: string[] = [];
         const cursor = node.cursor();
         do {
           shape.push(`${cursor.type.id}:${cursor.from - node.from}:${cursor.to - node.from}`);
         } while (cursor.next() && cursor.from < node.to);
-        parts.push(`N${node.from}:${start.line}:${start.character}:${shape.join(",")}\u0001${doc.read(node.from, node.to)}`);
+        parts.push(`N${shape.join(",")}\u0001${doc.read(node.from, node.to)}`);
       }
     }
-    this._morphSources = { program, scripts, signature: parts.join("\u0000"), morphs };
+    this._morphSources = { program, scripts, signature: parts.join("\u0000"), starts };
     return this._morphSources;
   }
 
@@ -5590,6 +5570,7 @@ export class SparkdownCompiler {
     const morphWork = this._passWork.pass("validateMorphs", "statements");
     let withdrawn: { uri: string; from: number; to: number }[];
     let issuesByUri: Map<string, LocatedMorphIssue[]>;
+    let checkedStarts: ReadonlyMap<string, readonly number[]> = sources.starts;
     if (
       cached &&
       cached.scripts === sources.signature &&
@@ -5600,9 +5581,10 @@ export class SparkdownCompiler {
     ) {
       withdrawn = cached.withdrawn;
       issuesByUri = cached.issuesByUri;
-      for (const count of sources.morphs.values()) morphWork.reused += count;
+      checkedStarts = cached.starts;
+      for (const starts of sources.starts.values()) morphWork.reused += starts.length;
     } else {
-      for (const [scriptUri, count] of sources.morphs) evaluatedIn(morphWork, scriptUri, count);
+      for (const [scriptUri, starts] of sources.starts) evaluatedIn(morphWork, scriptUri, starts.length);
       const context = recordContextReads(program.context);
       const definitions = recordContextReads(declared);
       const variables = recordVariableReads(this._variableLiterals);
@@ -5620,6 +5602,7 @@ export class SparkdownCompiler {
       if (!this._previewing) {
         this._morphIssuesCache = {
           scripts: sources.signature,
+          starts: sources.starts,
           channel: program.morphs,
           contextReads: context.reads,
           contextFingerprint: contextReadsFingerprint(program.context, context.reads),
@@ -5631,11 +5614,17 @@ export class SparkdownCompiler {
         };
       }
     }
+    const shiftSinceCheck = (scriptUri: string, offset: number) => {
+      const starts = checkedStarts.get(scriptUri)!;
+      const index = starts.findLastIndex((start) => start <= offset);
+      return sources.starts.get(scriptUri)![index]! - starts[index]!;
+    };
     for (const { uri: scriptUri, from, to } of withdrawn) {
       const list = program.diagnostics?.[scriptUri];
       const doc = this.documents.get(scriptUri);
       if (!list || !doc) continue;
-      const range = doc.range(from, to);
+      const shift = shiftSinceCheck(scriptUri, from);
+      const range = doc.range(from + shift, to + shift);
       program.diagnostics![scriptUri] = list.filter(
         (d) => !(d.code === KEYFRAMES_MIXED_CODE && rangesEqual(d.range, range)),
       );
@@ -5643,7 +5632,8 @@ export class SparkdownCompiler {
     for (const [scriptUri, issues] of issuesByUri) {
       const doc = this.documents.get(scriptUri)!;
       for (const issue of issues) {
-        const range = doc.range(issue.from, issue.to);
+        const shift = shiftSinceCheck(scriptUri, issue.from);
+        const range = doc.range(issue.from + shift, issue.to + shift);
         ((program.diagnostics ??= {})[scriptUri] ??= []).push({
           range,
           code: "morph",

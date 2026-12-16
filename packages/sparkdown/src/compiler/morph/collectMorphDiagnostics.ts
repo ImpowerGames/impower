@@ -20,7 +20,7 @@ import { plainPoseStates, poseStateProblems, readMorphBody, type MorphIssue } fr
 import { validateMorphDeclaration, type MorphDeclaration } from "./validateMorph";
 import { configDefineKind } from "../utils/defineParts";
 import { readConfigDefine } from "../lower/lowerers/configDefineReading";
-import { readConfigDefineBody } from "../lower/lowerers/lowerConfigDefine";
+import { evaluateConfigDefine } from "../lower/lowerers/lowerConfigDefine";
 import type { VariableLookup } from "../utils/variableLiterals";
 
 type Context = { [type: string]: { [name: string]: any } };
@@ -200,7 +200,7 @@ export function readWrittenMorphs(scripts: readonly (MorphScript & { uri: string
       let unread = false;
       if (node.name === "LuauDefine") {
         const shared = readConfigDefine(node, script.read)!;
-        const read = lookup && shared.variables.length > 0 ? readConfigDefineBody(node, "morph", ctx, null, lookup) : shared;
+        const read = lookup && shared.variables.length > 0 ? evaluateConfigDefine(shared.fields, "morph", ctx, { lookup }) : shared;
         const variables = lookup ? unreadVariables(read.body, read.sources, script.read, lookup) : { unread: false, issues: [] };
         unread = variables.unread;
         own = { struct: read.body, sources: read.sources, issues: [...read.issues, ...variables.issues] };

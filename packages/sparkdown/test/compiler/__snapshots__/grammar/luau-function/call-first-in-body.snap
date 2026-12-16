@@ -427,11 +427,9 @@ sparkdown [0..464]
  │   │       │       ├─ LuauSparkdownAssignmentOperation_content [154..187]
  │   │       │       │   ├─ LuauAssignmentOperator [154..156]
  │   │       │       │   │   ├─ LuauAssignmentOperator_begin [154..156]
- │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 154
- │   │       │       │   │   │   │   └─ OptionalWhitespace 154
- │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c2 [154..155]: "="
- │   │       │       │   │   │   └─ LuauAssignmentOperator_begin_c3 [155..156]
- │   │       │       │   │   │       └─ LuauAssignmentOperator_begin_c3 [155..156]
+ │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [154..155]: "="
+ │   │       │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [155..156]
+ │   │       │       │   │   │       └─ LuauAssignmentOperator_begin_c2 [155..156]
  │   │       │       │   │   │           └─ OptionalWhitespace [155..156]: " "
  │   │       │       │   │   └─ LuauAssignmentOperator_end 156
  │   │       │       │   └─ LuauFunctionDefinition [156..187]
@@ -899,11 +897,9 @@ sparkdown [0..464]
  │   │       │       ├─ LuauSparkdownAssignmentOperation_content [327..357]
  │   │       │       │   ├─ LuauAssignmentOperator [327..329]
  │   │       │       │   │   ├─ LuauAssignmentOperator_begin [327..329]
- │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 327
- │   │       │       │   │   │   │   └─ OptionalWhitespace 327
- │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c2 [327..328]: "="
- │   │       │       │   │   │   └─ LuauAssignmentOperator_begin_c3 [328..329]
- │   │       │       │   │   │       └─ LuauAssignmentOperator_begin_c3 [328..329]
+ │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [327..328]: "="
+ │   │       │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [328..329]
+ │   │       │       │   │   │       └─ LuauAssignmentOperator_begin_c2 [328..329]
  │   │       │       │   │   │           └─ OptionalWhitespace [328..329]: " "
  │   │       │       │   │   └─ LuauAssignmentOperator_end 329
  │   │       │       │   └─ LuauFunctionDefinition [329..357]

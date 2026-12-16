@@ -88,11 +88,9 @@ sparkdown [0..158]
  │   │       │   │   │       │       ├─ LuauAssignmentOperation_content [47..50]
  │   │       │   │   │       │       │   ├─ LuauAssignmentOperator [47..49]
  │   │       │   │   │       │       │   │   ├─ LuauAssignmentOperator_begin [47..49]
- │   │       │   │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 47
- │   │       │   │   │       │       │   │   │   │   └─ OptionalWhitespace 47
- │   │       │   │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c2 [47..48]: "="
- │   │       │   │   │       │       │   │   │   └─ LuauAssignmentOperator_begin_c3 [48..49]
- │   │       │   │   │       │       │   │   │       └─ LuauAssignmentOperator_begin_c3 [48..49]
+ │   │       │   │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [47..48]: "="
+ │   │       │   │   │       │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [48..49]
+ │   │       │   │   │       │       │   │   │       └─ LuauAssignmentOperator_begin_c2 [48..49]
  │   │       │   │   │       │       │   │   │           └─ OptionalWhitespace [48..49]: " "
  │   │       │   │   │       │       │   │   └─ LuauAssignmentOperator_end 49
  │   │       │   │   │       │       │   └─ LuauNumericDecimal [49..50]
@@ -173,11 +171,9 @@ sparkdown [0..158]
  │   │       │   │   │   │   │       ├─ LuauAssignmentOperation_content [78..81]
  │   │       │   │   │   │   │       │   ├─ LuauAssignmentOperator [78..80]
  │   │       │   │   │   │   │       │   │   ├─ LuauAssignmentOperator_begin [78..80]
- │   │       │   │   │   │   │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 78
- │   │       │   │   │   │   │       │   │   │   │   └─ OptionalWhitespace 78
- │   │       │   │   │   │   │       │   │   │   ├─ LuauAssignmentOperator_begin_c2 [78..79]: "="
- │   │       │   │   │   │   │       │   │   │   └─ LuauAssignmentOperator_begin_c3 [79..80]
- │   │       │   │   │   │   │       │   │   │       └─ LuauAssignmentOperator_begin_c3 [79..80]
+ │   │       │   │   │   │   │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [78..79]: "="
+ │   │       │   │   │   │   │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [79..80]
+ │   │       │   │   │   │   │       │   │   │       └─ LuauAssignmentOperator_begin_c2 [79..80]
  │   │       │   │   │   │   │       │   │   │           └─ OptionalWhitespace [79..80]: " "
  │   │       │   │   │   │   │       │   │   └─ LuauAssignmentOperator_end 80
  │   │       │   │   │   │   │       │   └─ LuauNumericDecimal [80..81]
@@ -222,11 +218,9 @@ sparkdown [0..158]
  │   │       │   │   │       │       ├─ LuauAssignmentOperation_content [103..106]
  │   │       │   │   │       │       │   ├─ LuauAssignmentOperator [103..105]
  │   │       │   │   │       │       │   │   ├─ LuauAssignmentOperator_begin [103..105]
- │   │       │   │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 103
- │   │       │   │   │       │       │   │   │   │   └─ OptionalWhitespace 103
- │   │       │   │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c2 [103..104]: "="
- │   │       │   │   │       │       │   │   │   └─ LuauAssignmentOperator_begin_c3 [104..105]
- │   │       │   │   │       │       │   │   │       └─ LuauAssignmentOperator_begin_c3 [104..105]
+ │   │       │   │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [103..104]: "="
+ │   │       │   │   │       │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [104..105]
+ │   │       │   │   │       │       │   │   │       └─ LuauAssignmentOperator_begin_c2 [104..105]
  │   │       │   │   │       │       │   │   │           └─ OptionalWhitespace [104..105]: " "
  │   │       │   │   │       │       │   │   └─ LuauAssignmentOperator_end 105
  │   │       │   │   │       │       │   └─ LuauNumericDecimal [105..106]
