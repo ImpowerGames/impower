@@ -47,7 +47,7 @@ const written = ["morph base {", ...BASE_BODY, "}", ""];
 const cases: [string, string[], Record<string, unknown> | undefined, string][] = [
   ["a parent written in the scripts", [...written, "morph child as base {", "  blend = cut", "}"], undefined, "child"],
   ["a grandchild chain", [...written, "morph child as base {", "  blend = cut", "}", "", "morph grandchild as child {", "  blend = cut", "}"], undefined, "grandchild"],
-  ["a parent from definitions.builtins.morph", ["morph child as base {", "  blend = cut", "}"], BASE_STRUCT, "child"],
+  ["a parent from definitions.builtins.morph", ["define morph.child as base {", "  blend = \"cut\"", "}"], BASE_STRUCT, "child"],
 ];
 
 describe("program.context resolves a child morph's inherited fields", () => {
@@ -68,7 +68,7 @@ describe("program.context resolves a child morph's inherited fields", () => {
   });
 
   test("a parent's unknown timing key reaches the child", () => {
-    const program = compile(["morph child as base {", "  blend = cut", "}"], { ...BASE_STRUCT, timing: { ...BASE_STRUCT.timing, trigger: "speech" } });
+    const program = compile(["define morph.child as base {", "  blend = \"cut\"", "}"], { ...BASE_STRUCT, timing: { ...BASE_STRUCT.timing, trigger: "speech" } });
     expect(program.context!["morph"]!["child"]!.timing.trigger).toBe("speech");
   });
 });

@@ -7,9 +7,9 @@ import { fieldSig } from "./programSignature";
 const URI = "inmemory:///main.sd";
 
 const SOURCE = [
-  "define hero as character with",
+  "define character.hero {",
   '  name = "Hero"',
-  "end",
+  "}",
   "",
   "store trust = 0",
   "",

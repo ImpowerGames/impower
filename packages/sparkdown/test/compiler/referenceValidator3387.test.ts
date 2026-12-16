@@ -306,11 +306,11 @@ const STORY_TEXT = [
 ].join("\n");
 
 const DEFINITIONS_TEXT = [
-  "define hero as character with",
+  "define character.hero {",
   '  name = "Hero"',
   '  color = "#3366cc"',
   '  aliases = { "STRANGER" }',
-  "end",
+  "}",
   "",
 ].join("\n");
 

@@ -216,11 +216,11 @@ describe("a function statement in a scene's local function naming the scene's lo
         inScene([
           "local g = 1",
           "local function install()",
-          "  define thing with",
+          "  define thing {",
           "    function m()",
           "      function g() return 3 end",
           "    end",
-          "  end",
+          "  }",
           "end",
           "& install()",
           "& thing.m()",

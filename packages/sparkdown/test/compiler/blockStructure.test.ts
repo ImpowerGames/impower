@@ -279,8 +279,8 @@ describe("block diagnostics across incremental edits", () => {
   test("match a cold compile as a style's `}` is deleted and added", () => {
     const seen = run(
       [
-        "style s {",
-        "  color = red",
+        "define style.s {",
+        "  color = \"red\"",
         "}",
         "",
         "store trust = 5",

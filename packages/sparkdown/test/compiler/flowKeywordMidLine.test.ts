@@ -53,11 +53,11 @@ describe("scene and branch as names inside a define", () => {
   it("properties named scene and branch stay on the define", () => {
     const settings = defaults(
       [
-        "define settings with",
+        "define settings {",
         '  scene = "none"',
         '  branch = "b"',
         "  x = 1",
-        "end",
+        "}",
         "",
       ].join("\n"),
     );

@@ -74,10 +74,10 @@ describe("the .luau root's tree and scopes", () => {
     "local function add(x: number, y: number): number",
     "  return x + y",
     "end",
-    "define X with",
+    "define X {",
     "store x = 1",
     "-> start",
-    "end",
+    "}",
     "",
   ].join("\n");
 

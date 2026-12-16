@@ -60,21 +60,21 @@ interface ScopeStats {
 
 const defs = (): string =>
   [
-    "define Actor as character with",
+    "define character.Actor {",
     "  store hp = 7",
-    "end",
+    "}",
     "",
-    "define hero as Actor with",
+    "define character.hero as Actor {",
     '  name = "Hero"',
-    "end",
+    "}",
     "",
-    "define spawner as object with",
+    "define layer.spawner as object {",
     "  rate = 1",
-    "end",
+    "}",
     "",
-    "define lamp as object with",
+    "define layer.lamp as object {",
     "  lit = true",
-    "end",
+    "}",
     "",
   ].join("\n");
 

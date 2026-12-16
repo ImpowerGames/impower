@@ -254,7 +254,7 @@ describe("finding the function or branch a builtin's name declares in a long scr
 });
 
 describe("a stream whose layout is not declared (#3452)", () => {
-  const STREAM = ["stream phone {", "  advance = auto", "}"];
+  const STREAM = ["define stream.phone {", "  advance = \"auto\"", "}"];
   const unnamed = (...text: string[]) =>
     reportsIn(project({ [MAIN]: lines(...text, ...START) }).compile(), MAIN).filter(({ message }) => message === "No layout is named `phone`.");
 

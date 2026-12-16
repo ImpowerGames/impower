@@ -11,9 +11,9 @@ const MAIN = "file:///proj/main.sd";
 const config = { definitions: { optionals: DEFAULT_OPTIONAL_DEFINITIONS, schemas: DEFAULT_SCHEMA_DEFINITIONS } } as any;
 
 const CHIME = [
-  "define chime as synth with",
+  "define synth.chime {",
   "  arpeggio = { on = true, rate = 40, steps = { { tone = 0 }, { tone = 4, shape = \"sine\" } } }",
-  "end",
+  "}",
   "",
 ].join("\n");
 

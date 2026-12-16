@@ -156,14 +156,14 @@ describe("an unindented entry named like a declaration keyword", () => {
 
 describe("a closed brace body whose entries are shaped like declaration headers", () => {
   const ENTRIES = [
-    "theme label {",
+    "define theme.label {",
     "}",
     "function f()",
     "run x",
     "include shared.sd",
     "store label",
     "store trust: number = 5",
-    "style panel as base {",
+    "define style.panel as base {",
     "}",
     "define hero as character with",
     "type K = number",

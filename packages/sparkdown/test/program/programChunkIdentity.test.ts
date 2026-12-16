@@ -783,12 +783,12 @@ describe("a statement that writes a function", () => {
 
   it("keeps the chunk of a `define` across an edit elsewhere", () => {
     const text = [
-      "define Point with",
+      "define Point {",
       "  x = 2",
       "  function get()",
       "    return self.x",
       "  end",
-      "end",
+      "}",
       "scene start",
       "  Got {new Point():get()}.",
       "  More text.",

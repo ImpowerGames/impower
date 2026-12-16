@@ -245,11 +245,11 @@ describe("a define's method written in a scene's local function", () => {
         inScene([
           "local x = 3",
           "local function install()",
-          "  define thing with",
+          "  define thing {",
           "    function get()",
           "      return x",
           "    end",
-          "  end",
+          "  }",
           "end",
           "local x = 4",
           "& install()",

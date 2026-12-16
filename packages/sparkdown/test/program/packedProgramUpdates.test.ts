@@ -238,12 +238,12 @@ describe("what an update holds", () => {
   test("a define edited to nest 66 tables deep goes in an update and plays", () => {
     const DEPTH = 66;
     const source = [
-      "define Tree with",
+      "define Tree {",
       "  nested = {}",
-      "end",
-      "define cfg as Tree with",
+      "}",
+      "define Tree.cfg {",
       "  nested = { child = 42 }",
-      "end",
+      "}",
       "scene start",
       "  Hello.",
       "end",

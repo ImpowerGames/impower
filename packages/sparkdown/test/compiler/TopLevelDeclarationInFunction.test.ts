@@ -53,10 +53,10 @@ const DECLARATIONS = [
     lines: ["layout form {", '  text "G: {g}"', '  button "Go" @click={ g = 1 }', "}"],
   },
   { keyword: "component", name: "card", lines: ["component card {", "  box {", "  }", "}"] },
-  { keyword: "style", name: "fancy", lines: ["style fancy {", "  color = red", "}"] },
+  { keyword: "style", name: "fancy", lines: ["define style.fancy {", "  color = \"red\"", "}"] },
   { keyword: "screen", name: "menu", lines: ["screen menu {", "}"] },
-  { keyword: "animation", name: "wobble", lines: ["animation wobble {", "  duration = 1", "}"] },
-  { keyword: "theme", name: "dusk", lines: ["theme dusk {", "  g = 1", "}"] },
+  { keyword: "animation", name: "wobble", lines: ["define animation.wobble {", "  duration = 1", "}"] },
+  { keyword: "theme", name: "dusk", lines: ["define theme.dusk {", "  g = 1", "}"] },
 ] as const;
 
 const indent = (lines: readonly string[], n: number) =>

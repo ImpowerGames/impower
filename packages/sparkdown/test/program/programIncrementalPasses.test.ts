@@ -928,9 +928,9 @@ describe("a fact a chunk read", () => {
 describe("a naming collision", () => {
   it("is reported with the place of the declaration it collides with, and cleared when the declaration goes", () => {
     const text = [
-      "define raffles as character with",
+      "define character.raffles {",
       '  name = "Raffles"',
-      "end",
+      "}",
       "",
       "scene MAIN",
       "  if true then",

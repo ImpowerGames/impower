@@ -28,9 +28,9 @@ function posAt(text: string, offset: number) {
 }
 
 const SOURCE = [
-  "define spawner with",
+  "define spawner {",
   "  rate = 1",
-  "end",
+  "}",
   "",
   "function first()",
   "  for i = 1, 3 do",

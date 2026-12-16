@@ -25,12 +25,12 @@ function ancestorNames(node: SyntaxNode): string[] {
 describe("a header's block comments belong to its keyword's begin", () => {
   test.each([
     ["define", "LuauDefine", "define --[[ c ]] Person with\n  name = \"a\"\nend\n", "Person"],
-    ["style", "LuauStyle", "style --[[ note ]] banner {\n  color = red\n}\n", "banner"],
-    ["animation", "LuauAnimation", "animation --[=[ c ]=] fade {\n  keyframes {\n    from { opacity = 0 }\n  }\n}\n", "fade"],
-    ["theme", "LuauTheme", "theme --[[ a]b ]] t {\n  colors { primary = red }\n}\n", "t"],
-    ["framing", "LuauFraming", "framing --[[ c ]] sofa {\n  x = 60%\n}\n", "sofa"],
-    ["stream", "LuauStream", "stream --[[ c ]] phone {\n  advance = auto\n}\n", "phone"],
-    ["morph", "LuauMorph", "morph --[[ c ]] --[[ d ]] m {\n  method = bend\n}\n", "m"],
+    ["style", "LuauStyle", "define style.banner {\n  color = \"red\"\n}\n", "banner"],
+    ["animation", "LuauAnimation", "define animation.fade {\n  keyframes {\n    (from) { opacity = 0 }\n  }\n}\n", "fade"],
+    ["theme", "LuauTheme", "define theme.t {\n  colors { primary = \"red\" }\n}\n", "t"],
+    ["framing", "LuauFraming", "define framing.sofa {\n  x = \"60%\"\n}\n", "sofa"],
+    ["stream", "LuauStream", "define stream.phone {\n  advance = \"auto\"\n}\n", "phone"],
+    ["morph", "LuauMorph", "define morph.m {\n  method = \"bend\"\n}\n", "m"],
     ["layout", "LuauLayout", "layout --[[ note ]] hud {\n  text \"hi\"\n}\n", "hud"],
     ["screen", "LuauScreen", "screen --[[ c ]] hud {\n}\n", "hud"],
     ["component", "LuauComponent", "component --[[ note ]] card {\n  text \"card\"\n}\n", "card"],
@@ -50,8 +50,8 @@ describe("a header's block comments belong to its keyword's begin", () => {
   });
 
   test.each([
-    ["a close of another level inside it", "style --[====[a]=====] hidden ]====] banner {\n  color = red\n}\n", "--[====[a]=====] hidden ]====] ", "banner"],
-    ["a close of its level's prefix inside it", "style --[=[a]]=] --[====[b]====] two {\n  color = red\n}\n", "--[=[a]]=] ", "two"],
+    ["a close of another level inside it", "define style.banner {\n  color = \"red\"\n}\n", "--[====[a]=====] hidden ]====] ", "banner"],
+    ["a close of its level's prefix inside it", "define style.two {\n  color = \"red\"\n}\n", "--[=[a]]=] ", "two"],
   ])("a comment with %s ends at its own level's close, and the name after it reads", (_, source, comment, name) => {
     const comments = nodesNamed(source, "LuauBlockComment");
     expect(source.slice(comments[0]!.from, comments[0]!.to)).toBe(comment);

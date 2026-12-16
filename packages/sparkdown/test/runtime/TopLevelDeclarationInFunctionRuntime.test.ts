@@ -7,14 +7,14 @@ const MISPLACED = (keyword: string) =>
 const KINDS = [
   {
     keyword: "animation",
-    lines: ["animation wobble {", "  duration = 7", "}"],
+    lines: ["define animation.wobble {", "  duration = 7", "}"],
     sibling: "define animation.still {\n  duration = 1\n}",
     path: "animation.wobble",
     value: "animation.wobble.duration",
   },
   {
     keyword: "theme",
-    lines: ["theme dusk {", "  g = 7", "}"],
+    lines: ["define theme.dusk {", "  g = 7", "}"],
     sibling: "define theme.dawn {\n  g = 1\n}",
     path: "theme.dusk",
     value: "theme.dusk.g",
