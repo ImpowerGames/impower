@@ -14,7 +14,44 @@ const SOURCE = `scene start
 end
 `;
 
-const lineOf = (text: string) => SOURCE.split("\n").findIndex((line) => line.includes(text));
+const LEAVING = `screen textbox {
+  frame {
+    slot
+  }
+}
+
+layout dialogue in textbox {
+  character_name #clear { text }
+  dialogue #clear { text }
+}
+
+layout action in textbox {
+  action #clear { text }
+}
+
+style frame {
+  @showing(action) { width = 300px }
+}
+
+style dialogue {
+  opacity = 1
+  transition = opacity 0.2s
+  @hide { opacity = 0 }
+}
+
+style action {
+  opacity = 1
+  transition = opacity 0.2s
+  @hide { opacity = 0 }
+}
+
+scene start
+  SAM: Hello there.
+  The door opens.
+end
+`;
+
+const lineOf =(text: string) => SOURCE.split("\n").findIndex((line) => line.includes(text));
 
 const tick = (deltaMS: number) => ({ deltaMS }) as Clock;
 
@@ -104,5 +141,31 @@ describe("the settled mark on what a display without motion sends (I-3543)", () 
     const restored = sent(h, "ui/beat").filter((m) => m.params.sweep === true);
     expect(restored.length).toBeGreaterThan(0);
     expect(restored.every((m) => m.params.settled === true)).toBe(true);
+  });
+
+  test("a step back while a layout is still leaving marks the batch that retires it", async () => {
+    const h = createHarness(LEAVING, 0, { holdPresence: true });
+    await h.ready;
+    composeBeats(h);
+    h.game.context.system.previewing = undefined;
+    h.game.start();
+    for (let i = 0; i < 100 && !(h.game as any)._coordinator?._finishedExecution; i += 1) {
+      h.game.update(tick(50));
+      await flushMicrotasks(5);
+    }
+    h.game.clickedToContinue();
+    for (let i = 0; i < 20; i += 1) {
+      h.game.update(tick(16));
+      await flushMicrotasks(5);
+    }
+    expect(h.heldPresence().length).toBeGreaterThan(0);
+    h.reset();
+    await h.game.rollBack("beat");
+    await flushMicrotasks(10);
+    const retiring = sent(h, "ui/batch").filter((m) =>
+      (m.params.messages as any[]).some((inner) => inner?.params?.retired === true),
+    );
+    expect(retiring.length).toBeGreaterThan(0);
+    expect(retiring.every((m) => m.params.settled === true)).toBe(true);
   });
 });
