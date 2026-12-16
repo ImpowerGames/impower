@@ -4,6 +4,7 @@ import path from "node:path";
 
 import { DIALOGUE_WORDS, FIXTURE_PORTRAIT, besideTarget, dialogueEditProblem, dialogueSpot } from "../../../scripts/bench/dialogue-edit.mjs";
 import { STRUCTURAL_TEXT } from "../../../scripts/bench/preview-fixture.mjs";
+import { WAIT_SECONDS, loadBefore, loadReport, loadedWarning, machine as thisMachine, reserveMachine } from "../../../scripts/bench/quiet-machine.mjs";
 
 export { STRUCTURAL_TEXT };
 
@@ -37,7 +38,9 @@ export const MEASURE_USAGE = [
   "                          --pace, and time each click to its own paint; lines that show no beat of their own",
   "                          are skipped and listed (neither --word nor --samples is needed)",
   "  --pace <ms>             with --walk, the time from one click to the next (default 1000)",
-  "  --budget <ms>           fail the run when the median of the measured samples is over <ms>",
+  "  --budget <ms>           fail the run when the median of the measured samples is over <ms>; on a loaded machine",
+  "                          the run neither passes nor fails, and exits with 2",
+  `  --wait <seconds>        how long to wait for other test runs and measurements to finish (default ${WAIT_SECONDS})`,
   "  --indent <n>            with --structural, the inserted line's indentation in spaces instead of --line's own",
   "  --screenshots <dir>     with --structural or --dialogue, also write before.png, inserted.png or edited.png (after the first edit painted)",
   "                          and restored.png (after the run put the document back) into <dir>",
@@ -60,7 +63,7 @@ function integer(text, name, min) {
 }
 
 export function parseMeasureArgs(args) {
-  const out = { samples: 10, warmup: 2, edit: false, timeout: 20_000, settle: 1500, headed: false };
+  const out = { samples: 10, warmup: 2, edit: false, timeout: 20_000, settle: 1500, wait: WAIT_SECONDS, headed: false };
   let samplesGiven = false;
   for (let i = 0; i < args.length; i++) {
     const name = args[i];
@@ -136,6 +139,9 @@ export function parseMeasureArgs(args) {
         break;
       case "--settle":
         out.settle = integer(value(args, i++, name), name, 0);
+        break;
+      case "--wait":
+        out.wait = integer(value(args, i++, name), name, 0);
         break;
       case "--json":
         out.json = value(args, i++, name);
@@ -343,11 +349,15 @@ export function attributePreviewSample(events, target, key = "ArrowDown") {
   );
   const base = { request: request.request, edit: request.edit ?? null, keyToRequest: ms(request.t - press.t) };
   if (!answer) return { ...base, failure: `no preview/didChangeGameState answered request ${request.request}` };
-  const phases = phasesBetween(events, press.t, answer.t);
-  if (answer.completion.status === "unavailable") return { ...base, status: "unavailable", phases, failure: `the preview reported request ${request.request} unavailable` };
+  if (answer.completion.status === "unavailable") return { ...base, status: "unavailable", phases: phasesBetween(events, press.t, answer.t), failure: `the preview reported request ${request.request} unavailable` };
   const elsewhere = offTarget(answer.position, target);
-  if (elsewhere) return { ...base, status: "showing", phases, failure: `request ${request.request} was painted at ${elsewhere}` };
-  return { ...base, status: "showing", ms: ms(answer.t - press.t), phases, paths: pathsBetween(events, press.t, answer.t), longtasks: longtasksFrom(events, press.t) };
+  if (elsewhere) return { ...base, status: "showing", phases: phasesBetween(events, press.t, answer.t), failure: `request ${request.request} was painted at ${elsewhere}` };
+  const showing = ms(answer.t - press.t);
+  const received = events.findLast((e) => e.kind === "received" && e.t >= press.t);
+  if (!received) return { ...base, status: "showing", showing, failure: `request ${request.request} brought no beat, so the key painted nothing` };
+  const sample = { ...base, status: "showing", showing, ...timePaint(events, press.t, received, answer) };
+  if (sample.ms == null) sample.failure = unpainted(sample.beatLine, sample.fired != null);
+  return sample;
 }
 
 function offTarget(position, target) {
@@ -439,26 +449,29 @@ export function attributeStructuralSample(events, versionBefore, target, directi
 
 const pressedAt = (click) => click.ts ?? click.t;
 const reachedLine = (events, from, target) => events.find((e) => e.kind === "state" && e.t >= from && e.position?.uri === target.uri && e.position?.line === target.line);
-const clickPhase = (name) => phaseName(name).replace(/^beat wait .*/, "beat wait");
+const paintPhase = (name) => phaseName(name).replace(/^beat wait .*/, "beat wait");
 const beatLine = (label) => Number(/:(\d+) #\d+$/.exec(label)?.[1]);
 
-function timeClick(events, click, received, reached) {
-  const from = pressedAt(click);
+function timePaint(events, from, received, shown) {
   const own = (kind) => events.find((e) => e.kind === kind && e.beat === received.beat && e.t >= received.t);
   const fired = own("fired");
   const painted = own("painted");
-  const until = Math.max(painted?.t ?? from, reached?.t ?? from);
+  const until = Math.max(painted?.t ?? from, shown?.t ?? from);
   return {
     ms: painted ? ms(painted.t - from) : null,
-    reached: reached ? ms(reached.t - from) : null,
     fired: fired ? ms(fired.t - from) : null,
-    clickToEvent: ms(click.t - from),
     beatLine: beatLine(received.beat),
-    phases: phasesBetween(events, from, painted?.t ?? until, clickPhase),
+    phases: phasesBetween(events, from, painted?.t ?? until, paintPhase),
     paths: pathsBetween(events, from, until),
     longtasks: longtasksFrom(events, from),
   };
 }
+
+const timeClick = (events, click, received, reached) => ({
+  reached: reached ? ms(reached.t - pressedAt(click)) : null,
+  clickToEvent: ms(click.t - pressedAt(click)),
+  ...timePaint(events, pressedAt(click), received, reached),
+});
 
 const unpainted = (line, fired) => `no frame finished after the beat of line ${line} ${fired ? "fired" : "was received, and it never fired"}`;
 
@@ -517,7 +530,7 @@ export function overBudget(summary, budget) {
   return budget != null && summary?.ms?.median != null && summary.ms.median > budget;
 }
 
-const CLOCKS = ["msFromKey", "debounce", "keyToRequest", "reached", "fired"];
+const CLOCKS = ["msFromKey", "debounce", "keyToRequest", "showing", "reached", "fired"];
 
 export function summarize(samples) {
   const passed = samples.filter((s) => !s.failure);
@@ -569,7 +582,7 @@ export function summarizeWalk(samples) {
 }
 
 export function runFailed(report) {
-  return Boolean(report.error || report.restoredMatches === false || report.samples.some((s) => s.failure) || report.overBudget);
+  return Boolean(report.error || report.restoredMatches === false || report.samples.some((s) => s.failure) || report.overBudget === true);
 }
 
 export function replacedSpan(original, word, current) {
@@ -693,6 +706,13 @@ const answeredLatest = (key) => {
   return (
     !!request && log.some((e) => e.kind === "state" && e.t >= request.t && e.completion?.request === request.request && (e.completion.status === "showing" || e.completion.status === "unavailable"))
   );
+};
+const answerPainted = (key) => {
+  const log = window.__measureLog;
+  const press = log.find((e) => e.kind === "key" && e.key === key);
+  const { request } = log.find((e) => e.kind === "request" && e.state === "focus" && e.t >= press.t);
+  const received = log.findLast((e) => e.kind === "received" && e.t >= press.t);
+  return log.some((e) => (e.kind === "painted" ? e.beat === received?.beat : e.completion?.request === request && e.completion.status === "unavailable"));
 };
 const answeredAny = () => {
   const log = window.__measureLog;
@@ -831,32 +851,51 @@ export async function measure(args, deps) {
   } catch (error) {
     return deps.die([error.message, "", ...MEASURE_USAGE].join("\n"));
   }
+  const machine = deps.machine ?? thisMachine;
+  let reservation;
+  try {
+    reservation = await reserveMachine(machine, "driver.mjs measure", { waitSeconds: options.wait, log: deps.log });
+  } catch (error) {
+    return deps.die(error.message);
+  }
+  try {
+    return await measureAlone(options, deps, machine);
+  } finally {
+    reservation.release();
+  }
+}
+
+export const exitCodeOf = (reports) => (reports.some(runFailed) ? 1 : reports.some((report) => report.overBudget === "inconclusive") ? 2 : 0);
+
+async function measureAlone(options, deps, machine) {
   if (!options.beside) {
-    const report = await measureRun(options, deps);
+    const report = await measureRun(options, deps, machine);
     if (options.json) fs.writeFileSync(options.json, JSON.stringify(report, null, 2));
     deps.log(JSON.stringify(withoutEvents(report), null, 2));
-    if (runFailed(report)) process.exitCode = 1;
+    process.exitCode = exitCodeOf([report]) || process.exitCode;
     return report;
   }
   const runs = {};
-  for (const [name, run] of Object.entries(besideRuns(options))) runs[name] = await measureRun(run, deps);
+  for (const [name, run] of Object.entries(besideRuns(options))) runs[name] = await measureRun(run, deps, machine);
   const summary = Object.fromEntries(
-    Object.entries(runs).map(([name, { line, lineText, error, summary: s }]) => [
+    Object.entries(runs).map(([name, { line, lineText, error, load, summary: s }]) => [
       name,
-      { line, lineText, ...(error ? { error } : {}), samples: s.samples, failures: s.failures + s.warmupFailures, ms: s.ms, msFromKey: s.msFromKey ?? s.ms, ...(s.debounce ? { debounce: s.debounce } : {}), paths: s.paths, ...(s.warning ? { warning: s.warning } : {}) },
+      { line, lineText, ...(error ? { error } : {}), load, samples: s.samples, failures: s.failures + s.warmupFailures, ms: s.ms, msFromKey: s.msFromKey ?? s.showing ?? null, ...(s.fired ? { fired: s.fired } : {}), ...(s.debounce ? { debounce: s.debounce } : {}), paths: s.paths, ...(s.warning ? { warning: s.warning } : {}) },
     ]),
   );
   const report = { mode: "beside", runs, summary };
   if (options.json) fs.writeFileSync(options.json, JSON.stringify(report, null, 2));
   deps.log(JSON.stringify({ ...report, runs: Object.fromEntries(Object.entries(runs).map(([name, run]) => [name, withoutEvents(run)])) }, null, 2));
-  if (Object.values(runs).some(runFailed)) process.exitCode = 1;
+  process.exitCode = exitCodeOf(Object.values(runs)) || process.exitCode;
   return report;
 }
 
-async function measureRun(options, deps) {
+async function measureRun(options, deps, machine) {
+  const before = await loadBefore(machine);
   const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "impower-measure-"));
   const report = { mode: options.burst ? "burst" : options.structural ? "structural" : options.dialogue ? "dialogue" : options.click ? "click" : options.walk ? "walk" : options.edit ? "edit" : "preview", line: options.line, word: options.word, samples: [], warmup: options.warmup };
   let pageConsole = [];
+  let stopLoad;
   try {
     let project = options.project;
     if (options.fixture) {
@@ -900,7 +939,8 @@ async function measureRun(options, deps) {
         report.playerFramesObserved = await instrument(page);
         if (report.playerFramesObserved === 0) report.warning = "no player frame could be observed (a cross-origin launch?), so samples carry no phases or long tasks";
 
-        if (pointing) await watchBeats(page);
+        if (pointing || report.mode === "preview") await watchBeats(page);
+        stopLoad = machine.startLoad();
 
         const at = (character) => ({ line: options.line - 1, character });
         const select = (from, to, extra = {}) => notify(page, "editor/select", { textDocument: { uri }, range: { start: at(from), end: at(to) }, takeFocus: true, ...extra });
@@ -1214,7 +1254,7 @@ async function measureRun(options, deps) {
             await takeLog(page);
             for (let i = 0; i < total; i++) {
               await page.keyboard.press("ArrowDown");
-              await waitInPage(page, answeredLatest, "ArrowDown", options.timeout);
+              if (await waitInPage(page, answeredLatest, "ArrowDown", options.timeout)) await waitInPage(page, answerPainted, "ArrowDown", options.timeout);
               await page.waitForTimeout(options.settle);
               const selected = (await deps.readLanguageSurface(page, "completion")).selected ?? null;
               const events = await takeLog(page);
@@ -1274,6 +1314,7 @@ async function measureRun(options, deps) {
   } catch (error) {
     report.error = String(error?.message ?? error);
   } finally {
+    report.load = loadReport(before, stopLoad?.() ?? null);
     report.consoleErrors = pageConsole.filter((l) => /error/i.test(l)).slice(-10);
     try {
       fs.rmSync(scratch, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 });
@@ -1286,14 +1327,14 @@ async function measureRun(options, deps) {
   report.summary = options.burst ? summarizeBurst(measured) : options.walk ? summarizeWalk(measured) : summarize(measured);
   if (options.structural) report.summary.byDirection = Object.fromEntries(["insert", "remove"].map((d) => [d, summarize(measured.filter((s) => s.direction === d))]));
   report.summary.warmupFailures = report.samples.filter((s) => s.warmup && s.failure).length;
-  const warning = report.serviceWorker && notTheEditor(report.serviceWorker);
+  const warning = [report.serviceWorker && notTheEditor(report.serviceWorker), loadedWarning(report.load)].filter(Boolean).join("; ");
   if (warning) {
     report.summary.warning = warning;
     report.warning = [report.warning, warning].filter(Boolean).join("; ");
   }
   if (options.budget != null) {
     report.budget = options.budget;
-    report.overBudget = overBudget(report.summary, options.budget);
+    report.overBudget = report.load.loaded ? "inconclusive" : overBudget(report.summary, options.budget);
   }
   return report;
 }
