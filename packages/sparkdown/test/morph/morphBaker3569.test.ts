@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { bakeMorphArtifact, bakeMorphArtifactAsync, MorphBakeTurns, type MorphBakeInput } from "../../src/morph/bake";
 import { MorphBaker, type MorphBakerAnswer, type MorphBakerRequest, type MorphBakerWorker } from "../../src/morph/baker";
 import { MorphGeometryStore } from "../../src/morph/service";
+import type { MorphArtifact } from "../../src/morph/types";
 import { installMorphWorker, type MorphWorkerScope } from "../../src/worker/installMorphWorker";
 import { blink, portrait } from "./fixtures";
 
@@ -66,12 +67,25 @@ function bakerWith({ bakes = true, ...options }: { bakes?: boolean; restarts?: n
 afterEach(() => vi.restoreAllMocks());
 
 describe("baking morphs on another thread (I-3569)", () => {
-  test("answers with the artifact a bake on this thread makes, for readable and unreadable artwork", async () => {
+  test("answers with the picture and problems a bake on this thread finds, for readable and unreadable artwork", async () => {
     const { bake, workers } = bakerWith();
-    expect(await bake("a")).toEqual(bakeMorphArtifact(input("a")));
-    expect(await bake("b", { source: "not svg" })).toEqual(bakeMorphArtifact(input("b", "not svg")));
+    const read = ({ key, status, rest, diagnostics }: MorphArtifact) => ({ key, status, rest, diagnostics });
+    const readable = await bake("a");
+    expect(read(readable)).toEqual(read(bakeMorphArtifact(input("a"))));
+    expect(readable.status).toBe("live");
+    expect(read(await bake("b", { source: "not svg" }))).toEqual(read(bakeMorphArtifact(input("b", "not svg"))));
     expect(workers).toHaveLength(1);
     expect(workers[0]!.answered).toHaveLength(2);
+  });
+
+  test("leaves out what only a player reads, on the worker and on this thread", async () => {
+    const full = bakeMorphArtifact(input("a"));
+    expect(full.segments.length).toBeGreaterThan(0);
+    expect(full.parts.length).toBeGreaterThan(0);
+    const onWorker = await bakerWith().bake("a");
+    const here = await new MorphBaker().bake(input("a"), { signal: new AbortController().signal, geometry: new MorphGeometryStore().for("s"), source: "s" });
+    expect(here).toEqual(onWorker);
+    expect([onWorker.parts, onWorker.segments, onWorker.frames]).toEqual([[], [], []]);
   });
 
   test("reports a bake that throws with its own message, without giving up the worker", async () => {

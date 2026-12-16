@@ -8,6 +8,18 @@ export type MorphBakerRequest =
 
 export type MorphBakerAnswer = { id: number; artifact: MorphArtifact } | { id: number; error: string };
 
+export const stillMorphArtifact = ({ paints: _paints, spreads: _spreads, ...artifact }: MorphArtifact): MorphArtifact => ({
+  ...artifact,
+  parts: [],
+  visibility: {},
+  schedules: {},
+  segments: [],
+  frames: [],
+  apertures: [],
+  apertureEdges: [],
+  clipTargets: [],
+});
+
 export type MorphBakerWorker = Pick<Worker, "postMessage" | "terminate" | "onmessage" | "onmessageerror" | "onerror">;
 
 export interface MorphBakerOptions {
@@ -48,7 +60,9 @@ export class MorphBaker {
       signal.throwIfAborted();
       if (this.stopped) throw stoppedError();
       const bakeHere = () => {
-        bakeMorphArtifactAsync(input, { signal, geometry, turns: this.turns }).then(resolve, reject);
+        bakeMorphArtifactAsync(input, { signal, geometry, turns: this.turns })
+          .then(stillMorphArtifact)
+          .then(resolve, reject);
       };
       const worker = this.crashed.has(input.key) ? undefined : this.running();
       if (!worker) {
