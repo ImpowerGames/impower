@@ -1,4 +1,22 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
+const bakes = vi.hoisted(() => ({ ended: [] as [string, string][] }));
+vi.mock("../../src/morph/bake", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../src/morph/bake")>();
+  return {
+    ...actual,
+    bakeMorphArtifactAsync: (input: MorphBakeInput, options: Parameters<typeof actual.bakeMorphArtifactAsync>[1]) =>
+      actual.bakeMorphArtifactAsync(input, options).then(
+        (artifact) => {
+          bakes.ended.push([input.key, "baked"]);
+          return artifact;
+        },
+        (error) => {
+          bakes.ended.push([input.key, error?.name ?? String(error)]);
+          throw error;
+        },
+      ),
+  };
+});
 import { bakeMorphArtifact, bakeMorphArtifactAsync, MorphBakeTurns, type MorphBakeInput } from "../../src/morph/bake";
 import { MorphBaker, type MorphBakerAnswer, type MorphBakerRequest, type MorphBakerWorker } from "../../src/morph/baker";
 import { MorphGeometryStore } from "../../src/morph/service";
@@ -137,6 +155,7 @@ describe("baking morphs on another thread (I-3569)", () => {
 
   test("the worker stops a cancelled bake at its next turn and never answers for it", async () => {
     vi.spyOn(performance, "now").mockImplementation(((time) => () => (time += 100))(0));
+    bakes.ended = [];
     const answers: MorphBakerAnswer[] = [];
     const scope: MorphWorkerScope = { onmessage: null, postMessage: (answer) => answers.push(answer) };
     installMorphWorker(scope);
@@ -147,6 +166,10 @@ describe("baking morphs on another thread (I-3569)", () => {
     for (let i = 0; i < 500 && answers.length === 0; i++) await settle();
     await settle(20);
     expect(answers.map(({ id }) => id)).toEqual([2]);
+    expect(bakes.ended).toEqual([
+      ["a", "AbortError"],
+      ["b", "baked"],
+    ]);
   });
 
   test("after a crash bakes the pictures in hand on this thread and never sends them to a worker again", async () => {
@@ -255,6 +278,23 @@ describe("baking morphs on another thread (I-3569)", () => {
 });
 
 describe("turns on the thread that edits", () => {
+  test("a turn that starts after giving way ends at its own budget, so each long step gets one", async () => {
+    const still = input("still", `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path data-name="nose" d="M0,0L5,5L0,5Z"/></svg>`);
+    let clock = 0;
+    const turns = new MorphBakeTurns(8, () => clock);
+    const next = turns.next.bind(turns);
+    const gaveWayAt: number[] = [];
+    turns.next = () => {
+      gaveWayAt.push(clock);
+      return next();
+    };
+    for (let i = 0; i < 6; i++) {
+      await bakeMorphArtifactAsync(still, { turns });
+      clock += 20;
+    }
+    expect(gaveWayAt).toEqual([20, 40, 60, 80, 100]);
+  });
+
   test("bakes waiting for a turn get one each, with other work in between", async () => {
     const turns = new MorphBakeTurns(8);
     const order: string[] = [];
@@ -270,7 +310,7 @@ describe("turns on the thread that edits", () => {
   test("pictures too short to give way on their own give way together", async () => {
     const still = input("still", `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path data-name="nose" d="M0,0L5,5L0,5Z"/></svg>`);
     let time = 0;
-    const turns = new MorphBakeTurns(8, () => (time += 1));
+    const turns = new MorphBakeTurns(8, () => (time += 2));
     let given = 0;
     let done = false;
     const other = () => {

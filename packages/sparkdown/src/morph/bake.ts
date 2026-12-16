@@ -2053,14 +2053,15 @@ export class MorphBakeTurns {
   ) {}
 
   get over(): boolean {
-    this.started ??= this.now();
-    return this.now() - this.started >= this.milliseconds;
+    const now = this.now();
+    this.started ??= now;
+    return now - this.started >= this.milliseconds;
   }
 
   async next() {
     this.queue = this.queue.then(macrotask);
     await this.queue;
-    this.started = undefined;
+    this.started = this.now();
   }
 }
 
