@@ -23,7 +23,7 @@ import { CLEAR_TARGETS } from "./statement/clearTargets";
 import { DEFINE_KINDS } from "./statement/defineKinds";
 import { MORPH_CLAUSES } from "./statement/morphClauses";
 import { PICTURE_CYCLES, PICTURE_DEFINES, PICTURE_REFERENCES, PICTURE_VOCABULARY } from "./statement/pictureLooks";
-import { ENTRY_TEMPLATES, LAYOUT_VARIANT_LIMITS, SPEAKER_NAMES, VARIANT_LAYOUTS } from "./project/layoutChecks";
+import { ENTRY_TEMPLATES, LAYOUT_VARIANT_CLAIMS, LAYOUT_VARIANT_LIMITS, SPEAKER_NAMES, VARIANT_LAYOUTS } from "./project/layoutChecks";
 import { SHOWING_NAMES } from "./statement/showingNames";
 import { SCENE_DECLARED, START_SCENE } from "./statement/startScene";
 import { STREAM_LAYOUTS } from "./statement/streamLayouts";
@@ -119,6 +119,7 @@ export const DERIVED_TABLES: readonly DerivedTable<any, any>[] = [
   IMAGE_OWNER,
   KIND_REACHED,
   LAYER_NAME,
+  LAYOUT_VARIANT_CLAIMS,
   LAYOUT_VARIANT_LIMITS,
   LAYOUT_NAMED,
   PICTURED_CHARACTER,

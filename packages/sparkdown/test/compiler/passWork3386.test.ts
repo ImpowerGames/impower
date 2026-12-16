@@ -28,7 +28,7 @@ const EDITS: Record<EditName, Edit> = {
     uri: MAIN,
     find: "A CRASH of thunder.",
     by: "A CRASH of lightning.",
-    touched: { statements: 1, "top-level nodes": 1, marks: 0, keys: 1, files: 1 },
+    touched: { statements: 1, "top-level nodes": 1, marks: 0, keys: 0, files: 1 },
     lowered: { topLevel: ["choose"], nested: ["HERO:", "A CRASH of lightning."] },
   },
   "unread definition": {
@@ -62,7 +62,8 @@ const EDITS: Record<EditName, Edit> = {
 };
 
 const CEILINGS: Record<string, Partial<Record<EditName, number>>> = {
-  populateSceneAssets: { function: 3 },
+  sceneAssetCaptures: { "story word": 1 },
+  populateSceneAssets: { "story word": 1, function: 3 },
   buildContext: { "unread definition": 658 },
   populateEngineChannels: { "unread definition": 517 },
   populateStyleImages: { "unread definition": 178 },

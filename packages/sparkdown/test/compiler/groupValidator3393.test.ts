@@ -26,8 +26,12 @@ const scriptsOf = (lines: readonly string[]): ValidationScripts => {
   const positions: number[] = [];
   let at = 0;
   for (const line of lines) {
-    children.push(new Tree(STATEMENT, [], [], line.length));
-    positions.push(at);
+    let from = at;
+    for (const statement of line.split(";")) {
+      children.push(new Tree(STATEMENT, [], [], statement.length));
+      positions.push(from);
+      from += statement.length + 1;
+    }
     at += line.length + 1;
   }
   const tree = new Tree(SCRIPT, children, positions, text.length);
@@ -136,10 +140,11 @@ describe("a group validator checks the facts statements emitted under one key (#
   test("an edit that moves a statement's text along its line reuses the key, and one that moves the line a check read checks it again", () => {
     const runner = new ProjectValidationRunner({ strict: true });
     runOver(runner, LINES);
-    const shifted = ["declare  hero", ...LINES.slice(1)];
+    const shifted = ["pause;declare hero", ...LINES.slice(1)];
     expect(runOver(runner, shifted)).toContainEqual({ line: 2, character: 8, end: 12, message: "`hero` is declared again; first on line 1" });
-    expect(checked).toEqual(["hero"]);
-    const moved = ["", ...LINES];
+    expect(checked).toEqual([]);
+    expect(runner.work.peek("testDuplicates")).toMatchObject({ evaluated: 3, reused: 3 });
+    const moved = ["", ...shifted];
     expect(runOver(runner, moved)).toContainEqual({ line: 3, character: 8, end: 12, message: "`hero` is declared again; first on line 2" });
     expect(checked).toEqual(["hero"]);
   });

@@ -1,9 +1,9 @@
 import { DiagnosticSeverity } from "../../types/SparkDiagnostic";
-import type { BodyNode } from "../../types/SparkleNode";
+import type { BodyNode, PropValue } from "../../types/SparkleNode";
 import { BUILT_IN_LINE_KINDS, entryTemplateWarnings, templateCallers } from "../../utils/entryTemplates";
-import { layoutVariantLimits, unmatchedSpeakers, variantClaimKey, type VariantLimit } from "../../utils/variantLayouts";
+import { layoutVariantLimits, unmatchedSpeakers, variantClaimKey } from "../../utils/variantLayouts";
 import type { DerivedTable, ProjectCheck, ProjectOutcome, ProjectReadView } from "../contracts";
-import { SPARKLE_KINDS, SPARKLE_ORDER, SPARKLE_ROOT, WRITTEN_TARGET, type SparkleKind } from "../inputTables";
+import { sameStrings, SPARKLE_KINDS, SPARKLE_ORDER, SPARKLE_ROOT, WRITTEN_TARGET, type SparkleKind } from "../inputTables";
 import { sparkleRecord } from "../projectRecords";
 
 export type SparkleRootKey = readonly [kind: SparkleKind, name: string];
@@ -31,13 +31,26 @@ export const SPEAKER_NAMES: ProjectCheck<SparkleRootKey> = {
     ),
 };
 
-const sameLimits = (a: readonly VariantLimit[], b: readonly VariantLimit[]) =>
-  a.length === b.length && a.every((limit, i) => limit.node === b[i]!.node && limit.kind === b[i]!.kind && limit.variant === b[i]!.variant);
+export interface VariantClaim {
+  at: PropValue;
+  kind: string;
+  variant: string;
+}
 
-export const LAYOUT_VARIANT_LIMITS: DerivedTable<string, readonly VariantLimit[]> = {
+const sameClaims = (a: readonly VariantClaim[], b: readonly VariantClaim[]) =>
+  a.length === b.length && a.every((claim, i) => claim.at === b[i]!.at && claim.kind === b[i]!.kind && claim.variant === b[i]!.variant);
+
+export const LAYOUT_VARIANT_LIMITS: DerivedTable<string, readonly VariantClaim[]> = {
   name: "layoutVariantLimits",
-  compute: (layout, read) => layoutVariantLimits(sparkleRecord(read), layout),
-  equal: sameLimits,
+  compute: (layout, read) =>
+    layoutVariantLimits(sparkleRecord(read), layout).map(({ node, kind, variant }) => ({ at: node.props["variant"]!, kind, variant })),
+  equal: sameClaims,
+};
+
+export const LAYOUT_VARIANT_CLAIMS: DerivedTable<string, readonly string[]> = {
+  name: "layoutVariantClaims",
+  compute: (layout, read) => [...new Set(read.get(LAYOUT_VARIANT_LIMITS, layout).map((claim) => variantClaimKey(claim.kind, claim.variant)))],
+  equal: sameStrings,
 };
 
 export const VARIANT_LAYOUTS: ProjectCheck<string> = {
@@ -45,33 +58,33 @@ export const VARIANT_LAYOUTS: ProjectCheck<string> = {
   keys(read) {
     const keys = new Set<string>();
     for (const layout of read.get(SPARKLE_ORDER, "layouts")) {
-      for (const limit of read.get(LAYOUT_VARIANT_LIMITS, layout)) keys.add(variantClaimKey(limit.kind, limit.variant));
+      for (const key of read.get(LAYOUT_VARIANT_CLAIMS, layout)) keys.add(key);
     }
     return [...keys];
   },
   check(claimKey, read) {
     const layouts: string[] = [];
-    const limits: VariantLimit[] = [];
+    const claims: VariantClaim[] = [];
     for (const layout of read.get(SPARKLE_ORDER, "layouts")) {
-      for (const limit of read.get(LAYOUT_VARIANT_LIMITS, layout)) {
-        if (variantClaimKey(limit.kind, limit.variant) !== claimKey) continue;
-        if (!layouts.includes(layout)) layouts.push(layout);
-        if (!limits.some((known) => known.node === limit.node)) limits.push(limit);
+      if (!read.get(LAYOUT_VARIANT_CLAIMS, layout).includes(claimKey)) continue;
+      layouts.push(layout);
+      for (const claim of read.get(LAYOUT_VARIANT_LIMITS, layout)) {
+        if (variantClaimKey(claim.kind, claim.variant) === claimKey && !claims.some((known) => known.at === claim.at)) claims.push(claim);
       }
     }
     if (layouts.length < 2) return [];
     const listed = layouts.map((name) => `\`${name}\``);
-    return limits.map(
-      (limit): ProjectOutcome => ({
+    return claims.map(
+      (claim): ProjectOutcome => ({
         kind: "diagnostic",
-        place: { at: limit.node.props["variant"]! },
+        place: { at: claim.at },
         from: 0,
         to: 0,
         code: "variant-layouts",
         severity: DiagnosticSeverity.Warning,
         message: {
           kind: "markdown",
-          value: `\`${limit.variant}\` ${limit.kind} lines could open ${listed.slice(0, -1).join(", ")} or ${listed.at(-1)}. Limit only one layout's elements to a variant.`,
+          value: `\`${claim.variant}\` ${claim.kind} lines could open ${listed.slice(0, -1).join(", ")} or ${listed.at(-1)}. Limit only one layout's elements to a variant.`,
         },
       }),
     );

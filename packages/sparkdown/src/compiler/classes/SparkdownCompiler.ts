@@ -597,6 +597,19 @@ type ScriptDeclarations = Record<
   storeTypes: [name: string, annotation: string][];
 };
 
+interface KeptResults {
+  writtenMorphs?: {
+    scripts: string;
+    variableReads: ReadonlyMap<string, VariableLiteral | null | undefined>;
+    morphs: ReadonlyMap<string, WrittenMorphInput>;
+  };
+  effectiveMorphs?: { entries: [string, Record<string, unknown>][]; signature: string };
+  imageThings?: { names: readonly string[]; things: { [name: string]: string } };
+  sharedLuauNames?: { files: readonly string[]; asWritten: boolean; collisions: (readonly [uri: string, other: string, name: string])[] };
+  sceneAssets?: { functionKey: string; byName: Map<string, { closure: [string, SceneAssetCapture | undefined][]; result: SceneAssets }> };
+  styleImages?: { styles: object | undefined; variables: string; roots: readonly unknown[]; found: ReturnType<typeof collectStyleImages> };
+}
+
 export class SparkdownCompiler {
   protected _profilerId?: string;
   get profilerId() {
@@ -670,18 +683,9 @@ export class SparkdownCompiler {
   >;
   protected _variableLiterals: VariableLiterals = new Map();
   protected _styleVariables: ReadonlyMap<string, VariableFields> = new Map();
-  protected _writtenMorphs?: {
-    scripts: string;
-    variableReads: ReadonlyMap<string, VariableLiteral | null | undefined>;
-    morphs: ReadonlyMap<string, WrittenMorphInput>;
-  };
-  protected _effectiveMorphs?: { entries: [string, Record<string, unknown>][]; signature: string };
-  protected _imageThings?: { names: readonly string[]; things: { [name: string]: string } };
+  protected _kept: KeptResults = {};
   protected _morphNodes = new WeakMap<Tree, { starts: number[]; shapes: string[] }>();
   protected _implicitTexts = new WeakMap<object, string>();
-  protected _sharedLuauNames?: { files: readonly string[]; asWritten: boolean; collisions: (readonly [uri: string, other: string, name: string])[] };
-  protected _sceneAssets?: { functionKey: string; byName: Map<string, { closure: [string, SceneAssetCapture | undefined][]; result: SceneAssets }> };
-  protected _styleImages?: { styles: object | undefined; roots: readonly unknown[]; found: ReturnType<typeof collectStyleImages> };
   protected _layeredTypes = new Map<string, { base: object; added: readonly [string, unknown][]; map: { [name: string]: any } }>();
   protected readonly _morphTables: MorphTables = morphTables((base, override) => this.inheritDefaults(base, override));
   protected _morphChannelBases: {
@@ -2187,7 +2191,7 @@ export class SparkdownCompiler {
     const work = this._passWork.pass("warnSharedLuauNames", "files");
     const files = [...this.projectLuauFilesOf(program.uri)];
     const asWritten = !!this._config.uriPathsAsWritten;
-    const kept = this._sharedLuauNames;
+    const kept = this._kept.sharedLuauNames;
     let collisions: (readonly [uri: string, other: string, name: string])[];
     if (kept && kept.asWritten === asWritten && kept.files.length === files.length && kept.files.every((uri, i) => uri === files[i])) {
       work.reused += files.length;
@@ -2205,7 +2209,7 @@ export class SparkdownCompiler {
           for (const uri of uris) collisions.push([uri, uris.find((u) => u !== uri)!, name]);
         }
       }
-      this._sharedLuauNames = { files, asWritten, collisions };
+      this.keepCached("sharedLuauNames", { files, asWritten, collisions });
     }
     for (const [uri, other, name] of collisions) {
       this.pushAssetCollisionDiagnostic(program, uri, other, "luau", name);
@@ -3823,7 +3827,7 @@ export class SparkdownCompiler {
       own.set(name, entry);
       return entry;
     };
-    const kept = this._sceneAssets?.functionKey === functionKey ? this._sceneAssets.byName : undefined;
+    const kept = this._kept.sceneAssets?.functionKey === functionKey ? this._kept.sceneAssets.byName : undefined;
     const byName = new Map<string, { closure: [string, SceneAssetCapture | undefined][]; result: SceneAssets }>();
     const sceneAssets: NonNullable<SparkProgram["sceneAssets"]> = {};
     for (const name of accum.keys()) {
@@ -3895,7 +3899,7 @@ export class SparkdownCompiler {
       byName.set(name, { closure, result });
       sceneAssets[name] = result;
     }
-    this._sceneAssets = { functionKey, byName };
+    this.keepCached("sceneAssets", { functionKey, byName });
     program.sceneAssets = sceneAssets;
   }
 
@@ -4264,7 +4268,7 @@ export class SparkdownCompiler {
       ) {
         layer[type] = kept.map;
       } else if (base[type]) {
-        this._layeredTypes.set(type, { base: base[type], added: entries, map: layer[type]! });
+        this.keepCachedEntry(this._layeredTypes, type, { base: base[type], added: entries, map: layer[type]! });
       }
     }
   }
@@ -4368,7 +4372,7 @@ export class SparkdownCompiler {
     for (const type of ["image", "layered_image", "filtered_image"]) {
       for (const name of Object.keys(program.context?.[type] ?? {})) names.push(name);
     }
-    const kept = this._imageThings;
+    const kept = this._kept.imageThings;
     if (kept && kept.names.length === names.length && kept.names.every((name, i) => name === names[i])) {
       work.reused += names.length;
       program.imageThings = kept.things;
@@ -4385,7 +4389,7 @@ export class SparkdownCompiler {
         writable: true,
       });
     }
-    this._imageThings = { names, things };
+    this.keepCached("imageThings", { names, things });
     program.imageThings = things;
   }
 
@@ -4411,7 +4415,7 @@ export class SparkdownCompiler {
       if (!hit) {
         work.evaluated += names.length;
         const value = derive(source);
-        channels.set(type, { source, value });
+        this.keepCachedEntry(channels, type, { source, value });
         return value;
       }
       const changed: { [name: string]: any } = {};
@@ -4432,7 +4436,7 @@ export class SparkdownCompiler {
           configurable: true,
         });
       }
-      channels.set(type, { source, value });
+      this.keepCachedEntry(channels, type, { source, value });
       return value;
     };
     const layouts = channelFor("layout", structuredClone);
@@ -5291,7 +5295,7 @@ export class SparkdownCompiler {
 
   protected writtenMorphs(program: SparkProgram): ReadonlyMap<string, WrittenMorphInput> {
     const { scripts, signature } = this.morphSources(program);
-    const cached = this._writtenMorphs;
+    const cached = this._kept.writtenMorphs;
     const literals = this._variableLiterals;
     if (cached && cached.scripts === signature && holdsVariableReads(literals, cached.variableReads)) return cached.morphs;
     const variables = recordVariableReads(literals);
@@ -5303,7 +5307,7 @@ export class SparkdownCompiler {
       const parent = parentNode ? script.read(parentNode.from, parentNode.to).trim() : "";
       morphs.set(morph.name, { own: morph.own.struct, parent });
     }
-    this._writtenMorphs = { scripts: signature, variableReads: variables.reads, morphs };
+    this.keepCached("writtenMorphs", { scripts: signature, variableReads: variables.reads, morphs });
     return morphs;
   }
 
@@ -5317,13 +5321,13 @@ export class SparkdownCompiler {
       if (entry) placed.set(name, entry);
     }
     const entries = [...morphs];
-    const kept = this._effectiveMorphs;
+    const kept = this._kept.effectiveMorphs;
     const same =
       kept &&
       kept.entries.length === entries.length &&
       kept.entries.every(([name, fields], i) => name === entries[i]![0] && fields === entries[i]![1]);
     const signature = same ? kept.signature : JSON.stringify(entries);
-    this._effectiveMorphs = { entries, signature };
+    this.keepCached("effectiveMorphs", { entries, signature });
     return { morphs, placed, signature };
   }
 
@@ -5397,42 +5401,71 @@ export class SparkdownCompiler {
     profile("end", this._profilerId, "populateMorphChannel", uri);
   }
 
-  protected stylesWithVariableValues(styles: { [name: string]: any } | undefined): { [name: string]: any } | undefined {
-    if (!styles || this._styleVariables.size === 0) return styles;
+  protected keepCached<K extends keyof KeptResults>(field: K, value: KeptResults[K]): void {
+    const kept = this._kept;
+    const previous = kept[field];
+    this._previewUndo?.push(() => {
+      kept[field] = previous;
+    });
+    kept[field] = value;
+  }
+
+  protected keepCachedEntry<Key, Value>(cache: Map<Key, Value>, key: Key, value: Value): void {
+    const had = cache.has(key);
+    const previous = cache.get(key);
+    this._previewUndo?.push(() => {
+      if (had) cache.set(key, previous as Value);
+      else cache.delete(key);
+    });
+    cache.set(key, value);
+  }
+
+  protected resolvedStyleVariables(styles: { [name: string]: any } | undefined): [name: string, fields: Record<string, unknown>][] {
+    if (!styles || this._styleVariables.size === 0) return [];
     const valueOrRuntimePicture = (variable: string) => {
       const value = this._variableLiterals.get(variable);
       return value === null ? true : value;
     };
-    let view: { [name: string]: any } | undefined;
+    const found: [string, Record<string, unknown>][] = [];
     for (const [name, fields] of this._styleVariables) {
       if (!Object.hasOwn(styles, name)) continue;
       const resolved = resolveVariableFields(fields, valueOrRuntimePicture);
-      if (!resolved) continue;
-      view ??= { ...styles };
-      view[name] = withResolvedFields(styles[name], resolved);
+      if (resolved) found.push([name, resolved]);
     }
-    return view ?? styles;
+    return found;
   }
 
   populateStyleImages(program: SparkProgram) {
     const work = this._passWork.pass("populateStyleImages", "keys");
     const keys = Object.keys(program.context?.["style"] ?? {}).length + this.sparkleKeys(program);
-    const styles = this.stylesWithVariableValues(program.context?.["style"]);
+    const styles = program.context?.["style"];
+    const resolved = this.resolvedStyleVariables(styles);
+    const variables = JSON.stringify(resolved);
     const sparkle = program.sparkle;
     const kinds = [sparkle?.layouts, sparkle?.screens, sparkle?.components];
     const roots = kinds.flatMap((trees) => Object.entries(trees ?? {})).flat();
-    const kept = this._styleImages;
+    const kept = this._kept.styleImages;
     let found: ReturnType<typeof collectStyleImages>;
-    if (kept && kept.styles === styles && kept.roots.length === roots.length && kept.roots.every((root, i) => root === roots[i])) {
+    if (
+      kept &&
+      kept.styles === styles &&
+      kept.variables === variables &&
+      kept.roots.length === roots.length &&
+      kept.roots.every((root, i) => root === roots[i])
+    ) {
       work.reused += keys;
       found = kept.found;
     } else {
       work.evaluated += keys;
-      found = collectStyleImages(styles);
+      const view =
+        styles && resolved.length > 0
+          ? { ...styles, ...Object.fromEntries(resolved.map(([name, fields]) => [name, withResolvedFields(styles[name], fields)])) }
+          : styles;
+      found = collectStyleImages(view);
       for (const name of collectInlineImages(kinds)) {
         found[name] ??= {};
       }
-      this._styleImages = { styles, roots, found };
+      this.keepCached("styleImages", { styles, variables, roots, found });
     }
     if (Object.keys(found).length > 0) {
       program.styleImages = found;
