@@ -100,10 +100,10 @@ A word's pitch rises by its strength times the mark's pitch scale, added up over
 Set a mark's two scales to 0 in the base typewriter to make it change only the look, everywhere:
 
 ```sparkdown
-define typewriter with
+define typewriter {
   bold_pitch_scale = 0
   bold_pause_scale = 0
-end
+}
 ```
 
 A typewriter named after a variant can set its own scales for that variant's lines ([Typing a variant's lines](./Variants.md#typing-a-variants-lines)).

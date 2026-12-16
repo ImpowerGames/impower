@@ -3,13 +3,13 @@
 A `choose` block offers the player a menu. Each option starts with `*`, or with `+` for an option that stays on offer after it is picked, and the lines indented under it run when the player picks it. When an option is picked, its text plays as the next line of the story, its echo.
 
 ```sparkdown
-define raffles as character with
+define character.raffles {
   name = "RAFFLES"
-end
+}
 
-define bunny as character with
+define character.bunny {
   name = "BUNNY"
-end
+}
 
 scene start
   RAFFLES: The door's locked.

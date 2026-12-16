@@ -8,7 +8,7 @@ Here's a quick example of what a Sparkle layout looks like:
 
 ```sparkdown
 layout main { -- a layout named main
-  column #child-gap=24 { -- an element with a prop, and a block of children
+  column #child_gap=24 { -- an element with a prop, and a block of children
     text "Welcome, {player.name}!" -- an element with an interpolated {value}
     button.start "Begin" @click=start_game -- an element with a class and a bound event
   }
@@ -24,7 +24,7 @@ end
 - **Layouts** hold your UI.
 - **Elements** create the visible or interactive parts.
 - **Blocks** (`{ … }`) hold an element's children.
-- **Classes** (written with a dot, like `.start`) let `style` blocks target an element.
+- **Classes** (written with a dot, like `.start`) let styles target an element.
 - **Content** (in quotes) is what the player sees.
 - **Props** (`#name=value`, or `#name` alone to switch one on) customize layout, style, or behavior.
 - **Events** (`@name=action`) respond to interactions.
@@ -39,7 +39,7 @@ You create one with the `layout` keyword, and everything inside its `{ … }` is
 
 ```sparkdown
 layout main {
-  column #child-gap=24 #child-align=center {
+  column #child_gap=24 #child_align=center {
     text "Feature Creeper"
     button "Start" @click=start_game
     button "Options" @click=open_settings
@@ -58,7 +58,7 @@ function quit_game() end
 - **A layout named `main` shows automatically** when the game starts. Other layouts are shown on demand — see [Screens & Navigation](./Screens.md). A layout named `loading` is the loading screen the `load` arrow shows — see [Loading & Preloading](./Loading.md).
 - **Everything between `{` and `}`** is the element tree.
 
-The keywords that declare configuration, `layout`, `component`, `screen`, `style`, `animation`, `theme` and `morph`, all take a brace body: `layout main { … }`. A `define` (`define hero as character with … end`) and the story's `scene` and `branch` close with `end`, and a Luau block inside a function or a handler keeps Luau's own openers, such as `then` and `do`, and closes with `end`.
+Every declaration takes a brace body. A data or config kind is declared with `define KIND.NAME { … }`, such as `define character.hero { … }` or `define style.card { … }`, and `layout`, `component` and `screen` are declared with their own keyword, as in `layout main { … }`. The story's `scene` and `branch` close with `end`, and a Luau block inside a function or a handler keeps Luau's own openers, such as `then` and `do`, and closes with `end`.
 
 The story never falls into a scene or a branch, or out of one. A scene runs its own lines from top to bottom and skips every `branch` written in it, including what the branch holds up to its `end`; the scene's lines after that `end` run next. A branch runs only when the story goes to it, and reaching its `end` does not return to the scene. A scene that starts with a branch does not enter it, so write `-> name` where the branch should run:
 
@@ -124,7 +124,7 @@ function open_map() end
 function open_bag() end
 ```
 
-Here `stage` and `toolbar` are plain containers. A name is also a class, so a `style toolbar` block styles the toolbar (see [Styling](./StyleProps.md)). To give an element more classes, add each with a dot: `button.primary`, `row.hud` (see [Classes](#24-classes)).
+Here `stage` and `toolbar` are plain containers. A name is also a class, so `define style.toolbar { … }` styles the toolbar (see [Styling](./StyleProps.md)). To give an element more classes, add each with a dot: `button.primary`, `row.hud` (see [Classes](#24-classes)).
 
 > **Layout classes, not elements.** `row`, `column`, `stack`, and `overlay` aren't
 > elements — they're built-in **classes** that set how an element arranges its children
@@ -148,7 +148,7 @@ Each part has its own section below. Elements with no children have no block.
 An element's children go in a **block**: a `{` after the element, then the children, then a `}`.
 
 ```sparkdown
-column #child-gap=8 {
+column #child_gap=8 {
   text "Line one"
   text "Line two"
 }
@@ -158,7 +158,7 @@ The braces alone decide what belongs to what. Indentation is only layout: it mak
 
 Inside a block, entries are separated by a new line, a `;` or a `,`, as in a Lua table: `row { text "A", text "B" }` and `row { text "A"; text "B" }` mean the same thing. A comma at the end of an entry is accepted and ignored, so a line `text "Line one",` reads as `text "Line one"`. A comma inside a value stays part of it, as in `#font=a,b` or `rgb(1, 2, 3)`.
 
-Leave a space before a block's `{`. Glued to a prop's value, as in `#child-gap=8{`, it is read as part of the value. You may also write `=` before the `{` (`row = { … }`); it means the same thing, and this guide leaves it out.
+Leave a space before a block's `{`. Glued to a prop's value, as in `#child_gap=8{`, it is read as part of the value.
 
 ### Several elements on one line
 
@@ -206,7 +206,7 @@ For `image`, the quoted content is the image source. You can also set it with th
 
 ## 2.4 Classes
 
-**Classes** are labels you attach to an element so a `style` block can target it. Write each one with a dot, right after the element's name:
+**Classes** are labels you attach to an element so a style can target it. Write each one with a dot, right after the element's name:
 
 ```sparkdown
 button.primary "Save"
@@ -216,18 +216,18 @@ column.panel.scrollable {
 }
 ```
 
-> The element name itself counts as a class, so `style button { … }` styles every button.
+> The element name itself counts as a class, so `define style.button { … }` styles every button.
 
-A `style` block then targets the class:
+A style then targets the class:
 
 ```sparkdown
-style primary {
-  background-color = blue
-  text-color = white
+define style.primary {
+  background_color = "blue"
+  text_color = "white"
 }
 ```
 
-In the editor, renaming a class also renames the `style` of the same name.
+In the editor, renaming a class also renames the style of the same name.
 
 See [Styling](./StyleProps.md) for the full story.
 
@@ -238,11 +238,11 @@ See [Styling](./StyleProps.md) for the full story.
 **Props** customize how a single element looks or behaves. You write them as `#name=value` after the content:
 
 ```sparkdown
-button "Play My Theme Song" #text-size=lg #text-color=blue
+button "Play My Theme Song" #text_size=lg #text_color=blue
 slider "Volume" #min=0 #max=100 #value={volume}
 ```
 
-- **Style props** control layout, spacing, colors, text size, and more — the inline equivalent of a `style` rule. See the [Style Props reference](./StyleProps.md).
+- **Style props** control layout, spacing, colors, text size, and more — the inline equivalent of a style's properties. See the [Style Props reference](./StyleProps.md).
 - **Behavior props** control things like a slider's `#min`/`#max`, a field's `#value`, or a checkbox's `#checked`.
 
 Props are separated by spaces; add as many or as few as you like. If a value contains spaces, quote it:
@@ -254,12 +254,12 @@ field #placeholder="Who are you?"
 To bind a prop to **dynamic** game state, wrap the value in `{ }` — just like content. It updates automatically:
 
 ```sparkdown
-row #background-color={team_color} {
+row #background_color={team_color} {
   text "Team {team_name}"
 }
 ```
 
-> Inline props take a leading `#` (`#child-gap=16`). Properties inside a `style` block use `key = value` instead (`child-gap = 16`) — see [Styling](./StyleProps.md).
+> Inline props take a leading `#` (`#child_gap=16`). Properties inside a style use `key = value` instead (`child_gap = 16`) — see [Styling](./StyleProps.md).
 
 ### `#clear`: content that lasts one line
 
@@ -407,9 +407,9 @@ end
 
 A project with no `start` scene is an error on the first line of `main.sd`: _no scene named start; the story starts in a scene named start_. The story enters `start` with no arguments, so a `start` that declares parameters is an error on its header: _scene start cannot take parameters; the story starts there with none_. Otherwise `start` is an ordinary scene: it can be diverted to, it ends at its `end`, and it is counted and saved like any other. Two scenes named `start` are the duplicate any two scenes of one name are.
 
-**A script's top level holds declarations.** In every script, `main.sd` included, the top level holds `scene`, `function`, `define` (and the definitions written like one), `const`, `store`, `type` and `run` lines, a `---` title page and comments; a `branch` belongs inside a `scene` block. A display line, a choice, a divert, an assignment, a call, an `if`, `for`, `while` or `do` block, or a marked line that runs (`& x = 1`, `& f()`) at the top level is an error: _statement must be inside a scene or branch; the top level holds declarations only_. Move it into a scene, `start` or another. An `include` line is an error too, since the script it would name is already part of the story: _Scripts in the project folder are part of the story. Delete this line._
+**A script's top level holds declarations.** In every script, `main.sd` included, the top level holds `scene`, `function`, `define`, `layout`, `component`, `screen`, `const`, `store`, `type` and `run` lines, a `---` title page and comments; a `branch` belongs inside a `scene` block. A display line, a choice, a divert, an assignment, a call, an `if`, `for`, `while` or `do` block, or a marked line that runs (`& x = 1`, `& f()`) at the top level is an error: _statement must be inside a scene or branch; the top level holds declarations only_. Move it into a scene, `start` or another. An `include` line is an error too, since the script it would name is already part of the story: _Scripts in the project folder are part of the story. Delete this line._
 
-**Declarations go at the top level; locals go inside a flow.** A `store`, `const`, `define` (and `style`, `layout`, `screen`, `component`, `animation`, `theme` and `morph`), `function` or `type` takes effect when the story starts, wherever it is written, so it is written at a script's top level. Inside a scene or a branch, at any depth, each one is an error, such as _store declaration must be at the top level; assign it here with & name = value instead_. A scene changes a store where it runs by assigning it, and the editor's quick fix _Change to an assignment_ turns `store visited = true` into `& visited = true`:
+**Declarations go at the top level; locals go inside a flow.** A `store`, `const`, `define`, `layout`, `component`, `screen`, `function` or `type` takes effect when the story starts, wherever it is written, so it is written at a script's top level. Inside a scene or a branch, at any depth, each one is an error, such as _store declaration must be at the top level; assign it here with & name = value instead_. A scene changes a store where it runs by assigning it, and the editor's quick fix _Change to an assignment_ turns `store visited = true` into `& visited = true`:
 
 ```sparkdown
 store visited = false

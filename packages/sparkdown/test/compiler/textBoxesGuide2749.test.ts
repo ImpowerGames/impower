@@ -93,7 +93,7 @@ describe("the text boxes chapter and its sample project (#2749)", () => {
   test("every example in the chapter compiles with no diagnostics against the sample's art", () => {
     const blocks = sparkdownBlocks(TEXT_BOXES);
     expect(blocks).toHaveLength(19);
-    const alone = blocks.filter((block) => !block.startsWith("stream phone {"));
+    const alone = blocks.filter((block) => !block.startsWith("define stream.phone {"));
     expect(alone).toHaveLength(18);
     for (const block of alone) {
       expect(diagnosticsOf(compile(`${CHARACTERS}\n${withStory(block)}`)), block).toEqual([]);
@@ -104,7 +104,7 @@ describe("the text boxes chapter and its sample project (#2749)", () => {
     const [exchangeLayout, lineStyle, frameAndNames, exchangeStory] = sparkdownBlocks(section("22.8 An exchange, step by step"));
     const exchange = compile(`${CHARACTERS}\n${exchangeLayout}\n${lineStyle}\n${frameAndNames}\n${exchangeStory}`);
     expect(diagnosticsOf(exchange)).toEqual([]);
-    expect(exchange.context?.["style"]?.["names"]).toMatchObject({ display: "flex", "flex-direction": "row", "justify-content": "space-between" });
+    expect(exchange.context?.["style"]?.["names"]).toMatchObject({ display: "flex", "flex_direction": "row", "justify_content": "space-between" });
     const [threadLayout, dots, bubble, typewriters, threadStory] = sparkdownBlocks(section("22.9 A message thread, step by step"));
     const [streamBlock] = sparkdownBlocks(section("22.7 Streams"));
     const [receive] = sparkdownBlocks(section("22.6 Variants and speakers"));
@@ -119,15 +119,15 @@ describe("the text boxes chapter and its sample project (#2749)", () => {
     const [, , frameAndNames] = sparkdownBlocks(section("22.8 An exchange, step by step"));
     const copied = [first("22.2 How an element appears and leaves"), first("22.3 Reacting to what is showing"), first("22.4 Changes of place and size"), frameAndNames].join("\n");
     const frame = compile(withStory(copied)).context?.["style"]?.["frame"];
-    const properties = String(frame?.["transition-property"]).split(",").map((property) => property.trim());
+    const properties = String(frame?.["transition_property"]).split(",").map((property) => property.trim());
     expect(properties).toEqual(["opacity", "background-color", "translate", "layout"]);
-    expect(frame?.["@show"]?.["transition-duration"]).toBe("0.28s, 0.08s, 0.2s, 0.2s");
+    expect(frame?.["@show"]?.["transition_duration"]).toBe("0.28s, 0.08s, 0.2s, 0.2s");
   });
 
   test("the worked layouts, streams and stories are the sample's own text", () => {
     const sampleLines = new Set(SAMPLE_SCRIPT.split("\n").map((line) => line.trim()));
     for (const block of sparkdownBlocks(TEXT_BOXES)) {
-      if (/^style /.test(block)) {
+      if (/^define style[.]/.test(block)) {
         continue;
       }
       for (const line of block.split("\n").map((l) => l.trim()).filter((l) => l && l !== "scene start" && l !== "end")) {
@@ -139,19 +139,19 @@ describe("the text boxes chapter and its sample project (#2749)", () => {
   test("the sample's styles give each behaviour its arrival, departure and settled looks", () => {
     const program = compile(SAMPLE_SCRIPT);
     const style = program.context?.["style"] ?? {};
-    expect(style["heading"]).toMatchObject({ "@initial": { opacity: "0" }, "@hide": { opacity: "0", "transition-duration": "0s" } });
+    expect(style["heading"]).toMatchObject({ "@initial": { opacity: "0" }, "@hide": { opacity: "0", "transition_duration": "0s" } });
     expect(style["frame"]).toMatchObject({
       "@initial": { opacity: "0" },
       "@hide": { opacity: "0" },
-      "@showing(action)": { "background-color": "#222222" },
+      "@showing(action)": { "background_color": "#222222" },
       "@showing(exchange)": { width: "92%" },
       "@variant(left)": { translate: "-6px 0" },
       "@variant(right)": { translate: "6px 0" },
     });
-    expect(String(style["frame"]?.["transition-property"])).toContain("layout");
+    expect(String(style["frame"]?.["transition_property"])).toContain("layout");
     expect(style["dots"]).toMatchObject({ display: "none" });
     expect(style["typing"]).toMatchObject({ "@show": { "> dots": { display: "block" }, "> text": { display: "none" } } });
-    expect(style["names"]).toMatchObject({ "flex-direction": "row" });
+    expect(style["names"]).toMatchObject({ "flex_direction": "row" });
     expect(style["line"]).toMatchObject({
       "@latest": { opacity: "1", scale: "1" },
       "#variant=left": { "@initial": { translate: "-150px 0" } },

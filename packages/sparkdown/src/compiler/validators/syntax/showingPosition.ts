@@ -32,7 +32,7 @@ export const SHOWING_POSITION: LocalSyntaxRule = {
         severity: DiagnosticSeverity.Warning,
         message: {
           kind: "markdown",
-          value: `\`@${state}\` cannot be written ${refusal.where}, so this block never applies.\n> Write it as a state of the style's own selector, as in \`@${state}(${example.name}) @hovered\`; the style's own properties are its look while ${example.otherwise}`,
+          value: `\`@${state}\` cannot be written ${refusal.where}, so this block never applies.\n> Write it as a state of the style's own selector, as in \`(@${state}(${example.name}) @hovered)\`; the style's own properties are its look while ${example.otherwise}`,
         },
       },
     ];

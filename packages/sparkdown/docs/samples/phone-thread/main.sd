@@ -1,14 +1,14 @@
-define mia as character with
+define character.mia {
   name = "MIA"
-end
+}
 
-define sam as character with
+define character.sam {
   name = "SAM"
-end
+}
 
-define receive as typewriter with
+define typewriter.receive {
   letter_pause = 0
-end
+}
 
 layout phone {
   handset {
@@ -36,108 +36,108 @@ layout phone {
   }
 }
 
-stream phone {
-  advance = auto
-  pause = 0.4s
-  clear = run
-  stack = bottom
+define stream.phone {
+  advance = "auto"
+  pause = "0.4s"
+  clear = "run"
+  stack = "bottom"
 }
 
-style phone {
-  position = absolute
+define style.phone {
+  position = "absolute"
   inset = 0
-  display = flex
-  flex-direction = column
-  justify-content = flex-end
-  align-items = center
-  padding-bottom = 7vh
+  display = "flex"
+  flex_direction = "column"
+  justify_content = "flex-end"
+  align_items = "center"
+  padding_bottom = "7vh"
 }
 
-style handset {
-  width = 95%
-  max-width = 900px
-  padding = 1.3em 0 1.45em
-  font-size = min(25px, 3.6vh, 4vw)
-  background-color = #0c0a08
-  translate = 0 0
-  transition-property = translate, layout
-  transition-duration = 0.42s, 0.26s
-  transition-easing = cubic-bezier(0.3, 1.25, 0.42, 1)
-  @initial { translate = 0 120% }
-  @hide { translate = 0 120%; transition-duration = 0.28s }
+define style.handset {
+  width = "95%"
+  max_width = "900px"
+  padding = "1.3em 0 1.45em"
+  font_size = "min(25px, 3.6vh, 4vw)"
+  background_color = "#0c0a08"
+  translate = "0 0"
+  transition_property = "translate, layout"
+  transition_duration = "0.42s, 0.26s"
+  transition_easing = "cubic-bezier(0.3, 1.25, 0.42, 1)"
+  (@initial) { translate = "0 120%" }
+  (@hide) { translate = "0 120%", transition_duration = "0.28s" }
 }
 
-style contact {
-  padding = 0 7%
+define style.contact {
+  padding = "0 7%"
 }
 
-style contact_name {
-  display = flex
-  flex-direction = row
-  align-items = center
-  gap = 0.2em
-  color = #f2e6c9
-  font-size = 2.2em
-  letter-spacing = 0.02em
-  line-height = 1
+define style.contact_name {
+  display = "flex"
+  flex_direction = "row"
+  align_items = "center"
+  gap = "0.2em"
+  color = "#f2e6c9"
+  font_size = "2.2em"
+  letter_spacing = "0.02em"
+  line_height = 1
 }
 
-style spade {
-  color = #e5323e
-  font-size = 1.36em
+define style.spade {
+  color = "#e5323e"
+  font_size = "1.36em"
 }
 
-style header_rule {
-  height = 4px
-  margin-top = 0.45em
-  background-color = #e5bd2f
+define style.header_rule {
+  height = "4px"
+  margin_top = "0.45em"
+  background_color = "#e5bd2f"
 }
 
-style thread {
-  display = flex
-  flex-direction = column
-  gap = 0.42em
-  padding = 0.52em 9.5% 0
+define style.thread {
+  display = "flex"
+  flex_direction = "column"
+  gap = "0.42em"
+  padding = "0.52em 9.5% 0"
 }
 
-style bubble {
-  position = relative
-  max-width = 72%
-  padding = 0.34em 0.6em
-  line-height = 1.22
-  transition-property = opacity, translate, layout
-  transition-duration = 0.2s, 0.2s, 0.3s
-  transition-easing = ease, cubic-bezier(0.2, 0.9, 0.3, 1), cubic-bezier(0.2, 0.9, 0.3, 1)
-  @hide { opacity = 0; transition-duration = 0.22s }
+define style.bubble {
+  position = "relative"
+  max_width = "72%"
+  padding = "0.34em 0.6em"
+  line_height = 1.22
+  transition_property = "opacity, translate, layout"
+  transition_duration = "0.2s, 0.2s, 0.3s"
+  transition_easing = "ease, cubic-bezier(0.2, 0.9, 0.3, 1), cubic-bezier(0.2, 0.9, 0.3, 1)"
+  (@hide) { opacity = 0, transition_duration = "0.22s" }
 }
 
-style incoming {
-  align-self = flex-start
-  background-color = #b22a38
-  color = #ffffff
-  @initial { opacity = 0; translate = -26px 0 }
-  @show {
-    > dots { display = flex; animation = typing }
-    > text { opacity = 0 }
+define style.incoming {
+  align_self = "flex-start"
+  background_color = "#b22a38"
+  color = "#ffffff"
+  (@initial) { opacity = 0, translate = "-26px 0" }
+  (@show) {
+    (> dots) { display = "flex", animation = "typing" }
+    (> text) { opacity = 0 }
   }
-  + incoming { margin-top = -0.2em }
+  (+ incoming) { margin_top = "-0.2em" }
 }
 
-style dots {
-  display = none
-  position = absolute
+define style.dots {
+  display = "none"
+  position = "absolute"
   inset = 0
-  align-items = center
-  padding = 0 0.6em
-  color = #f2e6c9
-  letter-spacing = 0.1em
+  align_items = "center"
+  padding = "0 0.6em"
+  color = "#f2e6c9"
+  letter_spacing = "0.1em"
 }
 
-animation typing {
+define animation.typing {
   keyframes {
-    from { translate = "0 0" }
-    50% { translate = "0 -0.2em" }
-    to { translate = "0 0" }
+    (from) { translate = "0 0" }
+    (50%) { translate = "0 -0.2em" }
+    (to) { translate = "0 0" }
   }
   timing {
     duration = 0.5
@@ -145,54 +145,54 @@ animation typing {
   }
 }
 
-style outgoing {
-  align-self = flex-end
-  background-color = #f2e6c9
-  color = #161311
-  transition-duration = 0.2s, 0.2s, 0.38s
+define style.outgoing {
+  align_self = "flex-end"
+  background_color = "#f2e6c9"
+  color = "#161311"
+  transition_duration = "0.2s, 0.2s, 0.38s"
 }
 
-style compose {
-  position = relative
-  min-height = 2.5em
-  margin = 0.15em 9.5% 0
+define style.compose {
+  position = "relative"
+  min_height = "2.5em"
+  margin = "0.15em 9.5% 0"
 }
 
-style draft {
-  width = 100%
+define style.draft {
+  width = "100%"
   margin = 0
-  display = flex
-  flex-direction = column
-  align-items = flex-end
-  transition = opacity 0.22s
-  @initial { opacity = 0 }
-  @hide { opacity = 0 }
-  > text {
-    max-width = 72%
-    padding = 0.5em 0.6em 0
-    line-height = 1.22
-    color = #f2e6c9
+  display = "flex"
+  flex_direction = "column"
+  align_items = "flex-end"
+  transition = "opacity 0.22s"
+  (@initial) { opacity = 0 }
+  (@hide) { opacity = 0 }
+  (> text) {
+    max_width = "72%"
+    padding = "0.5em 0.6em 0"
+    line_height = 1.22
+    color = "#f2e6c9"
   }
 }
 
-style rule {
-  align-self = stretch
-  height = 4px
-  background-color = #e5bd2f
+define style.rule {
+  align_self = "stretch"
+  height = "4px"
+  background_color = "#e5bd2f"
 }
 
-style continue_indicator {
-  position = absolute
-  right = -1.65em
-  top = 0.5em
-  width = 1.5em
-  height = 1.5em
-  display = flex
-  align-items = center
-  justify-content = center
-  background-color = #e5bd2f
-  color = #000000
-  font-size = 0.7em
+define style.continue_indicator {
+  position = "absolute"
+  right = "-1.65em"
+  top = "0.5em"
+  width = "1.5em"
+  height = "1.5em"
+  display = "flex"
+  align_items = "center"
+  justify_content = "center"
+  background_color = "#e5bd2f"
+  color = "#000000"
+  font_size = "0.7em"
 }
 
 scene start

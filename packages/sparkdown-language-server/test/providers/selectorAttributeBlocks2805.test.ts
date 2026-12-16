@@ -289,7 +289,7 @@ describe("hovering an attribute selector block in a style (#2805)", () => {
 
   it("keeps the prop equivalence for a case-sensitive flag", async () => {
     const hover = await hoverOn("[data-variant=right s]");
-    expect(hover?.value).toContain("`#variant=right` writes this attribute, so `#variant=right { … }` selects the same elements");
+    expect(hover?.value).toContain("`#variant=right` writes this attribute, so `(#variant=right) { … }` selects the same elements");
   });
 
   it("describes a quoted value holding an escaped quote", async () => {
