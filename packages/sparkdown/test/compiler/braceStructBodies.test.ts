@@ -193,7 +193,7 @@ const THEME_BRACED = `define theme.dusk {
 describe("a brace body lowers to the struct of its multiline blocks", () => {
   test("a style with nested selectors, states and a breakpoint", () => {
     const indented = structOf(STYLE_INDENTED, "style", "button");
-    expect(indented["&.secondary"]).toEqual({ "background-color": "slate_50" });
+    expect(indented["&.secondary"]).toEqual({ background_color: "slate_50" });
     expect(structOf(STYLE_BRACED, "style", "button")).toEqual(indented);
   });
 
@@ -535,7 +535,7 @@ asset:icon
 }
 `;
     const struct = structOf(braced, "theme", "t");
-    expect(struct.a).toEqual({ x: 1, y: true, z: "q", w: "var(--gap)" });
+    expect(struct.a).toEqual({ x: 1, y: true, z: "q", w: "var(__gap)" });
     const slashBraced = `define theme.t {
   colors {
     value = 1 -- } note
@@ -685,7 +685,7 @@ describe("commas", () => {
         structOf(keyed(";"), "theme", "t"),
       );
     }
-    const unicode = `define theme.t {
+    const unicode = `theme t {
   g { a = 1, 名 = 2, tail = 3 }
 }
 `;
@@ -730,7 +730,7 @@ describe("commas", () => {
     expect(errorsOf(style)).toEqual([]);
     expect(structOf(style, "style", "banner")["&.card"]).toEqual({
       opacity: "0.5",
-      "> text": { "text-color": "red" },
+      "> text": { text_color: "red" },
     });
 
     const animation = `define animation.a {
@@ -783,8 +783,8 @@ describe("commas", () => {
 }
 `;
     expect(structOf(text, "style", "s")["&.a"]).toEqual({
-      "transition-property": "background-color, opacity",
-      "font-family": '"Courier Prime", serif',
+      transition_property: "background-color, opacity",
+      font_family: '"Courier Prime", serif',
     });
     expect(errorsOf(text)).toEqual([]);
   });
@@ -838,9 +838,9 @@ describe("indentation inside a block", () => {
   });
 
   test("an invalid colon mark before a block's `{` is reported on the colon, not read as a key", () => {
-    const text = `define theme.t {
+    const text = `theme t {
   values { - { a = 1 } }
-  colors { accents: { value = "red" } }
+  colors { accents: { value = red } }
 }
 `;
     expect(errorsOf(text)).toMatchObject([
@@ -902,10 +902,10 @@ describe("indentation inside a block", () => {
   });
 
   test("an invalid colon `key:` header or `-` item inside a block is reported on its mark", () => {
-    const text = `define theme.t {
+    const text = `theme t {
   colors {
     accents:
-      - "red"
+      - red
   }
 }
 `;

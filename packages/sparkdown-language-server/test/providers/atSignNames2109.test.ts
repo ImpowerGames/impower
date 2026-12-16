@@ -111,7 +111,7 @@ describe("@ inside names in the language server (#2109)", () => {
       includeInterdependent: false,
       includeLinks: false,
     });
-    expect((references ?? []).map((r) => r.range)).toContainEqual({ start: { line: 0, character: 7 }, end: { line: 0, character: 16 } });
+    expect((references ?? []).map((r) => r.range)).toContainEqual({ start: { line: 0, character: 22 }, end: { line: 0, character: 31 } });
   });
 
   it("renames an @ name as one word, to another @ name", () => {

@@ -1,3 +1,5 @@
+define style.base {}
+
 define style.button as base {
   cursor = "pointer"
   (&.secondary) { background_color = "slate_50" }

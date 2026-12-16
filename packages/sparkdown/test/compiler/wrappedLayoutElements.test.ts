@@ -283,7 +283,7 @@ layout hud {
     end
     "after if"
     row { stroke }
-    #after_block=1
+    #after-block=1
     image
     row:
     @click=go

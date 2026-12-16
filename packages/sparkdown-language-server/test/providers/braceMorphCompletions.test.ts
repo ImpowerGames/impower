@@ -54,13 +54,13 @@ const itemAt = (source: string, label: string) => {
   return item!;
 };
 
-const expectBlockInserted = (source: string, label: string) => {
+const expectBlockInserted = (source: string, label: string, key = label) => {
   const item = itemAt(source, label);
-  expect(insertedText(item)).toBe(`${label} {  }`);
+  expect(insertedText(item)).toBe(`${key} {  }`);
   const { text, cursor } = accept(source, item);
   expect(bracesBalanced(text), text).toBe(true);
   expect(insideBraces(text, cursor), text).toBe(true);
-  expect(text.slice(0, cursor).endsWith(`${label} { `), text).toBe(true);
+  expect(text.slice(0, cursor).endsWith(`${key} { `), text).toBe(true);
 };
 
 const KEYFRAMES = (body: string) => `define morph.blink {
@@ -124,7 +124,7 @@ describe("morph completion in brace bodies", () => {
     ).toEqual(fields);
     expect(
       labelsAt(`define morph.blink {
-  timing { duration = "1, |" }
+  timing { duration = 1, | }
 }
 `),
     ).toEqual(fields);
@@ -235,7 +235,7 @@ ${keyframes}}
   test("a `=` typed without a space gets one before the value", () => {
     const [item] = completeAt(
       `define morph.blink {
-  layers { (eyelash-left) { method ="|" } }
+  layers { (eyelash-left) { method =| } }
 }
 `,
       program,
@@ -294,8 +294,8 @@ ${line}|" }
   test("keyframe positions, containers and container fields", () => {
     const positions = KEYFRAMES("    |");
     expect(labelsAt(positions)).toEqual(["from", "to"]);
-    expectBlockInserted(positions, "from");
-    expectBlockInserted(positions, "to");
+    expectBlockInserted(positions, "from", "(from)");
+    expectBlockInserted(positions, "to", "(to)");
     const containersSource = KEYFRAMES(`    (from) {
       eyes { state = "open" }
     }
@@ -401,7 +401,7 @@ ${line}|" }
   test("a `=` typed without a space after a `;` still gets one", () => {
     const [item] = completeAt(
       `define morph.blink {
-  layers { (eyelash-left) { blend = "morph", method ="|" } }
+  layers { (eyelash-left) { blend = "morph", method =| } }
 }
 `,
       program,

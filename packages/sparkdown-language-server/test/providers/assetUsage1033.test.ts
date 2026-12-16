@@ -266,7 +266,7 @@ describe("asset usage for the whole project in one request (#1033)", { timeout: 
     test("counts the use with its line and role, so the page reads it as used and Delete asks", () => {
       const { workspace, program } = braceSetup();
       const usage = provider.getAssetUsage(workspace, program, MAIN)!;
-      expect(summary(usage.uses[UI_BOX])).toEqual([["main.sd", 1, "other", "background_image = image.ui_box"]]);
+      expect(summary(usage.uses[UI_BOX])).toEqual([["main.sd", 1, "define", "background_image = image.ui_box"]]);
       expect(summary(usage.uses[FONT])).toEqual([["main.sd", 4, "font", "font_family = font.review_font"]]);
       expect(usage.uses[UNUSED]).toEqual([]);
     });

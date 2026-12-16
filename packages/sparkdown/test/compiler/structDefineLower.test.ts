@@ -40,8 +40,8 @@ describe("animation/theme structural lowering", () => {
       $name: "ping",
       target: { $type: "layer", $name: "self" },
       keyframes: [
-        { offset: 0.75, transform: "scale(2)", opacity: "0" },
-        { offset: 1, opacity: "1" },
+        { offset: 0.75, transform: "scale(2)", opacity: 0 },
+        { offset: 1, opacity: 1 },
       ],
       timing: {
         delay: 0,

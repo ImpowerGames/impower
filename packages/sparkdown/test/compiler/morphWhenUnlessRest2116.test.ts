@@ -178,7 +178,7 @@ ${talkSmile('  when {\n    "mouth.teeth"\n    "eyes.open"\n  }\n')}`;
     const text = talkSmile('  rest = "mouth.teeth"\n');
     const found = diagnosticsOf(text).filter((d) => d.severity === 1);
     expect(found).toEqual([
-      expect.objectContaining({ line: 2, text: "mouth.teeth", message: "`rest` is a block, not a value: write `rest { mouth { state = \"teeth\" } }`." }),
+      expect.objectContaining({ line: 2, text: '"mouth.teeth"', message: "`rest` is a block, not a value: write `rest { mouth { state = \"teeth\" } }`." }),
     ]);
   });
 
@@ -199,24 +199,24 @@ ${talkSmile('  when {\n    "mouth.teeth"\n    "eyes.open"\n  }\n')}`;
   });
 
   test("a malformed condition inherited from a parent the scripts do not write is reported like a written one, on the `as`", () => {
-    const text = `define morph.base {\n  unless = "closed"\n}\n\n${talkSmile("").replace("define morph.talk_smile {", "define morph.talk_smile as base {")}`;
+    const text = `define base as morph with\n  unless = "closed"\nend\n\n${talkSmile("").replace("define morph.talk_smile {", "define morph.talk_smile as base {")}`;
     const found = diagnosticsOf(text).find((d) => d.message === "`unless` names a state with its group. Write `unless = \"mouth.closed\"`.");
     expect(found).toMatchObject({ line: 4, text: "base", severity: 1 });
   });
 
   test("a condition that is not a state with its group is an error", () => {
-    const found = diagnosticsOf(blink('  unless = "closed"\n')).find((d) => d.text === "closed" && d.line === 2);
+    const found = diagnosticsOf(blink('  unless = "closed"\n')).find((d) => d.text === '"closed"' && d.line === 2);
     expect(found).toMatchObject({ severity: 1 });
     expect(found!.message).toContain("`unless = \"eyes.closed\"`");
   });
 
   test("a state no candidate portrait draws is reported where it is written", () => {
     const rest = diagnosticsOf(talkSmile('  rest {\n    mouth {\n      state = "grin"\n    }\n  }\n'));
-    expect(rest.find((d) => d.text === "grin")).toMatchObject({ severity: 2 });
+    expect(rest.find((d) => d.text === '"grin"')).toMatchObject({ severity: 2 });
     const unless = diagnosticsOf(blink('  unless = "eyes.shut"\n'));
-    expect(unless.find((d) => d.text === "eyes.shut")).toMatchObject({ severity: 2 });
+    expect(unless.find((d) => d.text === '"eyes.shut"')).toMatchObject({ severity: 2 });
     const group = diagnosticsOf(blink('  unless = "hat.on"\n'));
-    expect(group.find((d) => d.text === "hat.on")).toMatchObject({ severity: 2 });
+    expect(group.find((d) => d.text === '"hat.on"')).toMatchObject({ severity: 2 });
   });
 });
 
@@ -426,7 +426,7 @@ ${talkSmile("").replace("define morph.talk_smile {", "define morph.talk_smile as
     }
     const shut = diagnosticsOf(`${base('  unless = "eyes.shut"\n')}\n${blink("").replace("define morph.blink {", "define morph.blink_child as base {")}`, images)
       .filter((d) => d.message.includes("`shut` state"));
-    expect(shut).toEqual([expect.objectContaining({ text: "eyes.shut" })]);
+    expect(shut).toEqual([expect.objectContaining({ text: '"eyes.shut"' })]);
   });
 
   test("a condition holds only for the state it names, not for a hyphenated state", () => {

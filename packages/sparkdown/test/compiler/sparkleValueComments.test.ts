@@ -28,7 +28,7 @@ describe("Sparkle struct/style value trailing comments", () => {
         `  note = "blue" -- done\n` +
         `}\n`,
     ).styles?.["card"];
-    expect(style?.["background-color"]).toBe("red");
+    expect(style?.["background_color"]).toBe("red");
     expect(style?.["note"]).toBe("blue");
   });
 
@@ -41,7 +41,7 @@ describe("Sparkle struct/style value trailing comments", () => {
         `}\n`,
     ).styles?.["card"];
     expect(style?.["transition"]).toBe("all 0.2s ease-in");
-    expect(style?.["grid-template"]).toBe("auto-fill");
+    expect(style?.["grid_template"]).toBe("auto-fill");
     expect(style?.["bg"]).toBe("url(http://x.com/y)");
   });
 

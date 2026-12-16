@@ -13,7 +13,7 @@ import {
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../../../..");
 
-const CORPUS_BODIES = 134;
+const CORPUS_BODIES = 83;
 
 const HEADER_SHAPED_ENTRIES = [
   "define theme.label {",

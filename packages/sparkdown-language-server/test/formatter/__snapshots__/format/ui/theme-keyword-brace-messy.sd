@@ -1,3 +1,5 @@
+define theme.base {}
+
 define theme.dusk as   base{
     colors{
 primary = "red"

@@ -99,7 +99,7 @@ describe("a speech morph's rest in the bake and the still", () => {
   });
 
   test("the same morph with `trigger = appear` keeps its time-based schedule", () => {
-    const program = compile(TALK_SMILE.replace("trigger = speech", "trigger = appear"));
+    const program = compile(TALK_SMILE.replace('trigger = "speech"', 'trigger = "appear"'));
     const timing = program.context!["morph"]!["talk_smile"]["timing"] as MorphTiming;
     expect(new MorphTimeline(timing, () => 0).at(0.08).phase).toBe("playing");
   });

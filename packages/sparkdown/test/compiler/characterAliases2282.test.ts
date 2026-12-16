@@ -137,7 +137,7 @@ describe("`aliases` on a character (#2282)", () => {
       "11:2 `STRANGER` is an alias of `raffles` and `bunny`, so this line names none of them: write `STRANGER as raffles` or `STRANGER as bunny` to say who speaks",
     ]);
     expect(shared).toEqual(cold(current));
-    edit(`\n  aliases = { "STRANGER" }\nend\n\nscene`, `\nend\n\nscene`, 4);
+    edit(`\n  aliases = { "STRANGER" }\n}\n\nscene`, `\n}\n\nscene`, 4);
     expect(messages()).toEqual([]);
   });
 

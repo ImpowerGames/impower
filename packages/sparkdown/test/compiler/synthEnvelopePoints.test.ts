@@ -131,7 +131,7 @@ describe("envelope point records", () => {
       path: ["envelope", "points"],
       value: [{ time: 0, level: 0.5, "label-text": "attack", end: true, shape: { curve: [1, 2] } }],
     }])).toEqual({
-      text: plain.replace("end\n", '  envelope = { points = { { time = 0, level = 0.5, ["label-text"] = "attack", ["end"] = true, shape = { curve = { 1, 2 } } } } }\nend\n'),
+      text: plain.replace("}\n", '  envelope = { points = { { time = 0, level = 0.5, ["label-text"] = "attack", ["end"] = true, shape = { curve = { 1, 2 } } } } }\n}\n'),
       count: 1,
     });
   });
@@ -148,7 +148,7 @@ describe("envelope point records", () => {
       value: [{ time: 0.0451234567891234, level: 0.5, [`label${bell}`]: `a"b${bell}` }],
     }]);
     expect(result).toEqual({
-      text: plain.replace("end\n", `  envelope = { points = { { time = 0.0451234567891234, level = 0.5, ["label\\007"] = "a\\"b\\007" } } }\nend\n`),
+      text: plain.replace("}\n", `  envelope = { points = { { time = 0.0451234567891234, level = 0.5, ["label\\007"] = "a\\"b\\007" } } }\n}\n`),
       count: 1,
     });
     const { document, tree } = open((result as { text: string }).text);

@@ -54,7 +54,7 @@ describe("empty assignment RHS diagnostic", () => {
     const diags = emptyRhsDiagnostics(src);
     expect(diags).toHaveLength(1);
     expect(diags[0]!.message).toBe(
-      "Expected identifier when parsing expression, got 'end'",
+      "Expected identifier when parsing expression, got '}'",
     );
     expect(diags[0]!.severity).toBe(1);
   });
@@ -126,7 +126,7 @@ end
     const diags = emptyRhsDiagnostics(src);
     expect(diags).toHaveLength(1);
     expect(diags[0]!.message).toBe(
-      "Expected identifier when parsing expression, got 'end'",
+      "Expected identifier when parsing expression, got '}'",
     );
   });
 

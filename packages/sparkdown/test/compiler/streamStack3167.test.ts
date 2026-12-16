@@ -42,6 +42,8 @@ const SCENE = "\nscene start\n  [[open phone]]\n  RAFFLES: slight problem\nend\n
 
 const block = (lines: string) => `${PHONE}\ndefine stream.phone {\n${lines}\n}\n${SCENE}`;
 
+const keywordBlock = (lines: string) => `${PHONE}\nstream phone {\n${lines}\n}\n${SCENE}`;
+
 describe("the `stack` stream setting (I-3167)", () => {
   test("a stream block accepts `top` and `bottom` and compiles them as written", () => {
     for (const value of ["top", "bottom"]) {
@@ -67,7 +69,7 @@ describe("the `stack` stream setting (I-3167)", () => {
       expect(
         found.map(({ line, word, severity, message }) => [line, word, severity, message]),
         `stack = ${value}`,
-      ).toEqual([[line, value, 2, STACK_MESSAGE]]);
+      ).toEqual([[line, `"${value}"`, 2, STACK_MESSAGE]]);
     }
   });
 
@@ -77,7 +79,7 @@ describe("the `stack` stream setting (I-3167)", () => {
       ["clear", 1, "`clear` should be"],
       ["carry", 1, "`carry` should be"],
     ] as const) {
-      const source = block(`  ${setting} =`);
+      const source = keywordBlock(`  ${setting} =`);
       const line = source.split("\n").findIndex((text) => text.trim().startsWith(setting));
       const found = compiled(source).found;
       expect(
@@ -89,7 +91,7 @@ describe("the `stack` stream setting (I-3167)", () => {
   });
 
   test("a value left out after an earlier valid one is reported at the empty setting, not at the earlier value", () => {
-    const source = block('  stack = "bottom"\n  stack =');
+    const source = keywordBlock("  stack = bottom\n  stack =");
     const lines = source.split("\n");
     const empty = lines.findIndex((text) => text.trim() === "stack =");
     const found = compiled(source).found;

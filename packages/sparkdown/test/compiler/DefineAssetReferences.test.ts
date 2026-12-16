@@ -267,12 +267,12 @@ describe("asset references in define bodies", () => {
 
     expect(missing(compiler.compile({ textDocument: { uri } }).program)).toEqual([]);
     expect(edit("Last beat.", "Last beat, edited.")).toEqual([]);
-    expect(edit("define warm as", "define warmer as")).toEqual([
+    expect(edit("define filtered_image.warm {", "define filtered_image.warmer {")).toEqual([
       { message: "Cannot find variable named `warm`", line: 7, from: 10, to: 14 },
       { message: "Cannot find filtered_image named `warm`", line: 11, from: 25, to: 29 },
     ]);
     expect(edit("First beat.", "First beat again.")).toHaveLength(2);
-    expect(edit("define warmer as", "define warm as")).toEqual([]);
+    expect(edit("define filtered_image.warmer {", "define filtered_image.warm {")).toEqual([]);
     expect(edit("  image = warm\n", "  image = warm2\n")).toEqual([
       { message: "Cannot find variable named `warm2`", line: 7, from: 10, to: 15 },
     ]);

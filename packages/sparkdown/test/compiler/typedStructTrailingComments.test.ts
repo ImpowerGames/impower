@@ -170,12 +170,12 @@ describe("trailing comments in animation and theme blocks", () => {
 
   test("a CSS custom property keeps its dashes", () => {
     const struct = structOf(
-      `define animation.fade {
+      `animation fade {
   keyframes {
     {
       offset = 0
-      color = "var(__accent)"
-      width = "var(__size)" -- from the theme
+      color = var(--accent)
+      width = var(--size) -- from the theme
     }
   }
 }
@@ -208,7 +208,7 @@ describe("trailing comments in animation and theme blocks", () => {
     );
     expect(struct.keyframes[0]).toEqual({
       offset: 0,
-      opacity: "1",
+      opacity: 1,
       flag: "true",
       label: "a -- b",
     });

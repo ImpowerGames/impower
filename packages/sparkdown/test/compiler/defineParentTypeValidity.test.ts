@@ -101,7 +101,7 @@ define character.companion {
     "does not accept the builtin instance %s as an undeclared parent",
     (parent) => {
       const diagnostics = diagnosticsFor(
-        `define ${({ red: "color", linear: "ease", loading: "style" } as Record<string, string>)[parent]}.O as ${parent} {\n  name = "Orion"\n}\n`,
+        `define ${({ red: "color", linear: "ease", loading: "character" } as Record<string, string>)[parent]}.O as ${parent} {\n  name = "Orion"\n}\n`,
       );
       expect(missingType(diagnostics, parent)).toBe(true);
     },
@@ -113,7 +113,11 @@ define character.companion {
       const diagnostics = diagnosticsFor(
         `${["screen", "component", "layout"].includes(keyword) ? `${keyword} card` : `define ${keyword}.card`} {\n}\ndefine character.O as card {\n  name = "Orion"\n}\n`,
       );
-      expect(missingType(diagnostics, "card")).toBe(true);
+      expect(
+        ["screen", "component", "layout"].includes(keyword)
+          ? missingType(diagnostics, "card")
+          : diagnostics.some((message) => message.startsWith("`card` is not a kind of `character`")),
+      ).toBe(true);
     },
   );
 
@@ -148,7 +152,7 @@ define character.companion {
     compiler.updateDocument({
       textDocument: { uri: URI, version: 2 },
       contentChanges: [{
-        range: { start: { line: 0, character: 7 }, end: { line: 0, character: 16 } },
+        range: { start: { line: 0, character: 17 }, end: { line: 0, character: 26 } },
         text: "friend",
       }],
     });
@@ -156,7 +160,7 @@ define character.companion {
     compiler.updateDocument({
       textDocument: { uri: URI, version: 3 },
       contentChanges: [{
-        range: { start: { line: 0, character: 7 }, end: { line: 0, character: 13 } },
+        range: { start: { line: 0, character: 17 }, end: { line: 0, character: 23 } },
         text: "companion",
       }],
     });

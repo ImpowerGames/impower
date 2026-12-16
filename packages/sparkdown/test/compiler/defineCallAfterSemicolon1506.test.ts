@@ -4,7 +4,10 @@ import { officialErrorList } from "./officialSyntax";
 import { compareEnginesFull, formatDivergences } from "./scopeEquality";
 import { dumpTree, parseSource, stripAnsi } from "./grammarSnapshot";
 
-const official = (body: string) => officialErrorList(`do\n${body}end\n`).sort();
+const official = (body: string) =>
+  officialErrorList(`do\n${body}end\n`)
+    .map((e) => e.replace(/^(\d+:\d+-\d+:)(\d+) (.*), got 'end'$/, (_, at, to, message) => `${at}${+to - 2} ${message}, got '}'`))
+    .sort();
 
 function nodeNames(text: string): string[] {
   const names: string[] = [];

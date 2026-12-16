@@ -25,8 +25,8 @@ test.each([
 test("anonymous list item completes values from its array schema", () => {
   const source = "define animation.fade {\nkeyframes { { easing = \"|\" } }\n}\n";
   const items = completeAt(source, animationProgram);
-  expect(items.map(i => i.label)).toEqual(expect.arrayContaining(['"ease"', '"linear"']));
-  const result = accept(source, items.find(i => i.label === '"linear"')!);
+  expect(items.map(i => i.label)).toEqual(expect.arrayContaining(["ease", "linear"]));
+  const result = accept(source, items.find(i => i.label === "linear")!);
   expect(result.replaced).toBe("");
   expect(result.text).toBe(source.replace("|", "linear"));
 });

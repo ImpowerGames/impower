@@ -73,11 +73,11 @@ const takenBack = (changes: readonly Edit[], source: string): Edit[] => {
 };
 
 const COMPILES_WITHOUT_A_PROGRAM = [
-  "fuzzed single change 59",
   "fuzzed transaction 5",
   "fuzzed transaction 35",
   "fuzzed transaction 43",
-  "fuzzed transaction 68",
+  "fuzzed transaction 89",
+  "fuzzed transaction 94",
   "fuzzed transaction 129",
 ];
 

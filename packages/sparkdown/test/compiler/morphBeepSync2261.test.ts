@@ -80,7 +80,7 @@ describe("`sync` in a speech morph's `timing` (#2261)", () => {
     expect(errorsOf(text)).toEqual([
       expect.objectContaining({
         line: lineOf(text, "sync"),
-        text: "typing",
+        text: "\"typing\"",
         message: expect.stringMatching(/`sync`.*`"none"`.*`"beep"`/),
       }),
     ]);

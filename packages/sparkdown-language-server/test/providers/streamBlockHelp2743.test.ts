@@ -77,7 +77,7 @@ describe("editor help for the stream block (I-2743)", () => {
   });
 
   it("describes the keyword on hover", async () => {
-    expect(await hoverAt(BLOCK, "stream phone")).toEqual({
+    expect(await hoverAt(BLOCK, "stream.phone")).toEqual({
       value: STREAM_BLOCK_DESCRIPTION,
       marked: "stream",
     });

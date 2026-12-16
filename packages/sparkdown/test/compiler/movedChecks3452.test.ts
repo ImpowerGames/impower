@@ -259,7 +259,7 @@ describe("a stream whose layout is not declared (#3452)", () => {
     reportsIn(project({ [MAIN]: lines(...text, ...START) }).compile(), MAIN).filter(({ message }) => message === "No layout is named `phone`.");
 
   test("is reported at its name", () => {
-    expect(unnamed(...STREAM).map(({ at }) => at)).toEqual(["0:7"]);
+    expect(unnamed(...STREAM).map(({ at }) => at)).toEqual(["0:14"]);
   });
 
   test("is not reported while an unfinished define above it takes it in", () => {

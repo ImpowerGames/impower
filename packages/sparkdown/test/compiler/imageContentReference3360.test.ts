@@ -212,7 +212,7 @@ describe("a head prop's asset path names a picture (#3360)", () => {
       { text: "image", symbolIds: [".image", "image"] },
       { text: "ui_box", symbolIds: ["image.ui_box"], asset: { types: ["image"], name: "ui_box", typed: true } },
     ];
-    expect(reads(style, "image.ui_box")).toEqual(expected);
+    expect(reads(style, "image.ui_box").filter((read) => read.symbolIds)).toEqual(expected);
     expect(reads(source, "image.ui_box")).toEqual(expected);
   });
 

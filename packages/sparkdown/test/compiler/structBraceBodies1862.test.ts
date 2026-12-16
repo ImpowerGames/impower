@@ -156,14 +156,14 @@ describe("an unindented entry named like a declaration keyword", () => {
 
 describe("a closed brace body whose entries are shaped like declaration headers", () => {
   const ENTRIES = [
-    "define theme.label {",
+    "theme label {",
     "}",
     "function f()",
     "run x",
     "include shared.sd",
     "store label",
     "store trust: number = 5",
-    "define style.panel as base {",
+    "style panel as base {",
     "}",
     "define hero as character with",
     "type K = number",
@@ -176,9 +176,8 @@ describe("a closed brace body whose entries are shaped like declaration headers"
     ["theme", "dusk"],
   ] as const) {
     test(`compiles the same in a ${kind} at column 0 as indented`, () => {
-      const header = kind === "layout" ? `${kind} ${name}` : `define ${kind}.${name}`;
-      const columnZero = compile(`${header} {\n${at("")}\n}\n${SCENE}`);
-      const indented = compile(`${header} {\n${at("  ")}\n}\n${SCENE}`);
+      const columnZero = compile(`${kind} ${name} {\n${at("")}\n}\n${SCENE}`);
+      const indented = compile(`${kind} ${name} {\n${at("  ")}\n}\n${SCENE}`);
       expect(compiled(columnZero.program, kind, name).context).toBeDefined();
       expect(compiled(columnZero.program, kind, name)).toEqual(
         compiled(indented.program, kind, name),
@@ -240,7 +239,7 @@ describe("a brace body opened in the wrong place", () => {
   });
 
   test("an unreadable header names the brace form", () => {
-    const errs = errors(`define style.panel: {\n  corner = "8px"\n}\n${SCENE}`).filter((e) =>
+    const errs = errors(`style panel: {\n  corner = 8px\n}\n${SCENE}`).filter((e) =>
       e.message.includes("cannot be read past"),
     );
     expect(errs).toHaveLength(1);

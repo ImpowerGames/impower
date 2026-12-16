@@ -104,7 +104,7 @@ describe("provider · animation property completion in brace bodies", () => {
 `,
       schemaProgram,
     ).map((i) => String(i.label));
-    expect(labels).toEqual(expect.arrayContaining(['"ease"', '"linear"']));
+    expect(labels).toEqual(expect.arrayContaining(["ease", "linear"]));
   });
 
   test("a `;` or brace inside a quoted value starts no new entry", () => {

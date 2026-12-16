@@ -91,7 +91,7 @@ describe("video name definitions in image commands (I-1378)", () => {
       },
     );
     expect(references?.map((r) => r.range)).toEqual([
-      { start: { line: 0, character: 7 }, end: { line: 0, character: 17 } },
+      { start: { line: 0, character: 13 }, end: { line: 0, character: 23 } },
     ]);
   });
 });

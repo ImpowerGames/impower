@@ -1,6 +1,6 @@
-define style.card {
-  gap = "--gap"
-  margin = "--gap" -- note
+style card {
+  gap = --gap
+  margin = --gap -- note
   padding = 1 -- note
-  (g) { gap = "--gap" }
+  g { gap = --gap }
 }

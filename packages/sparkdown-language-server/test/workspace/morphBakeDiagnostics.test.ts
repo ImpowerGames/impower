@@ -150,7 +150,7 @@ describe("morph bake diagnostics", () => {
     const { workspace, publishes } = setup();
     const painted = SCRIPT.replace(
       "  clips {",
-      "  paints {\n    { targets { eyelash-left; eyelash-right }; state = eyes.closed; fill = #c9c9c9; span = 40% }\n  }\n  clips {",
+      '  paints {\n    { targets { "eyelash-left", "eyelash-right" }, state = "eyes.closed", fill = "#c9c9c9", span = "40%" }\n  }\n  clips {',
     );
     const program = compileServed(`${painted}\n[[bunny:eyes.open]]\n`);
     expect(program.diagnostics?.[main]?.filter((d: any) => d.code === "morph" && d.severity === 1) ?? []).toEqual([]);
@@ -272,7 +272,7 @@ describe("morph previews through the providers", () => {
 
   it("a completion candidate `unless` keeps the morph off previews as its own still", async () => {
     const { workspace } = setup();
-    const program = compileServed(SCRIPT.replace("  method = bend", "  method = bend\n  unless = eyes.closed"));
+    const program = compileServed(SCRIPT.replace('  method = "bend"', '  method = "bend"\n  unless = "eyes.closed"'));
     workspace.onCompiledTextDocument({ textDocument: { uri: main }, program });
     const closed = { label: "closed", data: { uri: main, type: "image", name: "bunny", filtered: { image: "bunny", attributes: ["eyes.closed"] } } };
     const still = await resolveCompletion(closed, program, createImageCompositeOptions(workspace));

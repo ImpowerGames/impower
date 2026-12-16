@@ -54,7 +54,7 @@ define morph.blink {
       opacity = 1
     }
   }
-  timing = { duration=1, delay = 2, }
+  timing = { duration = 1, delay = 2 }
 }
 `);
   });

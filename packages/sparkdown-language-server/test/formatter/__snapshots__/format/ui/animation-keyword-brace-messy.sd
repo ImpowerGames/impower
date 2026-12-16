@@ -1,3 +1,5 @@
+define animation.base {}
+
 define animation.fade   as base   {
     target = layer.self
     keyframes{

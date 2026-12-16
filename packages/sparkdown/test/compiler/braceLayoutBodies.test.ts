@@ -471,8 +471,8 @@ describe("one-line blocks", () => {
 
     test("a single-quoted attribute value", () => {
       const text = `layout hud {
-  text #__label='a{b}c'
-  row { text #__label='a{b}c' "q" }
+  text #--label='a{b}c'
+  row { text #--label='a{b}c' "q" }
 }
 `;
       const [label, row] = lowered(text, "layout", "hud").tree.children;

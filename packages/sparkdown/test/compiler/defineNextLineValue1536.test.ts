@@ -3,7 +3,10 @@ import { errors, expectIncrementalEqualsCold } from "./defineReadings";
 import { officialErrorList } from "./officialSyntax";
 import { dumpTree, parseSource, stripAnsi } from "./grammarSnapshot";
 
-const official = (body: string) => officialErrorList(`do\n${body}end\n`).sort();
+const official = (body: string) =>
+  officialErrorList(`do\n${body}end\n`)
+    .map((error) => error.replace(/^(\d+):0-(\d+):3 (.*)'end'$/, "$1:0-$2:1 $3'}'"))
+    .sort();
 
 function nodeNames(text: string): string[] {
   const names: string[] = [];

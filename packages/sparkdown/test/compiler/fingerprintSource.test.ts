@@ -37,12 +37,12 @@ const COMMENTS: [string, string][] = [
     "layout main {\n  if ok then\n  end\n}",
   ],
   [
-    "define style.card {\n  color = \"red\" -- a note\n}",
-    "define style.card {\n  color = \"red\"\n}",
+    "style card {\n  color = red // a note\n}",
+    "style card {\n  color = red\n}",
   ],
   [
-    'define style.card {\n  (&[data-label="x"]) {\n    color = "red" -- a note\n  }\n}',
-    'define style.card {\n  (&[data-label="x"]) {\n    color = "red"\n  }\n}',
+    'style card {\n  &[data-label="x"] {\n    color = red // a note\n  }\n}',
+    'style card {\n  &[data-label="x"] {\n    color = red\n  }\n}',
   ],
   [
     "layout main {\n  row {\n    // a slash comment\n    text\n  }\n}",
@@ -63,20 +63,20 @@ const STRINGS: [string, string][] = [
   ['& s = "a  b"', '& s = "a b"'],
   ['layout a {\n  b = "x  y"\n}', 'layout a {\n  b = "x y"\n}'],
   [
-    'define style.card {\n  (("a  b")) {\n  }\n}',
-    'define style.card {\n  (("a b")) {\n  }\n}',
+    'style card {\n  ("a  b") {\n  }\n}',
+    'style card {\n  ("a b") {\n  }\n}',
   ],
   [
-    'define style.card {\n  (@is("a  b")) {\n  }\n}',
-    'define style.card {\n  (@is("a b")) {\n  }\n}',
+    'style card {\n  @is("a  b") {\n  }\n}',
+    'style card {\n  @is("a b") {\n  }\n}',
   ],
   [
-    'define style.card {\n  ((#image="a  b")) {\n  }\n}',
-    'define style.card {\n  ((#image="a b")) {\n  }\n}',
+    'style card {\n  (#image="a  b") {\n  }\n}',
+    'style card {\n  (#image="a b") {\n  }\n}',
   ],
   [
-    'define style.card {\n  ((@click="a  b")) {\n  }\n}',
-    'define style.card {\n  ((@click="a b")) {\n  }\n}',
+    'style card {\n  (@click="a  b") {\n  }\n}',
+    'style card {\n  (@click="a b") {\n  }\n}',
   ],
   ["& s = 'a  b'", "& s = 'a b'"],
   ["& s = [[a  b]]", "& s = [[a b]]"],
@@ -105,24 +105,24 @@ const STRINGS: [string, string][] = [
   ["run other  one", "run other one"],
   ["---\ntitle: A  B\n---", "---\ntitle: A B\n---"],
   [
-    "define style.card {\n  color = \"#ff0000\"\n}",
-    "define style.card {\n  color = \"#ff0001\"\n}",
+    "style card {\n  color = #ff0000\n}",
+    "style card {\n  color = #ff0001\n}",
   ],
   [
-    "define style.card {\n  (@media (min-width: sm)) {\n  }\n}",
-    "define style.card {\n  (@media (min-width: md)) {\n  }\n}",
+    "style card {\n  @media (min-width: sm) {\n  }\n}",
+    "style card {\n  @media (min-width: md) {\n  }\n}",
   ],
   [
-    "define style.card {\n  color = \"rgb(1, 2,  3)\"\n}",
-    "define style.card {\n  color = \"rgb(1, 2, 3)\"\n}",
+    "style card {\n  color = rgb(1, 2,  3)\n}",
+    "style card {\n  color = rgb(1, 2, 3)\n}",
   ],
   [
-    "define style.card {\n  color = \"hsl(1, 2%,  3%)\"\n}",
-    "define style.card {\n  color = \"hsl(1, 2%, 3%)\"\n}",
+    "style card {\n  color = hsl(1, 2%,  3%)\n}",
+    "style card {\n  color = hsl(1, 2%, 3%)\n}",
   ],
   [
-    'define style.card {\n  name = "a  b"\n}',
-    'define style.card {\n  name = "a b"\n}',
+    'style card {\n  name = "a  b"\n}',
+    'style card {\n  name = "a b"\n}',
   ],
   [
     'style card {\n  quip = "a {x}  b"\n}',
@@ -133,24 +133,24 @@ const STRINGS: [string, string][] = [
     'style card {\n  "quoted key" = 1\n}',
   ],
   [
-    "define style.card {\n  font = \"serif  sans\"\n}",
-    "define style.card {\n  font = \"serif sans\"\n}",
+    "style card {\n  font = serif  sans\n}",
+    "style card {\n  font = serif sans\n}",
   ],
   [
-    "define style.card {\n  shadow = \"calc(a  b)\"\n}",
-    "define style.card {\n  shadow = \"calc(a b)\"\n}",
+    "style card {\n  shadow = calc(a  b)\n}",
+    "style card {\n  shadow = calc(a b)\n}",
   ],
   [
-    "define style.card {\n  label = \"some  words\" -- note\n}",
-    "define style.card {\n  label = \"some words\" -- note\n}",
+    "style card {\n  label = some  words -- note\n}",
+    "style card {\n  label = some words -- note\n}",
   ],
   [
-    "define style.card {\n  (> #image^=raffles_a) {\n  }\n}",
-    "define style.card {\n  (> #image^=raffles_b) {\n  }\n}",
+    "style card {\n  > #image^=raffles_a {\n  }\n}",
+    "style card {\n  > #image^=raffles_b {\n  }\n}",
   ],
   [
-    'define style.card {\n  (&[data-label="x  y"]) {\n  }\n}',
-    'define style.card {\n  (&[data-label="x y"]) {\n  }\n}',
+    'style card {\n  &[data-label="x  y"] {\n  }\n}',
+    'style card {\n  &[data-label="x y"] {\n  }\n}',
   ],
   [
     'layout main {\n  button primary "Use  it" @click=x\n}',
@@ -185,8 +185,8 @@ const STRINGS: [string, string][] = [
     "define character.x {\n  (a b) = 1\n}",
   ],
   [
-    'define style.card {\n  background_image = "url(\\"data:a  b\\")"\n}',
-    'define style.card {\n  background_image = "url(\\"data:a b\\")"\n}',
+    'style card {\n  background-image = url("data:a  b")\n}',
+    'style card {\n  background-image = url("data:a b")\n}',
   ],
 ];
 

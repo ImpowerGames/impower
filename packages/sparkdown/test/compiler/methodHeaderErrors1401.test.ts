@@ -36,16 +36,16 @@ describe("a define's method reports the errors Luau reports in its header (I-140
     const empty = officialErrorList(`\n  ${FUNCTION}${header}\n  end\n`).sort();
     test(`${JSON.stringify(header)} in a method`, () => {
       expect(official.length, "the official parser reports the form").toBeGreaterThan(0);
-      expect(sparkdownErrors(`define X {\n  ${header}\n    x = 1\n  }\nend\n`)).toEqual(withoutFunctionKeyword(official));
+      expect(sparkdownErrors(`define X {\n  ${header}\n    x = 1\n  end\n}\n`)).toEqual(withoutFunctionKeyword(official));
     });
     test(`${JSON.stringify(header)} in a method spelled as a function`, () => {
-      expect(sparkdownErrors(`define X {\n  ${FUNCTION}${header}\n    x = 1\n  }\nend\n`)).toEqual(official);
+      expect(sparkdownErrors(`define X {\n  ${FUNCTION}${header}\n    x = 1\n  end\n}\n`)).toEqual(official);
     });
     test(`${JSON.stringify(header)} in a method with no body`, () => {
-      expect(sparkdownErrors(`define X {\n  ${header}\n  }\nend\n`)).toEqual(withoutFunctionKeyword(empty));
+      expect(sparkdownErrors(`define X {\n  ${header}\n  end\n}\n`)).toEqual(withoutFunctionKeyword(empty));
     });
     test(`${JSON.stringify(header)} in a method spelled as a function with no body`, () => {
-      expect(sparkdownErrors(`define X {\n  ${FUNCTION}${header}\n  }\nend\n`)).toEqual(empty);
+      expect(sparkdownErrors(`define X {\n  ${FUNCTION}${header}\n  end\n}\n`)).toEqual(empty);
     });
   }
 

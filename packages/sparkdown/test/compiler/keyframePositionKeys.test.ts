@@ -56,9 +56,9 @@ describe("keyframes written as position keys", () => {
     );
     expect(keyed).toEqual(listed);
     expect(keyed.keyframes).toEqual([
-      { offset: 0, opacity: "0" },
-      { offset: 0.4, opacity: "1" },
-      { offset: 1, opacity: "0" },
+      { offset: 0, opacity: 0 },
+      { offset: 0.4, opacity: 1 },
+      { offset: 1, opacity: 0 },
     ]);
   });
 
@@ -82,9 +82,9 @@ describe("keyframes written as position keys", () => {
       "swap",
     );
     expect(struct.keyframes).toEqual([
-      { offset: 0, opacity: "0" },
-      { offset: 0.5, opacity: "0.5" },
-      { offset: 1, opacity: "1" },
+      { offset: 0, opacity: 0 },
+      { offset: 0.5, opacity: 0.5 },
+      { offset: 1, opacity: 1 },
     ]);
   });
 
@@ -101,7 +101,7 @@ describe("keyframes written as position keys", () => {
       "animation",
       "precise",
     );
-    expect(struct.keyframes).toEqual([{ offset: 0.125, opacity: "0" }]);
+    expect(struct.keyframes).toEqual([{ offset: 0.125, opacity: 0 }]);
   });
 
   test("the list form with explicit offsets is unchanged", () => {
@@ -123,8 +123,8 @@ describe("keyframes written as position keys", () => {
       "ping",
     );
     expect(struct.keyframes).toEqual([
-      { offset: 0.75, opacity: "0" },
-      { offset: 1, opacity: "1" },
+      { offset: 0.75, opacity: 0 },
+      { offset: 1, opacity: 1 },
     ]);
   });
 
@@ -163,9 +163,9 @@ describe("keyframes written as position keys", () => {
       "dotted",
     );
     expect(struct.keyframes).toEqual([
-      { offset: 0, opacity: "0" },
-      { offset: 0.005, opacity: "0.5" },
-      { offset: 1, opacity: "1" },
+      { offset: 0, opacity: 0 },
+      { offset: 0.005, opacity: 0.5 },
+      { offset: 1, opacity: 1 },
     ]);
   });
 
@@ -236,7 +236,7 @@ describe("keyframes written as position keys", () => {
       "animation",
       "conflicting",
     );
-    expect(struct.keyframes).toEqual([{ offset: 0.25, opacity: "1" }]);
+    expect(struct.keyframes).toEqual([{ offset: 0.25, opacity: 1 }]);
   });
 
   test("mixing position keys with `{ … }` items is an error", () => {

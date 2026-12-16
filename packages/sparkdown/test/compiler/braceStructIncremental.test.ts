@@ -86,9 +86,9 @@ function posAt(text: string, offset: number) {
 }
 
 const EDITS = [
-  { name: "after a keyframe position", after: "from { opacity = 0 }" },
-  { name: "after a style selector block", after: "&.secondary { background-color = slate_50 }" },
-  { name: "after a morph container", after: "from { eyes { state = open } }" },
+  { name: "after a keyframe position", after: "(from) { opacity = 0 }" },
+  { name: "after a style selector block", after: '(&.secondary) { background_color = "slate_50" }' },
+  { name: "after a morph container", after: '(from) { eyes { state = "open" } }' },
   { name: "inside a multi-line block", after: "    duration = 0.4" },
 ];
 

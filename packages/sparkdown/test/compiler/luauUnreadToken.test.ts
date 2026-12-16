@@ -362,7 +362,7 @@ describe("each error has one reader", () => {
     }
     for (const header of ["f()", "function f()"]) {
       for (const line of ["local x = @5", "local a, b = 1, @5"]) {
-        const errors = read(context, `define X {\n  ${header}\n    ${line}\n  }\nend\n`).errors;
+        const errors = read(context, `define X {\n  ${header}\n    ${line}\n  end\n}\n`).errors;
         const inFunction = read(context, `function f()\n    ${line}\nend\n`).errors;
         expect(inFunction).toHaveLength(2);
         expect(errors).toEqual(inFunction.map((e) => e.replace(/^1:/, "2:").replace(/-1:/, "-2:")));

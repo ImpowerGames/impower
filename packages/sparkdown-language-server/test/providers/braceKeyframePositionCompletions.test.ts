@@ -73,7 +73,7 @@ describe("provider · keyframe position completions in brace bodies", () => {
         const item = items.find((i) => i.label === position);
         if (position === "to" && source.includes("fr|")) continue;
         expect(item, `${position} in ${source}`).toBeDefined();
-        expect(insertedText(item!)).toBe(`${position} {  }`);
+        expect(insertedText(item!)).toBe(`(${position}) {  }`);
         const { text, cursor } = accept(source, item!);
         expect(bracesBalanced(text), text).toBe(true);
         expect(insideBraces(text, cursor), text).toBe(true);

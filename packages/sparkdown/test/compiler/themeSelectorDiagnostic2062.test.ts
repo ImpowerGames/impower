@@ -58,7 +58,7 @@ describe("a mistyped @theme selector is diagnosed (#2062)", () => {
   });
 
   test("an unclosed @theme( gets only the missing-parenthesis error", () => {
-    const found = diagnose(style("@theme(dark"));
+    const found = diagnose(`style ink {\n  text-color = slate_20\n  @theme(dark {\n    text-color = slate_90\n  }\n}\n`);
     expect(found.filter((d) => d.includes(THEME))).toEqual([]);
     expect(found.some((d) => d.includes("Missing ')' to close the selector's parameter list"))).toBe(true);
   });

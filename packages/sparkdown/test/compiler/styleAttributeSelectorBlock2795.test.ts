@@ -22,14 +22,14 @@ describe("a `#name=value { ... }` block in a style body is a nested selector (#2
     const { style, messages } = compile(
       "define style.character_name {\n  (#variant=left) {\n    align_self = \"start\"\n    (@variant(left)) { opacity = 1 }\n  }\n}\n",
     );
-    expect(style?.["#variant=left"]).toEqual({ "align-self": "start", "@variant(left)": { opacity: "1" } });
+    expect(style?.["#variant=left"]).toEqual({ align_self: "start", "@variant(left)": { opacity: "1" } });
     expect(style?.[""]).toBeUndefined();
     expect(propWarnings(messages)).toEqual([]);
   });
 
   test("a quoted value keys the block by its selector", () => {
     const { style, messages } = compile('define style.character_name {\n  (#variant="left") {\n    align_self = "start"\n  }\n}\n');
-    expect(style?.['#variant="left"']).toEqual({ "align-self": "start" });
+    expect(style?.['#variant="left"']).toEqual({ align_self: "start" });
     expect(style?.[""]).toBeUndefined();
     expect(propWarnings(messages)).toEqual([]);
   });

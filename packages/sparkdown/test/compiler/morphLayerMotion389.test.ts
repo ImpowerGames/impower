@@ -71,7 +71,7 @@ describe("secondary states and layer motion in a morph declaration", () => {
     const text = morph('eyes { state = "open" }', 'eyes { state = "closed" }, brows { state = "down" }', 'eyes { state = "open" }, brows { state = "up" }');
     const issues = morphIssues(text);
     expect(issues).toContainEqual(
-      expect.objectContaining({ severity: 1, text: "down", message: expect.stringContaining("`brows` takes a `state` in a later keyframe but not in the first one") }),
+      expect.objectContaining({ severity: 1, text: '"down"', message: expect.stringContaining("`brows` takes a `state` in a later keyframe but not in the first one") }),
     );
     const program = compile(text);
     expect(program.morphs!.recipes["blink"]).toBeDefined();
@@ -88,10 +88,10 @@ describe("secondary states and layer motion in a morph declaration", () => {
   });
 
   test.each([
-    ["a bare length", 'nose { translate = "0 8" }', "0 8", "A bare number other than `0` needs `px`"],
-    ["an individual 3D rotation", 'nose { rotate = "x 30deg" }', "x 30deg", "Only 2D rotation is supported"],
-    ["a 3D function in a list", 'nose { transform = "translate(1px, 0) rotateY(10deg)" }', "translate(1px, 0) rotateY(10deg)", "3D transforms are not supported"],
-    ["a 3D origin", 'nose { transform_origin = "left top 5px" }', "left top 5px", "Only a 2D `transform_origin` is supported"],
+    ["a bare length", 'nose { translate = "0 8" }', '"0 8"', "A bare number other than `0` needs `px`"],
+    ["an individual 3D rotation", 'nose { rotate = "x 30deg" }', '"x 30deg"', "Only 2D rotation is supported"],
+    ["a 3D function in a list", 'nose { transform = "translate(1px, 0) rotateY(10deg)" }', '"translate(1px, 0) rotateY(10deg)"', "3D transforms are not supported"],
+    ["a 3D origin", 'nose { transform_origin = "left top 5px" }', '"left top 5px"', "Only a 2D `transform_origin` is supported"],
     ["an unknown layer property", 'nose { skew = "2deg" }', "skew", "Unknown morph field `skew`"],
   ])("%s is refused where it is written", (_name, container, text, message) => {
     const issues = morphIssues(morph('eyes { state = "open" }', `eyes { state = "closed" }, ${container}`));

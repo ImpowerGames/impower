@@ -65,13 +65,14 @@ describe("the `clear` and `carry` stream settings (I-2745)", () => {
       ["carry", "1.5"],
       ["carry", "all"],
     ]) {
-      const source = block(`  ${setting} = ${/^-?[0-9.]+$/.test(value!) ? value : `"${value}"`}`);
+      const written = /^-?[0-9.]+$/.test(value!) ? value : `"${value}"`;
+      const source = block(`  ${setting} = ${written}`);
       const line = source.split("\n").findIndex((text) => text.trim().startsWith(setting!));
       const found = compiled(source).found;
       expect(
         found.map(({ line, word, severity }) => [line, word, severity]),
         `${setting} = ${value}`,
-      ).toEqual([[line, value, 1]]);
+      ).toEqual([[line, written, 1]]);
       expect(found[0]!.message.startsWith(`\`${setting}\` should be`)).toBe(true);
     }
   });

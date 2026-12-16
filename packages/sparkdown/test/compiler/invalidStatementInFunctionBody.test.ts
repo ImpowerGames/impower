@@ -552,7 +552,7 @@ describe("a line in a function body that is not a Luau statement (#1158)", () =>
     expect(errorsOf(source).map((d) => [d.start!.line, d.message])).toEqual([
       [2, "Incomplete statement: expected assignment or a function call"],
       [2, "Incomplete statement: expected assignment or a function call"],
-      [3, "Expected identifier, got 'end'"],
+      [3, "Expected identifier, got '}'"],
     ]);
   });
 

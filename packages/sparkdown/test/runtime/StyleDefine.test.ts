@@ -126,7 +126,7 @@ describe("style · nested (breakpoints + selectors)", () => {
       $type: "style",
       $name: "speech_box",
       height: "100%",
-      "@screen-size(sm)": { width: "100%" },
+      "@screen_size(sm)": { width: "100%" },
       "> text": { color: "black", font_size: "3cqh" },
     });
   });

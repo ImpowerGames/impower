@@ -85,7 +85,7 @@ describe("editor help for the built-in chat's names (I-3293)", () => {
   });
 
   it("typing @ in a style offers `@typing` and `@speaker_repeated` with their help", () => {
-    const items = completeAt("define style.bubble {\n  @ty|\n}\n", styles, "@");
+    const items = completeAt("define style.bubble {\n  (@ty|)\n}\n", styles, "@");
     for (const state of ["typing", "speaker_repeated"]) {
       const item = items.find((i) => i.label === `@${state}`);
       expect(item, state).toBeDefined();
