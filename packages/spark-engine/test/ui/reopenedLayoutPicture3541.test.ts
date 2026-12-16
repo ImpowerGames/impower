@@ -90,8 +90,8 @@ const drawn = (h: UIHarness, name: string, index = 0) =>
 const worded = (h: UIHarness, name: string, index = 0) =>
   writes(h, "ui/write-text", name, index).length;
 
-const report = async (h: UIHarness, name: string, image: string) => {
-  const element = h.game.module.ui.findIds(name)[0];
+const report = async (h: UIHarness, name: string, image: string, index = 0) => {
+  const element = h.game.module.ui.findIds(name)[index];
   h.game.connection.receive({ jsonrpc: "2.0", method: "ui/style-image", params: { element, image } } as any);
   await flushMicrotasks(20);
 };
@@ -258,6 +258,68 @@ end
     const h = await start(source);
     await play(h, "Third.");
     expect(drawn(h, "bare", 1).at(-1)).toEqual(["PLAIN"]);
+    const loaded = await start(source, { loadCheckpoint: h.game.save() });
+    expect(drawn(loaded, "bare", 1).at(-1)).toEqual(["PLAIN"]);
+  });
+
+  for (const [how, before, after] of [
+    ["by number in both layouts", "[[open board]] [[open holder]] [[show emblem#0 SEAL]] [[show emblem#1 SEAL]]", "[[close holder]]"],
+    ["by number while closed", "[[open board]] [[show emblem#0 SEAL]]", "[[show emblem#1 SEAL]]"],
+    ["by name in both layouts", "[[open board]] [[open holder]] [[show emblem SEAL]]", "[[close holder]]"],
+    ["by a hide", "[[open board]] [[open holder]] [[hide emblem#1]]", "[[close holder]]"],
+  ]) {
+    test(`draws its style's picture where a line wrote ${how}`, async () => {
+      const source = `layout board {
+  emblem { image }
+}
+${HOLDER}
+scene start
+  ${before} First.
+  ${after} Second.
+  [[open holder]] Third.
+end
+`;
+      const h = await start(source);
+      await play(h, "Third.");
+      await report(h, "emblem", "PLAIN", 1);
+      expect(drawn(h, "emblem", 1)).toEqual([["PLAIN"]]);
+      const loaded = await start(source, { loadCheckpoint: h.game.save() });
+      await report(loaded, "emblem", "PLAIN", 1);
+      expect(drawn(loaded, "emblem", 1).flat()).not.toContain("SEAL");
+      expect(drawn(loaded, "emblem", 1).at(-1)).toEqual(["PLAIN"]);
+    });
+  }
+
+  test("draws its style's picture after a hide and a close", async () => {
+    const source = `${HOLDER}
+scene start
+  [[open holder]] [[hide emblem]] First.
+  [[close holder]] Second.
+  [[open holder]] Third.
+end
+`;
+    const h = await start(source);
+    await play(h, "Third.");
+    await report(h, "emblem", "PLAIN");
+    expect(drawn(h, "emblem")).toEqual([["PLAIN"]]);
+  });
+
+  test("keeps a picture shown by number beside an element an `if` holds", async () => {
+    const source = `layout board {
+  if true then
+    bare { image }
+  end
+}
+${HOLDER}
+scene start
+  [[open board]] [[open holder]] [[show bare SEAL]] First.
+  [[close holder]] Second.
+  [[open holder]] Third.
+  [[show bare#1 PLAIN]] Fourth.
+end
+`;
+    const h = await start(source);
+    await play(h, "Fourth.");
     const loaded = await start(source, { loadCheckpoint: h.game.save() });
     expect(drawn(loaded, "bare", 1).at(-1)).toEqual(["PLAIN"]);
   });

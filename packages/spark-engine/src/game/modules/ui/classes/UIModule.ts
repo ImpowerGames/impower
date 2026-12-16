@@ -2444,7 +2444,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       const counts = new Map<string, number>();
       for (const element of this.styleImageElements()) {
         const path = this.elementPath(element);
-        if (path !== undefined) {
+        if (path !== undefined && !this.inside(element, this._leavingRoots)) {
           const count = counts.get(path) ?? 0;
           counts.set(path, count + 1);
           places.set(element, `${path}@${count}`);
@@ -2777,7 +2777,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if ((!records && !this._transientStyleImages.size) || !this._root || this._game.replaying || this.context?.system?.simulating) {
       return;
     }
-    const live = new Map(this.styleImageElements().map((element) => [element.id, element]));
+    const live = new Map(
+      this.styleImageElements()
+        .filter((element) => !this.inside(element, this._leavingRoots))
+        .map((element) => [element.id, element]),
+    );
     for (const key of [...this._transientStyleImages.keys()]) {
       if (!live.has(key)) {
         this._transientStyleImages.delete(key);
@@ -8535,6 +8539,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
     const element = leaving?.element ?? entry.element;
     this._leavingRoots.add(element);
+    this._styleImagePlaces = undefined;
     const travel = this.streams.joinBeforeClose(name, instant);
     const styled =
       layoutArrivesByStyle("exit", clauses, this.looksOf({ layout: name })) && !instant && this.moving();
@@ -9222,7 +9227,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (texts.emptied.length > 0) {
       void this.text.change("layout open", texts.emptied);
     }
-    const pictures = leaving(Object.keys(this._state.image ?? {}));
+    const held = Object.entries(this._state.styleImageNames ?? {}).flatMap(([name, { holds }]) =>
+      Object.keys(holds).map((index) => (index === "*" ? name : `${name}#${index}`)),
+    );
+    const pictures = leaving([...new Set([...Object.keys(this._state.image ?? {}), ...held])]);
     this.image.forget(pictures.gone, pictures.emptied);
     this.forgetStyleImagesIn(changed);
   }
@@ -10629,10 +10637,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           delete $._clearedPictures?.[target];
           delete $._clearedStyleShows?.[target];
         }
-        const held = new Set(Object.keys($._state.image ?? {}).map((target) => $.targetElementName(target)));
-        for (const name of new Set(targets.map((target) => $.targetElementName(target)))) {
-          if (!held.has(name)) {
-            delete $._state.styleImageNames?.[name];
+        for (const target of targets) {
+          const [name, index = "*"] = target.split("#") as [string, string?];
+          const named = $._state.styleImageNames?.[name];
+          if (named) {
+            delete named.holds[index];
+            if (Object.keys(named.holds).length === 0) {
+              delete $._state.styleImageNames![name];
+            }
           }
         }
         if (emptied.length > 0) {
@@ -11124,13 +11136,16 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           $.followStyleImageShows(target, sequence);
         }
         if ($._state.pictureCleared) {
+          const numbered = target.includes("#") ? $.indexedPlace(target) : undefined;
           const refilled = new Set(
             !replaces
               ? $.markedPaths(target)
               : !target.includes("#")
                 ? [...$.contentPlaces(target).values()].flat()
                 : sequence.some((e) => e.control === "show" && e.assets?.length)
-                  ? [$.indexedPlace(target)]
+                  ? numbered === undefined && !$.context?.system?.simulating
+                    ? $.textElements(target).map((el) => $.elementPath(el))
+                    : [numbered]
                   : [],
           );
           $._state.pictureCleared = $._state.pictureCleared.filter((path) => !refilled.has(path));
