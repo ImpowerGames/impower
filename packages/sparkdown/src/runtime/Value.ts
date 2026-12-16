@@ -256,20 +256,7 @@ export class StringValue extends Value<string> {
     super(val || "");
 
     this._isNewline = this.value == "\n";
-    this._isInlineWhitespace = true;
-
-    if (this.value === null) return throwNullException("Value.value");
-
-    if (this.value.length > 0) {
-      this.value.split("").every((c) => {
-        if (c != " " && c != "\t") {
-          this._isInlineWhitespace = false;
-          return false;
-        }
-
-        return true;
-      });
-    }
+    this._isInlineWhitespace = !/[^ \t]/.test(val || "");
   }
   public get valueType() {
     return ValueType.String;

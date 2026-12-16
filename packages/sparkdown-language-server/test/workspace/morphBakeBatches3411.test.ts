@@ -480,3 +480,133 @@ end`;
     expect(recorded(key)).toBeUndefined();
   }, 60_000);
 });
+
+describe("a picture's problems while the project's morphs are baking (I-3517)", () => {
+  const TORN = BROKEN.replace("M-5,50", "M-6,50");
+  const PICTURES: [string, any][] = [
+    [BLOCKER, { uri: BLOCKER, text: BLOCKING }],
+    [BUNNY, { uri: BUNNY, text: BROKEN }],
+    [RABBIT, { uri: RABBIT, text: TORN }],
+  ];
+
+  const project = () => {
+    const server = setup([[MAIN, {}], ...PICTURES]);
+    const images: Image[] = [
+      { uri: BUNNY, name: "bunny", svg: BROKEN },
+      { uri: RABBIT, name: "rabbit", svg: TORN },
+      { uri: BLOCKER, name: "blocker", svg: BLOCKING },
+    ];
+    const compile = (...story: string[]) =>
+      server.workspace.onCompiledTextDocument({
+        textDocument: { uri: MAIN },
+        program: compileProgram(MAIN, `${BLINK}\n${story.join("\n")}\n`, images.filter(({ name }) => story.some((line) => line.includes(name))), false),
+      });
+    const baked = (count: number) => until(() => (server.workspace as any).morphDiagnostics.size === count);
+    const idle = async () => {
+      await until(() => (server.workspace as any).morphBakeBatches.size === 0);
+      await settle();
+    };
+    const shown = () =>
+      Object.fromEntries(
+        [BLOCKER, BUNNY, RABBIT].map((uri) => [uri, (server.publishes(uri).at(-1) ?? []).map((d: any) => `${d.code} ${d.message}`)]),
+      );
+    return { ...server, compile, baked, idle, shown };
+  };
+
+  const coldLoad = async (...story: string[]) => {
+    const cold = project();
+    cold.open();
+    cold.compile(...story);
+    await cold.idle();
+    return cold.shown();
+  };
+
+  it("an edit shows none of the unfinished batch, and the list settles as a cold load's", async () => {
+    const { publishes, state, open, compile, baked, idle, shown } = project();
+    compile("[[bunny]]", "[[blocker]]", "[[rabbit]]");
+    await until(() => state.blockerStarted);
+    await baked(2);
+    expect(publishes(BUNNY).flat()).toEqual([]);
+    compile("[[bunny]]", "[[blocker]]", "[[rabbit]]", "Hello.");
+    await settle();
+    expect(publishes(BUNNY).flat()).toEqual([]);
+    compile("[[bunny]]", "[[blocker]]", "[[rabbit]]");
+    open();
+    await idle();
+    expect(codes(publishes(BUNNY).at(-1))).toEqual(["morph-resource-missing"]);
+    expect(shown()).toEqual(await coldLoad("[[bunny]]", "[[blocker]]", "[[rabbit]]"));
+  }, 60_000);
+
+  it("a compile that finds nothing left to bake shows everything an unfinished batch held back", async () => {
+    const { publishes, state, compile, baked, shown } = project();
+    compile("[[bunny]]", "[[blocker]]");
+    await until(() => state.blockerStarted);
+    await baked(1);
+    compile("[[bunny]]");
+    expect(codes(publishes(BUNNY).at(-1))).toEqual(["morph-resource-missing"]);
+    expect(shown()).toEqual(await coldLoad("[[bunny]]"));
+  }, 60_000);
+
+  it("keeps the problems already shown while a new look bakes, drops those of a picture the edit removed, and settles as a cold load's", async () => {
+    const { publishes, state, open, compile, idle, shown } = project();
+    compile("[[bunny]]", "[[rabbit]]");
+    await idle();
+    const before = shown();
+    expect(before[BUNNY]).toHaveLength(1);
+    expect(before[RABBIT]).toHaveLength(1);
+    compile("[[bunny]]", "[[rabbit]]", "[[blocker]]", "[[bunny:eyes.open]]");
+    await until(() => state.blockerStarted);
+    expect(shown()).toEqual(before);
+    compile("[[bunny]]", "[[blocker]]", "[[bunny:eyes.open]]");
+    expect(publishes(RABBIT).at(-1)).toEqual([]);
+    expect(shown()[BUNNY]).toEqual(before[BUNNY]);
+    open();
+    await idle();
+    expect(shown()).toEqual(await coldLoad("[[bunny]]", "[[blocker]]", "[[bunny:eyes.open]]"));
+  }, 60_000);
+
+  it("shows everything once the batch ends with a picture that cannot be read", async () => {
+    const { workspace, publishes, state, open, compile, baked, idle } = project();
+    const read = (workspace as any).readMorphSource;
+    Object.assign(workspace, {
+      readMorphSource: (program: any, ref: any) => (ref.image === "rabbit" ? undefined : read.call(workspace, program, ref)),
+    });
+    compile("[[bunny]]", "[[blocker]]", "[[rabbit]]");
+    await until(() => state.blockerStarted);
+    await baked(2);
+    compile("[[bunny]]", "[[blocker]]", "[[rabbit]]", "Hello.");
+    expect(publishes(RABBIT).flat()).toEqual([]);
+    open();
+    await idle();
+    expect(codes(publishes(RABBIT).at(-1))).toEqual(["morph-source-unreadable"]);
+    expect(codes(publishes(BUNNY).at(-1))).toEqual(["morph-resource-missing"]);
+  }, 60_000);
+
+  it("shows everything when the script is closed while the batch runs", async () => {
+    const { workspace, state, open, compile, baked, idle, shown } = project();
+    compile("[[bunny]]", "[[blocker]]");
+    await until(() => state.blockerStarted);
+    await baked(1);
+    workspace.onCloseTextDocument({ textDocument: { uri: MAIN } });
+    open();
+    await idle();
+    expect(shown()[BUNNY]).toHaveLength(1);
+    expect(shown()).toEqual(await coldLoad("[[bunny]]", "[[blocker]]"));
+  }, 60_000);
+
+  it("shows everything when the story deleted during the batch is created again", async () => {
+    const { workspace, publishes, state, open, compile, baked, idle, shown } = project();
+    compile("[[bunny]]", "[[blocker]]");
+    await until(() => state.blockerStarted);
+    await baked(1);
+    workspace.onDeletedFile({ uri: MAIN, name: "main", ext: "sd", type: "script" });
+    open();
+    await settle();
+    expect(publishes(BUNNY).flat()).toEqual([]);
+    workspace.onCreatedFile({ uri: MAIN, name: "main", ext: "sd", type: "script" });
+    compile("[[bunny]]", "[[blocker]]");
+    await idle();
+    expect(shown()[BUNNY]).toHaveLength(1);
+    expect(shown()).toEqual(await coldLoad("[[bunny]]", "[[blocker]]"));
+  }, 60_000);
+});
