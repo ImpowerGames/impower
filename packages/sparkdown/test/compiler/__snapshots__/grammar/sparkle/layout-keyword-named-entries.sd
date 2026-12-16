@@ -12,9 +12,9 @@ theme label {
 }
 }
 
-define style.panel {
-"store label"
-"define hero as character with"
-(style inner as base) {
+style panel {
+store label
+define hero as character with
+style inner as base {
 }
 }

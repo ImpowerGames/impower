@@ -20,7 +20,10 @@ define style.card {
   (&::-webkit-slider-thumb) {
     color = "red"
   }
-  (@container style(--label: 'width: sm )')) {
-    color = "red"
+}
+
+style quoted {
+  @container style(--label: 'width: sm )') {
+    color = red
   }
 }

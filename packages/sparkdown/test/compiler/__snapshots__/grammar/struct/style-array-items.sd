@@ -1,6 +1,6 @@
-define style.list {
-  (items) {
-    "first"
-    "second"
+style list {
+  items {
+    first
+    second
   }
 }
