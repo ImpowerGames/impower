@@ -1187,13 +1187,6 @@ export class MorphPlayback {
     this.makeRoom(0, 0);
   }
 
-  outdate(drawings: ReadonlyMap<string, number>) {
-    for (const key of drawings.keys()) {
-      const held = this.drawnAhead(key);
-      if (held) held.stale = true;
-    }
-  }
-
   endForecast() {
     for (const drawing of [...this.drawings.values()]) {
       if ((drawing.stale || drawing.distance === undefined) && drawing.holders.idle) this.dropDrawing(drawing);
