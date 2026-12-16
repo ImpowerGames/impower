@@ -502,8 +502,8 @@ export function attributeWalk(events, clicked, uri) {
     const beats = events.filter((e) => e.kind === "received" && e.t >= from && e.beat.startsWith(script) && beatLine(e.beat) >= line);
     const starts = (e) => beatLine(e.beat) <= last;
     const other = beats.find((e) => e.t < next);
-    const displayed = pathsBetween(own, from, next).length > 0;
-    const received = beats.findLast((e) => e.t < next && starts(e)) ?? (other || displayed ? undefined : beats.find(starts));
+    const repeated = pathsBetween(own, from, next).at(-1) === "repeat";
+    const received = beats.findLast((e) => e.t < next && starts(e)) ?? (other || repeated ? undefined : beats.find(starts));
     const painted = received && own.find((e) => e.kind === "painted" && e.beat === received.beat);
     if (painted) return { ...sample, ...timeClick(own, click, received, reached), firstPortrait: firstLooks.has(painted) };
     if (!received && other) return { ...sample, noBeat: `shows the beat of line ${beatLine(other.beat)}` };
@@ -709,8 +709,8 @@ const clickShown = (at) => {
   const pressed = log.findLast((e) => e.kind === "click")?.t ?? Infinity;
   const since = log.filter((e) => e.t >= pressed);
   const received = since.findLast((e) => e.kind === "received" && Number(/:(\d+) #/.exec(e.beat)?.[1]) >= (at.from ?? 0));
-  const displayed = since.some((e) => e.kind === "measure" && e.name.startsWith("player displayPreview path "));
-  return since.some((e) => e.kind === "state" && e.position?.uri === at.uri && e.position?.line === at.line) && (received ? since.some((e) => e.kind === "painted" && e.beat === received.beat) : displayed);
+  const repeated = since.findLast((e) => e.kind === "measure" && e.name.startsWith("player displayPreview path "))?.name.endsWith(" repeat");
+  return since.some((e) => e.kind === "state" && e.position?.uri === at.uri && e.position?.line === at.line) && (received ? since.some((e) => e.kind === "painted" && e.beat === received.beat) : repeated);
 };
 const takesClick = ({ x, y }) => {
   let el = document.elementFromPoint(x, y);

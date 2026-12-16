@@ -947,7 +947,7 @@ await check("a click the page handles, or whose beat arrives, only after the nex
   const handledLate = walked([[{ t: 1350, ts: 1000, kind: "click" }, caretOn(1352, 10)], [{ t: 1353, ts: 1300, kind: "click" }, caretOn(1355, 12), reachedAt(1400, 12)], beatAt(12, 2, { received: 1390, fired: 1395, painted: 1410 })], 10, 12);
   assert.deepEqual(handledLate.map((s) => [s.overtaken, s.ms, s.failure]), [[true, undefined, undefined], [undefined, 110, undefined]]);
   assert.deepEqual(handledLate.map((s) => s.events.filter((e) => e.kind === "click").map((e) => e.ts)), [[1000], [1300]]);
-  const receivedLate = walked([[pressed(1300), caretOn(1303, 12), reachedAt(1595, 12)], beatAt(12, 3, { received: 1605 }), [pressed(1600), caretOn(1603, 14), reachedAt(1700, 14)], beatAt(14, 4, { received: 1690, fired: 1695, painted: 1710 })], 12, 14);
+  const receivedLate = walked([[pressed(1300), caretOn(1303, 12), measure(1590, 1, "player displayPreview path full checkpoint"), reachedAt(1595, 12)], beatAt(12, 3, { received: 1605 }), [pressed(1600), caretOn(1603, 14), reachedAt(1700, 14)], beatAt(14, 4, { received: 1690, fired: 1695, painted: 1710 })], 12, 14);
   assert.deepEqual(receivedLate.map((s) => [s.overtaken, s.noBeat, s.ms]), [[true, undefined, undefined], [undefined, undefined, 110]]);
 });
 
@@ -1065,6 +1065,7 @@ function clickPage(text, { slip = 0, step = 1000, paintAfter = () => 80, beatsLa
     window.__measureState = { position };
     log.push({ t: at + 3, kind: "caret", line });
     const starts = lines[line].endsWith(":") ? line + 1 : line;
+    log.push(measure(at + 20, 1, `player displayPreview path ${starts === shown ? "repeat" : "full checkpoint"}`));
     if (starts !== shown) {
       shown = starts;
       const beat = `main.sd:${starts + 1} #${++beats}`;
@@ -1072,7 +1073,6 @@ function clickPage(text, { slip = 0, step = 1000, paintAfter = () => 80, beatsLa
       (beatsLast ? held : log).push({ t: at + 30, kind: "received", beat }, { t: painted - 10, kind: "fired", beat }, { t: painted, kind: "painted", beat, portraits: /\[\[(.+)\]\]/.exec(lines[starts])?.slice(1) ?? [] });
     }
     log.push({ t: at + 50, kind: "state", completion: null, position, programVersion: 1 });
-    (beatsLast ? held : log).push(measure(at + 45, 1, "player displayPreview path full"));
   };
   const page = {
     evaluate: async (fn, arg) => {
