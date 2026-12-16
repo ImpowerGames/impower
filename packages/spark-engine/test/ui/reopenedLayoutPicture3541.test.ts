@@ -500,6 +500,49 @@ end
     expect(drawn(loaded, "bare", 0)).toEqual([]);
   });
 
+  test("ends a stepped-back beat's layouts when the line closes its text layout and opens it again by itself", async () => {
+    const h = createHarness(
+      `${DEFS}
+define ADA as character with
+  name = "ADA"
+end
+layout dialogue {
+  bare { image }
+  dialogue #clear { text }
+}
+layout board { bare { image } }
+layout holder { bare { image } }
+scene start
+  [[open board]] [[show bare SEAL]] ADA: First.
+  [[close dialogue]] [[open holder]] ADA: Second.
+  ADA: Third.
+end
+`,
+      0,
+      {
+        reactive: true,
+        autoOpenAll: false,
+        beforeConnect: (game: any) => {
+          game.context.system.previewing = undefined;
+          game.context.system.composeBeats = true;
+        },
+      },
+    );
+    await h.ready;
+    h.game.start();
+    const at = () => h.game.story.currentText?.trim();
+    for (let i = 0; i < 12 && at() !== "Third."; i += 1) {
+      await settle(h);
+      await clickToContinue(h);
+    }
+    await settle(h);
+    expect(at()).toBe("Third.");
+    expect((await h.game.rollBack("beat")).moved).toBe(true);
+    await settle(h);
+    expect(at()).toBe("Second.");
+    expect((h.game.module.ui as any)._layoutsAfterBeat).toBeUndefined();
+  });
+
   test("is empty again when the reader steps back from a line that filled it", async () => {
     const h = createHarness(
       `${DEFS}

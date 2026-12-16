@@ -348,6 +348,45 @@ SAM [send]: reply >
     expect(ui(h)._state.styleImage?.[emblem]).toBeUndefined();
   });
 
+  test("a layout that closes while its entry travels keeps no style picture record from a report the player sends meanwhile (#3541)", async () => {
+    const script = `define SEAL as image with
+  src = "https://example.com/seal.svg"
+end
+
+define PLAIN as image with
+  src = "https://example.com/plain.svg"
+end
+
+layout holder { emblem { image } }
+
+style emblem { image = PLAIN }
+
+${source(
+  "  clear = run",
+  `
+MIA [receive]: one
+[[show emblem SEAL]]
+SAM [send]: reply >
+[[close phone]] MIA: away >
+`,
+)
+  .replace("  handset {", "  emblem { image }\n  handset {")
+  .replace("  [[open phone]]\n", "  [[open phone]] [[open holder]]\n")}`;
+    const h = await startHeld(script, "reply");
+    const leaving = ui(h)._mountedLayouts.get("phone").element;
+    const emblem = ui(h).findIds("emblem").find((id: string) => id.startsWith(`${leaving.id}-`));
+    await pressHeld(h);
+    expect(ui(h).attached(leaving)).toBe(true);
+    expect(ui(h)._state.styleImage?.[emblem]).toBeUndefined();
+    h.game.connection.receive({
+      jsonrpc: "2.0",
+      method: "ui/style-image",
+      params: { element: emblem, image: "PLAIN" },
+    } as any);
+    await flushMicrotasks(20);
+    expect(ui(h)._state.styleImage?.[emblem]).toBeUndefined();
+  });
+
   test("with no clear the entry's `@show` starts with its move rather than after it", async () => {
     const h = await startHeld(
       source(

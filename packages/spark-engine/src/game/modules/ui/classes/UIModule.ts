@@ -2895,7 +2895,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected receiveStyleImage(params: StyleImageParams): void {
     const element = this.findElementById(params.element);
-    if (!element || !this.holdsStyleImage(element)) {
+    if (!element || !this.holdsStyleImage(element) || this.inside(element, this._leavingRoots)) {
       return;
     }
     const reports = this._styleReports;
