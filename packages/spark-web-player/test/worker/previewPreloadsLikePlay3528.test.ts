@@ -212,6 +212,32 @@ describe("the stopped preview preloads what PLAY preloads at the same line (#352
     expect(hints.map((m) => [names(m.params.cursor), m.params.predicted])).toEqual([[["mia"], null]]);
   }, 120_000);
 
+  it("sends nothing again after an edit that leaves the files ahead the same, and the new list after one that changes it", async () => {
+    const line = lineOf("Line two.");
+    const harness = await open(line);
+    const edit = async (at: number, from: string, text: string) => {
+      const start = SOURCE.split("\n")[at]!.indexOf(from);
+      const page = harness.toRouter.length;
+      const worker = harness.toPage.length;
+      await harness.edit([
+        {
+          range: { start: { line: at, character: start }, end: { line: at, character: start + from.length } },
+          text,
+        },
+      ]);
+      await harness.compile();
+      await harness.select(line);
+      await settle(40);
+      return { page: harness.toRouter.slice(page), worker: harness.toPage.slice(worker) };
+    };
+    const worded = await edit(line, "two", "2");
+    expect(writtenText(worded.page)).toContain("Line 2.");
+    expect(ops(worded.page).filter((m) => m.method === "assets/prefetch")).toEqual([]);
+    expect(worded.worker.filter((m) => PreviewHintMessage.type.isNotification(m))).toEqual([]);
+    const swapped = await edit(lineOf("[[show portrait rex]]"), "rex", "attic");
+    expect(inPage(swapped.page)).toEqual(keyed([["attic", "mia"], []]));
+  }, 120_000);
+
   it("asks for no prediction from the page while PLAY runs", async () => {
     const harness = await open(lineOf("Line one."), true);
     await harness.controller.startGameAndApp();

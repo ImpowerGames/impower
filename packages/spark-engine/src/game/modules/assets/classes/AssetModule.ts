@@ -5,6 +5,7 @@ import { type LoadInstruction } from "../../../core/types/Instruction";
 import { type Instructions } from "../../../core/types/Instructions";
 import {
   AssetPinCoordinator,
+  type PredictedBatch,
   type AssetTransportHost,
 } from "../pins/AssetPinCoordinator";
 import {
@@ -154,9 +155,13 @@ export class AssetModule extends Module<
     if (executing != null) {
       return executing;
     }
-    const previewed = this.context.system.previewing;
-    return typeof previewed === "number" && this._game.sceneOf(previewed) === scene
-      ? previewed
+    const standing =
+      this.context.system.previewing ??
+      this._game.runtimeState.pathsExecutedThisFrame
+        .toArray()
+        .findLast((entry) => typeof entry === "number");
+    return typeof standing === "number" && this._game.sceneOf(standing) === scene
+      ? standing
       : null;
   }
 
@@ -254,6 +259,14 @@ export class AssetModule extends Module<
     }
   }
 
+  hasPredicted(batches: readonly PredictedBatch[]): boolean {
+    return this._pins.hasPredicted(batches);
+  }
+
+  forgetPrediction(): void {
+    this._pins.forgetPrediction();
+  }
+
   onPreviewAudioChanged(): void {
     if (!this.silent) {
       this.predictShown();
@@ -317,7 +330,11 @@ export class AssetModule extends Module<
     }
     this._pins.dropUnstackedScenePins(scene, stack);
     this._pins.showReachedLoads();
-    this.predictFrom(scene, this.shownAddressIn(scene), true);
+    const address = this.shownAddressIn(scene);
+    const ahead = this._predictor.predictFrom(scene, address, false, this.media);
+    if (ahead.length === 0 || !this._pins.hasPredicted(ahead)) {
+      this.predictFrom(scene, address, true);
+    }
   }
 
   override onProgramUpdate(): void {

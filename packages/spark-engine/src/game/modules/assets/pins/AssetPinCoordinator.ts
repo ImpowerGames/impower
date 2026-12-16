@@ -48,6 +48,11 @@ interface CollectedLoadPlan {
   transition: string | undefined;
 }
 
+export interface PredictedBatch {
+  items: AssetItem[];
+  priority: 2 | 3;
+}
+
 export class AssetPinCoordinator {
   protected readonly _resolver: AssetItemResolver;
 
@@ -67,7 +72,7 @@ export class AssetPinCoordinator {
 
   protected _shownLoads: string[] = [];
 
-  protected _predicted = true;
+  protected _predicted: string | undefined = "[]";
 
   protected _restorePending = false;
 
@@ -133,8 +138,10 @@ export class AssetPinCoordinator {
     );
   }
 
-  predict(batches: readonly { items: AssetItem[]; priority: 2 | 3 }[]): void {
-    const predicted = [
+  protected listed(
+    batches: readonly PredictedBatch[],
+  ): PredictedBatch[] {
+    return [
       ...batches,
       ...this._shownLoads.flatMap((name) => {
         const entry = this._host.sceneAssets?.[name];
@@ -142,11 +149,22 @@ export class AssetPinCoordinator {
           ? [{ items: this.sceneLoadItems(entry), priority: 2 as const }]
           : [];
       }),
-    ].filter(({ items }) => items.length > 0);
-    if (this._host.destroyed || (predicted.length === 0 && !this._predicted)) {
+    ]
+      .filter(({ items }) => items.length > 0)
+      .map(({ items, priority }) => ({ items, priority }));
+  }
+
+  hasPredicted(batches: readonly PredictedBatch[]): boolean {
+    return JSON.stringify(this.listed(batches)) === this._predicted;
+  }
+
+  predict(batches: readonly PredictedBatch[]): void {
+    const predicted = this.listed(batches);
+    const list = JSON.stringify(predicted);
+    if (this._host.destroyed || list === this._predicted) {
       return;
     }
-    this._predicted = predicted.length > 0;
+    this._predicted = list;
     if (predicted.length === 0) {
       predicted.push({ items: [], priority: 2 });
     }
@@ -159,6 +177,10 @@ export class AssetPinCoordinator {
         }),
       );
     });
+  }
+
+  forgetPrediction(): void {
+    this._predicted = undefined;
   }
 
   release(pins: string[], drop: boolean): void {

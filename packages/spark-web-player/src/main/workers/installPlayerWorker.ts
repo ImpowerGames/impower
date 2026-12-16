@@ -49,6 +49,7 @@ import { editedLines } from "../utils/editedLines";
 import {
   planPreviewCompileHint,
   planPreviewHint,
+  type PreviewHintItems,
   type PreviewHintState,
 } from "../utils/previewHint";
 import { workerBeatOnly, type StandingDisplay } from "./classifyDisplay";
@@ -413,6 +414,39 @@ export function installPlayerWorker(connection: MessageConnection) {
   });
 
   let hintedSelection: HintedSelection | undefined;
+  let hintedCursor: string | undefined;
+  let hintedPrediction: string | undefined;
+
+  const sendHint = ({ cursor, predicted }: PreviewHintItems) => {
+    const cursorList = JSON.stringify(cursor);
+    const predictedList = predicted ? JSON.stringify(predicted) : hintedPrediction;
+    const replaces =
+      predicted != null &&
+      predictedList !== hintedPrediction &&
+      !gameState.game?.module.assets.hasPredicted([
+        { items: predicted.scene, priority: 2 },
+        { items: predicted.successors, priority: 3 },
+      ]);
+    if (cursorList === hintedCursor && !replaces) {
+      return;
+    }
+    hintedCursor = cursorList;
+    hintedPrediction = predictedList;
+    if (replaces) {
+      gameState.game?.module.assets.forgetPrediction();
+    }
+    connection.sendNotification(PreviewHintMessage.type, {
+      cursor,
+      predicted: replaces ? predicted : null,
+    });
+  };
+
+  const forgetHint = () => {
+    lastHint = undefined;
+    hintedCursor = undefined;
+    hintedPrediction = undefined;
+    gameState.game?.module.assets.forgetPrediction();
+  };
 
   const sendPreviewHint = (params: HintedSelection) => {
     try {
@@ -433,10 +467,7 @@ export function installPlayerWorker(connection: MessageConnection) {
       }
       lastHint = plan.state;
       hintedSelection = params;
-      connection.sendNotification(PreviewHintMessage.type, {
-        cursor: plan.cursor,
-        predicted: plan.predicted,
-      });
+      sendHint(plan);
     } catch (e) {
       console.warn("Could not prefetch the selected scene's images:", e);
     }
@@ -457,10 +488,7 @@ export function installPlayerWorker(connection: MessageConnection) {
         previewAudio,
       );
       if (cursor.length > 0) {
-        connection.sendNotification(PreviewHintMessage.type, {
-          cursor,
-          predicted: null,
-        });
+        sendHint({ cursor, predicted: null });
       }
     } catch (e) {
       console.warn("Could not prefetch the suggestion's images:", e);
@@ -1010,6 +1038,7 @@ export function installPlayerWorker(connection: MessageConnection) {
     lastRun = ending.game.runMenus(ending.prefix);
     current = undefined;
     gameState.running = undefined;
+    forgetHint();
     ending.game.destroy();
     ending.channel?.close();
     ending.stop();

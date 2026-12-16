@@ -1390,6 +1390,7 @@ end
     await h.ready;
     h.reset();
     const assets: any = h.game.module.assets;
+    assets.forgetPrediction();
     assets.onEnterScene("A", null, []);
     const prefetches = byMethod(h.messages, "assets/prefetch");
     expect(prefetches.map((m) => m.params.priority)).toEqual([2]);
