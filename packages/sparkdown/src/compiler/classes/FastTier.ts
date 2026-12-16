@@ -60,22 +60,32 @@ export class FastTier {
   }
 
   diagnostics(uri: string): FastTierDiagnostics | undefined {
+    const steps = this.diagnosticSteps(uri);
+    let step = steps.next();
+    while (!step.done) {
+      step = steps.next();
+    }
+    return step.value;
+  }
+
+  *diagnosticSteps(uri: string): Generator<void, FastTierDiagnostics | undefined> {
     const document = this.documents.get(uri);
     const tree = document ? this.documents.tree(uri) : undefined;
     if (!document || !tree) {
       return undefined;
     }
     const annotations = this.documents.annotations(uri);
-    return fastTierDiagnostics(uri, document, tree, annotations.validations, {
-      luau: true,
-      rules: this._scriptRules.diagnostics(document, tree, { uri, ...this._names }),
-      lowering: hasLuauExtension(uri)
-        ? []
-        : loweringDiagnostics(uri, document, {
-            compilations: annotations.compilations,
-            topLevel: () => topLevelStatements(topLevelNodes(tree), (from, to) => document.read(from, to)),
-          }),
-      lints: scriptLintDiagnostics(uri, document, tree),
-    });
+    const rules = this._scriptRules.diagnostics(document, tree, { uri, ...this._names });
+    yield;
+    const lowering = hasLuauExtension(uri)
+      ? []
+      : loweringDiagnostics(uri, document, {
+          compilations: annotations.compilations,
+          topLevel: () => topLevelStatements(topLevelNodes(tree), (from, to) => document.read(from, to)),
+        });
+    yield;
+    const lints = scriptLintDiagnostics(uri, document, tree);
+    yield;
+    return fastTierDiagnostics(uri, document, tree, annotations.validations, { luau: true, rules, lowering, lints });
   }
 }
