@@ -8,7 +8,6 @@ import { Weave } from "../../inkjs/compiler/Parser/ParsedHierarchy/Weave";
 import type { SparkdownSyntaxNodeRef } from "../types/SparkdownSyntaxNodeRef";
 import { topLevelStatements } from "../utils/declarationOnly";
 import { documentText } from "../utils/documentString";
-import { indexOfWord } from "../utils/indexOfWord";
 import { nodeNameSet } from "../utils/nodeNameSet";
 import {
   addToWeave,
@@ -136,16 +135,13 @@ export class LoweredScript implements ScriptStory {
 
   protected named(flow: FlowBase, statementFrom: number): LoweredFlow | undefined {
     const name = flow.identifier?.name;
-    const at = flow.debugMetadata;
+    const at = flow.identifier?.debugMetadata;
     if (!name || !at) return undefined;
     const text = this.text;
     const firstLine = text.lineAt(statementFrom).number - 1;
-    const line = text.line(firstLine + at.startLineNumber);
-    const found = indexOfWord(line.text, name);
-    if (found >= 0) return { name, from: line.from + found, to: line.from + found + name.length };
     return {
       name,
-      from: line.from + at.startCharacterNumber - 1,
+      from: text.line(firstLine + at.startLineNumber).from + at.startCharacterNumber - 1,
       to: text.line(firstLine + at.endLineNumber).from + at.endCharacterNumber - 1,
     };
   }
