@@ -16,9 +16,10 @@ export class HeldReports {
 
   constructor(protected _host: HeldReportsHost) {}
 
-  hold(): void {
+  hold(): number {
     this._displays += 1;
     this._holding = true;
+    return this._displays;
   }
 
   report(name: string, run: () => void): void {
@@ -31,8 +32,7 @@ export class HeldReports {
     this._limit ??= setTimeout(() => this.release(), REPORT_HOLD_LIMIT_MS);
   }
 
-  releaseOnceShown(): void {
-    const display = this._displays;
+  releaseOnceShown(display = this._displays): void {
     const check = () => {
       if (display !== this._displays || !this._holding) {
         return;

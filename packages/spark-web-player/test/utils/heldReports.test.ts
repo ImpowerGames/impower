@@ -67,6 +67,23 @@ describe("the reports held while a beat is shown (I-3554)", () => {
     expect(sent).toEqual(["overtaking"]);
   });
 
+  it("sends them once the display is shown when a later display stops before it holds", () => {
+    const holding = reports.hold();
+    report("executed");
+    reports.releaseOnceShown(holding);
+    vi.advanceTimersByTime(FRAME_MS + 1);
+    expect(sent).toEqual(["executed"]);
+  });
+
+  it("keeps holding for a later display that holds before the earlier one finishes", () => {
+    const earlier = reports.hold();
+    report("executed", "earlier");
+    reports.hold();
+    reports.releaseOnceShown(earlier);
+    vi.advanceTimersByTime(3 * FRAME_MS);
+    expect(sent).toEqual([]);
+  });
+
   it("sends them at the limit when no display ever finishes, however many overtake", () => {
     reports.hold();
     report("executed", "first");

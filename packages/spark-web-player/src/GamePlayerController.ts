@@ -4345,7 +4345,7 @@ export class GamePlayerController {
     if (this._previewBeat) this._previewBeat.confirmed = false;
     this.updateStoppedPreviewOutput();
     const shown = this._completionShown;
-    this._reports.hold();
+    const holding = this._reports.hold();
     let result:
       | {
           displayed: boolean;
@@ -4384,9 +4384,7 @@ export class GamePlayerController {
     } finally {
       this._displayWaiters.delete(ended);
     }
-    if (update === this._previewUpdates) {
-      this._reports.releaseOnceShown();
-    }
+    this._reports.releaseOnceShown(holding);
     if (result.displayed && result.path) {
       const name = `player displayPreview path ${result.path}${result.refused ? ` ${result.refused}` : ""}`;
       profile("start", name);

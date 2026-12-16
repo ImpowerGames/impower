@@ -428,6 +428,196 @@ scene other
 end
 `;
 
+const TEXTBOX = `  textbox {
+    character_name #clear { text }
+    dialogue #clear { text }
+    action #clear { text }
+  }`;
+
+const OUTLASTING: { name: string; text: string; beats: string[] }[] = [
+  {
+    name: "a picture in an element whose name another layout clears",
+    text: `${IMAGES}
+layout other {
+  portrait #clear { image }
+}
+layout main {
+  stage { portrait { image } }
+${TEXTBOX}
+}
+scene start
+  Action zero.
+  [[show portrait HAPPY]]
+  Action one.
+end
+`,
+    beats: ["Action one.", "Action zero.", "Action one."],
+  },
+  {
+    name: "a picture in an element whose name the player's own layouts clear",
+    text: `${IMAGES}
+layout main {
+  textbox {
+    character_name #clear { text }
+    dialogue {
+      image
+      text
+    }
+    action #clear { text }
+  }
+}
+scene start
+  Action zero.
+  [[show dialogue HAPPY]]
+  Action one.
+  HERO: Dialogue text.
+  Action two.
+end
+`,
+    beats: ["Action two.", "Action one.", "Action zero."],
+  },
+  {
+    name: "words in an element a component lays out",
+    text: `component note_box {
+  note { text }
+}
+layout main {
+  note_box
+${TEXTBOX}
+}
+scene start
+  Action zero.
+  @note: Important note.
+  Action one.
+end
+`,
+    beats: ["Action one.", "Action zero.", "Action one."],
+  },
+  {
+    name: "own words in a child named by its class",
+    text: `layout main {
+  textbox {
+    action #clear { text }
+    title #clear { caption.text "Meanwhile" }
+    subtitle #clear { outline.stroke "Meanwhile" }
+  }
+}
+scene start
+  Action one.
+  ^: Later.
+  Action two.
+end
+`,
+    beats: ["Action one.", "Later.", "Action two."],
+  },
+  {
+    name: "a picture beside words the line keeps",
+    text: `${IMAGES}
+layout main {
+  card {
+    image
+    text
+  }
+${TEXTBOX}
+}
+scene start
+  Action zero.
+  @card: Card words.
+  Action one.
+  [[show card HAPPY]]
+  Action two.
+end
+`,
+    beats: ["Action two.", "Action one.", "Action zero."],
+  },
+  {
+    name: "a picture shown over an element's own picture and then hidden",
+    text: `${IMAGES}
+layout main {
+  stage { illustration { image "MAP" } }
+${TEXTBOX}
+}
+scene start
+  Action zero.
+  [[show illustration BOX]]
+  Action one.
+  [[hide illustration]]
+  Action two.
+  Action three.
+end
+`,
+    beats: ["Action zero.", "Action two.", "Action three.", "Action one.", "Action three."],
+  },
+];
+
+const KEEPING: { name: string; text: string }[] = [
+  {
+    name: "a box with a picture of its own and words from each line",
+    text: `${IMAGES}
+layout main {
+  textbox {
+    dialogue #clear {
+      image "BOX"
+      text
+    }
+  }
+}
+scene start
+  HERO: Line one.
+  HERO: Line two.
+  HERO: Line three.
+end
+`,
+  },
+  {
+    name: "empty content elements with a style of their own",
+    text: `${IMAGES}
+layout main {
+  stage { portrait #clear { image #opacity="0.9" } }
+  textbox { dialogue #clear { text #color="white" } }
+}
+scene start
+  HERO:
+    [[show portrait HAPPY]]
+    Line one.
+  HERO:
+    [[show portrait SAD]]
+    Line two.
+  HERO: Line three.
+end
+`,
+  },
+  {
+    name: "a component that wraps an empty content element",
+    text: `component wrap { slot }
+layout main {
+  textbox { dialogue #clear { wrap { text } } }
+}
+scene start
+  HERO: Line one.
+  HERO: Line two.
+  HERO: Line three.
+end
+`,
+  },
+  {
+    name: "a layout that compares a value with words",
+    text: `store mode = "dark"
+layout main {
+  if mode == "dark" then
+    badge { text "Dark" }
+  end
+  textbox { dialogue #clear { text } }
+}
+scene start
+  HERO: Line one.
+  HERO: Line two.
+  HERO: Line three.
+end
+`,
+  },
+];
+
 type Harness = Awaited<ReturnType<typeof createPlayerHarness>>;
 
 const harnesses: Harness[] = [];
@@ -450,7 +640,22 @@ interface Shown {
   text: string;
   path: unknown;
   saved: unknown;
+  contents: Record<string, string[]>;
 }
+
+const contentsOf = (ui: any): Record<string, string[]> => {
+  const contents: Record<string, string[]> = {};
+  const visit = (el: any, at: string) => {
+    const held = ui._contents?.get(el);
+    const hidden = ui._showingHidden?.has(el) ? ["hidden"] : [];
+    if (held?.size || hidden.length) {
+      contents[at] = [...(held ?? []), ...hidden].sort();
+    }
+    (el.children ?? []).forEach((child: any, i: number) => visit(child, `${at}/${i}:${child.name}`));
+  };
+  visit(ui._root, "");
+  return contents;
+};
 
 async function walk(text: string, beats: readonly string[], refuse: boolean): Promise<Shown[]> {
   const h = await createPlayerHarness({
@@ -475,6 +680,7 @@ async function walk(text: string, beats: readonly string[], refuse: boolean): Pr
       text: (h.overlay.textContent ?? "").replace(/\s+/g, " "),
       path: (h.workerState.player as any).lastDisplayPath?.(),
       saved: structuredClone(game.module.ui.state),
+      contents: contentsOf(game.module.ui),
     });
   }
   harnesses.splice(harnesses.indexOf(h), 1);
@@ -492,6 +698,7 @@ async function walksAlike(text: string, beats: readonly string[]): Promise<Shown
     const at = `${i}: ${step.beat}`;
     expect({ at, frame: step.frame }).toEqual({ at, frame: full[i]!.frame });
     expect({ at, saved: step.saved }).toEqual({ at, saved: full[i]!.saved });
+    expect({ at, contents: step.contents }).toEqual({ at, contents: full[i]!.contents });
   }
   return own;
 }
@@ -605,6 +812,15 @@ describe("a click on another line of the scene (I-3554)", () => {
     const beats = ["Action two.", "Spoken.", "Spoken again.", "Action two.", "Spoken.", "Spoken again."];
     const shown = await walksAlike(BOXED, beats);
     expect(pathsOf(shown)).toEqual(every("beat", 5));
+  }, 240_000);
+
+  it.each(OUTLASTING)("builds the screen again where $name would outlast a full display", async ({ text, beats }) => {
+    await walksAlike(text, beats);
+  }, 240_000);
+
+  it.each(KEEPING)("keeps the screen with $name", async ({ text }) => {
+    const shown = await walksAlike(text, ["Line one.", "Line two.", "Line three."]);
+    expect(pathsOf(shown)).toEqual(every("beat", 2));
   }, 240_000);
 
   it("shows the pictures a style gives as a full display shows them", async () => {
