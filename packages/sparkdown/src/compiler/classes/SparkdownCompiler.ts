@@ -4717,7 +4717,7 @@ export class SparkdownCompiler {
           const existing = getContextEntry(context, type, name);
           setContextEntry(context, type, name,
             existing && !REPLACE_TYPES.has(type)
-              ? this.inheritDefaults(existing, struct)
+              ? this.inheritDefaults(existing, struct, type === "style")
               : struct,
           );
         }
@@ -5343,7 +5343,7 @@ export class SparkdownCompiler {
     profile("end", this._profilerId, "populateDefinedDefaultProperties", uri);
   }
 
-  inheritDefaults(base: any, override: any): any {
+  inheritDefaults(base: any, override: any, styled = false): any {
     if (
       base == null ||
       typeof base !== "object" ||
@@ -5354,7 +5354,7 @@ export class SparkdownCompiler {
     ) {
       return override;
     }
-    const result: Record<string, any> = {};
+    let result: Record<string, any> = {};
     for (const [k, bv] of Object.entries(base)) {
       if (k.startsWith("$")) {
         continue;
@@ -5367,27 +5367,51 @@ export class SparkdownCompiler {
     }
     for (const [k, v] of Object.entries(override)) {
       let inherited = Object.hasOwn(base, k) ? k : null;
-      const spelling = this.propertySpelling(k);
-      if (spelling) {
-        for (const other of Object.keys(result)) {
-          if (other !== k && this.propertySpelling(other) === spelling) {
-            if (!inherited && Object.hasOwn(base, other)) inherited = other;
-            delete result[other];
+      const spelling = styled ? this.styleSpelling(k) : null;
+      if (spelling !== null) {
+        const displaced = Object.keys(result).filter(
+          (other) => other !== k && this.styleSpelling(other) === spelling,
+        );
+        if (displaced.length > 0) {
+          if (inherited === null) {
+            inherited = displaced.find((other) => Object.hasOwn(base, other)) ?? null;
           }
+          result = this.respelled(result, k, new Set(displaced));
         }
       }
       setStructField(
         result,
         k,
-        inherited ? this.inheritDefaults(base[inherited], v) : v,
+        inherited !== null ? this.inheritDefaults(base[inherited], v, styled) : v,
       );
     }
     this.yieldSchemeVariants(base, override, result);
     return result;
   }
 
-  protected propertySpelling(key: string): string | null {
-    return /^[A-Za-z][A-Za-z0-9_-]*$/.test(key) ? key.replaceAll("-", "_") : null;
+  protected styleSpelling(key: string): string | null {
+    const match = /^(--|__)?([A-Za-z][A-Za-z0-9_-]*)$/.exec(key);
+    return match ? `${match[1] ? "__" : ""}${match[2]!.replaceAll("-", "_")}` : null;
+  }
+
+  protected respelled(
+    struct: Record<string, any>,
+    key: string,
+    displaced: ReadonlySet<string>,
+  ): Record<string, any> {
+    const result: Record<string, any> = {};
+    let placed = false;
+    for (const [k, v] of Object.entries(struct)) {
+      if (displaced.has(k)) {
+        if (!placed) {
+          setStructField(result, key, v);
+          placed = true;
+        }
+        continue;
+      }
+      setStructField(result, k, v);
+    }
+    return result;
   }
 
   protected yieldSchemeVariants(

@@ -589,6 +589,7 @@ function cook(raw: string, rawFrom: number, quote: string, masks: { from: number
       i += 4;
     } else if (next === "u" && raw[i + 2] === "{") {
       const close = raw.indexOf("}", i);
+      if (close < 0) throw new RangeError("a Unicode escape has no closing `}`");
       push(String.fromCodePoint(parseInt(raw.slice(i + 3, close), 16)), at);
       i = close + 1;
     } else if (next === "u") {

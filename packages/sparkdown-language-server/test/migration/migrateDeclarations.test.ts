@@ -113,10 +113,14 @@ describe("scripts/migrate-declarations.mjs", () => {
     const dir = mkdtempSync(join(tmpdir(), "migrate-declarations-test-"));
     scratch.push(dir);
     writeFileSync(join(dir, "broken.ts"), 'const s = "\\u{zzzz}";\n');
+    writeFileSync(join(dir, "unclosed.ts"), 'const s = "\\u{1234";\n');
+    writeFileSync(join(dir, "fine.sd"), "define a with\nend\n");
     const result = await run(dir);
     expect(result.status).toBe(1);
     expect(result.stdout.match(/^error: .*broken\.ts: /gm) ?? []).toHaveLength(1);
-    expect(result.stdout).toContain("1 error");
+    expect(result.stdout).toContain("unclosed.ts: a Unicode escape has no closing `}`");
+    expect(result.stdout).toContain("2 errors");
+    expect(readFileSync(join(dir, "fine.sd"), "utf8")).toBe("define a {\n}\n");
   });
 
   test("refuses a missing target", async () => {
