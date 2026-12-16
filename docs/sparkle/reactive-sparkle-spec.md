@@ -17,12 +17,15 @@
 > is not covered here; this doc has been swept so every old "screen" that meant the
 > element-tree block now reads "layout". (Genuine non-keyword uses kept: the
 > `sparkle-screen-renderer` package, the `screen` structural-overlay builtin style, CSS
-> `@screen-size`/`@container`.)
+> `@screen_size`/`@container`.)
 
 > **Brace bodies ([#1222](https://github.com/ImpowerGames/impower/issues/1222)).** Bodies
-> no longer nest by indentation. An element's children, a style's nested rules and an
-> animation's keyframes go in `{ … }` blocks whose entries are separated by a newline or
-> `;`, and a class is written with a dot (`button.primary`). Section 4.1's indentation
+> nest by braces. An element's children go in `{ … }` blocks whose entries are separated
+> by a newline or `;`, and a class is written with a dot (`button.primary`). A data or
+> config kind, a style or an animation among them, is declared with
+> `define KIND.NAME { … }`, with a style's nested rules and an animation's keyframes as
+> parenthesised keys (`(@hovered) { … }`, `(50%) { … }`), and `layout`, `component` and
+> `screen` are declared with `KIND NAME { … }`. Section 4.1's indentation
 > rule, decision D1 (the trailing `:`) and section 4.2's class rule are marked
 > **SUPERSEDED** where they stand, and the examples are written in the brace form. The
 > author-facing guide is `packages/sparkdown/docs/guide/`.
@@ -38,7 +41,7 @@ game state automatically. From the existing Sparkle docs, the promises we are co
   `player.hp` changes — no author wiring.
 - **Events do things:** `button "Use" @click=use_item` runs game logic.
 - **Control flow is dynamic:** `if` / `for` / `match` add and remove UI as state changes.
-- **Structure first, style second:** the tree says *what/where*; `style` blocks say *how it looks*.
+- **Structure first, style second:** the tree says *what/where*; styles say *how it looks*.
 - **Built for games, not webpages:** menus, HUDs, dialogs, inventories.
 
 Design principles that constrain every decision below:
@@ -87,8 +90,8 @@ path and migrates to runtime Luau objects only after reactivity is verified.
 
 | # | Decision | Source |
 |---|----------|--------|
-| L1 | Block header is `keyword NAME [as PARENT] { … }`. `as` = inherits. | current grammar + formatter |
-| L2 | `layout` / `screen` / `component` / `style` / `animation` / `theme` are top-level keywords (not `define`). Written inside a function's body, at any depth (a nested function, a block, a define's method), one is a compile error on its keyword, `'layout' is a top-level declaration and cannot be written inside a function`, and registers nothing. | grammar; I-1405 |
+| L1 | A `layout`, `screen` or `component` header is `KIND NAME [as PARENT] { … }`; a data or config kind, `style`, `animation` and `theme` among them, is `define KIND.NAME [as PARENT] { … }`. `as` = inherits. | current grammar + formatter |
+| L2 | `layout` / `screen` / `component` are top-level keywords. Written inside a function's body, at any depth (a nested function, a block, a define's method), one is a compile error on its keyword, `'layout' is a top-level declaration and cannot be written inside a function`, and registers nothing. | grammar; I-1405 |
 | L3 | Reactivity is **engine-side**, emitting the `ElementMessage` protocol. | this session |
 | L4 | Expressions evaluate through **Luau**, not JS. | this session |
 | L5 | Build grammar + lowerer **from scratch**; the `sparkle-screen-renderer` prototype is **reference only**. | user, this session |
@@ -106,9 +109,9 @@ path and migrates to runtime Luau objects only after reactivity is verified.
 layout    NAME [in SCREEN] [as PARENT] { … }
 screen    NAME { … }
 component NAME [as PARENT] { … }
-style     NAME [as PARENT] { … }
-animation NAME { … }
-theme     NAME { … }
+define    style.NAME [as PARENT] { … }
+define    animation.NAME { … }
+define    theme.NAME { … }
 ```
 
 - `NAME` is a Luau identifier (snake_case recommended for authors).
@@ -132,11 +135,11 @@ The atom of a `layout`/`component` body is an **element**:
 - **`tag`** — a builtin (`text`, `button`, `row`, `image`, …; §7) or an authored
   `component`. A bare authored component name renders that component (`my_card` ≡ `my_card()`).
   Any other name makes a plain container named after it (`stage { … }`).
-- **`class`** — CSS classes that `style` blocks target (`button.primary.large`).
+- **`class`** — CSS classes that styles target (`button.primary.large`).
   ~~Classes are bare words after the tag (not dot-prefixed): `button primary`, `text title`.~~
   **SUPERSEDED ([#1222](https://github.com/ImpowerGames/impower/issues/1222)):** each class
   is written with a dot after the tag: `button.primary`, `row.hud`.
-  Tag-as-class: the tag name is itself a class, so `style button { … }` styles every button.
+  Tag-as-class: the tag name is itself a class, so `define style.button { … }` styles every button.
 - **`"content"`** — quoted text content (for text-like elements) or `src`/value for
   `image`/`mask`. May contain `{interp}` (§4.4). Exactly one content string per element.
 - **`#prop=value`** — an inline style/attribute (the inline equivalent of a `style` rule).
@@ -199,12 +202,10 @@ Literal text inside a target that beats write to (`dialogue { text "Says:" }`) i
 placeholder: it shows until the first write reaches the target and is replaced by it, so a
 fixed prefix belongs in a sibling element outside the written target.
 
-> **[DIVERGES — D2] Content delimiter.** The wired struct grammar writes element content as
-> `image = "black"` (a `key = value` property). The (dead) element grammar and the docs use
-> adjacency: `image "black"`. **Recommend adjacency** (`tag "content"`) — it reads better,
-> matches the docs non-technical users will see, and cleanly separates *content* (quoted,
-> positional) from *props* (`#k=v`) and *events* (`@e=h`). This re-migrates the existing
-> `ui.sd` (the migration pipeline already exists). `=` stays for `style` properties and
+> **[D2] Content delimiter.** Element content is written by adjacency: `image "black"`
+> (`tag "content"`). It reads better, matches the docs non-technical users will see, and
+> cleanly separates *content* (quoted, positional) from *props* (`#k=v`) and *events*
+> (`@e=h`). `=` is for the fields of a `define`, a style's properties among them, and for
 > `#prop=value` inline props.
 
 ### 4.4 Interpolation
@@ -214,7 +215,7 @@ fixed prefix belongs in a sibling element outside the written target.
 ```
 text "Level {player.level} — {player.hp}/{player.max_hp} HP"
 image #src={player.portrait}
-row #background-color={team_color}
+row #background_color={team_color}
 ```
 
 - The braces' contents are compiled as a Luau expression and re-evaluated when any state it
@@ -337,30 +338,28 @@ layout sheet {
 
 ### 4.8 `style`, `animation`, `theme`
 
-`style` blocks keep the CSS-like body that exists today (this part is already good):
+A style is a `define style.NAME { … }` whose fields are its properties and whose parenthesised keys are its nested rules:
 
 ```
-style dialogue {
-  height = 100%
-  @screen-size(sm) { width = 100% }
-  > text {
-    color = black
-    font-size = 3cqh
+define style.dialogue {
+  height = "100%"
+  (@screen_size(sm)) { width = "100%" }
+  (> text) {
+    color = "black"
+    font_size = "3cqh"
   }
-  > text.headline { font-size = 4cqh }
+  (> text.headline) { font_size = "4cqh" }
 }
 ```
 
-- `key = value` properties; `> selector { … }` nested rules, with a selector's classes
-  written with a dot (`> text.headline`, `&.secondary`); `@pseudo { … }` /
-  `@breakpoint { … }` directives. (Before
-  [#1222](https://github.com/ImpowerGames/impower/issues/1222) these were `selector:` headers
-  over indented lines.)
+- `key = value` properties; `(> selector) { … }` nested rules, with a selector's classes
+  written with a dot (`(> text.headline)`, `(&.secondary)`); `(@pseudo) { … }` /
+  `(@breakpoint) { … }` directives.
 - Selectors, pseudo-aliases (`@hovered`→`:hover`), breakpoints, and `prop→CSS` come from
   `spark-dom`/`sparkle-style-transformer` (§7).
 - Style values are evaluated **once** at compile/first-render (they rarely change per frame).
   Dynamic styling is expressed inline on elements (`#prop={expr}`) or via toggled classes,
-  not by re-running `style` blocks. *(v1 scope.)*
+  not by re-running styles. *(v1 scope.)*
 
 `animation` and `theme` keep their current struct shape; they are static authoring config and
 not reactive in v1.
@@ -374,14 +373,14 @@ The single sources of truth, imported — never copied:
 - `packages/sparkle-style-transformer/src/constants/STYLE_TRANSFORMERS.ts` — ~130 canonical
   props (layout, corner, border, anchor, spacing, flex/grid children, text*, background*,
   effects, transform, transition, animation, form-control CSS vars).
-- `STYLE_ALIASES.ts` / `CSS_ALIASES.ts` — short forms (`c`,`m`,`p`,`w`,`h`,`bg-color`,…) and
-  web-name aliases (`display`→`displayed`, `gap`→`child-gap`).
+- `STYLE_ALIASES.ts` / `CSS_ALIASES.ts` — short forms (`c`,`m`,`p`,`w`,`h`,`bg_color`,…) and
+  web-name aliases (`display`→`displayed`, `gap`→`child_gap`).
 - `packages/spark-dom/src/utils/getStyleContent.ts` — `getCSSSelector` (pseudo-aliases, `>>`
   descendant, `#a=v`→`[a=v]`, breakpoints), `getStyleContent` (struct→CSS).
 - `getCssEquivalent` — prop→CSS, including 1→many expansions.
 
 **Bindable (dynamic) surfaces:** element text/content, `value`/`checked`/`src`, and any
-numeric/color style prop (`width`, `opacity`, `text-color`, `translate`, …).
+numeric/color style prop (`width`, `opacity`, `text_color`, `translate`, …).
 **Static surfaces:** selectors, pseudo-aliases, breakpoints, `animation`/`theme`/`font` defs.
 
 > **[BUG — B1] Breakpoint mismatch.** `getStyleContent.DEFAULT_BREAKPOINTS` is
@@ -703,14 +702,14 @@ Genuinely Unity-shaped, touches the most code; doing it speculatively is prematu
   `display:inline`/`inline-block` + whitespace collapsing, which has **no USS analog** —
   **resolved by [D14]** (ship `TextInstruction[]`; the web consumer does span layout, Unity
   builds a text element), so this stops being an engine-emitted concern.
-- **Structured stylesheet rules, not a CSS string.** `style` blocks today become a hidden
+- **Structured stylesheet rules, not a CSS string.** Styles today become a hidden
   `<style>` element whose textContent is a full stylesheet (`getStyleContent`: descendant
   combinators, `:hover`, `@media`/`@container`, `&`-nesting). **Unity cannot compile an
   arbitrary runtime stylesheet string**; USS lacks `@media`/`@container`/`&`-nesting/attribute
   selectors. This is the one part that does *not* port at all. Replace with
   `DefineStyleRules { rules: { selector:{classes,state?,breakpoint?}, declarations: StyleMap }[] }`;
   web reassembles `getStyleContent` from it, Unity maps class+state to `AddToClassList` against
-  a pre-authored `.uss`. Isolated to `define…as style`; not a prerequisite for the reactive
+  a pre-authored `.uss`. Isolated to `define style.NAME { … }`; not a prerequisite for the reactive
   element/binding layer.
 - **Type keyframes** as `{offset, style: StyleMap}[]` (today `any[]`); move fonts to a typed
   `RegisterFont` message (Unity loads font assets, not `@font-face`).
@@ -760,7 +759,7 @@ layout settings {
     text.headline "Settings"
     slider "Master Volume" #min=0 #max=100 #value={volume} @input={ volume = event.value }
     checkbox "Mute Music" #checked={music_muted} @change={ music_muted = event.checked }
-    row #gap=16 #child-justify=space-between {
+    row #gap=16 #child_justify=space-between {
       button "Back" @click=go_back
       button "Apply" @click=save_settings
     }
@@ -832,7 +831,7 @@ layout inventory {
 ## 14. Non-goals (v1)
 
 - Two-way binding (L6 — one-way + explicit handlers only).
-- Reactive `style`/`animation`/`theme` blocks (static authoring config).
+- Reactive styles, animations and themes (static authoring config).
 - Unity renderer (protocol must stay portable, but no Unity code in v1).
 - Grid layout where Unity USS can't follow (deferred until USS supports it).
 ```

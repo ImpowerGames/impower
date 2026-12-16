@@ -61,7 +61,7 @@ afterEach(() => {
 });
 
 describe("every diagnostic of a compiled program names what produced it (I-3385)", () => {
-  it("names a known origin for every diagnostic, the fast tier's for the validation marks and the script's Luau syntax errors, and another for the rest", () => {
+  it("names a known origin for every diagnostic, the fast tier's for the validation marks, the script's Luau syntax errors and its own lints, and another for the rest", () => {
     const { compiler, program } = compiled([
       script(
         MAIN,
@@ -93,12 +93,12 @@ describe("every diagnostic of a compiled program names what produced it (I-3385)
     expect(
       diagnostics
         .filter(({ d }) => d.origin === FAST_TIER_ORIGIN && d.code !== "SyntaxError" && !marks.includes(`${at(d.range)} ${messageOf(d)}`))
-        .map(({ message }) => message),
-    ).toEqual([]);
+        .map(({ d }) => d.code),
+    ).toEqual(["LocalUnused"]);
     expect(originOf(program, /opens no directive/)).toEqual([FAST_TIER_ORIGIN]);
     expect(originOf(program, /^Expected identifier when parsing expression, got 'end'$/)).toEqual([FAST_TIER_ORIGIN]);
     expect(originOf(program, /missing_picture/)).toEqual(["references"]);
-    expect(new Set(originOf(program, /never used/))).toEqual(new Set(["lints"]));
+    expect(new Set(originOf(program, /never used/))).toEqual(new Set([FAST_TIER_ORIGIN, "lints"]));
     expect(originOf(program, /nowhere/).every((origin) => origin !== undefined && origin !== FAST_TIER_ORIGIN)).toBe(true);
     expect(originOf(program, /nowhere/).length).toBeGreaterThan(0);
   });

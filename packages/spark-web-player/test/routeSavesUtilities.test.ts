@@ -218,7 +218,7 @@ describe("the player's route list and Saves views", () => {
       resolve(__dirname, "../../sparkdown/src/compiler/builtins/builtins.sd"),
       "utf8",
     );
-    const styles = new Set([...builtins.matchAll(/^style ([\w-]+)/gm)].map((match) => match[1]!));
+    const styles = new Set([...builtins.matchAll(/^define style\.([\w-]+)/gm)].map((match) => match[1]!));
     expect(styles.has("grid")).toBe(true);
     const clashes: string[] = [];
     for (const view of ["Saves menu", "empty Saves menu", "save's values", "save note", "failed save note"]) {

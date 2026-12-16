@@ -164,12 +164,12 @@ In preview a `load` beat only prefetches the scene's visuals: no layout, no worl
 
 `loading` is an engine-managed layout, like `main`: navigation never closes it, checkpoints never record it, restores never mount it, and opening or closing it during preview or simulation is a no-op.
 
-The built-in layout is a full-screen backdrop with a centered progress bar. Its root style carries `z_index = 1000` and `pointer_events = auto`, so it stacks above every other layout and swallows clicks. Authors replace it with `layout loading { … }` and restyle it with `style loading { … }`; both work with no engine involvement. Progress reaches the layout through the reactive `game.loading` table, a builtin define with no `store` props (so nothing of it is saved): the engine writes `active`, `name`, `loaded`, `total`, `progress` (0 to 1), and `percent` (0 to 100) into the live table in place, records the table as a reactive change, and refreshes the mounted layouts, so only the bindings that read it re-run. The built-in bar is `loading_fill #transform="scaleX({game.loading.progress})"`; a replaced tree binds the same values, for example `text "Loading {game.loading.percent}%"`.
+The built-in layout is a full-screen backdrop with a centered progress bar. Its root style carries `z_index = 1000` and `pointer_events = "auto"`, so it stacks above every other layout and swallows clicks. Authors replace it with `layout loading { … }` and restyle it with `define style.loading { … }`; both work with no engine involvement. Progress reaches the layout through the reactive `game.loading` table, a builtin define with no `store` props (so nothing of it is saved): the engine writes `active`, `name`, `loaded`, `total`, `progress` (0 to 1), and `percent` (0 to 100) into the live table in place, records the table as a reactive change, and refreshes the mounted layouts, so only the bindings that read it re-run. The built-in bar is `loading_fill #transform="scaleX({game.loading.progress})"`; a replaced tree binds the same values, for example `text "Loading {game.loading.percent}%"`.
 
 ## Config
 
 ```sparkdown
-define assets as config with
+define config.assets {
   predict_distance = 32
   predict_cache_size = 300
   load_distance = 0
@@ -179,10 +179,10 @@ define assets as config with
   load_timeout = 30
   loading_min = 0.5
   loading_transition = "fade"
-end
+}
 ```
 
-`predict_distance` is a count of beats that show text; `0` means the rest of the current scene. The pictures drawn ahead while a beat is settled reach the same distance. `predict_cache_size` is in megabytes; `0` means never evict. `load_distance` is a count of the beats that reference an asset; `0` means the whole scene. `load_cache_size` is in megabytes; `0` means a `load` pins its whole scene. `trim_layers`, on by default, trims layer files as they load and counts them at their trimmed size; the page receives it with the budgets in `assets/configure` as `trimLayers`, and a picture is drawn the same either way. The timeouts and `loading_min` are seconds; `0` means no timeout for `beat_timeout` and `load_timeout`, and no minimum for `loading_min`. A `load` opens the loading layout even when nothing is left to fetch, so every `load` looks the same. A line's pin lasts until the line is written to the page, not until its gate opens. `loading_transition` names a transition or animation. Authors override any key with `define assets as config with … end`; unauthored keys keep their defaults.
+`predict_distance` is a count of beats that show text; `0` means the rest of the current scene. The pictures drawn ahead while a beat is settled reach the same distance. `predict_cache_size` is in megabytes; `0` means never evict. `load_distance` is a count of the beats that reference an asset; `0` means the whole scene. `load_cache_size` is in megabytes; `0` means a `load` pins its whole scene. `trim_layers`, on by default, trims layer files as they load and counts them at their trimmed size; the page receives it with the budgets in `assets/configure` as `trimLayers`, and a picture is drawn the same either way. The timeouts and `loading_min` are seconds; `0` means no timeout for `beat_timeout` and `load_timeout`, and no minimum for `loading_min`. A `load` opens the loading layout even when nothing is left to fetch, so every `load` looks the same. A line's pin lasts until the line is written to the page, not until its gate opens. `loading_transition` names a transition or animation. Authors override any key with `define config.assets { … }`; unauthored keys keep their defaults.
 
 ## Why background loading works in a browser
 
@@ -206,4 +206,4 @@ This system gives playback the following contract:
 1. Compiler: `sceneAssets`, the directive scanner, `video` as an asset type.
 2. Engine: scene tracking, the asset module (resolution, prediction, gates, `load` beats, pins), the coordinator gate, the interpreter's `load` verb.
 3. Page: the asset cache, the asset manager, the shared cache across play sessions, font and synth ownership, the preview cursor hint, the SVG measurement.
-4. Syntax, config, and the loading layout: `load` on arrows and in directives, `define assets as config`, the built-in `loading` layout and its protections, documentation.
+4. Syntax, config, and the loading layout: `load` on arrows and in directives, `define config.assets`, the built-in `loading` layout and its protections, documentation.

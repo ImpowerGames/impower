@@ -3,9 +3,9 @@
 A framing is where the view of a layer's picture rests: how far across the picture, how far down, and how close. Name a framing when you show a picture, and it appears already there. Name one on `animate`, and the picture travels there from wherever the view is now. This is how you pan across a wide backdrop or push in on part of it.
 
 ```sparkdown
-framing sofa {
-  x = 60%
-  y = 100%
+define framing.sofa {
+  x = "60%"
+  y = "100%"
   zoom = 1.2
 }
 
@@ -25,26 +25,26 @@ Pan and zoom are framings, not animations. An `animation` is for an effect that 
 
 ## 19.1 Defining a framing
 
-Write the `framing` keyword, a name, and a body with up to three fields:
+Write `define framing.NAME { … }` with up to three fields:
 
 ```sparkdown
-framing sofa {
-  x = 60%
-  y = 100%
+define framing.sofa {
+  x = "60%"
+  y = "100%"
   zoom = 1.2
 }
 ```
 
-- **`x`** is a percentage across. `x = 60%` puts the point 60% across the picture on the point 60% across the layer. So `0%` sets the picture's left edge on the layer's left edge, `100%` sets the right edges together, and `50%` centres the picture.
+- **`x`** is a percentage across. `x = "60%"` puts the point 60% across the picture on the point 60% across the layer. So `0%` sets the picture's left edge on the layer's left edge, `100%` sets the right edges together, and `50%` centres the picture.
 - **`y`** is the same rule from the top. `0%` sets the top edges together and `100%` the bottom edges.
 - **`zoom`** is a number. `1` is the size the layer draws the picture at without a framing, and `1.2` is a fifth larger. The picture grows about the framing's own point, so the `x` and `y` rule holds at any zoom.
 
 Because the rule matches points, not distances, a framing gives the same view whether the picture is wider or narrower than its layer, and on any screen shape.
 
-A field you leave out takes its default: `x = 50%`, `y = 50%` and `zoom = 1`. A framing is a whole view, so its name always gives the same view whatever ran before it:
+A field you leave out takes its default: `x = "50%"`, `y = "50%"` and `zoom = 1`. A framing is a whole view, so its name always gives the same view whatever ran before it:
 
 ```sparkdown
-framing closeup {
+define framing.closeup {
   zoom = 1.5
 }
 ```
@@ -72,8 +72,8 @@ Nine framings are built in, named the way CSS names positions. Each is at `zoom 
 A framing of your own with a built-in's name changes that built-in, as an `animation` with a built-in's name does. The fields you write replace the built-in's, and the fields you leave out keep the built-in's values, not the defaults. This makes `top_left` sit 10% in from the left, still at the top:
 
 ```sparkdown
-framing top_left {
-  x = 10%
+define framing.top_left {
+  x = "10%"
 }
 ```
 
@@ -195,9 +195,9 @@ In a cast, `animate` also takes a character's name: `[[animate mia to center ove
 A scene in Raffles and Bunny pans across a wide apartment backdrop while Bunny searches it, pans back, and pushes in on the sofa. The backdrop is much wider than the screen, so `right` and `left` show its two ends. The portrait stays where it is the whole time, because only the backdrop layer moves:
 
 ```sparkdown
-framing sofa {
-  x = 60%
-  y = 100%
+define framing.sofa {
+  x = "60%"
+  y = "100%"
   zoom = 1.2
 }
 

@@ -205,7 +205,7 @@ const ORIGIN_X = new Set(["left", "right"]);
 const ORIGIN_Y = new Set(["top", "bottom"]);
 
 function originProblem(parts: string[]): string | null {
-  if (parts.length > 2) return "Only a 2D `transform_origin` is supported: write at most two values, such as `left top` or `50% 0`.";
+  if (parts.length > 2) return "Only a 2D `transform_origin` is supported: write at most two values, such as `\"left top\"` or `\"50% 0\"`.";
   const keyword = (p: string) => p.toLowerCase();
   const axis = (p: string): "x" | "y" | "center" | "length" | undefined => {
     const k = keyword(p);
@@ -216,12 +216,12 @@ function originProblem(parts: string[]): string | null {
   };
   const axes = parts.map(axis);
   if (axes.some((a) => a === undefined)) {
-    return "`transform_origin` is one or two positions: `left`, `center`, `right`, `top`, `bottom`, a length in `px`, a percentage of the layer's own box, or a `calc()` of them.";
+    return "`transform_origin` is one or two positions: `\"left\"`, `\"center\"`, `\"right\"`, `\"top\"`, `\"bottom\"`, a length in `px`, a percentage of the layer's own box, or a `calc()` of them.";
   }
   if (axes.length === 2) {
     const [a, b] = axes as string[];
     const valid = (a !== "y" || b === "x" || b === "center") && (b !== "x" || a === "y" || a === "center");
-    if (!valid) return "`transform_origin` names a horizontal position, then a vertical one, such as `left top` or `25% 0`.";
+    if (!valid) return "`transform_origin` names a horizontal position, then a vertical one, such as `\"left top\"` or `\"25% 0\"`.";
   }
   return null;
 }
@@ -232,7 +232,7 @@ function transformProblem(text: string): string | null {
   let rest = text.trim();
   while (rest) {
     const match = /^([a-z][a-z0-9]*)\(/i.exec(rest);
-    if (!match) return `\`${text.trim()}\` is not a transform list. Write 2D functions such as \`rotate(2deg) translate(1px, 2px)\`.`;
+    if (!match) return `\`"${text.trim()}"\` is not a transform list. Write 2D functions such as \`"rotate(2deg) translate(1px, 2px)"\`.`;
     let depth = 0;
     let end = -1;
     for (let i = match[1]!.length; i < rest.length; i++) {
@@ -242,7 +242,7 @@ function transformProblem(text: string): string | null {
         break;
       }
     }
-    if (end < 0) return `\`${text.trim()}\` has a parenthesis left open.`;
+    if (end < 0) return `\`"${text.trim()}"\` has a parenthesis left open.`;
     functions.push(rest.slice(0, end + 1));
     rest = rest.slice(end + 1).trimStart();
   }
@@ -270,31 +270,31 @@ export function morphMotionProblem(property: MorphMotionProperty, value: unknown
     return "`opacity` is a number from 0 to 1, or a percentage.";
   }
   if (typeof value !== "string" && typeof value !== "number") {
-    return `\`${property}\` takes a value such as ${property === "rotate" ? "`5deg`" : "`0 8px`"}, not a container.`;
+    return `\`${property}\` takes a value such as ${property === "rotate" ? '`"5deg"`' : '`"0 8px"`'}, not a container.`;
   }
   const text = String(value).trim();
   if (text === "") return `\`${property}\` needs a value.`;
   if (/[^\x20-\x7e\t\r\n]/.test(text) || /[;{}!\\"'`]/.test(text)) {
-    return `\`${property}\` is written in plain ASCII without quotes, braces, \`!\` or \`;\`.`;
+    return `\`${property}\` holds plain ASCII with no quotes, braces, \`!\` or \`;\` inside it.`;
   }
   if (property === "transform") return transformProblem(text);
   const parts = words(text);
-  if (!parts || parts.length === 0) return `\`${text}\` has a parenthesis left open.`;
+  if (!parts || parts.length === 0) return `\`"${text}"\` has a parenthesis left open.`;
   if (property === "transform_origin") return originProblem(parts);
   if (text.toLowerCase() === "none") return null;
   if (property === "rotate") {
-    if (parts.length > 1) return "Only 2D rotation is supported: write one angle, such as `5deg`.";
-    return valueFits(parts[0]!, "angle", false) ? null : "`rotate` is an angle, such as `5deg`, `-0.1turn` or `0`.";
+    if (parts.length > 1) return "Only 2D rotation is supported: write one angle, such as `\"5deg\"`.";
+    return valueFits(parts[0]!, "angle", false) ? null : "`rotate` is an angle, such as `\"5deg\"`, `\"-0.1turn\"` or `0`.";
   }
   if (parts.length > 2) return `Only 2D \`${property}\` is supported: write at most two values (\`x y\`).`;
   if (property === "translate") {
     return parts.every((p) => valueFits(p, "length", true))
       ? null
-      : "`translate` is one or two lengths, `x y`: lengths in `px`, percentages of the layer's own box or a `calc()` of them, such as `0 8px`. A bare number other than `0` needs `px`.";
+      : "`translate` is one or two lengths, `x y`: lengths in `px`, percentages of the layer's own box or a `calc()` of them, such as `\"0 8px\"`. A bare number other than `0` needs `px`.";
   }
   return parts.every((p) => valueFits(p, "number", true))
     ? null
-    : "`scale` is one or two factors, `x y`: numbers or percentages, such as `1.1` or `100% 90%`.";
+    : "`scale` is one or two factors, `x y`: numbers or percentages, such as `1.1` or `\"100% 90%\"`.";
 }
 
 export function morphMotionCss(property: MorphMotionProperty, value: unknown): string | undefined {

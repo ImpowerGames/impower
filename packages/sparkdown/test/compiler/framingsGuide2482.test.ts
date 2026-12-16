@@ -39,7 +39,7 @@ describe("the Framings chapter (I-2482)", () => {
   test("has examples that define, show at and travel to a framing", () => {
     const all = examples().map((e) => e.code).join("\n");
     expect(examples().length).toBeGreaterThanOrEqual(8);
-    expect(all).toMatch(/^framing sofa \{$/m);
+    expect(all).toMatch(/^define framing\.sofa \{$/m);
     expect(all).toMatch(/\[\[show backdrop bg_apartment at right\]\]/);
     expect(all).toMatch(/\[\[animate backdrop to left over 5s\]\]/);
     expect(all).toMatch(/\[\[animate backdrop to right over 2s\]\]/);

@@ -117,7 +117,7 @@ function go_back() end
 function save_settings() end
 
 layout settings {
-  column.menu #child-gap=16 {
+  column.menu #child_gap=16 {
     text.headline "Settings"
 
     slider "Master Volume" #min=0 #max=100 #value={volume} @input={ volume = event.value }
@@ -129,7 +129,7 @@ layout settings {
       option "Hard" #value="hard"
     }
 
-    row #child-gap=16 #child-justify=space-between {
+    row #child_gap=16 #child_justify=space-between {
       button "Back" @click=go_back
       button "Apply" @click=save_settings
     }
