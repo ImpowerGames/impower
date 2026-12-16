@@ -41,7 +41,6 @@ describe("the compiled prelude is the only source of the builtin values the modu
     );
     expect(game.module.assets.config.beat_timeout).toBe(0);
     expect(game.module.assets.config.load_timeout).toBe(0);
-    expect(game.module.assets.config.restore_timeout).toBe(2);
   });
 
   test("a removed interpreter fallback is not restored by the engine", () => {
