@@ -1,4 +1,5 @@
-import type { SyntaxNode } from "@lezer/common";
+import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
+import { findFrom } from "../../utils/findFrom";
 import { lastSignificantLeaf } from "./significantLeaf";
 
 export const TRIVIA_BEFORE_STATEMENT: ReadonlySet<string> = new Set([
@@ -13,7 +14,7 @@ export const TRIVIA_BEFORE_STATEMENT: ReadonlySet<string> = new Set([
 ]);
 
 export function followsMissingValue(
-  start: SyntaxNode,
+  start: SyntaxNodeLike,
   read: (from: number, to: number) => string,
 ): boolean {
   let prev = start.prevSibling;
@@ -34,27 +35,19 @@ const VALUE_TAKING_STATEMENTS: ReadonlySet<string> = new Set([
   "LuauPropertyDefinition",
 ]);
 
-const VALUE_EXPECTED_TOKENS: ReadonlySet<string> = new Set([
+export const VALUE_EXPECTED_TOKENS: ReadonlySet<string> = new Set([
   "then", "else", "elseif", "and", "or", "not", "in",
   "=", ",", "(", "[", "{", "+", "-", "*", "/", "%", "^", "#", "<", ">", "..",
   "+=", "-=", "*=", "/=", "//=", "%=", "^=", "..=", "==", "~=", "<=", ">=", "//",
 ]);
 
 export function followsDanglingDot(
-  start: SyntaxNode,
+  start: SyntaxNodeLike,
   read: (from: number, to: number) => string,
 ): boolean {
   let prev = start.prevSibling;
   while (prev && TRIVIA_BEFORE_STATEMENT.has(prev.name)) prev = prev.prevSibling;
   if (!prev) return false;
-  const cursor = prev.cursor();
-  do {
-    if (
-      cursor.name === "LuauDanglingAccessor" &&
-      read(cursor.to, prev.to).trim() === ""
-    ) {
-      return true;
-    }
-  } while (cursor.next() && cursor.from < prev.to);
-  return false;
+  const { to } = prev;
+  return findFrom(prev, (node) => node.name === "LuauDanglingAccessor" && read(node.to, to).trim() === "") !== null;
 }

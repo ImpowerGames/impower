@@ -2,16 +2,15 @@ import { modeFromName } from "../../typecheck/LuauDocumentChecker";
 import { frontMatterSetting, unknownModeMessage } from "../../typecheck/typecheckSettings";
 import { DiagnosticSeverity } from "../../types/SparkDiagnostic";
 import type { ScriptRule } from "../contracts";
-import { scriptReader } from "../viewReader";
 
 export const UNKNOWN_TYPECHECK_MODE_CODE = "UnknownTypecheckMode";
 
 export const FRONT_MATTER_TYPECHECK_MODE: ScriptRule = {
   name: "frontMatterTypecheckMode",
-  check(statements) {
+  check(statements, _script, { read }) {
     for (const node of statements) {
       if (node.name !== "FrontMatter") continue;
-      const setting = frontMatterSetting(node, scriptReader(statements));
+      const setting = frontMatterSetting(node, read);
       if (!setting) continue;
       if (modeFromName(setting.value) !== undefined) return [];
       return [

@@ -1,4 +1,4 @@
-import { type SyntaxNode } from "@lezer/common";
+import type { LinkedNode, NodeOf, SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import { nodeNameSet } from "../../utils/nodeNameSet";
 
 export const LINE_CONTINUATION = nodeNameSet([
@@ -32,12 +32,12 @@ export const SKIPPABLE: ReadonlySet<string> = new Set([
   "LuauReturnLineBreak",
 ]);
 
-export function lastSignificantLeaf(node: SyntaxNode): SyntaxNode | null {
-  for (let child = node.lastChild; child; child = child.prevSibling) {
+export function lastSignificantLeaf<N extends SyntaxNodeLike>(node: N): NodeOf<N> | null {
+  for (let child = (node as unknown as LinkedNode).lastChild; child; child = child.prevSibling) {
     if (SKIPPABLE.has(child.name) || child.from === child.to) continue;
-    if (!child.firstChild) return child;
+    if (!child.firstChild) return child as NodeOf<N>;
     const leaf = lastSignificantLeaf(child);
-    if (leaf) return leaf;
+    if (leaf) return leaf as NodeOf<N>;
   }
   return null;
 }

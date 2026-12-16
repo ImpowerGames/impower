@@ -6,11 +6,13 @@ import type { Diagnostic as ValidationMark, RuleDiagnostic } from "../classes/an
 import { luauSyntaxDiagnostics } from "../typecheck/luauSyntaxDiagnostics";
 import { COVERS_LUAU_SYNTAX, FAST_TIER_ORIGIN } from "../types/DiagnosticOrigin";
 import { DiagnosticSeverity, type Range, type SparkDiagnostic } from "../types/SparkDiagnostic";
-import { PLACEMENT_CODES, START_SCENE_CODES, VALIDATION_CODE } from "../types/DiagnosticCode";
+import { PLACEMENT_CODES, START_SCENE_CODES, SYNTAX_ERROR_CODE, VALIDATION_CODE } from "../types/DiagnosticCode";
 import { diagnosticMarkup } from "./diagnosticMarkup";
 import { LANGUAGE_NAME } from "./languageName";
 import { MALFORMED_NUMBER, UNSUPPORTED_INTEGER } from "./numberLiteralMessages";
-import { rangeContains, rangeCovers, rangesStartTogether } from "./rangeContains";
+import { withMessageLines } from "../typecheck/messageLines";
+import { mapScope, type SuppressionScope } from "../validators/contracts";
+import { rangeContains, rangeCovers, rangesMeet, rangesOverlap, rangesStartTogether } from "./rangeContains";
 
 export interface LuauSyntaxEntry {
   diagnostic: SparkDiagnostic;
@@ -20,8 +22,10 @@ export interface LuauSyntaxEntry {
 }
 
 export interface FastTierRelation {
+  rule?: string;
   supersedes?: readonly string[];
   suppressedBy?: readonly string[];
+  suppressedAt?: SuppressionScope<Range>;
 }
 
 export interface RuleDiagnostics {
@@ -35,12 +39,17 @@ export interface FastTierDiagnostics extends RuleDiagnostics {
 
 export const NO_RULE_DIAGNOSTICS: RuleDiagnostics = { diagnostics: [], relations: new Map() };
 
+const messageAt = ({ message, messageLinesAbove }: RuleDiagnostic, line: number): SparkDiagnostic["message"] => {
+  if (typeof message !== "string") return { ...message };
+  return messageLinesAbove === undefined ? message : withMessageLines(message, (n) => n + line - messageLinesAbove);
+};
+
 export function ruleDiagnostic(uri: string, range: Range, code: string, rule: RuleDiagnostic): SparkDiagnostic {
   return {
     range,
     severity: rule.severity,
     code,
-    message: typeof rule.message === "string" ? rule.message : { ...rule.message },
+    message: messageAt(rule, range.start.line),
     ...(rule.data !== undefined ? { data: structuredClone(rule.data) } : {}),
     ...(rule.tags ? { tags: [...rule.tags] } : {}),
     relatedInformation: [{ location: { uri, range }, message: "" }],
@@ -49,13 +58,49 @@ export function ruleDiagnostic(uri: string, range: Range, code: string, rule: Ru
   };
 }
 
-export function relationOf(rule: RuleDiagnostic): FastTierRelation | undefined {
-  if (!rule.supersedes?.length && !rule.suppressedBy?.length) return undefined;
+export function relationOf(rule: RuleDiagnostic, rangeFrom: (from: number, to: number) => Range): FastTierRelation | undefined {
+  if (!rule.supersedes?.length && !rule.suppressedBy) return undefined;
   return {
+    ...(rule.rule !== undefined ? { rule: rule.rule } : {}),
     ...(rule.supersedes?.length ? { supersedes: rule.supersedes } : {}),
     ...(rule.suppressedBy?.length ? { suppressedBy: rule.suppressedBy } : {}),
+    ...(rule.suppressedAt ? { suppressedAt: mapScope(rule.suppressedAt, ({ from, to }) => rangeFrom(from, to)) } : {}),
   };
 }
+
+const messageOf = ({ message }: Pick<SparkDiagnostic, "message">) => (typeof message === "string" ? message : message.value);
+
+export interface Suppressible {
+  range: Range;
+  severity?: DiagnosticSeverity;
+  message: SparkDiagnostic["message"];
+  rule?: string;
+  suppressedAt?: SuppressionScope<Range>;
+}
+
+const reportsTheSame = (a: Suppressible, b: Suppressible): boolean => rangesStartTogether(a.range, b.range) && messageOf(a) === messageOf(b);
+
+const namesTheSame = (other: Suppressible, yielding: Suppressible): boolean => {
+  const words = messageOf(other);
+  return messageOf(yielding) === words || (!/, got /.test(words) && messageOf(yielding).startsWith(`${words}, got `));
+};
+
+const ofOneReading = (a: Suppressible, b: Suppressible): boolean =>
+  a.rule === b.rule && !!a.suppressedAt && !!b.suppressedAt && rangesStartTogether(a.suppressedAt.within, b.suppressedAt.within);
+
+export const suppresses = (other: Suppressible, yielding: Suppressible, all: readonly Suppressible[]): boolean => {
+  if ((other.severity ?? DiagnosticSeverity.Error) > (yielding.severity ?? DiagnosticSeverity.Error)) return false;
+  if (yielding.rule !== undefined && other.rule === yielding.rule) return false;
+  const scope = yielding.suppressedAt;
+  if (!scope) return rangeCovers(other.range, yielding.range);
+  if (!rangeContains(scope.within, other.range.start)) return false;
+  if (reportsTheSame(other, yielding)) return true;
+  if (all.some((entry) => ofOneReading(entry, yielding) && reportsTheSame(entry, other))) return false;
+  return (
+    scope.spans.some((span) => rangesOverlap(other.range, span)) ||
+    (!!scope.sameWords?.some((span) => rangesMeet(other.range, span)) && namesTheSame(other, yielding))
+  );
+};
 
 interface FastTierRelated {
   yielded: Set<SparkDiagnostic>;
@@ -70,7 +115,12 @@ export function relateFastTier(fast: FastTierDiagnostics, others: readonly Spark
   const yielded = new Set<SparkDiagnostic>();
   const superseded = new Set<SparkDiagnostic>();
   const held = heldLuauSyntax(fast);
-  for (const [diagnostic, { supersedes, suppressedBy }] of fast.relations) {
+  const suppressible = (d: SparkDiagnostic): Suppressible => {
+    const relation = fast.relations.get(d);
+    return { range: d.range, severity: d.severity, message: d.message, rule: relation?.rule, suppressedAt: relation?.suppressedAt };
+  };
+  const placed = [...fast.relations.keys()].map(suppressible);
+  for (const [diagnostic, { supersedes, suppressedBy, suppressedAt }] of fast.relations) {
     if (supersedes?.length) {
       for (const other of others) {
         if (typeof other.code === "string" && supersedes.includes(other.code) && rangesStartTogether(other.range, diagnostic.range)) superseded.add(other);
@@ -78,8 +128,11 @@ export function relateFastTier(fast: FastTierDiagnostics, others: readonly Spark
     }
     if (suppressedBy?.length) {
       const covering = (other: SparkDiagnostic) =>
-        other !== diagnostic && typeof other.code === "string" && suppressedBy.includes(other.code) && rangeCovers(other.range, diagnostic.range);
-      if (others.some(covering) || fast.diagnostics.some(covering) || held.some(covering)) yielded.add(diagnostic);
+        other !== diagnostic &&
+        typeof other.code === "string" &&
+        suppressedBy.includes(other.code) &&
+        suppresses(suppressible(other), suppressible(diagnostic), placed);
+      if (others.some(covering) || fast.diagnostics.some(covering) || (!suppressedAt && held.some(covering))) yielded.add(diagnostic);
     }
   }
   return { yielded, superseded };
@@ -90,8 +143,6 @@ export interface LuauSyntaxReconciliation {
   superseded: ReadonlySet<SparkDiagnostic>;
   restored: readonly SparkDiagnostic[];
 }
-
-const messageOf = (d: SparkDiagnostic) => (typeof d.message === "string" ? d.message : d.message.value);
 
 const lastTokenOf = (range: Range) => ({ line: range.end.line, character: Math.max(range.end.character - 1, 0) });
 
@@ -113,7 +164,8 @@ export function validationDiagnostics(
     if (mark.rule) {
       const diagnostic = ruleDiagnostic(uri, document.range(cur.from, cur.to), mark.code ?? VALIDATION_CODE, mark.rule);
       diagnostics.push(diagnostic);
-      const relation = relationOf(mark.rule);
+      const { from } = cur;
+      const relation = relationOf(mark.rule, (a, b) => document.range(from + a, from + b));
       if (relation) relations?.set(diagnostic, relation);
     } else if (mark.message) {
       const range = document.range(cur.from, cur.to);
@@ -161,13 +213,13 @@ export function fastTierDiagnostics(
   if (!options.luau || !tree) {
     return { diagnostics: marks, luauSyntax: [], relations };
   }
-  const errors = marks.filter(coversAsError);
+  const errors = marks.filter((mark) => coversAsError(mark) && !relations.get(mark)?.suppressedAt);
   const replaced = new Set<SparkDiagnostic>();
   const luauSyntax: LuauSyntaxEntry[] = [];
   for (const read of luauSyntaxDiagnostics(uri, tree, document.read(0, document.length))) {
     const diagnostic: SparkDiagnostic = {
       range: { start: read.start, end: read.end },
-      code: "SyntaxError",
+      code: SYNTAX_ERROR_CODE,
       severity: DiagnosticSeverity.Error,
       message: read.message,
       source: LANGUAGE_NAME,
