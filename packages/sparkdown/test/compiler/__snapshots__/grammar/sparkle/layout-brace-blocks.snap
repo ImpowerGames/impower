@@ -512,11 +512,9 @@ sparkdown [0..2596]
  │   │       │   │   │       │   │   │       │   │   │                               │   │   │       ├─ LuauAssignmentOperation_content [346..352]
  │   │       │   │   │       │   │   │       │   │   │                               │   │   │       │   ├─ LuauAssignmentOperator [346..348]
  │   │       │   │   │       │   │   │       │   │   │                               │   │   │       │   │   ├─ LuauAssignmentOperator_begin [346..348]
- │   │       │   │   │       │   │   │       │   │   │                               │   │   │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 346
- │   │       │   │   │       │   │   │       │   │   │                               │   │   │       │   │   │   │   └─ OptionalWhitespace 346
- │   │       │   │   │       │   │   │       │   │   │                               │   │   │       │   │   │   ├─ LuauAssignmentOperator_begin_c2 [346..347]: "="
- │   │       │   │   │       │   │   │       │   │   │                               │   │   │       │   │   │   └─ LuauAssignmentOperator_begin_c3 [347..348]
- │   │       │   │   │       │   │   │       │   │   │                               │   │   │       │   │   │       └─ LuauAssignmentOperator_begin_c3 [347..348]
+ │   │       │   │   │       │   │   │       │   │   │                               │   │   │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [346..347]: "="
+ │   │       │   │   │       │   │   │       │   │   │                               │   │   │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [347..348]
+ │   │       │   │   │       │   │   │       │   │   │                               │   │   │       │   │   │       └─ LuauAssignmentOperator_begin_c2 [347..348]
  │   │       │   │   │       │   │   │       │   │   │                               │   │   │       │   │   │           └─ OptionalWhitespace [347..348]: " "
  │   │       │   │   │       │   │   │       │   │   │                               │   │   │       │   │   └─ LuauAssignmentOperator_end 348
  │   │       │   │   │       │   │   │       │   │   │                               │   │   │       │   └─ LuauBoolean [348..352]
@@ -552,11 +550,9 @@ sparkdown [0..2596]
  │   │       │   │   │       │   │   │       │   │   │                               │   │   │       ├─ LuauAssignmentOperation_content [360..371]
  │   │       │   │   │       │   │   │       │   │   │                               │   │   │       │   ├─ LuauAssignmentOperator [360..362]
  │   │       │   │   │       │   │   │       │   │   │                               │   │   │       │   │   ├─ LuauAssignmentOperator_begin [360..362]
- │   │       │   │   │       │   │   │       │   │   │                               │   │   │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 360
- │   │       │   │   │       │   │   │       │   │   │                               │   │   │       │   │   │   │   └─ OptionalWhitespace 360
- │   │       │   │   │       │   │   │       │   │   │                               │   │   │       │   │   │   ├─ LuauAssignmentOperator_begin_c2 [360..361]: "="
- │   │       │   │   │       │   │   │       │   │   │                               │   │   │       │   │   │   └─ LuauAssignmentOperator_begin_c3 [361..362]
- │   │       │   │   │       │   │   │       │   │   │                               │   │   │       │   │   │       └─ LuauAssignmentOperator_begin_c3 [361..362]
+ │   │       │   │   │       │   │   │       │   │   │                               │   │   │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [360..361]: "="
+ │   │       │   │   │       │   │   │       │   │   │                               │   │   │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [361..362]
+ │   │       │   │   │       │   │   │       │   │   │                               │   │   │       │   │   │       └─ LuauAssignmentOperator_begin_c2 [361..362]
  │   │       │   │   │       │   │   │       │   │   │                               │   │   │       │   │   │           └─ OptionalWhitespace [361..362]: " "
  │   │       │   │   │       │   │   │       │   │   │                               │   │   │       │   │   └─ LuauAssignmentOperator_end 362
  │   │       │   │   │       │   │   │       │   │   │                               │   │   │       │   ├─ LuauAccessPath [362..368]
@@ -1425,11 +1421,9 @@ sparkdown [0..2596]
  │   │       │   │   │       │   │   │           │           │   │   │       ├─ LuauAssignmentOperation_content [955..970]
  │   │       │   │   │       │   │   │           │           │   │   │       │   ├─ LuauAssignmentOperator [955..957]
  │   │       │   │   │       │   │   │           │           │   │   │       │   │   ├─ LuauAssignmentOperator_begin [955..957]
- │   │       │   │   │       │   │   │           │           │   │   │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 955
- │   │       │   │   │       │   │   │           │           │   │   │       │   │   │   │   └─ OptionalWhitespace 955
- │   │       │   │   │       │   │   │           │           │   │   │       │   │   │   ├─ LuauAssignmentOperator_begin_c2 [955..956]: "="
- │   │       │   │   │       │   │   │           │           │   │   │       │   │   │   └─ LuauAssignmentOperator_begin_c3 [956..957]
- │   │       │   │   │       │   │   │           │           │   │   │       │   │   │       └─ LuauAssignmentOperator_begin_c3 [956..957]
+ │   │       │   │   │       │   │   │           │           │   │   │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [955..956]: "="
+ │   │       │   │   │       │   │   │           │           │   │   │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [956..957]
+ │   │       │   │   │       │   │   │           │           │   │   │       │   │   │       └─ LuauAssignmentOperator_begin_c2 [956..957]
  │   │       │   │   │       │   │   │           │           │   │   │       │   │   │           └─ OptionalWhitespace [956..957]: " "
  │   │       │   │   │       │   │   │           │           │   │   │       │   │   └─ LuauAssignmentOperator_end 957
  │   │       │   │   │       │   │   │           │           │   │   │       │   └─ LuauTable [957..970]
@@ -1455,11 +1449,9 @@ sparkdown [0..2596]
  │   │       │   │   │       │   │   │           │           │   │   │       │       │       ├─ LuauAssignmentOperation_content [960..969]
  │   │       │   │   │       │   │   │           │           │   │   │       │       │       │   ├─ LuauAssignmentOperator [960..962]
  │   │       │   │   │       │   │   │           │           │   │   │       │       │       │   │   ├─ LuauAssignmentOperator_begin [960..962]
- │   │       │   │   │       │   │   │           │           │   │   │       │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 960
- │   │       │   │   │       │   │   │           │           │   │   │       │       │       │   │   │   │   └─ OptionalWhitespace 960
- │   │       │   │   │       │   │   │           │           │   │   │       │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c2 [960..961]: "="
- │   │       │   │   │       │   │   │           │           │   │   │       │       │       │   │   │   └─ LuauAssignmentOperator_begin_c3 [961..962]
- │   │       │   │   │       │   │   │           │           │   │   │       │       │       │   │   │       └─ LuauAssignmentOperator_begin_c3 [961..962]
+ │   │       │   │   │       │   │   │           │           │   │   │       │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [960..961]: "="
+ │   │       │   │   │       │   │   │           │           │   │   │       │       │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [961..962]
+ │   │       │   │   │       │   │   │           │           │   │   │       │       │       │   │   │       └─ LuauAssignmentOperator_begin_c2 [961..962]
  │   │       │   │   │       │   │   │           │           │   │   │       │       │       │   │   │           └─ OptionalWhitespace [961..962]: " "
  │   │       │   │   │       │   │   │           │           │   │   │       │       │       │   │   └─ LuauAssignmentOperator_end 962
  │   │       │   │   │       │   │   │           │           │   │   │       │       │       │   └─ LuauTable [962..969]
@@ -1485,11 +1477,9 @@ sparkdown [0..2596]
  │   │       │   │   │       │   │   │           │           │   │   │       │       │       │       │       ├─ LuauAssignmentOperation_content [965..968]
  │   │       │   │   │       │   │   │           │           │   │   │       │       │       │       │       │   ├─ LuauAssignmentOperator [965..967]
  │   │       │   │   │       │   │   │           │           │   │   │       │       │       │       │       │   │   ├─ LuauAssignmentOperator_begin [965..967]
- │   │       │   │   │       │   │   │           │           │   │   │       │       │       │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 965
- │   │       │   │   │       │   │   │           │           │   │   │       │       │       │       │       │   │   │   │   └─ OptionalWhitespace 965
- │   │       │   │   │       │   │   │           │           │   │   │       │       │       │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c2 [965..966]: "="
- │   │       │   │   │       │   │   │           │           │   │   │       │       │       │       │       │   │   │   └─ LuauAssignmentOperator_begin_c3 [966..967]
- │   │       │   │   │       │   │   │           │           │   │   │       │       │       │       │       │   │   │       └─ LuauAssignmentOperator_begin_c3 [966..967]
+ │   │       │   │   │       │   │   │           │           │   │   │       │       │       │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [965..966]: "="
+ │   │       │   │   │       │   │   │           │           │   │   │       │       │       │       │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [966..967]
+ │   │       │   │   │       │   │   │           │           │   │   │       │       │       │       │       │   │   │       └─ LuauAssignmentOperator_begin_c2 [966..967]
  │   │       │   │   │       │   │   │           │           │   │   │       │       │       │       │       │   │   │           └─ OptionalWhitespace [966..967]: " "
  │   │       │   │   │       │   │   │           │           │   │   │       │       │       │       │       │   │   └─ LuauAssignmentOperator_end 967
  │   │       │   │   │       │   │   │           │           │   │   │       │       │       │       │       │   └─ LuauNumericDecimal [967..968]
@@ -1592,11 +1582,9 @@ sparkdown [0..2596]
  │   │       │   │   │       │   │   │           │                   │   │   │       │       ├─ LuauAssignmentOperation_content [1020..1036]
  │   │       │   │   │       │   │   │           │                   │   │   │       │       │   ├─ LuauAssignmentOperator [1020..1022]
  │   │       │   │   │       │   │   │           │                   │   │   │       │       │   │   ├─ LuauAssignmentOperator_begin [1020..1022]
- │   │       │   │   │       │   │   │           │                   │   │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 1020
- │   │       │   │   │       │   │   │           │                   │   │   │       │       │   │   │   │   └─ OptionalWhitespace 1020
- │   │       │   │   │       │   │   │           │                   │   │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c2 [1020..1021]: "="
- │   │       │   │   │       │   │   │           │                   │   │   │       │       │   │   │   └─ LuauAssignmentOperator_begin_c3 [1021..1022]
- │   │       │   │   │       │   │   │           │                   │   │   │       │       │   │   │       └─ LuauAssignmentOperator_begin_c3 [1021..1022]
+ │   │       │   │   │       │   │   │           │                   │   │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [1020..1021]: "="
+ │   │       │   │   │       │   │   │           │                   │   │   │       │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [1021..1022]
+ │   │       │   │   │       │   │   │           │                   │   │   │       │       │   │   │       └─ LuauAssignmentOperator_begin_c2 [1021..1022]
  │   │       │   │   │       │   │   │           │                   │   │   │       │       │   │   │           └─ OptionalWhitespace [1021..1022]: " "
  │   │       │   │   │       │   │   │           │                   │   │   │       │       │   │   └─ LuauAssignmentOperator_end 1022
  │   │       │   │   │       │   │   │           │                   │   │   │       │       │   └─ LuauTable [1022..1036]
@@ -1622,11 +1610,9 @@ sparkdown [0..2596]
  │   │       │   │   │       │   │   │           │                   │   │   │       │       │       │       ├─ LuauAssignmentOperation_content [1024..1035]
  │   │       │   │   │       │   │   │           │                   │   │   │       │       │       │       │   ├─ LuauAssignmentOperator [1024..1025]
  │   │       │   │   │       │   │   │           │                   │   │   │       │       │       │       │   │   ├─ LuauAssignmentOperator_begin [1024..1025]
- │   │       │   │   │       │   │   │           │                   │   │   │       │       │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 1024
- │   │       │   │   │       │   │   │           │                   │   │   │       │       │       │       │   │   │   │   └─ OptionalWhitespace 1024
- │   │       │   │   │       │   │   │           │                   │   │   │       │       │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c2 [1024..1025]: "="
- │   │       │   │   │       │   │   │           │                   │   │   │       │       │       │       │   │   │   └─ LuauAssignmentOperator_begin_c3 1025
- │   │       │   │   │       │   │   │           │                   │   │   │       │       │       │       │   │   │       └─ LuauAssignmentOperator_begin_c3 1025
+ │   │       │   │   │       │   │   │           │                   │   │   │       │       │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [1024..1025]: "="
+ │   │       │   │   │       │   │   │           │                   │   │   │       │       │       │       │   │   │   └─ LuauAssignmentOperator_begin_c2 1025
+ │   │       │   │   │       │   │   │           │                   │   │   │       │       │       │       │   │   │       └─ LuauAssignmentOperator_begin_c2 1025
  │   │       │   │   │       │   │   │           │                   │   │   │       │       │       │       │   │   │           └─ OptionalWhitespace 1025
  │   │       │   │   │       │   │   │           │                   │   │   │       │       │       │       │   │   └─ LuauAssignmentOperator_end 1025
  │   │       │   │   │       │   │   │           │                   │   │   │       │       │       │       │   └─ LuauTable [1025..1035]
@@ -1652,11 +1638,9 @@ sparkdown [0..2596]
  │   │       │   │   │       │   │   │           │                   │   │   │       │       │       │       │       │       ├─ LuauAssignmentOperation_content [1027..1034]
  │   │       │   │   │       │   │   │           │                   │   │   │       │       │       │       │       │       │   ├─ LuauAssignmentOperator [1027..1028]
  │   │       │   │   │       │   │   │           │                   │   │   │       │       │       │       │       │       │   │   ├─ LuauAssignmentOperator_begin [1027..1028]
- │   │       │   │   │       │   │   │           │                   │   │   │       │       │       │       │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 1027
- │   │       │   │   │       │   │   │           │                   │   │   │       │       │       │       │       │       │   │   │   │   └─ OptionalWhitespace 1027
- │   │       │   │   │       │   │   │           │                   │   │   │       │       │       │       │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c2 [1027..1028]: "="
- │   │       │   │   │       │   │   │           │                   │   │   │       │       │       │       │       │       │   │   │   └─ LuauAssignmentOperator_begin_c3 1028
- │   │       │   │   │       │   │   │           │                   │   │   │       │       │       │       │       │       │   │   │       └─ LuauAssignmentOperator_begin_c3 1028
+ │   │       │   │   │       │   │   │           │                   │   │   │       │       │       │       │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [1027..1028]: "="
+ │   │       │   │   │       │   │   │           │                   │   │   │       │       │       │       │       │       │   │   │   └─ LuauAssignmentOperator_begin_c2 1028
+ │   │       │   │   │       │   │   │           │                   │   │   │       │       │       │       │       │       │   │   │       └─ LuauAssignmentOperator_begin_c2 1028
  │   │       │   │   │       │   │   │           │                   │   │   │       │       │       │       │       │       │   │   │           └─ OptionalWhitespace 1028
  │   │       │   │   │       │   │   │           │                   │   │   │       │       │       │       │       │       │   │   └─ LuauAssignmentOperator_end 1028
  │   │       │   │   │       │   │   │           │                   │   │   │       │       │       │       │       │       │   └─ LuauTable [1028..1034]
@@ -1682,11 +1666,9 @@ sparkdown [0..2596]
  │   │       │   │   │       │   │   │           │                   │   │   │       │       │       │       │       │       │       │       ├─ LuauAssignmentOperation_content [1030..1033]
  │   │       │   │   │       │   │   │           │                   │   │   │       │       │       │       │       │       │       │       │   ├─ LuauAssignmentOperator [1030..1031]
  │   │       │   │   │       │   │   │           │                   │   │   │       │       │       │       │       │       │       │       │   │   ├─ LuauAssignmentOperator_begin [1030..1031]
- │   │       │   │   │       │   │   │           │                   │   │   │       │       │       │       │       │       │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 1030
- │   │       │   │   │       │   │   │           │                   │   │   │       │       │       │       │       │       │       │       │   │   │   │   └─ OptionalWhitespace 1030
- │   │       │   │   │       │   │   │           │                   │   │   │       │       │       │       │       │       │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c2 [1030..1031]: "="
- │   │       │   │   │       │   │   │           │                   │   │   │       │       │       │       │       │       │       │       │   │   │   └─ LuauAssignmentOperator_begin_c3 1031
- │   │       │   │   │       │   │   │           │                   │   │   │       │       │       │       │       │       │       │       │   │   │       └─ LuauAssignmentOperator_begin_c3 1031
+ │   │       │   │   │       │   │   │           │                   │   │   │       │       │       │       │       │       │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [1030..1031]: "="
+ │   │       │   │   │       │   │   │           │                   │   │   │       │       │       │       │       │       │       │       │   │   │   └─ LuauAssignmentOperator_begin_c2 1031
+ │   │       │   │   │       │   │   │           │                   │   │   │       │       │       │       │       │       │       │       │   │   │       └─ LuauAssignmentOperator_begin_c2 1031
  │   │       │   │   │       │   │   │           │                   │   │   │       │       │       │       │       │       │       │       │   │   │           └─ OptionalWhitespace 1031
  │   │       │   │   │       │   │   │           │                   │   │   │       │       │       │       │       │       │       │       │   │   └─ LuauAssignmentOperator_end 1031
  │   │       │   │   │       │   │   │           │                   │   │   │       │       │       │       │       │       │       │       │   └─ LuauTable [1031..1033]
@@ -2244,11 +2226,9 @@ sparkdown [0..2596]
  │   │       │   │   │       │   │   │                               │   │   │       │       ├─ LuauAssignmentOperation_content [1349..1365]
  │   │       │   │   │       │   │   │                               │   │   │       │       │   ├─ LuauAssignmentOperator [1349..1351]
  │   │       │   │   │       │   │   │                               │   │   │       │       │   │   ├─ LuauAssignmentOperator_begin [1349..1351]
- │   │       │   │   │       │   │   │                               │   │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 1349
- │   │       │   │   │       │   │   │                               │   │   │       │       │   │   │   │   └─ OptionalWhitespace 1349
- │   │       │   │   │       │   │   │                               │   │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c2 [1349..1350]: "="
- │   │       │   │   │       │   │   │                               │   │   │       │       │   │   │   └─ LuauAssignmentOperator_begin_c3 [1350..1351]
- │   │       │   │   │       │   │   │                               │   │   │       │       │   │   │       └─ LuauAssignmentOperator_begin_c3 [1350..1351]
+ │   │       │   │   │       │   │   │                               │   │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [1349..1350]: "="
+ │   │       │   │   │       │   │   │                               │   │   │       │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [1350..1351]
+ │   │       │   │   │       │   │   │                               │   │   │       │       │   │   │       └─ LuauAssignmentOperator_begin_c2 [1350..1351]
  │   │       │   │   │       │   │   │                               │   │   │       │       │   │   │           └─ OptionalWhitespace [1350..1351]: " "
  │   │       │   │   │       │   │   │                               │   │   │       │       │   │   └─ LuauAssignmentOperator_end 1351
  │   │       │   │   │       │   │   │                               │   │   │       │       │   └─ LuauTable [1351..1365]
@@ -2274,11 +2254,9 @@ sparkdown [0..2596]
  │   │       │   │   │       │   │   │                               │   │   │       │       │       │       ├─ LuauAssignmentOperation_content [1353..1364]
  │   │       │   │   │       │   │   │                               │   │   │       │       │       │       │   ├─ LuauAssignmentOperator [1353..1354]
  │   │       │   │   │       │   │   │                               │   │   │       │       │       │       │   │   ├─ LuauAssignmentOperator_begin [1353..1354]
- │   │       │   │   │       │   │   │                               │   │   │       │       │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 1353
- │   │       │   │   │       │   │   │                               │   │   │       │       │       │       │   │   │   │   └─ OptionalWhitespace 1353
- │   │       │   │   │       │   │   │                               │   │   │       │       │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c2 [1353..1354]: "="
- │   │       │   │   │       │   │   │                               │   │   │       │       │       │       │   │   │   └─ LuauAssignmentOperator_begin_c3 1354
- │   │       │   │   │       │   │   │                               │   │   │       │       │       │       │   │   │       └─ LuauAssignmentOperator_begin_c3 1354
+ │   │       │   │   │       │   │   │                               │   │   │       │       │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [1353..1354]: "="
+ │   │       │   │   │       │   │   │                               │   │   │       │       │       │       │   │   │   └─ LuauAssignmentOperator_begin_c2 1354
+ │   │       │   │   │       │   │   │                               │   │   │       │       │       │       │   │   │       └─ LuauAssignmentOperator_begin_c2 1354
  │   │       │   │   │       │   │   │                               │   │   │       │       │       │       │   │   │           └─ OptionalWhitespace 1354
  │   │       │   │   │       │   │   │                               │   │   │       │       │       │       │   │   └─ LuauAssignmentOperator_end 1354
  │   │       │   │   │       │   │   │                               │   │   │       │       │       │       │   └─ LuauTable [1354..1364]
@@ -2304,11 +2282,9 @@ sparkdown [0..2596]
  │   │       │   │   │       │   │   │                               │   │   │       │       │       │       │       │       ├─ LuauAssignmentOperation_content [1356..1363]
  │   │       │   │   │       │   │   │                               │   │   │       │       │       │       │       │       │   ├─ LuauAssignmentOperator [1356..1357]
  │   │       │   │   │       │   │   │                               │   │   │       │       │       │       │       │       │   │   ├─ LuauAssignmentOperator_begin [1356..1357]
- │   │       │   │   │       │   │   │                               │   │   │       │       │       │       │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 1356
- │   │       │   │   │       │   │   │                               │   │   │       │       │       │       │       │       │   │   │   │   └─ OptionalWhitespace 1356
- │   │       │   │   │       │   │   │                               │   │   │       │       │       │       │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c2 [1356..1357]: "="
- │   │       │   │   │       │   │   │                               │   │   │       │       │       │       │       │       │   │   │   └─ LuauAssignmentOperator_begin_c3 1357
- │   │       │   │   │       │   │   │                               │   │   │       │       │       │       │       │       │   │   │       └─ LuauAssignmentOperator_begin_c3 1357
+ │   │       │   │   │       │   │   │                               │   │   │       │       │       │       │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [1356..1357]: "="
+ │   │       │   │   │       │   │   │                               │   │   │       │       │       │       │       │       │   │   │   └─ LuauAssignmentOperator_begin_c2 1357
+ │   │       │   │   │       │   │   │                               │   │   │       │       │       │       │       │       │   │   │       └─ LuauAssignmentOperator_begin_c2 1357
  │   │       │   │   │       │   │   │                               │   │   │       │       │       │       │       │       │   │   │           └─ OptionalWhitespace 1357
  │   │       │   │   │       │   │   │                               │   │   │       │       │       │       │       │       │   │   └─ LuauAssignmentOperator_end 1357
  │   │       │   │   │       │   │   │                               │   │   │       │       │       │       │       │       │   └─ LuauTable [1357..1363]
@@ -2334,11 +2310,9 @@ sparkdown [0..2596]
  │   │       │   │   │       │   │   │                               │   │   │       │       │       │       │       │       │       │       ├─ LuauAssignmentOperation_content [1359..1362]
  │   │       │   │   │       │   │   │                               │   │   │       │       │       │       │       │       │       │       │   ├─ LuauAssignmentOperator [1359..1360]
  │   │       │   │   │       │   │   │                               │   │   │       │       │       │       │       │       │       │       │   │   ├─ LuauAssignmentOperator_begin [1359..1360]
- │   │       │   │   │       │   │   │                               │   │   │       │       │       │       │       │       │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 1359
- │   │       │   │   │       │   │   │                               │   │   │       │       │       │       │       │       │       │       │   │   │   │   └─ OptionalWhitespace 1359
- │   │       │   │   │       │   │   │                               │   │   │       │       │       │       │       │       │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c2 [1359..1360]: "="
- │   │       │   │   │       │   │   │                               │   │   │       │       │       │       │       │       │       │       │   │   │   └─ LuauAssignmentOperator_begin_c3 1360
- │   │       │   │   │       │   │   │                               │   │   │       │       │       │       │       │       │       │       │   │   │       └─ LuauAssignmentOperator_begin_c3 1360
+ │   │       │   │   │       │   │   │                               │   │   │       │       │       │       │       │       │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [1359..1360]: "="
+ │   │       │   │   │       │   │   │                               │   │   │       │       │       │       │       │       │       │       │   │   │   └─ LuauAssignmentOperator_begin_c2 1360
+ │   │       │   │   │       │   │   │                               │   │   │       │       │       │       │       │       │       │       │   │   │       └─ LuauAssignmentOperator_begin_c2 1360
  │   │       │   │   │       │   │   │                               │   │   │       │       │       │       │       │       │       │       │   │   │           └─ OptionalWhitespace 1360
  │   │       │   │   │       │   │   │                               │   │   │       │       │       │       │       │       │       │       │   │   └─ LuauAssignmentOperator_end 1360
  │   │       │   │   │       │   │   │                               │   │   │       │       │       │       │       │       │       │       │   └─ LuauTable [1360..1362]
@@ -4026,11 +4000,9 @@ sparkdown [0..2596]
  │   │       │   │   │       │   │   │                               │   │   │           │       │       │       │       │           │       │       │       ├─ LuauAssignmentOperation_content [2458..2464]
  │   │       │   │   │       │   │   │                               │   │   │           │       │       │       │       │           │       │       │       │   ├─ LuauAssignmentOperator [2458..2460]
  │   │       │   │   │       │   │   │                               │   │   │           │       │       │       │       │           │       │       │       │   │   ├─ LuauAssignmentOperator_begin [2458..2460]
- │   │       │   │   │       │   │   │                               │   │   │           │       │       │       │       │           │       │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 2458
- │   │       │   │   │       │   │   │                               │   │   │           │       │       │       │       │           │       │       │       │   │   │   │   └─ OptionalWhitespace 2458
- │   │       │   │   │       │   │   │                               │   │   │           │       │       │       │       │           │       │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c2 [2458..2459]: "="
- │   │       │   │   │       │   │   │                               │   │   │           │       │       │       │       │           │       │       │       │   │   │   └─ LuauAssignmentOperator_begin_c3 [2459..2460]
- │   │       │   │   │       │   │   │                               │   │   │           │       │       │       │       │           │       │       │       │   │   │       └─ LuauAssignmentOperator_begin_c3 [2459..2460]
+ │   │       │   │   │       │   │   │                               │   │   │           │       │       │       │       │           │       │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [2458..2459]: "="
+ │   │       │   │   │       │   │   │                               │   │   │           │       │       │       │       │           │       │       │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [2459..2460]
+ │   │       │   │   │       │   │   │                               │   │   │           │       │       │       │       │           │       │       │       │   │   │       └─ LuauAssignmentOperator_begin_c2 [2459..2460]
  │   │       │   │   │       │   │   │                               │   │   │           │       │       │       │       │           │       │       │       │   │   │           └─ OptionalWhitespace [2459..2460]: " "
  │   │       │   │   │       │   │   │                               │   │   │           │       │       │       │       │           │       │       │       │   │   └─ LuauAssignmentOperator_end 2460
  │   │       │   │   │       │   │   │                               │   │   │           │       │       │       │       │           │       │       │       │   └─ LuauDoubleQuotedString [2460..2464]
@@ -4207,11 +4179,9 @@ sparkdown [0..2596]
  │   │       │   │   │       │   │   │                               │   │   │           │       │       │       │       │           │       │       │       ├─ LuauAssignmentOperation_content [2525..2539]
  │   │       │   │   │       │   │   │                               │   │   │           │       │       │       │       │           │       │       │       │   ├─ LuauAssignmentOperator [2525..2527]
  │   │       │   │   │       │   │   │                               │   │   │           │       │       │       │       │           │       │       │       │   │   ├─ LuauAssignmentOperator_begin [2525..2527]
- │   │       │   │   │       │   │   │                               │   │   │           │       │       │       │       │           │       │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 2525
- │   │       │   │   │       │   │   │                               │   │   │           │       │       │       │       │           │       │       │       │   │   │   │   └─ OptionalWhitespace 2525
- │   │       │   │   │       │   │   │                               │   │   │           │       │       │       │       │           │       │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c2 [2525..2526]: "="
- │   │       │   │   │       │   │   │                               │   │   │           │       │       │       │       │           │       │       │       │   │   │   └─ LuauAssignmentOperator_begin_c3 [2526..2527]
- │   │       │   │   │       │   │   │                               │   │   │           │       │       │       │       │           │       │       │       │   │   │       └─ LuauAssignmentOperator_begin_c3 [2526..2527]
+ │   │       │   │   │       │   │   │                               │   │   │           │       │       │       │       │           │       │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [2525..2526]: "="
+ │   │       │   │   │       │   │   │                               │   │   │           │       │       │       │       │           │       │       │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [2526..2527]
+ │   │       │   │   │       │   │   │                               │   │   │           │       │       │       │       │           │       │       │       │   │   │       └─ LuauAssignmentOperator_begin_c2 [2526..2527]
  │   │       │   │   │       │   │   │                               │   │   │           │       │       │       │       │           │       │       │       │   │   │           └─ OptionalWhitespace [2526..2527]: " "
  │   │       │   │   │       │   │   │                               │   │   │           │       │       │       │       │           │       │       │       │   │   └─ LuauAssignmentOperator_end 2527
  │   │       │   │   │       │   │   │                               │   │   │           │       │       │       │       │           │       │       │       │   ├─ LuauNumericDecimal [2527..2529]

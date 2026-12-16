@@ -84,7 +84,7 @@ function topOf<N extends SyntaxNodeLike>(node: N): N {
   return top as N;
 }
 
-function positionAt(offset: number, ctx: LowerContext): Position {
+export function positionAt(offset: number, ctx: LowerContext): Position {
   const starts = lineStarts(documentText(ctx));
   let low = 0;
   let high = starts.length - 1;
