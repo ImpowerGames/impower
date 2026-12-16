@@ -40,7 +40,7 @@ export interface PictureLineAnimations {
   exitAnimations: Animation[];
 }
 
-export const timingFunction = (ease: Ease) => `${ease.function}(${ease.parameters.join(",")})`;
+export const timingFunction = (ease: Ease) => `${ease.method}(${ease.parameters.join(",")})`;
 
 export const beatOffset = (timed: { afterIsBeatOffset?: true }): { afterIsBeatOffset?: true } =>
   timed.afterIsBeatOffset ? { afterIsBeatOffset: true } : {};

@@ -438,7 +438,13 @@ export class SparkdownCombinedAnnotator {
     );
     this.current.compilations.settle();
     if (!annotate || annotate.has("validations")) {
-      const wide = this.validationWindow(tree, text, editStart, windowTo);
+      let changedFrom = editStart;
+      let changedTo = windowTo;
+      for (const island of this.current.validations.changedCutIslands()) {
+        changedFrom = Math.min(changedFrom, island.from);
+        if (changedTo != null) changedTo = Math.max(changedTo, island.to);
+      }
+      const wide = this.validationWindow(tree, text, changedFrom, changedTo);
       if (
         wide.from < editStart ||
         (windowTo != null && (wide.to == null || wide.to > windowTo))
@@ -459,6 +465,13 @@ export class SparkdownCombinedAnnotator {
     return this.current;
   }
 
+  forget(key: keyof SparkdownAnnotators) {
+    this.current[key].current = RangeSet.empty;
+    if (key === "compilations") {
+      this.current.compilations.settle(true);
+    }
+  }
+
   annotateWhole(
     tree: Tree,
     text: Text,
@@ -468,7 +481,19 @@ export class SparkdownCombinedAnnotator {
     for (const key of annotate) {
       this.current[key].update(tree, text, uri);
     }
-    this.replace(this.annotate(tree, undefined, undefined, annotate), annotate);
+    const lowers = annotate.has("compilations");
+    if (lowers) {
+      this._defineTypeNames.rebuild(tree, text);
+      this.current.compilations.rebuilt = { from: 0, to: text.length };
+    }
+    const ranges = this.annotate(tree, undefined, undefined, annotate);
+    if (lowers) {
+      this.current.compilations.settle();
+    }
+    this.replace(ranges, annotate);
+    if (lowers) {
+      this.current.compilations.markDocumentNamesChecked();
+    }
   }
 
   validationsWithin(
