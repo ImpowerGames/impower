@@ -267,6 +267,21 @@ const DEFAULTED = `layout main {
     action #clear {
       text
     }
+  }
+}
+
+scene start
+  Action one.
+  HERO: Spoken.
+  Action two.
+end
+`;
+
+const CLEARED_WORDS = `layout main {
+  textbox {
+    action #clear {
+      text
+    }
     title #clear {
       text "Meanwhile"
     }
@@ -275,7 +290,6 @@ const DEFAULTED = `layout main {
 
 scene start
   Action one.
-  HERO: Spoken.
   Action two.
   ^: Later.
   Action three.
@@ -441,6 +455,9 @@ const elementIn = (node: any, name: string): unknown =>
     ? node
     : node?.children?.map((child: unknown) => elementIn(child, name)).find((found: unknown) => found !== undefined);
 
+const pictureIn = ({ frame }: Shown, name: string) =>
+  JSON.stringify(elementIn(frame, name)).match(/[a-z]+(?=[.]png)/)?.[0];
+
 const pathsOf = (shown: readonly Shown[]) =>
   shown.map(({ path }) => {
     const taken = path as { beatOnly: boolean; refused?: string } | undefined;
@@ -529,19 +546,28 @@ describe("a click on another line of the scene (I-3554)", () => {
   it("shows an element's own words again once no line has written over them", async () => {
     const shown = await walksAlike(DEFAULTED, ["Action one.", "Spoken.", "Action one.", "Action two.", "Action one."]);
     expect(shown[1]!.text).toContain("Says:");
-    const cleared = await walksAlike(DEFAULTED, ["Action one.", "Action two.", "Later.", "Action three.", "Later.", "Action two.", "Action one."]);
-    expect(cleared.map(({ text }) => text.includes("Meanwhile"))).toEqual([true, false, true, false, true, true]);
+  }, 240_000);
+
+  it("shows the own words of an element each line clears again once no line has written over them", async () => {
+    const beats = ["Action one.", "Action two.", "Later.", "Action three.", "Later.", "Action two.", "Action one."];
+    const shown = await walksAlike(CLEARED_WORDS, beats);
+    expect(shown.map(({ text }) => text.includes("Meanwhile"))).toEqual([true, false, true, false, true, true]);
+    expect(pathsOf(shown)).toEqual(["beat", "beat", "checkpoint", "beat", "checkpoint", "beat"]);
   }, 240_000);
 
   it("shows the pictures a style gives as a full display shows them", async () => {
     await walksAlike(STYLED, ["Line one.", "Line two.", "Line three.", "Line four.", "Line two.", "Line one."]);
   }, 240_000);
 
+  it("keeps an element's own picture in a full display once no line shows another", async () => {
+    const shown = await walk(PICTURED, ["Still the line's.", "The layout's own picture.", "Still its own."], true);
+    expect(shown.map((step) => pictureIn(step, "illustration"))).toEqual(["box", "box"]);
+  }, 240_000);
+
   it("shows an element's own picture again once no line has shown another", async () => {
     const beats = ["Still the line's.", "The layout's own picture.", "Still its own.", "The line's picture.", "Still its own."];
     const shown = await walksAlike(PICTURED, beats);
-    const pictures = shown.map(({ frame }) => JSON.stringify(elementIn(frame, "illustration")).match(/[a-z]+(?=[.]png)/)?.[0]);
-    expect(pictures).toEqual(["box", "box", "happy", "box"]);
+    expect(shown.map((step) => pictureIn(step, "illustration"))).toEqual(["box", "box", "happy", "box"]);
     expect(pathsOf(shown)).toEqual(["checkpoint", "beat", "beat", "checkpoint"]);
   }, 240_000);
 
