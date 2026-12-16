@@ -9753,9 +9753,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   protected placedElements(target: string, within?: (element: Element) => boolean): Element[] {
-    const place = within && target.includes("#") ? this.indexedPlace(target) : undefined;
+    if (!within || !target.includes("#")) {
+      return this.textElements(target);
+    }
+    const place = this.indexedPlace(target);
     return place === undefined
-      ? this.textElements(target)
+      ? []
       : this.textElements(target.split("#")[0]!).filter((el) => this.elementPath(el) === place);
   }
 
@@ -11173,11 +11176,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
               ? $.markedPaths(target)
               : !target.includes("#")
                 ? [...$.contentPlaces(target).values()].flat()
-                : sequence.some((e) => e.control === "show" && e.assets?.length)
-                  ? numbered === undefined && !$.context?.system?.simulating
-                    ? $.textElements(target).map((el) => $.elementPath(el))
-                    : [numbered]
-                  : [],
+                : numbered === undefined && !$.context?.system?.simulating
+                  ? $.textElements(target).map((el) => $.elementPath(el))
+                  : [numbered],
           );
           $._state.pictureCleared = $._state.pictureCleared.filter((path) => !refilled.has(path));
           if ($._state.pictureCleared.length === 0) {

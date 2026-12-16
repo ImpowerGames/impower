@@ -445,6 +445,61 @@ end
     expect(drawn(loaded, "bare")).toEqual([]);
   });
 
+  test("stays empty in a fresh preview when a line after its reopening hides it by number", async () => {
+    const source = `layout board {
+  emblem { image }
+}
+${HOLDER}
+scene start
+  [[open board]] [[open holder]] [[show emblem SEAL]] First.
+  [[close holder]] Second.
+  [[open holder]] Third.
+  [[hide emblem#1]] Fourth.
+end
+`;
+    const h = createHarness(`${DEFS}\n${source}`, 0, {
+      reactive: true,
+      autoOpenAll: false,
+      beforeConnect: (game: any) => {
+        game.context.system.previewing = true;
+        game.context.system.simulating = true;
+        game.context.system.composeBeats = true;
+        game._replaying = true;
+      },
+    });
+    expect(h.errors).toEqual([]);
+    await h.ready;
+    await flushMicrotasks(10);
+    h.jumpToFlow("start");
+    await play(h, "Fourth.");
+    expect((h.game.module.ui.state as any).pictureCleared).toBeUndefined();
+    const preview = await start(source, { loadCheckpoint: h.game.save() });
+    preview.reset();
+    await report(preview, "emblem", "PLAIN", 1);
+    expect(drawn(preview, "emblem", 1)).toEqual([]);
+  });
+
+  test("draws nothing by number into an opening layout whose elements an `if` holds", async () => {
+    const source = `layout board {
+  bare { image }
+}
+layout holder {
+  if true then
+    bare { image }
+  end
+}
+scene start
+  [[open board]] First.
+  [[open holder]] [[close board]] [[show bare#1 SEAL]] Second.
+end
+`;
+    const h = await start(source);
+    await play(h, "Second.");
+    expect(drawn(h, "bare", 0)).toEqual([]);
+    const loaded = await start(source, { loadCheckpoint: h.game.save() });
+    expect(drawn(loaded, "bare", 0)).toEqual([]);
+  });
+
   test("is empty again when the reader steps back from a line that filled it", async () => {
     const h = createHarness(
       `${DEFS}
