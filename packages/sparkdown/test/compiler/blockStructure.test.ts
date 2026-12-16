@@ -168,7 +168,7 @@ describe("text a block header cannot read", () => {
   });
 
   test("a dotted style name is an error on the readable header", () => {
-    const unreadable = errors("style s.t {\n  color = red\n}\n\nscene start\n  Hi.\nend\n").filter(
+    const unreadable = errors("define style.s.t {\n  color = \"red\"\n}\n\nscene start\n  Hi.\nend\n").filter(
       (e) => e.message.includes(UNREADABLE),
     );
     expect(unreadable).toHaveLength(1);
@@ -178,7 +178,7 @@ describe("text a block header cannot read", () => {
 
 describe("text after `with` on a define header", () => {
   test("a word after `with` is an error at the word", () => {
-    const source = 'define hero as character with junk\n  name = "Hero"\nend\n\nscene start\n  Hi.\nend\n';
+    const source = 'define character.hero { junk\n  name = "Hero"\n}\n\nscene start\n  Hi.\nend\n';
     const errs = errors(source);
     expect(errs).toHaveLength(1);
     expect(errs[0]!.message).toContain("Unexpected `junk` after `with`");
@@ -191,7 +191,7 @@ describe("text after `with` on a define header", () => {
   });
 
   test("a `:` after `with` is an error at the colon", () => {
-    const source = 'define hero as character with:\n  name = "Hero"\nend\n\nscene start\n  Hi.\nend\n';
+    const source = 'define character.hero {:\n  name = "Hero"\n}\n\nscene start\n  Hi.\nend\n';
     const errs = errors(source);
     expect(errs).toHaveLength(1);
     expect(errs[0]!.message).toContain("Unexpected `:` after `with`");
@@ -207,13 +207,13 @@ describe("valid blocks report nothing new", () => {
   const cases: Record<string, string> = {
     "the builtins prelude": "scene start\n  Hi.\nend\n",
     "a define with a member after `with`":
-      'define hero as character with name = "Hero"\nend\nscene start\n  Hi.\nend\n',
+      'define character.hero { name = "Hero"\n}\nscene start\n  Hi.\nend\n',
     "a define with a comment after `with`":
-      "define hero as character with -- the lead\nend\nscene start\n  Hi.\nend\n",
+      "define character.hero { -- the lead\n}\nscene start\n  Hi.\nend\n",
     "a style with a comment after `{`":
-      "style s { -- note\n  color = red\n}\nscene start\n  Hi.\nend\n",
+      "define style.s { -- note\n  color = \"red\"\n}\nscene start\n  Hi.\nend\n",
     "a style with a nested block":
-      "style s {\n  &.a {\n    color = red\n  }\n}\nscene start\n  Hi.\nend\n",
+      "define style.s {\n  (&.a) {\n    color = \"red\"\n  }\n}\nscene start\n  Hi.\nend\n",
     "a layout in a screen":
       "screen hud {\n}\nlayout main as base in hud {\n  box {\n  }\n}\nlayout base {\n}\nscene start\n  Hi.\nend\n",
   };

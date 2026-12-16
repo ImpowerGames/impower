@@ -19,15 +19,15 @@ const LAYOUT = `layout phone {
 `;
 
 const BLOCK = `${LAYOUT}
-stream phone {
-  advance = auto
-  clear = run
+define stream.phone {
+  advance = "auto"
+  clear = "run"
   carry = 1
 }
 
-style bubble {
-  @carried { opacity = 0.6 }
-  @latest { opacity = 1 }
+define style.bubble {
+  (@carried) { opacity = 0.6 }
+  (@latest) { opacity = 1 }
 }
 `;
 
@@ -63,8 +63,8 @@ const styles = { context: { style: { bubble: { $type: "style", $name: "bubble" }
 describe("editor help for `clear`, `carry` and `@carried` (I-2745)", () => {
   test("completes the two settings inside a stream block", () => {
     const labels = (source: string) => complete(source, { program }).labels;
-    expect(labels(`${LAYOUT}\nstream phone {\n  cl@0\n}\n`)).toContain("clear");
-    expect(labels(`${LAYOUT}\nstream phone {\n  clear = run\n  ca@0\n}\n`)).toContain("carry");
+    expect(labels(`${LAYOUT}\ndefine stream.phone {\n  "cl@0"\n}\n`)).toContain("clear");
+    expect(labels(`${LAYOUT}\ndefine stream.phone {\n  clear = "run"\n  "ca@0"\n}\n`)).toContain("carry");
   });
 
   test("describes each setting on hover, and the keyword's help names both", async () => {
@@ -81,14 +81,14 @@ describe("editor help for `clear`, `carry` and `@carried` (I-2745)", () => {
   });
 
   test("typing @ in a style offers `@carried` and `@latest`, written with their braces", () => {
-    const source = "style bubble {\n  @ca|\n}\n";
+    const source = "define style.bubble {\n  \"@ca|\"\n}\n";
     const items = completeAt(source, styles, "@");
     expect(items.map((item) => String(item.label))).toEqual(
       expect.arrayContaining(["@carried", "@latest"]),
     );
     const carried = items.find((item) => item.label === "@carried")!;
     expect(carried.documentation).toMatchObject({ value: STREAM_ENTRY_STATE_DOCS["carried"] });
-    expect(accept(source, carried).text).toBe("style bubble {\n  @carried {  }\n}\n");
+    expect(accept(source, carried).text).toBe("define style.bubble {\n  (@carried) {  }\n}\n");
   });
 
   test("hovering `@carried` and `@latest` explains them", async () => {

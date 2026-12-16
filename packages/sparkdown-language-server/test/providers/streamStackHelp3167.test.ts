@@ -17,9 +17,9 @@ const LAYOUT = `layout phone {
 `;
 
 const BLOCK = `${LAYOUT}
-stream phone {
-  advance = auto
-  stack = bottom
+define stream.phone {
+  advance = "auto"
+  stack = "bottom"
 }
 `;
 
@@ -52,7 +52,7 @@ const hoverOn = async (text: string, needle: string) => {
 
 describe("editor help for `stack` (I-3167)", () => {
   test("offers `stack` among a stream block's settings", () => {
-    const labels = complete(`${LAYOUT}\nstream phone {\n  advance = auto\n  st@0\n}\n`, {
+    const labels = complete(`${LAYOUT}\ndefine stream.phone {\n  advance = "auto"\n  "st@0"\n}\n`, {
       program,
     }).labels;
     expect(labels).toEqual(expect.arrayContaining(["stack"]));
@@ -67,16 +67,16 @@ describe("editor help for `stack` (I-3167)", () => {
   });
 
   test("offers `top` and `bottom` after `stack =`", () => {
-    const { items, labels } = complete(`${LAYOUT}\nstream phone {\n  stack = @0\n}\n`, {
+    const { items, labels } = complete(`${LAYOUT}\ndefine stream.phone {\n  stack = "@0"\n}\n`, {
       program,
     });
     expect(labels).toEqual(expect.arrayContaining(["top", "bottom"]));
     const top = items.find((item) => item.label === "top")!;
     expect(top.documentation).toMatchObject({ value: expect.stringContaining("built-in") });
-    expect(complete(`${LAYOUT}\nstream phone {\n  stack = bo@0\n}\n`, { program }).labels).toContain(
+    expect(complete(`${LAYOUT}\ndefine stream.phone {\n  stack = "bo@0"\n}\n`, { program }).labels).toContain(
       "bottom",
     );
-    expect(complete(`${LAYOUT}\nstream phone {\n  clear = @0\n}\n`, { program }).labels).not.toContain(
+    expect(complete(`${LAYOUT}\ndefine stream.phone {\n  clear = "@0"\n}\n`, { program }).labels).not.toContain(
       "bottom",
     );
   });

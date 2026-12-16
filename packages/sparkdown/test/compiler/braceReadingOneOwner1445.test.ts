@@ -232,8 +232,8 @@ describe("a brace the reading reads to its end", () => {
 
 describe("a keyword member name is Sparkdown's", () => {
   for (const text of [
-    "define cfg with\n  repeat = 3\nend\nValue {cfg.repeat}.\n",
-    "define cfg with\n  repeat = 3\nend\nstore s = cycle | cfg.repeat | 3 end\n",
+    "define cfg {\n  repeat = 3\n}\nValue {cfg.repeat}.\n",
+    "define cfg {\n  repeat = 3\n}\nstore s = cycle | cfg.repeat | 3 end\n",
   ]) {
     test(JSON.stringify(text.split("\n")[3]), () => {
       expect(sparkdownErrors(text)).toEqual([]);

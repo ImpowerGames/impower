@@ -104,13 +104,13 @@ function structIds(source: string, type: string): string[] {
 }
 
 describe("provider · references to a nested key in a brace body", () => {
-  const source = `animation fade {
+  const source = `define animation.fade {
   timing {
     duration = 1
   }
   keyframes {
-    from { opacity = 0 }
-    to { opacity = 1 }
+    (from) { opacity = 0 }
+    (to) { opacity = 1 }
   }
 }
 `;
@@ -127,14 +127,14 @@ describe("provider · references to a nested key in a brace body", () => {
     ]);
   });
 
-  const style = `style card {
-  > text {
-    text-color = white
+  const style = `define style.card {
+  (> text) {
+    text_color = "white"
   }
-  @hovered {
-    > text { text-color = red }
+  (@hovered) {
+    (> text) { text_color = "red" }
   }
-  > text { text-color = black }
+  (> text) { text_color = "black" }
 }
 `;
 
@@ -182,8 +182,8 @@ describe("provider · a dotted class and its style", () => {
 layout menu {
   row.panel { text "b" }
 }
-style panel {
-  background-color = black
+define style.panel {
+  background_color = "black"
 }
 `;
   const classes = spotsOf(source, ".panel").map((spot) => {
@@ -223,8 +223,8 @@ style panel {
       "Use"
   }
 }
-style panel {
-  background-color = black
+define style.panel {
+  background_color = "black"
 }
 `;
     expect(referencesAt(wrapped, "panel", 1, true)).toEqual(["3:7", "7:6"]);
@@ -265,8 +265,8 @@ layout hud {
     card(1).panel
   }
 }
-style panel {
-  background-color = black
+define style.panel {
+  background_color = "black"
 }
 `;
     expect(referencesAt(called, "panel", 1, true)).toEqual(["5:12", "8:6"]);
@@ -277,8 +277,8 @@ style panel {
     const named = `layout hud {
   backdrop { text "a" }
 }
-style backdrop {
-  background-color = black
+define style.backdrop {
+  background_color = "black"
 }
 `;
     expect(referencesAt(named, "backdrop", 1, true)).toEqual(["1:2", "3:6"]);

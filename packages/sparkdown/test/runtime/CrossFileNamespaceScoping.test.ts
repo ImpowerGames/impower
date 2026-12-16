@@ -40,12 +40,12 @@ describe("cross-file namespace scoping", () => {
     const { errors, recorded } = compileMultiFile([
       {
         rel: "includes/defs.sd",
-        text: `define Base with
+        text: `define Base {
   store hp = 10
-end
-define Hero as Base with
+}
+define Base.Hero {
   name = "Knight"
-end
+}
 `,
       },
       {
@@ -71,9 +71,9 @@ end
     const { errors, recorded } = compileMultiFile([
       {
         rel: "includes/defs.sd",
-        text: `define Hero as Actor with
+        text: `define character.Hero as Actor {
   name = "Knight"
-end
+}
 function run()
   host_record(Actor.Hero.name)
   host_record(Actor.Hero.hp)
@@ -83,9 +83,9 @@ end
       {
         rel: "main.sd",
         text: `external host_record(v)
-define Actor as character with
+define character.Actor {
   store hp = 7
-end
+}
 scene start
   & run()
   done
@@ -101,12 +101,12 @@ end
     const { errors, recorded } = compileMultiFile([
       {
         rel: "includes/defs.sd",
-        text: `define companion as character with
+        text: `define character.companion {
   store trust = 0
-end
-define Orion as companion with
+}
+define companion.Orion {
   name = "Orion"
-end
+}
 `,
       },
       {

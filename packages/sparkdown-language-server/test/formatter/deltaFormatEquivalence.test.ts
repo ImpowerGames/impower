@@ -62,21 +62,21 @@ function format(
 
 const CANONICAL = format(`external host_record(v)
 
-define companion as character with
+define character.companion {
   store trust = 5
   greet()
     print("hi")
   end
-end
+}
 
 function tally(a, b)
   local total = a + b
   return total
 end
 
-style panel as button {
-  bg-color = surface-2
-  corner = md
+define style.panel as button {
+  bg_color = "surface-2"
+  corner = "md"
 }
 
 layout settings {
@@ -97,10 +97,10 @@ layout hud {
   }
 }
 
-animation fade {
+define animation.fade {
   keyframes {
-    from { opacity = 0 }
-    to { opacity = 1 }
+    (from) { opacity = 0 }
+    (to) { opacity = 1 }
   }
 }
 

@@ -22,7 +22,7 @@ end
 theme open { color = red
     end
 
-morph --[=[ note ]=] blink {}
+define morph.blink {}
 
 screen tail {
   text "1"

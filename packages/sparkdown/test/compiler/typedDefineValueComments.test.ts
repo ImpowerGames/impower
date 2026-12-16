@@ -22,7 +22,7 @@ function compile(source: string): any {
 
 const robin = (trailing: string) =>
   compile(
-    `define Bird with\n  name = ""\n  delay = 0\n  fill = false\nend\n` +
+    `define Bird {\n  name = ""\n  delay = 0\n  fill = false\n}\n` +
       `define robin as Bird with\n` +
       `  name = "red"${trailing}\n` +
       `  delay = 5${trailing}\n` +
@@ -46,8 +46,8 @@ describe("a trailing comment does not change a typed field's value", () => {
 
   test("`//` is floor division, reported", () => {
     const program = compile(
-      `define Bird with\n  delay = 0\nend\n` +
-        `define robin as Bird with\n  delay = 5 // note\nend\n`,
+      `define Bird {\n  delay = 0\n}\n` +
+        `define Bird.robin {\n  delay = 5 // note\n}\n`,
     );
     const messages = Object.values(program.diagnostics ?? {})
       .flat()
@@ -58,7 +58,7 @@ describe("a trailing comment does not change a typed field's value", () => {
 
   test("a `://` URL and a `--custom` property survive", () => {
     const out = compile(
-      `define Bird with\n  name = ""\n  tint = ""\nend\n` +
+      `define Bird {\n  name = ""\n  tint = ""\n}\n` +
         `define robin as Bird with\n` +
         `  name = "http://x.com/y"\n` +
         `  tint = "var(--theme-color-red)"\n` +
@@ -70,7 +70,7 @@ describe("a trailing comment does not change a typed field's value", () => {
 
   test("a ` -- ` or ` // ` inside a quoted string is kept verbatim", () => {
     const out = compile(
-      `define Bird with\n  name = ""\n  alt = ""\n  note = ""\nend\n` +
+      `define Bird {\n  name = ""\n  alt = ""\n  note = ""\n}\n` +
         `define robin as Bird with\n` +
         `  name = "Chapter 1 -- The Beginning"\n` +
         `  alt = "see // note"\n` +
@@ -84,7 +84,7 @@ describe("a trailing comment does not change a typed field's value", () => {
 
   test("an in-string marker and a real trailing comment coexist", () => {
     const out = compile(
-      `define Bird with\n  name = ""\nend\n` +
+      `define Bird {\n  name = ""\n}\n` +
         `define robin as Bird with\n` +
         `  name = "wait -- hold" -- authored note\n` +
         `end\n`,

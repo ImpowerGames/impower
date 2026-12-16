@@ -1,5 +1,5 @@
-style card {
-  gap = var(--gap)
-  margin = var(--gap) -- note
-  padding = calc(1px -- note
+define style.card {
+  gap = "var(__gap)"
+  margin = "var(__gap)" -- note
+  padding = "calc(1px" -- note
 }

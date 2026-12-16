@@ -10,7 +10,7 @@ function ctxOf(source: string, type: string, name: string): any {
 describe("animation/theme structural lowering", () => {
   test("typed body: numbers stay numbers, quoted CSS stays string, refs resolve, keyframes array", () => {
     const struct = ctxOf(
-      `animation ping {
+      `define animation.ping {
   target = layer.self
   keyframes {
     {
@@ -55,7 +55,7 @@ describe("animation/theme structural lowering", () => {
 
   test("`as PARENT` overrides the implicit type extend", () => {
     const struct = ctxOf(
-      `animation fast_show as show {
+      `define animation.fast_show as show {
   timing {
     duration = "200ms"
   }
@@ -70,9 +70,9 @@ describe("animation/theme structural lowering", () => {
 
   test("theme tokens lower with unquoted CSS values as strings", () => {
     const struct = ctxOf(
-      `theme dusk {
-  color = #112233
-  radius = 8px
+      `define theme.dusk {
+  color = "#112233"
+  radius = "8px"
 }
 `,
       "theme",

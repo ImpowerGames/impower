@@ -77,7 +77,7 @@ describe("a define header missing `as`", () => {
 
   test("a header the begin does not finish opens no method on its line", () => {
     for (const define of [
-      "define X with with f() return 1 end end",
+      "define X { with f() return 1 } end",
       "define X as with f() return 1 end end",
       "define X typewriter --[[note]] with f() return 1 end end",
       "define X true with f() return 1 end end",

@@ -38,9 +38,9 @@ end
   test("a filtered asset WITH a `with` clause still creates the SAME clean key", () => {
     const result = compile(`-> main
 
-animation flip {
+define animation.flip {
   keyframes {
-    transform = scaleX(-1)
+    transform = "scaleX(-1)"
   }
 }
 

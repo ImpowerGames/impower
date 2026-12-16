@@ -57,12 +57,12 @@ describe("image preview src resolution", () => {
 
   it("resolves a layered_image through its first layer reference", () => {
     const program = compile(
-      `define bg_danbys as layered_image with
+      `define layered_image.bg_danbys {
   assets = {
     bg_danbys__base,
     bg_danbys__prop,
   }
-end
+}
 `,
       [
         assetFile("file://proj/a/bg_danbys__base.png"),
@@ -81,12 +81,12 @@ end
 
   it("resolves a layered_image whose assets are a keyed table, not an array", () => {
     const program = compile(
-      `define bg_shop as layered_image with
+      `define layered_image.bg_shop {
   assets = {
     base = bg_shop__base,
     prop = bg_shop__prop,
   }
-end
+}
 `,
       [
         assetFile("file://proj/a/bg_shop__base.png"),
@@ -108,15 +108,15 @@ end
 
   it("falls back to the root image when a filtered_image filters to no source", () => {
     const program = compile(
-      `define bg_town as layered_image with
+      `define layered_image.bg_town {
   assets = {
     bg_town__base,
   }
-end
+}
 
-define bg_town_dim as filtered_image with
+define filtered_image.bg_town_dim {
   image = bg_town
-end
+}
 `,
       [assetFile("file://proj/a/bg_town__base.png")],
     );
@@ -130,12 +130,12 @@ end
 
   it("skips missing layers instead of giving up on the whole image", () => {
     const program = compile(
-      `define bg_partial as layered_image with
+      `define layered_image.bg_partial {
   assets = {
     bg_missing_layer,
     bg_partial__real,
   }
-end
+}
 `,
       [assetFile("file://proj/a/bg_partial__real.png")],
     );
@@ -146,13 +146,13 @@ end
 
   it("terminates on a circular reference chain", () => {
     const program = compile(
-      `define loop_a as filtered_image with
+      `define filtered_image.loop_a {
   image = loop_b
-end
+}
 
-define loop_b as filtered_image with
+define filtered_image.loop_b {
   image = loop_a
-end
+}
 `,
       [],
     );
@@ -161,9 +161,9 @@ end
 
   it("does not chase a non-image struct that shares an image's name", () => {
     const program = compile(
-      `define hero as character with
+      `define character.hero {
   name = "HERO"
-end
+}
 `,
       [assetFile("file://proj/a/hero.png")],
     );
@@ -190,9 +190,9 @@ describe("image preview markup height", () => {
 
   it("states the height inline for a filtered image over a viewBox-only svg", () => {
     const program = compile(
-      `define portrait_angry as filtered_image with
+      `define filtered_image.portrait_angry {
   image = portrait
-end
+}
 `,
       [assetFile("file://proj/a/portrait.svg", VIEWBOX_ONLY_SVG)],
     );
@@ -210,12 +210,12 @@ end
 
   it("states the height inline for a layered image", () => {
     const program = compile(
-      `define bg as layered_image with
+      `define layered_image.bg {
   assets = {
     bg__base,
     bg__prop,
   }
-end
+}
 `,
       [
         assetFile("file://proj/a/bg__base.png"),

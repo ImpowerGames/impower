@@ -13,9 +13,9 @@ const ASSETS = [
   { name: "mia@night", ext: "svg", type: "image" as const },
 ];
 
-const SCRIPT = `define mia@party as filtered_image with
+const SCRIPT = `define filtered_image.mia@party {
   image = image.mia@night
-end
+}
 
 scene start
   [[mia]]

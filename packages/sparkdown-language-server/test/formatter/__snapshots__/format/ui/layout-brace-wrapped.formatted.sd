@@ -4,7 +4,7 @@ store combo = 0
 layout popup {
   button
     .fancy
-    #bg-color=green
+    #bg_color=green
     "Okay"
     @click={
       score = 0

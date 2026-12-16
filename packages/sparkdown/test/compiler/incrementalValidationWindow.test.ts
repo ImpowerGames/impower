@@ -233,13 +233,13 @@ function answer(n)
   return other
 end
 
-define gun as object with
+define layer.gun as object {
   hp = 10
   function fire(n)
     local hits = n + 1
     return hits
   end
-end
+}
 
 layout main {
   button "Go" @click={ print(1) }

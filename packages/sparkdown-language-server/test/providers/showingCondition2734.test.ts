@@ -167,11 +167,11 @@ describe("@showing(name) takes a name with @ alternates (#2734)", () => {
   }
 }
 
-style frame {
-  @showing(menu@pause) {
+define style.frame {
+  (@showing(menu@pause)) {
     opacity = 1
   }
-  @showing(badge@night) {
+  (@showing(badge@night)) {
     opacity = 1
   }
 }
@@ -183,8 +183,8 @@ style frame {
 describe("editor help for @showing (#2734)", () => {
   it("completes the project's layout and element names inside the parentheses", () => {
     const source = `${LAYOUTS}
-style frame {
-  @showing(@1) {
+define style.frame {
+  (@showing(@1)) {
     opacity = 1
   }
 }

@@ -18,32 +18,32 @@ ${square("lips mouth.closed", "m-closed", 45)}
 ${square("lips mouth.teeth", "m-teeth", 60)}
 </svg>`;
 
-const TALK_SMILE = `morph talk_smile {
-  blend = cut
+const TALK_SMILE = `define morph.talk_smile {
+  blend = "cut"
   rest {
     mouth {
-      state = teeth
+      state = "teeth"
     }
   }
   keyframes {
-    from {
+    (from) {
       mouth {
-        state = closed
+        state = "closed"
       }
     }
-    50% {
+    (50%) {
       mouth {
-        state = open
+        state = "open"
       }
     }
-    to {
+    (to) {
       mouth {
-        state = closed
+        state = "closed"
       }
     }
   }
   timing {
-    trigger = speech
+    trigger = "speech"
     duration = 0.16
   }
 }

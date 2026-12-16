@@ -108,7 +108,7 @@ describe("a call written as a line of a define body is a statement (I-1411)", ()
   test("a call Luau cannot read reports Luau's error for the statement", () => {
     const official = officialErrorList("\n  print(1 2)\n");
     expect(official.length, "the official parser reports the form").toBeGreaterThan(0);
-    expect(errors(`define foo as object with\n  print(1 2)\n  y = 2\nend\n${STORY}`)).toEqual(official);
+    expect(errors(`define layer.foo as object {\n  print(1 2)\n  y = 2\n}\n${STORY}`)).toEqual(official);
   });
 });
 

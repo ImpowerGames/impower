@@ -1,12 +1,12 @@
-theme sample {
+define theme.sample {
 values {
 2-- note:
-true// note:
+true-- note:
 "hi"-- note:
-"hi"// note:
+"hi"-- note:
 2 -- note:
-true // note:
+true -- note:
 "hi" -- note:
-"hi" // note:
+"hi" -- note:
 }
 }

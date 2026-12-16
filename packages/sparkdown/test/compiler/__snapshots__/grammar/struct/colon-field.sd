@@ -1,9 +1,9 @@
-theme t {
-  primary: red
+define theme.t {
+  primary: "red"
   colors {
-    secondary: blue
+    secondary: "blue"
   }
-  link = http://example.com
+  link = "http://example.com"
 }
 
 layout l {
@@ -12,10 +12,10 @@ layout l {
   }
 }
 
-define config with
+define config {
   speed: 2
   name : "x"
   call: go()
   if : 3
   ["speed"] : 3
-end
+}

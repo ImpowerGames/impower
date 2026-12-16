@@ -37,43 +37,43 @@ const IMAGES = [
   kitFile("kit_wide", 100),
 ];
 
-const CAST_TEXT = `morph blink {
-  blend = cut
-  unless = hat
+const CAST_TEXT = `define morph.blink {
+  blend = "cut"
+  unless = "hat"
   keyframes {
-    from {
+    (from) {
       eyes {
-        state = open
+        state = "open"
       }
     }
-    to {
+    (to) {
       eyes {
-        state = closed
+        state = "closed"
       }
     }
   }
 }
 
-morph talk {
-  blend = cut
+define morph.talk {
+  blend = "cut"
   timing {
-    trigger = speech
+    trigger = "speech"
   }
   keyframes {
-    from {
+    (from) {
       mouth {
-        state = shut
+        state = "shut"
       }
     }
-    to {
+    (to) {
       mouth {
-        state = open
+        state = "open"
       }
     }
   }
 }
 
-define kit as layered_image with
+define layered_image.kit {
   assets = {
     ["base"] = kit_base,
     ["eyes.open default"] = kit_open,
@@ -81,15 +81,15 @@ define kit as layered_image with
     ["mouth.shut default"] = kit_shut,
     ["mouth.open"] = kit_wide,
   }
-end
+}
 
-define mia_grin as filtered_image with
+define filtered_image.mia_grin {
   image = mia,
   attributes = { "mouth.open" }
-end
+}
 
-style title {
-  height = 100%
+define style.title {
+  height = "100%"
 }
 `;
 
@@ -307,7 +307,7 @@ describe("an edit or a preview binds the morphs only on the looks it adds (I-344
     const shadow: Edit = {
       uri: CAST,
       find: "style title {",
-      by: "define kit_open as filtered_image with\n  image = mia,\n  attributes = { \"gloves\" }\nend\n\nstyle title {",
+      by: "define filtered_image.kit_open {\n  image = mia,\n  attributes = { \"gloves\" }\n}\n\nstyle title {",
     };
     const result = run.edit(shadow);
     expect(result.bases).toBe(1);

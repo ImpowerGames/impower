@@ -66,13 +66,13 @@ describe("completion for `when`, `unless` and `rest`", () => {
         },
       },
     } as any;
-    const source = `morph child as base {
+    const source = `define morph.child as base {
   rest {
-    |
+    "|"
   }
   keyframes {
-    from { mouth { state = closed } }
-    to { mouth { state = open } }
+    (from) { mouth { state = "closed" } }
+    (to) { mouth { state = "open" } }
   }
 }
 `;
@@ -102,19 +102,19 @@ const hoverAt = async (text: string, needle: string) => {
 
 describe("hover for `when`, `unless` and `rest`", () => {
   test("each field says what it does, and a paint entry's `when` keeps its own text", async () => {
-    const text = `morph talk {
-  blend = cut
-  when = mouth.teeth
-  unless = eyes.closed
+    const text = `define morph.talk {
+  blend = "cut"
+  when = "mouth.teeth"
+  unless = "eyes.closed"
   rest {
-    mouth { state = teeth }
+    mouth { state = "teeth" }
   }
   keyframes {
-    from { mouth { state = closed } }
-    to { mouth { state = open } }
+    (from) { mouth { state = "closed" } }
+    (to) { mouth { state = "open" } }
   }
   paints {
-    { targets { lip }; state = mouth.open; when = eyes.open; fill = red }
+    { targets { "lip" }, state = "mouth.open", when = "eyes.open", fill = "red" }
   }
 }
 `;

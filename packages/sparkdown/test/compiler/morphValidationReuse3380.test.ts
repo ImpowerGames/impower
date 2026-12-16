@@ -28,48 +28,48 @@ const FILES = [
   `${P}/kit_lids.png`,
 ].map(imageFile);
 
-const TEXT = `morph blink {
-  blend = cut
-  unless = mouth.open
+const TEXT = `define morph.blink {
+  blend = "cut"
+  unless = "mouth.open"
   keyframes {
-    from {
+    (from) {
       lids {
-        state = off
+        state = "off"
       }
     }
-    50% {
+    (50%) {
       lids {
-        state = on
+        state = "on"
       }
     }
-    to {
+    (to) {
       lids {
-        state = off
+        state = "off"
       }
     }
   }
 }
 
-morph wobble as blink {
-  unless = mouth.shut
+define morph.wobble as blink {
+  unless = "mouth.shut"
 }
 
-define kit as layered_image with
+define layered_image.kit {
   assets = {
     ["base"] = kit_base,
     ["mouth.closed default"] = kit_closed,
     ["mouth.open"] = kit_open,
     ["lids.on"] = kit_lids,
   }
-end
+}
 
-define kit_talking as filtered_image with
+define filtered_image.kit_talking {
   image = kit,
   attributes = { "mouth.open" }
-end
+}
 
-style title {
-  height = 100%
+define style.title {
+  height = "100%"
 }
 
 scene start

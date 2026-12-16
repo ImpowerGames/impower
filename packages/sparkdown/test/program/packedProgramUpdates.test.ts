@@ -166,9 +166,9 @@ describe("an update applied to the previous packed program equals a fresh pack o
 
 const STORY = `store hp = 100
 const LIMIT = 3
-define hero as character with
+define character.hero {
   name = "Hero"
-end
+}
 
 scene start
   First line.

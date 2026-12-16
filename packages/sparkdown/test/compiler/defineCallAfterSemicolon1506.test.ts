@@ -59,10 +59,10 @@ describe("a call after a `;` in a define body is a statement of the body (I-1506
     });
   }
   for (const define of [
-    "define X with y = 1; print(1 2 3) end\n",
-    "define X with y = 1; z = with f() end\n",
-    "define X with y = 1; z = with --[[c]] f() end\n",
-    "define X with y = 1; z = with f(1 2 3) end\n",
+    "define X { y = 1; print(1 2 3) }\n",
+    "define X { y = 1; z = with f() }\n",
+    "define X { y = 1; z = with --[[c]] f() }\n",
+    "define X { y = 1; z = with f(1 2 3) }\n",
   ]) {
     test(`${JSON.stringify(define)}: a call after a \`;\` on the define's header line is no method`, () => {
       const text = `${define}${STORY}`;
@@ -76,11 +76,11 @@ describe("a call after a `;` in a define body is a statement of the body (I-1506
 });
 
 const HEADER_LINE_METHODS: [text: string, readings: string[]][] = [
-  ["define X with f() return 1 end end\n", ["f:method"]],
-  ["define X as Y with f(a) return a end end\n", ["f:method"]],
+  ["define X { f() return 1 end }\n", ["f:method"]],
+  ["define Y.X { f(a) return a end }\n", ["f:method"]],
   ["define X with --[[c]] f() return 1 end end\n", ["f:method"]],
   ["define X with --[====[a]b]====] f() return 1 end end\n", ["f:method"]],
-  ["define X with f() return 1 end\n  g()\n    return 2\n  end\nend\n", ["f:method", "g:method"]],
+  ["define X { f() return 1 end\n  g()\n    return 2\n  end\n}\n", ["f:method", "g:method"]],
   ["define --[[a]] X with f() return 1 end end\n", ["f:method"]],
   ["define X as Y as Z with f() return 1 end end\n", ["f:method"]],
   ["function outer() if true then define X with f() return 1 end end end end\n", ["f:method"]],

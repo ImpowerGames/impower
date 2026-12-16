@@ -26,32 +26,32 @@ const hoverAt = async (text: string, needle: string, within = 1, n = 0) => {
   return { value: (hover.contents as { value: string }).value, marked: document.getText(hover.range) };
 };
 
-const MORPH = `morph blink {
-  method = bend
+const MORPH = `define morph.blink {
+  method = "bend"
   layers {
-    fill { fallback = cut }
-    eyeball-shadow-left { partner = { eyeball-shadow-left; eyelash-left } }
+    fill { fallback = "cut" }
+    (eyeball-shadow-left) { partner = { "eyeball-shadow-left", "eyelash-left" } }
   }
   keyframes {
-    from { eyes { state = open } }
-    50% { eyes { state = closed } }
-    to { eyes { state = open } }
+    (from) { eyes { state = "open" } }
+    (50%) { eyes { state = "closed" } }
+    (to) { eyes { state = "open" } }
   }
   timing {
     duration = 3
   }
   clips {
-    { between { eyelash-left }; targets { pupil-left }; spread = 1px }
+    { between { "eyelash-left" }, targets { "pupil-left" }, spread = "1px" }
   }
   paints {
     {
-      targets { eyelash-left }
-      state = eyes.closed
-      when = mask.on
-      fill = #c9c9c9
-      stroke = red
+      targets { "eyelash-left" }
+      state = "eyes.closed"
+      when = "mask.on"
+      fill = "#c9c9c9"
+      stroke = "red"
       opacity = 0
-      span = 40%
+      span = "40%"
     }
   }
 }
@@ -94,12 +94,12 @@ describe("morph field hover", () => {
   });
 
   it("documents what an `easing` past 0 or 1 does, and which `method` follows it", async () => {
-    const RIM = `morph rim_out {
-  method = match
+    const RIM = `define morph.rim_out {
+  method = "match"
   timing {
-    trigger = change
+    trigger = "change"
     duration = 0.08
-    easing = cubic-bezier(0.541, 1.65, 0.609, 1.65)
+    easing = "cubic-bezier(0.541, 1.65, 0.609, 1.65)"
   }
 }
 `;
@@ -110,14 +110,14 @@ describe("morph field hover", () => {
   });
 
   it("documents `trigger` with what `appear` and `speech` do", async () => {
-    const TALK = `morph talk {
-  blend = cut
+    const TALK = `define morph.talk {
+  blend = "cut"
   keyframes {
-    from { mouth { state = closed } }
-    to { mouth { state = open } }
+    (from) { mouth { state = "closed" } }
+    (to) { mouth { state = "open" } }
   }
   timing {
-    trigger = speech
+    trigger = "speech"
     delay = 1
   }
 }
@@ -139,19 +139,19 @@ describe("morph field hover", () => {
 });
 
 describe("a drawing's `spread` hover", () => {
-  const SPREAD = `morph blink {
-  method = bend
-  spread = 0.5px
+  const SPREAD = `define morph.blink {
+  method = "bend"
+  spread = "0.5px"
   layers {
-    eyeball-shadow-left { partner = eyelash-left; spread = -1px }
+    (eyeball-shadow-left) { partner = "eyelash-left", spread = "-1px" }
   }
   keyframes {
-    from { eyes { state = open } }
-    50% { eyes { state = closed } }
-    to { eyes { state = open } }
+    (from) { eyes { state = "open" } }
+    (50%) { eyes { state = "closed" } }
+    (to) { eyes { state = "open" } }
   }
   clips {
-    { between { eyelash-left }; targets { pupil-left }; spread = 1px }
+    { between { "eyelash-left" }, targets { "pupil-left" }, spread = "1px" }
   }
 }
 `;

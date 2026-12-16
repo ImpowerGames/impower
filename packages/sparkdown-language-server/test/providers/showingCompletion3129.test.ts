@@ -19,12 +19,12 @@ const messages = (text: string) =>
   );
 
 beforeAll(() => {
-  compile("style box {\n}\n");
+  compile("define style.box {\n}\n");
 }, 60_000);
 
 describe("@showing is offered beside @show (#3129)", () => {
   it("offers @showing(...) at @sho with the hover's documentation", () => {
-    const { items, labels } = complete("style box {\n  @sho@1\n}\n");
+    const { items, labels } = complete("define style.box {\n  \"@sho@1\"\n}\n");
     expect(labels).toEqual(expect.arrayContaining(["@show", "@showing(…)"]));
     const showing = items.find((item) => item.label === "@showing(…)");
     expect((showing?.textEdit as { newText: string }).newText).toBe("@showing($0)");
@@ -36,7 +36,7 @@ describe("@showing is offered beside @show (#3129)", () => {
 
 describe("@show(name) points to @showing(name) (#3129)", () => {
   it("names @showing(action) in the hint", () => {
-    const warning = messages("style box {\n  @show(action) {\n    opacity = 1\n  }\n}\n").find((m) =>
+    const warning = messages("define style.box {\n  (@show(action)) {\n    opacity = 1\n  }\n}\n").find((m) =>
       m.startsWith("`@show` takes no arguments"),
     );
     expect(warning).toBe(
@@ -45,7 +45,7 @@ describe("@show(name) points to @showing(name) (#3129)", () => {
   });
 
   it("keeps a name's @ alternates in the hint", () => {
-    const warning = messages("style box {\n  @show(menu@pause) {\n    opacity = 1\n  }\n}\n").find((m) =>
+    const warning = messages("define style.box {\n  (@show(menu@pause)) {\n    opacity = 1\n  }\n}\n").find((m) =>
       m.startsWith("`@show` takes no arguments"),
     );
     expect(warning).toBe(
@@ -63,7 +63,7 @@ describe("@show(name) points to @showing(name) (#3129)", () => {
   });
 
   it("keeps the plain hint for @hide()", () => {
-    const warning = messages("style box {\n  @hide() {\n    opacity = 1\n  }\n}\n").find((m) =>
+    const warning = messages("define style.box {\n  (@hide()) {\n    opacity = 1\n  }\n}\n").find((m) =>
       m.startsWith("`@hide` takes no arguments"),
     );
     expect(warning).toBe("`@hide` takes no arguments, so this block never applies\n> Remove the parentheses after `@hide`");

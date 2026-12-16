@@ -38,22 +38,22 @@ ${extra}  keyframes {
 }
 `;
 
-const BLINK = `morph blink {
-  blend = cut
+const BLINK = `define morph.blink {
+  blend = "cut"
   keyframes {
-    from {
+    (from) {
       eyes {
-        state = open
+        state = "open"
       }
     }
-    50% {
+    (50%) {
       eyes {
-        state = closed
+        state = "closed"
       }
     }
-    to {
+    (to) {
       eyes {
-        state = open
+        state = "open"
       }
     }
   }
@@ -61,21 +61,21 @@ const BLINK = `morph blink {
 `;
 
 const TALK = speech("talk", "open", "  default = true\n");
-const GRITTED = `morph talk_gritted as talk {
+const GRITTED = `define morph.talk_gritted as talk {
   keyframes {
-    from {
+    (from) {
       mouth {
-        state = closed
+        state = "closed"
       }
     }
-    50% {
+    (50%) {
       mouth {
-        state = teeth
+        state = "teeth"
       }
     }
-    to {
+    (to) {
       mouth {
-        state = closed
+        state = "closed"
       }
     }
   }
@@ -144,7 +144,7 @@ describe("the `morph` clause and `default = true` (I-2112)", () => {
 
   test("a child of a `default = true` morph that is not a speech morph is not reported for its parent's mark", () => {
     const text = story(
-      `${BLINK.replace("morph blink {\n", "morph blink {\n  default = true\n")}\nmorph blink_slow as blink {\n  blend = fade\n}\n`,
+      `${BLINK.replace("morph blink {\n", "morph blink {\n  default = true\n")}\ndefine morph.blink_slow as blink {\n  blend = "fade"\n}\n`,
       "  [[bunny]]",
     );
     const reported = about(text, /`default` marks the speech morph/);
@@ -290,7 +290,7 @@ describe("the `morph` clause and `default = true` (I-2112)", () => {
       speech("talk", "open"),
       speech("closed_talk", "open", "  unless = mouth.teeth\n"),
       speech("teeth_talk", "open", "  when = mouth.teeth\n"),
-      `define bunny_teeth as filtered_image with\n  image = image.bunny\n  attributes = { "mouth.teeth" }\nend\n`,
+      `define filtered_image.bunny_teeth {\n  image = image.bunny\n  attributes = { "mouth.teeth" }\n}\n`,
     ].join("\n");
     const reported = about(story(morphs, "  [[bunny]]\n  [[bunny_teeth]]"), /nothing plays there/);
     expect(reported.map((d) => d.text).sort()).toEqual(["closed_talk", "talk", "teeth_talk"]);

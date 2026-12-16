@@ -129,7 +129,7 @@ describe("a change morph's keyframes name the change it plays on (#3063)", () =>
   test("keyframes inherited from a compiled morph are read at their offsets", () => {
     for (const trigger of ["appear", "change"]) {
       const compiler = new SparkdownCompiler();
-      const source = `morph child as base {\n  timing {\n    trigger = change\n  }\n}\n\n${SCENE}`;
+      const source = `define morph.child as base {\n  timing {\n    trigger = "change"\n  }\n}\n\n${SCENE}`;
       compiler.configure({
         useBuiltinsPrelude: false,
         definitions: {
@@ -225,7 +225,7 @@ morph rim_in as base {
 
   test("a morph that inherits `trigger = change` gets the change morph's mixed-forms errors, not the generic advice", () => {
     const { diagnostics } = compile(
-      `morph base {\n  method = match\n  timing {\n    trigger = change\n  }\n}\n\nmorph shift as base {\n  keyframes {\n    { rim { state = action } }\n    to { rim { state = dialogue } }\n  }\n}\n`,
+      `define morph.base {\n  method = "match"\n  timing {\n    trigger = "change"\n  }\n}\n\ndefine morph.shift as base {\n  keyframes {\n    { rim { state = "action" } }\n    (to) { rim { state = "dialogue" } }\n  }\n}\n`,
     );
     expect(diagnostics.filter((d) => d.severity === 1).map((d) => [d.text, d.message])).toEqual([["{", "A change morph's keyframes hold only `(from)` and `(to)`."]]);
   });
@@ -313,7 +313,7 @@ morph rim_in as base {
   });
 
   test("a morph with another trigger keeps the mixed-forms message", () => {
-    const appear = compile(`morph rim_in {\n  method = match\n  keyframes {\n    { rim { state = action } }\n    to { rim { state = dialogue } }\n  }\n}\n`);
+    const appear = compile(`define morph.rim_in {\n  method = "match"\n  keyframes {\n    { rim { state = "action" } }\n    (to) { rim { state = "dialogue" } }\n  }\n}\n`);
     expect(appear.diagnostics.map((d) => d.message)).toContain(
       "Keyframe positions and list entries cannot be mixed in one `keyframes { … }` block. Write every keyframe as a position (`(from) { … }`, `(40%) { … }`, `(to) { … }`) or every keyframe as a `{ … }` entry with an `offset`.",
     );

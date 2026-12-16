@@ -530,12 +530,12 @@ describe("a line in a function body that is not a Luau statement (#1158)", () =>
   });
 
   it("reports nothing for a call or assignment Luau reads in a define body before its `end`", () => {
-    const source = 'define foo as object with\n  name = "Orion"\n  print("x")\n  t.a = 1\nend\n';
+    const source = 'define layer.foo as object {\n  name = "Orion"\n  print("x")\n  t.a = 1\n}\n';
     expect(errorsOf(source).filter((d) => /^Expected|^Incomplete/.test(d.message))).toEqual([]);
   });
 
   it("reports the expressions of a define body that are not statements", () => {
-    const source = 'define foo as object with\n  name = "Orion"\n  Hello\n  Hi, Bob\n  1 + 2\nend\n';
+    const source = 'define layer.foo as object {\n  name = "Orion"\n  Hello\n  Hi, Bob\n  1 + 2\n}\n';
     expect(errorsOf(source).map((d) => [d.start!.line, d.start!.character, d.message])).toEqual([
       [2, 2, "Incomplete statement: expected assignment or a function call"],
       [4, 2, "Expected '=' when parsing assignment, got '1'"],
@@ -548,7 +548,7 @@ describe("a line in a function body that is not a Luau statement (#1158)", () =>
   });
 
   it("reports such a line among the properties of a define block", () => {
-    const source = `define foo as object with\n  name = "Orion"\n  Hello there.\nend\n`;
+    const source = `define layer.foo as object {\n  name = "Orion"\n  Hello there.\n}\n`;
     expect(errorsOf(source).map((d) => [d.start!.line, d.message])).toEqual([
       [2, "Incomplete statement: expected assignment or a function call"],
       [2, "Incomplete statement: expected assignment or a function call"],
@@ -557,7 +557,7 @@ describe("a line in a function body that is not a Luau statement (#1158)", () =>
   });
 
   it("reports such a line in a method of a define block", () => {
-    const source = `define foo as object with\n  greet(x)\n    Hello there.\n  end\nend\n`;
+    const source = `define layer.foo as object {\n  greet(x)\n    Hello there.\n  end\n}\n`;
     expect(errorsOf(source).map((d) => [d.start!.line, d.message])).toEqual([
       [2, "Incomplete statement: expected assignment or a function call"],
       [2, "Incomplete statement: expected assignment or a function call"],

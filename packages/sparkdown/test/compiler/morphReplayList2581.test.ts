@@ -12,27 +12,27 @@ const PORTRAIT = `<svg xmlns="http://www.w3.org/2000/svg">
 </g>
 </svg>`;
 
-const TALK = `morph talk {
-  blend = cut
+const TALK = `define morph.talk {
+  blend = "cut"
 
   keyframes {
-    0%   { mouth { state = mouth.teeth } }
-    20%  { mouth { state = mouth.open } }
-    40%  { mouth { state = mouth.teeth } }
-    60%  { mouth { state = mouth.wide } }
-    80%  { mouth { state = mouth.teeth } }
-    100% { mouth { state = mouth.closed } }
+    (0%)   { mouth { state = "mouth.teeth" } }
+    (20%)  { mouth { state = "mouth.open" } }
+    (40%)  { mouth { state = "mouth.teeth" } }
+    (60%)  { mouth { state = "mouth.wide" } }
+    (80%)  { mouth { state = "mouth.teeth" } }
+    (100%) { mouth { state = "mouth.closed" } }
   }
 
   timing {
-    trigger = speech
+    trigger = "speech"
     duration = 0.5
-    easing = linear
+    easing = "linear"
   }
 
   replay {
-    { from = 0%; to = 40%; chance = 50% }
-    { from = 40%; to = 80%; chance = 25%; count = 2 }
+    { from = "0%", to = "40%", chance = "50%" }
+    { from = "40%", to = "80%", chance = "25%", count = 2 }
   }
 }
 `;
@@ -164,7 +164,7 @@ describe("an inherited list of replays (#2581)", () => {
   });
 
   test("a child that writes no replay inherits its parent's list, and an invalid inherited entry is reported where the child names its parent", () => {
-    const text = `${TALK.replace("count = 2", "count = 0")}\nmorph quiet as talk {\n  blend = cut\n}\n`;
+    const text = `${TALK.replace("count = 2", "count = 0")}\ndefine morph.quiet as talk {\n  blend = "cut"\n}\n`;
     expect(compile(text).context?.["morph"]?.["quiet"]?.replay).toHaveLength(2);
     expect(reported(text)).toEqual([
       { text: "0", message: "`count` is the most replays this range makes in one play: a whole number from 1 to 1000.", severity: 1 },

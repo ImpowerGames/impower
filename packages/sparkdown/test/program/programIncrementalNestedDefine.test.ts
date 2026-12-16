@@ -50,7 +50,7 @@ describe("a declaration nested in a block or a function, compiled incrementally"
   });
 
   it("matches the cold compile while a later define of the same name is removed and restored", () => {
-    const later = "\ndefine holder with\n  function get() return 99 end\nend\n";
+    const later = "\ndefine holder {\n  function get() return 99 end\n}\n";
     let text = [
       "function outer(k)",
       "  local doubled = k * 2",

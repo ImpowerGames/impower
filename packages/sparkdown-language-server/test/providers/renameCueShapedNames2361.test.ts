@@ -7,15 +7,15 @@ const URI = "file:///provider.sd";
 const INVALID_NAME =
   "is not a valid name. A name starts with a letter or _ and has only letters, digits and _, with an @ allowed between two of them.";
 
-const SOURCE = `define raffles as character with
+const SOURCE = `define character.raffles {
   name = "RAFFLES"
   aliases = { "STRANGER", "???" }
-end
+}
 
-define bunny as character with
+define character.bunny {
   name = "BUNNY"
   aliases = { "???", 'VISITOR' }
-end
+}
 
 scene start
   STRANGER:

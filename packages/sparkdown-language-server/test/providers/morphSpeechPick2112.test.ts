@@ -28,12 +28,12 @@ ${extra}  keyframes {
 const MORPHS = `${speech("talk", "open", "  default = true\n")}
 ${speech("talk_gritted", "teeth")}
 ${speech("talk_smile", "open", "  when = mouth.teeth\n")}
-morph blink {
-  blend = cut
+define morph.blink {
+  blend = "cut"
   keyframes {
-    from { eyes { state = open } }
-    50% { eyes { state = closed } }
-    to { eyes { state = open } }
+    (from) { eyes { state = "open" } }
+    (50%) { eyes { state = "closed" } }
+    (to) { eyes { state = "open" } }
   }
 }
 `;

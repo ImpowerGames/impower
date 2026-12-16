@@ -108,7 +108,7 @@ describe("a brace body lowers as its multiline blocks", () => {
   test("nested blocks, classes, content and props", () => {
     const indented = lowered(
       `layout hud {
-  column.panel #child-gap=8 {
+  column.panel #child_gap=8 {
     text.title "Inventory"
     row.item {
       image #src={icon}
@@ -129,7 +129,7 @@ describe("a brace body lowers as its multiline blocks", () => {
     );
     const braced = lowered(
       `layout hud {
-  column.panel #child-gap=8 {
+  column.panel #child_gap=8 {
     text.title "Inventory"
     row.item {
       image #src={icon}
@@ -345,7 +345,7 @@ describe("dotted classes", () => {
 
   test("a style selector keeps its dots", () => {
     const style = compileSource(
-      `style card {\n  &.secondary {\n    color = blue\n  }\n  > text.label { color = red }\n}\n`,
+      `define style.card {\n  (&.secondary) {\n    color = "blue"\n  }\n  (> text.label) { color = "red" }\n}\n`,
     ).find((e) => e.block?.context?.["style"])?.block?.context?.["style"]?.[
       "card"
     ];
@@ -471,8 +471,8 @@ describe("one-line blocks", () => {
 
     test("a single-quoted attribute value", () => {
       const text = `layout hud {
-  text #--label='a{b}c'
-  row { text #--label='a{b}c' "q" }
+  text #__label='a{b}c'
+  row { text #__label='a{b}c' "q" }
 }
 `;
       const [label, row] = lowered(text, "layout", "hud").tree.children;

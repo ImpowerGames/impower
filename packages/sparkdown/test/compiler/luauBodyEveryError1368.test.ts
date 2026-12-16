@@ -38,16 +38,16 @@ describe("a define's method reports every error Luau reports for its body (I-136
     const official = officialErrorList(`\n  function f()\n    ${line}\n  end\n`).sort();
     test(`${JSON.stringify(line)} in a method`, () => {
       expect(official.length, "the official parser reports the form").toBeGreaterThan(0);
-      expect(sparkdownErrors(`define X with\n  f()\n    ${line}\n  end\nend\n`)).toEqual(official);
+      expect(sparkdownErrors(`define X {\n  f()\n    ${line}\n  end\n}\n`)).toEqual(official);
     });
     test(`${JSON.stringify(line)} in a method spelled as a function`, () => {
-      expect(sparkdownErrors(`define X with\n  function f()\n    ${line}\n  end\nend\n`)).toEqual(official);
+      expect(sparkdownErrors(`define X {\n  function f()\n    ${line}\n  end\n}\n`)).toEqual(official);
     });
   }
 
   for (const line of ['local s = "abc', "local s = `a {"]) {
     test(`${JSON.stringify(line)} is reported once`, () => {
-      const errors = sparkdownErrors(`define X with\n  f()\n    ${line}\n  end\nend\n`);
+      const errors = sparkdownErrors(`define X {\n  f()\n    ${line}\n  end\n}\n`);
       expect(errors.length, errors.join("\n")).toBe(1);
     });
   }
@@ -114,7 +114,7 @@ describe("an alternator's arm in these bodies is reported as in a function (I-13
   });
   for (const header of ["f()", "function f()"]) {
     test(`a method spelled ${header}`, () => {
-      expect(sparkdownErrors(`define X with\n  ${header}\n    ${ARM}\n  end\nend\n`)).toEqual([`2:28-2:29 ${MISSING}`]);
+      expect(sparkdownErrors(`define X {\n  ${header}\n    ${ARM}\n  }\nend\n`)).toEqual([`2:28-2:29 ${MISSING}`]);
     });
   }
   test("a handler closure", () => {

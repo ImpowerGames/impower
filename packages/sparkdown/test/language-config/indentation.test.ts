@@ -325,7 +325,7 @@ describe("the story increaseIndentPattern", () => {
 
   it("does not indent after a closed or non-header declaration line", () => {
     for (const line of [
-      "define x with a = 1 end",
+      "define x { a = 1 }",
       "define name",
       "define character.hero",
       "  define",
@@ -455,7 +455,7 @@ describe("the story define onEnterRule", () => {
   });
 
   it("ignores a define closed on its own line", () => {
-    expect(before.test("define x with a = 1 end")).toBe(false);
+    expect(before.test("define x { a = 1 }")).toBe(false);
     expect(before.test("define Hero, with")).toBe(false);
     expect(before.test("define end with")).toBe(false);
   });

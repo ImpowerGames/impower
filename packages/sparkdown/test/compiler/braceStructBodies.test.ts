@@ -58,39 +58,39 @@ function diagnosticsOf(text: string): Found[] {
 const errorsOf = (text: string) =>
   diagnosticsOf(text).filter((d) => d.severity === 1);
 
-const STYLE_INDENTED = `style button {
-  cursor = pointer
-  &.secondary {
-    background-color = slate_50
+const STYLE_INDENTED = `define style.button {
+  cursor = "pointer"
+  (&.secondary) {
+    background_color = "slate_50"
   }
-  > text.label {
-    text-weight = 600
+  (> text.label) {
+    text_weight = 600
   }
-  @hovered, @pressed {
-    background-color = sky_50
+  (@hovered, @pressed) {
+    background_color = "sky_50"
   }
-  @screen-size(sm) {
-    width = 100%
-    > text {
-      font-size = 12px
+  (@screen_size(sm)) {
+    width = "100%"
+    (> text) {
+      font_size = "12px"
     }
   }
 }
 `;
 
-const STYLE_BRACED = `style button {
-  cursor = pointer
-  &.secondary { background-color = slate_50 }
-  > text.label { text-weight = 600 }
-  @hovered, @pressed { background-color = sky_50 }
-  @screen-size(sm) {
-    width = 100%
-    > text { font-size = 12px }
+const STYLE_BRACED = `define style.button {
+  cursor = "pointer"
+  (&.secondary) { background_color = "slate_50" }
+  (> text.label) { text_weight = 600 }
+  (@hovered, @pressed) { background_color = "sky_50" }
+  (@screen_size(sm)) {
+    width = "100%"
+    (> text) { font_size = "12px" }
   }
 }
 `;
 
-const LIST_INDENTED = `animation pulse {
+const LIST_INDENTED = `define animation.pulse {
   keyframes {
     {
       offset = 0
@@ -108,65 +108,65 @@ const LIST_INDENTED = `animation pulse {
   }
   timing {
     duration = 0.4
-    easing = ease-in-out
-    iterations = infinite
+    easing = "ease-in-out"
+    iterations = "infinite"
   }
 }
 `;
 
-const LIST_BRACED = `animation pulse {
+const LIST_BRACED = `define animation.pulse {
   keyframes {
-    { offset = 0; opacity = 0 }
+    { offset = 0, opacity = 0 }
     {
       offset = 0.5
       opacity = 1
       transform = "scale(1.1)"
     }
-    { offset = 1; opacity = 0 }
+    { offset = 1, opacity = 0 }
   }
   timing {
     duration = 0.4
-    easing = ease-in-out
-    iterations = infinite
+    easing = "ease-in-out"
+    iterations = "infinite"
   }
 }
 `;
 
-const POSITIONS_INDENTED = `animation fade {
+const POSITIONS_INDENTED = `define animation.fade {
   keyframes {
-    from {
+    (from) {
       opacity = 0
     }
-    40% {
+    (40%) {
       opacity = 0.5
     }
-    to {
+    (to) {
       opacity = 1
     }
   }
   timing {
     duration = 0.4
-    easing = ease-in-out
+    easing = "ease-in-out"
   }
 }
 `;
 
-const POSITIONS_BRACED = `animation fade {
+const POSITIONS_BRACED = `define animation.fade {
   keyframes {
-    from { opacity = 0 }
-    40% { opacity = 0.5 }
-    to { opacity = 1 }
+    (from) { opacity = 0 }
+    (40%) { opacity = 0.5 }
+    (to) { opacity = 1 }
   }
   timing = {
     duration = 0.4,
-    easing = ease-in-out,
+    easing = "ease-in-out",
   }
 }
 `;
 
-const THEME_INDENTED = `theme dusk {
+const THEME_INDENTED = `define theme.dusk {
   colors {
-    primary = red
+    primary = "red"
     surface = "#101010"
   }
   spacing {
@@ -175,18 +175,18 @@ const THEME_INDENTED = `theme dusk {
   }
   fonts {
     "Courier Prime"
-    serif
+    "serif"
   }
 }
 `;
 
-const THEME_BRACED = `theme dusk {
+const THEME_BRACED = `define theme.dusk {
   colors {
-    primary = red
+    primary = "red"
     surface = "#101010"
   }
-  spacing { sm = 4; md = 8 }
-  fonts { "Courier Prime"; serif }
+  spacing { sm = 4, md = 8 }
+  fonts { "Courier Prime", "serif" }
 }
 `;
 
@@ -216,18 +216,18 @@ describe("a brace body lowers to the struct of its multiline blocks", () => {
   });
 
   test("a selector holding `--` keeps it in the header", () => {
-    const braced = `style t {
-  &.card--large { opacity = 0.5 }
-  &.primary--active {
+    const braced = `define style.t {
+  (&.card--large) { opacity = 0.5 }
+  (&.primary--active) {
     opacity = 1
   }
 }
 `;
-    const indented = `style t {
-  &.card--large {
+    const indented = `define style.t {
+  (&.card--large) {
     opacity = 0.5
   }
-  &.primary--active {
+  (&.primary--active) {
     opacity = 1
   }
 }
@@ -236,15 +236,15 @@ describe("a brace body lowers to the struct of its multiline blocks", () => {
     expect(struct["&.card--large"]).toEqual({ opacity: "0.5" });
     expect(struct).toEqual(structOf(indented, "style", "t"));
     expect(errorsOf(braced)).toEqual([]);
-    const attribute = `style t {
-  &[data-label=true--suffix] { color = red }
+    const attribute = `define style.t {
+  (&[data-label=true--suffix]) { color = "red" }
 }
 `;
     expect(structOf(attribute, "style", "t")).toEqual(
       structOf(
-        `style t {
-  &[data-label=true--suffix] {
-    color = red
+        `define style.t {
+  (&[data-label=true--suffix]) {
+    color = "red"
   }
 }
 `,
@@ -255,21 +255,21 @@ describe("a brace body lowers to the struct of its multiline blocks", () => {
     expect(structOf(attribute, "style", "t")["&[data-label=true--suffix]"]).toEqual({
       color: "red",
     });
-    const quoted = `style t {
-  &[data-label="x"] { color = red }
-  &[data-label="true--suffix"] { color = green }
-  &[data-label="a b;{"] { color = blue }
+    const quoted = `define style.t {
+  (&[data-label="x"]) { color = "red" }
+  (&[data-label="true--suffix"]) { color = "green" }
+  (&[data-label="a b;{"]) { color = "blue" }
 }
 `;
-    const quotedIndented = `style t {
-  &[data-label="x"] {
-    color = red
+    const quotedIndented = `define style.t {
+  (&[data-label="x"]) {
+    color = "red"
   }
-  &[data-label="true--suffix"] {
-    color = green
+  (&[data-label="true--suffix"]) {
+    color = "green"
   }
-  &[data-label="a b;{"] {
-    color = blue
+  (&[data-label="a b;{"]) {
+    color = "blue"
   }
 }
 `;
@@ -280,22 +280,22 @@ describe("a brace body lowers to the struct of its multiline blocks", () => {
       color: "red",
     });
     expect(errorsOf(quoted)).toEqual([]);
-    const single = `style t {
-  &[data-label='a;b'] { opacity = 0.5 }
-  &[data-label='space ; { --'], &[data-kind="x"] = { opacity = 0.25 }
-  > text { text-color = white; text-size = 24px }
+    const single = `define style.t {
+  (&[data-label='a;b']) { opacity = 0.5 }
+  (&[data-label='space ; { --'], &[data-kind="x"]) = { opacity = 0.25 }
+  (> text) { text_color = "white", text_size = "24px" }
 }
 `;
-    const singleIndented = `style t {
-  &[data-label='a;b'] {
+    const singleIndented = `define style.t {
+  (&[data-label='a;b']) {
     opacity = 0.5
   }
-  &[data-label='space ; { --'], &[data-kind="x"] {
+  (&[data-label='space ; { --'], &[data-kind="x"]) {
     opacity = 0.25
   }
-  > text {
-    text-color = white
-    text-size = 24px
+  (> text) {
+    text_color = "white"
+    text_size = "24px"
   }
 }
 `;
@@ -332,13 +332,13 @@ describe("a brace body lowers to the struct of its multiline blocks", () => {
   });
 
   test("a block may open after a `;` on a body line", () => {
-    const braced = `animation a {
-  target = layer.self; timing {
+    const braced = `define animation.a {
+  target = layer.self, timing {
     duration = 1
   }
 }
 `;
-    const indented = `animation a {
+    const indented = `define animation.a {
   target = layer.self
   timing {
     duration = 1
@@ -387,11 +387,11 @@ asset:icon
 
   test("`header = { … }` lowers like `header { … }`", () => {
     const withEquals = structOf(
-      `animation a {
-  timing = { duration = 1; delay = 2 }
+      `define animation.a {
+  timing = { duration = 1, delay = 2 }
   keyframes = {
-    from = { opacity = 0 }
-    to = { opacity = 1 }
+    (from) = { opacity = 0 }
+    (to) = { opacity = 1 }
   }
 }
 `,
@@ -399,11 +399,11 @@ asset:icon
       "a",
     );
     const without = structOf(
-      `animation a {
-  timing { duration = 1; delay = 2 }
+      `define animation.a {
+  timing { duration = 1, delay = 2 }
   keyframes {
-    from { opacity = 0 }
-    to { opacity = 1 }
+    (from) { opacity = 0 }
+    (to) { opacity = 1 }
   }
 }
 `,
@@ -413,35 +413,35 @@ asset:icon
     expect(withEquals).toEqual(without);
     expect(withEquals.timing).toEqual({ duration: 1, delay: 2 });
     const style = (text: string) => structOf(text, "style", "s");
-    expect(style("style s {\n  &.a = { color = red }\n}\n")).toEqual(
-      style("style s {\n  &.a { color = red }\n}\n"),
+    expect(style("define style.s {\n  (&.a) = { color = \"red\" }\n}\n")).toEqual(
+      style("define style.s {\n  (&.a) { color = \"red\" }\n}\n"),
     );
   });
 
   test("a one-line block and a nested one-line block lower like their multi-line forms", () => {
     const oneLine = structOf(
-      `morph m {
-  keyframes { { offset = 0; eyes { state = open; translate = 0 8px } }; { offset = 1; eyes { state = closed } } }
-  timing { duration = 1; delay = 0.5 }
+      `define morph.m {
+  keyframes { { offset = 0, eyes { state = "open", translate = "0 8px" } }, { offset = 1, eyes { state = "closed" } } }
+  timing { duration = 1, delay = 0.5 }
 }
 `,
       "morph",
       "m",
     );
     const multiLine = structOf(
-      `morph m {
+      `define morph.m {
   keyframes {
     {
       offset = 0
       eyes {
-        state = open
-        translate = 0 8px
+        state = "open"
+        translate = "0 8px"
       }
     }
     {
       offset = 1
       eyes {
-        state = closed
+        state = "closed"
       }
     }
   }
@@ -485,8 +485,8 @@ asset:icon
       diagnosticsOf(text).map((d) => `${d.severity} ${d.message}`);
     expect(messages(braced)).toEqual(messages(indented));
     const animation = structOf(
-      `animation a {
-  timing { easing = "steps(2; x)"; duration = 3 }
+      `define animation.a {
+  timing { easing = "steps(2; x)", duration = 3 }
 }
 `,
       "animation",
@@ -497,11 +497,11 @@ asset:icon
 
   test("a `--` comment inside a block is not part of any value", () => {
     const animation = structOf(
-      `animation a {
+      `define animation.a {
   timing {
     -- how long it plays
     duration = 3 -- seconds
-    delay = 1; -- then this
+    delay = 1, -- then this
   }
 }
 `,
@@ -512,22 +512,22 @@ asset:icon
   });
 
   test("a `--` right after a number, boolean or quoted value begins a comment, as in the multiline form", () => {
-    const braced = `theme t {
+    const braced = `define theme.t {
   a { x = 1-- } ; comment
     y = true-- }
     z = "q"-- }
-    w = var(--gap)
+    w = "var(__gap)"
   }
   list { 2-- } ; comment
   }
 }
 `;
-    const indented = `theme t {
+    const indented = `define theme.t {
   a {
     x = 1-- } ; comment
     y = true-- }
     z = "q"-- }
-    w = var(--gap)
+    w = "var(__gap)"
   }
   list {
     2-- } ; comment
@@ -536,22 +536,22 @@ asset:icon
 `;
     const struct = structOf(braced, "theme", "t");
     expect(struct.a).toEqual({ x: 1, y: true, z: "q", w: "var(--gap)" });
-    const slashBraced = `theme t {
+    const slashBraced = `define theme.t {
   colors {
-    value = 1 // } note
-    // a whole-line note }
+    value = 1 -- } note
+    -- a whole-line note }
     next = 2
-    list { red // } note
+    list { "red" -- } note
     }
   }
 }
 `;
-    const slashIndented = `theme t {
+    const slashIndented = `define theme.t {
   colors {
-    value = 1 // } note
+    value = 1 -- } note
     next = 2
     list {
-      red // } note
+      "red" -- } note
     }
   }
 }
@@ -565,19 +565,19 @@ asset:icon
       list: ["red"],
     });
     expect(errorsOf(slashBraced)).toEqual([]);
-    const literalBraced = `theme t {
+    const literalBraced = `define theme.t {
   colors {
-    a = 1 //c }
-    b = "q" //c }
-    c = true //c }
+    a = 1 --c }
+    b = "q" --c }
+    c = true --c }
   }
 }
 `;
-    const literalMultiline = `theme t {
+    const literalMultiline = `define theme.t {
   colors {
-    a = 1 //c }
-    b = "q" //c }
-    c = true //c }
+    a = 1 --c }
+    b = "q" --c }
+    c = true --c }
   }
 }
 `;
@@ -591,17 +591,17 @@ asset:icon
     });
     expect(errorsOf(literalBraced)).toEqual([]);
     expect(errorsOf(literalMultiline)).toEqual([]);
-    const notLiteralBraced = `theme t {
+    const notLiteralBraced = `define theme.t {
   colors {
-    c = +1--c
-    d = +1//c
+    c = "+1--c"
+    d = "+1//c"
   }
 }
 `;
-    const notLiteralIndented = `theme t {
+    const notLiteralIndented = `define theme.t {
   colors {
-    c = +1--c
-    d = +1//c
+    c = "+1--c"
+    d = "+1//c"
   }
 }
 `;
@@ -613,9 +613,9 @@ asset:icon
       d: "+1//c",
     });
     expect(errorsOf(notLiteralBraced)).toEqual([]);
-    const adjacent = `theme t {
-  colors { a = 1//c }
-    b = true//c }
+    const adjacent = `define theme.t {
+  colors { a = 1--c }
+    b = true--c }
   }
 }
 `;
@@ -629,12 +629,12 @@ asset:icon
 
 describe("commas", () => {
   test("a comma at the end of a line and a comma directly before `}` are ignored", () => {
-    const text = `animation a {
+    const text = `define animation.a {
   timing {
     duration = 1,
     delay = 2,
   }
-  keyframes { from { opacity = 0, }; to { opacity = 1 }, }
+  keyframes { (from) { opacity = 0, }, (to) { opacity = 1 }, }
 }
 `;
     const struct = structOf(text, "animation", "a");
@@ -647,12 +647,12 @@ describe("commas", () => {
   });
 
   test("a comma before a comment is a trailing comma", () => {
-    const text = `theme t {
+    const text = `define theme.t {
   colors {
-    value = 1, // trailing } {
+    value = 1, -- trailing } {
     other = 2, -- trailing } {
-    list { red, // } note
-      blue, -- } note
+    list { "red", -- } note
+      "blue", -- } note
     }
   }
 }
@@ -666,7 +666,7 @@ describe("commas", () => {
   });
 
   test("a comma between two properties on one line separates them, as `;` does", () => {
-    const text = `animation a {
+    const text = `define animation.a {
   timing { duration = 1, delay = 2 }
 }
 `;
@@ -685,7 +685,7 @@ describe("commas", () => {
         structOf(keyed(";"), "theme", "t"),
       );
     }
-    const unicode = `theme t {
+    const unicode = `define theme.t {
   g { a = 1, 名 = 2, tail = 3 }
 }
 `;
@@ -694,14 +694,14 @@ describe("commas", () => {
   });
 
   test("a comma between two list values on one line separates them, as `;` does", () => {
-    const text = `morph m {
-  method = match
+    const text = `define morph.m {
+  method = "match"
   keyframes {
-    from { eyes { state = open } }
-    to { eyes { state = closed } }
+    (from) { eyes { state = "open" } }
+    (to) { eyes { state = "closed" } }
   }
   clips {
-    { between { a }, targets { b, c } }
+    { between { "a" }, targets { "b", "c" } }
   }
 }
 `;
@@ -723,8 +723,8 @@ describe("commas", () => {
   });
 
   test("a comma between a property and a nested block separates them, and the block keeps its own header", () => {
-    const style = `style banner {
-  &.card { opacity = 0.5, > text { text-color = red } }
+    const style = `define style.banner {
+  (&.card) { opacity = 0.5, (> text) { text_color = "red" } }
 }
 `;
     expect(errorsOf(style)).toEqual([]);
@@ -733,7 +733,7 @@ describe("commas", () => {
       "> text": { "text-color": "red" },
     });
 
-    const animation = `animation a {
+    const animation = `define animation.a {
   timing { duration = 1, nested { delay = 2 } }
 }
 `;
@@ -775,10 +775,10 @@ describe("commas", () => {
   });
 
   test("a comma inside a property's value stays part of the value", () => {
-    const text = `style s {
-  &.a {
-    transition-property = background-color, opacity
-    font-family = "Courier Prime", serif
+    const text = `define style.s {
+  (&.a) {
+    transition_property = "background-color, opacity"
+    font_family = "\\"Courier Prime\\", serif"
   }
 }
 `;
@@ -791,22 +791,22 @@ describe("commas", () => {
 });
 
 describe("indentation inside a block", () => {
-  const BODY = `morph m {
-  method = match
+  const BODY = `define morph.m {
+  method = "match"
   keyframes {
-    from {
+    (from) {
       eyes {
-        state = open
+        state = "open"
       }
     }
-    to { eyes { state = closed } }
+    (to) { eyes { state = "closed" } }
   }
   clips {
     {
-      between { a }
+      between { "a" }
       targets {
-        b
-        c
+        "b"
+        "c"
       }
     }
   }
@@ -838,9 +838,9 @@ describe("indentation inside a block", () => {
   });
 
   test("an invalid colon mark before a block's `{` is reported on the colon, not read as a key", () => {
-    const text = `theme t {
+    const text = `define theme.t {
   values { - { a = 1 } }
-  colors { accents: { value = red } }
+  colors { accents: { value = "red" } }
 }
 `;
     expect(errorsOf(text)).toMatchObject([
@@ -853,12 +853,12 @@ describe("indentation inside a block", () => {
   });
 
   test("a brace inside a comment leaves an indented line in the multiline form", () => {
-    const text = `theme t {
+    const text = `define theme.t {
   values {
     2 -- } note
-    red
+    "red"
   }
-  other = 1 // see {a}
+  other = 1 -- see {a}
   more = 3 -- { b }
 }
 `;
@@ -871,13 +871,13 @@ describe("indentation inside a block", () => {
   });
 
   test("a brace in a comment right after a literal leaves an indented line in the multiline form", () => {
-    const text = `theme t {
+    const text = `define theme.t {
   values {
     2-- } note
     3
   }
   flags {
-    true// } note
+    true-- } note
     false
   }
   names {
@@ -885,9 +885,9 @@ describe("indentation inside a block", () => {
   }
   group {
     k = 4-- } note
-    j = false// { note
-    pick = a[x='}']
-    label = &[data-label="}"]
+    j = false-- { note
+    pick = "a[x='}']"
+    label = "&[data-label=\\"}\\"]"
   }
 }
 `;
@@ -902,10 +902,10 @@ describe("indentation inside a block", () => {
   });
 
   test("an invalid colon `key:` header or `-` item inside a block is reported on its mark", () => {
-    const text = `theme t {
+    const text = `define theme.t {
   colors {
     accents:
-      - red
+      - "red"
   }
 }
 `;

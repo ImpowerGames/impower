@@ -13,52 +13,52 @@ const PORTRAIT = `<svg xmlns="http://www.w3.org/2000/svg">
 </g>
 </svg>`;
 
-const TALK = `morph talk {
-  blend = cut
+const TALK = `define morph.talk {
+  blend = "cut"
 
   keyframes {
-    0%      { mouth { state = mouth.teeth } }
-    33.333% { mouth { state = mouth.open } }
-    66.667% { mouth { state = mouth.teeth } }
-    100%    { mouth { state = mouth.closed } }
+    (0%)      { mouth { state = "mouth.teeth" } }
+    (33.333%) { mouth { state = "mouth.open" } }
+    (66.667%) { mouth { state = "mouth.teeth" } }
+    (100%)    { mouth { state = "mouth.closed" } }
   }
 
   timing {
-    trigger = speech
+    trigger = "speech"
     duration = 0.35
-    easing = linear
+    easing = "linear"
     iteration_delay_min = 0.10
     iteration_delay_max = 0.233333
   }
 
   replay {
-    from = 0%
-    to = 66.667%
-    chance = 50%
+    from = "0%"
+    to = "66.667%"
+    chance = "50%"
   }
 }
 `;
 
-const BLINK = `morph blink {
-  method = bend
-  unless = eyes.closed
+const BLINK = `define morph.blink {
+  method = "bend"
+  unless = "eyes.closed"
 
   keyframes {
-    0%      { eyes { state = open } }
-    33.333% { eyes { state = closed } }
-    100%    { eyes { state = open } }
+    (0%)      { eyes { state = "open" } }
+    (33.333%) { eyes { state = "closed" } }
+    (100%)    { eyes { state = "open" } }
   }
 
   timing {
     duration = 0.25
-    easing = steps(3)
-    iterations = infinite
+    easing = "steps(3)"
+    iterations = "infinite"
     iteration_delay_min = 2
     iteration_delay_max = 6
   }
 
   replay {
-    chance = 12%
+    chance = "12%"
     delay_min = 0.17
     delay_max = 0.35
   }
@@ -207,7 +207,7 @@ describe("the replay block's checks (#2580)", () => {
 });
 
 describe("an inherited replay (#2580)", () => {
-  const CHILD = `${TALK}\nmorph quiet as talk {\n  default = true\n  replay {\n    chance = 0%\n  }\n}\n`;
+  const CHILD = `${TALK}\ndefine morph.quiet as talk {\n  default = true\n  replay {\n    chance = "0%"\n  }\n}\n`;
 
   test("a child's block overrides its parent's field by field", () => {
     const program = compile(CHILD);
@@ -216,7 +216,7 @@ describe("an inherited replay (#2580)", () => {
   });
 
   test("an invalid inherited value is reported where the child names its parent", () => {
-    const text = `${TALK.replace("chance = 50%", "chance = 50%\n    count = 0")}\nmorph quiet as talk {\n  default = true\n  replay {\n    chance = 25%\n  }\n}\n`;
+    const text = `${TALK.replace("chance = 50%", "chance = 50%\n    count = 0")}\ndefine morph.quiet as talk {\n  default = true\n  replay {\n    chance = "25%"\n  }\n}\n`;
     expect(reported(text)).toEqual([
       { text: "0", message: "`count` is the most replays this range makes in one play: a whole number from 1 to 1000.", severity: 1 },
       { text: "talk", message: "`replay.count`, inherited: `count` is the most replays this range makes in one play: a whole number from 1 to 1000.", severity: 1 },

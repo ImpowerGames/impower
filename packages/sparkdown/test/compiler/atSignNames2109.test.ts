@@ -33,10 +33,10 @@ const messages = (program: SparkProgram) =>
 const drawn = (program: SparkProgram, type: string, name: string) =>
   decodeURIComponent(filterImage(program.context!, program.context?.[type]?.[name]).src ?? "");
 
-const LOOK = `define mia@party as filtered_image with
+const LOOK = `define filtered_image.mia@party {
   image = image.mia@night
   attributes = { "sad", "hat" }
-end
+}
 `;
 
 describe("@ inside names (#2109)", () => {
@@ -92,7 +92,7 @@ end
   });
 
   it("reads image.thing@alternate in a struct body as a reference to the image", () => {
-    const program = compile(`style card {
+    const program = compile(`define style.card {
   background_image = image.mia@night
 }
 
@@ -104,8 +104,8 @@ end
   });
 
   it("keeps a longer path or a quoted reference in a struct body a string", () => {
-    const program = compile(`style card {
-  background_image = image.mia@night.src
+    const program = compile(`define style.card {
+  background_image = "image.mia@night.src"
   mask_image = "image.mia@night"
 }
 
@@ -119,9 +119,9 @@ end
 
   it("records each image's thing, the part of its name before the first @", () => {
     const program = compile(`${LOOK}
-define mia_plain as filtered_image with
+define filtered_image.mia_plain {
   image = image.mia@night
-end
+}
 `);
     expect(program.imageThings).toMatchObject({ "mia@night": "mia", "mia@party": "mia", mia_plain: "mia_plain" });
     expect(program.imageThings?.["mia@night:sad"]).toBeUndefined();
@@ -160,7 +160,7 @@ end
     ["a trailing @", "define mia@ as filtered_image with\n  image = image.mia@night\nend\n"],
     ["a leading @", "define @mia as filtered_image with\n  image = image.mia@night\nend\n"],
     ["a doubled @ in an as parent", "define mia_look as mia@@night with\nend\n"],
-    ["a doubled @ in a style header", "style card@@x {\n  opacity = 0.5\n}\n"],
+    ["a doubled @ in a style header", "define style.card@@x {\n  opacity = 0.5\n}\n"],
   ])("explains the @ rule when a header holds %s", (_, header) => {
     const program = compile(`${header}\nscene start\nend\n`);
     const explained = messages(program).filter((message) => message.includes("may hold an `@` between two of those characters"));
@@ -300,7 +300,7 @@ end
   });
 
   it("reads a class named with an @ whole, so the style of that name applies", () => {
-    const program = compile(`style card@night {
+    const program = compile(`define style.card@night {
   opacity = 0.5
 }
 

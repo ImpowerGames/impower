@@ -7,13 +7,13 @@ import { complete } from "./completionHarness";
 
 const MAIN = "file:///proj/main.sd";
 
-const DEFS = `define raffles as character with
+const DEFS = `define character.raffles {
   name = "RAFFLES"
-end
+}
 
-define bunny as character with
+define character.bunny {
   name = "BUNNY"
-end
+}
 `;
 
 const compile = (text: string) => {
@@ -104,8 +104,8 @@ end
 
 describe("editor help for variants and speakers (#2741)", () => {
   const source = `${DEFS}
-style frame {
-  @1 {
+define style.frame {
+  (@1) {
     opacity = 1
   }
 }

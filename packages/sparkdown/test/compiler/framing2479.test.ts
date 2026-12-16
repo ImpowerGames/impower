@@ -30,14 +30,14 @@ function compiled(text: string) {
 
 const scene = (...lines: string[]) => ["scene start", ...lines.map((line) => `  ${line}`), "  Hello.", "end", ""].join("\n");
 
-const SOFA = `framing sofa {
-  x = 60%
-  y = 100%
+const SOFA = `define framing.sofa {
+  x = "60%"
+  y = "100%"
   zoom = 1.2
 }
 
-framing half {
-  x = 25%
+define framing.half {
+  x = "25%"
 }
 `;
 
@@ -69,12 +69,12 @@ describe("the framing keyword (I-2479)", () => {
   });
 
   test("an author's framing with a built-in's name merges over the built-in, as a redeclared built-in animation does", () => {
-    const { program, found } = compiled(`animation shake {
+    const { program, found } = compiled(`define animation.shake {
   target = layer.self
 }
 
-framing top_left {
-  x = 10%
+define framing.top_left {
+  x = "10%"
 }
 ` + scene());
     const shake = program.context?.["animation"]?.["shake"];
@@ -85,9 +85,9 @@ framing top_left {
   });
 
   test("an x or y outside 0% to 100% and a zoom below 1 compile without a diagnostic", () => {
-    const { program, found } = compiled(`framing wide {
-  x = -20%
-  y = 140%
+    const { program, found } = compiled(`define framing.wide {
+  x = "-20%"
+  y = "140%"
   zoom = 0.5
 }
 ` + scene());
@@ -96,14 +96,14 @@ framing top_left {
   });
 
   test("a field other than x, y and zoom, a value of the wrong kind and a zoom of zero or less are diagnostics at their words", () => {
-    const { found } = compiled(`framing bad {
+    const { found } = compiled(`define framing.bad {
   w = 1
   x = 5
-  y = left
+  y = "left"
   zoom = 0
 }
 
-framing worse {
+define framing.worse {
   zoom = -1
 }
 ` + scene());

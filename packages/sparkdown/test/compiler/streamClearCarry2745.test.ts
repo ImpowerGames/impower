@@ -22,9 +22,9 @@ function compiled(text: string) {
   return { program, found };
 }
 
-const PHONE = `define RAFFLES as character with
+const PHONE = `define character.RAFFLES {
   name = "RAFFLES"
-end
+}
 
 layout phone {
   thread {

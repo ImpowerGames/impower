@@ -65,14 +65,14 @@ describe("unclosed selector function parameter list", () => {
 
   test("closed nth and host functions report nothing", () => {
     const diagnostics = diagnose(
-      "style card {\n  @nth-child(2n of card, icon) {\n    color = red\n  }\n  @host(card) {\n    color = red\n  }\n}\n",
+      "define style.card {\n  (@nth_child(2n of card, icon)) {\n    color = \"red\"\n  }\n  (@host(card)) {\n    color = \"red\"\n  }\n}\n",
     );
     expect(diagnostics.filter((d) => d.includes(MISSING))).toEqual([]);
   });
 
   test("closed selector functions report nothing", () => {
     const diagnostics = diagnose(
-      "style card {\n  @theme(dark) {\n    color = white\n  }\n  @has(button) {\n    color = red\n  }\n  @has(@has(icon)) {\n    color = blue\n  }\n}\n",
+      "define style.card {\n  (@theme(dark)) {\n    color = \"white\"\n  }\n  (@has(button)) {\n    color = \"red\"\n  }\n  (@has(@has(icon))) {\n    color = \"blue\"\n  }\n}\n",
     );
     expect(diagnostics.filter((d) => d.includes(MISSING))).toEqual([]);
   });

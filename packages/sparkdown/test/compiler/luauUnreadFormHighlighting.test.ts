@@ -393,10 +393,10 @@ const FORMS: Record<string, Form> = {
   "#1343 a block comment between the other header keywords and their names": {
     fixture: "header-comment-other-blocks-1343",
     control:
-      'define Person with\n  name = "a"\nend\n' +
-      "animation fade {\n  keyframes {\n    from { opacity = 0 }\n  }\n}\n" +
-      "theme t {\n  colors { primary = red }\n}\n" +
-      "morph m {\n  method = bend\n  keyframes {\n    { offset = 0; eyes { state = eyes.open } }\n    { offset = 0.4; eyes { state = eyes.closed } }\n  }\n}\n" +
+      'define Person {\n  name = "a"\n}\n' +
+      "define animation.fade {\n  keyframes {\n    (from) { opacity = 0 }\n  }\n}\n" +
+      "define theme.t {\n  colors { primary = \"red\" }\n}\n" +
+      "define morph.m {\n  method = \"bend\"\n  keyframes {\n    { offset = 0, eyes { state = \"eyes.open\" } }\n    { offset = 0.4, eyes { state = \"eyes.closed\" } }\n  }\n}\n" +
       "screen hud {\n}\n" +
       "external message(x)\nscene start\n  Hi.\nend\n",
     scopes: [
@@ -664,7 +664,7 @@ test("an attribute argument that is not a literal reports Luau's errors (#1924)"
 });
 
 test("a header keyword inside a body line's comment declares no name (#1924)", () => {
-  const source = "style banner {\n  --[[style --[[note]] accidental\n}\nHello.\n";
+  const source = "define style.banner {\n  --[[style --[[note]] \"accidental\"\n}\nHello.\n";
   const names: string[] = [];
   parseSource(source).iterate({
     enter: (node) => {

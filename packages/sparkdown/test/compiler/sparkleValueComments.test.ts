@@ -47,7 +47,7 @@ describe("Sparkle struct/style value trailing comments", () => {
 
   test("a quoted value keeps a `--` inside the quotes", () => {
     const style = compile(
-      `style card {\n  quip = "a -- b"\n}\n`,
+      `define style.card {\n  quip = "a -- b"\n}\n`,
     ).styles?.["card"];
     expect(style?.["quip"]).toBe("a -- b");
   });

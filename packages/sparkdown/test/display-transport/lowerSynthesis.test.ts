@@ -93,7 +93,7 @@ describe("lowerer synthesis: display() from authored prose", () => {
   test("an inline [[asset]] directive rides as text in the table", (context) => {
     const { story, errors } = run(
       context,
-      `define BG as image with\n  src = "x"\nend\nscene start\n  The sun rises. [[show backdrop BG]]\n  done\nend\n`,
+      `define image.BG {\n  src = "x"\n}\nscene start\n  The sun rises. [[show backdrop BG]]\n  done\nend\n`,
     );
     expect(errors).toEqual([]);
     const instructions = story.currentDisplayInstructions;

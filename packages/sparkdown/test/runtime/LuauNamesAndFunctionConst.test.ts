@@ -433,15 +433,15 @@ describe("names in a list (#1292)", () => {
     ],
     [
       "a define's method",
-      "define box as thing with\n  sum()\n    local a, const = 1, 2\n    return a + const\n  end\nend\nscene start\n  Go.\nend\n",
+      "define thing.box {\n  sum()\n    local a, const = 1, 2\n    return a + const\n  end\n}\nscene start\n  Go.\nend\n",
     ],
     [
       "a define's method declaring a const",
-      "define box as thing with\n  sum()\n    const a, const = 1, 2\n    return a + const\n  end\nend\nscene start\n  Go.\nend\n",
+      "define thing.box {\n  sum()\n    const a, const = 1, 2\n    return a + const\n  end\n}\nscene start\n  Go.\nend\n",
     ],
     [
       "a define's function-valued property",
-      "define box as thing with\n  sum = function()\n    local a, const = 1, 2\n    return a + const\n  end\nend\nscene start\n  Go.\nend\n",
+      "define thing.box {\n  sum = function()\n    local a, const = 1, 2\n    return a + const\n  end\n}\nscene start\n  Go.\nend\n",
     ],
     [
       "a Sparkle handler",
@@ -585,8 +585,8 @@ describe("a function's `const` errors in every place Luau is read", () => {
     ["a function", "function f()\n  const a = 1\n  a = 2\n  return a\nend\nscene start\n  Go {f()}.\nend\n", REASSIGNED],
     ["a function value in an interpolation", "scene start\n  Go {(function() const a = 1; a = 2; return a end)()}.\nend\n", REASSIGNED],
     ["a function value in an interpolation, with a value missing", "scene start\n  Go {(function() const a, b = 1; return a end)()}.\nend\n", MISSING],
-    ["a define's method", "define box as thing with\n  sum()\n    const a = 1\n    a = 2\n    return a\n  end\nend\nscene start\n  Go.\nend\n", REASSIGNED],
-    ["a define's function-valued property", "define box as thing with\n  sum = function()\n    const a = 1\n    a = 2\n    return a\n  end\nend\nscene start\n  Go.\nend\n", REASSIGNED],
+    ["a define's method", "define thing.box {\n  sum()\n    const a = 1\n    a = 2\n    return a\n  end\n}\nscene start\n  Go.\nend\n", REASSIGNED],
+    ["a define's function-valued property", "define thing.box {\n  sum = function()\n    const a = 1\n    a = 2\n    return a\n  end\n}\nscene start\n  Go.\nend\n", REASSIGNED],
     ["a Sparkle handler", "store g = 0\nlayout form {\n  button \"Go\" @click={ const a = 1 a = 2 g = a }\n}\nscene start\n  Value {g}.\nend\n", REASSIGNED],
     ["a function statement over the const", "function f()\n  const a = 1\n  function a() end\n  return 1\nend\nscene start\n  Go {f()}.\nend\n", REASSIGNED],
     [
@@ -657,11 +657,11 @@ describe("a function's `const` reassigned from a body read on its own", () => {
   const REASSIGNED = "Variable 'a' is constant and may not be reassigned";
   const fn = (body: string) => `function f()\n${body}\nend\nscene start\n  Go {f()}.\nend\n`;
   test.for([
-    ["a define's property", "  const a = 1\n  define box with\n    sum = function() a = 2; return a end\n  end\n  return box.sum()"],
-    ["a define's method", "  const a = 1\n  define box with\n    sum()\n      a = 2\n      return a\n    end\n  end\n  return 1"],
-    ["a nested function in a define's property", "  const a = 1\n  define box with\n    sum = function() local g = function() a = 2 end; g(); return a end\n  end\n  return 1"],
-    ["a nested function in a define's method", "  const a = 1\n  define box with\n    sum()\n      local g = function() a = 2 end\n      g()\n      return a\n    end\n  end\n  return 1"],
-    ["a compound assignment in a define's property", "  const a = 1\n  define box with\n    sum = function() a += 2; return a end\n  end\n  return 1"],
+    ["a define's property", "  const a = 1\n  define box {\n    sum = function() a = 2; return a end\n  }\n  return box.sum()"],
+    ["a define's method", "  const a = 1\n  define box {\n    sum()\n      a = 2\n      return a\n    end\n  }\n  return 1"],
+    ["a nested function in a define's property", "  const a = 1\n  define box {\n    sum = function() local g = function() a = 2 end; g(); return a end\n  }\n  return 1"],
+    ["a nested function in a define's method", "  const a = 1\n  define box {\n    sum()\n      local g = function() a = 2 end\n      g()\n      return a\n    end\n  }\n  return 1"],
+    ["a compound assignment in a define's property", "  const a = 1\n  define box {\n    sum = function() a += 2; return a end\n  }\n  return 1"],
   ] as const)("from %s is Luau's error", ([_label, body], context) => {
     const ctx = makeRuntimeStoryFromSource(fn(body), context);
     expect([...ctx.errorMessages]).toEqual([REASSIGNED]);
@@ -682,11 +682,11 @@ describe("a function's `const` reassigned from a body read on its own", () => {
   });
 
   test.for([
-    ["the const declared after the body", "  define box with\n    sum = function() a = 2; return a end\n  end\n  const a = 1\n  return a"],
-    ["a local shadowing it in a block", "  const a = 1\n  do\n    local a = 5\n    define box with\n      sum = function() a = 2; return a end\n    end\n  end\n  return a"],
+    ["the const declared after the body", "  define box {\n    sum = function() a = 2; return a end\n  }\n  const a = 1\n  return a"],
+    ["a local shadowing it in a block", "  const a = 1\n  do\n    local a = 5\n    define box {\n      sum = function() a = 2; return a end\n    }\n  end\n  return a"],
     ["a local shadowing it in a repeat body, through the until", "  const a = 1\n  repeat\n    local a = 0\n    local g = function() a = 2 end\n    g()\n  until a == 2\n  return a"],
-    ["a parameter of the body shadowing it", "  const a = 1\n  define box with\n    sum = function(a) a = 2; return a end\n  end\n  return a"],
-    ["the block that declared it closed", "  do\n    const a = 1\n  end\n  define box with\n    sum = function() a = 2; return a end\n  end\n  return 1"],
+    ["a parameter of the body shadowing it", "  const a = 1\n  define box {\n    sum = function(a) a = 2; return a end\n  }\n  return a"],
+    ["the block that declared it closed", "  do\n    const a = 1\n  end\n  define box {\n    sum = function() a = 2; return a end\n  }\n  return 1"],
   ] as const)("with %s, is no error", ([_label, body], context) => {
     const ctx = makeRuntimeStoryFromSource(fn(body), context);
     expect([...ctx.errorMessages].filter((m) => m.includes("constant") || m.includes("const `"))).toEqual([]);
@@ -694,7 +694,7 @@ describe("a function's `const` reassigned from a body read on its own", () => {
 
   test.for([
     ["a nested function", "const a = 1\nfunction f()\n  local g = function() a = 2 end\n  return 1\nend\nscene start\n  Go {f()}.\nend\n"],
-    ["a define's property in a function", "const a = 1\nfunction f()\n  define box with\n    sum = function() a = 2; return a end\n  end\n  return 1\nend\nscene start\n  Go {f()}.\nend\n"],
+    ["a define's property in a function", "const a = 1\nfunction f()\n  define box {\n    sum = function() a = 2; return a end\n  }\n  return 1\nend\nscene start\n  Go {f()}.\nend\n"],
   ] as const)("a published const reassigned from %s keeps the compiler's error", ([_label, source], context) => {
     const ctx = makeRuntimeStoryFromSource(source, context);
     expect([...ctx.errorMessages]).toEqual(["Cannot re-assign the const `a`."]);
@@ -712,7 +712,7 @@ describe("a function's `const` errors in a function body a type holds", () => {
   const places: [string, (code: string) => string][] = [
     ["a story interpolation", (code) => `scene start\n  Go {(function() ${code} end)()}.\nend\n`],
     ["a double-quoted string's interpolation", (code) => `function f()\n  return "Value {(function() ${code} end)()}."\nend\nscene start\n  Go {f()}.\nend\n`],
-    ["a define's property", (code) => `define box with\n  sum = function() ${code} end\nend\nscene start\n  Go.\nend\n`],
+    ["a define's property", (code) => `define box {\n  sum = function() ${code} end\n}\nscene start\n  Go.\nend\n`],
     ["a store's function value", (code) => `store h = function() ${code} end\nscene start\n  Go.\nend\n`],
   ];
   for (const [place, wrap] of places) {

@@ -188,7 +188,7 @@ describe("the declaration sequence", () => {
       return everyGlobal(new ProgramStory(program.chunks!));
     };
     c.compile();
-    const shadowing = `define action as typewriter with\n  letter_pause = 0.5\nend\n${LINE}`;
+    const shadowing = `define typewriter.action {\n  letter_pause = 0.5\n}\n${LINE}`;
     for (const next of [shadowing, LINE, shadowing]) {
       const program = edit(next);
       expect(program.chunks).toBeDefined();

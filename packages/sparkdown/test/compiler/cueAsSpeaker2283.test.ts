@@ -21,15 +21,15 @@ function diagnosticsOf(text: string) {
   }));
 }
 
-const DEFS = `define raffles as character with
+const DEFS = `define character.raffles {
   name = "RAFFLES"
   aliases = { "???" }
-end
+}
 
-define bunny as character with
+define character.bunny {
   name = "BUNNY"
   aliases = { "???" }
-end
+}
 `;
 
 const scene = (cues: string) => `${DEFS}

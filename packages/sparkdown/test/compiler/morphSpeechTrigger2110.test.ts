@@ -141,7 +141,7 @@ ${talk("    trigger = speech", "child", "morph child as base {")}`;
 
   test("a child of a speech morph is a speech morph, and its own `delay` is an error on the field", () => {
     const text = `${talk("    trigger = speech", "base")}
-morph child as base {
+define morph.child as base {
   timing {
     delay = 2
   }
@@ -174,7 +174,7 @@ morph child as base {
 
   test("the builtin morph's `delay` and `iterations` defaults are not an error on a speech morph or its child", () => {
     const text = `${talk("    trigger = speech", "base")}
-morph child as base {
+define morph.child as base {
   timing {
     duration = 0.2
   }
@@ -197,9 +197,9 @@ ${talk("    trigger = speech", "child", "morph child as middle {")}`;
 
   test("a field written by the child and by its parent is reported once, on the child's field, and the parent's other field on the `as`", () => {
     const text = `${talk("    delay = 2\n    iterations = 3", "base")}
-morph child as base {
+define morph.child as base {
   timing {
-    trigger = speech
+    trigger = "speech"
     delay = 1
   }
 }
@@ -212,18 +212,18 @@ morph child as base {
   });
 
   const MIDDLE = talk("    duration = 0.2", "middle");
-  const speechChildOf = (parent: string) => `morph child as ${parent} {
+  const speechChildOf = (parent: string) => `define morph.child as ${parent} {
   timing {
-    trigger = speech
+    trigger = "speech"
   }
 }
 `;
 
   test("a script `define` of a named morph supplies the timing fields its own body writes, even at the builtin's values", () => {
     const text = `${MIDDLE}
-define alias as middle with
+define middle.alias {
   timing = { delay = 0, iterations = 1 }
-end
+}
 
 ${speechChildOf("alias")}`;
     const asLine = lineOf(text, "morph child as alias");
@@ -235,9 +235,9 @@ ${speechChildOf("alias")}`;
 
   test("a chain of configured, written, script-`define` and written layers reports each supplied field once, on the child's `as`", () => {
     const text = `${talk("    duration = 0.2", "middle", "morph middle as base {")}
-define alias as middle with
+define middle.alias {
   timing = { delay = 0 }
-end
+}
 
 ${speechChildOf("alias")}`;
     const asLine = lineOf(text, "morph child as alias");
@@ -248,9 +248,9 @@ ${speechChildOf("alias")}`;
   });
 
   test("a refused script `define … as morph` keeps its own error, and the timing fields its body writes reach a speech child's `as`", () => {
-    const text = `define base as morph with
+    const text = `define morph.base {
   timing = { delay = 0, iterations = 1 }
-end
+}
 
 ${talk("    trigger = speech", "child", "morph child as base {")}`;
     const found = errorsOf(text);

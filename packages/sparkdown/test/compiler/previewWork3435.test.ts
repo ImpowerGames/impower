@@ -113,7 +113,7 @@ describe("finding declarations by their keyword finds what a walk of the whole t
   });
 
   test("a declaration that is the whole document, with no newline after it, is found", () => {
-    const text = "theme dusk {\n  color = #112233\n}";
+    const text = "define theme.dusk {\n  color = \"#112233\"\n}";
     const { compiler, compile } = session(text);
     compile();
     const tree = compiler.documents.tree(URI)!;

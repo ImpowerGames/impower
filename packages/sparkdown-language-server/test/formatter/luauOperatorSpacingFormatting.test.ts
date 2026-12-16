@@ -258,17 +258,17 @@ Hello.
 });
 
 test("formatting settles the space after `with` in one pass", () => {
-  const source = `define Foo as list with { 1, 2 } end
+  const source = `define style.Foo as list { { 1, 2 } }
 
-define Bar as list with (x) end
+define style.Bar as list { (x) }
 Hello.
 `;
   expectFormatsTo(source, source);
   expectFormatsTo(
-    `define Foo as list with  {1, 2} end
+    `define style.Foo as list {  {1, 2} }
 Hello.
 `,
-    `define Foo as list with { 1, 2 } end
+    `define style.Foo as list { { 1, 2 } }
 Hello.
 `,
   );

@@ -37,10 +37,10 @@ const itemAt = (source: string, label: string) => {
 };
 
 describe("provider · animation property completion in brace bodies", () => {
-  const ROOT = `animation fade {
+  const ROOT = `define animation.fade {
   target = layer.self
-  keyframes { from { opacity = 0 } }
-  tim|
+  keyframes { (from) { opacity = 0 } }
+  "tim|"
 }
 `;
 
@@ -65,14 +65,14 @@ describe("provider · animation property completion in brace bodies", () => {
 
   test("inside a block, the block's own properties complete", () => {
     for (const source of [
-      `animation fade {
+      `define animation.fade {
   timing {
-    dur|
+    "dur|"
   }
 }
 `,
-      `animation fade {
-  timing { delay = 1; dur| }
+      `define animation.fade {
+  timing { delay = 1, "dur|" }
 }
 `,
     ]) {
@@ -98,8 +98,8 @@ describe("provider · animation property completion in brace bodies", () => {
       },
     };
     const labels = completeAt(
-      `animation fade {
-  timing { easing = | }
+      `define animation.fade {
+  timing { easing = "|" }
 }
 `,
       schemaProgram,
@@ -109,7 +109,7 @@ describe("provider · animation property completion in brace bodies", () => {
 
   test("a `;` or brace inside a quoted value starts no new entry", () => {
     for (const source of [
-      `animation fade {
+      `define animation.fade {
   timing { easing = "custom; dur|" }
 }
 `,

@@ -2,20 +2,20 @@ import { describe, expect, test } from "vitest";
 import { parseSource } from "./grammarSnapshot";
 import { treeScopeStackAt, vscodeScopeStacksPerChar } from "./scopeEquality";
 
-const SOURCE = `morph talk {
+const SOURCE = `define morph.talk {
   timing {
     duration = 0.35
   }
 
   replay {
-    from = 0%
-    to = 66.667%
-    chance = 50%
+    from = "0%"
+    to = "66.667%"
+    chance = "50%"
   }
 
   keyframes {
-    from { mouth { state = open } }
-    to { mouth { state = closed } }
+    (from) { mouth { state = "open" } }
+    (to) { mouth { state = "closed" } }
   }
 }
 

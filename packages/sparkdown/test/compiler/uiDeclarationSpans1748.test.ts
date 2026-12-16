@@ -29,7 +29,7 @@ const SOURCE = [
   "function bump(n)",
   "  return n + 1",
   "end",
-  "define accent as color with value = \"#13171f\" end",
+  "define color.accent { value = \"#13171f\" }",
   "define --[[palette]] muted as color with value = \"#333c4e\" end",
   "define ui as config with",
   '  root_text_size = "112.5%"',
@@ -82,7 +82,7 @@ describe("the spans the compiler records for top-level UI declarations", () => {
   const holds = (line: number) => spans.some(([first, last]) => first <= line && line <= last);
 
   it.each([
-    ["a define as color", "define accent as color with value = \"#13171f\" end", 0],
+    ["a define as color", "define color.accent { value = \"#13171f\" }", 0],
     ["a define as color with a comment before its name", "define --[[palette]] muted as color with value = \"#333c4e\" end", 0],
     ["a define as config", "define ui as config with", 2],
     ["a define as config with comments before its name", "define --[[ sizes ]] --[[ more ]] ui_too as config with", 2],

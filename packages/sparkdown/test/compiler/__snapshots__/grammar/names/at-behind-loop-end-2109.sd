@@ -14,7 +14,7 @@ function f(c)
 end
 
 scene s
-  & while c) x@end style card {}
+  & while c) x@end define style.card {}
 end
 
 scene s

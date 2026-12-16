@@ -23,14 +23,14 @@ function diagnosticsOf(text: string) {
   };
 }
 
-const RAFFLES = (aliases: string) => `define raffles as character with
+const RAFFLES = (aliases: string) => `define character.raffles {
   name = "RAFFLES"
   aliases = ${aliases}
-end
+}
 
-define bunny as character with
+define character.bunny {
   name = "BUNNY"
-end
+}
 `;
 
 const scene = (cues: string) => `
@@ -143,15 +143,15 @@ describe("`aliases` on a character (#2282)", () => {
 
   test("a cue that is an alias of two characters warns that the line names neither, and does not warn that it cannot find a character", () => {
     const { diagnostics } = diagnosticsOf(
-      `define raffles as character with
+      `define character.raffles {
   name = "RAFFLES"
   aliases = { "???" }
-end
+}
 
-define bunny as character with
+define character.bunny {
   name = "BUNNY"
   aliases = { "???" }
-end
+}
 ` + scene(`  ???:\n    You don't remember me?\n`),
     );
     expect(diagnostics).toEqual([

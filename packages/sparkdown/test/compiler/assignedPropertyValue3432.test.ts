@@ -43,17 +43,17 @@ const colorTexts = (program: SparkProgram, text: string) => {
 
 describe("a define property's value is checked against the property it is assigned to", () => {
   test("a value whose type differs from the property's default is reported on the value", () => {
-    const program = compile(`define bob as character with
+    const program = compile(`define character.bob {
   name = 5
-end
+}
 `);
     expect(problems(program)).toContainEqual({ message: "Cannot assign 'number' to 'string' property", line: 5, character: 9 });
   });
 
   test("a value of the property's own type reports nothing", () => {
-    const program = compile(`define bob as character with
+    const program = compile(`define character.bob {
   name = "BOB"
-end
+}
 `);
     expect(problems(program).filter(({ message }) => message.startsWith("Cannot assign"))).toEqual([]);
   });
@@ -61,48 +61,48 @@ end
   test("a variable, whose type is known only when the story runs, reports nothing", () => {
     const program = compile(`store shown = "Bob"
 
-define bob as character with
+define character.bob {
   name = shown
-end
+}
 `);
     expect(problems(program).filter(({ message }) => message.startsWith("Cannot assign"))).toEqual([]);
   });
 
   test("a string naming a definition is accepted where the default is a definition, as the builtin channels write their mixer", () => {
-    const program = compile(`define loud as channel with
+    const program = compile(`define channel.loud {
   mixer = "music"
-end
+}
 `);
     expect(problems(program).filter(({ message }) => message.startsWith("Cannot assign"))).toEqual([]);
   });
 
   test("a colour definition assigned to a colour property is a colour annotation", () => {
-    const source = `define brick as color with
+    const source = `define color.brick {
   value = "#aa3322"
-end
+}
 
-define bob as character with
+define character.bob {
   color = color.brick
-end
+}
 `;
     expect(colorTexts(compile(source), source)).toEqual(["color.brick"]);
   });
 
   test("an edit far into a long define's body checks its value as a fresh compile does", () => {
     const padding = Array.from({ length: 40 }, (_, i) => `  prop_${i} = ${i}`).join("\n");
-    const before = `define brick as color with
+    const before = `define color.brick {
   value = "#aa3322"
-end
+}
 
-define crimson as color with
+define color.crimson {
   value = "#991122"
-end
+}
 
-define bob as character with
+define character.bob {
 ${padding}
   name = "Bob"
   color = color.brick
-end
+}
 `;
     const after = before.replace('name = "Bob"', "name = 5").replace("color.brick", "color.crimson");
     const compiler = new SparkdownCompiler();
@@ -135,10 +135,10 @@ end
   });
 
   test("style values, which compile to text and accept CSS values the schema does not list, report nothing", () => {
-    const program = compile(`style panel {
+    const program = compile(`define style.panel {
   opacity = 0.5
-  text_align = justify
-  isolation = isolate
+  text_align = "justify"
+  isolation = "isolate"
 }
 `);
     expect(problems(program)).toEqual([]);

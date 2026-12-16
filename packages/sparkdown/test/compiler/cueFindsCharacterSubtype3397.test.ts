@@ -16,22 +16,22 @@ function messagesOf(program: ReturnType<typeof compile>) {
   return (program.diagnostics?.[URI] ?? []).map((d) => (typeof d.message === "string" ? d.message : d.message.value));
 }
 
-const DEFS = `define companion as character with
+const DEFS = `define character.companion {
   trust = 1
-end
+}
 
-define hero as companion with
+define companion.hero {
   name = "HERO"
   aliases = { "STRANGER" }
-end
+}
 
-define veteran as companion with
+define companion.veteran {
   trust = 5
-end
+}
 
-define sergeant as veteran with
+define companion.sergeant as veteran {
   name = "SARGE"
-end
+}
 `;
 
 const scene = (cues: string) => `${DEFS}
@@ -136,21 +136,21 @@ describe("a define whose parent type descends from character (#3397)", () => {
   });
 
   test("two defines that name each other as parent compile, stay out of character, and leave a valid subtype found", () => {
-    const program = compile(`define companion as character with
+    const program = compile(`define character.companion {
   trust = 1
-end
+}
 
-define cycle_a as cycle_b with
+define cycle_a.cycle_a as cycle_b {
   name = "CYCLE"
-end
+}
 
-define cycle_b as cycle_a with
+define cycle_b.cycle_b as cycle_a {
   trust = 2
-end
+}
 
-define ok as companion with
+define companion.ok {
   name = "OK"
-end
+}
 
 scene start
   cycle_a:
@@ -170,36 +170,36 @@ end
 
   test("the parent is the declared one even when an asset, a structural declaration or a builtin shares its name", () => {
     const program = compile(
-      `define companion as character with
+      `define character.companion {
   trust = 1
-end
-
-define hero as companion with
-  name = "HERO"
-end
-
-style card {
 }
 
-define card as character with
+define companion.hero {
+  name = "HERO"
+}
+
+define style.card {
+}
+
+define character.card {
   trust = 2
-end
+}
 
-define orion as card with
+define character.orion as card {
   name = "ORION"
-end
+}
 
-define rose as character with
+define character.rose {
   trust = 3
-end
+}
 
-define thorn as rose with
+define character.thorn as rose {
   name = "THORN"
-end
+}
 
-define stray as portrait with
+define typewriter.stray as portrait {
   name = "STRAY"
-end
+}
 
 scene start
   HERO:
@@ -236,34 +236,34 @@ end
   });
 
   test("a subtype define in an intermediate table carries the root type's defaults", () => {
-    const context = compile(`define character with
+    const context = compile(`define character {
   voice = "warm"
-end
+}
 
-define companion as character with
+define character.companion {
   trust = 1
-end
+}
 
-define hero as companion with
+define companion.hero {
   name = "HERO"
-end
+}
 `).context as any;
     expect(context.companion.hero).toMatchObject({ name: "HERO", trust: 1, voice: "warm" });
     expect(context.character.hero).toMatchObject({ name: "HERO", trust: 1, voice: "warm" });
   });
 
   test("a direct character keeps its place when a subtype define shares its name", () => {
-    const program = compile(`define companion as character with
+    const program = compile(`define character.companion {
   trust = 1
-end
+}
 
-define hero as character with
+define character.hero {
   name = "DIRECT"
-end
+}
 
-define hero as companion with
+define companion.hero {
   name = "SUB"
-end
+}
 
 scene start
   DIRECT:
@@ -277,13 +277,13 @@ end
   });
 
   test("a define whose type does not descend from character is still not a character", () => {
-    const program = compile(`define widget with
+    const program = compile(`define widget {
   size = 1
-end
+}
 
-define dial as widget with
+define widget.dial {
   name = "DIAL"
-end
+}
 
 scene start
   DIAL:

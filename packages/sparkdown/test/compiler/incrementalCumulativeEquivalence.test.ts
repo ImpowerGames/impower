@@ -35,7 +35,7 @@ const SHAPED_EDITS: [string, string][] = [
   ["store trust = 0", "function later()\n  return 7\nend\n\nstore trust = 0"],
   [
     "define hero as character with",
-    "define thing with\n  x = 1\nend\n\ndefine sidekick as thing with\n  x = 2\nend\n\ndefine hero as character with",
+    "define thing {\n  x = 1\n}\n\ndefine thing.sidekick {\n  x = 2\n}\n\ndefine hero as character with",
   ],
   ["function bonus(x):", "function bonus(x, y):"],
   ["function bonus(", "function bonus_b("],

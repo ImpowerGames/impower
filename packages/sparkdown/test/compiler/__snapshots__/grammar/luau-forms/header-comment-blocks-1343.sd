@@ -1,5 +1,5 @@
-style --[[ note ]] banner {
-  color = red
+define style.banner {
+  color = "red"
 }
 
 layout --[[ note ]] hud {

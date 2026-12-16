@@ -48,7 +48,7 @@ interface CarriedEdit extends Edit {
 }
 
 const FUNCTION_AT_TOP = "function later()\n  return 7\nend\n\n";
-const DEFINE_AT_TOP = "define thing with\n  x = 1\nend\n\ndefine sidekick as thing with\n  x = 2\nend\n\n";
+const DEFINE_AT_TOP = "define thing {\n  x = 1\n}\n\ndefine thing.sidekick {\n  x = 2\n}\n\n";
 
 const carriedEdits: CarriedEdit[] = [
   {
@@ -493,8 +493,8 @@ describe("compiler incremental equivalence", () => {
 
   describe("an edit that declares a name a second time", () => {
     const base = () =>
-      coupledScreenplay() + "\ndefine dup with\n  x = 1\nend\n\nscene tail\n  Tail line.\n  -> nowhere\nend\n";
-    const DUPLICATE = "define dup with\n  x = 2\nend\n\n";
+      coupledScreenplay() + "\ndefine dup {\n  x = 1\n}\n\nscene tail\n  Tail line.\n  -> nowhere\nend\n";
+    const DUPLICATE = "define dup {\n  x = 2\n}\n\n";
     const messages = (p: any): string[] =>
       Object.values(p.diagnostics ?? {})
         .flat()
@@ -650,7 +650,7 @@ describe("compiler incremental equivalence", () => {
         bugs: "#936",
         uri: URI,
         find: "define hero as character with",
-        replace: "define ch_thing with\n  x = 1\nend\n\ndefine ch_sidekick as ch_thing with\n  x = 2\nend\n\ndefine hero as character with",
+        replace: "define ch_thing {\n  x = 1\n}\n\ndefine ch_thing.ch_sidekick {\n  x = 2\n}\n\ndefine hero as character with",
         carries: ALL_CONSTRUCTS,
         otherCarries: chapterExcept("store named after an edit's define"),
       },

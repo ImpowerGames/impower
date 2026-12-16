@@ -8,15 +8,15 @@ import { compileProject, complete } from "./completionHarness";
 
 const URI = "file:///provider.sd";
 
-const DEFS = `define raffles as character with
+const DEFS = `define character.raffles {
   name = "RAFFLES"
   aliases = { "???" }
-end
+}
 
-define bunny as character with
+define character.bunny {
   name = "BUNNY"
   aliases = { "???" }
-end
+}
 `;
 
 const SOURCE = `${DEFS}
@@ -122,7 +122,7 @@ describe("the speaker a cue names with `as` in the editor (#2283)", () => {
     ["a position after the speaker", "  ??? as r@1affles [<]\n", undefined, "raffles", "  ??? as raffles [<]: "],
     ["a parenthetical and a position after the speaker", "  ??? as r@1affles (O.S.) [<] \n", undefined, "raffles", "  ??? as raffles (O.S.) [<]: "],
   ])("completion on a cue being typed with %s replaces the whole speaker and adds the colon", (_label, cue, trigger, label, accepted) => {
-    const source = `define raffles@shy as character with\nend\n\n${SOURCE}`;
+    const source = `define character.raffles@shy {\n}\n\n${SOURCE}`;
     const marked = source.replace("  ??? as raffles:\n    You don't remember me?\n", cue);
     const at = complete(marked, { program: compileProject(source), trigger });
     const item = at.items.find((i) => i.label === label) as any;
@@ -153,7 +153,7 @@ describe("the speaker a cue names with `as` in the editor (#2283)", () => {
     expect(written.slice(0, start.character) + item.textEdit.newText + written.slice(end.character)).toBe("  ??? as raffles: ");
   });
 
-  const AT_PART_SOURCE = `define raffles@shy as character with\nend\n\n${SOURCE}`;
+  const AT_PART_SOURCE = `define character.raffles@shy {\n}\n\n${SOURCE}`;
 
   test.each([
     ["a speaker with an `@` part", "  ??? as raffles@s@1:\n", "  ??? as raffles@s"],

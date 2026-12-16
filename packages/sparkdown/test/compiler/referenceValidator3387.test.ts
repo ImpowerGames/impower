@@ -182,7 +182,7 @@ describe("the reference validator's statements and items (#3387)", () => {
     {
       name: "a define another statement declares",
       find: "define pace as config with",
-      replace: 'define rex as image with\n  src = "https://example.com/rex.png"\nend\n\ndefine pace as config with',
+      replace: 'define image.rex {\n  src = "https://example.com/rex.png"\n}\n\ndefine pace as config with',
       reaches: "rex",
     },
     {
@@ -237,7 +237,7 @@ describe("the reference validator's statements and items (#3387)", () => {
         const { contentChanges } = change(
           text,
           "define pace as config with",
-          'define rex as image with\n  src = "https://example.com/rex.png"\nend\n\ndefine pace as config with',
+          'define image.rex {\n  src = "https://example.com/rex.png"\n}\n\ndefine pace as config with',
         );
         const previewed = quiet(() =>
           compiler.previewCompile({ root: { uri: URI }, textDocument: { uri: URI, version: 1 }, contentChanges, startFrom: { file: URI, line: 0 } } as never),

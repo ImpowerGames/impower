@@ -235,7 +235,7 @@ test.each(["& {}a = 1 +", '& {}a = "x" ..', "& {}a = `v {1}` .."])(
 
 test.each([
   ["a regular expression", "", "typeof(@/hello/)"],
-  ["a new", "define Foo with\n  init()\n  end\nend\n", "typeof(new Foo())"],
+  ["a new", "define Foo {\n  init()\n  end\n}\n", "typeof(new Foo())"],
 ])("a member line's typeof reads %s as one line does", (_name, before, member) => {
   const body = (type: string) => `${before}function f()\n  ${type}\n  return 1\nend\n`;
   expect(errorMessages(body(`type T = {} & ${member}`))).toEqual([]);
@@ -295,7 +295,7 @@ test.each(["local t = {}\n& t:missing()", "local a\n& a =", "& local v: = 1"])(
     ).map((e) => e.message);
     expect(luau[0]).toBe(AMPERSAND_ERROR);
     for (const header of ["greet()", "function greet()"]) {
-      const source = `define X with\n  ${header}\n${lines.map((l) => `    ${l}`).join("\n")}\n    return 1\n  end\nend\n`;
+      const source = `define X {\n  ${header}\n${lines.map((l) => `    ${l}`).join("\n")}\n    return 1\n  }\nend\n`;
       expect(errorMessages(source), header).toEqual(luau);
     }
   },

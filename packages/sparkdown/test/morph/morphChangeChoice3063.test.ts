@@ -61,17 +61,17 @@ describe("choosing a change morph for each changed group (#3063)", () => {
   });
 
   test("the compiler says which group a change morph cannot move there, not that the morph does not apply", () => {
-    const text = `morph both {
-  method = match
+    const text = `define morph.both {
+  method = "match"
   keyframes {
-    from { rim { state = dialogue } }
-    to {
-      rim { state = action }
-      header { state = on }
+    (from) { rim { state = "dialogue" } }
+    (to) {
+      rim { state = "action" }
+      header { state = "on" }
     }
   }
   timing {
-    trigger = change
+    trigger = "change"
   }
 }
 `;

@@ -16,15 +16,15 @@ function messagesOf(source: string): string[] {
 describe("keyframes written as position keys", () => {
   test("`from` / percentage / `to` keys lower to the same struct as the offset list", () => {
     const keyed = structOf(
-      `animation fade {
+      `define animation.fade {
   keyframes {
-    from {
+    (from) {
       opacity = "0"
     }
-    40% {
+    (40%) {
       opacity = "1"
     }
-    to {
+    (to) {
       opacity = "0"
     }
   }
@@ -34,7 +34,7 @@ describe("keyframes written as position keys", () => {
       "fade",
     );
     const listed = structOf(
-      `animation fade {
+      `define animation.fade {
   keyframes {
     {
       offset = 0
@@ -64,15 +64,15 @@ describe("keyframes written as position keys", () => {
 
   test("positions written out of order are sorted by offset", () => {
     const struct = structOf(
-      `animation swap {
+      `define animation.swap {
   keyframes {
-    to {
+    (to) {
       opacity = "1"
     }
-    0% {
+    (0%) {
       opacity = "0"
     }
-    50% {
+    (50%) {
       opacity = "0.5"
     }
   }
@@ -90,9 +90,9 @@ describe("keyframes written as position keys", () => {
 
   test("a fractional percentage keeps its precision", () => {
     const struct = structOf(
-      `animation precise {
+      `define animation.precise {
   keyframes {
-    12.5% {
+    (12.5%) {
       opacity = "0"
     }
   }
@@ -106,7 +106,7 @@ describe("keyframes written as position keys", () => {
 
   test("the list form with explicit offsets is unchanged", () => {
     const struct = structOf(
-      `animation ping {
+      `define animation.ping {
   keyframes {
     {
       offset = 0.75
@@ -130,7 +130,7 @@ describe("keyframes written as position keys", () => {
 
   test("a container that is not `keyframes` keeps its keys verbatim", () => {
     const struct = structOf(
-      `animation timed {
+      `define animation.timed {
   timing {
     duration = 1
     easing = "ease"
@@ -145,15 +145,15 @@ describe("keyframes written as position keys", () => {
 
   test("a percentage written with a leading dot is a position", () => {
     const struct = structOf(
-      `animation dotted {
+      `define animation.dotted {
   keyframes {
-    from {
+    (from) {
       opacity = "0"
     }
-    .5% {
+    (.5%) {
       opacity = "0.5"
     }
-    to {
+    (to) {
       opacity = "1"
     }
   }
@@ -172,12 +172,12 @@ describe("keyframes written as position keys", () => {
   test("`from` and `0%` are the same position, and so are `to` and `100%`", () => {
     expect(
       messagesOf(
-        `animation a {
+        `define animation.a {
   keyframes {
-    from {
+    (from) {
       opacity = "0"
     }
-    0% {
+    (0%) {
       opacity = "1"
     }
   }
@@ -187,12 +187,12 @@ describe("keyframes written as position keys", () => {
     ).toMatch(/duplicate/i);
     expect(
       messagesOf(
-        `animation b {
+        `define animation.b {
   keyframes {
-    100% {
+    (100%) {
       opacity = "0"
     }
-    to {
+    (to) {
       opacity = "1"
     }
   }
@@ -205,7 +205,7 @@ describe("keyframes written as position keys", () => {
   test("a `keyframes` block written only as `{ … }` items reports nothing", () => {
     expect(
       messagesOf(
-        `animation listed {
+        `define animation.listed {
   keyframes {
     {
       offset = 0
@@ -224,9 +224,9 @@ describe("keyframes written as position keys", () => {
 
   test("the position key wins over an `offset` written inside the keyframe", () => {
     const struct = structOf(
-      `animation conflicting {
+      `define animation.conflicting {
   keyframes {
-    25% {
+    (25%) {
       offset = 0.9
       opacity = "1"
     }
@@ -240,9 +240,9 @@ describe("keyframes written as position keys", () => {
   });
 
   test("mixing position keys with `{ … }` items is an error", () => {
-    const source = `animation mixed {
+    const source = `define animation.mixed {
   keyframes {
-    from {
+    (from) {
       opacity = "0"
     }
     {
@@ -256,12 +256,12 @@ describe("keyframes written as position keys", () => {
   });
 
   test("a duplicate position is an error", () => {
-    const source = `animation dupe {
+    const source = `define animation.dupe {
   keyframes {
-    50% {
+    (50%) {
       opacity = "0"
     }
-    50% {
+    (50%) {
       opacity = "1"
     }
   }
@@ -271,12 +271,12 @@ describe("keyframes written as position keys", () => {
   });
 
   test("a position outside 0% to 100% is an error", () => {
-    const source = `animation wild {
+    const source = `define animation.wild {
   keyframes {
-    0% {
+    (0%) {
       opacity = "0"
     }
-    150% {
+    (150%) {
       opacity = "1"
     }
   }
@@ -286,12 +286,12 @@ describe("keyframes written as position keys", () => {
   });
 
   test("a valid keyed block reports no errors", () => {
-    const source = `animation clean {
+    const source = `define animation.clean {
   keyframes {
-    from {
+    (from) {
       opacity = "0"
     }
-    to {
+    (to) {
       opacity = "1"
     }
   }

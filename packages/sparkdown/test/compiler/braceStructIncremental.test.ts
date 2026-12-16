@@ -8,31 +8,31 @@ const SOURCE = `scene main
   Hello.
 end
 
-animation fade {
+define animation.fade {
   keyframes {
-    from { opacity = 0 }
-    40% { opacity = 0.5 }
-    to { opacity = 1 }
+    (from) { opacity = 0 }
+    (40%) { opacity = 0.5 }
+    (to) { opacity = 1 }
   }
   timing {
     duration = 0.4
-    easing = ease-in-out
+    easing = "ease-in-out"
   }
 }
 
-style button {
-  cursor = pointer
-  &.secondary { background-color = slate_50 }
-  @hovered, @pressed {
-    background-color = sky_50
+define style.button {
+  cursor = "pointer"
+  (&.secondary) { background_color = "slate_50" }
+  (@hovered, @pressed) {
+    background_color = "sky_50"
   }
 }
 
-morph blink {
-  method = bend
+define morph.blink {
+  method = "bend"
   keyframes {
-    from { eyes { state = open } }
-    to { eyes { state = closed } }
+    (from) { eyes { state = "open" } }
+    (to) { eyes { state = "closed" } }
   }
 }
 

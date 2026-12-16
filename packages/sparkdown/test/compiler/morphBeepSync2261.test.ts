@@ -119,9 +119,9 @@ ${talk("    trigger = appear", "child", "morph child as base {")}`;
 
   test("a child that syncs its parent's quiet times to beeps is reported on the `as`", () => {
     const text = `${talk("    trigger = speech\n    iteration_delay_min = 0\n    iteration_delay_max = 0.08", "base")}
-morph child as base {
+define morph.child as base {
   timing {
-    sync = beep
+    sync = "beep"
   }
 }
 `;
@@ -134,9 +134,9 @@ morph child as base {
 
   test("a child's `sync = none` switches its parent's `sync = beep` back, so its own quiet times are allowed", () => {
     const text = `${talk("    trigger = speech\n    sync = beep", "base")}
-morph child as base {
+define morph.child as base {
   timing {
-    sync = none
+    sync = "none"
     iteration_delay_min = 0
     iteration_delay_max = 0.08
   }

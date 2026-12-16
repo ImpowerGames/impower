@@ -9,8 +9,8 @@ const HELPERS = "file:///p/Scripts/helpers.sd";
 const LOOSE = "file:///p/Scripts/loose.sd";
 const SETTINGS = "file:///p/Scripts/settings.sd";
 
-const CAST_SOURCE = 'define raffles as character with\n  name = "RAFFLES"\nend\n';
-const SETTINGS_SOURCE = "define settings with\n  score = 1\nend\n";
+const CAST_SOURCE = 'define character.raffles {\n  name = "RAFFLES"\n}\n';
+const SETTINGS_SOURCE = "define settings {\n  score = 1\n}\n";
 
 const SOURCES: Record<string, string> = {
   [MAIN]: "scene start\n  -> chapter_scene\nend\n",
@@ -75,8 +75,8 @@ describe("provider · script references counted from whole references (#1009)", 
     const ROCK = "file:///p/Scripts/rock.sd";
     const PEBBLE = "file:///p/Scripts/pebble.sd";
     const references = referencesOf({
-      [ROCK]: "define rock with\n  hardness = 5\nend\n",
-      [PEBBLE]: "define pebble as rock with\n  size = 1\nend\n",
+      [ROCK]: "define rock {\n  hardness = 5\n}\n",
+      [PEBBLE]: "define rock.pebble {\n  size = 1\n}\n",
     });
     expect(references).toContainEqual({ from: PEBBLE, to: ROCK, divert: false });
   });
@@ -239,7 +239,7 @@ describe("provider · script references read access paths and bindings from the 
       "function show()\n  local function settings(n)\n    if n > 0 then\n      return settings(n - 1)\n    end\n    return 0\n  end\n  return settings(2)\nend\n",
     ],
     ["a scene's local", "scene show\n  local settings = {score = 2}\n  {settings.score}\nend\n"],
-    ["a define method's parameter", "define Bird with\n  sing(settings)\n    return settings.score\n  end\nend\n"],
+    ["a define method's parameter", "define Bird {\n  sing(settings)\n    return settings.score\n  end\n}\n"],
     ["a scene's parameter", "scene start(settings)\n  {settings.score}\nend\n"],
     ["a branch's parameter", "scene start\n  branch sub(settings)\n    {settings.score}\n  end\nend\n"],
     ["a story loop's variable", "scene start\n  for settings = 1, 3 do\n    {settings}\n  end\nend\n"],

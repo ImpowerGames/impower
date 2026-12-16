@@ -26,7 +26,7 @@ const edit = (text: string, operations: FieldOperation[], line = 0) => {
   return { text: out, count: result.edits.length };
 };
 
-const chime = `define chime as synth with
+const chime = `define synth.chime {
   shape = "sine"
   arpeggio = {
     on = true,
@@ -38,7 +38,7 @@ const chime = `define chime as synth with
       { tone = 7 }
     }
   }
-end
+}
 `;
 
 const STEPS = ["arpeggio", "steps"];
@@ -60,9 +60,9 @@ describe("arpeggio step records", () => {
   });
 
   it("moves a step on a one-line list across several positions", () => {
-    const inline = 'define tap as synth with\n  arpeggio = { steps = { { tone = 0 }, { level = 0 }, { tone = 7, shape = "square" } } }\nend\n';
+    const inline = 'define synth.tap {\n  arpeggio = { steps = { { tone = 0 }, { level = 0 }, { tone = 7, shape = "square" } } }\n}\n';
     expect(edit(inline, [{ kind: "move", path: STEPS, from: 2, to: 0 }])).toMatchObject({
-      text: 'define tap as synth with\n  arpeggio = { steps = { { tone = 7, shape = "square" }, { tone = 0 }, { level = 0 } } }\nend\n',
+      text: 'define synth.tap {\n  arpeggio = { steps = { { tone = 7, shape = "square" }, { tone = 0 }, { level = 0 } } }\n}\n',
     });
   });
 
@@ -71,13 +71,13 @@ describe("arpeggio step records", () => {
   });
 
   it("keeps a neutral step when clearing its only override", () => {
-    const one = "define tap as synth with\n  arpeggio = { steps = { { tone = 0 }, { shape = \"triangle\" } } }\nend\n";
+    const one = "define synth.tap {\n  arpeggio = { steps = { { tone = 0 }, { shape = \"triangle\" } } }\n}\n";
     expect(edit(one, [{ kind: "reset", path: [...STEPS, "1", "shape"] }])).toMatchObject({
-      text: "define tap as synth with\n  arpeggio = { steps = { { tone = 0 }, {} } }\nend\n",
+      text: "define synth.tap {\n  arpeggio = { steps = { { tone = 0 }, {} } }\n}\n",
     });
-    const only = "define tap as synth with\n  arpeggio = { steps = { { level = 0 } } }\nend\n";
+    const only = "define synth.tap {\n  arpeggio = { steps = { { level = 0 } } }\n}\n";
     expect(edit(only, [{ kind: "reset", path: [...STEPS, "0", "level"] }])).toMatchObject({
-      text: "define tap as synth with\n  arpeggio = { steps = { {} } }\nend\n",
+      text: "define synth.tap {\n  arpeggio = { steps = { {} } }\n}\n",
     });
   });
 
@@ -88,13 +88,13 @@ describe("arpeggio step records", () => {
   });
 
   it("writes an empty list when the last step is removed, calculated or not", () => {
-    const only = "define tap as synth with\n  arpeggio = { rate = 4, steps = { { level = 0 } } }\nend\n";
+    const only = "define synth.tap {\n  arpeggio = { rate = 4, steps = { { level = 0 } } }\n}\n";
     expect(edit(only, [{ kind: "set", path: STEPS, value: [] }])).toMatchObject({
-      text: "define tap as synth with\n  arpeggio = { rate = 4, steps = {} }\nend\n",
+      text: "define synth.tap {\n  arpeggio = { rate = 4, steps = {} }\n}\n",
     });
-    const calculated = "define tap as synth with\n  arpeggio = { rate = 4, steps = { { tone = 2 + 2 } } }\nend\n";
+    const calculated = "define synth.tap {\n  arpeggio = { rate = 4, steps = { { tone = 2 + 2 } } }\n}\n";
     expect(edit(calculated, [{ kind: "set", path: STEPS, value: [] }])).toMatchObject({
-      text: "define tap as synth with\n  arpeggio = { rate = 4, steps = {} }\nend\n",
+      text: "define synth.tap {\n  arpeggio = { rate = 4, steps = {} }\n}\n",
     });
     expect(edit(calculated, [{ kind: "set", path: STEPS, value: [{ tone: 1 }] }])).toEqual({
       refused: "arpeggio.steps.0.tone is calculated on line 2. Edit it in the script.",

@@ -101,12 +101,12 @@ end
 
   test("typed scene param + property access + compound assign (c.trust -= 1)", () => {
     const r = probe(`external host_record(v)
-define companion as character with
+define character.companion {
   store trust = 5
-end
-define O as companion with
+}
+define companion.O {
   name = "Orion"
-end
+}
 scene start
   -> LoseTrust(companion.O) ->
   & host_record(companion.O.trust)
@@ -128,10 +128,10 @@ end
 describe("inventory · B · uncertain", () => {
   test("enum-style constant via define (TIME_OF_DAY.NIGHT)", () => {
     const r = probe(`external host_record(v)
-define TIME_OF_DAY with
+define TIME_OF_DAY {
   NIGHT = 2
   DAY = 1
-end
+}
 scene start
   & run()
   done

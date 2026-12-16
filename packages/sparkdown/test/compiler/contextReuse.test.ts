@@ -168,7 +168,7 @@ describe("the assembled context of an unchanged project (#654)", () => {
           compiler,
           text,
           "store trust = 0",
-          'define sidekick as character with\n  name = "Sidekick"\nend\n\nstore trust = 0',
+          'define character.sidekick {\n  name = "Sidekick"\n}\n\nstore trust = 0',
           2,
         ),
     },

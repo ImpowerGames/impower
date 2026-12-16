@@ -105,7 +105,7 @@ describe("completion in a change morph's keyframes (#3063)", () => {
         },
       },
     } as any;
-    const child = (parent: string) => `morph shift as ${parent} {\n  keyframes {\n    to {\n      |\n    }\n  }\n}\n`;
+    const child = (parent: string) => `define morph.shift as ${parent} {\n  keyframes {\n    (to) {\n      "|"\n    }\n  }\n}\n`;
     const labels = (source: string) => completeAt(source, compiled).map((item) => String(item.label));
     expect(labels(child("base"))).toContain("rim");
     expect(labels(child("base"))).not.toContain("edge");
@@ -125,7 +125,7 @@ describe("completion in a change morph's keyframes (#3063)", () => {
       },
     } as any;
     const config = { definitions: { builtins: { morph: { preset: { $type: "morph", $name: "preset", timing: { trigger: "change" } } } } } };
-    const child = (parent: string) => `morph shift as ${parent} {\n  keyframes {\n    to {\n      @0\n    }\n  }\n}\n`;
+    const child = (parent: string) => `define morph.shift as ${parent} {\n  keyframes {\n    (to) {\n      "@0"\n    }\n  }\n}\n`;
     const parent = (name: string, trigger: string, extendsName?: string) =>
       `morph ${name}${extendsName ? ` as ${extendsName}` : ""} {\n${trigger ? `  timing {\n    trigger = ${trigger}\n  }\n` : ""}}\n\n`;
     const offersEdge = (source: string) => complete(source, { program: stale, config }).labels.includes("edge");
@@ -142,7 +142,7 @@ describe("completion in a change morph's keyframes (#3063)", () => {
     const config = { definitions: { builtins: { morph: {} } } };
     const twoTimings = (name: string) => `morph ${name} {\n  timing {\n    trigger = change\n  }\n  timing {\n    duration = 0.08\n  }\n`;
     const offersEdge = (source: string) => complete(source, { program, config }).labels.includes("edge");
-    expect(offersEdge(`${twoTimings("base")}}\n\nmorph shift as base {\n  keyframes {\n    to {\n      @0\n    }\n  }\n}\n`)).toBe(true);
+    expect(offersEdge(`${twoTimings("base")}}\n\ndefine morph.shift as base {\n  keyframes {\n    (to) {\n      "@0"\n    }\n  }\n}\n`)).toBe(true);
     expect(offersEdge(`${twoTimings("shift")}  keyframes {\n    to {\n      @0\n    }\n  }\n}\n`)).toBe(true);
   });
 

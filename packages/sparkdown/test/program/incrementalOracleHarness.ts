@@ -323,7 +323,7 @@ export const EDITS: Edit[] = [
   { name: "delete a whole line above many flows", find: "store visited_count = 0\n", replace: "" },
   { name: "append a whole new scene at end", find: 'layout hud {\n  text "{trust} {t.a}"\n}\n', replace: 'layout hud {\n  text "{trust} {t.a}"\n}\n\nscene scene_extra\n= INT. NEW - DAY\n:\n  Brand new action.\n-> DONE\nend\n' },
   { name: "insert a top-level function at the top of the file", find: "define hero as character with", replace: "function later()\n  return 7\nend\n\ndefine hero as character with" },
-  { name: "insert a define at the top of the file", find: "define hero as character with", replace: "define thing with\n  x = 1\nend\n\ndefine sidekick as thing with\n  x = 2\nend\n\ndefine hero as character with" },
+  { name: "insert a define at the top of the file", find: "define hero as character with", replace: "define thing {\n  x = 1\n}\n\ndefine thing.sidekick {\n  x = 2\n}\n\ndefine hero as character with" },
   { name: "insert a tag line at the top of the file", find: "define hero as character with", replace: "# opening\n\ndefine hero as character with" },
   { name: "change a function's parameter list", find: "function bonus(x):", replace: "function bonus(x, y):" },
   { name: "rename a callee", find: "function bonus(", replace: "function bonus_renamed(" },
@@ -351,7 +351,7 @@ export const SHAPED_EDITS: [string, string][] = [
   ["store trust = 0", "function later()\n  return 7\nend\n\nstore trust = 0"],
   [
     "define hero as character with",
-    "define thing with\n  x = 1\nend\n\ndefine sidekick as thing with\n  x = 2\nend\n\ndefine hero as character with",
+    "define thing {\n  x = 1\n}\n\ndefine thing.sidekick {\n  x = 2\n}\n\ndefine hero as character with",
   ],
   ["function bonus(x):", "function bonus(x, y):"],
   ["function bonus(", "function bonus_b("],

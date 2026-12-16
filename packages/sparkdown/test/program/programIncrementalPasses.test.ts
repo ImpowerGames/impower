@@ -940,7 +940,7 @@ describe("a naming collision", () => {
       "end",
       "",
     ].join("\n");
-    const duplicate = 'define raffles as character with\n  name = "Again"\nend\n\n';
+    const duplicate = 'define character.raffles {\n  name = "Again"\n}\n\n';
     const s = session({ [MAIN_URI]: text });
     expect(messages(s.program).filter((m) => m.includes("Duplicate identifier"))).toEqual([]);
     s.edit("scene MAIN", `${duplicate}scene MAIN`);

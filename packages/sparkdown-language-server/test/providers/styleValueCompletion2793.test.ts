@@ -35,7 +35,7 @@ describe("style value completion (I-2793)", () => {
   });
 
   test("labels carry no leading space when completion is triggered by the equals sign", () => {
-    const { items } = complete("style card {\n  transition-easing =@1\n}\n", { program, trigger: "=" });
+    const { items } = complete("define style.card {\n  transition_easing =\"@1\"\n}\n", { program, trigger: "=" });
     expect(items.map((item) => item.label)).toEqual(expect.arrayContaining(["ease", "linear"]));
     expect(items.find((item) => item.label === "ease")?.insertText).toBe(" ease");
   });

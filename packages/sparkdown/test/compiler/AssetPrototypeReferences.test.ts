@@ -103,7 +103,7 @@ describe("prototype asset names at author reference boundaries (#1762)", () => {
   });
 
   it("still rejects a root definition named after a registered builtin", () => {
-    const program = compile('define next with\n  src = "override.png"\nend\nscene start\n  A beat.\nend');
+    const program = compile('define next {\n  src = "override.png"\n}\nscene start\n  A beat.\nend');
     expect(messages(program)).toContain("`next` cannot be used for the name of a var because it's a built in function");
   });
 

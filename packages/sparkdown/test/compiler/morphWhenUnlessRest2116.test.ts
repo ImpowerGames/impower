@@ -199,7 +199,7 @@ ${talkSmile("  when {\n    mouth.teeth\n    eyes.open\n  }\n")}`;
   });
 
   test("a malformed condition inherited from a parent the scripts do not write is reported like a written one, on the `as`", () => {
-    const text = `define base as morph with\n  unless = "closed"\nend\n\n${talkSmile("").replace("morph talk_smile {", "morph talk_smile as base {")}`;
+    const text = `define morph.base {\n  unless = "closed"\n}\n\n${talkSmile("").replace("morph talk_smile {", "morph talk_smile as base {")}`;
     const found = diagnosticsOf(text).find((d) => d.message === "`unless` names a state with its group. Write `unless = \"mouth.closed\"`.");
     expect(found).toMatchObject({ line: 4, text: "base", severity: 1 });
   });
@@ -312,14 +312,14 @@ end
   });
 
   test("an inherited `rest` naming a group the child's keyframes no longer drive is reported on the `as`", () => {
-    const text = `morph base {
-  method = bend
+    const text = `define morph.base {
+  method = "bend"
   rest {
-    eyes { state = closed }
+    eyes { state = "closed" }
   }
   keyframes {
-    from { eyes { state = open } }
-    to { eyes { state = closed } }
+    (from) { eyes { state = "open" } }
+    (to) { eyes { state = "closed" } }
   }
 }
 
@@ -351,7 +351,7 @@ ${talkSmile("").replace("morph talk_smile {", "morph talk_smile as base {")}`;
       { offset: 0, mouth: { state: "mouth.closed" } },
       { offset: 1, mouth: { state: "mouth.open" } },
     ];
-    const inheriting = "morph talk as base {\n  blend = cut\n}\n";
+    const inheriting = "define morph.talk as base {\n  blend = \"cut\"\n}\n";
     expect(parseMorphRecipe(compile(inheriting, undefined, { keyframes }).morphs!.recipes["talk"]!)?.keyframes.map((k) => k.states)).toEqual([
       { mouth: "closed" },
       { mouth: "open" },
@@ -384,13 +384,13 @@ ${talkSmile("").replace("morph talk_smile {", "morph talk_smile as base {")}`;
       { offset: 0, mouth: { state: "mouth." } },
       { offset: 1, mouth: { state: "open" } },
     ];
-    expect(errorsOnAs("morph talk as base {\n  blend = cut\n}\n", { keyframes })).toContain(empty);
+    expect(errorsOnAs("define morph.talk as base {\n  blend = \"cut\"\n}\n", { keyframes })).toContain(empty);
     const written = diagnosticsOf(talkSmile('  rest {\n    mouth {\n      state = "mouth."\n    }\n  }\n')).filter((d) => d.severity === 1);
     expect(written.map((d) => d.message)).toContain(empty);
   });
 
   test("inherited keyframe offsets from a parent the scripts do not write are checked, on the `as`", () => {
-    const text = "morph talk as base {\n  blend = cut\n}\n";
+    const text = "define morph.talk as base {\n  blend = \"cut\"\n}\n";
     const keyframes = [
       { offset: 0, mouth: { state: "closed" } },
       { offset: 2, mouth: { state: "open" } },
@@ -459,25 +459,25 @@ describe("what a child inherits, by own property only and by the compiler's own 
 </svg>`;
 
   test("a layer label named like an object property, inherited from a written parent, is checked against the child's portraits like any other", () => {
-    const text = (label: string) => `morph base {
-  blend = cut
+    const text = (label: string) => `define morph.base {
+  blend = "cut"
   layers {
-    ${label} { spread = 1px }
+    ${label} { spread = "1px" }
   }
   keyframes {
-    from { mouth { state = closed } }
-    to { mouth { state = open } }
+    (from) { mouth { state = "closed" } }
+    (to) { mouth { state = "open" } }
   }
 }
 
-morph child as base {
-  blend = cut
+define morph.child as base {
+  blend = "cut"
   layers {
-    lids { spread = 1px }
+    lids { spread = "1px" }
   }
   keyframes {
-    from { eyes { state = open } }
-    to { eyes { state = closed } }
+    (from) { eyes { state = "open" } }
+    (to) { eyes { state = "closed" } }
   }
 }
 `;
@@ -502,7 +502,7 @@ morph child as base {
       morph: { grand: { $type: "morph", $name: "grand", rest: { mouth: { $type: "mouth", $name: "closed" } } } },
       grand: { base: { $type: "grand", $name: "base", rest: { mouth: { state: "teeth" } } } },
     };
-    const text = "morph child as base {\n  blend = cut\n  keyframes {\n    from { mouth { state = closed } }\n    to { mouth { state = open } }\n  }\n}\n";
+    const text = "define morph.child as base {\n  blend = \"cut\"\n  keyframes {\n    (from) { mouth { state = \"closed\" } }\n    (to) { mouth { state = \"open\" } }\n  }\n}\n";
     expect(parseMorphRecipe(compile(text, undefined, undefined, builtins).morphs!.recipes["child"]!)?.rest).toEqual({ mouth: "teeth" });
     expect(diagnosticsOf(text, undefined, undefined, builtins).filter((d) => d.severity === 1).map((d) => d.message)).toEqual([]);
   });
@@ -556,10 +556,10 @@ end
 
   test("a named look's choice warns on the named look, not on each directive that shows it", () => {
     const text = `${blink()}
-define bunny_shut as filtered_image with
+define filtered_image.bunny_shut {
   image = image.bunny
   attributes = { "eyes.closed" }
-end
+}
 
 scene start
   [[bunny_shut]]
@@ -573,10 +573,10 @@ end
 
   test("a directive adding a choice to a named look warns on the directive", () => {
     const text = `${blink()}
-define bunny_look as filtered_image with
+define filtered_image.bunny_look {
   image = image.bunny
   attributes = { "mouth.teeth" }
-end
+}
 
 scene start
   [[bunny_look:eyes.closed]]

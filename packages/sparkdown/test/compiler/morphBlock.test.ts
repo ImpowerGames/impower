@@ -29,58 +29,58 @@ const PORTRAIT = `<svg xmlns="http://www.w3.org/2000/svg">
 </g>
 </svg>`;
 
-const BLINK = `morph blink {
-  blend = morph
-  method = bend
-  fallback = fade
+const BLINK = `define morph.blink {
+  blend = "morph"
+  method = "bend"
+  fallback = "fade"
 
   layers {
     creases {
-      fallback = scale
+      fallback = "scale"
     }
   }
 
   keyframes {
-    0% {
+    (0%) {
       eyes {
-        state = eyes.open
+        state = "eyes.open"
       }
       eyebrows {
-        translate = 0 0
+        translate = "0 0"
       }
       nose {
-        translate = 0 0
+        translate = "0 0"
       }
     }
-    33.333% {
+    (33.333%) {
       eyes {
-        state = eyes.closed
+        state = "eyes.closed"
       }
       eyebrows {
-        translate = 0 8px
+        translate = "0 8px"
       }
       nose {
-        translate = 0 -2px
+        translate = "0 -2px"
       }
     }
-    100% {
+    (100%) {
       eyes {
-        state = eyes.open
+        state = "eyes.open"
       }
       eyebrows {
-        translate = 0 0
+        translate = "0 0"
       }
       nose {
-        translate = 0 0
+        translate = "0 0"
       }
     }
   }
 
   timing {
     duration = 0.25
-    easing = steps(3)
+    easing = "steps(3)"
     delay = 0.7
-    iterations = infinite
+    iterations = "infinite"
     iteration_delay_min = 0.2
     iteration_delay_max = 6
   }
@@ -88,22 +88,22 @@ const BLINK = `morph blink {
   clips {
     {
       between {
-        eyelash-left
+        "eyelash-left"
       }
       targets {
-        eyeball-white-left
-        eyeball-shadow-left
-        pupil-left
+        "eyeball-white-left"
+        "eyeball-shadow-left"
+        "pupil-left"
       }
     }
     {
       between {
-        eyelash-right
+        "eyelash-right"
       }
       targets {
-        eyeball-white-right
-        eyeball-shadow-right
-        pupil-right
+        "eyeball-white-right"
+        "eyeball-shadow-right"
+        "pupil-right"
       }
     }
   }
@@ -207,7 +207,7 @@ describe("morph block lowering", () => {
 
   test("an explicit parent is kept as `$extends`", () => {
     const struct = structOf(
-      `morph slow as blink {
+      `define morph.slow as blink {
   timing {
     duration = 1
   }
@@ -220,21 +220,21 @@ describe("morph block lowering", () => {
 
   test("list and from/to keyframes normalize to the same poses", () => {
     const keyed = structOf(
-      `morph m {
+      `define morph.m {
   keyframes {
-    from {
+    (from) {
       eyes {
-        state = open
+        state = "open"
       }
     }
-    50% {
+    (50%) {
       eyes {
-        state = closed
+        state = "closed"
       }
     }
-    to {
+    (to) {
       eyes {
-        state = open
+        state = "open"
       }
     }
   }
@@ -243,21 +243,21 @@ describe("morph block lowering", () => {
       "m",
     );
     const listed = structOf(
-      `morph m {
+      `define morph.m {
   keyframes {
     {
       eyes {
-        state = open
+        state = "open"
       }
     }
     {
       eyes {
-        state = closed
+        state = "closed"
       }
     }
     {
       eyes {
-        state = open
+        state = "open"
       }
     }
   }
@@ -272,18 +272,18 @@ describe("morph block lowering", () => {
 
   test("lists with the same explicit offsets are equal as written", () => {
     const listed = structOf(
-      `morph m {
+      `define morph.m {
   keyframes {
     {
       offset = 0
       eyes {
-        state = open
+        state = "open"
       }
     }
     {
       offset = 1
       eyes {
-        state = closed
+        state = "closed"
       }
     }
   }
@@ -292,16 +292,16 @@ describe("morph block lowering", () => {
       "m",
     );
     const keyed = structOf(
-      `morph m {
+      `define morph.m {
   keyframes {
-    from {
+    (from) {
       eyes {
-        state = open
+        state = "open"
       }
     }
-    to {
+    (to) {
       eyes {
-        state = closed
+        state = "closed"
       }
     }
   }
@@ -355,17 +355,17 @@ describe("literal state values", () => {
   });
 
   test("a different group prefix is reported where it is written and not stripped", () => {
-    const text = `morph m {
-  method = match
+    const text = `define morph.m {
+  method = "match"
   keyframes {
-    from {
+    (from) {
       eyes {
-        state = mouth.closed
+        state = "mouth.closed"
       }
     }
-    to {
+    (to) {
       eyes {
-        state = open
+        state = "open"
       }
     }
   }
@@ -377,7 +377,7 @@ describe("literal state values", () => {
   });
 
   test("ordinary animation and style values keep their coercion", () => {
-    const animation = compileSource(`animation a {
+    const animation = compileSource(`define animation.a {
   target = layer.self
   timing {
     iterations = 01
@@ -390,12 +390,12 @@ describe("literal state values", () => {
 
   test("clip labels stay literal text", () => {
     const struct = structOf(
-      `morph m {
+      `define morph.m {
   clips {
     {
       between {
         01
-        eyes.closed
+        "eyes.closed"
       }
       targets {
         true
@@ -412,16 +412,16 @@ describe("literal state values", () => {
 
 describe("morph inheritance", () => {
   test("the builtin supplies policy and timing defaults, and `method` is required", () => {
-    const text = `morph m {
+    const text = `define morph.m {
   keyframes {
-    from {
+    (from) {
       eyes {
-        state = open
+        state = "open"
       }
     }
-    to {
+    (to) {
       eyes {
-        state = closed
+        state = "closed"
       }
     }
   }
@@ -440,7 +440,7 @@ describe("morph inheritance", () => {
 
   test("a parent's method and keyframes satisfy a child", () => {
     const text = `${BLINK}
-morph slow as blink {
+define morph.slow as blink {
   timing {
     duration = 1
   }
@@ -450,20 +450,20 @@ morph slow as blink {
   });
 
   test("a parent morph supplies what the child leaves out", () => {
-    const text = `morph base {
-  method = bend
+    const text = `define morph.base {
+  method = "bend"
 }
 
-morph child as base {
+define morph.child as base {
   keyframes {
-    from {
+    (from) {
       eyes {
-        state = open
+        state = "open"
       }
     }
-    to {
+    (to) {
       eyes {
-        state = closed
+        state = "closed"
       }
     }
   }
@@ -473,21 +473,21 @@ morph child as base {
   });
 
   test("invalid values in a parent morph are reported where the parent writes them, not on the child's `as`", () => {
-    const text = `morph base {
-  method = bogus
+    const text = `define morph.base {
+  method = "bogus"
   timing { duration = -1 }
 }
 
-morph child as base {
+define morph.child as base {
   keyframes {
-    from {
+    (from) {
       eyes {
-        state = open
+        state = "open"
       }
     }
-    to {
+    (to) {
       eyes {
-        state = closed
+        state = "closed"
       }
     }
   }
@@ -619,7 +619,7 @@ ${CHILD_KEYFRAMES}}
   });
 
   test("an authored block replaces the builtin of the same type and name", () => {
-    const found = diagnosticsOf(`animation fadein {
+    const found = diagnosticsOf(`define animation.fadein {
   timing {
     duration = 9
   }
@@ -631,26 +631,26 @@ ${CHILD_KEYFRAMES}}
   test("a parent's name may be shared by another type's block and by a variable", () => {
     const text = `store base = 7
 
-animation base {
+define animation.base {
   timing {
     duration = 1
   }
 }
 
-animation child as base {
+define animation.child as base {
   timing {
     duration = 2
   }
 }
 
-theme base {
+define theme.base {
   colors {
-    primary = red
+    primary = "red"
   }
 }
 
 ${BLINK.replace("morph blink {", "morph base {")}
-morph slow as base {
+define morph.slow as base {
   timing {
     duration = 1
   }
@@ -662,22 +662,22 @@ morph slow as base {
   });
 
   test("a label that morphs under a non-morph root needs its own method", () => {
-    const text = `morph m {
-  blend = fade
+    const text = `define morph.m {
+  blend = "fade"
   layers {
     creases {
-      blend = morph
+      blend = "morph"
     }
   }
   keyframes {
-    from {
+    (from) {
       eyes {
-        state = open
+        state = "open"
       }
     }
-    to {
+    (to) {
       eyes {
-        state = closed
+        state = "closed"
       }
     }
   }
@@ -713,27 +713,27 @@ end
   });
 
   test("the whole chain supplies what a morph leaves out", () => {
-    const text = `morph base {
-  method = trace
+    const text = `define morph.base {
+  method = "trace"
   keyframes {
-    from {
+    (from) {
       eyes {
-        state = open
+        state = "open"
       }
     }
-    to {
+    (to) {
       eyes {
-        state = closed
+        state = "closed"
       }
     }
   }
 }
 
-morph middle as base {
-  fallback = cut
+define morph.middle as base {
+  fallback = "cut"
 }
 
-morph leaf as middle {
+define morph.leaf as middle {
   timing {
     duration = 1
   }
@@ -743,45 +743,45 @@ morph leaf as middle {
   });
 });
 
-const BLINK_BRACED = `morph blink {
-  blend = morph
-  method = bend
-  fallback = fade
+const BLINK_BRACED = `define morph.blink {
+  blend = "morph"
+  method = "bend"
+  fallback = "fade"
 
   layers {
-    creases { fallback = scale }
+    creases { fallback = "scale" }
   }
 
   keyframes {
-    0% {
-      eyes { state = eyes.open }
-      eyebrows { translate = 0 0 }
-      nose { translate = 0 0 }
+    (0%) {
+      eyes { state = "eyes.open" }
+      eyebrows { translate = "0 0" }
+      nose { translate = "0 0" }
     }
-    33.333% {
-      eyes { state = eyes.closed }
-      eyebrows { translate = 0 8px }
-      nose { translate = 0 -2px }
+    (33.333%) {
+      eyes { state = "eyes.closed" }
+      eyebrows { translate = "0 8px" }
+      nose { translate = "0 -2px" }
     }
-    100% {
-      eyes { state = eyes.open }
-      eyebrows { translate = 0 0 }
-      nose { translate = 0 0 }
+    (100%) {
+      eyes { state = "eyes.open" }
+      eyebrows { translate = "0 0" }
+      nose { translate = "0 0" }
     }
   }
 
   timing {
     duration = 0.25
-    easing = steps(3)
+    easing = "steps(3)"
     delay = 0.7
-    iterations = infinite
+    iterations = "infinite"
     iteration_delay_min = 0.2
     iteration_delay_max = 6
   }
 
   clips {
-    { between { eyelash-left }; targets { eyeball-white-left; eyeball-shadow-left; pupil-left } }
-    { between { eyelash-right }; targets { eyeball-white-right; eyeball-shadow-right; pupil-right } }
+    { between { "eyelash-left" }, targets { "eyeball-white-left", "eyeball-shadow-left", "pupil-left" } }
+    { between { "eyelash-right" }, targets { "eyeball-white-right", "eyeball-shadow-right", "pupil-right" } }
   }
 }
 `;
@@ -967,22 +967,22 @@ const EYES_AND_MOUTH = `<svg xmlns="http://www.w3.org/2000/svg">
 <g data-name="lips mouth.closed" id="mclosed"/>
 </svg>`;
 
-const SIMPLE_BLINK = `morph blink {
-  method = bend
+const SIMPLE_BLINK = `define morph.blink {
+  method = "bend"
   keyframes {
-    from {
+    (from) {
       eyes {
-        state = open
+        state = "open"
       }
     }
-    50% {
+    (50%) {
       eyes {
-        state = closed
+        state = "closed"
       }
     }
-    to {
+    (to) {
       eyes {
-        state = open
+        state = "open"
       }
     }
   }
@@ -1111,22 +1111,22 @@ end
   });
 
   test("a first keyframe that leaves a group out binds without a starting state, so the morph gets no reference and plays nowhere", () => {
-    const text = `morph blink {
-  method = bend
+    const text = `define morph.blink {
+  method = "bend"
   keyframes {
-    from {
+    (from) {
       nose {
-        translate = 0 0
+        translate = "0 0"
       }
     }
-    50% {
+    (50%) {
       eyes {
-        state = closed
+        state = "closed"
       }
     }
-    to {
+    (to) {
       nose {
-        translate = 0 0
+        translate = "0 0"
       }
     }
   }
@@ -1208,10 +1208,10 @@ ${root}  layers {
 
   test("a label's and the root's `depth` resolve field by field through `as PARENT`", () => {
     const text = `${RAISE("  depth = eyes.closed\n")}
-morph child as m {
+define morph.child as m {
   layers {
-    eyelash-left { depth = rest }
-    pupil-left { method = match }
+    (eyelash-left) { depth = "rest" }
+    (pupil-left) { method = "match" }
   }
 }
 `;
@@ -1245,10 +1245,10 @@ morph child as m {
 
   test("an inherited `depth` the child's keyframes no longer show is reported on its `as`", () => {
     const text = `${RAISE("  depth = eyes.closed\n")}
-morph child as m {
+define morph.child as m {
   keyframes {
-    from { eyes { state = open } }
-    to { eyes { state = squint } }
+    (from) { eyes { state = "open" } }
+    (to) { eyes { state = "squint" } }
   }
 }
 `;
@@ -1259,17 +1259,17 @@ morph child as m {
   });
 
   test("a parent morph's `depth` is checked against its own keyframes where it is written", () => {
-    const text = `morph base {
-  method = bend
-  depth = eyes.missing
+    const text = `define morph.base {
+  method = "bend"
+  depth = "eyes.missing"
   keyframes {
-    { offset = 0; eyes { state = open } }
-    { offset = 1; eyes { state = closed } }
+    { offset = 0, eyes { state = "open" } }
+    { offset = 1, eyes { state = "closed" } }
   }
 }
 
-morph child as base {
-  fallback = fade
+define morph.child as base {
+  fallback = "fade"
 }
 `;
     const found = depthErrors(text);
@@ -1280,8 +1280,8 @@ morph child as base {
 
   test("a parent block's own `depth` problem is reported there, not again on a child that keeps it", () => {
     const text = `${RAISE("  depth = eyes.squint\n")}
-morph child as m {
-  fallback = cut
+define morph.child as m {
+  fallback = "cut"
 }
 `;
     const found = depthErrors(text);
@@ -1322,8 +1322,8 @@ ${entries ? `  paints {\n    ${entries.join("\n    ")}\n  }\n` : ""}}
     expect(program.context?.["morph"]?.["m"]?.paints).toEqual({});
     expect(recipeOf(PAINTED(null)).paints).toBeUndefined();
     const child = `${PAINTED()}
-morph child as m {
-  fallback = cut
+define morph.child as m {
+  fallback = "cut"
 }
 `;
     expect(morphDiagnostics(child)).toEqual([]);
@@ -1420,10 +1420,10 @@ morph child as m {
 
   test("an inherited entry the child's keyframes no longer show is reported on its `as`", () => {
     const text = `${PAINTED()}
-morph child as m {
+define morph.child as m {
   keyframes {
-    from { eyes { state = open } }
-    to { eyes { state = squint } }
+    (from) { eyes { state = "open" } }
+    (to) { eyes { state = "squint" } }
   }
 }
 `;
@@ -1435,19 +1435,19 @@ morph child as m {
   });
 
   test("a parent morph's `paints` entry is checked where the parent writes it", () => {
-    const text = `morph base {
-  method = bend
+    const text = `define morph.base {
+  method = "bend"
   keyframes {
-    { offset = 0; eyes { state = open } }
-    { offset = 1; eyes { state = closed } }
+    { offset = 0, eyes { state = "open" } }
+    { offset = 1, eyes { state = "closed" } }
   }
   paints {
-    { targets { eyelash-left }; state = eyes.closed; fill = nocolour }
+    { targets { "eyelash-left" }, state = "eyes.closed", fill = "nocolour" }
   }
 }
 
-morph child as base {
-  fallback = fade
+define morph.child as base {
+  fallback = "fade"
 }
 `;
     const found = paintErrors(text);
@@ -1533,9 +1533,9 @@ ${clips}}
 
   test("a child morph inherits `partner` from its parent, field by field with the label's other fields", () => {
     const text = `${PARTNERED("eyeball-shadow-left { partner = { eyeball-shadow-left; eyelash-left } }")}
-morph child as m {
+define morph.child as m {
   layers {
-    eyeball-shadow-left { fallback = cut }
+    (eyeball-shadow-left) { fallback = "cut" }
   }
 }
 `;
@@ -1544,19 +1544,19 @@ morph child as m {
   });
 
   test("a child morph inherits `partner` from its parent", () => {
-    const text = `morph base {
-  method = bend
+    const text = `define morph.base {
+  method = "bend"
   keyframes {
-    { offset = 0; eyes { state = open } }
-    { offset = 1; eyes { state = closed } }
+    { offset = 0, eyes { state = "open" } }
+    { offset = 1, eyes { state = "closed" } }
   }
   layers {
-    eyeball-shadow-left { partner { eyeball-shadow-left; eyelash-left } }
+    (eyeball-shadow-left) { partner { "eyeball-shadow-left", "eyelash-left" } }
   }
 }
 
-morph child as base {
-  fallback = cut
+define morph.child as base {
+  fallback = "cut"
 }
 `;
     expect(morphDiagnostics(text)).toEqual([]);
@@ -1584,9 +1584,9 @@ morph child as base {
 
   test("a child whose clip makes an inherited partner's label an aperture edge is reported on its `as`, and loses the partner", () => {
     const text = `${PARTNERED("eyelash-left { partner = eyeball-shadow-left }", "", "")}
-morph child as m {
+define morph.child as m {
   clips {
-    { between { eyelash-left }; targets { pupil-left } }
+    { between { "eyelash-left" }, targets { "pupil-left" } }
   }
 }
 `;
@@ -1600,8 +1600,8 @@ morph child as m {
 
   test("a parent's own partner on its aperture edge is reported once, where it is written", () => {
     const text = `${PARTNERED("eyelash-left { partner = eyeball-shadow-left }")}
-morph child as m {
-  fallback = cut
+define morph.child as m {
+  fallback = "cut"
 }
 `;
     const found = morphDiagnostics(text).filter((d) => d.severity === 1);
@@ -1637,19 +1637,19 @@ morph child as m {
   });
 
   test("a parent morph's invalid `partner` is reported where the parent writes it", () => {
-    const text = `morph base {
-  method = bend
+    const text = `define morph.base {
+  method = "bend"
   keyframes {
-    { offset = 0; eyes { state = open } }
-    { offset = 1; eyes { state = closed } }
+    { offset = 0, eyes { state = "open" } }
+    { offset = 1, eyes { state = "closed" } }
   }
   layers {
-    eyeball-shadow-left { partner {} }
+    (eyeball-shadow-left) { partner {} }
   }
 }
 
-morph child as base {
-  fallback = cut
+define morph.child as base {
+  fallback = "cut"
 }
 `;
     const found = morphDiagnostics(text).filter((d) => d.severity === 1);
@@ -1712,8 +1712,8 @@ ${extra}  keyframes {
 
   test("a child morph inherits its parent's clip entry with its `spread`", () => {
     const text = `${CLIPPED("; spread = -0.5px")}
-morph child as m {
-  fallback = cut
+define morph.child as m {
+  fallback = "cut"
 }
 `;
     expect(errors(text)).toEqual([]);
@@ -1802,8 +1802,8 @@ ${root}  layers {
 
   test("a child morph inherits its parent's root and label `spread`", () => {
     const text = `${SPREAD("  spread = 0.5px\n", "; spread = -1px")}
-morph child as m {
-  fallback = cut
+define morph.child as m {
+  fallback = "cut"
 }
 `;
     expect(errors(text)).toEqual([]);

@@ -1,9 +1,9 @@
-define settings with
+define settings {
   t = { x = 1, scene = "", branch = "b", y = 2 }
   scene = "none"
   branch = 1
   z = 3
-end
+}
 function enter(scene, branch)
   local other = scene
   scene = other

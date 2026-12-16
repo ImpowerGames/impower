@@ -30,7 +30,7 @@ const compile = (text: string, files: object[]) => {
 
 const BESIDE = [png("ava.png"), png("ava lids.on.png"), png("ava mouth.closed default.png"), png("ava mouth.open.png")];
 const OVERLAY = [png("overlay.png")];
-const overlayOnly = (key: string) => `define kit as layered_image with\n  assets = {\n    ["${key}"] = overlay,\n  }\nend\n`;
+const overlayOnly = (key: string) => `define layered_image.kit {\n  assets = {\n    ["${key}"] = overlay,\n  }\n}\n`;
 
 const srcs = (layers: { src: string }[] | undefined) => layers?.map((layer) => layer.src);
 
@@ -88,8 +88,8 @@ describe("resolvePictureLook (#2629)", () => {
 
   test("a layer with references of its own, even hidden at rest, keeps them while the picture's morph plays (#2632)", () => {
     const svg = { uri: "file:///proj/bunny.svg", type: "image", name: "bunny", ext: "svg", data: talkingPortrait() };
-    const talk = `morph talk {\n  blend = cut\n  keyframes {\n    from {\n      mouth {\n        state = open\n      }\n    }\n    to {\n      mouth {\n        state = closed\n      }\n    }\n  }\n}\n`;
-    const text = `${lidsMorph("blink", ["off", "on", "off"])}\n${talk}\ndefine kit as layered_image with\n  assets = {\n    ["base"] = overlay,\n    ["lids.on"] = bunny,\n  }\nend\n`;
+    const talk = `define morph.talk {\n  blend = "cut"\n  keyframes {\n    (from) {\n      mouth {\n        state = "open"\n      }\n    }\n    (to) {\n      mouth {\n        state = "closed"\n      }\n    }\n  }\n}\n`;
+    const text = `${lidsMorph("blink", ["off", "on", "off"])}\n${talk}\ndefine layered_image.kit {\n  assets = {\n    ["base"] = overlay,\n    ["lids.on"] = bunny,\n  }\n}\n`;
     const program = compile(text, [...OVERLAY, svg]);
     const look = resolvePictureLook(program.context, program.morphs, program.context!["layered_image"]!["kit"]);
     expect(look.refs.map((ref) => ref.morphs)).toEqual([["blink"]]);
@@ -100,7 +100,7 @@ describe("resolvePictureLook (#2629)", () => {
 
   test("a base file that has the picture's own name is a layer, not the picture: the picture's morph plays", () => {
     const files = [{ ...png("kit.png"), uri: "file:///proj/kit.png" }, { ...png("overlay.png"), uri: "file:///proj/overlay.png" }];
-    const text = `${lidsMorph("blink", ["off", "on", "off"])}\ndefine kit as layered_image with\n  assets = {\n    ["base"] = kit,\n    ["lids.on"] = overlay,\n  }\nend\n`;
+    const text = `${lidsMorph("blink", ["off", "on", "off"])}\ndefine layered_image.kit {\n  assets = {\n    ["base"] = kit,\n    ["lids.on"] = overlay,\n  }\n}\n`;
     const program = compile(text, files);
     const look = resolvePictureLook(program.context, program.morphs, program.context!["layered_image"]!["kit"]);
     expect(look.layers.map((layer) => [layer.struct?.$type, layer.struct?.$name, layer.refs.length])).toEqual([["image", "kit", 0]]);
@@ -111,9 +111,9 @@ describe("resolvePictureLook (#2629)", () => {
 
   test("a picture's own speech morph is offered where, picked, it plays on the whole picture, beside its SVG layer's own (#2632)", () => {
     const face = { uri: "file:///proj/face.svg", type: "image", name: "face", ext: "svg", data: talkingPortrait() };
-    const smile = `morph smile {\n  blend = cut\n  keyframes {\n    from {\n      mouth {\n        state = closed\n      }\n    }\n    to {\n      mouth {\n        state = open\n      }\n    }\n  }\n}\n`;
+    const smile = `define morph.smile {\n  blend = "cut"\n  keyframes {\n    (from) {\n      mouth {\n        state = "closed"\n      }\n    }\n    (to) {\n      mouth {\n        state = "open"\n      }\n    }\n  }\n}\n`;
     const chatter = lidsMorph("chatter", ["off", "on", "off"], "  timing {\n    trigger = speech\n  }\n");
-    const kit = (assets: string) => `define kit as layered_image with\n  assets = {\n${assets}  }\nend\n`;
+    const kit = (assets: string) => `define layered_image.kit {\n  assets = {\n${assets}  }\n}\n`;
     const both = compile(`${smile}\n${chatter}\n${kit('    ["base"] = face,\n    ["lids.on"] = overlay,\n')}`, [...OVERLAY, face]);
     const playing = resolvePictureLook(both.context, both.morphs, both.context!["layered_image"]!["kit"]);
     expect(playing.conflict).toBeUndefined();
@@ -135,7 +135,7 @@ describe("resolvePictureLook (#2629)", () => {
 
   test("an SVG image keeps its references on its layer, posed at rest by its own look", () => {
     const svg = { uri: "file:///proj/bunny.svg", type: "image", name: "bunny", ext: "svg", data: talkingPortrait() };
-    const talk = `morph talk {\n  method = bend\n  keyframes {\n    from {\n      mouth {\n        state = open\n      }\n    }\n    to {\n      mouth {\n        state = closed\n      }\n    }\n  }\n}\n`;
+    const talk = `define morph.talk {\n  method = "bend"\n  keyframes {\n    (from) {\n      mouth {\n        state = "open"\n      }\n    }\n    (to) {\n      mouth {\n        state = "closed"\n      }\n    }\n  }\n}\n`;
     const program = compile(talk, [svg]);
     const bunny = program.context!["image"]!["bunny"];
     const look = resolvePictureLook(program.context, program.morphs, bunny);

@@ -126,13 +126,13 @@ host_record(h1.hp)
 host_record(rawequal(getmetatable(h1).__index, getmetatable(h2).__index))
 host_record(h1.title)`,
       `
-define Hero with
+define Hero {
   store hp = 10
   title = "wanderer"
   levelUp()
     self.hp = self.hp + 5
   end
-end
+}
 `,
     );
     expect(errors).toEqual([]);
@@ -152,12 +152,12 @@ h2 = new Hero()
 h3 = new Hero()`,
       `host_record(h1.hp)`,
       `
-define Hero with
+define Hero {
   store hp = 10
   levelUp()
     self.hp = self.hp + 5
   end
-end
+}
 `,
     );
     expect(errors).toEqual([]);

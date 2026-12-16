@@ -1136,7 +1136,7 @@ const CONSTRUCTS: Record<string, string> = {
   "an assignment to a temporary": start("local a = 1\na = 2\n"),
   "a global": start("g = 2\n", "store g = 1\n"),
   "a constant": start("local a = C\n", "const C = 2\n"),
-  "a define": start("", 'define hero as character with\n  name = "Hero"\nend\n'),
+  "a define": start("", 'define character.hero {\n  name = "Hero"\n}\n'),
   "a multiple assignment": start("local a, b = 1, 2\na, b = b, a\n"),
   "a compound assignment": start("local t = { p = { q = 1 } }\nt.p.q += 1\n"),
   "an `if` block": start("if true then\n  A.\nelseif false then\n  B.\nelse\n  C.\nend\n"),

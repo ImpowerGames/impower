@@ -248,7 +248,7 @@ describe("Luau code: a comma with nothing after it", () => {
 
   test("a define after an operator line that ends with a comma", () => {
     const { errorMessages } = collectDiagnostics(
-      "function f()\n  local n = 3\n  local a, g = 1,\n    n\n    + 4,\n  define cfg with\n    k = 1\n  end\n  return g\nend\nscene start\n  Value {f()}.\nend\n",
+      "function f()\n  local n = 3\n  local a, g = 1,\n    n\n    + 4,\n  define cfg {\n    k = 1\n  }\n  return g\nend\nscene start\n  Value {f()}.\nend\n",
     );
     expect(errorMessages).toEqual([missingValue("define")]);
   });
@@ -339,7 +339,7 @@ describe("narrative body: the declaration ends at its line", () => {
   });
 
   test("a keyword can name a define property", (context) => {
-    const { errors, text } = run(context, "define cfg with\n  repeat = 3\nend\nscene start\n  Value {cfg.repeat}.\nend\n");
+    const { errors, text } = run(context, "define cfg {\n  repeat = 3\n}\nscene start\n  Value {cfg.repeat}.\nend\n");
     expect(errors).toEqual([]);
     expect(text).toBe("Value 3.\n");
   });

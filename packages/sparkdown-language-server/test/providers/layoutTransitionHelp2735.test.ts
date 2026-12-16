@@ -49,22 +49,22 @@ const hoverAt = async (text: string, needle: string, n = 0) => {
   return { value: (hover.contents as { value: string }).value, marked: document.getText(hover.range) };
 };
 
-const STYLES = `style frame {
-  transition = layout 0.2s cubic-bezier(0.3, 1.6, 0.55, 1)
+const STYLES = `define style.frame {
+  transition = "layout 0.2s cubic-bezier(0.3, 1.6, 0.55, 1)"
 }
 
-style line {
-  transition-property = opacity, layout
-  transition-duration = 0.4s
-  opacity = layout
+define style.line {
+  transition_property = "opacity, layout"
+  transition_duration = "0.4s"
+  opacity = "layout"
 }
 `;
 
 describe("editor help for layout in a transition (I-2735)", () => {
   test("transition and transition-property offer layout with its description, beside the other property names", () => {
     for (const property of ["transition", "transition-property", "transition_property"]) {
-      const items = valuesAt(`style frame {
-  ${property} = @1
+      const items = valuesAt(`define style.frame {
+  ${property} = "@1"
 }
 `);
       expect(items.map((item) => item.label)).toEqual(expect.arrayContaining(["layout", "opacity", "translate"]));
