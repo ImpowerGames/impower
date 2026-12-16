@@ -71,10 +71,10 @@ describe("an edited script reports the same problems as a fresh compile of its t
     ["an edit further down cuts the island under a Luau node outside the edited lines' window", closed(far), cut(far)],
     ["an edit further down uncuts the island under a Luau node", cut(""), closed("")],
     ["an edit further down uncuts the island under a Luau node outside the edited lines' window", cut(far), closed(far)],
+    ["typing a word further down changes the island under a Luau node outside the edited lines' window", closed(far).replace("local c = end(q)", "local c = (q)"), closed(far)],
   ])("%s", (_, before, after) => {
     expect(edited(before, after)).toEqual(fresh(after));
   });
-
   test.each([
     ["an unclosed table in a define body", "Hello.\nscene start\n  define A as character with\n    t = {1, 2\n    name = 1\n", "\n"],
     [
