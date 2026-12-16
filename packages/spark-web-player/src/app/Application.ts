@@ -471,7 +471,7 @@ export class Application implements IApplication {
   }
 
   bind() {
-    const view = this._canvas || this._view;
+    const view = this._view || this._canvas;
     if (view) {
       view.addEventListener("pointerdown", this.onPointerDownView);
       view.addEventListener("pointerup", this.onPointerUpView);

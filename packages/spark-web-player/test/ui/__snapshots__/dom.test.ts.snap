@@ -630,7 +630,6 @@ spark-web-player #game .overlay {
 }
 spark-web-player #game .text {
   display: block;
-  pointer-events: auto;
   user-select: none;
   text-wrap: wrap;
   white-space: pre-line;
@@ -640,10 +639,6 @@ spark-web-player #game .text {
 }
 spark-web-player #game .stroke {
   display: block;
-  &:where(:not([data-ui-handler])) {
-    pointer-events: none;
-    cursor: default;
-  }
   user-select: none;
   text-wrap: wrap;
   position: absolute;
@@ -667,7 +662,6 @@ spark-web-player #game .text_space {
 }
 spark-web-player #game .image {
   display: block;
-  pointer-events: auto;
   position: absolute;
   inset: 0px;
   isolation: isolate;
@@ -714,7 +708,6 @@ spark-web-player #game .object {
 }
 spark-web-player #game .mask {
   display: block;
-  pointer-events: auto;
   position: absolute;
   inset: 0px;
   isolation: isolate;
@@ -798,19 +791,10 @@ spark-web-player #game .cutscene_video {
   width: 100%;
   height: 100%;
   object-fit: contain;
-  pointer-events: auto;
 }
 spark-web-player #game .screen {
   position: absolute;
   inset: 0px;
-  &:where(:not([data-ui-handler])) {
-    pointer-events: none;
-    cursor: default;
-  }
-  & :where(:not([data-ui-handler])) {
-    pointer-events: none;
-    cursor: default;
-  }
 }
 spark-web-player #game .stage {
   position: absolute;
@@ -1013,8 +997,8 @@ spark-web-player #game .button {
   }
 }
 spark-web-player #game .checkbox {
+  pointer-events: auto;
   &:where(label) {
-    pointer-events: auto;
     font-weight: 400;
     margin-bottom: 0.375rem;
     display: flex;
@@ -1025,7 +1009,6 @@ spark-web-player #game .checkbox {
     cursor: pointer;
   }
   &:where(:not(label)), >:where(.control) {
-    pointer-events: auto;
     appearance: none;
     width: 1.25rem;
     height: 1.25rem;
@@ -1055,13 +1038,10 @@ spark-web-player #game .checkbox {
       cursor: default;
     }
   }
-  >:where([data-widget-control]) {
-    pointer-events: inherit;
-  }
 }
 spark-web-player #game .input {
+  pointer-events: auto;
   &:where(label) {
-    pointer-events: auto;
     font-weight: 400;
     margin-bottom: 0.375rem;
     width: 100%;
@@ -1070,7 +1050,6 @@ spark-web-player #game .input {
     }
   }
   &:where(:not(label)), >:where(.control) {
-    pointer-events: auto;
     color-scheme: dark;
     line-height: 1.5;
     width: 100%;
@@ -1137,13 +1116,10 @@ spark-web-player #game .input {
       box-shadow: none;
     }
   }
-  >:where([data-widget-control]) {
-    pointer-events: inherit;
-  }
 }
 spark-web-player #game .radio {
+  pointer-events: auto;
   &:where(label) {
-    pointer-events: auto;
     font-weight: 400;
     margin-bottom: 0.375rem;
     display: flex;
@@ -1154,7 +1130,6 @@ spark-web-player #game .radio {
     cursor: pointer;
   }
   &:where(:not(label)), >:where(.control) {
-    pointer-events: auto;
     appearance: none;
     width: 1.25rem;
     height: 1.25rem;
@@ -1181,13 +1156,10 @@ spark-web-player #game .radio {
       cursor: default;
     }
   }
-  >:where([data-widget-control]) {
-    pointer-events: inherit;
-  }
 }
 spark-web-player #game .switch {
+  pointer-events: auto;
   &:where(label) {
-    pointer-events: auto;
     font-weight: 400;
     margin-bottom: 0.375rem;
     display: flex;
@@ -1198,7 +1170,6 @@ spark-web-player #game .switch {
     cursor: pointer;
   }
   &:where(:not(label)), >:where(.control) {
-    pointer-events: auto;
     appearance: none;
     width: 2.25rem;
     height: 1.25rem;
@@ -1238,9 +1209,6 @@ spark-web-player #game .switch {
       cursor: default;
     }
   }
-  >:where([data-widget-control]) {
-    pointer-events: inherit;
-  }
 }
 spark-web-player #game .textarea {
   width: 100%;
@@ -1277,8 +1245,8 @@ spark-web-player #game .textarea {
   }
 }
 spark-web-player #game .slider {
+  pointer-events: auto;
   &:where(label) {
-    pointer-events: auto;
     font-weight: 400;
     margin-bottom: 0.375rem;
     width: 100%;
@@ -1287,7 +1255,6 @@ spark-web-player #game .slider {
     }
   }
   &:where(:not(label)), >:where(.control) {
-    pointer-events: auto;
     width: 100%;
     height: 1.25rem;
     border-radius: 0.25rem;
@@ -1334,9 +1301,6 @@ spark-web-player #game .slider {
       pointer-events: none;
       cursor: default;
     }
-  }
-  >:where([data-widget-control]) {
-    pointer-events: inherit;
   }
 }
 spark-web-player #game .link {
@@ -1411,9 +1375,6 @@ spark-web-player #game .dropdown {
   &.valid {
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238891a4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   }
-}
-spark-web-player #game .option {
-  pointer-events: auto;
 }
 spark-web-player #game .h1 {
   font-size: 2rem;
@@ -1884,12 +1845,6 @@ spark-web-player #game .file_input {
         background-color: var(--theme-color-slate-60);
         border-color: var(--theme-color-slate-60);
       }
-    }
-    &:disabled {
-      opacity: 0.5;
-      cursor: not-allowed;
-      pointer-events: none;
-      cursor: default;
     }
   }
 }
@@ -3543,7 +3498,6 @@ spark-web-player #game .overlay {
 }
 spark-web-player #game .text {
   display: block;
-  pointer-events: auto;
   user-select: none;
   text-wrap: wrap;
   white-space: pre-line;
@@ -3553,10 +3507,6 @@ spark-web-player #game .text {
 }
 spark-web-player #game .stroke {
   display: block;
-  &:where(:not([data-ui-handler])) {
-    pointer-events: none;
-    cursor: default;
-  }
   user-select: none;
   text-wrap: wrap;
   position: absolute;
@@ -3580,7 +3530,6 @@ spark-web-player #game .text_space {
 }
 spark-web-player #game .image {
   display: block;
-  pointer-events: auto;
   position: absolute;
   inset: 0px;
   isolation: isolate;
@@ -3627,7 +3576,6 @@ spark-web-player #game .object {
 }
 spark-web-player #game .mask {
   display: block;
-  pointer-events: auto;
   position: absolute;
   inset: 0px;
   isolation: isolate;
@@ -3711,19 +3659,10 @@ spark-web-player #game .cutscene_video {
   width: 100%;
   height: 100%;
   object-fit: contain;
-  pointer-events: auto;
 }
 spark-web-player #game .screen {
   position: absolute;
   inset: 0px;
-  &:where(:not([data-ui-handler])) {
-    pointer-events: none;
-    cursor: default;
-  }
-  & :where(:not([data-ui-handler])) {
-    pointer-events: none;
-    cursor: default;
-  }
 }
 spark-web-player #game .stage {
   position: absolute;
@@ -3926,8 +3865,8 @@ spark-web-player #game .button {
   }
 }
 spark-web-player #game .checkbox {
+  pointer-events: auto;
   &:where(label) {
-    pointer-events: auto;
     font-weight: 400;
     margin-bottom: 0.375rem;
     display: flex;
@@ -3938,7 +3877,6 @@ spark-web-player #game .checkbox {
     cursor: pointer;
   }
   &:where(:not(label)), >:where(.control) {
-    pointer-events: auto;
     appearance: none;
     width: 1.25rem;
     height: 1.25rem;
@@ -3968,13 +3906,10 @@ spark-web-player #game .checkbox {
       cursor: default;
     }
   }
-  >:where([data-widget-control]) {
-    pointer-events: inherit;
-  }
 }
 spark-web-player #game .input {
+  pointer-events: auto;
   &:where(label) {
-    pointer-events: auto;
     font-weight: 400;
     margin-bottom: 0.375rem;
     width: 100%;
@@ -3983,7 +3918,6 @@ spark-web-player #game .input {
     }
   }
   &:where(:not(label)), >:where(.control) {
-    pointer-events: auto;
     color-scheme: dark;
     line-height: 1.5;
     width: 100%;
@@ -4050,13 +3984,10 @@ spark-web-player #game .input {
       box-shadow: none;
     }
   }
-  >:where([data-widget-control]) {
-    pointer-events: inherit;
-  }
 }
 spark-web-player #game .radio {
+  pointer-events: auto;
   &:where(label) {
-    pointer-events: auto;
     font-weight: 400;
     margin-bottom: 0.375rem;
     display: flex;
@@ -4067,7 +3998,6 @@ spark-web-player #game .radio {
     cursor: pointer;
   }
   &:where(:not(label)), >:where(.control) {
-    pointer-events: auto;
     appearance: none;
     width: 1.25rem;
     height: 1.25rem;
@@ -4094,13 +4024,10 @@ spark-web-player #game .radio {
       cursor: default;
     }
   }
-  >:where([data-widget-control]) {
-    pointer-events: inherit;
-  }
 }
 spark-web-player #game .switch {
+  pointer-events: auto;
   &:where(label) {
-    pointer-events: auto;
     font-weight: 400;
     margin-bottom: 0.375rem;
     display: flex;
@@ -4111,7 +4038,6 @@ spark-web-player #game .switch {
     cursor: pointer;
   }
   &:where(:not(label)), >:where(.control) {
-    pointer-events: auto;
     appearance: none;
     width: 2.25rem;
     height: 1.25rem;
@@ -4151,9 +4077,6 @@ spark-web-player #game .switch {
       cursor: default;
     }
   }
-  >:where([data-widget-control]) {
-    pointer-events: inherit;
-  }
 }
 spark-web-player #game .textarea {
   width: 100%;
@@ -4190,8 +4113,8 @@ spark-web-player #game .textarea {
   }
 }
 spark-web-player #game .slider {
+  pointer-events: auto;
   &:where(label) {
-    pointer-events: auto;
     font-weight: 400;
     margin-bottom: 0.375rem;
     width: 100%;
@@ -4200,7 +4123,6 @@ spark-web-player #game .slider {
     }
   }
   &:where(:not(label)), >:where(.control) {
-    pointer-events: auto;
     width: 100%;
     height: 1.25rem;
     border-radius: 0.25rem;
@@ -4247,9 +4169,6 @@ spark-web-player #game .slider {
       pointer-events: none;
       cursor: default;
     }
-  }
-  >:where([data-widget-control]) {
-    pointer-events: inherit;
   }
 }
 spark-web-player #game .link {
@@ -4324,9 +4243,6 @@ spark-web-player #game .dropdown {
   &.valid {
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238891a4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   }
-}
-spark-web-player #game .option {
-  pointer-events: auto;
 }
 spark-web-player #game .h1 {
   font-size: 2rem;
@@ -4797,12 +4713,6 @@ spark-web-player #game .file_input {
         background-color: var(--theme-color-slate-60);
         border-color: var(--theme-color-slate-60);
       }
-    }
-    &:disabled {
-      opacity: 0.5;
-      cursor: not-allowed;
-      pointer-events: none;
-      cursor: default;
     }
   }
 }
@@ -6422,7 +6332,6 @@ spark-web-player #game .overlay {
 }
 spark-web-player #game .text {
   display: block;
-  pointer-events: auto;
   user-select: none;
   text-wrap: wrap;
   white-space: pre-line;
@@ -6432,10 +6341,6 @@ spark-web-player #game .text {
 }
 spark-web-player #game .stroke {
   display: block;
-  &:where(:not([data-ui-handler])) {
-    pointer-events: none;
-    cursor: default;
-  }
   user-select: none;
   text-wrap: wrap;
   position: absolute;
@@ -6459,7 +6364,6 @@ spark-web-player #game .text_space {
 }
 spark-web-player #game .image {
   display: block;
-  pointer-events: auto;
   position: absolute;
   inset: 0px;
   isolation: isolate;
@@ -6506,7 +6410,6 @@ spark-web-player #game .object {
 }
 spark-web-player #game .mask {
   display: block;
-  pointer-events: auto;
   position: absolute;
   inset: 0px;
   isolation: isolate;
@@ -6590,19 +6493,10 @@ spark-web-player #game .cutscene_video {
   width: 100%;
   height: 100%;
   object-fit: contain;
-  pointer-events: auto;
 }
 spark-web-player #game .screen {
   position: absolute;
   inset: 0px;
-  &:where(:not([data-ui-handler])) {
-    pointer-events: none;
-    cursor: default;
-  }
-  & :where(:not([data-ui-handler])) {
-    pointer-events: none;
-    cursor: default;
-  }
 }
 spark-web-player #game .stage {
   position: absolute;
@@ -6805,8 +6699,8 @@ spark-web-player #game .button {
   }
 }
 spark-web-player #game .checkbox {
+  pointer-events: auto;
   &:where(label) {
-    pointer-events: auto;
     font-weight: 400;
     margin-bottom: 0.375rem;
     display: flex;
@@ -6817,7 +6711,6 @@ spark-web-player #game .checkbox {
     cursor: pointer;
   }
   &:where(:not(label)), >:where(.control) {
-    pointer-events: auto;
     appearance: none;
     width: 1.25rem;
     height: 1.25rem;
@@ -6847,13 +6740,10 @@ spark-web-player #game .checkbox {
       cursor: default;
     }
   }
-  >:where([data-widget-control]) {
-    pointer-events: inherit;
-  }
 }
 spark-web-player #game .input {
+  pointer-events: auto;
   &:where(label) {
-    pointer-events: auto;
     font-weight: 400;
     margin-bottom: 0.375rem;
     width: 100%;
@@ -6862,7 +6752,6 @@ spark-web-player #game .input {
     }
   }
   &:where(:not(label)), >:where(.control) {
-    pointer-events: auto;
     color-scheme: dark;
     line-height: 1.5;
     width: 100%;
@@ -6929,13 +6818,10 @@ spark-web-player #game .input {
       box-shadow: none;
     }
   }
-  >:where([data-widget-control]) {
-    pointer-events: inherit;
-  }
 }
 spark-web-player #game .radio {
+  pointer-events: auto;
   &:where(label) {
-    pointer-events: auto;
     font-weight: 400;
     margin-bottom: 0.375rem;
     display: flex;
@@ -6946,7 +6832,6 @@ spark-web-player #game .radio {
     cursor: pointer;
   }
   &:where(:not(label)), >:where(.control) {
-    pointer-events: auto;
     appearance: none;
     width: 1.25rem;
     height: 1.25rem;
@@ -6973,13 +6858,10 @@ spark-web-player #game .radio {
       cursor: default;
     }
   }
-  >:where([data-widget-control]) {
-    pointer-events: inherit;
-  }
 }
 spark-web-player #game .switch {
+  pointer-events: auto;
   &:where(label) {
-    pointer-events: auto;
     font-weight: 400;
     margin-bottom: 0.375rem;
     display: flex;
@@ -6990,7 +6872,6 @@ spark-web-player #game .switch {
     cursor: pointer;
   }
   &:where(:not(label)), >:where(.control) {
-    pointer-events: auto;
     appearance: none;
     width: 2.25rem;
     height: 1.25rem;
@@ -7030,9 +6911,6 @@ spark-web-player #game .switch {
       cursor: default;
     }
   }
-  >:where([data-widget-control]) {
-    pointer-events: inherit;
-  }
 }
 spark-web-player #game .textarea {
   width: 100%;
@@ -7069,8 +6947,8 @@ spark-web-player #game .textarea {
   }
 }
 spark-web-player #game .slider {
+  pointer-events: auto;
   &:where(label) {
-    pointer-events: auto;
     font-weight: 400;
     margin-bottom: 0.375rem;
     width: 100%;
@@ -7079,7 +6957,6 @@ spark-web-player #game .slider {
     }
   }
   &:where(:not(label)), >:where(.control) {
-    pointer-events: auto;
     width: 100%;
     height: 1.25rem;
     border-radius: 0.25rem;
@@ -7126,9 +7003,6 @@ spark-web-player #game .slider {
       pointer-events: none;
       cursor: default;
     }
-  }
-  >:where([data-widget-control]) {
-    pointer-events: inherit;
   }
 }
 spark-web-player #game .link {
@@ -7203,9 +7077,6 @@ spark-web-player #game .dropdown {
   &.valid {
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238891a4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   }
-}
-spark-web-player #game .option {
-  pointer-events: auto;
 }
 spark-web-player #game .h1 {
   font-size: 2rem;
@@ -7676,12 +7547,6 @@ spark-web-player #game .file_input {
         background-color: var(--theme-color-slate-60);
         border-color: var(--theme-color-slate-60);
       }
-    }
-    &:disabled {
-      opacity: 0.5;
-      cursor: not-allowed;
-      pointer-events: none;
-      cursor: default;
     }
   }
 }
@@ -9419,7 +9284,6 @@ spark-web-player #game .overlay {
 }
 spark-web-player #game .text {
   display: block;
-  pointer-events: auto;
   user-select: none;
   text-wrap: wrap;
   white-space: pre-line;
@@ -9429,10 +9293,6 @@ spark-web-player #game .text {
 }
 spark-web-player #game .stroke {
   display: block;
-  &:where(:not([data-ui-handler])) {
-    pointer-events: none;
-    cursor: default;
-  }
   user-select: none;
   text-wrap: wrap;
   position: absolute;
@@ -9456,7 +9316,6 @@ spark-web-player #game .text_space {
 }
 spark-web-player #game .image {
   display: block;
-  pointer-events: auto;
   position: absolute;
   inset: 0px;
   isolation: isolate;
@@ -9503,7 +9362,6 @@ spark-web-player #game .object {
 }
 spark-web-player #game .mask {
   display: block;
-  pointer-events: auto;
   position: absolute;
   inset: 0px;
   isolation: isolate;
@@ -9587,19 +9445,10 @@ spark-web-player #game .cutscene_video {
   width: 100%;
   height: 100%;
   object-fit: contain;
-  pointer-events: auto;
 }
 spark-web-player #game .screen {
   position: absolute;
   inset: 0px;
-  &:where(:not([data-ui-handler])) {
-    pointer-events: none;
-    cursor: default;
-  }
-  & :where(:not([data-ui-handler])) {
-    pointer-events: none;
-    cursor: default;
-  }
 }
 spark-web-player #game .stage {
   position: absolute;
@@ -9802,8 +9651,8 @@ spark-web-player #game .button {
   }
 }
 spark-web-player #game .checkbox {
+  pointer-events: auto;
   &:where(label) {
-    pointer-events: auto;
     font-weight: 400;
     margin-bottom: 0.375rem;
     display: flex;
@@ -9814,7 +9663,6 @@ spark-web-player #game .checkbox {
     cursor: pointer;
   }
   &:where(:not(label)), >:where(.control) {
-    pointer-events: auto;
     appearance: none;
     width: 1.25rem;
     height: 1.25rem;
@@ -9844,13 +9692,10 @@ spark-web-player #game .checkbox {
       cursor: default;
     }
   }
-  >:where([data-widget-control]) {
-    pointer-events: inherit;
-  }
 }
 spark-web-player #game .input {
+  pointer-events: auto;
   &:where(label) {
-    pointer-events: auto;
     font-weight: 400;
     margin-bottom: 0.375rem;
     width: 100%;
@@ -9859,7 +9704,6 @@ spark-web-player #game .input {
     }
   }
   &:where(:not(label)), >:where(.control) {
-    pointer-events: auto;
     color-scheme: dark;
     line-height: 1.5;
     width: 100%;
@@ -9926,13 +9770,10 @@ spark-web-player #game .input {
       box-shadow: none;
     }
   }
-  >:where([data-widget-control]) {
-    pointer-events: inherit;
-  }
 }
 spark-web-player #game .radio {
+  pointer-events: auto;
   &:where(label) {
-    pointer-events: auto;
     font-weight: 400;
     margin-bottom: 0.375rem;
     display: flex;
@@ -9943,7 +9784,6 @@ spark-web-player #game .radio {
     cursor: pointer;
   }
   &:where(:not(label)), >:where(.control) {
-    pointer-events: auto;
     appearance: none;
     width: 1.25rem;
     height: 1.25rem;
@@ -9970,13 +9810,10 @@ spark-web-player #game .radio {
       cursor: default;
     }
   }
-  >:where([data-widget-control]) {
-    pointer-events: inherit;
-  }
 }
 spark-web-player #game .switch {
+  pointer-events: auto;
   &:where(label) {
-    pointer-events: auto;
     font-weight: 400;
     margin-bottom: 0.375rem;
     display: flex;
@@ -9987,7 +9824,6 @@ spark-web-player #game .switch {
     cursor: pointer;
   }
   &:where(:not(label)), >:where(.control) {
-    pointer-events: auto;
     appearance: none;
     width: 2.25rem;
     height: 1.25rem;
@@ -10027,9 +9863,6 @@ spark-web-player #game .switch {
       cursor: default;
     }
   }
-  >:where([data-widget-control]) {
-    pointer-events: inherit;
-  }
 }
 spark-web-player #game .textarea {
   width: 100%;
@@ -10066,8 +9899,8 @@ spark-web-player #game .textarea {
   }
 }
 spark-web-player #game .slider {
+  pointer-events: auto;
   &:where(label) {
-    pointer-events: auto;
     font-weight: 400;
     margin-bottom: 0.375rem;
     width: 100%;
@@ -10076,7 +9909,6 @@ spark-web-player #game .slider {
     }
   }
   &:where(:not(label)), >:where(.control) {
-    pointer-events: auto;
     width: 100%;
     height: 1.25rem;
     border-radius: 0.25rem;
@@ -10123,9 +9955,6 @@ spark-web-player #game .slider {
       pointer-events: none;
       cursor: default;
     }
-  }
-  >:where([data-widget-control]) {
-    pointer-events: inherit;
   }
 }
 spark-web-player #game .link {
@@ -10200,9 +10029,6 @@ spark-web-player #game .dropdown {
   &.valid {
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238891a4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   }
-}
-spark-web-player #game .option {
-  pointer-events: auto;
 }
 spark-web-player #game .h1 {
   font-size: 2rem;
@@ -10673,12 +10499,6 @@ spark-web-player #game .file_input {
         background-color: var(--theme-color-slate-60);
         border-color: var(--theme-color-slate-60);
       }
-    }
-    &:disabled {
-      opacity: 0.5;
-      cursor: not-allowed;
-      pointer-events: none;
-      cursor: default;
     }
   }
 }
@@ -12279,7 +12099,6 @@ spark-web-player #game .overlay {
 }
 spark-web-player #game .text {
   display: block;
-  pointer-events: auto;
   user-select: none;
   text-wrap: wrap;
   white-space: pre-line;
@@ -12289,10 +12108,6 @@ spark-web-player #game .text {
 }
 spark-web-player #game .stroke {
   display: block;
-  &:where(:not([data-ui-handler])) {
-    pointer-events: none;
-    cursor: default;
-  }
   user-select: none;
   text-wrap: wrap;
   position: absolute;
@@ -12316,7 +12131,6 @@ spark-web-player #game .text_space {
 }
 spark-web-player #game .image {
   display: block;
-  pointer-events: auto;
   position: absolute;
   inset: 0px;
   isolation: isolate;
@@ -12363,7 +12177,6 @@ spark-web-player #game .object {
 }
 spark-web-player #game .mask {
   display: block;
-  pointer-events: auto;
   position: absolute;
   inset: 0px;
   isolation: isolate;
@@ -12447,19 +12260,10 @@ spark-web-player #game .cutscene_video {
   width: 100%;
   height: 100%;
   object-fit: contain;
-  pointer-events: auto;
 }
 spark-web-player #game .screen {
   position: absolute;
   inset: 0px;
-  &:where(:not([data-ui-handler])) {
-    pointer-events: none;
-    cursor: default;
-  }
-  & :where(:not([data-ui-handler])) {
-    pointer-events: none;
-    cursor: default;
-  }
 }
 spark-web-player #game .stage {
   position: absolute;
@@ -12662,8 +12466,8 @@ spark-web-player #game .button {
   }
 }
 spark-web-player #game .checkbox {
+  pointer-events: auto;
   &:where(label) {
-    pointer-events: auto;
     font-weight: 400;
     margin-bottom: 0.375rem;
     display: flex;
@@ -12674,7 +12478,6 @@ spark-web-player #game .checkbox {
     cursor: pointer;
   }
   &:where(:not(label)), >:where(.control) {
-    pointer-events: auto;
     appearance: none;
     width: 1.25rem;
     height: 1.25rem;
@@ -12704,13 +12507,10 @@ spark-web-player #game .checkbox {
       cursor: default;
     }
   }
-  >:where([data-widget-control]) {
-    pointer-events: inherit;
-  }
 }
 spark-web-player #game .input {
+  pointer-events: auto;
   &:where(label) {
-    pointer-events: auto;
     font-weight: 400;
     margin-bottom: 0.375rem;
     width: 100%;
@@ -12719,7 +12519,6 @@ spark-web-player #game .input {
     }
   }
   &:where(:not(label)), >:where(.control) {
-    pointer-events: auto;
     color-scheme: dark;
     line-height: 1.5;
     width: 100%;
@@ -12786,13 +12585,10 @@ spark-web-player #game .input {
       box-shadow: none;
     }
   }
-  >:where([data-widget-control]) {
-    pointer-events: inherit;
-  }
 }
 spark-web-player #game .radio {
+  pointer-events: auto;
   &:where(label) {
-    pointer-events: auto;
     font-weight: 400;
     margin-bottom: 0.375rem;
     display: flex;
@@ -12803,7 +12599,6 @@ spark-web-player #game .radio {
     cursor: pointer;
   }
   &:where(:not(label)), >:where(.control) {
-    pointer-events: auto;
     appearance: none;
     width: 1.25rem;
     height: 1.25rem;
@@ -12830,13 +12625,10 @@ spark-web-player #game .radio {
       cursor: default;
     }
   }
-  >:where([data-widget-control]) {
-    pointer-events: inherit;
-  }
 }
 spark-web-player #game .switch {
+  pointer-events: auto;
   &:where(label) {
-    pointer-events: auto;
     font-weight: 400;
     margin-bottom: 0.375rem;
     display: flex;
@@ -12847,7 +12639,6 @@ spark-web-player #game .switch {
     cursor: pointer;
   }
   &:where(:not(label)), >:where(.control) {
-    pointer-events: auto;
     appearance: none;
     width: 2.25rem;
     height: 1.25rem;
@@ -12887,9 +12678,6 @@ spark-web-player #game .switch {
       cursor: default;
     }
   }
-  >:where([data-widget-control]) {
-    pointer-events: inherit;
-  }
 }
 spark-web-player #game .textarea {
   width: 100%;
@@ -12926,8 +12714,8 @@ spark-web-player #game .textarea {
   }
 }
 spark-web-player #game .slider {
+  pointer-events: auto;
   &:where(label) {
-    pointer-events: auto;
     font-weight: 400;
     margin-bottom: 0.375rem;
     width: 100%;
@@ -12936,7 +12724,6 @@ spark-web-player #game .slider {
     }
   }
   &:where(:not(label)), >:where(.control) {
-    pointer-events: auto;
     width: 100%;
     height: 1.25rem;
     border-radius: 0.25rem;
@@ -12983,9 +12770,6 @@ spark-web-player #game .slider {
       pointer-events: none;
       cursor: default;
     }
-  }
-  >:where([data-widget-control]) {
-    pointer-events: inherit;
   }
 }
 spark-web-player #game .link {
@@ -13060,9 +12844,6 @@ spark-web-player #game .dropdown {
   &.valid {
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238891a4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   }
-}
-spark-web-player #game .option {
-  pointer-events: auto;
 }
 spark-web-player #game .h1 {
   font-size: 2rem;
@@ -13533,12 +13314,6 @@ spark-web-player #game .file_input {
         background-color: var(--theme-color-slate-60);
         border-color: var(--theme-color-slate-60);
       }
-    }
-    &:disabled {
-      opacity: 0.5;
-      cursor: not-allowed;
-      pointer-events: none;
-      cursor: default;
     }
   }
 }
@@ -15179,7 +14954,6 @@ spark-web-player #game .overlay {
 }
 spark-web-player #game .text {
   display: block;
-  pointer-events: auto;
   user-select: none;
   text-wrap: wrap;
   white-space: pre-line;
@@ -15189,10 +14963,6 @@ spark-web-player #game .text {
 }
 spark-web-player #game .stroke {
   display: block;
-  &:where(:not([data-ui-handler])) {
-    pointer-events: none;
-    cursor: default;
-  }
   user-select: none;
   text-wrap: wrap;
   position: absolute;
@@ -15216,7 +14986,6 @@ spark-web-player #game .text_space {
 }
 spark-web-player #game .image {
   display: block;
-  pointer-events: auto;
   position: absolute;
   inset: 0px;
   isolation: isolate;
@@ -15263,7 +15032,6 @@ spark-web-player #game .object {
 }
 spark-web-player #game .mask {
   display: block;
-  pointer-events: auto;
   position: absolute;
   inset: 0px;
   isolation: isolate;
@@ -15347,19 +15115,10 @@ spark-web-player #game .cutscene_video {
   width: 100%;
   height: 100%;
   object-fit: contain;
-  pointer-events: auto;
 }
 spark-web-player #game .screen {
   position: absolute;
   inset: 0px;
-  &:where(:not([data-ui-handler])) {
-    pointer-events: none;
-    cursor: default;
-  }
-  & :where(:not([data-ui-handler])) {
-    pointer-events: none;
-    cursor: default;
-  }
 }
 spark-web-player #game .stage {
   position: absolute;
@@ -15562,8 +15321,8 @@ spark-web-player #game .button {
   }
 }
 spark-web-player #game .checkbox {
+  pointer-events: auto;
   &:where(label) {
-    pointer-events: auto;
     font-weight: 400;
     margin-bottom: 0.375rem;
     display: flex;
@@ -15574,7 +15333,6 @@ spark-web-player #game .checkbox {
     cursor: pointer;
   }
   &:where(:not(label)), >:where(.control) {
-    pointer-events: auto;
     appearance: none;
     width: 1.25rem;
     height: 1.25rem;
@@ -15604,13 +15362,10 @@ spark-web-player #game .checkbox {
       cursor: default;
     }
   }
-  >:where([data-widget-control]) {
-    pointer-events: inherit;
-  }
 }
 spark-web-player #game .input {
+  pointer-events: auto;
   &:where(label) {
-    pointer-events: auto;
     font-weight: 400;
     margin-bottom: 0.375rem;
     width: 100%;
@@ -15619,7 +15374,6 @@ spark-web-player #game .input {
     }
   }
   &:where(:not(label)), >:where(.control) {
-    pointer-events: auto;
     color-scheme: dark;
     line-height: 1.5;
     width: 100%;
@@ -15686,13 +15440,10 @@ spark-web-player #game .input {
       box-shadow: none;
     }
   }
-  >:where([data-widget-control]) {
-    pointer-events: inherit;
-  }
 }
 spark-web-player #game .radio {
+  pointer-events: auto;
   &:where(label) {
-    pointer-events: auto;
     font-weight: 400;
     margin-bottom: 0.375rem;
     display: flex;
@@ -15703,7 +15454,6 @@ spark-web-player #game .radio {
     cursor: pointer;
   }
   &:where(:not(label)), >:where(.control) {
-    pointer-events: auto;
     appearance: none;
     width: 1.25rem;
     height: 1.25rem;
@@ -15730,13 +15480,10 @@ spark-web-player #game .radio {
       cursor: default;
     }
   }
-  >:where([data-widget-control]) {
-    pointer-events: inherit;
-  }
 }
 spark-web-player #game .switch {
+  pointer-events: auto;
   &:where(label) {
-    pointer-events: auto;
     font-weight: 400;
     margin-bottom: 0.375rem;
     display: flex;
@@ -15747,7 +15494,6 @@ spark-web-player #game .switch {
     cursor: pointer;
   }
   &:where(:not(label)), >:where(.control) {
-    pointer-events: auto;
     appearance: none;
     width: 2.25rem;
     height: 1.25rem;
@@ -15787,9 +15533,6 @@ spark-web-player #game .switch {
       cursor: default;
     }
   }
-  >:where([data-widget-control]) {
-    pointer-events: inherit;
-  }
 }
 spark-web-player #game .textarea {
   width: 100%;
@@ -15826,8 +15569,8 @@ spark-web-player #game .textarea {
   }
 }
 spark-web-player #game .slider {
+  pointer-events: auto;
   &:where(label) {
-    pointer-events: auto;
     font-weight: 400;
     margin-bottom: 0.375rem;
     width: 100%;
@@ -15836,7 +15579,6 @@ spark-web-player #game .slider {
     }
   }
   &:where(:not(label)), >:where(.control) {
-    pointer-events: auto;
     width: 100%;
     height: 1.25rem;
     border-radius: 0.25rem;
@@ -15883,9 +15625,6 @@ spark-web-player #game .slider {
       pointer-events: none;
       cursor: default;
     }
-  }
-  >:where([data-widget-control]) {
-    pointer-events: inherit;
   }
 }
 spark-web-player #game .link {
@@ -15960,9 +15699,6 @@ spark-web-player #game .dropdown {
   &.valid {
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238891a4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   }
-}
-spark-web-player #game .option {
-  pointer-events: auto;
 }
 spark-web-player #game .h1 {
   font-size: 2rem;
@@ -16433,12 +16169,6 @@ spark-web-player #game .file_input {
         background-color: var(--theme-color-slate-60);
         border-color: var(--theme-color-slate-60);
       }
-    }
-    &:disabled {
-      opacity: 0.5;
-      cursor: not-allowed;
-      pointer-events: none;
-      cursor: default;
     }
   }
 }
@@ -17970,7 +17700,6 @@ spark-web-player #game .overlay {
 }
 spark-web-player #game .text {
   display: block;
-  pointer-events: auto;
   user-select: none;
   text-wrap: wrap;
   white-space: pre-line;
@@ -17980,10 +17709,6 @@ spark-web-player #game .text {
 }
 spark-web-player #game .stroke {
   display: block;
-  &:where(:not([data-ui-handler])) {
-    pointer-events: none;
-    cursor: default;
-  }
   user-select: none;
   text-wrap: wrap;
   position: absolute;
@@ -18007,7 +17732,6 @@ spark-web-player #game .text_space {
 }
 spark-web-player #game .image {
   display: block;
-  pointer-events: auto;
   position: absolute;
   inset: 0px;
   isolation: isolate;
@@ -18054,7 +17778,6 @@ spark-web-player #game .object {
 }
 spark-web-player #game .mask {
   display: block;
-  pointer-events: auto;
   position: absolute;
   inset: 0px;
   isolation: isolate;
@@ -18138,19 +17861,10 @@ spark-web-player #game .cutscene_video {
   width: 100%;
   height: 100%;
   object-fit: contain;
-  pointer-events: auto;
 }
 spark-web-player #game .screen {
   position: absolute;
   inset: 0px;
-  &:where(:not([data-ui-handler])) {
-    pointer-events: none;
-    cursor: default;
-  }
-  & :where(:not([data-ui-handler])) {
-    pointer-events: none;
-    cursor: default;
-  }
 }
 spark-web-player #game .stage {
   position: absolute;
@@ -18353,8 +18067,8 @@ spark-web-player #game .button {
   }
 }
 spark-web-player #game .checkbox {
+  pointer-events: auto;
   &:where(label) {
-    pointer-events: auto;
     font-weight: 400;
     margin-bottom: 0.375rem;
     display: flex;
@@ -18365,7 +18079,6 @@ spark-web-player #game .checkbox {
     cursor: pointer;
   }
   &:where(:not(label)), >:where(.control) {
-    pointer-events: auto;
     appearance: none;
     width: 1.25rem;
     height: 1.25rem;
@@ -18395,13 +18108,10 @@ spark-web-player #game .checkbox {
       cursor: default;
     }
   }
-  >:where([data-widget-control]) {
-    pointer-events: inherit;
-  }
 }
 spark-web-player #game .input {
+  pointer-events: auto;
   &:where(label) {
-    pointer-events: auto;
     font-weight: 400;
     margin-bottom: 0.375rem;
     width: 100%;
@@ -18410,7 +18120,6 @@ spark-web-player #game .input {
     }
   }
   &:where(:not(label)), >:where(.control) {
-    pointer-events: auto;
     color-scheme: dark;
     line-height: 1.5;
     width: 100%;
@@ -18477,13 +18186,10 @@ spark-web-player #game .input {
       box-shadow: none;
     }
   }
-  >:where([data-widget-control]) {
-    pointer-events: inherit;
-  }
 }
 spark-web-player #game .radio {
+  pointer-events: auto;
   &:where(label) {
-    pointer-events: auto;
     font-weight: 400;
     margin-bottom: 0.375rem;
     display: flex;
@@ -18494,7 +18200,6 @@ spark-web-player #game .radio {
     cursor: pointer;
   }
   &:where(:not(label)), >:where(.control) {
-    pointer-events: auto;
     appearance: none;
     width: 1.25rem;
     height: 1.25rem;
@@ -18521,13 +18226,10 @@ spark-web-player #game .radio {
       cursor: default;
     }
   }
-  >:where([data-widget-control]) {
-    pointer-events: inherit;
-  }
 }
 spark-web-player #game .switch {
+  pointer-events: auto;
   &:where(label) {
-    pointer-events: auto;
     font-weight: 400;
     margin-bottom: 0.375rem;
     display: flex;
@@ -18538,7 +18240,6 @@ spark-web-player #game .switch {
     cursor: pointer;
   }
   &:where(:not(label)), >:where(.control) {
-    pointer-events: auto;
     appearance: none;
     width: 2.25rem;
     height: 1.25rem;
@@ -18578,9 +18279,6 @@ spark-web-player #game .switch {
       cursor: default;
     }
   }
-  >:where([data-widget-control]) {
-    pointer-events: inherit;
-  }
 }
 spark-web-player #game .textarea {
   width: 100%;
@@ -18617,8 +18315,8 @@ spark-web-player #game .textarea {
   }
 }
 spark-web-player #game .slider {
+  pointer-events: auto;
   &:where(label) {
-    pointer-events: auto;
     font-weight: 400;
     margin-bottom: 0.375rem;
     width: 100%;
@@ -18627,7 +18325,6 @@ spark-web-player #game .slider {
     }
   }
   &:where(:not(label)), >:where(.control) {
-    pointer-events: auto;
     width: 100%;
     height: 1.25rem;
     border-radius: 0.25rem;
@@ -18674,9 +18371,6 @@ spark-web-player #game .slider {
       pointer-events: none;
       cursor: default;
     }
-  }
-  >:where([data-widget-control]) {
-    pointer-events: inherit;
   }
 }
 spark-web-player #game .link {
@@ -18751,9 +18445,6 @@ spark-web-player #game .dropdown {
   &.valid {
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238891a4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   }
-}
-spark-web-player #game .option {
-  pointer-events: auto;
 }
 spark-web-player #game .h1 {
   font-size: 2rem;
@@ -19224,12 +18915,6 @@ spark-web-player #game .file_input {
         background-color: var(--theme-color-slate-60);
         border-color: var(--theme-color-slate-60);
       }
-    }
-    &:disabled {
-      opacity: 0.5;
-      cursor: not-allowed;
-      pointer-events: none;
-      cursor: default;
     }
   }
 }
@@ -21092,7 +20777,6 @@ spark-web-player #game .overlay {
 }
 spark-web-player #game .text {
   display: block;
-  pointer-events: auto;
   user-select: none;
   text-wrap: wrap;
   white-space: pre-line;
@@ -21102,10 +20786,6 @@ spark-web-player #game .text {
 }
 spark-web-player #game .stroke {
   display: block;
-  &:where(:not([data-ui-handler])) {
-    pointer-events: none;
-    cursor: default;
-  }
   user-select: none;
   text-wrap: wrap;
   position: absolute;
@@ -21129,7 +20809,6 @@ spark-web-player #game .text_space {
 }
 spark-web-player #game .image {
   display: block;
-  pointer-events: auto;
   position: absolute;
   inset: 0px;
   isolation: isolate;
@@ -21176,7 +20855,6 @@ spark-web-player #game .object {
 }
 spark-web-player #game .mask {
   display: block;
-  pointer-events: auto;
   position: absolute;
   inset: 0px;
   isolation: isolate;
@@ -21260,19 +20938,10 @@ spark-web-player #game .cutscene_video {
   width: 100%;
   height: 100%;
   object-fit: contain;
-  pointer-events: auto;
 }
 spark-web-player #game .screen {
   position: absolute;
   inset: 0px;
-  &:where(:not([data-ui-handler])) {
-    pointer-events: none;
-    cursor: default;
-  }
-  & :where(:not([data-ui-handler])) {
-    pointer-events: none;
-    cursor: default;
-  }
 }
 spark-web-player #game .stage {
   position: absolute;
@@ -21475,8 +21144,8 @@ spark-web-player #game .button {
   }
 }
 spark-web-player #game .checkbox {
+  pointer-events: auto;
   &:where(label) {
-    pointer-events: auto;
     font-weight: 400;
     margin-bottom: 0.375rem;
     display: flex;
@@ -21487,7 +21156,6 @@ spark-web-player #game .checkbox {
     cursor: pointer;
   }
   &:where(:not(label)), >:where(.control) {
-    pointer-events: auto;
     appearance: none;
     width: 1.25rem;
     height: 1.25rem;
@@ -21517,13 +21185,10 @@ spark-web-player #game .checkbox {
       cursor: default;
     }
   }
-  >:where([data-widget-control]) {
-    pointer-events: inherit;
-  }
 }
 spark-web-player #game .input {
+  pointer-events: auto;
   &:where(label) {
-    pointer-events: auto;
     font-weight: 400;
     margin-bottom: 0.375rem;
     width: 100%;
@@ -21532,7 +21197,6 @@ spark-web-player #game .input {
     }
   }
   &:where(:not(label)), >:where(.control) {
-    pointer-events: auto;
     color-scheme: dark;
     line-height: 1.5;
     width: 100%;
@@ -21599,13 +21263,10 @@ spark-web-player #game .input {
       box-shadow: none;
     }
   }
-  >:where([data-widget-control]) {
-    pointer-events: inherit;
-  }
 }
 spark-web-player #game .radio {
+  pointer-events: auto;
   &:where(label) {
-    pointer-events: auto;
     font-weight: 400;
     margin-bottom: 0.375rem;
     display: flex;
@@ -21616,7 +21277,6 @@ spark-web-player #game .radio {
     cursor: pointer;
   }
   &:where(:not(label)), >:where(.control) {
-    pointer-events: auto;
     appearance: none;
     width: 1.25rem;
     height: 1.25rem;
@@ -21643,13 +21303,10 @@ spark-web-player #game .radio {
       cursor: default;
     }
   }
-  >:where([data-widget-control]) {
-    pointer-events: inherit;
-  }
 }
 spark-web-player #game .switch {
+  pointer-events: auto;
   &:where(label) {
-    pointer-events: auto;
     font-weight: 400;
     margin-bottom: 0.375rem;
     display: flex;
@@ -21660,7 +21317,6 @@ spark-web-player #game .switch {
     cursor: pointer;
   }
   &:where(:not(label)), >:where(.control) {
-    pointer-events: auto;
     appearance: none;
     width: 2.25rem;
     height: 1.25rem;
@@ -21700,9 +21356,6 @@ spark-web-player #game .switch {
       cursor: default;
     }
   }
-  >:where([data-widget-control]) {
-    pointer-events: inherit;
-  }
 }
 spark-web-player #game .textarea {
   width: 100%;
@@ -21739,8 +21392,8 @@ spark-web-player #game .textarea {
   }
 }
 spark-web-player #game .slider {
+  pointer-events: auto;
   &:where(label) {
-    pointer-events: auto;
     font-weight: 400;
     margin-bottom: 0.375rem;
     width: 100%;
@@ -21749,7 +21402,6 @@ spark-web-player #game .slider {
     }
   }
   &:where(:not(label)), >:where(.control) {
-    pointer-events: auto;
     width: 100%;
     height: 1.25rem;
     border-radius: 0.25rem;
@@ -21796,9 +21448,6 @@ spark-web-player #game .slider {
       pointer-events: none;
       cursor: default;
     }
-  }
-  >:where([data-widget-control]) {
-    pointer-events: inherit;
   }
 }
 spark-web-player #game .link {
@@ -21873,9 +21522,6 @@ spark-web-player #game .dropdown {
   &.valid {
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238891a4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   }
-}
-spark-web-player #game .option {
-  pointer-events: auto;
 }
 spark-web-player #game .h1 {
   font-size: 2rem;
@@ -22346,12 +21992,6 @@ spark-web-player #game .file_input {
         background-color: var(--theme-color-slate-60);
         border-color: var(--theme-color-slate-60);
       }
-    }
-    &:disabled {
-      opacity: 0.5;
-      cursor: not-allowed;
-      pointer-events: none;
-      cursor: default;
     }
   }
 }
@@ -24214,7 +23854,6 @@ spark-web-player #game .overlay {
 }
 spark-web-player #game .text {
   display: block;
-  pointer-events: auto;
   user-select: none;
   text-wrap: wrap;
   white-space: pre-line;
@@ -24224,10 +23863,6 @@ spark-web-player #game .text {
 }
 spark-web-player #game .stroke {
   display: block;
-  &:where(:not([data-ui-handler])) {
-    pointer-events: none;
-    cursor: default;
-  }
   user-select: none;
   text-wrap: wrap;
   position: absolute;
@@ -24251,7 +23886,6 @@ spark-web-player #game .text_space {
 }
 spark-web-player #game .image {
   display: block;
-  pointer-events: auto;
   position: absolute;
   inset: 0px;
   isolation: isolate;
@@ -24298,7 +23932,6 @@ spark-web-player #game .object {
 }
 spark-web-player #game .mask {
   display: block;
-  pointer-events: auto;
   position: absolute;
   inset: 0px;
   isolation: isolate;
@@ -24382,19 +24015,10 @@ spark-web-player #game .cutscene_video {
   width: 100%;
   height: 100%;
   object-fit: contain;
-  pointer-events: auto;
 }
 spark-web-player #game .screen {
   position: absolute;
   inset: 0px;
-  &:where(:not([data-ui-handler])) {
-    pointer-events: none;
-    cursor: default;
-  }
-  & :where(:not([data-ui-handler])) {
-    pointer-events: none;
-    cursor: default;
-  }
 }
 spark-web-player #game .stage {
   position: absolute;
@@ -24597,8 +24221,8 @@ spark-web-player #game .button {
   }
 }
 spark-web-player #game .checkbox {
+  pointer-events: auto;
   &:where(label) {
-    pointer-events: auto;
     font-weight: 400;
     margin-bottom: 0.375rem;
     display: flex;
@@ -24609,7 +24233,6 @@ spark-web-player #game .checkbox {
     cursor: pointer;
   }
   &:where(:not(label)), >:where(.control) {
-    pointer-events: auto;
     appearance: none;
     width: 1.25rem;
     height: 1.25rem;
@@ -24639,13 +24262,10 @@ spark-web-player #game .checkbox {
       cursor: default;
     }
   }
-  >:where([data-widget-control]) {
-    pointer-events: inherit;
-  }
 }
 spark-web-player #game .input {
+  pointer-events: auto;
   &:where(label) {
-    pointer-events: auto;
     font-weight: 400;
     margin-bottom: 0.375rem;
     width: 100%;
@@ -24654,7 +24274,6 @@ spark-web-player #game .input {
     }
   }
   &:where(:not(label)), >:where(.control) {
-    pointer-events: auto;
     color-scheme: dark;
     line-height: 1.5;
     width: 100%;
@@ -24721,13 +24340,10 @@ spark-web-player #game .input {
       box-shadow: none;
     }
   }
-  >:where([data-widget-control]) {
-    pointer-events: inherit;
-  }
 }
 spark-web-player #game .radio {
+  pointer-events: auto;
   &:where(label) {
-    pointer-events: auto;
     font-weight: 400;
     margin-bottom: 0.375rem;
     display: flex;
@@ -24738,7 +24354,6 @@ spark-web-player #game .radio {
     cursor: pointer;
   }
   &:where(:not(label)), >:where(.control) {
-    pointer-events: auto;
     appearance: none;
     width: 1.25rem;
     height: 1.25rem;
@@ -24765,13 +24380,10 @@ spark-web-player #game .radio {
       cursor: default;
     }
   }
-  >:where([data-widget-control]) {
-    pointer-events: inherit;
-  }
 }
 spark-web-player #game .switch {
+  pointer-events: auto;
   &:where(label) {
-    pointer-events: auto;
     font-weight: 400;
     margin-bottom: 0.375rem;
     display: flex;
@@ -24782,7 +24394,6 @@ spark-web-player #game .switch {
     cursor: pointer;
   }
   &:where(:not(label)), >:where(.control) {
-    pointer-events: auto;
     appearance: none;
     width: 2.25rem;
     height: 1.25rem;
@@ -24822,9 +24433,6 @@ spark-web-player #game .switch {
       cursor: default;
     }
   }
-  >:where([data-widget-control]) {
-    pointer-events: inherit;
-  }
 }
 spark-web-player #game .textarea {
   width: 100%;
@@ -24861,8 +24469,8 @@ spark-web-player #game .textarea {
   }
 }
 spark-web-player #game .slider {
+  pointer-events: auto;
   &:where(label) {
-    pointer-events: auto;
     font-weight: 400;
     margin-bottom: 0.375rem;
     width: 100%;
@@ -24871,7 +24479,6 @@ spark-web-player #game .slider {
     }
   }
   &:where(:not(label)), >:where(.control) {
-    pointer-events: auto;
     width: 100%;
     height: 1.25rem;
     border-radius: 0.25rem;
@@ -24918,9 +24525,6 @@ spark-web-player #game .slider {
       pointer-events: none;
       cursor: default;
     }
-  }
-  >:where([data-widget-control]) {
-    pointer-events: inherit;
   }
 }
 spark-web-player #game .link {
@@ -24995,9 +24599,6 @@ spark-web-player #game .dropdown {
   &.valid {
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238891a4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   }
-}
-spark-web-player #game .option {
-  pointer-events: auto;
 }
 spark-web-player #game .h1 {
   font-size: 2rem;
@@ -25468,12 +25069,6 @@ spark-web-player #game .file_input {
         background-color: var(--theme-color-slate-60);
         border-color: var(--theme-color-slate-60);
       }
-    }
-    &:disabled {
-      opacity: 0.5;
-      cursor: not-allowed;
-      pointer-events: none;
-      cursor: default;
     }
   }
 }
@@ -27336,7 +26931,6 @@ spark-web-player #game .overlay {
 }
 spark-web-player #game .text {
   display: block;
-  pointer-events: auto;
   user-select: none;
   text-wrap: wrap;
   white-space: pre-line;
@@ -27346,10 +26940,6 @@ spark-web-player #game .text {
 }
 spark-web-player #game .stroke {
   display: block;
-  &:where(:not([data-ui-handler])) {
-    pointer-events: none;
-    cursor: default;
-  }
   user-select: none;
   text-wrap: wrap;
   position: absolute;
@@ -27373,7 +26963,6 @@ spark-web-player #game .text_space {
 }
 spark-web-player #game .image {
   display: block;
-  pointer-events: auto;
   position: absolute;
   inset: 0px;
   isolation: isolate;
@@ -27420,7 +27009,6 @@ spark-web-player #game .object {
 }
 spark-web-player #game .mask {
   display: block;
-  pointer-events: auto;
   position: absolute;
   inset: 0px;
   isolation: isolate;
@@ -27504,19 +27092,10 @@ spark-web-player #game .cutscene_video {
   width: 100%;
   height: 100%;
   object-fit: contain;
-  pointer-events: auto;
 }
 spark-web-player #game .screen {
   position: absolute;
   inset: 0px;
-  &:where(:not([data-ui-handler])) {
-    pointer-events: none;
-    cursor: default;
-  }
-  & :where(:not([data-ui-handler])) {
-    pointer-events: none;
-    cursor: default;
-  }
 }
 spark-web-player #game .stage {
   position: absolute;
@@ -27719,8 +27298,8 @@ spark-web-player #game .button {
   }
 }
 spark-web-player #game .checkbox {
+  pointer-events: auto;
   &:where(label) {
-    pointer-events: auto;
     font-weight: 400;
     margin-bottom: 0.375rem;
     display: flex;
@@ -27731,7 +27310,6 @@ spark-web-player #game .checkbox {
     cursor: pointer;
   }
   &:where(:not(label)), >:where(.control) {
-    pointer-events: auto;
     appearance: none;
     width: 1.25rem;
     height: 1.25rem;
@@ -27761,13 +27339,10 @@ spark-web-player #game .checkbox {
       cursor: default;
     }
   }
-  >:where([data-widget-control]) {
-    pointer-events: inherit;
-  }
 }
 spark-web-player #game .input {
+  pointer-events: auto;
   &:where(label) {
-    pointer-events: auto;
     font-weight: 400;
     margin-bottom: 0.375rem;
     width: 100%;
@@ -27776,7 +27351,6 @@ spark-web-player #game .input {
     }
   }
   &:where(:not(label)), >:where(.control) {
-    pointer-events: auto;
     color-scheme: dark;
     line-height: 1.5;
     width: 100%;
@@ -27843,13 +27417,10 @@ spark-web-player #game .input {
       box-shadow: none;
     }
   }
-  >:where([data-widget-control]) {
-    pointer-events: inherit;
-  }
 }
 spark-web-player #game .radio {
+  pointer-events: auto;
   &:where(label) {
-    pointer-events: auto;
     font-weight: 400;
     margin-bottom: 0.375rem;
     display: flex;
@@ -27860,7 +27431,6 @@ spark-web-player #game .radio {
     cursor: pointer;
   }
   &:where(:not(label)), >:where(.control) {
-    pointer-events: auto;
     appearance: none;
     width: 1.25rem;
     height: 1.25rem;
@@ -27887,13 +27457,10 @@ spark-web-player #game .radio {
       cursor: default;
     }
   }
-  >:where([data-widget-control]) {
-    pointer-events: inherit;
-  }
 }
 spark-web-player #game .switch {
+  pointer-events: auto;
   &:where(label) {
-    pointer-events: auto;
     font-weight: 400;
     margin-bottom: 0.375rem;
     display: flex;
@@ -27904,7 +27471,6 @@ spark-web-player #game .switch {
     cursor: pointer;
   }
   &:where(:not(label)), >:where(.control) {
-    pointer-events: auto;
     appearance: none;
     width: 2.25rem;
     height: 1.25rem;
@@ -27944,9 +27510,6 @@ spark-web-player #game .switch {
       cursor: default;
     }
   }
-  >:where([data-widget-control]) {
-    pointer-events: inherit;
-  }
 }
 spark-web-player #game .textarea {
   width: 100%;
@@ -27983,8 +27546,8 @@ spark-web-player #game .textarea {
   }
 }
 spark-web-player #game .slider {
+  pointer-events: auto;
   &:where(label) {
-    pointer-events: auto;
     font-weight: 400;
     margin-bottom: 0.375rem;
     width: 100%;
@@ -27993,7 +27556,6 @@ spark-web-player #game .slider {
     }
   }
   &:where(:not(label)), >:where(.control) {
-    pointer-events: auto;
     width: 100%;
     height: 1.25rem;
     border-radius: 0.25rem;
@@ -28040,9 +27602,6 @@ spark-web-player #game .slider {
       pointer-events: none;
       cursor: default;
     }
-  }
-  >:where([data-widget-control]) {
-    pointer-events: inherit;
   }
 }
 spark-web-player #game .link {
@@ -28117,9 +27676,6 @@ spark-web-player #game .dropdown {
   &.valid {
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238891a4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   }
-}
-spark-web-player #game .option {
-  pointer-events: auto;
 }
 spark-web-player #game .h1 {
   font-size: 2rem;
@@ -28590,12 +28146,6 @@ spark-web-player #game .file_input {
         background-color: var(--theme-color-slate-60);
         border-color: var(--theme-color-slate-60);
       }
-    }
-    &:disabled {
-      opacity: 0.5;
-      cursor: not-allowed;
-      pointer-events: none;
-      cursor: default;
     }
   }
 }
@@ -30458,7 +30008,6 @@ spark-web-player #game .overlay {
 }
 spark-web-player #game .text {
   display: block;
-  pointer-events: auto;
   user-select: none;
   text-wrap: wrap;
   white-space: pre-line;
@@ -30468,10 +30017,6 @@ spark-web-player #game .text {
 }
 spark-web-player #game .stroke {
   display: block;
-  &:where(:not([data-ui-handler])) {
-    pointer-events: none;
-    cursor: default;
-  }
   user-select: none;
   text-wrap: wrap;
   position: absolute;
@@ -30495,7 +30040,6 @@ spark-web-player #game .text_space {
 }
 spark-web-player #game .image {
   display: block;
-  pointer-events: auto;
   position: absolute;
   inset: 0px;
   isolation: isolate;
@@ -30542,7 +30086,6 @@ spark-web-player #game .object {
 }
 spark-web-player #game .mask {
   display: block;
-  pointer-events: auto;
   position: absolute;
   inset: 0px;
   isolation: isolate;
@@ -30626,19 +30169,10 @@ spark-web-player #game .cutscene_video {
   width: 100%;
   height: 100%;
   object-fit: contain;
-  pointer-events: auto;
 }
 spark-web-player #game .screen {
   position: absolute;
   inset: 0px;
-  &:where(:not([data-ui-handler])) {
-    pointer-events: none;
-    cursor: default;
-  }
-  & :where(:not([data-ui-handler])) {
-    pointer-events: none;
-    cursor: default;
-  }
 }
 spark-web-player #game .stage {
   position: absolute;
@@ -30841,8 +30375,8 @@ spark-web-player #game .button {
   }
 }
 spark-web-player #game .checkbox {
+  pointer-events: auto;
   &:where(label) {
-    pointer-events: auto;
     font-weight: 400;
     margin-bottom: 0.375rem;
     display: flex;
@@ -30853,7 +30387,6 @@ spark-web-player #game .checkbox {
     cursor: pointer;
   }
   &:where(:not(label)), >:where(.control) {
-    pointer-events: auto;
     appearance: none;
     width: 1.25rem;
     height: 1.25rem;
@@ -30883,13 +30416,10 @@ spark-web-player #game .checkbox {
       cursor: default;
     }
   }
-  >:where([data-widget-control]) {
-    pointer-events: inherit;
-  }
 }
 spark-web-player #game .input {
+  pointer-events: auto;
   &:where(label) {
-    pointer-events: auto;
     font-weight: 400;
     margin-bottom: 0.375rem;
     width: 100%;
@@ -30898,7 +30428,6 @@ spark-web-player #game .input {
     }
   }
   &:where(:not(label)), >:where(.control) {
-    pointer-events: auto;
     color-scheme: dark;
     line-height: 1.5;
     width: 100%;
@@ -30965,13 +30494,10 @@ spark-web-player #game .input {
       box-shadow: none;
     }
   }
-  >:where([data-widget-control]) {
-    pointer-events: inherit;
-  }
 }
 spark-web-player #game .radio {
+  pointer-events: auto;
   &:where(label) {
-    pointer-events: auto;
     font-weight: 400;
     margin-bottom: 0.375rem;
     display: flex;
@@ -30982,7 +30508,6 @@ spark-web-player #game .radio {
     cursor: pointer;
   }
   &:where(:not(label)), >:where(.control) {
-    pointer-events: auto;
     appearance: none;
     width: 1.25rem;
     height: 1.25rem;
@@ -31009,13 +30534,10 @@ spark-web-player #game .radio {
       cursor: default;
     }
   }
-  >:where([data-widget-control]) {
-    pointer-events: inherit;
-  }
 }
 spark-web-player #game .switch {
+  pointer-events: auto;
   &:where(label) {
-    pointer-events: auto;
     font-weight: 400;
     margin-bottom: 0.375rem;
     display: flex;
@@ -31026,7 +30548,6 @@ spark-web-player #game .switch {
     cursor: pointer;
   }
   &:where(:not(label)), >:where(.control) {
-    pointer-events: auto;
     appearance: none;
     width: 2.25rem;
     height: 1.25rem;
@@ -31066,9 +30587,6 @@ spark-web-player #game .switch {
       cursor: default;
     }
   }
-  >:where([data-widget-control]) {
-    pointer-events: inherit;
-  }
 }
 spark-web-player #game .textarea {
   width: 100%;
@@ -31105,8 +30623,8 @@ spark-web-player #game .textarea {
   }
 }
 spark-web-player #game .slider {
+  pointer-events: auto;
   &:where(label) {
-    pointer-events: auto;
     font-weight: 400;
     margin-bottom: 0.375rem;
     width: 100%;
@@ -31115,7 +30633,6 @@ spark-web-player #game .slider {
     }
   }
   &:where(:not(label)), >:where(.control) {
-    pointer-events: auto;
     width: 100%;
     height: 1.25rem;
     border-radius: 0.25rem;
@@ -31162,9 +30679,6 @@ spark-web-player #game .slider {
       pointer-events: none;
       cursor: default;
     }
-  }
-  >:where([data-widget-control]) {
-    pointer-events: inherit;
   }
 }
 spark-web-player #game .link {
@@ -31239,9 +30753,6 @@ spark-web-player #game .dropdown {
   &.valid {
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238891a4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   }
-}
-spark-web-player #game .option {
-  pointer-events: auto;
 }
 spark-web-player #game .h1 {
   font-size: 2rem;
@@ -31712,12 +31223,6 @@ spark-web-player #game .file_input {
         background-color: var(--theme-color-slate-60);
         border-color: var(--theme-color-slate-60);
       }
-    }
-    &:disabled {
-      opacity: 0.5;
-      cursor: not-allowed;
-      pointer-events: none;
-      cursor: default;
     }
   }
 }
