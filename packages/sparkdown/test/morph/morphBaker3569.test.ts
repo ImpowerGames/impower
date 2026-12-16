@@ -17,7 +17,10 @@ class TestWorker {
   received: MorphBakerRequest[] = [];
   answered: MorphBakerAnswer[] = [];
 
-  constructor(protected bakes: boolean) {
+  constructor(
+    protected bakes: boolean,
+    protected refuse?: MorphBakerRequest["type"],
+  ) {
     const scope: MorphWorkerScope = { onmessage: null, postMessage: (answer) => this.answer(answer) };
     installMorphWorker(scope);
     this.deliver = (request) => scope.onmessage!({ data: request } as MessageEvent<MorphBakerRequest>);
@@ -26,6 +29,7 @@ class TestWorker {
   protected deliver: (request: MorphBakerRequest) => void;
 
   postMessage(request: MorphBakerRequest) {
+    if (request.type === this.refuse) throw new Error(`refused a ${request.type}`);
     this.received.push(structuredClone(request));
     if (this.bakes) setTimeout(() => !this.terminated && this.deliver(structuredClone(request)), 0);
   }
@@ -50,12 +54,12 @@ class TestWorker {
   }
 }
 
-function bakerWith({ bakes = true, ...options }: { bakes?: boolean; restarts?: number; idleMilliseconds?: number } = {}) {
+function bakerWith({ bakes = true, refuse, ...options }: { bakes?: boolean; refuse?: MorphBakerRequest["type"]; restarts?: number; idleMilliseconds?: number } = {}) {
   const workers: TestWorker[] = [];
   const baker = new MorphBaker({
     ...options,
     start: () => {
-      const worker = new TestWorker(bakes);
+      const worker = new TestWorker(bakes, refuse);
       workers.push(worker);
       return worker as unknown as MorphBakerWorker;
     },
@@ -192,6 +196,61 @@ describe("baking morphs on another thread (I-3569)", () => {
     expect(workers[0]!.terminated).toBe(true);
     await expect(bake("b")).rejects.toMatchObject({ name: "AbortError" });
     expect(workers).toHaveLength(1);
+  });
+
+  test("stops the bakes it makes on this thread too, those a crashed worker left included", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(performance, "now").mockImplementation(((time) => () => (time += 50))(0));
+    const alone = new MorphBaker();
+    const here = alone.bake(input("a"), { signal: new AbortController().signal, geometry: new MorphGeometryStore().for("s"), source: "s" });
+    alone.stop();
+    await expect(here).rejects.toMatchObject({ name: "AbortError" });
+    const { baker, bake, workers } = bakerWith({ bakes: false });
+    const moved = bake("b");
+    workers[0]!.crash();
+    baker.stop();
+    await expect(moved).rejects.toMatchObject({ name: "AbortError" });
+  });
+
+  test("bakes here a picture the worker would not take, and settles a cancel the worker would not take", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const refusing = bakerWith({ idleMilliseconds: 30, refuse: "bake" });
+    expect((await refusing.bake("a")).key).toBe("a");
+    await settle(80);
+    expect(refusing.workers[0]!.terminated).toBe(true);
+    const { bake } = bakerWith({ bakes: false, refuse: "cancel" });
+    const controller = new AbortController();
+    const cancelled = bake("b", { signal: controller.signal });
+    controller.abort(new Error("replaced"));
+    await expect(cancelled).rejects.toThrow("replaced");
+  });
+
+  test("ends the worker once its last bake is cancelled, unless another bake comes first", async () => {
+    const { bake, workers } = bakerWith({ bakes: false, idleMilliseconds: 40 });
+    const controller = new AbortController();
+    const cancelled = bake("a", { signal: controller.signal });
+    controller.abort(new Error("replaced"));
+    await expect(cancelled).rejects.toThrow("replaced");
+    await settle(20);
+    const kept = bake("b");
+    await settle(60);
+    expect(workers[0]!.terminated).toBe(false);
+    workers[0]!.answer({ id: 2, artifact: bakeMorphArtifact(input("b")) });
+    await kept;
+    await settle(100);
+    expect(workers[0]!.terminated).toBe(true);
+    expect(workers).toHaveLength(1);
+  });
+
+  test("treats a message from the worker that cannot be read as a crash", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { bake, workers } = bakerWith({ bakes: false });
+    const inHand = bake("a");
+    const event = new Event("messageerror", { cancelable: true });
+    workers[0]!.onmessageerror?.(event);
+    expect(event.defaultPrevented).toBe(true);
+    expect((await inHand).key).toBe("a");
+    expect(workers[0]!.terminated).toBe(true);
   });
 });
 

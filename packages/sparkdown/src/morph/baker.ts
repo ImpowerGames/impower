@@ -44,6 +44,7 @@ export class MorphBaker {
   protected crashed = new Set<string>();
   protected startsLeft: number;
   protected stopped = false;
+  protected stopping = new AbortController();
   protected idle?: ReturnType<typeof setTimeout>;
   protected serial = 0;
   protected turns: MorphBakeTurns;
@@ -60,7 +61,7 @@ export class MorphBaker {
       signal.throwIfAborted();
       if (this.stopped) throw stoppedError();
       const bakeHere = () => {
-        bakeMorphArtifactAsync(input, { signal, geometry, turns: this.turns })
+        bakeMorphArtifactAsync(input, { signal: AbortSignal.any([signal, this.stopping.signal]), geometry, turns: this.turns })
           .then(stillMorphArtifact)
           .then(resolve, reject);
       };
@@ -72,8 +73,8 @@ export class MorphBaker {
       const id = ++this.serial;
       const cancel = () => {
         this.settle(id);
-        worker.postMessage({ type: "cancel", id } satisfies MorphBakerRequest);
         reject(signal.reason);
+        this.post(worker, { type: "cancel", id });
       };
       const done = () => signal.removeEventListener("abort", cancel);
       this.jobs.set(id, {
@@ -92,11 +93,22 @@ export class MorphBaker {
         },
       });
       signal.addEventListener("abort", cancel, { once: true });
-      worker.postMessage({ type: "bake", id, source, input } satisfies MorphBakerRequest);
+      if (!this.post(worker, { type: "bake", id, source, input })) this.settle(id)?.bakeHere();
     });
+
+  protected post(worker: MorphBakerWorker, request: MorphBakerRequest): boolean {
+    try {
+      worker.postMessage(request);
+      return true;
+    } catch (error) {
+      console.error(error);
+      return false;
+    }
+  }
 
   stop() {
     this.stopped = true;
+    this.stopping.abort(stoppedError());
     const jobs = this.release();
     for (const job of jobs) job.refuse(stoppedError());
   }

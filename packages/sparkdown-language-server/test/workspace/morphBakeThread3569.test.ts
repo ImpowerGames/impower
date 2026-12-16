@@ -266,4 +266,33 @@ describe("the language server's bake batch leaves the editing thread free (I-356
     expect(workspace.morphDiagnostics.size).toBe(0);
     expect(published(RABBIT)).toHaveLength(before);
   }, 60_000);
+
+  it("after the server shuts down, records and publishes no problem for a batch still baking or a compile that arrives later", async () => {
+    const workers = withWorkers();
+    const revoked = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+    const { workspace } = setup();
+    const program = compileProgram(MAIN, `${BLINK}\n[[rabbit]]\n`, [rabbit]);
+    workspace.onCompiledTextDocument({ program: { ...program, uri: undefined } });
+    await settle();
+    expect(workers).toHaveLength(1);
+    workspace.stopMorphBakes();
+    compiled(workspace, compileProgram(OTHER, `${BLINK}\n[[bunny]]\n`, [bunny]));
+    await settle(50);
+    expect(workspace.morphDiagnostics.size).toBe(0);
+    const codes = workspace.sendNotification.mock.calls.flatMap(([, params]: any) => (params?.diagnostics ?? []).map((d: any) => String(d.code)));
+    expect(codes.filter((code: string) => code.includes("unreadable"))).toEqual([]);
+    expect(revoked).toHaveBeenCalledWith("blob:worker");
+  }, 60_000);
+
+  it("stops a picture it bakes on its own thread when the server shuts down", async () => {
+    const { workspace } = setup();
+    workspace._morphInlineWorkerContent = undefined;
+    const program = compileProgram(MAIN, `${BLINK}\n[[bunny]]\n`, [bunny]);
+    workspace._entryPrograms.set(MAIN, program);
+    vi.spyOn(performance, "now").mockImplementation(((time) => () => (time += 50))(0));
+    const render = workspace.morphRestRender(program.context, { $type: "image", $name: "bunny" });
+    await settle(0);
+    workspace.stopMorphBakes();
+    expect(await render).toBeUndefined();
+  }, 60_000);
 });

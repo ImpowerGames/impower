@@ -154,6 +154,7 @@ try {
   });
 
   connection.onShutdown(() => workspace.stopMorphBakes());
+  connection.onExit(() => workspace.stopMorphBakes());
 
   connection.onInitialized(async () => {
     const settings = await connection.workspace.getConfiguration("sparkdown");

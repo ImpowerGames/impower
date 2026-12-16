@@ -558,10 +558,15 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     return new Worker(this._morphWorkerUrl);
   }
 
+  protected morphBakesStopped = false;
+
   stopMorphBakes() {
+    this.morphBakesStopped = true;
     for (const batch of this.morphBakeBatches.values()) batch.abort();
     this.morphBakeBatches.clear();
     this.morphBaker.stop();
+    if (this._morphWorkerUrl) URL.revokeObjectURL(this._morphWorkerUrl);
+    this._morphWorkerUrl = undefined;
   }
 
   protected get morphDiagnostics() {
@@ -714,6 +719,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
   }
 
   protected bakeProgramMorphs(program: SparkProgram, owner: string | undefined) {
+    if (this.morphBakesStopped) return;
     const consumers = this.programMorphRefs(program);
     this.pruneMorphDiagnostics(new Set([program, ...this._entryPrograms.values()]));
     const pending = new Map<string, { variant: string; ref: MorphRef }>();
@@ -736,7 +742,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
           handle.release();
         },
         (error) => {
-          if (controller.signal.aborted) return;
+          if (controller.signal.aborted || this.morphBakesStopped) return;
           this.recordMorphDiagnostics(ref.key, [
             {
               code: "source-unreadable",
@@ -752,7 +758,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     superseded?.abort();
     void Promise.allSettled(requests).then(() => {
       if (owner && this.morphBakeBatches.get(owner) === controller) this.morphBakeBatches.delete(owner);
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted || this.morphBakesStopped) return;
       if (owner && this._entryPrograms.get(owner) !== program) return;
       const shown = this.shownMorphs.get(program);
       this.shownMorphs.delete(program);
