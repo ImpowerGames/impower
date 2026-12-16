@@ -330,7 +330,7 @@ await check("any failed sample fails the run, a warm-up one included, as do an e
   assert.equal(runFailed({ ...ok, restoredMatches: false }), true);
 });
 
-function scriptedPage(lineText, paints, { beatsLast = false } = {}) {
+function scriptedPage(lineText, paints, { beatsLast = false, lateRefusal = false } = {}) {
   const uri = "file://local/main.sd";
   const text = [...Array(3514).fill(""), lineText].join("\n");
   let clock = 0;
@@ -367,6 +367,7 @@ function scriptedPage(lineText, paints, { beatsLast = false } = {}) {
         const request = ++pressed;
         const line = paints.shift() ?? 3514;
         (beatsLast ? held : pending).push(...beat(request, clock + 380, clock + 420, clock + 430));
+        if (lateRefusal) pending.push({ t: clock + 50, kind: "state", completion: { request: request - 1, status: "unavailable" } });
         pending.push({ t: clock, kind: "key", key }, { t: clock + 5, kind: "request", request, state: "focus" }, { t: clock + 400, kind: "state", completion: { request, status: "showing" }, position: { uri, line }, programVersion: 7 });
       },
     },
@@ -416,6 +417,8 @@ const FILE = "http://localhost:1/file:/local/hero.svg?v=1";
 await check("a suggestion run waits for its beat when the showing state comes first (I-3488)", async () => {
   const { report } = await suggestionRun({}, [], {}, { beatsLast: true });
   assert.deepEqual(report.samples.map((s) => [s.failure, s.ms, s.showing]), [[undefined, 430, 400]]);
+  const refused = await suggestionRun({}, [], {}, { beatsLast: true, lateRefusal: true });
+  assert.deepEqual(refused.report.samples.map((s) => [s.failure, s.ms, s.showing]), [[undefined, 430, 400]], "an earlier request's late refusal does not end the wait");
 });
 
 await check("a run whose service worker answers every file request carries no warning (I-3536)", async () => {
@@ -493,7 +496,7 @@ await check("a measurement waits for the run that holds the machine, or stops wi
           machine.acquire(run, {
             ...options,
             onWait: (row) => {
-              for (const waiting of [row, { waiting: "guard", detail: "guard 1 held" }, row, { waiting: "guard", detail: "guard 2 held" }]) options.onWait(waiting);
+              for (const waiting of [row, { waiting: "guard", detail: "guard 1 held" }, row, { waiting: "guard", detail: "guard 2 held" }, { waiting: "memory", detail: "Free memory 900 MB", holders: [] }, { waiting: "memory", detail: "Free memory 901 MB", holders: [] }]) options.onWait(waiting);
               if (fs.existsSync(holder.file)) holder.release();
             },
           }),
@@ -507,7 +510,7 @@ await check("a measurement waits for the run that holds the machine, or stops wi
       },
     });
     assert.match(waited.logged[0], /^waiting up to 60 s for the machine: A measurement runs alone/);
-    assert.equal(waited.logged.filter((line) => line.startsWith("waiting")).length, 2, "each state it waits in is said once");
+    assert.equal(waited.logged.filter((line) => line.startsWith("waiting")).length, 3, "each state it waits in is said once");
     assert.equal(waited.report.samples[0].ms, 430);
     assert.equal(beside.waitable, "reservation");
     assert.match(beside.message, /A measurement holds the machine alone: driver\.mjs measure, process \d+/);

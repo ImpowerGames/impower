@@ -709,9 +709,10 @@ const answeredLatest = (key) => {
 };
 const answerPainted = (key) => {
   const log = window.__measureLog;
-  const pressed = log.find((e) => e.kind === "key" && e.key === key)?.t ?? Infinity;
-  const received = log.findLast((e) => e.kind === "received" && e.t >= pressed);
-  return log.some((e) => e.t >= pressed && (e.completion?.status === "unavailable" || (e.kind === "painted" && e.beat === received?.beat)));
+  const press = log.find((e) => e.kind === "key" && e.key === key);
+  const { request } = log.find((e) => e.kind === "request" && e.state === "focus" && e.t >= press.t);
+  const received = log.findLast((e) => e.kind === "received" && e.t >= press.t);
+  return log.some((e) => (e.kind === "painted" ? e.beat === received?.beat : e.completion?.request === request && e.completion.status === "unavailable"));
 };
 const answeredAny = () => {
   const log = window.__measureLog;

@@ -38,7 +38,7 @@ export async function reserveMachine({ acquire }, name, { waitSeconds, log }) {
       waitMs: waitSeconds * 1000,
       route: "take the measurement once they finish, or give it a longer --wait",
       onWait: ({ waiting, detail, holders }) => {
-        const state = holders ? detail : waiting;
+        const state = holders?.length ? detail : waiting;
         if (!told.has(state)) log(`waiting up to ${waitSeconds} s for the machine: ${detail}`);
         told.add(state);
       },
