@@ -4,13 +4,13 @@ import { routeLine } from "../../src/game/core/classes/presenters/textLayouts";
 import { EventMessage } from "../../src/game/core/classes/messages/EventMessage";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 
-const DEFS = `define bunny as character with
+const DEFS = `define character.bunny {
   name = "BUNNY"
-end
+}
 
-define raffles as character with
+define character.raffles {
   name = "RAFFLES"
-end
+}
 `;
 
 interface Line {

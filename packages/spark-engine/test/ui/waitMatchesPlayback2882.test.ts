@@ -4,28 +4,28 @@ import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 import { seconds, wire } from "./harness/wireMessages";
 import { partsOf } from "../harness/markedParts";
 
-const DECLARATIONS = `define animation with
+const DECLARATIONS = `define animation {
   show = { timing = { delay = 0.5 } }
   hide = { timing = { delay = 1.25 } }
-end
-animation slow_in {
+}
+define animation.slow_in {
   keyframes { { opacity = "0" } { opacity = "1" } }
   timing { duration = "4s" }
 }
-animation late_out {
+define animation.late_out {
   keyframes { { opacity = "1" } { opacity = "0" } }
-  timing { duration = "1s"; delay = "5s" }
+  timing { duration = "1s", delay = "5s" }
 }
-define mixed as transition with
+define transition.mixed {
   on_show = animation.slow_in
   on_hide = animation.late_out
-end
-define only_in as transition with
+}
+define transition.only_in {
   on_show = animation.slow_in
-end
-define only_out as transition with
+}
+define transition.only_out {
   on_hide = animation.late_out
-end
+}
 layout main {
   backdrop { image }
   textbox { dialogue #clear { text } }
@@ -37,10 +37,10 @@ scene start
 end
 `;
 
-const PRESENCE_STYLE = `style bag {
-  @initial { opacity = 0 }
-  @show { transition-duration = 280ms }
-  @hide { opacity = 0 }
+const PRESENCE_STYLE = `define style.bag {
+  (@initial) { opacity = 0 }
+  (@show) { transition_duration = "280ms" }
+  (@hide) { opacity = 0 }
 }
 `;
 
@@ -75,9 +75,9 @@ async function screen(verb: string, effect: string, styled = false) {
   return { beat, played };
 }
 
-const FADING_LAYER = `define backdrop as typewriter with
+const FADING_LAYER = `define typewriter.backdrop {
   fade_duration = 5
-end
+}
 `;
 
 async function picture(directive: string, prefix = "") {

@@ -8,9 +8,9 @@ const story = (count: number, after?: string) => {
     ...Array.from({ length: count }, (_, i) => `  RAFFLES: l${i + 1}${i === count - 1 ? " >" : ""}`),
     ...(after ? [`  RAFFLES: ${after} >`] : []),
   ].join("\n");
-  return `define RAFFLES as character with
+  return `define character.RAFFLES {
   name = "RAFFLES"
-end
+}
 
 layout phone {
   thread {
@@ -20,8 +20,8 @@ layout phone {
   }
 }
 
-stream phone {
-  advance = auto
+define stream.phone {
+  advance = "auto"
   pause = 0
 }
 
@@ -170,9 +170,9 @@ describe("the wait after a run longer than 100 lines (I-2743)", () => {
   });
 });
 
-const TWO_STREAMS = `define RAFFLES as character with
+const TWO_STREAMS = `define character.RAFFLES {
   name = "RAFFLES"
-end
+}
 
 layout phone {
   thread {
@@ -181,8 +181,8 @@ layout phone {
   }
 }
 
-stream phone {
-  advance = auto
+define stream.phone {
+  advance = "auto"
   pause = 0
 }
 `;
@@ -208,9 +208,9 @@ const sizes = (h: Harness) =>
   [0, 1].map((index) => h.game.module.ui.streams.entries("phone", index).length);
 
 describe("a run that two open layouts receive (I-2743)", () => {
-  const twoLayouts = `define RAFFLES as character with
+  const twoLayouts = `define character.RAFFLES {
   name = "RAFFLES"
-end
+}
 
 layout phone {
   thread { stream { template.dialogue { text } } }
@@ -220,14 +220,14 @@ layout log {
   thread { stream { template.dialogue { text } } }
 }
 
-stream phone {
-  advance = auto
-  pause = 0.6s
+define stream.phone {
+  advance = "auto"
+  pause = "0.6s"
 }
 
-stream log {
-  advance = auto
-  pause = 0.6s
+define stream.log {
+  advance = "auto"
+  pause = "0.6s"
 }
 
 scene start
@@ -305,9 +305,9 @@ describe("a run across the streams of one layout (I-2743)", () => {
   });
 
   test("a clear starts a fresh run rather than counting on from the run before it", async () => {
-    const h = await play(`define RAFFLES as character with
+    const h = await play(`define character.RAFFLES {
   name = "RAFFLES"
-end
+}
 
 layout phone {
   thread {
@@ -315,8 +315,8 @@ layout phone {
   }
 }
 
-stream phone {
-  advance = auto
+define stream.phone {
+  advance = "auto"
   pause = 0
 }
 

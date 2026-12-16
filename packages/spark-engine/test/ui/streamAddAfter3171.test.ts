@@ -4,15 +4,15 @@ import type { Instructions } from "../../src/game/core/types/Instructions";
 import { createHarness, flushMicrotasks, MAIN_URI } from "./harness/uiTestHarness";
 import { coordinator, finishThenPress, press, tick, typed } from "./harness/reactiveDrivers";
 
-const DRAFT_HIDE = "style draft {\n  @hide { opacity = 0 }\n}";
+const DRAFT_HIDE = "define style.draft {\n  (@hide) { opacity = 0 }\n}";
 
-const DEFS = (bubble = "", draftStyle = DRAFT_HIDE) => `define MIA as character with
+const DEFS = (bubble = "", draftStyle = DRAFT_HIDE) => `define character.MIA {
   name = "MIA"
-end
+}
 
-define SAM as character with
+define character.SAM {
   name = "SAM"
-end
+}
 
 layout phone {
   handset {
@@ -33,9 +33,9 @@ ${draftStyle}
 ${bubble}
 `;
 
-const block = (lines: string) => `stream phone {\n${lines}\n}\n`;
+const block = (lines: string) => `define stream.phone {\n${lines}\n}\n`;
 
-const AUTO = "  advance = auto\n  pause = 0.2s";
+const AUTO = '  advance = "auto"\n  pause = "0.2s"';
 
 type Harness = ReturnType<typeof createHarness>;
 
@@ -183,7 +183,7 @@ describe("a stream template with `#add=after` (I-3171)", () => {
   });
 
   test("with `clear = run` the entry is the new page's first entry with no `carry`, and leaves at the clear after that", async () => {
-    const h = await play(script(`${AUTO}\n  clear = run`, REPLY));
+    const h = await play(script(`${AUTO}\n  clear = "run"`, REPLY));
     await tickUntil(h, "Anything you can do about it?");
     await finishThenPress(h);
     await tickUntil(h, "maybe");
@@ -201,7 +201,7 @@ describe("a stream template with `#add=after` (I-3171)", () => {
   });
 
   test("with `carry = 1` the entry is kept through the next clear and is `@carried`", async () => {
-    const h = await play(script(`${AUTO}\n  clear = run\n  carry = 1`, REPLY));
+    const h = await play(script(`${AUTO}\n  clear = "run"\n  carry = 1`, REPLY));
     await tickUntil(h, "Anything you can do about it?");
     await finishThenPress(h);
     await tickUntil(h, "maybe");
@@ -225,7 +225,7 @@ describe("a stream template with `#add=after` (I-3171)", () => {
   test.each(["top", "bottom"])(
     "with `clear = never` and `stack = %s` the entry joins after the entries already shown and before the next line's entry",
     async (stack) => {
-      const h = await play(script(`${AUTO}\n  stack = ${stack}`, REPLY));
+      const h = await play(script(`${AUTO}\n  stack = "${stack}"`, REPLY));
       await tickUntil(h, "Anything you can do about it?");
       await finishThenPress(h);
       await tickUntil(h, "maybe");
@@ -281,7 +281,7 @@ MIA [receive]: three
   });
 
   test("`> >`: the first click adds the reply's entry, adds none for the beat with no words, empties the draft and waits; the second click moves on", async () => {
-    const h = await play(script(`${AUTO}\n  clear = run`, REPLY));
+    const h = await play(script(`${AUTO}\n  clear = "run"`, REPLY));
     await tickUntil(h, "Anything you can do about it?");
     await finishThenPress(h);
     await tickUntil(h, "Got it.");
@@ -307,9 +307,9 @@ MIA [receive]: three
   });
 
   test("a beat with no words adds no entry to a stream with no `#add=after` template", async () => {
-    const source = `define MIA as character with
+    const source = `define character.MIA {
   name = "MIA"
-end
+}
 
 layout phone {
   stream.thread {
@@ -405,7 +405,7 @@ MIA [receive]: three
 });
 
 describe("a checkpoint, a step back and the preview with `#add=after` entries (I-3171)", () => {
-  const SOURCE = script(`${AUTO}\n  clear = run`, REPLY);
+  const SOURCE = script(`${AUTO}\n  clear = "run"`, REPLY);
 
   test("a save taken on the line after a reply loads with the reply's entry", async () => {
     const h = await play(SOURCE);
@@ -501,11 +501,11 @@ describe("a checkpoint, a step back and the preview with `#add=after` entries (I
   });
 });
 
-const MOVING = `style bubble {
-  transition-property = opacity, translate, layout
-  transition-duration = 0.38s
-  @initial { opacity = 0; translate = 0 12px }
-  @hide { opacity = 0; transition-duration = 0.22s }
+const MOVING = `define style.bubble {
+  transition_property = "opacity, translate, layout"
+  transition_duration = "0.38s"
+  (@initial) { opacity = 0, translate = "0 12px" }
+  (@hide) { opacity = 0, transition_duration = "0.22s" }
 }
 `;
 
@@ -582,7 +582,7 @@ describe("the order of an `#add=after` entry's arrival with a renderer that repo
   test("at a clear the swap sent at the click carries the carried entries' move and the entry's arrival, held in the player behind the leaving entries' motion, then the next line starts", async () => {
     const h = await startHeld(
       script(
-        `${AUTO}\n  clear = run\n  carry = 1`,
+        `${AUTO}\n  clear = "run"\n  carry = 1`,
         `
 MIA [receive]: one
 MIA [receive]: two
@@ -670,10 +670,10 @@ MIA [receive]: next >
   });
 });
 
-const MOVING_NO_LAYOUT = `style bubble {
-  transition-property = opacity, translate
-  transition-duration = 0.38s
-  @initial { opacity = 0; translate = 0 12px }
+const MOVING_NO_LAYOUT = `define style.bubble {
+  transition_property = "opacity, translate"
+  transition_duration = "0.38s"
+  (@initial) { opacity = 0, translate = "0 12px" }
 }
 `;
 
@@ -712,7 +712,7 @@ describe("`#add=after` state across repeats, clears, settles and the story's end
   });
 
   test("with `clear = run` a click that finishes a continued line keeps the stream's place", async () => {
-    const h = await play(script(`${AUTO}\n  clear = run`, CONTINUED));
+    const h = await play(script(`${AUTO}\n  clear = "run"`, CONTINUED));
     await finishThenPress(h);
     await tickUntil(h, "on my");
     await finishThenPress(h);
@@ -787,7 +787,7 @@ MIA [receive]: four >
   test("a click while the old page leaves ends the leave in the player and keeps the line, with the joined entry in place", async () => {
     const h = await startHeld(
       script(
-        `${AUTO}\n  clear = run\n  carry = 1`,
+        `${AUTO}\n  clear = "run"\n  carry = 1`,
         `
 MIA [receive]: one
 MIA [receive]: two
@@ -811,7 +811,7 @@ MIA [receive]: three >
   test("restoring the text of the beat with no words leaves the `#clear` draft hidden", async () => {
     const h = await play(
       script(
-        `${AUTO}\n  clear = run`,
+        `${AUTO}\n  clear = "run"`,
         `
 MIA [receive]: one
 SAM [send]: Got it. > >
@@ -836,9 +836,9 @@ MIA [receive]: later
   });
 
   test("a `#clear` text element in a cast's entry counts as empty during a beat with no words", async () => {
-    const source = `define SAM as character with
+    const source = `define character.SAM {
   name = "SAM"
-end
+}
 
 layout stage {
   cast.actors {
@@ -874,7 +874,7 @@ end
   test("with `clear = run` the page stays while an `#add=after` line that starts a run is on screen", async () => {
     const h = await play(
       script(
-        `${AUTO}\n  clear = run`,
+        `${AUTO}\n  clear = "run"`,
         `
 MIA [receive]: doors locked >
 SAM [send]: Anything you can do about it? >
@@ -894,7 +894,7 @@ MIA [receive]: maybe
   test("with `clear = run` the page stays through a continued `#add=after` line", async () => {
     const h = await play(
       script(
-        `${AUTO}\n  clear = run`,
+        `${AUTO}\n  clear = "run"`,
         `
 MIA [receive]: one
 SAM [send]: on my .. >
@@ -938,7 +938,7 @@ describe("`#add=after` with a page that has not turned and the story's end under
   test("with `clear = run` a run that starts on an `#add=after` line holds no room on the old page", async () => {
     const h = await play(
       script(
-        `${AUTO}\n  clear = run`,
+        `${AUTO}\n  clear = "run"`,
         `
 MIA [receive]: doors locked >
 SAM [send]: Anything?
@@ -962,7 +962,7 @@ MIA [receive]: later >
   ] as const)("with `clear = run` and %s the story's end joins the entry after the shown page (I-3326)", async (_, carry, expected, kept) => {
     const h = await play(
       script(
-        `${AUTO}\n  clear = run${carry}`,
+        `${AUTO}\n  clear = "run"${carry}`,
         `
 MIA [receive]: slight problem
 MIA [receive]: doors locked
@@ -989,7 +989,7 @@ describe("a reply with no `>` under `clear = run` (I-3171)", () => {
   ])("with `clear = run` a reply with no `>` that joins at %s joins the shown page (I-3326)", async (_, after) => {
     const h = await play(
       script(
-        `${AUTO}\n  clear = run`,
+        `${AUTO}\n  clear = "run"`,
         `
 MIA [receive]: one
 SAM [send]: Got it.
@@ -1014,7 +1014,7 @@ ${after}
   test("with `clear = run` a reply with no `>` that joins at narration joins a fresh page", async () => {
     const h = await play(
       script(
-        `${AUTO}\n  clear = run`,
+        `${AUTO}\n  clear = "run"`,
         `
 MIA [receive]: one
 SAM [send]: Got it.
@@ -1080,9 +1080,9 @@ MIA [receive]: three
   }
 }
 
-stream phone {
-  advance = auto
-  pause = 0.2s
+define stream.phone {
+  advance = "auto"
+  pause = "0.2s"
 }
 
 scene start
@@ -1106,7 +1106,7 @@ end
 });
 
 describe("a close and the story's end join the entry at once (I-3171)", () => {
-  const PHONE_HIDE = `${MOVING}\nstyle phone {\n  @hide { opacity = 0 }\n}\n`;
+  const PHONE_HIDE = `${MOVING}\ndefine style.phone {\n  (@hide) { opacity = 0 }\n}\n`;
   const mountAt = (h: Harness, key = "phone/0"): any => ui(h).streams._mounted.get(key)?.[0];
   const renderedTexts = (mount: any): string[] =>
     (mount?.rendered ?? []).map((signature: string) =>
@@ -1130,7 +1130,7 @@ describe("a close and the story's end join the entry at once (I-3171)", () => {
   test("with `clear = run` a close keeps the page and shows the entry complete after it before the layout's exit, with no motion of their own (I-3326)", async () => {
     const h = await startHeld(
       script(
-        `${AUTO}\n  clear = run\n  carry = 1`,
+        `${AUTO}\n  clear = "run"\n  carry = 1`,
         `
 MIA [receive]: one
 MIA [receive]: two
@@ -1190,7 +1190,7 @@ Sam puts the phone away.
   test("with `clear = run` and `carry = 1` the story's end keeps the page and joins the entry at once as the latest (I-3326)", async () => {
     const h = await startHeld(
       script(
-        `${AUTO}\n  clear = run\n  carry = 1`,
+        `${AUTO}\n  clear = "run"\n  carry = 1`,
         `
 MIA [receive]: one
 MIA [receive]: two
@@ -1257,13 +1257,13 @@ SAM [send]: Got it. >
   });
 
   test("with two streams in a closing layout, both entries join at once and the draft is emptied", async () => {
-    const source = `define MIA as character with
+    const source = `define character.MIA {
   name = "MIA"
-end
+}
 
-define SAM as character with
+define character.SAM {
   name = "SAM"
-end
+}
 
 layout phone {
   handset {
@@ -1286,7 +1286,7 @@ layout phone {
 
 ${DRAFT_HIDE}
 ${PHONE_HIDE}
-stream phone {
+define stream.phone {
 ${AUTO}
 }
 
@@ -1316,7 +1316,7 @@ describe("the instant join across a save, a restore, an uncomposed close and oth
 
   test.each([
     ["`clear = never`", "", ["one", "two", "Got it."], []],
-    ["`clear = run` and `carry = 1`", "\n  clear = run\n  carry = 1", ["one", "two", "Got it."], []],
+    ["`clear = run` and `carry = 1`", '\n  clear = "run"\n  carry = 1', ["one", "two", "Got it."], []],
   ] as const)("with %s a save taken at the story's end loads with the reply joined once and the draft empty", async (_, settings, expected, kept) => {
     const source = script(
       `${AUTO}${settings}`,
@@ -1386,7 +1386,7 @@ SAM [send]: Got it. >
 [[close phone]]
 Sam puts the phone away.
 `,
-        `${MOVING}\nstyle phone {\n  @hide { opacity = 0 }\n}\n`,
+        `${MOVING}\ndefine style.phone {\n  (@hide) { opacity = 0 }\n}\n`,
       ),
       "Got it.",
     );
@@ -1402,7 +1402,7 @@ Sam puts the phone away.
 
   test("an uncomposed close with a `using` exit keeps the joined thread while the exit plays", async () => {
     const source = `${DEFS(
-      `animation fade {
+      `define animation.fade {
   keyframes {
     {
       opacity = "1"
@@ -1417,7 +1417,7 @@ Sam puts the phone away.
 }
 `,
     )}
-stream phone {
+define stream.phone {
 ${AUTO}
 }
 
@@ -1445,17 +1445,17 @@ end
   });
 
   test("the story's end leaves a `#clear` element that holds no text alone", async () => {
-    const source = `define MIA as character with
+    const source = `define character.MIA {
   name = "MIA"
-end
+}
 
-define SAM as character with
+define character.SAM {
   name = "SAM"
-end
+}
 
-define avatar as image with
+define image.avatar {
   src = "avatar.png"
-end
+}
 
 layout phone {
   handset {
@@ -1475,7 +1475,7 @@ layout phone {
 
 ${DRAFT_HIDE}
 ${MOVING}
-stream phone {
+define stream.phone {
 ${AUTO}
 }
 
@@ -1498,7 +1498,7 @@ end
 });
 
 describe("the story's end clears like the next line, and a closing layout's draft stays out of the next run (I-3171)", () => {
-  const PHONE_HIDE = `${MOVING}\nstyle phone {\n  @hide { opacity = 0 }\n}\n`;
+  const PHONE_HIDE = `${MOVING}\ndefine style.phone {\n  (@hide) { opacity = 0 }\n}\n`;
   const textWrittenTo = (h: Harness, ids: readonly string[]): string | undefined => {
     let text: string | undefined;
     for (const m of sent(h)) {
@@ -1533,13 +1533,13 @@ SAM [send]: Got it. >
   });
 
   test("a restore at the story's end keeps the words of an element that is not `#clear`", async () => {
-    const source = `define MIA as character with
+    const source = `define character.MIA {
   name = "MIA"
-end
+}
 
-define SAM as character with
+define character.SAM {
   name = "SAM"
-end
+}
 
 layout phone {
   handset {
@@ -1561,7 +1561,7 @@ layout phone {
 
 ${DRAFT_HIDE}
 ${MOVING}
-stream phone {
+define stream.phone {
 ${AUTO}
 }
 
@@ -1607,7 +1607,7 @@ SAM [send]: next >
   test("at the story's end the joined bubble is created and written in one beat message", async () => {
     const h = await startHeld(
       script(
-        `${AUTO}\n  clear = run`,
+        `${AUTO}\n  clear = "run"`,
         `
 MIA [receive]: one
 SAM [send]: Got it. >
@@ -1640,17 +1640,17 @@ SAM [send]: Got it. >
   });
 
   test("a close that empties a `#clear` element still showing a picture ends its arrival look", async () => {
-    const source = `define MIA as character with
+    const source = `define character.MIA {
   name = "MIA"
-end
+}
 
-define SAM as character with
+define character.SAM {
   name = "SAM"
-end
+}
 
-define avatar as image with
+define image.avatar {
   src = "avatar.png"
-end
+}
 
 layout phone {
   handset {
@@ -1672,12 +1672,12 @@ layout speech {
   dialogue { text }
 }
 
-style draft {
-  @initial { opacity = 0 }
-  @hide { opacity = 0 }
+define style.draft {
+  (@initial) { opacity = 0 }
+  (@hide) { opacity = 0 }
 }
 ${PHONE_HIDE}
-stream phone {
+define stream.phone {
 ${AUTO}
 }
 
@@ -1715,7 +1715,7 @@ describe("the story's end across a step back, a reconnect and the preview (I-317
 
   test.each([
     ["`clear = never`", "", ["one", "two", "Got it."], []],
-    ["`clear = run` and `carry = 1`", "\n  clear = run\n  carry = 1", ["one", "two", "Got it."], []],
+    ["`clear = run` and `carry = 1`", '\n  clear = "run"\n  carry = 1', ["one", "two", "Got it."], []],
   ] as const)(
     "with %s a step back from the story's end shows the reply pending again, and moving on ends with it joined once",
     async (_, settings, ended, kept) => {
@@ -1790,7 +1790,7 @@ SAM [send]: Got it. >
 
   test("the preview on the story's last line shows the reply in the draft and not yet in the thread", async () => {
     const source = script(
-      `${AUTO}\n  clear = run\n  carry = 1`,
+      `${AUTO}\n  clear = "run"\n  carry = 1`,
       `
 MIA [receive]: one
 MIA [receive]: two
@@ -1827,7 +1827,7 @@ describe("the story's end on a preview of its ending, and beside the ending layo
     ["done", "out"],
   ] as const)("the preview on a `%s` line after a reply joins the reply and empties the draft", async (word, kind) => {
     const source = script(
-      `${AUTO}\n  clear = run\n  carry = 1`,
+      `${AUTO}\n  clear = "run"\n  carry = 1`,
       `
 MIA [receive]: one
 MIA [receive]: two
@@ -1866,9 +1866,9 @@ SAM [send]: Got it. >
 fin
 `,
         `${MOVING}
-define ui as config with
+define config.ui {
   ending_transition = ""
-end
+}
 
 layout ending {
   panel {
@@ -1876,9 +1876,9 @@ layout ending {
   }
 }
 
-style ending {
-  transition = opacity 0.4s
-  @initial { opacity = 0 }
+define style.ending {
+  transition = "opacity 0.4s"
+  (@initial) { opacity = 0 }
 }
 `,
       ),

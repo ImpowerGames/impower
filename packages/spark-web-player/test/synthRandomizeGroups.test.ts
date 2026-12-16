@@ -19,7 +19,7 @@ describe("rolling over groups the definition already writes", { timeout: 120_000
     ["an empty point list holding a note", "typewriter", "  envelope = {\n    points = {\n      -- keep my note\n    }\n  }\n", []],
     ["a shorter point list holding a note", "typewriter", "  envelope = {\n    points = {\n      { time = 0, level = 1 }, -- keep my note\n      { time = 0.05, level = 0 }\n    }\n  }\n", []],
   ])("writes the roll for %s as valid script that sounds like the draw", async (_, key, body, removed) => {
-    const source = `define coin as synth with\n  -- a coin pickup\n${body}end\n`;
+    const source = `define synth.coin {\n  -- a coin pickup\n${body}}\n`;
     const harness = setup(story + source);
     const { written, message, expected } = await roll(harness, family(key as string), 7);
     expect(message).toBeUndefined();
@@ -39,7 +39,7 @@ describe("rolling over groups the definition already writes", { timeout: 120_000
   ])("%s a written point list whose first record has a calculated level the draw matches", async (_, count) => {
     const records = Array.from({ length: count as number }, (__, index) =>
       index === 0 ? "{ time = 0, level = 0.5 * 2 }" : `{ time = ${index / 1000}, level = 0.5 }`);
-    const source = `define coin as synth with\n  envelope = {\n    points = {\n${records.map((record) => `      ${record}`).join(",\n")}\n    }\n  }\nend\n`;
+    const source = `define synth.coin {\n  envelope = {\n    points = {\n${records.map((record) => `      ${record}`).join(",\n")}\n    }\n  }\n}\n`;
     const harness = setup(story + source);
     const { written, message, expected } = await roll(harness, typewriter, 7);
     expect(message).toBeUndefined();
@@ -51,14 +51,14 @@ describe("rolling over groups the definition already writes", { timeout: 120_000
   });
 
   it("names the calculated record that conflicts with the draw, not an earlier one that matches", async () => {
-    const source = `define coin as synth with
+    const source = `define synth.coin {
   envelope = {
     points = {
       { time = 0, level = 0.5 * 2 },
       { time = 0.011, level = 0.25 * 2 }
     }
   }
-end
+}
 `;
     const harness = setup(story + source);
     const { written } = await roll(harness, typewriter, 7);
@@ -69,13 +69,13 @@ end
   });
 
   it("clears points a parent synth writes when the rolled family has none", async () => {
-    const source = `define parent_key as synth with\n  envelope = {\n${pointsBlock}  }\nend\ndefine coin as parent_key with\n  volume = 0.5\nend\n`;
+    const source = `define synth.parent_key {\n  envelope = {\n${pointsBlock}  }\n}\ndefine synth.coin as parent_key {\n  volume = 0.5\n}\n`;
     const harness = setup(story + source);
     await harness.controller.select({ uri, line: 12 });
     const defaults = harness.state()!.target.defaults!;
     expect(await harness.controller.commit((view) => rollChange(family("blip"), view, randomizer(7)))).toBe(true);
     expect(harness.state()?.message).toBeUndefined();
-    expect(harness.text()).toMatch(/define coin as parent_key with[\s\S]*points = \{\}/);
+    expect(harness.text()).toMatch(/define synth\.coin as parent_key \{[\s\S]*points = \{\}/);
     await harness.controller.select({ uri, line: 12 });
     expect(envelopePoints(harness.state()!.target.synth)).toEqual([]);
     await expectSameSound(harness.state()!.target.synth!, rollSynth("blip", defaults, randomizer(7)));

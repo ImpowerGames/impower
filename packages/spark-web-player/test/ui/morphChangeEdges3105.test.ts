@@ -17,12 +17,12 @@ const quick = vector('<rect id="quick" x="92" y="0" width="8" height="8" fill="g
 const file = (name: string, data: string) => ({ uri: `inmemory:///${name}.svg`, name, type: "image", ext: "svg", data });
 const FILES = [file("rim", rim), file("slow", slow), file("quick", quick)];
 const dataUrl = (svg: string) => `data:image/svg+xml,${encodeURIComponent(svg)}`;
-const SOURCE = `morph bend {
-  method = match
+const SOURCE = `define morph.bend {
+  method = "match"
   timing {
-    trigger = change
+    trigger = "change"
     duration = 0.04
-    easing = linear
+    easing = "linear"
   }
 }
 scene start

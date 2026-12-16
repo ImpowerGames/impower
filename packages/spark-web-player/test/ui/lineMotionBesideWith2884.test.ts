@@ -4,13 +4,13 @@ import { stubMedia } from "./mediaStubs";
 import { animations, TimedAnimation, TimedEffect, timeline } from "./timedAnimation";
 import { partsOf } from "@impower/spark-engine/test/harness/markedParts";
 
-const source = `define P as image with
+const source = `define image.P {
   src = "https://example.com/p.png"
-end
-define Q as image with
+}
+define image.Q {
   src = "https://example.com/q.png"
-end
-animation localfade {
+}
+define animation.localfade {
   target = layer.portrait
   keyframes {
     {
@@ -22,7 +22,7 @@ animation localfade {
     easing = "linear"
   }
 }
-animation childfade {
+define animation.childfade {
   target = layer.instance
   keyframes {
     {
@@ -34,7 +34,7 @@ animation childfade {
     easing = "linear"
   }
 }
-animation framefade {
+define animation.framefade {
   target = layer.framed
   keyframes {
     {

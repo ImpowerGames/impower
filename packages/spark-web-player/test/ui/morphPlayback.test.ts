@@ -21,8 +21,8 @@ vi.setConfig({ testTimeout: 60_000 });
 const TIMING = `  timing {
     duration = 0.25
     frame_rate = 80
-    easing = linear
-    iterations = infinite
+    easing = "linear"
+    iterations = "infinite"
   }
 `;
 
@@ -465,19 +465,19 @@ end
   });
 
   test("a drawing carried in its partner's shape shows at the held pose as the reference renderer draws it", async () => {
-    const source = SOURCE.replace(blinkScript(TIMING), `morph blink {
-  method = bend
+    const source = SOURCE.replace(blinkScript(TIMING), `define morph.blink {
+  method = "bend"
   layers {
-    eyeball-shadow-left { partner = eyelash-left }
+    (eyeball-shadow-left) { partner = "eyelash-left" }
   }
   keyframes {
-    0% { eyes { state = open } }
-    30% { eyes { state = closed } }
-    60% { eyes { state = closed } }
-    100% { eyes { state = open } }
+    (0%) { eyes { state = "open" } }
+    (30%) { eyes { state = "closed" } }
+    (60%) { eyes { state = "closed" } }
+    (100%) { eyes { state = "open" } }
   }
 ${TIMING}  clips {
-    { between { eyelash-left }; targets { eyeball-white-left; eyeball-shadow-left; pupil-left } }
+    { between { "eyelash-left" }, targets { "eyeball-white-left", "eyeball-shadow-left", "pupil-left" } }
   }
 }
 `);
@@ -1071,7 +1071,7 @@ end
     ["a speech morph", `${blinkScript(BLINK_AT_20)}\n${talkScript(SPEECH_TIMING)}${scene}`],
     [
       "a child of a speech morph",
-      `${blinkScript(BLINK_AT_20)}\n${talkScript(`  when = eyes.closed\n${SPEECH_TIMING}`, "speaking")}\nmorph talk as speaking {\n  when = eyes.open\n}\n${scene}`,
+      `${blinkScript(BLINK_AT_20)}\n${talkScript(`  when = eyes.closed\n${SPEECH_TIMING}`, "speaking")}\ndefine morph.talk as speaking {\n  when = "eyes.open"\n}\n${scene}`,
     ],
   ];
   const files = [{ uri: "inmemory:///bunny.svg", type: "image", name: "bunny", ext: "svg", data: talkingPortrait({ dx: 0, dy: 0 }) }];
@@ -1119,13 +1119,13 @@ describe("a speech morph while its character speaks (#2111)", () => {
     easing = linear
   }
 `;
-  const CHARACTERS = `define mia as character with
+  const CHARACTERS = `define character.mia {
   name = "MIA"
-end
+}
 
-define bunny as character with
+define character.bunny {
   name = "BUNNY"
-end
+}
 `;
   const scene = (backdrop: string) => `
 
@@ -1140,7 +1140,7 @@ end
   const files = [art("mia"), art("mia@night"), art("bunny")];
   const speechMorphs: [string, string][] = [
     ["a speech morph", talkScript(SPEECH_TIMING)],
-    ["a child of a speech morph", `${talkScript(`  when = eyes.closed\n${SPEECH_TIMING}`, "speaking")}\nmorph talk as speaking {\n  when = eyes.open\n}\n`],
+    ["a child of a speech morph", `${talkScript(`  when = eyes.closed\n${SPEECH_TIMING}`, "speaking")}\ndefine morph.talk as speaking {\n  when = "eyes.open"\n}\n`],
   ];
 
   async function speaking(backdrop = "bunny", morphs = speechMorphs[0]![1]) {
@@ -1313,17 +1313,17 @@ end
 
   test("a portrait replaced by another character's look on the same drawing flaps for the new character", async () => {
     const source = `${CHARACTERS}
-define bob as character with
+define character.bob {
   name = "BOB"
-end
+}
 
-define mia@look as filtered_image with
+define filtered_image.mia@look {
   image = image.face
-end
+}
 
-define bob@look as filtered_image with
+define filtered_image.bob@look {
   image = image.face
-end
+}
 
 ${talkScript(SPEECH_TIMING)}
 
@@ -1543,7 +1543,7 @@ describe("layer motion on the morph's clock", () => {
   });
 
   test("the play's easing is applied once: each frame's layer is sampled at the eased offset its shapes are drawn at", async () => {
-    const source = motionSource(TIMING.replace("easing = linear", "easing = steps(3)"));
+    const source = motionSource(TIMING.replace('easing = "linear"', 'easing = "steps(3)"'));
     const writes: any[] = [];
     const h = createDOMHarness(source, 0, {
       files: FILES,
@@ -1641,9 +1641,9 @@ describe("a beat played in the stopped preview moves the speaker's mouth (#2256)
     easing = linear
   }
 `;
-  const source = `define hero as character with
+  const source = `define character.hero {
   name = "HERO"
-end
+}
 
 ${talkScript(SPEECH_TIMING)}
 

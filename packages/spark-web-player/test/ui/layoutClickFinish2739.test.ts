@@ -3,9 +3,9 @@ import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
 import { animations, TimedAnimation, TimedEffect, timeline } from "./timedAnimation";
 
-const SOURCE = `define ui as config with
+const SOURCE = `define config.ui {
   layouts_initial = { }
-end
+}
 
 layout main {
   action #clear { text }

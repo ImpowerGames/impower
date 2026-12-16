@@ -7,7 +7,7 @@ const CONTENT = "scene start\n  Hello.\n  Goodbye.\nend\n";
 const ERROR = 'scene start\n  Hello.\n  & error("boom")\n  Goodbye.\nend\n';
 const NESTED =
   "scene start\n  Main.\n  done\n  branch aside\n    Aside.\n  end\nend\n";
-const OPEN_TEXTSTREAM = 'define ui as config with\n  layouts_initial = { "textstream" }\nend\n\n';
+const OPEN_TEXTSTREAM = 'define config.ui {\n  layouts_initial = { "textstream" }\n}\n\n';
 const DEEP =
   "scene start\n  Hello.\n  & local n = recurse(6000)\n  fin\nend\n\nfunction recurse(n)\n  if n == 0 then\n    return 0\n  end\n  return 1 + recurse(n - 1)\nend\n";
 

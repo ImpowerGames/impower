@@ -359,11 +359,11 @@ describe("the edit a highlighted suggestion would make", () => {
         snippet: true,
       },
     );
-    const reported = selected("define name with\n  \tkey = value\n  end");
+    const reported = selected("define name {\n  \tkey = value\n  }");
     expect(changesOf(reported, [item])).toEqual([
       {
         range: reported.range,
-        text: "define name with\n    key = value\n  end",
+        text: "define name {\n    key = value\n  }",
       },
     ]);
   });

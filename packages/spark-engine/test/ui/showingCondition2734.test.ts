@@ -3,13 +3,13 @@ import type { Clock } from "../../src/game/core/classes/Clock";
 import { Coordinator } from "../../src/game/core/classes/Coordinator";
 import { createHarness, flushMicrotasks, type UIHarness } from "./harness/uiTestHarness";
 
-const SOURCE = `define HERO as character with
+const SOURCE = `define character.HERO {
   name = "HERO"
-end
+}
 
-define ui as config with
+define config.ui {
   layouts_initial = { "textbox" }
-end
+}
 
 layout hud {
   frame {
@@ -17,14 +17,14 @@ layout hud {
   }
 }
 
-style frame {
-  @showing(action) {
-    background-color = neutral_95
+define style.frame {
+  (@showing(action)) {
+    background_color = "neutral_95"
   }
-  @showing(dialogue) {
-    background-color = neutral_90
+  (@showing(dialogue)) {
+    background_color = "neutral_90"
   }
-  @showing(hud) {
+  (@showing(hud)) {
     opacity = 1
   }
 }
@@ -150,14 +150,14 @@ describe("the engine marks what is on screen for @showing (#2734)", () => {
   }
 }
 
-style frame {
-  @showing(badge) {
+define style.frame {
+  (@showing(badge)) {
     opacity = 1
   }
-  @showing(text) {
+  (@showing(text)) {
     opacity = 1
   }
-  @showing(empty_slot) {
+  (@showing(empty_slot)) {
     opacity = 1
   }
 }
@@ -204,9 +204,9 @@ end
     expect(cleared?.params).toEqual({ changes: { hud: -1 }, retired: true });
   });
 
-  const portraitScene = (lines: string) => `define SPRITE as image with
+  const portraitScene = (lines: string) => `define image.SPRITE {
   src = "https://example.com/hero.png"
-end
+}
 
 layout main {
   stage {
@@ -216,8 +216,8 @@ layout main {
   }
 }
 
-style frame {
-  @showing(portrait) {
+define style.frame {
+  (@showing(portrait)) {
     opacity = 1
   }
 }
@@ -296,9 +296,9 @@ end
 
   test("a line cleared through its @hide leaves the mark, with what it holds, when its hide starts", async () => {
     const h = createHarness(
-      `define ui as config with
+      `define config.ui {
   layouts_initial = { }
-end
+}
 
 layout main {
   action #clear {
@@ -312,15 +312,15 @@ layout main {
   }
 }
 
-style action {
-  @hide { opacity = 0 }
+define style.action {
+  (@hide) { opacity = 0 }
 }
 
-style frame {
-  @showing(action) {
+define style.frame {
+  (@showing(action)) {
     opacity = 1
   }
-  @showing(badge) {
+  (@showing(badge)) {
     opacity = 1
   }
 }
@@ -359,14 +359,14 @@ style frame {
   }
 }
 
-style frame {
-  @showing(overlay) {
+define style.frame {
+  (@showing(overlay)) {
     opacity = 1
   }
-  @showing(badge) {
+  (@showing(badge)) {
     opacity = 1
   }
-  @showing(text) {
+  (@showing(text)) {
     opacity = 1
   }
 }

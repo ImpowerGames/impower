@@ -123,13 +123,13 @@ describe("a simulated route buffers no UI operation", { timeout: 30_000 }, () =>
   test("a replay that resumes from a checkpoint saves the audio a fresh replay saves", () => {
     const filler = (from: number, n: number) =>
       Array.from({ length: n }, (_, i) => `  Line ${from + i}.`).join("\n");
-    const source = `define first_theme as audio with
+    const source = `define audio.first_theme {
   src = "https://example.com/first.wav"
-end
+}
 
-define second_theme as audio with
+define audio.second_theme {
   src = "https://example.com/second.wav"
-end
+}
 
 
 
@@ -184,13 +184,13 @@ end
   test("a replay that resumes backward from a checkpoint saves the audio a fresh replay saves", () => {
     const filler = (from: number, n: number) =>
       Array.from({ length: n }, (_, i) => `  Line ${from + i}.`).join("\n");
-    const source = `define first_theme as audio with
+    const source = `define audio.first_theme {
   src = "https://example.com/first.wav"
-end
+}
 
-define second_theme as audio with
+define audio.second_theme {
   src = "https://example.com/second.wav"
-end
+}
 
 
 

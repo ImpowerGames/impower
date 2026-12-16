@@ -11,11 +11,11 @@ const MAIN = `layout main {
 }
 `;
 
-const STYLED = `style bag {
+const STYLED = `define style.bag {
   opacity = 1
-  @initial { opacity = 0 }
-  @show { transition-duration = 280ms }
-  @hide { opacity = 0 }
+  (@initial) { opacity = 0 }
+  (@show) { transition_duration = "280ms" }
+  (@hide) { opacity = 0 }
 }
 `;
 
@@ -841,9 +841,9 @@ layout settings in menu {
     animation
   }
 }
-style panel {
-  transition-duration = 1s
-  @hide { opacity = 0 }
+define style.panel {
+  transition_duration = "1s"
+  (@hide) { opacity = 0 }
 }
 screen menu {
   screen {

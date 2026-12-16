@@ -39,7 +39,7 @@ const NEWLINE = String.fromCharCode(10);
 const TEXTS: Record<string, string> = {
   [MAIN]: ["scene start", "  The rumour spread.", "end"].join(NEWLINE),
   [CHAPTER]: ["scene chapter", "  A rumour, another rumour.", "end"].join(NEWLINE),
-  [EPILOGUE]: ["define imani as character with", "end"].join(NEWLINE),
+  [EPILOGUE]: ["define character.imani {", "}"].join(NEWLINE),
 };
 
 const matchesFor = (query: string) =>
@@ -80,10 +80,10 @@ const setup = (opened: string | undefined = MAIN) => {
     }),
     references: vi.fn(async (): Promise<Location[]> => [
       { uri: MAIN, range: range(1, 6, 11) },
-      { uri: EPILOGUE, range: range(0, 7, 12) },
+      { uri: EPILOGUE, range: range(0, 17, 22) },
     ]),
     definitions: vi.fn(async (): Promise<Location[]> => [
-      { uri: EPILOGUE, range: range(0, 7, 12) },
+      { uri: EPILOGUE, range: range(0, 17, 22) },
     ]),
     nameAtCaret: vi.fn(
       async (): Promise<NameAtCaret | null> => ({
@@ -412,7 +412,7 @@ describe("References", () => {
     ).toEqual([
       [MAIN, [[1, 6, false]]],
       [CHAPTER, [[1, 4, false]]],
-      [EPILOGUE, [[0, 7, true]]],
+      [EPILOGUE, [[0, 17, true]]],
     ]);
     expect(snapshot.files).toEqual([PORTRAIT]);
   });
@@ -432,13 +432,13 @@ describe("References", () => {
     sources.fileReferences.mockImplementation(async (uri: string) =>
       uri === PORTRAIT
         ? [
-            { uri: EPILOGUE, range: range(0, 7, 12) },
+            { uri: EPILOGUE, range: range(0, 17, 22) },
             { uri: MAIN, range: range(1, 6, 11) },
           ]
         : [],
     );
     await search.openReferences({ name: "imani", character: false });
-    expect(sources.definitions).toHaveBeenCalledWith(EPILOGUE, range(0, 7, 12).start);
+    expect(sources.definitions).toHaveBeenCalledWith(EPILOGUE, range(0, 17, 22).start);
     const flagged = workspace.search.value.references.flatMap((g) =>
       g.uses.map((u) => [u.uri, !!u.declaration]),
     );

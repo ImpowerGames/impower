@@ -6,16 +6,16 @@ import { compileProject, complete } from "../../sparkdown-language-server/test/p
 import { serverCompletionSource } from "../src/completion";
 import { LSPPlugin } from "../src/plugin";
 
-const DEFS = `define raffles as character with
+const DEFS = `define character.raffles {
   name = "RAFFLES"
-end
+}
 
-define raffles@shy as character with
-end
+define character.raffles@shy {
+}
 
-define bunny as character with
+define character.bunny {
   name = "BUNNY"
-end
+}
 `;
 
 const TRIGGERS = [".", ",", " ", "\n", "\r", "-", "{", "}", "(", ")", "[", "]", "<", ">", "^", "$", "%", "@", "#", ":", "+", '"', "="];

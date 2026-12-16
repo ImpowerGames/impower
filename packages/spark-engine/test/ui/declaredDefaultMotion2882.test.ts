@@ -3,24 +3,24 @@ import { type File } from "@impower/sparkdown/src/compiler/types/File";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 import { partsOf } from "../harness/markedParts";
 
-const DEFAULTS = `define animation with
+const DEFAULTS = `define animation {
   show = { timing = { delay = 0.5 } }
   hide = { timing = { delay = 1.25 } }
-end
+}
 `;
 
-const MIXED = `animation slow_in {
+const MIXED = `define animation.slow_in {
   keyframes { { opacity = "0" } { opacity = "1" } }
   timing { duration = "4s" }
 }
-animation late_out {
+define animation.late_out {
   keyframes { { opacity = "1" } { opacity = "0" } }
-  timing { duration = "1s"; delay = "5s" }
+  timing { duration = "1s", delay = "5s" }
 }
-define mixed as transition with
+define transition.mixed {
   on_show = animation.slow_in
   on_hide = animation.late_out
-end
+}
 `;
 
 const ART: File ={ uri: "inmemory:///bg.png", type: "image", name: "bg", ext: "png", src: "/file:/proj/bg.png?v=1" };
@@ -78,11 +78,11 @@ end
   it("`[[hide backdrop wait]]` on a picture with `@hide` styles plays the declared `hide` delay", async () => {
     const h = createHarness(
       `${DEFAULTS}
-style styled_exit {
+define style.styled_exit {
   opacity = 1
-  @initial { opacity = 0 }
-  @show { transition-duration = 280ms }
-  @hide { opacity = 0 }
+  (@initial) { opacity = 0 }
+  (@show) { transition_duration = "280ms" }
+  (@hide) { opacity = 0 }
 }
 layout main {
   backdrop styled_exit { image }

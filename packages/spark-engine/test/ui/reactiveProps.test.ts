@@ -13,7 +13,7 @@ describe("inline props on generic elements", () => {
   test("static #prop becomes an inline style on the create message", async () => {
     const h = createHarness(
       `layout main {
-  row #gap=20 #background-color=darkred {
+  row #gap=20 #background_color=darkred {
     text "A"
   }
 }
@@ -33,7 +33,7 @@ describe("inline props on generic elements", () => {
   test("a dotted class and inline props coexist on the same element", async () => {
     const h = createHarness(
       `layout main {
-  column.panel #gap=16 #background-color=navy {
+  column.panel #gap=16 #background_color=navy {
     text.title "Hi"
   }
 }
@@ -63,7 +63,7 @@ function setbg()
   bg = "green"
 end
 layout main {
-  box #background-color={bg} {
+  box #background_color={bg} {
     text "C"
   }
   button "x" @click=setbg

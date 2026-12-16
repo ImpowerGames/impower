@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { renderedBeat, script, show, VALUES } from "./harness/displayStyleHarness";
 import { compileUI } from "./harness/uiTestHarness";
 
-const declaring = (name: string) => `${VALUES}define nova as character with\n  name = "${name}"\nend\n`;
+const declaring = (name: string) => `${VALUES}define character.nova {\n  name = "${name}"\n}\n`;
 
 const warnsNoCharacter = (source: string): boolean =>
   Object.values(compileUI(source).program.diagnostics ?? {})
@@ -17,9 +17,9 @@ const characters = (...entries: [key: string, name: string, aliases?: string[]][
   entries
     .map(
       ([key, name, aliases]) =>
-        `define ${key} as character with\n  name = "${name}"\n${
+        `define character.${key} {\n  name = "${name}"\n${
           aliases ? `  aliases = { ${aliases.map((alias) => `"${alias}"`).join(", ")} }\n` : ""
-        }end\n`,
+        }}\n`,
     )
     .join("");
 

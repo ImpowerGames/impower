@@ -285,9 +285,9 @@ const SCRIPT = lines(
   "title: Test",
   "---",
   "",
-  "define IMANI as character with",
+  "define character.IMANI {",
   '  name = "Imani"',
-  "end",
+  "}",
   "",
   "scene start",
   "  The room is quiet.",
@@ -384,9 +384,9 @@ describe("Character", () => {
     const result = apply(SCRIPT, caretAt(SCRIPT, "Later."), "character")!;
     expect(result.text).toBe(
       SCRIPT.replace(
-        lines("end", "", "scene start"),
+        lines("}", "", "scene start"),
         lines(
-          "end",
+          "}",
           "",
           "define character.new_character {",
           '  name = "New character"',
@@ -469,9 +469,9 @@ describe("Branch, Choice Menu and Dialogue", () => {
 
   it("treat a blank line inside a cue's dialogue as inside it, and one after it as outside", () => {
     const source = lines(
-      "define IMANI as character with",
+      "define character.IMANI {",
       '  name = "Imani"',
-      "end",
+      "}",
       "",
       "scene start",
       "  IMANI:",
@@ -643,9 +643,9 @@ describe("structure read from the language server", () => {
 
   it("recognizes a cue with a trailing comment as the speaker", () => {
     const source = lines(
-      "define IMANI as character with",
+      "define character.IMANI {",
       '  name = "Imani"',
-      "end",
+      "}",
       "",
       "scene start",
       "  IMANI: // speaker note",
@@ -791,9 +791,9 @@ describe("statement boundaries read from the syntax tree", () => {
 
   it("keeps a dialogue whole across a standalone comment line", () => {
     const source = lines(
-      "define IMANI as character with",
+      "define character.IMANI {",
       '  name = "Imani"',
-      "end",
+      "}",
       "",
       "scene start",
       "  IMANI:",
@@ -907,9 +907,9 @@ describe("insertions checked against the reparsed script", () => {
     lines("scene start", "  for i = 1, 2 do", "    Hello.", "  end", "end", ""),
     lines("scene start", "  while false do", "    Hello.", "  end", "end", ""),
     lines(
-      "define IMANI as character with",
+      "define character.IMANI {",
       '  name = "Imani"',
-      "end",
+      "}",
       "",
       "scene start",
       "  IMANI:",
@@ -951,9 +951,9 @@ describe("insertions checked against the reparsed script", () => {
 
   it.each([
     lines(
-      "define IMANI as character with",
+      "define character.IMANI {",
       '  name = "Imani"',
-      "end",
+      "}",
       "",
       "scene start",
       "  if true then",
@@ -964,9 +964,9 @@ describe("insertions checked against the reparsed script", () => {
       "",
     ),
     lines(
-      "define IMANI as character with",
+      "define character.IMANI {",
       '  name = "Imani"',
-      "end",
+      "}",
       "",
       "scene start",
       "  choose",
@@ -1008,9 +1008,9 @@ describe("insertions checked against the reparsed script", () => {
 
   it("adds a Branch beside the branch the caret is in, never inside it", () => {
     const source = lines(
-      "define IMANI as character with",
+      "define character.IMANI {",
       '  name = "Imani"',
-      "end",
+      "}",
       "",
       "scene start",
       "  branch hall",
@@ -1119,9 +1119,9 @@ describe("placement inside the construct at the caret", () => {
 
   it("adds after the whole cue when the caret is inside a cue's dialogue", () => {
     const source = lines(
-      "define IMANI as character with",
+      "define character.IMANI {",
       '  name = "Imani"',
-      "end",
+      "}",
       "",
       "scene start",
       "  IMANI:",

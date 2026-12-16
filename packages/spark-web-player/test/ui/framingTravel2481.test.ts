@@ -4,21 +4,21 @@ import { writeStage } from "@impower/spark-engine/src/game/core/classes/presente
 import { createDOMHarness, flushMicrotasks, type DOMHarness } from "./domTestHarness";
 import { animations, TimedAnimation, TimedEffect, timeline } from "./timedAnimation";
 
-const SOURCE = `define BG as image with
+const SOURCE = `define image.BG {
   src = "https://example.com/bg.png"
-end
+}
 
-define SKY as image with
+define image.SKY {
   src = "https://example.com/sky.png"
-end
+}
 
-define P as image with
+define image.P {
   src = "https://example.com/p.png"
-end
+}
 
-framing sofa {
-  x = 60%
-  y = 100%
+define framing.sofa {
+  x = "60%"
+  y = "100%"
   zoom = 1.2
 }
 

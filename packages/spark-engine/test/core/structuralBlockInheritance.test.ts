@@ -35,7 +35,7 @@ const chainOf = (story: any, global: string): string[] => {
 
 describe("structural blocks inherit from their `as` parent at runtime", () => {
   test("a builtin parent is inherited, and the child stays an animation", async () => {
-    const ctx = await contextOf(`animation slow_fade as fadein {
+    const ctx = await contextOf(`define animation.slow_fade as fadein {
   timing {
     duration = 3
   }
@@ -59,12 +59,12 @@ describe("structural blocks inherit from their `as` parent at runtime", () => {
   });
 
   test("an authored parent animation is inherited, nested fields included", async () => {
-    const ctx = await contextOf(`animation glow {
+    const ctx = await contextOf(`define animation.glow {
   keyframes {
-    from {
+    (from) {
       opacity = "0"
     }
-    to {
+    (to) {
       opacity = "1"
     }
   }
@@ -74,7 +74,7 @@ describe("structural blocks inherit from their `as` parent at runtime", () => {
   }
 }
 
-animation quick_glow as glow {
+define animation.quick_glow as glow {
   timing {
     duration = 0.5
   }
@@ -92,14 +92,14 @@ animation quick_glow as glow {
   });
 
   test("an authored parent theme is inherited", async () => {
-    const ctx = await contextOf(`theme dusk {
+    const ctx = await contextOf(`define theme.dusk {
   colors {
     primary = "#123456"
     secondary = "#654321"
   }
 }
 
-theme late_dusk as dusk {
+define theme.late_dusk as dusk {
   colors {
     primary = "#000000"
   }
@@ -113,23 +113,23 @@ theme late_dusk as dusk {
   });
 
   test("an authored parent morph is inherited", async () => {
-    const ctx = await contextOf(`morph blink {
-  method = bend
+    const ctx = await contextOf(`define morph.blink {
+  method = "bend"
   keyframes {
-    from {
+    (from) {
       eyes {
-        state = open
+        state = "open"
       }
     }
-    to {
+    (to) {
       eyes {
-        state = closed
+        state = "closed"
       }
     }
   }
 }
 
-morph slow as blink {
+define morph.slow as blink {
   timing {
     duration = 1
   }
@@ -145,23 +145,23 @@ morph slow as blink {
   });
 
   test("a parent declared after its child is linked when it registers", async () => {
-    const ctx = await contextOf(`morph slow as blink {
+    const ctx = await contextOf(`define morph.slow as blink {
   timing {
     duration = 1
   }
 }
 
-morph blink {
-  method = bend
+define morph.blink {
+  method = "bend"
   keyframes {
-    from {
+    (from) {
       eyes {
-        state = open
+        state = "open"
       }
     }
-    to {
+    (to) {
       eyes {
-        state = closed
+        state = "closed"
       }
     }
   }
@@ -174,23 +174,23 @@ morph blink {
   test.each([
     [
       "before",
-      `morph base {
-  method = bend
+      `define morph.base {
+  method = "bend"
 }
 
-morph child as base {
-  fallback = cut
+define morph.child as base {
+  fallback = "cut"
 }
 `,
     ],
     [
       "after",
-      `morph child as base {
-  fallback = cut
+      `define morph.child as base {
+  fallback = "cut"
 }
 
-morph base {
-  method = bend
+define morph.base {
+  method = "bend"
 }
 `,
     ],
@@ -206,41 +206,41 @@ morph base {
   test("blocks of different types and a variable may share a parent's name", async () => {
     const src = `store base = 1
 
-animation base {
+define animation.base {
   keyframes {
-    from {
+    (from) {
       opacity = "0"
     }
-    to {
+    (to) {
       opacity = "1"
     }
   }
 }
 
-animation child as base {
+define animation.child as base {
   timing {
     duration = 2
   }
 }
 
-morph base {
-  method = trace
+define morph.base {
+  method = "trace"
   keyframes {
-    from {
+    (from) {
       eyes {
-        state = open
+        state = "open"
       }
     }
-    to {
+    (to) {
       eyes {
-        state = closed
+        state = "closed"
       }
     }
   }
 }
 
-morph other as base {
-  fallback = cut
+define morph.other as base {
+  fallback = "cut"
 }
 `;
     expect(compileUI(`${src}${SCENE}`).errors).toEqual([]);
@@ -255,12 +255,12 @@ morph other as base {
   });
 
   test("a cycle of parents is refused rather than looping", async () => {
-    const game = await gameOf(`morph a as b {
-  method = bend
+    const game = await gameOf(`define morph.a as b {
+  method = "bend"
 }
 
-morph b as a {
-  fallback = cut
+define morph.b as a {
+  fallback = "cut"
 }
 `);
     const story = game.story as any;
@@ -274,7 +274,7 @@ morph b as a {
     const count = 66;
     const blocks = Array.from(
       { length: count },
-      (_, i) => `theme n${i} as n${(i + 1) % count} {
+      (_, i) => `define theme.n${i} as n${(i + 1) % count} {
   p${i} = "v${i}"
 }
 `,
@@ -288,7 +288,7 @@ morph b as a {
   });
 
   test("a parent that never registers leaves the child inheriting from its type", async () => {
-    const ctx = await contextOf(`animation lonely as nowhere {
+    const ctx = await contextOf(`define animation.lonely as nowhere {
   timing {
     duration = 4
   }

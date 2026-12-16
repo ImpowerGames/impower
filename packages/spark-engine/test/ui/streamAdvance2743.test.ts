@@ -10,21 +10,21 @@ import {
 } from "./harness/uiTestHarness";
 import { coordinator, finishThenPress, press, tick } from "./harness/reactiveDrivers";
 
-const DEFS = `define RAFFLES as character with
+const DEFS = `define character.RAFFLES {
   name = "RAFFLES"
-end
+}
 
-define BUNNY as character with
+define character.BUNNY {
   name = "BUNNY"
-end
+}
 
-define sky as image with
+define image.sky {
   src = "https://example.com/sky.png"
-end
+}
 
-define beep as audio with
+define audio.beep {
   src = "https://example.com/beep.wav"
-end
+}
 
 layout phone {
   thread {
@@ -41,9 +41,9 @@ layout note {
 }
 `;
 
-const AUTO = `stream phone {
-  advance = auto
-  pause = 0.6s
+const AUTO = `define stream.phone {
+  advance = "auto"
+  pause = "0.6s"
 }
 `;
 
@@ -273,7 +273,7 @@ end
   });
 
   test("with `advance = auto` in a layout that opened by itself, the run still waits at the `>`", async () => {
-    const h = await play(NOTE.replace("scene start", "stream note {\n  advance = auto\n}\n\nscene start"));
+    const h = await play(NOTE.replace("scene start", "define stream.note {\n  advance = \"auto\"\n}\n\nscene start"));
     expect(entries(h, "note")).toEqual(["first", "second", "third"]);
     await tickUntil(h, "second");
     expect(reserved(h, "note")).toBe(1);
@@ -403,17 +403,17 @@ describe("the preview of a line inside a run (I-2743)", () => {
 describe("the game reads every pause the compiler accepts as written (I-2743)", () => {
   test("0.6s, 600ms, .5s, 2.5s, 1 and 0 are read as those numbers of seconds", async () => {
     const pauses: [string, number][] = [
-      ["0.6s", 0.6],
-      ["600ms", 0.6],
-      [".5s", 0.5],
-      ["2.5s", 2.5],
+      ['"0.6s"', 0.6],
+      ['"600ms"', 0.6],
+      ['".5s"', 0.5],
+      ['"2.5s"', 2.5],
       ["1", 1],
       ["0", 0],
     ];
     const blocks = pauses
       .map(
         ([pause], i) =>
-          `layout log${i} {\n  stream {\n    template.dialogue { text }\n  }\n}\n\nstream log${i} {\n  advance = auto\n  pause = ${pause}\n}\n`,
+          `layout log${i} {\n  stream {\n    template.dialogue { text }\n  }\n}\n\ndefine stream.log${i} {\n  advance = "auto"\n  pause = ${pause}\n}\n`,
       )
       .join("\n");
     const h = createHarness(`${DEFS}\n${blocks}\nscene start\n  RAFFLES: one\nend\n`, 0, {
@@ -526,9 +526,9 @@ end
   });
 
   const CHANGED = (change: string) => `${DEFS}
-define other as audio with
+define audio.other {
   src = "https://example.com/other.wav"
-end
+}
 
 ${AUTO}
 scene start

@@ -8,7 +8,7 @@ function ruleAt(css: string, selector: string): { at: number; body: string } {
 }
 
 const SOURCE = `store n = 0
-style locked {
+define style.locked {
   interactable = false
 }
 layout main {
@@ -79,7 +79,7 @@ describe("handler pointer opt-in in the page", () => {
     const { h, css } = await render(`store n = 0
 layout main {
   stroke "Outline" @click={ n = n + 1 }
-  box #data-ui-handler="forged"
+  box #data_ui_handler="forged"
 }
 `);
     const stroke = h.overlay.querySelector<HTMLElement>(".stroke");

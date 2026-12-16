@@ -82,7 +82,7 @@ describe("synth field editing", () => {
   });
 
   it("restores an arpeggio's step records as a list when it is switched off and on again", async () => {
-    const arp = "define arp as synth with\n  arpeggio = {\n    on = true,\n    rate = 8,\n    steps = {\n      { tone = 1 },\n      { tone = 2, level = 0.5 }\n    }\n  }\nend\n";
+    const arp = "define synth.arp {\n  arpeggio = {\n    on = true,\n    rate = 8,\n    steps = {\n      { tone = 1 },\n      { tone = 2, level = 0.5 }\n    }\n  }\n}\n";
     const { controller, state, text } = setup(story + arp);
     const target = () => state()!.target;
     await controller.select({ uri, line: 3 });
@@ -98,8 +98,8 @@ describe("synth field editing", () => {
   });
 
   it("writes only on = false for a modulator its parent enables", async () => {
-    const buzz = "define buzz as synth with\n  vibrato = { on = true, rate = 9 }\nend\n";
-    const chirp = "define chirp as buzz with\n  volume = 0.3\nend\n";
+    const buzz = "define synth.buzz {\n  vibrato = { on = true, rate = 9 }\n}\n";
+    const chirp = "define synth.chirp as buzz {\n  volume = 0.3\n}\n";
     const { controller, state, text } = setup(story + buzz + chirp);
     await controller.select({ uri, line: 6 });
     const target = state()!.target;
@@ -197,7 +197,7 @@ describe("synth gestures against a changing script", () => {
   });
 
   it("keeps a calculated effect switch and its block when the switch would remove them", async () => {
-    const calculated = story + "define coin as synth with\n  delay = { on = 1 < 2, length = 0.1 }\nend\n";
+    const calculated = story + "define synth.coin {\n  delay = { on = 1 < 2, length = 0.1 }\n}\n";
     const { controller, applied, state, text } = setup(calculated);
     await controller.select({ uri, line: 4 });
     const target = state()!.target;
@@ -242,7 +242,7 @@ describe("synth gestures against a changing script", () => {
   });
 
   it("enables an effect inside a definition written on one line", async () => {
-    const { controller, state, text } = setup(story + "define coin as synth with envelope = { attack = 0.010 } end\n");
+    const { controller, state, text } = setup(story + "define synth.coin { envelope = { attack = 0.010 } }\n");
     await controller.select({ uri, line: 3 });
     const target = state()!.target;
     expect(await controller.commit(switchModulator("vibrato", true, target.inherited, target.fields))).toBe(true);

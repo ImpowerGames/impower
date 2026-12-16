@@ -14,13 +14,13 @@ import { createHarness, flushMicrotasks } from "../ui/harness/uiTestHarness";
 const MAIN = "file:///local/main.sd";
 
 const FIXTURE = [
-  "define theme as audio with",
+  "define audio.theme {",
   '  src = "https://example.com/theme.wav"',
-  "end",
+  "}",
   "",
-  "define rain as audio with",
+  "define audio.rain {",
   '  src = "https://example.com/rain.wav"',
-  "end",
+  "}",
   "",
   'store mood = "calm"',
   "store visits = 0",
@@ -652,9 +652,9 @@ describe("a roll superseded while it draws", () => {
 });
 
 const MUSIC = [
-  "define theme as audio with",
+  "define audio.theme {",
   '  src = "https://example.com/theme.wav"',
-  "end",
+  "}",
   "",
   "scene start",
   "  ((play music theme))",
@@ -727,9 +727,9 @@ describe("the stage of a restored beat", () => {
   test("a persistent layer shown after the restored beat is cleared", async () => {
     const h = createHarness(
       [
-        "define sky as image with",
+        "define image.sky {",
         '  src = "https://example.com/sky.png"',
-        "end",
+        "}",
         "scene start",
         "  Before the sky.",
         "  [[show backdrop sky]]",
@@ -803,9 +803,9 @@ describe("music still loading when its beat is left", () => {
   test("starts once a roll restores a beat that holds it", async () => {
     const h = createHarness(
       [
-        "define theme as audio with",
+        "define audio.theme {",
         '  src = "https://example.com/theme.wav"',
-        "end",
+        "}",
         "scene start",
         "  ((play music theme))",
         "  First.",
@@ -855,12 +855,12 @@ describe("a replacement track still loading when its beat is left", () => {
     test(`leaves the track the player still hears ${quiet ? "stopped on an earlier silent beat" : "playing on its own beat"}`, async () => {
       const h = createHarness(
         [
-          "define theme as audio with",
+          "define audio.theme {",
           '  src = "https://example.com/theme.wav"',
-          "end",
-          "define other as audio with",
+          "}",
+          "define audio.other {",
           '  src = "https://example.com/other.wav"',
-          "end",
+          "}",
           "scene start",
           ...(quiet ? ["  Quiet."] : []),
           "  ((play music theme))",
@@ -922,12 +922,12 @@ describe("a track a queue left to end", () => {
   test("loops again when a roll restores the beat it looped on", async () => {
     const h = createHarness(
       [
-        "define theme as audio with",
+        "define audio.theme {",
         '  src = "https://example.com/theme.wav"',
-        "end",
-        "define other as audio with",
+        "}",
+        "define audio.other {",
         '  src = "https://example.com/other.wav"',
-        "end",
+        "}",
         "scene start",
         "  ((play music theme))",
         "  First.",
@@ -976,9 +976,9 @@ describe("a track played once after it looped", () => {
   test("loops again when a roll restores the beat it looped on", async () => {
     const h = createHarness(
       [
-        "define theme as audio with",
+        "define audio.theme {",
         '  src = "https://example.com/theme.wav"',
-        "end",
+        "}",
         "scene start",
         "  ((play ambient theme))",
         "  First.",
@@ -1036,9 +1036,9 @@ describe("the beat-scoped channels of a restored beat", () => {
   for (const channel of ["sound", "voice"]) {
     test(`keep an explicit ${channel} loop the restored beat holds`, async () => {
       const { h, tick } = await tickingHarness([
-        "define theme as audio with",
+        "define audio.theme {",
         '  src = "https://example.com/theme.wav"',
-        "end",
+        "}",
         "scene start",
         `  ((play ${channel} theme loop))`,
         "  First.",
@@ -1068,9 +1068,9 @@ describe("the beat-scoped channels of a restored beat", () => {
 
   test("silence a one-shot sound the left beat played", async () => {
     const { h, tick } = await tickingHarness([
-      "define ding as audio with",
+      "define audio.ding {",
       '  src = "https://example.com/ding.wav"',
-      "end",
+      "}",
       "scene start",
       "  First.",
       "  ((play sound ding))",
@@ -1098,15 +1098,15 @@ describe("the beat-scoped channels of a restored beat", () => {
 describe("a one-shot still sounding when a roll leaves its beat", () => {
   test("is stopped though a replacement was still loading", async () => {
     const { h, tick } = await tickingHarness([
-      "define first as audio with",
+      "define audio.first {",
       '  src = "https://example.com/first.wav"',
-      "end",
-      "define other as audio with",
+      "}",
+      "define audio.other {",
       '  src = "https://example.com/other.wav"',
-      "end",
-      "define HERO as character with",
+      "}",
+      "define character.HERO {",
       '  name = "HERO"',
-      "end",
+      "}",
       "scene start",
       "  Quiet.",
       "  HERO: ((play voice first)) First .. >",
@@ -1154,9 +1154,9 @@ describe("a channel stop the left beat had only scheduled", () => {
   for (const channel of ["sound", "voice"]) {
     test(`does not stop the ${channel} loop a roll in the same turn restores`, async () => {
       const { h, tick } = await tickingHarness([
-        "define theme as audio with",
+        "define audio.theme {",
         '  src = "https://example.com/theme.wav"',
-        "end",
+        "}",
         "scene start",
         `  ((play ${channel} theme loop))`,
         "  First.",

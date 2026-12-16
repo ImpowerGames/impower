@@ -21,8 +21,8 @@ async function player(easing: string) {
     (state) => "  [[show portrait mia:mouth." + state + "]]\n  Mia " + state + "s.",
   );
   const source = [
-    "morph mouth_motion {", "  method = match", "  timing {", "    trigger = change",
-    "    duration = 0.5", "    easing = " + easing, "  }", "}", "", "scene start", ...lines, "end", "",
+    "define morph.mouth_motion {", '  method = "match"', "  timing {", '    trigger = "change"',
+    "    duration = 0.5", '    easing = "' + easing + '"', "  }", "}", "", "scene start", ...lines, "end", "",
   ].join("\n");
   const h = createDOMHarness(source, 0, { files });
   restoreLayout = layOutPictures(h.overlay.ownerDocument);

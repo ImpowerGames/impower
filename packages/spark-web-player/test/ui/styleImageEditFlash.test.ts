@@ -11,9 +11,9 @@ const BOX = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width
 </svg>`;
 const FILES = [{ uri: "inmemory:///ui_box.svg", type: "image", name: "ui_box", ext: "svg", data: BOX }];
 
-const source = (text: string, clear = false) => `define hero as character with
+const source = (text: string, clear = false) => `define character.hero {
   name = "HERO"
-end
+}
 
 layout card {
   box${clear ? " #clear" : ""} {
@@ -21,13 +21,13 @@ layout card {
   }
 }
 
-style box {
-  position = absolute
+define style.box {
+  position = "absolute"
   top = 0
   left = 0
-  width = 240px
-  height = 240px
-  image = ui_box
+  width = "240px"
+  height = "240px"
+  image = "ui_box"
 }
 
 scene start
@@ -171,9 +171,9 @@ const PORTRAIT = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" 
 </svg>`;
 const PORTRAIT_FILE = { uri: "inmemory:///portrait.svg", type: "image", name: "portrait", ext: "svg", data: PORTRAIT };
 
-const JUMPS = `define hero as character with
+const JUMPS = `define character.hero {
   name = "HERO"
-end
+}
 
 layout card {
   box {
@@ -181,13 +181,13 @@ layout card {
   }
 }
 
-style box {
-  position = absolute
+define style.box {
+  position = "absolute"
   top = 0
   left = 0
-  width = 240px
-  height = 240px
-  image = ui_box
+  width = "240px"
+  height = "240px"
+  image = "ui_box"
 }
 
 scene start
@@ -218,9 +218,9 @@ const pictures = (h: DOMHarness): string[] => {
     .map((instance) => instance.getAttribute("image") ?? "");
 };
 
-const AFTER_LINE_PICTURE = (third: string, fourth: string) => `define hero as character with
+const AFTER_LINE_PICTURE = (third: string, fourth: string) => `define character.hero {
   name = "HERO"
-end
+}
 
 layout card {
   box #clear {
@@ -228,13 +228,13 @@ layout card {
   }
 }
 
-style box {
-  position = absolute
+define style.box {
+  position = "absolute"
   top = 0
   left = 0
-  width = 240px
-  height = 240px
-  image = ui_box
+  width = "240px"
+  height = "240px"
+  image = "ui_box"
 }
 
 scene start
@@ -376,9 +376,9 @@ for (const visitFirst of [false, true]) {
   });
 }
 
-const HIDDEN = (lines: string) => `define hero as character with
+const HIDDEN = (lines: string) => `define character.hero {
   name = "HERO"
-end
+}
 
 layout card {
   box {
@@ -386,13 +386,13 @@ layout card {
   }
 }
 
-style box {
-  position = absolute
+define style.box {
+  position = "absolute"
   top = 0
   left = 0
-  width = 240px
-  height = 240px
-  image = ui_box
+  width = "240px"
+  height = "240px"
+  image = "ui_box"
 }
 
 scene start
@@ -475,20 +475,20 @@ test("a box the script hides after showing a line picture stays hidden on a prev
   expect(pictures(h)).toEqual([]);
 });
 
-const STYLED_BOX = `style box {
-  position = absolute
+const STYLED_BOX = `define style.box {
+  position = "absolute"
   top = 0
   left = 0
-  width = 240px
-  height = 240px
-  image = ui_box
+  width = "240px"
+  height = "240px"
+  image = "ui_box"
 }
 `;
 
 test("a partially marked #clear box opened after its line picture was cleared shows its style picture", async () => {
-  const text = `define hero as character with
+  const text = `define character.hero {
   name = "HERO"
-end
+}
 
 layout card {
   box #clear {
@@ -521,9 +521,9 @@ end
   expect({ cleared: picturesOn(cleared!), kept: picturesOn(kept!) }).toEqual({ cleared: ["ui_box"], kept: ["portrait"] });
 });
 
-const PARTIAL_EXTENDED = (tail: string) => `define hero as character with
+const PARTIAL_EXTENDED = (tail: string) => `define character.hero {
   name = "HERO"
-end
+}
 
 layout main {
   box #clear {
@@ -568,9 +568,9 @@ test("an edit of an extended beat keeps a partially marked #clear box's style pi
 });
 
 test("the line after a previewed extended beat still empties a #clear box's line picture", async () => {
-  const text = `define hero as character with
+  const text = `define character.hero {
   name = "HERO"
-end
+}
 
 layout main {
   box #clear {

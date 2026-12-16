@@ -18,7 +18,7 @@ const { nudgeSynthValue, synthFieldAt } = await import("../src/utils/activateSyn
 const { Position } = await import("./fakeVscode");
 
 const uri = "file:///coin.sd";
-const lines = ["define coin as synth with", "  envelope = { attack = 0.010, release = 0.080 }", "end", ""];
+const lines = ["define synth.coin {", "  envelope = { attack = 0.010, release = 0.080 }", "}", ""];
 
 const attack: SynthField = {
   name: "coin",
@@ -85,7 +85,7 @@ describe("Increase Value and Decrease Value", () => {
   it("writes and plays nothing for a stale answer, a bound or a cursor away from a value", async () => {
     const stale = setup({ line: 1, character: 26 });
     expect(await nudgeSynthValue(stale.editor, 1, async () => ({ version: 2, fields: [attack] }), stale.audition)).toBe(false);
-    const zero = ["define coin as synth with", "  envelope = { attack = 0, release = 0.080 }", "end", ""];
+    const zero = ["define synth.coin {", "  envelope = { attack = 0, release = 0.080 }", "}", ""];
     const atZero: SynthField = { ...attack, range: { start: { line: 1, character: 24 }, end: { line: 1, character: 25 } }, text: "0", value: 0 };
     const bound = setup({ line: 1, character: 24 }, 3, zero);
     expect(await nudgeSynthValue(bound.editor, -1, async () => ({ version: 3, fields: [atZero] }), bound.audition)).toBe(false);
@@ -103,7 +103,7 @@ describe("Increase Value and Decrease Value", () => {
   });
 
   it("refuses to nudge a calculated value instead of nudging its neighbour", async () => {
-    const calculatedLines = ["define coin as synth with", "  envelope = { attack = 0.005 * 2, release = 0.080 }", "end", ""];
+    const calculatedLines = ["define synth.coin {", "  envelope = { attack = 0.005 * 2, release = 0.080 }", "}", ""];
     const calculated: SynthField = {
       name: "coin",
       line: 0,

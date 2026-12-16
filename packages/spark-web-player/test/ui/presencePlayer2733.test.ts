@@ -25,16 +25,16 @@ const installTransitions = (win: any) => {
   };
 };
 
-const FADING_BOX = `define ui as config with
+const FADING_BOX = `define config.ui {
   layouts_initial = { }
-end
+}
 
-style dialogue {
+define style.dialogue {
   opacity = 1
-  transition-duration = 80ms
-  @initial { opacity = 0 }
-  @show { transition-duration = 280ms }
-  @hide { opacity = 0; transition-duration = 120ms }
+  transition_duration = "80ms"
+  (@initial) { opacity = 0 }
+  (@show) { transition_duration = "280ms" }
+  (@hide) { opacity = 0, transition_duration = "120ms" }
 }
 
 layout main {
@@ -295,14 +295,14 @@ describe("the player plays an element's @initial, @show and @hide (#2733)", () =
   });
 
   test("a click that shows the whole line removes a branch still leaving", async () => {
-    const h = await playing(`define ui as config with
+    const h = await playing(`define config.ui {
   layouts_initial = { }
-end
+}
 
 store shown = true
 
-style badge {
-  @hide { opacity = 0 }
+define style.badge {
+  (@hide) { opacity = 0 }
 }
 
 layout main {
@@ -351,16 +351,16 @@ layout main {
   });
 
   test("a picture replacing a leaving line clears the line and keeps the target", async () => {
-    const h = await playing(`define ui as config with
+    const h = await playing(`define config.ui {
   layouts_initial = { }
-end
+}
 
-define SPRITE as image with
+define image.SPRITE {
   src = "https://example.com/hero.png"
-end
+}
 
-style dialogue {
-  @hide { opacity = 0 }
+define style.dialogue {
+  (@hide) { opacity = 0 }
 }
 
 layout main {

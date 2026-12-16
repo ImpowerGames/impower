@@ -126,10 +126,10 @@ describe("rolling a synth preset family into the script", { timeout: 120_000 }, 
   });
 
   it("keeps an authored expression that already gives the rolled value and the comment beside it", async () => {
-    const source = `define coin as synth with
+    const source = `define synth.coin {
   envelope = { attack = 0.0005 * 2 } -- tuned by ear
   pitch = { frequency = 660 }
-end
+}
 `;
     const harness = setup(story + source);
     const { written, message, expected } = await roll(harness, typewriter, 2);
@@ -142,10 +142,10 @@ end
   });
 
   it("refuses a roll that would replace a calculated value, naming it, with no write or audition", async () => {
-    const source = `define coin as synth with
+    const source = `define synth.coin {
   pitch = { frequency = 660 }
   delay = { on = true, length = 2 * 0.1 }
-end
+}
 `;
     const harness = setup(story + source);
     const { written } = await roll(harness, typewriter, 2);
@@ -157,10 +157,10 @@ end
   });
 
   it("refuses a roll that would switch off an effect whose switch is calculated", async () => {
-    const source = `define coin as synth with
+    const source = `define synth.coin {
   pitch = { frequency = 660 }
   delay = { on = 1 == 1, length = 0.2 }
-end
+}
 `;
     const harness = setup(story + source);
     const { written } = await roll(harness, family("blip"), 2);
@@ -196,10 +196,10 @@ end
   });
 
   it("removes a local field the roll sets back to its inherited value and adds new fields after it", async () => {
-    const source = `define coin as synth with
+    const source = `define synth.coin {
   pitch = { frequency = 660 }
   phase = 0.25
-end
+}
 `;
     const harness = setup(story + source);
     const { written, message, expected } = await roll(harness, typewriter, 4);

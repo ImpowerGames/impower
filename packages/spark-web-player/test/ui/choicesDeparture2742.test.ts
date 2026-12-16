@@ -1,12 +1,12 @@
 import { expect, test } from "vitest";
 import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
 
-const SOURCE = `define MARA as character with
+const SOURCE = `define character.MARA {
   name = "MARA"
-end
-style choices {
-  transition = opacity 4s
-  @hide { opacity = 0 }
+}
+define style.choices {
+  transition = "opacity 4s"
+  (@hide) { opacity = 0 }
 }
 scene start
   MARA: Stay or go?

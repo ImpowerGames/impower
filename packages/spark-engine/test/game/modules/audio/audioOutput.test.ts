@@ -87,15 +87,15 @@ const audioEmittedBy = async (script: string) => {
 };
 
 const AUTHORED_VOICE = [
-  "define raffles as character with",
+  "define character.raffles {",
   '  name = "RAFFLES"',
-  "end",
+  "}",
   "",
-  "define raffles as synth with",
+  "define synth.raffles {",
   "  pitch = {",
   "    frequency = 340",
   "  }",
-  "end",
+  "}",
   "",
   "scene start",
   "  RAFFLES:",

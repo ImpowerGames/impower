@@ -16,34 +16,34 @@ import {
 
 const MAIN = "file:///local/main.sd";
 
-const ASSETS = `define theme as audio with
+const ASSETS = `define audio.theme {
   src = "https://example.com/theme.wav"
-end
+}
 
-define door_slam as audio with
+define audio.door_slam {
   src = "https://example.com/door.wav"
-end
+}
 
-define MARA as character with
+define character.MARA {
   name = "MARA"
-end
+}
 
-define JON as character with
+define character.JON {
   name = "JON"
-end
+}
 `;
 
-const OPEN_TEXTSTREAM = `define ui as config with
+const OPEN_TEXTSTREAM = `define config.ui {
   layouts_initial = { "textstream" }
-end
+}
 `;
 
 const withColorScheme = (colorScheme: string) =>
   OPEN_TEXTSTREAM.replace("end\n", `  color_scheme = "${colorScheme}"\nend\n`);
 
-const OPEN_BOTH =`define ui as config with
+const OPEN_BOTH =`define config.ui {
   layouts_initial = { "textbox", "textstream" }
-end
+}
 `;
 
 const STORY = `scene subway
@@ -182,7 +182,7 @@ describe("the Interactive Fiction page records one entry per beat (#1990)", () =
     };
     try {
       const h = play(
-        `${OPEN_TEXTSTREAM}\n${ASSETS}\ndefine harbor as image with\n  src = "https://example.com/harbor.png"\nend\n\ndefine pier as image with\n  src = "https://example.com/pier.png"\nend\n\nscene start\n  [[show backdrop harbor]]\n  [[show portrait pier]]\n  MARA:\n    We leave at first light.\n  Gulls circle over the quiet water.\nend\n`,
+        `${OPEN_TEXTSTREAM}\n${ASSETS}\ndefine image.harbor {\n  src = "https://example.com/harbor.png"\n}\n\ndefine image.pier {\n  src = "https://example.com/pier.png"\n}\n\nscene start\n  [[show backdrop harbor]]\n  [[show portrait pier]]\n  MARA:\n    We leave at first light.\n  Gulls circle over the quiet water.\nend\n`,
       );
       h.game.start();
       h.tapTo("Gulls circle over the quiet water.");
@@ -200,7 +200,7 @@ describe("the Interactive Fiction page records one entry per beat (#1990)", () =
     const collected = collectErrors();
     try {
       const h = play(
-        `${OPEN_TEXTSTREAM}\n${ASSETS}\ndefine blip as synth with\nend\n\nscene start\n  ((play music theme))\n  ((play sound door_slam))\n  ((play typewriter blip))\n  Tap tap.\n  ((play sound door_slam)) >\n  After.\nend\n`,
+        `${OPEN_TEXTSTREAM}\n${ASSETS}\ndefine synth.blip {\n}\n\nscene start\n  ((play music theme))\n  ((play sound door_slam))\n  ((play typewriter blip))\n  Tap tap.\n  ((play sound door_slam)) >\n  After.\nend\n`,
       );
       vi.spyOn(h.game.module.assets, "prepareBeat").mockReturnValue(
         null as never,
@@ -541,9 +541,9 @@ end
 
   test("a scene that opens with a cue on its own beat still gets its rule", () => {
     const h = play(`${OPEN_TEXTSTREAM}
-define b as audio with
+define audio.b {
   src = "https://example.com/b.wav"
-end
+}
 
 scene start
   Before.
@@ -745,9 +745,9 @@ end
 
   test("a column in a layout of another name, with no textstream ancestor, marks the column's parent", async () => {
     const h = createHarness(
-      `define ui as config with
+      `define config.ui {
   layouts_initial = { "reader_page" }
-end
+}
 
 layout reader_page {
   reader {

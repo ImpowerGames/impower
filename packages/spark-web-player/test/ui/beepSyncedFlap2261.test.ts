@@ -56,9 +56,9 @@ const timingOf = (sync: string) => `  timing {
   }
 `;
 
-const SCENE = `define mia as character with
+const SCENE = `define character.mia {
   name = "MIA"
-end
+}
 
 scene start
   MIA:

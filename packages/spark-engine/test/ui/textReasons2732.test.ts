@@ -199,9 +199,9 @@ const KINDS: Kind[] = [
 ];
 
 const scene = (kind: Kind) => `
-define HERO as character with
+define character.HERO {
   name = "HERO"
-end
+}
 
 scene start
 ${kind.scene ?? "  HERO: Hello.\n"}end

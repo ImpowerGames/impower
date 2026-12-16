@@ -15,37 +15,37 @@ import { compile, createDOMHarness, flushMicrotasks } from "./domTestHarness";
 
 const IMAGE = { uri: "inmemory:///mia@night.svg", type: "image", name: "mia@night", ext: "svg", src: "/file:/mia%40night.svg", version: 1 };
 
-const SOURCE = `define red@dim as color with
+const SOURCE = `define color.red@dim {
   value = "rgb(200,0,0)"
-end
+}
 
-define snap@soft as ease with
+define ease.snap@soft {
   ["function"] = "cubic-bezier"
   parameters = { 0.1, 0, 0, 1 }
-end
+}
 
-define serif@bold as font with
+define font.serif@bold {
   src = "serif@bold.woff2"
-end
+}
 
-animation fade@night {
+define animation.fade@night {
   keyframes {
-    from { opacity = "0" }
-    to { opacity = "1" }
+    (from) { opacity = "0" }
+    (to) { opacity = "1" }
   }
   timing { duration = 0.4 }
 }
 
-style card@night {
-  background-color = red@dim
-  text-font = serif@bold
-  animation = fade@night
-  animation_name = fade@night
-  animation-easing = snap@soft
-  background-image = mia@night
+define style.card@night {
+  background_color = "red@dim"
+  text_font = "serif@bold"
+  animation = "fade@night"
+  animation_name = "fade@night"
+  animation_easing = "snap@soft"
+  background_image = "mia@night"
 }
 
-style menu@pause {
+define style.menu@pause {
   opacity = 0.9
 }
 

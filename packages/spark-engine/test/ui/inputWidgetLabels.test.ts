@@ -256,12 +256,12 @@ layout settings {
 layout settings {
   checkbox "Labelled"
   checkbox
-  box "Author box" #data-widget-control="yes" #data-other="kept"
-  box "Mixed case" #data-Widget-Control="yes"
-  box "Bound" #data-widget-control={flag}
-  checkbox "Labelled, authored too" #data-widget-control={flag}
+  box "Author box" #data_widget_control="yes" #data_other="kept"
+  box "Mixed case" #data_Widget_Control="yes"
+  box "Bound" #data_widget_control={flag}
+  checkbox "Labelled, authored too" #data_widget_control={flag}
   dropdown {
-    option "Option" #data-widget-control="yes" #DATA-WIDGET-CONTROL="yes"
+    option "Option" #data_widget_control="yes" #DATA_WIDGET_CONTROL="yes"
   }
 }
 `,
@@ -384,8 +384,8 @@ layout settings {
     const h = createHarness(
       `layout settings {
   column {
-    checkbox "A" #self-align=end #position=absolute #i-l=40 #m-t=8
-    checkbox "B" #align-self=end #left=40 #margin-top=8
+    checkbox "A" #self_align=end #position=absolute #i_l=40 #m_t=8
+    checkbox "B" #align_self=end #left=40 #margin_top=8
   }
 }
 `,
@@ -417,7 +417,7 @@ layout settings {
     const h = createHarness(
       `store offset = 0
 layout settings {
-  checkbox "Move me" #margin-left={offset} #transition-property="margin-left" #transition-duration="2s"
+  checkbox "Move me" #margin_left={offset} #transition_property="margin-left" #transition_duration="2s"
 }
 `,
       0,
@@ -472,7 +472,7 @@ layout settings {
 
   test("a class on a labelled widget reaches its label and control", async () => {
     const h = createHarness(
-      `style concealed {
+      `define style.concealed {
   displayed = false
 }
 layout settings {
@@ -536,7 +536,7 @@ layout settings {
     const h = createHarness(
       `store volume = 80
 layout settings {
-  slider "Master Volume" #min=0 #max=100 #value={volume} #background-color="red" #margin-bottom=18 @input={ volume = event.value }
+  slider "Master Volume" #min=0 #max=100 #value={volume} #background_color="red" #margin_bottom=18 @input={ volume = event.value }
 }
 `,
       0,

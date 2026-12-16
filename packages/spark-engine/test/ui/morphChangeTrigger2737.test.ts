@@ -25,12 +25,12 @@ ${lines}
 end
 `;
 
-const BEND = `morph bend {
-  method = match
+const BEND = `define morph.bend {
+  method = "match"
   timing {
-    trigger = change
+    trigger = "change"
     duration = 0.5
-    easing = linear
+    easing = "linear"
   }
 }
 `;
@@ -97,7 +97,7 @@ describe("a `trigger = change` morph in the image write (#2737)", () => {
   test("a named look built on the portrait is the same portrait", async () => {
     const source = SOURCE.replace(
       "scene start",
-      `define mia_glum as filtered_image with\n  image = image.mia\n  attributes = { "mouth.frown" }\nend\n\nscene start`,
+      `define filtered_image.mia_glum {\n  image = image.mia\n  attributes = { "mouth.frown" }\n}\n\nscene start`,
     ).replace("[[show portrait mia:mouth.frown]]\n  Then", "[[show portrait mia_glum]]\n  Then");
     const [, changed] = await beats(undefined, source, 2);
     expect(changed.morph.plays.map((play: any) => play.morph)).toEqual(["bend"]);
@@ -112,12 +112,12 @@ describe("a `trigger = change` morph in the image write (#2737)", () => {
   });
 
   test("starts from the drawing on screen when another morph on the old look rested its group elsewhere", async () => {
-    const smirk = `morph smirk {
-  method = match
-  unless = mouth.neutral
+    const smirk = `define morph.smirk {
+  method = "match"
+  unless = "mouth.neutral"
   keyframes {
-    from { mouth { state = smile } }
-    to { mouth { state = frown } }
+    (from) { mouth { state = "smile" } }
+    (to) { mouth { state = "frown" } }
   }
 }
 `;

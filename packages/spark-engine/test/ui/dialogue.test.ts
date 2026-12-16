@@ -1,9 +1,9 @@
 import { describe, expect, test } from "vitest";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 
-const SCREEN = `define HERO as character with
+const SCREEN = `define character.HERO {
   name = "HERO"
-end
+}
 
 layout main {
   textbox {

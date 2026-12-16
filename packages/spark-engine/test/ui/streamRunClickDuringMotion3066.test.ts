@@ -3,13 +3,13 @@ import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 import { coordinator, press, release, tick } from "./harness/reactiveDrivers";
 import { wire } from "./harness/wireMessages";
 
-const SOURCE = `define ui as config with
+const SOURCE = `define config.ui {
   layouts_initial = { "textbox" }
-end
+}
 
-define ada as character with
+define character.ada {
   name = "ADA"
-end
+}
 
 screen textbox {
   frame {
@@ -30,14 +30,14 @@ layout phone in textbox {
   }
 }
 
-stream phone {
-  advance = auto
+define stream.phone {
+  advance = "auto"
 }
 
-style frame {
-  min-height = 160px
-  transition = layout 0.2s
-  @showing(phone) { min-height = 340px }
+define style.frame {
+  min_height = "160px"
+  transition = "layout 0.2s"
+  (@showing(phone)) { min_height = "340px" }
 }
 
 scene start

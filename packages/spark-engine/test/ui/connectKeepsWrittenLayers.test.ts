@@ -6,17 +6,17 @@ import {
   flushMicrotasks,
 } from "./harness/uiTestHarness";
 
-const SOURCE = `define sky as image with
+const SOURCE = `define image.sky {
   src = "https://example.com/sky.png"
-end
+}
 
-define red as image with
+define image.red {
   src = "https://example.com/red.png"
-end
+}
 
-define hat as image with
+define image.hat {
   src = "https://example.com/hat.png"
-end
+}
 
 
 

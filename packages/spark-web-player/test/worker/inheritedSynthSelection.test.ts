@@ -25,45 +25,45 @@ const childUri = "file:///local/palette.sd";
 const main = `scene start
   The song fades.
 end
-define washed as synth with
+define synth.washed {
   shape = "triangle"
   pitch = { frequency = 330 }
   envelope = { attack = 0.010, release = 0.080 }
   delay = { on = true, length = 0.19, strength = 0.32, feedback = 0.17 }
-end
-define middle as washed with
+}
+define synth.middle as washed {
   volume = 0.8
-end
+}
 `;
-const childText = `define echo_child as middle with
+const childText = `define synth.echo_child as middle {
   volume = 0.7
-end
-define echo_child as character with
+}
+define character.echo_child {
   name = "Echo"
-end
-define calculated as synth with
+}
+define synth.calculated {
   pitch = { frequency = 440 * 2 }
-end
-define synth with
+}
+define synth {
   volume = 0.42
-end
+}
 `;
 
 it("auditions the selected declaration when two synth parents define the same name", async () => {
-  const script = `define wood as synth with
+  const script = `define synth.wood {
   shape = "sine"
   pitch = { frequency = 330 }
-end
-define metal as synth with
+}
+define synth.metal {
   shape = "sine"
   pitch = { frequency = 880 }
-end
-define bell as wood with
+}
+define synth.bell as wood {
   volume = 0.3
-end
-define bell as metal with
+}
+define synth.bell as metal {
   volume = 0.8
-end
+}
 scene start
   Wood {wood.bell.volume} at {wood.bell.pitch.frequency} Hz. Metal {metal.bell.volume} at {metal.bell.pitch.frequency} Hz.
 end
@@ -118,8 +118,8 @@ it("keeps a nested synth in the program that owns the held dialogue", async () =
   const held = { file: story, line: 1 };
   const player = await createPlayerHarness({
     files: [
-      { uri: story, text: "scene harbor\n  The harbor is quiet.\nend\ndefine synth with\n  pitch = { frequency = 777 }\nend\n" },
-      { uri: nested, text: "define bell as synth with\n  volume = 0.7\nend\nscene start\n  The bell rings.\nend\n" },
+      { uri: story, text: "scene harbor\n  The harbor is quiet.\nend\ndefine synth {\n  pitch = { frequency = 777 }\n}\n" },
+      { uri: nested, text: "define synth.bell {\n  volume = 0.7\n}\nscene start\n  The bell rings.\nend\n" },
     ],
     startFrom: held,
   });
@@ -152,11 +152,11 @@ it("keeps a nested synth requested while an edit to its held program's parent co
   const story = "file:///library/harbor.sd";
   const nested = "file:///library/instruments/flute.sd";
   const held = { file: story, line: 1 };
-  const source = "scene harbor\n  The tune begins.\nend\ndefine reed as synth with\n  pitch = { frequency = 330 }\nend\n";
+  const source = "scene harbor\n  The tune begins.\nend\ndefine synth.reed {\n  pitch = { frequency = 330 }\n}\n";
   const player = await createPlayerHarness({
     files: [
       { uri: story, text: source },
-      { uri: nested, text: "define flute as reed with\n  volume = 0.4\nend\nscene start\n  Music.\nend\n" },
+      { uri: nested, text: "define synth.flute as reed {\n  volume = 0.4\n}\nscene start\n  Music.\nend\n" },
     ],
     startFrom: held,
   });
@@ -290,12 +290,12 @@ it("withholds the fallback of a direct synth whose authored default is malformed
   const script = `scene start
   The bell sounds.
 end
-define synth with
+define synth {
   pitch = { frequency : 660 }
-end
-define bell as synth with
+}
+define synth.bell {
   volume = 0.7
-end
+}
 `;
   const player = await createPlayerHarness({
     files: [{ uri: MAIN_URI, text: script }],
@@ -319,12 +319,12 @@ it("opens a derived synth explicitly after its standalone program is evicted", a
   const palette = "file:///palette/palette.sd";
   const other = ["file:///two/foghorn.sd", "file:///three/ship.sd"];
   const dialogue = "scene start\n  The harbor is quiet.\nend\n";
-  const paletteText = `define harbor as synth with
+  const paletteText = `define synth.harbor {
   volume = 0.35
-end
-define bell as harbor with
+}
+define harbor.bell {
   phase = 0.25
-end
+}
 scene start
   A bell rings.
 end
@@ -383,17 +383,17 @@ end
   }
 }, 120_000);
 
-const voiceParent = (frequency: number) => `define river as synth with
+const voiceParent = (frequency: number) => `define synth.river {
   pitch = { frequency = ${frequency} }
-end
+}
 `;
-const voiceChild = `define ripple as river with
+const voiceChild = `define character.ripple as river {
   volume = 0.73
-end
+}
 `;
 const voice = (frequency: number) => voiceParent(frequency) + voiceChild;
 const dialogue = "scene start\n  Held dialogue.\nend\n";
-const character = 'define river as character with\n  name = "River"\nend\n';
+const character = 'define character.river {\n  name = "River"\n}\n';
 const palette = "file:///palette/palette.sd";
 const outside = { uri: palette, line: 4 };
 
@@ -447,9 +447,9 @@ it.each([true, false])("inspects the child of the parent bound in the game (synt
 }, 120_000);
 
 it("keeps held music silent during an explicit switch that needs a compile", async () => {
-  const music = `define theme as audio with
+  const music = `define audio.theme {
   src = "https://example.com/theme.mp3"
-end
+}
 scene start
   ((play music theme))
   Held music.

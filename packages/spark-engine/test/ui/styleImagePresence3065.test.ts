@@ -11,32 +11,32 @@ const BOX = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width
 
 const ASSETS = [{ uri: "inmemory:///ui_box.svg", type: "image", name: "ui_box", ext: "svg", data: BOX }] as any[];
 
-const SOURCE = `define ui as config with
+const SOURCE = `define config.ui {
   layouts_initial = { }
-end
+}
 
-morph unfold {
-  method = match
+define morph.unfold {
+  method = "match"
   timing {
-    trigger = change
+    trigger = "change"
     duration = 0.2
   }
 }
 
-style box {
-  image = ui_box
-  @initial { image = ui_box:shape.folded }
-  @hide { image = ui_box:shape.folded }
+define style.box {
+  image = "ui_box"
+  (@initial) { image = "ui_box:shape.folded" }
+  (@hide) { image = "ui_box:shape.folded" }
 }
 
-style tag {
-  image = ui_box
-  @show { image = ui_box:shape.folded }
+define style.tag {
+  image = "ui_box"
+  (@show) { image = "ui_box:shape.folded" }
 }
 
-style plain {
-  image = ui_box
-  @initial { opacity = 0 }
+define style.plain {
+  image = "ui_box"
+  (@initial) { opacity = 0 }
 }
 
 layout menu {

@@ -3,13 +3,13 @@ import { EventMessage } from "../../../spark-engine/src/game/core/classes/messag
 import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
 import { FakeTransition } from "./transitionFakes.fixture";
 
-const SOURCE = `define MIA as character with
+const SOURCE = `define character.MIA {
   name = "MIA"
-end
+}
 
-define SAM as character with
+define character.SAM {
   name = "SAM"
-end
+}
 
 layout phone {
   stream.thread {
@@ -18,18 +18,18 @@ layout phone {
   }
 }
 
-style bubble {
-  @hide { opacity = 0; transition-duration = 0.22s }
+define style.bubble {
+  (@hide) { opacity = 0, transition_duration = "0.22s" }
 }
 
-style incoming {
-  @initial { opacity = 0 }
+define style.incoming {
+  (@initial) { opacity = 0 }
 }
 
-stream phone {
-  advance = auto
-  pause = 0.2s
-  clear = run
+define stream.phone {
+  advance = "auto"
+  pause = "0.2s"
+  clear = "run"
 }
 
 scene start

@@ -1,22 +1,22 @@
 import { describe, expect, test } from "vitest";
 import { compileUI, createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 
-const DEFS = `define BG as image with
+const DEFS = `define image.BG {
   src = "https://example.com/bg.png"
-end
+}
 
-animation pan_right {
+define animation.pan_right {
   keyframes {
-    background_position = right
+    background_position = "right"
   }
 }
 
-animation slow_pan {
+define animation.slow_pan {
   keyframes {
-    background_position = right
+    background_position = "right"
   }
   timing {
-    duration = 3s
+    duration = "3s"
   }
 }
 

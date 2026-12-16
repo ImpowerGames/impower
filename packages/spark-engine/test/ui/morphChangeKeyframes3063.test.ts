@@ -11,20 +11,20 @@ const BOX = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width
 
 const ASSETS = [{ uri: "inmemory:///box.svg", type: "image", name: "box", ext: "svg", data: BOX }] as any[];
 
-const morph = (name: string, keyframes: string, duration: number) => `morph ${name} {
-  method = match
+const morph = (name: string, keyframes: string, duration: number) => `define morph.${name} {
+  method = "match"
 ${keyframes ? `  keyframes {\n${keyframes}  }\n` : ""}  timing {
-    trigger = change
+    trigger = "change"
     duration = ${duration}
-    easing = linear
+    easing = "linear"
   }
 }
 `;
 
-const RIM_IN = morph("rim_in", "    from { rim { state = dialogue } }\n    to { rim { state = action } }\n", 0.04);
-const RIM_OUT = morph("rim_out", "    from { rim { state = action } }\n    to { rim { state = dialogue } }\n", 0.08);
-const WEDGE_UP = morph("wedge_up", "    to { header { state = on } }\n", 0.2);
-const RIM_TO_ACTION = morph("rim_to_action", "    to { rim { state = action } }\n", 0.06);
+const RIM_IN = morph("rim_in", '    (from) { rim { state = "dialogue" } }\n    (to) { rim { state = "action" } }\n', 0.04);
+const RIM_OUT = morph("rim_out", '    (from) { rim { state = "action" } }\n    (to) { rim { state = "dialogue" } }\n', 0.08);
+const WEDGE_UP = morph("wedge_up", '    (to) { header { state = "on" } }\n', 0.2);
+const RIM_TO_ACTION = morph("rim_to_action", '    (to) { rim { state = "action" } }\n', 0.06);
 const ANY = morph("any", "", 0.5);
 
 const source = (morphs: string[], looks: string[]) => `${morphs.join("\n")}
@@ -98,7 +98,7 @@ describe("a change morph's keyframes name the change it plays on (#3063)", () =>
 
   test("two equally specific morphs for one group play nothing there and log the conflict warning naming both", async () => {
     const warnings: string[] = [];
-    const twin = RIM_TO_ACTION.replace("morph rim_to_action", "morph rim_snap");
+    const twin = RIM_TO_ACTION.replace("define morph.rim_to_action", "define morph.rim_snap");
     const [, changed] = await writes(source([RIM_TO_ACTION, twin], ["rim.dialogue:header.off", "rim.action:header.off"]), 2, warnings);
     expect(changed.morph).toBeUndefined();
     expect(warnings).toEqual([expect.stringContaining("`rim_snap`, `rim_to_action` share group `rim`")]);
@@ -106,14 +106,14 @@ describe("a change morph's keyframes name the change it plays on (#3063)", () =>
 
   test("a tie on one group cuts that group only, while a morph that alone names another changing group still plays", async () => {
     const warnings: string[] = [];
-    const twin = RIM_TO_ACTION.replace("morph rim_to_action", "morph rim_snap");
+    const twin = RIM_TO_ACTION.replace("define morph.rim_to_action", "define morph.rim_snap");
     const [, changed] = await writes(source([RIM_TO_ACTION, twin, WEDGE_UP], ["rim.dialogue:header.off", "rim.action:header.on"]), 2, warnings);
     expect(played(changed)).toEqual([["wedge_up", 0.2, [{ header: "off" }, { header: "on" }]]]);
     expect(warnings).toEqual([expect.stringContaining("`rim_snap`, `rim_to_action` share group `rim`")]);
   });
 
   test("`when` is judged on the new look, so a less specific morph takes the group when a more specific one is excluded", async () => {
-    const gated = RIM_IN.replace("  method = match\n", "  method = match\n  when = header.on\n");
+    const gated = RIM_IN.replace('  method = "match"\n', '  method = "match"\n  when = "header.on"\n');
     const rimPlays = async (oldHeader: string, newHeader: string) => {
       const [, changed] = await writes(source([gated, RIM_TO_ACTION], [`rim.dialogue:header.${oldHeader}`, `rim.action:header.${newHeader}`]), 2);
       return played(changed).filter(([, , keyframes]: any) => keyframes.some((states: any) => "rim" in states)).map(([morph]: any) => morph);

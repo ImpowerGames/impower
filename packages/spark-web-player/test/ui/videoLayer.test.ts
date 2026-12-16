@@ -26,13 +26,13 @@ vi.setConfig({ testTimeout: 60_000 });
 const WAVE = "/file:/proj/bunny_wave.webm?v=1";
 const RAIN = "/file:/proj/rain.webm?v=1";
 
-const SOURCE = `define bunny_wave as video with
+const SOURCE = `define video.bunny_wave {
   src = "${WAVE}"
-end
+}
 
-define rain as video with
+define video.rain {
   src = "${RAIN}"
-end
+}
 
 
 
@@ -429,9 +429,9 @@ describe("a movie beside a morphed image", () => {
     iterations = infinite
   }
 `)}
-define rain as video with
+define video.rain {
   src = "${RAIN}"
-end
+}
 
 
 
@@ -515,13 +515,13 @@ async function playingWithSound(source: string) {
   return { h, media, cache, ...soundOf(h) };
 }
 
-const SOUND_SOURCE = `define bunny_wave as video with
+const SOUND_SOURCE = `define video.bunny_wave {
   src = "${WAVE}"
-end
+}
 
-define movie as mixer with
+define mixer.movie {
   gain = 0.25
-end
+}
 
 
 

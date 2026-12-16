@@ -15,16 +15,16 @@ type Player = Awaited<ReturnType<typeof createPlayerHarness>>;
 type Point = { uri: string; line: number };
 const held = { file: MAIN_URI, line: 1 };
 const dialogue = "scene start\n  The harbor is quiet.\nend\n";
-const definitions = `define parent_voice as synth with
+const definitions = `define synth.parent_voice {
   pitch = { frequency = 330 }
-end
-define ripple as parent_voice with
+}
+define synth.ripple as parent_voice {
   volume = 0.7
-end
+}
 `;
 const palette = "file:///palette/palette.sd";
 const selected = { uri: MAIN_URI, line: 7 };
-const decoy = "define decoy as synth with\n  pitch = { frequency = 880 }\nend\n";
+const decoy = "define synth.decoy {\n  pitch = { frequency = 880 }\n}\n";
 
 const latch = () => {
   let release!: () => void;
@@ -474,7 +474,7 @@ it.each([{ name: "parent_voice", line: 1 }, { name: "ripple", line: 4 }])(
 );
 
 it("keeps the same loop audible through consecutive dialogue beats", async () => {
-  const text = 'define theme as audio with\n  src = "https://example.com/theme.mp3"\nend\n' +
+  const text = 'define audio.theme {\n  src = "https://example.com/theme.mp3"\n}\n' +
     "scene start\n  ((play music theme))\n  First line.\n  Second line.\nend\n";
   const audio = createStandInAudio({ timed: true, fadeTails: true });
   const player = await createPlayerHarness({

@@ -10,9 +10,9 @@ import { StartPlayMessage } from "../../src/main/workers/messages/StartPlayMessa
 import { StopPlayMessage } from "../../src/main/workers/messages/StopPlayMessage";
 import { createPlayerHarness, MAIN_URI, settle } from "./playerHarness";
 
-const SOURCE = `define SPRITE_A as image with
+const SOURCE = `define image.SPRITE_A {
   src = "https://example.com/a.png"
-end
+}
 
 
 

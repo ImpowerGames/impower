@@ -21,13 +21,13 @@ const FILES = [
   { uri: "inmemory:///tom.svg", type: "image", name: "tom", ext: "svg", data: face },
 ];
 
-const SOURCE = `morph bend {
-  method = match
+const SOURCE = `define morph.bend {
+  method = "match"
   timing {
-    trigger = change
+    trigger = "change"
     duration = 0.5
     frame_rate = 512
-    easing = linear
+    easing = "linear"
   }
 }
 

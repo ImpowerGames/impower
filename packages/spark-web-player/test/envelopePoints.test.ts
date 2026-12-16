@@ -86,12 +86,12 @@ describe("envelope points in the synth inspector", () => {
   });
 
   it("removes a point, then the last local override, and adds a first point again", async () => {
-    const source = story + `define tap as synth with
+    const source = story + `define synth.tap {
   envelope = {
     attack = 0.002,
     points = { { time = 0, level = 1 }, { time = 0.02, level = 0.5 } }
   }
-end
+}
 `;
     const { controller, state, text } = setup(source);
     await controller.select({ uri, line: LINE });
@@ -99,23 +99,23 @@ end
     expect(text()).toContain("points = { { time = 0.02, level = 0.5 } }");
     await controller.select({ uri, line: LINE });
     expect(await controller.commit(removeEnvelopePoint(envelopePoints(state()!.target.synth), local(state()), 0))).toBe(true);
-    expect(text()).toBe(story + "define tap as synth with\n  envelope = {\n    attack = 0.002,\n  }\nend\n");
+    expect(text()).toBe(story + "define synth.tap {\n  envelope = {\n    attack = 0.002,\n  }\n}\n");
     await controller.select({ uri, line: LINE });
     expect(local(state())).toBe(false);
     expect(envelopePoints(state()!.target.synth)).toEqual([]);
 
     const synth = state()!.target.synth!;
     expect(await controller.commit(addEnvelopePoint(synth["envelope"], [], false, 5))).toBe(true);
-    expect(text()).toBe(story + "define tap as synth with\n  envelope = {\n    attack = 0.002,\n    points = { { time = 0, level = 1 } },\n  }\nend\n");
+    expect(text()).toBe(story + "define synth.tap {\n  envelope = {\n    attack = 0.002,\n    points = { { time = 0, level = 1 } },\n  }\n}\n");
   });
 
   it("copies inherited points into a local override and removing it exposes them again", async () => {
-    const source = story + `define base as synth with
+    const source = story + `define synth.base {
   envelope = { points = { { time = 0, level = 1 }, { time = 0.01, level = 0.5 } } }
-end
-define child as base with
+}
+define synth.child as base {
   volume = 0.4
-end
+}
 `;
     const { controller, state, text } = setup(source);
     await controller.select({ uri, line: 6 });
@@ -123,7 +123,7 @@ end
     const inherited = envelopePoints(state()!.target.synth);
     expect(inherited).toHaveLength(2);
     expect(await controller.commit(setEnvelopePoint(inherited, false, 1, "level", 0.25))).toBe(true);
-    expect(text()).toContain("define child as base with\n  volume = 0.4\n  envelope = { points = { { time = 0, level = 1 }, { time = 0.01, level = 0.25 } } }\nend");
+    expect(text()).toContain("define synth.child as base {\n  volume = 0.4\n  envelope = { points = { { time = 0, level = 1 }, { time = 0.01, level = 0.25 } } }\n}");
     await controller.select({ uri, line: 6 });
     expect(local(state())).toBe(true);
     const change = removeEnvelopePoint(envelopePoints(state()!.target.synth), true, 0);
@@ -136,12 +136,12 @@ end
   });
 
   it("keeps an inherited point's other fields, whatever their key, when the child copies the points", async () => {
-    const source = story + `define base as synth with
+    const source = story + `define synth.base {
   envelope = { points = { { time = 0, level = 1, ["label-text"] = "attack", shape = { curve = { 1, 2 } } } } }
-end
-define child as base with
+}
+define synth.child as base {
   volume = 0.4
-end
+}
 `;
     const { controller, state, text } = setup(source);
     await controller.select({ uri, line: 6 });
@@ -154,12 +154,12 @@ end
   });
 
   it("copies an inherited point's quoted key and unbounded number so the child compiles to the same fields", async () => {
-    const source = story + `define base as synth with
+    const source = story + `define synth.base {
   envelope = { points = { { time = 0, level = 1, ['say"hi'] = "x", ["a\\\\b"] = "y", marker = 1e309 } } }
-end
-define child as base with
+}
+define synth.child as base {
   volume = 0.4
-end
+}
 `;
     const { controller, state, text } = setup(source);
     await controller.select({ uri, line: 3 });
@@ -174,12 +174,12 @@ end
   });
 
   it("copies an inherited point's untouched numbers exactly when the child edits another field", async () => {
-    const source = story + `define base as synth with
+    const source = story + `define synth.base {
   envelope = { points = { { time = 0.0451234567891234, level = 1 } } }
-end
-define child as base with
+}
+define synth.child as base {
   volume = 0.4
-end
+}
 `;
     const { controller, state, text } = setup(source);
     await controller.select({ uri, line: 6 });
@@ -205,7 +205,7 @@ end
     const flat = [{ time: 0, level }, { time: 0.1, level }];
     const { point, index } = nextEnvelopePoint(envelope, flat, 5);
     expect(point).toEqual({ time: 0.05, level });
-    const { controller, state } = setup(story + "define tap as synth with\nend\n");
+    const { controller, state } = setup(story + "define synth.tap {\n}\n");
     await controller.select({ uri, line: LINE });
     const base = state()!.target.synth! as Record<string, Record<string, unknown>>;
     const synth = (points: unknown[]) => ({ ...base, envelope: { ...base["envelope"], ...envelope, level: 1, points } });
@@ -215,9 +215,9 @@ end
   });
 
   it("moves focus to a control the author can use after removing a point next to a calculated time", async () => {
-    const source = story + `define tap as synth with
+    const source = story + `define synth.tap {
   envelope = { points = { { time = 0.01 * 2, level = 1 }, { time = 0.1, level = 0 } } }
-end
+}
 `;
     const { controller, state } = setup(source);
     await controller.select({ uri, line: LINE });
@@ -315,9 +315,9 @@ end
   });
 
   it("highlights the record under the caret's column when records share a line", async () => {
-    const inline = story + `define tap as synth with
+    const inline = story + `define synth.tap {
   envelope = { points = { { time = 0.045, level = 0.035 }, { time = 0.046, level = 0.91 } } }
-end
+}
 `;
     const { controller, state } = setup(inline);
     const line = LINE + 1;
@@ -351,9 +351,9 @@ end
   });
 
   it("highlights no row while the caret is on a field after the points list on the same line", async () => {
-    const inline = story + `define tap as synth with
+    const inline = story + `define synth.tap {
   envelope = { points = { { time = 0.045, level = 0.035 }, { time = 0.046, level = 0.91 } }, attack = 0.01 }
-end
+}
 `;
     const { controller, state } = setup(inline);
     const line = LINE + 1;

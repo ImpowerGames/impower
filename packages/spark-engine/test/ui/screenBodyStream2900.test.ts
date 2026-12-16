@@ -2,9 +2,9 @@ import { describe, expect, test } from "vitest";
 import type { StreamEntry } from "../../src/game/modules/ui/types/StreamState";
 import { compileUI, createHarness, settle } from "./harness/uiTestHarness";
 
-const story = (screen: string, layout: string) => `define BUNNY as character with
+const story = (screen: string, layout: string) => `define character.BUNNY {
   name = "BUNNY"
-end
+}
 
 screen inbox {
 ${screen}

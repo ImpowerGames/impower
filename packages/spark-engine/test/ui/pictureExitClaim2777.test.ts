@@ -4,9 +4,9 @@ import { Coordinator } from "../../src/game/core/classes/Coordinator";
 import type { Game } from "../../src/game/core/classes/Game";
 import { createHarness, flushMicrotasks, type UIHarness } from "./harness/uiTestHarness";
 
-const SOURCE = `define SPRITE as image with
+const SOURCE = `define image.SPRITE {
   src = "https://example.com/hero.png"
-end
+}
 
 layout main {
   stage {
@@ -22,12 +22,12 @@ layout main {
   }
 }
 
-style dialogue {
-  @hide { opacity = 0 }
+define style.dialogue {
+  (@hide) { opacity = 0 }
 }
 
-style frame {
-  @showing(portrait) {
+define style.frame {
+  (@showing(portrait)) {
     opacity = 1
   }
 }
@@ -243,9 +243,9 @@ describe("a picture's exit claim ends however its exit ends (#2777)", () => {
     expect(marked(h)).not.toContain("portrait");
   });
 
-  const PAIR = `define SPRITE as image with
+  const PAIR = `define image.SPRITE {
   src = "https://example.com/hero.png"
-end
+}
 
 layout main {
   left {
@@ -260,11 +260,11 @@ layout main {
   }
 }
 
-style frame {
-  @showing(left) {
+define style.frame {
+  (@showing(left)) {
     opacity = 1
   }
-  @showing(right) {
+  (@showing(right)) {
     opacity = 1
   }
 }
@@ -347,9 +347,9 @@ end
 
   test("a for loop's iteration that leaves during the exit takes only its own picture out of the claim (#2777 round 3)", async () => {
     const h = createHarness(
-      `define SPRITE as image with
+      `define image.SPRITE {
   src = "https://example.com/hero.png"
-end
+}
 
 store items = {1, 2}
 
@@ -365,8 +365,8 @@ layout gallery {
   end
 }
 
-style frame {
-  @showing(face) {
+define style.frame {
+  (@showing(face)) {
     opacity = 1
   }
 }
@@ -397,13 +397,13 @@ style frame {
 
   test("a picture inside a stream entry is never written by a picture target, so it never holds a claim (#2777 round 3)", async () => {
     const h = createHarness(
-      `define SPRITE as image with
+      `define image.SPRITE {
   src = "https://example.com/hero.png"
-end
+}
 
-define RAFFLES as character with
+define character.RAFFLES {
   name = "RAFFLES"
-end
+}
 
 layout phone {
   thread {
@@ -418,8 +418,8 @@ layout phone {
   }
 }
 
-style frame {
-  @showing(face) {
+define style.frame {
+  (@showing(face)) {
     opacity = 1
   }
 }
@@ -457,9 +457,9 @@ end
 
   test("a layout its screen moves to another slot during the exit leaves no claim on its old elements (#2777 round 3)", async () => {
     const h = createHarness(
-      `define SPRITE as image with
+      `define image.SPRITE {
   src = "https://example.com/hero.png"
-end
+}
 
 store left = true
 
@@ -477,8 +477,8 @@ layout home in menu {
   }
 }
 
-style frame {
-  @showing(face) {
+define style.frame {
+  (@showing(face)) {
     opacity = 1
   }
 }
@@ -504,9 +504,9 @@ style frame {
   });
 
   test("two targets shown and hidden with exits in one line keep their marks until their own reports", async () => {
-    const source = `define SPRITE as image with
+    const source = `define image.SPRITE {
   src = "https://example.com/hero.png"
-end
+}
 
 layout main {
   first #clear {
@@ -517,11 +517,11 @@ layout main {
   }
 }
 
-style frame {
-  @showing(first) {
+define style.frame {
+  (@showing(first)) {
     opacity = 1
   }
-  @showing(second) {
+  (@showing(second)) {
     opacity = 1
   }
 }
