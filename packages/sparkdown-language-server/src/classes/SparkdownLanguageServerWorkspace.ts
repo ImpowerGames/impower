@@ -629,9 +629,16 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
   }
 
   protected carryShownMorphs(program: SparkProgram, previous: SparkProgram | undefined) {
-    const keys = new Set(this.programMorphRefs(program).map(({ ref }) => ref.key));
-    const baked = [...keys].every((key) => this.morphDiagnostics.has(key));
-    this.shownMorphs.set(program, baked ? keys : ((previous && this.shownMorphs.get(previous)) ?? new Set<string>()));
+    if (this.programMorphRefs(program).every(({ ref }) => this.morphDiagnostics.has(ref.key))) {
+      this.shownMorphs.delete(program);
+      return;
+    }
+    const shown = previous ? (this.shownMorphs.get(previous) ?? this.morphKeys(previous)) : new Set<string>();
+    this.shownMorphs.set(program, shown);
+  }
+
+  protected morphKeys(program: SparkProgram): ReadonlySet<string> {
+    return new Set(this.programMorphRefs(program).map(({ ref }) => ref.key));
   }
 
   protected programMorphEditorDiagnostics(program: SparkProgram): Map<string, MorphEditorDiagnostic[]> {
@@ -640,13 +647,12 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     const generation = this._morphDiagnosticsGeneration ?? 0;
     const shown = this.shownMorphs.get(program);
     if (cached?.generation === generation && cached.shown === shown) return cached.byUri;
+    const consumers = this.programMorphRefs(program);
     const byUri = morphEditorDiagnostics(
-      this.programMorphRefs(program)
-        .filter(({ ref }) => !shown || shown.has(ref.key))
-        .map((consumer) => ({
-          ...consumer,
-          diagnostics: this.morphDiagnostics.get(consumer.ref.key) ?? [],
-        })),
+      (shown ? consumers.filter(({ ref }) => shown.has(ref.key)) : consumers).map((consumer) => ({
+        ...consumer,
+        diagnostics: this.morphDiagnostics.get(consumer.ref.key) ?? [],
+      })),
     );
     cache.set(program, { generation, shown, byUri });
     return byUri;
@@ -721,7 +727,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
       if (controller.signal.aborted) return;
       if (owner && this._entryPrograms.get(owner) !== program) return;
       const shown = this.shownMorphs.get(program);
-      this.shownMorphs.set(program, new Set(consumers.map(({ ref }) => ref.key)));
+      this.shownMorphs.delete(program);
       const uris = new Set(
         consumers
           .filter(({ ref }) => pending.has(ref.key) || !shown?.has(ref.key))
