@@ -918,7 +918,7 @@ await check("clicks that overlap are each matched to their own line's paint, and
       [pressed(1300), caretOn(1303, 12), reachedAt(1390, 12)],
       beatAt(12, 3, { received: 1380, fired: 1650, painted: 1660, portraits: ["hero_shy"] }),
       [pressed(1600), caretOn(1603, 14), reachedAt(1720, 14)],
-      beatAt(15, 4, { received: 1700, fired: 1690, painted: 1705, portraits: ["hero_sad", "hero_shy"] }),
+      beatAt(15, 4, { received: 1690, fired: 1700, painted: 1705, portraits: ["hero_sad", "hero_shy"] }),
       [pressed(1900), caretOn(1903, 20), reachedAt(1960, 20)],
       beatAt(21, 5, { received: 1940, fired: 1950, painted: 1955, portraits: ["hero_shy"] }),
     ],
@@ -936,11 +936,19 @@ await check("clicks that overlap are each matched to their own line's paint, and
       [20, 55, false, false, undefined],
     ],
   );
-  assert.equal(samples[2].beatLine, 15);
+  assert.deepEqual([samples[2].beatLine, samples[2].fired], [15, 100]);
   const summary = measureModule.summarizeWalk(samples);
   assert.deepEqual([summary.clicks, summary.samples, summary.overtaken, summary.failures], [4, 3, 1, 0]);
   assert.deepEqual(summary.ms, { min: 55, median: 105, max: 110, p90: 110 });
   assert.deepEqual([summary.firstPortrait.ms.median, summary.otherLines.ms.median, summary.otherLines.samples], [105, 110, 2]);
+});
+
+await check("a click the page handles, or whose beat arrives, only after the next press is overtaken (I-3552)", () => {
+  const handledLate = walked([[{ t: 1350, ts: 1000, kind: "click" }, caretOn(1352, 10)], [{ t: 1353, ts: 1300, kind: "click" }, caretOn(1355, 12), reachedAt(1400, 12)], beatAt(12, 2, { received: 1390, fired: 1395, painted: 1410 })], 10, 12);
+  assert.deepEqual(handledLate.map((s) => [s.overtaken, s.ms, s.failure]), [[true, undefined, undefined], [undefined, 110, undefined]]);
+  assert.deepEqual(handledLate.map((s) => s.events.filter((e) => e.kind === "click").map((e) => e.ts)), [[1000], [1300]]);
+  const receivedLate = walked([[pressed(1300), caretOn(1303, 12), reachedAt(1595, 12)], beatAt(12, 3, { received: 1605 }), [pressed(1600), caretOn(1603, 14), reachedAt(1700, 14)], beatAt(14, 4, { received: 1690, fired: 1695, painted: 1710 })], 12, 14);
+  assert.deepEqual(receivedLate.map((s) => [s.overtaken, s.noBeat, s.ms]), [[true, undefined, undefined], [undefined, undefined, 110]]);
 });
 
 await check("a walked line that shows another line's beat, or the one on screen, is set apart, and a click that goes wrong fails (I-3552)", () => {
@@ -952,7 +960,9 @@ await check("a walked line that shows another line's beat, or the one on screen,
   const failed = walked([[pressed(100), caretOn(102, 11)], [pressed(200)], [pressed(300), caretOn(302, 14)]], 10, 12, 14);
   assert.deepEqual(failed.map((s) => s.failure), ["the click put the caret on line 11, not line 10", "the click on line 12 did not move the caret", "the last click, on line 14, never reached its line"]);
   const unpainted = walked([[pressed(100), caretOn(102, 10), reachedAt(150, 10)], beatAt(10, 2, { received: 130 })], 10);
-  assert.match(unpainted[0].failure, /line 10, reached its line, but no frame finished after its beat fired/);
+  assert.match(unpainted[0].failure, /no frame finished after the beat of line 10 was received, and it never fired/);
+  const unfinished = walked([[pressed(100), caretOn(102, 10), reachedAt(150, 10)], beatAt(10, 2, { received: 130, fired: 140 })], 10);
+  assert.match(unfinished[0].failure, /no frame finished after the beat of line 10 fired/);
   assert.throws(() => walked([[pressed(100)]], 10, 12), /1 of 2 clicks were recorded/);
 });
 
@@ -991,6 +1001,15 @@ await check("a walk clicks the first line of each beat the script shows, and lis
   assert.throws(() => measureModule.walkPlan(script, { first: 4, last: 7 }), /hold 1 line\(s\) to click/);
 });
 
+await check("a walk clicks the blocks under a choice, and a comment between two beats of a block takes neither (I-3552)", () => {
+  const planOf = (...lines) => measureModule.walkPlan(["scene MAIN", ...lines].join("\n"), { first: 2, last: lines.length + 1 });
+  const choice = planOf("  + Ask about the letters:", "    HERO:", "      Which letters?", "    RIVAL: // aside", "      None.");
+  assert.deepEqual(choice.clicked.map((c) => [c.line, c.last]), [[2, 2], [3, 4], [5, 6]]);
+  const comment = planOf("  HERO:", "    Hello. > // waits", "    // pause for effect", "    Goodbye.", "  Thunder.");
+  assert.deepEqual(comment.clicked.map((c) => [c.line, c.last]), [[2, 3], [5, 5], [6, 6]]);
+  assert.deepEqual(comment.skipped.map((s) => [s.line, s.reason]), [[3, "in the beat of the line above"], [4, "comment or heading"]]);
+});
+
 await check("a run whose median is over its budget fails, and one without a budget never does", () => {
   const summary = summarize([{ ms: 80 }, { ms: 120 }, { ms: 130 }]);
   assert.equal(overBudget(summary, 100), true);
@@ -1011,7 +1030,7 @@ await check("a fixture click takes no word, and one that would leave the line it
   assert.deepEqual(measureModule.fixtureTarget(parseMeasureArgs(["--fixture", "--structural"]), fixture), { line: 2417, word: undefined });
 });
 
-function clickPage(text, { slip = 0, step = 1000, paintAfter = () => 80 } = {}) {
+function clickPage(text, { slip = 0, step = 1000, paintAfter = () => 80, beatsLast = false } = {}) {
   const uri = "file://local/main.sd";
   const lines = text.split("\n");
   const ROW = 20;
@@ -1025,6 +1044,7 @@ function clickPage(text, { slip = 0, step = 1000, paintAfter = () => 80 } = {}) 
   let beats = 0;
   const window = { __measureLog: [], __measureState: null };
   const log = window.__measureLog;
+  const held = [];
   const clicks = [];
   const lineAtY = (y) => {
     const row = Math.floor((y - TOP) / ROW);
@@ -1039,9 +1059,10 @@ function clickPage(text, { slip = 0, step = 1000, paintAfter = () => 80 } = {}) 
       shown = starts;
       const beat = `main.sd:${starts + 1} #${++beats}`;
       const painted = at + paintAfter(line + 1);
-      log.push({ t: at + 30, kind: "received", beat }, { t: painted - 10, kind: "fired", beat }, { t: painted, kind: "painted", beat, portraits: /\[\[(.+)\]\]/.exec(lines[starts])?.slice(1) ?? [] });
+      (beatsLast ? held : log).push({ t: at + 30, kind: "received", beat }, { t: painted - 10, kind: "fired", beat }, { t: painted, kind: "painted", beat, portraits: /\[\[(.+)\]\]/.exec(lines[starts])?.slice(1) ?? [] });
     }
     log.push({ t: at + 50, kind: "state", completion: null, position, programVersion: 1 });
+    (beatsLast ? held : log).push(measure(at + 45, 1, "player displayPreview path full"));
   };
   const page = {
     evaluate: async (fn, arg) => {
@@ -1070,12 +1091,16 @@ function clickPage(text, { slip = 0, step = 1000, paintAfter = () => 80 } = {}) 
     waitForFunction: async (predicate, arg) => {
       globalThis.window = window;
       try {
-        if (!predicate(arg)) throw new Error("timed out");
+        if (!predicate(arg)) {
+          log.push(...held.splice(0));
+          if (!predicate(arg)) throw new Error("timed out");
+        }
       } finally {
         delete globalThis.window;
       }
     },
     mouse: {
+      move: async () => {},
       wheel: async (x, y) => void (center += Math.round(y / ROW)),
       click: async (x, y) => {
         const at = (clock += step);
@@ -1114,6 +1139,16 @@ await check("a walk down the fixture matches each click to its own line's paint 
   assert.ok(report.summary.firstPortrait.samples > 0);
   assert.deepEqual(report.skipped, plan.skipped);
   assert.notEqual(run.exitCode, 1);
+});
+
+await check("a click and a walk's last click wait for their own beat when the line is reached first (I-3552)", async () => {
+  const text = buildPreviewFixture().files.get("main.sd");
+  for (const args of [["--click", "--from", "2", "--line", "4", "--samples", "1"], ["--walk", "2-8", "--pace", "1"]]) {
+    const editor = clickPage(text, { beatsLast: true });
+    const { report } = await runMeasure(["--fixture", ...args, "--warmup", "0", "--settle", "0"], { withEditor: async (fn) => fn({ page: editor.page, url: "http://localhost:1", consoleLines: [] }) });
+    assert.equal(report.error, undefined, report.error);
+    assert.deepEqual([report.samples.at(-1).failure, report.samples.at(-1).ms], [undefined, 80], args[0]);
+  }
 });
 
 await check("a click run clicks the line it measures, whether or not that line was on screen with the parked one, and times each click", async () => {

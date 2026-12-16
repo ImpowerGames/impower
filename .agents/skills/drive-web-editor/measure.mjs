@@ -191,6 +191,7 @@ export const WALK_PACE_MS = 1000;
 const WALK_AIM_MS = 150;
 
 const DIRECTIVES_ONLY = /^((\[\[[^\]]*\]\]|\(\([^)]*\)\))\s*)+$/;
+const CHOICE = /^[+*-]\s/;
 const indentOf = (line) => /^\s*/.exec(line)[0].length;
 
 export function walkPlan(text, { first, last }) {
@@ -211,14 +212,18 @@ export function walkPlan(text, { first, last }) {
       continue;
     }
     if (block && indentOf(raw) <= block.indent) block = null;
+    if ((!block || block.continued) && /^(\/\/|#)/.test(own)) {
+      skip("comment or heading");
+      continue;
+    }
     if (block && !block.continued) {
       skip("in the beat of the line above");
       clicked.at(-1).last = line;
     } else if (!block && DIRECTIVES_ONLY.test(own)) skip("only directives");
-    else if (!block && /^(\/\/|#)/.test(own)) skip("comment or heading");
     else clicked.push({ line, last: line, text: own });
-    if (!block && own.endsWith(":")) block = { indent: indentOf(raw) };
-    if (block) block.continued = own.endsWith(">");
+    const bare = own.replace(/\s+(\/\/|#).*$/, "");
+    if (!block && bare.endsWith(":") && !CHOICE.test(own)) block = { indent: indentOf(raw) };
+    if (block) block.continued = bare.endsWith(">");
   }
   if (clicked.length < 2) throw new Error(`lines ${first} to ${last} hold ${clicked.length} line(s) to click, and a walk needs one to stand on and one to click`);
   return { clicked, skipped };
@@ -450,6 +455,8 @@ function timeClick(events, click, received, reached) {
   };
 }
 
+const unpainted = (line, fired) => `no frame finished after the beat of line ${line} ${fired ? "fired" : "was received, and it never fired"}`;
+
 export function attributeClickSample(events, target) {
   const click = events.find((e) => e.kind === "click");
   if (!click) return { failure: "no pointerdown was recorded" };
@@ -462,7 +469,7 @@ export function attributeClickSample(events, target) {
   const received = events.findLast((e) => e.kind === "received" && e.t >= from);
   if (!received) return { reached: ms(reached.t - from), failure: `line ${target.line + 1} shows the beat that was on screen already, so the click painted nothing` };
   const sample = timeClick(events, click, received, reached);
-  if (sample.ms == null) sample.failure = `no frame finished after the beat of line ${target.line + 1} ${sample.fired == null ? "was received, and it never fired" : "fired"}`;
+  if (sample.ms == null) sample.failure = unpainted(target.line + 1, sample.fired != null);
   return sample;
 }
 
@@ -481,20 +488,21 @@ export function attributeWalk(events, clicked, uri) {
   return clicks.map((click, i) => {
     const from = pressedAt(click);
     const next = clicks[i + 1] ? pressedAt(clicks[i + 1]) : Infinity;
-    const own = events.filter((e) => (e.start ?? e.ts ?? e.t) >= from && e.t < next);
+    const own = events.filter((e) => e === click || (e.kind !== "click" && (e.start ?? e.t) >= from && e.t < next));
     const { line, last, text } = clicked[i];
     const sample = { line, text, events: own };
-    const caret = own.find((e) => e.kind === "caret");
+    const caret = events.find((e) => e.kind === "caret" && e.t >= click.t && e.t < (clicks[i + 1]?.t ?? Infinity));
     if (caret?.line !== line - 1) return { ...sample, failure: caret ? `the click put the caret on line ${caret.line + 1}, not line ${line}` : `the click on line ${line} did not move the caret` };
     const reached = reachedLine(own, from, { uri, line: line - 1 });
-    const beats = own.filter((e) => e.kind === "received" && e.beat.startsWith(script) && beatLine(e.beat) >= line);
+    const beats = events.filter((e) => e.kind === "received" && e.t >= from && e.beat.startsWith(script) && beatLine(e.beat) >= line);
     const received = beats.findLast((e) => beatLine(e.beat) <= last);
+    const other = beats.find((e) => e.t < next);
     const painted = received && own.find((e) => e.kind === "painted" && e.beat === received.beat);
     if (painted) return { ...sample, ...timeClick(own, click, received, reached), firstPortrait: firstLooks.has(painted) };
-    if (!received && beats.length) return { ...sample, noBeat: `shows the beat of line ${beatLine(beats[0].beat)}` };
+    if (!received && other) return { ...sample, noBeat: `shows the beat of line ${beatLine(other.beat)}` };
     if (reached && !received) return { ...sample, noBeat: "shows no beat of its own" };
     if (next !== Infinity) return { ...sample, overtaken: true };
-    return { ...sample, failure: `the last click, on line ${line}, ${reached ? "reached its line, but no frame finished after its beat fired" : "never reached its line"}` };
+    return { ...sample, failure: received ? unpainted(line, own.some((e) => e.kind === "fired" && e.beat === received.beat)) : `the last click, on line ${line}, never reached its line` };
   });
 }
 
@@ -629,35 +637,32 @@ async function watchBeats(page) {
   await page.evaluate(() => {
     const log = window.__measureLog;
     const w = document.querySelector("#iframe").contentWindow;
-    const requestFrame = w.requestAnimationFrame.bind(w);
     const mark = w.performance.mark.bind(w.performance);
-    let inFrame = false;
-    w.requestAnimationFrame = (callback) =>
-      requestFrame((time) => {
-        inFrame = true;
-        try {
-          callback(time);
-        } finally {
-          inFrame = false;
-        }
+    const deeperThanAnyLayer = 200;
+    const box = w.document.createElement("div");
+    box.style.cssText = "position:fixed;width:1px;height:1px;visibility:hidden;contain:strict";
+    w.document.documentElement.append(box);
+    let sized = box;
+    for (let depth = 0; depth < deeperThanAnyLayer; depth++) sized = sized.appendChild(w.document.createElement("div"));
+    sized.style.cssText = "width:1px;height:1px";
+    const afterFrame = (finished) => {
+      const observer = new w.ResizeObserver(() => {
+        observer.disconnect();
+        w.scheduler.postTask(finished, { priority: "user-blocking" });
       });
+      observer.observe(sized);
+    };
     w.performance.mark = (name, options) => {
       const entry = mark(name, options);
       const [, kind, beat] = /^beat (received|fired) (.+)$/.exec(name) ?? [];
       if (!kind) return entry;
       log.push({ t: performance.now(), kind, beat });
-      const frameFinished = () =>
-        w.scheduler.postTask(
-          () => {
-            const t = performance.now();
-            const portraits = [...new Set([...w.document.querySelectorAll(".portrait [image]")].filter((el) => el.checkVisibility({ visibilityProperty: true })).map((el) => el.getAttribute("image")))];
-            log.push({ t, kind: "painted", beat, portraits });
-          },
-          { priority: "user-blocking" },
-        );
       if (kind === "fired") {
-        if (inFrame) frameFinished();
-        else requestFrame(frameFinished);
+        afterFrame(() => {
+          const t = performance.now();
+          const portraits = [...new Set([...w.document.querySelectorAll(".portrait [image]")].filter((el) => el.checkVisibility({ visibilityProperty: true })).map((el) => el.getAttribute("image")))];
+          log.push({ t, kind: "painted", beat, portraits });
+        });
       }
       return entry;
     };
@@ -696,8 +701,9 @@ const clickShown = (at) => {
   const log = window.__measureLog;
   const pressed = log.findLast((e) => e.kind === "click")?.t ?? Infinity;
   const since = log.filter((e) => e.t >= pressed);
-  const received = since.findLast((e) => e.kind === "received");
-  return since.some((e) => e.kind === "state" && e.position?.uri === at.uri && e.position?.line === at.line) && (!received || since.some((e) => e.kind === "painted" && e.beat === received.beat));
+  const received = since.findLast((e) => e.kind === "received" && Number(/:(\d+) #/.exec(e.beat)?.[1]) >= (at.from ?? 0));
+  const displayed = since.some((e) => e.kind === "measure" && e.name.startsWith("player displayPreview path "));
+  return since.some((e) => e.kind === "state" && e.position?.uri === at.uri && e.position?.line === at.line) && (received ? since.some((e) => e.kind === "painted" && e.beat === received.beat) : displayed);
 };
 const takesClick = ({ x, y }) => {
   let el = document.elementFromPoint(x, y);
@@ -1082,8 +1088,10 @@ async function measureRun(options, deps) {
           await notify(page, "editor/select", { ...caretAt(standing.line), userEvent: true, scrollIntoView: "center" });
           if (!(await waitInPage(page, standsAt, { uri, line: standing.line - 1 }, options.timeout))) throw new Error(`the preview never reached line ${standing.line}, where the walk starts`);
           await page.waitForTimeout(options.settle + 1500);
-          const middle = (await pointOf(standing.line))?.y;
-          if (middle == null) throw new Error(`line ${standing.line} is not on screen, so the walk cannot start`);
+          const start = await pointOf(standing.line);
+          if (!start) throw new Error(`line ${standing.line} is not on screen, so the walk cannot start`);
+          const middle = start.y;
+          await page.mouse.move(start.x, start.y);
           const aimAt = async (line) => {
             for (let attempt = 0; attempt < 20; attempt++) {
               const point = await pointOf(line);
@@ -1106,7 +1114,7 @@ async function measureRun(options, deps) {
             due = Math.max(due, performance.now()) + options.pace;
           }
           await Promise.all(presses);
-          await waitInPage(page, clickShown, { uri, line: lines.at(-1).line - 1 }, options.timeout);
+          await waitInPage(page, clickShown, { uri, line: lines.at(-1).line - 1, from: lines.at(-1).line }, options.timeout);
           await page.waitForTimeout(options.settle);
           const samples = attributeWalk(await takeLog(page), lines, uri);
           report.samples = samples.map((sample, i) => ({ index: i + 1, warmup: i < options.warmup, ...sample }));
