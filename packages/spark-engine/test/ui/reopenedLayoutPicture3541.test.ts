@@ -1,7 +1,8 @@
 import { describe, expect, test } from "vitest";
 import type { Clock } from "../../src/game/core/classes/Clock";
 import { Coordinator } from "../../src/game/core/classes/Coordinator";
-import { createHarness, flushMicrotasks, type UIHarness } from "./harness/uiTestHarness";
+import { clickToContinue } from "./harness/reactiveDrivers";
+import { createHarness, flushMicrotasks, settle, type UIHarness } from "./harness/uiTestHarness";
 
 const DEFS = `define SEAL as image with
   src = "https://example.com/seal.svg"
@@ -419,6 +420,57 @@ end
     await play(h, "Fourth.");
     const after = await start(source, { loadCheckpoint: h.game.save() });
     expect([drawn(after, "bare", 0), drawn(after, "bare", 1)]).toEqual([[["PLAIN"]], [["PLAIN"]]]);
+  });
+
+  test("is empty again when the reader steps back from a line that filled it", async () => {
+    const h = createHarness(
+      `${DEFS}
+layout board { bare { image } }
+${HOLDER}
+scene start
+  [[open board]] [[open holder]] [[show bare SEAL]] First.
+  [[close board]] Second.
+  [[open board]] Third.
+  Fourth.
+  [[show bare PLAIN]] Fifth.
+end
+`,
+      0,
+      {
+        reactive: true,
+        autoOpenAll: false,
+        beforeConnect: (game: any) => {
+          game.context.system.previewing = undefined;
+          game.context.system.composeBeats = true;
+        },
+      },
+    );
+    await h.ready;
+    h.game.start();
+    for (let i = 0; i < 12 && h.game.story.currentText?.trim() !== "Fifth."; i += 1) {
+      await settle(h);
+      await clickToContinue(h);
+    }
+    await settle(h);
+    expect(h.game.story.currentText?.trim()).toBe("Fifth.");
+    const ui = h.game.module.ui;
+    const inLayout = (layout: string) => ui.findIds("bare").find((id) => id.includes(layout))!;
+    const last = (id: string) =>
+      wire(h.messages)
+        .filter(
+          (m: any) =>
+            m?.method === "ui/write-image" && (m.params.elements?.includes(id) ?? m.params.target === "bare"),
+        )
+        .at(-1)
+        ?.params.instructions.flatMap((i: any) => i.content?.imageNames ?? i.control);
+    expect(last(inLayout("board"))).toEqual(["PLAIN"]);
+
+    h.reset();
+    expect((await h.game.rollBack("beat")).moved).toBe(true);
+    await settle(h);
+    expect(h.game.story.currentText?.trim()).toBe("Fourth.");
+    expect(last(inLayout("holder"))).toEqual(["SEAL"]);
+    expect(last(inLayout("board"))).toEqual([]);
   });
 
   test("keeps the picture of a screen that stays while its layouts take turns", async () => {

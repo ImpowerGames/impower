@@ -3001,9 +3001,7 @@ export class Game<T extends M = {}> {
       ),
     ];
     for (const target of stage.image) {
-      if (!now.image?.[target]) {
-        cleared.push(ui.image.clear(target));
-      }
+      cleared.push(now.image?.[target] ? ui.image.clearUnsaved(target) : ui.image.clear(target));
     }
     for (const [target, keys] of stage.style) {
       const unset = unsetKeys(keys, now.style?.[target]);

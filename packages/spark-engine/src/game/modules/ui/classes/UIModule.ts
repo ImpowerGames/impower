@@ -11090,6 +11090,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         }
       }
 
+      async clearUnsaved(target: string) {
+        const emptied = new Set($._state.pictureCleared ?? []);
+        const elements = $.textElements(target).filter((el) => emptied.has($.elementPath(el) ?? ""));
+        if (elements.length > 0) {
+          await this.applyChanges(target, null, true, undefined, undefined, false, elements);
+        }
+      }
+
       async clearAll(targets: string[]) {
         await Promise.all(targets.map((target) => this.clear(target)));
       }

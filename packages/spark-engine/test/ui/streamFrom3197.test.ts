@@ -275,6 +275,37 @@ async function pressHeld(h: Harness) {
 }
 
 describe("a `#from` entry's appearance, a close's own exit and a click (I-3197)", () => {
+  test("a picture held in a layout that closes while its entry travels is neither saved nor passed to the layout that replaces it (#3541)", async () => {
+    const script = `define SEAL as image with
+  src = "https://example.com/seal.svg"
+end
+
+define PLAIN as image with
+  src = "https://example.com/plain.svg"
+end
+
+style emblem { image = PLAIN }
+
+${source(
+  "  clear = run",
+  `
+MIA [receive]: one
+[[show emblem SEAL]]
+SAM [send]: reply >
+[[close phone]] [[open phone]] MIA [receive]: later
+`,
+).replace("  handset {", "  emblem { image }\n  handset {")}`;
+    const h = await startHeld(script, "reply");
+    const held = () => JSON.stringify(ui(h)._state.styleImage ?? {});
+    expect(held()).toContain("SEAL");
+    const leaving = ui(h)._mountedLayouts.get("phone").element;
+    await pressHeld(h);
+    expect(ui(h).attached(leaving)).toBe(true);
+    expect(ui(h)._mountedLayouts.get("phone").element === leaving).toBe(false);
+    expect(held()).not.toContain("SEAL");
+    expect(JSON.stringify(JSON.parse(h.game.save()).modules.ui)).not.toContain("SEAL");
+  });
+
   test("with no clear the entry's `@show` starts with its move rather than after it", async () => {
     const h = await startHeld(
       source(
