@@ -220,32 +220,6 @@ export function readWrittenMorphs(scripts: readonly (MorphScript & { uri: string
   return morphs;
 }
 
-export function collectEffectiveMorphs(
-  scripts: readonly (MorphScript & { uri: string })[],
-  context: Context,
-  inherit: (base: any, override: any) => any,
-  lookup?: VariableLookup,
-): Map<string, Record<string, unknown>> {
-  const result = new Map<string, Record<string, unknown>>();
-  const morphs = readWrittenMorphs(scripts, lookup).filter((m) => m.name);
-  if (morphs.length === 0) return result;
-  const written = new Map<string, Record<string, unknown>>();
-  const parents = new Map<string, string>();
-  for (const morph of morphs) {
-    written.set(morph.name, morph.own.struct);
-    const parentNode = getDescendent("LuauDefineParentName", morph.node);
-    const script = scripts.find((s) => s.uri === morph.uri)!;
-    const parent = parentNode ? script.read(parentNode.from, parentNode.to).trim() : "";
-    if (parent) parents.set(morph.name, parent);
-  }
-  const base = (context["morph"] ?? {})["$default"] as Record<string, unknown> | undefined;
-  for (const morph of morphs) {
-    const ancestors = morphAncestors(morph.name, written, parents, context);
-    result.set(morph.name, effectiveMorph(base, ancestors, morph.own.struct, inherit));
-  }
-  return result;
-}
-
 export function collectMorphIssues(
   scripts: readonly (MorphScript & { uri: string })[],
   context: Context,

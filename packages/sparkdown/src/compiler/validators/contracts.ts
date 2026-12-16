@@ -31,6 +31,13 @@ export interface ProjectInputs {
   context?: object;
   implicitNames?: ReadonlyMap<string, ReadonlyMap<number, readonly string[]>>;
   factKeys?: (validator: string) => ReadonlySet<string>;
+  writtenMorphs?: ReadonlyMap<string, WrittenMorphInput>;
+}
+
+export interface WrittenMorphInput {
+  own: Record<string, unknown>;
+  parent: string;
+  unread: boolean;
 }
 
 export interface InputTable<Key, Value> {

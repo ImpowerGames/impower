@@ -339,6 +339,10 @@ class Session {
     readonly overlay: Layer | undefined,
   ) {}
 
+  refreshInputs(): void {
+    this._inputs = undefined;
+  }
+
   protected get writable(): Layer {
     return this.overlay ?? this.canonical;
   }
@@ -560,7 +564,8 @@ export class ProjectValidationRunner {
     if (plan.commit) {
       this._revision += 1;
     }
-    const context = plan.context();
+    const published = plan.context();
+    const context = published && { ...published };
     const factKeys = new Map<string, Set<string>>();
     const keysOf = (validator: string): ReadonlySet<string> => {
       let keys = factKeys.get(validator);
@@ -593,6 +598,7 @@ export class ProjectValidationRunner {
         return { evaluated: 0, reused: 0 };
       });
     }
+    session.refreshInputs();
     if (plan.commit) {
       let outcomes: PlacedOutcome[] = [];
       let scripts: ValidationScripts | undefined;

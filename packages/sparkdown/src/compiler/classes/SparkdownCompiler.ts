@@ -6,12 +6,13 @@ import { configDefineKind, headerTypeNode } from "../utils/defineParts";
 import { ASSET_TYPES } from "../constants/assetTypes";
 import { fingerprintSource } from "../utils/fingerprintSource";
 import {
-  collectEffectiveMorphs,
   collectMorphIssues,
   findMorphNodes,
   type LocatedMorphIssue,
   type MorphScript,
+  readWrittenMorphs,
 } from "../morph/collectMorphDiagnostics";
+import { morphTables, type MorphTables } from "../validators/tables/morphs";
 import {
   contextReadsFingerprint,
   holdContextReads,
@@ -24,7 +25,7 @@ import {
   unresolvedNameOf,
 } from "../types/DiagnosticCode";
 import type { OpaquePass } from "../validators/OpaquePass";
-import type { ProjectInputs, ProjectLocation } from "../validators/contracts";
+import type { ProjectInputs, ProjectLocation, ProjectReadView, WrittenMorphInput } from "../validators/contracts";
 import { GROUP_VALIDATORS, PASS_SUPPRESSES, PROJECT_CHECKS, STATEMENT_VALIDATORS } from "../validators/registry";
 import { playRefusalIn } from "../validators/statement/startScene";
 import { reconcileDiagnostics } from "../utils/reconcileDiagnostics";
@@ -693,13 +694,13 @@ export class SparkdownCompiler {
   >;
   protected _variableLiterals: VariableLiterals = new Map();
   protected _styleVariables: ReadonlyMap<string, VariableFields> = new Map();
-  protected _effectiveMorphsCache?: {
+  protected _writtenMorphs?: {
     scripts: string;
-    holds: (context: NonNullable<SparkProgram["context"]>) => boolean;
     variableReads: ReadonlyMap<string, VariableLiteral | null | undefined>;
-    morphs: Map<string, Record<string, unknown>>;
-    signature: string;
+    morphs: ReadonlyMap<string, WrittenMorphInput>;
   };
+  protected _effectiveMorphs?: { entries: [string, Record<string, unknown>][]; signature: string };
+  protected readonly _morphTables: MorphTables = morphTables((base, override) => this.inheritDefaults(base, override));
   protected _morphChannelBases: {
     signature: string;
     reads: ContextReads;
@@ -2129,8 +2130,14 @@ export class SparkdownCompiler {
       opaque("engine-channels", "populateEngineChannels", () => this.populateEngineChannels(program)),
       opaque("image-things", "populateImageThings", () => this.populateImageThings(program)),
       opaque("style-images", "populateStyleImages", () => this.populateStyleImages(program)),
-      opaque("morph-channel", "populateMorphChannel", () => this.populateMorphChannel(program)),
     ];
+    const morphChannel: FieldPass = {
+      name: "populateMorphChannel",
+      fill: (filled, read) => {
+        this.populateMorphChannel(filled, read);
+        stampOrigin(filled, "morph-channel");
+      },
+    };
     let fastTier = new Map<string, FastTierDiagnostics>();
     const check: CheckStep[] = this._config.skipValidation
       ? []
@@ -2159,7 +2166,7 @@ export class SparkdownCompiler {
       program,
       commit: !this._previewing,
       fill,
-      fields: story ? [PLAY_REFUSAL_FIELD] : [],
+      fields: story ? [morphChannel, PLAY_REFUSAL_FIELD] : [morphChannel],
       check,
       scripts: () => ({
         ...this.validationScripts(program),
@@ -5217,6 +5224,7 @@ export class SparkdownCompiler {
       definitions: this._config.definitions,
       declaredParentTypes: this.declaredParentTypes(program),
       implicitNames: this.implicitNames(),
+      writtenMorphs: this.writtenMorphs(program),
     };
   }
 
@@ -5320,23 +5328,42 @@ export class SparkdownCompiler {
     return this._morphSources;
   }
 
-  protected effectiveMorphs(program: SparkProgram, context: NonNullable<SparkProgram["context"]>) {
-    const { scripts, signature: written } = this.morphSources(program);
-    const cached = this._effectiveMorphsCache;
+  protected writtenMorphs(program: SparkProgram): ReadonlyMap<string, WrittenMorphInput> {
+    const { scripts, signature } = this.morphSources(program);
+    const cached = this._writtenMorphs;
     const literals = this._variableLiterals;
-    if (cached && cached.scripts === written && cached.holds(context) && holdsVariableReads(literals, cached.variableReads)) return cached;
-    const { view, reads } = recordContextReads(context);
+    if (cached && cached.scripts === signature && holdsVariableReads(literals, cached.variableReads)) return cached.morphs;
     const variables = recordVariableReads(literals);
-    const morphs = collectEffectiveMorphs(scripts, view, (base, override) => this.inheritDefaults(base, override), variables.lookup);
-    const effective = {
-      scripts: written,
-      holds: holdContextReads(context, reads),
-      variableReads: variables.reads,
-      morphs,
-      signature: JSON.stringify([...morphs]),
-    };
-    this._effectiveMorphsCache = effective;
-    return effective;
+    const morphs = new Map<string, WrittenMorphInput>();
+    for (const morph of readWrittenMorphs(scripts, variables.lookup)) {
+      if (!morph.name) continue;
+      const parentNode = getDescendent("LuauDefineParentName", morph.node);
+      const script = scripts.find((s) => s.uri === morph.uri)!;
+      const parent = parentNode ? script.read(parentNode.from, parentNode.to).trim() : "";
+      morphs.set(morph.name, { own: morph.own.struct, parent, unread: morph.unread });
+    }
+    this._writtenMorphs = { scripts: signature, variableReads: variables.reads, morphs };
+    return morphs;
+  }
+
+  protected effectiveMorphs(program: SparkProgram, read: ProjectReadView) {
+    const morphs = new Map<string, Record<string, unknown>>();
+    const placed = new Map<string, Record<string, unknown>>();
+    for (const name of this.writtenMorphs(program).keys()) {
+      const fields = read.get(this._morphTables.effective, name);
+      if (fields) morphs.set(name, fields);
+      const entry = read.get(this._morphTables.placed, name);
+      if (entry) placed.set(name, entry);
+    }
+    const entries = [...morphs];
+    const kept = this._effectiveMorphs;
+    const same =
+      kept &&
+      kept.entries.length === entries.length &&
+      kept.entries.every(([name, fields], i) => name === entries[i]![0] && fields === entries[i]![1]);
+    const signature = same ? kept.signature : JSON.stringify(entries);
+    this._effectiveMorphs = { entries, signature };
+    return { morphs, placed, signature };
   }
 
   protected morphChannelBase(
@@ -5371,22 +5398,16 @@ export class SparkdownCompiler {
     return { base: found.base, prepared };
   }
 
-  populateMorphChannel(program: SparkProgram) {
+  protected populateMorphChannel(program: SparkProgram, read: ProjectReadView) {
     const context = program.context;
     if (!context) return;
     const uri = program.uri;
     profile("start", this._profilerId, "populateMorphChannel", uri);
-    const { morphs: effective, signature } = this.effectiveMorphs(program, context);
-    const morphs = context["morph"];
-    for (const [name, fields] of effective) {
-      const compiled = morphs?.[name];
-      if (compiled?.["$extends"] === undefined) continue;
-      morphs![name] = {
-        ...fields,
-        $type: compiled["$type"],
-        $name: compiled["$name"],
-        $extends: compiled["$extends"],
-      };
+    const { morphs: effective, placed, signature } = this.effectiveMorphs(program, read);
+    if (placed.size > 0) {
+      const morphs = { ...context["morph"] };
+      for (const [name, entry] of placed) morphs[name] = entry;
+      context["morph"] = morphs;
     }
     delete program.imageSizeRequests;
     const channelWork = this._passWork.pass("populateMorphChannel", "keys");
