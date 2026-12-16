@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import type { LayeredPicture, WriteImageParams } from "@impower/spark-engine/src/game/modules/ui/classes/messages/WriteImageMessage";
 import { pictureViewOf } from "../../../spark-dom/src/utils/placePicture";
+import { pendingBeatImageSrcs } from "../../src/app/managers/UIManager";
 import { MorphPlayback, type PictureBitmap, type PictureCanvasContext } from "../../src/app/morph/MorphPlayback";
 import type { SvgLayerRaster } from "../../src/app/morph/svgLayerFile";
 import { createDOMHarness, flushMicrotasks, untilShown } from "./domTestHarness";
@@ -9,6 +10,9 @@ vi.setConfig({ testTimeout: 60_000 });
 
 const SOURCE = `layout main {
   stage {
+    other {
+      image
+    }
     sigil {
       image
     }
@@ -142,7 +146,8 @@ async function setup() {
     else delete (proto as unknown as Record<string, unknown>)["offsetHeight"];
     if (rect) Object.defineProperty(proto, "getBoundingClientRect", rect);
   };
-  return { h, ui, events, rasters, send, idOf, pending, spanOf };
+  const frame = () => (h.overlay.ownerDocument.querySelector("iframe[aria-hidden='true']") as HTMLIFrameElement).contentDocument!;
+  return { h, ui, playback, events, rasters, send, idOf, pending, spanOf, frame };
 }
 
 type T = Awaited<ReturnType<typeof setup>>;
@@ -241,5 +246,82 @@ describe("a beat that changes the box waits for the pictures its line shows in a
     resolveRaster(t.rasters[0]!);
     await until(() => t.events.length === 2, "the clearing beat");
     expect(shown()).not.toBe("What?");
+  });
+
+  test("a full drawing budget does not stop the box change from waiting, and the later beat still fires without drawing again", async () => {
+    const t = await setup();
+    t.playback.frameBudget = () => 0;
+    t.send(50, [boxChange(t)], [portrait]);
+    await until(() => t.rasters.length === 1 || t.events.length > 0, "the later picture's raster");
+    await flushMicrotasks(20);
+    expect(t.events).toEqual([]);
+    resolveRaster(t.rasters[0]!);
+    await until(() => t.events.length === 1, "the box change");
+    t.send(52, [portrait]);
+    await until(() => t.events.length === 2, "the picture's beat");
+    expect(t.rasters).toHaveLength(1);
+  });
+
+  test("a drawing the box change waited for goes once the picture it served is cleared, so the next line's box change waits again", async () => {
+    const t = await setup();
+    const onePortrait = BOX.width * BOX.height * 4;
+    t.playback.frameBudget = () => onePortrait;
+    const bunny = { id: "bunny-write", method: "ui/write-image", params: show("sigil", "bunny", "/src/bunny.svg") };
+    t.send(60, [boxChange(t)], [portrait]);
+    await until(() => t.rasters.length === 1, "mia's raster");
+    resolveRaster(t.rasters[0]!);
+    await until(() => t.events.length === 1, "the first box change");
+    t.send(62, [portrait]);
+    await until(() => t.events.length === 2, "mia's beat");
+    t.send(64, [{ method: "ui/write-image", params: { target: "sigil", instant: true, instructions: [] } }]);
+    await until(() => t.events.length === 3, "the clear");
+    await flushMicrotasks(20);
+    expect(t.playback.drawnAheadBytes()).toBe(0);
+
+    t.send(70, [{ method: "ui/update", params: { element: t.idOf(".dialogue"), attributes: { class: "dialogue again" }, breakpoints: {} } }], [bunny]);
+    await until(() => t.rasters.length === 2 || t.events.length > 3, "bunny's raster");
+    await flushMicrotasks(20);
+    expect(t.events).toHaveLength(3);
+    resolveRaster(t.rasters[1]!);
+    await until(() => t.events.length === 4, "the second box change");
+  });
+
+  test("a box change that adds a stylesheet keeps that sheet in the measure frame while it waits for the later picture", async () => {
+    const t = await setup();
+    t.send(80, [{ id: "shown", method: "ui/write-image", params: show("other", "prev", "/src/prev.svg") }]);
+    await until(() => t.rasters.length === 1, "the shown picture's raster");
+    resolveRaster(t.rasters[0]!);
+    await until(() => t.events.length === 1, "the shown picture");
+    const css = ".sigil > .image > .instance { outline-width: 3px; }";
+    t.send(82, [{ method: "ui/create", params: { parent: t.idOf(".stage"), element: "added-style", type: "style", name: "added-style", content: css, breakpoints: {} } }], [portrait]);
+    await until(() => t.rasters.length === 2 || t.events.length > 1, "the later picture's raster");
+    expect(t.pending()).toBe(true);
+    expect(Array.from(t.frame().head.querySelectorAll("style")).some((sheet) => (sheet.textContent ?? "").includes("outline-width: 3px"))).toBe(true);
+    resolveRaster(t.rasters[1]!);
+    await until(() => t.events.length === 2, "the box change");
+  });
+
+  test("the later picture's sources stay pinned while the box change waits, and its rehearsal leaves the measure frame once the box change fires", async () => {
+    const t = await setup();
+    t.send(90, [boxChange(t)], [portrait]);
+    await until(() => t.rasters.length === 1, "the later picture's raster");
+    expect(pendingBeatImageSrcs(t.h.overlay)).toEqual(["/src/mia.svg"]);
+    expect(t.frame().body.querySelectorAll(".stage")).toHaveLength(1);
+    resolveRaster(t.rasters[0]!);
+    await until(() => t.events.length === 1, "the box change");
+    expect(t.frame().body.querySelectorAll(".stage")).toHaveLength(0);
+  });
+
+  test("disposing the player while the box change waits lets go of the later picture's layers and rehearsal", async () => {
+    const t = await setup();
+    t.send(100, [boxChange(t)], [portrait]);
+    await until(() => t.rasters.length === 1, "the later picture's raster");
+    const elsewhere = () => [...(t.playback as unknown as { layers: Set<{ span: HTMLElement; active: boolean }> }).layers].filter((layer) => layer.span.ownerDocument !== t.h.overlay.ownerDocument && layer.active);
+    expect(elsewhere()).toHaveLength(1);
+    const frame = t.frame();
+    expect(frame.body.querySelectorAll(".stage")).toHaveLength(1);
+    t.h.ui.onDispose();
+    expect(elsewhere()).toHaveLength(0);
+    expect(frame.body.querySelectorAll(".stage")).toHaveLength(0);
   });
 });

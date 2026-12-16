@@ -179,6 +179,7 @@ interface PendingBeat {
 interface LaterDrawing {
   layers: MorphLayer[];
   writes: (string | number)[];
+  keep: () => void;
   release: () => void;
 }
 
@@ -679,7 +680,7 @@ export function pendingBeatImageSrcs(
   if (!pending) {
     return [];
   }
-  return beatOps(pending.params).flatMap((op) =>
+  return [...beatOps(pending.params), ...(pending.params.waitsForPictures ?? [])].flatMap((op) =>
     WriteImageMessage.type.isRequest(op as RequestMessage)
       ? (op as ReturnType<typeof WriteImageMessage.type.request>).params.instructions.flatMap(
           (i) =>
@@ -815,6 +816,8 @@ export default class UIManager extends Manager {
   protected _prepared = new Map<WriteImageInstruction, Map<string, HTMLElement>>();
 
   protected _lateWrites?: Set<string | number>;
+
+  protected _later?: LaterDrawing;
 
   protected _replica?: Replica;
 
@@ -1187,6 +1190,12 @@ export default class UIManager extends Manager {
   override onDispose() {
     this.unwatchStyleImages();
     this._motion = { before: new WeakSet() };
+    const beating = (this.app.overlay as OverlayWithBeat | undefined)?.__sdBeat;
+    if (beating?.owner === this) {
+      beating.later?.release();
+    }
+    this._later?.release();
+    this._later = undefined;
     this._drawAhead.dispose();
     this.endSpeech();
     this._layoutMotion.settle();
@@ -1221,7 +1230,6 @@ export default class UIManager extends Manager {
       overlay.__sdBeat = undefined;
       clearTimeout(pending.timer);
       clearTimeout(pending.drawTimer);
-      pending.later?.release();
       morphs?.abandonPrepared();
       this._beatMarks.dropped(pending.params);
       for (const op of pending.ops) {
@@ -2253,14 +2261,12 @@ export default class UIManager extends Manager {
     const storyNow = now - (this.lag(now) - lag);
     const wait = params.swap ? 0 : this.waitToCommit(params, ops, plan, storyNow);
     const leaving = params.swap && !force ? this.leaveEnded(params.after ?? []) : undefined;
-    let later = overlay && !force ? this.drawLater(params, ops) : undefined;
     const prepared = overlay ? this.prepareDrawing(params, ops, plan) : { layers: [], unprepared: false };
-    if (later && prepared.unprepared) {
-      later.release();
-      later = undefined;
-    }
+    this.releaseLaterFor(ops);
+    const later = overlay && !force && !prepared.unprepared ? this.drawLater(params, ops) : undefined;
     let drawing = [...prepared.layers, ...(later?.layers ?? [])].filter((layer) => !layer.drawn);
-    if (force || this.lateWritesIn(ops)) {
+    const late = this.lateWritesIn(ops);
+    if (force || late) {
       for (const layer of drawing) {
         layer.overdue();
       }
@@ -2271,10 +2277,10 @@ export default class UIManager extends Manager {
       this._beatMarks.ready(params);
     }
     if (!overlay || force || (wait <= 0 && drawing.length === 0 && !leaving)) {
+      this.keepLater(later);
       this.shiftBeat(params, ops, this.lag(now) - lag);
       this.applyBeat(params, ops, plan, veil, force || params.swap === true);
-      later?.release();
-      if (force) {
+      if (force || late) {
         this._veil?.overdue();
       }
       return;
@@ -2454,6 +2460,7 @@ export default class UIManager extends Manager {
     }
     const instructions = later.flatMap((op) => op.params.instructions.filter(drawsPicture));
     const letGo = morphs.request(instructions.map((instruction) => instruction.content!));
+    let replica: Replica | undefined;
     try {
       const frame = MeasureFrame.for(overlay);
       const all = [...ops, ...later];
@@ -2461,45 +2468,78 @@ export default class UIManager extends Manager {
       if (!rehearsal) {
         return undefined;
       }
-      const { replica, rehearsed } = rehearsal;
+      replica = rehearsal.replica;
+      const { rehearsed } = rehearsal;
       const drawn = new Set<WriteImageInstruction>(instructions);
       const mounted = rehearsed.mounts
         .filter((mount) => mount.instruction && drawn.has(mount.instruction) && mount.span.isConnected && !rehearsed.releases(mount.span))
-        .map((mount) => ({ mount, zoom: pictureZoomReach(mount.span), moves: scheduledTravelPreviews(mount.span) }));
+        .map((mount) => ({ mount, zoom: pictureZoomReach(mount.span) }));
       rehearsal.settle();
       for (const { mount } of mounted) {
         rehearsal.reveal(mount.span);
       }
       replica.align();
       if (mounted.length === 0 || !frame.settled()) {
-        replica.dispose();
         return undefined;
       }
-      const layers = mounted.map(({ mount, zoom, moves }) => {
-        const layer = mountPicture(morphs, mount.span, mount.content, mount.background, mount.kind, mount.base, mount.group, mount.pictures, true, {
-          forecast: 0,
+      const layers = mounted.map(({ mount, zoom }) =>
+        mountPicture(morphs, mount.span, mount.content, mount.background, mount.kind, `later:${mount.base}`, mount.group, mount.pictures, true, {
           reach: { zoom: Math.max(zoom, mount.reach?.zoom ?? 1), scale: Math.max(rehearsal.scaleOf(mount.span), mount.reach?.scale ?? 1) },
-        });
-        layer.prepareHeld(moves);
-        return layer;
-      });
+        }),
+      );
+      const kept = replica;
+      replica = undefined;
+      let removed = false;
       let released = false;
+      const remove = () => {
+        if (!removed) {
+          removed = true;
+          kept.dispose();
+        }
+      };
       return {
         layers,
         writes: later.map((op) => op.id),
+        keep: () => {
+          if (!released) {
+            for (const layer of layers) {
+              layer.freeze();
+            }
+            remove();
+          }
+        },
         release: () => {
-          if (released) {
-            return;
+          if (!released) {
+            released = true;
+            for (const { mount } of mounted) {
+              this.discardPrepared(mount.span);
+            }
+            remove();
           }
-          released = true;
-          for (const { mount } of mounted) {
-            this.discardPrepared(mount.span);
-          }
-          replica.dispose();
         },
       };
     } finally {
+      replica?.dispose();
       letGo();
+    }
+  }
+
+  protected keepLater(later: LaterDrawing | undefined): void {
+    if (!later) {
+      return;
+    }
+    if (this._later !== later) {
+      this._later?.release();
+      this._later = later;
+    }
+    later.keep();
+  }
+
+  protected releaseLaterFor(ops: IMessage[]): void {
+    const later = this._later;
+    if (later && ops.some((op) => later.writes.includes((op as RequestMessage).id))) {
+      this._later = undefined;
+      later.release();
     }
   }
 
@@ -2942,9 +2982,9 @@ export default class UIManager extends Manager {
       pending.leaving = false;
       this._leaveCheck = undefined;
     }
+    this.keepLater(pending.later);
     this.shiftBeat(pending.params, pending.ops, this.lag() - pending.lag);
     this.applyBeat(pending.params, pending.ops, pending.plan, pending.veil, force || pending.params.swap === true);
-    pending.later?.release();
   }
 
   protected applyShowing(params: ShowingParams) {
