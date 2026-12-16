@@ -23,11 +23,9 @@ sparkdown [0..417]
  │   │       │       ├─ LuauSparkdownAssignmentOperation_content [8..20]
  │   │       │       │   ├─ LuauAssignmentOperator [8..10]
  │   │       │       │   │   ├─ LuauAssignmentOperator_begin [8..10]
- │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 8
- │   │       │       │   │   │   │   └─ OptionalWhitespace 8
- │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c2 [8..9]: "="
- │   │       │       │   │   │   └─ LuauAssignmentOperator_begin_c3 [9..10]
- │   │       │       │   │   │       └─ LuauAssignmentOperator_begin_c3 [9..10]
+ │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [8..9]: "="
+ │   │       │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [9..10]
+ │   │       │       │   │   │       └─ LuauAssignmentOperator_begin_c2 [9..10]
  │   │       │       │   │   │           └─ OptionalWhitespace [9..10]: " "
  │   │       │       │   │   └─ LuauAssignmentOperator_end 10
  │   │       │       │   └─ LuauTable [10..20]
@@ -93,11 +91,9 @@ sparkdown [0..417]
  │   │       │       ├─ LuauSparkdownAssignmentOperation_content [29..35]
  │   │       │       │   ├─ LuauAssignmentOperator [29..31]
  │   │       │       │   │   ├─ LuauAssignmentOperator_begin [29..31]
- │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 29
- │   │       │       │   │   │   │   └─ OptionalWhitespace 29
- │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c2 [29..30]: "="
- │   │       │       │   │   │   └─ LuauAssignmentOperator_begin_c3 [30..31]
- │   │       │       │   │   │       └─ LuauAssignmentOperator_begin_c3 [30..31]
+ │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [29..30]: "="
+ │   │       │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [30..31]
+ │   │       │       │   │   │       └─ LuauAssignmentOperator_begin_c2 [30..31]
  │   │       │       │   │   │           └─ OptionalWhitespace [30..31]: " "
  │   │       │       │   │   └─ LuauAssignmentOperator_end 31
  │   │       │       │   └─ LuauBoolean [31..35]

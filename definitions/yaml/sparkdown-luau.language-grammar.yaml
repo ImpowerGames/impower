@@ -1618,20 +1618,20 @@ repository:
           - { include: "#LuauDefineParentName" }
 
   LuauPropertyDefinition:
-    begin: ({{WS}}*)(?:({{LUAU_SCOPE_MODIFIERS}}|{{LUAU_ACCESS_MODIFIERS}}){{LUAU_NOT_BEFORE_DEFINE_KEY_OPERATOR}})?({{WS}}*)({{LUAU_DEFINE_KEYWORD_KEY}})?(?=(?:{{LUAU_IDENTIFIER}}|\[[^\]\r\n]*\]){{WS}}*{{LUAU_DEFINE_KEY_VALUE_START}}|\[[^\]\r\n]*\]{{WS}}*{{LUAU_DEFINE_KEY_COLON}}|{{LUAU_AFTER_DEFINE_KEYWORD_KEY}}|{{LUAU_DEFINE_COLON_KEY}}|{{LUAU_DEFINE_PAREN_KEY_FIELD}})
+    begin: ({{WS}}*)((?:({{LUAU_SCOPE_MODIFIERS}}|{{LUAU_ACCESS_MODIFIERS}}){{LUAU_NOT_BEFORE_DEFINE_KEY_OPERATOR}}({{WS}}*))?({{LUAU_DEFINE_KEYWORD_KEY}})?)(?=(?:{{LUAU_IDENTIFIER}}|\[[^\]\r\n]*\]){{WS}}*{{LUAU_DEFINE_KEY_VALUE_START}}|\[[^\]\r\n]*\]{{WS}}*{{LUAU_DEFINE_KEY_COLON}}|{{LUAU_AFTER_DEFINE_KEYWORD_KEY}}|{{LUAU_DEFINE_COLON_KEY}}|{{LUAU_DEFINE_PAREN_KEY_FIELD}})
     beginCaptures:
       1:
         patterns:
           - { include: "#OptionalWhitespace" }
-      2:
+      3:
         patterns:
           - { include: "#LuauScopeModifier" }
           - { include: "#LuauAccessModifier" }
-      3:
+      4:
         emit: true
         patterns:
           - { include: "#OptionalWhitespace" }
-      4:
+      5:
         patterns:
           - { include: "#LuauDefineKeywordKey" }
     patterns:
@@ -7954,15 +7954,12 @@ repository:
       - { include: "#LuauSparkdownExplicitExpression" }
     end: (?={{BEAT}})|(?=$|^|{{WS}}|[,;)\]}&])|{{LUAU_VALUE_COMMENT_BEFORE_STATEMENT}}|(?={{LUAU_GLUED_KEYWORD}})
   LuauAssignmentOperator:
-    begin: ({{WS}}*)({{LUAU_ASSIGNMENT_OPERATORS}})({{WS}}*)
+    begin: ({{LUAU_ASSIGNMENT_OPERATORS}})({{WS}}*)
     beginCaptures:
       1:
-        patterns:
-          - { include: "#OptionalWhitespace" }
-      2:
         tag: updateOperator
         name: keyword.operator.assignment.luau
-      3:
+      2:
         emit: true
         patterns:
           - { include: "#OptionalWhitespace" }
