@@ -61,6 +61,19 @@ describe("completion after a config key with an empty value (I-3532)", () => {
     expect(labelsAt("  margin = \n |  padding = ")).not.toContain("auto");
   });
 
+  it("reads an escaped quote on the next line as part of its string", () => {
+    expect(labelsAt('  margin = \n  padding = "a\\"|"')).not.toContain("auto");
+    expect(labelsAt('  padding = \n  margin = "a\\"b" au|')).not.toContain("auto");
+  });
+
+  it("ends the next line's value before a trailing comment", () => {
+    expect(labelsAt("  padding = \n  margin = au| -- note")).toContain("auto");
+    expect(labelsAt("  padding = \n  margin = auto -- no|te")).toEqual(labelsAt("  padding = 1\n  margin = auto -- no|te"));
+    const item = itemsAt("  padding = \n  margin = au| -- note").find((i) => i.label === "auto");
+    const range = (item!.textEdit as { range: { start: { character: number }; end: { character: number } } }).range;
+    expect([range.start.character, range.end.character]).toEqual(["  margin = ".length, "  margin = au".length]);
+  });
+
   it("offers key names, not the previous key's options, on a fresh line after it", () => {
     const labels = labelsAt("  margin = \n  pa|");
     expect(labels).not.toContain("auto");

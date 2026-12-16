@@ -1,6 +1,7 @@
 import type { SyntaxNode, Tree } from "@lezer/common";
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import { AstExprConstantString, AstExprError, AstExprSparkdownInterpString } from "../../typecheck/Ast";
+import { luauPositionOffset, readLuauExpressionAfter } from "../../typecheck/readLuauAst";
 import { configDefineKind, type ConfigDefineKind, defineBody } from "../../utils/defineParts";
 import type { LowerContext } from "../context";
 import type { SourceSpan } from "./lowerStructBodyTyped";
@@ -162,6 +163,39 @@ function scalarAt(
   return { key, from: value.span.from, to: value.span.to, quote, closed, typedFrom, restTo: offset + rest };
 }
 
+// value-level: the text between a read key and the cursor
+const EMPTY_VALUE_LINE = /^[ \t]*=[ \t]*\r?\n/;
+
+const continuesPastEmptyValue = (field: ConfigField, offset: number, read: Read) =>
+  field.kind !== "item" &&
+  !(field.kind === "field" && field.value.kind === "table") &&
+  EMPTY_VALUE_LINE.test(read(field.keySpan.to, offset));
+
+// value-level: the source line holding the cursor
+const LINE_FIELD = /^([ \t,;]*)([\p{L}\p{N}_-]+)([ \t]*=[ \t]*)/u;
+
+function fieldOnLine(offset: number, close: number, read: Read): ConfigField | null {
+  const before = read(Math.max(0, offset - 4096), offset);
+  const lineStart = offset - (before.length - before.lastIndexOf("\n") - 1);
+  const after = read(offset, Math.max(offset, close));
+  const lineBreak = after.search(/\r?\n/);
+  const lineEnd = offset + (lineBreak < 0 ? after.length : lineBreak);
+  const line = read(lineStart, lineEnd);
+  const match = LINE_FIELD.exec(line);
+  if (!match) return null;
+  const keyFrom = lineStart + match[1]!.length;
+  if (offset < keyFrom) return null;
+  const keySpan = { from: keyFrom, to: keyFrom + match[2]!.length };
+  const valueFrom = keySpan.to + match[3]!.length;
+  const text = read(valueFrom, lineEnd);
+  const lineSpan = { from: keyFrom, to: lineEnd };
+  if (!text.trim()) return { kind: "pending", key: match[2]!, keySpan, line: lineSpan };
+  const { expr } = readLuauExpressionAfter(0, text);
+  const span = { from: valueFrom, to: valueFrom + luauPositionOffset(expr.location.end, text) };
+  const value = { kind: "scalar" as const, expr, span, reported: false };
+  return { kind: "field", key: match[2]!, keySpan, line: { from: keyFrom, to: span.to }, value };
+}
+
 export function configDefineCursor(reading: ConfigDefineReading, offset: number, read: Read): ConfigDefineCursor | null {
   const content = reading.content;
   if (!content || offset < content.from || offset > content.to) return null;
@@ -193,7 +227,9 @@ export function configDefineCursor(reading: ConfigDefineReading, offset: number,
     // value-level: the text after a field that has no value yet
     return { from: field.keySpan.from, to: field.line.to + /^[ \t]*/.exec(after)![0].length };
   };
-  const entry = container.fields.find((field) => holds(spanOf(field), offset)) ?? null;
+  const found = container.fields.find((field) => holds(spanOf(field), offset)) ?? null;
+  const onLine = found && continuesPastEmptyValue(found, offset, read) ? fieldOnLine(offset, container.close, read) : undefined;
+  const entry = onLine === undefined ? found : onLine && holds(spanOf(onLine), offset) ? onLine : null;
   let entryFrom = container.open;
   if (entry) {
     entryFrom = entry.kind === "item" ? entry.line.from : entry.keySpan.from;
