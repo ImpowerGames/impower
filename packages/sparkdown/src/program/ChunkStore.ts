@@ -44,6 +44,7 @@ import { MemoizedStatementNeeded } from "../inkjs/compiler/Parser/ParsedHierarch
 import { StatementFailure, UnsupportedConstruct } from "./ProgramEmitter";
 import { createStoryVm, type StoryVm } from "./storyVm/StoryVm";
 import type { DeclarationDiagnostic, Define, Diagnostic, Host } from "../vm";
+import { processHost } from "../runtime/processHost";
 import { StepLimitExceeded } from "../runtime/StoryException";
 import { declaresGlobal } from "./declaresGlobal";
 import {
@@ -197,13 +198,13 @@ interface DeclarationSite {
   readonly endLine: number;
 }
 
-const DECLARATION_MS = 5_000;
+const DECLARATION_SECONDS = 5;
 
 class DeclarationHost implements Host {
   protected _deadline = Infinity;
 
   starting(): this {
-    this._deadline = performance.now() + DECLARATION_MS;
+    this._deadline = processHost.clock() + DECLARATION_SECONDS;
     return this;
   }
 
@@ -222,7 +223,7 @@ class DeclarationHost implements Host {
   }
 
   progress(): void {
-    if (performance.now() > this._deadline) {
+    if (processHost.clock() > this._deadline) {
       throw new StepLimitExceeded();
     }
   }
