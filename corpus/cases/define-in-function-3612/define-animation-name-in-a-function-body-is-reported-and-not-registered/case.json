@@ -1,0 +1,8 @@
+{
+  "area": "define-in-function-3612",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/DefineInFunction3612.test.ts",
+    "test": "a config define written inside a function > `define animation.NAME` in a function body is reported and not registered"
+  }
+}
