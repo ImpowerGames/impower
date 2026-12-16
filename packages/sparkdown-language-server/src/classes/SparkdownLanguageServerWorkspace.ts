@@ -15,7 +15,7 @@ import type { MarkupContent, SparkDiagnostic } from "@impower/sparkdown/src/comp
 import { type SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
 import { FastTier } from "@impower/sparkdown/src/compiler/classes/FastTier";
 import type { SparkdownCompilerConfig } from "@impower/sparkdown/src/compiler/types/SparkdownCompilerConfig";
-import { reconcileLuauSyntax, relateFastTier, type FastTierDiagnostics } from "@impower/sparkdown/src/compiler/utils/fastTierDiagnostics";
+import { reconcileLuauSyntax, relateFastTier } from "@impower/sparkdown/src/compiler/utils/fastTierDiagnostics";
 import { builtinTypeNames } from "@impower/sparkdown/src/compiler/utils/scriptFacts";
 import { profile } from "@impower/sparkdown/src/compiler/utils/profile";
 import { isLuauFile } from "@impower/sparkdown/src/compiler/typecheck/LuauUnitNodes";
@@ -407,6 +407,9 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     contentChanges: SparkdownDocumentContentChangeEvent[];
   }) {
     const applied = this._documents.update(params);
+    if ((this.receivedVersions.get(params.textDocument.uri) ?? -Infinity) <= params.textDocument.version) {
+      this.receivedVersions.delete(params.textDocument.uri);
+    }
     this.scheduleLuauDocument(params.textDocument.uri);
     if (applied) {
       this.editFastTier(params.textDocument.uri, params.textDocument.version, params.contentChanges);
@@ -830,25 +833,44 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     return (this._fastTierPublishes ??= new Map());
   }
 
-  protected _fastTierRuns?: Map<string, number>;
+  protected _receivedVersions?: Map<string, number>;
 
-  protected get fastTierRuns(): Map<string, number> {
-    return (this._fastTierRuns ??= new Map());
+  protected get receivedVersions(): Map<string, number> {
+    return (this._receivedVersions ??= new Map());
   }
 
-  protected _fastTierRunCount = 0;
+  protected _fastTierSkips?: Map<string, number>;
 
-  protected _fastTierStops?: Map<string, number>;
-
-  protected get fastTierStops(): Map<string, number> {
-    return (this._fastTierStops ??= new Map());
+  protected get fastTierSkips(): Map<string, number> {
+    return (this._fastTierSkips ??= new Map());
   }
 
   protected static readonly FAST_TIER_EDITS = 512;
 
   protected static readonly FAST_TIER_DELAY = 5;
 
-  protected static readonly FAST_TIER_STOPS = 2;
+  protected static readonly FAST_TIER_SKIPS = 2;
+
+  receiveMessage(message: unknown) {
+    const { method, params } = (message ?? {}) as {
+      method?: string;
+      params?: { textDocument?: { uri?: string; version?: number } };
+    };
+    const uri = params?.textDocument?.uri;
+    const version = params?.textDocument?.version;
+    if (method !== "textDocument/didChange" || uri === undefined || version === undefined) {
+      return;
+    }
+    if (version > (this.receivedVersions.get(uri) ?? -Infinity)) {
+      this.receivedVersions.set(uri, version);
+    }
+  }
+
+  protected newerChangeWaiting(uri: string): boolean {
+    const document = this._documents.get(uri);
+    const received = this.receivedVersions.get(uri);
+    return document !== undefined && received !== undefined && received > document.version;
+  }
 
   protected static readonly FAST_TIER_WARM_DELAY = 200;
 
@@ -950,16 +972,16 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
   protected cancelFastTierPublish(uri: string) {
     clearTimeout(this.fastTierPublishes.get(uri));
     this.fastTierPublishes.delete(uri);
-    this.fastTierRuns.delete(uri);
   }
 
   protected closeFastTier(uri: string) {
     this.cancelFastTierPublish(uri);
-    this.fastTierStops.delete(uri);
     clearTimeout(this.fastTierWarmups.get(uri));
     this.fastTierWarmups.delete(uri);
     this.fastTierEdits.delete(uri);
     this.projectBaselines.delete(uri);
+    this.receivedVersions.delete(uri);
+    this.fastTierSkips.delete(uri);
   }
 
   protected editFastTier(uri: string, version: number, changes: SparkdownDocumentContentChangeEvent[]) {
@@ -988,54 +1010,8 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     clearTimeout(this.fastTierPublishes.get(uri));
     this.fastTierPublishes.set(
       uri,
-      setTimeout(() => this.runFastTierPublish(uri), SparkdownLanguageServerWorkspace.FAST_TIER_DELAY),
+      setTimeout(() => this.publishFastTier(uri), SparkdownLanguageServerWorkspace.FAST_TIER_DELAY),
     );
-  }
-
-  protected nextTask(): Promise<void> {
-    return new Promise((resolve) => {
-      const { port1, port2 } = new MessageChannel();
-      port1.onmessage = () => {
-        port1.close();
-        resolve();
-      };
-      port2.postMessage(undefined);
-    });
-  }
-
-  protected async runFastTierPublish(uri: string) {
-    this.fastTierPublishes.delete(uri);
-    const document = this._documents.get(uri);
-    if (!this.tracksFastTier(uri) || !document) {
-      return;
-    }
-    const run = ++this._fastTierRunCount;
-    this.fastTierRuns.set(uri, run);
-    const version = document.version;
-    profile("start", this._profilerId, "fastTierDiagnostics", uri);
-    const steps = this._fastTier.diagnosticSteps(uri);
-    let step = steps.next();
-    while (!step.done) {
-      await this.nextTask();
-      if (this.fastTierRuns.get(uri) !== run) {
-        return;
-      }
-      if (this.fastTierPublishes.has(uri) || this._documents.get(uri)?.version !== version) {
-        const stops = this.fastTierStops.get(uri) ?? 0;
-        if (stops < SparkdownLanguageServerWorkspace.FAST_TIER_STOPS && this.fastTierPublishes.has(uri)) {
-          this.fastTierRuns.delete(uri);
-          this.fastTierStops.set(uri, stops + 1);
-          return;
-        }
-        this.publishFastTier(uri);
-        return;
-      }
-      step = steps.next();
-    }
-    this.fastTierRuns.delete(uri);
-    if (step.value) {
-      this.sendFastTier(uri, step.value);
-    }
   }
 
   protected adoptProjectResult(uri: string, program: SparkProgram, owner: string | undefined, compiledVersion: number): boolean {
@@ -1180,13 +1156,14 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     if (!document) {
       return;
     }
+    const skips = this.fastTierSkips.get(uri) ?? 0;
+    if (this.newerChangeWaiting(uri) && skips < SparkdownLanguageServerWorkspace.FAST_TIER_SKIPS) {
+      this.fastTierSkips.set(uri, skips + 1);
+      return;
+    }
+    this.fastTierSkips.delete(uri);
     profile("start", this._profilerId, "fastTierDiagnostics", uri);
-    this.sendFastTier(uri, this._fastTier.diagnostics(uri)!);
-  }
-
-  protected sendFastTier(uri: string, fast: FastTierDiagnostics) {
-    const document = this._documents.get(uri)!;
-    this.fastTierStops.delete(uri);
+    const fast = this._fastTier.diagnostics(uri)!;
     const baseline = this.projectBaselines.get(uri);
     const project = baseline?.version === document.version ? baseline : undefined;
     const compiled = project?.compiled ?? [];
