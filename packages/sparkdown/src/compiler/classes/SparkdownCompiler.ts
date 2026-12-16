@@ -5301,7 +5301,7 @@ export class SparkdownCompiler {
       const parentNode = getDescendent("LuauDefineParentName", morph.node);
       const script = scripts.find((s) => s.uri === morph.uri)!;
       const parent = parentNode ? script.read(parentNode.from, parentNode.to).trim() : "";
-      morphs.set(morph.name, { own: morph.own.struct, parent, unread: morph.unread });
+      morphs.set(morph.name, { own: morph.own.struct, parent });
     }
     this._writtenMorphs = { scripts: signature, variableReads: variables.reads, morphs };
     return morphs;

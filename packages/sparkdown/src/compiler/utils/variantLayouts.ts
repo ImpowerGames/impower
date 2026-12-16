@@ -1,9 +1,7 @@
 import type { SparkProgram } from "../types/SparkProgram";
 import type { BodyNode, ElementNode, PropValue } from "../types/SparkleNode";
-import type { SparkRange } from "../types/SparkRange";
 import { controlFlowBodies, foldLayoutTree,walkLayoutTree, type LayoutTreeBranch, type LayoutTreeElement } from "./layoutTree";
 import { chooseTemplate, elementNames, isTemplated, type TemplateLabelOf } from "./layoutStreams";
-import { propSpan } from "./propSpan";
 
 export type Sparkle = SparkProgram["sparkle"];
 
@@ -243,44 +241,21 @@ export function layoutVariantLimits(sparkle: Sparkle | undefined, layoutName: st
 
 export const variantClaimKey = (kind: string, variant: string) => `${kind}\n${variant}`;
 
-export interface VariantClaim {
-  layouts: string[];
-  limits: VariantLimit[];
-}
-
-export function variantLayoutClaims(sparkle: Sparkle | undefined): Map<string, VariantClaim> {
-  const claims = new Map<string, VariantClaim>();
-  for (const layout of Object.keys(sparkle?.layouts ?? {})) {
-    for (const limit of layoutVariantLimits(sparkle, layout)) {
-      const key = variantClaimKey(limit.kind, limit.variant);
-      const claim = claims.get(key) ?? { layouts: [], limits: [] };
-      if (!claim.layouts.includes(layout)) {
-        claim.layouts.push(layout);
-      }
-      if (!claim.limits.some((known) => known.node === limit.node)) {
-        claim.limits.push(limit);
-      }
-      claims.set(key, claim);
-    }
-  }
-  return new Map([...claims].filter(([, claim]) => claim.layouts.length > 1));
-}
-
 export interface UnmatchedSpeaker {
   prop: PropValue;
   name: string;
 }
 
 export function unmatchedSpeakers(
-  sparkle: Sparkle | undefined,
-  characters: Readonly<Record<string, unknown>>,
+  nodes: readonly BodyNode[] | undefined,
+  isCharacter: (name: string) => boolean,
 ): UnmatchedSpeaker[] {
   const found: UnmatchedSpeaker[] = [];
   const visit = (nodes: readonly BodyNode[] | undefined) => {
     for (const node of nodes ?? []) {
       if (node.kind === "element") {
         const name = writtenLabel(node, "speaker");
-        if (name && !Object.hasOwn(characters, name)) {
+        if (name && !isCharacter(name)) {
           found.push({ prop: node.props["speaker"]!, name });
         }
         visit(node.children);
@@ -292,16 +267,9 @@ export function unmatchedSpeakers(
       }
     }
   };
-  for (const kind of ["layouts", "screens", "components"] as const) {
-    for (const root of Object.values(sparkle?.[kind] ?? {})) {
-      visit(root.children);
-    }
-  }
+  visit(nodes);
   return found;
 }
-
-export const variantLimitSpan =(limit: VariantLimit): SparkRange | undefined =>
-  propSpan(limit.node.props["variant"]);
 
 export function variantLayoutKinds(
   sparkle: Sparkle | undefined,

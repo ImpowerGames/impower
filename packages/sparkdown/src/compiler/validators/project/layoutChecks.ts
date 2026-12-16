@@ -1,11 +1,11 @@
 import { DiagnosticSeverity } from "../../types/SparkDiagnostic";
-import type { BodyNode, ElementNode } from "../../types/SparkleNode";
+import type { BodyNode } from "../../types/SparkleNode";
 import { BUILT_IN_LINE_KINDS, entryTemplateWarnings, templateCallers } from "../../utils/entryTemplates";
-import { controlFlowBodies } from "../../utils/layoutTree";
-import { layoutVariantLimits, variantClaimKey, type VariantLimit } from "../../utils/variantLayouts";
+import { layoutVariantLimits, unmatchedSpeakers, variantClaimKey, type VariantLimit } from "../../utils/variantLayouts";
 import type { DerivedTable, ProjectCheck, ProjectOutcome, ProjectReadView } from "../contracts";
 import { SPARKLE_ORDER, SPARKLE_ROOT, WRITTEN_TARGET, type SparkleKind } from "../inputTables";
-import { SPARKLE_KINDS, sparkleRecord } from "../projectRecords";
+import { sparkleRecord } from "../projectRecords";
+import { SPARKLE_KINDS } from "../tables/layoutElements";
 
 export type SparkleRootKey = readonly [kind: SparkleKind, name: string];
 
@@ -15,43 +15,21 @@ const sparkleRoots = (read: ProjectReadView): SparkleRootKey[] =>
 const rootOf = (read: ProjectReadView, [kind, name]: SparkleRootKey) =>
   read.get(SPARKLE_ROOT, [kind, name]) as { children?: readonly BodyNode[] } | undefined;
 
-const speakerOf = (node: ElementNode): string | undefined => {
-  const prop = Object.hasOwn(node.props ?? {}, "speaker") ? node.props["speaker"] : undefined;
-  return prop?.kind === "literal" && prop.value !== "" ? String(prop.value) : undefined;
-};
-
 export const SPEAKER_NAMES: ProjectCheck<SparkleRootKey> = {
   name: "speaker-names",
   keys: sparkleRoots,
-  check(key, read) {
-    const outcomes: ProjectOutcome[] = [];
-    const visit = (nodes: readonly BodyNode[] | undefined) => {
-      for (const node of nodes ?? []) {
-        if (node.kind === "element") {
-          const name = speakerOf(node);
-          if (name && !read.has("character", name)) {
-            outcomes.push({
-              kind: "diagnostic",
-              place: { at: node.props["speaker"]!, word: name },
-              from: 0,
-              to: 0,
-              code: "speaker-name",
-              severity: DiagnosticSeverity.Warning,
-              message: { kind: "markdown", value: `No character is named \`${name}\`.` },
-            });
-          }
-          visit(node.children);
-          visit(node.templates);
-        } else if (node.kind === "if" || node.kind === "match" || node.kind === "for") {
-          controlFlowBodies(node).forEach(visit);
-        } else if (node.kind === "fill") {
-          visit(node.children);
-        }
-      }
-    };
-    visit(rootOf(read, key)?.children);
-    return outcomes;
-  },
+  check: (key, read) =>
+    unmatchedSpeakers(rootOf(read, key)?.children, (name) => read.has("character", name)).map(
+      ({ prop, name }): ProjectOutcome => ({
+        kind: "diagnostic",
+        place: { at: prop, word: name },
+        from: 0,
+        to: 0,
+        code: "speaker-name",
+        severity: DiagnosticSeverity.Warning,
+        message: { kind: "markdown", value: `No character is named \`${name}\`.` },
+      }),
+    ),
 };
 
 const sameLimits = (a: readonly VariantLimit[], b: readonly VariantLimit[]) =>

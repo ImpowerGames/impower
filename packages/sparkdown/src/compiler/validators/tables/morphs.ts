@@ -11,7 +11,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 export const WRITTEN_MORPH: InputTable<string, WrittenMorphInput | undefined> = {
   name: "writtenMorph",
   input: (name, inputs) => inputs.writtenMorphs?.get(name),
-  equal: (a, b) => a === b || (!!a && !!b && a.parent === b.parent && a.unread === b.unread && sameJson(a.own, b.own)),
+  equal: (a, b) => a === b || (!!a && !!b && a.parent === b.parent && sameJson(a.own, b.own)),
 };
 
 const compiledAncestor = (

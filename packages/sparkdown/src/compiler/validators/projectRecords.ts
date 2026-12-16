@@ -10,8 +10,8 @@ import {
   MORPH_CHANNEL_PART,
   SPARKLE_ORDER,
   SPARKLE_ROOT,
-  type SparkleKind,
 } from "./inputTables";
+import { SPARKLE_KINDS } from "./tables/layoutElements";
 
 type Context = { [type: string]: { [name: string]: any } };
 
@@ -50,8 +50,6 @@ export const contextRecord = (read: ProjectReadView): Context => {
     [CONTEXT_ENTRY_READER]: (type: string, name: string) => read.entry(type, name),
   });
 };
-
-export const SPARKLE_KINDS: readonly SparkleKind[] = ["layouts", "screens", "components"];
 
 export const sparkleRecord = (read: ProjectReadView): NonNullable<Sparkle> =>
   Object.fromEntries(
