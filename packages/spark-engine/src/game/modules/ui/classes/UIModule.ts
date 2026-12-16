@@ -872,6 +872,24 @@ const isEmptyContent = (node: BodyNode): boolean =>
   !node.children.length &&
   Object.keys(node.props).length === 0;
 
+const ownsContent = (
+  nodes: readonly BodyNode[] | undefined,
+  components: Record<string, ComponentNode>,
+  calls: readonly string[],
+): boolean =>
+  (nodes ?? []).some((node) => {
+    if (node.kind === "slot") {
+      return true;
+    }
+    if (node.kind !== "element") {
+      return bodyChildLists(node).some(([, children]) => ownsContent(children, components, calls));
+    }
+    const comp = components[node.tag];
+    return comp
+      ? !calls.includes(comp.name) && ownsContent(comp.children, components, [...calls, comp.name])
+      : CONTENT_TAGS.has(node.tag) && !isEmptyContent(node);
+  });
+
 const isStruct = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
@@ -1172,6 +1190,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   protected _contentSlots: Set<string> = new Set();
 
   protected _slotPaths: Set<string> = new Set();
+
+  protected _ownPaths: Set<string> = new Set();
 
   protected _clearPaths: Map<string, string[]> = new Map();
 
@@ -1749,11 +1769,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       elements.forEach((el) => this.attached(el) || elements.delete(el));
     }
     const slots = new Set([...this._contentSlots].flatMap((target) => this.textElements(target)));
-    const emptied = (el: Element) => this.isSlotElement(el) && (this._clearMarked.has(el) || slots.has(el));
-    return {
-      text: [...text].filter((el) => !this.isSlotElement(el)),
-      image: [...image].filter((el) => !emptied(el)),
-    };
+    const lost = (elements: Set<Element>, empties: (el: Element) => boolean) =>
+      [...elements].filter(
+        (el) =>
+          this._ownPaths.has(this.elementPath(el) ?? "") ||
+          !(this._clearMarked.has(el) || (this.isSlotElement(el) && empties(el))),
+      );
+    return { text: lost(text, () => true), image: lost(image, (el) => slots.has(el)) };
   }
 
   protected restoresContent({ text, image }: Record<ContentKind, Element[]>): boolean {
@@ -8068,6 +8090,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this._unmarkedKeysByWord = undefined;
     this._allMarkedPaths = undefined;
     this._slotPaths = new Set();
+    this._ownPaths = new Set();
     this._roots = new Map();
     const sparkle = this._game.program?.sparkle;
     const components = sparkle?.components ?? {};
@@ -8111,6 +8134,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           const name = [node.tag, ...node.classes].join(" ");
           if (node.children.some(isEmptyContent)) {
             this._slotPaths.add(`${base}${here}`);
+          }
+          if (ownsContent(node.children, components, calls)) {
+            this._ownPaths.add(`${base}${here}`);
           }
           if (marksClear(node)) {
             this._clearOnContinue.add(name);

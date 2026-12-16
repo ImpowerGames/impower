@@ -296,6 +296,52 @@ scene start
 end
 `;
 
+const BOXED = `${IMAGES}
+layout main {
+  stage {
+    backdrop {
+      image "BG"
+    }
+    portrait #clear {
+      mask.shadow
+      image
+    }
+  }
+  textbox {
+    dialogue #clear {
+      dialogue_box {
+        character_name #clear {
+          stroke
+          text
+        }
+      }
+    }
+    action #clear {
+      action_box {
+        image "BOX"
+      }
+    }
+  }
+  textbox {
+    dialogue #clear {
+      text
+    }
+    action #clear {
+      text
+    }
+  }
+}
+
+scene start
+  Action one.
+  HERO:
+    [[show portrait HAPPY]]
+    Spoken.
+  Action two.
+  HERO: Spoken again.
+end
+`;
+
 const STYLED = `${IMAGES}
 layout panel {
   box {
@@ -553,6 +599,12 @@ describe("a click on another line of the scene (I-3554)", () => {
     const shown = await walksAlike(CLEARED_WORDS, beats);
     expect(shown.map(({ text }) => text.includes("Meanwhile"))).toEqual([true, false, true, false, true, true]);
     expect(pathsOf(shown)).toEqual(["beat", "beat", "checkpoint", "beat", "checkpoint", "checkpoint"]);
+  }, 240_000);
+
+  it("keeps a screen whose boxes have pictures of their own", async () => {
+    const beats = ["Action two.", "Spoken.", "Spoken again.", "Action two.", "Spoken.", "Spoken again."];
+    const shown = await walksAlike(BOXED, beats);
+    expect(pathsOf(shown)).toEqual(every("beat", 5));
   }, 240_000);
 
   it("shows the pictures a style gives as a full display shows them", async () => {
