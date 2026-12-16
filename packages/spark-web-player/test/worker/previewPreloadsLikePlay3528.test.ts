@@ -1,3 +1,6 @@
+import { CompileProgramMessage } from "@impower/sparkdown/src/compiler/classes/messages/CompileProgramMessage";
+import { UpdateCompilerDocumentMessage } from "@impower/sparkdown/src/compiler/classes/messages/UpdateCompilerDocumentMessage";
+import { UpdateCompilerFileMessage } from "@impower/sparkdown/src/compiler/classes/messages/UpdateCompilerFileMessage";
 import { afterEach, describe, expect, it } from "vitest";
 import { PreviewHintMessage } from "../../src/main/workers/messages/PreviewHintMessage";
 import { createPlayerHarness, MAIN_URI, settle, writtenText } from "./playerHarness";
@@ -128,6 +131,11 @@ const playUntil = async (harness: Harness, shown: () => boolean) => {
   }
 };
 
+const changeFile = (harness: Harness) =>
+  harness.page.sendRequest(UpdateCompilerFileMessage.type, {
+    file: { uri: "file:///local/note.txt", type: "text", name: "note", ext: "txt", text: "x" },
+  } as any);
+
 const TEXT_LINES = ["one", "two", "three", "four", "five", "six", "seven"].map((n) => `Line ${n}.`);
 
 const AHEAD: Record<string, { images: [string[], string[]]; all: [string[], string[]] }> = {
@@ -237,6 +245,61 @@ describe("the stopped preview preloads what PLAY preloads at the same line (#352
     expect(worded.worker.filter((m) => PreviewHintMessage.type.isNotification(m))).toEqual([]);
     const swapped = await edit(lineOf("[[show portrait rex]]"), "rex", "attic");
     expect(inPage(swapped.page)).toEqual(keyed([["attic", "mia"], []]));
+  }, 120_000);
+
+  it("hints the lines ahead again when an edit that changed them is undone", async () => {
+    const text = "Line two.";
+    const harness = await open(lineOf(text));
+    const line = lineOf("[[show portrait rex]]");
+    const start = SOURCE.split("\n")[line]!.indexOf("rex");
+    const replace = async (from: string, to: string) => {
+      await harness.edit([
+        { range: { start: { line, character: start }, end: { line, character: start + from.length } }, text: to },
+      ]);
+      await harness.compile();
+      await settle(40);
+    };
+    const edited = harness.toRouter.length;
+    await replace("rex", "attic");
+    expect(inPage(harness.toRouter.slice(edited))).toEqual(keyed([["attic", "mia"], []]));
+    const worker = harness.toPage.length;
+    const { page } = harness;
+    await page.sendRequest(UpdateCompilerDocumentMessage.type, {
+      textDocument: { uri: MAIN_URI, version: harness.version() + 1 },
+      contentChanges: [
+        { range: { start: { line, character: start }, end: { line, character: start + 5 } }, text: "rex" },
+      ],
+    } as any);
+    await page.sendRequest(CompileProgramMessage.type, { textDocument: { uri: MAIN_URI } } as any);
+    await harness.select(lineOf(text));
+    expect(hinted(harness.toPage.slice(worker)).predicted).toEqual(keyed(AHEAD[text]!.images));
+  }, 120_000);
+
+  it("sends the prediction again after a project file changed, since the page dropped what it held of it", async () => {
+    const text = "Line two.";
+    const harness = await open(lineOf(text));
+    const expected = keyed(AHEAD[text]!.images);
+    const worker = harness.toPage.length;
+    await changeFile(harness);
+    await harness.select(lineOf(text));
+    expect(hinted(harness.toPage.slice(worker)).predicted).toEqual(expected);
+    const page = harness.toRouter.length;
+    await changeFile(harness);
+    await harness.compile();
+    await settle(40);
+    expect(inPage(harness.toRouter.slice(page))).toEqual(expected);
+  }, 120_000);
+
+  it("drops the preview's prediction when PLAY starts with nothing ahead", async () => {
+    const harness = await open(lineOf("Line seven."), true);
+    const before = harness.toRouter.length;
+    await harness.controller.startGameAndApp();
+    await settle(40);
+    const sent = () => harness.toRouter.slice(before);
+    await playUntil(harness, () => writtenText(sent()).includes("Line seven."));
+    const replaced = ops(sent()).filter((m) => m?.method === "assets/prefetch" && m.params.replace);
+    expect(replaced.map((m) => m.params.items)).toEqual([[]]);
+    await harness.controller.destroyGameAndApp();
   }, 120_000);
 
   it("asks for no prediction from the page while PLAY runs", async () => {

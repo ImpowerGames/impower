@@ -328,6 +328,26 @@ describe("AssetCache", () => {
     expect(loading()).toContain(looks[7]!.src);
   });
 
+  it.each([
+    ["had settled", true],
+    ["was still under way", false],
+  ])("decodes a predicted sound once the page can decode, when its first load %s", async (_, settled) => {
+    const sound: AssetItem = {
+      kind: "audio",
+      params: { channel: "sound", key: "audio.chime", src: "/file:/chime.wav?v=1" } as any,
+    };
+    const { cache } = makeCache();
+    cache.setAudioDecoder(undefined);
+    cache.predict([sound], 2, true);
+    if (settled) {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+    const buffer = { length: 10, numberOfChannels: 1 } as AudioBuffer;
+    cache.setAudioDecoder(async () => buffer);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(cache.getAudio("audio.chime")).toBe(buffer);
+  });
+
   it("decodes a sound again that was asked for before the page could decode any", async () => {
     const sound: AssetItem = {
       kind: "audio",

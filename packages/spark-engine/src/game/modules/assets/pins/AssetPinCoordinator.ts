@@ -74,6 +74,10 @@ export class AssetPinCoordinator {
 
   protected _predicted: string | undefined = "[]";
 
+  protected _hinted: string | undefined;
+
+  protected _hintAnswer: string | undefined;
+
   protected _restorePending = false;
 
   protected _previewWait?: {
@@ -179,8 +183,26 @@ export class AssetPinCoordinator {
     });
   }
 
+  acceptHint(batches: readonly PredictedBatch[]): boolean {
+    const hinted = JSON.stringify(batches);
+    const answered =
+      this._hintAnswer === undefined || this._hintAnswer === this._predicted;
+    if (this.hasPredicted(batches) || (hinted === this._hinted && answered)) {
+      return false;
+    }
+    this.forgetPrediction();
+    this._hinted = hinted;
+    return true;
+  }
+
+  answerHint(): void {
+    this._hintAnswer ??= this._predicted;
+  }
+
   forgetPrediction(): void {
     this._predicted = undefined;
+    this._hinted = undefined;
+    this._hintAnswer = undefined;
   }
 
   release(pins: string[], drop: boolean): void {

@@ -257,10 +257,11 @@ export class AssetModule extends Module<
     } else {
       this._pins.predict([]);
     }
+    this._pins.answerHint();
   }
 
-  hasPredicted(batches: readonly PredictedBatch[]): boolean {
-    return this._pins.hasPredicted(batches);
+  acceptHint(batches: readonly PredictedBatch[]): boolean {
+    return this._pins.acceptHint(batches);
   }
 
   forgetPrediction(): void {

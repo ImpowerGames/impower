@@ -291,10 +291,25 @@ export class AssetCache {
     decode: ((params: LoadAudioPlayerParams) => Promise<AudioBuffer | null>) | undefined,
   ): void {
     this._deps = { ...this._deps, decodeAudio: decode };
-    for (const e of [...this._entries.values()]) {
-      if (e.item.kind === "audio" && e.state === "resident" && !e.audio) {
-        this.remove(e);
+    for (const e of this._entries.values()) {
+      if (e.state === "resident" && this.undecoded(e)) {
+        this.requeue(e);
       }
+    }
+    this.pump();
+  }
+
+  protected undecoded(entry: Entry): boolean {
+    return (
+      entry.item.kind === "audio" && !entry.audio && !!this._deps.decodeAudio
+    );
+  }
+
+  protected requeue(entry: Entry): void {
+    entry.state = "queued";
+    this._queues[entry.priority]!.push(entry);
+    if (entry.gatePins.size > 0) {
+      this.promoteInLane(entry);
     }
   }
 
@@ -1081,7 +1096,9 @@ export class AssetCache {
         this.pump();
         return;
       }
-      if (ok) {
+      if (ok && this.undecoded(entry)) {
+        this.requeue(entry);
+      } else if (ok) {
         if (entry.item.kind === "image" && entry.item.layer && !isSvg(entry.item)) {
           bytes = this.imageBytes(entry);
         }

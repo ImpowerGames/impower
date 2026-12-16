@@ -174,7 +174,8 @@ export function installPlayerWorker(connection: MessageConnection) {
       UpdateCompilerFileMessage.type.is(message) ||
       RemoveCompilerFileMessage.type.is(message)
     ) {
-      lastHint = undefined;
+      forgetHint();
+      gameState.running?.module.assets.forgetPrediction();
       return;
     }
     if (SelectCompilerDocumentMessage.type.is(message)) {
@@ -415,26 +416,20 @@ export function installPlayerWorker(connection: MessageConnection) {
 
   let hintedSelection: HintedSelection | undefined;
   let hintedCursor: string | undefined;
-  let hintedPrediction: string | undefined;
 
   const sendHint = ({ cursor, predicted }: PreviewHintItems) => {
     const cursorList = JSON.stringify(cursor);
-    const predictedList = predicted ? JSON.stringify(predicted) : hintedPrediction;
     const replaces =
       predicted != null &&
-      predictedList !== hintedPrediction &&
-      !gameState.game?.module.assets.hasPredicted([
+      (gameState.game?.module.assets.acceptHint([
         { items: predicted.scene, priority: 2 },
         { items: predicted.successors, priority: 3 },
-      ]);
+      ]) ??
+        true);
     if (cursorList === hintedCursor && !replaces) {
       return;
     }
     hintedCursor = cursorList;
-    hintedPrediction = predictedList;
-    if (replaces) {
-      gameState.game?.module.assets.forgetPrediction();
-    }
     connection.sendNotification(PreviewHintMessage.type, {
       cursor,
       predicted: replaces ? predicted : null,
@@ -444,7 +439,6 @@ export function installPlayerWorker(connection: MessageConnection) {
   const forgetHint = () => {
     lastHint = undefined;
     hintedCursor = undefined;
-    hintedPrediction = undefined;
     gameState.game?.module.assets.forgetPrediction();
   };
 
@@ -887,6 +881,7 @@ export function installPlayerWorker(connection: MessageConnection) {
 
   const beginRun = (running: Game, prefix: RunMenu[]): number => {
     gameState.running = running;
+    running.module.assets.forgetPrediction();
     let stop!: () => void;
     const stopped = new Promise<void>((resolve) => (stop = resolve));
     const run = ++runs;
