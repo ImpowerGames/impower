@@ -89,7 +89,7 @@ describe("the language server's thread reports an edited script's lowering diagn
     ["main.sd", "the closer of the last block", "  local n = 1 +\nend\n", "  local n = 1 +\n"],
     ["main.sd", "the closer put back", "  local n = 1 +\n", "  local n = 1 + 2\n  return n\nend\n"],
     ["main.sd", "the interpolation finished", "{1 +}", "{1 + 1}"],
-    ["scripts/definitions.sd", "a define property", "  height = 100%", "  height = 90%"],
+    ["scripts/definitions.sd", "a define property", '  height = "100%"', "  height = 90%"],
     ["scripts/definitions.sd", "an unterminated string in a define property", "  height = 90%", "  height = \"90%"],
     ["scripts/definitions.sd", "the define's closing brace", "  height = \"90%\n}", "  height = 90%\n"],
     ["scripts/definitions.sd", "the brace put back", "  height = 90%\n", "  height = 90%\n}\n"],
