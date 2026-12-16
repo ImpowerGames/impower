@@ -52,7 +52,7 @@ Both stars show, on both beats. Write `*Wait* > *for me*` to make both parts bol
 
 A closing mark closes the nearest opening mark of its kind before it, and only when both have the same number of marks: `*a *b* c*` shows `*a `, then `b` in bold, then ` c*`, and `**a *b* c**` shows `**a `, then `b` in bold, then ` c**`.
 
-A span closes only where the editor can tell where each `{ }` inside it ends. An interpolation holding a keyword (`if`, `then`, `end`, `function` and the like), brackets inside brackets (`f(g(x))`), an assignment, a comment or a quoted `{` or `}` hides that, so marks around it show as themselves: in `*{if won then "yes" else "no"}*` the stars show. Write the value into a variable first, or put the marks inside the text around it.
+A span closes only where the editor can tell where each `{ }` inside it ends. An interpolation holding a keyword (`if`, `then`, `end`, `function` and the like), brackets inside brackets (`f(g(x))`), an assignment, a comment or a quoted `{` or `}` hides that, so marks around it show as themselves: in `*{if won then "yes" else "no"}*` the stars show. Write the value into a variable first, or put the marks inside the text around it. Choice text is less strict: there only an interpolation that also holds a comment, a `[[` string or a backslash outside quotes hides where it ends.
 
 A span holds a span of another kind only when that span closes inside it. Where two spans cross, the first to close wins, and the other mark is plain: `*a /b* c/` shows `a /b` in bold and then ` c/`. A span inside another holds no span itself, so in `*/_x_/*` the stars show.
 

@@ -180,9 +180,9 @@ describe("written text writes every tag as a tag and compiles back to the same p
   });
 
   test.each([
-    ['A *hello **{"5* "} world*', ["A <b=1>hello **", " world</b>"]],
-    ["A *hello **x world*", ["A <b=1>hello **x world</b>"]],
-    ["A /a //b c/", ["A <i=1>a //b c</i>"]],
+    ['A *hello x** {"5* "} world*', ["A <b=1>hello x** ", " world</b>"]],
+    ["A *hello x** world*", ["A <b=1>hello x** world</b>"]],
+    ["A /a b//, c/", ["A <i=1>a b//, c</i>"]],
   ])("a run of a span's own mark inside it is written as the text it is: %s", (line, pieces) => {
     const written = writtenParts(shownParts(scriptOf(line)).filter((run) => run.kind !== "value"));
     for (const piece of pieces) expect(written).toContain(piece);

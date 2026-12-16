@@ -298,7 +298,13 @@ describe("a styling mark opens a span only where its closer follows on its line,
     expect(await readings("A *{if a then b else c}* b")).toEqual(both("A *{if a then b else c}* b"));
     expect(await readings("A *a {) > b} c*")).toEqual(both("A *a {) > b} c*"));
     expect(await readings("A *a {{x} > b} c*")).toEqual(both("A *a {{x} > b} c*"));
-    expect(await choiceReadings("Go *a {\"}\"} c* now")).toEqual(both("Go *a {\"}\"} c* now"));
+    expect(await readings("A *a {\"}\"} c* b")).toEqual(both("A *a {\"}\"} c* b"));
+  });
+
+  test("in choice text a span closes across an interpolation the choice text keeps whole, however deep its tables", async () => {
+    expect(await choiceReadings("Go *far {#{{{{1}}}}} away* now")).toEqual(both("Go [bold: far {#{{{{1}}}}} away] now"));
+    expect(await choiceReadings("Go *a {\"}\"} c* now")).toEqual(both("Go [bold: a {\"}\"} c] now"));
+    expect(await choiceReadings("Go *a {) /*c*/ > b} c* now")).toEqual(both("Go *a {) > b} c* now"));
   });
 
   test("a span closes before a span of another mark that it holds could close, which is text", async () => {

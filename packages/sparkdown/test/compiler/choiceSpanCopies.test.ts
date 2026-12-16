@@ -26,7 +26,15 @@ const asDisplay = (value: unknown, region: Region): unknown => {
     if (value.startsWith(prefix) && [...SPAN_CONTENTS, ...SPANS, ...NESTED_SPANS].includes(value.slice(prefix.length))) {
       return `#${value.slice(prefix.length)}`;
     }
-    return value.split(`{{_${region.variable}`).join("{{_").split(`{{${region.variable}`).join("{{");
+    return value
+      .split(`{{_${region.variable}`)
+      .join("{{_")
+      .split(`{{${region.variable}`)
+      .join("{{")
+      .split("{{CHOICE_SPAN_SCAN_PIECE}}")
+      .join("{{SPAN_SCAN_PIECE}}")
+      .split("{{_CHOICE_SPAN_STEP_")
+      .join("{{_SPAN_STEP_");
   }
   if (Array.isArray(value)) return value.map((item) => asDisplay(item, region));
   if (value && typeof value === "object") {
@@ -103,6 +111,14 @@ describe("each choice region's span rules are the display span rules with the re
       expect(copies).toEqual([]);
     },
   );
+
+  test("a choice region's scan reads a unit as the display scan does, and first an interpolation its text keeps whole", () => {
+    expect(variables["CHOICE_SPAN_SCAN_PIECE"]).toBe(
+      variables["SPAN_SCAN_PIECE"].replace("|{{SCAN_INTERPOLATION}}|", "|{{CHOICE_PLAIN_INTERPOLATION}}|{{SCAN_INTERPOLATION}}|"),
+    );
+    expect(variables["_CHOICE_SPAN_STEP_3_"]).toBe(variables["_SPAN_STEP_3_"].replace("{{SPAN_SCAN_PIECE}}", "{{CHOICE_SPAN_SCAN_PIECE}}"));
+    expect(variables["_CHOICE_SPAN_STEP_7_"]).toBe(variables["_SPAN_STEP_7_"].replace("{{SPAN_SCAN_PIECE}}", "{{CHOICE_SPAN_SCAN_PIECE}}"));
+  });
 
   test.each(REGIONS.map((region) => [region.variable, region] as const))(
     "%sSPAN_END ends a span where display text does or before the whitespace that ends the region's text",
