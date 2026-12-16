@@ -1841,7 +1841,7 @@ repository:
   ChoiceStartUnderline:
     tag: link
     name: markup.other.underline.sd
-    begin: ((?=({{MARK_CHARACTER}})){{UNDERSCORE_OPEN}})(?={{_CHOICE_START_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([_])){{UNDERSCORE_OPEN}})(?={{_CHOICE_START_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -1867,7 +1867,7 @@ repository:
   ChoiceStartBold:
     tag: strong
     name: markup.other.bold.sd
-    begin: ((?=({{MARK_CHARACTER}})){{STAR_OPEN}})(?={{_CHOICE_START_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([*])){{STAR_OPEN}})(?={{_CHOICE_START_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -1893,7 +1893,7 @@ repository:
   ChoiceStartItalic:
     tag: emphasis
     name: markup.other.italic.sd
-    begin: ((?=({{MARK_CHARACTER}})){{SLASH_OPEN}})(?={{_CHOICE_START_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([/])){{SLASH_OPEN}})(?={{_CHOICE_START_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -1919,7 +1919,7 @@ repository:
   ChoiceStartStrikethrough:
     tag: strikethrough
     name: markup.other.strikethrough.sd
-    begin: ((?=({{MARK_CHARACTER}})){{DASH_OPEN}})(?={{_CHOICE_START_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([-])){{DASH_OPEN}})(?={{_CHOICE_START_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -1945,7 +1945,7 @@ repository:
   ChoiceStartCentered:
     tag: monospace
     name: constant.character.escape.centered.sd
-    begin: ((?=({{MARK_CHARACTER}})){{CARET_OPEN}})(?={{_CHOICE_START_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([\^])){{CARET_OPEN}})(?={{_CHOICE_START_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -1971,7 +1971,7 @@ repository:
   ChoiceStartEmphasisTilde:
     tag: quote
     name: markup.emphasis.tilde.sd
-    begin: ((?=({{MARK_CHARACTER}})){{TILDE_OPEN}})(?={{_CHOICE_START_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([~])){{TILDE_OPEN}})(?={{_CHOICE_START_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -1997,7 +1997,7 @@ repository:
   ChoiceStartEmphasisColon:
     tag: quote
     name: markup.emphasis.colon.sd
-    begin: ((?=({{MARK_CHARACTER}})){{COLON_OPEN}})(?={{_CHOICE_START_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([:])){{COLON_OPEN}})(?={{_CHOICE_START_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -2023,7 +2023,7 @@ repository:
   ChoiceStartNestedUnderline:
     tag: link
     name: markup.other.underline.sd
-    begin: ((?=({{MARK_CHARACTER}})){{UNDERSCORE_OPEN}})(?={{_CHOICE_START_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([_])){{UNDERSCORE_OPEN}})(?={{_CHOICE_START_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -2043,7 +2043,7 @@ repository:
   ChoiceStartNestedBold:
     tag: strong
     name: markup.other.bold.sd
-    begin: ((?=({{MARK_CHARACTER}})){{STAR_OPEN}})(?={{_CHOICE_START_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([*])){{STAR_OPEN}})(?={{_CHOICE_START_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -2063,7 +2063,7 @@ repository:
   ChoiceStartNestedItalic:
     tag: emphasis
     name: markup.other.italic.sd
-    begin: ((?=({{MARK_CHARACTER}})){{SLASH_OPEN}})(?={{_CHOICE_START_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([/])){{SLASH_OPEN}})(?={{_CHOICE_START_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -2083,7 +2083,7 @@ repository:
   ChoiceStartNestedStrikethrough:
     tag: strikethrough
     name: markup.other.strikethrough.sd
-    begin: ((?=({{MARK_CHARACTER}})){{DASH_OPEN}})(?={{_CHOICE_START_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([-])){{DASH_OPEN}})(?={{_CHOICE_START_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -2103,7 +2103,7 @@ repository:
   ChoiceStartNestedCentered:
     tag: monospace
     name: constant.character.escape.centered.sd
-    begin: ((?=({{MARK_CHARACTER}})){{CARET_OPEN}})(?={{_CHOICE_START_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([\^])){{CARET_OPEN}})(?={{_CHOICE_START_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -2123,7 +2123,7 @@ repository:
   ChoiceStartNestedEmphasisTilde:
     tag: quote
     name: markup.emphasis.tilde.sd
-    begin: ((?=({{MARK_CHARACTER}})){{TILDE_OPEN}})(?={{_CHOICE_START_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([~])){{TILDE_OPEN}})(?={{_CHOICE_START_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -2143,7 +2143,7 @@ repository:
   ChoiceStartNestedEmphasisColon:
     tag: quote
     name: markup.emphasis.colon.sd
-    begin: ((?=({{MARK_CHARACTER}})){{COLON_OPEN}})(?={{_CHOICE_START_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([:])){{COLON_OPEN}})(?={{_CHOICE_START_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -2211,7 +2211,7 @@ repository:
   ChoiceOnlyUnderline:
     tag: link
     name: markup.other.underline.sd
-    begin: ((?=({{MARK_CHARACTER}})){{UNDERSCORE_OPEN}})(?={{_CHOICE_ONLY_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([_])){{UNDERSCORE_OPEN}})(?={{_CHOICE_ONLY_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -2237,7 +2237,7 @@ repository:
   ChoiceOnlyBold:
     tag: strong
     name: markup.other.bold.sd
-    begin: ((?=({{MARK_CHARACTER}})){{STAR_OPEN}})(?={{_CHOICE_ONLY_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([*])){{STAR_OPEN}})(?={{_CHOICE_ONLY_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -2263,7 +2263,7 @@ repository:
   ChoiceOnlyItalic:
     tag: emphasis
     name: markup.other.italic.sd
-    begin: ((?=({{MARK_CHARACTER}})){{SLASH_OPEN}})(?={{_CHOICE_ONLY_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([/])){{SLASH_OPEN}})(?={{_CHOICE_ONLY_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -2289,7 +2289,7 @@ repository:
   ChoiceOnlyStrikethrough:
     tag: strikethrough
     name: markup.other.strikethrough.sd
-    begin: ((?=({{MARK_CHARACTER}})){{DASH_OPEN}})(?={{_CHOICE_ONLY_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([-])){{DASH_OPEN}})(?={{_CHOICE_ONLY_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -2315,7 +2315,7 @@ repository:
   ChoiceOnlyCentered:
     tag: monospace
     name: constant.character.escape.centered.sd
-    begin: ((?=({{MARK_CHARACTER}})){{CARET_OPEN}})(?={{_CHOICE_ONLY_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([\^])){{CARET_OPEN}})(?={{_CHOICE_ONLY_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -2341,7 +2341,7 @@ repository:
   ChoiceOnlyEmphasisTilde:
     tag: quote
     name: markup.emphasis.tilde.sd
-    begin: ((?=({{MARK_CHARACTER}})){{TILDE_OPEN}})(?={{_CHOICE_ONLY_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([~])){{TILDE_OPEN}})(?={{_CHOICE_ONLY_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -2367,7 +2367,7 @@ repository:
   ChoiceOnlyEmphasisColon:
     tag: quote
     name: markup.emphasis.colon.sd
-    begin: ((?=({{MARK_CHARACTER}})){{COLON_OPEN}})(?={{_CHOICE_ONLY_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([:])){{COLON_OPEN}})(?={{_CHOICE_ONLY_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -2393,7 +2393,7 @@ repository:
   ChoiceOnlyNestedUnderline:
     tag: link
     name: markup.other.underline.sd
-    begin: ((?=({{MARK_CHARACTER}})){{UNDERSCORE_OPEN}})(?={{_CHOICE_ONLY_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([_])){{UNDERSCORE_OPEN}})(?={{_CHOICE_ONLY_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -2413,7 +2413,7 @@ repository:
   ChoiceOnlyNestedBold:
     tag: strong
     name: markup.other.bold.sd
-    begin: ((?=({{MARK_CHARACTER}})){{STAR_OPEN}})(?={{_CHOICE_ONLY_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([*])){{STAR_OPEN}})(?={{_CHOICE_ONLY_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -2433,7 +2433,7 @@ repository:
   ChoiceOnlyNestedItalic:
     tag: emphasis
     name: markup.other.italic.sd
-    begin: ((?=({{MARK_CHARACTER}})){{SLASH_OPEN}})(?={{_CHOICE_ONLY_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([/])){{SLASH_OPEN}})(?={{_CHOICE_ONLY_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -2453,7 +2453,7 @@ repository:
   ChoiceOnlyNestedStrikethrough:
     tag: strikethrough
     name: markup.other.strikethrough.sd
-    begin: ((?=({{MARK_CHARACTER}})){{DASH_OPEN}})(?={{_CHOICE_ONLY_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([-])){{DASH_OPEN}})(?={{_CHOICE_ONLY_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -2473,7 +2473,7 @@ repository:
   ChoiceOnlyNestedCentered:
     tag: monospace
     name: constant.character.escape.centered.sd
-    begin: ((?=({{MARK_CHARACTER}})){{CARET_OPEN}})(?={{_CHOICE_ONLY_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([\^])){{CARET_OPEN}})(?={{_CHOICE_ONLY_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -2493,7 +2493,7 @@ repository:
   ChoiceOnlyNestedEmphasisTilde:
     tag: quote
     name: markup.emphasis.tilde.sd
-    begin: ((?=({{MARK_CHARACTER}})){{TILDE_OPEN}})(?={{_CHOICE_ONLY_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([~])){{TILDE_OPEN}})(?={{_CHOICE_ONLY_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -2513,7 +2513,7 @@ repository:
   ChoiceOnlyNestedEmphasisColon:
     tag: quote
     name: markup.emphasis.colon.sd
-    begin: ((?=({{MARK_CHARACTER}})){{COLON_OPEN}})(?={{_CHOICE_ONLY_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([:])){{COLON_OPEN}})(?={{_CHOICE_ONLY_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -2581,7 +2581,7 @@ repository:
   ChoiceInnerUnderline:
     tag: link
     name: markup.other.underline.sd
-    begin: ((?=({{MARK_CHARACTER}})){{UNDERSCORE_OPEN}})(?={{_CHOICE_INNER_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([_])){{UNDERSCORE_OPEN}})(?={{_CHOICE_INNER_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -2607,7 +2607,7 @@ repository:
   ChoiceInnerBold:
     tag: strong
     name: markup.other.bold.sd
-    begin: ((?=({{MARK_CHARACTER}})){{STAR_OPEN}})(?={{_CHOICE_INNER_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([*])){{STAR_OPEN}})(?={{_CHOICE_INNER_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -2633,7 +2633,7 @@ repository:
   ChoiceInnerItalic:
     tag: emphasis
     name: markup.other.italic.sd
-    begin: ((?=({{MARK_CHARACTER}})){{SLASH_OPEN}})(?={{_CHOICE_INNER_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([/])){{SLASH_OPEN}})(?={{_CHOICE_INNER_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -2659,7 +2659,7 @@ repository:
   ChoiceInnerStrikethrough:
     tag: strikethrough
     name: markup.other.strikethrough.sd
-    begin: ((?=({{MARK_CHARACTER}})){{DASH_OPEN}})(?={{_CHOICE_INNER_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([-])){{DASH_OPEN}})(?={{_CHOICE_INNER_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -2685,7 +2685,7 @@ repository:
   ChoiceInnerCentered:
     tag: monospace
     name: constant.character.escape.centered.sd
-    begin: ((?=({{MARK_CHARACTER}})){{CARET_OPEN}})(?={{_CHOICE_INNER_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([\^])){{CARET_OPEN}})(?={{_CHOICE_INNER_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -2711,7 +2711,7 @@ repository:
   ChoiceInnerEmphasisTilde:
     tag: quote
     name: markup.emphasis.tilde.sd
-    begin: ((?=({{MARK_CHARACTER}})){{TILDE_OPEN}})(?={{_CHOICE_INNER_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([~])){{TILDE_OPEN}})(?={{_CHOICE_INNER_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -2737,7 +2737,7 @@ repository:
   ChoiceInnerEmphasisColon:
     tag: quote
     name: markup.emphasis.colon.sd
-    begin: ((?=({{MARK_CHARACTER}})){{COLON_OPEN}})(?={{_CHOICE_INNER_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([:])){{COLON_OPEN}})(?={{_CHOICE_INNER_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -2763,7 +2763,7 @@ repository:
   ChoiceInnerNestedUnderline:
     tag: link
     name: markup.other.underline.sd
-    begin: ((?=({{MARK_CHARACTER}})){{UNDERSCORE_OPEN}})(?={{_CHOICE_INNER_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([_])){{UNDERSCORE_OPEN}})(?={{_CHOICE_INNER_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -2783,7 +2783,7 @@ repository:
   ChoiceInnerNestedBold:
     tag: strong
     name: markup.other.bold.sd
-    begin: ((?=({{MARK_CHARACTER}})){{STAR_OPEN}})(?={{_CHOICE_INNER_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([*])){{STAR_OPEN}})(?={{_CHOICE_INNER_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -2803,7 +2803,7 @@ repository:
   ChoiceInnerNestedItalic:
     tag: emphasis
     name: markup.other.italic.sd
-    begin: ((?=({{MARK_CHARACTER}})){{SLASH_OPEN}})(?={{_CHOICE_INNER_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([/])){{SLASH_OPEN}})(?={{_CHOICE_INNER_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -2823,7 +2823,7 @@ repository:
   ChoiceInnerNestedStrikethrough:
     tag: strikethrough
     name: markup.other.strikethrough.sd
-    begin: ((?=({{MARK_CHARACTER}})){{DASH_OPEN}})(?={{_CHOICE_INNER_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([-])){{DASH_OPEN}})(?={{_CHOICE_INNER_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -2843,7 +2843,7 @@ repository:
   ChoiceInnerNestedCentered:
     tag: monospace
     name: constant.character.escape.centered.sd
-    begin: ((?=({{MARK_CHARACTER}})){{CARET_OPEN}})(?={{_CHOICE_INNER_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([\^])){{CARET_OPEN}})(?={{_CHOICE_INNER_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -2863,7 +2863,7 @@ repository:
   ChoiceInnerNestedEmphasisTilde:
     tag: quote
     name: markup.emphasis.tilde.sd
-    begin: ((?=({{MARK_CHARACTER}})){{TILDE_OPEN}})(?={{_CHOICE_INNER_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([~])){{TILDE_OPEN}})(?={{_CHOICE_INNER_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -2883,7 +2883,7 @@ repository:
   ChoiceInnerNestedEmphasisColon:
     tag: quote
     name: markup.emphasis.colon.sd
-    begin: ((?=({{MARK_CHARACTER}})){{COLON_OPEN}})(?={{_CHOICE_INNER_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([:])){{COLON_OPEN}})(?={{_CHOICE_INNER_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -5004,7 +5004,7 @@ repository:
   Underline:
     tag: link
     name: markup.other.underline.sd
-    begin: ((?=({{MARK_CHARACTER}})){{UNDERSCORE_OPEN}})(?={{_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([_])){{UNDERSCORE_OPEN}})(?={{_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -5029,7 +5029,7 @@ repository:
   Bold:
     tag: strong
     name: markup.other.bold.sd
-    begin: ((?=({{MARK_CHARACTER}})){{STAR_OPEN}})(?={{_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([*])){{STAR_OPEN}})(?={{_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -5054,7 +5054,7 @@ repository:
   Italic:
     tag: emphasis
     name: markup.other.italic.sd
-    begin: ((?=({{MARK_CHARACTER}})){{SLASH_OPEN}})(?={{_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([/])){{SLASH_OPEN}})(?={{_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -5079,7 +5079,7 @@ repository:
   Strikethrough:
     tag: strikethrough
     name: markup.other.strikethrough.sd
-    begin: ((?=({{MARK_CHARACTER}})){{DASH_OPEN}})(?={{_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([-])){{DASH_OPEN}})(?={{_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -5104,7 +5104,7 @@ repository:
   Centered:
     tag: monospace
     name: constant.character.escape.centered.sd
-    begin: ((?=({{MARK_CHARACTER}})){{CARET_OPEN}})(?={{_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([\^])){{CARET_OPEN}})(?={{_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -5134,7 +5134,7 @@ repository:
   EmphasisTilde:
     tag: quote
     name: markup.emphasis.tilde.sd
-    begin: ((?=({{MARK_CHARACTER}})){{TILDE_OPEN}})(?={{_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([~])){{TILDE_OPEN}})(?={{_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -5159,7 +5159,7 @@ repository:
   EmphasisColon:
     tag: quote
     name: markup.emphasis.colon.sd
-    begin: ((?=({{MARK_CHARACTER}})){{COLON_OPEN}})(?={{_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([:])){{COLON_OPEN}})(?={{_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -5187,7 +5187,7 @@ repository:
   NestedUnderline:
     tag: link
     name: markup.other.underline.sd
-    begin: ((?=({{MARK_CHARACTER}})){{UNDERSCORE_OPEN}})(?={{_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([_])){{UNDERSCORE_OPEN}})(?={{_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -5206,7 +5206,7 @@ repository:
   NestedBold:
     tag: strong
     name: markup.other.bold.sd
-    begin: ((?=({{MARK_CHARACTER}})){{STAR_OPEN}})(?={{_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([*])){{STAR_OPEN}})(?={{_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -5225,7 +5225,7 @@ repository:
   NestedItalic:
     tag: emphasis
     name: markup.other.italic.sd
-    begin: ((?=({{MARK_CHARACTER}})){{SLASH_OPEN}})(?={{_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([/])){{SLASH_OPEN}})(?={{_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -5244,7 +5244,7 @@ repository:
   NestedStrikethrough:
     tag: strikethrough
     name: markup.other.strikethrough.sd
-    begin: ((?=({{MARK_CHARACTER}})){{DASH_OPEN}})(?={{_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([-])){{DASH_OPEN}})(?={{_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -5263,7 +5263,7 @@ repository:
   NestedCentered:
     tag: monospace
     name: constant.character.escape.centered.sd
-    begin: ((?=({{MARK_CHARACTER}})){{CARET_OPEN}})(?={{_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([\^])){{CARET_OPEN}})(?={{_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -5282,7 +5282,7 @@ repository:
   NestedEmphasisTilde:
     tag: quote
     name: markup.emphasis.tilde.sd
-    begin: ((?=({{MARK_CHARACTER}})){{TILDE_OPEN}})(?={{_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([~])){{TILDE_OPEN}})(?={{_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -5301,7 +5301,7 @@ repository:
   NestedEmphasisColon:
     tag: quote
     name: markup.emphasis.colon.sd
-    begin: ((?=({{MARK_CHARACTER}})){{COLON_OPEN}})(?={{_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([:])){{COLON_OPEN}})(?={{_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -5336,7 +5336,7 @@ repository:
   ArmUnderline:
     tag: link
     name: markup.other.underline.sd
-    begin: ((?=({{MARK_CHARACTER}})){{UNDERSCORE_OPEN}})(?={{_ARM_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([_])){{UNDERSCORE_OPEN}})(?={{_ARM_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -5362,7 +5362,7 @@ repository:
   ArmBold:
     tag: strong
     name: markup.other.bold.sd
-    begin: ((?=({{MARK_CHARACTER}})){{STAR_OPEN}})(?={{_ARM_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([*])){{STAR_OPEN}})(?={{_ARM_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -5388,7 +5388,7 @@ repository:
   ArmItalic:
     tag: emphasis
     name: markup.other.italic.sd
-    begin: ((?=({{MARK_CHARACTER}})){{SLASH_OPEN}})(?={{_ARM_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([/])){{SLASH_OPEN}})(?={{_ARM_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -5414,7 +5414,7 @@ repository:
   ArmStrikethrough:
     tag: strikethrough
     name: markup.other.strikethrough.sd
-    begin: ((?=({{MARK_CHARACTER}})){{DASH_OPEN}})(?={{_ARM_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([-])){{DASH_OPEN}})(?={{_ARM_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -5440,7 +5440,7 @@ repository:
   ArmCentered:
     tag: monospace
     name: constant.character.escape.centered.sd
-    begin: ((?=({{MARK_CHARACTER}})){{CARET_OPEN}})(?={{_ARM_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([\^])){{CARET_OPEN}})(?={{_ARM_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -5466,7 +5466,7 @@ repository:
   ArmEmphasisTilde:
     tag: quote
     name: markup.emphasis.tilde.sd
-    begin: ((?=({{MARK_CHARACTER}})){{TILDE_OPEN}})(?={{_ARM_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([~])){{TILDE_OPEN}})(?={{_ARM_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -5492,7 +5492,7 @@ repository:
   ArmEmphasisColon:
     tag: quote
     name: markup.emphasis.colon.sd
-    begin: ((?=({{MARK_CHARACTER}})){{COLON_OPEN}})(?={{_ARM_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([:])){{COLON_OPEN}})(?={{_ARM_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -5518,7 +5518,7 @@ repository:
   ArmNestedUnderline:
     tag: link
     name: markup.other.underline.sd
-    begin: ((?=({{MARK_CHARACTER}})){{UNDERSCORE_OPEN}})(?={{_ARM_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([_])){{UNDERSCORE_OPEN}})(?={{_ARM_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -5538,7 +5538,7 @@ repository:
   ArmNestedBold:
     tag: strong
     name: markup.other.bold.sd
-    begin: ((?=({{MARK_CHARACTER}})){{STAR_OPEN}})(?={{_ARM_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([*])){{STAR_OPEN}})(?={{_ARM_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -5558,7 +5558,7 @@ repository:
   ArmNestedItalic:
     tag: emphasis
     name: markup.other.italic.sd
-    begin: ((?=({{MARK_CHARACTER}})){{SLASH_OPEN}})(?={{_ARM_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([/])){{SLASH_OPEN}})(?={{_ARM_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -5578,7 +5578,7 @@ repository:
   ArmNestedStrikethrough:
     tag: strikethrough
     name: markup.other.strikethrough.sd
-    begin: ((?=({{MARK_CHARACTER}})){{DASH_OPEN}})(?={{_ARM_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([-])){{DASH_OPEN}})(?={{_ARM_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -5598,7 +5598,7 @@ repository:
   ArmNestedCentered:
     tag: monospace
     name: constant.character.escape.centered.sd
-    begin: ((?=({{MARK_CHARACTER}})){{CARET_OPEN}})(?={{_ARM_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([\^])){{CARET_OPEN}})(?={{_ARM_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -5618,7 +5618,7 @@ repository:
   ArmNestedEmphasisTilde:
     tag: quote
     name: markup.emphasis.tilde.sd
-    begin: ((?=({{MARK_CHARACTER}})){{TILDE_OPEN}})(?={{_ARM_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([~])){{TILDE_OPEN}})(?={{_ARM_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -5638,7 +5638,7 @@ repository:
   ArmNestedEmphasisColon:
     tag: quote
     name: markup.emphasis.colon.sd
-    begin: ((?=({{MARK_CHARACTER}})){{COLON_OPEN}})(?={{_ARM_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([:])){{COLON_OPEN}})(?={{_ARM_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -5673,7 +5673,7 @@ repository:
   GluedArmUnderline:
     tag: link
     name: markup.other.underline.sd
-    begin: ((?=({{MARK_CHARACTER}})){{UNDERSCORE_OPEN}})(?={{_GLUED_ARM_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([_])){{UNDERSCORE_OPEN}})(?={{_GLUED_ARM_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -5699,7 +5699,7 @@ repository:
   GluedArmBold:
     tag: strong
     name: markup.other.bold.sd
-    begin: ((?=({{MARK_CHARACTER}})){{STAR_OPEN}})(?={{_GLUED_ARM_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([*])){{STAR_OPEN}})(?={{_GLUED_ARM_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -5725,7 +5725,7 @@ repository:
   GluedArmItalic:
     tag: emphasis
     name: markup.other.italic.sd
-    begin: ((?=({{MARK_CHARACTER}})){{SLASH_OPEN}})(?={{_GLUED_ARM_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([/])){{SLASH_OPEN}})(?={{_GLUED_ARM_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -5751,7 +5751,7 @@ repository:
   GluedArmStrikethrough:
     tag: strikethrough
     name: markup.other.strikethrough.sd
-    begin: ((?=({{MARK_CHARACTER}})){{DASH_OPEN}})(?={{_GLUED_ARM_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([-])){{DASH_OPEN}})(?={{_GLUED_ARM_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -5777,7 +5777,7 @@ repository:
   GluedArmCentered:
     tag: monospace
     name: constant.character.escape.centered.sd
-    begin: ((?=({{MARK_CHARACTER}})){{CARET_OPEN}})(?={{_GLUED_ARM_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([\^])){{CARET_OPEN}})(?={{_GLUED_ARM_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -5803,7 +5803,7 @@ repository:
   GluedArmEmphasisTilde:
     tag: quote
     name: markup.emphasis.tilde.sd
-    begin: ((?=({{MARK_CHARACTER}})){{TILDE_OPEN}})(?={{_GLUED_ARM_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([~])){{TILDE_OPEN}})(?={{_GLUED_ARM_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -5829,7 +5829,7 @@ repository:
   GluedArmEmphasisColon:
     tag: quote
     name: markup.emphasis.colon.sd
-    begin: ((?=({{MARK_CHARACTER}})){{COLON_OPEN}})(?={{_GLUED_ARM_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([:])){{COLON_OPEN}})(?={{_GLUED_ARM_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -5855,7 +5855,7 @@ repository:
   GluedArmNestedUnderline:
     tag: link
     name: markup.other.underline.sd
-    begin: ((?=({{MARK_CHARACTER}})){{UNDERSCORE_OPEN}})(?={{_GLUED_ARM_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([_])){{UNDERSCORE_OPEN}})(?={{_GLUED_ARM_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -5875,7 +5875,7 @@ repository:
   GluedArmNestedBold:
     tag: strong
     name: markup.other.bold.sd
-    begin: ((?=({{MARK_CHARACTER}})){{STAR_OPEN}})(?={{_GLUED_ARM_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([*])){{STAR_OPEN}})(?={{_GLUED_ARM_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -5895,7 +5895,7 @@ repository:
   GluedArmNestedItalic:
     tag: emphasis
     name: markup.other.italic.sd
-    begin: ((?=({{MARK_CHARACTER}})){{SLASH_OPEN}})(?={{_GLUED_ARM_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([/])){{SLASH_OPEN}})(?={{_GLUED_ARM_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -5915,7 +5915,7 @@ repository:
   GluedArmNestedStrikethrough:
     tag: strikethrough
     name: markup.other.strikethrough.sd
-    begin: ((?=({{MARK_CHARACTER}})){{DASH_OPEN}})(?={{_GLUED_ARM_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([-])){{DASH_OPEN}})(?={{_GLUED_ARM_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -5935,7 +5935,7 @@ repository:
   GluedArmNestedCentered:
     tag: monospace
     name: constant.character.escape.centered.sd
-    begin: ((?=({{MARK_CHARACTER}})){{CARET_OPEN}})(?={{_GLUED_ARM_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([\^])){{CARET_OPEN}})(?={{_GLUED_ARM_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -5955,7 +5955,7 @@ repository:
   GluedArmNestedEmphasisTilde:
     tag: quote
     name: markup.emphasis.tilde.sd
-    begin: ((?=({{MARK_CHARACTER}})){{TILDE_OPEN}})(?={{_GLUED_ARM_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([~])){{TILDE_OPEN}})(?={{_GLUED_ARM_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -5975,7 +5975,7 @@ repository:
   GluedArmNestedEmphasisColon:
     tag: quote
     name: markup.emphasis.colon.sd
-    begin: ((?=({{MARK_CHARACTER}})){{COLON_OPEN}})(?={{_GLUED_ARM_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=([:])){{COLON_OPEN}})(?={{_GLUED_ARM_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
