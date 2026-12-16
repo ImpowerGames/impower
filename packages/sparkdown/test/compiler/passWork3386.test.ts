@@ -35,7 +35,7 @@ const EDITS: Record<EditName, Edit> = {
     find: '  height = "100%"',
     by: '  height = "90%"',
     touched: { statements: 1, "top-level nodes": 1, marks: 0, keys: 1, files: 1 },
-    lowered: { topLevel: ["style unread_panel {"], nested: [] },
+    lowered: { topLevel: ["define style.unread_panel {"], nested: [] },
   },
   "scene heading": {
     uri: MAIN,
@@ -174,7 +174,7 @@ const session = () => {
   const changeOf = (edit: Edit) => {
     const text = (files.find((file) => file.uri === edit.uri) as { text: string }).text;
     const from = text.lastIndexOf(edit.find);
-    expect(from).toBeGreaterThanOrEqual(0);
+    expect(from, edit.find).toBeGreaterThanOrEqual(0);
     return { range: { start: positionOf(text, from), end: positionOf(text, from + edit.find.length) }, text: edit.by };
   };
   return {
@@ -205,7 +205,7 @@ const onLanguageServer = (uri: string, source?: string) => {
 const applyTo = (languageServer: FastTier, { uri, find, by }: Pick<Edit, "uri" | "find" | "by">) => {
   const document = languageServer.documents.get(uri)!;
   const from = document.getText().lastIndexOf(find);
-  expect(from).toBeGreaterThanOrEqual(0);
+  expect(from, find).toBeGreaterThanOrEqual(0);
   const range = { start: document.positionAt(from), end: document.positionAt(from + find.length) };
   quiet(() =>
     languageServer.documents.update({ textDocument: { uri, version: document.version + 1 }, contentChanges: [{ range, text: by }] }),
