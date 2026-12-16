@@ -29,7 +29,7 @@ export const machine = {
 };
 
 export async function reserveMachine({ acquire }, name, { waitSeconds, log }) {
-  let told;
+  const told = new Set();
   try {
     return await acquire(`${name}, process ${process.pid} in ${process.cwd()}`, {
       pool: runPool({ directory: process.cwd() }),
@@ -37,9 +37,10 @@ export async function reserveMachine({ acquire }, name, { waitSeconds, log }) {
       supervised: true,
       waitMs: waitSeconds * 1000,
       route: "take the measurement once they finish, or give it a longer --wait",
-      onWait: ({ detail }) => {
-        if (detail !== told) log(`waiting up to ${waitSeconds} s for the machine: ${detail}`);
-        told = detail;
+      onWait: ({ waiting, detail, holders }) => {
+        const state = holders ? detail : waiting;
+        if (!told.has(state)) log(`waiting up to ${waitSeconds} s for the machine: ${detail}`);
+        told.add(state);
       },
     });
   } catch (error) {

@@ -475,7 +475,7 @@ await check("a measurement waits for the run that holds the machine, or stops wi
           machine.acquire(run, {
             ...options,
             onWait: (row) => {
-              options.onWait(row);
+              for (const waiting of [row, { waiting: "guard", detail: "guard 1 held" }, row, { waiting: "guard", detail: "guard 2 held" }]) options.onWait(waiting);
               if (fs.existsSync(holder.file)) holder.release();
             },
           }),
@@ -489,6 +489,7 @@ await check("a measurement waits for the run that holds the machine, or stops wi
       },
     });
     assert.match(waited.logged[0], /^waiting up to 60 s for the machine: A measurement runs alone/);
+    assert.equal(waited.logged.filter((line) => line.startsWith("waiting")).length, 2, "each state it waits in is said once");
     assert.equal(waited.report.samples[0].ms, 430);
     assert.equal(beside.waitable, "reservation");
     assert.match(beside.message, /A measurement holds the machine alone: driver\.mjs measure, process \d+/);
