@@ -174,11 +174,18 @@ interface PendingBeat {
   veil?: boolean;
   leaving?: boolean;
   later?: LaterDrawing;
+  late?: boolean;
 }
 
 interface LaterDrawing {
   layers: MorphLayer[];
-  writes: (string | number)[];
+  pictures: Set<string>;
+  notes: Set<string>;
+  release: () => void;
+}
+
+interface PinnedPictures {
+  pictures: Set<string>;
   release: () => void;
 }
 
@@ -476,6 +483,36 @@ interface RehearsedMount {
   pictures: LayeredPicture[];
   reach?: { zoom?: number; scale?: number };
   instruction?: WriteImageInstruction;
+}
+
+function mountHeld(
+  morphs: MorphPlayback,
+  mount: RehearsedMount,
+  reach: { zoom: number; scale: number },
+  moves: TravelPreview[],
+  extra: { base?: string; notes?: Set<string>; quiet?: boolean } = {},
+): MorphLayer {
+  const layer = mountPicture(morphs, mount.span, mount.content, mount.background, mount.kind, extra.base ?? mount.base, mount.group, mount.pictures, true, {
+    reach: { zoom: Math.max(reach.zoom, mount.reach?.zoom ?? 1), scale: Math.max(reach.scale, mount.reach?.scale ?? 1) },
+    ...(extra.notes ? { notes: extra.notes } : {}),
+    ...(extra.quiet ? { quiet: true } : {}),
+  });
+  layer.prepareHeld(moves);
+  return layer;
+}
+
+function pictureKeys(ops: readonly IMessage[]): string[] {
+  return ops.flatMap((op) => {
+    const msg = op as RequestMessage<string, WriteImageParams>;
+    if (!WriteImageMessage.type.isRequest(msg)) {
+      return [];
+    }
+    const drawn = msg.params.instructions.filter(drawsPicture).map((instruction) => {
+      const content = instruction.content!;
+      return content.srcs?.length ? [...content.srcs].sort().join("|") : content.background;
+    });
+    return drawn.length > 0 ? [[msg.params.target, ...drawn].join("|")] : [];
+  });
 }
 
 class RehearsedMorphs {
@@ -814,9 +851,9 @@ export default class UIManager extends Manager {
 
   protected _prepared = new Map<WriteImageInstruction, Map<string, HTMLElement>>();
 
-  protected _lateWrites?: Set<string | number>;
+  protected _latePictures?: Set<string>;
 
-  protected _later?: LaterDrawing;
+  protected _pins: PinnedPictures[] = [];
 
   protected _replica?: Replica;
 
@@ -869,6 +906,7 @@ export default class UIManager extends Manager {
   }
 
   beginReconcilePass(content = false) {
+    this.releasePins();
     if (content) {
       for (const holder of this._imageHolders) {
         this._styleImageSampled.delete(holder);
@@ -1193,8 +1231,7 @@ export default class UIManager extends Manager {
     if (beating?.owner === this) {
       beating.later?.release();
     }
-    this._later?.release();
-    this._later = undefined;
+    this.releasePins();
     this._drawAhead.dispose();
     this.endSpeech();
     this._layoutMotion.settle();
@@ -2261,10 +2298,9 @@ export default class UIManager extends Manager {
     const wait = params.swap ? 0 : this.waitToCommit(params, ops, plan, storyNow);
     const leaving = params.swap && !force ? this.leaveEnded(params.after ?? []) : undefined;
     const prepared = overlay ? this.prepareDrawing(params, ops, plan) : { layers: [], unprepared: false };
-    this.releaseLaterFor(ops);
-    const later = overlay && !force && !prepared.unprepared ? this.drawLater(params, ops) : undefined;
+    const later = overlay && !force && !prepared.unprepared ? this.drawLater(params, ops, plan) : undefined;
     let drawing = [...prepared.layers, ...(later?.layers ?? [])].filter((layer) => !layer.drawn);
-    const late = this.lateWritesIn(ops);
+    const late = this.latePicturesIn(ops);
     if (force || late) {
       for (const layer of drawing) {
         layer.overdue();
@@ -2276,9 +2312,10 @@ export default class UIManager extends Manager {
       this._beatMarks.ready(params);
     }
     if (!overlay || force || (wait <= 0 && drawing.length === 0 && !leaving)) {
-      this.keepLater(later);
+      this.pinLater(later);
       this.shiftBeat(params, ops, this.lag(now) - lag);
       this.applyBeat(params, ops, plan, veil, force || params.swap === true);
+      this.releasePinsFor(ops);
       if (force || late) {
         this._veil?.overdue();
       }
@@ -2293,6 +2330,7 @@ export default class UIManager extends Manager {
       owner: this,
       ...(veil ? { veil } : {}),
       ...(later ? { later } : {}),
+      ...(late ? { late } : {}),
     };
     overlay.__sdBeat = pending;
     if (leaving) {
@@ -2329,7 +2367,7 @@ export default class UIManager extends Manager {
             return;
           }
           if (pending.later?.layers.some((layer) => !layer.drawn)) {
-            this._lateWrites = new Set(pending.later.writes);
+            this._latePictures = new Set(pending.later.pictures);
           }
           for (const layer of pending.drawing) {
             if (!layer.drawn) {
@@ -2447,7 +2485,7 @@ export default class UIManager extends Manager {
     }
   }
 
-  protected drawLater(params: BeatParams, ops: IMessage[]): LaterDrawing | undefined {
+  protected drawLater(params: BeatParams, ops: IMessage[], plan: Map<IMessage, WriteDecision>): LaterDrawing | undefined {
     const morphs = this.morphs;
     const overlay = this.app.overlay;
     const later = (params.waitsForPictures ?? []).filter(
@@ -2463,16 +2501,21 @@ export default class UIManager extends Manager {
     try {
       const frame = MeasureFrame.for(overlay);
       const all = [...ops, ...later];
-      const rehearsal = this.rehearse(frame, params, all, this.planBeat(all));
+      const decisions = this.planBeat(all);
+      for (const [op, decision] of plan) {
+        if (decision === "skip") {
+          decisions.set(op, "skip");
+        }
+      }
+      const rehearsal = this.rehearse(frame, params, all, decisions);
       if (!rehearsal) {
         return undefined;
       }
       replica = rehearsal.replica;
-      const { rehearsed } = rehearsal;
       const drawn = new Set<WriteImageInstruction>(instructions);
-      const mounted = rehearsed.mounts
-        .filter((mount) => mount.instruction && drawn.has(mount.instruction) && mount.span.isConnected && !rehearsed.releases(mount.span))
-        .map((mount) => ({ mount, zoom: pictureZoomReach(mount.span) }));
+      const mounted = rehearsal.rehearsed.mounts
+        .filter((mount) => mount.instruction && drawn.has(mount.instruction) && mount.span.isConnected && !rehearsal.rehearsed.releases(mount.span))
+        .map((mount) => ({ mount, zoom: pictureZoomReach(mount.span), moves: scheduledTravelPreviews(mount.span) }));
       rehearsal.settle();
       for (const { mount } of mounted) {
         rehearsal.reveal(mount.span);
@@ -2481,17 +2524,17 @@ export default class UIManager extends Manager {
       if (mounted.length === 0 || !frame.settled()) {
         return undefined;
       }
-      const layers = mounted.map(({ mount, zoom }) =>
-        mountPicture(morphs, mount.span, mount.content, mount.background, mount.kind, `later:${mount.base}`, mount.group, mount.pictures, true, {
-          reach: { zoom: Math.max(zoom, mount.reach?.zoom ?? 1), scale: Math.max(rehearsal.scaleOf(mount.span), mount.reach?.scale ?? 1) },
-        }),
+      const notes = new Set<string>();
+      const layers = mounted.map(({ mount, zoom, moves }) =>
+        mountHeld(morphs, mount, { zoom, scale: rehearsal.scaleOf(mount.span) }, moves, { base: `later:${mount.base}`, notes, quiet: true }),
       );
       const kept = replica;
       replica = undefined;
       let released = false;
       return {
         layers,
-        writes: later.map((op) => op.id),
+        pictures: new Set(pictureKeys(later)),
+        notes,
         release: () => {
           if (!released) {
             released = true;
@@ -2508,30 +2551,52 @@ export default class UIManager extends Manager {
     }
   }
 
-  protected keepLater(later: LaterDrawing | undefined): void {
+  protected pinLater(later: LaterDrawing | undefined): void {
     if (!later) {
       return;
     }
-    if (this._later !== later) {
-      this._later?.release();
-      this._later = later;
+    const unpin = this.morphs?.pin(later.notes) ?? (() => {});
+    later.release();
+    const seconds = this.drawSeconds();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const pinned: PinnedPictures = {
+      pictures: later.pictures,
+      release: () => {
+        clearTimeout(timer);
+        this._pins = this._pins.filter((pin) => pin !== pinned);
+        unpin();
+      },
+    };
+    this._pins.push(pinned);
+    if (seconds > 0) {
+      timer = setTimeout(pinned.release, seconds * 1000);
     }
   }
 
-  protected releaseLaterFor(ops: IMessage[]): void {
-    const later = this._later;
-    if (later && ops.some((op) => later.writes.includes((op as RequestMessage).id))) {
-      this._later = undefined;
-      later.release();
+  protected releasePinsFor(ops: IMessage[]): void {
+    if (this._pins.length === 0) {
+      return;
+    }
+    const shown = new Set(pictureKeys(ops));
+    for (const pin of [...this._pins]) {
+      if ([...pin.pictures].some((picture) => shown.has(picture))) {
+        pin.release();
+      }
     }
   }
 
-  protected lateWritesIn(ops: IMessage[]): boolean {
-    const late = this._lateWrites;
-    if (!late || !ops.some((op) => late.has((op as RequestMessage).id))) {
+  protected releasePins(): void {
+    for (const pin of [...this._pins]) {
+      pin.release();
+    }
+  }
+
+  protected latePicturesIn(ops: IMessage[]): boolean {
+    const late = this._latePictures;
+    if (!late || !pictureKeys(ops).some((picture) => late.has(picture))) {
       return false;
     }
-    this._lateWrites = undefined;
+    this._latePictures = undefined;
     return true;
   }
 
@@ -2589,10 +2654,7 @@ export default class UIManager extends Manager {
         }
       }
       for (const { mount, reach, moves } of mounts) {
-        const layer = mountPicture(morphs, mount.span, mount.content, mount.background, mount.kind, mount.base, mount.group, mount.pictures, true, {
-          reach: { zoom: Math.max(reach.zoom, mount.reach?.zoom ?? 1), scale: Math.max(reach.scale, mount.reach?.scale ?? 1) },
-        });
-        layer.prepareHeld(moves);
+        const layer = mountHeld(morphs, mount, reach, moves);
         let byBase = this._prepared.get(mount.instruction!);
         if (!byBase) {
           byBase = new Map();
@@ -2965,9 +3027,13 @@ export default class UIManager extends Manager {
       pending.leaving = false;
       this._leaveCheck = undefined;
     }
-    this.keepLater(pending.later);
+    this.pinLater(pending.later);
     this.shiftBeat(pending.params, pending.ops, this.lag() - pending.lag);
     this.applyBeat(pending.params, pending.ops, pending.plan, pending.veil, force || pending.params.swap === true);
+    this.releasePinsFor(pending.ops);
+    if (pending.late) {
+      this._veil?.overdue();
+    }
   }
 
   protected applyShowing(params: ShowingParams) {
