@@ -426,7 +426,7 @@ function validateWithUnwrittenParents(
   };
   const sources = {
     get: (obj: object) => {
-      if (fromParent.has(obj)) return atParent;
+      if (fromParent.has(obj)) return { ...atParent, values: { get: (key: string) => (Object.hasOwn(obj, key) ? span : undefined) } as Map<string, SourceSpan> };
       const alias = aliases.get(obj);
       return alias ? combinedSource(obj, alias) : base.get(obj);
     },
