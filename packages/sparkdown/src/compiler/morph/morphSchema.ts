@@ -109,7 +109,7 @@ export const MORPH_CHANGE_EXCLUDED_TIMING = {
   iteration_delay_max: "it plays once each time the options change",
 } as const;
 
-export const MORPH_CHANGE_KEYFRAME_POSITIONS = "A change morph's keyframes hold only `from` and `to`.";
+export const MORPH_CHANGE_KEYFRAME_POSITIONS = "A change morph's keyframes hold only `(from)` and `(to)`.";
 
 export const MORPH_CHANGE_KEYFRAME_MOVEMENT = "A change morph's keyframes name states, not movement.";
 
@@ -119,15 +119,15 @@ export const MORPH_CHANGE_KEYFRAME_OFFSET_GROUP =
 export const changeKeyframeItemProblem = (written: string) => {
   const qualified = /^([\w-]+)\.([\w-]+)$/.exec(written);
   return qualified
-    ? `\`${written}\` is not a pose. Write \`${qualified[1]} { state = ${qualified[2]} }\`.`
-    : `${written ? `\`${written}\`` : "This entry"} is not a pose. Write a group with its state, such as \`eyes { state = closed }\`.`;
+    ? `\`${written}\` is not a pose. Write \`${qualified[1]} { state = "${qualified[2]}" }\`.`
+    : `${written ? `\`${written}\`` : "This entry"} is not a pose. Write a group with its state, such as \`eyes { state = "closed" }\`.`;
 };
 
 export const changeKeyframeEntryProblem = (key: string) =>
-  `\`${key}\` is not a keyframe. Write each keyframe as a position holding its pose, such as \`from { eyes { state = closed } }\`.`;
+  `\`${key}\` is not a keyframe. Write each keyframe as a position holding its pose, such as \`(from) { eyes { state = "closed" } }\`.`;
 
 export const changeKeyframeOffsetProblem = (position: string) =>
-  `A keyframe written as \`${position}\` takes its offset from that position. Remove \`offset\`.`;
+  `A keyframe written as \`(${position})\` takes its offset from that position. Remove \`offset\`.`;
 
 export type MorphChangeEnd = "from" | "to";
 
@@ -165,7 +165,7 @@ export function morphChangePoses(morph: Record<string, unknown>): Partial<Record
 }
 
 export const MORPH_CHANGE_UNUSED_REPLAY =
-  "`replay` does not apply to a change morph: it plays once, from the old drawing to the new one. Remove it, or use `trigger = appear`.";
+  "`replay` does not apply to a change morph: it plays once, from the old drawing to the new one. Remove it, or use `trigger = \"appear\"`.";
 
 export const MORPH_SYNCS = ["none", "beep"] as const;
 
@@ -245,7 +245,7 @@ export const MORPH_MIN_DURATION = 0.001;
 
 export const MORPH_DURATION_MINIMUM_PROBLEM = `\`duration\` must be at least ${MORPH_MIN_DURATION} (one millisecond).`;
 
-export const MORPH_SPREAD_PROBLEM = "`spread` is a length in `px` or `0`, such as `spread = 1px` or `spread = -0.5px`.";
+export const MORPH_SPREAD_PROBLEM = "`spread` is a length in `px` or `0`, such as `spread = \"1px\"` or `spread = \"-0.5px\"`.";
 
 export function parseMorphSpread(value: unknown): number | undefined {
   if (value === 0) return 0;
@@ -367,7 +367,7 @@ export function easingProblem(easing: string): string | null {
   if ((MORPH_EASING_KEYWORDS as readonly string[]).includes(text)) return null;
   const call = /^([a-z-]+)\((.*)\)$/i.exec(text);
   if (!call) {
-    return `\`${text}\` is not an easing. Use ${MORPH_EASING_KEYWORDS.map((k) => `\`${k}\``).join(", ")}, \`cubic-bezier(…)\`, \`steps(…)\` or \`linear(…)\`.`;
+    return `\`${text}\` is not an easing. Use ${MORPH_EASING_KEYWORDS.map((k) => `\`"${k}"\``).join(", ")}, \`"cubic-bezier(…)"\`, \`"steps(…)"\` or \`"linear(…)"\`.`;
   }
   const [, fn, body] = call;
   const args = splitArgs(body!);
@@ -384,7 +384,7 @@ export function easingProblem(easing: string): string | null {
   if (fn === "steps") {
     const [count, position, ...rest] = args;
     if (rest.length > 0 || !count || !/^\d+$/.test(count) || Number(count) < 1) {
-      return "`steps()` takes a whole number of steps of at least 1 and an optional position: `steps(3)` or `steps(3, jump-start)`.";
+      return "`steps()` takes a whole number of steps of at least 1 and an optional position: `\"steps(3)\"` or `\"steps(3, jump-start)\"`.";
     }
     if (
       position !== undefined &&
@@ -410,7 +410,7 @@ export function easingProblem(easing: string): string | null {
       );
     return valid
       ? null
-      : "`linear()` takes at least two stops, each a number optionally followed by one or two percentages: `linear(0, 0.5 25%, 1)`.";
+      : "`linear()` takes at least two stops, each a number optionally followed by one or two percentages: `\"linear(0, 0.5 25%, 1)\"`.";
   }
   return `\`${fn}()\` is not an easing function. Use \`cubic-bezier()\`, \`steps()\` or \`linear()\`.`;
 }

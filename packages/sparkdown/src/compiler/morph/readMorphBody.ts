@@ -92,7 +92,7 @@ function qualifiedPoseStates(struct: Record<string, unknown>): QualifiedPoseStat
           group,
           keyframe,
           plain,
-          message: `\`${state}\` is not a state: a state is one name, written alone or after its group once, such as \`state = closed\` or \`state = ${group}.closed\`.`,
+          message: `\`${state}\` is not a state: a state is one name, written alone or after its group once, such as \`state = "closed"\` or \`state = "${group}.closed"\`.`,
         });
         continue;
       }
@@ -101,7 +101,7 @@ function qualifiedPoseStates(struct: Record<string, unknown>): QualifiedPoseStat
         group,
         keyframe,
         plain,
-        message: `\`${state}\` names a state of the \`${prefix}\` group, but this container poses \`${group}\`. Write \`state = ${plain}\` or \`state = ${group}.${plain}\`, or move it into a \`${prefix}:\` container.`,
+        message: `\`${state}\` names a state of the \`${prefix}\` group, but this container poses \`${group}\`. Write \`state = "${plain}"\` or \`state = "${group}.${plain}"\`, or move it into a \`${prefix} { … }\` container.`,
       });
     }
   }
