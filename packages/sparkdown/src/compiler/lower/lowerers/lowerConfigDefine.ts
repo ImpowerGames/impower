@@ -35,7 +35,6 @@ import { processLuauEscapes, stringLiteralValue, stripQuotes } from "../../utils
 import { findChildByName } from "../utils/alternatorArms";
 import { findOwnDeclarationName } from "../utils/findOwnDeclarationName";
 import { offsetAt, rangeOf, readExpressionAst } from "../utils/luauAst";
-import { validateAssignmentValue } from "../utils/validateAssignmentValue";
 import { Position } from "../../typecheck/Location";
 import { withMessageLines } from "../../typecheck/messageLines";
 import { capitalizedArticle, isTrivia, lineTextSpan, makeSource, validateDefineStructure } from "../utils/validateDefineStructure";
@@ -48,10 +47,10 @@ import {
   propertyValuesOf,
   readBracketKey,
   readPropertyDefinition,
+  readPropertyKeyAndValue,
   reportDefineProperty,
   reportDefineStatement,
   reportUnclosedBlock,
-  reportUnreadValueErrors,
   reportUnseparated,
   VALUE_ENDS,
 } from "./lowerLuauDefine";
@@ -349,37 +348,14 @@ class ConfigBodyReader {
     const readEnd = reportDefineProperty(propNode, ctx, this.structureErrors, valuesOf);
     const reported = readEnd !== null;
     const bracket = content ? findChildByName(content, "LuauBracketKeyAssignment") : null;
-    let key: string | null;
-    if (content && findChildByName(content, "LuauDefineParenKeyAssignment")) {
-      const paren = propertyKeyNode(propNode);
-      if (!paren) return readEnd;
-      key = this.keyText(paren);
-    } else if (bracket) {
-      const index = getDescendent("LuauTableIndexDeclaration", bracket);
-      const constant = index ? this.constantBracketKey(index) : null;
-      if (constant === undefined) return this.computedKeyProperty(propNode, keyNode, reported, valuesOf, readEnd);
-      if (constant === null) {
-        if (!reported) reportUnreadValueErrors(propNode, ctx);
-        return readEnd;
-      }
-      key = constant;
-    } else {
-      const begin = findChildByName(propNode, "LuauPropertyDefinition_begin");
-      const keywordKey = begin ? getDescendent("LuauDefineKeywordKey", begin) : null;
-      const assignment = keywordKey ? null : getDescendent(["LuauVariableAssignment", "LuauPropertyColonAssignment"], propNode);
-      const nameNode = keywordKey ?? (assignment ? getDescendent("LuauVariableName", assignment) : null);
-      if (!nameNode) {
-        if (!reported) reportUnreadValueErrors(propNode, ctx);
-        return readEnd;
-      }
-      key = ctx.read(nameNode.from, nameNode.to);
-    }
-    const { opNode, consumed, reading: whole } = valuesOf();
-    const reading = whole ?? readExpressionAst(consumed, ctx);
-    if (reading && !reported) reportReadingErrors(reading.source.errors, consumed[0]!, ctx, "string");
-    if (opNode && !reported && (!reading || reading.source.errors.length > 0)) validateAssignmentValue(opNode, ctx);
-    if (key === null || !reading) {
-      if (key !== null) fields.push({ kind: "pending", key, keySpan, line: { from: keySpan.from, to: propNode.to } });
+    const index = bracket ? getDescendent("LuauTableIndexDeclaration", bracket) : null;
+    if (index && this.isComputedKey(index)) return this.computedKeyProperty(propNode, keyNode, reported, readEnd);
+    const parts = readPropertyKeyAndValue(propNode, ctx, reported, valuesOf, (node) => readBracketKey(node, ctx));
+    if (!parts) return readEnd;
+    const key = parts.key.name;
+    const reading = parts.reading;
+    if (!reading) {
+      fields.push({ kind: "pending", key, keySpan, line: { from: keySpan.from, to: propNode.to } });
       return readEnd;
     }
     const end = rangeOf(reading.expr.location, ctx).to;
@@ -397,26 +373,24 @@ class ConfigBodyReader {
     return end;
   }
 
-  private constantBracketKey(index: SyntaxNode): string | null | undefined {
+  private isComputedKey(index: SyntaxNode): boolean {
     const probe = readExpressionAst(containerValueNodes(index), { ...this.ctx, diagnostics: undefined });
-    if (!probe) return null;
-    if (!(probe.expr instanceof AstExprConstantString) || probe.expr.quoteStyle === QuoteStyle.QuotedRaw) return undefined;
-    return readBracketKey(index, this.ctx)?.name ?? null;
+    return !!probe && (!(probe.expr instanceof AstExprConstantString) || probe.expr.quoteStyle === QuoteStyle.QuotedRaw);
   }
 
   private computedKeyProperty(
     propNode: SyntaxNode,
     keyNode: SyntaxNode,
     reported: boolean,
-    valuesOf: () => ReturnType<typeof propertyValueNodes>,
     readEnd: number | null,
   ): number | null {
     this.lower((lowering) => {
       const prop = readPropertyDefinition(propNode, lowering, reported, propertyValuesOf(propNode, lowering));
       if (prop?.key && keyNode.name === "LuauTableIndexDeclaration") lowering.diagnostics?.push({ message: COMPUTED_KEY, severity: ErrorType.Error, source: makeSource(keyNode.from, keyNode.to, lowering) });
     });
-    const { consumed, reading: whole } = valuesOf();
-    const reading = whole ?? readExpressionAst(consumed, { ...this.ctx, diagnostics: undefined });
+    const silent = { ...this.ctx, diagnostics: undefined };
+    const { consumed, reading: whole } = propertyValueNodes(propNode, silent);
+    const reading = whole ?? readExpressionAst(consumed, silent);
     return reading ? rangeOf(reading.expr.location, this.ctx).to : readEnd;
   }
 
@@ -436,9 +410,11 @@ class ConfigBodyReader {
     const ctx = this.ctx;
     if (keyNode.name === "LuauDefineParenKey") return parenKeyText(keyNode, (from, to) => ctx.read(from, to));
     if (keyNode.name === "LuauTableIndexDeclaration") {
-      const constant = this.constantBracketKey(keyNode);
-      if (constant === undefined) this.lower((lowering) => void readBracketKey(keyNode, lowering));
-      return constant ?? null;
+      if (this.isComputedKey(keyNode)) {
+        this.lower((lowering) => void readBracketKey(keyNode, lowering));
+        return null;
+      }
+      return readBracketKey(keyNode, ctx)?.name ?? null;
     }
     return ctx.read(keyNode.from, keyNode.to);
   }

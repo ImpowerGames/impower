@@ -98,6 +98,17 @@ describe("a compile reads each config define's body once, the lowering included 
   });
 });
 
+const reportedBelow = (compiler: SparkdownCompiler, header: number) =>
+  (quiet(() => compiler.compile({ textDocument: { uri: MAIN } }).program).diagnostics?.[MAIN] ?? [])
+    .filter((diagnostic) => diagnostic.range.start.line > header)
+    .map((diagnostic) => [diagnostic.range.start.line - header, typeof diagnostic.message === "string" ? diagnostic.message : diagnostic.message.value]);
+
+const insertAtTop = (compiler: SparkdownCompiler, version: number, text: string) =>
+  compiler.updateDocument({
+    textDocument: { uri: MAIN, version },
+    contentChanges: [{ range: { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } }, text }],
+  } as never);
+
 describe("the lowering reports a config define's reading diagnostics where the define stands (#3533)", () => {
   test("reading errors, including one whose message names a line, keep their lines below other defines", () => {
     const text = [
@@ -116,12 +127,8 @@ describe("the lowering reports a config define's reading diagnostics where the d
       "end",
       "",
     ].join("\n");
-    const program = quiet(() => compiled(text).compile({ textDocument: { uri: MAIN } }).program);
     const header = text.split("\n").indexOf("define style.broken {");
-    const reported = (program.diagnostics?.[MAIN] ?? [])
-      .filter((diagnostic) => diagnostic.range.start.line > header)
-      .map((diagnostic) => [diagnostic.range.start.line - header, typeof diagnostic.message === "string" ? diagnostic.message : diagnostic.message.value]);
-    expect(reported).toEqual(
+    expect(reportedBelow(compiled(text), header)).toEqual(
       expect.arrayContaining([
         [1, "Malformed number"],
         [2, "Initial value must be a number, string, boolean, or reference"],
@@ -129,5 +136,44 @@ describe("the lowering reports a config define's reading diagnostics where the d
         [5, `Expected ')' (to close '(' at line ${header + 5}), got 'c'`],
       ]),
     );
+  });
+
+  test("lines named in messages follow the define when lines are inserted above it, whether its compiled block is reused or lowered again", () => {
+    const text = [
+      ...Array.from({ length: 30 }, (_, i) => `define style.p_${i} { opacity = 1 }`),
+      "",
+      "define style.broken {",
+      "  corner = 8px",
+      "  x = cycle | (1",
+      "  | 2 end",
+      "  a = { 1, 2",
+      "  b = 3",
+      "}",
+      "",
+      "scene start",
+      "  Hello.",
+      "end",
+      "",
+    ].join("\n");
+    const expected = (header: number) =>
+      expect.arrayContaining([
+        [1, "Malformed number"],
+        [3, `Expected ')' (to close '(' at line ${header + 3}), got '|'`],
+        [5, `Expected '}' (to close '{' at line ${header + 5}), got 'b'`],
+      ]);
+    const header = text.split("\n").indexOf("define style.broken {");
+    const compiler = compiled(text);
+    expect(reportedBelow(compiler, header)).toEqual(expected(header));
+    insertAtTop(compiler, 2, "\n\n\n\n\n");
+    expect(reportedBelow(compiler, header + 5)).toEqual(expected(header + 5));
+    insertAtTop(compiler, 3, "function f()\n  return 1\nend\n");
+    expect(reportedBelow(compiler, header + 8)).toEqual(expected(header + 8));
+  });
+
+  test("a computed key whose expression holds a malformed alternator reports each diagnostic once", () => {
+    const text = ["define style.a {", "  [k] = cycle bad | 1 | 2 end", "}", "", "scene start", "  Hello.", "end", ""].join("\n");
+    const messages = reportedBelow(compiled(text), 0).map(([, message]) => String(message));
+    expect(messages.filter((message) => message.includes("takes no value before its first"))).toHaveLength(1);
+    expect(messages.filter((message) => message.includes("computed `[…]` key"))).toHaveLength(1);
   });
 });

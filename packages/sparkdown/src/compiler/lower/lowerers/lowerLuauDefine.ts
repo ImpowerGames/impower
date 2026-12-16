@@ -81,7 +81,8 @@ import {
   reportBodySyntaxErrors,
   reportReadingErrors,
 } from "../expression/lowerFunction";
-import { methodSyntaxErrors, rangeOf, readBlockAst, readExpressionAst, type LuauSource } from "../utils/luauAst";
+import { methodSyntaxErrors, positionAt, rangeOf, readBlockAst, readExpressionAst, type LuauSource } from "../utils/luauAst";
+import { withMessageLines } from "../../typecheck/messageLines";
 import { lowerStatements } from "../lower";
 import { findChildByName } from "../utils/alternatorArms";
 import { identifierAt, stampDebugMetadata } from "../utils/debugMetadata";
@@ -214,7 +215,13 @@ function reportStatementErrors(
       endCharacterNumber: ctx.characterNumber(error.to) + 1,
     };
     if (structureErrors.some((reported) => sameRange(reported.source, source))) continue;
-    ctx.diagnostics?.push({ message: error.message, severity: ErrorType.Error, source });
+    const shift = positionAt(error.from, ctx).line - ctx.lineNumber(error.from);
+    let namesLine = false;
+    const message = withMessageLines(error.message, (line) => {
+      namesLine = true;
+      return line - shift;
+    });
+    ctx.diagnostics?.push({ message, severity: ErrorType.Error, source, ...(namesLine ? { messageLinesInChunk: true as const } : {}) });
   }
 }
 
@@ -836,7 +843,7 @@ function ownAssignmentOperation(content: SyntaxNode): SyntaxNode | null {
   return null;
 }
 
-interface DefineKey {
+export interface DefineKey {
   name: string;
   nameBytes?: Uint8Array;
   keyExpr?: Expression;
@@ -992,41 +999,34 @@ function lowerDefineBlock(block: SyntaxNode, ctx: LowerContext): ObjectExpressio
   return new ObjectExpression(entries, spreadsLast);
 }
 
-export function readPropertyDefinition(
+export interface PropertyKeyAndValue {
+  key: DefineKey;
+  values: PropertyValues;
+  reading: ReturnType<typeof readExpressionAst>;
+}
+
+export function readPropertyKeyAndValue(
   propNode: SyntaxNode,
   ctx: LowerContext,
   reported: boolean,
   valuesOf: () => PropertyValues,
-): DefineProperty | null {
-  let name: string | null = null;
-  let nameBytes: Uint8Array | undefined;
-  let keyExpr: Expression | null = null;
+  bracketKey: (indexNode: SyntaxNode) => DefineKey | null,
+): PropertyKeyAndValue | null {
   const own = findChildByName(propNode, "LuauPropertyDefinition_content");
-  const blockAssignment = own ? findChildByName(own, "LuauDefineBlockAssignment") : null;
-  if (blockAssignment) return readBlockProperty(propNode, blockAssignment, ctx);
   const parenAssignment = own ? findChildByName(own, "LuauDefineParenKeyAssignment") : null;
   const bracketAssignment = own ? findChildByName(own, "LuauBracketKeyAssignment") : null;
+  let key: DefineKey | null;
   if (parenAssignment) {
     const keyNode = propertyKeyNode(propNode);
     if (!keyNode) return null;
-    name = readParenKey(keyNode, ctx);
+    key = { name: readParenKey(keyNode, ctx) };
   } else if (bracketAssignment) {
-    const indexNode = getDescendent(
-      "LuauTableIndexDeclaration",
-      bracketAssignment,
-    );
-    if (!indexNode) {
-      if (!reported) reportUnreadValueErrors(propNode, ctx);
-      return null;
-    }
-    const key = readBracketKey(indexNode, ctx);
+    const indexNode = getDescendent("LuauTableIndexDeclaration", bracketAssignment);
+    key = indexNode ? bracketKey(indexNode) : null;
     if (!key) {
       if (!reported) reportUnreadValueErrors(propNode, ctx);
       return null;
     }
-    name = key.name;
-    if (key.nameBytes) nameBytes = key.nameBytes;
-    if (key.keyExpr) keyExpr = key.keyExpr;
   } else {
     const begin = findChildByName(propNode, "LuauPropertyDefinition_begin");
     const keywordKey = begin ? getDescendent("LuauDefineKeywordKey", begin) : null;
@@ -1040,14 +1040,30 @@ export function readPropertyDefinition(
       if (!reported) reportUnreadValueErrors(propNode, ctx);
       return null;
     }
-    name = ctx.read(nameNode.from, nameNode.to);
+    key = { name: ctx.read(nameNode.from, nameNode.to) };
   }
-
   const values = valuesOf();
   const { opNode, consumed } = values;
   const reading = values.reading ?? readExpressionAst(consumed, ctx);
   if (reading && !reported) reportReadingErrors(reading.source.errors, consumed[0]!, ctx, "string");
   if (opNode && !reported && (!reading || reading.source.errors.length > 0)) validateAssignmentValue(opNode, ctx);
+  return { key, values, reading };
+}
+
+export function readPropertyDefinition(
+  propNode: SyntaxNode,
+  ctx: LowerContext,
+  reported: boolean,
+  valuesOf: () => PropertyValues,
+): DefineProperty | null {
+  const own = findChildByName(propNode, "LuauPropertyDefinition_content");
+  const blockAssignment = own ? findChildByName(own, "LuauDefineBlockAssignment") : null;
+  if (blockAssignment) return readBlockProperty(propNode, blockAssignment, ctx);
+  const parts = readPropertyKeyAndValue(propNode, ctx, reported, valuesOf, (indexNode) => readBracketKey(indexNode, ctx));
+  if (!parts) return null;
+  const { name, nameBytes, keyExpr } = parts.key;
+  const { opNode, consumed } = parts.values;
+  const reading = parts.reading;
   const expr = reading
     ? lowerExpression(reading.expr, reading.source, ctx)
     : null;
