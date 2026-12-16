@@ -40,6 +40,16 @@ export const SPARKLE_TREE: InputTable<readonly [SparkleKind, string], unknown> =
 
 export type DefinitionsPart = "builtins" | "optionals" | "schemas";
 
+export const SPARKLE_ROOT: InputTable<readonly [SparkleKind, string], unknown> = {
+  name: "sparkleRoot",
+  input: ([kind, name], inputs) => own(own(inputs.sparkle, kind) as object | undefined, name),
+};
+
+export const WRITTEN_TARGET: InputTable<string, boolean> = {
+  name: "writtenTarget",
+  input: (target, inputs) => inputs.factKeys?.("write-targets").has(target) ?? false,
+};
+
 export const CONFIGURED_DEFINITIONS: InputTable<DefinitionsPart, any> = {
   name: "configuredDefinitions",
   input: (part, inputs) => own(inputs.definitions, part),

@@ -239,6 +239,14 @@ const deepFreeze = <T>(value: T): T => {
   return value;
 };
 
+const freezeProjectOutcome = (outcome: ProjectOutcome): void => {
+  for (const [key, value] of Object.entries(outcome)) {
+    if (key === "place") Object.freeze(value);
+    else deepFreeze(value);
+  }
+  Object.freeze(outcome);
+};
+
 const sameKeys = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && a.every((key, i) => key === b[i]);
 
@@ -553,13 +561,29 @@ export class ProjectValidationRunner {
       this._revision += 1;
     }
     const context = plan.context();
+    const factKeys = new Map<string, Set<string>>();
+    const keysOf = (validator: string): ReadonlySet<string> => {
+      let keys = factKeys.get(validator);
+      if (!keys) {
+        const statements = this._runFacts.get(validator);
+        if (!statements) {
+          throw new Error(`The facts of ${validator} were read before it ran`);
+        }
+        keys = new Set();
+        for (const { facts } of statements) {
+          for (const [key] of facts) keys.add(key);
+        }
+        factKeys.set(validator, keys);
+      }
+      return keys;
+    };
     const session = new Session(
       this,
       this._revision,
       plan.commit,
       context,
       plan.authored?.() ?? context,
-      plan.inputs,
+      () => ({ ...plan.inputs(), factKeys: keysOf }),
       this._canonical,
       plan.commit ? undefined : { tables: new Map(), names: new Map() },
     );
@@ -867,7 +891,8 @@ export class ProjectValidationRunner {
         }
         const reads = distinct(recorded);
         if (this.strict) {
-          deepFreeze(outcomes);
+          outcomes.forEach(freezeProjectOutcome);
+          Object.freeze(outcomes);
           Object.freeze(reads);
           this.evaluations.push({ kind: "project", check: step, key, reads, outcomes });
         }
@@ -884,8 +909,15 @@ export class ProjectValidationRunner {
         const location = locate?.(place.at);
         const document = location && scripts.document(location.uri);
         if (!location || !document) continue;
-        const from = place.within ? location.from + place.within.from : location.from;
-        const to = place.within ? location.from + place.within.to : location.to;
+        let from = place.within ? location.from + place.within.from : location.from;
+        let to = place.within ? location.from + place.within.to : location.to;
+        if (place.word !== undefined) {
+          const at = document.read(from, to).lastIndexOf(place.word);
+          if (at >= 0) {
+            from += at;
+            to = from + place.word.length;
+          }
+        }
         report(location.uri, document.range(from, to), outcome);
       }
     }

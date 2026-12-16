@@ -1,7 +1,17 @@
 import type { MorphProgramChannel } from "../../morph/types";
 import { CONTEXT_ENTRY_READER } from "../utils/getContextEntry";
 import type { ProjectReadView } from "./contracts";
-import { CONTEXT_TYPE, DEFINITION_ORDER, MORPH_CHANNEL_ENTRY, MORPH_CHANNEL_NAMES, MORPH_CHANNEL_PART } from "./inputTables";
+import type { Sparkle } from "../utils/variantLayouts";
+import {
+  CONTEXT_TYPE,
+  DEFINITION_ORDER,
+  MORPH_CHANNEL_ENTRY,
+  MORPH_CHANNEL_NAMES,
+  MORPH_CHANNEL_PART,
+  SPARKLE_ORDER,
+  SPARKLE_ROOT,
+  type SparkleKind,
+} from "./inputTables";
 
 type Context = { [type: string]: { [name: string]: any } };
 
@@ -40,6 +50,16 @@ export const contextRecord = (read: ProjectReadView): Context => {
     [CONTEXT_ENTRY_READER]: (type: string, name: string) => read.entry(type, name),
   });
 };
+
+export const SPARKLE_KINDS: readonly SparkleKind[] = ["layouts", "screens", "components"];
+
+export const sparkleRecord = (read: ProjectReadView): NonNullable<Sparkle> =>
+  Object.fromEntries(
+    SPARKLE_KINDS.map((kind) => [
+      kind,
+      readRecord(() => read.get(SPARKLE_ORDER, kind), (name) => read.get(SPARKLE_ROOT, [kind, name])),
+    ]),
+  ) as NonNullable<Sparkle>;
 
 const CHANNEL_PARTS: readonly (keyof MorphProgramChannel)[] = ["recipes", "variants", "conditions", "speech", "change", "picks"];
 

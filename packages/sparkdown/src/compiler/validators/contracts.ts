@@ -30,6 +30,7 @@ export interface ProjectInputs {
   declaredParentTypes?: ReadonlySet<string>;
   context?: object;
   implicitNames?: ReadonlyMap<string, ReadonlyMap<number, readonly string[]>>;
+  factKeys?: (validator: string) => ReadonlySet<string>;
 }
 
 export interface InputTable<Key, Value> {
@@ -155,7 +156,7 @@ export interface ProjectLocation {
   to: number;
 }
 
-export type ProjectPlacement = { at: object; within?: OutcomeSpan } | { uri: string };
+export type ProjectPlacement = { at: object; within?: OutcomeSpan; word?: string } | { uri: string };
 
 export type ProjectOutcome = Outcome & { place: ProjectPlacement };
 

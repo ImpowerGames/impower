@@ -24,7 +24,7 @@ import {
   unresolvedNameOf,
 } from "../types/DiagnosticCode";
 import type { OpaquePass } from "../validators/OpaquePass";
-import type { ProjectInputs } from "../validators/contracts";
+import type { ProjectInputs, ProjectLocation } from "../validators/contracts";
 import { GROUP_VALIDATORS, PASS_SUPPRESSES, PROJECT_CHECKS, STATEMENT_VALIDATORS } from "../validators/registry";
 import { playRefusalIn } from "../validators/statement/startScene";
 import { reconcileDiagnostics } from "../utils/reconcileDiagnostics";
@@ -155,8 +155,6 @@ import type { ProgramChangeSummary } from "../types/ProgramChangeSummary";
 import type { DefineSite, SparkProgram } from "../types/SparkProgram";
 import { cloneBuiltinStructs } from "../utils/cloneBuiltinStructs";
 import { propSpan } from "../utils/propSpan";
-import { BUILT_IN_LINE_KINDS, entryTemplateWarnings } from "../utils/entryTemplates";
-import { unmatchedSpeakers, variantLayoutClaims, variantLimitSpan } from "../utils/variantLayouts";
 import { scopeDefineInstances } from "../utils/scopeDefineInstances";
 import { DefineScopeRecord, type DefineScopeStats } from "../utils/DefineScopeRecord";
 import { profile } from "../utils/profile";
@@ -333,13 +331,6 @@ const BINARY_TABLE_RESEED_RATIO = 1.5;
 const BINARY_TABLE_RESEED_MIN_SLACK = 512;
 
 
-interface WrittenTarget {
-  scriptUri: string;
-  doc: SparkdownDocument;
-  written: string;
-  target: string;
-  start: number;
-}
 const BUILTINS_PRELUDE_URI = "file:///__builtins__.sd";
 
 
@@ -685,6 +676,7 @@ export class SparkdownCompiler {
   protected _contextContributions?: Array<{ [type: string]: { [name: string]: any } }>;
   protected _contextKeyIds?: object[];
   protected _contextLayerTypes?: Set<string>;
+  protected _preludeSparkle = new WeakMap<object, object>();
   protected _authoredContexts = new WeakMap<object, { [type: string]: { [name: string]: any } }>();
   protected _contextLayerAdded?: string[];
   protected _contextLayerSerials?: Map<string, number>;
@@ -2158,9 +2150,6 @@ export class SparkdownCompiler {
           ...PROJECT_CHECKS,
           ...GROUP_VALIDATORS,
           opaque("morphs", "validateMorphs", () => this.validateMorphs(program)),
-          opaque("variant-layouts", "validateVariantLayouts", () => this.validateVariantLayouts(program)),
-          opaque("speaker-names", "validateSpeakerNames", () => this.validateSpeakerNames(program)),
-          opaque("entry-templates", "validateEntryTemplates", () => this.validateEntryTemplates(program)),
           opaque("lints", "validateLints", () => this.validateLints(program)),
           { name: "reconcile", reconcile: (placed) => this.reconcile(program, placed, fastTier) },
           opaque("types", "validateTypes", () => this.validateTypes(program)),
@@ -2178,6 +2167,7 @@ export class SparkdownCompiler {
       }),
       context: () => program.context,
       authored: () => this.authoredContext(program),
+      locate: (at) => this.locateSpan(at),
       inputs: () => this.projectInputs(program),
       profilerId: this._profilerId,
     });
@@ -4548,8 +4538,13 @@ export class SparkdownCompiler {
       if (trees) {
         program.sparkle ??= {};
         program.sparkle[kind] ??= {};
-        for (const [name, tree] of Object.entries(trees)) {
-          program.sparkle[kind]![name] = structuredClone(tree) as any;
+        for (const [name, tree] of Object.entries(trees) as [string, object][]) {
+          let clone = this._preludeSparkle.get(tree);
+          if (!clone) {
+            clone = structuredClone(tree);
+            this._preludeSparkle.set(tree, clone);
+          }
+          program.sparkle[kind]![name] = clone as any;
         }
       }
     }
@@ -5201,6 +5196,12 @@ export class SparkdownCompiler {
     return { uri, from, to: from + line.trim().length };
   }
 
+  protected locateSpan(at: object): ProjectLocation | undefined {
+    const span = propSpan(at);
+    if (!span?.file || span.file === BUILTINS_PRELUDE_URI) return undefined;
+    return { uri: span.file, from: span.from, to: span.to };
+  }
+
   protected authoredContext(program: SparkProgram): SparkProgram["context"] {
     return (program.context && this._authoredContexts.get(program.context)) ?? program.context;
   }
@@ -5520,33 +5521,6 @@ export class SparkdownCompiler {
     profile("end", this._profilerId, "validateMorphs", uri);
   }
 
-  writeTargets(program: SparkProgram): WrittenTarget[] {
-    const found: WrittenTarget[] = [];
-    this._passWork.pass("writeTargets", "top-level nodes");
-    for (const scriptUri of Object.keys(program.scripts)) {
-      const doc = this.documents.get(scriptUri);
-      const tree = doc ? this.documents.tree(scriptUri) : undefined;
-      if (!doc || !tree) continue;
-      this._passWork.walked("writeTargets", scriptUri, tree);
-      tree.iterate({
-        enter: (node) => {
-          if (node.name !== "WriteTarget") return undefined;
-          const text = doc.read(node.from, node.to);
-          const written = text.trim();
-          found.push({
-            scriptUri,
-            doc,
-            written,
-            target: written.split("#")[0] ?? "",
-            start: node.from + Math.max(0, text.indexOf(written)),
-          });
-          return false;
-        },
-      });
-    }
-    return found;
-  }
-
   protected stylesWithVariableValues(styles: { [name: string]: any } | undefined): { [name: string]: any } | undefined {
     if (!styles || this._styleVariables.size === 0) return styles;
     const valueOrRuntimePicture = (variable: string) => {
@@ -5586,88 +5560,6 @@ export class SparkdownCompiler {
       keys += Object.keys(program.sparkle?.[kind] ?? {}).length;
     }
     return keys;
-  }
-
-  validateSpeakerNames(program: SparkProgram) {
-    const uri = program.uri;
-    profile("start", this._profilerId, "validateSpeakerNames", uri);
-    const characters = program.context?.["character"] ?? {};
-    this._passWork.pass("validateSpeakerNames", "keys").evaluated += this.sparkleKeys(program);
-    for (const unmatched of unmatchedSpeakers(program.sparkle, characters)) {
-      const span = propSpan(unmatched.prop);
-      if (!span?.file || span.file === BUILTINS_PRELUDE_URI) continue;
-      const doc = this.documents.get(span.file);
-      if (!doc) continue;
-      const at = doc.read(span.from, span.to).lastIndexOf(unmatched.name);
-      const from = at < 0 ? span.from : span.from + at;
-      const to = at < 0 ? span.to : from + unmatched.name.length;
-      ((program.diagnostics ??= {})[span.file] ??= []).push({
-        range: doc.range(from, to),
-        code: "speaker-name",
-        severity: DiagnosticSeverity.Warning,
-        message: { kind: "markdown", value: `No character is named \`${unmatched.name}\`.` },
-        source: LANGUAGE_NAME,
-      });
-    }
-    profile("end", this._profilerId, "validateSpeakerNames", uri);
-  }
-
-  validateEntryTemplates(program: SparkProgram) {
-    const targets = this.writeTargets(program);
-    const uri = program.uri;
-    profile("start", this._profilerId, "validateEntryTemplates", uri);
-    const kinds = new Set(BUILT_IN_LINE_KINDS);
-    for (const { target } of targets) {
-      if (target) kinds.add(target);
-    }
-    this._passWork.pass("validateEntryTemplates", "keys").evaluated += this.sparkleKeys(program);
-    for (const warning of entryTemplateWarnings(program.sparkle, kinds)) {
-      const span = propSpan(warning.at);
-      if (!span?.file || span.file === BUILTINS_PRELUDE_URI) continue;
-      const doc = this.documents.get(span.file);
-      if (!doc) continue;
-      ((program.diagnostics ??= {})[span.file] ??= []).push({
-        range: doc.range(span.from, span.to),
-        code: warning.code,
-        severity: DiagnosticSeverity.Warning,
-        message: { kind: "markdown", value: warning.message },
-        source: LANGUAGE_NAME,
-      });
-    }
-    profile("end", this._profilerId, "validateEntryTemplates", uri);
-  }
-
-  validateVariantLayouts(program: SparkProgram) {
-    const uri = program.uri;
-    profile("start", this._profilerId, "validateVariantLayouts", uri);
-    const warnings: { uri: string; from: number; to: number; value: string }[] = [];
-    this._passWork.pass("validateVariantLayouts", "keys").evaluated += Object.keys(program.sparkle?.layouts ?? {}).length;
-    for (const claim of variantLayoutClaims(program.sparkle).values()) {
-      const listed = claim.layouts.map((name) => `\`${name}\``);
-      for (const limit of claim.limits) {
-        const span = variantLimitSpan(limit);
-        if (!span?.file || span.file === BUILTINS_PRELUDE_URI) continue;
-        warnings.push({
-          uri: span.file,
-          from: span.from,
-          to: span.to,
-          value: `\`${limit.variant}\` ${limit.kind} lines could open ${listed.slice(0, -1).join(", ")} or ${listed.at(-1)}. Limit only one layout's elements to a variant.`,
-        });
-      }
-    }
-    warnings.sort((a, b) => a.uri.localeCompare(b.uri) || a.from - b.from);
-    for (const warning of warnings) {
-      const doc = this.documents.get(warning.uri);
-      if (!doc) continue;
-      ((program.diagnostics ??= {})[warning.uri] ??= []).push({
-        range: doc.range(warning.from, warning.to),
-        code: "variant-layouts",
-        severity: DiagnosticSeverity.Warning,
-        message: { kind: "markdown", value: warning.value },
-        source: LANGUAGE_NAME,
-      });
-    }
-    profile("end", this._profilerId, "validateVariantLayouts", uri);
   }
 
   validateLints(program: SparkProgram) {

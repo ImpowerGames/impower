@@ -5,7 +5,7 @@ import { controlFlowBodies, foldLayoutTree,walkLayoutTree, type LayoutTreeBranch
 import { chooseTemplate, elementNames, isTemplated, type TemplateLabelOf } from "./layoutStreams";
 import { propSpan } from "./propSpan";
 
-type Sparkle = SparkProgram["sparkle"];
+export type Sparkle = SparkProgram["sparkle"];
 
 const OWN_LAYOUTS: ReadonlySet<string> = new Set(["main", "textstream"]);
 
