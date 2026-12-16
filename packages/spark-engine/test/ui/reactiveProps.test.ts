@@ -26,7 +26,7 @@ describe("inline props on generic elements", () => {
     expect(row).toBeTruthy();
     expect(row.params.style).toMatchObject({
       gap: "20",
-      "background-color": "darkred",
+      "background_color": "darkred",
     });
   });
 
@@ -48,7 +48,7 @@ describe("inline props on generic elements", () => {
     expect(panel).toBeTruthy();
     expect(panel.params.style).toMatchObject({
       gap: "16",
-      "background-color": "navy",
+      "background_color": "navy",
     });
     const title = createsNamed(h, "text").find(
       (m) => String(m.params?.name) === "text title",
@@ -75,7 +75,7 @@ layout main {
     await h.ready;
     const box = createsNamed(h, "box").find((m) => m.params?.style);
     expect(box).toBeTruthy();
-    expect(box.params.style).toMatchObject({ "background-color": "blue" });
+    expect(box.params.style).toMatchObject({ "background_color": "blue" });
 
     const obs = h.observedElementIds();
     expect(obs[0]).toBeTruthy();
@@ -84,7 +84,7 @@ layout main {
 
     const styleUpdates = h
       .snapshotFiltered("ui/update")
-      .filter((m: any) => m.params?.style?.["background-color"] === "green");
+      .filter((m: any) => m.params?.style?.["background_color"] === "green");
     expect(styleUpdates.length).toBeGreaterThan(0);
   });
 });

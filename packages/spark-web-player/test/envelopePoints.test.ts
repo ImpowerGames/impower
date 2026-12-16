@@ -147,7 +147,7 @@ define synth.child as base {
     await controller.select({ uri, line: 6 });
     const inherited = envelopePoints(state()!.target.synth);
     expect(await controller.commit(setEnvelopePoint(inherited, false, 0, "level", 0.5))).toBe(true);
-    expect(text()).toContain('  envelope = { points = { { time = 0, level = 0.5, ["label-text"] = "attack", shape = { curve = { 1, 2 } } } } }\nend\n');
+    expect(text()).toContain('  envelope = { points = { { time = 0, level = 0.5, ["label-text"] = "attack", shape = { curve = { 1, 2 } } } } }\n}\n');
     await controller.select({ uri, line: 6 });
     expect(state()?.target.diagnostic).toBeUndefined();
     expect(envelopePoints(state()!.target.synth)).toEqual([{ time: 0, level: 0.5, "label-text": "attack", shape: { curve: [1, 2] } }]);
@@ -167,7 +167,7 @@ define synth.child as base {
     expect(envelopePoints(state()!.target.synth)).toEqual([parent]);
     await controller.select({ uri, line: 6 });
     expect(await controller.commit(setEnvelopePoint(envelopePoints(state()!.target.synth), false, 0, "level", 0.5))).toBe(true);
-    expect(text()).toContain('  envelope = { points = { { time = 0, level = 0.5, ["say\\"hi"] = "x", ["a\\\\b"] = "y", marker = math.huge } } }\nend\n');
+    expect(text()).toContain('  envelope = { points = { { time = 0, level = 0.5, ["say\\"hi"] = "x", ["a\\\\b"] = "y", marker = math.huge } } }\n}\n');
     await controller.select({ uri, line: 6 });
     expect(state()?.target.diagnostic).toBeUndefined();
     expect(envelopePoints(state()!.target.synth)).toEqual([{ ...parent, level: 0.5 }]);
@@ -184,7 +184,7 @@ define synth.child as base {
     const { controller, state, text } = setup(source);
     await controller.select({ uri, line: 6 });
     expect(await controller.commit(setEnvelopePoint(envelopePoints(state()!.target.synth), false, 0, "level", 0.525))).toBe(true);
-    expect(text()).toContain("  envelope = { points = { { time = 0.0451234567891234, level = 0.525 } } }\nend\n");
+    expect(text()).toContain("  envelope = { points = { { time = 0.0451234567891234, level = 0.525 } } }\n}\n");
   });
 
   it("leaves the compiled points alone when a source drag is cancelled after an edit that has not recompiled", async () => {

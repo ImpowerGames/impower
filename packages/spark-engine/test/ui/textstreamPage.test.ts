@@ -39,7 +39,7 @@ const OPEN_TEXTSTREAM = `define config.ui {
 `;
 
 const withColorScheme = (colorScheme: string) =>
-  OPEN_TEXTSTREAM.replace("end\n", `  color_scheme = "${colorScheme}"\nend\n`);
+  OPEN_TEXTSTREAM.replace(/\}\n$/, `  color_scheme = "${colorScheme}"\n}\n`);
 
 const OPEN_BOTH =`define config.ui {
   layouts_initial = { "textbox", "textstream" }

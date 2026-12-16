@@ -55,6 +55,11 @@ animation pulse {
   timing { duration = 0.8; iterations = infinite }
 }
 
+animation fade_list {
+  keyframes { { opacity = 0 } { opacity = 1 } }
+  timing { duration = 1s }
+}
+
 theme dusk {
   color = #112233
   radius = 8px
@@ -71,6 +76,11 @@ stream phone {
   advance = auto
   pause = 0.6s
   carry = 1
+}
+
+stream log {
+  pause = 0
+  carry = 2
 }
 
 morph blink {

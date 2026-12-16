@@ -160,7 +160,7 @@ define synth.child as base {
     expect(local(harness)).toBe(false);
     expect(steps(harness)).toEqual([{ tone: 0 }, { tone: 4, shape: "triangle" }]);
     expect(await harness.controller.commit(moveArpeggioStep(steps(harness), false, 1, 0))).toBe(true);
-    expect(harness.text()).toContain('  arpeggio = { rate = 20, steps = { { tone = 4, shape = "triangle" }, { tone = 0 } } }\nend\n');
+    expect(harness.text()).toContain('  arpeggio = { rate = 20, steps = { { tone = 4, shape = "triangle" }, { tone = 0 } } }\n}\n');
     await harness.controller.select({ uri, line: 6 });
     expect(local(harness)).toBe(true);
     expect(steps(harness)).toEqual([{ tone: 4, shape: "triangle" }, { tone: 0 }]);

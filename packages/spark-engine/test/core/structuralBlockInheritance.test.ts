@@ -83,8 +83,8 @@ define animation.quick_glow as glow {
     const quick = ctx.animation?.quick_glow;
     expect(quick).toMatchObject({ $type: "animation", $name: "quick_glow" });
     expect(quick?.keyframes).toEqual([
-      { offset: 0, opacity: "0" },
-      { offset: 1, opacity: "1" },
+      { offset: 0, opacity: 0 },
+      { offset: 1, opacity: 1 },
     ]);
     expect(quick?.timing).toMatchObject({ duration: 0.5, easing: "linear" });
     expect(quick?.timing?.fill).toBe(ctx.animation?.$default?.timing?.fill);

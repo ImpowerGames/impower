@@ -10,11 +10,11 @@ const DEFAULTS = `define animation {
 `;
 
 const MIXED = `define animation.slow_in {
-  keyframes { { opacity = "0" } { opacity = "1" } }
+  keyframes { { opacity = "0" }, { opacity = "1" } }
   timing { duration = "4s" }
 }
 define animation.late_out {
-  keyframes { { opacity = "1" } { opacity = "0" } }
+  keyframes { { opacity = "1" }, { opacity = "0" } }
   timing { duration = "1s", delay = "5s" }
 }
 define transition.mixed {

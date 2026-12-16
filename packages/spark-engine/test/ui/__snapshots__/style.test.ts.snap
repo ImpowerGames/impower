@@ -681,7 +681,7 @@ exports[`style > authored style block content payload 1`] = `
         "color": "black",
         "font_size": "3cqh",
       },
-      "@screen-size(sm)": {
+      "@screen_size(sm)": {
         "width": "100%",
       },
       "height": "100%",
@@ -4340,7 +4340,7 @@ exports[`style > style + variables construction stream 1`] = `
               "color": "black",
               "font_size": "3cqh",
             },
-            "@screen-size(sm)": {
+            "@screen_size(sm)": {
               "width": "100%",
             },
             "height": "100%",

@@ -65,12 +65,12 @@ describe("synth field editing", () => {
     await controller.select({ uri, line: 4 });
     const target = () => state()!.target;
     expect(await controller.commit(switchModulator("vibrato", true, target().inherited, target().fields))).toBe(true);
-    expect(text()).toBe(story + coin.replace("end\n", "  vibrato = { on = true }\nend\n"));
+    expect(text()).toBe(story + coin.replace(/\}\n$/, "  vibrato = { on = true }\n}\n"));
     await controller.select({ uri, line: 4 });
     expect(await controller.commit(setField("vibrato.rate", 7, 1))).toBe(true);
     await controller.select({ uri, line: 4 });
     expect(await controller.commit(setField("vibrato.strength", 0.25, 0.01))).toBe(true);
-    expect(text()).toBe(story + coin.replace("end\n", "  vibrato = { on = true, rate = 7, strength = 0.25 }\nend\n"));
+    expect(text()).toBe(story + coin.replace(/\}\n$/, "  vibrato = { on = true, rate = 7, strength = 0.25 }\n}\n"));
     await controller.select({ uri, line: 4 });
     expect(await controller.commit(switchModulator("vibrato", false, target().inherited, target().fields))).toBe(true);
     expect(text()).toBe(story + coin);
@@ -78,7 +78,7 @@ describe("synth field editing", () => {
     const restore = controller.restorable("vibrato");
     expect(restore).toEqual({ "vibrato.rate": 7, "vibrato.strength": 0.25 });
     expect(await controller.commit(switchModulator("vibrato", true, target().inherited, target().fields, restore))).toBe(true);
-    expect(text()).toBe(story + coin.replace("end\n", "  vibrato = { on = true, rate = 7, strength = 0.25 }\nend\n"));
+    expect(text()).toBe(story + coin.replace(/\}\n$/, "  vibrato = { on = true, rate = 7, strength = 0.25 }\n}\n"));
   });
 
   it("restores an arpeggio's step records as a list when it is switched off and on again", async () => {
@@ -105,7 +105,7 @@ describe("synth field editing", () => {
     const target = state()!.target;
     expect(target.inherited).toMatchObject({ vibrato: { on: true, rate: 9 } });
     expect(await controller.commit(switchModulator("vibrato", false, target.inherited, target.fields))).toBe(true);
-    expect(text()).toBe(story + buzz + chirp.replace("end\n", "  vibrato = { on = false }\nend\n"));
+    expect(text()).toBe(story + buzz + chirp.replace(/\}\n$/, "  vibrato = { on = false }\n}\n"));
     await controller.select({ uri, line: 6 });
     expect(state()?.target.synth).toMatchObject({ vibrato: { on: false, rate: 9 } });
   });
@@ -175,7 +175,7 @@ describe("synth gestures against a changing script", () => {
     const { controller, applied, state, type, text } = setup();
     await controller.select({ uri, line: 4 });
     controller.draftValues({ "envelope.attack": 0.05 });
-    type(text().replace("define coin", "define bell"));
+    type(text().replace("define synth.coin", "define synth.bell"));
     controller.invalidate(uri, [{ text: text() }], 2);
     await controller.select({ uri, line: 4 });
     expect(state()?.target.name).toBe("bell");
@@ -187,7 +187,7 @@ describe("synth gestures against a changing script", () => {
     const { controller, applied, state, type, text } = setup();
     await controller.select({ uri, line: 4 });
     controller.beginGesture(["envelope.attack"]);
-    type(text().replace("define coin", "define bell"));
+    type(text().replace("define synth.coin", "define synth.bell"));
     controller.invalidate(uri, [{ text: text() }], 2);
     await controller.select({ uri, line: 4 });
     expect(state()?.target.name).toBe("bell");
@@ -249,7 +249,7 @@ describe("synth gestures against a changing script", () => {
     await controller.select({ uri, line: 3 });
     expect(state()?.target.diagnostic).toBeUndefined();
     expect(state()?.target.synth).toMatchObject({ vibrato: { on: true }, envelope: { attack: 0.01 } });
-    expect(text().trimEnd().endsWith("end")).toBe(true);
+    expect(text().trimEnd().endsWith("}")).toBe(true);
   });
 });
 
@@ -258,7 +258,7 @@ describe("synth gestures and auditions across hosts", () => {
     const { controller, applied, state, type, text } = setup();
     await controller.select({ uri, line: 4 });
     controller.draftValues({ "envelope.attack": 0.05 }, true);
-    type(text().replace("define coin", "define bell"));
+    type(text().replace("define synth.coin", "define synth.bell"));
     controller.invalidate(uri, [{ text: text() }], 2);
     await controller.select({ uri, line: 4 });
     expect(state()?.target.name).toBe("bell");

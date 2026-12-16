@@ -22,7 +22,7 @@ layout phone {
 
 define stream.phone {
   advance = "auto"
-  pause = 0
+  pause = "0"
 ${settings}
 }
 

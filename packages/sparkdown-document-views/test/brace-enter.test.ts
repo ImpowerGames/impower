@@ -49,18 +49,18 @@ describe.each([
     ],
     [
       "an auto-closed `{|}`",
-      "define style.card {\n  (&.wide) {\"|\"}\n}\n",
-      "define style.card {\n  (&.wide) {\n    \"|\"\n  }\n}\n",
+      "define style.card {\n  (&.wide) {|}\n}\n",
+      "define style.card {\n  (&.wide) {\n    |\n  }\n}\n",
     ],
     [
       "a block in a body with no indentation",
-      "define animation.fade {\ntiming {  \"|\"  }\n}\n",
-      "define animation.fade {\ntiming {\n  \"|\"\n}\n}\n",
+      "define animation.fade {\ntiming {  |  }\n}\n",
+      "define animation.fade {\ntiming {\n  |\n}\n}\n",
     ],
     [
       "a block opened inside another on one line",
-      "define morph.blink {\n  keyframes { (from) { \"|\"} }\n}\n",
-      "define morph.blink {\n  keyframes { (from) {\n    \"|\"\n  } }\n}\n",
+      "define morph.blink {\n  keyframes { (from) { |} }\n}\n",
+      "define morph.blink {\n  keyframes { (from) {\n    |\n  } }\n}\n",
     ],
   ])("%s", (_name, before, after) => {
     expect(pressEnter(before, config)).toBe(after);

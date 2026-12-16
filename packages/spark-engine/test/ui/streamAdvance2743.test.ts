@@ -407,8 +407,8 @@ describe("the game reads every pause the compiler accepts as written (I-2743)", 
       ['"600ms"', 0.6],
       ['".5s"', 0.5],
       ['"2.5s"', 2.5],
-      ["1", 1],
-      ["0", 0],
+      ['"1"', 1],
+      ['"0"', 0],
     ];
     const blocks = pauses
       .map(

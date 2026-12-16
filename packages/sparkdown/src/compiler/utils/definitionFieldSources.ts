@@ -503,7 +503,10 @@ function removeEntry(text: string, entries: Entry[], index: number, close?: numb
   }
   if (keepPreviousSeparator) return [{ from: entry.from, to: spaces(entry.to), insert: keptText }];
   const previous = entries[index - 1];
-  if (!previous) return [{ from: entry.from, to: entry.to, insert: keptText }];
+  if (!previous) {
+    const beforeComment = /^[ \t]+--/.test(text.slice(entry.to, end));
+    return [{ from: entry.from, to: beforeComment ? spaces(entry.to) : entry.to, insert: keptText }];
+  }
   const previousSeparator = separatorAfter(text, previous.to, entry.from);
   const changes: Change[] = previousSeparator === undefined
     ? []

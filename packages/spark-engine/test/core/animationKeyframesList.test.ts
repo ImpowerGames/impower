@@ -61,8 +61,8 @@ describe("map-valued animation keyframes lower to a one-element list", () => {
     ]);
     expect(animation["empty_frames"]!.keyframes).toEqual([{}]);
     expect(animation["two_frames"]!.keyframes).toEqual([
-      { opacity: "0" },
-      { opacity: "1" },
+      { opacity: 0 },
+      { opacity: 1 },
     ]);
   });
 
@@ -79,8 +79,8 @@ describe("map-valued animation keyframes lower to a one-element list", () => {
     ]);
     expect(animation["empty_frames"]!.keyframes).toEqual([{}]);
     expect(animation["two_frames"]!.keyframes).toEqual([
-      { opacity: "0" },
-      { opacity: "1" },
+      { opacity: 0 },
+      { opacity: 1 },
     ]);
   });
 
@@ -127,7 +127,7 @@ scene start
 end
 `)
     )["animation"]!;
-    expect(animation["glow"]!.keyframes).toEqual([{ opacity: "0" }]);
+    expect(animation["glow"]!.keyframes).toEqual([{ opacity: 0 }]);
   });
 
   test("an animation without keyframes in a runtime without the builtin prelude gets an empty list", () => {

@@ -148,7 +148,7 @@ it.each(["full", "ranged"])("clears a first explicit request after a %s declarat
     await inspection.reached;
     await compile(palette);
     if (kind === "full") {
-      await edit({ text: dialogue + definitions.slice(0, definitions.indexOf("define ripple")) + decoy });
+      await edit({ text: dialogue + definitions.slice(0, definitions.indexOf("define synth.ripple")) + decoy });
     } else {
       const oldLines = definitions.split("\n").slice(3);
       const newLines = decoy.split("\n");
@@ -211,7 +211,7 @@ it("rejects a queued Edit Synth point from a replaced source version", async () 
   const { edit, compile } = wireAdapter(player, false);
   const controller = player.controller;
   try {
-    await edit({ text: dialogue + definitions.slice(0, definitions.indexOf("define ripple")) + decoy });
+    await edit({ text: dialogue + definitions.slice(0, definitions.indexOf("define synth.ripple")) + decoy });
     await compile();
     const inspect = vi.spyOn(controller, "editDefinitionInPreview");
     sendProtocolMessage(EditDefinitionInPreview.notification({ type: "synth", ...selected, sourceVersion: 1 }));
@@ -232,7 +232,7 @@ it("does not retry a stale Edit Synth command after a subsequent disjoint edit",
   const controller = player.controller;
   const command = vi.spyOn(controller, "editDefinitionInPreview");
   try {
-    await edit({ text: dialogue + definitions.slice(0, definitions.indexOf("define ripple")) + decoy });
+    await edit({ text: dialogue + definitions.slice(0, definitions.indexOf("define synth.ripple")) + decoy });
     await compile();
     const inspection = holdInspection(player);
     try {

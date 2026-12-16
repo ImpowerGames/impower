@@ -22,7 +22,7 @@ layout phone {
 
 define stream.phone {
   advance = "auto"
-  pause = 0
+  pause = "0"
 }
 
 scene start
@@ -183,7 +183,7 @@ layout phone {
 
 define stream.phone {
   advance = "auto"
-  pause = 0
+  pause = "0"
 }
 `;
 
@@ -317,7 +317,7 @@ layout phone {
 
 define stream.phone {
   advance = "auto"
-  pause = 0
+  pause = "0"
 }
 
 scene start

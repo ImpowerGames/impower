@@ -88,7 +88,7 @@ describe("synth edits against newer script states", () => {
     await controller.select({ uri, line: 9 });
     expect(state()?.target).toMatchObject({ name: "coin", parent: "chip" });
     controller.draftValues({ "envelope.attack": 0.05 });
-    type(text().replace("define coin as chip", "define coin as thud"));
+    type(text().replace("define synth.coin as chip", "define synth.coin as thud"));
     controller.invalidate(uri, [{ text: text() }], 2);
     await controller.select({ uri, line: 9 });
     expect(state()?.target.parent).toBe("thud");

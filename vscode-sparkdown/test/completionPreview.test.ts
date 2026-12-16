@@ -354,7 +354,7 @@ describe("the edit a highlighted suggestion would make", () => {
 
   it("matches a multi-line snippet VS Code re-indented to its line", () => {
     const item = candidate(
-      "define ${1:name} with\n\t${2:key} = ${3:value}\nend",
+      "define ${1:name} {\n\t${2:key} = ${3:value}\n}",
       {
         snippet: true,
       },

@@ -408,7 +408,7 @@ end
     const id = (env.change.mock.lastCall?.[0] as SynthPreviewState).target.declarationId;
     const erased = await edit(env, [{ range: { start: at(5, 13), end: at(5, 18) }, text: "" }], 6);
     expect(erased).not.toHaveBeenCalledWith(null);
-    expect(erased).toHaveBeenLastCalledWith(expect.objectContaining({ target: expect.objectContaining({ declarationId: id, unresolved: true }) }));
+    expect(erased).toHaveBeenLastCalledWith(expect.objectContaining({ target: expect.objectContaining({ declarationId: id, diagnostic: expect.stringContaining("This define header cannot be read") }) }));
     const typed = { range: { start: at(5, 13), end: at(5, 13) }, text: "chime " };
     env.compiler.updateDocument({ textDocument: { uri, version: 3 }, contentChanges: [typed] });
     env.change.mockClear();

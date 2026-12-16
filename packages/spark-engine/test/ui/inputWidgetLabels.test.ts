@@ -396,18 +396,18 @@ layout settings {
     const labels = createdOfType(h, "label");
     const inputs = createdOfType(h, "input");
     expect(labels[0].style).toMatchObject({
-      "self-align": "end",
+      "self_align": "end",
       position: "absolute",
-      "i-l": "40",
-      "m-t": "8",
+      "i_l": "40",
+      "m_t": "8",
     });
     expect(labels[1].style).toMatchObject({
-      "align-self": "end",
+      "align_self": "end",
       left: "40",
-      "margin-top": "8",
+      "margin_top": "8",
     });
     for (const input of inputs) {
-      for (const prop of ["self-align", "align-self", "i-l", "left", "m-t", "margin-top", "position"]) {
+      for (const prop of ["self_align", "align_self", "i_l", "left", "m_t", "margin_top", "position"]) {
         expect(input.style?.[prop], prop).toBeUndefined();
       }
     }
@@ -427,12 +427,12 @@ layout settings {
     const [label] = createdOfType(h, "label");
     const [input] = createdOfType(h, "input");
     expect(label.style).toMatchObject({
-      "margin-left": "0",
-      "transition-property": "margin-left",
-      "transition-duration": "2s",
+      "margin_left": "0",
+      "transition_property": "margin-left",
+      "transition_duration": "2s",
     });
-    expect(input.style?.["margin-left"]).toBeUndefined();
-    expect(input.style?.["transition-duration"]).toBeUndefined();
+    expect(input.style?.["margin_left"]).toBeUndefined();
+    expect(input.style?.["transition_duration"]).toBeUndefined();
   });
 
   test("a labelled widget's opacity, transforms, width and animation act on all of it", async () => {
@@ -546,10 +546,10 @@ layout settings {
     const [input] = createdOfType(h, "input");
     expect(input.attributes).toMatchObject({ min: "0", max: "100", value: "80" });
     const [label] = createdOfType(h, "label");
-    expect(label.style?.["background-color"]).toBe("red");
-    expect(input.style?.["background-color"]).toBeUndefined();
-    expect(label.style?.["margin-bottom"]).toBe("18");
-    expect(input.style?.["margin-bottom"]).toBeUndefined();
+    expect(label.style?.["background_color"]).toBe("red");
+    expect(input.style?.["background_color"]).toBeUndefined();
+    expect(label.style?.["margin_bottom"]).toBe("18");
+    expect(input.style?.["margin_bottom"]).toBeUndefined();
     const observed = h.observedElementIds();
     expect(observed).toHaveLength(1);
     h.emitEvent("input", observed[0]!, { value: 30 });

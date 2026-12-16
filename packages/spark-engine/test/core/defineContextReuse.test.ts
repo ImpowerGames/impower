@@ -11,6 +11,7 @@ const SOURCE = `define config.pace {
 
 define character.hero {
   name = "Hero"
+  title = "x"
 }
 
 
