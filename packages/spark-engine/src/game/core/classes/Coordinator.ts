@@ -247,7 +247,6 @@ export class Coordinator<G extends Game> {
 
   onUpdate(time: Clock) {
     if (this._onTick) {
-      this._game.module.ui.useLine(this._lineNumber);
       this._onTick(time.deltaMS);
       this._elapsedMS += time.deltaMS;
     }
@@ -515,7 +514,6 @@ export class Coordinator<G extends Game> {
   }): ((deltaMS: number) => void) | undefined {
     this._recheckReadiness = undefined;
     const game = this._game;
-    game.module.ui.useLine(this._lineNumber);
 
     const instant = options?.instant;
     const previewing = options?.preview;
@@ -544,6 +542,7 @@ export class Coordinator<G extends Game> {
       game.module.ui.casts.shown(pageKey(instructions));
     }
     const presenters = this.presenters({
+      line: this._lineNumber,
       instant,
       preview: previewing,
       textOnly: options?.textOnly,
@@ -706,7 +705,7 @@ export class Coordinator<G extends Game> {
       this._startedExecution = true;
       const time = game.context.system.now() + BEAT_LEAD_MS;
       beatTime = time;
-      const line = game.module.ui.beginLine(time);
+      const line = game.module.ui.beginLine(time, this._lineNumber);
       if (assetTriggerId != null) {
         assets.trigger(assetTriggerId);
       }

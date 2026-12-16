@@ -253,16 +253,14 @@ describe("a line whose pictures wait for its motion tells the player about them 
     const gate = new Promise<void>((resolve) => {
       open = resolve;
     });
-    (ui as any).startLine?.();
-    ui.beginLine(100);
+    ui.beginLine(100, ui.startLine());
     expect(ui.beginCompose("beat")).toBe(true);
     ui.composeWait(gate);
     void ui.endCompose({ time: 100 });
     ui.closeLine();
     await flushMicrotasks(10);
     expect(beats(h)).toEqual([]);
-    (ui as any).startLine?.();
-    ui.beginLine(200);
+    ui.beginLine(200, ui.startLine());
     expect(ui.beginCompose("beat")).toBe(true);
     open();
     void ui.endCompose({ time: 200 });
@@ -274,7 +272,7 @@ describe("a line whose pictures wait for its motion tells the player about them 
     expect(late.params.line).not.toBe(next.params.line);
   });
 
-  test("a restore while a line plays out leaves that line's later beat with the line's own number", async () => {
+  test("a restore while a line plays out leaves every later beat of that line, its removal beat included, with the line's own number", async () => {
     const { h, clock } = await scene();
     const coordinator = new Coordinator(h.game, { end: 0, text: { dialogue: typed("Come on.") }, image: newPicture } as any);
     await tick(coordinator);
@@ -289,9 +287,80 @@ describe("a line whose pictures wait for its motion tells the player about them 
     h.releasePresence();
     await flushMicrotasks(40);
     await tick(coordinator, 1);
-    const shown = beats(h).slice(1).filter((beat: any) => imageWrites([beat], "portrait").length > 0);
-    expect(shown.length).toBeGreaterThan(0);
-    expect(shown.map((beat: any) => beat.params.line)).toEqual(shown.map(() => first.params.line));
+    const later = beats(h).slice(1);
+    expect(imageWrites(later, "portrait").length).toBeGreaterThan(0);
+    expect(later.length).toBeGreaterThan(1);
+    expect(later.map((beat: any) => beat.params.line)).toEqual(later.map(() => first.params.line));
+  });
+
+  test("a preview-played line keeps its own number on every beat after the preview's own reset", async () => {
+    const { h, clock } = await scene();
+    h.game.context.system.previewing = true;
+    const coordinator = new Coordinator(h.game, { end: 0, text: { dialogue: typed("Come on.") }, image: newPicture } as any, { played: () => {} });
+    await tick(coordinator);
+    const [first] = beats(h);
+    expect(first?.params.waitsForPictures).toBeDefined();
+    h.game.module.ui.onPreview();
+    clock.now = 600;
+    h.releasePresence();
+    await flushMicrotasks(40);
+    await tick(coordinator, 1);
+    clock.now = 900;
+    h.releasePresence();
+    await flushMicrotasks(40);
+    await tick(coordinator, 1);
+    const later = beats(h).slice(1);
+    expect(imageWrites(later, "portrait").length).toBeGreaterThan(0);
+    expect(later.map((beat: any) => beat.params.line)).toEqual(later.map(() => first.params.line));
+  });
+
+  test("a composition that joins a line in motion carries that line's number, even after a handler ran", async () => {
+    const { h } = await scene();
+    const ui = h.game.module.ui;
+    const coordinator = new Coordinator(h.game, { end: 0, text: { dialogue: typed("Come on.") }, image: newPicture } as any);
+    await tick(coordinator);
+    const [first] = beats(h);
+    expect(first.params.waitsForPictures).toBeDefined();
+    ui.onPreview();
+    expect(ui.beginCompose("beat")).toBe(true);
+    ui.joinLine();
+    ui.style.update("dialogue", { opacity: "0.9" });
+    await ui.endCompose({ time: 500 });
+    await flushMicrotasks(20);
+    const sent = beats(h);
+    expect(sent).toHaveLength(2);
+    expect(sent[1].params.line).toBe(first.params.line);
+  });
+
+  test("a line whose assets arrive after a handler ran keeps its own number, and its show-whole beat carries the same", async () => {
+    const { h } = await scene();
+    const assets = h.game.module.assets as any;
+    let ready = false;
+    const prepare = assets.prepareBeat.bind(assets);
+    const isReady = assets.isReady.bind(assets);
+    const trigger = assets.trigger.bind(assets);
+    assets.prepareBeat = () => 999;
+    assets.isReady = (id: number) => (id === 999 ? ready : isReady(id));
+    assets.trigger = (id: number) => (id === 999 ? undefined : trigger(id));
+    try {
+      const coordinator = new Coordinator(h.game, { end: 0, text: { dialogue: typed("Wait.") }, image: newPicture } as any);
+      expect(beats(h)).toEqual([]);
+      h.game.module.ui.onPreview();
+      ready = true;
+      coordinator.recheckReadiness();
+      await flushMicrotasks(30);
+      const [opening] = beats(h);
+      expect(opening).toBeDefined();
+      (coordinator as any).showWhole();
+      await flushMicrotasks(30);
+      const all = beats(h);
+      expect(all.length).toBeGreaterThanOrEqual(2);
+      expect(all.map((beat: any) => beat.params.line)).toEqual(all.map(() => opening.params.line));
+    } finally {
+      assets.prepareBeat = prepare;
+      assets.isReady = isReady;
+      assets.trigger = trigger;
+    }
   });
 
   test("a line that keeps its box, whose frame animates layout, and replaces a shown portrait holds back its new words and names the new pose in its first beat", async () => {

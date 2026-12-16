@@ -642,6 +642,7 @@ describe("a beat that changes the box waits for the pictures its line shows in a
 
   test("a veiled later beat does not mark late a waited-for drawing that lands from the cache", async () => {
     const t = await setup();
+    for (const target of [".sigil", ".other"]) (t.h.overlay.querySelector(target) as HTMLElement).style.removeProperty("display");
     const overdue: string[] = [];
     const original = MorphLayer.prototype.overdue;
     try {
@@ -656,8 +657,15 @@ describe("a beat that changes the box waits for the pictures its line shows in a
         return original.call(this);
       };
       (t.h.ui as unknown as { rehearse: () => undefined }).rehearse = () => undefined;
+      let veiled = false;
+      const apply = t.ui.applyBeat;
+      t.ui.applyBeat = (...args: unknown[]) => {
+        apply(...args);
+        veiled ||= (t.h.ui as unknown as { _veil?: unknown })._veil !== undefined;
+      };
       t.send(302, [portrait], undefined, 5);
       await until(() => t.events.length === 2, "the veiled picture beat");
+      expect(veiled).toBe(true);
       await new Promise((resolve) => setTimeout(resolve, 250));
       expect(t.rasters).toHaveLength(1);
       expect(overdue).toEqual([]);
@@ -666,8 +674,9 @@ describe("a beat that changes the box waits for the pictures its line shows in a
     }
   });
 
-  test("a veiled later beat with a late picture does not mark its other pictures late", async () => {
+  test("a veiled later beat marks its late picture late after the grace, and its other pictures not at all", async () => {
     const t = await setup();
+    for (const target of [".sigil", ".other"]) (t.h.overlay.querySelector(target) as HTMLElement).style.removeProperty("display");
     const overdue: string[] = [];
     const original = MorphLayer.prototype.overdue;
     try {
@@ -684,8 +693,10 @@ describe("a beat that changes the box waits for the pictures its line shows in a
       t.ui._drawTimeout = 1.5;
       t.send(312, [portrait, other], undefined, 6);
       await until(() => t.events.length === 2, "the veiled pictures' beat");
-      await new Promise((resolve) => setTimeout(resolve, 250));
+      expect((t.h.ui as unknown as { _veil?: unknown })._veil).toBeDefined();
       expect(overdue).toEqual([]);
+      await new Promise((resolve) => setTimeout(resolve, 250));
+      expect(overdue).toEqual(["other"]);
     } finally {
       MorphLayer.prototype.overdue = original;
     }
@@ -736,5 +747,32 @@ describe("a beat that changes the box waits for the pictures its line shows in a
     resolveRaster(t.rasters[1]!);
     await until(() => t.events.length === 3, "the waiting beat without a number");
     expect(t.pins()).toBe(0);
+  });
+
+  test("a beat that adds a stylesheet and waits for a picture leaves no copy of that sheet in the measure frame once the sheet is gone", async () => {
+    const t = await setup();
+    const css = ".other > .image > .instance { outline-width: 5px; }";
+    const copies = () => Array.from(t.frame().head.querySelectorAll("style")).filter((sheet) => (sheet.textContent ?? "").includes("outline-width: 5px")).length;
+    t.send(
+      340,
+      [
+        { method: "ui/create", params: { parent: t.idOf(".stage"), element: "own-style", type: "style", name: "own-style", content: css, breakpoints: {} } },
+        { id: "own-write", method: "ui/write-image", params: show("other", "prev", "/src/prev.svg") },
+      ],
+      [portrait],
+      1,
+    );
+    await until(() => t.rasters.length === 2 || t.events.length > 0, "both rasters");
+    expect(copies()).toBeLessThanOrEqual(1);
+    for (const asked of t.rasters) resolveRaster(asked);
+    await until(() => t.events.length === 1, "the beat");
+    expect(copies()).toBeLessThanOrEqual(1);
+    t.send(342, [{ method: "ui/destroy", params: { element: "own-style" } }], undefined, 2);
+    await until(() => t.events.length === 2, "the sheet's removal");
+    t.send(344, [{ id: "sync-write", method: "ui/write-image", params: show("sigil", "mia2", "/src/mia2.svg") }], undefined, 3);
+    await until(() => t.rasters.length === 3, "the next picture's raster");
+    expect(copies()).toBe(0);
+    resolveRaster(t.rasters[2]!);
+    await until(() => t.events.length === 3, "the next picture's beat");
   });
 });

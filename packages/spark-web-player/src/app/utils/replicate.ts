@@ -362,6 +362,7 @@ export class MeasureFrame {
     }
     const ownMedia = new Map<Element, string | null>();
     let switchedHere = false;
+    let disposed = false;
     const scrolled = originals.flatMap((original): [HTMLElement, number, number][] =>
       original.scrollTop !== 0 || original.scrollLeft !== 0 ? [[forward.get(original)!, original.scrollTop, original.scrollLeft]] : [],
     );
@@ -379,6 +380,9 @@ export class MeasureFrame {
         }
       },
       settleSheets: () => {
+        if (disposed) {
+          return;
+        }
         const known = new Set(sheets.map(({ clone }) => clone));
         const touched =
           Array.from(twin.querySelectorAll(SHEET_OWNERS)).some((sheet) => !known.has(sheet)) ||
@@ -389,6 +393,7 @@ export class MeasureFrame {
         }
       },
       dispose: () => {
+        disposed = true;
         if (this.switched?.twin === twin) {
           this.restoreSheets();
         }
@@ -414,6 +419,7 @@ export class MeasureFrame {
   }
 
   protected switchSheets(sheets: CopiedSheet[], twin: HTMLElement, ownMedia: Map<Element, string | null>) {
+    this.restoreSheets();
     const head = this.document.head;
     const anchor = this.overlayAnchor;
     const removed = [...this.overlayMirrors.values()];
