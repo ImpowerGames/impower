@@ -6,6 +6,8 @@ import os from "node:os";
 import path from "node:path";
 import * as measureModule from "../../../skills/drive-web-editor/measure.mjs";
 import { buildPreviewFixture } from "../../../../scripts/bench/preview-fixture.mjs";
+import { LOADED_PERCENT, startLoad } from "../../../../scripts/bench/quiet-machine.mjs";
+import { acquire, acquireWaiting, slotFile } from "../../../../scripts/test-suite-process.mjs";
 
 const { analyzeBurst, attributeClickSample, attributeEditSample, attributePreviewSample, measure: measureCommand, overBudget, parseMeasureArgs, runFailed, phaseName, replacedSpan, summarize, summarizeBurst } = measureModule;
 const { STRUCTURAL_KEYS, STRUCTURAL_TEXT } = measureModule;
@@ -34,6 +36,7 @@ await check("a project run needs a line and a word, and takes the defaults other
     edit: false,
     timeout: 20000,
     settle: 1500,
+    wait: 600,
     headed: false,
   });
   assert.throws(() => parseMeasureArgs(["--project", "rb", "--line", "3515"]), /--line and --word/);
@@ -67,13 +70,19 @@ const preview = (events) => attributePreviewSample(events, TARGET);
 const key = (t, k = "ArrowDown") => ({ t, kind: "key", key: k });
 const request = (t, n, edit = "raffles_shy") => ({ t, kind: "request", request: n, state: "focus", edit });
 const state = (t, n, status, extra = {}) => ({ t, kind: "state", completion: n == null ? null : { request: n, status }, position: { uri: "file:///main.sd", line: 3514 }, programVersion: 7, ...extra });
+const beat = (n, received, fired, painted, line = 3515) => [
+  { t: received, kind: "received", beat: `main.sd:${line} #${n}` },
+  ...(fired == null ? [] : [{ t: fired, kind: "fired", beat: `main.sd:${line} #${n}` }]),
+  ...(painted == null ? [] : [{ t: painted, kind: "painted", beat: `main.sd:${line} #${n}`, portraits: [] }]),
+];
 const measure = (start, dur, name) => ({ t: start + dur, kind: "measure", name, start, dur });
 
-await check("the result is the state whose completion.request is the key's own request", () => {
+await check("the result is the beat of the state whose completion.request is the key's own request", () => {
   const sample = preview([
     key(100),
     request(104, 42),
     state(110, 42, "preparing"),
+    ...beat(1, 620, 640, 650),
     state(700, 42, "showing"),
     measure(120, 300, "player workspace previewCompile file:///local/main.sd"),
     measure(430, 50, "game/updateProgram"),
@@ -83,7 +92,8 @@ await check("the result is the state whose completion.request is the key's own r
   assert.equal(sample.failure, undefined);
   assert.equal(sample.request, 42);
   assert.equal(sample.status, "showing");
-  assert.equal(sample.ms, 600);
+  assert.equal(sample.ms, 550);
+  assert.equal(sample.showing, 600);
   assert.equal(sample.keyToRequest, 4);
   assert.equal(sample.edit, "raffles_shy");
   assert.deepEqual(sample.phases, { "player workspace previewCompile": 300, "game/updateProgram": 50 });
@@ -91,12 +101,35 @@ await check("the result is the state whose completion.request is the key's own r
 });
 
 await check("a late answer to an earlier request is never counted for this key", () => {
-  const sample = preview([state(90, 41, "showing"), key(100), request(104, 42), state(150, 41, "showing"), state(900, 42, "showing")]);
+  const sample = preview([state(90, 41, "showing"), key(100), request(104, 42), ...beat(1, 140, 160, 170), state(150, 41, "showing"), ...beat(2, 890, 905, 910), state(900, 42, "showing")]);
   assert.equal(sample.request, 42);
-  assert.equal(sample.ms, 800);
+  assert.equal(sample.showing, 800);
+  assert.equal(sample.ms, 810, "the earlier request's beat, painted after the key, is not this key's");
   const unanswered = preview([key(100), request(104, 42), state(150, 41, "showing")]);
   assert.match(unanswered.failure, /no preview\/didChangeGameState answered request 42/);
   assert.equal(unanswered.ms, undefined);
+});
+
+await check("a suggestion ends at the first frame that shows its beat, after the showing state or before it (I-3488)", () => {
+  const wait = measure(690, 58, "beat wait main.sd:3515 #1");
+  const after = preview([key(100), request(104, 42), ...beat(1, 690, 748, 755), wait, state(700, 42, "showing")]);
+  assert.deepEqual([after.failure, after.ms, after.fired, after.showing, after.beatLine], [undefined, 655, 648, 600, 3515]);
+  assert.deepEqual(after.phases, { "beat wait": 58 });
+  const before = preview([key(100), request(104, 42), ...beat(1, 620, 640, 655), state(700, 42, "showing")]);
+  assert.deepEqual([before.ms, before.fired, before.showing], [555, 540, 600]);
+  const late = preview([key(100), request(104, 42), state(700, 42, "showing"), ...beat(1, 715, 740, 755)]);
+  assert.deepEqual([late.failure, late.ms, late.fired, late.showing], [undefined, 655, 640, 600], "a full display's beat reaches the page after the state");
+  const summary = summarize([after, before]);
+  assert.deepEqual([summary.ms.max, summary.fired.max, summary.showing.max], [655, 648, 600]);
+});
+
+await check("a suggestion whose beat never came, never fired or was never painted is a failure with that cause (I-3488)", () => {
+  const answered = [key(100), request(104, 42), state(700, 42, "showing")];
+  const none = preview([...answered, ...beat(1, 50, 60, 70)]);
+  assert.match(none.failure, /request 42 brought no beat, so the key painted nothing/);
+  assert.deepEqual([none.ms, none.showing], [undefined, 600]);
+  assert.match(preview([...answered, ...beat(1, 650)]).failure, /beat of line 3515 was received, and it never fired/);
+  assert.match(preview([...answered, ...beat(1, 650, 710)]).failure, /no frame finished after the beat of line 3515 fired/);
 });
 
 await check("a sample without a request, or answered unavailable, is a failure with its reason", () => {
@@ -132,10 +165,10 @@ await check("an accepted edit is timed from its compile's start to the first new
 });
 
 await check("each sample says how its display went, and the summary counts the paths (#657)", () => {
-  const beat = preview([key(100), request(104, 42), measure(300, 0, "player displayPreview path beat"), state(700, 42, "showing")]);
-  assert.deepEqual(beat.paths, ["beat"]);
-  assert.deepEqual(beat.phases, {});
-  const full = preview([key(100), request(104, 43), measure(300, 0, "player displayPreview path full swap"), state(700, 43, "showing")]);
+  const beatOnly = preview([key(100), request(104, 42), measure(300, 0, "player displayPreview path beat"), ...beat(1, 650, 660, 670), state(700, 42, "showing")]);
+  assert.deepEqual(beatOnly.paths, ["beat"]);
+  assert.deepEqual(beatOnly.phases, {});
+  const full = preview([key(100), request(104, 43), measure(300, 0, "player displayPreview path full swap"), ...beat(1, 650, 660, 670), state(700, 43, "showing")]);
   assert.deepEqual(full.paths, ["full swap"]);
   const edit = attributeEditSample(
     [key(100, "Enter"), measure(320, 40, "player workspace compile x"), measure(500, 0, "player displayPreview path full checkpoint"), state(900, null, null, { programVersion: 8 })],
@@ -143,7 +176,7 @@ await check("each sample says how its display went, and the summary counts the p
     TARGET,
   );
   assert.deepEqual(edit.paths, ["full checkpoint"]);
-  assert.deepEqual(summarize([beat, beat, full, { ms: 5 }, { failure: "x", paths: ["beat"] }]).paths, { beat: 2, "full swap": 1, unrecorded: 1 });
+  assert.deepEqual(summarize([beatOnly, beatOnly, full, { ms: 5 }, { failure: "x", paths: ["beat"] }]).paths, { beat: 2, "full swap": 1, unrecorded: 1 });
 });
 
 await check("the summary counts failures and takes min, median and max over the rest", () => {
@@ -220,6 +253,11 @@ function withPlayer(page, { controlled = [true, true], files = [] } = {}) {
   });
 }
 
+const machineAt = (...loads) => {
+  const readings = [...loads];
+  return { acquire: async () => ({ release: () => {} }), startLoad: () => () => (readings.length > 1 ? readings.shift() : readings[0]), pause: async () => {} };
+};
+
 async function runMeasure(args, overrides, player) {
   const logged = [];
   const launches = [];
@@ -237,6 +275,7 @@ async function runMeasure(args, overrides, player) {
     settleEditor: async () => {},
     waitForGame: async () => ({ mounted: true }),
     waitForProgram: async () => ({ loaded: true }),
+    machine: machineAt(5),
     log: (text) => logged.push(text),
     die: (text) => {
       throw new Error(`die: ${text}`);
@@ -291,11 +330,12 @@ await check("any failed sample fails the run, a warm-up one included, as do an e
   assert.equal(runFailed({ ...ok, restoredMatches: false }), true);
 });
 
-function scriptedPage(lineText, paints) {
+function scriptedPage(lineText, paints, { beatsLast = false, lateRefusal = false } = {}) {
   const uri = "file://local/main.sd";
   const text = [...Array(3514).fill(""), lineText].join("\n");
   let clock = 0;
   let pending = [];
+  const held = [];
   let pressed = 0;
   const page = {
     evaluate: async (fn, arg) => {
@@ -303,12 +343,22 @@ function scriptedPage(lineText, paints) {
       if (arg?.method === "editor/read") return { textDocument: { uri, text } };
       if (arg?.method) return undefined;
       if (source.includes("PerformanceObserver")) return 1;
+      if (source.includes("performance.mark")) return undefined;
       if (source.includes("splice")) return pending.splice(0);
       if (source.includes("__measureState")) return 7;
       throw new Error(`unexpected evaluate: ${source.slice(0, 80)}`);
     },
     waitForTimeout: async () => {},
-    waitForFunction: async () => {},
+    waitForFunction: async (predicate, arg) => {
+      globalThis.window = { __measureLog: pending };
+      try {
+        if (predicate(arg)) return;
+        pending.push(...held.splice(0));
+        if (!predicate(arg)) throw new Error("timed out");
+      } finally {
+        delete globalThis.window;
+      }
+    },
     keyboard: {
       type: async () => {},
       press: async (key) => {
@@ -316,6 +366,8 @@ function scriptedPage(lineText, paints) {
         if (key !== "ArrowDown") return;
         const request = ++pressed;
         const line = paints.shift() ?? 3514;
+        (beatsLast ? held : pending).push(...beat(request, clock + 380, clock + 420, clock + 430));
+        if (lateRefusal) pending.push({ t: clock + 50, kind: "state", completion: { request: request - 1, status: "unavailable" } });
         pending.push({ t: clock, kind: "key", key }, { t: clock + 5, kind: "request", request, state: "focus" }, { t: clock + 400, kind: "state", completion: { request, status: "showing" }, position: { uri, line }, programVersion: 7 });
       },
     },
@@ -336,7 +388,8 @@ await check("the command fails a run whose warm-up sample was painted elsewhere,
   assert.equal(run.report.restoredMatches, true);
   assert.equal(run.report.samples.length, 2);
   assert.match(run.report.samples[0].failure, /painted at file:\/\/local\/main\.sd line 1/);
-  assert.equal(run.report.samples[1].ms, 400);
+  assert.equal(run.report.samples[1].ms, 430);
+  assert.equal(run.report.samples[1].showing, 400);
   assert.equal(run.report.summary.failures, 0);
   assert.equal(run.report.summary.warmupFailures, 1);
   assert.equal(run.exitCode, 1);
@@ -349,16 +402,24 @@ await check("the command fails a run whose warm-up sample was painted elsewhere,
   assert.notEqual(clean.exitCode, 1);
 });
 
-const suggestionRun = (player, extra = []) => {
+const suggestionRun = (player, extra = [], overrides = {}, scripted = {}) => {
   const surface = { popupPresent: true, selected: "raffles_shy", options: ["raffles_shy"] };
-  const page = scriptedPage("      [[raffles_concerned:gloves]]", []);
+  const page = scriptedPage("      [[raffles_concerned:gloves]]", [], scripted);
   return runMeasure(["--project", "rb", "--line", "3515", "--word", "concerned", "--warmup", "0", "--samples", "1", "--settle", "0", ...extra], {
     withEditor: async (fn) => fn({ page, url: "http://localhost:1", consoleLines: [] }),
     waitLanguageSurface: async () => surface,
     readLanguageSurface: async () => surface,
+    ...overrides,
   }, player).then((run) => ({ ...run, page }));
 };
 const FILE = "http://localhost:1/file:/local/hero.svg?v=1";
+
+await check("a suggestion run waits for its beat when the showing state comes first (I-3488)", async () => {
+  const { report } = await suggestionRun({}, [], {}, { beatsLast: true });
+  assert.deepEqual(report.samples.map((s) => [s.failure, s.ms, s.showing]), [[undefined, 430, 400]]);
+  const refused = await suggestionRun({}, [], {}, { beatsLast: true, lateRefusal: true });
+  assert.deepEqual(refused.report.samples.map((s) => [s.failure, s.ms, s.showing]), [[undefined, 430, 400]], "an earlier request's late refusal does not end the wait");
+});
 
 await check("a run whose service worker answers every file request carries no warning (I-3536)", async () => {
   const { report, page, exitCode } = await suggestionRun({ files: [[FILE, true], ["http://localhost:1/src/main.ts?from=/file:/", false], ["data:image/png;base64,AA", false], ["blob:http://localhost:1/file:/x", false]] });
@@ -392,6 +453,73 @@ await check("a run whose player never gets a controller takes no sample, and end
   assert.deepEqual(report.samples, []);
   assert.match(report.warning, /^the player page had no service worker controller before the first sample, and the dev server answered 1 file request itself: the numbers are not/);
   assert.equal(exitCode, 1);
+});
+
+await check("every report carries the CPU load before and during its run, and one over the limit is marked loaded, its budget inconclusive (I-3488)", async () => {
+  const quiet = await suggestionRun({}, ["--budget", "500"]);
+  assert.deepEqual(quiet.report.load, { before: 5, during: 5, threshold: LOADED_PERCENT, loaded: false });
+  assert.equal(quiet.report.overBudget, false);
+  assert.equal("warning" in quiet.report, false);
+  assert.notEqual(quiet.exitCode, 2);
+  assert.equal((await suggestionRun({}, ["--budget", "1"])).exitCode, 1);
+  for (const loads of [[90, 5], [5, 90]]) {
+    for (const budget of ["500", "1"]) {
+      const { report, logged, exitCode } = await suggestionRun({}, ["--budget", budget], { machine: machineAt(...loads) });
+      assert.deepEqual(report.load, { before: loads[0], during: loads[1], threshold: LOADED_PERCENT, loaded: true });
+      assert.equal(report.overBudget, "inconclusive");
+      assert.equal(exitCode, 2, "a loaded run neither passes nor fails its budget");
+      assert.match(JSON.parse(logged.at(-1)).summary.warning, /the timings are inconclusive/);
+    }
+  }
+  const stopped = await runMeasure(["--fixture"], { waitForGame: async () => ({ mounted: false }), machine: machineAt(90) });
+  assert.deepEqual([stopped.report.load, stopped.exitCode], [{ before: 90, during: null, threshold: LOADED_PERCENT, loaded: true }, 1]);
+});
+
+await check("the load is the busy share of the processors' time between two readings (I-3488)", () => {
+  const readings = [{ busy: 100, all: 1000 }, { busy: 350, all: 2000 }];
+  assert.equal(startLoad(() => readings.shift())(), 25);
+  assert.equal(startLoad(() => ({ busy: 1, all: 1 }))(), null);
+});
+
+await check("a measurement waits for the run that holds the machine, or stops with its name, and then holds the machine alone (I-3488)", async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "measure-reservation-"));
+  const store = { root, census: () => [], memory: () => 8192 };
+  const machine = { ...machineAt(5), acquire: (run, options) => acquireWaiting(run, { ...options, ...store, pollMs: 10 }) };
+  try {
+    const holder = acquire("the holding suite", store);
+    await assert.rejects(suggestionRun({}, ["--wait", "0"], { machine }), /die: no measurement was taken: .*the holding suite \(writer, slot 1, reserved\).*take the measurement once they finish/);
+    let beside;
+    const waited = await suggestionRun({}, ["--wait", "60"], {
+      machine: {
+        ...machine,
+        acquire: (run, options) =>
+          machine.acquire(run, {
+            ...options,
+            onWait: (row) => {
+              for (const waiting of [row, { waiting: "guard", detail: "guard 1 held" }, row, { waiting: "guard", detail: "guard 2 held" }, { waiting: "memory", detail: "Free memory 900 MB", holders: [] }, { waiting: "memory", detail: "Free memory 901 MB", holders: [] }]) options.onWait(waiting);
+              if (fs.existsSync(holder.file)) holder.release();
+            },
+          }),
+        pause: async () => {
+          try {
+            acquire("a suite started beside it", store).release();
+          } catch (error) {
+            beside = error;
+          }
+        },
+      },
+    });
+    assert.match(waited.logged[0], /^waiting up to 60 s for the machine: A measurement runs alone/);
+    assert.equal(waited.logged.filter((line) => line.startsWith("waiting")).length, 3, "each state it waits in is said once");
+    assert.equal(waited.report.samples[0].ms, 430);
+    assert.equal(beside.waitable, "reservation");
+    assert.match(beside.message, /A measurement holds the machine alone: driver\.mjs measure, process \d+/);
+    assert.equal(fs.existsSync(slotFile(root, 1)), false, "the measurement gives the machine back");
+    await assert.rejects(suggestionRun({}, [], { machine, log: () => { throw new Error("stdout closed"); } }), /stdout closed/);
+    assert.equal(fs.existsSync(slotFile(root, 1)), false, "a measurement that throws gives the machine back too");
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 });
 
 await check("a burst needs a line but no word, and excludes --edit", () => {
