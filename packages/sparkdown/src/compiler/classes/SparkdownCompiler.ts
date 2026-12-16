@@ -798,6 +798,10 @@ export class SparkdownCompiler {
         this._config.useBuiltinsPrelude === true &&
         getPreludeTypeNames().has(name),
     },
+    builtinDefault: (type) =>
+      this._config.useBuiltinsPrelude === true
+        ? getContextEntry(getCompiledPrelude().context, type, "$default")
+        : undefined,
   };
   protected _chunkStore?: ChunkStore;
   protected _placedBy = new WeakMap<ParsedObject, object>();
