@@ -36,7 +36,9 @@ class TestWorker {
   }
 
   crash() {
-    this.onerror?.({ type: "error" });
+    const event = new Event("error", { cancelable: true });
+    this.onerror?.(event);
+    return event;
   }
 
   terminate() {
@@ -147,7 +149,7 @@ describe("baking morphs on another thread (I-3569)", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const { bake, workers } = bakerWith({ bakes: false });
     const inHand = [bake("a"), bake("b")];
-    workers[0]!.crash();
+    expect(workers[0]!.crash().defaultPrevented).toBe(true);
     expect((await Promise.all(inHand)).map((artifact) => artifact.diagnostics)).toEqual([[], []]);
     expect(workers[0]!.terminated).toBe(true);
     expect((await bake("a")).key).toBe("a");

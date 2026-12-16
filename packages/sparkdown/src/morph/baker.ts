@@ -120,6 +120,7 @@ export class MorphBaker {
       else job?.answer(data.artifact);
     };
     const crash = (event: Event) => {
+      event.preventDefault();
       console.error(event);
       if (this.worker === worker) this.crash();
     };
