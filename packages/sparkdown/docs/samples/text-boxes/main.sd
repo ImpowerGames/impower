@@ -1,18 +1,18 @@
-define mia as character with
+define character.mia {
   name = "MIA"
-end
+}
 
-define sam as character with
+define character.sam {
   name = "SAM"
-end
+}
 
-define receive as typewriter with
+define typewriter.receive {
   letter_pause = 0
-end
+}
 
-define earlier as typewriter with
+define typewriter.earlier {
   letter_pause = 0
-end
+}
 
 layout main {
   stage {
@@ -54,8 +54,8 @@ layout exchange in textbox {
   }
 }
 
-stream exchange {
-  advance = auto
+define stream.exchange {
+  advance = "auto"
 }
 
 layout phone {
@@ -71,215 +71,215 @@ layout phone {
   }
 }
 
-stream phone {
-  advance = auto
-  pause = 0.6s
-  clear = run
+define stream.phone {
+  advance = "auto"
+  pause = "0.6s"
+  clear = "run"
   carry = 1
 }
 
-style stage {
-  background-color = #46536a
+define style.stage {
+  background_color = "#46536a"
 }
 
-style actor {
-  position = absolute
-  top = auto
-  bottom = 30%
-  left = 50%
-  width = 240px
-  height = 336px
-  margin-left = -120px
-  transition-property = left, translate
-  transition-duration = 0.18s
-  @initial { translate = 64px 0 }
-  #variant=left {
-    left = 26%
-    scale = -1 1
-    @initial { translate = -64px 0 }
+define style.actor {
+  position = "absolute"
+  top = "auto"
+  bottom = "30%"
+  left = "50%"
+  width = "240px"
+  height = "336px"
+  margin_left = "-120px"
+  transition_property = "left, translate"
+  transition_duration = "0.18s"
+  (@initial) { translate = "64px 0" }
+  (#variant=left) {
+    left = "26%"
+    scale = "-1 1"
+    (@initial) { translate = "-64px 0" }
   }
-  #variant=right { left = 74% }
-  @latest { > portrait { filter = none } }
+  (#variant=right) { left = "74%" }
+  (@latest) { (> portrait) { filter = "none" } }
 }
 
-style portrait {
-  position = absolute
+define style.portrait {
+  position = "absolute"
   inset = 0
-  filter = brightness(55%) saturate(85%)
-  transition-property = opacity, filter
-  transition-duration = 0.26s
-  @initial { opacity = 0 }
-  @hide { opacity = 0; transition-duration = 0.02s }
+  filter = "brightness(55%) saturate(85%)"
+  transition_property = "opacity, filter"
+  transition_duration = "0.26s"
+  (@initial) { opacity = 0 }
+  (@hide) { opacity = 0, transition_duration = "0.02s" }
 }
 
-style textbox {
-  position = absolute
+define style.textbox {
+  position = "absolute"
   inset = 0
-  display = flex
-  flex-direction = column
-  justify-content = flex-end
-  align-items = center
+  display = "flex"
+  flex_direction = "column"
+  justify_content = "flex-end"
+  align_items = "center"
 }
 
-style frame {
-  position = relative
-  width = 70%
-  max-width = 720px
-  min-height = 120px
-  margin = 0 auto 24px
-  padding = 24px 48px 32px
-  border-radius = 16px
-  background-color = #f8f4ea
-  color = #111111
+define style.frame {
+  position = "relative"
+  width = "70%"
+  max_width = "720px"
+  min_height = "120px"
+  margin = "0 auto 24px"
+  padding = "24px 48px 32px"
+  border_radius = "16px"
+  background_color = "#f8f4ea"
+  color = "#111111"
   opacity = 1
-  transition-property = opacity, background-color, translate, layout
-  transition-duration = 0.08s, 0.08s, 0.2s, 0.2s
-  transition-easing = ease, ease, cubic-bezier(0.3, 1.6, 0.55, 1), cubic-bezier(0.3, 1.6, 0.55, 1)
-  @initial { opacity = 0 }
-  @show { transition-duration = 0.28s, 0.08s, 0.2s, 0.2s }
-  @hide { opacity = 0; transition-duration = 0.2s }
-  @showing(action) {
-    background-color = #222222
-    color = #f8f4ea
+  transition_property = "opacity, background-color, translate, layout"
+  transition_duration = "0.08s, 0.08s, 0.2s, 0.2s"
+  transition_easing = "ease, ease, cubic-bezier(0.3, 1.6, 0.55, 1), cubic-bezier(0.3, 1.6, 0.55, 1)"
+  (@initial) { opacity = 0 }
+  (@show) { transition_duration = "0.28s, 0.08s, 0.2s, 0.2s" }
+  (@hide) { opacity = 0, transition_duration = "0.2s" }
+  (@showing(action)) {
+    background_color = "#222222"
+    color = "#f8f4ea"
   }
-  @showing(exchange) { width = 92% }
-  @variant(left) { translate = -6px 0 }
-  @variant(right) { translate = 6px 0 }
+  (@showing(exchange)) { width = "92%" }
+  (@variant(left)) { translate = "-6px 0" }
+  (@variant(right)) { translate = "6px 0" }
 }
 
-style character_name {
-  color = #b8860b
-  font-weight = 700
-  margin-bottom = 8px
+define style.character_name {
+  color = "#b8860b"
+  font_weight = 700
+  margin_bottom = "8px"
   opacity = 0.5
-  transition = opacity 0.2s
-  @initial { opacity = 0 }
-  @showing(dialogue) { opacity = 1 }
-  #variant=left {
-    @variant(left) { opacity = 1 }
+  transition = "opacity 0.2s"
+  (@initial) { opacity = 0 }
+  (@showing(dialogue)) { opacity = 1 }
+  (#variant=left) {
+    (@variant(left)) { opacity = 1 }
   }
-  #variant=right {
-    @variant(right) { opacity = 1 }
+  (#variant=right) {
+    (@variant(right)) { opacity = 1 }
   }
 }
 
-style names {
-  display = flex
-  flex-direction = row
-  justify-content = space-between
+define style.names {
+  display = "flex"
+  flex_direction = "row"
+  justify_content = "space-between"
 }
 
-style action {
-  display = block
-  text-align = center
-  font-style = italic
+define style.action {
+  display = "block"
+  text_align = "center"
+  font_style = "italic"
 }
 
-style heading {
-  text-align = center
-  color = #f8f4ea
-  font-size = 28px
-  letter-spacing = 0.2em
+define style.heading {
+  text_align = "center"
+  color = "#f8f4ea"
+  font_size = "28px"
+  letter_spacing = "0.2em"
   opacity = 1
-  transition = opacity 0.6s
-  @initial { opacity = 0 }
-  @hide { opacity = 0; transition-duration = 0s }
+  transition = "opacity 0.6s"
+  (@initial) { opacity = 0 }
+  (@hide) { opacity = 0, transition_duration = "0s" }
 }
 
-style lines {
-  display = flex
-  flex-direction = column
-  gap = 6px
+define style.lines {
+  display = "flex"
+  flex_direction = "column"
+  gap = "6px"
 }
 
-style line {
-  max-width = 60%
+define style.line {
+  max_width = "60%"
   opacity = 0.5
   scale = 0.9
-  transition-property = opacity, scale, translate, layout
-  transition-duration = 0.4s
-  @latest { opacity = 1; scale = 1 }
-  @initial { scale = 0.85 }
-  #variant=left {
-    align-self = flex-start
-    transform-origin = left
-    @initial { translate = -150px 0 }
+  transition_property = "opacity, scale, translate, layout"
+  transition_duration = "0.4s"
+  (@latest) { opacity = 1, scale = 1 }
+  (@initial) { scale = 0.85 }
+  (#variant=left) {
+    align_self = "flex-start"
+    transform_origin = "left"
+    (@initial) { translate = "-150px 0" }
   }
-  #variant=right {
-    align-self = flex-end
-    text-align = right
-    transform-origin = right
-    @initial { translate = 150px 0 }
+  (#variant=right) {
+    align_self = "flex-end"
+    text_align = "right"
+    transform_origin = "right"
+    (@initial) { translate = "150px 0" }
   }
-  @show {
-    transition-duration = 0.26s
-    transition-easing = cubic-bezier(0.3, 1.6, 0.55, 1)
+  (@show) {
+    transition_duration = "0.26s"
+    transition_easing = "cubic-bezier(0.3, 1.6, 0.55, 1)"
   }
 }
 
-style phone {
-  position = absolute
+define style.phone {
+  position = "absolute"
   inset = 0
-  display = flex
-  align-items = center
-  justify-content = center
+  display = "flex"
+  align_items = "center"
+  justify_content = "center"
 }
 
-style handset {
-  width = 320px
-  height = 70%
-  padding = 24px 16px
-  border-radius = 28px
-  background-color = #111111
-  translate = 0 0
-  transition = translate 0.42s cubic-bezier(0.3, 1.25, 0.42, 1)
-  @initial { translate = 0 120% }
-  @hide { translate = 0 120%; transition-duration = 0.28s }
+define style.handset {
+  width = "320px"
+  height = "70%"
+  padding = "24px 16px"
+  border_radius = "28px"
+  background_color = "#111111"
+  translate = "0 0"
+  transition = "translate 0.42s cubic-bezier(0.3, 1.25, 0.42, 1)"
+  (@initial) { translate = "0 120%" }
+  (@hide) { translate = "0 120%", transition_duration = "0.28s" }
 }
 
-style thread {
-  height = 100%
-  display = flex
-  flex-direction = column
-  gap = 8px
-  overflow-y = auto
+define style.thread {
+  height = "100%"
+  display = "flex"
+  flex_direction = "column"
+  gap = "8px"
+  overflow_y = "auto"
 }
 
-style bubble {
-  max-width = 75%
-  padding = 6px 12px
-  border-radius = 14px
+define style.bubble {
+  max_width = "75%"
+  padding = "6px 12px"
+  border_radius = "14px"
   opacity = 1
-  transition-property = opacity, translate, layout
-  transition-duration = 0.38s
-  @initial { opacity = 0; translate = 0 12px }
-  @hide { opacity = 0; transition-duration = 0.22s }
-  #variant=earlier {
-    @initial { opacity = 1; translate = 0 0 }
+  transition_property = "opacity, translate, layout"
+  transition_duration = "0.38s"
+  (@initial) { opacity = 0, translate = "0 12px" }
+  (@hide) { opacity = 0, transition_duration = "0.22s" }
+  (#variant=earlier) {
+    (@initial) { opacity = 1, translate = "0 0" }
   }
 }
 
-style incoming {
-  align-self = flex-start
-  background-color = #3a3a3c
-  color = #f8f4ea
+define style.incoming {
+  align_self = "flex-start"
+  background_color = "#3a3a3c"
+  color = "#f8f4ea"
 }
 
-style outgoing {
-  align-self = flex-end
-  background-color = #e5bd30
-  color = #111111
+define style.outgoing {
+  align_self = "flex-end"
+  background_color = "#e5bd30"
+  color = "#111111"
 }
 
-style dots {
-  display = none
+define style.dots {
+  display = "none"
 }
 
-style typing {
-  @show {
-    transition-duration = 0.9s
-    > dots { display = block }
-    > text { display = none }
+define style.typing {
+  (@show) {
+    transition_duration = "0.9s"
+    (> dots) { display = "block" }
+    (> text) { display = "none" }
   }
 }
 

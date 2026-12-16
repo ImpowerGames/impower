@@ -247,7 +247,7 @@ describe("a drawing's `spread` in the bake", () => {
       const found = ignored(artifact);
       expect(found, variant).toEqual([expect.objectContaining({ severity: "warning", layer: label, variant })]);
       expect(found[0]!.message).toContain(why);
-      expect(found[0]!.message).toContain(`\`spread = ${spread}\``);
+      expect(found[0]!.message).toContain(`\`spread = "${spread}"\``);
       expect(spreadRecorded(artifact)).toBe(false);
       expect(artifact).not.toHaveProperty("spreads");
       return found[0]!.message;

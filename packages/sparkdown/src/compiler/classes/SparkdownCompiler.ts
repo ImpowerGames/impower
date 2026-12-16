@@ -21,14 +21,12 @@ import {
 } from "../utils/contextReads";
 import {
   KEYFRAMES_MIXED_CODE,
-  LOWERING_CODE,
-  TOP_LEVEL_STATEMENT_CODE,
   UNRESOLVED_NAME_CODES,
   unresolvedNameOf,
 } from "../types/DiagnosticCode";
 import type { OpaquePass } from "../validators/OpaquePass";
 import type { ProjectInputs } from "../validators/contracts";
-import { STATEMENT_VALIDATORS } from "../validators/registry";
+import { PASS_SUPPRESSES, STATEMENT_VALIDATORS } from "../validators/registry";
 import { playRefusalIn } from "../validators/statement/startScene";
 import { reconcileDiagnostics } from "../utils/reconcileDiagnostics";
 import {
@@ -52,7 +50,6 @@ import { resolvePictureLook } from "../../morph/look";
 import { MORPH_PICK_NONE } from "../../morph/types";
 import type { MorphProgramChannel } from "../../morph/types";
 import {
-  collectLuauLints,
   duplicateGlobalMemberMessage,
   indexProgramNames,
   lintBuiltinGlobalWrites,
@@ -64,8 +61,7 @@ import {
   type LuauScriptLints,
 } from "../lint/collectLuauLints";
 import { modeFromName } from "../typecheck/LuauDocumentChecker";
-import { isLuauFile } from "../typecheck/LuauUnitNodes";
-import { withMessageLines } from "../typecheck/messageLines";
+import { lintDiagnostics, scriptLints } from "../lint/scriptLints";
 import { Mode } from "../typecheck/Module";
 import { SparkdownTypechecker } from "../typecheck/SparkdownTypechecker";
 import { configTypecheckSetting, frontMatterTypecheckSetting, unknownModeMessage } from "../typecheck/typecheckSettings";
@@ -267,12 +263,18 @@ import {
 } from "../../program/StatementWatch";
 import { debugFileName } from "../utils/debugFileName";
 import {
-  TOP_LEVEL_STATEMENT_MESSAGE,
   sceneStatementsAfterBranches,
   topLevelStatements,
 } from "../utils/declarationOnly";
 import type { DiagnosticOrigin } from "../types/DiagnosticOrigin";
 import { NO_RULE_DIAGNOSTICS, type FastTierDiagnostics, type RuleDiagnostics } from "../utils/fastTierDiagnostics";
+import {
+  firstLineRange,
+  isDecidedByProject,
+  severityOf,
+  statementDiagnostics,
+  type LoweredStatements,
+} from "../utils/loweringDiagnostics";
 import { FAST_TIER_COPY, FastTierCopy, type FastTierScripts } from "./FastTierCopy";
 import { ScriptRuleHost } from "./ScriptRuleHost";
 import { isLuauDocument } from "../typecheck/LuauUnitNodes";
@@ -666,8 +668,6 @@ export class SparkdownCompiler {
     return this._documents;
   }
 
-  protected _lintsByTree = new WeakMap<object, LuauScriptLints>();
-
   protected _typechecker = new SparkdownTypechecker();
 
   protected _files = new SparkdownFileRegistry();
@@ -820,6 +820,7 @@ export class SparkdownCompiler {
     enabled: true,
     serving: true,
     usable: (entry) =>
+      !!entry.resolution &&
       !!entry.chunk &&
       !!this._chunkStore &&
       this._chunkStore.holdsMemoChunk(entry.chunk, entry.generation),
@@ -1068,6 +1069,10 @@ export class SparkdownCompiler {
 
   builtinGlobalNames(): string[] {
     return this._validationConfig.builtinNames === this._preludeGlobalNames ? [...getPreludeGlobalNames()] : [];
+  }
+
+  builtinTypeNames(): string[] {
+    return this._config.useBuiltinsPrelude === true ? [...getPreludeTypeNames()] : [];
   }
 
   protected scriptFacts(uri: string): ScriptFacts | undefined {
@@ -1765,14 +1770,7 @@ export class SparkdownCompiler {
       data?: unknown,
       code?: string,
     ) => {
-      const severity =
-        type === ErrorType.Error
-          ? DiagnosticSeverity.Error
-          : type === ErrorType.Warning
-            ? DiagnosticSeverity.Warning
-            : type === ErrorType.Hint
-              ? DiagnosticSeverity.Hint
-              : DiagnosticSeverity.Information;
+      const severity = severityOf(type);
       const diagUri = source?.filePath || uri;
       const startLine = source ? source.startLineNumber - 1 : 0;
       const startCharacter = source ? source.startCharacterNumber - 1 : 0;
@@ -2133,10 +2131,9 @@ export class SparkdownCompiler {
       origin: DiagnosticOrigin,
       name: string,
       run: () => void,
-      suppresses?: readonly string[],
     ): OpaquePass => ({
       name,
-      ...(suppresses ? { suppresses } : {}),
+      ...(PASS_SUPPRESSES[name] ? { suppresses: PASS_SUPPRESSES[name] } : {}),
       run: () => {
         const before = this._passWork.peek(name);
         const evaluated = before?.evaluated ?? 0;
@@ -2175,7 +2172,7 @@ export class SparkdownCompiler {
           },
           ...STATEMENT_VALIDATORS,
           opaque("image-attributes", "validateImageAttributes", () => this.validateImageAttributes(program)),
-          opaque("morphs", "validateMorphs", () => this.validateMorphs(program), [KEYFRAMES_MIXED_CODE]),
+          opaque("morphs", "validateMorphs", () => this.validateMorphs(program)),
           opaque("variant-layouts", "validateVariantLayouts", () => this.validateVariantLayouts(program)),
           opaque("speaker-names", "validateSpeakerNames", () => this.validateSpeakerNames(program)),
           opaque("entry-templates", "validateEntryTemplates", () => this.validateEntryTemplates(program)),
@@ -2690,12 +2687,7 @@ export class SparkdownCompiler {
 
     const tree = declarationOnly ? this.documents.tree(uri) : undefined;
     this._passWork.pass(this._topLevelStatements.name, "top-level nodes");
-    const topLevel =
-      tree && document
-        ? this._topLevelStatements.get(this._passWork, uri, tree, () =>
-            topLevelStatements(topLevelNodes(tree), (from, to) => document.read(from, to)),
-          )
-        : undefined;
+    const topLevel = tree && document ? this.topLevelStatementsOf(uri, tree, document) : undefined;
     const refused = (rec: { block: any; from: number }): boolean => {
       return refusedAtTopLevel(topLevel?.get(rec.from), rec.block.content);
     };
@@ -2706,47 +2698,22 @@ export class SparkdownCompiler {
       : new Set();
     const resumesScene = (from: number): boolean => sceneResumes.has(from);
     const firstLineSource = (from: number): SourceMetadata => {
-      const text = document?.getText() ?? "";
-      const lineEnd = text.indexOf("\n", from);
-      const line = lineEnd < 0 ? text.slice(from) : text.slice(from, lineEnd);
-      const indent = line.length - line.trimStart().length;
-      const start = document?.positionAt(from + indent) ?? {
-        line: 0,
-        character: 0,
-      };
-      const end = line.trim().length;
+      const { start, end } = firstLineRange(document!, from);
       return {
         fileName,
         filePath: uri,
         startLineNumber: start.line + 1,
-        endLineNumber: start.line + 1,
+        endLineNumber: end.line + 1,
         startCharacterNumber: start.character + 1,
-        endCharacterNumber: start.character + end + 1,
+        endCharacterNumber: end.character + 1,
       };
     };
-    const forwardDiagnostics = (
-      diagnostics: CompiledBlock["diagnostics"],
-      lineNumberOffset: number,
-    ) => {
-      for (const diagnostic of diagnostics ?? []) {
-        if (diagnostic.source) {
-          const offsetSource: SourceMetadata = { ...diagnostic.source };
-          offsetSource.startLineNumber += lineNumberOffset;
-          offsetSource.endLineNumber += lineNumberOffset;
-          offsetSource.fileName ??= fileName;
-          offsetSource.filePath ??= uri;
-          onDiagnostic(
-            diagnostic.messageLinesInChunk
-              ? withMessageLines(diagnostic.message, (line) => line + lineNumberOffset)
-              : diagnostic.message,
-            diagnostic.severity,
-            offsetSource,
-            diagnostic.tags,
-            undefined,
-            diagnostic.code ?? LOWERING_CODE,
-          );
-        }
-      }
+    const reportedByFastTier = declarationOnly && !this._config.skipValidation;
+    const reportStatement = (rec: { block: CompiledBlock; from: number }, isRefused: boolean) => {
+      if (!document || (!isRefused && !rec.block.diagnostics)) return;
+      const found = statementDiagnostics(uri, document, rec.from, rec.block, isRefused);
+      const reported = reportedByFastTier ? found.filter(isDecidedByProject) : found;
+      if (reported.length > 0) ((program.diagnostics ??= {})[uri] ??= []).push(...reported);
     };
 
     const runWrapper = (
@@ -2851,7 +2818,6 @@ export class SparkdownCompiler {
       const rec = chunkRecords[chunkIdx]!;
       const {
         run,
-        diagnostics,
         context,
         sparkle,
         defaultDefinitions,
@@ -2862,15 +2828,7 @@ export class SparkdownCompiler {
       const lineNumberOffset = document?.lineAt(rec.from) ?? 0;
       const declares = topLevel?.get(rec.from);
       if (refused(rec)) {
-        onDiagnostic(
-          TOP_LEVEL_STATEMENT_MESSAGE,
-          ErrorType.Error,
-          firstLineSource(rec.from),
-          undefined,
-          undefined,
-          TOP_LEVEL_STATEMENT_CODE,
-        );
-        forwardDiagnostics(diagnostics, lineNumberOffset);
+        reportStatement(rec, true);
         continue;
       }
       const hoisted = declares === true;
@@ -2958,7 +2916,7 @@ export class SparkdownCompiler {
       if (retargeted && this._chunkStoreBlocks?.has(compiledBlock)) {
         this._programResolver?.invalidate();
       }
-      forwardDiagnostics(diagnostics, lineNumberOffset);
+      reportStatement(rec, false);
       if (content) {
         if (!reuseSkipBlocks.has(compiledBlock)) {
           const first = content[0];
@@ -4442,7 +4400,7 @@ export class SparkdownCompiler {
           const existing = getContextEntry(context, type, name);
           setContextEntry(context, type, name,
             existing && !REPLACE_TYPES.has(type)
-              ? this.inheritDefaults(existing, struct)
+              ? this.inheritDefaults(existing, struct, type === "style")
               : struct,
           );
         }
@@ -5048,7 +5006,7 @@ export class SparkdownCompiler {
     profile("end", this._profilerId, "populateDefinedDefaultProperties", uri);
   }
 
-  inheritDefaults(base: any, override: any): any {
+  inheritDefaults(base: any, override: any, styled = false): any {
     if (
       base == null ||
       typeof base !== "object" ||
@@ -5059,7 +5017,7 @@ export class SparkdownCompiler {
     ) {
       return override;
     }
-    const result: Record<string, any> = {};
+    let result: Record<string, any> = {};
     for (const [k, bv] of Object.entries(base)) {
       if (k.startsWith("$")) {
         continue;
@@ -5070,14 +5028,65 @@ export class SparkdownCompiler {
         typeof bv === "object" && bv !== null ? structuredClone(bv) : bv,
       );
     }
+    let spellings: Map<string, string[]> | null = null;
     for (const [k, v] of Object.entries(override)) {
+      let inherited = Object.hasOwn(base, k) ? k : null;
+      const spelling = styled ? this.styleSpelling(k) : null;
+      if (spelling !== null) {
+        spellings ??= this.spellingIndex(result);
+        const displaced = (spellings.get(spelling) ?? []).filter((other) => other !== k);
+        if (displaced.length > 0) {
+          if (inherited === null) {
+            inherited = displaced.find((other) => Object.hasOwn(base, other)) ?? null;
+          }
+          result = this.respelled(result, k, new Set(displaced));
+        }
+        spellings.set(spelling, [k]);
+      }
       setStructField(
         result,
         k,
-        Object.hasOwn(base, k) ? this.inheritDefaults(base[k], v) : v,
+        inherited !== null ? this.inheritDefaults(base[inherited], v, styled) : v,
       );
     }
     this.yieldSchemeVariants(base, override, result);
+    return result;
+  }
+
+  protected styleSpelling(key: string): string | null {
+    const match = /^(--|__)?([A-Za-z][A-Za-z0-9_-]*)$/.exec(key);
+    return match ? `${match[1] ? "__" : ""}${match[2]!.replaceAll("-", "_")}` : null;
+  }
+
+  protected spellingIndex(struct: Record<string, any>): Map<string, string[]> {
+    const index = new Map<string, string[]>();
+    for (const key of Object.keys(struct)) {
+      const spelling = this.styleSpelling(key);
+      if (spelling === null) continue;
+      const keys = index.get(spelling);
+      if (keys) keys.push(key);
+      else index.set(spelling, [key]);
+    }
+    return index;
+  }
+
+  protected respelled(
+    struct: Record<string, any>,
+    key: string,
+    displaced: ReadonlySet<string>,
+  ): Record<string, any> {
+    const result: Record<string, any> = {};
+    let placed = false;
+    for (const [k, v] of Object.entries(struct)) {
+      if (displaced.has(k)) {
+        if (!placed) {
+          setStructField(result, key, v);
+          placed = true;
+        }
+        continue;
+      }
+      setStructField(result, k, v);
+    }
     return result;
   }
 
@@ -5148,8 +5157,25 @@ export class SparkdownCompiler {
       tree: (uri) => this.documents.tree(uri),
       validations: (uri) => this.documents.annotations(uri).validations,
       facts: (uri) => this.scriptFacts(uri),
+      lowered: (uri) => this.loweredStatements(uri),
       luau: (uri) => uri !== BUILTINS_PRELUDE_URI,
     };
+  }
+
+  protected loweredStatements(uri: string): LoweredStatements | undefined {
+    const document = this.documents.get(uri);
+    const tree = document ? this.documents.tree(uri) : undefined;
+    if (!document || !tree || uri === BUILTINS_PRELUDE_URI || hasLuauExtension(uri)) return undefined;
+    return {
+      compilations: this.documents.annotations(uri).compilations,
+      topLevel: () => this.topLevelStatementsOf(uri, tree, document),
+    };
+  }
+
+  protected topLevelStatementsOf(uri: string, tree: Tree, document: SparkdownDocument): ReadonlyMap<number, boolean> {
+    return this._topLevelStatements.get(this._passWork, uri, tree, () =>
+      topLevelStatements(topLevelNodes(tree), (from, to) => document.read(from, to)),
+    );
   }
 
   protected reconcile(
@@ -5848,21 +5874,12 @@ export class SparkdownCompiler {
       if (!list) lints.set(scriptUri, (list = []));
       list.push(lint);
     };
-    const lintWork = this._passWork.pass("validateLints", "top-level nodes");
     for (const scriptUri of Object.keys(program.scripts)) {
       const doc = this.documents.get(scriptUri);
       const tree = this.documents.tree(scriptUri);
       if (!doc || !tree) continue;
-      let script = this._lintsByTree.get(tree);
-      if (script) {
-        lintWork.reused += topLevelNodeCount(tree);
-      } else {
-        evaluatedIn(lintWork, scriptUri, topLevelNodeCount(tree));
-        script = collectLuauLints(tree, (from, to) => doc.read(from, to), { luauFile: isLuauFile(scriptUri) });
-        this._lintsByTree.set(tree, script);
-      }
+      const script = scriptLints(scriptUri, doc, tree, this._passWork);
       scripts.push({ uri: scriptUri, names: script.names, globalShadows: script.globalShadows, uncertainGlobalUses: script.uncertainGlobalUses, outermostLocals: script.outermostLocals, mentionsUnplaced: script.mentionsUnplaced, mentionsUnplacedVariable: script.mentionsUnplacedVariable, misreadStatements: script.misreadStatements, topLevelMembers: script.topLevelMembers });
-      for (const lint of script.lints) report(scriptUri, lint);
     }
     const names = indexProgramNames(scripts);
     this._passWork.pass("validateLints:names", "keys").evaluated += scripts.reduce((sum, script) => sum + script.names.declarations.length + script.names.references.length, 0);
@@ -5887,18 +5904,7 @@ export class SparkdownCompiler {
     for (const [scriptUri, list] of lints) {
       const doc = this.documents.get(scriptUri);
       if (!doc) continue;
-      list.sort((a, b) => a.from - b.from || a.to - b.to);
-      for (const lint of list) {
-        const deprecated = lint.code === "DeprecatedApi";
-        ((program.diagnostics ??= {})[scriptUri] ??= []).push({
-          range: doc.range(lint.from, lint.to),
-          code: lint.code,
-          severity: deprecated ? DiagnosticSeverity.Information : DiagnosticSeverity.Warning,
-          ...(deprecated ? { tags: [DiagnosticTag.Deprecated] } : {}),
-          message: { kind: lint.code === "TableLiteral" ? "plaintext" : "markdown", value: lint.message },
-          source: LANGUAGE_NAME,
-        });
-      }
+      ((program.diagnostics ??= {})[scriptUri] ??= []).push(...lintDiagnostics(doc, list));
     }
     profile("end", this._profilerId, "validateLints", uri);
     return names;

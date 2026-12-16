@@ -1,9 +1,12 @@
 import { describe, expect, test } from "vitest";
 import { buildPreviewFixture } from "../../../../scripts/bench/preview-fixture.mjs";
 import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+import { FastTier } from "../../src/compiler/classes/FastTier";
 import { FAST_TIER_COPY } from "../../src/compiler/classes/FastTierCopy";
+import { SCRIPT_LINTS } from "../../src/compiler/lint/scriptLints";
 import type { PassWork, PassWorkUnit } from "../../src/compiler/utils/passWork";
 import { SCRIPT_RULES, STATEMENT_VALIDATORS } from "../../src/compiler/validators/registry";
+import { loweredOutsideRebuilt } from "../program/memoLowering";
 
 const ROOT = "file:///proj/";
 const MAIN = `${ROOT}main.sd`;
@@ -16,6 +19,7 @@ interface Edit {
   find: string;
   by: string;
   touched: Record<PassWorkUnit, number>;
+  lowered: { topLevel: string[]; nested: string[] };
 }
 
 const EDITS: Record<EditName, Edit> = {
@@ -24,30 +28,35 @@ const EDITS: Record<EditName, Edit> = {
     find: "A CRASH of thunder.",
     by: "A CRASH of lightning.",
     touched: { statements: 1, "top-level nodes": 1, marks: 0, keys: 0, files: 1 },
+    lowered: { topLevel: ["choose"], nested: ["HERO:", "A CRASH of lightning."] },
   },
   "unread definition": {
     uri: DEFINITIONS,
-    find: "  height = 100%",
-    by: "  height = 90%",
+    find: '  height = "100%"',
+    by: '  height = "90%"',
     touched: { statements: 1, "top-level nodes": 1, marks: 0, keys: 1, files: 1 },
+    lowered: { topLevel: ["define style.unread_panel {"], nested: [] },
   },
   "scene heading": {
     uri: MAIN,
     find: "  end\nend\n",
     by: "  end\nend\n\nscene EXTRA\n  The house is quiet.\nend\n",
     touched: { statements: 3, "top-level nodes": 7, marks: 2, keys: 1, files: 1 },
+    lowered: { topLevel: ["choose", "end", "scene EXTRA", "The house is quiet.", "end"], nested: ["A CRASH of thunder."] },
   },
   function: {
     uri: MAIN,
     find: "  end\nend\n",
     by: "  end\nend\n\nfunction tally_up()\n  return 1\nend\n",
     touched: { statements: 2, "top-level nodes": 3, marks: 1, keys: 1, files: 1 },
+    lowered: { topLevel: ["choose", "end", "function tally_up()"], nested: ["A CRASH of thunder.", "return 1"] },
   },
   "portrait look": {
     uri: MAIN,
     find: "[[hero_concerned:gloves]]",
     by: "[[hero_tired:gloves]]",
     touched: { statements: 1, "top-level nodes": 1, marks: 0, keys: 1, files: 1 },
+    lowered: { topLevel: ["choose"], nested: ["HERO:"] },
   },
 };
 
@@ -67,9 +76,9 @@ const CEILINGS: Record<string, Partial<Record<EditName, number>>> = {
   structLayerNames: { "unread definition": 14 },
   structElements: { "unread definition": 11 },
   pictureSpeech: { "unread definition": 1 },
-  expectedSelectorTypes: { "unread definition": 20 },
-  expectedPropertyValue: { "unread definition": 20 },
-  assignedValueType: { "unread definition": 20 },
+  expectedSelectorTypes: { "unread definition": 27 },
+  expectedPropertyValue: { "unread definition": 27 },
+  assignedValueType: { "unread definition": 27 },
   "validateImageAttributes:vocabularies": { "story word": 25, "unread definition": 24, "scene heading": 24, function: 24, "portrait look": 24 },
   validateImageAttributes: { "story word": 1051, "unread definition": 1051, "scene heading": 1052, function: 1052, "portrait look": 1051 },
   "validateImageAttributes:cycles": { "story word": 308, "unread definition": 307, "scene heading": 307, function: 307, "portrait look": 307 },
@@ -77,7 +86,7 @@ const CEILINGS: Record<string, Partial<Record<EditName, number>>> = {
   validateVariantLayouts: { "story word": 13, "unread definition": 12, "scene heading": 12, function: 12, "portrait look": 12 },
   validateSpeakerNames: { "story word": 14, "unread definition": 13, "scene heading": 13, function: 13, "portrait look": 13 },
   validateEntryTemplates: { "story word": 14, "unread definition": 13, "scene heading": 13, function: 13, "portrait look": 13 },
-  validateLints: { "story word": 817, "unread definition": 25, "scene heading": 818, function: 818, "portrait look": 817 },
+  [SCRIPT_LINTS]: { "story word": 817, "unread definition": 25, "scene heading": 818, function: 818, "portrait look": 817 },
   "validateLints:names": { "story word": 13, "unread definition": 12, "scene heading": 12, function: 13, "portrait look": 12 },
   typecheckGlobalNames: { "story word": 853, "unread definition": 852, "scene heading": 853, function: 853, "portrait look": 852 },
   validateTypes: { "story word": 1051, "unread definition": 1051, "scene heading": 1052, function: 1052, "portrait look": 1051 },
@@ -118,7 +127,7 @@ const COUNTED_PASSES = [
   "validateVariantLayouts",
   "validateSpeakerNames",
   "validateEntryTemplates",
-  "validateLints",
+  SCRIPT_LINTS,
   "validateTypes",
   "validateSynthFields",
   "topLevelStatements",
@@ -177,6 +186,30 @@ const session = () => {
       compile();
     },
   };
+};
+
+const onLanguageServer = (uri: string, source?: string) => {
+  const languageServer = new FastTier();
+  const text = source ?? (fixtureFiles().find((file) => file.uri === uri) as { text: string }).text;
+  languageServer.documents.add({ textDocument: { uri, languageId: "sparkdown", version: 1, text } });
+  languageServer.diagnostics(uri);
+  return {
+    languageServer,
+    linesAt: (offsets: readonly number[]) => {
+      const now = languageServer.documents.get(uri)!.getText();
+      return offsets.map((at) => now.slice(at, now.indexOf("\n", at)).trim());
+    },
+  };
+};
+
+const applyTo = (languageServer: FastTier, { uri, find, by }: Pick<Edit, "uri" | "find" | "by">) => {
+  const document = languageServer.documents.get(uri)!;
+  const from = document.getText().lastIndexOf(find);
+  expect(from).toBeGreaterThanOrEqual(0);
+  const range = { start: document.positionAt(from), end: document.positionAt(from + find.length) };
+  quiet(() =>
+    languageServer.documents.update({ textDocument: { uri, version: document.version + 1 }, contentChanges: [{ range, text: by }] }),
+  );
 };
 
 const untouchedRows = (work: PassWork, edit: Edit) => {
@@ -267,6 +300,39 @@ describe("each compile pass counts the rows it evaluated and reused (#3386)", ()
       file: { uri: `${ROOT}added.png`, type: "image", name: "added", ext: "png", src: "/src/added.png", version: 1 },
     } as never);
     expect(Object.keys(run.compile().files)).toEqual([...Object.keys(before), "/src/added.png"]);
+  });
+
+  test.each(Object.keys(EDITS) as EditName[])(
+    "after %s, the language server's thread lowers the statements at the edit and no other one (#3402)",
+    (name) => {
+      const edit = EDITS[name];
+      const { languageServer, linesAt } = onLanguageServer(edit.uri);
+      const nested = languageServer.documents.memoStats(edit.uri)!.lowered;
+      applyTo(languageServer, edit);
+      languageServer.diagnostics(edit.uri);
+      const { topLevelAt, loweredAt, served } = languageServer.documents.memoStats(edit.uri)!;
+      expect({ topLevel: linesAt(topLevelAt), nested: linesAt(loweredAt) }).toEqual(edit.lowered);
+      if (edit.uri === MAIN) {
+        expect(served).toBeGreaterThan(300);
+        expect(served).toBeGreaterThanOrEqual(nested - edit.lowered.nested.length);
+      }
+    },
+  );
+
+  test("the language server's thread lowers again a statement whose recorded reads an edit changes, and serves its other siblings (#3402)", () => {
+    const body = Array.from({ length: 26 }, (_, i) => `  print("line ${i}")`);
+    body.splice(14, 0, "  inner()");
+    const text = ["function host()", ...body, "end", ""].join("\n");
+    const { languageServer, linesAt } = onLanguageServer(MAIN, text);
+    const loweredBy = (find: string, by: string) => {
+      applyTo(languageServer, { uri: MAIN, find, by });
+      languageServer.diagnostics(MAIN);
+      const stats = languageServer.documents.memoStats(MAIN)!;
+      expect(linesAt(stats.loweredAt)).toContain(by);
+      return loweredOutsideRebuilt(stats, languageServer.documents.get(MAIN)!.getText());
+    };
+    expect(loweredBy('print("line 4")', 'print("line four")')).toEqual([]);
+    expect(loweredBy('print("line 1")', "function inner() return 2 end")).toEqual(["inner()"]);
   });
 
   test("every ceiling names a pass the compiler reports", () => {

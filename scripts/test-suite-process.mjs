@@ -689,7 +689,7 @@ function waitingQueue(root, identify, holders = []) {
 }
 
 export function acquire(run, { root = machineRoot, pool = "writer", identify = processIdentity, uptime = os.uptime, census = vitestProcesses, memory = freeMemoryMb,
-  floorMb = admissionFloorMb, slots = admissionSlots, waiting = null, guardWaitMs: waitMs = guardWaitMs, admitWaitMs = waitMs, admissionDeadline, supervised = false } = {}) {
+  floorMb = admissionFloorMb, slots = admissionSlots, waiting = null, guardWaitMs: waitMs = guardWaitMs, admitWaitMs = waitMs, admissionDeadline, supervised = false, exclusive = false } = {}) {
   if (!pools.includes(pool)) throw new Error(`Unknown test pool ${JSON.stringify(pool)}; the pools are writer and reviewer`);
   const freeMb = memory();
   if (!Number.isFinite(freeMb)) throw new Error(`Free memory reading unavailable: ${String(freeMb)}`);
@@ -716,7 +716,7 @@ export function acquire(run, { root = machineRoot, pool = "writer", identify = p
     if (!owner) throw new Error("Coordinator identity unavailable");
     const others = waitingQueue(root, lookup, holders.map(holder => holder.record)).filter(row => !waiting || row.token !== waiting.token);
     if (waiting && !waiting.published) waiting.sequence = Math.max(0, ...others.filter(sequenced).map(row => row.sequence)) + 1;
-    const mine = waiting ? { token: waiting.token, owner, pool, run, arrivedAt: waiting.arrivedAt, sequence: waiting.sequence } : null;
+    const mine = waiting ? { token: waiting.token, owner, pool, run, arrivedAt: waiting.arrivedAt, sequence: waiting.sequence, ...(exclusive ? { exclusive } : {}) } : null;
     const candidates = [...others, ...(mine ? [mine] : [])].sort(byArrival);
     const position = mine ? candidates.findIndex(row => row.token === mine.token) + 1 : candidates.length + 1;
     const poolHolders = name => summaries.filter(holder => holder.pool === name).length;
@@ -739,11 +739,14 @@ export function acquire(run, { root = machineRoot, pool = "writer", identify = p
     };
     const sameRun = holders.find(holder => holder.record.run === run);
     if (sameRun) throw blocked("reservation", `Existing suite running for ${run}; inspect ${sameRun.file}`);
+    const alone = holders.find(holder => holder.record.exclusive);
+    if (alone) throw blocked("reservation", `A measurement holds the machine alone: ${alone.record.run}; inspect ${alone.file}`);
+    if (exclusive && holders.length) throw blocked("reservation", `A measurement runs alone, and other runs hold the machine; inspect ${holders.map(holder => holder.file).join(", ")}`);
     if (holders.length >= slots) throw blocked("reservation", `Existing suite running in every slot (${holders.length} of ${slots}); inspect ${holders.map(holder => holder.file).join(", ")}`);
     if (poolHolders(pool) >= poolSlotLimit) throw blocked("pool slots", `The ${pool} pool holds its ${poolSlotLimit} slots`);
     if (freeMb < requiredMb) throw blocked("memory", `Free memory ${freeMb} MB is below the ${requiredMb} MB required for admission`);
     if (foreign.length) throw blocked("vitest processes", `Vitest processes already running: ${foreign.join(", ")}`);
-    const admissible = candidates.filter(row => poolHolders(row.pool) < poolSlotLimit && !holders.some(holder => holder.record.run === row.run));
+    const admissible = candidates.filter(row => !(row.exclusive && holders.length) && poolHolders(row.pool) < poolSlotLimit && !holders.some(holder => holder.record.run === row.run));
     const preferred = admissible.filter(row => row.pool !== last?.pool);
     const next = (preferred.length ? preferred : admissible)[0];
     if (next && (!mine || next.token !== mine.token)) throw blocked("queue", `Queued behind the ${next.pool} run ${next.run}`);
@@ -751,7 +754,7 @@ export function acquire(run, { root = machineRoot, pool = "writer", identify = p
     const file = slotFile(root, index);
     admissionFile = file;
     const record = { ...(supervised ? { version: 2 } : {}), token: randomUUID(), owner, run, pool, slot: index,
-      heldSince: new Date().toISOString(), heldUptime: uptime(), phase: "reserved" };
+      heldSince: new Date().toISOString(), heldUptime: uptime(), phase: "reserved", ...(exclusive ? { exclusive } : {}) };
     const marker = { pool, token: record.token, at: record.heldSince };
     checkDeadline();
     if (index <= legacyAdmissionSlots) {
@@ -879,14 +882,16 @@ const describeHolders = holders => holders?.length
   ? holders.map(holder => `${holder.run} (${holder.pool}, slot ${holder.slot}, ${holder.phase}${holder.file ? `, ${path.basename(holder.file)}` : ""})`).join("; ")
   : "none";
 
-function expired(error, waitedMs) {
+const suiteRoute = "the Test Suite workflow on the pushed head is the route for the files that did not run";
+
+function expired(error, waitedMs, route) {
   const message = `${error.message}; waited ${Math.round(waitedMs / 1000)} s`
     + (error.waitable ? `: queue position ${error.position} of ${error.queued}; holders: ${describeHolders(error.holders)}; free memory ${error.freeMb} MB (${error.requiredMb} MB required for admission)` : "")
-    + "; the Test Suite workflow on the pushed head is the route for the files that did not run";
+    + `; ${route}`;
   return Object.assign(new Error(message), error, { message });
 }
 
-export async function acquireWaiting(run, { waitMs = 0, pollMs = 2000, onWait = () => {}, ...options } = {}) {
+export async function acquireWaiting(run, { waitMs = 0, pollMs = 2000, onWait = () => {}, route = suiteRoute, ...options } = {}) {
   const began = Date.now(), deadline = began + waitMs;
   const transactionMs = options.guardWaitMs ?? guardWaitMs;
   const waiting = waitMs > 0 ? { token: randomUUID(), arrivedAt: new Date(began).toISOString(), deadline } : null;
@@ -894,7 +899,7 @@ export async function acquireWaiting(run, { waitMs = 0, pollMs = 2000, onWait = 
   for (;;) {
     if (previousError && Date.now() >= deadline) {
       if (waiting?.published) withdraw(options.root ?? machineRoot, waiting.token, options.identify ?? processIdentity, deadline);
-      throw expired(previousError, Date.now() - began);
+      throw expired(previousError, Date.now() - began, route);
     }
     const admitWaitMs = waitMs > 0 ? Math.min(transactionMs, Math.max(0, deadline - Date.now())) : transactionMs;
     try { return acquire(run, { ...options, admitWaitMs, waiting, ...(waitMs > 0 ? { admissionDeadline: deadline } : {}) }); }
@@ -903,7 +908,7 @@ export async function acquireWaiting(run, { waitMs = 0, pollMs = 2000, onWait = 
       const reason = error.reservationRecordUnreadable ? "reservation record" : error.reservationUnknown ? "unknown reservation" : error.reservationFilesBusy ? "reservation files" : error.guardHeld ? "guard" : error.waitable ?? null;
       if (!reason || Date.now() >= deadline) {
         if (waiting?.published) withdraw(options.root ?? machineRoot, waiting.token, options.identify ?? processIdentity, deadline);
-        throw reason ? expired(error, Date.now() - began) : error;
+        throw reason ? expired(error, Date.now() - began, route) : error;
       }
       onWait({ waiting: reason, detail: error.message, ...(error.holder ? { holder: error.holder } : {}),
         ...(error.waitable ? { holders: error.holders, position: error.position, queued: error.queued, freeMb: error.freeMb, requiredMb: error.requiredMb } : {}) });

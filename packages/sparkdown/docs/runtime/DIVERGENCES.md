@@ -555,7 +555,7 @@ the planned design.
 Inside a `define` block, method bodies omit the `function` keyword:
 
 ```sparkdown
-define Penguin as Bird with
+define Bird.Penguin {
   canFly = false
   fly()
     print("Penguins can't fly...")
@@ -563,7 +563,7 @@ define Penguin as Bird with
   swim()
     self.isSwimming = true
   end
-end
+}
 ```
 
 Standard Luau requires `function name() ... end`. Sparkdown's grammar adds a
@@ -573,7 +573,7 @@ drops these methods (see DEFERRED.md _Function members in defines_).
 
 ### No `class` declarations
 
-Luau's user-defined classes (`class Name ... end`, `class Child extends Base`, with `public` fields) are an experiment behind its `DebugLuauUserDefinedClasses` flag and not part of the language Luau ships. Sparkdown does not read them: `class` is an ordinary name, so `class Name` is two names in a row, which the grammar cannot finish reading. Sparkdown's classes are `define` blocks (`define Name as Base with ... end`). Upstream's `classes.luau` conformance fixture is skipped for this reason, and so are the type-checker cases that declare a class.
+Luau's user-defined classes (`class Name ... end`, `class Child extends Base`, with `public` fields) are an experiment behind its `DebugLuauUserDefinedClasses` flag and not part of the language Luau ships. Sparkdown does not read them: `class` is an ordinary name, so `class Name` is two names in a row, which the grammar cannot finish reading. Sparkdown's classes are `define` blocks (`define Base.Name { ... }`). Upstream's `classes.luau` conformance fixture is skipped for this reason, and so are the type-checker cases that declare a class.
 
 ### Loops are stubbed
 
@@ -812,7 +812,7 @@ These don't exist in stock Luau:
 - **Front matter** — `---` delimited block at the top of a file; each field
   becomes a `# key: value` tag.
 - **`define` blocks** — sparkdown's OOP shorthand for typed structs with
-  properties and methods. Inheritance via `define X as Y with ...`.
+  properties and methods. Inheritance via `define KIND.X as Y { ... }`.
 - **`\` line-join** — preserves a single newline between two lines while
   treating the second as plain text. Like glue but newline-preserving.
 

@@ -45,18 +45,18 @@
 //
 // Overriding a builtin define like this is also what the palette needs, and it
 // only started working once the prelude-override defect was fixed.
-define ui as config with
+define config.ui {
   root_text_size = "112.5%"
-end
+}
 
 // THE PALETTE. The engine's defaults are Tailwind's ramps and STAY that way —
 // this file repaints them for itself, which is the whole point of the exercise:
 // matching a design system should be a per-project override, not a fork of the
 // builtins.
 //
-// A colour is a `define … as color`, and `--theme-color-<name>` is generated
-// from those. (The `theme NAME { … }` keyword is a separate token struct and
-// does not feed this — worth knowing before reaching for it.) So overriding the
+// A colour is a `define color.NAME { … }`, and `--theme-color-<name>` is
+// generated from those. (A `define theme.NAME { … }` is a separate token struct
+// and does not feed this — worth knowing before reaching for it.) So overriding the
 // ~16 tokens the builtin styles actually reference repaints everything built on
 // them, without touching a single style rule.
 //
@@ -89,29 +89,27 @@ end
 //   slate_70  h5                                      sky_60    link text, accent
 //                                                     sky_70    link hover text
 //
-// (Annotating each `define` on its own line would be the obvious thing and is a
-// trap: after `end`, a `--` opens an EM DASH in display context, not a comment,
-// so `end -- primary` parses as a character named "-- primary". `//` is the
-// comment that survives here, and only on a line of its own.)
+// (A note can follow each `define` on its own line: after the closing `}`, a
+// `--` is a comment, as in `define color.sky_50 { value = "#017fc0" } -- link`.)
 
-define slate_20 as color with value = "#13171f" end
-define slate_30 as color with value = "#1c212c" end
-define slate_40 as color with value = "#2a3140" end
-define slate_45 as color with value = "#333c4e" end
-define slate_50 as color with value = "#525f7a" end
-define slate_60 as color with value = "#7b8495" end
-define slate_65 as color with value = "#8891a4" end
-define slate_70 as color with value = "#a4acba" end
-define slate_75 as color with value = "#b3b9c5" end
-define slate_80 as color with value = "#c2c7d0" end
-define slate_90 as color with value = "#e0e3e7" end
-define slate_95 as color with value = "#f0f1f3" end
+define color.slate_20 { value = "#13171f" }
+define color.slate_30 { value = "#1c212c" }
+define color.slate_40 { value = "#2a3140" }
+define color.slate_45 { value = "#333c4e" }
+define color.slate_50 { value = "#525f7a" }
+define color.slate_60 { value = "#7b8495" }
+define color.slate_65 { value = "#8891a4" }
+define color.slate_70 { value = "#a4acba" }
+define color.slate_75 { value = "#b3b9c5" }
+define color.slate_80 { value = "#c2c7d0" }
+define color.slate_90 { value = "#e0e3e7" }
+define color.slate_95 { value = "#f0f1f3" }
 
-define sky_20 as color with value = "#014063" end
-define sky_40 as color with value = "#0172ad" end
-define sky_50 as color with value = "#017fc0" end
-define sky_60 as color with value = "#01aaff" end
-define sky_70 as color with value = "#79c0ff" end
+define color.sky_20 { value = "#014063" }
+define color.sky_40 { value = "#0172ad" }
+define color.sky_50 { value = "#017fc0" }
+define color.sky_60 { value = "#01aaff" }
+define color.sky_70 { value = "#79c0ff" }
 
 store first_name = ""
 store email = ""
@@ -163,7 +161,7 @@ function toggle_busy()
 end
 
 layout main {
-  scroller #height=100% #overflow-y=auto #background-color="#13171f" #color-scheme="dark" {
+  scroller #height=100% #overflow_y=auto #background_color="#13171f" #color_scheme="dark" {
     -- `block`, not `column`. The `section`s below are SEMANTIC blocks carrying
     -- their own bottom margin, so a flex container would be wrong twice over:
     -- its gap would space them a second time, AND — the part that is easy to
@@ -174,16 +172,16 @@ layout main {
     block.container {
 
       -- Header -------------------------------------------------------------
-      header #padding-bottom=18 {
+      header #padding_bottom=18 {
         -- An <hgroup>: the subtitle belongs to the TITLE, not to the flow after
         -- it, so the pair hugs — the heading gives up its rhythm step and the
         -- subtitle its own, or the two read as separate blocks.
-        h1 "Pico" #margin-bottom=0
-        text.muted "A pure HTML example, without dependencies." #margin-top=0
+        h1 "Pico" #margin_bottom=0
+        text.muted "A pure HTML example, without dependencies." #margin_top=0
         -- The nav FOLLOWS the title in the reference, and there is no rule
         -- between the header and Preview. Pico's dropdown is a `foldout` styled
         -- as a menu — the same element as an accordion, so it opens with no JS.
-        block.nav #margin-top=18 {
+        block.nav #margin_top=18 {
           list {
             item {
               -- Pico calls this class `dropdown`; here that name is already the
@@ -214,19 +212,19 @@ layout main {
           row.grid {
             -- `#label` (an alias for `aria-label`) because these inputs have no
             -- visible label, and a placeholder is not an accessible name.
-            input #value={first_name} #placeholder="First name" #label="First name" #required=true @input=set_first #margin-bottom=18
-            input #type="email" #value={email} #placeholder="Email address" #label="Email address" #autocomplete="email" #required=true @input=set_email #margin-bottom=18
+            input #value={first_name} #placeholder="First name" #label="First name" #required=true @input=set_first #margin_bottom=18
+            input #type="email" #value={email} #placeholder="Email address" #label="Email address" #autocomplete="email" #required=true @input=set_email #margin_bottom=18
             -- `#type="submit"` as in the reference: it is what gives a form
             -- button the block rhythm below it, so it lines up with the inputs
             -- beside it instead of stretching to fill the row.
-            button #type="submit" "Subscribe" #margin-bottom=18
+            button #type="submit" "Subscribe" #margin_bottom=18
           }
           -- A `fieldset` wrapping a `label.row`, as the reference does. The
           -- switch and its wording are one control, so the text should toggle
           -- it; and a bare `row` is a layout primitive carrying no margin, so
           -- the block would otherwise end flush against the section below it.
           fieldset {
-            label.row #child-gap=8 #child-align=center {
+            label.row #child_gap=8 #child_align=center {
               switch #checked={agreed} @change=set_agreed
               text "I agree to the "
               link "Privacy Policy" #href="#"
@@ -359,14 +357,14 @@ layout main {
         -- Order and labels follow the reference exactly.
         form {
           label "Search"
-          input.search #type="search" #value={search_term} #placeholder="Search" @input=set_search #margin-bottom=18
+          input.search #type="search" #value={search_term} #placeholder="Search" @input=set_search #margin_bottom=18
 
           label "Text"
-          input #placeholder="Text" #margin-bottom=18
+          input #placeholder="Text" #margin_bottom=18
           small.muted "Curabitur consequat lacus at lacus porta finibus."
 
           label "Select"
-          dropdown #value={size} #required=true @change=set_size #margin-bottom=18 {
+          dropdown #value={size} #required=true @change=set_size #margin_bottom=18 {
             -- An empty-valued selected first option is the placeholder: with
             -- `#required` it cannot be submitted, so it reads as a prompt.
             option "Select…" #value="" #selected=true
@@ -374,35 +372,35 @@ layout main {
           }
 
           label "File browser" {
-            input.file_input #type="file" #margin-bottom=18
+            input.file_input #type="file" #margin_bottom=18
           }
 
           label "Range slider" {
-            slider #value={volume} #min=0 #max=100 @input=set_volume #margin-bottom=18
+            slider #value={volume} #min=0 #max=100 @input=set_volume #margin_bottom=18
           }
 
           -- Validation states are Pico's `aria-invalid`, not a class.
           row.grid {
             label "Valid" {
-              input.valid #placeholder="Valid" #invalid=false #margin-bottom=18
+              input.valid #placeholder="Valid" #invalid=false #margin_bottom=18
             }
             label "Invalid" {
-              input.invalid #placeholder="Invalid" #invalid=true #margin-bottom=18
+              input.invalid #placeholder="Invalid" #invalid=true #margin_bottom=18
             }
             label "Disabled" {
-              input #placeholder="Disabled" #disabled=true #margin-bottom=18
+              input #placeholder="Disabled" #disabled=true #margin_bottom=18
             }
           }
 
           row.grid {
             label "Date" {
-              input #type="date" #value={when} #margin-bottom=18
+              input #type="date" #value={when} #margin_bottom=18
             }
             label "Time" {
-              input #type="time" #value={at_time} #margin-bottom=18
+              input #type="time" #value={at_time} #margin_bottom=18
             }
             label "Color" {
-              input #type="color" #value={swatch} #margin-bottom=18
+              input #type="color" #value={swatch} #margin_bottom=18
             }
           }
 
@@ -411,11 +409,11 @@ layout main {
               legend {
                 strong "Checkboxes"
               }
-              label.row #child-gap=8 #child-align=center #align="start" #cursor="pointer" {
+              label.row #child_gap=8 #child_align=center #align="start" #cursor="pointer" {
                 checkbox #checked=true
                 text "Checkbox"
               }
-              label.row #child-gap=8 #child-align=center #align="start" #cursor="pointer" {
+              label.row #child_gap=8 #child_align=center #align="start" #cursor="pointer" {
                 checkbox
                 text "Checkbox 2"
               }
@@ -425,11 +423,11 @@ layout main {
               legend {
                 strong "Radio buttons"
               }
-              label.row #child-gap=8 #child-align=center #align="start" #cursor="pointer" {
+              label.row #child_gap=8 #child_align=center #align="start" #cursor="pointer" {
                 radio #name="radio" #checked=true
                 text "Radio button"
               }
-              label.row #child-gap=8 #child-align=center #align="start" #cursor="pointer" {
+              label.row #child_gap=8 #child_align=center #align="start" #cursor="pointer" {
                 radio #name="radio"
                 text "Radio button 2"
               }
@@ -439,19 +437,19 @@ layout main {
               legend {
                 strong "Switches"
               }
-              label.row #child-gap=8 #child-align=center #align="start" #cursor="pointer" {
+              label.row #child_gap=8 #child_align=center #align="start" #cursor="pointer" {
                 switch #checked=true
                 text "Switch"
               }
-              label.row #child-gap=8 #child-align=center #align="start" #cursor="pointer" {
+              label.row #child_gap=8 #child_align=center #align="start" #cursor="pointer" {
                 switch #checked={agreed} @change=set_agreed
                 text "Switch 2"
               }
             }
           }
 
-          button.secondary "Reset" #type="reset" #margin-bottom=18
-          button "Submit" #type="submit" #margin-bottom=18
+          button.secondary "Reset" #type="reset" #margin_bottom=18
+          button "Submit" #type="submit" #margin_bottom=18
         }
       }
 
@@ -522,7 +520,7 @@ layout main {
             }
             paragraph "Cras sit amet maximus risus. Pellentesque sodales odio sit amet augue finibus."
             footer {
-              row #child-gap=8 {
+              row #child_gap=8 {
                 button.secondary "Cancel" @click=close_modal
                 button "Confirm" @click=close_modal
               }
@@ -534,10 +532,10 @@ layout main {
       -- Accordions ---------------------------------------------------------
       section {
         h2 "Accordions"
-        foldout "Accordion 1" #margin-bottom=18 {
+        foldout "Accordion 1" #margin_bottom=18 {
           paragraph "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Pellentesque urna diam, tincidunt nec porta sed, auctor id velit. Etiam venenatis nisl ut orci consequat, vitae tempus quam commodo. Nulla non mauris ipsum. Aliquam eu posuere orci. Nulla convallis lectus rutrum quam hendrerit, in facilisis elit sollicitudin. Mauris pulvinar pulvinar mi, dictum tristique elit auctor quis. Maecenas ac ipsum ultrices, porta turpis sit amet, congue turpis."
         }
-        foldout "Accordion 2" #open=true #margin-bottom=18 {
+        foldout "Accordion 2" #open=true #margin_bottom=18 {
           list.bulleted {
             item "Vestibulum id elit quis massa interdum sodales."
             item "Nunc quis eros vel odio pretium tincidunt nec quis neque."
@@ -572,8 +570,8 @@ layout main {
       -- Progress -----------------------------------------------------------
       section {
         h2 "Progress bar"
-        progress #value={done} #max=100 #margin-bottom=9
-        progress #margin-bottom=9
+        progress #value={done} #max=100 #margin_bottom=9
+        progress #margin_bottom=9
       }
 
       -- Loading ------------------------------------------------------------
@@ -581,7 +579,7 @@ layout main {
         h2 "Loading"
         -- A bare busy `article` is Pico's block-level loading placeholder.
         article #busy=true
-        row #child-gap=8 #child-align=center {
+        row #child_gap=8 #child_align=center {
           button "Please wait…" #busy={busy} @click=toggle_busy
           text.muted "Click to toggle aria-busy"
         }

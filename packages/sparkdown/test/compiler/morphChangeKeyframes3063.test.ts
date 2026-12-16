@@ -84,16 +84,16 @@ describe("a change morph's keyframes name the change it plays on (#3063)", () =>
   test("refuses a pose at a percentage, at an `offset` or with no position", () => {
     const percentage = compile(morph("rim_in", "    from { rim { state = dialogue } }\n    50% { rim { state = action } }\n    to { rim { state = action } }\n"));
     expect(percentage.diagnostics.filter((d) => d.severity === 1).map((d) => [d.text, d.message])).toEqual([
-      ["50%", "A change morph's keyframes hold only `from` and `to`."],
+      ["50%", "A change morph's keyframes hold only `(from)` and `(to)`."],
     ]);
     const zero = compile(morph("rim_in", "    0% { rim { state = dialogue } }\n    to { rim { state = action } }\n"));
     expect(zero.diagnostics.filter((d) => d.severity === 1).map((d) => [d.text, d.message])).toEqual([
-      ["0%", "A change morph's keyframes hold only `from` and `to`."],
+      ["0%", "A change morph's keyframes hold only `(from)` and `(to)`."],
     ]);
     const entries = compile(morph("rim_in", "    {\n      offset = 0\n      rim { state = dialogue }\n    }\n    {\n      rim { state = action }\n    }\n"));
     expect(entries.diagnostics.filter((d) => d.severity === 1).map((d) => d.message)).toEqual([
-      "A change morph's keyframes hold only `from` and `to`.",
-      "A change morph's keyframes hold only `from` and `to`.",
+      "A change morph's keyframes hold only `(from)` and `(to)`.",
+      "A change morph's keyframes hold only `(from)` and `(to)`.",
     ]);
     expect(entries.diagnostics.filter((d) => d.severity === 1)[0]!.text).toBe("offset");
   });
@@ -101,11 +101,11 @@ describe("a change morph's keyframes name the change it plays on (#3063)", () =>
   test("refuses an assignment beside the positions and an `offset` inside one, which the positions would otherwise drop", () => {
     const assigned = compile(morph("rim_in", "    from = rim.dialogue\n    to { rim { state = action } }\n"));
     expect(assigned.diagnostics.filter((d) => d.severity === 1).map((d) => [d.text, d.message])).toEqual([
-      ["from = rim.dialogue", "`from` is not a keyframe. Write each keyframe as a position holding its pose, such as `from { eyes { state = closed } }`."],
+      ["from = rim.dialogue", "`from` is not a keyframe. Write each keyframe as a position holding its pose, such as `(from) { eyes { state = \"closed\" } }`."],
     ]);
     const offset = compile(morph("rim_in", "    from {\n      offset = 0.5\n      rim { state = dialogue }\n    }\n    to { rim { state = action } }\n"));
     expect(offset.diagnostics.filter((d) => d.severity === 1).map((d) => [d.text, d.message])).toEqual([
-      ["offset = 0.5", "A keyframe written as `from` takes its offset from that position. Remove `offset`."],
+      ["offset = 0.5", "A keyframe written as `(from)` takes its offset from that position. Remove `offset`."],
     ]);
   });
 
@@ -114,7 +114,7 @@ describe("a change morph's keyframes name the change it plays on (#3063)", () =>
     const scalar = "    from = rim.dialogue\n";
     const to = "    to { rim { state = action } }\n";
     const errors = (keyframes: string) => compile(morph("rim_in", keyframes)).diagnostics.filter((d) => d.severity === 1).map((d) => [d.text, d.message]);
-    const refused = ["from = rim.dialogue", "`from` is not a keyframe. Write each keyframe as a position holding its pose, such as `from { eyes { state = closed } }`."];
+    const refused = ["from = rim.dialogue", "`from` is not a keyframe. Write each keyframe as a position holding its pose, such as `(from) { eyes { state = \"closed\" } }`."];
     expect(errors(scalar + from + to)).toEqual([refused]);
     expect(errors(from + scalar + to)).toEqual([refused]);
   });
@@ -193,7 +193,7 @@ morph rim_in as base {
 }
 `;
     const errors = (text: string) => compile(text).diagnostics.filter((d) => d.severity === 1).map((d) => [d.text, d.message]);
-    const refused = ["base", "`keyframes`, inherited: A change morph's keyframes hold only `from` and `to`."];
+    const refused = ["base", "`keyframes`, inherited: A change morph's keyframes hold only `(from)` and `(to)`."];
     expect(errors(parent("    0% { rim { state = dialogue } }\n    100% { rim { state = action } }\n"))).toEqual([refused, refused]);
     expect(errors(parent("    {\n      offset = 0\n      rim { state = dialogue }\n    }\n    {\n      offset = 1\n      rim { state = action }\n    }\n"))).toEqual([refused, refused]);
     expect(errors(parent("    from { rim { state = dialogue } }\n    to { rim { state = action } }\n"))).toEqual([]);
@@ -202,7 +202,7 @@ morph rim_in as base {
   test("a container with no `state =` is told to give the group a state, and nothing about layer properties", () => {
     const { diagnostics } = compile(morph("rim_in", "    from { rim { dialogue } }\n    to { rim { state = action } }\n"));
     expect(diagnostics.map((d) => [d.text, d.message])).toEqual([
-      ["rim {", "`rim { … }` gives `rim` no state. Write `rim { state = dialogue }`."],
+      ["rim {", "`rim { … }` gives `rim` no state. Write `rim { state = \"dialogue\" }`."],
     ]);
   });
 
@@ -215,26 +215,26 @@ morph rim_in as base {
 
   test("an unpositioned pose beside a position is marked where it is written, with no advice to use percentages or offsets", () => {
     const { diagnostics } = compile(morph("rim_in", "    { rim { state = action } }\n    to { rim { state = dialogue } }\n"));
-    expect(diagnostics.map((d) => [d.text, d.message])).toEqual([["{", "A change morph's keyframes hold only `from` and `to`."]]);
+    expect(diagnostics.map((d) => [d.text, d.message])).toEqual([["{", "A change morph's keyframes hold only `(from)` and `(to)`."]]);
   });
 
   test("a state written with its group in place of a container is told how to write it", () => {
     const { diagnostics } = compile(morph("rim_in", "    from { rim.dialogue }\n    to { rim { state = action } }\n"));
-    expect(diagnostics.map((d) => [d.text, d.message])).toEqual([["rim.dialogue", "`rim.dialogue` is not a pose. Write `rim { state = dialogue }`."]]);
+    expect(diagnostics.map((d) => [d.text, d.message])).toEqual([["rim.dialogue", "`rim.dialogue` is not a pose. Write `rim { state = \"dialogue\" }`."]]);
   });
 
   test("a morph that inherits `trigger = change` gets the change morph's mixed-forms errors, not the generic advice", () => {
     const { diagnostics } = compile(
       `morph base {\n  method = match\n  timing {\n    trigger = change\n  }\n}\n\nmorph shift as base {\n  keyframes {\n    { rim { state = action } }\n    to { rim { state = dialogue } }\n  }\n}\n`,
     );
-    expect(diagnostics.filter((d) => d.severity === 1).map((d) => [d.text, d.message])).toEqual([["{", "A change morph's keyframes hold only `from` and `to`."]]);
+    expect(diagnostics.filter((d) => d.severity === 1).map((d) => [d.text, d.message])).toEqual([["{", "A change morph's keyframes hold only `(from)` and `(to)`."]]);
   });
 
   test("each position lost to a mixed block is refused too, not only the unpositioned entry", () => {
     const { diagnostics } = compile(morph("rim_in", "    { rim { state = dialogue } }\n    50% { rim { state = action } }\n"));
     expect(diagnostics.filter((d) => d.severity === 1).map((d) => [d.text, d.message]).sort()).toEqual([
-      ["50%", "A change morph's keyframes hold only `from` and `to`."],
-      ["{", "A change morph's keyframes hold only `from` and `to`."],
+      ["50%", "A change morph's keyframes hold only `(from)` and `(to)`."],
+      ["{", "A change morph's keyframes hold only `(from)` and `(to)`."],
     ]);
   });
 
@@ -285,8 +285,8 @@ morph rim_in as base {
   test("a loose assignment in a mixed change block is reported as well as the unpositioned entry", () => {
     const { diagnostics } = compile(morph("shift", "    {\n      offset = 0\n      rim { state = dialogue }\n    }\n    offset = 0.25\n    to { rim { state = action } }\n"));
     expect(diagnostics.filter((d) => d.severity === 1).map((d) => [d.text, d.message]).sort()).toEqual([
-      ["offset = 0.25", "`offset` is not a keyframe. Write each keyframe as a position holding its pose, such as `from { eyes { state = closed } }`."],
-      ["offset", "A change morph's keyframes hold only `from` and `to`."],
+      ["offset = 0.25", "`offset` is not a keyframe. Write each keyframe as a position holding its pose, such as `(from) { eyes { state = \"closed\" } }`."],
+      ["offset", "A change morph's keyframes hold only `(from)` and `(to)`."],
     ]);
   });
 
@@ -303,7 +303,7 @@ morph rim_in as base {
   test("an ordinary header beside positions hides no refused position", () => {
     const errors = (keyframes: string) =>
       compile(morph("shift", keyframes)).diagnostics.filter((d) => d.severity === 1).map((d) => [d.text, d.message]).sort();
-    const refused = "A change morph's keyframes hold only `from` and `to`.";
+    const refused = "A change morph's keyframes hold only `(from)` and `(to)`.";
     expect(errors("    {\n      offset = 0\n      rim { state = dialogue }\n    }\n    when { rim { state = dialogue } }\n    50% { rim { state = action } }\n")).toEqual([
       ["50%", refused],
       ["offset", refused],
@@ -315,7 +315,7 @@ morph rim_in as base {
   test("a morph with another trigger keeps the mixed-forms message", () => {
     const appear = compile(`morph rim_in {\n  method = match\n  keyframes {\n    { rim { state = action } }\n    to { rim { state = dialogue } }\n  }\n}\n`);
     expect(appear.diagnostics.map((d) => d.message)).toContain(
-      "Keyframe positions and list entries cannot be mixed in one `keyframes { … }` block. Write every keyframe as a position (`from { … }`, `40% { … }`, `to { … }`) or every keyframe as a `{ … }` entry with an `offset`.",
+      "Keyframe positions and list entries cannot be mixed in one `keyframes { … }` block. Write every keyframe as a position (`(from) { … }`, `(40%) { … }`, `(to) { … }`) or every keyframe as a `{ … }` entry with an `offset`.",
     );
   });
 
@@ -330,7 +330,7 @@ morph rim_in as base {
   test("refuses the same state for a group at both ends", () => {
     const { diagnostics } = compile(morph("rim_in", "    from { rim { state = action } }\n    to { rim { state = rim.action } }\n"));
     expect(diagnostics.filter((d) => d.severity === 1).map((d) => [d.text, d.message])).toEqual([
-      ["rim.action", "`rim` is `action` in both `from` and `to`, so this names no change."],
+      ["rim.action", "`rim` is `\"action\"` in both `(from)` and `(to)`, so this names no change."],
     ]);
   });
 

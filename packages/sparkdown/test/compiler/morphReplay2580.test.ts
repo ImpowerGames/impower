@@ -114,21 +114,21 @@ const reported = (text: string) => morphDiagnostics(text).map((d) => ({ text: d.
 describe("the replay block's checks (#2580)", () => {
   test("`replay` written as a value is reported at the value", () => {
     expect(reported(withReplay("  replay = 50%\n"))).toEqual([
-      { text: "50%", message: "`replay` is a block of fields: `replay { from = 0%; to = 66.667%; chance = 50% }`.", severity: 1 },
+      { text: "50%", message: "`replay` is a block of fields: `replay { from = \"0%\", to = \"66.667%\", chance = \"50%\" }`.", severity: 1 },
     ]);
   });
 
   test("a block with no chance is reported on the block", () => {
     expect(reported(withReplay("  replay {\n    to = 50%\n  }\n"))).toEqual([
-      { text: "replay", message: "This `replay` block needs a `chance`: how likely each replay is, such as `chance = 50%`.", severity: 1 },
+      { text: "replay", message: "This `replay` block needs a `chance`: how likely each replay is, such as `chance = \"50%\"`.", severity: 1 },
     ]);
   });
 
   test.each([
-    ["chance", "150%", "`chance` is a percentage from `0%` to `100%` or a number from 0 to 1, such as `chance = 50%`."],
-    ["chance", "fast", "`chance` is a percentage from `0%` to `100%` or a number from 0 to 1, such as `chance = 50%`."],
-    ["from", "-5%", "`from` is a percentage from `0%` to `100%` or a number from 0 to 1, such as `from = 0%`."],
-    ["to", "2", "`to` is a percentage from `0%` to `100%` or a number from 0 to 1, such as `to = 66.667%`."],
+    ["chance", "150%", "`chance` is a percentage from `\"0%\"` to `\"100%\"` or a number from 0 to 1, such as `chance = \"50%\"`."],
+    ["chance", "fast", "`chance` is a percentage from `\"0%\"` to `\"100%\"` or a number from 0 to 1, such as `chance = \"50%\"`."],
+    ["from", "-5%", "`from` is a percentage from `\"0%\"` to `\"100%\"` or a number from 0 to 1, such as `from = \"0%\"`."],
+    ["to", "2", "`to` is a percentage from `\"0%\"` to `\"100%\"` or a number from 0 to 1, such as `to = \"66.667%\"`."],
     ["count", "0", "`count` is the most replays this range makes in one play: a whole number from 1 to 1000."],
     ["count", "1.5", "`count` is the most replays this range makes in one play: a whole number from 1 to 1000."],
     ["count", "1001", "`count` is the most replays this range makes in one play: a whole number from 1 to 1000."],
@@ -147,7 +147,7 @@ describe("the replay block's checks (#2580)", () => {
     expect(reported(withReplay("  replay {\n    from = 50%\n    to = 40%\n    chance = 50%\n  }\n"))).toEqual([
       {
         text: "40%",
-        message: "`replay` turns back at `to` and resumes from `from`, so `from` must be below `to`: `from` is `50%` and `to` is `40%`.",
+        message: "`replay` turns back at `to` and resumes from `from`, so `from` must be below `to`: `from` is `\"50%\"` and `to` is `\"40%\"`.",
         severity: 1,
       },
     ]);
@@ -199,7 +199,7 @@ describe("the replay block's checks (#2580)", () => {
       {
         text: "replay",
         message:
-          "Under `easing = steps(3)` this play reaches `to` at the same moment as `from`, so the stretch between them takes no time and the play never replays. Move `from` and `to` onto different steps.",
+          "Under `easing = \"steps(3)\"` this play reaches `to` at the same moment as `from`, so the stretch between them takes no time and the play never replays. Move `from` and `to` onto different steps.",
         severity: 2,
       },
     ]);
