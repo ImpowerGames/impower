@@ -76,6 +76,8 @@ const PARSER_DECIDES = [`"bad\\qescape"`, `"\\u{110000}"`, `"\\x4"`, `"\\300"`, 
 
 const TRAILERS = ["", " -- note", " --[[ block ]]", "  "];
 
+const UNFINISHED_TRAILERS = [" --[[ unclosed", " --[=[ closed ]] still open"];
+
 const parse = (text: string) => {
   const documents = new SparkdownDocumentRegistry(["declarations"]);
   documents.set({ textDocument: { uri: URI, text, version: 1, languageId: "sparkdown" } });
@@ -166,6 +168,16 @@ describe("a config define's plain values read from the tree (I-3570)", () => {
     const { reading, consumed } = propertyValueNodes(propNode, ctx);
     expect(reading, text).not.toBeNull();
     expect(shape(reading!.expr), text).toEqual(shape(parsed!.expr));
-    expect(consumed.map((node) => [node.name, node.from, node.to]).length).toBeGreaterThan(0);
+    expect(consumed.length).toBeGreaterThan(0);
   });
+
+  for (const trailer of UNFINISHED_TRAILERS) {
+    it.each(PLAIN)(`leaves %s${JSON.stringify(trailer)} to the expression parser, which reports the unfinished comment`, (value) => {
+      const { text, ctx, propNode, plain, parsed } = readings(value, trailer);
+      expect(plain, text).toBeNull();
+      expect(parsed!.source.errors.map((error) => error.message), text).toContainEqual(expect.stringContaining("unfinished comment"));
+      const { reading } = propertyValueNodes(propNode, ctx);
+      expect(reading === null || reading.source.errors.length > 0, text).toBe(true);
+    });
+  }
 });

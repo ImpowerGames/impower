@@ -486,6 +486,14 @@ const isComment = nameTest(COMMENT);
 const isNeutral = nameTest(NEUTRAL);
 const isWhitespace = nameTest(/^(Newline|OptionalWhitespace|RequiredWhitespace|ExtraWhitespace|Whitespace)$/);
 
+function isUnfinishedLongComment(node: SyntaxNodeLike, text: string): boolean {
+  const long = /^--\[(=*)\[/.exec(text.slice(node.from, node.to));
+  return long !== null && text.indexOf(`]${long[1]}]`, node.from + long[0].length) < 0;
+}
+
+const readsNoValueToken = (node: SyntaxNodeLike, text: string): boolean =>
+  isWhitespace(node) || (isComment(node) && !isUnfinishedLongComment(node, text));
+
 export function readsNoTokens(node: SyntaxNode): boolean {
   return !node.type.isError && !node.name.startsWith("Luau") && (!isNeutral(node) || isWhitespace(node));
 }
@@ -923,8 +931,7 @@ class Tokenizer {
   }
 
   private comment(node: SyntaxNodeLike): void {
-    const long = /^--\[(=*)\[/.exec(this.text.slice(node.from, node.to));
-    if (long && this.text.indexOf(`]${long[1]}]`, node.from + long[0].length) < 0) {
+    if (isUnfinishedLongComment(node, this.text)) {
       this.push("unfinishedComment", node.from, node.to);
       return;
     }
@@ -4501,7 +4508,7 @@ function plainNegation(node: SyntaxNodeLike, documentText: string, at: (begin: n
   const content = findChildByName(node, "LuauArithmeticOperation_content");
   const parts: SyntaxNodeLike[] = [];
   for (let child = content?.firstChild ?? null; child; child = child.nextSibling) {
-    if (isComment(child) || isWhitespace(child)) continue;
+    if (readsNoValueToken(child, documentText)) continue;
     parts.push(child);
   }
   const [operator, operand] = parts;
@@ -4513,7 +4520,18 @@ function plainNegation(node: SyntaxNodeLike, documentText: string, at: (begin: n
   return number ? new AstExprUnary(at(opFrom, numberTo), UnaryOp.Minus, number) : null;
 }
 
-export function readLuauPlainValue(node: SyntaxNodeLike, documentText: string): AstExpr | null {
+export function readLuauPlainValue<N extends SyntaxNodeLike>(nodes: readonly N[], documentText: string): { expr: AstExpr; node: N } | null {
+  let value: N | undefined;
+  for (const node of nodes) {
+    if (readsNoValueToken(node, documentText)) continue;
+    if (value) return null;
+    value = node;
+  }
+  const expr = value ? plainValue(value, documentText) : null;
+  return value && expr ? { expr, node: value } : null;
+}
+
+function plainValue(node: SyntaxNodeLike, documentText: string): AstExpr | null {
   const [from, to] = trimmedRange(documentText, node.from, node.to);
   if (from === to) return null;
   const index = lineIndex(documentText);
