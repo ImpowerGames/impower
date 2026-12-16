@@ -1,24 +1,21 @@
-import type { SyntaxNode } from "@lezer/common";
+import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import { isTrivia } from "../lint/luauTree";
+import { findChildByName } from "./findChildByName";
+import { findFrom } from "./findFrom";
 
-function holdsEndKeyword(node: SyntaxNode): boolean {
-  const cursor = node.cursor();
-  while (cursor.next() && cursor.from < node.to) {
-    if (cursor.name === "LuauEndKeyword") return true;
-  }
-  return false;
-}
+const holdsEndKeyword = (node: SyntaxNodeLike): boolean =>
+  findFrom(node, (inner) => inner.name === "LuauEndKeyword") !== null;
 
-export function isDefineMethodCall(node: SyntaxNode, lineOf: (pos: number) => number): boolean {
+export function isDefineMethodCall(node: SyntaxNodeLike, lineOf: (pos: number) => number): boolean {
   if (node.name !== "LuauMethodDefinition") return false;
-  const end = node.getChild("LuauMethodDefinition_end");
+  const end = findChildByName(node, "LuauMethodDefinition_end");
   if (end && holdsEndKeyword(end)) return false;
-  const content = node.getChild("LuauMethodDefinition_content");
+  const content = findChildByName(node, "LuauMethodDefinition_content");
   if (!content) return true;
   const headerLine = lineOf(node.from);
-  const holdsLaterToken = (n: SyntaxNode): boolean => {
+  const holdsLaterToken = (n: SyntaxNodeLike): boolean => {
     if (!n.firstChild) return !isTrivia(n) && lineOf(n.from) > headerLine;
-    for (let child: SyntaxNode | null = n.firstChild; child; child = child.nextSibling) {
+    for (let child: SyntaxNodeLike | null = n.firstChild; child; child = child.nextSibling) {
       if (holdsLaterToken(child)) return true;
     }
     return false;

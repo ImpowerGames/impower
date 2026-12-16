@@ -1,6 +1,6 @@
 import type { InputTable } from "./contracts";
 
-const sameJson = (a: unknown, b: unknown): boolean => a === b || JSON.stringify(a) === JSON.stringify(b);
+export const sameJson = (a: unknown, b: unknown): boolean => a === b || JSON.stringify(a) === JSON.stringify(b);
 
 export const sameStrings = (a: readonly string[], b: readonly string[]): boolean =>
   a === b || (a.length === b.length && a.every((value, i) => value === b[i]));
@@ -23,6 +23,12 @@ export type SparkleKind = "layouts" | "screens" | "components";
 export const SPARKLE_NAMES: InputTable<SparkleKind, readonly string[]> = {
   name: "sparkleNames",
   input: (kind, inputs) => Object.freeze(Object.keys((own(inputs.sparkle, kind) as object | undefined) ?? {}).sort()),
+  equal: sameStrings,
+};
+
+export const SPARKLE_ORDER: InputTable<SparkleKind, readonly string[]> = {
+  name: "sparkleOrder",
+  input: (kind, inputs) => Object.freeze(Object.keys((own(inputs.sparkle, kind) as object | undefined) ?? {})),
   equal: sameStrings,
 };
 
@@ -53,4 +59,21 @@ export const DEFINITION_ORDER: InputTable<string, readonly string[]> = {
 export const CONTEXT_TYPE: InputTable<string, boolean> = {
   name: "contextType",
   input: (type, inputs) => own(inputs.context, type) !== undefined,
+};
+
+export const MORPH_CHANNEL_PART: InputTable<string, boolean> = {
+  name: "morphChannelPart",
+  input: (part, inputs) => own(inputs.morphs, part) !== undefined,
+};
+
+export const MORPH_CHANNEL_NAMES: InputTable<string, readonly string[]> = {
+  name: "morphChannelNames",
+  input: (part, inputs) => Object.freeze(Object.keys((own(inputs.morphs, part) as object | undefined) ?? {})),
+  equal: sameStrings,
+};
+
+export const MORPH_CHANNEL_ENTRY: InputTable<readonly [part: string, name: string], unknown> = {
+  name: "morphChannelEntry",
+  input: ([part, name], inputs) => own(own(inputs.morphs, part) as object | undefined, name),
+  equal: sameJson,
 };

@@ -1,4 +1,6 @@
 import type { SyntaxNode } from "@lezer/common";
+import type { LinkedNode, NodeOf, SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
+import { findChildByName } from "./findChildByName";
 import { explicitRuleNames } from "./explicitRuleNames";
 
 export const ALTERNATOR_CANDIDATES: ReadonlySet<string> = new Set(
@@ -18,22 +20,22 @@ const HEADS: ReadonlySet<string> = new Set(
   ["LuauAlternatorHead", "LuauAlternatorLineStartHead"].flatMap(explicitRuleNames),
 );
 
-export function alternatorArms(node: SyntaxNode): SyntaxNode | null {
-  const content = node.getChild(`${node.name}_content`);
+export function alternatorArms<N extends SyntaxNodeLike>(node: N): NodeOf<N> | null {
+  const content = findChildByName(node as unknown as LinkedNode, `${node.name}_content`);
   for (let child = content?.firstChild ?? null; child; child = child.nextSibling) {
-    if (ARMS.has(child.name)) return child;
+    if (ARMS.has(child.name)) return child as NodeOf<N>;
   }
   return null;
 }
 
-export function headSeparator(node: SyntaxNode): SyntaxNode | null {
-  const content = node.getChild(`${node.name}_content`);
+export function headSeparator<N extends SyntaxNodeLike>(node: N): NodeOf<N> | null {
+  const content = findChildByName(node as unknown as LinkedNode, `${node.name}_content`);
   for (let child = content?.firstChild ?? null; child; child = child.nextSibling) {
     if (!HEADS.has(child.name)) continue;
-    const end = child.getChild(`${child.name}_end`);
+    const end = findChildByName(child, `${child.name}_end`);
     for (let part = end?.firstChild ?? null; part; part = part.nextSibling) {
-      const separator = part.getChild("LuauAlternatorSeparator");
-      if (separator) return separator;
+      const separator = findChildByName(part, "LuauAlternatorSeparator");
+      if (separator) return separator as NodeOf<N>;
     }
   }
   return null;
@@ -50,7 +52,7 @@ export function alternatorHeadNodes(node: SyntaxNode): SyntaxNode[] {
   return nodes;
 }
 
-export function opensAlternator(node: SyntaxNode): boolean {
+export function opensAlternator(node: SyntaxNodeLike): boolean {
   return !ALTERNATOR_CANDIDATES.has(node.name) || alternatorArms(node) !== null || headSeparator(node) !== null;
 }
 

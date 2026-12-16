@@ -117,21 +117,24 @@ The player's worker sends its workspace summaries, which the program transport p
 
 ## Typed edits
 
-An accepted suggestion and every other typed change reach the preview through the player's ordinary keystroke compile, not a preview compile. `SparkdownWorkspace.scheduleChangeCompile` holds a typed change for a trailing debounce, 50 ms by default, with a max-wait of four times the delay so the preview keeps following sustained typing. The workspace runs one keystroke compile at a time: when the debounce runs out while any compile is still running, the next one starts as soon as that compile returns, with the text as it is by then. Documents in different compile trees still compile one after another in a batch.
+Every change to a script reaches the preview through the player's ordinary keystroke compile, not a preview compile. `SparkdownWorkspace.scheduleChangeCompile` holds a typed change for a trailing debounce, with a max-wait of four times the delay so the preview keeps following sustained typing. The workspace runs one keystroke compile at a time: when the debounce runs out while any compile is still running, the next one starts as soon as that compile returns, with the text as it is by then. Documents in different compile trees still compile one after another in a batch.
 
-The delay is the workspace's default, which the player's workspace uses in the web editor and in VS Code's Game Preview. A host can change it with `compileDebounceDelay` in its initialize options. Both language-server hosts (`impower-dev/src/modules/spark-editor/workspace/WorkspaceLanguageServer.ts`, `vscode-sparkdown/src/utils/activateLanguageClient.ts`) pass 200 ms, so diagnostics follow typing at the pace they did before #1797. In the web editor, applying each language-server compile result costs the page about 100 ms of main thread. At a 50 ms delay the language server would compile after nearly every key and keep the page busy, so key presses would wait for it.
+The player holds a typed change 25 ms, in the web editor and in VS Code's Game Preview, counted from the edit when the editor says when it was made (`changedAt`). `SparkdownWorkspace`'s own default is 50 ms, which the language server uses, counted from the change's arrival. A host can change either with `compileDebounceDelay` in its initialize options.
 
-Measured on 2026-10-12 on the Raffles & Bunny project at `main.sd` line 3514 (accepting a suggestion, `driver.mjs measure --edit`) and with a 52-character clause typed at the end of line 3516, one key every 80 to 120 ms (`measure --burst`). Each figure is the median of three alternating runs on a shared machine.
+An accepted suggestion is one deliberate action with no next key to wait for, so the player compiles it with no hold, along with any typed change still held. Only a compile already running delays it. The editor marks the change with `acceptsCompletion` on `textDocument/didChange`:
 
-| Player delay, language server delay | Key to painted edit | Compiles per 5 s burst | Stale on arrival | Longest burst stretch without a compile | Median input delay | Long tasks per burst |
-| --- | --- | --- | --- | --- | --- | --- |
-| 200, 200 (before #1797) | 351 ms | 7 | 2 | 912 ms | 0.5 ms | 0.7 s |
-| 30, 200 | 160 ms | 34 | 15 | 377 ms | 0.6 ms | 0.6 s |
-| **50, 200 (chosen)** | **188 ms** | **30** | **8** | **420 ms** | **0.6 ms** | **0.7 s** |
-| 75, 200 | 214 ms | 28 | 7 | 430 ms | 0.6 ms | 0.7 s |
-| 50, 50 (one shared delay) | 208 ms | 4 | 2 | 3.2 s | 56 ms | 2.8 s |
+- The web editor sets it on a transaction whose user event is `input.complete`, which CodeMirror gives an accepted option, plain or snippet. A paste or a typed key carries another event and keeps the hold.
+- VS Code gives a document change no such event. The extension asks `CompletionPreviewTracker` whether the change is exactly the highlighted suggestion's edit, at the next version, before it sends the change. With no suggestion highlighted for the preview, as while the game runs, an accepted suggestion is sent unmarked and keeps the hold.
 
-50 ms is the shortest delay whose compiles are no more often stale on arrival than at 200 ms (about three in ten; at 30 ms nearly half are). With the language server at 200 ms, compiles run for about a third of the burst or less at any of these player delays, and never two at once. A shared delay below 200 ms keeps the editor's main thread busy with language-server results: 2.8 s of long tasks per 5 s burst at 30 to 75 ms, 2.1 s at 125 and 1.4 to 1.9 s at 150. The player's compiles then wait on that thread and start only every few seconds.
+Measured on 2026-12-15 on a private project at two lines of dialogue, A at line 59 of the main script and B at line 3517, with `driver.mjs measure --dialogue` and `--burst`, on an idle laptop (i9-13900HX), two alternating runs per delay. Times are medians from the last key to the painted line.
+
+| Player hold | A | B | Compiles per 52-key burst | Stale on arrival in ten bursts at B |
+| --- | --- | --- | --- | --- |
+| 50 ms | 93.3, 94.7 ms | 140.3, 140.8 ms | 52 | 21, 24 |
+| 25 ms (chosen) | 60.7, 58.0 ms | 113.2, 114.3 ms | 52 | 9, 9 |
+| 0 ms | 46.6, 47.3 ms | 107.5, 110.2 ms | 52 | 6, 6 |
+
+An accepted suggestion took 123.9 and 118.5 ms at B with a 50 ms hold, and 95.7 and 94.3 ms with none.
 
 ## Performance
 

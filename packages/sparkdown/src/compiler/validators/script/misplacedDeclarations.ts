@@ -3,14 +3,13 @@ import { DiagnosticSeverity } from "../../types/SparkDiagnostic";
 import { misplacedDeclarations, type AssignmentFixData } from "../../utils/declarationPlacement";
 import { diagnosticMarkup } from "../../utils/diagnosticMarkup";
 import type { ScriptRule } from "../contracts";
-import { scriptReader } from "../viewReader";
 
 const SUPERSEDES_TOP_LEVEL_STATEMENT: readonly string[] = [TOP_LEVEL_STATEMENT_CODE];
 
 export const MISPLACED_DECLARATIONS: ScriptRule = {
   name: "misplacedDeclarations",
-  check(statements) {
-    return misplacedDeclarations(statements, scriptReader(statements)).map((misplaced) => ({
+  check(statements, _script, { read }) {
+    return misplacedDeclarations(statements, read).map((misplaced) => ({
       kind: "diagnostic",
       from: misplaced.from,
       to: misplaced.to,

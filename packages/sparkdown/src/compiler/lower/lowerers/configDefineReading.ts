@@ -1,4 +1,5 @@
 import type { SyntaxNode, Tree } from "@lezer/common";
+import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import { AstExprConstantString, AstExprError, AstExprSparkdownInterpString } from "../../typecheck/Ast";
 import { configDefineKind, type ConfigDefineKind, defineBody } from "../../utils/defineParts";
 import type { LowerContext } from "../context";
@@ -9,7 +10,6 @@ export type { ConfigField, ConfigValue };
 
 export interface ConfigDefineReading extends ConfigDefineBody {
   kind: ConfigDefineKind;
-  define: SyntaxNode;
 }
 
 type Read = (from: number, to: number) => string;
@@ -50,10 +50,10 @@ interface TreeReadings {
 
 const treeReadings = new WeakMap<Tree, TreeReadings>();
 
-function readingsOf(define: SyntaxNode, read: Read): TreeReadings {
+function readingsOf(define: SyntaxNodeLike, read: Read): TreeReadings {
   let top = define;
   while (top.parent) top = top.parent;
-  const tree = top.tree;
+  const { tree } = top as Partial<SyntaxNode>;
   const known = tree ? treeReadings.get(tree) : undefined;
   if (known) return known;
   const created = { context: documentContext(read(0, top.to)), readings: new Map<number, ConfigDefineReading>() };
@@ -61,15 +61,15 @@ function readingsOf(define: SyntaxNode, read: Read): TreeReadings {
   return created;
 }
 
-export function readConfigDefine(define: SyntaxNode, read: Read): ConfigDefineReading | null {
+export function readConfigDefine(define: SyntaxNodeLike, read: Read): ConfigDefineReading | null {
   if (define.name !== "LuauDefine") return null;
   const kind = configDefineKind(define, read);
   if (!kind) return null;
   const { context, readings } = readingsOf(define, read);
   const known = readings.get(define.from);
-  if (known) return known.define === define ? known : { ...known, define };
+  if (known) return known;
   const body = readConfigDefineBody(define, kind, context, null);
-  const reading = { ...body, content: defineBody(define) ? body.content : null, kind, define };
+  const reading = { ...body, content: defineBody(define) ? body.content : null, kind };
   readings.set(define.from, reading);
   return reading;
 }

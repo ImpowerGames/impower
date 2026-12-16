@@ -314,7 +314,8 @@ export function programOfLastKey(events, keyCount) {
   const clockGrain = 0.5;
   const updates = measuresNamed(events, / send request compiler\/updateDocument$/);
   if (updates.length < keyCount) return { failure: `${updates.length} of ${keyCount} edits reached the compiler` };
-  const compile = measuresNamed(events, /\bworkspace compile\b/).find((e) => e.start >= updates[keyCount - 1].start);
+  const asked = measuresNamed(events, / send request compiler\/compile$/).find((e) => e.start >= updates[keyCount - 1].start);
+  const compile = asked && measuresNamed(events, /\bworkspace compile\b/).findLast((e) => e.start <= asked.start && e.start + e.dur > asked.start + clockGrain);
   if (!compile) return { failure: "the last key started no workspace compile" };
   const published = measuresNamed(events, /^compiler\/didCompile$/).find((e) => e.start > compile.start + clockGrain);
   if (!published) return { failure: "the compile that holds the last key published no program" };

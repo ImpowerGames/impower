@@ -13,16 +13,35 @@ import { IMAGE_OWNER, PICTURED_CHARACTER, PICTURE_OWNERS } from "./tables/pictur
 import { BUILTIN_GLOBAL_NAMES } from "./script/builtinGlobalNames";
 import { FRONT_MATTER_TYPECHECK_MODE } from "./script/frontMatterTypecheckMode";
 import { MISPLACED_DECLARATIONS } from "./script/misplacedDeclarations";
+import { OPEN_BLOCKS } from "./script/openBlocks";
 import { SCENE_STRUCTURE } from "./script/sceneStructure";
 import { START_SCENE_PARAMETERS } from "./script/startSceneParameters";
+import { AT_RULE_LISTS, BREAKPOINTS } from "./statement/atRuleLists";
+import { CLEAR_ANIMATIONS } from "./statement/clearAnimations";
+import { CLEAR_TARGETS } from "./statement/clearTargets";
+import { DEFINE_KINDS } from "./statement/defineKinds";
+import { MORPH_CLAUSES } from "./statement/morphClauses";
+import { SHOWING_NAMES } from "./statement/showingNames";
+import { SCENE_DECLARED, START_SCENE } from "./statement/startScene";
+import { STREAM_LAYOUTS } from "./statement/streamLayouts";
+import { STYLE_IMAGE_HOLDERS } from "./statement/styleImageHolders";
+import { UNSEEN_HIDES } from "./statement/unseenHides";
+import { USING_LINES } from "./statement/usingLines";
+import { WRITE_TARGETS } from "./statement/writeTargets";
 import { ALIAS_FORM } from "./syntax/aliasForm";
 import { BARE_GLUED_VALUES } from "./syntax/bareGluedValues";
 import { BUILTIN_TYPE_CONFLICT } from "./syntax/builtinTypeConflict";
 import { CUE_VARIANTS } from "./syntax/cueVariants";
 import { MORPH_CLAUSE_FORM } from "./syntax/morphClauseForm";
 import { SHOWING_POSITION } from "./syntax/showingPosition";
+import { STORE_SYNTAX } from "./syntax/storeSyntax";
 import { STRAY_CLAUSES } from "./syntax/strayClauses";
 import { UNNAMED_CLEAR } from "./syntax/unnamedClear";
+import { USING_LINE_FORM } from "./syntax/usingLineForm";
+import { KIND_REACHED, TYPES_OF_NAME } from "./tables/defineKinds";
+import { CONTENT_NAMED, ELEMENT_CLOSE_MATCH, ELEMENT_LABEL, ELEMENT_NAMED, ELEMENT_OF_CLASS, LAYOUT_NAMED, SHOWING_NAMED, SPARKLE_ELEMENTS, STRUCT_ELEMENTS } from "./tables/layoutElements";
+import { CLEARS_NO_STREAM, IMAGE_HOLDERS, REACHED_COMPONENTS, SUBJECT_HOLDS_IMAGE } from "./tables/layoutTrees";
+import { PICTURE_SPEECH, SPEECH_MORPH } from "./tables/pictureSpeech";
 
 export const LOCAL_SYNTAX_RULES: readonly LocalSyntaxRule[] = [
   ALIAS_FORM,
@@ -31,34 +50,70 @@ export const LOCAL_SYNTAX_RULES: readonly LocalSyntaxRule[] = [
   CUE_VARIANTS,
   MORPH_CLAUSE_FORM,
   SHOWING_POSITION,
+  STORE_SYNTAX,
   STRAY_CLAUSES,
   UNNAMED_CLEAR,
+  USING_LINE_FORM,
 ];
 
 export const SCRIPT_RULES: readonly ScriptRule[] = [
   BUILTIN_GLOBAL_NAMES,
   FRONT_MATTER_TYPECHECK_MODE,
   MISPLACED_DECLARATIONS,
+  OPEN_BLOCKS,
   SCENE_STRUCTURE,
   START_SCENE_PARAMETERS,
 ];
 
-export const STATEMENT_VALIDATORS: readonly StatementValidator<any, any>[] = [REFERENCE_VALIDATOR];
+export const STATEMENT_VALIDATORS: readonly StatementValidator<any, any>[] = [
+  REFERENCE_VALIDATOR,
+  AT_RULE_LISTS,
+  CLEAR_ANIMATIONS,
+  CLEAR_TARGETS,
+  DEFINE_KINDS,
+  MORPH_CLAUSES,
+  SHOWING_NAMES,
+  START_SCENE,
+  STREAM_LAYOUTS,
+  STYLE_IMAGE_HOLDERS,
+  UNSEEN_HIDES,
+  USING_LINES,
+  WRITE_TARGETS,
+];
 
 export const DERIVED_TABLES: readonly DerivedTable<any, any>[] = [
   ASSIGNED_VALUE_TYPE,
+  BREAKPOINTS,
   CALLABLE,
   CHARACTER_ALIAS_TABLE,
   CHARACTER_NAME_OWNERS,
+  CLEARS_NO_STREAM,
   CLOSE_MATCH,
+  CONTENT_NAMED,
+  ELEMENT_CLOSE_MATCH,
+  ELEMENT_LABEL,
+  ELEMENT_NAMED,
+  ELEMENT_OF_CLASS,
   EXPECTED_PROPERTY_VALUE,
   EXPECTED_SELECTOR_TYPES,
+  IMAGE_HOLDERS,
   IMAGE_OWNER,
+  KIND_REACHED,
   LAYER_NAME,
-  PICTURE_OWNERS,
+  LAYOUT_NAMED,
   PICTURED_CHARACTER,
+  PICTURE_OWNERS,
+  PICTURE_SPEECH,
+  REACHED_COMPONENTS,
   RESOLVED_SELECTOR,
+  SCENE_DECLARED,
   SCHEMA_SCALAR_TYPES,
+  SHOWING_NAMED,
+  SPARKLE_ELEMENTS,
   SPARKLE_LAYER_NAMES,
+  SPEECH_MORPH,
+  STRUCT_ELEMENTS,
   STRUCT_LAYER_NAMES,
+  SUBJECT_HOLDS_IMAGE,
+  TYPES_OF_NAME,
 ];
