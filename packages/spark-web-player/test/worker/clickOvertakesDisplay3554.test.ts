@@ -1,6 +1,6 @@
 import { GameExecutedMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameExecutedMessage";
 import { GamePreviewedMessage } from "@impower/spark-engine/src/game/core/classes/messages/GamePreviewedMessage";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { REPORT_HOLD_LIMIT_MS } from "../../src/utils/HeldReports";
 import { atRest, createPlayerHarness, MAIN_URI, settle } from "./playerHarness";
 
@@ -59,6 +59,7 @@ type Harness = Awaited<ReturnType<typeof createPlayerHarness>>;
 const harnesses: Harness[] = [];
 
 afterEach(() => {
+  vi.restoreAllMocks();
   for (const h of harnesses.splice(0)) {
     h.dispose();
   }
@@ -150,18 +151,21 @@ describe("a click that overtakes an unfinished display of the scene (I-3554)", (
   }, 240_000);
 
   it("reports the line to the editor once its beat is shown", async () => {
-    const { h, showPicture } = await standing();
+    const { h } = await standing();
     await quiet(h);
-    const waiting = await h.selectWithoutWaiting(WAITING);
-    await settle(20);
-    expect(h.overlay.textContent).not.toContain("The line that waits for its picture.");
-    expect(executedLines(h)).toEqual([]);
-
-    showPicture();
-    await waiting.previewed;
+    const setTimer = globalThis.setTimeout;
+    vi.spyOn(globalThis, "setTimeout").mockImplementation(((run: () => void, ms?: number, ...rest: unknown[]) =>
+      ms === REPORT_HOLD_LIMIT_MS ? undefined : setTimer(run, ms, ...rest)) as typeof setTimeout);
+    let beatWaiting = true;
+    Object.defineProperty(h.controller._app.ui, "beatWaiting", { configurable: true, get: () => beatWaiting });
+    await h.select(OVERTAKING);
     await settle(40);
-    await new Promise((resolve) => setTimeout(resolve, REPORT_HOLD_LIMIT_MS + 50));
-    expect(h.overlay.textContent).toContain("The line that waits for its picture.");
+    expect(h.overlay.textContent).toContain("The line that overtakes it.");
+    expect(executedLines(h)).toEqual([]);
+    expect(previewedCount(h)).toBe(0);
+
+    beatWaiting = false;
+    await settle(40);
     expect(executedLines(h)).toHaveLength(1);
     expect(previewedCount(h)).toBe(1);
   }, 240_000);
