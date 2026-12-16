@@ -490,8 +490,9 @@ describe("work on a portrait drawn ahead is not repeated for a drawing there is 
       return retain(drawings, distance);
     };
     t.draw(t.pictures);
-    await until(() => t.mostBuilt() === 2, "the markup built again under the new layout");
+    await until(() => t.counts.mounts === 2, "the portrait mounted again");
     expect(retained).toEqual([]);
+    await until(() => t.mostBuilt() === 2, "the markup built again under the new layout");
   });
 
   test("a portrait stopped while it was mounted again and then kept as it is leaves no markup behind", async () => {
