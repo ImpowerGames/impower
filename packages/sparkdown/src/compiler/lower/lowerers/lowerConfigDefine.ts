@@ -339,9 +339,8 @@ class ConfigBodyReader<N extends SyntaxNodeLike> {
         while (ruleBlock && isTrivia(ruleBlock)) ruleBlock = ruleBlock.nextSibling;
         if (ruleBlock?.name === "LuauDefineBlock") {
           this.reports?.at(NOT_A_FIELD, child.from, ruleBlock.to);
-          child = ruleBlock;
           openLine = null;
-          child = child.nextSibling;
+          child = ruleBlock.nextSibling;
           continue;
         }
         startEntry(child);
