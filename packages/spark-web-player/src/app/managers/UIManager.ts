@@ -179,7 +179,6 @@ interface PendingBeat {
 interface LaterDrawing {
   layers: MorphLayer[];
   writes: (string | number)[];
-  keep: () => void;
   release: () => void;
 }
 
@@ -2489,32 +2488,17 @@ export default class UIManager extends Manager {
       );
       const kept = replica;
       replica = undefined;
-      let removed = false;
       let released = false;
-      const remove = () => {
-        if (!removed) {
-          removed = true;
-          kept.dispose();
-        }
-      };
       return {
         layers,
         writes: later.map((op) => op.id),
-        keep: () => {
-          if (!released) {
-            for (const layer of layers) {
-              layer.freeze();
-            }
-            remove();
-          }
-        },
         release: () => {
           if (!released) {
             released = true;
             for (const { mount } of mounted) {
               this.discardPrepared(mount.span);
             }
-            remove();
+            kept.dispose();
           }
         },
       };
@@ -2532,7 +2516,6 @@ export default class UIManager extends Manager {
       this._later?.release();
       this._later = later;
     }
-    later.keep();
   }
 
   protected releaseLaterFor(ops: IMessage[]): void {

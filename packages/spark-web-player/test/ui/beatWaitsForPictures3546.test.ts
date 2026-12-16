@@ -301,15 +301,20 @@ describe("a beat that changes the box waits for the pictures its line shows in a
     await until(() => t.events.length === 2, "the box change");
   });
 
-  test("the later picture's sources stay pinned while the box change waits, and its rehearsal leaves the measure frame once the box change fires", async () => {
+  test("the later picture's sources stay pinned while the box change waits, and its rehearsal leaves the measure frame once the later beat has mounted the picture", async () => {
     const t = await setup();
     t.send(90, [boxChange(t)], [portrait]);
     await until(() => t.rasters.length === 1, "the later picture's raster");
     expect(pendingBeatImageSrcs(t.h.overlay)).toEqual(["/src/mia.svg"]);
-    expect(t.frame().body.querySelectorAll(".stage")).toHaveLength(1);
+    const rehearsed = Array.from(t.frame().body.querySelectorAll(".stage"));
+    expect(rehearsed).toHaveLength(1);
     resolveRaster(t.rasters[0]!);
     await until(() => t.events.length === 1, "the box change");
-    expect(t.frame().body.querySelectorAll(".stage")).toHaveLength(0);
+    expect(rehearsed[0]!.isConnected).toBe(true);
+    t.send(92, [portrait]);
+    await until(() => t.events.length === 2, "the picture's beat");
+    expect(rehearsed[0]!.isConnected).toBe(false);
+    expect(t.rasters).toHaveLength(1);
   });
 
   test("disposing the player while the box change waits lets go of the later picture's layers and rehearsal", async () => {
