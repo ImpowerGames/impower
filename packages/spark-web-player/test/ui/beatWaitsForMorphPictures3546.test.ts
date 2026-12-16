@@ -120,7 +120,6 @@ async function setup() {
   });
   const work = { rest: 0, pose: 0, outline: 0 };
   const held = new Set<object>();
-  const outlines = new Set<object>();
   const gate: { closed: boolean; waiting: (() => void)[] } = { closed: false, waiting: [] };
   const service = new MorphBakeService();
   const vectors = new Map<string, PictureBitmap>();
@@ -152,9 +151,7 @@ async function setup() {
     encodeOutline: async () => {
       if (gate.closed) await new Promise<void>((resolve) => gate.waiting.push(resolve));
       work.outline += 1;
-      const outline = {};
-      outlines.add(outline);
-      return { url: `blob:outline-${work.outline}`, release: () => void outlines.delete(outline) };
+      return { url: `blob:outline-${work.outline}`, release: () => {} };
     },
   });
   playback.setEnabled(true);
@@ -194,7 +191,8 @@ async function setup() {
     await until(() => events.length > before + 1, `line ${look}'s picture`);
     await flushMicrotasks(10);
   };
-  return { h, ui, work, held, outlines, gate, events, send, boxChange, line, peaks };
+  const heldOutlines = () => [...(playback as unknown as { outlines: Map<string, { holders: { idle: boolean } }> }).outlines.values()].filter((outline) => !outline.holders.idle).length;
+  return { h, ui, work, held, heldOutlines, gate, events, send, boxChange, line, peaks };
 }
 
 describe("a line whose morph portrait with a mask shadow comes in a later beat (#3546)", () => {
@@ -228,13 +226,17 @@ describe("a line whose morph portrait with a mask shadow comes in a later beat (
   test("the drawings held across eight lines clicked through quickly stay at two lines' worth, and one line's once each has shown", async () => {
     const t = await setup();
     const after: number[] = [];
+    const outlinesAfter: number[] = [];
     for (let look = 0; look < 8; look++) {
       await t.line(look);
       after.push(t.held.size);
+      outlinesAfter.push(t.heldOutlines());
     }
     const perLine = after[0]!;
     expect(perLine).toBeGreaterThan(0);
     expect(after).toEqual(after.map(() => perLine));
     expect(Math.max(...t.peaks)).toBeLessThanOrEqual(2 * perLine);
+    expect(outlinesAfter[0]).toBeGreaterThan(0);
+    expect(outlinesAfter).toEqual(outlinesAfter.map(() => outlinesAfter[0]));
   });
 });
