@@ -5091,19 +5091,20 @@ export class SparkdownCompiler {
         typeof bv === "object" && bv !== null ? structuredClone(bv) : bv,
       );
     }
+    let spellings: Map<string, string[]> | null = null;
     for (const [k, v] of Object.entries(override)) {
       let inherited = Object.hasOwn(base, k) ? k : null;
       const spelling = styled ? this.styleSpelling(k) : null;
       if (spelling !== null) {
-        const displaced = Object.keys(result).filter(
-          (other) => other !== k && this.styleSpelling(other) === spelling,
-        );
+        spellings ??= this.spellingIndex(result);
+        const displaced = (spellings.get(spelling) ?? []).filter((other) => other !== k);
         if (displaced.length > 0) {
           if (inherited === null) {
             inherited = displaced.find((other) => Object.hasOwn(base, other)) ?? null;
           }
           result = this.respelled(result, k, new Set(displaced));
         }
+        spellings.set(spelling, [k]);
       }
       setStructField(
         result,
@@ -5118,6 +5119,18 @@ export class SparkdownCompiler {
   protected styleSpelling(key: string): string | null {
     const match = /^(--|__)?([A-Za-z][A-Za-z0-9_-]*)$/.exec(key);
     return match ? `${match[1] ? "__" : ""}${match[2]!.replaceAll("-", "_")}` : null;
+  }
+
+  protected spellingIndex(struct: Record<string, any>): Map<string, string[]> {
+    const index = new Map<string, string[]>();
+    for (const key of Object.keys(struct)) {
+      const spelling = this.styleSpelling(key);
+      if (spelling === null) continue;
+      const keys = index.get(spelling);
+      if (keys) keys.push(key);
+      else index.set(spelling, [key]);
+    }
+    return index;
   }
 
   protected respelled(
