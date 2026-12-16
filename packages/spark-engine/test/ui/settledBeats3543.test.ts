@@ -51,7 +51,7 @@ scene start
 end
 `;
 
-const lineOf =(text: string) => SOURCE.split("\n").findIndex((line) => line.includes(text));
+const lineOf = (text: string) => SOURCE.split("\n").findIndex((line) => line.includes(text));
 
 const tick = (deltaMS: number) => ({ deltaMS }) as Clock;
 
