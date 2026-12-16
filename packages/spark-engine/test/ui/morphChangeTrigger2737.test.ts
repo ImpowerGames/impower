@@ -106,7 +106,7 @@ describe("a `trigger = change` morph in the image write (#2737)", () => {
 
   test("two change morphs that could play on one change share its groups, so neither plays and a warning names them", async () => {
     const warnings: string[] = [];
-    const [, changed] = await beats(undefined, SOURCE.replace("scene start", `${BEND.replace("morph bend", "morph sway")}\nscene start`), 2, warnings);
+    const [, changed] = await beats(undefined, SOURCE.replace("scene start", `${BEND.replace("define morph.bend", "define morph.sway")}\nscene start`), 2, warnings);
     expect(changed.morph).toBeUndefined();
     expect(warnings).toEqual([expect.stringContaining("`bend`, `sway` share group `mouth`")]);
   });

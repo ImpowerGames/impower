@@ -181,7 +181,7 @@ describe("a change morph's arriving layer shows the departing drawing until its 
   });
 
   test("a reverse change, which starts from the arriving drawing, shows the arriving drawing while its pose rasters are pending", async () => {
-    const { h, playback, edge, shown, posed, changedSpan, held } = await changed(SOURCE.replace("    easing = linear", "    easing = linear\n    direction = reverse"));
+    const { h, playback, edge, shown, posed, changedSpan, held } = await changed(SOURCE.replace('    easing = "linear"', '    easing = "linear"\n    direction = "reverse"'));
     playback.attachClock(h);
     await h.display(h.nextBeat()!, false);
     await flushMicrotasks(10);

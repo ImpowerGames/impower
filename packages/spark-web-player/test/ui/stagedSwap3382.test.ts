@@ -156,7 +156,7 @@ test("a send writes the next page hidden before the leaving bubbles start their 
 });
 
 test("with `carry = 1` the carried bubble stays in place through the leave and the written page lands after it", async () => {
-  const { h, leaving, finishHides } = await atSend(SOURCE.replace("  clear = run", "  clear = run\n  carry = 1"));
+  const { h, leaving, finishHides } = await atSend(SOURCE.replace('  clear = "run"', '  clear = "run"\n  carry = 1'));
   h.game.clickedToContinue();
   await tick(h);
   expect(shown(h)).toBe("three");

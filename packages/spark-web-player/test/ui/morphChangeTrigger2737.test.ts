@@ -164,7 +164,7 @@ describe("a `trigger = change` morph in the player (#2737)", () => {
     ["linear(0, 0.25 20%, 0.25 60%, 1 60%, 1)", 0.2],
     ["linear(0.2, 1)", 0.4375],
   ])("a change back to the drawing a change still playing started from turns back from the frame on screen (%s)", async (easing, after) => {
-    const source = SOURCE.replace("easing = linear", `easing = ${easing}`).replace(
+    const source = SOURCE.replace('easing = "linear"', `easing = "${easing}"`).replace(
       "  [[show portrait mia:mouth.frown]]\n  She keeps frowning.",
       "  [[show portrait mia:mouth.smile]]\n  She smiles again.",
     );
@@ -215,7 +215,7 @@ describe("a `trigger = change` morph in the player (#2737)", () => {
     ["linear", 0.45, 55, 53],
     ["linear(0, 0.25 20%, 0.25 60%, 1 60%, 1)", 0.4, 52.5, 50],
   ])("a change turning back holds the frame on screen while its delay runs (%s)", async (easing, after, shown, then) => {
-    const source = SOURCE.replace("duration = 0.5", "duration = 0.5\n    delay = 0.2").replace("easing = linear", `easing = ${easing}`).replace(
+    const source = SOURCE.replace("duration = 0.5", "duration = 0.5\n    delay = 0.2").replace('easing = "linear"', `easing = "${easing}"`).replace(
       "  [[show portrait mia:mouth.frown]]\n  She keeps frowning.",
       "  [[show portrait mia:mouth.smile]]\n  She smiles again.",
     );
@@ -267,7 +267,7 @@ describe("a `trigger = change` morph in the player (#2737)", () => {
     ["steps(4, start)", 0.375],
     ["linear(0.2, 1.8, 1)", 0.2],
   ])("a change turning back starts on the frame on screen when that frame is a whole drawing (%s)", async (easing, after) => {
-    const source = SOURCE.replace("easing = linear", `easing = ${easing}`).replace(
+    const source = SOURCE.replace('easing = "linear"', `easing = "${easing}"`).replace(
       "  [[show portrait mia:mouth.frown]]\n  She keeps frowning.",
       "  [[show portrait mia:mouth.smile]]\n  She smiles again.",
     );
@@ -291,7 +291,7 @@ describe("a `trigger = change` morph in the player (#2737)", () => {
     ["linear(1.2, 0, 1)", 0.125],
     ["linear(0.2, 1)", 0.4375],
   ])("a change turning back keeps moving on from the frame on screen after its first frame (%s)", async (easing, after) => {
-    const source = SOURCE.replace("easing = linear", `easing = ${easing}`).replace(
+    const source = SOURCE.replace('easing = "linear"', `easing = "${easing}"`).replace(
       "  [[show portrait mia:mouth.frown]]\n  She keeps frowning.",
       "  [[show portrait mia:mouth.smile]]\n  She smiles again.",
     );
@@ -317,7 +317,7 @@ describe("a `trigger = change` morph in the player (#2737)", () => {
   });
 
   test("flips after a curve that dips below its start carry on from the frame on screen", async () => {
-    const source = SOURCE.replace("easing = linear", "easing = linear(0.6, 0, 1)").replace(
+    const source = SOURCE.replace('easing = "linear"', 'easing = "linear(0.6, 0, 1)"').replace(
       "  [[show portrait mia:mouth.frown]]\n  She keeps frowning.\n  [[show portrait tom:mouth.frown]]\n  Tom frowns.",
       "  [[show portrait mia:mouth.smile]]\n  She smiles again.\n  [[show portrait mia:mouth.frown]]\n  She frowns again.\n  [[show portrait mia:mouth.smile]]\n  She smiles at last.",
     );

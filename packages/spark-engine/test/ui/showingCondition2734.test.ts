@@ -136,7 +136,7 @@ describe("the engine marks what is on screen for @showing (#2734)", () => {
   });
 
   test("a game whose styles never test @showing sends no mark", async () => {
-    const { h } = await play(SOURCE.replace(/style frame \{[^]*?\n\}\n/, ""));
+    const { h } = await play(SOURCE.replace(/define style\.frame \{[^]*?\n\}\n/, ""));
     expect(showings(h)).toEqual([]);
   });
 

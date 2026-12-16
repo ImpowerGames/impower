@@ -49,7 +49,7 @@ async function until(check: () => boolean, what: string) {
 }
 
 async function begin(mode: "segments" | "zero" | "reverse" | "control") {
-  const script = mode === "reverse" ? SOURCE.replace("    easing = linear", "    easing = linear\n    direction = reverse") : SOURCE;
+  const script = mode === "reverse" ? SOURCE.replace('    easing = "linear"', '    easing = "linear"\n    direction = "reverse"') : SOURCE;
   const h = createDOMHarness(script, 0, { files: FILES });
   const doc = h.overlay.ownerDocument;
   const undoLayout = layOutPictures(doc, { width: 400, height: 300 }, ".image > .instance:not(.zero-area)");

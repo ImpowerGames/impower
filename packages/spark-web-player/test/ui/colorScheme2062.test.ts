@@ -241,7 +241,7 @@ describe("only the page roles change between schemes (#2062)", () => {
     expect(await stream("dark")).toBe(await stream("light"));
   });
 
-  test.each(["color", "text-color", "text_color"])(
+  test.each(["color", "text_color"])(
     "an author's ink with its own dark variant, written with %s, puts the variant after its base colour",
     async (spelling) => {
       const h = await mount(

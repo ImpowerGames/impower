@@ -73,9 +73,9 @@ scene start
 end
 `;
 
-const INLINE = SOURCE.replace(/style action \{[^}]*\}/, "").replace(
+const INLINE = SOURCE.replace(/define style\.action \{[^}]*\}/, "").replace(
   "  action #clear {",
-  "  action #clear #transition-property=layout #transition-duration=0.5s {",
+  "  action #clear #transition_property=layout #transition_duration=0.5s {",
 );
 
 const LEAD = 20;
