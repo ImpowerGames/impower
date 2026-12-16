@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { bundleBench, count, value } from "./benchLauncher.mjs";
 import { DIALOGUE_WORDS, FIXTURE_PORTRAIT, besideTarget, dialogueSpot, resolveBeside } from "./dialogue-edit.mjs";
 import { STRUCTURAL_TEXT, buildLoopFixture, writePreviewFixture } from "./preview-fixture.mjs";
+import { WAIT_SECONDS, describeLoad, loadBefore, loadReport, loadedWarning, machine as thisMachine, reserveMachine } from "./quiet-machine.mjs";
 
 const IMAGE_RE = /\.(png|apng|jpeg|jpg|gif|bmp|svg|webp)$/i;
 export { STRUCTURAL_TEXT };
@@ -77,6 +78,9 @@ export function parseBenchArgs(args) {
       case "--warmup":
         out.warmup = count(value(args, i++, name), name, 0);
         break;
+      case "--wait":
+        out.wait = count(value(args, i++, name), name, 0);
+        break;
       case "--json":
         out.json = value(args, i++, name);
         break;
@@ -101,7 +105,10 @@ export function parseBenchArgs(args) {
     const unread = ["--no-flow-reuse", "--heap-probe", "--starting-values", "--cpu-prof", "--high-priority"].filter((flag) => given.has(flag));
     if (unread.length) throw new Error(`${unread.join(", ")} does not apply to --mode packed`);
   }
-  if (out.mode === "coverage" && out.highPriority) throw new Error("--high-priority does not apply to --mode coverage, which times nothing");
+  if (out.mode === "coverage") {
+    const timing = ["--high-priority", "--wait"].filter((flag) => given.has(flag));
+    if (timing.length) throw new Error(`${timing.join(", ")} does not apply to --mode coverage, which times nothing`);
+  }
   if ((out.mode === "select") !== (out.from != null)) throw new Error("--mode select and --from go together");
   if (out.mode === "select") {
     if (out.structural || out.word != null || out.options) throw new Error("--mode select takes --line and --from, and edits nothing");
@@ -225,8 +232,30 @@ function listFiles(dir, out = []) {
   return out;
 }
 
-async function main(args) {
+const measureInProcess = (script, profile, config) => spawnSync(process.execPath, ["--max-old-space-size=4096", "--expose-gc", ...profile, script, JSON.stringify(config)], { stdio: "inherit", windowsHide: true }).status === 0;
+
+export async function runLoaded(machine, json, run) {
+  const before = await loadBefore(machine);
+  const stop = machine.startLoad();
+  const passed = run();
+  const load = loadReport(before, stop());
+  console.log(loadedWarning(load) ?? describeLoad(load));
+  if (passed && json) fs.writeFileSync(json, JSON.stringify({ ...JSON.parse(fs.readFileSync(json, "utf8")), load }, null, 2));
+  return passed;
+}
+
+export async function main(args, machine = thisMachine) {
   const options = parseBenchArgs(args);
+  if (options.mode === "coverage") return bench(options, machine);
+  const reservation = await reserveMachine(machine, "preview-bench.mjs", { waitSeconds: options.wait ?? WAIT_SECONDS, log: console.log });
+  try {
+    await bench(options, machine);
+  } finally {
+    reservation.release();
+  }
+}
+
+async function bench(options, machine) {
   const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "impower-preview-bench-"));
   try {
     let { project, line, word } = options;
@@ -252,8 +281,8 @@ async function main(args) {
       const json = options.json ? path.resolve(`${options.json}.cold.json`) : undefined;
       const config = { project, line, word, options: [], mode: "cold", samples: options.samples, warmup: options.warmup, highPriority: options.highPriority, json, heapProbe: heapProbe && `${heapProbe}.cold`, windows: cpuProfDir && path.join(cpuProfDir, "cold.windows.json") };
       const profile = cpuProfDir ? ["--cpu-prof", "--cpu-prof-dir", cpuProfDir, "--cpu-prof-name", "cold.cpuprofile"] : [];
-      const run = spawnSync(process.execPath, ["--max-old-space-size=4096", "--expose-gc", ...profile, script, JSON.stringify(config)], { stdio: "inherit", windowsHide: true });
-      process.exitCode = run.status === 0 ? 0 : 1;
+      const passed = await runLoaded(machine, json, () => measureInProcess(script, profile, config));
+      process.exitCode = passed ? 0 : 1;
       return;
     }
     const cpuProf = options.cpuProf && path.resolve(options.cpuProf);
@@ -267,8 +296,7 @@ async function main(args) {
       const gaps = cpuProf ? path.join(cpuProf, `${name}.gaps.json`) : undefined;
       const config = { ...edit, project, from: options.from, samples: options.samples, warmup: options.warmup, highPriority: options.highPriority, json, gaps, noFlowReuse: options.noFlowReuse, heapProbe: heapProbe && `${heapProbe}.${name}`, windows: cpuProf && path.join(cpuProf, `${name}.windows.json`), startingValues: options.startingValues };
       const profile = cpuProf ? ["--cpu-prof", "--cpu-prof-dir", cpuProf, "--cpu-prof-name", `${name}.cpuprofile`] : [];
-      const run = spawnSync(process.execPath, ["--max-old-space-size=4096", "--expose-gc", ...profile, script, JSON.stringify(config)], { stdio: "inherit", windowsHide: true });
-      if (run.status !== 0) failed = true;
+      if (!(await runLoaded(machine, json, () => measureInProcess(script, profile, config)))) failed = true;
       else if (options.beside) reports.push({ label, report: JSON.parse(fs.readFileSync(json, "utf8")) });
       console.log("");
     }

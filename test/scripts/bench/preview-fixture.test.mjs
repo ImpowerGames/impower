@@ -16,10 +16,13 @@ import * as bench from "../../../scripts/bench/preview-bench.mjs";
 import { buildLoopFixture, buildPreviewFixture, writePreviewFixture } from "../../../scripts/bench/preview-fixture.mjs";
 import { BYPASS, GAPS } from "../../../scripts/bench/profile-groups.mjs";
 import { parseShareArgs, profileShares, repositoryPath } from "../../../scripts/bench/profile-shares.mjs";
+import { LOADED_PERCENT, WAIT_SECONDS } from "../../../scripts/bench/quiet-machine.mjs";
+import { acquire, acquireWaiting, slotFile } from "../../../scripts/test-suite-process.mjs";
 
 const { imageOptions, parseBenchArgs, tokenAround } = bench;
 
 const HERE = fileURLToPath(new URL("../../../scripts/bench", import.meta.url));
+const BENCH_TIMEOUT_MS = (WAIT_SECONDS + 600) * 1000;
 let failures = 0;
 const check = async (name, fn) => {
   try {
@@ -31,6 +34,49 @@ const check = async (name, fn) => {
     console.log(`  ${String(err.message).split("\n").join("\n  ")}`);
   }
 };
+
+await check("the benchmark waits for the run that holds the machine, or stops with its name (I-3488)", async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "bench-reservation-"));
+  const store = { root, census: () => [], memory: () => 8192 };
+  const args = ["--project", path.join(root, "no-project"), "--line", "1", "--word", "x"];
+  const lines = [];
+  const { log } = console;
+  console.log = (line) => lines.push(line);
+  try {
+    const holder = acquire("the holding suite", store);
+    const machine = (onWait) => ({ acquire: (run, options) => acquireWaiting(run, { ...options, ...store, pollMs: 10, onWait: (row) => (options.onWait(row), onWait?.()) }) });
+    await assert.rejects(bench.main([...args, "--wait", "0"], machine()), /no measurement was taken: .*the holding suite \(writer, slot 1, reserved\)/);
+    await assert.rejects(bench.main([...args, "--wait", "60"], machine(() => fs.existsSync(holder.file) && holder.release())), /ENOENT.*no-project/, "the run goes ahead once the machine is free");
+    assert.match(lines[0], /^waiting up to 60 s for the machine: A measurement runs alone/);
+    assert.equal(fs.existsSync(slotFile(root, 1)), false);
+  } finally {
+    console.log = log;
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+  assert.equal(parseBenchArgs(["--fixture", "--wait", "5"]).wait, 5);
+  assert.throws(() => parseBenchArgs(["--fixture", "--mode", "coverage", "--wait", "5"]), /--wait does not apply to --mode coverage/);
+});
+
+await check("the benchmark's report carries the CPU load before and during its run, and a loaded one is marked (I-3488)", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bench-load-"));
+  const json = path.join(dir, "report.json");
+  const lines = [];
+  const { log } = console;
+  console.log = (line) => lines.push(line);
+  try {
+    for (const [loads, loaded] of [[[5, 12], false], [[5, 90], true]]) {
+      const readings = [...loads];
+      const machine = { startLoad: () => () => readings.shift(), pause: async () => {} };
+      assert.equal(await bench.runLoaded(machine, json, () => (fs.writeFileSync(json, JSON.stringify({ mode: "edit" })), true)), true);
+      assert.deepEqual(JSON.parse(fs.readFileSync(json, "utf8")), { mode: "edit", load: { before: loads[0], during: loads[1], threshold: LOADED_PERCENT, loaded } });
+    }
+  } finally {
+    console.log = log;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+  assert.equal(lines[0], "machine CPU load: 5% before the run, 12% during it");
+  assert.match(lines[1], /90% during it, over the 30% limit: the timings are inconclusive/);
+});
 
 const { files, target } = buildPreviewFixture();
 const lines = files.get("main.sd").split("\n");
@@ -495,7 +541,7 @@ if (!esbuildInstalled) {
     const profiles = fs.mkdtempSync(path.join(os.tmpdir(), "impower-preview-bench-test-"));
     try {
       const json = path.join(profiles, "report");
-      const run = spawnSync(process.execPath, [path.join(HERE, "preview-bench.mjs"), "--fixture", "--options", "hero_angry", "--samples", "1", "--warmup", "0", "--high-priority", "--cpu-prof", profiles, "--json", json], { encoding: "utf8", timeout: 600_000, windowsHide: true });
+      const run = spawnSync(process.execPath, [path.join(HERE, "preview-bench.mjs"), "--fixture", "--options", "hero_angry", "--samples", "1", "--warmup", "0", "--high-priority", "--cpu-prof", profiles, "--json", json], { encoding: "utf8", timeout: BENCH_TIMEOUT_MS, windowsHide: true });
       assert.equal(run.status, 0, run.stdout + run.stderr);
       const reportOf = (mode) => JSON.parse(fs.readFileSync(`${json}.${mode}.json`, "utf8"));
       assert.deepEqual(reportOf("preview").options, ["hero_angry"]);
@@ -550,7 +596,7 @@ if (!esbuildInstalled) {
   });
 
   await check("the benchmark builds the statement chunks and re-emits one chunk per edit", () => {
-    const run = spawnSync(process.execPath, [path.join(HERE, "preview-bench.mjs"), "--fixture", "--mode", "preview", "--samples", "1", "--warmup", "1"], { encoding: "utf8", timeout: 600_000, windowsHide: true });
+    const run = spawnSync(process.execPath, [path.join(HERE, "preview-bench.mjs"), "--fixture", "--mode", "preview", "--samples", "1", "--warmup", "1"], { encoding: "utf8", timeout: BENCH_TIMEOUT_MS, windowsHide: true });
     assert.equal(run.status, 0, run.stdout + run.stderr);
     assert.match(run.stdout, /1 samples after 1 warm-up; route \d{3,} steps; heap \d+ MB/);
     assert.match(run.stdout, /heap after full collections: \d+(\.\d)? MB after the first sample/);
@@ -566,7 +612,7 @@ if (!esbuildInstalled) {
     const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "impower-preview-structural-"));
     try {
       const json = path.join(scratch, "report");
-      const run = spawnSync(process.execPath, [path.join(HERE, "preview-bench.mjs"), "--fixture", "--structural", "--samples", "3", "--warmup", "0", "--json", json], { encoding: "utf8", timeout: 600_000, windowsHide: true });
+      const run = spawnSync(process.execPath, [path.join(HERE, "preview-bench.mjs"), "--fixture", "--structural", "--samples", "3", "--warmup", "0", "--json", json], { encoding: "utf8", timeout: BENCH_TIMEOUT_MS, windowsHide: true });
       assert.equal(run.status, 0, run.stdout + run.stderr);
       assert.ok(run.stdout.includes(`mode edit, structural: line ${target.line} ${JSON.stringify(target.lineText)}`), run.stdout);
       assert.match(run.stdout, /restoredMatches: true/);
@@ -595,7 +641,7 @@ if (!esbuildInstalled) {
     const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "impower-preview-dialogue-"));
     try {
       const json = path.join(scratch, "report");
-      const run = spawnSync(process.execPath, [path.join(HERE, "preview-bench.mjs"), "--fixture", "--dialogue", "--accept", "{tr}", "--options", "{trust}", "--beside", "portrait", "--samples", "3", "--warmup", "0", "--json", json], { encoding: "utf8", timeout: 1_200_000, windowsHide: true });
+      const run = spawnSync(process.execPath, [path.join(HERE, "preview-bench.mjs"), "--fixture", "--dialogue", "--accept", "{tr}", "--options", "{trust}", "--beside", "portrait", "--samples", "3", "--warmup", "0", "--json", json], { encoding: "utf8", timeout: BENCH_TIMEOUT_MS, windowsHide: true });
       assert.equal(run.status, 0, run.stdout + run.stderr);
       const report = (name) => JSON.parse(fs.readFileSync(`${json}.${name}.json`, "utf8"));
       const typed = report("dialogue");
@@ -626,7 +672,7 @@ if (!esbuildInstalled) {
     const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "impower-preview-accept-"));
     try {
       const json = path.join(scratch, "report");
-      const run = spawnSync(process.execPath, [path.join(HERE, "preview-bench.mjs"), "--fixture", "--mode", "edit", "--options", "hero_angry", "--samples", "3", "--warmup", "1", "--json", json], { encoding: "utf8", timeout: 600_000, windowsHide: true });
+      const run = spawnSync(process.execPath, [path.join(HERE, "preview-bench.mjs"), "--fixture", "--mode", "edit", "--options", "hero_angry", "--samples", "3", "--warmup", "1", "--json", json], { encoding: "utf8", timeout: BENCH_TIMEOUT_MS, windowsHide: true });
       assert.equal(run.status, 0, run.stdout + run.stderr);
       const report = JSON.parse(fs.readFileSync(`${json}.edit.json`, "utf8"));
       assert.equal(report.acceptsPreview, true);
@@ -642,7 +688,7 @@ if (!esbuildInstalled) {
     const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "impower-preview-coverage-"));
     try {
       const json = path.join(scratch, "report");
-      const run = spawnSync(process.execPath, [path.join(HERE, "preview-bench.mjs"), "--fixture", "--mode", "coverage", "--json", json], { encoding: "utf8", timeout: 600_000, windowsHide: true });
+      const run = spawnSync(process.execPath, [path.join(HERE, "preview-bench.mjs"), "--fixture", "--mode", "coverage", "--json", json], { encoding: "utf8", timeout: BENCH_TIMEOUT_MS, windowsHide: true });
       assert.equal(run.status, 0, run.stdout + run.stderr);
       const report = JSON.parse(fs.readFileSync(`${json}.coverage.json`, "utf8"));
       assert.ok(report.statements > 1000 && report.emitted === report.statements, `${report.emitted} of ${report.statements}`);
@@ -658,7 +704,7 @@ if (!esbuildInstalled) {
     const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "impower-preview-packed-"));
     try {
       const json = path.join(scratch, "report");
-      const run = spawnSync(process.execPath, [path.join(HERE, "preview-bench.mjs"), "--fixture", "--mode", "packed", "--options", "hero_angry", "--samples", "3", "--warmup", "1", "--json", json], { encoding: "utf8", timeout: 600_000, windowsHide: true });
+      const run = spawnSync(process.execPath, [path.join(HERE, "preview-bench.mjs"), "--fixture", "--mode", "packed", "--options", "hero_angry", "--samples", "3", "--warmup", "1", "--json", json], { encoding: "utf8", timeout: BENCH_TIMEOUT_MS, windowsHide: true });
       assert.equal(run.status, 0, run.stdout + run.stderr);
       assert.match(run.stdout, /mode packed: line \d+ .*, replacing hero_concerned/);
       assert.match(run.stdout, /of the 13 made, warm-ups included, 0 differ from a fresh pack, 0 rebuild a part otherwise than the compiler built it and 0 hold nothing/);
@@ -697,9 +743,9 @@ if (!esbuildInstalled) {
       const json = path.join(scratch, "report");
       const probe = path.join(scratch, "heap");
       const profiles = path.join(scratch, "profiles");
-      const run = spawnSync(process.execPath, [path.join(HERE, "preview-bench.mjs"), "--fixture", "--mode", "cold", "--samples", "1", "--warmup", "0", "--json", json, "--heap-probe", probe], { encoding: "utf8", timeout: 600_000, windowsHide: true });
+      const run = spawnSync(process.execPath, [path.join(HERE, "preview-bench.mjs"), "--fixture", "--mode", "cold", "--samples", "1", "--warmup", "0", "--json", json, "--heap-probe", probe], { encoding: "utf8", timeout: BENCH_TIMEOUT_MS, windowsHide: true });
       assert.equal(run.status, 0, run.stdout + run.stderr);
-      const profiled = spawnSync(process.execPath, [path.join(HERE, "preview-bench.mjs"), "--fixture", "--mode", "cold", "--samples", "1", "--warmup", "0", "--cpu-prof", profiles], { encoding: "utf8", timeout: 600_000, windowsHide: true });
+      const profiled = spawnSync(process.execPath, [path.join(HERE, "preview-bench.mjs"), "--fixture", "--mode", "cold", "--samples", "1", "--warmup", "0", "--cpu-prof", profiles], { encoding: "utf8", timeout: BENCH_TIMEOUT_MS, windowsHide: true });
       assert.equal(profiled.status, 0, profiled.stdout + profiled.stderr);
       assert.match(run.stdout, /mode cold: 1 samples after 0 warm-up, a compiler of its own each/);
       const report = JSON.parse(fs.readFileSync(`${json}.cold.json`, "utf8"));
