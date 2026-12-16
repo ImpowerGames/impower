@@ -24,6 +24,7 @@ import {
   type PreviewLineParams,
 } from "@impower/spark-editor-protocol/src/protocols/textDocument/PreviewLineMessage";
 import { SynthFieldsMessage, type SynthFieldsParams, type SynthFieldsResult } from "@impower/spark-editor-protocol/src/protocols/textDocument/SynthFieldsMessage";
+import MORPH_INLINE_WORKER_STRING from "@impower/sparkdown/src/worker/morph.worker";
 import { getSynthFields } from "./utils/providers/getSynthFields";
 import { SparkdownLanguageServerWorkspace } from "./classes/SparkdownLanguageServerWorkspace";
 import { createImageCompositeOptions } from "./utils/providers/imagePreviewOptions";
@@ -71,10 +72,7 @@ try {
   const messageWriter = new BrowserMessageWriter(self);
   const connection = createConnection(messageReader, messageWriter);
 
-  const workspace = new SparkdownLanguageServerWorkspace(connection);
-  if (typeof self.addEventListener === "function") {
-    self.addEventListener("message", (event) => workspace.receiveMessage(event.data));
-  }
+  const workspace = new SparkdownLanguageServerWorkspace(connection, undefined, MORPH_INLINE_WORKER_STRING);
 
   const imageCompositeOptions = createImageCompositeOptions(workspace);
 
@@ -154,6 +152,12 @@ try {
     const result = await workspace.initialize(params);
     return { capabilities, ...result };
   });
+
+  connection.onShutdown(() => workspace.stopMorphBakes());
+  connection.onExit(() => workspace.stopMorphBakes());
+  if (typeof self.addEventListener === "function") {
+    self.addEventListener("message", (event) => workspace.receiveMessage(event.data));
+  }
 
   connection.onInitialized(async () => {
     const settings = await connection.workspace.getConfiguration("sparkdown");

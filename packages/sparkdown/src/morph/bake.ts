@@ -2043,17 +2043,40 @@ export function bakeMorphArtifact(input: MorphBakeInput, options?: MorphBakeOpti
 
 const macrotask = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
+export class MorphBakeTurns {
+  protected started?: number;
+  protected queue: Promise<void> = Promise.resolve();
+
+  constructor(
+    protected milliseconds: number,
+    protected now: () => number = () => performance.now(),
+  ) {}
+
+  get over(): boolean {
+    const now = this.now();
+    this.started ??= now;
+    return now - this.started >= this.milliseconds;
+  }
+
+  async next() {
+    this.queue = this.queue.then(macrotask);
+    await this.queue;
+    this.started = this.now();
+  }
+}
+
 export async function bakeMorphArtifactAsync(
   input: MorphBakeInput,
-  options: MorphBakeOptions & { signal?: AbortSignal; yieldEvery?: number } = {},
+  options: MorphBakeOptions & { signal?: AbortSignal; yieldEvery?: number; turns?: MorphBakeTurns } = {},
 ): Promise<MorphArtifact> {
   const steps = bakeSteps(input, options);
   const every = Math.max(1, options.yieldEvery ?? 4);
   let count = 0;
   for (;;) {
+    if (options.turns?.over) await options.turns.next();
     options.signal?.throwIfAborted();
     const next = steps.next();
     if (next.done) return next.value;
-    if (++count % every === 0) await macrotask();
+    if (!options.turns && ++count % every === 0) await macrotask();
   }
 }

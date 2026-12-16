@@ -35,6 +35,8 @@ import { decodeSVGSource } from "@impower/sparkdown/src/attributes";
 import { channelRefs, morphRefsForStruct, morphSourceToken } from "@impower/sparkdown/src/morph/channel";
 import { resolvePictureLook } from "@impower/sparkdown/src/morph/look";
 import type { ImagePick } from "@impower/sparkdown/src/compiler/utils/getImageComposite";
+import { MorphBaker } from "@impower/sparkdown/src/morph/baker";
+import { hashText } from "@impower/sparkdown/src/morph/hash";
 import { createMorphHost, type MorphHost } from "@impower/sparkdown/src/morph/hosts";
 import { layeredMorphArtwork } from "@impower/sparkdown/src/morph/layered";
 import { morphArtworkFiles, morphDiagnosticUri, morphEditorDiagnostics, type MorphEditorDiagnostic } from "@impower/sparkdown/src/morph/diagnostics";
@@ -126,7 +128,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
 
   _connection: Connection;
 
-  constructor(connection: Connection, profilerId?: string) {
+  constructor(connection: Connection, profilerId?: string, morphInlineWorkerContent?: string) {
     super(COMPILER_INLINE_WORKER_STRING, profilerId);
     this._fastTier = new FastTier([
       "characters",
@@ -141,6 +143,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     this._documents = this._fastTier.documents;
     this._documents.profilerId = profilerId;
     this._connection = connection;
+    this._morphInlineWorkerContent = morphInlineWorkerContent;
   }
 
   loadDocuments(config: {
@@ -539,7 +542,33 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
   protected static readonly MORPH_PREVIEW_WAIT_MS = 1500;
 
   protected get morphService() {
-    return (this._morphService ??= new MorphBakeService());
+    return (this._morphService ??= new MorphBakeService({ bake: this.morphBaker.bake }));
+  }
+
+  protected _morphInlineWorkerContent?: string;
+  protected _morphBaker?: MorphBaker;
+
+  protected get morphBaker() {
+    const content = this._morphInlineWorkerContent;
+    return (this._morphBaker ??= new MorphBaker(content ? { start: () => this.startMorphWorker(content) } : {}));
+  }
+
+  protected _morphWorkerUrl?: string;
+
+  protected startMorphWorker(content: string): Worker {
+    this._morphWorkerUrl ??= URL.createObjectURL(new Blob([content], { type: "text/javascript" }));
+    return new Worker(this._morphWorkerUrl);
+  }
+
+  protected morphBakesStopped = false;
+
+  stopMorphBakes() {
+    this.morphBakesStopped = true;
+    for (const batch of this.morphBakeBatches.values()) batch.abort();
+    this.morphBakeBatches.clear();
+    this.morphBaker.stop();
+    if (this._morphWorkerUrl) URL.revokeObjectURL(this._morphWorkerUrl);
+    this._morphWorkerUrl = undefined;
   }
 
   protected get morphDiagnostics() {
@@ -552,7 +581,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     return (this._morphBakeBatches ??= new Map());
   }
 
-  protected _decodedArtwork?: WeakMap<object, { data: string; text: string }>;
+  protected _decodedArtwork?: WeakMap<object, { data: string; text: string; hash: string }>;
 
   protected morphHost(program: SparkProgram): MorphHost {
     return createMorphHost({
@@ -570,7 +599,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     });
   }
 
-  protected readMorphSource(program: SparkProgram | undefined, ref: MorphRef): { text: string; uri?: string } | undefined {
+  protected readMorphSource(program: SparkProgram | undefined, ref: MorphRef): { text: string; hash?: string; uri?: string } | undefined {
     if (!program) return undefined;
     const image = ref.layered ? undefined : getContextEntry(program.context, "image", ref.image);
     if (!image) {
@@ -579,19 +608,23 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     }
     const uri = typeof image?.uri === "string" ? image.uri : undefined;
     const file = uri ? this._watchedFiles.get(uri) : undefined;
-    const text =
-      file?.text ||
-      (file?.data ? this.decodedArtwork(file, file.data) : undefined) ||
-      (typeof image?.data === "string" && image.data ? this.decodedArtwork(image, image.data) : undefined);
-    return text ? { text, ...(uri ? { uri } : {}) } : undefined;
+    const artwork =
+      this.decodedArtwork(file, file?.text) ??
+      this.decodedArtwork(file, file?.data) ??
+      this.decodedArtwork(image, image.data);
+    return artwork ? { text: artwork.text, hash: artwork.hash, ...(uri ? { uri } : {}) } : undefined;
   }
 
-  protected decodedArtwork(holder: object, data: string): string {
-    const decoded = (this._decodedArtwork ??= new WeakMap()).get(holder);
-    if (decoded?.data === data) return decoded.text;
-    const text = decodeSVGSource(data);
-    this._decodedArtwork.set(holder, { data, text });
-    return text;
+  protected decodedArtwork(holder: object | undefined, data: unknown): { text: string; hash: string } | undefined {
+    if (!holder || typeof data !== "string" || !data) return undefined;
+    const cache = (this._decodedArtwork ??= new WeakMap());
+    let decoded = cache.get(holder);
+    if (decoded?.data !== data) {
+      const text = decodeSVGSource(data);
+      decoded = { data, text, hash: hashText(text) };
+      cache.set(holder, decoded);
+    }
+    return decoded.text ? decoded : undefined;
   }
 
   protected morphRefs(program: SparkProgram): MorphConsumer[] {
@@ -688,6 +721,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
   }
 
   protected bakeProgramMorphs(program: SparkProgram, owner: string | undefined) {
+    if (this.morphBakesStopped) return;
     const consumers = this.programMorphRefs(program);
     this.pruneMorphDiagnostics(new Set([program, ...this._entryPrograms.values()]));
     const pending = new Map<string, { variant: string; ref: MorphRef }>();
@@ -704,13 +738,13 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     if (owner) this.morphBakeBatches.set(owner, controller);
     const host = owner ? this.entryMorphHost(owner) : this.morphHost(program);
     const requests = [...pending.values()].map(({ variant, ref }) =>
-      host.resolve(ref, { signal: controller.signal }).then(
+      host.resolve(ref, { signal: controller.signal, variant }).then(
         (handle) => {
           this.recordMorphDiagnostics(ref.key, handle.artifact.diagnostics);
           handle.release();
         },
         (error) => {
-          if (controller.signal.aborted) return;
+          if (controller.signal.aborted || this.morphBakesStopped) return;
           this.recordMorphDiagnostics(ref.key, [
             {
               code: "source-unreadable",
@@ -726,7 +760,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     superseded?.abort();
     void Promise.allSettled(requests).then(() => {
       if (owner && this.morphBakeBatches.get(owner) === controller) this.morphBakeBatches.delete(owner);
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted || this.morphBakesStopped) return;
       if (owner && this._entryPrograms.get(owner) !== program) return;
       const shown = this.shownMorphs.get(program);
       this.shownMorphs.delete(program);

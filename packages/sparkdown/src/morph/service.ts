@@ -65,11 +65,47 @@ const abortError = (signal?: AbortSignal) =>
 
 export const morphArtifactBytes = (artifact: MorphArtifact) => JSON.stringify(artifact).length * 2;
 
+export type MorphBake = (
+  input: MorphBakeInput,
+  options: { signal: AbortSignal; geometry: MorphGeometryCache; source: string },
+) => Promise<MorphArtifact>;
+
+export class MorphGeometryStore {
+  protected sources = new Map<string, Map<string, MorphGeometryEntry>>();
+
+  constructor(protected limits: Pick<MorphCacheLimits, "maxSources" | "maxGeometryPerSource"> = MORPH_CACHE_DEFAULTS) {}
+
+  get size() {
+    return this.sources.size;
+  }
+
+  delete(source: string) {
+    this.sources.delete(source);
+  }
+
+  for(source: string): MorphGeometryCache {
+    const store = this.sources.get(source) ?? new Map<string, MorphGeometryEntry>();
+    this.sources.delete(source);
+    this.sources.set(source, store);
+    while (this.sources.size > this.limits.maxSources) {
+      this.sources.delete(this.sources.keys().next().value!);
+    }
+    const limit = this.limits.maxGeometryPerSource;
+    return {
+      get: (key) => store.get(key),
+      set: (key, morph) => {
+        store.set(key, morph);
+        while (store.size > limit) store.delete(store.keys().next().value!);
+      },
+    };
+  }
+}
+
 export interface MorphBakeServiceOptions {
   limits?: Partial<MorphCacheLimits>;
   createObjectURL?: (blob: Blob) => string;
   revokeObjectURL?: (url: string) => void;
-  bake?: (input: MorphBakeInput, options: { signal: AbortSignal; geometry: MorphGeometryCache }) => Promise<MorphArtifact>;
+  bake?: MorphBake;
   now?: () => number;
 }
 
@@ -77,11 +113,12 @@ export class MorphBakeService {
   readonly limits: MorphCacheLimits;
   protected entries = new Map<string, Entry>();
   protected flights = new Map<string, Flight>();
-  protected geometry = new Map<string, Map<string, MorphGeometryEntry>>();
+  protected geometry: MorphGeometryStore;
   protected listeners = new Set<(event: MorphCacheEvent) => void>();
 
   constructor(protected options: MorphBakeServiceOptions = {}) {
     this.limits = { ...MORPH_CACHE_DEFAULTS, ...options.limits };
+    this.geometry = new MorphGeometryStore(this.limits);
   }
 
   request(
@@ -135,9 +172,9 @@ export class MorphBakeService {
         const release = await this.bakeSlot(signal);
         baking = (this.options.now ?? (() => performance.now()))();
         try {
-          const geometry = this.geometryFor(loaded.source);
+          const geometry = this.geometry.for(loaded.source);
           artifact = this.options.bake
-            ? await this.options.bake(loaded.input, { signal, geometry })
+            ? await this.options.bake(loaded.input, { signal, geometry, source: loaded.source })
             : await bakeMorphArtifactAsync(loaded.input, { signal, geometry });
         } finally {
           release();
@@ -256,28 +293,6 @@ export class MorphBakeService {
       bytes -= entry.bytes;
       this.drop(entry, "limit");
     }
-  }
-
-  protected geometryFor(source: string): MorphGeometryCache {
-    let pairs = this.geometry.get(source);
-    if (pairs) {
-      this.geometry.delete(source);
-    } else {
-      pairs = new Map();
-    }
-    this.geometry.set(source, pairs);
-    while (this.geometry.size > this.limits.maxSources) {
-      this.geometry.delete(this.geometry.keys().next().value!);
-    }
-    const limit = this.limits.maxGeometryPerSource;
-    const store = pairs;
-    return {
-      get: (key) => store.get(key),
-      set: (key, morph) => {
-        store.set(key, morph);
-        while (store.size > limit) store.delete(store.keys().next().value!);
-      },
-    };
   }
 
   invalidate(match: (entry: { key: string; uri?: string; source?: string }) => boolean) {
