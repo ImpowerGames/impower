@@ -73,16 +73,34 @@ define morph.blink {
     expect(morphMessages(variableForm)).toEqual(morphMessages(literalForm));
   });
 
-  test("a replay `to` written as a variable is not compared with `from`", () => {
-    const text = `const t = 0.5 + 0.5
+  const span = (from: string, to: string) => `const t = 0.5 + 0.5
 define morph.blink {
   replay {
     chance = 0.5
-    from = 1
-    to = t
+    from = ${from}
+    to = ${to}
   }
 }`;
-    expect(morphMessages(text).filter((message) => message.includes("turns back"))).toEqual([]);
+  const turnsBack = (text: string) => morphMessages(text).filter((message) => message.includes("turns back"));
+
+  test.each([
+    ["0.9", "t"],
+    ["t", "0.1"],
+    ["t", "t"],
+  ])("a replay `from = %s` with `to = %s` that some value of the variable satisfies is not reported", (from, to) => {
+    expect(turnsBack(span(from, to))).toEqual([]);
+  });
+
+  test("a replay `from` at the end of the play is reported though `to` is a variable", () => {
+    expect(turnsBack(span("1", "t"))).toEqual([
+      "`replay` turns back at `to` and resumes from `from`, so `from` must be below `to`, and `from` is `1`, the end of the play.",
+    ]);
+  });
+
+  test("a replay `to` at the start of the play is reported though `from` is a variable", () => {
+    expect(turnsBack(span("t", "0"))).toEqual([
+      "`replay` turns back at `to` and resumes from `from`, so `from` must be below `to`, and `to` is `0`, the start of the play.",
+    ]);
   });
 
   test("a replay `delay_min` with no `delay_max` is still reported, written as a variable or a literal", () => {

@@ -1061,14 +1061,22 @@ function replayPairProblems(
   variable: (field: string) => boolean,
 ): { field: string; message: string }[] {
   const problems: { field: string; message: string }[] = [];
-  if (variable("from") || variable("to")) return [...replayDelayProblems(replay, variable)];
-  const from = replay["from"] === undefined ? 0 : parseMorphSpan(replay["from"]);
-  const to = replay["to"] === undefined ? 1 : parseMorphSpan(replay["to"]);
-  if (from !== undefined && to !== undefined && from >= to) {
-    problems.push({
-      field: "to",
-      message: `\`replay\` turns back at \`to\` and resumes from \`from\`, so \`from\` must be below \`to\`: \`from\` is ${describeValue(replay["from"] ?? "0%")} and \`to\` is ${describeValue(replay["to"] ?? "100%")}.`,
-    });
+  const fromVariable = variable("from");
+  const toVariable = variable("to");
+  const from = fromVariable || replay["from"] === undefined ? 0 : parseMorphSpan(replay["from"]);
+  const to = toVariable || replay["to"] === undefined ? 1 : parseMorphSpan(replay["to"]);
+  const turnsBack = "`replay` turns back at `to` and resumes from `from`, so `from` must be below `to`";
+  if (from !== undefined && to !== undefined && from >= to && !(fromVariable && toVariable)) {
+    if (toVariable) {
+      problems.push({ field: "from", message: `${turnsBack}, and \`from\` is ${describeValue(replay["from"])}, the end of the play.` });
+    } else if (fromVariable) {
+      problems.push({ field: "to", message: `${turnsBack}, and \`to\` is ${describeValue(replay["to"])}, the start of the play.` });
+    } else {
+      problems.push({
+        field: "to",
+        message: `${turnsBack}: \`from\` is ${describeValue(replay["from"] ?? "0%")} and \`to\` is ${describeValue(replay["to"] ?? "100%")}.`,
+      });
+    }
   }
   problems.push(...replayDelayProblems(replay, variable));
   return problems;
