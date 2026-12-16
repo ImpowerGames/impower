@@ -155,6 +155,9 @@ try {
 
   connection.onShutdown(() => workspace.stopMorphBakes());
   connection.onExit(() => workspace.stopMorphBakes());
+  if (typeof self.addEventListener === "function") {
+    self.addEventListener("message", (event) => workspace.receiveMessage(event.data));
+  }
 
   connection.onInitialized(async () => {
     const settings = await connection.workspace.getConfiguration("sparkdown");

@@ -26,16 +26,29 @@ export const EXPECTED_SELECTOR_TYPES: DerivedTable<DeclarationKey, readonly stri
   equal: sameStrings,
 };
 
-export const ASSIGNED_VALUE_TYPE: DerivedTable<DeclarationKey, string | undefined> = {
+export interface AssignedValueType {
+  typeOf: string;
+  holdsNumber: boolean;
+}
+
+const holdsNumber = (value: string) => value.trim() !== "" && Number.isFinite(Number(value));
+
+export const ASSIGNED_VALUE_TYPE: DerivedTable<DeclarationKey, AssignedValueType | undefined> = {
   name: "assignedValueType",
   compute: ([type, name, property], read) => {
     if (!type || !property) return undefined;
     const value: any = readProperty(property, read.entry(type, name || "$default"));
     if (value === undefined) return undefined;
     if (typeof value === "object" && value !== null && "$name" in value && !value.$type) return undefined;
-    return typeof value;
+    return { typeOf: typeof value, holdsNumber: typeof value === "string" && holdsNumber(value) };
   },
+  equal: (a, b) => a?.typeOf === b?.typeOf && a?.holdsNumber === b?.holdsNumber,
 };
+
+export const satisfiesExpectedType = (assigned: AssignedValueType, expected: ExpectedPropertyValue) =>
+  assigned.typeOf === expected.typeOf ||
+  (expected.named && assigned.typeOf === "string") ||
+  (expected.typeOf === "number" && assigned.holdsNumber);
 
 const definedRecursive = (recursive: unknown) => recursive != null;
 
