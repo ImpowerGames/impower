@@ -85,6 +85,18 @@ const NOTES_TEXT = `scene notes
 end
 `;
 
+const NOTES_MORPH = `const lamp = 1
+
+define morph.glow {
+  unless = mouth.faded
+  keyframes {
+    from { mouth { state = closed } }
+    to { mouth { state = open } }
+  }
+}
+
+`;
+
 const SHIFTED = `const other = 1
 
 define morph.bend {
@@ -158,9 +170,9 @@ const positionOf = (text: string, offset: number) => {
   return { line: before.length - 1, character: before.at(-1)!.length };
 };
 
-const session = (source = TEXT) => {
-  const compiler = configured(source, NOTES_TEXT);
-  const texts: Record<string, string> = { [MAIN]: source, [NOTES]: NOTES_TEXT };
+const session = (source = TEXT, notes = NOTES_TEXT) => {
+  const compiler = configured(source, notes);
+  const texts: Record<string, string> = { [MAIN]: source, [NOTES]: notes };
   let version = 1;
   const program = compile(compiler);
   return {
@@ -270,6 +282,22 @@ describe("morph checks reuse their results when an edit changes nothing they rea
       expect(diagnosticsOf(edit.replace(find, by))).toEqual(diagnosticsOf(edit.cold()));
       expect(edit.compiler.morphWorkStats.issueCollections).toBe(collections);
     }
+  });
+
+  test.each([
+    ["first", MAIN, "const other = 1", "const other = 1\nconst more = 2"],
+    ["second", NOTES, "const lamp = 1", "const lamp = 1\nconst wick = 2"],
+  ])("with morphs in two scripts, lines added above the morphs of the %s move the diagnostics of that script alone", (_which, uri, find, by) => {
+    const edit = session(SHIFTED, NOTES_MORPH + NOTES_TEXT);
+    const reported = (program: SparkProgram, script: string) => diagnosticsOf(program).filter((d) => JSON.parse(d)[0] === script);
+    expect(reported(edit.program, NOTES).join("\n")).toContain("`faded`");
+    const before = { ...edit.compiler.morphWorkStats };
+    const program = edit.replace(find, by, uri);
+    const still = uri === MAIN ? NOTES : MAIN;
+    expect(edit.compiler.morphWorkStats).toEqual(before);
+    expect(reported(program, still)).toEqual(reported(edit.program, still));
+    expect(reported(program, uri)).not.toEqual(reported(edit.program, uri));
+    expect(diagnosticsOf(program)).toEqual(diagnosticsOf(edit.cold()));
   });
 
   test("a preview that shifts the morphs leaves the compiled text's diagnostics in place", () => {
