@@ -4522,7 +4522,7 @@ export function readLuauPlainValue(node: SyntaxNodeLike, documentText: string): 
   if (isNumber(node)) return plainNumber(text, at(from, to));
   if (isQuotedString(node)) {
     const token = { kind: "string" as const, text };
-    if (!isFinished(token) || (text.startsWith('"') && hasInterpolation(node))) return null;
+    if (!isFinished(token) || (node.name === "LuauDoubleQuotedString" && hasInterpolation(node))) return null;
     const value = quotedValue(text.slice(1, text.length - 1));
     return value === undefined ? null : new AstExprConstantString(at(from, to), value, QuoteStyle.QuotedSimple);
   }
@@ -4531,16 +4531,35 @@ export function readLuauPlainValue(node: SyntaxNodeLike, documentText: string): 
     return new AstExprConstantBool(at(from, to), text === "true");
   }
   if (node.name === "LuauArithmeticOperation") return plainNegation(node, documentText, at);
-  if (node.name === "LuauAccessPath") {
-    const dot = text.indexOf(".");
-    const kind = text.slice(0, dot);
-    const name = text.slice(dot + 1);
-    if (dot < 0 || !plainName(kind) || !plainName(name)) return null;
-    const global = new AstExprGlobal(at(from, from + dot), kind);
-    const nameLocation = at(from + dot + 1, to);
-    return new AstExprIndexName(at(from, to), global, name, nameLocation, index.position(from + dot), ".");
-  }
+  if (node.name === "LuauAccessPath") return plainReference(node, documentText, from, to, at);
   return null;
+}
+
+function plainReference(
+  node: SyntaxNodeLike,
+  documentText: string,
+  from: number,
+  to: number,
+  at: (begin: number, end: number) => Location,
+): AstExpr | null {
+  const content = findChildByName(node, "LuauAccessPath_content");
+  const parts: SyntaxNodeLike[] = [];
+  for (let child = content?.firstChild ?? null; child; child = child.nextSibling) {
+    if (child.name !== "LuauAccessPart" || parts.length === 2) return null;
+    parts.push(child);
+  }
+  const [base, access] = parts;
+  const kind = base && findDescendant(base, "LuauVariableName");
+  const accessor = access && findChildByName(access, "LuauPropertyAccessor");
+  const operator = accessor && findDescendant(accessor, "LuauAccessorOperator");
+  const name = accessor && findDescendant(accessor, "LuauPropertyName");
+  if (!kind || !operator || !name) return null;
+  if (kind.from !== from || operator.from !== kind.to || name.from !== operator.to || name.to !== to) return null;
+  const kindText = documentText.slice(kind.from, kind.to);
+  const nameText = documentText.slice(name.from, name.to);
+  if (documentText.slice(operator.from, operator.to) !== "." || !plainName(kindText) || !plainName(nameText)) return null;
+  const global = new AstExprGlobal(at(kind.from, kind.to), kindText);
+  return new AstExprIndexName(at(from, to), global, nameText, at(name.from, name.to), at(operator.from, operator.to).begin, ".");
 }
 
 export function readLuauExpression(nodes: SyntaxNodeLike | readonly SyntaxNodeLike[], documentText: string): { expr: AstExpr; errors: LuauSyntaxError[] } {
