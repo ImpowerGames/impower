@@ -3843,7 +3843,7 @@ function hasClosingBacktick(text: string, node: SyntaxNodeLike): boolean {
   return !!end && /`/.test(text.slice(end.from, end.to));
 }
 
-function isFinished(token: Token): boolean {
+function isFinished(token: Pick<Token, "kind" | "text">): boolean {
   const text = token.text;
   if (token.kind === "rawstring") {
     const open = /^\[=*\[/.exec(text)?.[0];
@@ -4486,6 +4486,61 @@ export function readLuauStatementCandidate(
   }
   const result = readUnit("block", tokenizer, [], 1, index.position(from), options, to);
   return { root: result.root, errors: result.errors };
+}
+
+const PLAIN_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
+const plainName = (text: string): boolean => PLAIN_NAME.test(text) && !KEYWORDS.has(text);
+
+function plainNumber(text: string, location: Location): AstExprConstantNumber | null {
+  const value = numberValue(text);
+  return value === undefined ? null : new AstExprConstantNumber(location, value);
+}
+
+function plainNegation(node: SyntaxNodeLike, documentText: string, at: (begin: number, end: number) => Location): AstExpr | null {
+  const content = findChildByName(node, "LuauArithmeticOperation_content");
+  const parts: SyntaxNodeLike[] = [];
+  for (let child = content?.firstChild ?? null; child; child = child.nextSibling) {
+    if (isComment(child) || isWhitespace(child)) continue;
+    parts.push(child);
+  }
+  const [operator, operand] = parts;
+  if (parts.length !== 2 || operator!.name !== "LuauArithmeticOperator" || !isNumber(operand!)) return null;
+  const [opFrom, opTo] = trimmedRange(documentText, operator!.from, operator!.to);
+  if (documentText.slice(opFrom, opTo) !== "-") return null;
+  const [numberFrom, numberTo] = trimmedRange(documentText, operand!.from, operand!.to);
+  const number = plainNumber(documentText.slice(numberFrom, numberTo), at(numberFrom, numberTo));
+  return number ? new AstExprUnary(at(opFrom, numberTo), UnaryOp.Minus, number) : null;
+}
+
+export function readLuauPlainValue(node: SyntaxNodeLike, documentText: string): AstExpr | null {
+  const [from, to] = trimmedRange(documentText, node.from, node.to);
+  if (from === to) return null;
+  const index = lineIndex(documentText);
+  const at = (begin: number, end: number) => new Location(index.position(begin), index.position(end));
+  const text = documentText.slice(from, to);
+  if (isNumber(node)) return plainNumber(text, at(from, to));
+  if (isQuotedString(node)) {
+    const token = { kind: "string" as const, text };
+    if (!isFinished(token) || (text.startsWith('"') && hasInterpolation(node))) return null;
+    const value = quotedValue(text.slice(1, text.length - 1));
+    return value === undefined ? null : new AstExprConstantString(at(from, to), value, QuoteStyle.QuotedSimple);
+  }
+  if (node.name === "LuauBoolean") {
+    if (text !== "true" && text !== "false") return null;
+    return new AstExprConstantBool(at(from, to), text === "true");
+  }
+  if (node.name === "LuauArithmeticOperation") return plainNegation(node, documentText, at);
+  if (node.name === "LuauAccessPath") {
+    const dot = text.indexOf(".");
+    const kind = text.slice(0, dot);
+    const name = text.slice(dot + 1);
+    if (dot < 0 || !plainName(kind) || !plainName(name)) return null;
+    const global = new AstExprGlobal(at(from, from + dot), kind);
+    const nameLocation = at(from + dot + 1, to);
+    return new AstExprIndexName(at(from, to), global, name, nameLocation, index.position(from + dot), ".");
+  }
+  return null;
 }
 
 export function readLuauExpression(nodes: SyntaxNodeLike | readonly SyntaxNodeLike[], documentText: string): { expr: AstExpr; errors: LuauSyntaxError[] } {

@@ -82,7 +82,7 @@ import {
   reportBodySyntaxErrors,
   reportReadingErrors,
 } from "../expression/lowerFunction";
-import { methodSyntaxErrors, positionAt, rangeOf, readBlockAst, readExpressionAst, type LuauSource } from "../utils/luauAst";
+import { methodSyntaxErrors, positionAt, rangeOf, readBlockAst, readExpressionAst, readPlainValueAst, type LuauSource } from "../utils/luauAst";
 import { withMessageLines } from "../../typecheck/messageLines";
 import { lowerStatements } from "../lower";
 import { findChildByName } from "../utils/alternatorArms";
@@ -819,6 +819,8 @@ export function propertyValueNodes<N extends SyntaxNodeLike>(
     if (isDefineMember(next) || VALUE_ENDS.has(next.name)) break;
     candidates.push(next as NodeOf<N>);
   }
+  const plain = valueNodes.some((node) => !isTrivia(node)) ? readPlainValueAst(candidates, ctx) : null;
+  if (plain) return { opNode: opNode as NodeOf<N> | undefined, consumed: valueNodes, reading: plain };
   const continued = readExpressionAst(candidates, ctx);
   const end = continued ? rangeOf(continued.expr.location, ctx).to : propNode.to;
   const consumed = end <= propNode.to ? valueNodes : candidates.filter((node) => node.from < end);

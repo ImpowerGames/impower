@@ -8,12 +8,14 @@ import {
   readLuauBlock,
   readLuauExpression,
   readLuauMethod,
+  readLuauPlainValue,
   readLuauStatements,
   type LuauAstUnit,
   type LuauSyntaxError,
 } from "../../typecheck/readLuauAst";
 import type { LowerContext } from "../context";
 import { reportNestedAlternators } from "./alternatorArms";
+import { isTrivia } from "./validateDefineStructure";
 
 export interface LuauSource<N extends SyntaxNodeLike = SyntaxNode> {
   top: N;
@@ -106,6 +108,20 @@ export function readExpressionAst<N extends SyntaxNodeLike>(
   const { expr, errors } = readLuauExpression(nodes, documentText(ctx));
   reportNestedAlternators(expr, ctx);
   return { expr, source: { top: topOf(first), errors: end === undefined ? errors : endingAt(errors, end, ctx) } };
+}
+
+export function readPlainValueAst<N extends SyntaxNodeLike>(
+  nodes: readonly N[],
+  ctx: LowerContext,
+): { expr: import("../../typecheck/Ast").AstExpr; source: LuauSource<N> } | null {
+  let value: N | undefined;
+  for (const node of nodes) {
+    if (isTrivia(node)) continue;
+    if (value) return null;
+    value = node;
+  }
+  const expr = value ? readLuauPlainValue(value, documentText(ctx)) : null;
+  return value && expr ? { expr, source: { top: topOf(value), errors: [] } } : null;
 }
 
 // value-level: a reading error's message, naming the token it found
