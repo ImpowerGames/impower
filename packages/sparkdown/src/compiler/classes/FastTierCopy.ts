@@ -1,7 +1,9 @@
 import type { RangeSet } from "@codemirror/state";
 import type { Tree } from "@lezer/common";
+import { scriptLintDiagnostics } from "../lint/scriptLints";
 import type { SparkProgram } from "../types/SparkProgram";
 import { fastTierDiagnostics, NO_RULE_DIAGNOSTICS, type FastTierDiagnostics, type RuleDiagnostics } from "../utils/fastTierDiagnostics";
+import { loweringDiagnostics, type LoweredStatements } from "../utils/loweringDiagnostics";
 import { evaluatedIn, type PassWorkCounter } from "../utils/passWork";
 import type { ScriptFacts } from "../validators/contracts";
 import type { Diagnostic as ValidationMark } from "./annotators/ValidationAnnotator";
@@ -17,12 +19,14 @@ export interface FastTierScripts {
   tree(uri: string): Tree | undefined;
   validations(uri: string): RangeSet<SparkdownAnnotation<ValidationMark>>;
   facts(uri: string): ScriptFacts | undefined;
+  lowered(uri: string): LoweredStatements | undefined;
   luau(uri: string): boolean;
 }
 
 interface Kept {
   validations: RangeSet<SparkdownAnnotation<ValidationMark>>;
   rules: RuleDiagnostics;
+  compilations: LoweredStatements["compilations"] | undefined;
   luau: boolean;
   fast: FastTierDiagnostics;
 }
@@ -43,15 +47,19 @@ export class FastTierCopy {
       const luau = scripts.luau(uri);
       const facts = tree ? scripts.facts(uri) : undefined;
       const rules = tree && facts ? this.scriptRules.diagnostics(document, tree, facts, counter) : NO_RULE_DIAGNOSTICS;
+      const lowered = scripts.lowered(uri);
+      const compilations = lowered?.compilations;
       const kept = tree ? this._kept.get(tree) : undefined;
       let fast: FastTierDiagnostics;
-      if (kept && kept.validations === validations && kept.rules === rules && kept.luau === luau) {
+      if (kept && kept.validations === validations && kept.rules === rules && kept.compilations === compilations && kept.luau === luau) {
         work.reused += validations.size;
         fast = kept.fast;
       } else {
         evaluatedIn(work, uri, validations.size);
-        fast = fastTierDiagnostics(uri, document, tree, validations, { luau, rules });
-        if (tree) this._kept.set(tree, { validations, rules, luau, fast });
+        const lowering = lowered && loweringDiagnostics(uri, document, lowered);
+        const lints = tree && scriptLintDiagnostics(uri, document, tree, counter);
+        fast = fastTierDiagnostics(uri, document, tree, validations, { luau, rules, lowering, lints });
+        if (tree) this._kept.set(tree, { validations, rules, compilations, luau, fast });
       }
       if (fast.diagnostics.length > 0) {
         ((program.diagnostics ??= {})[uri] ??= []).push(...fast.diagnostics);
