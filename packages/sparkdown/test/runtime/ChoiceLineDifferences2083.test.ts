@@ -265,7 +265,7 @@ describe("choice text is highlighted as the choice reads it (#2083)", () => {
       const [unclosed, closedAfter, closedBefore] = spanLines(interpolation);
       const bold = async (line: string, word: string) =>
         (await scopesOf(line, word)).includes("markup.other.bold.sd");
-      expect(await bold(unclosed!, "away")).toBe(true);
+      expect(await bold(unclosed!, "away")).toBe(false);
       expect(await bold(closedAfter!, "away")).toBe(true);
       expect(await bold(closedAfter!, "now")).toBe(false);
       expect(await bold(closedBefore!, "away")).toBe(false);

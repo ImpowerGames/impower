@@ -17001,12 +17001,12 @@
   {
    "id": "plain-styled-5",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    +*{#{{1}}} b* **{x}** `{x}`\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
-   "first": "+*1 b* <b=2>true</b> `{x}`\n|BEAT|Body.\n|BEAT|",
+   "first": "+<b=1>1 b</b> <b=2>true</b> `{x}`\n|BEAT|Body.\n|BEAT|",
    "choices": [],
    "runs": [],
    "rt": [],
    "diags": [],
-   "scopes": "69f6351c"
+   "scopes": "23d756ac"
   },
   {
    "id": "plain-styled-6",
@@ -17047,17 +17047,17 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + if x *{#{{1}}} b* **{x}**\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "*1 b* <b=2>true</b>"
+    "<b=1>1 b</b> <b=2>true</b>"
    ],
    "runs": [
     {
-     "out": "*1 b* <b=2>true</b>\nBody.\n",
+     "out": "<b=1>1 b</b> <b=2>true</b>\nBody.\n",
      "errs": []
     }
    ],
    "rt": [],
    "diags": [],
-   "scopes": "84c67d51"
+   "scopes": "9d1eb9a3"
   },
   {
    "id": "plain-styled-9",
@@ -17077,17 +17077,17 @@
    "class": "A",
    "first": "",
    "choices": [
-    "Go *Say a**far 1 away* nowGo"
+    "Go <b=1>Say a**far 1 away</b> nowGo"
    ],
    "runs": [
     {
-     "out": "Go *Say a**far 1 away* nowGo\nBody.\n",
+     "out": "Go <b=1>Say a**far 1 away</b> nowGo\nBody.\n",
      "errs": []
     }
    ],
    "rt": [],
    "diags": [],
-   "scopes": "5cf487af"
+   "scopes": "df2c5505"
   },
   {
    "id": "plain-styled-11",
@@ -17175,17 +17175,17 @@
    "class": "A",
    "first": "",
    "choices": [
-    "*far a away* true*"
+    "<b=1>far a away</b> true*"
    ],
    "runs": [
     {
-     "out": "*far a away* true*\nBody.\n",
+     "out": "<b=1>far a away</b> true*\nBody.\n",
      "errs": []
     }
    ],
    "rt": [],
    "diags": [],
-   "scopes": "83a6a314"
+   "scopes": "be5295d0"
   },
   {
    "id": "plain-styled-17",
@@ -17640,7 +17640,7 @@
     "RUNTIME ERROR: 'main' line 5: attempt to perform arithmetic (idiv) on boolean and number"
    ],
    "diags": [],
-   "scopes": "e66c727e"
+   "scopes": "596da79a"
   },
   {
    "id": "plain-styled-45",
@@ -17740,11 +17740,11 @@
    "class": "B",
    "first": "",
    "choices": [
-    "*far 1 away* now true end"
+    "<b=1>far 1 away</b> now true end"
    ],
    "runs": [
     {
-     "out": "*far 1 away* now true end\n",
+     "out": "<b=1>far 1 away</b> now true end\n",
      "errs": []
     }
    ],
@@ -17755,7 +17755,7 @@
     "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
-   "scopes": "abc1f59d"
+   "scopes": "02590673"
   },
   {
    "id": "plain-styled-52",
@@ -17779,17 +17779,17 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    * {#{1}}*a {#{1}} b* *{#{{1}}} b* {x}\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "1<b=1>a 1 b</b> *1 b* true"
+    "1<b=1>a 1 b</b> <b=1>1 b</b> true"
    ],
    "runs": [
     {
-     "out": "1<b=1>a 1 b</b> *1 b* true\nBody.\n",
+     "out": "1<b=1>a 1 b</b> <b=1>1 b</b> true\nBody.\n",
      "errs": []
     }
    ],
    "rt": [],
    "diags": [],
-   "scopes": "380339bd"
+   "scopes": "cdca7ee3"
   },
   {
    "id": "plain-styled-54",
@@ -17847,17 +17847,17 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + (lbl) if x *far {\"\\n\"} away* *{#{{1}}} b*\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "<b=1>far\naway</b> *1 b*"
+    "<b=1>far\naway</b> <b=1>1 b</b>"
    ],
    "runs": [
     {
-     "out": "<b=1>far\naway</b> *1 b*\nBody.\n",
+     "out": "<b=1>far\naway</b> <b=1>1 b</b>\nBody.\n",
      "errs": []
     }
    ],
    "rt": [],
    "diags": [],
-   "scopes": "5413cf43"
+   "scopes": "b73a6021"
   },
   {
    "id": "plain-styled-58",
@@ -18203,17 +18203,17 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    +  *{\"hi\"}* .. *{#{{1}}} b*\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "<b=1>hi</b> .. *1 b*"
+    "<b=1>hi</b> .. <b=1>1 b</b>"
    ],
    "runs": [
     {
-     "out": "<b=1>hi</b> .. *1 b*\nBody.\n",
+     "out": "<b=1>hi</b> .. <b=1>1 b</b>\nBody.\n",
      "errs": []
     }
    ],
    "rt": [],
    "diags": [],
-   "scopes": "09aaead0"
+   "scopes": "262ff99e"
   },
   {
    "id": "plain-styled-81",
@@ -18268,34 +18268,34 @@
    "class": "A",
    "first": "",
    "choices": [
-    "<b=1>far a away</b> now *a *far a away* <b=1>far -> away</b>"
+    "<b=1>far a away</b> now *a <b=1>far a away</b> <b=1>far -> away</b>"
    ],
    "runs": [
     {
-     "out": "<b=1>far a away</b> now *a *far a away* <b=1>far -> away</b>\nBody.\n",
+     "out": "<b=1>far a away</b> now *a <b=1>far a away</b> <b=1>far -> away</b>\nBody.\n",
      "errs": []
     }
    ],
    "rt": [],
    "diags": [],
-   "scopes": "93d4c77f"
+   "scopes": "1045e9f3"
   },
   {
    "id": "plain-styled-85",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + if x *far {#{{{{1}}}}} away* now {#{{{1}}}}\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "*far 1 away* now 1"
+    "<b=1>far 1 away</b> now 1"
    ],
    "runs": [
     {
-     "out": "*far 1 away* now 1\nBody.\n",
+     "out": "<b=1>far 1 away</b> now 1\nBody.\n",
      "errs": []
     }
    ],
    "rt": [],
    "diags": [],
-   "scopes": "5b1a8392"
+   "scopes": "07a957e0"
   },
   {
    "id": "plain-styled-86",
@@ -18313,14 +18313,14 @@
    "id": "plain-styled-87",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + (lbl) *far {`a`} away* now *far {x --[[c]] + 1} away* now *{\"hi\"}*]\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "class": "B",
-   "first": "<b=1>far a away</b> now *far",
+   "first": "<b=1>far a away</b> now <b=1>far",
    "choices": [],
    "runs": [],
    "rt": [
     "RUNTIME ERROR: 'main' line 5: attempt to perform arithmetic (add) on boolean and number"
    ],
    "diags": [],
-   "scopes": "c672d40e"
+   "scopes": "755ffdf0"
   },
   {
    "id": "plain-styled-88",
@@ -18569,7 +18569,7 @@
   {
    "id": "plain-styled-103",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    +*far {#{{{{1}}}}} away* now *{\"hi\"}* *a {`b`} c* {x -- c}\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
-   "first": "+*far 1 away* now <b=1>hi</b> <b=1>a b c</b> true end\n|BEAT|",
+   "first": "+<b=1>far 1 away</b> now <b=1>hi</b> <b=1>a b c</b> true end\n|BEAT|",
    "choices": [],
    "runs": [],
    "rt": [],
@@ -18579,7 +18579,7 @@
     "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
-   "scopes": "bb2ac3c4"
+   "scopes": "4dbdd48a"
   },
   {
    "id": "plain-styled-104",
@@ -18591,7 +18591,7 @@
     "RUNTIME ERROR: 'main' line 5: attempt to perform arithmetic (idiv) on boolean and number"
    ],
    "diags": [],
-   "scopes": "95e15c05"
+   "scopes": "0477a593"
   },
   {
    "id": "plain-styled-105",
@@ -18599,17 +18599,17 @@
    "class": "A",
    "first": "",
    "choices": [
-    "<b=1>a b c</b> *far a away* true*"
+    "<b=1>a b c</b> <b=1>far a away</b> true*"
    ],
    "runs": [
     {
-     "out": "<b=1>a b c</b> *far a away* true*\nBody.\n",
+     "out": "<b=1>a b c</b> <b=1>far a away</b> true*\nBody.\n",
      "errs": []
     }
    ],
    "rt": [],
    "diags": [],
-   "scopes": "73ff3ca0"
+   "scopes": "dadcd77c"
   },
   {
    "id": "plain-styled-106",
@@ -18617,17 +18617,17 @@
    "class": "A",
    "first": "",
    "choices": [
-    "<b=1>Say a</b> *1 b**far 1 away* now**true**"
+    "<b=1>Say a</b> <b=1>1 b**far 1 away</b> now**true**"
    ],
    "runs": [
     {
-     "out": "<b=1>Say a</b> *1 b**far 1 away* now**true**\nBody.\n",
+     "out": "<b=1>Say a</b> <b=1>1 b**far 1 away</b> now**true**\nBody.\n",
      "errs": []
     }
    ],
    "rt": [],
    "diags": [],
-   "scopes": "36c99830"
+   "scopes": "32b11100"
   },
   {
    "id": "plain-styled-107",
@@ -18647,17 +18647,17 @@
    "class": "A",
    "first": "",
    "choices": [
-    "*far a away*"
+    "<b=1>far a away</b>"
    ],
    "runs": [
     {
-     "out": "*far a away*\nBody.\n",
+     "out": "<b=1>far a away</b>\nBody.\n",
      "errs": []
     }
    ],
    "rt": [],
    "diags": [],
-   "scopes": "6b47db1f"
+   "scopes": "fd031be3"
   },
   {
    "id": "plain-styled-109",
@@ -18759,12 +18759,12 @@
   {
    "id": "plain-styled-115",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    +*far {[[a]]} away* {x}\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
-   "first": "+*far a away* true\n|BEAT|Body.\n|BEAT|",
+   "first": "+<b=1>far a away</b> true\n|BEAT|Body.\n|BEAT|",
    "choices": [],
    "runs": [],
    "rt": [],
    "diags": [],
-   "scopes": "bd3cb58a"
+   "scopes": "1cbc02dc"
   },
   {
    "id": "plain-styled-116",
@@ -18772,17 +18772,17 @@
    "class": "A",
    "first": "",
    "choices": [
-    "*far a away*.. a <b=1>a 1 b</b>"
+    "<b=1>far a away</b>.. a <b=1>a 1 b</b>"
    ],
    "runs": [
     {
-     "out": "*far a away*.. a <b=1>a 1 b</b>\nBody.\n",
+     "out": "<b=1>far a away</b>.. a <b=1>a 1 b</b>\nBody.\n",
      "errs": []
     }
    ],
    "rt": [],
    "diags": [],
-   "scopes": "b4a5f408"
+   "scopes": "e8cc70e4"
   },
   {
    "id": "plain-styled-117",
@@ -18959,17 +18959,17 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + if x ~~{x}~~ {'q'} *far {#{{{{1}}}}} away* now {\"a-b\"}\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "<wavy=1>true</wavy> q *far 1 away* now a-b"
+    "<wavy=1>true</wavy> q <b=1>far 1 away</b> now a-b"
    ],
    "runs": [
     {
-     "out": "<wavy=1>true</wavy> q *far 1 away* now a-b\nBody.\n",
+     "out": "<wavy=1>true</wavy> q <b=1>far 1 away</b> now a-b\nBody.\n",
      "errs": []
     }
    ],
    "rt": [],
    "diags": [],
-   "scopes": "0db96149"
+   "scopes": "ff7e30fd"
   },
   {
    "id": "plain-styled-129",
@@ -18994,17 +18994,17 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    +  *far {#{{{{1}}}}} away* now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "*far 1 away* now"
+    "<b=1>far 1 away</b> now"
    ],
    "runs": [
     {
-     "out": "*far 1 away* now\nBody.\n",
+     "out": "<b=1>far 1 away</b> now\nBody.\n",
      "errs": []
     }
    ],
    "rt": [],
    "diags": [],
-   "scopes": "180f69a3"
+   "scopes": "35d491dd"
   },
   {
    "id": "plain-styled-131",
@@ -19381,17 +19381,17 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    * * *{#{{1}}} b* # tag {x}{x}^{x}^ {\"a-b\"}\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "*1 b*"
+    "<b=1>1 b</b>"
    ],
    "runs": [
     {
-     "out": "*1 b*\nBody.\n",
+     "out": "<b=1>1 b</b>\nBody.\n",
      "errs": []
     }
    ],
    "rt": [],
    "diags": [],
-   "scopes": "80d56783"
+   "scopes": "47f54be9"
   },
   {
    "id": "plain-styled-154",
@@ -19461,17 +19461,17 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    * *{#{{1}}} b*\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "*1 b*"
+    "<b=1>1 b</b>"
    ],
    "runs": [
     {
-     "out": "*1 b*\nBody.\n",
+     "out": "<b=1>1 b</b>\nBody.\n",
      "errs": []
     }
    ],
    "rt": [],
    "diags": [],
-   "scopes": "8c870a22"
+   "scopes": "8b159c60"
   },
   {
    "id": "plain-styled-159",
@@ -19618,14 +19618,14 @@
    "id": "plain-styled-169",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + if x {`b{x}`} *far {x --[[c]] + 1} away* now*a {`b`} c*\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "class": "B",
-   "first": "btrue *far",
+   "first": "btrue <b=1>far",
    "choices": [],
    "runs": [],
    "rt": [
     "RUNTIME ERROR: 'main' line 5: attempt to perform arithmetic (add) on boolean and number"
    ],
    "diags": [],
-   "scopes": "e6dc60e8"
+   "scopes": "92befd4e"
   },
   {
    "id": "plain-styled-170",
@@ -19726,17 +19726,17 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    +  **{x}** *far {#{{{{1}}}}} away* now {x and 1}\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "<b=2>true</b> *far 1 away* now 1"
+    "<b=2>true</b> <b=1>far 1 away</b> now 1"
    ],
    "runs": [
     {
-     "out": "<b=2>true</b> *far 1 away* now 1\nBody.\n",
+     "out": "<b=2>true</b> <b=1>far 1 away</b> now 1\nBody.\n",
      "errs": []
     }
    ],
    "rt": [],
    "diags": [],
-   "scopes": "f1697f72"
+   "scopes": "a43166a2"
   },
   {
    "id": "plain-styled-177",
@@ -19744,11 +19744,11 @@
    "class": "A",
    "first": "",
    "choices": [
-    "*far a away* true end"
+    "<b=1>far a away</b> true end"
    ],
    "runs": [
     {
-     "out": "*far a away* true end\n",
+     "out": "<b=1>far a away</b> true end\n",
      "errs": []
     }
    ],
@@ -19759,7 +19759,7 @@
     "1@5:10-5:11 {\"kind\":\"markdown\",\"value\":\"Expected identifier after '.' on the same line\\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line\"}",
     "1@5:6-5:10 {\"kind\":\"markdown\",\"value\":\"Expected the end of the expression, got 'Body'\"}"
    ],
-   "scopes": "ede104d2"
+   "scopes": "8c0deb4e"
   },
   {
    "id": "plain-styled-178",
@@ -19774,25 +19774,25 @@
   {
    "id": "plain-styled-179",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    +{x and 1} *far {#{{{{1}}}}} away* now {#{{{1}}}}\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
-   "first": "+1 *far 1 away* now 1\n|BEAT|Body.\n|BEAT|",
+   "first": "+1 <b=1>far 1 away</b> now 1\n|BEAT|Body.\n|BEAT|",
    "choices": [],
    "runs": [],
    "rt": [],
    "diags": [],
-   "scopes": "142b279c"
+   "scopes": "dec115b6"
   },
   {
    "id": "plain-styled-180",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + (lbl) *far {x --[[c]] + 1} away* now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "class": "B",
-   "first": "*far",
+   "first": "<b=1>far",
    "choices": [],
    "runs": [],
    "rt": [
     "RUNTIME ERROR: 'main' line 5: attempt to perform arithmetic (add) on boolean and number"
    ],
    "diags": [],
-   "scopes": "8def3762"
+   "scopes": "a224e3e4"
   },
   {
    "id": "plain-styled-181",
@@ -19833,17 +19833,17 @@
    "class": "A",
    "first": "",
    "choices": [
-    "<u=1>u true</u>*far a away*2hi"
+    "<u=1>u true</u><b=1>far a away</b>2hi"
    ],
    "runs": [
     {
-     "out": "<u=1>u true</u>*far a away*2hi\nBody.\n",
+     "out": "<u=1>u true</u><b=1>far a away</b>2hi\nBody.\n",
      "errs": []
     }
    ],
    "rt": [],
    "diags": [],
-   "scopes": "2ae4ce3d"
+   "scopes": "39d9a0e1"
   },
   {
    "id": "plain-styled-184",
@@ -19868,17 +19868,17 @@
    "class": "A",
    "first": "",
    "choices": [
-    "<b=1>a true b</b><shaky=1>true</shaky><b=2>true</b> *far a away*"
+    "<b=1>a true b</b><shaky=1>true</shaky><b=2>true</b> <b=1>far a away</b>"
    ],
    "runs": [
     {
-     "out": "<b=1>a true b</b><shaky=1>true</shaky><b=2>true</b> *far a away*\nBody.\n",
+     "out": "<b=1>a true b</b><shaky=1>true</shaky><b=2>true</b> <b=1>far a away</b>\nBody.\n",
      "errs": []
     }
    ],
    "rt": [],
    "diags": [],
-   "scopes": "3736e022"
+   "scopes": "f75e3ace"
   },
   {
    "id": "plain-styled-186",
@@ -20099,17 +20099,17 @@
    "class": "A",
    "first": "",
    "choices": [
-    "*far 1 away* now <b=1>Say a</b> <shaky=1>true</shaky>"
+    "<b=1>far 1 away</b> now <b=1>Say a</b> <shaky=1>true</shaky>"
    ],
    "runs": [
     {
-     "out": "*far 1 away* now <b=1>Say a</b> <shaky=1>true</shaky>\nBody.\n",
+     "out": "<b=1>far 1 away</b> now <b=1>Say a</b> <shaky=1>true</shaky>\nBody.\n",
      "errs": []
     }
    ],
    "rt": [],
    "diags": [],
-   "scopes": "a22a9d10"
+   "scopes": "54340bda"
   },
   {
    "id": "plain-styled-200",
@@ -20165,17 +20165,17 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + if x *a *far {#{{{{1}}}}} away* now ^{x}^ {`a`}  \n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "*a *far 1 away* now <align=center>true</align> a"
+    "*a <b=1>far 1 away</b> now <align=center>true</align> a"
    ],
    "runs": [
     {
-     "out": "*a *far 1 away* now <align=center>true</align> a\nBody.\n",
+     "out": "*a <b=1>far 1 away</b> now <align=center>true</align> a\nBody.\n",
      "errs": []
     }
    ],
    "rt": [],
    "diags": [],
-   "scopes": "e8a61a96"
+   "scopes": "51432fbe"
   },
   {
    "id": "plain-styled-204",
@@ -20217,34 +20217,34 @@
    "class": "A",
    "first": "",
    "choices": [
-    ".. a *far a away* true"
+    ".. a <b=1>far a away</b> true"
    ],
    "runs": [
     {
-     "out": ".. a *far a away* true\nBody.\n",
+     "out": ".. a <b=1>far a away</b> true\nBody.\n",
      "errs": []
     }
    ],
    "rt": [],
    "diags": [],
-   "scopes": "d289908e"
+   "scopes": "1bd8101a"
   },
   {
    "id": "plain-styled-207",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + *far {#{{{{1}}}}} away* now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "*far 1 away* now"
+    "<b=1>far 1 away</b> now"
    ],
    "runs": [
     {
-     "out": "*far 1 away* now\nBody.\n",
+     "out": "<b=1>far 1 away</b> now\nBody.\n",
      "errs": []
     }
    ],
    "rt": [],
    "diags": [],
-   "scopes": "b5566d29"
+   "scopes": "238fe96f"
   },
   {
    "id": "plain-styled-208",
@@ -20286,14 +20286,14 @@
    "id": "plain-styled-210",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + if x *far {x --[[c]] + 1} away* now *Say {t[1]}**far {\"\\n\"} away* `{x}`\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "class": "B",
-   "first": "*far",
+   "first": "<b=1>far",
    "choices": [],
    "runs": [],
    "rt": [
     "RUNTIME ERROR: 'main' line 5: attempt to perform arithmetic (add) on boolean and number"
    ],
    "diags": [],
-   "scopes": "6e75ce76"
+   "scopes": "0eb2e2c0"
   },
   {
    "id": "plain-styled-211",
@@ -20364,17 +20364,17 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + (lbl) if x ::{x}:: `{x}` *{#{{1}}} b*.. {#{{{{1}}}}}\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "<shaky=1>true</shaky> `{x}` *1 b*.. 1"
+    "<shaky=1>true</shaky> `{x}` <b=1>1 b</b>.. 1"
    ],
    "runs": [
     {
-     "out": "<shaky=1>true</shaky> `{x}` *1 b*.. 1\nBody.\n",
+     "out": "<shaky=1>true</shaky> `{x}` <b=1>1 b</b>.. 1\nBody.\n",
      "errs": []
     }
    ],
    "rt": [],
    "diags": [],
-   "scopes": "9d50b763"
+   "scopes": "83d05bcd"
   },
   {
    "id": "plain-styled-216",
@@ -20553,24 +20553,24 @@
    "id": "plain-styled-227",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + (lbl) *far {x --[[c]] + 1} away* now *far {\"->\"} away* [\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "class": "B",
-   "first": "*far",
+   "first": "<b=1>far",
    "choices": [],
    "runs": [],
    "rt": [
     "RUNTIME ERROR: 'main' line 5: attempt to perform arithmetic (add) on boolean and number"
    ],
    "diags": [],
-   "scopes": "2a808813"
+   "scopes": "e9a102ad"
   },
   {
    "id": "plain-styled-228",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    +{`a`} *far {#{{{{1}}}}} away* now# tag {x}{x}\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
-   "first": "+a *far 1 away* now\n|BEAT|Body.\n|BEAT|",
+   "first": "+a <b=1>far 1 away</b> now\n|BEAT|Body.\n|BEAT|",
    "choices": [],
    "runs": [],
    "rt": [],
    "diags": [],
-   "scopes": "a1b9b9bb"
+   "scopes": "260fb505"
   },
   {
    "id": "plain-styled-229",
@@ -20721,17 +20721,17 @@
    "class": "A",
    "first": "",
    "choices": [
-    "*far a away* a"
+    "<b=1>far a away</b> a"
    ],
    "runs": [
     {
-     "out": "*far a away*\nBody.\n",
+     "out": "<b=1>far a away</b>\nBody.\n",
      "errs": []
     }
    ],
    "rt": [],
    "diags": [],
-   "scopes": "958fdc92"
+   "scopes": "c56cda5e"
   },
   {
    "id": "plain-styled-240",
@@ -20816,17 +20816,17 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    * * #tag *far {#{{{{1}}}}} away* now  \n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "#tag *far 1 away* now"
+    "#tag <b=1>far 1 away</b> now"
    ],
    "runs": [
     {
-     "out": "#tag *far 1 away* now\nBody.\n",
+     "out": "#tag <b=1>far 1 away</b> now\nBody.\n",
      "errs": []
     }
    ],
    "rt": [],
    "diags": [],
-   "scopes": "a4da76e4"
+   "scopes": "2225d6ec"
   },
   {
    "id": "plain-styled-246",
@@ -20872,7 +20872,7 @@
     "RUNTIME ERROR: 'main' line 5: attempt to perform arithmetic (idiv) on boolean and number"
    ],
    "diags": [],
-   "scopes": "6e1c6f3d"
+   "scopes": "ac67426b"
   },
   {
    "id": "plain-styled-249",
@@ -20974,33 +20974,33 @@
     "RUNTIME ERROR: 'main' line 5: attempt to perform arithmetic (idiv) on boolean and number"
    ],
    "diags": [],
-   "scopes": "247a8fed"
+   "scopes": "7bb74a5b"
   },
   {
    "id": "plain-styled-271",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + if x *far {[[a]]} away* {x + 1}{#{{{1}}}}\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "class": "A",
-   "first": "*far a away*",
+   "first": "<b=1>far a away</b>",
    "choices": [],
    "runs": [],
    "rt": [
     "RUNTIME ERROR: 'main' line 5: attempt to perform arithmetic (add) on boolean and number"
    ],
    "diags": [],
-   "scopes": "cdc65448"
+   "scopes": "81f9dba4"
   },
   {
    "id": "plain-styled-274",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + {\"a-b\"}*far {\"\\n\"} away* *far {x --[[c]] + 1} away* now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "class": "B",
-   "first": "a-b<b=1>far\naway</b> *far",
+   "first": "a-b<b=1>far\naway</b> <b=1>far",
    "choices": [],
    "runs": [],
    "rt": [
     "RUNTIME ERROR: 'main' line 5: attempt to perform arithmetic (add) on boolean and number"
    ],
    "diags": [],
-   "scopes": "b0281f1a"
+   "scopes": "6f952f9c"
   },
   {
    "id": "plain-styled-279",
@@ -21026,7 +21026,7 @@
     "RUNTIME ERROR: 'main' line 5: attempt to perform arithmetic (idiv) on boolean and number"
    ],
    "diags": [],
-   "scopes": "e0934374"
+   "scopes": "517feb18"
   },
   {
    "id": "plain-styled-288",
@@ -21150,14 +21150,14 @@
    "id": "plain-styled-307",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    * {x and 1} {`b{x}`} *far {x --[[c]] + 1} away* now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "class": "B",
-   "first": "1 btrue *far",
+   "first": "1 btrue <b=1>far",
    "choices": [],
    "runs": [],
    "rt": [
     "RUNTIME ERROR: 'main' line 5: attempt to perform arithmetic (add) on boolean and number"
    ],
    "diags": [],
-   "scopes": "0e79a510"
+   "scopes": "c74d0a2a"
   },
   {
    "id": "plain-styled-308",
@@ -21165,17 +21165,17 @@
    "class": "A",
    "first": "",
    "choices": [
-    "*far a away**Say a*"
+    "<b=1>far a away**Say a</b>"
    ],
    "runs": [
     {
-     "out": "*far a away**Say a*\nBody.\n",
+     "out": "<b=1>far a away**Say a</b>\nBody.\n",
      "errs": []
     }
    ],
    "rt": [],
    "diags": [],
-   "scopes": "1d120e33"
+   "scopes": "6352784b"
   },
   {
    "id": "plain-styled-315",
@@ -21200,17 +21200,17 @@
    "class": "A",
    "first": "",
    "choices": [
-    "<b=1>Say a</b><wavy=1>true</wavy>*far a away*"
+    "<b=1>Say a</b><wavy=1>true</wavy><b=1>far a away</b>"
    ],
    "runs": [
     {
-     "out": "<b=1>Say a</b><wavy=1>true</wavy>*far a away*\nBody.\n",
+     "out": "<b=1>Say a</b><wavy=1>true</wavy><b=1>far a away</b>\nBody.\n",
      "errs": []
     }
    ],
    "rt": [],
    "diags": [],
-   "scopes": "ebb8a0c9"
+   "scopes": "656a7e35"
   },
   {
    "id": "plain-styled-317",
@@ -21307,17 +21307,17 @@
    "class": "A",
    "first": "",
    "choices": [
-    "a *far a away*1"
+    "a <b=1>far a away</b>1"
    ],
    "runs": [
     {
-     "out": "a *far a away*1\nBody.\n",
+     "out": "a <b=1>far a away</b>1\nBody.\n",
      "errs": []
     }
    ],
    "rt": [],
    "diags": [],
-   "scopes": "1f26d079"
+   "scopes": "388b1c15"
   },
   {
    "id": "plain-styled-334",
@@ -21325,17 +21325,17 @@
    "class": "A",
    "first": "",
    "choices": [
-    "*far a away**Say a*"
+    "<b=1>far a away**Say a</b>"
    ],
    "runs": [
     {
-     "out": "*far a away**Say a*\nBody.\n",
+     "out": "<b=1>far a away**Say a</b>\nBody.\n",
      "errs": []
     }
    ],
    "rt": [],
    "diags": [],
-   "scopes": "1d120e33"
+   "scopes": "6352784b"
   },
   {
    "id": "plain-styled-338",
@@ -21348,7 +21348,7 @@
     "RUNTIME ERROR: 'main' line 5: attempt to perform arithmetic (idiv) on boolean and number"
    ],
    "diags": [],
-   "scopes": "86c6c7ca"
+   "scopes": "158e6576"
   },
   {
    "id": "plain-styled-344",
@@ -21373,17 +21373,17 @@
    "class": "A",
    "first": "",
    "choices": [
-    "<b=1>far\naway</b> <b=1>a true b</b> <b=1>Say a</b> *far 1 away* now"
+    "<b=1>far\naway</b> <b=1>a true b</b> <b=1>Say a</b> <b=1>far 1 away</b> now"
    ],
    "runs": [
     {
-     "out": "<b=1>far\naway</b> <b=1>a true b</b> <b=1>Say a</b> *far 1 away* now\nBody.\n",
+     "out": "<b=1>far\naway</b> <b=1>a true b</b> <b=1>Say a</b> <b=1>far 1 away</b> now\nBody.\n",
      "errs": []
     }
    ],
    "rt": [],
    "diags": [],
-   "scopes": "783d07bf"
+   "scopes": "774b8cd1"
   },
   {
    "id": "plain-styled-348",
@@ -21408,17 +21408,17 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + (lbl) *a {x} b* {\"hi\"} *a {#{1}} b**far {#{{{{1}}}}} away* now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "<b=1>a true b</b> hi *a 1 b**far 1 away* now"
+    "<b=1>a true b</b> hi <b=1>a 1 b**far 1 away</b> now"
    ],
    "runs": [
     {
-     "out": "<b=1>a true b</b> hi *a 1 b**far 1 away* now\nBody.\n",
+     "out": "<b=1>a true b</b> hi <b=1>a 1 b**far 1 away</b> now\nBody.\n",
      "errs": []
     }
    ],
    "rt": [],
    "diags": [],
-   "scopes": "05cb2e83"
+   "scopes": "63ea29eb"
   },
   {
    "id": "plain-styled-350",
@@ -21449,7 +21449,7 @@
     "RUNTIME ERROR: 'main' line 5: attempt to perform arithmetic (add) on boolean and number"
    ],
    "diags": [],
-   "scopes": "7dfc8aad"
+   "scopes": "2e879781"
   },
   {
    "id": "plain-styled-356",
@@ -21622,14 +21622,14 @@
    "id": "plain-styled-386",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    * * *far {x --[[c]] + 1} away* now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "class": "B",
-   "first": "*far",
+   "first": "<b=1>far",
    "choices": [],
    "runs": [],
    "rt": [
     "RUNTIME ERROR: 'main' line 5: attempt to perform arithmetic (add) on boolean and number"
    ],
    "diags": [],
-   "scopes": "2b3d87a4"
+   "scopes": "6e89a12e"
   },
   {
    "id": "plain-styled-391",
@@ -21641,7 +21641,7 @@
     "RUNTIME ERROR: 'main' line 5: attempt to perform arithmetic (idiv) on boolean and number"
    ],
    "diags": [],
-   "scopes": "c361f4d7"
+   "scopes": "0bc92527"
   },
   {
    "id": "plain-styled-395",
@@ -21684,17 +21684,17 @@
    "class": "A",
    "first": "",
    "choices": [
-    "<b=1>far a away</b> `{x}` *1 b*"
+    "<b=1>far a away</b> `{x}` <b=1>1 b</b>"
    ],
    "runs": [
     {
-     "out": "<b=1>far a away</b> `{x}` *1 b*\nBody.\n",
+     "out": "<b=1>far a away</b> `{x}` <b=1>1 b</b>\nBody.\n",
      "errs": []
     }
    ],
    "rt": [],
    "diags": [],
-   "scopes": "c5bbe84f"
+   "scopes": "459d253d"
   },
   {
    "id": "plain-styled-400",
@@ -21725,47 +21725,47 @@
    "class": "A",
    "first": "",
    "choices": [
-    "Go *far a away*`{x}` a-b"
+    "Go <b=1>far a away</b>`{x}` a-b"
    ],
    "runs": [
     {
-     "out": "Go *far a away*`{x}` a-b\nBody.\n",
+     "out": "Go <b=1>far a away</b>`{x}` a-b\nBody.\n",
      "errs": []
     }
    ],
    "rt": [],
    "diags": [],
-   "scopes": "8c6c1277"
+   "scopes": "4c705793"
   },
   {
    "id": "plain-styled-402",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    * ^{x}^ *far {#{{{{1}}}}} away* now *a {x} b*\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "<align=center>true</align> *far 1 away* now <b=1>a true b</b>"
+    "<align=center>true</align> <b=1>far 1 away</b> now <b=1>a true b</b>"
    ],
    "runs": [
     {
-     "out": "<align=center>true</align> *far 1 away* now <b=1>a true b</b>\nBody.\n",
+     "out": "<align=center>true</align> <b=1>far 1 away</b> now <b=1>a true b</b>\nBody.\n",
      "errs": []
     }
    ],
    "rt": [],
    "diags": [],
-   "scopes": "a5de5cd4"
+   "scopes": "d2a3421e"
   },
   {
    "id": "plain-styled-405",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + (lbl) if x *far {x --[[c]] + 1} away* now *far {#{{{{1}}}}} away* now  \n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "class": "B",
-   "first": "*far",
+   "first": "<b=1>far",
    "choices": [],
    "runs": [],
    "rt": [
     "RUNTIME ERROR: 'main' line 5: attempt to perform arithmetic (add) on boolean and number"
    ],
    "diags": [],
-   "scopes": "00ff375d"
+   "scopes": "38287401"
   },
   {
    "id": "plain-styled-407",
@@ -21861,17 +21861,17 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    +  *far {#{{{{1}}}}} away* now [a]\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "*far 1 away* now a"
+    "<b=1>far 1 away</b> now a"
    ],
    "runs": [
     {
-     "out": "*far 1 away* now\nBody.\n",
+     "out": "<b=1>far 1 away</b> now\nBody.\n",
      "errs": []
     }
    ],
    "rt": [],
    "diags": [],
-   "scopes": "4f24841e"
+   "scopes": "5133ab74"
   },
   {
    "id": "plain-styled-427",
@@ -21901,17 +21901,17 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + (lbl) if x *far {#{{{{1}}}}} away* now-> next~~{x}~~ {x -- c}\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "*far 1 away* now"
+    "<b=1>far 1 away</b> now"
    ],
    "runs": [
     {
-     "out": "*far 1 away* nowNext.\n",
+     "out": "<b=1>far 1 away</b> nowNext.\n",
      "errs": []
     }
    ],
    "rt": [],
    "diags": [],
-   "scopes": "36b1e807"
+   "scopes": "f647be75"
   },
   {
    "id": "plain-styled-434",
@@ -21932,17 +21932,17 @@
    "class": "A",
    "first": "",
    "choices": [
-    "*far a away*"
+    "<b=1>far a away</b>"
    ],
    "runs": [
     {
-     "out": "*far a away*\nBody.\n",
+     "out": "<b=1>far a away</b>\nBody.\n",
      "errs": []
     }
    ],
    "rt": [],
    "diags": [],
-   "scopes": "6b47db1f"
+   "scopes": "fd031be3"
   },
   {
    "id": "plain-styled-436",
@@ -22007,14 +22007,14 @@
    "id": "plain-styled-446",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + if x *far {x --[[c]] + 1} away* now # tag {x}{x}  \n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "class": "B",
-   "first": "*far",
+   "first": "<b=1>far",
    "choices": [],
    "runs": [],
    "rt": [
     "RUNTIME ERROR: 'main' line 5: attempt to perform arithmetic (add) on boolean and number"
    ],
    "diags": [],
-   "scopes": "f82717dc"
+   "scopes": "c2e84656"
   },
   {
    "id": "plain-styled-447",
@@ -22045,17 +22045,17 @@
    "class": "A",
    "first": "",
    "choices": [
-    "<b=1>Say a</b> [ *1 b*"
+    "<b=1>Say a</b> [ <b=1>1 b</b>"
    ],
    "runs": [
     {
-     "out": "<b=1>Say a</b> [ *1 b*\nBody.\n",
+     "out": "<b=1>Say a</b> [ <b=1>1 b</b>\nBody.\n",
      "errs": []
     }
    ],
    "rt": [],
    "diags": [],
-   "scopes": "02d1d116"
+   "scopes": "59f624d4"
   },
   {
    "id": "plain-styled-455",
@@ -22079,14 +22079,14 @@
    "id": "plain-styled-457",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + (lbl) if x {x}*Go {x}* *far {x --[[c]] + 1} away* now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "class": "B",
-   "first": "true<b=1>Go true</b> *far",
+   "first": "true<b=1>Go true</b> <b=1>far",
    "choices": [],
    "runs": [],
    "rt": [
     "RUNTIME ERROR: 'main' line 5: attempt to perform arithmetic (add) on boolean and number"
    ],
    "diags": [],
-   "scopes": "0c2bdbc6"
+   "scopes": "79b1dba8"
   },
   {
    "id": "plain-styled-458",
@@ -22148,17 +22148,17 @@
    "class": "A",
    "first": "",
    "choices": [
-    "*far a away*"
+    "<b=1>far a away</b>"
    ],
    "runs": [
     {
-     "out": "*far a away*\nBody.\n",
+     "out": "<b=1>far a away</b>\nBody.\n",
      "errs": []
     }
    ],
    "rt": [],
    "diags": [],
-   "scopes": "6b47db1f"
+   "scopes": "fd031be3"
   },
   {
    "id": "plain-styled-465",
@@ -22184,17 +22184,17 @@
    "class": "A",
    "first": "",
    "choices": [
-    ".. 1 *far a away*"
+    ".. 1 <b=1>far a away</b>"
    ],
    "runs": [
     {
-     "out": ".. 1 *far a away*\nBody.\n",
+     "out": ".. 1 <b=1>far a away</b>\nBody.\n",
      "errs": []
     }
    ],
    "rt": [],
    "diags": [],
-   "scopes": "f1c23aaa"
+   "scopes": "11f82cd6"
   },
   {
    "id": "plain-styled-476",
@@ -22218,14 +22218,14 @@
    "id": "plain-styled-477",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + (lbl) if x *far {x --[[c]] + 1} away* now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "class": "B",
-   "first": "*far",
+   "first": "<b=1>far",
    "choices": [],
    "runs": [],
    "rt": [
     "RUNTIME ERROR: 'main' line 5: attempt to perform arithmetic (add) on boolean and number"
    ],
    "diags": [],
-   "scopes": "5dd1f928"
+   "scopes": "0a768a82"
   },
   {
    "id": "plain-styled-481",
@@ -22295,14 +22295,14 @@
    "id": "plain-styled-487",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + (lbl) if x *far {x --[[c]] + 1} away* now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "class": "B",
-   "first": "*far",
+   "first": "<b=1>far",
    "choices": [],
    "runs": [],
    "rt": [
     "RUNTIME ERROR: 'main' line 5: attempt to perform arithmetic (add) on boolean and number"
    ],
    "diags": [],
-   "scopes": "5dd1f928"
+   "scopes": "0a768a82"
   },
   {
    "id": "plain-styled-489",
@@ -22344,7 +22344,7 @@
    "id": "plain-styled-499",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    * * _u {x}_ {\"a{b}\"}::{x}:: *far {x --[[c]] + 1} away* now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "class": "B",
-   "first": "<u=1>u true</u> anil<shaky=1>true</shaky> *far",
+   "first": "<u=1>u true</u> anil<shaky=1>true</shaky> <b=1>far",
    "choices": [],
    "runs": [],
    "rt": [
@@ -22353,7 +22353,7 @@
    "diags": [
     "2@4:20-4:21 {\"kind\":\"markdown\",\"value\":\"Cannot find variable named `b`\"}"
    ],
-   "scopes": "436e48a0"
+   "scopes": "0f5b353a"
   },
   {
    "id": "plain-styled-chain-0",
@@ -22377,7 +22377,7 @@
    "diags": [
     "2@3:29-3:30 {\"kind\":\"markdown\",\"value\":\"Cannot find variable named `b`\"}"
    ],
-   "scopes": "44a5af0b"
+   "scopes": "92d24011"
   },
   {
    "id": "plain-styled-chain-2",
@@ -22462,14 +22462,14 @@
   {
    "id": "plain-styled-chain-10",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  Lead Go *far {`a`} away* now *far {x --[[c]] + 1} away* now *a {x} b* \\\n  after\n  done\nend\nscene next\n  Next.\n  done\nend\n",
-   "first": "Lead Go <b=1>far a away</b> now *far",
+   "first": "Lead Go <b=1>far a away</b> now <b=1>far",
    "choices": [],
    "runs": [],
    "rt": [
     "RUNTIME ERROR: 'main' line 4: attempt to perform arithmetic (add) on boolean and number"
    ],
    "diags": [],
-   "scopes": "9d74da33"
+   "scopes": "aa7f7b7b"
   },
   {
    "id": "plain-styled-chain-11",
@@ -22506,14 +22506,14 @@
   {
    "id": "plain-styled-chain-14",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  Lead *far {#{{{{1}}}}} away* now *{\"hi\"}* -> next*far {x --[[c]] + 1} away* now \\\n  after\n  done\nend\nscene next\n  Next.\n  done\nend\n",
-   "first": "Lead *far 1 away* now <b=1>hi</b> Next.\n|BEAT|",
+   "first": "Lead <b=1>far 1 away</b> now <b=1>hi</b> Next.\n|BEAT|",
    "choices": [],
    "runs": [],
    "rt": [],
    "diags": [
     "4@5:0-5:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
    ],
-   "scopes": "5d270747"
+   "scopes": "75260dbd"
   },
   {
    "id": "plain-styled-chain-15",
@@ -22540,14 +22540,14 @@
   {
    "id": "plain-styled-chain-17",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  Lead *far {[[a]]} away* `{x}` {\"a{b}\"}   \\\n  after\n  done\nend\nscene next\n  Next.\n  done\nend\n",
-   "first": "Lead *far a away* `{x}` anil\nafter\n|BEAT|",
+   "first": "Lead <b=1>far a away</b> `{x}` anil\nafter\n|BEAT|",
    "choices": [],
    "runs": [],
    "rt": [],
    "diags": [
     "2@3:36-3:37 {\"kind\":\"markdown\",\"value\":\"Cannot find variable named `b`\"}"
    ],
-   "scopes": "21385f58"
+   "scopes": "62a3b0ba"
   },
   {
    "id": "plain-styled-chain-18",
@@ -22562,24 +22562,24 @@
   {
    "id": "plain-styled-chain-19",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  Lead *far {[[a]]} away* *{#{{1}}} b* *a {#{1}} b* \\\n  after\n  done\nend\nscene next\n  Next.\n  done\nend\n",
-   "first": "Lead *far a away* *1 b* <b=1>a 1 b</b>\nafter\n|BEAT|",
+   "first": "Lead <b=1>far a away</b> <b=1>1 b</b> <b=1>a 1 b</b>\nafter\n|BEAT|",
    "choices": [],
    "runs": [],
    "rt": [],
    "diags": [],
-   "scopes": "a1ef91de"
+   "scopes": "bb3c7e24"
   },
   {
    "id": "plain-styled-chain-20",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  Lead *far {x --[[c]] + 1} away* now {`a`} \\\n  after\n  done\nend\nscene next\n  Next.\n  done\nend\n",
-   "first": "Lead *far",
+   "first": "Lead <b=1>far",
    "choices": [],
    "runs": [],
    "rt": [
     "RUNTIME ERROR: 'main' line 4: attempt to perform arithmetic (add) on boolean and number"
    ],
    "diags": [],
-   "scopes": "c7f420c8"
+   "scopes": "0bb53c80"
   },
   {
    "id": "plain-styled-chain-21",
@@ -22614,14 +22614,14 @@
   {
    "id": "plain-styled-chain-24",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  Lead *far {#{{{{1}}}}} away* now *a {x} b* {x -- c} *{#{{1}}} b*   \\\n  after\n  done\nend\nscene next\n  Next.\n  done\nend\n",
-   "first": "Lead *far 1 away* now <b=1>a true b</b> true\nafter\n|BEAT|",
+   "first": "Lead <b=1>far 1 away</b> now <b=1>a true b</b> true\nafter\n|BEAT|",
    "choices": [],
    "runs": [],
    "rt": [],
    "diags": [
     "1@3:45-3:69 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}"
    ],
-   "scopes": "0ed32ca1"
+   "scopes": "34735547"
   },
   {
    "id": "plain-styled-chain-25",
@@ -22636,12 +22636,12 @@
   {
    "id": "plain-styled-chain-26",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  Lead .. {[[a]]} *far {[[a]]} away*::{x}:: *a {`b`} c* \\\n  after\n  done\nend\nscene next\n  Next.\n  done\nend\n",
-   "first": "Lead .. a *far a away*<shaky=1>true</shaky> <b=1>a b c</b>\nafter\n|BEAT|",
+   "first": "Lead .. a <b=1>far a away</b><shaky=1>true</shaky> <b=1>a b c</b>\nafter\n|BEAT|",
    "choices": [],
    "runs": [],
    "rt": [],
    "diags": [],
-   "scopes": "92dab224"
+   "scopes": "6c07d772"
   },
   {
    "id": "plain-styled-chain-27",
@@ -22698,12 +22698,12 @@
   {
    "id": "plain-styled-chain-32",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  Lead *{#{{1}}} b**far {#{{{{1}}}}} away* now \\\n  after\n  done\nend\nscene next\n  Next.\n  done\nend\n",
-   "first": "Lead *1 b**far 1 away* now\nafter\n|BEAT|",
+   "first": "Lead <b=1>1 b**far 1 away</b> now\nafter\n|BEAT|",
    "choices": [],
    "runs": [],
    "rt": [],
    "diags": [],
-   "scopes": "93b62933"
+   "scopes": "b3c0961b"
   },
   {
    "id": "plain-styled-chain-33",
@@ -22738,12 +22738,12 @@
   {
    "id": "plain-styled-chain-36",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  Lead *{#{{1}}} b* *a {x} b* _u {x}_ \\\n  after\n  done\nend\nscene next\n  Next.\n  done\nend\n",
-   "first": "Lead *1 b* <b=1>a true b</b> <u=1>u true</u>\nafter\n|BEAT|",
+   "first": "Lead <b=1>1 b</b> <b=1>a true b</b> <u=1>u true</u>\nafter\n|BEAT|",
    "choices": [],
    "runs": [],
    "rt": [],
    "diags": [],
-   "scopes": "961a8262"
+   "scopes": "cf399e4a"
   },
   {
    "id": "plain-styled-chain-37",
@@ -22770,22 +22770,22 @@
   {
    "id": "plain-styled-chain-39",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  Lead *{#{{1}}} b*   \\\n  after\n  done\nend\nscene next\n  Next.\n  done\nend\n",
-   "first": "Lead *1 b*\nafter\n|BEAT|",
+   "first": "Lead <b=1>1 b</b>\nafter\n|BEAT|",
    "choices": [],
    "runs": [],
    "rt": [],
    "diags": [],
-   "scopes": "302e3690"
+   "scopes": "3504cd48"
   },
   {
    "id": "plain-styled-chain-40",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  Lead *far {[[a]]} away* \\\n  after\n  done\nend\nscene next\n  Next.\n  done\nend\n",
-   "first": "Lead *far a away*\nafter\n|BEAT|",
+   "first": "Lead <b=1>far a away</b>\nafter\n|BEAT|",
    "choices": [],
    "runs": [],
    "rt": [],
    "diags": [],
-   "scopes": "e814748d"
+   "scopes": "9df2f203"
   },
   {
    "id": "plain-styled-chain-41",
@@ -22810,36 +22810,36 @@
   {
    "id": "plain-styled-chain-43",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  Lead {4 / 2} *far {t[1]} away* *far {x --[[c]] + 1} away* now \\\n  after\n  done\nend\nscene next\n  Next.\n  done\nend\n",
-   "first": "Lead 2 <b=1>far a away</b> *far",
+   "first": "Lead 2 <b=1>far a away</b> <b=1>far",
    "choices": [],
    "runs": [],
    "rt": [
     "RUNTIME ERROR: 'main' line 4: attempt to perform arithmetic (add) on boolean and number"
    ],
    "diags": [],
-   "scopes": "5ac869bb"
+   "scopes": "985e3923"
   },
   {
    "id": "plain-styled-chain-44",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  Lead `{x}` *{\"hi\"}* *{#{{1}}} b* \\\n  after\n  done\nend\nscene next\n  Next.\n  done\nend\n",
-   "first": "Lead `{x}` <b=1>hi</b> *1 b*\nafter\n|BEAT|",
+   "first": "Lead `{x}` <b=1>hi</b> <b=1>1 b</b>\nafter\n|BEAT|",
    "choices": [],
    "runs": [],
    "rt": [],
    "diags": [],
-   "scopes": "99831807"
+   "scopes": "0640e76b"
   },
   {
    "id": "plain-styled-chain-45",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  Lead *far {x --[[c]] + 1} away* now{`a`} \\\n  after\n  done\nend\nscene next\n  Next.\n  done\nend\n",
-   "first": "Lead *far",
+   "first": "Lead <b=1>far",
    "choices": [],
    "runs": [],
    "rt": [
     "RUNTIME ERROR: 'main' line 4: attempt to perform arithmetic (add) on boolean and number"
    ],
    "diags": [],
-   "scopes": "df66dee2"
+   "scopes": "d45d502a"
   },
   {
    "id": "plain-styled-chain-46",
@@ -22936,26 +22936,26 @@
   {
    "id": "plain-styled-chain-55",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  Lead ^{x}^::{x}:: *far {#{{{{1}}}}} away* now -> next   \\\n  after\n  done\nend\nscene next\n  Next.\n  done\nend\n",
-   "first": "Lead <align=center>true</align><shaky=1>true</shaky> *far 1 away* now Next.\n|BEAT|",
+   "first": "Lead <align=center>true</align><shaky=1>true</shaky> <b=1>far 1 away</b> now Next.\n|BEAT|",
    "choices": [],
    "runs": [],
    "rt": [],
    "diags": [
     "4@5:0-5:6 {\"kind\":\"markdown\",\"value\":\"Unreachable statement detected.\"}"
    ],
-   "scopes": "9125e932"
+   "scopes": "160ccace"
   },
   {
    "id": "plain-styled-chain-56",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  Lead *far {[[a]]} away* *far {`a`} away* now {x + 1} .. {[[a]]} \\\n  after\n  done\nend\nscene next\n  Next.\n  done\nend\n",
-   "first": "Lead *far a away* <b=1>far a away</b> now",
+   "first": "Lead <b=1>far a away</b> <b=1>far a away</b> now",
    "choices": [],
    "runs": [],
    "rt": [
     "RUNTIME ERROR: 'main' line 4: attempt to perform arithmetic (add) on boolean and number"
    ],
    "diags": [],
-   "scopes": "d199abdf"
+   "scopes": "7482603d"
   },
   {
    "id": "plain-styled-chain-57",
@@ -23056,12 +23056,12 @@
   {
    "id": "plain-styled-chain-66",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  Lead {#{1}} *far {[[a]]} away* \\\n  after\n  done\nend\nscene next\n  Next.\n  done\nend\n",
-   "first": "Lead 1 *far a away*\nafter\n|BEAT|",
+   "first": "Lead 1 <b=1>far a away</b>\nafter\n|BEAT|",
    "choices": [],
    "runs": [],
    "rt": [],
    "diags": [],
-   "scopes": "e62a2e2a"
+   "scopes": "a6432624"
   },
   {
    "id": "plain-styled-chain-67",
@@ -23184,12 +23184,12 @@
   {
    "id": "plain-styled-chain-78",
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  Lead **{x}** _u {x}_ *far {[[a]]} away* \\\n  after\n  done\nend\nscene next\n  Next.\n  done\nend\n",
-   "first": "Lead <b=2>true</b> <u=1>u true</u> *far a away*\nafter\n|BEAT|",
+   "first": "Lead <b=2>true</b> <u=1>u true</u> <b=1>far a away</b>\nafter\n|BEAT|",
    "choices": [],
    "runs": [],
    "rt": [],
    "diags": [],
-   "scopes": "c69ad035"
+   "scopes": "690f226b"
   },
   {
    "id": "plain-styled-chain-79",
@@ -23557,11 +23557,11 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + Go *far ((a {#{{{{1}}}}} away* now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "Go *far ((a 1 away* now"
+    "Go <b=1>far ((a 1 away</b> now"
    ],
    "runs": [
     {
-     "out": "Go *far ((a 1 away* now\nBody.\n",
+     "out": "Go <b=1>far ((a 1 away</b> now\nBody.\n",
      "errs": []
     }
    ],
@@ -23569,7 +23569,7 @@
    "diags": [
     "2@4:14-4:16 {\"kind\":\"markdown\",\"value\":\"This `((` opens no directive, because no `))` closes it before the line ends or a choice's square bracket starts or ends, so the game shows it as text. Close it inside the same part of the line.\"}"
    ],
-   "scopes": "9bb0dbf2"
+   "scopes": "f43117a2"
   },
   {
    "id": "plain-command-16",
@@ -23627,17 +23627,17 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + Go *far <wait {#{{{{1}}}}} away* now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "Go *far <wait 1 away* now"
+    "Go <b=1>far <wait 1 away</b> now"
    ],
    "runs": [
     {
-     "out": "Go *far <wait 1 away* now\nBody.\n",
+     "out": "Go <b=1>far <wait 1 away</b> now\nBody.\n",
      "errs": []
     }
    ],
    "rt": [],
    "diags": [],
-   "scopes": "9a403eb5"
+   "scopes": "29ce94df"
   },
   {
    "id": "plain-command-20",
@@ -23935,11 +23935,11 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + Go *far ((a {[[a]]} away* now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "Go *far ((a a away* now"
+    "Go <b=1>far ((a a away</b> now"
    ],
    "runs": [
     {
-     "out": "Go *far ((a a away* now\nBody.\n",
+     "out": "Go <b=1>far ((a a away</b> now\nBody.\n",
      "errs": []
     }
    ],
@@ -23947,7 +23947,7 @@
    "diags": [
     "2@4:14-4:16 {\"kind\":\"markdown\",\"value\":\"This `((` opens no directive, because no `))` closes it before the line ends or a choice's square bracket starts or ends, so the game shows it as text. Close it inside the same part of the line.\"}"
    ],
-   "scopes": "2205b07b"
+   "scopes": "5ca0d143"
   },
   {
    "id": "plain-command-36",
@@ -24008,17 +24008,17 @@
    "class": "A",
    "first": "",
    "choices": [
-    "Go *far <wait a away* now"
+    "Go <b=1>far <wait a away</b> now"
    ],
    "runs": [
     {
-     "out": "Go *far <wait a away* now\nBody.\n",
+     "out": "Go <b=1>far <wait a away</b> now\nBody.\n",
      "errs": []
     }
    ],
    "rt": [],
    "diags": [],
-   "scopes": "bf7f16dc"
+   "scopes": "382f4984"
   },
   {
    "id": "plain-command-40",
@@ -24321,11 +24321,11 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + Go *far ((a {[=[a]=]} away* now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "Go *far ((a a away* now"
+    "Go <b=1>far ((a a away</b> now"
    ],
    "runs": [
     {
-     "out": "Go *far ((a a away* now\nBody.\n",
+     "out": "Go <b=1>far ((a a away</b> now\nBody.\n",
      "errs": []
     }
    ],
@@ -24333,7 +24333,7 @@
    "diags": [
     "2@4:14-4:16 {\"kind\":\"markdown\",\"value\":\"This `((` opens no directive, because no `))` closes it before the line ends or a choice's square bracket starts or ends, so the game shows it as text. Close it inside the same part of the line.\"}"
    ],
-   "scopes": "0396e36b"
+   "scopes": "49da6c0f"
   },
   {
    "id": "plain-command-56",
@@ -24394,17 +24394,17 @@
    "class": "A",
    "first": "",
    "choices": [
-    "Go *far <wait a away* now"
+    "Go <b=1>far <wait a away</b> now"
    ],
    "runs": [
     {
-     "out": "Go *far <wait a away* now\nBody.\n",
+     "out": "Go <b=1>far <wait a away</b> now\nBody.\n",
      "errs": []
     }
    ],
    "rt": [],
    "diags": [],
-   "scopes": "dab02308"
+   "scopes": "7fb1890c"
   },
   {
    "id": "plain-command-60",
@@ -24712,11 +24712,11 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + Go *far ((a {1 --[[c]] + 1} away* now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "Go *far ((a 2 away* now"
+    "Go <b=1>far ((a 2 away</b> now"
    ],
    "runs": [
     {
-     "out": "Go *far ((a 2 away* now\nBody.\n",
+     "out": "Go <b=1>far ((a 2 away</b> now\nBody.\n",
      "errs": []
     }
    ],
@@ -24724,7 +24724,7 @@
    "diags": [
     "2@4:14-4:16 {\"kind\":\"markdown\",\"value\":\"This `((` opens no directive, because no `))` closes it before the line ends or a choice's square bracket starts or ends, so the game shows it as text. Close it inside the same part of the line.\"}"
    ],
-   "scopes": "dfa0ed28"
+   "scopes": "69b50792"
   },
   {
    "id": "plain-command-76",
@@ -24785,17 +24785,17 @@
    "class": "B",
    "first": "",
    "choices": [
-    "Go *far <wait 2 away* now"
+    "Go <b=1>far <wait 2 away</b> now"
    ],
    "runs": [
     {
-     "out": "Go *far <wait 2 away* now\nBody.\n",
+     "out": "Go <b=1>far <wait 2 away</b> now\nBody.\n",
      "errs": []
     }
    ],
    "rt": [],
    "diags": [],
-   "scopes": "c59828c9"
+   "scopes": "17402237"
   },
   {
    "id": "plain-command-80",
@@ -26611,17 +26611,17 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + Go *a `far {#{{{{1}}}}} b* now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "Go *a `far 1 b* now"
+    "Go <b=1>a `far 1 b</b> now"
    ],
    "runs": [
     {
-     "out": "Go *a `far 1 b* now\nBody.\n",
+     "out": "Go <b=1>a `far 1 b</b> now\nBody.\n",
      "errs": []
     }
    ],
    "rt": [],
    "diags": [],
-   "scopes": "75946e5f"
+   "scopes": "02f85cad"
   },
   {
    "id": "plain-raw-12",
@@ -26815,17 +26815,17 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + Go *a `far {[[a]]} b* now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "Go *a `far a b* now"
+    "Go <b=1>a `far a b</b> now"
    ],
    "runs": [
     {
-     "out": "Go *a `far a b* now\nBody.\n",
+     "out": "Go <b=1>a `far a b</b> now\nBody.\n",
      "errs": []
     }
    ],
    "rt": [],
    "diags": [],
-   "scopes": "ee5297f8"
+   "scopes": "9f6e4294"
   },
   {
    "id": "plain-raw-24",
@@ -27019,17 +27019,17 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + Go *a `far {[=[a]=]} b* now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "Go *a `far a b* now"
+    "Go <b=1>a `far a b</b> now"
    ],
    "runs": [
     {
-     "out": "Go *a `far a b* now\nBody.\n",
+     "out": "Go <b=1>a `far a b</b> now\nBody.\n",
      "errs": []
     }
    ],
    "rt": [],
    "diags": [],
-   "scopes": "b242a4c8"
+   "scopes": "989ee630"
   },
   {
    "id": "plain-raw-36",
@@ -27223,17 +27223,17 @@
    "source": "store t = {\"a\", \"b\"}\nstore x = true\nscene start\n  choose\n    + Go *a `far {1 --[[c]] + 1} b* now\n      Body.\n      done\n  end\nend\nscene next\n  Next.\n  done\nend\n",
    "first": "",
    "choices": [
-    "Go *a `far 2 b* now"
+    "Go <b=1>a `far 2 b</b> now"
    ],
    "runs": [
     {
-     "out": "Go *a `far 2 b* now\nBody.\n",
+     "out": "Go <b=1>a `far 2 b</b> now\nBody.\n",
      "errs": []
     }
    ],
    "rt": [],
    "diags": [],
-   "scopes": "15679169"
+   "scopes": "fd9842f5"
   },
   {
    "id": "plain-raw-48",

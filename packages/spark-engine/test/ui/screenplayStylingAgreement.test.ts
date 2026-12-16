@@ -101,7 +101,7 @@ describe("the screenplay prints the mark pairing corpus as the grammar reads it"
 });
 
 describe("the screenplay prints the title page as the grammar reads it", () => {
-  test("a front matter value's spans are styled, and a span with no closer runs to the end of its line", () => {
+  test("a front matter value's spans are styled, and a mark with no closer on its line is text", () => {
     const source = `---\ntitle:\n  **_THE TITLE_**\nnotes:\n  *Open note\n  ends here*\n---\n\n${script("Hi")}`;
     const [meta] = new ScreenplayTypesetter().compose(new ScreenplayParser().parse(source));
     const lines = meta?.tag === "meta" ? Object.values(meta.positions).flat() : [];
@@ -111,7 +111,7 @@ describe("the screenplay prints the title page as the grammar reads it", () => {
         .map((line) => show(printedCells([line])))
         .filter(Boolean);
     expect(shown("meta:title")).toEqual(["[bold centered underline: THE TITLE]"]);
-    expect(shown("meta:notes")).toEqual(["[bold: Open note]", "ends here*"]);
+    expect(shown("meta:notes")).toEqual(["*Open note", "ends here*"]);
   });
 });
 
@@ -119,11 +119,11 @@ describe("the screenplay prints a glued alternator's arms", () => {
   const printedAction = (line: string) =>
     show(printedCells(printedLines(script(line)).filter((printedLine) => printedLine.tag === "action")));
 
-  test("a tag opened in an arm ends with its arm, as a span in an arm does", () => {
-    expect(printedAction("A .. cycle|<b>one|two .. end")).toBe(printedAction("A .. cycle|*one|two .. end"));
+  test("a tag opened in an arm ends with its arm, as a span closed in the arm does", () => {
+    expect(printedAction("A .. cycle|<b>one|two .. end")).toBe(printedAction("A .. cycle|*one*|two .. end"));
     expect(printedAction("A .. cycle|<b>one|two .. end")).not.toBe(printedAction("A .. cycle|one|two .. end"));
-    expect(printedAction("A .. cycle | <b>one | two .. end")).toBe(printedAction("A .. cycle | *one | two .. end"));
-    expect(printedAction("A .. cycle | <b> one | two .. end")).toBe(printedAction("A .. cycle | *one | two .. end"));
+    expect(printedAction("A .. cycle | <b>one | two .. end")).toBe(printedAction("A .. cycle | *one* | two .. end"));
+    expect(printedAction("A .. cycle | <b> one | two .. end")).toBe(printedAction("A .. cycle | *one* | two .. end"));
   });
 
   test("a tag the line opened before the alternator and an arm closes is open again in the next arm", () => {

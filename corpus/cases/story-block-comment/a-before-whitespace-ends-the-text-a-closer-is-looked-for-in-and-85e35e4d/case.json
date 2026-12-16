@@ -1,0 +1,8 @@
+{
+  "area": "story-block-comment",
+  "layer": "story",
+  "recordedFrom": {
+    "file": "packages/sparkdown/test/runtime/StoryBlockComment.test.ts",
+    "test": "`/* */` story block comments > a comment inside a styled span > a `//` before whitespace ends the text a closer is looked for in, and comments out the rest of the line"
+  }
+}

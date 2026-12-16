@@ -145,7 +145,7 @@ describe("written text writes every tag as a tag and compiles back to the same p
     ["A *word* here.", "A <b=1>word</b> here."],
     ["A **word** and /it/ and _under_ here.", "A <b=2>word</b> and <i=1>it</i> and <u=1>under</u> here."],
     ["A ~~wave~~ and ::shake:: and -s- and ^c^", "A <wavy=1>wave</wavy> and <shaky=1>shake</shaky> and <s>s</s> and <align=center>c</align>"],
-    ["A **open to the end", "A <b=2>open to the end</b>"],
+    ["A **open to the end", "A **open to the end"],
     ["A <b=1>word</b> here.", "A <b=1>word</b> here."],
     ["foo<s>bar</s>baz", "foo<s>bar</s>baz"],
     ["A <color=red>-word-</color> here.", "A <color=red><s>word</s></color> here."],
@@ -159,7 +159,7 @@ describe("written text writes every tag as a tag and compiles back to the same p
     ["A *a <b=1>b</b> c* d.", "A <b=1>a <b=1>b</b> c</b> d."],
     ["+ Go <b=1>a > b</b> now", "Go <b=1>a > b</b> now"],
     ["+ A <b=1>a > b</b>", "A <b=1>a > b</b>"],
-    ["+ Go *a > b* now", "Go <b=1>a</b> > b* now"],
+    ["+ Go *a > b* now", "Go *a > b* now"],
   ])("%s", (line, written) => {
     const program = compiled(line);
     expect(writtenParts(shownParts(scriptOf(line)))).toBe(written);
@@ -181,7 +181,7 @@ describe("written text writes every tag as a tag and compiles back to the same p
 
   test.each([
     ['A *hello **{"5* "} world*', ["A <b=1>hello **", " world</b>"]],
-    ["A *hello *x world*", ["A <b=1>hello *x world</b>"]],
+    ["A *hello **x world*", ["A <b=1>hello **x world</b>"]],
     ["A /a //b c/", ["A <i=1>a //b c</i>"]],
   ])("a run of a span's own mark inside it is written as the text it is: %s", (line, pieces) => {
     const written = writtenParts(shownParts(scriptOf(line)).filter((run) => run.kind !== "value"));
