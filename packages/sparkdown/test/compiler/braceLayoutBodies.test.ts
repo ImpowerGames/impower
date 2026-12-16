@@ -471,14 +471,14 @@ describe("one-line blocks", () => {
 
     test("a single-quoted attribute value", () => {
       const text = `layout hud {
-  text #--label='a{b}c'
-  row { text #--label='a{b}c' "q" }
+  text #__label='a{b}c'
+  row { text #__label='a{b}c' "q" }
 }
 `;
       const [label, row] = lowered(text, "layout", "hud").tree.children;
-      expect(label.props["--label"]).toEqual({ kind: "literal", value: "'a{b}c'" });
+      expect(label.props["__label"]).toEqual({ kind: "literal", value: "'a{b}c'" });
       expect(label.children).toEqual([]);
-      expect(row.children[0].props["--label"]).toEqual({
+      expect(row.children[0].props["__label"]).toEqual({
         kind: "literal",
         value: "'a{b}c'",
       });
@@ -672,7 +672,7 @@ layout e {
 
 describe("indentation inside a brace block", () => {
   const BODY = [
-    "  column.panel #child-gap=8 {",
+    "  column.panel #child_gap=8 {",
     "    text.title \"Inventory\"",
     "    for item in bag do",
     "      row.item {",

@@ -78,7 +78,7 @@ describe("a host that skips validation does not walk the script for diagnostics 
 
 describe("finding declarations by their keyword finds what a walk of the whole tree finds (I-3435)", () => {
   const SOURCE = [
-    blinkScript(),
+    "morph blink {\n  method = bend\n  keyframes {\n    0% { eyes { state = open } }\n    100% { eyes { state = closed } }\n  }\n}",
     "define hero as character with",
     '  name = "a morph, a style and a theme"',
     "end",
