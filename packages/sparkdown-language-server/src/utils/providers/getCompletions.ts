@@ -29,7 +29,7 @@ import {
   relativeRunPath,
 } from "@impower/sparkdown/src/compiler/utils/runOperand";
 import { resolveImageAttributes } from "@impower/sparkdown/src/compiler/utils/filterImage";
-import { MORPH_CLAUSE_DOC } from "@impower/sparkdown/src/compiler/morph/morphSchema";
+import { MORPH_CLAUSE_DOC, morphKey } from "@impower/sparkdown/src/compiler/morph/morphSchema";
 import { ASSET_TYPES } from "@impower/sparkdown/src/compiler/constants/assetTypes";
 import { PRESENCE_STATES } from "@impower/sparkdown/src/compiler/constants/selectorStates";
 import { resolveImageReference, typedImageTypes } from "@impower/sparkdown/src/compiler/utils/resolveImageReference";
@@ -368,6 +368,7 @@ interface DefineMorphEntry {
 
 const KEYFRAME_POSITION_REST = /^[\p{L}\p{N}_.%]*/u;
 
+const BLOCK_KEY = /^(\s*)([^\s(){}]+) \{ \$0 \}$/;
 const BLOCK_INSERT = /^(\s*)\(?([^(){}]+?)\)?\s*\{ \$0 \}$/;
 
 const tableEntryText = (text: string): string => {
@@ -447,6 +448,16 @@ const defineMorphItem = (item: CompletionItem, entry: DefineMorphEntry, table: b
     const newText = !entry.opened ? `(${position}) { $0 }` : entry.closed ? position : `${position}) { $0 }`;
     const range = { ...edit.range, end: { ...edit.range.end, character: edit.range.end.character + entry.positionRest } };
     return { ...item, filterText: position, textEdit: { range, newText } };
+  }
+  const block = table ? null : BLOCK_KEY.exec(text);
+  if (block) {
+    const name = block[2]!;
+    const written = morphKey(name);
+    if (!entry.opened && written === name) return item;
+    const newText = entry.opened ? `${name}) { $0 }` : `${block[1]}${written} { $0 }`;
+    const closing = entry.opened && entry.closed ? 1 : 0;
+    const range = { ...edit.range, end: { ...edit.range.end, character: edit.range.end.character + entry.positionRest + closing } };
+    return { ...item, textEdit: { range, newText } };
   }
   const key = text.endsWith("{ $0 }") || text.endsWith(" = ");
   if (key) return item;

@@ -230,6 +230,13 @@ function oncePerPlace(diagnostics: readonly SparkDiagnostic[]): Iterable<SparkDi
   return reported.values();
 }
 
+const MALFORMED_ESCAPE = "String literal contains malformed escape sequence";
+
+function escapeOwnedByValidation(lowering: readonly SparkDiagnostic[], rules: readonly SparkDiagnostic[]): Set<SparkDiagnostic> {
+  const escapes = rules.filter((d) => messageOf(d) === MALFORMED_ESCAPE);
+  return new Set(lowering.filter((d) => messageOf(d) === MALFORMED_ESCAPE && escapes.some((e) => rangeCovers(d.range, e.range))));
+}
+
 export interface FastTierSources {
   luau: boolean;
   rules?: RuleDiagnostics;
@@ -253,7 +260,8 @@ export function fastTierDiagnostics(
   const held = luauSyntax.filter((entry) => entry.held).map((entry) => entry.diagnostic);
   const stands = (d: SparkDiagnostic) => !replaced.has(d);
   const { yielded, superseded } = relatedIn(relations, stands, [...lowering, ...ofRules.filter(stands), ...syntaxErrors], held);
-  const isReported = (d: SparkDiagnostic) => stands(d) && !yielded.has(d) && !superseded.has(d);
+  const escapeOwned = escapeOwnedByValidation(lowering, ofRules);
+  const isReported = (d: SparkDiagnostic) => stands(d) && !yielded.has(d) && !superseded.has(d) && !escapeOwned.has(d);
   const once = new Set(oncePerPlace([...ofRules, ...lowering, ...syntaxErrors, ...lints].filter(isReported)));
   return { diagnostics: [...marks, ...syntaxErrors, ...lints].filter((d) => once.has(d)), luauSyntax, relations };
 }
