@@ -6,6 +6,7 @@ const repository = SOURCE.repository as Record<string, any>;
 const variables = SOURCE.variables as Record<string, string>;
 
 const SPANS = ["Raw", "Bold", "Italic", "Underline", "Strikethrough", "Centered", "EmphasisTilde", "EmphasisColon"];
+const NESTED_SPANS = SPANS.filter((span) => span !== "Raw").map((span) => `Nested${span}`);
 const SPAN_CONTENTS = ["SpanContent", "SpanRest", "RawContent"];
 
 interface Region {
@@ -22,10 +23,10 @@ const REGIONS: Region[] = [
 const asDisplay = (value: unknown, region: Region): unknown => {
   if (typeof value === "string") {
     const prefix = `#${region.rule}`;
-    if (value.startsWith(prefix) && [...SPAN_CONTENTS, ...SPANS].includes(value.slice(prefix.length))) {
+    if (value.startsWith(prefix) && [...SPAN_CONTENTS, ...SPANS, ...NESTED_SPANS].includes(value.slice(prefix.length))) {
       return `#${value.slice(prefix.length)}`;
     }
-    return value.split(`{{${region.variable}`).join("{{");
+    return value.split(`{{_${region.variable}`).join("{{_").split(`{{${region.variable}`).join("{{");
   }
   if (Array.isArray(value)) return value.map((item) => asDisplay(item, region));
   if (value && typeof value === "object") {
@@ -42,14 +43,35 @@ const displaySpanOrder = (): string[] =>
     .map((include) => include.slice(1))
     .filter((name) => SPANS.includes(name));
 
+describe("a display span holds the nested copies of the other marks' spans, and a nested copy holds none", () => {
+  test.each(SPANS.filter((span) => span !== "Raw").map((span) => [span] as const))("%s and Nested%s", (span) => {
+    const others = NESTED_SPANS.filter((nested) => nested !== `Nested${span}`).map((nested) => `#${nested}`);
+    expect(includes(span).filter((include) => include.startsWith("#Nested")).sort()).toEqual(others.sort());
+    expect(includes(`Nested${span}`)).toEqual(includes(span).filter((include) => !include.startsWith("#Nested")));
+    expect(repository[`Nested${span}`].begin).toBe(
+      repository[span].begin.replace("{{_SPAN_CLOSES_AHEAD_}}", "{{_NESTED_SPAN_CLOSES_AHEAD_}}"),
+    );
+  });
+});
+
 describe("each choice region's span rules are the display span rules with the region's names", () => {
-  test.each(REGIONS.flatMap((region) => SPANS.map((span) => [`${region.rule}${span}`, span, region] as const)))(
-    "%s is %s with the region's content and end",
-    (copy, span, region) => {
-      expect(repository[copy]).toBeDefined();
-      expect(asDisplay(repository[copy], region)).toEqual(repository[span]);
-    },
-  );
+  test.each(
+    REGIONS.flatMap((region) => [...SPANS, ...NESTED_SPANS].map((span) => [`${region.rule}${span}`, span, region] as const)),
+  )("%s is %s with the region's content and end", (copy, span, region) => {
+    expect(repository[copy]).toBeDefined();
+    expect(asDisplay(repository[copy], region)).toEqual(repository[span]);
+  });
+
+  test.each(
+    REGIONS.flatMap((region) =>
+      ["_SPAN_CLOSES_AHEAD_", "_NESTED_SPAN_CLOSES_AHEAD_", "_NESTED_SPAN_4_"].map(
+        (scan) => [`_${region.variable}${scan.slice(1)}`, scan, region] as const,
+      ),
+    ),
+  )("%s is %s with the region's end", (copy, scan, region) => {
+    expect(variables[copy]).toBeDefined();
+    expect(asDisplay(variables[copy], region)).toBe(variables[scan]);
+  });
 
   test.each(REGIONS.map((region) => [region.rule, region] as const))(
     "%sSpans lists every span copy in the order display text tries the spans",
@@ -95,10 +117,11 @@ describe("each choice region's span rules are the display span rules with the re
   );
 });
 
-const ARM_SPANS = SPANS.filter((span) => span !== "Raw");
+const ARM_SPANS = [...SPANS.filter((span) => span !== "Raw"), ...NESTED_SPANS];
 
 interface ArmCopies {
   prefix: string;
+  variable: string;
   end: string;
   arm: string;
   endsAt: string;
@@ -107,12 +130,14 @@ interface ArmCopies {
 const ARM_COPIES: ArmCopies[] = [
   {
     prefix: "Arm",
+    variable: "ARM_",
     end: "ARM_SPAN_END",
     arm: "LuauSparkdownAlternatorArm",
     endsAt: "(?:{{SPAN_END}}|{{WS}}*[|]|{{END}}(?:$|{{WS}}))",
   },
   {
     prefix: "GluedArm",
+    variable: "GLUED_ARM_",
     end: "GLUED_ARM_SPAN_END",
     arm: "LuauSparkdownInlineGluedAlternatorArm",
     endsAt: "(?:{{SPAN_END}}|{{WS}}*(?:[|]|{{ALTERNATOR_GLUE}}))",
@@ -125,7 +150,11 @@ const asArmDisplay = (value: unknown, copies: ArmCopies): unknown => {
     if (value.startsWith(prefix) && ARM_SPANS.includes(value.slice(prefix.length))) {
       return `#${value.slice(prefix.length)}`;
     }
-    return value.split(`{{${copies.end}}}`).join("{{SPAN_END}}");
+    return value
+      .split(`{{${copies.end}}}`)
+      .join("{{SPAN_END}}")
+      .split(`{{_${copies.variable}`)
+      .join("{{_");
   }
   if (Array.isArray(value)) return value.map((item) => asArmDisplay(item, copies));
   if (value && typeof value === "object") {
@@ -142,6 +171,17 @@ describe("an alternator arm's span rules are the display span rules that also en
       expect(asArmDisplay(repository[copy], copies)).toEqual(repository[span]);
     },
   );
+
+  test.each(
+    ARM_COPIES.flatMap((copies) =>
+      ["_SPAN_CLOSES_AHEAD_", "_NESTED_SPAN_CLOSES_AHEAD_", "_NESTED_SPAN_4_"].map(
+        (scan) => [`_${copies.variable}${scan.slice(1)}`, scan, copies] as const,
+      ),
+    ),
+  )("%s is %s ending at its arm's span end", (copy, scan, copies) => {
+    expect(variables[copy]).toBeDefined();
+    expect(asArmDisplay(variables[copy], copies)).toBe(variables[scan]);
+  });
 
   test.each(ARM_COPIES.map((copies) => [copies.prefix, copies] as const))(
     "%sInlineText reads text as InlineText does, with the arm's span copies",
