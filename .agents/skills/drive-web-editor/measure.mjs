@@ -191,7 +191,7 @@ export const WALK_PACE_MS = 1000;
 const WALK_AIM_MS = 150;
 
 const DIRECTIVES_ONLY = /^((\[\[[^\]]*\]\]|\(\([^)]*\)\))\s*)+$/;
-const CHOICE = /^[+*-]\s/;
+const CHOICE = /^([*]+|[+]+)(\s|$)/;
 const indentOf = (line) => /^\s*/.exec(line)[0].length;
 
 export function walkPlan(text, { first, last }) {
