@@ -124,6 +124,7 @@ describe("a dropped beat releases its audio triggers (#3254)", () => {
     const h = createHarness(SOURCE, SECOND);
     await h.ready;
     (h.game.module.audio as any).loadAllAudio = () => new Promise(() => {});
+    (h.game.module.audio as any).whenBeatAudioLoaded = () => undefined;
     h.game.setPreviewAudio(true);
     await flushMicrotasks(20);
     const before = pending(h.game).loads;

@@ -62,6 +62,7 @@ class TestWorkspace extends SparkdownWorkspace {
             scripts: { [uri]: this._documentVersions.get(uri) ?? 0 },
             files: FILES,
             diagnostics: DIAGNOSTICS,
+            playRefusal: NO_START_SCENE_MESSAGE,
           },
         });
       },

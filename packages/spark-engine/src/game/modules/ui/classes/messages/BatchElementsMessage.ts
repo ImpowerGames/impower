@@ -5,6 +5,7 @@ export type BatchElementsMethod = typeof BatchElementsMessage.method;
 
 export interface BatchElementsParams {
   messages: IMessage[];
+  settled?: boolean;
 }
 
 export class BatchElementsMessage {

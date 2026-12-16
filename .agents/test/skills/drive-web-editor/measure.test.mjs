@@ -500,6 +500,7 @@ function structuralPage(lineText, { paintAt = {}, garble = {}, suggestion = "", 
     pending.push(
       { t: clock + 50, kind: "measure", name: "player workspace send request compiler/updateDocument", start: clock + 50, dur: 0 },
       { t: clock + 140, kind: "measure", name: "player workspace compile file://local/main.sd", start: clock + 100, dur: 40 },
+      { t: clock + 100, kind: "measure", name: "player workspace send request compiler/compile", start: clock + 100, dur: 0 },
       { t: clock + 240, kind: "measure", name: "compiler/didCompile", start: clock + 140, dur: 100 },
     );
     if (undisplayed.includes(edits)) return;
@@ -663,8 +664,8 @@ await check("--beside runs the dialogue forms and then the portrait swap, accept
 });
 
 const typedKeys = [key(100, "a"), key(200, "b"), key(300, "c")];
-const aborted = (start, dur) => [measure(start, dur, "player workspace compile file:///main.sd")];
-const workspaceCompile = (start, dur) => [...aborted(start, dur), measure(start + dur - 0.2, 100, "compiler/didCompile")];
+const aborted = (start, dur, sentAt = start) => [measure(sentAt, 0, "player workspace send request compiler/compile"), measure(start, dur, "player workspace compile file:///main.sd")];
+const workspaceCompile = (start, dur, sentAt) => [...aborted(start, dur, sentAt), measure(start + dur - 0.2, 100, "compiler/didCompile")];
 const update = (start) => measure(start, 0, "player workspace send request compiler/updateDocument");
 const display = (start) => measure(start, 0, "player workspace send request player/displayPreview");
 const completed = (start, name = "beat") => measure(start, 0, `player displayPreview path ${name}`);
@@ -706,6 +707,26 @@ await check("compiles that touch end to start, and clocks that round, leave the 
   assert.deepEqual([touching.ms, touching.programVersion], [140, 10]);
 });
 
+await check("a compile that opens just before the last key's update is sent, and asks the compiler just after it, is the last key's", () => {
+  const unheld = [...typedKeys, update(110), update(210), workspaceCompile(250, 40), update(310.2), workspaceCompile(309.9, 50, 310.3), display(361), typedPaint(380, 9)];
+  const sample = typedSample(unheld);
+  assert.deepEqual([sample.failure, sample.debounce, sample.msFromKey, sample.programVersion], [undefined, 9.9, 80, 9]);
+  const sameInstant = typedSample([...typedKeys, update(110), update(210), update(310), workspaceCompile(310, 50), display(361), typedPaint(380, 9)]);
+  assert.deepEqual([sameInstant.failure, sameInstant.debounce], [undefined, 10]);
+});
+
+await check("a compile that asked the compiler before the last key's update was sent is not the last key's, however close", () => {
+  const early = [...typedKeys, update(110), update(210), workspaceCompile(309.6, 50, 309.8), update(310), display(360), typedPaint(380, 8)];
+  assert.match(typedSample(early).failure, /the last key started no workspace compile/);
+  const own = typedSample([...early, workspaceCompile(359.7, 40), display(400), typedPaint(420, 9)]);
+  assert.deepEqual([own.failure, own.programVersion, own.msFromKey], [undefined, 9, 120]);
+});
+
+await check("the last key's compile is not found until it has returned", () => {
+  const running = [...typedKeys, update(110), update(210), workspaceCompile(250, 60), update(310), measure(310.1, 0, "player workspace send request compiler/compile")];
+  assert.match(measureModule.programOfLastKey(running.flat(), 3).failure, /the last key started no workspace compile/);
+});
+
 await check("a compile the worker's restart aborted publishes no program, so the last key's paint is the next compile's", () => {
   const early = typedSample([...typed, workspaceCompile(150, 100), aborted(250, 100), workspaceCompile(360, 60), display(425), typedPaint(500, 8)]);
   assert.deepEqual([early.ms, early.programVersion, early.failure], [140, 8, undefined]);
@@ -715,7 +736,7 @@ await check("a compile the worker's restart aborted publishes no program, so the
 });
 
 await check("a display sent while the compile that published its program is still returning belongs to that program", () => {
-  const compile = [measure(360, 60, "player workspace compile file:///main.sd"), measure(410, 100, "compiler/didCompile")];
+  const compile = [...aborted(360, 60), measure(410, 100, "compiler/didCompile")];
   const sample = typedSample([...typed, workspaceCompile(250, 109), display(361), typedPaint(380, 8), compile, display(412), typedPaint(500, 9)]);
   assert.deepEqual([sample.failure, sample.ms, sample.programVersion], [undefined, 140, 9]);
 });

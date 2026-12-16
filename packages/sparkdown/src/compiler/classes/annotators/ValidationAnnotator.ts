@@ -44,8 +44,9 @@ import {
 } from "../../utils/variableDefinitionNames";
 import { SparkdownAnnotation } from "../SparkdownAnnotation";
 import { TreeNodeView } from "../TreeNodeView";
+import { withMessageLines } from "../../typecheck/messageLines";
 import { DiagnosticSeverity, type DiagnosticTag, type MarkupContent } from "../../types/SparkDiagnostic";
-import type { LocalSyntaxRule, Outcome, ScriptFacts } from "../../validators/contracts";
+import { mapScope, type LocalSyntaxRule, type Outcome, type OutcomeSpan, type ScriptFacts, type ScriptPlace, type SuppressionScope } from "../../validators/contracts";
 import { LOCAL_SYNTAX_RULES } from "../../validators/registry";
 import { NO_NAMES, type NameSet } from "../../utils/scriptFacts";
 import { SparkdownAnnotator } from "../SparkdownAnnotator";
@@ -536,8 +537,11 @@ export interface RuleDiagnostic {
   message: string | MarkupContent;
   data?: unknown;
   tags?: DiagnosticTag[];
+  rule?: string;
+  messageLinesAbove?: number;
   supersedes?: readonly string[];
   suppressedBy?: readonly string[];
+  suppressedAt?: SuppressionScope;
 }
 
 export interface Diagnostic {
@@ -545,6 +549,13 @@ export interface Diagnostic {
   message?: string;
   severity?: "info" | "warning" | "error";
   rule?: RuleDiagnostic;
+  reading?: RuleReading;
+}
+
+export interface RuleReading {
+  rule: string;
+  depth: number;
+  pastEnd?: number;
 }
 
 export interface ValidationAnnotatorConfig {
@@ -582,7 +593,9 @@ const MARK_SEVERITY: Readonly<Record<number, Diagnostic["severity"]>> = {
   [DiagnosticSeverity.Hint]: "info",
 };
 
-export const ruleMark = (outcome: Extract<Outcome, { kind: "diagnostic" }>): Diagnostic => ({
+const spanFrom = ({ from, to }: OutcomeSpan, start: number): OutcomeSpan => ({ from: from - start, to: to - start });
+
+export const ruleMark = (name: string, outcome: Extract<Outcome, { kind: "diagnostic" }>): Diagnostic => ({
   code: outcome.code,
   message: typeof outcome.message === "string" ? outcome.message : outcome.message.value,
   severity: MARK_SEVERITY[outcome.severity] ?? "warning",
@@ -592,7 +605,8 @@ export const ruleMark = (outcome: Extract<Outcome, { kind: "diagnostic" }>): Dia
     ...(outcome.data !== undefined ? { data: outcome.data } : {}),
     ...(outcome.tags ? { tags: [...outcome.tags] } : {}),
     ...(outcome.supersedes ? { supersedes: outcome.supersedes } : {}),
-    ...(outcome.suppressedBy ? { suppressedBy: outcome.suppressedBy } : {}),
+    ...(outcome.suppressedBy ? { rule: name, suppressedBy: outcome.suppressedBy } : {}),
+    ...(outcome.suppressedAt ? { suppressedAt: mapScope(outcome.suppressedAt, (span) => spanFrom(span, outcome.from)) } : {}),
   },
 });
 
@@ -610,6 +624,8 @@ export class ValidationAnnotator extends SparkdownAnnotator<
 
   private facts?: ScriptFacts;
 
+  private readings = new Map<string, { from: number; to: number; depth: number }[]>();
+
   private plainKeyTo = -1;
 
   override update(tree: Tree, text: Text, uri?: string): void {
@@ -621,6 +637,7 @@ export class ValidationAnnotator extends SparkdownAnnotator<
 
   override begin(iterateFrom: number, iterateTo: number): void {
     super.begin(iterateFrom, iterateTo);
+    this.readings.clear();
     this.plainKeyTo = -1;
     this.walked = { from: iterateFrom, to: iterateTo };
     this.walkedCutIslands = undefined;
@@ -631,6 +648,26 @@ export class ValidationAnnotator extends SparkdownAnnotator<
     if (this.facts?.uri !== uri || this.facts.builtinNames !== builtinNames || this.facts.builtinTypes !== builtinTypes) {
       this.facts = { uri, builtinNames, builtinTypes };
     }
+  }
+
+  override rederived(from: number, _to: number, value: SparkdownAnnotation<Diagnostic>): boolean {
+    const reading = value.type.reading;
+    if (!reading) return false;
+    const { rule, depth, pastEnd } = reading;
+    const read = this.readings.get(rule);
+    return !!read?.some((node) =>
+      node.depth === depth && (pastEnd === undefined ? from >= node.from && from < node.to : from - pastEnd === node.to),
+    );
+  }
+
+  protected placedMark(rule: string, outcome: Extract<Outcome, { kind: "diagnostic" }>, statementFrom: number): Diagnostic {
+    const mark = ruleMark(rule, outcome);
+    const { message } = mark.rule!;
+    if (typeof message !== "string" || withMessageLines(message, () => 0) === message) return mark;
+    const line = this.text!.lineAt(statementFrom + outcome.from).number;
+    const first = this.text!.lineAt(statementFrom).number;
+    const relative = withMessageLines(message, (n) => n - first + 1);
+    return { ...mark, message: relative, rule: { ...mark.rule!, message: relative, messageLinesAbove: line - first } };
   }
 
   protected applyRules(annotations: Range<SparkdownAnnotation<Diagnostic>>[], nodeRef: SparkdownSyntaxNodeRef): void {
@@ -646,13 +683,22 @@ export class ValidationAnnotator extends SparkdownAnnotator<
     if (!statement.parent) return;
     const view = TreeNodeView.within(node, statement, depth, (from, to) => this.read(from, to));
     const facts = this.facts!;
+    const place: ScriptPlace = {
+      node: () => TreeNodeView.placed(node, depth, (from, to) => this.read(from, to)),
+      documentText: () => documentString(this.text!),
+    };
     for (const rule of rules) {
-      for (const outcome of rule.check(view, facts)) {
+      let read = this.readings.get(rule.name);
+      if (!read) this.readings.set(rule.name, (read = []));
+      read.push({ from: node.from, to: node.to, depth });
+      for (const outcome of rule.check(view, facts, place)) {
         if (outcome.kind !== "diagnostic") {
           throw new Error(`Rule ${rule.name} returned a ${outcome.kind} outcome; a rule reports diagnostics only`);
         }
+        const from = statement.from + outcome.from;
+        const reading: RuleReading = { rule: rule.name, depth, ...(from >= node.to ? { pastEnd: from - node.to } : {}) };
         annotations.push(
-          SparkdownAnnotation.mark<Diagnostic>(ruleMark(outcome)).range(statement.from + outcome.from, statement.from + outcome.to),
+          SparkdownAnnotation.mark<Diagnostic>({ ...this.placedMark(rule.name, outcome, statement.from), reading }).range(from, statement.from + outcome.to),
         );
       }
     }

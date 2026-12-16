@@ -7,6 +7,7 @@ export type DidChangeTextDocumentMethod =
 
 export type DidChangeTextDocumentParams = LSP.DidChangeTextDocumentParams & {
   changedAt?: number;
+  acceptsCompletion?: boolean;
   selection?: { selectedRange: LSP.Range; userEvent?: boolean };
 };
 

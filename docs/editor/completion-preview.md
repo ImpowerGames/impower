@@ -40,6 +40,8 @@ The extension requires VS Code 1.100. Earlier versions answer a request with not
 
 `SparkdownCompiler.previewCompile` is a transaction (#666). It takes a snapshot of the script's parse in the document registry, applies the edit to the registry's copy of the script under a negative version, compiles the root through the ordinary incremental pipeline, and rolls back before returning, including when the edit or the compile throws. No other request can observe the edited text, because the worker handles one message at a time. A preview compile reparses once, so it costs what an edit costs, and no second compiler or second copy of the project exists.
 
+The Game Preview's compiler is configured with `skipValidation`, in the web editor and in VS Code. With it set, no parse or compile, a preview compile's included, runs the `validations` and `references` annotators (`SparkdownDocumentRegistry.skipAnnotators`) or the compile's check steps. The language server does not set it, and reports the diagnostics they find.
+
 The rollback covers what the preview wrote into state the next compile reads:
 
 - The parse. The registry's tree, its fragments, the text the annotators were given and each annotator's ranges and caches are persistent values or are replaced by an update, so the snapshot holds references and `SparkdownDocumentRegistry.restore` puts them back (`SparkdownAnnotator.snapshot`, `restore`). Statement memos live on the blocks those ranges hold, so the canonical memos come back with them. The grammar parser's `Compiler`, which every tree of the document shares, is mutated in place by an incremental parse, so it keeps a journal while the snapshot is held (`Compiler.beginJournal`, `rollback`): the slide of the chunks after the edit, the restart snapshot it detaches, the close records a mid-scope splice patches, the counts each step restamps and the tokens added to a chunk it began with are recorded with their undo as they are made, and of the compiled buffer, the records the parse overwrites from its restart point on are saved on its first write. The rollback costs what the parse touched, and puts the compiler back in its epoch; epochs are drawn from one sequence, so no later reuse reaches the epoch of the tree the preview built. Outside a snapshot, every incremental parse keeps a journal of the same kind (`Compiler.beginParseJournal`), which lets a later parse from the tree that parse started from roll it back once it has finished; taking a snapshot replaces that journal, and no parse journal opens while a snapshot is held. A from-scratch parse mints no split points inside a block, so the first incremental parse inside a long block reparses all of it and mints them as it goes; a rollback would discard them with the rest, and every preview there would reparse the block again. So when a parse of the preview's edit would reparse more than a few thousand characters (`Compiler.reparseRange`), the registry first parses the text as it is there, replacing one character with itself, and keeps that parse (`mintSplitPoints`): once per block, the first time a preview lands in it, it costs what the first incremental edit in that block costs, and the registry keeps its tree, which describes the same text, stamped with the compiler's new epoch. A stretch that parse leaves long all the same is remembered and not parsed again until a real edit changes the text.
@@ -104,21 +106,24 @@ The player's worker sends its workspace summaries, which the program transport p
 
 ## Typed edits
 
-An accepted suggestion and every other typed change reach the preview through the player's ordinary keystroke compile, not a preview compile. `SparkdownWorkspace.scheduleChangeCompile` holds a typed change for a trailing debounce, 50 ms by default, with a max-wait of four times the delay so the preview keeps following sustained typing. The workspace runs one keystroke compile at a time: when the debounce runs out while any compile is still running, the next one starts as soon as that compile returns, with the text as it is by then. Documents in different compile trees still compile one after another in a batch.
+Every change to a script reaches the preview through the player's ordinary keystroke compile, not a preview compile. `SparkdownWorkspace.scheduleChangeCompile` holds a typed change for a trailing debounce, with a max-wait of four times the delay so the preview keeps following sustained typing. The workspace runs one keystroke compile at a time: when the debounce runs out while any compile is still running, the next one starts as soon as that compile returns, with the text as it is by then. Documents in different compile trees still compile one after another in a batch.
 
-The delay is the workspace's default, which the player's workspace uses in the web editor and in VS Code's Game Preview. A host can change it with `compileDebounceDelay` in its initialize options. Both language-server hosts (`impower-dev/src/modules/spark-editor/workspace/WorkspaceLanguageServer.ts`, `vscode-sparkdown/src/utils/activateLanguageClient.ts`) pass 200 ms, so diagnostics follow typing at the pace they did before #1797. In the web editor, applying each language-server compile result costs the page about 100 ms of main thread. At a 50 ms delay the language server would compile after nearly every key and keep the page busy, so key presses would wait for it.
+The player holds a typed change 25 ms, in the web editor and in VS Code's Game Preview, counted from the edit when the editor says when it was made (`changedAt`). `SparkdownWorkspace`'s own default is 50 ms, which the language server uses, counted from the change's arrival. A host can change either with `compileDebounceDelay` in its initialize options.
 
-Measured on 2026-10-12 on the Raffles & Bunny project at `main.sd` line 3514 (accepting a suggestion, `driver.mjs measure --edit`) and with a 52-character clause typed at the end of line 3516, one key every 80 to 120 ms (`measure --burst`). Each figure is the median of three alternating runs on a shared machine.
+An accepted suggestion is one deliberate action with no next key to wait for, so the player compiles it with no hold, along with any typed change still held. Only a compile already running delays it. The editor marks the change with `acceptsCompletion` on `textDocument/didChange`:
 
-| Player delay, language server delay | Key to painted edit | Compiles per 5 s burst | Stale on arrival | Longest burst stretch without a compile | Median input delay | Long tasks per burst |
-| --- | --- | --- | --- | --- | --- | --- |
-| 200, 200 (before #1797) | 351 ms | 7 | 2 | 912 ms | 0.5 ms | 0.7 s |
-| 30, 200 | 160 ms | 34 | 15 | 377 ms | 0.6 ms | 0.6 s |
-| **50, 200 (chosen)** | **188 ms** | **30** | **8** | **420 ms** | **0.6 ms** | **0.7 s** |
-| 75, 200 | 214 ms | 28 | 7 | 430 ms | 0.6 ms | 0.7 s |
-| 50, 50 (one shared delay) | 208 ms | 4 | 2 | 3.2 s | 56 ms | 2.8 s |
+- The web editor sets it on a transaction whose user event is `input.complete`, which CodeMirror gives an accepted option, plain or snippet. A paste or a typed key carries another event and keeps the hold.
+- VS Code gives a document change no such event. The extension asks `CompletionPreviewTracker` whether the change is exactly the highlighted suggestion's edit, at the next version, before it sends the change. With no suggestion highlighted for the preview, as while the game runs, an accepted suggestion is sent unmarked and keeps the hold.
 
-50 ms is the shortest delay whose compiles are no more often stale on arrival than at 200 ms (about three in ten; at 30 ms nearly half are). With the language server at 200 ms, compiles run for about a third of the burst or less at any of these player delays, and never two at once. A shared delay below 200 ms keeps the editor's main thread busy with language-server results: 2.8 s of long tasks per 5 s burst at 30 to 75 ms, 2.1 s at 125 and 1.4 to 1.9 s at 150. The player's compiles then wait on that thread and start only every few seconds.
+Measured on 2026-12-15 on a private project at two lines of dialogue, A at line 59 of the main script and B at line 3517, with `driver.mjs measure --dialogue` and `--burst`, on an idle laptop (i9-13900HX), two alternating runs per delay. Times are medians from the last key to the painted line.
+
+| Player hold | A | B | Compiles per 52-key burst | Stale on arrival in ten bursts at B |
+| --- | --- | --- | --- | --- |
+| 50 ms | 93.3, 94.7 ms | 140.3, 140.8 ms | 52 | 21, 24 |
+| 25 ms (chosen) | 60.7, 58.0 ms | 113.2, 114.3 ms | 52 | 9, 9 |
+| 0 ms | 46.6, 47.3 ms | 107.5, 110.2 ms | 52 | 6, 6 |
+
+An accepted suggestion took 123.9 and 118.5 ms at B with a 50 ms hold, and 95.7 and 94.3 ms with none.
 
 ## Performance
 

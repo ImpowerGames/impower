@@ -3,7 +3,7 @@ import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler"
 import type { File } from "../../src/compiler/types/File";
 import { resolveImageLayers } from "../../src/compiler/utils/resolveImageLayers";
 import { buildSVGAttributeVocabulary } from "../../src/attributes";
-import { resolveImageSrcs } from "../../../spark-web-player/src/main/utils/resolveImageSrcs";
+import { resolveImageItems } from "../../../spark-web-player/src/main/utils/resolveImageItems";
 
 const uri = "file:///portrait-review/main.sd";
 const asset = (path: string): File => ({
@@ -66,7 +66,7 @@ describe("portrait asset review regressions", () => {
       src: "/file:/local/assets/mia.svg?v=1", attribute_vocabulary: vocabulary } },
       filtered_image: { "mia:hat": { $type: "filtered_image", $name: "mia:hat",
         image: { $type: "image", $name: "mia" }, attributes: ["hat"] } } };
-    expect(resolveImageSrcs(context, ["mia:hat"])).toHaveLength(1);
-    expect(resolveImageSrcs(context, ["mia~hat"])).toEqual([]);
+    expect(resolveImageItems({ context }, ["mia:hat"])).toHaveLength(1);
+    expect(resolveImageItems({ context }, ["mia~hat"])).toEqual([]);
   });
 });

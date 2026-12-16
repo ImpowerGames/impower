@@ -100,6 +100,7 @@ describe("the resolver's diagnostics", () => {
     }
     expect(existsSync(RECORD), "the recorded diagnostics").toBe(true);
     const expected = JSON.parse(readFileSync(RECORD, "utf8")) as Record<string, Recorded>;
+    for (const { diagnostics } of [...Object.values(actual), ...Object.values(expected)]) diagnostics.sort();
     expect(Object.keys(actual)).toEqual(Object.keys(expected));
     expect(withoutChunks).toEqual(
       Object.keys(expected).filter((name) => expected[name]!.fallback !== null),

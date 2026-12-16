@@ -1,0 +1,54 @@
+import type { MorphProgramChannel } from "../../morph/types";
+import { CONTEXT_ENTRY_READER } from "../utils/getContextEntry";
+import type { ProjectReadView } from "./contracts";
+import { CONTEXT_TYPE, DEFINITION_ORDER, MORPH_CHANNEL_ENTRY, MORPH_CHANNEL_NAMES, MORPH_CHANNEL_PART } from "./inputTables";
+
+type Context = { [type: string]: { [name: string]: any } };
+
+const readRecord = (
+  names: () => readonly string[],
+  entry: (name: string) => unknown,
+  symbols: Readonly<Record<symbol, unknown>> = {},
+): any =>
+  new Proxy(
+    {},
+    {
+      get: (_, name) => (typeof name === "string" ? entry(name) : symbols[name]),
+      has: (_, name) => typeof name === "string" && entry(name) !== undefined,
+      ownKeys: () => [...names()],
+      getOwnPropertyDescriptor: (_, name) => {
+        const value = typeof name === "string" ? entry(name) : undefined;
+        return value === undefined ? undefined : { value, configurable: true, enumerable: true, writable: false };
+      },
+    },
+  );
+
+export const contextRecord = (read: ProjectReadView): Context => {
+  const tables = new Map<string, unknown>();
+  const tableOf = (type: string) => {
+    if (!tables.has(type)) {
+      tables.set(
+        type,
+        read.get(CONTEXT_TYPE, type)
+          ? readRecord(() => read.get(DEFINITION_ORDER, type), (name) => read.entry(type, name))
+          : undefined,
+      );
+    }
+    return tables.get(type);
+  };
+  return readRecord(() => read.types(), tableOf, {
+    [CONTEXT_ENTRY_READER]: (type: string, name: string) => read.entry(type, name),
+  });
+};
+
+const CHANNEL_PARTS: readonly (keyof MorphProgramChannel)[] = ["recipes", "variants", "conditions", "speech", "change", "picks"];
+
+export const morphChannelRecord = (read: ProjectReadView): MorphProgramChannel =>
+  Object.fromEntries(
+    CHANNEL_PARTS.map((part) => [
+      part,
+      read.get(MORPH_CHANNEL_PART, part)
+        ? readRecord(() => read.get(MORPH_CHANNEL_NAMES, part), (name) => read.get(MORPH_CHANNEL_ENTRY, [part, name]))
+        : undefined,
+    ]),
+  ) as unknown as MorphProgramChannel;

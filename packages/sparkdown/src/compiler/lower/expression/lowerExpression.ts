@@ -1,3 +1,4 @@
+import type { NodeOf, SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import { lineBreakValues } from "../utils/assignmentLineBreak";
 import { type SyntaxNode } from "@lezer/common";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
@@ -117,19 +118,19 @@ export const FUNCTION_CALL_SHORTHAND_NODES = nodeNameSet(
 const RULE_DELIMITER = /_(begin|end)(_c\d+)*$/;
 const NOT_VALUE = nodeNameSet(["LuauAssignmentOperator"]);
 
-export function containerValueNodes(parent: SyntaxNode): SyntaxNode[] {
-  let content: SyntaxNode | null = null;
+export function containerValueNodes<N extends SyntaxNodeLike>(parent: N): NodeOf<N>[] {
+  let content: SyntaxNodeLike | null = null;
   for (let child = parent.firstChild; child; child = child.nextSibling) {
     if (child.name === `${parent.name}_content`) content = child;
   }
-  const nodes: SyntaxNode[] = [];
+  const nodes: SyntaxNodeLike[] = [];
   for (let child = (content ?? parent).firstChild; child; child = child.nextSibling) {
     if (child.name === "LuauAssignmentLineBreak") nodes.push(...lineBreakValues(child));
     else if (!RULE_DELIMITER.test(child.name) && !NOT_VALUE.has(child.name)) {
       nodes.push(child);
     }
   }
-  return nodes;
+  return nodes as NodeOf<N>[];
 }
 
 export function closingTokenOf(parent: SyntaxNode): number | undefined {

@@ -45,6 +45,14 @@ describe("a layer file whose up-front decode the browser refuses loads only when
     expect(loaded).toMatchObject({ width: 1, height: 1, animated: false, profile: false });
   });
 
+  test("a loaded image that paints is used where images cannot decode up front (#3524)", async () => {
+    const { doc, probes } = documentWith({ decodes: true, complete: true, width: 1 }, "pixels");
+    (doc.defaultView as unknown as { Image: { prototype: { decode?: unknown } } }).Image.prototype.decode = undefined;
+    const loaded = await browserPictureLoader(PNG, doc);
+    expect(loaded).toMatchObject({ width: 1, height: 1 });
+    expect(probes).toEqual([loaded?.image]);
+  });
+
   test("a corrupt file that reports a natural size but paints nothing loads nothing", async () => {
     expect(await browserPictureLoader(PNG, documentWith({ decodes: false, complete: true, width: 16160 }, "nothing").doc)).toBeUndefined();
   });
@@ -62,5 +70,24 @@ describe("a layer file whose up-front decode the browser refuses loads only when
     const { doc, probes } = documentWith({ decodes: true, complete: true, width: 1 }, "nothing");
     expect(await browserPictureLoader(PNG, doc)).toMatchObject({ width: 1 });
     expect(probes).toHaveLength(0);
+  });
+
+  test("a file's bytes are fetched while its image decodes, not after it (#3524)", async () => {
+    const order: string[] = [];
+    let land = () => {};
+    const { doc } = documentWith({ decodes: true, complete: true, width: 1 }, "nothing");
+    const view = doc.defaultView as unknown as { Image: { prototype: { decode(): Promise<void> } }; fetch: unknown };
+    view.Image.prototype.decode = () => {
+      order.push("decode");
+      return new Promise((resolve) => (land = resolve));
+    };
+    view.fetch = (src: string) => {
+      order.push(`fetch ${src}`);
+      return fetch(PNG);
+    };
+    const loading = browserPictureLoader("/nova.png", doc);
+    expect(order).toEqual(["decode", "fetch /nova.png"]);
+    land();
+    expect(await loading).toMatchObject({ width: 1, animated: false });
   });
 });

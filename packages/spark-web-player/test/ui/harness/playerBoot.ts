@@ -54,6 +54,7 @@ export async function bootPlayer(
   frameStyle: string,
   connected: (ui: any) => void = () => {},
   now: () => number = () => 0,
+  play = true,
 ): Promise<BootedPlayer> {
   const program = compile(source);
   document.body.innerHTML = `<style>${css}</style><spark-web-player><div id="game" style="${frameStyle}"><div id="game-ui" style="position: absolute; inset: 0;"></div></div></spark-web-player>`;
@@ -109,8 +110,10 @@ export async function bootPlayer(
   connected(ui);
   game.module.ui.sweepReconcile();
   await flush(30);
-  game.context.system.previewing = undefined;
-  game.start();
-  await flush(30);
+  if (play) {
+    game.context.system.previewing = undefined;
+    game.start();
+    await flush(30);
+  }
   return { game, ui };
 }

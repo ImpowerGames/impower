@@ -69,7 +69,6 @@ export function parseAssetsConfig(
     trim_layers: values["trim_layers"] !== false,
     load_distance: count("load_distance"),
     beat_timeout: seconds("beat_timeout"),
-    restore_timeout: seconds("restore_timeout"),
     load_timeout: seconds("load_timeout"),
     loading_min: seconds("loading_min"),
     loading_transition:

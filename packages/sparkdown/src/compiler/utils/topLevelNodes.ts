@@ -1,4 +1,5 @@
 import type { SyntaxNode, Tree } from "@lezer/common";
+import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 
 const listed = new WeakMap<Tree, readonly SyntaxNode[]>();
 
@@ -17,3 +18,6 @@ export const topLevelNodes = (tree: Tree): readonly SyntaxNode[] => {
   }
   return nodes;
 };
+
+export const isTopLevelNode = (node: SyntaxNodeLike): boolean =>
+  node.parent === null || (node.parent as Partial<SyntaxNode>).type?.isTop === true;
