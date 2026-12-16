@@ -8,7 +8,9 @@ export type TextClearReason =
   | "rollback cleanup"
   | "connect reset"
   | "unwritten slot"
-  | "redisplay";
+  | "redisplay"
+  | "layout close"
+  | "layout open";
 
 export type TextReason = TextWriteReason | TextClearReason;
 
@@ -16,7 +18,7 @@ export interface TextReasonRule {
   deletesSavedText: boolean;
   recordsStamp: boolean;
   opensLine: boolean;
-  reach: "marked" | "unmarked" | "name" | "line";
+  reach: "marked" | "unmarked" | "name" | "line" | "saved" | "path";
 }
 
 export const TEXT_REASONS: Readonly<Record<TextReason, Readonly<TextReasonRule>>> = {
@@ -29,4 +31,6 @@ export const TEXT_REASONS: Readonly<Record<TextReason, Readonly<TextReasonRule>>
   "connect reset": { deletesSavedText: true, recordsStamp: true, opensLine: true, reach: "marked" },
   "unwritten slot": { deletesSavedText: false, recordsStamp: false, opensLine: false, reach: "unmarked" },
   redisplay: { deletesSavedText: true, recordsStamp: true, opensLine: false, reach: "marked" },
+  "layout close": { deletesSavedText: true, recordsStamp: false, opensLine: false, reach: "saved" },
+  "layout open": { deletesSavedText: false, recordsStamp: true, opensLine: true, reach: "path" },
 };
