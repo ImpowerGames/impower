@@ -43,20 +43,19 @@ async function start() {
   await open();
   await vi.waitFor(() => expect(published().at(-1)?.version).toBe(1), { timeout: 20_000 });
   workspace.hold();
-  const version = () => (workspace as any)._documents.get(MAIN).version as number;
-  const message = (version: number) => ({
+  const message = (version: number, typed = true) => ({
     jsonrpc: "2.0",
     method: "textDocument/didChange",
     params: {
       textDocument: { uri: MAIN, version },
-      contentChanges: [{ range: { start: { line: 1, character: 2 }, end: { line: 1, character: 2 } }, text: "x" }],
+      contentChanges: typed ? [{ range: { start: { line: 1, character: 2 }, end: { line: 1, character: 2 } }, text: "x" }] : [],
     },
   });
-  const arrive = (version: number) => (workspace as any).receiveMessage?.(message(version));
-  const handle = (version: number) => quietly(() => workspace.changeTextDocument(message(version).params));
+  const arrive = (version: number, typed = true) => (workspace as any).receiveMessage?.(message(version, typed));
+  const handle = (version: number, typed = true) => quietly(() => workspace.changeTextDocument(message(version, typed).params));
   const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
   const versionsSince = (count: number) => published().slice(count).map((p) => p.version);
-  return { workspace, published, version, arrive, handle, settle, versionsSince, open };
+  return { workspace, published, arrive, handle, settle, versionsSince, open };
 }
 
 const unclosedAt = (published: Published) =>
@@ -105,6 +104,32 @@ describe("a fast-tier publish for an outdated version is skipped when a newer ke
     await handle(2);
     await settle();
     expect(versionsSince(before)).toEqual([2]);
+  }, 60_000);
+
+  it("does not skip a publish for a newer change that carries no content", async () => {
+    const { published, arrive, handle, settle, versionsSince } = await start();
+    const before = published().length;
+    arrive(2);
+    await handle(2);
+    arrive(3, false);
+    await settle();
+    expect(versionsSince(before)).toEqual([2]);
+    await handle(3, false);
+    await settle();
+    expect(versionsSince(before)).toEqual([2]);
+  }, 60_000);
+
+  it("publishes a skipped version once the newer change it waited for is handled without being applied", async () => {
+    const { published, arrive, handle, settle, versionsSince } = await start();
+    const before = published().length;
+    arrive(2);
+    await handle(2);
+    arrive(3);
+    await settle();
+    expect(versionsSince(before)).toEqual([]);
+    await handle(3, false);
+    await settle();
+    expect(published().slice(before).map(unclosedAt)).toEqual([[9]]);
   }, 60_000);
 
   it("forgets a change that arrived for a script that closed before handling it", async () => {

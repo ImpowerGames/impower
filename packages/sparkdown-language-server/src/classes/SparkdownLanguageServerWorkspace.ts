@@ -413,6 +413,8 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     this.scheduleLuauDocument(params.textDocument.uri);
     if (applied) {
       this.editFastTier(params.textDocument.uri, params.textDocument.version, params.contentChanges);
+    } else if (this.fastTierSkips.has(params.textDocument.uri) && !this.newerChangeWaiting(params.textDocument.uri)) {
+      this.scheduleFastTierPublish(params.textDocument.uri);
     }
   }
 
@@ -854,11 +856,11 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
   receiveMessage(message: unknown) {
     const { method, params } = (message ?? {}) as {
       method?: string;
-      params?: { textDocument?: { uri?: string; version?: number } };
+      params?: { textDocument?: { uri?: string; version?: number }; contentChanges?: unknown[] };
     };
     const uri = params?.textDocument?.uri;
     const version = params?.textDocument?.version;
-    if (method !== "textDocument/didChange" || uri === undefined || version === undefined) {
+    if (method !== "textDocument/didChange" || uri === undefined || version === undefined || !params?.contentChanges?.length) {
       return;
     }
     if (version > (this.receivedVersions.get(uri) ?? -Infinity)) {
@@ -1090,6 +1092,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
         return;
       }
       this.cancelFastTierPublish(uri);
+      this.fastTierSkips.delete(uri);
     }
     this.publishDiagnostics(uri, this.getDiagnostics(program, uri), owner, program);
   }

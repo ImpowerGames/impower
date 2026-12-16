@@ -72,7 +72,9 @@ try {
   const connection = createConnection(messageReader, messageWriter);
 
   const workspace = new SparkdownLanguageServerWorkspace(connection);
-  self.addEventListener("message", (event) => workspace.receiveMessage(event.data));
+  if (typeof self.addEventListener === "function") {
+    self.addEventListener("message", (event) => workspace.receiveMessage(event.data));
+  }
 
   const imageCompositeOptions = createImageCompositeOptions(workspace);
 
