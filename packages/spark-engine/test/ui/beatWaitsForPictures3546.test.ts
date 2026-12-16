@@ -92,6 +92,55 @@ async function scene() {
 
 const newPicture = { portrait: [{ control: "show", assets: ["OTHER"] }] };
 
+const POSES = ["mia@happy", "mia@sad"].map((name) => ({
+  uri: `file:///${name}.png`,
+  type: "image",
+  name,
+  ext: "png",
+  src: `https://example.com/${name}.png`,
+}));
+
+const SAME_BOX = `define mia as character with
+  name = "MIA"
+end
+
+layout main {
+  stage {
+    cast {
+      template.actor {
+        portrait #clear { image }
+      }
+    }
+  }
+}
+
+screen textbox {
+  frame {
+    slot
+  }
+}
+
+layout dialogue in textbox {
+  character_name #clear { text }
+  dialogue #clear { text }
+}
+
+style frame {
+  transition-property = layout
+  transition-duration = 0.2s
+}
+
+scene start
+  [[mia@happy]]
+  MIA: What?
+  [[mia@sad]]
+  MIA: Go?
+end
+`;
+
+const heldTextWrites = (messages: any[], target: string) =>
+  wire(messages).filter((m: any) => m?.method === "ui/write-text" && m.params?.target === target && m.params.held);
+
 describe("a line whose pictures wait for its motion tells the player about them in its first beat (#3546)", () => {
   test("the beat that changes the box carries the line's held picture writes, and the beat that shows them later sends the same writes", async () => {
     const { h, clock } = await scene();
@@ -137,5 +186,39 @@ describe("a line whose pictures wait for its motion tells the player about them 
     const sent = beats(h);
     expect(imageWrites(sent, "portrait")).toHaveLength(1);
     expect(sent.every((beat: any) => beat.params.waitsForPictures === undefined)).toBe(true);
+  });
+
+  test("a line that keeps its box, whose frame animates layout, and replaces a shown portrait holds back its new words and names the new pose in its first beat", async () => {
+    const h = createHarness(SAME_BOX, 0, { reactive: true, autoOpenAll: false, holdPresence: true, beforeConnect: playing, assets: POSES as never });
+    await h.ready;
+    expect(h.errors).toEqual([]);
+    const clock = { now: 0 };
+    h.game.context.system.now = () => clock.now;
+    h.game.module.ui.setMotion(true);
+    h.jumpToFlow("start");
+    const play = async (expected: string) => {
+      const beat = h.nextBeat()!;
+      expect(beat.text?.["dialogue"]?.map((e: any) => e.text).join("")).toBe(expected);
+      const coordinator = new Coordinator(h.game, beat as any);
+      await tick(coordinator);
+      return coordinator;
+    };
+    const first = await play("What?");
+    for (let i = 0; i < 3; i += 1) {
+      clock.now += 300;
+      h.releasePresence();
+      await flushMicrotasks(40);
+      await tick(first, 1);
+    }
+    h.reset();
+
+    await play("Go?");
+    const [opening] = beats(h);
+    expect(heldTextWrites([opening], "dialogue")).toHaveLength(1);
+    expect(imageWrites([opening], "portrait").filter((m: any) => m.params.instructions.some((i: any) => i.control === "show"))).toEqual([]);
+    const waits = (opening.params.waitsForPictures ?? []) as any[];
+    expect(waits.map((m: any) => [m.method, m.params.target, m.params.instructions.find((i: any) => i.control === "show")?.content?.imageNames])).toEqual([
+      ["ui/write-image", "portrait", "mia@sad"],
+    ]);
   });
 });

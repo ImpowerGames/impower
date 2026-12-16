@@ -179,18 +179,19 @@ describe("a beat that changes the box waits for the pictures its line shows in a
 
   test("the drawing time limit bounds the wait, and the later beat does not wait the limit out again", async () => {
     const t = await setup();
-    t.ui._drawTimeout = 0.3;
+    t.ui._drawTimeout = 1.5;
+    const changed = performance.now();
     t.send(20, [boxChange(t)], [portrait]);
     await until(() => t.rasters.length === 1 || t.events.length > 0, "the later picture's raster");
-    await new Promise((resolve) => setTimeout(resolve, 100));
     expect(t.events).toEqual([]);
     await until(() => t.events.length === 1, "the box change after the time limit");
     expect(t.events).toEqual(["applied 20"]);
+    expect(performance.now() - changed).toBeGreaterThanOrEqual(1400);
 
     const sent = performance.now();
     t.send(22, [portrait]);
     await until(() => t.events.length === 2, "the picture's beat");
-    expect(performance.now() - sent).toBeLessThan(250);
+    expect(performance.now() - sent).toBeLessThan(750);
   });
 
   test("a picture for an element the box change creates is drawn at that element before the box change fires", async () => {
@@ -218,5 +219,27 @@ describe("a beat that changes the box waits for the pictures its line shows in a
     t.send(32, [{ id: "actor-write", method: "ui/write-image", params: show("actor", "bunny", "/src/bunny.svg") }]);
     await until(() => t.events.length === 2, "the picture's beat");
     expect(t.rasters).toHaveLength(1);
+  });
+
+  test("a beat that clears the box's words for a line whose new picture comes later keeps the old words until that picture is drawn", async () => {
+    const t = await setup();
+    const words = (text: string, held = false) => ({
+      method: "ui/write-text",
+      params: { target: "dialogue", instant: !held, instructions: [...text].map((letter) => ({ text: letter })), ...(held ? { held: true } : {}) },
+    });
+    const shown = () => (t.h.overlay.querySelector(".dialogue > .text")?.textContent ?? "").trim();
+    t.send(40, [words("What?")]);
+    await until(() => t.events.length === 1, "the first line");
+    expect(shown()).toBe("What?");
+
+    t.send(42, [words("Go?", true)], [portrait]);
+    await until(() => t.rasters.length === 1 || t.events.length > 1, "the later picture's raster");
+    await flushMicrotasks(20);
+    expect(t.events).toEqual(["applied 40"]);
+    expect(shown()).toBe("What?");
+
+    resolveRaster(t.rasters[0]!);
+    await until(() => t.events.length === 2, "the clearing beat");
+    expect(shown()).not.toBe("What?");
   });
 });

@@ -2253,8 +2253,12 @@ export default class UIManager extends Manager {
     const storyNow = now - (this.lag(now) - lag);
     const wait = params.swap ? 0 : this.waitToCommit(params, ops, plan, storyNow);
     const leaving = params.swap && !force ? this.leaveEnded(params.after ?? []) : undefined;
+    let later = overlay && !force ? this.drawLater(params, ops) : undefined;
     const prepared = overlay ? this.prepareDrawing(params, ops, plan) : { layers: [], unprepared: false };
-    const later = overlay && !force && !prepared.unprepared ? this.drawLater(params, ops) : undefined;
+    if (later && prepared.unprepared) {
+      later.release();
+      later = undefined;
+    }
     let drawing = [...prepared.layers, ...(later?.layers ?? [])].filter((layer) => !layer.drawn);
     if (force || this.lateWritesIn(ops)) {
       for (const layer of drawing) {
