@@ -152,7 +152,7 @@ describe("a line whose pictures wait for its motion tells the player about them 
     expect(imageWrites([first], "portrait")).toEqual([]);
     const waits = (first.params.waitsForPictures ?? []) as any[];
     expect(waits.map((m: any) => [m.method, m.params.target])).toEqual([["ui/write-image", "portrait"]]);
-    expect(typeof first.params.waitsForLine).toBe("number");
+    expect(typeof first.params.line).toBe("number");
     expect(waits[0].params.instructions.find((i: any) => i.control === "show")?.content).toBeDefined();
 
     clock.now = 600;
@@ -169,6 +169,7 @@ describe("a line whose pictures wait for its motion tells the player about them 
     expect(shown?.id).toBe(waits[0].id);
     expect(shown?.params.instructions).toEqual(waits[0].params.instructions.map((i: any) => expect.objectContaining({ control: i.control })));
     expect(later.every((beat: any) => beat.params.waitsForPictures === undefined)).toBe(true);
+    expect(later.map((beat: any) => beat.params.line)).toEqual(later.map(() => first.params.line));
   });
 
   test("a line that causes no motion sends its pictures in its one beat and names none to wait for", async () => {
@@ -179,6 +180,7 @@ describe("a line whose pictures wait for its motion tells the player about them 
     h.releasePresence();
     await flushMicrotasks(40);
     await tick(first, 1);
+    const earlier = beats(h).map((beat: any) => beat.params.line);
     h.reset();
 
     clock.now = 900;
@@ -187,6 +189,28 @@ describe("a line whose pictures wait for its motion tells the player about them 
     const sent = beats(h);
     expect(imageWrites(sent, "portrait")).toHaveLength(1);
     expect(sent.every((beat: any) => beat.params.waitsForPictures === undefined)).toBe(true);
+    expect(sent.every((beat: any) => typeof beat.params.line === "number" && !earlier.includes(beat.params.line))).toBe(true);
+  });
+
+  test("the first beat after a restore carries a line number no earlier beat carried", async () => {
+    const { h, clock } = await scene();
+    const first = new Coordinator(h.game, { end: 0, text: { dialogue: typed("Hi.") } } as any);
+    await tick(first);
+    clock.now = 600;
+    h.releasePresence();
+    await flushMicrotasks(40);
+    await tick(first, 1);
+    const earlier = beats(h).map((beat: any) => beat.params.line);
+    expect(earlier.every((line: unknown) => typeof line === "number")).toBe(true);
+    h.reset();
+    await h.game.module.ui.onRestore();
+    await flushMicrotasks(40);
+    clock.now = 900;
+    const coordinator = new Coordinator(h.game, { end: 0, text: { dialogue: typed("Again.") } } as any);
+    await tick(coordinator);
+    const after = beats(h).map((beat: any) => beat.params.line);
+    expect(after.length).toBeGreaterThan(0);
+    expect(after.every((line: unknown) => typeof line === "number" && !earlier.includes(line))).toBe(true);
   });
 
   test("a line that keeps its box, whose frame animates layout, and replaces a shown portrait holds back its new words and names the new pose in its first beat", async () => {
@@ -218,7 +242,7 @@ describe("a line whose pictures wait for its motion tells the player about them 
     expect(heldTextWrites([opening], "dialogue")).toHaveLength(1);
     expect(imageWrites([opening], "portrait").filter((m: any) => m.params.instructions.some((i: any) => i.control === "show"))).toEqual([]);
     const waits = (opening.params.waitsForPictures ?? []) as any[];
-    expect(typeof opening.params.waitsForLine).toBe("number");
+    expect(typeof opening.params.line).toBe("number");
     expect(waits.map((m: any) => [m.method, m.params.target, m.params.instructions.find((i: any) => i.control === "show")?.content?.imageNames])).toEqual([
       ["ui/write-image", "portrait", "mia@sad"],
     ]);

@@ -13,7 +13,7 @@ export interface BeatParams {
   after?: string[];
   waitsForSwap?: boolean;
   waitsForPictures?: IMessage[];
-  waitsForLine?: number;
+  line?: number;
   source?: DocumentLocation;
 }
 

@@ -169,14 +169,14 @@ async function setup() {
   };
   let id = 0;
   const dialogue = (h.overlay.querySelector(".dialogue") as HTMLElement & { __sdId?: string }).__sdId;
-  const send = (line: number, messages: { id?: string; method: string; params: unknown }[], waitsForPictures?: { id: string; method: string; params: unknown }[], waitsForLine?: number) => {
+  const send = (line: number, messages: { id?: string; method: string; params: unknown }[], waitsForPictures?: { id: string; method: string; params: unknown }[], beatLine = 1) => {
     ui.onReceiveNotification({
       jsonrpc: "2.0",
       method: "ui/beat",
       params: {
         messages: messages.map((message) => ({ jsonrpc: "2.0", id: `op-${++id}`, ...message })),
         ...(waitsForPictures ? { waitsForPictures: waitsForPictures.map((message) => ({ jsonrpc: "2.0", ...message })) } : {}),
-        ...(waitsForLine !== undefined ? { waitsForLine } : {}),
+        line: beatLine,
         source: { uri: "file:///main.sd", range: { start: { line, character: 0 }, end: { line, character: 1 } } },
       },
     } as never);
@@ -190,7 +190,7 @@ async function setup() {
     await until(() => events.length > before, `line ${look}'s box change`);
     await flushMicrotasks(10);
     peaks.push(held.size);
-    send(look * 10 + 1, [write]);
+    send(look * 10 + 1, [write], undefined, look);
     await until(() => events.length > before + 1, `line ${look}'s picture`);
     await flushMicrotasks(10);
   };

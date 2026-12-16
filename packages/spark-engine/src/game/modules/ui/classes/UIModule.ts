@@ -204,6 +204,7 @@ import {
 import {
   BeatMessage,
   type BeatMessageMap,
+  type BeatParams,
 } from "./messages/BeatMessage";
 import {
   BeginReconcileMessage,
@@ -480,7 +481,6 @@ interface LinePicture {
 }
 
 interface LineWait {
-  number: number;
   time: number;
   presenting: boolean;
   composition?: Composition;
@@ -1359,6 +1359,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   override onReset() {
+    this._lines += 1;
     this._carriedStylePictures = undefined;
     this._transientStyleImages?.clear();
     this.settleLine();
@@ -1374,6 +1375,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   override async onLoad() {
+    this._lines += 1;
     this._carriedStylePictures = undefined;
     this._transientStyleImages?.clear();
     this._morphEpoch += 1;
@@ -1411,6 +1413,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   override onPreview() {
+    this._lines += 1;
     this._clearedPictures = undefined;
     this._clearedStyleShows = undefined;
   }
@@ -1471,6 +1474,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   override onRestart() {
+    this._lines += 1;
     this._morphEpoch += 1;
   }
 
@@ -1751,6 +1755,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   async onRedisplay() {
+    this._lines += 1;
     const standing = this._standing;
     this.discardCompose();
     this.setMotion(false);
@@ -1884,6 +1889,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   override async onConnected() {
+    this._lines += 1;
     this._morphSent.clear();
     this._morphWritten.clear();
     this._morphBaking = new Set();
@@ -1969,6 +1975,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   override async onRestore() {
+    this._lines += 1;
     const epoch = this._game.connection.epoch;
     if (this._state.layout && this._reactive) {
       let remounted = false;
@@ -3515,8 +3522,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const pictures = waits
       ? c.messages.filter((m) => holder.held.includes(m) && WriteImageMessage.type.isRequest(m as RequestMessage))
       : [];
-    void super.emit(
-      BeatMessage.type.notification({
+    this.emitBeat({
         messages: waits
           ? c.messages.flatMap((m) =>
               !holder.held.includes(m)
@@ -3532,12 +3538,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         ...((c.settled ?? this.endsTransitions()) ? { settled: true } : {}),
         ...(c.after ? { after: c.after } : {}),
         ...(swaps ? { waitsForSwap: true } : {}),
-        ...(waits && pictures.length > 0 ? { waitsForPictures: structuredClone(pictures), waitsForLine: holder.number } : {}),
+        ...(pictures.length > 0 ? { waitsForPictures: structuredClone(pictures) } : {}),
         ...(c.source
           ? { source: this._game.getDocumentLocation(c.source) }
           : {}),
-      }),
-    );
+      });
     if (c.standing) {
       this._standing = c.standing;
       this._standingOps = this._uiOps;
@@ -3553,8 +3558,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   protected emitBend<M extends string, P, R>(request: RequestMessage<M, P, R>): Promise<R | undefined> {
     this._uiOps += 1;
     const answered = this._game.connection.expect(request) as Promise<R>;
-    void super.emit(BeatMessage.type.notification({ messages: [request] }));
+    this.emitBeat({ messages: [request] });
     return this.settled(request.method, answered);
+  }
+
+  protected emitBeat(params: Omit<BeatParams, "line">): void {
+    void super.emit(BeatMessage.type.notification({ ...params, line: this._lines }));
   }
 
   protected heldWrite(
@@ -4051,6 +4060,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   beginLine(time: number): Promise<number | null> | undefined {
+    this._lines += 1;
     this.abandonLine();
     this._linePictures = [];
     this._collectingLinePictures = true;
@@ -4063,7 +4073,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         settle = done;
       });
       this._line = {
-        number: ++this._lines,
         time,
         presenting: true,
         held: [],
@@ -4430,9 +4439,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
     this.endLine(line, time);
     if (line.held.length > 0) {
-      void super.emit(
-        BeatMessage.type.notification({ messages: line.held, time }),
-      );
+      this.emitBeat({ messages: line.held, time });
     }
   }
 

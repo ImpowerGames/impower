@@ -348,6 +348,8 @@ const PREPARED_FRAME_MS = 1000 / 60;
 
 const PREPARED_FIRE_LIMIT_MS = 100;
 
+const LATE_GRACE_MS = 100;
+
 const UNENDED_SPEECH = 1e9;
 
 interface Speech {
@@ -2305,8 +2307,9 @@ export default class UIManager extends Manager {
     const later =
       overlay && !force && !prepared.unprepared ? this.drawLater(params, ops, plan, this._replica !== kept ? this._replica : undefined) : undefined;
     let drawing = [...prepared.layers, ...(later?.layers ?? [])].filter((layer) => !layer.drawn);
-    const late = this.latePicturesIn(ops);
-    if (force || late) {
+    const late = this.latePicturesIn(params.line, ops);
+    const lateLayers = drawing.filter((layer) => late.has(prepared.pictures?.get(layer) ?? ""));
+    if (force) {
       for (const layer of drawing) {
         layer.overdue();
       }
@@ -2317,10 +2320,11 @@ export default class UIManager extends Manager {
       this._beatMarks.ready(params);
     }
     if (!overlay || force || (wait <= 0 && drawing.length === 0 && !leaving)) {
-      this.pinLine(params, later);
+      this.pinLater(later, params.line);
       this.shiftBeat(params, ops, this.lag(now) - lag);
       this.applyBeat(params, ops, plan, veil, force || params.swap === true);
-      if (force || late) {
+      this.releasePinsOutside(params.line);
+      if (force || late.size > 0) {
         this._veil?.overdue();
       }
       return;
@@ -2334,7 +2338,7 @@ export default class UIManager extends Manager {
       owner: this,
       ...(veil ? { veil } : {}),
       ...(later ? { later } : {}),
-      ...(late ? { late } : {}),
+      ...(late.size > 0 ? { late: true } : {}),
     };
     overlay.__sdBeat = pending;
     if (leaving) {
@@ -2364,6 +2368,21 @@ export default class UIManager extends Manager {
         pending.owner.drainWaiting();
       };
       void Promise.all(drawing.map((layer) => layer.whenDrawn())).then(landed);
+      if (lateLayers.length > 0) {
+        setTimeout(() => {
+          if (overlay.__sdBeat !== pending || !pending.drawing) {
+            return;
+          }
+          for (const layer of lateLayers) {
+            if (!layer.drawn) {
+              layer.overdue();
+            }
+          }
+          if (pending.drawing.every((layer) => layer.drawn)) {
+            landed();
+          }
+        }, LATE_GRACE_MS);
+      }
       const seconds = this.drawSeconds();
       if (seconds > 0) {
         pending.drawTimer = setTimeout(() => {
@@ -2466,7 +2485,7 @@ export default class UIManager extends Manager {
     params: BeatParams,
     ops: IMessage[],
     plan: Map<IMessage, WriteDecision>,
-  ): { layers: MorphLayer[]; unprepared: boolean } {
+  ): { layers: MorphLayer[]; unprepared: boolean; pictures?: Map<MorphLayer, string> } {
     const morphs = this.morphs;
     const overlay = this.app.overlay;
     if (!morphs || !overlay) {
@@ -2560,10 +2579,8 @@ export default class UIManager extends Manager {
         },
       };
     } finally {
-      if (replica) {
-        replica.dispose();
-        sheets?.settleSheets();
-      }
+      replica?.dispose();
+      sheets?.settleSheets();
       letGo();
     }
   }
@@ -2576,17 +2593,6 @@ export default class UIManager extends Manager {
     }
   }
 
-  protected pinLine(params: BeatParams, later: LaterDrawing | undefined): void {
-    if (params.waitsForPictures?.length) {
-      for (const pin of [...this._pins]) {
-        if (pin.line !== params.waitsForLine) {
-          pin.release();
-        }
-      }
-    }
-    this.pinLater(later, params.waitsForLine);
-  }
-
   protected pinLater(later: LaterDrawing | undefined, line: number | undefined): void {
     if (!later) {
       return;
@@ -2594,13 +2600,11 @@ export default class UIManager extends Manager {
     this.noteLate(later);
     const unpin = this.morphs?.pin(later.notes) ?? (() => {});
     later.release();
-    let timer: ReturnType<typeof setTimeout> | undefined;
     const pinned: PinnedPictures = {
       ...(line !== undefined ? { line } : {}),
       late: later.late,
       srcs: later.srcs,
       release: () => {
-        clearTimeout(timer);
         this._pins = this._pins.filter((pin) => pin !== pinned);
         this.notePinnedSrcs();
         unpin();
@@ -2608,7 +2612,17 @@ export default class UIManager extends Manager {
     };
     this._pins.push(pinned);
     this.notePinnedSrcs();
-    timer = setTimeout(pinned.release, Math.max(this.drawSeconds(), 1) * 1000);
+  }
+
+  protected releasePinsOutside(line: number | undefined): void {
+    if (line === undefined) {
+      return;
+    }
+    for (const pin of [...this._pins]) {
+      if (pin.line !== line) {
+        pin.release();
+      }
+    }
   }
 
   protected notePinnedSrcs(): void {
@@ -2630,12 +2644,15 @@ export default class UIManager extends Manager {
     }
   }
 
-  protected latePicturesIn(ops: IMessage[]): boolean {
-    let late = false;
+  protected latePicturesIn(line: number | undefined, ops: IMessage[]): Set<string> {
+    const late = new Set<string>();
+    if (line === undefined) {
+      return late;
+    }
     for (const picture of pictureKeys(ops)) {
       for (const pin of this._pins) {
-        if (pin.late.delete(picture)) {
-          late = true;
+        if (pin.line === line && pin.late.delete(picture)) {
+          late.add(picture);
         }
       }
     }
@@ -2649,7 +2666,7 @@ export default class UIManager extends Manager {
     ops: IMessage[],
     plan: Map<IMessage, WriteDecision>,
     draws: boolean,
-  ): { layers: MorphLayer[]; unprepared: boolean } {
+  ): { layers: MorphLayer[]; unprepared: boolean; pictures?: Map<MorphLayer, string> } {
     const shown = morphs.layersIn(overlay);
     const frame = overlay.parentElement ? MeasureFrame.for(overlay) : undefined;
     const rehearsal = frame ? this.rehearse(frame, params, ops, plan) : undefined;
@@ -2684,6 +2701,15 @@ export default class UIManager extends Manager {
       ]);
       const mounts = mounted.map(({ mount, zoom, moves }) => ({ mount, moves, reach: { zoom, scale: rehearsal.scaleOf(mount.span) } }));
       const layers: MorphLayer[] = [];
+      const pictures = new Map<MorphLayer, string>();
+      const targets = new Map<WriteImageInstruction, string>(
+        ops.flatMap((op) => {
+          const msg = op as RequestMessage<string, WriteImageParams>;
+          return WriteImageMessage.type.isRequest(msg)
+            ? msg.params.instructions.map((instruction): [WriteImageInstruction, string] => [instruction, msg.params.target])
+            : [];
+        }),
+      );
       const redrawGroups = new Map<MorphGroup, MorphGroup>();
       for (const [layer, span, reach, moves] of gauges) {
         const redraw = this.prepareRedraw(layer, span, reach as { zoom: number; scale: number }, moves, redrawGroups);
@@ -2708,12 +2734,16 @@ export default class UIManager extends Manager {
         }
         byBase.set(mount.base, mount.span);
         layers.push(layer);
+        const target = targets.get(mount.instruction!);
+        if (target !== undefined && mount.instruction!.content) {
+          pictures.set(layer, pictureKey(target, mount.instruction!.content));
+        }
       }
       if (mounts.length > 0 || redrawGroups.size > 0) {
         this._replica?.dispose();
         this._replica = replica;
       }
-      return { layers, unprepared: false };
+      return { layers, unprepared: false, pictures };
     } finally {
       if (this._replica !== replica) {
         replica.dispose();
@@ -3070,9 +3100,10 @@ export default class UIManager extends Manager {
       pending.leaving = false;
       this._leaveCheck = undefined;
     }
-    this.pinLine(pending.params, pending.later);
+    this.pinLater(pending.later, pending.params.line);
     this.shiftBeat(pending.params, pending.ops, this.lag() - pending.lag);
     this.applyBeat(pending.params, pending.ops, pending.plan, pending.veil, force || pending.params.swap === true);
+    this.releasePinsOutside(pending.params.line);
     if (pending.late) {
       this._veil?.overdue();
     }

@@ -360,6 +360,8 @@ export class MeasureFrame {
       }
       this.size(regionCopy, region);
     }
+    const ownMedia = new Map<Element, string | null>();
+    let switchedHere = false;
     const scrolled = originals.flatMap((original): [HTMLElement, number, number][] =>
       original.scrollTop !== 0 || original.scrollLeft !== 0 ? [[forward.get(original)!, original.scrollTop, original.scrollLeft]] : [],
     );
@@ -381,8 +383,9 @@ export class MeasureFrame {
         const touched =
           Array.from(twin.querySelectorAll(SHEET_OWNERS)).some((sheet) => !known.has(sheet)) ||
           sheets.some(({ clone, text, attributes }) => !twin.contains(clone) || sheetText(clone) !== text || attributesOf(clone) !== attributes);
-        if (touched) {
-          this.switchSheets(sheets, twin);
+        if (touched || (switchedHere && this.switched?.twin !== twin)) {
+          switchedHere = true;
+          this.switchSheets(sheets, twin, ownMedia);
         }
       },
       dispose: () => {
@@ -410,7 +413,7 @@ export class MeasureFrame {
     this.element.remove();
   }
 
-  protected switchSheets(sheets: CopiedSheet[], twin: HTMLElement) {
+  protected switchSheets(sheets: CopiedSheet[], twin: HTMLElement, ownMedia: Map<Element, string | null>) {
     const head = this.document.head;
     const anchor = this.overlayAnchor;
     const removed = [...this.overlayMirrors.values()];
@@ -420,9 +423,12 @@ export class MeasureFrame {
     const media = new Map(sheets.map((sheet): [Element, string | null] => [sheet.clone, sheet.media]));
     const added: Element[] = [];
     for (const sheet of Array.from(twin.querySelectorAll(SHEET_OWNERS))) {
+      if (sheet.getAttribute("media") !== OFF) {
+        ownMedia.set(sheet, sheet.getAttribute("media"));
+      }
       const mirror = this.document.importNode(sheet, true) as Element;
       if (mirror.getAttribute("media") === OFF) {
-        const original = media.get(sheet) ?? null;
+        const original = ownMedia.has(sheet) ? ownMedia.get(sheet)! : (media.get(sheet) ?? null);
         if (original === null) {
           mirror.removeAttribute("media");
         } else {
