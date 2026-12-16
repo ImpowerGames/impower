@@ -169,6 +169,7 @@ const EMPTY_VALUE_LINE = /^[ \t]*=[ \t]*\r?\n/;
 const continuesPastEmptyValue = (field: ConfigField, offset: number, read: Read) =>
   field.kind !== "item" &&
   !(field.kind === "field" && field.value.kind === "table") &&
+  // value-level: the text between a read key and the cursor
   EMPTY_VALUE_LINE.test(read(field.keySpan.to, offset));
 
 // value-level: the source line holding the cursor
@@ -178,9 +179,11 @@ function fieldOnLine(offset: number, close: number, read: Read): ConfigField | n
   const before = read(Math.max(0, offset - 4096), offset);
   const lineStart = offset - (before.length - before.lastIndexOf("\n") - 1);
   const after = read(offset, Math.max(offset, close));
+  // value-level: the source line holding the cursor
   const lineBreak = after.search(/\r?\n/);
   const lineEnd = offset + (lineBreak < 0 ? after.length : lineBreak);
   const line = read(lineStart, lineEnd);
+  // value-level: the source line holding the cursor
   const match = LINE_FIELD.exec(line);
   if (!match) return null;
   const keyFrom = lineStart + match[1]!.length;
