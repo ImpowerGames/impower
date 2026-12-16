@@ -3,9 +3,8 @@ import type { BodyNode } from "../../types/SparkleNode";
 import { BUILT_IN_LINE_KINDS, entryTemplateWarnings, templateCallers } from "../../utils/entryTemplates";
 import { layoutVariantLimits, unmatchedSpeakers, variantClaimKey, type VariantLimit } from "../../utils/variantLayouts";
 import type { DerivedTable, ProjectCheck, ProjectOutcome, ProjectReadView } from "../contracts";
-import { SPARKLE_ORDER, SPARKLE_ROOT, WRITTEN_TARGET, type SparkleKind } from "../inputTables";
+import { SPARKLE_KINDS, SPARKLE_ORDER, SPARKLE_ROOT, WRITTEN_TARGET, type SparkleKind } from "../inputTables";
 import { sparkleRecord } from "../projectRecords";
-import { SPARKLE_KINDS } from "../tables/layoutElements";
 
 export type SparkleRootKey = readonly [kind: SparkleKind, name: string];
 

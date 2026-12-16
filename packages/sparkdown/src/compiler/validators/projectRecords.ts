@@ -8,10 +8,10 @@ import {
   MORPH_CHANNEL_ENTRY,
   MORPH_CHANNEL_NAMES,
   MORPH_CHANNEL_PART,
+  SPARKLE_KINDS,
   SPARKLE_ORDER,
   SPARKLE_ROOT,
 } from "./inputTables";
-import { SPARKLE_KINDS } from "./tables/layoutElements";
 
 type Context = { [type: string]: { [name: string]: any } };
 

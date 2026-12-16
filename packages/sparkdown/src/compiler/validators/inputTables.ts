@@ -20,6 +20,8 @@ export const KNOT_LOCATIONS = locations("knotLocations");
 
 export type SparkleKind = "layouts" | "screens" | "components";
 
+export const SPARKLE_KINDS: readonly SparkleKind[] = ["layouts", "screens", "components"];
+
 export const SPARKLE_NAMES: InputTable<SparkleKind, readonly string[]> = {
   name: "sparkleNames",
   input: (kind, inputs) => Object.freeze(Object.keys((own(inputs.sparkle, kind) as object | undefined) ?? {}).sort()),
