@@ -36,7 +36,7 @@ import {
 import { processLuauEscapes, stringLiteralValue, stripQuotes } from "../../utils/stringLiteralValue";
 import { findChildByName } from "../utils/alternatorArms";
 import { findOwnDeclarationName } from "../utils/findOwnDeclarationName";
-import { offsetAt, rangeOf, readExpressionAst } from "../utils/luauAst";
+import { offsetAt, rangeOf, readExpressionAst, readPlainValueAst } from "../utils/luauAst";
 import { Position } from "../../typecheck/Location";
 import { withMessageLines } from "../../typecheck/messageLines";
 import { capitalizedArticle, isTrivia, lineTextSpan, makeSource, validateDefineStructure } from "../utils/validateDefineStructure";
@@ -341,7 +341,7 @@ class ConfigBodyReader<N extends SyntaxNodeLike> {
           if (VALUE_ENDS.has(next.name) || next.name === "LuauPropertyDefinition" || next.name === "Newline") break;
           candidates.push(next);
         }
-        const reading = readExpressionAst(candidates, ctx);
+        const reading = readPlainValueAst(candidates, ctx) ?? readExpressionAst(candidates, ctx);
         if (reading) {
           this.reports?.reading(reading.source.errors, child as N);
           const span = rangeOf(reading.expr.location, ctx);
