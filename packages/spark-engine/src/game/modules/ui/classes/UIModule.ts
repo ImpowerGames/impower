@@ -2528,7 +2528,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
     this.adoptStyleImageRecords();
     for (const element of this.styleImageElements()) {
-      if (this._state.styleImage?.[element.id] || !this._state.styleImageNames[this.styleImageTarget(element)]) {
+      if (
+        this._state.styleImage?.[element.id] ||
+        !this._state.styleImageNames[this.styleImageTarget(element)] ||
+        this.inside(element, this._leavingRoots)
+      ) {
         continue;
       }
       const record = this.styleImageRecord(element);
@@ -2870,7 +2874,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   protected refillClearedPicture(element: Element): void {
     const path = this.elementPath(element);
     const cleared = this._state.pictureCleared;
-    if (path === undefined || !cleared?.includes(path)) {
+    if (path === undefined || !cleared?.includes(path) || this.inside(element, this._leavingRoots)) {
       return;
     }
     const kept = cleared.filter((entry) => entry !== path);
@@ -9158,7 +9162,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected _layoutsAfterBeat: readonly OpenLayout[] | undefined;
 
-  forgetClosedLayouts(runs: readonly (readonly LayoutInstruction[])[]): void {
+  forgetClosedLayouts(runs: readonly (readonly LayoutInstruction[])[], restored = false): void {
     if (!this._game.program?.sparkle?.layouts) {
       return;
     }
@@ -9168,6 +9172,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const screensKept = new Set(screensBefore);
     const opened = new Set<string>();
     let after = before;
+    let reached = before;
     const keepScreens = () => {
       const held = screensOf(after);
       for (const screen of screensKept) {
@@ -9179,6 +9184,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     for (const run of runs) {
       for (const event of run) {
         if (!isLayoutVerb(event.control)) {
+          continue;
+        }
+        reached = this.nextLayoutState(reached, event) ?? [];
+        if (restored && event.auto) {
           continue;
         }
         const navigates = event.control === LayoutVerb.navigate;
@@ -9198,7 +9207,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
       keepScreens();
     }
-    this._layoutsAfterBeat = after;
+    this._layoutsAfterBeat = reached;
     const standing = new Set(["layout:main"]);
     const fresh = new Set<string>();
     for (const { name, screen } of after) {
@@ -9343,7 +9352,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const open = this._state.layout ?? [];
     if (
       this._layoutsAfterBeat?.length === open.length &&
-      this._layoutsAfterBeat.every(({ name }) => open.some((layout) => layout.name === name))
+      this._layoutsAfterBeat.every(({ name }, index) => open[index]?.name === name)
     ) {
       this._layoutsAfterBeat = undefined;
     }
