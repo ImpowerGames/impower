@@ -16,7 +16,7 @@ function contentOf(node: SyntaxNode | null | undefined) {
   return null;
 }
 
-export function isTrivia(node: SyntaxNode) {
+export function isTrivia(node: { readonly name: string; readonly from: number; readonly to: number }) {
   return (
     node.from === node.to ||
     node.name === "Newline" ||

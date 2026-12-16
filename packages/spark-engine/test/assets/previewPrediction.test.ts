@@ -837,13 +837,13 @@ end
     expect(byMethod(h.messages, "game/executed")).toHaveLength(1);
   });
 
-  it("displays the beat when the restore timeout elapses before the page answers", async () => {
+  it("displays the beat when the limit elapses before the page answers", async () => {
     const h = connected(STORY, 3);
     await h.ready;
     h.reset();
     const previewing = h.preview(3);
     await flushMicrotasks(20);
-    expect(h.timerDelays()).toEqual([2000]);
+    expect(h.timerDelays()).toEqual([8000]);
     h.flushTimers();
     expect(await previewing).toBe(pathAt(h.game, 3));
     expect(imagesWritten(h.messages)).toEqual(["bunny.png"]);
@@ -1047,8 +1047,8 @@ end
     expect(executed.filter((line) => line >= 1 && line <= 2)).toEqual([]);
   });
 
-  it("waits without a clock when `restore_timeout` is 0, until the page answers or a later preview takes over", async () => {
-    const story = `define assets as config with\n  restore_timeout = 0\nend\n\n${STORY}`;
+  it("waits without a clock when `beat_timeout` is 0, until the page answers or a later preview takes over", async () => {
+    const story = `define assets as config with\n  beat_timeout = 0\nend\n\n${STORY}`;
     const h = connected(story, 7);
     await h.ready;
     h.reset();

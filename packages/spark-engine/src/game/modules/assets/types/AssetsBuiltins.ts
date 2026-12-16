@@ -5,7 +5,6 @@ export interface AssetsConfig {
   trim_layers: boolean;
   load_distance: number;
   beat_timeout: number;
-  restore_timeout: number;
   load_timeout: number;
   loading_min: number;
   loading_transition?: string;

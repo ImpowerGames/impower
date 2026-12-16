@@ -941,8 +941,11 @@ export abstract class SparkdownWorkspace {
   protected _changeCompileDue = false;
   protected _compilesInFlight = 0;
 
-  protected scheduleChangeCompile(uri: string, changedAt?: number) {
-    const delay = this._changeCompileDebounceDelay;
+  protected scheduleChangeCompile(
+    uri: string,
+    changedAt?: number,
+    delay = this._changeCompileDebounceDelay,
+  ) {
     this._pendingChangeCompileUris.add(uri);
     if (this._changeCompileDue) {
       return;
@@ -1484,6 +1487,7 @@ export abstract class SparkdownWorkspace {
     };
     contentChanges: SparkdownDocumentContentChangeEvent[];
     changedAt?: number;
+    acceptsCompletion?: boolean;
   }) {
     const textDocument = params.textDocument;
     const contentChanges = params.contentChanges;
@@ -1497,7 +1501,11 @@ export abstract class SparkdownWorkspace {
     );
     const roots = this.getMainScriptUri(textDocument.uri) ? [] : this.standaloneRootsFor(textDocument.uri);
     for (const uri of roots.length ? roots : [textDocument.uri]) {
-      this.scheduleChangeCompile(uri, this.debouncesFromEdit ? params.changedAt : undefined);
+      this.scheduleChangeCompile(
+        uri,
+        this.debouncesFromEdit ? params.changedAt : undefined,
+        params.acceptsCompletion ? 0 : undefined,
+      );
     }
     this.onChangeTextDocument(params);
   }

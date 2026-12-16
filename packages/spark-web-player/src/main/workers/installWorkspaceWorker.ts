@@ -61,6 +61,8 @@ export function installWorkspaceWorker(
 
     protected override debouncesFromEdit = true;
 
+    protected override _changeCompileDebounceDelay = 25;
+
     protected _watchdog!: WorkerWatchdog;
 
     protected _hangListeners = new Set<(hang: WorkerHang) => void>();

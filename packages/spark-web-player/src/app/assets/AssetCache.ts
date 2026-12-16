@@ -103,6 +103,8 @@ interface Entry {
   lastUsed: number;
   attempts: number;
   failedAt: number;
+  givenUp: boolean;
+  slot?: "gate" | "background";
   stale: boolean;
   image?: ImageTarget;
   warm?: WarmHandle;
@@ -130,6 +132,12 @@ const isSvg = (item: AssetItem): boolean =>
   item.kind === "image" &&
   (/\.svg(\?|$)/i.test(item.src) || item.src.includes("attributes="));
 
+const isFilteredSvg = (item: AssetItem): boolean =>
+  item.kind === "image" && item.src.includes("attributes=");
+
+const isPredictedFilter = (entry: Entry): boolean =>
+  entry.priority >= 2 && isFilteredSvg(entry.item);
+
 export class AssetCache {
   protected _entries = new Map<string, Entry>();
 
@@ -140,6 +148,8 @@ export class AssetCache {
   protected _inFlightBackground = 0;
 
   protected _inFlightGate = 0;
+
+  protected _predictedFilter?: Entry;
 
   protected _loading = new Set<Entry>();
 
@@ -347,6 +357,16 @@ export class AssetCache {
     return e?.state === "resident" ? e.audio : undefined;
   }
 
+  whenLoaded(key: string): Promise<void> {
+    const e = this._entries.get(key);
+    if (e?.state !== "queued" && e?.state !== "loading") {
+      return Promise.resolve();
+    }
+    return new Promise((resolve) => {
+      e.waiters.push(resolve);
+    });
+  }
+
   getVideoUrl(src: string): string | undefined {
     const e = this._entries.get(src);
     return e?.state === "resident" ? e.videoUrl : undefined;
@@ -371,6 +391,7 @@ export class AssetCache {
   ): Promise<LoadAssetsResult> {
     this.tick();
     const entries: Entry[] = [];
+    const unawaited: string[] = [];
     const seen = new Set<string>();
     for (const item of items) {
       const entry = this.ensure(item, priority);
@@ -379,6 +400,14 @@ export class AssetCache {
       }
       seen.add(entry.key);
       entry.pins.add(pin);
+      if (
+        priority === 0 &&
+        entry.state !== "resident" &&
+        this.hasGivenUp(entry.key)
+      ) {
+        unawaited.push(entry.key);
+        continue;
+      }
       if (priority === 0) {
         entry.gatePins.add(pin);
         if (entry.state === "loading") {
@@ -401,7 +430,7 @@ export class AssetCache {
           : Number.POSITIVE_INFINITY;
     const settle = (): LoadAssetsResult => {
       const loaded: string[] = [];
-      const failed: string[] = [];
+      const failed: string[] = [...unawaited];
       const pinned: string[] = [];
       let pinnedBytes = isLoadPin
         ? this.loadPinnedBytesExcept(pin)
@@ -430,9 +459,10 @@ export class AssetCache {
       (e) => e.state !== "resident" && e.state !== "failed",
     );
     const inspecting = entries.flatMap((e) =>
-      e.state === "resident" && e.inspecting ? [this.bounded(e.inspecting)] : [],
+      e.state === "resident" && e.inspecting && !e.givenUp ? [this.bounded(e.inspecting)] : [],
     );
     if (pending.length === 0 && inspecting.length === 0) {
+      this.pump();
       return Promise.resolve(settle());
     }
     return new Promise((resolve) => {
@@ -483,11 +513,45 @@ export class AssetCache {
     this._hinted = [];
     for (const item of items) {
       const entry = this.ensure(item, 0);
-      if (entry) {
+      if (entry && !entry.givenUp) {
         this._hinted.push(entry);
       }
     }
     this.pump();
+  }
+
+  giveUp(pin: string): void {
+    for (const e of this._entries.values()) {
+      if (
+        !e.gatePins.has(pin) ||
+        e.state === "failed" ||
+        (e.state === "resident" && !e.inspecting)
+      ) {
+        continue;
+      }
+      e.givenUp = true;
+      e.gatePins.delete(pin);
+      if (e.gatePins.size > 0) {
+        continue;
+      }
+      if (e.state === "queued") {
+        this.dequeue(e);
+        e.priority = 2;
+        this._queues[2]!.push(e);
+      } else if (e.state === "loading") {
+        e.priority = 2;
+        this.freeSlot(e);
+      }
+    }
+    this.pump();
+  }
+
+  hasGivenUp(key: string): boolean {
+    const e = this._entries.get(key);
+    if (e?.state === "resident") {
+      return e.givenUp && !!e.inspecting;
+    }
+    return !!e && (e.givenUp || e.state === "failed");
   }
 
   release(pins: string[], drop: boolean): void {
@@ -514,7 +578,13 @@ export class AssetCache {
       ) {
         this.demote(e);
       }
-      if (!touched || !drop || e.pins.size > 0 || derived!.has(e.key)) {
+      if (
+        !touched ||
+        !drop ||
+        e.pins.size > 0 ||
+        derived!.has(e.key) ||
+        (e.givenUp && e.state !== "resident")
+      ) {
         continue;
       }
       if (e.state === "queued") {
@@ -644,18 +714,22 @@ export class AssetCache {
       if (entry.state === "resident") {
         this.promote(entry);
       }
-      if (entry.state === "queued" && priority < entry.priority) {
-        this.dequeue(entry);
-        entry.priority = priority;
-        this._queues[priority]!.push(entry);
-      } else if (
+      const retry =
         entry.state === "failed" &&
-        this.now() - entry.failedAt >= FAILED_RETRY_COOLDOWN_MS
-      ) {
+        this.now() - entry.failedAt >= FAILED_RETRY_COOLDOWN_MS;
+      if (retry) {
+        entry.givenUp = true;
+      }
+      const lane = entry.givenUp && priority === 0 ? 2 : priority;
+      if (entry.state === "queued" && lane < entry.priority) {
+        this.dequeue(entry);
+        entry.priority = lane;
+        this._queues[lane]!.push(entry);
+      } else if (retry) {
         entry.state = "queued";
         entry.attempts = 0;
-        entry.priority = priority;
-        this._queues[priority]!.push(entry);
+        entry.priority = lane;
+        this._queues[lane]!.push(entry);
       }
       return entry;
     }
@@ -671,6 +745,7 @@ export class AssetCache {
       lastUsed: this._tick,
       attempts: 0,
       failedAt: 0,
+      givenUp: false,
       stale: false,
       waiters: [],
     };
@@ -801,6 +876,18 @@ export class AssetCache {
     return false;
   }
 
+  protected predictedFilterHeld(): boolean {
+    return (
+      this._predictedFilter !== undefined ||
+      this._hinted.some(
+        (e) =>
+          this._entries.get(e.key) === e &&
+          !e.givenUp &&
+          (e.state === "queued" || e.state === "loading"),
+      )
+    );
+  }
+
   protected demote(entry: Entry): void {
     this.dequeue(entry);
     entry.priority = entry.pins.size > 0 ? 1 : 2;
@@ -838,7 +925,20 @@ export class AssetCache {
     if (priority >= 2 && this.gatePending()) {
       return false;
     }
+    if (isPredictedFilter(entry) && this.predictedFilterHeld()) {
+      return false;
+    }
     return this._inFlightBackground < this._maxConcurrent - this._expressSlots;
+  }
+
+  protected nextToStart(queue: Entry[]): number {
+    const head = queue[0];
+    if (!head || this.canStart(head)) {
+      return head ? 0 : -1;
+    }
+    return isPredictedFilter(head) && this.predictedFilterHeld()
+      ? queue.findIndex((e) => !isPredictedFilter(e) && this.canStart(e))
+      : -1;
   }
 
   protected pump(): void {
@@ -852,12 +952,11 @@ export class AssetCache {
         started = false;
         for (let priority = 0; priority < this._queues.length; priority++) {
           const queue = this._queues[priority]!;
-          const head = queue[0];
-          if (!head || !this.canStart(head)) {
+          const next = this.nextToStart(queue);
+          if (next < 0) {
             continue;
           }
-          queue.shift();
-          this.start(head);
+          this.start(queue.splice(next, 1)[0]!);
           started = true;
           break;
         }
@@ -867,16 +966,32 @@ export class AssetCache {
     }
   }
 
+  protected freeSlot(entry: Entry): void {
+    if (entry.slot === "background") {
+      this._inFlightBackground--;
+    } else if (entry.slot === "gate") {
+      this._inFlightGate--;
+    }
+    entry.slot = undefined;
+    if (this._predictedFilter === entry) {
+      this._predictedFilter = undefined;
+    }
+  }
+
   protected start(entry: Entry): void {
     entry.state = "loading";
     this._inFlight++;
-    const background = entry.priority > 0;
-    if (background) {
+    if (entry.priority > 0) {
+      entry.slot = "background";
       this._inFlightBackground++;
     } else {
+      entry.slot = "gate";
       this._inFlightGate++;
     }
     this._loading.add(entry);
+    if (isPredictedFilter(entry)) {
+      this._predictedFilter = entry;
+    }
     let done = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const finish = (ok: boolean, bytes: number) => {
@@ -890,11 +1005,7 @@ export class AssetCache {
       }
       this._loading.delete(entry);
       this._inFlight--;
-      if (background) {
-        this._inFlightBackground--;
-      } else {
-        this._inFlightGate--;
-      }
+      this.freeSlot(entry);
       if (entry.stale || this._entries.get(entry.key) !== entry) {
         this.releasePlatform(entry);
         this.pump();
@@ -905,6 +1016,7 @@ export class AssetCache {
           bytes = this.imageBytes(entry);
         }
         entry.state = "resident";
+        entry.givenUp = false;
         entry.bytes = bytes;
         entry.lastUsed = this._tick;
         this._bytes += bytes;
@@ -1048,6 +1160,7 @@ export class AssetCache {
       if (this._entries.get(entry.key) === entry && entry.image) {
         this.adopt(entry, file);
         this.recount(entry);
+        entry.givenUp = false;
       } else {
         file.trimmed?.image.close?.();
       }

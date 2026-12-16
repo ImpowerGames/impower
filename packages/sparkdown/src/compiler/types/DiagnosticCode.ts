@@ -1,5 +1,9 @@
 export const LOWERING_CODE = "lowering";
 export const VALIDATION_CODE = "validation";
+export const SYNTAX_ERROR_CODE = "SyntaxError";
+export const STORE_VARARGS_CODE = "store-varargs";
+export const UNCLOSED_BLOCK_CODE = "unclosed-block";
+export const DUPLICATE_NAME_CODE = "duplicate-name";
 
 export const UNRESOLVED_VARIABLE_CODE = "unresolved-variable";
 export const UNRESOLVED_PATH_CODE = "unresolved-path";

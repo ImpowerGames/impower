@@ -17,3 +17,9 @@ export const rangesStartTogether = (a: Range, b: Range): boolean =>
 
 export const rangeCovers = (outer: Range, inner: Range): boolean =>
   before(outer.start, inner.start) && before(inner.end, outer.end);
+
+const isEmpty = ({ start, end }: Range) => start.line === end.line && start.character === end.character;
+
+const endsBefore = (a: Range, b: Range): boolean => !isEmpty(a) && before(a.end, b.start);
+
+export const rangesOverlap = (a: Range, b: Range): boolean => rangesMeet(a, b) && !endsBefore(a, b) && !endsBefore(b, a);

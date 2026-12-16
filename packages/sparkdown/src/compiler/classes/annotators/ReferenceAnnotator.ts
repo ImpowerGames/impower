@@ -39,7 +39,7 @@ import { layoutDirectiveTargetTypes } from "../../utils/layoutDirectiveTargets";
 import type { SparkDeclaration } from "../../types/SparkDeclaration";
 import type { SparkdownSyntaxNodeRef } from "../../types/SparkdownSyntaxNodeRef";
 import type { SparkSelector } from "../../types/SparkSelector";
-import { sortFilteredName } from "../../utils/sortFilteredName";
+import { pictureNamesOf } from "../../utils/directivePictures";
 import {
   type ContinuationOwners,
   pictureNameParts,
@@ -176,8 +176,6 @@ function lineContinuationAfter(node: SyntaxNode): SyntaxNode | null {
 }
 
 const FUNCTION_DECL_NAME = nodeNameSet(["LuauFunctionDeclarationName"]);
-const FILTERED_NAME = /^([^:]+)((?::[^:\s]+)+)$/u;
-const TILDE_JOINED_NAME = /^[_\p{L}][0-9_\p{L}-]*(?:@[0-9_\p{L}][0-9_\p{L}-]*)*(?:~[0-9_\p{L}][0-9_\p{L}.-]*)+$/u;
 
 const DIALOGUE_CHARACTER = nodeNameSet(["DialogueCharacter"]);
 
@@ -271,15 +269,15 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
     }
     if (kind !== "cutscene") {
       for (const name of names) {
-        const filtered = name.text.match(FILTERED_NAME);
-        const base = filtered ? filtered[1]! : name.text;
-        if ((directiveValueKind(base) !== "name" && !TILDE_JOINED_NAME.test(base)) || base === "none") continue;
+        const pictures = pictureNamesOf(name.text);
+        if (!pictures) continue;
+        const { base, filtered } = pictures;
         const baseWord = { text: base, from: name.from, to: name.from + base.length };
         if (kind === "load") {
           references.push(this.loadTargetReference(base, baseWord));
           continue;
         }
-        if (filtered) shown(name, ["filtered_image", "layered_image", "image", "graphic"], "image", sortFilteredName(name.text));
+        if (filtered) shown(name, ["filtered_image", "layered_image", "image", "graphic"], "image", filtered);
         shown(baseWord, ["filtered_image", "layered_image", "image", "graphic", "video"], "image");
       }
     }

@@ -3,6 +3,7 @@ import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMe
 import { type SceneAssets } from "@impower/sparkdown/src/compiler/types/SceneAssets";
 import { type LoadInstruction } from "../../../core/types/Instruction";
 import { type Instructions } from "../../../core/types/Instructions";
+import { GiveUpAssetsMessage } from "../classes/messages/GiveUpAssetsMessage";
 import { LoadAssetsMessage } from "../classes/messages/LoadAssetsMessage";
 import { PrefetchAssetsMessage } from "../classes/messages/PrefetchAssetsMessage";
 import { ReleaseAssetsMessage } from "../classes/messages/ReleaseAssetsMessage";
@@ -28,11 +29,17 @@ export interface AssetTransportHost {
   endLoading(): Promise<void>;
   nextTriggerId(): number;
   enableTrigger(id: number): void;
+  readonly epoch: number;
+  now(): number;
   setTimeout(handler: () => void, timeoutMs: number): unknown;
   emit<M extends string, P, R>(
     msg: RequestMessage<M, P, R> | NotificationMessage<M, P>,
   ): Promise<R>;
 }
+
+const MIN_PREVIEW_WAIT_SECONDS = 0.1;
+
+const PREVIEW_UPDATE_GAP_MS = 1000;
 
 interface CollectedLoadPlan {
   names: string[];
@@ -57,6 +64,13 @@ export class AssetPinCoordinator {
   protected readonly _pendingBeatPins = new Set<string>();
 
   protected _restorePending = false;
+
+  protected _previewWait?: {
+    epoch: number;
+    since: number;
+    waits: number;
+    lastEnded: number;
+  };
 
   protected _previewGates = 0;
 
@@ -120,6 +134,13 @@ export class AssetPinCoordinator {
     );
   }
 
+  protected giveUp(pin: string): void {
+    if (this._host.destroyed) {
+      return;
+    }
+    void this._host.emit(GiveUpAssetsMessage.type.notification({ pin }));
+  }
+
   releaseAbandoned(pins?: string[]): void {
     const going = (pins ?? [...this._abandonedPins]).filter((pin) =>
       this._abandonedPins.delete(pin),
@@ -139,6 +160,44 @@ export class AssetPinCoordinator {
     }
     this._warned.add(key);
     console.warn(`spark-engine: ${message}`);
+  }
+
+  protected waitSeconds(): number {
+    const limit = this._resolver.config.beat_timeout;
+    if (!this._host.previewing || limit === 0) {
+      return limit;
+    }
+    const { epoch } = this._host;
+    const now = this._host.now();
+    let wait = this._previewWait;
+    if (
+      wait?.epoch !== epoch ||
+      (wait.waits === 0 && now - wait.lastEnded > PREVIEW_UPDATE_GAP_MS)
+    ) {
+      wait = { epoch, since: now, waits: 0, lastEnded: now };
+      this._previewWait = wait;
+    }
+    return Math.max(
+      Math.min(limit, MIN_PREVIEW_WAIT_SECONDS),
+      limit - (now - wait.since) / 1000,
+    );
+  }
+
+  protected async waitWithinUpdate(
+    items: AssetItem[],
+    pin: string,
+    what: string,
+  ): Promise<void> {
+    const seconds = this.waitSeconds();
+    const wait = this._previewWait;
+    if (wait) {
+      wait.waits += 1;
+    }
+    await this.ensureResident(items, 0, pin, seconds, what);
+    if (wait) {
+      wait.waits -= 1;
+      wait.lastEnded = this._host.now();
+    }
   }
 
   ensureResident(
@@ -182,9 +241,10 @@ export class AssetPinCoordinator {
             return;
           }
           settled = true;
+          this.giveUp(pin);
           if (!this._host.destroyed && wanted()) {
             console.warn(
-              `spark-engine: ${what} timed out after ${timeoutSeconds}s waiting for ${items
+              `spark-engine: ${what} timed out after ${Math.round(timeoutSeconds * 10) / 10}s waiting for ${items
                 .map(assetItemKey)
                 .join(", ")}`,
             );
@@ -238,13 +298,11 @@ export class AssetPinCoordinator {
       return undefined;
     }
     this._layoutPins.add(name);
-    return this.ensureResident(
+    return this.waitWithinUpdate(
       items,
-      0,
       `layout:${name}`,
-      this._resolver.config.restore_timeout,
       `layout "${name}" fonts`,
-    ).then(() => undefined);
+    );
   }
 
   releaseLayout(name: string): void {
@@ -278,13 +336,7 @@ export class AssetPinCoordinator {
       .resolveImageItems(names)
       .filter((item) => this._host.timed || item.kind !== "video");
     this._restorePending = true;
-    await this.ensureResident(
-      items,
-      0,
-      "restore",
-      this._resolver.config.restore_timeout,
-      "restore",
-    );
+    await this.waitWithinUpdate(items, "restore", "restore");
   }
 
   completeRestore(): void {
@@ -294,7 +346,13 @@ export class AssetPinCoordinator {
     }
   }
 
-  gatePreviewBeat(instructions: Instructions | null): {
+  gatePreviewBeat(
+    instructions: Instructions | null,
+    loadAudio?: (
+      timeoutSeconds: number,
+      wanted: () => boolean,
+    ) => Promise<unknown> | undefined,
+  ): {
     settled: Promise<unknown>;
     release: () => void;
     abandon: () => void;
@@ -309,21 +367,28 @@ export class AssetPinCoordinator {
           )
           .filter((item) => this._host.timed || item.kind !== "video")
       : [];
-    if (items.length === 0) {
+    const waitSeconds = this.waitSeconds();
+    this._previewWait = undefined;
+    let abandoned = false;
+    const audio = loadAudio?.(waitSeconds, () => !abandoned);
+    if (items.length === 0 && !audio) {
       this.releaseAbandoned();
       return null;
     }
     this._previewGates += 1;
     const pin = `preview:${this._previewGates}`;
-    this._previewPins.add(pin);
-    const settled = this.ensureResident(
+    if (items.length > 0) {
+      this._previewPins.add(pin);
+    }
+    const pictures = this.ensureResident(
       items,
       0,
       pin,
-      this._resolver.config.restore_timeout,
+      waitSeconds,
       "preview",
       () => this._previewPins.has(pin),
     );
+    const settled = Promise.all([pictures, audio]);
     this.releaseAbandoned();
     return {
       settled,
@@ -333,9 +398,10 @@ export class AssetPinCoordinator {
         }
       },
       abandon: () => {
+        abandoned = true;
         if (this._previewPins.delete(pin)) {
           this._abandonedPins.add(pin);
-          void settled.then(() => this.releaseAbandoned([pin]));
+          void pictures.then(() => this.releaseAbandoned([pin]));
         }
       },
     };

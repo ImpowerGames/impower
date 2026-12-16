@@ -1,17 +1,6 @@
 import { type GrammarSyntaxNode } from "../types/GrammarSyntaxNode";
 import { type SyntaxNodeLike } from "../types/SyntaxNodeLike";
-
-const following = (node: SyntaxNodeLike): SyntaxNodeLike | null => {
-  if (node.firstChild) {
-    return node.firstChild;
-  }
-  for (let at: SyntaxNodeLike | null = node; at; at = at.parent) {
-    if (at.nextSibling) {
-      return at.nextSibling;
-    }
-  }
-  return null;
-};
+import { followingNode } from "./followingNode";
 
 export function getDescendent<N extends string, T extends N = N>(
   descendentTypeName: T | T[],
@@ -45,7 +34,7 @@ export function getDescendent(
     }
     return undefined;
   }
-  for (let cur: SyntaxNodeLike | null = parent; cur && cur.from <= parent.to; cur = following(cur)) {
+  for (let cur: SyntaxNodeLike | null = parent; cur && cur.from <= parent.to; cur = followingNode(cur)) {
     if (matches(cur.name)) {
       return cur;
     }

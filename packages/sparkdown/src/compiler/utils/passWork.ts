@@ -6,8 +6,7 @@ export type PassWorkUnit =
   | "top-level nodes"
   | "keys"
   | "files"
-  | "marks"
-  | "distance computations";
+  | "marks";
 
 export interface PassWork {
   readonly unit: PassWorkUnit;
