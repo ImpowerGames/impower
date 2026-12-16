@@ -88,6 +88,7 @@ import { Manager } from "../Manager";
 import type { LiveClip } from "./AudioManager";
 import { MorphGroup, MorphPlayback, pictureGauge, type MorphLayer, type PictureBitmap, type PictureGauge } from "../morph/MorphPlayback";
 import { keyframesScale } from "@impower/spark-engine/src/game/modules/ui/utils/keyframeScale";
+import { laidOutApart, reachesAcross } from "../utils/laidOutApart";
 import { inert, MeasureFrame, type Replica } from "../utils/replicate";
 import type { IApplication } from "../IApplication";
 import { ConfigureAssetsMessage } from "../../../../spark-engine/src/game/modules/assets/classes/messages/ConfigureAssetsMessage";
@@ -607,6 +608,15 @@ function mountPicture(morphs: MorphPlayback, ...args: MountArgs): MorphLayer {
   return layer;
 }
 
+function renewMorph(span: Element, epoch = 0): void {
+  const layer = (span as HTMLElement & { __sdMorph?: MorphLayer }).__sdMorph;
+  layer?.renew(epoch);
+  const args = layer && mountArgs.get(layer);
+  if (args) {
+    args[1] = { ...args[1], epoch };
+  }
+}
+
 function setShown(el: Element, shown: ShownPicture | undefined) {
   const holder = el as Element & { __sdShows?: ShownPicture };
   if (shown) {
@@ -621,8 +631,42 @@ function drawsPicture(instruction: WriteImageInstruction): boolean {
   return instruction.control !== "hide" && !!content && !content.video && (!!content.morph || (content.pictures?.length ?? 0) > 0);
 }
 
+function standsStill({ control, content, targetAnimations, travel }: WriteImageInstruction): boolean {
+  return (
+    control === "show" &&
+    !travel &&
+    !content?.video &&
+    [...(targetAnimations ?? []), ...(content?.enterAnimations ?? []), ...(content?.previousHideAnimations ?? [])].every(instantAnimation)
+  );
+}
+
+const PAINT_ONLY = new Set(["opacity", "filter", "background_color", "backgroundColor", "offset", "easing", "composite"]);
+
+const MOVES_ONLY = /^\s*(?:none|(?:(?:translate|rotate)(?:3d|x|y|z)?\([^()]*\)\s*)+)$/i;
+
+function movesInPlace({ control, content, framing, travel, targetAnimations }: WriteImageInstruction): boolean {
+  return (
+    control === "animate" &&
+    !content &&
+    !framing &&
+    !travel &&
+    (targetAnimations ?? []).every(({ keyframes }) =>
+      (keyframes ?? []).every((frame) =>
+        Object.entries(frame ?? {}).every(
+          ([name, value]) =>
+            PAINT_ONLY.has(name) || name === "translate" || name === "rotate" || (name === "transform" && typeof value === "string" && MOVES_ONLY.test(value)),
+        ),
+      ),
+    )
+  );
+}
+
 function imageSignature(instructions: WriteImageInstruction[]): string {
-  const sig = JSON.stringify(instructions);
+  const sig = JSON.stringify(
+    instructions.every(standsStill)
+      ? instructions.map(({ content, ...rest }) => ({ ...rest, content: content?.morph ? { ...content, morph: { ...content.morph, epoch: undefined } } : content }))
+      : instructions,
+  );
   if (!instructions.some(movesPicture)) {
     return sig;
   }
@@ -2400,9 +2444,9 @@ export default class UIManager extends Manager {
     }
     const drawn = ops.flatMap((op) => {
       const msg = op as RequestMessage;
-      return WriteImageMessage.type.isRequest(msg) && plan.get(op) !== "skip" ? msg.params.instructions.filter(drawsPicture) : [];
+      return WriteImageMessage.type.isRequest(msg) && plan.get(op) !== "skip" && plan.get(op) !== "same" ? msg.params.instructions.filter(drawsPicture) : [];
     });
-    if (drawn.length === 0 && morphs.layersIn(overlay).length === 0) {
+    if (drawn.length === 0 && this.leavesPictures(morphs.layersIn(overlay), overlay, params, ops, plan)) {
       return { layers: [], unprepared: false };
     }
     const letGo = morphs.request(drawn.map((instruction) => instruction.content!));
@@ -2411,6 +2455,115 @@ export default class UIManager extends Manager {
     } finally {
       letGo();
     }
+  }
+
+  protected leavesPictures(
+    shown: MorphLayer[],
+    overlay: HTMLElement,
+    params: BeatParams,
+    ops: IMessage[],
+    plan: Map<IMessage, WriteDecision>,
+  ): boolean {
+    if (shown.length === 0) {
+      return true;
+    }
+    if ((leftOutOf.get(overlay)?.redraws.size ?? 0) > 0 || !shown.every((layer) => layer.drawn)) {
+      return false;
+    }
+    const parts = this.changedParts(overlay, params, ops, plan);
+    return parts !== undefined && !reachesAcross(overlay) && laidOutApart(parts, shown.map((layer) => layer.span), overlay);
+  }
+
+  protected changedParts(
+    overlay: HTMLElement,
+    params: BeatParams,
+    ops: IMessage[],
+    plan: Map<IMessage, WriteDecision>,
+  ): Set<Element> | undefined {
+    if (params.swap || this.stagedSwap || this._clearing.size > 0 || this._passBegun) {
+      return undefined;
+    }
+    const parts = new Set<Element>();
+    const updated = new Map<HTMLElement, HTMLElement>();
+    const written = new Set<HTMLElement>();
+    const drawn = new Set<HTMLElement>();
+    const addText = (el: HTMLElement, clears: boolean) => {
+      for (const leaf of [...this.getContentElements(el, "text"), ...this.getContentElements(el, "stroke")]) {
+        if (!clears || leaf.hasChildNodes()) {
+          parts.add(leaf);
+        }
+      }
+    };
+    const holdsPicture = (el: HTMLElement) => this.pictureTargets(el).some(({ els }) => els.some((contentEl) => contentEl.childElementCount > 0));
+    let sweeps = false;
+    for (const op of ops) {
+      const msg = op as RequestMessage;
+      if (BeginReconcileMessage.type.isNotification(op as NotificationMessage)) {
+        if (!params.sweep || !(op as NotificationMessage<string, { content?: boolean }>).params?.content) {
+          return undefined;
+        }
+        sweeps = true;
+        written.clear();
+        drawn.clear();
+      } else if (WriteTextMessage.type.isRequest(msg)) {
+        const { target, elements, instructions } = msg.params;
+        const decision = plan.get(op);
+        for (const el of this.writeTargets(target, elements)) {
+          written.add(el);
+          if (decision !== "skip" && decision !== "same") {
+            addText(el, instructions.length === 0);
+          }
+        }
+      } else if (WriteImageMessage.type.isRequest(msg)) {
+        const { target, elements, instructions } = msg.params;
+        const decision = plan.get(op);
+        const els = this.writeTargets(target, elements);
+        for (const el of els) {
+          drawn.add(el);
+        }
+        if (decision === "skip" || decision === "same") {
+          continue;
+        }
+        if (instructions.length === 0 ? els.some(holdsPicture) : !instructions.every(movesInPlace)) {
+          return undefined;
+        }
+      } else if (UpdateElementMessage.type.isRequest(msg)) {
+        const { element, content, attributes, style } = msg.params;
+        if (content != undefined || Object.keys(attributes ?? {}).some((name) => name !== "text")) {
+          return undefined;
+        }
+        const el = this.peekElement(element);
+        if (el) {
+          const twin = updated.get(el) ?? (el.cloneNode(false) as HTMLElement);
+          updated.set(el, twin);
+          this.updateStyle(twin, style);
+          applyAttributes(twin, attributes ?? {});
+        }
+      } else if (msg.method.startsWith("ui/") && !LAYOUT_NEUTRAL_METHODS.has(msg.method)) {
+        return undefined;
+      }
+    }
+    for (const el of sweeps ? Array.from(overlay.querySelectorAll<HTMLElement>("*")) : []) {
+      const { __sdTxt, __sdImg } = el as HTMLElement & { __sdTxt?: string; __sdImg?: string };
+      if (__sdTxt !== undefined && !written.has(el)) {
+        addText(el, true);
+      }
+      if (__sdImg !== undefined && !drawn.has(el) && holdsPicture(el)) {
+        return undefined;
+      }
+    }
+    for (const [el, twin] of updated) {
+      if (twin.style.cssText !== el.style.cssText) {
+        if (twin.style.cssText.includes("anchor-name")) {
+          return undefined;
+        }
+        parts.add(el.parentElement ?? el);
+      }
+      if (twin.getAttribute("text") !== el.getAttribute("text")) {
+        parts.add(el);
+      }
+    }
+    return parts;
   }
 
   protected measureDrawing(
@@ -4001,32 +4154,7 @@ export default class UIManager extends Manager {
             );
           }
         }
-        if (params.style != undefined) {
-          if (params.style) {
-            Object.entries(params.style).forEach(([k, v]) => {
-              if (v == null) {
-                for (const cssProp of getCssPropertyNames(k)) {
-                  if (element) {
-                    element.style.removeProperty(cssProp);
-                  }
-                }
-              } else {
-                const cssEntries = getCssEquivalent(
-                  k,
-                  getCssTokenValue(v),
-                  this._theme,
-                );
-                for (const [cssProp, cssValue] of cssEntries) {
-                  if (element) {
-                    element.style.setProperty(cssProp, cssValue);
-                  }
-                }
-              }
-            });
-          } else {
-            element.style.cssText = "";
-          }
-        }
+        this.updateStyle(element, params.style);
         settled?.();
       }
       return UpdateElementMessage.type.result(params.element);
@@ -4322,6 +4450,20 @@ export default class UIManager extends Manager {
     return Array.from(parent.children).filter((c) =>
       c.className.split(" ").includes(tag),
     ) as HTMLElement[];
+  }
+
+  protected updateStyle(el: HTMLElement, style: Record<string, unknown> | null | undefined) {
+    for (const [k, v] of Object.entries(style ?? {})) {
+      if (v == null) {
+        for (const cssProp of getCssPropertyNames(k)) {
+          el.style.removeProperty(cssProp);
+        }
+      } else {
+        for (const [cssProp, cssValue] of getCssEquivalent(k, getCssTokenValue(v), this._theme)) {
+          el.style.setProperty(cssProp, cssValue);
+        }
+      }
+    }
   }
 
   protected applyStyle(
@@ -4998,6 +5140,7 @@ export default class UIManager extends Manager {
           }
         }
       }
+      const epoch = instructions.find(({ content }) => content?.morph)?.content?.morph?.epoch;
       for (const el of targetEls) {
         for (const { els } of this.pictureTargets(el)) {
           for (const contentEl of els) {
@@ -5005,6 +5148,9 @@ export default class UIManager extends Manager {
               const shown = shownOf(child);
               if (shown) {
                 shown.write.owner = this;
+                if (epoch !== undefined) {
+                  renewMorph(child, epoch);
+                }
               }
             }
           }
@@ -5168,13 +5314,7 @@ export default class UIManager extends Manager {
             }
             if (keptSpanEl) {
               this._clearing.delete(keptSpanEl);
-              const keptLayer = (keptSpanEl as HTMLElement & { __sdMorph?: MorphLayer }).__sdMorph;
-              const epoch = content.morph?.epoch ?? 0;
-              keptLayer?.renew(epoch);
-              const keptArgs = keptLayer && mountArgs.get(keptLayer);
-              if (keptArgs) {
-                keptArgs[1] = { ...keptArgs[1], epoch };
-              }
+              renewMorph(keptSpanEl, content.morph?.epoch);
               placePicture(keptSpanEl, instruction.framing);
               setShown(keptSpanEl, { key: shownPicture(property, content), write: write! });
               retire(prevSpanEls);
