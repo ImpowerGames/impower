@@ -4403,12 +4403,35 @@ export class SparkdownCompiler {
         return undefined;
       }
       const hit = channels.get(type);
+      const names = Object.keys(source);
       if (hit && hit.source === source) {
-        work.reused += Object.keys(source).length;
+        work.reused += names.length;
         return hit.value;
       }
-      work.evaluated += Object.keys(source).length;
-      const value = derive(source);
+      if (!hit) {
+        work.evaluated += names.length;
+        const value = derive(source);
+        channels.set(type, { source, value });
+        return value;
+      }
+      const changed: { [name: string]: any } = {};
+      for (const name of names) {
+        if (!Object.hasOwn(hit.source, name) || hit.source[name] !== source[name]) {
+          Object.defineProperty(changed, name, { value: source[name], writable: true, enumerable: true, configurable: true });
+        }
+      }
+      const fresh = derive(changed);
+      const value: { [name: string]: any } = {};
+      for (const name of names) {
+        const evaluated = Object.hasOwn(fresh, name);
+        work[evaluated ? "evaluated" : "reused"] += 1;
+        Object.defineProperty(value, name, {
+          value: evaluated ? fresh[name] : hit.value[name],
+          writable: true,
+          enumerable: true,
+          configurable: true,
+        });
+      }
       channels.set(type, { source, value });
       return value;
     };

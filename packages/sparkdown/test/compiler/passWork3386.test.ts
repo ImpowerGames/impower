@@ -28,7 +28,7 @@ const EDITS: Record<EditName, Edit> = {
     uri: MAIN,
     find: "A CRASH of thunder.",
     by: "A CRASH of lightning.",
-    touched: { statements: 1, "top-level nodes": 1, marks: 0, keys: 0, files: 1 },
+    touched: { statements: 1, "top-level nodes": 1, marks: 0, keys: 1, files: 1 },
     lowered: { topLevel: ["choose"], nested: ["HERO:", "A CRASH of lightning."] },
   },
   "unread definition": {
@@ -56,25 +56,21 @@ const EDITS: Record<EditName, Edit> = {
     uri: MAIN,
     find: "[[hero_concerned:gloves]]",
     by: "[[hero_tired:gloves]]",
-    touched: { statements: 1, "top-level nodes": 1, marks: 0, keys: 1, files: 1 },
+    touched: { statements: 1, "top-level nodes": 1, marks: 1, keys: 1, files: 1 },
     lowered: { topLevel: ["choose"], nested: ["HERO:"] },
   },
 };
 
 const CEILINGS: Record<string, Partial<Record<EditName, number>>> = {
-  sceneAssetCaptures: { "story word": 1 },
-  populateSceneAssets: { "story word": 1, function: 3 },
+  populateSceneAssets: { function: 3 },
   buildContext: { "unread definition": 658 },
-  populateImplicitDefs: { "portrait look": 1 },
-  populateEngineChannels: { "unread definition": 517, "portrait look": 307 },
+  populateEngineChannels: { "unread definition": 517 },
   populateStyleImages: { "unread definition": 178 },
   declaredParentTypes: { "unread definition": 1, "scene heading": 1, function: 1 },
-  [SCRIPT_LINTS]: { "story word": 817, "unread definition": 25, "scene heading": 818, function: 818, "portrait look": 817 },
   "validateLints:names": { "story word": 13, "unread definition": 12, "scene heading": 12, function: 13, "portrait look": 12 },
   typecheckGlobalNames: { "story word": 853, "unread definition": 852, "scene heading": 853, function: 853, "portrait look": 852 },
   validateTypes: { "story word": 1051, "unread definition": 1051, "scene heading": 1052, function: 1052, "portrait look": 1051 },
   validateSynthFields: { "story word": 12, "unread definition": 11, "scene heading": 11, function: 11, "portrait look": 11 },
-  uiSpans: { "story word": 817, "unread definition": 25, "scene heading": 818, function: 818, "portrait look": 817 },
   validateMorphs: { "portrait look": 3 },
 };
 
@@ -84,6 +80,8 @@ const EDITED_SCRIPT_ONLY: ReadonlySet<string> = new Set([
   "sceneStatementsAfterBranches",
   "populateDeclarationLocations",
   "morphSources",
+  SCRIPT_LINTS,
+  "uiSpans",
   FAST_TIER_COPY,
 ]);
 
