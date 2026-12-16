@@ -193,7 +193,7 @@ describe("the stopped preview preloads what PLAY preloads at the same line (#352
     }
   }, 120_000);
 
-  it("predicts the same for a highlighted suggestion as for the script's own line", async () => {
+  it("lets the prediction stand for a highlighted suggestion that leaves the lines ahead as they are", async () => {
     const text = "Line two.";
     const harness = await open(lineOf(text));
     const line = lineOf("[[show portrait nova]]");
@@ -206,7 +206,8 @@ describe("the stopped preview preloads what PLAY preloads at the same line (#352
       line,
     );
     const sent = harness.toRouter.slice(page);
-    expect(inPage(sent)).toEqual(keyed(AHEAD[text]!.images));
+    expect(ops(sent).filter((m) => m?.method === "assets/prefetch")).toEqual([]);
+    expect(inPage(harness.toRouter)).toEqual(keyed(AHEAD[text]!.images));
     expect(drawn(sent)).toEqual(ownDrawn);
     const hints = harness.toPage.slice(worker).filter((m) => PreviewHintMessage.type.isNotification(m));
     expect(hints.map((m) => [names(m.params.cursor), m.params.predicted])).toEqual([[["mia"], null]]);
