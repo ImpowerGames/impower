@@ -828,6 +828,7 @@ export class SparkdownPreviewGamePanelManager {
   notifyChangedTextDocument(
     document: vscode.TextDocument,
     changes: readonly vscode.TextDocumentContentChangeEvent[],
+    acceptsCompletion = false,
   ) {
     if (!changes.length || !this.isProjectScript(document)) {
       return;
@@ -844,6 +845,7 @@ export class SparkdownPreviewGamePanelManager {
     this.sendNotification(DidChangeTextDocumentMessage.type, {
       textDocument,
       contentChanges,
+      ...(acceptsCompletion ? { acceptsCompletion } : {}),
     });
   }
 

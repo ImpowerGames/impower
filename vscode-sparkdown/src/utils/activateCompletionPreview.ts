@@ -104,6 +104,19 @@ export const resolvedCompletion = (
   tracker.offered(offered.uri, offered.items.map(candidateOf));
 };
 
+const changesOf = (change: vscode.TextDocumentChangeEvent) =>
+  change.contentChanges.map((c) => ({
+    range: getServerRange(c.range),
+    text: c.text,
+  }));
+
+export const acceptsCompletion = (change: vscode.TextDocumentChangeEvent) =>
+  tracker.acceptedBy(
+    change.document.uri.toString(),
+    change.document.version,
+    changesOf(change),
+  ) !== undefined;
+
 const cursorOf = (selection: vscode.Selection): Cursor => ({
   anchor: {
     line: selection.anchor.line,
@@ -169,10 +182,7 @@ export const activateCompletionPreview = (context: vscode.ExtensionContext) => {
       tracker.changed(
         change.document.uri.toString(),
         change.document.version,
-        change.contentChanges.map((c) => ({
-          range: getServerRange(c.range),
-          text: c.text,
-        })),
+        changesOf(change),
       );
     }),
   );
