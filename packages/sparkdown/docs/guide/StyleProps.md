@@ -540,7 +540,7 @@ define style.confirm {
 
 ### A script line and a style on one element
 
-A script line may still show a picture in an element whose style sets `image`, such as `[[show box ui_box:shape.torn]]`. Its picture replaces the style's, with a change morph where the picture is the same, and stays until the style next writes. The style writes:
+A script line may still show a picture in an element whose style sets `image`, such as `[[show box ui_box:shape.torn]]`. Its picture replaces the style's, with a change morph where the picture is the same, and stays until the style next writes or the element's layout closes. The style writes:
 
 - when the element appears;
 - each time a `@showing`, `@variant` or `@speaker` condition that one of its `image` blocks tests starts or stops holding;
