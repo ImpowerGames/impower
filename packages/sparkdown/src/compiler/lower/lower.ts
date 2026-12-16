@@ -64,7 +64,7 @@ import { lowerRun } from "./lowerers/lowerRun";
 import { lowerLuauDefine } from "./lowerers/lowerLuauDefine";
 import { lowerLuauStyle } from "./lowerers/lowerLuauStyle";
 import { lowerConfigDefine } from "./lowerers/lowerConfigDefine";
-import { configDefineKind } from "../utils/defineParts";
+import { readConfigDefine } from "./lowerers/configDefineReading";
 import { lowerLuauStructDefine } from "./lowerers/lowerLuauStructDefine";
 import { lowerLuauUI, lowerLuauScreen } from "./lowerers/lowerLuauUI";
 import { lowerLuauExternalDeclaration } from "./lowerers/lowerLuauExternalDeclaration";
@@ -249,8 +249,8 @@ function lowerNode(
     case "LuauSparkdownSingleLineSequentialAlternatorBlock":
       return lowerSparkdownSequentialAlternatorBlock(nodeRef, ctx);
     case "LuauDefine": {
-      const kind = configDefineKind(nodeRef.node, (from, to) => ctx.read(from, to));
-      return kind ? lowerConfigDefine(nodeRef, kind, ctx) : lowerLuauDefine(nodeRef, ctx);
+      const reading = readConfigDefine(nodeRef.node, (from, to) => ctx.read(from, to));
+      return reading ? lowerConfigDefine(nodeRef, reading.kind, ctx, reading) : lowerLuauDefine(nodeRef, ctx);
     }
     case "LuauStyle":
       return lowerLuauStyle(nodeRef, ctx);

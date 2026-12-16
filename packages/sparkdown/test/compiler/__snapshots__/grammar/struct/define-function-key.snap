@@ -28,11 +28,7 @@ sparkdown [0..140]
  │   │   │   ├─ LuauPropertyDefinition_begin [16..26]
  │   │   │   │   ├─ LuauPropertyDefinition_begin_c1 [16..18]
  │   │   │   │   │   └─ OptionalWhitespace [16..18]: "  "
- │   │   │   │   ├─ LuauPropertyDefinition_begin_c2 18
- │   │   │   │   ├─ LuauPropertyDefinition_begin_c3 18
- │   │   │   │   │   └─ LuauPropertyDefinition_begin_c3 18
- │   │   │   │   │       └─ OptionalWhitespace 18
- │   │   │   │   └─ LuauPropertyDefinition_begin_c4 [18..26]
+ │   │   │   │   └─ LuauPropertyDefinition_begin_c5 [18..26]
  │   │   │   │       └─ LuauDefineKeywordKey [18..26]: "function"
  │   │   │   ├─ LuauPropertyDefinition_content [26..30]
  │   │   │   │   └─ LuauAssignmentOperation [26..30]
@@ -42,11 +38,9 @@ sparkdown [0..140]
  │   │   │   │       ├─ LuauAssignmentOperation_content [27..30]
  │   │   │   │       │   ├─ LuauAssignmentOperator [27..29]
  │   │   │   │       │   │   ├─ LuauAssignmentOperator_begin [27..29]
- │   │   │   │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 27
- │   │   │   │       │   │   │   │   └─ OptionalWhitespace 27
- │   │   │   │       │   │   │   ├─ LuauAssignmentOperator_begin_c2 [27..28]: "="
- │   │   │   │       │   │   │   └─ LuauAssignmentOperator_begin_c3 [28..29]
- │   │   │   │       │   │   │       └─ LuauAssignmentOperator_begin_c3 [28..29]
+ │   │   │   │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [27..28]: "="
+ │   │   │   │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [28..29]
+ │   │   │   │       │   │   │       └─ LuauAssignmentOperator_begin_c2 [28..29]
  │   │   │   │       │   │   │           └─ OptionalWhitespace [28..29]: " "
  │   │   │   │       │   │   └─ LuauAssignmentOperator_end 29
  │   │   │   │       │   └─ LuauNumericDecimal [29..30]
@@ -59,12 +53,12 @@ sparkdown [0..140]
  │   │   │   ├─ LuauPropertyDefinition_begin [31..47]
  │   │   │   │   ├─ LuauPropertyDefinition_begin_c1 [31..33]
  │   │   │   │   │   └─ OptionalWhitespace [31..33]: "  "
- │   │   │   │   ├─ LuauPropertyDefinition_begin_c2 [33..38]
+ │   │   │   │   ├─ LuauPropertyDefinition_begin_c3 [33..38]
  │   │   │   │   │   └─ LuauScopeModifier [33..38]: "local"
- │   │   │   │   ├─ LuauPropertyDefinition_begin_c3 [38..39]
- │   │   │   │   │   └─ LuauPropertyDefinition_begin_c3 [38..39]
+ │   │   │   │   ├─ LuauPropertyDefinition_begin_c4 [38..39]
+ │   │   │   │   │   └─ LuauPropertyDefinition_begin_c4 [38..39]
  │   │   │   │   │       └─ OptionalWhitespace [38..39]: " "
- │   │   │   │   └─ LuauPropertyDefinition_begin_c4 [39..47]
+ │   │   │   │   └─ LuauPropertyDefinition_begin_c5 [39..47]
  │   │   │   │       └─ LuauDefineKeywordKey [39..47]: "function"
  │   │   │   ├─ LuauPropertyDefinition_content [47..51]
  │   │   │   │   └─ LuauPropertyColonOperation [47..51]

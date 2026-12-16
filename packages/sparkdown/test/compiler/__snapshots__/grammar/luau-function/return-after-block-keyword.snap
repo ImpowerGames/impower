@@ -105,11 +105,9 @@ sparkdown [0..228]
  │   │       │   │   │   │   │   │   ├─ LuauAssignmentOperation_content [47..50]
  │   │       │   │   │   │   │   │   │   ├─ LuauAssignmentOperator [47..49]
  │   │       │   │   │   │   │   │   │   │   ├─ LuauAssignmentOperator_begin [47..49]
- │   │       │   │   │   │   │   │   │   │   │   ├─ LuauAssignmentOperator_begin_c1 47
- │   │       │   │   │   │   │   │   │   │   │   │   └─ OptionalWhitespace 47
- │   │       │   │   │   │   │   │   │   │   │   ├─ LuauAssignmentOperator_begin_c2 [47..48]: "="
- │   │       │   │   │   │   │   │   │   │   │   └─ LuauAssignmentOperator_begin_c3 [48..49]
- │   │       │   │   │   │   │   │   │   │   │       └─ LuauAssignmentOperator_begin_c3 [48..49]
+ │   │       │   │   │   │   │   │   │   │   │   ├─ LuauAssignmentOperator_begin_c1 [47..48]: "="
+ │   │       │   │   │   │   │   │   │   │   │   └─ LuauAssignmentOperator_begin_c2 [48..49]
+ │   │       │   │   │   │   │   │   │   │   │       └─ LuauAssignmentOperator_begin_c2 [48..49]
  │   │       │   │   │   │   │   │   │   │   │           └─ OptionalWhitespace [48..49]: " "
  │   │       │   │   │   │   │   │   │   │   └─ LuauAssignmentOperator_end 49
  │   │       │   │   │   │   │   │   │   └─ LuauNumericDecimal [49..50]
@@ -376,11 +374,9 @@ sparkdown [0..228]
  │   │       ├─ LuauSparkdownExplicitAssignmentOperation_content [191..216]
  │   │       │   ├─ LuauAssignmentOperator [191..193]
  │   │       │   │   ├─ LuauAssignmentOperator_begin [191..193]
- │   │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 191
- │   │       │   │   │   │   └─ OptionalWhitespace 191
- │   │       │   │   │   ├─ LuauAssignmentOperator_begin_c2 [191..192]: "="
- │   │       │   │   │   └─ LuauAssignmentOperator_begin_c3 [192..193]
- │   │       │   │   │       └─ LuauAssignmentOperator_begin_c3 [192..193]
+ │   │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [191..192]: "="
+ │   │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [192..193]
+ │   │       │   │   │       └─ LuauAssignmentOperator_begin_c2 [192..193]
  │   │       │   │   │           └─ OptionalWhitespace [192..193]: " "
  │   │       │   │   └─ LuauAssignmentOperator_end 193
  │   │       │   └─ LuauSparkdownExplicitTernaryExpression [193..216]
