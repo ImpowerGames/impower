@@ -10821,7 +10821,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         if (instant) {
           $.dropExits((el) => targetEls.includes(el));
         }
-        if (sequence?.some((e) => e.assets?.length || e.control === "hide")) {
+        if (sequence?.length) {
           $.noteWritten("image", targetEls);
         }
         if (!sequence && $.knownEmpty("image", targetEls)) {

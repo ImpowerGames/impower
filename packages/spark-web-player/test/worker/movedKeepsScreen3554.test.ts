@@ -434,6 +434,24 @@ const TEXTBOX = `  textbox {
     action #clear { text }
   }`;
 
+const ANIMATED_DIALOGUE = `layout main {
+  textbox {
+    character_name #clear { text }
+    dialogue {
+      image
+      text
+    }
+    action #clear { text }
+  }
+}
+scene start
+  Action zero.
+  Action one.
+  [[animate dialogue with shake]]
+  Action two.
+end
+`;
+
 const OUTLASTING: { name: string; text: string; beats: string[] }[] = [
   {
     name: "a picture in an element whose name another layout clears",
@@ -565,6 +583,52 @@ scene start
 end
 `,
     beats: ["Action one.", "Later.", "Action two."],
+  },
+  {
+    name: "an animated element whose name the player's own layouts clear, clicked back",
+    text: ANIMATED_DIALOGUE,
+    beats: ["Action two.", "Action one.", "Action two."],
+  },
+  {
+    name: "an animated element whose name the player's own layouts clear, clicked on and back",
+    text: ANIMATED_DIALOGUE,
+    beats: ["Action one.", "Action two.", "Action one."],
+  },
+  {
+    name: "an animated element with words only whose name the player's own layouts clear",
+    text: `layout main {
+  textbox {
+    character_name #clear { text }
+    dialogue { text }
+    action #clear { text }
+  }
+}
+scene start
+  Action zero.
+  Action one.
+  [[animate dialogue with shake]]
+  Action two.
+end
+`,
+    beats: ["Action two.", "Action one.", "Action two."],
+  },
+  {
+    name: "an animated element whose name another layout clears",
+    text: `layout other {
+  portrait #clear { image }
+}
+layout main {
+  stage { portrait { image } }
+${TEXTBOX}
+}
+scene start
+  Action zero.
+  Action one.
+  [[animate portrait with shake]]
+  Action two.
+end
+`,
+    beats: ["Action two.", "Action one.", "Action two."],
   },
 ];
 
@@ -765,12 +829,20 @@ describe("a click on another line of the scene (I-3554)", () => {
   const JUMPS = STORY_BEATS.map((_, i) => STORY_BEATS[(i * 5) % STORY_BEATS.length]!);
 
   it.each([
-    { order: "down the scene", beats: STORY_BEATS },
-    { order: "up the scene", beats: [...STORY_BEATS].reverse().slice(0, -1) },
-    { order: "back and forth over the scene", beats: JUMPS },
-  ])("keeps the screen and shows what a full display shows, $order", async ({ beats }) => {
+    { order: "down the scene", beats: STORY_BEATS, rebuilt: [] },
+    {
+      order: "up the scene",
+      beats: [...STORY_BEATS].reverse().slice(0, -1),
+      rebuilt: ["The stage shakes.", "The box shakes.", "The street shakes."],
+    },
+    {
+      order: "back and forth over the scene",
+      beats: JUMPS,
+      rebuilt: ["Someone else speaks.", "A portrait joins.", "The backdrop is up.", "Nothing has happened yet."],
+    },
+  ])("keeps the screen except back across an animation, and shows what a full display shows, $order", async ({ beats, rebuilt }) => {
     const shown = await walksAlike(OWN_LAYOUT, beats);
-    expect(pathsOf(shown)).toEqual(every("beat", beats.length - 1));
+    expect(pathsOf(shown)).toEqual(shown.map((step) => ((rebuilt as string[]).includes(step.beat) ? "checkpoint" : "beat")));
     for (const step of shown) {
       expect(step.text).toContain(step.beat);
     }
