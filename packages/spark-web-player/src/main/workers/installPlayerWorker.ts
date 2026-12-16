@@ -181,7 +181,10 @@ export function installPlayerWorker(connection: MessageConnection) {
     if (SelectCompilerDocumentMessage.type.is(message)) {
       sendPreviewHint(message.params);
     }
-    if (PreviewCompileProgramMessage.type.isRequest(message)) {
+    if (
+      PreviewCompileProgramMessage.type.isRequest(message) &&
+      !gameState.running
+    ) {
       sendPreviewCompileHint(message.params);
     }
     if (

@@ -3,7 +3,7 @@ import {
   type ImageAssetItem,
 } from "../../../../spark-engine/src/game/modules/assets/types/AssetItem";
 import { type AssetsProgressParams } from "../../../../spark-engine/src/game/modules/assets/types/AssetsProgressParams";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   AssetCache,
   DEFAULT_EXPRESS_SLOTS,
@@ -346,6 +346,33 @@ describe("AssetCache", () => {
     cache.setAudioDecoder(async () => buffer);
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(cache.getAudio("audio.chime")).toBe(buffer);
+  });
+
+  it.each([
+    ["hinted", true],
+    ["hinted", false],
+    ["predicted", true],
+    ["predicted", false],
+  ])("leaves a passed line's %s sound undecoded when the page starts to decode (its load settled: %s)", async (kind, settled) => {
+    const sound: AssetItem = {
+      kind: "audio",
+      params: { channel: "sound", key: "audio.chime", src: "/file:/chime.wav?v=1" } as any,
+    };
+    const { cache } = makeCache();
+    cache.setAudioDecoder(undefined);
+    const want = (items: AssetItem[]) =>
+      kind === "hinted" ? cache.hint(items) : cache.predict(items, 2, true);
+    want([sound]);
+    if (settled) {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+    want([]);
+    const decode = vi.fn(async () => ({ length: 10, numberOfChannels: 1 }) as AudioBuffer);
+    cache.setAudioDecoder(decode);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(decode).not.toHaveBeenCalled();
+    await cache.request([sound], 0, "play:audio.chime");
+    expect(decode).toHaveBeenCalledTimes(1);
   });
 
   it("decodes a sound again that was asked for before the page could decode any", async () => {

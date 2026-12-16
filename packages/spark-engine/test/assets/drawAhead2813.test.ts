@@ -601,7 +601,7 @@ end
   });
 });
 
-describe("the stopped preview loads what PLAY loads at the same line (#3494)", () => {
+describe("the stopped preview loads what PLAY loads at the same line (#3528)", () => {
   const PREVIEWED = `define assets as config with
   predict_distance = 2
 end

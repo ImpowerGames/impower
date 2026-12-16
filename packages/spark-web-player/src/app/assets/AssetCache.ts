@@ -311,6 +311,8 @@ export class AssetCache {
     if (entry.gatePins.size > 0) {
       this.promoteInLane(entry);
     }
+    this.demoteUnawaited(entry);
+    this.discardUnwanted(entry);
   }
 
   clearDerivedPins(provider: () => Iterable<string>): void {

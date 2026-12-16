@@ -1,4 +1,5 @@
 import { CompileProgramMessage } from "@impower/sparkdown/src/compiler/classes/messages/CompileProgramMessage";
+import { PreviewCompileProgramMessage } from "@impower/sparkdown/src/compiler/classes/messages/PreviewCompileProgramMessage";
 import { UpdateCompilerDocumentMessage } from "@impower/sparkdown/src/compiler/classes/messages/UpdateCompilerDocumentMessage";
 import { UpdateCompilerFileMessage } from "@impower/sparkdown/src/compiler/classes/messages/UpdateCompilerFileMessage";
 import { afterEach, describe, expect, it } from "vitest";
@@ -308,6 +309,14 @@ describe("the stopped preview preloads what PLAY preloads at the same line (#352
     await settle(40);
     const worker = harness.toPage.length;
     await harness.selectWithoutWaiting(lineOf("Line five."));
+    const line = lineOf("[[show portrait nova]]");
+    const start = SOURCE.split("\n")[line]!.indexOf("nova");
+    await harness.page.sendRequest(PreviewCompileProgramMessage.type, {
+      textDocument: { uri: MAIN_URI, version: harness.version() },
+      contentChanges: [
+        { range: { start: { line, character: start }, end: { line, character: start + 4 } }, text: "mia" },
+      ],
+    } as any).catch(() => {});
     await settle(40);
     expect(harness.toPage.slice(worker).filter((m) => PreviewHintMessage.type.isNotification(m))).toEqual([]);
     await harness.controller.destroyGameAndApp();
