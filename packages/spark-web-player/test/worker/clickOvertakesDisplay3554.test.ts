@@ -1,6 +1,9 @@
 import { GameExecutedMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameExecutedMessage";
 import { GamePreviewedMessage } from "@impower/spark-engine/src/game/core/classes/messages/GamePreviewedMessage";
+import { GameWorkerRestartedMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameWorkerRestartedMessage";
+import { DidChangeGameStateMessage } from "@impower/spark-editor-protocol/src/protocols/preview/GameStateMessage";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { WORKER_HANG_AFTER_MS } from "../../src/main/workers/WorkerWatchdog";
 import { REPORT_HOLD_LIMIT_MS } from "../../src/utils/HeldReports";
 import { atRest, createPlayerHarness, MAIN_URI, settle } from "./playerHarness";
 
@@ -99,7 +102,44 @@ const quiet = async (h: Harness) => {
   h.toEditor.length = 0;
 };
 
+const holdReports = async (h: Harness) => {
+  await quiet(h);
+  const setTimer = globalThis.setTimeout;
+  vi.spyOn(globalThis, "setTimeout").mockImplementation(((run: () => void, ms?: number, ...rest: unknown[]) =>
+    ms === REPORT_HOLD_LIMIT_MS ? undefined : setTimer(run, ms, ...rest)) as typeof setTimeout);
+  Object.defineProperty(h.controller._app.ui, "beatWaiting", { configurable: true, get: () => true });
+  await h.select(OVERTAKING);
+  await settle(40);
+  expect(executedLines(h)).toEqual([]);
+};
+
+const sentBefore = (h: Harness, first: string, then: string) => {
+  const methods = h.toEditor.map((message) => message.method);
+  expect(methods).toContain(first);
+  expect(methods).toContain(then);
+  expect(methods.lastIndexOf(first)).toBeLessThan(methods.lastIndexOf(then));
+};
+
 describe("a click that overtakes an unfinished display of the scene (I-3554)", () => {
+  it("sends the held reports before the preview is torn down", async () => {
+    const { h } = await standing();
+    await holdReports(h);
+    harnesses.splice(harnesses.indexOf(h), 1);
+    h.dispose();
+    await settle(40);
+    sentBefore(h, GameExecutedMessage.method, DidChangeGameStateMessage.method);
+    sentBefore(h, GamePreviewedMessage.method, DidChangeGameStateMessage.method);
+  }, 240_000);
+
+  it("sends the held reports before the worker restarts", async () => {
+    const { h } = await standing();
+    await holdReports(h);
+    await h.hang({ busyMs: WORKER_HANG_AFTER_MS, location: null, routingTo: null });
+    await settle(40);
+    sentBefore(h, GameExecutedMessage.method, GameWorkerRestartedMessage.method);
+    sentBefore(h, GamePreviewedMessage.method, GameWorkerRestartedMessage.method);
+  }, 240_000);
+
   it("shows what a lone click shows, and only the overtaking display is built again", async () => {
     const lone = await standing();
     await lone.h.select(OVERTAKING);

@@ -67,7 +67,7 @@ describe("the reports held while a beat is shown (I-3554)", () => {
     expect(sent).toEqual(["overtaking"]);
   });
 
-  it("sends them once the display is shown when a later display stops before it holds", () => {
+  it("sends them once the display that holds them is shown", () => {
     const holding = reports.hold();
     report("executed");
     reports.releaseOnceShown(holding);

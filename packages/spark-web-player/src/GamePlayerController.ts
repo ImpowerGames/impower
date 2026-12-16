@@ -768,6 +768,7 @@ export class GamePlayerController {
   }
 
   dispose(): void {
+    this._reports.release();
     this._mounted = false;
     this._disposed = true;
     for (const cancel of [...this._pendingHostRequests]) {
@@ -3824,6 +3825,7 @@ export class GamePlayerController {
   }
 
   protected handleWorkerHang = (hang: WorkerHang) => {
+    this._reports.release();
     if (!this._programAfterRestart) {
       let arrive!: () => void;
       const arrived = new Promise<void>((resolve) => (arrive = resolve));

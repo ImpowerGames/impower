@@ -880,22 +880,16 @@ const ownsContent = (
   kind: ContentKind,
   nodes: readonly BodyNode[] | undefined,
   components: Record<string, ComponentNode>,
-  calls: readonly string[],
-  slotted: readonly BodyNode[],
 ): boolean =>
   (nodes ?? []).some((node) => {
     if (node.kind === "slot") {
-      return ownsContent(kind, slotted, components, calls, []);
+      return true;
     }
     if (node.kind !== "element") {
-      return bodyChildLists(node).some(([, children]) => ownsContent(kind, children, components, calls, slotted));
+      return bodyChildLists(node).some(([, children]) => ownsContent(kind, children, components));
     }
-    const comp = components[node.tag];
-    if (comp) {
-      return (
-        !calls.includes(comp.name) &&
-        ownsContent(kind, comp.children, components, [...calls, comp.name], node.children)
-      );
+    if (components[node.tag]) {
+      return true;
     }
     return (
       [node.tag, ...node.classes].some((name) => CONTENT_OF[kind].includes(name)) &&
@@ -8132,7 +8126,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     base: string,
     path: string,
     calls: readonly string[],
-    slotted: readonly BodyNode[] = [],
   ): void {
     const components = this._game.program?.sparkle?.components ?? {};
     (nodes ?? []).forEach((node, index) => {
@@ -8150,7 +8143,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
               callBase(base, here, comp.name),
               "",
               [...calls, comp.name],
-              node.children,
             );
           }
         } else {
@@ -8159,7 +8151,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             this._slotPaths.add(`${base}${here}`);
           }
           for (const kind of ["text", "image"] as const) {
-            if (ownsContent(kind, node.children, components, calls, slotted)) {
+            if (ownsContent(kind, node.children, components)) {
               this._ownPaths[kind].add(`${base}${here}`);
             }
           }
@@ -8172,7 +8164,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         }
       }
       for (const [suffix, children] of bodyChildLists(node)) {
-        this.collectMarks(children, base, `${here}${suffix}`, calls, slotted);
+        this.collectMarks(children, base, `${here}${suffix}`, calls);
       }
     });
   }

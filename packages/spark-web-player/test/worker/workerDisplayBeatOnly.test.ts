@@ -798,9 +798,9 @@ function watch(game: any, refuse: boolean) {
   };
   if (game.redisplay && game.beatOnlyRefusal) {
     const redisplay = game.redisplay.bind(game);
-    game.redisplay = (send: unknown) => {
+    game.redisplay = (...args: Parameters<typeof redisplay>) => {
       seen.redisplays += 1;
-      return redisplay(send);
+      return redisplay(...args);
     };
     const refusal = game.beatOnlyRefusal.bind(game);
     game.beatOnlyRefusal = (cursor: unknown) =>

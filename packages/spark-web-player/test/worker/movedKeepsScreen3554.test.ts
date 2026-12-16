@@ -548,6 +548,61 @@ end
 `,
     beats: ["Action zero.", "Action two.", "Action three.", "Action one.", "Action three."],
   },
+  {
+    name: "own words passed through a component's slot into another component",
+    text: `component inner { slot }
+component outer { inner { slot } }
+layout main {
+  textbox {
+    action #clear { text }
+    title #clear { outer { text "Meanwhile" } }
+  }
+}
+scene start
+  Action one.
+  ^: Later.
+  Action two.
+end
+`,
+    beats: ["Action one.", "Later.", "Action two."],
+  },
+];
+
+const REBUILDING: { name: string; text: string }[] = [
+  {
+    name: "a component that wraps an empty content element",
+    text: `component wrap { slot }
+layout main {
+  textbox { dialogue #clear { wrap { text } } }
+}
+scene start
+  HERO: Line one.
+  HERO: Line two.
+  HERO: Line three.
+end
+`,
+  },
+  {
+    name: "named slots of a component, one filled with words",
+    text: `component frame {
+  title #clear { slot.header }
+  dialogue #clear { slot.body }
+}
+layout main {
+  character_name #clear { text }
+  frame {
+    fill.header { text "Default Title" }
+    fill.body { text }
+  }
+}
+scene start
+  HERO: Line zero.
+  HERO: Line one.
+  HERO: Line two.
+  HERO: Line three.
+end
+`,
+  },
 ];
 
 const KEEPING: { name: string; text: string }[] = [
@@ -583,19 +638,6 @@ scene start
   HERO:
     [[show portrait SAD]]
     Line two.
-  HERO: Line three.
-end
-`,
-  },
-  {
-    name: "a component that wraps an empty content element",
-    text: `component wrap { slot }
-layout main {
-  textbox { dialogue #clear { wrap { text } } }
-}
-scene start
-  HERO: Line one.
-  HERO: Line two.
   HERO: Line three.
 end
 `,
@@ -821,6 +863,11 @@ describe("a click on another line of the scene (I-3554)", () => {
   it.each(KEEPING)("keeps the screen with $name", async ({ text }) => {
     const shown = await walksAlike(text, ["Line one.", "Line two.", "Line three."]);
     expect(pathsOf(shown)).toEqual(every("beat", 2));
+  }, 240_000);
+
+  it.each(REBUILDING)("builds the screen again with $name", async ({ text }) => {
+    const shown = await walksAlike(text, ["Line one.", "Line two.", "Line three."]);
+    expect(pathsOf(shown)).toEqual(every("checkpoint", 2));
   }, 240_000);
 
   it("shows the pictures a style gives as a full display shows them", async () => {
