@@ -808,14 +808,14 @@ describe("morph blocks written with braces", () => {
     ["timing field at the root", "  duration = 2\n", "`duration` belongs in `timing { … }`", "duration"],
     ["policy inside timing", "  timing { method = bend }\n", "`method` belongs at the morph root", "method"],
     ["state at the root", "  state = open\n", "`state` belongs in a keyframe container", "state"],
-    ["unknown blend", "  blend = melt\n", "`melt` is not a `blend`", "melt"],
-    ["fallback cannot be morph", "  fallback = morph\n", "`morph` is not a `fallback`", "morph"],
-    ["unknown method", "  layers { creases { method = taper } }\n", "`taper` is not a `method`", "taper"],
+    ["unknown blend", "  blend = melt\n", "`\"melt\"` is not a `blend`", "melt"],
+    ["fallback cannot be morph", "  fallback = morph\n", "`\"morph\"` is not a `fallback`", "morph"],
+    ["unknown method", "  layers { creases { method = taper } }\n", "`\"taper\"` is not a `method`", "taper"],
     ["string duration", "  timing { duration = \"0.25s\" }\n", "Timing values are numbers of seconds", "\"0.25s\""],
     ["zero duration", "  timing { duration = 0 }\n", "`duration` must be greater than 0", "0"],
     ["negative delay", "  timing { delay = -1 }\n", "`delay` must not be negative", "-1"],
     ["fractional iterations", "  timing { iterations = 1.5 }\n", "`iterations` is a whole number", "1.5"],
-    ["unknown direction", "  timing { direction = backwards }\n", "`backwards` is not a `direction`", "backwards"],
+    ["unknown direction", "  timing { direction = backwards }\n", "`\"backwards\"` is not a `direction`", "backwards"],
     ["unknown easing", "  timing { easing = bouncy }\n", "`bouncy` is not an easing", "bouncy"],
     ["bad steps", "  timing { easing = steps(0) }\n", "`steps()` takes a whole number", "steps(0)"],
     ["bad cubic-bezier", "  timing { easing = cubic-bezier(2, 0, 1, 1) }\n", "x values of `cubic-bezier()`", "cubic-bezier(2, 0, 1, 1)"],
@@ -860,7 +860,7 @@ describe("morph blocks written with braces", () => {
     [
       "an offset above 1",
       "    { offset = 1.5; eyes { state = open } }\n    { eyes { state = closed } }\n",
-      "Keyframe position `150%` must be between 0% and 100%",
+      "Keyframe position `(150%)` must be between 0% and 100%",
       "1.5",
     ],
     [
@@ -1223,10 +1223,10 @@ morph child as m {
   });
 
   test.each([
-    ["a value that is neither `rest` nor `group.state`", "2", "`2` is not a `depth`"],
-    ["a bare state", "closed", "Write `depth = eyes.closed`"],
+    ["a value that is neither `rest` nor `group.state`", "2", "`\"2\"` is not a `depth`"],
+    ["a bare state", "closed", "Write `depth = \"eyes.closed\"`"],
     ["a group the morph does not drive", "mouth.open", "does not drive `mouth`"],
-    ["a state the keyframes do not name", "eyes.squint", "never shows `eyes.squint`"],
+    ["a state the keyframes do not name", "eyes.squint", "never shows `\"eyes.squint\"`"],
   ])("%s is reported at the value", (_, value, message) => {
     for (const text of [RAISE(`  depth = ${value}\n`), RAISE("", `; depth = ${value}`)]) {
       const found = depthErrors(text);
@@ -1275,7 +1275,7 @@ morph child as base {
     const found = depthErrors(text);
     expect(found).toHaveLength(1);
     expect(found[0]).toMatchObject({ line: 2, text: "eyes.missing", severity: 1 });
-    expect(found[0]!.message).toContain("never shows `eyes.missing`");
+    expect(found[0]!.message).toContain("never shows `\"eyes.missing\"`");
   });
 
   test("a parent block's own `depth` problem is reported there, not again on a child that keeps it", () => {
@@ -1367,9 +1367,9 @@ morph child as m {
     ["missing `targets`", "{ state = eyes.closed; fill = red }", "{", "needs `targets { … }`"],
     ["empty `targets`", "{ targets { }; state = eyes.closed; fill = red }", "targets", "`targets` is a list of layer labels"],
     ["a missing `state`", "{ targets { eyelash-left }; fill = red }", "{", "needs a `state`"],
-    ["a bare `state`", "{ targets { eyelash-left }; state = closed; fill = red }", "closed", "Write `state = eyes.closed`"],
+    ["a bare `state`", "{ targets { eyelash-left }; state = closed; fill = red }", "closed", "Write `state = \"eyes.closed\"`"],
     ["an undriven `state`", "{ targets { eyelash-left }; state = mouth.open; fill = red }", "mouth.open", "does not drive `mouth`"],
-    ["an unnamed `state`", "{ targets { eyelash-left }; state = eyes.squint; fill = red }", "eyes.squint", "never shows `eyes.squint`"],
+    ["an unnamed `state`", "{ targets { eyelash-left }; state = eyes.squint; fill = red }", "eyes.squint", "never shows `\"eyes.squint\"`"],
     ["the starting state", "{ targets { eyelash-left }; state = eyes.open; fill = red }", "eyes.open", "the state this morph starts from"],
     ["a bare `when`", "{ targets { eyelash-left }; state = eyes.closed; when = on; fill = red }", "on", "`when` names a state with its group"],
     ["a `when` naming a driven group", "{ targets { eyelash-left }; state = eyes.closed; when = eyes.open; fill = red }", "eyes.open", "which this morph drives"],
@@ -1379,8 +1379,8 @@ morph child as m {
     ["an unreadable `opacity`", "{ targets { eyelash-left }; state = eyes.closed; opacity = half }", "half", "`opacity` is a number from 0 to 1"],
     ["a `fill` that does not parse", "{ targets { eyelash-left }; state = eyes.closed; fill = #c9c9c9z }", "#c9c9c9z", "is not a `fill` colour"],
     ["a `stroke` that names no colour of its own", "{ targets { eyelash-left }; state = eyes.closed; stroke = currentColor }", "currentColor", "is not a `stroke` colour"],
-    ["a `span` over 100%", "{ targets { eyelash-left }; state = eyes.closed; fill = red; span = 140% }", "140%", "`span` is a percentage from `0%` to `100%`"],
-    ["a `span` over 1", "{ targets { eyelash-left }; state = eyes.closed; fill = red; span = 2 }", "2", "`span` is a percentage from `0%` to `100%`"],
+    ["a `span` over 100%", "{ targets { eyelash-left }; state = eyes.closed; fill = red; span = 140% }", "140%", "`span` is a percentage from `\"0%\"` to `\"100%\"`"],
+    ["a `span` over 1", "{ targets { eyelash-left }; state = eyes.closed; fill = red; span = 2 }", "2", "`span` is a percentage from `\"0%\"` to `\"100%\"`"],
   ])("%s is reported on its span", (_, entry, text, message) => {
     const found = paintErrors(PAINTED([entry]));
     expect(found).toHaveLength(1);
@@ -1431,7 +1431,7 @@ morph child as m {
     expect(found).toHaveLength(1);
     expect(found[0]).toMatchObject({ text: "m" });
     expect(found[0]!.message).toContain("`paints` (entry 1), inherited");
-    expect(found[0]!.message).toContain("never shows `eyes.closed`");
+    expect(found[0]!.message).toContain("never shows `\"eyes.closed\"`");
   });
 
   test("a parent morph's `paints` entry is checked where the parent writes it", () => {
@@ -1788,7 +1788,7 @@ ${root}  layers {
     const found = errors(text);
     expect(found).toEqual([expect.objectContaining({ line: 3 })]);
     expect(found[0]!.message).toBe(
-      "`eyeball-shadow-left` in `layers { … }` is a label: write `eyeball-shadow-left { … }` with its `blend`, `method`, `fallback`, `depth`, `spread` or `partner` inside.",
+      "`eyeball-shadow-left` in `layers { … }` is a label: write `(eyeball-shadow-left) { … }` with its `blend`, `method`, `fallback`, `depth`, `spread` or `partner` inside.",
     );
   });
 

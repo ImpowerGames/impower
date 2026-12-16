@@ -180,7 +180,7 @@ const writtenItem = (item: unknown): string => {
 };
 
 export const KEYFRAMES_MIXED_PROBLEM =
-  "Keyframe positions and list entries cannot be mixed in one `keyframes { … }` block. Write every keyframe as a position (`from { … }`, `40% { … }`, `to { … }`) or every keyframe as a `{ … }` entry with an `offset`.";
+  "Keyframe positions and list entries cannot be mixed in one `keyframes { … }` block. Write every keyframe as a position (`(from) { … }`, `(40%) { … }`, `(to) { … }`) or every keyframe as a `{ … }` entry with an `offset`.";
 
 export function keyframesFromPositionKeys(
   headers: HeaderEntry[],
@@ -221,7 +221,7 @@ export function keyframesFromPositionKeys(
         sink,
         ctx,
         h.node,
-        `Keyframe position \`${h.key}\` must be between 0% and 100%.`,
+        `Keyframe position \`(${h.key})\` must be between 0% and 100%.`,
       );
     }
     if (seen.has(offset)) {
