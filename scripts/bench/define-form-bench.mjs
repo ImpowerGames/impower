@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { bundleBench, count, value } from "./benchLauncher.mjs";
 
 export function parseDefineFormBenchArgs(args) {
-  const out = { count: 100, pairs: 5, prelude: false };
+  const out = { count: 100, pairs: 5, prelude: false, edits: 0, scenes: 30 };
   for (let i = 0; i < args.length; i++) {
     const name = args[i];
     switch (name) {
@@ -17,6 +17,12 @@ export function parseDefineFormBenchArgs(args) {
         break;
       case "--pairs":
         out.pairs = count(value(args, i++, name), name, 1);
+        break;
+      case "--edits":
+        out.edits = count(value(args, i++, name), name, 1);
+        break;
+      case "--scenes":
+        out.scenes = count(value(args, i++, name), name, 0);
         break;
       case "--prelude":
         out.prelude = true;
@@ -72,7 +78,7 @@ async function main(args) {
     for (let i = 0; i < options.pairs; i++) {
       const order = i % 2 === 0 ? ["keyword", "brace"] : ["brace", "keyword"];
       const sample = {};
-      for (const form of order) sample[form] = runOnce(script, { form, count: options.count, prelude: options.prelude });
+      for (const form of order) sample[form] = runOnce(script, { form, count: options.count, prelude: options.prelude, edits: options.edits, scenes: options.scenes });
       samples.push(sample);
       const { keyword, brace } = sample;
       console.log(

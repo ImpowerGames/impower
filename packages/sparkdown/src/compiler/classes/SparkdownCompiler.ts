@@ -276,7 +276,6 @@ import { NO_RULE_DIAGNOSTICS, type FastTierDiagnostics, type RuleDiagnostics } f
 import { FAST_TIER_COPY, FastTierCopy, type FastTierScripts } from "./FastTierCopy";
 import { ScriptRuleHost } from "./ScriptRuleHost";
 import { isLuauDocument } from "../typecheck/LuauUnitNodes";
-import { indexOfWord } from "../utils/indexOfWord";
 import {
   addToWeave,
   assemblyWeave,
@@ -4622,8 +4621,6 @@ export class SparkdownCompiler {
     const report = (
       message: string,
       dm: DebugMetadata | null | undefined,
-      name: string,
-      exact: boolean,
       severity: DiagnosticSeverity = DiagnosticSeverity.Error,
     ): void => {
       if (!dm) {
@@ -4631,21 +4628,7 @@ export class SparkdownCompiler {
       }
       const diagUri = dm.filePath || uri;
       const line = dm.startLineNumber - 1;
-      let startCharacter = dm.startCharacterNumber - 1;
-      let endLine = dm.endLineNumber - 1;
-      let endCharacter = dm.endCharacterNumber - 1;
-      if (!exact) {
-        const lineText = this.documents.get(diagUri)?.getText({
-          start: { line, character: 0 },
-          end: { line: line + 1, character: 0 },
-        });
-        const at = lineText ? indexOfWord(lineText, name) : -1;
-        if (at >= 0) {
-          startCharacter = at;
-          endLine = line;
-          endCharacter = at + name.length;
-        }
-      }
+      const startCharacter = dm.startCharacterNumber - 1;
       const key = `${diagUri}:${line}:${startCharacter}:${message}`;
       if (reported.has(key)) {
         return;
@@ -4657,8 +4640,8 @@ export class SparkdownCompiler {
         diagUri,
         line,
         startCharacter,
-        endLine,
-        endCharacter,
+        dm.endLineNumber - 1,
+        dm.endCharacterNumber - 1,
       );
       if (diagnostic) {
         program.diagnostics ??= {};
@@ -4673,23 +4656,18 @@ export class SparkdownCompiler {
         if (name && names.has(name)) {
           report(
             `\`${name}\` is a builtin global, so it cannot also be the name of a scene or function`,
-            child.debugMetadata,
-            name,
-            false,
+            child.identifier?.debugMetadata,
           );
         }
       }
     }
     for (const { name, divert, warning } of parsedStory.builtinGlobalDiverts) {
       const target = divert instanceof Divert ? divert.pathIdentifiers?.[0] : null;
-      const stamped = target?.debugMetadata ?? null;
       report(
         warning
           ? `\`${name}\` is a builtin global; unless the \`${name}\` this divert reads holds a divert target when it runs, the divert binds to the builtin and cannot reach a scene, branch, or label named \`${name}\``
           : `\`${name}\` is a builtin global, so this divert binds to it and cannot reach a scene, branch, or label named \`${name}\``,
-        stamped ?? divert.debugMetadata,
-        name,
-        stamped !== null,
+        target?.debugMetadata ?? divert.debugMetadata,
         warning ? DiagnosticSeverity.Warning : DiagnosticSeverity.Error,
       );
     }
