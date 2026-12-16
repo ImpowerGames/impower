@@ -194,6 +194,10 @@ function readDefaultFields(tokens: string[], at: number, prefix: string, out: Se
   while (i < tokens.length && tokens[i] !== "}") {
     const key = tokens[i++]!;
     if (key === "," || key === ";") continue;
+    if (key === "{") {
+      i = readDefaultFields(tokens, i, `${prefix}[].`, out) + 1;
+      continue;
+    }
     if (tokens[i] === "=") i += 1;
     const value = tokens[i++];
     if (value === "{") {
