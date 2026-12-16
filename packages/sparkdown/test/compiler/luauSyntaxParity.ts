@@ -19,6 +19,7 @@ import { LANGUAGE_NAME } from "../../src/compiler/utils/languageName";
 import { rangeContains } from "../../src/compiler/utils/rangeContains";
 import { isStartSceneMessage } from "../../src/compiler/utils/startScene";
 import { cutIslands } from "../../src/compiler/utils/storyIslands";
+import { STORE_SYNTAX } from "../../src/compiler/validators/syntax/storeSyntax";
 import { listCases, readCase } from "../corpus/caseFiles";
 import { MAIN_FILE } from "../corpus/caseFormat";
 import { CORPUS_ROOT } from "../corpus/corpusRoot";
@@ -68,9 +69,23 @@ export const allDiagnostics = (program: SparkProgram | undefined): string[] =>
     .flatMap(([uri, list]) => list.map((d) => describeDiagnostic(uri, d)))
     .sort();
 
-export const fastTierSyntax = (program: SparkProgram | undefined): string[] =>
-  Object.entries(program?.diagnostics ?? {})
-    .flatMap(([uri, list]) => list.filter((d) => d.origin === FAST_TIER_ORIGIN && d.code === "SyntaxError").map((d) => describeDiagnostic(uri, d)))
+function storeReports(compiler: SparkdownCompiler, uri: string): Set<string> {
+  const doc = compiler.documents.get(uri);
+  if (!doc) return new Set();
+  const relations = new Map<SparkDiagnostic, FastTierRelation>();
+  validationDiagnostics(uri, doc, compiler.documents.annotations(uri).validations, relations);
+  return new Set([...relations].filter(([, relation]) => relation.rule === STORE_SYNTAX.name).map(([d]) => describeDiagnostic(uri, d)));
+}
+
+const fastTierSyntax = (compiler: SparkdownCompiler, program: SparkProgram): string[] =>
+  Object.entries(program.diagnostics ?? {})
+    .flatMap(([uri, list]) => {
+      const ofStores = storeReports(compiler, uri);
+      return list
+        .filter((d) => d.origin === FAST_TIER_ORIGIN && d.code === "SyntaxError")
+        .map((d) => describeDiagnostic(uri, d))
+        .filter((described) => !ofStores.has(described));
+    })
     .sort();
 
 const KNOWN_ORIGINS = new Set<unknown>(DIAGNOSTIC_ORIGINS);
@@ -257,6 +272,7 @@ function quietly<T>(run: () => T): T {
 export interface ObservedCompile {
   program: SparkProgram;
   typesSyntax: string[];
+  syntax: string[];
 }
 
 export function compileObserved(compile: BaselineCompile): ObservedCompile {
@@ -274,7 +290,7 @@ export function compileObserved(compile: BaselineCompile): ObservedCompile {
     }
   };
   const { program } = quietly(() => compiler.compile({ textDocument: { uri: compile.entry } } as never));
-  return { program, typesSyntax: typesSyntax.sort() };
+  return { program, typesSyntax: typesSyntax.sort(), syntax: fastTierSyntax(compiler, program) };
 }
 
 export function compilePreSlice(compile: BaselineCompile): { program: SparkProgram; syntax: string[] } {
@@ -297,9 +313,8 @@ export interface ParityResult {
 }
 
 export function compareWithPreSlice(compile: BaselineCompile): ParityResult {
-  const { program, typesSyntax } = compileObserved(compile);
+  const { program, typesSyntax, syntax: reported } = compileObserved(compile);
   const before = compilePreSlice(compile);
-  const reported = fastTierSyntax(program);
   const mismatch: ParityMismatch = { name: compile.name };
   if (typesSyntax.length > 0) mismatch.typesSyntax = typesSyntax;
   const unnamed = withoutOrigin(program);

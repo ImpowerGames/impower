@@ -209,7 +209,7 @@ export class Coordinator<G extends Game> {
     this._onTick?.(0);
   }
 
-  settle(): void {
+  settle(endsTransitions = true): void {
     const played = this._played;
     if (!played) {
       return;
@@ -217,7 +217,7 @@ export class Coordinator<G extends Game> {
     this._played = undefined;
     this._onTick = undefined;
     this._game.module.ui.setBeatPlaying(false);
-    this.display({ instant: true, preview: true });
+    this.display({ instant: true, preview: true, endsTransitions });
     played();
   }
 
@@ -258,7 +258,7 @@ export class Coordinator<G extends Game> {
         });
       }
       if (this._motionEnded) {
-        this.settle();
+        this.settle(false);
       }
       return;
     }
@@ -510,6 +510,7 @@ export class Coordinator<G extends Game> {
     preview?: boolean;
     presented?: boolean;
     textOnly?: boolean;
+    endsTransitions?: boolean;
   }): ((deltaMS: number) => void) | undefined {
     this._recheckReadiness = undefined;
     const game = this._game;
@@ -517,7 +518,11 @@ export class Coordinator<G extends Game> {
     const instant = options?.instant;
     const previewing = options?.preview;
 
-    game.module.ui.setMotion(!instant && !this._still, this._still);
+    game.module.ui.setMotion(
+      !instant && !this._still,
+      this._still,
+      options?.endsTransitions ?? true,
+    );
 
     openInitialLayouts(
       game,

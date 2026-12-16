@@ -3,7 +3,7 @@ import { buildPreviewFixture } from "../../../../scripts/bench/preview-fixture.m
 import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
 import { FAST_TIER_COPY } from "../../src/compiler/classes/FastTierCopy";
 import type { PassWork, PassWorkUnit } from "../../src/compiler/utils/passWork";
-import { SCRIPT_RULES } from "../../src/compiler/validators/registry";
+import { SCRIPT_RULES, STATEMENT_VALIDATORS } from "../../src/compiler/validators/registry";
 
 const ROOT = "file:///proj/";
 const MAIN = `${ROOT}main.sd`;
@@ -23,36 +23,35 @@ const EDITS: Record<EditName, Edit> = {
     uri: MAIN,
     find: "A CRASH of thunder.",
     by: "A CRASH of lightning.",
-    touched: { statements: 1, "top-level nodes": 1, marks: 0, keys: 0, files: 1, "distance computations": 0 },
+    touched: { statements: 1, "top-level nodes": 1, marks: 0, keys: 0, files: 1 },
   },
   "unread definition": {
     uri: DEFINITIONS,
     find: "  height = 100%",
     by: "  height = 90%",
-    touched: { statements: 1, "top-level nodes": 1, marks: 0, keys: 1, files: 1, "distance computations": 0 },
+    touched: { statements: 1, "top-level nodes": 1, marks: 0, keys: 1, files: 1 },
   },
   "scene heading": {
     uri: MAIN,
     find: "  end\nend\n",
     by: "  end\nend\n\nscene EXTRA\n  The house is quiet.\nend\n",
-    touched: { statements: 3, "top-level nodes": 7, marks: 2, keys: 1, files: 1, "distance computations": 0 },
+    touched: { statements: 3, "top-level nodes": 7, marks: 2, keys: 1, files: 1 },
   },
   function: {
     uri: MAIN,
     find: "  end\nend\n",
     by: "  end\nend\n\nfunction tally_up()\n  return 1\nend\n",
-    touched: { statements: 1, "top-level nodes": 3, marks: 1, keys: 1, files: 1, "distance computations": 0 },
+    touched: { statements: 2, "top-level nodes": 3, marks: 1, keys: 1, files: 1 },
   },
   "portrait look": {
     uri: MAIN,
     find: "[[hero_concerned:gloves]]",
     by: "[[hero_tired:gloves]]",
-    touched: { statements: 1, "top-level nodes": 1, marks: 0, keys: 1, files: 1, "distance computations": 0 },
+    touched: { statements: 1, "top-level nodes": 1, marks: 0, keys: 1, files: 1 },
   },
 };
 
 const CEILINGS: Record<string, Partial<Record<EditName, number>>> = {
-  validateSceneStructure: { "story word": 1051, "unread definition": 1051, "scene heading": 1052, function: 1052, "portrait look": 1051 },
   warnSharedLuauNames: { "story word": 1, "unread definition": 1, "scene heading": 1, function: 1, "portrait look": 1 },
   sceneAssetCaptures: { "story word": 1 },
   populateSceneAssets: { "story word": 3, "unread definition": 2, "scene heading": 3, function: 3, "portrait look": 2 },
@@ -66,25 +65,15 @@ const CEILINGS: Record<string, Partial<Record<EditName, number>>> = {
   resolvedSelector: { "unread definition": 308 },
   imageOwner: { "unread definition": 307 },
   structLayerNames: { "unread definition": 14 },
+  structElements: { "unread definition": 11 },
+  pictureSpeech: { "unread definition": 1 },
   expectedSelectorTypes: { "unread definition": 20 },
   expectedPropertyValue: { "unread definition": 20 },
   assignedValueType: { "unread definition": 20 },
-  closeMatch: { "story word": 4, "unread definition": 20, "scene heading": 20, function: 20, "portrait look": 4 },
-  validateDefineKinds: { "story word": 1051, "unread definition": 1051, "scene heading": 1052, function: 1052, "portrait look": 1051 },
   "validateImageAttributes:vocabularies": { "story word": 25, "unread definition": 24, "scene heading": 24, function: 24, "portrait look": 24 },
   validateImageAttributes: { "story word": 1051, "unread definition": 1051, "scene heading": 1052, function: 1052, "portrait look": 1051 },
   "validateImageAttributes:cycles": { "story word": 308, "unread definition": 307, "scene heading": 307, function: 307, "portrait look": 307 },
   writeTargets: { "story word": 1051, "unread definition": 1051, "scene heading": 1052, function: 1052, "portrait look": 1051 },
-  layoutElementNames: { "story word": 64, "unread definition": 63, "scene heading": 63, function: 63, "portrait look": 63 },
-  validateWriteTargets: { "story word": 2, "unread definition": 2, "scene heading": 2, function: 2, "portrait look": 2 },
-  showingNames: { "story word": 55, "unread definition": 54, "scene heading": 54, function: 54, "portrait look": 54 },
-  validateShowingNames: { "story word": 1051, "unread definition": 1051, "scene heading": 1052, function: 1052, "portrait look": 1051 },
-  imageHolders: { "story word": 111, "unread definition": 110, "scene heading": 110, function: 110, "portrait look": 110 },
-  validateStyleImages: { "story word": 1051, "unread definition": 1051, "scene heading": 1052, function: 1052, "portrait look": 1051 },
-  validateAtRuleLists: { "story word": 1051, "unread definition": 1051, "scene heading": 1052, function: 1052, "portrait look": 1051 },
-  validateClearTargets: { "story word": 1051, "unread definition": 1051, "scene heading": 1052, function: 1052, "portrait look": 1051 },
-  layoutNames: { "story word": 13, "unread definition": 12, "scene heading": 12, function: 12, "portrait look": 12 },
-  validateStreamLayouts: { "story word": 1051, "unread definition": 1051, "scene heading": 1052, function: 1052, "portrait look": 1051 },
   validateVariantLayouts: { "story word": 13, "unread definition": 12, "scene heading": 12, function: 12, "portrait look": 12 },
   validateSpeakerNames: { "story word": 14, "unread definition": 13, "scene heading": 13, function: 13, "portrait look": 13 },
   validateEntryTemplates: { "story word": 14, "unread definition": 13, "scene heading": 13, function: 13, "portrait look": 13 },
@@ -92,7 +81,6 @@ const CEILINGS: Record<string, Partial<Record<EditName, number>>> = {
   "validateLints:names": { "story word": 13, "unread definition": 12, "scene heading": 12, function: 13, "portrait look": 12 },
   typecheckGlobalNames: { "story word": 853, "unread definition": 852, "scene heading": 853, function: 853, "portrait look": 852 },
   validateTypes: { "story word": 1051, "unread definition": 1051, "scene heading": 1052, function: 1052, "portrait look": 1051 },
-  validateStores: { "story word": 1051, "unread definition": 1051, "scene heading": 1052, function: 1052, "portrait look": 1051 },
   validateSynthFields: { "story word": 12, "unread definition": 11, "scene heading": 11, function: 11, "portrait look": 11 },
   uiSpans: { "story word": 817, "unread definition": 25, "scene heading": 818, function: 818, "portrait look": 817 },
   validateMorphs: { "portrait look": 3 },
@@ -102,12 +90,13 @@ const EDITED_SCRIPT_ONLY: ReadonlySet<string> = new Set([
   ...SCRIPT_RULES.map((rule) => rule.name),
   "topLevelStatements",
   "sceneStatementsAfterBranches",
-  "validateStartScene",
   "populateDeclarationLocations",
   FAST_TIER_COPY,
 ]);
 
 const COUNTED_PASSES = [
+  ...STATEMENT_VALIDATORS.map((validator) => validator.name),
+  ...SCRIPT_RULES.map((rule) => rule.name),
   "populateFiles",
   "warnSharedLuauNames",
   "populateDeclarationLocations",
@@ -123,29 +112,17 @@ const COUNTED_PASSES = [
   "sceneAssetTexts",
   "sceneAssetCaptures",
   "uiSpans",
-  "references",
   "declaredParentTypes",
-  "validateDefineKinds",
   "validateImageAttributes",
   "validateMorphs",
-  "validateWriteTargets",
-  "validateShowingNames",
-  "validateStyleImages",
-  "validateAtRuleLists",
-  "validateClearTargets",
-  "validateStreamLayouts",
   "validateVariantLayouts",
   "validateSpeakerNames",
   "validateEntryTemplates",
   "validateLints",
   "validateTypes",
-  "validateStores",
   "validateSynthFields",
-  "validateStartScene",
   "topLevelStatements",
   "sceneStatementsAfterBranches",
-  "validateSceneStructure",
-  "closeMatch",
 ];
 
 const quiet = <T>(fn: () => T): T => {

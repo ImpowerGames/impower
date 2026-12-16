@@ -3,6 +3,7 @@ import { SparkdownPreviewGamePanelManager } from "../managers/SparkdownPreviewGa
 import { SparkdownPreviewGamePanelSerializer } from "../managers/SparkdownPreviewGamePanelSerializer";
 import { SparkdownRoutePinsManager } from "../managers/SparkdownRoutePinsManager";
 import { SparkdownStartingValuesManager } from "../managers/SparkdownStartingValuesManager";
+import { acceptsCompletion } from "./activateCompletionPreview";
 import { definitionEditCommands } from "./definitionEditCommands";
 import { getActiveSparkdownDocument } from "./getActiveSparkdownDocument";
 import { getEditor } from "./getEditor";
@@ -102,6 +103,7 @@ export const activatePreviewGamePanel = async (
       SparkdownPreviewGamePanelManager.instance.notifyChangedTextDocument(
         change.document,
         change.contentChanges,
+        acceptsCompletion(change),
       );
       SparkdownRoutePinsManager.instance.moveThroughEdit(change);
       SparkdownStartingValuesManager.instance.moveThroughEdit(change);

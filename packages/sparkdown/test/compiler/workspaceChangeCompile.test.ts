@@ -270,6 +270,33 @@ describe("keystroke compiles", () => {
     expect(workspace.compiles[1]!.version).toBe(latest);
   });
 
+  it("wait for nothing when the edit accepts a suggestion, unless a compile is in flight", async () => {
+    const workspace = new TestWorkspace();
+    await open(workspace);
+    type(workspace);
+    const accept = () => {
+      const version = versions.get(MAIN)! + 1;
+      versions.set(MAIN, version);
+      void workspace.changeTextDocument({
+        textDocument: { uri: MAIN, version },
+        contentChanges: [{ text: "accepted" }],
+        acceptsCompletion: true,
+      });
+      return version;
+    };
+    const accepted = accept();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(workspace.compiles).toHaveLength(1);
+    expect(workspace.compiles[0]!.sentVersion).toBe(accepted);
+    const during = accept();
+    await vi.advanceTimersByTimeAsync(DELAY * 8);
+    expect(workspace.compiles).toHaveLength(1);
+    workspace.compiles[0]!.answer();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(workspace.compiles).toHaveLength(2);
+    expect(workspace.compiles[1]!.sentVersion).toBe(during);
+  });
+
   it("are bounded by the max-wait during sustained typing", async () => {
     const workspace = new TestWorkspace();
     workspace.answerCompiles = true;
