@@ -1,0 +1,216 @@
+import { afterEach, describe, expect, it } from "vitest";
+import { PreviewHintMessage } from "../../src/main/workers/messages/PreviewHintMessage";
+import { createPlayerHarness, MAIN_URI, settle } from "./playerHarness";
+
+const PICTURES = ["hall", "nova", "rex", "mia", "attic", "cellar"];
+const SOUNDS = ["chime", "theme", "storm"];
+
+const SOURCE = `${PICTURES.map(
+  (name) => `define ${name} as image with
+  src = "https://example.com/${name}.png"
+end
+`,
+).join("\n")}
+${SOUNDS.map(
+  (name) => `define ${name} as audio with
+  src = "https://example.com/${name}.mp3"
+end
+`,
+).join("\n")}
+define assets as config with
+  predict_distance = 3
+end
+
+scene start
+  [[show backdrop hall]]
+  ((play sound chime))
+  Line one.
+  [[show portrait nova]]
+  Line two.
+  ((play music theme))
+  Line three.
+  [[show portrait rex]]
+  Line four.
+  [[show portrait mia]]
+  Line five.
+  -> Next
+end
+
+scene Next
+  [[show backdrop attic]]
+  ((play music storm))
+  Line six.
+  [[show backdrop cellar]]
+  Line seven.
+  done
+end
+`;
+
+const lineOf = (text: string) => SOURCE.split("\n").indexOf(`  ${text}`);
+
+type Harness = Awaited<ReturnType<typeof createPlayerHarness>>;
+
+let h: Harness | undefined;
+
+afterEach(() => {
+  h?.dispose();
+  h = undefined;
+});
+
+const open = async (line: number, manualClock = false) => {
+  h = await createPlayerHarness({
+    files: [{ uri: MAIN_URI, text: SOURCE }],
+    startFrom: { file: MAIN_URI, line },
+    manualClock,
+  });
+  const win = h.overlay.ownerDocument.defaultView as any;
+  win.requestAnimationFrame ??= (callback: () => void) => setTimeout(callback, 0);
+  await h.compile();
+  await h.select(line);
+  await settle(40);
+  return h;
+};
+
+const ops = (sent: any[]): any[] =>
+  sent.flatMap((m) =>
+    m?.method === "ui/beat" || m?.method === "ui/batch" ? ops(m.params.messages) : [m],
+  );
+
+const nameOf = (item: any) =>
+  (item.kind === "audio" ? item.params.src : item.src).split("/").at(-1).split(".")[0];
+
+const names = (items: any[]): string[] => items.map(nameOf);
+
+const inPage = (sent: any[]) => {
+  let last: Record<number, string[]> = { 2: [], 3: [] };
+  for (const m of ops(sent)) {
+    if (m?.method === "assets/prefetch" && m.params.replace !== undefined) {
+      if (m.params.replace) {
+        last = { 2: [], 3: [] };
+      }
+      last[m.params.priority]!.push(...names(m.params.items));
+    }
+  }
+  return last;
+};
+
+const hinted = (sent: any[]) => {
+  const { cursor, predicted } = sent
+    .filter((m) => PreviewHintMessage.type.isNotification(m))
+    .at(-1)!.params as PreviewHintMessage.Notification["params"];
+  return {
+    cursor: names(cursor),
+    predicted: { 2: names(predicted!.scene), 3: names(predicted!.successors) },
+  };
+};
+
+const drawn = (sent: any[]) =>
+  ops(sent)
+    .filter((m) => m?.method === "assets/draw")
+    .at(-1)
+    ?.params.pictures.map(({ target, distance, content }: any) => [target, distance, content.imageNames]);
+
+const setPlayAudio = async (harness: Harness, enabled: boolean) => {
+  await harness.controller.handleSetPlayAudio({
+    jsonrpc: "2.0",
+    id: 1,
+    method: "preview/setPlayAudio",
+    params: { enabled },
+  });
+  await settle(40);
+};
+
+const TEXT_LINES = ["one", "two", "three", "four", "five", "six", "seven"].map((n) => `Line ${n}.`);
+
+const AHEAD: Record<string, { images: [string[], string[]]; all: [string[], string[]] }> = {
+  "Line one.": { images: [["nova", "rex"], []], all: [["nova", "rex", "theme"], []] },
+  "Line two.": { images: [["rex", "mia"], []], all: [["rex", "mia", "theme"], []] },
+  "Line three.": { images: [["rex", "mia"], ["attic"]], all: [["rex", "mia"], ["attic", "storm"]] },
+  "Line four.": { images: [["mia"], ["attic", "cellar"]], all: [["mia"], ["attic", "cellar", "storm"]] },
+  "Line five.": { images: [[], ["attic", "cellar"]], all: [[], ["attic", "cellar", "storm"]] },
+  "Line six.": { images: [["cellar"], []], all: [["cellar"], []] },
+  "Line seven.": { images: [[], []], all: [[], []] },
+};
+
+const keyed = ([scene, successors]: [string[], string[]]) => ({ 2: scene, 3: successors });
+
+describe("the stopped preview preloads what PLAY preloads at the same line (#3528)", () => {
+  it.each(["Line two.", "Line four."])("PLAY predicts the beats after %s", async (text) => {
+    const harness = await open(lineOf(text), true);
+    const before = harness.toRouter.length;
+    const previewDrawn = drawn(harness.toRouter);
+    await harness.controller.startGameAndApp();
+    await settle(40);
+    await harness.tick(1000 / 60, 30);
+    const sent = harness.toRouter.slice(before);
+    expect(inPage(sent)).toEqual(keyed(AHEAD[text]!.all));
+    await harness.tick(100, 60);
+    expect(drawn(harness.toRouter.slice(before))).toEqual(previewDrawn);
+    await harness.controller.destroyGameAndApp();
+  }, 120_000);
+
+  it("the preview and its hint predict the same beats at every line, forward and back, and ask for sounds only while beat audio is on", async () => {
+    const harness = await open(lineOf(TEXT_LINES[0]!));
+    for (const audio of [false, true, false]) {
+      await setPlayAudio(harness, audio);
+      for (const text of [...TEXT_LINES.slice(1), ...[...TEXT_LINES].reverse().slice(1)]) {
+        const page = harness.toRouter.length;
+        const worker = harness.toPage.length;
+        await harness.select(lineOf(text));
+        await settle(40);
+        const expected = keyed(AHEAD[text]![audio ? "all" : "images"]);
+        const hint = hinted(harness.toPage.slice(worker));
+        expect({ text, audio, engine: inPage(harness.toRouter.slice(page)) }).toEqual({ text, audio, engine: expected });
+        expect({ text, audio, hint: hint.predicted }).toEqual({ text, audio, hint: expected });
+        if (text === "Line one.") {
+          expect(hint.cursor).toEqual(audio ? ["hall", "chime"] : ["hall"]);
+        }
+      }
+    }
+  }, 240_000);
+
+  it("starts the sounds' prediction when beat audio is switched on, and replaces it without them when switched off", async () => {
+    const text = "Line three.";
+    const harness = await open(lineOf(text));
+    for (const audio of [true, false]) {
+      const page = harness.toRouter.length;
+      const worker = harness.toPage.length;
+      await setPlayAudio(harness, audio);
+      const expected = keyed(AHEAD[text]![audio ? "all" : "images"]);
+      expect(inPage(harness.toRouter.slice(page))).toEqual(expected);
+      expect(hinted(harness.toPage.slice(worker)).predicted).toEqual(expected);
+      const replaced = ops(harness.toRouter.slice(page)).find((m) => m.method === "assets/prefetch");
+      expect(replaced.params.replace).toBe(true);
+    }
+  }, 120_000);
+
+  it("predicts the same for a highlighted suggestion as for the script's own line", async () => {
+    const text = "Line two.";
+    const harness = await open(lineOf(text));
+    const line = lineOf("[[show portrait nova]]");
+    const start = SOURCE.split("\n")[line]!.indexOf("nova");
+    const page = harness.toRouter.length;
+    const worker = harness.toPage.length;
+    const ownDrawn = drawn(harness.toRouter);
+    await harness.suggest(
+      [{ range: { start: { line, character: start }, end: { line, character: start + 4 } }, text: "mia" }],
+      line,
+    );
+    const sent = harness.toRouter.slice(page);
+    expect(inPage(sent)).toEqual(keyed(AHEAD[text]!.images));
+    expect(drawn(sent)).toEqual(ownDrawn);
+    const hints = harness.toPage.slice(worker).filter((m) => PreviewHintMessage.type.isNotification(m));
+    expect(hints.map((m) => [names(m.params.cursor), m.params.predicted])).toEqual([[["mia"], null]]);
+  }, 120_000);
+
+  it("asks for no prediction from the page while PLAY runs", async () => {
+    const harness = await open(lineOf("Line one."), true);
+    await harness.controller.startGameAndApp();
+    await settle(40);
+    const worker = harness.toPage.length;
+    await harness.selectWithoutWaiting(lineOf("Line five."));
+    await settle(40);
+    expect(harness.toPage.slice(worker).filter((m) => PreviewHintMessage.type.isNotification(m))).toEqual([]);
+    await harness.controller.destroyGameAndApp();
+  }, 120_000);
+});

@@ -419,7 +419,7 @@ describe("docs/engine/assets-architecture.md and ESLint boundaries", () => {
     expect(reverseForbidden).toEqual([
       "loadingBeats",
       "pictureRuns",
-      "previewWindow",
+      "predictedBeats",
     ]);
     for (const utilName of reverseForbidden) {
       const [res] = await linter.lintText(
@@ -686,10 +686,10 @@ describe("AssetItemResolver", () => {
       },
     ];
     expect(
-      resolver.itemsForBeats(beats, true).map((item) => item.kind),
+      resolver.itemsForBeats(beats, { audio: true, video: true }).map((item) => item.kind),
     ).toEqual(["image", "video", "font", "audio"]);
     expect(
-      resolver.itemsForBeats(beats, false).map((item) => item.kind),
+      resolver.itemsForBeats(beats, { audio: false, video: false }).map((item) => item.kind),
     ).toEqual(["image", "font"]);
 
     const instructions = {
@@ -715,7 +715,7 @@ describe("AssetItemResolver", () => {
 });
 
 describe("SceneAssetPredictor", () => {
-  it("computes play lookahead with spill and cursor-centred preview windows with half-distance hysteresis", () => {
+  it("computes the beats ahead with their spill, with or without sounds", () => {
     const resolver = new AssetItemResolver(
       makeCatalogPort({
         rawAssetsConfig: { predict_distance: 2, load_distance: 1 },
@@ -767,7 +767,7 @@ describe("SceneAssetPredictor", () => {
       "A",
       1 as ProgramAddress,
       false,
-      true,
+      { audio: true, video: true },
     );
     expect(playBatches).toHaveLength(1);
     expect(playBatches[0]?.priority).toBe(2);
@@ -781,29 +781,22 @@ describe("SceneAssetPredictor", () => {
       "A",
       3 as ProgramAddress,
       false,
-      true,
+      { audio: true, video: true },
     );
     expect(spillBatches.map((b) => b.priority)).toEqual([2, 3]);
     expect(spillBatches[0]?.items.map(assetItemKey)).toEqual(["/img/p2.png"]);
     expect(spillBatches[1]?.items.map(assetItemKey)).toEqual(["/img/b_bg.png"]);
 
-    const enterPreview = predictor.predictAround(
+    const previewBatches = predictor.predictFrom(
       "A",
       1 as ProgramAddress,
       true,
-      false,
+      { audio: false, video: false },
     );
-    expect(enterPreview.map((b) => b.priority)).toEqual([2, 3]);
-    expect(
-      enterPreview.flatMap((b) => b.items).some((i) => i.kind === "audio"),
-    ).toBe(false);
-
-    expect(
-      predictor.predictAround("A", 3 as ProgramAddress, false, false),
-    ).toEqual([]);
-    expect(
-      predictor.predictAround("A", 4 as ProgramAddress, false, false),
-    ).toHaveLength(1);
+    expect(previewBatches.flatMap((b) => b.items.map(assetItemKey))).toEqual([
+      "/img/bg0.png",
+      "/img/p1.png",
+    ]);
 
     program = {
       sceneAssets: {
@@ -953,10 +946,11 @@ describe("SceneAssetPredictor", () => {
     };
 
     const predictor = new SceneAssetPredictor(resolver, port);
-    const playPictures = predictor.drawAheadPictures("A", sceneA, {
-      previewing: false,
-      executingAddress: 10 as ProgramAddress,
-    });
+    const playPictures = predictor.drawAheadPictures(
+      "A",
+      sceneA,
+      10 as ProgramAddress,
+    );
 
     expect(playPictures.map((p) => ({
       target: p.target,
@@ -989,23 +983,16 @@ describe("SceneAssetPredictor", () => {
     ]);
 
     const callsAfterFirst = { effectCalls, predictCalls };
-    predictor.drawAheadPictures("A", sceneA, {
-      previewing: false,
-      executingAddress: 10 as ProgramAddress,
-    });
+    predictor.drawAheadPictures(
+      "A",
+      sceneA,
+      10 as ProgramAddress,
+    );
     expect(effectCalls).toBe(callsAfterFirst.effectCalls);
     expect(predictCalls).toBe(callsAfterFirst.predictCalls);
 
     contextObj = {};
-    const previewPictures = predictor.drawAheadPictures("A", sceneA, {
-      previewing: true,
-      previewAnchor: 12 as ProgramAddress,
-    });
-    expect(
-      previewPictures.some(
-        (p) => p.content.imageNames === "unreachable_branch",
-      ),
-    ).toBe(true);
+    predictor.drawAheadPictures("A", sceneA, 10 as ProgramAddress);
     expect(predictCalls).toBeGreaterThan(callsAfterFirst.predictCalls);
   });
 });
@@ -1069,6 +1056,9 @@ describe("AssetPinCoordinator", () => {
       },
       get timed() {
         return !state.previewing;
+      },
+      get media() {
+        return { audio: !state.previewing, video: !state.previewing };
       },
       get sceneAssets() {
         return options.sceneAssets;
@@ -1294,8 +1284,8 @@ describe("AssetPinCoordinator", () => {
       ]);
       expect(id).toBe(1);
       expect(h.beganLoading).toEqual([{ transition: "wipe", scene: "A" }]);
-      expect(h.pins.hasLoadPin("A")).toBe(true);
-      expect(h.pins.hasLoadPin("B")).toBe(true);
+      expect(h.pins.isSceneLoaded("A")).toBe(true);
+      expect(h.pins.isSceneLoaded("B")).toBe(true);
 
       const loadAMessage = h.emitted.find(
         (m) =>
@@ -1338,15 +1328,15 @@ describe("AssetPinCoordinator", () => {
       expect(h.enabledTriggers).toEqual([1]);
 
       h.pins.dropUnstackedScenePins("B", []);
-      expect(h.pins.hasLoadPin("A")).toBe(false);
-      expect(h.pins.hasLoadPin("B")).toBe(true);
+      expect(h.pins.isSceneLoaded("A")).toBe(false);
+      expect(h.pins.isSceneLoaded("B")).toBe(true);
       expect(h.emitted).toContainEqual({
         method: "assets/release",
         params: { pins: ["load:A"], drop: true },
       });
 
       h.pins.releaseAll();
-      expect(h.pins.hasLoadPin("B")).toBe(false);
+      expect(h.pins.isSceneLoaded("B")).toBe(false);
       expect(h.emitted).toContainEqual({
         method: "assets/release",
         params: { pins: ["load:B"], drop: false },

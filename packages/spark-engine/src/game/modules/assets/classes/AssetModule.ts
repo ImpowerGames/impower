@@ -16,6 +16,7 @@ import {
   type AssetCatalogPort,
   type AssetFontEntry,
   type AssetVideoEntry,
+  type PredictedMedia,
 } from "../resolve/AssetItemResolver";
 import { type AssetItem } from "../types/AssetItem";
 import type { AssetsBuiltins, AssetsConfig } from "../types/AssetsBuiltins";
@@ -81,6 +82,7 @@ export class AssetModule extends Module<
       get silent() { return self.silent; },
       get previewing() { return self.previewing; },
       get timed() { return self.timed; },
+      get media() { return self.media; },
       get sceneAssets() { return self._game.program.sceneAssets; },
       hasWorld: (name) => {
         const worlds = (self.context as Record<string, any>)?.["world"];
@@ -110,7 +112,7 @@ export class AssetModule extends Module<
           "interpreter"
         ]?.["fallbacks"]?.["layer"] as string | undefined;
       },
-      isSceneLoadPinned: (flow) => self._pins.hasLoadPin(flow),
+      isSceneLoadPinned: (flow) => self._pins.isSceneLoaded(flow),
       shown: (target) => self._game.module.ui.image.shown(target),
       stylePictures: () => self._game.module.ui.stylePictures(),
       getFraming: (name) => self._game.module.ui.getFraming(name),
@@ -121,14 +123,6 @@ export class AssetModule extends Module<
 
   protected get _layoutPins(): Set<string> {
     return this._pins.layoutPins;
-  }
-
-  protected get _previewWindow(): { flow: string; index: number } | null {
-    return this._predictor.previewWindow;
-  }
-
-  protected set _previewWindow(value: { flow: string; index: number } | null) {
-    this._predictor.previewWindow = value;
   }
 
   override getStored() {
@@ -151,14 +145,19 @@ export class AssetModule extends Module<
     return !this.previewing;
   }
 
-  protected get anchorAddress(): ProgramAddress | null | undefined {
-    const previewing = this.context.system.previewing;
-    return typeof previewing === "number" ? previewing : this._game.executingAddress;
+  protected get media(): PredictedMedia {
+    return { audio: this.timed || this._game.previewAudio, video: this.timed };
   }
 
-  protected previewAnchorIn(scene: string): ProgramAddress | undefined {
-    const anchor = this.anchorAddress;
-    return anchor != null && this._game.sceneOf(anchor) === scene ? anchor : undefined;
+  protected shownAddressIn(scene: string): ProgramAddress | null {
+    const executing = this._game.executingAddress;
+    if (executing != null) {
+      return executing;
+    }
+    const previewed = this.context.system.previewing;
+    return typeof previewed === "number" && this._game.sceneOf(previewed) === scene
+      ? previewed
+      : null;
   }
 
   resolveImageItems(names: Iterable<string>): AssetItem[] {
@@ -219,19 +218,9 @@ export class AssetModule extends Module<
     address: ProgramAddress | null | undefined,
     inclusive: boolean,
   ): void {
-    for (const batch of this._predictor.predictFrom(flow, address, inclusive, this.timed)) {
-      this._pins.prefetch(batch.items, batch.priority);
-    }
-  }
-
-  protected predictAround(
-    flow: string,
-    address: ProgramAddress | null | undefined,
-    wholeScene: boolean,
-  ): void {
-    for (const batch of this._predictor.predictAround(flow, address, wholeScene, this.timed)) {
-      this._pins.prefetch(batch.items, batch.priority);
-    }
+    this._pins.predict(
+      this._predictor.predictFrom(flow, address, inclusive, this.media),
+    );
   }
 
   onBeatSettled(): void {
@@ -240,14 +229,9 @@ export class AssetModule extends Module<
     }
     const flow = this._game.sceneTracker.current;
     const entry = flow ? this._game.program.sceneAssets?.[flow] : undefined;
-    const previewing = this.previewing;
     const pictures =
       flow && entry
-        ? this._predictor.drawAheadPictures(flow, entry, {
-            previewing,
-            previewAnchor: previewing ? this.previewAnchorIn(flow) : undefined,
-            executingAddress: this._game.executingAddress,
-          })
+        ? this._predictor.drawAheadPictures(flow, entry, this.shownAddressIn(flow))
         : [];
     void this.emit(DrawAheadMessage.type.notification({ pictures }));
   }
@@ -257,14 +241,22 @@ export class AssetModule extends Module<
     if (this.silent) {
       return;
     }
+    this._pins.showReachedLoads();
+    this.predictShown();
+  }
+
+  protected predictShown(): void {
     const flow = this._game.sceneTracker.current;
-    if (!flow) {
-      return;
-    }
-    if (this.previewing) {
-      this.predictAround(flow, this.previewAnchorIn(flow), false);
+    if (flow) {
+      this.predictFrom(flow, this.shownAddressIn(flow), false);
     } else {
-      this.predictFrom(flow, this._game.executingAddress, false);
+      this._pins.predict([]);
+    }
+  }
+
+  onPreviewAudioChanged(): void {
+    if (!this.silent) {
+      this.predictShown();
     }
   }
 
@@ -304,10 +296,6 @@ export class AssetModule extends Module<
     await this._pins.gateRestore(names);
   }
 
-  onSceneMapChanged(): void {
-    this._predictor.clearPreviewWindow();
-  }
-
   override async onRestore(): Promise<void> {
     this._pins.completeRestore();
   }
@@ -328,11 +316,8 @@ export class AssetModule extends Module<
       return;
     }
     this._pins.dropUnstackedScenePins(scene, stack);
-    if (this.previewing) {
-      this.predictAround(scene, this.previewAnchorIn(scene), true);
-    } else {
-      this.predictFrom(scene, this._game.executingAddress, true);
-    }
+    this._pins.showReachedLoads();
+    this.predictFrom(scene, this.shownAddressIn(scene), true);
   }
 
   override onProgramUpdate(): void {
@@ -349,7 +334,6 @@ export class AssetModule extends Module<
   override onDestroy(): void {
     this._pins.releaseAll();
     this._resolver.clearFontCache();
-    this._predictor.clearPreviewWindow();
     this._destroyed = true;
   }
 }

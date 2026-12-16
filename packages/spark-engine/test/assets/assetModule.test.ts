@@ -345,8 +345,9 @@ describe("AssetModule", () => {
     const id = h.game.module.assets.runLoad([{ name: "B" }]);
     expect(h.game.module.assets.isReady(id)).toBe(true);
     expect(byMethod(h.messages, "assets/load")).toHaveLength(0);
+    h.game.module.assets.onBeatDisplayed();
     const prefetch = byMethod(h.messages, "assets/prefetch");
-    expect(prefetch).toHaveLength(1);
+    expect(prefetch.map((m) => m.params.replace)).toEqual([true]);
     expect(itemKeys(prefetch[0])).toEqual(["/file:/proj/room2.png?v=1"]);
     expect((h.game.module.ui as any)._mountedLayouts.has("loading")).toBe(false);
   });

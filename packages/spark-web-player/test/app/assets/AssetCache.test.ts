@@ -1,4 +1,5 @@
 import {
+  type AssetItem,
   type ImageAssetItem,
 } from "../../../../spark-engine/src/game/modules/assets/types/AssetItem";
 import { type AssetsProgressParams } from "../../../../spark-engine/src/game/modules/assets/types/AssetsProgressParams";
@@ -207,6 +208,139 @@ describe("AssetCache", () => {
     }
     expect(predicted.every((item) => cache.isResident(item.src))).toBe(true);
     expect(cache.queuedCount).toBe(0);
+  });
+
+  it("starts the last line's picture next and then what follows it in order, and nothing queued for the lines passed faster than their loads", async () => {
+    const { cache, inFlight, finish } = makeCache();
+    const looks = filtered(40);
+    const updates: Promise<unknown>[] = [];
+    for (let line = 0; line < 20; line++) {
+      const pin = `preview:${line + 1}`;
+      updates.push(cache.request([looks[line]!], 0, pin));
+      cache.predict([looks[line + 1]!, looks[line + 2]!], 2, true);
+      cache.predict([looks[line + 3]!], 3, false);
+      if (line > 0) {
+        cache.release([`preview:${line}`], false);
+      }
+    }
+    const started = inFlight().map((i) => i.src);
+    expect(started).toEqual(looks.slice(0, DEFAULT_MAX_CONCURRENT).map((i) => i.src));
+    expect(cache.queuedCount).toBe(4);
+    await finish(started[0]!);
+    expect(inFlight().at(-1)!.src).toBe(looks[19]!.src);
+    for (const src of [...started.slice(1), looks[19]!.src]) {
+      await finish(src);
+    }
+    await Promise.all(updates);
+    for (const next of [looks[20]!, looks[21]!, looks[22]!]) {
+      expect(inFlight().map((i) => i.src)).toEqual([next.src]);
+      await finish(next.src);
+    }
+    expect(inFlight()).toEqual([]);
+    expect(cache.queuedCount).toBe(0);
+  });
+
+  it("drops the queued pictures of a line passed over while it waits for a slot", async () => {
+    const { cache, inFlight, finish } = makeCache({ maxConcurrent: 1, expressSlots: 0 });
+    void cache.request([image("/file:/first.png?v=1")], 0, "preview:1");
+    const passed = cache.request([image("/file:/passed.png?v=1")], 0, "preview:2");
+    void cache.request([image("/file:/last.png?v=1")], 0, "preview:3");
+    cache.release(["preview:2"], false);
+    expect(await passed).toEqual({ loaded: [], failed: ["/file:/passed.png?v=1"], pinned: [] });
+    await finish("/file:/first.png?v=1");
+    expect(inFlight().map((i) => i.src)).toEqual(["/file:/last.png?v=1"]);
+    await finish("/file:/last.png?v=1");
+    expect(inFlight()).toEqual([]);
+  });
+
+  it("gives an update every slot while the loads of lines passed over still run", async () => {
+    const { cache, inFlight } = makeCache({ maxConcurrent: 2, expressSlots: 0 });
+    void cache.request(images(2), 0, "preview:1");
+    cache.release(["preview:1"], false);
+    void cache.request([image("/file:/last.png?v=1")], 0, "preview:2");
+    expect(inFlight().map((i) => i.src)).toContain("/file:/last.png?v=1");
+  });
+
+  it("replaces only what an earlier prediction queued, never a picture that is awaited, hinted, pinned or prefetched", async () => {
+    const { cache } = makeCache({ maxConcurrent: 1, expressSlots: 0 });
+    const [loading, awaited, hinted, pinned, prefetched, queued, next] = images(7).map((i) => i.src);
+    const items = images(7);
+    cache.predict(items.slice(0, 6), 2, true);
+    void cache.request([items[1]!], 0, "preview:1");
+    cache.hint([items[2]!]);
+    void cache.request([items[3]!], 1, "load:A");
+    cache.prefetch([items[4]!], 3);
+    cache.predict([items[6]!], 2, true);
+    for (const src of [loading, awaited, hinted, pinned, prefetched, next]) {
+      expect(cache.has(src!)).toBe(true);
+    }
+    expect(cache.has(queued!)).toBe(false);
+  });
+
+  it("loads the newest prediction ahead of what was prefetched beside it", async () => {
+    const { cache, inFlight, finish } = makeCache({ maxConcurrent: 1, expressSlots: 0 });
+    const [first, window, predicted, after] = images(4);
+    cache.prefetch([first!, window!], 2);
+    cache.predict([predicted!, after!], 2, true);
+    const order: string[] = [];
+    while (inFlight().length > 0) {
+      order.push(inFlight()[0]!.src);
+      await finish(order.at(-1)!);
+    }
+    expect(order).toEqual([first!, predicted!, after!, window!].map((i) => i.src));
+  });
+
+  it("clears the last prediction when the next one is empty", () => {
+    const { cache } = makeCache({ maxConcurrent: 1, expressSlots: 0 });
+    cache.predict(images(3), 2, true);
+    cache.predict([], 2, true);
+    expect(cache.queuedCount).toBe(0);
+  });
+
+  it("keeps the order of the newest prediction for a picture an earlier one also queued", async () => {
+    const { cache, inFlight, finish } = makeCache({ maxConcurrent: 1, expressSlots: 0 });
+    const [first, a, b, c] = images(4);
+    cache.predict([first!, a!, b!, c!], 2, true);
+    cache.predict([c!, a!], 2, true);
+    const order: string[] = [];
+    while (inFlight().length > 0) {
+      order.push(inFlight()[0]!.src);
+      await finish(order.at(-1)!);
+    }
+    expect(order).toEqual([first!, c!, a!].map((i) => i.src));
+  });
+
+  it("starts no seventh filtered SVG while those of lines passed over still load, and starts a plain picture at once", async () => {
+    const { cache, inFlight, finish } = makeCache();
+    const looks = filtered(8);
+    const loading = () => inFlight().map((i) => i.src);
+    for (let line = 0; line < looks.length; line++) {
+      void cache.request([looks[line]!], 0, `preview:${line}`);
+      if (line > 0) {
+        cache.release([`preview:${line - 1}`], false);
+      }
+    }
+    expect(loading()).toEqual(looks.slice(0, DEFAULT_MAX_CONCURRENT).map((i) => i.src));
+    expect(cache.has(looks[6]!.src)).toBe(false);
+    void cache.request(images(1), 0, "preview:7");
+    expect(loading()).toContain(images(1)[0]!.src);
+    await finish(looks[0]!.src);
+    expect(loading()).toContain(looks[7]!.src);
+  });
+
+  it("decodes a sound again that was asked for before the page could decode any", async () => {
+    const sound: AssetItem = {
+      kind: "audio",
+      params: { channel: "sound", key: "audio.chime", src: "/file:/chime.wav?v=1" } as any,
+    };
+    const { cache } = makeCache();
+    cache.setAudioDecoder(undefined);
+    cache.hint([sound]);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const buffer = { length: 10, numberOfChannels: 1 } as AudioBuffer;
+    cache.setAudioDecoder(async () => buffer);
+    await cache.request([sound], 0, "play:audio.chime");
+    expect(cache.getAudio("audio.chime")).toBe(buffer);
   });
 
   it("moves a queued item up when it is asked for sooner", async () => {

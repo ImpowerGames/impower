@@ -139,11 +139,11 @@ describe("the preview's reads", () => {
 
   it("send the scene warm-up planned from the whole program", async () => {
     const on = await reads();
-    const first = planPreviewHint(on.program, MAIN_URI, AFTER, undefined)!;
-    const second = planPreviewHint(on.program, MAIN_URI, UNREACHED, first.state);
+    const first = planPreviewHint(on.program, MAIN_URI, AFTER, undefined, false)!;
+    const second = planPreviewHint(on.program, MAIN_URI, UNREACHED, first.state, false);
     const planned = [first, second]
       .filter((plan) => plan != null)
-      .map(({ cursor, near, rest }) => ({ cursor, near, rest }));
+      .map(({ cursor, predicted }) => ({ cursor, predicted }));
     expect(on.prefetches).toEqual(planned);
     expect(on.prefetches[0]!.cursor.map((item: any) => item.src).join(" ")).toContain("b.png");
   }, 120_000);

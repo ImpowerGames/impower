@@ -104,6 +104,8 @@ interface Entry {
   attempts: number;
   failedAt: number;
   givenUp: boolean;
+  predicted: boolean;
+  noticed: boolean;
   slot?: "gate" | "background";
   stale: boolean;
   image?: ImageTarget;
@@ -148,8 +150,6 @@ export class AssetCache {
   protected _inFlightBackground = 0;
 
   protected _inFlightGate = 0;
-
-  protected _predictedFilter?: Entry;
 
   protected _loading = new Set<Entry>();
 
@@ -291,6 +291,11 @@ export class AssetCache {
     decode: ((params: LoadAudioPlayerParams) => Promise<AudioBuffer | null>) | undefined,
   ): void {
     this._deps = { ...this._deps, decodeAudio: decode };
+    for (const e of [...this._entries.values()]) {
+      if (e.item.kind === "audio" && e.state === "resident" && !e.audio) {
+        this.remove(e);
+      }
+    }
   }
 
   clearDerivedPins(provider: () => Iterable<string>): void {
@@ -493,29 +498,53 @@ export class AssetCache {
   prefetch(items: AssetItem[], priority: AssetPriority): void {
     this.tick();
     for (const item of items) {
-      this.ensure(item, priority);
+      const entry = this.ensure(item, priority);
+      if (entry) {
+        entry.noticed = true;
+      }
+    }
+    this.pump();
+  }
+
+  predict(items: AssetItem[], priority: 2 | 3, replace: boolean): void {
+    this.tick();
+    const passed = replace
+      ? [...this._entries.values()].filter((e) => e.predicted)
+      : [];
+    for (const e of passed) {
+      e.predicted = false;
+    }
+    for (const item of items) {
+      const entry = this.ensure(item, priority);
+      if (!entry || entry.predicted) {
+        continue;
+      }
+      entry.predicted = true;
+      if (entry.state === "queued" && entry.priority >= 2) {
+        this.dequeue(entry);
+        const lane = this._queues[entry.priority]!;
+        const end = lane.findIndex((e) => !e.predicted);
+        lane.splice(end < 0 ? lane.length : end, 0, entry);
+      }
+    }
+    for (const e of passed) {
+      this.discardUnwanted(e);
     }
     this.pump();
   }
 
   hint(items: AssetItem[]): void {
     this.tick();
-    for (const e of this._hinted) {
-      if (
-        e.state === "queued" &&
-        e.priority === 0 &&
-        e.gatePins.size === 0 &&
-        this._entries.get(e.key) === e
-      ) {
-        this.demote(e);
-      }
-    }
+    const passed = this._hinted;
     this._hinted = [];
     for (const item of items) {
       const entry = this.ensure(item, 0);
       if (entry && !entry.givenUp) {
         this._hinted.push(entry);
       }
+    }
+    for (const e of passed) {
+      this.demoteUnawaited(e);
     }
     this.pump();
   }
@@ -568,15 +597,8 @@ export class AssetCache {
         }
         e.gatePins.delete(pin);
       }
-      if (
-        touched &&
-        !drop &&
-        e.state === "queued" &&
-        e.priority === 0 &&
-        e.gatePins.size === 0 &&
-        !this._hinted.includes(e)
-      ) {
-        this.demote(e);
+      if (touched && !drop) {
+        this.demoteUnawaited(e);
       }
       if (
         !touched ||
@@ -746,6 +768,8 @@ export class AssetCache {
       attempts: 0,
       failedAt: 0,
       givenUp: false,
+      predicted: false,
+      noticed: false,
       stale: false,
       waiters: [],
     };
@@ -878,7 +902,7 @@ export class AssetCache {
 
   protected predictedFilterHeld(): boolean {
     return (
-      this._predictedFilter !== undefined ||
+      [...this._loading].some((e) => isPredictedFilter(e) && !e.givenUp) ||
       this._hinted.some(
         (e) =>
           this._entries.get(e.key) === e &&
@@ -888,10 +912,57 @@ export class AssetCache {
     );
   }
 
+  protected filtersFull(): boolean {
+    let filters = 0;
+    for (const e of this._loading) {
+      if (isFilteredSvg(e.item) && !e.givenUp) {
+        filters++;
+      }
+    }
+    return filters >= this._maxConcurrent;
+  }
+
+  protected discardUnwanted(entry: Entry): void {
+    if (
+      entry.state !== "queued" ||
+      entry.pins.size > 0 ||
+      entry.predicted ||
+      entry.noticed ||
+      entry.givenUp ||
+      this._hinted.includes(entry) ||
+      this._entries.get(entry.key) !== entry
+    ) {
+      return;
+    }
+    this.dequeue(entry);
+    this.remove(entry);
+    for (const w of entry.waiters.splice(0)) {
+      w();
+    }
+  }
+
+  protected demoteUnawaited(entry: Entry): void {
+    if (
+      entry.priority !== 0 ||
+      entry.gatePins.size > 0 ||
+      this._hinted.includes(entry) ||
+      this._entries.get(entry.key) !== entry
+    ) {
+      return;
+    }
+    if (entry.state === "queued") {
+      this.demote(entry);
+    } else if (entry.state === "loading") {
+      entry.priority = entry.pins.size > 0 ? 1 : 2;
+      this.freeSlot(entry);
+    }
+  }
+
   protected demote(entry: Entry): void {
     this.dequeue(entry);
     entry.priority = entry.pins.size > 0 ? 1 : 2;
     this._queues[entry.priority]!.push(entry);
+    this.discardUnwanted(entry);
   }
 
   protected promoteInLane(entry: Entry): void {
@@ -916,6 +987,9 @@ export class AssetCache {
   protected canStart(entry: Entry): boolean {
     const priority = entry.priority;
     if (priority === 0) {
+      if (isFilteredSvg(entry.item) && this.filtersFull()) {
+        return false;
+      }
       const lane =
         entry.gatePins.size > 0
           ? this._maxConcurrent
@@ -936,8 +1010,10 @@ export class AssetCache {
     if (!head || this.canStart(head)) {
       return head ? 0 : -1;
     }
-    return isPredictedFilter(head) && this.predictedFilterHeld()
-      ? queue.findIndex((e) => !isPredictedFilter(e) && this.canStart(e))
+    const held =
+      head.priority === 0 ? this.filtersFull() : this.predictedFilterHeld();
+    return held && isFilteredSvg(head.item)
+      ? queue.findIndex((e) => !isFilteredSvg(e.item) && this.canStart(e))
       : -1;
   }
 
@@ -973,9 +1049,6 @@ export class AssetCache {
       this._inFlightGate--;
     }
     entry.slot = undefined;
-    if (this._predictedFilter === entry) {
-      this._predictedFilter = undefined;
-    }
   }
 
   protected start(entry: Entry): void {
@@ -989,9 +1062,6 @@ export class AssetCache {
       this._inFlightGate++;
     }
     this._loading.add(entry);
-    if (isPredictedFilter(entry)) {
-      this._predictedFilter = entry;
-    }
     let done = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const finish = (ok: boolean, bytes: number) => {
@@ -1041,6 +1111,7 @@ export class AssetCache {
             if (entry.gatePins.size > 0) {
               this.promoteInLane(entry);
             }
+            this.discardUnwanted(entry);
           }
         } else {
           entry.state = "failed";

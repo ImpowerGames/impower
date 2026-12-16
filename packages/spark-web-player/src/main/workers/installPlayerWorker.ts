@@ -101,6 +101,11 @@ interface DisplayableProgram {
   speculative?: true;
 }
 
+interface HintedSelection {
+  textDocument: { uri: string };
+  selectedRange: { start: { line: number } };
+}
+
 type StartPoint = { file: string; line: number; address?: ProgramAddress };
 
 const PLAY_SAVES = { saveHistory: 1, savesSceneEntries: true };
@@ -407,14 +412,13 @@ export function installPlayerWorker(connection: MessageConnection) {
     });
   });
 
-  const sendPreviewHint = (params: {
-    textDocument: { uri: string };
-    selectedRange: { start: { line: number } };
-  }) => {
+  let hintedSelection: HintedSelection | undefined;
+
+  const sendPreviewHint = (params: HintedSelection) => {
     try {
       const canonical = canonicalId ? displayable.get(canonicalId) : undefined;
       const program = canonical?.program;
-      if (!program?.sceneAssets) {
+      if (!program?.sceneAssets || gameState.running) {
         return;
       }
       const plan = planPreviewHint(
@@ -422,15 +426,16 @@ export function installPlayerWorker(connection: MessageConnection) {
         params.textDocument.uri,
         params.selectedRange.start.line,
         lastHint,
+        previewAudio,
       );
       if (!plan) {
         return;
       }
       lastHint = plan.state;
+      hintedSelection = params;
       connection.sendNotification(PreviewHintMessage.type, {
         cursor: plan.cursor,
-        near: plan.near,
-        rest: plan.rest,
+        predicted: plan.predicted,
       });
     } catch (e) {
       console.warn("Could not prefetch the selected scene's images:", e);
@@ -449,12 +454,12 @@ export function installPlayerWorker(connection: MessageConnection) {
       const cursor = planPreviewCompileHint(
         program,
         editedLines(document, params.contentChanges),
+        previewAudio,
       );
       if (cursor.length > 0) {
         connection.sendNotification(PreviewHintMessage.type, {
           cursor,
-          near: [],
-          rest: null,
+          predicted: null,
         });
       }
     } catch (e) {
@@ -1045,6 +1050,9 @@ export function installPlayerWorker(connection: MessageConnection) {
     if (SetPreviewAudioMessage.type.isRequest(message)) {
       connection.sendResponse(message, () => {
         previewAudio = message.params.enabled;
+        if (hintedSelection) {
+          sendPreviewHint(hintedSelection);
+        }
         gameState.game?.setPreviewAudio(previewAudio);
         return {};
       });

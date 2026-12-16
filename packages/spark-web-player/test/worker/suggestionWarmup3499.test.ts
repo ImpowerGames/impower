@@ -84,7 +84,7 @@ afterEach(() => {
 });
 
 describe("the preview of a highlighted suggestion (#3499)", () => {
-  it("asks the page for the suggestion's picture before its compile starts, and leaves the scene's window alone", async () => {
+  it("asks the page for the suggestion's picture before its compile starts, and leaves the line's prediction alone", async () => {
     const { workerState, toPage, suggest } = await open();
     const { compiler } = workerState.compilerState;
     const compile = compiler.previewCompile.bind(compiler);
@@ -97,7 +97,7 @@ describe("the preview of a highlighted suggestion (#3499)", () => {
     toPage.length = 0;
     await suggest(replace("SAD"), LINE);
     expect(askedBefore).toEqual([
-      [{ cursor: [{ kind: "image", src: "https://example.com/sad.png" }], near: [], rest: null }],
+      [{ cursor: [{ kind: "image", src: "https://example.com/sad.png" }], predicted: null }],
     ]);
 
     toPage.length = 0;

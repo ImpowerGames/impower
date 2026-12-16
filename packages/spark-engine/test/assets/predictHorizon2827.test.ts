@@ -118,16 +118,18 @@ describe("predict_distance counts the beats that show text, not the beats that n
     ]);
   });
 
-  it("keeps the stopped preview's window to the beats around the cursor that show text", async () => {
-    const line = lineOf(ROOM, "Line one.");
-    const h = createHarness(configured(1, ROOM), line, { assets: ASSETS });
-    await h.ready;
-    h.reset();
-    const address = h.game.locator.addressAt(MAIN_URI, line, { beat: "last" });
-    const assets = h.game.module.assets as any;
-    assets._previewWindow = null;
-    assets.predictAround("A", address, false);
-    expect(prefetched(h.messages)).toEqual([[2, ["room.png"]]]);
+  it("counts the beats that show text after the stopped preview's line", async () => {
+    const previewed = async (distance: number) => {
+      const line = lineOf(ROOM, "Line one.");
+      const h = createHarness(configured(distance, ROOM), line, { assets: ASSETS });
+      await h.ready;
+      h.reset();
+      await h.preview(line);
+      await flushMicrotasks(20);
+      return prefetched(h.messages).filter(([, items]: any) => items.length > 0);
+    };
+    expect(await previewed(2)).toEqual([]);
+    expect(await previewed(3)).toEqual([[2, ["bunny.png"]]]);
   });
 
   it("draws ahead only the pictures inside the horizon of beats that show text", async () => {

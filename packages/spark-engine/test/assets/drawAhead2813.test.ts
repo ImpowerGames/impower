@@ -600,3 +600,88 @@ end
     expect(await loadedRoutes(story, ["Next"])).toEqual([]);
   });
 });
+
+describe("the stopped preview loads what PLAY loads at the same line (#3494)", () => {
+  const PREVIEWED = `define assets as config with
+  predict_distance = 2
+end
+
+scene start
+  [[show backdrop dusk]]
+  Behind.
+  [[show backdrop hall]]
+  Current.
+  [[show portrait nova]]
+  Ahead.
+  -> Next
+end
+
+scene Next
+  [[show backdrop one]]
+  Next one.
+  [[show backdrop two]]
+  Past the distance.
+end
+`;
+
+  const line = at(PREVIEWED, "  Current.");
+
+  const loaded = (messages: any[]) => ({
+    prefetched: messages
+      .filter((m) => m?.method === "assets/prefetch")
+      .map((m) => [m.params.priority, m.params.items.map((i: any) => i.src.split("?")[0])]),
+    drawn: draws(messages).map((m) => summary(m)),
+  });
+
+  const played = async () => {
+    const h = createHarness(PREVIEWED, line, { assets: ROUTE_ASSETS, beforeConnect: playing });
+    await h.ready;
+    (h.game as any)._executingAddress = h.game.locator.addressAt(MAIN_URI, line, { beat: "last" });
+    h.reset();
+    h.game.module.assets.onBeatDisplayed();
+    h.game.module.assets.onBeatSettled();
+    return loaded(h.messages);
+  };
+
+  const previewed = async (suggestion: boolean) => {
+    const h = createHarness(PREVIEWED, line, { assets: ROUTE_ASSETS });
+    h.game.reportsExecutedLines = !suggestion;
+    await h.ready;
+    const ahead = at(PREVIEWED, "  Ahead.");
+    await h.preview(ahead);
+    h.reset();
+    expect(await h.preview(line)).not.toBeNull();
+    await flushMicrotasks(20);
+    return loaded(h.messages);
+  };
+
+  const EXPECTED = {
+    prefetched: [
+      [2, ["/file:/proj/nova.svg"]],
+      [3, ["/file:/proj/one.svg"]],
+    ],
+    drawn: [[{ target: "portrait", name: "nova", distance: 1, zoom: 1, scale: 1 }]],
+  };
+
+  it("loads the beats after the script's own line, at PLAY's distance and priorities, and none before it", async () => {
+    expect(await played()).toEqual(EXPECTED);
+    expect(await previewed(false)).toEqual(EXPECTED);
+  });
+
+  it("loads the same for a highlighted suggestion", async () => {
+    expect(await previewed(true)).toEqual(EXPECTED);
+  });
+
+  it("starts a scene it enters at the previewed line", async () => {
+    const h = createHarness(PREVIEWED, at(PREVIEWED, "  Next one."), { assets: ROUTE_ASSETS });
+    await h.ready;
+    h.reset();
+    expect(await h.preview(line)).not.toBeNull();
+    await flushMicrotasks(20);
+    const { prefetched } = loaded(h.messages);
+    const srcs = prefetched.flatMap(([, items]: any) => items);
+    expect(srcs).toContain("/file:/proj/nova.svg");
+    expect(srcs).not.toContain("/file:/proj/dusk.svg");
+    expect(srcs).not.toContain("/file:/proj/two.svg");
+  });
+});

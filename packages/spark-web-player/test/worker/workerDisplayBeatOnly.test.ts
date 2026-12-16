@@ -1255,15 +1255,14 @@ describe("a beat-only display", () => {
     expect(a.frame).toEqual(full.frame);
   }, 120_000);
 
-  it("leaves the prediction window as a full display at the same point leaves it", async () => {
+  it("predicts what a full display at the same point predicts", async () => {
     const { a, full } = await twins(SOURCE, PORTRAIT, async (p) => {
       await p.edit("HAPPY]]", "SAD]]");
       const edited = after(p);
       await p.suggest("SAD]]", "BG]]");
-      return { edited, window: (p.game.module.assets as any)._previewWindow, next: after(p) };
+      return { edited, next: after(p) };
     });
     expectBeatOnly(a.edited);
-    expect(a.window).toEqual(full.window);
     const prefetched = (sent: any[]) =>
       ops(sent).filter((m) => m?.method === "assets/prefetch").map((m) => m.params);
     expect(prefetched(a.edited.sent)).toEqual(prefetched(full.edited.sent));
