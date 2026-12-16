@@ -27,8 +27,10 @@ export interface DisplayingGame {
   ): Promise<void>;
   redisplay?(
     send: (message: Message, transfer?: ArrayBuffer[]) => void,
+    moved?: boolean,
   ): Promise<void>;
   beatOnlyRefusal?(cursor: ProgramAddress | null | undefined): string | null;
+  standsForMoveTo?(cursor: ProgramAddress | null | undefined): boolean;
   preview(
     file: string,
     line: number,
@@ -93,8 +95,7 @@ export async function displayPreviewFrom(
     return true;
   }
 
-  const path = classifyPath(game, request, resolvedPreviewAddress);
-  request.onPath?.(path);
+  let path = classifyPath(game, request, resolvedPreviewAddress);
 
   game.reportsExecutedLines = !speculative;
   game.markPreviewing(resolvedPreviewAddress ?? undefined);
@@ -113,8 +114,17 @@ export async function displayPreviewFrom(
     game.simulation = "fail";
     game.simulationFailure = request.simulationFailure;
   }
+  const moved =
+    !path.beatOnly &&
+    request.beatOnly === true &&
+    path.refused === "checkpoint" &&
+    game.standsForMoveTo?.(resolvedPreviewAddress) === true;
+  if (moved) {
+    path = { beatOnly: true };
+  }
+  request.onPath?.(path);
   if (path.beatOnly) {
-    await game.redisplay!(send);
+    await game.redisplay!(send, moved);
   } else {
     await game.connect(send);
   }
