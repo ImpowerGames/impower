@@ -436,8 +436,9 @@ describe("work on a portrait drawn ahead is not repeated for a drawing there is 
     expect(t.playback.drawnAheadBytes()).toBe(0);
   });
 
-  const stoppedAfter = async (poses: number) => {
+  const stoppedAfter = async (poses: number, nearer: unknown[] = []) => {
     const t = await portraitAhead({ hold: true });
+    t.pictures.unshift(...(nearer as typeof t.pictures));
     let answered = 0;
     const answerNext = async () => {
       await until(() => t.requests.length > answered, "the next drawing");
@@ -464,6 +465,50 @@ describe("work on a portrait drawn ahead is not repeated for a drawing there is 
     const texts = t.requests.slice(1).map((request) => request.text);
     expect(new Set(texts).size).toBe(texts.length);
     expect(t.requests.filter((request) => request.release.mock.calls.length > 0)).toHaveLength(0);
+  });
+
+  test("a stopped portrait goes on from where it stopped when a nearer picture has no element to be mounted in", async () => {
+    const t = await stoppedAfter(1, [{ target: "elsewhere", distance: 0, zoom: 1, scale: 1, content: picture("b") }]);
+    for (let i = 0; i < 3; i++) {
+      t.draw(t.pictures);
+      await t.answerNext();
+      await t.answerNext();
+    }
+    expect(t.counts.mounts).toBeGreaterThanOrEqual(3);
+    expect(t.counts.markups.size).toBeGreaterThanOrEqual(5);
+    expect(t.mostBuilt()).toBe(1);
+  });
+
+  test("a layout change after a key stopped a portrait lets its kept markup and drawings go", async () => {
+    const t = await stoppedAfter(2);
+    t.win.document.dispatchEvent(new t.win.Event("keydown"));
+    await t.ui.onReceiveRequest({ jsonrpc: "2.0", id: "update", method: "ui/update", params: { element: "backdrop", style: { transform: "scale(0.5)" } } } as never);
+    const retained: number[] = [];
+    const retain = t.playback.retain.bind(t.playback);
+    t.playback.retain = (drawings, distance) => {
+      if (distance === 20) retained.push(drawings.size);
+      return retain(drawings, distance);
+    };
+    t.draw(t.pictures);
+    await until(() => t.mostBuilt() === 2, "the markup built again under the new layout");
+    expect(retained).toEqual([]);
+  });
+
+  test("a portrait stopped while it was mounted again and then kept as it is leaves no markup behind", async () => {
+    const t = await drawnWhole();
+    const forecast = (t.ui as unknown as { _drawAhead: { unfinished?: unknown } })._drawAhead;
+    t.state.room = t.all - ONE / 2;
+    await t.pass();
+    t.state.room = t.all + ONE;
+    t.draw(t.pictures);
+    await until(() => t.counts.markups.size > 0, "the portrait mounted again");
+    t.win.document.dispatchEvent(new t.win.Event("keydown"));
+    expect(forecast.unfinished).toBeDefined();
+    t.state.room = t.all - ONE / 2;
+    const mounts = t.counts.mounts;
+    await t.pass();
+    expect(t.counts.mounts).toBe(mounts);
+    expect(forecast.unfinished).toBeUndefined();
   });
 
   test("the markup kept for a stopped portrait is let go when the list leaves it out, when the layout changes and when it is drawn", async () => {
