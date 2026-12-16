@@ -1,0 +1,59 @@
+import { describe, expect, test } from "vitest";
+import { parseSource } from "./grammarSnapshot";
+
+const PIECES = [
+  "*", "**", "/", "//", "_", "-", "--", "^", "~~", "::",
+  "a", "word", "5", " ", " ", " ", ".", ",", "'", "\"", "(", ")",
+  "{x}", "{t[1]}", "{#{{1}}}", "{[[a]]}", "{x -- c}", "{",
+  "<b>", "</b>", "<b", "[[x]]", "[[", "((y))", "`c`", "`",
+  "/* c */", "/*", " // c", " > ", " >> ", " \\ ", " -> next", " .. ", "|", " end", "[", "]", " #t",
+];
+
+const random = (seed: number) => () => {
+  seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+  return seed / 0x7fffffff;
+};
+
+const lineFrom = (next: () => number) => {
+  let line = "A ";
+  const length = 3 + Math.floor(next() * 12);
+  for (let i = 0; i < length; i++) line += PIECES[Math.floor(next() * PIECES.length)];
+  return line;
+};
+
+const PLACES: [where: string, script: (line: string) => string][] = [
+  ["a display line", (line) => `scene start\n  ${line}\nend\n`],
+  ["choice text", (line) => `scene start\n  choose\n    + ${line}\n      Done.\n  end\nend\n`],
+  ["a suppression", (line) => `scene start\n  choose\n    + [${line}] x\n      Done.\n  end\nend\n`],
+  ["an alternator's arm", (line) => `scene start\n  cycle | ${line} | b end\nend\n`],
+  ["a glued alternator's arm", (line) => `scene start\n  x .. cycle|${line}|b .. y\nend\n`],
+];
+
+const SPAN = /^(?:Arm|GluedArm|ChoiceStart|ChoiceOnly|ChoiceInner)?(?:Nested)?(?:Bold|Italic|Underline|Strikethrough|Centered|EmphasisTilde|EmphasisColon)$/;
+
+const unclosedSpans = (source: string): string[] => {
+  const unclosed: string[] = [];
+  parseSource(source).iterate({
+    enter: (node) => {
+      if (!SPAN.test(node.name)) return;
+      let closed = false;
+      node.node.cursor().iterate((child) => {
+        if (child.name === "SpanCloseMark" && child.to === node.to) closed = true;
+      });
+      if (!closed) unclosed.push(`${node.name} ${JSON.stringify(source.slice(node.from, node.to))}`);
+    },
+  });
+  return unclosed;
+};
+
+describe("a span the grammar opens always ends at its closing run (I-3328)", () => {
+  test.each(PLACES)("in %s, over generated lines of marks, units and region ends", (_where, script) => {
+    const next = random(3328);
+    const unclosed: string[] = [];
+    for (let i = 0; i < 400; i++) {
+      const source = script(lineFrom(next));
+      unclosed.push(...unclosedSpans(source).map((span) => `${span} in ${JSON.stringify(source)}`));
+    }
+    expect(unclosed).toEqual([]);
+  });
+});
