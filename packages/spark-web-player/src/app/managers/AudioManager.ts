@@ -1,7 +1,9 @@
+import type { NotificationMessage } from "@impower/jsonrpc/src/common/types/NotificationMessage";
 import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMessage";
 import AudioMixer from "../../../../spark-dom/src/classes/AudioMixer";
 import AudioPlayer from "../../../../spark-dom/src/classes/AudioPlayer";
 import AudioProbe from "./AudioProbe";
+import { ConfigureAssetsMessage } from "../../../../spark-engine/src/game/modules/assets/classes/messages/ConfigureAssetsMessage";
 import { SynthBuffer } from "../../../../spark-engine/src/game/modules/audio/classes/helpers/SynthBuffer";
 import { AudioReleasedMessage } from "../../../../spark-engine/src/game/modules/audio/classes/messages/AudioReleasedMessage";
 import { AudioSampleRateMessage } from "../../../../spark-engine/src/game/modules/audio/classes/messages/AudioSampleRateMessage";
@@ -213,12 +215,20 @@ export default class AudioManager extends Manager {
       return resident;
     }
     const pin = `play:${params.key}`;
+    const overdue =
+      this._beatTimeout > 0
+        ? setTimeout(() => cache.giveUp(pin), this._beatTimeout * 1000)
+        : undefined;
     await cache.request([{ kind: "audio", params }], 0, pin);
+    clearTimeout(overdue);
+    await cache.whenLoaded(params.key);
     cache.release([pin], false);
     return (
       cache.getAudio(params.key, params.src) ?? this.loadAudioBuffer(params)
     );
   }
+
+  protected _beatTimeout = 0;
 
   protected _mixerGains = new Map<string, number>();
 
@@ -682,6 +692,12 @@ export default class AudioManager extends Manager {
       midi,
       (this.app.audioContext || this.unsafeAudioContext)?.sampleRate,
     );
+  }
+
+  override onReceiveNotification(msg: NotificationMessage): void {
+    if (ConfigureAssetsMessage.type.isNotification(msg)) {
+      this._beatTimeout = msg.params.beatTimeout;
+    }
   }
 
   override async onReceiveRequest(msg: RequestMessage) {

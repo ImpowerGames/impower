@@ -2,6 +2,7 @@ import type { NotificationMessage } from "@impower/jsonrpc/src/common/types/Noti
 import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMessage";
 import { AssetsProgressMessage } from "../../../../spark-engine/src/game/modules/assets/classes/messages/AssetsProgressMessage";
 import { ConfigureAssetsMessage } from "../../../../spark-engine/src/game/modules/assets/classes/messages/ConfigureAssetsMessage";
+import { GiveUpAssetsMessage } from "../../../../spark-engine/src/game/modules/assets/classes/messages/GiveUpAssetsMessage";
 import { LoadAssetsMessage } from "../../../../spark-engine/src/game/modules/assets/classes/messages/LoadAssetsMessage";
 import { PrefetchAssetsMessage } from "../../../../spark-engine/src/game/modules/assets/classes/messages/PrefetchAssetsMessage";
 import { ReleaseAssetsMessage } from "../../../../spark-engine/src/game/modules/assets/classes/messages/ReleaseAssetsMessage";
@@ -123,6 +124,8 @@ export default class AssetManager extends Manager {
       });
     } else if (PrefetchAssetsMessage.type.isNotification(msg)) {
       this.cache.prefetch(msg.params.items, msg.params.priority);
+    } else if (GiveUpAssetsMessage.type.isNotification(msg)) {
+      this.cache.giveUp(msg.params.pin);
     } else if (ReleaseAssetsMessage.type.isNotification(msg)) {
       for (const pin of msg.params.pins) {
         this._pins.delete(pin);

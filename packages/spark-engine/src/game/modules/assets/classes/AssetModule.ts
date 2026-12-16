@@ -92,6 +92,8 @@ export class AssetModule extends Module<
       endLoading: () => self._game.module.ui.endLoading(),
       nextTriggerId: () => self.nextTriggerId(),
       enableTrigger: (id) => self.enableTrigger(id),
+      get epoch() { return self._game.connection.epoch; },
+      now: () => self.context.system.now(),
       setTimeout: (fn, ms) => self.context.system.setTimeout(fn, ms),
       emit: (msg) => self.emit(msg),
     };
@@ -282,7 +284,6 @@ export class AssetModule extends Module<
         loadBytes: Math.max(0, config.load_cache_size) * MEGABYTE,
         trimLayers: config.trim_layers,
         beatTimeout: config.beat_timeout,
-        restoreTimeout: config.restore_timeout,
       }),
     );
     await this._pins.gateRestore(this._game.module.ui.restoredPictureNames());
@@ -311,8 +312,15 @@ export class AssetModule extends Module<
     this._pins.completeRestore();
   }
 
-  gatePreviewBeat(instructions: Instructions | null) {
-    return this._pins.gatePreviewBeat(instructions);
+  gatePreviewBeat(instructions: Instructions | null, playing = false) {
+    return this._pins.gatePreviewBeat(instructions, (timeoutSeconds, wanted) =>
+      this._game.module.audio.whenBeatAudioLoaded(
+        instructions?.audio,
+        playing,
+        timeoutSeconds,
+        wanted,
+      ),
+    );
   }
 
   override onEnterScene(scene: string, _previous: string | null, stack: string[]): void {

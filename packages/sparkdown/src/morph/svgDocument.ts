@@ -41,7 +41,10 @@ const ATOMIC = new Set([...SHAPES, "text", "image", "use", "foreignobject", "svg
 
 export const isShape = (element: Element) => SHAPES.has(element.tagName.toLowerCase());
 
+const MASKED_CSS = /["'/]|url\(/i;
+
 export function maskCss(css: string): string {
+  if (!MASKED_CSS.test(css)) return css;
   const out = css.split("");
   let i = 0;
   while (i < css.length) {

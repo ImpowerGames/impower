@@ -463,7 +463,6 @@ describe("docs/engine/assets-architecture.md and ESLint boundaries", () => {
             load_cache_size: 0,
             trim_layers: true,
             beat_timeout: 0,
-            restore_timeout: 0,
             load_timeout: 0,
           },
           interpreter: { fallbacks: { layer: "portrait" } },
@@ -568,7 +567,6 @@ describe("AssetItemResolver", () => {
       trim_layers: true,
       load_distance: 0,
       beat_timeout: 0,
-      restore_timeout: 0,
       load_timeout: 0,
       loading_min: 0,
       loading_transition: undefined,
@@ -581,7 +579,6 @@ describe("AssetItemResolver", () => {
       trim_layers: false,
       load_distance: 8,
       beat_timeout: "2.5s",
-      restore_timeout: 3,
       load_timeout: "500ms",
       loading_min: -1,
       loading_transition: "fade",
@@ -593,7 +590,6 @@ describe("AssetItemResolver", () => {
       trim_layers: false,
       load_distance: 8,
       beat_timeout: 2.5,
-      restore_timeout: 3,
       load_timeout: 0.5,
       loading_min: 0,
       loading_transition: "fade",
@@ -1019,7 +1015,6 @@ describe("AssetPinCoordinator", () => {
     previewing?: boolean;
     silent?: boolean;
     beatTimeout?: number;
-    restoreTimeout?: number;
     loadTimeout?: number;
     loadDistance?: number;
     sceneAssets?: Record<string, SceneAssets>;
@@ -1034,7 +1029,6 @@ describe("AssetPinCoordinator", () => {
         fonts: { HudFont: { src: "/fonts/hud.woff2" } },
         rawAssetsConfig: {
           beat_timeout: options.beatTimeout ?? 2,
-          restore_timeout: options.restoreTimeout ?? 1,
           load_timeout: options.loadTimeout ?? 5,
           load_distance: options.loadDistance ?? 0,
         },
@@ -1059,6 +1053,8 @@ describe("AssetPinCoordinator", () => {
       destroyed: false,
       silent: options.silent ?? false,
       previewing: options.previewing ?? false,
+      epoch: 1,
+      now: 0,
     };
 
     const host: AssetTransportHost = {
@@ -1096,6 +1092,10 @@ describe("AssetPinCoordinator", () => {
       enableTrigger: (id) => {
         enabledTriggers.push(id);
       },
+      get epoch() {
+        return state.epoch;
+      },
+      now: () => state.now,
       setTimeout: (handler, delay) => {
         timers.push({ delay, handler });
         return timers.length;
@@ -1126,7 +1126,7 @@ describe("AssetPinCoordinator", () => {
   }
 
   it("coordinates beat, layout, retiring, restore, and abandoned preview gates with timeout races", async () => {
-    const h = createPinHarness({ beatTimeout: 4, restoreTimeout: 2 });
+    const h = createPinHarness({ beatTimeout: 4 });
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     try {
       const gate1 = h.pins.gatePreviewBeat({
@@ -1208,6 +1208,66 @@ describe("AssetPinCoordinator", () => {
     } finally {
       warn.mockRestore();
     }
+  });
+
+  it("gives one preview update a single limit across its fonts, restored pictures and beat, and the next one the whole limit", () => {
+    const h = createPinHarness({ previewing: true, beatTimeout: 8 });
+    const beat = {
+      image: { portrait: [{ control: "show" as const, assets: ["hero"] }] },
+      end: 0,
+    };
+    const delays = () => h.timers.splice(0).map((t) => t.delay);
+    void h.pins.prepareLayout("hud");
+    h.state.now = 3000;
+    void h.pins.gateRestore(["room"]);
+    h.state.now = 6000;
+    h.pins.gatePreviewBeat(beat);
+    expect(delays()).toEqual([8000, 5000, 2000]);
+
+    h.state.now = 9000;
+    h.pins.gatePreviewBeat(beat);
+    expect(delays()).toEqual([8000]);
+
+    h.state.now = 10000;
+    h.state.epoch = 2;
+    void h.pins.prepareLayout("hud");
+    h.state.now = 14000;
+    h.state.epoch = 3;
+    void h.pins.gateRestore(["room"]);
+    h.pins.gatePreviewBeat(beat);
+    expect(delays()).toEqual([8000, 8000, 8000]);
+
+    h.state.previewing = false;
+    h.state.now = 20000;
+    void h.pins.prepareLayout("hud");
+    h.state.now = 23000;
+    void h.pins.gateRestore(["room"]);
+    expect(delays()).toEqual([8000, 8000]);
+  });
+
+  it("gives a line the whole limit when an earlier update waited and then showed nothing", async () => {
+    const h = createPinHarness({ previewing: true, beatTimeout: 8 });
+    const beat = {
+      image: { portrait: [{ control: "show" as const, assets: ["hero"] }] },
+      end: 0,
+    };
+    const restored = h.pins.gateRestore(["room"]);
+    h.state.now = 2000;
+    h.pendingLoads.get("restore")?.({ loaded: [], failed: [], pinned: [] });
+    await restored;
+    h.pins.completeRestore();
+    h.timers.splice(0);
+    h.state.now = 60000;
+    h.pins.gatePreviewBeat(beat);
+    expect(h.timers.splice(0).map((t) => t.delay)).toEqual([8000]);
+  });
+
+  it("never waits longer than a `beat_timeout` below a tenth of a second", () => {
+    const h = createPinHarness({ previewing: true, beatTimeout: 0.05 });
+    void h.pins.gateRestore(["room"]);
+    h.state.now = 500;
+    void h.pins.prepareLayout("hud");
+    expect(h.timers.map((t) => t.delay)).toEqual([50, 50]);
   });
 
   it("manages runLoad progress, load_cache_size warnings, stack-drop eviction, timeouts, and releaseAll", async () => {

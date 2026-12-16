@@ -3,7 +3,7 @@ import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler"
 import { resolveImageLayers } from "../../src/compiler/utils/resolveImageLayers";
 import { resolveImageReference } from "../../src/compiler/utils/resolveImageReference";
 import { sortFilteredName } from "../../src/compiler/utils/sortFilteredName";
-import { resolveImageSrcs } from "../../../spark-web-player/src/main/utils/resolveImageSrcs";
+import { resolveImageItems } from "../../../spark-web-player/src/main/utils/resolveImageItems";
 
 const URI = "file:///main.sd";
 const SVG = `<svg xmlns="http://www.w3.org/2000/svg"><g data-name="face.happy default" id="happy"/><g data-name="face.sad" id="sad"/><g data-name="hat.on" id="hat"/></svg>`;
@@ -33,7 +33,7 @@ describe("only the colon marks an option in a directive", () => {
     expect(missing[0]!.message).not.toMatch(/:/);
     expect(Object.keys(program.context?.["filtered_image"] ?? {}).filter((name) => name.includes("hat"))).toEqual([]);
     expect(shown(program, "mia~hat")).toEqual([]);
-    expect(resolveImageSrcs(program.context!, ["mia~hat"])).toEqual([]);
+    expect(resolveImageItems(program, ["mia~hat"])).toEqual([]);
   });
 
   it("keeps [[mia~hat]] unknown when [[mia:hat]] appears elsewhere in the project", () => {
@@ -42,7 +42,7 @@ describe("only the colon marks an option in a directive", () => {
     expect(missing).toEqual([{ line: 1, message: expect.stringContaining("`mia~hat`") }]);
     expect(shown(program, "mia:hat").length).toBeGreaterThan(0);
     expect(shown(program, "mia~hat")).toEqual([]);
-    expect(resolveImageSrcs(program.context!, ["mia~hat"])).toEqual([]);
+    expect(resolveImageItems(program, ["mia~hat"])).toEqual([]);
   });
 
   it("reads a tilde-joined name with dotted options as one unknown name", () => {

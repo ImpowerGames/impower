@@ -8,7 +8,7 @@ While the story runs, the engine keeps the assets of the next few beats loading 
 
 Once a line has finished typing and no move or transition is running, the player also draws the pictures of the lines ahead, nearest first and through every branch, so the next line does not wait for them. Those lines run up to the `predict_distance`th line that loads something, counting only lines the story can still reach from the current one. At the end of a scene they go on into each next scene a `load` has loaded, as far as `load_distance` reaches, unless `predict_distance` is `0`, which keeps them to the current scene. Each picture is drawn at the largest size it reaches while it stays on screen over those lines, from its framings, its style scale and the scale keyframes of its effects, so a later zoom does not draw it again. A looping idle animation does not hold this back, a click that skips the typing starts it at once, and any click or key stops it. In the editor's preview the pictures of the lines on either side of the cursor are drawn the same way.
 
-In the editor's preview, the line under the cursor waits for its own images before it shows, the beats around the cursor load first, and the rest of the scene loads behind them, because the cursor can land anywhere inside it.
+In the editor's preview, the line under the cursor waits for its own images before it shows, and for the sounds heard there while beat audio is on. The beats around the cursor load first, and the rest of the scene loads behind them, because the cursor can land anywhere inside it.
 
 Fonts load per layout. A font is loaded when a layout whose styles use it mounts, and released when that layout closes. The fonts `main` uses load at connect.
 
@@ -20,7 +20,6 @@ define assets as config with
   load_cache_size = 0
   trim_layers = true
   beat_timeout = 8
-  restore_timeout = 2
   load_timeout = 30
   loading_min = 0.5
   loading_transition = "fade"
@@ -34,8 +33,7 @@ end
 | `load_distance` | Beats of a scene a `load` waits for. `0` means the whole scene. |
 | `load_cache_size` | Megabytes `load` may keep pinned across the loaded scenes still on the callstack. A scene beyond it keeps what fits, in flow order, and streams the rest as it is reached. `0` means no cap: a `load` keeps its whole scene. |
 | `trim_layers` | Whether each layer file of a layered picture is cut to the box of its painted pixels as it loads, and counted at that size against `predict_cache_size` and `load_cache_size`. Pictures look the same either way; `false` only stops the cutting. Single images, SVG files and masks are never cut. |
-| `beat_timeout` | Seconds a line may wait for its assets, and for its [pictures to be drawn](./Portraits.md#how-pictures-are-drawn-before-a-line-shows), before displaying anyway. `0` means never time out. |
-| `restore_timeout` | Seconds a checkpoint restore or a layout mount may wait for its assets. A saved looping sound still loading when a restore stops waiting starts once it loads, if the game still holds it. In the stopped preview, the seconds a line may wait for its pictures to be drawn. `0` means never time out. |
+| `beat_timeout` | Seconds a line may wait for its pictures and sounds, which load together, and for its [pictures to be drawn](./Portraits.md#how-pictures-are-drawn-before-a-line-shows), before displaying anyway, while the game plays and in the stopped preview. In the stopped preview, a line waits for sounds only while beat audio is on: the looping sounds heard there, and the line's own sounds when the beat is played. A file that failed to load, or that a line already waited this long for, holds up no later line; its picture shows with the next line that asks for it after it arrives. A checkpoint restore and a layout mount wait for their assets under the same limit. A saved looping sound still loading when a restore stops waiting starts once it loads, if the game still holds it. `0` means never time out. |
 | `load_timeout` | Seconds a `load` may wait before giving up and continuing. `0` means never give up. |
 | `loading_min` | Seconds the `loading` layout stays up once a `load` opened it. |
 | `loading_transition` | Transition used to open and close `loading` when `load` names no transition with `using`. |

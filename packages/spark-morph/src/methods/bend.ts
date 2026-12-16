@@ -392,13 +392,12 @@ export function selectCandidate(
     bestS = score(best),
     bestTravel = travelOf(best);
   for (const cand of candidates.slice(1)) {
-    const s = score(cand),
-      travel = travelOf(cand);
-    const candHolds = s >= thicknessRatio,
-      bestHolds = bestS >= thicknessRatio;
+    const travel = travelOf(cand);
+    const bestHolds = bestS >= thicknessRatio;
     const tie = 1e-9 * Math.max(bestTravel, loopExtent(a));
-    const better = candHolds && bestHolds ? travel < bestTravel - tie : candHolds !== bestHolds ? candHolds : s > bestS;
-    if (better) {
+    if (bestHolds && !(travel < bestTravel - tie)) continue;
+    const s = score(cand);
+    if (s >= thicknessRatio || (!bestHolds && s > bestS)) {
       best = cand;
       bestS = s;
       bestTravel = travel;

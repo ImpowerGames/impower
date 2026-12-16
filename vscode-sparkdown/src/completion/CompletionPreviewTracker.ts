@@ -85,20 +85,27 @@ export class CompletionPreviewTracker {
     });
   }
 
+  acceptedBy(uri: string, version: number, changes: readonly TextChange[]) {
+    const focused = this._focused;
+    if (
+      !this._open ||
+      this._uri !== uri ||
+      !focused?.changes ||
+      version !== focused.version + 1 ||
+      !sameChanges(changes, focused.changes)
+    ) {
+      return undefined;
+    }
+    return { version: focused.version, contentChanges: focused.changes };
+  }
+
   changed(uri: string, version: number, changes: readonly TextChange[]) {
     if (!this._open || this._uri !== uri || changes.length === 0) {
       return;
     }
-    const focused = this._focused;
-    if (
-      focused?.changes &&
-      version === focused.version + 1 &&
-      sameChanges(changes, focused.changes)
-    ) {
-      this.close(uri, version, {
-        version: focused.version,
-        contentChanges: focused.changes,
-      });
+    const accepted = this.acceptedBy(uri, version, changes);
+    if (accepted) {
+      this.close(uri, version, accepted);
       return;
     }
     this._focused = null;

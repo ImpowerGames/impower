@@ -117,7 +117,7 @@ describe("the syntax errors beside the top-level and start errors", () => {
 
   it("keeps a store's bracket error on the first line of a project with no start scene", () => {
     const found = diagnose({ [MAIN]: lines("store s = (1", "`a {} b`)") });
-    expect(found.map((d) => [d.line, d.message])).toEqual([
+    expect(found.map((d) => [d.line, d.message]).sort(([a], [b]) => Number(a) - Number(b))).toEqual([
       [0, NO_START],
       [1, "Expected ')' (to close '(' at line 1), got `a {"],
       [1, "Expected identifier when parsing expression, got } b`"],

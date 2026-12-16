@@ -1,4 +1,5 @@
 import type { SyntaxNode } from "@lezer/common";
+import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import type { AstExprError, AstStatError } from "../../typecheck/Ast";
 import { AstExprFunction } from "../../typecheck/Ast";
 import { Location, Position } from "../../typecheck/Location";
@@ -14,8 +15,8 @@ import {
 import type { LowerContext } from "../context";
 import { reportNestedAlternators } from "./alternatorArms";
 
-export interface LuauSource {
-  top: SyntaxNode;
+export interface LuauSource<N extends SyntaxNodeLike = SyntaxNode> {
+  top: N;
   errors: readonly LuauSyntaxError[];
 }
 
@@ -77,10 +78,10 @@ export function rangeOf(
   return { from: offsetAt(location.begin, ctx), to: offsetAt(location.end, ctx) };
 }
 
-function topOf(node: SyntaxNode): SyntaxNode {
-  let top = node;
+function topOf<N extends SyntaxNodeLike>(node: N): N {
+  let top: SyntaxNodeLike = node;
   while (top.parent) top = top.parent;
-  return top;
+  return top as N;
 }
 
 export function positionAt(offset: number, ctx: LowerContext): Position {
@@ -95,11 +96,11 @@ export function positionAt(offset: number, ctx: LowerContext): Position {
   return new Position(low, offset - starts[low]!);
 }
 
-export function readExpressionAst(
-  nodes: readonly SyntaxNode[],
+export function readExpressionAst<N extends SyntaxNodeLike>(
+  nodes: readonly N[],
   ctx: LowerContext,
   end?: number,
-): { expr: import("../../typecheck/Ast").AstExpr; source: LuauSource } | null {
+): { expr: import("../../typecheck/Ast").AstExpr; source: LuauSource<N> } | null {
   const first = nodes[0];
   if (!first) return null;
   const { expr, errors } = readLuauExpression(nodes, documentText(ctx));
