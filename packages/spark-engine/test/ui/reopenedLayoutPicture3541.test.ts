@@ -72,21 +72,23 @@ async function play(h: UIHarness, until: string): Promise<void> {
   throw new Error(`the scene never said ${until}`);
 }
 
-const writes = (h: UIHarness, method: string, id: string | undefined, name: string) =>
+const writes = (h: UIHarness, method: string, name: string, index: number) =>
   wire(h.messages).filter(
     (m: any) =>
       m?.method === method &&
-      (m.params.elements ? m.params.elements.includes(id) : m.params.target === name) &&
+      (m.params.elements
+        ? m.params.elements.includes(h.game.module.ui.findIds(name)[index])
+        : [name, `${name}#${index}`].includes(m.params.target)) &&
       m.params.instructions.length > 0,
   );
 
 const drawn = (h: UIHarness, name: string, index = 0) =>
-  writes(h, "ui/write-image", h.game.module.ui.findIds(name)[index], name).map((m: any) =>
+  writes(h, "ui/write-image", name, index).map((m: any) =>
     m.params.instructions.flatMap((i: any) => i.content?.imageNames ?? i.control),
   );
 
 const worded = (h: UIHarness, name: string, index = 0) =>
-  writes(h, "ui/write-text", h.game.module.ui.findIds(name)[index], name).length;
+  writes(h, "ui/write-text", name, index).length;
 
 const report = async (h: UIHarness, name: string, image: string) => {
   const element = h.game.module.ui.findIds(name)[0];
@@ -166,6 +168,147 @@ end
     await play(h, "Second.");
     expect(saved(h).image).toEqual([]);
     expect(drawn(h, "bare")).toEqual([]);
+  });
+
+  for (const [exit, close] of [
+    ["no exit", "[[close holder]]"],
+    ["an exit transition", "[[close holder with fadeout over 1s]]"],
+  ]) {
+    test(`draws its style's picture when one line closes it with ${exit} and opens it`, async () => {
+      const source = `${HOLDER}
+scene start
+  [[open holder]]
+  [[show emblem SEAL]] First.
+  ${close} [[open holder]] Second.
+  Third.
+end
+`;
+      const h = await start(source);
+      await play(h, "First.");
+      await report(h, "emblem", "PLAIN");
+      const [old] = h.game.module.ui.findIds("emblem");
+      await play(h, "Second.");
+      expect(h.game.module.ui.findIds("emblem")).not.toEqual([old]);
+      expect(drawn(h, "emblem")).toEqual([]);
+      await report(h, "emblem", "PLAIN");
+      expect(drawn(h, "emblem")).toEqual([["PLAIN"]]);
+      await play(h, "Third.");
+      const loaded = await start(source, { loadCheckpoint: h.game.save() });
+      expect(drawn(loaded, "emblem")).toEqual([["PLAIN"]]);
+    });
+  }
+
+  const BOARD = `layout board {
+  bare { image }
+  note { text }
+}
+`;
+
+  test("stays empty when a later line shows a picture in one other element of the same name", async () => {
+    const source = `${BOARD}
+${HOLDER}
+scene start
+  [[open board]] [[open holder]] [[show bare SEAL]] First.
+  [[close holder]] Second.
+  [[open holder]] Third.
+  [[show bare#0 PLAIN]] Fourth.
+  [[show bare#1 PLAIN]] Fifth.
+end
+`;
+    const h = await start(source);
+    await play(h, "Fourth.");
+    const fourth = await start(source, { loadCheckpoint: h.game.save() });
+    expect(drawn(fourth, "bare", 0).at(-1)).toEqual(["PLAIN"]);
+    expect(drawn(fourth, "bare", 1)).toEqual([]);
+    await play(h, "Fifth.");
+    const fifth = await start(source, { loadCheckpoint: h.game.save() });
+    expect(drawn(fifth, "bare", 1).at(-1)).toEqual(["PLAIN"]);
+  });
+
+  test("forgets what was shown in its one element by number, and keeps the other layout's", async () => {
+    const source = `${BOARD}
+${HOLDER}
+scene start
+  [[open board]] [[open holder]] [[show bare#0 PLAIN]] [[show bare#1 SEAL]] First.
+  [[close holder]] Second.
+  [[open holder]] Third.
+end
+`;
+    const h = await start(source);
+    await play(h, "First.");
+    expect(saved(h).image).toEqual(["bare#0", "bare#1"]);
+    await play(h, "Second.");
+    expect(saved(h).image).toEqual(["bare#0"]);
+    await play(h, "Third.");
+    expect(drawn(h, "bare", 1)).toEqual([]);
+    const loaded = await start(source, { loadCheckpoint: h.game.save() });
+    expect(drawn(loaded, "bare", 0)).toEqual([["PLAIN"]]);
+    expect(drawn(loaded, "bare", 1)).toEqual([]);
+  });
+
+  test("draws a picture the line that opens it again shows in its element by number", async () => {
+    const source = `${BOARD}
+${HOLDER}
+scene start
+  [[open board]] [[open holder]] [[show bare SEAL]] First.
+  [[close holder]] Second.
+  [[open holder]] [[show bare#1 PLAIN]] Third.
+end
+`;
+    const h = await start(source);
+    await play(h, "Third.");
+    expect(drawn(h, "bare", 1).at(-1)).toEqual(["PLAIN"]);
+    const loaded = await start(source, { loadCheckpoint: h.game.save() });
+    expect(drawn(loaded, "bare", 1).at(-1)).toEqual(["PLAIN"]);
+  });
+
+  for (const swap of [
+    "[[navigate to other]] [[open a]]",
+    "[[navigate to other]] [[navigate to a]]",
+    "[[close a]] [[open b]]",
+  ]) {
+    test(`forgets a screen's picture when ${swap} takes the screen down and brings it back`, async () => {
+      const h = await start(`screen box {
+  badge { image }
+  slot
+}
+layout a in box { note { text } }
+layout b in box { word { text } }
+layout other { word { text } }
+
+scene start
+  [[open a]] [[show badge SEAL]] First.
+  ${swap} Second.
+end
+`);
+      await play(h, "First.");
+      expect(drawn(h, "badge")).toEqual([["SEAL"]]);
+      const [badge] = h.game.module.ui.textElements("badge");
+      await play(h, "Second.");
+      expect(h.game.module.ui.findIds("badge")).toHaveLength(1);
+      expect(h.game.module.ui.textElements("badge")[0] === badge).toBe(false);
+      expect(saved(h).image).toEqual([]);
+      expect(drawn(h, "badge")).toEqual([]);
+    });
+  }
+
+  test("keeps a screen's picture when one line closes its layout and opens it again", async () => {
+    const h = await start(`screen box {
+  badge { image }
+  slot
+}
+layout a in box { note { text } }
+
+scene start
+  [[open a]] [[show badge SEAL]] First.
+  [[close a]] [[open a]] Second.
+end
+`);
+    await play(h, "First.");
+    const [badge] = h.game.module.ui.textElements("badge");
+    await play(h, "Second.");
+    expect(h.game.module.ui.textElements("badge")[0] === badge).toBe(true);
+    expect(saved(h).image).toEqual(["badge"]);
   });
 
   test("draws a picture the line that opens it shows", async () => {

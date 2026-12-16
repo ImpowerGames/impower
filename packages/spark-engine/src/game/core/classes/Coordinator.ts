@@ -556,8 +556,12 @@ export class Coordinator<G extends Game> {
       present: (time?: number) => {
         game.module.ui.takeImageRecordsBeforeWrite();
         if (!options?.textOnly) {
-          const events = layoutEvents(instructions);
-          game.module.ui.forgetClosedLayouts(this._restored ? events.filter((event) => !event.auto) : events);
+          const runs = Object.values(instructions.layout ?? {})
+            .map((events) => events.filter((event) => !(this._restored && event.auto)))
+            .filter((events) => events.length > 0);
+          if (runs.length > 0) {
+            game.module.ui.forgetClosedLayouts(runs);
+          }
         }
         game.module.ui.line(instructions);
         for (const p of presenters) {
