@@ -18,6 +18,7 @@ interface CompileRequest {
   uri: string;
   version: number;
   sentVersion: number | undefined;
+  scripts: Record<string, number>;
   startFrom: { file: string; line: number } | undefined;
   answer: () => void;
   fail: (e: Error) => void;
@@ -104,6 +105,7 @@ class TestWorkspace extends SparkdownWorkspace {
             uri,
             version,
             sentVersion: this.sentVersions.get(uri),
+            scripts,
             startFrom: params.startFrom,
             answered: false,
             answer: () => {
@@ -473,17 +475,19 @@ describe("a burst of keys", () => {
     workspace.compileMs = COMPILE;
   };
 
-  const typeEvery = async (workspace: TestWorkspace, keys: number, gap: number, each?: () => void) => {
+  const SCENE = "file://proj/scene.sd";
+
+  const typeEvery = async (workspace: TestWorkspace, keys: number, gap: number, each?: () => void, uri = MAIN) => {
     const typed: { version: number; at: number }[] = [];
     for (let i = 0; i < keys; i++) {
-      typed.push({ version: type(workspace), at: Date.now() });
+      typed.push({ version: type(workspace, uri), at: Date.now() });
       each?.();
       await vi.advanceTimersByTimeAsync(gap);
     }
     return typed;
   };
 
-  const versionsCompiled = (workspace: TestWorkspace) => workspace.compiles.map((c) => c.version);
+  const versionsCompiled = (workspace: TestWorkspace, uri = MAIN) => workspace.compiles.map((c) => c.scripts[uri]);
 
   it("compiles only the newest version when a colour request asks for the program with every key", async () => {
     const workspace = new TestWorkspace();
@@ -562,6 +566,37 @@ describe("a burst of keys", () => {
     await vi.advanceTimersByTimeAsync(DELAY * 8);
     expect((await program)?.scripts[MAIN]).toBe(latest);
     expect(versionsCompiled(workspace)).toEqual([latest]);
+  });
+
+  it("in an included script compiles only the newest version when a colour request asks for the program with every key", async () => {
+    const workspace = new TestWorkspace();
+    await open(workspace);
+    await open(workspace, SCENE);
+    await compiled(workspace);
+    const colours: Promise<any>[] = [];
+    const typed = await typeEvery(workspace, 8, DELAY / 2, () => {
+      colours.push(workspace.currentProgram(SCENE, { debounced: true }));
+    }, SCENE);
+    await vi.advanceTimersByTimeAsync(DELAY * 8);
+    const latest = typed.at(-1)!.version;
+    expect(versionsCompiled(workspace, SCENE)).toEqual([latest]);
+    for (const program of await Promise.all(colours)) {
+      expect(program?.scripts[SCENE]).toBe(latest);
+    }
+  });
+
+  it("answers a request for an included script's program from a compile in flight that already holds the current text", async () => {
+    const workspace = new TestWorkspace();
+    await open(workspace);
+    await open(workspace, SCENE);
+    await compiled(workspace);
+    const latest = type(workspace, SCENE);
+    await vi.advanceTimersByTimeAsync(DELAY);
+    expect(versionsCompiled(workspace, SCENE)).toEqual([latest]);
+    const program = workspace.currentProgram(SCENE);
+    await vi.advanceTimersByTimeAsync(DELAY * 8);
+    expect((await program)?.scripts[SCENE]).toBe(latest);
+    expect(versionsCompiled(workspace, SCENE)).toEqual([latest]);
   });
 });
 

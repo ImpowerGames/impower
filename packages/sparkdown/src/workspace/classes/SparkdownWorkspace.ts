@@ -1016,7 +1016,8 @@ export abstract class SparkdownWorkspace {
     );
   }
 
-  protected compilingCurrent(root: string): boolean {
+  protected compilingCurrent(uri: string): boolean {
+    const root = this.getMainScriptUri(uri) ?? uri;
     for (const started of this._compilesStarted) {
       if (
         started.root === root &&
@@ -1465,7 +1466,7 @@ export abstract class SparkdownWorkspace {
     uri = this.compileEntryFor(uri);
     for (;;) {
       const program = this.program(uri);
-      if (program && this._compiledFilesRevisions.get(uri) === this._filesRevision && this.scriptsCurrent(program.scripts)) {
+      if (program && this.programCurrent(program)) {
         return program;
       }
       if (
