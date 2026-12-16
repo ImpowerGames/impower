@@ -56,7 +56,12 @@ export class DrawAhead {
     if (this.unfinished && !listed.has(this.unfinished.key)) this.unfinished = undefined;
     const changed = listed.size !== this.listed.size || [...listed].some((key) => !this.listed.has(key));
     this.listed = listed;
-    this.host.morphs()?.beginForecast(changed);
+    const held = pictures.flatMap((picture) => {
+      const key = drawnKey(picture);
+      const works = [this.drawn.get(key), ...(this.unfinished?.key === key ? [this.unfinished] : [])];
+      return works.flatMap((work) => (work ? [{ drawings: work.drawings, distance: picture.distance }] : []));
+    });
+    this.host.morphs()?.beginForecast(held, changed);
     const queue = [...pictures].sort((a, b) => a.distance - b.distance);
     if (queue.length === 0) {
       this.host.morphs()?.endForecast();
@@ -171,9 +176,17 @@ export class DrawAhead {
       const box = this.host.box(picture);
       const morphs = this.host.morphs();
       const known = this.drawn.get(key);
+      let stopped: DrawAheadWork | undefined;
+      if (this.unfinished?.key === key) {
+        stopped = this.unfinished;
+        this.unfinished = undefined;
+      }
       if (known && known.box === box && morphs?.retain(known.drawings, picture.distance)) continue;
-      const stopped = this.unfinished?.key === key && this.unfinished.box === box ? this.unfinished : undefined;
-      if (stopped) morphs?.retain(stopped.drawings, picture.distance);
+      if (known && known.box !== box) morphs?.outdate(known.drawings);
+      if (stopped && stopped.box !== box) {
+        morphs?.outdate(stopped.drawings);
+        stopped = undefined;
+      }
       const work = stopped ?? { key, box, drawings: new Map(), texts: new WeakMap() };
       const recording = new Map<string, number>();
       if (morphs) {
@@ -199,12 +212,10 @@ export class DrawAhead {
       this.current = undefined;
       this.host.unmount(layers);
       this.stopRecording(morphs);
-      if (this.unfinished?.key === key) this.unfinished = undefined;
       if (finished) this.drawn.set(key, { drawings: recording, box });
       await this.wait(0, run);
     }
     if (run !== this.run) return;
-    this.unfinished = undefined;
     this.unlisten?.();
     this.unlisten = undefined;
     this.host.morphs()?.endForecast();

@@ -333,8 +333,9 @@ async function refusedBySwing() {
   return { ...t, all, high, low, display };
 }
 
-async function drawnWhole() {
+async function drawnWhole(further?: number) {
   const t = await portraitAhead({ fillers: 12 });
+  if (further !== undefined) t.pictures.push(t.ahead("b", further));
   t.state.room = 4_000_000;
   await t.pass();
   const all = t.playback.drawnAheadBytes();
@@ -367,6 +368,24 @@ describe("work on a portrait drawn ahead is not repeated for a drawing there is 
       t.state.room = t.all - ONE / 2;
       await t.pass();
       t.state.room = t.all;
+      await t.pass();
+    }
+    expect(t.counts.mounts).toBe(0);
+    expect(t.built()).toBe(0);
+    expect(t.requests).toHaveLength(drawn);
+    expect(t.playback.drawnAheadBytes()).toBe(t.all - ONE);
+  });
+
+  test.each([
+    ["the room falling and rising between displays", true],
+    ["the room falling once", false],
+  ])("a picture as far ahead as the portrait does not make it mounted again, with %s", async (_, rises) => {
+    const t = await drawnWhole(20);
+    const drawn = t.requests.length;
+    for (let i = 0; i < 5; i++) {
+      t.state.room = t.all - ONE / 2;
+      t.draw(t.pictures);
+      if (rises) t.state.room = t.all;
       await t.pass();
     }
     expect(t.counts.mounts).toBe(0);
@@ -436,6 +455,18 @@ describe("work on a portrait drawn ahead is not repeated for a drawing there is 
     expect(t.playback.drawnAheadBytes()).toBe(0);
   });
 
+  test("the room falling drops the drawing of the picture furthest ahead, and a nearer picture keeps its own", async () => {
+    const t = await drawnWhole(30);
+    const texts = () => t.requests.filter((request) => request.release.mock.calls.length === 0).map((request) => request.text);
+    const before = texts();
+    t.state.room = t.all - ONE / 2;
+    await t.pass();
+    const gone = before.filter((text) => !texts().includes(text));
+    expect(gone).toHaveLength(1);
+    expect(gone[0]).toContain('id="/b.svg"');
+    expect(t.counts.mounts).toBe(0);
+  });
+
   const stoppedAfter = async (poses: number, nearer: unknown[] = []) => {
     const t = await portraitAhead({ hold: true });
     t.pictures.unshift(...(nearer as typeof t.pictures));
@@ -483,31 +514,35 @@ describe("work on a portrait drawn ahead is not repeated for a drawing there is 
     const t = await stoppedAfter(2);
     t.win.document.dispatchEvent(new t.win.Event("keydown"));
     await t.ui.onReceiveRequest({ jsonrpc: "2.0", id: "update", method: "ui/update", params: { element: "backdrop", style: { transform: "scale(0.5)" } } } as never);
-    const retained: number[] = [];
-    const retain = t.playback.retain.bind(t.playback);
-    t.playback.retain = (drawings, distance) => {
-      if (distance === 20) retained.push(drawings.size);
-      return retain(drawings, distance);
-    };
+    expect((t.ui as unknown as { _drawAhead: { unfinished?: unknown } })._drawAhead.unfinished).toBeUndefined();
     t.draw(t.pictures);
-    await until(() => t.counts.mounts === 2, "the portrait mounted again");
-    expect(retained).toEqual([]);
     await until(() => t.mostBuilt() === 2, "the markup built again under the new layout");
   });
 
-  test("a portrait stopped while it was mounted again and then kept as it is leaves no markup behind", async () => {
-    const t = await drawnWhole();
+  test("a portrait stopped while it was mounted again and then kept as it is leaves no markup behind, even when the next picture is stopped before it is mounted", async () => {
+    const t = await drawnWhole(30);
     const forecast = (t.ui as unknown as { _drawAhead: { unfinished?: unknown } })._drawAhead;
-    t.state.room = t.all - ONE / 2;
+    t.state.room = t.all - ONE * 1.5;
     await t.pass();
     t.state.room = t.all + ONE;
     t.draw(t.pictures);
     await until(() => t.counts.markups.size > 0, "the portrait mounted again");
     t.win.document.dispatchEvent(new t.win.Event("keydown"));
     expect(forecast.unfinished).toBeDefined();
-    t.state.room = t.all - ONE / 2;
+    t.state.room = t.all - ONE * 1.5;
     const mounts = t.counts.mounts;
+    const retain = t.playback.retain.bind(t.playback);
+    const kept: boolean[] = [];
+    t.playback.retain = (drawings, distance) => {
+      const answer = retain(drawings, distance);
+      if (distance === 20) {
+        kept.push(answer);
+        queueMicrotask(() => t.win.document.dispatchEvent(new t.win.Event("keydown")));
+      }
+      return answer;
+    };
     await t.pass();
+    expect(kept).toEqual([true]);
     expect(t.counts.mounts).toBe(mounts);
     expect(forecast.unfinished).toBeUndefined();
   });

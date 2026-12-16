@@ -1160,27 +1160,38 @@ export class MorphPlayback {
     return bytes;
   }
 
+  protected drawnAhead(key: string): Drawing | Outline | undefined {
+    return key.startsWith("outline ") ? this.outlines.get(key.slice("outline ".length)) : this.drawings.get(key);
+  }
+
   retain(drawings: ReadonlyMap<string, number>, distance: number): boolean {
     let missing = Infinity;
-    for (const [key, bytes] of drawings) {
-      const held = key.startsWith("outline ") ? this.outlines.get(key.slice("outline ".length)) : this.drawings.get(key);
-      if (!held) {
-        missing = Math.min(missing, bytes);
-        continue;
-      }
-      held.distance = held.stale || held.distance === undefined ? distance : Math.min(held.distance, distance);
-      held.stale = false;
-    }
+    for (const [key, bytes] of drawings) if (!this.drawnAhead(key)) missing = Math.min(missing, bytes);
     if (missing !== Infinity && this.fitsLastingly(missing, distance)) return false;
     this.makeRoom(0, 0);
     return true;
   }
 
-  beginForecast(changed = false) {
+  beginForecast(listed: readonly { drawings: ReadonlyMap<string, number>; distance: number }[] = [], changed = false) {
     if (changed) this.forgetRoom();
     for (const drawing of this.drawings.values()) drawing.stale = true;
     for (const outline of this.outlines.values()) if (outline.distance !== undefined) outline.stale = true;
+    for (const { drawings, distance } of listed) {
+      for (const key of drawings.keys()) {
+        const held = this.drawnAhead(key);
+        if (!held) continue;
+        held.distance = held.stale || held.distance === undefined ? distance : Math.min(held.distance, distance);
+        held.stale = false;
+      }
+    }
     this.makeRoom(0, 0);
+  }
+
+  outdate(drawings: ReadonlyMap<string, number>) {
+    for (const key of drawings.keys()) {
+      const held = this.drawnAhead(key);
+      if (held) held.stale = true;
+    }
   }
 
   endForecast() {
