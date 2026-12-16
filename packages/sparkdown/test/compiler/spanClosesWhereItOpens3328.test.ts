@@ -7,6 +7,11 @@ const PIECES = [
   "{x}", "{t[1]}", "{#{{1}}}", "{[[a]]}", "{x -- c}", "{",
   "<b>", "</b>", "<b", "[[x]]", "[[", "((y))", "`c`", "`",
   "/* c */", "/*", " // c", " > ", " >> ", " \\ ", " -> next", " .. ", "|", " end", "[", "]", " #t",
+  "\\]", "\\[", "\\*", "\\{", "\\->", "x",
+  "{) > b}", "{] | b}", "{end > b}", "{x until}", "{if a then b else c}", "{function() end}",
+  "{{x} > b}", "{{x}}", "{{1} | 2}", "{@/\"/}", "{\"}\"}", "{'{'}", "{f(x)}", "{f(g(x))}", "{(a}",
+  "{a = 1}", "{a :: T}", "{f<<T>>()}", "{--[[c]] x}", "{x --[[c]] [b}", "{x /*c*/}", "{ {1} }",
+  "{`a{b}`}", "{x -- c *}", "{\"a\" .. b}", "{) /*c*/ > b}", "{{x /*c*/} ] b}", "{end --[[c]] [b}",
 ];
 
 const random = (seed: number) => () => {
@@ -25,6 +30,7 @@ const PLACES: [where: string, script: (line: string) => string][] = [
   ["a display line", (line) => `scene start\n  ${line}\nend\n`],
   ["choice text", (line) => `scene start\n  choose\n    + ${line}\n      Done.\n  end\nend\n`],
   ["a suppression", (line) => `scene start\n  choose\n    + [${line}] x\n      Done.\n  end\nend\n`],
+  ["choice text after a suppression", (line) => `scene start\n  choose\n    + [x] ${line}\n      Done.\n  end\nend\n`],
   ["an alternator's arm", (line) => `scene start\n  cycle | ${line} | b end\nend\n`],
   ["a glued alternator's arm", (line) => `scene start\n  x .. cycle|${line}|b .. y\nend\n`],
 ];

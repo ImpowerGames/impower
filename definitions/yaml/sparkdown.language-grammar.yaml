@@ -461,30 +461,27 @@ variables:
   # see its neighbours. The begin's scan and the end both read this variable, so
   # a span ends at the closer its begin found.
   SPAN_CLOSER: (?:(?=\1)(?<![\s])(?!{{MARK_RUN_CAME_BEFORE}})\1(?![0-9\p{L}]|{{MARK_RUN_GOES_ON}}))
-  # lookaround: the opener's run (\1) again, and no more of its mark after it
-  # (MARK_RUN_GOES_ON), as SPAN_CLOSER reads a run's end.
-  SAME_RUN_AHEAD: (?:\1(?!{{MARK_RUN_GOES_ON}}))
-  # lookaround: a run that would open a span of the opener's own mark and length
-  # (SAME_RUN_AHEAD, as ANY_SPAN_OPEN reads it), which a span never holds; the
-  # scan stops there, so a closer pairs with the nearest such opener before it
-  # (`*a *b*` is `*a ` and bold `b`), and each part of a line of unclosed openers
-  # of one mark and length is scanned once.
-  SAME_SPAN_OPEN: (?:(?={{SAME_RUN_AHEAD}}){{ANY_SPAN_OPEN}})
-  # lookaround: a run of another mark than the opener's (\1) that could close a
+  # lookaround: a run that would open a span of the opener's mark (\2, the
+  # opener's first mark), whatever its length, where the scan stops: a span
+  # never holds an opener of its own mark, so a closer closes the nearest opener
+  # of its mark before it, and only where the two runs have one length (`*a *b*`
+  # is `*a ` and bold `b`; `**a *b** c*` is `**a ` and bold `b** c`). Each part of
+  # a line of unclosed openers of one mark is then scanned once. Rivals:
+  # SPAN_CLOSER, which the scan tries first at each position, and the nested
+  # spans' begins, which never open at the opener's mark.
+  SAME_SPAN_OPEN: (?:(?=\2){{ANY_SPAN_OPEN}})
+  # lookaround: a run of another mark than the opener's (\2) that could close a
   # span (as SPAN_CLOSER reads a closer), where a nested span's scan stops: the
   # span around it closes at a run like it, and a nested span that read past it
   # would still be open there. So a nested span never holds another span.
-  OTHER_RUN_CLOSES: (?:(?={{MARK_CHARACTER}})(?!\1|{{MARK_RUN_CAME_BEFORE}})(?<![\s]){{MARK_RUN}}(?![0-9\p{L}]|{{MARK_RUN_GOES_ON}}))
-  # lookaround: as SPAN_CLOSER, SAME_SPAN_OPEN and OTHER_RUN_CLOSES, for the
-  # opener of a nested span that a span's scan reads whole (_NESTED_SPAN_4_), in
-  # group 4.
-  SPAN_CLOSER_4: (?:(?=\4)(?<![\s])(?!{{MARK_RUN_CAME_BEFORE}})\4(?![0-9\p{L}]|{{MARK_RUN_GOES_ON}}))
-  # lookaround: as SPAN_CLOSER_4.
-  SAME_RUN_AHEAD_4: (?:\4(?!{{MARK_RUN_GOES_ON}}))
-  # lookaround: as SPAN_CLOSER_4.
-  SAME_SPAN_OPEN_4: (?:(?={{SAME_RUN_AHEAD_4}}){{ANY_SPAN_OPEN}})
-  # lookaround: as SPAN_CLOSER_4.
-  OTHER_RUN_CLOSES_4: (?:(?={{MARK_CHARACTER}})(?!\4|{{MARK_RUN_CAME_BEFORE}})(?<![\s]){{MARK_RUN}}(?![0-9\p{L}]|{{MARK_RUN_GOES_ON}}))
+  OTHER_RUN_CLOSES: (?:(?={{MARK_CHARACTER}})(?!\2|{{MARK_RUN_CAME_BEFORE}})(?<![\s]){{MARK_RUN}}(?![0-9\p{L}]|{{MARK_RUN_GOES_ON}}))
+  # lookaround: as SPAN_CLOSER, for the opener of a nested span that a span's
+  # scan reads whole (_NESTED_SPAN_5_), in group 5.
+  SPAN_CLOSER_5: (?:(?=\5)(?<![\s])(?!{{MARK_RUN_CAME_BEFORE}})\5(?![0-9\p{L}]|{{MARK_RUN_GOES_ON}}))
+  # lookaround: as SAME_SPAN_OPEN, for that nested span's mark, in group 6.
+  SAME_SPAN_OPEN_6: (?:(?=\6){{ANY_SPAN_OPEN}})
+  # lookaround: as OTHER_RUN_CLOSES, for that nested span's mark, in group 6.
+  OTHER_RUN_CLOSES_6: (?:(?={{MARK_CHARACTER}})(?!\6|{{MARK_RUN_CAME_BEFORE}})(?<![\s]){{MARK_RUN}}(?![0-9\p{L}]|{{MARK_RUN_GOES_ON}}))
   SCAN_COMMAND_CHARACTER: "[^<>()\\[\\]\\\\/\\r\\n]"
   # lookaround: a span's scan reads a text command (TextCommand), an image
   # command (ImageCommand) or an audio command (AudioCommand) whole when nothing
@@ -503,95 +500,134 @@ variables:
   TEXT_COMMAND_AFTER_OPEN: (?:(?!{{WS}}){{TEXT_COMMAND_CONTENT}}[>])
   # lookaround: as TEXT_COMMAND_AFTER_OPEN.
   SCAN_NOT_A_COMMAND: (?:[<](?!{{TEXT_COMMAND_AFTER_OPEN}})|\[(?!\[{{SPAN_DOUBLE_BRACKET_TEXT}}*\]\])|[(](?![(]{{SPAN_DOUBLE_PAREN_TEXT}}*[)][)]))
-  SPAN_SCAN_PIECE: (?:{{WORD}}|{{WS}}+|[\\][^\s\]]|{{CHOICE_PLAIN_TABLE_2}}|{{BLOCK_COMMENT_CLOSED}}|{{SCAN_TEXT_COMMAND}}|{{SCAN_IMAGE_COMMAND}}|{{SCAN_AUDIO_COMMAND}}|{{SCAN_NOT_A_COMMAND}})
   # lookaround: a Luau long string or block comment of level 1 ends at its
   # first `]=]` (LuauString, LuauComment), which its text leaves to it, as
   # SPAN_DOUBLE_BRACKET_TEXT leaves a level 0 one its `]]`.
   SCAN_LONG_TEXT_1: (?:[^\]\r\n]|\](?!=\]))
   SCAN_LONG_BRACKETS: (?:\[\[{{SPAN_DOUBLE_BRACKET_TEXT}}*\]\]|\[=\[{{SCAN_LONG_TEXT_1}}*\]=\])
-  SCAN_INTERPOLATION_CHARACTER: (?:{{SCAN_LONG_BRACKETS}}|[-][-]{{SCAN_LONG_BRACKETS}}|[/][*]|{{CHOICE_PLAIN_INTERPOLATION_CHARACTER}})
-  SCAN_TABLE_1: (?:[{]{{SCAN_INTERPOLATION_CHARACTER}}*[}])
-  SCAN_TABLE_2: (?:[{](?:{{SCAN_INTERPOLATION_CHARACTER}}|{{SCAN_TABLE_1}})*[}])
-  SCAN_TABLE_3: (?:[{](?:{{SCAN_INTERPOLATION_CHARACTER}}|{{SCAN_TABLE_2}})*[}])
-  SCAN_TABLE_4: (?:[{](?:{{SCAN_INTERPOLATION_CHARACTER}}|{{SCAN_TABLE_3}})*[}])
-  SCAN_INTERPOLATION: (?:[{](?:{{SCAN_INTERPOLATION_CHARACTER}}|{{SCAN_TABLE_4}})*[}])
-  OUTER_SPAN_SCAN_PIECE: (?:{{WORD}}|{{WS}}+|[\\][^\s\]]|{{SCAN_INTERPOLATION}}|{{BLOCK_COMMENT_CLOSED}}|{{SCAN_TEXT_COMMAND}}|{{SCAN_IMAGE_COMMAND}}|{{SCAN_AUDIO_COMMAND}}|{{SCAN_NOT_A_COMMAND}})
+  # lookaround: a whole Luau word (LUAU_NAME_END) that ends an interpolation
+  # before its `}` (LUAU_NOT_BRACE_CLOSER) or opens a statement, declaration or
+  # alternator (LuauExpressionDeclarations, LuauAlternatorBlocks,
+  # LuauTernaryExpression, LuauReturnStatement) whose end may lie past the `}`.
+  # Rival: SCAN_LUAU_NAME, which reads any other word; a word is read whole, so
+  # only a look at its first letter tells it from a name.
+  SCAN_LUAU_KEYWORD: (?:(?:animation|break|chain|component|const|continue|cycle|define|do|else|elseif|end|export|for|framing|function|goto|if|in|layout|local|match|morph|plural|queue|repeat|return|screen|shuffle|store|stream|style|theme|then|type|until|while){{LUAU_NAME_END}})
+  # lookaround: a Luau name read whole (LUAU_NAME_END), so no keyword hides
+  # inside a word the scan has split. Rival: SCAN_LUAU_KEYWORD.
+  SCAN_LUAU_NAME: (?:(?!{{SCAN_LUAU_KEYWORD}})[a-zA-Z_][a-zA-Z0-9_]*{{LUAU_NAME_END}})
+  SCAN_LUAU_DOUBLE_QUOTED: (?:["](?:[^"\\{}\r\n]|[\\][^\r\n{}])*["])
+  SCAN_LUAU_SINGLE_QUOTED: (?:['](?:[^'\\{}\r\n]|[\\][^\r\n{}])*['])
+  SCAN_LUAU_BACKTICK_QUOTED: (?:[`](?:[^`\\{}\r\n]|[\\][^\r\n{}])*[`])
+  # lookaround: a piece of Luau code that ends where
+  # LuauInterpolatedStringExpression, LuauTable and LuauParenthetical read it to
+  # end, and opens nothing that reads on past their closer: a name, a number,
+  # whitespace, a string in quotes or backticks holding no brace
+  # (LuauDoubleQuotedStringInterpolation and LuauInterpolatedString read a brace
+  # in one), a long string or block comment (LuauString, LuauBlockComment) and an
+  # operator. A `--` with no long bracket (LuauLineComment), a lone `=`
+  # (LuauAssignmentOperation, LuauExplicitStatementMark), `<<`
+  # (LuauGenericsInstantiation), `::` (LuauTypeCastOperation), `@`
+  # (LuauRegexLiteral, LuauAttribute), a backslash and any other character are
+  # pieces no step takes. A number is read whole, so no split of it is tried
+  # again.
+  SCAN_LUAU_ATOM: (?:{{SCAN_LUAU_NAME}}|[0-9]+(?![0-9])|{{WS}}|{{SCAN_LUAU_DOUBLE_QUOTED}}|{{SCAN_LUAU_SINGLE_QUOTED}}|{{SCAN_LUAU_BACKTICK_QUOTED}}|(?:[-][-])?{{SCAN_LONG_BRACKETS}}|[=~<>]=|[+*/%^#.,;>]|[-](?![-])|[<](?![<])|[:](?![:]))
+  # lookaround: a parenthetical (LuauParenthetical), an index or a table
+  # (LuauTable) of pieces, which ends at its own closer and closes nothing
+  # early; an index is no long string (LuauString), and a table no call
+  # (LuauFunctionCallShorthand).
+  SCAN_LUAU_GROUP: (?:[(]{{SCAN_LUAU_ATOM}}*[)]|\[(?![\[=]){{SCAN_LUAU_ATOM}}*\]|[{](?![{]){{SCAN_LUAU_ATOM}}*[}])
+  SCAN_LUAU_PART: (?:{{SCAN_LUAU_ATOM}}|{{SCAN_LUAU_GROUP}})
+  # lookaround: an interpolation LuauInterpolatedStringExpression reads to its
+  # `}` (an empty `{}` is none), whose pieces and groups close nothing early and
+  # whose groups hold no group, or a call LuauFunctionCallShorthand reads to its
+  # `}}`, holding pieces alone. CHOICE_PLAIN_INTERPOLATION reads each to the
+  # same `}` or not at all, and any other `{` is one the scan cannot follow.
+  SCAN_INTERPOLATION: (?:[{](?![{}]){{SCAN_LUAU_PART}}*[}]|[{][{]{{SCAN_LUAU_ATOM}}*[}][}])
+  # lookaround: an escape (Escape, CHOICE_START_TEXT_ESCAPE and its siblings) is
+  # a backslash and the character after it, except a dash that begins an arrow,
+  # where a choice region's escape takes the backslash alone and the arrow ends
+  # the region (CHOICE_START_TEXT_END).
+  SPAN_SCAN_PIECE: (?:{{WORD}}|{{WS}}+|[\\](?![-][>])[^\s]|{{SCAN_INTERPOLATION}}|{{BLOCK_COMMENT_CLOSED}}|{{SCAN_TEXT_COMMAND}}|{{SCAN_IMAGE_COMMAND}}|{{SCAN_AUDIO_COMMAND}}|{{SCAN_NOT_A_COMMAND}})
   SPAN_SCAN_CHARACTER: "[^\\r\\n{<\\[(]"
-  # lookaround: as _CODE_SPAN_2_, in group 6.
-  CODE_SPAN_OTHER_RUN_6: (?:(?!\6{{BACKTICK_RUN_END}})[`]+(?![`]))
-  CODE_SPAN_BODY_6: (?:(?:{{RAW_CHARACTER}}|{{CODE_SPAN_OTHER_RUN_6}})+)
-  # lookaround: as _CODE_SPAN_2_, in group 6.
-  CODE_SPAN_TEXT_6: (?:{{CODE_SPAN_BODY_6}}\6(?![`]))
-  # lookaround: as _CODE_SPAN_2_, in group 6.
-  _CODE_SPAN_6_: (?:(?<![`])([`]+)(?![`])(?:{{CODE_SPAN_TEXT_6}}|(?!{{CODE_SPAN_TEXT_6}}))|{{CODE_SPAN_RUN_TEXT}})
+  # lookaround: as _CODE_SPAN_2_, in group 4.
+  CODE_SPAN_OTHER_RUN_4: (?:(?!\4{{BACKTICK_RUN_END}})[`]+(?![`]))
+  CODE_SPAN_BODY_4: (?:(?:{{RAW_CHARACTER}}|{{CODE_SPAN_OTHER_RUN_4}})+)
+  # lookaround: as _CODE_SPAN_2_, in group 4.
+  CODE_SPAN_TEXT_4: (?:{{CODE_SPAN_BODY_4}}\4(?![`]))
+  # lookaround: as _CODE_SPAN_2_, in group 4.
+  _CODE_SPAN_4_: (?:(?<![`])([`]+)(?![`])(?:{{CODE_SPAN_TEXT_4}}|(?!{{CODE_SPAN_TEXT_4}}))|{{CODE_SPAN_RUN_TEXT}})
+  # lookaround: as _CODE_SPAN_2_, in group 8.
+  CODE_SPAN_OTHER_RUN_8: (?:(?!\8{{BACKTICK_RUN_END}})[`]+(?![`]))
+  CODE_SPAN_BODY_8: (?:(?:{{RAW_CHARACTER}}|{{CODE_SPAN_OTHER_RUN_8}})+)
+  # lookaround: as _CODE_SPAN_2_, in group 8.
+  CODE_SPAN_TEXT_8: (?:{{CODE_SPAN_BODY_8}}\8(?![`]))
+  # lookaround: as _CODE_SPAN_2_, in group 8.
+  _CODE_SPAN_8_: (?:(?<![`])([`]+)(?![`])(?:{{CODE_SPAN_TEXT_8}}|(?!{{CODE_SPAN_TEXT_8}}))|{{CODE_SPAN_RUN_TEXT}})
   # lookaround: the scan takes the unit at its position and no other: a
   # lookahead never gives back what it matched, so a scan that meets no closer
   # is refused in one pass, never by reading the units another way. A unit a span
   # reads whole is one step, so a mark inside it closes nothing: a code span
-  # (Raw, as _CODE_SPAN_3_ reads it in group 3), an escape (Escape; a `\]` is two
-  # characters, since a suppression's `]` is not escaped), an interpolation that
-  # nests no table inside a table (CHOICE_PLAIN_TABLE_2, which
-  # LuauInterpolatedStringExpression reads to the same `}`), a block comment
-  # closed on its line (SparkdownBlockComment), and a command (SCAN_TEXT_COMMAND
-  # and its siblings), all in SPAN_SCAN_PIECE. A span that no span holds reads an
-  # interpolation further (OUTER_SPAN_SCAN_PIECE): braces nested up to five deep
-  # and Luau long strings and block comments of level 0 or 1 on its line
-  # (SCAN_INTERPOLATION). A word is one step, as Word reads it, so the scan looks
-  # for a closer and the region's end only where the span's end is tried. A run
-  # of whitespace is one step, so the region's end, which may begin with
-  # whitespace, is looked for once before it. Another `{`, such as an
-  # interpolation holding a Luau line comment, or a command those do not read
-  # whole, is a unit the scan cannot follow, and no step takes it
-  # (SPAN_SCAN_CHARACTER), so the scan stops there and the mark is text.
-  _SPAN_STEP_: (?:(?=({{SPAN_SCAN_PIECE}}|{{_CODE_SPAN_3_}}|{{SPAN_SCAN_CHARACTER}}))\2)
-  # lookaround: as _SPAN_STEP_, inside _NESTED_SPAN_4_, whose groups follow the
-  # begin's own three.
-  _SPAN_STEP_5_: (?:(?=({{SPAN_SCAN_PIECE}}|{{_CODE_SPAN_6_}}|{{SPAN_SCAN_CHARACTER}}))\5)
+  # (Raw, as _CODE_SPAN_4_ reads it in group 4), an escape of any character but
+  # whitespace (Escape and each choice region's escape), an interpolation
+  # (SCAN_INTERPOLATION), a block comment closed on its line
+  # (SparkdownBlockComment) and a command (SCAN_TEXT_COMMAND and its siblings),
+  # all in SPAN_SCAN_PIECE. A word is one step, as Word reads it, so the scan
+  # looks for a closer and the region's end only where the span's end is tried.
+  # A run of whitespace is one step, so the region's end, which may begin with
+  # whitespace, is looked for once before it. A `{` that starts no interpolation
+  # SCAN_INTERPOLATION reads, or a command those do not read whole, is a unit
+  # the scan cannot follow, and no step takes it (SPAN_SCAN_CHARACTER), so the
+  # scan stops there and the mark is text.
+  _SPAN_STEP_3_: (?:(?=({{SPAN_SCAN_PIECE}}|{{_CODE_SPAN_4_}}|{{SPAN_SCAN_CHARACTER}}))\3)
+  # lookaround: as _SPAN_STEP_3_, inside _NESTED_SPAN_5_, whose groups follow the
+  # begin's own four.
+  _SPAN_STEP_7_: (?:(?=({{SPAN_SCAN_PIECE}}|{{_CODE_SPAN_8_}}|{{SPAN_SCAN_CHARACTER}}))\7)
   # lookaround: a span opens where its closer (SPAN_CLOSER) follows before the
   # end of its text (SPAN_END) and before a run that opens a span of its mark
   # (SAME_SPAN_OPEN). Rivals: Punctuation, which reads the mark as text, and the
   # end, which a Scoped rule cannot give back once its begin has opened. A
-  # nested span the span holds is read whole (_NESTED_SPAN_4_), since the span's
-  # end is not tried while it is open. The begin's groups are the opener (1), the
-  # scan's unit (2), a code span's run (3) and the nested span's (4 to 6). Each
-  # region's spans read the shared variables with that region's end.
-  _SPAN_CLOSES_AHEAD_: (?:(?:(?!{{SPAN_END}}|{{SAME_SPAN_OPEN}})(?=({{OUTER_SPAN_SCAN_PIECE}}|{{_CODE_SPAN_3_}}|{{_NESTED_SPAN_4_}}|{{SPAN_SCAN_CHARACTER}}))\2)*?{{SPAN_CLOSER}})
-  # lookaround: a nested span a span's scan reads whole, from its opener to its
-  # closer, as _NESTED_SPAN_CLOSES_AHEAD_ finds them.
-  _NESTED_SPAN_4_: (?:(?={{MARK_CHARACTER}})({{ANY_SPAN_OPEN}})(?:(?!{{SPAN_END}}|{{SAME_SPAN_OPEN_4}}|{{OTHER_RUN_CLOSES_4}}){{_SPAN_STEP_5_}})*?{{SPAN_CLOSER_4}})
+  # nested span the span holds is read whole (_NESTED_SPAN_5_), since the span's
+  # end is not tried while it is open. The begin's groups are the opener (1),
+  # its mark (2), the scan's unit (3), a code span's run (4) and the nested
+  # span's (5 to 8). Each region's spans read the shared variables with that
+  # region's end.
+  _SPAN_CLOSES_AHEAD_: (?:(?:(?!{{SPAN_END}}|{{SAME_SPAN_OPEN}})(?=({{SPAN_SCAN_PIECE}}|{{_CODE_SPAN_4_}}|{{_NESTED_SPAN_5_}}|{{SPAN_SCAN_CHARACTER}}))\3)*?{{SPAN_CLOSER}})
+  # lookaround: a nested span a span's scan reads whole, from its opener (5) and
+  # mark (6) to its closer, as _NESTED_SPAN_CLOSES_AHEAD_ finds them.
+  _NESTED_SPAN_5_: (?:((?=({{MARK_CHARACTER}})){{ANY_SPAN_OPEN}})(?:(?!{{SPAN_END}}|{{SAME_SPAN_OPEN_6}}|{{OTHER_RUN_CLOSES_6}}){{_SPAN_STEP_7_}})*?{{SPAN_CLOSER_5}})
   # lookaround: as _SPAN_CLOSES_AHEAD_, inside another span, where the scan also
   # stops at a run of another mark that could close a span (OTHER_RUN_CLOSES).
-  _NESTED_SPAN_CLOSES_AHEAD_: (?:(?:(?!{{SPAN_END}}|{{SAME_SPAN_OPEN}}|{{OTHER_RUN_CLOSES}}){{_SPAN_STEP_}})*?{{SPAN_CLOSER}})
+  _NESTED_SPAN_CLOSES_AHEAD_: (?:(?:(?!{{SPAN_END}}|{{SAME_SPAN_OPEN}}|{{OTHER_RUN_CLOSES}}){{_SPAN_STEP_3_}})*?{{SPAN_CLOSER}})
   # lookaround: as _SPAN_CLOSES_AHEAD_, in a one-line alternator's arm (ARM_SPAN_END).
-  _ARM_SPAN_CLOSES_AHEAD_: (?:(?:(?!{{ARM_SPAN_END}}|{{SAME_SPAN_OPEN}})(?=({{OUTER_SPAN_SCAN_PIECE}}|{{_CODE_SPAN_3_}}|{{_ARM_NESTED_SPAN_4_}}|{{SPAN_SCAN_CHARACTER}}))\2)*?{{SPAN_CLOSER}})
-  # lookaround: as _NESTED_SPAN_4_, in a one-line alternator's arm (ARM_SPAN_END).
-  _ARM_NESTED_SPAN_4_: (?:(?={{MARK_CHARACTER}})({{ANY_SPAN_OPEN}})(?:(?!{{ARM_SPAN_END}}|{{SAME_SPAN_OPEN_4}}|{{OTHER_RUN_CLOSES_4}}){{_SPAN_STEP_5_}})*?{{SPAN_CLOSER_4}})
+  _ARM_SPAN_CLOSES_AHEAD_: (?:(?:(?!{{ARM_SPAN_END}}|{{SAME_SPAN_OPEN}})(?=({{SPAN_SCAN_PIECE}}|{{_CODE_SPAN_4_}}|{{_ARM_NESTED_SPAN_5_}}|{{SPAN_SCAN_CHARACTER}}))\3)*?{{SPAN_CLOSER}})
+  # lookaround: as _NESTED_SPAN_5_, in a one-line alternator's arm (ARM_SPAN_END).
+  _ARM_NESTED_SPAN_5_: (?:((?=({{MARK_CHARACTER}})){{ANY_SPAN_OPEN}})(?:(?!{{ARM_SPAN_END}}|{{SAME_SPAN_OPEN_6}}|{{OTHER_RUN_CLOSES_6}}){{_SPAN_STEP_7_}})*?{{SPAN_CLOSER_5}})
   # lookaround: as _NESTED_SPAN_CLOSES_AHEAD_, in a one-line alternator's arm (ARM_SPAN_END).
-  _ARM_NESTED_SPAN_CLOSES_AHEAD_: (?:(?:(?!{{ARM_SPAN_END}}|{{SAME_SPAN_OPEN}}|{{OTHER_RUN_CLOSES}}){{_SPAN_STEP_}})*?{{SPAN_CLOSER}})
+  _ARM_NESTED_SPAN_CLOSES_AHEAD_: (?:(?:(?!{{ARM_SPAN_END}}|{{SAME_SPAN_OPEN}}|{{OTHER_RUN_CLOSES}}){{_SPAN_STEP_3_}})*?{{SPAN_CLOSER}})
   # lookaround: as _SPAN_CLOSES_AHEAD_, in a glued alternator's arm (GLUED_ARM_SPAN_END).
-  _GLUED_ARM_SPAN_CLOSES_AHEAD_: (?:(?:(?!{{GLUED_ARM_SPAN_END}}|{{SAME_SPAN_OPEN}})(?=({{OUTER_SPAN_SCAN_PIECE}}|{{_CODE_SPAN_3_}}|{{_GLUED_ARM_NESTED_SPAN_4_}}|{{SPAN_SCAN_CHARACTER}}))\2)*?{{SPAN_CLOSER}})
-  # lookaround: as _NESTED_SPAN_4_, in a glued alternator's arm (GLUED_ARM_SPAN_END).
-  _GLUED_ARM_NESTED_SPAN_4_: (?:(?={{MARK_CHARACTER}})({{ANY_SPAN_OPEN}})(?:(?!{{GLUED_ARM_SPAN_END}}|{{SAME_SPAN_OPEN_4}}|{{OTHER_RUN_CLOSES_4}}){{_SPAN_STEP_5_}})*?{{SPAN_CLOSER_4}})
+  _GLUED_ARM_SPAN_CLOSES_AHEAD_: (?:(?:(?!{{GLUED_ARM_SPAN_END}}|{{SAME_SPAN_OPEN}})(?=({{SPAN_SCAN_PIECE}}|{{_CODE_SPAN_4_}}|{{_GLUED_ARM_NESTED_SPAN_5_}}|{{SPAN_SCAN_CHARACTER}}))\3)*?{{SPAN_CLOSER}})
+  # lookaround: as _NESTED_SPAN_5_, in a glued alternator's arm (GLUED_ARM_SPAN_END).
+  _GLUED_ARM_NESTED_SPAN_5_: (?:((?=({{MARK_CHARACTER}})){{ANY_SPAN_OPEN}})(?:(?!{{GLUED_ARM_SPAN_END}}|{{SAME_SPAN_OPEN_6}}|{{OTHER_RUN_CLOSES_6}}){{_SPAN_STEP_7_}})*?{{SPAN_CLOSER_5}})
   # lookaround: as _NESTED_SPAN_CLOSES_AHEAD_, in a glued alternator's arm (GLUED_ARM_SPAN_END).
-  _GLUED_ARM_NESTED_SPAN_CLOSES_AHEAD_: (?:(?:(?!{{GLUED_ARM_SPAN_END}}|{{SAME_SPAN_OPEN}}|{{OTHER_RUN_CLOSES}}){{_SPAN_STEP_}})*?{{SPAN_CLOSER}})
+  _GLUED_ARM_NESTED_SPAN_CLOSES_AHEAD_: (?:(?:(?!{{GLUED_ARM_SPAN_END}}|{{SAME_SPAN_OPEN}}|{{OTHER_RUN_CLOSES}}){{_SPAN_STEP_3_}})*?{{SPAN_CLOSER}})
   # lookaround: as _SPAN_CLOSES_AHEAD_, in ChoiceStartText (CHOICE_START_SPAN_END).
-  _CHOICE_START_SPAN_CLOSES_AHEAD_: (?:(?:(?!{{CHOICE_START_SPAN_END}}|{{SAME_SPAN_OPEN}})(?=({{OUTER_SPAN_SCAN_PIECE}}|{{_CODE_SPAN_3_}}|{{_CHOICE_START_NESTED_SPAN_4_}}|{{SPAN_SCAN_CHARACTER}}))\2)*?{{SPAN_CLOSER}})
-  # lookaround: as _NESTED_SPAN_4_, in ChoiceStartText (CHOICE_START_SPAN_END).
-  _CHOICE_START_NESTED_SPAN_4_: (?:(?={{MARK_CHARACTER}})({{ANY_SPAN_OPEN}})(?:(?!{{CHOICE_START_SPAN_END}}|{{SAME_SPAN_OPEN_4}}|{{OTHER_RUN_CLOSES_4}}){{_SPAN_STEP_5_}})*?{{SPAN_CLOSER_4}})
+  _CHOICE_START_SPAN_CLOSES_AHEAD_: (?:(?:(?!{{CHOICE_START_SPAN_END}}|{{SAME_SPAN_OPEN}})(?=({{SPAN_SCAN_PIECE}}|{{_CODE_SPAN_4_}}|{{_CHOICE_START_NESTED_SPAN_5_}}|{{SPAN_SCAN_CHARACTER}}))\3)*?{{SPAN_CLOSER}})
+  # lookaround: as _NESTED_SPAN_5_, in ChoiceStartText (CHOICE_START_SPAN_END).
+  _CHOICE_START_NESTED_SPAN_5_: (?:((?=({{MARK_CHARACTER}})){{ANY_SPAN_OPEN}})(?:(?!{{CHOICE_START_SPAN_END}}|{{SAME_SPAN_OPEN_6}}|{{OTHER_RUN_CLOSES_6}}){{_SPAN_STEP_7_}})*?{{SPAN_CLOSER_5}})
   # lookaround: as _NESTED_SPAN_CLOSES_AHEAD_, in ChoiceStartText (CHOICE_START_SPAN_END).
-  _CHOICE_START_NESTED_SPAN_CLOSES_AHEAD_: (?:(?:(?!{{CHOICE_START_SPAN_END}}|{{SAME_SPAN_OPEN}}|{{OTHER_RUN_CLOSES}}){{_SPAN_STEP_}})*?{{SPAN_CLOSER}})
+  _CHOICE_START_NESTED_SPAN_CLOSES_AHEAD_: (?:(?:(?!{{CHOICE_START_SPAN_END}}|{{SAME_SPAN_OPEN}}|{{OTHER_RUN_CLOSES}}){{_SPAN_STEP_3_}})*?{{SPAN_CLOSER}})
   # lookaround: as _SPAN_CLOSES_AHEAD_, in ChoiceOnlyText (CHOICE_ONLY_SPAN_END).
-  _CHOICE_ONLY_SPAN_CLOSES_AHEAD_: (?:(?:(?!{{CHOICE_ONLY_SPAN_END}}|{{SAME_SPAN_OPEN}})(?=({{OUTER_SPAN_SCAN_PIECE}}|{{_CODE_SPAN_3_}}|{{_CHOICE_ONLY_NESTED_SPAN_4_}}|{{SPAN_SCAN_CHARACTER}}))\2)*?{{SPAN_CLOSER}})
-  # lookaround: as _NESTED_SPAN_4_, in ChoiceOnlyText (CHOICE_ONLY_SPAN_END).
-  _CHOICE_ONLY_NESTED_SPAN_4_: (?:(?={{MARK_CHARACTER}})({{ANY_SPAN_OPEN}})(?:(?!{{CHOICE_ONLY_SPAN_END}}|{{SAME_SPAN_OPEN_4}}|{{OTHER_RUN_CLOSES_4}}){{_SPAN_STEP_5_}})*?{{SPAN_CLOSER_4}})
+  _CHOICE_ONLY_SPAN_CLOSES_AHEAD_: (?:(?:(?!{{CHOICE_ONLY_SPAN_END}}|{{SAME_SPAN_OPEN}})(?=({{SPAN_SCAN_PIECE}}|{{_CODE_SPAN_4_}}|{{_CHOICE_ONLY_NESTED_SPAN_5_}}|{{SPAN_SCAN_CHARACTER}}))\3)*?{{SPAN_CLOSER}})
+  # lookaround: as _NESTED_SPAN_5_, in ChoiceOnlyText (CHOICE_ONLY_SPAN_END).
+  _CHOICE_ONLY_NESTED_SPAN_5_: (?:((?=({{MARK_CHARACTER}})){{ANY_SPAN_OPEN}})(?:(?!{{CHOICE_ONLY_SPAN_END}}|{{SAME_SPAN_OPEN_6}}|{{OTHER_RUN_CLOSES_6}}){{_SPAN_STEP_7_}})*?{{SPAN_CLOSER_5}})
   # lookaround: as _NESTED_SPAN_CLOSES_AHEAD_, in ChoiceOnlyText (CHOICE_ONLY_SPAN_END).
-  _CHOICE_ONLY_NESTED_SPAN_CLOSES_AHEAD_: (?:(?:(?!{{CHOICE_ONLY_SPAN_END}}|{{SAME_SPAN_OPEN}}|{{OTHER_RUN_CLOSES}}){{_SPAN_STEP_}})*?{{SPAN_CLOSER}})
+  _CHOICE_ONLY_NESTED_SPAN_CLOSES_AHEAD_: (?:(?:(?!{{CHOICE_ONLY_SPAN_END}}|{{SAME_SPAN_OPEN}}|{{OTHER_RUN_CLOSES}}){{_SPAN_STEP_3_}})*?{{SPAN_CLOSER}})
   # lookaround: as _SPAN_CLOSES_AHEAD_, in ChoiceInnerText (CHOICE_INNER_SPAN_END).
-  _CHOICE_INNER_SPAN_CLOSES_AHEAD_: (?:(?:(?!{{CHOICE_INNER_SPAN_END}}|{{SAME_SPAN_OPEN}})(?=({{OUTER_SPAN_SCAN_PIECE}}|{{_CODE_SPAN_3_}}|{{_CHOICE_INNER_NESTED_SPAN_4_}}|{{SPAN_SCAN_CHARACTER}}))\2)*?{{SPAN_CLOSER}})
-  # lookaround: as _NESTED_SPAN_4_, in ChoiceInnerText (CHOICE_INNER_SPAN_END).
-  _CHOICE_INNER_NESTED_SPAN_4_: (?:(?={{MARK_CHARACTER}})({{ANY_SPAN_OPEN}})(?:(?!{{CHOICE_INNER_SPAN_END}}|{{SAME_SPAN_OPEN_4}}|{{OTHER_RUN_CLOSES_4}}){{_SPAN_STEP_5_}})*?{{SPAN_CLOSER_4}})
+  _CHOICE_INNER_SPAN_CLOSES_AHEAD_: (?:(?:(?!{{CHOICE_INNER_SPAN_END}}|{{SAME_SPAN_OPEN}})(?=({{SPAN_SCAN_PIECE}}|{{_CODE_SPAN_4_}}|{{_CHOICE_INNER_NESTED_SPAN_5_}}|{{SPAN_SCAN_CHARACTER}}))\3)*?{{SPAN_CLOSER}})
+  # lookaround: as _NESTED_SPAN_5_, in ChoiceInnerText (CHOICE_INNER_SPAN_END).
+  _CHOICE_INNER_NESTED_SPAN_5_: (?:((?=({{MARK_CHARACTER}})){{ANY_SPAN_OPEN}})(?:(?!{{CHOICE_INNER_SPAN_END}}|{{SAME_SPAN_OPEN_6}}|{{OTHER_RUN_CLOSES_6}}){{_SPAN_STEP_7_}})*?{{SPAN_CLOSER_5}})
   # lookaround: as _NESTED_SPAN_CLOSES_AHEAD_, in ChoiceInnerText (CHOICE_INNER_SPAN_END).
-  _CHOICE_INNER_NESTED_SPAN_CLOSES_AHEAD_: (?:(?:(?!{{CHOICE_INNER_SPAN_END}}|{{SAME_SPAN_OPEN}}|{{OTHER_RUN_CLOSES}}){{_SPAN_STEP_}})*?{{SPAN_CLOSER}})
+  _CHOICE_INNER_NESTED_SPAN_CLOSES_AHEAD_: (?:(?:(?!{{CHOICE_INNER_SPAN_END}}|{{SAME_SPAN_OPEN}}|{{OTHER_RUN_CLOSES}}){{_SPAN_STEP_3_}})*?{{SPAN_CLOSER}})
   # lookaround: Raw's text runs to the line's end or a chain mark that ends the
   # line; a `>`, a comment opener or a bar inside a code span is its text, so
   # Raw stops at RAW_END where a styled span stops at SPAN_END.
@@ -1766,7 +1802,7 @@ repository:
   ChoiceStartUnderline:
     tag: link
     name: markup.other.underline.sd
-    begin: ({{UNDERSCORE_OPEN}})(?={{_CHOICE_START_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{UNDERSCORE_OPEN}})(?={{_CHOICE_START_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -1792,7 +1828,7 @@ repository:
   ChoiceStartBold:
     tag: strong
     name: markup.other.bold.sd
-    begin: ({{STAR_OPEN}})(?={{_CHOICE_START_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{STAR_OPEN}})(?={{_CHOICE_START_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -1818,7 +1854,7 @@ repository:
   ChoiceStartItalic:
     tag: emphasis
     name: markup.other.italic.sd
-    begin: ({{SLASH_OPEN}})(?={{_CHOICE_START_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{SLASH_OPEN}})(?={{_CHOICE_START_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -1844,7 +1880,7 @@ repository:
   ChoiceStartStrikethrough:
     tag: strikethrough
     name: markup.other.strikethrough.sd
-    begin: ({{DASH_OPEN}})(?={{_CHOICE_START_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{DASH_OPEN}})(?={{_CHOICE_START_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -1870,7 +1906,7 @@ repository:
   ChoiceStartCentered:
     tag: monospace
     name: constant.character.escape.centered.sd
-    begin: ({{CARET_OPEN}})(?={{_CHOICE_START_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{CARET_OPEN}})(?={{_CHOICE_START_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -1896,7 +1932,7 @@ repository:
   ChoiceStartEmphasisTilde:
     tag: quote
     name: markup.emphasis.tilde.sd
-    begin: ({{TILDE_OPEN}})(?={{_CHOICE_START_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{TILDE_OPEN}})(?={{_CHOICE_START_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -1922,7 +1958,7 @@ repository:
   ChoiceStartEmphasisColon:
     tag: quote
     name: markup.emphasis.colon.sd
-    begin: ({{COLON_OPEN}})(?={{_CHOICE_START_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{COLON_OPEN}})(?={{_CHOICE_START_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -1948,7 +1984,7 @@ repository:
   ChoiceStartNestedUnderline:
     tag: link
     name: markup.other.underline.sd
-    begin: ({{UNDERSCORE_OPEN}})(?={{_CHOICE_START_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{UNDERSCORE_OPEN}})(?={{_CHOICE_START_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -1968,7 +2004,7 @@ repository:
   ChoiceStartNestedBold:
     tag: strong
     name: markup.other.bold.sd
-    begin: ({{STAR_OPEN}})(?={{_CHOICE_START_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{STAR_OPEN}})(?={{_CHOICE_START_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -1988,7 +2024,7 @@ repository:
   ChoiceStartNestedItalic:
     tag: emphasis
     name: markup.other.italic.sd
-    begin: ({{SLASH_OPEN}})(?={{_CHOICE_START_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{SLASH_OPEN}})(?={{_CHOICE_START_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -2008,7 +2044,7 @@ repository:
   ChoiceStartNestedStrikethrough:
     tag: strikethrough
     name: markup.other.strikethrough.sd
-    begin: ({{DASH_OPEN}})(?={{_CHOICE_START_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{DASH_OPEN}})(?={{_CHOICE_START_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -2028,7 +2064,7 @@ repository:
   ChoiceStartNestedCentered:
     tag: monospace
     name: constant.character.escape.centered.sd
-    begin: ({{CARET_OPEN}})(?={{_CHOICE_START_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{CARET_OPEN}})(?={{_CHOICE_START_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -2048,7 +2084,7 @@ repository:
   ChoiceStartNestedEmphasisTilde:
     tag: quote
     name: markup.emphasis.tilde.sd
-    begin: ({{TILDE_OPEN}})(?={{_CHOICE_START_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{TILDE_OPEN}})(?={{_CHOICE_START_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -2068,7 +2104,7 @@ repository:
   ChoiceStartNestedEmphasisColon:
     tag: quote
     name: markup.emphasis.colon.sd
-    begin: ({{COLON_OPEN}})(?={{_CHOICE_START_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{COLON_OPEN}})(?={{_CHOICE_START_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -2136,7 +2172,7 @@ repository:
   ChoiceOnlyUnderline:
     tag: link
     name: markup.other.underline.sd
-    begin: ({{UNDERSCORE_OPEN}})(?={{_CHOICE_ONLY_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{UNDERSCORE_OPEN}})(?={{_CHOICE_ONLY_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -2162,7 +2198,7 @@ repository:
   ChoiceOnlyBold:
     tag: strong
     name: markup.other.bold.sd
-    begin: ({{STAR_OPEN}})(?={{_CHOICE_ONLY_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{STAR_OPEN}})(?={{_CHOICE_ONLY_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -2188,7 +2224,7 @@ repository:
   ChoiceOnlyItalic:
     tag: emphasis
     name: markup.other.italic.sd
-    begin: ({{SLASH_OPEN}})(?={{_CHOICE_ONLY_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{SLASH_OPEN}})(?={{_CHOICE_ONLY_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -2214,7 +2250,7 @@ repository:
   ChoiceOnlyStrikethrough:
     tag: strikethrough
     name: markup.other.strikethrough.sd
-    begin: ({{DASH_OPEN}})(?={{_CHOICE_ONLY_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{DASH_OPEN}})(?={{_CHOICE_ONLY_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -2240,7 +2276,7 @@ repository:
   ChoiceOnlyCentered:
     tag: monospace
     name: constant.character.escape.centered.sd
-    begin: ({{CARET_OPEN}})(?={{_CHOICE_ONLY_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{CARET_OPEN}})(?={{_CHOICE_ONLY_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -2266,7 +2302,7 @@ repository:
   ChoiceOnlyEmphasisTilde:
     tag: quote
     name: markup.emphasis.tilde.sd
-    begin: ({{TILDE_OPEN}})(?={{_CHOICE_ONLY_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{TILDE_OPEN}})(?={{_CHOICE_ONLY_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -2292,7 +2328,7 @@ repository:
   ChoiceOnlyEmphasisColon:
     tag: quote
     name: markup.emphasis.colon.sd
-    begin: ({{COLON_OPEN}})(?={{_CHOICE_ONLY_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{COLON_OPEN}})(?={{_CHOICE_ONLY_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -2318,7 +2354,7 @@ repository:
   ChoiceOnlyNestedUnderline:
     tag: link
     name: markup.other.underline.sd
-    begin: ({{UNDERSCORE_OPEN}})(?={{_CHOICE_ONLY_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{UNDERSCORE_OPEN}})(?={{_CHOICE_ONLY_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -2338,7 +2374,7 @@ repository:
   ChoiceOnlyNestedBold:
     tag: strong
     name: markup.other.bold.sd
-    begin: ({{STAR_OPEN}})(?={{_CHOICE_ONLY_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{STAR_OPEN}})(?={{_CHOICE_ONLY_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -2358,7 +2394,7 @@ repository:
   ChoiceOnlyNestedItalic:
     tag: emphasis
     name: markup.other.italic.sd
-    begin: ({{SLASH_OPEN}})(?={{_CHOICE_ONLY_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{SLASH_OPEN}})(?={{_CHOICE_ONLY_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -2378,7 +2414,7 @@ repository:
   ChoiceOnlyNestedStrikethrough:
     tag: strikethrough
     name: markup.other.strikethrough.sd
-    begin: ({{DASH_OPEN}})(?={{_CHOICE_ONLY_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{DASH_OPEN}})(?={{_CHOICE_ONLY_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -2398,7 +2434,7 @@ repository:
   ChoiceOnlyNestedCentered:
     tag: monospace
     name: constant.character.escape.centered.sd
-    begin: ({{CARET_OPEN}})(?={{_CHOICE_ONLY_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{CARET_OPEN}})(?={{_CHOICE_ONLY_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -2418,7 +2454,7 @@ repository:
   ChoiceOnlyNestedEmphasisTilde:
     tag: quote
     name: markup.emphasis.tilde.sd
-    begin: ({{TILDE_OPEN}})(?={{_CHOICE_ONLY_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{TILDE_OPEN}})(?={{_CHOICE_ONLY_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -2438,7 +2474,7 @@ repository:
   ChoiceOnlyNestedEmphasisColon:
     tag: quote
     name: markup.emphasis.colon.sd
-    begin: ({{COLON_OPEN}})(?={{_CHOICE_ONLY_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{COLON_OPEN}})(?={{_CHOICE_ONLY_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -2506,7 +2542,7 @@ repository:
   ChoiceInnerUnderline:
     tag: link
     name: markup.other.underline.sd
-    begin: ({{UNDERSCORE_OPEN}})(?={{_CHOICE_INNER_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{UNDERSCORE_OPEN}})(?={{_CHOICE_INNER_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -2532,7 +2568,7 @@ repository:
   ChoiceInnerBold:
     tag: strong
     name: markup.other.bold.sd
-    begin: ({{STAR_OPEN}})(?={{_CHOICE_INNER_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{STAR_OPEN}})(?={{_CHOICE_INNER_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -2558,7 +2594,7 @@ repository:
   ChoiceInnerItalic:
     tag: emphasis
     name: markup.other.italic.sd
-    begin: ({{SLASH_OPEN}})(?={{_CHOICE_INNER_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{SLASH_OPEN}})(?={{_CHOICE_INNER_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -2584,7 +2620,7 @@ repository:
   ChoiceInnerStrikethrough:
     tag: strikethrough
     name: markup.other.strikethrough.sd
-    begin: ({{DASH_OPEN}})(?={{_CHOICE_INNER_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{DASH_OPEN}})(?={{_CHOICE_INNER_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -2610,7 +2646,7 @@ repository:
   ChoiceInnerCentered:
     tag: monospace
     name: constant.character.escape.centered.sd
-    begin: ({{CARET_OPEN}})(?={{_CHOICE_INNER_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{CARET_OPEN}})(?={{_CHOICE_INNER_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -2636,7 +2672,7 @@ repository:
   ChoiceInnerEmphasisTilde:
     tag: quote
     name: markup.emphasis.tilde.sd
-    begin: ({{TILDE_OPEN}})(?={{_CHOICE_INNER_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{TILDE_OPEN}})(?={{_CHOICE_INNER_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -2662,7 +2698,7 @@ repository:
   ChoiceInnerEmphasisColon:
     tag: quote
     name: markup.emphasis.colon.sd
-    begin: ({{COLON_OPEN}})(?={{_CHOICE_INNER_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{COLON_OPEN}})(?={{_CHOICE_INNER_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -2688,7 +2724,7 @@ repository:
   ChoiceInnerNestedUnderline:
     tag: link
     name: markup.other.underline.sd
-    begin: ({{UNDERSCORE_OPEN}})(?={{_CHOICE_INNER_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{UNDERSCORE_OPEN}})(?={{_CHOICE_INNER_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -2708,7 +2744,7 @@ repository:
   ChoiceInnerNestedBold:
     tag: strong
     name: markup.other.bold.sd
-    begin: ({{STAR_OPEN}})(?={{_CHOICE_INNER_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{STAR_OPEN}})(?={{_CHOICE_INNER_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -2728,7 +2764,7 @@ repository:
   ChoiceInnerNestedItalic:
     tag: emphasis
     name: markup.other.italic.sd
-    begin: ({{SLASH_OPEN}})(?={{_CHOICE_INNER_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{SLASH_OPEN}})(?={{_CHOICE_INNER_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -2748,7 +2784,7 @@ repository:
   ChoiceInnerNestedStrikethrough:
     tag: strikethrough
     name: markup.other.strikethrough.sd
-    begin: ({{DASH_OPEN}})(?={{_CHOICE_INNER_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{DASH_OPEN}})(?={{_CHOICE_INNER_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -2768,7 +2804,7 @@ repository:
   ChoiceInnerNestedCentered:
     tag: monospace
     name: constant.character.escape.centered.sd
-    begin: ({{CARET_OPEN}})(?={{_CHOICE_INNER_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{CARET_OPEN}})(?={{_CHOICE_INNER_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -2788,7 +2824,7 @@ repository:
   ChoiceInnerNestedEmphasisTilde:
     tag: quote
     name: markup.emphasis.tilde.sd
-    begin: ({{TILDE_OPEN}})(?={{_CHOICE_INNER_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{TILDE_OPEN}})(?={{_CHOICE_INNER_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -2808,7 +2844,7 @@ repository:
   ChoiceInnerNestedEmphasisColon:
     tag: quote
     name: markup.emphasis.colon.sd
-    begin: ({{COLON_OPEN}})(?={{_CHOICE_INNER_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{COLON_OPEN}})(?={{_CHOICE_INNER_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -4921,13 +4957,15 @@ repository:
   # lookaround: the begin opens only where _SPAN_CLOSES_AHEAD_ finds the span's
   # closer (SPAN_CLOSER) before the end of its text on its line (SPAN_END), so a
   # mark that no closer follows is text (Punctuation); see SPAN_END for the rivals
-  # the span stops before. The end closes at that closer, and stops before
-  # SPAN_END only where a unit the scan reads otherwise hides the closer. A span
-  # holds the nested copies of the other marks' spans and never its own mark's.
+  # the span stops before. The begin captures the opener (1) and its mark (2).
+  # The end closes at the closer the scan found; its look for SPAN_END ends the
+  # span with its text, never earlier, as the scan reads each unit as the span's
+  # rules do. A span holds the nested copies of the other marks' spans and never
+  # its own mark's.
   Underline:
     tag: link
     name: markup.other.underline.sd
-    begin: ({{UNDERSCORE_OPEN}})(?={{_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{UNDERSCORE_OPEN}})(?={{_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -4952,7 +4990,7 @@ repository:
   Bold:
     tag: strong
     name: markup.other.bold.sd
-    begin: ({{STAR_OPEN}})(?={{_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{STAR_OPEN}})(?={{_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -4977,7 +5015,7 @@ repository:
   Italic:
     tag: emphasis
     name: markup.other.italic.sd
-    begin: ({{SLASH_OPEN}})(?={{_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{SLASH_OPEN}})(?={{_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -5002,7 +5040,7 @@ repository:
   Strikethrough:
     tag: strikethrough
     name: markup.other.strikethrough.sd
-    begin: ({{DASH_OPEN}})(?={{_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{DASH_OPEN}})(?={{_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -5027,7 +5065,7 @@ repository:
   Centered:
     tag: monospace
     name: constant.character.escape.centered.sd
-    begin: ({{CARET_OPEN}})(?={{_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{CARET_OPEN}})(?={{_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -5057,7 +5095,7 @@ repository:
   EmphasisTilde:
     tag: quote
     name: markup.emphasis.tilde.sd
-    begin: ({{TILDE_OPEN}})(?={{_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{TILDE_OPEN}})(?={{_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -5082,7 +5120,7 @@ repository:
   EmphasisColon:
     tag: quote
     name: markup.emphasis.colon.sd
-    begin: ({{COLON_OPEN}})(?={{_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{COLON_OPEN}})(?={{_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -5110,7 +5148,7 @@ repository:
   NestedUnderline:
     tag: link
     name: markup.other.underline.sd
-    begin: ({{UNDERSCORE_OPEN}})(?={{_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{UNDERSCORE_OPEN}})(?={{_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -5129,7 +5167,7 @@ repository:
   NestedBold:
     tag: strong
     name: markup.other.bold.sd
-    begin: ({{STAR_OPEN}})(?={{_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{STAR_OPEN}})(?={{_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -5148,7 +5186,7 @@ repository:
   NestedItalic:
     tag: emphasis
     name: markup.other.italic.sd
-    begin: ({{SLASH_OPEN}})(?={{_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{SLASH_OPEN}})(?={{_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -5167,7 +5205,7 @@ repository:
   NestedStrikethrough:
     tag: strikethrough
     name: markup.other.strikethrough.sd
-    begin: ({{DASH_OPEN}})(?={{_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{DASH_OPEN}})(?={{_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -5186,7 +5224,7 @@ repository:
   NestedCentered:
     tag: monospace
     name: constant.character.escape.centered.sd
-    begin: ({{CARET_OPEN}})(?={{_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{CARET_OPEN}})(?={{_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -5205,7 +5243,7 @@ repository:
   NestedEmphasisTilde:
     tag: quote
     name: markup.emphasis.tilde.sd
-    begin: ({{TILDE_OPEN}})(?={{_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{TILDE_OPEN}})(?={{_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -5224,7 +5262,7 @@ repository:
   NestedEmphasisColon:
     tag: quote
     name: markup.emphasis.colon.sd
-    begin: ({{COLON_OPEN}})(?={{_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{COLON_OPEN}})(?={{_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -5259,7 +5297,7 @@ repository:
   ArmUnderline:
     tag: link
     name: markup.other.underline.sd
-    begin: ({{UNDERSCORE_OPEN}})(?={{_ARM_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{UNDERSCORE_OPEN}})(?={{_ARM_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -5285,7 +5323,7 @@ repository:
   ArmBold:
     tag: strong
     name: markup.other.bold.sd
-    begin: ({{STAR_OPEN}})(?={{_ARM_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{STAR_OPEN}})(?={{_ARM_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -5311,7 +5349,7 @@ repository:
   ArmItalic:
     tag: emphasis
     name: markup.other.italic.sd
-    begin: ({{SLASH_OPEN}})(?={{_ARM_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{SLASH_OPEN}})(?={{_ARM_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -5337,7 +5375,7 @@ repository:
   ArmStrikethrough:
     tag: strikethrough
     name: markup.other.strikethrough.sd
-    begin: ({{DASH_OPEN}})(?={{_ARM_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{DASH_OPEN}})(?={{_ARM_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -5363,7 +5401,7 @@ repository:
   ArmCentered:
     tag: monospace
     name: constant.character.escape.centered.sd
-    begin: ({{CARET_OPEN}})(?={{_ARM_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{CARET_OPEN}})(?={{_ARM_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -5389,7 +5427,7 @@ repository:
   ArmEmphasisTilde:
     tag: quote
     name: markup.emphasis.tilde.sd
-    begin: ({{TILDE_OPEN}})(?={{_ARM_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{TILDE_OPEN}})(?={{_ARM_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -5415,7 +5453,7 @@ repository:
   ArmEmphasisColon:
     tag: quote
     name: markup.emphasis.colon.sd
-    begin: ({{COLON_OPEN}})(?={{_ARM_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{COLON_OPEN}})(?={{_ARM_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -5441,7 +5479,7 @@ repository:
   ArmNestedUnderline:
     tag: link
     name: markup.other.underline.sd
-    begin: ({{UNDERSCORE_OPEN}})(?={{_ARM_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{UNDERSCORE_OPEN}})(?={{_ARM_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -5461,7 +5499,7 @@ repository:
   ArmNestedBold:
     tag: strong
     name: markup.other.bold.sd
-    begin: ({{STAR_OPEN}})(?={{_ARM_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{STAR_OPEN}})(?={{_ARM_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -5481,7 +5519,7 @@ repository:
   ArmNestedItalic:
     tag: emphasis
     name: markup.other.italic.sd
-    begin: ({{SLASH_OPEN}})(?={{_ARM_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{SLASH_OPEN}})(?={{_ARM_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -5501,7 +5539,7 @@ repository:
   ArmNestedStrikethrough:
     tag: strikethrough
     name: markup.other.strikethrough.sd
-    begin: ({{DASH_OPEN}})(?={{_ARM_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{DASH_OPEN}})(?={{_ARM_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -5521,7 +5559,7 @@ repository:
   ArmNestedCentered:
     tag: monospace
     name: constant.character.escape.centered.sd
-    begin: ({{CARET_OPEN}})(?={{_ARM_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{CARET_OPEN}})(?={{_ARM_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -5541,7 +5579,7 @@ repository:
   ArmNestedEmphasisTilde:
     tag: quote
     name: markup.emphasis.tilde.sd
-    begin: ({{TILDE_OPEN}})(?={{_ARM_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{TILDE_OPEN}})(?={{_ARM_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -5561,7 +5599,7 @@ repository:
   ArmNestedEmphasisColon:
     tag: quote
     name: markup.emphasis.colon.sd
-    begin: ({{COLON_OPEN}})(?={{_ARM_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{COLON_OPEN}})(?={{_ARM_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -5596,7 +5634,7 @@ repository:
   GluedArmUnderline:
     tag: link
     name: markup.other.underline.sd
-    begin: ({{UNDERSCORE_OPEN}})(?={{_GLUED_ARM_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{UNDERSCORE_OPEN}})(?={{_GLUED_ARM_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -5622,7 +5660,7 @@ repository:
   GluedArmBold:
     tag: strong
     name: markup.other.bold.sd
-    begin: ({{STAR_OPEN}})(?={{_GLUED_ARM_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{STAR_OPEN}})(?={{_GLUED_ARM_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -5648,7 +5686,7 @@ repository:
   GluedArmItalic:
     tag: emphasis
     name: markup.other.italic.sd
-    begin: ({{SLASH_OPEN}})(?={{_GLUED_ARM_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{SLASH_OPEN}})(?={{_GLUED_ARM_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -5674,7 +5712,7 @@ repository:
   GluedArmStrikethrough:
     tag: strikethrough
     name: markup.other.strikethrough.sd
-    begin: ({{DASH_OPEN}})(?={{_GLUED_ARM_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{DASH_OPEN}})(?={{_GLUED_ARM_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -5700,7 +5738,7 @@ repository:
   GluedArmCentered:
     tag: monospace
     name: constant.character.escape.centered.sd
-    begin: ({{CARET_OPEN}})(?={{_GLUED_ARM_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{CARET_OPEN}})(?={{_GLUED_ARM_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -5726,7 +5764,7 @@ repository:
   GluedArmEmphasisTilde:
     tag: quote
     name: markup.emphasis.tilde.sd
-    begin: ({{TILDE_OPEN}})(?={{_GLUED_ARM_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{TILDE_OPEN}})(?={{_GLUED_ARM_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -5752,7 +5790,7 @@ repository:
   GluedArmEmphasisColon:
     tag: quote
     name: markup.emphasis.colon.sd
-    begin: ({{COLON_OPEN}})(?={{_GLUED_ARM_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{COLON_OPEN}})(?={{_GLUED_ARM_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -5778,7 +5816,7 @@ repository:
   GluedArmNestedUnderline:
     tag: link
     name: markup.other.underline.sd
-    begin: ({{UNDERSCORE_OPEN}})(?={{_GLUED_ARM_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{UNDERSCORE_OPEN}})(?={{_GLUED_ARM_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -5798,7 +5836,7 @@ repository:
   GluedArmNestedBold:
     tag: strong
     name: markup.other.bold.sd
-    begin: ({{STAR_OPEN}})(?={{_GLUED_ARM_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{STAR_OPEN}})(?={{_GLUED_ARM_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -5818,7 +5856,7 @@ repository:
   GluedArmNestedItalic:
     tag: emphasis
     name: markup.other.italic.sd
-    begin: ({{SLASH_OPEN}})(?={{_GLUED_ARM_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{SLASH_OPEN}})(?={{_GLUED_ARM_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -5838,7 +5876,7 @@ repository:
   GluedArmNestedStrikethrough:
     tag: strikethrough
     name: markup.other.strikethrough.sd
-    begin: ({{DASH_OPEN}})(?={{_GLUED_ARM_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{DASH_OPEN}})(?={{_GLUED_ARM_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -5858,7 +5896,7 @@ repository:
   GluedArmNestedCentered:
     tag: monospace
     name: constant.character.escape.centered.sd
-    begin: ({{CARET_OPEN}})(?={{_GLUED_ARM_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{CARET_OPEN}})(?={{_GLUED_ARM_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -5878,7 +5916,7 @@ repository:
   GluedArmNestedEmphasisTilde:
     tag: quote
     name: markup.emphasis.tilde.sd
-    begin: ({{TILDE_OPEN}})(?={{_GLUED_ARM_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{TILDE_OPEN}})(?={{_GLUED_ARM_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -5898,7 +5936,7 @@ repository:
   GluedArmNestedEmphasisColon:
     tag: quote
     name: markup.emphasis.colon.sd
-    begin: ({{COLON_OPEN}})(?={{_GLUED_ARM_NESTED_SPAN_CLOSES_AHEAD_}})
+    begin: ((?=({{MARK_CHARACTER}})){{COLON_OPEN}})(?={{_GLUED_ARM_NESTED_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:

@@ -64,7 +64,7 @@ describe("each choice region's span rules are the display span rules with the re
 
   test.each(
     REGIONS.flatMap((region) =>
-      ["_SPAN_CLOSES_AHEAD_", "_NESTED_SPAN_CLOSES_AHEAD_", "_NESTED_SPAN_4_"].map(
+      ["_SPAN_CLOSES_AHEAD_", "_NESTED_SPAN_CLOSES_AHEAD_", "_NESTED_SPAN_5_"].map(
         (scan) => [`_${region.variable}${scan.slice(1)}`, scan, region] as const,
       ),
     ),
@@ -174,7 +174,7 @@ describe("an alternator arm's span rules are the display span rules that also en
 
   test.each(
     ARM_COPIES.flatMap((copies) =>
-      ["_SPAN_CLOSES_AHEAD_", "_NESTED_SPAN_CLOSES_AHEAD_", "_NESTED_SPAN_4_"].map(
+      ["_SPAN_CLOSES_AHEAD_", "_NESTED_SPAN_CLOSES_AHEAD_", "_NESTED_SPAN_5_"].map(
         (scan) => [`_${copies.variable}${scan.slice(1)}`, scan, copies] as const,
       ),
     ),

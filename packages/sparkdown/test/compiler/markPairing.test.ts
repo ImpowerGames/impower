@@ -278,6 +278,27 @@ describe("a styling mark opens a span only where its closer follows on its line,
   test("a closer pairs with the nearest opener of its mark before it", async () => {
     expect(await readings("A *a *b* c* d")).toEqual(both("A *a [bold: b] c* d"));
     expect(await readings("A **a **b** c")).toEqual(both("A **a [bold: b] c"));
+    expect(await readings("A **a *b* c** d")).toEqual(both("A **a [bold: b] c** d"));
+    expect(await readings("A **a *b** c* d")).toEqual(both("A **a [bold: b** c] d"));
+    expect(await choiceReadings("Go **a *b** c* now")).toEqual(both("Go **a [bold: b** c] now"));
+  });
+
+  test("a nested span of a longer run holds a shorter run of its own mark as text", async () => {
+    expect(await readings("A /x **a* b**/ y")).toEqual(both("A [italic: x ][bold italic: a* b] y"));
+  });
+
+  test("an escaped closing bracket inside a suppression is the span's text", async () => {
+    expect(await choiceReadings("Go [a *b \\] c*] now")).toEqual(both("Go [a [bold: b ] c]] now"));
+  });
+
+  test("a span closes across an interpolation whose end the scan can tell, and its marks are text across one it cannot", async () => {
+    expect(await readings("A *{f(x)}* b")).toEqual(both("A [bold: {f(x)}] b"));
+    expect(await readings("A *{t[1] .. \"s\"}* b")).toEqual(both("A [bold: {t[1] .. \"s\"}] b"));
+    expect(await readings("A *{{x}}* b")).toEqual(both("A [bold: {{x}}] b"));
+    expect(await readings("A *{if a then b else c}* b")).toEqual(both("A *{if a then b else c}* b"));
+    expect(await readings("A *a {) > b} c*")).toEqual(both("A *a {) > b} c*"));
+    expect(await readings("A *a {{x} > b} c*")).toEqual(both("A *a {{x} > b} c*"));
+    expect(await choiceReadings("Go *a {\"}\"} c* now")).toEqual(both("Go *a {\"}\"} c* now"));
   });
 
   test("a span closes before a span of another mark that it holds could close, which is text", async () => {
