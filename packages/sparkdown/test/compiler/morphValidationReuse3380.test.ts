@@ -79,6 +79,43 @@ scene start
 end
 `;
 
+const NOTES = "file:///proj/notes.sd";
+const NOTES_TEXT = `scene notes
+  The lamp is out.
+end
+`;
+
+const SHIFTED = `const other = 1
+
+define morph.bend {
+  method = "bend"
+  unless = mouth.missing
+  timing {
+    trigger = "change"
+  }
+  keyframes {
+    {
+      offset = 0
+      mouth { state = closed }
+    }
+    to { mouth { state = open } }
+  }
+}
+
+define morph.sway {
+  unless = mouth.lost
+  keyframes {
+    from { mouth { state = closed } }
+    to { mouth { state = open } }
+  }
+}
+
+scene start
+  [[mia]]
+  The rain will not stop tonight.
+end
+`;
+
 const quiet = <T>(fn: () => T): T => {
   const warn = console.warn;
   const error = console.error;
@@ -92,11 +129,12 @@ const quiet = <T>(fn: () => T): T => {
   }
 };
 
-const configured = (text: string) => {
+const configured = (text: string, notes: string) => {
   const compiler = new SparkdownCompiler();
   compiler.configure({
     files: [
       { uri: MAIN, type: "script", name: "main", ext: "sd", text, version: 1, languageId: "sparkdown" },
+      { uri: NOTES, type: "script", name: "notes", ext: "sd", text: notes, version: 1, languageId: "sparkdown" },
       ...FILES,
     ] as never,
   });
@@ -120,24 +158,25 @@ const positionOf = (text: string, offset: number) => {
   return { line: before.length - 1, character: before.at(-1)!.length };
 };
 
-const session = () => {
-  const compiler = configured(TEXT);
-  let text = TEXT;
+const session = (source = TEXT) => {
+  const compiler = configured(source, NOTES_TEXT);
+  const texts: Record<string, string> = { [MAIN]: source, [NOTES]: NOTES_TEXT };
   let version = 1;
   const program = compile(compiler);
   return {
     compiler,
     program,
-    replace(find: string, by: string) {
+    replace(find: string, by: string, uri = MAIN) {
+      const text = texts[uri]!;
       const from = text.indexOf(find);
       expect(from).toBeGreaterThanOrEqual(0);
       const range = { start: positionOf(text, from), end: positionOf(text, from + find.length) };
-      text = text.slice(0, from) + by + text.slice(from + find.length);
+      texts[uri] = text.slice(0, from) + by + text.slice(from + find.length);
       version += 1;
-      compiler.updateDocument({ textDocument: { uri: MAIN, version }, contentChanges: [{ range, text: by }] } as never);
+      compiler.updateDocument({ textDocument: { uri, version }, contentChanges: [{ range, text: by }] } as never);
       return compile(compiler);
     },
-    cold: () => compile(configured(text)),
+    cold: () => compile(configured(texts[MAIN]!, texts[NOTES]!)),
   };
 };
 
@@ -194,12 +233,67 @@ describe("morph checks reuse their results when an edit changes nothing they rea
     expect(program.morphs).toEqual(edit.cold().morphs);
   });
 
-  test("lines added above the morphs move their diagnostics with them, as a cold compile places them", () => {
-    const edit = session();
+  test("both morphs of the shifted script are reported, and the mixed-forms error of its change morph is withdrawn", () => {
+    const { program } = session(SHIFTED);
+    const reported = diagnosticsOf(program).join("\n");
+    expect(reported).toContain("`missing`");
+    expect(reported).toContain("`lost`");
+    expect(program.diagnostics?.[MAIN]?.some((d) => d.code === "keyframes-mixed")).toBe(false);
+  });
+
+  test.each([
+    ["a longer value above the morphs", "const other = 1", "const other = 22"],
+    ["a shorter line above the morphs", "const other = 1", "const o = 1"],
+    ["lines added above the morphs", "define morph.bend {", "\n\ndefine morph.bend {"],
+    ["lines removed above the morphs", "const other = 1\n\n", ""],
+    ["lines added between the morphs", "define morph.sway {", "const more = 333\n\ndefine morph.sway {"],
+    ["a longer story line below the morphs", "The rain will not", "The cold spring rain will not"],
+  ])("%s: no morph is checked again, and every diagnostic lands where a cold compile places it", (_kind, find, by) => {
+    const edit = session(SHIFTED);
+    const before = { ...edit.compiler.morphWorkStats };
+    const program = edit.replace(find, by);
+    expect(edit.compiler.morphWorkStats).toEqual(before);
+    expect(diagnosticsOf(program)).toEqual(diagnosticsOf(edit.cold()));
+    expect(program.morphs).toEqual(edit.cold().morphs);
+  });
+
+  test("a morph edited after two shifts is checked once, and each step reports what a cold compile reports", () => {
+    const edit = session(SHIFTED);
     const before = edit.compiler.morphWorkStats.issueCollections;
-    const program = edit.replace("morph blink {", "\n\nmorph blink {");
-    expect(edit.compiler.morphWorkStats.issueCollections).toBe(before + 1);
-    expect(diagnosticsOf(program)).not.toEqual(diagnosticsOf(edit.program));
+    const steps: [string, string, number][] = [
+      ["const other = 1", "const other = 1\nconst more = 2", before],
+      ["define morph.sway {", "\n\ndefine morph.sway {", before],
+      ["mouth.lost", "mouth.strayed", before + 1],
+      ["const more = 2", "const more = 22222", before + 1],
+    ];
+    for (const [find, by, collections] of steps) {
+      expect(diagnosticsOf(edit.replace(find, by))).toEqual(diagnosticsOf(edit.cold()));
+      expect(edit.compiler.morphWorkStats.issueCollections).toBe(collections);
+    }
+  });
+
+  test("a preview that shifts the morphs leaves the compiled text's diagnostics in place", () => {
+    const edit = session(SHIFTED);
+    const before = edit.compiler.morphWorkStats.issueCollections;
+    const start = { line: 0, character: 0 };
+    quiet(() =>
+      edit.compiler.previewCompile({
+        root: { uri: MAIN },
+        textDocument: { uri: MAIN, version: 1 },
+        contentChanges: [{ range: { start, end: start }, text: "const first = 1\n" }],
+      } as never),
+    );
+    const program = compile(edit.compiler);
+    expect(edit.compiler.morphWorkStats.issueCollections).toBe(before);
+    expect(diagnosticsOf(program)).toEqual(diagnosticsOf(edit.cold()));
+  });
+
+  test("the word `morph` typed into a script that writes no morph checks no morph again", () => {
+    const edit = session();
+    const before = { ...edit.compiler.morphWorkStats };
+    const program = edit.replace("The lamp is out.", "The shadows morph.", NOTES);
+    expect(Object.keys(program.scripts)).toContain(NOTES);
+    expect(edit.compiler.morphWorkStats).toEqual(before);
     expect(diagnosticsOf(program)).toEqual(diagnosticsOf(edit.cold()));
   });
 });
