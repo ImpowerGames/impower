@@ -13,16 +13,10 @@ import {
 import { FAST_TIER_ORIGIN } from "@impower/sparkdown/src/compiler/types/DiagnosticOrigin";
 import type { MarkupContent, SparkDiagnostic } from "@impower/sparkdown/src/compiler/types/SparkDiagnostic";
 import { type SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
-import type { ValidationAnnotatorConfig } from "@impower/sparkdown/src/compiler/classes/annotators/ValidationAnnotator";
-import { ScriptRuleHost } from "@impower/sparkdown/src/compiler/classes/ScriptRuleHost";
+import { FastTier } from "@impower/sparkdown/src/compiler/classes/FastTier";
 import type { SparkdownCompilerConfig } from "@impower/sparkdown/src/compiler/types/SparkdownCompilerConfig";
-import {
-  fastTierDiagnostics,
-  NO_RULE_DIAGNOSTICS,
-  reconcileLuauSyntax,
-  relateFastTier,
-} from "@impower/sparkdown/src/compiler/utils/fastTierDiagnostics";
-import { builtinTypeNames, NO_NAMES } from "@impower/sparkdown/src/compiler/utils/scriptFacts";
+import { reconcileLuauSyntax, relateFastTier } from "@impower/sparkdown/src/compiler/utils/fastTierDiagnostics";
+import { builtinTypeNames } from "@impower/sparkdown/src/compiler/utils/scriptFacts";
 import { profile } from "@impower/sparkdown/src/compiler/utils/profile";
 import { isLuauFile } from "@impower/sparkdown/src/compiler/typecheck/LuauUnitNodes";
 import { buildSVGSource } from "@impower/sparkdown/src/compiler/utils/buildSVGSource";
@@ -119,11 +113,11 @@ interface MorphConsumer {
 export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
   protected _documents: SparkdownDocumentRegistry;
 
-  protected _validationConfig: ValidationAnnotatorConfig = { builtinNames: NO_NAMES, builtinTypes: NO_NAMES };
+  protected _fastTier: FastTier;
 
   protected _builtinGlobalNames = "";
 
-  protected _scriptRules = new ScriptRuleHost();
+  protected _builtinTypeNames = "";
 
   protected _workspaceFolders?: { uri: string; name: string }[];
   get workspaceFolders() {
@@ -134,7 +128,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
 
   constructor(connection: Connection, profilerId?: string) {
     super(COMPILER_INLINE_WORKER_STRING, profilerId);
-    this._documents = new SparkdownDocumentRegistry([
+    this._fastTier = new FastTier([
       "characters",
       "colors",
       "declarations",
@@ -143,8 +137,8 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
       "lenses",
       "references",
       "semantics",
-      "validations",
-    ], { validations: this._validationConfig });
+    ]);
+    this._documents = this._fastTier.documents;
     this._documents.profilerId = profilerId;
     this._connection = connection;
   }
@@ -432,6 +426,9 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
       });
     }
     this.closeFastTier(uri);
+    if (log) {
+      this._fastTier.release(uri);
+    }
     if (!isLuauFile(uri)) {
       return;
     }
@@ -837,6 +834,27 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
 
   protected static readonly FAST_TIER_DELAY = 5;
 
+  protected static readonly FAST_TIER_WARM_DELAY = 200;
+
+  protected _fastTierWarmups?: Map<string, ReturnType<typeof setTimeout>>;
+
+  protected get fastTierWarmups(): Map<string, ReturnType<typeof setTimeout>> {
+    return (this._fastTierWarmups ??= new Map());
+  }
+
+  protected warmFastTier(uri: string) {
+    if (!this.tracksFastTier(uri) || this._fastTier.isReady(uri) || this.fastTierWarmups.has(uri)) {
+      return;
+    }
+    this.fastTierWarmups.set(
+      uri,
+      setTimeout(() => {
+        this.fastTierWarmups.delete(uri);
+        this._fastTier.diagnostics(uri);
+      }, SparkdownLanguageServerWorkspace.FAST_TIER_WARM_DELAY),
+    );
+  }
+
   protected tracksFastTier(uri: string): boolean {
     return this.fastTierEdits.has(uri);
   }
@@ -849,10 +867,14 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
       return;
     }
     this.fastTierEdits.set(uri, { floor: version, edits: [], generation: this.sourceGeneration(uri) });
+    const holding = this.programsHolding(uri);
+    if (holding.length > 0) {
+      this.warmFastTier(uri);
+    }
     if (!kept) {
       return;
     }
-    const program = this.programsHolding(uri).find((p) => this.compiledText(p, uri, kept, carried, reopened));
+    const program = holding.find((p) => this.compiledText(p, uri, kept, carried, reopened));
     if (program) {
       this.takeBaseline(uri, program, program.uri ?? uri, version, []);
       return;
@@ -916,6 +938,8 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
 
   protected closeFastTier(uri: string) {
     this.cancelFastTierPublish(uri);
+    clearTimeout(this.fastTierWarmups.get(uri));
+    this.fastTierWarmups.delete(uri);
     this.fastTierEdits.delete(uri);
     this.projectBaselines.delete(uri);
   }
@@ -999,6 +1023,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
 
   protected publishProgramDiagnostics(uri: string, program: SparkProgram, owner: string | undefined) {
     if (this.tracksFastTier(uri)) {
+      this.warmFastTier(uri);
       const current = this.projectBaselines.get(uri);
       const compiledVersion = program.scripts?.[uri];
       if (current?.program === program && current.trail) {
@@ -1038,6 +1063,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
   protected override async compileDocument(uri: string) {
     const result = await super.compileDocument(uri);
     this.useBuiltinGlobalNames(result.builtinGlobalNames);
+    this.useBuiltinTypeNames(result.builtinTypeNames);
     return result;
   }
 
@@ -1046,13 +1072,10 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
       return;
     }
     const builtinTypes = builtinTypeNames(builtins);
-    if (builtinTypes === this._validationConfig.builtinTypes) {
+    if (builtinTypes === this._fastTier.builtinTypes) {
       return;
     }
-    this._validationConfig.builtinTypes = builtinTypes;
-    for (const uri of this._documents.keys()) {
-      this._documents.revalidate(uri);
-    }
+    this._fastTier.useBuiltinTypes(builtinTypes);
     this.republishFastTier();
   }
 
@@ -1062,7 +1085,17 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
       return;
     }
     this._builtinGlobalNames = key;
-    this._validationConfig.builtinNames = new Set(globals);
+    this._fastTier.useBuiltinNames(new Set(globals));
+    this.republishFastTier();
+  }
+
+  protected useBuiltinTypeNames(types: readonly string[] | undefined) {
+    const key = types?.join(",");
+    if (key === undefined || key === this._builtinTypeNames) {
+      return;
+    }
+    this._builtinTypeNames = key;
+    this._fastTier.useLoweringTypeNames(new Set(types));
     this.republishFastTier();
   }
 
@@ -1072,22 +1105,6 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
         this.scheduleFastTierPublish(uri);
       }
     }
-  }
-
-  protected fastTierOf(uri: string) {
-    const document = this._documents.get(uri);
-    if (!document) {
-      return undefined;
-    }
-    const tree = this._documents.tree(uri);
-    const rules = tree
-      ? this._scriptRules.diagnostics(document, tree, {
-          uri,
-          builtinNames: this._validationConfig.builtinNames ?? NO_NAMES,
-          builtinTypes: this._validationConfig.builtinTypes ?? NO_NAMES,
-        })
-      : NO_RULE_DIAGNOSTICS;
-    return fastTierDiagnostics(uri, document, tree, this._documents.annotations(uri).validations, { luau: true, rules });
   }
 
   protected publishFastTier(uri: string) {
@@ -1100,7 +1117,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
       return;
     }
     profile("start", this._profilerId, "fastTierDiagnostics", uri);
-    const fast = this.fastTierOf(uri)!;
+    const fast = this._fastTier.diagnostics(uri)!;
     const baseline = this.projectBaselines.get(uri);
     const project = baseline?.version === document.version ? baseline : undefined;
     const compiled = project?.compiled ?? [];
