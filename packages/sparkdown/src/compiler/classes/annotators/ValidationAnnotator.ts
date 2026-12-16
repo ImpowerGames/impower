@@ -660,7 +660,8 @@ export class ValidationAnnotator extends SparkdownAnnotator<
 
   override end(): void {
     const { from, to } = this.walked;
-    const touched = (island: Island) => island.to >= from && island.from <= to;
+    const whole = from <= 0 && to >= (this.tree?.length ?? 0);
+    const touched = (island: Island) => whole || (island.to >= from && island.from <= to);
     const walked = (this.walkedCutIslands ?? []).filter(touched);
     const before = this.knownCutIslands.filter(touched);
     const same = (a: Island) => (b: Island) => a.from === b.from && a.to === b.to;

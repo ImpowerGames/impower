@@ -75,6 +75,41 @@ describe("an edited script reports the same problems as a fresh compile of its t
   ])("%s", (_, before, after) => {
     expect(edited(before, after)).toEqual(fresh(after));
   });
+  const longCut = `scene start\n${"  Hello world.\n".repeat(15)}store h = {\n  local d = if a then 1\n  y = 2\n`;
+  const short = "scene start\n  Hi.\n";
+  const shortEdited = "scene start\n  Hi!\n";
+
+  test("an edit after the script was replaced by a shorter one, while a cut island stood past its end", () => {
+    const compiler = open(longCut);
+    diagnostics(compiler);
+    compiler.updateFile({
+      file: { uri: URI, type: "script", name: "main", ext: "sd", text: short, version: 2, languageId: "sparkdown" },
+    } as never);
+    expect(diagnostics(compiler)).toEqual(fresh(short));
+    compiler.updateDocument({
+      textDocument: { uri: URI, version: 3 },
+      contentChanges: [{ range: { start: { line: 1, character: 4 }, end: { line: 1, character: 5 } }, text: "!" }],
+    } as never);
+    expect(diagnostics(compiler)).toEqual(fresh(shortEdited));
+  });
+
+  test("an edit after validation was skipped while the script shrank past a cut island", () => {
+    const compiler = open(longCut);
+    diagnostics(compiler);
+    compiler.configure({ skipValidation: true } as never);
+    compiler.updateDocument({
+      textDocument: { uri: URI, version: 2 },
+      contentChanges: [{ range: { start: { line: 0, character: 0 }, end: position(longCut, longCut.length) }, text: short }],
+    } as never);
+    compiler.configure({ skipValidation: false } as never);
+    expect(diagnostics(compiler)).toEqual(fresh(short));
+    compiler.updateDocument({
+      textDocument: { uri: URI, version: 3 },
+      contentChanges: [{ range: { start: { line: 1, character: 4 }, end: { line: 1, character: 5 } }, text: "!" }],
+    } as never);
+    expect(diagnostics(compiler)).toEqual(fresh(shortEdited));
+  });
+
   test.each([
     ["an unclosed table in a define body", "Hello.\nscene start\n  define A as character with\n    t = {1, 2\n    name = 1\n", "\n"],
     [
