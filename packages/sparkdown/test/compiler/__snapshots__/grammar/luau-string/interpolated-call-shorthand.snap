@@ -23,11 +23,9 @@ sparkdown [0..57]
  │   │       │       ├─ LuauSparkdownAssignmentOperation_content [8..25]
  │   │       │       │   ├─ LuauAssignmentOperator [8..10]
  │   │       │       │   │   ├─ LuauAssignmentOperator_begin [8..10]
- │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 8
- │   │       │       │   │   │   │   └─ OptionalWhitespace 8
- │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c2 [8..9]: "="
- │   │       │       │   │   │   └─ LuauAssignmentOperator_begin_c3 [9..10]
- │   │       │       │   │   │       └─ LuauAssignmentOperator_begin_c3 [9..10]
+ │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [8..9]: "="
+ │   │       │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [9..10]
+ │   │       │       │   │   │       └─ LuauAssignmentOperator_begin_c2 [9..10]
  │   │       │       │   │   │           └─ OptionalWhitespace [9..10]: " "
  │   │       │       │   │   └─ LuauAssignmentOperator_end 10
  │   │       │       │   └─ LuauInterpolatedString [10..25]
@@ -93,11 +91,9 @@ sparkdown [0..57]
  │   │       │       ├─ LuauSparkdownAssignmentOperation_content [34..56]
  │   │       │       │   ├─ LuauAssignmentOperator [34..36]
  │   │       │       │   │   ├─ LuauAssignmentOperator_begin [34..36]
- │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 34
- │   │       │       │   │   │   │   └─ OptionalWhitespace 34
- │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c2 [34..35]: "="
- │   │       │       │   │   │   └─ LuauAssignmentOperator_begin_c3 [35..36]
- │   │       │       │   │   │       └─ LuauAssignmentOperator_begin_c3 [35..36]
+ │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [34..35]: "="
+ │   │       │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [35..36]
+ │   │       │       │   │   │       └─ LuauAssignmentOperator_begin_c2 [35..36]
  │   │       │       │   │   │           └─ OptionalWhitespace [35..36]: " "
  │   │       │       │   │   └─ LuauAssignmentOperator_end 36
  │   │       │       │   └─ LuauDoubleQuotedString [36..56]

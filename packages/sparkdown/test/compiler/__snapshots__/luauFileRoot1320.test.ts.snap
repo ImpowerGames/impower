@@ -48,11 +48,9 @@ exports[`the .luau root's tree and scopes > the tree 1`] = `
  │   │   │   │       ├─ LuauAssignmentOperation_content [21..24]
  │   │   │   │       │   ├─ LuauAssignmentOperator [21..23]
  │   │   │   │       │   │   ├─ LuauAssignmentOperator_begin [21..23]
- │   │   │   │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 21
- │   │   │   │       │   │   │   │   └─ OptionalWhitespace 21
- │   │   │   │       │   │   │   ├─ LuauAssignmentOperator_begin_c2 [21..22]: "="
- │   │   │   │       │   │   │   └─ LuauAssignmentOperator_begin_c3 [22..23]
- │   │   │   │       │   │   │       └─ LuauAssignmentOperator_begin_c3 [22..23]
+ │   │   │   │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [21..22]: "="
+ │   │   │   │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [22..23]
+ │   │   │   │       │   │   │       └─ LuauAssignmentOperator_begin_c2 [22..23]
  │   │   │   │       │   │   │           └─ OptionalWhitespace [22..23]: " "
  │   │   │   │       │   │   └─ LuauAssignmentOperator_end 23
  │   │   │   │       │   └─ LuauNumericDecimal [23..24]
@@ -349,11 +347,9 @@ exports[`the .luau root's tree and scopes > the tree 1`] = `
  │   │       ├─ LuauAssignmentOperation_content [137..140]
  │   │       │   ├─ LuauAssignmentOperator [137..139]
  │   │       │   │   ├─ LuauAssignmentOperator_begin [137..139]
- │   │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 137
- │   │       │   │   │   │   └─ OptionalWhitespace 137
- │   │       │   │   │   ├─ LuauAssignmentOperator_begin_c2 [137..138]: "="
- │   │       │   │   │   └─ LuauAssignmentOperator_begin_c3 [138..139]
- │   │       │   │   │       └─ LuauAssignmentOperator_begin_c3 [138..139]
+ │   │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [137..138]: "="
+ │   │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [138..139]
+ │   │       │   │   │       └─ LuauAssignmentOperator_begin_c2 [138..139]
  │   │       │   │   │           └─ OptionalWhitespace [138..139]: " "
  │   │       │   │   └─ LuauAssignmentOperator_end 139
  │   │       │   └─ LuauNumericDecimal [139..140]

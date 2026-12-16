@@ -7,10 +7,15 @@ const SCENE = "\n\nscene start\n  Hi.\nend\n";
 
 const inScene = (line: string) => `scene start\n  ${line}\n  Hi.\nend\n`;
 
-function collisionsOf(text: string): string[] {
+function compilerOf(text: string, uri = URI): SparkdownCompiler {
   const compiler = new SparkdownCompiler();
-  compiler.configure({ files: [{ uri: URI, type: "script", name: "main", ext: "sd", text, version: 1, languageId: "sparkdown" }] });
-  const { program } = compiler.compile({ textDocument: { uri: URI } });
+  const ext = uri.slice(uri.lastIndexOf(".") + 1);
+  compiler.configure({ files: [{ uri, type: "script", name: "main", ext, text, version: 1, languageId: ext === "luau" ? "luau" : "sparkdown" }] });
+  return compiler;
+}
+
+function reportsOf(compiler: SparkdownCompiler, uri: string): string[] {
+  const { program } = compiler.compile({ textDocument: { uri } });
   return Object.values(program.diagnostics ?? {})
     .flat()
     .flatMap((d: any) => {
@@ -19,6 +24,13 @@ function collisionsOf(text: string): string[] {
       return name ? [`${name} ${start.line}:${start.character}-${end.line}:${end.character}`] : [];
     });
 }
+
+function insertAtTop(compiler: SparkdownCompiler, uri: string, text: string): void {
+  const start = { line: 0, character: 0 };
+  compiler.updateDocument({ textDocument: { uri, version: 2 }, contentChanges: [{ range: { start, end: start }, text }] });
+}
+
+const collisionsOf = (text: string): string[] => reportsOf(compilerOf(text), URI);
 
 describe("a scene, function or orphan branch named after a builtin global is refused (I-3392)", () => {
   test.each([
@@ -36,10 +48,12 @@ describe("a scene, function or orphan branch named after a builtin global is ref
   test.each([
     ["a function inside a scene", inScene("function game() return 1 end"), "game 1:11-1:15"],
     ["an attributed function on its attribute's line", `@native function game() return 1 end${SCENE}`, "game 0:17-0:21"],
-    ["an attributed function below its attribute", `@native\nfunction game()\n  return 1\nend${SCENE}`, "game 0:0-3:3"],
-    ["an attributed function below a comment holding its name", `@native -- config\nfunction config()\n  return 1\nend${SCENE}`, "config 0:11-0:17"],
-    ["a function named on the line after its keyword", `function\n  game()\n  return 1\nend${SCENE}`, "game 0:0-3:3"],
-  ])("%s is reported at the name on its first line, or across the function", (_, text, report) => {
+    ["an attributed function below its attribute", `@native\nfunction game()\n  return 1\nend${SCENE}`, "game 1:9-1:13"],
+    ["an attributed function below a comment holding its name", `@native -- config\nfunction config()\n  return 1\nend${SCENE}`, "config 1:9-1:15"],
+    ["a function named on the line after its keyword", `function\n  game()\n  return 1\nend${SCENE}`, "game 1:2-1:6"],
+    ["a function after a block comment holding its name", `& --[[ game ]] function game()\n  return 1\nend${SCENE}`, "game 0:24-0:28"],
+    ["a function after a local function of its name", inScene("local function game() return 1 end function game() return 2 end"), "game 1:46-1:50"],
+  ])("%s is reported at its name", (_, text, report) => {
     expect(collisionsOf(text)).toEqual([report]);
   });
 
@@ -93,8 +107,8 @@ describe("a scene, function or orphan branch named after a builtin global is ref
   test.each([
     ["after a store", `store x = 1 --[[c]] function game() return 1 end${SCENE}`, ["game 0:29-0:33"]],
     ["after a constant", `const x = 1 --[[c]] function game() return 1 end${SCENE}`, ["game 0:29-0:33"]],
-    ["after a store of the same name", `store game = 1 --[[c]] function game() return 1 end${SCENE}`, ["game 0:6-0:10"]],
-    ["named on the line after its keyword", `store x = 1 --[[c]] function\n  game()\n  return 1\nend${SCENE}`, ["game 0:20-3:3"]],
+    ["after a store of the same name", `store game = 1 --[[c]] function game() return 1 end${SCENE}`, ["game 0:32-0:36"]],
+    ["named on the line after its keyword", `store x = 1 --[[c]] function\n  game()\n  return 1\nend${SCENE}`, ["game 1:2-1:6"]],
     ["after a store whose value spans lines", `store x = (\n  1\n) --[[c]] function game() return 1 end${SCENE}`, ["game 2:19-2:23"]],
     ["after a store below a scene's external", "scene start\n  external foo()\n  store x = 1 --[[c]] function game() return 1 end\nend\n", ["game 2:31-2:35"]],
     ["after a local below a scene's external", "scene start\n  external foo()\n  local x = 1 --[[c]] function game() return 1 end\nend\n", ["game 2:31-2:35"]],
@@ -105,9 +119,27 @@ describe("a scene, function or orphan branch named after a builtin global is ref
     expect(collisionsOf(text)).toEqual(reports);
   });
 
-  test("functions of one name on one line share a single report at the name's first place on the line", () => {
-    expect(collisionsOf(`& function game() return 1 end; function game() return 2 end${SCENE}`)).toEqual(["game 0:11-0:15"]);
-    expect(collisionsOf(inScene("local function game() return 1 end function game() return 2 end"))).toEqual(["game 1:17-1:21"]);
+  test("functions of one name on one line are each reported at their own name", () => {
+    expect(collisionsOf(`& function game() return 1 end; function game() return 2 end${SCENE}`)).toEqual(["game 0:11-0:15", "game 0:41-0:45"]);
+  });
+
+  test("a function is reported at its name after an edit moves it down", () => {
+    const compiler = compilerOf(`@native -- config\nfunction config()\n  return 1\nend${SCENE}`);
+    expect(reportsOf(compiler, URI)).toEqual(["config 1:9-1:15"]);
+    insertAtTop(compiler, URI, "store x = 1\n\n");
+    expect(reportsOf(compiler, URI)).toEqual(["config 3:9-3:15"]);
+  });
+
+  test.each([
+    ["below a comment holding its name", "@native -- config\nfunction config()\n  return 1\nend\n", ["config 1:9-1:15"], ["config 2:9-2:15"]],
+    ["below its attribute", "@native\nfunction game()\n  return 1\nend\n", ["game 1:9-1:13"], ["game 2:9-2:13"]],
+    ["twice on one line", "function game() return 1 end function game() return 2 end\n", ["game 0:9-0:13", "game 0:38-0:42"], ["game 1:9-1:13", "game 1:38-1:42"]],
+  ])("a function of a .luau script is reported at its name, and after an edit moves it: %s", (_, text, reports, moved) => {
+    const uri = "inmemory:///helpers.luau";
+    const compiler = compilerOf(text, uri);
+    expect(reportsOf(compiler, uri)).toEqual(reports);
+    insertAtTop(compiler, uri, "\n");
+    expect(reportsOf(compiler, uri)).toEqual(moved);
   });
 });
 
