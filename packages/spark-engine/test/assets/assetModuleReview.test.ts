@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { Coordinator } from "../../src/game/core/classes/Coordinator";
 import { BEAT_LEAD_MS } from "../../src/game/core/utils/sharedClock";
 import { createHarness, flushMicrotasks } from "../ui/harness/uiTestHarness";
-import { runsOf } from "../harness/markedRuns";
+import { partsOf } from "../harness/markedParts";
 
 const ASSETS: File[] = [
   { uri: "inmemory:///room.png", type: "image", name: "room", ext: "png", src: "/file:/proj/room.png?v=1" },
@@ -91,6 +91,40 @@ describe("AssetModule, after review", () => {
     expect(none.timerDelays()).toEqual([]);
   });
 
+  it("tells the page to give up on what each gate waited out, at the limit the gate is set to", async () => {
+    const h = createHarness(
+      `define assets as config with\n  beat_timeout = 3\nend\n\nstyle hud {\n  font_family = "Fancy"\n}\n\nlayout hud {\n  text "Score"\n}\n\nscene A\n  Hi.\nend\n`,
+      0,
+      { assets: ASSETS, beforeConnect: playing, holdAssets: true, autoOpenAll: false },
+    );
+    await h.ready;
+    const assets: any = h.game.module.assets;
+    const instructions = { image: { backdrop: [{ control: "show", assets: ["room"] }] }, end: 0 };
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const waitedOut = async (gate: () => unknown) => {
+      h.reset();
+      gate();
+      const limits = h.timerDelays();
+      h.flushTimers();
+      await flushMicrotasks();
+      return [limits, byMethod(h.messages, "assets/giveUp").map((m) => m.params.pin)];
+    };
+    try {
+      expect(await waitedOut(() => assets.prepareBeat(instructions))).toEqual([[3000], [expect.stringMatching(/^beat:/)]]);
+      expect(await waitedOut(() => assets.prepareLayout("hud"))).toEqual([[3000], ["layout:hud"]]);
+      expect(await waitedOut(() => assets._pins.gateRestore(["room"]))).toEqual([[3000], ["restore"]]);
+      expect(await waitedOut(() => assets.gatePreviewBeat(instructions))).toEqual([[3000], ["preview:1"]]);
+      const answered = assets.gatePreviewBeat(instructions).settled;
+      h.reset();
+      h.releaseAssets();
+      await answered;
+      h.flushTimers();
+      expect(byMethod(h.messages, "assets/giveUp")).toEqual([]);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
   it("neither warns nor touches the page after the game is destroyed", async () => {
     const h = createHarness(`scene A\n  Hi.\nend\n`, 0, {
       assets: ASSETS,
@@ -118,7 +152,7 @@ describe("AssetModule, after review", () => {
     const h = createHarness(`scene A\n  Hi.\nend\n`, 0, { assets: ASSETS, beforeConnect: playing });
     await h.ready;
     h.reset();
-    h.game.module.interpreter.parse(runsOf("[[show backdrop room2]] Hello"), "main", {} as any);
+    h.game.module.interpreter.parse(partsOf("[[show backdrop room2]] Hello"), "main", {} as any);
     const prefetch = byMethod(h.messages, "assets/prefetch");
     expect(prefetch).toHaveLength(1);
     expect(itemKeys(prefetch[0])).toEqual(["/file:/proj/room2.png?v=1"]);

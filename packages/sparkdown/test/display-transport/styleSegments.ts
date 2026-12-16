@@ -1,7 +1,7 @@
-import type { CompiledTag, DisplayRun } from "../../src/display/displayRuns";
+import type { CompiledTag, StoryPart } from "../../src/display/storyParts";
 import { tagMarks } from "../../src/display/shorthandTags";
 
-export interface StyleRun {
+export interface StyleSegment {
   text: string;
   marks?: string[];
   value?: true;
@@ -10,10 +10,10 @@ export interface StyleRun {
 const contentOf = (tag: CompiledTag): string =>
   tag.argument !== undefined ? `${tag.name}=${tag.argument}` : tag.name;
 
-export function styleRuns(runs: readonly DisplayRun[]): StyleRun[] {
-  const out: StyleRun[] = [];
+export function styleSegments(runs: readonly StoryPart[]): StyleSegment[] {
+  const out: StyleSegment[] = [];
   const marks: { mark: string; tag?: string }[] = [];
-  let current: StyleRun | null = null;
+  let current: StyleSegment | null = null;
   const write = (text: string, value: boolean, extra?: string) => {
     for (const char of text) {
       if (!current || Boolean(current.value) !== value) {

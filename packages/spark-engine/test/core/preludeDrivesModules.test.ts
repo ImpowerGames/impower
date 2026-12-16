@@ -1,5 +1,5 @@
 import { readDirective } from "@impower/sparkdown/src/compiler/utils/readDirective";
-import { carryDirective } from "@impower/sparkdown/src/display/displayRuns";
+import { compileDirective } from "@impower/sparkdown/src/display/storyParts";
 import { describe, expect, test, vi } from "vitest";
 import { newGame } from "../harness/startingValuesGame";
 import { compilePrelude } from "../harness/compilePrelude";
@@ -41,7 +41,6 @@ describe("the compiled prelude is the only source of the builtin values the modu
     );
     expect(game.module.assets.config.beat_timeout).toBe(0);
     expect(game.module.assets.config.load_timeout).toBe(0);
-    expect(game.module.assets.config.restore_timeout).toBe(2);
   });
 
   test("a removed interpreter fallback is not restored by the engine", () => {
@@ -53,8 +52,8 @@ describe("the compiled prelude is the only source of the builtin values the modu
       ),
     );
     const interpreter = game.module.interpreter;
-    expect(interpreter.createImageChunk(carryDirective(readDirective("image", "cat"))).target).toBe("backdrop");
-    expect(interpreter.createAudioChunk(carryDirective(readDirective("audio", "meow"))).target).toBeUndefined();
+    expect(interpreter.createImageChunk(compileDirective(readDirective("image", "cat"))).target).toBe("backdrop");
+    expect(interpreter.createAudioChunk(compileDirective(readDirective("audio", "meow"))).target).toBeUndefined();
   });
 
   test("changed typewriter, audio, metadata and world values reach the game context", () => {

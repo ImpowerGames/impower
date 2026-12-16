@@ -3,5 +3,4 @@ export interface ConfigureAssetsParams {
   loadBytes: number;
   trimLayers: boolean;
   beatTimeout: number;
-  restoreTimeout: number;
 }

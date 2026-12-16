@@ -1,6 +1,6 @@
 import { createSparkdownParser } from "@impower/sparkdown/src/compiler/utils/createSparkdownParser";
 import { cueVariant } from "@impower/sparkdown/src/compiler/utils/readCue";
-import { plainText } from "@impower/sparkdown/src/display/displayRuns";
+import { plainText } from "@impower/sparkdown/src/display/storyParts";
 import { compareEngines } from "@impower/sparkdown/test/compiler/scopeEquality";
 import { beforeAll, describe, expect, test } from "vitest";
 import type { Cue } from "../../src/game/modules/interpreter/classes/InterpreterModule";

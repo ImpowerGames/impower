@@ -5,8 +5,8 @@ import type { InkObject } from "../runtime/Object";
 import { PushPopType } from "../runtime/PushPop";
 import { SimpleJson } from "../runtime/SimpleJson";
 import { StringBuilder } from "../runtime/StringBuilder";
-import { hasContent, plainText, type DisplayRun } from "../display/displayRuns";
-import { RunMark, runsOf, tableRuns } from "../runtime/RunsValue";
+import { hasContent, plainText, type StoryPart } from "../display/storyParts";
+import { PartMark, partsOf, tableParts } from "../runtime/PartsValue";
 import { Tag } from "../runtime/Tag";
 import {
   MultiValue,
@@ -180,7 +180,7 @@ export interface ThreadCopy {
 
 export interface ChoiceCopy {
   readonly text: string;
-  readonly runs: readonly DisplayRun[];
+  readonly parts: readonly StoryPart[];
   readonly tags: readonly string[] | null;
   readonly index: number;
   readonly sourcePath: string;
@@ -332,11 +332,11 @@ export interface SuspendedLineEnd {
   joined: boolean;
 }
 
-function savedRuns(saved: unknown, text: string): readonly DisplayRun[] {
+function savedParts(saved: unknown, text: string): readonly StoryPart[] {
   if (typeof saved === "string") {
     try {
       const runs = JSON.parse(saved);
-      if (Array.isArray(runs)) return runs as DisplayRun[];
+      if (Array.isArray(runs)) return runs as StoryPart[];
     } catch {
       return text ? [{ kind: "text", text }] : [];
     }
@@ -389,7 +389,7 @@ export class ProgramStoryState {
   constructor(
     protected _root: ProgramRoot,
     public variablesState: VariablesState,
-    protected _cleanRuns: (runs: readonly DisplayRun[]) => DisplayRun[],
+    protected _cleanParts: (runs: readonly StoryPart[]) => StoryPart[],
     protected _noteChanged: () => void = () => {},
     public callStack: CallStack,
   ) {
@@ -640,7 +640,7 @@ export class ProgramStoryState {
         this.outputCut = this.outputStream.length;
       }
     }
-    if (obj instanceof StringValue || obj instanceof RunMark) {
+    if (obj instanceof StringValue || obj instanceof PartMark) {
       if (this.inStringEvaluation) {
         const currEl = this.callStack.currentElement!;
         if (
@@ -648,7 +648,7 @@ export class ProgramStoryState {
           currEl.functionStartInOutputStream > this._openStringIndex &&
           this.innermostOpenString < currEl.functionStartInOutputStream
         ) {
-          if (obj instanceof RunMark || obj.isNonWhitespace) this.MarkFunctionsShown();
+          if (obj instanceof PartMark || obj.isNonWhitespace) this.MarkFunctionsShown();
           else if (obj.isNewline) return;
         }
         this.outputStream.push(obj);
@@ -695,10 +695,10 @@ export class ProgramStoryState {
         }
       }
     } else if (obj instanceof ObjectValue) {
-      if (hasContent(tableRuns(obj))) {
+      if (hasContent(tableParts(obj))) {
         this.MarkFunctionsShown();
       }
-    } else if (obj instanceof RunMark) {
+    } else if (obj instanceof PartMark) {
       this.MarkFunctionsShown();
     }
     if (includeInOutput) {
@@ -731,7 +731,7 @@ export class ProgramStoryState {
     }
     for (let i = this.outputStream.length - 1; i >= functionStartPoint; i--) {
       const obj = this.outputStream[i];
-      if (obj instanceof ObjectValue || obj instanceof RunMark) break;
+      if (obj instanceof ObjectValue || obj instanceof PartMark) break;
       if (!(obj instanceof StringValue)) continue;
       if (obj.isNewline || obj.isInlineWhitespace) {
         this.outputStream.splice(i, 1);
@@ -756,7 +756,7 @@ export class ProgramStoryState {
   get outputStreamEndsInNewline(): boolean {
     for (let i = this.outputStream.length - 1; i >= 0; i--) {
       const obj = this.outputStream[i];
-      if (obj instanceof ControlCommand || obj instanceof RunMark) break;
+      if (obj instanceof ControlCommand || obj instanceof PartMark) break;
       if (obj instanceof StringValue) {
         if (obj.isNewline) return true;
         else if (obj.isNonWhitespace) break;
@@ -767,7 +767,7 @@ export class ProgramStoryState {
 
   get outputStreamContainsContent(): boolean {
     for (const content of this.outputStream) {
-      if (content instanceof StringValue || content instanceof ObjectValue || content instanceof RunMark) {
+      if (content instanceof StringValue || content instanceof ObjectValue || content instanceof PartMark) {
         return true;
       }
     }
@@ -908,29 +908,29 @@ export class ProgramStoryState {
     this.didSafeExit = true;
   }
 
-  protected _runsDirty = true;
+  protected _partsDirty = true;
   protected _tagsDirty = true;
-  protected _currentRuns: readonly DisplayRun[] = [];
+  protected _currentParts: readonly StoryPart[] = [];
   protected _currentTags: string[] = [];
 
   OutputStreamDirty(): void {
-    this._runsDirty = true;
+    this._partsDirty = true;
     this._tagsDirty = true;
   }
 
-  get currentRuns(): readonly DisplayRun[] {
-    if (this._runsDirty) {
-      this._currentRuns = this._cleanRuns(this.outputRuns());
-      this._runsDirty = false;
+  get currentParts(): readonly StoryPart[] {
+    if (this._partsDirty) {
+      this._currentParts = this._cleanParts(this.outputParts());
+      this._partsDirty = false;
     }
-    return this._currentRuns;
+    return this._currentParts;
   }
 
   get currentText(): string {
-    return plainText(this.currentRuns);
+    return plainText(this.currentParts);
   }
 
-  protected outputRuns(): DisplayRun[] {
+  protected outputParts(): StoryPart[] {
     const shown: InkObject[] = [];
     let inTag = false;
     for (const outputObj of this.outputStream) {
@@ -944,11 +944,11 @@ export class ProgramStoryState {
         shown.push(outputObj);
       }
     }
-    return runsOf(shown);
+    return partsOf(shown);
   }
 
   protected cleanTagText(text: string): string {
-    return plainText(this._cleanRuns([{ kind: "text", text }]));
+    return plainText(this._cleanParts([{ kind: "text", text }]));
   }
 
   get currentTags(): string[] {
@@ -1167,7 +1167,7 @@ export class ProgramStoryState {
         for (const choice of this.generatedChoices) {
           w.WriteObjectStart();
           w.WriteProperty("text", choice.text);
-          w.WriteProperty("runs", JSON.stringify(choice.runs));
+          w.WriteProperty("runs", JSON.stringify(choice.parts));
           w.WriteProperty("tags", (tw) => {
             tw.WriteArrayStart();
             for (const tag of choice.tags ?? []) {
@@ -1354,7 +1354,7 @@ export class ProgramStoryState {
       threadCounter: this.callStack._threadCounter,
       choices: this.generatedChoices.map((choice) => ({
         text: choice.text,
-        runs: choice.runs,
+        parts: choice.parts,
         tags: choice.tags ? choice.tags.slice() : null,
         index: choice.index,
         sourcePath: choice.sourcePath,
@@ -1519,7 +1519,7 @@ export class ProgramStoryState {
         remap(saved.previousFlow),
       );
       choice.text = saved.text;
-      choice.runs = saved.runs;
+      choice.parts = saved.parts;
       choice.tags = saved.tags ? saved.tags.slice() : null;
       choice.index = saved.index;
       choice.sourcePath = placedChoice.sourcePath ?? saved.sourcePath;
@@ -1784,7 +1784,7 @@ export class ProgramStoryState {
         this.readPreviousFlow(saved),
       );
       choice.text = String(saved["text"] ?? "");
-      choice.runs = savedRuns(saved["runs"], choice.text);
+      choice.parts = savedParts(saved["runs"], choice.text);
       choice.tags = Array.isArray(saved["tags"])
         ? saved["tags"].map(String)
         : [];
@@ -1962,7 +1962,7 @@ const writePosition = (
 
 function showsOutput(obj: InkObject | null): boolean {
   if (obj instanceof StringValue) return /[^ \t\n]/.test(obj.value ?? "");
-  if (obj instanceof ObjectValue || obj instanceof Tag || obj instanceof RunMark) return true;
+  if (obj instanceof ObjectValue || obj instanceof Tag || obj instanceof PartMark) return true;
   return (
     obj instanceof ControlCommand &&
     obj.commandType == ControlCommand.CommandType.BeginTag

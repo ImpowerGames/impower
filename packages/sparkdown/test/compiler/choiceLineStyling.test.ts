@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { testCompiler } from "../engineUnderTest";
-import { writtenRuns, type DisplayRun } from "../../src/display/displayRuns";
+import { writtenParts, type StoryPart } from "../../src/display/storyParts";
 import { recordedScript, type RecordingContext } from "../program/programHarness";
 import { parseSource } from "./grammarSnapshot";
 import { treeScopeStackAt, vscodeScopeStacksPerChar } from "./scopeEquality";
@@ -99,12 +99,12 @@ const compile = (source: string, context: RecordingContext) => {
 const choiceOutcome = (text: string, context: RecordingContext) => {
   const { story, errors } = compile(choiceScript(text), context);
   story.Continue();
-  const labels = story.currentChoices.map((choice) => writtenRuns(choice.runs as unknown as DisplayRun[]));
+  const labels = story.currentChoices.map((choice) => writtenParts(choice.parts as unknown as StoryPart[]));
   story.ChooseChoiceIndex(0);
   let chosen = "";
   while (story.canContinue) {
     story.Continue();
-    chosen += writtenRuns(story.currentRuns);
+    chosen += writtenParts(story.currentParts);
   }
   return { errors, labels, chosen };
 };

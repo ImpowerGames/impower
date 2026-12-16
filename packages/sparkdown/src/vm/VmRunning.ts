@@ -1,5 +1,5 @@
 import type { ProgramAddress } from "../compiler/types/ProgramAddress";
-import type { DisplayRun } from "./DisplayRun";
+import type { StoryText } from "./StoryPart";
 import type { Declared, Diagnostic } from "./Diagnostic";
 import type { Done, Failed } from "./Failed";
 import type { Literal, Value } from "./Value";
@@ -9,7 +9,7 @@ import type { SkippedValue, StartPreset } from "./VmSaveValues";
 export type Ending = "fin" | "out" | "error";
 
 export interface Beat {
-  readonly runs: readonly DisplayRun[];
+  readonly parts: StoryText;
   readonly tags: readonly string[];
   readonly display: readonly Value[];
 }
@@ -17,7 +17,7 @@ export interface Beat {
 export interface Choice {
   readonly index: number;
   readonly address: ProgramAddress;
-  readonly runs: readonly DisplayRun[];
+  readonly parts: StoryText;
   readonly tags: readonly string[];
 }
 

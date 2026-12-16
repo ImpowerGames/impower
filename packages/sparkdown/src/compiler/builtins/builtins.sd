@@ -100,12 +100,9 @@ define config.assets {
   -- Beats of a scene a `load` waits for before the loading screen closes.
   -- 0 means the whole scene.
   load_distance = 0
-  -- Seconds a line may wait for its assets before displaying anyway.
-  -- 0 means never time out.
+  -- Seconds a line, a checkpoint restore or a layout mount may wait for its
+  -- assets before displaying anyway. 0 means never time out.
   beat_timeout = 8
-  -- Seconds a checkpoint restore or a layout mount may wait for its assets.
-  -- 0 means never time out.
-  restore_timeout = 2
   -- Seconds a `load` may wait before giving up and continuing. 0 means
   -- never give up.
   load_timeout = 30

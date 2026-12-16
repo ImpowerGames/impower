@@ -1,8 +1,8 @@
 import { getCharacterIdentifier } from "@impower/sparkdown/src/compiler/utils/getCharacterIdentifier";
 import type {
-  CarriedDirective,
-  DisplayCue,
-  DisplayRun,
+  CompiledDirective,
+  StoryCue,
+  StoryPart,
   Value,
 } from "@impower/sparkdown/src/vm";
 import { Module } from "../../../core/classes/Module";
@@ -122,8 +122,8 @@ export class InterpreterModule extends Module<
 
   queue(
     tables: readonly Value[],
-    choices: readonly (readonly DisplayRun[])[],
-    content: readonly DisplayRun[],
+    choices: readonly (readonly StoryPart[])[],
+    content: readonly StoryPart[],
     source?: ScriptLocation,
     presented?: boolean,
   ): void {
@@ -164,14 +164,14 @@ export class InterpreterModule extends Module<
     this._queueStore.clearQueuedBeats();
   }
 
-  plainText(content: readonly DisplayRun[]): string {
+  plainText(content: readonly StoryPart[]): string {
     const target = "plain";
     const instructions = this.parse(content, target, { choice: true, playsDirectives: false });
     return (instructions.text?.[target] ?? []).map((event) => event.text ?? "").join("");
   }
 
   parse(
-    content: readonly DisplayRun[],
+    content: readonly StoryPart[],
     target: string,
     options?: InstructionOptions,
   ): Instructions {
@@ -198,7 +198,7 @@ export class InterpreterModule extends Module<
     }
   }
 
-  protected resolveCue(written: DisplayCue): Cue {
+  protected resolveCue(written: StoryCue): Cue {
     return this._contextView.resolveCue(written);
   }
 
@@ -208,7 +208,7 @@ export class InterpreterModule extends Module<
     return this._contextView.getMinSynthDuration(synth);
   }
 
-  protected createImageChunk(directive: CarriedDirective): Chunk {
+  protected createImageChunk(directive: CompiledDirective): Chunk {
     const chunk = this._parser.createImageChunk(directive);
     if (!this._collectingDirectives && chunk.control !== "hide" && chunk.assets?.length) {
       this._assetNotice.notice("image", chunk.assets);
@@ -216,11 +216,11 @@ export class InterpreterModule extends Module<
     return chunk;
   }
 
-  protected createLayoutChunk(directive: CarriedDirective): Chunk {
+  protected createLayoutChunk(directive: CompiledDirective): Chunk {
     return this._parser.createLayoutChunk(directive);
   }
 
-  protected createCutsceneChunk(directive: CarriedDirective): Chunk {
+  protected createCutsceneChunk(directive: CompiledDirective): Chunk {
     const chunk = this._parser.createCutsceneChunk(directive);
     if (!this._collectingDirectives && chunk.target) {
       this._assetNotice.notice("image", [chunk.target]);
@@ -228,7 +228,7 @@ export class InterpreterModule extends Module<
     return chunk;
   }
 
-  protected createAudioChunk(directive: CarriedDirective): Chunk {
+  protected createAudioChunk(directive: CompiledDirective): Chunk {
     const chunk = this._parser.createAudioChunk(directive);
     if (
       !this._collectingDirectives &&
@@ -241,7 +241,7 @@ export class InterpreterModule extends Module<
   }
 
   protected createAssetChunk(
-    directive: CarriedDirective,
+    directive: CompiledDirective,
     tag: string,
     defaultControl: string,
     defaultTarget: string | undefined,

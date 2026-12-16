@@ -158,6 +158,30 @@ try {
   const reclosedFinished = { ...finished, tickets: finished.tickets.map((t) => (t.number === 102 ? { ...t, closedAt: laterClose } : t)) };
   run.externalDelivery(verified, { ticket: 102, snapshot: reclosedFinished, evidence, maintainerRequest: request([102]) });
   assert.ok(run.verificationGaps(verified, reclosedFinished).includes("the recorded deliveries changed since the verification"), "a delivery recorded after the verification stops it holding");
+
+  {
+    const npRecord = structuredClone(base);
+    const npSnapshot = { ...snapshot, tickets: [closed(107, "not_planned"), ticket(108, { blockers: [{ number: 107, state: "closed", delivered: false }] })] };
+    const npPlan = (r, snap = npSnapshot) => run.planDispatch({ record: r, snapshot: snap, preflights: [{ route: "claude-cli", model: r.writer.model, verdicts: [{ ticket: 108, effort: "medium", verdict: "available" }] }], freeBytes: 100 * GB, defaults });
+    assert.equal(entry(npPlan(npRecord), 107).action, "decision-needed", "a not_planned ticket needs maintainer confirmation");
+    assert.equal(entry(npPlan(npRecord), 108).action, "wait-dependency", "its dependant waits until confirmed");
+    assert.throws(() => run.externalDelivery(structuredClone(npRecord), { ticket: 107, snapshot: npSnapshot, evidence, maintainerRequest: request([107]) }), /closed as completed/);
+    assert.throws(() => run.externalDelivery(structuredClone(base), { ticket: 101, snapshot, evidence, notPlanned: true, maintainerRequest: request([101]) }), /closed as not_planned/);
+    assert.throws(() => run.externalDelivery(structuredClone(npRecord), { ticket: 107, snapshot: npSnapshot, evidence, pull, notPlanned: true, maintainerRequest: request([107]) }), /exclusive/);
+    assert.throws(() => run.externalDelivery(structuredClone(npRecord), { ticket: 107, snapshot: npSnapshot, evidence, duplicateOf: 101, notPlanned: true, maintainerRequest: request([107]) }), /exclusive/);
+    run.externalDelivery(npRecord, { ticket: 107, snapshot: npSnapshot, evidence, notPlanned: true, maintainerRequest: request([107], { words: [{ url: "https://github.com/acme/widgets/issues/9001#issuecomment-2", at: "2026-11-21T00:00:00Z", body: "Yes, leave it closed as not planned." }] }) });
+    const afterNp = npPlan(npRecord);
+    assert.equal(entry(afterNp, 107).action, "done", "a confirmed not_planned ticket plans done");
+    assert.match(entry(afterNp, 107).reason, /confirmed as not planned/);
+    assert.equal(entry(afterNp, 108).action, "dispatch", "its dependant is unblocked once confirmed");
+    const npCompleted = { ...npSnapshot, tickets: npSnapshot.tickets.map((t) => (t.number === 107 ? { ...t, stateReason: "completed" } : t)) };
+    assert.equal(run.withDeliveries(npRecord, npCompleted).tickets.find((t) => t.number === 107).delivered, false, "changing stateReason invalidates a not_planned recorded delivery");
+    const npFinished = { ...npSnapshot, tickets: [npSnapshot.tickets[0]] };
+    const npVerified = ig.verifyIssue(structuredClone(npRecord), { snapshot: npFinished, evidence: evidenceFile, mainSha });
+    assert.equal(npVerified.verdict, "complete", `verify-issue counts confirmed not_planned: ${JSON.stringify(npVerified.incomplete)}`);
+    assert.match(npVerified.report, /#107 \| delivered \|.*confirmed as not planned/);
+    assert.equal(run.parseArgs(["external-delivery", "--not-planned", "--ticket", "107"]).options.notPlanned, true, "CLI parses --not-planned as a boolean flag");
+  }
   console.log("recorded delivery: ok");
 } finally {
   try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (error) { console.log(`scratch kept: ${error.message}`); }

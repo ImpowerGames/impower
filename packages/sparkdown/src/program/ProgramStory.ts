@@ -17,7 +17,7 @@ import {
   luauToString,
   luauTypeOf,
 } from "../runtime/StdLib";
-import { arrangeArgsFor, callNativeFunction, callValueAsFunction, callVariableTarget, captureRuns, captureString, captureTag, extractClosureTarget, indexValue, isFunctionReference, lookupMetamethod, normalizeLuauCallArgs, oneValue, openVariablePointer, packTuple, popLuauCondition, pushStdLibResult, keepLegacyRootBinding, readVariable, rootGlobalPointer, rootSlotPointer, sequenceShuffleIndex, shortCircuitDecides, spreadCallArgs, storeIndex, tableFromPairs, tryInvokeStdLibMarkerValue, unpackTuple, type FunctionTarget } from "../runtime/evaluation";
+import { arrangeArgsFor, callNativeFunction, callValueAsFunction, callVariableTarget, captureParts, captureString, captureTag, extractClosureTarget, indexValue, isFunctionReference, lookupMetamethod, normalizeLuauCallArgs, oneValue, openVariablePointer, packTuple, popLuauCondition, pushStdLibResult, keepLegacyRootBinding, readVariable, rootGlobalPointer, rootSlotPointer, sequenceShuffleIndex, shortCircuitDecides, spreadCallArgs, storeIndex, tableFromPairs, tryInvokeStdLibMarkerValue, unpackTuple, type FunctionTarget } from "../runtime/evaluation";
 import {
   StepLimitExceeded,
   StoryException,
@@ -156,15 +156,15 @@ import {
 } from "./ProgramChunk";
 import type { DebugFrame, StoryEngine, StoryErrorHandler } from "./StoryEngine";
 import {
-  cleanRuns,
+  cleanParts,
   deepFreeze,
-  joinRuns,
+  joinParts,
   plainText,
-  type CarriedDirective,
+  type CompiledDirective,
   type CompiledTag,
-  type DisplayRun,
-} from "../display/displayRuns";
-import { RunMark, RunsValue, VALUE_CLOSE, VALUE_OPEN } from "../runtime/RunsValue";
+  type StoryPart,
+} from "../display/storyParts";
+import { PartMark, PartsValue, VALUE_CLOSE, VALUE_OPEN } from "../runtime/PartsValue";
 
 const OPERATOR_NATIVES = new Set([
   NativeFunctionCall.Add,
@@ -412,9 +412,9 @@ export class ProgramStory implements StoryEngine {
   protected _state!: ProgramStoryState;
   protected _reader: BinaryProgramReader;
   protected _strings: StringValue[] = [];
-  protected _runMarks = new WeakMap<object, RunMark>();
-  protected _rawMarks = new Map<string, RunMark>();
-  protected _textRuns = new Map<string, RunsValue>();
+  protected _partMarks = new WeakMap<object, PartMark>();
+  protected _rawMarks = new Map<string, PartMark>();
+  protected _textParts = new Map<string, PartsValue>();
   protected _symbols = new Map<number, SymbolValue>();
   protected _targets = new Map<number, SymbolTarget | null>();
   protected _natives = new Map<number, NativeFunctionCall>();
@@ -938,9 +938,9 @@ export class ProgramStory implements StoryEngine {
     return this._state.currentText;
   }
 
-  get currentRuns(): readonly DisplayRun[] {
-    this.IfAsyncWeCant("call currentRuns since it's a work in progress");
-    return this._state.currentRuns;
+  get currentParts(): readonly StoryPart[] {
+    this.IfAsyncWeCant("call currentParts since it's a work in progress");
+    return this._state.currentParts;
   }
 
   get currentTags(): string[] {
@@ -1008,7 +1008,7 @@ export class ProgramStory implements StoryEngine {
     this._state = new ProgramStoryState(
       this.root,
       variablesState,
-      (runs) => this.CleanOutputRuns(runs),
+      (runs) => this.CleanOutputParts(runs),
       () => {
         this._stateIsPristine = false;
       },
@@ -1774,8 +1774,8 @@ export class ProgramStory implements StoryEngine {
     );
   }
 
-  CleanOutputRuns(runs: readonly DisplayRun[]): DisplayRun[] {
-    return cleanRuns(runs, this.processEscapes, this.collapseWhitespace);
+  CleanOutputParts(runs: readonly StoryPart[]): StoryPart[] {
+    return cleanParts(runs, this.processEscapes, this.collapseWhitespace);
   }
 
   static addressOf(chunk: ProgramChunk, offset: number): ProgramAddress {
@@ -2208,32 +2208,32 @@ export class ProgramStory implements StoryEngine {
     choice.isInvisibleDefault = (flags & CHOICE_INVISIBLE_DEFAULT) !== 0;
     choice.threadAtGeneration = state.ForkChoiceThread();
     choice.tags = tags.reverse();
-    choice.runs = this.CleanOutputRuns(joinRuns(start, choiceOnly));
-    choice.text = plainText(choice.runs);
+    choice.parts = this.CleanOutputParts(joinParts(start, choiceOnly));
+    choice.text = plainText(choice.parts);
     state.generatedChoices.push(choice);
   }
 
-  protected popChoiceText(tags: string[]): readonly DisplayRun[] {
+  protected popChoiceText(tags: string[]): readonly StoryPart[] {
     const state = this._state;
     const text = state.PopEvaluationStack();
     while (state.PeekEvaluationStack() instanceof Tag) {
       tags.push((state.PopEvaluationStack() as Tag).text);
     }
-    if (text instanceof RunsValue) return text.runs;
+    if (text instanceof PartsValue) return text.parts;
     const plain = asOrThrows(text, StringValue).value ?? "";
     return plain ? [{ kind: "text", text: plain }] : [];
   }
 
-  protected textRuns(text: string): RunsValue {
-    let runs = this._textRuns.get(text);
+  protected textParts(text: string): PartsValue {
+    let runs = this._textParts.get(text);
     if (!runs) {
-      runs = new RunsValue(deepFreeze<DisplayRun[]>(text ? [{ kind: "text", text }] : []));
-      this._textRuns.set(text, runs);
+      runs = new PartsValue(deepFreeze<StoryPart[]>(text ? [{ kind: "text", text }] : []));
+      this._textParts.set(text, runs);
     }
     return runs;
   }
 
-  protected runMark(kind: number, arg: number): RunMark {
+  protected runMark(kind: number, arg: number): PartMark {
     if (kind === RunKind.ValueOpen) return VALUE_OPEN;
     if (kind === RunKind.ValueClose) return VALUE_CLOSE;
     const table = this.root.table;
@@ -2241,22 +2241,22 @@ export class ProgramStory implements StoryEngine {
       const text = table.strings[arg]!;
       let mark = this._rawMarks.get(text);
       if (!mark) {
-        mark = new RunMark(deepFreeze({ kind: "raw", text }));
+        mark = new PartMark(deepFreeze({ kind: "raw", text }));
         this._rawMarks.set(text, mark);
       }
       return mark;
     }
     const pooled = kind === RunKind.Tag ? table.tags[arg]! : table.directives[arg]!;
-    let mark = this._runMarks.get(pooled);
+    let mark = this._partMarks.get(pooled);
     if (!mark) {
-      mark = new RunMark(
+      mark = new PartMark(
         deepFreeze(
           kind === RunKind.Tag
             ? { kind: "tag", tag: pooled as CompiledTag }
-            : { kind: "directive", directive: pooled as CarriedDirective },
+            : { kind: "directive", directive: pooled as CompiledDirective },
         ),
       );
-      this._runMarks.set(pooled, mark);
+      this._partMarks.set(pooled, mark);
     }
     return mark;
   }
@@ -2320,7 +2320,7 @@ export class ProgramStory implements StoryEngine {
         state.PushToOutputStream(ControlCommand.BeginString());
         break;
       case Op.EndString:
-        state.PushEvaluationStack(flags & STRING_RUNS ? captureRuns(state) : captureString(state));
+        state.PushEvaluationStack(flags & STRING_RUNS ? captureParts(state) : captureString(state));
         break;
       case Op.Run:
         state.PushToOutputStream(this.runMark(auxOf(w0), arg));
@@ -2328,7 +2328,7 @@ export class ProgramStory implements StoryEngine {
       case Op.Str:
         state.PushEvaluationStack(
           flags & STRING_RUNS
-            ? this.textRuns(this.root.table.strings[arg]!)
+            ? this.textParts(this.root.table.strings[arg]!)
             : (this._strings[arg] ??= new StringValue(this.root.table.strings[arg]!)),
         );
         break;

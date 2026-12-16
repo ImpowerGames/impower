@@ -1,4 +1,4 @@
-import { plainText, type DisplayRun } from "@impower/sparkdown/src/display/displayRuns";
+import { plainText, type StoryPart } from "@impower/sparkdown/src/display/storyParts";
 import type { Message } from "@impower/jsonrpc/src/common/types/Message";
 import type { NotificationMessage } from "@impower/jsonrpc/src/common/types/NotificationMessage";
 import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMessage";
@@ -1297,11 +1297,11 @@ export class Game<T extends M = {}> {
   }
 
   protected noteChoiceTaken(
-    menu: readonly Pick<Choice, "runs" | "address">[],
+    menu: readonly Pick<Choice, "parts" | "address">[],
     index: number,
   ): void {
     this._runtimeState.recordChoice(
-      menu.map((choice) => plainText(choice.runs)),
+      menu.map((choice) => plainText(choice.parts)),
       index,
     );
     this.module.ui.page.choose(index);
@@ -2943,7 +2943,7 @@ export class Game<T extends M = {}> {
         ? this.getDocumentLocation(this._executingLocation)
         : null,
       choices: menu.map((c) =>
-        this.module.interpreter.plainText(c.runs),
+        this.module.interpreter.plainText(c.parts),
       ),
       chosen: beat.chosen ?? null,
       textRevealed: true,
@@ -3946,8 +3946,8 @@ export class Game<T extends M = {}> {
             : undefined;
           this.module.interpreter.queue(
             shown.display,
-            shown.choices.map((choice) => choice.runs),
-            shown.runs,
+            shown.choices.map((choice) => choice.parts),
+            shown.parts,
             location,
             this._simulation === "simulating" &&
               this._startAddress != null &&
@@ -4033,7 +4033,7 @@ export class Game<T extends M = {}> {
   protected static shownBy(stop: Stop): {
     display: readonly Value[];
     choices: readonly Choice[];
-    runs: readonly DisplayRun[];
+    parts: readonly StoryPart[];
   } | null {
     const beat =
       stop.kind === "beat"
@@ -4045,13 +4045,13 @@ export class Game<T extends M = {}> {
             : null;
     const choices =
       stop.kind === "choices" || stop.kind === "chose" ? stop.choices : [];
-    if (!beat?.runs.length && !beat?.display.length && choices.length === 0) {
+    if (!beat?.parts.length && !beat?.display.length && choices.length === 0) {
       return null;
     }
     return {
       display: beat?.display ?? [],
       choices: stop.kind === "chose" ? [] : choices,
-      runs: beat?.runs ?? [],
+      parts: beat?.parts ?? [],
     };
   }
 
@@ -4344,7 +4344,7 @@ export class Game<T extends M = {}> {
       made = {
         checkpoint: beat.checkpoint,
         text: this.module.interpreter
-          .plainText(menu[index]?.runs ?? [])
+          .plainText(menu[index]?.parts ?? [])
           .trim(),
       };
       if (this._run.behindLatest) {
@@ -5588,6 +5588,7 @@ export class Game<T extends M = {}> {
       held?.instructions != null ? describeShownBeat(held.instructions) : null;
     const gate = this.module.assets.gatePreviewBeat(
       held?.instructions ?? null,
+      play,
     );
     this.clearChoices("leave choices");
     if (!held) {

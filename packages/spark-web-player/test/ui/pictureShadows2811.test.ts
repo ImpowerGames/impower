@@ -366,7 +366,7 @@ describe("a picture's shadows reuse the picture's rest-pose drawing (#2811)", ()
     t.h.ui.onReceiveNotification({
       jsonrpc: "2.0",
       method: "assets/configure",
-      params: { predictBytes: 0, loadBytes: 0, trimLayers: true, beatTimeout: 0.05, restoreTimeout: 0.05 },
+      params: { predictBytes: 0, loadBytes: 0, trimLayers: true, beatTimeout: 0.05 },
     } as never);
     t.beat([show("nova", ["/src/nova.svg"])], 40);
     await until(() => t.events.includes("applied"), "the beat after its timeout");

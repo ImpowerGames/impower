@@ -5,10 +5,10 @@ import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler"
 import type { SparkProgram } from "../../src/compiler/types/SparkProgram";
 import {
   plainText,
-  writtenRuns,
-  type CarriedDirective,
-  type DisplayRun,
-} from "../../src/display/displayRuns";
+  writtenParts,
+  type CompiledDirective,
+  type StoryPart,
+} from "../../src/display/storyParts";
 import type { ProgramRoot } from "../../src/program/ProgramRoot";
 import { testCompiler, testStory, type TestStory } from "../engineUnderTest";
 
@@ -205,7 +205,7 @@ export function continueShowedSomething(story: {
   return story.continueShowedSomething;
 }
 
-export function directiveText(directive: CarriedDirective): string {
+export function directiveText(directive: CompiledDirective): string {
   const clauses = Object.entries(directive.clauses).map(([word, value]) =>
     value === true ? word : `${word} ${value}`,
   );
@@ -213,23 +213,23 @@ export function directiveText(directive: CarriedDirective): string {
   return directive.kind === "audio" ? `((${words.join(" ")}))` : `[[${words.join(" ")}]]`;
 }
 
-export function shownRuns(runs: readonly DisplayRun[]): string {
+export function shownParts(runs: readonly StoryPart[]): string {
   let text = "";
   for (const run of runs) {
-    text += run.kind === "directive" ? directiveText(run.directive) : writtenRuns([run]);
+    text += run.kind === "directive" ? directiveText(run.directive) : writtenParts([run]);
   }
   return text;
 }
 
 export function continueShown(story: {
   readonly canContinue: boolean;
-  readonly currentRuns: readonly DisplayRun[];
+  readonly currentParts: readonly StoryPart[];
   Continue(): unknown;
 }): string {
   let text = "";
   while (story.canContinue) {
     story.Continue();
-    text += shownRuns(story.currentRuns);
+    text += shownParts(story.currentParts);
   }
   return text;
 }
@@ -245,7 +245,7 @@ export function plainTableValue(value: unknown): unknown {
 
 export function cueText(cue: unknown): string | undefined {
   const plain = plainTableValue(cue) as
-    | { name?: DisplayRun[]; parenthetical?: DisplayRun[]; variant?: string }
+    | { name?: StoryPart[]; parenthetical?: StoryPart[]; variant?: string }
     | undefined;
   if (!plain || typeof plain !== "object") return undefined;
   const parts = [

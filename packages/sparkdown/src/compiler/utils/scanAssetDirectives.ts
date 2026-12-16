@@ -10,7 +10,7 @@ import {
   type SceneBeat,
   type SceneImageWrite,
 } from "../types/SceneAssets";
-import type { CarriedDirective } from "../../display/displayRuns";
+import type { CompiledDirective } from "../../display/storyParts";
 import { directiveOwners, readDirective } from "./readDirective";
 
 const VARIABLES = GRAMMAR_DEFINITION.variables as unknown as Record<
@@ -190,7 +190,7 @@ const imageWrite = (body: string): SceneImageWrite => {
 const shownNames = (names: readonly string[]): string[] =>
   names.flatMap((name) => name.split("+")).filter((name) => name && name !== "none");
 
-const carriedImageWrite = (directive: CarriedDirective): SceneImageWrite => {
+const carriedImageWrite = (directive: CompiledDirective): SceneImageWrite => {
   const write: SceneImageWrite = {};
   if (directive.target) {
     write.target = directive.target;
@@ -225,7 +225,7 @@ const carriedImageWrite = (directive: CarriedDirective): SceneImageWrite => {
   return write;
 };
 
-const scanCarried = (directive: CarriedDirective, names: ScannedNames): void => {
+const scanCompiled = (directive: CompiledDirective, names: ScannedNames): void => {
   const control = directive.control;
   if (directive.kind === "audio") {
     if (!control || !NON_LOADING_CONTROLS.has(control)) names.audio.push(...shownNames(directive.assets));
@@ -392,8 +392,8 @@ export function scanAssetDirectives(
   );
 }
 
-export function scanCarriedDirective(
-  directive: CarriedDirective,
+export function scanCompiledDirective(
+  directive: CompiledDirective,
   address: ProgramAddress,
   capture: SceneAssetCapture,
   work?: ScanWork,
@@ -401,7 +401,7 @@ export function scanCarriedDirective(
 ): SceneBeat | undefined {
   const scan = (): ScannedText => {
     const names = emptyNames();
-    scanCarried(directive, names);
+    scanCompiled(directive, names);
     return { names: hasNames(names) ? names : undefined, dynamic: false, dynamicBase: null };
   };
   return placeScanned(

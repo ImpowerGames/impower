@@ -45,7 +45,7 @@ const createProbe = () => {
     context: { system: { setTimeout }, config: {} },
     connection: { epoch: 1 },
     replaying: false,
-    module: { assets: { config: { restore_timeout: 0.05 } } },
+    module: { assets: { config: { beat_timeout: 0.05 } } },
   };
   const audio = new RestoreProbe(game as Game);
   audio.seed({
@@ -64,7 +64,7 @@ const restoreWithin = async (audio: RestoreProbe, ms: number) =>
     ),
   ]);
 
-describe("restore is bounded by restore_timeout when a saved loop never loads (#3224)", () => {
+describe("restore is bounded by beat_timeout when a saved loop never loads (#3224)", () => {
   it("resolves onRestore and starts the loops that did load", async () => {
     const { audio } = createProbe();
     expect(await restoreWithin(audio, 1000)).toBe("restored");

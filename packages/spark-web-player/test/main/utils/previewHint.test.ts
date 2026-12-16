@@ -7,7 +7,7 @@ import { type File } from "@impower/sparkdown/src/compiler/types/File";
 import { type SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
 import { programLocator } from "@impower/sparkdown/src/compiler/utils/programLocator";
 import { describe, expect, it } from "vitest";
-import { resolveImageSrcs } from "../../../src/main/utils/resolveImageSrcs";
+import { resolveImageItems } from "../../../src/main/utils/resolveImageItems";
 import {
   applyPreviewHint,
   planPreviewCompileHint,
@@ -87,16 +87,9 @@ function compile(source: string, version = 1, extra: File[] = []): SparkProgram 
 const srcs = (items: AssetItem[] | null) =>
   items?.map((i) => ("src" in i ? i.src : "")) ?? null;
 
-const items = (program: SparkProgram, names: string[]): AssetItem[] =>
-  resolveImageSrcs(program.context, names).map((src) => ({
-    kind: "image" as const,
-    src,
-  }));
-
 const src = (name: string) => `/file:/proj/${name}.png?v=1`;
 
-describe("planPreviewCompileHint (#3499)", () => {
-  const BLINK = `morph blink {
+const BLINK = `morph blink {
   blend = cut
   keyframes {
     0% {
@@ -112,32 +105,34 @@ describe("planPreviewCompileHint (#3499)", () => {
   }
 }
 `;
-  const scene = (directive: string) =>
-    `${BLINK}
+const scene = (directive: string) =>
+  `${BLINK}
 scene A
   ${directive}
   Line one.
   done
 end
 `;
-  const posed = (name: string, ext: string): File => ({
-    ...asset(name),
-    uri: `file://proj/${name}.${ext}`,
-    ext,
-    src: `/file:/proj/${name}.${ext}?v=1`,
-  });
-  const ava: File = {
-    ...posed("ava", "svg"),
-    attribute_vocabulary: buildAttributeVocabulary(
-      ["eyes.open default", "eyes.closed", "mood.calm default", "mood.sad"].map(
-        (name) => ({ key: name, name }),
-      ),
+const posed = (name: string, ext: string): File => ({
+  ...asset(name),
+  uri: `file://proj/${name}.${ext}`,
+  ext,
+  src: `/file:/proj/${name}.${ext}?v=1`,
+});
+const ava: File = {
+  ...posed("ava", "svg"),
+  attribute_vocabulary: buildAttributeVocabulary(
+    ["eyes.open default", "eyes.closed", "mood.calm default", "mood.sad"].map(
+      (name) => ({ key: name, name }),
     ),
-  };
-  const layers = (root: string, ext: string) =>
-    ["", " eyes.open default", " eyes.closed", " mood.calm default", " mood.sad"].map(
-      (layer) => posed(`${root}${layer}`, ext),
-    );
+  ),
+};
+const layers = (root: string, ext: string) =>
+  ["", " eyes.open default", " eyes.closed", " mood.calm default", " mood.sad"].map(
+    (layer) => posed(`${root}${layer}`, ext),
+  );
+
+describe("planPreviewCompileHint (#3499)", () => {
   const planned = (before: string, after: string, files: File[]) => {
     const canonical = compile(scene(before), 1, files);
     const context = JSON.stringify(canonical.context!["filtered_image"]);
@@ -225,7 +220,7 @@ describe("planPreviewHint", () => {
       const fresh = planPreviewHint(narrow, URI, line + 4, undefined)!;
       const address = locator.addressAt(URI, line + 4);
       const at = beatIndexIn(beats, locator, address);
-      const own = srcs(items(narrow, beats[Math.max(0, at)]!.image ?? []));
+      const own = srcs(resolveImageItems(narrow, beats[Math.max(0, at)]!.image ?? []));
       const cursor = srcs(fresh.cursor)!;
       const near = new Set(srcs(fresh.near));
       expect({ line, coversOwn: own!.every((s) => cursor.includes(s)) }).toEqual(
@@ -269,6 +264,43 @@ end
     const hint = planPreviewHint(filtered, URI, 6, undefined)!;
     expect(srcs(hint.cursor)).toEqual(theirs);
     expect(srcs(hint.near)).toEqual(theirs);
+  });
+
+  it("asks for the files the gate waits for, at each picture's rest pose, for the cursor, the window and the rest of the scene (I-3535)", () => {
+    const story = `${BLINK}
+define assets as config with
+  predict_distance = 1
+end
+
+scene A
+  [[show portrait ava]]
+  Line one.
+  [[show portrait bea]]
+  Line two.
+  Line three.
+  Line four.
+  [[show portrait cal]]
+  Line five.
+  [[show portrait ava:sad]]
+  Line six.
+  [[show portrait bea:sad]]
+  Line seven.
+  done
+end
+`;
+    const program = compile(story, 1, [ava, ...layers("bea", "png"), ...layers("cal", "svg")]);
+    const game = new Game({ program } as any);
+    const gate = (...names: string[]) => game.module.assets.resolveImageItems(names);
+    const hint = planPreviewHint(program, URI, story.split("\n").indexOf("  Line one."), undefined)!;
+    expect(hint.cursor).toEqual(gate("ava", "bea"));
+    expect(hint.near).toEqual(gate("ava", "bea"));
+    expect(hint.rest).toEqual(gate("cal", "ava:sad", "bea:sad"));
+    expect(decodeURIComponent(srcs(hint.cursor)![0]!)).toContain('"eyes":"closed"');
+    expect(hint.cursor.slice(1)).toEqual([
+      { kind: "image", src: "/file:/proj/bea.png?v=1", layer: true },
+      { kind: "image", src: "/file:/proj/bea eyes.closed.png?v=1", layer: true },
+      { kind: "image", src: "/file:/proj/bea mood.calm default.png?v=1", layer: true },
+    ]);
   });
 
   it("asks for nothing again on the same line, or on another line of the same beat", () => {

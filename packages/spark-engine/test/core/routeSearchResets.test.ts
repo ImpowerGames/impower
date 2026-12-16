@@ -1,4 +1,4 @@
-import { plainText } from "@impower/sparkdown/src/display/displayRuns";
+import { plainText } from "@impower/sparkdown/src/display/storyParts";
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
 import { planRoute } from "@impower/sparkdown/src/compiler/utils/planRoute";
@@ -178,7 +178,7 @@ describe("route search resets (#650)", () => {
     expect(planted).toBe(1);
     expect(game.vm.standing().untouched).toBe(true);
     const run = game.vm.run();
-    expect(run.stop.kind === "beat" && plainText(run.stop.beat.runs).trim()).toBe("First line here.");
+    expect(run.stop.kind === "beat" && plainText(run.stop.beat.parts).trim()).toBe("First line here.");
   });
 
   test("a search that throws leaves the VM reset", () => {
@@ -204,7 +204,7 @@ describe("route search resets (#650)", () => {
     expect(game.vm.standing()).toMatchObject({ untouched: true, status: "ready" });
     expect(game.vm.start({ kind: "flow", name: "start" }).ok).toBe(true);
     const run = game.vm.run();
-    expect(run.stop.kind === "beat" && plainText(run.stop.beat.runs).trim()).toBe("First line here.");
+    expect(run.stop.kind === "beat" && plainText(run.stop.beat.parts).trim()).toBe("First line here.");
   });
 });
 
@@ -230,7 +230,7 @@ const queueFalseVerdict = (vm: Game["vm"]) => {
 const firstLineOf = (vm: Game["vm"]) => {
   expect(vm.start({ kind: "flow", name: "start" }).ok).toBe(true);
   const run = vm.run();
-  return run.stop.kind === "beat" ? plainText(run.stop.beat.runs).trim() : run.stop.kind;
+  return run.stop.kind === "beat" ? plainText(run.stop.beat.parts).trim() : run.stop.kind;
 };
 
 describe("a verdict queued before a search throws", () => {
@@ -314,7 +314,7 @@ const firstLineUnder = (program: unknown, seed: number) => {
   const game = newGame(program);
   game.vm.reset(seed);
   const run = game.vm.run();
-  return run.stop.kind === "beat" ? plainText(run.stop.beat.runs).trim() : run.stop.kind;
+  return run.stop.kind === "beat" ? plainText(run.stop.beat.parts).trim() : run.stop.kind;
 };
 
 describe("a search from a start plan", () => {

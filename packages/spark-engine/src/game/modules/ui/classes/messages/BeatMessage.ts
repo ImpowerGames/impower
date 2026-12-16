@@ -9,6 +9,7 @@ export interface BeatParams {
   time?: number;
   sweep?: boolean;
   swap?: boolean;
+  settled?: boolean;
   after?: string[];
   waitsForSwap?: boolean;
   source?: DocumentLocation;

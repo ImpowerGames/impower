@@ -2,7 +2,7 @@ import { FLAG_TAGS, VALUE_TAGS } from "@impower/sparkdown/src/display/tagLooks";
 
 export { FLAG_TAGS, VALUE_TAGS };
 
-export interface RichTextRun {
+export interface RichTextSegment {
   text: string;
   style?: Record<string, string>;
   tag?: string;
@@ -34,8 +34,8 @@ export function mergeStyles(
 
 const TAG_RE = /^<(\/?)([a-zA-Z][a-zA-Z0-9-]*)(?:=("[^"]*"|[^>]*))?>/;
 
-export function parseRichText(input: string): RichTextRun[] {
-  const runs: RichTextRun[] = [];
+export function parseRichText(input: string): RichTextSegment[] {
+  const runs: RichTextSegment[] = [];
   const open: { tag: string; style: Record<string, string> }[] = [];
   let buffer = "";
 
@@ -66,7 +66,7 @@ export function parseRichText(input: string): RichTextRun[] {
     if (prev && prev.tag === tag && sameStyle(prev.style, style)) {
       prev.text += buffer;
     } else {
-      const run: RichTextRun = { text: buffer };
+      const run: RichTextSegment = { text: buffer };
       if (style) {
         run.style = style;
       }
@@ -167,6 +167,6 @@ export function hasRichText(text: string): boolean {
   return text.includes("<");
 }
 
-export function isPlainRun(runs: RichTextRun[]): boolean {
+export function isPlainRichText(runs: RichTextSegment[]): boolean {
   return runs.length <= 1 && !runs[0]?.style;
 }

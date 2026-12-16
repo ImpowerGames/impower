@@ -23,7 +23,7 @@ import {
 } from "./StdLibMarker";
 import { oneValue, spreadCallArgs } from "./CallArgs";
 import { Tag } from "./Tag";
-import { RunMark, RunsValue, runsOf } from "./RunsValue";
+import { PartMark, PartsValue, partsOf } from "./PartsValue";
 import { NativeFunctionCall } from "./NativeFunctionCall";
 import {
   BUILTIN_ITER_TAG,
@@ -1454,7 +1454,7 @@ export function captureTag(
   state.PushEvaluationStack(new Tag(clean(sb.toString())));
 }
 
-export function captureRuns(state: any): RunsValue {
+export function captureParts(state: any): PartsValue {
   let consumed = 0;
   for (let i = state.outputStream.length - 1; i >= 0; --i) {
     consumed++;
@@ -1467,7 +1467,7 @@ export function captureRuns(state: any): RunsValue {
   for (const obj of captured) {
     if (obj instanceof Tag) state.PushToOutputStream(obj);
   }
-  return new RunsValue(runsOf(captured.filter((obj) => !(obj instanceof Tag))));
+  return new PartsValue(partsOf(captured.filter((obj) => !(obj instanceof Tag))));
 }
 
 export function captureString(state: any): StringValue {
@@ -1492,7 +1492,7 @@ export function captureString(state: any): StringValue {
     }
     if (obj instanceof StringValue) {
       contentStackForString.push(obj);
-    } else if (obj instanceof RunMark && obj.mark.kind === "raw") {
+    } else if (obj instanceof PartMark && obj.mark.kind === "raw") {
       contentStackForString.push(new StringValue(obj.mark.text));
     }
   }

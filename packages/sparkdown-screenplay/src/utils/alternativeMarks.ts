@@ -3,8 +3,8 @@ import type { PageLine } from "../types/DocumentSpan";
 import type { FormattedText } from "../types/FormattedText";
 import type { PrintedRowSide } from "../types/LineOptions";
 import type { ScreenplayToken } from "../types/ScreenplayToken";
-import { plainText } from "../../../sparkdown/src/display/displayRuns";
-import { textRuns } from "./styledRuns";
+import { plainText } from "../../../sparkdown/src/display/storyParts";
+import { textParts } from "./styledParts";
 import { insertAnchor, insertedAt, UNPLACED } from "./printedPosition";
 
 export const GLUED_ALTERNATOR_BLOCKS: ReadonlySet<string> = new Set([
@@ -120,7 +120,7 @@ const markRow = (
   return {
     tag: "action",
     text,
-    styled: textRuns(text),
+    styled: textParts(text),
     source: [],
     row,
     ...(positions ? { at: insertedRun(text.length, anchor) } : {}),

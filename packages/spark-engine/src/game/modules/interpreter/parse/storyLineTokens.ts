@@ -1,15 +1,15 @@
 import {
   plainText,
-  type CarriedDirective,
+  type CompiledDirective,
   type CompiledTag,
-  type DisplayRun,
-} from "@impower/sparkdown/src/display/displayRuns";
+  type StoryPart,
+} from "@impower/sparkdown/src/display/storyParts";
 import type { Chunk } from "../types/Chunk";
 
 export type Cell =
   | { kind: "char"; char: string; raw: boolean; value: boolean }
   | { kind: "tag"; tag: CompiledTag }
-  | { kind: "directive"; directive: CarriedDirective }
+  | { kind: "directive"; directive: CompiledDirective }
   | { kind: "valueOpen" }
   | { kind: "valueClose" };
 
@@ -57,12 +57,12 @@ export const isDash = (part: string | undefined): boolean => {
   return true;
 };
 
-export const parentheticalText = (line: readonly DisplayRun[]): string | undefined => {
+export const parentheticalText = (line: readonly StoryPart[]): string | undefined => {
   if (line.some((run) => run.kind === "directive")) return undefined;
   return PARENTHETICAL_REGEX.exec(plainText(line))?.[4];
 };
 
-export const cellsOf = (line: readonly DisplayRun[]): Cell[] => {
+export const cellsOf = (line: readonly StoryPart[]): Cell[] => {
   const cells: Cell[] = [];
   const chars = (text: string, raw: boolean, value: boolean) => {
     for (const char of text.match(CHAR_REGEX) ?? []) {

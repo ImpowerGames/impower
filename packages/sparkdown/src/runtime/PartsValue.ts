@@ -1,19 +1,19 @@
 import {
-  appendRun,
+  appendPart,
   plainText,
-  type CarriedDirective,
+  type CompiledDirective,
   type CompiledTag,
-  type DisplayRun,
-} from "../display/displayRuns";
+  type StoryPart,
+} from "../display/storyParts";
 import { InkObject } from "./Object";
 import { ObjectValue, StringValue, Value, ValueType } from "./Value";
 
-export class RunsValue extends Value<readonly DisplayRun[]> {
-  constructor(runs: readonly DisplayRun[]) {
+export class PartsValue extends Value<readonly StoryPart[]> {
+  constructor(runs: readonly StoryPart[]) {
     super(runs);
   }
 
-  get runs(): readonly DisplayRun[] {
+  get parts(): readonly StoryPart[] {
     return this.value ?? [];
   }
 
@@ -27,12 +27,12 @@ export class RunsValue extends Value<readonly DisplayRun[]> {
 
   public Cast(newType: ValueType): Value<any> {
     if (newType === this.valueType) return this;
-    if (newType === ValueType.String) return new StringValue(plainText(this.runs));
+    if (newType === ValueType.String) return new StringValue(plainText(this.parts));
     throw this.BadCastException(newType);
   }
 
   public override toString(): string {
-    return plainText(this.runs);
+    return plainText(this.parts);
   }
 
   public override Copy(): InkObject {
@@ -40,15 +40,15 @@ export class RunsValue extends Value<readonly DisplayRun[]> {
   }
 }
 
-export type RunMarkData =
+export type PartMarkData =
   | { readonly kind: "tag"; readonly tag: CompiledTag }
-  | { readonly kind: "directive"; readonly directive: CarriedDirective }
+  | { readonly kind: "directive"; readonly directive: CompiledDirective }
   | { readonly kind: "raw"; readonly text: string }
   | { readonly kind: "valueOpen" }
   | { readonly kind: "valueClose" };
 
-export class RunMark extends InkObject {
-  constructor(public readonly mark: RunMarkData) {
+export class PartMark extends InkObject {
+  constructor(public readonly mark: PartMarkData) {
     super();
   }
 
@@ -57,67 +57,67 @@ export class RunMark extends InkObject {
   }
 }
 
-export const VALUE_OPEN = new RunMark({ kind: "valueOpen" });
-export const VALUE_CLOSE = new RunMark({ kind: "valueClose" });
+export const VALUE_OPEN = new PartMark({ kind: "valueOpen" });
+export const VALUE_CLOSE = new PartMark({ kind: "valueClose" });
 
-export class RunsBuilder {
-  protected readonly _runs: DisplayRun[] = [];
+export class PartsBuilder {
+  protected readonly _parts: StoryPart[] = [];
   protected _values = 0;
   protected _value = "";
 
-  get runs(): DisplayRun[] {
+  get parts(): StoryPart[] {
     this.closeValue();
-    return this._runs;
+    return this._parts;
   }
 
   add(obj: InkObject | null | undefined): void {
     if (obj instanceof StringValue) {
       this.text(obj.value ?? "");
-    } else if (obj instanceof RunsValue) {
-      this.addAll(obj.runs);
-    } else if (obj instanceof RunMark) {
+    } else if (obj instanceof PartsValue) {
+      this.addAll(obj.parts);
+    } else if (obj instanceof PartMark) {
       this.mark(obj.mark);
     } else if (obj instanceof ObjectValue) {
-      this.addAll(tableRuns(obj));
+      this.addAll(tableParts(obj));
     }
   }
 
-  addAll(runs: readonly DisplayRun[]): void {
+  addAll(runs: readonly StoryPart[]): void {
     this.closeValue();
-    for (const run of runs) appendRun(this._runs, run);
+    for (const run of runs) appendPart(this._parts, run);
   }
 
   text(text: string): void {
     if (this._values > 0) this._value += text;
-    else appendRun(this._runs, { kind: "text", text });
+    else appendPart(this._parts, { kind: "text", text });
   }
 
-  mark(mark: RunMarkData): void {
+  mark(mark: PartMarkData): void {
     if (mark.kind === "valueOpen") {
       this._values += 1;
     } else if (mark.kind === "valueClose") {
       if (this._values > 0 && --this._values === 0) this.closeValue();
     } else {
       this.closeValue();
-      appendRun(this._runs, mark);
+      appendPart(this._parts, mark);
     }
   }
 
   protected closeValue(): void {
-    if (this._value) appendRun(this._runs, { kind: "value", text: this._value });
+    if (this._value) appendPart(this._parts, { kind: "value", text: this._value });
     this._value = "";
   }
 }
 
-export function tableRuns(table: ObjectValue): readonly DisplayRun[] {
+export function tableParts(table: ObjectValue): readonly StoryPart[] {
   const text = table.value?.get("text");
-  if (text instanceof RunsValue) return text.runs;
+  if (text instanceof PartsValue) return text.parts;
   if (text instanceof StringValue && text.value) return [{ kind: "value", text: text.value }];
   return [];
 }
 
-export function runsOf(objects: readonly InkObject[]): DisplayRun[] {
-  const builder = new RunsBuilder();
+export function partsOf(objects: readonly InkObject[]): StoryPart[] {
+  const builder = new PartsBuilder();
   for (const obj of objects) builder.add(obj);
-  return builder.runs;
+  return builder.parts;
 }
