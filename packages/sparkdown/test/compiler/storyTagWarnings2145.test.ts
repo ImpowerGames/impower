@@ -145,6 +145,7 @@ describe("written text writes every tag as a tag and compiles back to the same p
     ["A *word* here.", "A <b=1>word</b> here."],
     ["A **word** and /it/ and _under_ here.", "A <b=2>word</b> and <i=1>it</i> and <u=1>under</u> here."],
     ["A ~~wave~~ and ::shake:: and -s- and ^c^", "A <wavy=1>wave</wavy> and <shaky=1>shake</shaky> and <s>s</s> and <align=center>c</align>"],
+    ["A -one- and --two-- here.", "A <s>one</s> and <s=2>two</s> here."],
     ["A **open to the end", "A **open to the end"],
     ["A <b=1>word</b> here.", "A <b=1>word</b> here."],
     ["foo<s>bar</s>baz", "foo<s>bar</s>baz"],
@@ -204,11 +205,13 @@ describe("a stress or effect tag's strength out of range gets a warning and its 
     ["<wavy=0>", "`<wavy>` takes a number greater than 0, not `0`; the player uses 1"],
     ["<shaky=-2>", "`<shaky>` takes a number greater than 0, not `-2`; the player uses 1"],
     ["<shaky=x>", "`<shaky>` takes a number greater than 0, not `x`; the player uses 1"],
+    ["<s=abc>", "`<s>` takes a number of at least 0, not `abc`; the player uses 1"],
+    ["<s=-1>", "`<s>` takes a number of at least 0, not `-1`; the player uses 1"],
   ])("%s", (tag, message) => {
     expect(strengthWarnings(`A ${tag}word here.`)).toEqual([{ message, severity: 2 }]);
   });
 
-  test.each(["<b>", "<b=0>", "<i=2>", "<u=1.5>", "<wavy>", "<wavy=2>", "<shaky=0.5>"])(
+  test.each(["<b>", "<b=0>", "<i=2>", "<u=1.5>", "<s>", "<s=0>", "<s=2>", "<wavy>", "<wavy=2>", "<shaky=0.5>"])(
     "%s takes its strength without a warning",
     (tag) => {
       expect(strengthWarnings(`A ${tag}word here.`)).toEqual([]);

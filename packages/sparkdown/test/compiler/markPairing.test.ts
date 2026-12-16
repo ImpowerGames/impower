@@ -283,6 +283,18 @@ describe("a styling mark opens a span only where its closer follows on its line,
     expect(await choiceReadings("Go **a *b** c* now")).toEqual(both("Go **a [bold: b** c] now"));
   });
 
+  test("a URL's slashes and a minus sign open no span, so a span around them closes where written", async () => {
+    expect(await readings("A //Visit http://example.com today// b")).toEqual(both("A [italic: Visit http://example.com today] b"));
+    expect(await readings("A -It is -5 degrees- b")).toEqual(both("A [strike: It is -5 degrees] b"));
+    expect(await readings("A --It is -5 degrees-- b")).toEqual(both("A [strike: It is -5 degrees] b"));
+    expect(await choiceReadings("Go /to http://a.com/ now")).toEqual(both("Go [italic: to http://a.com] now"));
+  });
+
+  test("an escaped mark of a span's own kind is the span's text", async () => {
+    expect(await readings("A *a \\*b c* d")).toEqual(both("A [bold: a *b c] d"));
+    expect(await readings("A **a \\*b c** d")).toEqual(both("A [bold: a *b c] d"));
+  });
+
   test("a nested span of a longer run holds a shorter run of its own mark as text", async () => {
     expect(await readings("A /x **a* b**/ y")).toEqual(both("A [italic: x ][bold italic: a* b] y"));
   });

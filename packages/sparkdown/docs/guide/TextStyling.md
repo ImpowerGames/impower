@@ -17,7 +17,7 @@ Story text takes its look from marks written around words and from tags written 
 
 Write more marks for more strength: `**word**` is `<b=2>`, `///word///` is `<i=3>`, `--word--` is `<s=2>` and `~~~word~~~` is `<wavy=2>`. A speaking character stresses bold, italic, underlined and struck-through words, and each extra mark stresses the word more. Wavy and shaky words type more slowly as their strength grows: `<wavy=2>` types at half the speed of `<wavy=1>`. Strikethrough takes one or two dashes.
 
-Marks of different kinds nest: `*/word/*` is bold and italic. Write the star outside, since `/*` starts a comment.
+Marks of different kinds nest two deep: `*/word/*` is bold and italic (23.2 says what happens with a third). Write the star outside, since `/*` starts a comment.
 
 ```sparkdown
 scene Hallway
@@ -30,11 +30,12 @@ end
 
 A mark opens a span where no letter or digit stands right before it, the next character is neither a space nor another of the same mark, and its closing marks follow later in the same line's text. It closes at the same number of marks with no space before them and no letter or digit after them. Punctuation on either side is fine, inside the marks or outside them: `"*qualms*"`, `*"No money"*`, `/(softly)/`, `/Moonlight/.` and `_BANG_!` are all styled.
 
-A mark that no closing mark follows is plain text, and shows as written. `Go *far away` shows its star, `Visit http://example.com today.` keeps its slashes, and `It is -5 degrees` keeps its minus sign.
+A mark that no closing mark follows is plain text, and shows as written: `Go *far away` shows its star. The slashes after a colon and a dash before a digit never open a span, so `Visit http://example.com today.` keeps its slashes and `It is -5 degrees` keeps its minus sign, inside a span too: `//Visit http://example.com today//` is italic and `-It is -5 degrees-` is struck through.
 
 These stay as plain text too:
 
 - A mark inside a word or a number: `foo_bar`, `Strong-willed`, `50/50`, `5*6`, `word--word`.
+- Slashes after a colon, and a dash before a digit: `http://`, `-5`.
 - A mark with a space after it: `2 * 3`, `a - b`, `a -- b`.
 - A run of marks with nothing after it: `***`, `Sign here: _____`.
 - Three or more dashes: `---`. `->` is an arrow.
@@ -50,7 +51,7 @@ end
 
 Both stars show, on both beats. Write `*Wait* > *for me*` to make both parts bold.
 
-A closing mark closes the nearest opening mark of its kind before it, and only when both have the same number of marks: `*a *b* c*` shows `*a `, then `b` in bold, then ` c*`, and `**a *b* c**` shows `**a `, then `b` in bold, then ` c**`.
+A closing mark closes the nearest opening mark of its kind before it, and only when both have the same number of marks: `*a *b* c*` shows `*a `, then `b` in bold, then ` c*`, and `**a *b* c**` shows `**a `, then `b` in bold, then ` c**`. So a span holds no opening mark of its own kind: write a `\` before one to keep it inside as text, as in `**a \*b c**`.
 
 A span closes only where the editor can tell where each `{ }` inside it ends. An interpolation holding a keyword (`if`, `then`, `end`, `function` and the like), brackets inside brackets (`f(g(x))`), an assignment, a comment or a quoted `{` or `}` hides that, so marks around it show as themselves: in `*{if won then "yes" else "no"}*` the stars show. Write the value into a variable first, or put the marks inside the text around it. Choice text is less strict: there only an interpolation that also holds a comment, a `[[` string or a backslash outside quotes hides where it ends.
 

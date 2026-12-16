@@ -429,13 +429,14 @@ variables:
   # lookaround at the run can tell. The run is read whole, and the span's end
   # closes at a run of the opener's length (SPAN_CLOSER, \1).
   STAR_OPEN: (?:(?<![0-9\p{L}*])[*]+(?=[^\s*]))
-  # lookaround: as STAR_OPEN; a `/*` opens a block comment and no span.
-  SLASH_OPEN: (?:(?<![0-9\p{L}/])[/]+(?=[^\s/*]))
+  # lookaround: as STAR_OPEN; a `/*` opens a block comment and no span, and a
+  # run after a colon is a URL's (`http://`).
+  SLASH_OPEN: (?:(?<![0-9\p{L}/:])[/]+(?=[^\s/*]))
   # lookaround: as STAR_OPEN.
   UNDERSCORE_OPEN: (?:(?<![0-9\p{L}_])[_]+(?=[^\s_]))
   # lookaround: as STAR_OPEN; one or two dashes open, so `---` stays text and
-  # `->` stays Divert's arrow.
-  DASH_OPEN: (?:(?<![0-9\p{L}-])[-]{1,2}(?=[^\s\->]))
+  # `->` stays Divert's arrow, and a dash before a digit is a minus sign (`-5`).
+  DASH_OPEN: (?:(?<![0-9\p{L}-])[-]{1,2}(?=[^\s\->0-9]))
   # lookaround: as STAR_OPEN.
   CARET_OPEN: (?:(?<![0-9\p{L}\^])[\^]+(?=[^\s\^]))
   # lookaround: as STAR_OPEN; a run of one tilde is text.
