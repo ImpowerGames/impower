@@ -164,8 +164,8 @@ layout phone {
   }
 }
 
-stream phone {
-  advance = auto
+define stream.phone {
+  advance = "auto"
 }
 
 scene Thread

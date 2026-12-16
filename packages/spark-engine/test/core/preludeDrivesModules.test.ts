@@ -60,22 +60,22 @@ describe("the compiled prelude is the only source of the builtin values the modu
     const game = gameWithPrelude((prelude) => {
       let edited = replaceOnce(
         prelude,
-        /(define dialogue as typewriter with[^]*?letter_pause = )0\.025/,
+        /(define typewriter.dialogue {[^]*?letter_pause = )0\.025/,
         "$10.5",
       );
       edited = replaceOnce(
         edited,
-        /(define music as channel with\s+mixer = )"music"/,
+        /(define channel.music {\s+mixer = )"music"/,
         '$1"sound"',
       );
       edited = replaceOnce(
         edited,
-        /(define metadata with\s+title = )""/,
+        /(define metadata {\s+title = )""/,
         '$1"Edited"',
       );
       return replaceOnce(
         edited,
-        /(define world with\s+src = )""/,
+        /(define world {\s+src = )""/,
         '$1"edited.glb"',
       );
     });
@@ -103,7 +103,7 @@ describe("the compiled prelude is the only source of the builtin values the modu
       stopsOnReplay((prelude) =>
         replaceOnce(
           prelude,
-          /(define channel with[^]*?play_behavior = )"replace"/,
+          /(define channel {[^]*?play_behavior = )"replace"/,
           '$1"stack"',
         ),
       ),
@@ -114,7 +114,7 @@ describe("the compiled prelude is the only source of the builtin values the modu
     const game = gameWithPrelude((prelude) =>
       replaceOnce(
         prelude,
-        /(define synth with[^]*?pitch = \{ )frequency = 440, /,
+        /(define synth {[^]*?pitch = \{ )frequency = 440, /,
         "$1",
       ),
     );

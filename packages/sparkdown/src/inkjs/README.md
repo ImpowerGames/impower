@@ -138,57 +138,57 @@ contact:
 
 ### 6. You can define objects with `define`
 
-A `define` block opens with `define <name> with`, lists its properties one per line, and closes with `end`. A property can hold a list written as a table of values:
+A `define` block opens with `define <name> {`, lists its properties one per line, and closes with `}`. A property can hold a list written as a table of values:
 
 ```
-define alison with
+define alison {
   first_name = "Alison"
   last_name = "Smith"
   nickname = "Allie"
   fears = { "spiders", "heights", "darkness" }
-end
+}
 ```
 
 ---
 
-### 7. You can specify an object's type with `as`
+### 7. You can give an object a type
 
-An object's type is given by `as` followed by the type's name, between the object's name and `with`.
+An object's type is the word before the dot in its header: `define character.alison {` makes `alison` a `character`.
 
 The object inherits every property of that type and overrides the ones it sets itself.
 
 ```
-define character with
+define character {
   first_name = "???"
   last_name = "???"
   nickname = "???"
   voice = "mid"
   color = "#FFFFFF"
-end
+}
 
-define alison as character with
+define character.alison {
   first_name = "Alison"
   last_name = "Smith"
   nickname = "Alice"
   voice = "high"
-end
+}
 
-define robert as character with
+define character.robert {
   first_name = "Robert"
   last_name = "Smith"
   nickname = "Bob"
   voice = "low"
-end
+}
 ```
 
 Defines can't be set at runtime and aren't saved in the save state. So they are mostly useful for configuration:
 
 ```
-define dialogue_box with
+define dialogue_box {
   color = "#FFFFFF"
   background_color = "#0000FF"
   border = "1px solid #000000"
-end
+}
 ```
 
 ---

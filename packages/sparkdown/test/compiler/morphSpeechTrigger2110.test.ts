@@ -103,7 +103,7 @@ describe("`trigger` in a morph's `timing`", () => {
       expect.objectContaining({
         line: lineOf(text, "trigger"),
         text: "typing",
-        message: expect.stringMatching(/`trigger`.*`appear`.*`speech`/),
+        message: expect.stringMatching(/`trigger`.*`"appear"`.*`"speech"`/),
       }),
     ]);
   });

@@ -69,7 +69,7 @@ describe("morph field hover", () => {
       ["fill = #", "fill", "fill colour"],
       ["stroke =", "stroke", "stroke colour"],
       ["opacity = 0", "opacity", "The opacity the drawings take at the pose"],
-      ["span =", "span", "Default `100%`"],
+      ["span =", "span", "Default `\"100%\"`"],
     ];
     for (const [needle, marked, text] of fields) {
       const hover = await hoverAt(MORPH, needle, 1, needle === "targets {" ? 1 : 0);
@@ -104,7 +104,7 @@ describe("morph field hover", () => {
 }
 `;
     const easing = (await hoverAt(RIM, "easing ="))?.value;
-    expect(easing).toContain("goes above 1 or below 0 carries `match` shapes past their end shapes and back");
+    expect(easing).toContain("goes above 1 or below 0 carries `\"match\"` shapes past their end shapes and back");
     expect(easing).toContain("holds its end");
     expect((await hoverAt(RIM, "method ="))?.value).toContain("carried past its end shape when the `easing` goes above 1 or below 0");
   });
@@ -124,10 +124,10 @@ describe("morph field hover", () => {
 `;
     const hover = await hoverAt(TALK, "trigger =");
     expect(hover).toEqual({ value: expect.stringContaining("What starts the morph"), marked: "trigger" });
-    expect(hover!.value).toContain("`appear` (default) plays it on its own schedule from the moment its portrait appears");
-    expect(hover!.value).toContain("`speech` marks it as a speech morph, which never plays on its own schedule: in the preview, in play and in its still it shows its rest");
-    expect(hover!.value).toContain("`change` plays it once when the options chosen for a portrait already on screen change");
-    expect((await hoverAt(TALK, "delay ="))?.value).toContain("Not allowed with `trigger = speech`");
+    expect(hover!.value).toContain("`\"appear\"` (default) plays it on its own schedule from the moment its portrait appears");
+    expect(hover!.value).toContain("`\"speech\"` marks it as a speech morph, which never plays on its own schedule: in the preview, in play and in its still it shows its rest");
+    expect(hover!.value).toContain("`\"change\"` plays it once when the options chosen for a portrait already on screen change");
+    expect((await hoverAt(TALK, "delay ="))?.value).toContain("Not allowed with `trigger = \"speech\"`");
   });
 
   it("does not document values, labels or anything outside the morph", async () => {

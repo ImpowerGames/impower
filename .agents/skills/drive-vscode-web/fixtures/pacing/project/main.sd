@@ -1,58 +1,58 @@
-define nova as character with
+define character.nova {
   name = "NOVA"
-end
+}
 
-define nova as synth with
+define synth.nova {
   pitch = {
     frequency = 330
   }
-end
+}
 
-morph blink {
-  blend = cut
-  unless = eyes.closed
+define morph.blink {
+  blend = "cut"
+  unless = "eyes.closed"
 
   keyframes {
-    from { eyes { state = open } }
-    50% { eyes { state = closed } }
-    to { eyes { state = open } }
+    (from) { eyes { state = "open" } }
+    (50%) { eyes { state = "closed" } }
+    (to) { eyes { state = "open" } }
   }
 
   timing {
     duration = 0.2
-    iterations = infinite
+    iterations = "infinite"
     iteration_delay_min = 1.2
     iteration_delay_max = 2.4
   }
 }
 
-morph talk {
-  blend = cut
+define morph.talk {
+  blend = "cut"
 
   keyframes {
-    0% { mouth { state = closed } }
-    25% { mouth { state = teeth } }
-    50% { mouth { state = open } }
-    75% { mouth { state = teeth } }
-    100% { mouth { state = closed } }
+    (0%) { mouth { state = "closed" } }
+    (25%) { mouth { state = "teeth" } }
+    (50%) { mouth { state = "open" } }
+    (75%) { mouth { state = "teeth" } }
+    (100%) { mouth { state = "closed" } }
   }
 
   timing {
-    trigger = speech
+    trigger = "speech"
     duration = 0.4
-    easing = linear
+    easing = "linear"
   }
 }
 
-framing vista_wide {
-  x = 60%
-  y = 50%
+define framing.vista_wide {
+  x = "60%"
+  y = "50%"
   zoom = 1
 }
 
-framing vista_close {
-  x = 60%
-  y = 50%
+define framing.vista_close {
+  x = "60%"
+  y = "50%"
   zoom = 1.2
 }
 
@@ -82,76 +82,76 @@ layout main {
   }
 }
 
-style sigil {
-  position = absolute
-  top = 6%
-  left = 4%
-  width = 22%
+define style.sigil {
+  position = "absolute"
+  top = "6%"
+  left = "4%"
+  width = "22%"
   aspect_ratio = 1
 }
 
-style cast {
-  position = absolute
-  top = 2%
+define style.cast {
+  position = "absolute"
+  top = "2%"
   right = 0
   bottom = 0
   left = 0
-  display = flex
-  flex_direction = row
-  justify_content = center
+  display = "flex"
+  flex_direction = "row"
+  justify_content = "center"
 }
 
-style portrait {
-  position = relative
-  aspect_ratio = 4/3
-  height = 100%
-  background_position = bottom
-  background_size = auto 100%
+define style.portrait {
+  position = "relative"
+  aspect_ratio = "4/3"
+  height = "100%"
+  background_position = "bottom"
+  background_size = "auto 100%"
 }
 
-style shadow_1 {
+define style.shadow_1 {
   opacity = 0.3
-  translate = 10px -10px
-  > * {
-    background_color = black
+  translate = "10px -10px"
+  (> *) {
+    background_color = "black"
   }
 }
 
-style shadow_2 {
+define style.shadow_2 {
   opacity = 0.3
-  translate = -12px 7px
-  > * {
-    background_color = black
+  translate = "-12px 7px"
+  (> *) {
+    background_color = "black"
   }
 }
 
-style shadow_3 {
-  translate = -7px 4px
-  > * {
-    background_color = #f2c14e
+define style.shadow_3 {
+  translate = "-7px 4px"
+  (> *) {
+    background_color = "#f2c14e"
   }
 }
 
-style shadow_4 {
-  translate = 7px -7px
-  > * {
-    background_color = #3a7ca5
+define style.shadow_4 {
+  translate = "7px -7px"
+  (> *) {
+    background_color = "#3a7ca5"
   }
 }
 
-style shadow_5 {
+define style.shadow_5 {
   opacity = 0.3
-  translate = 2px -2px
-  > * {
-    background_color = black
+  translate = "2px -2px"
+  (> *) {
+    background_color = "black"
   }
 }
 
-style shadow_6 {
+define style.shadow_6 {
   opacity = 0.5
-  translate = -2px 1px
-  > * {
-    background_color = black
+  translate = "-2px 1px"
+  (> *) {
+    background_color = "black"
   }
 }
 
