@@ -31,6 +31,8 @@ export const STYLE_IMAGE_DOCUMENTATION = styleImageDocumentation("ui_box:shape.a
 
 const DEFINE_STYLE_IMAGE_DOCUMENTATION = styleImageDocumentation('"ui_box:shape.action"', '"none"');
 
+export const DEFINE_STYLE_IMAGE_COMPLETION_DOCUMENTATION = { kind: MarkupKind.Markdown, value: DEFINE_STYLE_IMAGE_DOCUMENTATION };
+
 const KEY_NODES = new Set(["BuiltinComponentName", "StylingDeclarationScalarPropertyName", "DeclarationScalarPropertyKey", "StyleAttributeName"]);
 
 const HOSTS = STYLE_PICTURE_HOSTS;
