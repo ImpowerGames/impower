@@ -2,6 +2,11 @@ import { describe, expect, test } from "vitest";
 import { blinkScript, talkingPortrait, talkScript } from "@impower/sparkdown/test/morph/fixtures";
 import { createHarness } from "./harness/uiTestHarness";
 
+const replaceOrThrow = (text: string, find: string, replacement: string) => {
+  if (!text.includes(find)) throw new Error(`fixture text is missing ${JSON.stringify(find)}`);
+  return text.replace(find, replacement);
+};
+
 const ART = {
   uri: "inmemory:///bunny.svg",
   type: "image",
@@ -46,7 +51,7 @@ describe("the image write for morphs on one portrait", () => {
   });
 
   test("two morphs that overlap write no play, and the warning names them and what they share", async () => {
-    const overlapping = talkScript().replace("        teeth\n", "        teeth\n        pupil-left\n");
+    const overlapping = replaceOrThrow(talkScript(), '        "teeth"\n', '        "teeth"\n        "pupil-left"\n');
     const { content, warnings } = await written(scene(`${blinkScript()}\n${overlapping}`));
     expect(content.morph).toBeUndefined();
     expect(warnings).toHaveLength(1);
