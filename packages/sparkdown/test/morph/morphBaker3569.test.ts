@@ -1,0 +1,210 @@
+import { afterEach, describe, expect, test, vi } from "vitest";
+import { bakeMorphArtifact, bakeMorphArtifactAsync, MorphBakeTurns, type MorphBakeInput } from "../../src/morph/bake";
+import { MorphBaker, type MorphBakerAnswer, type MorphBakerRequest, type MorphBakerWorker } from "../../src/morph/baker";
+import { MorphGeometryStore } from "../../src/morph/service";
+import { installMorphWorker, type MorphWorkerScope } from "../../src/worker/installMorphWorker";
+import { blink, portrait } from "./fixtures";
+
+const input = (key: string, source = portrait()): MorphBakeInput => ({ source, selection: {}, recipes: [blink()], key });
+const settle = (milliseconds = 0) => new Promise((resolve) => setTimeout(resolve, milliseconds));
+
+class TestWorker {
+  onmessage: ((event: any) => void) | null = null;
+  onmessageerror: ((event: any) => void) | null = null;
+  onerror: ((event: any) => void) | null = null;
+  terminated = false;
+  received: MorphBakerRequest[] = [];
+  answered: MorphBakerAnswer[] = [];
+
+  constructor(protected bakes: boolean) {
+    const scope: MorphWorkerScope = { onmessage: null, postMessage: (answer) => this.answer(answer) };
+    installMorphWorker(scope);
+    this.deliver = (request) => scope.onmessage!({ data: request } as MessageEvent<MorphBakerRequest>);
+  }
+
+  protected deliver: (request: MorphBakerRequest) => void;
+
+  postMessage(request: MorphBakerRequest) {
+    this.received.push(structuredClone(request));
+    if (this.bakes) setTimeout(() => !this.terminated && this.deliver(structuredClone(request)), 0);
+  }
+
+  answer(answer: MorphBakerAnswer) {
+    this.answered.push(answer);
+    setTimeout(() => this.onmessage?.({ data: structuredClone(answer) }), 0);
+  }
+
+  crash() {
+    this.onerror?.({ type: "error" });
+  }
+
+  terminate() {
+    this.terminated = true;
+  }
+
+  keys() {
+    return this.received.flatMap((request) => (request.type === "bake" ? [request.input.key] : []));
+  }
+}
+
+function bakerWith({ bakes = true, ...options }: { bakes?: boolean; restarts?: number; idleMilliseconds?: number } = {}) {
+  const workers: TestWorker[] = [];
+  const baker = new MorphBaker({
+    ...options,
+    start: () => {
+      const worker = new TestWorker(bakes);
+      workers.push(worker);
+      return worker as unknown as MorphBakerWorker;
+    },
+  });
+  const geometry = new MorphGeometryStore();
+  const bake = (key: string, { signal = new AbortController().signal, source = portrait() } = {}) =>
+    baker.bake(input(key, source), { signal, geometry: geometry.for("s"), source: "s" });
+  return { baker, workers, bake };
+}
+
+afterEach(() => vi.restoreAllMocks());
+
+describe("baking morphs on another thread (I-3569)", () => {
+  test("answers with the artifact a bake on this thread makes, for readable and unreadable artwork", async () => {
+    const { bake, workers } = bakerWith();
+    expect(await bake("a")).toEqual(bakeMorphArtifact(input("a")));
+    expect(await bake("b", { source: "not svg" })).toEqual(bakeMorphArtifact(input("b", "not svg")));
+    expect(workers).toHaveLength(1);
+    expect(workers[0]!.answered).toHaveLength(2);
+  });
+
+  test("reports a bake that throws with its own message, without giving up the worker", async () => {
+    const { baker, bake, workers } = bakerWith();
+    const broken = { ...input("a"), recipes: [{ ...blink(), keyframes: undefined }] } as unknown as MorphBakeInput;
+    let message = "";
+    try {
+      bakeMorphArtifact(broken);
+    } catch (error) {
+      message = (error as Error).message;
+    }
+    expect(message).not.toBe("");
+    await expect(baker.bake(broken, { signal: new AbortController().signal, geometry: new MorphGeometryStore().for("s"), source: "s" })).rejects.toThrow(message);
+    await bake("b");
+    expect(workers).toHaveLength(1);
+    expect(workers[0]!.terminated).toBe(false);
+  });
+
+  test("bakes every picture on one worker, ends it when nothing is left to bake, and starts one again for a later picture", async () => {
+    const { bake, workers } = bakerWith({ idleMilliseconds: 40 });
+    await Promise.all(["a", "b", "c", "d"].map((key) => bake(key)));
+    expect(workers).toHaveLength(1);
+    expect(workers[0]!.terminated).toBe(false);
+    await settle(120);
+    expect(workers[0]!.terminated).toBe(true);
+    await bake("e");
+    expect(workers).toHaveLength(2);
+    expect(workers[1]!.keys()).toEqual(["e"]);
+  });
+
+  test("tells the worker to stop a cancelled bake and ignores an answer already on its way", async () => {
+    const { bake, workers } = bakerWith({ bakes: false });
+    const controller = new AbortController();
+    const cancelled = bake("a", { signal: controller.signal });
+    const kept = bake("b");
+    controller.abort(new Error("replaced"));
+    await expect(cancelled).rejects.toThrow("replaced");
+    expect(workers[0]!.received.at(-1)).toEqual({ type: "cancel", id: 1 });
+    workers[0]!.answer({ id: 1, artifact: bakeMorphArtifact(input("a")) });
+    workers[0]!.answer({ id: 2, artifact: bakeMorphArtifact(input("b")) });
+    expect((await kept).key).toBe("b");
+  });
+
+  test("the worker stops a cancelled bake at its next turn and never answers for it", async () => {
+    vi.spyOn(performance, "now").mockImplementation(((time) => () => (time += 100))(0));
+    const answers: MorphBakerAnswer[] = [];
+    const scope: MorphWorkerScope = { onmessage: null, postMessage: (answer) => answers.push(answer) };
+    installMorphWorker(scope);
+    const send = (data: MorphBakerRequest) => scope.onmessage!({ data } as MessageEvent<MorphBakerRequest>);
+    send({ type: "bake", id: 1, source: "s", input: input("a") });
+    send({ type: "bake", id: 2, source: "s", input: input("b") });
+    send({ type: "cancel", id: 1 });
+    for (let i = 0; i < 500 && answers.length === 0; i++) await settle();
+    await settle(20);
+    expect(answers.map(({ id }) => id)).toEqual([2]);
+  });
+
+  test("after a crash bakes the pictures in hand on this thread and never sends them to a worker again", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { bake, workers } = bakerWith({ bakes: false });
+    const inHand = [bake("a"), bake("b")];
+    workers[0]!.crash();
+    expect((await Promise.all(inHand)).map((artifact) => artifact.diagnostics)).toEqual([[], []]);
+    expect(workers[0]!.terminated).toBe(true);
+    expect((await bake("a")).key).toBe("a");
+    expect(workers).toHaveLength(1);
+    void bake("c").catch(() => {});
+    expect(workers).toHaveLength(2);
+    expect(workers[1]!.keys()).toEqual(["c"]);
+  });
+
+  test("restarts the worker a fixed number of times, then bakes on this thread for good", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { bake, workers } = bakerWith({ bakes: false, restarts: 2 });
+    for (const key of ["a", "b", "c"]) {
+      const baked = bake(key);
+      workers.at(-1)!.crash();
+      expect((await baked).key).toBe(key);
+    }
+    expect((await bake("d")).key).toBe("d");
+    expect(workers).toHaveLength(3);
+    expect(workers.every((worker) => worker.terminated)).toBe(true);
+  });
+
+  test("bakes on this thread when a worker cannot be started, trying once", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const start = vi.fn(() => {
+      throw new Error("refused by the content security policy");
+    });
+    const baker = new MorphBaker({ start });
+    const options = { signal: new AbortController().signal, geometry: new MorphGeometryStore().for("s"), source: "s" };
+    expect((await baker.bake(input("a"), options)).key).toBe("a");
+    expect((await baker.bake(input("b"), options)).key).toBe("b");
+    expect(start).toHaveBeenCalledTimes(1);
+  });
+
+  test("ends the worker when it is stopped, and starts none afterwards", async () => {
+    const { baker, bake, workers } = bakerWith({ bakes: false });
+    const inHand = bake("a");
+    baker.stop();
+    await expect(inHand).rejects.toMatchObject({ name: "AbortError" });
+    expect(workers[0]!.terminated).toBe(true);
+    await expect(bake("b")).rejects.toMatchObject({ name: "AbortError" });
+    expect(workers).toHaveLength(1);
+  });
+});
+
+describe("turns on the thread that edits", () => {
+  test("bakes waiting for a turn get one each, with other work in between", async () => {
+    const turns = new MorphBakeTurns(8);
+    const order: string[] = [];
+    const first = turns.next().then(() => {
+      order.push("first bake");
+      setImmediate(() => order.push("other work"));
+    });
+    const second = turns.next().then(() => order.push("second bake"));
+    await Promise.all([first, second]);
+    expect(order).toEqual(["first bake", "other work", "second bake"]);
+  });
+
+  test("pictures too short to give way on their own give way together", async () => {
+    const still = input("still", `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path data-name="nose" d="M0,0L5,5L0,5Z"/></svg>`);
+    let time = 0;
+    const turns = new MorphBakeTurns(8, () => (time += 1));
+    let given = 0;
+    let done = false;
+    const other = () => {
+      given += 1;
+      if (!done) setTimeout(other, 0);
+    };
+    setTimeout(other, 0);
+    for (let i = 0; i < 40; i++) await bakeMorphArtifactAsync(still, { turns });
+    done = true;
+    expect(given).toBeGreaterThanOrEqual(5);
+  });
+});

@@ -6,14 +6,19 @@ import { parseMorphRecipe } from "./recipe";
 import type { MorphBakeService, MorphHandle, MorphLoad } from "./service";
 import { MORPH_BAKE_FORMAT, type MorphArtifact, type MorphProgramChannel, type MorphRecipe, type MorphRef } from "./types";
 
+export interface MorphResolveOptions {
+  signal?: AbortSignal;
+  variant?: string;
+}
+
 export interface MorphHost {
-  resolve(ref: MorphRef, options?: { signal?: AbortSignal }): Promise<MorphHandle>;
+  resolve(ref: MorphRef, options?: MorphResolveOptions): Promise<MorphHandle>;
 }
 
 export type MorphSourceReader = (
   ref: MorphRef,
   signal: AbortSignal,
-) => Promise<{ text: string; uri?: string } | undefined>;
+) => Promise<{ text: string; hash?: string; uri?: string } | undefined>;
 
 type Context = { [type: string]: { [name: string]: any } };
 
@@ -74,7 +79,7 @@ const recipeFor = (text: string): MorphRecipe | undefined => {
 };
 
 export function createMorphHost(options: MorphHostOptions): MorphHost {
-  const load = (ref: MorphRef) => async (signal: AbortSignal): Promise<MorphLoad> => {
+  const load = (ref: MorphRef, variant: string | undefined) => async (signal: AbortSignal): Promise<MorphLoad> => {
     const names = ref.morphs.join(", ");
     if (ref.src && options.fetch) {
       const response = await options.fetch(ref.src, { signal });
@@ -105,15 +110,15 @@ export function createMorphHost(options: MorphHostOptions): MorphHost {
         selection,
         recipes,
         key: ref.key,
-        variant: variantName(options.channel(), ref),
+        variant: variant ?? variantName(options.channel(), ref),
         ...(source.uri === undefined ? {} : { uri: source.uri }),
       },
-      source: hashText(source.text),
+      source: source.hash ?? hashText(source.text),
       ...(source.uri === undefined ? {} : { uri: source.uri }),
     };
   };
   return {
-    resolve: (ref, resolveOptions = {}) => options.service.request(ref.key, load(ref), resolveOptions),
+    resolve: (ref, { signal, variant } = {}) => options.service.request(ref.key, load(ref, variant), { signal }),
   };
 }
 
