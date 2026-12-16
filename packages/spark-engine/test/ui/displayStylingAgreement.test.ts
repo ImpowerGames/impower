@@ -291,7 +291,7 @@ describe("a mark inside an inserted value is styled within the value only", () =
     const cellsOf = await renderedBeat(
       script(
         "*NOVA*: Hey",
-        `${VALUES}define nova as character with\n  name = "*NOVA*"\nend\n`,
+        `${VALUES}define character.nova {\n  name = "*NOVA*"\n}\n`,
       ),
     );
     expect(cellsOf.beat.speaker?.character).toBe("nova");
