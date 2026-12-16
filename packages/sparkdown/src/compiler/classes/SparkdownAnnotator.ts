@@ -59,6 +59,10 @@ export abstract class SparkdownAnnotator<
 
   end() {}
 
+  rederived(_from: number, _to: number, _value: AnnotationType): boolean {
+    return false;
+  }
+
   enter(
     annotations: Range<AnnotationType>[],
     _nodeRef: SyntaxNodeRef,

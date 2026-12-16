@@ -1,4 +1,5 @@
 import type { SyntaxNode } from "@lezer/common";
+import type { LinkedNode, NodeOf, SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import { getSparklePropertyName } from "../../../../sparkle-style-transformer/src/utils/getCssEquivalent";
 import { getPictureName } from "../../../../sparkle-style-transformer/src/utils/transformers";
 import { joinSparkleContinuations } from "../lower/utils/sparkleContinuations";
@@ -37,7 +38,7 @@ const STYLE_HOSTS = new Set(["LuauStyle"]);
 
 const STOP_HOSTS = new Set(["LuauLayout", "LuauScreen", "LuauComponent", "LuauMorph", "LuauAnimation", "LuauTheme"]);
 
-const insideStyle = (node: SyntaxNode): boolean => {
+const insideStyle = (node: SyntaxNodeLike): boolean => {
   for (let parent = node.parent; parent; parent = parent.parent) {
     if (STYLE_HOSTS.has(parent.name)) return true;
     if (STOP_HOSTS.has(parent.name)) return false;
@@ -45,14 +46,14 @@ const insideStyle = (node: SyntaxNode): boolean => {
   return false;
 };
 
-const childNamed = (node: SyntaxNode, name: string): SyntaxNode | null => {
-  for (let child = node.firstChild; child; child = child.nextSibling) {
-    if (child.name === name) return child;
+const childNamed = <N extends SyntaxNodeLike>(node: N, name: string): NodeOf<N> | null => {
+  for (let child = (node as unknown as LinkedNode).firstChild; child; child = child.nextSibling) {
+    if (child.name === name) return child as NodeOf<N>;
   }
   return null;
 };
 
-const firstDescendantIn = (node: SyntaxNode, names: ReadonlySet<string>): SyntaxNode | null => {
+const firstDescendantIn = (node: SyntaxNodeLike, names: ReadonlySet<string>): SyntaxNodeLike | null => {
   for (let child = node.firstChild; child; child = child.nextSibling) {
     if (names.has(child.name)) return child;
     const inner = firstDescendantIn(child, names);
@@ -76,7 +77,7 @@ const pictureValue = (read: (from: number, to: number) => string, from: number, 
 };
 
 export const readStylePictureProps = (
-  node: SyntaxNode,
+  node: SyntaxNodeLike,
   read: (from: number, to: number) => string,
 ): StylePictureProp[] => {
   if (node.name !== "LuauDefine") {
@@ -117,7 +118,7 @@ const shiftPictureProp = (prop: StylePictureProp, by: number): StylePictureProp 
   ...(prop.bound ? { bound: shiftSpan(prop.bound, by) } : {}),
 });
 
-const readDefinePictureProps = (node: SyntaxNode, read: (from: number, to: number) => string): StylePictureProp[] => {
+const readDefinePictureProps = (node: SyntaxNodeLike, read: (from: number, to: number) => string): StylePictureProp[] => {
   const reading = readConfigDefine(node, read);
   if (!reading) return [];
   const header = defineHeader(node);
@@ -141,7 +142,7 @@ const readDefinePictureProps = (node: SyntaxNode, read: (from: number, to: numbe
 };
 
 export const readStylePictureProp = (
-  node: SyntaxNode,
+  node: SyntaxNodeLike,
   read: (from: number, to: number) => string,
 ): StylePictureProp | undefined => {
   if (node.name === "LuauStructBlockProperty") {
@@ -227,7 +228,7 @@ const continuationOwnersIn = (body: SyntaxNode): Map<number, SyntaxNode> => {
   return byLine;
 };
 
-export const stylePictureTargets = (node: SyntaxNode, read: (from: number, to: number) => string): string[] => {
+export const stylePictureTargets = (node: SyntaxNodeLike, read: (from: number, to: number) => string): string[] => {
   const keys: string[] = [];
   for (let parent = node.parent; parent; parent = parent.parent) {
     if (parent.name === "LuauStructBlock") {

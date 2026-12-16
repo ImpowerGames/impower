@@ -335,6 +335,7 @@ describe("a preview compile and the validation runner", () => {
       "populateImageThings",
       "populateStyleImages",
       "populateMorphChannel",
+      "playRefusal",
     ]);
   });
 

@@ -19,6 +19,10 @@ const PROJECT_ORIGINS_BEFORE_TYPES = [
   "references",
   "define-kinds",
   "image-attributes",
+  "morph-clauses",
+  "using-lines",
+  "clear-animations",
+  "unseen-hides",
   "morphs",
   "write-targets",
   "showing-names",
@@ -34,7 +38,6 @@ const PROJECT_ORIGINS_BEFORE_TYPES = [
 
 const PROJECT_ORIGINS_FROM_TYPES = [
   "types",
-  "stores",
   "synth-fields",
   "unsupported-construct",
   "declaration-warnings",

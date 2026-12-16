@@ -6,6 +6,7 @@ import { evaluatedIn, topLevelNodeCount, type PassWorkCounter } from "../utils/p
 import type { ScriptFacts, ScriptRule } from "../validators/contracts";
 import { SCRIPT_RULES } from "../validators/registry";
 import { ruleMark } from "./annotators/ValidationAnnotator";
+import { LoweredScript } from "./LoweredScript";
 import type { ValidatedDocument } from "./ProjectValidationRunner";
 import { TreeNodeView } from "./TreeNodeView";
 
@@ -37,20 +38,22 @@ export class ScriptRuleHost {
       }
       return kept.found;
     }
-    const statements = TreeNodeView.script(tree.topNode, (from, to) => document.read(from, to));
+    const read = (from: number, to: number) => document.read(from, to);
+    const statements = TreeNodeView.script(tree.topNode, read);
+    const story = new LoweredScript(tree, read, facts);
     const diagnostics: SparkDiagnostic[] = [];
     const relations = new Map<SparkDiagnostic, FastTierRelation>();
     for (const rule of this.rules) {
-      const outcomes = rule.check(statements, facts);
+      const outcomes = rule.check(statements, facts, story);
       if (work) evaluatedIn(work.pass(rule.name, "top-level nodes"), uri, nodes);
       for (const outcome of outcomes) {
         if (outcome.kind !== "diagnostic") {
           throw new Error(`Rule ${rule.name} returned a ${outcome.kind} outcome; a rule reports diagnostics only`);
         }
-        const mark = ruleMark(outcome);
+        const mark = ruleMark(rule.name, outcome);
         const diagnostic = ruleDiagnostic(uri, document.range(outcome.from, outcome.to), outcome.code, mark.rule!);
         diagnostics.push(diagnostic);
-        const relation = relationOf(mark.rule!);
+        const relation = relationOf(mark.rule!, (from, to) => document.range(outcome.from + from, outcome.from + to));
         if (relation) relations.set(diagnostic, relation);
       }
     }
