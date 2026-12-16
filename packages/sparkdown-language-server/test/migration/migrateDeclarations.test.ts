@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
+import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
 import ts from "typescript";
@@ -109,6 +109,16 @@ describe("scripts/migrate-declarations.mjs", () => {
     expect(result.stdout).toContain("1 declaration left unchanged");
   });
 
+  test("a file the script cannot read is reported once", { timeout: 120_000 }, async () => {
+    const dir = mkdtempSync(join(tmpdir(), "migrate-declarations-test-"));
+    scratch.push(dir);
+    writeFileSync(join(dir, "broken.ts"), 'const s = "\\u{zzzz}";\n');
+    const result = await run(dir);
+    expect(result.status).toBe(1);
+    expect(result.stdout.match(/^error: .*broken\.ts: /gm) ?? []).toHaveLength(1);
+    expect(result.stdout).toContain("1 error");
+  });
+
   test("refuses a missing target", async () => {
     const result = await run(join(tmpdir(), "migrate-declarations-missing-dir"));
     expect(result.status).toBe(2);
@@ -172,6 +182,10 @@ describe("migrateDeclarations", () => {
     expect(migrateDeclarations(source, { parents }).text).toBe('define image.bg {\n  src = "bg.png"\n}\n');
     const shadowed = collectDeclarations("define character {\n}\ndefine style.character {\n}\ndefine synth.character {\n}\n");
     expect(migrateDeclarations("define mia as character with\nend\n", { parents: shadowed }).text).toBe("define character.mia {\n}\n");
+    const kindAfterInstance = collectDeclarations('define style.item {\n  color = "white"\n}\ndefine item.sword {\n  damage = 5\n}\n');
+    expect(migrateDeclarations("define potion as item with\n  heal = 10\nend\n", { parents: kindAfterInstance }).text).toBe(
+      "define item.potion {\n  heal = 10\n}\n",
+    );
   });
 
   test("a `//` comment in a struct body becomes a `--` comment and the field is still read", { timeout: 60_000 }, () => {
@@ -252,6 +266,13 @@ describe("migrateScriptDeclarations", () => {
     const result = migrateScriptDeclarations(tagged, ts, "file.ts");
     expect(result.text).toBe(tagged);
     expect(result.skipped).toEqual([{ line: 1, keyword: "template", reason: "its text passes through the `dedent` tag, which the script cannot read" }]);
+  });
+
+  test("a tagged template's escapes, which need not be valid, are read as written", () => {
+    const source = "const latex = myTag`\\u{zzzz}`;\nconst s = `\nstyle card {\n  text-color = white\n}\n`;\n";
+    expect(migrateScriptDeclarations(source, ts, "file.ts").text).toBe(
+      "const latex = myTag`\\u{zzzz}`;\nconst s = `\ndefine style.card {\n  text_color = \"white\"\n}\n`;\n",
+    );
   });
 
   test("a template literal's substitutions are left as written", () => {

@@ -55,6 +55,7 @@ export async function migrateDeclarationFiles(targets, { check = false, log = co
       else codemod.collectDeclarations(source, parents);
     } catch (error) {
       failed.push(`${relativeOf(file)}: ${error.message}`);
+      sources.delete(file);
     }
   }
   const changed = [];

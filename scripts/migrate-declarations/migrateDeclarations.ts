@@ -370,7 +370,7 @@ export function collectDeclarations(text: string, parents: Parents = new Map()):
     const parent = find(begin, "LuauDefineParentName");
     const read = (node: SyntaxNode | null) => (node ? text.slice(node.from, node.to) : null);
     const kindName = read(kind);
-    if (kindName && !parents.has(kindName)) parents.set(kindName, null);
+    if (kindName) parents.set(kindName, null);
     const declared = read(name)!;
     const value = read(parent) ?? kindName;
     if (!parents.has(declared) || declarationRank(value) >= declarationRank(parents.get(declared)!)) {
@@ -553,7 +553,7 @@ interface Literal {
 const SIMPLE_ESCAPES: Readonly<Record<string, string>> = { n: "\n", t: "\t", r: "\r", b: "\b", f: "\f", v: "\v", "0": "\0" };
 
 function cook(raw: string, rawFrom: number, quote: string, masks: { from: number; to: number }[], tag: string | null = null): Literal {
-  const verbatim = tag === "String.raw";
+  const verbatim = tag !== null;
   let cooked = "";
   const starts: number[] = [];
   const substitutions: { from: number; to: number }[] = [];
@@ -602,7 +602,7 @@ function cook(raw: string, rawFrom: number, quote: string, masks: { from: number
     }
   }
   starts.push(rawFrom + raw.length);
-  return { rawFrom, cooked, starts, quote, substitutions, raw: verbatim, tag };
+  return { rawFrom, cooked, starts, quote, substitutions, raw: tag === "String.raw", tag };
 }
 
 function encode(text: string, quote: string): string {

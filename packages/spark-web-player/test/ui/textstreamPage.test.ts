@@ -3,15 +3,15 @@ import type { Clock } from "../../../spark-engine/src/game/core/classes/Clock";
 import { Coordinator } from "../../../spark-engine/src/game/core/classes/Coordinator";
 import { createDOMHarness, flushMicrotasks, type DOMHarness } from "./domTestHarness";
 
-const OPEN_TEXTSTREAM = `define config.ui {
+const OPEN_TEXTSTREAM = `define ui as config with
   layouts_initial = { "textstream" }
-}
+end
 `;
 
 const STORY = `${OPEN_TEXTSTREAM}
-define character.MARA {
+define MARA as character with
   name = "MARA"
-}
+end
 
 scene start
   The train rattles on.
@@ -167,12 +167,12 @@ describe("a game restyles the page through its colour roles (#1990)", () => {
     expect(builtin.paper).toContain("--theme-color-neutral-99");
     expect(builtin.ink).toContain("--theme-color-slate-20");
     const restyled = await stylesheet(`${STORY}
-define style.paper {
-  background_color = "slate_10"
+style paper {
+  background-color = slate_10
 }
 
-define style.ink {
-  text_color = "slate_95"
+style ink {
+  text-color = slate_95
 }
 `);
     expect(restyled.paper).toContain("--theme-color-slate-10");

@@ -5366,14 +5366,28 @@ export class SparkdownCompiler {
       );
     }
     for (const [k, v] of Object.entries(override)) {
+      let inherited = Object.hasOwn(base, k) ? k : null;
+      const spelling = this.propertySpelling(k);
+      if (spelling) {
+        for (const other of Object.keys(result)) {
+          if (other !== k && this.propertySpelling(other) === spelling) {
+            if (!inherited && Object.hasOwn(base, other)) inherited = other;
+            delete result[other];
+          }
+        }
+      }
       setStructField(
         result,
         k,
-        Object.hasOwn(base, k) ? this.inheritDefaults(base[k], v) : v,
+        inherited ? this.inheritDefaults(base[inherited], v) : v,
       );
     }
     this.yieldSchemeVariants(base, override, result);
     return result;
+  }
+
+  protected propertySpelling(key: string): string | null {
+    return /^[A-Za-z][A-Za-z0-9_-]*$/.test(key) ? key.replaceAll("-", "_") : null;
   }
 
   protected yieldSchemeVariants(
