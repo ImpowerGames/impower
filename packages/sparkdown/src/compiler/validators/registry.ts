@@ -1,5 +1,5 @@
 import { KEYFRAMES_MIXED_CODE } from "../types/DiagnosticCode";
-import type { DerivedTable, LocalSyntaxRule, ScriptRule, StatementValidator } from "./contracts";
+import type { DerivedTable, GroupValidator, LocalSyntaxRule, ProjectCheck, ScriptRule, StatementValidator } from "./contracts";
 import { REFERENCE_VALIDATOR } from "./referenceValidator";
 import { CHARACTER_ALIAS_TABLE, CHARACTER_NAME_OWNERS } from "./tables/characterNames";
 import {
@@ -22,6 +22,7 @@ import { CLEAR_ANIMATIONS } from "./statement/clearAnimations";
 import { CLEAR_TARGETS } from "./statement/clearTargets";
 import { DEFINE_KINDS } from "./statement/defineKinds";
 import { MORPH_CLAUSES } from "./statement/morphClauses";
+import { PICTURE_CYCLES, PICTURE_DEFINES, PICTURE_REFERENCES, PICTURE_VOCABULARY } from "./statement/pictureLooks";
 import { SHOWING_NAMES } from "./statement/showingNames";
 import { SCENE_DECLARED, START_SCENE } from "./statement/startScene";
 import { STREAM_LAYOUTS } from "./statement/streamLayouts";
@@ -73,6 +74,8 @@ export const STATEMENT_VALIDATORS: readonly StatementValidator<any, any>[] = [
   CLEAR_TARGETS,
   DEFINE_KINDS,
   MORPH_CLAUSES,
+  PICTURE_DEFINES,
+  PICTURE_REFERENCES,
   SHOWING_NAMES,
   START_SCENE,
   STREAM_LAYOUTS,
@@ -82,12 +85,17 @@ export const STATEMENT_VALIDATORS: readonly StatementValidator<any, any>[] = [
   WRITE_TARGETS,
 ];
 
+export const PROJECT_CHECKS: readonly ProjectCheck<any>[] = [PICTURE_VOCABULARY];
+
+export const GROUP_VALIDATORS: readonly GroupValidator<any>[] = [PICTURE_CYCLES];
+
 export const PASS_SUPPRESSES: Readonly<Record<string, readonly string[]>> = {
   validateMorphs: [KEYFRAMES_MIXED_CODE],
 };
 
 export const PROJECT_DECIDED_CODES: ReadonlySet<string> = new Set([
   ...STATEMENT_VALIDATORS.flatMap((validator) => validator.suppresses ?? []),
+  ...GROUP_VALIDATORS.flatMap((group) => group.suppresses ?? []),
   ...Object.values(PASS_SUPPRESSES).flat(),
 ]);
 

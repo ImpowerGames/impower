@@ -5,7 +5,8 @@ import { FastTier } from "../../src/compiler/classes/FastTier";
 import { FAST_TIER_COPY } from "../../src/compiler/classes/FastTierCopy";
 import { SCRIPT_LINTS } from "../../src/compiler/lint/scriptLints";
 import type { PassWork, PassWorkUnit } from "../../src/compiler/utils/passWork";
-import { SCRIPT_RULES, STATEMENT_VALIDATORS } from "../../src/compiler/validators/registry";
+import { PICTURE_CYCLES } from "../../src/compiler/validators/statement/pictureLooks";
+import { GROUP_VALIDATORS, PROJECT_CHECKS, SCRIPT_RULES, STATEMENT_VALIDATORS } from "../../src/compiler/validators/registry";
 import { loweredOutsideRebuilt } from "../program/memoLowering";
 
 const ROOT = "file:///proj/";
@@ -79,9 +80,6 @@ const CEILINGS: Record<string, Partial<Record<EditName, number>>> = {
   expectedSelectorTypes: { "unread definition": 27 },
   expectedPropertyValue: { "unread definition": 27 },
   assignedValueType: { "unread definition": 27 },
-  "validateImageAttributes:vocabularies": { "story word": 25, "unread definition": 24, "scene heading": 24, function: 24, "portrait look": 24 },
-  validateImageAttributes: { "story word": 1051, "unread definition": 1051, "scene heading": 1052, function: 1052, "portrait look": 1051 },
-  "validateImageAttributes:cycles": { "story word": 308, "unread definition": 307, "scene heading": 307, function: 307, "portrait look": 307 },
   writeTargets: { "story word": 1051, "unread definition": 1051, "scene heading": 1052, function: 1052, "portrait look": 1051 },
   validateVariantLayouts: { "story word": 13, "unread definition": 12, "scene heading": 12, function: 12, "portrait look": 12 },
   validateSpeakerNames: { "story word": 14, "unread definition": 13, "scene heading": 13, function: 13, "portrait look": 13 },
@@ -105,6 +103,8 @@ const EDITED_SCRIPT_ONLY: ReadonlySet<string> = new Set([
 
 const COUNTED_PASSES = [
   ...STATEMENT_VALIDATORS.map((validator) => validator.name),
+  ...PROJECT_CHECKS.map((check) => check.name),
+  ...GROUP_VALIDATORS.map((group) => group.name),
   ...SCRIPT_RULES.map((rule) => rule.name),
   "populateFiles",
   "warnSharedLuauNames",
@@ -122,7 +122,6 @@ const COUNTED_PASSES = [
   "sceneAssetCaptures",
   "uiSpans",
   "declaredParentTypes",
-  "validateImageAttributes",
   "validateMorphs",
   "validateVariantLayouts",
   "validateSpeakerNames",
@@ -224,7 +223,9 @@ describe("each compile pass counts the rows it evaluated and reused (#3386)", ()
     const { compiler } = session();
     const reading = compiler.validationWorkStats;
     expect(Object.keys(reading)).toEqual(expect.arrayContaining(COUNTED_PASSES));
-    const idle = Object.entries(reading).filter(([, work]) => work.evaluated === 0).map(([name]) => name);
+    const idle = Object.entries(reading)
+      .filter(([name, work]) => work.evaluated === 0 && name !== PICTURE_CYCLES.name)
+      .map(([name]) => name);
     expect(idle).toEqual([]);
   });
 

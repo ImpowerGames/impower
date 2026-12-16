@@ -29,6 +29,7 @@ export interface ProjectInputs {
   definitions?: object;
   declaredParentTypes?: ReadonlySet<string>;
   context?: object;
+  implicitNames?: ReadonlyMap<string, ReadonlyMap<number, readonly string[]>>;
 }
 
 export interface InputTable<Key, Value> {
@@ -81,6 +82,7 @@ export interface AnnotationItem<Value> {
   from: number;
   to: number;
   value: Value;
+  written: string;
 }
 
 export interface NodeView extends SyntaxNodeLike {

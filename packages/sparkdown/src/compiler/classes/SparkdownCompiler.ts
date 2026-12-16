@@ -4,7 +4,6 @@ import type { SyntaxNode, Tree } from "@lezer/common";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { configDefineKind, headerTypeNode } from "../utils/defineParts";
 import { ASSET_TYPES } from "../constants/assetTypes";
-import { resolveImageAttributes } from "../utils/filterImage";
 import { fingerprintSource } from "../utils/fingerprintSource";
 import {
   collectEffectiveMorphs,
@@ -26,7 +25,7 @@ import {
 } from "../types/DiagnosticCode";
 import type { OpaquePass } from "../validators/OpaquePass";
 import type { ProjectInputs } from "../validators/contracts";
-import { PASS_SUPPRESSES, STATEMENT_VALIDATORS } from "../validators/registry";
+import { GROUP_VALIDATORS, PASS_SUPPRESSES, PROJECT_CHECKS, STATEMENT_VALIDATORS } from "../validators/registry";
 import { playRefusalIn } from "../validators/statement/startScene";
 import { reconcileDiagnostics } from "../utils/reconcileDiagnostics";
 import {
@@ -42,12 +41,8 @@ import {
   materializeMorphChannel,
   prepareMorphChannelBase,
   rebaseMorphChannel,
-  shownLook,
-  shownLookStruct,
   type MorphChannelBase,
 } from "../../morph/channel";
-import { resolvePictureLook } from "../../morph/look";
-import { MORPH_PICK_NONE } from "../../morph/types";
 import type { MorphProgramChannel } from "../../morph/types";
 import {
   duplicateGlobalMemberMessage,
@@ -72,7 +67,7 @@ import { imageFileNameOf, imageMemberOf } from "../../attributes/imageFileName";
 import { createBesideImageDefinitions } from "../../attributes/besideSource";
 import { createRasterImageDefinitions, isRasterLayerFile, rasterLayerOfFile } from "../../attributes/rasterSource";
 import type { File } from "../types/File";
-import { diagnoseRareAttributeOptions, resolveAttributes, type AttributeVocabulary } from "../../attributes";
+import { diagnoseRareAttributeOptions, type AttributeVocabulary } from "../../attributes";
 import GRAMMAR_DEFINITION from "../../../language/sparkdown.language-grammar.json";
 import BUILTINS_PRELUDE from "../builtins/builtins.sd?raw";
 import { getSparklePropertyName } from "../../../../sparkle-style-transformer/src/utils/getCssEquivalent";
@@ -441,18 +436,6 @@ export function declaredGlobalNames(root: ProgramRoot): Set<string> {
     }
   }
   return names;
-}
-
-function tokenOffset(text: string, token: string): number {
-  const isTokenChar = (c: string | undefined): boolean =>
-    c !== undefined && /[A-Za-z0-9_.-]/.test(c);
-  let found = -1;
-  for (let at = text.indexOf(token); at >= 0; at = text.indexOf(token, at + 1)) {
-    if (!isTokenChar(text[at - 1]) && !isTokenChar(text[at + token.length])) {
-      found = at;
-    }
-  }
-  return found;
 }
 
 function annotationAt(
@@ -2172,7 +2155,8 @@ export class SparkdownCompiler {
             },
           },
           ...STATEMENT_VALIDATORS,
-          opaque("image-attributes", "validateImageAttributes", () => this.validateImageAttributes(program)),
+          ...PROJECT_CHECKS,
+          ...GROUP_VALIDATORS,
           opaque("morphs", "validateMorphs", () => this.validateMorphs(program)),
           opaque("variant-layouts", "validateVariantLayouts", () => this.validateVariantLayouts(program)),
           opaque("speaker-names", "validateSpeakerNames", () => this.validateSpeakerNames(program)),
@@ -5231,7 +5215,26 @@ export class SparkdownCompiler {
       context: this.authoredContext(program),
       definitions: this._config.definitions,
       declaredParentTypes: this.declaredParentTypes(program),
+      implicitNames: this.implicitNames(),
     };
+  }
+
+  protected implicitNames(): Map<string, Map<number, string[]>> {
+    const byType = new Map<string, Map<number, string[]>>();
+    for (const key of this._contextLayerAdded ?? []) {
+      const at = key.indexOf("/");
+      const type = key.slice(0, at);
+      const name = key.slice(at + 1);
+      let byLength = byType.get(type);
+      if (!byLength) byType.set(type, (byLength = new Map()));
+      let names = byLength.get(name.length);
+      if (!names) byLength.set(name.length, (names = []));
+      names.push(name);
+    }
+    for (const byLength of byType.values()) {
+      for (const names of byLength.values()) names.sort();
+    }
+    return byType;
   }
 
   protected declaredParentTypes(program: SparkProgram): Set<string> {
@@ -5276,210 +5279,6 @@ export class SparkdownCompiler {
       for (const type of found) declaredParentTypes.add(type);
     }
     return declaredParentTypes;
-  }
-
-  validateImageAttributes(program: SparkProgram) {
-    if (!program.context) return;
-    profile("start", this._profilerId, "validateImageAttributes", program.uri);
-    try {
-      this.collectImageAttributeDiagnostics(program);
-    } finally {
-      profile("end", this._profilerId, "validateImageAttributes", program.uri);
-    }
-  }
-
-  protected collectImageAttributeDiagnostics(program: SparkProgram) {
-    if (!program.context) return;
-    const assetUnder = (image: any, path: string, vocabulary?: AttributeVocabulary): any => {
-      if (!vocabulary) return undefined;
-      const parents = new Map(vocabulary.layers.map((layer) => [layer.key, layer.parent]));
-      for (const layer of vocabulary.layers) {
-        if (!Object.hasOwn(image.assets ?? {}, layer.key)) continue;
-        const seen = new Set<string>();
-        for (let key: string | undefined = layer.key; key !== undefined && !seen.has(key); key = parents.get(key)) {
-          if (key === path) return image.assets[layer.key];
-          seen.add(key);
-        }
-      }
-      return undefined;
-    };
-    const artworkUri = (image: any, path?: string, vocabulary?: AttributeVocabulary): string | undefined => {
-      if (image?.$type === "layered_image") {
-        const reference: any = image.assets?.[path ?? "0"] ??
-          (path === undefined ? undefined : assetUnder(image, path, vocabulary)) ??
-          Object.values(image.assets ?? {})[0];
-        const source = reference?.$name ? getContextEntry(program.context, "image", reference.$name) : undefined;
-        if (source?.uri) return source.uri;
-      }
-      return image?.uri;
-    };
-    const artworkEmitted = new Set<string>();
-    const assetRange = { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } };
-    const lookDeclarations = new Map<any, { uri: string; order: number; from: number; to: number }>();
-    const vocabularyWork = this._passWork.pass("validateImageAttributes:vocabularies", "keys");
-    this._passWork.pass("validateImageAttributes", "top-level nodes");
-    const cycleWork = this._passWork.pass("validateImageAttributes:cycles", "keys");
-    for (const image of Object.values({ ...program.context["image"], ...program.context["layered_image"] })) {
-      vocabularyWork.evaluated += 1;
-      const resolved = resolveImageAttributes(program.context, image);
-      for (const diagnostic of resolved.vocabulary?.diagnostics ?? []) {
-        const targetUri = artworkUri(resolved.image, diagnostic.path, resolved.vocabulary);
-        if (!targetUri) continue;
-        const key = JSON.stringify([targetUri, diagnostic.code, diagnostic.path, diagnostic.message]);
-        if (artworkEmitted.has(key)) continue;
-        artworkEmitted.add(key);
-        ((program.diagnostics ??= {})[targetUri] ??= []).push({
-          range: assetRange,
-          severity: diagnostic.severity === "error" ? DiagnosticSeverity.Error : DiagnosticSeverity.Warning,
-          message: { kind: "markdown", value: diagnostic.message + (diagnostic.path && resolved.image?.$type !== "layered_image" ? ' (Layer hierarchy: ' + diagnostic.path + '.)' : '') },
-          source: LANGUAGE_NAME,
-        });
-      }
-    }
-    for (const [order, uri] of Object.keys(program.scripts).entries()) {
-      const doc = this.documents.get(uri);
-      if (!doc) continue;
-      const annotations = this.documents.annotations(uri);
-      const emitted = new Set<string>();
-      const scriptTree = this.documents.tree(uri);
-      this._passWork.walked("validateImageAttributes", uri, scriptTree);
-      const emit = (struct: any, from: number, to: number, written: readonly string[]) => {
-        const picture = resolvePictureLook(program.context, program.morphs, struct, { pick: MORPH_PICK_NONE });
-        const look = picture.root && !picture.plays ? undefined : shownLook(program.context, program.morphs, struct, undefined, MORPH_PICK_NONE);
-        const resolved = resolveImageAttributes(program.context!, shownLookStruct(struct, look?.attributes ?? []));
-        const layered = resolveImageAttributes(program.context!, struct).image?.$type === "layered_image";
-        const looks = layered
-          ? [
-              ...(picture.plays && look ? [look] : []),
-              ...picture.layers.flatMap((layer) => {
-                const layerLook = layer.struct ? shownLook(program.context, program.morphs, layer.struct, undefined, MORPH_PICK_NONE) : undefined;
-                return layerLook ? [layerLook] : [];
-              }),
-            ]
-          : look
-            ? [look]
-            : [];
-        const warned = new Set<string>();
-        for (const look of written.length > 0 ? looks : []) {
-          const chosen = resolveAttributes(look.vocabulary, written).selection;
-          const text = doc.read(from, to);
-          for (const { name, pose } of look.morphs) {
-            for (const [group, rest] of Object.entries(pose)) {
-              const choice = Object.hasOwn(chosen, group) ? chosen[group]! : undefined;
-              if (choice === undefined || look.shown[group] !== rest || choice === rest) continue;
-              const token = written.find((attribute) => resolveAttributes(look.vocabulary, [attribute]).selection[group] === choice);
-              const at = token === undefined ? -1 : tokenOffset(text, token);
-              const start = at >= 0 ? from + at : from;
-              const end = at >= 0 ? start + token!.length : to;
-              const key = JSON.stringify([start, end, name, group, rest, choice]);
-              if (warned.has(key)) continue;
-              warned.add(key);
-              (program.diagnostics ??= {})[uri] ??= [];
-              program.diagnostics[uri]!.push({
-                range: doc.range(start, end),
-                severity: DiagnosticSeverity.Warning,
-                message: {
-                  kind: "markdown",
-                  value: `\`${name}\` plays on this look and rests its \`${group}\` on \`${rest}\`, so \`${group}.${choice}\` does not show. Add \`${group}.${choice}\` to \`${name}\`'s \`unless\` to keep \`${name}\` off looks that choose it, or route those looks to a morph that rests on it with that morph's \`when\`.`,
-                },
-                source: LANGUAGE_NAME,
-              });
-            }
-          }
-        }
-        for (const diagnostic of resolved.diagnostics) {
-          if (resolved.vocabulary?.diagnostics.includes(diagnostic)) continue;
-          const key = JSON.stringify([from, diagnostic.code, diagnostic.path, diagnostic.message]);
-          if (emitted.has(key)) continue;
-          emitted.add(key);
-          (program.diagnostics ??= {})[uri] ??= [];
-          program.diagnostics[uri]!.push({
-            range: doc.range(from, to),
-            severity: diagnostic.severity === "error" ? DiagnosticSeverity.Error : DiagnosticSeverity.Warning,
-            message: { kind: "markdown", value: diagnostic.message },
-            relatedInformation: artworkUri(resolved.image, diagnostic.path, resolved.vocabulary) ? [{
-              location: { uri: artworkUri(resolved.image, diagnostic.path, resolved.vocabulary)!, range: assetRange },
-              message: diagnostic.path ? 'Artwork layer hierarchy: ' + diagnostic.path : 'Source artwork for this selection',
-            }] : undefined,
-            source: LANGUAGE_NAME,
-          });
-        }
-      };
-      const references = annotations.references.iter();
-      const images: { struct: any; from: number; to: number }[] = [];
-      while (references.value) {
-        for (const selector of references.value.type.selectors ?? []) {
-          if (selector.name && selector.types?.some((type) => ["image", "filtered_image", "layered_image"].includes(type))) {
-            const struct = getContextEntry(program.context, "filtered_image", selector.name) ?? getContextEntry(program.context, "layered_image", selector.name) ?? getContextEntry(program.context, "image", selector.name);
-            if (struct) {
-              images.push({ struct, from: references.from, to: references.to });
-            }
-          }
-        }
-        references.next();
-      }
-      let coveredTo = -1;
-      for (const image of images.sort((a, b) => a.from - b.from || b.to - a.to)) {
-        if (image.from >= coveredTo) {
-          emit(
-            image.struct,
-            image.from,
-            image.to,
-            doc.read(image.from, image.to).split(":").slice(1).map((part) => part.trim()).filter(Boolean),
-          );
-          coveredTo = image.to;
-        }
-      }
-      const tree = this.documents.tree(uri);
-      const declarations = annotations.declarations.iter();
-      while (declarations.value) {
-        if (declarations.value.type === "define") {
-          let header: SyntaxNode | null = tree?.resolveInner(declarations.from, 1) ?? null;
-          while (header && header.name !== "LuauDefineNameAndInheritance") header = header.parent;
-          const typeNode = headerTypeNode(header);
-          const type = typeNode ? doc.read(typeNode.from, typeNode.to).trim() : "";
-          if (["image", "filtered_image", "layered_image"].includes(type)) {
-            const name = doc.read(declarations.from, declarations.to);
-            const struct = getContextEntry(program.context, type, name);
-            if (struct && type === "filtered_image") {
-              lookDeclarations.set(struct, { uri, order, from: declarations.from, to: declarations.to });
-            }
-            if (struct) emit(struct, declarations.from, declarations.to, Array.isArray(struct.attributes) ? struct.attributes.filter((a: unknown): a is string => typeof a === "string") : []);
-          }
-        }
-        declarations.next();
-      }
-    }
-    const reportedCycles = new Set<any>();
-    for (const look of Object.values(program.context["filtered_image"] ?? {})) {
-      cycleWork.evaluated += 1;
-      const cycle = resolveImageAttributes(program.context, look, { visibility: false }).cycle;
-      if (!cycle?.length) continue;
-      let closing: any;
-      for (const member of cycle) {
-        const at = lookDeclarations.get(member);
-        const best = closing ? lookDeclarations.get(closing)! : undefined;
-        if (at && (!best || at.order > best.order || (at.order === best.order && at.from > best.from))) {
-          closing = member;
-        }
-      }
-      if (!closing || reportedCycles.has(closing)) continue;
-      reportedCycles.add(closing);
-      const at = lookDeclarations.get(closing)!;
-      const doc = this.documents.get(at.uri);
-      if (!doc) continue;
-      const start = cycle.indexOf(closing);
-      const loop = [...cycle.slice(start), ...cycle.slice(0, start), closing];
-      ((program.diagnostics ??= {})[at.uri] ??= []).push({
-        range: doc.range(at.from, at.to),
-        severity: DiagnosticSeverity.Error,
-        message: {
-          kind: "markdown",
-          value: "Circular filtered_image chain: " + loop.map((member) => "`" + member.$name + "`").join(" → ") + ". A chain must end at an image or a layered_image.",
-        },
-        source: LANGUAGE_NAME,
-      });
-    }
   }
 
   protected morphSources(program: SparkProgram): { scripts: (MorphScript & { uri: string })[]; signature: string; starts: Map<string, number[]> } {

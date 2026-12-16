@@ -50,6 +50,14 @@ export const DECLARED_PARENT_TYPE: InputTable<string, boolean> = {
   input: (type, inputs) => inputs.declaredParentTypes?.has(type) ?? false,
 };
 
+const NO_NAMES: readonly string[] = Object.freeze([]);
+
+export const IMPLICIT_NAMES: InputTable<readonly [type: string, length: number], readonly string[]> = {
+  name: "implicitNames",
+  input: ([type, length], inputs) => inputs.implicitNames?.get(type)?.get(length) ?? NO_NAMES,
+  equal: sameStrings,
+};
+
 export const DEFINITION_ORDER: InputTable<string, readonly string[]> = {
   name: "definitionOrder",
   input: (type, inputs) => Object.freeze(Object.keys((own(inputs.context, type) as object | undefined) ?? {})),
@@ -59,6 +67,11 @@ export const DEFINITION_ORDER: InputTable<string, readonly string[]> = {
 export const CONTEXT_TYPE: InputTable<string, boolean> = {
   name: "contextType",
   input: (type, inputs) => own(inputs.context, type) !== undefined,
+};
+
+export const MORPH_CHANNEL_PRESENT: InputTable<string, boolean> = {
+  name: "morphChannelPresent",
+  input: (_, inputs) => inputs.morphs !== undefined,
 };
 
 export const MORPH_CHANNEL_PART: InputTable<string, boolean> = {

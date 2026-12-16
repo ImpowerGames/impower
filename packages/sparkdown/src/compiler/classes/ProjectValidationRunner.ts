@@ -792,7 +792,7 @@ export class ProjectValidationRunner {
         if ("annotations" in items) {
           const set = scripts.annotations(uri, items.annotations);
           if (set) {
-            this.walkAnnotations(session, state.validator, state.work, uri, tree, set, state.items, state.previousByUri?.get(uri), next, placer(state.validator.name), state.collect);
+            this.walkAnnotations(session, state.validator, state.work, uri, document, tree, set, state.items, state.previousByUri?.get(uri), next, placer(state.validator.name), state.collect);
           }
         }
       }
@@ -836,6 +836,13 @@ export class ProjectValidationRunner {
     const previous = this._projectChecks.get(step.name);
     const next = new Map<string, ProjectEntry>();
     const keys = step.keys(session.recorder([]));
+    const reported = new Set<string>();
+    const report = (uri: string, range: Range, outcome: ProjectOutcome) => {
+      const id = JSON.stringify([uri, range, outcome.kind, "code" in outcome ? outcome.code : "", "message" in outcome ? outcome.message : ""]);
+      if (reported.has(id)) return;
+      reported.add(id);
+      placed.push({ uri, range, validator: step.name, outcome });
+    };
     for (const key of keys) {
       const id = tableKeyId(key);
       if (next.has(id)) continue;
@@ -871,7 +878,7 @@ export class ProjectValidationRunner {
       for (const outcome of entry.outcomes) {
         const place = outcome.place;
         if ("uri" in place) {
-          placed.push({ uri: place.uri, range: { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } }, validator: step.name, outcome });
+          report(place.uri, { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } }, outcome);
           continue;
         }
         const location = locate?.(place.at);
@@ -879,7 +886,7 @@ export class ProjectValidationRunner {
         if (!location || !document) continue;
         const from = place.within ? location.from + place.within.from : location.from;
         const to = place.within ? location.from + place.within.to : location.to;
-        placed.push({ uri: location.uri, range: document.range(from, to), validator: step.name, outcome });
+        report(location.uri, document.range(from, to), outcome);
       }
     }
     this._projectChecks.set(step.name, next);
@@ -993,6 +1000,7 @@ export class ProjectValidationRunner {
     validator: StatementValidator<any, any>,
     work: PassWork,
     uri: string,
+    document: ValidatedDocument,
     tree: Tree,
     set: RangeSet<SparkdownAnnotation<unknown>>,
     items: WeakMap<object, ResultEntry>,
@@ -1017,7 +1025,8 @@ export class ProjectValidationRunner {
         return kept;
       }
       const from = item.from - statementFrom;
-      const entry = this.evaluate(session, validator, { from, to: from + item.length, value: item.mark.type }, from, item.length);
+      const written = document.read(item.from, item.from + item.length);
+      const entry = this.evaluate(session, validator, { from, to: from + item.length, value: item.mark.type, written }, from, item.length);
       items.set(item.mark, entry);
       return entry;
     };
