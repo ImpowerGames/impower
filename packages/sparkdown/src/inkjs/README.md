@@ -151,9 +151,9 @@ define alison {
 
 ---
 
-### 7. You can specify an object's type with `as`
+### 7. You can give an object a type
 
-An object's type is given by `as` followed by the type's name, between the object's name and `with`.
+An object's type is the word before the dot in its header: `define character.alison {` makes `alison` a `character`.
 
 The object inherits every property of that type and overrides the ones it sets itself.
 

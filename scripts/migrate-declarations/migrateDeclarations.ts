@@ -1,11 +1,14 @@
 import { type SyntaxNode, type Tree } from "@lezer/common";
 import type ts from "typescript";
+import { sparkleClosureAttributeEnd } from "../../packages/sparkdown/src/compiler/lower/utils/sparkleBlockEntries";
 import { readStructBodyEntries, type StructEntry } from "../../packages/sparkdown/src/compiler/lower/utils/structBodyEntries";
+import { unescapeString } from "../../packages/sparkdown/src/compiler/lower/utils/unescapeString";
 import { structValueNode } from "../../packages/sparkdown/src/compiler/lower/utils/structValueNode";
 import { MORPH_LITERAL_KEYS, MORPH_LITERAL_LIST_KEYS } from "../../packages/sparkdown/src/compiler/morph/morphSchema";
 import { braceBodyParts, keywordBraceBody } from "../../packages/sparkdown/src/compiler/utils/braceBlocks";
 import { createSparkdownParser } from "../../packages/sparkdown/src/compiler/utils/createSparkdownParser";
 import { findChildByName } from "../../packages/sparkdown/src/compiler/utils/findChildByName";
+import { processLuauEscapes } from "../../packages/sparkdown/src/compiler/utils/stringLiteralValue";
 
 export interface DeclarationSkip {
   line: number;
@@ -119,6 +122,20 @@ export function quoteText(value: string): string {
   return `"${value.replaceAll("\\", "\\\\").replaceAll('"', '\\"')}"`;
 }
 
+function luauQuote(value: string): string {
+  let out = "";
+  for (const c of value) {
+    if (c === "\\") out += "\\\\";
+    else if (c === '"') out += '\\"';
+    else if (c === "\n") out += "\\n";
+    else if (c === "\r") out += "\\r";
+    else if (c === "\t") out += "\\t";
+    else if (c.charCodeAt(0) < 0x20) out += `\\${String(c.charCodeAt(0)).padStart(3, "0")}`;
+    else out += c;
+  }
+  return `"${out}"`;
+}
+
 function isOneQuotedString(raw: string): boolean {
   if (raw.length < 2 || raw[0] !== '"') return false;
   for (let i = 1; i < raw.length; i += 1) {
@@ -224,7 +241,17 @@ class StructRewriter {
     if (node.name === "NumericFieldValue" || node.name === "BooleanFieldValue") return;
     if (node.name === "StringFieldValueInterpolated") throw new Unmigratable(`the value ${raw} interpolates`);
     if (node.name === "StringFieldValue" || isOneQuotedString(raw)) {
-      this.edits.push(...customPropertyEdits(this.text, from, to));
+      const inner = raw.slice(1, -1);
+      const read = unescapeString(inner);
+      if (!inner.includes("\\") || processLuauEscapes(inner) === read) {
+        this.edits.push(...customPropertyEdits(this.text, from, to));
+        return;
+      }
+      const written = luauQuote(rewriteCustomPropertyReferences(read));
+      if (processLuauEscapes(written.slice(1, -1)) !== rewriteCustomPropertyReferences(read)) {
+        throw new Unmigratable(`the value ${raw} cannot be written so the define form reads the same text`);
+      }
+      this.edits.push({ from, to, insert: written });
       return;
     }
     if (!literal && isReference(this.text, node)) return;
@@ -267,10 +294,16 @@ function structMigration(block: SyntaxNode, text: string): Migration | Declarati
   const separators = descendants(body, new Set(["LuauStructBlockSeparator"]))
     .filter((node) => text.slice(node.from, node.to) === ";")
     .map((node) => ({ from: node.from, to: node.to, insert: "," }));
+  const comments = descendants(body, new Set(["LuauStructBlockSlashComment", "LuauStructBlockValueComment"])).flatMap((node) => {
+    const from = text.slice(node.from, node.to).search(/^\s*\/\//);
+    if (from < 0) return [];
+    const at = text.indexOf("//", node.from);
+    return [{ from: at, to: at + 2, insert: "--" }];
+  });
   return {
     block,
     keyword: kind,
-    edits: [{ from: keyword.from, to: name.from, insert: `define ${kind}.` }, ...rewriter.edits, ...separators],
+    edits: [{ from: keyword.from, to: name.from, insert: `define ${kind}.` }, ...rewriter.edits, ...separators, ...comments],
     close: close.to,
   };
 }
@@ -320,7 +353,8 @@ function treeEdits(tree: Tree, text: string): Edit[] {
     const rename = renameEdit(text, name);
     if (rename) edits.push(rename);
     const nested = descendants(attribute, PROP_ATTRIBUTES)[0];
-    edits.push(...customPropertyEdits(text, name.to, nested ? nested.from : attribute.to));
+    const end = Math.min(sparkleClosureAttributeEnd(attribute), nested ? nested.from : attribute.to);
+    edits.push(...customPropertyEdits(text, name.to, end));
   }
   return edits;
 }
@@ -337,9 +371,21 @@ export function collectDeclarations(text: string, parents: Parents = new Map()):
     const read = (node: SyntaxNode | null) => (node ? text.slice(node.from, node.to) : null);
     const kindName = read(kind);
     if (kindName && !parents.has(kindName)) parents.set(kindName, null);
-    parents.set(read(name)!, read(parent) ?? kindName);
+    const declared = read(name)!;
+    const value = read(parent) ?? kindName;
+    if (!parents.has(declared) || declarationRank(value) >= declarationRank(parents.get(declared)!)) {
+      parents.set(declared, value);
+    }
   }
   return parents;
+}
+
+const STRUCT_KINDS = new Set(CONFIG_KINDS.values());
+
+function declarationRank(parent: string | null): number {
+  if (parent === null) return 3;
+  if (STRUCT_KINDS.has(parent)) return 1;
+  return 2;
 }
 
 function applyEdits(text: string, edits: Edit[]): string {
@@ -492,7 +538,7 @@ export function migrateMarkdownDeclarations(source: string, options: Declaration
   return { text: lines.map((line, i) => line + separators[i]).join(""), migrated, skipped };
 }
 
-const SPARKDOWN_HINT = /(^|\n)[ \t]*(?:define[ \t]+[A-Za-z_@]+(?:[ \t]+as[ \t]+[A-Za-z_]+)?[ \t]+with\b|(?:style|animation|theme|morph|framing|stream|layout|component|screen)[ \t]+[A-Za-z_][^\n]*\{)/;
+const SPARKDOWN_HINT = /(^|\n)[ \t]*(?:define[ \t]+[A-Za-z_@][\w@]*(?:[ \t]+as[ \t]+[A-Za-z_]\w*)?[ \t]+with\b|define[ \t]+[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)?(?:[ \t]+as[ \t]+[A-Za-z_]\w*)?[ \t]*\{|(?:style|animation|theme|morph|framing|stream|layout|component|screen)[ \t]+[A-Za-z_][^\n]*\{)/;
 
 interface Literal {
   rawFrom: number;
@@ -500,19 +546,22 @@ interface Literal {
   starts: number[];
   quote: string;
   substitutions: { from: number; to: number }[];
+  raw: boolean;
+  tag: string | null;
 }
 
 const SIMPLE_ESCAPES: Readonly<Record<string, string>> = { n: "\n", t: "\t", r: "\r", b: "\b", f: "\f", v: "\v", "0": "\0" };
 
-function cook(raw: string, rawFrom: number, quote: string, masks: { from: number; to: number }[]): Literal {
+function cook(raw: string, rawFrom: number, quote: string, masks: { from: number; to: number }[], tag: string | null = null): Literal {
+  const verbatim = tag === "String.raw";
   let cooked = "";
   const starts: number[] = [];
   const substitutions: { from: number; to: number }[] = [];
   let i = 0;
   const push = (text: string, at: number) => {
-    for (const ch of text) {
+    for (let k = 0; k < text.length; k += 1) {
       starts.push(at);
-      cooked += ch;
+      cooked += text[k];
     }
   };
   while (i < raw.length) {
@@ -526,7 +575,7 @@ function cook(raw: string, rawFrom: number, quote: string, masks: { from: number
     }
     const at = rawFrom + i;
     const c = raw[i]!;
-    if (c !== "\\") {
+    if (c !== "\\" || verbatim) {
       push(c, at);
       i += 1;
       continue;
@@ -553,7 +602,7 @@ function cook(raw: string, rawFrom: number, quote: string, masks: { from: number
     }
   }
   starts.push(rawFrom + raw.length);
-  return { rawFrom, cooked, starts, quote, substitutions };
+  return { rawFrom, cooked, starts, quote, substitutions, raw: verbatim, tag };
 }
 
 function encode(text: string, quote: string): string {
@@ -572,11 +621,13 @@ function encode(text: string, quote: string): string {
 
 function literalsOf(typescript: typeof ts, file: ts.SourceFile, source: string): Literal[] {
   const literals: Literal[] = [];
+  const tagOf = (node: ts.Node) =>
+    node.parent && typescript.isTaggedTemplateExpression(node.parent) ? node.parent.tag.getText(file) : null;
   const visit = (node: ts.Node) => {
     if (typescript.isStringLiteral(node) || typescript.isNoSubstitutionTemplateLiteral(node)) {
       const from = node.getStart(file) + 1;
       const to = node.end - 1;
-      literals.push(cook(source.slice(from, to), from, source[from - 1]!, []));
+      literals.push(cook(source.slice(from, to), from, source[from - 1]!, [], tagOf(node)));
     } else if (typescript.isTemplateExpression(node)) {
       const from = node.getStart(file) + 1;
       const to = node.end - 1;
@@ -586,7 +637,7 @@ function literalsOf(typescript: typeof ts, file: ts.SourceFile, source: string):
         masks.push({ from: maskFrom, to: span.literal.getStart(file) + 1 });
         maskFrom = span.literal.end - 2;
       }
-      literals.push(cook(source.slice(from, to), from, "`", masks));
+      literals.push(cook(source.slice(from, to), from, "`", masks, tagOf(node)));
     }
     typescript.forEachChild(node, visit);
   };
@@ -644,13 +695,21 @@ export function migrateScriptDeclarations(
     for (const skip of result.skipped) skipped.push({ ...skip, line: skip.line + literalLine });
     if (result.text === literal.cooked) continue;
     const changes = cookedEdits(literal.cooked, result.text);
+    if (literal.tag && !literal.raw) {
+      skipped.push({ line: literalLine + 1, keyword: "template", reason: `its text passes through the \`${literal.tag}\` tag, which the script cannot read` });
+      continue;
+    }
+    if (literal.raw && changes.some((edit) => edit.insert.includes("`") || edit.insert.includes("${"))) {
+      skipped.push({ line: literalLine + 1, keyword: "template", reason: "its rewrite would need a `` ` `` or `${` that `String.raw` cannot hold" });
+      continue;
+    }
     if (changes.some((edit) => literal.substitutions.some((s) => edit.from <= s.to && edit.to >= s.from))) {
       skipped.push({ line: literalLine + 1, keyword: "template", reason: "its rewrite would touch a `${…}` substitution" });
       continue;
     }
     migrated += result.migrated;
     for (const edit of changes) {
-      edits.push({ from: literal.starts[edit.from]!, to: literal.starts[edit.to]!, insert: encode(edit.insert, literal.quote) });
+      edits.push({ from: literal.starts[edit.from]!, to: literal.starts[edit.to]!, insert: literal.raw ? edit.insert : encode(edit.insert, literal.quote) });
     }
   }
   if (edits.length === 0) return { text: source, migrated: 0, skipped };

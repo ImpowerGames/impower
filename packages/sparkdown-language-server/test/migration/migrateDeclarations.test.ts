@@ -5,6 +5,7 @@ import { join, relative, resolve } from "node:path";
 import ts from "typescript";
 import { afterEach, describe, expect, test } from "vitest";
 import {
+  collectDeclarations,
   migrateDeclarations,
   migrateMarkdownDeclarations,
   migrateScriptDeclarations,
@@ -151,9 +152,48 @@ describe("migrateDeclarations", () => {
     expect(migrateDeclarations('style s {\n  content = "a" b\\c\n}\n').text).toBe('define style.s {\n  content = "\\"a\\" b\\\\c"\n}\n');
   });
 
+  test("a quoted value whose escapes the define form reads differently is rewritten to the text the struct reader read", { timeout: 60_000 }, () => {
+    const source = 'style s {\n  content = "\\2022"\n  label = "a\\\\b\\n"\n  mark = "\\q"\n}\n';
+    const migrated = migrateDeclarations(source).text;
+    expect(migrated).toBe('define style.s {\n  content = "2022"\n  label = "a\\\\b\\n"\n  mark = "\\q"\n}\n');
+    expect(compiled(migrated).context.style.s).toMatchObject(compiled(source).context.style.s);
+  });
+
   test("each line keeps its own line ending", () => {
     expect(migrateDeclarations("style s {\r\n  corner = 8px\r\n}\r\n").text).toBe('define style.s {\r\n  corner = "8px"\r\n}\r\n');
     expect(migrateDeclarations("define a with\r\n  b = 1\nend\r\n").text).toBe("define a {\r\n  b = 1\n}\r\n");
+  });
+
+  test("a root kind keeps naming its kind after a same-named instance of another kind is declared", () => {
+    const builtins = readFileSync(join(ROOT, "packages/sparkdown/src/compiler/builtins/builtins.sd"), "utf8");
+    const parents = collectDeclarations(builtins);
+    expect(parents.get("image")).toBe(null);
+    const source = 'define bg as image with\n  src = "bg.png"\nend\n';
+    expect(migrateDeclarations(source, { parents }).text).toBe('define image.bg {\n  src = "bg.png"\n}\n');
+    const shadowed = collectDeclarations("define character {\n}\ndefine style.character {\n}\ndefine synth.character {\n}\n");
+    expect(migrateDeclarations("define mia as character with\nend\n", { parents: shadowed }).text).toBe("define character.mia {\n}\n");
+  });
+
+  test("a `//` comment in a struct body becomes a `--` comment and the field is still read", { timeout: 60_000 }, () => {
+    const source = "style s {\n  // header\n  opacity = 0.5 // half\n  text-color = white // primary\n}\ntheme t {\n  scale = 2 // double\n}\n";
+    const migrated = migrateDeclarations(source);
+    expect(migrated.skipped).toEqual([]);
+    expect(migrated.text).toBe(
+      'define style.s {\n  -- header\n  opacity = 0.5 -- half\n  text_color = "white" -- primary\n}\ndefine theme.t {\n  scale = 2 -- double\n}\n',
+    );
+    const before = compiled(source);
+    const after = compiled(migrated.text);
+    expect(before.errors).toEqual([]);
+    expect(after.errors).toEqual([]);
+    expect(after.context.style.s).toMatchObject({ opacity: "0.5", text_color: "white" });
+    expect(after.context.theme.t).toMatchObject({ scale: 2 });
+    expect(underscoreKeys(after.context)).toEqual(underscoreKeys(before.context));
+  });
+
+  test("a custom property after a multiline closure prop is left alone in display text and handlers", () => {
+    const source =
+      'layout hud {\n  text #text-color={\n    col\n  } "CSS uses var(--accent-shade)"\n  button #background-color={\n    bg\n  } "Go" @click={ local s = "var(--accent-shade)" }\n}\n';
+    expect(migrateDeclarations(source).text).toBe(source.replace("#text-color", "#text_color").replace("#background-color", "#background_color"));
   });
 
   test("a source with nothing to migrate is returned byte for byte", () => {
@@ -186,6 +226,32 @@ describe("migrateScriptDeclarations", () => {
     const result = migrateScriptDeclarations(value, ts, "file.ts");
     expect(result.text).toBe(value);
     expect(result.skipped).toEqual([{ line: 1, keyword: "template", reason: "its rewrite would touch a `${…}` substitution" }]);
+  });
+
+  test("a name or parent holding digits is migrated", () => {
+    const source = "const s = `\ndefine hero1 as character with\nend\ndefine hero as tier2 with\nend\n`;\n";
+    expect(migrateScriptDeclarations(source, ts, "file.ts").text).toBe("const s = `\ndefine character.hero1 {\n}\ndefine tier2.hero {\n}\n`;\n");
+  });
+
+  test("a parent declared in the brace form in another literal names the kind", () => {
+    const source = 'const base = `\ndefine character.companion {\n}\n`;\nconst child = `\ndefine O as companion with\n  name = "O"\nend\n`;\n';
+    expect(migrateScriptDeclarations(source, ts, "file.ts").text).toBe(
+      'const base = `\ndefine character.companion {\n}\n`;\nconst child = `\ndefine character.O as companion {\n  name = "O"\n}\n`;\n',
+    );
+  });
+
+  test("text after an astral escape keeps its offsets", () => {
+    const source = 'const s = "\\u{1F600}\\nstyle card {\\n  color = white\\n}\\n";\n';
+    expect(migrateScriptDeclarations(source, ts, "file.ts").text).toBe('const s = "\\u{1F600}\\ndefine style.card {\\n  color = \\"white\\"\\n}\\n";\n');
+  });
+
+  test("a String.raw template is read and written verbatim, and another tag's template is left as written", () => {
+    const raw = 'const s = String.raw`\nstyle card {\n  font = "A", B\n}\n`;\n';
+    expect(migrateScriptDeclarations(raw, ts, "file.ts").text).toBe('const s = String.raw`\ndefine style.card {\n  font = "\\"A\\", B"\n}\n`;\n');
+    const tagged = "const s = dedent`\nstyle card {\n  color = white\n}\n`;\n";
+    const result = migrateScriptDeclarations(tagged, ts, "file.ts");
+    expect(result.text).toBe(tagged);
+    expect(result.skipped).toEqual([{ line: 1, keyword: "template", reason: "its text passes through the `dedent` tag, which the script cannot read" }]);
   });
 
   test("a template literal's substitutions are left as written", () => {
