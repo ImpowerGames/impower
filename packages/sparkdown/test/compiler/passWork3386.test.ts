@@ -62,24 +62,13 @@ const EDITS: Record<EditName, Edit> = {
 };
 
 const CEILINGS: Record<string, Partial<Record<EditName, number>>> = {
-  warnSharedLuauNames: { "story word": 1, "unread definition": 1, "scene heading": 1, function: 1, "portrait look": 1 },
   sceneAssetCaptures: { "story word": 1 },
-  populateSceneAssets: { "story word": 3, "unread definition": 2, "scene heading": 3, function: 3, "portrait look": 2 },
+  populateSceneAssets: { "story word": 1, function: 3 },
   buildContext: { "unread definition": 658 },
-  populateImplicitDefs: { "story word": 302, "unread definition": 302, "scene heading": 300, function: 301, "portrait look": 302 },
-  populateEngineChannels: { "story word": 308, "unread definition": 517, "scene heading": 307, function: 307, "portrait look": 307 },
-  populateImageThings: { "story word": 334, "unread definition": 333, "scene heading": 333, function: 333, "portrait look": 333 },
-  populateStyleImages: { "story word": 179, "unread definition": 178, "scene heading": 178, function: 178, "portrait look": 178 },
-  morphSources: { "story word": 1051, "unread definition": 1051, "scene heading": 1052, function: 1052, "portrait look": 1051 },
+  populateImplicitDefs: { "portrait look": 1 },
+  populateEngineChannels: { "unread definition": 517, "portrait look": 307 },
+  populateStyleImages: { "unread definition": 178 },
   declaredParentTypes: { "unread definition": 1, "scene heading": 1, function: 1 },
-  resolvedSelector: { "unread definition": 308 },
-  imageOwner: { "unread definition": 307 },
-  structLayerNames: { "unread definition": 14 },
-  structElements: { "unread definition": 11 },
-  pictureSpeech: { "unread definition": 1 },
-  expectedSelectorTypes: { "unread definition": 27 },
-  expectedPropertyValue: { "unread definition": 27 },
-  assignedValueType: { "unread definition": 27 },
   [SCRIPT_LINTS]: { "story word": 817, "unread definition": 25, "scene heading": 818, function: 818, "portrait look": 817 },
   "validateLints:names": { "story word": 13, "unread definition": 12, "scene heading": 12, function: 13, "portrait look": 12 },
   typecheckGlobalNames: { "story word": 853, "unread definition": 852, "scene heading": 853, function: 853, "portrait look": 852 },
@@ -94,6 +83,7 @@ const EDITED_SCRIPT_ONLY: ReadonlySet<string> = new Set([
   "topLevelStatements",
   "sceneStatementsAfterBranches",
   "populateDeclarationLocations",
+  "morphSources",
   FAST_TIER_COPY,
 ]);
 

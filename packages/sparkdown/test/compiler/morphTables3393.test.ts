@@ -169,6 +169,21 @@ describe("the search for a morph's unwritten ancestor (#3393)", () => {
   });
 });
 
+describe("a morph clause typed on one story line (#3393)", () => {
+  test("evaluates only the keys of that scene and that picture, apart from the opaque global-name and synth passes", () => {
+    const run = session();
+    run.apply({ uri: MAIN, find: "[[hero_concerned:gloves]]", by: "[[hero_concerned:gloves morph talk]]" });
+    const opaque = new Set(["validateLints:names", "typecheckGlobalNames", "validateSynthFields"]);
+    const evaluated = Object.fromEntries(
+      Object.entries(run.compiler.validationWorkStats)
+        .filter(([pass, reading]) => reading.unit === "keys" && reading.evaluated > 0 && !opaque.has(pass))
+        .map(([pass, reading]) => [pass, reading.evaluated]),
+    );
+    expect(evaluated).toEqual({ pictureSpeech: 1, populateSceneAssets: 1, sceneAssetCaptures: 1, sceneAssetTexts: 1 });
+    expect(diagnosticsOf(run.program)).toEqual(diagnosticsOf(run.cold()));
+  });
+});
+
 describe("a preview compile and the morph tables (#3393)", () => {
   test("fills program.morphs and the published morph entries from the overlay, and leaves the canonical tables and the unchanged morph objects as they were", () => {
     const run = session({ [DEFINITIONS]: SQUINT });

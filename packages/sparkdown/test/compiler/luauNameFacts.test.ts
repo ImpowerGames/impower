@@ -7,6 +7,7 @@ import { getParser } from "./grammarSnapshot";
 import { testCompiler } from "../engineUnderTest";
 import { diagnoseDetailed } from "../luau-conformance/diagnosticTestHarness";
 import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
+import { lintGlobalNames, type GlobalNameLintsHost } from "../../src/compiler/validators/opaque/globalNameLints";
 
 function script(text: string) {
   const tree = getParser().parse(text);
@@ -455,12 +456,13 @@ describe("shared AST name facts", () => {
     ].map(f => ({ ...f, type: "script" as const, ext: "sd", version: 1, languageId: "sparkdown" }));
     compiler.configure({ files });
     const program = compiler.compile({ textDocument: { uri: files[0]!.uri } }).program;
-    const initial = compiler.validateLints(program);
+    const lintNames = (target: typeof program) => lintGlobalNames((compiler as unknown as { lintHost: GlobalNameLintsHost }).lintHost, target);
+    const initial = lintNames(program);
     expect(initial).toBeDefined();
     expect(initial.globals.get("target")!.reads.some(r => r.uri === files[1]!.uri)).toBe(true);
     const untouched = initial.scripts.get(files[0]!.uri);
     const reduced = { ...program, scripts: { [files[0]!.uri]: program.scripts[files[0]!.uri]! } };
-    const removed = compiler.validateLints(reduced);
+    const removed = lintNames(reduced);
     expect(removed.scripts.get(files[0]!.uri)).toBe(untouched);
     expect(removed.globals.get("target")!.reads).toHaveLength(0);
   });
