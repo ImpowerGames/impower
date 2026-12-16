@@ -335,6 +335,16 @@ class ConfigBodyReader<N extends SyntaxNodeLike> {
         }
         openLine = null;
       } else if (!top && !isTrivia(child)) {
+        const ruleKey = ctx.read(child.from, child.to).startsWith("@")
+          ? lineTextSpan(child.from, content?.to ?? child.to, ctx)
+          : null;
+        if (ruleKey?.text.includes("{")) {
+          this.reports?.at(NOT_A_FIELD, ruleKey.from, ruleKey.to);
+          child = skipThrough(child, ruleKey.to);
+          openLine = null;
+          child = child.nextSibling;
+          continue;
+        }
         startEntry(child);
         const candidates: SyntaxNodeLike[] = [];
         for (let next: SyntaxNodeLike | null = child; next; next = next.nextSibling) {
