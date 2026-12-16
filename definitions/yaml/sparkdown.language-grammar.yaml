@@ -419,32 +419,45 @@ variables:
   # the arrow, and no tighter class says "a dash not before `>`" without
   # looking at the next character.
   CHOICE_SPAN_MARK: (?:[*_`^/]|[-](?![>])|[~][~]|[:][:])
-  # lookaround: a run of marks opens a span only where no letter, digit or mark
-  # of its own stands before it and text that is not whitespace follows it, and
-  # only where the span's closer follows in its region (_SPAN_CLOSES_AHEAD_ and
-  # its siblings). Rivals: Word and Punctuation, which read a mark no span opens
-  # at as text. The span rules are tried before PlainText, but order picks the
-  # rule that tries first at a position, not what stands around it, and every
-  # rule that could take the mark starts at the same character, so only a
-  # lookaround at the run can tell. The run is read whole, and the span's end
-  # closes at a run of the opener's length (SPAN_CLOSER, \1).
-  STAR_OPEN: (?:(?<![0-9\p{L}*])[*]+(?=[^\s*]))
-  # lookaround: as STAR_OPEN; a `/*` opens a block comment and no span, and a
-  # run after a colon is a URL's (`http://`).
-  SLASH_OPEN: (?:(?<![0-9\p{L}/:])[/]+(?=[^\s/*]))
-  # lookaround: as STAR_OPEN.
-  UNDERSCORE_OPEN: (?:(?<![0-9\p{L}_])[_]+(?=[^\s_]))
-  # lookaround: as STAR_OPEN; one or two dashes open, so `---` stays text and
-  # `->` stays Divert's arrow, and a dash before a digit is a minus sign (`-5`).
-  DASH_OPEN: (?:(?<![0-9\p{L}-])[-]{1,2}(?=[^\s\->0-9]))
-  # lookaround: as STAR_OPEN.
-  CARET_OPEN: (?:(?<![0-9\p{L}\^])[\^]+(?=[^\s\^]))
-  # lookaround: as STAR_OPEN; a run of one tilde is text.
-  TILDE_OPEN: (?:(?<![0-9\p{L}~])[~]{2,}(?=[^\s~]))
-  # lookaround: as STAR_OPEN; a run of one colon is text.
-  COLON_OPEN: (?:(?<![0-9\p{L}:])[:]{2,}(?=[^\s:]))
+  # lookaround: a run of marks opens a span only where no letter or digit
+  # (OPEN_BOUNDARY) and no mark of its own stands before it, text that is not
+  # whitespace follows it, and the span's closer follows in its region
+  # (_SPAN_CLOSES_AHEAD_ and its siblings). Rivals: Word and Punctuation, which
+  # read a mark no span opens at as text. The span rules are tried before
+  # PlainText, but order picks the rule that tries first at a position, not what
+  # stands around it, and every rule that could take the mark starts at the same
+  # character, so only a lookaround at the run can tell. The run is read whole,
+  # and the span's end closes at a run of the opener's length (SPAN_CLOSER, \1).
+  # The letter check stands once before every mark's run, since the tree parser
+  # writes each \p{L} out for text beyond ASCII.
+  OPEN_BOUNDARY: (?:(?<![0-9\p{L}]))
+  # lookaround: as OPEN_BOUNDARY.
+  STAR_RUN: (?:(?<![*])[*]+(?=[^\s*]))
+  # lookaround: as OPEN_BOUNDARY; a `/*` opens a block comment and no span, and
+  # a run after a colon is a URL's (`http://`).
+  SLASH_RUN: (?:(?<![/:])[/]+(?=[^\s/*]))
+  # lookaround: as OPEN_BOUNDARY.
+  UNDERSCORE_RUN: (?:(?<![_])[_]+(?=[^\s_]))
+  # lookaround: as OPEN_BOUNDARY; one or two dashes open, so `---` stays text
+  # and `->` stays Divert's arrow, and a dash before a digit is a minus sign
+  # (`-5`).
+  DASH_RUN: (?:(?<![-])[-]{1,2}(?=[^\s\->0-9]))
+  # lookaround: as OPEN_BOUNDARY.
+  CARET_RUN: (?:(?<![\^])[\^]+(?=[^\s\^]))
+  # lookaround: as OPEN_BOUNDARY; a run of one tilde is text.
+  TILDE_RUN: (?:(?<![~])[~]{2,}(?=[^\s~]))
+  # lookaround: as OPEN_BOUNDARY; a run of one colon is text.
+  COLON_RUN: (?:(?<![:])[:]{2,}(?=[^\s:]))
+  STAR_OPEN: (?:{{OPEN_BOUNDARY}}{{STAR_RUN}})
+  SLASH_OPEN: (?:{{OPEN_BOUNDARY}}{{SLASH_RUN}})
+  UNDERSCORE_OPEN: (?:{{OPEN_BOUNDARY}}{{UNDERSCORE_RUN}})
+  DASH_OPEN: (?:{{OPEN_BOUNDARY}}{{DASH_RUN}})
+  CARET_OPEN: (?:{{OPEN_BOUNDARY}}{{CARET_RUN}})
+  TILDE_OPEN: (?:{{OPEN_BOUNDARY}}{{TILDE_RUN}})
+  COLON_OPEN: (?:{{OPEN_BOUNDARY}}{{COLON_RUN}})
+  SCAN_WORD: (?:[0-9A-Za-z]+)
   MARK_CHARACTER: "[*/_\\-\\^~:]"
-  ANY_SPAN_OPEN: (?:{{STAR_OPEN}}|{{SLASH_OPEN}}|{{UNDERSCORE_OPEN}}|{{DASH_OPEN}}|{{CARET_OPEN}}|{{TILDE_OPEN}}|{{COLON_OPEN}})
+  ANY_SPAN_OPEN: (?:{{OPEN_BOUNDARY}}(?:{{STAR_RUN}}|{{SLASH_RUN}}|{{UNDERSCORE_RUN}}|{{DASH_RUN}}|{{CARET_RUN}}|{{TILDE_RUN}}|{{COLON_RUN}}))
   MARK_RUN: (?:[*]+|[/]+|[_]+|[-]+|[\^]+|[~]{2,}|[:]{2,})
   # lookaround: a run of marks goes on where the mark after it is the mark it
   # ends with, and a dash goes on into an arrow's `>` (Divert). SPAN_CLOSER and
@@ -532,12 +545,17 @@ variables:
   # pieces no step takes. A number is read whole, so no split of it is tried
   # again.
   SCAN_LUAU_ATOM: (?:{{SCAN_LUAU_NAME}}|[0-9]+(?![0-9])|{{WS}}|{{SCAN_LUAU_DOUBLE_QUOTED}}|{{SCAN_LUAU_SINGLE_QUOTED}}|{{SCAN_LUAU_BACKTICK_QUOTED}}|(?:[-][-])?{{SCAN_LONG_BRACKETS}}|[=~<>]=|[+*/%^#.,;>]|[-](?![-])|[<](?![<])|[:](?![:]))
-  SCAN_LUAU_TABLE_1: (?:[{]{{SCAN_LUAU_ATOM}}*[}])
-  SCAN_LUAU_TABLE_2: (?:[{](?:{{SCAN_LUAU_ATOM}}|{{SCAN_LUAU_TABLE_1}})*[}])
-  SCAN_LUAU_TABLE_3: (?:[{](?:{{SCAN_LUAU_ATOM}}|{{SCAN_LUAU_TABLE_2}})*[}])
-  SCAN_LUAU_TABLE_4: (?:[{](?:{{SCAN_LUAU_ATOM}}|{{SCAN_LUAU_TABLE_3}})*[}])
+  # lookaround: a piece of a table the scan reads (SCAN_LUAU_TABLE_1 to _4): a
+  # number, whitespace, a quoted string holding no brace or an operator, as
+  # SCAN_LUAU_ATOM reads them, and no name, which keeps the nested tables'
+  # expansion small.
+  SCAN_LUAU_TABLE_ATOM: (?:[0-9]+(?![0-9])|{{WS}}|{{SCAN_LUAU_DOUBLE_QUOTED}}|{{SCAN_LUAU_SINGLE_QUOTED}}|[+*/%^#.,;]|[-](?![-]))
+  SCAN_LUAU_TABLE_1: (?:[{]{{SCAN_LUAU_TABLE_ATOM}}*[}])
+  SCAN_LUAU_TABLE_2: (?:[{](?:{{SCAN_LUAU_TABLE_ATOM}}|{{SCAN_LUAU_TABLE_1}})*[}])
+  SCAN_LUAU_TABLE_3: (?:[{](?:{{SCAN_LUAU_TABLE_ATOM}}|{{SCAN_LUAU_TABLE_2}})*[}])
+  SCAN_LUAU_TABLE_4: (?:[{](?:{{SCAN_LUAU_TABLE_ATOM}}|{{SCAN_LUAU_TABLE_3}})*[}])
   # lookaround: a parenthetical (LuauParenthetical) or an index of pieces, or a
-  # table (LuauTable) of pieces and tables up to four deep, each ending at its
+  # table (LuauTable) of table pieces and tables up to four deep, each ending at its
   # own closer and closing nothing early; an index is no long string
   # (LuauString). Inside an interpolation a `{` is a table, since
   # LuauFunctionCallShorthand opens only where an interpolation would.
@@ -556,16 +574,16 @@ variables:
   # a backslash and the character after it, except a dash that begins an arrow,
   # where a choice region's escape takes the backslash alone and the arrow ends
   # the region (CHOICE_START_TEXT_END).
-  OUTER_SPAN_SCAN_PIECE: (?:{{WORD}}|{{WS}}+|[\\](?![-][>])[^\s]|{{SCAN_INTERPOLATION}}|{{BLOCK_COMMENT_CLOSED}}|{{SCAN_TEXT_COMMAND}}|{{SCAN_IMAGE_COMMAND}}|{{SCAN_AUDIO_COMMAND}}|{{SCAN_NOT_A_COMMAND}})
+  OUTER_SPAN_SCAN_PIECE: (?:{{SCAN_WORD}}|{{WS}}+|[\\](?![-][>])[^\s]|{{SCAN_INTERPOLATION}}|{{BLOCK_COMMENT_CLOSED}}|{{SCAN_TEXT_COMMAND}}|{{SCAN_IMAGE_COMMAND}}|{{SCAN_AUDIO_COMMAND}}|{{SCAN_NOT_A_COMMAND}})
   # lookaround: as OUTER_SPAN_SCAN_PIECE, for a span another span holds, which
   # reads an interpolation of pieces alone (SCAN_NESTED_INTERPOLATION).
-  SPAN_SCAN_PIECE: (?:{{WORD}}|{{WS}}+|[\\](?![-][>])[^\s]|{{SCAN_NESTED_INTERPOLATION}}|{{BLOCK_COMMENT_CLOSED}}|{{SCAN_TEXT_COMMAND}}|{{SCAN_IMAGE_COMMAND}}|{{SCAN_AUDIO_COMMAND}}|{{SCAN_NOT_A_COMMAND}})
+  SPAN_SCAN_PIECE: (?:{{SCAN_WORD}}|{{WS}}+|[\\](?![-][>])[^\s]|{{SCAN_NESTED_INTERPOLATION}}|{{BLOCK_COMMENT_CLOSED}}|{{SCAN_TEXT_COMMAND}}|{{SCAN_IMAGE_COMMAND}}|{{SCAN_AUDIO_COMMAND}}|{{SCAN_NOT_A_COMMAND}})
   # lookaround: as OUTER_SPAN_SCAN_PIECE, in a choice region, whose text reads an
   # interpolation CHOICE_PLAIN_INTERPOLATION keeps whole as one unit before any
   # other reading (CHOICE_START_SPAN_CHARACTER and its siblings), and leaves
   # one it cannot keep to the Luau rules (CHOICE_READ_INTERPOLATION), which
   # SCAN_INTERPOLATION reads.
-  CHOICE_SPAN_SCAN_PIECE: (?:{{WORD}}|{{WS}}+|[\\](?![-][>])[^\s]|{{CHOICE_PLAIN_INTERPOLATION}}|{{SCAN_INTERPOLATION}}|{{BLOCK_COMMENT_CLOSED}}|{{SCAN_TEXT_COMMAND}}|{{SCAN_IMAGE_COMMAND}}|{{SCAN_AUDIO_COMMAND}}|{{SCAN_NOT_A_COMMAND}})
+  CHOICE_SPAN_SCAN_PIECE: (?:{{SCAN_WORD}}|{{WS}}+|[\\](?![-][>])[^\s]|{{CHOICE_PLAIN_INTERPOLATION}}|{{SCAN_INTERPOLATION}}|{{BLOCK_COMMENT_CLOSED}}|{{SCAN_TEXT_COMMAND}}|{{SCAN_IMAGE_COMMAND}}|{{SCAN_AUDIO_COMMAND}}|{{SCAN_NOT_A_COMMAND}})
   SPAN_SCAN_CHARACTER: "[^\\r\\n{<\\[(]"
   # lookaround: as _CODE_SPAN_2_, in group 4.
   CODE_SPAN_OTHER_RUN_4: (?:(?!\4{{BACKTICK_RUN_END}})[`]+(?![`]))
@@ -590,9 +608,10 @@ variables:
   # (SCAN_NESTED_INTERPOLATION), a block comment closed on its line
   # (SparkdownBlockComment) and a command (SCAN_TEXT_COMMAND and its siblings),
   # all in SPAN_SCAN_PIECE; a span no span holds reads interpolations further
-  # (OUTER_SPAN_SCAN_PIECE, CHOICE_SPAN_SCAN_PIECE). A word is one step, as Word
-  # reads it, so the scan looks for a closer and the region's end only where
-  # the span's end is tried. A run of whitespace is one step, so the region's
+  # (OUTER_SPAN_SCAN_PIECE, CHOICE_SPAN_SCAN_PIECE). A run of ASCII letters and
+  # digits is one step (SCAN_WORD), and another letter a step of its own: no
+  # closer, opener or region end begins at a letter, so where the scan splits a
+  # word Word reads whole changes nothing it finds. A run of whitespace is one step, so the region's
   # end, which may begin with whitespace, is looked for once before it. A `{`
   # that starts no interpolation the pieces read, or a command those do not
   # read whole, is a unit the scan cannot follow, and no step takes it
