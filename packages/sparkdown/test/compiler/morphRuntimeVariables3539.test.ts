@@ -56,6 +56,44 @@ describe("morph fields the runtime reads, written as variables (#3539)", () => {
     expect(morphMessages(timing("m", "3"))).toEqual(morphMessages(timing("1", "3")));
   });
 
+  test.each([
+    ["delay_min = 0.5", "delay_max = d", "delay_max = 2"],
+    ["delay_min = d", "delay_max = 3", "delay_min = 1"],
+  ])("a replay `%s` with `%s` pairs like its literal form", (first, second, literal) => {
+    const block = (a: string, b: string) => `const d = 1 + 1
+define morph.blink {
+  replay {
+    chance = 0.5
+    ${a}
+    ${b}
+  }
+}`;
+    const variableForm = block(first, second);
+    const literalForm = second.includes("= d") ? block(first, literal) : block(literal, second);
+    expect(morphMessages(variableForm)).toEqual(morphMessages(literalForm));
+  });
+
+  test("a replay `to` written as a variable is not compared with `from`", () => {
+    const text = `const t = 0.5 + 0.5
+define morph.blink {
+  replay {
+    chance = 0.5
+    from = 1
+    to = t
+  }
+}`;
+    expect(morphMessages(text).filter((message) => message.includes("turns back"))).toEqual([]);
+  });
+
+  test("a replay `delay_min` with no `delay_max` is still reported, written as a variable or a literal", () => {
+    expect(morphMessages(replay("0.5").replace("    chance = 0.5\n", "    chance = 0.5\n    delay_min = c\n"))).toContain(
+      "`delay_min` needs `delay_max`: the pause before a replay is drawn between the two.",
+    );
+    expect(morphMessages(replay("0.5").replace("    chance = 0.5\n", "    chance = 0.5\n    delay_min = 1\n"))).toContain(
+      "`delay_min` needs `delay_max`: the pause before a replay is drawn between the two.",
+    );
+  });
+
   test("a replay block with no `chance` is still reported", () => {
     expect(morphMessages(replay("c").replace("    chance = c\n", "    to = 50%\n"))).toContain(
       "This `replay` block needs a `chance`: how likely each replay is, such as `chance = \"50%\"`.",

@@ -982,11 +982,12 @@ export function validateMorphDeclaration(decl: MorphDeclaration): MorphIssue[] {
         if (problem) push(decl.parent, `\`replay.${field}\`, inherited: ${problem}`);
       }
     }
-    for (const { field, message } of replayPairProblems(range)) {
+    const variable = (field: string) => writtenAsVariable(mine, field);
+    for (const { field, message } of replayPairProblems(range, variable)) {
       report(field === "to" ? ["to", "from"] : [field, field === "delay_min" ? "delay_max" : "delay_min"], message);
     }
     const playable = readMorphReplayRange(range);
-    if (playable && playable.chance > 0) {
+    if (playable && playable.chance > 0 && !variable("from") && !variable("to")) {
       const easingText =
         isRecord(effectiveTiming) && typeof effectiveTiming["easing"] === "string" ? effectiveTiming["easing"] : MORPH_TIMING_DEFAULTS.easing;
       if (parseMorphEasing(easingText) && !morphReplayStretch(easingText, playable.from, playable.to)) {
@@ -1055,8 +1056,12 @@ function replayFieldProblem(field: string, value: unknown): string | null {
   }
 }
 
-function replayPairProblems(replay: Record<string, unknown>): { field: string; message: string }[] {
+function replayPairProblems(
+  replay: Record<string, unknown>,
+  variable: (field: string) => boolean,
+): { field: string; message: string }[] {
   const problems: { field: string; message: string }[] = [];
+  if (variable("from") || variable("to")) return [...replayDelayProblems(replay, variable)];
   const from = replay["from"] === undefined ? 0 : parseMorphSpan(replay["from"]);
   const to = replay["to"] === undefined ? 1 : parseMorphSpan(replay["to"]);
   if (from !== undefined && to !== undefined && from >= to) {
@@ -1065,11 +1070,22 @@ function replayPairProblems(replay: Record<string, unknown>): { field: string; m
       message: `\`replay\` turns back at \`to\` and resumes from \`from\`, so \`from\` must be below \`to\`: \`from\` is ${describeValue(replay["from"] ?? "0%")} and \`to\` is ${describeValue(replay["to"] ?? "100%")}.`,
     });
   }
+  problems.push(...replayDelayProblems(replay, variable));
+  return problems;
+}
+
+function replayDelayProblems(
+  replay: Record<string, unknown>,
+  variable: (field: string) => boolean,
+): { field: string; message: string }[] {
+  const problems: { field: string; message: string }[] = [];
   const min = replay["delay_min"];
   const max = replay["delay_max"];
-  if ((min === undefined) !== (max === undefined)) {
-    const missing = min === undefined ? "delay_min" : "delay_max";
-    const present = min === undefined ? "delay_max" : "delay_min";
+  const minUnknown = min === undefined && !variable("delay_min");
+  const maxUnknown = max === undefined && !variable("delay_max");
+  if (minUnknown !== maxUnknown) {
+    const missing = minUnknown ? "delay_min" : "delay_max";
+    const present = minUnknown ? "delay_max" : "delay_min";
     problems.push({ field: present, message: `\`${present}\` needs \`${missing}\`: the pause before a replay is drawn between the two.` });
   } else if (typeof min === "number" && typeof max === "number" && Number.isFinite(min) && Number.isFinite(max) && max < min) {
     problems.push({ field: "delay_max", message: `\`delay_max\` (${max}) must be at least \`delay_min\` (${min}).` });
