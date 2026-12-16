@@ -23,6 +23,7 @@ jobs:
         .codex/**
         scripts/bench/dialogue-edit.mjs
         scripts/bench/preview-fixture.mjs
+        scripts/bench/quiet-machine.mjs
         scripts/detached-launch.mjs
         scripts/dev-preview.mjs
         scripts/process-table.mjs
@@ -93,6 +94,7 @@ jobs:
         .codex/**
         scripts/bench/dialogue-edit.mjs
         scripts/bench/preview-fixture.mjs
+        scripts/bench/quiet-machine.mjs
         scripts/detached-launch.mjs
         scripts/dev-preview.mjs
         scripts/process-table.mjs
@@ -137,6 +139,7 @@ jobs:
             /.codex/
             /scripts/bench/dialogue-edit.mjs
             /scripts/bench/preview-fixture.mjs
+            /scripts/bench/quiet-machine.mjs
             /scripts/detached-launch.mjs
             /scripts/dev-preview.mjs
             /scripts/process-table.mjs
@@ -213,6 +216,7 @@ jobs:
             /.codex/
             /scripts/bench/dialogue-edit.mjs
             /scripts/bench/preview-fixture.mjs
+            /scripts/bench/quiet-machine.mjs
             /scripts/detached-launch.mjs
             /scripts/dev-preview.mjs
             /scripts/process-table.mjs
@@ -301,6 +305,7 @@ jobs:
             /.codex/
             /scripts/bench/dialogue-edit.mjs
             /scripts/bench/preview-fixture.mjs
+            /scripts/bench/quiet-machine.mjs
             /scripts/detached-launch.mjs
             /scripts/dev-preview.mjs
             /scripts/process-table.mjs
