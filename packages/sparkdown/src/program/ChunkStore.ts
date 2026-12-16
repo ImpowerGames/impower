@@ -1019,7 +1019,10 @@ export class ChunkStore {
     }
     this.initializerRuns += 1;
     const diagnostics = this.declare(root, commit);
-    if (diagnostics.some(isError)) {
+    if (commit) {
+      this._failedDeclarations = undefined;
+    }
+    if (commit && diagnostics.some(isError)) {
       const entries = new Map(root.initialization.map((chunk, entry) => [chunkId(chunk), entry] as const));
       this._failedDeclarations = {
         inputs: inputs ?? this.declarationInputs(root),

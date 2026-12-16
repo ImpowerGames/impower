@@ -41,6 +41,22 @@ const script = (body: string, value = "spin()") =>
     "",
   ].join("\n");
 
+const previewErrors = (
+  s: ReturnType<typeof programSession>,
+  version: number,
+  start: { line: number; character: number },
+  end: { line: number; character: number },
+  text: string,
+) =>
+  errorsOf(
+    s.compiler.previewCompile({
+      textDocument: { uri: MAIN_URI, version },
+      contentChanges: [{ range: { start, end }, text }],
+      root: { uri: MAIN_URI },
+      startFrom: { file: MAIN_URI, line: 0 },
+    }).program!,
+  );
+
 const STORE_LINE = (text: string) => text.split("\n").findIndex((line) => line.startsWith("store x"));
 
 describe("a declaration that never ends", () => {
@@ -98,12 +114,20 @@ describe("a declaration that never ends", () => {
       expect(errorsOf(s.program), replace).toEqual([[STORE_LINE(s.text), ENDLESS]]);
     }
     steps = 0;
-    s.compiler.previewCompile({
-      textDocument: { uri: MAIN_URI, version: 10 },
-      contentChanges: [{ range: { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } }, text: "\n" }],
-      root: { uri: MAIN_URI },
-    } as never);
+    const top = { line: 0, character: 0 };
+    expect(previewErrors(s, 4, top, top, "\n")).toEqual([[STORE_LINE(s.text) + 1, ENDLESS]]);
     expect(steps).toBe(0);
+  });
+
+  it("is still remembered after a suggestion that fails another way", () => {
+    const s = programSession(script("while true do end"));
+    const at = s.text.split("\n").indexOf("store before = 2");
+    const failing = previewErrors(s, 1, { line: at, character: 15 }, { line: at, character: 16 }, "nil + 1");
+    expect(failing.map(([line]) => line)).toEqual([at]);
+    steps = 0;
+    s.edit("Hello.", "Hello there.");
+    expect(steps).toBe(0);
+    expect(errorsOf(s.program)).toEqual([[STORE_LINE(s.text), ENDLESS]]);
   });
 
   it("runs again when a declaration, or a function it calls, changes", () => {
@@ -145,6 +169,8 @@ describe("declarations that take too much time", () => {
     expect(errorsOf(s.program)).toEqual([[STORE_LINE(s.text), ENDLESS]]);
     clock.mockRestore();
     s.edit("store after = 5", "store after = 6");
+    expect(errorsOf(s.program)).toEqual([]);
+    s.edit("store after = 6", "store after = 5");
     expect(errorsOf(s.program)).toEqual([]);
   });
 });
