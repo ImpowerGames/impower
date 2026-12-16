@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { PreviewHintMessage } from "../../src/main/workers/messages/PreviewHintMessage";
-import { createPlayerHarness, MAIN_URI, settle } from "./playerHarness";
+import { createPlayerHarness, MAIN_URI, settle, writtenText } from "./playerHarness";
 
 const PICTURES = ["hall", "nova", "rex", "mia", "attic", "cellar"];
 const SOUNDS = ["chime", "theme", "storm"];
@@ -120,6 +120,14 @@ const setPlayAudio = async (harness: Harness, enabled: boolean) => {
   await settle(40);
 };
 
+const playUntil = async (harness: Harness, shown: () => boolean) => {
+  const deadline = Date.now() + 30_000;
+  while (!shown() && Date.now() < deadline) {
+    await harness.tick(1000 / 60, 10);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+};
+
 const TEXT_LINES = ["one", "two", "three", "four", "five", "six", "seven"].map((n) => `Line ${n}.`);
 
 const AHEAD: Record<string, { images: [string[], string[]]; all: [string[], string[]] }> = {
@@ -141,11 +149,12 @@ describe("the stopped preview preloads what PLAY preloads at the same line (#352
     const previewDrawn = drawn(harness.toRouter);
     await harness.controller.startGameAndApp();
     await settle(40);
-    await harness.tick(1000 / 60, 30);
-    const sent = harness.toRouter.slice(before);
-    expect(inPage(sent)).toEqual(keyed(AHEAD[text]!.all));
+    const sent = () => harness.toRouter.slice(before);
+    await playUntil(harness, () => writtenText(sent()).includes(text));
+    expect(writtenText(sent())).toContain(text);
+    expect(inPage(sent())).toEqual(keyed(AHEAD[text]!.all));
     await harness.tick(100, 60);
-    expect(drawn(harness.toRouter.slice(before))).toEqual(previewDrawn);
+    expect(drawn(sent())).toEqual(previewDrawn);
     await harness.controller.destroyGameAndApp();
   }, 120_000);
 
