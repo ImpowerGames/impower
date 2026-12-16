@@ -134,6 +134,45 @@ describe("an opened script lowered in slices reports what a cold compile does (I
     expect(reported(tier, MAIN)).toEqual(compiled(texts).fastTierFor(MAIN));
   }, 600_000);
 
+  test("the whole text replaced while it is lowered in slices starts the slices again without lowering the script in the edit", () => {
+    const texts = fixture();
+    const tier = opened(texts);
+    expect(slice(tier, MAIN, 50)).toBe(false);
+    const document = tier.documents.get(MAIN)!;
+    const text = `Hello there.\n\n${document.getText()}`;
+    const compilations = (tier.documents as any)._documentStates.get(MAIN).annotators.current.compilations;
+    const enter = compilations.enter;
+    let entered = 0;
+    compilations.enter = function (...args: unknown[]) {
+      entered += 1;
+      return enter.apply(this, args);
+    };
+    try {
+      quietly(() => tier.documents.update({ textDocument: { uri: MAIN, version: document.version + 1 }, contentChanges: [{ text }] }));
+    } finally {
+      compilations.enter = enter;
+    }
+    texts.set(MAIN, text);
+    expect(entered).toBe(0);
+    expect(tier.isWarming(MAIN)).toBe(true);
+    expect(warmingAt(tier, MAIN)).toBe(0);
+    expect(finish(tier, MAIN)).toBeGreaterThan(0);
+    expect(tier.isReady(MAIN)).toBe(true);
+    expect(reported(tier, MAIN)).toEqual(compiled(texts).fastTierFor(MAIN));
+  }, 600_000);
+
+  test("annotations read before the slices start report the whole lowering when read between two slices", () => {
+    const texts = fixture();
+    const tier = opened(texts);
+    const annotations = tier.documents.annotations(MAIN);
+    expect(slice(tier, MAIN, 5)).toBe(false);
+    const read = annotations.compilations;
+    expect(tier.isWarming(MAIN)).toBe(false);
+    expect(tier.isReady(MAIN)).toBe(true);
+    expect(read).toBe(tier.documents.annotations(MAIN).compilations);
+    expect(reported(tier, MAIN)).toEqual(compiled(texts).fastTierFor(MAIN));
+  }, 600_000);
+
   test("a release while it is lowered in slices drops the slices, and the next request lowers it whole", () => {
     const texts = fixture();
     const tier = opened(texts);

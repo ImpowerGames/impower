@@ -301,6 +301,10 @@ export class SparkdownDocumentRegistry {
           state.tree,
           state.treeFragments,
         );
+        const warming = state.warming;
+        const restartsWarming =
+          warming !== undefined &&
+          (!("range" in c) || state.tree.prop(cachedCompilerProp)?.reparsedFrom == null);
         state.annotators.update(
           state.tree,
           text,
@@ -311,9 +315,13 @@ export class SparkdownDocumentRegistry {
             documentLengthBeforeChange,
             documentLengthAfterChange,
           ),
-          active,
+          restartsWarming ? new Set([...active].filter((key) => key !== warming.key)) : active,
           afterDocument.uri,
         );
+        if (restartsWarming) {
+          state.annotators.beginLowering(state.tree, text, afterDocument.uri);
+          warming.at = 0;
+        }
         validationNodes += state.annotators.validationNodes;
       }
       state.treeVersion = afterDocument.version;
@@ -377,6 +385,10 @@ export class SparkdownDocumentRegistry {
         configurable: true,
         enumerable: true,
         get: () => {
+          const warming = state.warming;
+          if (warming?.key === key) {
+            this.warm(uri, warming.key, () => true);
+          }
           this.annotateSkipped(uri, state, [key]);
           return state.annotators.current[key].current;
         },

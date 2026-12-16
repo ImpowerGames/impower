@@ -1,6 +1,6 @@
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
 import { topLevelNodes } from "@impower/sparkdown/src/compiler/utils/topLevelNodes";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 vi.mock("@impower/sparkdown/src/worker/sparkdown.worker", () => ({ default: "" }));
 import { quietly, silentConnection, TestWorkspace } from "./languageServerWorker";
 
@@ -39,7 +39,7 @@ function coldDiagnostics(workspace: TestWorkspace, text: string): string[] {
   }
 }
 
-afterEach(() => {
+afterAll(() => {
   vi.unstubAllGlobals();
 });
 
@@ -111,5 +111,30 @@ describe("the open warm-up lets an edit typed during it run first (I-3582)", () 
     await vi.waitFor(() => expect(latest()!.diagnostics.map(described).sort()).toEqual(coldDiagnostics(workspace, typed)), {
       timeout: 30_000,
     });
+  }, 60_000);
+
+  it("runs no warm-up work once the opened script was lowered whole before the warm-up delay ended", async () => {
+    vi.stubGlobal("self", globalThis);
+    const workspace = new TestWorkspace(silentConnection);
+    vi.spyOn(workspace, "sendNotification").mockImplementation(() => undefined as never);
+    vi.spyOn(workspace as any, "requestRefresh").mockImplementation(() => undefined);
+    const config = { files: files(TEXT), workspace: "file:///project" };
+    await quietly(() => workspace.loadCompiler(config as never));
+    Object.assign(workspace as any, { _scriptFilePattern: /\.sd$/ });
+    for (const file of config.files) (workspace as any)._watchedFiles.set(file.uri, file);
+    const fastTier = (workspace as any)._fastTier;
+
+    await quietly(() => workspace.openTextDocument({ textDocument: { uri: MAIN, languageId: "sparkdown", version: 1, text: TEXT } }));
+    (workspace as any).warmFastTier(MAIN);
+    expect((workspace as any).fastTierWarmups.has(MAIN)).toBe(true);
+    quietly(() => fastTier.diagnostics(MAIN));
+    expect(fastTier.isReady(MAIN)).toBe(true);
+    const diagnostics = vi.spyOn(fastTier, "diagnostics");
+    const warm = vi.spyOn(fastTier, "warm");
+
+    await vi.waitFor(() => expect((workspace as any).fastTierWarmups.has(MAIN)).toBe(false), { timeout: 5_000 });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(warm).not.toHaveBeenCalled();
+    expect(diagnostics).not.toHaveBeenCalled();
   }, 60_000);
 });

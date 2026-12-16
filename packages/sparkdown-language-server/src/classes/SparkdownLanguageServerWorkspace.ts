@@ -967,6 +967,12 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     if (!this.tracksFastTier(uri)) {
       return;
     }
+    if (this._fastTier.isReady(uri)) {
+      if (this.fastTierWarmPublishes.delete(uri)) {
+        this.publishFastTier(uri);
+      }
+      return;
+    }
     const started = performance.now();
     const lowered = this._fastTier.warm(uri, () => performance.now() - started < SparkdownLanguageServerWorkspace.FAST_TIER_WARM_SLICE);
     this.scheduleFastTierWarmup(uri, 0, () => (lowered ? this.finishFastTierWarmup(uri) : this.warmFastTierSlice(uri)));
