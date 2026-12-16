@@ -32,9 +32,7 @@ const asDisplay = (value: unknown, region: Region): unknown => {
       .split(`{{${region.variable}`)
       .join("{{")
       .split("{{CHOICE_SPAN_SCAN_PIECE}}")
-      .join("{{SPAN_SCAN_PIECE}}")
-      .split("{{_CHOICE_SPAN_STEP_")
-      .join("{{_SPAN_STEP_");
+      .join("{{OUTER_SPAN_SCAN_PIECE}}");
   }
   if (Array.isArray(value)) return value.map((item) => asDisplay(item, region));
   if (value && typeof value === "object") {
@@ -114,10 +112,11 @@ describe("each choice region's span rules are the display span rules with the re
 
   test("a choice region's scan reads a unit as the display scan does, and first an interpolation its text keeps whole", () => {
     expect(variables["CHOICE_SPAN_SCAN_PIECE"]).toBe(
-      variables["SPAN_SCAN_PIECE"].replace("|{{SCAN_INTERPOLATION}}|", "|{{CHOICE_PLAIN_INTERPOLATION}}|{{SCAN_INTERPOLATION}}|"),
+      variables["OUTER_SPAN_SCAN_PIECE"].replace("|{{SCAN_INTERPOLATION}}|", "|{{CHOICE_PLAIN_INTERPOLATION}}|{{SCAN_INTERPOLATION}}|"),
     );
-    expect(variables["_CHOICE_SPAN_STEP_3_"]).toBe(variables["_SPAN_STEP_3_"].replace("{{SPAN_SCAN_PIECE}}", "{{CHOICE_SPAN_SCAN_PIECE}}"));
-    expect(variables["_CHOICE_SPAN_STEP_7_"]).toBe(variables["_SPAN_STEP_7_"].replace("{{SPAN_SCAN_PIECE}}", "{{CHOICE_SPAN_SCAN_PIECE}}"));
+    expect(variables["SPAN_SCAN_PIECE"]).toBe(
+      variables["OUTER_SPAN_SCAN_PIECE"].replace("|{{SCAN_INTERPOLATION}}|", "|{{SCAN_NESTED_INTERPOLATION}}|"),
+    );
   });
 
   test.each(REGIONS.map((region) => [region.variable, region] as const))(

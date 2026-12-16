@@ -299,6 +299,8 @@ describe("a styling mark opens a span only where its closer follows on its line,
     expect(await readings("A *a {) > b} c*")).toEqual(both("A *a {) > b} c*"));
     expect(await readings("A *a {{x} > b} c*")).toEqual(both("A *a {{x} > b} c*"));
     expect(await readings("A *a {\"}\"} c* b")).toEqual(both("A *a {\"}\"} c* b"));
+    expect(await readings("A *a /{x}/ b* c")).toEqual(both("A [bold: a ][bold italic: {x}][bold:  b] c"));
+    expect(await readings("A *a /{f(x)}/ b* c")).toEqual(both("A [bold: a /{f(x)}/ b] c"));
   });
 
   test("in choice text a span closes across an interpolation the choice text keeps whole, however deep its tables", async () => {

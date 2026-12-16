@@ -549,12 +549,17 @@ variables:
   # CHOICE_PLAIN_INTERPOLATION reads each to the same `}` or not at all, and
   # any other `{` is one the scan cannot follow.
   SCAN_INTERPOLATION: (?:[{](?![{}]){{SCAN_LUAU_PART}}*[}]|[{][{]{{SCAN_LUAU_ATOM}}*[}][}])
+  # lookaround: as SCAN_INTERPOLATION, holding pieces alone.
+  SCAN_NESTED_INTERPOLATION: (?:[{](?![{}]){{SCAN_LUAU_ATOM}}*[}])
   # lookaround: an escape (Escape, CHOICE_START_TEXT_ESCAPE and its siblings) is
   # a backslash and the character after it, except a dash that begins an arrow,
   # where a choice region's escape takes the backslash alone and the arrow ends
   # the region (CHOICE_START_TEXT_END).
-  SPAN_SCAN_PIECE: (?:{{WORD}}|{{WS}}+|[\\](?![-][>])[^\s]|{{SCAN_INTERPOLATION}}|{{BLOCK_COMMENT_CLOSED}}|{{SCAN_TEXT_COMMAND}}|{{SCAN_IMAGE_COMMAND}}|{{SCAN_AUDIO_COMMAND}}|{{SCAN_NOT_A_COMMAND}})
-  # lookaround: as SPAN_SCAN_PIECE, in a choice region, whose text reads an
+  OUTER_SPAN_SCAN_PIECE: (?:{{WORD}}|{{WS}}+|[\\](?![-][>])[^\s]|{{SCAN_INTERPOLATION}}|{{BLOCK_COMMENT_CLOSED}}|{{SCAN_TEXT_COMMAND}}|{{SCAN_IMAGE_COMMAND}}|{{SCAN_AUDIO_COMMAND}}|{{SCAN_NOT_A_COMMAND}})
+  # lookaround: as OUTER_SPAN_SCAN_PIECE, for a span another span holds, which
+  # reads an interpolation of pieces alone (SCAN_NESTED_INTERPOLATION).
+  SPAN_SCAN_PIECE: (?:{{WORD}}|{{WS}}+|[\\](?![-][>])[^\s]|{{SCAN_NESTED_INTERPOLATION}}|{{BLOCK_COMMENT_CLOSED}}|{{SCAN_TEXT_COMMAND}}|{{SCAN_IMAGE_COMMAND}}|{{SCAN_AUDIO_COMMAND}}|{{SCAN_NOT_A_COMMAND}})
+  # lookaround: as OUTER_SPAN_SCAN_PIECE, in a choice region, whose text reads an
   # interpolation CHOICE_PLAIN_INTERPOLATION keeps whole as one unit before any
   # other reading (CHOICE_START_SPAN_CHARACTER and its siblings), and leaves
   # one it cannot keep to the Luau rules (CHOICE_READ_INTERPOLATION), which
@@ -581,24 +586,20 @@ variables:
   # reads whole is one step, so a mark inside it closes nothing: a code span
   # (Raw, as _CODE_SPAN_4_ reads it in group 4), an escape of any character but
   # whitespace (Escape and each choice region's escape), an interpolation
-  # (SCAN_INTERPOLATION), a block comment closed on its line
+  # (SCAN_NESTED_INTERPOLATION), a block comment closed on its line
   # (SparkdownBlockComment) and a command (SCAN_TEXT_COMMAND and its siblings),
-  # all in SPAN_SCAN_PIECE. A word is one step, as Word reads it, so the scan
-  # looks for a closer and the region's end only where the span's end is tried.
-  # A run of whitespace is one step, so the region's end, which may begin with
-  # whitespace, is looked for once before it. A `{` that starts no interpolation
-  # SCAN_INTERPOLATION reads, or a command those do not read whole, is a unit
-  # the scan cannot follow, and no step takes it (SPAN_SCAN_CHARACTER), so the
-  # scan stops there and the mark is text.
+  # all in SPAN_SCAN_PIECE; a span no span holds reads interpolations further
+  # (OUTER_SPAN_SCAN_PIECE, CHOICE_SPAN_SCAN_PIECE). A word is one step, as Word
+  # reads it, so the scan looks for a closer and the region's end only where
+  # the span's end is tried. A run of whitespace is one step, so the region's
+  # end, which may begin with whitespace, is looked for once before it. A `{`
+  # that starts no interpolation the pieces read, or a command those do not
+  # read whole, is a unit the scan cannot follow, and no step takes it
+  # (SPAN_SCAN_CHARACTER), so the scan stops there and the mark is text.
   _SPAN_STEP_3_: (?:(?=({{SPAN_SCAN_PIECE}}|{{_CODE_SPAN_4_}}|{{SPAN_SCAN_CHARACTER}}))\3)
   # lookaround: as _SPAN_STEP_3_, inside _NESTED_SPAN_5_, whose groups follow the
   # begin's own four.
   _SPAN_STEP_7_: (?:(?=({{SPAN_SCAN_PIECE}}|{{_CODE_SPAN_8_}}|{{SPAN_SCAN_CHARACTER}}))\7)
-  # lookaround: as _SPAN_STEP_3_ and _SPAN_STEP_7_, in a choice region
-  # (CHOICE_SPAN_SCAN_PIECE).
-  _CHOICE_SPAN_STEP_3_: (?:(?=({{CHOICE_SPAN_SCAN_PIECE}}|{{_CODE_SPAN_4_}}|{{SPAN_SCAN_CHARACTER}}))\3)
-  # lookaround: as _CHOICE_SPAN_STEP_3_.
-  _CHOICE_SPAN_STEP_7_: (?:(?=({{CHOICE_SPAN_SCAN_PIECE}}|{{_CODE_SPAN_8_}}|{{SPAN_SCAN_CHARACTER}}))\7)
   # lookaround: a span opens where its closer (SPAN_CLOSER) follows before the
   # end of its text (SPAN_END) and before a run that opens a span of its mark
   # (SAME_SPAN_OPEN). Rivals: Punctuation, which reads the mark as text, and the
@@ -608,7 +609,7 @@ variables:
   # its mark (2), the scan's unit (3), a code span's run (4) and the nested
   # span's (5 to 8). Each region's spans read the shared variables with that
   # region's end.
-  _SPAN_CLOSES_AHEAD_: (?:(?:(?!{{SPAN_END}}|{{SAME_SPAN_OPEN}})(?=({{SPAN_SCAN_PIECE}}|{{_CODE_SPAN_4_}}|{{_NESTED_SPAN_5_}}|{{SPAN_SCAN_CHARACTER}}))\3)*?{{SPAN_CLOSER}})
+  _SPAN_CLOSES_AHEAD_: (?:(?:(?!{{SPAN_END}}|{{SAME_SPAN_OPEN}})(?=({{OUTER_SPAN_SCAN_PIECE}}|{{_CODE_SPAN_4_}}|{{_NESTED_SPAN_5_}}|{{SPAN_SCAN_CHARACTER}}))\3)*?{{SPAN_CLOSER}})
   # lookaround: a nested span a span's scan reads whole, from its opener (5) and
   # mark (6) to its closer, as _NESTED_SPAN_CLOSES_AHEAD_ finds them.
   _NESTED_SPAN_5_: (?:((?=({{MARK_CHARACTER}})){{ANY_SPAN_OPEN}})(?:(?!{{SPAN_END}}|{{SAME_SPAN_OPEN_6}}|{{OTHER_RUN_CLOSES_6}}){{_SPAN_STEP_7_}})*?{{SPAN_CLOSER_5}})
@@ -616,13 +617,13 @@ variables:
   # stops at a run of another mark that could close a span (OTHER_RUN_CLOSES).
   _NESTED_SPAN_CLOSES_AHEAD_: (?:(?:(?!{{SPAN_END}}|{{SAME_SPAN_OPEN}}|{{OTHER_RUN_CLOSES}}){{_SPAN_STEP_3_}})*?{{SPAN_CLOSER}})
   # lookaround: as _SPAN_CLOSES_AHEAD_, in a one-line alternator's arm (ARM_SPAN_END).
-  _ARM_SPAN_CLOSES_AHEAD_: (?:(?:(?!{{ARM_SPAN_END}}|{{SAME_SPAN_OPEN}})(?=({{SPAN_SCAN_PIECE}}|{{_CODE_SPAN_4_}}|{{_ARM_NESTED_SPAN_5_}}|{{SPAN_SCAN_CHARACTER}}))\3)*?{{SPAN_CLOSER}})
+  _ARM_SPAN_CLOSES_AHEAD_: (?:(?:(?!{{ARM_SPAN_END}}|{{SAME_SPAN_OPEN}})(?=({{OUTER_SPAN_SCAN_PIECE}}|{{_CODE_SPAN_4_}}|{{_ARM_NESTED_SPAN_5_}}|{{SPAN_SCAN_CHARACTER}}))\3)*?{{SPAN_CLOSER}})
   # lookaround: as _NESTED_SPAN_5_, in a one-line alternator's arm (ARM_SPAN_END).
   _ARM_NESTED_SPAN_5_: (?:((?=({{MARK_CHARACTER}})){{ANY_SPAN_OPEN}})(?:(?!{{ARM_SPAN_END}}|{{SAME_SPAN_OPEN_6}}|{{OTHER_RUN_CLOSES_6}}){{_SPAN_STEP_7_}})*?{{SPAN_CLOSER_5}})
   # lookaround: as _NESTED_SPAN_CLOSES_AHEAD_, in a one-line alternator's arm (ARM_SPAN_END).
   _ARM_NESTED_SPAN_CLOSES_AHEAD_: (?:(?:(?!{{ARM_SPAN_END}}|{{SAME_SPAN_OPEN}}|{{OTHER_RUN_CLOSES}}){{_SPAN_STEP_3_}})*?{{SPAN_CLOSER}})
   # lookaround: as _SPAN_CLOSES_AHEAD_, in a glued alternator's arm (GLUED_ARM_SPAN_END).
-  _GLUED_ARM_SPAN_CLOSES_AHEAD_: (?:(?:(?!{{GLUED_ARM_SPAN_END}}|{{SAME_SPAN_OPEN}})(?=({{SPAN_SCAN_PIECE}}|{{_CODE_SPAN_4_}}|{{_GLUED_ARM_NESTED_SPAN_5_}}|{{SPAN_SCAN_CHARACTER}}))\3)*?{{SPAN_CLOSER}})
+  _GLUED_ARM_SPAN_CLOSES_AHEAD_: (?:(?:(?!{{GLUED_ARM_SPAN_END}}|{{SAME_SPAN_OPEN}})(?=({{OUTER_SPAN_SCAN_PIECE}}|{{_CODE_SPAN_4_}}|{{_GLUED_ARM_NESTED_SPAN_5_}}|{{SPAN_SCAN_CHARACTER}}))\3)*?{{SPAN_CLOSER}})
   # lookaround: as _NESTED_SPAN_5_, in a glued alternator's arm (GLUED_ARM_SPAN_END).
   _GLUED_ARM_NESTED_SPAN_5_: (?:((?=({{MARK_CHARACTER}})){{ANY_SPAN_OPEN}})(?:(?!{{GLUED_ARM_SPAN_END}}|{{SAME_SPAN_OPEN_6}}|{{OTHER_RUN_CLOSES_6}}){{_SPAN_STEP_7_}})*?{{SPAN_CLOSER_5}})
   # lookaround: as _NESTED_SPAN_CLOSES_AHEAD_, in a glued alternator's arm (GLUED_ARM_SPAN_END).
@@ -630,21 +631,21 @@ variables:
   # lookaround: as _SPAN_CLOSES_AHEAD_, in ChoiceStartText (CHOICE_START_SPAN_END).
   _CHOICE_START_SPAN_CLOSES_AHEAD_: (?:(?:(?!{{CHOICE_START_SPAN_END}}|{{SAME_SPAN_OPEN}})(?=({{CHOICE_SPAN_SCAN_PIECE}}|{{_CODE_SPAN_4_}}|{{_CHOICE_START_NESTED_SPAN_5_}}|{{SPAN_SCAN_CHARACTER}}))\3)*?{{SPAN_CLOSER}})
   # lookaround: as _NESTED_SPAN_5_, in ChoiceStartText (CHOICE_START_SPAN_END).
-  _CHOICE_START_NESTED_SPAN_5_: (?:((?=({{MARK_CHARACTER}})){{ANY_SPAN_OPEN}})(?:(?!{{CHOICE_START_SPAN_END}}|{{SAME_SPAN_OPEN_6}}|{{OTHER_RUN_CLOSES_6}}){{_CHOICE_SPAN_STEP_7_}})*?{{SPAN_CLOSER_5}})
+  _CHOICE_START_NESTED_SPAN_5_: (?:((?=({{MARK_CHARACTER}})){{ANY_SPAN_OPEN}})(?:(?!{{CHOICE_START_SPAN_END}}|{{SAME_SPAN_OPEN_6}}|{{OTHER_RUN_CLOSES_6}}){{_SPAN_STEP_7_}})*?{{SPAN_CLOSER_5}})
   # lookaround: as _NESTED_SPAN_CLOSES_AHEAD_, in ChoiceStartText (CHOICE_START_SPAN_END).
-  _CHOICE_START_NESTED_SPAN_CLOSES_AHEAD_: (?:(?:(?!{{CHOICE_START_SPAN_END}}|{{SAME_SPAN_OPEN}}|{{OTHER_RUN_CLOSES}}){{_CHOICE_SPAN_STEP_3_}})*?{{SPAN_CLOSER}})
+  _CHOICE_START_NESTED_SPAN_CLOSES_AHEAD_: (?:(?:(?!{{CHOICE_START_SPAN_END}}|{{SAME_SPAN_OPEN}}|{{OTHER_RUN_CLOSES}}){{_SPAN_STEP_3_}})*?{{SPAN_CLOSER}})
   # lookaround: as _SPAN_CLOSES_AHEAD_, in ChoiceOnlyText (CHOICE_ONLY_SPAN_END).
   _CHOICE_ONLY_SPAN_CLOSES_AHEAD_: (?:(?:(?!{{CHOICE_ONLY_SPAN_END}}|{{SAME_SPAN_OPEN}})(?=({{CHOICE_SPAN_SCAN_PIECE}}|{{_CODE_SPAN_4_}}|{{_CHOICE_ONLY_NESTED_SPAN_5_}}|{{SPAN_SCAN_CHARACTER}}))\3)*?{{SPAN_CLOSER}})
   # lookaround: as _NESTED_SPAN_5_, in ChoiceOnlyText (CHOICE_ONLY_SPAN_END).
-  _CHOICE_ONLY_NESTED_SPAN_5_: (?:((?=({{MARK_CHARACTER}})){{ANY_SPAN_OPEN}})(?:(?!{{CHOICE_ONLY_SPAN_END}}|{{SAME_SPAN_OPEN_6}}|{{OTHER_RUN_CLOSES_6}}){{_CHOICE_SPAN_STEP_7_}})*?{{SPAN_CLOSER_5}})
+  _CHOICE_ONLY_NESTED_SPAN_5_: (?:((?=({{MARK_CHARACTER}})){{ANY_SPAN_OPEN}})(?:(?!{{CHOICE_ONLY_SPAN_END}}|{{SAME_SPAN_OPEN_6}}|{{OTHER_RUN_CLOSES_6}}){{_SPAN_STEP_7_}})*?{{SPAN_CLOSER_5}})
   # lookaround: as _NESTED_SPAN_CLOSES_AHEAD_, in ChoiceOnlyText (CHOICE_ONLY_SPAN_END).
-  _CHOICE_ONLY_NESTED_SPAN_CLOSES_AHEAD_: (?:(?:(?!{{CHOICE_ONLY_SPAN_END}}|{{SAME_SPAN_OPEN}}|{{OTHER_RUN_CLOSES}}){{_CHOICE_SPAN_STEP_3_}})*?{{SPAN_CLOSER}})
+  _CHOICE_ONLY_NESTED_SPAN_CLOSES_AHEAD_: (?:(?:(?!{{CHOICE_ONLY_SPAN_END}}|{{SAME_SPAN_OPEN}}|{{OTHER_RUN_CLOSES}}){{_SPAN_STEP_3_}})*?{{SPAN_CLOSER}})
   # lookaround: as _SPAN_CLOSES_AHEAD_, in ChoiceInnerText (CHOICE_INNER_SPAN_END).
   _CHOICE_INNER_SPAN_CLOSES_AHEAD_: (?:(?:(?!{{CHOICE_INNER_SPAN_END}}|{{SAME_SPAN_OPEN}})(?=({{CHOICE_SPAN_SCAN_PIECE}}|{{_CODE_SPAN_4_}}|{{_CHOICE_INNER_NESTED_SPAN_5_}}|{{SPAN_SCAN_CHARACTER}}))\3)*?{{SPAN_CLOSER}})
   # lookaround: as _NESTED_SPAN_5_, in ChoiceInnerText (CHOICE_INNER_SPAN_END).
-  _CHOICE_INNER_NESTED_SPAN_5_: (?:((?=({{MARK_CHARACTER}})){{ANY_SPAN_OPEN}})(?:(?!{{CHOICE_INNER_SPAN_END}}|{{SAME_SPAN_OPEN_6}}|{{OTHER_RUN_CLOSES_6}}){{_CHOICE_SPAN_STEP_7_}})*?{{SPAN_CLOSER_5}})
+  _CHOICE_INNER_NESTED_SPAN_5_: (?:((?=({{MARK_CHARACTER}})){{ANY_SPAN_OPEN}})(?:(?!{{CHOICE_INNER_SPAN_END}}|{{SAME_SPAN_OPEN_6}}|{{OTHER_RUN_CLOSES_6}}){{_SPAN_STEP_7_}})*?{{SPAN_CLOSER_5}})
   # lookaround: as _NESTED_SPAN_CLOSES_AHEAD_, in ChoiceInnerText (CHOICE_INNER_SPAN_END).
-  _CHOICE_INNER_NESTED_SPAN_CLOSES_AHEAD_: (?:(?:(?!{{CHOICE_INNER_SPAN_END}}|{{SAME_SPAN_OPEN}}|{{OTHER_RUN_CLOSES}}){{_CHOICE_SPAN_STEP_3_}})*?{{SPAN_CLOSER}})
+  _CHOICE_INNER_NESTED_SPAN_CLOSES_AHEAD_: (?:(?:(?!{{CHOICE_INNER_SPAN_END}}|{{SAME_SPAN_OPEN}}|{{OTHER_RUN_CLOSES}}){{_SPAN_STEP_3_}})*?{{SPAN_CLOSER}})
   # lookaround: Raw's text runs to the line's end or a chain mark that ends the
   # line; a `>`, a comment opener or a bar inside a code span is its text, so
   # Raw stops at RAW_END where a styled span stops at SPAN_END.
