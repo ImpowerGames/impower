@@ -21,6 +21,7 @@ import {
   EXPECTED_PROPERTY_VALUE,
   EXPECTED_SELECTOR_TYPES,
   SCHEMA_SCALAR_TYPES,
+  satisfiesExpectedType,
 } from "./tables/declarationExpectations";
 import { LAYER_NAME } from "./tables/layerNames";
 import { CALLABLE, CLOSE_MATCH, RESOLVED_SELECTOR, type ResolvedSelector, selectorKeyOf } from "./tables/lookups";
@@ -230,16 +231,16 @@ const checkReference = (item: AnnotationItem<Reference>, read: ProjectReadView):
       );
     }
   } else if (reference.prop) {
-    const assignedType = read.get(ASSIGNED_VALUE_TYPE, declaration);
-    if (assignedType !== undefined) {
+    const assigned = read.get(ASSIGNED_VALUE_TYPE, declaration);
+    if (assigned !== undefined) {
       const expected = read.get(EXPECTED_PROPERTY_VALUE, declaration);
-      if (expected && assignedType !== expected.typeOf && !(expected.named && assignedType === "string")) {
+      if (expected && !satisfiesExpectedType(assigned, expected)) {
         const scalarTypes = read.get(SCHEMA_SCALAR_TYPES, declaration);
-        if (!scalarTypes?.includes(assignedType)) {
+        if (!scalarTypes?.includes(assigned.typeOf)) {
           report(
             REFERENCE_CODES.propertyType,
             DiagnosticSeverity.Error,
-            `Cannot assign '${assignedType}' to '${expected.label}' property`,
+            `Cannot assign '${assigned.typeOf}' to '${expected.label}' property`,
           );
         }
       }
