@@ -139,3 +139,33 @@ export interface StatementValidator<Item, Fact = never> {
   suppresses?: readonly string[];
   check(item: Item, read: ProjectReadView, emit: (key: string, fact: Fact) => void): Outcome[];
 }
+
+export interface FactPlace {
+  uri: string;
+  line: number;
+}
+
+export type GroupOutcome = Outcome & { fact: number };
+
+export interface ProjectLocation {
+  uri: string;
+  from: number;
+  to: number;
+}
+
+export type ProjectPlacement = { at: object; within?: OutcomeSpan } | { uri: string };
+
+export type ProjectOutcome = Outcome & { place: ProjectPlacement };
+
+export interface ProjectCheck<Key> {
+  name: string;
+  keys(read: ProjectReadView): readonly Key[];
+  check(key: Key, read: ProjectReadView): ProjectOutcome[];
+}
+
+export interface GroupValidator<Fact> {
+  name: string;
+  facts: StatementValidator<any, Fact>;
+  suppresses?: readonly string[];
+  check(key: string, facts: readonly Fact[], read: ProjectReadView, place: (fact: number, offset?: number) => FactPlace): GroupOutcome[];
+}

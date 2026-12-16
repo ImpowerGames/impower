@@ -9,8 +9,14 @@ import { evaluatedIn, PassWorkCounter, type PassWork } from "../utils/passWork";
 import {
   isInputTable,
   type DerivedTable,
+  type FactPlace,
+  type GroupOutcome,
+  type GroupValidator,
   type InputTable,
   type Outcome,
+  type ProjectCheck,
+  type ProjectLocation,
+  type ProjectOutcome,
   type ProjectInputs,
   type ProjectItem,
   type ProjectReadView,
@@ -58,7 +64,7 @@ export interface FieldPass {
   fill(program: SparkProgram, read: ProjectReadView): void;
 }
 
-export type CheckStep = OpaquePass | StatementValidator<any, any> | ReconcileStep;
+export type CheckStep = OpaquePass | StatementValidator<any, any> | GroupValidator<any> | ProjectCheck<any> | ReconcileStep;
 
 export interface ValidationRun {
   program: SparkProgram;
@@ -68,6 +74,8 @@ export interface ValidationRun {
   check: readonly CheckStep[];
   scripts: () => ValidationScripts;
   context: () => Context | undefined;
+  authored?: () => Context | undefined;
+  locate?: (at: object) => ProjectLocation | undefined;
   inputs: () => ProjectInputs;
   profilerId?: string;
 }
@@ -98,14 +106,48 @@ interface ResultEntry {
   readonly outcomes: readonly Outcome[];
   readonly reads: readonly RecordedRead[];
   readonly facts: readonly (readonly [string, unknown])[];
+  readonly base?: number;
   readonly marks?: readonly PlacedMark[];
   verifiedAt: number;
 }
+
+type CollectFacts = (uri: string, from: number, facts: readonly (readonly [string, unknown])[]) => void;
 
 interface PlacedMark {
   readonly mark: SparkdownAnnotation<unknown>;
   readonly from: number;
   readonly length: number;
+}
+
+interface StatementFacts {
+  readonly uri: string;
+  readonly from: number;
+  readonly facts: readonly (readonly [string, unknown])[];
+}
+
+interface FactAt {
+  readonly uri: string;
+  readonly from: number;
+}
+
+interface PlaceRead {
+  readonly fact: number;
+  readonly offset: number;
+  readonly value: FactPlace;
+}
+
+interface ProjectEntry {
+  readonly outcomes: readonly ProjectOutcome[];
+  readonly reads: readonly RecordedRead[];
+  verifiedAt: number;
+}
+
+interface GroupEntry {
+  readonly facts: readonly unknown[];
+  readonly outcomes: readonly GroupOutcome[];
+  readonly reads: readonly RecordedRead[];
+  readonly places: readonly PlaceRead[];
+  verifiedAt: number;
 }
 
 const sameMarks = (kept: readonly PlacedMark[] | undefined, marks: readonly PlacedMark[]): boolean =>
@@ -166,7 +208,17 @@ export type Evaluation =
       outcomes: readonly Outcome[];
       facts: readonly (readonly [string, unknown])[];
     }
-  | { kind: "table"; table: DerivedTable<any, any>; key: unknown; reads: readonly RecordedRead[]; value: unknown };
+  | { kind: "table"; table: DerivedTable<any, any>; key: unknown; reads: readonly RecordedRead[]; value: unknown }
+  | { kind: "project"; check: ProjectCheck<any>; key: unknown; reads: readonly RecordedRead[]; outcomes: readonly ProjectOutcome[] }
+  | {
+      kind: "group";
+      group: GroupValidator<any>;
+      key: string;
+      facts: readonly unknown[];
+      reads: readonly RecordedRead[];
+      places: readonly PlaceRead[];
+      outcomes: readonly GroupOutcome[];
+    };
 
 export interface RunSummary {
   passes: { name: string; evaluated: number; reused: number; ms: number }[];
@@ -245,6 +297,15 @@ const isValidator = (step: CheckStep): step is StatementValidator<any, any> => "
 
 const isReconcile = (step: CheckStep): step is ReconcileStep => "reconcile" in step;
 
+const isGroup = (step: CheckStep): step is GroupValidator<any> => "facts" in step && "check" in step;
+
+const isProjectCheck = (step: CheckStep): step is ProjectCheck<any> => "keys" in step && "check" in step;
+
+const sameFacts = (a: readonly unknown[], b: readonly unknown[]): boolean =>
+  a.length === b.length && a.every((fact, i) => sameStructure(fact, b[i]));
+
+const samePlace = (a: FactPlace, b: FactPlace): boolean => a.uri === b.uri && a.line === b.line;
+
 const shift = (outcomes: readonly Outcome[], by: number): Outcome[] =>
   by === 0 ? [...outcomes] : outcomes.map((outcome) => ({ ...outcome, from: outcome.from + by, to: outcome.to + by }));
 
@@ -264,6 +325,7 @@ class Session {
     readonly revision: number,
     readonly commit: boolean,
     readonly context: Context | undefined,
+    readonly authored: Context | undefined,
     readonly readInputs: () => ProjectInputs,
     readonly canonical: Layer,
     readonly overlay: Layer | undefined,
@@ -285,7 +347,7 @@ class Session {
   namesOf(type: string): readonly string[] {
     const memo = this.names.get(type);
     if (memo) return memo;
-    const table = this.context && Object.hasOwn(this.context, type) ? this.context[type] : undefined;
+    const table = this.authored && Object.hasOwn(this.authored, type) ? this.authored[type] : undefined;
     const keys = Object.keys(table ?? {});
     const previous = this.overlay?.names.get(type) ?? this.canonical.names.get(type);
     let array: readonly string[];
@@ -302,8 +364,8 @@ class Session {
 
   typesNow(): readonly string[] {
     if (this.types) return this.types;
-    const found = Object.keys(this.context ?? {})
-      .filter((type) => hasOwnKey(this.context![type]))
+    const found = Object.keys(this.authored ?? {})
+      .filter((type) => hasOwnKey(this.authored![type]))
       .sort();
     const previous = this.overlay?.types ?? this.canonical.types;
     const array = previous && sameKeys(previous, found) ? previous : Object.freeze(found);
@@ -460,6 +522,9 @@ export class ProjectValidationRunner {
   protected _canonical: Layer = { tables: new Map(), names: new Map() };
   protected _statements = new Map<string, Map<string, Map<unknown, ResultEntry>>>();
   protected _items = new Map<string, WeakMap<object, ResultEntry>>();
+  protected _groups = new Map<string, Map<string, GroupEntry>>();
+  protected _projectChecks = new Map<string, Map<string, ProjectEntry>>();
+  protected _runFacts = new Map<string, StatementFacts[]>();
   protected _suppressed = new Set<string>();
 
   constructor(options: { strict?: boolean } = {}) {
@@ -473,6 +538,7 @@ export class ProjectValidationRunner {
   run(plan: ValidationRun): void {
     const summary: RunSummary = { passes: [], compare: { ms: 0, reads: 0 } };
     this.evaluations = [];
+    this._runFacts = new Map();
     let validated = false;
     const timed = (name: string, run: () => { evaluated: number; reused: number }) => {
       const started = now();
@@ -486,11 +552,13 @@ export class ProjectValidationRunner {
     if (plan.commit) {
       this._revision += 1;
     }
+    const context = plan.context();
     const session = new Session(
       this,
       this._revision,
       plan.commit,
-      plan.context(),
+      context,
+      plan.authored?.() ?? context,
       plan.inputs,
       this._canonical,
       plan.commit ? undefined : { tables: new Map(), names: new Map() },
@@ -515,6 +583,21 @@ export class ProjectValidationRunner {
             step.reconcile(placed);
             return { evaluated: 0, reused: 0 };
           });
+          profile("end", plan.profilerId, step.name, plan.program.uri);
+        } else if (isProjectCheck(step)) {
+          scripts ??= plan.scripts();
+          const found = scripts;
+          const placed = outcomes;
+          profile("start", plan.profilerId, step.name, plan.program.uri);
+          timed(step.name, () => this.runProjectCheck(session, step, found, placed, plan.locate));
+          profile("end", plan.profilerId, step.name, plan.program.uri);
+        } else if (isGroup(step)) {
+          scripts ??= plan.scripts();
+          const found = scripts;
+          const placed = outcomes;
+          this.note(step);
+          profile("start", plan.profilerId, step.name, plan.program.uri);
+          timed(step.name, () => this.runGroup(session, step, found, placed));
           profile("end", plan.profilerId, step.name, plan.program.uri);
         } else if (isValidator(step)) {
           const group: StatementValidator<any, any>[] = [];
@@ -576,6 +659,16 @@ export class ProjectValidationRunner {
         }
       }
     }
+    for (const [check, byKey] of this._projectChecks) {
+      for (const [key, entry] of byKey) {
+        leaves.set(`project\u0000${check}\u0000${key}`, [entry, entry.verifiedAt, ...entry.outcomes, ...entry.reads.map((read) => read.value)]);
+      }
+    }
+    for (const [group, byKey] of this._groups) {
+      for (const [key, entry] of byKey) {
+        leaves.set(`group\u0000${group}\u0000${key}`, [entry, entry.verifiedAt, ...entry.facts, ...entry.outcomes, ...entry.reads.map((read) => read.value)]);
+      }
+    }
     return leaves;
   }
 
@@ -612,7 +705,7 @@ export class ProjectValidationRunner {
       Object.freeze(reads);
       this.evaluations.push({ kind: "validator", validator, item, reads, outcomes, facts });
     }
-    const entry: ResultEntry = { length, outcomes: relative, reads, facts, verifiedAt: -1 };
+    const entry: ResultEntry = { length, outcomes: relative, reads, facts, base: itemFrom, verifiedAt: -1 };
     session.markVerified(entry);
     return entry;
   }
@@ -638,6 +731,11 @@ export class ProjectValidationRunner {
         items = new WeakMap();
         this._items.set(validator.name, items);
       }
+      const collected: StatementFacts[] = [];
+      this._runFacts.set(validator.name, collected);
+      const collect: CollectFacts = (uri, from, facts) => {
+        if (facts.length > 0) collected.push({ uri, from, facts });
+      };
       return {
         validator,
         work,
@@ -645,6 +743,7 @@ export class ProjectValidationRunner {
         previousByUri: this._statements.get(validator.name),
         nextByUri: new Map<string, Map<unknown, ResultEntry>>(),
         items,
+        collect,
       };
     });
     const nodeStates = states.filter((state) => state.validator.items !== "project" && "nodes" in state.validator.items);
@@ -665,6 +764,7 @@ export class ProjectValidationRunner {
           entry = this.evaluate(session, state.validator, item, 0, project.to - project.from);
         }
         state.nextByUri.set(project.uri, new Map([[key, entry]]));
+        state.collect(project.uri, 0, entry.facts);
         for (const outcome of entry.outcomes) {
           placed.push({
             uri: project.uri,
@@ -692,7 +792,7 @@ export class ProjectValidationRunner {
         if ("annotations" in items) {
           const set = scripts.annotations(uri, items.annotations);
           if (set) {
-            this.walkAnnotations(session, state.validator, state.work, uri, tree, set, state.items, state.previousByUri?.get(uri), next, placer(state.validator.name));
+            this.walkAnnotations(session, state.validator, state.work, uri, tree, set, state.items, state.previousByUri?.get(uri), next, placer(state.validator.name), state.collect);
           }
         }
       }
@@ -705,6 +805,7 @@ export class ProjectValidationRunner {
             previous: state.previousByUri?.get(uri),
             next: state.nextByUri.get(uri)!,
             place: placer(state.validator.name),
+            collect: state.collect,
           })),
           uri,
           document,
@@ -723,6 +824,170 @@ export class ProjectValidationRunner {
     return counts;
   }
 
+  protected runProjectCheck(
+    session: Session,
+    step: ProjectCheck<any>,
+    scripts: ValidationScripts,
+    placed: PlacedOutcome[],
+    locate: ((at: object) => ProjectLocation | undefined) | undefined,
+  ): { evaluated: number; reused: number } {
+    const work = this.work.pass(step.name, "keys");
+    const before = { evaluated: work.evaluated, reused: work.reused };
+    const previous = this._projectChecks.get(step.name);
+    const next = new Map<string, ProjectEntry>();
+    const keys = step.keys(session.recorder([]));
+    for (const key of keys) {
+      const id = tableKeyId(key);
+      if (next.has(id)) continue;
+      const kept = previous?.get(id);
+      let entry: ProjectEntry;
+      if (kept && (session.isVerified(kept) || session.stillValid(kept.reads))) {
+        session.markVerified(kept);
+        work.reused += 1;
+        entry = kept;
+      } else {
+        work.evaluated += 1;
+        const recorded: RecordedRead[] = [];
+        const was = session.time("compute");
+        let outcomes: ProjectOutcome[];
+        try {
+          outcomes = step.check(key, session.recorder(recorded));
+        } finally {
+          session.time(was);
+        }
+        if (outcomes.some((outcome) => outcome.kind === "suppress")) {
+          throw new Error(`Project check ${step.name} returned a suppress outcome, which only a validator naming its code in suppresses may return`);
+        }
+        const reads = distinct(recorded);
+        if (this.strict) {
+          deepFreeze(outcomes);
+          Object.freeze(reads);
+          this.evaluations.push({ kind: "project", check: step, key, reads, outcomes });
+        }
+        entry = { outcomes, reads, verifiedAt: -1 };
+        session.markVerified(entry);
+      }
+      next.set(id, entry);
+      for (const outcome of entry.outcomes) {
+        const place = outcome.place;
+        if ("uri" in place) {
+          placed.push({ uri: place.uri, range: { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } }, validator: step.name, outcome });
+          continue;
+        }
+        const location = locate?.(place.at);
+        const document = location && scripts.document(location.uri);
+        if (!location || !document) continue;
+        const from = place.within ? location.from + place.within.from : location.from;
+        const to = place.within ? location.from + place.within.to : location.to;
+        placed.push({ uri: location.uri, range: document.range(from, to), validator: step.name, outcome });
+      }
+    }
+    this._projectChecks.set(step.name, next);
+    return { evaluated: work.evaluated - before.evaluated, reused: work.reused - before.reused };
+  }
+
+  protected runGroup(
+    session: Session,
+    group: GroupValidator<any>,
+    scripts: ValidationScripts,
+    placed: PlacedOutcome[],
+  ): { evaluated: number; reused: number } {
+    const statements = this._runFacts.get(group.facts.name);
+    if (!statements) {
+      throw new Error(`Group validator ${group.name} runs before ${group.facts.name}, the statement validator whose facts it groups`);
+    }
+    const work = this.work.pass(group.name, "keys");
+    const before = { evaluated: work.evaluated, reused: work.reused };
+    const byKey = new Map<string, { facts: unknown[]; at: FactAt[] }>();
+    for (const { uri, from, facts } of statements) {
+      for (const [key, fact] of facts) {
+        let found = byKey.get(key);
+        if (!found) byKey.set(key, (found = { facts: [], at: [] }));
+        found.facts.push(fact);
+        found.at.push({ uri, from });
+      }
+    }
+    const placeOf = (at: FactAt | undefined, offset: number): FactPlace => {
+      if (!at) return { uri: "", line: -1 };
+      const document = scripts.document(at.uri);
+      return { uri: at.uri, line: document ? document.range(at.from + offset, at.from + offset).start.line : -1 };
+    };
+    const previous = this._groups.get(group.name);
+    const next = new Map<string, GroupEntry>();
+    for (const [key, { facts, at }] of byKey) {
+      const kept = previous?.get(key);
+      let entry: GroupEntry;
+      if (
+        kept &&
+        sameFacts(kept.facts, facts) &&
+        kept.places.every((read) => samePlace(placeOf(at[read.fact], read.offset), read.value)) &&
+        (session.isVerified(kept) || session.stillValid(kept.reads))
+      ) {
+        session.markVerified(kept);
+        work.reused += 1;
+        entry = kept;
+      } else {
+        work.evaluated += 1;
+        entry = this.evaluateGroup(session, group, key, facts, (fact, offset) => placeOf(at[fact], offset));
+      }
+      next.set(key, entry);
+      for (const outcome of entry.outcomes) {
+        const from = at[outcome.fact]!;
+        const document = scripts.document(from.uri);
+        if (!document) continue;
+        placed.push({
+          uri: from.uri,
+          range: document.range(from.from + outcome.from, from.from + outcome.to),
+          validator: group.name,
+          outcome,
+        });
+      }
+    }
+    this._groups.set(group.name, next);
+    return { evaluated: work.evaluated - before.evaluated, reused: work.reused - before.reused };
+  }
+
+  protected evaluateGroup(
+    session: Session,
+    group: GroupValidator<any>,
+    key: string,
+    facts: readonly unknown[],
+    placeOf: (fact: number, offset: number) => FactPlace,
+  ): GroupEntry {
+    const recorded: RecordedRead[] = [];
+    const places: PlaceRead[] = [];
+    const place = (fact: number, offset = 0): FactPlace => {
+      const value = placeOf(fact, offset);
+      places.push({ fact, offset, value });
+      return value;
+    };
+    const previous = session.time("compute");
+    let outcomes: GroupOutcome[];
+    try {
+      outcomes = group.check(key, facts, session.recorder(recorded), place);
+    } finally {
+      session.time(previous);
+    }
+    for (const outcome of outcomes) {
+      if (!Number.isInteger(outcome.fact) || outcome.fact < 0 || outcome.fact >= facts.length) {
+        throw new Error(`Group validator ${group.name} reported at fact ${outcome.fact} of key ${key}, which has ${facts.length}`);
+      }
+      if (outcome.kind === "suppress" && !group.suppresses?.includes(outcome.code)) {
+        throw new Error(`Group validator ${group.name} returned a suppress outcome for ${outcome.code}, which it does not name in suppresses`);
+      }
+    }
+    const reads = distinct(recorded);
+    if (this.strict) {
+      deepFreeze(outcomes);
+      Object.freeze(reads);
+      Object.freeze(places);
+      this.evaluations.push({ kind: "group", group, key, facts, reads, places, outcomes });
+    }
+    const entry: GroupEntry = { facts, outcomes, reads, places, verifiedAt: -1 };
+    session.markVerified(entry);
+    return entry;
+  }
+
   protected walkAnnotations(
     session: Session,
     validator: StatementValidator<any, any>,
@@ -734,7 +999,9 @@ export class ProjectValidationRunner {
     previous: Map<unknown, ResultEntry> | undefined,
     next: Map<unknown, ResultEntry>,
     place: (outcomes: readonly Outcome[], offset: number) => void,
+    collectFacts: CollectFacts,
   ): void {
+    const collectItem = (entry: ResultEntry, itemFrom: number) => collectFacts(uri, itemFrom - (entry.base ?? 0), entry.facts);
     const cur = set.iter();
     const collect = (end: number): PlacedMark[] => {
       const found: PlacedMark[] = [];
@@ -761,6 +1028,7 @@ export class ProjectValidationRunner {
         if (entry === kept) work.reused += 1;
         else evaluatedIn(work, uri);
         place(entry.outcomes, item.from);
+        collectItem(entry, item.from);
       }
       if (!node) break;
       const found = collect(node.to);
@@ -773,6 +1041,10 @@ export class ProjectValidationRunner {
         work.reused += 1;
         next.set(key, kept);
         place(kept.outcomes, node.from);
+        for (const item of found) {
+          const entry = items.get(item.mark);
+          if (entry) collectItem(entry, item.from);
+        }
         continue;
       }
       const outcomes: Outcome[] = [];
@@ -786,6 +1058,7 @@ export class ProjectValidationRunner {
         outcomes.push(...shift(entry.outcomes, item.from - node.from));
         reads.add(entry.reads);
         facts.push(...entry.facts);
+        collectItem(entry, item.from);
       }
       if (evaluated) evaluatedIn(work, uri);
       else work.reused += 1;
@@ -804,6 +1077,7 @@ export class ProjectValidationRunner {
       previous: Map<unknown, ResultEntry> | undefined;
       next: Map<unknown, ResultEntry>;
       place: (outcomes: readonly Outcome[], offset: number) => void;
+      collect: CollectFacts;
     }[],
     uri: string,
     document: ValidatedDocument,
@@ -820,6 +1094,7 @@ export class ProjectValidationRunner {
           state.work.reused += 1;
           state.next.set(key, kept);
           state.place(kept.outcomes, node.from);
+          state.collect(uri, node.from, kept.facts);
         } else {
           evaluatedIn(state.work, uri);
           rebuilt.push({ state, outcomes: [], reads: [], facts: [] });
@@ -867,6 +1142,7 @@ export class ProjectValidationRunner {
         session.markVerified(entry);
         if (key !== undefined) target.state.next.set(key, entry);
         target.state.place(target.outcomes, node.from);
+        target.state.collect(uri, node.from, target.facts);
       }
     }
   }
@@ -889,6 +1165,15 @@ export interface Replayed {
   recorded: unknown;
 }
 
+export const evaluationName = (evaluation: Evaluation): string =>
+  evaluation.kind === "table"
+    ? evaluation.table.name
+    : evaluation.kind === "group"
+      ? evaluation.group.name
+      : evaluation.kind === "project"
+        ? evaluation.check.name
+        : evaluation.validator.name;
+
 export const replayEvaluation = (evaluation: Evaluation): Replayed => {
   const answers = new Map<string, unknown>();
   const tables = new Map<Table<any, any>, string>();
@@ -905,9 +1190,10 @@ export const replayEvaluation = (evaluation: Evaluation): Replayed => {
       read.op === READ_GET ? readId(read.op, tableId(read.table!), read.key) : readId(read.op, read.type ?? "", read.name ?? "");
     answers.set(id, read.value);
   }
+  const replayedName = evaluationName(evaluation);
   const answer = (id: string, call: string) => {
     if (!answers.has(id)) {
-      throw new Error(`Replay of ${evaluation.kind === "table" ? evaluation.table.name : evaluation.validator.name} called ${call}, which the run it replays did not`);
+      throw new Error(`Replay of ${replayedName} called ${call}, which the run it replays did not`);
     }
     return answers.get(id);
   };
@@ -925,6 +1211,22 @@ export const replayEvaluation = (evaluation: Evaluation): Replayed => {
       Object.is(replayed, evaluation.value) ||
       (evaluation.table.equal ? evaluation.table.equal(evaluation.value, replayed) : sameStructure(replayed, evaluation.value));
     return { matches, replayed, recorded: evaluation.value };
+  }
+  if (evaluation.kind === "project") {
+    const outcomes = evaluation.check.check(evaluation.key, view);
+    return { matches: sameStructure(outcomes, evaluation.outcomes), replayed: outcomes, recorded: evaluation.outcomes };
+  }
+  if (evaluation.kind === "group") {
+    const places = new Map(evaluation.places.map((read) => [`${read.fact}\u0000${read.offset}`, read.value]));
+    const place = (fact: number, offset = 0): FactPlace => {
+      const id = `${fact}\u0000${offset}`;
+      if (!places.has(id)) {
+        throw new Error(`Replay of ${replayedName} asked for the place of fact ${fact} at ${offset}, which the run it replays did not`);
+      }
+      return places.get(id)!;
+    };
+    const outcomes = evaluation.group.check(evaluation.key, evaluation.facts, view, place);
+    return { matches: sameStructure(outcomes, evaluation.outcomes), replayed: outcomes, recorded: evaluation.outcomes };
   }
   const facts: [string, unknown][] = [];
   const outcomes = evaluation.validator.check(evaluation.item, view, (key: string, fact: unknown) => {

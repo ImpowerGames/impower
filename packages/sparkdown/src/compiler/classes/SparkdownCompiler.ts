@@ -702,6 +702,7 @@ export class SparkdownCompiler {
   protected _contextContributions?: Array<{ [type: string]: { [name: string]: any } }>;
   protected _contextKeyIds?: object[];
   protected _contextLayerTypes?: Set<string>;
+  protected _authoredContexts = new WeakMap<object, { [type: string]: { [name: string]: any } }>();
   protected _contextLayerAdded?: string[];
   protected _contextLayerSerials?: Map<string, number>;
   protected _contextLayerSerialCounter = 0;
@@ -2192,6 +2193,7 @@ export class SparkdownCompiler {
         project: story ? this.projectPlace([uri, ...(state.projectScripts ?? [])]) : undefined,
       }),
       context: () => program.context,
+      authored: () => this.authoredContext(program),
       inputs: () => this.projectInputs(program),
       profilerId: this._profilerId,
     });
@@ -4340,6 +4342,7 @@ export class SparkdownCompiler {
       layer[type] = structs;
     }
     program.context = layer;
+    this._authoredContexts.set(layer, base.context);
     this._contextLayerTypes = new Set();
     this._contextLayerAdded = [];
     profile("end", this._profilerId, "contextLayerCopy", uri);
@@ -5214,6 +5217,10 @@ export class SparkdownCompiler {
     return { uri, from, to: from + line.trim().length };
   }
 
+  protected authoredContext(program: SparkProgram): SparkProgram["context"] {
+    return (program.context && this._authoredContexts.get(program.context)) ?? program.context;
+  }
+
   protected projectInputs(program: SparkProgram): ProjectInputs {
     return {
       functionLocations: program.functionLocations,
@@ -5221,7 +5228,7 @@ export class SparkdownCompiler {
       knotLocations: program.knotLocations,
       sparkle: program.sparkle,
       morphs: program.morphs,
-      context: program.context,
+      context: this.authoredContext(program),
       definitions: this._config.definitions,
       declaredParentTypes: this.declaredParentTypes(program),
     };

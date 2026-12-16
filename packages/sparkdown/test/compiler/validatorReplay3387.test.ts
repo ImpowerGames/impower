@@ -2,7 +2,7 @@ import { RangeSet } from "@codemirror/state";
 import { NodeType, Tree } from "@lezer/common";
 import { describe, expect, test } from "vitest";
 import { buildPreviewFixture } from "../../../../scripts/bench/preview-fixture.mjs";
-import { ProjectValidationRunner, replayEvaluation, type Evaluation } from "../../src/compiler/classes/ProjectValidationRunner";
+import { evaluationName, ProjectValidationRunner, replayEvaluation, type Evaluation } from "../../src/compiler/classes/ProjectValidationRunner";
 import { SparkdownAnnotation } from "../../src/compiler/classes/SparkdownAnnotation";
 import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
 import { DiagnosticSeverity } from "../../src/compiler/types/SparkDiagnostic";
@@ -111,7 +111,7 @@ const fixtureCompile = () => {
   return { compiler, program };
 };
 
-const nameOf = (evaluation: Evaluation) => (evaluation.kind === "table" ? evaluation.table.name : evaluation.validator.name);
+const nameOf = (evaluation: Evaluation) => evaluationName(evaluation);
 
 const mismatches = (evaluations: readonly Evaluation[]) =>
   evaluations.flatMap((evaluation) => {
