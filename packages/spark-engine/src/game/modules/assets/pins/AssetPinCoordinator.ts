@@ -348,7 +348,10 @@ export class AssetPinCoordinator {
 
   gatePreviewBeat(
     instructions: Instructions | null,
-    loadAudio?: (timeoutSeconds: number) => Promise<unknown> | undefined,
+    loadAudio?: (
+      timeoutSeconds: number,
+      wanted: () => boolean,
+    ) => Promise<unknown> | undefined,
   ): {
     settled: Promise<unknown>;
     release: () => void;
@@ -366,7 +369,8 @@ export class AssetPinCoordinator {
       : [];
     const waitSeconds = this.waitSeconds();
     this._previewWait = undefined;
-    const audio = loadAudio?.(waitSeconds);
+    let abandoned = false;
+    const audio = loadAudio?.(waitSeconds, () => !abandoned);
     if (items.length === 0 && !audio) {
       this.releaseAbandoned();
       return null;
@@ -394,6 +398,7 @@ export class AssetPinCoordinator {
         }
       },
       abandon: () => {
+        abandoned = true;
         if (this._previewPins.delete(pin)) {
           this._abandonedPins.add(pin);
           void pictures.then(() => this.releaseAbandoned([pin]));

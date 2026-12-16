@@ -22,6 +22,8 @@ export class AudioLoadLimit {
 
   private _givenUp = new Set<string>();
 
+  private _run = 0;
+
   constructor(host: AudioLoadLimitHost) {
     this._host = host;
   }
@@ -38,6 +40,10 @@ export class AudioLoadLimit {
     return this._givenUp.has(loadId(data));
   }
 
+  dropWaits(): void {
+    this._run += 1;
+  }
+
   load(data: LoadAudioPlayerParams): AudioLoad {
     return { data: [data], promise: this._host.loadAllAudio([data]) };
   }
@@ -51,6 +57,7 @@ export class AudioLoadLimit {
     const waiting = new Set(loads.filter(({ data }) => !data.some((d) => this.hasGivenUp(d))));
     const epoch = this._host.getEpoch();
     const page = this._host.getPage();
+    const run = this._run;
     let over = false;
     const finish = () => {
       if (!over) {
@@ -75,7 +82,11 @@ export class AudioLoadLimit {
         if (over) {
           return;
         }
-        if (!this._host.superseded(epoch) && this._host.getPage() === page) {
+        if (
+          this._run === run &&
+          !this._host.superseded(epoch) &&
+          this._host.getPage() === page
+        ) {
           this.giveUpOverdue([...waiting], timeoutSeconds, wanted());
         }
         finish();

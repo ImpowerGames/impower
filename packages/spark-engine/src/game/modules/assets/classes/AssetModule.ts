@@ -313,11 +313,12 @@ export class AssetModule extends Module<
   }
 
   gatePreviewBeat(instructions: Instructions | null, playing = false) {
-    return this._pins.gatePreviewBeat(instructions, (timeoutSeconds) =>
+    return this._pins.gatePreviewBeat(instructions, (timeoutSeconds, wanted) =>
       this._game.module.audio.whenBeatAudioLoaded(
         instructions?.audio,
         playing,
         timeoutSeconds,
+        wanted,
       ),
     );
   }

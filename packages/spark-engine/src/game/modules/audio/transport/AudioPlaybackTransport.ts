@@ -206,6 +206,10 @@ export class AudioPlaybackTransport {
     this.forgetAwaitedStarts();
   }
 
+  onDestroy(): void {
+    this._limit.dropWaits();
+  }
+
   onLoad(): void {
     this.forgetAwaitedStarts();
   }
@@ -423,15 +427,16 @@ export class AudioPlaybackTransport {
     audio: Record<string, AudioInstruction[]> | undefined,
     playing: boolean,
     timeoutSeconds: number,
+    wanted: () => boolean,
   ): Promise<void> | undefined {
     this._beatWait = undefined;
     if (!this._host.isPreviewing() || !this._host.isPreviewAudio()) {
       return undefined;
     }
     const { looping, starting } = this._host.planner.previewBeat(audio);
-    const wanted = new Map<string, LoadAudioPlayerParams>();
+    const missing = new Map<string, LoadAudioPlayerParams>();
     const want = (d: LoadAudioPlayerParams) => {
-      if (!this._limit.hasGivenUp(d)) wanted.set(`${d.channel}/${d.key}`, d);
+      if (!this._limit.hasGivenUp(d)) missing.set(`${d.channel}/${d.key}`, d);
     };
     for (const [channel, loops] of looping) {
       for (const loop of loops) {
@@ -443,16 +448,16 @@ export class AudioPlaybackTransport {
     if (playing) {
       starting.forEach(want);
     }
-    if (wanted.size === 0) {
+    if (missing.size === 0) {
       return undefined;
     }
     return new Promise((resolve) => {
       const wait = { end: resolve };
       this._beatWait = wait;
       this._limit.whenSettled(
-        [...wanted.values()].map((d) => this._limit.load(d)),
+        [...missing.values()].map((d) => this._limit.load(d)),
         resolve,
-        () => this._beatWait === wait,
+        () => this._beatWait === wait && wanted(),
         timeoutSeconds,
       );
     });

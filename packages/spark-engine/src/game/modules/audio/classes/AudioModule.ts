@@ -123,6 +123,10 @@ export class AudioModule extends Module<AudioState, AudioMessageMap, AudioBuilti
     return this._transport.onRestore(this.context.mixer);
   }
 
+  override onDestroy(): void {
+    this._transport.onDestroy();
+  }
+
   forgetHeard(): void {
     this._transport.forgetHeard();
   }
@@ -143,8 +147,9 @@ export class AudioModule extends Module<AudioState, AudioMessageMap, AudioBuilti
     audio: Record<string, AudioInstruction[]> | undefined,
     playing: boolean,
     timeoutSeconds: number,
+    wanted: () => boolean,
   ): Promise<void> | undefined {
-    return this._transport.whenBeatAudioLoaded(audio, playing, timeoutSeconds);
+    return this._transport.whenBeatAudioLoaded(audio, playing, timeoutSeconds, wanted);
   }
 
   awaitStart(triggerIds: number[]): void {

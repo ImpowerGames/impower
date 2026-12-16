@@ -223,6 +223,43 @@ describe("a previewed line and the looping sounds heard with it show together (#
     expect(startsOf(h, "audio.theme")).toEqual([]);
   });
 
+  test.each([
+    [
+      "the cursor leaves every scene",
+      async (h: UIHarness) => expect(await h.game.preview("inmemory:///notes.sd", 0)).toBeNull(),
+    ],
+    ["the game is destroyed", async (h: UIHarness) => h.game.destroy()],
+  ])("a wait for a loop warns of nothing once %s", async (_, leave) => {
+    const h = await stopped(true);
+    expect((await move(h, MUSIC)).yet).toBe(false);
+    expect(limits(h)).toHaveLength(1);
+    await leave(h);
+    await flushMicrotasks(60);
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
+    h.flushTimers();
+    await flushMicrotasks(60);
+    expect(warned).not.toHaveBeenCalled();
+    warned.mockRestore();
+  });
+
+  test("a played line's wait for its sound warns of nothing once the game is destroyed", async () => {
+    const h = createHarness(SOURCE, 0, {
+      beforeConnect: (game) => {
+        game.context.system.previewing = undefined;
+      },
+    });
+    await h.ready;
+    h.holdAudioLoads(true);
+    h.game.module.audio.schedule("voice", [{ control: "play", assets: ["mia_hello"] }]);
+    await flushMicrotasks(20);
+    expect(limits(h).length).toBeGreaterThan(0);
+    h.game.destroy();
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
+    h.flushTimers();
+    expect(warned).not.toHaveBeenCalled();
+    warned.mockRestore();
+  });
+
   test("a game whose page is replaced while a loop loads waits for that loop again", async () => {
     const h = await stopped(true);
     await move(h, MUSIC);
