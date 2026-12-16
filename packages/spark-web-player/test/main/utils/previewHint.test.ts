@@ -99,6 +99,8 @@ const sound = (name: string): File => ({
 
 const keys = (items: AssetItem[]) => items.map(assetItemKey);
 
+const inScene = (predicted: { next: AssetItem[]; scene: AssetItem[] }) => [...predicted.next, ...predicted.scene];
+
 const BLINK = `morph blink {
   blend = cut
   keyframes {
@@ -202,7 +204,7 @@ describe("planPreviewHint", () => {
   it("asks for the cursor's own beat first, then the beats after it, and none before it", () => {
     const { state, cursor, predicted } = plan(3)!;
     expect(srcs(cursor)).toEqual([src("bunny")]);
-    expect(srcs(predicted!.scene)).toEqual([src("hat"), src("cat"), src("dog")]);
+    expect(srcs(inScene(predicted!))).toEqual([src("hat"), src("cat"), src("dog")]);
     expect(srcs(predicted!.successors)).toEqual([src("room2")]);
     expect(state).toEqual({ uri: URI, version: 1, scene: "A", beat: 3, audio: false });
   });
@@ -223,7 +225,7 @@ end
     for (const line of [2, 3, 4]) {
       const { cursor, predicted } = planPreviewHint(grouped, URI, line, undefined, false)!;
       expect({ line, cursor: srcs(cursor) }).toEqual({ line, cursor: [src("room"), src("bunny")] });
-      expect(srcs(predicted!.scene)).toEqual([src("cat")]);
+      expect(srcs(inScene(predicted!))).toEqual([src("cat")]);
     }
     expect(srcs(planPreviewHint(grouped, URI, 5, undefined, false)!.cursor)).toEqual([src("bunny")]);
   });
@@ -252,6 +254,7 @@ ${STORY}`;
           .map((batch: any) => [batch.priority, keys(batch.items)]);
         const { predicted } = planPreviewHint(configured, URI, line, undefined, false)!;
         const ours = [
+          [1, keys(predicted!.next)],
           [2, keys(predicted!.scene)],
           [3, keys(predicted!.successors)],
         ].filter(([, items]) => (items as string[]).length > 0);
@@ -280,9 +283,9 @@ end
     const theme = game.module.assets.resolveAudioItems(["theme"]);
     expect(chime).toHaveLength(1);
     expect(on.cursor).toEqual([...game.module.assets.resolveImageItems(["room"]), ...chime]);
-    expect(on.predicted!.scene).toEqual([...game.module.assets.resolveImageItems(["bunny"]), ...theme]);
+    expect(inScene(on.predicted!)).toEqual([...game.module.assets.resolveImageItems(["bunny"]), ...theme]);
     const off = planPreviewHint(noisy, URI, line, on.state, false)!;
-    expect([...off.cursor, ...off.predicted!.scene].map((item) => item.kind)).toEqual(["image", "image"]);
+    expect([...off.cursor, ...inScene(off.predicted!)].map((item) => item.kind)).toEqual(["image", "image"]);
     expect(planPreviewHint(noisy, URI, line, off.state, false)).toBeNull();
     expect(planPreviewCompileHint(noisy, ["  ((play sound theme))"], true)).toEqual(theme);
     expect(planPreviewCompileHint(noisy, ["  ((play sound theme))"], false)).toEqual([]);
@@ -294,7 +297,7 @@ end
     for (const name of names) {
       const theirs = game.module.ui.getImageSrcsByName(name) ?? [];
       const { cursor, predicted } = plan(1)!;
-      const ours = srcs([...cursor, ...predicted!.scene])!.filter((s) => theirs.includes(s));
+      const ours = srcs([...cursor, ...inScene(predicted!)])!.filter((s) => theirs.includes(s));
       expect({ name, ours }).toEqual({ name, ours: theirs });
     }
   });
@@ -348,9 +351,9 @@ end
     const gate = (...names: string[]) => game.module.assets.resolveImageItems(names);
     const hint = planPreviewHint(program, URI, story.split("\n").indexOf("  Line one."), undefined, false)!;
     expect(hint.cursor).toEqual(gate("ava"));
-    expect(hint.predicted!.scene).toEqual(gate("bea", "cal"));
+    expect(inScene(hint.predicted!)).toEqual(gate("bea", "cal"));
     expect(decodeURIComponent(srcs(hint.cursor)![0]!)).toContain('"eyes":"closed"');
-    expect(hint.predicted!.scene.slice(0, 3)).toEqual([
+    expect(inScene(hint.predicted!).slice(0, 3)).toEqual([
       { kind: "image", src: "/file:/proj/bea.png?v=1", layer: true },
       { kind: "image", src: "/file:/proj/bea eyes.closed.png?v=1", layer: true },
       { kind: "image", src: "/file:/proj/bea mood.calm default.png?v=1", layer: true },
@@ -367,10 +370,10 @@ end
     const first = plan(3)!;
     const ahead = plan(6, first.state)!;
     expect(srcs(ahead.cursor)).toEqual([src("hat")]);
-    expect(srcs(ahead.predicted!.scene)).toEqual([src("cat"), src("dog")]);
+    expect(srcs(inScene(ahead.predicted!))).toEqual([src("cat"), src("dog")]);
     const back = plan(3, ahead.state)!;
     expect(srcs(back.cursor)).toEqual([src("bunny")]);
-    expect(srcs(back.predicted!.scene)).toEqual([src("hat"), src("cat"), src("dog")]);
+    expect(srcs(inScene(back.predicted!))).toEqual([src("hat"), src("cat"), src("dog")]);
   });
 
   it("counts the distance in beats that show text, not in beats that name an asset (#2827)", () => {
@@ -392,16 +395,16 @@ end
     const at = (text: string) =>
       planPreviewHint(sparse, URI, story.split("\n").indexOf(`  ${text}`), undefined, false)!;
     expect(srcs(at("Line one.").cursor)).toEqual([src("room")]);
-    expect(srcs(at("Line one.").predicted!.scene)).toEqual([]);
+    expect(srcs(inScene(at("Line one.").predicted!))).toEqual([]);
     expect(srcs(at("Line three.").cursor)).toEqual([src("room")]);
-    expect(srcs(at("Line three.").predicted!.scene)).toEqual([src("bunny")]);
+    expect(srcs(inScene(at("Line three.").predicted!))).toEqual([src("bunny")]);
   });
 
   it("predicts from the cursor when it enters another scene", () => {
     const inB = plan(18, plan(3)!.state)!;
     expect(inB.state.scene).toBe("B");
     expect(srcs(inB.cursor)).toEqual([src("room2")]);
-    expect(inB.predicted).toEqual({ scene: [], successors: [] });
+    expect(inB.predicted).toEqual({ next: [], scene: [], successors: [] });
   });
 
   it("asks again after a recompile", () => {
@@ -409,7 +412,7 @@ end
     const recompiled = compile(STORY.replace("portrait bunny", "portrait cat"), 2);
     const again = planPreviewHint(recompiled, URI, 3, first.state, false)!;
     expect(srcs(again.cursor)).toEqual([src("cat")]);
-    expect(srcs(again.predicted!.scene)).toEqual([src("hat"), src("cat"), src("dog")]);
+    expect(srcs(inScene(again.predicted!))).toEqual([src("hat"), src("cat"), src("dog")]);
     expect(again.state.version).toBe(recompiled.version);
   });
 
@@ -417,7 +420,7 @@ end
     const nowhere = planPreviewHint(program, URI, 999, plan(3)!.state, false)!;
     expect(nowhere.state.scene).toBeUndefined();
     expect(nowhere.cursor).toEqual([]);
-    expect(nowhere.predicted).toEqual({ scene: [], successors: [] });
+    expect(nowhere.predicted).toEqual({ next: [], scene: [], successors: [] });
   });
 });
 
@@ -446,13 +449,13 @@ describe("applyPreviewHint", () => {
   };
   const item = (n: number): AssetItem => ({ kind: "image", src: `/p${n}.png` });
 
-  it("hints the cursor's beat and replaces the prediction, its scene at 2 and the later scenes at 3", () => {
+  it("hints the cursor's beat and replaces the prediction, the nearest line with pictures at 1, the rest of its scene at 2 and the later scenes at 3", () => {
     const { calls, cache } = fake();
     applyPreviewHint(cache, {
       cursor: [item(1)],
-      predicted: { scene: [item(1), item(2)], successors: [item(3)] },
+      predicted: { next: [item(1)], scene: [item(2)], successors: [item(3)] },
     });
-    expect(calls).toEqual(["hint:1", "replace:2@2", "add:1@3"]);
+    expect(calls).toEqual(["hint:1", "replace:1@1", "add:1@2", "add:1@3"]);
   });
 
   it("replaces the last hint and leaves the prediction alone for a suggestion's hint", () => {

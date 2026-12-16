@@ -29,6 +29,7 @@ export interface PreviewHintState {
 }
 
 export interface PreviewPrediction {
+  next: AssetItem[];
   scene: AssetItem[];
   successors: AssetItem[];
 }
@@ -44,7 +45,7 @@ export interface PreviewHintPlan extends PreviewHintItems {
 
 export interface PreviewHintCache {
   hint(items: AssetItem[]): void;
-  predict(items: AssetItem[], priority: 2 | 3, replace: boolean): void;
+  predict(items: AssetItem[], priority: 1 | 2 | 3, replace: boolean): void;
 }
 
 export const predictDistanceOf = (program: SparkProgram): number => {
@@ -108,12 +109,13 @@ export function planPreviewHint(
   const before = beats.slice(0, beat + 1).findLast(loads);
   const ahead =
     scene === undefined
-      ? { scene: [], successors: [] }
+      ? { next: [], scene: [], successors: [] }
       : predictedBeats(sceneAssets, scene, beat + 1, predictDistanceOf(program));
   return {
     state: { uri, version: program.version, scene, beat, audio },
     cursor: itemsOf(together.length > 0 || !before ? together : [before]),
     predicted: {
+      next: itemsOf(ahead.next),
       scene: itemsOf(ahead.scene),
       successors: itemsOf(ahead.successors),
     },
@@ -179,7 +181,8 @@ export function applyPreviewHint(
 ): void {
   cache.hint(cursor);
   if (predicted) {
-    cache.predict(predicted.scene, 2, true);
+    cache.predict(predicted.next, 1, true);
+    cache.predict(predicted.scene, 2, false);
     cache.predict(predicted.successors, 3, false);
   }
 }

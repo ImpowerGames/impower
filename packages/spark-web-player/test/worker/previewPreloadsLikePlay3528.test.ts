@@ -85,12 +85,12 @@ const nameOf = (item: any) =>
 
 const names = (items: any[]): string[] => items.map(nameOf);
 
-const inPage = (sent: any[]) => {
-  let last: Record<number, string[]> = { 2: [], 3: [] };
+const byPriority = (sent: any[]) => {
+  let last: Record<number, string[]> = { 1: [], 2: [], 3: [] };
   for (const m of ops(sent)) {
     if (m?.method === "assets/prefetch" && m.params.replace !== undefined) {
       if (m.params.replace) {
-        last = { 2: [], 3: [] };
+        last = { 1: [], 2: [], 3: [] };
       }
       last[m.params.priority]!.push(...names(m.params.items));
     }
@@ -98,13 +98,22 @@ const inPage = (sent: any[]) => {
   return last;
 };
 
+const merged = (lanes: Record<number, string[]>) => ({
+  2: [...lanes[1]!, ...lanes[2]!].sort(),
+  3: [...lanes[3]!].sort(),
+});
+
+const inPage = (sent: any[]) => merged(byPriority(sent));
+
 const hinted = (sent: any[]) => {
   const { cursor, predicted } = sent
     .filter((m) => PreviewHintMessage.type.isNotification(m))
     .at(-1)!.params as PreviewHintMessage.Notification["params"];
+  const lanes = { 1: names(predicted!.next), 2: names(predicted!.scene), 3: names(predicted!.successors) };
   return {
     cursor: names(cursor),
-    predicted: { 2: names(predicted!.scene), 3: names(predicted!.successors) },
+    next: lanes[1],
+    predicted: merged(lanes),
   };
 };
 
@@ -144,12 +153,24 @@ const AHEAD: Record<string, { images: [string[], string[]]; all: [string[], stri
   "Line two.": { images: [["rex", "mia"], []], all: [["rex", "mia", "theme"], []] },
   "Line three.": { images: [["rex", "mia"], ["attic"]], all: [["rex", "mia"], ["attic", "storm"]] },
   "Line four.": { images: [["mia"], ["attic", "cellar"]], all: [["mia"], ["attic", "cellar", "storm"]] },
-  "Line five.": { images: [[], ["attic", "cellar"]], all: [[], ["attic", "cellar", "storm"]] },
+  "Line five.": { images: [["attic"], ["cellar"]], all: [["attic", "storm"], ["cellar"]] },
   "Line six.": { images: [["cellar"], []], all: [["cellar"], []] },
   "Line seven.": { images: [[], []], all: [[], []] },
 };
 
-const keyed = ([scene, successors]: [string[], string[]]) => ({ 2: scene, 3: successors });
+const keyed = ([scene, successors]: [string[], string[]]) => ({ 2: [...scene].sort(), 3: [...successors].sort() });
+
+const NEXT: Record<string, string[]> = {
+  "Line one.": ["nova"],
+  "Line two.": ["rex"],
+  "Line three.": ["rex"],
+  "Line four.": ["mia"],
+  "Line five.": ["attic"],
+  "Line six.": ["cellar"],
+  "Line seven.": [],
+};
+
+const pictures = (list: string[]) => list.filter((name) => PICTURES.includes(name));
 
 describe("the stopped preview preloads what PLAY preloads at the same line (#3528)", () => {
   it.each(["Line two.", "Line four."])("PLAY predicts the beats after %s", async (text) => {
@@ -162,6 +183,7 @@ describe("the stopped preview preloads what PLAY preloads at the same line (#352
     await playUntil(harness, () => writtenText(sent()).includes(text));
     expect(writtenText(sent())).toContain(text);
     expect(inPage(sent())).toEqual(keyed(AHEAD[text]!.all));
+    expect(pictures(byPriority(sent())[1]!)).toEqual(NEXT[text]);
     await harness.tick(100, 60);
     expect(drawn(sent())).toEqual(previewDrawn);
     await harness.controller.destroyGameAndApp();
@@ -180,6 +202,9 @@ describe("the stopped preview preloads what PLAY preloads at the same line (#352
         const hint = hinted(harness.toPage.slice(worker));
         expect({ text, audio, engine: inPage(harness.toRouter.slice(page)) }).toEqual({ text, audio, engine: expected });
         expect({ text, audio, hint: hint.predicted }).toEqual({ text, audio, hint: expected });
+        const nearest = pictures(byPriority(harness.toRouter.slice(page))[1]!);
+        expect({ text, audio, nearest }).toEqual({ text, audio, nearest: NEXT[text] });
+        expect({ text, audio, hinted: pictures(hint.next) }).toEqual({ text, audio, hinted: NEXT[text] });
         if (text === "Line one.") {
           expect(hint.cursor).toEqual(audio ? ["hall", "chime"] : ["hall"]);
         }

@@ -129,7 +129,7 @@ describe("predict_distance counts the beats that show text, not the beats that n
       return prefetched(h.messages).filter(([, items]: any) => items.length > 0);
     };
     expect(await previewed(2)).toEqual([]);
-    expect(await previewed(3)).toEqual([[2, ["bunny.png"]]]);
+    expect(await previewed(3)).toEqual([[1, ["bunny.png"]]]);
   });
 
   it("draws ahead only the pictures inside the horizon of beats that show text", async () => {

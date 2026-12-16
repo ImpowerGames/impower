@@ -105,6 +105,7 @@ interface Entry {
   failedAt: number;
   givenUp: boolean;
   predicted: boolean;
+  express: boolean;
   noticed: boolean;
   slot?: "gate" | "background";
   stale: boolean;
@@ -523,13 +524,14 @@ export class AssetCache {
     this.pump();
   }
 
-  predict(items: AssetItem[], priority: 2 | 3, replace: boolean): void {
+  predict(items: AssetItem[], priority: 1 | 2 | 3, replace: boolean): void {
     this.tick();
     const passed = replace
       ? [...this._entries.values()].filter((e) => e.predicted)
       : [];
     for (const e of passed) {
       e.predicted = false;
+      e.express = false;
     }
     for (const item of items) {
       const entry = this.ensure(item, priority);
@@ -537,6 +539,7 @@ export class AssetCache {
         continue;
       }
       entry.predicted = true;
+      entry.express = priority === 1;
       if (entry.state === "queued" && entry.priority >= 2) {
         this.dequeue(entry);
         const lane = this._queues[entry.priority]!;
@@ -786,6 +789,7 @@ export class AssetCache {
       failedAt: 0,
       givenUp: false,
       predicted: false,
+      express: false,
       noticed: false,
       stale: false,
       waiters: [],
@@ -970,16 +974,20 @@ export class AssetCache {
     if (entry.state === "queued") {
       this.demote(entry);
     } else if (entry.state === "loading") {
-      entry.priority = entry.pins.size > 0 ? 1 : 2;
+      entry.priority = this.restingPriority(entry);
       this.freeSlot(entry);
     }
   }
 
   protected demote(entry: Entry): void {
     this.dequeue(entry);
-    entry.priority = entry.pins.size > 0 ? 1 : 2;
+    entry.priority = this.restingPriority(entry);
     this._queues[entry.priority]!.push(entry);
     this.discardUnwanted(entry);
+  }
+
+  protected restingPriority(entry: Entry): 1 | 2 {
+    return entry.pins.size > 0 || entry.express ? 1 : 2;
   }
 
   protected promoteInLane(entry: Entry): void {
@@ -1016,6 +1024,9 @@ export class AssetCache {
     if (priority >= 2 && this.gatePending()) {
       return false;
     }
+    if (entry.express && isFilteredSvg(entry.item) && this.filtersFull()) {
+      return false;
+    }
     if (isPredictedFilter(entry) && this.predictedFilterHeld()) {
       return false;
     }
@@ -1028,7 +1039,9 @@ export class AssetCache {
       return head ? 0 : -1;
     }
     const held =
-      head.priority === 0 ? this.filtersFull() : this.predictedFilterHeld();
+      head.priority === 0 || head.express
+        ? this.filtersFull()
+        : this.predictedFilterHeld();
     return held && isFilteredSvg(head.item)
       ? queue.findIndex((e) => !isFilteredSvg(e.item) && this.canStart(e))
       : -1;

@@ -425,6 +425,7 @@ export function installPlayerWorker(connection: MessageConnection) {
     const replaces =
       predicted != null &&
       (gameState.game?.module.assets.acceptHint([
+        { items: predicted.next, priority: 1 },
         { items: predicted.scene, priority: 2 },
         { items: predicted.successors, priority: 3 },
       ]) ??

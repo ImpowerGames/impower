@@ -769,13 +769,12 @@ describe("SceneAssetPredictor", () => {
       false,
       { audio: true, video: true },
     );
-    expect(playBatches).toHaveLength(1);
-    expect(playBatches[0]?.priority).toBe(2);
+    expect(playBatches.map((b) => b.priority)).toEqual([1, 2]);
     expect(playBatches[0]?.items.map(assetItemKey)).toEqual([
       "/img/p1.png",
-      "/img/p2.png",
       "aud:bgm",
     ]);
+    expect(playBatches[1]?.items.map(assetItemKey)).toEqual(["/img/p2.png"]);
 
     const spillBatches = predictor.predictFrom(
       "A",
@@ -783,7 +782,7 @@ describe("SceneAssetPredictor", () => {
       false,
       { audio: true, video: true },
     );
-    expect(spillBatches.map((b) => b.priority)).toEqual([2, 3]);
+    expect(spillBatches.map((b) => b.priority)).toEqual([1, 3]);
     expect(spillBatches[0]?.items.map(assetItemKey)).toEqual(["/img/p2.png"]);
     expect(spillBatches[1]?.items.map(assetItemKey)).toEqual(["/img/b_bg.png"]);
 

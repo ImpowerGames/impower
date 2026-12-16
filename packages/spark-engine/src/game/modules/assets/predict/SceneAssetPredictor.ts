@@ -43,7 +43,7 @@ export interface PicturePreviewPort {
 }
 
 export interface PrefetchBatch {
-  priority: 2 | 3;
+  priority: 1 | 2 | 3;
   items: AssetItem[];
 }
 
@@ -75,7 +75,7 @@ export class SceneAssetPredictor {
 
   protected toPrefetchBatch(
     beats: readonly SceneBeat[],
-    priority: 2 | 3,
+    priority: 1 | 2 | 3,
     media: PredictedMedia,
   ): PrefetchBatch | null {
     if (beats.length === 0) {
@@ -117,13 +117,14 @@ export class SceneAssetPredictor {
     inclusive: boolean,
     media: PredictedMedia,
   ): PrefetchBatch[] {
-    const { scene, successors } = predictedBeats(
+    const { next, scene, successors } = predictedBeats(
       this._port.program.sceneAssets,
       flow,
       this.beatIndexFor(flow, address) + (inclusive ? 0 : 1),
       this._resolver.config.predict_distance,
     );
     return [
+      this.toPrefetchBatch(next, 1, media),
       this.toPrefetchBatch(scene, 2, media),
       this.toPrefetchBatch(successors, 3, media),
     ].filter((batch) => batch !== null);

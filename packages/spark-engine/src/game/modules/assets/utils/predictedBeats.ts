@@ -81,8 +81,18 @@ function successorBeats(
 }
 
 export interface PredictedBeats {
+  next: SceneBeat[];
   scene: SceneBeat[];
   successors: SceneBeat[];
+}
+
+function nextPictureLine(beats: SceneBeat[]): number {
+  const first = beats.findIndex((beat) => beat.image?.length || beat.layouts);
+  if (first < 0) {
+    return 0;
+  }
+  const text = beats.findIndex((beat, i) => i >= first && showsText(beat));
+  return (text < 0 ? first : text) + 1;
 }
 
 export function predictedBeats(
@@ -93,7 +103,7 @@ export function predictedBeats(
 ): PredictedBeats {
   const entry = sceneAssets?.[flow];
   if (!sceneAssets || !entry) {
-    return { scene: [], successors: [] };
+    return { next: [], scene: [], successors: [] };
   }
   let remaining = distance === 0 ? Number.POSITIVE_INFINITY : distance;
   const scene: SceneBeat[] = [];
@@ -104,11 +114,21 @@ export function predictedBeats(
       remaining--;
     }
   }
+  const successors =
+    remaining > 0 && distance !== 0
+      ? successorBeats(sceneAssets, flow, remaining)
+      : [];
+  const inScene = nextPictureLine(scene);
+  if (inScene > 0) {
+    return { next: scene.slice(0, inScene), scene: scene.slice(inScene), successors };
+  }
+  const later = nextPictureLine(successors);
+  if (later === 0) {
+    return { next: [], scene, successors };
+  }
   return {
-    scene,
-    successors:
-      remaining > 0 && distance !== 0
-        ? successorBeats(sceneAssets, flow, remaining)
-        : [],
+    next: [...scene, ...successors.slice(0, later)],
+    scene: [],
+    successors: successors.slice(later),
   };
 }

@@ -657,7 +657,7 @@ end
 
   const EXPECTED = {
     prefetched: [
-      [2, ["/file:/proj/nova.svg"]],
+      [1, ["/file:/proj/nova.svg"]],
       [3, ["/file:/proj/one.svg"]],
     ],
     drawn: [[{ target: "portrait", name: "nova", distance: 1, zoom: 1, scale: 1 }]],

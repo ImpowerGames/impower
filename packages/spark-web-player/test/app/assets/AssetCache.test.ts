@@ -127,6 +127,30 @@ describe("AssetCache", () => {
     expect(inFlight().some((i) => i.src === "/file:/i4.png?v=1")).toBe(false);
   });
 
+  it("loads the nearest predicted line's filtered SVG beside the shown line's, while the rest wait for the gate and go one at a time", async () => {
+    const { cache, inFlight } = makeCache();
+    const [shown, next, later, last] = filtered(4);
+    cache.hint([shown!]);
+    void cache.request([shown!], 0, "preview:0");
+    cache.predict([next!], 1, true);
+    cache.predict([later!, last!], 2, false);
+    expect(inFlight().map((i) => i.src)).toEqual([shown!.src, next!.src]);
+  });
+
+  it("keeps the nearest predicted line's picture in the express lane when the hint that named it moves on, within the filter cap", async () => {
+    const { cache, inFlight, finish } = makeCache();
+    const looks = filtered(8);
+    void cache.request(looks.slice(0, 6), 0, "preview:0");
+    cache.hint([looks[6]!]);
+    cache.predict([looks[6]!], 1, true);
+    cache.predict([looks[7]!], 2, false);
+    cache.hint([]);
+    const loading = () => inFlight().map((i) => i.src);
+    expect(loading()).toEqual(looks.slice(0, 6).map((i) => i.src));
+    await finish(looks[0]!.src);
+    expect(loading()).toEqual(looks.slice(1, 7).map((i) => i.src));
+  });
+
   it("loads one predicted filtered SVG at a time, beside the plain files predicted with it", async () => {
     const { cache, inFlight, finish } = makeCache();
     cache.prefetch([...filtered(4), ...images(2)], 3);

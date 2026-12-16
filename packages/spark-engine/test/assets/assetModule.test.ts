@@ -113,7 +113,7 @@ describe("AssetModule", () => {
     h.game.observeScene(h.game.locator.addressAt(MAIN_URI, 1));
     const prefetches = byMethod(h.messages, "assets/prefetch");
     expect(prefetches.length).toBeGreaterThan(0);
-    expect(prefetches[0].params.priority).toBe(2);
+    expect(prefetches[0].params.priority).toBe(1);
     const keys = prefetches.flatMap((m) => itemKeys(m));
     expect(keys).toContain("/file:/proj/room.png?v=1");
     expect(keys).toContain("/file:/proj/bunny.png?v=1");
@@ -134,24 +134,24 @@ describe("AssetModule", () => {
     expect(beats.map((b) => Boolean(b.text))).toEqual([false, false, true, false, true, false]);
     h.game.observeScene(beats[0]!.address);
     let prefetches = byMethod(h.messages, "assets/prefetch");
-    expect(prefetches.map((m) => m.params.priority)).toEqual([2, 3]);
+    expect(prefetches.map((m) => m.params.priority)).toEqual([1, 2, 3]);
     expect(itemKeys(prefetches[0])).toEqual([
       "/file:/proj/room.png?v=1",
-      "/file:/proj/bunny.png?v=1",
-      "/file:/proj/hat.png?v=1",
       "audio.theme",
     ]);
-    expect(itemKeys(prefetches[1])).toEqual(["/file:/proj/room2.png?v=1"]);
+    expect(itemKeys(prefetches[1])).toEqual([
+      "/file:/proj/bunny.png?v=1",
+      "/file:/proj/hat.png?v=1",
+    ]);
+    expect(itemKeys(prefetches[2])).toEqual(["/file:/proj/room2.png?v=1"]);
     h.reset();
     const bunny = beats.find((b) => b.image?.includes("bunny"))!;
     (h.game.module.assets as any).predictFrom("A", bunny.address, true);
     prefetches = byMethod(h.messages, "assets/prefetch");
-    expect(prefetches.map((m) => m.params.priority)).toEqual([2, 3]);
-    expect(itemKeys(prefetches[0])).toEqual([
-      "/file:/proj/bunny.png?v=1",
-      "/file:/proj/hat.png?v=1",
-    ]);
-    expect(itemKeys(prefetches[1])).toEqual(["/file:/proj/room2.png?v=1"]);
+    expect(prefetches.map((m) => m.params.priority)).toEqual([1, 2, 3]);
+    expect(itemKeys(prefetches[0])).toEqual(["/file:/proj/bunny.png?v=1"]);
+    expect(itemKeys(prefetches[1])).toEqual(["/file:/proj/hat.png?v=1"]);
+    expect(itemKeys(prefetches[2])).toEqual(["/file:/proj/room2.png?v=1"]);
   });
 
   it("makes a line wait for its images, then releases the line's pin", async () => {

@@ -1393,7 +1393,7 @@ end
     assets.forgetPrediction();
     assets.onEnterScene("A", null, []);
     const prefetches = byMethod(h.messages, "assets/prefetch");
-    expect(prefetches.map((m) => m.params.priority)).toEqual([2]);
+    expect(prefetches.map((m) => m.params.priority)).toEqual([1]);
     expect(itemKeys(prefetches[0])).toEqual([src("hat")]);
   });
 
@@ -1415,7 +1415,7 @@ end
     h.game.observeScene(inB);
     const prefetches = byMethod(h.messages, "assets/prefetch");
     expect(prefetches.length).toBeGreaterThan(0);
-    expect(prefetches[0].params.priority).toBe(2);
+    expect(prefetches[0].params.priority).toBe(1);
     expect(itemKeys(prefetches[0])).toEqual([src("room2")]);
   });
 
@@ -1441,9 +1441,9 @@ end
         itemKeys(m),
       ]);
     };
-    expect(shownAfter("room")).toEqual([[true, 2, [src("bunny")]]]);
-    expect(shownAfter("bunny")).toEqual([[true, 2, [src("hat")]]]);
-    expect(shownAfter("dog")).toEqual([[true, 3, [src("room2")]]]);
+    expect(shownAfter("room")).toEqual([[true, 1, [src("bunny")]]]);
+    expect(shownAfter("bunny")).toEqual([[true, 1, [src("hat")]]]);
+    expect(shownAfter("dog")).toEqual([[true, 1, [src("room2")]]]);
   });
 
   it("clears the last prediction once when the beats ahead load nothing", async () => {
@@ -1483,9 +1483,9 @@ end
     const beats = h.game.program.sceneAssets!["A"]!.beats;
     h.game.observeScene(beats[0]!.address);
     const prefetches = byMethod(h.messages, "assets/prefetch");
-    expect(prefetches).toHaveLength(1);
-    expect(prefetches[0].params.priority).toBe(2);
-    expect(itemKeys(prefetches[0])).toEqual([src("room"), src("bunny")]);
+    expect(prefetches.map((m) => m.params.priority)).toEqual([1, 2]);
+    expect(itemKeys(prefetches[0])).toEqual([src("room")]);
+    expect(itemKeys(prefetches[1])).toEqual([src("bunny")]);
   });
 
   it("finds the beat at or before an address", () => {

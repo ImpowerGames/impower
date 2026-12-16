@@ -50,7 +50,7 @@ interface CollectedLoadPlan {
 
 export interface PredictedBatch {
   items: AssetItem[];
-  priority: 2 | 3;
+  priority: 1 | 2 | 3;
 }
 
 export class AssetPinCoordinator {
