@@ -104,15 +104,33 @@ node .agents/skills/drive-web-editor/driver.mjs measure --project <dir-or-zip> -
 With `--click --from <N>` (I-3426), each sample times a mouse click on `--line` after the caret stood on `--from`; `--word` is not needed and nothing is edited. Before each sample the run scrolls `--line` to the middle of the editor, puts the caret on `--from` as a user's selection without scrolling, and waits until the preview stands there; it then clicks `--line` with the mouse, so the two lines may lie any distance apart. With `--fixture`, `--line` defaults to the fixture's target line, and a `--from` equal to the line clicked is refused. Per sample, timed from the click's `pointerdown`:
 
 - `reached`: the first `preview/didChangeGameState` whose position is the clicked line.
-- `ms`: the second animation frame of the editor page after that state, so a long task in the player frame that follows the state delays it. This is the click-to-painted figure.
+- `fired`: the `beat fired` mark of the beat the click showed, which comes before or after `reached`. `beatLine` is the line that beat starts on, as the mark names it.
+- `ms`: the end of the first frame that shows the beat: the frame the beat fired in, or the next one when it fired between frames. This is the click-to-painted figure.
 - `clickToEvent`: from the `pointerdown`'s stamp to its listener running, which is the page's own input delay.
-- `phases`, `paths` and `longtasks` as for a suggestion.
+- `phases`, `paths` and `longtasks` as for a suggestion, with `phases` up to the paint and the beat's own wait under `beat wait`.
 
-A sample whose click put the caret on another line, whose preview never reached the line, or that reached it with no frame after, fails with that cause. The first route of a run is a search from the top of the scene, which the player's worker restarts after 3 seconds without yielding (`WORKER_HANG_AFTER_MS`) and then never routes to that line again; on a loaded machine the run then stops with `the preview never reached line <from>`, and the timing has to wait for a quieter machine.
+A sample whose click put the caret on another line, whose preview never reached the line, whose line shows the beat that was on screen already, or whose beat no finished frame followed, fails with that cause. The first route of a run is a search from the top of the scene, which the player's worker restarts after 3 seconds without yielding (`WORKER_HANG_AFTER_MS`) and then never routes to that line again; on a loaded machine the run then stops with `the preview never reached line <from>`, and the timing has to wait for a quieter machine.
 
 ```bash
 node .agents/skills/drive-web-editor/driver.mjs measure --project <dir-or-zip> --click --from 3524 --line 3535 --budget 100
 ```
+
+### In the browser: clicking down a scene
+
+`--walk <first>-<last>` (I-3552) clicks down a range of lines of `main.sd`, in order and each once, with `--pace <ms>` (default 1000) from one click to the next whether or not the last one has painted. The range stays in one scene, and `--line`, `--word`, `--from` and `--samples` are refused, since the range names the lines. The caret first stands on the range's first clickable line until the preview shows it; that line is not timed, and the first `--warmup` clicks after it are discarded.
+
+```bash
+node .agents/skills/drive-web-editor/driver.mjs measure --project <dir-or-zip> --walk 3511-3571
+node .agents/skills/drive-web-editor/driver.mjs measure --project <dir-or-zip> --walk 3511-3571 --pace 300
+```
+
+One line is clicked per beat, the first line of a character's block included. `skipped` lists the other lines with the reason. Blank lines, the scene's own heading, comments, headings, lines of directives alone and the later lines of a block are not clicked. A line whose text does not say it shows no beat, such as a divert or an `if`, is clicked, and is listed once the preview shows another line's beat for it; that beat is then already on screen when its own line is clicked, so that line is listed too.
+
+Each sample carries its `line` and `text` and the fields of a `--click` sample. A click is matched to the beat its own line or block starts, so a late paint of the line before is never counted for it. A click whose paint had not finished when the next click came is `overtaken: true` and has no `ms`. At a short pace the slowest clicks are the ones overtaken, so read `summary.ms` beside `summary.overtaken`. `reached` is null when the line was reached only after the next click.
+
+`summary` covers the timed clicks: `ms` with `min`, `median`, `p90` (nearest rank) and `max`, the clocks, `phases` and `paths`, then `clicks`, `overtaken`, and the same figures apart for `firstPortrait`, the clicks that painted a portrait not yet visible in this run, and `otherLines`. `walk.gap` is the time between clicks as they arrived; a gap well over `--pace` means the machine did not keep the pace.
+
+### Budget
 
 `--budget <ms>` works with every mode but `--burst`, which reports no `ms`: the run fails, with `overBudget: true` in the report, when the median of `ms` over the measured samples is above it. I-3426's criterion is a click on the R&B project's `1447cd93` lines 3535 (dialogue), 3530 (action) and 3533 (directive) with the caret parked on 3524, under 100 ms.
 
