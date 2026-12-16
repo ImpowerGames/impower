@@ -28,9 +28,9 @@ const SCENES = 8;
 
 function screenplay(): string {
   const L: string[] = [];
-  L.push("define pace as config with");
+  L.push("define config.pace {");
   L.push("  speed = 5");
-  L.push("end");
+  L.push("}");
   L.push("");
   L.push("layout hud {");
   L.push("  column {");
@@ -181,8 +181,8 @@ describe("the reference validator's statements and items (#3387)", () => {
   it.each([
     {
       name: "a define another statement declares",
-      find: "define pace as config with",
-      replace: 'define image.rex {\n  src = "https://example.com/rex.png"\n}\n\ndefine pace as config with',
+      find: "define config.pace {",
+      replace: 'define image.rex {\n  src = "https://example.com/rex.png"\n}\n\ndefine config.pace {',
       reaches: "rex",
     },
     {
@@ -193,8 +193,8 @@ describe("the reference validator's statements and items (#3387)", () => {
     },
     {
       name: "a function another statement declares for a handler",
-      find: "define pace as config with",
-      replace: "function go_on()\nend\n\ndefine pace as config with",
+      find: "define config.pace {",
+      replace: "function go_on()\nend\n\ndefine config.pace {",
       reaches: "go_on",
     },
   ])("reaches a kept statement through $name", ({ find, replace, reaches }) => {
@@ -236,8 +236,8 @@ describe("the reference validator's statements and items (#3387)", () => {
       if (preview) {
         const { contentChanges } = change(
           text,
-          "define pace as config with",
-          'define image.rex {\n  src = "https://example.com/rex.png"\n}\n\ndefine pace as config with',
+          "define config.pace {",
+          'define image.rex {\n  src = "https://example.com/rex.png"\n}\n\ndefine config.pace {',
         );
         const previewed = quiet(() =>
           compiler.previewCompile({ root: { uri: URI }, textDocument: { uri: URI, version: 1 }, contentChanges, startFrom: { file: URI, line: 0 } } as never),
@@ -322,7 +322,7 @@ describe("what a statement read decides what an edit evaluates again (#3387)", (
     const compiler = project(STORY_TEXT, DEFINITIONS_TEXT);
     const before = compile(compiler, STORY);
     expect(mentions(before, gone)).toBe(1);
-    const after = edit(compiler, DEFINITIONS_TEXT, "end\n", `end\n${added}`, 2, DEFINITIONS);
+    const after = edit(compiler, DEFINITIONS_TEXT, "}\n", `}\n${added}`, 2, DEFINITIONS);
     const program = compile(compiler, STORY);
     expect(mentions(program, gone)).toBe(0);
     expect(work(compiler).evaluatedIn[STORY]).toBe(1);

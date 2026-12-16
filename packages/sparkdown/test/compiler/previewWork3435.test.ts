@@ -60,7 +60,7 @@ describe("a compile after a new look keeps the work it did for the looks it alre
 
   test("a changed recipe gives every look new references", () => {
     const first = session(SCRIPT).compile().morphs!;
-    const changed = session(`${blinkScript("  fallback = cut\n")}\n[[bunny]]\n[[bunny:eyes.closed]]\n`).compile().morphs!;
+    const changed = session(`${blinkScript('  fallback = "cut"\n')}\n[[bunny]]\n[[bunny:eyes.closed]]\n`).compile().morphs!;
     expect(changed.variants["bunny"]![0]!.key).not.toBe(first.variants["bunny"]![0]!.key);
   });
 });
@@ -113,7 +113,7 @@ describe("finding declarations by their keyword finds what a walk of the whole t
   });
 
   test("a declaration that is the whole document, with no newline after it, is found", () => {
-    const text = "define theme.dusk {\n  color = \"#112233\"\n}";
+    const text = "theme dusk {\n  color = #112233\n}";
     const { compiler, compile } = session(text);
     compile();
     const tree = compiler.documents.tree(URI)!;

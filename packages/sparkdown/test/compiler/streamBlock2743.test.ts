@@ -64,7 +64,7 @@ describe("the stream block (I-2743)", () => {
   });
 
   test("`define NAME as stream` is refused with the form a stream is declared with", () => {
-    const source = `${PHONE}\ndefine stream.phone {\n  advance = "auto"\n}\n${SCENE}`;
+    const source = `${PHONE}\ndefine phone as stream with\n  advance = "auto"\nend\n${SCENE}`;
     const line = source.split("\n").findIndex((text) => text.startsWith("define phone"));
     expect(compiled(source).found).toEqual([
       {
@@ -79,7 +79,7 @@ describe("the stream block (I-2743)", () => {
 
   test("a stream block that names no layout is warned at its name", () => {
     const source = `${PHONE}\ndefine stream.phnoe {\n  advance = "auto"\n}\n${SCENE}`;
-    const line = source.split("\n").findIndex((text) => text.startsWith("stream phnoe"));
+    const line = source.split("\n").findIndex((text) => text.startsWith("define stream.phnoe"));
     expect(compiled(source).found).toEqual([
       { severity: 2, line, word: "phnoe", message: "No layout is named `phnoe`." },
     ]);
@@ -90,21 +90,21 @@ describe("the stream block (I-2743)", () => {
     const lines = source.split("\n");
     const at = (text: string) => lines.findIndex((line) => line.trim().startsWith(text));
     expect(compiled(source).found.map(({ line, word, severity }) => [line, word, severity])).toEqual([
-      [at("advance"), "sometimes", 1],
-      [at("pause"), "soon", 1],
+      [at("advance"), '"sometimes"', 1],
+      [at("pause"), '"soon"', 1],
       [at("clearing"), "clearing", 1],
     ]);
   });
 
   test("a pause written as a number of seconds or in milliseconds compiles", () => {
-    for (const pause of ["1", "600ms", ".5s", "2.5s"]) {
-      expect(compiled(`${PHONE}\nstream phone {\n  pause = ${pause}\n}\n${SCENE}`).found, pause).toEqual([]);
+    for (const pause of ["1", '"600ms"', '".5s"', '"2.5s"']) {
+      expect(compiled(`${PHONE}\ndefine stream.phone {\n  pause = ${pause}\n}\n${SCENE}`).found, pause).toEqual([]);
     }
   });
 
   test("a pause the game could not read as a time is reported at its value", () => {
-    for (const pause of ["1.s", "-1s", "-1"]) {
-      const source = `${PHONE}\nstream phone {\n  pause = ${pause}\n}\n${SCENE}`;
+    for (const pause of ['"1.s"', '"-1s"', "-1"]) {
+      const source = `${PHONE}\ndefine stream.phone {\n  pause = ${pause}\n}\n${SCENE}`;
       const line = source.split("\n").findIndex((text) => text.trim().startsWith("pause"));
       expect(
         compiled(source).found.map(({ line, word, severity }) => [line, word, severity]),

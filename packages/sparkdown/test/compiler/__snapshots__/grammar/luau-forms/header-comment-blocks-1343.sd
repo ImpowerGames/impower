@@ -1,4 +1,4 @@
-define style.banner {
+define --[[ note ]] style.banner {
   color = "red"
 }
 

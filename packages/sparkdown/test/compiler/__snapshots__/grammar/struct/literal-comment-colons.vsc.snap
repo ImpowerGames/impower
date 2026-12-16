@@ -1,103 +1,97 @@
-text.source.sparkdown [0..130]
- ├─ meta.theme.luau [0..14]
- │   ├─ keyword.control.theme.luau [0..5]: "theme"
- │   ├─ punctuation.whitespace.optional.sd [5..6]: " "
- │   └─ meta.embedded.block.luau [6..14]
- │       ├─ entity.name.type.define.luau [6..12]: "sample"
- │       ├─ punctuation.whitespace.sd [12..13]: " "
- │       └─ punctuation.definition.template-expression.begin.sd [13..14]: "{"
- ├─ Newline [14..15]: "\n"
- ├─ meta.theme.luau [15..23]
- │   └─ meta.embedded.block.luau [15..23]
- │       ├─ entity.name.type.class.view.sd [15..21]: "values"
- │       ├─ punctuation.whitespace.sd [21..22]: " "
- │       └─ punctuation.definition.template-expression.begin.sd [22..23]: "{"
- ├─ Newline [23..24]: "\n"
- ├─ meta.theme.luau [24..33]
- │   └─ meta.embedded.block.luau [24..33]
- │       ├─ constant.numeric.sd [24..25]
- │       │   └─ constant.numeric.sd [24..25]: "2"
- │       └─ comment.line.double-dash.luau [25..33]
- │           ├─ comment.luau [25..27]: "--"
- │           └─ punctuation.definition.comment.content.sd [27..33]: " note:"
- ├─ Newline [33..34]: "\n"
- ├─ meta.theme.luau [34..46]
- │   └─ meta.embedded.block.luau [34..46]
- │       ├─ constant.language.boolean.true.sd [34..38]
- │       │   └─ constant.language.boolean.true.sd [34..38]: "true"
- │       └─ comment.line.double-slash.sd [38..46]
- │           ├─ punctuation.definition.comment.sd [38..40]: "//"
- │           └─ comment.line.double-slash.content.sd [40..46]: " note:"
- ├─ Newline [46..47]: "\n"
- ├─ meta.theme.luau [47..59]
- │   └─ meta.embedded.block.luau [47..59]
- │       ├─ string.quoted.double.sd [47..51]
- │       │   ├─ punctuation.definition.string.begin.sd [47..48]: "\""
- │       │   ├─ markup.raw.whitespace.sd [48..49]: "h"
- │       │   ├─ markup.raw.whitespace.sd [49..50]: "i"
- │       │   └─ punctuation.definition.string.end.sd [50..51]: "\""
- │       └─ comment.line.double-dash.luau [51..59]
- │           ├─ comment.luau [51..53]: "--"
- │           └─ punctuation.definition.comment.content.sd [53..59]: " note:"
- ├─ Newline [59..60]: "\n"
- ├─ meta.theme.luau [60..72]
- │   └─ meta.embedded.block.luau [60..72]
- │       ├─ string.quoted.double.sd [60..64]
- │       │   ├─ punctuation.definition.string.begin.sd [60..61]: "\""
- │       │   ├─ markup.raw.whitespace.sd [61..62]: "h"
- │       │   ├─ markup.raw.whitespace.sd [62..63]: "i"
- │       │   └─ punctuation.definition.string.end.sd [63..64]: "\""
- │       └─ comment.line.double-slash.sd [64..72]
- │           ├─ punctuation.definition.comment.sd [64..66]: "//"
- │           └─ comment.line.double-slash.content.sd [66..72]: " note:"
- ├─ Newline [72..73]: "\n"
- ├─ meta.theme.luau [73..83]
- │   └─ meta.embedded.block.luau [73..83]
- │       ├─ constant.numeric.sd [73..74]
- │       │   └─ constant.numeric.sd [73..74]: "2"
- │       └─ comment.line.double-dash.luau [74..83]
- │           ├─ punctuation.whitespace.sd [74..75]: " "
- │           ├─ comment.luau [75..77]: "--"
- │           └─ punctuation.definition.comment.content.sd [77..83]: " note:"
- ├─ Newline [83..84]: "\n"
- ├─ meta.theme.luau [84..97]
- │   └─ meta.embedded.block.luau [84..97]
- │       ├─ constant.language.boolean.true.sd [84..88]
- │       │   └─ constant.language.boolean.true.sd [84..88]: "true"
- │       └─ comment.line.double-slash.sd [88..97]
- │           ├─ punctuation.whitespace.sd [88..89]: " "
- │           ├─ punctuation.definition.comment.sd [89..91]: "//"
- │           └─ comment.line.double-slash.content.sd [91..97]: " note:"
- ├─ Newline [97..98]: "\n"
- ├─ meta.theme.luau [98..111]
- │   └─ meta.embedded.block.luau [98..111]
- │       ├─ string.quoted.double.sd [98..102]
- │       │   ├─ punctuation.definition.string.begin.sd [98..99]: "\""
- │       │   ├─ markup.raw.whitespace.sd [99..100]: "h"
- │       │   ├─ markup.raw.whitespace.sd [100..101]: "i"
- │       │   └─ punctuation.definition.string.end.sd [101..102]: "\""
- │       └─ comment.line.double-dash.luau [102..111]
- │           ├─ punctuation.whitespace.sd [102..103]: " "
- │           ├─ comment.luau [103..105]: "--"
- │           └─ punctuation.definition.comment.content.sd [105..111]: " note:"
- ├─ Newline [111..112]: "\n"
- ├─ meta.theme.luau [112..125]
- │   └─ meta.embedded.block.luau [112..125]
- │       ├─ string.quoted.double.sd [112..116]
- │       │   ├─ punctuation.definition.string.begin.sd [112..113]: "\""
- │       │   ├─ markup.raw.whitespace.sd [113..114]: "h"
- │       │   ├─ markup.raw.whitespace.sd [114..115]: "i"
- │       │   └─ punctuation.definition.string.end.sd [115..116]: "\""
- │       └─ comment.line.double-slash.sd [116..125]
- │           ├─ punctuation.whitespace.sd [116..117]: " "
- │           ├─ punctuation.definition.comment.sd [117..119]: "//"
- │           └─ comment.line.double-slash.content.sd [119..125]: " note:"
- ├─ Newline [125..126]: "\n"
- ├─ meta.theme.luau [126..127]
- │   └─ meta.embedded.block.luau [126..127]
- │       └─ punctuation.definition.template-expression.end.sd [126..127]: "}"
- ├─ Newline [127..128]: "\n"
- ├─ meta.theme.luau [128..129]
- │   └─ meta.embedded.block.luau [128..129]
- │       └─ punctuation.definition.template-expression.end.sd [128..129]: "}"
- └─ Newline [129..130]: "\n"
+text.source.sparkdown [0..137]
+ ├─ meta.function.luau [0..21]
+ │   ├─ keyword.control.define.luau [0..6]: "define"
+ │   ├─ punctuation.whitespace.optional.sd [6..7]: " "
+ │   ├─ entity.name.type.define.kind.luau [7..12]: "theme"
+ │   ├─ meta.template.expression.accessor.sd [12..13]: "."
+ │   ├─ entity.name.type.define.luau [13..19]: "sample"
+ │   ├─ punctuation.whitespace.extra.sd [19..20]: " "
+ │   └─ meta.embedded.block.luau [20..21]
+ │       └─ punctuation.definition.template-expression.begin.sd [20..21]: "{"
+ ├─ Newline [21..22]: "\n"
+ ├─ meta.function.luau [22..30]
+ │   └─ meta.embedded.block.luau [22..30]
+ │       ├─ variable.other.readwrite.luau [22..28]: "values"
+ │       ├─ punctuation.whitespace.optional.sd [28..29]: " "
+ │       └─ punctuation.definition.template-expression.begin.sd [29..30]: "{"
+ ├─ Newline [30..31]: "\n"
+ ├─ meta.function.luau [31..40]
+ │   └─ meta.embedded.block.luau [31..40]
+ │       ├─ constant.numeric.decimal.luau [31..32]: "2"
+ │       └─ comment.line.double-dash.luau [32..40]
+ │           ├─ comment.luau [32..34]: "--"
+ │           └─ punctuation.definition.comment.content.sd [34..40]: " note:"
+ ├─ Newline [40..41]: "\n"
+ ├─ meta.function.luau [41..53]
+ │   └─ meta.embedded.block.luau [41..53]
+ │       ├─ constant.language.boolean.luau [41..45]: "true"
+ │       └─ comment.line.double-dash.luau [45..53]
+ │           ├─ comment.luau [45..47]: "--"
+ │           └─ punctuation.definition.comment.content.sd [47..53]: " note:"
+ ├─ Newline [53..54]: "\n"
+ ├─ meta.function.luau [54..66]
+ │   └─ meta.embedded.block.luau [54..66]
+ │       ├─ string.quoted.double.luau [54..58]
+ │       │   ├─ punctuation.definition.string.double.begin.sd [54..55]: "\""
+ │       │   ├─ markup.raw.text.sd [55..57]: "hi"
+ │       │   └─ punctuation.definition.string.double.end.sd [57..58]: "\""
+ │       └─ comment.line.double-dash.luau [58..66]
+ │           ├─ comment.luau [58..60]: "--"
+ │           └─ punctuation.definition.comment.content.sd [60..66]: " note:"
+ ├─ Newline [66..67]: "\n"
+ ├─ meta.function.luau [67..79]
+ │   └─ meta.embedded.block.luau [67..79]
+ │       ├─ string.quoted.double.luau [67..71]
+ │       │   ├─ punctuation.definition.string.double.begin.sd [67..68]: "\""
+ │       │   ├─ markup.raw.text.sd [68..70]: "hi"
+ │       │   └─ punctuation.definition.string.double.end.sd [70..71]: "\""
+ │       └─ comment.line.double-dash.luau [71..79]
+ │           ├─ comment.luau [71..73]: "--"
+ │           └─ punctuation.definition.comment.content.sd [73..79]: " note:"
+ ├─ Newline [79..80]: "\n"
+ ├─ meta.function.luau [80..90]
+ │   └─ meta.embedded.block.luau [80..90]
+ │       ├─ constant.numeric.decimal.luau [80..81]: "2"
+ │       ├─ punctuation.whitespace.optional.sd [81..82]: " "
+ │       └─ comment.line.double-dash.luau [82..90]
+ │           ├─ comment.luau [82..84]: "--"
+ │           └─ punctuation.definition.comment.content.sd [84..90]: " note:"
+ ├─ Newline [90..91]: "\n"
+ ├─ meta.function.luau [91..104]
+ │   └─ meta.embedded.block.luau [91..104]
+ │       ├─ constant.language.boolean.luau [91..95]: "true"
+ │       ├─ punctuation.whitespace.optional.sd [95..96]: " "
+ │       └─ comment.line.double-dash.luau [96..104]
+ │           ├─ comment.luau [96..98]: "--"
+ │           └─ punctuation.definition.comment.content.sd [98..104]: " note:"
+ ├─ Newline [104..105]: "\n"
+ ├─ meta.function.luau [105..118]
+ │   └─ meta.embedded.block.luau [105..118]
+ │       ├─ string.quoted.double.luau [105..110]
+ │       │   ├─ punctuation.definition.string.double.begin.sd [105..106]: "\""
+ │       │   ├─ markup.raw.text.sd [106..108]: "hi"
+ │       │   ├─ punctuation.definition.string.double.end.sd [108..109]: "\""
+ │       │   └─ punctuation.whitespace.optional.sd [109..110]: " "
+ │       └─ comment.line.double-dash.luau [110..118]
+ │           ├─ comment.luau [110..112]: "--"
+ │           └─ punctuation.definition.comment.content.sd [112..118]: " note:"
+ ├─ Newline [118..119]: "\n"
+ ├─ meta.function.luau [119..132]
+ │   └─ meta.embedded.block.luau [119..132]
+ │       ├─ string.quoted.double.luau [119..124]
+ │       │   ├─ punctuation.definition.string.double.begin.sd [119..120]: "\""
+ │       │   ├─ markup.raw.text.sd [120..122]: "hi"
+ │       │   ├─ punctuation.definition.string.double.end.sd [122..123]: "\""
+ │       │   └─ punctuation.whitespace.optional.sd [123..124]: " "
+ │       └─ comment.line.double-dash.luau [124..132]
+ │           ├─ comment.luau [124..126]: "--"
+ │           └─ punctuation.definition.comment.content.sd [126..132]: " note:"
+ ├─ Newline [132..133]: "\n"
+ ├─ meta.function.luau [133..134]
+ │   └─ meta.embedded.block.luau [133..134]
+ │       └─ punctuation.definition.template-expression.end.sd [133..134]: "}"
+ ├─ Newline [134..135]: "\n"
+ ├─ meta.function.luau [135..136]
+ │   └─ meta.embedded.block.luau [135..136]
+ │       └─ punctuation.definition.template-expression.end.sd [135..136]: "}"
+ └─ Newline [136..137]: "\n"

@@ -61,17 +61,17 @@ function messagesAfterEdit(base: string, find: string, insert: string) {
   return { before, after };
 }
 
-const ANCESTRY = (root: string) => `define widget with
+const ANCESTRY = (root: string) => `define widget {
   size = 1
-end
+}
 
-define companion as ${root} with
+define ${root}.companion {
   trust = 1
-end
+}
 
-define hero as companion with
+define companion.hero {
   name = "HERO"
-end
+}
 
 scene start
   HERO:
@@ -81,14 +81,14 @@ end
 
 describe("an edit that changes whether a define descends from character (#3397)", () => {
   test("reparenting its parent onto character clears the cue warning on the next compile", () => {
-    expect(messagesAfterEdit(ANCESTRY("widget"), "companion as widget", "companion as character")).toEqual({
+    expect(messagesAfterEdit(ANCESTRY("widget"), "widget.companion", "character.companion")).toEqual({
       before: ["Cannot find character named `HERO`"],
       after: [],
     });
   });
 
   test("reparenting its parent away from character brings the cue warning back on the next compile", () => {
-    expect(messagesAfterEdit(ANCESTRY("character"), "companion as character", "companion as widget")).toEqual({
+    expect(messagesAfterEdit(ANCESTRY("character"), "character.companion", "widget.companion")).toEqual({
       before: [],
       after: ["Cannot find character named `HERO`"],
     });

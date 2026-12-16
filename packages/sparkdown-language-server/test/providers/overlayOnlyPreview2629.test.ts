@@ -7,17 +7,17 @@ import { getVariantPicture } from "../../src/utils/providers/getVariantPicture";
 
 const MAIN = "file:///project/main.sd";
 
-const morph = (from: string, to: string) => `morph lid_rest {
-  blend = cut
+const morph = (from: string, to: string) => `define morph.lid_rest {
+  blend = "cut"
   keyframes {
-    from {
+    (from) {
       lids {
-        state = ${from}
+        state = "${from}"
       }
     }
-    to {
+    (to) {
       lids {
-        state = ${to}
+        state = "${to}"
       }
     }
   }

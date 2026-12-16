@@ -3,10 +3,10 @@ import { formatSource } from "./formatSource";
 
 describe("Format Document spaces a header's block comments", () => {
   test.each([
-    ["define style.banner {\n  color = \"red\"\n}\n", "define style.banner {\n  color = \"red\"\n}\n"],
-    ["define animation.fade {\n}\n", "define animation.fade {\n}\n"],
-    ["define theme.t {\n}\n", "define theme.t {\n}\n"],
-    ["define morph.m {\n}\n", "define morph.m {\n}\n"],
+    ["style   --[[c]]  banner {\n  color = red\n}\n", "style --[[c]] banner {\n  color = red\n}\n"],
+    ["animation   --[[c]]  fade {\n}\n", "animation --[[c]] fade {\n}\n"],
+    ["theme   --[[c]]  t {\n}\n", "theme --[[c]] t {\n}\n"],
+    ["morph  --[[c]]   --[=[d]=]  m {\n}\n", "morph --[[c]] --[=[d]=] m {\n}\n"],
     ["layout   --[[c]]  hud {\n}\n", "layout --[[c]] hud {\n}\n"],
     ["screen   --[[c]]  scr {\n}\n", "screen --[[c]] scr {\n}\n"],
     ["component   --[[c]]  card {\n}\n", "component --[[c]] card {\n}\n"],

@@ -7,5 +7,5 @@ define morph.blink {
   clips {
     { between { "eyelash-right", "eyelash-top-right" }, targets { "eyeball-white-left", "pupil-left" } }
   }
-  paints = { { targets { "a" }, state = "eyes.closed", fill = "red" }, { targets { "b" }, state = "eyes.closed", fill = "blue" } }
+  paints { { targets { "a" }, state = "eyes.closed", fill = "red" }, { targets { "b" }, state = "eyes.closed", fill = "blue" } }
 }

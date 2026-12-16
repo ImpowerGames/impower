@@ -18,7 +18,7 @@ text.source.sparkdown [0..196]
  │       ├─ constant.numeric.sd [29..31]: "16"
  │       ├─ punctuation.whitespace.required.sd [31..32]: " "
  │       ├─ variable.other.constant.attribute.style.sd [32..33]: "#"
- │       ├─ variable.other.constant.attribute.style.sd [33..44]: "child-align"
+ │       ├─ variable.other.constant.attribute.style.sd [33..44]: "child_align"
  │       ├─ keyword.operator.assignment.sd [44..45]: "="
  │       ├─ string.unquoted.sd [45..51]: "center"
  │       ├─ punctuation.whitespace.sd [51..52]: " "
@@ -48,7 +48,7 @@ text.source.sparkdown [0..196]
  │       ├─ entity.name.type.class.view.sd [79..82]: "row"
  │       ├─ punctuation.whitespace.required.sd [82..83]: " "
  │       ├─ variable.other.constant.attribute.style.sd [83..84]: "#"
- │       ├─ variable.other.constant.attribute.style.sd [84..100]: "background-color"
+ │       ├─ variable.other.constant.attribute.style.sd [84..100]: "background_color"
  │       ├─ keyword.operator.assignment.sd [100..101]: "="
  │       ├─ meta.template.expression.luau [101..113]
  │       │   ├─ punctuation.definition.template-expression.begin.sd [101..102]: "{"

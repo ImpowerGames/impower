@@ -1,23 +1,24 @@
-text.source.sparkdown [0..57]
- ├─ meta.function.luau [0..30]
+text.source.sparkdown [0..52]
+ ├─ meta.function.luau [0..27]
  │   ├─ keyword.control.define.luau [0..6]: "define"
  │   ├─ punctuation.whitespace.optional.sd [6..7]: " "
- │   ├─ entity.name.type.define.luau [7..14]: "display"
- │   ├─ punctuation.whitespace.optional.sd [14..15]: " "
- │   ├─ entity.name.type.define.parent.luau [15..25]: "typewriter"
- │   ├─ punctuation.whitespace.optional.sd [25..26]: " "
- │   └─ keyword.control.as.luau [26..30]: "with"
- ├─ Newline [30..31]: "\n"
- ├─ meta.function.luau [31..52]
- │   └─ meta.embedded.block.luau [31..52]
- │       ├─ punctuation.whitespace.optional.sd [31..33]: "  "
- │       ├─ variable.other.readwrite.luau [33..45]: "letter_pause"
- │       ├─ punctuation.whitespace.optional.sd [45..46]: " "
- │       ├─ keyword.operator.assignment.luau [46..47]: "="
- │       ├─ punctuation.whitespace.optional.sd [47..48]: " "
- │       └─ constant.numeric.decimal.luau [48..52]: "0.04"
- ├─ Newline [52..53]: "\n"
- ├─ meta.function.luau [53..56]
- │   └─ meta.embedded.block.luau [53..56]
- │       └─ keyword.control.end.luau [53..56]: "end"
- └─ Newline [56..57]: "\n"
+ │   ├─ entity.name.type.define.kind.luau [7..17]: "typewriter"
+ │   ├─ meta.template.expression.accessor.sd [17..18]: "."
+ │   ├─ entity.name.type.define.luau [18..25]: "display"
+ │   ├─ punctuation.whitespace.extra.sd [25..26]: " "
+ │   └─ meta.embedded.block.luau [26..27]
+ │       └─ punctuation.definition.template-expression.begin.sd [26..27]: "{"
+ ├─ Newline [27..28]: "\n"
+ ├─ meta.function.luau [28..49]
+ │   └─ meta.embedded.block.luau [28..49]
+ │       ├─ punctuation.whitespace.optional.sd [28..30]: "  "
+ │       ├─ variable.other.readwrite.luau [30..42]: "letter_pause"
+ │       ├─ punctuation.whitespace.optional.sd [42..43]: " "
+ │       ├─ keyword.operator.assignment.luau [43..44]: "="
+ │       ├─ punctuation.whitespace.optional.sd [44..45]: " "
+ │       └─ constant.numeric.decimal.luau [45..49]: "0.04"
+ ├─ Newline [49..50]: "\n"
+ ├─ meta.function.luau [50..51]
+ │   └─ meta.embedded.block.luau [50..51]
+ │       └─ punctuation.definition.template-expression.end.sd [50..51]: "}"
+ └─ Newline [51..52]: "\n"

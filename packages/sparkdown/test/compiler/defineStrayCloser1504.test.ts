@@ -5,7 +5,7 @@ import { inPositionOrder, officialErrorList } from "./officialSyntax";
 import { messageOf } from "./luauSyntaxReadings";
 
 const URI = "inmemory:///main.sd";
-const HEADER = "define X with";
+const HEADER = "define X {";
 
 function newCompiler(text: string): SparkdownCompiler {
   const compiler = new SparkdownCompiler();
@@ -23,7 +23,7 @@ function errorsOf(compiler: SparkdownCompiler): string[] {
   );
 }
 
-const define = (body: string) => `${HEADER}\n${body}end\n`;
+const define = (body: string) => `${HEADER}\n${body}}\n`;
 
 const official = (body: string) =>
   officialErrorList(body).map((e) => e.replace(/^(\d+):(\d+)-(\d+):(\d+)/, (_, a, b, c, d) => `${+a + 1}:${b}-${+c + 1}:${d}`));

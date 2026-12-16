@@ -1,15 +1,15 @@
 define --[[ c ]] Person {
   name = "a"
 }
-define animation.fade {
+define --[=[ c ]=] animation.fade {
   keyframes {
     (from) { opacity = 0 }
   }
 }
-define theme.t {
+define --[[ a]b ]] theme.t {
   colors { primary = "red" }
 }
-define morph.m {
+define --[[ c ]] --[[ d ]] morph.m {
   method = "bend"
   keyframes {
     { offset = 0, eyes { state = "eyes.open" } }

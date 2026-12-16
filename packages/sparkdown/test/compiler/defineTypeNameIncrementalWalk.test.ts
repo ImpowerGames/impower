@@ -29,21 +29,21 @@ function fixture() {
   L.push("title: Define Type Fixture");
   L.push("author: Anonymous");
   L.push("");
-  L.push("define base_actor as object with");
+  L.push("define layer.base_actor as object {");
   L.push("  hp = 10");
-  L.push("end");
+  L.push("}");
   L.push("");
-  L.push("define hero as base_actor with");
+  L.push("define layer.hero as base_actor {");
   L.push(`  name = "Hero"`);
-  L.push("end");
+  L.push("}");
   L.push("");
-  L.push("define villain as base_actor with");
+  L.push("define layer.villain as base_actor {");
   L.push(`  name = "Villain"`);
-  L.push("end");
+  L.push("}");
   L.push("");
-  L.push("define spawner as object with");
+  L.push("define layer.spawner as object {");
   L.push("  rate = 1");
-  L.push("end");
+  L.push("}");
   L.push("");
   for (let b = 0; b < 12; b++) {
     L.push(`function build_${b}()`);
@@ -191,10 +191,10 @@ describe("define type names are collected incrementally (#649)", () => {
     let text = fixture();
     const registry = open(text);
 
-    text = replace(registry, text, "define spawner as object with", "define spawner as base_actor with");
+    text = replace(registry, text, "define layer.spawner as object {", "define layer.spawner as base_actor {");
     expect(names(registry)).toEqual(coldNames(registry));
 
-    text = replace(registry, text, "define spawner as base_actor with", "define maker as base_actor with");
+    text = replace(registry, text, "define layer.spawner as base_actor {", "define layer.maker as base_actor {");
     while (text.includes("new spawner()")) {
       text = replace(registry, text, "new spawner()", "new maker()");
     }
@@ -202,9 +202,9 @@ describe("define type names are collected incrementally (#649)", () => {
     expect(names(registry)).toContain("maker");
     expect(names(registry)).not.toContain("spawner");
 
-    text = replace(registry, text, "define hero as base_actor with", "define hero as object with");
-    text = replace(registry, text, "define villain as base_actor with", "define villain as object with");
-    text = replace(registry, text, "define maker as base_actor with", "define maker as object with");
+    text = replace(registry, text, "define layer.hero as base_actor {", "define layer.hero as object {");
+    text = replace(registry, text, "define layer.villain as base_actor {", "define layer.villain as object {");
+    text = replace(registry, text, "define layer.maker as base_actor {", "define layer.maker as object {");
     expect(names(registry)).toEqual(coldNames(registry));
     expect(names(registry)).not.toContain("base_actor");
 

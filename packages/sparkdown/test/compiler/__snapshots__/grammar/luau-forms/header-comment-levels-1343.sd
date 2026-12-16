@@ -1,13 +1,13 @@
-define style.banner {
+define --[=[ example ]] inside ]=] style.banner {
   color = "red"
 }
-define style.other {
+define --[==[ a ]=] b ]] c ]==] style.other {
   color = "blue"
 }
-define style.third {
+define --[=[a]]=] style.third {
   color = "green"
 }
-define style.fourth {
+define --[====[c]====] style.fourth {
   color = "green"
 }
 function --[=[a]]=] h(x: number) return x end

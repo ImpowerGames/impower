@@ -22,7 +22,7 @@ end
 define theme.open { color = "red"
     end
 
-define morph.blink {}
+define --[=[ note ]=] morph.blink {}
 
 screen tail {
   text "1"

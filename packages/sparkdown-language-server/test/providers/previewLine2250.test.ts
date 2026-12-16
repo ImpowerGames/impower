@@ -87,14 +87,14 @@ describe("the preview line request", () => {
 
   test("identifies a synth on its header and nested fields beside a same-named character", () => {
     const lines = linesOf([
-      "define bell as character with",
+      "define character.bell {",
       '  name = "Bell"',
-      "end",
-      "define bell as synth with",
+      "}",
+      "define synth.bell {",
       "  pitch = {",
       "    frequency = 660",
       "  }",
-      "end",
+      "}",
       SCENE,
     ].join("\n"));
     expect(lines(0)).toEqual({ kind: "setup" });

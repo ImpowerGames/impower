@@ -190,7 +190,7 @@ describe("the Sparkle guide's examples", () => {
 });
 
 const style = (rule: string) =>
-  `style dialogue {\n  ${rule} { color = red }\n}\n`;
+  `define style.dialogue {\n  (${rule}) { color = "red" }\n}\n`;
 const layout = (body: string) => `layout hud {\n  ${body}\n}\n`;
 
 describe("the guide's old-form check", () => {
@@ -198,7 +198,7 @@ describe("the guide's old-form check", () => {
     ["a `:` header", layout(`column:\n    text "a"`)],
     [
       "a `-` item",
-      `define animation.a {\n  keyframes {\n    -\n      opacity = 0\n  }\n}\n`,
+      `animation a {\n  keyframes {\n    -\n      opacity = 0\n  }\n}\n`,
     ],
   ])("reports %s", (_, source) => {
     expect(readDeclarations(source).oldForms).not.toEqual([]);

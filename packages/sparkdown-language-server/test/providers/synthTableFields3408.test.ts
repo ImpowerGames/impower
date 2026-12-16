@@ -76,14 +76,14 @@ describe("synth define table values offer their nested fields (#3408)", { timeou
   });
 
   it("keeps completing inside a table whose closing brace is not written yet", () => {
-    const result = labels("define chime as synth with\n  arpeggio = { steps = { { tone = 0, l@1\nend\n");
+    const result = labels("define synth.chime {\n  arpeggio = { steps = { { tone = 0, l@1\n}\n");
     expect(result).toEqual(expect.arrayContaining(["level", "phase", "shape"]));
     expect(result).not.toContain("tone");
   });
 
   it("keeps completing in an unclosed table at the end of the file", () => {
-    expect(labels("define chime as synth with\n  arpeggio = { st@1")).toEqual(expect.arrayContaining(["steps", "rate"]));
-    expect(labels("define chime as synth with\n  arpeggio = { steps = { { t@1")).toEqual(
+    expect(labels("define synth.chime {\n  arpeggio = { st@1")).toEqual(expect.arrayContaining(["steps", "rate"]));
+    expect(labels("define synth.chime {\n  arpeggio = { steps = { { t@1")).toEqual(
       expect.arrayContaining(["tone", "level", "phase", "shape"]),
     );
   });
@@ -94,7 +94,7 @@ describe("synth define table values offer their nested fields (#3408)", { timeou
     expect(afterComment).not.toContain("rate");
     expect(afterComment).not.toContain("envelope");
     expect(labels("define synth.chime {\n  arpeggio = { --[[ note ]] s@1 }\n}\n")).toContain("steps");
-    expect(labels("define chime as synth with\n  arpeggio = { rate = 4, -- st@1 }\nend\n")).not.toContain("steps");
+    expect(labels("define synth.chime {\n  arpeggio = { rate = 4, -- st@1 }\n}\n")).not.toContain("steps");
     expect(labels("define synth.chime {\n  arpeggio = {\n    --[[ a\n b ]]\n    st@1\n  }\n}\n")).toContain("steps");
   });
 
@@ -102,7 +102,7 @@ describe("synth define table values offer their nested fields (#3408)", { timeou
     for (const source of [
       "define synth.chime {\n  arpeggio = {\n    --[[\n      st@1\n    ]]\n  }\n}\n",
       "define synth.chime {\n  arpeggio = {\n    --[=[\n  st@1\n]=]\n  }\n}\n",
-      "define chime as synth with\n  arpeggio = {\n    --[[\n      st@1",
+      "define synth.chime {\n  arpeggio = {\n    --[[\n      st@1",
     ]) {
       expect(labels(source)).toEqual([]);
     }
@@ -111,7 +111,7 @@ describe("synth define table values offer their nested fields (#3408)", { timeou
   it("offers nothing inside a string and reads past strings before the entry", () => {
     for (const source of [
       "define synth.chime {\n  arpeggio = { direction = [[\n st@1\n]] }\n}\n",
-      "define chime as synth with\n  arpeggio = { direction = [[\n st@1",
+      "define synth.chime {\n  arpeggio = { direction = [[\n st@1",
       "define synth.chime {\n  arpeggio = { direction = \"st@1\" }\n}\n",
       "define synth.chime {\n  arpeggio = { \"st@1\" }\n}\n",
     ]) {
@@ -123,9 +123,9 @@ describe("synth define table values offer their nested fields (#3408)", { timeou
 
   it("offers nothing inside a positional long string", () => {
     for (const source of [
-      "define chime as synth with\n  arpeggio = { [[\n    st@1\n  ]] }\nend\n",
-      "define chime as synth with\n  arpeggio = { [=[st@1]=] }\nend\n",
-      "define chime as synth with\n  arpeggio = { [[\n    st@1",
+      "define synth.chime {\n  arpeggio = { [[\n    st@1\n  ]] }\n}\n",
+      "define synth.chime {\n  arpeggio = { [=[st@1]=] }\n}\n",
+      "define synth.chime {\n  arpeggio = { [[\n    st@1",
     ]) {
       expect(labels(source)).toEqual([]);
     }

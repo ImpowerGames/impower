@@ -40,7 +40,7 @@ describe("provider · animation property completion in brace bodies", () => {
   const ROOT = `define animation.fade {
   target = layer.self
   keyframes { (from) { opacity = 0 } }
-  "tim|"
+  tim|
 }
 `;
 
@@ -67,12 +67,12 @@ describe("provider · animation property completion in brace bodies", () => {
     for (const source of [
       `define animation.fade {
   timing {
-    "dur|"
+    dur|
   }
 }
 `,
       `define animation.fade {
-  timing { delay = 1, "dur|" }
+  timing { delay = 1, dur| }
 }
 `,
     ]) {
@@ -99,7 +99,7 @@ describe("provider · animation property completion in brace bodies", () => {
     };
     const labels = completeAt(
       `define animation.fade {
-  timing { easing = "|" }
+  timing { easing = | }
 }
 `,
       schemaProgram,
@@ -113,7 +113,7 @@ describe("provider · animation property completion in brace bodies", () => {
   timing { easing = "custom; dur|" }
 }
 `,
-      `animation fade {
+      `define animation.fade {
   timing { easing = "a { dur|" }
 }
 `,
@@ -126,8 +126,8 @@ describe("provider · animation property completion in brace bodies", () => {
   test("a single quote in a value is text, so the entry after its `;` completes", () => {
     for (const value of ["don't", "'tis", "ease-'", "ease[", "[data[a]"]) {
       const labels = completeAt(
-        `animation fade {
-  timing { easing = ${value}; dur| }
+        `define animation.fade {
+  timing { easing = "${value}", dur| }
 }
 `,
         program,

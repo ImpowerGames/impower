@@ -89,8 +89,8 @@ describe("a define body property reports every Luau error of its value once (I-1
 
   const BROKEN_BODY = "  y = print(1 2 3)\n  z = (1 +)\n";
   const BROKEN: [form: string, text: string, header: string][] = [
-    ["no name", `define\n${BROKEN_BODY}end\n`, "This define has no name"],
-    ["an unreadable name", `define 2hero with\n${BROKEN_BODY}end\n`, "`2` cannot be a define name"],
+    ["no name", `define {\n${BROKEN_BODY}}\n`, "This define has no name"],
+    ["an unreadable name", `define 2hero {\n${BROKEN_BODY}}\n`, "`2` cannot be a define name"],
     ["a missing end", `define X with\n${BROKEN_BODY}`, "Define is missing its closing `end` keyword"],
     ["a parent that cannot be read", `define X as true {\n${BROKEN_BODY}}\n`, "cannot be an `as` parent"],
     ["a missing `}`", `define X {\n${BROKEN_BODY}`, "missing its closing `}`"],

@@ -24,7 +24,7 @@ beforeAll(() => {
 
 describe("@showing is offered beside @show (#3129)", () => {
   it("offers @showing(...) at @sho with the hover's documentation", () => {
-    const { items, labels } = complete("define style.box {\n  \"@sho@1\"\n}\n");
+    const { items, labels } = complete("define style.box {\n  (@sho@1\n}\n");
     expect(labels).toEqual(expect.arrayContaining(["@show", "@showing(…)"]));
     const showing = items.find((item) => item.label === "@showing(…)");
     expect((showing?.textEdit as { newText: string }).newText).toBe("@showing($0)");
@@ -54,7 +54,7 @@ describe("@show(name) points to @showing(name) (#3129)", () => {
   });
 
   it.each(["@showing", "@showing: action"])("asks for parentheses after %s", (state) => {
-    const warning = messages(`style box {\n  ${state} {\n    opacity = 1\n  }\n}\n`).find((m) =>
+    const warning = messages(`define style.box {\n  (${state}) {\n    opacity = 1\n  }\n}\n`).find((m) =>
       m.startsWith("`@showing`"),
     );
     expect(warning).toBe(

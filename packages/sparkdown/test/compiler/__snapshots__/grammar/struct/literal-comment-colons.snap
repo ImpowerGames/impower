@@ -1,230 +1,207 @@
-sparkdown [0..130]
- ├─ LuauTheme [0..129]
- │   ├─ LuauTheme_begin [0..6]
- │   │   ├─ LuauTheme_begin_c1 0
+sparkdown [0..137]
+ ├─ LuauDefine [0..136]
+ │   ├─ LuauDefine_begin [0..20]
+ │   │   ├─ LuauDefine_begin_c1 0
  │   │   │   └─ OptionalWhitespace 0
- │   │   ├─ LuauTheme_begin_c2 [0..5]
- │   │   │   └─ LuauThemeKeyword [0..5]: "theme"
- │   │   └─ LuauTheme_begin_c3 [5..6]
- │   │       └─ LuauTheme_begin_c3 [5..6]
- │   │           └─ OptionalWhitespace [5..6]: " "
- │   ├─ LuauTheme_content [6..129]
- │   │   ├─ LuauAnimationThemeNameAndInheritance [6..13]
- │   │   │   ├─ LuauAnimationThemeNameAndInheritance_begin [6..12]
- │   │   │   │   └─ LuauAnimationThemeNameAndInheritance_begin_c1 [6..12]
- │   │   │   │       └─ LuauDefineName [6..12]: "sample"
- │   │   │   └─ LuauAnimationThemeNameAndInheritance_end [12..13]
- │   │   │       └─ LuauAnimationThemeNameAndInheritance_end_c1 [12..13]
- │   │   │           └─ Whitespace [12..13]: " "
- │   │   └─ LuauStructBraceBody [13..129]
- │   │       ├─ LuauStructBraceBody_begin [13..14]
- │   │       │   └─ LuauStructBraceBody_begin_c1 [13..14]
- │   │       │       └─ LuauStructBlockOpen [13..14]: "{"
- │   │       ├─ LuauStructBraceBody_content [14..128]
- │   │       │   ├─ Newline [14..15]: "\n"
- │   │       │   ├─ LuauStructBlock [15..127]
- │   │       │   │   ├─ LuauStructBlock_begin [15..22]
- │   │       │   │   │   ├─ LuauStructBlock_begin_c1 [15..21]
- │   │       │   │   │   │   └─ LuauStructBlockKey [15..21]
- │   │       │   │   │   │       └─ LuauStructBlockKey_c1 [15..21]
- │   │       │   │   │   │           └─ CustomComponentName [15..21]: "values"
- │   │       │   │   │   └─ LuauStructBlock_begin_c2 [21..22]
- │   │       │   │   │       └─ Whitespace [21..22]: " "
- │   │       │   │   ├─ LuauStructBlock_content [22..127]
- │   │       │   │   │   └─ LuauStructBlockBody [22..127]
- │   │       │   │   │       ├─ LuauStructBlockBody_begin [22..23]
- │   │       │   │   │       │   └─ LuauStructBlockBody_begin_c1 [22..23]
- │   │       │   │   │       │       └─ LuauStructBlockOpen [22..23]: "{"
- │   │       │   │   │       ├─ LuauStructBlockBody_content [23..126]
- │   │       │   │   │       │   ├─ Newline [23..24]: "\n"
- │   │       │   │   │       │   ├─ LuauStructListValue [24..33]
- │   │       │   │   │       │   │   ├─ LuauStructListValue_c1 [24..33]
- │   │       │   │   │       │   │   │   └─ StylingValue [24..33]
- │   │       │   │   │       │   │   │       ├─ StylingValue_c1 [24..25]
- │   │       │   │   │       │   │   │       │   └─ NumericFieldValue [24..25]
- │   │       │   │   │       │   │   │       │       ├─ NumericFieldValue_c1 [24..25]
- │   │       │   │   │       │   │   │       │       │   └─ NumberLiteral [24..25]: "2"
- │   │       │   │   │       │   │   │       │       └─ NumericFieldValue_c2 25
- │   │       │   │   │       │   │   │       ├─ StylingValue_c2 [25..33]
- │   │       │   │   │       │   │   │       │   └─ LuauLineComment [25..33]
- │   │       │   │   │       │   │   │       │       ├─ LuauLineComment_begin [25..27]
- │   │       │   │   │       │   │   │       │       │   ├─ LuauLineComment_begin_c1 25
- │   │       │   │   │       │   │   │       │       │   └─ LuauLineComment_begin_c2 [25..27]
- │   │       │   │   │       │   │   │       │       │       └─ LuauCommentMark [25..27]: "--"
- │   │       │   │   │       │   │   │       │       ├─ LuauLineComment_content [27..33]
- │   │       │   │   │       │   │   │       │       │   └─ LuauLineCommentContent [27..33]: " note:"
- │   │       │   │   │       │   │   │       │       └─ LuauLineComment_end 33
- │   │       │   │   │       │   │   │       ├─ StylingValue_c3 33
- │   │       │   │   │       │   │   │       ├─ StylingValue_c4 33
- │   │       │   │   │       │   │   │       ├─ StylingValue_c5 33
- │   │       │   │   │       │   │   │       ├─ StylingValue_c6 33
- │   │       │   │   │       │   │   │       └─ StylingValue_c7 33
- │   │       │   │   │       │   │   └─ LuauStructListValue_c2 33
- │   │       │   │   │       │   ├─ Newline [33..34]: "\n"
- │   │       │   │   │       │   ├─ LuauStructListValue [34..46]
- │   │       │   │   │       │   │   ├─ LuauStructListValue_c1 [34..38]
- │   │       │   │   │       │   │   │   └─ BooleanFieldValue [34..38]
- │   │       │   │   │       │   │   │       ├─ BooleanFieldValue_c1 [34..38]
- │   │       │   │   │       │   │   │       │   └─ BooleanTrue [34..38]: "true"
- │   │       │   │   │       │   │   │       └─ BooleanFieldValue_c2 38
- │   │       │   │   │       │   │   └─ LuauStructListValue_c2 [38..46]
- │   │       │   │   │       │   │       └─ LuauStructBlockValueComment [38..46]
- │   │       │   │   │       │   │           ├─ LuauStructBlockValueComment_c1 38
- │   │       │   │   │       │   │           ├─ LuauStructBlockValueComment_c2 [38..40]: "//"
- │   │       │   │   │       │   │           └─ LuauStructBlockValueComment_c3 [40..46]: " note:"
- │   │       │   │   │       │   ├─ Newline [46..47]: "\n"
- │   │       │   │   │       │   ├─ LuauStructListValue [47..59]
- │   │       │   │   │       │   │   ├─ LuauStructListValue_c1 [47..59]
- │   │       │   │   │       │   │   │   └─ StylingValue [47..59]
- │   │       │   │   │       │   │   │       ├─ StylingValue_c1 [47..51]
- │   │       │   │   │       │   │   │       │   └─ StringFieldValue [47..51]
- │   │       │   │   │       │   │   │       │       ├─ StringFieldValue_c1 [47..48]
- │   │       │   │   │       │   │   │       │       │   └─ PunctuationStringOpen [47..48]: "\""
- │   │       │   │   │       │   │   │       │       ├─ StringFieldValue_c2 [48..50]
- │   │       │   │   │       │   │   │       │       │   └─ PlainStringContent [48..50]
- │   │       │   │   │       │   │   │       │       │       └─ PlainStringContent_c1 [48..50]
- │   │       │   │   │       │   │   │       │       │           ├─ StringCharacter [48..49]: "h"
- │   │       │   │   │       │   │   │       │       │           └─ StringCharacter [49..50]: "i"
- │   │       │   │   │       │   │   │       │       ├─ StringFieldValue_c3 [50..51]
- │   │       │   │   │       │   │   │       │       │   └─ PunctuationStringClose [50..51]: "\""
- │   │       │   │   │       │   │   │       │       └─ StringFieldValue_c4 51
- │   │       │   │   │       │   │   │       ├─ StylingValue_c2 [51..59]
- │   │       │   │   │       │   │   │       │   └─ LuauLineComment [51..59]
- │   │       │   │   │       │   │   │       │       ├─ LuauLineComment_begin [51..53]
- │   │       │   │   │       │   │   │       │       │   ├─ LuauLineComment_begin_c1 51
- │   │       │   │   │       │   │   │       │       │   └─ LuauLineComment_begin_c2 [51..53]
- │   │       │   │   │       │   │   │       │       │       └─ LuauCommentMark [51..53]: "--"
- │   │       │   │   │       │   │   │       │       ├─ LuauLineComment_content [53..59]
- │   │       │   │   │       │   │   │       │       │   └─ LuauLineCommentContent [53..59]: " note:"
- │   │       │   │   │       │   │   │       │       └─ LuauLineComment_end 59
- │   │       │   │   │       │   │   │       ├─ StylingValue_c3 59
- │   │       │   │   │       │   │   │       ├─ StylingValue_c4 59
- │   │       │   │   │       │   │   │       ├─ StylingValue_c5 59
- │   │       │   │   │       │   │   │       ├─ StylingValue_c6 59
- │   │       │   │   │       │   │   │       └─ StylingValue_c7 59
- │   │       │   │   │       │   │   └─ LuauStructListValue_c2 59
- │   │       │   │   │       │   ├─ Newline [59..60]: "\n"
- │   │       │   │   │       │   ├─ LuauStructListValue [60..72]
- │   │       │   │   │       │   │   ├─ LuauStructListValue_c1 [60..64]
- │   │       │   │   │       │   │   │   └─ StringFieldValue [60..64]
- │   │       │   │   │       │   │   │       ├─ StringFieldValue_c1 [60..61]
- │   │       │   │   │       │   │   │       │   └─ PunctuationStringOpen [60..61]: "\""
- │   │       │   │   │       │   │   │       ├─ StringFieldValue_c2 [61..63]
- │   │       │   │   │       │   │   │       │   └─ PlainStringContent [61..63]
- │   │       │   │   │       │   │   │       │       └─ PlainStringContent_c1 [61..63]
- │   │       │   │   │       │   │   │       │           ├─ StringCharacter [61..62]: "h"
- │   │       │   │   │       │   │   │       │           └─ StringCharacter [62..63]: "i"
- │   │       │   │   │       │   │   │       ├─ StringFieldValue_c3 [63..64]
- │   │       │   │   │       │   │   │       │   └─ PunctuationStringClose [63..64]: "\""
- │   │       │   │   │       │   │   │       └─ StringFieldValue_c4 64
- │   │       │   │   │       │   │   └─ LuauStructListValue_c2 [64..72]
- │   │       │   │   │       │   │       └─ LuauStructBlockValueComment [64..72]
- │   │       │   │   │       │   │           ├─ LuauStructBlockValueComment_c1 64
- │   │       │   │   │       │   │           ├─ LuauStructBlockValueComment_c2 [64..66]: "//"
- │   │       │   │   │       │   │           └─ LuauStructBlockValueComment_c3 [66..72]: " note:"
- │   │       │   │   │       │   ├─ Newline [72..73]: "\n"
- │   │       │   │   │       │   ├─ LuauStructListValue [73..83]
- │   │       │   │   │       │   │   ├─ LuauStructListValue_c1 [73..83]
- │   │       │   │   │       │   │   │   └─ StylingValue [73..83]
- │   │       │   │   │       │   │   │       ├─ StylingValue_c1 [73..74]
- │   │       │   │   │       │   │   │       │   └─ NumericFieldValue [73..74]
- │   │       │   │   │       │   │   │       │       ├─ NumericFieldValue_c1 [73..74]
- │   │       │   │   │       │   │   │       │       │   └─ NumberLiteral [73..74]: "2"
- │   │       │   │   │       │   │   │       │       └─ NumericFieldValue_c2 74
- │   │       │   │   │       │   │   │       ├─ StylingValue_c2 [74..83]
- │   │       │   │   │       │   │   │       │   └─ LuauLineComment [74..83]
- │   │       │   │   │       │   │   │       │       ├─ LuauLineComment_begin [74..77]
- │   │       │   │   │       │   │   │       │       │   ├─ LuauLineComment_begin_c1 [74..75]
- │   │       │   │   │       │   │   │       │       │   │   └─ Whitespace [74..75]: " "
- │   │       │   │   │       │   │   │       │       │   └─ LuauLineComment_begin_c2 [75..77]
- │   │       │   │   │       │   │   │       │       │       └─ LuauCommentMark [75..77]: "--"
- │   │       │   │   │       │   │   │       │       ├─ LuauLineComment_content [77..83]
- │   │       │   │   │       │   │   │       │       │   └─ LuauLineCommentContent [77..83]: " note:"
- │   │       │   │   │       │   │   │       │       └─ LuauLineComment_end 83
- │   │       │   │   │       │   │   │       ├─ StylingValue_c3 83
- │   │       │   │   │       │   │   │       ├─ StylingValue_c4 83
- │   │       │   │   │       │   │   │       ├─ StylingValue_c5 83
- │   │       │   │   │       │   │   │       ├─ StylingValue_c6 83
- │   │       │   │   │       │   │   │       └─ StylingValue_c7 83
- │   │       │   │   │       │   │   └─ LuauStructListValue_c2 83
- │   │       │   │   │       │   ├─ Newline [83..84]: "\n"
- │   │       │   │   │       │   ├─ LuauStructListValue [84..97]
- │   │       │   │   │       │   │   ├─ LuauStructListValue_c1 [84..88]
- │   │       │   │   │       │   │   │   └─ BooleanFieldValue [84..88]
- │   │       │   │   │       │   │   │       ├─ BooleanFieldValue_c1 [84..88]
- │   │       │   │   │       │   │   │       │   └─ BooleanTrue [84..88]: "true"
- │   │       │   │   │       │   │   │       └─ BooleanFieldValue_c2 88
- │   │       │   │   │       │   │   └─ LuauStructListValue_c2 [88..97]
- │   │       │   │   │       │   │       └─ LuauStructBlockValueComment [88..97]
- │   │       │   │   │       │   │           ├─ LuauStructBlockValueComment_c1 [88..89]
- │   │       │   │   │       │   │           │   └─ Whitespace [88..89]: " "
- │   │       │   │   │       │   │           ├─ LuauStructBlockValueComment_c2 [89..91]: "//"
- │   │       │   │   │       │   │           └─ LuauStructBlockValueComment_c3 [91..97]: " note:"
- │   │       │   │   │       │   ├─ Newline [97..98]: "\n"
- │   │       │   │   │       │   ├─ LuauStructListValue [98..111]
- │   │       │   │   │       │   │   ├─ LuauStructListValue_c1 [98..111]
- │   │       │   │   │       │   │   │   └─ StylingValue [98..111]
- │   │       │   │   │       │   │   │       ├─ StylingValue_c1 [98..102]
- │   │       │   │   │       │   │   │       │   └─ StringFieldValue [98..102]
- │   │       │   │   │       │   │   │       │       ├─ StringFieldValue_c1 [98..99]
- │   │       │   │   │       │   │   │       │       │   └─ PunctuationStringOpen [98..99]: "\""
- │   │       │   │   │       │   │   │       │       ├─ StringFieldValue_c2 [99..101]
- │   │       │   │   │       │   │   │       │       │   └─ PlainStringContent [99..101]
- │   │       │   │   │       │   │   │       │       │       └─ PlainStringContent_c1 [99..101]
- │   │       │   │   │       │   │   │       │       │           ├─ StringCharacter [99..100]: "h"
- │   │       │   │   │       │   │   │       │       │           └─ StringCharacter [100..101]: "i"
- │   │       │   │   │       │   │   │       │       ├─ StringFieldValue_c3 [101..102]
- │   │       │   │   │       │   │   │       │       │   └─ PunctuationStringClose [101..102]: "\""
- │   │       │   │   │       │   │   │       │       └─ StringFieldValue_c4 102
- │   │       │   │   │       │   │   │       ├─ StylingValue_c2 [102..111]
- │   │       │   │   │       │   │   │       │   └─ LuauLineComment [102..111]
- │   │       │   │   │       │   │   │       │       ├─ LuauLineComment_begin [102..105]
- │   │       │   │   │       │   │   │       │       │   ├─ LuauLineComment_begin_c1 [102..103]
- │   │       │   │   │       │   │   │       │       │   │   └─ Whitespace [102..103]: " "
- │   │       │   │   │       │   │   │       │       │   └─ LuauLineComment_begin_c2 [103..105]
- │   │       │   │   │       │   │   │       │       │       └─ LuauCommentMark [103..105]: "--"
- │   │       │   │   │       │   │   │       │       ├─ LuauLineComment_content [105..111]
- │   │       │   │   │       │   │   │       │       │   └─ LuauLineCommentContent [105..111]: " note:"
- │   │       │   │   │       │   │   │       │       └─ LuauLineComment_end 111
- │   │       │   │   │       │   │   │       ├─ StylingValue_c3 111
- │   │       │   │   │       │   │   │       ├─ StylingValue_c4 111
- │   │       │   │   │       │   │   │       ├─ StylingValue_c5 111
- │   │       │   │   │       │   │   │       ├─ StylingValue_c6 111
- │   │       │   │   │       │   │   │       └─ StylingValue_c7 111
- │   │       │   │   │       │   │   └─ LuauStructListValue_c2 111
- │   │       │   │   │       │   ├─ Newline [111..112]: "\n"
- │   │       │   │   │       │   ├─ LuauStructListValue [112..125]
- │   │       │   │   │       │   │   ├─ LuauStructListValue_c1 [112..116]
- │   │       │   │   │       │   │   │   └─ StringFieldValue [112..116]
- │   │       │   │   │       │   │   │       ├─ StringFieldValue_c1 [112..113]
- │   │       │   │   │       │   │   │       │   └─ PunctuationStringOpen [112..113]: "\""
- │   │       │   │   │       │   │   │       ├─ StringFieldValue_c2 [113..115]
- │   │       │   │   │       │   │   │       │   └─ PlainStringContent [113..115]
- │   │       │   │   │       │   │   │       │       └─ PlainStringContent_c1 [113..115]
- │   │       │   │   │       │   │   │       │           ├─ StringCharacter [113..114]: "h"
- │   │       │   │   │       │   │   │       │           └─ StringCharacter [114..115]: "i"
- │   │       │   │   │       │   │   │       ├─ StringFieldValue_c3 [115..116]
- │   │       │   │   │       │   │   │       │   └─ PunctuationStringClose [115..116]: "\""
- │   │       │   │   │       │   │   │       └─ StringFieldValue_c4 116
- │   │       │   │   │       │   │   └─ LuauStructListValue_c2 [116..125]
- │   │       │   │   │       │   │       └─ LuauStructBlockValueComment [116..125]
- │   │       │   │   │       │   │           ├─ LuauStructBlockValueComment_c1 [116..117]
- │   │       │   │   │       │   │           │   └─ Whitespace [116..117]: " "
- │   │       │   │   │       │   │           ├─ LuauStructBlockValueComment_c2 [117..119]: "//"
- │   │       │   │   │       │   │           └─ LuauStructBlockValueComment_c3 [119..125]: " note:"
- │   │       │   │   │       │   └─ Newline [125..126]: "\n"
- │   │       │   │   │       └─ LuauStructBlockBody_end [126..127]
- │   │       │   │   │           └─ LuauStructBlockBody_end_c1 [126..127]
- │   │       │   │   │               └─ LuauStructBlockClose [126..127]: "}"
- │   │       │   │   └─ LuauStructBlock_end 127
- │   │       │   └─ Newline [127..128]: "\n"
- │   │       └─ LuauStructBraceBody_end [128..129]
- │   │           └─ LuauStructBraceBody_end_c1 [128..129]
- │   │               └─ LuauStructBlockClose [128..129]: "}"
- │   └─ LuauTheme_end 129
- │       ├─ LuauTheme_end_c1 129
- │       │   └─ LuauTheme_end_c1 129
- │       │       └─ OptionalWhitespace 129
- │       ├─ LuauTheme_end_c2 129
- │       └─ LuauTheme_end_c3 129
- └─ Newline [129..130]: "\n"
+ │   │   ├─ LuauDefine_begin_c2 [0..6]
+ │   │   │   └─ LuauDefineKeyword [0..6]: "define"
+ │   │   ├─ LuauDefine_begin_c3 [6..7]
+ │   │   │   └─ LuauDefine_begin_c3 [6..7]
+ │   │   │       └─ OptionalWhitespace [6..7]: " "
+ │   │   ├─ LuauDefine_begin_c9 7
+ │   │   ├─ LuauDefine_begin_c12 [7..20]
+ │   │   │   └─ LuauDefineNameAndInheritance [7..20]
+ │   │   │       ├─ LuauDefineNameAndInheritance_begin [7..19]
+ │   │   │       │   └─ LuauDefineNameAndInheritance_begin_c1 [7..19]
+ │   │   │       │       ├─ LuauDefineKindPrefix [7..13]
+ │   │   │       │       │   ├─ LuauDefineKindPrefix_c1 [7..12]
+ │   │   │       │       │   │   └─ LuauDefineKindName [7..12]: "theme"
+ │   │   │       │       │   └─ LuauDefineKindPrefix_c2 [12..13]
+ │   │   │       │       │       └─ LuauAccessorOperator [12..13]: "."
+ │   │   │       │       └─ LuauDefineName [13..19]: "sample"
+ │   │   │       ├─ LuauDefineNameAndInheritance_content [19..20]
+ │   │   │       │   └─ ExtraWhitespace [19..20]: " "
+ │   │   │       └─ LuauDefineNameAndInheritance_end 20
+ │   │   │           ├─ LuauDefineNameAndInheritance_end_c1 20
+ │   │   │           └─ LuauDefineNameAndInheritance_end_c2 20
+ │   │   ├─ LuauDefine_begin_c13 20
+ │   │   └─ LuauDefine_begin_c14 20
+ │   ├─ LuauDefine_content [20..136]
+ │   │   └─ LuauDefineBody [20..136]
+ │   │       ├─ LuauDefineBody_begin [20..21]
+ │   │       │   └─ LuauDefineBody_begin_c1 [20..21]
+ │   │       │       └─ LuauStructBlockOpen [20..21]: "{"
+ │   │       ├─ LuauDefineBody_content [21..135]
+ │   │       │   ├─ Newline [21..22]: "\n"
+ │   │       │   ├─ LuauPropertyDefinition [22..134]
+ │   │       │   │   ├─ LuauPropertyDefinition_begin 22
+ │   │       │   │   │   └─ LuauPropertyDefinition_begin_c1 22
+ │   │       │   │   │       └─ OptionalWhitespace 22
+ │   │       │   │   ├─ LuauPropertyDefinition_content [22..134]
+ │   │       │   │   │   └─ LuauDefineBlockAssignment [22..134]
+ │   │       │   │   │       ├─ LuauDefineBlockAssignment_begin [22..29]
+ │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c1 [22..28]
+ │   │       │   │   │       │   │   └─ LuauVariableName [22..28]: "values"
+ │   │       │   │   │       │   └─ LuauDefineBlockAssignment_begin_c2 [28..29]
+ │   │       │   │   │       │       └─ OptionalWhitespace [28..29]: " "
+ │   │       │   │   │       ├─ LuauDefineBlockAssignment_content [29..134]
+ │   │       │   │   │       │   └─ LuauDefineBlock [29..134]
+ │   │       │   │   │       │       ├─ LuauDefineBlock_begin [29..30]
+ │   │       │   │   │       │       │   └─ LuauDefineBlock_begin_c1 [29..30]
+ │   │       │   │   │       │       │       └─ LuauStructBlockOpen [29..30]: "{"
+ │   │       │   │   │       │       ├─ LuauDefineBlock_content [30..133]
+ │   │       │   │   │       │       │   ├─ Newline [30..31]: "\n"
+ │   │       │   │   │       │       │   ├─ LuauNumericDecimal [31..32]
+ │   │       │   │   │       │       │   │   ├─ LuauNumericDecimal_c1 [31..32]: "2"
+ │   │       │   │   │       │       │   │   └─ LuauNumericDecimal_c2 32
+ │   │       │   │   │       │       │   │       └─ LuauNumericDecimal_c2 32
+ │   │       │   │   │       │       │   │           └─ OptionalWhitespace 32
+ │   │       │   │   │       │       │   ├─ LuauLineComment [32..40]
+ │   │       │   │   │       │       │   │   ├─ LuauLineComment_begin [32..34]
+ │   │       │   │   │       │       │   │   │   ├─ LuauLineComment_begin_c1 32
+ │   │       │   │   │       │       │   │   │   └─ LuauLineComment_begin_c2 [32..34]
+ │   │       │   │   │       │       │   │   │       └─ LuauCommentMark [32..34]: "--"
+ │   │       │   │   │       │       │   │   ├─ LuauLineComment_content [34..40]
+ │   │       │   │   │       │       │   │   │   └─ LuauLineCommentContent [34..40]: " note:"
+ │   │       │   │   │       │       │   │   └─ LuauLineComment_end 40
+ │   │       │   │   │       │       │   ├─ Newline [40..41]: "\n"
+ │   │       │   │   │       │       │   ├─ LuauBoolean [41..45]
+ │   │       │   │   │       │       │   │   ├─ LuauBoolean_c1 [41..45]: "true"
+ │   │       │   │   │       │       │   │   └─ LuauBoolean_c2 45
+ │   │       │   │   │       │       │   │       └─ LuauBoolean_c2 45
+ │   │       │   │   │       │       │   │           └─ OptionalWhitespace 45
+ │   │       │   │   │       │       │   ├─ LuauLineComment [45..53]
+ │   │       │   │   │       │       │   │   ├─ LuauLineComment_begin [45..47]
+ │   │       │   │   │       │       │   │   │   ├─ LuauLineComment_begin_c1 45
+ │   │       │   │   │       │       │   │   │   └─ LuauLineComment_begin_c2 [45..47]
+ │   │       │   │   │       │       │   │   │       └─ LuauCommentMark [45..47]: "--"
+ │   │       │   │   │       │       │   │   ├─ LuauLineComment_content [47..53]
+ │   │       │   │   │       │       │   │   │   └─ LuauLineCommentContent [47..53]: " note:"
+ │   │       │   │   │       │       │   │   └─ LuauLineComment_end 53
+ │   │       │   │   │       │       │   ├─ Newline [53..54]: "\n"
+ │   │       │   │   │       │       │   ├─ LuauDoubleQuotedString [54..58]
+ │   │       │   │   │       │       │   │   ├─ LuauDoubleQuotedString_begin [54..55]
+ │   │       │   │   │       │       │   │   │   └─ LuauDoubleQuotedString_begin_c1 [54..55]
+ │   │       │   │   │       │       │   │   │       └─ PunctuationStringDoubleQuoteOpen [54..55]: "\""
+ │   │       │   │   │       │       │   │   ├─ LuauDoubleQuotedString_content [55..57]
+ │   │       │   │   │       │       │   │   │   └─ Word [55..57]: "hi"
+ │   │       │   │   │       │       │   │   └─ LuauDoubleQuotedString_end [57..58]
+ │   │       │   │   │       │       │   │       ├─ LuauDoubleQuotedString_end_c1 [57..58]
+ │   │       │   │   │       │       │   │       │   └─ PunctuationStringDoubleQuoteClose [57..58]: "\""
+ │   │       │   │   │       │       │   │       └─ LuauDoubleQuotedString_end_c2 58
+ │   │       │   │   │       │       │   │           └─ LuauDoubleQuotedString_end_c2 58
+ │   │       │   │   │       │       │   │               └─ OptionalWhitespace 58
+ │   │       │   │   │       │       │   ├─ LuauLineComment [58..66]
+ │   │       │   │   │       │       │   │   ├─ LuauLineComment_begin [58..60]
+ │   │       │   │   │       │       │   │   │   ├─ LuauLineComment_begin_c1 58
+ │   │       │   │   │       │       │   │   │   └─ LuauLineComment_begin_c2 [58..60]
+ │   │       │   │   │       │       │   │   │       └─ LuauCommentMark [58..60]: "--"
+ │   │       │   │   │       │       │   │   ├─ LuauLineComment_content [60..66]
+ │   │       │   │   │       │       │   │   │   └─ LuauLineCommentContent [60..66]: " note:"
+ │   │       │   │   │       │       │   │   └─ LuauLineComment_end 66
+ │   │       │   │   │       │       │   ├─ Newline [66..67]: "\n"
+ │   │       │   │   │       │       │   ├─ LuauDoubleQuotedString [67..71]
+ │   │       │   │   │       │       │   │   ├─ LuauDoubleQuotedString_begin [67..68]
+ │   │       │   │   │       │       │   │   │   └─ LuauDoubleQuotedString_begin_c1 [67..68]
+ │   │       │   │   │       │       │   │   │       └─ PunctuationStringDoubleQuoteOpen [67..68]: "\""
+ │   │       │   │   │       │       │   │   ├─ LuauDoubleQuotedString_content [68..70]
+ │   │       │   │   │       │       │   │   │   └─ Word [68..70]: "hi"
+ │   │       │   │   │       │       │   │   └─ LuauDoubleQuotedString_end [70..71]
+ │   │       │   │   │       │       │   │       ├─ LuauDoubleQuotedString_end_c1 [70..71]
+ │   │       │   │   │       │       │   │       │   └─ PunctuationStringDoubleQuoteClose [70..71]: "\""
+ │   │       │   │   │       │       │   │       └─ LuauDoubleQuotedString_end_c2 71
+ │   │       │   │   │       │       │   │           └─ LuauDoubleQuotedString_end_c2 71
+ │   │       │   │   │       │       │   │               └─ OptionalWhitespace 71
+ │   │       │   │   │       │       │   ├─ LuauLineComment [71..79]
+ │   │       │   │   │       │       │   │   ├─ LuauLineComment_begin [71..73]
+ │   │       │   │   │       │       │   │   │   ├─ LuauLineComment_begin_c1 71
+ │   │       │   │   │       │       │   │   │   └─ LuauLineComment_begin_c2 [71..73]
+ │   │       │   │   │       │       │   │   │       └─ LuauCommentMark [71..73]: "--"
+ │   │       │   │   │       │       │   │   ├─ LuauLineComment_content [73..79]
+ │   │       │   │   │       │       │   │   │   └─ LuauLineCommentContent [73..79]: " note:"
+ │   │       │   │   │       │       │   │   └─ LuauLineComment_end 79
+ │   │       │   │   │       │       │   ├─ Newline [79..80]: "\n"
+ │   │       │   │   │       │       │   ├─ LuauNumericDecimal [80..82]
+ │   │       │   │   │       │       │   │   ├─ LuauNumericDecimal_c1 [80..81]: "2"
+ │   │       │   │   │       │       │   │   └─ LuauNumericDecimal_c2 [81..82]
+ │   │       │   │   │       │       │   │       └─ LuauNumericDecimal_c2 [81..82]
+ │   │       │   │   │       │       │   │           └─ OptionalWhitespace [81..82]: " "
+ │   │       │   │   │       │       │   ├─ LuauLineComment [82..90]
+ │   │       │   │   │       │       │   │   ├─ LuauLineComment_begin [82..84]
+ │   │       │   │   │       │       │   │   │   ├─ LuauLineComment_begin_c1 82
+ │   │       │   │   │       │       │   │   │   └─ LuauLineComment_begin_c2 [82..84]
+ │   │       │   │   │       │       │   │   │       └─ LuauCommentMark [82..84]: "--"
+ │   │       │   │   │       │       │   │   ├─ LuauLineComment_content [84..90]
+ │   │       │   │   │       │       │   │   │   └─ LuauLineCommentContent [84..90]: " note:"
+ │   │       │   │   │       │       │   │   └─ LuauLineComment_end 90
+ │   │       │   │   │       │       │   ├─ Newline [90..91]: "\n"
+ │   │       │   │   │       │       │   ├─ LuauBoolean [91..96]
+ │   │       │   │   │       │       │   │   ├─ LuauBoolean_c1 [91..95]: "true"
+ │   │       │   │   │       │       │   │   └─ LuauBoolean_c2 [95..96]
+ │   │       │   │   │       │       │   │       └─ LuauBoolean_c2 [95..96]
+ │   │       │   │   │       │       │   │           └─ OptionalWhitespace [95..96]: " "
+ │   │       │   │   │       │       │   ├─ LuauLineComment [96..104]
+ │   │       │   │   │       │       │   │   ├─ LuauLineComment_begin [96..98]
+ │   │       │   │   │       │       │   │   │   ├─ LuauLineComment_begin_c1 96
+ │   │       │   │   │       │       │   │   │   └─ LuauLineComment_begin_c2 [96..98]
+ │   │       │   │   │       │       │   │   │       └─ LuauCommentMark [96..98]: "--"
+ │   │       │   │   │       │       │   │   ├─ LuauLineComment_content [98..104]
+ │   │       │   │   │       │       │   │   │   └─ LuauLineCommentContent [98..104]: " note:"
+ │   │       │   │   │       │       │   │   └─ LuauLineComment_end 104
+ │   │       │   │   │       │       │   ├─ Newline [104..105]: "\n"
+ │   │       │   │   │       │       │   ├─ LuauDoubleQuotedString [105..110]
+ │   │       │   │   │       │       │   │   ├─ LuauDoubleQuotedString_begin [105..106]
+ │   │       │   │   │       │       │   │   │   └─ LuauDoubleQuotedString_begin_c1 [105..106]
+ │   │       │   │   │       │       │   │   │       └─ PunctuationStringDoubleQuoteOpen [105..106]: "\""
+ │   │       │   │   │       │       │   │   ├─ LuauDoubleQuotedString_content [106..108]
+ │   │       │   │   │       │       │   │   │   └─ Word [106..108]: "hi"
+ │   │       │   │   │       │       │   │   └─ LuauDoubleQuotedString_end [108..110]
+ │   │       │   │   │       │       │   │       ├─ LuauDoubleQuotedString_end_c1 [108..109]
+ │   │       │   │   │       │       │   │       │   └─ PunctuationStringDoubleQuoteClose [108..109]: "\""
+ │   │       │   │   │       │       │   │       └─ LuauDoubleQuotedString_end_c2 [109..110]
+ │   │       │   │   │       │       │   │           └─ LuauDoubleQuotedString_end_c2 [109..110]
+ │   │       │   │   │       │       │   │               └─ OptionalWhitespace [109..110]: " "
+ │   │       │   │   │       │       │   ├─ LuauLineComment [110..118]
+ │   │       │   │   │       │       │   │   ├─ LuauLineComment_begin [110..112]
+ │   │       │   │   │       │       │   │   │   ├─ LuauLineComment_begin_c1 110
+ │   │       │   │   │       │       │   │   │   └─ LuauLineComment_begin_c2 [110..112]
+ │   │       │   │   │       │       │   │   │       └─ LuauCommentMark [110..112]: "--"
+ │   │       │   │   │       │       │   │   ├─ LuauLineComment_content [112..118]
+ │   │       │   │   │       │       │   │   │   └─ LuauLineCommentContent [112..118]: " note:"
+ │   │       │   │   │       │       │   │   └─ LuauLineComment_end 118
+ │   │       │   │   │       │       │   ├─ Newline [118..119]: "\n"
+ │   │       │   │   │       │       │   ├─ LuauDoubleQuotedString [119..124]
+ │   │       │   │   │       │       │   │   ├─ LuauDoubleQuotedString_begin [119..120]
+ │   │       │   │   │       │       │   │   │   └─ LuauDoubleQuotedString_begin_c1 [119..120]
+ │   │       │   │   │       │       │   │   │       └─ PunctuationStringDoubleQuoteOpen [119..120]: "\""
+ │   │       │   │   │       │       │   │   ├─ LuauDoubleQuotedString_content [120..122]
+ │   │       │   │   │       │       │   │   │   └─ Word [120..122]: "hi"
+ │   │       │   │   │       │       │   │   └─ LuauDoubleQuotedString_end [122..124]
+ │   │       │   │   │       │       │   │       ├─ LuauDoubleQuotedString_end_c1 [122..123]
+ │   │       │   │   │       │       │   │       │   └─ PunctuationStringDoubleQuoteClose [122..123]: "\""
+ │   │       │   │   │       │       │   │       └─ LuauDoubleQuotedString_end_c2 [123..124]
+ │   │       │   │   │       │       │   │           └─ LuauDoubleQuotedString_end_c2 [123..124]
+ │   │       │   │   │       │       │   │               └─ OptionalWhitespace [123..124]: " "
+ │   │       │   │   │       │       │   ├─ LuauLineComment [124..132]
+ │   │       │   │   │       │       │   │   ├─ LuauLineComment_begin [124..126]
+ │   │       │   │   │       │       │   │   │   ├─ LuauLineComment_begin_c1 124
+ │   │       │   │   │       │       │   │   │   └─ LuauLineComment_begin_c2 [124..126]
+ │   │       │   │   │       │       │   │   │       └─ LuauCommentMark [124..126]: "--"
+ │   │       │   │   │       │       │   │   ├─ LuauLineComment_content [126..132]
+ │   │       │   │   │       │       │   │   │   └─ LuauLineCommentContent [126..132]: " note:"
+ │   │       │   │   │       │       │   │   └─ LuauLineComment_end 132
+ │   │       │   │   │       │       │   └─ Newline [132..133]: "\n"
+ │   │       │   │   │       │       └─ LuauDefineBlock_end [133..134]
+ │   │       │   │   │       │           └─ LuauDefineBlock_end_c1 [133..134]
+ │   │       │   │   │       │               └─ LuauStructBlockClose [133..134]: "}"
+ │   │       │   │   │       └─ LuauDefineBlockAssignment_end 134
+ │   │       │   │   └─ LuauPropertyDefinition_end 134
+ │   │       │   └─ Newline [134..135]: "\n"
+ │   │       └─ LuauDefineBody_end [135..136]
+ │   │           └─ LuauDefineBody_end_c1 [135..136]
+ │   │               └─ LuauStructBlockClose [135..136]: "}"
+ │   └─ LuauDefine_end 136
+ │       ├─ LuauDefine_end_c1 136
+ │       ├─ LuauDefine_end_c2 136
+ │       └─ LuauDefine_end_c3 136
+ └─ Newline [136..137]: "\n"
