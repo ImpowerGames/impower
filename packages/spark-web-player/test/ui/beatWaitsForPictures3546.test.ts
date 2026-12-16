@@ -315,10 +315,10 @@ describe("a beat that changes the box waits for the pictures its line shows in a
     await until(() => t.events.length === 1, "the box change");
     expect(t.frame().body.querySelectorAll(".stage")).toHaveLength(0);
     expect(t.laterLayers()).toHaveLength(0);
+    expect(pendingBeatImageSrcs(t.h.overlay)).toEqual(["/src/mia.svg"]);
     t.send(92, [portrait]);
     await until(() => t.events.length === 2, "the picture's beat");
     expect(t.rasters).toHaveLength(1);
-    expect(t.pins()).toBe(0);
   });
 
   test("disposing the player while the box change waits lets go of the later picture's layers and rehearsal", async () => {
@@ -333,7 +333,7 @@ describe("a beat that changes the box waits for the pictures its line shows in a
     expect(frame.body.querySelectorAll(".stage")).toHaveLength(0);
   });
 
-  test("a line settled before its later beat comes shows the pinned picture from its settle beat's own write, and lets the pin go", async () => {
+  test("a line settled before its later beat comes shows the pinned picture from its settle beat's own write", async () => {
     const t = await setup();
     t.send(110, [boxChange(t)], [portrait]);
     await until(() => t.rasters.length === 1, "the later picture's raster");
@@ -343,7 +343,6 @@ describe("a beat that changes the box waits for the pictures its line shows in a
     t.send(112, [{ id: "settle-write", method: "ui/write-image", params: { ...show("sigil", "mia", "/src/mia.svg"), instant: true } }]);
     await until(() => t.events.length === 2, "the settle beat");
     expect(t.rasters).toHaveLength(1);
-    expect(t.pins()).toBe(0);
   });
 
   test("a settle beat after the box change's wait ran out does not wait the time limit again", async () => {
@@ -372,7 +371,6 @@ describe("a beat that changes the box waits for the pictures its line shows in a
     t.send(132, [portrait, other]);
     await until(() => t.events.length === 3, "the pictures' beat");
     expect(t.rasters).toHaveLength(2);
-    expect(t.pins()).toBe(0);
   });
 
   test("a pin whose picture never shows is let go once the drawing time limit has passed", async () => {
@@ -384,5 +382,88 @@ describe("a beat that changes the box waits for the pictures its line shows in a
     await until(() => t.events.length === 1, "the box change");
     expect(t.laterLayers()).toHaveLength(0);
     await until(() => t.pins() === 0, "the pin's time limit");
+  });
+
+  test("a picture whose wait ran out is not shown late by a beat after a reconcile", async () => {
+    const t = await setup();
+    t.ui._drawTimeout = 1.5;
+    t.send(150, [boxChange(t)], [portrait]);
+    await until(() => t.rasters.length === 1 || t.events.length > 0, "the later picture's raster");
+    await until(() => t.events.length === 1, "the box change after the time limit");
+    t.h.ui.beginReconcilePass();
+    t.send(152, [portrait]);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(t.events).toEqual(["applied 150"]);
+    for (const asked of t.rasters) resolveRaster(asked);
+    await until(() => t.events.length === 2, "the picture's beat once drawn");
+  });
+
+  test("a beat that adds a stylesheet and draws its own picture keeps that sheet for its own drawing when its waited-for picture has nowhere to draw", async () => {
+    const t = await setup();
+    const css = ".other > .image > .instance { outline-width: 4px; }";
+    t.send(
+      160,
+      [
+        { method: "ui/create", params: { parent: t.idOf(".stage"), element: "own-style", type: "style", name: "own-style", content: css, breakpoints: {} } },
+        { id: "own-write", method: "ui/write-image", params: show("other", "prev", "/src/prev.svg") },
+      ],
+      [{ id: "ghost-write", method: "ui/write-image", params: show("ghost", "mia", "/src/mia.svg") }],
+    );
+    await until(() => t.rasters.length === 1 || t.events.length > 0, "the beat's own raster");
+    expect(t.events).toEqual([]);
+    expect(Array.from(t.frame().head.querySelectorAll("style")).some((sheet) => (sheet.textContent ?? "").includes("outline-width: 4px"))).toBe(true);
+    resolveRaster(t.rasters[0]!);
+    await until(() => t.events.length === 1, "the beat");
+  });
+
+  test("a beat that adds a stylesheet and draws its own picture keeps that sheet for its own drawing after its waited-for picture's rehearsal goes", async () => {
+    const t = await setup();
+    const css = ".other > .image > .instance { outline-width: 5px; }";
+    const styled: boolean[] = [];
+    const ui = t.h.ui as unknown as { holdPreparedAreas: () => void };
+    const hold = ui.holdPreparedAreas.bind(t.h.ui);
+    ui.holdPreparedAreas = () => {
+      styled.push(Array.from(t.frame().head.querySelectorAll("style")).some((sheet) => (sheet.textContent ?? "").includes("outline-width: 5px")));
+      hold();
+    };
+    t.send(
+      170,
+      [
+        { method: "ui/create", params: { parent: t.idOf(".stage"), element: "own-style", type: "style", name: "own-style", content: css, breakpoints: {} } },
+        { id: "own-write", method: "ui/write-image", params: show("other", "prev", "/src/prev.svg") },
+      ],
+      [portrait],
+    );
+    await until(() => t.rasters.length === 2 || t.events.length > 0, "both rasters");
+    for (const asked of t.rasters) resolveRaster(asked);
+    await until(() => t.events.length === 1, "the beat");
+    expect(styled).toEqual([true]);
+  });
+
+  test("a beat that waits for two pictures keeps the second one's drawing when a beat shows only the first", async () => {
+    const t = await setup();
+    const other = { id: "other-write", method: "ui/write-image", params: show("other", "bunny", "/src/bunny.svg") };
+    t.send(180, [boxChange(t)], [portrait, other]);
+    await until(() => t.rasters.length === 2, "both rasters");
+    for (const asked of t.rasters) resolveRaster(asked);
+    await until(() => t.events.length === 1, "the box change");
+    t.send(182, [portrait]);
+    await until(() => t.events.length === 2, "the first picture's beat");
+    t.send(184, [other]);
+    await until(() => t.events.length === 3, "the second picture's beat");
+    expect(t.rasters).toHaveLength(2);
+  });
+
+  test("a drawing still in progress when the wait runs out is kept for the later beat once it lands", async () => {
+    const t = await setup();
+    t.ui._drawTimeout = 1.5;
+    t.send(190, [boxChange(t)], [portrait]);
+    await until(() => t.rasters.length === 1 || t.events.length > 0, "the later picture's raster");
+    await until(() => t.events.length === 1, "the box change after the time limit");
+    resolveRaster(t.rasters[0]!);
+    await flushMicrotasks(20);
+    t.send(192, [portrait]);
+    await until(() => t.events.length === 2, "the picture's beat");
+    expect(t.rasters).toHaveLength(1);
   });
 });

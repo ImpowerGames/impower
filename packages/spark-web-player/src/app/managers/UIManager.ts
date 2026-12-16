@@ -179,17 +179,20 @@ interface PendingBeat {
 
 interface LaterDrawing {
   layers: MorphLayer[];
-  pictures: Set<string>;
+  pictures: Map<MorphLayer, string>;
+  srcs: string[];
   notes: Set<string>;
+  late: Set<string>;
   release: () => void;
 }
 
 interface PinnedPictures {
-  pictures: Set<string>;
+  late: Set<string>;
+  srcs: string[];
   release: () => void;
 }
 
-type OverlayWithBeat = HTMLElement & { __sdBeat?: PendingBeat; __sdStaged?: StagedSwap };
+type OverlayWithBeat = HTMLElement & { __sdBeat?: PendingBeat; __sdStaged?: StagedSwap; __sdPinnedSrcs?: string[] };
 
 type Answer = Awaited<ReturnType<Manager["onReceiveRequest"]>>;
 
@@ -501,17 +504,16 @@ function mountHeld(
   return layer;
 }
 
+function pictureKey(target: string, content: NonNullable<WriteImageInstruction["content"]>): string {
+  return [target, content.imageNames ?? "", ...(content.srcs?.length ? [...content.srcs].sort() : [content.background])].join("|");
+}
+
 function pictureKeys(ops: readonly IMessage[]): string[] {
   return ops.flatMap((op) => {
     const msg = op as RequestMessage<string, WriteImageParams>;
-    if (!WriteImageMessage.type.isRequest(msg)) {
-      return [];
-    }
-    const drawn = msg.params.instructions.filter(drawsPicture).map((instruction) => {
-      const content = instruction.content!;
-      return content.srcs?.length ? [...content.srcs].sort().join("|") : content.background;
-    });
-    return drawn.length > 0 ? [[msg.params.target, ...drawn].join("|")] : [];
+    return WriteImageMessage.type.isRequest(msg)
+      ? msg.params.instructions.filter(drawsPicture).map((instruction) => pictureKey(msg.params.target, instruction.content!))
+      : [];
   });
 }
 
@@ -712,11 +714,13 @@ function createSignature(
 export function pendingBeatImageSrcs(
   overlay: HTMLElement | null | undefined,
 ): string[] {
-  const pending = (overlay as OverlayWithBeat | null | undefined)?.__sdBeat;
+  const holder = overlay as OverlayWithBeat | null | undefined;
+  const pinned = holder?.__sdPinnedSrcs ?? [];
+  const pending = holder?.__sdBeat;
   if (!pending) {
-    return [];
+    return [...pinned];
   }
-  return [...beatOps(pending.params), ...(pending.params.waitsForPictures ?? [])].flatMap((op) =>
+  return [...pinned, ...[...beatOps(pending.params), ...(pending.params.waitsForPictures ?? [])].flatMap((op) =>
     WriteImageMessage.type.isRequest(op as RequestMessage)
       ? (op as ReturnType<typeof WriteImageMessage.type.request>).params.instructions.flatMap(
           (i) =>
@@ -725,7 +729,7 @@ export function pendingBeatImageSrcs(
             ),
         )
       : [],
-  );
+  )];
 }
 
 function applyAttribute(element: Element, k: string, v: string | null): void {
@@ -850,8 +854,6 @@ export default class UIManager extends Manager {
   });
 
   protected _prepared = new Map<WriteImageInstruction, Map<string, HTMLElement>>();
-
-  protected _latePictures?: Set<string>;
 
   protected _pins: PinnedPictures[] = [];
 
@@ -2297,8 +2299,10 @@ export default class UIManager extends Manager {
     const storyNow = now - (this.lag(now) - lag);
     const wait = params.swap ? 0 : this.waitToCommit(params, ops, plan, storyNow);
     const leaving = params.swap && !force ? this.leaveEnded(params.after ?? []) : undefined;
+    const kept = this._replica;
     const prepared = overlay ? this.prepareDrawing(params, ops, plan) : { layers: [], unprepared: false };
-    const later = overlay && !force && !prepared.unprepared ? this.drawLater(params, ops, plan) : undefined;
+    const later =
+      overlay && !force && !prepared.unprepared ? this.drawLater(params, ops, plan, this._replica !== kept ? this._replica : undefined) : undefined;
     let drawing = [...prepared.layers, ...(later?.layers ?? [])].filter((layer) => !layer.drawn);
     const late = this.latePicturesIn(ops);
     if (force || late) {
@@ -2315,7 +2319,6 @@ export default class UIManager extends Manager {
       this.pinLater(later);
       this.shiftBeat(params, ops, this.lag(now) - lag);
       this.applyBeat(params, ops, plan, veil, force || params.swap === true);
-      this.releasePinsFor(ops);
       if (force || late) {
         this._veil?.overdue();
       }
@@ -2366,9 +2369,7 @@ export default class UIManager extends Manager {
           if (overlay.__sdBeat !== pending || !pending.drawing) {
             return;
           }
-          if (pending.later?.layers.some((layer) => !layer.drawn)) {
-            this._latePictures = new Set(pending.later.pictures);
-          }
+          this.noteLate(pending.later);
           for (const layer of pending.drawing) {
             if (!layer.drawn) {
               layer.overdue();
@@ -2485,7 +2486,12 @@ export default class UIManager extends Manager {
     }
   }
 
-  protected drawLater(params: BeatParams, ops: IMessage[], plan: Map<IMessage, WriteDecision>): LaterDrawing | undefined {
+  protected drawLater(
+    params: BeatParams,
+    ops: IMessage[],
+    plan: Map<IMessage, WriteDecision>,
+    sheets: Replica | undefined,
+  ): LaterDrawing | undefined {
     const morphs = this.morphs;
     const overlay = this.app.overlay;
     const later = (params.waitsForPictures ?? []).filter(
@@ -2495,7 +2501,10 @@ export default class UIManager extends Manager {
     if (!morphs || !overlay?.parentElement || later.length === 0) {
       return undefined;
     }
-    const instructions = later.flatMap((op) => op.params.instructions.filter(drawsPicture));
+    const targets = new Map<WriteImageInstruction, string>(
+      later.flatMap((op) => op.params.instructions.filter(drawsPicture).map((instruction): [WriteImageInstruction, string] => [instruction, op.params.target])),
+    );
+    const instructions = [...targets.keys()];
     const letGo = morphs.request(instructions.map((instruction) => instruction.content!));
     let replica: Replica | undefined;
     try {
@@ -2512,9 +2521,8 @@ export default class UIManager extends Manager {
         return undefined;
       }
       replica = rehearsal.replica;
-      const drawn = new Set<WriteImageInstruction>(instructions);
       const mounted = rehearsal.rehearsed.mounts
-        .filter((mount) => mount.instruction && drawn.has(mount.instruction) && mount.span.isConnected && !rehearsal.rehearsed.releases(mount.span))
+        .filter((mount) => mount.instruction && targets.has(mount.instruction) && mount.span.isConnected && !rehearsal.rehearsed.releases(mount.span))
         .map((mount) => ({ mount, zoom: pictureZoomReach(mount.span), moves: scheduledTravelPreviews(mount.span) }));
       rehearsal.settle();
       for (const { mount } of mounted) {
@@ -2525,16 +2533,20 @@ export default class UIManager extends Manager {
         return undefined;
       }
       const notes = new Set<string>();
-      const layers = mounted.map(({ mount, zoom, moves }) =>
-        mountHeld(morphs, mount, { zoom, scale: rehearsal.scaleOf(mount.span) }, moves, { base: `later:${mount.base}`, notes, quiet: true }),
-      );
+      const pictures = new Map<MorphLayer, string>();
+      for (const { mount, zoom, moves } of mounted) {
+        const layer = mountHeld(morphs, mount, { zoom, scale: rehearsal.scaleOf(mount.span) }, moves, { base: `later:${mount.base}`, notes, quiet: true });
+        pictures.set(layer, pictureKey(targets.get(mount.instruction!)!, mount.instruction!.content!));
+      }
       const kept = replica;
       replica = undefined;
       let released = false;
       return {
-        layers,
-        pictures: new Set(pictureKeys(later)),
+        layers: [...pictures.keys()],
+        pictures,
+        srcs: [...new Set(instructions.flatMap((instruction) => (instruction.content?.srcs ?? []).filter((src): src is string => typeof src === "string" && !!src)))],
         notes,
+        late: new Set(),
         release: () => {
           if (!released) {
             released = true;
@@ -2542,12 +2554,24 @@ export default class UIManager extends Manager {
               this.discardPrepared(mount.span);
             }
             kept.dispose();
+            sheets?.settleSheets();
           }
         },
       };
     } finally {
-      replica?.dispose();
+      if (replica) {
+        replica.dispose();
+        sheets?.settleSheets();
+      }
       letGo();
+    }
+  }
+
+  protected noteLate(later: LaterDrawing | undefined): void {
+    for (const [layer, picture] of later?.pictures ?? []) {
+      if (!layer.drawn) {
+        later!.late.add(picture);
+      }
     }
   }
 
@@ -2555,33 +2579,35 @@ export default class UIManager extends Manager {
     if (!later) {
       return;
     }
+    this.noteLate(later);
     const unpin = this.morphs?.pin(later.notes) ?? (() => {});
     later.release();
-    const seconds = this.drawSeconds();
     let timer: ReturnType<typeof setTimeout> | undefined;
     const pinned: PinnedPictures = {
-      pictures: later.pictures,
+      late: later.late,
+      srcs: later.srcs,
       release: () => {
         clearTimeout(timer);
         this._pins = this._pins.filter((pin) => pin !== pinned);
+        this.notePinnedSrcs();
         unpin();
       },
     };
     this._pins.push(pinned);
-    if (seconds > 0) {
-      timer = setTimeout(pinned.release, seconds * 1000);
-    }
+    this.notePinnedSrcs();
+    timer = setTimeout(pinned.release, Math.max(this.drawSeconds(), 1) * 1000);
   }
 
-  protected releasePinsFor(ops: IMessage[]): void {
-    if (this._pins.length === 0) {
+  protected notePinnedSrcs(): void {
+    const overlay = this.app.overlay as OverlayWithBeat | undefined;
+    if (!overlay) {
       return;
     }
-    const shown = new Set(pictureKeys(ops));
-    for (const pin of [...this._pins]) {
-      if ([...pin.pictures].some((picture) => shown.has(picture))) {
-        pin.release();
-      }
+    const srcs = [...new Set(this._pins.flatMap((pin) => pin.srcs))];
+    if (srcs.length > 0) {
+      overlay.__sdPinnedSrcs = srcs;
+    } else {
+      delete overlay.__sdPinnedSrcs;
     }
   }
 
@@ -2592,12 +2618,15 @@ export default class UIManager extends Manager {
   }
 
   protected latePicturesIn(ops: IMessage[]): boolean {
-    const late = this._latePictures;
-    if (!late || !pictureKeys(ops).some((picture) => late.has(picture))) {
-      return false;
+    let late = false;
+    for (const picture of pictureKeys(ops)) {
+      for (const pin of this._pins) {
+        if (pin.late.delete(picture)) {
+          late = true;
+        }
+      }
     }
-    this._latePictures = undefined;
-    return true;
+    return late;
   }
 
   protected measureDrawing(
@@ -3017,6 +3046,7 @@ export default class UIManager extends Manager {
     overlay.__sdBeat = undefined;
     clearTimeout(pending.timer);
     clearTimeout(pending.drawTimer);
+    this.noteLate(pending.later);
     for (const layer of pending.drawing ?? []) {
       if (!layer.drawn) {
         layer.overdue();
@@ -3030,7 +3060,6 @@ export default class UIManager extends Manager {
     this.pinLater(pending.later);
     this.shiftBeat(pending.params, pending.ops, this.lag() - pending.lag);
     this.applyBeat(pending.params, pending.ops, pending.plan, pending.veil, force || pending.params.swap === true);
-    this.releasePinsFor(pending.ops);
     if (pending.late) {
       this._veil?.overdue();
     }

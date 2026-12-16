@@ -1173,7 +1173,7 @@ export class MorphPlayback {
         continue;
       }
       const drawing = this.drawings.get(key);
-      if (drawing?.raster) {
+      if (drawing) {
         const hold = drawing.holders.hold(false);
         releases.push(() => {
           if (hold.release()) this.settleDrawing(drawing);
