@@ -54,6 +54,7 @@ import { GameEncounteredRuntimeErrorMessage } from "@impower/spark-engine/src/ga
 import { GameToggledConsoleMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameToggledConsoleMessage";
 import { RuntimeDiagnosticsMessage } from "@impower/spark-editor-protocol/src/protocols/workspace/RuntimeDiagnosticsMessage";
 import type { SimulationError } from "@impower/sparkdown/src/compiler/types/SimulationError";
+import { HeldReports } from "./utils/HeldReports";
 import { RuntimeDiagnosticsRun } from "./utils/RuntimeDiagnosticsRun";
 import {
   GameExecutedMessage,
@@ -3651,6 +3652,7 @@ export class GamePlayerController {
 
   async detachWorkerPreview() {
     this._workerDetaches += 1;
+    this._reports.release();
     this.setPreviewOutputApp(undefined);
     if (this._displayedBeatDescription) {
       this._displayedBeatDescription = null;
@@ -4059,14 +4061,17 @@ export class GamePlayerController {
     );
     game.connection.outgoing.addListener(GameExecutedMessage.method, (msg) => {
       if (GameExecutedMessage.type.isNotification(msg)) {
-        this.updateExecutionLabels(msg.params, this.runOf(owner) ?? null);
-        if (this.displayingSpeculative) {
-          return;
-        }
-        sendProtocolMessage(
-          GameExecutedMessage.type.notification(msg.params),
-          this.host,
-        );
+        const run = this.runOf(owner) ?? null;
+        const speculative = this.displayingSpeculative;
+        this._reports.report(speculative ? `${msg.method} speculative` : msg.method, () => {
+          this.updateExecutionLabels(msg.params, run);
+          if (!speculative) {
+            sendProtocolMessage(
+              GameExecutedMessage.type.notification(msg.params),
+              this.host,
+            );
+          }
+        });
       }
     });
     game.connection.outgoing.addListener(GamePreviewedMessage.method, (msg) => {
@@ -4074,9 +4079,11 @@ export class GamePlayerController {
         if (this.displayingSpeculative) {
           return;
         }
-        sendProtocolMessage(
-          GamePreviewedMessage.type.notification(msg.params),
-          this.host,
+        this._reports.report(msg.method, () =>
+          sendProtocolMessage(
+            GamePreviewedMessage.type.notification(msg.params),
+            this.host,
+          ),
         );
       }
     });
@@ -4234,6 +4241,17 @@ export class GamePlayerController {
 
   protected _displayWaiters = new Set<() => void>();
 
+  protected _reports = new HeldReports({
+    beatWaiting: () => this._app?.ui?.beatWaiting === true,
+    nextFrame: (run) => {
+      if (window.requestAnimationFrame) {
+        window.requestAnimationFrame(run);
+      } else {
+        setTimeout(run, 0);
+      }
+    },
+  });
+
   protected _programWaiters = new Set<() => void>();
 
   protected _workerAppSettling?: Promise<void>;
@@ -4327,6 +4345,7 @@ export class GamePlayerController {
     if (this._previewBeat) this._previewBeat.confirmed = false;
     this.updateStoppedPreviewOutput();
     const shown = this._completionShown;
+    this._reports.hold();
     let result:
       | {
           displayed: boolean;
@@ -4364,6 +4383,9 @@ export class GamePlayerController {
       result = { displayed: false };
     } finally {
       this._displayWaiters.delete(ended);
+    }
+    if (update === this._previewUpdates) {
+      this._reports.releaseOnceShown();
     }
     if (result.displayed && result.path) {
       const name = `player displayPreview path ${result.path}${result.refused ? ` ${result.refused}` : ""}`;

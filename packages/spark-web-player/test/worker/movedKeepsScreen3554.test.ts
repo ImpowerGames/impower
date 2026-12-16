@@ -1,0 +1,487 @@
+import { afterEach, describe, expect, it } from "vitest";
+import { atRest, createPlayerHarness, MAIN_URI, settle } from "./playerHarness";
+
+const IMAGES = ["BG", "DUSK", "HAPPY", "SAD", "BOX"]
+  .map(
+    (name) => `define ${name} as image with
+  src = "https://example.com/${name.toLowerCase()}.png"
+end
+`,
+  )
+  .join("\n");
+
+const STORY = `${IMAGES}
+define theme as audio with
+  src = "https://example.com/theme.wav"
+end
+
+scene start
+  ^: A street.
+
+  Nothing has happened yet.
+
+  ((play music theme))
+  [[show backdrop BG]]
+  HERO:
+    The backdrop is up.
+
+  HERO:
+    [[show portrait HAPPY]]
+    A portrait joins.
+
+  VILLAIN (low):
+    Someone else speaks.
+
+  [[animate backdrop with shake]]
+  The street shakes.
+
+  [[animate textbox with shake]]
+  The box shakes.
+
+  [[animate stage with shake loop]]
+  The stage shakes.
+
+  HERO:
+    [[show portrait SAD at left]]
+    The portrait moves aside.
+
+  [[hide portrait]]
+  The portrait leaves.
+
+  HERO:
+    [[show portrait HAPPY]]
+    One box. >
+    [[show portrait SAD]]
+    Two boxes. >
+    Three boxes.
+
+  [[show backdrop DUSK]]
+  Dusk falls.
+
+  [[hide backdrop]]
+  The backdrop leaves.
+
+  HERO: The last line.
+end
+`;
+
+const OWN_LAYOUT = `layout main {
+  stage {
+    backdrop {
+      image
+    }
+    portrait #clear {
+      image
+    }
+  }
+  textbox {
+    title #clear {
+      text
+    }
+    character_name #clear {
+      text
+    }
+    character_parenthetical #clear {
+      text
+    }
+    dialogue #clear {
+      text
+    }
+    action #clear {
+      text
+    }
+    continue_indicator {
+      text "v"
+    }
+  }
+}
+
+${STORY}`;
+
+const STORY_BEATS = [
+  "A street.",
+  "Nothing has happened yet.",
+  "The backdrop is up.",
+  "A portrait joins.",
+  "Someone else speaks.",
+  "The street shakes.",
+  "The box shakes.",
+  "The stage shakes.",
+  "The portrait moves aside.",
+  "The portrait leaves.",
+  "One box.",
+  "Two boxes.",
+  "Three boxes.",
+  "Dusk falls.",
+  "The backdrop leaves.",
+  "The last line.",
+];
+
+const LIMITED = `layout main {
+  textbox {
+    character_name #clear {
+      text
+    }
+    dialogue.hero #speaker=HERO {
+      text
+    }
+    dialogue.villain #speaker=VILLAIN #clear {
+      text
+    }
+    action {
+      text
+    }
+  }
+}
+
+scene start
+  HERO: Hero first.
+  VILLAIN: Villain second.
+  Action third.
+  HERO: Hero fourth.
+  Action fifth.
+end
+`;
+
+const BOUND = (binding: string) => `store gold = 5
+store bag = { gold = 5 }
+store owned = "no"
+
+function earn(n)
+  gold = gold + n
+  bag.gold = bag.gold + n
+  return ""
+end
+
+function shown()
+  return gold
+end
+
+layout main {
+  hud {
+    text "Gold {${binding}}."
+  }
+  textbox {
+    dialogue #clear {
+      text
+    }
+    action #clear {
+      text
+    }
+  }
+}
+
+scene start
+  HERO: Before the pay.
+  HERO: Still before.
+  HERO: {earn(2)}Payday.
+  HERO: After the pay.
+  HERO: Long after.
+end
+`;
+
+const BOUND_BEATS = ["Before the pay.", "Still before.", "Payday.", "After the pay.", "Long after."];
+
+const BRANCHED = `store mode = false
+
+function set_mode(v)
+  mode = v
+  return ""
+end
+
+layout main {
+  textbox {
+    if mode then
+      dialogue.loud #clear {
+        text
+      }
+    else
+      dialogue.quiet #clear {
+        text
+      }
+    end
+  }
+}
+
+scene start
+  HERO: Quiet one.
+  HERO: Quiet two.
+  HERO: {set_mode(true)}Turning.
+  HERO: Loud one.
+  HERO: Loud two.
+end
+`;
+
+const MENUS = `scene start
+  HERO: Before the menu.
+  choose
+    * Go left
+      Went left.
+    * Go right
+      Went right.
+  end
+  HERO: After the menu.
+  HERO: Later still.
+end
+`;
+
+const LAYOUTS = `layout hud {
+  stats {
+    text "HUD"
+  }
+}
+
+scene start
+  HERO: No hud.
+  [[open hud]]
+  HERO: The hud opens.
+  HERO: The hud stands.
+  HERO: The hud still stands.
+  [[close hud]]
+  HERO: The hud closes.
+  HERO: Nothing again.
+end
+`;
+
+const DEFAULTED = `layout main {
+  textbox {
+    dialogue {
+      text "Says:"
+    }
+    action #clear {
+      text
+    }
+  }
+}
+
+scene start
+  Action one.
+  HERO: Spoken.
+  Action two.
+end
+`;
+
+const STYLED = `${IMAGES}
+layout panel {
+  box {
+    image
+  }
+}
+
+style box {
+  image = BOX
+  @speaker(HERO) { image = SAD }
+}
+
+scene start
+  [[open panel]]
+  Line one.
+  HERO: Line two.
+  [[show box HAPPY]]
+  Line three.
+  Line four.
+end
+`;
+
+const VISITED = `function f()
+  return ""
+end
+
+layout main {
+  badge {
+    text "{count.visits(-> f)}"
+  }
+  textbox {
+    dialogue #clear {
+      text
+    }
+  }
+}
+
+scene start
+  HERO: {f()}Visit one.
+  HERO: {f()}Visit two.
+  HERO: {f()}Visit three.
+end
+`;
+
+const SCENES = `scene start
+  HERO: In the first scene.
+  HERO: Still in the first scene.
+  -> other
+end
+
+scene other
+  HERO: In the second scene.
+  HERO: Still in the second scene.
+end
+`;
+
+type Harness = Awaited<ReturnType<typeof createPlayerHarness>>;
+
+const harnesses: Harness[] = [];
+
+afterEach(() => {
+  for (const h of harnesses.splice(0)) {
+    h.dispose();
+  }
+});
+
+const lineIn = (text: string, find: string) => {
+  const line = text.split("\n").findIndex((l) => l.includes(find));
+  expect(line, find).toBeGreaterThanOrEqual(0);
+  return line;
+};
+
+interface Shown {
+  beat: string;
+  frame: unknown;
+  text: string;
+  path: unknown;
+  saved: unknown;
+}
+
+async function walk(text: string, beats: readonly string[], refuse: boolean): Promise<Shown[]> {
+  const h = await createPlayerHarness({
+    files: [{ uri: MAIN_URI, text }],
+    startFrom: { file: MAIN_URI, line: lineIn(text, beats[0]!) },
+  });
+  harnesses.push(h);
+  await h.compile();
+  await h.select(lineIn(text, beats[0]!));
+  await settle(40);
+  const game: any = h.workerState.gameState.game!;
+  if (refuse) {
+    game.beatOnlyRefusal = () => "refused";
+  }
+  const out: Shown[] = [];
+  for (const beat of beats.slice(1)) {
+    await h.select(lineIn(text, beat));
+    await settle(40);
+    out.push({
+      beat,
+      frame: atRest(h.snapshotDOM()),
+      text: (h.overlay.textContent ?? "").replace(/\s+/g, " "),
+      path: (h.workerState.player as any).lastDisplayPath?.(),
+      saved: structuredClone(game.module.ui.state),
+    });
+  }
+  harnesses.splice(harnesses.indexOf(h), 1);
+  h.dispose();
+  return out;
+}
+
+async function walksAlike(text: string, beats: readonly string[]): Promise<Shown[]> {
+  const own = await walk(text, beats, false);
+  const full = await walk(text, beats, true);
+  expect(full.map((step) => step.path)).toEqual(
+    full.map(() => ({ beatOnly: false, refused: "refused" })),
+  );
+  for (const [i, step] of own.entries()) {
+    const at = `${i}: ${step.beat}`;
+    expect({ at, frame: step.frame }).toEqual({ at, frame: full[i]!.frame });
+    expect({ at, saved: step.saved }).toEqual({ at, saved: full[i]!.saved });
+  }
+  return own;
+}
+
+const pathsOf = (shown: readonly Shown[]) =>
+  shown.map(({ path }) => {
+    const taken = path as { beatOnly: boolean; refused?: string } | undefined;
+    return taken?.beatOnly ? "beat" : taken?.refused;
+  });
+
+const every = (path: string, count: number) => Array.from({ length: count }, () => path);
+
+describe("a click on another line of the scene (I-3554)", () => {
+  const JUMPS = STORY_BEATS.map((_, i) => STORY_BEATS[(i * 5) % STORY_BEATS.length]!);
+
+  it.each([
+    { order: "down the scene", beats: STORY_BEATS },
+    { order: "up the scene", beats: [...STORY_BEATS].reverse().slice(0, -1) },
+    { order: "back and forth over the scene", beats: JUMPS },
+  ])("keeps the screen and shows what a full display shows, $order", async ({ beats }) => {
+    const shown = await walksAlike(OWN_LAYOUT, beats);
+    expect(pathsOf(shown)).toEqual(every("beat", beats.length - 1));
+    for (const step of shown) {
+      expect(step.text).toContain(step.beat);
+    }
+  }, 240_000);
+
+  it("shows what a full display shows in the layouts the player comes with", async () => {
+    const shown = await walksAlike(STORY, [...JUMPS, JUMPS[0]!]);
+    expect(pathsOf(shown)).toContain("beat");
+  }, 240_000);
+
+  it("shows each element limited to a speaker only what a full display shows", async () => {
+    const beats = ["Hero first.", "Villain second.", "Action third.", "Hero fourth.", "Action fifth."];
+    const shown = await walksAlike(LIMITED, [...beats, ...[...beats].reverse().slice(1), "Action fifth."]);
+    expect(pathsOf(shown)).toContain("beat");
+  }, 240_000);
+
+  it("keeps a screen that writes a value only while the value is the same", async () => {
+    const shown = await walksAlike(BOUND("gold"), [...BOUND_BEATS, "After the pay.", "Still before.", "Before the pay."]);
+    expect(shown.map((step) => step.text.match(/Gold (\d+)/)?.[1])).toEqual(["5", "7", "7", "7", "7", "5", "5"]);
+    expect(pathsOf(shown)).toEqual(["beat", "checkpoint", "beat", "beat", "beat", "checkpoint", "checkpoint"]);
+  }, 240_000);
+
+  it.each([
+    { binding: "bag.gold", reads: "a table's field" },
+    { binding: "shown()", reads: "what a function returns" },
+  ])("builds the screen again when it writes $reads", async ({ binding }) => {
+    const shown = await walksAlike(BOUND(binding), BOUND_BEATS);
+    expect(pathsOf(shown)).not.toContain("beat");
+  }, 240_000);
+
+  it("builds the screen again on the other branch of a layout", async () => {
+    const shown = await walksAlike(BRANCHED, ["Quiet one.", "Quiet two.", "Loud one.", "Loud two.", "Quiet one."]);
+    expect(pathsOf(shown)).toEqual(["beat", "checkpoint", "beat", "checkpoint"]);
+  }, 240_000);
+
+  it("builds the screen again when it counts visits", async () => {
+    const shown = await walksAlike(VISITED, ["Visit one.", "Visit two.", "Visit three.", "Visit one."]);
+    expect(pathsOf(shown)).not.toContain("beat");
+  }, 240_000);
+
+  it("shows what a full display shows around a menu", async () => {
+    const shown = await walksAlike(MENUS, [
+      "Before the menu.",
+      "* Go left",
+      "Before the menu.",
+      "choose",
+      "Went right.",
+      "After the menu.",
+      "Later still.",
+      "* Go right",
+      "Later still.",
+    ]);
+    expect(shown.at(-1)!.text).not.toContain("Go right");
+  }, 240_000);
+
+  it("builds the screen again where another layout is open", async () => {
+    const beats = ["No hud.", "The hud stands.", "The hud still stands.", "Nothing again.", "No hud.", "The hud opens.", "The hud closes."];
+    const shown = await walksAlike(LAYOUTS, beats);
+    expect(shown.map((step) => step.text.includes("HUD"))).toEqual([true, true, false, false, true, false]);
+    expect(pathsOf(shown)).toEqual(["checkpoint", "beat", "checkpoint", "checkpoint", "beat", "screen"]);
+  }, 240_000);
+
+  it("shows an element's own words again once no line has written over them", async () => {
+    const shown = await walksAlike(DEFAULTED, ["Action one.", "Spoken.", "Action one.", "Action two.", "Action one."]);
+    expect(shown[1]!.text).toContain("Says:");
+  }, 240_000);
+
+  it("shows the pictures a style gives as a full display shows them", async () => {
+    await walksAlike(STYLED, ["Line one.", "Line two.", "Line three.", "Line four.", "Line two.", "Line one."]);
+  }, 240_000);
+
+  it("shows the lines of another scene as a full display shows them", async () => {
+    const shown = await walksAlike(SCENES, [
+      "In the first scene.",
+      "Still in the first scene.",
+      "In the second scene.",
+      "Still in the second scene.",
+      "In the first scene.",
+    ]);
+    expect(pathsOf(shown)).toEqual(["beat", "checkpoint", "beat", "checkpoint"]);
+  }, 240_000);
+});

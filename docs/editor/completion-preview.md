@@ -77,6 +77,17 @@ A display whose state before the beat is unchanged is beat-only (#657): the game
 - no other flow changed (`flows`);
 - the scenes are those observed, apart from the beat at the cursor (`scenes`).
 
+A click on another line of the scene displays another beat, so the `checkpoint` condition refuses it. Its display is beat-only all the same (#3554) when, once the checkpoint has loaded, the screen that stands is the screen the checkpoint describes apart from the beat's content (`Game.standsForMoveTo`, `UIModule.standsForLoadedState`):
+- the program is the one on screen, and the line is in the scene on screen;
+- the state the two beats start from differs only in what a beat writes: its text, its pictures, what they cleared and the box shown. The open layouts, styles, attributes, conditions and casts are equal;
+- the bindings of the standing tree read only globals, with operators between them, and each of those globals holds the same text, number, boolean or nil as when the tree was built. A call, a read of a table's field or a global that holds a table refuses;
+- no element waits for input, and no style gives an element its picture;
+- each element that lost its own words or picture to a line and isn't cleared by the next one is written again by the checkpoint. The tree doesn't hold what such an element said in the layout, so only a new tree can say it again.
+
+Such a display clears what a connect clears after it has built the tree, the slots the checkpoint leaves unwritten included, and goes on as any beat-only display. Anything else is a full display, with `checkpoint` as its reason.
+
+While a display is under way, the controller holds what the worker's game reports to the editor and to the player's bar (`game/executed`, `game/previewed`), and passes the latest of each on in the task after the frame that shows the beat (`HeldReports`), so the editor's work on them doesn't delay that frame. A display that overtakes another goes on holding. The reports go out 250 ms after the first one held at the latest, and at once when the preview detaches.
+
 The answer to `player/displayPreview` says which path the display took and why (`path`, `refused`), and the player records it as a measure. The game keeps its scene tracker and the asset module its prediction window across a program update whose scene map is unchanged (`Game.settleSceneMap`).
 
 ## PLAY

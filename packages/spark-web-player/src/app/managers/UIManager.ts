@@ -1538,6 +1538,10 @@ export default class UIManager extends Manager {
     );
   }
 
+  get beatWaiting(): boolean {
+    return this.busy();
+  }
+
   protected drawingPending(): boolean {
     const pending = (this.app.overlay as OverlayWithBeat | undefined)?.__sdBeat;
     return !!this._veil || (!!pending && pending.owner === this && (!!pending.drawing || !!pending.leaving));
