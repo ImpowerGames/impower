@@ -283,6 +283,10 @@ class StructRewriter {
       this.edits.push({ from: to, to, insert: ")" });
     }
     this.entries(entry.children ?? [], written, `${path}${named ? written : "()"}.`);
+    const open = this.text.indexOf("{", to);
+    if (open >= 0 && /^\s*=\s*$/.test(this.text.slice(to, open)) && holdsBlock(entry.children ?? [])) {
+      this.edits.push({ from: to, to: open, insert: " " });
+    }
   }
 
   private value(field: SyntaxNode | null, literal: boolean, text: boolean): void {
@@ -313,6 +317,10 @@ class StructRewriter {
     if (!literal && isReference(this.text, node)) return;
     this.edits.push({ from, to, insert: quoteText(rewriteCustomPropertyReferences(raw)) });
   }
+}
+
+function holdsBlock(entries: StructEntry[]): boolean {
+  return entries.some((entry) => entry.kind === "header" || holdsBlock(entry.children ?? []));
 }
 
 function balanced(text: string): boolean {
@@ -417,7 +425,15 @@ function treeEdits(tree: Tree, text: string): Edit[] {
 
 export function collectDeclarations(text: string, parents: Parents = new Map()): Parents {
   const tree = parser.parse(text);
-  for (const define of descendants(tree.topNode, new Set(["LuauDefine"]))) {
+  const defines: SyntaxNode[] = [];
+  const blocks: SyntaxNode[] = [];
+  tree.iterate({
+    enter: (ref) => {
+      if (ref.name === "LuauDefine") defines.push(ref.node);
+      else if (CONFIG_KINDS.has(ref.name)) blocks.push(ref.node);
+    },
+  });
+  for (const define of defines) {
     const begin = findChildByName(define, "LuauDefine_begin");
     if (!begin) continue;
     const name = find(begin, "LuauDefineName");
@@ -429,6 +445,19 @@ export function collectDeclarations(text: string, parents: Parents = new Map()):
     if (kindName) parents.set(kindName, null);
     const declared = read(name)!;
     const value = read(parent) ?? kindName;
+    if (!parents.has(declared) || declarationRank(value) >= declarationRank(parents.get(declared)!)) {
+      parents.set(declared, value);
+    }
+  }
+  for (const block of blocks) {
+    const kind = CONFIG_KINDS.get(block.name)!;
+    const body = keywordBraceBody(block);
+    const name = find(block, "LuauDefineName", body?.from);
+    if (!name) continue;
+    const parent = find(block, "LuauDefineParentName", body?.from);
+    const declared = text.slice(name.from, name.to);
+    const value = parent ? text.slice(parent.from, parent.to) : kind;
+    if (!parents.has(kind)) parents.set(kind, null);
     if (!parents.has(declared) || declarationRank(value) >= declarationRank(parents.get(declared)!)) {
       parents.set(declared, value);
     }

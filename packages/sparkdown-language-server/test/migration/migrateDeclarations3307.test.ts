@@ -1,5 +1,47 @@
 import { describe, expect, test } from "vitest";
+import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
 import { migrateDeclarations } from "../../../../scripts/migrate-declarations/migrateDeclarations";
+
+function errorsOf(text: string): string[] {
+  const compiler = new SparkdownCompiler();
+  compiler.configure({
+    files: [
+      { uri: "inmemory:///main.sd", type: "script", name: "main", ext: "sd", text: `${text}\nscene start\nend\n`, version: 1, languageId: "sparkdown" } as any,
+    ],
+  });
+  const program: any = compiler.compile({ textDocument: { uri: "inmemory:///main.sd" } }).program;
+  return (program.diagnostics?.["inmemory:///main.sd"] ?? []).filter((d: any) => d.severity === 1).map((d: any) => d.message);
+}
+
+describe("a table written after `=` that holds block syntax (I-3307)", () => {
+  const MORPH = "morph blink {\n  paints = { { targets { a }; fill = red } }\n  keyframes = { from { eyes { state = open } } to { eyes { state = closed } } }\n}\n";
+
+  test("is written as a nested block, so its keys and entries keep their block reading", () => {
+    expect(migrateDeclarations(MORPH).text).toBe(
+      'define morph.blink {\n  paints { { targets { "a" }, fill = "red" } }\n  keyframes { (from) { eyes { state = "open" } }, (to) { eyes { state = "closed" } } }\n}\n',
+    );
+  });
+
+  test("reports what the keyword form reported, and nothing about its syntax", { timeout: 60_000 }, () => {
+    expect(errorsOf(migrateDeclarations(MORPH).text)).toEqual(errorsOf(MORPH));
+  });
+
+  test("a table of plain fields keeps its `=`", () => {
+    expect(migrateDeclarations("animation fade {\n  keyframes = {}\n  timing = { duration = 1; easing = linear }\n}\n").text).toBe(
+      'define animation.fade {\n  keyframes = {}\n  timing = { duration = 1, easing = "linear" }\n}\n',
+    );
+  });
+});
+
+describe("a `with` define whose parent is a keyword-form block (I-3307)", () => {
+  test("names the parent's root kind", () => {
+    expect(
+      migrateDeclarations("morph blink {\n  method = match\n}\n\nmorph middle as blink {\n  method = match\n}\n\ndefine alias as middle with\n  method = \"bend\"\nend\n").text,
+    ).toBe(
+      'define morph.blink {\n  method = "match"\n}\n\ndefine morph.middle as blink {\n  method = "match"\n}\n\ndefine morph.alias as middle {\n  method = "bend"\n}\n',
+    );
+  });
+});
 
 describe("the declaration migration keeps what the keyword form read (I-3307)", () => {
   test("list entries that share a line are separated by a comma", () => {
