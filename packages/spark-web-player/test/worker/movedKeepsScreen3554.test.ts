@@ -243,6 +243,22 @@ scene start
 end
 `;
 
+const STACKED = `layout hud {
+  stats {
+    text "HUD"
+  }
+}
+
+scene start
+  HERO: No hud.
+  [[open hud]]
+  HERO: The hud opens.
+  ^: Meanwhile.
+  HERO: Later on.
+  HERO: Even later.
+end
+`;
+
 const DEFAULTED = `layout main {
   textbox {
     dialogue {
@@ -251,6 +267,9 @@ const DEFAULTED = `layout main {
     action #clear {
       text
     }
+    title #clear {
+      text "Meanwhile"
+    }
   }
 }
 
@@ -258,6 +277,8 @@ scene start
   Action one.
   HERO: Spoken.
   Action two.
+  ^: Later.
+  Action three.
 end
 `;
 
@@ -280,6 +301,36 @@ scene start
   [[show box HAPPY]]
   Line three.
   Line four.
+end
+`;
+
+const PICTURED = `${IMAGES}
+layout main {
+  stage {
+    illustration {
+      image "BOX"
+    }
+  }
+  textbox {
+    dialogue #clear {
+      text
+    }
+  }
+}
+
+scene start
+  HERO: The layout's own picture.
+  HERO: Still its own.
+  HERO:
+    [[show illustration HAPPY at right]]
+    [[animate illustration to left over 4s ease linear]]
+    It moved over.
+  [[hide illustration]]
+  HERO: It went away.
+  HERO: Still away.
+  [[show illustration HAPPY]]
+  HERO: The line's picture.
+  HERO: Still the line's.
 end
 `;
 
@@ -385,6 +436,11 @@ async function walksAlike(text: string, beats: readonly string[]): Promise<Shown
   return own;
 }
 
+const elementIn = (node: any, name: string): unknown =>
+  node?.class?.split(" ").includes(name)
+    ? node
+    : node?.children?.map((child: unknown) => elementIn(child, name)).find((found: unknown) => found !== undefined);
+
 const pathsOf = (shown: readonly Shown[]) =>
   shown.map(({ path }) => {
     const taken = path as { beatOnly: boolean; refused?: string } | undefined;
@@ -465,13 +521,36 @@ describe("a click on another line of the scene (I-3554)", () => {
     expect(pathsOf(shown)).toEqual(["checkpoint", "beat", "checkpoint", "checkpoint", "beat", "screen"]);
   }, 240_000);
 
+  it("puts the layouts that are open one over the other as a full display does", async () => {
+    const shown = await walksAlike(STACKED, ["No hud.", "Meanwhile.", "Later on.", "Even later.", "Later on."]);
+    expect(pathsOf(shown)).toEqual(["checkpoint", "checkpoint", "beat", "checkpoint"]);
+  }, 240_000);
+
   it("shows an element's own words again once no line has written over them", async () => {
     const shown = await walksAlike(DEFAULTED, ["Action one.", "Spoken.", "Action one.", "Action two.", "Action one."]);
     expect(shown[1]!.text).toContain("Says:");
+    const cleared = await walksAlike(DEFAULTED, ["Action one.", "Action two.", "Later.", "Action three.", "Later.", "Action two.", "Action one."]);
+    expect(cleared.map(({ text }) => text.includes("Meanwhile"))).toEqual([true, false, true, false, true, true]);
   }, 240_000);
 
   it("shows the pictures a style gives as a full display shows them", async () => {
     await walksAlike(STYLED, ["Line one.", "Line two.", "Line three.", "Line four.", "Line two.", "Line one."]);
+  }, 240_000);
+
+  it("shows an element's own picture again once no line has shown another", async () => {
+    const beats = ["Still the line's.", "The layout's own picture.", "Still its own.", "The line's picture.", "Still its own."];
+    const shown = await walksAlike(PICTURED, beats);
+    const pictures = shown.map(({ frame }) => JSON.stringify(elementIn(frame, "illustration")).match(/[a-z]+(?=[.]png)/)?.[0]);
+    expect(pictures).toEqual(["box", "box", "happy", "box"]);
+    expect(pathsOf(shown)).toEqual(["checkpoint", "beat", "beat", "checkpoint"]);
+  }, 240_000);
+
+  it("shows an element's own picture in its own place again once no line has moved it", async () => {
+    const beats = ["Still its own.", "The layout's own picture.", "It moved over.", "Still its own.", "Still away.", "The layout's own picture.", "It went away.", "Still its own."];
+    const shown = await walksAlike(PICTURED, beats);
+    const moved = shown.map(({ frame }) => JSON.stringify(elementIn(frame, "illustration")).includes("translate"));
+    expect(moved).toEqual([false, true, false, false, false, true, false]);
+    expect(pathsOf(shown)).toEqual(["checkpoint", "beat", "checkpoint", "beat", "checkpoint", "beat", "checkpoint"]);
   }, 240_000);
 
   it("shows the lines of another scene as a full display shows them", async () => {

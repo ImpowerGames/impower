@@ -553,6 +553,7 @@ interface UITree {
   pictures: Map<string, string>;
   globals: Set<string>;
   computed: boolean;
+  written: Record<ContentKind, Set<Element>>;
   shownValues?: ShownValues;
 }
 
@@ -1723,7 +1724,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     ) {
       return undefined;
     }
-    return { values, state: structuredClone(screenStateOf(this._state)), uncleared: this.unclearedContent() };
+    return { values, state: structuredClone(screenStateOf(this._state)), uncleared: this.unclearedContent(tree) };
   }
 
   protected picturedElements(): Set<Element> {
@@ -1734,21 +1735,31 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     );
   }
 
-  protected unclearedContent(): Record<ContentKind, Element[]> {
-    const written = new Set(this.savedTargets().flatMap((target) => this.textElements(target)));
-    const unmarked = [...written].filter((el) => this.contentsOf(el).size > 0 && !this._clearMarked.has(el));
-    if (unmarked.length === 0) {
-      return { text: [], image: [] };
+  protected noteWritten(kind: ContentKind, elements: Element[]): void {
+    const written = (this._building ?? this._tree)?.written[kind];
+    const previewing = this.context?.system?.previewing;
+    if (written && previewing != null && previewing !== false) {
+      elements.forEach((el) => written.add(el));
+    }
+  }
+
+  protected unclearedContent(tree: UITree): Record<ContentKind, Element[]> {
+    const { text, image } = tree.written;
+    for (const elements of [text, image]) {
+      elements.forEach((el) => this.attached(el) || elements.delete(el));
     }
     const slots = new Set([...this._contentSlots].flatMap((target) => this.textElements(target)));
-    const pictured = this.picturedElements();
+    const emptied = (el: Element) => this.isSlotElement(el) && (this._clearMarked.has(el) || slots.has(el));
     return {
-      text: unmarked.filter((el) => this.contentsOf(el).has("text") && !this.isSlotElement(el)),
-      image: unmarked.filter((el) => pictured.has(el) && !slots.has(el)),
+      text: [...text].filter((el) => !this.isSlotElement(el)),
+      image: [...image].filter((el) => !emptied(el)),
     };
   }
 
   protected restoresContent({ text, image }: Record<ContentKind, Element[]>): boolean {
+    if ([...text, ...image].some((el) => this._clearMarked.has(el))) {
+      return false;
+    }
     if (text.length > 0) {
       const written = this.heldTextElements();
       if (!text.every((el) => written.has(el))) {
@@ -1763,6 +1774,24 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return true;
   }
 
+  protected layoutsInOpenOrder(): boolean {
+    const open = (this._state.layout ?? []).flatMap(({ name }) =>
+      name && !UIModule.MANAGED_LAYOUTS.has(name) ? [name] : [],
+    );
+    const names = new Map([...this._mountedLayouts].map(([name, { element }]) => [element, name]));
+    const placed: string[] = [];
+    const visit = (element: Element) => {
+      const name = names.get(element);
+      if (name === undefined) {
+        element.children.forEach(visit);
+      } else if (!UIModule.MANAGED_LAYOUTS.has(name)) {
+        placed.push(name);
+      }
+    };
+    visit(this.getOrCreateRootLayoutElement());
+    return placed.length === open.length && placed.every((name, i) => name === open[i]);
+  }
+
   standsForLoadedState(): boolean {
     const tree = this._tree;
     const movable = this._standing?.movable;
@@ -1774,6 +1803,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       values !== undefined &&
       sameEntries(values, movable.values) &&
       sameValue(movable.state, screenStateOf(this._state)) &&
+      this.layoutsInOpenOrder() &&
       this.restoresContent(movable.uncleared)
     );
   }
@@ -1985,6 +2015,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         pictures: building.pictures,
         globals: building.globals,
         computed: building.computed,
+        written: building.written,
       };
       this._tree.shownValues = this.shownValues(this._tree);
     }
@@ -2058,6 +2089,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       pictures: new Map(),
       globals: new Set(),
       computed: false,
+      written: { text: new Set(), image: new Set() },
       writes: false,
     };
     const previewing = this.context?.system?.previewing;
@@ -10243,7 +10275,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         subset = false,
         held = false,
       ) {
-        if (!sequence) {
+        if (sequence) {
+          $.noteWritten("text", targetEls);
+        } else {
           targetEls = targetEls.filter((el) => !$._heldRoom.has(el));
         }
         if (!sequence && $.knownEmpty("text", targetEls)) {
@@ -10743,6 +10777,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         }
         if (instant) {
           $.dropExits((el) => targetEls.includes(el));
+        }
+        if (sequence?.some((e) => e.assets?.length || e.control === "hide")) {
+          $.noteWritten("image", targetEls);
         }
         if (!sequence && $.knownEmpty("image", targetEls)) {
           return;

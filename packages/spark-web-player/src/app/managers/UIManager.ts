@@ -943,10 +943,17 @@ export default class UIManager extends Manager {
   protected clearImageLayers(el: HTMLElement) {
     for (const tag of ["image", "mask"]) {
       for (const contentEl of this.getContentElements(el, tag)) {
-        this.releaseMovies(contentEl);
-        this.morphs?.releaseWithin(contentEl);
-        endTravelsWithin(contentEl);
-        contentEl.replaceChildren();
+        for (const child of Array.from(contentEl.children) as HTMLElement[]) {
+          endTravelsWithin(child);
+          if (!(child as any).__sdId) {
+            this.releaseMovies(child);
+            this.morphs?.releaseWithin(child);
+            child.remove();
+          } else if (child.classList.contains("framed")) {
+            placePicture(child, undefined);
+            this.morphs?.requestRelayout();
+          }
+        }
       }
     }
     delete (el as any).__sdImg;
