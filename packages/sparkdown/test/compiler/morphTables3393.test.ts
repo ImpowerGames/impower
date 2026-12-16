@@ -204,3 +204,13 @@ describe("a preview compile and the morph tables (#3393)", () => {
     expect(run.apply(STORY_WORD).context!["morph"]!["wince"]).toBe(published);
   });
 });
+
+describe("a morph written twice (#3393)", () => {
+  test("inherits through the parent an earlier definition names when a later one names none", () => {
+    const run = session({ [DEFINITIONS]: `${SQUINT}\ndefine morph.squint {\n  blend = "cut"\n}\n` });
+    expect(run.program.context!["morph"]!["squint"]!["blend"]).toBe("cut");
+    expect(run.program.morphs?.conditions?.["blink"]).toEqual({ unless: ["mouth.open"] });
+    expect(run.program.morphs?.conditions?.["squint"]).toEqual({ unless: ["mouth.open"] });
+    expect(diagnosticsOf(run.program)).toEqual(diagnosticsOf(run.cold()));
+  });
+});

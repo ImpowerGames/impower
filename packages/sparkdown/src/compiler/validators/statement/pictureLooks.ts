@@ -1,3 +1,4 @@
+import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { resolveAttributes, type AttributeVocabulary } from "../../../attributes";
 import { shownLook, shownLookStruct } from "../../../morph/channel";
 import { resolvePictureLook } from "../../../morph/look";
@@ -26,7 +27,7 @@ const PICTURE_TYPES: readonly string[] = ["image", "filtered_image", "layered_im
 
 const ZERO = { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } };
 
-export const morphChannelOf = (read: ProjectReadView): MorphProgramChannel | undefined =>
+const morphChannelOf = (read: ProjectReadView): MorphProgramChannel | undefined =>
   read.get(MORPH_CHANNEL_PRESENT, "") ? morphChannelRecord(read) : undefined;
 
 const pictureNamed = (read: ProjectReadView, name: string): any =>
@@ -187,21 +188,12 @@ export interface PictureCycleFact {
   to: number;
 }
 
-const descendantNamed = (node: NodeView, name: string): NodeView | null => {
-  for (const child of node.children()) {
-    if (child.name === name) return child;
-    const found = descendantNamed(child, name);
-    if (found) return found;
-  }
-  return null;
-};
-
 export const PICTURE_DEFINES: StatementValidator<NodeView, PictureCycleFact> = {
   name: "picture-defines",
   items: { nodes: ["LuauDefine"] },
   check(define, read, emit) {
     const header = defineHeader(define) as NodeView | null;
-    const node = header && descendantNamed(header, "LuauDefineName");
+    const node = header && getDescendent("LuauDefineName", header);
     if (!header || !node) return [];
     const typeNode = headerTypeNode(header) as NodeView | null;
     const type = typeNode ? typeNode.text().trim() : "";

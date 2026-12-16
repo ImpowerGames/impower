@@ -686,7 +686,7 @@ export class SparkdownCompiler {
   protected _kept: KeptResults = {};
   protected _morphNodes = new WeakMap<Tree, { starts: number[]; shapes: string[] }>();
   protected _implicitTexts = new WeakMap<object, string>();
-  protected _layeredTypes = new Map<string, { base: object; added: readonly [string, unknown][]; map: { [name: string]: any } }>();
+  protected _layeredTypes = new Map<string, { base: object | undefined; added: readonly [string, unknown][]; map: { [name: string]: any } }>();
   protected readonly _morphTables: MorphTables = morphTables((base, override) => this.inheritDefaults(base, override));
   protected _morphChannelBases: {
     signature: string;
@@ -4267,7 +4267,7 @@ export class SparkdownCompiler {
         kept.added.every(([name, struct], i) => name === entries[i]![0] && struct === entries[i]![1])
       ) {
         layer[type] = kept.map;
-      } else if (base[type]) {
+      } else if (layer[type]) {
         this.keepCachedEntry(this._layeredTypes, type, { base: base[type], added: entries, map: layer[type]! });
       }
     }
@@ -5305,7 +5305,7 @@ export class SparkdownCompiler {
       const parentNode = getDescendent("LuauDefineParentName", morph.node);
       const script = scripts.find((s) => s.uri === morph.uri)!;
       const parent = parentNode ? script.read(parentNode.from, parentNode.to).trim() : "";
-      morphs.set(morph.name, { own: morph.own.struct, parent });
+      morphs.set(morph.name, { own: morph.own.struct, parent: parent || (morphs.get(morph.name)?.parent ?? "") });
     }
     this.keepCached("writtenMorphs", { scripts: signature, variableReads: variables.reads, morphs });
     return morphs;

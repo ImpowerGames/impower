@@ -162,7 +162,7 @@ export interface ProjectLocation {
   to: number;
 }
 
-export type ProjectPlacement = { at: object; within?: OutcomeSpan; word?: string } | { uri: string };
+export type ProjectPlacement = { at: object; word?: string } | { uri: string };
 
 export type ProjectOutcome = Outcome & { place: ProjectPlacement };
 

@@ -915,8 +915,8 @@ export class ProjectValidationRunner {
         const location = locate?.(place.at);
         const document = location && scripts.document(location.uri);
         if (!location || !document) continue;
-        let from = place.within ? location.from + place.within.from : location.from;
-        let to = place.within ? location.from + place.within.to : location.to;
+        let from = location.from;
+        let to = location.to;
         if (place.word !== undefined) {
           const at = document.read(from, to).lastIndexOf(place.word);
           if (at >= 0) {

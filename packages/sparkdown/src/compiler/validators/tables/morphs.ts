@@ -1,5 +1,4 @@
-import { effectiveMorph, type MorphLayer } from "../../morph/collectMorphDiagnostics";
-import { plainPoseStates } from "../../morph/readMorphBody";
+import { effectiveMorph, morphAncestorsThrough, type MorphLayer, type MorphLookups } from "../../morph/collectMorphDiagnostics";
 import type { DerivedTable, InputTable, ProjectReadView, WrittenMorphInput } from "../contracts";
 import { sameJson } from "../inputTables";
 
@@ -14,49 +13,14 @@ export const WRITTEN_MORPH: InputTable<string, WrittenMorphInput | undefined> = 
   equal: (a, b) => a === b || (!!a && !!b && a.parent === b.parent && sameJson(a.own, b.own)),
 };
 
-const compiledAncestor = (
-  read: ProjectReadView,
-  name: string,
-): { struct: Record<string, unknown>; parent?: string } | undefined => {
-  if (name.startsWith("$")) return undefined;
-  const direct = read.entry("morph", name);
-  if (isRecord(direct)) return { struct: plainPoseStates(direct) };
-  for (const type of read.types()) {
-    if (type === "morph" || !read.has(type, name)) continue;
-    const struct = read.entry(type, name);
-    if (isRecord(struct) && struct["$type"] === type) {
-      return { struct: plainPoseStates(struct), parent: type };
-    }
-  }
-  return undefined;
-};
+const morphLookups = (read: ProjectReadView): MorphLookups => ({
+  written: (name) => read.get(WRITTEN_MORPH, name),
+  types: () => read.types(),
+  has: (type, name) => read.has(type, name),
+  entry: (type, name) => read.entry(type, name),
+});
 
-const morphAncestors = (read: ProjectReadView, name: string): MorphLayer[] => {
-  const layers: MorphLayer[] = [];
-  let unconfirmed: MorphLayer[] = [];
-  const seen = new Set<string>([name]);
-  let current = read.get(WRITTEN_MORPH, name)?.parent;
-  while (current && !seen.has(current)) {
-    seen.add(current);
-    const written = read.get(WRITTEN_MORPH, current);
-    if (written) {
-      layers.push(...unconfirmed, { name: current, struct: written.own, written: true });
-      unconfirmed = [];
-      current = written.parent;
-      continue;
-    }
-    const found = compiledAncestor(read, current);
-    if (!found) break;
-    unconfirmed.push({ name: current, struct: found.struct, written: false });
-    if (found.parent === undefined) {
-      layers.push(...unconfirmed);
-      unconfirmed = [];
-      break;
-    }
-    current = found.parent;
-  }
-  return layers;
-};
+const morphAncestors = (read: ProjectReadView, name: string): MorphLayer[] => morphAncestorsThrough(morphLookups(read), name);
 
 export interface MorphTables {
   effective: DerivedTable<string, Record<string, unknown> | undefined>;
