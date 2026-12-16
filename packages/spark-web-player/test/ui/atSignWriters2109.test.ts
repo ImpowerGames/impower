@@ -20,7 +20,7 @@ const SOURCE = `define color.red@dim {
 }
 
 define ease.snap@soft {
-  ["function"] = "cubic-bezier"
+  method = "cubic-bezier"
   parameters = { 0.1, 0, 0, 1 }
 }
 
