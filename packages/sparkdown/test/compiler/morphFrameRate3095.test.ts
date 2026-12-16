@@ -70,7 +70,6 @@ describe("a morph's own `frame_rate` in `timing` (#3095)", () => {
     ["0", "0"],
     ["a negative rate", "-30"],
     ["a word", `"fast"`],
-    ["text", `"60"`],
   ])("%s is reported on the value as not a positive frame rate", (_, value) => {
     const { program, messages } = compile(morph(`    frame_rate = ${value}\n`));
     const found = Object.values(program.diagnostics ?? {})

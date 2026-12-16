@@ -96,21 +96,21 @@ define framing.top_left {
   });
 
   test("a field other than x, y and zoom, a value of the wrong kind and a zoom of zero or less are diagnostics at their words", () => {
-    const { found } = compiled(`define framing.bad {
+    const { found } = compiled(`framing bad {
   w = 1
   x = 5
-  y = "left"
+  y = left
   zoom = 0
 }
 
-define framing.worse {
+framing worse {
   zoom = -1
 }
 ` + scene());
     expect(found.map(({ severity, line, word, message }) => [severity, line, word, message.split("\n")[0]])).toEqual([
       [1, 1, "w", "`w` is not a framing field. A framing sets `x`, `y` and `zoom`."],
       [1, 2, "5", "`x` should be a percentage, where `0%` sets the picture's left edge on the layer's and `100%` its right edge"],
-      [1, 3, "\"left\"", "`y` should be a percentage, where `0%` sets the picture's top edge on the layer's and `100%` its bottom edge"],
+      [1, 3, "left","`y` should be a percentage, where `0%` sets the picture's top edge on the layer's and `100%` its bottom edge"],
       [1, 4, "0", "`zoom` should be a number above zero, where `1` is the picture's size on its layer"],
       [1, 8, "-1", "`zoom` should be a number above zero, where `1` is the picture's size on its layer"],
     ]);

@@ -140,10 +140,10 @@ describe("completion in a change morph's keyframes (#3063)", () => {
 
   test("a later `timing` block replaces an earlier one's trigger, as the compiler does", () => {
     const config = { definitions: { builtins: { morph: {} } } };
-    const twoTimings = (name: string) => `define morph.${name} {\n  timing {\n    trigger = "change"\n  }\n  timing {\n    duration = 0.08\n  }\n`;
+    const twoTimings = (name: string) => `morph ${name} {\n  timing {\n    trigger = change\n  }\n  timing {\n    duration = 0.08\n  }\n`;
     const offersEdge = (source: string) => complete(source, { program, config }).labels.includes("edge");
-    expect(offersEdge(`${twoTimings("base")}}\n\ndefine morph.shift as base {\n  keyframes {\n    (to) {\n      @0\n    }\n  }\n}\n`)).toBe(true);
-    expect(offersEdge(`${twoTimings("shift")}  keyframes {\n    (to) {\n      @0\n    }\n  }\n}\n`)).toBe(true);
+    expect(offersEdge(`${twoTimings("base")}}\n\nmorph shift as base {\n  keyframes {\n    to {\n      @0\n    }\n  }\n}\n`)).toBe(true);
+    expect(offersEdge(`${twoTimings("shift")}  keyframes {\n    to {\n      @0\n    }\n  }\n}\n`)).toBe(true);
   });
 
   test("reads the trigger the timing block assigns, not a comment that mentions one", () => {

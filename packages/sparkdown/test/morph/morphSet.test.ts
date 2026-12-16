@@ -76,8 +76,8 @@ describe("morphs that drive different groups play together", () => {
   test("the key covers the set: changing either morph's recipe changes it, retiming either does not", () => {
     const key = (text: string) => compile(text).morphs!.variants["bunny"]![0]!.key;
     const base = key(SCRIPT);
-    expect(key(`${blinkScript("  fallback = cut\n")}\n${talkScript()}\n[[bunny]]\n`)).not.toBe(base);
-    expect(key(`${blinkScript()}\n${talkScript("  fallback = cut\n")}\n[[bunny]]\n`)).not.toBe(base);
+    expect(key(`${blinkScript('  fallback = "cut"\n')}\n${talkScript()}\n[[bunny]]\n`)).not.toBe(base);
+    expect(key(`${blinkScript()}\n${talkScript('  fallback = "cut"\n')}\n[[bunny]]\n`)).not.toBe(base);
     expect(key(`${blinkScript()}\n${talkScript("  timing {\n    duration = 2\n  }\n")}\n[[bunny]]\n`)).toBe(base);
   });
 

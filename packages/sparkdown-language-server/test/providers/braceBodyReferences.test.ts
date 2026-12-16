@@ -104,13 +104,13 @@ function structIds(source: string, type: string): string[] {
 }
 
 describe("provider · references to a nested key in a brace body", () => {
-  const source = `define animation.fade {
+  const source = `animation fade {
   timing {
     duration = 1
   }
   keyframes {
-    (from) { opacity = 0 }
-    (to) { opacity = 1 }
+    from { opacity = 0 }
+    to { opacity = 1 }
   }
 }
 `;
@@ -127,32 +127,32 @@ describe("provider · references to a nested key in a brace body", () => {
     ]);
   });
 
-  const style = `define style.card {
-  (> text) {
-    text_color = "white"
+  const style = `style card {
+  > text {
+    text-color = white
   }
-  (@hovered) {
-    (> text) { text_color = "red" }
+  @hovered {
+    > text { text-color = red }
   }
-  (> text) { text_color = "black" }
+  > text { text-color = black }
 }
 `;
 
   test("find references on a nested key finds the key at the same path and not its namesake at another", () => {
-    expect(referencesAt(style, "text_color", 1, false)).toEqual(["2:4", "7:13"]);
-    expect(referencesAt(style, "text_color", 3, false)).toEqual(["2:4", "7:13"]);
-    expect(referencesAt(style, "text_color", 2, false)).toEqual(["5:15"]);
-    expect(referencesAt(source, "opacity", 1, false)).toEqual(["5:13"]);
-    expect(referencesAt(source, "opacity", 2, false)).toEqual(["6:11"]);
+    expect(referencesAt(style, "text-color", 1, false)).toEqual(["2:4", "7:11"]);
+    expect(referencesAt(style, "text-color", 3, false)).toEqual(["2:4", "7:11"]);
+    expect(referencesAt(style, "text-color", 2, false)).toEqual(["5:13"]);
+    expect(referencesAt(source, "opacity", 1, false)).toEqual(["5:11"]);
+    expect(referencesAt(source, "opacity", 2, false)).toEqual(["6:9"]);
   });
 
   test("rename on a nested key rewrites the key at the same path only", () => {
-    expect(renameAt(style, "text_color", 1, "color")).toEqual([
+    expect(renameAt(style, "text-color", 1, "color")).toEqual([
       { at: "2:4", newText: "color" },
-      { at: "7:13", newText: "color" },
+      { at: "7:11", newText: "color" },
     ]);
-    expect(renameAt(style, "text_color", 2, "color")).toEqual([
-      { at: "5:15", newText: "color" },
+    expect(renameAt(style, "text-color", 2, "color")).toEqual([
+      { at: "5:13", newText: "color" },
     ]);
   });
 

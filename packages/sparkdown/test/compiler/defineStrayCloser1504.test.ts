@@ -25,6 +25,8 @@ function errorsOf(compiler: SparkdownCompiler): string[] {
 
 const define = (body: string) => `${HEADER}\n${body}}\n`;
 
+const withEndDefine = (body: string) => `define X with\n${body}end\n`;
+
 const official = (body: string) =>
   officialErrorList(body).map((e) => e.replace(/^(\d+):(\d+)-(\d+):(\d+)/, (_, a, b, c, d) => `${+a + 1}:${b}-${+c + 1}:${d}`));
 
@@ -65,8 +67,8 @@ describe("a stray block closer in a define body reports Luau's error at the toke
   test.each(STRAY)("%j", (body) => {
     const expected = official(body);
     expect(expected.some((e) => /Expected <eof>, got '/.test(e)), "the reference names the closer").toBe(true);
-    expect(errorsOf(newCompiler(define(body)))).toEqual(expected);
-    expectIncrementalEqualsCold(define(body));
+    expect(errorsOf(newCompiler(withEndDefine(body)))).toEqual(expected);
+    expectIncrementalEqualsCold(withEndDefine(body));
   });
 
   test.each(OWN)("a block's own closer reports nothing: %j", (body) => {

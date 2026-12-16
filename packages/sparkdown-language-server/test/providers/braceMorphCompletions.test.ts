@@ -234,8 +234,8 @@ ${keyframes}}
 
   test("a `=` typed without a space gets one before the value", () => {
     const [item] = completeAt(
-      `define morph.blink {
-  layers { (eyelash-left) { method =| } }
+      `morph blink {
+  layers { eyelash-left { method =| } }
 }
 `,
       program,
@@ -400,8 +400,8 @@ ${line}|" }
 
   test("a `=` typed without a space after a `;` still gets one", () => {
     const [item] = completeAt(
-      `define morph.blink {
-  layers { (eyelash-left) { blend = "morph", method =| } }
+      `morph blink {
+  layers { eyelash-left { blend = morph; method =| } }
 }
 `,
       program,

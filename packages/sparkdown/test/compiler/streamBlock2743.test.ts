@@ -41,7 +41,20 @@ layout phone {
 }
 `;
 
-const SCENE = "\nscene start\n  [[open phone]]\n  RAFFLES: slight problem\nend\n";
+const WITH_END_PHONE = `define RAFFLES as character with
+  name = "RAFFLES"
+end
+
+layout phone {
+  thread {
+    stream {
+      template.dialogue.bubble { text }
+    }
+  }
+}
+`;
+
+const SCENE ="\nscene start\n  [[open phone]]\n  RAFFLES: slight problem\nend\n";
 
 describe("the stream block (I-2743)", () => {
   test("a stream block compiles into the program with its settings as written", () => {
@@ -97,14 +110,14 @@ describe("the stream block (I-2743)", () => {
   });
 
   test("a pause written as a number of seconds or in milliseconds compiles", () => {
-    for (const pause of ["1", '"600ms"', '".5s"', '"2.5s"']) {
-      expect(compiled(`${PHONE}\ndefine stream.phone {\n  pause = ${pause}\n}\n${SCENE}`).found, pause).toEqual([]);
+    for (const pause of ["1", "600ms", ".5s", "2.5s"]) {
+      expect(compiled(`${WITH_END_PHONE}\nstream phone {\n  pause = ${pause}\n}\n${SCENE}`).found, pause).toEqual([]);
     }
   });
 
   test("a pause the game could not read as a time is reported at its value", () => {
-    for (const pause of ['"1.s"', '"-1s"', "-1"]) {
-      const source = `${PHONE}\ndefine stream.phone {\n  pause = ${pause}\n}\n${SCENE}`;
+    for (const pause of ["1.s", "-1s", "-1"]) {
+      const source = `${WITH_END_PHONE}\nstream phone {\n  pause = ${pause}\n}\n${SCENE}`;
       const line = source.split("\n").findIndex((text) => text.trim().startsWith("pause"));
       expect(
         compiled(source).found.map(({ line, word, severity }) => [line, word, severity]),

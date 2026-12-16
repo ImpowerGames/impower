@@ -153,12 +153,12 @@ describe("trailing comments in animation and theme blocks", () => {
       "target = layer.self",
     ];
     const withComment = structOf(
-      `define animation.fade {\n${body.map((l) => `  ${l} -- note`).join("\n")}\n}\n`,
+      `animation fade {\n${body.map((l) => `  ${l} -- note`).join("\n")}\n}\n`,
       "animation",
       "fade",
     );
     const withoutComment = structOf(
-      `define animation.fade {\n${body.map((l) => `  ${l}`).join("\n")}\n}\n`,
+      `animation fade {\n${body.map((l) => `  ${l}`).join("\n")}\n}\n`,
       "animation",
       "fade",
     );
