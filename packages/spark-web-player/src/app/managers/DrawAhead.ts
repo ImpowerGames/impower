@@ -40,7 +40,6 @@ export class DrawAhead {
   protected reaches = new Map<string, DrawAheadReach>();
   protected drawn = new Map<string, { drawings: Map<string, number>; box: string }>();
   protected listed = new Map<string, DrawAheadPicture>();
-  protected boxes = new Map<string, string>();
   protected unfinished?: DrawAheadWork;
   protected run = 0;
   protected current?: { picture: DrawAheadPicture; layers: MorphLayer[]; work: DrawAheadWork };
@@ -68,10 +67,8 @@ export class DrawAhead {
 
   protected claimDrawings(changed = false) {
     const claims: { drawings: Map<string, number>; distance: number }[] = [];
-    this.boxes.clear();
     for (const [key, picture] of this.listed) {
       const box = this.host.box(picture);
-      this.boxes.set(key, box);
       for (const work of [this.drawn.get(key), this.unfinished?.key === key ? this.unfinished : undefined]) {
         if (work?.box === box) claims.push({ drawings: work.drawings, distance: picture.distance });
       }
@@ -122,7 +119,6 @@ export class DrawAhead {
     this.reaches.clear();
     this.drawn.clear();
     this.listed.clear();
-    this.boxes.clear();
     this.unfinished = undefined;
     this.host.morphs()?.dropForecasts();
   }
@@ -177,14 +173,25 @@ export class DrawAhead {
     morphs.poseTexts = undefined;
   }
 
+  protected async painted(run: number) {
+    const view = this.host.overlay()?.ownerDocument.defaultView;
+    if (view?.requestAnimationFrame) {
+      let handle = 0;
+      await Promise.race([new Promise<void>((resolve) => (handle = view.requestAnimationFrame(() => resolve()))), this.stopped(run)]);
+      view.cancelAnimationFrame(handle);
+    }
+    await this.wait(0, run);
+  }
+
   protected async drawAll(run: number) {
+    await this.painted(run);
     while (this.queue.length > 0) {
       if (!(await this.settled(run)) || run !== this.run) return;
       const picture = this.queue.shift();
       if (!picture) break;
       const key = drawnKey(picture);
       const box = this.host.box(picture);
-      if (this.boxes.get(key) !== box) this.claimDrawings();
+      this.claimDrawings();
       const morphs = this.host.morphs();
       const known = this.drawn.get(key);
       const stopped = this.unfinished?.key === key ? this.unfinished : undefined;

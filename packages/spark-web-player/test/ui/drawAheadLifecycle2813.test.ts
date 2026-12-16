@@ -546,6 +546,61 @@ describe("work on a portrait drawn ahead is not repeated for a drawing there is 
     expect(t.requests).toHaveLength(2);
   });
 
+  test.each([
+    ["changes size", 200],
+    ["is hidden", 0],
+  ])("drawings claimed for a picture whose element %s while an earlier picture is drawn make way for another target's picture", async (_, size) => {
+    const t = await twoTargets();
+    t.playback.frameBudget = () => ONE * 5;
+    await t.pass([t.ahead("b", 2)]);
+    expect(t.live()).toEqual(["b 100"]);
+    const mount = t.playback.mount.bind(t.playback);
+    let resized = false;
+    t.playback.mount = (...args: Parameters<MorphPlayback["mount"]>) => {
+      if (!resized) t.resize("backdrop", size);
+      resized = true;
+      return mount(...args);
+    };
+    await t.pass([t.onSide("c", 1), { ...t.onSide("a", 2), zoom: 2 }, t.ahead("b", 2)]);
+    expect(t.live()).toEqual(["c 100", "a 200"]);
+  });
+
+  test("drawings claimed for a picture whose element is hidden while the list waits for an animation make way for an equally near picture", async () => {
+    const t = await twoTargets();
+    t.resize("side", 200);
+    t.playback.frameBudget = () => ONE * 4;
+    await t.pass([t.ahead("b", 1)]);
+    expect(t.live()).toEqual(["b 100"]);
+    let running = true;
+    let finish = () => {};
+    const finished = new Promise<void>((resolve) => (finish = resolve));
+    (t.overlay as unknown as { getAnimations: () => unknown[] }).getAnimations = () =>
+      running ? [{ playState: "running", effect: { getComputedTiming: () => ({ endTime: 100 }) }, finished }] : [];
+    const list = t.pass([t.onSide("a", 1), t.ahead("b", 1)]);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    await t.ui.onReceiveRequest({ jsonrpc: "2.0", id: "update", method: "ui/update", params: { element: "backdrop", style: { display: "none" } } } as never);
+    t.resize("backdrop", 0);
+    running = false;
+    finish();
+    await list;
+    expect(t.live()).toEqual(["a 200"]);
+  });
+
+  test("drawing ahead mounts nothing until the beat that sent the list has painted", async () => {
+    const t = await setup();
+    const frames: (() => void)[] = [];
+    Object.assign(t.win, {
+      requestAnimationFrame: (callback: () => void) => frames.push(callback),
+      cancelAnimationFrame: () => {},
+    });
+    t.draw([t.ahead("a")]);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(t.instances()).toHaveLength(0);
+    expect(t.requests).toHaveLength(0);
+    for (const frame of frames.splice(0)) frame();
+    await until(() => t.requests.length === 1, "the picture drawn after the paint");
+  });
+
   const stoppedAfter = async (poses: number, nearer: unknown[] = []) => {
     const t = await portraitAhead({ hold: true });
     t.pictures.unshift(...(nearer as typeof t.pictures));
