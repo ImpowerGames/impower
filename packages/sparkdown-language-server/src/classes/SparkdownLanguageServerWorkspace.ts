@@ -614,21 +614,42 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
 
   protected _programMorphEditorDiagnostics?: WeakMap<
     SparkProgram,
-    { generation: number; byUri: Map<string, MorphEditorDiagnostic[]> }
+    { generation: number; shown: ReadonlySet<string> | undefined; byUri: Map<string, MorphEditorDiagnostic[]> }
   >;
+
+  protected _shownMorphs?: WeakMap<SparkProgram, ReadonlySet<string>>;
+
+  protected get shownMorphs(): WeakMap<SparkProgram, ReadonlySet<string>> {
+    return (this._shownMorphs ??= new WeakMap());
+  }
+
+  protected carryShownMorphs(program: SparkProgram, previous: SparkProgram | undefined) {
+    if (this.programMorphRefs(program).every(({ ref }) => this.morphDiagnostics.has(ref.key))) {
+      this.shownMorphs.delete(program);
+      return;
+    }
+    const shown = previous ? (this.shownMorphs.get(previous) ?? this.morphKeys(previous)) : new Set<string>();
+    this.shownMorphs.set(program, shown);
+  }
+
+  protected morphKeys(program: SparkProgram): ReadonlySet<string> {
+    return new Set(this.programMorphRefs(program).map(({ ref }) => ref.key));
+  }
 
   protected programMorphEditorDiagnostics(program: SparkProgram): Map<string, MorphEditorDiagnostic[]> {
     const cache = (this._programMorphEditorDiagnostics ??= new WeakMap());
     const cached = cache.get(program);
     const generation = this._morphDiagnosticsGeneration ?? 0;
-    if (cached?.generation === generation) return cached.byUri;
+    const shown = this.shownMorphs.get(program);
+    if (cached?.generation === generation && cached.shown === shown) return cached.byUri;
+    const consumers = this.programMorphRefs(program);
     const byUri = morphEditorDiagnostics(
-      this.programMorphRefs(program).map((consumer) => ({
+      (shown ? consumers.filter(({ ref }) => shown.has(ref.key)) : consumers).map((consumer) => ({
         ...consumer,
         diagnostics: this.morphDiagnostics.get(consumer.ref.key) ?? [],
       })),
     );
-    cache.set(program, { generation, byUri });
+    cache.set(program, { generation, shown, byUri });
     return byUri;
   }
 
@@ -700,9 +721,11 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
       if (owner && this.morphBakeBatches.get(owner) === controller) this.morphBakeBatches.delete(owner);
       if (controller.signal.aborted) return;
       if (owner && this._entryPrograms.get(owner) !== program) return;
+      const shown = this.shownMorphs.get(program);
+      this.shownMorphs.delete(program);
       const uris = new Set(
         consumers
-          .filter(({ ref }) => pending.has(ref.key))
+          .filter(({ ref }) => pending.has(ref.key) || !shown?.has(ref.key))
           .flatMap((consumer) => [
             consumer.uri,
             ...(this.morphDiagnostics.get(consumer.ref.key) ?? []).map((d: MorphBakeDiagnostic) => this.morphDiagnosticUri(consumer, d)),
@@ -1348,13 +1371,12 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
       this.programSources.set(params.program, params.sources);
     }
     this.attachLazyImageData(params.program);
+    this.carryShownMorphs(params.program, owner ? this._entryPrograms.get(owner) : undefined);
     if (owner) {
       this._entryPrograms.set(owner, params.program);
     }
     this.programFileChanges.set(params.program, this._fileChanges);
-    const morphUris = this.programMorphRefs(params.program)
-      .filter(({ ref, uri }) => uri && this.morphDiagnostics.get(ref.key)?.length)
-      .map(({ uri }) => uri!);
+    const morphUris = [...this.programMorphEditorDiagnostics(params.program).keys()];
     const noteUris = Object.keys(params.program.scripts ?? {}).filter(
       (uri) => this.isScriptDocument(uri) && this.todoNotesFor(uri).length > 0,
     );
