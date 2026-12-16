@@ -5148,7 +5148,9 @@ export default class UIManager extends Manager {
               const shown = shownOf(child);
               if (shown) {
                 shown.write.owner = this;
-                renewMorph(child, epoch);
+                if (epoch !== undefined) {
+                  renewMorph(child, epoch);
+                }
               }
             }
           }

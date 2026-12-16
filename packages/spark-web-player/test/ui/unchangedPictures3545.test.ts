@@ -112,4 +112,11 @@ describe("a text edit under a standing picture does no work for the picture (#35
     for (const { epoch, keys } of seen) expect(keys).toEqual([String(epoch)]);
     expect(new Set(seen.map(({ epoch }) => epoch)).size).toBe(4);
   }, 60_000);
+
+  test("an animation repeated on a standing picture leaves the picture's morph occurrences as they are", async () => {
+    const { same, epoch, keys } = await run<{ same: boolean; epoch: number; keys: string[] }>("repeatedAnimation", undefined);
+    expect(epoch).toBeGreaterThan(0);
+    expect(keys).toEqual([String(epoch)]);
+    expect(same).toBe(true);
+  }, 60_000);
 });

@@ -256,4 +256,27 @@ async function epochs(direct: boolean) {
   }
 }
 
-Object.assign(window, { unchangedPictures: { textEdits, changes, epochs } });
+async function repeatedAnimation() {
+  const t = await stage("portrait");
+  const occurrence = () => (t.layerOf() as unknown as { images: { plays: { occurrence?: object }[] }[] }).images[0]!.plays[0]!.occurrence;
+  try {
+    await t.module.onReset();
+    await t.line("zero");
+    const before = occurrence();
+    const animate = () =>
+      t.ui.onReceiveRequest(
+        request("ui/write-image", {
+          target: "portrait",
+          elements: ["portrait"],
+          instructions: [{ control: "animate", targetAnimations: [{ ...INSTANT, $name: "shake", keyframes: [{ transform: "translate(1px, 1px)" }] }] }],
+        }),
+      );
+    await animate();
+    await animate();
+    return { same: occurrence() === before, epoch: t.module._morphEpoch, keys: t.layerOf()!.occurrenceKeys.map((key) => key.split("|").at(-1)!) };
+  } finally {
+    t.dispose();
+  }
+}
+
+Object.assign(window, { unchangedPictures: { textEdits, changes, epochs, repeatedAnimation } });
