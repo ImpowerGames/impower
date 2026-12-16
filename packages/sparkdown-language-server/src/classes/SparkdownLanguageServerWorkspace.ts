@@ -867,10 +867,14 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
       return;
     }
     this.fastTierEdits.set(uri, { floor: version, edits: [], generation: this.sourceGeneration(uri) });
+    const holding = this.programsHolding(uri);
+    if (holding.length > 0) {
+      this.warmFastTier(uri);
+    }
     if (!kept) {
       return;
     }
-    const program = this.programsHolding(uri).find((p) => this.compiledText(p, uri, kept, carried, reopened));
+    const program = holding.find((p) => this.compiledText(p, uri, kept, carried, reopened));
     if (program) {
       this.takeBaseline(uri, program, program.uri ?? uri, version, []);
       return;

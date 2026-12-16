@@ -948,4 +948,24 @@ describe("an edited script's lowering diagnostics and own lints are published fr
     expect(own(latest(OTHER)!.diagnostics.map(described))).toEqual(others);
     workspace.open();
   }, 60_000);
+
+  it("lowers an opened script before its first edit when the project already compiled its text", async () => {
+    const NEXT = CLEAN.replace("scene start", "scene next").replace("function tally", "function sum").replace("{tally()}", "{sum()}");
+    const { workspace } = await start({ [MAIN]: CLEAN, [OTHER]: NEXT }, [MAIN]);
+    const lowered = (uri: string) => (workspace as any)._fastTier.isReady(uri) as boolean;
+    const open = (uri: string, text: string) =>
+      quietly(() => workspace.openTextDocument({ textDocument: { uri, languageId: "sparkdown", version: 1, text } }));
+    await vi.waitFor(() => expect(lowered(MAIN)).toBe(true), { timeout: 10_000 });
+    workspace.hold();
+
+    await quietly(() => workspace.closeTextDocument({ textDocument: { uri: MAIN } }));
+    expect(lowered(MAIN)).toBe(false);
+    await open(MAIN, CLEAN);
+    await vi.waitFor(() => expect(lowered(MAIN)).toBe(true), { timeout: 10_000 });
+
+    expect(lowered(OTHER)).toBe(false);
+    await open(OTHER, NEXT);
+    await vi.waitFor(() => expect(lowered(OTHER)).toBe(true), { timeout: 10_000 });
+    workspace.open();
+  }, 60_000);
 });
