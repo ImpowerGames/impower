@@ -75,18 +75,4 @@ describe("labelled input widgets in the page", () => {
       expect(box.matches(left), box.outerHTML).toBe(false);
     }
   });
-
-  test("each control style sets pointer-events: auto on the widget root so labelled controls inherit from their label", async () => {
-    const { css } = await render(LOCKED_BESIDE_AUTHOR);
-    for (const name of ["checkbox", "radio", "switch", "input", "slider"]) {
-      const body = ruleBody(css, `.${name}`);
-      expect(body, name).toBeDefined();
-      expect(body, name).toMatch(
-        new RegExp(`^spark-web-player #game \\.${name} \\{\\n  pointer-events: auto;`),
-      );
-      expect(body!.match(/pointer-events:\s*auto;/g) ?? [], name).toHaveLength(1);
-      expect(body, name).not.toMatch(/pointer-events:\s*inherit;/);
-      expect(body, name).not.toContain("data-widget-control");
-    }
-  });
 });

@@ -1272,12 +1272,11 @@ define style.layouts {
   -- overlay leaves off by default (see spark-web-player.css). `:where()` keeps
   -- the rule at the specificity of one class and it comes before every author
   -- style, so `interactable = false` on the element, as a prop or from a class
-  -- (at any breakpoint or state), still wins. Non-interactive display styles
-  -- (`text`, `stroke`, `image`, `mask`, `screen`) inherit `pointer-events: none`
-  -- from `#game-ui` without counter-overrides, so marked elements keep this
-  -- opt-in. The control inside a labelled widget keeps taking its pointer from
-  -- its label. Only the ui writes the marker; an authored `#data_ui_handler` is
-  -- reserved.
+  -- (at any breakpoint or state), still wins. Display styles (`text`, `stroke`,
+  -- `image`, `mask`, `screen`) set no pointer of their own and inherit their
+  -- parent's, so marked elements keep this opt-in. The control inside a labelled
+  -- widget keeps taking its pointer from its label. Only the ui writes the
+  -- marker; an authored `#data_ui_handler` is reserved.
   (& >> :where(#data_ui_handler)) {
     (&:where(:not(#data_widget_control))) {
       pointer_events = "auto"

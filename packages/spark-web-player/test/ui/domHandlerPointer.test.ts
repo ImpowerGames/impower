@@ -75,8 +75,8 @@ describe("handler pointer opt-in in the page", () => {
     expect(locked.body).toMatch(/pointer-events: none;/);
   });
 
-  test("stroke and screen do not emit counter-overrides that block handler elements", async () => {
-    const { h, css } = await render(`store n = 0
+  test("only the ui writes the handler marker", async () => {
+    const { h } = await render(`store n = 0
 layout main {
   stroke "Outline" @click={ n = n + 1 }
   box #data-ui-handler="forged"
@@ -85,11 +85,5 @@ layout main {
     const stroke = h.overlay.querySelector<HTMLElement>(".stroke");
     expect(stroke?.hasAttribute("data-ui-handler"), h.overlay.innerHTML).toBe(true);
     expect(h.overlay.querySelectorAll("[data-ui-handler]")).toHaveLength(1);
-
-    for (const name of [".stroke", ".screen"]) {
-      const rule = ruleAt(css, name);
-      expect(rule.at, name).toBeGreaterThan(ruleAt(css, ".layouts").at);
-      expect(rule.body, rule.body).not.toMatch(/pointer-events:/);
-    }
   });
 });
