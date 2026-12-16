@@ -124,14 +124,14 @@ async function setup() {
     events.push(`applied ${(args[0] as { source?: { range: { start: { line: number } } } }).source?.range.start.line}`);
     apply(...args);
   };
-  const send = (line: number, messages: { id?: string; method: string; params: unknown }[], waitsForPictures?: { id: string; method: string; params: unknown }[], beatLine = 1) => {
+  const send = (line: number, messages: { id?: string; method: string; params: unknown }[], waitsForPictures?: { id: string; method: string; params: unknown }[], beatLine: number | null = 1) => {
     h.ui.onReceiveNotification({
       jsonrpc: "2.0",
       method: "ui/beat",
       params: {
         messages: messages.map((message, i) => ({ jsonrpc: "2.0", id: `op-${line}-${i}`, ...message })),
         ...(waitsForPictures ? { waitsForPictures: waitsForPictures.map((message) => ({ jsonrpc: "2.0", ...message })) } : {}),
-        line: beatLine,
+        ...(beatLine !== null ? { line: beatLine } : {}),
         source: { uri: "file:///main.sd", range: { start: { line, character: 0 }, end: { line, character: 1 } } },
       },
     } as never);
@@ -337,7 +337,7 @@ describe("a beat that changes the box waits for the pictures its line shows in a
     await until(() => t.rasters.length === 2, "bunny's raster");
     resolveRaster(t.rasters[1]!);
     await until(() => t.events.length === 2, "the joined beat");
-    t.send(132, [portrait, other]);
+    t.send(132, [portrait, other], undefined, 7);
     await until(() => t.events.length === 3, "the pictures' beat");
     expect(t.rasters).toHaveLength(2);
   });
@@ -521,12 +521,14 @@ describe("a beat that changes the box waits for the pictures its line shows in a
     try {
       t.ui._drawTimeout = 1.5;
       const other = { id: "other-write", method: "ui/write-image", params: show("other", "bunny", "/src/bunny.svg") };
-      t.send(250, [boxChange(t)], [portrait, other], 5);
-      await until(() => t.rasters.length === 2, "both rasters");
-      resolveRaster(t.rasters.find((asked) => asked.src === "/src/mia.svg")!);
+      t.send(250, [boxChange(t)], [other], 5);
+      await until(() => t.rasters.length === 1, "bunny's raster");
       await until(() => t.events.length === 1, "the box change after the time limit");
       overdue.length = 0;
       t.send(252, [portrait, other], undefined, 5);
+      await until(() => t.rasters.some((asked) => asked.src === "/src/mia.svg"), "mia's raster");
+      await new Promise((resolve) => setTimeout(resolve, 220));
+      resolveRaster(t.rasters.find((asked) => asked.src === "/src/mia.svg")!);
       await until(() => t.events.length === 2, "the pictures' beat");
       expect(overdue).toEqual(["other"]);
     } finally {
@@ -636,5 +638,103 @@ describe("a beat that changes the box waits for the pictures its line shows in a
     expect(Array.from(t.frame().head.querySelectorAll("style")).some((sheet) => (sheet.textContent ?? "").includes("outline-width: 7px"))).toBe(true);
     resolveRaster(t.rasters[0]!);
     await until(() => t.events.length === 1, "the beat");
+  });
+
+  test("a veiled later beat does not mark late a waited-for drawing that lands from the cache", async () => {
+    const t = await setup();
+    const overdue: string[] = [];
+    const original = MorphLayer.prototype.overdue;
+    try {
+      t.ui._drawTimeout = 0.25;
+      t.send(300, [boxChange(t)], [portrait], 5);
+      await until(() => t.rasters.length === 1, "mia's raster");
+      await until(() => t.events.length === 1, "the box change after the time limit");
+      resolveRaster(t.rasters[0]!);
+      await flushMicrotasks(20);
+      MorphLayer.prototype.overdue = function (this: MorphLayer) {
+        overdue.push(this.span.closest(".sigil") ? "sigil" : "?");
+        return original.call(this);
+      };
+      (t.h.ui as unknown as { rehearse: () => undefined }).rehearse = () => undefined;
+      t.send(302, [portrait], undefined, 5);
+      await until(() => t.events.length === 2, "the veiled picture beat");
+      await new Promise((resolve) => setTimeout(resolve, 250));
+      expect(t.rasters).toHaveLength(1);
+      expect(overdue).toEqual([]);
+    } finally {
+      MorphLayer.prototype.overdue = original;
+    }
+  });
+
+  test("a veiled later beat with a late picture does not mark its other pictures late", async () => {
+    const t = await setup();
+    const overdue: string[] = [];
+    const original = MorphLayer.prototype.overdue;
+    try {
+      t.ui._drawTimeout = 0.25;
+      const other = { id: "other-write", method: "ui/write-image", params: show("other", "bunny", "/src/bunny.svg") };
+      t.send(310, [boxChange(t)], [other], 6);
+      await until(() => t.rasters.length === 1, "bunny's raster");
+      await until(() => t.events.length === 1, "the box change after the time limit");
+      MorphLayer.prototype.overdue = function (this: MorphLayer) {
+        overdue.push(this.span.closest(".sigil") ? "sigil" : this.span.closest(".other") ? "other" : "?");
+        return original.call(this);
+      };
+      (t.h.ui as unknown as { rehearse: () => undefined }).rehearse = () => undefined;
+      t.ui._drawTimeout = 1.5;
+      t.send(312, [portrait, other], undefined, 6);
+      await until(() => t.events.length === 2, "the veiled pictures' beat");
+      await new Promise((resolve) => setTimeout(resolve, 250));
+      expect(overdue).toEqual([]);
+    } finally {
+      MorphLayer.prototype.overdue = original;
+    }
+  });
+
+  test("a beat that begins a reconcile does not show a picture late, even one its line recorded late", async () => {
+    const t = await setup();
+    const overdue: string[] = [];
+    const original = MorphLayer.prototype.overdue;
+    try {
+      t.ui._drawTimeout = 0.5;
+      t.send(320, [boxChange(t)], [portrait], 7);
+      await until(() => t.rasters.length === 1, "mia's raster");
+      await until(() => t.events.length === 1, "the box change after the time limit");
+      MorphLayer.prototype.overdue = function (this: MorphLayer) {
+        overdue.push("sigil");
+        return original.call(this);
+      };
+      t.h.ui.onReceiveNotification({
+        jsonrpc: "2.0",
+        method: "ui/beat",
+        params: {
+          messages: [{ jsonrpc: "2.0", method: "ui/reconcile-begin", params: {} }, { jsonrpc: "2.0", ...portrait }],
+          line: 7,
+          source: { uri: "file:///main.sd", range: { start: { line: 322, character: 0 }, end: { line: 322, character: 1 } } },
+        },
+      } as never);
+      await new Promise((resolve) => setTimeout(resolve, 250));
+      expect(overdue).toEqual([]);
+    } finally {
+      MorphLayer.prototype.overdue = original;
+    }
+  });
+
+  test("a beat without a line number pins nothing and lets every pin go", async () => {
+    const t = await setup();
+    const other = { id: "other-write", method: "ui/write-image", params: show("other", "bunny", "/src/bunny.svg") };
+    t.send(330, [boxChange(t)], [portrait], 8);
+    await until(() => t.rasters.length === 1, "mia's raster");
+    resolveRaster(t.rasters[0]!);
+    await until(() => t.events.length === 1, "the numbered box change");
+    expect(t.pins()).toBe(1);
+    t.send(332, [{ method: "ui/update", params: { element: t.idOf(".dialogue"), attributes: { class: "dialogue plain" }, breakpoints: {} } }], undefined, null);
+    await until(() => t.events.length === 2, "the beat without a number");
+    expect(t.pins()).toBe(0);
+    t.send(334, [boxChange(t)], [other], null);
+    await until(() => t.rasters.length === 2, "bunny's raster");
+    resolveRaster(t.rasters[1]!);
+    await until(() => t.events.length === 3, "the waiting beat without a number");
+    expect(t.pins()).toBe(0);
   });
 });

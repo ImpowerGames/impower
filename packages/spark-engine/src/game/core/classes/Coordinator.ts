@@ -139,6 +139,8 @@ export class Coordinator<G extends Game> {
 
   protected _audioTriggerIds: number[] = [];
 
+  protected _lineNumber: number;
+
   constructor(
     game: G,
     instructions: Instructions,
@@ -155,6 +157,7 @@ export class Coordinator<G extends Game> {
     },
   ) {
     this._game = game;
+    this._lineNumber = game.module.ui.startLine();
     this._still = Boolean(options?.still);
     this._imageRecordsBefore = options?.imageRecordsBefore;
     this._styleImageRecordsAfter = options?.styleImageRecordsAfter;
@@ -244,6 +247,7 @@ export class Coordinator<G extends Game> {
 
   onUpdate(time: Clock) {
     if (this._onTick) {
+      this._game.module.ui.useLine(this._lineNumber);
       this._onTick(time.deltaMS);
       this._elapsedMS += time.deltaMS;
     }
@@ -511,6 +515,7 @@ export class Coordinator<G extends Game> {
   }): ((deltaMS: number) => void) | undefined {
     this._recheckReadiness = undefined;
     const game = this._game;
+    game.module.ui.useLine(this._lineNumber);
 
     const instant = options?.instant;
     const previewing = options?.preview;

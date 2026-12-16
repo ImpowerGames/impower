@@ -174,7 +174,8 @@ interface PendingBeat {
   veil?: boolean;
   leaving?: boolean;
   later?: LaterDrawing;
-  late?: boolean;
+  late?: Set<string>;
+  lateTimer?: ReturnType<typeof setTimeout>;
 }
 
 interface LaterDrawing {
@@ -509,6 +510,16 @@ function mountHeld(
 
 function pictureKey(target: string, content: NonNullable<WriteImageInstruction["content"]>): string {
   return [target, content.imageNames ?? "", ...(content.srcs?.length ? [...content.srcs].sort() : [content.background])].join("|");
+}
+
+function pictureOf(layer: MorphLayer): string | undefined {
+  for (let el: HTMLElement | null = layer.span; el; el = el.parentElement) {
+    const picture = (el as HTMLElement & { __sdPicture?: string }).__sdPicture;
+    if (picture !== undefined) {
+      return picture;
+    }
+  }
+  return undefined;
 }
 
 function pictureKeys(ops: readonly IMessage[]): string[] {
@@ -1265,12 +1276,14 @@ export default class UIManager extends Manager {
     const morphs = this.morphs;
     morphs?.detachClock(this);
     morphs?.setPaused(false);
+    this._veil?.drop();
     const overlay = this.app.overlay as OverlayWithBeat | undefined;
     const pending = overlay?.__sdBeat;
     if (overlay && pending?.owner === this) {
       overlay.__sdBeat = undefined;
       clearTimeout(pending.timer);
       clearTimeout(pending.drawTimer);
+      clearTimeout(pending.lateTimer);
       morphs?.abandonPrepared();
       this._beatMarks.dropped(pending.params);
       for (const op of pending.ops) {
@@ -2307,7 +2320,7 @@ export default class UIManager extends Manager {
     const later =
       overlay && !force && !prepared.unprepared ? this.drawLater(params, ops, plan, this._replica !== kept ? this._replica : undefined) : undefined;
     let drawing = [...prepared.layers, ...(later?.layers ?? [])].filter((layer) => !layer.drawn);
-    const late = this.latePicturesIn(params.line, ops);
+    const late = this.latePicturesIn(params.line, ops, plan);
     const lateLayers = drawing.filter((layer) => late.has(prepared.pictures?.get(layer) ?? ""));
     if (force) {
       for (const layer of drawing) {
@@ -2320,12 +2333,14 @@ export default class UIManager extends Manager {
       this._beatMarks.ready(params);
     }
     if (!overlay || force || (wait <= 0 && drawing.length === 0 && !leaving)) {
-      this.pinLater(later, params.line);
       this.shiftBeat(params, ops, this.lag(now) - lag);
       this.applyBeat(params, ops, plan, veil, force || params.swap === true);
+      this.pinLater(later, params.line);
       this.releasePinsOutside(params.line);
-      if (force || late.size > 0) {
+      if (force) {
         this._veil?.overdue();
+      } else if (late.size > 0) {
+        this._veil?.late(late);
       }
       return;
     }
@@ -2338,7 +2353,7 @@ export default class UIManager extends Manager {
       owner: this,
       ...(veil ? { veil } : {}),
       ...(later ? { later } : {}),
-      ...(late.size > 0 ? { late: true } : {}),
+      ...(late.size > 0 ? { late } : {}),
     };
     overlay.__sdBeat = pending;
     if (leaving) {
@@ -2361,6 +2376,8 @@ export default class UIManager extends Manager {
         pending.drawing = undefined;
         clearTimeout(pending.drawTimer);
         pending.drawTimer = undefined;
+        clearTimeout(pending.lateTimer);
+        pending.lateTimer = undefined;
         if (!pending.veil) {
           this._beatMarks.ready(params);
         }
@@ -2369,7 +2386,8 @@ export default class UIManager extends Manager {
       };
       void Promise.all(drawing.map((layer) => layer.whenDrawn())).then(landed);
       if (lateLayers.length > 0) {
-        setTimeout(() => {
+        pending.lateTimer = setTimeout(() => {
+          pending.lateTimer = undefined;
           if (overlay.__sdBeat !== pending || !pending.drawing) {
             return;
           }
@@ -2597,11 +2615,15 @@ export default class UIManager extends Manager {
     if (!later) {
       return;
     }
+    if (line === undefined) {
+      later.release();
+      return;
+    }
     this.noteLate(later);
     const unpin = this.morphs?.pin(later.notes) ?? (() => {});
     later.release();
     const pinned: PinnedPictures = {
-      ...(line !== undefined ? { line } : {}),
+      line,
       late: later.late,
       srcs: later.srcs,
       release: () => {
@@ -2615,11 +2637,8 @@ export default class UIManager extends Manager {
   }
 
   protected releasePinsOutside(line: number | undefined): void {
-    if (line === undefined) {
-      return;
-    }
     for (const pin of [...this._pins]) {
-      if (pin.line !== line) {
+      if (line === undefined || pin.line !== line) {
         pin.release();
       }
     }
@@ -2644,12 +2663,12 @@ export default class UIManager extends Manager {
     }
   }
 
-  protected latePicturesIn(line: number | undefined, ops: IMessage[]): Set<string> {
+  protected latePicturesIn(line: number | undefined, ops: IMessage[], plan: Map<IMessage, WriteDecision>): Set<string> {
     const late = new Set<string>();
-    if (line === undefined) {
+    if (line === undefined || ops.some((op) => BeginReconcileMessage.type.isNotification(op as NotificationMessage))) {
       return late;
     }
-    for (const picture of pictureKeys(ops)) {
+    for (const picture of pictureKeys(ops.filter((op) => plan.get(op) !== "skip"))) {
       for (const pin of this._pins) {
         if (pin.line === line && pin.late.delete(picture)) {
           late.add(picture);
@@ -2876,7 +2895,7 @@ export default class UIManager extends Manager {
     return layers;
   }
 
-  protected _veil?: { lift: () => void; overdue: () => void };
+  protected _veil?: { lift: () => void; overdue: () => void; late: (pictures: ReadonlySet<string>) => void; drop: () => void };
 
   protected liftVeil() {
     this._veil?.lift();
@@ -2910,13 +2929,19 @@ export default class UIManager extends Manager {
     }
     const waiting = layers.filter((layer) => roots.some((root) => root.contains(layer.span)));
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let lateTimer: ReturnType<typeof setTimeout> | undefined;
     const veil = {
+      drop: () => {
+        clearTimeout(timer);
+        clearTimeout(lateTimer);
+      },
       lift: () => {
         if (this._veil !== veil) {
           return;
         }
         this._veil = undefined;
         clearTimeout(timer);
+        clearTimeout(lateTimer);
         for (const { el, value, priority } of veiled) {
           if (value) {
             el.style.setProperty("visibility", value, priority);
@@ -2935,6 +2960,24 @@ export default class UIManager extends Manager {
           }
         }
         veil.lift();
+      },
+      late: (pictures: ReadonlySet<string>) => {
+        clearTimeout(lateTimer);
+        lateTimer = setTimeout(() => {
+          lateTimer = undefined;
+          if (this._veil !== veil) {
+            return;
+          }
+          for (const layer of waiting) {
+            const picture = pictureOf(layer);
+            if (!layer.drawn && picture !== undefined && pictures.has(picture)) {
+              layer.overdue();
+            }
+          }
+          if (waiting.every((layer) => layer.drawn)) {
+            veil.lift();
+          }
+        }, LATE_GRACE_MS);
       },
     };
     this._veil = veil;
@@ -3089,6 +3132,7 @@ export default class UIManager extends Manager {
     overlay.__sdBeat = undefined;
     clearTimeout(pending.timer);
     clearTimeout(pending.drawTimer);
+    clearTimeout(pending.lateTimer);
     this.noteLate(pending.later);
     for (const layer of pending.drawing ?? []) {
       if (!layer.drawn) {
@@ -3100,12 +3144,12 @@ export default class UIManager extends Manager {
       pending.leaving = false;
       this._leaveCheck = undefined;
     }
-    this.pinLater(pending.later, pending.params.line);
     this.shiftBeat(pending.params, pending.ops, this.lag() - pending.lag);
     this.applyBeat(pending.params, pending.ops, pending.plan, pending.veil, force || pending.params.swap === true);
+    this.pinLater(pending.later, pending.params.line);
     this.releasePinsOutside(pending.params.line);
     if (pending.late) {
-      this._veil?.overdue();
+      this._veil?.late(pending.late);
     }
   }
 
@@ -5487,6 +5531,7 @@ export default class UIManager extends Manager {
               content.video && !video
                 ? content.srcs.filter((src) => src !== content.video?.src)
                 : content.srcs;
+            (newSpanEl as any).__sdPicture = pictureKey(target, content);
             const morph = instruction.control !== "hide" ? content.morph : undefined;
             const pictures = !video ? (content.pictures ?? []) : [];
             const composited = new Set(

@@ -4537,6 +4537,7 @@ export class Game<T extends M = {}> {
       ...(error ? { error } : {}),
     };
     this._announcedStop = true;
+    this.module.ui.startLine();
     this.module.ui.style.update("continue_indicator", { display: "none" });
     closeMenuAtEnd(this, this.module.ui.still);
     this.module.ui.streams.end();

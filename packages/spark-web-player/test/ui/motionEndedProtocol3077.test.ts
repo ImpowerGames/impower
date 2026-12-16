@@ -32,7 +32,7 @@ class VeiledPlayer extends UIManager {
       this._veil = undefined;
       this.drainWaiting();
     };
-    this._veil = { lift, overdue: lift };
+    this._veil = { lift, overdue: lift, late: () => {}, drop: () => {} };
   }
 }
 

@@ -192,7 +192,7 @@ describe("a line whose pictures wait for its motion tells the player about them 
     expect(sent.every((beat: any) => typeof beat.params.line === "number" && !earlier.includes(beat.params.line))).toBe(true);
   });
 
-  test("the first beat after a restore carries a line number no earlier beat carried", async () => {
+  test("the first beat after a step back carries a line number no earlier beat carried", async () => {
     const { h, clock } = await scene();
     const first = new Coordinator(h.game, { end: 0, text: { dialogue: typed("Hi.") } } as any);
     await tick(first);
@@ -206,11 +206,92 @@ describe("a line whose pictures wait for its motion tells the player about them 
     await h.game.module.ui.onRestore();
     await flushMicrotasks(40);
     clock.now = 900;
-    const coordinator = new Coordinator(h.game, { end: 0, text: { dialogue: typed("Again.") } } as any);
-    await tick(coordinator);
+    new Coordinator(h.game, { end: 0, text: { dialogue: typed("Again.") } } as any, { settled: "restored" });
+    await flushMicrotasks(40);
     const after = beats(h).map((beat: any) => beat.params.line);
     expect(after.length).toBeGreaterThan(0);
     expect(after.every((line: unknown) => typeof line === "number" && !earlier.includes(line))).toBe(true);
+  });
+
+  test("a line shown settled after a waiting line carries its own line number", async () => {
+    const { h } = await scene();
+    const waiting = new Coordinator(h.game, { end: 0, text: { dialogue: typed("One.") }, image: newPicture } as any);
+    await tick(waiting);
+    const [first] = beats(h);
+    expect(first.params.waitsForPictures).toBeDefined();
+    h.reset();
+    new Coordinator(h.game, { end: 0, text: { dialogue: typed("Two.") } } as any, { settled: "presented" });
+    await flushMicrotasks(40);
+    const settled = beats(h);
+    expect(settled.length).toBeGreaterThan(0);
+    expect(settled.every((beat: any) => typeof beat.params.line === "number" && beat.params.line !== first.params.line)).toBe(true);
+  });
+
+  test("a beat composed at the story's end, after a waiting line, carries a line number of its own", async () => {
+    const { h } = await scene();
+    const waiting = new Coordinator(h.game, { end: 0, text: { dialogue: typed("One.") }, image: newPicture } as any);
+    await tick(waiting);
+    const [first] = beats(h);
+    expect(first.params.waitsForPictures).toBeDefined();
+    h.reset();
+    (h.game as any).endStory("fin");
+    await flushMicrotasks(40);
+    const ui = h.game.module.ui as any;
+    expect(ui.beginCompose("display")).toBe(true);
+    ui.style.update("dialogue", { display: "none" });
+    ui.sendCompose(ui._compose);
+    await flushMicrotasks(20);
+    const ending = beats(h);
+    expect(ending.length).toBeGreaterThan(0);
+    expect(ending.every((beat: any) => typeof beat.params.line === "number" && beat.params.line !== first.params.line)).toBe(true);
+  });
+
+  test("a line's beat sent only once the next line has begun carries its own line's number", async () => {
+    const { h } = await scene();
+    const ui = h.game.module.ui;
+    let open!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      open = resolve;
+    });
+    (ui as any).startLine?.();
+    ui.beginLine(100);
+    expect(ui.beginCompose("beat")).toBe(true);
+    ui.composeWait(gate);
+    void ui.endCompose({ time: 100 });
+    ui.closeLine();
+    await flushMicrotasks(10);
+    expect(beats(h)).toEqual([]);
+    (ui as any).startLine?.();
+    ui.beginLine(200);
+    expect(ui.beginCompose("beat")).toBe(true);
+    open();
+    void ui.endCompose({ time: 200 });
+    ui.closeLine();
+    await flushMicrotasks(20);
+    const [late, next] = beats(h);
+    expect(typeof late?.params.line).toBe("number");
+    expect(typeof next?.params.line).toBe("number");
+    expect(late.params.line).not.toBe(next.params.line);
+  });
+
+  test("a restore while a line plays out leaves that line's later beat with the line's own number", async () => {
+    const { h, clock } = await scene();
+    const coordinator = new Coordinator(h.game, { end: 0, text: { dialogue: typed("Come on.") }, image: newPicture } as any);
+    await tick(coordinator);
+    const [first] = beats(h);
+    expect(first.params.waitsForPictures).toBeDefined();
+    await h.game.module.ui.onRestore();
+    clock.now = 600;
+    h.releasePresence();
+    await flushMicrotasks(40);
+    await tick(coordinator, 1);
+    clock.now = 900;
+    h.releasePresence();
+    await flushMicrotasks(40);
+    await tick(coordinator, 1);
+    const shown = beats(h).slice(1).filter((beat: any) => imageWrites([beat], "portrait").length > 0);
+    expect(shown.length).toBeGreaterThan(0);
+    expect(shown.map((beat: any) => beat.params.line)).toEqual(shown.map(() => first.params.line));
   });
 
   test("a line that keeps its box, whose frame animates layout, and replaces a shown portrait holds back its new words and names the new pose in its first beat", async () => {

@@ -482,6 +482,7 @@ interface LinePicture {
 
 interface LineWait {
   time: number;
+  number: number;
   presenting: boolean;
   composition?: Composition;
   held: IMessage[];
@@ -525,6 +526,7 @@ const moved = (result: unknown): boolean =>
 
 interface Composition {
   kind: "display" | "beat";
+  number: number;
   line?: LineWait;
   adopted?: LineWait;
   messages: IMessage[];
@@ -1120,7 +1122,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected _line?: LineWait;
 
-  protected _lines = 0;
+  protected _lineSerial = 0;
+
+  protected _beatLine = 0;
 
   protected _inlineLayout = false;
 
@@ -1359,7 +1363,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   override onReset() {
-    this._lines += 1;
+    this.startLine();
     this._carriedStylePictures = undefined;
     this._transientStyleImages?.clear();
     this.settleLine();
@@ -1375,7 +1379,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   override async onLoad() {
-    this._lines += 1;
+    this.startLine();
     this._carriedStylePictures = undefined;
     this._transientStyleImages?.clear();
     this._morphEpoch += 1;
@@ -1413,7 +1417,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   override onPreview() {
-    this._lines += 1;
+    this.startLine();
     this._clearedPictures = undefined;
     this._clearedStyleShows = undefined;
   }
@@ -1474,7 +1478,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   override onRestart() {
-    this._lines += 1;
+    this.startLine();
     this._morphEpoch += 1;
   }
 
@@ -1755,7 +1759,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   async onRedisplay() {
-    this._lines += 1;
+    this.startLine();
     const standing = this._standing;
     this.discardCompose();
     this.setMotion(false);
@@ -1889,7 +1893,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   override async onConnected() {
-    this._lines += 1;
+    this.startLine();
     this._morphSent.clear();
     this._morphWritten.clear();
     this._morphBaking = new Set();
@@ -1975,7 +1979,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   override async onRestore() {
-    this._lines += 1;
+    this.startLine();
     const epoch = this._game.connection.epoch;
     if (this._state.layout && this._reactive) {
       let remounted = false;
@@ -3423,6 +3427,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this.flushUIBatch();
     const next: Composition = {
       kind,
+      number: this._beatLine,
       messages: [],
       realizing: [],
       afterSent: [],
@@ -3542,7 +3547,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         ...(c.source
           ? { source: this._game.getDocumentLocation(c.source) }
           : {}),
-      });
+      }, c.number);
     if (c.standing) {
       this._standing = c.standing;
       this._standingOps = this._uiOps;
@@ -3562,8 +3567,18 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return this.settled(request.method, answered);
   }
 
-  protected emitBeat(params: Omit<BeatParams, "line">): void {
-    void super.emit(BeatMessage.type.notification({ ...params, line: this._lines }));
+  protected emitBeat(params: Omit<BeatParams, "line">, line = this._beatLine): void {
+    void super.emit(BeatMessage.type.notification({ ...params, line }));
+  }
+
+  startLine(): number {
+    this._lineSerial += 1;
+    this._beatLine = this._lineSerial;
+    return this._beatLine;
+  }
+
+  useLine(line: number): void {
+    this._beatLine = line;
   }
 
   protected heldWrite(
@@ -4060,7 +4075,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   beginLine(time: number): Promise<number | null> | undefined {
-    this._lines += 1;
     this.abandonLine();
     this._linePictures = [];
     this._collectingLinePictures = true;
@@ -4074,6 +4088,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       });
       this._line = {
         time,
+        number: this._beatLine,
         presenting: true,
         held: [],
         motions: [],
@@ -4439,7 +4454,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
     this.endLine(line, time);
     if (line.held.length > 0) {
-      this.emitBeat({ messages: line.held, time });
+      this.emitBeat({ messages: line.held, time }, line.number);
     }
   }
 
