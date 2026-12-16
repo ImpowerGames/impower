@@ -4314,6 +4314,12 @@ export class SparkdownCompiler {
     this.populateImplicitImageDefs(staging);
     this.populateDefinedDefaultProperties(state, staging);
     this.populateAncestorEntries(context, program.defineBindings);
+    const baseBefore = this._contextBase;
+    const implicitBefore = this._implicitDefCache;
+    this._previewUndo?.push(() => {
+      this._contextBase = baseBefore;
+      this._implicitDefCache = implicitBefore;
+    });
     this._contextBaseBuilds++;
     this._contextBase = {
       uri,

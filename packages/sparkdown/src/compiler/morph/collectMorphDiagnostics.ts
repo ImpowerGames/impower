@@ -7,6 +7,7 @@ import type {
 } from "../lower/lowerers/lowerStructBodyTyped";
 import { findChildByName } from "../lower/utils/alternatorArms";
 import { findKeywordNodes } from "../utils/findKeywordNodes";
+import { getContextEntry } from "../utils/getContextEntry";
 import {
   bindMorph,
   groupHasState,
@@ -82,15 +83,18 @@ export const contextMorphLookups = (
   context: Context,
   written?: ReadonlyMap<string, Record<string, unknown>>,
   parents?: ReadonlyMap<string, string>,
-): MorphLookups => ({
-  written: (name) => {
-    const own = written?.get(name);
-    return own ? { own, parent: parents?.get(name) ?? "" } : undefined;
-  },
-  types: () => Object.keys(context).filter((type) => isRecord(context[type])),
-  has: (type, name) => context[type]?.[name] !== undefined,
-  entry: (type, name) => context[type]?.[name],
-});
+): MorphLookups => {
+  let types: readonly string[] | undefined;
+  return {
+    written: (name) => {
+      const own = written?.get(name);
+      return own ? { own, parent: parents?.get(name) ?? "" } : undefined;
+    },
+    types: () => (types ??= Object.keys(context).filter((type) => isRecord(context[type])).sort()),
+    has: (type, name) => getContextEntry(context, type, name) !== undefined,
+    entry: (type, name) => getContextEntry(context, type, name),
+  };
+};
 
 export function compiledAncestorThrough(
   lookups: MorphLookups,

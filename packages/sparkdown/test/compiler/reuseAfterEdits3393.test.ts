@@ -131,47 +131,109 @@ describe("project results reused across edits keep their inputs whole (#3393)", 
     expect(changed.styleImages?.["card"]).toEqual({});
   });
 
-  test("a preview compile leaves the populate results a later story edit reuses", () => {
-    const storyEditAfter = (withPreview: boolean) => {
-      const files = [...buildPreviewFixture().files].map(([path, text]) => {
-        const leaf = path.slice(path.lastIndexOf("/") + 1);
-        const name = leaf.slice(0, leaf.lastIndexOf("."));
-        const ext = leaf.slice(leaf.lastIndexOf(".") + 1);
-        return ext === "svg"
-          ? { uri: `${ROOT}${path}`, type: "image", name, ext, src: `/src/${path}`, data: text, version: 1 }
-          : { uri: `${ROOT}${path}`, type: "script", name, ext, text, version: 1, languageId: "sparkdown" };
-      });
-      const compiler = new SparkdownCompiler();
-      compiler.configure({ files: files as never });
-      quiet(() => compiler.compile({ textDocument: { uri: MAIN } }));
-      const mainText = (files.find((file) => file.uri === MAIN) as { text: string }).text;
-      const change = (find: string, by: string) => {
-        const from = mainText.lastIndexOf(find);
-        return { range: { start: positionOf(mainText, from), end: positionOf(mainText, from + find.length) }, text: by };
-      };
-      if (withPreview) {
-        quiet(() =>
-          compiler.previewCompile({
-            root: { uri: MAIN },
-            textDocument: { uri: MAIN, version: 1 },
-            contentChanges: [change("[[hero_concerned:gloves]]", "[[hero_tired:gloves]]")],
-            startFrom: { file: MAIN, line: 0 },
-          } as never),
-        );
-      }
-      compiler.updateDocument({ textDocument: { uri: MAIN, version: 2 }, contentChanges: [change("A CRASH of thunder.", "A CRASH of lightning.")] });
-      quiet(() => compiler.compile({ textDocument: { uri: MAIN } }));
-      const stats = compiler.validationWorkStats;
-      return Object.fromEntries(
-        ["populateImageThings", "populateEngineChannels", "populateStyleImages", "populateSceneAssets", "warnSharedLuauNames"].map((pass) => [
-          pass,
-          stats[pass]?.evaluated,
-        ]),
-      );
+  const PREVIEWS: readonly (readonly [label: string, path: string, find: string, by: string, again: Record<string, number>])[] = [
+    ["a portrait in the edited scene", "main.sd", "[[hero_concerned:gloves]]", "[[hero_tired:gloves]]", {}],
+    [
+      "a story line in another scene",
+      "scripts/surface.sd",
+      "The count stands at {trust}.",
+      "The count sits at {trust}.",
+      { sceneAssetCaptures: 1, populateSceneAssets: 1 },
+    ],
+    ["a morph definition", "scripts/definitions.sd", 'unless = "mouth.teeth"', 'unless = "mouth.closed"', {}],
+  ];
+
+  const storyEditAfter = (preview?: (typeof PREVIEWS)[number]) => {
+    const files = [...buildPreviewFixture().files].map(([path, text]) => {
+      const leaf = path.slice(path.lastIndexOf("/") + 1);
+      const name = leaf.slice(0, leaf.lastIndexOf("."));
+      const ext = leaf.slice(leaf.lastIndexOf(".") + 1);
+      return ext === "svg"
+        ? { uri: `${ROOT}${path}`, type: "image", name, ext, src: `/src/${path}`, data: text, version: 1 }
+        : { uri: `${ROOT}${path}`, type: "script", name, ext, text, version: 1, languageId: "sparkdown" };
+    });
+    const compiler = new SparkdownCompiler();
+    compiler.configure({ files: files as never });
+    quiet(() => compiler.compile({ textDocument: { uri: MAIN } }));
+    const change = (uri: string, find: string, by: string) => {
+      const text = (files.find((file) => file.uri === uri) as { text: string }).text;
+      const from = text.lastIndexOf(find);
+      expect(from).toBeGreaterThanOrEqual(0);
+      return { range: { start: positionOf(text, from), end: positionOf(text, from + find.length) }, text: by };
     };
-    const plain = storyEditAfter(false);
+    if (preview) {
+      const [, path, find, by] = preview;
+      const uri = `${ROOT}${path}`;
+      quiet(() =>
+        compiler.previewCompile({
+          root: { uri: MAIN },
+          textDocument: { uri, version: 1 },
+          contentChanges: [change(uri, find, by)],
+          startFrom: { file: MAIN, line: 0 },
+        } as never),
+      );
+    }
+    compiler.updateDocument({ textDocument: { uri: MAIN, version: 2 }, contentChanges: [change(MAIN, "A CRASH of thunder.", "A CRASH of lightning.")] });
+    quiet(() => compiler.compile({ textDocument: { uri: MAIN } }));
+    return Object.fromEntries(Object.entries(compiler.validationWorkStats).map(([pass, work]) => [pass, work.evaluated]));
+  };
+
+  test("a story edit with no preview before it reuses every populate result", () => {
+    const plain = storyEditAfter();
+    expect(plain["buildContext"]).toBe(0);
     expect(plain["populateImageThings"]).toBe(0);
     expect(plain["populateEngineChannels"]).toBe(0);
-    expect(storyEditAfter(true)).toEqual(plain);
+    expect(plain["populateStyleImages"]).toBe(0);
+    expect(plain["populateSceneAssets"]).toBe(1);
+  });
+
+  test.each(PREVIEWS)(
+    "after a preview of %s, a story edit evaluates what it would with no preview, apart from capturing again a previewed scene it did not edit",
+    (...preview) => {
+      const plain = storyEditAfter();
+      const again = preview[4];
+      expect(storyEditAfter(preview)).toEqual(
+        Object.fromEntries(Object.entries(plain).map(([pass, evaluated]) => [pass, evaluated + (again[pass] ?? 0)])),
+      );
+    },
+  );
+
+  test("a type the definitions add with no built-in entries keeps its layered map across story edits and previews", () => {
+    const definitions = ["define hero as image with", "end", ""].join("\n");
+    const text = ["scene start", "  [[hero:happy]]", "  Hello world.", "end", ""].join("\n");
+    const script = (uri: string, name: string, body: string) => ({ uri, type: "script", name, ext: "sd", text: body, version: 1, languageId: "sparkdown" });
+    const compiler = new SparkdownCompiler();
+    compiler.configure({ useBuiltinsPrelude: false, files: [script(URI, "main", text), script(DEFINITIONS, "definitions", definitions)] as never });
+    const compile = () => quiet(() => compiler.compile({ textDocument: { uri: URI } })).program;
+    let current = text;
+    let version = 1;
+    const change = (find: string, by: string) => {
+      const from = current.indexOf(find);
+      expect(from).toBeGreaterThanOrEqual(0);
+      return {
+        edit: { range: { start: positionOf(current, from), end: positionOf(current, from + find.length) }, text: by },
+        after: current.slice(0, from) + by + current.slice(from + find.length),
+      };
+    };
+    const apply = (find: string, by: string) => {
+      const { edit, after } = change(find, by);
+      compiler.updateDocument({ textDocument: { uri: URI, version: ++version }, contentChanges: [edit] });
+      current = after;
+      return compile();
+    };
+    const first = compile().context?.["filtered_image"];
+    expect(first).toBeDefined();
+    expect(apply("Hello world.", "Hello earth.").context?.["filtered_image"]).toBe(first);
+    expect(compiler.validationWorkStats["populateEngineChannels"]?.evaluated).toBe(0);
+    quiet(() =>
+      compiler.previewCompile({
+        root: { uri: URI },
+        textDocument: { uri: URI, version },
+        contentChanges: [change("[[hero:happy]]", "[[hero:sad]]").edit],
+        startFrom: { file: URI, line: 0 },
+      } as never),
+    );
+    expect(apply("Hello earth.", "Hello mars.").context?.["filtered_image"]).toBe(first);
+    expect(compiler.validationWorkStats["populateEngineChannels"]?.evaluated).toBe(0);
   });
 });

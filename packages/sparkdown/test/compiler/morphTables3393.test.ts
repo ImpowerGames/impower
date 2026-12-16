@@ -214,3 +214,70 @@ describe("a morph written twice (#3393)", () => {
     expect(diagnosticsOf(run.program)).toEqual(diagnosticsOf(run.cold()));
   });
 });
+
+const messagesOf = (program: { diagnostics?: Record<string, { message: unknown }[]> }) =>
+  (program.diagnostics?.[DEFINITIONS] ?? []).map(({ message }) =>
+    typeof message === "string" ? message : (message as { value: string }).value,
+  );
+
+describe("a morph's parent named by two types (#3393)", () => {
+  const SHARED = [
+    "",
+    "define morph.z_base {",
+    "  keyframes {",
+    '    from { eyes { state = "open" } }',
+    '    to { eyes { state = "closed" } }',
+    "  }",
+    "}",
+    "define z_base.shared {",
+    '  blend = "cut"',
+    '  unless = "mouth.nonexistent_z"',
+    "}",
+    "define morph.a_base {",
+    "  keyframes {",
+    '    from { eyes { state = "open" } }',
+    '    to { eyes { state = "closed" } }',
+    "  }",
+    "}",
+    "define a_base.shared {",
+    '  blend = "crossfade"',
+    '  unless = "mouth.open"',
+    "}",
+    "define morph.child_probe as shared {",
+    "}",
+    "",
+  ].join("\n");
+
+  test("resolves to the type first in name order, for the published morph and for its checks alike", () => {
+    const run = session({ [DEFINITIONS]: SHARED });
+    expect(run.program.context!["morph"]!["child_probe"]!["blend"]).toBe("crossfade");
+    expect(run.program.morphs?.conditions?.["child_probe"]).toEqual({ unless: ["mouth.open"] });
+    expect(messagesOf(run.program).filter((message) => message.includes("nonexistent_z"))).toEqual([]);
+    expect(diagnosticsOf(run.apply(STORY_WORD))).toEqual(diagnosticsOf(run.cold()));
+  });
+});
+
+describe("a morph naming a parent no definition has (#3393)", () => {
+  test("is warned about alike for a name an object prototype carries", () => {
+    const run = session({
+      [DEFINITIONS]: '\ndefine morph.proto_probe as __proto__ {\n  blend = "cut"\n}\ndefine morph.missing_probe as missing_parent_xyz {\n  blend = "cut"\n}\n',
+    });
+    const messages = messagesOf(run.program);
+    const about = (parent: string, child: string) =>
+      messages
+        .filter((message) => message.includes(parent))
+        .map((message) => message.replaceAll(parent, "PARENT").replaceAll(child, "CHILD"));
+    expect(about("missing_parent_xyz", "missing_probe").length).toBeGreaterThan(0);
+    expect(about("__proto__", "proto_probe")).toEqual(about("missing_parent_xyz", "missing_probe"));
+  });
+});
+
+describe("a morph written twice, edited (#3393)", () => {
+  test("keeps the earlier parent through an edit of the later definition, as a cold compile does", () => {
+    const run = session({ [DEFINITIONS]: `${SQUINT}\ndefine morph.squint {\n  blend = "cut"\n}\n` });
+    const edited = run.apply({ uri: DEFINITIONS, find: '  blend = "cut"\n}\n', by: '  blend = "crossfade"\n}\n' });
+    expect(edited.context!["morph"]!["squint"]!["blend"]).toBe("crossfade");
+    expect(edited.morphs?.conditions?.["squint"]).toEqual({ unless: ["mouth.open"] });
+    expect(diagnosticsOf(edited)).toEqual(diagnosticsOf(run.cold()));
+  });
+});
