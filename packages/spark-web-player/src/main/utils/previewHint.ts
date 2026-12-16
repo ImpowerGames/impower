@@ -1,4 +1,3 @@
-import { appendResolvedImageSrcs } from "@impower/spark-engine/src/game/modules/assets/resolve/AssetItemResolver";
 import { type AssetItem } from "@impower/spark-engine/src/game/modules/assets/types/AssetItem";
 import {
   loads,
@@ -8,7 +7,6 @@ import {
   beatIndexIn,
   previewWindow,
 } from "@impower/spark-engine/src/game/modules/assets/utils/previewWindow";
-import { isLayeredImage } from "@impower/spark-engine/src/game/modules/ui/utils/imageFiles";
 import {
   createSceneAssetCapture,
   type SceneBeat,
@@ -16,11 +14,9 @@ import {
 import { type SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
 import { getContextEntry } from "@impower/sparkdown/src/compiler/utils/getContextEntry";
 import { programLocator } from "@impower/sparkdown/src/compiler/utils/programLocator";
-import { resolveImageReference } from "@impower/sparkdown/src/compiler/utils/resolveImageReference";
 import { scanAssetDirectives } from "@impower/sparkdown/src/compiler/utils/scanAssetDirectives";
 import { sortFilteredName } from "@impower/sparkdown/src/compiler/utils/sortFilteredName";
-import { resolvePictureLook } from "@impower/sparkdown/src/morph/look";
-import { resolveImageSrcs } from "./resolveImageSrcs";
+import { resolveImageItems } from "./resolveImageItems";
 
 export const HINT_BEATS = 2;
 
@@ -140,13 +136,8 @@ export function planPreviewHint(
   if (sameHint && sameProgram && !moved) {
     return nothing;
   }
-  const items = (names: Iterable<string>): AssetItem[] =>
-    resolveImageSrcs(program.context, [...names]).map((src) => ({
-      kind: "image" as const,
-      src,
-    }));
   const namesOf = (beats: SceneBeat[]) => beats.flatMap((b) => b.image ?? []);
-  const cursor = sameHint && sameProgram ? [] : items(namesOf(hinted));
+  const cursor = sameHint && sameProgram ? [] : resolveImageItems(program, namesOf(hinted));
   if (!moved) {
     return { state, cursor, near: [], rest: null };
   }
@@ -156,10 +147,13 @@ export function planPreviewHint(
   return {
     state,
     cursor,
-    near: items(nearNames),
+    near: resolveImageItems(program, nearNames),
     rest: sameScene
       ? null
-      : items(namesOf(rest).filter((name) => !nearNames.has(name))),
+      : resolveImageItems(
+          program,
+          namesOf(rest).filter((name) => !nearNames.has(name)),
+        ),
   };
 }
 
@@ -200,25 +194,11 @@ export function planPreviewCompileHint(
   const names = new Set(
     capture.beats.flatMap((beat) => beat.image ?? []).map(sortFilteredName),
   );
-  const items: AssetItem[] = [];
   if (names.size === 0 || !program.context) {
-    return items;
+    return [];
   }
   const context = withImplicitLooks(program.context, [...names]);
-  const seen = new Set<string>();
-  for (const $name of names) {
-    const struct = resolveImageReference(context, { $name });
-    if (struct) {
-      const { rest } = resolvePictureLook(context, program.morphs, struct);
-      appendResolvedImageSrcs(
-        rest.map((layer) => layer.src),
-        isLayeredImage(rest),
-        seen,
-        items,
-      );
-    }
-  }
-  return items;
+  return resolveImageItems({ context, morphs: program.morphs }, names);
 }
 
 export function applyPreviewHint(
