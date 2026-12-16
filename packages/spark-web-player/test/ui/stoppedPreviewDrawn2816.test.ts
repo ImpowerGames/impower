@@ -7,6 +7,7 @@ import { blink, talk, talkingPortrait } from "@impower/sparkdown/test/morph/fixt
 import type { MorphLayerPlay, WriteImageParams } from "@impower/spark-engine/src/game/modules/ui/classes/messages/WriteImageMessage";
 import { pictureViewOf } from "../../../spark-dom/src/utils/placePicture";
 import UIManager from "../../src/app/managers/UIManager";
+import { AssetCache, type LayerFile } from "../../src/app/assets/AssetCache";
 import { MorphPlayback, type PictureBitmap, type PictureCanvasContext } from "../../src/app/morph/MorphPlayback";
 import { createDOMHarness, flushMicrotasks, untilShown } from "./domTestHarness";
 
@@ -214,7 +215,7 @@ async function setup(options: { load?: (src: string) => Promise<PictureBitmap> }
     else delete (proto as unknown as Record<string, unknown>)["offsetHeight"];
     if (rect) Object.defineProperty(proto, "getBoundingClientRect", rect);
   };
-  return { h, ui: () => ui, events, paints, rasterized, reports, beat, playback, pictureOf, switchGame, fresh };
+  return { h, app: app as { previewing?: boolean; assetCache?: unknown; assets?: unknown }, ui: () => ui, events, paints, rasterized, reports, beat, playback, pictureOf, switchGame, fresh };
 }
 
 describe("the stopped preview shows a drawn picture from the same drawing as play (#2816)", () => {
@@ -365,7 +366,7 @@ describe("the stopped preview shows a drawn picture from the same drawing as pla
     t.ui().onReceiveNotification({
       jsonrpc: "2.0",
       method: "assets/configure",
-      params: { predictBytes: 0, loadBytes: 0, trimLayers: true, beatTimeout: 0.1, restoreTimeout: 0.05 },
+      params: { predictBytes: 0, loadBytes: 0, trimLayers: true, beatTimeout: 0.05 },
     } as never);
     await t.ui().onReceiveRequest({ jsonrpc: "2.0", id: "clear-3", method: "ui/write-image", params: { target: "portrait", instant: false, instructions: [] } } as never);
     expect(picture.isConnected).toBe(true);
@@ -385,7 +386,7 @@ describe("the stopped preview shows a drawn picture from the same drawing as pla
     t.ui().onReceiveNotification({
       jsonrpc: "2.0",
       method: "assets/configure",
-      params: { predictBytes: 0, loadBytes: 0, trimLayers: true, beatTimeout: 0, restoreTimeout: 0 },
+      params: { predictBytes: 0, loadBytes: 0, trimLayers: true, beatTimeout: 0 },
     } as never);
     await t.ui().onReceiveRequest({ jsonrpc: "2.0", id: "clear-6", method: "ui/write-image", params: { target: "portrait", instant: false, instructions: [] } } as never);
     await new Promise((resolve) => setTimeout(resolve, 300));
@@ -408,7 +409,7 @@ describe("the stopped preview shows a drawn picture from the same drawing as pla
     t.ui().onReceiveNotification({
       jsonrpc: "2.0",
       method: "assets/configure",
-      params: { predictBytes: 0, loadBytes: 0, trimLayers: true, beatTimeout: 0.4, restoreTimeout: 0.4 },
+      params: { predictBytes: 0, loadBytes: 0, trimLayers: true, beatTimeout: 0.4 },
     } as never);
     await t.ui().onReceiveRequest({ jsonrpc: "2.0", id: "clear-7", method: "ui/write-image", params: { target: "portrait", instant: false, instructions: [] } } as never);
     await new Promise((resolve) => setTimeout(resolve, 250));
@@ -507,16 +508,132 @@ describe("the stopped preview shows a drawn picture from the same drawing as pla
     expect(t.pictureOf("image")).not.toBe(picture);
   });
 
-  test("in the stopped preview a picture not drawn within `restore_timeout` shows the placeholder, and its drawing replaces it when it lands", async () => {
+  test("a beat does not wait for a picture the cache has given up on, and the picture shows with the next beat after it arrives", async () => {
+    let stuck = true;
+    const loads: string[] = [];
+    const t = await setup({
+      load: (src) => {
+        loads.push(src);
+        return stuck ? new Promise<PictureBitmap>(() => {}) : Promise.resolve(vector(src));
+      },
+    });
+    t.app.assetCache = { hasGivenUp: (src: string) => src === FILE && stuck, picture: () => undefined, keepWhole: () => {}, predictionRoom: Infinity };
+    const applied = () => t.events.filter((event) => event === "applied").length;
+    const root = () => t.pictureOf("image")?.querySelector(":scope > .morph")?.shadowRoot;
+    for (let update = 1; update < 4; update++) {
+      t.beat([show("nova-stuck", update)], 20 + update);
+      await flushMicrotasks(20);
+      expect(applied()).toBe(update);
+      expect(root()?.querySelector("canvas")).toBeNull();
+    }
+    expect(loads).toEqual([]);
+
+    stuck = false;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(root()?.querySelector("canvas")).toBeNull();
+    t.beat([show("nova-stuck", 4)], 24);
+    await until(() => applied() === 4, "the next beat");
+    expect(root()?.querySelector("canvas")).not.toBeNull();
+    expect(root()?.querySelector("[data-undrawn]")).toBeNull();
+  });
+
+  test.each([
+    ["writes the picture unchanged", () => [show("nova-stuck", 1)]],
+    ["does not write the picture", () => []],
+  ])("a left-out picture shows with the next beat after its file arrives when that beat %s", async (_, writes) => {
+    let stuck = true;
+    let finish = () => {};
+    const t = await setup({
+      load: (src) => new Promise((resolve) => (finish = () => resolve(vector(src)))),
+    });
+    t.app.assetCache = { hasGivenUp: (src: string) => src === FILE && stuck, picture: () => undefined, keepWhole: () => {}, predictionRoom: Infinity };
+    const applied = () => t.events.filter((event) => event === "applied").length;
+    const roots = () => Array.from(t.pictureOf("image")?.querySelectorAll(":scope > .morph") ?? []).map((el) => el.shadowRoot!);
+    const placeholder = () => roots().some((root) => root.querySelector("[data-undrawn]"));
+    t.beat([show("nova-stuck", 1)], 21);
+    await flushMicrotasks(20);
+    expect(applied()).toBe(1);
+    expect(placeholder()).toBe(true);
+
+    await t.fresh();
+    stuck = false;
+    t.beat(writes(), 22);
+    await flushMicrotasks(20);
+    expect(applied()).toBe(1);
+    expect(placeholder()).toBe(true);
+    finish();
+    await until(() => applied() === 2, "the next beat");
+    await flushMicrotasks(20);
+    expect(placeholder()).toBe(false);
+    expect(roots()).toHaveLength(1);
+    expect(roots()[0]!.querySelector("canvas")).not.toBeNull();
+
+    const layer = t.pictureOf("image")!.__sdMorph;
+    expect(layer.drawn).toBe(true);
+    t.beat(writes(), 23);
+    await until(() => applied() === 3, "a later beat");
+    expect(t.pictureOf("image")!.__sdMorph === layer).toBe(true);
+  });
+
+  test("a file loaded as a plain image, whose second read for a layered picture never answers, is not waited for again and shows with the next beat once it arrives", async () => {
+    const loads: string[] = [];
+    const t = await setup({
+      load: (src) => {
+        loads.push(src);
+        return new Promise<PictureBitmap>(() => {});
+      },
+    });
+    let answer = (_: LayerFile) => {};
+    const cache = new AssetCache({
+      createImage: () => {
+        const img = {
+          ...{ naturalWidth: NATURAL.width, naturalHeight: NATURAL.height },
+          onload: null as ((ev: unknown) => void) | null,
+          onerror: null,
+          set src(_: string) {
+            queueMicrotask(() => img.onload?.({}));
+          },
+        };
+        return img as never;
+      },
+      inspectImage: () => new Promise((resolve) => (answer = resolve)),
+    });
+    t.app.assetCache = cache;
+    const layered = { kind: "image" as const, src: FILE, layer: true as const };
+    await cache.request([{ kind: "image", src: FILE }], 0, "line:1");
+    const gate = cache.request([layered], 0, "preview:1");
+    cache.giveUp("preview:1");
+    const applied = () => t.events.filter((event) => event === "applied").length;
+    const root = () => t.pictureOf("image")?.querySelector(":scope > .morph")?.shadowRoot;
+    for (let update = 1; update < 4; update++) {
+      await cache.request([layered], 0, `preview:${update + 1}`);
+      t.beat([show("nova-stuck", 1)], 20 + update);
+      const asked = performance.now();
+      await until(() => applied() === update, `beat ${update}`);
+      expect(performance.now() - asked).toBeLessThan(4000);
+      expect(root()?.querySelector("[data-undrawn]")).not.toBeNull();
+    }
+    expect(loads).toEqual([]);
+
+    answer({ ...vector(FILE), image: undefined } as never);
+    await gate;
+    t.beat([show("nova-stuck", 1)], 24);
+    await until(() => applied() === 4, "the beat after the second read answers");
+    expect(root()?.querySelector("[data-undrawn]")).toBeNull();
+    expect(root()?.querySelector("canvas")).not.toBeNull();
+    cache.dispose();
+  });
+
+  test("in the stopped preview a picture not drawn within `beat_timeout` shows the placeholder, and its drawing replaces it when it lands", async () => {
     let finish: (() => void) | undefined;
     const t = await setup({ load: (src) => new Promise((resolve) => (finish = () => resolve(vector(src)))) });
     t.ui().onReceiveNotification({
       jsonrpc: "2.0",
       method: "assets/configure",
-      params: { predictBytes: 0, loadBytes: 0, trimLayers: true, beatTimeout: 8, restoreTimeout: 0.05 },
+      params: { predictBytes: 0, loadBytes: 0, trimLayers: true, beatTimeout: 0.05 },
     } as never);
     t.beat([show("nova-late", 0)]);
-    await until(() => t.events.includes("applied"), "the beat after `restore_timeout`");
+    await until(() => t.events.includes("applied"), "the beat after `beat_timeout`");
     const root = () => t.pictureOf("image")?.querySelector(":scope > .morph")?.shadowRoot;
     expect(root()?.querySelector("[data-undrawn]")?.getAttribute("data-undrawn")).toBe("late");
     expect(t.reports).toHaveBeenCalledWith({ image: "nova", file: "nova.svg", reason: "late", placeholder: true });

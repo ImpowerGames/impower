@@ -5588,6 +5588,7 @@ export class Game<T extends M = {}> {
       held?.instructions != null ? describeShownBeat(held.instructions) : null;
     const gate = this.module.assets.gatePreviewBeat(
       held?.instructions ?? null,
+      play,
     );
     this.clearChoices("leave choices");
     if (!held) {

@@ -84,6 +84,11 @@ const image = (src: string): ImageAssetItem => ({ kind: "image", src });
 const images = (n: number, prefix = "i"): ImageAssetItem[] =>
   Array.from({ length: n }, (_, i) => image(`/file:/${prefix}${i}.png?v=1`));
 
+const filtered = (n: number): ImageAssetItem[] =>
+  Array.from({ length: n }, (_, i) =>
+    image(`/file:/look${i}.svg?v=1&attributes=%7B%22gloves%22%3A%22on%22%7D`),
+  );
+
 const IMAGE_BYTES = 1000 * 1000 * 4;
 
 describe("AssetCache", () => {
@@ -119,6 +124,89 @@ describe("AssetCache", () => {
     expect(inFlight().some((i) => i.src === "/file:/gate6.png?v=1")).toBe(true);
     await finish("/file:/i0.png?v=1");
     expect(inFlight().some((i) => i.src === "/file:/i4.png?v=1")).toBe(false);
+  });
+
+  it("loads one predicted filtered SVG at a time, beside the plain files predicted with it", async () => {
+    const { cache, inFlight, finish } = makeCache();
+    cache.prefetch([...filtered(4), ...images(2)], 3);
+    const loading = () => inFlight().map((i) => i.src);
+    expect(loading()).toEqual([filtered(1)[0]!.src, ...images(2).map((i) => i.src)]);
+    await finish(filtered(1)[0]!.src);
+    expect(loading()).toContain(filtered(2)[1]!.src);
+    expect(loading().filter((src) => src.includes("attributes="))).toHaveLength(1);
+  });
+
+  it("starts hinted filtered SVGs at once while a predicted one holds the only predicted turn", () => {
+    const { cache, inFlight } = makeCache();
+    const look = filtered(6);
+    cache.prefetch(look.slice(0, 3), 2);
+    cache.hint(look.slice(3, 5));
+    expect(inFlight().map((i) => i.src)).toEqual([look[0]!.src, look[3]!.src, look[4]!.src]);
+  });
+
+  it("holds predicted filtered SVGs until the hinted pictures land, and lets them finish after", async () => {
+    const { cache, inFlight, finish } = makeCache();
+    const [hinted, first, second] = filtered(3);
+    cache.hint([hinted!]);
+    cache.prefetch([first!, second!, ...images(1)], 2);
+    const loading = () => inFlight().map((i) => i.src);
+    expect(loading()).toEqual([hinted!.src, images(1)[0]!.src]);
+    await finish(hinted!.src);
+    expect(loading()).toContain(first!.src);
+    await finish(first!.src);
+    await finish(second!.src);
+    expect(cache.isResident(second!.src)).toBe(true);
+  });
+
+  it("starts an update's filtered SVG ahead of every queued prediction, and holds them until it lands", async () => {
+    const { cache, inFlight, finish } = makeCache();
+    const predicted = filtered(4);
+    cache.prefetch(predicted, 3);
+    const gate = cache.request([predicted[3]!], 0, "preview:1");
+    const loading = () => inFlight().map((i) => i.src);
+    expect(loading()).toEqual([predicted[0]!.src, predicted[3]!.src]);
+    await finish(predicted[0]!.src);
+    expect(loading()).toEqual([predicted[3]!.src]);
+    await finish(predicted[3]!.src);
+    expect((await gate).loaded).toEqual([predicted[3]!.src]);
+    expect(loading()).toEqual([predicted[1]!.src]);
+  });
+
+  it("starts every filtered SVG one update asks for at once", () => {
+    const { cache, inFlight } = makeCache();
+    void cache.request(filtered(3), 0, "preview:1");
+    expect(inFlight()).toHaveLength(3);
+  });
+
+  it("loads a picture hinted before the suggestion's compile once, and its update waits for nothing else", async () => {
+    const { cache, created, inFlight, finish } = makeCache();
+    const [first, second, look] = filtered(3);
+    const waiting = image("/file:/waiting.png?v=1");
+    cache.prefetch([first!, second!, look!], 3);
+    void cache.request([waiting], 0, "preview:1");
+    cache.hint([look!]);
+    expect(inFlight().map((i) => i.src)).toEqual([first!.src, waiting.src, look!.src]);
+    const update = cache.request([look!], 0, "preview:2");
+    await finish(look!.src);
+    expect(await update).toEqual({ loaded: [look!.src], failed: [], pinned: [look!.src] });
+    expect(created.filter((i) => i.src === look!.src)).toHaveLength(1);
+    expect(inFlight().map((i) => i.src)).toEqual([first!.src, waiting.src]);
+  });
+
+  it("finishes every predicted filtered SVG once no update is waiting", async () => {
+    const { cache, inFlight, finish } = makeCache();
+    const predicted = filtered(6);
+    cache.hint(predicted.slice(0, 2));
+    cache.prefetch(predicted.slice(2, 4), 2);
+    cache.prefetch(predicted.slice(4), 3);
+    const gate = cache.request([image("/file:/gate.png?v=1")], 0, "preview:1");
+    await finish("/file:/gate.png?v=1");
+    await gate;
+    for (let i = 0; i < predicted.length; i++) {
+      await finish(inFlight()[0]!.src);
+    }
+    expect(predicted.every((item) => cache.isResident(item.src))).toBe(true);
+    expect(cache.queuedCount).toBe(0);
   });
 
   it("moves a queued item up when it is asked for sooner", async () => {
@@ -166,7 +254,7 @@ describe("AssetCache", () => {
     expect(created.length).toBe(MAX_LOAD_ATTEMPTS + 1);
   });
 
-  it("gives a failed item a fresh set of attempts once the cool-down has passed", async () => {
+  const failedOnce = async () => {
     let clock = 1000;
     const created: FakeImage[] = [];
     const cache = new AssetCache({
@@ -178,22 +266,163 @@ describe("AssetCache", () => {
       now: () => clock,
     });
     const src = "/file:/b.png?v=1";
+    const failAll = async () => {
+      for (let i = 0; i < MAX_LOAD_ATTEMPTS; i++) {
+        created.find((c) => c.src === src && !c.done)!.fail();
+        await settle();
+      }
+    };
     const first = cache.request([image(src)], 0, "beat:1");
-    for (let i = 0; i < MAX_LOAD_ATTEMPTS; i++) {
-      created.find((c) => !c.done)!.fail();
-      await settle();
-    }
+    await failAll();
     expect((await first).failed).toEqual([src]);
-    clock += FAILED_RETRY_COOLDOWN_MS - 1;
+    const attempts = () => created.filter((c) => c.src === src).length;
+    return { cache, created, src, failAll, attempts, advance: (ms: number) => (clock += ms) };
+  };
+
+  it("retries a failed item in the background once the cool-down has passed, and no update waits for it", async () => {
+    const { cache, created, src, attempts, advance } = await failedOnce();
+    advance(FAILED_RETRY_COOLDOWN_MS - 1);
     expect((await cache.request([image(src)], 0, "beat:2")).failed).toEqual([src]);
-    expect(created.length).toBe(MAX_LOAD_ATTEMPTS);
-    clock += 1;
-    const again = cache.request([image(src)], 0, "beat:3");
-    expect(created.length).toBe(MAX_LOAD_ATTEMPTS + 1);
-    created[created.length - 1]!.finishLoad();
+    expect(attempts()).toBe(MAX_LOAD_ATTEMPTS);
+    advance(1);
+    expect((await cache.request([image(src)], 0, "beat:3")).failed).toEqual([src]);
+    expect(attempts()).toBe(MAX_LOAD_ATTEMPTS + 1);
+    expect((await cache.request([image(src)], 0, "beat:4")).failed).toEqual([src]);
+    expect(attempts()).toBe(MAX_LOAD_ATTEMPTS + 1);
+    created.at(-1)!.finishLoad();
     await settle();
-    expect((await again).loaded).toEqual([src]);
-    expect(cache.isResident(src)).toBe(true);
+    expect((await cache.request([image(src)], 0, "beat:5")).loaded).toEqual([src]);
+  });
+
+  it("keeps an update waiting for its other pictures while a failed one retries", async () => {
+    const { cache, created, src, advance } = await failedOnce();
+    advance(FAILED_RETRY_COOLDOWN_MS);
+    const other = "/file:/c.png?v=1";
+    let answered = false;
+    const update = cache.request([image(src), image(other)], 0, "beat:2");
+    void update.then(() => (answered = true));
+    await settle();
+    expect(answered).toBe(false);
+    created.find((c) => c.src === other)!.finishLoad();
+    const result = await update;
+    expect(result.loaded).toEqual([other]);
+    expect(result.failed).toEqual([src]);
+  });
+
+  it("keeps retrying a failed item after each cool-down, without an update waiting", async () => {
+    const { cache, src, failAll, attempts, advance } = await failedOnce();
+    for (let round = 2; round < 4; round++) {
+      advance(FAILED_RETRY_COOLDOWN_MS);
+      expect((await cache.request([image(src)], 0, `beat:${round}`)).failed).toEqual([src]);
+      await failAll();
+      expect(cache.stateOf(src)).toBe("failed");
+      expect(attempts()).toBe(MAX_LOAD_ATTEMPTS * round);
+    }
+  });
+
+  it("keeps predictions loading while a hinted file that failed retries", async () => {
+    const { cache, created, src, advance } = await failedOnce();
+    advance(FAILED_RETRY_COOLDOWN_MS);
+    cache.hint([image(src)]);
+    const [predicted] = filtered(1);
+    cache.prefetch([predicted!], 3);
+    expect(created.filter((c) => !c.done).map((c) => c.src)).toEqual([src, predicted!.src]);
+  });
+
+  it("makes a scene load wait for a failed item it retries", async () => {
+    const { cache, created, src, advance } = await failedOnce();
+    advance(FAILED_RETRY_COOLDOWN_MS);
+    const load = cache.request([image(src)], 1, "load:A");
+    created.at(-1)!.finishLoad();
+    expect((await load).loaded).toEqual([src]);
+  });
+
+  it("makes no later update wait for a file one update waited out, while its other files still load", async () => {
+    const { cache, inFlight, finish } = makeCache();
+    const stuck = image("/file:/stuck.png?v=1");
+    void cache.request([stuck], 0, "preview:1");
+    cache.giveUp("preview:1");
+    cache.release(["preview:1"], false);
+    for (let update = 2; update < 7; update++) {
+      const own = image(`/file:/own${update}.png?v=1`);
+      const request = cache.request([stuck, own], 0, `preview:${update}`);
+      expect(inFlight().map((i) => i.src)).toEqual([stuck.src, own.src]);
+      await finish(own.src);
+      expect(await request).toEqual({ loaded: [own.src], failed: [stuck.src], pinned: [own.src] });
+      cache.release([`preview:${update}`], false);
+      expect((await cache.request([stuck], 0, `preview:${update}b`)).failed).toEqual([stuck.src]);
+    }
+  });
+
+  it("waits for a file again once the load an update waited out has finished", async () => {
+    const { cache, finish } = makeCache();
+    const slow = image("/file:/slow.png?v=1");
+    const first = cache.request([slow], 0, "preview:1");
+    cache.giveUp("preview:1");
+    expect(cache.hasGivenUp(slow.src)).toBe(true);
+    await finish(slow.src);
+    expect((await first).loaded).toEqual([slow.src]);
+    expect(cache.hasGivenUp(slow.src)).toBe(false);
+    expect((await cache.request([slow], 0, "preview:2")).loaded).toEqual([slow.src]);
+  });
+
+  it("waits for a file again once it changes", () => {
+    const { cache, created } = makeCache();
+    const stuck = image("/file:/stuck.png?v=1");
+    void cache.request([stuck], 0, "preview:1");
+    cache.giveUp("preview:1");
+    cache.evictFile("/file:/stuck.png?v=2");
+    expect(cache.hasGivenUp(stuck.src)).toBe(false);
+    void cache.request([stuck], 0, "preview:2");
+    expect(created).toHaveLength(2);
+  });
+
+  it("gives back the slots of files an update waited out, to updates and predictions", async () => {
+    const { cache, inFlight, finish } = makeCache();
+    const stuck = Array.from({ length: 6 }, (_, i) => image(`/file:/stuck${i}.png?v=1`));
+    void cache.request(stuck, 0, "preview:1");
+    cache.giveUp("preview:1");
+    cache.release(["preview:1"], false);
+    void cache.request(images(6), 0, "preview:2");
+    const started = () => inFlight().filter((i) => !i.src.includes("stuck"));
+    expect(started()).toHaveLength(6);
+    for (const item of images(6)) {
+      await finish(item.src);
+    }
+    cache.prefetch(filtered(1), 3);
+    expect(started().map((i) => i.src)).toEqual([filtered(1)[0]!.src]);
+    for (const item of stuck) {
+      await finish(item.src);
+    }
+    expect(stuck.every((item) => cache.isResident(item.src))).toBe(true);
+    await finish(filtered(1)[0]!.src);
+    expect(cache.inFlightCount).toBe(0);
+    cache.prefetch(Array.from({ length: 8 }, (_, i) => image(`/file:/later${i}.png?v=1`)), 3);
+    expect(inFlight()).toHaveLength(4);
+  });
+
+  it("gives up only on what is still missing, and only for the update that waited", async () => {
+    const { cache, finish } = makeCache();
+    const [here, slow, other] = images(3);
+    void cache.request([here!, slow!], 0, "preview:1");
+    void cache.request([other!], 0, "preview:2");
+    await finish(here!.src);
+    cache.giveUp("preview:1");
+    expect([here!, slow!, other!].map((i) => cache.hasGivenUp(i.src))).toEqual([false, true, false]);
+  });
+
+  it("lets a load that waits for a queued picture one update gave up on finish in the background", async () => {
+    const { cache, inFlight, finish } = makeCache({ maxConcurrent: 1, expressSlots: 0 });
+    const [first, queued] = images(2);
+    void cache.request([first!], 0, "preview:1");
+    void cache.request([queued!], 0, "preview:2");
+    cache.giveUp("preview:2");
+    cache.release(["preview:2"], false);
+    expect((await cache.request([queued!], 0, "preview:3")).failed).toEqual([queued!.src]);
+    await finish(first!.src);
+    expect(inFlight().map((i) => i.src)).toEqual([queued!.src]);
+    await finish(queued!.src);
+    expect((await cache.request([queued!], 0, "preview:4")).loaded).toEqual([queued!.src]);
   });
 
   it("forgets every entry of a file when it changes, and ignores a stale load that finishes late", async () => {
