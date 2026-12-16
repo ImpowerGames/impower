@@ -697,6 +697,8 @@ interface PoseOwner {
   poses?: PoseFrames;
 }
 
+export type PoseTexts = WeakMap<MorphArtifact, Map<string, string>>;
+
 const REST_POSE = "rest";
 
 const FRAME_BYTES_PER_PIXEL = 4;
@@ -869,7 +871,8 @@ export class MorphPlayback {
 
   outline(source: Extract<OutlineSource, { state: "ready" }>, forecast?: number): OutlineHold {
     const known = this.outlines.get(source.key);
-    if (forecast !== undefined) this.recording?.add(`outline ${source.key}`);
+    const bytes = source.width * source.height * FRAME_BYTES_PER_PIXEL;
+    if (forecast !== undefined) this.recording?.set(`outline ${source.key}`, bytes);
     if (known) {
       this.outlines.delete(source.key);
       this.outlines.set(source.key, known);
@@ -881,14 +884,11 @@ export class MorphPlayback {
       if (url && known.holders.idle) known.ready = decodeImage(this.overlay.ownerDocument, url).then(() => known.url);
       return this.holdOutline(known, forecast);
     }
-    const bytes = source.width * source.height * FRAME_BYTES_PER_PIXEL;
     if (forecast !== undefined && !this.makeRoom(bytes, forecast)) {
-      this.refuse(`outline ${source.key}`, bytes, forecast);
       const refused: Outline = { key: source.key, width: source.width, height: source.height, holders: new Holders(), ready: Promise.resolve(undefined) };
       return this.holdOutline(refused, forecast);
     }
     if (forecast === undefined) this.makeRoom(bytes, 0);
-    this.refused.delete(`outline ${source.key}`);
     const outline: Outline = {
       key: source.key,
       width: source.width,
@@ -1002,7 +1002,8 @@ export class MorphPlayback {
   }
 
   protected drawings = new Map<string, Drawing>();
-  recording?: Set<string>;
+  recording?: Map<string, number>;
+  poseTexts?: PoseTexts;
   protected sources = new WeakMap<SvgLayerSource, number>();
   protected sourceCount = 0;
 
@@ -1016,18 +1017,15 @@ export class MorphPlayback {
     byText = false,
   ): Promise<SvgLayerRaster | undefined> {
     const key = this.drawingKey(source, natural, width, height, byText);
+    const bytes = width * height * FRAME_BYTES_PER_PIXEL;
+    if (forecast !== undefined) this.recording?.set(key, bytes);
     let drawing = this.drawings.get(key);
     if (!drawing) {
-      const bytes = width * height * FRAME_BYTES_PER_PIXEL;
       if (forecast !== undefined) {
-        if (!this.makeRoom(bytes, forecast)) {
-          this.refuse(key, bytes, forecast);
-          return Promise.resolve(undefined);
-        }
+        if (!this.makeRoom(bytes, forecast)) return Promise.resolve(undefined);
       } else {
         this.makeRoom(bytes, 0);
       }
-      this.refused.delete(key);
       const made: Drawing = { key, bytes, holders: new Holders(), made: Promise.resolve(undefined), ...(forecast !== undefined ? { distance: forecast } : {}) };
       made.made = this.rasterizeSvgLayer(source, natural, width, height, doc)
         .catch(() => undefined)
@@ -1047,7 +1045,6 @@ export class MorphPlayback {
       drawing.stale = false;
     }
     const held = drawing;
-    if (forecast !== undefined) this.recording?.add(key);
     const hold = held.holders.hold(forecast !== undefined);
     return held.made.then((raster) => {
       const release = () => {
@@ -1091,19 +1088,24 @@ export class MorphPlayback {
     drawing.raster = undefined;
   }
 
-  protected refused = new Map<string, { bytes: number; distance: number }>();
-  protected static readonly REFUSALS = 256;
+  protected mostRoom = -Infinity;
+  protected leastRoom = Infinity;
 
-  protected refuse(key: string, bytes: number, distance: number) {
-    this.recording?.add(key);
-    this.refused.delete(key);
-    this.refused.set(key, { bytes, distance });
-    if (this.refused.size > MorphPlayback.REFUSALS) this.refused.delete(this.refused.keys().next().value!);
+  protected room(): number {
+    const room = this.frameBudget?.() ?? Infinity;
+    if (room > this.mostRoom) this.mostRoom = this.leastRoom = room;
+    else this.leastRoom = Math.min(this.leastRoom, room);
+    return room;
   }
 
-  protected fits(bytes: number, distance: number): boolean {
-    const budget = this.frameBudget?.() ?? Infinity;
-    let room = budget - this.drawnAheadBytes();
+  protected forgetRoom() {
+    this.mostRoom = -Infinity;
+    this.leastRoom = Infinity;
+  }
+
+  protected fitsLastingly(bytes: number, distance: number): boolean {
+    this.room();
+    let room = this.leastRoom - this.drawnAheadBytes();
     for (const kept of this.kept()) {
       if (kept.idle && (kept.stale || kept.distance === undefined ? Infinity : kept.distance) > distance) room += kept.bytes;
     }
@@ -1137,7 +1139,7 @@ export class MorphPlayback {
   }
 
   protected makeRoom(bytes: number, distance: number): boolean {
-    const budget = this.frameBudget?.() ?? Infinity;
+    const budget = this.room();
     let held = this.drawnAheadBytes();
     if (held + bytes <= budget) return true;
     const rank = (kept: Kept) => (kept.stale || kept.distance === undefined ? Infinity : kept.distance);
@@ -1158,28 +1160,24 @@ export class MorphPlayback {
     return bytes;
   }
 
-  retain(keys: readonly string[], distance: number): boolean {
-    const marks: { distance?: number; stale?: boolean }[] = [];
-    const refusals: { bytes: number }[] = [];
-    for (const key of keys) {
-      const outline = key.startsWith("outline ") ? this.outlines.get(key.slice("outline ".length)) : undefined;
-      const drawing = outline ? undefined : this.drawings.get(key);
-      const mark = outline ?? (drawing?.raster ? drawing : undefined);
-      const refused = mark ? undefined : this.refused.get(key);
-      if (mark) marks.push(mark);
-      else if (refused) refusals.push(refused);
-      else return false;
+  retain(drawings: ReadonlyMap<string, number>, distance: number): boolean {
+    let missing = Infinity;
+    for (const [key, bytes] of drawings) {
+      const held = key.startsWith("outline ") ? this.outlines.get(key.slice("outline ".length)) : this.drawings.get(key);
+      if (!held) {
+        missing = Math.min(missing, bytes);
+        continue;
+      }
+      held.distance = held.stale || held.distance === undefined ? distance : Math.min(held.distance, distance);
+      held.stale = false;
     }
-    for (const mark of marks) {
-      mark.distance = mark.stale || mark.distance === undefined ? distance : Math.min(mark.distance, distance);
-      mark.stale = false;
-    }
-    if (refusals.some((refused) => this.fits(refused.bytes, distance))) return false;
+    if (missing !== Infinity && this.fitsLastingly(missing, distance)) return false;
     this.makeRoom(0, 0);
     return true;
   }
 
-  beginForecast() {
+  beginForecast(changed = false) {
+    if (changed) this.forgetRoom();
     for (const drawing of this.drawings.values()) drawing.stale = true;
     for (const outline of this.outlines.values()) if (outline.distance !== undefined) outline.stale = true;
     this.makeRoom(0, 0);
@@ -1196,7 +1194,7 @@ export class MorphPlayback {
   }
 
   dropForecasts() {
-    this.refused.clear();
+    this.forgetRoom();
     for (const drawing of [...this.drawings.values()]) {
       if (drawing.holders.idle) this.dropDrawing(drawing);
       else delete drawing.distance;
@@ -4018,8 +4016,15 @@ export class MorphLayer {
     if (!poses || set.running || set.released || !this.active) return;
     const drawing: Promise<void>[] = [];
     while (set.queue.length > 0) {
-      const frame = set.frames.get(set.queue[0]!)!;
-      const request = (frame.request ??= this.poseRequest(owner, poses, set, frame));
+      const id = set.queue[0]!;
+      const frame = set.frames.get(id)!;
+      const ahead = this.forecast !== undefined && !frame.request && this.keptText(owner, poses, id) === undefined;
+      if (ahead && drawing.length > 0) break;
+      if (ahead && !ownTask) {
+        this.drawPosesNext(owner, set);
+        return;
+      }
+      const request = (frame.request ??= this.poseRequest(owner, poses, set, id, frame));
       const atHand = !!request && this.playback.atHand(request.source, request.natural, request.width, request.height, request.byText);
       if (!atHand && drawing.length > 0) break;
       if (!atHand && !ownTask) {
@@ -4028,7 +4033,7 @@ export class MorphLayer {
       }
       set.queue.shift();
       drawing.push(this.drawPose(owner, poses, set, frame, request));
-      if (!atHand) break;
+      if (!atHand || ahead) break;
     }
     if (drawing.length === 0) {
       this.wantPoses(owner);
@@ -4041,13 +4046,32 @@ export class MorphLayer {
       if (set.released || !this.active || owner.poses !== poses) return;
       poses.last = undefined;
       this.renderPoses(owner);
-      this.drawPoses(owner, set, ownTask);
+      this.drawPoses(owner, set, ownTask && this.forecast === undefined);
     });
   }
 
-  protected poseRequest(owner: PoseOwner, poses: PoseFrames, set: PoseSet, frame: PoseFrame): DepartureSource | undefined {
+  protected keptTextKey(owner: PoseOwner, poses: PoseFrames, id: string): string {
     const files = this.posePicture(poses);
-    const text = files ? this.poseMarkup(owner, poses.artifact, frame) : undefined;
+    return [id, `${files?.width}x${files?.height}`, ...owner.plays.map(({ play }) => play.definition)].join("|");
+  }
+
+  protected keptText(owner: PoseOwner, poses: PoseFrames, id: string): string | undefined {
+    return this.playback.poseTexts?.get(poses.artifact)?.get(this.keptTextKey(owner, poses, id));
+  }
+
+  protected keepText(owner: PoseOwner, poses: PoseFrames, id: string, text: string) {
+    const kept = this.playback.poseTexts;
+    if (!kept) return;
+    let texts = kept.get(poses.artifact);
+    if (!texts) kept.set(poses.artifact, (texts = new Map()));
+    texts.set(this.keptTextKey(owner, poses, id), text);
+  }
+
+  protected poseRequest(owner: PoseOwner, poses: PoseFrames, set: PoseSet, id: string, frame: PoseFrame): DepartureSource | undefined {
+    const files = this.posePicture(poses);
+    const ahead = this.forecast !== undefined;
+    const text = files ? ((ahead ? this.keptText(owner, poses, id) : undefined) ?? this.poseMarkup(owner, poses.artifact, frame)) : undefined;
+    if (ahead && text !== undefined) this.keepText(owner, poses, id, text);
     return text && files
       ? { source: { text, viewBox: !!poses.artifact.viewBox }, byText: true, natural: { width: files.width, height: files.height }, width: set.width, height: set.height }
       : undefined;
