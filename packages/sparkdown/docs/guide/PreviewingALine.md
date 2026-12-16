@@ -21,9 +21,9 @@ The browser allows no sound until you have clicked or pressed a key in the previ
 Try this definition in your script.
 
 ```sparkdown
-define coin as synth with
+define synth.coin {
   pitch = { frequency = 660 }
-end
+}
 ```
 
 With Game Preview open, stopped and following the cursor, place the caret in a synth declaration to see its sound over time and its effective parameters. The preview includes partial definitions and unsaved edits. The fields scroll below the graphs, and moving the caret into a parameter group reveals it. Move back into dialogue to see the corresponding story beat.
@@ -57,7 +57,7 @@ Each optional effect has a switch. Switching on an effect the definition does no
 An arpeggio plays its notes as an ordered list of steps. Each step is one table in `arpeggio.steps` and holds only the values that differ from a plain note:
 
 ```sparkdown
-define chime as synth with
+define synth.chime {
   shape = "sine"
   arpeggio = {
     on = true,
@@ -68,7 +68,7 @@ define chime as synth with
       { tone = 7 }
     }
   }
-end
+}
 ```
 
 - `tone` is the step's offset from the synth's pitch in semitones, 0 when left out.
@@ -204,7 +204,7 @@ A scene the story reaches late is seldom in its first state when a player gets t
 The tab lists what the scene of the line you are previewing can take, in four groups:
 
 - Parameters: each parameter of the scene, or of the branch when the route starts at a branch's top. An unset parameter reads nil, which the tab marks with a warning.
-- Stores: every `store`, and each `store` field of a `define` by its dotted name (`define guide with store mood = 1` gives `guide.mood`). A table store lists its fields under it, and a field set on its own applies over the store's first value. A `const` cannot be set.
+- Stores: every `store`, and each `store` field of a `define` by its dotted name (`define guide { store mood = 1 }` gives `guide.mood`). A table store lists its fields under it, and a field set on its own applies over the store's first value. A `const` cannot be set.
 - Visits, the counts before the scene starts: each scene, branch and label; each once-only option, by its text and line, with how many times it was taken; and each alternator, by its first alternative and line. Entering the scene adds one to its own count, as it does in a run, and a place given a count above zero reads as visited on the turn before the scene starts.
 - Randomization: the seed. When it is unset, the preview and Play from a line use the seed 0, so a line shows the same random results every time. Setting the seed also resets the last draw, as `math.randomseed` does.
 

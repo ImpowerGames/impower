@@ -95,7 +95,7 @@ end
     const example = state === "variant" ? "shout" : "bunny";
     expect(warnings(styled(selector), "showing-position")).toEqual([
       {
-        message: `\`@${state}\` cannot be written ${where}, so this block never applies.\n> Write it as a state of the style's own selector, as in \`@${state}(${example}) @hovered\`; the style's own properties are its look while ${otherwise}`,
+        message: `\`@${state}\` cannot be written ${where}, so this block never applies.\n> Write it as a state of the style's own selector, as in \`(@${state}(${example}) @hovered)\`; the style's own properties are its look while ${otherwise}`,
         text: condition,
       },
     ]);

@@ -67,7 +67,7 @@ function reported(text: string) {
 
 const withReplay = (body: string) => TALK.replace(/  replay \{[\s\S]*?\n  \}\n/, `  replay {\n${body}  }\n`);
 
-const ITEM = "Each item in `replay` is a range's field, such as `chance = 50%`, or a `{ … }` entry holding one range's fields.";
+const ITEM = "Each item in `replay` is a range's field, such as `chance = \"50%\"`, or a `{ … }` entry holding one range's fields.";
 
 describe("a replay block of several entries (#2581)", () => {
   test("the two-entry example reports nothing and reads as two ranges", () => {
@@ -79,8 +79,8 @@ describe("a replay block of several entries (#2581)", () => {
   });
 
   test.each([
-    ["chance = 150%", "150%", "`chance` is a percentage from `0%` to `100%` or a number from 0 to 1, such as `chance = 50%`."],
-    ["from = -5%; chance = 50%", "-5%", "`from` is a percentage from `0%` to `100%` or a number from 0 to 1, such as `from = 0%`."],
+    ["chance = 150%", "150%", "`chance` is a percentage from `\"0%\"` to `\"100%\"` or a number from 0 to 1, such as `chance = \"50%\"`."],
+    ["from = -5%; chance = 50%", "-5%", "`from` is a percentage from `\"0%\"` to `\"100%\"` or a number from 0 to 1, such as `from = \"0%\"`."],
     ["chance = 50%; count = 0", "0", "`count` is the most replays this range makes in one play: a whole number from 1 to 1000."],
     ["chance = 50%; delay_min = 0.17", "0.17", "`delay_min` needs `delay_max`: the pause before a replay is drawn between the two."],
     ["chance = 50%; delay_min = 0.35; delay_max = 0.17", "0.17", "`delay_max` (0.17) must be at least `delay_min` (0.35)."],
@@ -94,7 +94,7 @@ describe("a replay block of several entries (#2581)", () => {
     expect(reported(withReplay("    { from = 0%; to = 40%; chance = 50% }\n    { from = 60%; to = 40%; chance = 50% }\n"))).toEqual([
       {
         text: "40%",
-        message: "`replay` turns back at `to` and resumes from `from`, so `from` must be below `to`: `from` is `60%` and `to` is `40%`.",
+        message: "`replay` turns back at `to` and resumes from `from`, so `from` must be below `to`: `from` is `\"60%\"` and `to` is `\"40%\"`.",
         severity: 1,
       },
     ]);
@@ -104,7 +104,7 @@ describe("a replay block of several entries (#2581)", () => {
     expect(reported(withReplay("    { from = 0%; to = 40%; chance = 50% }\n    { from = 40%; to = 80% }\n"))).toEqual([
       {
         text: "{",
-        message: "This `replay` entry needs a `chance`: how likely each replay is, such as `chance = 50%`.",
+        message: "This `replay` entry needs a `chance`: how likely each replay is, such as `chance = \"50%\"`.",
         severity: 1,
       },
     ]);
@@ -119,7 +119,7 @@ describe("a replay block of several entries (#2581)", () => {
       {
         text: "{",
         message:
-          "Under `easing = steps(3)` this play reaches `to` at the same moment as `from`, so the stretch between them takes no time and the play never replays. Move `from` and `to` onto different steps.",
+          "Under `easing = \"steps(3)\"` this play reaches `to` at the same moment as `from`, so the stretch between them takes no time and the play never replays. Move `from` and `to` onto different steps.",
         severity: 2,
       },
     ]);
@@ -132,7 +132,7 @@ describe("what a replay block may hold (#2581)", () => {
       {
         text: "replay",
         message:
-          "`replay` holds one range's fields, such as `replay { from = 0%; to = 66.667%; chance = 50% }`, or `{ … }` entries, one range each, not both.",
+          "`replay` holds one range's fields, such as `replay { from = \"0%\", to = \"66.667%\", chance = \"50%\" }`, or `{ … }` entries, one range each, not both.",
         severity: 1,
       },
     ]);

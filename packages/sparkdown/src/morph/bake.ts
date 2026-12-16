@@ -1026,7 +1026,7 @@ export function* bakeSteps(
       report(
         "spread-ignored",
         "warning",
-        `"${source.label || source.key}" ${why}, so \`spread = ${spread}px\` does not apply and it keeps its own size between poses.`,
+        `"${source.label || source.key}" ${why}, so \`spread = "${spread}px"\` does not apply and it keeps its own size between poses.`,
         { ...(source.label ? { layer: source.label } : {}), ...ofLeaf(source) },
       );
       return undefined;
@@ -1602,8 +1602,8 @@ export function* bakeSteps(
       "depth-ignored",
       "warning",
       others.length === groups.size
-        ? `"${label}" changes with ${others.map((g) => `\`${g}\``).join(" and ")}, not \`${group}\`, so \`depth = ${depth}\` does not apply and it keeps its place in the rest pose.`
-        : `\`depth = ${depth}\` draws none of the moving shapes of "${label}", so they keep their place in the rest pose.`,
+        ? `"${label}" changes with ${others.map((g) => `\`${g}\``).join(" and ")}, not \`${group}\`, so \`depth = "${depth}"\` does not apply and it keeps its place in the rest pose.`
+        : `\`depth = "${depth}"\` draws none of the moving shapes of "${label}", so they keep their place in the rest pose.`,
       { layer: label, morphs },
     );
   }
@@ -1612,7 +1612,7 @@ export function* bakeSteps(
     report(
       "spread-ignored",
       "warning",
-      `"${label}" sets \`spread = ${spread}px\`, but none of its drawings is drawn between poses or carried to a partner's pose, so it changes nothing.`,
+      `"${label}" sets \`spread = "${spread}px"\`, but none of its drawings is drawn between poses or carried to a partner's pose, so it changes nothing.`,
       { layer: label, morphs },
     );
   }
@@ -1758,7 +1758,7 @@ export function* bakeSteps(
     report(
       "spread-ignored",
       "warning",
-      `Clip ${clip.number}'s opening is cut as a clip path in a target's coordinate space, so \`spread = ${clip.spread}px\` does not apply to it.`,
+      `Clip ${clip.number}'s opening is cut as a clip path in a target's coordinate space, so \`spread = "${clip.spread}px"\` does not apply to it.`,
       { layer: clip.between[0], morphs: clip.morphs },
     );
   }
@@ -2043,17 +2043,40 @@ export function bakeMorphArtifact(input: MorphBakeInput, options?: MorphBakeOpti
 
 const macrotask = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
+export class MorphBakeTurns {
+  protected started?: number;
+  protected queue: Promise<void> = Promise.resolve();
+
+  constructor(
+    protected milliseconds: number,
+    protected now: () => number = () => performance.now(),
+  ) {}
+
+  get over(): boolean {
+    const now = this.now();
+    this.started ??= now;
+    return now - this.started >= this.milliseconds;
+  }
+
+  async next() {
+    this.queue = this.queue.then(macrotask);
+    await this.queue;
+    this.started = this.now();
+  }
+}
+
 export async function bakeMorphArtifactAsync(
   input: MorphBakeInput,
-  options: MorphBakeOptions & { signal?: AbortSignal; yieldEvery?: number } = {},
+  options: MorphBakeOptions & { signal?: AbortSignal; yieldEvery?: number; turns?: MorphBakeTurns } = {},
 ): Promise<MorphArtifact> {
   const steps = bakeSteps(input, options);
   const every = Math.max(1, options.yieldEvery ?? 4);
   let count = 0;
   for (;;) {
+    if (options.turns?.over) await options.turns.next();
     options.signal?.throwIfAborted();
     const next = steps.next();
     if (next.done) return next.value;
-    if (++count % every === 0) await macrotask();
+    if (!options.turns && ++count % every === 0) await macrotask();
   }
 }

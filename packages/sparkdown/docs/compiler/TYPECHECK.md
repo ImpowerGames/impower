@@ -21,7 +21,7 @@ Every unit sees Luau's builtin globals (Luau's builtin definitions, loaded as Lu
 
 As in Luau, a module is checked in one of three modes: `nonstrict` (the default), which reports what is certainly wrong; `strict`, which also infers the types of unannotated code and reports every mismatch; and `nocheck`, which reports nothing.
 
-- The project's mode is `config.typecheck.mode`. `builtins.sd` defines it as `"nonstrict"`; a project changes it with `define typecheck as config with mode = "strict" end`.
+- The project's mode is `config.typecheck.mode`. `builtins.sd` defines it as `"nonstrict"`; a project changes it with `define config.typecheck { mode = "strict" }`.
 - A `.sd` file's `typecheck:` front matter field sets that file's mode. It is not shown on the screenplay's title page.
 - A `.luau` file's `--!strict`, `--!nonstrict` or `--!nocheck` first line sets that file's mode, as it does in Luau. Neither the web editor nor the VS Code extension registers `.luau` files as scripts by default (both use `*.{sd}`), so this applies where a host registers them.
 

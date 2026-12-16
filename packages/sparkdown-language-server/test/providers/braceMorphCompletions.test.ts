@@ -164,9 +164,9 @@ describe("morph completion in brace bodies", () => {
 `)).toEqual(expect.arrayContaining(["speech"]));
     for (const label of ["appear", "speech", "change"]) {
       const doc = (itemAt(source, label).documentation as any)?.value as string;
-      expect(doc).toContain("`appear` (default) plays it on its own schedule from the moment its portrait appears");
-      expect(doc).toContain("`speech` marks it as a speech morph, which never plays on its own schedule: in the preview, in play and in its still it shows its rest");
-      expect(doc).toContain("`change` plays it once when the options chosen for a portrait already on screen change, from the drawing on screen to the drawing the new options choose");
+      expect(doc).toContain("`\"appear\"` (default) plays it on its own schedule from the moment its portrait appears");
+      expect(doc).toContain("`\"speech\"` marks it as a speech morph, which never plays on its own schedule: in the preview, in play and in its still it shows its rest");
+      expect(doc).toContain("`\"change\"` plays it once when the options chosen for a portrait already on screen change, from the drawing on screen to the drawing the new options choose");
     }
     const field = itemAt(`morph talk {
   timing {
@@ -607,7 +607,7 @@ ${root}  paints {
     expect(docOf(PAINTED("|"), "fill")).toContain("fill colour");
     expect(docOf(PAINTED("|"), "stroke")).toContain("stroke colour");
     expect(docOf(PAINTED("|"), "opacity")).toContain("The opacity the drawings take at the pose");
-    expect(docOf(PAINTED("|"), "span")).toContain("Default `100%`");
+    expect(docOf(PAINTED("|"), "span")).toContain("Default `\"100%\"`");
     expect(docOf(PAINTED("state = |"), "eyes.closed")).toContain("The pose the colour belongs to");
     expect(docOf(PAINTED("when = |"), "mask.on")).toContain("does not drive");
   });

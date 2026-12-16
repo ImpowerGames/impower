@@ -1,0 +1,93 @@
+define companion as character with
+  store trust = 0
+end
+
+define hero as character with
+  name = "Hero"
+  store trust = 0
+end
+
+define O as companion with
+  name = "O"
+end
+
+define accent as color with value = "rgb(255 120 0)" end
+
+define Lamp with
+  lit = false
+  toggle()
+    self.lit = not self.lit
+  end
+end
+
+style panel {
+  opacity = 1
+}
+
+style card as panel {
+  text-color = white
+  corner = 8px
+  text-weight = 400
+  font = "Segoe UI", Arial
+  wrap = true
+  background-image = image.logo
+  title = "Quoted"
+  -- a comment stays where it is
+  border-color = var(--theme-color-sky-40)
+  fill = "var(--accent-shade)"
+  width = calc(var(--_fill-percentage) * 1px)
+  > text { text-size = 24px }
+  @hovered { opacity = 0.5 }
+  @hovered @before, @focused @before { opacity = 1 }
+  @screen-size(sm) { corner = 4px }
+  @focus-visible { outline-width = 2px }
+  &.secondary { background-color = black }
+  & >> :where(#data-ui-handler):last-child { pointer-events = auto }
+}
+
+animation pulse {
+  target = layer.self
+  keyframes {
+    from { opacity = 0.4 }
+    50% { opacity = 1 }
+    to { opacity = 0.4 }
+  }
+  timing { duration = 0.8; iterations = infinite }
+}
+
+theme dusk {
+  color = #112233
+  radius = 8px
+  scale = 2
+}
+
+framing sofa {
+  x = 60%
+  y = 100%
+  zoom = 1.2
+}
+
+stream phone {
+  advance = auto
+  pause = 0.6s
+  carry = 1
+}
+
+morph blink {
+  method = match
+  unless = eyes.closed
+  keyframes {
+    from { eyes { state = open; translate = 0 8px } }
+    to { eyes { state = eyes.closed } }
+  }
+  clips { { between { eyelash-right, eyelash-top-right }; targets { a, b } } }
+}
+
+layout phone {
+  row #child-gap=16 #--theme-size-gutter=20px #data-role=card {
+    text "Hi" #text-color=var(--accent-shade)
+    stream {
+      template.dialogue.bubble { text }
+    }
+  }
+}

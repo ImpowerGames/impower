@@ -1,6 +1,6 @@
-define assets as config with
+define config.assets {
   predict_distance = 1
-end
+}
 
 scene start
   The harbour lights come on one by one along the quay, and the water holds every one of them.

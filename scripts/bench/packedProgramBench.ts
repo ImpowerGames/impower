@@ -50,8 +50,8 @@ const MENU_LIMIT = 64;
 const SEED = 7;
 const TOP: Position = { line: 0, character: 0 };
 const DEFINE_FIELD = '  name = "';
-const DEFINE_OPENING = `define packed_bench_probe as character with\n${DEFINE_FIELD}`;
-const DEFINE_CLOSING = '"\nend\n';
+const DEFINE_OPENING = `define character.packed_bench_probe {\n${DEFINE_FIELD}`;
+const DEFINE_CLOSING = '"\n}\n';
 const DEFINE_VALUE: Position = { line: 1, character: DEFINE_FIELD.length };
 
 const sameBytes = (a: Uint8Array, b: Uint8Array) => a.length === b.length && Buffer.compare(a, b) === 0;
