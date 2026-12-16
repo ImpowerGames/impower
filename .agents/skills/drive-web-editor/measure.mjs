@@ -353,7 +353,7 @@ export function attributePreviewSample(events, target, key = "ArrowDown") {
   const elsewhere = offTarget(answer.position, target);
   if (elsewhere) return { ...base, status: "showing", phases: phasesBetween(events, press.t, answer.t), failure: `request ${request.request} was painted at ${elsewhere}` };
   const showing = ms(answer.t - press.t);
-  const received = events.findLast((e) => e.kind === "received" && e.t >= press.t && e.t <= answer.t);
+  const received = events.findLast((e) => e.kind === "received" && e.t >= press.t);
   if (!received) return { ...base, status: "showing", showing, failure: `request ${request.request} brought no beat, so the key painted nothing` };
   const sample = { ...base, status: "showing", showing, ...timePaint(events, press.t, received, answer) };
   if (sample.ms == null) sample.failure = unpainted(sample.beatLine, sample.fired != null);
@@ -711,7 +711,7 @@ const answerPainted = (key) => {
   const log = window.__measureLog;
   const pressed = log.find((e) => e.kind === "key" && e.key === key)?.t ?? Infinity;
   const received = log.findLast((e) => e.kind === "received" && e.t >= pressed);
-  return !received || log.some((e) => e.kind === "painted" && e.beat === received.beat);
+  return log.some((e) => e.t >= pressed && (e.completion?.status === "unavailable" || (e.kind === "painted" && e.beat === received?.beat)));
 };
 const answeredAny = () => {
   const log = window.__measureLog;

@@ -117,6 +117,8 @@ await check("a suggestion ends at the first frame that shows its beat, after the
   assert.deepEqual(after.phases, { "beat wait": 58 });
   const before = preview([key(100), request(104, 42), ...beat(1, 620, 640, 655), state(700, 42, "showing")]);
   assert.deepEqual([before.ms, before.fired, before.showing], [555, 540, 600]);
+  const late = preview([key(100), request(104, 42), state(700, 42, "showing"), ...beat(1, 715, 740, 755)]);
+  assert.deepEqual([late.failure, late.ms, late.fired, late.showing], [undefined, 655, 640, 600], "a full display's beat reaches the page after the state");
   const summary = summarize([after, before]);
   assert.deepEqual([summary.ms.max, summary.fired.max, summary.showing.max], [655, 648, 600]);
 });
@@ -328,11 +330,12 @@ await check("any failed sample fails the run, a warm-up one included, as do an e
   assert.equal(runFailed({ ...ok, restoredMatches: false }), true);
 });
 
-function scriptedPage(lineText, paints) {
+function scriptedPage(lineText, paints, { beatsLast = false } = {}) {
   const uri = "file://local/main.sd";
   const text = [...Array(3514).fill(""), lineText].join("\n");
   let clock = 0;
   let pending = [];
+  const held = [];
   let pressed = 0;
   const page = {
     evaluate: async (fn, arg) => {
@@ -346,7 +349,16 @@ function scriptedPage(lineText, paints) {
       throw new Error(`unexpected evaluate: ${source.slice(0, 80)}`);
     },
     waitForTimeout: async () => {},
-    waitForFunction: async () => {},
+    waitForFunction: async (predicate, arg) => {
+      globalThis.window = { __measureLog: pending };
+      try {
+        if (predicate(arg)) return;
+        pending.push(...held.splice(0));
+        if (!predicate(arg)) throw new Error("timed out");
+      } finally {
+        delete globalThis.window;
+      }
+    },
     keyboard: {
       type: async () => {},
       press: async (key) => {
@@ -354,7 +366,8 @@ function scriptedPage(lineText, paints) {
         if (key !== "ArrowDown") return;
         const request = ++pressed;
         const line = paints.shift() ?? 3514;
-        pending.push({ t: clock, kind: "key", key }, { t: clock + 5, kind: "request", request, state: "focus" }, ...beat(request, clock + 380, clock + 420, clock + 430), { t: clock + 400, kind: "state", completion: { request, status: "showing" }, position: { uri, line }, programVersion: 7 });
+        (beatsLast ? held : pending).push(...beat(request, clock + 380, clock + 420, clock + 430));
+        pending.push({ t: clock, kind: "key", key }, { t: clock + 5, kind: "request", request, state: "focus" }, { t: clock + 400, kind: "state", completion: { request, status: "showing" }, position: { uri, line }, programVersion: 7 });
       },
     },
   };
@@ -388,9 +401,9 @@ await check("the command fails a run whose warm-up sample was painted elsewhere,
   assert.notEqual(clean.exitCode, 1);
 });
 
-const suggestionRun = (player, extra = [], overrides = {}) => {
+const suggestionRun = (player, extra = [], overrides = {}, scripted = {}) => {
   const surface = { popupPresent: true, selected: "raffles_shy", options: ["raffles_shy"] };
-  const page = scriptedPage("      [[raffles_concerned:gloves]]", []);
+  const page = scriptedPage("      [[raffles_concerned:gloves]]", [], scripted);
   return runMeasure(["--project", "rb", "--line", "3515", "--word", "concerned", "--warmup", "0", "--samples", "1", "--settle", "0", ...extra], {
     withEditor: async (fn) => fn({ page, url: "http://localhost:1", consoleLines: [] }),
     waitLanguageSurface: async () => surface,
@@ -399,6 +412,11 @@ const suggestionRun = (player, extra = [], overrides = {}) => {
   }, player).then((run) => ({ ...run, page }));
 };
 const FILE = "http://localhost:1/file:/local/hero.svg?v=1";
+
+await check("a suggestion run waits for its beat when the showing state comes first (I-3488)", async () => {
+  const { report } = await suggestionRun({}, [], {}, { beatsLast: true });
+  assert.deepEqual(report.samples.map((s) => [s.failure, s.ms, s.showing]), [[undefined, 430, 400]]);
+});
 
 await check("a run whose service worker answers every file request carries no warning (I-3536)", async () => {
   const { report, page, exitCode } = await suggestionRun({ files: [[FILE, true], ["http://localhost:1/src/main.ts?from=/file:/", false], ["data:image/png;base64,AA", false], ["blob:http://localhost:1/file:/x", false]] });
