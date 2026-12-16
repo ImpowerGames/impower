@@ -173,6 +173,33 @@ describe("an opened script lowered in slices reports what a cold compile does (I
     expect(reported(tier, MAIN)).toEqual(compiled(texts).fastTierFor(MAIN));
   }, 600_000);
 
+  test("annotations read during the slices report the whole lowering after a snapshot of the script is restored", () => {
+    const texts = fixture();
+    const tier = opened(texts);
+    expect(slice(tier, MAIN, 5)).toBe(false);
+    const annotations = tier.documents.annotations(MAIN);
+    const snapshot = tier.documents.snapshot(MAIN)!;
+    expect(snapshot).toBeDefined();
+    tier.documents.restore(snapshot);
+    expect(tier.isWarming(MAIN)).toBe(true);
+    const read = annotations.compilations;
+    expect(tier.isWarming(MAIN)).toBe(false);
+    expect(read).toBe(tier.documents.annotations(MAIN).compilations);
+    expect(reported(tier, MAIN)).toEqual(compiled(texts).fastTierFor(MAIN));
+  }, 600_000);
+
+  test("annotations read during the slices report the whole lowering after a release", () => {
+    const texts = fixture();
+    const tier = opened(texts);
+    expect(slice(tier, MAIN, 5)).toBe(false);
+    const annotations = tier.documents.annotations(MAIN);
+    tier.release(MAIN);
+    const read = annotations.compilations;
+    expect(read.size).toBeGreaterThan(0);
+    expect(read).toBe(tier.documents.annotations(MAIN).compilations);
+    expect(reported(tier, MAIN)).toEqual(compiled(texts).fastTierFor(MAIN));
+  }, 600_000);
+
   test("a release while it is lowered in slices drops the slices, and the next request lowers it whole", () => {
     const texts = fixture();
     const tier = opened(texts);

@@ -380,7 +380,11 @@ export class SparkdownDocumentRegistry {
     this.ensureParsed(uri);
     const state = this.getDocumentState(uri);
     const annotations = state.annotators.get();
-    for (const key of state.skipped) {
+    const lazy = new Set(state.skipped);
+    if (state.warming) {
+      lazy.add(state.warming.key);
+    }
+    for (const key of lazy) {
       Object.defineProperty(annotations, key, {
         configurable: true,
         enumerable: true,
@@ -391,19 +395,6 @@ export class SparkdownDocumentRegistry {
           }
           this.annotateSkipped(uri, state, [key]);
           return state.annotators.current[key].current;
-        },
-      });
-    }
-    const warming = state.warming;
-    if (warming) {
-      Object.defineProperty(annotations, warming.key, {
-        configurable: true,
-        enumerable: true,
-        get: () => {
-          if (state.warming === warming) {
-            this.warm(uri, warming.key, () => true);
-          }
-          return state.annotators.current[warming.key].current;
         },
       });
     }
