@@ -152,6 +152,7 @@ describe("a line whose pictures wait for its motion tells the player about them 
     expect(imageWrites([first], "portrait")).toEqual([]);
     const waits = (first.params.waitsForPictures ?? []) as any[];
     expect(waits.map((m: any) => [m.method, m.params.target])).toEqual([["ui/write-image", "portrait"]]);
+    expect(typeof first.params.waitsForLine).toBe("number");
     expect(waits[0].params.instructions.find((i: any) => i.control === "show")?.content).toBeDefined();
 
     clock.now = 600;
@@ -217,6 +218,7 @@ describe("a line whose pictures wait for its motion tells the player about them 
     expect(heldTextWrites([opening], "dialogue")).toHaveLength(1);
     expect(imageWrites([opening], "portrait").filter((m: any) => m.params.instructions.some((i: any) => i.control === "show"))).toEqual([]);
     const waits = (opening.params.waitsForPictures ?? []) as any[];
+    expect(typeof opening.params.waitsForLine).toBe("number");
     expect(waits.map((m: any) => [m.method, m.params.target, m.params.instructions.find((i: any) => i.control === "show")?.content?.imageNames])).toEqual([
       ["ui/write-image", "portrait", "mia@sad"],
     ]);

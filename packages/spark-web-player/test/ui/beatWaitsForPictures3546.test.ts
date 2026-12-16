@@ -124,13 +124,14 @@ async function setup() {
     events.push(`applied ${(args[0] as { source?: { range: { start: { line: number } } } }).source?.range.start.line}`);
     apply(...args);
   };
-  const send = (line: number, messages: { id?: string; method: string; params: unknown }[], waitsForPictures?: { id: string; method: string; params: unknown }[]) => {
+  const send = (line: number, messages: { id?: string; method: string; params: unknown }[], waitsForPictures?: { id: string; method: string; params: unknown }[], waitsForLine?: number) => {
     h.ui.onReceiveNotification({
       jsonrpc: "2.0",
       method: "ui/beat",
       params: {
         messages: messages.map((message, i) => ({ jsonrpc: "2.0", id: `op-${line}-${i}`, ...message })),
         ...(waitsForPictures ? { waitsForPictures: waitsForPictures.map((message) => ({ jsonrpc: "2.0", ...message })) } : {}),
+        ...(waitsForLine !== undefined ? { waitsForLine } : {}),
         source: { uri: "file:///main.sd", range: { start: { line, character: 0 }, end: { line, character: 1 } } },
       },
     } as never);
@@ -360,11 +361,11 @@ describe("a beat that changes the box waits for the pictures its line shows in a
   test("two beats of one line that each wait for a picture keep both drawings for the beat that shows them", async () => {
     const t = await setup();
     const other = { id: "other-write", method: "ui/write-image", params: show("other", "bunny", "/src/bunny.svg") };
-    t.send(130, [boxChange(t)], [portrait]);
+    t.send(130, [boxChange(t)], [portrait], 7);
     await until(() => t.rasters.length === 1, "mia's raster");
     resolveRaster(t.rasters[0]!);
     await until(() => t.events.length === 1, "the box change");
-    t.send(131, [{ method: "ui/update", params: { element: t.idOf(".dialogue"), attributes: { class: "dialogue joined" }, breakpoints: {} } }], [other]);
+    t.send(131, [{ method: "ui/update", params: { element: t.idOf(".dialogue"), attributes: { class: "dialogue joined" }, breakpoints: {} } }], [other], 7);
     await until(() => t.rasters.length === 2, "bunny's raster");
     resolveRaster(t.rasters[1]!);
     await until(() => t.events.length === 2, "the joined beat");
@@ -465,5 +466,24 @@ describe("a beat that changes the box waits for the pictures its line shows in a
     t.send(192, [portrait]);
     await until(() => t.events.length === 2, "the picture's beat");
     expect(t.rasters).toHaveLength(1);
+  });
+
+  test("a line skipped before its picture shows lets that picture's drawing go when the next line's waiting beat fires", async () => {
+    const t = await setup();
+    const other = { id: "other-write", method: "ui/write-image", params: show("other", "bunny", "/src/bunny.svg") };
+    t.send(200, [boxChange(t)], [portrait], 1);
+    await until(() => t.rasters.length === 1, "mia's raster");
+    resolveRaster(t.rasters[0]!);
+    await until(() => t.events.length === 1, "the first line's box change");
+    t.send(210, [{ method: "ui/update", params: { element: t.idOf(".dialogue"), attributes: { class: "dialogue next" }, breakpoints: {} } }], [other], 2);
+    await until(() => t.rasters.length === 2, "bunny's raster");
+    resolveRaster(t.rasters[1]!);
+    await until(() => t.events.length === 2, "the next line's box change");
+    expect(t.pins()).toBe(1);
+    t.send(212, [portrait]);
+    await until(() => t.rasters.length === 3 || t.events.length > 2, "mia drawn again");
+    expect(t.rasters.map((asked) => asked.src)).toEqual(["/src/mia.svg", "/src/bunny.svg", "/src/mia.svg"]);
+    resolveRaster(t.rasters[2]!);
+    await until(() => t.events.length === 3, "mia's beat");
   });
 });

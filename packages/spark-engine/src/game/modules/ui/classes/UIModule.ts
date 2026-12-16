@@ -480,6 +480,7 @@ interface LinePicture {
 }
 
 interface LineWait {
+  number: number;
   time: number;
   presenting: boolean;
   composition?: Composition;
@@ -1118,6 +1119,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   protected _leavingScheduled = false;
 
   protected _line?: LineWait;
+
+  protected _lines = 0;
 
   protected _inlineLayout = false;
 
@@ -3529,7 +3532,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         ...((c.settled ?? this.endsTransitions()) ? { settled: true } : {}),
         ...(c.after ? { after: c.after } : {}),
         ...(swaps ? { waitsForSwap: true } : {}),
-        ...(pictures.length > 0 ? { waitsForPictures: structuredClone(pictures) } : {}),
+        ...(waits && pictures.length > 0 ? { waitsForPictures: structuredClone(pictures), waitsForLine: holder.number } : {}),
         ...(c.source
           ? { source: this._game.getDocumentLocation(c.source) }
           : {}),
@@ -4060,6 +4063,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         settle = done;
       });
       this._line = {
+        number: ++this._lines,
         time,
         presenting: true,
         held: [],

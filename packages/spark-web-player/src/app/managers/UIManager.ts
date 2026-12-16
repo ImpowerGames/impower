@@ -187,6 +187,7 @@ interface LaterDrawing {
 }
 
 interface PinnedPictures {
+  line?: number;
   late: Set<string>;
   srcs: string[];
   release: () => void;
@@ -2316,7 +2317,7 @@ export default class UIManager extends Manager {
       this._beatMarks.ready(params);
     }
     if (!overlay || force || (wait <= 0 && drawing.length === 0 && !leaving)) {
-      this.pinLater(later);
+      this.pinLine(params, later);
       this.shiftBeat(params, ops, this.lag(now) - lag);
       this.applyBeat(params, ops, plan, veil, force || params.swap === true);
       if (force || late) {
@@ -2575,7 +2576,18 @@ export default class UIManager extends Manager {
     }
   }
 
-  protected pinLater(later: LaterDrawing | undefined): void {
+  protected pinLine(params: BeatParams, later: LaterDrawing | undefined): void {
+    if (params.waitsForPictures?.length) {
+      for (const pin of [...this._pins]) {
+        if (pin.line !== params.waitsForLine) {
+          pin.release();
+        }
+      }
+    }
+    this.pinLater(later, params.waitsForLine);
+  }
+
+  protected pinLater(later: LaterDrawing | undefined, line: number | undefined): void {
     if (!later) {
       return;
     }
@@ -2584,6 +2596,7 @@ export default class UIManager extends Manager {
     later.release();
     let timer: ReturnType<typeof setTimeout> | undefined;
     const pinned: PinnedPictures = {
+      ...(line !== undefined ? { line } : {}),
       late: later.late,
       srcs: later.srcs,
       release: () => {
@@ -3057,7 +3070,7 @@ export default class UIManager extends Manager {
       pending.leaving = false;
       this._leaveCheck = undefined;
     }
-    this.pinLater(pending.later);
+    this.pinLine(pending.params, pending.later);
     this.shiftBeat(pending.params, pending.ops, this.lag() - pending.lag);
     this.applyBeat(pending.params, pending.ops, pending.plan, pending.veil, force || pending.params.swap === true);
     if (pending.late) {
