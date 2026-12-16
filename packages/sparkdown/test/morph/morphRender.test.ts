@@ -302,7 +302,7 @@ ${TORSO}
       }
       expect(ignored(named)).toHaveLength(1);
       expect(ignored(named)[0]).toMatchObject({ severity: "warning", layer: "arm-left", variant: "pose" });
-      expect(ignored(named)[0]!.message).toContain("`depth = arm.raised`");
+      expect(ignored(named)[0]!.message).toContain('`depth = "arm.raised"`');
     });
 
     test("a one-sided shape under a label whose moving shapes the named pose draws reports nothing", () => {

@@ -41,12 +41,12 @@ describe("structural blocks inherit from their `as` parent at runtime", () => {
   }
 }
 `);
-    expect(ctx.animation?.fadein?.keyframes).toEqual([{ opacity: "0" }, { opacity: "1" }]);
+    expect(ctx.animation?.fadein?.keyframes).toEqual([{ opacity: 0 }, { opacity: 1 }]);
     expect(ctx.animation?.slow_fade).toMatchObject({
       $type: "animation",
       $name: "slow_fade",
       target: ctx.animation?.fadein?.target,
-      keyframes: [{ opacity: "0" }, { opacity: "1" }],
+      keyframes: [{ opacity: 0 }, { opacity: 1 }],
       timing: { ...ctx.animation?.fadein?.timing, duration: 3 },
     });
     expect(ctx.fadein).toBeUndefined();
@@ -54,8 +54,8 @@ describe("structural blocks inherit from their `as` parent at runtime", () => {
 
   test("the builtin entering animations start from transparent", async () => {
     const ctx = await contextOf("");
-    expect(ctx.animation?.fadein?.keyframes).toEqual([{ opacity: "0" }, { opacity: "1" }]);
-    expect(ctx.animation?.waitin?.keyframes).toEqual([{ opacity: "0" }, { opacity: "1" }]);
+    expect(ctx.animation?.fadein?.keyframes).toEqual([{ opacity: 0 }, { opacity: 1 }]);
+    expect(ctx.animation?.waitin?.keyframes).toEqual([{ opacity: 0 }, { opacity: 1 }]);
   });
 
   test("an authored parent animation is inherited, nested fields included", async () => {

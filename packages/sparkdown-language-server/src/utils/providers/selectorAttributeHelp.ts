@@ -63,8 +63,8 @@ const guideLink = (prop: string | undefined) =>
 export const selectorPropDocumentation = (prop: string) =>
   [
     isValuelessAttribute(prop)
-      ? `\`#${prop} { … }\` selects the elements written with a \`#${prop}\` prop.`
-      : `\`#${prop}=name { … }\` selects the elements written with \`#${prop}=name\`.`,
+      ? `\`(#${prop}) { … }\` selects the elements written with a \`#${prop}\` prop.`
+      : `\`(#${prop}=name) { … }\` selects the elements written with \`#${prop}=name\`.`,
     ...(PROP_MEANINGS.has(prop) ? [PROP_MEANINGS.get(prop)!("name", "name")] : []),
     ...guideLink(prop),
   ].join("\n\n");
@@ -72,7 +72,7 @@ export const selectorPropDocumentation = (prop: string) =>
 export const selectorAttributeDocumentation = (attribute: string) => {
   const prop = propOfAttribute(attribute);
   return [
-    `\`[${attribute}] { … }\` selects the elements that have a \`${attribute}\` attribute.`,
+    `\`([${attribute}]) { … }\` selects the elements that have a \`${attribute}\` attribute.`,
     ...(prop && prop !== attribute ? [`A \`#${prop}\` prop writes this attribute.`] : []),
   ].join("\n\n");
 };
@@ -93,10 +93,10 @@ const describeProp = (written: string): string | null => {
   const [, prop = "", operator, raw = ""] = match;
   const value = unquote(raw);
   const selects = !operator
-    ? `\`${written} { … }\` selects the elements written with a \`#${prop}\` prop.`
+    ? `\`(${written}) { … }\` selects the elements written with a \`#${prop}\` prop.`
     : operator === "="
-      ? `\`${written} { … }\` selects the elements written with \`#${prop}=${raw}\`.`
-      : `\`${written} { … }\` selects the elements written with a \`#${prop}\` prop whose value ${OPERATOR_MATCHES[operator]} \`${value}\`.`;
+      ? `\`(${written}) { … }\` selects the elements written with \`#${prop}=${raw}\`.`
+      : `\`(${written}) { … }\` selects the elements written with a \`#${prop}\` prop whose value ${OPERATOR_MATCHES[operator]} \`${value}\`.`;
   const meaning = operator === "=" && value ? PROP_MEANINGS.get(prop)?.(raw, value) : undefined;
   return [selects, ...(meaning ? [meaning] : []), ...guideLink(prop)].join("\n\n");
 };
@@ -110,22 +110,22 @@ const describeAttribute = (written: string): string | null => {
   const value = unquote(raw);
   const ignoresCase = flag.toLowerCase() === "i";
   const selects = !operator
-    ? `\`${written} { … }\` selects the elements that have a \`${attribute}\` attribute.`
-    : `\`${written} { … }\` selects the elements whose \`${attribute}\` attribute ${OPERATOR_MATCHES[operator]} \`${value}\`${ignoresCase ? ", ignoring case" : ""}.`;
+    ? `\`(${written}) { … }\` selects the elements that have a \`${attribute}\` attribute.`
+    : `\`(${written}) { … }\` selects the elements whose \`${attribute}\` attribute ${OPERATOR_MATCHES[operator]} \`${value}\`${ignoresCase ? ", ignoring case" : ""}.`;
   const shown = operator ? `${operator}${raw}` : "";
   const prop = propOfAttribute(attribute);
   const writtenBy =
     prop && prop !== attribute
       ? ignoresCase
         ? `A \`#${prop}\` prop writes this attribute.`
-        : `\`#${prop}${shown}\` writes this attribute, so \`#${prop}${shown} { … }\` selects the same elements.`
+        : `\`#${prop}${shown}\` writes this attribute, so \`(#${prop}${shown}) { … }\` selects the same elements.`
       : undefined;
   const renamed = toDataAttributeName(attribute);
   const misnamed =
     renamed !== attribute
       ? ignoresCase
         ? `A \`#${attribute}\` prop writes \`${renamed}\`, not \`${attribute}\`, so this block selects no element written with it.`
-        : `\`#${attribute}${shown}\` writes \`${renamed}\`, not \`${attribute}\`, so this block selects no element written with it; \`#${attribute}${shown} { … }\` does.`
+        : `\`#${attribute}${shown}\` writes \`${renamed}\`, not \`${attribute}\`, so this block selects no element written with it; \`(#${attribute}${shown}) { … }\` does.`
       : undefined;
   const meaning =
     operator === "=" && value && prop && !ignoresCase ? PROP_MEANINGS.get(prop)?.(raw, value) : undefined;

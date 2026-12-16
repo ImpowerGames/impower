@@ -13,7 +13,7 @@ In the editor's preview, the line under the cursor waits for its own images befo
 Fonts load per layout. A font is loaded when a layout whose styles use it mounts, and released when that layout closes. The fonts `main` uses load at connect.
 
 ```sparkdown
-define assets as config with
+define config.assets {
   predict_distance = 32
   predict_cache_size = 300
   load_distance = 0
@@ -23,7 +23,7 @@ define assets as config with
   load_timeout = 30
   loading_min = 0.5
   loading_transition = "fade"
-end
+}
 ```
 
 | Key | Meaning |
@@ -38,7 +38,7 @@ end
 | `loading_min` | Seconds the `loading` layout stays up once a `load` opened it. |
 | `loading_transition` | Transition used to open and close `loading` when `load` names no transition with `using`. |
 
-Override any key with `define assets as config with … end`; the keys you leave out keep their defaults.
+Override any key with `define config.assets { … }`; the keys you leave out keep their defaults.
 
 ## 9.2 The `load` arrow
 
@@ -82,12 +82,12 @@ The directive loads each named scene or world in turn behind the loading screen.
 The loading screen is the built-in `loading` layout. Restyle it the way you restyle any layout:
 
 ```sparkdown
-style loading_backdrop {
-  background_color = black
+define style.loading_backdrop {
+  background_color = "black"
 }
 
-style loading_fill {
-  background_color = gold
+define style.loading_fill {
+  background_color = "gold"
 }
 ```
 

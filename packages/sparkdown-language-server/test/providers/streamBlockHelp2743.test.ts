@@ -62,7 +62,7 @@ describe("editor help for the stream block (I-2743)", () => {
     const item = complete(`${LAYOUT}\nstr@0\n`, { program }).items.find((i) => i.label === "stream");
     expect(item).toBeDefined();
     expect((item!.documentation as { value: string }).value).toBe(STREAM_BLOCK_DESCRIPTION);
-    expect(item!.insertText).toContain("advance = ");
+    expect(item!.insertText).toBe('define stream.${1:layout} {\n\tadvance = "${2|auto,click|}"\n}');
   });
 
   it("still offers the stream element inside a layout body", () => {
@@ -80,6 +80,18 @@ describe("editor help for the stream block (I-2743)", () => {
     expect(await hoverAt(BLOCK, "stream phone")).toEqual({
       value: STREAM_BLOCK_DESCRIPTION,
       marked: "stream",
+    });
+  });
+
+  it("describes the kind on hover in `define stream.NAME { … }`", async () => {
+    const define = `${LAYOUT}\ndefine stream.phone {\n  advance = "auto"\n}\n`;
+    expect(await hoverAt(define, "stream.phone")).toEqual({
+      value: STREAM_BLOCK_DESCRIPTION,
+      marked: "stream",
+    });
+    expect(await hoverAt(define, "advance =")).toEqual({
+      value: STREAM_SETTING_DOCS["advance"],
+      marked: "advance",
     });
   });
 

@@ -3,13 +3,13 @@
 A word in a cue's brackets is the line's variant, a label on the line: `BUNNY [shout]:`, `RAFFLES [receive]:`, `BUNNY [right]:`. Layouts, styles and typewriters can use a line's variant, and its speaker, to treat it differently from other lines.
 
 ```sparkdown
-define raffles as character with
+define character.raffles {
   name = "RAFFLES"
-end
+}
 
-define bunny as character with
+define character.bunny {
   name = "BUNNY"
-end
+}
 
 scene start
   RAFFLES [<]: Well-- I mean--
@@ -22,7 +22,7 @@ end
 
 ## An element for one variant or one speaker
 
-In a layout, `#variant=left` on a text element limits it to lines of that variant, and `#speaker=bunny` limits it to lines that character speaks. `#speaker` takes the character's define name, the word after `define`, and a `#speaker` word that names no defined character is reported with a warning such as "No character is named `left`.", since that element would never take a line. Other lines do not write to a limited element, so in this box the left name element takes Raffles' name and the right one Bunny's:
+In a layout, `#variant=left` on a text element limits it to lines of that variant, and `#speaker=bunny` limits it to lines that character speaks. `#speaker` takes the character's define name, the word after the dot in `define character.NAME`, and a `#speaker` word that names no defined character is reported with a warning such as "No character is named `left`.", since that element would never take a line. Other lines do not write to a limited element, so in this box the left name element takes Raffles' name and the right one Bunny's:
 
 ```sparkdown
 layout main {
@@ -43,13 +43,13 @@ A limited element without `#clear` keeps what it shows until a line it takes rep
 A labelled line opens the layout that holds an element of its kind limited to its variant. The built-in `exchange` layout holds `#variant=left` and `#variant=right` dialogue, so `[left]` and `[right]` lines open it by themselves, with no `[[open exchange]]`:
 
 ```sparkdown
-define raffles as character with
+define character.raffles {
   name = "RAFFLES"
-end
+}
 
-define bunny as character with
+define character.bunny {
   name = "BUNNY"
-end
+}
 
 scene start
   RAFFLES [<]: Well-- I mean--
@@ -79,8 +79,8 @@ layout exchange in textbox {
   }
 }
 
-stream exchange {
-  advance = auto
+define stream.exchange {
+  advance = "auto"
 }
 ```
 
@@ -135,22 +135,22 @@ When two layouts limit elements of one kind to one variant, the editor warns "`l
 A style selects the elements written with a prop the same way it selects any prop, with `#name=value`:
 
 ```sparkdown
-style character_name {
-  #variant=left { align-self = start }
-  #variant=right { align-self = end }
+define style.character_name {
+  (#variant=left) { align_self = "start" }
+  (#variant=right) { align_self = "end" }
 }
 ```
 
 `@variant(name)` and `@speaker(name)` test the newest line showing, anywhere in the game. They are true from the moment the line is shown until the next line replaces it, and a line with no variant, or no speaker, clears them. `@speaker` takes a character's define name:
 
 ```sparkdown
-style character_name {
-  @speaker(raffles) { text-color = red_40 }
-  @speaker(bunny) { text-color = sky_60 }
+define style.character_name {
+  (@speaker(raffles)) { text_color = "red_40" }
+  (@speaker(bunny)) { text_color = "sky_60" }
 }
 
-style dialogue {
-  @variant(shout) { text-size = 32px }
+define style.dialogue {
+  (@variant(shout)) { text_size = "32px" }
 }
 ```
 
@@ -161,9 +161,9 @@ Like `@showing(name)` ([What is on screen](./StyleProps.md#what-is-on-screen)), 
 A typewriter named after a variant sets how that variant's lines type, ahead of the typewriter named after the line's kind. Here a `[receive]` line appears whole, while every other dialogue line types with the `dialogue` typewriter:
 
 ```sparkdown
-define receive as typewriter with
+define typewriter.receive {
   letter_pause = 0
-end
+}
 ```
 
 The name and the parenthetical above the line keep their own typewriters.

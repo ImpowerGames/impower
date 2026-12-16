@@ -75,6 +75,38 @@ const { tolerateClosedOutput } = suiteApi;
   console.log("PASS: unknown reservations wait within their bound, guarded recovery preserves records, and release diagnostics name actual slot state");
 }
 {
+  const root = path.join(scratch, "exclusive-measurement");
+  const suite = acquire("running suite", { ...live, root });
+  const exclusive = { ...live, root, exclusive: true, supervised: true };
+  assert.throws(() => acquire("measurement", exclusive), error => error.waitable === "reservation" && error.holders[0].run === "running suite"
+    && /A measurement runs alone, and other runs hold the machine/.test(error.message));
+  const order = [], waits = [];
+  const measuring = acquireWaiting("measurement", { ...exclusive, waitMs: 60000, pollMs: 10, onWait: row => waits.push(row.waiting) })
+    .then(reservation => { order.push("measurement"); return reservation; });
+  while (!waits.length) await sleep(5);
+  const beside = acquire("suite started meanwhile", { ...live, root });
+  suite.release();
+  await sleep(50);
+  assert.deepEqual(order, [], "a waiting measurement keeps no suite waiting, and starts only once every one has ended");
+  beside.release();
+  const measurement = await measuring;
+  assert.equal(read(measurement.file).exclusive, true);
+  for (const pool of ["writer", "reviewer"]) assert.throws(() => acquire("later suite", { ...live, root, pool }), error => error.waitable === "reservation"
+    && /A measurement holds the machine alone: measurement/.test(error.message));
+  assert.throws(() => acquire("second measurement", exclusive), /A measurement holds the machine alone: measurement/);
+  const later = acquireWaiting("later suite", { ...live, root, waitMs: 60000, pollMs: 10 }).then(reservation => { order.push("later suite"); return reservation; });
+  await sleep(50);
+  assert.deepEqual(order, ["measurement"]);
+  measurement.release();
+  (await later).release();
+  const crashed = acquire("crashed measurement", exclusive);
+  fs.writeFileSync(crashed.file, JSON.stringify({ ...read(crashed.file), owner: { pid: 800004, start: "dead" } }));
+  acquire("suite after a crash", { ...live, root }).release();
+  assert.equal(fs.existsSync(slotFile(root, 1)), false, "a measurement that died is recovered as any dead run is");
+  await assert.rejects(acquireWaiting("measurement", { ...exclusive, memory: () => 100, route: "measure again later" }), /holders: none.*; measure again later$/);
+  console.log("PASS: an exclusive run keeps no other waiting until every one has ended, then holds the machine alone, and is recovered after a crash");
+}
+{
   const root = path.join(scratch, "recovery-with-active-suite");
   const active = acquire("active suite", { ...live, root });
   const activeBytes = fs.readFileSync(active.file, "utf8");
