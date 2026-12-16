@@ -141,7 +141,7 @@ describe("@ inside names in the language server (#2109)", () => {
     }
     const renamed = lines.join("\n");
     expect(renamed).toContain("& end@count = end@count + 1");
-    const before = (compileProject(SCRIPT, ASSETS).diagnostics?.[URI] ?? []).map((d) => d.message);
+    const before = (program.diagnostics?.[URI] ?? []).map((d) => d.message);
     const after = (compileProject(renamed, ASSETS).diagnostics?.[URI] ?? []).map((d) => d.message);
     expect(after).toEqual(before);
   });
