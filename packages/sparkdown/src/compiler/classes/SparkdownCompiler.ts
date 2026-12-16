@@ -5043,11 +5043,11 @@ export class SparkdownCompiler {
         }
         spellings.set(spelling, [k]);
       }
-      setStructField(
-        result,
-        k,
-        inherited !== null ? this.inheritDefaults(base[inherited], v, styled) : v,
-      );
+      const merged = inherited !== null ? this.inheritDefaults(base[inherited], v, styled) : v;
+      if (merged !== v) {
+        delete result[k];
+      }
+      setStructField(result, k, merged);
     }
     this.yieldSchemeVariants(base, override, result);
     return result;
