@@ -71,7 +71,10 @@ describe("a text edit under a standing picture does no work for the picture (#35
   test.each([
     ["names :has()", ".rig:has(.text) .portrait { width: 160px; }"],
     ["follows an empty element", ".text:empty + .portrait { width: 160px; }"],
+    ["follows an empty element from a nested rule", ".text:empty { & + .portrait { width: 160px; } }"],
+    ["matches the text attribute, with spaces", ".rig:is([ text = 'one' ], .rig) .portrait { width: 160px; }"],
     ["anchors to the text box", ".box { anchor-name: --box; }"],
+    ["anchors to an element inside the text box", ".words { anchor-name: --words; }"],
     ["lets a holder of the picture scroll", ".rig { overflow: auto; }"],
   ])("a stylesheet that %s keeps the copy", async (_, css) => {
     expect(await run("textEdits", { placed: "portrait", css })).toMatchObject({ copies: 4, kept: true, late: 0 });
@@ -83,6 +86,9 @@ describe("a text edit under a standing picture does no work for the picture (#35
     ["another picture", "picture", [160, 200]],
     ["an entrance that plays", "animation", undefined],
     ["an animation that scales the picture", "scale", [320, 400]],
+    ["an animation that widens the picture", "width", undefined],
+    ["an anchor put on the text", "anchor", undefined],
+    ["text the sweep clears beside the picture", "sweep", undefined],
   ])("%s beside a text edit is measured on the copy and drawn before it shows", async (_, kind, size) => {
     const result = await run("changes", kind);
     expect(result.copies).toBe(1);

@@ -1,13 +1,24 @@
-const REACHES_ACROSS = /:has\(|\[text\b|:empty[^,{}]*[+~]/;
+const REACHES_ACROSS = /:has\(|\[text\b|:empty.*(?:\+|~(?!=))/;
 
 const sheets = new WeakMap<Element, { text: string; reaches: boolean }>();
 
+const ruleReaches = (rules: CSSRuleList, outer: string): boolean =>
+  Array.from(rules).some((rule) => {
+    const { selectorText, cssRules } = rule as CSSStyleRule;
+    const selector = `${outer} ${selectorText ?? ""}`;
+    return REACHES_ACROSS.test(selector) || (!!cssRules && ruleReaches(cssRules, selector));
+  });
+
+const sheetReaches = (sheet: HTMLStyleElement, text: string): boolean =>
+  text.includes("anchor-name") || !sheet.sheet || ruleReaches(sheet.sheet.cssRules, "");
+
 export const reachesAcross = (root: Element): boolean =>
+  root.querySelector('[style*="anchor-name"]') !== null ||
   Array.from(root.querySelectorAll("style")).some((sheet) => {
     const text = sheet.textContent ?? "";
     let known = sheets.get(sheet);
     if (known?.text !== text) {
-      known = { text, reaches: REACHES_ACROSS.test(text) };
+      known = { text, reaches: sheetReaches(sheet, text) };
       sheets.set(sheet, known);
     }
     return known.reaches;
@@ -28,11 +39,8 @@ export const laidOutApart = (parts: Iterable<Element>, pictures: readonly Elemen
         break;
       }
       apart.add(at);
-      const style = view.getComputedStyle(at);
-      if ((style.getPropertyValue("anchor-name") || "none") !== "none") {
-        return false;
-      }
-      if (style.position === "absolute" || style.position === "fixed") {
+      const { position } = view.getComputedStyle(at);
+      if (position === "absolute" || position === "fixed") {
         break;
       }
     }

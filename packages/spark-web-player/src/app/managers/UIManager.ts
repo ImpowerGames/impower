@@ -640,8 +640,25 @@ function standsStill({ control, content, targetAnimations, travel }: WriteImageI
   );
 }
 
+const PAINT_ONLY = new Set(["opacity", "filter", "background_color", "backgroundColor", "offset", "easing", "composite"]);
+
+const MOVES_ONLY = /^\s*(?:none|(?:(?:translate|rotate)(?:3d|x|y|z)?\([^()]*\)\s*)+)$/i;
+
 function movesInPlace({ control, content, framing, travel, targetAnimations }: WriteImageInstruction): boolean {
-  return control === "animate" && !content && !framing && !travel && (targetAnimations ?? []).every((animation) => keyframesScale(animation.keyframes) === 1);
+  return (
+    control === "animate" &&
+    !content &&
+    !framing &&
+    !travel &&
+    (targetAnimations ?? []).every(({ keyframes }) =>
+      (keyframes ?? []).every((frame) =>
+        Object.entries(frame ?? {}).every(
+          ([name, value]) =>
+            PAINT_ONLY.has(name) || name === "translate" || name === "rotate" || (name === "transform" && typeof value === "string" && MOVES_ONLY.test(value)),
+        ),
+      ),
+    )
+  );
 }
 
 function imageSignature(instructions: WriteImageInstruction[]): string {
@@ -2526,7 +2543,7 @@ export default class UIManager extends Manager {
         return undefined;
       }
     }
-    for (const el of sweeps ? this._elements.values() : []) {
+    for (const el of sweeps ? Array.from(overlay.querySelectorAll<HTMLElement>("*")) : []) {
       const { __sdTxt, __sdImg } = el as HTMLElement & { __sdTxt?: string; __sdImg?: string };
       if (__sdTxt !== undefined && !written.has(el)) {
         addText(el, true);
@@ -2537,6 +2554,9 @@ export default class UIManager extends Manager {
     }
     for (const [el, twin] of updated) {
       if (twin.style.cssText !== el.style.cssText) {
+        if (twin.style.cssText.includes("anchor-name")) {
+          return undefined;
+        }
         parts.add(el.parentElement ?? el);
       }
       if (twin.getAttribute("text") !== el.getAttribute("text")) {

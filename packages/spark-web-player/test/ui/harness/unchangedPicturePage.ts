@@ -206,13 +206,20 @@ async function textEdits({ placed, css }: { placed: Placed; css?: string }) {
   }
 }
 
-async function changes(kind: "style" | "picture" | "scale" | "animation" | "holder") {
-  const t = await stage("portrait");
+async function changes(kind: "style" | "picture" | "scale" | "animation" | "holder" | "width" | "anchor" | "sweep") {
+  const t = await stage(kind === "sweep" ? "after" : "portrait");
   await t.line("zero");
+  if (kind === "sweep") {
+    const unnamed = document.getElementById("caption") as HTMLElement & { __sdId?: string };
+    t.ui._elements.delete(unnamed.__sdId);
+    delete unnamed.__sdId;
+  }
   try {
     return await t.measured(() => {
       if (kind === "style") return t.line("one", t.update("portrait", { width: "320px" }));
       if (kind === "holder") return t.beat([t.update("rig", { right: "-640px" }), t.writeText("one")]);
+      if (kind === "anchor") return t.line("one", t.update("words", { anchor_name: "--words" }));
+      if (kind === "sweep") return t.beat([{ jsonrpc: "2.0", method: "ui/reconcile-begin", params: { content: true } }, t.show("backdrop"), t.show()], { sweep: true });
       if (kind === "picture") return t.beat([t.writeText("one"), t.show("portrait", "other")]);
       if (kind === "animation") return t.beat([t.writeText("one"), t.show("portrait", "nova", { ...INSTANT, keyframes: [{ opacity: 0 }, { opacity: 1 }], timing: { delay: 0, duration: 0.02 } })]);
       return t.beat([
@@ -220,7 +227,7 @@ async function changes(kind: "style" | "picture" | "scale" | "animation" | "hold
         request("ui/write-image", {
           target: "portrait",
           elements: ["portrait"],
-          instructions: [{ control: "animate", targetAnimations: [{ ...INSTANT, $name: "grow", keyframes: [{ scale: "1" }, { scale: "2" }], timing: { delay: 0, duration: 0.05 } }] }],
+          instructions: [{ control: "animate", targetAnimations: [{ ...INSTANT, $name: "grow", keyframes: kind === "width" ? [{ width: "25%" }, { width: "50%" }] : [{ scale: "1" }, { scale: "2" }], timing: { delay: 0, duration: 0.05 } }] }],
         }),
       ]);
     });
