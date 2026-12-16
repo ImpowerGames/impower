@@ -28,7 +28,7 @@ describe("Character portraits guide examples", () => {
       "utf8",
     );
     const example = guide.match(
-      /define mia_party as filtered_image with[\s\S]*?\nend/,
+      /define filtered_image\.mia_party \{[\s\S]*?\n\}/,
     )?.[0];
     expect(example).toBeDefined();
     const uri = "file:///project/main.sd";

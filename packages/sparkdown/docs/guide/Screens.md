@@ -14,7 +14,7 @@ A layout named `main` is shown from the start — it's your always-on view (the 
 store player = { hp = 8, max_hp = 10, gold = 20 }
 
 layout main {
-  row.hud #child-gap=12 {
+  row.hud #child_gap=12 {
     text "Health: {player.hp}/{player.max_hp}"
     text "Gold: {player.gold}"
   }
@@ -99,18 +99,18 @@ layout choices {
   }
 }
 
-style choices {
-  transition = opacity 0.2s
-  @initial { opacity = 0 }
-  @hide { opacity = 0 }
+define style.choices {
+  transition = "opacity 0.2s"
+  (@initial) { opacity = 0 }
+  (@hide) { opacity = 0 }
 }
 ```
 
 The built-in `choices` layout holds six option buttons and has no motion. `@showing(choices)` is true while the menu is up, so any element can react to it:
 
 ```sparkdown
-style textbox {
-  @showing(choices) { opacity = 0.6 }
+define style.textbox {
+  (@showing(choices)) { opacity = 0.6 }
 }
 ```
 
@@ -119,9 +119,9 @@ A project whose own open layout holds the option buttons, such as its own `layou
 `ui.layouts_initial` names the layouts and screens that are open when a run or a preview starts, besides `main`. With `"textbox"` in it, as it is by default, text shows in the built-in boxes from the start:
 
 ```sparkdown
-define ui as config with
+define config.ui {
   layouts_initial = { "textbox" }
-end
+}
 ```
 
 A project that keeps its text elements in a layout of its own, such as its own `layout main`, keeps them there: by the first rule a line goes to the open layout that holds its kind, and no box opens beside it. Only a kind that no open layout holds opens a built-in box. A layout in `ui.layouts_initial` that holds a dialogue box (a `textbox` or `dialogue` element) is not opened at the start when `main` already holds text elements, so a project with its own `layout main` and its own `layout textbox` shows each line once.
@@ -153,7 +153,7 @@ Leaving `"textbox"` out of `ui.layouts_initial` starts the run with the screen c
 
 Image cues and layout directives still apply while no open layout holds a beat's text. The text and choices are not shown, and the play log says once per run: "No open layout shows this text. Open textbox or textstream." A beat whose text has no open layout waits for a click like any other beat. A menu still shows while the `textbox` screen is closed, because `choices` is not in that screen; only a menu that no layout can show, such as one whose own `layout choices` is placed in a closed screen, waits for a pick that cannot arrive.
 
-A layout's name styles its root unless the layout holds an element of that name, in which case the name reaches the element. The same goes for a screen: the `textbox` screen's body holds an element named `textbox`, so its root is `screen_textbox`, and `style textbox { … }` styles the box itself.
+A layout's name styles its root unless the layout holds an element of that name, in which case the name reaches the element. The same goes for a screen: the `textbox` screen's body holds an element named `textbox`, so its root is `screen_textbox`, and `define style.textbox { … }` styles the box itself.
 
 The `textbox` screen stacks above `main`'s `stage` and below `main`'s `screen`, so a `screen` animation such as a fade or flash covers the boxes. A layout opened later stacks above them both.
 
@@ -215,30 +215,30 @@ layout phone in textbox {
   }
 }
 
-stream phone {
-  advance = auto
+define stream.phone {
+  advance = "auto"
 }
 
-style frame {
-  position = relative
-  width = 70%
-  min-height = 160px
-  transition = layout 0.2s cubic-bezier(0.3, 1.6, 0.55, 1)
-  @showing(exchange) { width = 92% }
-  @showing(phone) {
-    min-height = min(340px, 62%)
-    transition = layout 0.42s cubic-bezier(0.3, 1.25, 0.42, 1)
+define style.frame {
+  position = "relative"
+  width = "70%"
+  min_height = "160px"
+  transition = "layout 0.2s cubic-bezier(0.3, 1.6, 0.55, 1)"
+  (@showing(exchange)) { width = "92%" }
+  (@showing(phone)) {
+    min_height = "min(340px, 62%)"
+    transition = "layout 0.42s cubic-bezier(0.3, 1.25, 0.42, 1)"
   }
 }
 
-style box {
-  position = absolute
+define style.box {
+  position = "absolute"
   inset = 0
-  image = ui_box
-  @showing(action) { image = ui_box:rim.action }
-  @showing(display) { image = ui_box:screen.on }
-  @showing(exchange) { image = ui_box:header.on }
-  @showing(phone) { image = ui_box:shape.phone }
+  image = "ui_box"
+  (@showing(action)) { image = "ui_box:rim.action" }
+  (@showing(display)) { image = "ui_box:screen.on" }
+  (@showing(exchange)) { image = "ui_box:header.on" }
+  (@showing(phone)) { image = "ui_box:shape.phone" }
 }
 ```
 
@@ -247,80 +247,80 @@ style box {
 #### The bends
 
 ```sparkdown
-morph rim_in {
-  method = match
+define morph.rim_in {
+  method = "match"
   keyframes {
-    from { rim { state = dialogue } }
-    to { rim { state = action } }
+    (from) { rim { state = "dialogue" } }
+    (to) { rim { state = "action" } }
   }
   timing {
-    trigger = change
+    trigger = "change"
     duration = 0.04
-    easing = cubic-bezier(0.22, 1, 0.36, 1)
+    easing = "cubic-bezier(0.22, 1, 0.36, 1)"
     frame_rate = 120
   }
 }
 
-morph rim_out {
-  method = match
+define morph.rim_out {
+  method = "match"
   keyframes {
-    from { rim { state = action } }
-    to { rim { state = dialogue } }
+    (from) { rim { state = "action" } }
+    (to) { rim { state = "dialogue" } }
   }
   timing {
-    trigger = change
+    trigger = "change"
     duration = 0.08
-    easing = cubic-bezier(0.541, 1.65, 0.609, 1.65)
+    easing = "cubic-bezier(0.541, 1.65, 0.609, 1.65)"
     frame_rate = 120
   }
 }
 
-morph screen_on {
-  method = match
-  keyframes { to { screen { state = on } } }
-  timing { trigger = change; duration = 0.15 }
+define morph.screen_on {
+  method = "match"
+  keyframes { (to) { screen { state = "on" } } }
+  timing { trigger = "change", duration = 0.15 }
 }
 
-morph screen_off {
-  method = match
-  keyframes { to { screen { state = off } } }
-  timing { trigger = change; duration = 0.2 }
+define morph.screen_off {
+  method = "match"
+  keyframes { (to) { screen { state = "off" } } }
+  timing { trigger = "change", duration = 0.2 }
 }
 
-morph wedge_up {
-  method = match
-  keyframes { to { header { state = on } } }
+define morph.wedge_up {
+  method = "match"
+  keyframes { (to) { header { state = "on" } } }
   timing {
-    trigger = change
+    trigger = "change"
     duration = 0.2
-    easing = cubic-bezier(0.541, 1.65, 0.609, 1.65)
+    easing = "cubic-bezier(0.541, 1.65, 0.609, 1.65)"
   }
 }
 
-morph wedge_down {
-  method = match
-  keyframes { to { header { state = off } } }
+define morph.wedge_down {
+  method = "match"
+  keyframes { (to) { header { state = "off" } } }
   timing {
-    trigger = change
+    trigger = "change"
     duration = 0.2
-    easing = cubic-bezier(0.22, 1, 0.36, 1)
+    easing = "cubic-bezier(0.22, 1, 0.36, 1)"
   }
 }
 
-morph phone_in {
-  method = match
-  keyframes { to { shape { state = phone } } }
+define morph.phone_in {
+  method = "match"
+  keyframes { (to) { shape { state = "phone" } } }
   timing {
-    trigger = change
+    trigger = "change"
     duration = 0.42
-    easing = cubic-bezier(0.3, 1.25, 0.42, 1)
+    easing = "cubic-bezier(0.3, 1.25, 0.42, 1)"
   }
 }
 
-morph phone_out {
-  method = match
-  keyframes { to { shape { state = box } } }
-  timing { trigger = change; duration = 0.28 }
+define morph.phone_out {
+  method = "match"
+  keyframes { (to) { shape { state = "box" } } }
+  timing { trigger = "change", duration = 0.28 }
 }
 ```
 
@@ -331,28 +331,28 @@ Each morph names the change it plays on, so every part and every direction has i
 - When an exchange follows a line of action, the rim and the wedge change together. `rim_out` and `wedge_up` name different groups, so both play on that one change, and the rim settles in 0.08 seconds while the wedge is still rising.
 - For the phone, the frame grows to the thread's size and the box bends into the slab over 0.42 seconds; it folds back over 0.28. The messages wait for both.
 
-Each line waits for the bend it causes, and its letters start once the box has settled; one click during the wait shows the settled box and the whole line ([Appearing and leaving](./StyleProps.md#appearing-and-leaving)). The `@display:` line types with a typewriter named after its kind, which the sample declares beside its characters as `define display as typewriter with` and `letter_pause = 0.04`, closed by `end` ([Typing a variant's lines](./Variants.md#typing-a-variants-lines) shows the same kind of declaration). Its letters, too, start once the bend has ended, so `PLATFORM 4 -- DEPARTING` types onto the settled screen.
+Each line waits for the bend it causes, and its letters start once the box has settled; one click during the wait shows the settled box and the whole line ([Appearing and leaving](./StyleProps.md#appearing-and-leaving)). The `@display:` line types with a typewriter named after its kind, which the sample declares beside its characters as `define typewriter.display { letter_pause = 0.04 }` ([Typing a variant's lines](./Variants.md#typing-a-variants-lines) shows the same kind of declaration). Its letters, too, start once the bend has ended, so `PLATFORM 4 -- DEPARTING` types onto the settled screen.
 
 #### Around the box
 
 The continue indicator and a menu button are drawn as layered pictures too. The indicator's `ui_arrow` bobs with a looping morph while it is on screen, and the button's `ui_button` bends to a raised shape while the pointer is over it and to a pressed shape while it is held:
 
 ```sparkdown
-style continue_indicator {
-  image = ui_arrow
+define style.continue_indicator {
+  image = "ui_arrow"
 }
 
-morph arrow_bob {
-  method = match
+define morph.arrow_bob {
+  method = "match"
   keyframes {
-    from { bob { state = up } }
-    50% { bob { state = down } }
-    to { bob { state = up } }
+    (from) { bob { state = "up" } }
+    (50%) { bob { state = "down" } }
+    (to) { bob { state = "up" } }
   }
   timing {
     duration = 0.65
-    iterations = infinite
-    easing = linear
+    iterations = "infinite"
+    easing = "linear"
   }
 }
 
@@ -363,10 +363,10 @@ layout hud {
   }
 }
 
-style menu_button {
-  image = ui_button
-  @hovered { image = ui_button:pose.raised }
-  @pressed { image = ui_button:pose.pressed }
+define style.menu_button {
+  image = "ui_button"
+  (@hovered) { image = "ui_button:pose.raised" }
+  (@pressed) { image = "ui_button:pose.pressed" }
 }
 ```
 
@@ -393,9 +393,9 @@ The directive's picture stays through the next dialogue line, because nothing th
 The built-in `textstream` layout shows the story as a page of text and choices that keeps growing, the way interactive fiction reads. Open it at any point with `[[open textstream]]`, and the page covers the stage. While it is open it holds every kind of line, so no box opens. `[[close textstream]]` goes back to the stage and the boxes. The run carries on either way. To start a game on the page, name it in `ui.layouts_initial`:
 
 ```sparkdown
-define ui as config with
+define config.ui {
   layouts_initial = { "textstream" }
-end
+}
 ```
 
 Each beat becomes an entry below the last:
@@ -443,25 +443,25 @@ The page draws every colour from five styles, so a game re-themes the whole page
 | `alert` | The line that ends the story when an error stopped it | `red_40` | `red_80` |
 
 ```sparkdown
-style paper {
-  background-color = slate_10
-  color-scheme = dark
+define style.paper {
+  background_color = "slate_10"
+  color_scheme = "dark"
 }
 
-style ink {
-  text-color = slate_95
+define style.ink {
+  text_color = "slate_95"
 }
 
-style accent {
-  text-color = orange_80
+define style.accent {
+  text_color = "orange_80"
 }
 
-style muted {
-  text-color = slate_70
+define style.muted {
+  text_color = "slate_70"
 }
 
-style alert {
-  text-color = red_80
+define style.alert {
+  text_color = "red_80"
 }
 ```
 
@@ -476,9 +476,9 @@ The page follows the reader's light or dark preference. The dark value in the ta
 | `"dark"` | The dark values everywhere, whatever the device says. |
 
 ```sparkdown
-define ui as config with
+define config.ui {
   color_scheme = "light"
-end
+}
 ```
 
 `light` or `dark` pins the whole game. Any other value acts as `system`, and the play log says once per run: "ui.color_scheme must be system, light or dark. Using system."
@@ -486,10 +486,10 @@ end
 Only styles with a dark variant change. Of the built-in styles, only these five have one, so the dialogue box and the other built-in elements look the same in both schemes. Give a style of your own a dark variant with `@theme(dark)`:
 
 ```sparkdown
-style note {
-  text-color = slate_30
-  @theme(dark) {
-    text-color = slate_80
+define style.note {
+  text_color = "slate_30"
+  (@theme(dark)) {
+    text_color = "slate_80"
   }
 }
 ```
@@ -510,7 +510,7 @@ Any other layout can be shown **on top of** what's already there — a dialog, a
 
 ```sparkdown
 layout inventory {
-  column.panel #child-gap=8 {
+  column.panel #child_gap=8 {
     text.headline "Inventory"
     -- …
   }
@@ -544,7 +544,7 @@ screen menu {
 }
 
 layout home in menu {
-  column #child-gap=16 {
+  column #child_gap=16 {
     text "My Game"
     button "Play" @click=start
     button "Settings" @click=go_settings
@@ -552,7 +552,7 @@ layout home in menu {
 }
 
 layout settings in menu {
-  column #child-gap=16 {
+  column #child_gap=16 {
     text "Settings"
     button "Back" @click=go_back
   }
@@ -600,15 +600,15 @@ screen textbox {
   }
 }
 
-style box {
-  image = ui_box
-  @showing(action) { image = ui_box:shape.action }
+define style.box {
+  image = "ui_box"
+  (@showing(action)) { image = "ui_box:shape.action" }
 }
 
-morph box_shape {
-  method = match
+define morph.box_shape {
+  method = "match"
   timing {
-    trigger = change
+    trigger = "change"
     duration = 0.08
   }
 }
@@ -616,7 +616,7 @@ morph box_shape {
 
 The box bends to its action shape while an action line shows and back when a dialogue line follows, and each line's text waits for the bend. [The `image` property](./StyleProps.md#image) describes the values it takes and how it shares the box with a script line's picture.
 
-The screen's root element is named after the screen, so `style menu { … }` styles it, unless the body holds an element of that name, in which case the root is named `screen_menu`. A layout's root follows the same rule with `layout_`, and a layout or screen named after a kind of text such as `title` or `heading` always takes the prefixed root, `layout_title` or `screen_heading`, so `style title { … }` styles the title text and `style layout_title { … }` styles the root. Checkpoints and saves restore a screen's elements with its open layout.
+The screen's root element is named after the screen, so `define style.menu { … }` styles it, unless the body holds an element of that name, in which case the root is named `screen_menu`. A layout's root follows the same rule with `layout_`, and a layout or screen named after a kind of text such as `title` or `heading` always takes the prefixed root, `layout_title` or `screen_heading`, so `define style.title { … }` styles the title text and `define style.layout_title { … }` styles the root. Checkpoints and saves restore a screen's elements with its open layout.
 
 Move to a layout within a screen with **`[[navigate <screen> to <layout>]]`** — this is full-screen routing: it replaces whatever that screen was showing.
 
@@ -699,7 +699,7 @@ end
 
 Every other ending holds the last frame without opening the ending screen: a `done` with nothing to return to, the closing `end` of a scene that nothing follows, running off the end of the script, and a runtime error. In each case the ▼ disappears and clicks no longer advance the story, because there is nothing left to show. To give players an ending screen, end the story with `fin`.
 
-Replace the ending screen with your own `layout ending` (an empty one shows nothing), or restyle the default mark with `style end_mark`:
+Replace the ending screen with your own `layout ending` (an empty one shows nothing), or restyle the default mark with `define style.end_mark`:
 
 ```sparkdown
 layout ending {
@@ -708,27 +708,27 @@ layout ending {
   }
 }
 
-style thanks {
-  position = absolute
+define style.thanks {
+  position = "absolute"
   inset = 0
-  align_items = center
-  justify_content = center
-  background_color = rgb(0 0 0 / 60%)
+  align_items = "center"
+  justify_content = "center"
+  background_color = "rgb(0 0 0 / 60%)"
 }
 
-style end_mark {
-  color = sky_60
+define style.end_mark {
+  color = "sky_60"
 }
 ```
 
 While the ending screen is open, `game.ending.active` is `true`, so any layout can react to it through a binding such as `{game.ending.active}`. A checkpoint keeps neither the open ending screen nor `game.ending.active`; it records only how the story ended, so a story that ended with `fin` opens its ending screen again when it resumes from there.
 
-The ending screen opens with the transition named by `ending_transition` in `define ui as config`, which is `"fade"` unless you change it:
+The ending screen opens with the transition named by `ending_transition` in `define config.ui`, which is `"fade"` unless you change it:
 
 ```sparkdown
-define ui as config with
+define config.ui {
   ending_transition = "fade"
-end
+}
 ```
 
 Next up: [Styling](./StyleProps.md) — making it all look the way you want.

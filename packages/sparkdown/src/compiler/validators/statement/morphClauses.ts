@@ -44,7 +44,7 @@ export const MORPH_CLAUSES: StatementValidator<NodeView> = {
       return report(
         MORPH_CLAUSE_CODES.notSpeech,
         DiagnosticSeverity.Error,
-        `\`${name}\` is not a speech morph: a \`morph\` clause picks only among morphs with \`trigger = speech\`.`,
+        `\`${name}\` is not a speech morph: a \`morph\` clause picks only among morphs with \`trigger = "speech"\`.`,
       );
     }
     if (picturesOf(directive, read).some((picture) => read.get(PICTURE_SPEECH, picture).includes(name))) return [];

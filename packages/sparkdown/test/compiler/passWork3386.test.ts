@@ -27,8 +27,8 @@ const EDITS: Record<EditName, Edit> = {
   },
   "unread definition": {
     uri: DEFINITIONS,
-    find: "  height = 100%",
-    by: "  height = 90%",
+    find: '  height = "100%"',
+    by: '  height = "90%"',
     touched: { statements: 1, "top-level nodes": 1, marks: 0, keys: 1, files: 1 },
   },
   "scene heading": {
@@ -67,9 +67,9 @@ const CEILINGS: Record<string, Partial<Record<EditName, number>>> = {
   structLayerNames: { "unread definition": 14 },
   structElements: { "unread definition": 11 },
   pictureSpeech: { "unread definition": 1 },
-  expectedSelectorTypes: { "unread definition": 20 },
-  expectedPropertyValue: { "unread definition": 20 },
-  assignedValueType: { "unread definition": 20 },
+  expectedSelectorTypes: { "unread definition": 27 },
+  expectedPropertyValue: { "unread definition": 27 },
+  assignedValueType: { "unread definition": 27 },
   "validateImageAttributes:vocabularies": { "story word": 25, "unread definition": 24, "scene heading": 24, function: 24, "portrait look": 24 },
   validateImageAttributes: { "story word": 1051, "unread definition": 1051, "scene heading": 1052, function: 1052, "portrait look": 1051 },
   "validateImageAttributes:cycles": { "story word": 308, "unread definition": 307, "scene heading": 307, function: 307, "portrait look": 307 },
