@@ -251,6 +251,8 @@ export interface StatementMemoHost {
   provisional?: boolean;
 }
 
+export const REUSE_WITHOUT_STORY: StatementMemoHost = { enabled: true, serving: true, usable: () => true };
+
 const previewKept = new WeakMap<StatementShape, StatementMemoEntry>();
 
 export interface MemoStats {
@@ -258,10 +260,11 @@ export interface MemoStats {
   served: number;
   carried: number;
   loweredAt: number[];
+  topLevelAt: number[];
   rebuilt?: { from: number; to: number };
 }
 
-export const noMemoStats = (): MemoStats => ({ lowered: 0, served: 0, carried: 0, loweredAt: [] });
+export const noMemoStats = (): MemoStats => ({ lowered: 0, served: 0, carried: 0, loweredAt: [], topLevelAt: [] });
 
 const eachStatement = (shape: StatementShape, visit: (statement: StatementShape) => void) => {
   for (const body of shape.bodies) {
@@ -447,7 +450,6 @@ export class StatementMemoSession {
       entry.blockDiagnostics.length > 0 ||
       this.used.has(entry) ||
       entry.stale ||
-      !entry.complete ||
       !this.servable(node, node.to, ctx) ||
       !this.host.usable(entry)
     ) {
@@ -636,7 +638,6 @@ export class StatementMemoSession {
     this._declined.add(entry);
     if (
       entry.stale ||
-      !entry.complete ||
       !this.host.usable(entry)
     ) {
       return undefined;
@@ -682,7 +683,7 @@ export class StatementMemoSession {
     ctx: LowerContext,
     shape: StatementShape,
   ): boolean {
-    if (owner.descendants.some((entry) => entry.stale || !entry.complete || !this.host.usable(entry))) {
+    if (owner.descendants.some((entry) => entry.stale || !this.host.usable(entry))) {
       return false;
     }
     const callable = new Map(shape.reads.callable);

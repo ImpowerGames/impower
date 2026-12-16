@@ -113,6 +113,9 @@ export function diagnoseWithLintsInFunction(body: string): string[] {
   return diagnoseWrapped(`function run()\n${body}\nend\n`).map((d) => d.message);
 }
 
+const byPlace = ({ range: a }: DetailedDiagnostic, { range: b }: DetailedDiagnostic) =>
+  a!.start.line - b!.start.line || a!.start.character - b!.start.character;
+
 export interface Lint {
   line: number;
   message: string;
@@ -121,6 +124,7 @@ export interface Lint {
 export function lintInFunction(body: string, code?: LuauLintCode): Lint[] {
   return diagnoseWrapped(`function run()${body}\nend\n`)
     .filter((d) => isLint(d) && (code === undefined || d.code === code))
+    .sort(byPlace)
     .map((d) => ({ line: d.range!.start.line, message: d.message }));
 }
 
@@ -131,5 +135,6 @@ export function lintMessagesInFunction(body: string, code?: LuauLintCode): strin
 export function lintMessages(source: string, code?: LuauLintCode): string[] {
   return diagnoseDetailed(source)
     .filter((d) => isLint(d) && (code === undefined || d.code === code))
+    .sort(byPlace)
     .map((d) => d.message);
 }
