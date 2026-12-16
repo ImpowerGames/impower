@@ -185,9 +185,7 @@ describe("the screenplay prints a glued alternator's arms", () => {
     expect(printedChoice("A ^foo <align=left>bar^ [</align> baz] qux")).toBe(
       "+ A [centered: foo ]bar[centered:  [] baz[centered: ] qux]",
     );
-    expect(printedChoice("A ^foo <align=left>bar [</align> baz] qux")).toBe(
-      "+ A [centered: foo ]bar[centered:  [] baz[centered: ] qux]",
-    );
+    expect(printedChoice("A ^foo <align=left>bar [</align> baz] qux")).toBe("+ A ^foo bar [ baz] qux");
     expect(printedChoice("A ^foo <align=left>bar^ [</align> baz] .. cycle | one</align> | two .. qux")).toBe(
       "+ A [centered: foo ]bar[centered:  [] baz[centered: ] {one|two} qux]",
     );

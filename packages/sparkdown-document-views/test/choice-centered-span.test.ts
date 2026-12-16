@@ -12,6 +12,7 @@ describe("a centered span in choice text", () => {
     ["a suppression", "Go [^far away^] now"],
     ["the text after a suppression", "Go [x] ^far away^"],
     ["choice text around an interpolation", "Go ^far {x} away^"],
+    ["choice text around an interpolation read as a unit", "Go ^far {#{{{{1}}}}} away^"],
   ])("is centered in the screenplay preview in %s, as on a display line", (_where, text) => {
     expect(choiceLine(text).html).toContain("text-align: center");
   });
@@ -19,7 +20,6 @@ describe("a centered span in choice text", () => {
   it.each([
     ["without one", "Go far away"],
     ["with an unclosed caret", "Go ^far away"],
-    ["whose closer follows an interpolation read as a unit, which the span's scan cannot follow", "Go ^far {#{{{{1}}}}} away^"],
   ])("leaves choice text %s uncentered", (_what, text) => {
     expect(choiceLine(text).html).not.toContain("text-align: center");
   });
