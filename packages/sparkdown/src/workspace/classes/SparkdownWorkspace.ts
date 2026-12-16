@@ -936,10 +936,13 @@ export abstract class SparkdownWorkspace {
   protected debouncesFromEdit = false;
   protected _changeCompileTimer?: ReturnType<typeof setTimeout>;
   protected _changeCompileDeadline?: number;
+  protected _changeCompileQuietAt?: number;
   protected _pendingChangeCompileUris = new Set<string>();
   protected _changeCompileRunning = false;
   protected _changeCompileDue = false;
   protected _compilesInFlight = 0;
+  protected _compilesStarted = new Set<{ root: string; versions: Map<string, number>; filesRevision: number }>();
+  protected _compileSettledWaiters: (() => void)[] = [];
 
   protected scheduleChangeCompile(
     uri: string,
@@ -947,35 +950,20 @@ export abstract class SparkdownWorkspace {
     delay = this._changeCompileDebounceDelay,
   ) {
     this._pendingChangeCompileUris.add(uri);
-    if (this._changeCompileDue) {
-      return;
-    }
+    const now = Date.now();
+    const wait = Math.max(0, delay);
+    const elapsed =
+      changedAt == null ? 0 : Math.min(wait, Math.max(0, now - changedAt));
+    this._changeCompileQuietAt = now - elapsed + wait;
+    this._changeCompileDeadline ??= now - elapsed + wait * 4;
+    this.armChangeCompiles();
+  }
+
+  protected armChangeCompiles() {
     if (this._changeCompileTimer != null) {
       clearTimeout(this._changeCompileTimer);
       this._changeCompileTimer = undefined;
     }
-    if (delay <= 0) {
-      this.runChangeCompiles();
-      return;
-    }
-    const now = Date.now();
-    const elapsed =
-      changedAt == null ? 0 : Math.min(delay, Math.max(0, now - changedAt));
-    if (this._changeCompileDeadline == null) {
-      this._changeCompileDeadline = now - elapsed + delay * 4;
-    }
-    const wait = Math.min(
-      delay - elapsed,
-      Math.max(0, this._changeCompileDeadline - now),
-    );
-    this._changeCompileTimer = setTimeout(() => {
-      this._changeCompileTimer = undefined;
-      this.runChangeCompiles();
-    }, wait);
-  }
-
-  protected runChangeCompiles() {
-    this._changeCompileDeadline = undefined;
     if (this._changeCompileRunning || this._compilesInFlight > 0) {
       this._changeCompileDue = true;
       return;
@@ -984,6 +972,22 @@ export abstract class SparkdownWorkspace {
     if (this._pendingChangeCompileUris.size === 0) {
       return;
     }
+    const wait =
+      Math.min(this._changeCompileQuietAt ?? 0, this._changeCompileDeadline ?? 0) -
+      Date.now();
+    if (wait <= 0) {
+      this.runChangeCompiles();
+      return;
+    }
+    this._changeCompileTimer = setTimeout(() => {
+      this._changeCompileTimer = undefined;
+      this.armChangeCompiles();
+    }, wait);
+  }
+
+  protected runChangeCompiles() {
+    this._changeCompileDeadline = undefined;
+    this._changeCompileQuietAt = undefined;
     this._changeCompileRunning = true;
     const pendingUris = Array.from(this._pendingChangeCompileUris);
     void (async () => {
@@ -998,9 +1002,43 @@ export abstract class SparkdownWorkspace {
     })().finally(() => {
       this._changeCompileRunning = false;
       if (this._changeCompileDue) {
-        this.runChangeCompiles();
+        this.armChangeCompiles();
       }
+      this.settleCompileWaiters();
     });
+  }
+
+  protected changeCompilesScheduled(): boolean {
+    return (
+      this._pendingChangeCompileUris.size > 0 ||
+      this._changeCompileRunning ||
+      this._changeCompileDue
+    );
+  }
+
+  protected compilingCurrent(root: string): boolean {
+    for (const started of this._compilesStarted) {
+      if (
+        started.root === root &&
+        started.filesRevision === this._filesRevision &&
+        Array.from(this._documentVersions).every(
+          ([uri, version]) => started.versions.get(uri) === version,
+        )
+      ) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  protected nextCompileSettled(): Promise<void> {
+    return new Promise((resolve) => this._compileSettledWaiters.push(resolve));
+  }
+
+  protected settleCompileWaiters() {
+    for (const resolve of this._compileSettledWaiters.splice(0)) {
+      resolve();
+    }
   }
 
   private standaloneRootsFor(uri: string): string[] {
@@ -1059,12 +1097,18 @@ export abstract class SparkdownWorkspace {
     }
     profile("start", this._profilerId, "workspace" + " " + "compile", uri);
     this._compilesInFlight++;
+    const mainScriptUri = this.getMainScriptUri(uri);
+    const started = {
+      root: mainScriptUri ?? uri,
+      versions: new Map(this._documentVersions),
+      filesRevision: this._filesRevision,
+    };
+    this._compilesStarted.add(started);
     try {
       state.compilingDocumentVersion = this._documentVersions.get(uri);
       let result: CompileProgramResult | undefined = undefined;
       let programUnchanged = false;
       let storyUnchanged = false;
-      const mainScriptUri = this.getMainScriptUri(uri);
       try {
         if (mainScriptUri) {
           const previousProgram = this.getProgramState(mainScriptUri).program;
@@ -1137,13 +1181,15 @@ export abstract class SparkdownWorkspace {
     } finally {
       profile("end", this._profilerId, "workspace" + " " + "compile", uri);
       this._compilesInFlight--;
+      this._compilesStarted.delete(started);
       if (
         this._changeCompileDue &&
         !this._changeCompileRunning &&
         this._compilesInFlight === 0
       ) {
-        this.runChangeCompiles();
+        this.armChangeCompiles();
       }
+      this.settleCompileWaiters();
     }
   }
 
@@ -1411,14 +1457,26 @@ export abstract class SparkdownWorkspace {
 
   protected _currentCompiles = new Map<string, { revision: number; program: Promise<SparkProgram | undefined> }>();
 
-  async currentProgram(uri: string): Promise<SparkProgram | undefined> {
+  async currentProgram(
+    uri: string,
+    options?: { debounced?: boolean },
+  ): Promise<SparkProgram | undefined> {
     await this._fileUpdates;
     uri = this.compileEntryFor(uri);
-    const revision = this._filesRevision;
-    const program = this.program(uri);
-    if (program && this._compiledFilesRevisions.get(uri) === revision && this.scriptsCurrent(program.scripts)) {
-      return program;
+    for (;;) {
+      const program = this.program(uri);
+      if (program && this._compiledFilesRevisions.get(uri) === this._filesRevision && this.scriptsCurrent(program.scripts)) {
+        return program;
+      }
+      if (
+        !(options?.debounced && this.changeCompilesScheduled()) &&
+        !this.compilingCurrent(uri)
+      ) {
+        break;
+      }
+      await this.nextCompileSettled();
     }
+    const revision = this._filesRevision;
     const pending = this._currentCompiles.get(uri);
     if (pending?.revision === revision) {
       return pending.program;
