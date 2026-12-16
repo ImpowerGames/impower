@@ -1,3 +1,4 @@
+import { STORE_VARARGS_CODE } from "../../types/DiagnosticCode";
 import { ErrorType } from "../../../runtime/Error";
 import { ConstantDeclaration } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Declaration/ConstantDeclaration";
 import { MultiVariableAssignment } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Variable/MultiVariableAssignment";
@@ -94,6 +95,7 @@ export function lowerVariableDefinition(
       ctx.diagnostics?.push({
         message:
           "A `store` is set when the story starts, outside any function, where `...` has no values: give each name its own value, or call a function that returns them",
+        code: STORE_VARARGS_CODE,
         severity: ErrorType.Error,
         source: statementSource(rangeOf(stat.location, ctx), ctx),
       });

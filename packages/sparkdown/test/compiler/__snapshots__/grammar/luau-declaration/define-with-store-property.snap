@@ -42,12 +42,11 @@ sparkdown [0..56]
      │   │   ├─ LuauPropertyDefinition_begin [35..43]
      │   │   │   ├─ LuauPropertyDefinition_begin_c1 [35..37]
      │   │   │   │   └─ OptionalWhitespace [35..37]: "  "
-     │   │   │   ├─ LuauPropertyDefinition_begin_c2 [37..42]
+     │   │   │   ├─ LuauPropertyDefinition_begin_c3 [37..42]
      │   │   │   │   └─ LuauScopeModifier [37..42]: "store"
-     │   │   │   ├─ LuauPropertyDefinition_begin_c3 [42..43]
-     │   │   │   │   └─ LuauPropertyDefinition_begin_c3 [42..43]
-     │   │   │   │       └─ OptionalWhitespace [42..43]: " "
-     │   │   │   └─ LuauPropertyDefinition_begin_c4 43
+     │   │   │   └─ LuauPropertyDefinition_begin_c4 [42..43]
+     │   │   │       └─ LuauPropertyDefinition_begin_c4 [42..43]
+     │   │   │           └─ OptionalWhitespace [42..43]: " "
      │   │   ├─ LuauPropertyDefinition_content [43..52]
      │   │   │   └─ LuauVariableAssignment [43..52]
      │   │   │       ├─ LuauVariableAssignment_begin [43..49]
@@ -63,11 +62,9 @@ sparkdown [0..56]
      │   │   │       │       ├─ LuauAssignmentOperation_content [49..52]
      │   │   │       │       │   ├─ LuauAssignmentOperator [49..51]
      │   │   │       │       │   │   ├─ LuauAssignmentOperator_begin [49..51]
-     │   │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 49
-     │   │   │       │       │   │   │   │   └─ OptionalWhitespace 49
-     │   │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c2 [49..50]: "="
-     │   │   │       │       │   │   │   └─ LuauAssignmentOperator_begin_c3 [50..51]
-     │   │   │       │       │   │   │       └─ LuauAssignmentOperator_begin_c3 [50..51]
+     │   │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [49..50]: "="
+     │   │   │       │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [50..51]
+     │   │   │       │       │   │   │       └─ LuauAssignmentOperator_begin_c2 [50..51]
      │   │   │       │       │   │   │           └─ OptionalWhitespace [50..51]: " "
      │   │   │       │       │   │   └─ LuauAssignmentOperator_end 51
      │   │   │       │       │   └─ LuauNumericDecimal [51..52]

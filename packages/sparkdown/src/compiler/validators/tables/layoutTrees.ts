@@ -1,0 +1,67 @@
+import { imageHoldersIn, subjectHolds, type ImageHolderEntry } from "../../utils/layoutElementNames";
+import { layoutStreams } from "../../utils/layoutStreams";
+import type { DerivedTable, ProjectReadView } from "../contracts";
+import { sameStrings, SPARKLE_NAMES, SPARKLE_TREE, type SparkleKind } from "../inputTables";
+import { SPARKLE_ELEMENTS, SPARKLE_KINDS } from "./layoutElements";
+
+type Sparkle = NonNullable<Parameters<typeof layoutStreams>[0]>;
+type Components = NonNullable<Sparkle["components"]>;
+
+export const REACHED_COMPONENTS: DerivedTable<readonly [SparkleKind, string], readonly string[]> = {
+  name: "reachedComponents",
+  compute: ([kind, name], read) => {
+    const declared = read.get(SPARKLE_NAMES, "components");
+    const reached = new Set<string>();
+    const visit = (tags: readonly string[]) => {
+      for (const tag of tags) {
+        if (reached.has(tag) || !declared.includes(tag)) continue;
+        reached.add(tag);
+        visit(read.get(SPARKLE_ELEMENTS, ["components", tag]).tags);
+      }
+    };
+    visit(read.get(SPARKLE_ELEMENTS, [kind, name]).tags);
+    return [...reached].sort();
+  },
+  equal: sameStrings,
+};
+
+const componentsOf = (kind: SparkleKind, name: string, read: ProjectReadView): Components =>
+  Object.fromEntries(
+    read.get(REACHED_COMPONENTS, [kind, name]).map((tag) => [tag, read.get(SPARKLE_TREE, ["components", tag])]),
+  ) as Components;
+
+const holderKey = ({ words, parent, index, holds, inline, branch }: ImageHolderEntry, at: ReadonlyMap<ImageHolderEntry, number>) =>
+  JSON.stringify([words, parent ? at.get(parent) : null, index, holds, inline ?? null, branch]);
+
+const sameHolders = (a: readonly ImageHolderEntry[], b: readonly ImageHolderEntry[]): boolean => {
+  if (a.length !== b.length) return false;
+  const inA = new Map(a.map((entry, i) => [entry, i]));
+  const inB = new Map(b.map((entry, i) => [entry, i]));
+  return a.every((entry, i) => holderKey(entry, inA) === holderKey(b[i]!, inB));
+};
+
+export const IMAGE_HOLDERS: DerivedTable<readonly [SparkleKind, string], readonly ImageHolderEntry[]> = {
+  name: "imageHolders",
+  compute: ([kind, name], read) =>
+    imageHoldersIn(kind, name, read.get(SPARKLE_TREE, [kind, name]), componentsOf(kind, name, read)),
+  equal: sameHolders,
+};
+
+export const SUBJECT_HOLDS_IMAGE: DerivedTable<string, boolean | undefined> = {
+  name: "subjectHoldsImage",
+  compute: (subject, read) =>
+    subjectHolds(
+      SPARKLE_KINDS.flatMap((kind) => read.get(SPARKLE_NAMES, kind).flatMap((name) => read.get(IMAGE_HOLDERS, [kind, name]))),
+      subject,
+    ),
+};
+
+export const CLEARS_NO_STREAM: DerivedTable<string, boolean> = {
+  name: "clearsNoStream",
+  compute: (name, read) => {
+    if (name.startsWith("$")) return false;
+    if (!read.get(SPARKLE_NAMES, "layouts").includes(name)) return read.get(SPARKLE_NAMES, "screens").includes(name);
+    const layouts = { [name]: read.get(SPARKLE_TREE, ["layouts", name]) } as Sparkle["layouts"];
+    return layoutStreams({ layouts, components: componentsOf("layouts", name, read) } as Sparkle, name).length === 0;
+  },
+};

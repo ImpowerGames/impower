@@ -16,7 +16,7 @@ import { lowerStatements } from "../lower";
 import { findChildByName } from "../utils/alternatorArms";
 import { wrapInScope } from "../utils/wrapInScope";
 import { wrapInWeave } from "../utils/wrapInWeave";
-import { untilKeywordOf } from "../utils/validateBlockEnds";
+import { untilKeywordOf } from "../../utils/openBlocks";
 import { syntheticId } from "../utils/documentTag";
 import {
   extendStatement,

@@ -69,10 +69,10 @@ describe("a host that skips validation does not walk the script for diagnostics 
   test("the scene structure is checked only when validating", () => {
     const validating = session(SCRIPT);
     validating.compile();
-    expect(validating.compiler.validationWorkStats["validateSceneStructure"]?.evaluated ?? 0).toBeGreaterThan(0);
+    expect(validating.compiler.validationWorkStats["openBlocks"]?.evaluated ?? 0).toBeGreaterThan(0);
     const skipping = session(SCRIPT, { skipValidation: true });
     skipping.compile();
-    expect(skipping.compiler.validationWorkStats["validateSceneStructure"]?.evaluated ?? 0).toBe(0);
+    expect(skipping.compiler.validationWorkStats["openBlocks"]?.evaluated ?? 0).toBe(0);
   });
 });
 

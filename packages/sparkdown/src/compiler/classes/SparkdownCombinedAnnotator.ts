@@ -316,6 +316,7 @@ export class SparkdownCombinedAnnotator {
     current: RangeSet<T>,
     windowFrom: number,
     windowTo: number,
+    rederived: (from: number, to: number, value: T) => boolean,
   ): Range<T>[] {
     let redundant: Set<number> | undefined;
     let prunedSoFar: Map<string, number> | undefined;
@@ -330,7 +331,8 @@ export class SparkdownCombinedAnnotator {
         if (
           from === candidate.from &&
           to === candidate.to &&
-          annotationValueKey(value) === valueKey
+          annotationValueKey(value) === valueKey &&
+          !rederived(from, to, value)
         ) {
           survivors += 1;
         }
@@ -650,14 +652,18 @@ export class SparkdownCombinedAnnotator {
           if (changes) {
             annotator.current = annotator.current.map(changes);
           }
+          const rederived = (from: number, to: number, value: SparkdownAnnotation<any>) =>
+            annotator.rederived(from, to, value);
           const kept = this.pruneRedundant(
             add as any,
             annotator.current,
             windowFrom,
             filterTo,
+            rederived,
           );
           annotator.current = annotator.current.update({
-            filter: (from, to) => to < windowFrom || from > filterTo,
+            filter: (from, to, value) =>
+              (to < windowFrom || from > filterTo) && !rederived(from, to, value),
             add: kept,
             sort: true,
           });

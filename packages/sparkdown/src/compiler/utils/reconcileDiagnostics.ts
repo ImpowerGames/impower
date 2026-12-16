@@ -4,9 +4,9 @@ import type { DiagnosticOrigin } from "../types/DiagnosticOrigin";
 import { FAST_TIER_ORIGIN } from "../types/DiagnosticOrigin";
 import type { Range, SparkDiagnostic } from "../types/SparkDiagnostic";
 import type { Outcome } from "../validators/contracts";
-import { heldLuauSyntax, reconcileLuauSyntax, type FastTierDiagnostics } from "./fastTierDiagnostics";
+import { heldLuauSyntax, reconcileLuauSyntax, suppresses, type FastTierDiagnostics } from "./fastTierDiagnostics";
 import { LANGUAGE_NAME } from "./languageName";
-import { rangeCovers, rangesMeet, rangesStartTogether } from "./rangeContains";
+import { rangesMeet, rangesStartTogether } from "./rangeContains";
 
 export interface LuauSyntaxTier {
   fastTier: ReadonlyMap<string, FastTierDiagnostics>;
@@ -69,10 +69,21 @@ export function reconcileDiagnostics(
     const entries = [
       ...earlier.map((d) => {
         const relation = relations?.get(d);
-        return { code: d.code, range: d.range, fast: d.origin === FAST_TIER_ORIGIN, yielding: relation?.suppressedBy, supersedes: relation?.supersedes };
+        return {
+          code: d.code,
+          severity: d.severity,
+          message: d.message,
+          range: d.range,
+          fast: d.origin === FAST_TIER_ORIGIN,
+          held: false,
+          rule: relation?.rule,
+          yielding: relation?.suppressedBy,
+          suppressedAt: relation?.suppressedAt,
+          supersedes: relation?.supersedes,
+        };
       }),
-      ...left.map((p) => ({ code: p.outcome.code, range: p.range, fast: false, yielding: p.outcome.suppressedBy, supersedes: p.outcome.supersedes })),
-      ...(fast ? heldLuauSyntax(fast) : []).map((d) => ({ code: d.code, range: d.range, fast: true, yielding: undefined, supersedes: undefined })),
+      ...left.map((p) => ({ code: p.outcome.code, severity: p.outcome.severity, message: p.outcome.message, range: p.range, fast: false, held: false, rule: undefined, suppressedAt: undefined, yielding: p.outcome.suppressedBy, supersedes: p.outcome.supersedes })),
+      ...(fast ? heldLuauSyntax(fast) : []).map((d) => ({ code: d.code, severity: d.severity, message: d.message, range: d.range, fast: true, held: true, rule: undefined, yielding: undefined, suppressedAt: undefined, supersedes: undefined })),
     ];
     const superseding = entries.flatMap((entry, i) => (entry.supersedes?.length ? [i] : []));
     const removers = entries.map((entry, i) => {
@@ -81,7 +92,7 @@ export function reconcileDiagnostics(
       if (typeof code !== "string") return found;
       if (entry.yielding?.length) {
         entries.forEach((other, j) => {
-          if (j !== i && typeof other.code === "string" && entry.yielding!.includes(other.code) && rangeCovers(other.range, entry.range)) found.add(j);
+          if (j !== i && !(other.held && entry.suppressedAt) && typeof other.code === "string" && entry.yielding!.includes(other.code) && suppresses(other, entry, entries)) found.add(j);
         });
       }
       if (!entry.fast) {

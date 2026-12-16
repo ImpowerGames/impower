@@ -12,16 +12,25 @@ import {
 
 const WRITE_CONTENT_TAGS: ReadonlySet<string> = new Set(["text", "image", "stroke", "mask"]);
 
-export interface LayoutElementNames {
-  named: Set<string>;
-  classed: Map<string, string>;
-  content: Set<string>;
+export interface SparkleElementNames {
+  named: string[];
+  classed: [word: string, label: string][];
+  content: string[];
+  labels: string[];
+  tags: string[];
 }
 
-export const layoutElementNames = (program: SparkProgram | undefined): LayoutElementNames => {
+export interface StructElementNames {
+  named: string[];
+  content: string[];
+}
+
+export const sparkleElementNames = (tree: unknown): SparkleElementNames => {
   const named = new Set<string>();
   const classed = new Map<string, string>();
   const content = new Set<string>();
+  const labels = new Set<string>();
+  const tags = new Set<string>();
   const add = (name: string) => {
     (WRITE_CONTENT_TAGS.has(name) ? content : named).add(name);
   };
@@ -33,38 +42,39 @@ export const layoutElementNames = (program: SparkProgram | undefined): LayoutEle
     if (!value || typeof value !== "object") return;
     const node = value as Record<string, unknown>;
     if (node["kind"] === "element") {
-      for (const key of ["tag", "name"]) {
-        const name = node[key];
-        if (typeof name === "string") add(name);
+      const { tag, name } = node;
+      const classes = Array.isArray(node["classes"]) ? node["classes"].filter((c): c is string => typeof c === "string") : [];
+      for (const word of [tag, name]) {
+        if (typeof word === "string") add(word);
       }
-      const classes = node["classes"];
-      if (Array.isArray(classes)) {
-        for (const c of classes) {
-          if (typeof c !== "string") continue;
-          if (node["tag"] === TEMPLATE_TAG) add(c);
-          else if (!classed.has(c)) classed.set(c, `${node["tag"]}.${classes.join(".")}`);
-        }
+      if (typeof tag === "string") {
+        tags.add(tag);
+        labels.add([tag, ...classes].join(" "));
+      }
+      for (const word of classes) {
+        if (tag === TEMPLATE_TAG) add(word);
+        else if (!classed.has(word)) classed.set(word, `${tag}.${classes.join(".")}`);
       }
     }
-    for (const v of Object.values(node)) {
-      if (v !== null && typeof v === "object") visit(v);
+    Object.values(node).forEach(visit);
+  };
+  visit(tree);
+  return { named: [...named], classed: [...classed], content: [...content], labels: [...labels], tags: [...tags] };
+};
+
+export const structElementNames = (struct: unknown): StructElementNames => {
+  const named = new Set<string>();
+  const content = new Set<string>();
+  const walk = (value: unknown) => {
+    if (!value || typeof value !== "object") return;
+    for (const [key, inner] of Object.entries(value)) {
+      const [name] = key.split(" ");
+      if (name) (WRITE_CONTENT_TAGS.has(name) ? content : named).add(name);
+      walk(inner);
     }
   };
-  for (const kind of ["layouts", "screens", "components"] as const) {
-    visit(Object.values(program?.sparkle?.[kind] ?? {}));
-  }
-  for (const struct of Object.values(program?.context?.["layout"] ?? {})) {
-    const walk = (value: unknown) => {
-      if (!value || typeof value !== "object") return;
-      for (const [key, v] of Object.entries(value)) {
-        const [name] = key.split(" ");
-        if (name) add(name);
-        walk(v);
-      }
-    };
-    walk(struct);
-  }
-  return { named, classed, content };
+  walk(struct);
+  return { named: [...named], content: [...content] };
 };
 
 const elementWords = (node: Record<string, unknown>): string[] =>
@@ -139,11 +149,17 @@ export const subjectHolds = (holders: readonly ImageHolderEntry[], key: string):
   return anchor && holders.some((holder) => matchesStyleSubject(anchor, holder, IMAGE_HOLDER_TREE)) ? false : undefined;
 };
 
-export const imageHolders = (program: SparkProgram | undefined): ImageHolderEntry[] => {
+type Sparkle = NonNullable<SparkProgram["sparkle"]>;
+
+export const imageHoldersIn = (
+  kind: "layouts" | "screens" | "components",
+  name: string,
+  tree: unknown,
+  components: Readonly<Record<string, unknown>>,
+): ImageHolderEntry[] => {
   const holders: ImageHolderEntry[] = [];
-  const components = program?.sparkle?.components ?? {};
   const componentOf = (tag: unknown, seen: ReadonlySet<string>): Record<string, unknown> | undefined => {
-    const component = typeof tag === "string" && !seen.has(tag) ? (components as Record<string, unknown>)[tag] : undefined;
+    const component = typeof tag === "string" && !seen.has(tag) ? components[tag] : undefined;
     return component && typeof component === "object" ? (component as Record<string, unknown>) : undefined;
   };
   const placesImage = (children: unknown, seen: Set<string>): boolean =>
@@ -221,18 +237,17 @@ export const imageHolders = (program: SparkProgram | undefined): ImageHolderEntr
     };
     walk(children, branch, context);
   };
-  for (const kind of ["layouts", "screens", "components"] as const) {
-    for (const [name, root] of Object.entries(program?.sparkle?.[kind] ?? {})) {
-      visit(
-        (root as { children?: BodyNode[] } | undefined)?.children,
-        undefined,
-        `${kind}:${name}`,
-        false,
-        { seen: kind === "components" ? new Set([name]) : new Set() },
-      );
-    }
-  }
+  visit((tree as { children?: BodyNode[] } | undefined)?.children, undefined, `${kind}:${name}`, false, {
+    seen: kind === "components" ? new Set([name]) : new Set(),
+  });
   return holders;
+};
+
+export const imageHolders = (program: SparkProgram | undefined): ImageHolderEntry[] => {
+  const components: Partial<Sparkle["components"]> = program?.sparkle?.components ?? {};
+  return (["layouts", "screens", "components"] as const).flatMap((kind) =>
+    Object.entries(program?.sparkle?.[kind] ?? {}).flatMap(([name, tree]) => imageHoldersIn(kind, name, tree, components)),
+  );
 };
 
 export const layoutNames = (program: SparkProgram | undefined): Set<string> =>
@@ -243,6 +258,15 @@ export const layoutNames = (program: SparkProgram | undefined): Set<string> =>
   );
 
 export const showingNames = (program: SparkProgram | undefined): Set<string> => {
-  const { named, content } = layoutElementNames(program);
-  return new Set([...layoutNames(program), ...named, ...content].filter((name) => !name.startsWith("$")));
+  const elements = [
+    ...(["layouts", "screens", "components"] as const)
+      .flatMap((kind) => Object.values(program?.sparkle?.[kind] ?? {}))
+      .map(sparkleElementNames),
+    ...Object.values(program?.context?.["layout"] ?? {}).map(structElementNames),
+  ];
+  return new Set(
+    [...layoutNames(program), ...elements.flatMap(({ named }) => named), ...elements.flatMap(({ content }) => content)].filter(
+      (name) => !name.startsWith("$"),
+    ),
+  );
 };
