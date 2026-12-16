@@ -35,7 +35,7 @@ const EDITS: Record<EditName, Edit> = {
     find: '  height = "100%"',
     by: '  height = "90%"',
     touched: { statements: 1, "top-level nodes": 1, marks: 0, keys: 1, files: 1 },
-    lowered: { topLevel: ["define style.unread_panel {"], nested: [] },
+    lowered: { topLevel: ["style unread_panel {"], nested: [] },
   },
   "scene heading": {
     uri: MAIN,
