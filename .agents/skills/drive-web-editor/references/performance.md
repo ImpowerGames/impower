@@ -124,7 +124,7 @@ node .agents/skills/drive-web-editor/driver.mjs measure --project <dir-or-zip> -
 node .agents/skills/drive-web-editor/driver.mjs measure --project <dir-or-zip> --walk 3511-3571 --pace 300
 ```
 
-One line is clicked per beat, the first line of a character's block included. `skipped` lists the other lines with the reason. Blank lines, comments, headings, lines of directives alone and the later lines of a block are not clicked. A line whose text does not say it shows no beat, such as a divert or an `if`, is clicked, and is listed once the preview shows another line's beat for it; that beat is then already on screen when its own line is clicked, so that line is listed too.
+One line is clicked per beat, the first line of a character's block included. `skipped` lists the other lines with the reason. Blank lines, the scene's own heading, comments, headings, lines of directives alone and the later lines of a block are not clicked. A line whose text does not say it shows no beat, such as a divert or an `if`, is clicked, and is listed once the preview shows another line's beat for it; that beat is then already on screen when its own line is clicked, so that line is listed too.
 
 Each sample carries its `line` and `text` and the fields of a `--click` sample. A click is matched to the beat its own line or block starts, so a late paint of the line before is never counted for it. A click whose paint had not finished when the next click came is `overtaken: true` and has no `ms`. At a short pace the slowest clicks are the ones overtaken, so read `summary.ms` beside `summary.overtaken`. `reached` is null when the line was reached only after the next click.
 

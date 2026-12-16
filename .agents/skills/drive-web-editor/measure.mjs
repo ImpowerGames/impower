@@ -192,12 +192,13 @@ const WALK_AIM_MS = 150;
 
 const DIRECTIVES_ONLY = /^((\[\[[^\]]*\]\]|\(\([^)]*\)\))\s*)+$/;
 const CHOICE = /^([*]+|[+]+)(\s|$)/;
+const SCENE = /^\s*scene\s/;
 const indentOf = (line) => /^\s*/.exec(line)[0].length;
 
 export function walkPlan(text, { first, last }) {
   const lines = text.split("\n");
   if (last > lines.length) throw new Error(`main.sd has ${lines.length} lines, so there is no line ${last}`);
-  const scene = lines.findIndex((line, i) => i >= first && i < last && /^\s*scene\s/.test(line));
+  const scene = lines.findIndex((line, i) => i >= first && i < last && SCENE.test(line));
   if (scene >= 0) throw new Error(`a scene starts at line ${scene + 1}, and --walk stays in one scene`);
   const clicked = [];
   const skipped = [];
@@ -209,6 +210,10 @@ export function walkPlan(text, { first, last }) {
     if (!own) {
       skip("blank");
       block = null;
+      continue;
+    }
+    if (SCENE.test(raw)) {
+      skip("scene heading");
       continue;
     }
     if (block && indentOf(raw) <= block.indent) block = null;
@@ -495,8 +500,10 @@ export function attributeWalk(events, clicked, uri) {
     if (caret?.line !== line - 1) return { ...sample, failure: caret ? `the click put the caret on line ${caret.line + 1}, not line ${line}` : `the click on line ${line} did not move the caret` };
     const reached = reachedLine(own, from, { uri, line: line - 1 });
     const beats = events.filter((e) => e.kind === "received" && e.t >= from && e.beat.startsWith(script) && beatLine(e.beat) >= line);
-    const received = beats.findLast((e) => beatLine(e.beat) <= last);
+    const starts = (e) => beatLine(e.beat) <= last;
     const other = beats.find((e) => e.t < next);
+    const displayed = pathsBetween(own, from, next).length > 0;
+    const received = beats.findLast((e) => e.t < next && starts(e)) ?? (other || displayed ? undefined : beats.find(starts));
     const painted = received && own.find((e) => e.kind === "painted" && e.beat === received.beat);
     if (painted) return { ...sample, ...timeClick(own, click, received, reached), firstPortrait: firstLooks.has(painted) };
     if (!received && other) return { ...sample, noBeat: `shows the beat of line ${beatLine(other.beat)}` };

@@ -951,6 +951,14 @@ await check("a click the page handles, or whose beat arrives, only after the nex
   assert.deepEqual(receivedLate.map((s) => [s.overtaken, s.noBeat, s.ms]), [[true, undefined, undefined], [undefined, undefined, 110]]);
 });
 
+await check("a click keeps its own beat when a later click shows the same line again (I-3552)", () => {
+  const loop = [[pressed(1300), caretOn(1303, 12), reachedAt(1380, 12)], beatAt(10, 3, { received: 1350, fired: 1390, painted: 1400 })];
+  const painted = walked([[pressed(1000), caretOn(1003, 10), reachedAt(1080, 10)], beatAt(10, 2, { received: 1050, fired: 1090, painted: 1100 }), ...loop], 10, 12);
+  assert.deepEqual(painted.map((s) => [s.ms, s.overtaken, s.noBeat]), [[100, undefined, undefined], [undefined, undefined, "shows no beat of its own"]]);
+  const repeated = walked([[pressed(1000), caretOn(1003, 10), measure(1060, 1, "player displayPreview path repeat"), reachedAt(1080, 10)], ...loop], 10, 12);
+  assert.deepEqual([repeated[0].overtaken, repeated[0].noBeat], [undefined, "shows no beat of its own"]);
+});
+
 await check("a walked line that shows another line's beat, or the one on screen, is set apart, and a click that goes wrong fails (I-3552)", () => {
   const noBeats = walked([[pressed(100), caretOn(102, 10), reachedAt(150, 10)], beatAt(13, 2, { received: 130, fired: 140, painted: 150 }), [pressed(400), caretOn(402, 13), reachedAt(420, 13)]], 10, 13);
   assert.deepEqual(noBeats.map((s) => s.noBeat), ["shows the beat of line 13", "shows no beat of its own"]);
@@ -996,6 +1004,8 @@ await check("a walk clicks the first line of each beat the script shows, and lis
   const { clicked, skipped } = measureModule.walkPlan(script, { first: 2, last: 15 });
   assert.deepEqual(clicked.map((c) => [c.line, c.last]), [[2, 2], [4, 7], [8, 9], [10, 10], [12, 12], [15, 15]]);
   assert.deepEqual(skipped.map((s) => [s.line, s.reason]), [[3, "blank"], [5, "in the beat of the line above"], [6, "in the beat of the line above"], [7, "in the beat of the line above"], [9, "in the beat of the line above"], [11, "only directives"], [13, "comment or heading"], [14, "comment or heading"]]);
+  const heading = measureModule.walkPlan(script, { first: 1, last: 7 });
+  assert.deepEqual([heading.clicked[0].line, heading.skipped[0]], [2, { line: 1, text: "scene MAIN", reason: "scene heading" }]);
   assert.throws(() => measureModule.walkPlan(script, { first: 2, last: 18 }), /a scene starts at line 17/);
   assert.throws(() => measureModule.walkPlan(script, { first: 2, last: 19 }), /main\.sd has 18 lines/);
   assert.throws(() => measureModule.walkPlan(script, { first: 4, last: 7 }), /hold 1 line\(s\) to click/);
