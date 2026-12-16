@@ -3,7 +3,7 @@ import { LUAU_STATEMENT_KEYWORDS } from "../../utils/luauStatementKeywords";
 import { ancestorMatching } from "../../utils/ancestorMatching";
 import { nodeNameSet } from "../../utils/nodeNameSet";
 import { documentString } from "../../utils/documentString";
-import { Range, type Text } from "@codemirror/state";
+import { type ChangeDesc, Range, type Text } from "@codemirror/state";
 import type { SyntaxNode, Tree } from "@lezer/common";
 import { getContextNames } from "@impower/textmate-grammar-tree/src/tree/utils/getContextNames";
 import GRAMMAR_DEFINITION from "../../../../language/sparkdown.language-grammar.json";
@@ -49,7 +49,7 @@ import { DiagnosticSeverity, type DiagnosticTag, type MarkupContent } from "../.
 import { mapScope, type LocalSyntaxRule, type Outcome, type OutcomeSpan, type ScriptFacts, type ScriptPlace, type SuppressionScope } from "../../validators/contracts";
 import { LOCAL_SYNTAX_RULES } from "../../validators/registry";
 import { NO_NAMES, type NameSet } from "../../utils/scriptFacts";
-import { SparkdownAnnotator } from "../SparkdownAnnotator";
+import { SparkdownAnnotator, type SparkdownAnnotatorSnapshot } from "../SparkdownAnnotator";
 import {
   blockIsClosed,
   blockOpenBrace,
@@ -610,13 +610,21 @@ export const ruleMark = (name: string, outcome: Extract<Outcome, { kind: "diagno
   },
 });
 
+type Island = { from: number; to: number };
+
+interface ValidationAnnotatorSnapshot extends SparkdownAnnotatorSnapshot {
+  knownCutIslands: readonly Island[];
+}
+
 export class ValidationAnnotator extends SparkdownAnnotator<
   SparkdownAnnotation<Diagnostic>,
   ValidationAnnotatorConfig
 > {
   private diagnosticDocument?: { text: Text; source: string };
   private walked = { from: 0, to: 0 };
-  private walkedCutIslands?: readonly { from: number; to: number }[];
+  private walkedCutIslands?: readonly Island[];
+  private knownCutIslands: readonly Island[] = [];
+  private cutIslandChanges: readonly Island[] = [];
   private walkedUnreadTokens?: boolean;
   private unreadReadings = new Map<string, ReadonlySet<string>>();
   private loweredReadings = new Map<string, readonly { message: string; from: number; to: number }[]>();
@@ -648,6 +656,42 @@ export class ValidationAnnotator extends SparkdownAnnotator<
     if (this.facts?.uri !== uri || this.facts.builtinNames !== builtinNames || this.facts.builtinTypes !== builtinTypes) {
       this.facts = { uri, builtinNames, builtinTypes };
     }
+  }
+
+  override end(): void {
+    const { from, to } = this.walked;
+    const touched = (island: Island) => island.to >= from && island.from <= to;
+    const walked = (this.walkedCutIslands ?? []).filter(touched);
+    const before = this.knownCutIslands.filter(touched);
+    const same = (a: Island) => (b: Island) => a.from === b.from && a.to === b.to;
+    this.cutIslandChanges = [
+      ...before.filter((island) => !walked.some(same(island))),
+      ...walked.filter((island) => !before.some(same(island))),
+    ];
+    this.knownCutIslands = [...this.knownCutIslands.filter((island) => !touched(island)), ...walked].sort(
+      (a, b) => a.from - b.from,
+    );
+  }
+
+  override mapState(changes: ChangeDesc): void {
+    this.knownCutIslands = this.knownCutIslands.map((island) => ({
+      from: changes.mapPos(island.from, 1),
+      to: changes.mapPos(island.to, 1),
+    }));
+  }
+
+  override snapshot(): SparkdownAnnotatorSnapshot {
+    const snapshot: ValidationAnnotatorSnapshot = { ...super.snapshot(), knownCutIslands: this.knownCutIslands };
+    return snapshot;
+  }
+
+  override restore(snapshot: SparkdownAnnotatorSnapshot): void {
+    super.restore(snapshot);
+    this.knownCutIslands = (snapshot as ValidationAnnotatorSnapshot).knownCutIslands;
+  }
+
+  changedCutIslands(): readonly Island[] {
+    return this.cutIslandChanges;
   }
 
   override rederived(from: number, _to: number, value: SparkdownAnnotation<Diagnostic>): boolean {
