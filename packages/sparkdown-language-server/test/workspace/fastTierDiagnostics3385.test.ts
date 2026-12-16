@@ -896,3 +896,56 @@ describe("the script and syntax rules are published from the language server's o
     expect(published(ELSEWHERE)).toEqual([]);
   }, 60_000);
 });
+
+describe("an edited script's lowering diagnostics and own lints are published from the language server's own lowering while the compile is held (#3402)", () => {
+  const CLEAN = "define character.hero {\n  name = \"Hero\"\n}\n\nfunction tally()\n  return 1\nend\n\nscene start\n  It costs {tally()} coins.\n  [[show missing_a]]\n  Middle line.\nend\n";
+  const OWN = /^\S+ \d* (lowering|validation|SyntaxError|top-level-statement|LocalUnused) /;
+  const own = (shown: string[]) => shown.filter((d) => OWN.test(d)).sort();
+  const once = (shown: string[]) => expect([...new Set(shown)]).toEqual(shown);
+  const EDITS: [label: string, at: Range, text: string, typed: string, expected: RegExp[]][] = [
+    ["an unfinished interpolation", { start: { line: 9, character: 12 }, end: { line: 9, character: 19 } }, "1 +", CLEAN.replace("{tally()}", "{1 +}"), [/^9:15-9:16 1 lowering Expected identifier when parsing expression, got '}'$/]],
+    ["an unterminated string in a define property", { start: { line: 1, character: 14 }, end: { line: 1, character: 15 } }, "", CLEAN.replace('"Hero"', '"Hero'), [/^1:9-1:14 1 validation Malformed string/]],
+    ["a statement outside every scene", point(3, 0), "The house is quiet.\n", CLEAN.replace("}\n\nfunction", "}\nThe house is quiet.\n\nfunction"), [/^3:0-3:19 1 top-level-statement statement must be inside a scene/]],
+    ["an unused local", point(5, 0), "  local spare = 2\n", CLEAN.replace("  return 1", "  local spare = 2\n  return 1"), [/^5:8-5:13 2 LocalUnused /]],
+  ];
+
+  it.each(EDITS)("%s", async (_label, at, text, typed, expected) => {
+    const { workspace, latest } = await start({ [MAIN]: CLEAN });
+    expect(own(latest(MAIN)!.diagnostics.map(described))).toEqual([]);
+    workspace.hold();
+    const delivered = vi.spyOn(workspace, "onCompiledTextDocument");
+    await edit(workspace, MAIN, 2, at, text);
+    await vi.waitFor(() => expect(latest(MAIN)?.version).toBe(2), { timeout: 10_000 });
+    const shown = latest(MAIN)!.diagnostics.map(described);
+    expect(delivered).not.toHaveBeenCalled();
+    expect(own(shown)).toEqual(expected.map((message) => expect.stringMatching(message)));
+    once(shown);
+    expect(shown.filter((d) => /missing_a/.test(d))).toHaveLength(1);
+
+    workspace.open();
+    const settled = coldDiagnostics(workspace, { [MAIN]: typed }, MAIN);
+    await vi.waitFor(() => expect(latest(MAIN)!.diagnostics.map(described).sort()).toEqual(settled), { timeout: 20_000 });
+    expect(own(latest(MAIN)!.diagnostics.map(described))).toEqual(own(shown));
+
+    workspace.hold();
+    const { line } = workspace.document(MAIN)!.positionAt(typed.indexOf("Middle"));
+    await edit(workspace, MAIN, 3, point(line, 2), "The ");
+    await vi.waitFor(() => expect(latest(MAIN)?.version).toBe(3), { timeout: 10_000 });
+    expect(own(latest(MAIN)!.diagnostics.map(described))).toEqual(own(shown));
+    once(latest(MAIN)!.diagnostics.map(described));
+    workspace.open();
+  }, 60_000);
+
+  it("takes another script's lowering diagnostics and own lints from the compile", async () => {
+    const BROKEN = "function spare()\n  local unused = 1\nend\n\nscene next\n  Hi {1 +} there.\nend\n";
+    const { workspace, latest } = await start({ [MAIN]: CLEAN, [OTHER]: BROKEN });
+    const others = own(latest(OTHER)!.diagnostics.map(described));
+    expect(others).toEqual(own(coldDiagnostics(workspace, { [MAIN]: CLEAN, [OTHER]: BROKEN }, OTHER)));
+    expect(others).toHaveLength(2);
+    workspace.hold();
+    await edit(workspace, MAIN, 2, point(11, 2), "The ");
+    await vi.waitFor(() => expect(latest(MAIN)?.version).toBe(2), { timeout: 10_000 });
+    expect(own(latest(OTHER)!.diagnostics.map(described))).toEqual(others);
+    workspace.open();
+  }, 60_000);
+});

@@ -1,9 +1,11 @@
+import { RangeSet } from "@codemirror/state";
 import { describe, expect, test } from "vitest";
+import { FastTier } from "../../src/compiler/classes/FastTier";
 import { DiagnosticSeverity, type Range, type SparkDiagnostic } from "../../src/compiler/types/SparkDiagnostic";
 import type { PlacedOutcome } from "../../src/compiler/classes/ProjectValidationRunner";
 import type { SparkdownDocument } from "../../src/compiler/classes/SparkdownDocument";
 import { FAST_TIER_ORIGIN } from "../../src/compiler/types/DiagnosticOrigin";
-import { relateFastTier, type FastTierDiagnostics, type FastTierRelation } from "../../src/compiler/utils/fastTierDiagnostics";
+import { fastTierDiagnostics, relateFastTier, type FastTierDiagnostics, type FastTierRelation } from "../../src/compiler/utils/fastTierDiagnostics";
 import { reconcileDiagnostics } from "../../src/compiler/utils/reconcileDiagnostics";
 
 const range = (from: number, to: number, line = 0): Range => ({ start: { line, character: from }, end: { line, character: to } });
@@ -35,18 +37,16 @@ describe("the language server relates its fast-tier rule diagnostics to the proj
     expect([...related.yielded]).toEqual([]);
   });
 
-  test("suppressedBy yields the rule's diagnostic when a project or fast-tier diagnostic with a listed code covers it", () => {
+  test("suppressedBy yields the rule's diagnostic when a project diagnostic with a listed code covers it", () => {
     const covered = diagnostic("store-syntax", range(4, 8));
-    const loose = diagnostic("store-syntax", range(4, 8, 3));
     const fromProject = diagnostic("SyntaxError", range(0, 12));
-    const fromFastTier = diagnostic("SyntaxError", range(0, 12, 3));
     const partial = diagnostic("SyntaxError", range(6, 12, 5));
     const outside = diagnostic("store-syntax", range(4, 8, 5));
     const related = relateFastTier(
-      fast([covered, { suppressedBy: ["SyntaxError"] }], [loose, { suppressedBy: ["SyntaxError"] }], [fromFastTier], [outside, { suppressedBy: ["SyntaxError"] }]),
+      fast([covered, { suppressedBy: ["SyntaxError"] }], [outside, { suppressedBy: ["SyntaxError"] }]),
       [fromProject, partial],
     );
-    expect([...related.yielded]).toEqual([covered, loose]);
+    expect([...related.yielded]).toEqual([covered]);
     expect([...related.superseded]).toEqual([]);
   });
 
@@ -59,7 +59,64 @@ describe("the language server relates its fast-tier rule diagnostics to the proj
   });
 });
 
-describe("suppressedBy yields to every Luau syntax error the fast tier found, including one it holds back (I-3392)", () => {
+describe("the relations among one script's fast-tier diagnostics are settled by one function (#3402)", () => {
+  const URI = "file:///main.sd";
+  const settled = (text: string, rules: FastTierDiagnostics, lowering: SparkDiagnostic[] = [], lints: SparkDiagnostic[] = []) => {
+    const { documents } = new FastTier();
+    documents.add({ textDocument: { uri: URI, languageId: "sparkdown", version: 1, text } });
+    return fastTierDiagnostics(URI, documents.get(URI)!, documents.tree(URI), RangeSet.empty, { luau: true, rules, lowering, lints });
+  };
+  const PLAIN = "scene start\n  One line here.\n  Two lines here.\nend\n";
+
+  test("a rule's diagnostic yields to a lowering diagnostic or another rule's that covers it, and stays with none", () => {
+    const toLowering = diagnostic("store-syntax", range(4, 8));
+    const toRule = diagnostic("store-syntax", range(4, 8, 1));
+    const alone = diagnostic("store-syntax", range(4, 8, 2));
+    const lowering = diagnostic("lowering", range(0, 11));
+    const rule = diagnostic("unclosed-block", range(0, 12, 1));
+    const yielding = { suppressedBy: ["lowering", "unclosed-block"] };
+    const found = settled(PLAIN, fast([toLowering, yielding], [toRule, yielding], [alone, yielding], [rule]), [lowering]);
+    expect(found.diagnostics).toEqual([lowering, alone, rule]);
+  });
+
+  test("a rule's diagnostic supersedes a lowering diagnostic with a listed code that starts where it does", () => {
+    const local = diagnostic("declaration-placement", range(0, 5));
+    const statement = diagnostic("top-level-statement", range(0, 11));
+    const elsewhere = diagnostic("top-level-statement", range(0, 6, 1));
+    expect(settled(PLAIN, fast([local, { supersedes: ["top-level-statement"] }]), [statement, elsewhere]).diagnostics).toEqual([elsewhere, local]);
+  });
+
+  test("two diagnostics with one range and message are reported once, and those with another range or message are kept", () => {
+    const named = (code: string, message: string, at: Range) => ({ ...diagnostic(code, at), message });
+    const mark = named("validation", "Malformed string", range(0, 5));
+    const copy = named("lowering", "Malformed string", range(0, 5));
+    const moved = named("lowering", "Malformed string", range(0, 6));
+    const other = named("lowering", "Unexpected word", range(0, 5));
+    const lint = named("LocalUnused", "Unused", range(2, 5, 1));
+    expect(settled(PLAIN, fast([mark]), [copy, moved, other], [lint, { ...lint }]).diagnostics).toEqual([moved, other, mark, lint]);
+  });
+
+  test("a rule's diagnostic yields to a Luau syntax error a lowering error holds back, and the syntax error is not reported", () => {
+    const BROKEN = "function f(t)\n  store x = 1 +\nend\n";
+    const [read] = settled(BROKEN, fast()).luauSyntax;
+    expect(read).toMatchObject({ held: false, diagnostic: { code: "SyntaxError", range: range(0, 3, 2) } });
+    const lowering = diagnostic("lowering", { start: { line: 1, character: 2 }, end: { line: 2, character: 3 } });
+    const rule = diagnostic("store-syntax", range(0, 3, 2));
+    const found = settled(BROKEN, fast([rule, { suppressedBy: ["SyntaxError"] }]), [lowering]);
+    expect(found.luauSyntax.map(({ held }) => held)).toEqual([true]);
+    expect(found.diagnostics).toEqual([lowering]);
+  });
+
+  test("a lowering error with a Luau syntax error's message is replaced by it", () => {
+    const BROKEN = "function f(t)\n  store x = 1 +\nend\n";
+    const [read] = settled(BROKEN, fast()).luauSyntax;
+    const lowering = { ...diagnostic("lowering", range(2, 15, 1)), message: read!.diagnostic.message };
+    const found = settled(BROKEN, fast(), [lowering]);
+    expect(found.diagnostics).toEqual([read!.diagnostic]);
+  });
+});
+
+describe("a validator's outcome yields to every Luau syntax error the fast tier found, including one it holds back (I-3392)", () => {
   const URI = "file:///main.sd";
   const document = { offsetAt: () => 0, read: () => "" } as unknown as SparkdownDocument;
   const fastTierDiagnostic = (code: string, at: Range): SparkDiagnostic => ({ ...diagnostic(code, at), origin: FAST_TIER_ORIGIN });
@@ -69,14 +126,7 @@ describe("suppressedBy yields to every Luau syntax error the fast tier found, in
     return { ...fast([rule, { suppressedBy: ["SyntaxError"] }]), luauSyntax: [{ diagnostic: held, replacing: false, ofString: false, held: true }] };
   };
 
-  test("in the language server's merge", () => {
-    const rule = fastTierDiagnostic("store-syntax", range(4, 8));
-    const apart = fastTierDiagnostic("store-syntax", range(4, 8, 2));
-    expect([...relateFastTier(withHeldSyntaxError(rule, range(0, 12)), []).yielded]).toEqual([rule]);
-    expect([...relateFastTier(withHeldSyntaxError(apart, range(0, 12)), []).yielded]).toEqual([]);
-  });
-
-  test("in the compile's reconciliation, for a fast-tier rule diagnostic and for a validator outcome", () => {
+  test("in the compile's reconciliation, which leaves the fast tier's own relations as the fast tier settled them", () => {
     const rule = fastTierDiagnostic("store-syntax", range(4, 8));
     const outcome: PlacedOutcome = {
       uri: URI,
@@ -86,7 +136,7 @@ describe("suppressedBy yields to every Luau syntax error the fast tier found, in
     };
     const reconcile = (at: Range) =>
       reconcileDiagnostics({ [URI]: [rule] }, [outcome], { fastTier: new Map([[URI, withHeldSyntaxError(rule, at)]]), document: () => document });
-    expect(reconcile(range(0, 12)).diagnostics[URI]).toEqual([]);
+    expect(reconcile(range(0, 12)).diagnostics[URI]!.map((d) => d.code)).toEqual(["store-syntax"]);
     expect(reconcile(range(0, 12, 4)).diagnostics[URI]!.map((d) => d.code)).toEqual(["store-syntax", "store-value"]);
   });
 });

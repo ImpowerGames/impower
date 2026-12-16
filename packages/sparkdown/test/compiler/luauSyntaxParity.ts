@@ -4,6 +4,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
 import type { SyntaxNode, Tree } from "@lezer/common";
+import { FastTier } from "../../src/compiler/classes/FastTier";
 import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
 import { documentLine, documentPosition, type LuauUnit, type LuauUnitCheck } from "../../src/compiler/typecheck/LuauDocumentChecker";
 import { isCheckedLuauAt, luauReadingReportsAllAt, storyStoreOf } from "../../src/compiler/typecheck/LuauUnitNodes";
@@ -14,7 +15,10 @@ import { DiagnosticSeverity, type Range, type SparkDiagnostic } from "../../src/
 import type { SparkProgram } from "../../src/compiler/types/SparkProgram";
 import { isPlacementMessage } from "../../src/compiler/utils/declarationPlacement";
 import { isExplicitRuleName } from "../../src/compiler/utils/explicitRuleNames";
-import { validationDiagnostics, type FastTierDiagnostics, type FastTierRelation } from "../../src/compiler/utils/fastTierDiagnostics";
+import { relateFastTier, validationDiagnostics, type FastTierDiagnostics, type FastTierRelation } from "../../src/compiler/utils/fastTierDiagnostics";
+import { isLuauFile } from "../../src/compiler/typecheck/LuauUnitNodes";
+import { scriptLintDiagnostics } from "../../src/compiler/lint/scriptLints";
+import { loweringDiagnostics } from "../../src/compiler/utils/loweringDiagnostics";
 import { LANGUAGE_NAME } from "../../src/compiler/utils/languageName";
 import { rangeContains } from "../../src/compiler/utils/rangeContains";
 import { isStartSceneMessage } from "../../src/compiler/utils/startScene";
@@ -181,11 +185,77 @@ function preSliceSyntax(text: string, tree: Tree, checks: readonly LuauUnitCheck
   return diagnostics;
 }
 
+export class FastTierCompiler extends SparkdownCompiler {
+  fastTierOf = new Map<string, readonly SparkDiagnostic[]>();
+
+  protected override copyFastTier(program: SparkProgram): Map<string, FastTierDiagnostics> {
+    const found = super.copyFastTier(program);
+    this.fastTierOf = new Map([...found].map(([uri, fast]) => [uri, [...fast.diagnostics]]));
+    return found;
+  }
+
+  fastTierFor(uri: string): string[] {
+    return (this.fastTierOf.get(uri) ?? []).map((d) => describeDiagnostic(uri, d)).sort();
+  }
+
+  languageServerTier(): FastTier {
+    const tier = new FastTier();
+    const { builtinTypes, builtinNames } = this._validationConfig;
+    if (builtinTypes) tier.useBuiltinTypes(builtinTypes);
+    if (builtinNames) tier.useBuiltinNames(builtinNames);
+    tier.useLoweringTypeNames(new Set(this.builtinTypeNames()));
+    return tier;
+  }
+}
+
+export interface TierMismatch {
+  uri: string;
+  compile: string[];
+  languageServer: string[];
+}
+
+export function tierAfterEdit(compiler: FastTierCompiler, files: readonly BaselineFile[]): TierMismatch[] {
+  const tier = compiler.languageServerTier();
+  const mismatches: TierMismatch[] = [];
+  for (const [uri, , , languageId, version, text] of files) {
+    if (isLuauFile(uri)) continue;
+    const at = Math.floor(text.length / 2);
+    tier.documents.add({ textDocument: { uri, languageId, version, text: text.slice(0, at) + text.slice(at + 1) } });
+    tier.diagnostics(uri);
+    const start = tier.documents.get(uri)!.positionAt(at);
+    tier.documents.update({ textDocument: { uri, version: version + 1 }, contentChanges: [{ range: { start, end: start }, text: text.slice(at, at + 1) }] });
+    const compile = compiler.fastTierFor(uri);
+    const languageServer = tier.diagnostics(uri)!.diagnostics.map((d) => describeDiagnostic(uri, d)).sort();
+    if (JSON.stringify(compile) !== JSON.stringify(languageServer)) {
+      mismatches.push({ uri, compile: compile.filter((d) => !languageServer.includes(d)), languageServer: languageServer.filter((d) => !compile.includes(d)) });
+    }
+  }
+  return mismatches;
+}
+
 class PreSliceCompiler extends SparkdownCompiler {
   typesSyntax: string[] = [];
 
+  ofOneScript: SparkDiagnostic[] = [];
+
+  onceEach(program: SparkProgram): SparkProgram {
+    const diagnostics = Object.fromEntries(
+      Object.entries(program.diagnostics ?? {}).map(([uri, list]) => {
+        const kept = new Map<string, SparkDiagnostic>();
+        for (const d of this.ofOneScript) {
+          const key = `${JSON.stringify(d.range)} ${messageOf(d)}`;
+          if (list.includes(d) && !kept.has(key)) kept.set(key, d);
+        }
+        const own = new Set(this.ofOneScript);
+        return [uri, list.filter((d) => !own.has(d) || [...kept.values()].includes(d))];
+      }),
+    );
+    return { ...program, diagnostics };
+  }
+
   protected override copyFastTier(program: SparkProgram): Map<string, FastTierDiagnostics> {
     const related = new Map<string, FastTierDiagnostics>();
+    this.ofOneScript = [];
     for (const scriptUri of Object.keys(program.scripts)) {
       const doc = this.documents.get(scriptUri);
       if (!doc) continue;
@@ -193,8 +263,16 @@ class PreSliceCompiler extends SparkdownCompiler {
       const rules = this.scriptRuleDiagnostics(scriptUri);
       const marks = [...validationDiagnostics(scriptUri, doc, this.documents.annotations(scriptUri).validations, relations), ...rules.diagnostics];
       for (const [diagnostic, relation] of rules.relations) relations.set(diagnostic, relation);
-      if (marks.length > 0) ((program.diagnostics ??= {})[scriptUri] ??= []).push(...marks);
-      if (relations.size > 0) related.set(scriptUri, { diagnostics: marks, relations, luauSyntax: [] });
+      const lowered = this.loweredStatements(scriptUri);
+      const lowering = lowered ? loweringDiagnostics(scriptUri, doc, lowered).map((d): SparkDiagnostic => ({ ...d, origin: "parse" })) : [];
+      const tree = this.documents.tree(scriptUri);
+      const lints = tree ? scriptLintDiagnostics(scriptUri, doc, tree).map((d): SparkDiagnostic => ({ ...d, origin: "lints" })) : [];
+      const fast: FastTierDiagnostics = { diagnostics: marks, relations, luauSyntax: [] };
+      const { yielded, superseded } = relateFastTier(fast, [...marks, ...lowering]);
+      const reported = [...lowering, ...marks].filter((d) => !yielded.has(d) && !superseded.has(d));
+      this.ofOneScript.push(...marks, ...lowering, ...lints);
+      if (reported.length + lints.length > 0) ((program.diagnostics ??= {})[scriptUri] ??= []).push(...reported, ...lints);
+      if (relations.size > 0) related.set(scriptUri, fast);
     }
     return related;
   }
@@ -273,10 +351,11 @@ export interface ObservedCompile {
   program: SparkProgram;
   typesSyntax: string[];
   syntax: string[];
+  languageServer: TierMismatch[];
 }
 
 export function compileObserved(compile: BaselineCompile): ObservedCompile {
-  const compiler = configured(new SparkdownCompiler(), compile);
+  const compiler = configured(new FastTierCompiler(), compile);
   const typesSyntax: string[] = [];
   const own = compiler as unknown as { validateTypes(program: SparkProgram): void };
   const validateTypes = own.validateTypes.bind(compiler);
@@ -290,13 +369,13 @@ export function compileObserved(compile: BaselineCompile): ObservedCompile {
     }
   };
   const { program } = quietly(() => compiler.compile({ textDocument: { uri: compile.entry } } as never));
-  return { program, typesSyntax: typesSyntax.sort(), syntax: fastTierSyntax(compiler, program) };
+  return { program, typesSyntax: typesSyntax.sort(), syntax: fastTierSyntax(compiler, program), languageServer: quietly(() => tierAfterEdit(compiler, compile.files)) };
 }
 
 export function compilePreSlice(compile: BaselineCompile): { program: SparkProgram; syntax: string[] } {
   const compiler = configured(new PreSliceCompiler(), compile);
   const { program } = quietly(() => compiler.compile({ textDocument: { uri: compile.entry } } as never));
-  return { program, syntax: compiler.typesSyntax.sort() };
+  return { program: compiler.onceEach(program), syntax: compiler.typesSyntax.sort() };
 }
 
 export interface ParityMismatch {
@@ -305,6 +384,7 @@ export interface ParityMismatch {
   syntax?: { before: string[]; reported: string[] };
   diagnostics?: { before: string[]; after: string[] };
   withoutOrigin?: string[];
+  languageServer?: TierMismatch[];
 }
 
 export interface ParityResult {
@@ -313,10 +393,11 @@ export interface ParityResult {
 }
 
 export function compareWithPreSlice(compile: BaselineCompile): ParityResult {
-  const { program, typesSyntax, syntax: reported } = compileObserved(compile);
+  const { program, typesSyntax, syntax: reported, languageServer } = compileObserved(compile);
   const before = compilePreSlice(compile);
   const mismatch: ParityMismatch = { name: compile.name };
   if (typesSyntax.length > 0) mismatch.typesSyntax = typesSyntax;
+  if (languageServer.length > 0) mismatch.languageServer = languageServer;
   const unnamed = withoutOrigin(program);
   if (unnamed.length > 0) mismatch.withoutOrigin = unnamed;
   if (JSON.stringify(reported) !== JSON.stringify(before.syntax)) mismatch.syntax = { before: before.syntax, reported };

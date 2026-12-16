@@ -78,6 +78,14 @@ export interface Suppressible {
   suppressedAt?: SuppressionScope<Range>;
 }
 
+export const suppressibleOf = ({ range, severity, message }: SparkDiagnostic, relation: FastTierRelation | undefined): Suppressible => ({
+  range,
+  severity,
+  message,
+  rule: relation?.rule,
+  suppressedAt: relation?.suppressedAt,
+});
+
 const reportsTheSame = (a: Suppressible, b: Suppressible): boolean => rangesStartTogether(a.range, b.range) && messageOf(a) === messageOf(b);
 
 const namesTheSame = (other: Suppressible, yielding: Suppressible): boolean => {
@@ -111,19 +119,19 @@ export function heldLuauSyntax(fast: FastTierDiagnostics): SparkDiagnostic[] {
   return fast.luauSyntax.filter((entry) => entry.held).map((entry) => entry.diagnostic);
 }
 
-export function relateFastTier(fast: FastTierDiagnostics, others: readonly SparkDiagnostic[]): FastTierRelated {
+function relatedIn(
+  relations: ReadonlyMap<SparkDiagnostic, FastTierRelation>,
+  others: readonly SparkDiagnostic[],
+  held: readonly SparkDiagnostic[],
+): FastTierRelated {
   const yielded = new Set<SparkDiagnostic>();
   const superseded = new Set<SparkDiagnostic>();
-  const held = heldLuauSyntax(fast);
-  const suppressible = (d: SparkDiagnostic): Suppressible => {
-    const relation = fast.relations.get(d);
-    return { range: d.range, severity: d.severity, message: d.message, rule: relation?.rule, suppressedAt: relation?.suppressedAt };
-  };
-  const placed = [...fast.relations.keys()].map(suppressible);
-  for (const [diagnostic, { supersedes, suppressedBy, suppressedAt }] of fast.relations) {
+  const suppressible = (d: SparkDiagnostic) => suppressibleOf(d, relations.get(d));
+  const placed = [...relations.keys()].map(suppressible);
+  for (const [diagnostic, { supersedes, suppressedBy, suppressedAt }] of relations) {
     if (supersedes?.length) {
       for (const other of others) {
-        if (typeof other.code === "string" && supersedes.includes(other.code) && rangesStartTogether(other.range, diagnostic.range)) superseded.add(other);
+        if (other !== diagnostic && typeof other.code === "string" && supersedes.includes(other.code) && rangesStartTogether(other.range, diagnostic.range)) superseded.add(other);
       }
     }
     if (suppressedBy?.length) {
@@ -132,11 +140,14 @@ export function relateFastTier(fast: FastTierDiagnostics, others: readonly Spark
         typeof other.code === "string" &&
         suppressedBy.includes(other.code) &&
         suppresses(suppressible(other), suppressible(diagnostic), placed);
-      if (others.some(covering) || fast.diagnostics.some(covering) || (!suppressedAt && held.some(covering))) yielded.add(diagnostic);
+      if (others.some(covering) || (!suppressedAt && held.some(covering))) yielded.add(diagnostic);
     }
   }
   return { yielded, superseded };
 }
+
+export const relateFastTier = (fast: FastTierDiagnostics, others: readonly SparkDiagnostic[]): FastTierRelated =>
+  relatedIn(fast.relations, others, []);
 
 export interface LuauSyntaxReconciliation {
   withheld: ReadonlySet<SparkDiagnostic>;
@@ -201,18 +212,55 @@ function meetsIn(document: SparkdownDocument, e: Range, d: Range): boolean {
   return from <= to && /^\s*$/.test(document.read(from, to));
 }
 
+const reportKey = ({ start, end }: Range, message: string) => `${start.line}:${start.character}-${end.line}:${end.character} ${message}`;
+
+function oncePerPlace(diagnostics: readonly SparkDiagnostic[]): Iterable<SparkDiagnostic> {
+  const reported = new Map<string, SparkDiagnostic>();
+  for (const d of diagnostics) {
+    const message = messageOf(d);
+    const key = reportKey(d.range, message);
+    if (reported.has(key)) continue;
+    reported.set(key, d);
+    if (message === UNSUPPORTED_INTEGER) reported.set(reportKey(d.range, MALFORMED_NUMBER), d);
+  }
+  return reported.values();
+}
+
+export interface FastTierSources {
+  luau: boolean;
+  rules?: RuleDiagnostics;
+  lowering?: readonly SparkDiagnostic[];
+  lints?: readonly SparkDiagnostic[];
+}
+
 export function fastTierDiagnostics(
   uri: string,
   document: SparkdownDocument,
   tree: Tree | undefined,
   validations: RangeSet<SparkdownAnnotation<ValidationMark>>,
-  options: { luau: boolean; rules?: RuleDiagnostics },
+  sources: FastTierSources,
 ): FastTierDiagnostics {
-  const relations = new Map<SparkDiagnostic, FastTierRelation>(options.rules?.relations ?? []);
-  const marks = [...validationDiagnostics(uri, document, validations, relations), ...(options.rules?.diagnostics ?? [])];
-  if (!options.luau || !tree) {
-    return { diagnostics: marks, luauSyntax: [], relations };
-  }
+  const relations = new Map<SparkDiagnostic, FastTierRelation>(sources.rules?.relations ?? []);
+  const { rules, lowering = [], lints = [] } = sources;
+  const ofRules = [...validationDiagnostics(uri, document, validations, relations), ...(rules?.diagnostics ?? [])];
+  const marks = [...lowering, ...ofRules];
+  const { replaced, luauSyntax } = settleLuauSyntax(uri, document, sources.luau ? tree : undefined, marks, relations);
+  const syntaxErrors = luauSyntax.filter((entry) => !entry.held).map((entry) => entry.diagnostic);
+  const held = luauSyntax.filter((entry) => entry.held).map((entry) => entry.diagnostic);
+  const { yielded, superseded } = relatedIn(relations, [...marks, ...syntaxErrors], held);
+  const isReported = (d: SparkDiagnostic) => !replaced.has(d) && !yielded.has(d) && !superseded.has(d);
+  const once = new Set(oncePerPlace([...ofRules, ...lowering, ...syntaxErrors, ...lints].filter(isReported)));
+  return { diagnostics: [...marks, ...syntaxErrors, ...lints].filter((d) => once.has(d)), luauSyntax, relations };
+}
+
+function settleLuauSyntax(
+  uri: string,
+  document: SparkdownDocument,
+  tree: Tree | undefined,
+  marks: readonly SparkDiagnostic[],
+  relations: ReadonlyMap<SparkDiagnostic, FastTierRelation>,
+): { replaced: ReadonlySet<SparkDiagnostic>; luauSyntax: LuauSyntaxEntry[] } {
+  if (!tree) return { replaced: new Set(), luauSyntax: [] };
   const errors = marks.filter((mark) => coversAsError(mark) && !relations.get(mark)?.suppressedAt);
   const replaced = new Set<SparkDiagnostic>();
   const luauSyntax: LuauSyntaxEntry[] = [];
@@ -234,20 +282,14 @@ export function fastTierDiagnostics(
     }
     luauSyntax.push({ diagnostic, replacing, ofString: !!read.ofString, held: false });
   }
-  const remaining = errors.filter((e) => !replaced.has(e));
+  const covering = errors.filter((e) => !replaced.has(e));
   for (const entry of luauSyntax) {
     if (entry.replacing || entry.ofString) continue;
     const token = lastTokenOf(entry.diagnostic.range);
-    entry.held = remaining.some((e) => rangeContains(e.range, token));
+    entry.held = covering.some((e) => rangeContains(e.range, token));
   }
-  return {
-    diagnostics: [...marks.filter((d) => !replaced.has(d)), ...luauSyntax.filter((entry) => !entry.held).map((entry) => entry.diagnostic)],
-    luauSyntax,
-    relations,
-  };
+  return { replaced, luauSyntax };
 }
-
-const reportKey = ({ start, end }: Range, message: string) => `${start.line}:${start.character}-${end.line}:${end.character} ${message}`;
 
 function copiesOfMarks(fast: FastTierDiagnostics, covering: readonly SparkDiagnostic[]): SparkDiagnostic[] {
   const marked = new Set<string>();

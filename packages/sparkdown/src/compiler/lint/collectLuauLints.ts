@@ -70,6 +70,7 @@ import { isExplicitRuleName } from "../utils/explicitRuleNames";
 import { nodeNameSet } from "../utils/nodeNameSet";
 import { integerLiteralOverflows, numberLiteralValue } from "../utils/numberLiteralValue";
 import { stringLiteralValue } from "../utils/stringLiteralValue";
+import { topLevelNodes } from "../utils/topLevelNodes";
 import { lintFormatStringCall } from "./formatString";
 import { isLuauName, LUAU_NAME_SOURCE } from "../utils/luauName";
 import { isDefineMemberContent } from "../utils/defineParts";
@@ -649,7 +650,7 @@ const BUILTIN_GLOBALS = new Set([...STDLIB_SIGNATURES.keys(), ...STDLIB_CONSTANT
 function flowParameters(tree: Tree, text: string, starts: Set<number>): { from: number; to: number; names: Set<string> }[] {
   const flows: { from: number; to: number; names: Set<string> }[] = [];
   const open: { from: number; to: number; names: Set<string> }[] = [];
-  for (let node = tree.topNode.firstChild; node; node = node.nextSibling) {
+  for (const node of topLevelNodes(tree)) {
     if (node.name === "LuauEndKeyword") {
       const closed = open.pop();
       if (closed) closed.to = node.to;
@@ -657,15 +658,11 @@ function flowParameters(tree: Tree, text: string, starts: Set<number>): { from: 
     }
     if (!FLOW_HEADERS.has(node.name)) continue;
     const flow = { from: node.from, to: tree.length, names: new Set<string>() };
-    tree.iterate({
-      from: node.from,
-      to: node.to,
-      enter(inner) {
-        if (!isExplicitRuleName(inner.name, "LuauFunctionParameter")) return true;
-        flow.names.add(text.slice(inner.from, inner.to));
-        starts.add(inner.from);
-        return false;
-      },
+    node.cursor().iterate((inner) => {
+      if (!isExplicitRuleName(inner.name, "LuauFunctionParameter")) return true;
+      flow.names.add(text.slice(inner.from, inner.to));
+      starts.add(inner.from);
+      return false;
     });
     open.push(flow);
     if (flow.names.size) flows.push(flow);
