@@ -368,6 +368,8 @@ export function validateMorphDeclaration(decl: MorphDeclaration): MorphIssue[] {
   const valueSpan = (obj: unknown, key: string): SourceSpan | undefined =>
     src(obj)?.values.get(key) ?? src(obj)?.lines.get(key);
   const lineSpan = (obj: unknown): SourceSpan | undefined => src(obj)?.line;
+  const writtenAsVariable = (obj: unknown, key: string): boolean =>
+    isRecord(obj) && !Object.hasOwn(obj, key) && src(obj)?.values.get(key) !== undefined;
 
   const checkFields = (
     obj: Record<string, unknown>,
@@ -905,9 +907,11 @@ export function validateMorphDeclaration(decl: MorphDeclaration): MorphIssue[] {
     const ownTiming = isRecord(timing) ? timing : undefined;
     const spanOf = (field: string) =>
       (ownTiming && keySpan(ownTiming, field)) || decl.parent || decl.name;
-    if ((min === undefined) !== (max === undefined)) {
-      const missing = min === undefined ? "iteration_delay_min" : "iteration_delay_max";
-      const present = min === undefined ? "iteration_delay_max" : "iteration_delay_min";
+    const minUnknown = min === undefined && !writtenAsVariable(ownTiming, "iteration_delay_min");
+    const maxUnknown = max === undefined && !writtenAsVariable(ownTiming, "iteration_delay_max");
+    if (minUnknown !== maxUnknown) {
+      const missing = minUnknown ? "iteration_delay_min" : "iteration_delay_max";
+      const present = minUnknown ? "iteration_delay_max" : "iteration_delay_min";
       push(
         spanOf(present),
         `\`${present}\` needs \`${missing}\`: the quiet time between plays is drawn between the two.`,
@@ -968,7 +972,7 @@ export function validateMorphDeclaration(decl: MorphDeclaration): MorphIssue[] {
       else if (mine || !decl.parent) push(at ?? replaySpan ?? decl.name, message, severity);
       else push(decl.parent, `\`replay\`, inherited: ${message}`, severity);
     };
-    if (!("chance" in range)) {
+    if (!("chance" in range) && !writtenAsVariable(mine, "chance")) {
       report([], `This \`replay\` ${kind} needs a \`chance\`: how likely each replay is, such as \`chance = "50%"\`.`);
     }
     if (decl.parent) {
