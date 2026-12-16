@@ -44,6 +44,7 @@ import { MemoizedStatementNeeded } from "../inkjs/compiler/Parser/ParsedHierarch
 import { StatementFailure, UnsupportedConstruct } from "./ProgramEmitter";
 import { createStoryVm, type StoryVm } from "./storyVm/StoryVm";
 import type { DeclarationDiagnostic, Define, Diagnostic, Host } from "../vm";
+import { StepLimitExceeded } from "../runtime/StoryException";
 import { declaresGlobal } from "./declaresGlobal";
 import {
   ChunkTable,
@@ -80,6 +81,7 @@ import {
   B_HEAD_LINES,
   B_SEQUENCE,
   HEADER_WORDS,
+  addressOf,
   blockCount,
   blockField,
   blockFlags,
@@ -195,13 +197,36 @@ interface DeclarationSite {
   readonly endLine: number;
 }
 
-const DECLARATION_HOST: Host = {
-  log: () => {},
-  unixTime: () => 0,
-  clock: () => 0,
-  localOffset: () => 0,
-  progress: () => {},
-};
+const DECLARATION_MS = 5_000;
+
+class DeclarationHost implements Host {
+  protected _deadline = Infinity;
+
+  starting(): this {
+    this._deadline = performance.now() + DECLARATION_MS;
+    return this;
+  }
+
+  log(): void {}
+
+  unixTime(): number {
+    return 0;
+  }
+
+  clock(): number {
+    return 0;
+  }
+
+  localOffset(): number {
+    return 0;
+  }
+
+  progress(): void {
+    if (performance.now() > this._deadline) {
+      throw new StepLimitExceeded();
+    }
+  }
+}
 
 const declarationSiteOf = (
   source: DeclarationSource | undefined,
@@ -263,6 +288,14 @@ export interface BuildRecord {
   placed: ReadonlySet<ProgramChunk>;
   sequences: ReadonlySet<number>;
   declarationsChanged: boolean;
+}
+
+interface FailedDeclarations {
+  readonly inputs: readonly string[];
+  readonly diagnostics: readonly {
+    readonly diagnostic: DeclarationDiagnostic;
+    readonly entry: number;
+  }[];
 }
 
 interface FunctionPart {
@@ -907,8 +940,7 @@ export class ChunkStore {
     let warnings = this._declarationWarnings;
     let failure: DeclarationDiagnostic | undefined;
     if (declarationsChanged || this._declarationsFailed) {
-      this.initializerRuns += 1;
-      const diagnostics = this.declare(root, commit);
+      const diagnostics = this.declarationDiagnostics(root, commit);
       const declarationChunksById = new Map(
         declarationChunks.map((chunk) => [chunkId(chunk), chunk] as const),
       );
@@ -965,25 +997,88 @@ export class ChunkStore {
   runtimeDefines(root: ProgramRoot): readonly Define[] {
     const held = this._declarationVm;
     const reusable = held && (held.story.root === root || (root === this.current && !this._declarationsFailed));
-    if (!reusable) return createStoryVm(root, DECLARATION_HOST).vm.defines();
+    if (!reusable) return createStoryVm(root, new DeclarationHost().starting()).vm.defines();
     if (this._heldDefines?.story !== held.story) {
       this._heldDefines = { story: held.story, defines: held.defines() };
     }
     return this._heldDefines.defines;
   }
 
+  protected declarationDiagnostics(
+    root: ProgramRoot,
+    commit: boolean,
+  ): readonly DeclarationDiagnostic[] {
+    const failed = this._failedDeclarations;
+    const inputs = failed && this.declarationInputs(root);
+    if (failed && inputs && sameTexts(failed.inputs, inputs)) {
+      return failed.diagnostics.map(({ diagnostic, entry }) => ({
+        ...diagnostic,
+        declaration: addressOf(chunkId(root.initialization[entry]!), 0),
+        address: null,
+      }));
+    }
+    this.initializerRuns += 1;
+    const diagnostics = this.declare(root, commit);
+    if (diagnostics.some(isError)) {
+      const entries = new Map(root.initialization.map((chunk, entry) => [chunkId(chunk), entry] as const));
+      this._failedDeclarations = {
+        inputs: inputs ?? this.declarationInputs(root),
+        diagnostics: diagnostics.map((diagnostic) => ({
+          diagnostic,
+          entry: entries.get(chunkOfAddress(diagnostic.declaration))!,
+        })),
+      };
+    }
+    return diagnostics;
+  }
+
+  protected declarationInputs(root: ProgramRoot): readonly string[] {
+    const inputs: string[] = [root.tables?.luauEntry ? "luau" : "sparkdown"];
+    const add = (chunks: readonly ProgramChunk[]) => {
+      inputs.push(String(chunks.length));
+      for (const chunk of chunks) {
+        inputs.push(this.chunkIdentity(chunk) ?? String(chunkId(chunk)), this.namedFactsOf(chunk));
+        for (let k = 0; k < blockCount(chunk); k += 1) {
+          add(root.body(chunk, k)?.arrays.chunks ?? []);
+        }
+      }
+    };
+    add(root.initialization);
+    for (const row of root.flowSequences()) {
+      if (row.kind === SymbolKind.Function) {
+        inputs.push(this.table.symbols[row.flow]!);
+        add(row.arrays.chunks);
+      }
+    }
+    return inputs;
+  }
+
+  protected namedFactsOf(chunk: ProgramChunk): string {
+    const facts: string[] = [];
+    const start = referenceTableStart(chunk);
+    for (let r = 0; r < chunk[H_REFERENCE_ROWS]!; r += 1) {
+      const at = start + r * REFERENCE_ROW_WORDS;
+      const symbol = chunk[at]!;
+      if (!isAnonymousSymbol(this.table, symbol)) {
+        facts.push(`${this.table.symbols[symbol]}:${chunk[at + 1]}`);
+      }
+    }
+    return facts.join(",");
+  }
+
   protected declare(
     root: ProgramRoot,
     commit: boolean,
   ): readonly DeclarationDiagnostic[] {
+    const host = this._declarationHost.starting();
     if (!commit) {
-      return createStoryVm(root, DECLARATION_HOST).diagnostics;
+      return createStoryVm(root, host).diagnostics;
     }
     const held = this._declarationVm;
     if (held && held.story.root.generation === root.generation) {
       return held.setProgramRoot(root, { initializersChanged: true }).diagnostics;
     }
-    const { vm, diagnostics } = createStoryVm(root, DECLARATION_HOST);
+    const { vm, diagnostics } = createStoryVm(root, host);
     this._declarationVm = vm;
     return diagnostics;
   }
@@ -1218,6 +1313,10 @@ export class ChunkStore {
   }
 
   protected _declarationsFailed = false;
+
+  protected _failedDeclarations: FailedDeclarations | undefined;
+
+  protected readonly _declarationHost = new DeclarationHost();
 
   protected _declarationVm: StoryVm | undefined;
   protected _heldDefines: { story: StoryVm["story"]; defines: readonly Define[] } | undefined;
@@ -3301,6 +3400,9 @@ export class ChunkStore {
     return this._info.get(chunk)?.defines;
   }
 }
+
+const sameTexts = (a: readonly string[], b: readonly string[]): boolean =>
+  a.length === b.length && a.every((text, i) => text === b[i]);
 
 const sameNumbers = (a: readonly number[], b: readonly number[]): boolean =>
   a.length === b.length && a.every((n, i) => n === b[i]);
