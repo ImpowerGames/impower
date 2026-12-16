@@ -426,7 +426,9 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
       });
     }
     this.closeFastTier(uri);
-    this._fastTier.release(uri);
+    if (log) {
+      this._fastTier.release(uri);
+    }
     if (!isLuauFile(uri)) {
       return;
     }
