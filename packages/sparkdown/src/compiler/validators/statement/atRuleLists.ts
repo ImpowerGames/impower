@@ -31,9 +31,9 @@ export const AT_RULE_LISTS: StatementValidator<NodeView> = {
     const consequence = player ? "this block never applies" : "the screen preview drops this block";
     const value =
       refusal.kind === "query-list"
-        ? `\`@${state}\` lists queries with a comma beside a selector or state, so ${consequence}.\n> Nest the blocks, as in \`@${state} (…), (…) { @hovered { … } }\`, or write each query as its own key`
+        ? `\`@${state}\` lists queries with a comma beside a selector or state, so ${consequence}.\n> Nest the blocks, as in \`(@${state} (…), (…)) { (@hovered) { … } }\`, or write each query as its own key`
         : refusal.kind === "escape"
-          ? `\`@${state}\` sits beside a selector or state in a key with a backslash ${refusal.where}, which a block header does not read as an escape, so ${consequence}.\n> Nest the blocks, as in \`@${state} … { @hovered { … } }\`, or write the key without that backslash`
+          ? `\`@${state}\` sits beside a selector or state in a key with a backslash ${refusal.where}, which a block header does not read as an escape, so ${consequence}.\n> Nest the blocks, as in \`(@${state} …) { (@hovered) { … } }\`, or write the key without that backslash`
           : `\`@${state}\` is not on every selector of this comma list, so ${consequence}.\n> Write each selector of the list as its own key`;
     return [
       {

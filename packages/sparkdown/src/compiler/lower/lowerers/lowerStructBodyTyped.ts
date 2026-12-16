@@ -229,7 +229,7 @@ export function keyframesFromPositionKeys(
         sink,
         ctx,
         h.node,
-        `Duplicate keyframe position \`${h.key}\`. Each position may appear once in a \`keyframes { … }\` block (\`from\` is 0% and \`to\` is 100%).`,
+        `Duplicate keyframe position \`(${h.key})\`. Each position may appear once in a \`keyframes { … }\` block (\`(from)\` is 0% and \`(to)\` is 100%).`,
       );
     }
     seen.add(offset);

@@ -46,6 +46,7 @@ import {
   parseMorphSpan,
   parseMorphSpread,
   readMorphReplayRange,
+  morphKey,
 } from "./morphSchema";
 import { parseMorphEasing } from "../../morph/easing";
 import { morphReplayStretch } from "../../morph/timeline";
@@ -71,8 +72,6 @@ const quoteList = (list: readonly string[]): string =>
     : `${list.slice(0, -1).map((v) => `\`${v}\``).join(", ")} or \`${list.at(-1)}\``;
 
 const quoteValues = (list: readonly string[]): string => quoteList(list.map((v) => `"${v}"`));
-
-const keyOf = (name: string): string => (/^[A-Za-z_][A-Za-z0-9_]*$/.test(name) ? name : `(${name})`);
 
 const describeValue = (value: unknown): string =>
   typeof value === "string" ? `\`"${value}"\`` : `\`${JSON.stringify(value)}\``;
@@ -220,7 +219,7 @@ function changeContainerProblem(group: string, written: unknown): string {
     : isRecord(written) && typeof written["$name"] === "string" && !("state" in written)
       ? written["$name"]
       : undefined;
-  return `\`${keyOf(group)} { … }\` gives \`${group}\` no state. Write \`${keyOf(group)} { state = ${named === undefined ? "…" : `"${named}"`} }\`.`;
+  return `\`${morphKey(group)} { … }\` gives \`${group}\` no state. Write \`${morphKey(group)} { state = ${named === undefined ? "…" : `"${named}"`} }\`.`;
 }
 
 const keyframeRangeProblem = (offset: number) =>
@@ -239,8 +238,8 @@ function restValueProblems(rest: unknown): { group?: string; key?: string; missi
       ? `${value["$type"]}.${value["$name"]}`
       : typeof value === "string" ? value : undefined;
     const parsed = text === undefined ? undefined : parseMorphQualifiedState(text);
-    if (parsed && (group === undefined || parsed.group === group)) return `rest { ${keyOf(parsed.group)} { state = "${parsed.state}" } }`;
-    if (text && group !== undefined && !text.includes(".")) return `rest { ${keyOf(group)} { state = "${text}" } }`;
+    if (parsed && (group === undefined || parsed.group === group)) return `rest { ${morphKey(parsed.group)} { state = "${parsed.state}" } }`;
+    if (text && group !== undefined && !text.includes(".")) return `rest { ${morphKey(group)} { state = "${text}" } }`;
     return undefined;
   };
   if (!isRecord(rest) || "$type" in rest || "$name" in rest) {
@@ -252,7 +251,7 @@ function restValueProblems(rest: unknown): { group?: string; key?: string; missi
     if (group.startsWith("$")) continue;
     if (!isRecord(container) || "$type" in container || "$name" in container) {
       const fix = writtenState(container, group);
-      problems.push({ group, message: `\`${keyOf(group)} = …\` is not a pose. ${fix ? `Write \`${fix}\`.` : REST_FORM}` });
+      problems.push({ group, message: `\`${morphKey(group)} = …\` is not a pose. ${fix ? `Write \`${fix}\`.` : REST_FORM}` });
       continue;
     }
     for (const key of Object.keys(container)) {
@@ -269,7 +268,7 @@ function restValueProblems(rest: unknown): { group?: string; key?: string; missi
     }
     const state = container["state"];
     if (!("state" in container)) {
-      problems.push({ group, missingState: true, message: `\`${keyOf(group)} { … }\` in \`rest\` needs a \`state\`, such as \`${keyOf(group)} { state = … }\`.` });
+      problems.push({ group, missingState: true, message: `\`${morphKey(group)} { … }\` in \`rest\` needs a \`state\`, such as \`${morphKey(group)} { state = … }\`.` });
     } else if (typeof state !== "string" || state.trim() === "") {
       problems.push({ group, key: "state", message: "`state` names an attribute state, such as `\"closed\"` or `\"eyes.closed\"`." });
     }
@@ -445,7 +444,7 @@ export function validateMorphDeclaration(decl: MorphDeclaration): MorphIssue[] {
         if (!isRecord(policy)) {
           push(
             src(layers)?.lines.get(label),
-            `\`${label}\` in \`layers { … }\` is a label: write \`${keyOf(label)} { … }\` with its ${quoteList(ALLOWED.layer)} inside.`,
+            `\`${label}\` in \`layers { … }\` is a label: write \`${morphKey(label)} { … }\` with its ${quoteList(ALLOWED.layer)} inside.`,
           );
           continue;
         }
@@ -561,7 +560,7 @@ export function validateMorphDeclaration(decl: MorphDeclaration): MorphIssue[] {
             } else {
               push(
                 line,
-                `\`${keyOf(key)} = …\` is not a pose. Write \`${keyOf(key)} { … }\` with \`state = …\` or a layer property inside.`,
+                `\`${morphKey(key)} = …\` is not a pose. Write \`${morphKey(key)} { … }\` with \`state = …\` or a layer property inside.`,
               );
             }
             continue;
@@ -576,7 +575,7 @@ export function validateMorphDeclaration(decl: MorphDeclaration): MorphIssue[] {
               containerLine,
               changeTrigger
                 ? changeContainerProblem(key, undefined)
-                : `\`${keyOf(key)} { … }\` poses nothing: add \`state = …\` or a layer property such as \`translate = "0 8px"\`.`,
+                : `\`${morphKey(key)} { … }\` poses nothing: add \`state = …\` or a layer property such as \`translate = "0 8px"\`.`,
             );
           }
           if (hasState) {
@@ -820,7 +819,7 @@ export function validateMorphDeclaration(decl: MorphDeclaration): MorphIssue[] {
       const written = ownKeyframes.find((frame) => stateOf(frame, group)) as Record<string, unknown> | undefined;
       push(
         written ? valueSpan(written[group], "state") : (decl.parent ?? decl.name),
-        `\`${group}\` takes a \`state\` in a later keyframe but not in the first one. Each group a morph drives starts from the state written in its first keyframe: add \`${keyOf(group)} { state = … }\` to the first keyframe.`,
+        `\`${group}\` takes a \`state\` in a later keyframe but not in the first one. Each group a morph drives starts from the state written in its first keyframe: add \`${morphKey(group)} { state = … }\` to the first keyframe.`,
       );
     }
   }

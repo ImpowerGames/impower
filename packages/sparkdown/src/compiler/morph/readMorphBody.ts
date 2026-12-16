@@ -5,7 +5,7 @@ import {
   parseStructBodyTyped,
   type StructSource,
 } from "../lower/lowerers/lowerStructBodyTyped";
-import { MORPH_LITERAL_KEYS, MORPH_LITERAL_LIST_KEYS } from "./morphSchema";
+import { MORPH_LITERAL_KEYS, MORPH_LITERAL_LIST_KEYS, morphKey } from "./morphSchema";
 
 export interface MorphIssue {
   from: number;
@@ -101,7 +101,7 @@ function qualifiedPoseStates(struct: Record<string, unknown>): QualifiedPoseStat
         group,
         keyframe,
         plain,
-        message: `\`${state}\` names a state of the \`${prefix}\` group, but this container poses \`${group}\`. Write \`state = "${plain}"\` or \`state = "${group}.${plain}"\`, or move it into a \`${prefix} { … }\` container.`,
+        message: `\`${state}\` names a state of the \`${prefix}\` group, but this container poses \`${group}\`. Write \`state = "${plain}"\` or \`state = "${group}.${plain}"\`, or move it into a \`${morphKey(prefix)} { … }\` container.`,
       });
     }
   }

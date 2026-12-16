@@ -109,6 +109,13 @@ export const MORPH_CHANGE_EXCLUDED_TIMING = {
   iteration_delay_max: "it plays once each time the options change",
 } as const;
 
+const LUAU_RESERVED = new Set([
+  "and", "break", "do", "else", "elseif", "end", "false", "for", "function", "if", "in", "local", "nil", "not", "or", "repeat", "return", "then", "true", "until", "while",
+]);
+
+export const morphKey = (name: string): string =>
+  /^[A-Za-z_][A-Za-z0-9_]*$/.test(name) && !LUAU_RESERVED.has(name) ? name : `(${name})`;
+
 export const MORPH_CHANGE_KEYFRAME_POSITIONS = "A change morph's keyframes hold only `(from)` and `(to)`.";
 
 export const MORPH_CHANGE_KEYFRAME_MOVEMENT = "A change morph's keyframes name states, not movement.";
@@ -119,7 +126,7 @@ export const MORPH_CHANGE_KEYFRAME_OFFSET_GROUP =
 export const changeKeyframeItemProblem = (written: string) => {
   const qualified = /^([\w-]+)\.([\w-]+)$/.exec(written);
   return qualified
-    ? `\`${written}\` is not a pose. Write \`${qualified[1]} { state = "${qualified[2]}" }\`.`
+    ? `\`${written}\` is not a pose. Write \`${morphKey(qualified[1]!)} { state = "${qualified[2]}" }\`.`
     : `${written ? `\`${written}\`` : "This entry"} is not a pose. Write a group with its state, such as \`eyes { state = "closed" }\`.`;
 };
 
@@ -367,13 +374,13 @@ export function easingProblem(easing: string): string | null {
   if ((MORPH_EASING_KEYWORDS as readonly string[]).includes(text)) return null;
   const call = /^([a-z-]+)\((.*)\)$/i.exec(text);
   if (!call) {
-    return `\`${text}\` is not an easing. Use ${MORPH_EASING_KEYWORDS.map((k) => `\`"${k}"\``).join(", ")}, \`"cubic-bezier(…)"\`, \`"steps(…)"\` or \`"linear(…)"\`.`;
+    return `\`"${text}"\` is not an easing. Use ${MORPH_EASING_KEYWORDS.map((k) => `\`"${k}"\``).join(", ")}, \`"cubic-bezier(…)"\`, \`"steps(…)"\` or \`"linear(…)"\`.`;
   }
   const [, fn, body] = call;
   const args = splitArgs(body!);
   if (fn === "cubic-bezier") {
     if (args.length !== 4 || !args.every(isFiniteNumberText)) {
-      return "`cubic-bezier()` takes four numbers: `cubic-bezier(x1, y1, x2, y2)`.";
+      return "`cubic-bezier()` takes four numbers: `\"cubic-bezier(x1, y1, x2, y2)\"`.";
     }
     const [x1, , x2] = args.map(Number);
     if (x1! < 0 || x1! > 1 || x2! < 0 || x2! > 1) {
