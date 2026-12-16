@@ -3,7 +3,7 @@ import { ControlCommand } from "../runtime/ControlCommand";
 import { DebugMetadata } from "../runtime/DebugMetadata";
 import { ErrorType, type RaisedError } from "../runtime/Error";
 import { NativeFunctionCall } from "../runtime/NativeFunctionCall";
-import { PROGRESS_STEPS, VmContext } from "../runtime/VmContext";
+import { DECLARATION_STEPS, PROGRESS_STEPS, VmContext } from "../runtime/VmContext";
 import { InkObject } from "../runtime/Object";
 import { stdLibMarkerName } from "../runtime/StdLibMarker";
 import { missingStdLibArgMessage } from "../runtime/StdLibSignatures";
@@ -3340,6 +3340,7 @@ export class ProgramStory implements StoryEngine {
     this.executedLog = null;
     const beatLog = this.beatLog;
     this.beatLog = null;
+    const stepLimit = this.stepLimit;
     const depth = state.callStack.elements.length;
     this._declarationDepth = depth;
     const initialization = this.root.tables?.luauEntry ? [] : this.root.initialization;
@@ -3367,6 +3368,7 @@ export class ProgramStory implements StoryEngine {
               p.offset >= codeWords(chunk)))
         );
       };
+      this.stepLimit = this.stepCount + DECLARATION_STEPS;
       try {
         while (!finished()) {
           this.Step();
@@ -3375,6 +3377,10 @@ export class ProgramStory implements StoryEngine {
       } catch (e) {
         if (e instanceof StoryException) {
           this.AddError(e.message, undefined, e.useEndLineNumber, e.raisedAddress);
+        } else if (e instanceof StepLimitExceeded) {
+          this.AddError(
+            "it ran for too long without finishing. Check it for a loop that never ends.",
+          );
         } else {
           this.AddError(e instanceof Error ? e.message : String(e));
         }
@@ -3384,6 +3390,7 @@ export class ProgramStory implements StoryEngine {
         break;
       }
     }
+    this.stepLimit = stepLimit;
     this._declarationRunning = null;
     this.pauseBeforeEvaluatingConditions = pause;
     this.onExecute = onExecute;

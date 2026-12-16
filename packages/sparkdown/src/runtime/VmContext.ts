@@ -3,6 +3,7 @@ import { PRNG } from "./PRNG";
 import { processHost } from "./processHost";
 
 export const PROGRESS_STEPS = 1_024;
+export const DECLARATION_STEPS = 10_000_000;
 
 export interface VmCounts {
   readonly draws: number;
