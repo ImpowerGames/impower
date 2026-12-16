@@ -4,7 +4,7 @@ import type { DiagnosticOrigin } from "../types/DiagnosticOrigin";
 import { FAST_TIER_ORIGIN } from "../types/DiagnosticOrigin";
 import type { Range, SparkDiagnostic } from "../types/SparkDiagnostic";
 import type { Outcome } from "../validators/contracts";
-import { heldLuauSyntax, reconcileLuauSyntax, suppresses, type FastTierDiagnostics } from "./fastTierDiagnostics";
+import { heldLuauSyntax, reconcileLuauSyntax, suppresses, suppressibleOf, type FastTierDiagnostics } from "./fastTierDiagnostics";
 import { LANGUAGE_NAME } from "./languageName";
 import { rangesMeet, rangesStartTogether } from "./rangeContains";
 
@@ -85,6 +85,7 @@ export function reconcileDiagnostics(
       ...left.map((p) => ({ code: p.outcome.code, severity: p.outcome.severity, message: p.outcome.message, range: p.range, fast: false, held: false, rule: undefined, suppressedAt: undefined, yielding: p.outcome.suppressedBy, supersedes: p.outcome.supersedes })),
       ...(fast ? heldLuauSyntax(fast) : []).map((d) => ({ code: d.code, severity: d.severity, message: d.message, range: d.range, fast: true, held: true, rule: undefined, yielding: undefined, suppressedAt: undefined, supersedes: undefined })),
     ];
+    const related = [...entries, ...[...(relations ?? [])].map(([d, relation]) => suppressibleOf(d, relation))];
     const superseding = entries.flatMap((entry, i) => (entry.supersedes?.length ? [i] : []));
     const removers = entries.map((entry, i) => {
       const found = new Set<number>();
@@ -92,7 +93,7 @@ export function reconcileDiagnostics(
       if (typeof code !== "string") return found;
       if (entry.yielding?.length) {
         entries.forEach((other, j) => {
-          if (j !== i && !(other.held && entry.suppressedAt) && typeof other.code === "string" && entry.yielding!.includes(other.code) && suppresses(other, entry, entries)) found.add(j);
+          if (j !== i && !(entry.fast && other.fast) && typeof other.code === "string" && entry.yielding!.includes(other.code) && suppresses(other, entry, related)) found.add(j);
         });
       }
       if (!entry.fast) {
