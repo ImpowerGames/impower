@@ -497,7 +497,7 @@ end
   const sounds = (h: Harness) =>
     flattenMessages(h.messages).filter(
       (m: any) =>
-        m.method === "audio/update" &&
+        m.method === "audio/batch" &&
         JSON.stringify(m.params).includes("audio.beep") &&
         JSON.stringify(m.params).includes('"channel":"sound"'),
     ).length;

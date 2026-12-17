@@ -59,7 +59,7 @@ async function record(frames: number): Promise<Sample[]> {
   for (let i = 0; i < frames; i += 1) {
     coordinator()?.onUpdate({ deltaMS: 16 });
     await flush();
-    ui.flushPendingBeat();
+    ui.flushPendingBatch();
     await frame();
     samples.push(sample());
   }
@@ -94,7 +94,7 @@ async function replay(line: number, ms = 800): Promise<Sample[]> {
     coordinator()?.onUpdate({ deltaMS: Math.max(1, now - previous) });
     previous = now;
     await flush();
-    ui.flushPendingBeat();
+    ui.flushPendingBatch();
     samples.push(sample());
   }
   return samples;
@@ -104,7 +104,7 @@ async function advance(frames = 60): Promise<Sample[]> {
   for (let i = 0; i < 500 && !coordinator()?._finishedExecution; i += 1) {
     coordinator()?.onUpdate({ deltaMS: 20 });
     await flush();
-    ui.flushPendingBeat();
+    ui.flushPendingBatch();
     await frame();
   }
   coordinator().onMessage(EventMessage.type.notification({ type: "pointerdown", button: 0 } as never));

@@ -9,7 +9,7 @@ import { AudioReleasedMessage } from "../classes/messages/AudioReleasedMessage";
 import { AudioSampleRateMessage } from "../classes/messages/AudioSampleRateMessage";
 import { ConfigureAudioMixerMessage } from "../classes/messages/ConfigureAudioMixerMessage";
 import { LoadAudioPlayerMessage } from "../classes/messages/LoadAudioPlayerMessage";
-import { UpdateAudioPlayersMessage } from "../classes/messages/UpdateAudioPlayersMessage";
+import { BatchAudioPlayersMessage } from "../classes/messages/BatchAudioPlayersMessage";
 import type {
   AudioChannelPlanner,
   ChannelPlanMark,
@@ -94,7 +94,7 @@ export interface AudioTransportHost {
     msg: RequestMessage<M, P, R>,
     transfer?: ArrayBuffer[],
   ): Promise<R | undefined>;
-  update(channel: string, updates: AudioPlayerUpdate[], time?: number): void;
+  batch(channel: string, updates: AudioPlayerUpdate[], time?: number): void;
   configure?(mixer: string, gain: number): void;
   loadAudio(data: LoadAudioPlayerParams): Promise<boolean>;
   loadAllAudio(dataArray: LoadAudioPlayerParams[]): Promise<boolean | void>;
@@ -246,7 +246,7 @@ export class AudioPlaybackTransport {
       ...this._host.planner.channelsCurrentlyPlaying.keys(),
     ]);
     for (const channel of channels) {
-      this._host.update(channel, [{ control: "stop", now: true }]);
+      this._host.batch(channel, [{ control: "stop", now: true }]);
     }
     this.forgetHeard();
   }
@@ -256,7 +256,7 @@ export class AudioPlaybackTransport {
       return;
     }
     if (this._host.planner.channelsCurrentlyPlaying.get("typewriter")?.size) {
-      this._host.update("typewriter", [{ control: "stop", now: true }]);
+      this._host.batch("typewriter", [{ control: "stop", now: true }]);
     }
     this.settleLoops(this.loopsPlaying());
   }
@@ -327,13 +327,13 @@ export class AudioPlaybackTransport {
         }
       }
       if (fades.length > 0) {
-        this._host.update(channel, fades);
+        this._host.batch(channel, fades);
       }
       const silent = new Set([...keys.keys()].filter((key) => !audible?.get(key)?.looping));
       if (silent.size > 0) {
         void this.restoreChannel(channel, silent, replaced);
       } else if (replaced.length > 0) {
-        this._host.update(
+        this._host.batch(
           channel,
           replaced.map((key) => ({ control: "stop", key, now: true })),
         );
@@ -362,7 +362,7 @@ export class AudioPlaybackTransport {
         }
       }
       if (stops.length > 0) {
-        this._host.update(channel, stops);
+        this._host.batch(channel, stops);
       }
     }
   }
@@ -384,7 +384,7 @@ export class AudioPlaybackTransport {
         }
       }
       if (stops.length > 0) {
-        this._host.update(channel, stops);
+        this._host.batch(channel, stops);
       }
     }
     for (const [channel, keys] of held) {
@@ -405,7 +405,7 @@ export class AudioPlaybackTransport {
           starts.add(key);
         }
       }
-      if (fades.length > 0) this._host.update(channel, fades);
+      if (fades.length > 0) this._host.batch(channel, fades);
       if (starts.size > 0) void this.restoreChannel(channel, starts);
     }
     return { loops, stoppedLoops };
@@ -580,12 +580,12 @@ export class AudioPlaybackTransport {
       .filter(({ loaded }) => loaded)
       .map((item) => this.resolveStartableRestore(channel, epoch, item))
       .filter((update): update is AudioPlayerUpdate => update != null);
-    this._host.update(channel, withStops(readyUpdates));
+    this._host.batch(channel, withStops(readyUpdates));
     for (const late of loading.filter(({ loaded }) => !loaded)) {
       void late.promise.then(() => {
         if (this._host.superseded(epoch) || this.muted()) return;
         const update = this.resolveStartableRestore(channel, epoch, late);
-        if (update) this._host.update(channel, withStops([update]));
+        if (update) this._host.batch(channel, withStops([update]));
       });
     }
   }
@@ -648,10 +648,10 @@ export class AudioPlaybackTransport {
     }
   }
 
-  sendUpdate(channel: string, updates: AudioPlayerUpdate[], time?: number): void {
+  sendBatch(channel: string, updates: AudioPlayerUpdate[], time?: number): void {
     this.hear(channel, updates);
     void this._host.emitSettled(
-      UpdateAudioPlayersMessage.type.request({
+      BatchAudioPlayersMessage.type.request({
         channel,
         updates,
         ...(time != null ? { time } : {}),
@@ -856,7 +856,7 @@ export class AudioPlaybackTransport {
     const id = this._host.nextTriggerId();
     if (this._host.isSimulating()) return id;
     const fire = (time?: number) => {
-      this._host.update(channel, updatesToSend(), time);
+      this._host.batch(channel, updatesToSend(), time);
     };
     if (autoTrigger) {
       const epoch = this._host.getEpoch();
@@ -879,7 +879,7 @@ export class AudioPlaybackTransport {
         const updates = updatesToSend().filter(
           ({ control, key }) => control !== "start" || !key || !loading.has(key),
         );
-        this._host.update(channel, updates, time);
+        this._host.batch(channel, updates, time);
         this.startLoopsOnArrival(channel, loading);
       },
       page: this._host.getPage(),

@@ -1,9 +1,11 @@
-import { BeatMessage } from "@impower/spark-engine/src/game/modules/ui/classes/messages/BeatMessage";
+import { BatchElementsMessage } from "@impower/spark-engine/src/game/modules/ui/classes/messages/BatchElementsMessage";
 import { CreateElementMessage } from "@impower/spark-engine/src/game/modules/ui/classes/messages/CreateElementMessage";
 import { WriteImageMessage } from "@impower/spark-engine/src/game/modules/ui/classes/messages/WriteImageMessage";
 import breakpoints from "@impower/spark-engine/src/game/modules/ui/builtinBreakpoints.json";
 import { afterEach, describe, expect, test } from "vitest";
 import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
+
+let beatNumber = 0;
 
 const SOURCE = `
 
@@ -109,7 +111,7 @@ describe("a picture's exit report on the page (#2777)", () => {
       reportsExit: true,
     });
     const answered = h.game.connection.expect(hide);
-    h.ui.onReceiveNotification(BeatMessage.type.notification({ messages: [hide] } as any));
+    h.ui.onReceiveNotification(BatchElementsMessage.type.notification({ beat: ++beatNumber, messages: [hide] } as any));
 
     expect(await outcome(answered)).toBe("pending");
     animations.finishAll();

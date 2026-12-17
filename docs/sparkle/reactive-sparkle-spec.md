@@ -601,13 +601,13 @@ justified by today's code:
    microtask), **NOT** the per-beat flush: `text.write`/`image.write` straddle
    `await animateElements()` (`UIModule.ts:1099-1106`), so creates and post-animation destroys
    are different time slices. Precedent exists twice: `AnimateElementsMessage.effects[]` and
-   `audio/update` (`UpdateAudioPlayersMessage`).
+   `audio/batch` (`BatchAudioPlayersMessage`).
 2. **[D12] Notifications, not requests (+ fixes a real leak).** Create/Update/Destroy/Observe/
    Unobserve return nothing the engine uses (it mints ids itself). Make them notifications
    (folding into the batch does this automatically). This also fixes a **live bug**: `observe`/
    `unobserve` never send a response, so their resolve/reject callbacks in `Connection`
    (`Connection.ts:128-151`) **leak forever per observed element** — reactive observe churn
-   multiplies it. Keep `AnimateElements` (and `audio/update`) as real requests.
+   multiplies it. Keep `AnimateElements` (and `audio/batch`) as real requests.
 3. **[D13] Consumer id→element map.** `UIManager.getElement` does `querySelector('#'+id)`
    per op (`UIManager.ts:29-34`). Replace with a `Map<id, element>` populated on create,
    deleted on destroy. O(1), free correctness, and the only lookup primitive that ports to
@@ -644,7 +644,7 @@ span/whitespace/text-align decomposition + the per-char reveal (move `process()`
 (rich-text tags cover bold/italic/color; the inline-span layout never crosses the wire).
 
 Why this is the right shape:
-- **Follows the existing audio precedent.** `audio/update` already ships an `AudioInstruction[]`
+- **Follows the existing audio precedent.** `audio/batch` already ships an `AudioInstruction[]`
   and lets the audio manager build players; text should mirror it. The interpreter's output is
   already `Instructions { text/image/audio: Record<target, Instruction[]> }` — we forward that
   semantic output instead of pre-building DOM.
@@ -669,7 +669,7 @@ create→reveal→swap lifecycle), so text rides its own message, not the §9.1 
 
 The D14 pattern generalizes to every *time-sequenced content stream* the interpreter emits per
 beat (`Instructions { text, image, audio, load }`):
-- **audio** already does this (`UpdateAudioPlayersMessage` ships `AudioInstruction[]`; the audio
+- **audio** already does this (`BatchAudioPlayersMessage` ships `AudioInstruction[]`; the audio
   manager builds players) — the precedent.
 - **text** = D14.
 - **image** = next: `image.write` (`UIModule.ts:1529`) currently builds web-only DOM in the

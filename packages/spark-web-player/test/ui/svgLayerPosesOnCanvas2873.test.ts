@@ -10,6 +10,8 @@ import { pictureViewOf } from "../../../spark-dom/src/utils/placePicture";
 import { MorphPlayback, type PictureBitmap, type PictureCanvasContext } from "../../src/app/morph/MorphPlayback";
 import { createDOMHarness, flushMicrotasks, untilShown } from "./domTestHarness";
 
+let beatNumber = 0;
+
 vi.setConfig({ testTimeout: 60_000 });
 
 const SOURCE = `layout main {
@@ -245,18 +247,18 @@ async function setup(recipes: Record<string, MorphRecipe> = RECIPES) {
   });
   playback.placeholders = true;
   playback.reportStill = reports;
-  const ui = h.ui as unknown as { applyBeat: (...args: unknown[]) => void };
-  const apply = ui.applyBeat.bind(h.ui);
-  ui.applyBeat = (...args: unknown[]) => {
+  const ui = h.ui as unknown as { applyBatch: (...args: unknown[]) => void };
+  const apply = ui.applyBatch.bind(h.ui);
+  ui.applyBatch = (...args: unknown[]) => {
     events.push("applied");
     apply(...args);
   };
   let id = 0;
-  const beat = (writes: WriteImageParams[], line = 20) => {
+  const batch = (writes: WriteImageParams[], line = 20) => {
     h.ui.onReceiveNotification({
       jsonrpc: "2.0",
-      method: "ui/beat",
-      params: {
+      method: "ui/batch",
+      params: { beat: ++beatNumber,
         messages: writes.map((params) => ({ jsonrpc: "2.0", id: `write-${++id}`, method: "ui/write-image", params })),
         source: { uri: "file:///main.sd", range: { start: { line, character: 0 }, end: { line, character: 1 } } },
       },
@@ -273,7 +275,7 @@ async function setup(recipes: Record<string, MorphRecipe> = RECIPES) {
     else delete (proto as unknown as Record<string, unknown>)["offsetHeight"];
     if (rect) Object.defineProperty(proto, "getBoundingClientRect", rect);
   };
-  return { h, events, rasterized, reports, beat, playback, layer, shadow, last };
+  return { h, events, rasterized, reports, batch, playback, layer, shadow, last };
 }
 
 type Setup = Awaited<ReturnType<typeof setup>>;
@@ -301,7 +303,7 @@ async function playsFromDrawnPoses(t: Setup, shown: () => Drawn | undefined, art
 describe("a morph on one layer of a multi-layer vector picture is drawn on the picture's canvas from poses drawn before the beat (#2873)", () => {
   test("every pose of the layer is drawn before the beat is applied, the picture's canvas draws the layer from them in its place, and no live view is built", async () => {
     const t = await setup();
-    t.beat([layeredShow("nova-layered")]);
+    t.batch([layeredShow("nova-layered")]);
     await until(() => t.events.includes("applied"), "the beat");
     const applied = t.events.indexOf("applied");
     expect(t.events.slice(0, applied).filter((event) => event.startsWith("rest"))).toEqual([`rest ${SIZE}`, `rest ${SIZE}`]);
@@ -332,7 +334,7 @@ describe("a morph on one layer of a multi-layer vector picture is drawn on the p
 
   test("two layers that each play their own morph are both drawn on the picture's one canvas from poses drawn before the beat", async () => {
     const t = await setup();
-    t.beat([twinShow("nova-twin")], 25);
+    t.batch([twinShow("nova-twin")], 25);
     await until(() => t.events.includes("applied"), "the beat");
     const applied = t.events.indexOf("applied");
     expect(t.events.slice(applied + 1)).toEqual([]);
@@ -376,7 +378,7 @@ describe("a morph on one layer of a multi-layer vector picture is drawn on the p
         });
       },
     });
-    t.beat([layeredShow("nova-layered-wait")], 30);
+    t.batch([layeredShow("nova-layered-wait")], 30);
     await until(() => hold !== undefined, "the first pose to start drawing");
     let released = 0;
     for (let i = 0; i < 40 && !t.events.includes("applied"); i++) {
@@ -398,7 +400,7 @@ describe("a morph on one layer of a multi-layer vector picture is drawn on the p
 describe("an SVG layer with its own morphs inside a picture its own morph drives is drawn on the picture's canvas from poses drawn before the beat (#2873)", () => {
   test("every pose of the SVG layer is drawn before the beat is applied, the picture's canvas draws the layer from them in its slot, and no live view is built", async () => {
     const t = await setup();
-    t.beat([pictureShow("nova-inner")]);
+    t.batch([pictureShow("nova-inner")]);
     await until(() => t.events.includes("applied"), "the beat");
     const applied = t.events.indexOf("applied");
     const poses = t.rasterized.filter((entry) => entry.text !== undefined);
@@ -440,7 +442,7 @@ describe("an SVG layer with its own morphs inside a picture its own morph drives
         });
       },
     });
-    t.beat([pictureShow("nova-inner-wait")], 40);
+    t.batch([pictureShow("nova-inner-wait")], 40);
     await until(() => hold !== undefined, "the first pose to start drawing");
     let released = 0;
     for (let i = 0; i < 40 && !t.events.includes("applied"); i++) {
@@ -464,7 +466,7 @@ describe("an SVG layer with its own morphs inside a picture its own morph drives
       [layeredShow, "nova-layered-zoom"],
     ] as const) {
       const t = await setup();
-      t.beat([write(key)], 47);
+      t.batch([write(key)], 47);
       await until(() => t.events.includes("applied"), "the beat");
       const layer = t.layer();
       const owner = () => (layer.images[0].picture ? layer.images[0].inner[0] : layer.images[0]);
@@ -486,7 +488,7 @@ describe("an SVG layer with its own morphs inside a picture its own morph drives
       [layeredShow, "nova-layered-grow"],
     ] as const) {
       const t = await setup();
-      t.beat([write(key)], 48);
+      t.batch([write(key)], 48);
       await until(() => t.events.includes("applied"), "the beat");
       const layer = t.layer();
       const owner = () => (layer.images[0].picture ? layer.images[0].inner[0] : layer.images[0]);
@@ -563,7 +565,7 @@ describe("an SVG layer with its own morphs inside a picture its own morph drives
     ] as const) {
       const t = await setup({ ...RECIPES, blink: blink({ clips: [] }) });
       t.playback.frameBudget = () => 16 * frame;
-      t.beat([write(key, tween(key))], 49);
+      t.batch([write(key, tween(key))], 49);
       await until(() => t.events.includes("applied"), "the beat");
       const layer = t.layer();
       const owner = () => (layer.images[0].picture ? layer.images[0].inner[0] : layer.images[0]);
@@ -603,7 +605,7 @@ describe("an SVG layer with its own morphs inside a picture its own morph drives
     for (const prepared of [false, true]) {
       const t = await setup({ ...RECIPES, blink: blink({ clips: [] }) });
       t.playback.frameBudget = () => 32 * frame;
-      t.beat([twinShow(`nova-twin-budget-${prepared}`, tween)], 26);
+      t.batch([twinShow(`nova-twin-budget-${prepared}`, tween)], 26);
       await until(() => t.events.includes("applied"), "the beat");
       const layer = t.layer();
       expect(layer.images.map((image: any) => image.poses.sets[0].frames.size > 1)).toEqual([true, true]);
@@ -638,7 +640,7 @@ describe("an SVG layer with its own morphs inside a picture its own morph drives
 
   test("rebuilding the picture keeps the SVG layer's drawn poses, so nothing is drawn again", async () => {
     const t = await setup();
-    t.beat([pictureShow("nova-inner-rebuild")], 45);
+    t.batch([pictureShow("nova-inner-rebuild")], 45);
     await until(() => t.events.includes("applied"), "the beat");
     const layer = t.layer();
     const sets = layer.images[0].inner[0].poses.sets;
@@ -658,7 +660,7 @@ describe("an SVG layer with its own morphs inside a picture its own morph drives
     t.playback.configure({
       rasterizeSvgLayer: (source, natural, w, h, doc) => ((source as unknown as { src?: string }).src ? rasterize(source, natural, w, h, doc) : Promise.resolve(undefined)),
     });
-    t.beat([pictureShow("nova-inner-refused")], 50);
+    t.batch([pictureShow("nova-inner-refused")], 50);
     await until(() => t.events.includes("applied"), "the beat");
     await until(() => t.reports.mock.calls.length > 0, "the warning");
     const canvas = t.layer().images[0].canvas.canvas as HTMLCanvasElement;

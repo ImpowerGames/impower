@@ -136,7 +136,7 @@ export function metronomeRow(beat, onset, timeOrigin, { requireWorker = false } 
     row.sentMinusStamp = round(beat.sentAt - beat.stamp);
     row.transit = round(timeOrigin + beat.arrivedAt - beat.sentAt);
   } else if (requireWorker) {
-    row.failure = "the worker probe recorded no post of the beat's audio/update";
+    row.failure = "the worker probe recorded no post of the beat's audio/batch";
   }
   if (onset) {
     const at = heard(onset.contextTime);
@@ -157,6 +157,12 @@ export function metronomeRow(beat, onset, timeOrigin, { requireWorker = false } 
   return row;
 }
 
+export function imageWrites(entries) {
+  const times = (m) =>
+    m?.method === "ui/write-image" ? (m.params?.time != null ? [m.params.time] : []) : m?.method === "ui/batch" ? (m.params?.messages ?? []).flatMap(times) : [];
+  return entries.flatMap((e) => times(e.m).map((time) => ({ t: e.t, time })));
+}
+
 export function pairMetronome({ keys, beats, writes, anims, onsets, sends = [], timeOrigin, requireWorker = false }) {
   const paired = keys.map((key, i) => {
     const end = keys[i + 1] ?? Infinity;
@@ -169,7 +175,7 @@ export function pairMetronome({ keys, beats, writes, anims, onsets, sends = [], 
       const anim = anims.find((a) => a.fresh && a.setAt >= write.t && a.setAt < end);
       if (anim) flash = { startTime: anim.startTime, setAt: anim.setAt };
     }
-    const sent = sends.find((s) => s.method === "audio/update" && s.time === beat.stamp);
+    const sent = sends.find((s) => s.method === "audio/batch" && s.time === beat.stamp);
     return { beat: { ...beat, flash, sentAt: sent?.at }, extra: mine.length - 1 };
   });
   const played = paired.filter((p) => p.beat);
@@ -262,12 +268,12 @@ function installProbe() {
       return receive(m);
     };
     const audio = app.audio;
-    const onUpdate = audio.onUpdateAudioPlayers.bind(audio);
+    const onBatch = audio.onBatchAudioPlayers.bind(audio);
     let current = null;
-    audio.onUpdateAudioPlayers = (params) => {
+    audio.onBatchAudioPlayers = (params) => {
       current = params.time != null && params.channel === "sound" ? { stamp: params.time, arrivedAt: performance.now() } : null;
       try {
-        return onUpdate(params);
+        return onBatch(params);
       } finally {
         current = null;
       }
@@ -427,19 +433,23 @@ export async function runMetronome(page, frame, workers, options) {
   const from = await frame.evaluate(() => ({ keys: window.__timing.keys.length, beats: window.__timing.beats.length, anims: window.__timing.anims.length, at: window.__timing.timeOrigin + performance.now() }));
   await frame.evaluate(({ total, interval }) => window.__timing.pressOnGrid(total, interval), { total, interval });
   await page.waitForTimeout(1000);
-  const read = await frame.evaluate((from) => {
+  const { messages, ...read } = await frame.evaluate((from) => {
     const T = window.__timing;
+    const shape = (m) => ({
+      method: m?.method,
+      params: { time: m?.params?.time, messages: m?.method === "ui/batch" ? (m.params?.messages ?? []).map(shape) : undefined },
+    });
     return {
       keys: T.keys.slice(from.keys),
       beats: T.beats.slice(from.beats),
       anims: T.anims.slice(from.anims),
       onsets: T.tap.onsets.map((o) => ({ frame: o.frame, contextTime: o.contextTime, peak: o.peak })),
-      writes: T.messages.filter((e) => e.m.method === "ui/write-image" && e.m.params?.time != null).map((e) => ({ t: e.t, time: e.m.params.time })),
+      messages: T.messages.filter((e) => e.m.method === "ui/write-image" || e.m.method === "ui/batch").map((e) => ({ t: e.t, m: shape(e.m) })),
       timeOrigin: T.timeOrigin,
     };
   }, from);
   const sends = (await workerSends(workers, from.at)).filter((s) => s.channel === "sound" && s.time != null);
-  return metronomeSamples(pairMetronome({ ...read, sends, requireWorker: options.requireWorker }), total, options.warmup);
+  return metronomeSamples(pairMetronome({ ...read, writes: imageWrites(messages), sends, requireWorker: options.requireWorker }), total, options.warmup);
 }
 
 async function runOnce(options, deps, scratch) {

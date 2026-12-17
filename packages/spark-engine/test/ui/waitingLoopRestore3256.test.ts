@@ -61,16 +61,16 @@ const tick = (deltaMS = 0) => ({ deltaMS }) as Clock;
 
 const starts = (messages: any[], key = "audio.theme") =>
   flattenMessages(messages)
-    .filter((m) => m.method === "audio/update" && m.params?.channel === "music")
+    .filter((m) => m.method === "audio/batch" && m.params?.channel === "music")
     .flatMap((m) =>
       (m.params.updates ?? [])
         .filter((u: any) => u.control === "start" && u.key === key)
         .map((u: any) => ({ to: u.to ?? 1, time: m.params.time })),
     );
 
-const timedBeat = (messages: any[]) =>
+const timedBatch = (messages: any[]) =>
   flattenMessages(messages).find(
-    (m) => m.method === "ui/beat" && m.params?.time != null,
+    (m) => (m.method === "ui/batch" && m.params?.beat !== undefined) && m.params?.time != null,
   );
 
 const harness = (source: string) =>
@@ -95,7 +95,7 @@ async function waitOnPicture(h: Harness) {
   const coordinator = new Coordinator(h.game, h.nextBeat()!);
   await step(coordinator, h);
   expect(h.heldAssetLoadCount()).toBeGreaterThan(0);
-  expect(timedBeat(h.messages)).toBeUndefined();
+  expect(timedBatch(h.messages)).toBeUndefined();
   return coordinator;
 }
 
@@ -121,7 +121,7 @@ describe("a looping sound across a page reconnect while a line waits to start (#
     expect(starts(h.messages)).toEqual([]);
 
     await step(coordinator, h, true);
-    const played = timedBeat(h.messages);
+    const played = timedBatch(h.messages);
     expect(played).toBeDefined();
     expect(starts(h.messages)).toEqual([{ to: 1, time: played.params.time }]);
   });
@@ -137,11 +137,11 @@ describe("a looping sound across a page reconnect while a line waits to start (#
       void h.reconnect();
       await step(coordinator, h);
       expect(starts(h.messages)).toEqual([]);
-      expect(timedBeat(h.messages)).toBeUndefined();
+      expect(timedBatch(h.messages)).toBeUndefined();
     }
 
     await step(coordinator, h, true);
-    const played = timedBeat(h.messages);
+    const played = timedBatch(h.messages);
     expect(played).toBeDefined();
     expect(starts(h.messages)).toEqual([{ to: 1, time: played.params.time }]);
   });
@@ -163,7 +163,7 @@ describe("a looping sound across a page reconnect while a line waits to start (#
       void h.reconnect();
       await flushMicrotasks(60);
 
-      expect(timedBeat(h.messages)).toBeUndefined();
+      expect(timedBatch(h.messages)).toBeUndefined();
       expect(starts(h.messages, "audio.next_theme")).toEqual([]);
       expect(starts(h.messages)).toEqual([{ to: 1, time: undefined }]);
     },
@@ -199,7 +199,7 @@ end
       await flushMicrotasks(20);
       h.game.update(tick(16));
     }
-    const played = timedBeat(h.messages);
+    const played = timedBatch(h.messages);
     expect(played).toBeDefined();
     expect(starts(h.messages)).toEqual([
       { to: 1, time: undefined },
@@ -239,7 +239,7 @@ end
       await flushMicrotasks(20);
       h.game.update(tick(16));
     }
-    expect(timedBeat(h.messages)).toBeUndefined();
+    expect(timedBatch(h.messages)).toBeUndefined();
     expect(
       h.heldAudioLoads().some((m) => m.params?.key === "audio.next_theme"),
     ).toBe(true);
@@ -253,7 +253,7 @@ end
     const h = harness(SKIPPED_THEN_WAITING);
     await skipToSuccessorWait(h);
 
-    expect(timedBeat(h.messages)).toBeUndefined();
+    expect(timedBatch(h.messages)).toBeUndefined();
     expect(starts(h.messages)).toEqual([{ to: 1, time: undefined }]);
     expect(starts(h.messages, "audio.next_theme")).toEqual([]);
   });
@@ -266,7 +266,7 @@ end
     h.holdAudioLoads(false);
     void h.reconnect();
     await flushMicrotasks(60);
-    expect(timedBeat(h.messages)).toBeUndefined();
+    expect(timedBatch(h.messages)).toBeUndefined();
     expect(starts(h.messages)).toEqual([{ to: 1, time: undefined }]);
     expect(starts(h.messages, "audio.next_theme")).toEqual([]);
   });
@@ -288,7 +288,7 @@ end
     void h.reconnect();
     await flushMicrotasks(60);
     await step(coordinator, h, true);
-    expect(timedBeat(h.messages)).toBeDefined();
+    expect(timedBatch(h.messages)).toBeDefined();
     expect(starts(h.messages)).toEqual([]);
     expect(
       h.heldAudioLoads().some((m) => m.params?.key === "audio.theme"),
@@ -350,7 +350,7 @@ end
 
   const musicBatches = (messages: any[]) =>
     flattenMessages(messages)
-      .filter((m) => m.method === "audio/update" && m.params?.channel === "music")
+      .filter((m) => m.method === "audio/batch" && m.params?.channel === "music")
       .map((m) =>
         (m.params.updates ?? []).map((u: any) => [u.control, u.key]),
       )
@@ -590,7 +590,7 @@ end
 
     expect(h.releaseAudioLoads(themeLoads())).toBe(1);
     await flushMicrotasks(60);
-    expect(timedBeat(h.messages)).toBeUndefined();
+    expect(timedBatch(h.messages)).toBeUndefined();
     expect(starts(h.messages, "audio.next_theme")).toEqual([]);
     expect(starts(h.messages)).toEqual([{ to: 1, time: undefined }]);
   });
