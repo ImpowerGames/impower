@@ -36,7 +36,7 @@ import { IDENTITY, multiply, type Affine } from "../../../../sparkdown/src/morph
 import { computedMotionPose, type MotionBox, type MotionPose } from "./motionPose";
 import { cssLength, layerPaint, splitTopLevel, type LayerBoxes, type LayerPaint } from "./pictureLayers";
 import { dataUrlBytes, pictureFileComplete, pictureFileTraits, streamInflate } from "./pictureFileTraits";
-import { browserSvgLayerRasterizer, readSvgLayer, type SvgLayerRaster, type SvgLayerRasterizer, type SvgLayerSource } from "./svgLayerFile";
+import { browserSvgLayerRasterizer, fittedDraw, readSvgLayer, svgContentRect, type SvgLayerRaster, type SvgLayerRasterizer, type SvgLayerSource } from "./svgLayerFile";
 
 export type { MorphImageContent, MorphLayerPlay };
 
@@ -59,6 +59,7 @@ export interface PictureCanvasContext {
   setTransform(a: number, b: number, c: number, d: number, e: number, f: number): void;
   clearRect(x: number, y: number, width: number, height: number): void;
   drawImage(image: CanvasImageSource, x: number, y: number, width: number, height: number): void;
+  drawImage(image: CanvasImageSource, sx: number, sy: number, sw: number, sh: number, x: number, y: number, width: number, height: number): void;
   globalAlpha: number;
   imageSmoothingEnabled: boolean;
   globalCompositeOperation?: string;
@@ -689,14 +690,13 @@ export function fixedSize(natural: { width: number; height: number }, view: (Win
   const across = screen && screen.width > 0 ? screen.width * dpr : natural.width;
   const down = screen && screen.height > 0 ? screen.height * dpr : natural.height;
   const fit = Math.min(across / Math.max(1, natural.width), down / Math.max(1, natural.height)) * Math.max(1, Number.isFinite(reach) ? reach : 1);
-  let width = Math.max(1, natural.width * fit);
-  let height = Math.max(1, natural.height * fit);
-  if (width * height > MAX_CANVAS_PIXELS) {
-    const shrink = Math.sqrt(MAX_CANVAS_PIXELS / (width * height));
-    width *= shrink;
-    height *= shrink;
-  }
-  return { width: Math.max(1, Math.floor(width)), height: Math.max(1, Math.floor(height)) };
+  return cappedSize(natural.width * fit, natural.height * fit);
+}
+
+function cappedSize(width: number, height: number): { width: number; height: number } {
+  const area = Math.max(1, width) * Math.max(1, height);
+  const shrink = area > MAX_CANVAS_PIXELS ? Math.sqrt(MAX_CANVAS_PIXELS / area) : 1;
+  return { width: Math.max(1, Math.floor(Math.max(1, width) * shrink)), height: Math.max(1, Math.floor(Math.max(1, height) * shrink)) };
 }
 
 const HOST_STYLE = "position:absolute;inset:0;overflow:hidden;pointer-events:none;mix-blend-mode:normal";
@@ -1895,6 +1895,27 @@ export class MorphLayer {
     this.held = true;
   }
 
+  release() {
+    if (!this.held) return;
+    this.held = false;
+    for (const image of this.images) {
+      if (image.resume === undefined) continue;
+      const again = this.continuation(image);
+      if (again && again.ref === image.drawn) {
+        image.turned = again.turned;
+        image.resume = again.offset;
+        this.turnAgain(image, again);
+      }
+    }
+    if (this.active && !this.stale) this.startChanges();
+  }
+
+  refit() {
+    if (!this.active || !this.span.isConnected) return;
+    this.measureStyle();
+    this.relayout();
+  }
+
   protected continuation(image: ImageState): { ref: MorphRef; turned: boolean; offset: number; layer: MorphLayer; image: ImageState } | undefined {
     const [entry, extra] = image.plays;
     if (this.kind !== "background" || extra || image.inner.length || !entry?.occurrence || entry.play.timing.trigger !== "change") return undefined;
@@ -1965,6 +1986,18 @@ export class MorphLayer {
       }
     }
     return departs;
+  }
+
+  protected turnAgain(image: ImageState, from: { layer: MorphLayer; image: ImageState }) {
+    const still = this.stills.find((entry) => entry.unders.includes(image));
+    if (!still?.picture.vector) return;
+    const index = image.layer - still.layer;
+    const source = this.turnSource(from);
+    this.dropDeparture(still, index);
+    if (!source) return;
+    const entry: Departure = { source, width: source.width, height: source.height, generation: 0 };
+    (still.departs ??= new Map()).set(index, entry);
+    this.acquireDeparture(still, index, entry, source);
   }
 
   protected turnSource(from: { layer: MorphLayer; image: ImageState }): DepartureSource | undefined {
@@ -2258,6 +2291,14 @@ export class MorphLayer {
 
   protected rasterSize(natural: { width: number; height: number }): { width: number; height: number } {
     return fixedSize(natural, this.span.ownerDocument.defaultView as (Window & typeof globalThis) | null, Math.max(1, this.sizing.zoom) * this.sizing.scale);
+  }
+
+  protected vectorRasterSize(bitmap: { width: number; height: number; vector?: SvgLayerSource }): { width: number; height: number } {
+    const size = this.rasterSize(bitmap);
+    const fit = bitmap.vector?.fit;
+    if (!fit) return size;
+    const content = svgContentRect(fit, size.width, size.height);
+    return cappedSize(content.width, content.height);
   }
 
   protected reach(): number {
@@ -2628,10 +2669,10 @@ export class MorphLayer {
         entry.picture.files.every((file, index) => file.src === picture.files[index]!.src),
     );
     if (!still) return this.morphOutline(picture);
-    if (still.broken || this.arealess) return { state: "css" };
+    if (still.broken) return { state: "css" };
     if (still.undrawn) return { state: "none" };
     const files = still.files;
-    const unready = { state: still.late ? "none" : "waiting" } as const;
+    const unready = this.arealess ? ({ state: "css" } as const) : ({ state: still.late ? "none" : "waiting" } as const);
     if (still.loading || !files) return unready;
     const layers: OutlineLayer[] = [...files.bitmaps.keys()]
       .sort((a, b) => a - b)
@@ -2642,9 +2683,9 @@ export class MorphLayer {
   protected morphOutline(picture: LayeredPicture): OutlineSource | undefined {
     const image = this.images.find((entry) => entry.picture && entry.layer === picture.layer && entry.span === picture.span);
     if (!image?.picture) return undefined;
-    if (this.uncomposited(image) || this.arealess) return { state: "css" };
+    if (this.uncomposited(image)) return { state: "css" };
     const files = image.files;
-    if (!files) return { state: image.reported ? "none" : "waiting" };
+    if (!files) return this.arealess ? { state: "css" } : { state: image.reported ? "none" : "waiting" };
     const layers: OutlineLayer[] = [];
     for (const file of picture.files) {
       const index = image.picture.files.findIndex((entry) => entry.src === file.src);
@@ -2994,28 +3035,19 @@ export class MorphLayer {
     const boxSize = `${area.width}x${area.height}`;
     const painted = views.some((view) => view.painted !== undefined);
     const resized = views.some((view) => view.boxSize !== boxSize);
-    if (painted && !this.settling) {
-      for (const view of views) {
-        const last = view.still;
-        if (!last || !resized) continue;
-        const blended = view.segment.blend !== "normal" ? `;mix-blend-mode:${view.segment.blend}` : "";
-        const style = `position:absolute;left:${last.left}px;top:${last.top}px;width:${area.width}px;height:${area.height}px${blended}`;
-        if (view.box.getAttribute("style") !== style) view.box.setAttribute("style", style);
-      }
+    if (painted && !this.settling && !resized) {
       const grows = views.some((view) => {
         const last = view.still;
         if (!last) return false;
         const wanted = this.stillBacking(still, plans, { width: last.backing.w / last.unitX, height: last.backing.h / last.unitY }, dpr);
         return wanted.w > last.backing.w || wanted.h > last.backing.h;
       });
-      if (resized || grows) this.settleSoon();
-      if (!resized) {
-        for (const view of views) {
-          if (view.still) {
-            view.still = { ...view.still, plans: view.segment.layers.map((index) => plans[index]!) };
-            this.wantRasters(still, view, view.still);
-            this.paintStill(view, view.still, still);
-          }
+      if (grows) this.settleSoon();
+      for (const view of views) {
+        if (view.still) {
+          view.still = { ...view.still, plans: view.segment.layers.map((index) => plans[index]!) };
+          this.wantRasters(still, view, view.still);
+          this.paintStill(view, view.still, still);
         }
       }
       return;
@@ -3081,7 +3113,7 @@ export class MorphLayer {
     const plan = paint.plans[at];
     if (!bitmap?.vector || !plan) return undefined;
     if (!(plan.pattern?.tile ?? plan.tiles[0])) return undefined;
-    return this.rasterSize({ width: bitmap.width, height: bitmap.height });
+    return this.vectorRasterSize(bitmap);
   }
 
   protected wantRasters(still: StillPicture, view: StillCanvas, paint: StillPaint) {
@@ -3230,7 +3262,7 @@ export class MorphLayer {
       }
       const pattern = plan.pattern;
       const sample = pattern?.tile ?? plan.tiles[0];
-      if ("imageSmoothingQuality" in context) context.imageSmoothingQuality = sample && sample.width < bitmap.width ? "high" : "low";
+      if ("imageSmoothingQuality" in context) context.imageSmoothingQuality = sample && sample.width < (sizes.get(layer)?.width ?? bitmap.width) ? "high" : "low";
       let filled = false;
       if (pattern && context.createPattern && context.fillRect && Matrix) {
         const periodX = pattern.repeatX ? pattern.stepX : pattern.tile.width;
@@ -3827,15 +3859,9 @@ export class MorphLayer {
     const dpr = win?.devicePixelRatio && win.devicePixelRatio > 0 ? win.devicePixelRatio : 1;
     const rectKey = `${rect.x},${rect.y},${rect.width},${rect.height}`;
     const snapped = view.snap;
-    if (snapped && !this.settling && view.painted !== undefined) {
-      if (snapped.rect !== rectKey) {
-        const style = `position:absolute;left:${rect.x}px;top:${rect.y}px;width:${rect.width}px;height:${rect.height}px;overflow:hidden`;
-        if (view.box.getAttribute("style") !== style) view.box.setAttribute("style", style);
-        this.settleSoon();
-      } else {
-        const wanted = this.canvasBacking(view, snapped.width, snapped.height, dpr);
-        if (wanted.w > view.canvas.width || wanted.h > view.canvas.height) this.settleSoon();
-      }
+    if (snapped && !this.settling && view.painted !== undefined && snapped.rect === rectKey) {
+      const wanted = this.canvasBacking(view, snapped.width, snapped.height, dpr);
+      if (wanted.w > view.canvas.width || wanted.h > view.canvas.height) this.settleSoon();
       this.paint(view);
       return;
     }
@@ -3853,7 +3879,7 @@ export class MorphLayer {
     view.backing = { width: w, height: h };
     for (const [file, raster] of view.files.rasters) {
       const bitmap = view.files.bitmaps.get(file);
-      raster.want = bitmap ? this.rasterSize(bitmap) : { width: raster.width, height: raster.height };
+      raster.want = bitmap ? this.vectorRasterSize(bitmap) : { width: raster.width, height: raster.height };
       this.refitRaster(view.files, file, raster);
     }
     const image = this.images.find((entry) => entry.canvas === view);
@@ -3972,7 +3998,7 @@ export class MorphLayer {
       context.setTransform(a, (b * sy) / sx, (c * sx) / sy, d, e * sx, f * sy);
     }
     const raster = layer.pose?.image ?? files.rasters.get(layer.file)?.image;
-    if (raster) context.drawImage(raster, 0, 0, canvas.width, canvas.height);
+    if (raster) drawFitted(context, raster, bitmap.vector, bitmap, 0, 0, canvas.width, canvas.height);
     else drawPicture(context, bitmap, 0, 0, canvas.width, canvas.height);
     if (layer.matrix) context.setTransform(1, 0, 0, 1, 0, 0);
     context.globalAlpha = 1;
@@ -4404,6 +4430,7 @@ function clearCanvas(context: PictureCanvasContext, canvas: HTMLCanvasElement, s
   context.globalAlpha = 1;
   context.clearRect(0, 0, canvas.width, canvas.height);
   context.imageSmoothingEnabled = smooth;
+  if (smooth && "imageSmoothingQuality" in context) context.imageSmoothingQuality = "high";
 }
 
 function styleSnapshot(computed: CSSStyleDeclaration, settled: boolean): CSSStyleDeclaration {
@@ -4459,10 +4486,25 @@ function inert(root: Element) {
   }
 }
 
+function drawnSize(image: CanvasImageSource, fallback: { width: number; height: number }): { width: number; height: number } {
+  const { width, height } = image as { width?: unknown; height?: unknown };
+  return typeof width === "number" && typeof height === "number" && width > 0 && height > 0 ? { width, height } : fallback;
+}
+
+function drawFitted(context: Pick<PictureCanvasContext, "drawImage">, image: CanvasImageSource, vector: SvgLayerSource | undefined, natural: { width: number; height: number }, x: number, y: number, width: number, height: number) {
+  const fitted = fittedDraw(vector?.fit, drawnSize(image, natural), x, y, width, height);
+  if (!fitted) {
+    context.drawImage(image, x, y, width, height);
+    return;
+  }
+  const { source, target } = fitted;
+  if (source.width > 0 && source.height > 0) context.drawImage(image, source.x, source.y, source.width, source.height, target.x, target.y, target.width, target.height);
+}
+
 function drawPicture(context: Pick<PictureCanvasContext, "drawImage">, bitmap: PictureBitmap, x: number, y: number, width: number, height: number) {
   const box = bitmap.box;
   if (!box) {
-    context.drawImage(bitmap.image, x, y, width, height);
+    drawFitted(context, bitmap.image, bitmap.vector, bitmap, x, y, width, height);
     return;
   }
   if ((bitmap.image as { width?: unknown }).width === 0) return;

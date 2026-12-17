@@ -180,9 +180,11 @@ interface PendingBeat {
 interface LaterDrawing {
   layers: MorphLayer[];
   pictures: Map<MorphLayer, string>;
+  waits: Set<MorphLayer>;
   srcs: string[];
   notes: Set<string>;
   late: Set<string>;
+  overdue: Set<string>;
   release: () => void;
 }
 
@@ -520,18 +522,44 @@ type MountArgs = Parameters<MorphPlayback["mount"]>;
 
 interface LeftOut {
   srcs: Set<string>;
-  redraws: Map<MorphLayer, { group: MorphGroup }>;
+  redraws: Map<MorphLayer, { group: MorphGroup; staged?: MorphLayer }>;
 }
 
-const STAGE_STYLE = "position:absolute;left:0;top:0;width:0;height:0;overflow:hidden;visibility:hidden;pointer-events:none;contain:strict";
+const STAGE_STYLE = "position:fixed;left:0;top:0;width:0;height:0;overflow:hidden;visibility:hidden;pointer-events:none;contain:strict";
 
-const STAGED_SPAN_STYLE = "position:absolute;left:0;top:0;width:64px;height:64px;display:block";
+const STAGED_SPAN_STYLE: readonly [string, string][] = [
+  ["position", "absolute"],
+  ["left", "0px"],
+  ["top", "0px"],
+  ["width", "64px"],
+  ["height", "64px"],
+  ["display", "block"],
+];
 
 interface StagedPicture {
   morph?: MorphImageContent;
   background: string;
   imageNames: string;
   pictures?: LayeredPicture[];
+}
+
+interface StagedSlot {
+  property: "background_image" | "mask_image";
+  base: string;
+}
+
+interface PreparedSpan {
+  span: HTMLElement;
+  layer: MorphLayer;
+  group: MorphGroup;
+  property: string;
+  base: string;
+}
+
+function unstage(span: HTMLElement): void {
+  for (const [name] of STAGED_SPAN_STYLE) {
+    span.style.removeProperty(name);
+  }
 }
 
 type PictureSpan = HTMLElement & { __sdSrcs?: string[] };
@@ -1222,6 +1250,13 @@ export default class UIManager extends Manager {
     this.liftVeil();
     this._beatMarks.clear();
     this.releasePins();
+    for (const entries of this._prepared.values()) {
+      for (const { layer } of entries) {
+        layer.dispose();
+      }
+    }
+    this._prepared.clear();
+    this._adopted = [];
     this._stage?.remove();
     this._stage = undefined;
     clearTimeout(this._clearingTimer);
@@ -2148,25 +2183,45 @@ export default class UIManager extends Manager {
     }
   }
 
-  protected stageRedraws(notes: Set<string>): MorphLayer[] {
+  protected redrawSpan(old: HTMLElement, property: string, background: string, parent: HTMLElement): PictureSpan {
+    const span = old.cloneNode(false) as PictureSpan;
+    for (const img of Array.from(old.querySelectorAll(":scope > img.object"))) {
+      span.appendChild(img.cloneNode(false));
+    }
+    span.style.removeProperty("mask-size");
+    this.applyStyle(span, { [property]: pictureStyleValue(property, background) });
+    parent.appendChild(span);
+    return span;
+  }
+
+  protected stageRedraws(): MorphLayer[] {
     const overlay = this.app.overlay;
     const leftOut = overlay && leftOutOf.get(overlay);
+    const morphs = this.morphs;
+    const stage = this.stageSlot();
+    if (!leftOut || !morphs || !stage) {
+      return [];
+    }
+    const groups = new Map<MorphGroup, MorphGroup>();
     const layers: MorphLayer[] = [];
-    for (const [layer] of leftOut?.redraws ?? []) {
+    for (const [layer, redraw] of leftOut.redraws) {
       const args = mountArgs.get(layer);
       if (!args || !layer.active || !layer.span.isConnected) {
         continue;
       }
-      const [span, morph, background, kind, , , pictures, , ahead] = args;
-      layers.push(
-        ...this.stageLayers(
-          { morph, background, imageNames: span.getAttribute("image") ?? "", pictures: pictures ?? [] },
-          [kind],
-          `redraw:${kind}`,
-          { zoom: ahead?.reach?.zoom ?? 1, scale: ahead?.reach?.scale ?? 1 },
-          { notes },
-        ),
-      );
+      if (redraw.staged?.active && redraw.staged.span.parentElement === stage) {
+        layers.push(redraw.staged);
+        continue;
+      }
+      const [old, morph, background, kind, base, , pictures, , ahead] = args;
+      const span = this.redrawSpan(old, kind === "mask" ? "mask_image" : "background_image", background, stage);
+      for (const [name, value] of STAGED_SPAN_STYLE) {
+        span.style.setProperty(name, value);
+      }
+      const group = groups.get(redraw.group) ?? new MorphGroup();
+      groups.set(redraw.group, group);
+      redraw.staged = mountPicture(morphs, span, morph, background, kind, base, group, pictures, true, ahead?.reach ? { reach: ahead.reach } : {});
+      layers.push(redraw.staged);
     }
     return layers;
   }
@@ -2185,12 +2240,24 @@ export default class UIManager extends Manager {
       }
       const [, morph, background, kind, base, , pictures, , ahead] = args;
       const property = kind === "mask" ? "mask_image" : "background_image";
-      const span = old.cloneNode(false) as PictureSpan & { __sdPicture?: string };
-      for (const img of Array.from(old.querySelectorAll(":scope > img.object"))) {
-        span.appendChild(img.cloneNode(false));
+      const staged = redraw.staged?.active && redraw.staged.span.parentElement === this._stage ? redraw.staged : undefined;
+      let span: PictureSpan & { __sdPicture?: string };
+      if (staged) {
+        span = staged.span as PictureSpan;
+        const drawn = ["background-image", "mask-image", "mask-size"].map((name) => [name, span.style.getPropertyValue(name)] as const);
+        span.style.cssText = old.style.cssText;
+        for (const [name, value] of drawn) {
+          if (value) {
+            span.style.setProperty(name, value);
+          } else {
+            span.style.removeProperty(name);
+          }
+        }
+        old.after(span);
+      } else {
+        span = this.redrawSpan(old, property, background, old.parentElement!);
+        old.after(span);
       }
-      span.style.removeProperty("mask-size");
-      this.applyStyle(span, { [property]: pictureStyleValue(property, background) });
       span.__sdSrcs = old.__sdSrcs;
       span.__sdPicture = (old as PictureSpan & { __sdPicture?: string }).__sdPicture;
       setShown(span, shownOf(old));
@@ -2198,10 +2265,13 @@ export default class UIManager extends Manager {
       if (this._clearing.delete(old)) {
         this._clearing.add(span);
       }
-      old.after(span);
-      const group = groups.get(redraw.group) ?? new MorphGroup();
-      groups.set(redraw.group, group);
-      mountPicture(morphs, span, morph, background, kind, base, group, pictures, false, ahead?.reach ? { reach: ahead.reach } : {});
+      if (staged) {
+        staged.release();
+      } else {
+        const group = groups.get(redraw.group) ?? new MorphGroup();
+        groups.set(redraw.group, group);
+        mountPicture(morphs, span, morph, background, kind, base, group, pictures, false, ahead?.reach ? { reach: ahead.reach } : {});
+      }
       for (const animation of old.getAnimations?.() ?? []) {
         const effect = animation.effect as KeyframeEffect | null;
         if (effect?.target === old) {
@@ -2296,11 +2366,7 @@ export default class UIManager extends Manager {
           if (overlay.__sdBeat !== pending || !pending.drawing) {
             return;
           }
-          for (const layer of lateLayers) {
-            if (!layer.drawn) {
-              layer.overdue();
-            }
-          }
+          this.overdueLater(pending.later, lateLayers);
           if (pending.drawing.every((layer) => layer.drawn)) {
             landed();
           }
@@ -2312,12 +2378,8 @@ export default class UIManager extends Manager {
           if (overlay.__sdBeat !== pending || !pending.drawing) {
             return;
           }
+          this.overdueLater(pending.later, pending.drawing);
           this.noteLate(pending.later);
-          for (const layer of pending.drawing) {
-            if (!layer.drawn) {
-              layer.overdue();
-            }
-          }
           landed();
         }, seconds * 1000);
       }
@@ -2410,16 +2472,17 @@ export default class UIManager extends Manager {
 
   protected stageSlot(): HTMLElement | undefined {
     const overlay = this.app.overlay;
-    const parent = overlay?.parentElement;
-    if (!overlay || !parent) {
+    const root = overlay?.parentElement ? overlay.ownerDocument.documentElement : undefined;
+    if (!overlay || !root) {
       return undefined;
     }
-    if (this._stage?.parentElement !== parent) {
+    if (this._stage?.parentElement !== root) {
       this._stage?.remove();
       const stage = overlay.ownerDocument.createElement("div");
       stage.setAttribute("aria-hidden", "true");
+      stage.setAttribute("inert", "");
       stage.setAttribute("style", STAGE_STYLE);
-      parent.appendChild(stage);
+      root.appendChild(stage);
       this._stage = stage;
     }
     return this._stage;
@@ -2427,80 +2490,125 @@ export default class UIManager extends Manager {
 
   protected stageLayers(
     picture: StagedPicture,
-    kinds: readonly ("background" | "mask")[],
-    base: string,
+    slots: readonly StagedSlot[],
     reach: { zoom: number; scale: number },
-    options: { forecast?: number; notes?: Set<string> } = {},
-  ): MorphLayer[] {
+    options: { forecast?: number; notes?: Set<string>; quiet?: boolean } = {},
+  ): PreparedSpan[] {
     const morphs = this.morphs;
     const stage = this.stageSlot();
-    if (!morphs || !stage || (!picture.morph && !(picture.pictures?.length ?? 0))) {
+    if (!morphs || !stage || slots.length === 0 || (!picture.morph && !(picture.pictures?.length ?? 0))) {
       return [];
     }
     const group = new MorphGroup();
-    return kinds.map((kind) => {
-      const property = kind === "mask" ? "mask_image" : "background_image";
+    return slots.map(({ property, base }) => {
       const span = createImageElement(stage, property, picture.background, picture.imageNames, [], this.applyStyle.bind(this));
-      span.setAttribute("style", `${span.getAttribute("style") ?? ""};${STAGED_SPAN_STYLE}`);
-      return mountPicture(
+      for (const [name, value] of STAGED_SPAN_STYLE) {
+        span.style.setProperty(name, value);
+      }
+      const layer = mountPicture(
         morphs,
         span,
         picture.morph ?? { plays: [], epoch: 0 },
         picture.background,
-        kind,
-        `${base}:${property}`,
+        property === "mask_image" ? "mask" : "background",
+        base,
         group,
         picture.pictures ?? [],
         true,
-        { reach, quiet: true, ...options },
+        { reach, ...options },
       );
+      return { span, layer, group, property, base };
     });
   }
 
-  protected stagedKinds(target: string, ops: readonly IMessage[] = []): ("background" | "mask")[] {
-    const targets = this.findTargetElements(target).filter((el) => el.isConnected);
-    const masked =
-      targets.length > 0 ? targets.some((el) => this.getContentElements(el, "mask").length > 0) : this.createsMask(target, ops);
-    return masked ? ["background", "mask"] : ["background"];
-  }
-
-  protected createsMask(target: string, ops: readonly IMessage[]): boolean {
-    const made = new Map<string, { parent: string | null; name: string }>();
+  protected stagedSlots(target: string, elements: string[] | undefined, ops: readonly IMessage[]): StagedSlot[][] {
+    const shown = this.writeTargets(target, elements).filter((el) => el.isConnected);
+    if (shown.length > 0) {
+      return shown.map((targetEl) => {
+        const id = (targetEl as any).__sdId ?? target;
+        return this.pictureTargets(targetEl).flatMap(({ els, property }) =>
+          els.map((_, index): StagedSlot => ({ property: property as StagedSlot["property"], base: `${id}:${property}:${index}` })),
+        );
+      });
+    }
+    const made = new Map<string, { parent: string | null; name: string[] }>();
     for (const op of ops) {
       if (CreateElementMessage.type.isRequest(op as RequestMessage)) {
         const { element, parent, name } = (op as RequestMessage<string, { element: string; parent: string | null; name: string }>).params;
-        made.set(element, { parent, name });
+        made.set(element, { parent, name: (name ?? "").split(" ") });
       }
     }
-    for (const { parent, name } of made.values()) {
-      if (name !== "mask") {
-        continue;
-      }
-      for (let at = parent; at != null; at = made.get(at)?.parent ?? null) {
-        const owner = made.get(at);
-        if (!owner) {
-          break;
-        }
-        if (owner.name.split(" ").includes(target)) {
-          return true;
-        }
+    const created = [...made].filter(([, { name }]) => name.includes(target));
+    const slots = created.map(([id]) => {
+      const children = [...made].filter(([, child]) => child.parent === id);
+      return (["image", "mask"] as const).flatMap((kind) =>
+        children
+          .filter(([, child]) => child.name.includes(kind))
+          .map((_, index): StagedSlot => {
+            const property = kind === "mask" ? "mask_image" : "background_image";
+            return { property, base: `${id}:${property}:${index}` };
+          }),
+      );
+    });
+    return slots.some((list) => list.length > 0) ? slots : [[{ property: "background_image", base: `${target}:background_image:0` }]];
+  }
+
+  protected kindsOf(slots: StagedSlot[][], prefix: string): StagedSlot[] {
+    const first = new Map<string, StagedSlot>();
+    for (const slot of slots.flat()) {
+      if (!first.has(slot.property)) {
+        first.set(slot.property, { property: slot.property, base: `${prefix}:${slot.base}` });
       }
     }
-    return false;
+    return [...first.values()];
+  }
+
+  protected _prepared = new Map<WriteImageInstruction, PreparedSpan[]>();
+
+  protected _adopted: MorphLayer[] = [];
+
+  protected preparedGroup(instruction: WriteImageInstruction, id: string): MorphGroup | undefined {
+    const stage = this._stage;
+    return this._prepared.get(instruction)?.find((entry) => entry.base.startsWith(`${id}:`) && entry.layer.active && !!stage && entry.span.parentElement === stage)?.group;
+  }
+
+  protected refitAdopted(): void {
+    const adopted = this._adopted;
+    this._adopted = [];
+    for (const layer of adopted) {
+      layer.refit();
+    }
+  }
+
+  protected takePrepared(instruction: WriteImageInstruction, property: string, base: string, contentEl: HTMLElement): PreparedSpan | undefined {
+    const entries = this._prepared.get(instruction);
+    const stage = this._stage;
+    const usable = (entry: PreparedSpan) => entry.property === property && entry.layer.active && !!stage && entry.span.parentElement === stage;
+    const entry = entries?.find((candidate) => usable(candidate) && candidate.base === base) ?? entries?.find(usable);
+    if (!entry) {
+      return undefined;
+    }
+    entries!.splice(entries!.indexOf(entry), 1);
+    unstage(entry.span);
+    contentEl.appendChild(entry.span);
+    return entry;
   }
 
   protected _reaches = new WeakMap<WriteImageInstruction, { zoom: number; scale: number }>();
 
-  protected pictureReach(target: string, instruction: WriteImageInstruction): { zoom: number; scale: number } {
+  protected pictureReach(target: string, instruction: WriteImageInstruction, instructions: readonly WriteImageInstruction[]): { zoom: number; scale: number } {
     const known = this._reaches.get(instruction);
     if (known) {
       return known;
     }
     const content = instruction.content;
     const ahead = content ? this._drawAhead.reachOf(target, content.background) : undefined;
+    const at = instructions.indexOf(instruction);
+    const next = instructions.findIndex((other, index) => index > at && !!other.content);
+    const shown = at < 0 ? [instruction] : instructions.slice(at, next < 0 ? undefined : next);
     const reach = {
-      zoom: Math.max(1, ahead?.zoom ?? 1, instruction.framing?.zoom ?? 1, instruction.travel?.framing?.zoom ?? 1),
-      scale: Math.max(1, ahead?.scale ?? 1, keyframeScale(content?.enterAnimations ?? []) * this.slotScale(target, instruction)),
+      zoom: Math.max(1, ahead?.zoom ?? 1, ...shown.flatMap((each) => [each.framing?.zoom ?? 1, each.travel?.framing?.zoom ?? 1])),
+      scale: Math.max(1, ahead?.scale ?? 1, keyframeScale(content?.enterAnimations ?? []) * Math.max(...shown.map((each) => this.slotScale(target, each)))),
     };
     this._reaches.set(instruction, reach);
     return reach;
@@ -2540,23 +2648,50 @@ export default class UIManager extends Manager {
   }
 
   protected drawBeat(params: BeatParams, ops: IMessage[], plan: Map<IMessage, WriteDecision>): LaterDrawing | undefined {
-    if (!this.morphs || !this.stageSlot()) {
+    const stage = this.stageSlot();
+    if (!this.morphs || !stage) {
       return undefined;
     }
-    const writes = [
-      ...ops.filter((op) => plan.get(op) !== "skip" && plan.get(op) !== "same"),
-      ...(params.waitsForPictures ?? []),
-    ].filter((op): op is RequestMessage<string, WriteImageParams> => WriteImageMessage.type.isRequest(op as RequestMessage));
-    const notes = new Set<string>();
+    const writeOf = (op: IMessage): RequestMessage<string, WriteImageParams> | undefined =>
+      WriteImageMessage.type.isRequest(op as RequestMessage) ? (op as RequestMessage<string, WriteImageParams>) : undefined;
+    const waiting = params.waitsForPictures ?? [];
+    const all = [...ops, ...waiting];
     const pictures = new Map<MorphLayer, string>();
-    const staged = new Set<string>();
+    const waits = new Set<MorphLayer>();
+    const notes = new Set<string>();
     const srcs = new Set<string>();
-    for (const op of writes) {
-      const target = op.params.target;
-      for (const instruction of op.params.instructions.filter(drawsPicture)) {
+    const prepared: WriteImageInstruction[] = [];
+    for (const op of ops) {
+      const write = plan.get(op) !== "skip" && plan.get(op) !== "same" ? writeOf(op) : undefined;
+      if (!write) {
+        continue;
+      }
+      const { target, elements, instructions } = write.params;
+      for (const instruction of instructions.filter(drawsPicture)) {
+        const content = instruction.content!;
+        const reach = this.pictureReach(target, instruction, instructions);
+        const entries = this.stagedSlots(target, elements, all).flatMap((slots) => this.stageLayers(content, slots, reach));
+        if (entries.length === 0) {
+          continue;
+        }
+        this._prepared.set(instruction, entries);
+        prepared.push(instruction);
+        for (const { layer } of entries) {
+          pictures.set(layer, pictureKey(target, content));
+        }
+      }
+    }
+    const staged = new Set<string>();
+    for (const op of waiting) {
+      const write = writeOf(op);
+      if (!write) {
+        continue;
+      }
+      const { target, elements, instructions } = write.params;
+      for (const instruction of instructions.filter(drawsPicture)) {
         const content = instruction.content!;
         const picture = pictureKey(target, content);
-        const reach = this.pictureReach(target, instruction);
+        const reach = this.pictureReach(target, instruction, instructions);
         const key = `${picture}|${reach.zoom}|${reach.scale}`;
         if (staged.has(key)) {
           continue;
@@ -2567,13 +2702,14 @@ export default class UIManager extends Manager {
             srcs.add(src);
           }
         }
-        for (const layer of this.stageLayers(content, this.stagedKinds(target, ops), `stage:${target}`, reach, { notes })) {
+        const slots = this.kindsOf(this.stagedSlots(target, elements, all), "later");
+        for (const { layer } of this.stageLayers(content, slots, reach, { notes, quiet: true })) {
           pictures.set(layer, picture);
+          waits.add(layer);
         }
       }
     }
-    const redraws = this.stageRedraws(notes);
-    const layers = [...pictures.keys(), ...redraws];
+    const layers = [...pictures.keys(), ...this.stageRedraws()];
     if (layers.length === 0) {
       return undefined;
     }
@@ -2581,26 +2717,47 @@ export default class UIManager extends Manager {
     return {
       layers,
       pictures,
+      waits,
       srcs: [...srcs],
       notes,
       late: new Set(),
+      overdue: new Set(),
       release: () => {
         if (released) {
           return;
         }
         released = true;
+        for (const instruction of prepared) {
+          this._prepared.delete(instruction);
+        }
         for (const layer of layers) {
           const span = layer.span;
-          layer.dispose();
-          span.remove();
+          if (span.parentElement === stage) {
+            layer.dispose();
+            span.remove();
+          }
         }
       },
     };
   }
 
+  protected overdueLater(later: LaterDrawing | undefined, layers: readonly MorphLayer[]): void {
+    for (const layer of layers) {
+      if (layer.drawn) {
+        continue;
+      }
+      const picture = later?.pictures.get(layer);
+      if (picture !== undefined) {
+        later!.overdue.add(picture);
+      }
+      layer.overdue();
+    }
+  }
+
   protected noteLate(later: LaterDrawing | undefined): void {
-    for (const [layer, picture] of later?.pictures ?? []) {
-      if (!layer.drawn) {
+    for (const layer of later?.waits ?? []) {
+      const picture = later!.pictures.get(layer);
+      if (picture !== undefined && (!layer.drawn || later!.overdue.has(picture))) {
         later!.late.add(picture);
       }
     }
@@ -2611,7 +2768,7 @@ export default class UIManager extends Manager {
       return;
     }
     this.overdueShown(later);
-    if (line === undefined) {
+    if (line === undefined || later.waits.size === 0) {
       later.release();
       return;
     }
@@ -2634,13 +2791,18 @@ export default class UIManager extends Manager {
 
   protected overdueShown(later: LaterDrawing): void {
     const overlay = this.app.overlay;
-    const undrawn = new Set([...later.pictures].flatMap(([layer, picture]) => (layer.drawn ? [] : [picture])));
-    if (!overlay || undrawn.size === 0) {
+    const overdue = new Set(later.overdue);
+    for (const [layer, picture] of later.pictures) {
+      if (!layer.drawn && !later.waits.has(layer) && !!this._stage && layer.span.parentElement === this._stage) {
+        overdue.add(picture);
+      }
+    }
+    if (!overlay || overdue.size === 0) {
       return;
     }
     for (const layer of this.morphs?.layersIn(overlay) ?? []) {
       const picture = pictureOf(layer);
-      if (!layer.drawn && picture !== undefined && undrawn.has(picture)) {
+      if (!layer.drawn && picture !== undefined && overdue.has(picture)) {
         layer.overdue();
       }
     }
@@ -2689,7 +2851,8 @@ export default class UIManager extends Manager {
   }
 
   protected mountAhead(picture: DrawAheadPicture): MorphLayer[] {
-    return this.stageLayers(picture.content, this.stagedKinds(picture.target), `ahead:${picture.target}`, { zoom: picture.zoom, scale: picture.scale }, { forecast: picture.distance });
+    const slots = this.kindsOf(this.stagedSlots(picture.target, undefined, []), "ahead");
+    return this.stageLayers(picture.content, slots, { zoom: picture.zoom, scale: picture.scale }, { forecast: picture.distance, quiet: true }).map(({ layer }) => layer);
   }
 
   protected _veil?: { lift: () => void; overdue: () => void; late: (pictures: ReadonlySet<string>) => void; drop: () => void };
@@ -2865,12 +3028,8 @@ export default class UIManager extends Manager {
     clearTimeout(pending.timer);
     clearTimeout(pending.drawTimer);
     clearTimeout(pending.lateTimer);
+    this.overdueLater(pending.later, pending.drawing ?? []);
     this.noteLate(pending.later);
-    for (const layer of pending.drawing ?? []) {
-      if (!layer.drawn) {
-        layer.overdue();
-      }
-    }
     pending.drawing = undefined;
     if (pending.leaving) {
       pending.leaving = false;
@@ -3221,6 +3380,7 @@ export default class UIManager extends Manager {
     }
     this._beatApplied = true;
     this.settleClears();
+    this.refitAdopted();
     if (params.sweep && this._passBegun) {
       this._passBegun = false;
       this.sweepReconcile();
@@ -5154,7 +5314,7 @@ export default class UIManager extends Manager {
           }
           continue;
         }
-        const morphGroup = new MorphGroup();
+        const morphGroup = this.preparedGroup(instruction, (targetEl as any).__sdId ?? target) ?? new MorphGroup();
         const kept = this.keptPictures(instruction, contentTargets);
         const write =
           instruction.control === "show" && !content.video
@@ -5203,7 +5363,18 @@ export default class UIManager extends Manager {
                 ? content.video
                 : undefined;
             const base = `${(targetEl as any).__sdId ?? target}:${property}:${els.indexOf(contentEl)}`;
-            const newSpanEl = video
+            const prepared = !video ? this.takePrepared(instruction, property, base, contentEl) : undefined;
+            if (prepared) {
+              for (const src of content.sources ?? (content.src ? [content.src] : [])) {
+                const img = contentEl.ownerDocument.createElement("img");
+                img.className = "object";
+                img.setAttribute("src", src);
+                prepared.span.appendChild(img);
+              }
+            }
+            const newSpanEl = prepared
+              ? prepared.span
+              : video
               ? createVideoElement(
                   contentEl,
                   property,
@@ -5249,7 +5420,10 @@ export default class UIManager extends Manager {
               (property === "background_image" ? pictures : []).flatMap((picture) => picture.files.map((file) => file.src)),
             );
             (this.app.assets?.cache ?? this.app.assetCache)?.keepWhole(content.srcs.filter((src) => !composited.has(src)));
-            if (this.morphs && (morph || pictures.length > 0)) {
+            if (prepared) {
+              prepared.layer.release();
+              this._adopted.push(prepared.layer);
+            } else if (this.morphs && (morph || pictures.length > 0)) {
               mountPicture(
                 this.morphs,
                 newSpanEl,
@@ -5260,7 +5434,7 @@ export default class UIManager extends Manager {
                 morphGroup,
                 pictures,
                 false,
-                { reach: this.pictureReach(target, instruction) },
+                { reach: this.pictureReach(target, instruction, instructions) },
               );
             }
             if (instruction.control === "show") {

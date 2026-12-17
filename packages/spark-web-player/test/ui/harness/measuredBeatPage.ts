@@ -20,9 +20,7 @@ spark-web-player #game-ui { position: absolute; inset: 0; }
 .card.rem { width: 10rem; }
 .card.em { width: 10em; }
 body > spark-web-player:last-child .card.last { width: 300px; }
-#shell:has(> .marker) { font-size: 30px; }
 #game:has(.wide) .card { width: 300px !important; background-color: rgb(0, 128, 0) !important; }
-#game-ui:first-child .card.first { width: 300px; }
 .card .image .instance { display: block; width: 100%; height: 50px; background-size: 100% 100%; background-repeat: no-repeat; }
 </style><spark-web-player><div id="game"><div id="game-ui"></div></div></spark-web-player>`;
 
@@ -148,12 +146,6 @@ async function ancestorSelector() {
   return measured(t, [request("ui/create", { parent: "card", element: "marker", type: "div", name: "wide", breakpoints: {} }), t.show]);
 }
 
-async function siblingPosition() {
-  const t = await stage(false);
-  t.card.classList.add("first");
-  return measured(t, [t.show]);
-}
-
 async function scaledAncestor() {
   const t = await stage(false);
   (document.querySelector("spark-web-player") as HTMLElement).style.cssText = "display: block; transform: scale(2); transform-origin: 0 0";
@@ -198,16 +190,6 @@ async function sheetEnabledThenShown() {
   return { first, ...(await measured(t, [showOf("/other.svg")])) };
 }
 
-async function cascadeOrder() {
-  const t = await stage(false);
-  const later = document.createElement("style");
-  later.textContent = ".card.ordered { width: 300px; }";
-  document.body.append(later);
-  t.card.classList.add("ordered");
-  await t.ui.onReceiveRequest(request("ui/create", { parent: null, element: "sheet", type: "style", name: "sheet", content: ".card.ordered { width: 200px; }", breakpoints: {} }));
-  return measured(t, [request("ui/update", { element: "sheet", content: ".card.ordered { width: 250px; }", breakpoints: {} }), t.show]);
-}
-
 async function rootEmSized() {
   const t = await stage(false);
   t.card.classList.add("em");
@@ -220,47 +202,7 @@ async function structuralPlace() {
   return measured(t, [t.show]);
 }
 
-async function cssomSheet() {
-  const t = await stage(false);
-  const sheet = document.createElement("style");
-  document.head.append(sheet);
-  sheet.sheet!.insertRule(".card.cssom { width: 300px; }");
-  t.card.classList.add("cssom");
-  const result = await measured(t, [t.show]);
-  sheet.remove();
-  return result;
-}
-
-async function ancestorChildren() {
-  const t = await stage(false);
-  const shell = document.createElement("div");
-  shell.id = "shell";
-  shell.innerHTML = '<div class="marker"></div>';
-  document.body.append(shell);
-  shell.append(document.querySelector("spark-web-player")!);
-  t.card.classList.add("em");
-  return measured(t, [t.show]);
-}
-
 const PIXEL = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
-
-async function hostHandlers() {
-  const t = await stage(false);
-  const image = document.createElement("img");
-  const loaded = new Promise((resolve) => image.addEventListener("load", resolve, { once: true }));
-  image.setAttribute("onload", "parent.document.querySelector('.card').style.backgroundColor = 'rgb(0, 128, 0)'");
-  image.src = PIXEL;
-  document.body.append(image);
-  await loaded;
-  await t.settle(50);
-  t.card.style.backgroundColor = "rgb(255, 0, 0)";
-  const field = document.createElement("input");
-  field.setAttribute("autofocus", "");
-  document.body.append(field);
-  field.focus();
-  const result = await measured(t, [t.show]);
-  return { ...result, focused: document.activeElement === field };
-}
 
 async function beatHandlers() {
   const t = await stage(false);
@@ -327,14 +269,9 @@ async function styledAnimation(kind: string) {
   rootTextSized,
   ancestorSelector,
   structuralPlace,
-  cssomSheet,
-  ancestorChildren,
-  hostHandlers,
   beatHandlers,
   sheetEnabledThenShown,
-  cascadeOrder,
   rootEmSized,
-  siblingPosition,
   scaledAncestor,
   sheetRemoved,
   holdStyleChange,

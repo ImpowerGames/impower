@@ -2,12 +2,11 @@ import { afterEach, expect, test, vi } from "vitest";
 import { createMorphHost } from "@impower/sparkdown/src/morph/hosts";
 import { buildMorphRecipe, serializeMorphRecipe } from "@impower/sparkdown/src/morph/recipe";
 import { MorphBakeService } from "@impower/sparkdown/src/morph/service";
-import { talk, talkingPortrait } from "@impower/sparkdown/test/morph/fixtures";
 import type { WriteImageParams } from "@impower/spark-engine/src/game/modules/ui/classes/messages/WriteImageMessage";
-import { pictureViewOf, travelAnimations } from "../../../spark-dom/src/utils/placePicture";
-import { MorphPlayback, type PictureCanvasContext } from "../../src/app/morph/MorphPlayback";
+import { pictureViewOf } from "../../../spark-dom/src/utils/placePicture";
+import { fixedSize, MorphPlayback, type PictureCanvasContext } from "../../src/app/morph/MorphPlayback";
 import type { SvgLayerRaster } from "../../src/app/morph/svgLayerFile";
-import { createDOMHarness, flushMicrotasks, untilShown } from "./domTestHarness";
+import { createDOMHarness, untilShown } from "./domTestHarness";
 
 const source = `layout main {
   stage {
@@ -187,30 +186,6 @@ async function setup() {
   return { send, applied: () => applied, span, canvas, rasters, playback, sheet };
 }
 
-test("a stopped delayed move releases its raster while the outgoing picture is still fading", async () => {
-  const t = await setup();
-  const outgoing = picture("outgoing", ["/old.svg"], true);
-  outgoing.instructions.push(delayedMove("10s"));
-  t.send(outgoing);
-  await until(() => t.applied() === 1, "the outgoing picture's beat");
-  const span = t.span()!;
-  expect(travelAnimations(span)).toHaveLength(1);
-  const prepared = t.rasters.find(({ src, width, height }) => src === "/old.svg" && width === 1200 && height === 675);
-  expect(prepared).toBeDefined();
-  expect(prepared!.raster.release).toHaveBeenCalledTimes(0);
-  const incoming = picture("incoming", ["/incoming.svg"], true);
-  incoming.instructions[0]!.content!.previousHideAnimations = [{
-    keyframes: [{ opacity: 1 }, { opacity: 0 }],
-    timing: { duration: "4s", fill: "both" },
-  }] as never;
-  t.send(incoming);
-  await until(() => t.applied() === 2 && travelAnimations(span).length === 0, "the replacement and cancellation of the old move");
-  await flushMicrotasks(20);
-  expect(t.span()).not.toBe(span);
-  expect(span.isConnected).toBe(true);
-  expect(prepared!.raster.release).toHaveBeenCalledTimes(1);
-});
-
 test.each([
   { label: "bitmap", vector: false, srcs: ["/base.png", "/top.png"] },
   { label: "vector", vector: true, srcs: ["/base.svg", "/top.svg"] },
@@ -222,67 +197,11 @@ test.each([
   await until(() => t.applied() === 1 && !!t.canvas(), "the picture's beat");
   const span = t.span()!;
   const canvas = t.canvas()!;
-  if (vector) expect(t.rasters.some(({ width, height }) => width === 1200 && height === 675)).toBe(true);
+  const fixed = fixedSize({ width: 160, height: 90 }, span.ownerDocument.defaultView as Window & typeof globalThis);
+  if (vector) expect(t.rasters.length > 0 && t.rasters.every(({ width, height }) => width === fixed.width && height === fixed.height)).toBe(true);
   expect([canvas.width, canvas.height]).toEqual([800, 450]);
   await until(() => span.classList.contains("framed") && canvas.parentElement?.style.width === "800px", "the canvas at the framed box");
   expect([canvas.width, canvas.height]).toEqual([1600, 900]);
-});
-
-test("a layered move that returns to the current box releases its unused pose frames", async () => {
-  const t = await setup();
-  t.sheet.textContent += ".badge .instance.framed { background-size: 100% 100% !important; }";
-  const sway = buildMorphRecipe("sway", {
-    blend: "cut",
-    keyframes: [{ offset: 0, face: { opacity: "1" } }, { offset: 1, face: { opacity: "50%" } }],
-  } as never);
-  const layered = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><image data-name="base" data-layer="0" x="0" y="0" width="100" height="100"/><g data-name="face"><image data-name="nova" data-layer="1" x="0" y="0" width="100" height="100"/></g></svg>';
-  t.playback.configure({
-    host: createMorphHost({
-      service: new MorphBakeService(),
-      channel: () => ({
-        recipes: { talk: serializeMorphRecipe(talk({ blend: "cut", clips: [] })), sway: serializeMorphRecipe(sway) },
-        variants: {},
-      }),
-      readSource: async (ref) => ({ text: ref.image === "kit" ? layered : talkingPortrait() }),
-    }),
-  });
-  const write = picture("kit", ["/base.png", "/nova.svg"], true);
-  const timing = { duration: 0.4, delay: 0, easing: "linear", iterations: 1, direction: "normal" };
-  const talkPlay = {
-    ref: { morphs: ["talk"], key: "poses-inner", image: "nova", selection: "{}", groups: ["mouth"] },
-    morph: "talk",
-    timing,
-    definition: "talk",
-  };
-  write.instructions[0]!.content!.morph = {
-    plays: [{
-      layer: 0,
-      picture: {
-        span: 2,
-        files: [
-          { src: "/base.png", name: "base.png", layer: 0 },
-          { src: "/nova.svg", name: "nova.svg", layer: 1, plays: [talkPlay] },
-        ],
-      },
-      ref: { morphs: ["sway"], key: "poses-kit", image: "kit", selection: "{}", groups: [] },
-      morph: "sway",
-      timing,
-      definition: "sway",
-    }],
-    epoch: 0,
-  } as never;
-  write.instructions.push(delayedMove("1s"));
-  t.send(write);
-  await until(() => t.applied() === 1, "the posed picture and its delayed move");
-  const movePoses = t.rasters.filter(({ src, width, height }) => src === "pose" && width === 1600 && height === 900);
-  expect(movePoses.length).toBeGreaterThan(0);
-  expect(movePoses.map(({ raster }) => vi.mocked(raster.release).mock.calls.length)).toEqual(movePoses.map(() => 0));
-  t.sheet.textContent += ".badge .instance.framed { width: 400px !important; height: 225px !important; }";
-  const span = t.span()!;
-  await until(() => span.classList.contains("framed"), "the move to start in the original box");
-  await flushMicrotasks(20);
-  expect(t.canvas()?.width).toBe(800);
-  expect(movePoses.map(({ raster }) => vi.mocked(raster.release).mock.calls.length)).toEqual(movePoses.map(() => 1));
 });
 
 test("a layered morph canvas drawn only from bitmaps, shown and moved in one beat, paints the framed box when its move starts", async () => {

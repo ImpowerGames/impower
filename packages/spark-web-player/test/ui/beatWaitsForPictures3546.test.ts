@@ -456,12 +456,13 @@ describe("a beat that changes the box waits for the pictures its line shows in a
 
   test("a beat showing a late picture and an on-time one marks only the late one late", async () => {
     const t = await setup();
-    const overdue: string[] = [];
+    const overdue: MorphLayer[] = [];
     const original = MorphLayer.prototype.overdue;
     MorphLayer.prototype.overdue = function (this: MorphLayer) {
-      overdue.push(this.span.closest(".sigil") ? "sigil" : this.span.closest(".other") ? "other" : "?");
+      overdue.push(this);
       return original.call(this);
     };
+    const shown = () => overdue.map((layer) => (layer.span.closest(".sigil") ? "sigil" : layer.span.closest(".other") ? "other" : "?"));
     try {
       t.ui._drawTimeout = 1.5;
       const other = { id: "other-write", method: "ui/write-image", params: show("other", "bunny", "/src/bunny.svg") };
@@ -474,7 +475,7 @@ describe("a beat that changes the box waits for the pictures its line shows in a
       await new Promise((resolve) => setTimeout(resolve, 220));
       resolveRaster(t.rasters.find((asked) => asked.src === "/src/mia.svg")!);
       await until(() => t.events.length === 2, "the pictures' beat");
-      expect(overdue).toEqual(["other"]);
+      expect(shown()).toEqual(["other"]);
     } finally {
       MorphLayer.prototype.overdue = original;
     }

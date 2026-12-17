@@ -98,6 +98,7 @@ async function setup(
   effect["getTiming"] ??= () => ({ delay: 0, duration: 0 });
   effect["getComputedTiming"] ??= () => ({ progress: 0, endTime: 0 });
   Object.defineProperty(win, "devicePixelRatio", { configurable: true, value: DPR });
+  Object.defineProperty(win, "screen", { configurable: true, value: { width: BOX.width, height: BOX.height } });
   const sheet = win.document.createElement("style");
   sheet.textContent = `.image > .instance { width: ${BOX.width}px !important; height: ${BOX.height}px !important; background-size: 100% 100% !important; background-position: 0% 0% !important; background-repeat: no-repeat !important; } [style*="display: none"] .instance { width: auto !important; height: auto !important; }`;
   win.document.head.appendChild(sheet);
@@ -215,7 +216,7 @@ describe("a picture's shadows reuse the picture's rest-pose drawing (#2811)", ()
     await until(() => t.events.includes("applied"), "the beat");
     const size = `${BOX.width * DPR}x${BOX.height * DPR}`;
     expect(t.rasterized).toEqual([`/src/nova.svg ${size}`]);
-    expect(t.events).toEqual([`paint ${size}`, `paint ${size}`, `outline ${size}`, "applied"]);
+    expect(t.events).toEqual([`paint ${64 * DPR}x${64 * DPR}`, `paint ${size}`, `outline ${size}`, "applied"]);
     expect(t.outlines).toHaveLength(1);
     expect(t.outlinePaints()).toEqual([{ canvas: t.outlines[0]!.canvas, draws: [`raster /src/nova.svg ${size} @${BOX.width * DPR}x${BOX.height * DPR}`] }]);
     expect(t.shadows().every((span) => span?.isConnected)).toBe(true);

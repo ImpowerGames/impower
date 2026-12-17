@@ -80,10 +80,10 @@ export class DrawAhead {
   }
 
   interrupt() {
-    const queue = this.current && [this.current.picture, ...this.queue];
-    if (queue) this.halt();
-    this.unfinished = undefined;
-    if (queue) this.start(queue);
+    if (!this.current) return;
+    const queue = [this.current.picture, ...this.queue];
+    this.halt();
+    this.start(queue);
   }
 
   protected start(queue: DrawAheadPicture[]) {

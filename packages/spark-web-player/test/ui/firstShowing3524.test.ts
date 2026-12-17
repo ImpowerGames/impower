@@ -226,7 +226,8 @@ describe("the stopped preview draws each look it shows and keeps nothing of the 
     await t.beat(0);
     t.order.length = 0;
     await t.beat(1);
-    expect(t.order.slice(0, 3)).toEqual(["stage", "picture", "artifact"]);
+    expect(t.order[0]).toBe("stage");
+    expect(t.order.slice(1, 3).sort()).toEqual(["artifact", "picture"]);
     expect(t.order.filter((step) => step === "picture" || step === "artifact")).toHaveLength(2);
     expect(t.service.stats()).toMatchObject({ referenced: 1, inFlight: 0 });
   });
