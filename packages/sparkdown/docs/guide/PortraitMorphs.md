@@ -1,8 +1,8 @@
 # Portrait morphs
 
-A portrait drawn with layers already has its states: eyes open and eyes closed, a mouth open and shut, a door ajar and a door closed. [Character Portraits](./Portraits.md) shows how the script chooses one. A `morph` makes the portrait move between them on its own: the drawings of one state bend, fade or scale into the drawings of the next. Wherever a morph is not moving its portrait it holds it in its rest, the state its last pose shows unless the morph names another. A morph that stops after a set number of plays holds the pose its final play ends on: the last pose with the default `direction = normal`, the first with `reverse`, and for the alternating directions whichever end the final play reaches.
+A portrait drawn with layers already has its states: eyes open and eyes closed, a mouth open and shut, a door ajar and a door closed. [Character Portraits](./Portraits.md) shows how the script chooses one. A `morph` makes the portrait move between them on its own: the drawings of one state bend, fade or scale into the drawings of the next. Wherever a morph is not moving its portrait it holds it in its rest, the state its last pose shows unless the morph names another. A morph that stops after a set number of plays holds the pose its final play ends on: the last pose with the default `direction = "normal"`, the first with `reverse`, and for the alternating directions whichever end the final play reaches.
 
-A morph knows nothing about eyes. It drives whatever attribute groups its keyframes name, on every portrait that has those groups. A morph marked `trigger = change` drives the groups whose state a directive changes, and its keyframes, when it has them, name which of those changes it plays on ([Playing on a change](#playing-on-a-change)). This chapter uses a blink as its worked example because it is the most common use, but the same rules serve a mouth, a flickering lamp or a curtain.
+A morph knows nothing about eyes. It drives whatever attribute groups its keyframes name, on every portrait that has those groups. A morph marked `trigger = "change"` drives the groups whose state a directive changes, and its keyframes, when it has them, name which of those changes it plays on ([Playing on a change](#playing-on-a-change)). This chapter uses a blink as its worked example because it is the most common use, but the same rules serve a mouth, a flickering lamp or a curtain.
 
 The chapter covers what the art needs, how to declare the morph, how it chooses portraits, how it times its plays, and how to read its warnings.
 
@@ -20,24 +20,24 @@ eyelash-right eyes.open default
 This morph closes them and opens them again:
 
 ```sparkdown
-morph blink {
-  method = bend
-  unless = eyes.closed
+define morph.blink {
+  method = "bend"
+  unless = "eyes.closed"
 
   keyframes {
-    0% {
+    (0%) {
       eyes {
-        state = open
+        state = "open"
       }
     }
-    50% {
+    (50%) {
       eyes {
-        state = closed
+        state = "closed"
       }
     }
-    100% {
+    (100%) {
       eyes {
-        state = open
+        state = "open"
       }
     }
   }
@@ -48,10 +48,10 @@ That is all the script needs. Every portrait with an `eyes` group that draws `op
 
 Reading it:
 
-- `morph blink { … }` declares a morph named `blink`. Like `style` and `animation`, it is written at a script's top level and takes a brace body.
+- `define morph.blink { … }` declares a morph named `blink`. Like a style or an animation, it is written at a script's top level.
 - `keyframes` lists the poses. Each pose names a group as a container, `eyes { … }`, and the `state` it shows there. The last pose, `open`, is where the morph rests.
-- `method = bend` says how a drawing changes shape into its counterpart. The methods are described below; a morph that changes shapes has to name one.
-- `unless = eyes.closed` keeps the morph off a look whose eyes are closed, such as `[[mia:eyes.closed]]` or a face drawn with `eyes.closed:default`, so a sleeping face stays asleep. Without it the blink plays there too and rests the eyes open ([Which portraits a morph plays on](#which-portraits-a-morph-plays-on)).
+- `method = "bend"` says how a drawing changes shape into its counterpart. The methods are described below; a morph that changes shapes has to name one.
+- `unless = "eyes.closed"` keeps the morph off a look whose eyes are closed, such as `[[mia:eyes.closed]]` or a face drawn with `eyes.closed:default`, so a sleeping face stays asleep. Without it the blink plays there too and rests the eyes open ([Which portraits a morph plays on](#which-portraits-a-morph-plays-on)).
 
 The drawings that change are found from the artwork, by their labels: the open `eyelash-left` becomes the closed `eyelash-left`, and the open `eyelash-right` becomes the closed `eyelash-right`.
 
@@ -105,36 +105,36 @@ A single shape the morph cannot follow fades instead of moving, with a warning n
 
 ## Declaring a morph
 
-A morph's body has these parts. Each is optional except `keyframes`, and `method` wherever shapes morph. A morph marked `trigger = change` needs no `keyframes`, and its keyframes hold only `from` and `to` ([Playing on a change](#playing-on-a-change)).
+A morph's body has these parts. Each is optional except `keyframes`, and `method` wherever shapes morph. A morph marked `trigger = "change"` needs no `keyframes`, and its keyframes hold only `from` and `to` ([Playing on a change](#playing-on-a-change)).
 
 ```sparkdown
-morph blink {
-  blend = morph
-  method = bend
-  fallback = fade
-  unless = eyes.closed
+define morph.blink {
+  blend = "morph"
+  method = "bend"
+  fallback = "fade"
+  unless = "eyes.closed"
 
   keyframes {
-    from {
+    (from) {
       eyes {
-        state = open
+        state = "open"
       }
     }
-    50% {
+    (50%) {
       eyes {
-        state = closed
+        state = "closed"
       }
     }
-    to {
+    (to) {
       eyes {
-        state = open
+        state = "open"
       }
     }
   }
 
   timing {
     duration = 0.25
-    iterations = infinite
+    iterations = "infinite"
     iteration_delay_min = 2
     iteration_delay_max = 6
   }
@@ -147,25 +147,25 @@ The editor completes the field names in each block and shows what each one does 
 
 A pose can be placed in several ways:
 
-- By percentage, `50% { … }`, or with `from` for `0%` and `to` for `100%`.
-- As an entry with an `offset` from 0 to 1: `{ offset = 0.5; eyes { state = closed } }`.
+- By percentage, `(50%) { … }`, or with `(from)` for `(0%)` and `(to)` for `(100%)`.
+- As an entry with an `offset` from 0 to 1: `{ offset = 0.5, eyes { state = "closed" } }`.
 - As entries with no position at all, `{ … }`. The first sits at 0, the last at 1, and the ones between are spaced evenly between their nearest placed neighbours.
 
-The poses can be written on one line each, with `;` between entries:
+The poses can be written on one line each:
 
 ```sparkdown
-morph blink {
-  method = bend
-  unless = eyes.closed
+define morph.blink {
+  method = "bend"
+  unless = "eyes.closed"
   keyframes {
-    from { eyes { state = open } }
-    50% { eyes { state = closed } }
-    to { eyes { state = open } }
+    (from) { eyes { state = "open" } }
+    (50%) { eyes { state = "closed" } }
+    (to) { eyes { state = "open" } }
   }
 }
 ```
 
-A `state` is always the name of an option, never a variable or a number, so `state = closed`, `state = "closed"`, `state = 01` and `state = open-wide` are each read as written. It may also be qualified with its group, `state = eyes.closed`, the way a script line writes it. The qualifier has to be the container's own group: `state = mouth.closed` inside `eyes { … }` is an error. After you type `eyes.`, the editor completes the states the project's portraits draw.
+A `state` is always the name of an option, never a variable or a number, so `state = "closed"`, `state = "01"` and `state = "open-wide"` are each read as written. It may also be qualified with its group, `state = "eyes.closed"`, the way a script line writes it. The qualifier has to be the container's own group: `state = "mouth.closed"` inside `eyes { … }` is an error. After you type `eyes.`, the editor completes the states the project's portraits draw.
 
 Every group the morph drives needs its `state` in the first pose; a morph whose group first appears in a later pose is an error and plays nowhere. Each group rests in the state of the last pose that names it, or in the state the morph's `rest` gives it ([Where a morph rests](#where-a-morph-rests)). A morph whose first and last poses are both its rest comes back to rest seamlessly whichever direction it plays in; between the rest and a first or last pose that differs, the portrait cuts, whatever the morph's `blend`. As in CSS keyframes, a group whose first pose sits after `0%`, or whose last pose sits before `100%`, holds the morph's rest there.
 
@@ -182,7 +182,7 @@ States match exactly ([The naming rules](./Portraits.md#the-naming-rules)): a mo
 | `cut` | The leaving drawing holds until the pose is reached, then the arriving one shows. |
 | `scale` | The leaving drawing shrinks to nothing while the arriving one grows from nothing. |
 
-`method` says how a pair morphs, and has to be written wherever `blend = morph` applies:
+`method` says how a pair morphs, and has to be written wherever `blend = "morph"` applies:
 
 | `method` | Use it for |
 | --- | --- |
@@ -190,60 +190,60 @@ States match exactly ([The naming rules](./Portraits.md#the-naming-rules)): a mo
 | `bend` | A thin shape with two pointed ends, such as a lash, a brow or a mouth line. It bends while its ends keep their shape. |
 | `trace` | Any closed shape, when nothing simpler fits. |
 
-`fallback` says what happens to a drawing under `blend = morph` that has no counterpart, or whose pair the method cannot morph: `fade` (the default), `cut` or `scale`. A method that cannot morph a pair it was asked to is reported on the artwork, and that pair uses the fallback, so the portrait still moves.
+`fallback` says what happens to a drawing under `blend = "morph"` that has no counterpart, or whose pair the method cannot morph: `fade` (the default), `cut` or `scale`. A method that cannot morph a pair it was asked to is reported on the artwork, and that pair uses the fallback, so the portrait still moves.
 
 ### Per-layer settings
 
 `layers` changes those settings for the drawings of one label:
 
 ```sparkdown
-morph blink {
-  method = bend
-  unless = eyes.closed
+define morph.blink {
+  method = "bend"
+  unless = "eyes.closed"
 
   layers {
     creases {
-      fallback = scale
+      fallback = "scale"
     }
     shine {
-      blend = fade
+      blend = "fade"
     }
   }
 
   keyframes {
-    from { eyes { state = open } }
-    50% { eyes { state = closed } }
-    to { eyes { state = open } }
+    (from) { eyes { state = "open" } }
+    (50%) { eyes { state = "closed" } }
+    (to) { eyes { state = "open" } }
   }
 }
 ```
 
 Each field is taken from the nearest setting: the label's own, else the morph's. A label under `layers` may set `blend`, `method`, `fallback`, `depth`, `spread` and `partner`. A label that morphs under a morph whose `blend` is not `morph` needs its own `method`.
 
-Two more settings help art whose drawings overlap. `depth` chooses which pose's layer order a moving drawing keeps between poses: `rest`, the default, keeps the order the still portrait shows, and a state such as `depth = eyes.closed` keeps that pose's order. `spread` grows (positive) or shrinks (negative) a drawing's outline by a number of screen pixels while it is between poses, such as `spread = -1px`, so an edge that lands on another drawing's outline hides under it.
+Two more settings help art whose drawings overlap. `depth` chooses which pose's layer order a moving drawing keeps between poses: `rest`, the default, keeps the order the still portrait shows, and a state such as `depth = "eyes.closed"` keeps that pose's order. `spread` grows (positive) or shrinks (negative) a drawing's outline by a number of screen pixels while it is between poses, such as `spread = "-1px"`, so an edge that lands on another drawing's outline hides under it.
 
 `spread` grows or shrinks fills only: a drawing that paints a stroke, its own or a `paints` entry's, keeps its own size. Growing also skips a fill that is a pattern or a gradient whose stops differ in opacity, and a `polyline`. A drawing shrinks only when it is a single contour that does not overlap itself and has no `mask` of its own; split a drawing of several contours into one layer per contour. A drawing `spread` skips keeps its own size between poses, with a `spread-ignored` warning on the artwork.
 
 `partner` names the labels whose drawing a label's drawings take in a pose that draws none of its own. In the reference project the open eyeball shadow has no closed drawing, so it takes the shape of the nearest closed lash and stays there while the eye is closed:
 
 ```sparkdown
-morph blink {
-  method = bend
-  unless = eyes.closed
+define morph.blink {
+  method = "bend"
+  unless = "eyes.closed"
 
   layers {
-    eyeball-shadow-left {
+    (eyeball-shadow-left) {
       partner {
-        eyelash-left
+        "eyelash-left"
       }
-      spread = -1px
+      spread = "-1px"
     }
   }
 
   keyframes {
-    from { eyes { state = open } }
-    50% { eyes { state = closed } }
-    to { eyes { state = open } }
+    (from) { eyes { state = "open" } }
+    (50%) { eyes { state = "closed" } }
+    (to) { eyes { state = "open" } }
   }
 }
 ```
@@ -251,24 +251,24 @@ morph blink {
 `partner` may also list several labels in priority order. In each pose the first listed label that pose draws decides which drawing the label takes, and the label's own name in the list pairs by name at that rank. The reference project lists two lashes for its right shadow, so a look whose right lash is labelled `eyelash-top-right` still gives the shadow a shape, while `eyelash-right` decides wherever a pose draws it:
 
 ```sparkdown
-morph blink {
-  method = bend
-  unless = eyes.closed
+define morph.blink {
+  method = "bend"
+  unless = "eyes.closed"
 
   layers {
-    eyeball-shadow-right {
+    (eyeball-shadow-right) {
       partner {
-        eyelash-right
-        eyelash-top-right
+        "eyelash-right"
+        "eyelash-top-right"
       }
-      spread = -1px
+      spread = "-1px"
     }
   }
 
   keyframes {
-    from { eyes { state = open } }
-    50% { eyes { state = closed } }
-    to { eyes { state = open } }
+    (from) { eyes { state = "open" } }
+    (50%) { eyes { state = "closed" } }
+    (to) { eyes { state = "open" } }
   }
 }
 ```
@@ -280,37 +280,37 @@ A pose that draws neither the label nor any label its `partner` lists leaves the
 A `clips` entry cuts an opening from the edges of the drawings its `between` labels name, and shows its `targets` only inside that opening. As the edges move, the opening moves with them:
 
 ```sparkdown
-morph blink {
-  method = bend
-  unless = eyes.closed
+define morph.blink {
+  method = "bend"
+  unless = "eyes.closed"
 
   keyframes {
-    from { eyes { state = open } }
-    50% { eyes { state = closed } }
-    to { eyes { state = open } }
+    (from) { eyes { state = "open" } }
+    (50%) { eyes { state = "closed" } }
+    (to) { eyes { state = "open" } }
   }
 
   clips {
     {
       between {
-        eyelash-left
+        "eyelash-left"
       }
       targets {
-        eyeball-white-left
-        eyeball-shadow-left
-        pupil-left
+        "eyeball-white-left"
+        "eyeball-shadow-left"
+        "pupil-left"
       }
     }
     {
       between {
-        eyelash-right
-        eyelash-top-right
-        eyelash-bottom-right
+        "eyelash-right"
+        "eyelash-top-right"
+        "eyelash-bottom-right"
       }
       targets {
-        eyeball-white-right
-        eyeball-shadow-right
-        pupil-right
+        "eyeball-white-right"
+        "eyeball-shadow-right"
+        "pupil-right"
       }
     }
   }
@@ -334,26 +334,26 @@ A target need not be an eyeball. Any drawing that should show only between two m
 A `paints` entry recolours the drawings of its `targets` labels at one pose: the colour moves in as the pose approaches and away as it leaves. `state` names the pose with its group. The entry's own `when`, unlike the morph's, limits only the entry, to portraits that draw a layer needing another group's state, such as a mask switched on:
 
 ```sparkdown
-morph blink {
-  method = bend
-  unless = eyes.closed
+define morph.blink {
+  method = "bend"
+  unless = "eyes.closed"
 
   keyframes {
-    from { eyes { state = open } }
-    50% { eyes { state = closed } }
-    to { eyes { state = open } }
+    (from) { eyes { state = "open" } }
+    (50%) { eyes { state = "closed" } }
+    (to) { eyes { state = "open" } }
   }
 
   paints {
     {
       targets {
-        eyelash-left
-        eyelash-right
+        "eyelash-left"
+        "eyelash-right"
       }
-      state = eyes.closed
-      when = mask.on
-      fill = #c9c9c9
-      span = 40%
+      state = "eyes.closed"
+      when = "mask.on"
+      fill = "#c9c9c9"
+      span = "40%"
     }
   }
 }
@@ -366,28 +366,28 @@ An entry sets at least one of `fill`, `stroke` and `opacity`. `span` is how much
 A pose can set the state of more than one group. This blink drops the brows to their `down` drawing while the eyes close:
 
 ```sparkdown
-morph blink {
-  method = bend
-  unless = eyes.closed
+define morph.blink {
+  method = "bend"
+  unless = "eyes.closed"
 
   layers {
-    brow-left {
-      blend = fade
+    (brow-left) {
+      blend = "fade"
     }
   }
 
   keyframes {
-    from {
-      eyes { state = open }
-      brows { state = up }
+    (from) {
+      eyes { state = "open" }
+      brows { state = "up" }
     }
-    50% {
-      eyes { state = closed }
-      brows { state = down }
+    (50%) {
+      eyes { state = "closed" }
+      brows { state = "down" }
     }
-    to {
-      eyes { state = open }
-      brows { state = up }
+    (to) {
+      eyes { state = "open" }
+      brows { state = "up" }
     }
   }
 }
@@ -403,22 +403,22 @@ morph blink {
 A container named after a layer label, rather than a group, moves the drawings with that label. It takes CSS's 2D transform properties and opacity:
 
 ```sparkdown
-morph blink {
-  method = bend
-  unless = eyes.closed
+define morph.blink {
+  method = "bend"
+  unless = "eyes.closed"
 
   keyframes {
-    from { eyes { state = open } }
-    50% {
-      eyes { state = closed }
-      eyebrows { translate = 0 8px }
+    (from) { eyes { state = "open" } }
+    (50%) {
+      eyes { state = "closed" }
+      eyebrows { translate = "0 8px" }
       nose {
-        translate = 0 -2px
-        rotate = 2deg
-        transform_origin = center bottom
+        translate = "0 -2px"
+        rotate = "2deg"
+        transform_origin = "center bottom"
       }
     }
-    to { eyes { state = open } }
+    (to) { eyes { state = "open" } }
   }
 }
 ```
@@ -434,37 +434,37 @@ morph blink {
 
 A length is written in `px`, as a percentage, or as a `calc()` of the two, such as `calc(50% + 2px)`. A bare number other than `0` is an error, since a browser would ignore it. An angle is in `deg`, `rad`, `grad` or `turn`.
 
-`px` are units of the artwork's own coordinates, those of the group the layer sits in, not pixels on the screen. For a layer at the top of the artwork they are the units of its `viewBox`: a portrait 2000 units tall shown 600 pixels tall moves `translate = 0 8px` about 2.4 pixels on screen. A layer inside a scaled group moves in that group's units. On a portrait made of image files `px` are the picture's own pixels, and a percentage and the origin are of the whole picture ([Moving a layer file](#moving-a-layer-file)).
+`px` are units of the artwork's own coordinates, those of the group the layer sits in, not pixels on the screen. For a layer at the top of the artwork they are the units of its `viewBox`: a portrait 2000 units tall shown 600 pixels tall moves `translate = "0 8px"` about 2.4 pixels on screen. A layer inside a scaled group moves in that group's units. On a portrait made of image files `px` are the picture's own pixels, and a percentage and the origin are of the whole picture ([Moving a layer file](#moving-a-layer-file)).
 
-A percentage is of the moved layer's own box, the bounds of what it draws in that frame: `translate = 0 50%` moves a layer down by half its own height, and the default origin is the centre of that box. A percentage of an eyebrow's box is not a fraction of the eye's height, so a movement meant to follow the eyes is written in `px` and tuned by looking.
+A percentage is of the moved layer's own box, the bounds of what it draws in that frame: `translate = "0 50%"` moves a layer down by half its own height, and the default origin is the centre of that box. A percentage of an eyebrow's box is not a fraction of the eye's height, so a movement meant to follow the eyes is written in `px` and tuned by looking.
 
-When several properties are set they apply in CSS's order: `translate`, then `rotate`, then `scale`, then `transform`, all about `transform_origin`. Within `transform` the functions apply as written, so `rotate(90deg) translate(10px, 0)` moves along the turned axis while `translate = 10px 0` with `rotate = 90deg` moves sideways. A `transform` the artwork already gives the layer stays on it, and the movement is added around it.
+When several properties are set they apply in CSS's order: `translate`, then `rotate`, then `scale`, then `transform`, all about `transform_origin`. Within `transform` the functions apply as written, so `rotate(90deg) translate(10px, 0)` moves along the turned axis while `translate = "10px 0"` with `rotate = "90deg"` moves sideways. A `transform` the artwork already gives the layer stays on it, and the movement is added around it.
 
 Each property moves between the nearest poses that set it. A first or last pose that leaves a property out uses its rest value from the table, so the layer returns to where it is drawn. The movement follows the same progress as the shapes and openings: `easing` applies once to the whole play, so under `steps(3)` the brows step with the lids.
 
 - Every drawing with the label moves, with everything inside it. A label that also appears inside itself moves once, from the outermost.
 - A container whose name is both a group and a label can set the group's `state` and move the layers with that label in one place.
 - The edges and targets of a clip cannot move: their opening is cut where the artwork draws the edges. A moved layer that draws part of one holds still, with a `motion-ignored` warning on the artwork. So does a moved layer that a `<use>` or a clip path outside it draws again, since that copy would stay behind.
-- 3D is refused where it is written: `rotateX()`, `translate3d()`, `perspective()` and the other 3D functions, a third value of `translate`, `scale` or `transform_origin`, and a rotation axis such as `rotate = x 30deg`. Any other field in a container is an unknown field.
+- 3D is refused where it is written: `rotateX()`, `translate3d()`, `perspective()` and the other 3D functions, a third value of `translate`, `scale` or `transform_origin`, and a rotation axis such as `rotate = "x 30deg"`. Any other field in a container is an unknown field.
 - A label no portrait draws is reported on its container. A label only some portraits draw is fine: the others play without moving it, so one morph can move a nose drawn on a mask that only some looks wear.
 - Changing a distance or angle prepares nothing again; only which labels move is part of the prepared portrait.
 
 ### Building on another morph
 
-`morph slow as blink { … }` starts from `blink` and changes what it writes. Here only the timing changes:
+`define morph.slow as blink { … }` starts from `blink` and changes what it writes. Here only the timing changes:
 
 ```sparkdown
-morph blink {
-  method = bend
-  unless = eyes.closed
+define morph.blink {
+  method = "bend"
+  unless = "eyes.closed"
   keyframes {
-    from { eyes { state = open } }
-    50% { eyes { state = closed } }
-    to { eyes { state = open } }
+    (from) { eyes { state = "open" } }
+    (50%) { eyes { state = "closed" } }
+    (to) { eyes { state = "open" } }
   }
 }
 
-morph slow as blink {
+define morph.slow as blink {
   timing {
     duration = 1
   }
@@ -495,17 +495,17 @@ A morph that drives several groups plays all of them or none: one skipped group 
 `unless` names states that keep the morph off a look, and `when` names states a look needs for the morph to play there. Each is one state written with its group, or a block of several:
 
 ```sparkdown
-morph blink {
-  method = bend
+define morph.blink {
+  method = "bend"
   unless {
-    eyes.closed
-    mask.on
+    "eyes.closed"
+    "mask.on"
   }
 
   keyframes {
-    from { eyes { state = open } }
-    50% { eyes { state = closed } }
-    to { eyes { state = open } }
+    (from) { eyes { state = "open" } }
+    (50%) { eyes { state = "closed" } }
+    (to) { eyes { state = "open" } }
   }
 }
 ```
@@ -513,12 +513,12 @@ morph blink {
 - With `unless`, the morph does not play on a look where any listed state is active.
 - With `when`, the morph plays only on a look where every listed state is active.
 - A state is active on a look when the script line or a named look chooses it, or failing that the art's `default` does, in any visible folder that draws the group.
-- A condition may name a group the morph drives, as the blink's `unless = eyes.closed` does, or any other group, such as `mask.on`.
+- A condition may name a group the morph drives, as the blink's `unless = "eyes.closed"` does, or any other group, such as `mask.on`.
 - Conditions are judged on the look as the script and the art give it, before the morph's rest replaces anything.
 - A child morph that writes `when` or `unless` replaces its parent's. There is no way to clear an inherited one.
 - A state no portrait the morph could play on draws, or a group none of them has, is reported where it is written.
 
-Nothing else keeps a morph off a look. A blink that should leave closed eyes closed writes `unless = eyes.closed`; without it a face drawn asleep opens its eyes to blink.
+Nothing else keeps a morph off a look. A blink that should leave closed eyes closed writes `unless = "eyes.closed"`; without it a face drawn asleep opens its eyes to blink.
 
 ### Where a morph rests
 
@@ -532,18 +532,18 @@ While a morph plays on a look it owns the groups it drives:
 Each driven group's rest is the state the morph's `rest` gives it, or else the state of the last pose that names the group. `rest` is a block of group containers, each with a `state`, written like a keyframe's pose:
 
 ```sparkdown
-morph talk_smile {
-  blend = cut
-  when = mouth.teeth
+define morph.talk_smile {
+  blend = "cut"
+  when = "mouth.teeth"
 
   rest {
-    mouth { state = teeth }
+    mouth { state = "teeth" }
   }
 
   keyframes {
-    from { mouth { state = closed } }
-    50% { mouth { state = open } }
-    to { mouth { state = closed } }
+    (from) { mouth { state = "closed" } }
+    (50%) { mouth { state = "open" } }
+    (to) { mouth { state = "closed" } }
   }
 }
 ```
@@ -597,12 +597,12 @@ Timing is set in `timing { … }`. Every value is optional:
 An easing that overshoots carries the shapes of `match` pairs past their end drawings and back:
 
 ```sparkdown
-morph rim_out {
-  method = match
+define morph.rim_out {
+  method = "match"
   timing {
-    trigger = change
+    trigger = "change"
     duration = 0.08
-    easing = cubic-bezier(0.541, 1.65, 0.609, 1.65)
+    easing = "cubic-bezier(0.541, 1.65, 0.609, 1.65)"
   }
 }
 ```
@@ -611,14 +611,14 @@ A rim that returns to its dialogue shape under this morph swells past that shape
 
 ### Playing on a change
 
-A morph marked `trigger = change` plays when the options chosen for a portrait already on screen change, so a face bends from one expression into the next instead of cutting:
+A morph marked `trigger = "change"` plays when the options chosen for a portrait already on screen change, so a face bends from one expression into the next instead of cutting:
 
 ```sparkdown
-morph bend {
-  method = match
+define morph.bend {
+  method = "match"
 
   timing {
-    trigger = change
+    trigger = "change"
     duration = 0.08
   }
 }
@@ -648,37 +648,37 @@ On the second directive the mouth bends from `open` to `closed` over 0.08 second
 Keyframes in a change morph name the change it plays on, so one direction can be quicker than the other and each group can keep its own timing:
 
 ```sparkdown
-morph mouth_open {
-  method = match
+define morph.mouth_open {
+  method = "match"
   keyframes {
-    from { mouth { state = closed } }
-    to { mouth { state = open } }
+    (from) { mouth { state = "closed" } }
+    (to) { mouth { state = "open" } }
   }
   timing {
-    trigger = change
+    trigger = "change"
     duration = 0.04
   }
 }
 
-morph mouth_close {
-  method = match
+define morph.mouth_close {
+  method = "match"
   keyframes {
-    from { mouth { state = open } }
-    to { mouth { state = closed } }
+    (from) { mouth { state = "open" } }
+    (to) { mouth { state = "closed" } }
   }
   timing {
-    trigger = change
+    trigger = "change"
     duration = 0.08
   }
 }
 
-morph brows_raise {
-  method = match
+define morph.brows_raise {
+  method = "match"
   keyframes {
-    to { brows { state = up } }
+    (to) { brows { state = "up" } }
   }
   timing {
-    trigger = change
+    trigger = "change"
     duration = 0.2
   }
 }
@@ -698,26 +698,26 @@ A directive that opens the mouth and raises the brows plays `mouth_open` on the 
 A `replay` block gives each play a chance to go back over part of its keyframes before it finishes. It doubles a blink now and then, and it varies a mouth flap's rhythm:
 
 ```sparkdown
-morph blink {
-  method = bend
-  unless = eyes.closed
+define morph.blink {
+  method = "bend"
+  unless = "eyes.closed"
 
   keyframes {
-    0%      { eyes { state = open } }
-    33.333% { eyes { state = closed } }
-    100%    { eyes { state = open } }
+    (0%)      { eyes { state = "open" } }
+    (33.333%) { eyes { state = "closed" } }
+    (100%)    { eyes { state = "open" } }
   }
 
   timing {
     duration = 0.25
-    easing = steps(3)
-    iterations = infinite
+    easing = "steps(3)"
+    iterations = "infinite"
     iteration_delay_min = 2
     iteration_delay_max = 6
   }
 
   replay {
-    chance = 12%
+    chance = "12%"
     delay_min = 0.17
     delay_max = 0.35
   }
@@ -737,74 +737,74 @@ About one blink in eight is double. The pause of 0.17 to 0.35 seconds, holding t
 
 `from` and `to` are percentages from `0%` to `100%` or numbers from 0 to 1, and `from` is below `to`. `delay_min` and `delay_max` are written together, as `iteration_delay_min` and `iteration_delay_max` are.
 
-- When a play starts, it rolls `chance` up to `count` times and stops at the first roll that fails. With `chance = 50%` and `count = 2` a play makes no replay half the time, one a quarter of the time and two a quarter of the time. `chance = 100%` makes exactly `count` replays.
+- When a play starts, it rolls `chance` up to `count` times and stops at the first roll that fails. With `chance = "50%"` and `count = 2` a play makes no replay half the time, one a quarter of the time and two a quarter of the time. `chance = "100%"` makes exactly `count` replays.
 - Each time the play reaches `to` with a replay still to make, it holds the pose at `to` for a pause drawn evenly between `delay_min` and `delay_max` (no pause without them), then continues from `from`. With no replay left it runs on to its end.
 - Each play's rolls and each replay's pause are drawn independently of every other play and replay, and a play keeps them however it is watched: scrubbing a preview back and forth shows the same replays at the same moments. A play keeps nothing for each of its replays, so a large `count` takes no more memory than a small one.
-- `from` and `to` are the positions the keyframes are written at, whatever the easing. The play reaches `to` at the first moment its eased position is at or past it, and resumes at the first moment its eased position is at or past `from`. `to = 100%` is the end of the play. Under `steps(3)` a replay of the whole play shows the three frames twice, each for its full time.
+- `from` and `to` are the positions the keyframes are written at, whatever the easing. The play reaches `to` at the first moment its eased position is at or past it, and resumes at the first moment its eased position is at or past `from`. `to = "100%"` is the end of the play. Under `steps(3)` a replay of the whole play shows the three frames twice, each for its full time.
 - A replay makes its play longer by the time the play took between `from` and `to`, plus its pause. `duration` stays the time of one straight pass, so the morph moves at the speed you tuned.
 - Where the poses at `to` and `from` differ, the portrait cuts between them, whatever the morph's `blend`.
 - A replay is part of its play: `iterations` counts plays, and the gap before the next play runs from the play's actual end.
 - A play that `direction` runs backwards runs the same path backwards: from 100% back to `from`, a cut to `to`, the pause holding `to`, then back from `to` to 0%.
-- A child morph's `replay` overrides its parent's field by field, as `timing` does, so `replay { chance = 0% }` switches an inherited replay off.
+- A child morph's `replay` overrides its parent's field by field, as `timing` does, so `replay { chance = "0%" }` switches an inherited replay off.
 - Adding or changing a `replay` prepares nothing again: the portrait's movement is the same, and the morph's plays restart from its rest, as a timing change does.
 
 On a speech morph a replay begins only while the character speaks. This talk morph shows teeth, open, teeth, closed on half its flaps and teeth, open, teeth, open, teeth, closed on the other half:
 
 ```sparkdown
-morph talk {
-  blend = cut
+define morph.talk {
+  blend = "cut"
 
   keyframes {
-    0%      { mouth { state = teeth } }
-    33.333% { mouth { state = open } }
-    66.667% { mouth { state = teeth } }
-    100%    { mouth { state = closed } }
+    (0%)      { mouth { state = "teeth" } }
+    (33.333%) { mouth { state = "open" } }
+    (66.667%) { mouth { state = "teeth" } }
+    (100%)    { mouth { state = "closed" } }
   }
 
   timing {
-    trigger = speech
+    trigger = "speech"
     duration = 0.35
-    easing = linear
+    easing = "linear"
     iteration_delay_min = 0.10
     iteration_delay_max = 0.233333
   }
 
   replay {
-    from = 0%
-    to = 66.667%
-    chance = 50%
+    from = "0%"
+    to = "66.667%"
+    chance = "50%"
   }
 }
 ```
 
-The replay goes back from `teeth` to `teeth`, so the jump does not show. A flap lasts 0.35 seconds without a replay and about 0.58 seconds with one. When the flap reaches `to` after the speech has stopped, the replay is skipped and the flap runs on to `closed`, so no replay starts after the line's last voiced letter. A flap in progress still always finishes. With `sync = beep` a flap that replays lasts longer, so it skips the beeps that land during it.
+The replay goes back from `teeth` to `teeth`, so the jump does not show. A flap lasts 0.35 seconds without a replay and about 0.58 seconds with one. When the flap reaches `to` after the speech has stopped, the replay is skipped and the flap runs on to `closed`, so no replay starts after the line's last voiced letter. A flap in progress still always finishes. With `sync = "beep"` a flap that replays lasts longer, so it skips the beeps that land during it.
 
 #### Several ranges
 
 A morph with more poses can have more than one stretch worth repeating, each with its own chance. Write each range as a `{ … }` entry inside `replay`, with the same fields and defaults as a single block. In this talk morph `wide` is a mouth state the art draws:
 
 ```sparkdown
-morph talk {
-  blend = cut
+define morph.talk {
+  blend = "cut"
 
   keyframes {
-    0%   { mouth { state = mouth.teeth } }
-    20%  { mouth { state = mouth.open } }
-    40%  { mouth { state = mouth.teeth } }
-    60%  { mouth { state = mouth.wide } }
-    80%  { mouth { state = mouth.teeth } }
-    100% { mouth { state = mouth.closed } }
+    (0%)   { mouth { state = "mouth.teeth" } }
+    (20%)  { mouth { state = "mouth.open" } }
+    (40%)  { mouth { state = "mouth.teeth" } }
+    (60%)  { mouth { state = "mouth.wide" } }
+    (80%)  { mouth { state = "mouth.teeth" } }
+    (100%) { mouth { state = "mouth.closed" } }
   }
 
   timing {
-    trigger = speech
+    trigger = "speech"
     duration = 0.5
-    easing = linear
+    easing = "linear"
   }
 
   replay {
-    { from = 0%; to = 40%; chance = 50% }
-    { from = 40%; to = 80%; chance = 25%; count = 2 }
+    { from = "0%", to = "40%", chance = "50%" }
+    { from = "40%", to = "80%", chance = "25%", count = 2 }
   }
 }
 ```
@@ -821,73 +821,73 @@ Half the flaps repeat the small teeth, open, teeth flap once, and a quarter repe
 
 ## Talking
 
-A morph marked `trigger = speech` plays while its portrait's character speaks, so a mouth flaps through a line and rests between lines. This script gives Raffles three ways of talking and blinks his eyes throughout:
+A morph marked `trigger = "speech"` plays while its portrait's character speaks, so a mouth flaps through a line and rests between lines. This script gives Raffles three ways of talking and blinks his eyes throughout:
 
 ```sparkdown
-define raffles as character with
+define character.raffles {
   name = "RAFFLES"
-end
+}
 
-morph blink {
-  method = bend
-  unless = eyes.closed
+define morph.blink {
+  method = "bend"
+  unless = "eyes.closed"
 
   keyframes {
-    from { eyes { state = open } }
-    50% { eyes { state = closed } }
-    to { eyes { state = open } }
+    (from) { eyes { state = "open" } }
+    (50%) { eyes { state = "closed" } }
+    (to) { eyes { state = "open" } }
   }
 
   timing {
-    iterations = infinite
+    iterations = "infinite"
     iteration_delay_min = 2
     iteration_delay_max = 6
   }
 }
 
-morph talk {
-  blend = cut
+define morph.talk {
+  blend = "cut"
   default = true
-  unless = mouth.teeth
+  unless = "mouth.teeth"
 
   keyframes {
-    from { mouth { state = closed } }
-    50% { mouth { state = open } }
-    to { mouth { state = closed } }
+    (from) { mouth { state = "closed" } }
+    (50%) { mouth { state = "open" } }
+    (to) { mouth { state = "closed" } }
   }
 
   timing {
-    trigger = speech
+    trigger = "speech"
     duration = 0.16
     iteration_delay_min = 0
     iteration_delay_max = 0.08
   }
 }
 
-morph talk_gritted as talk {
+define morph.talk_gritted as talk {
   keyframes {
-    from { mouth { state = closed } }
-    50% { mouth { state = teeth } }
-    to { mouth { state = closed } }
+    (from) { mouth { state = "closed" } }
+    (50%) { mouth { state = "teeth" } }
+    (to) { mouth { state = "closed" } }
   }
 }
 
-morph talk_smile {
-  blend = cut
-  when = mouth.teeth
+define morph.talk_smile {
+  blend = "cut"
+  when = "mouth.teeth"
 
   rest {
-    mouth { state = teeth }
+    mouth { state = "teeth" }
   }
 
   keyframes {
-    from { mouth { state = closed } }
-    50% { mouth { state = open } }
-    to { mouth { state = closed } }
+    (from) { mouth { state = "closed" } }
+    (50%) { mouth { state = "open" } }
+    (to) { mouth { state = "closed" } }
   }
 
   timing {
-    trigger = speech
+    trigger = "speech"
     duration = 0.16
   }
 }
@@ -919,26 +919,26 @@ The first line flaps between `open` and `closed` and rests closed. The second fl
 
 ### Marking a speech morph
 
-`trigger = speech`, in `timing`, marks the morph. On a speech morph:
+`trigger = "speech"`, in `timing`, marks the morph. On a speech morph:
 
 - `duration`, `easing` and `direction` shape each play as on any morph, and `iteration_delay_min` and `iteration_delay_max` set the gap between plays, with no gap when they are absent.
 - `delay` and `iterations` are errors, on the field, since speech decides when the plays start and how many there are. A child morph that inherits either from its parent is reported where it names the parent.
-- `sync = beep` starts each play on a voice beep instead of playing again and again ([Flapping on the beeps](#flapping-on-the-beeps)). `sync = none`, the default, is written to switch a parent's `sync = beep` back. `sync` on a morph that is not a speech morph is an error on the field.
+- `sync = "beep"` starts each play on a voice beep instead of playing again and again ([Flapping on the beeps](#flapping-on-the-beeps)). `sync = "none"`, the default, is written to switch a parent's `sync = "beep"` back. `sync` on a morph that is not a speech morph is an error on the field.
 - `when`, `unless` and `rest` work as on every morph ([Which portraits a morph plays on](#which-portraits-a-morph-plays-on), [Where a morph rests](#where-a-morph-rests)).
 
 Changing `trigger` or `sync` changes only when the morph plays, so the portrait's movement is not prepared again.
 
 ### Who is speaking
 
-A line's cue names its character the way the rest of the story does: by the define's own name or its `name` field, so `RAFFLES:` names `raffles` above. A cue with no `define … as character` behind it names nobody, and narration names nobody, so no mouth moves for them.
+A line's cue names its character the way the rest of the story does: by the define's own name or its `name` field, so `RAFFLES:` names `raffles` above. A cue with no `define character.NAME { … }` behind it names nobody, and narration names nobody, so no mouth moves for them.
 
 A character who speaks under another name lists it in `aliases`:
 
 ```sparkdown
-define raffles as character with
+define character.raffles {
   name = "RAFFLES"
   aliases = { "STRANGER", "STRANGER?" }
-end
+}
 
 scene doorway
   STRANGER? (O.S.):
@@ -951,15 +951,15 @@ A cue that is one of a character's aliases names that character, so `STRANGER? (
 A cue says who speaks under a shared name, or under any name at all, by ending its name with `as` and the character's define name:
 
 ```sparkdown
-define raffles as character with
+define character.raffles {
   name = "RAFFLES"
   aliases = { "???" }
-end
+}
 
-define bunny as character with
+define character.bunny {
   name = "BUNNY"
   aliases = { "???" }
-end
+}
 
 scene reunion
   ??? as raffles:
@@ -998,21 +998,21 @@ While speech lasts the morph plays again and again, unless it flaps on the beeps
 
 ### Flapping on the beeps
 
-A speech morph with `sync = beep` opens the mouth in time with the character's voice beeps instead of on its own rhythm:
+A speech morph with `sync = "beep"` opens the mouth in time with the character's voice beeps instead of on its own rhythm:
 
 ```sparkdown
-morph talk {
-  blend = cut
+define morph.talk {
+  blend = "cut"
 
   keyframes {
-    from { mouth { state = closed } }
-    50% { mouth { state = open } }
-    to { mouth { state = closed } }
+    (from) { mouth { state = "closed" } }
+    (50%) { mouth { state = "open" } }
+    (to) { mouth { state = "closed" } }
   }
 
   timing {
-    trigger = speech
-    sync = beep
+    trigger = "speech"
+    sync = "beep"
     duration = 0.12
   }
 }
@@ -1025,34 +1025,34 @@ morph talk {
 - When the line's block plays a clip on the `voice` channel there are no beeps, and the morph's plays follow one another with no gap for as long as the clip is heard. A voice clip that cannot play counts as no clip, so the beeps move the mouth.
 - `iteration_delay_min` and `iteration_delay_max` are errors on the field, since the beeps decide when the plays start. A child morph that inherits either from a parent it makes beep-synced is reported where it names the parent.
 
-A project can keep both kinds and pick one per line: a `morph talk_beep as talk` whose `timing` sets `sync = beep`, beside a looping `talk` that sets no quiet time, and `[[raffles@confident morph talk_beep]]` on the lines that should flap on the beeps.
+A project can keep both kinds and pick one per line: a `define morph.talk_beep as talk` whose `timing` sets `sync = "beep"`, beside a looping `talk` that sets no quiet time, and `[[raffles@confident morph talk_beep]]` on the lines that should flap on the beeps.
 
 ### Where the mouth rests
 
 A speech morph rests like any morph: each group it drives rests on the state its `rest` gives, or else the state of its last keyframe. `talk` rests on `closed`, its last keyframe, and `talk_smile` rests on the `teeth` its `rest` names.
 
-On a line its character speaks, a speech morph owns the mouth between plays too, so a directive under that cue that chooses a mouth state the morph does not rest on shows the morph's rest instead during play. The editor gives no warning for it and its hover shows the directive's own look ([The look a portrait shows](#the-look-a-portrait-shows)). To keep a choice there, route it to a morph that honours it, as `talk_smile`'s `when = mouth.teeth` and `talk`'s `unless = mouth.teeth` route the smile, or pick `morph none` on the line.
+On a line its character speaks, a speech morph owns the mouth between plays too, so a directive under that cue that chooses a mouth state the morph does not rest on shows the morph's rest instead during play. The editor gives no warning for it and its hover shows the directive's own look ([The look a portrait shows](#the-look-a-portrait-shows)). To keep a choice there, route it to a morph that honours it, as `talk_smile`'s `when = "mouth.teeth"` and `talk`'s `unless = "mouth.teeth"` route the smile, or pick `morph none` on the line.
 
 On a line its character does not speak, the portrait shows its look as if the line had written `morph none`: the mouth state the directive chooses shows, with no warning, and a mouth the directive leaves unset shows the art's own default state, not the morph's rest. A `morph` clause on such a line changes nothing, since no speech morph plays there.
 
 `when` and `unless` route other looks the same way. A portrait whose mask covers the mouth can keep the flap off itself with a condition on its mask group:
 
 ```sparkdown
-morph talk {
-  blend = cut
+define morph.talk {
+  blend = "cut"
   unless {
-    mouth.teeth
-    mask.on
+    "mouth.teeth"
+    "mask.on"
   }
 
   keyframes {
-    from { mouth { state = closed } }
-    50% { mouth { state = open } }
-    to { mouth { state = closed } }
+    (from) { mouth { state = "closed" } }
+    (50%) { mouth { state = "open" } }
+    (to) { mouth { state = "closed" } }
   }
 
   timing {
-    trigger = speech
+    trigger = "speech"
     duration = 0.16
   }
 }
@@ -1091,37 +1091,37 @@ assets/Images/Portraits/
 ```
 
 ```sparkdown
-define ava as character with
+define character.ava {
   name = "AVA"
-end
+}
 
-morph blink {
-  blend = cut
+define morph.blink {
+  blend = "cut"
 
   keyframes {
-    from { lids { state = off } }
-    50% { lids { state = on } }
-    to { lids { state = off } }
+    (from) { lids { state = "off" } }
+    (50%) { lids { state = "on" } }
+    (to) { lids { state = "off" } }
   }
 
   timing {
-    iterations = infinite
+    iterations = "infinite"
     iteration_delay_min = 2
     iteration_delay_max = 6
   }
 }
 
-morph talk {
-  blend = cut
+define morph.talk {
+  blend = "cut"
 
   keyframes {
-    from { mouth { state = closed } }
-    50% { mouth { state = open } }
-    to { mouth { state = closed } }
+    (from) { mouth { state = "closed" } }
+    (50%) { mouth { state = "open" } }
+    (to) { mouth { state = "closed" } }
   }
 
   timing {
-    trigger = speech
+    trigger = "speech"
     duration = 0.16
   }
 }
@@ -1138,23 +1138,23 @@ Ava blinks on her own, and her mouth flaps while her line types and rests betwee
 Files with names of their own become the same picture through a `layered_image` whose `assets` are keyed by each layer's name, read as a layer file's name is, bottom layer first:
 
 ```sparkdown
-define kit as layered_image with
+define layered_image.kit {
   assets = {
     ["base"] = kit_base,
     ["mouth.closed default"] = kit_closed,
     ["mouth.open"] = kit_open,
     ["lids.on"] = kit_lids,
   }
-end
+}
 ```
 
 A list without keys, such as `assets = { kit_base, kit_lids }`, gives its layers no names, so they belong to no group and no morph plays on them.
 
 A file has no outline, so a morph shows, hides and fades whole layers. On a layer file:
 
-- `blend = cut` swaps the layers at the end of each step, and `blend = fade` crossfades them.
-- `blend = morph` takes the layer's `fallback`, as an `<image>` inside a drawn portrait does, with no warning. A morph with no `blend` still needs a `method`, so a project of image files writes `blend = cut` or `blend = fade`. A morph that serves drawn and painted portraits gives its painted layers `blend = cut` by label under `layers`.
-- `blend = scale` and `spread` keep the warnings they give an image.
+- `blend = "cut"` swaps the layers at the end of each step, and `blend = "fade"` crossfades them.
+- `blend = "morph"` takes the layer's `fallback`, as an `<image>` inside a drawn portrait does, with no warning. A morph with no `blend` still needs a `method`, so a project of image files writes `blend = "cut"` or `blend = "fade"`. A morph that serves drawn and painted portraits gives its painted layers `blend = "cut"` by label under `layers`.
+- `blend = "scale"` and `spread` keep the warnings they give an image.
 - `timing`, speech, `rest`, `when`, `unless`, picks and the `morph none` clause work as on a drawn portrait.
 - Layer movement and keyframe `opacity` move and fade layer files by label ([Moving a layer file](#moving-a-layer-file)).
 - A `paints` entry's `opacity` fades its layer files at its pose. Its `fill` and `stroke` do nothing there, and `partner` and `depth` do not apply.
@@ -1167,7 +1167,7 @@ A layer that is an SVG keeps its own morphs. In a stack of a drawn portrait `ava
 
 An SVG layer is painted on the picture's canvas together with the image layers, whether or not it plays morphs of its own, so its edges line up with theirs on any screen.
 
-A portrait folder that groups its files in [layer folders](Portraits.md#layer-folders) is one picture to a morph, and each folder is a group around its files, as a group is in a drawing. In a folder `70 head/` holding `50 skin.png` and the face folders `60 face.happy/` and `60 face.neutral default/`, each with its own `40 lids.on.png`, a blink plays on `[[mia]]` and on `[[mia:happy]]`, and each look closes the lids of the face it shows. A face folder must draw every state the morph names: one with `mouth.closed` and no `mouth.open` keeps `talk` off the looks that show that face, with the warning naming the folder. A file with no label of its own, such as `lids.on.png`, takes the label of the nearest labelled folder around it, for `layers` settings and for movement, so `head { translate = 0 4px }` moves everything under `70 head/` together, once, however often `head` repeats inside it. A file inside a hidden folder stays hidden in every pose.
+A portrait folder that groups its files in [layer folders](Portraits.md#layer-folders) is one picture to a morph, and each folder is a group around its files, as a group is in a drawing. In a folder `70 head/` holding `50 skin.png` and the face folders `60 face.happy/` and `60 face.neutral default/`, each with its own `40 lids.on.png`, a blink plays on `[[mia]]` and on `[[mia:happy]]`, and each look closes the lids of the face it shows. A face folder must draw every state the morph names: one with `mouth.closed` and no `mouth.open` keeps `talk` off the looks that show that face, with the warning naming the folder. A file with no label of its own, such as `lids.on.png`, takes the label of the nearest labelled folder around it, for `layers` settings and for movement, so `head { translate = "0 4px" }` moves everything under `70 head/` together, once, however often `head` repeats inside it. A file inside a hidden folder stays hidden in every pose.
 
 Before its first play a painted portrait loads every file any pose can show, and shows its still until they are ready. Problems found while preparing it appear on the layer file they name, or else on the picture's bottom file.
 
@@ -1176,24 +1176,24 @@ Before its first play a painted portrait loads every file any pose can show, and
 A container named after a layer label moves every layer file with that label, with the properties of [Moving layers](#moving-layers):
 
 ```sparkdown
-morph blink {
-  blend = cut
+define morph.blink {
+  blend = "cut"
 
   keyframes {
-    from { lids { state = off } }
-    50% {
-      lids { state = on }
-      brows { translate = 0 8px }
+    (from) { lids { state = "off" } }
+    (50%) {
+      lids { state = "on" }
+      brows { translate = "0 8px" }
     }
-    to { lids { state = off } }
+    (to) { lids { state = "off" } }
   }
 }
 ```
 
 With a layer file `ava brows.png`, the brows drop 8 of the picture's pixels as the lids close.
 
-- `px` are the picture's own pixels. A picture 2000 pixels tall shown 600 pixels tall moves `translate = 0 8px` about 2.4 pixels on screen.
-- A percentage and `transform_origin` are of the picture's whole rectangle, because a layer file covers it: `translate = 0 10%` moves a layer a tenth of the picture's height, and `transform_origin = center` is the centre of the picture, not of the painted eyebrow. Write an origin in `px` when the layer should turn about a point on what it paints, such as `transform_origin = 410px 620px` for a brow painted there.
+- `px` are the picture's own pixels. A picture 2000 pixels tall shown 600 pixels tall moves `translate = "0 8px"` about 2.4 pixels on screen.
+- A percentage and `transform_origin` are of the picture's whole rectangle, because a layer file covers it: `translate = "0 10%"` moves a layer a tenth of the picture's height, and `transform_origin = "center"` is the centre of the picture, not of the painted eyebrow. Write an origin in `px` when the layer should turn about a point on what it paints, such as `transform_origin = "410px 620px"` for a brow painted there.
 - The part of a layer moved past the picture's edge is cut off.
 
 ## Seeing it play
@@ -1213,7 +1213,7 @@ A portrait is drawn on a canvas, and the line that shows it waits until its morp
 
 ## When something looks wrong
 
-Problems with the declaration itself appear on the `morph` block, at the field that has them: a missing `method`, an unknown field or value, a state qualified with another group, `iteration_delay_max` without `iteration_delay_min` or below it, a `paints` entry with no `state`, a `when` or `unless` state written without its group, a layer movement field inside `rest`. Problems with how the morph fits the project's portraits also appear on the block, naming each portrait: a missing group or state, a folder that lacks a state the morph names. A state in `rest`, `when` or `unless` that no portrait the morph could play on draws is reported where it is written. A script line or named look whose choice a playing morph's rest replaces is warned on the choice. A label the morph names, in `layers`, `clips` or `paints`, that no portrait it plays on draws is reported where it is written, such as `No image the morph applies to has a layer labelled eyelash-top-right`; a label only some portraits draw is fine.
+Problems with the declaration itself appear on the morph's `define`, at the field that has them: a missing `method`, an unknown field or value, a state qualified with another group, `iteration_delay_max` without `iteration_delay_min` or below it, a `paints` entry with no `state`, a `when` or `unless` state written without its group, a layer movement field inside `rest`. Problems with how the morph fits the project's portraits also appear on the block, naming each portrait: a missing group or state, a folder that lacks a state the morph names. A state in `rest`, `when` or `unless` that no portrait the morph could play on draws is reported where it is written. A script line or named look whose choice a playing morph's rest replaces is warned on the choice. A label the morph names, in `layers`, `clips` or `paints`, that no portrait it plays on draws is reported where it is written, such as `No image the morph applies to has a layer labelled eyelash-top-right`; a label only some portraits draw is fine.
 
 Problems found while preparing a portrait's movement appear on the artwork file, naming the morph, the layer and the looks it affects: a pair the method could not morph, a clip whose edges cannot form an opening, art the morph cannot move, a layer whose showing depends on two driven groups, a moved layer that draws part of a clip. They show once per artwork, even for art the script has not used yet.
 
@@ -1239,10 +1239,10 @@ When only part of a portrait moves, read the artwork's warnings first. The usual
 For a speech morph:
 
 - `delay` or `iterations` on a speech morph is an error on the field: speech decides when the plays start and how many there are.
-- `default` on a morph that is not `trigger = speech` is an error, and so is a `default` that is not `true` or `false`.
+- `default` on a morph that is not `trigger = "speech"` is an error, and so is a `default` that is not `true` or `false`.
 - A `morph` clause naming no morph, or a morph that is not a speech morph, is an error on the clause. One naming a speech morph that plays on none of the line's images, because it does not fit them or its `when` or `unless` keeps it off their looks, is a warning.
 - A warning on the morphs that they play on one image and drive the same group: none of them plays there until a line picks one or exactly one is marked `default = true`.
-- A mouth that never moves: check that the cue names a `define … as character` by its define name, its `name` or one of its `aliases`, that the portrait's name up to its first `@` is that define's name, and that the line has voiced characters or a `voice` clip.
+- A mouth that never moves: check that the cue names a `define character.NAME { … }` by its define name, its `name` or one of its `aliases`, that the portrait's name up to its first `@` is that define's name, and that the line has voiced characters or a `voice` clip.
 - A mouth that shows the morph's rest during play instead of the line's choice, on a line the character speaks: route the look with `when` or `unless`, or add `morph none` to the line. The editor gives no warning for a speech morph's rest. On narration or another character's line, including a directive on its own line just above either, no speech morph plays, so the choice shows ([Where the mouth rests](#where-the-mouth-rests)).
 
 For a `replay` block:
@@ -1262,63 +1262,63 @@ For a `replay` block:
 The project these rules were developed on declares its blink like this. Its art follows the preparation above: matching side labels, both open right lashes listed as edges, whole eyeballs as `eyeball-white-*`, `eyeball-shadow-*` and `pupil-*`, and shadows that take the closed lash's shape:
 
 ```sparkdown
-morph blink {
-  blend = morph
-  method = bend
-  fallback = fade
-  unless = eyes.closed
+define morph.blink {
+  blend = "morph"
+  method = "bend"
+  fallback = "fade"
+  unless = "eyes.closed"
 
   layers {
     creases {
-      fallback = scale
+      fallback = "scale"
     }
-    eyeball-shadow-left {
+    (eyeball-shadow-left) {
       partner {
-        eyelash-left
+        "eyelash-left"
       }
-      spread = -1px
+      spread = "-1px"
     }
-    eyeball-shadow-right {
+    (eyeball-shadow-right) {
       partner {
-        eyelash-right
-        eyelash-top-right
+        "eyelash-right"
+        "eyelash-top-right"
       }
-      spread = -1px
+      spread = "-1px"
     }
   }
 
   keyframes {
-    0% {
+    (0%) {
       eyes {
-        state = eyes.open
+        state = "eyes.open"
       }
     }
-    33.333% {
+    (33.333%) {
       eyes {
-        state = eyes.closed
+        state = "eyes.closed"
       }
       eyebrows {
-        translate = 0 8px
+        translate = "0 8px"
       }
       nose {
-        translate = 0 -2px
+        translate = "0 -2px"
       }
-      masked-nose {
-        translate = 0 -2px
+      (masked-nose) {
+        translate = "0 -2px"
       }
     }
-    100% {
+    (100%) {
       eyes {
-        state = eyes.open
+        state = "eyes.open"
       }
     }
   }
 
   timing {
     duration = 0.25
-    easing = steps(3)
+    easing = "steps(3)"
     delay = 0.7
-    iterations = infinite
+    iterations = "infinite"
     iteration_delay_min = 0.2
     iteration_delay_max = 6
   }
@@ -1326,40 +1326,40 @@ morph blink {
   clips {
     {
       between {
-        eyelash-left
+        "eyelash-left"
       }
       targets {
-        eyeball-white-left
-        eyeball-shadow-left
-        pupil-left
+        "eyeball-white-left"
+        "eyeball-shadow-left"
+        "pupil-left"
       }
-      spread = 1px
+      spread = "1px"
     }
     {
       between {
-        eyelash-right
-        eyelash-top-right
-        eyelash-bottom-right
+        "eyelash-right"
+        "eyelash-top-right"
+        "eyelash-bottom-right"
       }
       targets {
-        eyeball-white-right
-        eyeball-shadow-right
-        pupil-right
+        "eyeball-white-right"
+        "eyeball-shadow-right"
+        "pupil-right"
       }
-      spread = 1px
+      spread = "1px"
     }
   }
 
   paints {
     {
       targets {
-        eyelash-left
-        eyelash-right
+        "eyelash-left"
+        "eyelash-right"
       }
-      state = eyes.closed
-      when = mask.on
-      fill = #c9c9c9
-      span = 40%
+      state = "eyes.closed"
+      when = "mask.on"
+      fill = "#c9c9c9"
+      span = "40%"
     }
   }
 }

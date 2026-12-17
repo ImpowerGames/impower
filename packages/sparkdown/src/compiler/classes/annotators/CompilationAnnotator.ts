@@ -5,6 +5,7 @@ import type { SyntaxNode, Tree } from "@lezer/common";
 import {
   collectMemos,
   noMemoStats,
+  REUSE_WITHOUT_STORY,
   StatementMemoSession,
   type MemoStats,
   type StatementMemoEntry,
@@ -102,7 +103,13 @@ export interface CompilationConfig {
   recordLoweringReads?: boolean;
   statementMemo?: StatementMemoHost;
   builtinTypeNames?: Pick<ReadonlySet<string>, "has">;
+  builtinDefault?: (type: string) => unknown;
 }
+
+export const loweringWithoutStory = (): CompilationConfig => ({
+  recordLoweringReads: true,
+  statementMemo: REUSE_WITHOUT_STORY,
+});
 
 function sameNames(
   checked: ReadonlySet<string> | undefined,
@@ -382,6 +389,7 @@ export class CompilationAnnotator extends SparkdownAnnotator<
       const host = this.config?.recordLoweringReads
         ? this.config.statementMemo
         : undefined;
+      this.memoStats.topLevelAt.push(nodeRef.from);
       let lowered = this.lowerTopLevel(nodeRef, host);
       if (lowered === null) {
         lowered = this.lowerTopLevel(nodeRef, undefined);

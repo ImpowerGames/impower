@@ -35,6 +35,8 @@ function setup(files: { uri: string; text: string }[], markupMessageSupport: boo
     _onNextCompiled: new Map(),
     _pendingChangeCompileUris: new Set(),
     _compilesInFlight: 0,
+    _compilesStarted: new Set(),
+    _compileSettledWaiters: [],
     _openDocuments: new Set(),
     _scriptFilePattern: /[.]sd$/,
     _clientCapabilities: { textDocument: { ...(codeAction ? { codeAction } : {}), diagnostic: { markupMessageSupport } } },

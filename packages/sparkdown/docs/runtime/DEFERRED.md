@@ -39,16 +39,16 @@ without lowerers for them will silently drop content.
   **Intended language design** — the real home for methods is a `define` block, which is sparkdown's shorthand for "object with methods" (and inheritance):
 
   ```sparkdown
-  define Bird with
+  define Bird {
     canFly = true
     isFlying = false
     fly()
       self.isFlying = true
       print("I'm a bird and I'm flying!")
     end
-  end
+  }
 
-  define Penguin as Bird with
+  define Bird.Penguin {
     canFly = false
     isSwimming = false
     fly()
@@ -58,13 +58,13 @@ without lowerers for them will silently drop content.
       self.isSwimming = true
       print("I'm a penguin and I'm swimming!")
     end
-  end
+  }
   ```
 
   In the intended model, `p:swim()` on a `Penguin` instance dispatches to `Penguin.swim` (or up the `as Bird` chain if not overridden), with `self` bound to `p`. The current call-site lowering only handles the desugar half — it does NOT do receiver-type dispatch. To fully realize the design, several blocked items have to land together:
   1. ✅ Call-site sugar (`obj:method(args)` → call with `obj` as first arg). _Done._
   2. **`LuauFunctionDefinition` inside `LuauDefine` captured as a method member** — see _Function members in defines_ under "Define-layer gaps".
-  3. **Inheritance via `define X as Y with ...`** — `StructDefinition.type` already records the parent name; method lookup needs to walk that chain.
+  3. **Inheritance via `define KIND.X as Y { ... }`** — `StructDefinition.type` already records the parent name; method lookup needs to walk that chain.
   4. **Runtime method dispatch on the receiver** — the call site needs to look up `<receiver-type>.<method-name>` rather than the flat global `<method-name>`. Probably implemented by emitting a `FunctionCall` whose name is computed from the receiver's struct type at runtime, or by adding a new "MethodCall" runtime construct.
   5. **`self` binding** — methods need their `self` parameter wired up automatically (the grammar's `swim()` form has no parameter list at the source level).
 
@@ -124,7 +124,7 @@ without lowerers for them will silently drop content.
 ## Define-layer gaps
 
 - ✅ **CLASS defines (methods + inheritance + `new`)** — `define` blocks now split into two flavors in `lowerLuauDefine`, keyed on whether the block (or anything it transitively inherits from) declares a METHOD member:
-  - **Data defines** (properties only — `define companion as character with ...`) keep the legacy struct path unchanged: compile-time `StructDefinition` registry + flat dot-access property globals, never initialized or serialized at runtime.
+  - **Data defines** (properties only — `define character.companion { ... }`) keep the legacy struct path unchanged: compile-time `StructDefinition` registry + flat dot-access property globals, never initialized or serialized at runtime.
   - **Class defines** lower to a GLOBAL DECLARATION whose initializer builds the class table at story start: data properties become class-table defaults, each method becomes a hoisted anonymous `Function` knot with an implicit `self` first parameter stored as a closure value under the method's name, and `as Parent` chains via `setmetatable(Class, { __index = Parent })` (table-form dispatch — plain map walks, no function-form metamethod re-entry on the method-call hot path). Initialization is document order, so parents must be defined before subclasses. `new ClassName(args)` (grammar rule `LuauNewExpression`) lowers to the hidden stdlib constructor `__new(Class, ...args)`: fresh instance table with `__index` → class, `store`-marked property defaults copied INTO the instance (instance-owned from birth → always serialized with the instance; non-store properties read through the chain until written), then the nearest `init` method up the chain is invoked with the instance + args. Receiver dispatch (`penguin:fly()`) rides the existing colon-call value dispatch + `indexThroughMetatable` chain walking. Class-ness is computed document-wide (`CompilationAnnotator.computeClassDefineNames`) since chunks lower with fresh contexts. _Known gap:_ a method-less ROOT class can't be auto-detected — give it a method (or chain it from one) to opt in. Validated by `tests/runtime/DefineClasses.test.ts`.
 - ⚠️ **Property modifiers** — `store` now drives `__new`'s copy-into-instance behavior on class defines; `read` / `write` are recorded into hidden `__readProps` / `__writeProps` class lists but NOT yet enforced at runtime. On data defines all modifiers remain dropped (legacy behavior).
 - **Nested struct properties** [Slice 9] — `StructPropertyDefinition.level` is hardcoded to `0`. Indented sub-properties for nested structures won't work.

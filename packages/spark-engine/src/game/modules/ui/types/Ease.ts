@@ -1,6 +1,6 @@
 import { type Reference } from "../../../core/types/Reference";
 
 export interface Ease extends Reference<"ease"> {
-  function: string;
+  method: string;
   parameters: (string | number)[];
 }

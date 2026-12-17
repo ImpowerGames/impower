@@ -1,7 +1,7 @@
 # 7. Styling
 
 You style Sparkle UI with the same props two ways: **inline** on a single
-element, or in a reusable **`style` block**. This page explains both, then lists
+element, or in a reusable style, `define style.NAME { … }`. This page explains both, then lists
 every built-in style prop you can use.
 
 ## Inline props
@@ -10,27 +10,27 @@ Put a prop right on an element with a leading `#`. This is the quick, one-off
 way — great for a single tweak:
 
 ```sparkdown
-button "Save" #text-color=white #background-color=blue
+button "Save" #text_color=white #background_color=blue
 ```
 
 Inline props can be **dynamic** — wrap the value in `{ }` to bind it to state,
 and it re-applies when that state changes:
 
 ```sparkdown
-row #background-color={team_color} {
+row #background_color={team_color} {
   text "…"
 }
 ```
 
-## `style` blocks
+## Styles
 
-When you want a look you reuse, define a `style` block. Its properties use
-`key = value` (with spaces around `=`, and **no** `#`):
+When you want a look you reuse, declare a style with `define style.NAME { … }`. Its properties use
+`key = value` (with spaces around `=`, and **no** `#`). A text value is quoted; a number, `true` and `false` are written bare:
 
 ```sparkdown
-style blue {
-  text-color = white
-  background-color = blue
+define style.blue {
+  text_color = "white"
+  background_color = "blue"
 }
 ```
 
@@ -38,14 +38,14 @@ A style block targets elements by **name**: any element carrying that name as a
 class (or as its tag) gets the style.
 
 ```sparkdown
-style panel { -- applies to any element with the `panel` class
-  background-color = rgb(0 0 0 / 40%)
-  corner = 8px
-  padding = 16px
+define style.panel { -- applies to any element with the `panel` class
+  background_color = "rgb(0 0 0 / 40%)"
+  corner = "8px"
+  padding = "16px"
 }
 
-style button { -- the tag is a class too, so this styles EVERY button
-  cursor = pointer
+define style.button { -- the tag is a class too, so this styles EVERY button
+  cursor = "pointer"
 }
 
 layout main {
@@ -57,52 +57,51 @@ layout main {
 
 ### Nested selectors, breakpoints & states
 
-Inside a `style` block you can nest rules that target descendants, screen sizes,
-and interaction states. A nested rule is a selector followed by a block of
-properties, `selector { … }`:
+Inside a style you can nest rules that target descendants, screen sizes,
+and interaction states. A nested rule is a selector in parentheses followed by a
+block of properties, `(selector) { … }`:
 
 ```sparkdown
-style dialogue {
-  height = 100%
+define style.dialogue {
+  height = "100%"
   -- a direct child `text`
-  > text {
-    text-color = black
+  (> text) {
+    text_color = "black"
   }
   -- a direct child `text` that has the `headline` class
-  > text.headline { text-size = 24px; text-weight = bold }
+  (> text.headline) { text_size = "24px", text_weight = "bold" }
   -- any descendant `image`
-  >> image { opacity = 0.5 }
+  (>> image) { opacity = 0.5 }
   -- responsive: at or below the `sm` breakpoint
-  @screen-size(sm) {
-    width = 100%
+  (@screen_size(sm)) {
+    width = "100%"
   }
   -- on hover
-  @hovered { background-color = black }
+  (@hovered) { background_color = "black" }
 }
 
-style button {
+define style.button {
   -- a button that also has the `secondary` class
-  &.secondary { background-color = black }
+  (&.secondary) { background_color = "black" }
 }
 ```
 
-- `> selector { … }` targets a direct child; `>> selector { … }` targets any
+- `(> selector) { … }` targets a direct child; `(>> selector) { … }` targets any
   descendant. Add a class to a selector with a dot: `> text.headline`.
-- `+ selector { … }` targets an element that comes straight after the styled element, in the same parent. See [Styling an element by the one before it](#styling-an-element-by-the-one-before-it).
-- `&.class { … }` targets the styled element itself when it also has that class.
-- `@screen-size(xs|sm|md|lg|xl) { … }` is a responsive breakpoint.
-- `@hovered { … }` / `@focused { … }` / `@pressed { … }` / `@checked { … }` /
-  `@disabled { … }` target interaction states.
-- `@showing(name) { … }` applies while a layout or an element named `name` is on screen (see [What is on screen](#what-is-on-screen)).
-- `@variant(name) { … }` and `@speaker(name) { … }` apply while the newest line showing has that variant or is spoken by that character, and `#variant=name { … }` and `#speaker=name { … }` select the elements written with that prop (see [Variants](./Variants.md)).
-- `@initial { … }` / `@show { … }` / `@hide { … }` say how an element appears and leaves (see [Appearing and leaving](#appearing-and-leaving)).
-- `@latest { … }` targets the newest entry of a [stream](./Streams.md), and the entry of whoever is speaking now in a [cast](./Streams.md#a-cast-keeps-one-entry-per-character). `@carried { … }` targets a stream entry that was kept through a clear (see [Clearing at each run](./Streams.md#clearing-at-each-run)). `@typing { … }` targets a stream entry while its line types, and `@speaker_repeated { … }` a stream entry whose speaker is the speaker of the entry before it (see [The built-in chat](./Streams.md#the-built-in-chat)).
-- One selector can hold a state and a condition such as `@screen-size(sm)` or `@theme(dark)`: `@hovered @screen-size(sm) { … }` applies while both hold, in either order. In a list separated by commas, every selector needs the same conditions; write the selectors as separate rules when they differ.
+- `(+ selector) { … }` targets an element that comes straight after the styled element, in the same parent. See [Styling an element by the one before it](#styling-an-element-by-the-one-before-it).
+- `(&.class) { … }` targets the styled element itself when it also has that class.
+- `(@screen_size(xs|sm|md|lg|xl)) { … }` is a responsive breakpoint.
+- `(@hovered) { … }` / `(@focused) { … }` / `(@pressed) { … }` / `(@checked) { … }` /
+  `(@disabled) { … }` target interaction states.
+- `(@showing(name)) { … }` applies while a layout or an element named `name` is on screen (see [What is on screen](#what-is-on-screen)).
+- `(@variant(name)) { … }` and `(@speaker(name)) { … }` apply while the newest line showing has that variant or is spoken by that character, and `(#variant=name) { … }` and `(#speaker=name) { … }` select the elements written with that prop (see [Variants](./Variants.md)).
+- `(@initial) { … }` / `(@show) { … }` / `(@hide) { … }` say how an element appears and leaves (see [Appearing and leaving](#appearing-and-leaving)).
+- `(@latest) { … }` targets the newest entry of a [stream](./Streams.md), and the entry of whoever is speaking now in a [cast](./Streams.md#a-cast-keeps-one-entry-per-character). `(@carried) { … }` targets a stream entry that was kept through a clear (see [Clearing at each run](./Streams.md#clearing-at-each-run)). `(@typing) { … }` targets a stream entry while its line types, and `(@speaker_repeated) { … }` a stream entry whose speaker is the speaker of the entry before it (see [The built-in chat](./Streams.md#the-built-in-chat)).
+- One selector can hold a state and a condition such as `@screen_size(sm)` or `@theme(dark)`: `(@hovered @screen_size(sm)) { … }` applies while both hold, in either order. In a list separated by commas, every selector needs the same conditions; write the selectors as separate rules when they differ.
 - Write an element's name before a condition (`button @media (min-width: 600px)`), since a word after a condition is read as part of it.
-- A condition that lists several queries with commas, such as `@media (min-width: 600px), print`, cannot share a key with a selector or a state. Write them as nested blocks instead: `@media (min-width: 600px), print { @hovered { … } }`.
-- A key that combines a selector or a state with a condition cannot hold a backslash before a space, a brace, a semicolon, a quote, `=`, `,` or `[`, or at its end; nest the blocks instead, with the condition outside: `@media print { @hovered { … } }`.
-- A rule's properties are separated by a new line or a `;`, as the entries of
-  any block are (see [Blocks](./Structure.md#blocks)).
+- A condition that lists several queries with commas, such as `@media (min-width: 600px), print`, cannot share a key with a selector or a state. Write them as nested blocks instead: `(@media (min-width: 600px), print) { (@hovered) { … } }`.
+- A key that combines a selector or a state with a condition cannot hold a backslash before a space, a brace, a semicolon, a quote, `=`, `,` or `[`, or at its end; nest the blocks instead, with the condition outside: `(@media print) { (@hovered) { … } }`.
+- A rule's properties are separated by a new line or a `,`.
 
 #### Styling an element by the one before it
 
@@ -116,12 +115,12 @@ layout phone {
   }
 }
 
-style thread {
-  gap = 0.42em
+define style.thread {
+  gap = "0.42em"
 }
 
-style incoming {
-  + incoming { margin-top = -0.2em }
+define style.incoming {
+  (+ incoming) { margin_top = "-0.2em" }
 }
 ```
 
@@ -134,34 +133,34 @@ The rule applies to the second bubble of each pair, so in a run of three message
 The condition holds across the whole game, so a style can react to what another layout shows. This frame changes colour while an action line is on screen, wherever the frame is:
 
 ```sparkdown
-style frame {
-  @showing(action) { background-color = neutral_95 }
+define style.frame {
+  (@showing(action)) { background_color = "neutral_95" }
 }
 ```
 
-Write `@showing(name)` as a state of the style's own selector, alone or beside other states such as `@hovered` or `@theme(dark)`, or as its own nested block, read together with the blocks it sits in; anywhere else, inside another function's parentheses, an at-rule or after a combinator (`> icon { @showing(hud) { … } }` included), it gets a warning and its block never applies. For the look while a name is not showing, write it as the style's own properties, and the `@showing` block as the look while it is.
+Write `@showing(name)` as a state of the style's own selector, alone or beside other states such as `@hovered` or `@theme(dark)`, or as its own nested block, read together with the blocks it sits in; anywhere else, inside another function's parentheses, an at-rule or after a combinator (`(> icon) { (@showing(hud)) { … } }` included), it gets a warning and its block never applies. For the look while a name is not showing, write it as the style's own properties, and the `@showing` block as the look while it is.
 
 A name that is no layout and no element gets a warning, because the block would never apply.
 
-> **Inline vs block:** inline props take a `#` and can be dynamic (`#child-gap={n}`);
-> `style`-block properties use `key = value` and are evaluated once. For a value
+> **Inline vs block:** inline props take a `#` and can be dynamic (`#child_gap={n}`);
+> a style's properties use `key = value` and are evaluated once. For a value
 > that changes per frame, use an inline `#prop={expr}` or toggle a class.
 
 ### Appearing and leaving
 
 Three blocks in a style say how an element appears and leaves:
 
-- `@initial { … }` is the look at the instant the element appears.
-- `@show { … }` applies only while the element is arriving. The settled look is the style's own properties, so an arrival can have its own time and ease.
-- `@hide { … }` is the look the element moves to when it leaves. The element stays in place until that motion ends, and is then removed.
+- `(@initial) { … }` is the look at the instant the element appears.
+- `(@show) { … }` applies only while the element is arriving. The settled look is the style's own properties, so an arrival can have its own time and ease.
+- `(@hide) { … }` is the look the element moves to when it leaves. The element stays in place until that motion ends, and is then removed.
 
 ```sparkdown
-style frame {
+define style.frame {
   opacity = 1
-  transition-duration = 80ms
-  @initial { opacity = 0 }
-  @show { transition-duration = 280ms }
-  @hide { opacity = 0; transition-duration = 0s }
+  transition_duration = "80ms"
+  (@initial) { opacity = 0 }
+  (@show) { transition_duration = "280ms" }
+  (@hide) { opacity = 0, transition_duration = "0s" }
 }
 ```
 
@@ -172,16 +171,16 @@ An element appears when it gains its content, when its layout opens with no `usi
 The blocks apply to the element that appears or leaves and to everything inside it, so a child can change only while its parent arrives. An arrival lasts as long as the longest transition or finite animation it starts, on the element or inside it. Here the typing dots show while the bubble fades in, and are gone once it has arrived:
 
 ```sparkdown
-style dots {
-  display = none
+define style.dots {
+  display = "none"
 }
 
-style bubble {
+define style.bubble {
   opacity = 1
-  transition-duration = 0.6s
-  @initial { opacity = 0 }
-  @show {
-    > dots { display = flex }
+  transition_duration = "0.6s"
+  (@initial) { opacity = 0 }
+  (@show) {
+    (> dots) { display = "flex" }
   }
 }
 ```
@@ -189,17 +188,17 @@ style bubble {
 An `animation` may be set inside any of the three blocks. It plays with the timing its declaration gives:
 
 ```sparkdown
-animation pop {
+define animation.pop {
   keyframes {
-    from { opacity = "0" }
-    to { opacity = "1" }
+    (from) { opacity = "0" }
+    (to) { opacity = "1" }
   }
   timing { duration = 0.26 }
 }
 
-style badge {
-  @show {
-    animation = pop
+define style.badge {
+  (@show) {
+    animation = "pop"
   }
 }
 ```
@@ -211,16 +210,16 @@ layout menu {
   box { image }
 }
 
-style box {
-  image = ui_box
-  @initial { image = ui_box:shape.folded }
-  @hide { image = ui_box:shape.folded }
+define style.box {
+  image = "ui_box"
+  (@initial) { image = "ui_box:shape.folded" }
+  (@hide) { image = "ui_box:shape.folded" }
 }
 
-morph unfold {
-  method = match
+define morph.unfold {
+  method = "match"
   timing {
-    trigger = change
+    trigger = "change"
     duration = 0.2
   }
 }
@@ -241,12 +240,12 @@ Pausing the game holds a motion where it is. The editor preview on a line, a ste
 
 ### Custom properties
 
-A custom property is a CSS variable you name yourself. Write its name with a leading `__`: as an inline prop, `#__gutter=20px` sets it on that element and the elements inside it, and in a `style` block, `__accent = red` sets it on every element the style applies to. Read it in a value with `var(__name)`, which also takes a fallback after a comma:
+A custom property is a CSS variable you name yourself. Write its name with a leading `__`: as an inline prop, `#__gutter=20px` sets it on that element and the elements inside it, and in a style, `__accent = "red"` sets it on every element the style applies to. Read it in a value with `var(__name)`, which also takes a fallback after a comma:
 
 ```sparkdown
-style card {
-  __accent = red
-  border-color = var(__accent)
+define style.card {
+  __accent = "red"
+  border_color = "var(__accent)"
 }
 
 layout main {
@@ -262,7 +261,7 @@ Each theme entry is a custom property too, named `__theme_` followed by its kind
 
 ### How to read these tables
 
-- Some props have **short aliases** — `w` for `width`, `bg-color` for `background-color`. Either form works.
+- Some props have **short aliases** — `w` for `width`, `bg_color` for `background_color`. Either form works.
 - In each Supported Values column, the **first value listed is the default**. If the first value is `<number>`, `<length>`, or `<time>`, the default is `0`.
 - Keyword values appear as-is (`auto`, `bold`); data-types appear in angle brackets (`<length>`, `<color>`) — see [Data-Type Syntax](#data-type-syntax) at the end of this page.
 
@@ -286,10 +285,10 @@ Each theme entry is a custom property too, named `__theme_` followed by its kind
 | Prop Name              | What it does                                                    | Supported Values   |
 | ---------------------- | --------------------------------------------------------------- | ------------------ |
 | `margin`, `m`          | Sets the space _outside_ an element, separating it from others. | `<length>`, `auto` |
-| `margin-top`, `m-t`    | Sets the margin above the element.                              | `<length>`, `auto` |
-| `margin-right`, `m-r`  | Sets the margin to the right of the element.                    | `<length>`, `auto` |
-| `margin-bottom`, `m-b` | Sets the margin below the element.                              | `<length>`, `auto` |
-| `margin-left`, `m-l`   | Sets the margin to the left of the element.                     | `<length>`, `auto` |
+| `margin_top`, `m_t`    | Sets the margin above the element.                              | `<length>`, `auto` |
+| `margin_right`, `m_r`  | Sets the margin to the right of the element.                    | `<length>`, `auto` |
+| `margin_bottom`, `m_b` | Sets the margin below the element.                              | `<length>`, `auto` |
+| `margin_left`, `m_l`   | Sets the margin to the left of the element.                     | `<length>`, `auto` |
 
 > Multi-value shorthand can be used for `margin` and `m`:
 >
@@ -304,10 +303,10 @@ Each theme entry is a custom property too, named `__theme_` followed by its kind
 | Prop Name               | What it does                                                    | Supported Values |
 | ----------------------- | --------------------------------------------------------------- | ---------------- |
 | `padding`, `p`          | Sets the space _inside_ an element, between content and border. | `<length>`       |
-| `padding-top`, `p-t`    | Sets the padding above the content.                             | `<length>`       |
-| `padding-right`, `p-r`  | Sets the padding to the right of the content.                   | `<length>`       |
-| `padding-bottom`, `p-b` | Sets the padding below the content.                             | `<length>`       |
-| `padding-left`, `p-l`   | Sets the padding to the left of the content.                    | `<length>`       |
+| `padding_top`, `p_t`    | Sets the padding above the content.                             | `<length>`       |
+| `padding_right`, `p_r`  | Sets the padding to the right of the content.                   | `<length>`       |
+| `padding_bottom`, `p_b` | Sets the padding below the content.                             | `<length>`       |
+| `padding_left`, `p_l`   | Sets the padding to the left of the content.                    | `<length>`       |
 
 > Multi-value shorthand can be used for `padding` and `p`:
 >
@@ -322,11 +321,11 @@ Each theme entry is a custom property too, named `__theme_` followed by its kind
 | Prop Name             | What it does                                                          | Supported Values                   |
 | --------------------- | --------------------------------------------------------------------- | ---------------------------------- |
 | `width`, `w`          | Sets how much horizontal space an element takes up by default.        | `auto`, `<length>`, `<percentage>` |
-| `width-min`, `w-min`  | Sets the minimum amount of horizontal space the element will take up. | `none`, `<length>`, `<percentage>` |
-| `width-max`, `w-max`  | Sets the maximum amount of horizontal space the element will take up. | `none`, `<length>`, `<percentage>` |
+| `width_min`, `w_min`  | Sets the minimum amount of horizontal space the element will take up. | `none`, `<length>`, `<percentage>` |
+| `width_max`, `w_max`  | Sets the maximum amount of horizontal space the element will take up. | `none`, `<length>`, `<percentage>` |
 | `height`, `h`         | Sets how much vertical space an element takes up by default.          | `auto`, `<length>`, `<percentage>` |
-| `height-min`, `h-min` | Sets the minimum amount of vertical space the element will take up.   | `none`, `<length>`, `<percentage>` |
-| `height-max`, `h-max` | Sets the maximum amount of vertical space the element will take up.   | `none`, `<length>`, `<percentage>` |
+| `height_min`, `h_min` | Sets the minimum amount of vertical space the element will take up.   | `none`, `<length>`, `<percentage>` |
+| `height_max`, `h_max` | Sets the maximum amount of vertical space the element will take up.   | `none`, `<length>`, `<percentage>` |
 
 > A percentage width or height makes the element take up that share of its parent's width or height.
 
@@ -338,18 +337,18 @@ Each theme entry is a custom property too, named `__theme_` followed by its kind
 
 | Prop Name                          | What it does                                         | Supported Values |
 | ---------------------------------- | ---------------------------------------------------- | ---------------- |
-| `border-width`, `b-width`          | Sets the width of the element’s border on all sides. | `<length>`       |
-| `border-width-top`, `b-width-t`    | Sets the width of the top border.                    | `<length>`       |
-| `border-width-right`, `b-width-r`  | Sets the width of the right border.                  | `<length>`       |
-| `border-width-bottom`, `b-width-b` | Sets the width of the bottom border.                 | `<length>`       |
-| `border-width-left`, `b-width-l`   | Sets the width of the left border.                   | `<length>`       |
-| `border-color`, `b-color`          | Sets the border color on all sides.                  | `<color>`        |
-| `border-color-top`, `b-color-t`    | Sets the top border color.                           | `<color>`        |
-| `border-color-right`, `b-color-r`  | Sets the right border color.                         | `<color>`        |
-| `border-color-bottom`, `b-color-b` | Sets the bottom border color.                        | `<color>`        |
-| `border-color-left`, `b-color-l`   | Sets the left border color.                          | `<color>`        |
+| `border_width`, `b_width`          | Sets the width of the element’s border on all sides. | `<length>`       |
+| `border_width_top`, `b_width_t`    | Sets the width of the top border.                    | `<length>`       |
+| `border_width_right`, `b_width_r`  | Sets the width of the right border.                  | `<length>`       |
+| `border_width_bottom`, `b_width_b` | Sets the width of the bottom border.                 | `<length>`       |
+| `border_width_left`, `b_width_l`   | Sets the width of the left border.                   | `<length>`       |
+| `border_color`, `b_color`          | Sets the border color on all sides.                  | `<color>`        |
+| `border_color_top`, `b_color_t`    | Sets the top border color.                           | `<color>`        |
+| `border_color_right`, `b_color_r`  | Sets the right border color.                         | `<color>`        |
+| `border_color_bottom`, `b_color_b` | Sets the bottom border color.                        | `<color>`        |
+| `border_color_left`, `b_color_l`   | Sets the left border color.                          | `<color>`        |
 
-> Multi-value shorthand can be used for `border-width`:
+> Multi-value shorthand can be used for `border_width`:
 >
 > - `8px` → all sides
 > - `8px 4px` → top/bottom and left/right
@@ -364,10 +363,10 @@ Each theme entry is a custom property too, named `__theme_` followed by its kind
 | Prop Name                     | What it does                         | Supported Values             |
 | ----------------------------- | ------------------------------------ | ---------------------------- |
 | `corner`, `c`                 | Rounds all corners equally.          | `<length>`, `pill`, `circle` |
-| `corner-top-left`, `c-tl`     | Rounds just the top-left corner.     | `<length>`, `pill`, `circle` |
-| `corner-top-right`, `c-tr`    | Rounds just the top-right corner.    | `<length>`, `pill`, `circle` |
-| `corner-bottom-left`, `c-bl`  | Rounds just the bottom-left corner.  | `<length>`, `pill`, `circle` |
-| `corner-bottom-right`, `c-br` | Rounds just the bottom-right corner. | `<length>`, `pill`, `circle` |
+| `corner_top_left`, `c_tl`     | Rounds just the top-left corner.     | `<length>`, `pill`, `circle` |
+| `corner_top_right`, `c_tr`    | Rounds just the top-right corner.    | `<length>`, `pill`, `circle` |
+| `corner_bottom_left`, `c_bl`  | Rounds just the bottom-left corner.  | `<length>`, `pill`, `circle` |
+| `corner_bottom_right`, `c_br` | Rounds just the bottom-right corner. | `<length>`, `pill`, `circle` |
 
 > Set `corner` to `circle` to make the element a perfect circle.
 
@@ -387,10 +386,10 @@ Each theme entry is a custom property too, named `__theme_` followed by its kind
 | ---------------------- | ------------------------------------------------------------ | ---------------------------------- |
 | `position`             | Sets whether or not an element takes up space in the layout. | `relative`, `absolute`             |
 | `anchor`, `a`          | Anchors the element to its parent from all four sides.       | `auto`, `<length>`, `<percentage>` |
-| `anchor-top`, `a-t`    | Anchors the top of the element to its parent.                | `auto`, `<length>`, `<percentage>` |
-| `anchor-right`, `a-r`  | Anchors the right side of the element to its parent.         | `auto`, `<length>`, `<percentage>` |
-| `anchor-bottom`, `a-b` | Anchors the bottom of the element to its parent.             | `auto`, `<length>`, `<percentage>` |
-| `anchor-left`, `a-l`   | Anchors the left side of the element to its parent.          | `auto`, `<length>`, `<percentage>` |
+| `anchor_top`, `a_t`    | Anchors the top of the element to its parent.                | `auto`, `<length>`, `<percentage>` |
+| `anchor_right`, `a_r`  | Anchors the right side of the element to its parent.         | `auto`, `<length>`, `<percentage>` |
+| `anchor_bottom`, `a_b` | Anchors the bottom of the element to its parent.             | `auto`, `<length>`, `<percentage>` |
+| `anchor_left`, `a_l`   | Anchors the left side of the element to its parent.          | `auto`, `<length>`, `<percentage>` |
 
 > Set `position` to `absolute` to remove an element from the layout flow entirely (so it takes up no space in the layout).
 
@@ -404,24 +403,24 @@ Each theme entry is a custom property too, named `__theme_` followed by its kind
 
 > When using percentages, the direction matters:
 >
-> - `anchor-top` and `anchor-bottom` use a percentage of the element’s height
-> - `anchor-left` and `anchor-right` use a percentage of the element’s width
+> - `anchor_top` and `anchor_bottom` use a percentage of the element’s height
+> - `anchor_left` and `anchor_right` use a percentage of the element’s width
 
 ---
 
 ## Layout
 
-The `child-*` props go on the **parent** and arrange its children; `align`,
+The `child_*` props go on the **parent** and arrange its children; `align`,
 `grow`, `shrink`, `basis`, and `order` go on a **child** and control how it sits
 among its siblings.
 
 | Prop Name        | What it does                                                                                    | Supported Values                                                   |
 | ---------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| `child-layout`   | Arranges the children of this element into a row or column.                                     | `column`, `row`                                                    |
-| `child-gap`, `gap` | Sets the space between children.                                                                | `<length>`                                                         |
-| `child-align`    | Aligns children vertically inside a row or horizontally inside a column.                        | `stretch`, `start`, `end`, `center`                                |
-| `child-justify`  | Aligns children horizontally inside a row or vertically inside a column.                        | `start`, `end`, `center`, `stretch`, `between`, `around`, `evenly` |
-| `child-overflow` | Controls whether or not children will wrap when there isn't enough space.                       | `nowrap`, `wrap`, `wrap-reverse`                                   |
+| `child_layout`   | Arranges the children of this element into a row or column.                                     | `column`, `row`                                                    |
+| `child_gap`, `gap` | Sets the space between children.                                                                | `<length>`                                                         |
+| `child_align`    | Aligns children vertically inside a row or horizontally inside a column.                        | `stretch`, `start`, `end`, `center`                                |
+| `child_justify`  | Aligns children horizontally inside a row or vertically inside a column.                        | `start`, `end`, `center`, `stretch`, `between`, `around`, `evenly` |
+| `child_overflow` | Controls whether or not children will wrap when there isn't enough space.                       | `nowrap`, `wrap`, `wrap-reverse`                                   |
 | `align`          | Aligns this element among its siblings.                                                         | `start`, `end`, `center`                                           |
 | `grow`           | Controls how much this element should grow relative to siblings.                                | `0`, `1`, `<number>`                                               |
 | `shrink`         | Controls how much this element should shrink relative to its siblings.                          | `1`, `0`, `<number>`                                               |
@@ -445,23 +444,23 @@ among its siblings.
 
 | Prop Name                   | What it does                                                      | Supported Values                       |
 | --------------------------- | ----------------------------------------------------------------- | -------------------------------------- |
-| `text-font`                 | Sets which font family to use.                                    | `sans`, `serif`, `mono`, `<font-name>` |
-| `text-color`                | Sets the color of the text.                                       | `<color>`                              |
-| `text-size`                 | Controls how large the text appears.                              | `<length>`                             |
-| `text-leading`              | Controls the vertical spacing between lines of text.              | `normal`, `<number>`, `none`           |
-| `text-tracking`             | Adjusts the spacing between individual letters.                   | `<length>`                             |
-| `text-align`                | Aligns text inside its container.                                 | `left`, `center`, `right`, `justify`   |
-| `text-overflow`             | Handles how text behaves when it’s too long to fit.               | `clip`, `wrap`, `ellipsis`, `visible`  |
-| `text-weight`               | Determines if the text is bold or not.                            | `normal`, `bold`                       |
-| `text-style`                | Determines if the text is italic or not.                          | `normal`, `italic`                     |
-| `text-stroke`               | Adds an outline (stroke) around the text.                         | `<length>`, `<length> <color>`         |
-| `text-decoration-line`      | Adds underlines or strikethroughs.                                | `none`, `underline`, `strikethrough`   |
-| `text-decoration-color`     | Sets the color of the underline or strikethrough.                 | `<color>`                              |
-| `text-decoration-thickness` | Sets the thickness of the underline or strikethrough.             | `<length>`                             |
-| `text-underline-offset`     | Adjusts how far below the text the underline appears.             | `<length>`                             |
-| `text-direction`            | Determines whether text is written left-to-right or right-to-left | `auto`, `ltr`, `rtl`                   |
+| `text_font`                 | Sets which font family to use.                                    | `sans`, `serif`, `mono`, `<font-name>` |
+| `text_color`                | Sets the color of the text.                                       | `<color>`                              |
+| `text_size`                 | Controls how large the text appears.                              | `<length>`                             |
+| `text_leading`              | Controls the vertical spacing between lines of text.              | `normal`, `<number>`, `none`           |
+| `text_tracking`             | Adjusts the spacing between individual letters.                   | `<length>`                             |
+| `text_align`                | Aligns text inside its container.                                 | `left`, `center`, `right`, `justify`   |
+| `text_overflow`             | Handles how text behaves when it’s too long to fit.               | `clip`, `wrap`, `ellipsis`, `visible`  |
+| `text_weight`               | Determines if the text is bold or not.                            | `normal`, `bold`                       |
+| `text_style`                | Determines if the text is italic or not.                          | `normal`, `italic`                     |
+| `text_stroke`               | Adds an outline (stroke) around the text.                         | `<length>`, `<length> <color>`         |
+| `text_decoration_line`      | Adds underlines or strikethroughs.                                | `none`, `underline`, `strikethrough`   |
+| `text_decoration_color`     | Sets the color of the underline or strikethrough.                 | `<color>`                              |
+| `text_decoration_thickness` | Sets the thickness of the underline or strikethrough.             | `<length>`                             |
+| `text_underline_offset`     | Adjusts how far below the text the underline appears.             | `<length>`                             |
+| `text_direction`            | Determines whether text is written left-to-right or right-to-left | `auto`, `ltr`, `rtl`                   |
 
-> When using `ellipsis` for `text-overflow`, make sure the element has `overflow` set to `false` and a fixed width (not `auto`).
+> When using `ellipsis` for `text_overflow`, make sure the element has `overflow` set to `false` and a fixed width (not `auto`).
 
 ---
 
@@ -469,13 +468,13 @@ among its siblings.
 
 | Prop Name                        | What it does                                           | Supported Values                                                                                          |
 | -------------------------------- | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
-| `background-color`, `bg-color`   | Sets the background color of the element.              | `<color>`                                                                                                 |
-| `background-image`, `bg-image`   | Displays an image behind the element.                  | `none`, `<asset-name>`                                                                                    |
-| `background-repeat`, `bg-repeat` | Controls if the background image should tile (repeat). | `repeat`, `no-repeat`                                                                                     |
-| `background-align`, `bg-align`   | Sets the starting position of the background image.    | `center`, `top`, `left`, `right`, `bottom`                                                                |
-| `background-fit`, `bg-fit`       | Scales the background image to fit inside the element. | `cover`, `fill`, `contain`, `auto`, `<percentage> <percentage>`, `auto <percentage>`, `<percentage> auto` |
+| `background_color`, `bg_color`   | Sets the background color of the element.              | `<color>`                                                                                                 |
+| `background_image`, `bg_image`   | Displays an image behind the element.                  | `none`, `<asset-name>`                                                                                    |
+| `background_repeat`, `bg_repeat` | Controls if the background image should tile (repeat). | `repeat`, `no-repeat`                                                                                     |
+| `background_align`, `bg_align`   | Sets the starting position of the background image.    | `center`, `top`, `left`, `right`, `bottom`                                                                |
+| `background_fit`, `bg_fit`       | Scales the background image to fit inside the element. | `cover`, `fill`, `contain`, `auto`, `<percentage> <percentage>`, `auto <percentage>`, `<percentage> auto` |
 
-> `background-fit` controls how the image scales:
+> `background_fit` controls how the image scales:
 >
 > - `cover` fills the element, cropping if needed
 > - `fill` stretches to fit (may distort)
@@ -500,15 +499,15 @@ screen textbox {
   }
 }
 
-style box {
-  image = ui_box
-  @showing(action) { image = ui_box:shape.action }
+define style.box {
+  image = "ui_box"
+  (@showing(action)) { image = "ui_box:shape.action" }
 }
 
-morph box_shape {
-  method = match
+define morph.box_shape {
+  method = "match"
   timing {
-    trigger = change
+    trigger = "change"
     duration = 0.08
   }
 }
@@ -532,16 +531,16 @@ layout menu {
   }
 }
 
-style confirm {
-  image = ui_button
-  @hovered { image = ui_button:pose.raised }
-  @pressed { image = ui_button:pose.pressed }
+define style.confirm {
+  image = "ui_button"
+  (@hovered) { image = "ui_button:pose.raised" }
+  (@pressed) { image = "ui_button:pose.pressed" }
 }
 ```
 
 ### A script line and a style on one element
 
-A script line may still show a picture in an element whose style sets `image`, such as `[[show box ui_box:shape.torn]]`. Its picture replaces the style's, with a change morph where the picture is the same, and stays until the style next writes. The style writes:
+A script line may still show a picture in an element whose style sets `image`, such as `[[show box ui_box:shape.torn]]`. Its picture replaces the style's, with a change morph where the picture is the same, and stays until the style next writes or the element's layout closes. The style writes:
 
 - when the element appears;
 - each time a `@showing`, `@variant` or `@speaker` condition that one of its `image` blocks tests starts or stops holding;
@@ -549,7 +548,7 @@ A script line may still show a picture in an element whose style sets `image`, s
 
 A condition that changes puts the style's picture back even when it is the picture the style showed before the line, so the editor's preview of a line shows what play shows. `[[hide box]]` hides the picture until the style next writes. A save, a checkpoint and a step back keep which picture each element shows and which one its style last wrote.
 
-Each element keeps the script's picture on its own, and a script line holds only the elements its picture reaches. A condition puts the style's picture back only in the elements whose own style blocks test it, and a block tests the elements its whole selector reaches. In `box.left` and `box.right` with styles of their own, `@showing(hud)` in the left one's style ends the script's picture in the left box and leaves it in the right one. In the same way, `style frame { @showing(hud) { > box { image = ui_box:shape.action } } }` tests the boxes inside `frame` and leaves a `box` elsewhere holding the script's picture. `[[show box#0 ui_box:shape.torn]]` holds the first box only.
+Each element keeps the script's picture on its own, and a script line holds only the elements its picture reaches. A condition puts the style's picture back only in the elements whose own styles test it, and a rule tests the elements its whole selector reaches. In `box.left` and `box.right` with styles of their own, `@showing(hud)` in the left one's style ends the script's picture in the left box and leaves it in the right one. In the same way, `define style.frame { (@showing(hud)) { (> box) { image = "ui_box:shape.action" } } }` tests the boxes inside `frame` and leaves a `box` elsewhere holding the script's picture. `[[show box#0 ui_box:shape.torn]]` holds the first box only.
 
 The editor's preview of a line replays the story without drawing any style, so it counts an element whose style sets a picture under no condition or state as showing while its layout is open. A `@showing` that holds only because a picture chosen under a condition or state is showing, such as one under `@hovered`, is not seen while the preview replays, and neither is an element inside an `if`, `match` or `for`, so the preview can then differ from play.
 
@@ -557,7 +556,7 @@ The editor's preview of a line replays the story without drawing any style, so i
 
 - An option the picture does not draw, or a name that is no picture, gets the warning a script line gets.
 - `image` in a style whose elements hold no `image`: "`box` has no `image` to show a picture in."
-- `background-image` written with options: "A background image is drawn still and takes no options. Set `image` to choose a layered picture's options."
+- `background_image` written with options: "A background image is drawn still and takes no options. Set `image` to choose a layered picture's options."
 
 ---
 
@@ -571,7 +570,7 @@ The editor's preview of a line replays the story without drawing any style, so i
 | `mask`            | Applies a mask shape to the element.                           | `none`, `<asset-name>`                                                                                                                                                                                                                                                    |
 | `blend`           | Sets how this element blends with what’s underneath.           | `normal`, `plus-lighter`, `plus-darker`, `multiply`, `screen`, `overlay`, `darken`, `lighten`, `color-dodge`, `color-burn`, `hard-light`, `soft-light`, `difference`, `exclusion`, `hue`, `saturation`, `color`, `luminosity`                                             |
 | `filter`          | Applies a visual filter effect (e.g. blur, grayscale).         | `blur(<length>)`, `brightness(<number>)`, `contrast(<percentage>)`, `grayscale(<percentage>)`, `hue-rotate(<angle>)`, `invert(<percentage>)`, `opacity(<percentage>)`, `saturate(<percentage>)`, `sepia(<percentage>)`, `drop-shadow(<length> <length> <length> <color>)` |
-| `backdrop-filter` | Applies filter effects to the background _behind_ the element. | Same as `filter`                                                                                                                                                                                                                                                          |
+| `backdrop_filter` | Applies filter effects to the background _behind_ the element. | Same as `filter`                                                                                                                                                                                                                                                          |
 
 > `shadow` uses pre-defined levels (`1`, `2`, `3`, etc.) or a full specification of `<offset-x> <offset-y> <blur-radius> <spread-radius> <color>`. You can specify multiple shadows by separating them with commas like so: `3px 3px 3px 3px red, 4px 4px 4px 4px green`
 
@@ -579,7 +578,7 @@ The editor's preview of a line replays the story without drawing any style, so i
 
 > `ring` acts like a solid outline and is defined by specifying a spread-radius and color like so: `4px blue`. (It is shorthand for specifying a single shadow with no offset and no blur-radius)
 
-> `filter` and `backdrop-filter` accept a space-separated list of built-in filters like:
+> `filter` and `backdrop_filter` accept a space-separated list of built-in filters like:
 > `brightness(3%) contrast(175%) saturate(30%)`.
 
 > `blend` controls how an element's colors interact with what's beneath it (like layer blend modes in an image editing program).
@@ -636,18 +635,18 @@ For full keyframed motion sequences, see [Animation](#animation) below.
 
 | Prop Name             | What it does                                          | Supported Values                                                                                            |
 | --------------------- | ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `transition-delay`    | How long to wait before starting a transition.        | `<time>`                                                                                                    |
-| `transition-duration` | How long the transition takes once it begins.         | `<time>`                                                                                                    |
-| `transition-easing`   | Controls the speed curve of the transition over time. | `ease`, `ease-in`, `ease-out`, `ease-in-out`, `linear`, `cubic-bezier(<number>,<number>,<number>,<number>)` |
-| `transition-property` | Sets which properties will animate on change.         | `<property-name>`, `layout`                                                                                 |
+| `transition_delay`    | How long to wait before starting a transition.        | `<time>`                                                                                                    |
+| `transition_duration` | How long the transition takes once it begins.         | `<time>`                                                                                                    |
+| `transition_easing`   | Controls the speed curve of the transition over time. | `ease`, `ease-in`, `ease-out`, `ease-in-out`, `linear`, `cubic-bezier(<number>,<number>,<number>,<number>)` |
+| `transition_property` | Sets which properties will animate on change.         | `<property-name>`, `layout`                                                                                 |
 
-> The following properties will be transitioned by default `opacity`, `translate`, `rotate`, `scale`, `filter`, `backdrop-filter`, `mix-blend-mode`, `box-shadow`, `color`, `background-color`, `border-color`, `text-decoration-color`.
+> The following properties will be transitioned by default `opacity`, `translate`, `rotate`, `scale`, `filter`, `backdrop_filter`, `mix_blend_mode`, `box_shadow`, `color`, `background_color`, `border_color`, `text_decoration_color`.
 >
-> - Use `transition-property` to override which properties are transitioned.
+> - Use `transition_property` to override which properties are transitioned.
 
-> `transition-property`, `transition-delay`, `transition-duration`, and `transition-easing` can take **multiple comma-separated values** — one for each property.
+> `transition_property`, `transition_delay`, `transition_duration`, and `transition_easing` can take **multiple comma-separated values** — one for each property.
 >
-> - For example, if `transition-property` is set to `background-color, opacity` and `transition-duration` is set to `0.5s, 1s`, the background-color will fade over 0.5 seconds while the opacity fades over 1 second.
+> - For example, if `transition_property` is set to `background-color, opacity` and `transition_duration` is set to `0.5s, 1s`, the background-color will fade over 0.5 seconds while the opacity fades over 1 second.
 
 > Transitions only work for numeric or color-based properties — they won't animate `display` or `visibility`.
 
@@ -656,13 +655,13 @@ For full keyframed motion sequences, see [Animation](#animation) below.
 Name `layout` in an element's transition to animate any change in its place or size, whatever caused it: its text grew, a sibling was added, removed or moved above it, or a style changed its size. `layout` takes its own duration, easing and delay, wherever a transition names a property.
 
 ```sparkdown
-style frame {
-  transition = layout 0.2s cubic-bezier(0.3, 1.6, 0.55, 1)
+define style.frame {
+  transition = "layout 0.2s cubic-bezier(0.3, 1.6, 0.55, 1)"
 }
 
-style line {
-  transition-property = opacity, layout
-  transition-duration = 0.4s
+define style.line {
+  transition_property = "opacity, layout"
+  transition_duration = "0.4s"
 }
 ```
 
@@ -684,24 +683,24 @@ Animations are full motion sequences, defined by an
 | Prop Name              | What it does                                                           | Supported Values                                                                                            |
 | ---------------------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
 | `animation`            | Plays a named animation with its declaration's timing.                 | `none`, `<animation-name>`                                                                                  |
-| `animation-state`      | Controls whether the animation is running or paused.                   | `running`, `paused`                                                                                         |
-| `animation-delay`      | Overrides how long to wait before the animation begins.       | `<time>`                                                                                                    |
-| `animation-duration`   | Overrides how long each cycle of the animation takes.                  | `<time>`                                                                                                    |
-| `animation-easing`     | Overrides the speed curve of the animation over time.                  | `ease`, `ease-in`, `ease-out`, `ease-in-out`, `linear`, `cubic-bezier(<number>,<number>,<number>,<number>)` |
-| `animation-iterations` | Overrides how many times the animation should repeat.                  | `1`, `<number>`, `infinite`, etc.                                                                           |
-| `animation-direction`  | Overrides whether the animation runs forward, backward, or alternates. | `normal`, `reverse`, `alternate`, `alternate-reverse`                                                       |
-| `animation-fill`       | Overrides whether styles are applied before/after the animation runs.  | `none`, `forwards`, `backwards`, `both`                                                                     |
+| `animation_state`      | Controls whether the animation is running or paused.                   | `running`, `paused`                                                                                         |
+| `animation_delay`      | Overrides how long to wait before the animation begins.       | `<time>`                                                                                                    |
+| `animation_duration`   | Overrides how long each cycle of the animation takes.                  | `<time>`                                                                                                    |
+| `animation_easing`     | Overrides the speed curve of the animation over time.                  | `ease`, `ease-in`, `ease-out`, `ease-in-out`, `linear`, `cubic-bezier(<number>,<number>,<number>,<number>)` |
+| `animation_iterations` | Overrides how many times the animation should repeat.                  | `1`, `<number>`, `infinite`, etc.                                                                           |
+| `animation_direction`  | Overrides whether the animation runs forward, backward, or alternates. | `normal`, `reverse`, `alternate`, `alternate-reverse`                                                       |
+| `animation_fill`       | Overrides whether styles are applied before/after the animation runs.  | `none`, `forwards`, `backwards`, `both`                                                                     |
 
-> `animation-delay`, `animation-duration`, `animation-easing`, `animation-iterations`, `animation-direction`, and `animation-fill` will override equivalent timing settings defined in an [animation declaration](./AnimationTheme.md#82-defining-your-own-animation) as long as they are set **after** the `animation` property is set.
+> `animation_delay`, `animation_duration`, `animation_easing`, `animation_iterations`, `animation_direction`, and `animation_fill` will override equivalent timing settings defined in an [animation declaration](./AnimationTheme.md#82-defining-your-own-animation) as long as they are set **after** the `animation` property is set.
 
-- `animation=bounce animation-duration=3s` overrides the duration defined in `bounce`'s animation declaration, and the animation loops, as `bounce` declares
-- `animation-duration=3s animation=bounce` — the animation plays with its default duration **(not 3s)**
+- `animation=bounce animation_duration=3s` overrides the duration defined in `bounce`'s animation declaration, and the animation loops, as `bounce` declares
+- `animation_duration=3s animation=bounce` — the animation plays with its default duration **(not 3s)**
 
-> Set `animation-iterations` to `infinite` for looping effects.
+> Set `animation_iterations` to `infinite` for looping effects.
 
-> Set `animation-direction` to `alternate` to make the animation reverse on every other cycle.
+> Set `animation_direction` to `alternate` to make the animation reverse on every other cycle.
 
-> `animation-fill` defines how the element looks **before** or **after** the animation:
+> `animation_fill` defines how the element looks **before** or **after** the animation:
 >
 > - `forwards` keeps the final state
 > - `backwards` shows the first frame even during delay
@@ -756,7 +755,7 @@ Supports the following literal color values and functions:
 
 ### `<property-name>`
 
-The name of a styling property — e.g. `background-color`, `opacity`, `scale`, etc.
+The name of a styling property — e.g. `background_color`, `opacity`, `scale`, etc.
 
 ### `<font-name>`
 
@@ -774,23 +773,23 @@ The name of a [defined `animation`](./AnimationTheme.md#82-defining-your-own-ani
 
 ## Advanced Usage & Compatibility Notes
 
-If you're already familiar with CSS, you can use **standard CSS property names and property values** inside `style` blocks:
+If you're already familiar with CSS, you can use **standard CSS property names and property values** inside styles, writing each `-` in a name as `_`:
 
 ```sparkdown
-style fancy_box {
-  max-width = 100%
-  justify-content = space-between
+define style.fancy_box {
+  max_width = "100%"
+  justify_content = "space-between"
 }
 ```
 
 You can also use standard CSS names and values **inline** on elements — as long as the property has a known equivalent in the Sparkle system:
 
 ```sparkdown
-row #max-width=100% #justify-content=space-between
+row #max_width=100% #justify_content=space-between
 ```
 
 ### Portability warning
 
 These raw CSS values will work fine on the web — but they may not work on other platforms like game consoles or mobile devices.
 
-For full cross-platform support, it’s best to stick to the **Sparkle prop names, value keywords, and data-type syntax** listed in this guide (like `width-max=100%`, `child-justify=between`, etc.).
+For full cross-platform support, it’s best to stick to the **Sparkle prop names, value keywords, and data-type syntax** listed in this guide (like `width_max=100%`, `child_justify=between`, etc.).

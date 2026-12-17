@@ -2,6 +2,7 @@ import { InspectDefinitionMessage } from "@impower/sparkdown/src/compiler/classe
 import type { InspectSynthResponse } from "@impower/sparkdown/src/compiler/utils/synthInspection";
 import { vi } from "vitest";
 import type { MessageConnection } from "@impower/jsonrpc/src/browser/classes/MessageConnection";
+import type { Port1MessageConnection } from "@impower/jsonrpc/src/browser/classes/Port1MessageConnection";
 import { installWorkspaceWorker } from "../../src/main/workers/installWorkspaceWorker";
 import type { createPlayerHarness } from "./playerHarness";
 
@@ -17,6 +18,7 @@ export const installWorkspaceAdapter = (player: Player, connection: MessageConne
       vi.unstubAllGlobals();
     }
   })();
+  (Reflect.get(adapter, "_compilerChannelConnection") as Port1MessageConnection).close();
   Object.assign(adapter, {
     compilerReady: async () => {},
     gameLink: player.link,

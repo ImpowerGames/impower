@@ -485,7 +485,7 @@ const STYLED_BOX = `style box {
 }
 `;
 
-test("a partially marked #clear box opened after its line picture was cleared shows its style picture", async () => {
+test("boxes of a layout opened after a line picture was shown while it was closed show their style pictures", async () => {
   const text = `define hero as character with
   name = "HERO"
 end
@@ -518,7 +518,7 @@ end
   const { h, show } = await previewing(text);
   await show(text, "Line three.");
   const [cleared, kept] = [...h.overlay.querySelectorAll(".box")] as HTMLElement[];
-  expect({ cleared: picturesOn(cleared!), kept: picturesOn(kept!) }).toEqual({ cleared: ["ui_box"], kept: ["portrait"] });
+  expect({ cleared: picturesOn(cleared!), kept: picturesOn(kept!) }).toEqual({ cleared: ["ui_box"], kept: ["ui_box"] });
 });
 
 const PARTIAL_EXTENDED = (tail: string) => `define hero as character with

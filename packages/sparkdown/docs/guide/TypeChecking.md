@@ -15,9 +15,9 @@ There are three modes, as in Luau:
 For the whole project, set it with a `define`:
 
 ```sparkdown
-define typecheck as config with
+define config.typecheck {
   mode = "strict"
-end
+}
 ```
 
 For one script, write it in the script's front matter, between the `---` lines at its top:

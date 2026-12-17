@@ -36,7 +36,7 @@ import {
 import { processLuauEscapes, stringLiteralValue, stripQuotes } from "../../utils/stringLiteralValue";
 import { findChildByName } from "../utils/alternatorArms";
 import { findOwnDeclarationName } from "../utils/findOwnDeclarationName";
-import { offsetAt, rangeOf, readExpressionAst } from "../utils/luauAst";
+import { offsetAt, rangeOf, readExpressionAst, readPlainValueAst } from "../utils/luauAst";
 import { Position } from "../../typecheck/Location";
 import { withMessageLines } from "../../typecheck/messageLines";
 import { capitalizedArticle, isTrivia, lineTextSpan, makeSource, validateDefineStructure } from "../utils/validateDefineStructure";
@@ -231,7 +231,8 @@ export function evaluateConfigDefine(
 ): ConfigEvaluation {
   const sources = new WeakMap<object, StructSource>();
   const named: string[] = [];
-  const evaluated = evaluate(fields, { ...scalarOptions(kind), variables, lookup, named, dropped }, ctx, diagnostics, sources, "");
+  const defaults = ctx.config?.builtinDefault?.(kind);
+  const evaluated = evaluate(fields, { ...scalarOptions(kind), variables, lookup, named, dropped }, ctx, diagnostics, sources, "", defaults);
   const body = Array.isArray(evaluated.value) ? { ...evaluated.value } : evaluated.value;
   if (body !== evaluated.value) sources.set(body, newSource());
   const issues = kind === "morph" ? settleMorphPoseStates(body, sources) : [];
@@ -335,13 +336,21 @@ class ConfigBodyReader<N extends SyntaxNodeLike> {
         }
         openLine = null;
       } else if (!top && !isTrivia(child)) {
+        let ruleBlock = child.name === "LuauAttribute" ? child.nextSibling : null;
+        while (ruleBlock && isTrivia(ruleBlock)) ruleBlock = ruleBlock.nextSibling;
+        if (ruleBlock?.name === "LuauDefineBlock") {
+          this.reports?.at(NOT_A_FIELD, child.from, ruleBlock.to);
+          openLine = null;
+          child = ruleBlock.nextSibling;
+          continue;
+        }
         startEntry(child);
         const candidates: SyntaxNodeLike[] = [];
         for (let next: SyntaxNodeLike | null = child; next; next = next.nextSibling) {
           if (VALUE_ENDS.has(next.name) || next.name === "LuauPropertyDefinition" || next.name === "Newline") break;
           candidates.push(next);
         }
-        const reading = readExpressionAst(candidates, ctx);
+        const reading = readPlainValueAst(candidates, ctx) ?? readExpressionAst(candidates, ctx);
         if (reading) {
           this.reports?.reading(reading.source.errors, child as N);
           const span = rangeOf(reading.expr.location, ctx);
@@ -533,14 +542,23 @@ function scalarText(expr: AstExpr, ctx: LowerContext): string | null {
 // value-level: an already-read string value, holding only a number
 const NUMBER_TEXT = /^[-+]?(?:\d+(?:[.]\d*)?|[.]\d+)(?:[eE][-+]?\d+)?$/;
 
-function typedText(text: string, reading: ScalarReading): string | number {
+function typedText(text: string, reading: ScalarReading, fallback: unknown): string | number {
+  if (reading !== "typed" || (fallback !== undefined && typeof fallback !== "number")) return text;
   // value-level: an already-read string value, holding only a number
-  return reading === "typed" && NUMBER_TEXT.test(text) ? Number(text) : text;
+  return NUMBER_TEXT.test(text) ? Number(text) : text;
 }
 
-function readScalar(expr: AstExpr, reading: ScalarReading, ctx: LowerContext): unknown {
+function defaultAt(defaults: unknown, key: string): unknown {
+  return typeof defaults === "object" && defaults !== null && !Array.isArray(defaults) ? (defaults as Record<string, unknown>)[key] : undefined;
+}
+
+function defaultItem(defaults: unknown): unknown {
+  return Array.isArray(defaults) ? defaults[0] : undefined;
+}
+
+function readScalar(expr: AstExpr, reading: ScalarReading, ctx: LowerContext, fallback: unknown): unknown {
   const text = scalarText(expr, ctx);
-  if (text !== null) return typedText(text, reading);
+  if (text !== null) return typedText(text, reading, fallback);
   const range = rangeOf(expr.location, ctx);
   const source = ctx.read(range.from, range.to).trim();
   if (reading === "literal") return source;
@@ -561,10 +579,10 @@ function readScalar(expr: AstExpr, reading: ScalarReading, ctx: LowerContext): u
   return undefined;
 }
 
-function variableLiteral(name: PathName[], reading: ScalarReading, options: ScalarOptions): unknown {
+function variableLiteral(name: PathName[], reading: ScalarReading, options: ScalarOptions, fallback: unknown): unknown {
   const value = options.lookup?.(name[0]!.name);
   if (value === null || value === undefined) return undefined;
-  return typeof value === "string" ? typedText(value, reading) : value;
+  return typeof value === "string" ? typedText(value, reading, fallback) : value;
 }
 
 function variableName(expr: AstExpr, reading: ScalarReading) {
@@ -591,6 +609,7 @@ function evaluate(
   diagnostics: InkDiagnostic[] | undefined,
   sources: WeakMap<object, StructSource>,
   containerKey: string,
+  defaults: unknown,
   containerLine?: SourceSpan,
 ): Evaluated {
   const obj: Record<string, unknown> = {};
@@ -612,7 +631,7 @@ function evaluate(
     if (field.kind === "item") {
       arr = arr ?? [];
       if (field.value.kind === "table") {
-        arr.push(evaluate(field.value.fields, options, ctx, diagnostics, sources, "", field.line).value);
+        arr.push(evaluate(field.value.fields, options, ctx, diagnostics, sources, "", defaultItem(defaults), field.line).value);
         source.items.push(field.line);
         source.itemValues.push(null);
       } else {
@@ -620,7 +639,7 @@ function evaluate(
         const name = variableName(field.value.expr, reading);
         if (name) {
           options.named?.push(name[0]!.name);
-          const known = options.variables ? new ConfigVariable(lowerNamePath(name, field.value.expr.location, ctx)) : variableLiteral(name, reading, options);
+          const known = options.variables ? new ConfigVariable(lowerNamePath(name, field.value.expr.location, ctx)) : variableLiteral(name, reading, options, defaultItem(defaults));
           if (known !== undefined) {
             arr.push(known);
             source.items.push(field.line);
@@ -628,7 +647,7 @@ function evaluate(
           }
           continue;
         }
-        const value = readScalar(field.value.expr, reading, ctx);
+        const value = readScalar(field.value.expr, reading, ctx, defaultItem(defaults));
         if (value === undefined) {
           unreadable(field.value);
           continue;
@@ -641,7 +660,7 @@ function evaluate(
     }
     const { key, keySpan, line } = field;
     if (field.value.kind === "table") {
-      const sub = evaluate(field.value.fields, options, ctx, diagnostics, sources, key, line);
+      const sub = evaluate(field.value.fields, options, ctx, diagnostics, sources, key, defaultAt(defaults, key), line);
       const keyed =
         key === KEYFRAMES_KEY
           ? keyframesFromPositionKeys(sub.headers, sub.hasArrayItems, sub.loose, sub.value, ctx, diagnostics, sources)
@@ -656,7 +675,7 @@ function evaluate(
     const name = variableName(field.value.expr, reading);
     if (name) {
       options.named?.push(name[0]!.name);
-      const known = options.variables ? new ConfigVariable(lowerNamePath(name, field.value.expr.location, ctx)) : variableLiteral(name, reading, options);
+      const known = options.variables ? new ConfigVariable(lowerNamePath(name, field.value.expr.location, ctx)) : variableLiteral(name, reading, options, defaultAt(defaults, key));
       if (known !== undefined) setStructField(obj, key, known);
       source.keys.set(key, keySpan);
       source.lines.set(key, line);
@@ -664,7 +683,7 @@ function evaluate(
       loose.push({ key, span: line });
       continue;
     }
-    const value = readScalar(field.value.expr, reading, ctx);
+    const value = readScalar(field.value.expr, reading, ctx, defaultAt(defaults, key));
     if (value === undefined) {
       unreadable(field.value);
       continue;

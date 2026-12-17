@@ -107,7 +107,11 @@ export function installSparkdownWorker(
           if (result.program?.uri) {
             compiledPrograms.set(result.program.uri, result.program);
           }
-          return answer({ ...result, builtinGlobalNames: state.compiler.builtinGlobalNames() });
+          return answer({
+            ...result,
+            builtinGlobalNames: state.compiler.builtinGlobalNames(),
+            builtinTypeNames: state.compiler.builtinTypeNames(),
+          });
         });
         return;
       }

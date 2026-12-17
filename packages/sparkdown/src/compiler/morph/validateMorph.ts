@@ -46,6 +46,7 @@ import {
   parseMorphSpan,
   parseMorphSpread,
   readMorphReplayRange,
+  morphKey,
 } from "./morphSchema";
 import { parseMorphEasing } from "../../morph/easing";
 import { morphReplayStretch } from "../../morph/timeline";
@@ -70,8 +71,10 @@ const quoteList = (list: readonly string[]): string =>
     ? `\`${list[0]}\``
     : `${list.slice(0, -1).map((v) => `\`${v}\``).join(", ")} or \`${list.at(-1)}\``;
 
+const quoteValues = (list: readonly string[]): string => quoteList(list.map((v) => `"${v}"`));
+
 const describeValue = (value: unknown): string =>
-  typeof value === "string" ? `\`${value}\`` : `\`${JSON.stringify(value)}\``;
+  typeof value === "string" ? `\`"${value}"\`` : `\`${JSON.stringify(value)}\``;
 
 const HOME: Record<string, string> = {};
 for (const f of MORPH_TIMING_FIELDS) HOME[f] = "in `timing { … }`";
@@ -111,7 +114,7 @@ const POLICY_VOCABULARY: Record<string, readonly string[]> = {
 const spreadProblem = (value: unknown): string | null => (parseMorphSpread(value) === undefined ? MORPH_SPREAD_PROBLEM : null);
 
 const DEPTH_FORMS =
-  "Use `rest` or a state the keyframes name, written with its group, such as `eyes.closed`.";
+  "Use `\"rest\"` or a state the keyframes name, written with its group, such as `\"eyes.closed\"`.";
 
 function depthFormProblem(value: unknown): string | null {
   return parseMorphDepth(value)
@@ -142,23 +145,23 @@ function depthProblem(value: unknown, driven: Map<string, string[]>): string | n
   if (!parsed) {
     const having = typeof value === "string" ? qualified.filter((q) => q.endsWith(`.${value}`)) : [];
     if (having.length > 0) {
-      return `\`depth\` names a state with its group. Write ${having.map((q) => `\`depth = ${q}\``).join(" or ")}.`;
+      return `\`depth\` names a state with its group. Write ${having.map((q) => `\`depth = "${q}"\``).join(" or ")}.`;
     }
     return depthFormProblem(value);
   }
   if (parsed === "rest") return null;
   const states = driven.get(parsed.group);
-  const choices = qualified.length ? ` Use \`rest\` or ${quoteList(qualified)}.` : "";
+  const choices = qualified.length ? ` Use \`"rest"\` or ${quoteValues(qualified)}.` : "";
   if (!states) {
-    return `\`depth = ${value}\` names the \`${parsed.group}\` group, but this morph does not drive \`${parsed.group}\`.${choices}`;
+    return `\`depth = "${value}"\` names the \`${parsed.group}\` group, but this morph does not drive \`${parsed.group}\`.${choices}`;
   }
   if (!states.includes(parsed.state)) {
-    return `This morph never shows \`${value}\`, so \`depth\` cannot name it: no keyframe sets \`${parsed.group}\` to \`${parsed.state}\`.${choices}`;
+    return `This morph never shows \`"${value}"\`, so \`depth\` cannot name it: no keyframe sets \`${parsed.group}\` to \`"${parsed.state}"\`.${choices}`;
   }
   return null;
 }
 
-const PARTNER_FORMS = "such as `partner = eyelash-left` or `partner = { eyeball-shadow-left; eyelash-left }`";
+const PARTNER_FORMS = "such as `partner = \"eyelash-left\"` or `partner { \"eyeball-shadow-left\", \"eyelash-left\" }`";
 
 function partnerFormProblem(value: unknown): { item?: number; message: string } | null {
   if (parseMorphPartner(value)) return null;
@@ -182,28 +185,28 @@ const partnerEdgeProblem = (label: string) =>
   `\`${label}\` forms an aperture in \`clips\`, so it cannot take a partner: an aperture edge pairs by its own label.`;
 
 const PAINT_ENTRY =
-  "A `paints` entry is a `{ … }` entry with `targets { … }`, a `state` and at least one of `fill`, `stroke` and `opacity`: `{ targets { eyelash-left }; state = eyes.closed; fill = #c9c9c9 }`.";
+  "A `paints` entry is a `{ … }` entry with `targets { … }`, a `state` and at least one of `fill`, `stroke` and `opacity`: `{ targets { \"eyelash-left\" }, state = \"eyes.closed\", fill = \"#c9c9c9\" }`.";
 
 function paintStateProblem(value: unknown, driven: Map<string, string[]>, start: Map<string, string>): string | null {
   const poses = [...driven].flatMap(([group, states]) => states.filter((s) => s !== start.get(group)).map((s) => `${group}.${s}`));
-  const choices = poses.length ? ` Use ${quoteList(poses)}.` : "";
+  const choices = poses.length ? ` Use ${quoteValues(poses)}.` : "";
   const parsed = parseMorphQualifiedState(value);
   if (!parsed) {
     const having = typeof value === "string" ? poses.filter((q) => q.endsWith(`.${value}`)) : [];
     if (having.length > 0) {
-      return `A \`paints\` entry's \`state\` names a state with its group. Write ${having.map((q) => `\`state = ${q}\``).join(" or ")}.`;
+      return `A \`paints\` entry's \`state\` names a state with its group. Write ${having.map((q) => `\`state = "${q}"\``).join(" or ")}.`;
     }
-    return `${describeValue(value)} is not a pose: write a state with its group, such as \`state = eyes.closed\`.`;
+    return `${describeValue(value)} is not a pose: write a state with its group, such as \`state = "eyes.closed"\`.`;
   }
   const states = driven.get(parsed.group);
   if (!states) {
-    return `\`state = ${value}\` names the \`${parsed.group}\` group, but this morph does not drive \`${parsed.group}\`.${choices}`;
+    return `\`state = "${value}"\` names the \`${parsed.group}\` group, but this morph does not drive \`${parsed.group}\`.${choices}`;
   }
   if (!states.includes(parsed.state)) {
-    return `This morph never shows \`${value}\`, so a \`paints\` entry cannot name it: no keyframe sets \`${parsed.group}\` to \`${parsed.state}\`.${choices}`;
+    return `This morph never shows \`"${value}"\`, so a \`paints\` entry cannot name it: no keyframe sets \`${parsed.group}\` to \`"${parsed.state}"\`.${choices}`;
   }
   if (start.get(parsed.group) === parsed.state) {
-    return `\`${value}\` is the state this morph starts from, so a \`paints\` entry cannot name it.${choices}`;
+    return `\`"${value}"\` is the state this morph starts from, so a \`paints\` entry cannot name it.${choices}`;
   }
   return null;
 }
@@ -216,18 +219,18 @@ function changeContainerProblem(group: string, written: unknown): string {
     : isRecord(written) && typeof written["$name"] === "string" && !("state" in written)
       ? written["$name"]
       : undefined;
-  return `\`${group} { … }\` gives \`${group}\` no state. Write \`${group} { state = ${named ?? "…"} }\`.`;
+  return `\`${morphKey(group)} { … }\` gives \`${group}\` no state. Write \`${morphKey(group)} { state = ${named === undefined ? "…" : `"${named}"`} }\`.`;
 }
 
 const keyframeRangeProblem = (offset: number) =>
-  `Keyframe position \`${Number((offset * 100).toFixed(4))}%\` must be between 0% and 100%.`;
+  `Keyframe position \`(${Number((offset * 100).toFixed(4))}%)\` must be between 0% and 100%.`;
 
 const restUndrivenProblem = (group: string, driven: Map<string, string[]>) => {
   const drives = [...driven.keys()];
   return `\`rest\` gives \`${group}\` a state, but no keyframe sets \`${group}\`'s \`state\`, so this morph does not drive it.${drives.length ? ` It drives ${quoteList(drives)}.` : ""}`;
 };
 
-const REST_FORM = "`rest` holds group containers with a `state` each, written like a keyframe's: `rest { mouth { state = teeth } }`.";
+const REST_FORM = "`rest` holds group containers with a `state` each, written like a keyframe's: `rest { mouth { state = \"teeth\" } }`.";
 
 function restValueProblems(rest: unknown): { group?: string; key?: string; missingState?: true; message: string }[] {
   const writtenState = (value: unknown, group?: string): string | undefined => {
@@ -235,8 +238,8 @@ function restValueProblems(rest: unknown): { group?: string; key?: string; missi
       ? `${value["$type"]}.${value["$name"]}`
       : typeof value === "string" ? value : undefined;
     const parsed = text === undefined ? undefined : parseMorphQualifiedState(text);
-    if (parsed && (group === undefined || parsed.group === group)) return `rest { ${parsed.group} { state = ${parsed.state} } }`;
-    if (text && group !== undefined && !text.includes(".")) return `rest { ${group} { state = ${text} } }`;
+    if (parsed && (group === undefined || parsed.group === group)) return `rest { ${morphKey(parsed.group)} { state = "${parsed.state}" } }`;
+    if (text && group !== undefined && !text.includes(".")) return `rest { ${morphKey(group)} { state = "${text}" } }`;
     return undefined;
   };
   if (!isRecord(rest) || "$type" in rest || "$name" in rest) {
@@ -248,7 +251,7 @@ function restValueProblems(rest: unknown): { group?: string; key?: string; missi
     if (group.startsWith("$")) continue;
     if (!isRecord(container) || "$type" in container || "$name" in container) {
       const fix = writtenState(container, group);
-      problems.push({ group, message: `\`${group} = …\` is not a pose. ${fix ? `Write \`${fix}\`.` : REST_FORM}` });
+      problems.push({ group, message: `\`${morphKey(group)} = …\` is not a pose. ${fix ? `Write \`${fix}\`.` : REST_FORM}` });
       continue;
     }
     for (const key of Object.keys(container)) {
@@ -257,7 +260,7 @@ function restValueProblems(rest: unknown): { group?: string; key?: string; missi
         group,
         key,
         message: (MORPH_LAYER_PROPERTIES as readonly string[]).includes(key)
-          ? `\`${key}\` does not belong in \`rest\`: a moved layer rests where it is drawn. \`rest\` holds group states only, such as \`rest { mouth { state = teeth } }\`.`
+          ? `\`${key}\` does not belong in \`rest\`: a moved layer rests where it is drawn. \`rest\` holds group states only, such as \`rest { mouth { state = "teeth" } }\`.`
           : HOME[key]
             ? `\`${key}\` belongs ${HOME[key]}.`
             : `Unknown morph field \`${key}\`.`,
@@ -265,9 +268,9 @@ function restValueProblems(rest: unknown): { group?: string; key?: string; missi
     }
     const state = container["state"];
     if (!("state" in container)) {
-      problems.push({ group, missingState: true, message: `\`${group} { … }\` in \`rest\` needs a \`state\`, such as \`${group} { state = … }\`.` });
+      problems.push({ group, missingState: true, message: `\`${morphKey(group)} { … }\` in \`rest\` needs a \`state\`, such as \`${morphKey(group)} { state = … }\`.` });
     } else if (typeof state !== "string" || state.trim() === "") {
-      problems.push({ group, key: "state", message: "`state` names an attribute state, such as `closed` or `eyes.closed`." });
+      problems.push({ group, key: "state", message: "`state` names an attribute state, such as `\"closed\"` or `\"eyes.closed\"`." });
     }
   }
   return problems;
@@ -279,7 +282,7 @@ function conditionProblems(
   driven: Map<string, string[]>,
 ): { item?: number; message: string }[] {
   const example = field === "when" ? "mouth.teeth" : "eyes.closed";
-  const forms = `one state, such as \`${field} = ${example}\`, or a block of several, such as \`${field} { eyes.closed; mask.on }\``;
+  const forms = `one state, such as \`${field} = "${example}"\`, or a block of several, such as \`${field} { "eyes.closed", "mask.on" }\``;
   const list = typeof value === "string" ? [value] : Array.isArray(value) ? value : undefined;
   if (!list || list.length === 0) return [{ message: `\`${field}\` names states with their groups: ${forms}.` }];
   const problems: { item?: number; message: string }[] = [];
@@ -290,7 +293,7 @@ function conditionProblems(
     problems.push({
       ...at,
       message: having.length
-        ? `\`${field}\` names a state with its group. Write ${having.map((q) => `\`${field} = ${q}\``).join(" or ")}.`
+        ? `\`${field}\` names a state with its group. Write ${having.map((q) => `\`${field} = "${q}"\``).join(" or ")}.`
         : `${describeValue(item)} is not a state with its group: ${forms}.`,
     });
   });
@@ -299,9 +302,9 @@ function conditionProblems(
 
 function paintWhenProblem(value: unknown, driven: Map<string, string[]>): string | null {
   const parsed = parseMorphQualifiedState(value);
-  if (!parsed) return `\`when\` names a state with its group, such as \`when = mask.on\`.`;
+  if (!parsed) return `\`when\` names a state with its group, such as \`when = "mask.on"\`.`;
   if (driven.has(parsed.group)) {
-    return `\`when = ${value}\` names the \`${parsed.group}\` group, which this morph drives. \`when\` names a state of a group the morph does not drive, such as \`mask.on\`.`;
+    return `\`when = "${value}"\` names the \`${parsed.group}\` group, which this morph drives. \`when\` names a state of a group the morph does not drive, such as \`"mask.on"\`.`;
   }
   return null;
 }
@@ -309,22 +312,22 @@ function paintWhenProblem(value: unknown, driven: Map<string, string[]>): string
 function paintColorProblem(field: string, value: unknown): string | null {
   return readEntryColor(value)
     ? null
-    : `${describeValue(value)} is not a \`${field}\` colour. Write hex, \`rgb()\`, \`rgba()\`, \`hsl()\`, \`hsla()\` or a named colour, such as \`${field} = #c9c9c9\`.`;
+    : `${describeValue(value)} is not a \`${field}\` colour. Write hex, \`rgb()\`, \`rgba()\`, \`hsl()\`, \`hsla()\` or a named colour, such as \`${field} = "#c9c9c9"\`.`;
 }
 
-const SPAN_PROBLEM = "`span` is a percentage from `0%` to `100%` or a number from 0 to 1, such as `span = 40%`.";
-const OPACITY_PROBLEM = "A `paints` entry's `opacity` is a number from 0 to 1 or a percentage from `0%` to `100%`, such as `opacity = 0`.";
+const SPAN_PROBLEM = "`span` is a percentage from `\"0%\"` to `\"100%\"` or a number from 0 to 1, such as `span = \"40%\"`.";
+const OPACITY_PROBLEM = "A `paints` entry's `opacity` is a number from 0 to 1 or a percentage from `\"0%\"` to `\"100%\"`, such as `opacity = 0`.";
 
 function paintFormProblems(entry: Record<string, unknown>): { field: string; message: string }[] {
   const problems: { field: string; message: string }[] = [];
   if (!("state" in entry)) {
-    problems.push({ field: "", message: "This `paints` entry needs a `state`: the pose its colour belongs to, written with its group, such as `state = eyes.closed`." });
+    problems.push({ field: "", message: "This `paints` entry needs a `state`: the pose its colour belongs to, written with its group, such as `state = \"eyes.closed\"`." });
   }
   if ("when" in entry && !parseMorphQualifiedState(entry["when"])) {
     problems.push({ field: "when", message: paintWhenProblem(entry["when"], new Map())! });
   }
   if (!("fill" in entry) && !("stroke" in entry) && !("opacity" in entry)) {
-    problems.push({ field: "", message: "This `paints` entry needs a `fill` or `stroke` colour or an `opacity`, such as `fill = #c9c9c9` or `opacity = 0`." });
+    problems.push({ field: "", message: "This `paints` entry needs a `fill` or `stroke` colour or an `opacity`, such as `fill = \"#c9c9c9\"` or `opacity = 0`." });
   }
   if ("opacity" in entry && parseMorphSpan(entry["opacity"]) === undefined) problems.push({ field: "opacity", message: OPACITY_PROBLEM });
   for (const field of ["fill", "stroke"]) {
@@ -365,6 +368,8 @@ export function validateMorphDeclaration(decl: MorphDeclaration): MorphIssue[] {
   const valueSpan = (obj: unknown, key: string): SourceSpan | undefined =>
     src(obj)?.values.get(key) ?? src(obj)?.lines.get(key);
   const lineSpan = (obj: unknown): SourceSpan | undefined => src(obj)?.line;
+  const writtenAsVariable = (obj: unknown, key: string): boolean =>
+    isRecord(obj) && !Object.hasOwn(obj, key) && src(obj)?.values.get(key) !== undefined;
 
   const checkFields = (
     obj: Record<string, unknown>,
@@ -375,7 +380,7 @@ export function validateMorphDeclaration(decl: MorphDeclaration): MorphIssue[] {
       if (ALLOWED[where].includes(key) || ignore(key)) continue;
       const span = keySpan(obj, key);
       if (key === "option" && where === "container") {
-        push(span, "Use `state` to choose an attribute state: `state = closed`.");
+        push(span, "Use `state` to choose an attribute state: `state = \"closed\"`.");
       } else if (HOME[key]) {
         push(span, `\`${key}\` belongs ${HOME[key]}.`);
       } else {
@@ -396,7 +401,7 @@ export function validateMorphDeclaration(decl: MorphDeclaration): MorphIssue[] {
           : vocab
             ? has(vocab, value)
               ? null
-              : `${describeValue(value)} is not a \`${field}\`. Use ${quoteList(vocab)}.`
+              : `${describeValue(value)} is not a \`${field}\`. Use ${quoteValues(vocab)}.`
             : depthProblem(value, driven);
       if (problem) push(valueSpan(obj, field), problem);
     }
@@ -434,14 +439,14 @@ export function validateMorphDeclaration(decl: MorphDeclaration): MorphIssue[] {
     if (!isRecord(layers)) {
       push(
         valueSpan(own, "layers"),
-        `\`layers\` holds labels, each with its own ${quoteList(ALLOWED.layer)}: \`layers { creases { fallback = scale } }\`.`,
+        `\`layers\` holds labels, each with its own ${quoteList(ALLOWED.layer)}: \`layers { creases { fallback = "scale" } }\`.`,
       );
     } else {
       for (const [label, policy] of Object.entries(layers)) {
         if (!isRecord(policy)) {
           push(
             src(layers)?.lines.get(label),
-            `\`${label}\` in \`layers { … }\` is a label: write \`${label} { … }\` with its ${quoteList(ALLOWED.layer)} inside.`,
+            `\`${label}\` in \`layers { … }\` is a label: write \`${morphKey(label)} { … }\` with its ${quoteList(ALLOWED.layer)} inside.`,
           );
           continue;
         }
@@ -502,8 +507,8 @@ export function validateMorphDeclaration(decl: MorphDeclaration): MorphIssue[] {
       push(
         keySpan(own, "keyframes"),
         isRecord(keyframes)
-          ? "Write each keyframe as a position (`from { … }`, `50% { … }`, `to { … }`) or as a `{ … }` entry with an `offset`."
-          : "`keyframes` is a list of poses: `keyframes { … }` holding positions (`from { … }`, `50% { … }`, `to { … }`) or `{ … }` entries.",
+          ? "Write each keyframe as a position (`(from) { … }`, `(50%) { … }`, `(to) { … }`) or as a `{ … }` entry with an `offset`."
+          : "`keyframes` is a list of poses: `keyframes { … }` holding positions (`(from) { … }`, `(50%) { … }`, `(to) { … }`) or `{ … }` entries.",
       );
     } else {
       let previous: { offset: number; span?: SourceSpan } | null = null;
@@ -514,7 +519,7 @@ export function validateMorphDeclaration(decl: MorphDeclaration): MorphIssue[] {
         if (!isRecord(keyframe)) {
           push(
             itemLine,
-            "A keyframe is a pose, not a single value: write containers such as `eyes { state = closed }` inside the keyframe.",
+            "A keyframe is a pose, not a single value: write containers such as `eyes { state = \"closed\" }` inside the keyframe.",
           );
           return;
         }
@@ -557,7 +562,7 @@ export function validateMorphDeclaration(decl: MorphDeclaration): MorphIssue[] {
             } else {
               push(
                 line,
-                `\`${key} = …\` is not a pose. Write \`${key} { … }\` with \`state = …\` or a layer property inside.`,
+                `\`${morphKey(key)} = …\` is not a pose. Write \`${morphKey(key)} { … }\` with \`state = …\` or a layer property inside.`,
               );
             }
             continue;
@@ -572,7 +577,7 @@ export function validateMorphDeclaration(decl: MorphDeclaration): MorphIssue[] {
               containerLine,
               changeTrigger
                 ? changeContainerProblem(key, undefined)
-                : `\`${key} { … }\` poses nothing: add \`state = …\` or a layer property such as \`translate = 0 8px\`.`,
+                : `\`${morphKey(key)} { … }\` poses nothing: add \`state = …\` or a layer property such as \`translate = "0 8px"\`.`,
             );
           }
           if (hasState) {
@@ -580,7 +585,7 @@ export function validateMorphDeclaration(decl: MorphDeclaration): MorphIssue[] {
             if (typeof state !== "string" || state.trim() === "") {
               push(
                 valueSpan(container, "state") ?? containerLine,
-                "`state` names an attribute state, such as `closed` or `eyes.closed`.",
+                "`state` names an attribute state, such as `\"closed\"` or `\"eyes.closed\"`.",
               );
             }
           }
@@ -627,13 +632,13 @@ export function validateMorphDeclaration(decl: MorphDeclaration): MorphIssue[] {
             continue;
           }
           if (!Array.isArray(list) || list.length === 0) {
-            push(keySpan(clip, field), `\`${field}\` is a list of layer labels: \`${field} { eyelash-left }\`.`);
+            push(keySpan(clip, field), `\`${field}\` is a list of layer labels: \`${field} { "eyelash-left" }\`.`);
             continue;
           }
           lists[field] = [];
           list.forEach((label, i) => {
             if (typeof label !== "string" || label.trim() === "") {
-              push(src(list)?.items[i], "A clip list item is a layer label, such as `eyelash-left`.");
+              push(src(list)?.items[i], "A clip list item is a layer label, such as `\"eyelash-left\"`.");
             } else {
               lists[field]!.push(label);
             }
@@ -671,11 +676,11 @@ export function validateMorphDeclaration(decl: MorphDeclaration): MorphIssue[] {
         if (targets === undefined) {
           push(entryLine, "This `paints` entry needs `targets { … }` with at least one layer label.");
         } else if (!Array.isArray(targets) || targets.length === 0) {
-          push(keySpan(entry, "targets"), "`targets` is a list of layer labels: `targets { eyelash-left }`.");
+          push(keySpan(entry, "targets"), "`targets` is a list of layer labels: `targets { \"eyelash-left\" }`.");
         } else {
           targets.forEach((label, i) => {
             if (typeof label !== "string" || label.trim() === "") {
-              push(src(targets)?.items[i], "A `targets` item is a layer label, such as `eyelash-left`.");
+              push(src(targets)?.items[i], "A `targets` item is a layer label, such as `\"eyelash-left\"`.");
             }
           });
         }
@@ -790,7 +795,7 @@ export function validateMorphDeclaration(decl: MorphDeclaration): MorphIssue[] {
       const before = changeKeyframeStates(ends.from);
       for (const [group, state] of changeKeyframeStates(ends.to)) {
         if (before.get(group) !== state) continue;
-        report(valueSpan(ends.to![group], "state"), `\`${group}\` is \`${state}\` in both \`from\` and \`to\`, so this names no change.`);
+        report(valueSpan(ends.to![group], "state"), `\`${group}\` is \`"${state}"\` in both \`(from)\` and \`(to)\`, so this names no change.`);
       }
     }
     if (effective["replay"] !== undefined) {
@@ -816,17 +821,17 @@ export function validateMorphDeclaration(decl: MorphDeclaration): MorphIssue[] {
       const written = ownKeyframes.find((frame) => stateOf(frame, group)) as Record<string, unknown> | undefined;
       push(
         written ? valueSpan(written[group], "state") : (decl.parent ?? decl.name),
-        `\`${group}\` takes a \`state\` in a later keyframe but not in the first one. Each group a morph drives starts from the state written in its first keyframe: add \`${group} { state = … }\` to the first keyframe.`,
+        `\`${group}\` takes a \`state\` in a later keyframe but not in the first one. Each group a morph drives starts from the state written in its first keyframe: add \`${morphKey(group)} { state = … }\` to the first keyframe.`,
       );
     }
   }
   const rootBlend = effective["blend"] ?? "morph";
   const rootMethod = effective["method"];
-  const methodHint = `Choose ${quoteList(MORPH_METHODS)}.`;
+  const methodHint = `Choose ${quoteValues(MORPH_METHODS)}.`;
   if (rootBlend === "morph" && rootMethod === undefined) {
     push(
       decl.name,
-      `\`method\` is required when \`blend = morph\`. ${methodHint}`,
+      `\`method\` is required when \`blend = "morph"\`. ${methodHint}`,
     );
   }
   const effectiveLayers = effective["layers"];
@@ -902,9 +907,11 @@ export function validateMorphDeclaration(decl: MorphDeclaration): MorphIssue[] {
     const ownTiming = isRecord(timing) ? timing : undefined;
     const spanOf = (field: string) =>
       (ownTiming && keySpan(ownTiming, field)) || decl.parent || decl.name;
-    if ((min === undefined) !== (max === undefined)) {
-      const missing = min === undefined ? "iteration_delay_min" : "iteration_delay_max";
-      const present = min === undefined ? "iteration_delay_max" : "iteration_delay_min";
+    const minUnknown = min === undefined && !writtenAsVariable(ownTiming, "iteration_delay_min");
+    const maxUnknown = max === undefined && !writtenAsVariable(ownTiming, "iteration_delay_max");
+    if (minUnknown !== maxUnknown) {
+      const missing = minUnknown ? "iteration_delay_min" : "iteration_delay_max";
+      const present = minUnknown ? "iteration_delay_max" : "iteration_delay_min";
       push(
         spanOf(present),
         `\`${present}\` needs \`${missing}\`: the quiet time between plays is drawn between the two.`,
@@ -933,16 +940,16 @@ export function validateMorphDeclaration(decl: MorphDeclaration): MorphIssue[] {
       }
     };
     if (effectiveTiming["trigger"] === "speech") {
-      exclude(MORPH_SPEECH_EXCLUDED_TIMING, "a speech morph", "trigger = appear");
-      if (effectiveTiming["sync"] === "beep") exclude(MORPH_BEEP_EXCLUDED_TIMING, "a morph with `sync = beep`", "sync = none");
+      exclude(MORPH_SPEECH_EXCLUDED_TIMING, "a speech morph", 'trigger = "appear"');
+      if (effectiveTiming["sync"] === "beep") exclude(MORPH_BEEP_EXCLUDED_TIMING, 'a morph with `sync = "beep"`', 'sync = "none"');
     } else if (effectiveTiming["trigger"] === "change") {
-      exclude(MORPH_CHANGE_EXCLUDED_TIMING, "a change morph", "trigger = appear");
+      exclude(MORPH_CHANGE_EXCLUDED_TIMING, "a change morph", 'trigger = "appear"');
     }
     if (effectiveTiming["trigger"] !== "speech" && decl.timingWritten.has("sync")) {
       const at = spanOf("sync");
       push(
         at,
-        `${named("sync", at)} applies only to a speech morph, and this morph is not one. Remove it, or use \`trigger = speech\`.`,
+        `${named("sync", at)} applies only to a speech morph, and this morph is not one. Remove it, or use \`trigger = "speech"\`.`,
       );
     }
   }
@@ -965,8 +972,8 @@ export function validateMorphDeclaration(decl: MorphDeclaration): MorphIssue[] {
       else if (mine || !decl.parent) push(at ?? replaySpan ?? decl.name, message, severity);
       else push(decl.parent, `\`replay\`, inherited: ${message}`, severity);
     };
-    if (!("chance" in range)) {
-      report([], `This \`replay\` ${kind} needs a \`chance\`: how likely each replay is, such as \`chance = 50%\`.`);
+    if (!("chance" in range) && !writtenAsVariable(mine, "chance")) {
+      report([], `This \`replay\` ${kind} needs a \`chance\`: how likely each replay is, such as \`chance = "50%"\`.`);
     }
     if (decl.parent) {
       for (const field of MORPH_REPLAY_FIELDS) {
@@ -975,17 +982,18 @@ export function validateMorphDeclaration(decl: MorphDeclaration): MorphIssue[] {
         if (problem) push(decl.parent, `\`replay.${field}\`, inherited: ${problem}`);
       }
     }
-    for (const { field, message } of replayPairProblems(range)) {
+    const variable = (field: string) => writtenAsVariable(mine, field);
+    for (const { field, message } of replayPairProblems(range, variable)) {
       report(field === "to" ? ["to", "from"] : [field, field === "delay_min" ? "delay_max" : "delay_min"], message);
     }
     const playable = readMorphReplayRange(range);
-    if (playable && playable.chance > 0) {
+    if (playable && playable.chance > 0 && !variable("from") && !variable("to")) {
       const easingText =
         isRecord(effectiveTiming) && typeof effectiveTiming["easing"] === "string" ? effectiveTiming["easing"] : MORPH_TIMING_DEFAULTS.easing;
       if (parseMorphEasing(easingText) && !morphReplayStretch(easingText, playable.from, playable.to)) {
         report(
           [],
-          `Under \`easing = ${easingText}\` this play reaches \`to\` at the same moment as \`from\`, so the stretch between them takes no time and the play never replays. Move \`from\` and \`to\` onto different steps.`,
+          `Under \`easing = "${easingText}"\` this play reaches \`to\` at the same moment as \`from\`, so the stretch between them takes no time and the play never replays. Move \`from\` and \`to\` onto different steps.`,
           "warning",
         );
       }
@@ -998,7 +1006,7 @@ export function validateMorphDeclaration(decl: MorphDeclaration): MorphIssue[] {
     } else if (!isRecord(effectiveTiming) || effectiveTiming["trigger"] !== "speech") {
       push(
         keySpan(own, "default"),
-        "`default` marks the speech morph a directive plays when its `morph` clause picks none, and this morph is not a speech morph. Remove it, or add `trigger = speech` to its `timing`.",
+        "`default` marks the speech morph a directive plays when its `morph` clause picks none, and this morph is not a speech morph. Remove it, or add `trigger = \"speech\"` to its `timing`.",
       );
     }
   }
@@ -1017,18 +1025,18 @@ function secondsProblem(field: string, value: unknown, positive: boolean): strin
 }
 
 const REPLAY_POSITION_PROBLEM = (field: string, example: string) =>
-  `\`${field}\` is a percentage from \`0%\` to \`100%\` or a number from 0 to 1, such as \`${field} = ${example}\`.`;
+  `\`${field}\` is a percentage from \`"0%"\` to \`"100%"\` or a number from 0 to 1, such as \`${field} = "${example}"\`.`;
 
 const REPLAY_EXAMPLES: Record<string, string> = { from: "0%", to: "66.667%", chance: "50%" };
 
 const REPLAY_BLOCK =
-  "`replay` is a block of fields: `replay { from = 0%; to = 66.667%; chance = 50% }`.";
+  "`replay` is a block of fields: `replay { from = \"0%\", to = \"66.667%\", chance = \"50%\" }`.";
 
 const REPLAY_MIXED =
-  "`replay` holds one range's fields, such as `replay { from = 0%; to = 66.667%; chance = 50% }`, or `{ … }` entries, one range each, not both.";
+  "`replay` holds one range's fields, such as `replay { from = \"0%\", to = \"66.667%\", chance = \"50%\" }`, or `{ … }` entries, one range each, not both.";
 
 const REPLAY_ITEM =
-  "Each item in `replay` is a range's field, such as `chance = 50%`, or a `{ … }` entry holding one range's fields.";
+  "Each item in `replay` is a range's field, such as `chance = \"50%\"`, or a `{ … }` entry holding one range's fields.";
 
 function replayFieldProblem(field: string, value: unknown): string | null {
   switch (field) {
@@ -1048,21 +1056,44 @@ function replayFieldProblem(field: string, value: unknown): string | null {
   }
 }
 
-function replayPairProblems(replay: Record<string, unknown>): { field: string; message: string }[] {
+function replayPairProblems(
+  replay: Record<string, unknown>,
+  variable: (field: string) => boolean,
+): { field: string; message: string }[] {
   const problems: { field: string; message: string }[] = [];
-  const from = replay["from"] === undefined ? 0 : parseMorphSpan(replay["from"]);
-  const to = replay["to"] === undefined ? 1 : parseMorphSpan(replay["to"]);
-  if (from !== undefined && to !== undefined && from >= to) {
-    problems.push({
-      field: "to",
-      message: `\`replay\` turns back at \`to\` and resumes from \`from\`, so \`from\` must be below \`to\`: \`from\` is ${describeValue(replay["from"] ?? "0%")} and \`to\` is ${describeValue(replay["to"] ?? "100%")}.`,
-    });
+  const fromVariable = variable("from");
+  const toVariable = variable("to");
+  const from = fromVariable || replay["from"] === undefined ? 0 : parseMorphSpan(replay["from"]);
+  const to = toVariable || replay["to"] === undefined ? 1 : parseMorphSpan(replay["to"]);
+  const turnsBack = "`replay` turns back at `to` and resumes from `from`, so `from` must be below `to`";
+  if (from !== undefined && to !== undefined && from >= to && !(fromVariable && toVariable)) {
+    if (toVariable) {
+      problems.push({ field: "from", message: `${turnsBack}, and \`from\` is ${describeValue(replay["from"])}, the end of the play.` });
+    } else if (fromVariable) {
+      problems.push({ field: "to", message: `${turnsBack}, and \`to\` is ${describeValue(replay["to"])}, the start of the play.` });
+    } else {
+      problems.push({
+        field: "to",
+        message: `${turnsBack}: \`from\` is ${describeValue(replay["from"] ?? "0%")} and \`to\` is ${describeValue(replay["to"] ?? "100%")}.`,
+      });
+    }
   }
+  problems.push(...replayDelayProblems(replay, variable));
+  return problems;
+}
+
+function replayDelayProblems(
+  replay: Record<string, unknown>,
+  variable: (field: string) => boolean,
+): { field: string; message: string }[] {
+  const problems: { field: string; message: string }[] = [];
   const min = replay["delay_min"];
   const max = replay["delay_max"];
-  if ((min === undefined) !== (max === undefined)) {
-    const missing = min === undefined ? "delay_min" : "delay_max";
-    const present = min === undefined ? "delay_max" : "delay_min";
+  const minUnknown = min === undefined && !variable("delay_min");
+  const maxUnknown = max === undefined && !variable("delay_max");
+  if (minUnknown !== maxUnknown) {
+    const missing = minUnknown ? "delay_min" : "delay_max";
+    const present = minUnknown ? "delay_max" : "delay_min";
     problems.push({ field: present, message: `\`${present}\` needs \`${missing}\`: the pause before a replay is drawn between the two.` });
   } else if (typeof min === "number" && typeof max === "number" && Number.isFinite(min) && Number.isFinite(max) && max < min) {
     problems.push({ field: "delay_max", message: `\`delay_max\` (${max}) must be at least \`delay_min\` (${min}).` });
@@ -1089,13 +1120,13 @@ function checkTiming(
         if (!has(MORPH_TRIGGERS, value)) {
           report(
             field,
-            `${describeValue(value)} is not a \`trigger\`. Use ${quoteList(MORPH_TRIGGERS)}.`,
+            `${describeValue(value)} is not a \`trigger\`. Use ${quoteValues(MORPH_TRIGGERS)}.`,
           );
         }
         break;
       case "sync":
         if (!has(MORPH_SYNCS, value)) {
-          report(field, `${describeValue(value)} is not a \`sync\`. Use ${quoteList(MORPH_SYNCS)}.`);
+          report(field, `${describeValue(value)} is not a \`sync\`. Use ${quoteValues(MORPH_SYNCS)}.`);
         }
         break;
       case "duration":
@@ -1121,7 +1152,7 @@ function checkTiming(
         ) {
           report(
             field,
-            "`iterations` is a whole number of plays (0 or more), or `infinite`.",
+            "`iterations` is a whole number of plays (0 or more), or `\"infinite\"`.",
           );
         }
         break;
@@ -1129,7 +1160,7 @@ function checkTiming(
         if (!has(MORPH_DIRECTIONS, value)) {
           report(
             field,
-            `${describeValue(value)} is not a \`direction\`. Use ${quoteList(MORPH_DIRECTIONS)}.`,
+            `${describeValue(value)} is not a \`direction\`. Use ${quoteValues(MORPH_DIRECTIONS)}.`,
           );
         }
         break;
@@ -1137,7 +1168,7 @@ function checkTiming(
         const problem =
           typeof value === "string"
             ? easingProblem(value)
-            : "`easing` is a timing function, such as `ease-out` or `steps(3)`.";
+            : "`easing` is a timing function, such as `\"ease-out\"` or `\"steps(3)\"`.";
         if (problem) report(field, problem);
         break;
       }

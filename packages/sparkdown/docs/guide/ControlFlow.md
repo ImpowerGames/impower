@@ -41,7 +41,7 @@ Render one copy of a block per item:
 ```sparkdown
 layout bag {
   for key, item in player.inventory do
-    row #child-gap=16 {
+    row #child_gap=16 {
       text "{item.name}"
       button "Use" @click=use_item(key, item)
     }
@@ -133,9 +133,9 @@ Control-flow blocks nest freely inside each other and inside elements:
 store party = { { name = "Ana", hp = 10 }, { name = "Bo", hp = 0 } }
 
 layout roster {
-  column #child-gap=8 {
+  column #child_gap=8 {
     for member in party do
-      row #child-gap=8 {
+      row #child_gap=8 {
         text "{member.name}"
         if member.hp <= 0 then
           text.down "(down)"

@@ -124,7 +124,8 @@ layout main {
     const h = createDOMHarness(V1, 0, { reactive: true });
     await h.ready;
     await flushMicrotasks();
-    const count = () => h.overlay.querySelectorAll("[id]").length;
+    const count = () =>
+      Array.from(h.overlay.querySelectorAll("*")).filter((el) => (el as any).__sdId).length;
     await h.rerender(V1);
     const steady = count();
     expect(steady).toBeGreaterThan(0);

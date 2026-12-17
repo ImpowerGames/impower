@@ -178,7 +178,7 @@ ${talkSmile("  when {\n    mouth.teeth\n    eyes.open\n  }\n")}`;
     const text = talkSmile("  rest = mouth.teeth\n");
     const found = diagnosticsOf(text).filter((d) => d.severity === 1);
     expect(found).toEqual([
-      expect.objectContaining({ line: 2, text: "mouth.teeth", message: "`rest` is a block, not a value: write `rest { mouth { state = teeth } }`." }),
+      expect.objectContaining({ line: 2, text: "mouth.teeth", message: "`rest` is a block, not a value: write `rest { mouth { state = \"teeth\" } }`." }),
     ]);
   });
 
@@ -186,7 +186,7 @@ ${talkSmile("  when {\n    mouth.teeth\n    eyes.open\n  }\n")}`;
     for (const value of ["mouth.teeth", "teeth"]) {
       const found = diagnosticsOf(talkSmile(`  rest {\n    mouth = ${value}\n  }\n`)).filter((d) => d.severity === 1);
       expect(found).toEqual([
-        expect.objectContaining({ line: 3, text: `mouth = ${value}`, message: "`mouth = …` is not a pose. Write `rest { mouth { state = teeth } }`." }),
+        expect.objectContaining({ line: 3, text: `mouth = ${value}`, message: "`mouth = …` is not a pose. Write `rest { mouth { state = \"teeth\" } }`." }),
       ]);
     }
   });
@@ -200,14 +200,14 @@ ${talkSmile("  when {\n    mouth.teeth\n    eyes.open\n  }\n")}`;
 
   test("a malformed condition inherited from a parent the scripts do not write is reported like a written one, on the `as`", () => {
     const text = `define base as morph with\n  unless = "closed"\nend\n\n${talkSmile("").replace("morph talk_smile {", "morph talk_smile as base {")}`;
-    const found = diagnosticsOf(text).find((d) => d.message === "`unless` names a state with its group. Write `unless = mouth.closed`.");
+    const found = diagnosticsOf(text).find((d) => d.message === "`unless` names a state with its group. Write `unless = \"mouth.closed\"`.");
     expect(found).toMatchObject({ line: 4, text: "base", severity: 1 });
   });
 
   test("a condition that is not a state with its group is an error", () => {
     const found = diagnosticsOf(blink("  unless = closed\n")).find((d) => d.text === "closed" && d.line === 2);
     expect(found).toMatchObject({ severity: 1 });
-    expect(found!.message).toContain("`unless = eyes.closed`");
+    expect(found!.message).toContain("`unless = \"eyes.closed\"`");
   });
 
   test("a state no candidate portrait draws is reported where it is written", () => {
@@ -338,7 +338,7 @@ ${talkSmile("").replace("morph talk_smile {", "morph talk_smile as base {")}`;
     expect(errorsOnAs({ mouth: { state: "teeth", translate: "0 2px" } })).toEqual([
       expect.stringMatching(/^`translate` does not belong in `rest`/),
     ]);
-    expect(errorsOnAs({ mouth: { state: "" } })).toEqual(["`state` names an attribute state, such as `closed` or `eyes.closed`."]);
+    expect(errorsOnAs({ mouth: { state: "" } })).toEqual(["`state` names an attribute state, such as `\"closed\"` or `\"eyes.closed\"`."]);
     expect(errorsOnAs({ mouth: { state: "teeth" } })).toEqual([]);
   });
 
@@ -368,12 +368,12 @@ ${talkSmile("").replace("morph talk_smile {", "morph talk_smile as base {")}`;
       expect.stringMatching(/^`rest\.mouth\.state`, inherited from `base`: `eyes\.closed` names a state of the `eyes` group, but this container poses `mouth`/),
     ]);
     expect(diagnosticsOf(child, undefined, { rest: { $type: "mouth", $name: "teeth" } }).filter((d) => d.severity === 1).map((d) => [d.text, d.message])).toEqual([
-      ["base", "`rest` is a block, not a value: write `rest { mouth { state = teeth } }`."],
+      ["base", "`rest` is a block, not a value: write `rest { mouth { state = \"teeth\" } }`."],
     ]);
   });
 
   test("an inherited state that is only its group's prefix is empty, and is an error on the `as` like a written one", () => {
-    const empty = "`state` names an attribute state, such as `closed` or `eyes.closed`.";
+    const empty = "`state` names an attribute state, such as `\"closed\"` or `\"eyes.closed\"`.";
     const child = talkSmile("").replace("morph talk_smile {", "morph talk_smile as base {");
     const errorsOnAs = (text: string, unwritten: Record<string, unknown>) =>
       diagnosticsOf(text, undefined, unwritten)
@@ -396,7 +396,7 @@ ${talkSmile("").replace("morph talk_smile {", "morph talk_smile as base {")}`;
       { offset: 2, mouth: { state: "open" } },
     ];
     expect(diagnosticsOf(text, undefined, { keyframes }).filter((d) => d.severity === 1 && d.text === "base").map((d) => d.message)).toEqual([
-      "Keyframe position `200%` must be between 0% and 100%.",
+      "Keyframe position `(200%)` must be between 0% and 100%.",
     ]);
   });
 
@@ -502,7 +502,7 @@ morph child as base {
       morph: { grand: { $type: "morph", $name: "grand", rest: { mouth: { $type: "mouth", $name: "closed" } } } },
       grand: { base: { $type: "grand", $name: "base", rest: { mouth: { state: "teeth" } } } },
     };
-    const text = "morph child as base {\n  blend = cut\n  keyframes {\n    from { mouth { state = closed } }\n    to { mouth { state = open } }\n  }\n}\n";
+    const text = "define morph.child as base {\n  blend = cut\n  keyframes {\n    from { mouth { state = closed } }\n    to { mouth { state = open } }\n  }\n}\n";
     expect(parseMorphRecipe(compile(text, undefined, undefined, builtins).morphs!.recipes["child"]!)?.rest).toEqual({ mouth: "teeth" });
     expect(diagnosticsOf(text, undefined, undefined, builtins).filter((d) => d.severity === 1).map((d) => d.message)).toEqual([]);
   });

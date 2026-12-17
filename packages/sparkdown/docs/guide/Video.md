@@ -9,9 +9,9 @@ Add a video file to the project the way you add an image. The editor recognizes 
 A video hosted somewhere else is defined by its address:
 
 ```sparkdown
-define rain as video with
+define video.rain {
   src = "https://media.example.com/rain.webm"
-end
+}
 ```
 
 A video served from another origin needs CORS headers (`Access-Control-Allow-Origin`) on its responses. The player loads every movie in CORS mode so that its sound can go through the game's mixers, and a host that sends no CORS headers fails to load at all.
@@ -77,20 +77,20 @@ The cutscene plays once. The story goes on to the next line when the video ends,
 When a cutscene starts, the `music` channel fades out, and it stays stopped after the cutscene ends, as in Ren'Py. Start the music again with `((play music …))` where the story wants it back. To keep the music playing through cutscenes, turn this off:
 
 ```sparkdown
-define movie as config with
+define config.movie {
   stop_music = false
-end
+}
 ```
 
 The cutscene's backdrop and video are the builtin styles `cutscene` and `cutscene_video`. The backdrop is black and the video is scaled to fit inside the screen. Restyle them as you would any style:
 
 ```sparkdown
-style cutscene {
-  background_color = white
+define style.cutscene {
+  background_color = "white"
 }
 
-style cutscene_video {
-  object_fit = cover
+define style.cutscene_video {
+  object_fit = "cover"
 }
 ```
 
@@ -99,9 +99,9 @@ style cutscene_video {
 A movie's sound plays through the builtin `movie` channel and its `movie` mixer, so the mixer's volume applies to every movie, on a layer or in a cutscene:
 
 ```sparkdown
-define movie as mixer with
+define mixer.movie {
   gain = 0.5
-end
+}
 ```
 
 `mute` silences one movie and leaves the others alone.

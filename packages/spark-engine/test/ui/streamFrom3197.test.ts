@@ -275,6 +275,118 @@ async function pressHeld(h: Harness) {
 }
 
 describe("a `#from` entry's appearance, a close's own exit and a click (I-3197)", () => {
+  test("a picture held in a layout that closes while its entry travels is neither saved nor passed to the layout that replaces it (#3541)", async () => {
+    const script = `define SEAL as image with
+  src = "https://example.com/seal.svg"
+end
+
+define PLAIN as image with
+  src = "https://example.com/plain.svg"
+end
+
+style emblem { image = PLAIN }
+
+${source(
+  "  clear = run",
+  `
+MIA [receive]: one
+[[show emblem SEAL]]
+SAM [send]: reply >
+[[close phone]] [[open phone]] MIA [receive]: later
+`,
+).replace("  handset {", "  emblem { image }\n  handset {")}`;
+    const h = await startHeld(script, "reply");
+    const held = () => JSON.stringify(ui(h)._state.styleImage ?? {});
+    expect(held()).toContain("SEAL");
+    const leaving = ui(h)._mountedLayouts.get("phone").element;
+    await pressHeld(h);
+    expect(ui(h).attached(leaving)).toBe(true);
+    expect(ui(h)._mountedLayouts.get("phone").element === leaving).toBe(false);
+    expect(held()).not.toContain("SEAL");
+    expect(JSON.stringify(JSON.parse(h.game.save()).modules.ui)).not.toContain("SEAL");
+  });
+
+  test("a layout that closes while its entry travels neither refills nor records the picture of the layout that replaces it (#3541)", async () => {
+    const script = `define SEAL as image with
+  src = "https://example.com/seal.svg"
+end
+
+define PLAIN as image with
+  src = "https://example.com/plain.svg"
+end
+
+layout holder { emblem { image } }
+
+style emblem { image = PLAIN }
+
+${source(
+  "  clear = run",
+  `
+MIA [receive]: one
+[[show emblem SEAL]]
+SAM [send]: reply >
+[[close phone]] [[open phone]] MIA [receive]: later
+`,
+)
+  .replace("  handset {", "  emblem { image }\n  handset {")
+  .replace("  [[open phone]]\n", "  [[open phone]] [[open holder]]\n")}`;
+    const h = await startHeld(script, "reply");
+    const leaving = ui(h)._mountedLayouts.get("phone").element;
+    const emblem = ui(h).findIds("emblem").find((id: string) => id.startsWith(`${leaving.id}-`));
+    await pressHeld(h);
+    expect(ui(h).attached(leaving)).toBe(true);
+    const cleared = [...(ui(h)._state.pictureCleared ?? [])];
+    expect(cleared).toHaveLength(1);
+    h.game.connection.receive({
+      jsonrpc: "2.0",
+      method: "ui/style-image",
+      params: { element: emblem, image: "PLAIN" },
+    } as any);
+    await flushMicrotasks(20);
+    expect(ui(h)._state.pictureCleared).toEqual(cleared);
+    ui(h).recordNamedStyleImages();
+    expect(ui(h)._state.styleImage?.[emblem]).toBeUndefined();
+  });
+
+  test("a layout that closes while its entry travels keeps no style picture record from a report the player sends meanwhile (#3541)", async () => {
+    const script = `define SEAL as image with
+  src = "https://example.com/seal.svg"
+end
+
+define PLAIN as image with
+  src = "https://example.com/plain.svg"
+end
+
+layout holder { emblem { image } }
+
+style emblem { image = PLAIN }
+
+${source(
+  "  clear = run",
+  `
+MIA [receive]: one
+[[show emblem SEAL]]
+SAM [send]: reply >
+[[close phone]] MIA: away >
+`,
+)
+  .replace("  handset {", "  emblem { image }\n  handset {")
+  .replace("  [[open phone]]\n", "  [[open phone]] [[open holder]]\n")}`;
+    const h = await startHeld(script, "reply");
+    const leaving = ui(h)._mountedLayouts.get("phone").element;
+    const emblem = ui(h).findIds("emblem").find((id: string) => id.startsWith(`${leaving.id}-`));
+    await pressHeld(h);
+    expect(ui(h).attached(leaving)).toBe(true);
+    expect(ui(h)._state.styleImage?.[emblem]).toBeUndefined();
+    h.game.connection.receive({
+      jsonrpc: "2.0",
+      method: "ui/style-image",
+      params: { element: emblem, image: "PLAIN" },
+    } as any);
+    await flushMicrotasks(20);
+    expect(ui(h)._state.styleImage?.[emblem]).toBeUndefined();
+  });
+
   test("with no clear the entry's `@show` starts with its move rather than after it", async () => {
     const h = await startHeld(
       source(

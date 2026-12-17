@@ -98,7 +98,7 @@ style frame {
     const from = 2 + selector.indexOf("@showing");
     expect(positionWarnings(selector)).toEqual([
       {
-        message: `\`@showing\` cannot be written ${where}, so this block never applies.\n> Write it as a state of the style's own selector, as in \`@showing(action) @hovered\`; the style's own properties are its look while the name is not showing`,
+        message: `\`@showing\` cannot be written ${where}, so this block never applies.\n> Write it as a state of the style's own selector, as in \`(@showing(action) @hovered)\`; the style's own properties are its look while the name is not showing`,
         line: 13,
         from,
         to: from + "@showing(hud)".length,
@@ -141,7 +141,7 @@ style frame {
   ])("warns on a block nested under %s, whose joined key puts the condition after a combinator", (outer, inner) => {
     expect(nestedWarnings(outer, inner)).toEqual([
       {
-        message: `\`@showing\` cannot be written in a compound after a combinator, so this block never applies.\n> Write it as a state of the style's own selector, as in \`@showing(action) @hovered\`; the style's own properties are its look while the name is not showing`,
+        message: `\`@showing\` cannot be written in a compound after a combinator, so this block never applies.\n> Write it as a state of the style's own selector, as in \`(@showing(action) @hovered)\`; the style's own properties are its look while the name is not showing`,
         line: 17,
         from: 4,
       },

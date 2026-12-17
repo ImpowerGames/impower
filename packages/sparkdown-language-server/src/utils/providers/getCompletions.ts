@@ -29,7 +29,7 @@ import {
   relativeRunPath,
 } from "@impower/sparkdown/src/compiler/utils/runOperand";
 import { resolveImageAttributes } from "@impower/sparkdown/src/compiler/utils/filterImage";
-import { MORPH_CLAUSE_DOC } from "@impower/sparkdown/src/compiler/morph/morphSchema";
+import { MORPH_CLAUSE_DOC, morphKey } from "@impower/sparkdown/src/compiler/morph/morphSchema";
 import { ASSET_TYPES } from "@impower/sparkdown/src/compiler/constants/assetTypes";
 import { PRESENCE_STATES } from "@impower/sparkdown/src/compiler/constants/selectorStates";
 import { resolveImageReference, typedImageTypes } from "@impower/sparkdown/src/compiler/utils/resolveImageReference";
@@ -61,7 +61,7 @@ import {
   OWN_KEYWORD_KINDS,
 } from "@impower/sparkdown/src/compiler/utils/defineParts";
 import { inPlainDefineKey } from "@impower/sparkdown/src/compiler/utils/selectorRefusal";
-import { type ConfigDefineCursor, configCursorAt, textAfterCursor, wordAfterCursor } from "./configCursor";
+import { type ConfigDefineCursor, configCursorAt, textAfterCursor, valueSpacing, wordAfterCursor } from "./configCursor";
 import { addDefineVariableCompletions } from "./defineVariableHelp";
 import {
   type ConfigDefineFieldAt,
@@ -97,6 +97,7 @@ import { getLayoutPropCompletions } from "./clearPropHelp";
 import { getSynthFieldCompletions, insideDefineTable } from "./synthFieldHelp";
 import { customPropertyTypingAt, getCustomPropertyCompletions } from "./customPropertyHelp";
 import {
+  DEFINE_STYLE_IMAGE_COMPLETION_DOCUMENTATION,
   getStylePictureNameCompletions,
   pictureAttributeRequest,
   stylePictureTypingAt,
@@ -286,6 +287,8 @@ const getDefineContext = (
 
 const DEFINE_VALUE_ASSET_TYPES: ReadonlySet<string> = new Set(ASSET_TYPES);
 
+const DEFINE_VALUE_REFERENCE = /^([A-Za-z_]\w*)\.[^.]*$/;
+
 const KEYFRAME_POSITION_KEYWORDS = ["from", "to"];
 
 const defineFieldText = (field: ConfigDefineFieldAt["field"], read: (from: number, to: number) => string): string => {
@@ -305,10 +308,12 @@ const defineBlockStates = (
     return container ? [{ container: container === "0" ? "-" : container, state: defineFieldText(field, read) }] : [];
   });
   const keyframes = reading.fields.some((field) => field.kind !== "item" && field.key === "keyframes");
-  const written = configDefineFields(reading.fields, (key) => key === "trigger").find(
-    ({ path }) => path.length === 1 && path[0] === "timing",
-  );
-  return { states, keyframes, ...(written ? { trigger: defineFieldText(written.field, read) } : {}) };
+  const timing = reading.fields.findLast((field) => field.kind === "field" && field.key === "timing");
+  const written =
+    timing?.kind === "field" && timing.value.kind === "table"
+      ? timing.value.fields.findLast((field) => field.kind === "field" && field.key === "trigger")
+      : undefined;
+  return { states, keyframes, ...(written?.kind === "field" ? { trigger: defineFieldText(written, read) } : {}) };
 };
 
 const blockStates = (
@@ -364,10 +369,14 @@ interface DefineMorphEntry {
   mark: string;
   rest: number;
   positionRest: number;
+  spacing: string;
 }
 
 const KEYFRAME_POSITION_REST = /^[\p{L}\p{N}_.%]*/u;
 
+const VALUE_WORD_BEFORE = /[\p{L}\p{N}_@.%-]*$/u;
+
+const BLOCK_KEY = /^(\s*)([^\s(){}]+) \{ \$0 \}$/;
 const BLOCK_INSERT = /^(\s*)\(?([^(){}]+?)\)?\s*\{ \$0 \}$/;
 
 const tableEntryText = (text: string): string => {
@@ -411,6 +420,7 @@ const defineMorphEntry = (
       opened: false,
       closed: false,
       positionRest: 0,
+      spacing: valueSpacing(value, offset - VALUE_WORD_BEFORE.exec(typed)![0].length, read),
     };
   }
   const written = cursor.entryText;
@@ -427,6 +437,7 @@ const defineMorphEntry = (
     opened,
     closed: after.startsWith(")", positionRest),
     positionRest,
+    spacing: "",
   };
 };
 const defineMorphItem = (item: CompletionItem, entry: DefineMorphEntry, table: boolean): CompletionItem => {
@@ -448,6 +459,16 @@ const defineMorphItem = (item: CompletionItem, entry: DefineMorphEntry, table: b
     const range = { ...edit.range, end: { ...edit.range.end, character: edit.range.end.character + entry.positionRest } };
     return { ...item, filterText: position, textEdit: { range, newText } };
   }
+  const block = table ? null : BLOCK_KEY.exec(text);
+  if (block) {
+    const name = block[2]!;
+    const written = morphKey(name);
+    if (!entry.opened && written === name) return item;
+    const newText = entry.opened ? `${name}) { $0 }` : `${block[1]}${written} { $0 }`;
+    const closing = entry.opened && entry.closed ? 1 : 0;
+    const range = { ...edit.range, end: { ...edit.range.end, character: edit.range.end.character + entry.positionRest + closing } };
+    return { ...item, textEdit: { range, newText } };
+  }
   const key = text.endsWith("{ $0 }") || text.endsWith(" = ");
   if (key) return item;
   const valueItem = entry.value || item.kind === CompletionItemKind.EnumMember;
@@ -459,7 +480,7 @@ const defineMorphItem = (item: CompletionItem, entry: DefineMorphEntry, table: b
   if (!valueItem) return item;
   if (/[\p{L}\p{N}_-]\.[\p{L}\p{N}_.-]*$/u.test(entry.entry)) return { ...item, textEdit: { range, newText: text } };
   const leading = /^\s*/.exec(text)![0];
-  return { ...item, textEdit: { range, newText: `${leading}"${text.slice(leading.length)}"` } };
+  return { ...item, textEdit: { range, newText: `${entry.spacing || leading}"${text.slice(leading.length)}"` } };
 };
 const writtenMorphTrigger = (
   name: string,
@@ -1658,6 +1679,8 @@ const addConfigValueCompletions = (
   mark: string,
   range: Range,
   context: CompletionContext | undefined,
+  listed: ReadonlySet<string>,
+  spacing: string,
 ) => {
   const quoted = quote !== "none";
   const options = new Map<string, CompletionItem>();
@@ -1669,12 +1692,12 @@ const addConfigValueCompletions = (
     const reference = item.kind === CompletionItemKind.Constructor ? item.labelDetails?.description : undefined;
     if (reference && type !== "style") {
       if (!quoted) {
-        completions.set(label, { ...item, filterText: label, textEdit: { range, newText: `${reference}.${label}` } });
+        completions.set(label, { ...item, filterText: label, textEdit: { range, newText: `${spacing}${reference}.${label}` } });
       }
       continue;
     }
     const option = String(item.insertText ?? label).trim().replace(INSERT_TEXT_CURSOR_REGEX, "").replace(/^"(.*)"$/, "$1");
-    if (!option) continue;
+    if (!option || listed.has(option)) continue;
     const text = option.replace(mark === "'" ? /['\\]/g : /["\\]/g, "\\$&");
     completions.set(option, {
       ...item,
@@ -1682,7 +1705,7 @@ const addConfigValueCompletions = (
       filterText: option,
       insertText: undefined,
       insertTextFormat: undefined,
-      textEdit: { range, newText: quote === "closed" ? text : quote === "open" ? `${text}${mark}` : `${mark}${text}${mark}` },
+      textEdit: { range, newText: quote === "closed" ? text : quote === "open" ? `${text}${mark}` : `${spacing}${mark}${text}${mark}` },
     });
   }
 };
@@ -2195,7 +2218,7 @@ const completionsAt = (
       const morphValue = morphCursor?.value;
       if (morphValue?.key && !morphValue.quote) {
         const variables = new Map(written.map((item) => [String(item.label), item]));
-        addDefineVariableCompletions(variables, scripts, document, tree, documentCursorOffset, "morph", morphValue.key);
+        addDefineVariableCompletions(variables, scripts, document, tree, documentCursorOffset, "morph", morphValue.key, morphValue);
         return [...variables.values()];
       }
       return written;
@@ -2288,7 +2311,7 @@ const completionsAt = (
     }
     const pictureValue = pictureCursor?.value;
     if (pictureCursor && pictureValue?.key && !pictureValue.quote) {
-      addDefineVariableCompletions(completions, scripts, document, tree, documentCursorOffset, pictureCursor.reading.kind, pictureValue.key);
+      addDefineVariableCompletions(completions, scripts, document, tree, documentCursorOffset, pictureCursor.reading.kind, pictureValue.key, pictureValue);
     }
     return buildCompletions();
   }
@@ -3083,19 +3106,23 @@ const completionsAt = (
     const keyBefore = parenKey
       ? parenKey[1] + entryBefore.slice(parenKey[0].length)
       : entryBefore;
-    const withBlock = (key: string) => (parenKey ? key : `${key} { $0 }`);
     const typedState = /@[\w-]*$/.exec(keyBefore);
     const selectorKey = !configDefine || (!!bodyCursor && !!parenKey);
     if (
       keying &&
-      selectorKey &&
+      (!configDefine || bodyCursor) &&
       braceDefine.type === "style" &&
       typedState &&
       /^\s*@[\w-]*$/.test(keyBefore)
     ) {
+      const after = lineText.slice(position.character);
+      const nameRest = /^[\w-]*/.exec(after)![0].length;
+      const parenClosed = !!parenKey && after.startsWith(")", nameRest);
+      const withBlock = (key: string, block = " { $0 }") =>
+        parenKey ? (parenClosed ? key : `${key})${block}`) : configDefine ? `(${key})${block}` : `${key}${block}`;
       const range = document.range(
         documentCursorOffset - typedState[0].length,
-        documentCursorOffset,
+        documentCursorOffset + nameRest,
       );
       for (const presence of PRESENCE_STATES) {
         completions.set(`@${presence}`, {
@@ -3114,7 +3141,7 @@ const completionsAt = (
       completions.set("@showing(…)", {
         label: "@showing(…)",
         filterText: "@showing",
-        textEdit: { range, newText: "@showing($0)" },
+        textEdit: { range, newText: withBlock("@showing($0)", configDefine ? " {  }" : "") },
         insertTextFormat: InsertTextFormat.Snippet,
         labelDetails: { description: "while on screen" },
         kind: CompletionItemKind.Keyword,
@@ -3230,6 +3257,10 @@ const completionsAt = (
         position,
         [],
       );
+      const image = bodyCursor && braceDefine.type === "style" ? completions.get("image") : undefined;
+      if (image) {
+        completions.set("image", { ...image, documentation: DEFINE_STYLE_IMAGE_COMPLETION_DOCUMENTATION });
+      }
       return buildCompletions();
     }
     if (
@@ -3271,6 +3302,13 @@ const completionsAt = (
     const valueTyping = bodyCursor && !insideElementValue(tree, documentCursorOffset) ? bodyCursor.value : null;
     if (bodyCursor && valueTyping?.key) {
       const { key, quote, closed, typedFrom, restTo } = valueTyping;
+      const typed = read(typedFrom, documentCursorOffset);
+      if (!quote && DEFINE_VALUE_ASSET_TYPES.has(DEFINE_VALUE_REFERENCE.exec(typed)?.[1] ?? "")) {
+        addStructAccessPathCompletions(completions, program, typed, typed.length);
+        return buildCompletions();
+      }
+      const comma = quote && STYLING_DEFINE_TYPES.includes(braceDefine.type) ? typed.lastIndexOf(",") : -1;
+      const entryFrom = comma < 0 ? typedFrom : typedFrom + comma + 1 + /^\s*/.exec(typed.slice(comma + 1))![0].length;
       addConfigValueCompletions(
         completions,
         program,
@@ -3280,11 +3318,13 @@ const completionsAt = (
         "." + [...bodyCursor.path, key].join("."),
         quote ? (closed ? "closed" : "open") : "none",
         quote ?? '"',
-        document.range(typedFrom, restTo),
+        document.range(entryFrom, restTo),
         context,
+        new Set(comma < 0 ? [] : typed.slice(0, comma).split(",").map((entry) => entry.trim())),
+        valueSpacing(valueTyping, entryFrom, read),
       );
       if (!quote) {
-        addDefineVariableCompletions(completions, scripts, document, tree, documentCursorOffset, braceDefine.type, key);
+        addDefineVariableCompletions(completions, scripts, document, tree, documentCursorOffset, braceDefine.type, key, valueTyping);
       }
       return buildCompletions();
     }

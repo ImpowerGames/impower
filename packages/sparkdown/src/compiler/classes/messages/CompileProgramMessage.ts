@@ -17,6 +17,7 @@ export interface CompileProgramResult {
   program: SparkProgram;
   checkpoint?: string;
   builtinGlobalNames?: string[];
+  builtinTypeNames?: string[];
 }
 
 export class CompileProgramMessage {

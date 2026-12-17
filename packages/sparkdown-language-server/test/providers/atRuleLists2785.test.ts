@@ -83,7 +83,7 @@ describe("a comma list whose selectors hold different at-rule states is reported
 const queryListWarning = (selector: string, state: string, consequence = "this block never applies") => {
   const from = 2 + selector.indexOf(`@${state} `);
   return {
-    message: `\`@${state}\` lists queries with a comma beside a selector or state, so ${consequence}.\n> Nest the blocks, as in \`@${state} (…), (…) { @hovered { … } }\`, or write each query as its own key`,
+    message: `\`@${state}\` lists queries with a comma beside a selector or state, so ${consequence}.\n> Nest the blocks, as in \`(@${state} (…), (…)) { (@hovered) { … } }\`, or write each query as its own key`,
     line: 7,
     from,
     to: 2 + selector.length,
@@ -160,7 +160,7 @@ style frame {
   it("warns on a state beside an at-rule in a key with a backslash the block header reads on its own", () => {
     const [warning] = warnings("@hovered @media (min-width: 1px)\\= print", "at-rule-escape");
     expect(warning?.message).toBe(
-      "`@media` sits beside a selector or state in a key with a backslash before `=`, which a block header does not read as an escape, so this block never applies.\n> Nest the blocks, as in `@media … { @hovered { … } }`, or write the key without that backslash",
+      "`@media` sits beside a selector or state in a key with a backslash before `=`, which a block header does not read as an escape, so this block never applies.\n> Nest the blocks, as in `(@media …) { (@hovered) { … } }`, or write the key without that backslash",
     );
   });
 
