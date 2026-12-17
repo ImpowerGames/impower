@@ -4583,7 +4583,7 @@ export class SparkdownCompiler {
       const kept = this._kept.publishedMorphs;
       if (
         kept &&
-        (kept.source === source || kept.table === source) &&
+        kept.source === source &&
         kept.placed.size === placed.size &&
         [...placed].every(([name, entry]) => kept.placed.get(name) === entry)
       ) {

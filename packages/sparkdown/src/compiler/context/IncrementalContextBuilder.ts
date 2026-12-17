@@ -60,6 +60,8 @@ interface FileDerived<T> {
   value: T;
 }
 
+type DefinedRead = readonly [type: string, name: string, keys: readonly string[], answer: string];
+
 interface Layered {
   base: object | undefined;
   added: readonly [string, unknown][];
@@ -75,6 +77,7 @@ interface Memory {
   bindings: string;
   stripImageData: boolean;
   held: Map<string, Held>;
+  definedReads: readonly DefinedRead[];
   beside?: FileDerived<ReturnType<typeof createBesideImageDefinitions>>;
   raster?: FileDerived<ReturnType<typeof createRasterImageDefinitions>>;
   base: Context;
@@ -140,10 +143,15 @@ const fileWarning = (message: string): SparkDiagnostic => ({
   source: LANGUAGE_NAME,
 });
 
-const definedSignature = (file: File, type: string, defined: any): string => {
-  if (defined === undefined) return "";
-  const keys = ["src", ...(type === "font" ? ["font_family", "font_weight", "font_style", "font_stretch", "font_display"] : []), ...Object.keys(file)];
-  return keys.map((key) => (defined?.[key] === undefined ? "0" : "1")).join("");
+const FONT_KEYS = ["font_family", "font_weight", "font_style", "font_stretch", "font_display"];
+const NO_KEYS: readonly string[] = [];
+
+const assetKeys = (file: File, type: string): readonly string[] => ["src", ...(type === "font" ? FONT_KEYS : []), ...Object.keys(file)];
+
+const definedAnswer = (definitions: Context | undefined, type: string, name: string, keys: readonly string[]): string => {
+  const entry = getContextEntry(definitions, type, name);
+  if (entry === undefined) return "";
+  return `1${keys.map((key) => (entry?.[key] === undefined ? "0" : "1")).join("")}`;
 };
 
 class Build {
@@ -208,11 +216,10 @@ export class IncrementalContextBuilder {
   build(sources: ContextSources, options: ContextBuildOptions): ContextBuild {
     const { uri } = sources;
     profile("start", options.profilerId, "buildContext", uri);
-    const memory = this._memory;
+    const memory = this.reuses() ? this._memory : undefined;
     const contributions = this._pending;
     const bindings = bindingsSignature(sources.bindings);
     const reusable =
-      this.reuses() &&
       memory !== undefined &&
       memory.uri === uri &&
       memory.seed === sources.seed &&
@@ -221,7 +228,8 @@ export class IncrementalContextBuilder {
       memory.bindings === bindings &&
       sameItems(memory.files, sources.files) &&
       memory.contributions.length === contributions.length &&
-      memory.contributions.every((contribution, i) => sameContextEntry(contribution, contributions[i]));
+      memory.contributions.every((contribution, i) => sameContextEntry(contribution, contributions[i])) &&
+      memory.definedReads.every(([type, name, keys, answer]) => definedAnswer(sources.definitions, type, name, keys) === answer);
     let base: Context;
     let diagnostics: Diagnostics;
     let revision: number;
@@ -237,7 +245,7 @@ export class IncrementalContextBuilder {
     } else {
       profile("start", options.profilerId, "buildContextBase", uri);
       this._baseBuilds += 1;
-      const run = new Build(this.reuses() ? memory?.held : undefined);
+      const run = new Build(memory?.held);
       const draft = this.seed(run, sources);
       this.merge(run, draft, contributions);
       const beside = this.assets(run, draft, sources, memory);
@@ -357,9 +365,15 @@ export class IncrementalContextBuilder {
     return { derived: { files, reads, value }, fresh: true };
   }
 
-  protected assets(run: Build, draft: Context, sources: ContextSources, memory: Memory | undefined): Pick<Memory, "beside" | "raster"> {
+  protected assets(run: Build, draft: Context, sources: ContextSources, memory: Memory | undefined): Pick<Memory, "beside" | "raster" | "definedReads"> {
     const { files, definitions, stripImageData } = sources;
-    const definedEntry = (type: string, name: string) => getContextEntry(definitions, type, name);
+    const definedReads: DefinedRead[] = [];
+    const readDefined = (type: string, name: string, keys: readonly string[]): string => {
+      const answer = definedAnswer(definitions, type, name, keys);
+      definedReads.push([type, name, keys, answer]);
+      return answer;
+    };
+    const isDefined = (type: string, name: string): boolean => readDefined(type, name, NO_KEYS) !== "";
     const rasterAliases = new Map<string, number>();
     for (const file of files) {
       if (isRasterLayerFile(file)) rasterAliases.set(file.name, (rasterAliases.get(file.name) ?? 0) + 1);
@@ -382,7 +396,7 @@ export class IncrementalContextBuilder {
     for (const file of files) {
       const { raster: rasterLayer, member } = this.fileFacts(file);
       const rasterFile = rasterLayer !== undefined;
-      const explicitRaster = rasterFile && definedEntry("layered_image", rasterLayer.folder) !== undefined;
+      const explicitRaster = rasterFile && isDefined("layered_image", rasterLayer.folder);
       if (rasterFile && !explicitRaster && rasterAliases.get(file.name)! > 1) continue;
       const type = file.type;
       if (member?.layer !== undefined) {
@@ -396,12 +410,11 @@ export class IncrementalContextBuilder {
       const table = ensureTable(draft, type);
       const present = Object.hasOwn(table, name);
       const before = present ? table[name] : undefined;
-      const definitionsOfType = definitions?.[type];
-      const defined = definitionsOfType && Object.hasOwn(definitionsOfType, name) ? definitionsOfType[name] : undefined;
+      const defined = getContextEntry(definitions, type, name);
       const entry = run.value(
         `asset:${file.uri}`,
         `${type}/${name}`,
-        [file, present, before, definedSignature(file, type, defined), stripImageData],
+        [file, present, before, readDefined(type, name, assetKeys(file, type)), stripImageData],
         () => {
           const contextFile: Record<string, any> = present ? { ...(before || {}) } : { $type: type, $name: name };
           if (contextFile["$type"] === undefined) contextFile["$type"] = type;
@@ -440,7 +453,7 @@ export class IncrementalContextBuilder {
       }
     }
     const authoredPicture = (name: string) =>
-      definedEntry("layered_image", name) !== undefined || definedEntry("image", name) !== undefined;
+      isDefined("layered_image", name) || isDefined("image", name);
     const beside = this.fromFiles(memory?.beside, files, authoredPicture, (defined) => createBesideImageDefinitions(files, defined));
     const raster = this.fromFiles(memory?.raster, files, () => false, () => createRasterImageDefinitions(files));
     const images = ensureTable(draft, "image");
@@ -466,17 +479,17 @@ export class IncrementalContextBuilder {
     const rasterImages = raster.derived.value;
     addGenerated("raster", rasterImages.images);
     for (const diagnostic of rasterImages.diagnostics) {
-      if (definedEntry("layered_image", diagnostic.folder)) continue;
+      if (isDefined("layered_image", diagnostic.folder)) continue;
       run.warn(diagnostic.uri, fileWarning(diagnostic.message));
     }
     for (const { name, firstUri, otherUri } of rasterImages.collisions) {
-      if (definedEntry("layered_image", name)) continue;
+      if (isDefined("layered_image", name)) continue;
       run.warn(firstUri, assetCollisionDiagnostic(otherUri, "layered_image", name));
       run.warn(otherUri, assetCollisionDiagnostic(firstUri, "layered_image", name));
     }
     for (const [name, image] of Object.entries(rasterImages.layeredImages)) {
       const ordinary = getContextEntry(draft, "image", name) ?? beside.derived.value.layeredImages[name];
-      if (ordinary && !definedEntry("layered_image", name)) {
+      if (ordinary && !isDefined("layered_image", name)) {
         const firstUri = rasterImages.origins[name]!;
         const otherUri = ordinary.uri ?? sources.uri;
         run.warn(firstUri, assetCollisionDiagnostic(otherUri, "image", name));
@@ -488,7 +501,7 @@ export class IncrementalContextBuilder {
       }
     }
     this.rareOptions(run, draft);
-    return { beside: beside.derived, raster: raster.derived };
+    return { beside: beside.derived, raster: raster.derived, definedReads };
   }
 
   protected rareOptions(run: Build, draft: Context): void {

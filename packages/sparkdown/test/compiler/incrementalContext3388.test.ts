@@ -214,10 +214,15 @@ describe("a definition edit rebuilds only the definitions it changed (#3388)", (
     const incremental = session();
     const rebuilding = session({ rebuilding: true });
     expect(diagnosticsOf(rebuilding.program)).toEqual(diagnosticsOf(incremental.program));
+    const keptTables = (before: Program, after: Program) =>
+      Object.keys(after.context ?? {}).filter((type) => after.context![type] === before.context?.[type]);
     let less = 0;
     for (const edit of sequence) {
       const label = `${edit.find} -> ${edit.by}`;
+      const before = { incremental: incremental.program, rebuilding: rebuilding.program };
       expect(diagnosticsOf(rebuilding.apply(edit)), label).toEqual(diagnosticsOf(incremental.apply(edit)));
+      expect(keptTables(before.rebuilding, rebuilding.program), label).toEqual([]);
+      if (edit === STORY_WORD) expect(keptTables(before.incremental, incremental.program).length).toBeGreaterThan(0);
       const work = { incremental: buildWork(incremental.compiler), rebuilding: buildWork(rebuilding.compiler) };
       expect(work.rebuilding, label).toBeGreaterThanOrEqual(work.incremental);
       if (edit.uri !== MAIN && work.rebuilding > work.incremental) less += 1;
@@ -247,6 +252,53 @@ describe("a definition edit rebuilds only the definitions it changed (#3388)", (
     const renamed = run.apply(WRAPPED_RENAMED);
     expect(linesWith(renamed, SURFACE, "Cannot find image named `hero_wrapped`")).toEqual(users);
     expect(diagnosticsOf(renamed)).toEqual(diagnosticsOf(run.cold()));
+  });
+
+  test("an edit that changes which fields a definition gives its asset file, while the definition's written values stay the same, matches a fresh compile", () => {
+    const cases = [
+      {
+        file: { uri: `${ROOT}assets/hero.png`, type: "image", name: "hero", ext: "png", src: "/assets/hero.png", version: 1 },
+        text: 'define hero as image {\n  src = 1 + 1\n  src = "/custom.png"\n}\n\nscene start\n  Hello.\nend\n',
+        removed: "  src = 1 + 1\n",
+        read: (program: Program) => program.context?.["image"]?.["hero"]?.["src"],
+        expected: "/custom.png",
+      },
+      {
+        file: { uri: `${ROOT}assets/regular.otf`, type: "font", name: "regular", ext: "otf", src: "/assets/regular.otf", version: 1 },
+        text: "define regular as font {\n  font_weight = 1 + 1\n  font_weight = 700\n}\n\nscene start\n  Hello.\nend\n",
+        removed: "  font_weight = 1 + 1\n",
+        read: (program: Program) => program.context?.["font"]?.["regular"]?.["font_weight"],
+        expected: 700,
+      },
+    ];
+    for (const { file, text, removed, read, expected } of cases) {
+      const script = { uri: MAIN, type: "script", name: "main", ext: "sd", text, version: 1, languageId: "sparkdown" };
+      const files = [script, file];
+      const compiler = compilerOf(files as unknown as Files);
+      compileOf(compiler);
+      const from = text.indexOf(removed);
+      compiler.updateDocument({
+        textDocument: { uri: MAIN, version: 2 },
+        contentChanges: [{ range: { start: positionOf(text, from), end: positionOf(text, from + removed.length) }, text: "" }],
+      } as never);
+      script.text = text.replace(removed, "");
+      const program = compileOf(compiler);
+      const cold = compileOf(compilerOf(files as unknown as Files));
+      expect(read(cold), file.uri).toBe(expected);
+      expect(read(program), file.uri).toBe(expected);
+      expect(program.context, file.uri).toEqual(cold.context);
+    }
+  });
+
+  test("a file object changed in place and handed to updateFile again is read afresh", () => {
+    const hero = { uri: `${ROOT}assets/hero.png`, type: "image", name: "hero", ext: "png", src: "/assets/v1.png", version: 1 };
+    const compiler = new SparkdownCompiler();
+    compiler.configure({ files: [{ uri: MAIN, type: "script", name: "main", ext: "sd", text: "scene start\n  Hello.\nend\n", version: 1, languageId: "sparkdown" }, hero] as never });
+    expect(compileOf(compiler).context?.["image"]?.["hero"]?.["src"]).toBe("/assets/v1.png");
+    hero.src = "/assets/v2.png";
+    hero.version = 2;
+    compiler.updateFile({ file: hero } as never);
+    expect(compileOf(compiler).context?.["image"]?.["hero"]?.["src"]).toBe("/assets/v2.png");
   });
 
   test("each compile of a sequence of definition edits gives the diagnostics and context of a cold compile of the same text (#1233)", () => {
