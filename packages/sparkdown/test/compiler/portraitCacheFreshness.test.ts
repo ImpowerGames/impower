@@ -49,15 +49,15 @@ describe("portrait content freshness", () => {
     });
     const context = { image: Object.fromEntries(["body", "hat"].map(name => [name,
       { $type: "image", $name: name, version, uri: `vscode-vfs:///fresh/${name}.png`, src: `vscode-vfs:///fresh/${name}.png` }])),
-      layered_image: { mia: { $type: "layered_image", $name: "mia", assets:
+      layeredimage: { mia: { $type: "layeredimage", $name: "mia", assets:
         ["body", "hat"].map($name => ({$type: "image", $name})) } } };
     let bytes = "old";
     const options = { readFileBytes: async () => btoa(bytes) };
-    const first = await getImageCompositeSrc(context, context.layered_image.mia, options);
+    const first = await getImageCompositeSrc(context, context.layeredimage.mia, options);
     expect(first).toBeDefined();
     bytes = "new";
     if (version !== undefined) Object.values(context.image).forEach(image => { image.version = version + 1; });
-    const second = await getImageCompositeSrc(context, context.layered_image.mia, options);
+    const second = await getImageCompositeSrc(context, context.layeredimage.mia, options);
     expect(second).not.toBe(first);
     expect(atob(second!.split(",")[1]!)).toBe("new,new");
   });
@@ -83,7 +83,7 @@ it("revalidates remote image bytes behind unchanged local URL pointer versions",
     uri: "file:///remote-pointer/" + name + ".url",
     src: "https://cdn.example/remote-pointer/" + name + ".png",
   }]));
-  const portrait = {$type: "layered_image", assets: Object.keys(image).map($name => ({$type: "image", $name}))};
+  const portrait = {$type: "layeredimage", assets: Object.keys(image).map($name => ({$type: "image", $name}))};
   const first = await getImageCompositeSrc({image}, portrait);
   expect(atob(first!.split(",")[1]!)).toBe("old,old");
   bytes = "new";

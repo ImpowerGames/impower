@@ -216,7 +216,7 @@ const compiled = (text: string, files: readonly { path: string; type: string; sr
 const drawnFiles = (context: object, reference: string) => {
   const [name = "", ...attributes] = reference.split(":");
   return resolveImageLayers(context as never, {
-    $type: "filtered_image",
+    $type: "filteredimage",
     $name: reference,
     image: { $name: name },
     attributes,

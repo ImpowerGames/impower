@@ -307,6 +307,37 @@ define animation.pulse {
 - Fields are separated by a new line or a `,`.
 - Refer to it by name (`pulse`) in a transition clause or the `animation` prop.
 
+### Writing a number
+
+A number in any `define KIND.NAME { … }` body, such as `iterations` or `duration`
+here, can be written in more ways than a plain number:
+
+| Form | Example | Reads as |
+| --- | --- | --- |
+| A plain number | `iterations = 3` | `3` |
+| `Infinity` | `iterations = Infinity` | positive infinity: the animation repeats forever |
+| `NaN` | `delay = NaN` | not a number |
+| `math.huge` | `iterations = math.huge` | positive infinity, the same as `Infinity` |
+| `math.pi`, and the other `math.` constants (`math.tau`, `math.e`, `math.sqrt2`, `math.phi`, `math.nan`) | `duration = math.pi` | `3.141592653589793` |
+| Arithmetic on numbers and these names | `duration = 0.25 * 3` | `0.75` |
+
+```sparkdown
+define animation.flicker {
+  keyframes {
+    { opacity = "1" }
+    { opacity = "0.5" }
+  }
+  timing {
+    duration = 0.25 * 3
+    iterations = Infinity
+  }
+}
+```
+
+In the editor, typing in a number field offers these names, typing `math.`
+offers its constants, and hovering one of them, or an arithmetic value, says
+which number it reads as.
+
 ### Writing keyframes by position
 
 A keyframe's place in the animation can be written as the header of its block

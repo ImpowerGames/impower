@@ -3,6 +3,6 @@ export const ASSET_TYPES = [
   "audio",
   "font",
   "video",
-  "layered_image",
-  "filtered_image",
+  "layeredimage",
+  "filteredimage",
 ] as const;

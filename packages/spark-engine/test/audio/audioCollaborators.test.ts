@@ -84,9 +84,9 @@ const buildContext = (): Partial<AudioBuiltins> => {
         loop: false,
       },
     },
-    layered_audio: {
+    layeredaudio: {
       storm: {
-        $type: "layered_audio",
+        $type: "layeredaudio",
         $name: "storm",
         cues: [2, 6],
         assets: [
@@ -136,7 +136,7 @@ const buildContext = (): Partial<AudioBuiltins> => {
 };
 
 describe("AudioAssetCatalog pure lookups", () => {
-  it("resolves audio, layered_audio cues, synths with ~-tone suffixes, and mixer names without RPC imports", async () => {
+  it("resolves audio, layeredaudio cues, synths with ~-tone suffixes, and mixer names without RPC imports", async () => {
     const mod = await importCollaborator<CatalogModule>(
       "catalog/AudioAssetCatalog.ts",
     );
@@ -154,7 +154,7 @@ describe("AudioAssetCatalog pure lookups", () => {
     expect(catalog.getMixerGain("missing")).toBe(1);
     expect(catalog.getMixerGain("constructor")).toBe(1);
     expect(catalog.getCues("audio.theme")).toEqual([0, 4, 8]);
-    expect(catalog.getCues("layered_audio.storm")).toEqual([2, 6]);
+    expect(catalog.getCues("layeredaudio.storm")).toEqual([2, 6]);
     expect(catalog.getCues("audio.constructor")).toBeUndefined();
     expect(catalog.getCues("constructor.theme")).toBeUndefined();
     expect(catalog.getCues("invalid")).toBeUndefined();
@@ -162,7 +162,7 @@ describe("AudioAssetCatalog pure lookups", () => {
     const layered = catalog.getAudioData("ambient", "storm");
     expect(layered).toHaveLength(2);
     expect(layered[0]?.key).toBe("audio.rain");
-    expect(layered[0]?.syncedTo).toBe("layered_audio.storm");
+    expect(layered[0]?.syncedTo).toBe("layeredaudio.storm");
     expect(layered[0]?.cues).toEqual([2, 6]);
     expect(layered[0]?.tones).toBeUndefined();
     expect(layered[1]?.key).toBe("audio.theme");

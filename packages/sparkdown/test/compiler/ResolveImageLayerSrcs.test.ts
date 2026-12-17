@@ -43,7 +43,7 @@ const layersOf = (program: any, type: string, name: string) =>
 describe("resolveImageLayerSrcs", () => {
   it("returns layers bottom-first, matching the order the game paints", () => {
     const program = compile(
-      `define layered_image.bg {
+      `define layeredimage.bg {
   assets = {
     bg__base,
     bg__prop,
@@ -57,7 +57,7 @@ describe("resolveImageLayerSrcs", () => {
         assetFile("file://proj/a/bg__light.png"),
       ],
     );
-    expect(layersOf(program, "layered_image", "bg")).toEqual([
+    expect(layersOf(program, "layeredimage", "bg")).toEqual([
       "/file:/local/assets/bg__base.png?v=1",
       "/file:/local/assets/bg__prop.png?v=1",
       "/file:/local/assets/bg__light.png?v=1",
@@ -66,7 +66,7 @@ describe("resolveImageLayerSrcs", () => {
 
   it("flattens a keyed assets table in declaration order", () => {
     const program = compile(
-      `define layered_image.bg {
+      `define layeredimage.bg {
   assets = {
     base = bg__base,
     prop = bg__prop,
@@ -78,7 +78,7 @@ describe("resolveImageLayerSrcs", () => {
         assetFile("file://proj/a/bg__prop.png"),
       ],
     );
-    expect(layersOf(program, "layered_image", "bg")).toEqual([
+    expect(layersOf(program, "layeredimage", "bg")).toEqual([
       "/file:/local/assets/bg__base.png?v=1",
       "/file:/local/assets/bg__prop.png?v=1",
     ]);
@@ -98,21 +98,21 @@ describe("resolveImageLayerSrcs", () => {
         `<svg xmlns="http://www.w3.org/2000/svg"><circle cx="1" cy="1" r="1"/></svg>`,
       ),
     ]);
-    const layers = layersOf(program, "filtered_image", "portrait");
+    const layers = layersOf(program, "filteredimage", "portrait");
     expect(layers).toHaveLength(1);
     expect(layers[0]).toMatch(/^data:image\/svg\+xml,/);
   });
 
-  it("descends through a filtered_image onto its layered root", () => {
+  it("descends through a filteredimage onto its layered root", () => {
     const program = compile(
-      `define layered_image.bg {
+      `define layeredimage.bg {
   assets = {
     bg__base,
     bg__prop,
   }
 }
 
-define filtered_image.bg_dim {
+define filteredimage.bg_dim {
   image = bg
 }
 `,
@@ -121,7 +121,7 @@ define filtered_image.bg_dim {
         assetFile("file://proj/a/bg__prop.png"),
       ],
     );
-    expect(layersOf(program, "filtered_image", "bg_dim")).toEqual([
+    expect(layersOf(program, "filteredimage", "bg_dim")).toEqual([
       "/file:/local/assets/bg__base.png?v=1",
       "/file:/local/assets/bg__prop.png?v=1",
     ]);
@@ -129,7 +129,7 @@ define filtered_image.bg_dim {
 
   it("keeps a layer that reuses an asset an earlier layer already used", () => {
     const program = compile(
-      `define layered_image.bg {
+      `define layeredimage.bg {
   assets = {
     bg__base,
     bg__prop,
@@ -142,12 +142,12 @@ define filtered_image.bg_dim {
         assetFile("file://proj/a/bg__prop.png"),
       ],
     );
-    expect(layersOf(program, "layered_image", "bg")).toHaveLength(3);
+    expect(layersOf(program, "layeredimage", "bg")).toHaveLength(3);
   });
 
   it("skips layers that do not resolve", () => {
     const program = compile(
-      `define layered_image.bg {
+      `define layeredimage.bg {
   assets = {
     bg__missing,
     bg__real,
@@ -156,23 +156,23 @@ define filtered_image.bg_dim {
 `,
       [assetFile("file://proj/a/bg__real.png")],
     );
-    expect(layersOf(program, "layered_image", "bg")).toEqual([
+    expect(layersOf(program, "layeredimage", "bg")).toEqual([
       "/file:/local/assets/bg__real.png?v=1",
     ]);
   });
 
   it("terminates on a circular chain", () => {
     const program = compile(
-      `define filtered_image.loop_a {
+      `define filteredimage.loop_a {
   image = loop_b
 }
 
-define filtered_image.loop_b {
+define filteredimage.loop_b {
   image = loop_a
 }
 `,
       [],
     );
-    expect(layersOf(program, "filtered_image", "loop_a")).toEqual([]);
+    expect(layersOf(program, "filteredimage", "loop_a")).toEqual([]);
   });
 });

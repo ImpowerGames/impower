@@ -27,7 +27,7 @@ export interface MorphEditorDiagnostic {
 export function morphArtworkFiles(context: Context | undefined, ref: Pick<MorphRef, "image" | "layered">): MorphArtworkFiles | undefined {
   const image = ref.layered ? undefined : getContextEntry(context, "image", ref.image);
   if (image) return typeof image.uri === "string" ? { uri: image.uri } : {};
-  const artwork = layeredMorphArtwork(context, getContextEntry(context, "layered_image", ref.image));
+  const artwork = layeredMorphArtwork(context, getContextEntry(context, "layeredimage", ref.image));
   if (!artwork) return undefined;
   const files: Record<string, string> = Object.create(null);
   for (const [path, index] of Object.entries(artwork.paths)) {

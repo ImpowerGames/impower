@@ -411,7 +411,7 @@ export class IncrementalContextBuilder {
     for (const file of files) {
       const { raster: rasterLayer, member } = this.fileFacts(file);
       const rasterFile = rasterLayer !== undefined;
-      const explicitRaster = rasterFile && isDefined("layered_image", rasterLayer.folder);
+      const explicitRaster = rasterFile && isDefined("layeredimage", rasterLayer.folder);
       if (rasterFile && !explicitRaster && rasterAliases.get(file.name)! > 1) continue;
       const type = file.type;
       if (member?.layer !== undefined) {
@@ -468,7 +468,7 @@ export class IncrementalContextBuilder {
       }
     }
     const authoredPicture = (name: string) =>
-      isDefined("layered_image", name) || isDefined("image", name);
+      isDefined("layeredimage", name) || isDefined("image", name);
     const beside = this.fromFiles(memory?.beside, files, authoredPicture, (defined) => createBesideImageDefinitions(files, defined));
     const raster = this.fromFiles(memory?.raster, files, () => false, () => createRasterImageDefinitions(files));
     const images = ensureTable(draft, "image");
@@ -485,34 +485,34 @@ export class IncrementalContextBuilder {
     for (const name of beside.derived.value.layered) delete images[name];
     addGenerated("beside", beside.derived.value.images);
     for (const [name, image] of Object.entries(beside.derived.value.layeredImages)) {
-      if (!getContextEntry(draft, "layered_image", name)) {
-        setContextEntry(draft, "layered_image", name, image);
-        if (beside.fresh) run.evaluated.add(`layered_image/${name}`);
+      if (!getContextEntry(draft, "layeredimage", name)) {
+        setContextEntry(draft, "layeredimage", name, image);
+        if (beside.fresh) run.evaluated.add(`layeredimage/${name}`);
       }
     }
     for (const { uri, message } of beside.derived.value.diagnostics) run.warn(uri, fileWarning(message));
     const rasterImages = raster.derived.value;
     addGenerated("raster", rasterImages.images);
     for (const diagnostic of rasterImages.diagnostics) {
-      if (isDefined("layered_image", diagnostic.folder)) continue;
+      if (isDefined("layeredimage", diagnostic.folder)) continue;
       run.warn(diagnostic.uri, fileWarning(diagnostic.message));
     }
     for (const { name, firstUri, otherUri } of rasterImages.collisions) {
-      if (isDefined("layered_image", name)) continue;
-      run.warn(firstUri, assetCollisionDiagnostic(otherUri, "layered_image", name));
-      run.warn(otherUri, assetCollisionDiagnostic(firstUri, "layered_image", name));
+      if (isDefined("layeredimage", name)) continue;
+      run.warn(firstUri, assetCollisionDiagnostic(otherUri, "layeredimage", name));
+      run.warn(otherUri, assetCollisionDiagnostic(firstUri, "layeredimage", name));
     }
     for (const [name, image] of Object.entries(rasterImages.layeredImages)) {
       const ordinary = getContextEntry(draft, "image", name) ?? beside.derived.value.layeredImages[name];
-      if (ordinary && !isDefined("layered_image", name)) {
+      if (ordinary && !isDefined("layeredimage", name)) {
         const firstUri = rasterImages.origins[name]!;
         const otherUri = ordinary.uri ?? sources.uri;
         run.warn(firstUri, assetCollisionDiagnostic(otherUri, "image", name));
         run.warn(otherUri, assetCollisionDiagnostic(firstUri, "image", name));
       }
-      if (!ordinary && !getContextEntry(draft, "layered_image", name)) {
-        setContextEntry(draft, "layered_image", name, image);
-        if (raster.fresh) run.evaluated.add(`layered_image/${name}`);
+      if (!ordinary && !getContextEntry(draft, "layeredimage", name)) {
+        setContextEntry(draft, "layeredimage", name, image);
+        if (raster.fresh) run.evaluated.add(`layeredimage/${name}`);
       }
     }
     this.rareOptions(run, draft);
@@ -521,7 +521,7 @@ export class IncrementalContextBuilder {
 
   protected rareOptions(run: Build, draft: Context): void {
     const images = ownTable(draft, "image") ?? {};
-    const layered = ownTable(draft, "layered_image") ?? {};
+    const layered = ownTable(draft, "layeredimage") ?? {};
     const pictures: { name: string; entry: any }[] = Object.entries({ ...images, ...layered }).map(([name, entry]) => ({ name, entry }));
     const characters = new Map<string, { name: string; entry: any }[]>();
     for (const picture of pictures) {
@@ -551,23 +551,23 @@ export class IncrementalContextBuilder {
   }
 
   protected implicitImages(run: Build, draft: Context): void {
-    const images = { ...ownTable(draft, "image"), ...ownTable(draft, "layered_image") };
+    const images = { ...ownTable(draft, "image"), ...ownTable(draft, "layeredimage") };
     for (const image of Object.values(images)) {
       if (
         image["ext"]?.toLowerCase() === "svg" ||
         image["data"] ||
         image.attribute_vocabulary ||
-        (image["$type"] === "layered_image" && getContextEntry(draft, "image", image["$name"]))
+        (image["$type"] === "layeredimage" && getContextEntry(draft, "image", image["$name"]))
       ) {
         const type = image["$type"];
         const name = image["$name"];
-        if (!getContextEntry(draft, "filtered_image", name)) {
+        if (!getContextEntry(draft, "filteredimage", name)) {
           setContextEntry(
             draft,
-            "filtered_image",
+            "filteredimage",
             name,
-            run.value(`implicit:${name}`, `filtered_image/${name}`, [type, name], () => ({
-              $type: "filtered_image",
+            run.value(`implicit:${name}`, `filteredimage/${name}`, [type, name], () => ({
+              $type: "filteredimage",
               $name: name,
               image: { $type: type, $name: name },
               attributes: [],

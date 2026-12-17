@@ -29,7 +29,7 @@ export const resolveImageLayers = (
     return src ? [{ src, uri: struct["uri"], ...(typeof version === "number" && Number.isFinite(version) && version >= 0 ? { version } : {}), struct }] : [];
   }
 
-  if (type === "filtered_image") {
+  if (type === "filteredimage") {
     const filtered = context ? filterImage(context, struct) : {};
     if (filtered.src) {
       return [{ src: filtered.src, struct }];
@@ -52,7 +52,7 @@ export const resolveImageLayers = (
     );
   }
 
-  if (type === "layered_image") {
+  if (type === "layeredimage") {
     const assets = (context ? filterImage(context, struct).layers : undefined) ?? struct["assets"];
     const layers = Array.isArray(assets)
       ? assets

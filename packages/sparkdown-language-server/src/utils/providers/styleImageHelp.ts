@@ -162,7 +162,7 @@ export const getStylePictureNameCompletions = (
     }
   };
   for (const [type, description] of [
-    ["layered_image", "picture"],
+    ["layeredimage", "picture"],
     ["image", "picture"],
   ] as const) {
     for (const name of Object.keys(program?.context?.[type] ?? {})) {
@@ -171,7 +171,7 @@ export const getStylePictureNameCompletions = (
       }
     }
   }
-  for (const name of Object.keys(program?.context?.["filtered_image"] ?? {})) {
+  for (const name of Object.keys(program?.context?.["filteredimage"] ?? {})) {
     if (!name.startsWith("$") && !items.has(name)) {
       add(name, "named look", CompletionItemKind.Value, `1${name}`);
     }
