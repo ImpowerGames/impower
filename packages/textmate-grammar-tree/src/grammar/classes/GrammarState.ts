@@ -81,6 +81,10 @@ export class GrammarState {
     this._exhaustedAt = at;
   }
 
+  get exhaustedAt() {
+    return this._exhaustedAt;
+  }
+
   line(at: number) {
     const str = this.str;
     const from = at === this._exhaustedAt ? at - 1 : at;
