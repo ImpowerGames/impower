@@ -7,7 +7,8 @@ import { ASSET_TYPES } from "../constants/assetTypes";
 import { fingerprintSource } from "../utils/fingerprintSource";
 import {
   contextTypeOrder,
-  findMorphNodes,
+  isMorphNode,
+  MORPH_WORDS,
   type MorphScript,
   readWrittenMorphs,
 } from "../morph/collectMorphDiagnostics";
@@ -88,7 +89,7 @@ import type { SourceMetadata } from "../../runtime/Error";
 import { ContinuationGroup } from "../lower/utils/displayCall";
 import { isLoopInternal, loopExitOf } from "../lower/utils/statementShape";
 import { nodeNameSet } from "../utils/nodeNameSet";
-import { findKeywordNodes } from "../utils/findKeywordNodes";
+import { KeywordIndex } from "../utils/findKeywordNodes";
 import type { SparkdownNodeName } from "../types/SparkdownNodeName";
 import type {
   ScriptBody,
@@ -678,6 +679,7 @@ export class SparkdownCompiler {
   protected _styleVariables: ReadonlyMap<string, VariableFields> = new Map();
   protected _kept: KeptResults = {};
   protected _morphNodes = new WeakMap<Tree, { starts: number[]; shapes: string[] }>();
+  protected _morphKeywordNodes = new KeywordIndex<string>("morphSources", MORPH_WORDS);
   protected readonly _morphTables: MorphTables = morphTables((base, override) => inheritDefaults(base, override));
   protected _morphChannelBases: {
     signature: string;
@@ -3892,20 +3894,19 @@ export class SparkdownCompiler {
 
   protected _uiSpans = new WeakMap<Tree, readonly [firstLine: number, lastLine: number][]>();
 
+  protected _uiNodes = new KeywordIndex<undefined>("uiSpans", UI_SPAN_KEYWORDS);
+
   uiSpansOf(uri: string): readonly [firstLine: number, lastLine: number][] {
     const doc = this.documents.get(uri);
     const tree = doc ? this.documents.tree(uri) : undefined;
     if (!doc || !tree) {
       return [];
     }
-    const work = this._passWork.pass("uiSpans", "top-level nodes");
     const known = this._uiSpans.get(tree);
     if (known) {
-      work.reused += topLevelNodeCount(tree);
+      this._passWork.pass(this._uiNodes.name, "top-level nodes").reused += topLevelNodeCount(tree);
       return known;
     }
-    evaluatedIn(work, uri, topLevelNodeCount(tree));
-    const spans: [number, number][] = [];
     const defineType = (define: SyntaxNode) => {
       const header = getDescendent("LuauDefineNameAndInheritance", define);
       const type = headerKindNode(header);
@@ -3915,9 +3916,9 @@ export class SparkdownCompiler {
       UI_DECLARATION_NODES.has(node.name) ||
       (DEFINE_NODES.has(node.name) &&
         (UI_DEFINE_TYPES.has(defineType(node)) || !!configDefineKind(node, (from, to) => doc.read(from, to))));
-    for (const node of findKeywordNodes(tree, doc.read(0, doc.length), UI_SPAN_KEYWORDS, ui)) {
-      spans.push([doc.lineAt(node.from), doc.lineAt(Math.max(node.from, node.to - 1))]);
-    }
+    const spans = this._uiNodes
+      .get(this._passWork, uri, tree, doc.read(0, doc.length), ui, () => undefined)
+      .map(({ from, to }): [number, number] => [doc.lineAt(from), doc.lineAt(Math.max(from, to - 1))]);
     this._uiSpans.set(tree, spans);
     return spans;
   }
@@ -4447,10 +4448,8 @@ export class SparkdownCompiler {
       if (found) {
         work.reused += topLevelNodeCount(tree);
       } else {
-        this._passWork.walked("morphSources", scriptUri, tree);
-        const text = doc.read(0, doc.length);
-        const nodes = /\bmorph\b/.test(text) ? findMorphNodes(tree, text) : [];
-        const shapes = nodes.map((node) => {
+        const read = (from: number, to: number) => doc.read(from, to);
+        const nodes = this._morphKeywordNodes.get(this._passWork, scriptUri, tree, doc.read(0, doc.length), (node) => isMorphNode(node, read), (node) => {
           const shape: string[] = [];
           const cursor = node.cursor();
           do {
@@ -4458,7 +4457,7 @@ export class SparkdownCompiler {
           } while (cursor.next() && cursor.from < node.to);
           return `N${shape.join(",")}\u0001${doc.read(node.from, node.to)}`;
         });
-        found = { starts: nodes.map((node) => node.from), shapes };
+        found = { starts: nodes.map((node) => node.from), shapes: nodes.map((node) => node.value) };
         this._morphNodes.set(tree, found);
       }
       if (found.starts.length === 0) continue;

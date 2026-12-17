@@ -39,7 +39,10 @@ export interface MorphScript {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   value != null && typeof value === "object" && !Array.isArray(value);
 
-const MORPH_WORDS = ["morph"];
+export const MORPH_WORDS = ["morph"];
+
+export const isMorphNode = (node: SyntaxNode, read: (from: number, to: number) => string): boolean =>
+  node.name === "LuauMorph" || (node.name === "LuauDefine" && configDefineKind(node, read) === "morph");
 
 const morphNodesByTree = new WeakMap<Tree, { text: string; nodes: SyntaxNode[] }>();
 
@@ -47,12 +50,7 @@ export function findMorphNodes(tree: Tree, text: string): SyntaxNode[] {
   const memo = morphNodesByTree.get(tree);
   if (memo && memo.text === text) return memo.nodes;
   const read = (from: number, to: number) => text.slice(from, to);
-  const nodes = findKeywordNodes(
-    tree,
-    text,
-    MORPH_WORDS,
-    (node) => node.name === "LuauMorph" || (node.name === "LuauDefine" && configDefineKind(node, read) === "morph"),
-  );
+  const nodes = findKeywordNodes(tree, text, MORPH_WORDS, (node) => isMorphNode(node, read));
   morphNodesByTree.set(tree, { text, nodes });
   return nodes;
 }

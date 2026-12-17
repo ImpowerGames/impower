@@ -80,6 +80,8 @@ const OPAQUE_PASS_CEILINGS: Record<string, Partial<Record<EditName, number>>> = 
   typecheckGlobalNames: { "story word": 853, "unread definition": 852, "scene heading": 853, function: 853, "portrait look": 852 },
   validateTypes: { "story word": 1051, "unread definition": 1051, "scene heading": 1052, function: 1052, "portrait look": 1051 },
   validateSynthFields: { "story word": 12, "unread definition": 11, "scene heading": 11, function: 11, "portrait look": 11 },
+  uiSpans: { "unread definition": 3, "scene heading": 4, function: 4 },
+  morphSources: { "unread definition": 3, "scene heading": 4, function: 4 },
 };
 
 const SCENE_KEYED: ReadonlySet<string> = new Set(["sceneAssetCaptures", "populateSceneAssets"]);
@@ -91,9 +93,7 @@ const EDITED_SCRIPT_ONLY: ReadonlySet<string> = new Set([
   "topLevelStatements",
   "sceneStatementsAfterBranches",
   "populateDeclarationLocations",
-  "morphSources",
   SCRIPT_LINTS,
-  "uiSpans",
   FAST_TIER_COPY,
 ]);
 

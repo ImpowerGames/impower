@@ -13,6 +13,7 @@ import {
 } from "../compiler/morph/bindMorph";
 import { morphChangePoses, parseMorphConditions } from "../compiler/morph/morphSchema";
 import { resolveChain, resolveImageAttributes } from "../compiler/utils/filterImage";
+import { CONTEXT_ENTRY_READER, getContextEntry } from "../compiler/utils/getContextEntry";
 import { resolveImageReference } from "../compiler/utils/resolveImageReference";
 import { buildFilteredSrc, serializeImageFilterParam } from "../filters/filteredSvg";
 import { hashText } from "./hash";
@@ -178,11 +179,27 @@ interface MaterializedMorphs {
   imageSizeRequests: string[];
 }
 
+interface ImpliedRow {
+  name: string;
+  struct: any;
+  image: any;
+  key: string;
+  reads: readonly (readonly [type: string, name: string, value: unknown])[];
+}
+
+interface ImpliedRows {
+  filtered: unknown;
+  tables: ReadonlyMap<string, unknown>;
+  rows: readonly ImpliedRow[];
+  byName: ReadonlyMap<string, ImpliedRow>;
+}
+
 export interface MorphChannelBase {
   head: Omit<MorphProgramChannel, "variants" | "picks">;
   members: BoundMember[];
   pictures: BoundPicture[];
   results: { shown: ShownVariant[][]; result: MaterializedMorphs }[];
+  implied?: ImpliedRows;
 }
 
 export const keepCompiledAndLatest = <T>(kept: readonly T[], used: T, previewing: boolean): T[] => {
@@ -256,12 +273,42 @@ const shownAlike = (a: readonly ShownVariant[][], b: readonly ShownVariant[][]):
     return shown.length === other.length && shown.every(({ name, look }, i) => other[i]!.name === name && other[i]!.look === look);
   });
 
+const tableOf = (context: Context, type: string): unknown => (Object.hasOwn(context, type) ? context[type] : undefined);
+
+const impliedRows = (base: MorphChannelBase, context: Context): readonly ImpliedRow[] => {
+  const kept = base.implied;
+  const filtered = context["filtered_image"];
+  if (kept && kept.filtered === filtered && [...kept.tables].every(([type, table]) => tableOf(context, type) === table)) {
+    return kept.rows;
+  }
+  const rows: ImpliedRow[] = [];
+  const byName = new Map<string, ImpliedRow>();
+  const tables = new Map<string, unknown>();
+  for (const [name, struct] of Object.entries(filtered ?? {})) {
+    if (name.startsWith("$")) continue;
+    let row = kept?.byName.get(name);
+    if (!row || row.struct !== struct || !row.reads.every(([type, entry, value]) => getContextEntry(context, type, entry) === value)) {
+      const reads: [string, string, unknown][] = [];
+      const reader = (type: string, entry: string): unknown => {
+        const value = getContextEntry(context, type, entry);
+        reads.push([type, entry, value]);
+        return value;
+      };
+      const { image, attributes } = resolveChain({ [CONTEXT_ENTRY_READER]: reader } as unknown as Context, struct);
+      row = { name, struct, image, key: JSON.stringify(attributes), reads };
+    }
+    for (const [type] of row.reads) if (!tables.has(type)) tables.set(type, tableOf(context, type));
+    rows.push(row);
+    byName.set(name, row);
+  }
+  base.implied = { filtered, tables, rows, byName };
+  return rows;
+};
+
 export function materializeMorphChannel(base: MorphChannelBase, context: Context, previewing = false): MorphChannelResult {
   const implied = new Map<unknown, { name: string; struct: any; key: string }[]>(base.pictures.map((picture) => [picture.struct, []]));
-  for (const [name, struct] of Object.entries(context["filtered_image"] ?? {})) {
-    if (name.startsWith("$")) continue;
-    const { image, attributes } = resolveChain(context, struct);
-    if (image) implied.get(image)?.push({ name, struct, key: JSON.stringify(attributes) });
+  for (const { name, struct, image, key } of impliedRows(base, context)) {
+    if (image) implied.get(image)?.push({ name, struct, key });
   }
   let evaluatedLooks = 0;
   let reusedLooks = 0;

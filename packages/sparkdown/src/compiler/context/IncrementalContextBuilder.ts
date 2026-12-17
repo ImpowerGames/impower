@@ -63,6 +63,15 @@ interface FileDerived<T> {
 
 type DefinedRead = readonly [type: string, name: string, keys: readonly string[], answer: string];
 
+interface ImplicitName {
+  text: string;
+  type: string;
+  name: string;
+  key: string;
+  fileName: string | undefined;
+  attributes: string[];
+}
+
 interface Layered {
   base: object | undefined;
   added: readonly [string, unknown][];
@@ -192,7 +201,7 @@ export class IncrementalContextBuilder {
   protected _serialCounter = 0;
   protected readonly _token = `c${nextBuilderOrdinal()}`;
   protected readonly _layers = new WeakMap<object, { base: Context; added: readonly string[] }>();
-  protected readonly _implicitTexts = new WeakMap<object, string>();
+  protected readonly _implicitNames = new WeakMap<object, ImplicitName>();
   protected readonly _fileFacts = new WeakMap<File, { raster: ReturnType<typeof rasterLayerOfFile>; member: ReturnType<typeof imageFileNameOf> | undefined }>();
 
   get baseBuilds(): number {
@@ -639,8 +648,9 @@ export class IncrementalContextBuilder {
       layer[type] = structs;
     }
     profile("end", options.profilerId, "contextLayerCopy", sources.uri);
-    const layerTypes = new Set<string>();
     const added: string[] = [];
+    const addedKeys = new Set<string>();
+    const entries = new Map<string, [string, unknown][]>();
     const implicit = new Map<string, Held>();
     profile("start", options.profilerId, "populateImplicitDefs", sources.uri);
     const resolved = new Set<string>();
@@ -650,23 +660,23 @@ export class IncrementalContextBuilder {
       if (!cursor) continue;
       while (cursor.value) {
         const mark: { readonly type: string } = cursor.value;
-        let text = this._implicitTexts.get(mark);
-        if (text === undefined) {
+        let named = this._implicitNames.get(mark);
+        if (named === undefined) {
           evaluatedIn(work, scriptUri);
-          text = sources.read(scriptUri, cursor.from, cursor.to).trim();
-          this._implicitTexts.set(mark, text);
-        } else {
-          work.reused += 1;
-        }
-        if (!resolved.has(text)) {
-          resolved.add(text);
-          const type = mark.type;
+          const text = sources.read(scriptUri, cursor.from, cursor.to).trim();
           const parts = text.split(":").map((part) => part.trim());
           const [fileName, ...attributes] = parts;
           const name = parts.join(":");
-          if (!getContextEntry(layer, type, name)) {
-            const key = `${type}/${name}`;
-            const defaultStruct = layer[type]?.["$default"];
+          named = { text, type: mark.type, name, key: `${mark.type}/${name}`, fileName, attributes };
+          this._implicitNames.set(mark, named);
+        } else {
+          work.reused += 1;
+        }
+        if (!resolved.has(named.text)) {
+          resolved.add(named.text);
+          const { type, name, key, fileName, attributes } = named;
+          if (!addedKeys.has(key) && !getContextEntry(base, type, name)) {
+            const defaultStruct = base[type]?.["$default"];
             const held = memory.implicit.get(key);
             const struct =
               held && held.inputs[0] === defaultStruct
@@ -676,12 +686,11 @@ export class IncrementalContextBuilder {
                     return isStructMap(defaultStruct) ? inheritDefaults(defaultStruct, own) : own;
                   })();
             implicit.set(key, { inputs: [defaultStruct], value: struct });
-            if (!layerTypes.has(type)) {
-              layer[type] = { ...layer[type] };
-              layerTypes.add(type);
-            }
-            setContextEntry(layer, type, name, struct);
+            addedKeys.add(key);
             added.push(key);
+            let list = entries.get(type);
+            if (!list) entries.set(type, (list = []));
+            list.push([name, struct]);
           }
         }
         cursor.next();
@@ -689,17 +698,7 @@ export class IncrementalContextBuilder {
     }
     profile("end", options.profilerId, "populateImplicitDefs", sources.uri);
     const layered = new Map(memory.layered);
-    const entries = new Map<string, [string, unknown][]>();
-    for (const key of added) {
-      const at = key.indexOf("/");
-      const type = key.slice(0, at);
-      const name = key.slice(at + 1);
-      let list = entries.get(type);
-      if (!list) entries.set(type, (list = []));
-      list.push([name, getContextEntry(layer, type, name)]);
-    }
-    for (const type of layerTypes) {
-      const list = entries.get(type) ?? [];
+    for (const [type, list] of entries) {
       const kept = layered.get(type);
       if (
         kept &&
@@ -708,7 +707,9 @@ export class IncrementalContextBuilder {
         kept.added.every(([name, struct], i) => name === list[i]![0] && struct === list[i]![1])
       ) {
         layer[type] = kept.map;
-      } else if (layer[type]) {
+      } else {
+        layer[type] = { ...layer[type] };
+        for (const [name, struct] of list) setContextEntry(layer, type, name, struct);
         layered.set(type, { base: base[type], added: list, map: layer[type]! });
       }
     }
