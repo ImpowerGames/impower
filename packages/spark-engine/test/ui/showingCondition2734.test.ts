@@ -19,10 +19,10 @@ layout hud {
 
 define style.frame {
   (@showing(action)) {
-    background_color = "neutral_95"
+    background_color = "neutral95"
   }
   (@showing(dialogue)) {
-    background_color = "neutral_90"
+    background_color = "neutral90"
   }
   (@showing(hud)) {
     opacity = 1

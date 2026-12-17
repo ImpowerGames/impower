@@ -134,7 +134,7 @@ The condition holds across the whole game, so a style can react to what another 
 
 ```sparkdown
 define style.frame {
-  (@showing(action)) { background_color = "neutral_95" }
+  (@showing(action)) { background_color = "neutral95" }
 }
 ```
 
@@ -255,7 +255,7 @@ layout main {
 }
 ```
 
-Each theme entry is a custom property too, named `__theme_` followed by its kind and its name: the colour `sky_40` is `__theme_color_sky_40`. `var(__theme_color_sky_40)` reads it, and `#__theme_color_sky_40="#ff0000"` on an element replaces it for that element and the elements inside it.
+Each theme entry is a custom property too, named `__theme_` followed by its kind and its name: the colour `sky40` is `__theme_color_sky40`. `var(__theme_color_sky40)` reads it, and `#__theme_color_sky40="#ff0000"` on an element replaces it for that element and the elements inside it.
 
 ---
 

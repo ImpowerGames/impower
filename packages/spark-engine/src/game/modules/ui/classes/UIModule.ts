@@ -1042,13 +1042,13 @@ const ELEMENT_TAGS: Record<string, string> = {
   span: "span",
   divider: "hr",
   list: "ul",
-  ordered_list: "ol",
+  orderedlist: "ol",
   item: "li",
   table: "table",
-  table_header: "thead",
-  table_body: "tbody",
-  table_footer: "tfoot",
-  table_row: "tr",
+  tablehead: "thead",
+  tablebody: "tbody",
+  tablefoot: "tfoot",
+  tablerow: "tr",
   head: "th",
   cell: "td",
   strong: "strong",
@@ -1084,7 +1084,7 @@ const ELEMENT_TAGS: Record<string, string> = {
 };
 
 const IMPLICIT_LABEL_TAGS: Record<string, { type: string; name: string }> = {
-  foldout: { type: "summary", name: "foldout_label" },
+  foldout: { type: "summary", name: "foldoutlabel" },
 };
 
 
