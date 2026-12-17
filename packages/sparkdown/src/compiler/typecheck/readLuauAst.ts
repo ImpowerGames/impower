@@ -386,7 +386,6 @@ const OWN_CLOSERS: Readonly<Record<string, ReadonlySet<string>>> = (() => {
     LuauFunctionDefinition: end,
     LuauFunctionTypeDeclaration: end,
     LuauMethodDefinition: end,
-    LuauDefine: end,
     LuauAlternatorArms: end,
     LuauFunctionCallParameters: none,
     LuauFunctionParameters: none,

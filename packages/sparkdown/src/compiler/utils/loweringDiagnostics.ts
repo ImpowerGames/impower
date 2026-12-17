@@ -48,12 +48,13 @@ export function firstLineRange(document: SparkdownDocument, from: number): Range
   return { start, end: { line: start.line, character: start.character + line.trim().length } };
 }
 
-const KIND_FIRST_HEADER = /^[ \t]*([_\p{L}][0-9_\p{L}]*)[ \t]+([_\p{L}][0-9_\p{L}]*)((?:[ \t]+as[ \t]+[_\p{L}][0-9_\p{L}.]*)?)[ \t]*[{]/u;
+const KIND_FIRST_HEADER = /^[ \t]*([_\p{L}][0-9_\p{L}]*)(?:[ \t]+([_\p{L}][0-9_\p{L}]*))?((?:[ \t]+as[ \t]+[_\p{L}][0-9_\p{L}.]*)?)[ \t]*[{]/u;
 
 function topLevelStatementMessage(line: string): string {
   const header = KIND_FIRST_HEADER.exec(line);
   if (!header || !isConfigDefineKind(header[1]!)) return TOP_LEVEL_STATEMENT_MESSAGE;
-  return `a definition starts with \`define\`: write \`define ${header[1]}.${header[2]}${header[3]} { … }\``;
+  const name = header[2] ? `.${header[2]}` : "";
+  return `a definition starts with \`define\`: write \`define ${header[1]}${name}${header[3]} { … }\``;
 }
 
 function loweredDiagnostic(uri: string, diagnostic: InkDiagnostic, line: number): SparkDiagnostic | undefined {

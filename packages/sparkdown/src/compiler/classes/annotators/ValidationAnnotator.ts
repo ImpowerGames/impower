@@ -1107,6 +1107,15 @@ export class ValidationAnnotator extends SparkdownAnnotator<
     );
   }
 
+  protected inStyleSelectorKey(node: SyntaxNode): boolean {
+    for (let parent = node.parent; parent; parent = parent.parent) {
+      if (parent.name === "LuauDefineParenKeyText") {
+        return configDefineKindAround(parent, (from, to) => this.read(from, to) ?? "") === "style";
+      }
+    }
+    return false;
+  }
+
   protected validateStructBlock(
     annotations: Range<SparkdownAnnotation<Diagnostic>>[],
     nodeRef: SparkdownSyntaxNodeRef,
@@ -1494,6 +1503,9 @@ export class ValidationAnnotator extends SparkdownAnnotator<
     if (nodeRef.name === "LuauDefineParenKeyText" && !configDefineKindAround(nodeRef.node, (from, to) => this.read(from, to) ?? "")) {
       this.plainKeyTo = nodeRef.to;
       return annotations;
+    }
+    if (nodeRef.name === "CustomComponentName" && this.read(nodeRef.from, nodeRef.to)?.includes("-") && this.inStyleSelectorKey(nodeRef.node)) {
+      this.error(annotations, HYPHENATED_NAME, nodeRef.from, nodeRef.to);
     }
     if (nodeRef.name === "SparkdownBlockComment") {
       if (!childNamed(nodeRef.node, "SparkdownBlockComment_end")) {

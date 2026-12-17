@@ -923,7 +923,7 @@ const isBlockTrivia = (node: SyntaxNode): boolean => isTrivia(node);
 
 const UNSEPARATED_FIELDS = "Put `,` or `;` between fields written on the same line.";
 const UNCLOSED_BLOCK =
-  "This block is missing its closing `}`. Without it, every line up to the next `}`, the define's `end`, the next `scene` or `branch`, or the end of the file is read as part of this block.";
+  "This block is missing its closing `}`. Without it, every line up to the next `}`, the next `scene` or `branch`, or the end of the file is read as part of this block.";
 
 export function reportUnseparated(at: SyntaxNode, ctx: LowerContext): void {
   ctx.diagnostics?.push({

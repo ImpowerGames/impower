@@ -235,7 +235,7 @@ describe("a brace body lowers to the struct of its multiline blocks", () => {
     const struct = structOf(braced, "style", "t");
     expect(struct["&.card--large"]).toEqual({ opacity: "0.5" });
     expect(struct).toEqual(structOf(indented, "style", "t"));
-    expect(errorsOf(braced)).toEqual([]);
+    expect(errorsOf(braced).map((error) => error.text)).toEqual(["card--large", "primary--active"]);
     const attribute = `define style.t {
   (&[data-label=true--suffix]) { color = "red" }
 }

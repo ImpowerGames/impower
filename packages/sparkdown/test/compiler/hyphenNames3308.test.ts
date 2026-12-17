@@ -29,6 +29,13 @@ function compile(text: string) {
   return { program, errors };
 }
 
+type Diagnostic = NonNullable<ReturnType<typeof compile>["program"]["diagnostics"]>[string][number];
+
+const messagesOf = (program: ReturnType<typeof compile>["program"], keep: (d: Diagnostic) => boolean = () => true): string[] =>
+  (program.diagnostics?.[URI] ?? [])
+    .filter(keep)
+    .map((d) => (typeof d.message === "string" ? d.message : (d.message as any).value));
+
 const column = (program: ReturnType<typeof compile>["program"]) =>
   (program.sparkle as any)?.layouts?.["hud"]?.children?.[0];
 
@@ -43,6 +50,7 @@ describe("an authored name holds no hyphen (I-3308)", () => {
   for (const [label, text, line] of [
     ["in a selector block", 'define style.plaque {\n  (@hovered) {\n    text-color = "white"\n  }\n}\n', 2],
     ["in a one-line selector block", 'define style.plaque {\n  (@hovered) { text-color = "white" }\n}\n', 1],
+    ["with an unfinished value", "define style.plaque {\n  text-color = 1 +\n}\n", 1],
   ] as [string, string, number][]) {
     test(`a hyphen-joined key ${label} is one error on the name`, () => {
       expect(compile(text).errors).toEqual([{ line, text: "text-color" }]);
@@ -58,6 +66,8 @@ describe("an authored name holds no hyphen (I-3308)", () => {
     ["@screen-size(sm)", "screen-size"],
     ["@my-state>=2", "my-state"],
     ["@scope-x", "scope-x"],
+    ["@--x=1", "--x"],
+    ["> my-el", "my-el"],
     ["#text-color=white", "text-color"],
     ["#my-prop=1", "my-prop"],
     ['#my-prop="a"', "my-prop"],
@@ -73,13 +83,42 @@ describe("an authored name holds no hyphen (I-3308)", () => {
     });
   }
 
-  test("an old `KIND NAME { … }` header at the top level names the define form", () => {
-    const { program } = compile("theme old_theme as base {\n}\n");
-    const messages = (program.diagnostics?.[URI] ?? [])
-      .filter((d) => d.range.start.line === 0)
-      .map((d) => (typeof d.message === "string" ? d.message : (d.message as any).value));
-    expect(messages.join("\n")).toContain("define theme.old_theme as base { … }");
-    expect(messages.join("\n")).not.toContain("inside a scene or branch");
+  for (const [header, form] of [
+    ["theme old_theme as base {\n}\n", "define theme.old_theme as base { … }"],
+    ["style {\n  opacity = 0.5\n}\n", "define style { … }"],
+  ] as [string, string][]) {
+    test(`an old \`${header.split(" {")[0]} { … }\` header at the top level names the define form`, () => {
+      const { program } = compile(header);
+      const firstLine = messagesOf(program, (d) => d.range.start.line === 0).join("\n");
+      expect(firstLine).toContain(form);
+      expect(firstLine).not.toContain("inside a scene or branch");
+    });
+  }
+
+  test("a hyphen-joined label in a morph's or a theme's parenthesised key is not a name error", () => {
+    const { program } = compile(
+      'define morph.blink {\n  method = "bend"\n  layers {\n    (eyeball-shadow-left) {\n      spread = "-1px"\n    }\n  }\n  keyframes {\n    (from) { (eye-lids) { state = "open" } }\n    (to) { (eye-lids) { state = "closed" } }\n  }\n}\ndefine theme.t {\n  (my-el) {\n    opacity = 0.5\n  }\n}\n',
+    );
+    expect(messagesOf(program).filter((message) => message.includes("not hyphens"))).toEqual([]);
+  });
+
+  test("`--` right after a name in a Luau table or a layout begins a comment", () => {
+    const table = compile("scene s\n  local a = 1\n  local t = {\n    a--note=1\n  }\nend\n");
+    expect(messagesOf(table.program).filter((message) => message.includes("not hyphens"))).toEqual([]);
+    const layout = compile("layout hud {\n  column--comment\n}\n");
+    expect(layout.errors).toEqual([]);
+    expect(((layout.program.sparkle as any)?.layouts?.["hud"]?.children ?? []).map((child: any) => child.tag)).toEqual(["column"]);
+  });
+
+  test("an unclosed block in a define body names no define `end`", () => {
+    const messages = messagesOf(compile("define style.plaque {\n  (@hovered) {\n    opacity = 1\n").program);
+    expect(messages.some((message) => message.startsWith("This block is missing its closing `}`."))).toBe(true);
+    expect(messages.filter((message) => message.includes("`end`"))).toEqual([]);
+  });
+
+  test("a selector parameter list a stray quote leaves open is reported", () => {
+    const messages = messagesOf(compile('define style.t {\n  (@theme(dark ")) {\n    opacity = 1\n  }\n}\n').program);
+    expect(messages).toContain("Missing ')' to close the selector's parameter list");
   });
 
   for (const [prop, name] of [

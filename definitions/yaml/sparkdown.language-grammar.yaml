@@ -1164,7 +1164,7 @@ variables:
   SPARKLE_CLASS_NAME: (?:[0-9_\p{L}]{{SPARKLE_NAME_PART}}{{SPARKLE_NAME_AT_PART}}*)
   SPARKLE_HYPHEN_JOINED_PART: '[-0-9_\p{L}]*'
   SPARKLE_HYPHEN_JOINED: (?:{{SPARKLE_HYPHEN_JOINED_PART}}[-]{{SPARKLE_HYPHEN_JOINED_PART}})
-  SPARKLE_HYPHEN_JOINED_ELEMENT_NAME: (?:{{IDENTIFIER_START}}{{SPARKLE_HYPHEN_JOINED}})
+  SPARKLE_HYPHEN_JOINED_ELEMENT_NAME: (?:{{IDENTIFIER_START}}{{SPARKLE_NAME_PART}}(?:[-][0-9_\p{L}]{{SPARKLE_NAME_PART}})+)
   SPARKLE_HEAD_TOKEN: (?:{{STRUCT_BLOCK_QUOTED}}|{{SPARKLE_SQUOTED}}|{{SPARKLE_LONE_SQUOTE}}|{{SPARKLE_BACKTICKED}}|{{SPARKLE_ATTR}}|[()]|{{SPARKLE_COMMENT}}|[.](?:{{SPARKLE_HYPHEN_JOINED}}|{{SPARKLE_CLASS_NAME}})|[,](?![\s;}]|$)|{{WS}}+(?!{{SPARKLE_NO_PART_AFTER_WS}}))
   SPARKLE_CONTINUATION_START: (?:{{WS}}*[.#@"'])
   SPARKLE_BLOCK_BAIL: (?:{{BEAT}}|^{{WS}}*(?:end|else|elseif|case)(?!{{IDENTIFIER_GOES_ON}}))
@@ -6552,7 +6552,6 @@ repository:
       - { include: "#LuauComment" }
       - { include: "#LuauSparkleElementClass" }
       - { include: "#SelectorPropertyNamePart" }
-      - { include: "#LuauSparkleHyphenatedName" }
       - { include: "#ComponentName" }
       - { include: "#PunctuationComma" }
     applyEndPatternLast: true
@@ -6696,7 +6695,6 @@ repository:
       - { include: "#LuauComment" }
       - { include: "#LuauSparkleElementClass" }
       - { include: "#SelectorPropertyNamePart" }
-      - { include: "#LuauSparkleHyphenatedName" }
       - { include: "#ComponentName" }
       - { include: "#PunctuationComma" }
       - { include: "#IllegalChar" }
@@ -6888,7 +6886,6 @@ repository:
           - { include: "#SelectorStateOperator" }
       2:
         patterns:
-          - { include: "#LuauComment" }
           - { include: "#LuauSparkleHyphenatedName" }
           - { include: "#SelectorStateName" }
       3:
