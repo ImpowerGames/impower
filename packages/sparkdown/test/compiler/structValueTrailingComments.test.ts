@@ -65,11 +65,11 @@ describe("a trailing comment ends an unquoted struct value", () => {
 
   test("a block property reads the same value", () => {
     const blocks = compile(
-      `animation pulse {\n` +
+      `define animation.pulse {\n` +
         `  keyframes {\n` +
-        `    { offset = 0; color = red -- note\n` +
+        `    { offset = 0, color = "red" -- note\n` +
         `    }\n` +
-        `    { offset = 1; gap = 5-- note\n` +
+        `    { offset = 1, gap = 5-- note\n` +
         `    }\n` +
         `  }\n` +
         `}\n`,

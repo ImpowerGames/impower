@@ -7,7 +7,7 @@ component card(title) {
 }
 
 layout inventory {
-  column.panel #child-gap=8 {
+  column.panel #child_gap=8 {
     text.title "Inventory" -- the heading
     row.item.wide #gap={gap} @click=pick(item) {
       image #src={item.icon} #alt="An {item.name}"
@@ -27,12 +27,12 @@ layout inventory {
       text "body"
       fill.footer { button.secondary "Ok" @click=close_menu }
     }
-    input #value = {x} #--custom-gap=4 @input=set_x
+    input #value = {x} #__custom_gap=4 @input=set_x
     // a slash comment with a brace {
     名前 { text "unicode" }
     button "Go" @click=use(item, max(1, min(2, x))) .wide
     text #x={ {a = {b = {c = 1}}} } "after" #font=a,b
-    button @click={ local t = {a={b={c={}}}} } #--label='a{b}c'
+    button @click={ local t = {a={b={c={}}}} } #__label='a{b}c'
     button @click={ print([[a}b]]) } "B" --[[ note ]] .wide
     card([[a)b{c]]) { text "c" }
     button @click={ print([====[a}b]====]) } "Long" ; card(f(f(f(f(f(1)))))) { text "deep" }
@@ -44,7 +44,7 @@ layout inventory {
     }
     mask.shadow_1
     button "Go" @click={ local t = {a={b={c={}}}} }
-    text #--label='a{b}c'
+    text #__label='a{b}c'
     choice.1 { text }
   }
 }
@@ -54,11 +54,11 @@ layout values {
   button @click=f--{comment
   button @click=f--note { text }
   button @click=f--[[ { ]] { text "child" }
-  text #--label=var(--accent) { stroke }
-  row { text #--label=card--large; text "next" }
-  text #--label=[[a{b}]] { stroke }
-  text #--label=[=======[a{b}]=======]
-  text #--label='a{b}
+  text #__label=var(__accent) { stroke }
+  row { text #__label=card--large; text "next" }
+  text #__label=[[a{b}]] { stroke }
+  text #__label=[=======[a{b}]=======]
+  text #__label='a{b}
   text #label=a{b} { stroke }
   button @click={ print('a}b) } "Go"
   card('a)b{c) { text "body" }

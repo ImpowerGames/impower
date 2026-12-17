@@ -9,22 +9,22 @@ const png = (path: string) => {
   return { uri: `${P}/${path}`, type: "image", name: leaf.slice(0, leaf.lastIndexOf(".")), ext: "png", src: `/src/${path}`, version: 1 };
 };
 
-const speech = (name: string, group: string, from: string, to: string) => `morph ${name} {
-  blend = cut
+const speech = (name: string, group: string, from: string, to: string) => `define morph.${name} {
+  blend = "cut"
   keyframes {
-    from {
+    (from) {
       ${group} {
-        state = ${from}
+        state = "${from}"
       }
     }
-    to {
+    (to) {
       ${group} {
-        state = ${to}
+        state = "${to}"
       }
     }
   }
   timing {
-    trigger = speech
+    trigger = "speech"
   }
 }
 `;
@@ -33,11 +33,11 @@ const MORPHS = `${speech("talk", "mouth", "closed", "open")}
 ${speech("chatter", "lids", "off", "on")}
 `;
 
-const DEFINES = `define jaw as layered_image with
+const DEFINES = `define layered_image.jaw {
   assets = {
     ["lids.on"] = overlay,
   }
-end
+}
 `;
 
 const FILES = [png("ava.png"), png("ava mouth.closed default.png"), png("ava mouth.open.png"), png("overlay.png")];
@@ -70,8 +70,8 @@ describe("completion after `morph` on pictures made of image files (#2629)", () 
       ext: "svg",
       data: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 30"><rect data-name="mouth.closed default" width="40" height="30"/><circle data-name="mouth.open" cx="20" cy="15" r="10"/></svg>',
     };
-    const smile = `morph smile {\n  blend = cut\n  keyframes {\n    from {\n      mouth {\n        state = closed\n      }\n    }\n    to {\n      mouth {\n        state = open\n      }\n    }\n  }\n}\n`;
-    const define = `define masked as layered_image with\n  assets = {\n    ["base"] = face,\n    ["lids.on"] = overlay,\n  }\nend\n`;
+    const smile = `define morph.smile {\n  blend = "cut"\n  keyframes {\n    (from) {\n      mouth {\n        state = "closed"\n      }\n    }\n    (to) {\n      mouth {\n        state = "open"\n      }\n    }\n  }\n}\n`;
+    const define = `define layered_image.masked {\n  assets = {\n    ["base"] = face,\n    ["lids.on"] = overlay,\n  }\n}\n`;
     const source = `${speech("chatter", "lids", "off", "on")}\n${smile}\n${define}\nscene start\n  [[masked morph |]]\nend\n`;
     const compiler = new SparkdownCompiler();
     const uri = "file:///proj/main.sd";

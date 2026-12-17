@@ -1,13 +1,13 @@
 export function functionScreenplay(scenes = 3): string {
   const L: string[] = [
     "store total = 0",
-    "define counter with",
+    "define counter {",
     "  count = 0",
     "  function bump(by)",
     "    self.count = self.count + by",
     "    return self.count",
     "  end",
-    "end",
+    "}",
     "",
     "function twice(n)",
     "  return n * 2",

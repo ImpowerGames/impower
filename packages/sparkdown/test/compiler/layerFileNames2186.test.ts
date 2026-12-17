@@ -8,9 +8,9 @@ workspace.loadConfiguration({ imageFiles: "**/*.{png,webp,svg}", audioFiles: "**
 const ROOT = "file:///proj";
 const MAIN = `${ROOT}/main.sd`;
 const P = `${ROOT}/assets/Images/Portraits`;
-const TEXT = `define ava as character with
+const TEXT = `define character.ava {
   name = "Ava"
-end
+}
 
 scene start
   [[ava:face.happy]]

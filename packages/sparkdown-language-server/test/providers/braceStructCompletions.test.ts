@@ -37,9 +37,9 @@ const itemAt = (source: string, label: string) => {
 };
 
 describe("provider · animation property completion in brace bodies", () => {
-  const ROOT = `animation fade {
+  const ROOT = `define animation.fade {
   target = layer.self
-  keyframes { from { opacity = 0 } }
+  keyframes { (from) { opacity = 0 } }
   tim|
 }
 `;
@@ -65,14 +65,14 @@ describe("provider · animation property completion in brace bodies", () => {
 
   test("inside a block, the block's own properties complete", () => {
     for (const source of [
-      `animation fade {
+      `define animation.fade {
   timing {
     dur|
   }
 }
 `,
-      `animation fade {
-  timing { delay = 1; dur| }
+      `define animation.fade {
+  timing { delay = 1, dur| }
 }
 `,
     ]) {
@@ -98,22 +98,22 @@ describe("provider · animation property completion in brace bodies", () => {
       },
     };
     const labels = completeAt(
-      `animation fade {
+      `define animation.fade {
   timing { easing = | }
 }
 `,
       schemaProgram,
     ).map((i) => String(i.label));
-    expect(labels).toEqual(expect.arrayContaining(['"ease"', '"linear"']));
+    expect(labels).toEqual(expect.arrayContaining(["ease", "linear"]));
   });
 
   test("a `;` or brace inside a quoted value starts no new entry", () => {
     for (const source of [
-      `animation fade {
+      `define animation.fade {
   timing { easing = "custom; dur|" }
 }
 `,
-      `animation fade {
+      `define animation.fade {
   timing { easing = "a { dur|" }
 }
 `,
@@ -126,8 +126,8 @@ describe("provider · animation property completion in brace bodies", () => {
   test("a single quote in a value is text, so the entry after its `;` completes", () => {
     for (const value of ["don't", "'tis", "ease-'", "ease[", "[data[a]"]) {
       const labels = completeAt(
-        `animation fade {
-  timing { easing = ${value}; dur| }
+        `define animation.fade {
+  timing { easing = "${value}", dur| }
 }
 `,
         program,

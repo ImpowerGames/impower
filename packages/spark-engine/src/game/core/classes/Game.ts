@@ -898,6 +898,7 @@ export class Game<T extends M = {}> {
           (() => {
             throw new Error("setTimeout not configured");
           }),
+        clearTimeout: options?.clearTimeout,
         log: options?.log,
         fetch: options?.fetch,
         resolve: options?.resolve,

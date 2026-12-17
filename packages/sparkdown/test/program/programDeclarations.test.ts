@@ -107,9 +107,9 @@ describe("the declaration sequence", () => {
       "store a = 1",
       "store b = a + 1",
       "const C = 3",
-      "define hero as character with",
+      "define character.hero {",
       '  name = "Hero"',
-      "end",
+      "}",
       "scene start",
       "  Line {b}.",
       "end",
@@ -188,7 +188,7 @@ describe("the declaration sequence", () => {
       return everyGlobal(new ProgramStory(program.chunks!));
     };
     c.compile();
-    const shadowing = `define action as typewriter with\n  letter_pause = 0.5\nend\n${LINE}`;
+    const shadowing = `define typewriter.action {\n  letter_pause = 0.5\n}\n${LINE}`;
     for (const next of [shadowing, LINE, shadowing]) {
       const program = edit(next);
       expect(program.chunks).toBeDefined();
@@ -470,9 +470,9 @@ const reportsOf = (program: SparkProgram) =>
 const DECLARING_SCRIPT = [
   "store a = 1",
   "const K = 2",
-  "define hero as character with",
+  "define character.hero {",
   '  name = "Hero"',
-  "end",
+  "}",
   "store g = f()",
   "scene start",
   "  Line {a} {K} {g}.",

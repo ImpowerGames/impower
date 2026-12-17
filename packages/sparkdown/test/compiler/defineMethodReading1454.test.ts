@@ -61,7 +61,7 @@ const STORY = "scene start\n  Hello.\nend\n";
 describe("a define's method left open reports Luau's error for its function (I-1402)", () => {
   for (const [before, method, after, readings] of OPEN_METHODS) {
     const body = before + method + after;
-    const text = `define X with\n${body}end\n${STORY}`;
+    const text = `define X {\n${body}}\n${STORY}`;
     test(`${JSON.stringify(body)}: the method's function's errors, and no missing end`, () => {
       const official = methodFunctionErrors(method, before.split("\n").length);
       expect(official.length, "the official parser reports the form").toBeGreaterThan(0);
@@ -82,7 +82,7 @@ describe("a define's method left open reports Luau's error for its function (I-1
 
 test("an open method whose return type is missing reports Luau's messages for its function", () => {
   const method = "  f():\n    return 1\n";
-  const text = `define X with\n${method}end\n${STORY}`;
+  const text = `define X {\n${method}}\n${STORY}`;
   const message = (e: string) => e.replace(/^\S+ /, "");
   expect(errors(text).map(message)).toEqual(methodFunctionErrors(method, 1).sort().map(message));
   expect(methodReadings(text)).toEqual(["f:method"]);
@@ -90,7 +90,7 @@ test("an open method whose return type is missing reports Luau's messages for it
 
 describe("a call written as a line of a define body is a statement (I-1411)", () => {
   for (const [body, readings] of CALLS) {
-    const text = `define foo as object with\n${body}end\n${STORY}`;
+    const text = `define layer.foo as object {\n${body}}\n${STORY}`;
     test(`${JSON.stringify(body)}: reports nothing`, () => {
       expect(errors(text), stripAnsi(dumpTree(text))).toEqual([]);
     });
@@ -108,13 +108,13 @@ describe("a call written as a line of a define body is a statement (I-1411)", ()
   test("a call Luau cannot read reports Luau's error for the statement", () => {
     const official = officialErrorList("\n  print(1 2)\n");
     expect(official.length, "the official parser reports the form").toBeGreaterThan(0);
-    expect(errors(`define foo as object with\n  print(1 2)\n  y = 2\nend\n${STORY}`)).toEqual(official);
+    expect(errors(`define layer.foo as object {\n  print(1 2)\n  y = 2\n}\n${STORY}`)).toEqual(official);
   });
 });
 
 describe("a well-formed define's methods read as before", () => {
   for (const [body, readings] of METHODS) {
-    const text = `define X with\n${body}end\n${STORY}`;
+    const text = `define X {\n${body}}\n${STORY}`;
     test(`${JSON.stringify(body)}: reports nothing`, () => {
       expect(errors(text), stripAnsi(dumpTree(text))).toEqual([]);
     });

@@ -93,7 +93,7 @@ describe("lowerer synthesis: display() from authored prose", () => {
   test("an inline [[asset]] directive rides as text in the table", (context) => {
     const { story, errors } = run(
       context,
-      `define BG as image with\n  src = "x"\nend\nscene start\n  The sun rises. [[show backdrop BG]]\n  done\nend\n`,
+      `define image.BG {\n  src = "x"\n}\nscene start\n  The sun rises. [[show backdrop BG]]\n  done\nend\n`,
     );
     expect(errors).toEqual([]);
     const instructions = story.currentDisplayInstructions;
@@ -169,8 +169,8 @@ describe("lowerer synthesis: display() from authored prose", () => {
     });
   });
 
-  test("a mark with no closer styles the rest of its line", (context) => {
-    expect(segmentsOf(context, "A *rest of line").segments).toEqual([{ text: "A " }, { text: "rest of line", marks: ["*"] }]);
+  test("a mark with no closer is text", (context) => {
+    expect(segmentsOf(context, "A *rest of line").segments).toEqual([{ text: "A *rest of line" }]);
   });
 
   test("an interpolation inside a span is a value run that keeps the span's marks", (context) => {

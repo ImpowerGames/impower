@@ -1,4 +1,4 @@
-define Penguin as Bird with
+define Bird.Penguin {
   canFly = false
   isSwimming = false
   fly()
@@ -8,4 +8,4 @@ define Penguin as Bird with
     self.isSwimming = true
     print("I'm a penguin and I'm swimming!")
   end
-end
+}

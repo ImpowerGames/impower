@@ -19,7 +19,7 @@ const SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
 <g data-name="mouth.frown">${lips(30, 50, 70)}</g>
 </svg>`;
 
-const TALK = `morph talk {\n  blend = cut\n  timing { trigger = speech }\n  keyframes {\n    from { mouth { state = smile } }\n    to { mouth { state = frown } }\n  }\n}\n`;
+const TALK = `define morph.talk {\n  blend = "cut"\n  timing { trigger = "speech" }\n  keyframes {\n    (from) { mouth { state = "smile" } }\n    (to) { mouth { state = "frown" } }\n  }\n}\n`;
 const SCRIPT = `${TALK}\nscene start\n  [[show portrait mia:mouth.smile]]\n  Mia speaks.\nend\n`;
 
 function compile(): any {

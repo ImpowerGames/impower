@@ -126,7 +126,7 @@
   },
   {
    "line": "A *a * b",
-   "styled": "A [bold: a * b]"
+   "styled": "A *a * b"
   },
   {
    "line": "A * a * b",
@@ -134,43 +134,43 @@
   },
   {
    "line": "A *rest of the line",
-   "styled": "A [bold: rest of the line]"
+   "styled": "A *rest of the line"
   },
   {
    "line": "A /rest of the line",
-   "styled": "A [italic: rest of the line]"
+   "styled": "A /rest of the line"
   },
   {
    "line": "A _rest of the line",
-   "styled": "A [underline: rest of the line]"
+   "styled": "A _rest of the line"
   },
   {
    "line": "A -rest of the line",
-   "styled": "A [strike: rest of the line]"
+   "styled": "A -rest of the line"
   },
   {
    "line": "A ~~rest of the line",
-   "styled": "A [wavy: rest of the line]"
+   "styled": "A ~~rest of the line"
   },
   {
    "line": "A ::rest of the line",
-   "styled": "A [shaky: rest of the line]"
+   "styled": "A ::rest of the line"
   },
   {
    "line": "A ^rest of the line",
-   "styled": "A [centered: rest of the line]"
+   "styled": "A ^rest of the line"
   },
   {
    "line": "A *a*b c",
-   "styled": "A [bold: a*b c]"
+   "styled": "A *a*b c"
   },
   {
    "line": "A **a* b",
-   "styled": "A [bold: a* b]"
+   "styled": "A **a* b"
   },
   {
    "line": "A *a** b",
-   "styled": "A [bold: a** b]"
+   "styled": "A *a** b"
   },
   {
    "line": "A ****x**** y",
@@ -202,11 +202,11 @@
   },
   {
    "line": "A *a /b* c/ d",
-   "styled": "A [bold: a ][bold italic: b* c][bold:  d]"
+   "styled": "A [bold: a /b] c/ d"
   },
   {
    "line": "A *a *b* c* d",
-   "styled": "A [bold: a *b] c* d"
+   "styled": "A *a [bold: b] c* d"
   },
   {
    "line": "A \\*a* b",
@@ -238,19 +238,19 @@
   },
   {
    "line": "A :-) smile",
-   "styled": "A :[strike: ) smile]"
+   "styled": "A :-) smile"
   },
   {
    "line": "A -5 degrees",
-   "styled": "A [strike: 5 degrees]"
+   "styled": "A -5 degrees"
   },
   {
    "line": "INT./EXT. INTERCUT",
-   "styled": "INT.[italic: EXT. INTERCUT]"
+   "styled": "INT./EXT. INTERCUT"
   },
   {
    "line": "http://example.com",
-   "styled": "http:[italic: example.com]"
+   "styled": "http://example.com"
   },
   {
    "line": "A *a* *b* *c*",

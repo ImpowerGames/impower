@@ -47,7 +47,7 @@ sparkdown [0..196]
  │   │       │   │   │   │           ├─ LuauSparklePropAttribute_c1 [32..33]
  │   │       │   │   │   │           │   └─ StyleAttributeOperator [32..33]: "#"
  │   │       │   │   │   │           ├─ LuauSparklePropAttribute_c2 [33..44]
- │   │       │   │   │   │           │   └─ StyleAttributeName [33..44]: "child-align"
+ │   │       │   │   │   │           │   └─ StyleAttributeName [33..44]: "child_align"
  │   │       │   │   │   │           ├─ LuauSparklePropAttribute_c4 [44..45]
  │   │       │   │   │   │           │   └─ EqualOperator [44..45]: "="
  │   │       │   │   │   │           └─ LuauSparklePropAttribute_c6 [45..51]
@@ -106,7 +106,7 @@ sparkdown [0..196]
  │   │       │   │   │       │   │   │   │           ├─ LuauSparklePropAttribute_c1 [83..84]
  │   │       │   │   │       │   │   │   │           │   └─ StyleAttributeOperator [83..84]: "#"
  │   │       │   │   │       │   │   │   │           ├─ LuauSparklePropAttribute_c2 [84..100]
- │   │       │   │   │       │   │   │   │           │   └─ StyleAttributeName [84..100]: "background-color"
+ │   │       │   │   │       │   │   │   │           │   └─ StyleAttributeName [84..100]: "background_color"
  │   │       │   │   │       │   │   │   │           ├─ LuauSparklePropAttribute_c4 [100..101]
  │   │       │   │   │       │   │   │   │           │   └─ EqualOperator [100..101]: "="
  │   │       │   │   │       │   │   │   │           └─ LuauSparklePropAttribute_c6 [101..113]

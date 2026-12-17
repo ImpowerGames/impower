@@ -37,18 +37,18 @@ const compile = (text: string, assets: string[]) => {
 const source = (
   layers: Record<string, string>,
   excludes: string[],
-) => `define portrait as layered_image with
+) => `define layered_image.portrait {
   assets = {
 ${Object.entries(layers)
   .map(([key, asset]) => `    ["${key}"] = ${asset},`)
   .join("\n")}
   }
-end
+}
 
-define p as filtered_image with
+define filtered_image.p {
   image = portrait,
   attributes = { ${excludes.map((e) => `"${e}.off"`).join(", ")} }
-end
+}
 `;
 
 const drawnLayers = (program: any) => {
@@ -99,16 +99,16 @@ describe("filterImage over a layered_image root", () => {
 
   it("draws every default layer when the filter removes nothing", () => {
     const program = compile(
-      `define portrait as layered_image with
+      `define layered_image.portrait {
   assets = {
     ["hat.on"] = portrait__hat,
     ["body"] = portrait__body,
   }
-end
+}
 
-define p as filtered_image with
+define filtered_image.p {
   image = portrait
-end
+}
 `,
       ["portrait__hat", "portrait__body"],
     );
@@ -159,13 +159,13 @@ end
 
   it("survives a layered_image that has no assets yet", () => {
     const program = compile(
-      `define portrait as layered_image with
+      `define layered_image.portrait {
   scale = 1
-end
+}
 
-define p as filtered_image with
+define filtered_image.p {
   image = portrait
-end
+}
 `,
       [],
     );

@@ -51,9 +51,9 @@ const NEWLINE = String.fromCharCode(10);
 const SOURCE = [
   "store visits = 0",
   "",
-  "define mara as character with",
+  "define character.mara {",
   '  name = "Mara"',
-  "end",
+  "}",
   "",
   "scene start",
   "  The lantern hums.",

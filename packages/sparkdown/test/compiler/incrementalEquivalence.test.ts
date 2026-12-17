@@ -48,7 +48,7 @@ interface CarriedEdit extends Edit {
 }
 
 const FUNCTION_AT_TOP = "function later()\n  return 7\nend\n\n";
-const DEFINE_AT_TOP = "define thing with\n  x = 1\nend\n\ndefine sidekick as thing with\n  x = 2\nend\n\n";
+const DEFINE_AT_TOP = "define thing {\n  x = 1\n}\n\ndefine thing.sidekick {\n  x = 2\n}\n\n";
 
 const carriedEdits: CarriedEdit[] = [
   {
@@ -61,22 +61,22 @@ const carriedEdits: CarriedEdit[] = [
   {
     name: "insert a top-level function at the top of the file",
     bugs: "#912, #935",
-    find: "define hero as character with",
-    replace: FUNCTION_AT_TOP + "define hero as character with",
+    find: "define character.hero {",
+    replace: FUNCTION_AT_TOP + "define character.hero {",
     carries: except("function with assignments, loops and a closure"),
   },
   {
     name: "insert a define at the top of the file",
     bugs: "#936",
-    find: "define hero as character with",
-    replace: DEFINE_AT_TOP + "define hero as character with",
+    find: "define character.hero {",
+    replace: DEFINE_AT_TOP + "define character.hero {",
     carries: except("store named after an edit's define"),
   },
   {
     name: "insert a tag line at the top of the file",
     bugs: "#937",
-    find: "define hero as character with",
-    replace: "# opening\n\ndefine hero as character with",
+    find: "define character.hero {",
+    replace: "# opening\n\ndefine character.hero {",
     carries: ALL_CONSTRUCTS,
   },
   {
@@ -493,8 +493,8 @@ describe("compiler incremental equivalence", () => {
 
   describe("an edit that declares a name a second time", () => {
     const base = () =>
-      coupledScreenplay() + "\ndefine dup with\n  x = 1\nend\n\nscene tail\n  Tail line.\n  -> nowhere\nend\n";
-    const DUPLICATE = "define dup with\n  x = 2\nend\n\n";
+      coupledScreenplay() + "\ndefine dup {\n  x = 1\n}\n\nscene tail\n  Tail line.\n  -> nowhere\nend\n";
+    const DUPLICATE = "define dup {\n  x = 2\n}\n\n";
     const messages = (p: any): string[] =>
       Object.values(p.diagnostics ?? {})
         .flat()
@@ -509,7 +509,7 @@ describe("compiler incremental equivalence", () => {
       try {
         const incr = new SparkdownCompiler();
         const text = warmed(incr, { [URI]: base() })[URI]!;
-        const anchor = "define hero as character with";
+        const anchor = "define character.hero {";
         const offset = text.indexOf(anchor);
         const at = posAt(text, offset);
         incr.updateDocument({
@@ -555,7 +555,7 @@ describe("compiler incremental equivalence", () => {
       try {
         const incr = new SparkdownCompiler();
         const text = warmed(incr, { [URI]: base() })[URI]!;
-        const anchor = "define hero as character with";
+        const anchor = "define character.hero {";
         const offset = text.indexOf(anchor);
         const at = posAt(text, offset);
         const INSERT = "store colon_shift = 0\n";
@@ -640,8 +640,8 @@ describe("compiler incremental equivalence", () => {
         name: "declare the chapter closure's callee in the main script",
         bugs: "#935",
         uri: URI,
-        find: "define hero as character with",
-        replace: "function ch_later()\n  return 7\nend\n\ndefine hero as character with",
+        find: "define character.hero {",
+        replace: "function ch_later()\n  return 7\nend\n\ndefine character.hero {",
         carries: ALL_CONSTRUCTS,
         otherCarries: chapterExcept("function with assignments, loops and a closure"),
       },
@@ -649,8 +649,8 @@ describe("compiler incremental equivalence", () => {
         name: "insert a define the chapter store is named after, in the main script",
         bugs: "#936",
         uri: URI,
-        find: "define hero as character with",
-        replace: "define ch_thing with\n  x = 1\nend\n\ndefine ch_sidekick as ch_thing with\n  x = 2\nend\n\ndefine hero as character with",
+        find: "define character.hero {",
+        replace: "define ch_thing {\n  x = 1\n}\n\ndefine ch_thing.ch_sidekick {\n  x = 2\n}\n\ndefine character.hero {",
         carries: ALL_CONSTRUCTS,
         otherCarries: chapterExcept("store named after an edit's define"),
       },
@@ -716,7 +716,7 @@ describe("compiler incremental equivalence", () => {
         seed = (seed * 1103515245 + 12345) & 0x7fffffff;
         return seed / 0x7fffffff;
       };
-      const inserts = ["x", "\n", " ", "1", "}", "{", "{trust}", "// c", "->", "end", ")", "", "# t", "then", ":add(1)", " += 1", "{t.a}", "function() return 1 end", "\ndefine thing with\n"];
+      const inserts = ["x", "\n", " ", "1", "}", "{", "{trust}", "// c", "->", "end", ")", "", "# t", "then", ":add(1)", " += 1", "{t.a}", "function() return 1 end", "\ndefine thing {\n"];
       for (let n = 0; n < 120; n++) {
         const insert = inserts[Math.floor(rand() * inserts.length)]!;
         const delLen = rand() < 0.4 ? Math.min(1 + Math.floor(rand() * 8), 14) : 0;

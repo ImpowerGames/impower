@@ -15,22 +15,22 @@ function compile(text: string, svg: string) {
   return compiler.compile({ textDocument: { uri: URI } }).program;
 }
 
-const morph = (name: string, group: string, states: [string, string, string], clips = "") => `morph ${name} {
-  method = bend
+const morph = (name: string, group: string, states: [string, string, string], clips = "") => `define morph.${name} {
+  method = "bend"
   keyframes {
-    from {
+    (from) {
       ${group} {
-        state = ${states[0]}
+        state = "${states[0]}"
       }
     }
-    50% {
+    (50%) {
       ${group} {
-        state = ${states[1]}
+        state = "${states[1]}"
       }
     }
-    to {
+    (to) {
       ${group} {
-        state = ${states[2]}
+        state = "${states[2]}"
       }
     }
   }
@@ -96,10 +96,10 @@ describe("a clip label no portrait draws is still reported where it is written",
     const clips = `  clips {
     {
       between {
-        eyelash-left
+        "eyelash-left"
       }
       targets {
-        eyeball-white-left
+        "eyeball-white-left"
       }
     }
   }

@@ -48,11 +48,11 @@ function inProcessHost(program: () => any): MorphHost {
 }
 
 const timingOf = (sync: string) => `  timing {
-    trigger = speech
-    sync = ${sync}
+    trigger = "speech"
+    sync = "${sync}"
     duration = 0.16
     frame_rate = 100
-    easing = linear
+    easing = "linear"
   }
 `;
 

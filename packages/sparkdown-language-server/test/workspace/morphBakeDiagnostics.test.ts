@@ -27,32 +27,32 @@ const SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 100">
 <g data-name="eyes.closed"><path data-name="eyelash-left" d="${CLOSED}" fill="#111"/></g>
 </svg>`;
 
-const SCRIPT = `morph blink {
-  method = bend
+const SCRIPT = `define morph.blink {
+  method = "bend"
   keyframes {
-    0% {
+    (0%) {
       eyes {
-        state = open
+        state = "open"
       }
     }
-    50% {
+    (50%) {
       eyes {
-        state = closed
+        state = "closed"
       }
     }
-    100% {
+    (100%) {
       eyes {
-        state = open
+        state = "open"
       }
     }
   }
   clips {
     {
       between {
-        eyelash-left
+        "eyelash-left"
       }
       targets {
-        eyeball-white-left
+        "eyeball-white-left"
       }
     }
   }
@@ -150,7 +150,7 @@ describe("morph bake diagnostics", () => {
     const { workspace, publishes } = setup();
     const painted = SCRIPT.replace(
       "  clips {",
-      "  paints {\n    { targets { eyelash-left; eyelash-right }; state = eyes.closed; fill = #c9c9c9; span = 40% }\n  }\n  clips {",
+      '  paints {\n    { targets { "eyelash-left", "eyelash-right" }, state = "eyes.closed", fill = "#c9c9c9", span = "40%" }\n  }\n  clips {',
     );
     const program = compileServed(`${painted}\n[[bunny:eyes.open]]\n`);
     expect(program.diagnostics?.[main]?.filter((d: any) => d.code === "morph" && d.severity === 1) ?? []).toEqual([]);
@@ -272,7 +272,7 @@ describe("morph previews through the providers", () => {
 
   it("a completion candidate `unless` keeps the morph off previews as its own still", async () => {
     const { workspace } = setup();
-    const program = compileServed(SCRIPT.replace("  method = bend", "  method = bend\n  unless = eyes.closed"));
+    const program = compileServed(SCRIPT.replace('  method = "bend"', '  method = "bend"\n  unless = "eyes.closed"'));
     workspace.onCompiledTextDocument({ textDocument: { uri: main }, program });
     const closed = { label: "closed", data: { uri: main, type: "image", name: "bunny", filtered: { image: "bunny", attributes: ["eyes.closed"] } } };
     const still = await resolveCompletion(closed, program, createImageCompositeOptions(workspace));

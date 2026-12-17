@@ -114,9 +114,9 @@ describe("the Add to assets quick fix", () => {
     const text = lines(
       "First beat.",
       "",
-      "define warm as filtered_image with",
+      "define filtered_image.warm {",
       "  image = image.backdrp",
-      "end",
+      "}",
       "",
     );
     const diagnostics = cannotFind(compile(text));

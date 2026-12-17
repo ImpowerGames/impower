@@ -1,12 +1,12 @@
-theme dusk as base {
-  color = #112233
-  radius = 8px
+define theme.dusk as base {
+  color = "#112233"
+  radius = "8px"
   links {
-    https://example.com
-    12:30
+    "https://example.com"
+    "12:30"
   }
 }
 
-theme plain { color = black; radius = 0 }
+define theme.plain { color = "black", radius = 0 }
 
-theme none {}
+define theme.none {}

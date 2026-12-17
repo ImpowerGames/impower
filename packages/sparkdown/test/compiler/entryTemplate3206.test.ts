@@ -37,9 +37,9 @@ function warnings(source: string): string[] {
   });
 }
 
-const CHARACTERS = `define mia as character with
+const CHARACTERS = `define character.mia {
   name = "MIA"
-end
+}
 `;
 
 const NOT_TEMPLATE = (tag: string, head: string) =>
@@ -351,9 +351,9 @@ layout exchange {
   }
 }
 
-style bubble {
-  #variant=left { opacity = 1 }
-  #speaker=mia { opacity = 1 }
+define style.bubble {
+  (#variant=left) { opacity = 1 }
+  (#speaker=mia) { opacity = 1 }
 }
 `),
     ).toEqual([

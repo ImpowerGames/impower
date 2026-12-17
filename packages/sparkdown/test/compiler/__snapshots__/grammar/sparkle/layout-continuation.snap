@@ -71,7 +71,7 @@ sparkdown [0..840]
  │   │       │   │   │               ├─ LuauSparklePropAttribute_c1 [52..53]
  │   │       │   │   │               │   └─ StyleAttributeOperator [52..53]: "#"
  │   │       │   │   │               ├─ LuauSparklePropAttribute_c2 [53..61]
- │   │       │   │   │               │   └─ StyleAttributeName [53..61]: "bg-color"
+ │   │       │   │   │               │   └─ StyleAttributeName [53..61]: "bg_color"
  │   │       │   │   │               ├─ LuauSparklePropAttribute_c4 [61..62]
  │   │       │   │   │               │   └─ EqualOperator [61..62]: "="
  │   │       │   │   │               └─ LuauSparklePropAttribute_c6 [62..67]

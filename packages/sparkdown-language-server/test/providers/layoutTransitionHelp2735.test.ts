@@ -49,14 +49,14 @@ const hoverAt = async (text: string, needle: string, n = 0) => {
   return { value: (hover.contents as { value: string }).value, marked: document.getText(hover.range) };
 };
 
-const STYLES = `style frame {
-  transition = layout 0.2s cubic-bezier(0.3, 1.6, 0.55, 1)
+const STYLES = `define style.frame {
+  transition = "layout 0.2s cubic-bezier(0.3, 1.6, 0.55, 1)"
 }
 
-style line {
-  transition-property = opacity, layout
-  transition-duration = 0.4s
-  opacity = layout
+define style.line {
+  transition_property = "opacity, layout"
+  transition_duration = "0.4s"
+  opacity = "layout"
 }
 `;
 

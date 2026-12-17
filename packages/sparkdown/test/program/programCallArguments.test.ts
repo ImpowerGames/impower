@@ -366,14 +366,14 @@ describe("a call, an index or a method chained on a call", () => {
   });
 
   const POINT = [
-    "define Point with",
+    "define Point {",
     "  init(a, b)",
     "    self.s = tostring(a) .. \"/\" .. tostring(b)",
     "  end",
     "  function get()",
     "    return self.s",
     "  end",
-    "end",
+    "}",
   ];
   it.for<[string, string, string]>([
     ["indexes the instance `new` builds", [...POINT, "scene start", "  Got {new Point(1, 2).s}.", "end", ""].join("\n"), "Got 1/2."],

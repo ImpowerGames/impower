@@ -6,9 +6,9 @@ function f()
   local e = `template ${a}`
 end
 
-define O as character with
+define character.O {
   name = 'Orion'
-end
+}
 
 scene S
   N: He said 'hi'

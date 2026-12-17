@@ -287,10 +287,10 @@ variables:
   # runs to ChoiceOnlyText's end and a character never starts a tag, so the scan
   # splits a line in one way. It stops at an unclosed brace too, which
   # CHOICE_SUPPRESSION_PAST_BRACE reads once. It takes a code span whole as
-  # _CHOICE_SUPPRESSION_CODE_2_ does, so nothing inside one ends the scan.
+  # _CODE_SPAN_2_ does, so nothing inside one ends the scan.
   CHOICE_SUPPRESSION_SCAN_CHARACTER: (?:(?![{]|\]|{{WS}}*[-][>]|{{STORY_COMMENT_START}}|{{TAG_START}}|[\\`])[^\r\n])
-  _CHOICE_SUPPRESSION_SCAN_2_: (?:{{CHOICE_SUPPRESSION_TAG}}|{{CHOICE_PLAIN_INTERPOLATION}}|{{BLOCK_COMMENT_ON_LINE}}|{{CHOICE_SUPPRESSION_ESCAPE}}|{{_CHOICE_SUPPRESSION_CODE_2_}}|{{CHOICE_SUPPRESSION_SCAN_CHARACTER}})
-  _CHOICE_SUPPRESSION_SCAN_3_: (?:{{CHOICE_SUPPRESSION_TAG}}|{{CHOICE_PLAIN_INTERPOLATION}}|{{BLOCK_COMMENT_ON_LINE}}|{{CHOICE_SUPPRESSION_ESCAPE}}|{{_CHOICE_SUPPRESSION_CODE_3_}}|{{CHOICE_SUPPRESSION_SCAN_CHARACTER}})
+  _CHOICE_SUPPRESSION_SCAN_2_: (?:{{CHOICE_SUPPRESSION_TAG}}|{{CHOICE_PLAIN_INTERPOLATION}}|{{BLOCK_COMMENT_ON_LINE}}|{{CHOICE_SUPPRESSION_ESCAPE}}|{{_CODE_SPAN_2_}}|{{CHOICE_SUPPRESSION_SCAN_CHARACTER}})
+  _CHOICE_SUPPRESSION_SCAN_3_: (?:{{CHOICE_SUPPRESSION_TAG}}|{{CHOICE_PLAIN_INTERPOLATION}}|{{BLOCK_COMMENT_ON_LINE}}|{{CHOICE_SUPPRESSION_ESCAPE}}|{{_CODE_SPAN_3_}}|{{CHOICE_SUPPRESSION_SCAN_CHARACTER}})
   # lookaround: ChoiceOnlyText reads a code span as Raw does: from a backtick run that
   # no backtick precedes to the next run of exactly its length (RAW_OTHER_RUN), so a
   # `]`, an arrow or a comment opener inside it ends nothing, and a run with no such
@@ -299,21 +299,21 @@ variables:
   # numbered by its place in ChoiceSuppression's begin (2 and 3), and refers back to
   # it. The closed reading is refused before the run is read as text, so the two
   # stay disjoint and a later step cannot take a closed span's text apart.
-  CHOICE_SUPPRESSION_RUN_TEXT: (?:(?<=[`])[`]+(?![`]))
-  # lookaround: as CHOICE_SUPPRESSION_RUN_TEXT.
-  CHOICE_SUPPRESSION_OTHER_RUN_2: (?:(?!\2{{BACKTICK_RUN_END}})[`]+(?![`]))
-  CHOICE_SUPPRESSION_CODE_BODY_2: (?:(?:{{RAW_CHARACTER}}|{{CHOICE_SUPPRESSION_OTHER_RUN_2}})+)
-  # lookaround: as CHOICE_SUPPRESSION_RUN_TEXT.
-  CHOICE_SUPPRESSION_CODE_TEXT_2: (?:{{CHOICE_SUPPRESSION_CODE_BODY_2}}\2(?![`]))
-  # lookaround: as CHOICE_SUPPRESSION_RUN_TEXT.
-  _CHOICE_SUPPRESSION_CODE_2_: (?:(?<![`])([`]+)(?![`])(?:{{CHOICE_SUPPRESSION_CODE_TEXT_2}}|(?!{{CHOICE_SUPPRESSION_CODE_TEXT_2}}))|{{CHOICE_SUPPRESSION_RUN_TEXT}})
-  # lookaround: as _CHOICE_SUPPRESSION_CODE_2_, in group 3.
-  CHOICE_SUPPRESSION_OTHER_RUN_3: (?:(?!\3{{BACKTICK_RUN_END}})[`]+(?![`]))
-  CHOICE_SUPPRESSION_CODE_BODY_3: (?:(?:{{RAW_CHARACTER}}|{{CHOICE_SUPPRESSION_OTHER_RUN_3}})+)
-  # lookaround: as _CHOICE_SUPPRESSION_CODE_2_, in group 3.
-  CHOICE_SUPPRESSION_CODE_TEXT_3: (?:{{CHOICE_SUPPRESSION_CODE_BODY_3}}\3(?![`]))
-  # lookaround: as _CHOICE_SUPPRESSION_CODE_2_, in group 3.
-  _CHOICE_SUPPRESSION_CODE_3_: (?:(?<![`])([`]+)(?![`])(?:{{CHOICE_SUPPRESSION_CODE_TEXT_3}}|(?!{{CHOICE_SUPPRESSION_CODE_TEXT_3}}))|{{CHOICE_SUPPRESSION_RUN_TEXT}})
+  CODE_SPAN_RUN_TEXT: (?:(?<=[`])[`]+(?![`]))
+  # lookaround: as CODE_SPAN_RUN_TEXT.
+  CODE_SPAN_OTHER_RUN_2: (?:(?!\2{{BACKTICK_RUN_END}})[`]+(?![`]))
+  CODE_SPAN_BODY_2: (?:(?:{{RAW_CHARACTER}}|{{CODE_SPAN_OTHER_RUN_2}})+)
+  # lookaround: as CODE_SPAN_RUN_TEXT.
+  CODE_SPAN_TEXT_2: (?:{{CODE_SPAN_BODY_2}}\2(?![`]))
+  # lookaround: as CODE_SPAN_RUN_TEXT.
+  _CODE_SPAN_2_: (?:(?<![`])([`]+)(?![`])(?:{{CODE_SPAN_TEXT_2}}|(?!{{CODE_SPAN_TEXT_2}}))|{{CODE_SPAN_RUN_TEXT}})
+  # lookaround: as _CODE_SPAN_2_, in group 3.
+  CODE_SPAN_OTHER_RUN_3: (?:(?!\3{{BACKTICK_RUN_END}})[`]+(?![`]))
+  CODE_SPAN_BODY_3: (?:(?:{{RAW_CHARACTER}}|{{CODE_SPAN_OTHER_RUN_3}})+)
+  # lookaround: as _CODE_SPAN_2_, in group 3.
+  CODE_SPAN_TEXT_3: (?:{{CODE_SPAN_BODY_3}}\3(?![`]))
+  # lookaround: as _CODE_SPAN_2_, in group 3.
+  _CODE_SPAN_3_: (?:(?<![`])([`]+)(?![`])(?:{{CODE_SPAN_TEXT_3}}|(?!{{CODE_SPAN_TEXT_3}}))|{{CODE_SPAN_RUN_TEXT}})
   # lookaround: ChoiceOnlyText's end, which a backslash does not escape. The
   # suppression's text reads a backslash with the character after it
   # (CHOICE_ONLY_TEXT_ESCAPE), so an escaped comment opener, brace or tag
@@ -419,47 +419,280 @@ variables:
   # the arrow, and no tighter class says "a dash not before `>`" without
   # looking at the next character.
   CHOICE_SPAN_MARK: (?:[*_`^/]|[-](?![>])|[~][~]|[:][:])
-  # lookaround: a run of marks opens a span only where no letter, digit or mark
-  # of its own stands before it and text that is neither whitespace nor the
-  # span's end (SPAN_END) follows it. Rivals: Word and Punctuation, which read
-  # a mark no span opens at as text. The span rules are tried before PlainText,
-  # but order picks the rule that tries first at a position, not what stands
-  # around it, and every rule that could take the mark starts at the same
+  # lookaround: a run of marks opens a span only where no letter or digit
+  # (OPEN_BOUNDARY) and no mark of its own stands before it, text that is not
+  # whitespace follows it, and the span's closer follows in its region
+  # (_SPAN_CLOSES_AHEAD_ and its siblings). Rivals: Word and Punctuation, which
+  # read a mark no span opens at as text. The span rules are tried before
+  # PlainText, but order picks the rule that tries first at a position, not what
+  # stands around it, and every rule that could take the mark starts at the same
   # character, so only a lookaround at the run can tell. The run is read whole,
-  # and the span's end closes at a run of the opener's length (\1).
-  STAR_OPEN: (?:(?<![0-9\p{L}*])[*]+(?=[^\s*]))
-  # lookaround: as STAR_OPEN; a `/*` opens a block comment and no span.
-  SLASH_OPEN: (?:(?<![0-9\p{L}/])[/]+(?=[^\s/*]))
-  # lookaround: as STAR_OPEN.
-  UNDERSCORE_OPEN: (?:(?<![0-9\p{L}_])[_]+(?=[^\s_]))
-  # lookaround: as STAR_OPEN; only a single dash opens, so `--` stays text and
-  # `->` stays Divert's arrow.
-  DASH_OPEN: (?:(?<![0-9\p{L}-])[-](?=[^\s\->]))
-  # lookaround: as STAR_OPEN.
-  CARET_OPEN: (?:(?<![0-9\p{L}\^])[\^]+(?=[^\s\^]))
-  # lookaround: as STAR_OPEN; a run of one tilde is text.
-  TILDE_OPEN: (?:(?<![0-9\p{L}~])[~]{2,}(?=[^\s~]))
-  # lookaround: as STAR_OPEN; a run of one colon is text.
-  COLON_OPEN: (?:(?<![0-9\p{L}:])[:]{2,}(?=[^\s:]))
-  # lookaround: a run of exactly the opener's length closes a span where text
-  # stands before it and no letter, digit or mark of its own follows it.
-  # Rivals: Punctuation, which reads the run as text inside the span, and a
-  # nested span's begin, which the end is tried before. The end's
-  # backreference (\1) fixes the run's length, and only a lookaround at the run
-  # can see its neighbours.
-  STAR_CLOSE: (?:(?<![\s*])\1(?![0-9\p{L}*]))
-  # lookaround: as STAR_CLOSE.
-  SLASH_CLOSE: (?:(?<![\s/])\1(?![0-9\p{L}/]))
-  # lookaround: as STAR_CLOSE.
-  UNDERSCORE_CLOSE: (?:(?<![\s_])\1(?![0-9\p{L}_]))
-  # lookaround: as STAR_CLOSE; a dash before `>` is an arrow's.
-  DASH_CLOSE: (?:(?<![\s-])\1(?![0-9\p{L}\->]))
-  # lookaround: as STAR_CLOSE.
-  CARET_CLOSE: (?:(?<![\s\^])\1(?![0-9\p{L}\^]))
-  # lookaround: as STAR_CLOSE.
-  TILDE_CLOSE: (?:(?<![\s~])\1(?![0-9\p{L}~]))
-  # lookaround: as STAR_CLOSE.
-  COLON_CLOSE: (?:(?<![\s:])\1(?![0-9\p{L}:]))
+  # and the span's end closes at a run of the opener's length (SPAN_CLOSER, \1).
+  # The letter check stands once before every mark's run, since the tree parser
+  # writes each \p{L} out for text beyond ASCII.
+  OPEN_BOUNDARY: (?:(?<![0-9\p{L}]))
+  # lookaround: as OPEN_BOUNDARY.
+  STAR_RUN: (?:(?<![*])[*]+(?=[^\s*]))
+  # lookaround: as OPEN_BOUNDARY; a `/*` opens a block comment and no span, and
+  # a run after a colon that follows a letter or digit is a URL's (`http://`), while
+  # one after a run of colons opens (`::/word/::`).
+  SLASH_RUN: (?:(?<![/])(?<![0-9A-Za-z][:])[/]+(?=[^\s/*]))
+  # lookaround: as OPEN_BOUNDARY.
+  UNDERSCORE_RUN: (?:(?<![_])[_]+(?=[^\s_]))
+  # lookaround: as OPEN_BOUNDARY; one or two dashes open, so `---` stays text
+  # and `->` stays Divert's arrow, and a dash before a number is a minus sign
+  # (`-5`, `-.5`).
+  DASH_RUN: (?:(?<![-])[-]{1,2}(?=[^\s\->0-9])(?![.][0-9]))
+  # lookaround: as OPEN_BOUNDARY.
+  CARET_RUN: (?:(?<![\^])[\^]+(?=[^\s\^]))
+  # lookaround: as OPEN_BOUNDARY; a run of one tilde is text.
+  TILDE_RUN: (?:(?<![~])[~]{2,}(?=[^\s~]))
+  # lookaround: as OPEN_BOUNDARY; a run of one colon is text.
+  COLON_RUN: (?:(?<![:])[:]{2,}(?=[^\s:]))
+  STAR_OPEN: (?:{{OPEN_BOUNDARY}}{{STAR_RUN}})
+  SLASH_OPEN: (?:{{OPEN_BOUNDARY}}{{SLASH_RUN}})
+  UNDERSCORE_OPEN: (?:{{OPEN_BOUNDARY}}{{UNDERSCORE_RUN}})
+  DASH_OPEN: (?:{{OPEN_BOUNDARY}}{{DASH_RUN}})
+  CARET_OPEN: (?:{{OPEN_BOUNDARY}}{{CARET_RUN}})
+  TILDE_OPEN: (?:{{OPEN_BOUNDARY}}{{TILDE_RUN}})
+  COLON_OPEN: (?:{{OPEN_BOUNDARY}}{{COLON_RUN}})
+  SCAN_WORD: (?:{{WORD}})
+  MARK_CHARACTER: "[*/_\\-\\^~:]"
+  ANY_SPAN_OPEN: (?:{{OPEN_BOUNDARY}}(?:{{STAR_RUN}}|{{SLASH_RUN}}|{{UNDERSCORE_RUN}}|{{DASH_RUN}}|{{CARET_RUN}}|{{TILDE_RUN}}|{{COLON_RUN}}))
+  MARK_RUN: (?:[*]+|[/]+|[_]+|[-]+|[\^]+|[~]{2,}|[:]{2,})
+  # lookaround: a run of marks goes on where the mark after it is the mark it
+  # ends with, and a dash goes on into an arrow's `>` (Divert). SPAN_CLOSER and
+  # OTHER_RUN_CLOSES read a run of any mark, so only a look back at the run's
+  # last mark tells which mark may not follow it.
+  MARK_RUN_GOES_ON: (?:(?<=[*])[*]|(?<=[/])[/]|(?<=[_])[_]|(?<=[-])[->]|(?<=[\^])[\^]|(?<=[~])[~]|(?<=[:])[:])
+  # lookaround: as MARK_RUN_GOES_ON, before the run: a run started earlier where
+  # the mark before it is the mark it begins with.
+  MARK_RUN_CAME_BEFORE: (?:(?<=[*])(?=[*])|(?<=[/])(?=[/])|(?<=[_])(?=[_])|(?<=[-])(?=[-])|(?<=[\^])(?=[\^])|(?<=[~])(?=[~])|(?<=[:])(?=[:]))
+  # lookaround: a span closes at a run of exactly its opener's run (\1) that text
+  # precedes and no letter, digit or mark of its own follows; a dash before `>`
+  # is an arrow's. Rivals: Punctuation, which reads the run as text inside the
+  # span, and a nested span's begin, which the end is tried before. The
+  # backreference fixes the run's length, and only a lookaround at the run can
+  # see its neighbours. The begin's scan and the end both read this variable, so
+  # a span ends at the closer its begin found.
+  SPAN_CLOSER: (?:(?=\1)(?<![\s])(?!{{MARK_RUN_CAME_BEFORE}})\1(?![0-9\p{L}]|{{MARK_RUN_GOES_ON}}))
+  # lookaround: a run that would open a span of the opener's mark (\2, the
+  # opener's first mark), whatever its length, where the scan stops: a span
+  # never holds an opener of its own mark, so a closer closes the nearest opener
+  # of its mark before it, and only where the two runs have one length (`*a *b*`
+  # is `*a ` and bold `b`; `**a *b** c*` is `**a ` and bold `b** c`). Each part of
+  # a line of unclosed openers of one mark is then scanned once. Rivals:
+  # SPAN_CLOSER, which the scan tries first at each position, and the nested
+  # spans' begins, which never open at the opener's mark.
+  SAME_SPAN_OPEN: (?:(?=\2){{ANY_SPAN_OPEN}})
+  # lookaround: a run of another mark than the opener's (\2) that could close a
+  # span (as SPAN_CLOSER reads a closer), where a nested span's scan stops: the
+  # span around it closes at a run like it, and a nested span that read past it
+  # would still be open there. So a nested span never holds another span.
+  OTHER_RUN_CLOSES: (?:(?={{MARK_CHARACTER}})(?!\2|{{MARK_RUN_CAME_BEFORE}})(?<![\s]){{MARK_RUN}}(?![0-9\p{L}]|{{MARK_RUN_GOES_ON}}))
+  # lookaround: as SPAN_CLOSER, for the opener of a nested italic that a span's
+  # scan reads whole (_NESTED_SPAN_5_), in group 5.
+  SPAN_CLOSER_5: (?:(?=\5)(?<![\s])(?!{{MARK_RUN_CAME_BEFORE}})\5(?![0-9\p{L}]|{{MARK_RUN_GOES_ON}}))
+  # lookaround: as OTHER_RUN_CLOSES, for a nested italic.
+  OTHER_RUN_CLOSES_SLASH: (?:(?={{MARK_CHARACTER}})(?![/]|{{MARK_RUN_CAME_BEFORE}})(?<![\s]){{MARK_RUN}}(?![0-9\p{L}]|{{MARK_RUN_GOES_ON}}))
+  SCAN_COMMAND_CHARACTER: "[^<>()\\[\\]\\\\/\\r\\n]"
+  # lookaround: a span's scan reads a text command (TextCommand), an image
+  # command (ImageCommand) or an audio command (AudioCommand) whole when nothing
+  # in it could be read otherwise in a choice region: no bracket, which may end
+  # the region, no backslash, block comment opener (SparkdownBlockComment), nested
+  # command or parenthesis. TextCommand ends at the first `>` no `-` precedes.
+  SCAN_COMMAND_TEXT: (?:{{SCAN_COMMAND_CHARACTER}}|[/](?![*]))
+  # lookaround: as SCAN_COMMAND_TEXT.
+  SCAN_TEXT_COMMAND: (?:[<](?!{{WS}}){{SCAN_COMMAND_TEXT}}*(?<![-])[>])
+  SCAN_IMAGE_COMMAND: (?:\[\[{{SCAN_COMMAND_TEXT}}*\]\])
+  SCAN_AUDIO_COMMAND: (?:[(][(]{{SCAN_COMMAND_TEXT}}*[)][)])
+  # lookaround: TextCommand, ImageCommand and AudioCommand open where their
+  # closer follows, as these read them; a `<`, `[[` or `((` before none is text.
+  # Telling takes a search for the closer at each, as those rules make outside a
+  # span.
+  TEXT_COMMAND_AFTER_OPEN: (?:(?!{{WS}}){{TEXT_COMMAND_CONTENT}}[>])
+  # lookaround: as TEXT_COMMAND_AFTER_OPEN.
+  SCAN_NOT_A_COMMAND: (?:[<](?!{{TEXT_COMMAND_AFTER_OPEN}})|\[(?!\[{{SPAN_DOUBLE_BRACKET_TEXT}}*\]\])|[(](?![(]{{SPAN_DOUBLE_PAREN_TEXT}}*[)][)]))
+  # lookaround: a Luau long string or block comment of level 1 ends at its
+  # first `]=]` (LuauString, LuauComment), which its text leaves to it, as
+  # SPAN_DOUBLE_BRACKET_TEXT leaves a level 0 one its `]]`.
+  SCAN_LONG_TEXT_1: (?:[^\]\r\n]|\](?!=\]))
+  SCAN_LONG_BRACKETS: (?:\[\[{{SPAN_DOUBLE_BRACKET_TEXT}}*\]\]|\[=\[{{SCAN_LONG_TEXT_1}}*\]=\])
+  # lookaround: a whole Luau word (LUAU_NAME_END) that ends an interpolation
+  # before its `}` (LUAU_NOT_BRACE_CLOSER) or opens a statement, declaration or
+  # alternator (LuauExpressionDeclarations, LuauAlternatorBlocks,
+  # LuauTernaryExpression, LuauReturnStatement) whose end may lie past the `}`.
+  # Rival: SCAN_LUAU_NAME, which reads any other word; a word is read whole, so
+  # only a look at its first letter tells it from a name.
+  SCAN_LUAU_KEYWORD: (?:(?:animation|break|chain|component|const|continue|cycle|define|do|else|elseif|end|export|for|framing|function|goto|if|in|layout|local|match|morph|new|plural|queue|repeat|return|screen|shuffle|store|stream|style|theme|then|type|until|while){{LUAU_NAME_END}})
+  # lookaround: a Luau name read whole (LUAU_NAME_END), so no keyword hides
+  # inside a word the scan has split. Rival: SCAN_LUAU_KEYWORD.
+  SCAN_LUAU_NAME: (?:(?!{{SCAN_LUAU_KEYWORD}})[a-zA-Z_][a-zA-Z0-9_]*{{LUAU_NAME_END}})
+  SCAN_LUAU_FRACTION: (?:[.][0-9_]*)
+  SCAN_LUAU_EXPONENT: (?:[eE][\+\-]?_*[0-9][0-9_]*{{SCAN_LUAU_FRACTION}}?)
+  SCAN_LUAU_DECIMAL: (?:[0-9][0-9_]*{{SCAN_LUAU_FRACTION}}?|[.][0-9][0-9_]*)
+  # lookaround: a whole Luau number, as LuauNumericHex, LuauNumericBinary and
+  # LuauNumericDecimal read it, with no letter, digit, underscore or dot after it,
+  # so no shorter reading of it is tried and its tail never reads as a name that
+  # an index could follow.
+  SCAN_LUAU_NUMBER: (?:(?:0_*[xX]_*[0-9a-fA-F_]*{{SCAN_LUAU_EXPONENT}}?|0_*[bB][01_]+{{SCAN_LUAU_EXPONENT}}?|{{SCAN_LUAU_DECIMAL}}{{SCAN_LUAU_EXPONENT}}?)(?![0-9A-Za-z_.]))
+  SCAN_LUAU_DOUBLE_QUOTED: (?:["](?:[^"\\{}\r\n]|[\\][^\r\n{}])*["])
+  SCAN_LUAU_SINGLE_QUOTED: (?:['](?:[^'\\{}\r\n]|[\\][^\r\n{}])*['])
+  SCAN_LUAU_BACKTICK_QUOTED: (?:[`](?:[^`\\{}\r\n]|[\\][^\r\n{}])*[`])
+  # lookaround: a piece of Luau code that ends where
+  # LuauInterpolatedStringExpression, LuauTable and LuauParenthetical read it to
+  # end, and opens nothing that reads on past their closer: a name, a number,
+  # whitespace, a string in quotes or backticks holding no brace
+  # (LuauDoubleQuotedStringInterpolation and LuauInterpolatedString read a brace
+  # in one), a long string or block comment (LuauString, LuauBlockComment) and an
+  # operator. A `--` with no long bracket (LuauLineComment), a lone `=`
+  # (LuauAssignmentOperation, LuauExplicitStatementMark), `<<`
+  # (LuauGenericsInstantiation), a colon (LuauTypeCastOperation,
+  # LuauTypeAnnotationOperation), an arrow (LuauDivertTargetLiteral), `@`
+  # (LuauRegexLiteral, LuauAttribute), a backslash and any other character are
+  # pieces no step takes. A number is read whole (SCAN_LUAU_NUMBER).
+  SCAN_LUAU_ATOM: (?:{{SCAN_LUAU_NAME}}|{{SCAN_LUAU_NUMBER}}|{{WS}}|{{SCAN_LUAU_DOUBLE_QUOTED}}|{{SCAN_LUAU_SINGLE_QUOTED}}|{{SCAN_LUAU_BACKTICK_QUOTED}}|(?:[-][-])?{{SCAN_LONG_BRACKETS}}|[=~<>]=|[+*/%^#.,;>]|[-](?![->])|[<](?![<]))
+  # lookaround: a piece of a table the scan reads (SCAN_LUAU_TABLE_1 to _4): a
+  # number, whitespace, a quoted string holding no brace or an operator, as
+  # SCAN_LUAU_ATOM reads them, and no name, which keeps the nested tables'
+  # expansion small.
+  SCAN_LUAU_TABLE_ATOM: (?:{{SCAN_LUAU_NUMBER}}|{{WS}}|{{SCAN_LUAU_DOUBLE_QUOTED}}|{{SCAN_LUAU_SINGLE_QUOTED}}|[+*/%^#.,;]|[-](?![-]))
+  SCAN_LUAU_TABLE_1: (?:[{]{{SCAN_LUAU_TABLE_ATOM}}*[}])
+  SCAN_LUAU_TABLE_2: (?:[{](?:{{SCAN_LUAU_TABLE_ATOM}}|{{SCAN_LUAU_TABLE_1}})*[}])
+  SCAN_LUAU_TABLE_3: (?:[{](?:{{SCAN_LUAU_TABLE_ATOM}}|{{SCAN_LUAU_TABLE_2}})*[}])
+  SCAN_LUAU_TABLE_4: (?:[{](?:{{SCAN_LUAU_TABLE_ATOM}}|{{SCAN_LUAU_TABLE_3}})*[}])
+  # lookaround: an index of pieces (LuauPropertyIndexer), which is no long string
+  # (LuauString).
+  SCAN_LUAU_INDEX: (?:\[(?![\[=]){{SCAN_LUAU_ATOM}}*\])
+  # lookaround: a name and its indexes and method calls (`x:upper(`), as
+  # LuauAccessPath reads them; a colon anywhere else opens a type annotation
+  # (LuauTypeAnnotationOperation), which SCAN_LUAU_ATOM refuses. After a
+  # literal (`true`, `nil`), a number or an operator a `[` is no index, and the
+  # interpolation ends at its `]` (LUAU_NOT_BRACE_CLOSER). A name right after a
+  # digit, or after a digit and a dot, is the tail of a number (LuauNumber:
+  # `1e2`, `0x1`, `1_2`), whose `[` is no index either.
+  SCAN_LUAU_ACCESS: (?:(?<![0-9])(?<![0-9][.])(?!{{SCAN_LUAU_LITERAL_WORD}}){{SCAN_LUAU_NAME}}{{SCAN_LUAU_ACCESS_STEP}}+)
+  SCAN_LUAU_LITERAL_WORD: (?:(?:true|false|nil|and|or|not){{LUAU_NAME_END}})
+  SCAN_LUAU_ACCESS_STEP: (?:{{SCAN_LUAU_INDEX}}|{{SCAN_LUAU_METHOD}})
+  # lookaround: as SCAN_LUAU_ACCESS; a method's name is a name that is no literal
+  # (LUAU_IDENTIFIER), read only before its call's parenthesis.
+  SCAN_LUAU_METHOD: (?:[:](?!{{SCAN_LUAU_LITERAL_WORD}}){{SCAN_LUAU_NAME}}(?=[(]))
+  # lookaround: a parenthetical (LuauParenthetical) of pieces with its indexes
+  # (LuauChainedPropertyAccess), or a table (LuauTable) of table pieces and
+  # tables up to four deep, each ending at its own closer and closing nothing
+  # early. Inside an interpolation a `{` is a table, since
+  # LuauFunctionCallShorthand opens only where an interpolation would.
+  SCAN_LUAU_GROUP: (?:[(]{{SCAN_LUAU_ATOM}}*[)]{{SCAN_LUAU_INDEX}}*|{{SCAN_LUAU_TABLE_4}})
+  SCAN_LUAU_PART: (?:{{SCAN_LUAU_ACCESS}}|{{SCAN_LUAU_ATOM}}|{{SCAN_LUAU_GROUP}})
+  # lookaround: an interpolation LuauInterpolatedStringExpression reads to its
+  # `}` (an empty `{}` is none), whose pieces and groups close nothing early and
+  # whose parentheticals and indexes hold no group, or a call
+  # LuauFunctionCallShorthand reads to its `}}`, holding pieces alone.
+  # CHOICE_PLAIN_INTERPOLATION reads each to the same `}` or not at all, and
+  # any other `{` is one the scan cannot follow.
+  SCAN_INTERPOLATION: (?:[{](?![{}]){{SCAN_LUAU_PART}}*[}]|[{][{]{{SCAN_LUAU_ATOM}}*[}][}])
+  # lookaround: as SCAN_INTERPOLATION, holding pieces alone.
+  SCAN_NESTED_INTERPOLATION: (?:[{](?![{}]){{SCAN_LUAU_ATOM}}*[}])
+  # lookaround: an escape (Escape, CHOICE_START_TEXT_ESCAPE and its siblings) is
+  # a backslash and the character after it, except a dash that begins an arrow,
+  # where a choice region's escape takes the backslash alone and the arrow ends
+  # the region (CHOICE_START_TEXT_END).
+  OUTER_SPAN_SCAN_PIECE: (?:{{SCAN_WORD}}|{{WS}}+|[\\](?![-][>])[^\s]|{{SCAN_INTERPOLATION}}|{{BLOCK_COMMENT_CLOSED}}|{{SCAN_TEXT_COMMAND}}|{{SCAN_IMAGE_COMMAND}}|{{SCAN_AUDIO_COMMAND}}|{{SCAN_NOT_A_COMMAND}})
+  # lookaround: as OUTER_SPAN_SCAN_PIECE, for a span another span holds, which
+  # reads an interpolation of pieces alone (SCAN_NESTED_INTERPOLATION).
+  SPAN_SCAN_PIECE: (?:{{SCAN_WORD}}|{{WS}}+|[\\](?![-][>])[^\s]|{{SCAN_NESTED_INTERPOLATION}}|{{BLOCK_COMMENT_CLOSED}}|{{SCAN_TEXT_COMMAND}}|{{SCAN_IMAGE_COMMAND}}|{{SCAN_AUDIO_COMMAND}}|{{SCAN_NOT_A_COMMAND}})
+  # lookaround: as OUTER_SPAN_SCAN_PIECE, in a choice region, whose text reads an
+  # interpolation CHOICE_PLAIN_INTERPOLATION keeps whole as one unit before any
+  # other reading (CHOICE_START_SPAN_CHARACTER and its siblings), and leaves
+  # one it cannot keep to the Luau rules (CHOICE_READ_INTERPOLATION), which
+  # SCAN_INTERPOLATION reads.
+  CHOICE_SPAN_SCAN_PIECE: (?:{{SCAN_WORD}}|{{WS}}+|[\\](?![-][>])[^\s]|{{CHOICE_PLAIN_INTERPOLATION}}|{{SCAN_INTERPOLATION}}|{{BLOCK_COMMENT_CLOSED}}|{{SCAN_TEXT_COMMAND}}|{{SCAN_IMAGE_COMMAND}}|{{SCAN_AUDIO_COMMAND}}|{{SCAN_NOT_A_COMMAND}})
+  SPAN_SCAN_CHARACTER: "[^\\r\\n{<\\[(]"
+  # lookaround: as _CODE_SPAN_2_, in group 4.
+  CODE_SPAN_OTHER_RUN_4: (?:(?!\4{{BACKTICK_RUN_END}})[`]+(?![`]))
+  CODE_SPAN_BODY_4: (?:(?:{{RAW_CHARACTER}}|{{CODE_SPAN_OTHER_RUN_4}})+)
+  # lookaround: as _CODE_SPAN_2_, in group 4.
+  CODE_SPAN_TEXT_4: (?:{{CODE_SPAN_BODY_4}}\4(?![`]))
+  # lookaround: as _CODE_SPAN_2_, in group 4.
+  _CODE_SPAN_4_: (?:(?<![`])([`]+)(?![`])(?:{{CODE_SPAN_TEXT_4}}|(?!{{CODE_SPAN_TEXT_4}}))|{{CODE_SPAN_RUN_TEXT}})
+  # lookaround: as _CODE_SPAN_2_, in group 7.
+  CODE_SPAN_OTHER_RUN_7: (?:(?!\7{{BACKTICK_RUN_END}})[`]+(?![`]))
+  CODE_SPAN_BODY_7: (?:(?:{{RAW_CHARACTER}}|{{CODE_SPAN_OTHER_RUN_7}})+)
+  # lookaround: as _CODE_SPAN_2_, in group 7.
+  CODE_SPAN_TEXT_7: (?:{{CODE_SPAN_BODY_7}}\7(?![`]))
+  # lookaround: as _CODE_SPAN_2_, in group 7.
+  _CODE_SPAN_7_: (?:(?<![`])([`]+)(?![`])(?:{{CODE_SPAN_TEXT_7}}|(?!{{CODE_SPAN_TEXT_7}}))|{{CODE_SPAN_RUN_TEXT}})
+  # lookaround: the scan takes the unit at its position and no other: a
+  # lookahead never gives back what it matched, so a scan that meets no closer
+  # is refused in one pass, never by reading the units another way. A unit a span
+  # reads whole is one step, so a mark inside it closes nothing: a code span
+  # (Raw, as _CODE_SPAN_4_ reads it in group 4), an escape of any character but
+  # whitespace (Escape and each choice region's escape), an interpolation
+  # (SCAN_NESTED_INTERPOLATION), a block comment closed on its line
+  # (SparkdownBlockComment) and a command (SCAN_TEXT_COMMAND and its siblings),
+  # all in SPAN_SCAN_PIECE; a span no span holds reads interpolations further
+  # (OUTER_SPAN_SCAN_PIECE, CHOICE_SPAN_SCAN_PIECE). A word is one step, as Word
+  # reads it (SCAN_WORD), so the scan looks for a closer and the region's end,
+  # such as an arm's `end`, only where the span's end is tried. A run of
+  # whitespace is one step, so the region's end, which may begin with
+  # whitespace, is looked for once before it. A `{`
+  # that starts no interpolation the pieces read, or a command those do not
+  # read whole, is a unit the scan cannot follow, and no step takes it
+  # (SPAN_SCAN_CHARACTER), so the scan stops there and the mark is text.
+  _SPAN_STEP_3_: (?:(?=({{SPAN_SCAN_PIECE}}|{{_CODE_SPAN_4_}}|{{SPAN_SCAN_CHARACTER}}))\3)
+  # lookaround: as _SPAN_STEP_3_, inside _NESTED_SPAN_5_, whose groups follow the
+  # begin's own four.
+  _SPAN_STEP_6_: (?:(?=({{SPAN_SCAN_PIECE}}|{{_CODE_SPAN_7_}}|{{SPAN_SCAN_CHARACTER}}))\6)
+  # lookaround: a span opens where its closer (SPAN_CLOSER) follows before the
+  # end of its text (SPAN_END) and before a run that opens a span of its mark
+  # (SAME_SPAN_OPEN). Rivals: Punctuation, which reads the mark as text, and the
+  # end, which a Scoped rule cannot give back once its begin has opened. A
+  # nested italic the span holds is read whole (_NESTED_SPAN_5_), since the
+  # span's end is not tried while it is open and its closer, a slash, could read
+  # as a comment's start with what follows. A nested span of another mark is
+  # read unit by unit: it closes before any closer of another mark, so no closer
+  # or region end the scan finds inside it is one the span's rules miss. The
+  # begin's groups are the opener (1), its mark (2), the scan's unit (3), a code
+  # span's run (4) and the nested italic's (5 to 7). Each region's spans read
+  # the shared variables with that region's end.
+  _SPAN_CLOSES_AHEAD_: (?:(?:(?!{{SPAN_END}}|{{SAME_SPAN_OPEN}})(?=({{OUTER_SPAN_SCAN_PIECE}}|{{_CODE_SPAN_4_}}|{{_NESTED_SPAN_5_}}|{{SPAN_SCAN_CHARACTER}}))\3)*?{{SPAN_CLOSER}})
+  # lookaround: a nested italic a span's scan reads whole, from its opener (5)
+  # to its closer, as _NESTED_SPAN_CLOSES_AHEAD_ finds them, stopping too at an
+  # opener of the outer span's mark (SAME_SPAN_OPEN), as the outer scan does.
+  _NESTED_SPAN_5_: (?:({{SLASH_OPEN}})(?:(?!{{SPAN_END}}|{{SLASH_OPEN}}|{{SAME_SPAN_OPEN}}|{{OTHER_RUN_CLOSES_SLASH}}){{_SPAN_STEP_6_}})*?{{SPAN_CLOSER_5}})
+  # lookaround: as _SPAN_CLOSES_AHEAD_, inside another span, where the scan also
+  # stops at a run of another mark that could close a span (OTHER_RUN_CLOSES).
+  _NESTED_SPAN_CLOSES_AHEAD_: (?:(?:(?!{{SPAN_END}}|{{SAME_SPAN_OPEN}}|{{OTHER_RUN_CLOSES}}){{_SPAN_STEP_3_}})*?{{SPAN_CLOSER}})
+  # lookaround: as _SPAN_CLOSES_AHEAD_, in a one-line alternator's arm (ARM_SPAN_END).
+  _ARM_SPAN_CLOSES_AHEAD_: (?:(?:(?!{{ARM_SPAN_END}}|{{SAME_SPAN_OPEN}})(?=({{OUTER_SPAN_SCAN_PIECE}}|{{_CODE_SPAN_4_}}|{{_ARM_NESTED_SPAN_5_}}|{{SPAN_SCAN_CHARACTER}}))\3)*?{{SPAN_CLOSER}})
+  # lookaround: as _NESTED_SPAN_5_, in a one-line alternator's arm (ARM_SPAN_END).
+  _ARM_NESTED_SPAN_5_: (?:({{SLASH_OPEN}})(?:(?!{{ARM_SPAN_END}}|{{SLASH_OPEN}}|{{SAME_SPAN_OPEN}}|{{OTHER_RUN_CLOSES_SLASH}}){{_SPAN_STEP_6_}})*?{{SPAN_CLOSER_5}})
+  # lookaround: as _NESTED_SPAN_CLOSES_AHEAD_, in a one-line alternator's arm (ARM_SPAN_END).
+  _ARM_NESTED_SPAN_CLOSES_AHEAD_: (?:(?:(?!{{ARM_SPAN_END}}|{{SAME_SPAN_OPEN}}|{{OTHER_RUN_CLOSES}}){{_SPAN_STEP_3_}})*?{{SPAN_CLOSER}})
+  # lookaround: as _SPAN_CLOSES_AHEAD_, in a glued alternator's arm (GLUED_ARM_SPAN_END).
+  _GLUED_ARM_SPAN_CLOSES_AHEAD_: (?:(?:(?!{{GLUED_ARM_SPAN_END}}|{{SAME_SPAN_OPEN}})(?=({{OUTER_SPAN_SCAN_PIECE}}|{{_CODE_SPAN_4_}}|{{_GLUED_ARM_NESTED_SPAN_5_}}|{{SPAN_SCAN_CHARACTER}}))\3)*?{{SPAN_CLOSER}})
+  # lookaround: as _NESTED_SPAN_5_, in a glued alternator's arm (GLUED_ARM_SPAN_END).
+  _GLUED_ARM_NESTED_SPAN_5_: (?:({{SLASH_OPEN}})(?:(?!{{GLUED_ARM_SPAN_END}}|{{SLASH_OPEN}}|{{SAME_SPAN_OPEN}}|{{OTHER_RUN_CLOSES_SLASH}}){{_SPAN_STEP_6_}})*?{{SPAN_CLOSER_5}})
+  # lookaround: as _NESTED_SPAN_CLOSES_AHEAD_, in a glued alternator's arm (GLUED_ARM_SPAN_END).
+  _GLUED_ARM_NESTED_SPAN_CLOSES_AHEAD_: (?:(?:(?!{{GLUED_ARM_SPAN_END}}|{{SAME_SPAN_OPEN}}|{{OTHER_RUN_CLOSES}}){{_SPAN_STEP_3_}})*?{{SPAN_CLOSER}})
+  # lookaround: as _SPAN_CLOSES_AHEAD_, in ChoiceStartText (CHOICE_START_SPAN_END).
+  _CHOICE_START_SPAN_CLOSES_AHEAD_: (?:(?:(?!{{CHOICE_START_SPAN_END}}|{{SAME_SPAN_OPEN}})(?=({{CHOICE_SPAN_SCAN_PIECE}}|{{_CODE_SPAN_4_}}|{{_CHOICE_START_NESTED_SPAN_5_}}|{{SPAN_SCAN_CHARACTER}}))\3)*?{{SPAN_CLOSER}})
+  # lookaround: as _NESTED_SPAN_5_, in ChoiceStartText (CHOICE_START_SPAN_END).
+  _CHOICE_START_NESTED_SPAN_5_: (?:({{SLASH_OPEN}})(?:(?!{{CHOICE_START_SPAN_END}}|{{SLASH_OPEN}}|{{SAME_SPAN_OPEN}}|{{OTHER_RUN_CLOSES_SLASH}}){{_SPAN_STEP_6_}})*?{{SPAN_CLOSER_5}})
+  # lookaround: as _NESTED_SPAN_CLOSES_AHEAD_, in ChoiceStartText (CHOICE_START_SPAN_END).
+  _CHOICE_START_NESTED_SPAN_CLOSES_AHEAD_: (?:(?:(?!{{CHOICE_START_SPAN_END}}|{{SAME_SPAN_OPEN}}|{{OTHER_RUN_CLOSES}}){{_SPAN_STEP_3_}})*?{{SPAN_CLOSER}})
+  # lookaround: as _SPAN_CLOSES_AHEAD_, in ChoiceOnlyText (CHOICE_ONLY_SPAN_END).
+  _CHOICE_ONLY_SPAN_CLOSES_AHEAD_: (?:(?:(?!{{CHOICE_ONLY_SPAN_END}}|{{SAME_SPAN_OPEN}})(?=({{CHOICE_SPAN_SCAN_PIECE}}|{{_CODE_SPAN_4_}}|{{_CHOICE_ONLY_NESTED_SPAN_5_}}|{{SPAN_SCAN_CHARACTER}}))\3)*?{{SPAN_CLOSER}})
+  # lookaround: as _NESTED_SPAN_5_, in ChoiceOnlyText (CHOICE_ONLY_SPAN_END).
+  _CHOICE_ONLY_NESTED_SPAN_5_: (?:({{SLASH_OPEN}})(?:(?!{{CHOICE_ONLY_SPAN_END}}|{{SLASH_OPEN}}|{{SAME_SPAN_OPEN}}|{{OTHER_RUN_CLOSES_SLASH}}){{_SPAN_STEP_6_}})*?{{SPAN_CLOSER_5}})
+  # lookaround: as _NESTED_SPAN_CLOSES_AHEAD_, in ChoiceOnlyText (CHOICE_ONLY_SPAN_END).
+  _CHOICE_ONLY_NESTED_SPAN_CLOSES_AHEAD_: (?:(?:(?!{{CHOICE_ONLY_SPAN_END}}|{{SAME_SPAN_OPEN}}|{{OTHER_RUN_CLOSES}}){{_SPAN_STEP_3_}})*?{{SPAN_CLOSER}})
+  # lookaround: as _SPAN_CLOSES_AHEAD_, in ChoiceInnerText (CHOICE_INNER_SPAN_END).
+  _CHOICE_INNER_SPAN_CLOSES_AHEAD_: (?:(?:(?!{{CHOICE_INNER_SPAN_END}}|{{SAME_SPAN_OPEN}})(?=({{CHOICE_SPAN_SCAN_PIECE}}|{{_CODE_SPAN_4_}}|{{_CHOICE_INNER_NESTED_SPAN_5_}}|{{SPAN_SCAN_CHARACTER}}))\3)*?{{SPAN_CLOSER}})
+  # lookaround: as _NESTED_SPAN_5_, in ChoiceInnerText (CHOICE_INNER_SPAN_END).
+  _CHOICE_INNER_NESTED_SPAN_5_: (?:({{SLASH_OPEN}})(?:(?!{{CHOICE_INNER_SPAN_END}}|{{SLASH_OPEN}}|{{SAME_SPAN_OPEN}}|{{OTHER_RUN_CLOSES_SLASH}}){{_SPAN_STEP_6_}})*?{{SPAN_CLOSER_5}})
+  # lookaround: as _NESTED_SPAN_CLOSES_AHEAD_, in ChoiceInnerText (CHOICE_INNER_SPAN_END).
+  _CHOICE_INNER_NESTED_SPAN_CLOSES_AHEAD_: (?:(?:(?!{{CHOICE_INNER_SPAN_END}}|{{SAME_SPAN_OPEN}}|{{OTHER_RUN_CLOSES}}){{_SPAN_STEP_3_}})*?{{SPAN_CLOSER}})
   # lookaround: Raw's text runs to the line's end or a chain mark that ends the
   # line; a `>`, a comment opener or a bar inside a code span is its text, so
   # Raw stops at RAW_END where a styled span stops at SPAN_END.
@@ -1634,7 +1867,7 @@ repository:
   ChoiceStartUnderline:
     tag: link
     name: markup.other.underline.sd
-    begin: ({{UNDERSCORE_OPEN}})(?!{{CHOICE_START_SPAN_END}})
+    begin: ((?=([_])){{UNDERSCORE_OPEN}})(?={{_CHOICE_START_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -1642,14 +1875,14 @@ repository:
     patterns:
       - { include: "#ChoiceStartSpanContent" }
       - { include: "#ChoiceStartRaw" }
-      - { include: "#ChoiceStartBold" }
-      - { include: "#ChoiceStartItalic" }
-      - { include: "#ChoiceStartStrikethrough" }
-      - { include: "#ChoiceStartCentered" }
-      - { include: "#ChoiceStartEmphasisTilde" }
-      - { include: "#ChoiceStartEmphasisColon" }
+      - { include: "#ChoiceStartNestedBold" }
+      - { include: "#ChoiceStartNestedItalic" }
+      - { include: "#ChoiceStartNestedStrikethrough" }
+      - { include: "#ChoiceStartNestedCentered" }
+      - { include: "#ChoiceStartNestedEmphasisTilde" }
+      - { include: "#ChoiceStartNestedEmphasisColon" }
       - { include: "#ChoiceStartSpanRest" }
-    end: ({{UNDERSCORE_CLOSE}})|(?={{CHOICE_START_SPAN_END}})
+    end: ({{SPAN_CLOSER}})|(?={{CHOICE_START_SPAN_END}})
     endCaptures:
       1:
         patterns:
@@ -1660,7 +1893,7 @@ repository:
   ChoiceStartBold:
     tag: strong
     name: markup.other.bold.sd
-    begin: ({{STAR_OPEN}})(?!{{CHOICE_START_SPAN_END}})
+    begin: ((?=([*])){{STAR_OPEN}})(?={{_CHOICE_START_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -1668,14 +1901,14 @@ repository:
     patterns:
       - { include: "#ChoiceStartSpanContent" }
       - { include: "#ChoiceStartRaw" }
-      - { include: "#ChoiceStartUnderline" }
-      - { include: "#ChoiceStartItalic" }
-      - { include: "#ChoiceStartStrikethrough" }
-      - { include: "#ChoiceStartCentered" }
-      - { include: "#ChoiceStartEmphasisTilde" }
-      - { include: "#ChoiceStartEmphasisColon" }
+      - { include: "#ChoiceStartNestedUnderline" }
+      - { include: "#ChoiceStartNestedItalic" }
+      - { include: "#ChoiceStartNestedStrikethrough" }
+      - { include: "#ChoiceStartNestedCentered" }
+      - { include: "#ChoiceStartNestedEmphasisTilde" }
+      - { include: "#ChoiceStartNestedEmphasisColon" }
       - { include: "#ChoiceStartSpanRest" }
-    end: ({{STAR_CLOSE}})|(?={{CHOICE_START_SPAN_END}})
+    end: ({{SPAN_CLOSER}})|(?={{CHOICE_START_SPAN_END}})
     endCaptures:
       1:
         patterns:
@@ -1686,7 +1919,7 @@ repository:
   ChoiceStartItalic:
     tag: emphasis
     name: markup.other.italic.sd
-    begin: ({{SLASH_OPEN}})(?!{{CHOICE_START_SPAN_END}})
+    begin: ((?=([/])){{SLASH_OPEN}})(?={{_CHOICE_START_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -1694,14 +1927,14 @@ repository:
     patterns:
       - { include: "#ChoiceStartSpanContent" }
       - { include: "#ChoiceStartRaw" }
-      - { include: "#ChoiceStartUnderline" }
-      - { include: "#ChoiceStartBold" }
-      - { include: "#ChoiceStartStrikethrough" }
-      - { include: "#ChoiceStartCentered" }
-      - { include: "#ChoiceStartEmphasisTilde" }
-      - { include: "#ChoiceStartEmphasisColon" }
+      - { include: "#ChoiceStartNestedUnderline" }
+      - { include: "#ChoiceStartNestedBold" }
+      - { include: "#ChoiceStartNestedStrikethrough" }
+      - { include: "#ChoiceStartNestedCentered" }
+      - { include: "#ChoiceStartNestedEmphasisTilde" }
+      - { include: "#ChoiceStartNestedEmphasisColon" }
       - { include: "#ChoiceStartSpanRest" }
-    end: ({{SLASH_CLOSE}})|(?={{CHOICE_START_SPAN_END}})
+    end: ({{SPAN_CLOSER}})|(?={{CHOICE_START_SPAN_END}})
     endCaptures:
       1:
         patterns:
@@ -1712,7 +1945,7 @@ repository:
   ChoiceStartStrikethrough:
     tag: strikethrough
     name: markup.other.strikethrough.sd
-    begin: ({{DASH_OPEN}})(?!{{CHOICE_START_SPAN_END}})
+    begin: ((?=([-])){{DASH_OPEN}})(?={{_CHOICE_START_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -1720,14 +1953,14 @@ repository:
     patterns:
       - { include: "#ChoiceStartSpanContent" }
       - { include: "#ChoiceStartRaw" }
-      - { include: "#ChoiceStartUnderline" }
-      - { include: "#ChoiceStartBold" }
-      - { include: "#ChoiceStartItalic" }
-      - { include: "#ChoiceStartCentered" }
-      - { include: "#ChoiceStartEmphasisTilde" }
-      - { include: "#ChoiceStartEmphasisColon" }
+      - { include: "#ChoiceStartNestedUnderline" }
+      - { include: "#ChoiceStartNestedBold" }
+      - { include: "#ChoiceStartNestedItalic" }
+      - { include: "#ChoiceStartNestedCentered" }
+      - { include: "#ChoiceStartNestedEmphasisTilde" }
+      - { include: "#ChoiceStartNestedEmphasisColon" }
       - { include: "#ChoiceStartSpanRest" }
-    end: ({{DASH_CLOSE}})|(?={{CHOICE_START_SPAN_END}})
+    end: ({{SPAN_CLOSER}})|(?={{CHOICE_START_SPAN_END}})
     endCaptures:
       1:
         patterns:
@@ -1738,7 +1971,7 @@ repository:
   ChoiceStartCentered:
     tag: monospace
     name: constant.character.escape.centered.sd
-    begin: ({{CARET_OPEN}})(?!{{CHOICE_START_SPAN_END}})
+    begin: ((?=([\^])){{CARET_OPEN}})(?={{_CHOICE_START_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -1746,14 +1979,14 @@ repository:
     patterns:
       - { include: "#ChoiceStartSpanContent" }
       - { include: "#ChoiceStartRaw" }
-      - { include: "#ChoiceStartUnderline" }
-      - { include: "#ChoiceStartBold" }
-      - { include: "#ChoiceStartItalic" }
-      - { include: "#ChoiceStartStrikethrough" }
-      - { include: "#ChoiceStartEmphasisTilde" }
-      - { include: "#ChoiceStartEmphasisColon" }
+      - { include: "#ChoiceStartNestedUnderline" }
+      - { include: "#ChoiceStartNestedBold" }
+      - { include: "#ChoiceStartNestedItalic" }
+      - { include: "#ChoiceStartNestedStrikethrough" }
+      - { include: "#ChoiceStartNestedEmphasisTilde" }
+      - { include: "#ChoiceStartNestedEmphasisColon" }
       - { include: "#ChoiceStartSpanRest" }
-    end: ({{CARET_CLOSE}})|(?={{CHOICE_START_SPAN_END}})
+    end: ({{SPAN_CLOSER}})|(?={{CHOICE_START_SPAN_END}})
     endCaptures:
       1:
         patterns:
@@ -1764,7 +1997,7 @@ repository:
   ChoiceStartEmphasisTilde:
     tag: quote
     name: markup.emphasis.tilde.sd
-    begin: ({{TILDE_OPEN}})(?!{{CHOICE_START_SPAN_END}})
+    begin: ((?=([~])){{TILDE_OPEN}})(?={{_CHOICE_START_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -1772,14 +2005,14 @@ repository:
     patterns:
       - { include: "#ChoiceStartSpanContent" }
       - { include: "#ChoiceStartRaw" }
-      - { include: "#ChoiceStartUnderline" }
-      - { include: "#ChoiceStartBold" }
-      - { include: "#ChoiceStartItalic" }
-      - { include: "#ChoiceStartStrikethrough" }
-      - { include: "#ChoiceStartCentered" }
-      - { include: "#ChoiceStartEmphasisColon" }
+      - { include: "#ChoiceStartNestedUnderline" }
+      - { include: "#ChoiceStartNestedBold" }
+      - { include: "#ChoiceStartNestedItalic" }
+      - { include: "#ChoiceStartNestedStrikethrough" }
+      - { include: "#ChoiceStartNestedCentered" }
+      - { include: "#ChoiceStartNestedEmphasisColon" }
       - { include: "#ChoiceStartSpanRest" }
-    end: ({{TILDE_CLOSE}})|(?={{CHOICE_START_SPAN_END}})
+    end: ({{SPAN_CLOSER}})|(?={{CHOICE_START_SPAN_END}})
     endCaptures:
       1:
         patterns:
@@ -1790,7 +2023,7 @@ repository:
   ChoiceStartEmphasisColon:
     tag: quote
     name: markup.emphasis.colon.sd
-    begin: ({{COLON_OPEN}})(?!{{CHOICE_START_SPAN_END}})
+    begin: ((?=([:])){{COLON_OPEN}})(?={{_CHOICE_START_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -1798,14 +2031,154 @@ repository:
     patterns:
       - { include: "#ChoiceStartSpanContent" }
       - { include: "#ChoiceStartRaw" }
-      - { include: "#ChoiceStartUnderline" }
-      - { include: "#ChoiceStartBold" }
-      - { include: "#ChoiceStartItalic" }
-      - { include: "#ChoiceStartStrikethrough" }
-      - { include: "#ChoiceStartCentered" }
-      - { include: "#ChoiceStartEmphasisTilde" }
+      - { include: "#ChoiceStartNestedUnderline" }
+      - { include: "#ChoiceStartNestedBold" }
+      - { include: "#ChoiceStartNestedItalic" }
+      - { include: "#ChoiceStartNestedStrikethrough" }
+      - { include: "#ChoiceStartNestedCentered" }
+      - { include: "#ChoiceStartNestedEmphasisTilde" }
       - { include: "#ChoiceStartSpanRest" }
-    end: ({{COLON_CLOSE}})|(?={{CHOICE_START_SPAN_END}})
+    end: ({{SPAN_CLOSER}})|(?={{CHOICE_START_SPAN_END}})
+    endCaptures:
+      1:
+        patterns:
+          - { include: "#SpanCloseMark" }
+
+  # lookaround: as NestedUnderline's, in ChoiceStartText, whose end
+  # (CHOICE_START_SPAN_END) the span opens before and stops at too.
+  ChoiceStartNestedUnderline:
+    tag: link
+    name: markup.other.underline.sd
+    begin: ((?=([_])){{UNDERSCORE_OPEN}})(?={{_CHOICE_START_NESTED_SPAN_CLOSES_AHEAD_}})
+    beginCaptures:
+      1:
+        patterns:
+          - { include: "#SpanOpenMark" }
+    patterns:
+      - { include: "#ChoiceStartSpanContent" }
+      - { include: "#ChoiceStartRaw" }
+      - { include: "#ChoiceStartSpanRest" }
+    end: ({{SPAN_CLOSER}})|(?={{CHOICE_START_SPAN_END}})
+    endCaptures:
+      1:
+        patterns:
+          - { include: "#SpanCloseMark" }
+
+  # lookaround: as NestedBold's, in ChoiceStartText, whose end
+  # (CHOICE_START_SPAN_END) the span opens before and stops at too.
+  ChoiceStartNestedBold:
+    tag: strong
+    name: markup.other.bold.sd
+    begin: ((?=([*])){{STAR_OPEN}})(?={{_CHOICE_START_NESTED_SPAN_CLOSES_AHEAD_}})
+    beginCaptures:
+      1:
+        patterns:
+          - { include: "#SpanOpenMark" }
+    patterns:
+      - { include: "#ChoiceStartSpanContent" }
+      - { include: "#ChoiceStartRaw" }
+      - { include: "#ChoiceStartSpanRest" }
+    end: ({{SPAN_CLOSER}})|(?={{CHOICE_START_SPAN_END}})
+    endCaptures:
+      1:
+        patterns:
+          - { include: "#SpanCloseMark" }
+
+  # lookaround: as NestedItalic's, in ChoiceStartText, whose end
+  # (CHOICE_START_SPAN_END) the span opens before and stops at too.
+  ChoiceStartNestedItalic:
+    tag: emphasis
+    name: markup.other.italic.sd
+    begin: ((?=([/])){{SLASH_OPEN}})(?={{_CHOICE_START_NESTED_SPAN_CLOSES_AHEAD_}})
+    beginCaptures:
+      1:
+        patterns:
+          - { include: "#SpanOpenMark" }
+    patterns:
+      - { include: "#ChoiceStartSpanContent" }
+      - { include: "#ChoiceStartRaw" }
+      - { include: "#ChoiceStartSpanRest" }
+    end: ({{SPAN_CLOSER}})|(?={{CHOICE_START_SPAN_END}})
+    endCaptures:
+      1:
+        patterns:
+          - { include: "#SpanCloseMark" }
+
+  # lookaround: as NestedStrikethrough's, in ChoiceStartText, whose end
+  # (CHOICE_START_SPAN_END) the span opens before and stops at too.
+  ChoiceStartNestedStrikethrough:
+    tag: strikethrough
+    name: markup.other.strikethrough.sd
+    begin: ((?=([-])){{DASH_OPEN}})(?={{_CHOICE_START_NESTED_SPAN_CLOSES_AHEAD_}})
+    beginCaptures:
+      1:
+        patterns:
+          - { include: "#SpanOpenMark" }
+    patterns:
+      - { include: "#ChoiceStartSpanContent" }
+      - { include: "#ChoiceStartRaw" }
+      - { include: "#ChoiceStartSpanRest" }
+    end: ({{SPAN_CLOSER}})|(?={{CHOICE_START_SPAN_END}})
+    endCaptures:
+      1:
+        patterns:
+          - { include: "#SpanCloseMark" }
+
+  # lookaround: as NestedCentered's, in ChoiceStartText, whose end
+  # (CHOICE_START_SPAN_END) the span opens before and stops at too.
+  ChoiceStartNestedCentered:
+    tag: monospace
+    name: constant.character.escape.centered.sd
+    begin: ((?=([\^])){{CARET_OPEN}})(?={{_CHOICE_START_NESTED_SPAN_CLOSES_AHEAD_}})
+    beginCaptures:
+      1:
+        patterns:
+          - { include: "#SpanOpenMark" }
+    patterns:
+      - { include: "#ChoiceStartSpanContent" }
+      - { include: "#ChoiceStartRaw" }
+      - { include: "#ChoiceStartSpanRest" }
+    end: ({{SPAN_CLOSER}})|(?={{CHOICE_START_SPAN_END}})
+    endCaptures:
+      1:
+        patterns:
+          - { include: "#SpanCloseMark" }
+
+  # lookaround: as NestedEmphasisTilde's, in ChoiceStartText, whose end
+  # (CHOICE_START_SPAN_END) the span opens before and stops at too.
+  ChoiceStartNestedEmphasisTilde:
+    tag: quote
+    name: markup.emphasis.tilde.sd
+    begin: ((?=([~])){{TILDE_OPEN}})(?={{_CHOICE_START_NESTED_SPAN_CLOSES_AHEAD_}})
+    beginCaptures:
+      1:
+        patterns:
+          - { include: "#SpanOpenMark" }
+    patterns:
+      - { include: "#ChoiceStartSpanContent" }
+      - { include: "#ChoiceStartRaw" }
+      - { include: "#ChoiceStartSpanRest" }
+    end: ({{SPAN_CLOSER}})|(?={{CHOICE_START_SPAN_END}})
+    endCaptures:
+      1:
+        patterns:
+          - { include: "#SpanCloseMark" }
+
+  # lookaround: as NestedEmphasisColon's, in ChoiceStartText, whose end
+  # (CHOICE_START_SPAN_END) the span opens before and stops at too.
+  ChoiceStartNestedEmphasisColon:
+    tag: quote
+    name: markup.emphasis.colon.sd
+    begin: ((?=([:])){{COLON_OPEN}})(?={{_CHOICE_START_NESTED_SPAN_CLOSES_AHEAD_}})
+    beginCaptures:
+      1:
+        patterns:
+          - { include: "#SpanOpenMark" }
+    patterns:
+      - { include: "#ChoiceStartSpanContent" }
+      - { include: "#ChoiceStartRaw" }
+      - { include: "#ChoiceStartSpanRest" }
+    end: ({{SPAN_CLOSER}})|(?={{CHOICE_START_SPAN_END}})
     endCaptures:
       1:
         patterns:
@@ -1864,7 +2237,7 @@ repository:
   ChoiceOnlyUnderline:
     tag: link
     name: markup.other.underline.sd
-    begin: ({{UNDERSCORE_OPEN}})(?!{{CHOICE_ONLY_SPAN_END}})
+    begin: ((?=([_])){{UNDERSCORE_OPEN}})(?={{_CHOICE_ONLY_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -1872,14 +2245,14 @@ repository:
     patterns:
       - { include: "#ChoiceOnlySpanContent" }
       - { include: "#ChoiceOnlyRaw" }
-      - { include: "#ChoiceOnlyBold" }
-      - { include: "#ChoiceOnlyItalic" }
-      - { include: "#ChoiceOnlyStrikethrough" }
-      - { include: "#ChoiceOnlyCentered" }
-      - { include: "#ChoiceOnlyEmphasisTilde" }
-      - { include: "#ChoiceOnlyEmphasisColon" }
+      - { include: "#ChoiceOnlyNestedBold" }
+      - { include: "#ChoiceOnlyNestedItalic" }
+      - { include: "#ChoiceOnlyNestedStrikethrough" }
+      - { include: "#ChoiceOnlyNestedCentered" }
+      - { include: "#ChoiceOnlyNestedEmphasisTilde" }
+      - { include: "#ChoiceOnlyNestedEmphasisColon" }
       - { include: "#ChoiceOnlySpanRest" }
-    end: ({{UNDERSCORE_CLOSE}})|(?={{CHOICE_ONLY_SPAN_END}})
+    end: ({{SPAN_CLOSER}})|(?={{CHOICE_ONLY_SPAN_END}})
     endCaptures:
       1:
         patterns:
@@ -1890,7 +2263,7 @@ repository:
   ChoiceOnlyBold:
     tag: strong
     name: markup.other.bold.sd
-    begin: ({{STAR_OPEN}})(?!{{CHOICE_ONLY_SPAN_END}})
+    begin: ((?=([*])){{STAR_OPEN}})(?={{_CHOICE_ONLY_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -1898,14 +2271,14 @@ repository:
     patterns:
       - { include: "#ChoiceOnlySpanContent" }
       - { include: "#ChoiceOnlyRaw" }
-      - { include: "#ChoiceOnlyUnderline" }
-      - { include: "#ChoiceOnlyItalic" }
-      - { include: "#ChoiceOnlyStrikethrough" }
-      - { include: "#ChoiceOnlyCentered" }
-      - { include: "#ChoiceOnlyEmphasisTilde" }
-      - { include: "#ChoiceOnlyEmphasisColon" }
+      - { include: "#ChoiceOnlyNestedUnderline" }
+      - { include: "#ChoiceOnlyNestedItalic" }
+      - { include: "#ChoiceOnlyNestedStrikethrough" }
+      - { include: "#ChoiceOnlyNestedCentered" }
+      - { include: "#ChoiceOnlyNestedEmphasisTilde" }
+      - { include: "#ChoiceOnlyNestedEmphasisColon" }
       - { include: "#ChoiceOnlySpanRest" }
-    end: ({{STAR_CLOSE}})|(?={{CHOICE_ONLY_SPAN_END}})
+    end: ({{SPAN_CLOSER}})|(?={{CHOICE_ONLY_SPAN_END}})
     endCaptures:
       1:
         patterns:
@@ -1916,7 +2289,7 @@ repository:
   ChoiceOnlyItalic:
     tag: emphasis
     name: markup.other.italic.sd
-    begin: ({{SLASH_OPEN}})(?!{{CHOICE_ONLY_SPAN_END}})
+    begin: ((?=([/])){{SLASH_OPEN}})(?={{_CHOICE_ONLY_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -1924,14 +2297,14 @@ repository:
     patterns:
       - { include: "#ChoiceOnlySpanContent" }
       - { include: "#ChoiceOnlyRaw" }
-      - { include: "#ChoiceOnlyUnderline" }
-      - { include: "#ChoiceOnlyBold" }
-      - { include: "#ChoiceOnlyStrikethrough" }
-      - { include: "#ChoiceOnlyCentered" }
-      - { include: "#ChoiceOnlyEmphasisTilde" }
-      - { include: "#ChoiceOnlyEmphasisColon" }
+      - { include: "#ChoiceOnlyNestedUnderline" }
+      - { include: "#ChoiceOnlyNestedBold" }
+      - { include: "#ChoiceOnlyNestedStrikethrough" }
+      - { include: "#ChoiceOnlyNestedCentered" }
+      - { include: "#ChoiceOnlyNestedEmphasisTilde" }
+      - { include: "#ChoiceOnlyNestedEmphasisColon" }
       - { include: "#ChoiceOnlySpanRest" }
-    end: ({{SLASH_CLOSE}})|(?={{CHOICE_ONLY_SPAN_END}})
+    end: ({{SPAN_CLOSER}})|(?={{CHOICE_ONLY_SPAN_END}})
     endCaptures:
       1:
         patterns:
@@ -1942,7 +2315,7 @@ repository:
   ChoiceOnlyStrikethrough:
     tag: strikethrough
     name: markup.other.strikethrough.sd
-    begin: ({{DASH_OPEN}})(?!{{CHOICE_ONLY_SPAN_END}})
+    begin: ((?=([-])){{DASH_OPEN}})(?={{_CHOICE_ONLY_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -1950,14 +2323,14 @@ repository:
     patterns:
       - { include: "#ChoiceOnlySpanContent" }
       - { include: "#ChoiceOnlyRaw" }
-      - { include: "#ChoiceOnlyUnderline" }
-      - { include: "#ChoiceOnlyBold" }
-      - { include: "#ChoiceOnlyItalic" }
-      - { include: "#ChoiceOnlyCentered" }
-      - { include: "#ChoiceOnlyEmphasisTilde" }
-      - { include: "#ChoiceOnlyEmphasisColon" }
+      - { include: "#ChoiceOnlyNestedUnderline" }
+      - { include: "#ChoiceOnlyNestedBold" }
+      - { include: "#ChoiceOnlyNestedItalic" }
+      - { include: "#ChoiceOnlyNestedCentered" }
+      - { include: "#ChoiceOnlyNestedEmphasisTilde" }
+      - { include: "#ChoiceOnlyNestedEmphasisColon" }
       - { include: "#ChoiceOnlySpanRest" }
-    end: ({{DASH_CLOSE}})|(?={{CHOICE_ONLY_SPAN_END}})
+    end: ({{SPAN_CLOSER}})|(?={{CHOICE_ONLY_SPAN_END}})
     endCaptures:
       1:
         patterns:
@@ -1968,7 +2341,7 @@ repository:
   ChoiceOnlyCentered:
     tag: monospace
     name: constant.character.escape.centered.sd
-    begin: ({{CARET_OPEN}})(?!{{CHOICE_ONLY_SPAN_END}})
+    begin: ((?=([\^])){{CARET_OPEN}})(?={{_CHOICE_ONLY_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -1976,14 +2349,14 @@ repository:
     patterns:
       - { include: "#ChoiceOnlySpanContent" }
       - { include: "#ChoiceOnlyRaw" }
-      - { include: "#ChoiceOnlyUnderline" }
-      - { include: "#ChoiceOnlyBold" }
-      - { include: "#ChoiceOnlyItalic" }
-      - { include: "#ChoiceOnlyStrikethrough" }
-      - { include: "#ChoiceOnlyEmphasisTilde" }
-      - { include: "#ChoiceOnlyEmphasisColon" }
+      - { include: "#ChoiceOnlyNestedUnderline" }
+      - { include: "#ChoiceOnlyNestedBold" }
+      - { include: "#ChoiceOnlyNestedItalic" }
+      - { include: "#ChoiceOnlyNestedStrikethrough" }
+      - { include: "#ChoiceOnlyNestedEmphasisTilde" }
+      - { include: "#ChoiceOnlyNestedEmphasisColon" }
       - { include: "#ChoiceOnlySpanRest" }
-    end: ({{CARET_CLOSE}})|(?={{CHOICE_ONLY_SPAN_END}})
+    end: ({{SPAN_CLOSER}})|(?={{CHOICE_ONLY_SPAN_END}})
     endCaptures:
       1:
         patterns:
@@ -1994,7 +2367,7 @@ repository:
   ChoiceOnlyEmphasisTilde:
     tag: quote
     name: markup.emphasis.tilde.sd
-    begin: ({{TILDE_OPEN}})(?!{{CHOICE_ONLY_SPAN_END}})
+    begin: ((?=([~])){{TILDE_OPEN}})(?={{_CHOICE_ONLY_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -2002,14 +2375,14 @@ repository:
     patterns:
       - { include: "#ChoiceOnlySpanContent" }
       - { include: "#ChoiceOnlyRaw" }
-      - { include: "#ChoiceOnlyUnderline" }
-      - { include: "#ChoiceOnlyBold" }
-      - { include: "#ChoiceOnlyItalic" }
-      - { include: "#ChoiceOnlyStrikethrough" }
-      - { include: "#ChoiceOnlyCentered" }
-      - { include: "#ChoiceOnlyEmphasisColon" }
+      - { include: "#ChoiceOnlyNestedUnderline" }
+      - { include: "#ChoiceOnlyNestedBold" }
+      - { include: "#ChoiceOnlyNestedItalic" }
+      - { include: "#ChoiceOnlyNestedStrikethrough" }
+      - { include: "#ChoiceOnlyNestedCentered" }
+      - { include: "#ChoiceOnlyNestedEmphasisColon" }
       - { include: "#ChoiceOnlySpanRest" }
-    end: ({{TILDE_CLOSE}})|(?={{CHOICE_ONLY_SPAN_END}})
+    end: ({{SPAN_CLOSER}})|(?={{CHOICE_ONLY_SPAN_END}})
     endCaptures:
       1:
         patterns:
@@ -2020,7 +2393,7 @@ repository:
   ChoiceOnlyEmphasisColon:
     tag: quote
     name: markup.emphasis.colon.sd
-    begin: ({{COLON_OPEN}})(?!{{CHOICE_ONLY_SPAN_END}})
+    begin: ((?=([:])){{COLON_OPEN}})(?={{_CHOICE_ONLY_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -2028,14 +2401,154 @@ repository:
     patterns:
       - { include: "#ChoiceOnlySpanContent" }
       - { include: "#ChoiceOnlyRaw" }
-      - { include: "#ChoiceOnlyUnderline" }
-      - { include: "#ChoiceOnlyBold" }
-      - { include: "#ChoiceOnlyItalic" }
-      - { include: "#ChoiceOnlyStrikethrough" }
-      - { include: "#ChoiceOnlyCentered" }
-      - { include: "#ChoiceOnlyEmphasisTilde" }
+      - { include: "#ChoiceOnlyNestedUnderline" }
+      - { include: "#ChoiceOnlyNestedBold" }
+      - { include: "#ChoiceOnlyNestedItalic" }
+      - { include: "#ChoiceOnlyNestedStrikethrough" }
+      - { include: "#ChoiceOnlyNestedCentered" }
+      - { include: "#ChoiceOnlyNestedEmphasisTilde" }
       - { include: "#ChoiceOnlySpanRest" }
-    end: ({{COLON_CLOSE}})|(?={{CHOICE_ONLY_SPAN_END}})
+    end: ({{SPAN_CLOSER}})|(?={{CHOICE_ONLY_SPAN_END}})
+    endCaptures:
+      1:
+        patterns:
+          - { include: "#SpanCloseMark" }
+
+  # lookaround: as NestedUnderline's, in ChoiceOnlyText, whose end
+  # (CHOICE_ONLY_SPAN_END) the span opens before and stops at too.
+  ChoiceOnlyNestedUnderline:
+    tag: link
+    name: markup.other.underline.sd
+    begin: ((?=([_])){{UNDERSCORE_OPEN}})(?={{_CHOICE_ONLY_NESTED_SPAN_CLOSES_AHEAD_}})
+    beginCaptures:
+      1:
+        patterns:
+          - { include: "#SpanOpenMark" }
+    patterns:
+      - { include: "#ChoiceOnlySpanContent" }
+      - { include: "#ChoiceOnlyRaw" }
+      - { include: "#ChoiceOnlySpanRest" }
+    end: ({{SPAN_CLOSER}})|(?={{CHOICE_ONLY_SPAN_END}})
+    endCaptures:
+      1:
+        patterns:
+          - { include: "#SpanCloseMark" }
+
+  # lookaround: as NestedBold's, in ChoiceOnlyText, whose end
+  # (CHOICE_ONLY_SPAN_END) the span opens before and stops at too.
+  ChoiceOnlyNestedBold:
+    tag: strong
+    name: markup.other.bold.sd
+    begin: ((?=([*])){{STAR_OPEN}})(?={{_CHOICE_ONLY_NESTED_SPAN_CLOSES_AHEAD_}})
+    beginCaptures:
+      1:
+        patterns:
+          - { include: "#SpanOpenMark" }
+    patterns:
+      - { include: "#ChoiceOnlySpanContent" }
+      - { include: "#ChoiceOnlyRaw" }
+      - { include: "#ChoiceOnlySpanRest" }
+    end: ({{SPAN_CLOSER}})|(?={{CHOICE_ONLY_SPAN_END}})
+    endCaptures:
+      1:
+        patterns:
+          - { include: "#SpanCloseMark" }
+
+  # lookaround: as NestedItalic's, in ChoiceOnlyText, whose end
+  # (CHOICE_ONLY_SPAN_END) the span opens before and stops at too.
+  ChoiceOnlyNestedItalic:
+    tag: emphasis
+    name: markup.other.italic.sd
+    begin: ((?=([/])){{SLASH_OPEN}})(?={{_CHOICE_ONLY_NESTED_SPAN_CLOSES_AHEAD_}})
+    beginCaptures:
+      1:
+        patterns:
+          - { include: "#SpanOpenMark" }
+    patterns:
+      - { include: "#ChoiceOnlySpanContent" }
+      - { include: "#ChoiceOnlyRaw" }
+      - { include: "#ChoiceOnlySpanRest" }
+    end: ({{SPAN_CLOSER}})|(?={{CHOICE_ONLY_SPAN_END}})
+    endCaptures:
+      1:
+        patterns:
+          - { include: "#SpanCloseMark" }
+
+  # lookaround: as NestedStrikethrough's, in ChoiceOnlyText, whose end
+  # (CHOICE_ONLY_SPAN_END) the span opens before and stops at too.
+  ChoiceOnlyNestedStrikethrough:
+    tag: strikethrough
+    name: markup.other.strikethrough.sd
+    begin: ((?=([-])){{DASH_OPEN}})(?={{_CHOICE_ONLY_NESTED_SPAN_CLOSES_AHEAD_}})
+    beginCaptures:
+      1:
+        patterns:
+          - { include: "#SpanOpenMark" }
+    patterns:
+      - { include: "#ChoiceOnlySpanContent" }
+      - { include: "#ChoiceOnlyRaw" }
+      - { include: "#ChoiceOnlySpanRest" }
+    end: ({{SPAN_CLOSER}})|(?={{CHOICE_ONLY_SPAN_END}})
+    endCaptures:
+      1:
+        patterns:
+          - { include: "#SpanCloseMark" }
+
+  # lookaround: as NestedCentered's, in ChoiceOnlyText, whose end
+  # (CHOICE_ONLY_SPAN_END) the span opens before and stops at too.
+  ChoiceOnlyNestedCentered:
+    tag: monospace
+    name: constant.character.escape.centered.sd
+    begin: ((?=([\^])){{CARET_OPEN}})(?={{_CHOICE_ONLY_NESTED_SPAN_CLOSES_AHEAD_}})
+    beginCaptures:
+      1:
+        patterns:
+          - { include: "#SpanOpenMark" }
+    patterns:
+      - { include: "#ChoiceOnlySpanContent" }
+      - { include: "#ChoiceOnlyRaw" }
+      - { include: "#ChoiceOnlySpanRest" }
+    end: ({{SPAN_CLOSER}})|(?={{CHOICE_ONLY_SPAN_END}})
+    endCaptures:
+      1:
+        patterns:
+          - { include: "#SpanCloseMark" }
+
+  # lookaround: as NestedEmphasisTilde's, in ChoiceOnlyText, whose end
+  # (CHOICE_ONLY_SPAN_END) the span opens before and stops at too.
+  ChoiceOnlyNestedEmphasisTilde:
+    tag: quote
+    name: markup.emphasis.tilde.sd
+    begin: ((?=([~])){{TILDE_OPEN}})(?={{_CHOICE_ONLY_NESTED_SPAN_CLOSES_AHEAD_}})
+    beginCaptures:
+      1:
+        patterns:
+          - { include: "#SpanOpenMark" }
+    patterns:
+      - { include: "#ChoiceOnlySpanContent" }
+      - { include: "#ChoiceOnlyRaw" }
+      - { include: "#ChoiceOnlySpanRest" }
+    end: ({{SPAN_CLOSER}})|(?={{CHOICE_ONLY_SPAN_END}})
+    endCaptures:
+      1:
+        patterns:
+          - { include: "#SpanCloseMark" }
+
+  # lookaround: as NestedEmphasisColon's, in ChoiceOnlyText, whose end
+  # (CHOICE_ONLY_SPAN_END) the span opens before and stops at too.
+  ChoiceOnlyNestedEmphasisColon:
+    tag: quote
+    name: markup.emphasis.colon.sd
+    begin: ((?=([:])){{COLON_OPEN}})(?={{_CHOICE_ONLY_NESTED_SPAN_CLOSES_AHEAD_}})
+    beginCaptures:
+      1:
+        patterns:
+          - { include: "#SpanOpenMark" }
+    patterns:
+      - { include: "#ChoiceOnlySpanContent" }
+      - { include: "#ChoiceOnlyRaw" }
+      - { include: "#ChoiceOnlySpanRest" }
+    end: ({{SPAN_CLOSER}})|(?={{CHOICE_ONLY_SPAN_END}})
     endCaptures:
       1:
         patterns:
@@ -2094,7 +2607,7 @@ repository:
   ChoiceInnerUnderline:
     tag: link
     name: markup.other.underline.sd
-    begin: ({{UNDERSCORE_OPEN}})(?!{{CHOICE_INNER_SPAN_END}})
+    begin: ((?=([_])){{UNDERSCORE_OPEN}})(?={{_CHOICE_INNER_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -2102,14 +2615,14 @@ repository:
     patterns:
       - { include: "#ChoiceInnerSpanContent" }
       - { include: "#ChoiceInnerRaw" }
-      - { include: "#ChoiceInnerBold" }
-      - { include: "#ChoiceInnerItalic" }
-      - { include: "#ChoiceInnerStrikethrough" }
-      - { include: "#ChoiceInnerCentered" }
-      - { include: "#ChoiceInnerEmphasisTilde" }
-      - { include: "#ChoiceInnerEmphasisColon" }
+      - { include: "#ChoiceInnerNestedBold" }
+      - { include: "#ChoiceInnerNestedItalic" }
+      - { include: "#ChoiceInnerNestedStrikethrough" }
+      - { include: "#ChoiceInnerNestedCentered" }
+      - { include: "#ChoiceInnerNestedEmphasisTilde" }
+      - { include: "#ChoiceInnerNestedEmphasisColon" }
       - { include: "#ChoiceInnerSpanRest" }
-    end: ({{UNDERSCORE_CLOSE}})|(?={{CHOICE_INNER_SPAN_END}})
+    end: ({{SPAN_CLOSER}})|(?={{CHOICE_INNER_SPAN_END}})
     endCaptures:
       1:
         patterns:
@@ -2120,7 +2633,7 @@ repository:
   ChoiceInnerBold:
     tag: strong
     name: markup.other.bold.sd
-    begin: ({{STAR_OPEN}})(?!{{CHOICE_INNER_SPAN_END}})
+    begin: ((?=([*])){{STAR_OPEN}})(?={{_CHOICE_INNER_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -2128,14 +2641,14 @@ repository:
     patterns:
       - { include: "#ChoiceInnerSpanContent" }
       - { include: "#ChoiceInnerRaw" }
-      - { include: "#ChoiceInnerUnderline" }
-      - { include: "#ChoiceInnerItalic" }
-      - { include: "#ChoiceInnerStrikethrough" }
-      - { include: "#ChoiceInnerCentered" }
-      - { include: "#ChoiceInnerEmphasisTilde" }
-      - { include: "#ChoiceInnerEmphasisColon" }
+      - { include: "#ChoiceInnerNestedUnderline" }
+      - { include: "#ChoiceInnerNestedItalic" }
+      - { include: "#ChoiceInnerNestedStrikethrough" }
+      - { include: "#ChoiceInnerNestedCentered" }
+      - { include: "#ChoiceInnerNestedEmphasisTilde" }
+      - { include: "#ChoiceInnerNestedEmphasisColon" }
       - { include: "#ChoiceInnerSpanRest" }
-    end: ({{STAR_CLOSE}})|(?={{CHOICE_INNER_SPAN_END}})
+    end: ({{SPAN_CLOSER}})|(?={{CHOICE_INNER_SPAN_END}})
     endCaptures:
       1:
         patterns:
@@ -2146,7 +2659,7 @@ repository:
   ChoiceInnerItalic:
     tag: emphasis
     name: markup.other.italic.sd
-    begin: ({{SLASH_OPEN}})(?!{{CHOICE_INNER_SPAN_END}})
+    begin: ((?=([/])){{SLASH_OPEN}})(?={{_CHOICE_INNER_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -2154,14 +2667,14 @@ repository:
     patterns:
       - { include: "#ChoiceInnerSpanContent" }
       - { include: "#ChoiceInnerRaw" }
-      - { include: "#ChoiceInnerUnderline" }
-      - { include: "#ChoiceInnerBold" }
-      - { include: "#ChoiceInnerStrikethrough" }
-      - { include: "#ChoiceInnerCentered" }
-      - { include: "#ChoiceInnerEmphasisTilde" }
-      - { include: "#ChoiceInnerEmphasisColon" }
+      - { include: "#ChoiceInnerNestedUnderline" }
+      - { include: "#ChoiceInnerNestedBold" }
+      - { include: "#ChoiceInnerNestedStrikethrough" }
+      - { include: "#ChoiceInnerNestedCentered" }
+      - { include: "#ChoiceInnerNestedEmphasisTilde" }
+      - { include: "#ChoiceInnerNestedEmphasisColon" }
       - { include: "#ChoiceInnerSpanRest" }
-    end: ({{SLASH_CLOSE}})|(?={{CHOICE_INNER_SPAN_END}})
+    end: ({{SPAN_CLOSER}})|(?={{CHOICE_INNER_SPAN_END}})
     endCaptures:
       1:
         patterns:
@@ -2172,7 +2685,7 @@ repository:
   ChoiceInnerStrikethrough:
     tag: strikethrough
     name: markup.other.strikethrough.sd
-    begin: ({{DASH_OPEN}})(?!{{CHOICE_INNER_SPAN_END}})
+    begin: ((?=([-])){{DASH_OPEN}})(?={{_CHOICE_INNER_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -2180,14 +2693,14 @@ repository:
     patterns:
       - { include: "#ChoiceInnerSpanContent" }
       - { include: "#ChoiceInnerRaw" }
-      - { include: "#ChoiceInnerUnderline" }
-      - { include: "#ChoiceInnerBold" }
-      - { include: "#ChoiceInnerItalic" }
-      - { include: "#ChoiceInnerCentered" }
-      - { include: "#ChoiceInnerEmphasisTilde" }
-      - { include: "#ChoiceInnerEmphasisColon" }
+      - { include: "#ChoiceInnerNestedUnderline" }
+      - { include: "#ChoiceInnerNestedBold" }
+      - { include: "#ChoiceInnerNestedItalic" }
+      - { include: "#ChoiceInnerNestedCentered" }
+      - { include: "#ChoiceInnerNestedEmphasisTilde" }
+      - { include: "#ChoiceInnerNestedEmphasisColon" }
       - { include: "#ChoiceInnerSpanRest" }
-    end: ({{DASH_CLOSE}})|(?={{CHOICE_INNER_SPAN_END}})
+    end: ({{SPAN_CLOSER}})|(?={{CHOICE_INNER_SPAN_END}})
     endCaptures:
       1:
         patterns:
@@ -2198,7 +2711,7 @@ repository:
   ChoiceInnerCentered:
     tag: monospace
     name: constant.character.escape.centered.sd
-    begin: ({{CARET_OPEN}})(?!{{CHOICE_INNER_SPAN_END}})
+    begin: ((?=([\^])){{CARET_OPEN}})(?={{_CHOICE_INNER_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -2206,14 +2719,14 @@ repository:
     patterns:
       - { include: "#ChoiceInnerSpanContent" }
       - { include: "#ChoiceInnerRaw" }
-      - { include: "#ChoiceInnerUnderline" }
-      - { include: "#ChoiceInnerBold" }
-      - { include: "#ChoiceInnerItalic" }
-      - { include: "#ChoiceInnerStrikethrough" }
-      - { include: "#ChoiceInnerEmphasisTilde" }
-      - { include: "#ChoiceInnerEmphasisColon" }
+      - { include: "#ChoiceInnerNestedUnderline" }
+      - { include: "#ChoiceInnerNestedBold" }
+      - { include: "#ChoiceInnerNestedItalic" }
+      - { include: "#ChoiceInnerNestedStrikethrough" }
+      - { include: "#ChoiceInnerNestedEmphasisTilde" }
+      - { include: "#ChoiceInnerNestedEmphasisColon" }
       - { include: "#ChoiceInnerSpanRest" }
-    end: ({{CARET_CLOSE}})|(?={{CHOICE_INNER_SPAN_END}})
+    end: ({{SPAN_CLOSER}})|(?={{CHOICE_INNER_SPAN_END}})
     endCaptures:
       1:
         patterns:
@@ -2224,7 +2737,7 @@ repository:
   ChoiceInnerEmphasisTilde:
     tag: quote
     name: markup.emphasis.tilde.sd
-    begin: ({{TILDE_OPEN}})(?!{{CHOICE_INNER_SPAN_END}})
+    begin: ((?=([~])){{TILDE_OPEN}})(?={{_CHOICE_INNER_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -2232,14 +2745,14 @@ repository:
     patterns:
       - { include: "#ChoiceInnerSpanContent" }
       - { include: "#ChoiceInnerRaw" }
-      - { include: "#ChoiceInnerUnderline" }
-      - { include: "#ChoiceInnerBold" }
-      - { include: "#ChoiceInnerItalic" }
-      - { include: "#ChoiceInnerStrikethrough" }
-      - { include: "#ChoiceInnerCentered" }
-      - { include: "#ChoiceInnerEmphasisColon" }
+      - { include: "#ChoiceInnerNestedUnderline" }
+      - { include: "#ChoiceInnerNestedBold" }
+      - { include: "#ChoiceInnerNestedItalic" }
+      - { include: "#ChoiceInnerNestedStrikethrough" }
+      - { include: "#ChoiceInnerNestedCentered" }
+      - { include: "#ChoiceInnerNestedEmphasisColon" }
       - { include: "#ChoiceInnerSpanRest" }
-    end: ({{TILDE_CLOSE}})|(?={{CHOICE_INNER_SPAN_END}})
+    end: ({{SPAN_CLOSER}})|(?={{CHOICE_INNER_SPAN_END}})
     endCaptures:
       1:
         patterns:
@@ -2250,7 +2763,7 @@ repository:
   ChoiceInnerEmphasisColon:
     tag: quote
     name: markup.emphasis.colon.sd
-    begin: ({{COLON_OPEN}})(?!{{CHOICE_INNER_SPAN_END}})
+    begin: ((?=([:])){{COLON_OPEN}})(?={{_CHOICE_INNER_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -2258,14 +2771,154 @@ repository:
     patterns:
       - { include: "#ChoiceInnerSpanContent" }
       - { include: "#ChoiceInnerRaw" }
-      - { include: "#ChoiceInnerUnderline" }
-      - { include: "#ChoiceInnerBold" }
-      - { include: "#ChoiceInnerItalic" }
-      - { include: "#ChoiceInnerStrikethrough" }
-      - { include: "#ChoiceInnerCentered" }
-      - { include: "#ChoiceInnerEmphasisTilde" }
+      - { include: "#ChoiceInnerNestedUnderline" }
+      - { include: "#ChoiceInnerNestedBold" }
+      - { include: "#ChoiceInnerNestedItalic" }
+      - { include: "#ChoiceInnerNestedStrikethrough" }
+      - { include: "#ChoiceInnerNestedCentered" }
+      - { include: "#ChoiceInnerNestedEmphasisTilde" }
       - { include: "#ChoiceInnerSpanRest" }
-    end: ({{COLON_CLOSE}})|(?={{CHOICE_INNER_SPAN_END}})
+    end: ({{SPAN_CLOSER}})|(?={{CHOICE_INNER_SPAN_END}})
+    endCaptures:
+      1:
+        patterns:
+          - { include: "#SpanCloseMark" }
+
+  # lookaround: as NestedUnderline's, in ChoiceInnerText, whose end
+  # (CHOICE_INNER_SPAN_END) the span opens before and stops at too.
+  ChoiceInnerNestedUnderline:
+    tag: link
+    name: markup.other.underline.sd
+    begin: ((?=([_])){{UNDERSCORE_OPEN}})(?={{_CHOICE_INNER_NESTED_SPAN_CLOSES_AHEAD_}})
+    beginCaptures:
+      1:
+        patterns:
+          - { include: "#SpanOpenMark" }
+    patterns:
+      - { include: "#ChoiceInnerSpanContent" }
+      - { include: "#ChoiceInnerRaw" }
+      - { include: "#ChoiceInnerSpanRest" }
+    end: ({{SPAN_CLOSER}})|(?={{CHOICE_INNER_SPAN_END}})
+    endCaptures:
+      1:
+        patterns:
+          - { include: "#SpanCloseMark" }
+
+  # lookaround: as NestedBold's, in ChoiceInnerText, whose end
+  # (CHOICE_INNER_SPAN_END) the span opens before and stops at too.
+  ChoiceInnerNestedBold:
+    tag: strong
+    name: markup.other.bold.sd
+    begin: ((?=([*])){{STAR_OPEN}})(?={{_CHOICE_INNER_NESTED_SPAN_CLOSES_AHEAD_}})
+    beginCaptures:
+      1:
+        patterns:
+          - { include: "#SpanOpenMark" }
+    patterns:
+      - { include: "#ChoiceInnerSpanContent" }
+      - { include: "#ChoiceInnerRaw" }
+      - { include: "#ChoiceInnerSpanRest" }
+    end: ({{SPAN_CLOSER}})|(?={{CHOICE_INNER_SPAN_END}})
+    endCaptures:
+      1:
+        patterns:
+          - { include: "#SpanCloseMark" }
+
+  # lookaround: as NestedItalic's, in ChoiceInnerText, whose end
+  # (CHOICE_INNER_SPAN_END) the span opens before and stops at too.
+  ChoiceInnerNestedItalic:
+    tag: emphasis
+    name: markup.other.italic.sd
+    begin: ((?=([/])){{SLASH_OPEN}})(?={{_CHOICE_INNER_NESTED_SPAN_CLOSES_AHEAD_}})
+    beginCaptures:
+      1:
+        patterns:
+          - { include: "#SpanOpenMark" }
+    patterns:
+      - { include: "#ChoiceInnerSpanContent" }
+      - { include: "#ChoiceInnerRaw" }
+      - { include: "#ChoiceInnerSpanRest" }
+    end: ({{SPAN_CLOSER}})|(?={{CHOICE_INNER_SPAN_END}})
+    endCaptures:
+      1:
+        patterns:
+          - { include: "#SpanCloseMark" }
+
+  # lookaround: as NestedStrikethrough's, in ChoiceInnerText, whose end
+  # (CHOICE_INNER_SPAN_END) the span opens before and stops at too.
+  ChoiceInnerNestedStrikethrough:
+    tag: strikethrough
+    name: markup.other.strikethrough.sd
+    begin: ((?=([-])){{DASH_OPEN}})(?={{_CHOICE_INNER_NESTED_SPAN_CLOSES_AHEAD_}})
+    beginCaptures:
+      1:
+        patterns:
+          - { include: "#SpanOpenMark" }
+    patterns:
+      - { include: "#ChoiceInnerSpanContent" }
+      - { include: "#ChoiceInnerRaw" }
+      - { include: "#ChoiceInnerSpanRest" }
+    end: ({{SPAN_CLOSER}})|(?={{CHOICE_INNER_SPAN_END}})
+    endCaptures:
+      1:
+        patterns:
+          - { include: "#SpanCloseMark" }
+
+  # lookaround: as NestedCentered's, in ChoiceInnerText, whose end
+  # (CHOICE_INNER_SPAN_END) the span opens before and stops at too.
+  ChoiceInnerNestedCentered:
+    tag: monospace
+    name: constant.character.escape.centered.sd
+    begin: ((?=([\^])){{CARET_OPEN}})(?={{_CHOICE_INNER_NESTED_SPAN_CLOSES_AHEAD_}})
+    beginCaptures:
+      1:
+        patterns:
+          - { include: "#SpanOpenMark" }
+    patterns:
+      - { include: "#ChoiceInnerSpanContent" }
+      - { include: "#ChoiceInnerRaw" }
+      - { include: "#ChoiceInnerSpanRest" }
+    end: ({{SPAN_CLOSER}})|(?={{CHOICE_INNER_SPAN_END}})
+    endCaptures:
+      1:
+        patterns:
+          - { include: "#SpanCloseMark" }
+
+  # lookaround: as NestedEmphasisTilde's, in ChoiceInnerText, whose end
+  # (CHOICE_INNER_SPAN_END) the span opens before and stops at too.
+  ChoiceInnerNestedEmphasisTilde:
+    tag: quote
+    name: markup.emphasis.tilde.sd
+    begin: ((?=([~])){{TILDE_OPEN}})(?={{_CHOICE_INNER_NESTED_SPAN_CLOSES_AHEAD_}})
+    beginCaptures:
+      1:
+        patterns:
+          - { include: "#SpanOpenMark" }
+    patterns:
+      - { include: "#ChoiceInnerSpanContent" }
+      - { include: "#ChoiceInnerRaw" }
+      - { include: "#ChoiceInnerSpanRest" }
+    end: ({{SPAN_CLOSER}})|(?={{CHOICE_INNER_SPAN_END}})
+    endCaptures:
+      1:
+        patterns:
+          - { include: "#SpanCloseMark" }
+
+  # lookaround: as NestedEmphasisColon's, in ChoiceInnerText, whose end
+  # (CHOICE_INNER_SPAN_END) the span opens before and stops at too.
+  ChoiceInnerNestedEmphasisColon:
+    tag: quote
+    name: markup.emphasis.colon.sd
+    begin: ((?=([:])){{COLON_OPEN}})(?={{_CHOICE_INNER_NESTED_SPAN_CLOSES_AHEAD_}})
+    beginCaptures:
+      1:
+        patterns:
+          - { include: "#SpanOpenMark" }
+    patterns:
+      - { include: "#ChoiceInnerSpanContent" }
+      - { include: "#ChoiceInnerRaw" }
+      - { include: "#ChoiceInnerSpanRest" }
+    end: ({{SPAN_CLOSER}})|(?={{CHOICE_INNER_SPAN_END}})
     endCaptures:
       1:
         patterns:
@@ -2835,13 +3488,13 @@ repository:
   RGBColor:
     tag: string
     name: string.color.rgb.sd
-    match: (rgb)(a)?([(])([^()\r\n]*)([)])
+    match: (rgb)(a)?([(])([^()"'`\\\[\]{}\r\n]*)([)])
     color: true
 
   HSLColor:
     tag: string
     name: string.color.hsl.sd
-    match: (hsl)(a)?([(])([^()\r\n]*)([)])
+    match: (hsl)(a)?([(])([^()"'`\\\[\]{}\r\n]*)([)])
     color: true
 
   FrontMatter:
@@ -4366,14 +5019,18 @@ repository:
         patterns:
           - { include: "#SpanCloseMark" }
 
-  # lookaround: the end closes at a run of the opener's length (UNDERSCORE_CLOSE) or
-  # before the text that ends a span on its line (SPAN_END); see SPAN_END for
-  # the rivals the span stops before. A span of a mark never opens inside a
-  # span of the same mark, so spans nest no deeper than one of each mark.
+  # lookaround: the begin opens only where _SPAN_CLOSES_AHEAD_ finds the span's
+  # closer (SPAN_CLOSER) before the end of its text on its line (SPAN_END), so a
+  # mark that no closer follows is text (Punctuation); see SPAN_END for the rivals
+  # the span stops before. The begin captures the opener (1) and its mark (2).
+  # The end closes at the closer the scan found; its look for SPAN_END ends the
+  # span with its text, never earlier, as the scan reads each unit as the span's
+  # rules do. A span holds the nested copies of the other marks' spans and never
+  # its own mark's.
   Underline:
     tag: link
     name: markup.other.underline.sd
-    begin: ({{UNDERSCORE_OPEN}})(?!{{SPAN_END}})
+    begin: ((?=([_])){{UNDERSCORE_OPEN}})(?={{_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -4381,24 +5038,24 @@ repository:
     patterns:
       - { include: "#SpanContent" }
       - { include: "#Raw" }
-      - { include: "#Bold" }
-      - { include: "#Italic" }
-      - { include: "#Strikethrough" }
-      - { include: "#Centered" }
-      - { include: "#EmphasisTilde" }
-      - { include: "#EmphasisColon" }
+      - { include: "#NestedBold" }
+      - { include: "#NestedItalic" }
+      - { include: "#NestedStrikethrough" }
+      - { include: "#NestedCentered" }
+      - { include: "#NestedEmphasisTilde" }
+      - { include: "#NestedEmphasisColon" }
       - { include: "#SpanRest" }
-    end: ({{UNDERSCORE_CLOSE}})|(?={{SPAN_END}})
+    end: ({{SPAN_CLOSER}})|(?={{SPAN_END}})
     endCaptures:
       1:
         patterns:
           - { include: "#SpanCloseMark" }
 
-  # lookaround: as Underline's, for STAR_CLOSE.
+  # lookaround: as Underline's.
   Bold:
     tag: strong
     name: markup.other.bold.sd
-    begin: ({{STAR_OPEN}})(?!{{SPAN_END}})
+    begin: ((?=([*])){{STAR_OPEN}})(?={{_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -4406,24 +5063,24 @@ repository:
     patterns:
       - { include: "#SpanContent" }
       - { include: "#Raw" }
-      - { include: "#Underline" }
-      - { include: "#Italic" }
-      - { include: "#Strikethrough" }
-      - { include: "#Centered" }
-      - { include: "#EmphasisTilde" }
-      - { include: "#EmphasisColon" }
+      - { include: "#NestedUnderline" }
+      - { include: "#NestedItalic" }
+      - { include: "#NestedStrikethrough" }
+      - { include: "#NestedCentered" }
+      - { include: "#NestedEmphasisTilde" }
+      - { include: "#NestedEmphasisColon" }
       - { include: "#SpanRest" }
-    end: ({{STAR_CLOSE}})|(?={{SPAN_END}})
+    end: ({{SPAN_CLOSER}})|(?={{SPAN_END}})
     endCaptures:
       1:
         patterns:
           - { include: "#SpanCloseMark" }
 
-  # lookaround: as Underline's, for SLASH_CLOSE.
+  # lookaround: as Underline's.
   Italic:
     tag: emphasis
     name: markup.other.italic.sd
-    begin: ({{SLASH_OPEN}})(?!{{SPAN_END}})
+    begin: ((?=([/])){{SLASH_OPEN}})(?={{_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -4431,24 +5088,24 @@ repository:
     patterns:
       - { include: "#SpanContent" }
       - { include: "#Raw" }
-      - { include: "#Underline" }
-      - { include: "#Bold" }
-      - { include: "#Strikethrough" }
-      - { include: "#Centered" }
-      - { include: "#EmphasisTilde" }
-      - { include: "#EmphasisColon" }
+      - { include: "#NestedUnderline" }
+      - { include: "#NestedBold" }
+      - { include: "#NestedStrikethrough" }
+      - { include: "#NestedCentered" }
+      - { include: "#NestedEmphasisTilde" }
+      - { include: "#NestedEmphasisColon" }
       - { include: "#SpanRest" }
-    end: ({{SLASH_CLOSE}})|(?={{SPAN_END}})
+    end: ({{SPAN_CLOSER}})|(?={{SPAN_END}})
     endCaptures:
       1:
         patterns:
           - { include: "#SpanCloseMark" }
 
-  # lookaround: as Underline's, for DASH_CLOSE.
+  # lookaround: as Underline's.
   Strikethrough:
     tag: strikethrough
     name: markup.other.strikethrough.sd
-    begin: ({{DASH_OPEN}})(?!{{SPAN_END}})
+    begin: ((?=([-])){{DASH_OPEN}})(?={{_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -4456,24 +5113,24 @@ repository:
     patterns:
       - { include: "#SpanContent" }
       - { include: "#Raw" }
-      - { include: "#Underline" }
-      - { include: "#Bold" }
-      - { include: "#Italic" }
-      - { include: "#Centered" }
-      - { include: "#EmphasisTilde" }
-      - { include: "#EmphasisColon" }
+      - { include: "#NestedUnderline" }
+      - { include: "#NestedBold" }
+      - { include: "#NestedItalic" }
+      - { include: "#NestedCentered" }
+      - { include: "#NestedEmphasisTilde" }
+      - { include: "#NestedEmphasisColon" }
       - { include: "#SpanRest" }
-    end: ({{DASH_CLOSE}})|(?={{SPAN_END}})
+    end: ({{SPAN_CLOSER}})|(?={{SPAN_END}})
     endCaptures:
       1:
         patterns:
           - { include: "#SpanCloseMark" }
 
-  # lookaround: as Underline's, for CARET_CLOSE.
+  # lookaround: as Underline's.
   Centered:
     tag: monospace
     name: constant.character.escape.centered.sd
-    begin: ({{CARET_OPEN}})(?!{{SPAN_END}})
+    begin: ((?=([\^])){{CARET_OPEN}})(?={{_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -4481,14 +5138,14 @@ repository:
     patterns:
       - { include: "#SpanContent" }
       - { include: "#Raw" }
-      - { include: "#Underline" }
-      - { include: "#Bold" }
-      - { include: "#Italic" }
-      - { include: "#Strikethrough" }
-      - { include: "#EmphasisTilde" }
-      - { include: "#EmphasisColon" }
+      - { include: "#NestedUnderline" }
+      - { include: "#NestedBold" }
+      - { include: "#NestedItalic" }
+      - { include: "#NestedStrikethrough" }
+      - { include: "#NestedEmphasisTilde" }
+      - { include: "#NestedEmphasisColon" }
       - { include: "#SpanRest" }
-    end: ({{CARET_CLOSE}})|(?={{SPAN_END}})
+    end: ({{SPAN_CLOSER}})|(?={{SPAN_END}})
     endCaptures:
       1:
         patterns:
@@ -4499,11 +5156,11 @@ repository:
       - { include: "#EmphasisTilde" }
       - { include: "#EmphasisColon" }
 
-  # lookaround: as Underline's, for TILDE_CLOSE.
+  # lookaround: as Underline's.
   EmphasisTilde:
     tag: quote
     name: markup.emphasis.tilde.sd
-    begin: ({{TILDE_OPEN}})(?!{{SPAN_END}})
+    begin: ((?=([~])){{TILDE_OPEN}})(?={{_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -4511,24 +5168,24 @@ repository:
     patterns:
       - { include: "#SpanContent" }
       - { include: "#Raw" }
-      - { include: "#Underline" }
-      - { include: "#Bold" }
-      - { include: "#Italic" }
-      - { include: "#Strikethrough" }
-      - { include: "#Centered" }
-      - { include: "#EmphasisColon" }
+      - { include: "#NestedUnderline" }
+      - { include: "#NestedBold" }
+      - { include: "#NestedItalic" }
+      - { include: "#NestedStrikethrough" }
+      - { include: "#NestedCentered" }
+      - { include: "#NestedEmphasisColon" }
       - { include: "#SpanRest" }
-    end: ({{TILDE_CLOSE}})|(?={{SPAN_END}})
+    end: ({{SPAN_CLOSER}})|(?={{SPAN_END}})
     endCaptures:
       1:
         patterns:
           - { include: "#SpanCloseMark" }
 
-  # lookaround: as Underline's, for COLON_CLOSE.
+  # lookaround: as Underline's.
   EmphasisColon:
     tag: quote
     name: markup.emphasis.colon.sd
-    begin: ({{COLON_OPEN}})(?!{{SPAN_END}})
+    begin: ((?=([:])){{COLON_OPEN}})(?={{_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -4536,14 +5193,150 @@ repository:
     patterns:
       - { include: "#SpanContent" }
       - { include: "#Raw" }
-      - { include: "#Underline" }
-      - { include: "#Bold" }
-      - { include: "#Italic" }
-      - { include: "#Strikethrough" }
-      - { include: "#Centered" }
-      - { include: "#EmphasisTilde" }
+      - { include: "#NestedUnderline" }
+      - { include: "#NestedBold" }
+      - { include: "#NestedItalic" }
+      - { include: "#NestedStrikethrough" }
+      - { include: "#NestedCentered" }
+      - { include: "#NestedEmphasisTilde" }
       - { include: "#SpanRest" }
-    end: ({{COLON_CLOSE}})|(?={{SPAN_END}})
+    end: ({{SPAN_CLOSER}})|(?={{SPAN_END}})
+    endCaptures:
+      1:
+        patterns:
+          - { include: "#SpanCloseMark" }
+
+  # lookaround: as Underline's, inside another span: the begin's scan
+  # (_NESTED_SPAN_CLOSES_AHEAD_) also stops at a run of another mark that could
+  # close a span, so a nested span closes before the span around it can, and
+  # holds no span itself.
+  NestedUnderline:
+    tag: link
+    name: markup.other.underline.sd
+    begin: ((?=([_])){{UNDERSCORE_OPEN}})(?={{_NESTED_SPAN_CLOSES_AHEAD_}})
+    beginCaptures:
+      1:
+        patterns:
+          - { include: "#SpanOpenMark" }
+    patterns:
+      - { include: "#SpanContent" }
+      - { include: "#Raw" }
+      - { include: "#SpanRest" }
+    end: ({{SPAN_CLOSER}})|(?={{SPAN_END}})
+    endCaptures:
+      1:
+        patterns:
+          - { include: "#SpanCloseMark" }
+
+  # lookaround: as NestedUnderline's.
+  NestedBold:
+    tag: strong
+    name: markup.other.bold.sd
+    begin: ((?=([*])){{STAR_OPEN}})(?={{_NESTED_SPAN_CLOSES_AHEAD_}})
+    beginCaptures:
+      1:
+        patterns:
+          - { include: "#SpanOpenMark" }
+    patterns:
+      - { include: "#SpanContent" }
+      - { include: "#Raw" }
+      - { include: "#SpanRest" }
+    end: ({{SPAN_CLOSER}})|(?={{SPAN_END}})
+    endCaptures:
+      1:
+        patterns:
+          - { include: "#SpanCloseMark" }
+
+  # lookaround: as NestedUnderline's.
+  NestedItalic:
+    tag: emphasis
+    name: markup.other.italic.sd
+    begin: ((?=([/])){{SLASH_OPEN}})(?={{_NESTED_SPAN_CLOSES_AHEAD_}})
+    beginCaptures:
+      1:
+        patterns:
+          - { include: "#SpanOpenMark" }
+    patterns:
+      - { include: "#SpanContent" }
+      - { include: "#Raw" }
+      - { include: "#SpanRest" }
+    end: ({{SPAN_CLOSER}})|(?={{SPAN_END}})
+    endCaptures:
+      1:
+        patterns:
+          - { include: "#SpanCloseMark" }
+
+  # lookaround: as NestedUnderline's.
+  NestedStrikethrough:
+    tag: strikethrough
+    name: markup.other.strikethrough.sd
+    begin: ((?=([-])){{DASH_OPEN}})(?={{_NESTED_SPAN_CLOSES_AHEAD_}})
+    beginCaptures:
+      1:
+        patterns:
+          - { include: "#SpanOpenMark" }
+    patterns:
+      - { include: "#SpanContent" }
+      - { include: "#Raw" }
+      - { include: "#SpanRest" }
+    end: ({{SPAN_CLOSER}})|(?={{SPAN_END}})
+    endCaptures:
+      1:
+        patterns:
+          - { include: "#SpanCloseMark" }
+
+  # lookaround: as NestedUnderline's.
+  NestedCentered:
+    tag: monospace
+    name: constant.character.escape.centered.sd
+    begin: ((?=([\^])){{CARET_OPEN}})(?={{_NESTED_SPAN_CLOSES_AHEAD_}})
+    beginCaptures:
+      1:
+        patterns:
+          - { include: "#SpanOpenMark" }
+    patterns:
+      - { include: "#SpanContent" }
+      - { include: "#Raw" }
+      - { include: "#SpanRest" }
+    end: ({{SPAN_CLOSER}})|(?={{SPAN_END}})
+    endCaptures:
+      1:
+        patterns:
+          - { include: "#SpanCloseMark" }
+
+  # lookaround: as NestedUnderline's.
+  NestedEmphasisTilde:
+    tag: quote
+    name: markup.emphasis.tilde.sd
+    begin: ((?=([~])){{TILDE_OPEN}})(?={{_NESTED_SPAN_CLOSES_AHEAD_}})
+    beginCaptures:
+      1:
+        patterns:
+          - { include: "#SpanOpenMark" }
+    patterns:
+      - { include: "#SpanContent" }
+      - { include: "#Raw" }
+      - { include: "#SpanRest" }
+    end: ({{SPAN_CLOSER}})|(?={{SPAN_END}})
+    endCaptures:
+      1:
+        patterns:
+          - { include: "#SpanCloseMark" }
+
+  # lookaround: as NestedUnderline's.
+  NestedEmphasisColon:
+    tag: quote
+    name: markup.emphasis.colon.sd
+    begin: ((?=([:])){{COLON_OPEN}})(?={{_NESTED_SPAN_CLOSES_AHEAD_}})
+    beginCaptures:
+      1:
+        patterns:
+          - { include: "#SpanOpenMark" }
+    patterns:
+      - { include: "#SpanContent" }
+      - { include: "#Raw" }
+      - { include: "#SpanRest" }
+    end: ({{SPAN_CLOSER}})|(?={{SPAN_END}})
     endCaptures:
       1:
         patterns:
@@ -4569,7 +5362,7 @@ repository:
   ArmUnderline:
     tag: link
     name: markup.other.underline.sd
-    begin: ({{UNDERSCORE_OPEN}})(?!{{ARM_SPAN_END}})
+    begin: ((?=([_])){{UNDERSCORE_OPEN}})(?={{_ARM_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -4577,14 +5370,14 @@ repository:
     patterns:
       - { include: "#SpanContent" }
       - { include: "#Raw" }
-      - { include: "#ArmBold" }
-      - { include: "#ArmItalic" }
-      - { include: "#ArmStrikethrough" }
-      - { include: "#ArmCentered" }
-      - { include: "#ArmEmphasisTilde" }
-      - { include: "#ArmEmphasisColon" }
+      - { include: "#ArmNestedBold" }
+      - { include: "#ArmNestedItalic" }
+      - { include: "#ArmNestedStrikethrough" }
+      - { include: "#ArmNestedCentered" }
+      - { include: "#ArmNestedEmphasisTilde" }
+      - { include: "#ArmNestedEmphasisColon" }
       - { include: "#SpanRest" }
-    end: ({{UNDERSCORE_CLOSE}})|(?={{ARM_SPAN_END}})
+    end: ({{SPAN_CLOSER}})|(?={{ARM_SPAN_END}})
     endCaptures:
       1:
         patterns:
@@ -4595,7 +5388,7 @@ repository:
   ArmBold:
     tag: strong
     name: markup.other.bold.sd
-    begin: ({{STAR_OPEN}})(?!{{ARM_SPAN_END}})
+    begin: ((?=([*])){{STAR_OPEN}})(?={{_ARM_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -4603,14 +5396,14 @@ repository:
     patterns:
       - { include: "#SpanContent" }
       - { include: "#Raw" }
-      - { include: "#ArmUnderline" }
-      - { include: "#ArmItalic" }
-      - { include: "#ArmStrikethrough" }
-      - { include: "#ArmCentered" }
-      - { include: "#ArmEmphasisTilde" }
-      - { include: "#ArmEmphasisColon" }
+      - { include: "#ArmNestedUnderline" }
+      - { include: "#ArmNestedItalic" }
+      - { include: "#ArmNestedStrikethrough" }
+      - { include: "#ArmNestedCentered" }
+      - { include: "#ArmNestedEmphasisTilde" }
+      - { include: "#ArmNestedEmphasisColon" }
       - { include: "#SpanRest" }
-    end: ({{STAR_CLOSE}})|(?={{ARM_SPAN_END}})
+    end: ({{SPAN_CLOSER}})|(?={{ARM_SPAN_END}})
     endCaptures:
       1:
         patterns:
@@ -4621,7 +5414,7 @@ repository:
   ArmItalic:
     tag: emphasis
     name: markup.other.italic.sd
-    begin: ({{SLASH_OPEN}})(?!{{ARM_SPAN_END}})
+    begin: ((?=([/])){{SLASH_OPEN}})(?={{_ARM_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -4629,14 +5422,14 @@ repository:
     patterns:
       - { include: "#SpanContent" }
       - { include: "#Raw" }
-      - { include: "#ArmUnderline" }
-      - { include: "#ArmBold" }
-      - { include: "#ArmStrikethrough" }
-      - { include: "#ArmCentered" }
-      - { include: "#ArmEmphasisTilde" }
-      - { include: "#ArmEmphasisColon" }
+      - { include: "#ArmNestedUnderline" }
+      - { include: "#ArmNestedBold" }
+      - { include: "#ArmNestedStrikethrough" }
+      - { include: "#ArmNestedCentered" }
+      - { include: "#ArmNestedEmphasisTilde" }
+      - { include: "#ArmNestedEmphasisColon" }
       - { include: "#SpanRest" }
-    end: ({{SLASH_CLOSE}})|(?={{ARM_SPAN_END}})
+    end: ({{SPAN_CLOSER}})|(?={{ARM_SPAN_END}})
     endCaptures:
       1:
         patterns:
@@ -4647,7 +5440,7 @@ repository:
   ArmStrikethrough:
     tag: strikethrough
     name: markup.other.strikethrough.sd
-    begin: ({{DASH_OPEN}})(?!{{ARM_SPAN_END}})
+    begin: ((?=([-])){{DASH_OPEN}})(?={{_ARM_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -4655,14 +5448,14 @@ repository:
     patterns:
       - { include: "#SpanContent" }
       - { include: "#Raw" }
-      - { include: "#ArmUnderline" }
-      - { include: "#ArmBold" }
-      - { include: "#ArmItalic" }
-      - { include: "#ArmCentered" }
-      - { include: "#ArmEmphasisTilde" }
-      - { include: "#ArmEmphasisColon" }
+      - { include: "#ArmNestedUnderline" }
+      - { include: "#ArmNestedBold" }
+      - { include: "#ArmNestedItalic" }
+      - { include: "#ArmNestedCentered" }
+      - { include: "#ArmNestedEmphasisTilde" }
+      - { include: "#ArmNestedEmphasisColon" }
       - { include: "#SpanRest" }
-    end: ({{DASH_CLOSE}})|(?={{ARM_SPAN_END}})
+    end: ({{SPAN_CLOSER}})|(?={{ARM_SPAN_END}})
     endCaptures:
       1:
         patterns:
@@ -4673,7 +5466,7 @@ repository:
   ArmCentered:
     tag: monospace
     name: constant.character.escape.centered.sd
-    begin: ({{CARET_OPEN}})(?!{{ARM_SPAN_END}})
+    begin: ((?=([\^])){{CARET_OPEN}})(?={{_ARM_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -4681,14 +5474,14 @@ repository:
     patterns:
       - { include: "#SpanContent" }
       - { include: "#Raw" }
-      - { include: "#ArmUnderline" }
-      - { include: "#ArmBold" }
-      - { include: "#ArmItalic" }
-      - { include: "#ArmStrikethrough" }
-      - { include: "#ArmEmphasisTilde" }
-      - { include: "#ArmEmphasisColon" }
+      - { include: "#ArmNestedUnderline" }
+      - { include: "#ArmNestedBold" }
+      - { include: "#ArmNestedItalic" }
+      - { include: "#ArmNestedStrikethrough" }
+      - { include: "#ArmNestedEmphasisTilde" }
+      - { include: "#ArmNestedEmphasisColon" }
       - { include: "#SpanRest" }
-    end: ({{CARET_CLOSE}})|(?={{ARM_SPAN_END}})
+    end: ({{SPAN_CLOSER}})|(?={{ARM_SPAN_END}})
     endCaptures:
       1:
         patterns:
@@ -4699,7 +5492,7 @@ repository:
   ArmEmphasisTilde:
     tag: quote
     name: markup.emphasis.tilde.sd
-    begin: ({{TILDE_OPEN}})(?!{{ARM_SPAN_END}})
+    begin: ((?=([~])){{TILDE_OPEN}})(?={{_ARM_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -4707,14 +5500,14 @@ repository:
     patterns:
       - { include: "#SpanContent" }
       - { include: "#Raw" }
-      - { include: "#ArmUnderline" }
-      - { include: "#ArmBold" }
-      - { include: "#ArmItalic" }
-      - { include: "#ArmStrikethrough" }
-      - { include: "#ArmCentered" }
-      - { include: "#ArmEmphasisColon" }
+      - { include: "#ArmNestedUnderline" }
+      - { include: "#ArmNestedBold" }
+      - { include: "#ArmNestedItalic" }
+      - { include: "#ArmNestedStrikethrough" }
+      - { include: "#ArmNestedCentered" }
+      - { include: "#ArmNestedEmphasisColon" }
       - { include: "#SpanRest" }
-    end: ({{TILDE_CLOSE}})|(?={{ARM_SPAN_END}})
+    end: ({{SPAN_CLOSER}})|(?={{ARM_SPAN_END}})
     endCaptures:
       1:
         patterns:
@@ -4725,7 +5518,7 @@ repository:
   ArmEmphasisColon:
     tag: quote
     name: markup.emphasis.colon.sd
-    begin: ({{COLON_OPEN}})(?!{{ARM_SPAN_END}})
+    begin: ((?=([:])){{COLON_OPEN}})(?={{_ARM_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -4733,14 +5526,154 @@ repository:
     patterns:
       - { include: "#SpanContent" }
       - { include: "#Raw" }
-      - { include: "#ArmUnderline" }
-      - { include: "#ArmBold" }
-      - { include: "#ArmItalic" }
-      - { include: "#ArmStrikethrough" }
-      - { include: "#ArmCentered" }
-      - { include: "#ArmEmphasisTilde" }
+      - { include: "#ArmNestedUnderline" }
+      - { include: "#ArmNestedBold" }
+      - { include: "#ArmNestedItalic" }
+      - { include: "#ArmNestedStrikethrough" }
+      - { include: "#ArmNestedCentered" }
+      - { include: "#ArmNestedEmphasisTilde" }
       - { include: "#SpanRest" }
-    end: ({{COLON_CLOSE}})|(?={{ARM_SPAN_END}})
+    end: ({{SPAN_CLOSER}})|(?={{ARM_SPAN_END}})
+    endCaptures:
+      1:
+        patterns:
+          - { include: "#SpanCloseMark" }
+
+  # lookaround: as NestedUnderline's, in a one-line alternator's arm, whose end (ARM_SPAN_END)
+  # also stops where that arm ends.
+  ArmNestedUnderline:
+    tag: link
+    name: markup.other.underline.sd
+    begin: ((?=([_])){{UNDERSCORE_OPEN}})(?={{_ARM_NESTED_SPAN_CLOSES_AHEAD_}})
+    beginCaptures:
+      1:
+        patterns:
+          - { include: "#SpanOpenMark" }
+    patterns:
+      - { include: "#SpanContent" }
+      - { include: "#Raw" }
+      - { include: "#SpanRest" }
+    end: ({{SPAN_CLOSER}})|(?={{ARM_SPAN_END}})
+    endCaptures:
+      1:
+        patterns:
+          - { include: "#SpanCloseMark" }
+
+  # lookaround: as NestedBold's, in a one-line alternator's arm, whose end (ARM_SPAN_END)
+  # also stops where that arm ends.
+  ArmNestedBold:
+    tag: strong
+    name: markup.other.bold.sd
+    begin: ((?=([*])){{STAR_OPEN}})(?={{_ARM_NESTED_SPAN_CLOSES_AHEAD_}})
+    beginCaptures:
+      1:
+        patterns:
+          - { include: "#SpanOpenMark" }
+    patterns:
+      - { include: "#SpanContent" }
+      - { include: "#Raw" }
+      - { include: "#SpanRest" }
+    end: ({{SPAN_CLOSER}})|(?={{ARM_SPAN_END}})
+    endCaptures:
+      1:
+        patterns:
+          - { include: "#SpanCloseMark" }
+
+  # lookaround: as NestedItalic's, in a one-line alternator's arm, whose end (ARM_SPAN_END)
+  # also stops where that arm ends.
+  ArmNestedItalic:
+    tag: emphasis
+    name: markup.other.italic.sd
+    begin: ((?=([/])){{SLASH_OPEN}})(?={{_ARM_NESTED_SPAN_CLOSES_AHEAD_}})
+    beginCaptures:
+      1:
+        patterns:
+          - { include: "#SpanOpenMark" }
+    patterns:
+      - { include: "#SpanContent" }
+      - { include: "#Raw" }
+      - { include: "#SpanRest" }
+    end: ({{SPAN_CLOSER}})|(?={{ARM_SPAN_END}})
+    endCaptures:
+      1:
+        patterns:
+          - { include: "#SpanCloseMark" }
+
+  # lookaround: as NestedStrikethrough's, in a one-line alternator's arm, whose end (ARM_SPAN_END)
+  # also stops where that arm ends.
+  ArmNestedStrikethrough:
+    tag: strikethrough
+    name: markup.other.strikethrough.sd
+    begin: ((?=([-])){{DASH_OPEN}})(?={{_ARM_NESTED_SPAN_CLOSES_AHEAD_}})
+    beginCaptures:
+      1:
+        patterns:
+          - { include: "#SpanOpenMark" }
+    patterns:
+      - { include: "#SpanContent" }
+      - { include: "#Raw" }
+      - { include: "#SpanRest" }
+    end: ({{SPAN_CLOSER}})|(?={{ARM_SPAN_END}})
+    endCaptures:
+      1:
+        patterns:
+          - { include: "#SpanCloseMark" }
+
+  # lookaround: as NestedCentered's, in a one-line alternator's arm, whose end (ARM_SPAN_END)
+  # also stops where that arm ends.
+  ArmNestedCentered:
+    tag: monospace
+    name: constant.character.escape.centered.sd
+    begin: ((?=([\^])){{CARET_OPEN}})(?={{_ARM_NESTED_SPAN_CLOSES_AHEAD_}})
+    beginCaptures:
+      1:
+        patterns:
+          - { include: "#SpanOpenMark" }
+    patterns:
+      - { include: "#SpanContent" }
+      - { include: "#Raw" }
+      - { include: "#SpanRest" }
+    end: ({{SPAN_CLOSER}})|(?={{ARM_SPAN_END}})
+    endCaptures:
+      1:
+        patterns:
+          - { include: "#SpanCloseMark" }
+
+  # lookaround: as NestedEmphasisTilde's, in a one-line alternator's arm, whose end (ARM_SPAN_END)
+  # also stops where that arm ends.
+  ArmNestedEmphasisTilde:
+    tag: quote
+    name: markup.emphasis.tilde.sd
+    begin: ((?=([~])){{TILDE_OPEN}})(?={{_ARM_NESTED_SPAN_CLOSES_AHEAD_}})
+    beginCaptures:
+      1:
+        patterns:
+          - { include: "#SpanOpenMark" }
+    patterns:
+      - { include: "#SpanContent" }
+      - { include: "#Raw" }
+      - { include: "#SpanRest" }
+    end: ({{SPAN_CLOSER}})|(?={{ARM_SPAN_END}})
+    endCaptures:
+      1:
+        patterns:
+          - { include: "#SpanCloseMark" }
+
+  # lookaround: as NestedEmphasisColon's, in a one-line alternator's arm, whose end (ARM_SPAN_END)
+  # also stops where that arm ends.
+  ArmNestedEmphasisColon:
+    tag: quote
+    name: markup.emphasis.colon.sd
+    begin: ((?=([:])){{COLON_OPEN}})(?={{_ARM_NESTED_SPAN_CLOSES_AHEAD_}})
+    beginCaptures:
+      1:
+        patterns:
+          - { include: "#SpanOpenMark" }
+    patterns:
+      - { include: "#SpanContent" }
+      - { include: "#Raw" }
+      - { include: "#SpanRest" }
+    end: ({{SPAN_CLOSER}})|(?={{ARM_SPAN_END}})
     endCaptures:
       1:
         patterns:
@@ -4766,7 +5699,7 @@ repository:
   GluedArmUnderline:
     tag: link
     name: markup.other.underline.sd
-    begin: ({{UNDERSCORE_OPEN}})(?!{{GLUED_ARM_SPAN_END}})
+    begin: ((?=([_])){{UNDERSCORE_OPEN}})(?={{_GLUED_ARM_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -4774,14 +5707,14 @@ repository:
     patterns:
       - { include: "#SpanContent" }
       - { include: "#Raw" }
-      - { include: "#GluedArmBold" }
-      - { include: "#GluedArmItalic" }
-      - { include: "#GluedArmStrikethrough" }
-      - { include: "#GluedArmCentered" }
-      - { include: "#GluedArmEmphasisTilde" }
-      - { include: "#GluedArmEmphasisColon" }
+      - { include: "#GluedArmNestedBold" }
+      - { include: "#GluedArmNestedItalic" }
+      - { include: "#GluedArmNestedStrikethrough" }
+      - { include: "#GluedArmNestedCentered" }
+      - { include: "#GluedArmNestedEmphasisTilde" }
+      - { include: "#GluedArmNestedEmphasisColon" }
       - { include: "#SpanRest" }
-    end: ({{UNDERSCORE_CLOSE}})|(?={{GLUED_ARM_SPAN_END}})
+    end: ({{SPAN_CLOSER}})|(?={{GLUED_ARM_SPAN_END}})
     endCaptures:
       1:
         patterns:
@@ -4792,7 +5725,7 @@ repository:
   GluedArmBold:
     tag: strong
     name: markup.other.bold.sd
-    begin: ({{STAR_OPEN}})(?!{{GLUED_ARM_SPAN_END}})
+    begin: ((?=([*])){{STAR_OPEN}})(?={{_GLUED_ARM_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -4800,14 +5733,14 @@ repository:
     patterns:
       - { include: "#SpanContent" }
       - { include: "#Raw" }
-      - { include: "#GluedArmUnderline" }
-      - { include: "#GluedArmItalic" }
-      - { include: "#GluedArmStrikethrough" }
-      - { include: "#GluedArmCentered" }
-      - { include: "#GluedArmEmphasisTilde" }
-      - { include: "#GluedArmEmphasisColon" }
+      - { include: "#GluedArmNestedUnderline" }
+      - { include: "#GluedArmNestedItalic" }
+      - { include: "#GluedArmNestedStrikethrough" }
+      - { include: "#GluedArmNestedCentered" }
+      - { include: "#GluedArmNestedEmphasisTilde" }
+      - { include: "#GluedArmNestedEmphasisColon" }
       - { include: "#SpanRest" }
-    end: ({{STAR_CLOSE}})|(?={{GLUED_ARM_SPAN_END}})
+    end: ({{SPAN_CLOSER}})|(?={{GLUED_ARM_SPAN_END}})
     endCaptures:
       1:
         patterns:
@@ -4818,7 +5751,7 @@ repository:
   GluedArmItalic:
     tag: emphasis
     name: markup.other.italic.sd
-    begin: ({{SLASH_OPEN}})(?!{{GLUED_ARM_SPAN_END}})
+    begin: ((?=([/])){{SLASH_OPEN}})(?={{_GLUED_ARM_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -4826,14 +5759,14 @@ repository:
     patterns:
       - { include: "#SpanContent" }
       - { include: "#Raw" }
-      - { include: "#GluedArmUnderline" }
-      - { include: "#GluedArmBold" }
-      - { include: "#GluedArmStrikethrough" }
-      - { include: "#GluedArmCentered" }
-      - { include: "#GluedArmEmphasisTilde" }
-      - { include: "#GluedArmEmphasisColon" }
+      - { include: "#GluedArmNestedUnderline" }
+      - { include: "#GluedArmNestedBold" }
+      - { include: "#GluedArmNestedStrikethrough" }
+      - { include: "#GluedArmNestedCentered" }
+      - { include: "#GluedArmNestedEmphasisTilde" }
+      - { include: "#GluedArmNestedEmphasisColon" }
       - { include: "#SpanRest" }
-    end: ({{SLASH_CLOSE}})|(?={{GLUED_ARM_SPAN_END}})
+    end: ({{SPAN_CLOSER}})|(?={{GLUED_ARM_SPAN_END}})
     endCaptures:
       1:
         patterns:
@@ -4844,7 +5777,7 @@ repository:
   GluedArmStrikethrough:
     tag: strikethrough
     name: markup.other.strikethrough.sd
-    begin: ({{DASH_OPEN}})(?!{{GLUED_ARM_SPAN_END}})
+    begin: ((?=([-])){{DASH_OPEN}})(?={{_GLUED_ARM_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -4852,14 +5785,14 @@ repository:
     patterns:
       - { include: "#SpanContent" }
       - { include: "#Raw" }
-      - { include: "#GluedArmUnderline" }
-      - { include: "#GluedArmBold" }
-      - { include: "#GluedArmItalic" }
-      - { include: "#GluedArmCentered" }
-      - { include: "#GluedArmEmphasisTilde" }
-      - { include: "#GluedArmEmphasisColon" }
+      - { include: "#GluedArmNestedUnderline" }
+      - { include: "#GluedArmNestedBold" }
+      - { include: "#GluedArmNestedItalic" }
+      - { include: "#GluedArmNestedCentered" }
+      - { include: "#GluedArmNestedEmphasisTilde" }
+      - { include: "#GluedArmNestedEmphasisColon" }
       - { include: "#SpanRest" }
-    end: ({{DASH_CLOSE}})|(?={{GLUED_ARM_SPAN_END}})
+    end: ({{SPAN_CLOSER}})|(?={{GLUED_ARM_SPAN_END}})
     endCaptures:
       1:
         patterns:
@@ -4870,7 +5803,7 @@ repository:
   GluedArmCentered:
     tag: monospace
     name: constant.character.escape.centered.sd
-    begin: ({{CARET_OPEN}})(?!{{GLUED_ARM_SPAN_END}})
+    begin: ((?=([\^])){{CARET_OPEN}})(?={{_GLUED_ARM_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -4878,14 +5811,14 @@ repository:
     patterns:
       - { include: "#SpanContent" }
       - { include: "#Raw" }
-      - { include: "#GluedArmUnderline" }
-      - { include: "#GluedArmBold" }
-      - { include: "#GluedArmItalic" }
-      - { include: "#GluedArmStrikethrough" }
-      - { include: "#GluedArmEmphasisTilde" }
-      - { include: "#GluedArmEmphasisColon" }
+      - { include: "#GluedArmNestedUnderline" }
+      - { include: "#GluedArmNestedBold" }
+      - { include: "#GluedArmNestedItalic" }
+      - { include: "#GluedArmNestedStrikethrough" }
+      - { include: "#GluedArmNestedEmphasisTilde" }
+      - { include: "#GluedArmNestedEmphasisColon" }
       - { include: "#SpanRest" }
-    end: ({{CARET_CLOSE}})|(?={{GLUED_ARM_SPAN_END}})
+    end: ({{SPAN_CLOSER}})|(?={{GLUED_ARM_SPAN_END}})
     endCaptures:
       1:
         patterns:
@@ -4896,7 +5829,7 @@ repository:
   GluedArmEmphasisTilde:
     tag: quote
     name: markup.emphasis.tilde.sd
-    begin: ({{TILDE_OPEN}})(?!{{GLUED_ARM_SPAN_END}})
+    begin: ((?=([~])){{TILDE_OPEN}})(?={{_GLUED_ARM_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -4904,14 +5837,14 @@ repository:
     patterns:
       - { include: "#SpanContent" }
       - { include: "#Raw" }
-      - { include: "#GluedArmUnderline" }
-      - { include: "#GluedArmBold" }
-      - { include: "#GluedArmItalic" }
-      - { include: "#GluedArmStrikethrough" }
-      - { include: "#GluedArmCentered" }
-      - { include: "#GluedArmEmphasisColon" }
+      - { include: "#GluedArmNestedUnderline" }
+      - { include: "#GluedArmNestedBold" }
+      - { include: "#GluedArmNestedItalic" }
+      - { include: "#GluedArmNestedStrikethrough" }
+      - { include: "#GluedArmNestedCentered" }
+      - { include: "#GluedArmNestedEmphasisColon" }
       - { include: "#SpanRest" }
-    end: ({{TILDE_CLOSE}})|(?={{GLUED_ARM_SPAN_END}})
+    end: ({{SPAN_CLOSER}})|(?={{GLUED_ARM_SPAN_END}})
     endCaptures:
       1:
         patterns:
@@ -4922,7 +5855,7 @@ repository:
   GluedArmEmphasisColon:
     tag: quote
     name: markup.emphasis.colon.sd
-    begin: ({{COLON_OPEN}})(?!{{GLUED_ARM_SPAN_END}})
+    begin: ((?=([:])){{COLON_OPEN}})(?={{_GLUED_ARM_SPAN_CLOSES_AHEAD_}})
     beginCaptures:
       1:
         patterns:
@@ -4930,14 +5863,154 @@ repository:
     patterns:
       - { include: "#SpanContent" }
       - { include: "#Raw" }
-      - { include: "#GluedArmUnderline" }
-      - { include: "#GluedArmBold" }
-      - { include: "#GluedArmItalic" }
-      - { include: "#GluedArmStrikethrough" }
-      - { include: "#GluedArmCentered" }
-      - { include: "#GluedArmEmphasisTilde" }
+      - { include: "#GluedArmNestedUnderline" }
+      - { include: "#GluedArmNestedBold" }
+      - { include: "#GluedArmNestedItalic" }
+      - { include: "#GluedArmNestedStrikethrough" }
+      - { include: "#GluedArmNestedCentered" }
+      - { include: "#GluedArmNestedEmphasisTilde" }
       - { include: "#SpanRest" }
-    end: ({{COLON_CLOSE}})|(?={{GLUED_ARM_SPAN_END}})
+    end: ({{SPAN_CLOSER}})|(?={{GLUED_ARM_SPAN_END}})
+    endCaptures:
+      1:
+        patterns:
+          - { include: "#SpanCloseMark" }
+
+  # lookaround: as NestedUnderline's, in a glued alternator's arm, whose end (GLUED_ARM_SPAN_END)
+  # also stops where that arm ends.
+  GluedArmNestedUnderline:
+    tag: link
+    name: markup.other.underline.sd
+    begin: ((?=([_])){{UNDERSCORE_OPEN}})(?={{_GLUED_ARM_NESTED_SPAN_CLOSES_AHEAD_}})
+    beginCaptures:
+      1:
+        patterns:
+          - { include: "#SpanOpenMark" }
+    patterns:
+      - { include: "#SpanContent" }
+      - { include: "#Raw" }
+      - { include: "#SpanRest" }
+    end: ({{SPAN_CLOSER}})|(?={{GLUED_ARM_SPAN_END}})
+    endCaptures:
+      1:
+        patterns:
+          - { include: "#SpanCloseMark" }
+
+  # lookaround: as NestedBold's, in a glued alternator's arm, whose end (GLUED_ARM_SPAN_END)
+  # also stops where that arm ends.
+  GluedArmNestedBold:
+    tag: strong
+    name: markup.other.bold.sd
+    begin: ((?=([*])){{STAR_OPEN}})(?={{_GLUED_ARM_NESTED_SPAN_CLOSES_AHEAD_}})
+    beginCaptures:
+      1:
+        patterns:
+          - { include: "#SpanOpenMark" }
+    patterns:
+      - { include: "#SpanContent" }
+      - { include: "#Raw" }
+      - { include: "#SpanRest" }
+    end: ({{SPAN_CLOSER}})|(?={{GLUED_ARM_SPAN_END}})
+    endCaptures:
+      1:
+        patterns:
+          - { include: "#SpanCloseMark" }
+
+  # lookaround: as NestedItalic's, in a glued alternator's arm, whose end (GLUED_ARM_SPAN_END)
+  # also stops where that arm ends.
+  GluedArmNestedItalic:
+    tag: emphasis
+    name: markup.other.italic.sd
+    begin: ((?=([/])){{SLASH_OPEN}})(?={{_GLUED_ARM_NESTED_SPAN_CLOSES_AHEAD_}})
+    beginCaptures:
+      1:
+        patterns:
+          - { include: "#SpanOpenMark" }
+    patterns:
+      - { include: "#SpanContent" }
+      - { include: "#Raw" }
+      - { include: "#SpanRest" }
+    end: ({{SPAN_CLOSER}})|(?={{GLUED_ARM_SPAN_END}})
+    endCaptures:
+      1:
+        patterns:
+          - { include: "#SpanCloseMark" }
+
+  # lookaround: as NestedStrikethrough's, in a glued alternator's arm, whose end (GLUED_ARM_SPAN_END)
+  # also stops where that arm ends.
+  GluedArmNestedStrikethrough:
+    tag: strikethrough
+    name: markup.other.strikethrough.sd
+    begin: ((?=([-])){{DASH_OPEN}})(?={{_GLUED_ARM_NESTED_SPAN_CLOSES_AHEAD_}})
+    beginCaptures:
+      1:
+        patterns:
+          - { include: "#SpanOpenMark" }
+    patterns:
+      - { include: "#SpanContent" }
+      - { include: "#Raw" }
+      - { include: "#SpanRest" }
+    end: ({{SPAN_CLOSER}})|(?={{GLUED_ARM_SPAN_END}})
+    endCaptures:
+      1:
+        patterns:
+          - { include: "#SpanCloseMark" }
+
+  # lookaround: as NestedCentered's, in a glued alternator's arm, whose end (GLUED_ARM_SPAN_END)
+  # also stops where that arm ends.
+  GluedArmNestedCentered:
+    tag: monospace
+    name: constant.character.escape.centered.sd
+    begin: ((?=([\^])){{CARET_OPEN}})(?={{_GLUED_ARM_NESTED_SPAN_CLOSES_AHEAD_}})
+    beginCaptures:
+      1:
+        patterns:
+          - { include: "#SpanOpenMark" }
+    patterns:
+      - { include: "#SpanContent" }
+      - { include: "#Raw" }
+      - { include: "#SpanRest" }
+    end: ({{SPAN_CLOSER}})|(?={{GLUED_ARM_SPAN_END}})
+    endCaptures:
+      1:
+        patterns:
+          - { include: "#SpanCloseMark" }
+
+  # lookaround: as NestedEmphasisTilde's, in a glued alternator's arm, whose end (GLUED_ARM_SPAN_END)
+  # also stops where that arm ends.
+  GluedArmNestedEmphasisTilde:
+    tag: quote
+    name: markup.emphasis.tilde.sd
+    begin: ((?=([~])){{TILDE_OPEN}})(?={{_GLUED_ARM_NESTED_SPAN_CLOSES_AHEAD_}})
+    beginCaptures:
+      1:
+        patterns:
+          - { include: "#SpanOpenMark" }
+    patterns:
+      - { include: "#SpanContent" }
+      - { include: "#Raw" }
+      - { include: "#SpanRest" }
+    end: ({{SPAN_CLOSER}})|(?={{GLUED_ARM_SPAN_END}})
+    endCaptures:
+      1:
+        patterns:
+          - { include: "#SpanCloseMark" }
+
+  # lookaround: as NestedEmphasisColon's, in a glued alternator's arm, whose end (GLUED_ARM_SPAN_END)
+  # also stops where that arm ends.
+  GluedArmNestedEmphasisColon:
+    tag: quote
+    name: markup.emphasis.colon.sd
+    begin: ((?=([:])){{COLON_OPEN}})(?={{_GLUED_ARM_NESTED_SPAN_CLOSES_AHEAD_}})
+    beginCaptures:
+      1:
+        patterns:
+          - { include: "#SpanOpenMark" }
+    patterns:
+      - { include: "#SpanContent" }
+      - { include: "#Raw" }
+      - { include: "#SpanRest" }
+    end: ({{SPAN_CLOSER}})|(?={{GLUED_ARM_SPAN_END}})
     endCaptures:
       1:
         patterns:

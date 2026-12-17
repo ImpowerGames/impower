@@ -282,7 +282,7 @@ describe("the errors are Luau's, in Luau's words at Luau's ranges", () => {
       `${line}:${at + 3}-${line}:${at + 4} Expected 'function', 'local function', 'const function', 'declare function' or a function type declaration after attribute, but got '2' instead`,
     ];
     expect(read(context, "function f()\n  x = 1 @@ 2\nend\n").errors).toEqual(attribute(1, 8).sort());
-    expect(read(context, "define X with\n  greet()\n    x = 1 @@ 2\n    Hello\n  end\nend\n").errors).toEqual([
+    expect(read(context, "define X {\n  greet()\n    x = 1 @@ 2\n    Hello\n  end\n}\n").errors).toEqual([
       ...attribute(2, 10),
       "3:4-3:9 Incomplete statement: expected assignment or a function call",
     ].sort());
@@ -293,22 +293,22 @@ describe("the errors are Luau's, in Luau's words at Luau's ranges", () => {
     const body = "(c)\n    x = (if c)then\n  end\n";
     const asFunction = officialErrors(`function greet${body}`, 1);
     expect(asFunction).toContain("3:2-3:5 Expected identifier when parsing expression, got 'end'");
-    expect(read(context, `define X with\n  greet${body}end\n`).errors).toEqual(asFunction);
-    expect(read(context, `define X with\n  function greet${body}end\n`).errors).toEqual(asFunction);
+    expect(read(context, `define X {\n  greet${body}}\n`).errors).toEqual(asFunction);
+    expect(read(context, `define X {\n  function greet${body}}\n`).errors).toEqual(asFunction);
   });
 
   it("a token no rule of a define's body reads is reported", (context) => {
-    expect(read(context, "define X with\n  !\nend\nscene start\n  After.\nend\n").errors).toEqual(
+    expect(read(context, "define X {\n  !\n}\nscene start\n  After.\nend\n").errors).toEqual(
       read(context, "function X()\n  !\nend\nscene start\n  After.\nend\n").errors,
     );
-    expect(read(context, "define X with\n  a = 1 !\n  b = 2\nend\n").errors).toEqual(read(context, "function X()\n  a = 1 !\n  b = 2\nend\n").errors);
+    expect(read(context, "define X {\n  a = 1 !\n  b = 2\n}\n").errors).toEqual(read(context, "function X()\n  a = 1 !\n  b = 2\nend\n").errors);
   });
 });
 
 describe("each error has one reader", () => {
   it("an unread token in a nested block leaves the statement around it to the validator", (context) => {
     const outer = "2:12-2:14 Expected type, got '='";
-    const nested = (code: string) => read(context, `define X with\n  greet()\n    local x: = function()\n${code}    end\n  end\nend\n`).errors;
+    const nested = (code: string) => read(context, `define X {\n  greet()\n    local x: = function()\n${code}    end\n  end\n}\n`).errors;
     expect(nested("")).toEqual([outer]);
     expect(nested("      @\n")).toContain(outer);
     expect(read(context, "function g()\n  local x: = function()\n    @\n  end\nend\n").errors).toContain("1:10-1:12 Expected type, got '='");
@@ -362,7 +362,7 @@ describe("each error has one reader", () => {
     }
     for (const header of ["f()", "function f()"]) {
       for (const line of ["local x = @5", "local a, b = 1, @5"]) {
-        const errors = read(context, `define X with\n  ${header}\n    ${line}\n  end\nend\n`).errors;
+        const errors = read(context, `define X {\n  ${header}\n    ${line}\n  end\n}\n`).errors;
         const inFunction = read(context, `function f()\n    ${line}\nend\n`).errors;
         expect(inFunction).toHaveLength(2);
         expect(errors).toEqual(inFunction.map((e) => e.replace(/^1:/, "2:").replace(/-1:/, "-2:")));
@@ -389,7 +389,7 @@ describe("each error has one reader", () => {
       expect(errors).toContain(alone[0]);
       expect(errors.filter((e) => e.includes("Attribute name is missing"))).toEqual(["1:0-1:1 Attribute name is missing"]);
     }
-    const method = (line: string) => read(context, `define X with\n  greet(c)\n    ${line}\n  end\nend\n`).errors;
+    const method = (line: string) => read(context, `define X {\n  greet(c)\n    ${line}\n  end\n}\n`).errors;
     const typeError = method("         local y: = 2");
     expect(typeError).toEqual(["2:21-2:23 Expected type, got '='"]);
     expect(method("@ x = 1; local y: = 2")).toContain(typeError[0]);

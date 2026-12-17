@@ -7,7 +7,7 @@ const MAIN = "file:///project/main.sd";
 const CONFIG = "file:///project/config.sd";
 
 const override = (sm: number) =>
-  `define ui as config with\n  breakpoints = { sm = ${sm} }\nend\n`;
+  `define config.ui {\n  breakpoints = { sm = ${sm} }\n}\n`;
 
 const SCENE = "\nscene start\n  A line.\nend\n";
 

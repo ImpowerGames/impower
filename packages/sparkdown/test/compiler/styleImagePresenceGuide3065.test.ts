@@ -48,15 +48,15 @@ describe("the guide's `image` in `@initial`, `@show` and `@hide` (#3065)", () =>
   }
 }
 
-style frame {
-  @initial {
-    > box { image = ui_box:shape.folded }
+define style.frame {
+  (@initial) {
+    (> box) { image = "ui_box:shape.folded" }
   }
 }
 
-style box {
-  image = ui_box
-  @show { image = ui_box:shape.folded }
+define style.box {
+  image = "ui_box"
+  (@show) { image = "ui_box:shape.folded" }
 }
 `);
     expect(program.diagnostics?.[URI] ?? []).toEqual([]);

@@ -4,7 +4,7 @@ import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/class
 import { getDocumentColors } from "../../src/utils/providers/getDocumentColors";
 
 const swatchesOf = (word: string) => {
-  const text = `style first {\n  @variant(${word}) { text-size = 32px }\n}\nscene start\nHi.\nend\n`;
+  const text = `define style.first {\n  (@variant(${word})) { text_size = "32px" }\n}\nscene start\nHi.\nend\n`;
   const { program } = programCompiler({ [MAIN_URI]: text }).compile();
   const docs = new SparkdownDocumentRegistry(["colors"]);
   docs.set({ textDocument: { uri: MAIN_URI, text, languageId: "sparkdown", version: 1 } });

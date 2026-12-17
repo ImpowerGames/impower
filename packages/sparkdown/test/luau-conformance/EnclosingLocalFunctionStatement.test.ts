@@ -81,7 +81,7 @@ assert(f() == 5, tostring(f()))`, context);
 
 describe("a function nested in a define's method", () => {
   test("a function statement assigns the method's parameter", (context) => {
-    const r = runConformanceSource(`define thing with
+    const r = runConformanceSource(`define thing {
   function change(math)
     local function inner()
       function math() return 3 end
@@ -89,14 +89,14 @@ describe("a function nested in a define's method", () => {
     inner()
     return math()
   end
-end
+}
 assert(thing.change(nil) == 3)`, context, "story");
     expect(r.errorMessages).toEqual([]);
     expect(r.returnedOK).toBe(true);
   });
 
   test("a function statement assigns the method's local", (context) => {
-    const r = runConformanceSource(`define thing with
+    const r = runConformanceSource(`define thing {
   function change()
     local math = nil
     local function inner()
@@ -105,14 +105,14 @@ assert(thing.change(nil) == 3)`, context, "story");
     inner()
     return math()
   end
-end
+}
 assert(thing.change() == 3)`, context, "story");
     expect(r.errorMessages).toEqual([]);
     expect(r.returnedOK).toBe(true);
   });
 
   test("reads and writes the method's local", (context) => {
-    const r = runConformanceSource(`define thing with
+    const r = runConformanceSource(`define thing {
   function get()
     local math = 5
     local function read() return math end
@@ -121,7 +121,7 @@ assert(thing.change() == 3)`, context, "story");
     write()
     return before, math
   end
-end
+}
 local before, after = thing.get()
 assert(before == 5, tostring(before))
 assert(after == 6, tostring(after))`, context, "story");

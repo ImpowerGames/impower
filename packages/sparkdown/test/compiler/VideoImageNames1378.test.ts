@@ -60,7 +60,7 @@ describe("video names in image commands (I-1378)", () => {
 
   it("accepts a defined video named in [[show LAYER NAME]]", () => {
     const program = compile(
-      `define bunny_idle as video with\n  src = "bunny_idle.webm"\nend\n[[show backdrop bunny_idle]]\nA beat.\n`,
+      `define video.bunny_idle {\n  src = "bunny_idle.webm"\n}\n[[show backdrop bunny_idle]]\nA beat.\n`,
     );
     expect(naming(program, "bunny_idle")).toEqual([]);
   });
@@ -87,7 +87,7 @@ describe("video names in image commands (I-1378)", () => {
 
   it("reports a defined image that shares its name with a video file", () => {
     const program = compile(
-      `define bunny as image with\n  src = "bunny.png"\nend\n[[animate backdrop bunny]]\nA beat.\n`,
+      `define image.bunny {\n  src = "bunny.png"\n}\n[[animate backdrop bunny]]\nA beat.\n`,
       [file("bunny.webm", "video")],
     );
     expect(naming(program, "bunny").map((d) => [d.line, d.severity])).toEqual([[3, 1]]);

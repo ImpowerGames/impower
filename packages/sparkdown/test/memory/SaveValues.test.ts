@@ -57,10 +57,10 @@ const PARTIAL = lines("store t = { a = 1, f = function() return 1 end }", "", "s
 const RANDOM = lines("scene start", "  Drew {math.random(1, 1000)}.", "  Drew {math.random(1, 1000)}.", "end");
 
 const INSTANCE = lines(
-  "define hero as character with",
+  "define character.hero {",
   '  name = "Hero"',
   "  store hp = 7",
-  "end",
+  "}",
   "",
   "scene start",
   "  Health {character.hero.hp}.",

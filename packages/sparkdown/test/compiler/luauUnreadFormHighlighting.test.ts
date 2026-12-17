@@ -27,7 +27,6 @@ const FUNCTION_NAME = "entity.name.function.luau";
 const PARAMETER = "variable.parameter.function.luau";
 const VARIABLE = "variable.other.readwrite.luau";
 const DEFINE_NAME = "entity.name.type.define.luau";
-const WITH = "keyword.control.as.luau";
 const WRITE_MARK = "keyword.action.mark.sd";
 const WRITE_TARGET = "variable.other.property.write.target.sd";
 const STORY_TEXT = "markup.raw.text.sd";
@@ -364,8 +363,8 @@ const FORMS: Record<string, Form> = {
     scopes: [
       ["banner", DEFINE_NAME],
       ["{", OPEN],
-      ["color", "variable.other.property.define.sd"],
-      ["red", "string.unquoted.identifier.sd"],
+      ["color", VARIABLE],
+      ["red", STORY_TEXT],
       ["hud", DEFINE_NAME],
       ["{", OPEN],
       ["text", "keyword.other.component.builtin.name.sd"],
@@ -378,14 +377,14 @@ const FORMS: Record<string, Form> = {
     scopes: [
       ["banner", DEFINE_NAME],
       ["{", OPEN],
-      ["red", "string.unquoted.identifier.sd"],
+      ["red", STORY_TEXT],
       ["other", DEFINE_NAME],
       ["{", OPEN],
-      ["blue", "string.unquoted.identifier.sd"],
+      ["blue", STORY_TEXT],
       ["third", DEFINE_NAME],
-      ["green", "string.unquoted.identifier.sd"],
+      ["green", STORY_TEXT],
       ["fourth", DEFINE_NAME],
-      ["green", "string.unquoted.identifier.sd"],
+      ["green", STORY_TEXT],
       ["h", FUNCTION_NAME],
       ["x", PARAMETER],
     ],
@@ -393,22 +392,22 @@ const FORMS: Record<string, Form> = {
   "#1343 a block comment between the other header keywords and their names": {
     fixture: "header-comment-other-blocks-1343",
     control:
-      'define Person with\n  name = "a"\nend\n' +
-      "animation fade {\n  keyframes {\n    from { opacity = 0 }\n  }\n}\n" +
-      "theme t {\n  colors { primary = red }\n}\n" +
-      "morph m {\n  method = bend\n  keyframes {\n    { offset = 0; eyes { state = eyes.open } }\n    { offset = 0.4; eyes { state = eyes.closed } }\n  }\n}\n" +
+      'define Person {\n  name = "a"\n}\n' +
+      "define animation.fade {\n  keyframes {\n    (from) { opacity = 0 }\n  }\n}\n" +
+      "define theme.t {\n  colors { primary = \"red\" }\n}\n" +
+      "define morph.m {\n  method = \"bend\"\n  keyframes {\n    { offset = 0, eyes { state = \"eyes.open\" } }\n    { offset = 0.4, eyes { state = \"eyes.closed\" } }\n  }\n}\n" +
       "screen hud {\n}\n" +
       "external message(x)\nscene start\n  Hi.\nend\n",
     scopes: [
       ["Person", DEFINE_NAME],
-      ["with", WITH],
+      ["{", OPEN],
       ["fade", DEFINE_NAME],
       ["{", OPEN],
       ["t", DEFINE_NAME],
       ["{", OPEN],
       ["m", DEFINE_NAME],
       ["{", OPEN],
-      ["method", "variable.other.property.define.sd"],
+      ["method", VARIABLE],
       ["hud", DEFINE_NAME],
       ["{", OPEN],
       ["message", FUNCTION_NAME],
@@ -664,7 +663,7 @@ test("an attribute argument that is not a literal reports Luau's errors (#1924)"
 });
 
 test("a header keyword inside a body line's comment declares no name (#1924)", () => {
-  const source = "style banner {\n  --[[style --[[note]] accidental\n}\nHello.\n";
+  const source = "define style.banner {\n  --[[style --[[note]] \"accidental\"\n}\nHello.\n";
   const names: string[] = [];
   parseSource(source).iterate({
     enter: (node) => {
