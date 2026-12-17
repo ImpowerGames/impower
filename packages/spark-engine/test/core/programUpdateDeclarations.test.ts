@@ -549,3 +549,53 @@ describe("a game handed an older real program between two edits", () => {
     expect(globalsOf(game).LIMIT).toBe(3);
   });
 });
+
+const flowsSince = (game: Game) => {
+  const since = (game as any)._changesSince;
+  return {
+    unmeasured: since.unmeasured as boolean,
+    scenes: [...since.scenes].sort(),
+    rewritten: [...since.rewritten.entries()].sort(([a], [b]) => a - b),
+  };
+};
+
+describe("the flows a game measures across a move back to an older real program", () => {
+  const edits = (s: ReturnType<typeof session>) => ({
+    second: s.edit("Line one of dialogue.", "Line one, rewritten."),
+    third: s.edit("Last line.", "The last line."),
+    fourth: s.edit("Action line.", "The action line."),
+  });
+
+  it("measures the move back and the next compile as the same edits made in order", () => {
+    const inOrder = session(SOURCE);
+    const straight = makeGame(inOrder.compile());
+    const a = edits(inOrder);
+    update(straight, a.second);
+    (straight as any).beginChangesSince();
+    update(straight, a.third);
+    update(straight, a.fourth);
+
+    const s = session(SOURCE);
+    const game = makeGame(s.compile());
+    const b = edits(s);
+    update(game, b.second);
+    (game as any).beginChangesSince();
+    update(game, b.third);
+    update(game, b.second);
+    expect(flowsSince(game).unmeasured).toBe(false);
+    update(game, b.fourth);
+    expect(flowsSince(game)).toEqual(flowsSince(straight));
+  });
+
+  it("leaves the flows unmeasured after a move back of more than one program", () => {
+    const s = session(SOURCE);
+    const game = makeGame(s.compile());
+    const { second, third, fourth } = edits(s);
+    update(game, second);
+    (game as any).beginChangesSince();
+    update(game, third);
+    update(game, fourth);
+    update(game, second);
+    expect(flowsSince(game).unmeasured).toBe(true);
+  });
+});

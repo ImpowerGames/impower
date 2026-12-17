@@ -8,6 +8,7 @@ import {
   type ProgramAddress,
   type ProgramLocator,
 } from "@impower/sparkdown/src/compiler/types/ProgramAddress";
+import type { ChunkChanges } from "@impower/sparkdown/src/compiler/types/ProgramChangeSummary";
 import { type SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
 import { ProgramStory } from "@impower/sparkdown/src/program/ProgramStory";
 import type { ProgramRoot } from "@impower/sparkdown/src/program/ProgramRoot";
@@ -445,6 +446,8 @@ export class Game<T extends M = {}> {
   protected _declarationsCarried = false;
 
   protected _declaredChangeIds = new Set<number>();
+
+  protected _aheadProgram?: SparkProgram;
 
   protected _changesSince?: {
     program: SparkProgram;
@@ -1102,20 +1105,17 @@ export class Game<T extends M = {}> {
     before: SparkProgram | undefined,
     program: SparkProgram,
   ): void {
+    const ahead = this._aheadProgram;
+    this._aheadProgram = undefined;
+    const steps = this.chunkStepsBetween(before, program, ahead);
+    if (steps?.back) {
+      this._aheadProgram = before;
+    }
     const since = this._changesSince;
     if (!since) {
       return;
     }
-    const changes = program.changes;
-    const chunks = changes?.chunks;
-    if (
-      !before ||
-      !chunks ||
-      changes.since === undefined ||
-      changes.since !== before.changes?.id ||
-      !program.chunks ||
-      !before.chunks
-    ) {
+    if (!steps) {
       since.unmeasured = true;
       return;
     }
@@ -1123,18 +1123,83 @@ export class Game<T extends M = {}> {
       const at = root.position(id);
       return at ? (root.sceneOf(at.sequence) ?? "") : "";
     };
-    for (const id of chunks.emitted) {
-      since.scenes.add(sceneIn(program.chunks, id));
-    }
-    for (const id of chunks.dropped) {
-      since.scenes.add(sceneIn(before.chunks, id));
-    }
     const displayed = since.program.chunks;
-    noteRewrittenChunks(
-      since.rewritten,
-      chunks.rewritten,
-      (id) => displayed?.position(id) !== undefined,
-    );
+    for (const step of steps.list) {
+      for (const id of step.emitted) {
+        since.scenes.add(sceneIn(step.to, id));
+      }
+      for (const id of step.dropped) {
+        since.scenes.add(sceneIn(step.from, id));
+      }
+      noteRewrittenChunks(
+        since.rewritten,
+        step.rewritten,
+        (id) => displayed?.position(id) !== undefined,
+      );
+    }
+  }
+
+  protected chunkStepsBetween(
+    before: SparkProgram | undefined,
+    program: SparkProgram,
+    ahead: SparkProgram | undefined,
+  ):
+    | {
+        back: boolean;
+        list: {
+          from: ProgramRoot;
+          to: ProgramRoot;
+          emitted: readonly number[];
+          dropped: readonly number[];
+          rewritten: ChunkChanges["rewritten"];
+        }[];
+      }
+    | undefined {
+    const forward = (from: SparkProgram, to: SparkProgram) => {
+      const changes = to.changes;
+      return changes?.chunks &&
+        changes.since !== undefined &&
+        changes.since === from.changes?.id &&
+        from.chunks &&
+        to.chunks
+        ? {
+            from: from.chunks,
+            to: to.chunks,
+            emitted: changes.chunks.emitted,
+            dropped: changes.chunks.dropped,
+            rewritten: changes.chunks.rewritten,
+          }
+        : undefined;
+    };
+    if (!before) {
+      return undefined;
+    }
+    const direct = forward(before, program);
+    if (direct) {
+      return { back: false, list: [direct] };
+    }
+    const undone = forward(program, before);
+    if (undone) {
+      return {
+        back: true,
+        list: [
+          {
+            from: undone.to,
+            to: undone.from,
+            emitted: undone.dropped,
+            dropped: undone.emitted,
+            rewritten: undone.rewritten.map(({ from, to, sharedWords }) => ({
+              from: to,
+              to: from,
+              sharedWords,
+            })),
+          },
+        ],
+      };
+    }
+    const redone = ahead && forward(before, ahead);
+    const next = ahead && forward(ahead, program);
+    return redone && next ? { back: false, list: [redone, next] } : undefined;
   }
 
   protected settleSceneMap(cursor: ProgramAddress | null | undefined): void {
