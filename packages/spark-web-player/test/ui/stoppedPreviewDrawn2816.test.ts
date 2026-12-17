@@ -970,6 +970,37 @@ describe("a picture whose file arrives after its line stopped waiting for it sho
     expect(t.applied()).toBe(1);
   });
 
+  test("a re-show whose picture was taken away outside a beat while it waited forgets that picture", async () => {
+    let held = false;
+    const finishes: (() => void)[] = [];
+    const t = await lateSetup(true, [FILE], [], {
+      load: (src) => (held ? new Promise((resolve) => finishes.push(() => resolve(vector(src)))) : Promise.resolve(vector(src))),
+    });
+    t.beat([show("nova-stuck", 1)], 21);
+    await until(() => t.state() === "1 loading", "the line with the placeholder");
+    const ui = t.ui() as unknown as { busy: () => boolean; drainWaiting: () => void };
+    held = true;
+    t.arrive(FILE);
+    await until(() => finishes.length > 0, "the arrived picture drawing");
+    const busy = ui.busy.bind(ui);
+    let stalled = true;
+    ui.busy = () => stalled || busy();
+    held = false;
+    for (const finish of finishes) finish();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    await flushMicrotasks(20);
+    await t.ui().onReceiveRequest({ jsonrpc: "2.0", id: "clear-2", method: "ui/write-image", params: { target: "portrait", instant: false, instructions: [] } } as never);
+    await flushMicrotasks(10);
+    expect(t.spans()).toHaveLength(0);
+    stalled = false;
+    ui.drainWaiting();
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    await flushMicrotasks(20);
+    await t.fresh();
+    expect(t.listening()).toBe(0);
+    expect(t.spans()).toHaveLength(0);
+  });
+
   test("a manager disposed while a re-show waits for a beat in progress leaves no held picture behind", async () => {
     let held = false;
     const finishes: (() => void)[] = [];
