@@ -150,7 +150,7 @@ describe("assets scoped to the project of the compiled script", () => {
       [SUB_MAIN_URI, `${ROOT}sub/`],
     ] as const) {
       const program = compile(compiler, entry);
-      const mia = program.context?.["layered_image"]?.["mia"];
+      const mia = program.context?.["layeredimage"]?.["mia"];
       expect(mia).toBeDefined();
       expect(JSON.stringify(mia)).toContain(`${root}assets/mia/90 body.png`);
       const other = root === ROOT ? `${ROOT}sub/` : ROOT;

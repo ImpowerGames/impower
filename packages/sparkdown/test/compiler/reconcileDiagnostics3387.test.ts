@@ -175,7 +175,7 @@ describe("structured codes on the compile's diagnostics (#3387)", () => {
         "define image.base {",
         "}",
         "",
-        "define filtered_image.warm {",
+        "define filteredimage.warm {",
         "  image = base",
         "}",
       ].join("\n"),

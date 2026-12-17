@@ -54,7 +54,7 @@ define morph.wobble as blink {
   unless = "mouth.shut"
 }
 
-define layered_image.kit {
+define layeredimage.kit {
   assets = {
     ["base"] = kit_base,
     ["mouth.closed default"] = kit_closed,
@@ -63,7 +63,7 @@ define layered_image.kit {
   }
 }
 
-define filtered_image.kit_talking {
+define filteredimage.kit_talking {
   image = kit,
   attributes = { "mouth.open" }
 }

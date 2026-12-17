@@ -159,7 +159,7 @@ describe("a speech morph acts only on its character's lines (I-2390)", () => {
 
   test("a named layered image decides each layer by its own character", async () => {
     const source = (body: string) =>
-      scene(`${body}`).replace("scene start", "define layered_image.pair {\n  assets = { image.mia, image.bob }\n}\n\nscene start");
+      scene(`${body}`).replace("scene start", "define layeredimage.pair {\n  assets = { image.mia, image.bob }\n}\n\nscene start");
     const plays = async (body: string) => {
       const content = await written(source(body));
       const by = (owner: string) =>

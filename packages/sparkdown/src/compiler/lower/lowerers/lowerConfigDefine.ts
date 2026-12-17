@@ -588,7 +588,7 @@ function isSignedNumberLiteral(expr: AstExpr): boolean {
 
 const MATH = "math";
 
-const GLOBAL_NUMBERS: ReadonlyMap<string, number> = new Map([
+export const GLOBAL_NUMBERS: ReadonlyMap<string, number> = new Map([
   ["Infinity", Infinity],
   ["NaN", NaN],
 ]);
@@ -598,7 +598,7 @@ function mathConstant(name: string): number | null {
   return typeof value === "number" ? value : null;
 }
 
-function constantNumber(expr: AstExpr): number | null {
+export function constantNumber(expr: AstExpr): number | null {
   if (expr instanceof AstExprConstantNumber) return expr.malformed ? null : expr.value;
   if (expr instanceof AstExprGroup) return constantNumber(expr.expr);
   if (expr instanceof AstExprGlobal) return GLOBAL_NUMBERS.get(expr.name) ?? null;

@@ -356,14 +356,14 @@ describe("the editor's readers of a define of the six kinds", () => {
   it("a style's `image` inside `= { … }` declares the filtered image it declares inside `{ … }`", () => {
     const block = compiled("define style.card {", '  (@hovered) { image = "ui_box:shape.action" }', "}");
     const table = compiled("define style.card {", '  (@hovered) = { image = "ui_box:shape.action" }', "}");
-    const filtered = (result: ReturnType<typeof compiled>) => result.program.context?.["filtered_image"]?.["ui_box:shape.action"];
+    const filtered = (result: ReturnType<typeof compiled>) => result.program.context?.["filteredimage"]?.["ui_box:shape.action"];
     expect(filtered(block)).toBeDefined();
     expect(filtered(table)).toEqual(filtered(block));
   });
 
   it("a style's quoted `image` picture with options declares its filtered image", () => {
     const define = compiled("define style.card {", '  image = "ui_box:shape.action"', "}");
-    expect(define.program.context?.["filtered_image"]?.["ui_box:shape.action"]).toBeDefined();
+    expect(define.program.context?.["filteredimage"]?.["ui_box:shape.action"]).toBeDefined();
   });
 });
 

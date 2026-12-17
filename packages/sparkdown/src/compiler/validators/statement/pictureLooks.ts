@@ -23,7 +23,7 @@ import { contextRecord, morphChannelRecord } from "../projectRecords";
 
 type Context = { [type: string]: { [name: string]: any } };
 
-const PICTURE_TYPES: readonly string[] = ["image", "filtered_image", "layered_image"];
+const PICTURE_TYPES: readonly string[] = ["image", "filteredimage", "layeredimage"];
 
 const ZERO = { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } };
 
@@ -31,7 +31,7 @@ const morphChannelOf = (read: ProjectReadView): MorphProgramChannel | undefined 
   read.get(MORPH_CHANNEL_PRESENT, "") ? morphChannelRecord(read) : undefined;
 
 const pictureNamed = (read: ProjectReadView, name: string): any =>
-  read.entry("filtered_image", name) ?? read.entry("layered_image", name) ?? read.entry("image", name);
+  read.entry("filteredimage", name) ?? read.entry("layeredimage", name) ?? read.entry("image", name);
 
 const tokenOffset = (text: string, token: string): number => {
   const isTokenChar = (c: string | undefined): boolean => c !== undefined && /[A-Za-z0-9_.-]/.test(c);
@@ -59,7 +59,7 @@ const assetUnder = (image: any, path: string, vocabulary?: AttributeVocabulary):
 };
 
 const artworkUri = (context: Context, image: any, path?: string, vocabulary?: AttributeVocabulary): string | undefined => {
-  if (image?.$type === "layered_image") {
+  if (image?.$type === "layeredimage") {
     const reference: any =
       image.assets?.[path ?? "0"] ??
       (path === undefined ? undefined : assetUnder(image, path, vocabulary)) ??
@@ -86,7 +86,7 @@ const pictureOutcomes = (
   const picture = resolvePictureLook(context, morphs, struct, { pick: MORPH_PICK_NONE });
   const look = picture.root && !picture.plays ? undefined : shownLook(context, morphs, struct, undefined, MORPH_PICK_NONE);
   const resolved = resolveImageAttributes(context, shownLookStruct(struct, look?.attributes ?? []));
-  const layered = resolveImageAttributes(context, struct).image?.$type === "layered_image";
+  const layered = resolveImageAttributes(context, struct).image?.$type === "layeredimage";
   const looks = layered
     ? [
         ...(picture.plays && look ? [look] : []),
@@ -202,7 +202,7 @@ export const PICTURE_DEFINES: StatementValidator<NodeView, PictureCycleFact> = {
     const struct = read.entry(type, name);
     if (!struct) return [];
     const context = contextRecord(read);
-    if (type === "filtered_image") {
+    if (type === "filteredimage") {
       const cycle = resolveImageAttributes(context, struct, { visibility: false }).cycle;
       if (cycle?.length && cycle.includes(struct)) {
         const names = cycle.map((member) => String(member.$name));
@@ -234,9 +234,9 @@ export const PICTURE_CYCLES: GroupValidator<PictureCycleFact> = {
         message: {
           kind: "markdown",
           value:
-            "Circular filtered_image chain: " +
+            "Circular filteredimage chain: " +
             loop.map((member) => "`" + member + "`").join(" → ") +
-            ". A chain must end at an image or a layered_image.",
+            ". A chain must end at an image or a layeredimage.",
         },
       },
     ];
@@ -245,9 +245,9 @@ export const PICTURE_CYCLES: GroupValidator<PictureCycleFact> = {
 
 export const PICTURE_VOCABULARY: ProjectCheck<string> = {
   name: "picture-vocabulary",
-  keys: (read) => [...new Set([...read.names("image"), ...read.names("layered_image")])],
+  keys: (read) => [...new Set([...read.names("image"), ...read.names("layeredimage")])],
   check(name, read) {
-    const picture = read.entry("layered_image", name) ?? read.entry("image", name);
+    const picture = read.entry("layeredimage", name) ?? read.entry("image", name);
     if (!picture) return [];
     const context = contextRecord(read);
     const resolved = resolveImageAttributes(context, picture);
@@ -266,7 +266,7 @@ export const PICTURE_VOCABULARY: ProjectCheck<string> = {
           kind: "markdown",
           value:
             diagnostic.message +
-            (diagnostic.path && resolved.image?.$type !== "layered_image" ? " (Layer hierarchy: " + diagnostic.path + ".)" : ""),
+            (diagnostic.path && resolved.image?.$type !== "layeredimage" ? " (Layer hierarchy: " + diagnostic.path + ".)" : ""),
         },
       });
     }

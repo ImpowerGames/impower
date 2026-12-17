@@ -222,7 +222,7 @@ describe("the reference validator's statements and items (#3387)", () => {
       2,
     );
     const program = compile(compiler);
-    expect(program.context?.["filtered_image"]?.["mia:wink"]).toBeDefined();
+    expect(program.context?.["filteredimage"]?.["mia:wink"]).toBeDefined();
     expect(work(compiler).evaluated).toBeLessThanOrEqual(3);
     expect(work(compiler).reused).toBeGreaterThanOrEqual(cold.evaluated + cold.reused - 3);
     expect(diagnostics(program)).toEqual(coldDiagnostics(after));

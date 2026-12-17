@@ -4072,7 +4072,7 @@ export class SparkdownCompiler {
   populateImageThings(program: SparkProgram) {
     const work = this._passWork.pass("populateImageThings", "keys");
     const names: string[] = [];
-    for (const type of ["image", "layered_image", "filtered_image"]) {
+    for (const type of ["image", "layeredimage", "filteredimage"]) {
       for (const name of Object.keys(program.context?.[type] ?? {})) names.push(name);
     }
     const kept = this._kept.imageThings;

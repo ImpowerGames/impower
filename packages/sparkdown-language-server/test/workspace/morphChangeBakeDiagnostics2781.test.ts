@@ -90,7 +90,7 @@ function setup() {
 }
 
 async function playedChange(program: any, fromLook: string, toLook: string) {
-  const struct = (name: string) => getContextEntry(program.context, "filtered_image", name) ?? getContextEntry(program.context, "image", name);
+  const struct = (name: string) => getContextEntry(program.context, "filteredimage", name) ?? getContextEntry(program.context, "image", name);
   const [ref] = morphRefsForStruct(program.context, program.morphs, struct(toLook), undefined, { struct: struct(fromLook) });
   const inline = inlineMorphSource(() => program.context);
   const host = createMorphHost({
@@ -152,7 +152,7 @@ describe("a change morph's bake diagnostics", () => {
   it("a layered picture's played pair lands each problem on its own layer file", async () => {
     const svg = (body: string) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">${body}</svg>`;
     const layer = (name: string, body: string) => ({ uri: `file:///project/${name}.svg`, type: "image", name, ext: "svg", data: svg(body) });
-    const script = `${CHANGE}\ndefine layered_image.pip {\n  assets = {\n    ["base"] = head,\n    ["mouth.smile default"] = smile,\n    ["mouth.frown"] = frown,\n  }\n}\n${shows("pip:mouth.smile", "pip:mouth.frown")}`;
+    const script = `${CHANGE}\ndefine layeredimage.pip {\n  assets = {\n    ["base"] = head,\n    ["mouth.smile default"] = smile,\n    ["mouth.frown"] = frown,\n  }\n}\n${shows("pip:mouth.smile", "pip:mouth.frown")}`;
     const compiler = new SparkdownCompiler();
     compiler.configure({
       files: [
@@ -163,7 +163,7 @@ describe("a change morph's bake diagnostics", () => {
       ],
     } as any);
     const program = compiler.compile({ textDocument: { uri: main } }).program as any;
-    const struct = (name: string) => getContextEntry(program.context, "filtered_image", name);
+    const struct = (name: string) => getContextEntry(program.context, "filteredimage", name);
     const [ref] = morphRefsForStruct(program.context, program.morphs, struct("pip:mouth.frown"), undefined, { struct: struct("pip:mouth.smile") });
     expect(ref?.layered).toBe(true);
     const inline = inlineMorphSource(() => program.context);

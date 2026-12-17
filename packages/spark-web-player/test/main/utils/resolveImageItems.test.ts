@@ -33,9 +33,9 @@ const context = () => ({
       src: "/file:/local/assets/portrait__body.png?v=1",
     } as any,
   },
-  layered_image: {
+  layeredimage: {
     layers: {
-      $type: "layered_image",
+      $type: "layeredimage",
       $name: "layers",
       assets: {
         "hat.on": { $type: "image", $name: "portrait__hat" },
@@ -43,23 +43,23 @@ const context = () => ({
       },
     } as any,
   },
-  filtered_image: {
+  filteredimage: {
     "stripped:hat.off": {
-      $type: "filtered_image",
+      $type: "filteredimage",
       $name: "stripped:hat.off",
       image: { $type: "image", $name: "stripped" },
       attributes: ["hat.off"],
     } as any,
     "portrait:hat.off": {
-      $type: "filtered_image",
+      $type: "filteredimage",
       $name: "portrait:hat.off",
       image: { $type: "image", $name: "portrait" },
       attributes: ["hat.off"],
     } as any,
     "layers:hat.off": {
-      $type: "filtered_image",
+      $type: "filteredimage",
       $name: "layers:hat.off",
-      image: { $type: "layered_image", $name: "layers" },
+      image: { $type: "layeredimage", $name: "layers" },
       attributes: ["hat.off"],
     } as any,
   },
@@ -74,23 +74,23 @@ const shape = (ctx: any) =>
   );
 
 const gameSrcs = (ctx: any, name: string) =>
-  resolveImageLayers(ctx, ctx.filtered_image?.[name] ?? ctx.image?.[name]).map(
+  resolveImageLayers(ctx, ctx.filteredimage?.[name] ?? ctx.image?.[name]).map(
     (layer) => layer.src,
   );
 
 describe("warming the urls the renderer will request", () => {
   it.each(["ordinary", "toString", "constructor", "hasOwnProperty", "__proto__"])("warms the own image named %s", name => {
     const src = `/assets/${name}.png`;
-    const ctx = { filtered_image: {}, layered_image: {}, image: { [name]: { $type: "image", $name: name, src } } };
+    const ctx = { filteredimage: {}, layeredimage: {}, image: { [name]: { $type: "image", $name: name, src } } };
     expect(resolveImageSrcs(ctx, [name])).toEqual([src]);
   });
 
   it.each(["ordinary", "toString", "constructor", "hasOwnProperty", "__proto__"])("follows the own filtered look named %s to its inlined root", name => {
     const ctx = {
       image: { root: { $type: "image", $name: "root", ext: "svg", src: "/assets/root.svg", data: `data:image/svg+xml,${encodeURIComponent(SVG)}` } },
-      filtered_image: {
-        [name]: { $type: "filtered_image", $name: name, image: { $name: "root" }, attributes: [] },
-        look: { $type: "filtered_image", $name: "look", image: { $name: name }, attributes: ["hat.off"] },
+      filteredimage: {
+        [name]: { $type: "filteredimage", $name: name, image: { $name: "root" }, attributes: [] },
+        look: { $type: "filteredimage", $name: "look", image: { $name: name }, attributes: ["hat.off"] },
       },
     };
     expect(resolveImageSrcs(ctx, ["look"])).toEqual([]);

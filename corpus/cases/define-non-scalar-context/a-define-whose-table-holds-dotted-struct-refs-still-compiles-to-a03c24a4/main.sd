@@ -1,4 +1,4 @@
-define layered_audio.mus_a_group {
+define layeredaudio.mus_a_group {
   assets = {
     audio.mus_a_bass,
     audio.mus_a_flute,

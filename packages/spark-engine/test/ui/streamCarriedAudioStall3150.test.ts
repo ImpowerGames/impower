@@ -38,7 +38,7 @@ define audio.theme {
   src = "https://example.com/theme.wav"
 }
 
-define layered_audio.duo {
+define layeredaudio.duo {
   assets = { chime, bell }
 }
 

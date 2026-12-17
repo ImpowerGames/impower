@@ -49,7 +49,7 @@ describe("video names in image commands (I-1378)", () => {
   it.each(["show", "animate"])("references video.<name> from [[%s LAYER NAME]]", (control) => {
     const text = `[[${control} backdrop bunny_idle]]\n`;
     expect(referenceIdsAt(text, "bunny_idle")).toEqual([
-      ["filtered_image.bunny_idle", "layered_image.bunny_idle", "image.bunny_idle", "graphic.bunny_idle", "video.bunny_idle"],
+      ["filteredimage.bunny_idle", "layeredimage.bunny_idle", "image.bunny_idle", "graphic.bunny_idle", "video.bunny_idle"],
     ]);
   });
 

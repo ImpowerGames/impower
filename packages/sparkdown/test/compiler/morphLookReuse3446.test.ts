@@ -73,7 +73,7 @@ define morph.talk {
   }
 }
 
-define layered_image.kit {
+define layeredimage.kit {
   assets = {
     ["base"] = kit_base,
     ["eyes.open default"] = kit_open,
@@ -83,7 +83,7 @@ define layered_image.kit {
   }
 }
 
-define filtered_image.mia_grin {
+define filteredimage.mia_grin {
   image = mia,
   attributes = { "mouth.open" }
 }
@@ -307,7 +307,7 @@ describe("an edit or a preview binds the morphs only on the looks it adds (I-344
     const shadow: Edit = {
       uri: CAST,
       find: "define style.title {",
-      by: "define filtered_image.kit_open {\n  image = mia,\n  attributes = { \"gloves\" }\n}\n\ndefine style.title {",
+      by: "define filteredimage.kit_open {\n  image = mia,\n  attributes = { \"gloves\" }\n}\n\ndefine style.title {",
     };
     const result = run.edit(shadow);
     expect(result.bases).toBe(1);
@@ -326,8 +326,8 @@ describe("an edit or a preview binds the morphs only on the looks it adds (I-344
     const run = session();
     const result = run.edit({
       uri: CAST,
-      find: "define filtered_image.mia_grin {\n  image = mia,",
-      by: "define filtered_image.rival {\n  image = mia,",
+      find: "define filteredimage.mia_grin {\n  image = mia,",
+      by: "define filteredimage.rival {\n  image = mia,",
     });
     expect(morphsOf(result.value)).toEqual(morphsOf(run.cold()));
   });
@@ -336,10 +336,10 @@ describe("an edit or a preview binds the morphs only on the looks it adds (I-344
     const run = session();
     const { image, morph } = run.first.context!;
     const morphs = new Map(Object.entries(morph!).filter(([name]) => name === "blink" || name === "talk"));
-    const look = (name: string, attributes: string[]) => ({ $type: "filtered_image", $name: name, image: { $name: "mia" }, attributes });
+    const look = (name: string, attributes: string[]) => ({ $type: "filteredimage", $name: name, image: { $name: "mia" }, attributes });
     const contextWith = (extra: number) => ({
       image: { mia: image!["mia"] },
-      filtered_image: { kept: look("kept", ["gloves"]), extra: look("extra", [`extra_${extra}`]) },
+      filteredimage: { kept: look("kept", ["gloves"]), extra: look("extra", [`extra_${extra}`]) },
     });
     const base = prepareMorphChannelBase(morphs, contextWith(0));
     const rounds = Array.from({ length: 1500 }, (_, i) => materializeMorphChannel(base, contextWith(i)));

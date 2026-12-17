@@ -1460,9 +1460,9 @@ async function showKit(t: Awaited<ReturnType<typeof setup>>, key: string) {
 
 const KIT_CONTEXT = {
   image: Object.fromEntries(KIT.map((name) => [name, { $type: "image", $name: name, src: `/src/${name}.png`, uri: `file:///${name}.png` }])),
-  layered_image: {
+  layeredimage: {
     kit: {
-      $type: "layered_image",
+      $type: "layeredimage",
       $name: "kit",
       assets: { base: { $name: "base" }, "mouth.closed default": { $name: "closed" }, "mouth.open": { $name: "open" } },
     },
@@ -2223,9 +2223,9 @@ describe("a picture's prepared drawings across ordered moves, restyles, rebuilds
           return [key, { $type: "image", $name: key, src, uri: "file:///" + name }];
         }),
       ),
-      layered_image: {
+      layeredimage: {
         kit: {
-          $type: "layered_image",
+          $type: "layeredimage",
           $name: "kit",
           assets: { base: { $name: "base" }, "mouth.closed default": { $name: "closed" }, "mouth.open": { $name: "open" } },
         },

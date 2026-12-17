@@ -48,7 +48,7 @@ describe("a change pair the player bakes (#2781)", () => {
       await h.compile();
       await h.select(12);
       await settle(20);
-      const struct = (name: string) => getContextEntry(program.context, "filtered_image", name);
+      const struct = (name: string) => getContextEntry(program.context, "filteredimage", name);
       const compiler = new SparkdownCompiler();
       compiler.configure({
         files: [

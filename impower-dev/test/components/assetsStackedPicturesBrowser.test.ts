@@ -178,7 +178,7 @@ describe("a stacked picture on the Assets page", () => {
       .catch(() => undefined);
     await frames(page);
     expect(await colours(page, selector, CENTRE)).toEqual(["layer"]);
-    await page.evaluate(() => window.stackedPage.redefine(["define layered_image.imani {", "  assets = { bunny }", "}", ""].join("\n")));
+    await page.evaluate(() => window.stackedPage.redefine(["define layeredimage.imani {", "  assets = { bunny }", "}", ""].join("\n")));
     await page
       .waitForFunction(
         ([at, source]) => document.querySelector<HTMLImageElement>(`[data-asset-path="${at}"] img`)?.src === source,

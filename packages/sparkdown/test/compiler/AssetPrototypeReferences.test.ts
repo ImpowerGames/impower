@@ -62,7 +62,7 @@ describe("prototype asset names at author reference boundaries (#1762)", () => {
 
   it.each(names)("creates the default filtered SVG look for %s", name => {
     const program = compile(`scene start\n  [[${name}]]\nend`, [asset(`${name}.svg`, svg)]);
-    expect(Object.hasOwn(program.context!["filtered_image"]!, name)).toBe(true);
+    expect(Object.hasOwn(program.context!["filteredimage"]!, name)).toBe(true);
     const image = resolveImageReference(program.assets, { $name: name });
     const source = decodeURIComponent(resolveImageLayers(program.assets, image)[0]?.src ?? "");
     expect(source).toMatch(/id=['"]happy['"]/);
@@ -76,8 +76,8 @@ describe("prototype asset names at author reference boundaries (#1762)", () => {
 
   it.each(names)("constructs the raster portrait folder %s", name => {
     const program = compile(`scene start\n  [[${name}]]\nend`, [asset(`${name}/90 body.png`), asset(`${name}/30 face.happy default.png`)]);
-    expect(Object.hasOwn(program.context!["layered_image"]!, name)).toBe(true);
-    expect(Object.hasOwn(program.context!["filtered_image"]!, name)).toBe(true);
+    expect(Object.hasOwn(program.context!["layeredimage"]!, name)).toBe(true);
+    expect(Object.hasOwn(program.context!["filteredimage"]!, name)).toBe(true);
     const image = resolveImageReference(program.assets, { $name: name });
     expect(resolveImageLayers(program.assets, image).map(layer => layer.src)).toEqual([
       `/file:/local/assets/${name}/90 body.png`, `/file:/local/assets/${name}/30 face.happy default.png`,
@@ -92,8 +92,8 @@ describe("prototype asset names at author reference boundaries (#1762)", () => {
   });
 
   it.each(names)("keeps an explicit layered-image override named %s", name => {
-    const program = compile(`define layered_image.${name} {\n  assets = { background }\n}\nscene start\n  [[${name}]]\nend`, [asset(`${name}/90 body.png`), asset("background.png")]);
-    const image = resolveImageReference(program.assets, { $type: "layered_image", $name: name });
+    const program = compile(`define layeredimage.${name} {\n  assets = { background }\n}\nscene start\n  [[${name}]]\nend`, [asset(`${name}/90 body.png`), asset("background.png")]);
+    const image = resolveImageReference(program.assets, { $type: "layeredimage", $name: name });
     expect(resolveImageLayers(program.assets, image).map(layer => layer.src)).toEqual(["/file:/local/assets/background.png"]);
   });
 
@@ -153,7 +153,7 @@ describe("prototype asset names at author reference boundaries (#1762)", () => {
 
   it.each(names)("does not warn that an explicitly included layer in %s was omitted", name => {
     const extra = asset(`${name}/extra.png`);
-    const program = compile(`define layered_image.${name} {\n  assets = { extra }\n}\nscene start\n  [[${name}]]\nend`, [asset(`${name}/90 body.png`), extra]);
+    const program = compile(`define layeredimage.${name} {\n  assets = { extra }\n}\nscene start\n  [[${name}]]\nend`, [asset(`${name}/90 body.png`), extra]);
     const image = resolveImageReference(program.assets, { $name: name });
     expect(resolveImageLayers(program.assets, image).map(layer => layer.src)).toEqual([extra.src]);
     expect(messages(program, extra.uri).filter(m => m.includes("no numeric ordering prefix"))).toEqual([]);

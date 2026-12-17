@@ -23,7 +23,7 @@ define image.WIDE_INLINE {
   src = "${inline(400)}"
 }
 
-define layered_image.STACK {
+define layeredimage.STACK {
   assets = { NARROW_INLINE, WIDE_INLINE }
 }
 
