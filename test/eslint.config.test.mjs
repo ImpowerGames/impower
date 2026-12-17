@@ -741,7 +741,7 @@ test("pure audio catalog and planner collaborators cannot import transport, Conn
       "timers/promises",
       "../classes/helpers/SynthBuffer",
       "../classes/messages/LoadAudioPlayerMessage",
-      "../classes/messages/UpdateAudioPlayersMessage",
+      "../classes/messages/BatchAudioPlayersMessage",
       "../classes/messages/AudioClockMessage",
       "@impower/jsonrpc/src/common/types/RequestMessage",
       "@impower/jsonrpc/src/common/types/NotificationMessage",

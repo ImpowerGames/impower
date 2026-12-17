@@ -35,7 +35,7 @@ function diagnose(source: string): string[] {
 }
 
 const style = (selector: string) =>
-  `define style.ink {\n  text_color = "slate_20"\n  (${selector}) {\n    text_color = "slate_90"\n  }\n}\n`;
+  `define style.ink {\n  text_color = "slate20"\n  (${selector}) {\n    text_color = "slate90"\n  }\n}\n`;
 
 const themeDiagnostics = (selector: string) =>
   diagnose(style(selector)).filter((d) => d.includes(THEME));

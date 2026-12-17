@@ -99,9 +99,9 @@ describe("overriding a builtin config value", () => {
 describe("overriding a builtin colour token", () => {
   test("a project define replaces the builtin's value", async () => {
     const h = await render(
-      source(`define color.slate_80 {\n  value = "${OVERRIDE}"\n}\n`),
+      source(`define color.slate80 {\n  value = "${OVERRIDE}"\n}\n`),
     );
-    expect(themeColor(h, "slate_80")).toBe(OVERRIDE);
+    expect(themeColor(h, "slate80")).toBe(OVERRIDE);
   });
 
   test("two colliding AUTHORED defines still error", () => {
@@ -116,7 +116,7 @@ describe("overriding a builtin colour token", () => {
 
   test("overriding a builtin reports no duplicate-identifier error", () => {
     const messages = diagnose(
-      source(`define color.slate_80 {\n  value = "${OVERRIDE}"\n}\n`),
+      source(`define color.slate80 {\n  value = "${OVERRIDE}"\n}\n`),
     );
     expect(messages.filter((m) => /Duplicate identifier/i.test(m))).toEqual([]);
   });

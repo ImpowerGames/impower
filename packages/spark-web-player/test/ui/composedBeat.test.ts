@@ -3,7 +3,6 @@ import { Coordinator } from "@impower/spark-engine/src/game/core/classes/Coordin
 import { AnimateElementsMessage } from "@impower/spark-engine/src/game/modules/ui/classes/messages/AnimateElementsMessage";
 import { BatchElementsMessage } from "@impower/spark-engine/src/game/modules/ui/classes/messages/BatchElementsMessage";
 import { BeginReconcileMessage } from "@impower/spark-engine/src/game/modules/ui/classes/messages/BeginReconcileMessage";
-import { BeatMessage } from "@impower/spark-engine/src/game/modules/ui/classes/messages/BeatMessage";
 import { CreateElementMessage } from "@impower/spark-engine/src/game/modules/ui/classes/messages/CreateElementMessage";
 import { DestroyElementMessage } from "@impower/spark-engine/src/game/modules/ui/classes/messages/DestroyElementMessage";
 import { MoveElementMessage } from "@impower/spark-engine/src/game/modules/ui/classes/messages/MoveElementMessage";
@@ -19,6 +18,8 @@ import {
   flushMicrotasks,
   untilShown,
 } from "./domTestHarness";
+
+let beatNumber = 0;
 
 const SOURCE = `
 
@@ -53,12 +54,12 @@ const write = (
   }),
 ];
 
-const beat = ({
+const batch = ({
   text = [],
   image = [],
   ...params
 }: { text?: unknown[][]; image?: unknown[]; [key: string]: unknown }) =>
-  BeatMessage.type.notification({
+  BatchElementsMessage.type.notification({ beat: ++beatNumber,
     messages: [...text.flat(), ...image],
     ...params,
   } as any);
@@ -135,7 +136,7 @@ describe("a composed beat on the page (#1820)", () => {
     const time = controlTime(h);
     try {
       h.ui.onReceiveNotification(
-        beat({
+        batch({
           text: [
             write(
               "dialogue",
@@ -169,7 +170,7 @@ describe("a composed beat on the page (#1820)", () => {
     const time = controlTime(h);
     try {
       h.ui.onReceiveNotification(
-        beat({
+        batch({
           text: [
             write("character_name", shownName, { instant: false, time: 1_100 }),
             write("dialogue", [{ text: "S", after: 0.1 }], { instant: false, time: 1_100 }),
@@ -187,12 +188,12 @@ describe("a composed beat on the page (#1820)", () => {
     }
   });
 
-  test("a beat that arrives while one waits for its commit puts the waiting one up first, and later beats still go up", async () => {
+  test("a batch that arrives while one waits for its commit puts the waiting one up first, and later batches still go up", async () => {
     const { h, dialogue } = await showing();
     const time = controlTime(h);
     try {
       h.ui.onReceiveNotification(
-        beat({
+        batch({
           text: [write("dialogue", [{ text: "Waiting" }], { instant: false, time: 1_100 })],
           time: 1_100,
         }),
@@ -200,17 +201,17 @@ describe("a composed beat on the page (#1820)", () => {
       await time.at(1_010);
       expect(dialogue()).toBe("Do you understand?");
 
-      h.ui.onReceiveNotification(beat({ text: [write("dialogue", [{ text: "Next" }])] }));
+      h.ui.onReceiveNotification(batch({ text: [write("dialogue", [{ text: "Next" }])] }));
       expect(dialogue()).toBe("Next");
       await time.at(1_300);
-      h.ui.onReceiveNotification(beat({ text: [write("dialogue", [{ text: "Later" }])] }));
+      h.ui.onReceiveNotification(batch({ text: [write("dialogue", [{ text: "Later" }])] }));
       expect(dialogue()).toBe("Later");
     } finally {
       time.restore();
     }
   });
 
-  test("a beat's failure once applied is reported", async () => {
+  test("a batch's failure once applied is reported", async () => {
     const { h } = await showing();
     const errors = vi.spyOn(console, "error").mockImplementation(() => {});
     const apply = h.ui.onReceiveRequest.bind(h.ui);
@@ -219,16 +220,16 @@ describe("a composed beat on the page (#1820)", () => {
         ? Promise.reject(new Error("failed to apply"))
         : apply(msg);
 
-    h.ui.onReceiveNotification(beat({ text: [write("dialogue", [{ text: "X" }])] }));
+    h.ui.onReceiveNotification(batch({ text: [write("dialogue", [{ text: "X" }])] }));
     await flushMicrotasks(10);
 
     expect(errors).toHaveBeenCalledWith(
-      expect.stringContaining("ui/write-text failed in a beat"),
+      expect.stringContaining("ui/write-text failed in a batch"),
       expect.objectContaining({ message: "failed to apply" }),
     );
   });
 
-  test("the pictures a beat waiting for its commit will paint stay resident", async () => {
+  test("the pictures a batch waiting for its commit will paint stay resident", async () => {
     const { h } = await showing();
     const assets = new AssetManager(createStubApp(h.overlay, () => {}));
     const src = "https://example.com/waiting.png";
@@ -236,7 +237,7 @@ describe("a composed beat on the page (#1820)", () => {
     try {
       expect(assets.derivedPins().has(src)).toBe(false);
       h.ui.onReceiveNotification(
-        beat({
+        batch({
           image: [
             WriteImageMessage.type.request({
               target: "portrait",
@@ -316,7 +317,7 @@ describe("a composed beat's dedupe against the live DOM (#1820)", () => {
   ])("an identical text write %s, after a style change of a classed line element below a target with no leaf, keeps its letters (I-3367)", async (_, cleared) => {
     const { h, inner, writes } = await nestedShowing();
     const letters = () => Array.from(h.overlay.querySelectorAll(".inner > .text .text_letter"));
-    const rewrite = () => beat({ text: [writes(cleared)] });
+    const rewrite = () => batch({ text: [writes(cleared)] });
     h.ui.onReceiveNotification(rewrite());
     await flushMicrotasks(10);
     const before = letters();
@@ -333,7 +334,7 @@ describe("a composed beat's dedupe against the live DOM (#1820)", () => {
 
   test("a reconcile pass's identical text write, after a style change of a classed line element below a target with no leaf, keeps its letters (I-3367)", async () => {
     const { h, inner, writes } = await nestedShowing();
-    h.ui.onReceiveNotification(beat({ text: [writes(false)] }));
+    h.ui.onReceiveNotification(batch({ text: [writes(false)] }));
     await flushMicrotasks(10);
     const letters = () => Array.from(h.overlay.querySelectorAll(".inner > .text .text_letter"));
     const before = letters();
@@ -364,12 +365,12 @@ describe("a composed beat's dedupe against the live DOM (#1820)", () => {
     if (change !== "created") {
       apply(h, CreateElementMessage.type.request({ parent: outer.__sdId, before, element: leaf, type: "div", name: "slot", breakpoints }));
     }
-    h.ui.onReceiveNotification(beat({ text: [writes(false)] }));
+    h.ui.onReceiveNotification(batch({ text: [writes(false)] }));
     await flushMicrotasks(10);
     expect(h.overlay.querySelector(".outer > .text")).toBeNull();
 
     h.ui.onReceiveNotification(
-      beat({
+      batch({
         text: [
           cleared ? writes(true).slice(0, 1) : [],
           [
@@ -413,19 +414,19 @@ const NESTED = `layout main {
 ${SOURCE}`;
 
 describe("a composed beat on the page, round 1 of PR #1865", () => {
-  test("a message for another of the page's managers leaves a waiting beat waiting", async () => {
+  test("a message for another of the page's managers leaves a waiting batch waiting", async () => {
     const { h, dialogue } = await showing();
     const time = controlTime(h);
     try {
       h.ui.onReceiveNotification(
-        beat({
+        batch({
           text: [write("dialogue", [{ text: "N", after: 0.1 }], { instant: false, time: 1_100 })],
           time: 1_100,
         }),
       );
       await time.at(1_010);
       h.ui.onReceiveNotification({ jsonrpc: "2.0", method: "assets/prefetch", params: {} } as any);
-      void h.ui.onReceiveRequest({ jsonrpc: "2.0", id: "1", method: "audio/update", params: {} } as any);
+      void h.ui.onReceiveRequest({ jsonrpc: "2.0", id: "1", method: "audio/batch", params: {} } as any);
       await flushMicrotasks(10);
       expect(dialogue()).toBe("Do you understand?");
 
@@ -441,7 +442,7 @@ describe("a composed beat on the page, round 1 of PR #1865", () => {
     const time = controlTime(h);
     try {
       h.ui.onReceiveNotification(
-        beat({
+        batch({
           text: [
             write(
               "dialogue",
@@ -760,7 +761,7 @@ const apply = (h: { ui: any }, ...ops: any[]) => {
 
 const rewrite = (h: { overlay: HTMLElement }) => {
   const target = h.overlay.querySelector(".dialogue") as any;
-  return beat({ text: [write("dialogue", JSON.parse(target.__sdTxt))] });
+  return batch({ text: [write("dialogue", JSON.parse(target.__sdTxt))] });
 };
 
 const letters = (h: { overlay: HTMLElement }) =>
@@ -852,7 +853,7 @@ describe("a composed beat's dedupe after a structural change, round 3 of PR #186
       CreateElementMessage.type.request({ parent: "probe-portrait", element: "probe-portrait-image", type: "span", name: "image", breakpoints }),
     );
     const show = () =>
-      beat({
+      batch({
         image: [
           WriteImageMessage.type.request({ target: "probe_portrait", instructions: [], instant: true } as any),
           WriteImageMessage.type.request({
@@ -889,13 +890,13 @@ const outcome = (answered: Promise<unknown>) =>
   ]);
 
 describe("the retirement path on the page, round 3 of PR #1865", () => {
-  test("a layout going once it has retired leaves a beat waiting for its commit waiting", async () => {
+  test("a layout going once it has retired leaves a batch waiting for its commit waiting", async () => {
     const { h, dialogue } = await showing();
     apply(h, CreateElementMessage.type.request({ parent: null, element: "probe-retiring", type: "div", name: "probe_retiring", breakpoints }));
     const time = controlTime(h);
     try {
       h.ui.onReceiveNotification(
-        beat({
+        batch({
           text: [write("dialogue", [{ text: "N", after: 0.1 }], { instant: false, time: 1_100 })],
           time: 1_100,
         }),
@@ -922,16 +923,16 @@ describe("the retirement path on the page, round 3 of PR #1865", () => {
       effects: [{ element: (h.overlay.querySelector(".dialogue") as any).__sdId, animations: [] }],
     });
 
-  test("an animation a beat carries is answered with the effects it played", async () => {
+  test("an animation a batch carries is answered with the effects it played", async () => {
     const { h } = await showing();
     const animate = animation(h);
     const answered = h.game.connection.expect(animate);
-    h.ui.onReceiveNotification(beat({ image: [animate] }));
+    h.ui.onReceiveNotification(batch({ image: [animate] }));
 
     expect(await outcome(answered)).toEqual({ result: [0] });
   });
 
-  test("an animation a beat carries is answered with an error when it fails, or when the page goes first", async () => {
+  test("an animation a batch carries is answered with an error when it fails, or when the page goes first", async () => {
     const { h } = await showing();
     const handle = h.ui.onReceiveRequest.bind(h.ui);
     let fail = true;
@@ -944,13 +945,13 @@ describe("the retirement path on the page, round 3 of PR #1865", () => {
 
     const failing = animation(h);
     const failed = h.game.connection.expect(failing);
-    h.ui.onReceiveNotification(beat({ image: [failing] }));
+    h.ui.onReceiveNotification(batch({ image: [failing] }));
     expect(await outcome(failed)).toMatchObject({ error: { message: "failed to animate" } });
 
     fail = false;
     const playing = animation(h);
     const unfinished = h.game.connection.expect(playing);
-    h.ui.onReceiveNotification(beat({ image: [playing] }));
+    h.ui.onReceiveNotification(batch({ image: [playing] }));
     expect(await outcome(unfinished)).toBe("pending");
     h.router.disconnect();
     expect(await outcome(unfinished)).toMatchObject({ error: { code: DISCONNECTED } });
@@ -973,12 +974,12 @@ describe("one decision per beat, round 4 of PR #1865", () => {
     const nameLeaf = h.overlay.querySelector(".character_name > .text")!;
     const nameLetters = Array.from(nameLeaf.childNodes);
     const line = dialogue();
-    h.ui.onReceiveNotification(beat({ text: [write("dialogue", played(shown))] }));
+    h.ui.onReceiveNotification(batch({ text: [write("dialogue", played(shown))] }));
     await flushMicrotasks(10);
     const time = controlTime(h);
     try {
       h.ui.onReceiveNotification(
-        beat({
+        batch({
           text: [
             write("character_name", name, { instant: false, time: 1_100 }),
             [UpdateElementMessage.type.request({ element: leaf, style: { color: "red" } } as any)],
@@ -1005,12 +1006,12 @@ describe("one decision per beat, round 4 of PR #1865", () => {
     const { h, dialogue } = await showing();
     const { leaf, shown } = ids(h);
     const line = dialogue();
-    h.ui.onReceiveNotification(beat({ text: [write("dialogue", played(shown))] }));
+    h.ui.onReceiveNotification(batch({ text: [write("dialogue", played(shown))] }));
     await flushMicrotasks(10);
     const time = controlTime(h);
     try {
       h.ui.onReceiveNotification(
-        beat({
+        batch({
           text: [
             [UpdateElementMessage.type.request({ element: leaf, content: { text: "" } } as any)],
             [
@@ -1055,12 +1056,12 @@ describe("one decision per beat, round 4 of PR #1865", () => {
         ],
         instant: true,
       } as any);
-    h.ui.onReceiveNotification(beat({ image: [picture()] }));
+    h.ui.onReceiveNotification(batch({ image: [picture()] }));
     await flushMicrotasks(10);
     expect(h.overlay.querySelector(".probe_portrait > .image")?.children.length).toBe(1);
 
     apply(h, CreateElementMessage.type.request({ parent: "probe-portrait", element: "probe-portrait-mask", type: "span", name: "mask", breakpoints }));
-    h.ui.onReceiveNotification(beat({ image: [picture()] }));
+    h.ui.onReceiveNotification(batch({ image: [picture()] }));
     await flushMicrotasks(10);
 
     expect(h.overlay.querySelector(".probe_portrait > .mask")?.children.length).toBeGreaterThan(0);
@@ -1078,7 +1079,7 @@ describe("round 5 of PR #1865", () => {
         elements: ["probe-made"],
       } as any);
     h.ui.onReceiveNotification(
-      beat({
+      batch({
         text: [
           [
             CreateElementMessage.type.request({ parent: null, element: "probe-made", type: "div", name: "probe_made", breakpoints }),
@@ -1093,12 +1094,12 @@ describe("round 5 of PR #1865", () => {
     expect(texts(h, ".probe_made > .text")).toEqual(["A"]);
   });
 
-  test("a played beat waiting for its commit never goes up once its application is torn down", async () => {
+  test("a played beat's batch waiting for its commit never goes up once its application is torn down", async () => {
     const { h, dialogue } = await showing();
     const time = controlTime(h);
     try {
       h.ui.onReceiveNotification(
-        beat({
+        batch({
           text: [write("dialogue", [{ text: "N", after: 0.1 }], { instant: false, time: 1_100 })],
           time: 1_100,
         }),
@@ -1109,13 +1110,13 @@ describe("round 5 of PR #1865", () => {
       await time.at(1_300);
       expect(dialogue()).toBe("Do you understand?");
       expect(time.changedAt()).toBeUndefined();
-      expect((h.overlay as any).__sdBeat).toBeUndefined();
+      expect((h.overlay as any).__sdBatch).toBeUndefined();
     } finally {
       time.restore();
     }
   });
 
-  test("an animation a beat waiting for its commit carries is answered with the disconnect error when STOP calls the beat off (#1219)", async () => {
+  test("an animation a batch waiting for its commit carries is answered with the disconnect error when STOP calls the batch off (#1219)", async () => {
     const { h } = await showing();
     const exit = AnimateElementsMessage.type.request({
       effects: [{ element: (h.overlay.querySelector(".dialogue") as any).__sdId, animations: [] }],
@@ -1124,14 +1125,14 @@ describe("round 5 of PR #1865", () => {
     const time = controlTime(h);
     try {
       h.ui.onReceiveNotification(
-        beat({
+        batch({
           text: [write("dialogue", [{ text: "N", after: 0.1 }], { instant: false, time: 1_100 })],
           image: [exit],
           time: 1_100,
         }),
       );
       await time.at(1_010);
-      expect((h.overlay as any).__sdBeat).toBeDefined();
+      expect((h.overlay as any).__sdBatch).toBeDefined();
       h.router.disconnect();
       h.ui.onDispose();
 
@@ -1173,7 +1174,7 @@ describe("a layout's own text in a written target is a placeholder a write repla
       const time = controlTime(h);
       try {
         h.ui.onReceiveNotification(
-          beat({
+          batch({
             text: [
               [
                 WriteTextMessage.type.request({
@@ -1205,7 +1206,7 @@ describe("a layout's own text in a written target is a placeholder a write repla
     const { h } = await showing(NAMED, NAMED_LINE);
     expect(nameText(h)).toBe("HERO");
     h.ui.onReceiveNotification(
-      beat({
+      batch({
         text: [
           [WriteTextMessage.type.request({ target: "character_name", instructions: [], instant: true })],
         ],

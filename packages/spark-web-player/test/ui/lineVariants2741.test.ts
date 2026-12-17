@@ -55,7 +55,7 @@ layout hud {
 
 define style.frame {
   (@variant(shout)) {
-    background_color = "neutral_95"
+    background_color = "neutral95"
   }
   (@speaker(bunny)) {
     opacity = 0.5

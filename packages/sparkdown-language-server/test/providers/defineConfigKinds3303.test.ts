@@ -643,7 +643,7 @@ describe("morph completion reads a define-form parent's trigger (I-3303)", () =>
   });
 });
 
-const CUSTOM = ["__accent", "__gutter", "__theme_color_sky_40"];
+const CUSTOM = ["__accent", "__gutter", "__theme_color_sky40"];
 
 describe("custom property names complete and hover inside `define style.NAME { … }` (I-3303)", () => {
   it("at the start of a key", () => {
