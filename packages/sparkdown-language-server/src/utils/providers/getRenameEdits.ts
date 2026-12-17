@@ -24,7 +24,7 @@ import {
 import { SparkdownLanguageServerWorkspace } from "../../classes/SparkdownLanguageServerWorkspace";
 import { SparkdownConfiguration } from "../../types/SparkdownConfiguration";
 import { getReferences, linkedTypes } from "./getReferences";
-import { getRenameRefusal } from "./getRenameRefusal";
+import { getRenameRefusal, type StoryTextSlot } from "./getRenameRefusal";
 import { getSymbol } from "./getSymbol";
 
 const RUN_FILE_NAME =
@@ -68,6 +68,26 @@ const characterNameQuotes = (
   }
   return quotes;
 };
+
+const characterNameStoryTexts = (
+  workspace: SparkdownLanguageServerWorkspace,
+  references: readonly Location[] | undefined,
+): StoryTextSlot[] =>
+  (references ?? []).flatMap(({ uri, range }) => {
+    const document = workspace.document(uri);
+    const tree = workspace.tree(uri);
+    if (!document || !tree) {
+      return [];
+    }
+    const from = document.offsetAt(range.start);
+    const to = document.offsetAt(range.end);
+    for (let node: SyntaxNode | null = tree.resolveInner(from, 1); node; node = node.parent) {
+      if (node.name === "LuauStoryTextLiteral") {
+        return [{ before: document.read(node.from, from), after: document.read(to, node.to) }];
+      }
+    }
+    return [];
+  });
 
 const anyInChoiceCue = (
   workspace: SparkdownLanguageServerWorkspace,
@@ -147,6 +167,7 @@ export const getRenameEdits = (
       resolvedSymbolIds,
       characterNameQuotes(workspace, references),
       anyInChoiceCue(workspace, references),
+      characterNameStoryTexts(workspace, references),
     );
     if (refusal) {
       throw new ResponseError(ErrorCodes.InvalidRequest, refusal);

@@ -9,7 +9,6 @@ import {
   AstExprConstantString,
   AstExprGlobal,
   AstExprIndexName,
-  AstExprTable,
   type AstExpr,
   type AstExprCall,
 } from "./Ast";
@@ -1067,7 +1066,7 @@ class MagicStoryTextConcat implements MagicFunction {
     return get(follow(ty), "UnionType")?.options.some((option) => follow(option) === this.storyText) ?? false;
   }
 
-  private list(ty: TypeId | undefined, written: AstExpr): { element?: TypeId } | undefined {
+  private list(ty: TypeId | undefined): { element?: TypeId } | undefined {
     if (ty === undefined) return undefined;
     const followed = follow(ty);
     if (get(followed, "AnyType")) return {};
@@ -1076,14 +1075,14 @@ class MagicStoryTextConcat implements MagicFunction {
     if (!table.indexer) return table.props.size === 0 ? {} : undefined;
     if (follow(table.indexer.indexType) !== this.index) return undefined;
     const element = follow(table.indexer.indexResultType);
-    if (get(element, "AnyType") || (get(element, "UnknownType") && unwrapGroup(written) instanceof AstExprTable)) return {};
+    if (get(element, "AnyType") || get(element, "UnknownType")) return {};
     return { element };
   }
 
   private joined(callSite: AstExprCall, args: TypePackId): { head: TypeId[]; element?: TypeId; result: TypeId } | undefined {
     const { head, tail } = flatten(args);
     if (tail !== undefined || head.length !== callSite.args.length || head.length < 1 || head.length > 4) return undefined;
-    const list = this.list(head[0], callSite.args[0]!);
+    const list = this.list(head[0]);
     if (!list) return undefined;
     const { element } = list;
     const [, separator] = head;

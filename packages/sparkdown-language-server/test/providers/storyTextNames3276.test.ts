@@ -77,4 +77,23 @@ describe("a character whose name is story text in the editor (I-3276)", () => {
     expect(written).toEqual([name, name]);
     expect(renamed(source, needle, "Admiral Mia")).toBe(source.replaceAll(name, "Admiral Mia"));
   });
+
+  test.each([
+    ["a backtick", "O`Malley"],
+    ["bold marks", "*Boss*"],
+    ["a tag", "<b>Boss</b>"],
+  ])("a rename that puts %s in a story-text name is refused, from the define and from a cue", (_what, newName) => {
+    const source = "define character.mia {\n  name = @`<color=red>Mia</color>`\n}\n\nscene start\n  Mia:\n    Hi.\nend\n";
+    for (const needle of ["Mia</color>", "Mia:"]) {
+      const { document, tree, workspace, position } = editorAt(source, needle);
+      expect(() => getRenameEdits(undefined, document, tree, undefined, workspace, newName, position)).toThrow(
+        `${newName} cannot name this character: its name is written as story text, where ${newName} would not show as written.`,
+      );
+    }
+  });
+
+  test("a rename to a name with a hyphen or an apostrophe inside a story-text name keeps the marks around it", () => {
+    const source = "define character.mia {\n  name = @`*Mia*`\n}\n\nscene start\n  Mia:\n    Hi.\nend\n";
+    expect(renamed(source, "Mia:", "Mary-Jane O'Neil")).toBe(source.replaceAll("Mia", "Mary-Jane O'Neil"));
+  });
 });

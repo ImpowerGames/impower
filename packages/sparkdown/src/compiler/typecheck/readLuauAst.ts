@@ -2127,7 +2127,7 @@ class Parser {
       if (at.kind === "attribute") {
         const text = at.text.slice(1);
         if (text.length === 0 && MISWRITTEN_STORY_TEXT.test(this.ctx.text.slice(at.to, at.to + 80))) {
-          this.report(at.location, "Story text is written @`...`, with its backtick right after the @");
+          this.report(at.location, "Story text is written @`...`, with its backtick right after the @", "attribute");
           attributes.push(new AstAttr(at.location, AstAttrType.Unknown, [], text));
           continue;
         }

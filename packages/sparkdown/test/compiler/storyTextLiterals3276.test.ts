@@ -380,6 +380,35 @@ describe("story text in round-3 edges (I-3276)", () => {
     ).toEqual([]);
   });
 
+  test("table.concat with a story-text separator joins a local list, empty or built with table.insert, and still refuses a list of booleans", () => {
+    expect(
+      typeErrors([
+        "local function join(): StoryText",
+        "  local empty = {}",
+        "  local none: StoryText = table.concat(empty, @`,`)",
+        "  local strings = {}",
+        '  table.insert(strings, "a")',
+        "  local joined: StoryText = table.concat(strings, @`,`)",
+        "  local texts = {}",
+        "  table.insert(texts, @`*b*`)",
+        "  return table.concat(texts, @`,`)",
+        "end",
+        "local function flags()",
+        "  return table.concat({ true, false }, @`,`)",
+        "end",
+      ]),
+    ).toEqual(["11: TypeMismatch"]);
+  });
+
+  test.each([
+    ["a scene's local without &", "scene start\n  local msg = @ `*Hi*`\n  {msg}\nend\n"],
+    ["a store", "store msg = @ `*Hi*`\nscene start\n  {msg}\nend\n"],
+    ["a const", "const msg = @ `*Hi*`\nscene start\n  {msg}\nend\n"],
+    ["a function", "function f()\n  return @ `*Hi*`\nend\nscene start\n  Hi.\nend\n"],
+  ])("an @ with a space before the backtick in %s says how story text is written", (_where, source) => {
+    expect(errorsIn({ [URI]: source }).map(messageOf)).toContain("Story text is written @`...`, with its backtick right after the @");
+  });
+
   test("table.concat with a story-text separator joins a store list another script declares", () => {
     const main = ["---", "title: Types", "typecheck: strict", "---", "", "scene start", "  & local joined = table.concat(items, @`*,*`)", "  {joined}", "end", ""];
     const errors = errorsIn({ [URI]: main.join("\n"), "inmemory:///defs.sd": 'store items = { "a", "b" }\n' });
