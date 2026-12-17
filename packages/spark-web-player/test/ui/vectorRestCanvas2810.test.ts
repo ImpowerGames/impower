@@ -1381,7 +1381,7 @@ describe("a vector picture in an element the beat reveals or creates (#2810)", (
     const marksSeen: (string | null)[] = [];
     const observer = new t.win.MutationObserver((records) => {
       for (const record of records) {
-        if ((record.target as HTMLElement).id === "made-plaque") {
+        if ((record.target as HTMLElement & { __sdId?: string }).__sdId === "made-plaque") {
           marksSeen.push((record.target as HTMLElement).getAttribute("data-presence"));
         }
       }

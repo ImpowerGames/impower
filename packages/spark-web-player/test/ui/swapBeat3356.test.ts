@@ -106,7 +106,10 @@ async function frame() {
   await vi.advanceTimersByTimeAsync(FRAME_MS);
 }
 
-const exists = (id: string) => overlay.querySelector(`#${id}`) !== null;
+const exists = (id: string) => {
+  const el = ui.getElement(id);
+  return el != null && overlay.contains(el);
+};
 
 async function until(check: () => boolean, frames = 60) {
   for (let i = 0; i < frames && !check(); i += 1) {
@@ -142,7 +145,7 @@ beforeEach(async () => {
   playing.length = 0;
   HTMLElement.prototype.getAnimations = function (this: HTMLElement) {
     const state = this.getAttribute(PRESENCE_ATTRIBUTE);
-    const fake = state === "hide" || state === "show" ? fakeOf(this.id, state) : undefined;
+    const fake = state === "hide" || state === "show" ? fakeOf((this as any).__sdId ?? this.id, state) : undefined;
     if (fake && !playing.includes(fake)) {
       playing.push(fake);
     }
@@ -213,7 +216,7 @@ describe("a swap beat lands the moment the leave it follows ends (I-3356)", () =
     await until(() => fakeOf("draft", "hide")!.playState === "finished");
     beat([UpdateElementMessage.type.request({ element: "draft", attributes: { [PRESENCE_ATTRIBUTE]: null }, breakpoints: {} } as never)]);
     await frame();
-    expect(document.getElementById("draft")?.hasAttribute(PRESENCE_ATTRIBUTE)).toBe(false);
+    expect(ui.getElement("draft")?.hasAttribute(PRESENCE_ATTRIBUTE)).toBe(false);
     await leaving("draft");
     animate("next", "show", SHOW_MS);
     beat([create("next")], { swap: true, after: ["draft"], time: now - ORIGIN });
@@ -260,7 +263,7 @@ describe("a swap beat lands the moment the leave it follows ends (I-3356)", () =
     expect(exists("a")).toBe(false);
     await until(() => exists("new"));
     await Promise.all([first, second]);
-    expect(overlay.querySelector("#new #a #b")).not.toBeNull();
+    expect(overlay.querySelector(".new .a .b")).toBe(ui.getElement("b"));
   });
 
   test("a direct op held behind a swap does not force a timed beat queued after it", async () => {
@@ -286,6 +289,6 @@ describe("a swap beat lands the moment the leave it follows ends (I-3356)", () =
     await until(() => exists("new"));
     await created;
     expect(exists("old")).toBe(false);
-    expect(overlay.querySelector("#new #after")).not.toBeNull();
+    expect(overlay.querySelector(".new .after")).toBe(ui.getElement("after"));
   });
 });
