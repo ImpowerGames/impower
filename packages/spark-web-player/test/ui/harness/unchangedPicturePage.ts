@@ -106,18 +106,18 @@ async function stage(placed: Placed, css = "") {
   ui.applyBeat = (...args: unknown[]) => {
     const result = applyBeat.apply(ui, args);
     work.beats += 1;
-    const span = overlay.querySelector<HTMLElement>(`#${target}-image > .instance`);
+    const span = ui.getElement(`${target}-image`)?.querySelector(":scope > .instance") as HTMLElement | null | undefined;
     const layer = layerOf();
     shown.push({
       box: [span?.offsetWidth ?? 0, span?.offsetHeight ?? 0],
-      text: document.getElementById(`${words}-text`)!.textContent ?? "",
+      text: ui.getElement(`${words}-text`)!.textContent ?? "",
       drawn: layer?.drawn ?? false,
       asked: rasters.length,
     });
     return result;
   };
   const layerOf = (name: string = target) =>
-    (overlay.querySelector(`#${name}-image > .instance`) as (HTMLElement & { __sdMorph?: MorphLayer }) | null)?.__sdMorph;
+    (ui.getElement(`${name}-image`)?.querySelector(":scope > .instance") as (HTMLElement & { __sdMorph?: MorphLayer }) | null)?.__sdMorph;
   const show = (name: string = target, look = "nova", animation: object = INSTANT) =>
     request("ui/write-image", {
       target: name,
@@ -210,7 +210,7 @@ async function changes(kind: "style" | "picture" | "scale" | "animation" | "hold
   const t = await stage(kind === "sweep" ? "after" : "portrait");
   await t.line("zero");
   if (kind === "sweep") {
-    const unnamed = document.getElementById("caption") as HTMLElement & { __sdId?: string };
+    const unnamed = t.ui.getElement("caption") as HTMLElement & { __sdId?: string };
     t.ui._elements.delete(unnamed.__sdId);
     delete unnamed.__sdId;
   }

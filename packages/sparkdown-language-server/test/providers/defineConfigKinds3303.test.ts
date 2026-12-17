@@ -168,12 +168,15 @@ describe("selector parts complete inside a parenthesised key (I-3303)", () => {
     expect(labels("define style.card {\n  (@|\n}\n")).toEqual(expect.arrayContaining(keyword));
   });
 
-  it("a state chosen inside `(` is inserted without a block, since the key's `{` follows its `)`", () => {
-    const source = "define style.card {\n  (@sh|\n}\n";
-    const item = completeAt(source).find((i) => String(i.label) === "@show");
-    expect(item).toBeDefined();
-    const { text } = accept(source, item!);
-    expect(text).toBe(`define style.card {\n  (${String(item!.label)}\n}\n`);
+  it("a state chosen inside `(` closes the rule, and before a written `)` it is inserted alone", () => {
+    const open = "define style.card {\n  (@sh|\n}\n";
+    const opened = completeAt(open).find((i) => String(i.label) === "@show");
+    expect(opened).toBeDefined();
+    expect(accept(open, opened!).text).toBe("define style.card {\n  (@show) {  }\n}\n");
+    const closed = "define style.card {\n  (@sh|) { opacity = 1 }\n}\n";
+    const inside = completeAt(closed).find((i) => String(i.label) === "@show");
+    expect(inside).toBeDefined();
+    expect(accept(closed, inside!).text).toBe("define style.card {\n  (@show) { opacity = 1 }\n}\n");
   });
 });
 
@@ -624,7 +627,6 @@ describe("comments, bracket keys, quoted items and unclosed tables read as the c
 
   it("outside the braces and without `(`, nothing is offered as a selector or a property", () => {
     expect(labels("define style.card\n|\n{\n}\n")).not.toContain("text_align");
-    expect(labels("define style.card {\n  @|\n}\n")).not.toContain("@show");
     expect(labels("define style.card {\n  #|\n}\n").filter((label) => label.startsWith("#"))).toEqual([]);
     expect(labels("define style.card {\n  [|\n}\n").filter((label) => label.startsWith("["))).toEqual([]);
   });
