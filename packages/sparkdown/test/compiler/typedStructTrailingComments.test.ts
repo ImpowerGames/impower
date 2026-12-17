@@ -153,17 +153,18 @@ describe("trailing comments in animation and theme blocks", () => {
       "target = layer.self",
     ];
     const withComment = structOf(
-      `animation fade {\n${body.map((l) => `  ${l} -- note`).join("\n")}\n}\n`,
+      `define animation.fade {\n${body.map((l) => `  ${l} -- note`).join("\n")}\n}\n`,
       "animation",
       "fade",
     );
     const withoutComment = structOf(
-      `animation fade {\n${body.map((l) => `  ${l}`).join("\n")}\n}\n`,
+      `define animation.fade {\n${body.map((l) => `  ${l}`).join("\n")}\n}\n`,
       "animation",
       "fade",
     );
     expect(withComment).toEqual(withoutComment);
     expect(withComment.far).toBe(Infinity);
+    expect(withComment.odd).toBeNaN();
     expect(withComment.quote).toBe('say "hi"');
     expect(withComment.target).toEqual({ $type: "layer", $name: "self" });
   });

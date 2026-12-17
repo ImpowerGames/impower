@@ -8,13 +8,17 @@ import type { SparkdownSyntaxNodeRef } from "../../types/SparkdownSyntaxNodeRef"
 import type { LowerContext } from "../context";
 import {
   type AstExpr,
+  AstExprBinary,
   AstExprConstantBool,
   AstExprConstantNumber,
   AstExprConstantString,
+  AstExprGlobal,
   AstExprGroup,
+  AstExprIndexName,
   AstExprSparkdownInterpString,
   AstExprTable,
   AstExprUnary,
+  BinaryOp,
   QuoteStyle,
   TableItemKind,
   UnaryOp,
@@ -563,20 +567,54 @@ function readScalar(expr: AstExpr, reading: ScalarReading, ctx: LowerContext, fa
   const source = ctx.read(range.from, range.to).trim();
   if (reading === "literal") return source;
   if (expr instanceof AstExprConstantBool) return expr.value;
-  if (expr instanceof AstExprConstantNumber) {
-    return reading === "style" || expr.malformed ? source : expr.value;
-  }
-  if (
-    expr instanceof AstExprUnary &&
-    expr.op === UnaryOp.Minus &&
-    expr.expr instanceof AstExprConstantNumber &&
-    !expr.expr.malformed
-  ) {
-    return reading === "style" ? source : -expr.expr.value;
-  }
+  if (expr instanceof AstExprConstantNumber && expr.malformed) return source;
+  const number = constantNumber(expr);
+  if (number !== null) return reading === "style" ? source : number;
   const path = pathNames(expr);
   if (path?.length === 2) return { $type: path[0]!.name, $name: path[1]!.name };
   return undefined;
+}
+
+const GLOBAL_NUMBERS: ReadonlyMap<string, number> = new Map([
+  ["Infinity", Infinity],
+  ["NaN", NaN],
+]);
+
+const MATH_NUMBERS: ReadonlyMap<string, number> = new Map([["huge", Infinity]]);
+
+function constantNumber(expr: AstExpr): number | null {
+  if (expr instanceof AstExprConstantNumber) return expr.malformed ? null : expr.value;
+  if (expr instanceof AstExprGroup) return constantNumber(expr.expr);
+  if (expr instanceof AstExprGlobal) return GLOBAL_NUMBERS.get(expr.name) ?? null;
+  if (expr instanceof AstExprIndexName) {
+    return expr.op === "." && expr.expr instanceof AstExprGlobal && expr.expr.name === "math" ? (MATH_NUMBERS.get(expr.index) ?? null) : null;
+  }
+  if (expr instanceof AstExprUnary) {
+    const operand = expr.op === UnaryOp.Minus ? constantNumber(expr.expr) : null;
+    return operand === null ? null : -operand;
+  }
+  if (!(expr instanceof AstExprBinary)) return null;
+  const left = constantNumber(expr.left);
+  const right = left === null ? null : constantNumber(expr.right);
+  if (left === null || right === null) return null;
+  switch (expr.op) {
+    case BinaryOp.Add:
+      return left + right;
+    case BinaryOp.Sub:
+      return left - right;
+    case BinaryOp.Mul:
+      return left * right;
+    case BinaryOp.Div:
+      return left / right;
+    case BinaryOp.FloorDiv:
+      return Math.floor(left / right);
+    case BinaryOp.Mod:
+      return left - Math.floor(left / right) * right;
+    case BinaryOp.Pow:
+      return left ** right;
+    default:
+      return null;
+  }
 }
 
 function variableLiteral(name: PathName[], reading: ScalarReading, options: ScalarOptions, fallback: unknown): unknown {
@@ -586,7 +624,7 @@ function variableLiteral(name: PathName[], reading: ScalarReading, options: Scal
 }
 
 function variableName(expr: AstExpr, reading: ScalarReading) {
-  if (reading === "literal") return null;
+  if (reading === "literal" || constantNumber(expr) !== null) return null;
   const path = pathNames(expr);
   return path?.length === 1 ? path : null;
 }
