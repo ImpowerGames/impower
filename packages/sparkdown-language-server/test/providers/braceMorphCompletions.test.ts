@@ -234,14 +234,14 @@ ${keyframes}}
 
   test("a `=` typed without a space gets one before the value", () => {
     const [item] = completeAt(
-      `morph blink {
-  layers { eyelash-left { method =| } }
+      `define morph.blink {
+  layers { (eyelash-left) { method =| } }
 }
 `,
       program,
       "=",
     );
-    expect((item!.textEdit as any).newText).toBe(" match");
+    expect((item!.textEdit as any).newText).toBe(' "match"');
   });
 
   test("layer labels under `layers` come from the candidate artwork and insert blocks", () => {
@@ -400,14 +400,14 @@ ${line}|" }
 
   test("a `=` typed without a space after a `;` still gets one", () => {
     const [item] = completeAt(
-      `morph blink {
-  layers { eyelash-left { blend = morph; method =| } }
+      `define morph.blink {
+  layers { (eyelash-left) { blend = "morph", method =| } }
 }
 `,
       program,
       "=",
     );
-    expect((item!.textEdit as any).newText).toBe(" match");
+    expect((item!.textEdit as any).newText).toBe(' "match"');
   });
 
   test("a state written in a block drives its group's candidates", () => {

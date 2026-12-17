@@ -87,7 +87,7 @@ describe("@ inside names in the language server (#2109)", () => {
     ["background_image = image.mia@@1", "background_image = image.mia@night"],
     ["background_image = image.mia@ni@1", "background_image = image.mia@night"],
   ])("offers the @ image after image. and replaces the whole typed name: %s", (line, text) => {
-    expect(accepted(`style card {\n  ${line}\n}\n`, "mia@night")).toBe(`style card {\n  ${text}\n}\n`);
+    expect(accepted(`define style.card {\n  ${line}\n}\n`, "mia@night")).toBe(`define style.card {\n  ${text}\n}\n`);
   });
 
   it.each([

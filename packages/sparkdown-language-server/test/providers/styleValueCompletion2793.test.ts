@@ -15,25 +15,8 @@ const program = {
   },
 } as any;
 
-const keywordProgram = {
-  context: {
-    style: {
-      $schema: {
-        $type: "style",
-        $name: "$schema",
-        transition_property: ["opacity", "layout"],
-        "transition-property": ["opacity", "layout"],
-        "transition-easing": ["ease", "linear"],
-      },
-    },
-  },
-} as any;
-
 const labelsAt = (line: string) =>
   complete(`define style.card {\n  ${line}\n}\n`, { program }).labels;
-
-const keywordStyleLabelsAt = (line: string) =>
-  complete(`style card {\n  ${line}\n}\n`, { program: keywordProgram }).labels;
 
 describe("style value completion (I-2793)", () => {
   test("an empty value offers the whole list with bare labels", () => {
@@ -47,13 +30,13 @@ describe("style value completion (I-2793)", () => {
   });
 
   test("after a comma the values not yet listed are offered", () => {
-    expect(keywordStyleLabelsAt("transition-property = opacity, @1")).toEqual(["layout"]);
-    expect(keywordStyleLabelsAt("transition-property = opacity, la@1")).toEqual(["layout"]);
+    expect(labelsAt('transition_property = "opacity, @1"')).toEqual(["layout"]);
+    expect(labelsAt('transition_property = "opacity, la@1"')).toEqual(["layout"]);
   });
 
   test("labels carry no leading space when completion is triggered by the equals sign", () => {
-    const { items } = complete("style card {\n  transition-easing =@1\n}\n", { program: keywordProgram, trigger: "=" });
+    const { items } = complete("define style.card {\n  transition_easing =@1\n}\n", { program, trigger: "=" });
     expect(items.map((item) => item.label)).toEqual(expect.arrayContaining(["ease", "linear"]));
-    expect(items.find((item) => item.label === "ease")?.insertText).toBe(" ease");
+    expect((items.find((item) => item.label === "ease")?.textEdit as any)?.newText).toBe(' "ease"');
   });
 });
