@@ -58,6 +58,11 @@ describe("image content the engine draws as CSS (#3631)", () => {
     expect(missing(style("blak"))).toEqual(["Cannot find image named `blak`"]);
   });
 
+  test.each(["#12", "#zzzzzz", "#12345"])("a malformed hex colour %s is still reported", (value) => {
+    expect(missing(component(value))).toEqual([`Cannot find image named \`${value}\``]);
+    expect(missing(style(value))).toEqual([`Cannot find image named \`${value}\``]);
+  });
+
   test("a picture named like a colour still resolves and is not reported", () => {
     expect(missing(component("black"), [BLACK])).toEqual([]);
     const source = component("black");
