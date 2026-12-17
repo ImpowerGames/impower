@@ -1,6 +1,8 @@
 import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/classes/SparkdownDocumentRegistry";
 import { type SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
 import { beforeAll, describe, expect, test } from "vitest";
+import { canRename } from "../../src/utils/providers/canRename";
+import { getReferences } from "../../src/utils/providers/getReferences";
 import { getRenameEdits } from "../../src/utils/providers/getRenameEdits";
 import { compileProject, complete } from "./completionHarness";
 
@@ -8,7 +10,7 @@ const URI = "file:///provider.sd";
 
 const SOURCE = "define character.hero {\n  name = @`*Alice*`\n}\n\nscene start\n  Hi.\nend\n";
 
-const renamed = (source: string, needle: string, newName: string): string => {
+const editorAt = (source: string, needle: string) => {
   const documents = new SparkdownDocumentRegistry(["characters", "declarations", "references"]);
   documents.set({ textDocument: { uri: URI, text: source, version: 1, languageId: "sparkdown" } });
   const workspace = {
@@ -22,8 +24,12 @@ const renamed = (source: string, needle: string, newName: string): string => {
   const offset = source.indexOf(needle) + 1;
   const before = source.slice(0, offset);
   const position = { line: before.split("\n").length - 1, character: offset - (before.lastIndexOf("\n") + 1) };
-  const edits = getRenameEdits(undefined, documents.get(URI), documents.tree(URI), undefined, workspace, newName, position);
-  const document = documents.get(URI)!;
+  return { document: documents.get(URI)!, tree: documents.tree(URI), workspace, position };
+};
+
+const renamed = (source: string, needle: string, newName: string): string => {
+  const { document, tree, workspace, position } = editorAt(source, needle);
+  const edits = getRenameEdits(undefined, document, tree, undefined, workspace, newName, position);
   let text = source;
   for (const change of [...(edits?.changes?.[URI] ?? [])].sort(
     (a, b) => document.offsetAt(b.range.start) - document.offsetAt(a.range.start),
@@ -48,5 +54,27 @@ describe("a character whose name is story text in the editor (I-3276)", () => {
   test("renaming a cue written as the name's shown text renames the text inside the literal and keeps its marks", () => {
     const source = "define character.mia {\n  name = @`<color=red>Mia</color>`\n}\n\nscene start\n  Mia:\n    Hi.\nend\n";
     expect(renamed(source, "Mia:", "Mira")).toBe(source.replace("red>Mia<", "red>Mira<").replace("  Mia:", "  Mira:"));
+  });
+
+  test.each([
+    ["one word", "Mia"],
+    ["two words", "Captain Mia"],
+  ])("a %s name written as a literal renames, finds its cues and is renamed from the define itself", (_size, name) => {
+    const source = `define character.mia {\n  name = @\`<color=red>${name}</color>\`\n}\n\nscene start\n  ${name}:\n    Hi.\nend\n`;
+    const needle = `${name}</color>`;
+    const at = editorAt(source, needle);
+    const from = source.indexOf(needle);
+    expect(canRename(at.document, at.tree, at.position)).toEqual(at.document.range(from, from + name.length));
+    const { references } = getReferences(at.document, at.tree, undefined, at.workspace, at.position, {
+      includeDeclaration: true,
+      searchOtherFiles: true,
+      includeInterdependent: false,
+      includeLinks: false,
+    });
+    const written = (references ?? []).map((reference) =>
+      source.slice(at.document.offsetAt(reference.range.start), at.document.offsetAt(reference.range.end)),
+    );
+    expect(written).toEqual([name, name]);
+    expect(renamed(source, needle, "Admiral Mia")).toBe(source.replaceAll(name, "Admiral Mia"));
   });
 });

@@ -9,6 +9,7 @@ import {
   AstExprConstantString,
   AstExprGlobal,
   AstExprIndexName,
+  AstExprTable,
   type AstExpr,
   type AstExprCall,
 } from "./Ast";
@@ -1066,16 +1067,25 @@ class MagicStoryTextConcat implements MagicFunction {
     return get(follow(ty), "UnionType")?.options.some((option) => follow(option) === this.storyText) ?? false;
   }
 
-  private listElement(ty: TypeId | undefined): TypeId | undefined {
-    const indexer = ty === undefined ? undefined : get(follow(ty), "TableType")?.indexer;
-    return indexer && follow(indexer.indexType) === this.index ? indexer.indexResultType : undefined;
+  private list(ty: TypeId | undefined, written: AstExpr): { element?: TypeId } | undefined {
+    if (ty === undefined) return undefined;
+    const followed = follow(ty);
+    if (get(followed, "AnyType")) return {};
+    const table = get(followed, "TableType");
+    if (!table) return undefined;
+    if (!table.indexer) return table.props.size === 0 ? {} : undefined;
+    if (follow(table.indexer.indexType) !== this.index) return undefined;
+    const element = follow(table.indexer.indexResultType);
+    if (get(element, "AnyType") || (get(element, "UnknownType") && unwrapGroup(written) instanceof AstExprTable)) return {};
+    return { element };
   }
 
-  private joined(callSite: AstExprCall, args: TypePackId): { head: TypeId[]; element: TypeId; result: TypeId } | undefined {
+  private joined(callSite: AstExprCall, args: TypePackId): { head: TypeId[]; element?: TypeId; result: TypeId } | undefined {
     const { head, tail } = flatten(args);
     if (tail !== undefined || head.length !== callSite.args.length || head.length < 1 || head.length > 4) return undefined;
-    const element = this.listElement(head[0]);
-    if (element === undefined) return undefined;
+    const list = this.list(head[0], callSite.args[0]!);
+    if (!list) return undefined;
+    const { element } = list;
     const [, separator] = head;
     if (this.isStoryText(separator) || this.isStoryText(element)) return { head, element, result: this.storyText };
     if (this.mayHoldStoryText(separator) || this.mayHoldStoryText(element)) return { head, element, result: this.storyTextOrString };
@@ -1094,7 +1104,7 @@ class MagicStoryTextConcat implements MagicFunction {
     const joined = this.joined(callSite, ctx.arguments);
     if (!joined) return false;
     const [, separator, ...bounds] = joined.head;
-    ctx.typechecker.testIsSubtype(follow(joined.element), this.piece, callSite.args[0]!.location);
+    if (joined.element !== undefined) ctx.typechecker.testIsSubtype(joined.element, this.piece, callSite.args[0]!.location);
     if (separator !== undefined) ctx.typechecker.testIsSubtype(follow(separator), this.separator, callSite.args[1]!.location);
     bounds.forEach((bound, index) => ctx.typechecker.testIsSubtype(follow(bound), this.bound, callSite.args[index + 2]!.location));
     return true;

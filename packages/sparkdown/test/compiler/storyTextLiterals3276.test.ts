@@ -102,10 +102,16 @@ describe("a story-text literal's markup is checked as a story line's is (I-3276)
     expect(errors).toContain("2:21-2:25 Malformed interpolated string; did you forget to add a '}'?");
   });
 
-  test("an interpolation's `if` with no `else` is refused, since the literal holds expressions and not a line's inline conditional", () => {
-    expect(reported('scene start\n  & local c = true\n  & local msg = @`x {if c then "a"} y`\n  {msg}\nend\n')).toEqual([
-      "2:21-2:23 Expected 'else' when parsing if then else expression",
-    ]);
+  test.each([
+    ["a scene's code", 'scene start\n  & local c = true\n  & local msg = @`x {if c then "a"} y`\n  {msg}\nend\n'],
+    ["a function", 'function f(c)\n  return @`x {if c then "a"} y`\nend\nscene start\n  Hi.\nend\n'],
+    ["a store", 'store c = true\nstore msg = @`x {if c then "a"} y`\nscene start\n  {msg}\nend\n'],
+  ])("an interpolation's `if` with no `else` in %s is refused as in a backtick string, since the literal holds expressions and not a line's inline conditional", (_where, source) => {
+    const messages = (written: string) => reported(written).map((error) => error.slice(error.indexOf(" ") + 1));
+    const literal = messages(source);
+    expect(literal.length).toBeGreaterThan(0);
+    expect(literal.every((message) => message.startsWith("Expected 'else' when parsing if then else expression"))).toBe(true);
+    expect(literal).toEqual(messages(source.replace("@`", "`")));
   });
 
   test.each([
@@ -323,5 +329,67 @@ describe("story text in round-2 edges (I-3276)", () => {
     );
     const beats = captureProgramAssets(session.root).captures.get("start")?.beats ?? [];
     expect(beats.flatMap((beat) => beat.image ?? [])).toContain("hero");
+  });
+});
+
+describe("story text in round-3 edges (I-3276)", () => {
+  const errorsIn = (files: Record<string, string>) => {
+    const compiler = new SparkdownCompiler();
+    compiler.configure({
+      files: Object.entries(files).map(([uri, text]) => ({
+        uri,
+        type: "script",
+        name: uri.slice(uri.lastIndexOf("/") + 1, -3),
+        ext: "sd",
+        text,
+        version: 1,
+        languageId: "sparkdown",
+      })),
+    });
+    return compiler.compile({ textDocument: { uri: URI } }).program.diagnostics?.[URI] ?? [];
+  };
+  const syntaxErrors = (source: string) =>
+    errorsIn({ [URI]: source })
+      .filter((d) => d.severity === 1)
+      .map((d) => `${d.range.start.line}:${d.range.start.character}-${d.range.end.line}:${d.range.end.character} ${messageOf(d)}`);
+
+  test.each([
+    ["a store", "store msg = @`Hi {a b}`\nscene start\n  {msg}\nend\n", "0:20-0:21 Malformed interpolated string, got 'b'"],
+    ["a store", "store msg = @`Hi {(1 + 2}`\nscene start\n  {msg}\nend\n", "0:24-1:0 Expected ')' (to close '(' at line 1), got <eof>"],
+    [
+      "a scene's code",
+      "scene start\n  & local a = 1\n  & local b = 2\n  & local msg = @`Hi {a b}`\n  {msg}\nend\n",
+      "3:24-3:25 Malformed interpolated string, got 'b'",
+    ],
+    ["a scene's code", "scene start\n  & local msg = @`Hi {(1 + 2}`\n  {msg}\nend\n", "1:28-2:0 Expected ')' (to close '(' at column 23), got <eof>"],
+    ["a function", "function f(a, b)\n  return @`Hi {a b}`\nend\nscene start\n  Hi.\nend\n", "1:17-1:18 Malformed interpolated string, got 'b'"],
+    ["a function", "function f()\n  return @`Hi {(1 + 2}`\nend\nscene start\n  Hi.\nend\n", "1:21-2:0 Expected ')' (to close '(' at column 16), got <eof>"],
+    ["a scene's code", "scene start\n  & local msg = @`Hi {1 +}`\n  {msg}\nend\n", "1:25-2:0 Expected identifier when parsing expression, got <eof>"],
+    ["a function", "function f()\n  return @`Hi {1 +}`\nend\nscene start\n  Hi.\nend\n", "1:18-2:0 Expected identifier when parsing expression, got <eof>"],
+  ])("a syntax error inside a literal's braces in %s is reported once", (_where, source, error) => {
+    expect(syntaxErrors(source)).toEqual([error]);
+  });
+
+  test("table.concat with a story-text separator joins an empty list or one typed any", () => {
+    expect(
+      typeErrors([
+        "local empty: StoryText = table.concat({}, @`*,*`)",
+        'local items: any = { "a", "b" }',
+        "local joined: StoryText = table.concat(items, @`*,*`)",
+      ]),
+    ).toEqual([]);
+  });
+
+  test("table.concat with a story-text separator joins a store list another script declares", () => {
+    const main = ["---", "title: Types", "typecheck: strict", "---", "", "scene start", "  & local joined = table.concat(items, @`*,*`)", "  {joined}", "end", ""];
+    const errors = errorsIn({ [URI]: main.join("\n"), "inmemory:///defs.sd": 'store items = { "a", "b" }\n' });
+    expect(errors.filter((d) => TYPE_ERROR_KINDS.has(String(d.code))).map(messageOf)).toEqual([]);
+  });
+
+  test.each([
+    ["a store", "store x = 1\nstore s = @`.. match x | a | b ..`\nscene start\n  {s}\nend\n"],
+    ["a scene's code", "scene start\n  & local n = 1\n  & local s = @`.. plural n | one | other ..`\n  {s}\nend\n"],
+  ])("`..` around a bare match or plural inside a literal in %s is text, with no warning", (_where, source) => {
+    expect(errorsIn({ [URI]: source }).map((d) => String(d.code))).not.toContain("bare-glued-value");
   });
 });
