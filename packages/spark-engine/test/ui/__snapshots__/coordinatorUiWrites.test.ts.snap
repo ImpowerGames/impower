@@ -8,6 +8,8 @@ exports[`the UI writes the Coordinator makes for a beat (#1988) > a played story
   ],
   [
     "ui.beginCompose",
+    "beat",
+    1,
   ],
   [
     "ui.text.change",
@@ -243,6 +245,8 @@ exports[`the UI writes the Coordinator makes for a beat (#1988) > a played story
   ],
   [
     "ui.beginCompose",
+    "beat",
+    2,
   ],
   [
     "ui.text.change",
@@ -457,6 +461,8 @@ exports[`the UI writes the Coordinator makes for a beat (#1988) > a played story
   ],
   [
     "ui.beginCompose",
+    "beat",
+    2,
   ],
   [
     "ui.text.change",
@@ -654,6 +660,8 @@ exports[`the UI writes the Coordinator makes for a beat (#1988) > a played story
   ],
   [
     "ui.beginCompose",
+    "beat",
+    3,
   ],
   [
     "ui.text.change",
@@ -890,6 +898,8 @@ exports[`the UI writes the Coordinator makes for a beat (#1988) > a played story
   ],
   [
     "ui.beginCompose",
+    "beat",
+    1,
   ],
   [
     "ui.text.change",
@@ -1119,6 +1129,8 @@ exports[`the UI writes the Coordinator makes for a beat (#1988) > a played story
   ],
   [
     "ui.beginCompose",
+    "beat",
+    2,
   ],
   [
     "ui.text.change",
@@ -1327,6 +1339,8 @@ exports[`the UI writes the Coordinator makes for a beat (#1988) > a played story
   ],
   [
     "ui.beginCompose",
+    "beat",
+    2,
   ],
   [
     "ui.text.change",
@@ -1520,6 +1534,8 @@ exports[`the UI writes the Coordinator makes for a beat (#1988) > a played story
   ],
   [
     "ui.beginCompose",
+    "beat",
+    3,
   ],
   [
     "ui.text.change",
@@ -1750,6 +1766,8 @@ exports[`the UI writes the Coordinator makes for a beat (#1988) > a previewed st
   ],
   [
     "ui.beginCompose",
+    "beat",
+    1,
   ],
   [
     "ui.text.change",
@@ -1979,6 +1997,8 @@ exports[`the UI writes the Coordinator makes for a beat (#1988) > a previewed st
   ],
   [
     "ui.beginCompose",
+    "beat",
+    2,
   ],
   [
     "ui.text.change",
@@ -2201,6 +2221,8 @@ exports[`the UI writes the Coordinator makes for a beat (#1988) > a previewed st
   ],
   [
     "ui.beginCompose",
+    "beat",
+    3,
   ],
   [
     "ui.text.change",

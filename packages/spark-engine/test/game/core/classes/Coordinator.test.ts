@@ -75,6 +75,7 @@ const createGame = (
         textElements: () => [],
         whenLayoutsSettled: () => null,
         setMotion: () => {},
+        startLine: () => 1,
         beginLine: () => undefined,
         closeLine: () => {},
         settleLinePictures: () => {},

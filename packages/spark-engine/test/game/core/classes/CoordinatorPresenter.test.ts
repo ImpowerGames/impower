@@ -74,6 +74,7 @@ const createGame = (previewing?: boolean) => {
     screensClosedAfter: () => [],
     layoutHolds: () => true,
     setMotion: () => {},
+    startLine: () => 1,
     beginLine: () => undefined,
     closeLine: () => {},
     settleLinePictures: () => {},
