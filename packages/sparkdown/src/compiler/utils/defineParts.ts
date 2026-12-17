@@ -24,22 +24,11 @@ export function isConfigDefineKind(kind: string): kind is ConfigDefineKind {
   return CONFIG_DEFINE_KINDS.has(kind);
 }
 
-const KEYWORD_CONFIG_KINDS: Readonly<Record<string, ConfigDefineKind>> = {
-  LuauStyle: "style",
-  LuauAnimation: "animation",
-  LuauTheme: "theme",
-  LuauFraming: "framing",
-  LuauMorph: "morph",
-  LuauStream: "stream",
-};
-
 export function configKindAt(
   stack: readonly SyntaxNode[],
   read: (from: number, to: number) => string,
 ): ConfigDefineKind | null {
   for (const node of stack) {
-    const keyword = KEYWORD_CONFIG_KINDS[node.name];
-    if (keyword) return keyword;
     if (node.name === "LuauDefine") return configDefineKind(node, read);
   }
   return null;
@@ -50,8 +39,6 @@ export function configDeclarationAt(
   read: (from: number, to: number) => string,
 ): { kind: ConfigDefineKind; node: SyntaxNode } | null {
   for (const node of stack) {
-    const keyword = KEYWORD_CONFIG_KINDS[node.name];
-    if (keyword) return { kind: keyword, node };
     if (node.name === "LuauDefine") {
       const kind = configDefineKind(node, read);
       return kind ? { kind, node } : null;
