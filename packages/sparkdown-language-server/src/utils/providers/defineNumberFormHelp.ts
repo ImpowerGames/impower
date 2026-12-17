@@ -3,8 +3,8 @@ import { type SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkPr
 import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/classes/SparkdownDocument";
 import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types/SparkdownNodeName";
 import { type ConfigDefineValueAt, readConfigDefine } from "@impower/sparkdown/src/compiler/lower/lowerers/configDefineReading";
-import { type ConfigField, constantNumber, GLOBAL_NUMBERS } from "@impower/sparkdown/src/compiler/lower/lowerers/lowerConfigDefine";
-import { MORPH_LITERAL_KEYS, MORPH_LITERAL_LIST_KEYS } from "@impower/sparkdown/src/compiler/morph/morphSchema";
+import { constantNumber, GLOBAL_NUMBERS } from "@impower/sparkdown/src/compiler/lower/lowerers/lowerConfigDefine";
+import { MORPH_LITERAL_KEYS } from "@impower/sparkdown/src/compiler/morph/morphSchema";
 import { AstExprConstantNumber, AstExprUnary, type AstExpr } from "@impower/sparkdown/src/compiler/typecheck/Ast";
 import { STDLIB_CONSTANTS } from "@impower/sparkdown/src/runtime/StdLib";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
@@ -17,6 +17,7 @@ import {
   type Position,
 } from "vscode-languageserver";
 import { valueSpacing } from "./configCursor";
+import { insideString, NAME_AFTER, NAME_BEFORE, scalarAt } from "./defineValueAt";
 
 const MATH = "math.";
 
@@ -38,18 +39,6 @@ const NUMBER_NAMES: ReadonlyMap<string, number> = new Map([
     (entry): entry is [string, number] => entry[0].startsWith(MATH) && typeof entry[1] === "number",
   ),
 ]);
-
-const STRING_NODES = new Set([
-  "LuauString",
-  "LuauDoubleQuotedString",
-  "LuauSingleQuotedString",
-  "LuauInterpolatedString",
-  "LuauMultilineString",
-]);
-
-const NAME_BEFORE = /[\p{L}\p{N}_]*$/u;
-
-const NAME_AFTER = /^[\p{L}\p{N}_]*/u;
 
 const numberText = (value: number) => (Number.isNaN(value) ? "NaN" : String(value));
 
@@ -92,7 +81,7 @@ export const addDefineNumberCompletions = (
 ) => {
   if (kind === "style" || (kind === "morph" && MORPH_LITERAL_KEYS.has(path[path.length - 1] ?? ""))) return;
   if (!readsNumber(program, config, kind, name, path)) return;
-  if (getStack<SparkdownNodeName>(tree, offset, -1).some((node) => STRING_NODES.has(node.name))) return;
+  if (insideString(tree, offset)) return;
   const position = document.positionAt(offset);
   const line = document.getLineText(position.line);
   const before = line.slice(0, position.character);
@@ -133,28 +122,6 @@ export const addDefineNumberCompletions = (
 const isPlainLiteral = (expr: AstExpr): boolean =>
   expr instanceof AstExprConstantNumber || (expr instanceof AstExprUnary && expr.expr instanceof AstExprConstantNumber);
 
-const scalarExprAt = (
-  kind: string,
-  fields: ConfigField[],
-  offset: number,
-  containerKey: string,
-): { expr: AstExpr; from: number; to: number } | null => {
-  for (const field of fields) {
-    if (field.kind === "pending") continue;
-    const value = field.value;
-    if (value.kind === "table") {
-      const inner = scalarExprAt(kind, value.fields, offset, field.kind === "field" ? field.key : "");
-      if (inner) return inner;
-    } else if (value.span.from <= offset && offset <= value.span.to) {
-      const literal =
-        kind === "morph" &&
-        (field.kind === "item" ? MORPH_LITERAL_LIST_KEYS.has(containerKey) : MORPH_LITERAL_KEYS.has(field.key));
-      return literal ? null : { expr: value.expr, from: value.span.from, to: value.span.to };
-    }
-  }
-  return null;
-};
-
 export const getDefineNumberHover = (document: SparkdownDocument, tree: Tree, position: Position): Hover | null => {
   const offset = document.offsetAt(position);
   const define = getStack<SparkdownNodeName>(tree, offset, 1).find((node) => node.name === "LuauDefine");
@@ -162,8 +129,8 @@ export const getDefineNumberHover = (document: SparkdownDocument, tree: Tree, po
   const read = (from: number, to: number) => document.read(from, to);
   const reading = readConfigDefine(define, read);
   if (!reading || reading.kind === "style") return null;
-  const scalar = scalarExprAt(reading.kind, reading.fields, offset, "");
-  if (!scalar || isPlainLiteral(scalar.expr)) return null;
+  const scalar = scalarAt(reading.kind, reading.fields, offset);
+  if (!scalar || scalar.literal || isPlainLiteral(scalar.expr)) return null;
   const { expr, from, to } = scalar;
   const number = constantNumber(expr);
   if (number === null) return null;
