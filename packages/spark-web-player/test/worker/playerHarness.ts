@@ -76,6 +76,14 @@ export class LoopbackConnection extends MessageConnection {
   override removeEventListener(_event: "message", listener: (e: MessageEvent) => void) {
     this._listeners.delete(listener);
   }
+
+  close() {
+    this.closed = true;
+    this._listeners.clear();
+    const peer = this.peer;
+    this.peer = undefined;
+    peer?.close();
+  }
 }
 
 function loopbackBroadcastChannel(onPost: (message: any) => void) {
@@ -245,6 +253,7 @@ export async function createPlayerHarness(options: PlayerHarnessOptions) {
   const clock = { now: 1_000_000, frames: [] as (() => void)[] };
   const versions = new Map(options.files.map((f) => [f.uri, 1]));
 
+  const workerTimers = new Set<number>();
   const createWorker = () => {
     const page = new LoopbackConnection();
     const worker = new LoopbackConnection((message, transfer) => {
@@ -254,6 +263,20 @@ export async function createPlayerHarness(options: PlayerHarnessOptions) {
     page.peer = worker;
     worker.peer = page;
     const workerState = installPlayerWorker(worker);
+    const { systemConfiguration } = workerState.gameState;
+    const schedule = systemConfiguration.setTimeout!;
+    systemConfiguration.setTimeout = (handler, timeout, ...args) => {
+      const handle = schedule(
+        (...called: any[]) => {
+          workerTimers.delete(handle);
+          handler(...called);
+        },
+        timeout,
+        ...args,
+      );
+      workerTimers.add(handle);
+      return handle;
+    };
     if (options.manualClock) {
       workerState.gameState.systemConfiguration.now = () => clock.now;
       workerState.gameState.systemConfiguration.requestFrame = (callback) => {
@@ -299,7 +322,7 @@ export async function createPlayerHarness(options: PlayerHarnessOptions) {
   const started = createWorker();
   await initialize(started.page);
   let page = started.page;
-  let workerState = started.workerState;
+  let workerState: typeof started.workerState | undefined = started.workerState;
 
   let programVersion = 0;
   let completionRequest = 0;
@@ -455,7 +478,13 @@ export async function createPlayerHarness(options: PlayerHarnessOptions) {
     };
     return app;
   };
-  const playing = () => workerState.gameState.running;
+  const currentWorker = () => {
+    if (!workerState) {
+      throw new Error("The player harness is disposed");
+    }
+    return workerState;
+  };
+  const playing = () => currentWorker().gameState.running;
   const toEditor: any[] = [];
   host.addEventListener("jsonrpc", (e: Event) => toEditor.push((e as CustomEvent).detail));
 
@@ -470,7 +499,7 @@ export async function createPlayerHarness(options: PlayerHarnessOptions) {
     },
     link,
     get workerState() {
-      return workerState;
+      return currentWorker();
     },
     stall() {
       page.closed = true;
@@ -508,9 +537,10 @@ export async function createPlayerHarness(options: PlayerHarnessOptions) {
     },
     recordPlays() {
       const played: any[] = [];
-      const createGame = workerState.gameState.createGame;
-      workerState.gameState.createGame = (gameOptions) => {
-        if (workerState.gameState.game) {
+      const { gameState } = currentWorker();
+      const createGame = gameState.createGame;
+      gameState.createGame = (gameOptions) => {
+        if (currentWorker().gameState.game) {
           played.push(gameOptions.program);
         }
         return createGame(gameOptions);
@@ -619,6 +649,15 @@ export async function createPlayerHarness(options: PlayerHarnessOptions) {
       controller.dispose();
       setWorkspace(undefined as any);
       restore();
+      page.close();
+      workerState?.gameState.running?.destroy();
+      workerState?.gameState.game?.destroy();
+      workerState = undefined;
+      for (const handle of workerTimers) {
+        clearTimeout(handle);
+      }
+      workerTimers.clear();
+      clock.frames.length = 0;
     },
   };
 }
