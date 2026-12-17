@@ -101,4 +101,20 @@ describe("the seeded story's builtins (I-3591)", () => {
     registry.tree(uri);
     expect(annotated).toEqual([["declarations", "implicits"], ["declarations", "implicits", "references"]]);
   });
+
+  test("a document set again with unchanged text and without on-demand annotators annotates the ones it skipped", () => {
+    const registry = new SparkdownDocumentRegistry(["implicits", "references", "declarations"]);
+    const uri = "file:///on-demand-unchanged.sd";
+    const document = (version: number) => ({ textDocument: { uri, languageId: "sparkdown", version, text: "store a = 1\n" } });
+    const annotated: string[][] = [];
+    const annotateWhole = SparkdownCombinedAnnotator.prototype.annotateWhole;
+    vi.spyOn(SparkdownCombinedAnnotator.prototype, "annotateWhole").mockImplementation(function (this: SparkdownCombinedAnnotator, tree, text, keys, at) {
+      if (at === uri) annotated.push([...keys].sort());
+      return annotateWhole.call(this, tree, text, keys, at);
+    });
+    registry.set(document(1), { onDemand: ["references"] });
+    expect(annotated).toEqual([]);
+    registry.set(document(2));
+    expect(annotated).toEqual([["references"]]);
+  });
 });

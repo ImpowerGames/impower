@@ -37,6 +37,13 @@ describe("needsInput (I-3591)", () => {
     ["\\u{1F600}?", false],
     ["\\x41", true],
     ["\u{1F600}?", false],
+    ["\\uD83D\\uDE00", true],
+    ["\\uD83D\\uDE00?", false],
+    ["\\uD83D\\uDE00*", false],
+    ["\\uD83D\\uDE00{0,1}", false],
+    ["\\uD800\\uDC00?", false],
+    ["\\ud83d\\ude00?", false],
+    ["\\uD83D\\u0041?", true],
     ["((?:[^\\S\\n\\r])*)(?=[.])", true],
     ["((?:[^\\S\\n\\r])*)(?=$|[.])", false],
     ["(?:)", false],
@@ -45,6 +52,11 @@ describe("needsInput (I-3591)", () => {
     ["a{", false],
   ])("%s needs input: %s", (pattern, expected) => {
     expect(needsInput(pattern, "muy")).toBe(expected);
+    if (expected) {
+      const regexp = new RegExp(pattern, "muy");
+      regexp.lastIndex = 2;
+      expect(regexp.exec("x\n")).toBeNull();
+    }
   });
 
   test.each([

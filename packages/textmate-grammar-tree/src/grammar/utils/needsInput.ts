@@ -9,6 +9,8 @@ interface Extent {
 
 const ZERO_WIDTH_ESCAPES = "bBGAzZ";
 
+const LEAD_SURROGATE_PAIR = /^[dD][89abAB][0-9a-fA-F]{2}\\u[dD][c-fC-F][0-9a-fA-F]{2}$/;
+
 const NOTHING: Extent = { consumed: 0, needed: 0 };
 
 const ONE: Extent = { consumed: 1, needed: 1 };
@@ -204,7 +206,9 @@ class ExtentReader {
       return ONE;
     }
     if (kind === "u") {
-      this.i += 4;
+      this.i += LEAD_SURROGATE_PAIR.test(source.slice(this.i, this.i + 10))
+        ? 10
+        : 4;
     } else if (kind === "x") {
       this.i += 2;
     } else if (kind === "c") {

@@ -558,6 +558,7 @@ export class SparkdownDocumentRegistry {
       beforeDocument.getText() === syncedDocument.getText()
     ) {
       state.treeVersion = syncedDocument.version;
+      this.annotateSkipped(td.uri, state, this.activeAnnotators(state));
       return true;
     }
     const parsed = options?.parsed;
