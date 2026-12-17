@@ -241,8 +241,16 @@ function addStoryTextConcat(globals: GlobalTypes, tableProps: Props): void {
   const builtinTypes = globals.builtinTypes;
   const storyTextTy = globals.globalScope.exportedTypeBindings.get(STORY_TEXT_TYPE)!.type;
   const piece = makeUnion(arena, [storyTextTy, builtinTypes.stringType, builtinTypes.numberType]);
+  const magic = new MagicStoryTextConcat(
+    storyTextTy,
+    makeUnion(arena, [storyTextTy, builtinTypes.stringType]),
+    piece,
+    makeOption(builtinTypes, arena, piece),
+    makeOption(builtinTypes, arena, builtinTypes.numberType),
+    builtinTypes.numberType,
+  );
   const concat = propAt(tableProps, "concat").readTy;
-  if (concat) attachMagicFunction(concat, new MagicStoryTextConcat(storyTextTy, piece, makeOption(builtinTypes, arena, piece)));
+  if (concat) attachMagicFunction(concat, magic);
 }
 
 export function registerBuiltinGlobals(frontend: Frontend, globals: GlobalTypes): void {
@@ -1042,42 +1050,53 @@ function freezeTable(inputType: TypeId, context: MagicFunctionCallContext): Type
 class MagicStoryTextConcat implements MagicFunction {
   constructor(
     private readonly storyText: TypeId,
+    private readonly storyTextOrString: TypeId,
     private readonly piece: TypeId,
     private readonly separator: TypeId,
+    private readonly bound: TypeId,
+    private readonly index: TypeId,
   ) {}
 
-  private holdsStoryText(ty: TypeId | undefined): boolean {
-    if (!ty) return false;
-    const followed = follow(ty);
-    if (followed === this.storyText) return true;
-    return get(followed, "UnionType")?.options.some((option) => follow(option) === this.storyText) ?? false;
+  private isStoryText(ty: TypeId | undefined): boolean {
+    return ty !== undefined && follow(ty) === this.storyText;
   }
 
-  private elementOf(ty: TypeId | undefined): TypeId | undefined {
-    return ty ? get(follow(ty), "TableType")?.indexer?.indexResultType : undefined;
+  private mayHoldStoryText(ty: TypeId | undefined): boolean {
+    if (ty === undefined) return false;
+    return get(follow(ty), "UnionType")?.options.some((option) => follow(option) === this.storyText) ?? false;
   }
 
-  private joinsStoryText(args: readonly TypeId[]): boolean {
-    return this.holdsStoryText(args[1]) || this.holdsStoryText(this.elementOf(args[0]));
+  private listElement(ty: TypeId | undefined): TypeId | undefined {
+    const indexer = ty === undefined ? undefined : get(follow(ty), "TableType")?.indexer;
+    return indexer && follow(indexer.indexType) === this.index ? indexer.indexResultType : undefined;
+  }
+
+  private joined(callSite: AstExprCall, args: TypePackId): { head: TypeId[]; element: TypeId; result: TypeId } | undefined {
+    const { head, tail } = flatten(args);
+    if (tail !== undefined || head.length !== callSite.args.length || head.length < 1 || head.length > 4) return undefined;
+    const element = this.listElement(head[0]);
+    if (element === undefined) return undefined;
+    const [, separator] = head;
+    if (this.isStoryText(separator) || this.isStoryText(element)) return { head, element, result: this.storyText };
+    if (this.mayHoldStoryText(separator) || this.mayHoldStoryText(element)) return { head, element, result: this.storyTextOrString };
+    return undefined;
   }
 
   infer(context: MagicFunctionCallContext): boolean {
-    const { head } = extendTypePack(context.solver.arena, context.solver.builtinTypes, context.arguments, 2);
-    if (!this.joinsStoryText(head)) return false;
-    emplaceTypePack(context.result, boundTypePack(context.solver.arena.addTypePack([this.storyText])));
+    const joined = this.joined(context.callSite, context.arguments);
+    if (!joined) return false;
+    emplaceTypePack(context.result, boundTypePack(context.solver.arena.addTypePack([joined.result])));
     return true;
   }
 
   typeCheck(ctx: MagicFunctionTypeCheckContext): boolean {
-    const { head } = flatten(ctx.arguments);
-    if (!this.joinsStoryText(head)) return false;
     const callSite = ctx.callSite!;
-    const element = this.elementOf(head[0]);
-    if (element) ctx.typechecker.testIsSubtype(follow(element), this.piece, callSite.args[0]!.location);
-    if (head[1]) ctx.typechecker.testIsSubtype(follow(head[1]), this.separator, callSite.args[1]!.location);
-    for (const [index, bound] of head.slice(2).entries()) {
-      ctx.typechecker.testIsSubtype(follow(bound), makeOption(ctx.builtinTypes, ctx.typechecker.module.internalTypes, ctx.builtinTypes.numberType), callSite.args[index + 2]!.location);
-    }
+    const joined = this.joined(callSite, ctx.arguments);
+    if (!joined) return false;
+    const [, separator, ...bounds] = joined.head;
+    ctx.typechecker.testIsSubtype(follow(joined.element), this.piece, callSite.args[0]!.location);
+    if (separator !== undefined) ctx.typechecker.testIsSubtype(follow(separator), this.separator, callSite.args[1]!.location);
+    bounds.forEach((bound, index) => ctx.typechecker.testIsSubtype(follow(bound), this.bound, callSite.args[index + 2]!.location));
     return true;
   }
 }

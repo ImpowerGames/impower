@@ -451,12 +451,40 @@ const METHOD_BODY_SKIP: ReadonlySet<string> = nodeNameSet([
   "LuauComment",
 ]);
 
+const DEFINE_CODE: ReadonlySet<string> = nodeNameSet([
+  "LuauFunctionDefinition",
+  "LuauAttributedFunctionValue",
+  "LuauMethodDefinition",
+  "LuauFunctionCall",
+  "LuauChainedFunctionCall",
+  "LuauSparkdownExplicitFunctionCall",
+  "LuauSparkdownExplicitChainedFunctionCall",
+]);
+
+const DEFINE_STORY_TEXT_DIRECTIVE = "Property story text cannot hold a directive; write it on the line that shows the text.";
+
+function reportStoryTextDirectives(node: SyntaxNode, ctx: LowerContext): void {
+  if (DEFINE_CODE.has(node.name)) return;
+  if (node.name === "LuauStoryTextLiteral") {
+    if (getDescendent(["ImageCommand", "AudioCommand"], node)) {
+      ctx.diagnostics?.push({
+        message: DEFINE_STORY_TEXT_DIRECTIVE,
+        severity: ErrorType.Error,
+        source: makeSource(node.from, node.to, ctx),
+      });
+    }
+    return;
+  }
+  for (let child = node.firstChild; child; child = child.nextSibling) reportStoryTextDirectives(child, ctx);
+}
+
 export function lowerLuauDefine(
   nodeRef: SparkdownSyntaxNodeRef,
   ctx: LowerContext,
 ): CompiledBlock {
   const structureErrors = validateDefineStructure(nodeRef.node, ctx);
   ctx.diagnostics?.push(...structureErrors);
+  reportStoryTextDirectives(nodeRef.node, ctx);
   const header = defineHeader(nodeRef.node);
   const nameNode = header ? getDescendent("LuauDefineName", header) : null;
 

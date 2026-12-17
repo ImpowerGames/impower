@@ -212,7 +212,19 @@ interface CaptureWork {
 interface CapturedFlow {
   readonly rows: readonly SequenceRow[];
   readonly bodies: ReadonlyMap<number, SequenceRow | undefined>;
+  readonly stores: ReadonlyMap<string, readonly CompiledDirective[] | undefined>;
 }
+
+const sameStoreDirectives = (
+  stores: ReadonlyMap<string, readonly CompiledDirective[] | undefined>,
+  declared: ReadonlyMap<string, readonly CompiledDirective[]>,
+): boolean => {
+  for (const [name, directives] of stores) {
+    const now = declared.get(name);
+    if (now?.length !== directives?.length || now?.some((directive, index) => directive !== directives![index])) return false;
+  }
+  return true;
+};
 
 export interface CapturedProgramAssets {
   readonly root: ProgramRoot;
@@ -310,6 +322,7 @@ export const captureProgramAssets = (
     return scanned;
   };
   let bodies = new Map<number, SequenceRow | undefined>();
+  let stores = new Map<string, readonly CompiledDirective[] | undefined>();
   const declaredByName = new Map<string, CompiledDirective[]>();
   const visitChunk = (chunk: ProgramChunk, capture: SceneAssetCapture) => {
     const id = chunkId(chunk);
@@ -392,6 +405,7 @@ export const captureProgramAssets = (
         }
         case Op.GetVar: {
           const declared = declaredByName.get(strings[arg] ?? "");
+          stores.set(strings[arg] ?? "", declared);
           if (declared) {
             const address = addressOf(id, beat >= 0 ? beat : offset);
             for (const directive of declared) {
@@ -472,10 +486,10 @@ export const captureProgramAssets = (
   const scripts = new Map<string, number>();
   for (const [name, rows] of rowsByFlow) {
     const captured = known?.flows.get(name);
-    if (captured && sameFlow(root, rows, captured)) {
+    if (captured && sameFlow(root, rows, captured) && sameStoreDirectives(captured.stores, declaredByName)) {
       const capture = known!.captures.get(name)!;
       captures.set(name, capture);
-      flows.set(name, { rows, bodies: captured.bodies });
+      flows.set(name, { rows, bodies: captured.bodies, stores: captured.stores });
       if (capture.beats.length > 0 && !scripts.has(rows[0]!.uri)) {
         scripts.set(rows[0]!.uri, scripts.size);
       }
@@ -486,11 +500,12 @@ export const captureProgramAssets = (
     }
     const capture = createSceneAssetCapture();
     bodies = new Map();
+    stores = new Map();
     for (const row of rows) {
       visitSequence(row, capture);
     }
     captures.set(name, capture);
-    flows.set(name, { rows, bodies });
+    flows.set(name, { rows, bodies, stores });
     if (scenes) {
       scenes.evaluated += 1;
     }

@@ -250,3 +250,78 @@ describe("a literal's directives are captured for the scene that shows it (I-327
     expect(beats.flatMap((beat) => beat.image ?? [])).toEqual([]);
   });
 });
+
+describe("story text in round-2 edges (I-3276)", () => {
+  const strictErrors = (lines: string[]): string[] => {
+    const source = ["---", "title: Types", "typecheck: strict", "---", "", ...lines, "scene start", "  Hi.", "end", ""].join("\n");
+    return (compile(source).diagnostics?.[URI] ?? [])
+      .filter((d) => TYPE_ERROR_KINDS.has(String(d.code)))
+      .map((d) => `${d.range.start.line - 5}: ${String(d.code)}`);
+  };
+
+  test("table.concat over arguments a call returns is typed as table.concat is, without stopping the check", () => {
+    expect(() =>
+      strictErrors([
+        "local function pair(): ({ StoryText }, StoryText)",
+        "  return { @`a` }, @`,`",
+        "end",
+        "local joined = table.concat(pair())",
+      ]),
+    ).not.toThrow();
+  });
+
+  test("table.concat with a story-text separator still refuses what is no list", () => {
+    const errors = strictErrors(["local a = table.concat(42, @`,`)", 'local b = table.concat("hello", @`,`)']);
+    expect([...new Set(errors)]).toEqual(["0: TypeMismatch", "1: TypeMismatch"]);
+  });
+
+  test("table.concat whose separator may be story text may give a string", () => {
+    expect(strictErrors(["local sep: StoryText? = nil", 'local joined: StoryText = table.concat({ "a" }, sep)'])).toEqual([
+      "1: TypeMismatch",
+    ]);
+  });
+
+  test.each([
+    ["a nested table of a define", ["define character.hero {", "  nested = { label = @`[[show portrait hero]] Ada` }", "}"]],
+    ["a define of no kind", ["define hero {", "  name = @`[[show portrait hero]] Ada`", "}"]],
+    ["a with define", ["define hero as character with", "  name = @`((play sound chime)) Ada`", "end"]],
+  ])("a directive in a literal in %s is refused", (_where, lines) => {
+    const errors = (compile([...lines, "scene start", "  Hi.", "end", ""].join("\n")).diagnostics?.[URI] ?? [])
+      .filter((d) => d.severity === 1)
+      .map(messageOf);
+    expect(errors).toEqual(["Property story text cannot hold a directive; write it on the line that shows the text."]);
+  });
+
+  test("a directive in a literal a define's method returns is code, and is not refused", () => {
+    const source = ["define character.hero {", "  function greet()", "    return @`[[show portrait hero]] Hi`", "  end", "}", "scene start", "  Hi.", "end", ""];
+    const errors = (compile(source.join("\n")).diagnostics?.[URI] ?? []).filter((d) => d.severity === 1).map(messageOf);
+    expect(errors).toEqual([]);
+  });
+
+  test("an edit to a store's literal in another script changes what the scenes reading it capture", () => {
+    const compiler = new SparkdownCompiler();
+    const defs = "inmemory:///defs.sd";
+    compiler.configure({
+      files: [
+        { uri: URI, type: "script", name: "main", ext: "sd", text: "scene start\n  Look {pic} here.\n  done\nend\n", version: 1, languageId: "sparkdown" },
+        { uri: defs, type: "script", name: "defs", ext: "sd", text: "store pic = @`[[show portrait hero]]`\n", version: 1, languageId: "sparkdown" },
+      ],
+    });
+    const images = (program: SparkProgram) => (program.sceneAssets?.["start"]?.beats ?? []).flatMap((beat) => beat.image ?? []);
+    expect(images(compiler.compile({ textDocument: { uri: URI } }).program)).toContain("hero");
+    compiler.updateFile({
+      file: { uri: defs, type: "script", name: "defs", ext: "sd", text: "store pic = @`[[show portrait villain]]`\n", version: 2, languageId: "sparkdown" },
+    });
+    const edited = images(compiler.compile({ textDocument: { uri: URI } }).program);
+    expect(edited).toContain("villain");
+    expect(edited).not.toContain("hero");
+  });
+
+  test("a directive in a literal one branch of a store's if-expression holds is captured", () => {
+    const session = programSession(
+      "store flag = true\nstore pic = if flag then @`[[show portrait hero]]` else @`none`\nscene start\n  Look {pic} here.\n  done\nend\n",
+    );
+    const beats = captureProgramAssets(session.root).captures.get("start")?.beats ?? [];
+    expect(beats.flatMap((beat) => beat.image ?? [])).toContain("hero");
+  });
+});
