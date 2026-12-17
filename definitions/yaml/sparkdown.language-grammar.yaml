@@ -1063,6 +1063,15 @@ variables:
   STYLE_PROPERTY_NAME: (?:[a-zA-Z_][a-zA-Z0-9_-]*)
   INTEGER: "[0-9]+"
   NUMBER: (?:[-]?(?:\d*[.])?\d+)
+  # lookaround: a number the config lowering reads as one (its
+  # `NUMBER_TEXT`, exponent and sign included) is `ConfigValueNumber`
+  # only where no letter, `%` or `.` follows; its rival is `UnitValue`,
+  # tried after it, which reads `2em` and `50%` as amount and unit. The
+  # character after the digits decides, and `1e3` and `2em` share their
+  # prefix, so only the lookahead can tell them apart.
+  CONFIG_VALUE_NUMBER: (?:[-+]?{{CONFIG_VALUE_NUMBER_DIGITS}}{{CONFIG_VALUE_NUMBER_EXPONENT}}?(?![\w%.]))
+  CONFIG_VALUE_NUMBER_DIGITS: (?:\d+(?:[.]\d*)?|[.]\d+)
+  CONFIG_VALUE_NUMBER_EXPONENT: (?:[eE][-+]?\d+)
   DOUBLE_QUOTED_CHAR: (?:\\.|[^"\r\n])
   SINGLE_QUOTED_CHAR: (?:\\.|[^'\r\n])
   IMAGE_COMMAND_CHAR: (?:\\.|[^\]\r\n])
@@ -6627,9 +6636,15 @@ repository:
     patterns:
       - { include: "#Color" }
       - { include: "#ConfigValueFunction" }
+      - { include: "#ConfigValueNumber" }
       - { include: "#UnitValue" }
       - { include: "#NumberLiteral" }
       - { include: "#ConfigValueWord" }
+
+  ConfigValueNumber:
+    tag: number
+    name: constant.numeric.sd
+    match: ({{CONFIG_VALUE_NUMBER}})
 
   ConfigValueWord:
     tag: content
@@ -6671,6 +6686,7 @@ repository:
       - { include: "#Color" }
       - { include: "#ConfigValueFunction" }
       - { include: "#ConfigValueFunctionParameters" }
+      - { include: "#ConfigValueNumber" }
       - { include: "#UnitValue" }
       - { include: "#NumberLiteral" }
       - { include: "#PunctuationComma" }

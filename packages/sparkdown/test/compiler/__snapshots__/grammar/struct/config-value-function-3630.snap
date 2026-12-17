@@ -160,16 +160,16 @@ sparkdown [0..114]
  │   │       │   │   │       │       │   │   │       │       │       │       │       │   │   └─ PunctuationParenOpen [90..91]: "("
  │   │       │   │   │       │       │   │   │       │       │       │       │       │   └─ ConfigValueFunctionParameters_begin_c2 91
  │   │       │   │   │       │       │   │   │       │       │       │       │       ├─ ConfigValueFunctionParameters_content [91..105]
- │   │       │   │   │       │       │   │   │       │       │       │       │       │   ├─ NumberLiteral [91..94]: "0.4"
+ │   │       │   │   │       │       │   │   │       │       │       │       │       │   ├─ ConfigValueNumber [91..94]: "0.4"
  │   │       │   │   │       │       │   │   │       │       │       │       │       │   ├─ PunctuationComma [94..95]: ","
  │   │       │   │   │       │       │   │   │       │       │       │       │       │   ├─ Separator [95..96]: " "
- │   │       │   │   │       │       │   │   │       │       │       │       │       │   ├─ NumberLiteral [96..97]: "0"
+ │   │       │   │   │       │       │   │   │       │       │       │       │       │   ├─ ConfigValueNumber [96..97]: "0"
  │   │       │   │   │       │       │   │   │       │       │       │       │       │   ├─ PunctuationComma [97..98]: ","
  │   │       │   │   │       │       │   │   │       │       │       │       │       │   ├─ Separator [98..99]: " "
- │   │       │   │   │       │       │   │   │       │       │       │       │       │   ├─ NumberLiteral [99..102]: "0.2"
+ │   │       │   │   │       │       │   │   │       │       │       │       │       │   ├─ ConfigValueNumber [99..102]: "0.2"
  │   │       │   │   │       │       │   │   │       │       │       │       │       │   ├─ PunctuationComma [102..103]: ","
  │   │       │   │   │       │       │   │   │       │       │       │       │       │   ├─ Separator [103..104]: " "
- │   │       │   │   │       │       │   │   │       │       │       │       │       │   └─ NumberLiteral [104..105]: "1"
+ │   │       │   │   │       │       │   │   │       │       │       │       │       │   └─ ConfigValueNumber [104..105]: "1"
  │   │       │   │   │       │       │   │   │       │       │       │       │       └─ ConfigValueFunctionParameters_end [105..106]
  │   │       │   │   │       │       │   │   │       │       │       │       │           ├─ ConfigValueFunctionParameters_end_c1 105
  │   │       │   │   │       │       │   │   │       │       │       │       │           └─ ConfigValueFunctionParameters_end_c2 [105..106]

@@ -87,6 +87,28 @@ describe("a quoted value in a config kind's body is coloured by its shape (I-363
     }
   });
 
+  test("a number the config lowering reads as one is a number, exponent and sign included", async () => {
+    const numbers = [`"1e3"`, `"1.5E-2"`, `"+1"`, `".5"`, `"2."`];
+    const text = [
+      "define framing.close {",
+      ...numbers.map((number, i) => `  value_${i} = ${number}`),
+      '  size = "2em"',
+      "}",
+      "",
+    ].join("\n");
+    const scopes = await bothEngines(text);
+    for (const number of numbers) {
+      for (let i = 1; i < number.length - 1; i++) {
+        const own = at(text, scopes, number, i);
+        expect(own, `${number} at ${i}`).toContain(NUMBER);
+        expect(own, `${number} at ${i}`).not.toContain(AMOUNT);
+        expect(own, `${number} at ${i}`).not.toContain(UNIT);
+      }
+    }
+    expect(at(text, scopes, `"2em"`, 1)).toContain(AMOUNT);
+    expect(at(text, scopes, `"2em"`, 2)).toContain(UNIT);
+  });
+
   test("a name holding digits after `_` or `-` stays plain string text", async () => {
     const names = [`"slate_50"`, `"sky_40"`, `"gray-900"`, `"my_2px"`, `"ease-in-out"`, `"h1"`];
     const text = [

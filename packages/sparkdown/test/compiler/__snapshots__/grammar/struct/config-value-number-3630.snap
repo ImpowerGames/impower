@@ -62,7 +62,7 @@ sparkdown [0..62]
  │   │       │   │   │       │       │       │   └─ LuauDoubleQuotedString_begin_c1 [32..33]
  │   │       │   │   │       │       │       │       └─ PunctuationStringDoubleQuoteOpen [32..33]: "\""
  │   │       │   │   │       │       │       ├─ LuauDoubleQuotedString_content [33..36]
- │   │       │   │   │       │       │       │   └─ NumberLiteral [33..36]: "0.5"
+ │   │       │   │   │       │       │       │   └─ ConfigValueNumber [33..36]: "0.5"
  │   │       │   │   │       │       │       └─ LuauDoubleQuotedString_end [36..37]
  │   │       │   │   │       │       │           ├─ LuauDoubleQuotedString_end_c1 [36..37]
  │   │       │   │   │       │       │           │   └─ PunctuationStringDoubleQuoteClose [36..37]: "\""
@@ -100,7 +100,7 @@ sparkdown [0..62]
  │   │       │   │   │       │       │       │   └─ LuauDoubleQuotedString_begin_c1 [54..55]
  │   │       │   │   │       │       │       │       └─ PunctuationStringDoubleQuoteOpen [54..55]: "\""
  │   │       │   │   │       │       │       ├─ LuauDoubleQuotedString_content [55..58]
- │   │       │   │   │       │       │       │   └─ NumberLiteral [55..58]: "400"
+ │   │       │   │   │       │       │       │   └─ ConfigValueNumber [55..58]: "400"
  │   │       │   │   │       │       │       └─ LuauDoubleQuotedString_end [58..59]
  │   │       │   │   │       │       │           ├─ LuauDoubleQuotedString_end_c1 [58..59]
  │   │       │   │   │       │       │           │   └─ PunctuationStringDoubleQuoteClose [58..59]: "\""

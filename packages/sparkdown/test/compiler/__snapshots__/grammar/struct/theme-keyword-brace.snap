@@ -166,9 +166,9 @@ sparkdown [0..193]
  │   │       │   │   │       │       │   │   │   └─ LuauDoubleQuotedString_begin_c1 [105..106]
  │   │       │   │   │       │       │   │   │       └─ PunctuationStringDoubleQuoteOpen [105..106]: "\""
  │   │       │   │   │       │       │   │   ├─ LuauDoubleQuotedString_content [106..111]
- │   │       │   │   │       │       │   │   │   ├─ NumberLiteral [106..108]: "12"
+ │   │       │   │   │       │       │   │   │   ├─ ConfigValueNumber [106..108]: "12"
  │   │       │   │   │       │       │   │   │   ├─ Punctuation [108..109]: ":"
- │   │       │   │   │       │       │   │   │   └─ NumberLiteral [109..111]: "30"
+ │   │       │   │   │       │       │   │   │   └─ ConfigValueNumber [109..111]: "30"
  │   │       │   │   │       │       │   │   └─ LuauDoubleQuotedString_end [111..112]
  │   │       │   │   │       │       │   │       ├─ LuauDoubleQuotedString_end_c1 [111..112]
  │   │       │   │   │       │       │   │       │   └─ PunctuationStringDoubleQuoteClose [111..112]: "\""

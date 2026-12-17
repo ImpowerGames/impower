@@ -145,16 +145,16 @@ sparkdown [0..265]
  │   │       │   │   │       │       │       │   │   │       │       │       │   │   └─ PunctuationParenOpen [84..85]: "("
  │   │       │   │   │       │       │       │   │   │       │       │       │   └─ ConfigValueFunctionParameters_begin_c2 85
  │   │       │   │   │       │       │       │   │   │       │       │       ├─ ConfigValueFunctionParameters_content [85..99]
- │   │       │   │   │       │       │       │   │   │       │       │       │   ├─ NumberLiteral [85..88]: "0.4"
+ │   │       │   │   │       │       │       │   │   │       │       │       │   ├─ ConfigValueNumber [85..88]: "0.4"
  │   │       │   │   │       │       │       │   │   │       │       │       │   ├─ PunctuationComma [88..89]: ","
  │   │       │   │   │       │       │       │   │   │       │       │       │   ├─ Separator [89..90]: " "
- │   │       │   │   │       │       │       │   │   │       │       │       │   ├─ NumberLiteral [90..91]: "0"
+ │   │       │   │   │       │       │       │   │   │       │       │       │   ├─ ConfigValueNumber [90..91]: "0"
  │   │       │   │   │       │       │       │   │   │       │       │       │   ├─ PunctuationComma [91..92]: ","
  │   │       │   │   │       │       │       │   │   │       │       │       │   ├─ Separator [92..93]: " "
- │   │       │   │   │       │       │       │   │   │       │       │       │   ├─ NumberLiteral [93..96]: "0.2"
+ │   │       │   │   │       │       │       │   │   │       │       │       │   ├─ ConfigValueNumber [93..96]: "0.2"
  │   │       │   │   │       │       │       │   │   │       │       │       │   ├─ PunctuationComma [96..97]: ","
  │   │       │   │   │       │       │       │   │   │       │       │       │   ├─ Separator [97..98]: " "
- │   │       │   │   │       │       │       │   │   │       │       │       │   └─ NumberLiteral [98..99]: "1"
+ │   │       │   │   │       │       │       │   │   │       │       │       │   └─ ConfigValueNumber [98..99]: "1"
  │   │       │   │   │       │       │       │   │   │       │       │       └─ ConfigValueFunctionParameters_end [99..100]
  │   │       │   │   │       │       │       │   │   │       │       │           ├─ ConfigValueFunctionParameters_end_c1 99
  │   │       │   │   │       │       │       │   │   │       │       │           └─ ConfigValueFunctionParameters_end_c2 [99..100]
@@ -238,7 +238,7 @@ sparkdown [0..265]
  │   │       │   │   │       │       │       │   │   │   │   │       │   └─ LuauDoubleQuotedString_begin_c1 [132..133]
  │   │       │   │   │       │       │       │   │   │   │   │       │       └─ PunctuationStringDoubleQuoteOpen [132..133]: "\""
  │   │       │   │   │       │       │       │   │   │   │   │       ├─ LuauDoubleQuotedString_content [133..134]
- │   │       │   │   │       │       │       │   │   │   │   │       │   └─ NumberLiteral [133..134]: "0"
+ │   │       │   │   │       │       │       │   │   │   │   │       │   └─ ConfigValueNumber [133..134]: "0"
  │   │       │   │   │       │       │       │   │   │   │   │       └─ LuauDoubleQuotedString_end [134..135]
  │   │       │   │   │       │       │       │   │   │   │   │           ├─ LuauDoubleQuotedString_end_c1 [134..135]
  │   │       │   │   │       │       │       │   │   │   │   │           │   └─ PunctuationStringDoubleQuoteClose [134..135]: "\""
@@ -289,7 +289,7 @@ sparkdown [0..265]
  │   │       │   │   │       │       │       │   │   │   │   │       │   └─ LuauDoubleQuotedString_begin_c1 [151..152]
  │   │       │   │   │       │       │       │   │   │   │   │       │       └─ PunctuationStringDoubleQuoteOpen [151..152]: "\""
  │   │       │   │   │       │       │       │   │   │   │   │       ├─ LuauDoubleQuotedString_content [152..153]
- │   │       │   │   │       │       │       │   │   │   │   │       │   └─ NumberLiteral [152..153]: "1"
+ │   │       │   │   │       │       │       │   │   │   │   │       │   └─ ConfigValueNumber [152..153]: "1"
  │   │       │   │   │       │       │       │   │   │   │   │       └─ LuauDoubleQuotedString_end [153..154]
  │   │       │   │   │       │       │       │   │   │   │   │           ├─ LuauDoubleQuotedString_end_c1 [153..154]
  │   │       │   │   │       │       │       │   │   │   │   │           │   └─ PunctuationStringDoubleQuoteClose [153..154]: "\""

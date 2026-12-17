@@ -586,7 +586,7 @@ sparkdown [0..338]
  │   │       │   │   │       │       │   │   │   │   │       │       │       │       │       │   │   └─ PunctuationParenOpen [319..320]: "("
  │   │       │   │   │       │       │   │   │   │   │       │       │       │       │       │   └─ ConfigValueFunctionParameters_begin_c2 320
  │   │       │   │   │       │       │   │   │   │   │       │       │       │       │       ├─ ConfigValueFunctionParameters_content [320..323]
- │   │       │   │   │       │       │   │   │   │   │       │       │       │       │       │   └─ NumberLiteral [320..323]: "1.1"
+ │   │       │   │   │       │       │   │   │   │   │       │       │       │       │       │   └─ ConfigValueNumber [320..323]: "1.1"
  │   │       │   │   │       │       │   │   │   │   │       │       │       │       │       └─ ConfigValueFunctionParameters_end [323..324]
  │   │       │   │   │       │       │   │   │   │   │       │       │       │       │           ├─ ConfigValueFunctionParameters_end_c1 323
  │   │       │   │   │       │       │   │   │   │   │       │       │       │       │           └─ ConfigValueFunctionParameters_end_c2 [323..324]

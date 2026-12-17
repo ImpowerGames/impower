@@ -150,7 +150,7 @@ sparkdown [0..205]
  │   │       │   │   │       │       │   │   │       │       │   │   │       │       │       │   └─ LuauDoubleQuotedString_begin_c1 [84..85]
  │   │       │   │   │       │       │   │   │       │       │   │   │       │       │       │       └─ PunctuationStringDoubleQuoteOpen [84..85]: "\""
  │   │       │   │   │       │       │   │   │       │       │   │   │       │       │       ├─ LuauDoubleQuotedString_content [85..88]
- │   │       │   │   │       │       │   │   │       │       │   │   │       │       │       │   └─ NumberLiteral [85..88]: "0.4"
+ │   │       │   │   │       │       │   │   │       │       │   │   │       │       │       │   └─ ConfigValueNumber [85..88]: "0.4"
  │   │       │   │   │       │       │   │   │       │       │   │   │       │       │       └─ LuauDoubleQuotedString_end [88..89]
  │   │       │   │   │       │       │   │   │       │       │   │   │       │       │           ├─ LuauDoubleQuotedString_end_c1 [88..89]
  │   │       │   │   │       │       │   │   │       │       │   │   │       │       │           │   └─ PunctuationStringDoubleQuoteClose [88..89]: "\""

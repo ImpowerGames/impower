@@ -481,6 +481,9 @@
     "STYLE_PROPERTY_NAME": "(?:[a-zA-Z_][a-zA-Z0-9_-]*)",
     "INTEGER": "[0-9]+",
     "NUMBER": "(?:[-]?(?:\\d*[.])?\\d+)",
+    "CONFIG_VALUE_NUMBER": "(?:[-+]?{{CONFIG_VALUE_NUMBER_DIGITS}}{{CONFIG_VALUE_NUMBER_EXPONENT}}?(?![\\w%.]))",
+    "CONFIG_VALUE_NUMBER_DIGITS": "(?:\\d+(?:[.]\\d*)?|[.]\\d+)",
+    "CONFIG_VALUE_NUMBER_EXPONENT": "(?:[eE][-+]?\\d+)",
     "DOUBLE_QUOTED_CHAR": "(?:\\\\.|[^\"\\r\\n])",
     "SINGLE_QUOTED_CHAR": "(?:\\\\.|[^'\\r\\n])",
     "IMAGE_COMMAND_CHAR": "(?:\\\\.|[^\\]\\r\\n])",
@@ -11361,6 +11364,9 @@
           "include": "#ConfigValueFunction"
         },
         {
+          "include": "#ConfigValueNumber"
+        },
+        {
           "include": "#UnitValue"
         },
         {
@@ -11370,6 +11376,11 @@
           "include": "#ConfigValueWord"
         }
       ]
+    },
+    "ConfigValueNumber": {
+      "tag": "number",
+      "name": "constant.numeric.sd",
+      "match": "((?:[-+]?(?:\\d+(?:[.]\\d*)?|[.]\\d+)(?:[eE][-+]?\\d+)?(?![\\w%.])))"
     },
     "ConfigValueWord": {
       "tag": "content",
@@ -11436,6 +11447,9 @@
         },
         {
           "include": "#ConfigValueFunctionParameters"
+        },
+        {
+          "include": "#ConfigValueNumber"
         },
         {
           "include": "#UnitValue"
