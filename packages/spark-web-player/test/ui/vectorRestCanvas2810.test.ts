@@ -8,7 +8,6 @@ import type { LayeredPicture, WriteImageParams } from "@impower/spark-engine/src
 import type { Animation } from "@impower/spark-engine/src/game/modules/ui/types/Animation";
 import { pictureViewOf, scheduleTravel } from "../../../spark-dom/src/utils/placePicture";
 import { MorphPlayback, type PictureBitmap, type PictureCanvasContext } from "../../src/app/morph/MorphPlayback";
-import { MeasureFrame } from "../../src/app/utils/replicate";
 import type { SvgLayerRaster } from "../../src/app/morph/svgLayerFile";
 import { createDOMHarness, flushMicrotasks, untilShown } from "./domTestHarness";
 
@@ -152,7 +151,7 @@ async function setup(
     effect["getTiming"] = function (this: { options?: EffectTiming }) {
       return { delay: Number(this.options?.delay ?? 0), duration: Number(this.options?.duration ?? 0) };
     };
-    for (const doc of [win.document, MeasureFrame.for(h.overlay).document]) {
+    for (const doc of [win.document]) {
       clocks.push([doc, Object.getOwnPropertyDescriptor(doc, "timeline")]);
       Object.defineProperty(doc, "timeline", { configurable: true, value: { get currentTime() { return win.performance.now(); } } });
     }
@@ -2634,28 +2633,6 @@ describe("a picture's prepared drawings across ordered moves, restyles, rebuilds
     expect(t.rasters).toHaveLength(asked);
   });
 
-  test("a move stopped by a later beat that is not measured releases the box prepared for it when it stops", async () => {
-    const t = await setup({ holdRasters: true, timed: true });
-    const applied = () => t.events.filter((event) => event === "applied").length;
-    t.beat([show("badge", "emblem", ["/src/emblem.svg"])], 420);
-    await until(() => t.rasters.length === 1, "the first raster");
-    drawFrom(t.rasters[0]!);
-    await until(() => applied() === 1, "the show beat");
-    t.beat([{ target: "badge", instant: false, instructions: [visitAt("2s", 1)] } as WriteImageParams], 422);
-    await until(() => t.rasters.length === 2, "the raster for the move");
-    const prepared = drawFrom(t.rasters[1]!);
-    await until(() => applied() === 2, "the moving beat");
-    const settled = vi.spyOn(MeasureFrame.prototype, "settled").mockReturnValue(false);
-    try {
-      t.beat([{ target: "badge", instant: false, instructions: [visitAt("3s", 1)] } as WriteImageParams], 424);
-      await until(() => applied() === 3, "the replacing beat, applied without being measured");
-    } finally {
-      settled.mockRestore();
-    }
-    await flushMicrotasks(20);
-    expect(prepared.release).toHaveBeenCalledTimes(1);
-  });
-
   test("a layered canvas's box for a pending move survives a rebuild and is released once when the picture is disposed", async () => {
     const t = await setup({ holdRasters: true, timed: true });
     addStyles(t, ".badge.blended .instance { background-blend-mode: multiply, normal, normal; }");
@@ -2749,15 +2726,15 @@ describe("a ui/ message outside a beat waits for the pending beat's pictures ins
   test("a batch that arrives while a beat's new element is veiled until its picture draws keeps the veil and the drawing", async () => {
     const t = await setup({ holdRasters: true, placeholders: true });
     const stage = t.h.overlay.querySelector(".stage") as HTMLElement & { __sdId?: string };
-    const settled = vi.spyOn(MeasureFrame.prototype, "settled").mockReturnValue(false);
+    const unstaged = vi.spyOn(t.h.ui as unknown as { stageSlot: () => HTMLElement | undefined }, "stageSlot").mockReturnValue(undefined);
     try {
       t.beat([show("plaque", "emblem", ["/src/emblem.svg"])], 64, [
         { method: "ui/create", params: { parent: stage.__sdId, element: "veiled-plaque", type: "div", name: "plaque", breakpoints: {} } },
         { method: "ui/create", params: { parent: "veiled-plaque", element: "veiled-plaque-image", type: "div", name: "image", breakpoints: {} } },
       ]);
-      await until(() => t.events.includes("applied") && t.rasters.length === 1, "the unmeasured beat and its raster");
+      await until(() => t.events.includes("applied") && t.rasters.length === 1, "the unstaged beat and its raster");
     } finally {
-      settled.mockRestore();
+      unstaged.mockRestore();
     }
     const plaque = t.h.overlay.querySelector(".plaque") as HTMLElement;
     expect(plaque.style.getPropertyValue("visibility")).toBe("hidden");

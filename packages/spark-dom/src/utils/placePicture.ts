@@ -90,29 +90,9 @@ interface Travel extends PlayedTravel {
   startsAt: number;
 }
 
-export interface TravelMove {
-  write: object;
-  index: number;
-}
-
-interface ScheduledTravelWatcher {
-  started: (el: Element, move: TravelMove) => void;
-  stopped: (el: Element, move: TravelMove) => void;
-}
-
-const watchers = new Set<ScheduledTravelWatcher>();
-
-export const watchScheduledTravels = (watcher: ScheduledTravelWatcher) => {
-  watchers.add(watcher);
-};
-
-export const sameTravelMove = (a: TravelMove | undefined, b: TravelMove | undefined): boolean =>
-  !!a && !!b && a.write === b.write && a.index === b.index;
-
 interface ScheduledTravel {
   to: PictureView;
   write: object;
-  index: number;
   startsAt: () => number;
   stop: () => void;
   played?: PlayedTravel;
@@ -249,7 +229,7 @@ export const copyPictureState = (from: Element, to: Element) => {
       to,
       pending.map((travel) => {
         const at = travel.startsAt();
-        return { to: travel.to, write: travel.write, index: travel.index, startsAt: () => at, stop: () => {} };
+        return { to: travel.to, write: travel.write, startsAt: () => at, stop: () => {} };
       }),
     );
   }
@@ -293,37 +273,6 @@ const beginTravel = (
   }
 };
 
-export interface TravelPreview {
-  move: TravelMove;
-  apply: () => () => void;
-}
-
-export const scheduledTravelPreviews = (el: HTMLElement): TravelPreview[] => {
-  const moves = (scheduled.get(el) ?? [])
-    .map((travel, order) => ({ travel, at: travel.startsAt(), order }))
-    .sort((a, b) => a.at - b.at || a.order - b.order)
-    .map(({ travel }) => travel);
-  return moves.map(({ to, write, index }) => ({
-    move: { write, index },
-    apply: () => {
-      const view = resting.get(el);
-      const framed = el.classList.contains("framed");
-      const translate = el.style.getPropertyValue("translate") || null;
-      const scale = el.style.getPropertyValue("scale") || null;
-      frameAt(el, to);
-      return () => {
-        if (view) {
-          resting.set(el, view);
-        } else {
-          resting.delete(el);
-        }
-        el.classList.toggle("framed", framed);
-        writePlacement(el, { translate, scale });
-      };
-    },
-  }));
-};
-
 export const travelPicture = (
   el: HTMLElement,
   framing: PictureFramingValues | undefined,
@@ -341,16 +290,11 @@ export const scheduleTravel = (
   write: object,
 ): (() => void) => {
   endScheduledTravels(el, write);
-  const move: TravelMove = { write, index: (scheduled.get(el) ?? []).filter((other) => other.write === write).length };
   const pending: ScheduledTravel = {
     to: getPictureView(framing),
     write,
-    index: move.index,
     startsAt: () => startOf(el, travel),
-    stop: () => {
-      stop(travel);
-      for (const watcher of watchers) watcher.stopped(el, move);
-    },
+    stop: () => stop(travel),
     played: travel,
   };
   scheduled.set(el, [...(scheduled.get(el) ?? []), pending]);
@@ -389,6 +333,5 @@ export const scheduleTravel = (
       },
       startsAt,
     );
-    for (const watcher of watchers) watcher.started(el, move);
   };
 };

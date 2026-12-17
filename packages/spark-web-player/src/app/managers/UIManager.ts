@@ -6,7 +6,7 @@ import AnimationPlayer, { getEffectTiming } from "../../../../spark-dom/src/clas
 import LayoutMotion, { layoutRuleClasses, namesLayoutTransition, type LayoutBox, type LayoutChanges, type LayoutStart } from "../../../../spark-dom/src/classes/LayoutMotion";
 import PresencePlayer from "../../../../spark-dom/src/classes/PresencePlayer";
 import { createImageElement } from "../../../../spark-dom/src/utils/createImageElement";
-import { copyPictureState, endTravelsWithin, haltPicture, pictureZoomReach, placePicture, scheduledTravelPreviews, scheduleTravel, travelAnimations, travelPicture, type TravelPreview } from "../../../../spark-dom/src/utils/placePicture";
+import { copyPictureState, endTravelsWithin, haltPicture, placePicture, scheduleTravel, travelPicture } from "../../../../spark-dom/src/utils/placePicture";
 import {
   createCutsceneElement,
   createVideoElement,
@@ -63,6 +63,7 @@ import { UpdateElementMessage } from "../../../../spark-engine/src/game/modules/
 import {
   type LayeredPicture,
   type MorphImageContent,
+  pictureStyleValue,
   type WriteImageInstruction,
   WriteImageMessage,
   type WriteImageParams,
@@ -87,11 +88,8 @@ import type { StreamMessage } from "../../../../spark-engine/src/game/core/class
 import { isAdvanceKey } from "../../../../spark-engine/src/game/core/utils/isAdvanceKey";
 import { Manager } from "../Manager";
 import type { LiveClip } from "./AudioManager";
-import { MorphGroup, MorphPlayback, pictureGauge, type MorphLayer, type PictureBitmap, type PictureGauge } from "../morph/MorphPlayback";
-import { keyframesScale } from "@impower/spark-engine/src/game/modules/ui/utils/keyframeScale";
-import { laidOutApart, reachesAcross } from "../utils/laidOutApart";
-import { inert, MeasureFrame, type Replica } from "../utils/replicate";
-import type { IApplication } from "../IApplication";
+import { MorphGroup, MorphPlayback, type MorphLayer, type PictureBitmap } from "../morph/MorphPlayback";
+import { keyframeScale, keyframesScale } from "@impower/spark-engine/src/game/modules/ui/utils/keyframeScale";
 import { ConfigureAssetsMessage } from "../../../../spark-engine/src/game/modules/assets/classes/messages/ConfigureAssetsMessage";
 import { DrawAheadMessage, type DrawAheadPicture } from "../../../../spark-engine/src/game/modules/assets/classes/messages/DrawAheadMessage";
 import { DrawAhead } from "./DrawAhead";
@@ -447,8 +445,6 @@ function movesPicture(instruction: WriteImageInstruction): boolean {
 
 const STYLE_SCOPE = "spark-web-player #game";
 
-const PLAYER_ELEMENT = "spark-web-player";
-
 const updatedOnly = (el: Element, created: Record<string, unknown> | null | undefined): string[] =>
   [...(((el as any).__sdUpdatedAttrs as Set<string> | undefined) ?? [])].filter(
     (name) =>
@@ -459,55 +455,6 @@ const updatedOnly = (el: Element, created: Record<string, unknown> | null | unde
       el.hasAttribute(name),
   );
 
-
-const WRITTEN_STATE = [
-  "__sdId",
-  "__sdRev",
-  "__sdLeafRev",
-  "__sdCreate",
-  "__sdAttrs",
-  "__sdUpdatedAttrs",
-  "__sdUpdatedContent",
-  "__sdImg",
-  "__sdImgRev",
-  "__sdTxt",
-  "__sdTxtRev",
-  "__sdTxtAtOnce",
-  "__sdAll",
-  "__sdAllRev",
-  "__sdLeaves",
-  "__sdShows",
-  "__sdSrcs",
-  "__sdShowing",
-];
-
-interface RehearsedMount {
-  span: HTMLElement;
-  content: MorphImageContent;
-  background: string;
-  kind: "background" | "mask";
-  base: string;
-  group: MorphGroup;
-  pictures: LayeredPicture[];
-  reach?: { zoom?: number; scale?: number };
-  instruction?: WriteImageInstruction;
-}
-
-function mountHeld(
-  morphs: MorphPlayback,
-  mount: RehearsedMount,
-  reach: { zoom: number; scale: number },
-  moves: TravelPreview[],
-  extra: { base?: string; notes?: Set<string>; quiet?: boolean } = {},
-): MorphLayer {
-  const layer = mountPicture(morphs, mount.span, mount.content, mount.background, mount.kind, extra.base ?? mount.base, mount.group, mount.pictures, true, {
-    reach: { zoom: Math.max(reach.zoom, mount.reach?.zoom ?? 1), scale: Math.max(reach.scale, mount.reach?.scale ?? 1) },
-    ...(extra.notes ? { notes: extra.notes } : {}),
-    ...(extra.quiet ? { quiet: true } : {}),
-  });
-  layer.prepareHeld(moves);
-  return layer;
-}
 
 function pictureKey(target: string, content: NonNullable<WriteImageInstruction["content"]>): string {
   return [target, content.imageNames ?? "", ...(content.srcs?.length ? [...content.srcs].sort() : [content.background])].join("|");
@@ -530,75 +477,6 @@ function pictureKeys(ops: readonly IMessage[]): string[] {
       ? msg.params.instructions.filter(drawsPicture).map((instruction) => pictureKey(msg.params.target, instruction.content!))
       : [];
   });
-}
-
-class RehearsedMorphs {
-  mounts: RehearsedMount[] = [];
-
-  released = new Set<Element>();
-
-  asked?: { instruction: WriteImageInstruction; base: string };
-
-  mount(
-    span: HTMLElement,
-    content: MorphImageContent,
-    background: string,
-    kind: "background" | "mask",
-    base: string,
-    group: MorphGroup = new MorphGroup(),
-    pictures: LayeredPicture[] = [],
-    _held = false,
-    ahead: { reach?: { zoom?: number; scale?: number } } = {},
-  ): undefined {
-    const asked = this.asked?.base === base ? this.asked : undefined;
-    this.asked = undefined;
-    this.mounts.push({
-      span,
-      content,
-      background,
-      kind,
-      base,
-      group,
-      pictures,
-      ...(ahead.reach ? { reach: ahead.reach } : {}),
-      ...(asked ? { instruction: asked.instruction } : {}),
-    });
-    return undefined;
-  }
-
-  releaseWithin(root: Element) {
-    this.released.add(root);
-    for (const el of Array.from(root.querySelectorAll("*"))) {
-      this.released.add(el);
-    }
-  }
-
-  releases(el: Element): boolean {
-    return this.released.has(el);
-  }
-
-  requestRelayout() {}
-
-  beginPass() {}
-
-  endPass() {}
-
-  freezeWithin() {}
-
-  adoptPrepared() {}
-
-  undrawnWithin(): MorphLayer[] {
-    return [];
-  }
-}
-
-class RehearsalHold extends AnimationHold {
-  added: globalThis.Animation[] = [];
-
-  override add(animation: globalThis.Animation): Promise<unknown> {
-    this.added.push(animation);
-    return super.add(animation);
-  }
 }
 
 let travelWrites = 0;
@@ -642,20 +520,21 @@ type MountArgs = Parameters<MorphPlayback["mount"]>;
 
 interface LeftOut {
   srcs: Set<string>;
-  redraws: Map<MorphLayer, { group: MorphGroup; prepared?: MorphLayer }>;
+  redraws: Map<MorphLayer, { group: MorphGroup }>;
+}
+
+const STAGE_STYLE = "position:absolute;left:0;top:0;width:0;height:0;overflow:hidden;visibility:hidden;pointer-events:none;contain:strict";
+
+const STAGED_SPAN_STYLE = "position:absolute;left:0;top:0;width:64px;height:64px;display:block";
+
+interface StagedPicture {
+  morph?: MorphImageContent;
+  background: string;
+  imageNames: string;
+  pictures?: LayeredPicture[];
 }
 
 type PictureSpan = HTMLElement & { __sdSrcs?: string[] };
-
-const DRAWN_STYLES = ["background-image", "mask-image", "mask-size"];
-
-function removeMorphHosts(span: HTMLElement): void {
-  for (const host of Array.from(span.children)) {
-    if (host.classList.contains("morph")) {
-      host.remove();
-    }
-  }
-}
 
 const leftOutOf = new WeakMap<Element, LeftOut>();
 
@@ -698,27 +577,6 @@ function standsStill({ control, content, targetAnimations, travel }: WriteImageI
     !travel &&
     !content?.video &&
     [...(targetAnimations ?? []), ...(content?.enterAnimations ?? []), ...(content?.previousHideAnimations ?? [])].every(instantAnimation)
-  );
-}
-
-const PAINT_ONLY = new Set(["opacity", "filter", "background_color", "backgroundColor", "offset", "easing", "composite"]);
-
-const MOVES_ONLY = /^\s*(?:none|(?:(?:translate|rotate)(?:3d|x|y|z)?\([^()]*\)\s*)+)$/i;
-
-function movesInPlace({ control, content, framing, travel, targetAnimations }: WriteImageInstruction): boolean {
-  return (
-    control === "animate" &&
-    !content &&
-    !framing &&
-    !travel &&
-    (targetAnimations ?? []).every(({ keyframes }) =>
-      (keyframes ?? []).every((frame) =>
-        Object.entries(frame ?? {}).every(
-          ([name, value]) =>
-            PAINT_ONLY.has(name) || name === "translate" || name === "rotate" || (name === "transform" && typeof value === "string" && MOVES_ONLY.test(value)),
-        ),
-      ),
-    )
   );
 }
 
@@ -887,13 +745,10 @@ export default class UIManager extends Manager {
     morphs: () => this.morphs,
     busy: () => this.busy(),
     seconds: () => this.drawSeconds(),
-    box: (picture) =>
-      [
-        this.app.overlay?.ownerDocument.defaultView?.devicePixelRatio ?? 1,
-        ...this.findTargetElements(picture.target).flatMap((el) =>
-          [el, ...this.getContentElements(el, "image"), ...this.getContentElements(el, "mask")].map((box) => `${box.offsetWidth}x${box.offsetHeight}`),
-        ),
-      ].join(" "),
+    box: () => {
+      const view = this.app.overlay?.ownerDocument.defaultView;
+      return `${view?.devicePixelRatio ?? 1} ${view?.screen?.width ?? 0}x${view?.screen?.height ?? 0}`;
+    },
     mount: (picture) => this.mountAhead(picture),
     unmount: (layers) => {
       for (const layer of layers) {
@@ -904,11 +759,9 @@ export default class UIManager extends Manager {
     },
   });
 
-  protected _prepared = new Map<WriteImageInstruction, Map<string, HTMLElement>>();
-
   protected _pins: PinnedPictures[] = [];
 
-  protected _replica?: Replica;
+  protected _stage?: HTMLElement;
 
   protected _themeKey = getThemeKey([]);
 
@@ -934,9 +787,6 @@ export default class UIManager extends Manager {
   override async onInit() {
     await super.onInit();
     const overlay = this.app.overlay;
-    if (overlay?.parentElement) {
-      MeasureFrame.for(overlay);
-    }
     registerStyleImageProperty(overlay?.ownerDocument.defaultView);
     const morphs = this.morphs;
     if (morphs && overlay) {
@@ -1350,7 +1200,7 @@ export default class UIManager extends Manager {
       clearTimeout(pending.timer);
       clearTimeout(pending.drawTimer);
       clearTimeout(pending.lateTimer);
-      morphs?.abandonPrepared();
+      pending.later?.release();
       this._beatMarks.dropped(pending.params);
       for (const op of pending.ops) {
         if (answeredInBeat(op)) {
@@ -1371,8 +1221,9 @@ export default class UIManager extends Manager {
     }
     this.liftVeil();
     this._beatMarks.clear();
-    this.discardAllPrepared();
-    MeasureFrame.release(overlay);
+    this.releasePins();
+    this._stage?.remove();
+    this._stage = undefined;
     clearTimeout(this._clearingTimer);
     this._clearingTimer = undefined;
     this._clearing.clear();
@@ -2297,76 +2148,69 @@ export default class UIManager extends Manager {
     }
   }
 
-  protected prepareRedraw(
-    layer: MorphLayer,
-    span: HTMLElement,
-    reach: { zoom: number; scale: number },
-    moves: TravelPreview[],
-    groups: Map<MorphGroup, MorphGroup>,
-  ): MorphLayer | undefined {
+  protected stageRedraws(notes: Set<string>): MorphLayer[] {
     const overlay = this.app.overlay;
-    const redraw = overlay && leftOutOf.get(overlay)?.redraws.get(layer);
-    const args = mountArgs.get(layer);
-    if (!redraw || !args || !this.morphs) {
-      return undefined;
+    const leftOut = overlay && leftOutOf.get(overlay);
+    const layers: MorphLayer[] = [];
+    for (const [layer] of leftOut?.redraws ?? []) {
+      const args = mountArgs.get(layer);
+      if (!args || !layer.active || !layer.span.isConnected) {
+        continue;
+      }
+      const [span, morph, background, kind, , , pictures, , ahead] = args;
+      layers.push(
+        ...this.stageLayers(
+          { morph, background, imageNames: span.getAttribute("image") ?? "", pictures: pictures ?? [] },
+          [kind],
+          `redraw:${kind}`,
+          { zoom: ahead?.reach?.zoom ?? 1, scale: ahead?.reach?.scale ?? 1 },
+          { notes },
+        ),
+      );
     }
-    const [, content, background, kind, base, , pictures, , ahead] = args;
-    const group = groups.get(redraw.group) ?? new MorphGroup();
-    groups.set(redraw.group, group);
-    this.discardRedraw(redraw);
-    removeMorphHosts(span);
-    const prepared = mountPicture(this.morphs, span, content, background, kind, base, group, pictures, true, {
-      reach: { zoom: Math.max(reach.zoom, ahead?.reach?.zoom ?? 1), scale: Math.max(reach.scale, ahead?.reach?.scale ?? 1) },
-    });
-    prepared.prepareHeld(moves);
-    redraw.prepared = prepared;
-    return prepared;
-  }
-
-  protected discardRedraw(redraw: { prepared?: MorphLayer }): void {
-    if (redraw.prepared) {
-      this.discardPrepared(redraw.prepared.span);
-      redraw.prepared = undefined;
-    }
+    return layers;
   }
 
   protected showRedraws(): void {
     const overlay = this.app.overlay;
     const leftOut = overlay && leftOutOf.get(overlay);
+    const morphs = this.morphs;
+    const groups = new Map<MorphGroup, MorphGroup>();
     for (const [layer, redraw] of [...(leftOut?.redraws ?? [])]) {
-      const prepared = redraw.prepared;
-      const old = layer.span as PictureSpan;
-      if (!layer.active || !old.isConnected) {
-        this.discardRedraw(redraw);
-        leftOut!.redraws.delete(layer);
-        continue;
-      }
-      if (!prepared?.active || !prepared.span.isConnected) {
-        this.discardRedraw(redraw);
-        continue;
-      }
       leftOut!.redraws.delete(layer);
-      const span = prepared.span as PictureSpan;
-      const drawn = DRAWN_STYLES.map((name) => [name, span.style.getPropertyValue(name)] as const);
-      span.style.cssText = old.style.cssText;
-      for (const [name, value] of drawn) {
-        span.style.setProperty(name, value);
+      const old = layer.span as PictureSpan;
+      const args = mountArgs.get(layer);
+      if (!morphs || !args || !layer.active || !old.isConnected) {
+        continue;
       }
+      const [, morph, background, kind, base, , pictures, , ahead] = args;
+      const property = kind === "mask" ? "mask_image" : "background_image";
+      const span = old.cloneNode(false) as PictureSpan & { __sdPicture?: string };
+      for (const img of Array.from(old.querySelectorAll(":scope > img.object"))) {
+        span.appendChild(img.cloneNode(false));
+      }
+      span.style.removeProperty("mask-size");
+      this.applyStyle(span, { [property]: pictureStyleValue(property, background) });
       span.__sdSrcs = old.__sdSrcs;
+      span.__sdPicture = (old as PictureSpan & { __sdPicture?: string }).__sdPicture;
       setShown(span, shownOf(old));
+      copyPictureState(old, span);
       if (this._clearing.delete(old)) {
         this._clearing.add(span);
       }
-      prepared.holdArea();
       old.after(span);
+      const group = groups.get(redraw.group) ?? new MorphGroup();
+      groups.set(redraw.group, group);
+      mountPicture(morphs, span, morph, background, kind, base, group, pictures, false, ahead?.reach ? { reach: ahead.reach } : {});
       for (const animation of old.getAnimations?.() ?? []) {
         const effect = animation.effect as KeyframeEffect | null;
         if (effect?.target === old) {
           effect.target = span;
         }
       }
-      this.discardPrepared(old);
-      prepared.release();
+      morphs.releaseWithin(old);
+      endTravelsWithin(old);
+      old.remove();
     }
   }
 
@@ -2385,20 +2229,11 @@ export default class UIManager extends Manager {
     const storyNow = now - (this.lag(now) - lag);
     const wait = params.swap ? 0 : this.waitToCommit(params, ops, plan, storyNow);
     const leaving = params.swap && !force ? this.leaveEnded(params.after ?? []) : undefined;
-    const kept = this._replica;
-    const prepared = overlay ? this.prepareDrawing(params, ops, plan) : { layers: [], unprepared: false };
-    const later =
-      overlay && !force && !prepared.unprepared ? this.drawLater(params, ops, plan, this._replica !== kept ? this._replica : undefined) : undefined;
-    let drawing = [...prepared.layers, ...(later?.layers ?? [])].filter((layer) => !layer.drawn);
+    const later = overlay && !force ? this.drawBeat(params, ops, plan) : undefined;
+    const drawing = (later?.layers ?? []).filter((layer) => !layer.drawn);
     const late = this.latePicturesIn(params.line, ops, plan);
-    const lateLayers = drawing.filter((layer) => late.has(prepared.pictures?.get(layer) ?? ""));
-    if (force) {
-      for (const layer of drawing) {
-        layer.overdue();
-      }
-      drawing = [];
-    }
-    const veil = prepared.unprepared;
+    const lateLayers = drawing.filter((layer) => late.has(later?.pictures.get(layer) ?? ""));
+    const veil = !!overlay && !force && this.veilsBeat(ops, plan);
     if (drawing.length === 0 && !veil) {
       this._beatMarks.ready(params);
     }
@@ -2569,108 +2404,198 @@ export default class UIManager extends Manager {
     return this._drawTimeout;
   }
 
-  protected prepareDrawing(
-    params: BeatParams,
-    ops: IMessage[],
-    plan: Map<IMessage, WriteDecision>,
-  ): { layers: MorphLayer[]; unprepared: boolean; pictures?: Map<MorphLayer, string> } {
-    const morphs = this.morphs;
-    const overlay = this.app.overlay;
-    if (!morphs || !overlay) {
-      return { layers: [], unprepared: false };
-    }
-    const drawn = ops.flatMap((op) => {
-      const msg = op as RequestMessage;
-      return WriteImageMessage.type.isRequest(msg) && plan.get(op) !== "skip" && plan.get(op) !== "same" ? msg.params.instructions.filter(drawsPicture) : [];
-    });
-    if (drawn.length === 0 && this.leavesPictures(morphs.layersIn(overlay), overlay, params, ops, plan)) {
-      return { layers: [], unprepared: false };
-    }
-    const letGo = morphs.request(drawn.map((instruction) => instruction.content!));
-    try {
-      return this.measureDrawing(morphs, overlay, params, ops, plan, drawn.length > 0);
-    } finally {
-      letGo();
-    }
+  protected veilsBeat(ops: IMessage[], plan: Map<IMessage, WriteDecision>): boolean {
+    return !this.stageSlot() && pictureKeys(ops.filter((op) => plan.get(op) !== "skip" && plan.get(op) !== "same")).length > 0;
   }
 
-  protected drawLater(
-    params: BeatParams,
-    ops: IMessage[],
-    plan: Map<IMessage, WriteDecision>,
-    sheets: Replica | undefined,
-  ): LaterDrawing | undefined {
-    const morphs = this.morphs;
+  protected stageSlot(): HTMLElement | undefined {
     const overlay = this.app.overlay;
-    const later = (params.waitsForPictures ?? []).filter(
-      (op): op is RequestMessage<string, WriteImageParams> =>
-        WriteImageMessage.type.isRequest(op as RequestMessage) && (op as RequestMessage<string, WriteImageParams>).params.instructions.some(drawsPicture),
-    );
-    if (!morphs || !overlay?.parentElement || later.length === 0) {
+    const parent = overlay?.parentElement;
+    if (!overlay || !parent) {
       return undefined;
     }
-    const targets = new Map<WriteImageInstruction, string>(
-      later.flatMap((op) => op.params.instructions.filter(drawsPicture).map((instruction): [WriteImageInstruction, string] => [instruction, op.params.target])),
-    );
-    const instructions = [...targets.keys()];
-    const letGo = morphs.request(instructions.map((instruction) => instruction.content!));
-    let replica: Replica | undefined;
-    try {
-      const frame = MeasureFrame.for(overlay);
-      const all = [...ops, ...later];
-      const decisions = this.planBeat(all);
-      for (const [op, decision] of plan) {
-        if (decision === "skip") {
-          decisions.set(op, "skip");
+    if (this._stage?.parentElement !== parent) {
+      this._stage?.remove();
+      const stage = overlay.ownerDocument.createElement("div");
+      stage.setAttribute("aria-hidden", "true");
+      stage.setAttribute("style", STAGE_STYLE);
+      parent.appendChild(stage);
+      this._stage = stage;
+    }
+    return this._stage;
+  }
+
+  protected stageLayers(
+    picture: StagedPicture,
+    kinds: readonly ("background" | "mask")[],
+    base: string,
+    reach: { zoom: number; scale: number },
+    options: { forecast?: number; notes?: Set<string> } = {},
+  ): MorphLayer[] {
+    const morphs = this.morphs;
+    const stage = this.stageSlot();
+    if (!morphs || !stage || (!picture.morph && !(picture.pictures?.length ?? 0))) {
+      return [];
+    }
+    const group = new MorphGroup();
+    return kinds.map((kind) => {
+      const property = kind === "mask" ? "mask_image" : "background_image";
+      const span = createImageElement(stage, property, picture.background, picture.imageNames, [], this.applyStyle.bind(this));
+      span.setAttribute("style", `${span.getAttribute("style") ?? ""};${STAGED_SPAN_STYLE}`);
+      return mountPicture(
+        morphs,
+        span,
+        picture.morph ?? { plays: [], epoch: 0 },
+        picture.background,
+        kind,
+        `${base}:${property}`,
+        group,
+        picture.pictures ?? [],
+        true,
+        { reach, quiet: true, ...options },
+      );
+    });
+  }
+
+  protected stagedKinds(target: string, ops: readonly IMessage[] = []): ("background" | "mask")[] {
+    const targets = this.findTargetElements(target).filter((el) => el.isConnected);
+    const masked =
+      targets.length > 0 ? targets.some((el) => this.getContentElements(el, "mask").length > 0) : this.createsMask(target, ops);
+    return masked ? ["background", "mask"] : ["background"];
+  }
+
+  protected createsMask(target: string, ops: readonly IMessage[]): boolean {
+    const made = new Map<string, { parent: string | null; name: string }>();
+    for (const op of ops) {
+      if (CreateElementMessage.type.isRequest(op as RequestMessage)) {
+        const { element, parent, name } = (op as RequestMessage<string, { element: string; parent: string | null; name: string }>).params;
+        made.set(element, { parent, name });
+      }
+    }
+    for (const { parent, name } of made.values()) {
+      if (name !== "mask") {
+        continue;
+      }
+      for (let at = parent; at != null; at = made.get(at)?.parent ?? null) {
+        const owner = made.get(at);
+        if (!owner) {
+          break;
+        }
+        if (owner.name.split(" ").includes(target)) {
+          return true;
         }
       }
-      const rehearsal = this.rehearse(frame, params, all, decisions);
-      if (!rehearsal) {
-        return undefined;
-      }
-      replica = rehearsal.replica;
-      const mounted = rehearsal.rehearsed.mounts
-        .filter((mount) => mount.instruction && targets.has(mount.instruction) && mount.span.isConnected && !rehearsal.rehearsed.releases(mount.span))
-        .map((mount) => ({ mount, zoom: pictureZoomReach(mount.span), moves: scheduledTravelPreviews(mount.span) }));
-      rehearsal.settle();
-      for (const { mount } of mounted) {
-        rehearsal.reveal(mount.span);
-      }
-      replica.align();
-      if (mounted.length === 0 || !frame.settled()) {
-        return undefined;
-      }
-      const notes = new Set<string>();
-      const pictures = new Map<MorphLayer, string>();
-      for (const { mount, zoom, moves } of mounted) {
-        const layer = mountHeld(morphs, mount, { zoom, scale: rehearsal.scaleOf(mount.span) }, moves, { base: `later:${mount.base}`, notes, quiet: true });
-        pictures.set(layer, pictureKey(targets.get(mount.instruction!)!, mount.instruction!.content!));
-      }
-      const kept = replica;
-      replica = undefined;
-      let released = false;
-      return {
-        layers: [...pictures.keys()],
-        pictures,
-        srcs: [...new Set(instructions.flatMap((instruction) => (instruction.content?.srcs ?? []).filter((src): src is string => typeof src === "string" && !!src)))],
-        notes,
-        late: new Set(),
-        release: () => {
-          if (!released) {
-            released = true;
-            for (const { mount } of mounted) {
-              this.discardPrepared(mount.span);
-            }
-            kept.dispose();
-            sheets?.settleSheets();
-          }
-        },
-      };
-    } finally {
-      replica?.dispose();
-      sheets?.settleSheets();
-      letGo();
     }
+    return false;
+  }
+
+  protected _reaches = new WeakMap<WriteImageInstruction, { zoom: number; scale: number }>();
+
+  protected pictureReach(target: string, instruction: WriteImageInstruction): { zoom: number; scale: number } {
+    const known = this._reaches.get(instruction);
+    if (known) {
+      return known;
+    }
+    const content = instruction.content;
+    const ahead = content ? this._drawAhead.reachOf(target, content.background) : undefined;
+    const reach = {
+      zoom: Math.max(1, ahead?.zoom ?? 1, instruction.framing?.zoom ?? 1, instruction.travel?.framing?.zoom ?? 1),
+      scale: Math.max(1, ahead?.scale ?? 1, keyframeScale(content?.enterAnimations ?? []) * this.slotScale(target, instruction)),
+    };
+    this._reaches.set(instruction, reach);
+    return reach;
+  }
+
+  protected slotScale(target: string, instruction: WriteImageInstruction): number {
+    const animations = instruction.targetAnimations ?? [];
+    const targets = this.findTargetElements(target).filter((el) => el.isConnected);
+    if (targets.length === 0) {
+      const arms = [...new Set(animations.flatMap(({ arm }) => (arm == null ? [] : [arm])))];
+      return arms.reduce(
+        (product, arm) => product * keyframeScale(animations.filter((animation) => animation.arm === arm)),
+        keyframeScale(animations.filter(({ arm }) => arm == null)),
+      );
+    }
+    const animated = new Map<Element, number>();
+    for (const animation of animations) {
+      const roots = animation.arm == null ? targets : this.findTargetElements(animation.arm);
+      for (const root of roots) {
+        for (const el of resolveAnimationTargets(root, animation.target?.$name)) {
+          animated.set(el, (animated.get(el) ?? 1) * keyframesScale(animation.keyframes));
+        }
+      }
+    }
+    const slots = targets.flatMap((el) => [...this.getContentElements(el, "image"), ...this.getContentElements(el, "mask")]);
+    let reach = 1;
+    for (const slot of slots.length > 0 ? slots : targets) {
+      let chain = 1;
+      for (const [el, scale] of animated) {
+        if (el === slot || el.contains(slot)) {
+          chain *= scale;
+        }
+      }
+      reach = Math.max(reach, chain);
+    }
+    return reach;
+  }
+
+  protected drawBeat(params: BeatParams, ops: IMessage[], plan: Map<IMessage, WriteDecision>): LaterDrawing | undefined {
+    if (!this.morphs || !this.stageSlot()) {
+      return undefined;
+    }
+    const writes = [
+      ...ops.filter((op) => plan.get(op) !== "skip" && plan.get(op) !== "same"),
+      ...(params.waitsForPictures ?? []),
+    ].filter((op): op is RequestMessage<string, WriteImageParams> => WriteImageMessage.type.isRequest(op as RequestMessage));
+    const notes = new Set<string>();
+    const pictures = new Map<MorphLayer, string>();
+    const staged = new Set<string>();
+    const srcs = new Set<string>();
+    for (const op of writes) {
+      const target = op.params.target;
+      for (const instruction of op.params.instructions.filter(drawsPicture)) {
+        const content = instruction.content!;
+        const picture = pictureKey(target, content);
+        const reach = this.pictureReach(target, instruction);
+        const key = `${picture}|${reach.zoom}|${reach.scale}`;
+        if (staged.has(key)) {
+          continue;
+        }
+        staged.add(key);
+        for (const src of content.srcs ?? []) {
+          if (typeof src === "string" && src) {
+            srcs.add(src);
+          }
+        }
+        for (const layer of this.stageLayers(content, this.stagedKinds(target, ops), `stage:${target}`, reach, { notes })) {
+          pictures.set(layer, picture);
+        }
+      }
+    }
+    const redraws = this.stageRedraws(notes);
+    const layers = [...pictures.keys(), ...redraws];
+    if (layers.length === 0) {
+      return undefined;
+    }
+    let released = false;
+    return {
+      layers,
+      pictures,
+      srcs: [...srcs],
+      notes,
+      late: new Set(),
+      release: () => {
+        if (released) {
+          return;
+        }
+        released = true;
+        for (const layer of layers) {
+          const span = layer.span;
+          layer.dispose();
+          span.remove();
+        }
+      },
+    };
   }
 
   protected noteLate(later: LaterDrawing | undefined): void {
@@ -2685,6 +2610,7 @@ export default class UIManager extends Manager {
     if (!later) {
       return;
     }
+    this.overdueShown(later);
     if (line === undefined) {
       later.release();
       return;
@@ -2704,6 +2630,20 @@ export default class UIManager extends Manager {
     };
     this._pins.push(pinned);
     this.notePinnedSrcs();
+  }
+
+  protected overdueShown(later: LaterDrawing): void {
+    const overlay = this.app.overlay;
+    const undrawn = new Set([...later.pictures].flatMap(([layer, picture]) => (layer.drawn ? [] : [picture])));
+    if (!overlay || undrawn.size === 0) {
+      return;
+    }
+    for (const layer of this.morphs?.layersIn(overlay) ?? []) {
+      const picture = pictureOf(layer);
+      if (!layer.drawn && picture !== undefined && undrawn.has(picture)) {
+        layer.overdue();
+      }
+    }
   }
 
   protected releasePinsOutside(line: number | undefined): void {
@@ -2748,331 +2688,8 @@ export default class UIManager extends Manager {
     return late;
   }
 
-  protected leavesPictures(
-    shown: MorphLayer[],
-    overlay: HTMLElement,
-    params: BeatParams,
-    ops: IMessage[],
-    plan: Map<IMessage, WriteDecision>,
-  ): boolean {
-    if (shown.length === 0) {
-      return true;
-    }
-    if ((leftOutOf.get(overlay)?.redraws.size ?? 0) > 0 || !shown.every((layer) => layer.drawn)) {
-      return false;
-    }
-    const parts = this.changedParts(overlay, params, ops, plan);
-    return parts !== undefined && !reachesAcross(overlay) && laidOutApart(parts, shown.map((layer) => layer.span), overlay);
-  }
-
-  protected changedParts(
-    overlay: HTMLElement,
-    params: BeatParams,
-    ops: IMessage[],
-    plan: Map<IMessage, WriteDecision>,
-  ): Set<Element> | undefined {
-    if (params.swap || this.stagedSwap || this._clearing.size > 0 || this._passBegun) {
-      return undefined;
-    }
-    const parts = new Set<Element>();
-    const updated = new Map<HTMLElement, HTMLElement>();
-    const written = new Set<HTMLElement>();
-    const drawn = new Set<HTMLElement>();
-    const addText = (el: HTMLElement, clears: boolean) => {
-      for (const leaf of [...this.getContentElements(el, "text"), ...this.getContentElements(el, "stroke")]) {
-        if (!clears || leaf.hasChildNodes()) {
-          parts.add(leaf);
-        }
-      }
-    };
-    const holdsPicture = (el: HTMLElement) => this.pictureTargets(el).some(({ els }) => els.some((contentEl) => contentEl.childElementCount > 0));
-    let sweeps = false;
-    for (const op of ops) {
-      const msg = op as RequestMessage;
-      if (BeginReconcileMessage.type.isNotification(op as NotificationMessage)) {
-        if (!params.sweep || !(op as NotificationMessage<string, { content?: boolean }>).params?.content) {
-          return undefined;
-        }
-        sweeps = true;
-        written.clear();
-        drawn.clear();
-      } else if (WriteTextMessage.type.isRequest(msg)) {
-        const { target, elements, instructions } = msg.params;
-        const decision = plan.get(op);
-        for (const el of this.writeTargets(target, elements)) {
-          written.add(el);
-          if (decision !== "skip" && decision !== "same") {
-            addText(el, instructions.length === 0);
-          }
-        }
-      } else if (WriteImageMessage.type.isRequest(msg)) {
-        const { target, elements, instructions } = msg.params;
-        const decision = plan.get(op);
-        const els = this.writeTargets(target, elements);
-        for (const el of els) {
-          drawn.add(el);
-        }
-        if (decision === "skip" || decision === "same") {
-          continue;
-        }
-        if (instructions.length === 0 ? els.some(holdsPicture) : !instructions.every(movesInPlace)) {
-          return undefined;
-        }
-      } else if (UpdateElementMessage.type.isRequest(msg)) {
-        const { element, content, attributes, style } = msg.params;
-        if (content != undefined || Object.keys(attributes ?? {}).some((name) => name !== "text")) {
-          return undefined;
-        }
-        const el = this.peekElement(element);
-        if (el) {
-          const twin = updated.get(el) ?? (el.cloneNode(false) as HTMLElement);
-          updated.set(el, twin);
-          this.updateStyle(twin, style);
-          applyAttributes(twin, attributes ?? {});
-        }
-      } else if (msg.method.startsWith("ui/") && !LAYOUT_NEUTRAL_METHODS.has(msg.method)) {
-        return undefined;
-      }
-    }
-    for (const el of sweeps ? Array.from(overlay.querySelectorAll<HTMLElement>("*")) : []) {
-      const { __sdTxt, __sdImg } = el as HTMLElement & { __sdTxt?: string; __sdImg?: string };
-      if (__sdTxt !== undefined && !written.has(el)) {
-        addText(el, true);
-      }
-      if (__sdImg !== undefined && !drawn.has(el) && holdsPicture(el)) {
-        return undefined;
-      }
-    }
-    for (const [el, twin] of updated) {
-      if (twin.style.cssText !== el.style.cssText) {
-        if (twin.style.cssText.includes("anchor-name")) {
-          return undefined;
-        }
-        parts.add(el.parentElement ?? el);
-      }
-      if (twin.getAttribute("text") !== el.getAttribute("text")) {
-        parts.add(el);
-      }
-    }
-    return parts;
-  }
-
-  protected measureDrawing(
-    morphs: MorphPlayback,
-    overlay: HTMLElement,
-    params: BeatParams,
-    ops: IMessage[],
-    plan: Map<IMessage, WriteDecision>,
-    draws: boolean,
-  ): { layers: MorphLayer[]; unprepared: boolean; pictures?: Map<MorphLayer, string> } {
-    const shown = morphs.layersIn(overlay);
-    const frame = overlay.parentElement ? MeasureFrame.for(overlay) : undefined;
-    const rehearsal = frame ? this.rehearse(frame, params, ops, plan) : undefined;
-    if (!rehearsal) {
-      return { layers: [], unprepared: draws };
-    }
-    const { replica, rehearsed } = rehearsal;
-    try {
-      const gauged: [MorphLayer, HTMLElement, number, TravelPreview[]][] = [];
-      for (const layer of shown) {
-        const span = replica.of(layer.span);
-        if (span?.isConnected && !rehearsed.releases(span)) {
-          gauged.push([layer, span, pictureZoomReach(span), scheduledTravelPreviews(span)]);
-        }
-      }
-      const mounted = rehearsed.mounts
-        .filter((mount) => mount.instruction && mount.span.isConnected && !rehearsed.releases(mount.span))
-        .map((mount) => ({ mount, zoom: pictureZoomReach(mount.span), moves: scheduledTravelPreviews(mount.span) }));
-      rehearsal.settle();
-      for (const span of [...gauged.map(([, gauge]) => gauge), ...mounted.map(({ mount }) => mount.span)]) {
-        rehearsal.reveal(span);
-      }
-      replica.align();
-      if (!frame!.settled()) {
-        return { layers: [], unprepared: draws };
-      }
-      const gauges = gauged.map(([layer, span, zoom, moves]): [MorphLayer, HTMLElement, PictureGauge["reach"], TravelPreview[]] => [
-        layer,
-        span,
-        { zoom, scale: rehearsal.scaleOf(span) },
-        moves,
-      ]);
-      const mounts = mounted.map(({ mount, zoom, moves }) => ({ mount, moves, reach: { zoom, scale: rehearsal.scaleOf(mount.span) } }));
-      const layers: MorphLayer[] = [];
-      const pictures = new Map<MorphLayer, string>();
-      const targets = new Map<WriteImageInstruction, string>(
-        ops.flatMap((op) => {
-          const msg = op as RequestMessage<string, WriteImageParams>;
-          return WriteImageMessage.type.isRequest(msg)
-            ? msg.params.instructions.map((instruction): [WriteImageInstruction, string] => [instruction, msg.params.target])
-            : [];
-        }),
-      );
-      const redrawGroups = new Map<MorphGroup, MorphGroup>();
-      for (const [layer, span, reach, moves] of gauges) {
-        const redraw = this.prepareRedraw(layer, span, reach as { zoom: number; scale: number }, moves, redrawGroups);
-        if (redraw) {
-          layers.push(redraw);
-          continue;
-        }
-        if (layer.prepareLayout(pictureGauge(span, reach), moves) && !layer.drawn) {
-          layers.push(layer);
-        }
-      }
-      for (const { mount, reach, moves } of mounts) {
-        const layer = mountHeld(morphs, mount, reach, moves);
-        let byBase = this._prepared.get(mount.instruction!);
-        if (!byBase) {
-          byBase = new Map();
-          this._prepared.set(mount.instruction!, byBase);
-        }
-        const replaced = byBase.get(mount.base);
-        if (replaced) {
-          this.discardPrepared(replaced);
-        }
-        byBase.set(mount.base, mount.span);
-        layers.push(layer);
-        const target = targets.get(mount.instruction!);
-        if (target !== undefined && mount.instruction!.content) {
-          pictures.set(layer, pictureKey(target, mount.instruction!.content));
-        }
-      }
-      if (mounts.length > 0 || redrawGroups.size > 0) {
-        this._replica?.dispose();
-        this._replica = replica;
-      }
-      return { layers, unprepared: false, pictures };
-    } finally {
-      if (this._replica !== replica) {
-        replica.dispose();
-      }
-    }
-  }
-
-  protected rehearse(frame: MeasureFrame, params: BeatParams, ops: IMessage[], plan: Map<IMessage, WriteDecision>): BeatRehearsal | undefined {
-    const overlay = this.app.overlay;
-    if (!overlay?.parentElement) {
-      return undefined;
-    }
-    frame.sync();
-    if (!frame.settled()) {
-      return undefined;
-    }
-    const top = overlay.parentElement.closest(PLAYER_ELEMENT) ?? undefined;
-    const replica = frame.replicate(overlay, { carried: WRITTEN_STATE, copy: copyPictureState, ...(top ? { top } : {}) });
-    const app = Object.create(this.app, {
-      overlay: { value: replica.root },
-      answer: { value: () => undefined },
-      emit: { value: () => undefined },
-      assets: { value: undefined },
-      assetCache: { value: undefined },
-      audio: { value: undefined },
-    }) as IApplication;
-    const rehearsal = new BeatRehearsal(app, replica);
-    const twin = (el: Element) => replica.of(el);
-    const twins = (els: Iterable<HTMLElement>) => new Set([...els].flatMap((el) => twin(el) ?? []));
-    rehearsal._breakpoints = this._breakpoints;
-    rehearsal._theme = this._theme;
-    rehearsal._themeKey = this._themeKey;
-    rehearsal._heldAt = this._heldAt;
-    rehearsal._lag = this._lag;
-    rehearsal._drawTimeout = this._drawTimeout;
-    rehearsal._passBegun = this._passBegun;
-    rehearsal._beatApplied = this._beatApplied;
-    rehearsal._beatReceived = this._beatReceived;
-    rehearsal._elements = new Map([...this._elements].flatMap(([id, el]): [string, HTMLElement][] => (twin(el) ? [[id, twin(el)!]] : [])));
-    rehearsal._staleIds = new Set(this._staleIds);
-    rehearsal._staleImageTargets = twins(this._staleImageTargets);
-    rehearsal._passRedraws = this._passRedraws;
-    rehearsal._staleTextTargets = twins(this._staleTextTargets);
-    rehearsal._clearing = twins(this._clearing);
-    rehearsal._placeCursor = new Map(
-      [...this._placeCursor].flatMap(([parent, last]): [Element, Element][] => (twin(parent) && twin(last) ? [[twin(parent)!, twin(last)!]] : [])),
-    );
-    const stagedSwap = this.stagedSwap;
-    for (const el of stagedSwap?.roots ?? []) {
-      const staged = twin(el);
-      if (staged && stagedSwap!.params === params) {
-        staged.removeAttribute(STAGED_ATTRIBUTE);
-      } else if (staged) {
-        staged.remove();
-      }
-    }
-    rehearsal._drawAhead = {
-      halt: () => undefined,
-      interrupt: () => undefined,
-      receive: () => undefined,
-      dispose: () => undefined,
-      reachOf: (target: string, background: string) => this._drawAhead.reachOf(target, background),
-    } as unknown as DrawAhead;
-    try {
-      rehearsal.applyBeat(params, ops, plan);
-      inert(replica.root);
-      replica.settleSheets();
-    } catch (error) {
-      replica.dispose();
-      console.warn("a beat could not be measured before it fires", error);
-      return undefined;
-    } finally {
-      ColorSchemeHost.release(replica.root);
-    }
-    return rehearsal;
-  }
-
   protected mountAhead(picture: DrawAheadPicture): MorphLayer[] {
-    const morphs = this.morphs;
-    if (!morphs || !this.app.overlay) {
-      return [];
-    }
-    const { target, content } = picture;
-    const layers: MorphLayer[] = [];
-    const group = new MorphGroup();
-    for (const targetEl of this.findTargetElements(target)) {
-      if (!targetEl.isConnected) {
-        continue;
-      }
-      for (const [property, els] of [
-        ["background_image", this.getContentElements(targetEl, "image")],
-        ["mask_image", this.getContentElements(targetEl, "mask")],
-      ] as const) {
-        els.forEach((contentEl, index) => {
-          const span = createImageElement(
-            contentEl,
-            property,
-            content.background,
-            content.imageNames,
-            content.sources ?? (content.src ? [content.src] : []),
-            this.applyStyle.bind(this),
-          );
-          span.style.setProperty("visibility", "hidden");
-          const layer = morphs.mount(
-            span,
-            content.morph ?? { plays: [], epoch: 0 },
-            content.background,
-            property === "mask_image" ? "mask" : "background",
-            `ahead:${(targetEl as any).__sdId ?? target}:${property}:${index}`,
-            group,
-            content.pictures ?? [],
-            true,
-            {
-              forecast: picture.distance,
-              reach: { zoom: picture.zoom, scale: picture.scale },
-              measure: (made) => {
-                made.presize();
-                this.presizeHidden(span, made);
-              },
-            },
-          );
-          if (!layer.measured) {
-            layer.dispose();
-            span.remove();
-            return;
-          }
-          layers.push(layer);
-        });
-      }
-    }
-    return layers;
+    return this.stageLayers(picture.content, this.stagedKinds(picture.target), `ahead:${picture.target}`, { zoom: picture.zoom, scale: picture.scale }, { forecast: picture.distance });
   }
 
   protected _veil?: { lift: () => void; overdue: () => void; late: (pictures: ReadonlySet<string>) => void; drop: () => void };
@@ -3166,71 +2783,6 @@ export default class UIManager extends Manager {
     if (seconds > 0) {
       timer = setTimeout(() => veil.overdue(), seconds * 1000);
     }
-  }
-
-  protected presizeHidden(span: HTMLElement, layer: MorphLayer) {
-    if (span.offsetWidth > 0 || span.offsetHeight > 0) {
-      return;
-    }
-    const lifted: { el: HTMLElement; priority: string }[] = [];
-    for (let el = span.parentElement; el && el !== this.app.overlay; el = el.parentElement) {
-      if (el.style.getPropertyValue("display") === "none") {
-        lifted.push({ el, priority: el.style.getPropertyPriority("display") });
-        el.style.removeProperty("display");
-      }
-    }
-    if (lifted.length === 0) {
-      return;
-    }
-    try {
-      layer.presize();
-    } finally {
-      for (const { el, priority } of lifted) {
-        el.style.setProperty("display", "none", priority);
-      }
-    }
-  }
-
-  protected takePrepared(instruction: WriteImageInstruction, base: string, contentEl: HTMLElement): HTMLElement | undefined {
-    const byBase = this._prepared.get(instruction);
-    const span = byBase?.get(base);
-    byBase?.delete(base);
-    if (!span) {
-      return undefined;
-    }
-    if (!span.isConnected) {
-      this.discardPrepared(span);
-      return undefined;
-    }
-    contentEl.appendChild(span);
-    return span;
-  }
-
-  protected holdPreparedAreas() {
-    for (const byBase of this._prepared.values()) {
-      for (const span of byBase.values()) {
-        if (span.isConnected) {
-          (span as HTMLElement & { __sdMorph?: MorphLayer }).__sdMorph?.holdArea();
-        }
-      }
-    }
-  }
-
-  protected discardPrepared(span: HTMLElement) {
-    this.morphs?.releaseWithin(span);
-    endTravelsWithin(span);
-    span.remove();
-  }
-
-  protected discardAllPrepared() {
-    for (const byBase of this._prepared.values()) {
-      for (const span of byBase.values()) {
-        this.discardPrepared(span);
-      }
-    }
-    this._prepared.clear();
-    this._replica?.dispose();
-    this._replica = undefined;
   }
 
   protected dueAt(pending: PendingBeat, now: number): number {
@@ -3575,7 +3127,6 @@ export default class UIManager extends Manager {
     let moves = false;
     this._applying += 1;
     try {
-      this.holdPreparedAreas();
       moves = this.applyBeatOps(params, ops, plan);
       if (params.swap && this._leaveCut) {
         this._leaveCut = false;
@@ -3670,8 +3221,6 @@ export default class UIManager extends Manager {
     }
     this._beatApplied = true;
     this.settleClears();
-    this.discardAllPrepared();
-    this.morphs?.adoptPrepared();
     if (params.sweep && this._passBegun) {
       this._passBegun = false;
       this.sweepReconcile();
@@ -5654,8 +5203,7 @@ export default class UIManager extends Manager {
                 ? content.video
                 : undefined;
             const base = `${(targetEl as any).__sdId ?? target}:${property}:${els.indexOf(contentEl)}`;
-            const prepared = !video ? this.takePrepared(instruction, base, contentEl) : undefined;
-            const newSpanEl = prepared ?? (video
+            const newSpanEl = video
               ? createVideoElement(
                   contentEl,
                   property,
@@ -5677,7 +5225,7 @@ export default class UIManager extends Manager {
                   content.imageNames,
                   content.sources ?? (content.src ? [content.src] : []),
                   applyStyle,
-                ));
+                );
             placePicture(newSpanEl, instruction.framing);
             setShown(newSpanEl, write && { key: shownPicture(property, content), write });
             const videoEl = newSpanEl.querySelector("video");
@@ -5701,11 +5249,7 @@ export default class UIManager extends Manager {
               (property === "background_image" ? pictures : []).flatMap((picture) => picture.files.map((file) => file.src)),
             );
             (this.app.assets?.cache ?? this.app.assetCache)?.keepWhole(content.srcs.filter((src) => !composited.has(src)));
-            const preparedLayer = prepared ? (prepared as HTMLElement & { __sdMorph?: MorphLayer }).__sdMorph : undefined;
-            if (preparedLayer) {
-              preparedLayer.release();
-            } else if (this.morphs && (morph || pictures.length > 0)) {
-              const ahead = this._drawAhead.reachOf(target, content.background);
+            if (this.morphs && (morph || pictures.length > 0)) {
               mountPicture(
                 this.morphs,
                 newSpanEl,
@@ -5716,7 +5260,7 @@ export default class UIManager extends Manager {
                 morphGroup,
                 pictures,
                 false,
-                ahead ? { reach: ahead } : {},
+                { reach: this.pictureReach(target, instruction) },
               );
             }
             if (instruction.control === "show") {
@@ -6379,131 +5923,5 @@ export default class UIManager extends Manager {
         effects.push({ element: el, animations: [animation], after });
       }
     }
-  }
-}
-
-class BeatRehearsal extends UIManager {
-  readonly rehearsed = new RehearsedMorphs();
-
-  protected scales?: Map<Element, number>;
-
-  constructor(
-    app: IApplication,
-    readonly replica: Replica,
-  ) {
-    super(app);
-    const hold = new RehearsalHold();
-    this._hold = hold;
-    this._layoutMotion = new LayoutMotion(hold);
-    this._presence = new PresencePlayer(hold);
-    this._beatMarks = { received: () => undefined, ready: () => undefined, fired: () => undefined, dropped: () => undefined, clear: () => undefined } as unknown as BeatMarks;
-  }
-
-  override get morphs(): MorphPlayback | undefined {
-    return this.rehearsed as unknown as MorphPlayback;
-  }
-
-  protected override gatesBeat(): boolean {
-    return false;
-  }
-
-  protected override holdImage() {}
-
-  protected override answerStyleImages(): Promise<Record<string, string>> {
-    return Promise.resolve({});
-  }
-
-  protected override async bendEnded(
-    _instructions: WriteImageInstruction[],
-    _targetEls: readonly HTMLElement[],
-    _leaving: readonly HTMLElement[],
-    removed: Promise<unknown>,
-  ): Promise<void> {
-    await removed;
-  }
-
-  scaleOf(span: Element): number {
-    const scales = this.scales;
-    let scale = 1;
-    for (let el: Element | null = span; el; el = el === this.replica.root ? null : el.parentElement) {
-      scale *= scales?.get(el) ?? 1;
-    }
-    return scale;
-  }
-
-  settle() {
-    const root = this.replica.root;
-    const scales = new Map<Element, number>();
-    const record = (animation: globalThis.Animation) => {
-      const effect = animation.effect as KeyframeEffect | null;
-      const target = effect?.target;
-      if (!target || effect.pseudoElement || typeof effect.getKeyframes !== "function") {
-        return;
-      }
-      scales.set(target, (scales.get(target) ?? 1) * keyframesScale(effect.getKeyframes()));
-    };
-    const held = (this._hold as RehearsalHold).added;
-    const travels = new Set([root, ...Array.from(root.querySelectorAll(".instance"))].flatMap((el) => travelAnimations(el)));
-    for (const animation of held) {
-      if (!travels.has(animation)) {
-        record(animation);
-      }
-    }
-    endTravelsWithin(root);
-    for (const animation of held) {
-      animation.cancel();
-    }
-    for (const animation of root.getAnimations?.({ subtree: true }) ?? []) {
-      if (typeof (animation as CSSAnimation).animationName === "string") {
-        record(animation);
-      }
-      animation.cancel();
-    }
-    this.scales = scales;
-  }
-
-  reveal(span: HTMLElement) {
-    if (span.offsetWidth > 0 || span.offsetHeight > 0) {
-      return;
-    }
-    for (let el = span.parentElement; el && el !== this.replica.root; el = el.parentElement) {
-      if (el.style.getPropertyValue("display") === "none") {
-        el.style.removeProperty("display");
-      }
-    }
-  }
-
-  protected override revealsText(): boolean {
-    return false;
-  }
-
-  protected override flushPendingBeat() {}
-
-  protected override takePrepared(instruction: WriteImageInstruction, base: string): HTMLElement | undefined {
-    this.rehearsed.asked = { instruction, base };
-    return undefined;
-  }
-
-  protected override startMovie() {}
-
-  protected override async playCutscene() {}
-
-  protected override endPreviewCutscene() {}
-
-  protected override speak() {}
-
-  protected override followEnd() {}
-
-  protected override getVideoSrc(): string {
-    return "";
-  }
-
-  protected override settleRequest(_request: RequestMessage, done: Promise<unknown>) {
-    done.catch(() => undefined);
-  }
-
-  protected override animating(el: Element): boolean {
-    const source = this.replica.source(el);
-    return source ? super.animating(source) : false;
   }
 }

@@ -23,8 +23,8 @@ interface FakeAnimation {
 }
 
 class VeiledPlayer extends UIManager {
-  protected override prepareDrawing() {
-    return { layers: [], unprepared: true };
+  protected override veilsBeat() {
+    return true;
   }
 
   protected override veilMade() {

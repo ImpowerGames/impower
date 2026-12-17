@@ -7,7 +7,6 @@ import type { WriteImageParams } from "@impower/spark-engine/src/game/modules/ui
 import { pictureViewOf, travelAnimations } from "../../../spark-dom/src/utils/placePicture";
 import { MorphPlayback, type PictureCanvasContext } from "../../src/app/morph/MorphPlayback";
 import type { SvgLayerRaster } from "../../src/app/morph/svgLayerFile";
-import { MeasureFrame } from "../../src/app/utils/replicate";
 import { createDOMHarness, flushMicrotasks, untilShown } from "./domTestHarness";
 
 const source = `layout main {
@@ -105,7 +104,7 @@ async function setup() {
       }
     },
   });
-  for (const doc of [win.document, MeasureFrame.for(h.overlay).document]) {
+  for (const doc of [win.document]) {
     set(doc, "timeline", { value: { get currentTime() { return win.performance.now(); } } });
   }
   set(win, "devicePixelRatio", { value: 2 });

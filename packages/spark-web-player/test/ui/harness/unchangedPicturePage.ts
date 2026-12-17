@@ -5,7 +5,6 @@ import { blink } from "@impower/sparkdown/test/morph/fixtures";
 import NOVA from "../../../../../.agents/skills/drive-vscode-web/fixtures/pacing/project/assets/nova.svg";
 import type { MorphLayer } from "../../../src/app/morph/MorphPlayback";
 import { MorphPlayback } from "../../../src/app/morph/MorphPlayback";
-import { MeasureFrame } from "../../../src/app/utils/replicate";
 import { bootPlayer } from "./playerBoot";
 
 const FRAME = "position: relative; width: 640px; height: 360px; overflow: clip;";
@@ -85,12 +84,7 @@ async function stage(placed: Placed, css = "") {
   }
   const target = placed === "bubble" ? "framed" : placed;
   const words = placed === "after" ? "caption" : "words";
-  const work = { copies: 0, writes: 0, animations: 0, beats: 0 };
-  const replicate = MeasureFrame.prototype.replicate;
-  MeasureFrame.prototype.replicate = function (...args) {
-    work.copies += 1;
-    return replicate.apply(this, args);
-  };
+  const work = { writes: 0, animations: 0, beats: 0 };
   const writeImage = ui.writeImage;
   ui.writeImage = (...args: unknown[]) => {
     if ((args[1] as { content?: unknown }[]).some(({ content }) => content) && args[4] !== "same") work.writes += 1;
@@ -177,7 +171,7 @@ async function stage(placed: Placed, css = "") {
     const layer = layerOf();
     const from = shown.length;
     await run();
-    const now = { copies: work.copies - before.copies, writes: work.writes - before.writes, animations: work.animations - before.animations };
+    const now = { writes: work.writes - before.writes, animations: work.animations - before.animations };
     const kept = layerOf() === layer;
     const at = shown.slice(from);
     await settle(100);
@@ -185,7 +179,6 @@ async function stage(placed: Placed, css = "") {
   };
   const dispose = () => {
     ui.onDispose();
-    MeasureFrame.prototype.replicate = replicate;
     Element.prototype.getAnimations = getAnimations;
   };
   return { module, ui, line, beat, show, update, writeText, measured, layerOf, dispose, work };

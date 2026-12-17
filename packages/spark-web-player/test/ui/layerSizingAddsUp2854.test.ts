@@ -1,4 +1,4 @@
-import { WriteImageMessage } from "@impower/spark-engine/src/game/modules/ui/classes/messages/WriteImageMessage";
+import type { WriteImageInstruction } from "@impower/spark-engine/src/game/modules/ui/classes/messages/WriteImageMessage";
 import { describe, expect, test } from "vitest";
 import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
 import { animations, TimedAnimation, TimedEffect, timeline } from "./timedAnimation";
@@ -71,19 +71,12 @@ async function sizedFor(line: string) {
     .map((el) => (el as any).__sdMorph)
     .filter(Boolean);
   const scales: number[] = [];
-  for (const layer of layers) {
-    const prepareLayout = layer.prepareLayout.bind(layer);
-    layer.prepareLayout = (gauge?: { reach: { zoom: number; scale: number } }) => {
-      scales.push(gauge?.reach.scale ?? 1);
-      return prepareLayout(gauge);
-    };
-  }
   const ui = h.ui as any;
-  const writes: { target: string; instructions: unknown[] }[] = [];
   const writeImage = ui.writeImage.bind(ui);
-  ui.writeImage = (target: string, instructions: unknown[], ...rest: unknown[]) => {
-    writes.push({ target, instructions });
-    ui.prepareDrawing({}, [WriteImageMessage.type.request({ target, instructions: instructions as never, instant: false })], new Map());
+  ui.writeImage = (target: string, instructions: WriteImageInstruction[], ...rest: unknown[]) => {
+    for (const instruction of instructions) {
+      scales.push(ui.pictureReach(target, instruction).scale);
+    }
     return writeImage(target, instructions, ...rest);
   };
   const beat = h.game.module.interpreter.parse(partsOf(line), "main", {} as any);
@@ -92,10 +85,10 @@ async function sizedFor(line: string) {
     await flushMicrotasks(10);
     ui.flushPendingBeat();
   }
-  return { layers: layers.length, writes: writes.length, scale: Math.max(1, ...scales), sized: scales.length };
+  return { layers: layers.length, scale: Math.max(1, ...scales), sized: scales.length };
 }
 
-describe("a layered picture is sized through UIManager for the animations of one line that enlarge it (I-2854)", () => {
+describe("a layered picture is drawn at the scale of the animations of its write that enlarge it, from the write alone (I-2854)", () => {
   test.each([
     ["[[animate portrait with growself]]", 2],
     ["[[animate portrait with growself with growself]]", 4],
@@ -105,10 +98,9 @@ describe("a layered picture is sized through UIManager for the animations of one
     ["[[show portrait using stagegrow with growself]]", 4],
     ["[[animate portrait with growself with growimage]]", 6],
     ["[[animate portrait with growimage]]", 3],
-  ])("`%s` sizes the layer for %s×", async (line, expected) => {
+  ])("`%s` draws the picture for %s×", async (line, expected) => {
     const sized = await sizedFor(line);
     expect(sized.layers).toBe(1);
-    expect(sized.writes).toBeGreaterThan(0);
     expect(sized.sized).toBeGreaterThan(0);
     expect(sized.scale).toBe(expected);
   });
