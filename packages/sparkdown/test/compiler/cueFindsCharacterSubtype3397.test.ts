@@ -118,13 +118,12 @@ describe("a define whose parent type descends from character (#3397)", () => {
     expect(messagesOf(program)).toEqual([]);
   });
 
-  test("the compiled context registers it under every ancestor and carries the fields it inherits", () => {
+  test("the compiled context files it under its kind and carries the fields it inherits", () => {
     const context = compile(scene(`  HERO:\n    Hi.\n`)).context as any;
-    expect(context.character.hero).toMatchObject({ $type: "companion", $name: "hero", name: "HERO", trust: 1 });
-    expect(context.companion.hero).toMatchObject({ name: "HERO", trust: 1 });
-    expect(context.character.sergeant).toMatchObject({ $type: "veteran", name: "SARGE", trust: 5 });
-    expect(context.companion.sergeant).toMatchObject({ name: "SARGE", trust: 5 });
-    expect(context.veteran.sergeant).toMatchObject({ name: "SARGE", trust: 5 });
+    expect(context.character.hero).toMatchObject({ $type: "character", $extends: "companion", $name: "hero", name: "HERO", trust: 1 });
+    expect(context.character.sergeant).toMatchObject({ $type: "character", $extends: "veteran", name: "SARGE", trust: 5 });
+    expect(context.companion).toBeUndefined();
+    expect(context.veteran).toBeUndefined();
   });
 
   test("the runtime cue lookup resolves the cue to the subtype define", () => {
@@ -140,11 +139,14 @@ describe("a define whose parent type descends from character (#3397)", () => {
   trust = 1
 }
 
-define cycle_a.cycle_a as cycle_b {
+define cycle {
+}
+
+define cycle.cycle_a as cycle_b {
   name = "CYCLE"
 }
 
-define cycle_b.cycle_b as cycle_a {
+define cycle.cycle_b as cycle_a {
   trust = 2
 }
 
@@ -163,8 +165,8 @@ end
     const context = program.context as any;
     expect(Object.hasOwn(context.character, "cycle_a")).toBe(false);
     expect(Object.hasOwn(context.character, "cycle_b")).toBe(false);
-    expect(context.cycle_a.cycle_b).toMatchObject({ trust: 2 });
-    expect(context.cycle_b.cycle_a).toMatchObject({ name: "CYCLE" });
+    expect(context.cycle.cycle_b).toMatchObject({ trust: 2 });
+    expect(context.cycle.cycle_a).toMatchObject({ name: "CYCLE" });
     expect(context.character.ok).toMatchObject({ name: "OK", trust: 1 });
   });
 
@@ -197,7 +199,7 @@ define character.thorn as rose {
   name = "THORN"
 }
 
-define typewriter.stray as portrait {
+define typewriter.stray as skyline {
   name = "STRAY"
 }
 
@@ -210,7 +212,7 @@ scene start
     Ouch.
 end
 `,
-      ["companion", "portrait"].map((name) => ({
+      ["companion", "skyline"].map((name) => ({
         uri: `file:///${name}.png`,
         type: "image",
         name,
@@ -218,10 +220,11 @@ end
         src: `https://example.com/${name}.png`,
       })),
     );
-    expect(messagesOf(program)).toEqual(["Cannot find type named `portrait`"]);
+    expect(messagesOf(program)).toEqual([
+      "`skyline` is not a kind of `typewriter`. A define's `as` parent is of the kind before its name: `define typewriter.NAME as PARENT { … }`.",
+    ]);
     const context = program.context as any;
     expect(context.character.hero).toMatchObject({ name: "HERO", trust: 1 });
-    expect(context.companion.hero).toMatchObject({ name: "HERO", trust: 1 });
     expect(context.character.orion).toMatchObject({ name: "ORION", trust: 2 });
     expect(context.character.thorn).toMatchObject({ name: "THORN", trust: 3 });
     const elsewhere: [string, string][] = [
@@ -248,11 +251,10 @@ define character.hero as companion {
   name = "HERO"
 }
 `).context as any;
-    expect(context.companion.hero).toMatchObject({ name: "HERO", trust: 1, voice: "warm" });
     expect(context.character.hero).toMatchObject({ name: "HERO", trust: 1, voice: "warm" });
   });
 
-  test("a direct character keeps its place when a subtype define shares its name", () => {
+  test("a second define of the same KIND.NAME is a duplicate", () => {
     const program = compile(`define character.companion {
   trust = 1
 }
@@ -270,10 +272,7 @@ scene start
     Me.
 end
 `);
-    const context = program.context as any;
-    expect(context.character.hero).toMatchObject({ $type: "character", name: "DIRECT" });
-    expect(context.companion.hero).toMatchObject({ $type: "companion", name: "SUB", trust: 1 });
-    expect(messagesOf(program)).toEqual([]);
+    expect(messagesOf(program).some((message) => message.startsWith("Duplicate identifier"))).toBe(true);
   });
 
   test("a define whose type does not descend from character is still not a character", () => {

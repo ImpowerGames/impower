@@ -1,5 +1,5 @@
 import { DiagnosticSeverity } from "../../types/SparkDiagnostic";
-import { defineKindNode, defineParentNode, isConfigDefineKind, OWN_KEYWORD_KINDS } from "../../utils/defineParts";
+import { defineParentNode, defineWrittenKindNode, isConfigDefineKind, OWN_KEYWORD_KINDS } from "../../utils/defineParts";
 import type { NodeView, ProjectReadView, StatementValidator } from "../contracts";
 import { KIND_REACHED, TYPES_OF_NAME } from "../tables/defineKinds";
 
@@ -15,7 +15,7 @@ export const DEFINE_KINDS: StatementValidator<NodeView> = {
   name: "define-kinds",
   items: { nodes: ["LuauDefine"] },
   check(node, read) {
-    const kindNode = defineKindNode(node);
+    const kindNode = defineWrittenKindNode(node);
     const kind = kindNode?.text().trim();
     if (!kindNode || !kind || OWN_KEYWORD_KINDS.has(kind)) return [];
     const config = isConfigDefineKind(kind);
@@ -42,7 +42,9 @@ export const DEFINE_KINDS: StatementValidator<NodeView> = {
         to: parentNode.to,
         code: DEFINE_PARENT_CODE,
         severity: DiagnosticSeverity.Error,
-        message: `No ${kind} is named \`${parent}\`. The \`as\` parent of \`define ${kind}.NAME as PARENT { … }\` is declared as \`define ${kind}.PARENT { … }\`.`,
+        message: config || !(read.has(parent, "$default") || read.get(TYPES_OF_NAME, parent).length > 0)
+          ? `No ${kind} is named \`${parent}\`. The \`as\` parent of \`define ${kind}.NAME as PARENT { … }\` is declared as \`define ${kind}.PARENT { … }\`.`
+          : `\`${parent}\` is not a kind of \`${kind}\`. A define's \`as\` parent is of the kind before its name: \`define ${kind}.NAME as PARENT { … }\`.`,
       },
     ];
   },

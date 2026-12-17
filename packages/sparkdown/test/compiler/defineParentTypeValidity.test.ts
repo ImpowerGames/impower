@@ -41,7 +41,10 @@ function diagnosticsFor(source: string, extraFiles: File[] = []): string[] {
 }
 
 const missingParent = (diagnostics: string[], kind: string, parent: string) =>
-  diagnostics.some((message) => message.startsWith(`No ${kind} is named \`${parent}\``));
+  diagnostics.some(
+    (message) =>
+      message.startsWith(`\`${parent}\` is not a kind of \`${kind}\``) || message.startsWith(`No ${kind} is named \`${parent}\``),
+  );
 
 const notAKind = (diagnostics: string[], kind: string) =>
   diagnostics.some((message) => message.startsWith(`\`${kind}\` is not a builtin kind`));

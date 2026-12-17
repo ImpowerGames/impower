@@ -64,7 +64,7 @@ export function configDefineKind(
   define: SyntaxNodeLike,
   read: (from: number, to: number) => string,
 ): ConfigDefineKind | null {
-  const kind = defineKindNode(define);
+  const kind = defineWrittenKindNode(define);
   const text = kind ? read(kind.from, kind.to).trim() : "";
   return isConfigDefineKind(text) ? text : null;
 }
@@ -96,8 +96,11 @@ const headerOf = (define: LinkedNode): LinkedNode | null => {
   return (begin && getDescendent("LuauDefineNameAndInheritance", begin)) ?? null;
 };
 
-const kindOfHeader = (header: LinkedNode | null | undefined): LinkedNode | null =>
+const writtenKindOf = (header: LinkedNode | null | undefined): LinkedNode | null =>
   (header && getDescendent("LuauDefineKindName", header)) ?? null;
+
+const kindOfHeader = (header: LinkedNode | null | undefined): LinkedNode | null =>
+  writtenKindOf(header) ?? (header && getDescendent("LuauDefineParentName", header)) ?? null;
 
 export const defineBody = bodyOf as NodeStep;
 
@@ -120,9 +123,11 @@ export const defineHeader = headerOf as NodeStep;
 
 export const defineKindNode = ((define: LinkedNode): LinkedNode | null => kindOfHeader(headerOf(define))) as NodeStep;
 
+export const defineWrittenKindNode = ((define: LinkedNode): LinkedNode | null => writtenKindOf(headerOf(define))) as NodeStep;
+
 export const defineParentNode = ((define: LinkedNode): LinkedNode | null => {
   const header = headerOf(define);
-  return (header && getDescendent("LuauDefineParentName", header)) ?? null;
+  return (writtenKindOf(header) && getDescendent("LuauDefineParentName", header!)) ?? null;
 }) as NodeStep;
 
 export const headerKindNode = kindOfHeader as OptionalNodeStep;

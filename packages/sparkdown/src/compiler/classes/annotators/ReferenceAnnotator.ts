@@ -17,6 +17,7 @@ import {
   configDefineKind,
   defineHeader,
   defineKindNode,
+  defineWrittenKindNode,
   isDefineMemberContent,
   propertyKeyNode,
 } from "../../utils/defineParts";
@@ -320,6 +321,8 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
 
   oopKind = "";
 
+  oopKindWritten = false;
+
   divertPathParts: string[] = [];
 
   continuationOwners: ContinuationOwners = new Map();
@@ -330,6 +333,7 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
     this.defineName = "";
     this.inStructural = false;
     this.oopKind = "";
+    this.oopKindWritten = false;
     this.divertPathParts = [];
   }
 
@@ -409,6 +413,7 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
     this.defineName = "";
     this.inStructural = false;
     this.oopKind = "";
+    this.oopKindWritten = false;
   }
 
   private braceBlockPath(node: SyntaxNode): string[] {
@@ -804,6 +809,7 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
       this.inStructural = false;
       const kind = defineKindNode(nodeRef.node);
       this.oopKind = kind ? this.read(kind.from, kind.to).trim() : "";
+      this.oopKindWritten = !!defineWrittenKindNode(nodeRef.node);
       const header = defineHeader(nodeRef.node);
       const name = header ? this.textOf(getDescendent("LuauDefineName", header)) : "";
       if (this.oopKind) {
@@ -881,11 +887,18 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
     if (nodeRef.name === "LuauDefineParentName") {
       const parent = this.read(nodeRef.from, nodeRef.to).trim();
       annotations.push(
-        SparkdownAnnotation.mark<Reference>({
-          symbolIds: [`${this.defineType}.${parent}`],
-          kind: "read",
-          linkable: true,
-        }).range(nodeRef.from, nodeRef.to),
+        this.inStructural || this.oopKindWritten
+          ? SparkdownAnnotation.mark<Reference>({
+              symbolIds: [`${this.defineType}.${parent}`],
+              kind: "read",
+              linkable: true,
+            }).range(nodeRef.from, nodeRef.to)
+          : SparkdownAnnotation.mark<Reference>({
+              declaration: "define_type_name",
+              symbolIds: [parent],
+              kind: "write",
+              selectors: this.typeNameSelector(parent),
+            }).range(nodeRef.from, nodeRef.to),
       );
       return annotations;
     }

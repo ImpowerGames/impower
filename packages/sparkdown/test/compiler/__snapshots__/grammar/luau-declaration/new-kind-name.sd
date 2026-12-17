@@ -1,0 +1,6 @@
+define character.left {
+  store trust = 3
+}
+
+store pal = new character.left()
+store other = new character()

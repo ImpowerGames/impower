@@ -81,6 +81,26 @@ host_record(character.O.color)
     expect(recorded).toEqual([3, "teal"]);
   });
 
+  test("new KIND.NAME() makes an instance of a kinded define", () => {
+    const { runtimeErrors, recorded } = play(`external host_record(v)
+
+define character.companion {
+  store trust = 3
+  greet()
+    return "hi " .. self.trust
+  end
+}
+${run(`
+local pal = new character.companion()
+pal.trust = 4
+host_record(pal.trust)
+host_record(character.companion.trust)
+host_record(pal:greet())
+`)}`);
+    expect(runtimeErrors).toEqual([]);
+    expect(recorded).toEqual([4, 3, "hi 4"]);
+  });
+
   test("instances and iinstances follow the as chain", () => {
     const { runtimeErrors, recorded } = play(`external host_record(v)
 

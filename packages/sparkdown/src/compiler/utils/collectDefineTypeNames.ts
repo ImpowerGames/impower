@@ -45,10 +45,12 @@ export function collectDefineTypeNameOccurrences(
         nodeRef.name === "LuauDefineKindName" ||
         nodeRef.name === "LuauNewClassName"
       ) {
+        const name = read(nodeRef.from, nodeRef.to).trim();
+        const dot = name.indexOf(".");
         occurrences.push({
           from: nodeRef.from,
           to: nodeRef.to,
-          name: read(nodeRef.from, nodeRef.to).trim(),
+          name: dot < 0 ? name : name.slice(0, dot),
         });
       }
       return undefined;

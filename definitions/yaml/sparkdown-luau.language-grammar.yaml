@@ -3526,7 +3526,7 @@ repository:
   LuauNewExpression:
     tag: meta
     name: meta.new.luau
-    match: (new){{LUAU_NAME_END}}({{WS}}*)({{LUAU_IDENTIFIER}})
+    match: (new){{LUAU_NAME_END}}({{WS}}*)({{LUAU_IDENTIFIER}}(?:[.]{{LUAU_IDENTIFIER}})?)
     captures:
       1:
         patterns:
@@ -3547,7 +3547,7 @@ repository:
   LuauNewClassName:
     tag: typeName
     name: entity.name.type.new.luau
-    match: ({{LUAU_IDENTIFIER}})
+    match: ({{LUAU_IDENTIFIER}}(?:[.]{{LUAU_IDENTIFIER}})?)
 
   LuauDefineKeyword:
     tag: controlKeyword

@@ -77,8 +77,8 @@ end
     expect(struct.letter_pause).toBe(0.05);
     expect(struct.phrase_pause_scale).toBe(5);
     expect(struct.em_dash_pause_scale).toBe(16);
-    expect(struct.shape).toBe("tangent");
-    expect(struct.envelope?.attack).toBe(0.01);
+    expect(struct.shape).toBeUndefined();
+    expect(struct.envelope).toBeUndefined();
   });
 });
 

@@ -75,7 +75,7 @@ describe("a define is filed only under the kind its header names (#3622)", () =>
       [
         4,
         1,
-        "No animal is named `companion`. The `as` parent of `define animal.NAME as PARENT { … }` is declared as `define animal.PARENT { … }`.",
+        "`companion` is not a kind of `animal`. A define's `as` parent is of the kind before its name: `define animal.NAME as PARENT { … }`.",
       ],
     ]);
   });
@@ -88,6 +88,14 @@ host_record(companion.O.name)
     expect(diagnostics.map((d) => [d.line, d.severity, d.message])).toEqual([
       [18, 2, "Cannot find item or path named `companion.O.name`"],
     ]);
+  });
+
+  test("new takes KIND.NAME for a kinded define", () => {
+    const { diagnostics } = compile(`${COMPANION}${run(`
+local pal = new character.companion()
+host_record(pal.trust)
+`)}`);
+    expect(diagnostics).toEqual([]);
   });
 
   test("the context files the define under its kind with its as parent's fields", () => {
