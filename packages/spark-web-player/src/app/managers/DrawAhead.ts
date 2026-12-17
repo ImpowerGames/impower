@@ -38,9 +38,10 @@ const moving = (animation: Animation): boolean => {
 export class DrawAhead {
   protected queue: DrawAheadPicture[] = [];
   protected reaches = new Map<string, DrawAheadReach>();
-  protected drawn = new Map<string, { drawings: Map<string, number>; box: string }>();
+  protected drawn = new Map<string, { drawings: Map<string, number>; box: string; finished: boolean }>();
   protected listed = new Map<string, DrawAheadPicture>();
   protected unfinished?: DrawAheadWork;
+  protected changed = false;
   protected run = 0;
   protected current?: { picture: DrawAheadPicture; layers: MorphLayer[]; work: DrawAheadWork };
   protected abort?: { run: number; stopped: Promise<void>; stop: () => void };
@@ -56,16 +57,17 @@ export class DrawAhead {
     if (this.unfinished && !listed.has(this.unfinished.key)) this.unfinished = undefined;
     const changed = listed.size !== this.listed.size || [...listed.keys()].some((key) => !this.listed.has(key));
     this.listed = listed;
-    this.claimDrawings(changed);
+    this.changed ||= changed;
     const queue = [...pictures].sort((a, b) => a.distance - b.distance);
     if (queue.length === 0) {
+      this.claimDrawings();
       this.host.morphs()?.endForecast();
       return;
     }
     this.start(queue);
   }
 
-  protected claimDrawings(changed = false) {
+  protected claimDrawings() {
     const claims: { drawings: Map<string, number>; distance: number }[] = [];
     for (const [key, picture] of this.listed) {
       const box = this.host.box(picture);
@@ -73,7 +75,8 @@ export class DrawAhead {
         if (work?.box === box) claims.push({ drawings: work.drawings, distance: picture.distance });
       }
     }
-    this.host.morphs()?.beginForecast(claims, changed);
+    this.host.morphs()?.beginForecast(claims, this.changed);
+    this.changed = false;
   }
 
   interrupt() {
@@ -120,6 +123,7 @@ export class DrawAhead {
     this.drawn.clear();
     this.listed.clear();
     this.unfinished = undefined;
+    this.changed = false;
     this.host.morphs()?.dropForecasts();
   }
 
@@ -175,28 +179,25 @@ export class DrawAhead {
 
   protected async painted(run: number) {
     const view = this.host.overlay()?.ownerDocument.defaultView;
-    if (view?.requestAnimationFrame) {
-      let handle = 0;
-      await Promise.race([new Promise<void>((resolve) => (handle = view.requestAnimationFrame(() => resolve()))), this.stopped(run)]);
-      view.cancelAnimationFrame(handle);
-    }
+    if (view?.requestAnimationFrame) await Promise.race([new Promise<void>((resolve) => view.requestAnimationFrame(() => resolve())), this.stopped(run)]);
     await this.wait(0, run);
   }
 
   protected async drawAll(run: number) {
     await this.painted(run);
+    if (run !== this.run) return;
+    this.claimDrawings();
     while (this.queue.length > 0) {
       if (!(await this.settled(run)) || run !== this.run) return;
       const picture = this.queue.shift();
       if (!picture) break;
       const key = drawnKey(picture);
       const box = this.host.box(picture);
-      this.claimDrawings();
       const morphs = this.host.morphs();
       const known = this.drawn.get(key);
       const stopped = this.unfinished?.key === key ? this.unfinished : undefined;
       if (stopped) this.unfinished = undefined;
-      if (known && known.box === box && morphs?.retain(known.drawings, picture.distance)) continue;
+      if (known?.finished && known.box === box && morphs?.retain(known.drawings, picture.distance)) continue;
       const work = stopped?.box === box ? stopped : { key, box, drawings: new Map(), texts: new WeakMap() };
       const recording = new Map<string, number>();
       if (morphs) {
@@ -222,7 +223,7 @@ export class DrawAhead {
       this.current = undefined;
       this.host.unmount(layers);
       this.stopRecording(morphs);
-      if (finished) this.drawn.set(key, { drawings: recording, box });
+      this.drawn.set(key, { drawings: recording, box, finished });
       await this.wait(0, run);
     }
     if (run !== this.run) return;

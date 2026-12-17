@@ -311,8 +311,8 @@ async function portraitAhead(options: { hold?: boolean; fillers?: number } = {})
   return { ...t, counts, state, pictures, pass, built, live };
 }
 
-async function twoTargets() {
-  const t = await setup({ perFile: true });
+async function twoTargets(options: { hold?: boolean } = {}) {
+  const t = await setup({ perFile: true, ...options });
   t.overlay.insertAdjacentHTML("beforeend", '<div class="side"><div class="image"></div></div>');
   (t.overlay.lastElementChild as HTMLElement & { __sdId?: string }).__sdId = "side";
   const sizes: Record<string, number> = { backdrop: 100, side: 100 };
@@ -411,10 +411,13 @@ describe("work on a portrait drawn ahead is not repeated for a drawing there is 
   ])("a picture as far ahead as the portrait does not make it mounted again, with %s", async (_, rises) => {
     const t = await drawnWhole(20);
     const drawn = t.requests.length;
+    const begin = t.playback.beginForecast.bind(t.playback);
+    t.playback.beginForecast = (...args: Parameters<MorphPlayback["beginForecast"]>) => {
+      begin(...args);
+      if (rises) t.state.room = t.all;
+    };
     for (let i = 0; i < 5; i++) {
       t.state.room = t.all - ONE / 2;
-      t.draw(t.pictures);
-      if (rises) t.state.room = t.all;
       await t.pass();
     }
     expect(t.counts.mounts).toBe(0);
@@ -521,7 +524,7 @@ describe("work on a portrait drawn ahead is not repeated for a drawing there is 
     expect(t.live()).toEqual(["a 200"]);
   });
 
-  test("an element changing size while a list is drawn lets the drawings made before it go first", async () => {
+  test("an element changing size while a list is drawn keeps its drawings claimed until the next list, which draws the new size", async () => {
     const t = await twoTargets();
     t.playback.frameBudget = () => ONE * 5;
     const list = [t.onSide("c", 1), t.ahead("a", 2), t.ahead("b", 2)];
@@ -531,6 +534,8 @@ describe("work on a portrait drawn ahead is not repeated for a drawing there is 
       t.resize("backdrop", 200);
       return mount(...args);
     };
+    await t.pass(list);
+    expect(t.live()).toEqual(["a 100", "b 100", "c 100"]);
     await t.pass(list);
     expect(t.live()).toEqual(["c 100", "a 200"]);
   });
@@ -549,7 +554,7 @@ describe("work on a portrait drawn ahead is not repeated for a drawing there is 
   test.each([
     ["changes size", 200],
     ["is hidden", 0],
-  ])("drawings claimed for a picture whose element %s while an earlier picture is drawn make way for another target's picture", async (_, size) => {
+  ])("drawings claimed for a picture whose element %s while an earlier picture is drawn stay claimed until the next list, which makes way for another target's picture", async (_, size) => {
     const t = await twoTargets();
     t.playback.frameBudget = () => ONE * 5;
     await t.pass([t.ahead("b", 2)]);
@@ -561,11 +566,14 @@ describe("work on a portrait drawn ahead is not repeated for a drawing there is 
       resized = true;
       return mount(...args);
     };
-    await t.pass([t.onSide("c", 1), { ...t.onSide("a", 2), zoom: 2 }, t.ahead("b", 2)]);
+    const list = [t.onSide("c", 1), { ...t.onSide("a", 2), zoom: 2 }, t.ahead("b", 2)];
+    await t.pass(list);
+    expect(t.live()).toEqual(["b 100", "c 100"]);
+    await t.pass(list);
     expect(t.live()).toEqual(["c 100", "a 200"]);
   });
 
-  test("drawings claimed for a picture whose element is hidden while the list waits for an animation make way for an equally near picture", async () => {
+  test("drawings claimed for a picture whose element is hidden while the list waits for an animation stay claimed until the next list, which makes way for an equally near picture", async () => {
     const t = await twoTargets();
     t.resize("side", 200);
     t.playback.frameBudget = () => ONE * 4;
@@ -576,13 +584,16 @@ describe("work on a portrait drawn ahead is not repeated for a drawing there is 
     const finished = new Promise<void>((resolve) => (finish = resolve));
     (t.overlay as unknown as { getAnimations: () => unknown[] }).getAnimations = () =>
       running ? [{ playState: "running", effect: { getComputedTiming: () => ({ endTime: 100 }) }, finished }] : [];
-    const list = t.pass([t.onSide("a", 1), t.ahead("b", 1)]);
+    const pictures = [t.onSide("a", 1), t.ahead("b", 1)];
+    const list = t.pass(pictures);
     await new Promise((resolve) => setTimeout(resolve, 20));
     await t.ui.onReceiveRequest({ jsonrpc: "2.0", id: "update", method: "ui/update", params: { element: "backdrop", style: { display: "none" } } } as never);
     t.resize("backdrop", 0);
     running = false;
     finish();
     await list;
+    expect(t.live()).toEqual(["b 100"]);
+    await t.pass(pictures);
     expect(t.live()).toEqual(["a 200"]);
   });
 
@@ -598,7 +609,60 @@ describe("work on a portrait drawn ahead is not repeated for a drawing there is 
     expect(t.instances()).toHaveLength(0);
     expect(t.requests).toHaveLength(0);
     for (const frame of frames.splice(0)) frame();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(t.instances()).toHaveLength(0);
     await until(() => t.requests.length === 1, "the picture drawn after the paint");
+  });
+
+  test.each([
+    ["the room is ample", 100],
+    ["the room is tight", 3],
+  ])("the drawings of a picture that ran out of time stay for it when a picture further ahead is drawn and %s", async (_, rooms) => {
+    const t = await twoTargets({ hold: true });
+    t.playback.frameBudget = () => ONE * rooms;
+    t.ui.onReceiveNotification({ jsonrpc: "2.0", method: "assets/configure", params: { beatTimeout: 0.05 } } as never);
+    const twoFiles = (a: string, b: string) => ({
+      background: `url("/${a}.svg"), url("/${b}.svg")`,
+      imageNames: `${a} ${b}`,
+      srcs: [`/${a}.svg`, `/${b}.svg`],
+      pictures: [
+        { layer: 0, span: 1, name: a, vector: true as const, files: [{ src: `/${a}.svg`, name: `${a}.svg` }] },
+        { layer: 1, span: 1, name: b, vector: true as const, files: [{ src: `/${b}.svg`, name: `${b}.svg` }] },
+      ],
+    });
+    const list = t.pass([{ ...t.ahead("a", 1, twoFiles("a0", "a1")), target: "side" }, t.ahead("b", 2, twoFiles("b0", "b1"))]);
+    await until(() => t.requests.length === 2, "the first picture's drawings asked for");
+    t.requests[0]!.resolve({ image: {} as never, release: t.requests[0]!.release });
+    await until(() => t.requests.some((request) => request.text.includes("/b0.svg")), "the picture further ahead mounted");
+    for (const request of t.requests.slice(2)) if (request.text.includes("/b0.svg")) request.resolve({ image: {} as never, release: request.release });
+    await list;
+    expect(t.live().filter((drawing) => drawing === "a0 100" || drawing === "b0 100")).toEqual(["a0 100", "b0 100"]);
+  });
+
+  test("a list claims its drawings once, after the beat that sent it has painted, and reads no element in the task that receives it", async () => {
+    const t = await twoTargets();
+    const list = Array.from({ length: 14 }, (_, i) => t.ahead(`p${i}`, i + 1));
+    await t.pass(list);
+    const forecast = (t.ui as unknown as { _drawAhead: { host: { box: (picture: unknown) => string } } })._drawAhead;
+    let boxes = 0;
+    let claims = 0;
+    const box = forecast.host.box.bind(forecast.host);
+    forecast.host.box = (picture) => {
+      boxes += 1;
+      return box(picture);
+    };
+    const begin = t.playback.beginForecast.bind(t.playback);
+    t.playback.beginForecast = (...args: Parameters<MorphPlayback["beginForecast"]>) => {
+      claims += 1;
+      begin(...args);
+    };
+    t.draw(list);
+    for (let i = 0; i < 20; i++) await Promise.resolve();
+    expect(boxes).toBe(0);
+    await t.pass(list);
+    expect(claims).toBe(1);
+    expect(boxes).toBeLessThanOrEqual(list.length * 2);
   });
 
   const stoppedAfter = async (poses: number, nearer: unknown[] = []) => {
