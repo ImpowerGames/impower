@@ -382,6 +382,70 @@ config.journal = path.join(scratch, "uncovered-fourth-round.jsonl");
 const repairBlock = (thread) => [{ id: 7, created_at: "2026-12-08T00:00:00Z", issue_url: thread.issueUrl, body: `<!-- orchestrate-issues-checkpoint\n${JSON.stringify({ id: "rep00003", kind: "repair", round: 3 })}\n-->` }];
 write(); await assert.rejects(runHandoff(file, { listComments: repairBlock }), /Round 4 would launch .* the latest, rep00003 in comment 7, is repair after round 3, not an extension/);
 assert.equal(fs.existsSync(config.journal), false, "a coordinated fourth round without a published extension must fail before launch");
+{
+  const asked = [];
+  const coordinated = (thread) => { asked.push(thread.number); return { ticket: thread.number, issue: 2731, comment: 99 }; };
+  config.journal = path.join(scratch, "coordinated-fourth-round-no-decision.jsonl");
+  config.ticket = 3546;
+  write(); await assert.rejects(runHandoff(file, { repos: ON, listComments: () => [], readCoordination: coordinated }), /Round 4 would launch for ticket #3546, which the orchestrate-issues run of issue #2731 coordinates \(its status comment 99 lists the ticket\), and the review thread carries no checkpoint decision.*decide --kind extend/, "a coordinated ticket's fourth round with no decision on its thread is refused, whatever the free-text authorization says");
+  assert.equal(fs.existsSync(config.journal), false, "the coordinated refusal comes before any journal");
+  assert.deepEqual(asked, [3546], "the launcher asks whether the review thread's ticket is coordinated");
+  delete config.ticket;
+  config.journal = path.join(scratch, "stand-alone-fourth-round.jsonl");
+  write(); await assert.rejects(runHandoff(file, { listComments: () => [], readCoordination: coordinated }), /posted comment IDs/, "with the cutover switch off there is no ticket to look up and the user's own authorization governs");
+  assert.deepEqual(asked, [3546], "no coordination lookup runs without a ticket thread");
+}
+{
+  const jobDir = path.join(scratch, `pr-${config.pr}`, "round-2", "launch-undirected-1");
+  fs.mkdirSync(jobDir, { recursive: true });
+  const head = git("rev-parse", "HEAD").trim();
+  const planned = ["boundaries", "undirected"];
+  fs.writeFileSync(path.join(jobDir, "journal.jsonl"), [
+    { event: "coordinator", time: "2026-12-01T00:00:00.000Z" },
+    { event: "launching", index: 0, step: "boundaries", role: "review", round: 2, reviewerId: "boundaries", attempt: 1, plannedReviewers: planned, time: "2026-12-01T00:00:01.000Z", reportToken: "handoff-report-fixture" },
+    { event: "running", index: 0, head, time: "2026-12-01T00:00:02.000Z" },
+    { event: "exited", index: 0, code: 0, time: "2026-12-01T00:00:03.000Z" },
+    { event: "completed", index: 0, step: "boundaries", reviewerId: "boundaries", attempt: 1, completedRound: 2, reviewedHead: head, completedRoundReviews: 1, completedRoundReviewers: { boundaries: 1 }, plannedRoundReviewers: planned, pendingReviewers: ["undirected"], finalCorrections: false, time: "2026-12-01T00:00:04.000Z" },
+    { event: "finished", time: "2026-12-01T00:00:05.000Z" },
+  ].map((row) => JSON.stringify(row)).join("\n") + "\n");
+  const saved = structuredClone(config);
+  Object.assign(config, { journal: path.join(scratch, "serial-second-reviewer-round-one.jsonl"), completedReviewRound: 1, reviewedHead: head, completedRoundReviews: 1, completedRoundReviewers: { boundaries: 1 }, plannedRoundReviewers: planned, finalCorrections: false });
+  delete config.reviewRoundLimit; delete config.extendedReviewAuthorization;
+  config.steps.first = { ...config.steps.first, round: 2, reviewers: planned, reviewerId: "undirected" };
+  write(); await assert.rejects(runHandoff(file, offline), /completedReviewRound 1 is below round 2, which already has a reviewer completion; carry completedReviewRound 2, .*completedRoundReviewers \{"boundaries":1\}.*journal\.jsonl; completedReviewRound is the latest completed row's completedRound, even while that round still plans a reviewer/, "a serial reviewer's plan that carries the round's record under an earlier completedReviewRound is refused before launch");
+  assert.equal(fs.existsSync(config.journal), false, "the recovery refusal comes before any journal");
+  config.completedReviewRound = 2;
+  config.completedRoundReviewers = { undirected: 1 };
+  write(); await assert.rejects(runHandoff(file, offline), /completedRoundReviewers drops boundaries attempt 1 of round 2/, "a plan cannot drop a recorded reviewer's completion");
+  {
+    const named = { step: config.steps.first, reviews: config.completedRoundReviews, reviewers: config.completedRoundReviewers, planned: config.plannedRoundReviewers };
+    delete config.completedRoundReviews; delete config.completedRoundReviewers; delete config.plannedRoundReviewers;
+    config.steps.first = { ...named.step, reviewers: 2 }; delete config.steps.first.reviewerId;
+    write(); await assert.rejects(runHandoff(file, offline), /completedRoundReviews \(omitted\) is below the 1 completed reviewers of round 2; carry/, "an unnamed plan continuing the round cannot omit the round's recorded completions");
+    assert.equal(fs.existsSync(config.journal), false, "the omission refusal comes before any journal");
+    Object.assign(config, { completedRoundReviews: named.reviews, plannedRoundReviewers: named.planned }); config.steps.first = named.step;
+  }
+  config.completedRoundReviewers = { boundaries: 1 };
+  config.journal = path.join(scratch, "serial-second-reviewer-carried.jsonl");
+  write(); await assert.rejects(runHandoff(file, offline), /posted comment IDs/, "the plan carrying the journal's round launches the pending serial reviewer");
+  fs.rmSync(path.join(scratch, `pr-${config.pr}`), { recursive: true, force: true });
+  for (const key of Object.keys(config)) delete config[key];
+  Object.assign(config, saved);
+}
+{
+  const named = path.join(scratch, "prompt-named-reviewer.txt");
+  fs.writeFileSync(named, "The writer model is `writer-test`; the reviewer model is `gpt-6.1-sol`. Review using these configured models.");
+  const original = config.steps.first.prompt;
+  config.steps.first.prompt = named;
+  config.journal = path.join(scratch, "prompt-names-other-reviewer.jsonl");
+  write(); await assert.rejects(runHandoff(file, offline), /Step first's prompt names reviewer gpt-6\.1-sol, but this plan launches reviewer-test; rebuild the prompt/, "a prompt naming another reviewer than the launched route is refused");
+  assert.equal(fs.existsSync(config.journal), false, "the reviewer-name refusal comes before any journal");
+  fs.writeFileSync(named, "The writer model is `writer-test`; the reviewer model is `reviewer-test`. Review using these configured models.");
+  config.journal = path.join(scratch, "prompt-names-launched-reviewer.jsonl");
+  write(); await assert.rejects(runHandoff(file, offline), /posted comment IDs/, "a prompt naming the launched reviewer launches");
+  config.steps.first.prompt = original;
+}
+config.journal = path.join(scratch, "after-admission-checks.jsonl");
 delete config.reviewRoundLimit;
 delete config.extendedReviewAuthorization;
 config.steps.first.round = 3;

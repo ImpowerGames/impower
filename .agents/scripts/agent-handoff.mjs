@@ -6,7 +6,7 @@ import { spawn, execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { randomUUID, createHash } from "node:crypto";
 import { reserveReviewerSlot, releaseReviewerSlot, processIdentity, reviewerSlotStatus } from "../../scripts/reviewer-slots.mjs";
-import { withJob,retryBusy,git,failureDetails,sameIdentity } from './review-job-store.mjs';
+import { withJob,retryBusy,git,failureDetails,sameIdentity,readJson as readJobJson } from './review-job-store.mjs';
 import { verifyCodexReviewResult,validateCodexReviewer,verifyReviewerExecutable,validateAgyReviewer,assertAgyReviewerShape,verifyAgyReviewResult,agyReportName,agyAppDataDir,geminiLinuxFollowUp,byteOrderMark } from './native-reviewer.mjs';
 import {nativeReviewerEnvironment,protectPrivatePath,nativeCodexArgs,codexReviewMode,discardReviewerState,agyProfileEnvironment} from './reviewer-security.mjs';
 import { resolveReviewer, applyResolvedReviewer, routeVendor, geminiReviewerModels, canonicalPlanModels, readUsageLimits, routeUnavailable, usageLimitPattern, resolvedRow } from "./reviewer-defaults.mjs";
@@ -15,7 +15,7 @@ import { validateExecutionShape, executionCommands, startExecutionService, execu
 import { installFingerprint, installChanges } from "./reviewed-install.mjs";
 import { removeProbeCheckouts, snapshotReviewerDirectory } from "./reviewer-probe-cleanup.mjs";
 import { readRepos, reviewThread, ticketsRepo } from "../repos.mjs";
-import { extensionAdmission } from "./checkpoint-blocks.mjs";
+import { extensionAdmission, coordinationOf } from "./checkpoint-blocks.mjs";
 import { sessionDir } from "../skills/drive-web-editor/session-dir.mjs";
 import { useWorktreeTemp } from "../skills/drive-web-editor/worktree-temp.mjs";
 
@@ -100,6 +100,17 @@ export async function verifyReviewComment(id, thread, head, cwd, { readComment =
 
 const listThreadComments = (thread, since, cwd) => JSON.parse(execFileSync("gh", ["api", "--paginate", "--slurp", `repos/${thread.repo}/issues/${thread.number}/comments?per_page=100&since=${encodeURIComponent(since)}`], { cwd, encoding: "utf8", windowsHide: true, maxBuffer: 64 * 1024 * 1024 })).flat();
 
+export function threadCoordination(thread, cwd, { listComments = listThreadComments, readIssue = (repo, number) => JSON.parse(execFileSync("gh", ["api", `repos/${repo}/issues/${number}`], { cwd, encoding: "utf8", windowsHide: true, maxBuffer: 16 * 1024 * 1024 })) } = {}) {
+  const prefix = `https://api.github.com/repos/${thread.repo}/issues/`;
+  return coordinationOf(thread.number, {
+    parentOf: (number) => {
+      const url = readIssue(thread.repo, number).parent_issue_url;
+      return typeof url === "string" && url.startsWith(prefix) && /^\d+$/.test(url.slice(prefix.length)) ? Number(url.slice(prefix.length)) : null;
+    },
+    commentsOf: (number) => listComments({ repo: thread.repo, number }, "1970-01-01T00:00:00Z", cwd),
+  });
+}
+
 export function deriveMissingCompletion(step, thread, head, notBefore, reportToken, cwd, excluded, { listComments = listThreadComments } = {}) {
   if (step.role !== "review") return null;
   if (step.next.length !== 1) throw new Error(`Completion artifact missing and the review declares ${step.next.length} transitions; confirm coverage from the review thread's comments`);
@@ -160,6 +171,31 @@ export function checkReviewerPlace(step, completedRound, completedRoundReviewers
 export function readJournalRows(file) {
   return fs.readFileSync(file, "utf8").split("\n").filter(Boolean).map((line, i) => {
     try { return JSON.parse(line); } catch { throw new Error(`${file} line ${i + 1} is not JSON`); }
+  });
+}
+
+function firstJournalLine(file) {
+  const fd = fs.openSync(file, "r");
+  try { const buffer = Buffer.alloc(4096); const n = fs.readSync(fd, buffer, 0, buffer.length, 0); return buffer.subarray(0, n).toString("utf8").split("\n")[0]; }
+  finally { fs.closeSync(fd); }
+}
+
+export function readJournals(jobDir) {
+  const journalFiles = [], plans = new Map();
+  for (const { file, size } of reviewJobFiles(jobDir)) {
+    if (size === 0) continue;
+    let head;
+    try { head = JSON.parse(firstJournalLine(file)); } catch { head = null; }
+    if (head?.event === "coordinator") { journalFiles.push(file); continue; }
+    if (size > 4 * 2 ** 20) continue;
+    let plan;
+    try { plan = readJobJson(file); } catch { continue; }
+    if (typeof plan?.journal === "string" && plan.steps && typeof plan.steps === "object") plans.set(path.resolve(plan.journal), plan);
+  }
+  return journalFiles.sort().flatMap((file) => {
+    let rows;
+    try { rows = readJournalRows(file); } catch (error) { if (error.code === "ENOENT") return []; throw error; }
+    return [{ file, rows, plan: plans.get(path.resolve(file)) ?? null }];
   });
 }
 
@@ -304,6 +340,29 @@ export function reviewAccounting(journals) {
     completedRound, startedRound: Math.max(0, ...launches.map((l) => l.round)), reviewedHead: latest?.reviewedHead ?? null,
     recovery: { completedReviewRound: completedRound, reviewedHead: latest?.reviewedHead ?? null, completedRoundReviews: current ? current.completedCount : null, completedRoundReviewers: current?.planned ? current.completedReviewers : null, plannedRoundReviewers: current?.planned ?? null },
   };
+}
+
+export function promptReviewerAdmission(config, resolved = false) {
+  for (const [name, step] of Object.entries(config.steps)) {
+    if (step.role !== "review" || typeof step.prompt !== "string" || !fs.existsSync(step.prompt)) continue;
+    const named = /the reviewer model is `([^`]+)`/.exec(fs.readFileSync(step.prompt, "utf8"))?.[1];
+    if (named !== undefined && configuredRoute(named) !== configuredRoute(config.reviewer)) throw new Error(`Step ${name}'s prompt names reviewer ${named}, but this plan launches ${config.reviewer}${resolved ? ", which the launcher resolved from the reviewer defaults" : ""}; rebuild the prompt with build-review-prompt.mjs and reviewer ${config.reviewer} in its context`);
+  }
+}
+
+export function journalRecoveryAdmission(config, accounting) {
+  const recorded = accounting.recovery;
+  if (!recorded.completedReviewRound || config.completedReviewRound > recorded.completedReviewRound) return;
+  const latest = accounting.completions.filter((c) => c.round === recorded.completedReviewRound).at(-1);
+  const carry = `carry completedReviewRound ${recorded.completedReviewRound}, reviewedHead ${recorded.reviewedHead}, completedRoundReviews ${recorded.completedRoundReviews}${recorded.completedRoundReviewers ? `, completedRoundReviewers ${JSON.stringify(recorded.completedRoundReviewers)} and plannedRoundReviewers ${JSON.stringify(recorded.plannedRoundReviewers)}` : ""} from the PR's journals, whose latest completion is in ${latest.file}; completedReviewRound is the latest completed row's completedRound, even while that round still plans a reviewer`;
+  if (config.completedReviewRound < recorded.completedReviewRound) throw new Error(`completedReviewRound ${config.completedReviewRound} is below round ${recorded.completedReviewRound}, which already has a reviewer completion; ${carry}`);
+  const continuing = config.steps?.[config.first]?.round === recorded.completedReviewRound;
+  const reviews = config.completedRoundReviews ?? (continuing ? 0 : recorded.completedRoundReviews);
+  if (recorded.completedRoundReviews != null && reviews < recorded.completedRoundReviews) throw new Error(`completedRoundReviews ${config.completedRoundReviews ?? "(omitted)"} is below the ${recorded.completedRoundReviews} completed reviewers of round ${recorded.completedReviewRound}; ${carry}`);
+  if (recorded.completedRoundReviewers && (config.completedRoundReviewers || continuing)) {
+    const dropped = Object.entries(recorded.completedRoundReviewers).filter(([id, attempt]) => !(config.completedRoundReviewers?.[id] >= attempt)).map(([id, attempt]) => `${id} attempt ${attempt}`);
+    if (dropped.length) throw new Error(`completedRoundReviewers drops ${dropped.join(", ")} of round ${recorded.completedReviewRound}; ${carry}`);
+  }
 }
 
 export function verifyNativeReviewResult(output,format='claude-json',step) {
@@ -1242,7 +1301,7 @@ export async function runHandoff(configFile, options = {}) {
   finally { withheld.restore(); }
 }
 
-async function runHandoffWithheld(configFile, config, { slotRoot, identifyProcess = processIdentity, automaticJob, jobRoot, repos = readRepos(), listComments = listThreadComments, readPull = (pr, dir) => readPullState(repos, pr, dir), probeTimeoutMs, editorPreflight = driverPreflight, probeCleanup = removeProbeCheckouts, startExecution = startExecutionService } = {}, withheld) {
+async function runHandoffWithheld(configFile, config, { slotRoot, identifyProcess = processIdentity, automaticJob, jobRoot, repos = readRepos(), listComments = listThreadComments, readCoordination = (thread, dir) => threadCoordination(thread, dir), readPrJournals = readJournals, readPull = (pr, dir) => readPullState(repos, pr, dir), probeTimeoutMs, editorPreflight = driverPreflight, probeCleanup = removeProbeCheckouts, startExecution = startExecutionService } = {}, withheld) {
   if (config.continuation) throw new Error('Automatic continuation requires review-supervisor capability preflight');
   applyLensEditorGrant(config);
   validatePlanShape(config);
@@ -1265,8 +1324,10 @@ async function runHandoffWithheld(configFile, config, { slotRoot, identifyProces
   const sameVendor = selection.resolved ? undefined : checkCrossVendor(config, root, Date.now(), setting);
   const reviewerRow = { ...(selection.resolved ? { reviewerEffort: selection.reviewerEffort, reviewerResolved: resolvedRow(selection) } : {}), ...(sameVendor ? { sameVendor } : {}) };
   const reviewRoundLimit = config.reviewRoundLimit ?? 3;
+  promptReviewerAdmission(config, selection.resolved);
   let finalCorrections = validateReviewRecovery(config);
-  if (reviewRoundLimit > 3) extensionAdmission(config, listComments(thread, "1970-01-01T00:00:00Z", cwd).filter((comment) => onThread(comment, thread)));
+  journalRecoveryAdmission(config, reviewAccounting(readPrJournals(path.join(root, `pr-${config.pr}`))));
+  if (reviewRoundLimit > 3) extensionAdmission(config, listComments(thread, "1970-01-01T00:00:00Z", cwd).filter((comment) => onThread(comment, thread)), () => repos.cutover ? readCoordination(thread, cwd) : null);
   if (!Number.isInteger(config.maxSteps) || config.maxSteps < 1 || config.maxSteps > 30) throw new Error("maxSteps must be 1..30");
   validateSlotWait(config.slotWaitSeconds);
   const slotWaitSeconds = config.slotWaitSeconds ?? 0;

@@ -107,13 +107,23 @@ for (const [name, bytes] of [
   ["nul-only", Buffer.from([0])],
   ["trailing-nul", Buffer.from([100, 105, 102, 102, 0])],
   ["truncated-utf8", Buffer.from([100, 105, 102, 102, 226, 130])],
+  ["zeroed-after-crash", Buffer.alloc(83928)],
 ]) {
   const diff = path.join(round, `${name}.patch`);
   fs.writeFileSync(diff, bytes);
   refuses(name, { diff }, /diff.*UTF-8.*git diff.*--output/i);
 }
+for (const [name, bytes, why] of [
+  ["empty", Buffer.alloc(0), /it is empty/],
+  ["headerless", Buffer.from("+only an added line\n"), /no diff --git header/],
+  ["truncated-before-header", Buffer.from("index 1234567..89abcde 100644\n--- a/a\n"), /no diff --git header/],
+]) {
+  const diff = path.join(round, `${name}.patch`);
+  fs.writeFileSync(diff, bytes);
+  refuses(name, { diff }, why);
+  refuses(`${name} recapture`, { diff }, /recapture it with git diff origin\/main\.\.\.HEAD --output=/);
+}
 for (const [name, bytes] of [
-  ["empty", Buffer.alloc(0)],
   ["utf8-bom", Buffer.from("\uFEFFdiff --git a/caf\u00e9 b/caf\u00e9\n+\u2728\u{1F680}\n")],
   ["utf8-no-final-newline", Buffer.from("diff --git a/caf\u00e9 b/caf\u00e9\n+\u2728")],
 ]) {

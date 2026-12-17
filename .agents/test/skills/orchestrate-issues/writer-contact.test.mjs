@@ -278,7 +278,7 @@ try {
     const asking = entryOf(planOf(w.f, w.snap, { preflights: w.pre }), 371);
     assert.equal(asking.action, "answer-request", "an ended CLI writer's request is answered, not released away");
     assert.match(asking.reason, /resuming its session: record answer, .* run resume/);
-    const message = w.f.change((r) => run.answer(r, { ticket: 371, request: id, text: "Round 4 is authorized." })).message;
+    const message = w.f.change((r) => run.answer(r, { ticket: 371, request: id, text: "Wait for the published checkpoint decision." })).message;
     const answerFile = write("cli-resume-answer.txt", message);
     const stop = path.join(tmp, "stop-cli-resume-2");
     const resumeArgs = (effort = "medium") => [standIn, "-p", "--model", "claude-opus-5-5", "--effort", effort, "--permission-mode", "bypassPermissions", "--stop", stop];
@@ -403,7 +403,7 @@ try {
     assert.deepEqual(planOf(w.f, w.snap, { preflights: w.pre }).sweep.read, [{ ticket: 378, from: path.join(launchDir, "out.jsonl") }]);
     const { id } = w.f.change((r) => run.request(r, { ticket: 378, text: "Round 3 complete; may I start round 4?", source: "the writer's stream" }));
     assert.equal(entryOf(planOf(w.f, w.snap, { preflights: w.pre }), 378).action, "answer-request");
-    const answer = write("cli-lost-launch-answer.txt", w.f.change((r) => run.answer(r, { ticket: 378, request: id, text: "Round 4 is authorized." })).message);
+    const answer = write("cli-lost-launch-answer.txt", w.f.change((r) => run.answer(r, { ticket: 378, request: id, text: "Wait for the published checkpoint decision." })).message);
     let spawned = null;
     const resumed = run.resumeWriter(w.f.file, { coordinator: w.f.coordinator, expectRevision: run.readRecord(w.f.file).revision, ticket: 378, executable: process.execPath, args: [standIn, "-p", "--model", "claude-opus-5-5", "--effort", "medium", "--permission-mode", "bypassPermissions"], prompt: answer, spawner: (o) => { spawned = o; return { started: true, pid: process.pid }; } });
     assert.equal(resumed.started, true);
@@ -517,7 +517,7 @@ try {
     const { owner } = w.launch();
     w.f.change((r) => run.acknowledged(r, { ticket: 386, model: "claude-opus-5-5", effort: "medium", permissionMode: "bypassPermissions", evidence: "message from the writer" }));
     const { id } = w.f.change((r) => run.request(r, { ticket: 386, text: "Round 3 complete; may I start round 4?", source: "message from the writer" }));
-    w.f.change((r) => run.answer(r, { ticket: 386, request: id, text: "Round 4 is authorized." }));
+    w.f.change((r) => run.answer(r, { ticket: 386, request: id, text: "Wait for the published checkpoint decision." }));
     const t = takeOver(w);
     assert.equal(t.plan(386).action, "answer-request");
     const lines = t.change((r) => run.answer(r, { ticket: 386, request: id, retry: true })).message.trimEnd().split("\n");
