@@ -1,0 +1,127 @@
+import { describe, expect, test } from "vitest";
+import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+
+const URI = "file:///main.sd";
+
+const WINK = `<svg xmlns="http://www.w3.org/2000/svg">
+<g data-name="face.happy default" id="happy">
+  <g data-name="lids eyes.open default" id="h-open"/>
+  <g data-name="lids eyes.closed" id="h-closed"/>
+</g>
+<g data-name="face.sleepy" id="sleepy">
+  <g data-name="lids eyes.open default" id="s-open"/>
+</g>
+</svg>`;
+
+const BLINK = `define morph.blink {
+  blend = "cut"
+  keyframes {
+    (from) {
+      eyes {
+        state = "open"
+      }
+    }
+    (50%) {
+      eyes {
+        state = "closed"
+      }
+    }
+    (to) {
+      eyes {
+        state = "open"
+      }
+    }
+  }
+}
+`;
+
+const SCRIPT = `${BLINK}
+scene start
+  [[wink]]
+  Hello.
+  [[wink:eyes.closed]]
+  Goodbye.
+end
+`;
+
+const quiet = <T>(fn: () => T): T => {
+  const { warn, error, log } = console;
+  console.warn = () => {};
+  console.error = () => {};
+  console.log = () => {};
+  try {
+    return fn();
+  } finally {
+    Object.assign(console, { warn, error, log });
+  }
+};
+
+const positionOf = (text: string, offset: number) => {
+  const before = text.slice(0, offset).split("\n");
+  return { line: before.length - 1, character: before.at(-1)!.length };
+};
+
+const compilerOf = (text: string) => {
+  const compiler = new SparkdownCompiler();
+  compiler.configure({
+    files: [
+      { uri: URI, type: "script", name: "main", ext: "sd", text, version: 1, languageId: "sparkdown" },
+      { uri: "file:///wink.svg", type: "image", name: "wink", ext: "svg", src: "/wink.svg", data: WINK, version: 1 },
+    ],
+  } as never);
+  return compiler;
+};
+
+const compileOf = (compiler: SparkdownCompiler) => quiet(() => compiler.compile({ textDocument: { uri: URI } }).program!);
+
+type Program = ReturnType<typeof compileOf>;
+
+const diagnosticsOf = (program: Program) => (program.diagnostics?.[URI] ?? []).map((d) => JSON.stringify(d)).sort();
+
+const messagesOf = (program: Program) =>
+  (program.diagnostics?.[URI] ?? []).map((d) => (typeof d.message === "string" ? d.message : d.message.value));
+
+const session = () => {
+  let text = SCRIPT;
+  let version = 1;
+  const compiler = compilerOf(text);
+  compileOf(compiler);
+  return {
+    compiler,
+    apply(find: string, by: string) {
+      const from = text.lastIndexOf(find);
+      expect(from).toBeGreaterThanOrEqual(0);
+      const range = { start: positionOf(text, from), end: positionOf(text, from + find.length) };
+      version += 1;
+      compiler.updateDocument({ textDocument: { uri: URI, version }, contentChanges: [{ range, text: by }] } as never);
+      text = text.slice(0, from) + by + text.slice(from + find.length);
+      const program = compileOf(compiler);
+      expect(diagnosticsOf(program)).toEqual(diagnosticsOf(compileOf(compilerOf(text))));
+      return program;
+    },
+    evaluated: (pass: string) => compiler.validationWorkStats[pass]?.evaluated ?? 0,
+  };
+};
+
+describe("a morph or look edit re-checks only what it changed, as a fresh compile reports it (#3663)", () => {
+  test("a new look the morph plays cleanly re-checks no morph, and a look it cannot play re-checks it and warns", () => {
+    const run = session();
+    run.apply("  Goodbye.\n", "  Goodbye.\n  [[wink:face.happy]]\n  Again.\n");
+    expect(run.evaluated("validateMorphs")).toBe(0);
+    const program = run.apply("  Again.\n", "  Again.\n  [[wink:face.sleepy]]\n  Sleepy.\n");
+    expect(run.evaluated("validateMorphs")).toBe(1);
+    expect(messagesOf(program)).toEqual(expect.arrayContaining([expect.stringContaining("does not apply to `wink:face.sleepy`")]));
+    const removed = run.apply("  [[wink:face.sleepy]]\n", "");
+    expect(run.evaluated("validateMorphs")).toBe(1);
+    expect(messagesOf(removed).filter((message) => message.includes("does not apply"))).toEqual([]);
+  });
+
+  test("renaming a morph renames it in the pose warning of a picture line it plays on, and checks no other picture line again", () => {
+    const run = session();
+    const before = messagesOf(compileOf(run.compiler));
+    expect(before).toEqual([expect.stringContaining("`blink` plays on this look and rests its `eyes` on `open`")]);
+    const renamed = run.apply("define morph.blink {", "define morph.squint {");
+    expect(messagesOf(renamed)).toEqual([expect.stringContaining("`squint` plays on this look and rests its `eyes` on `open`")]);
+    expect(run.compiler.validationWorkStats["picture-references"]?.evaluated).toBe(2);
+  });
+});

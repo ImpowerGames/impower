@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
-import { bindMorph } from "../../src/compiler/morph/bindMorph";
+import { bindMorph, morphImages, morphLooks } from "../../src/compiler/morph/bindMorph";
 
 const URI = "file:///main.sd";
 
@@ -39,7 +39,7 @@ ${clips}}
 
 const bindingOf = (text: string, name: string, svg: string) => {
   const program = compile(text, svg);
-  return bindMorph(program.context!, program.context!["morph"]![name]);
+  return bindMorph(morphLooks(program.context!), program.context!["morph"]![name], morphImages(program.context!));
 };
 
 const morphWarnings = (text: string, svg: string) =>

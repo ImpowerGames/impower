@@ -282,47 +282,29 @@ export function bindVariant(
   return { name, selection, status: problems.length > 0 ? "skipped" : "active", rest, problems };
 }
 
-interface MorphLook {
-  name: string;
-  image: unknown;
-  selection: AttributeSelection;
-}
-
-function morphLooks(context: ImageContext): () => MorphLook[] {
-  let looks: MorphLook[] | undefined;
-  return () => {
-    if (!looks) {
-      looks = [];
-      for (const [name, filtered] of Object.entries(context["filtered_image"] ?? {})) {
-        if (name.startsWith("$")) continue;
-        const resolved = resolveImageAttributes(context, filtered);
-        looks.push({ name, image: resolved.image, selection: resolved.selection });
-      }
-    }
-    return looks;
-  };
-}
-
-interface KeyedLook {
+export interface KeyedLook {
   name: string;
   selection: AttributeSelection;
   key: string;
 }
 
-const looksByImage = new WeakMap<readonly MorphLook[], Map<unknown, KeyedLook[]>>();
+export type MorphLooks = (image: unknown) => readonly KeyedLook[];
 
-function keyedLooksOf(looks: readonly MorphLook[], image: unknown): readonly KeyedLook[] {
-  let byImage = looksByImage.get(looks);
-  if (!byImage) {
-    byImage = new Map();
-    for (const look of looks) {
-      const list = byImage.get(look.image) ?? [];
-      list.push({ name: look.name, selection: look.selection, key: selectionKey(look.selection) });
-      byImage.set(look.image, list);
+export function morphLooks(context: ImageContext): MorphLooks {
+  let byImage: Map<unknown, KeyedLook[]> | undefined;
+  return (image) => {
+    if (!byImage) {
+      byImage = new Map();
+      for (const [name, filtered] of Object.entries(context["filtered_image"] ?? {})) {
+        if (name.startsWith("$")) continue;
+        const resolved = resolveImageAttributes(context, filtered);
+        const list = byImage.get(resolved.image) ?? [];
+        list.push({ name, selection: resolved.selection, key: selectionKey(resolved.selection) });
+        byImage.set(resolved.image, list);
+      }
     }
-    looksByImage.set(looks, byImage);
-  }
-  return byImage.get(image) ?? [];
+    return byImage.get(image) ?? [];
+  };
 }
 
 type VariantOutcome = Pick<MorphVariantBinding, "status" | "rest" | "problems">;
@@ -411,15 +393,14 @@ export const drawsEveryState = (
 const NO_SELECTION_KEY = selectionKey({});
 
 export function bindMorph(
-  context: ImageContext,
+  looksOf: MorphLooks,
   morph: Record<string, unknown>,
-  images = morphImages(context),
+  images: ReturnType<typeof morphImages>,
   options: { perGroup?: boolean } = {},
 ): MorphBinding {
   const requirements = morphRequirements(morph);
   const driven = [...requirements.groups.keys()];
   const candidates: MorphCandidate[] = [];
-  const lookCandidates = morphLooks(context);
   const wholeKey = requirementsKey(requirements);
   const excludeKey = conditionsKey(requirements);
   for (const image of images) {
@@ -437,7 +418,7 @@ export function bindMorph(
     const compatible =
       driven.length > 0 && missingGroups.length === 0 && missingStates.length === 0;
     const looks: KeyedLook[] = [{ name: image.name, selection: {}, key: NO_SELECTION_KEY }];
-    for (const look of keyedLooksOf(lookCandidates(), image.struct)) {
+    for (const look of looksOf(image.struct)) {
       if (look.name !== image.name) looks.push(look);
     }
     const variants: MorphVariantBinding[] = options.perGroup
