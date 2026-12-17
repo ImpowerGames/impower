@@ -38,7 +38,7 @@ layout main {
 `;
 
 const STYLES = `define style.character_name {
-  (@speaker(bunny)) { text_color = "sky_60" }
+  (@speaker(bunny)) { text_color = "sky60" }
 }
 
 define style.dialogue {

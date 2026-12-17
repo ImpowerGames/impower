@@ -203,7 +203,7 @@ layout hud {
 
 define style.frame {
   (@showing(action)) {
-    background_color = "neutral_95"
+    background_color = "neutral95"
   }
 }
 
