@@ -107,6 +107,19 @@ describe("a story-text literal is a value its operators read as story text (I-32
     expect(read("unequal")).toEqual({ ok: true, value: true });
   });
 
+  test("== compares the text story text shows, so an escaped character equals the same character joined in", () => {
+    const read = globalOf(
+      "store backtick = @`a \\` b` == (@`a ` .. \"`\" .. @` b`)",
+      'store star = @`\\*a\\*` == (@`` .. "*a*")',
+      'store angle = @`a \\<b` == (@`a ` .. "<b")',
+      'store look = @`*a*` == (@`` .. "a")',
+    );
+    expect(read("backtick")).toEqual({ ok: true, value: true });
+    expect(read("star")).toEqual({ ok: true, value: true });
+    expect(read("angle")).toEqual({ ok: true, value: true });
+    expect(read("look")).toEqual({ ok: true, value: false });
+  });
+
   test("== and ~= between story text and a table say they differ", () => {
     const read = globalOf("store equal = @`a` == {}", "store table = {}", "store unequal = table ~= @`a`");
     expect(read("equal")).toEqual({ ok: true, value: false });
@@ -155,11 +168,22 @@ describe("a story-text literal is a value its operators read as story text (I-32
 describe("a story-text value crosses the surface and saves as plain data (I-3276)", () => {
   const SOURCE = script("store t = @`*Ace*`", "scene main", "  & t = t .. @`!`", "  Hi.", "  Bye.", "end");
 
-  test("global gives its parts, and a call's result is a text reference", () => {
+  test("global gives its parts", () => {
     const { vm } = vmOf(SOURCE);
     expect(vm.global("t")).toEqual({
       ok: true,
       value: [BOLD_OPEN, { kind: "text", text: "Ace" }, BOLD_CLOSE],
+    });
+  });
+
+  test("a tracked call takes a text argument and gives its story-text result as a text reference", () => {
+    const { vm } = vmOf(script("function shout(x)", "  return x .. @`!`", "end", "scene main", "  Hi.", "  Bye.", "end"));
+    vm.start({ kind: "flow", name: "main" });
+    runToStop(vm, {}, ["beat"]);
+    const ace = [BOLD_OPEN, { kind: "text", text: "Ace" }, BOLD_CLOSE] as const;
+    expect(vm.callTracked("shout", [{ kind: "text", text: ace as unknown as StoryPart[] }])).toMatchObject({
+      ok: true,
+      values: [{ kind: "text", text: [...ace, { kind: "text", text: "!" }] }],
     });
   });
 

@@ -184,13 +184,13 @@ import { escapeCssIdentifier } from "../../../../../../sparkle-style-transformer
 import { getImageOwner } from "@impower/sparkdown/src/compiler/utils/getImageOwner";
 import { getContextEntry } from "@impower/sparkdown/src/compiler/utils/getContextEntry";
 import { collectLayerNames } from "@impower/sparkdown/src/compiler/utils/collectLayerNames";
-import { sameParts, shownText } from "@impower/sparkdown/src/display/storyParts";
+import { sameShownParts, shownText } from "@impower/sparkdown/src/display/storyParts";
 import { finishedProgramView } from "@impower/sparkdown/src/compiler/validators/programView";
 import { bodyChildLists } from "../utils/bodyChildren";
 import { getVarName } from "../utils/getVarName";
 import {
   isPlainRichText,
-  parseRichText,
+  richTextWriter,
   storyTextSegments,
   type RichTextSegment,
 } from "../utils/parseRichText";
@@ -755,7 +755,7 @@ const sameResult = (a: unknown, b: unknown): boolean =>
   isStoryRef(a) && isStoryRef(b)
     ? refKey(a) === refKey(b)
     : isStoryTextRef(a) && isStoryTextRef(b)
-      ? sameParts(a.text, b.text)
+      ? sameShownParts(a.text, b.text)
       : a === b;
 
 const resultOf = (ref: ValueRef | undefined): unknown =>
@@ -7276,32 +7276,29 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     content: ContentPart[],
     env: ReactiveEnv,
   ): { text: string; segments: RichTextSegment[] } {
-    let key = "";
+    const key: (string | { readonly text: StoryTextRef["text"] })[] = [];
+    const writer = richTextWriter();
     let pending = "";
-    const segments: RichTextSegment[] = [];
-    const flush = () => {
-      if (pending) segments.push(...parseRichText(pending));
-      pending = "";
-    };
     for (const part of content) {
       if (part.kind === "literal") {
-        key += part.text;
+        key.push(part.text);
         pending += part.text;
         continue;
       }
       const value = this.evalBinding(part.binding, env);
       if (isStoryTextRef(value)) {
-        flush();
-        segments.push(...storyTextSegments(value.text));
-        key += JSON.stringify(value.text);
+        writer.write(pending);
+        pending = "";
+        writer.insert(storyTextSegments(value.text));
+        key.push({ text: value.text });
       } else {
         const text = this.textOf(value);
-        key += text;
+        key.push(text);
         pending += text;
       }
     }
-    flush();
-    return { text: key, segments };
+    writer.write(pending);
+    return { text: JSON.stringify(key), segments: writer.finish() };
   }
 
   protected mountImageContent(

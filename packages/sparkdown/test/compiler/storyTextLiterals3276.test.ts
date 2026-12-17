@@ -89,6 +89,12 @@ describe("a story-text literal's markup is checked as a story line's is (I-3276)
     expect(reported(source)).toEqual([]);
   });
 
+  test("braces holding only spaces are reported, as on a story line", () => {
+    expect(reported("scene start\n  & local s = @`a { } b`\n  {s}\nend\n")).toContain(
+      "1:18-1:21 Malformed interpolated string, expected expression inside `{}`",
+    );
+  });
+
   test("an interpolation's operator at the end of its line leaves the next line to the story", () => {
     const source = "scene start\n  & local x = 1\n  & local msg = @`Hi {x +\n  The hero waits.\nend\n";
     const errors = reported(source);
@@ -130,6 +136,19 @@ describe("a story-text literal's type is StoryText (I-3276)", () => {
       ]),
     ).toEqual(["6: TypeMismatch", "7: UnknownProperty", "8: CannotCompareUnrelatedTypes", "9: TypeMismatch"]);
   });
+
+  test("table.concat over story text or with a story-text separator is StoryText, and over strings a string", () => {
+    expect(
+      typeErrors([
+        'local bySeparator: StoryText = table.concat({"a", "b"}, @`*,*`)',
+        "local list = {@`*a*`, @`*b*`}",
+        'local ofList: StoryText = table.concat(list, ", ")',
+        'local plain: string = table.concat({"a", "b"}, ",")',
+        "local upper = string.upper(table.concat(list))",
+        "local bad = table.concat(list, true)",
+      ]),
+    ).toEqual(["4: TypeMismatch", "5: TypeMismatch"]);
+  });
 });
 
 describe("a define field written as a literal is story text in the program's context (I-3276)", () => {
@@ -167,6 +186,24 @@ describe("a define field written as a literal is story text in the program's con
     expect(titles?.map((title) => storyTextOf(title) ?? title)).toEqual([MIA_NAME, "plain"]);
   });
 
+  test("a define table holding a reference to a define and a literal keeps both in the program's context", () => {
+    const program = compile(
+      ["define character.mia {", "  __meta = { owner = character.mia, label = @`<color=red>MIA</color>` }", "}", "scene start", "  Hi.", "end", ""].join("\n"),
+    );
+    expect(errorsOf(program)).toEqual([]);
+    const meta = (program.context as Record<string, Record<string, { __meta?: { owner?: unknown; label?: unknown } }>>)["character"]!["mia"]!.__meta;
+    expect(meta?.owner).toEqual({ $type: "character", $name: "mia" });
+    expect(storyTextOf(meta?.label)).toEqual(MIA_NAME);
+  });
+
+  test.each([
+    ["with", ["define mia as character with", "  name = @`[[show portrait hero]]Mia`", "end"]],
+    ["braces", ["define character.mia {", "  name = @`[[show portrait hero]]Mia`", "}"]],
+  ])("a literal holding a directive in a %s define is refused", (_form, lines) => {
+    const program = compile([...lines, "scene start", "  Hi.", "end", ""].join("\n"));
+    expect(errorsOf(program)).toContain("Property story text cannot hold a directive; write it on the line that shows the text.");
+  });
+
   const MIA = ["define character.mia {", "  name = @`<color=red>Mia</color>`", "}"];
 
   test("an alias that is the shown text of the character's own name is refused, as one equal to a string name is", () => {
@@ -191,6 +228,16 @@ describe("a literal's directives are captured for the scene that shows it (I-327
 
   test("a directive in a literal written in the scene is captured there", () => {
     const session = programSession("scene start\n  & local look = @`[[show portrait hero]]`\n  Look {look} here.\n  done\nend\n");
+    const beats = captureProgramAssets(session.root).captures.get("start")?.beats ?? [];
+    expect(beats.flatMap((beat) => beat.image ?? [])).toContain("hero");
+  });
+
+  test.each([
+    ["joined onto another store", "store pic = @`[[show portrait hero]]`\nstore full = @`Look: ` .. pic\n", "full"],
+    ["interpolated into another store", "store pic = @`[[show portrait hero]]`\nstore full = @`Look: {pic}`\n", "full"],
+    ["assigned with another store in one statement", "store a, b = @`[[show portrait hero]]`, @`[[show portrait villain]]`\n", "a"],
+  ])("a directive in a literal %s is captured on the line that interpolates it", (_how, stores, shown) => {
+    const session = programSession(`${stores}scene start\n  Look {${shown}} here.\n  done\nend\n`);
     const beats = captureProgramAssets(session.root).captures.get("start")?.beats ?? [];
     expect(beats.flatMap((beat) => beat.image ?? [])).toContain("hero");
   });

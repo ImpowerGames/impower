@@ -125,6 +125,18 @@ export function sameParts(a: StoryText, b: StoryText): boolean {
   return a.length === b.length && JSON.stringify(a) === JSON.stringify(b);
 }
 
+const shownParts = (parts: StoryText): StoryPart[] => {
+  const shown: StoryPart[] = [];
+  for (const part of parts) {
+    appendPart(shown, isTextPart(part) ? { kind: "text", text: part.kind === "raw" ? part.text : withoutEscapes(part.text) } : part);
+  }
+  return shown;
+};
+
+export function sameShownParts(a: StoryText, b: StoryText): boolean {
+  return sameParts(shownParts(a), shownParts(b));
+}
+
 const withText = <P extends PrintedPart>(part: Extract<P, TextPart>, text: string): P =>
   ({ kind: part.kind, text }) as P;
 

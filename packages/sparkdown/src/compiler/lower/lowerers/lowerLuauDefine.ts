@@ -263,7 +263,7 @@ function coerceScalarLiteral(value: DefineValue | null, ctx: LowerContext): unkn
   }
   if (expr instanceof AstExprSparkdownStoryText) {
     const parts = staticStoryText(expr, ctx);
-    return parts ? storyTextData(parts) : undefined;
+    return parts && !parts.some((part) => part.kind === "directive") ? storyTextData(parts) : undefined;
   }
   if (expr instanceof AstExprConstantBool) return expr.value;
   if (expr instanceof AstExprConstantNumber) {
@@ -318,6 +318,10 @@ function withStructRefs(expr: Expression | null): Expression | null {
   if (expr instanceof StringExpression) {
     return expr.isSingleString ? nameExpression(expr.toString(), expr.bytes ?? undefined) : null;
   }
+  if (expr instanceof PartsExpression) {
+    const parts = staticStoryParts(expr);
+    return parts ? new PartsExpression(pieceObjects(parts)) : null;
+  }
   if (expr instanceof VariableReference) {
     const path = structRefPath(expr);
     return (
@@ -353,7 +357,7 @@ function expressionToContextValue(expr: Expression | null): unknown {
   }
   if (expr instanceof PartsExpression) {
     const parts = staticStoryParts(expr);
-    return parts ? storyTextData(parts) : undefined;
+    return parts && !parts.some((part) => part.kind === "directive") ? storyTextData(parts) : undefined;
   }
   if (expr instanceof VariableReference) {
     const path = structRefPath(expr);

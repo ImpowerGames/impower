@@ -132,7 +132,7 @@ The editor colours and checks a literal's text as it does a line's: an unknown t
 
 A literal joins with `..`, `table.concat` and `:concat`, with strings and numbers too, into another literal's text. Two literals are equal when they show the same text with the same marks and tags, and a literal is never equal to a string or a table. `#` counts the characters it shows, and `tostring`, `string.format("%s", …)` and a quoted string's `{ }` give the text it shows. Functions that work on a string's characters, such as `string.upper`, take a string: pass `tostring(x)`.
 
-A character's `name` can be a literal, and a cue that spells the name it shows finds that character:
+A character's `name` can be a literal, and a cue that spells the name it shows finds that character. A literal in a `define` holds text, marks and tags but no directive, since a define's values show wherever they are used; write the directive on the line:
 
 ```sparkdown
 define mia as character with

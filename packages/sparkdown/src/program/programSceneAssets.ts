@@ -46,26 +46,38 @@ interface DisplayValue {
 
 const textShows = (text: string | undefined): boolean => text !== undefined && /\S/.test(text);
 
-const DECLARED_DIRECTIVES = new WeakMap<ProgramChunk, readonly (readonly [name: number, directives: readonly number[]])[]>();
+interface DeclaredStore {
+  readonly name: number;
+  readonly directives: readonly number[];
+  readonly reads: readonly number[];
+}
 
-const declaredDirectivesOf = (chunk: ProgramChunk): readonly (readonly [number, readonly number[]])[] => {
+const DECLARED_DIRECTIVES = new WeakMap<ProgramChunk, readonly DeclaredStore[]>();
+
+const declaredDirectivesOf = (chunk: ProgramChunk): readonly DeclaredStore[] => {
   let declared = DECLARED_DIRECTIVES.get(chunk);
   if (!declared) {
-    const found: [number, number[]][] = [];
-    let pending: number[] = [];
+    const found: DeclaredStore[] = [];
+    let directives: number[] = [];
+    let reads: number[] = [];
+    let assigning = false;
     const words = codeWords(chunk);
     for (let offset = 0; offset < words; offset += 2) {
       const word0 = chunk[HEADER_WORDS + offset]!;
       const arg = chunk[HEADER_WORDS + offset + 1]!;
       const op = opOf(word0);
-      if (op === Op.Run && auxOf(word0) === RunKind.Directive) {
-        pending.push(arg);
-      } else if (op === Op.SetVar) {
-        if (pending.length > 0) found.push([arg, pending]);
-        pending = [];
-      } else if (op === Op.LineStart) {
-        pending = [];
+      if (op === Op.SetVar) {
+        if (directives.length > 0 || reads.length > 0) found.push({ name: arg, directives, reads });
+        assigning = true;
+        continue;
       }
+      if (assigning || op === Op.LineStart) {
+        directives = [];
+        reads = [];
+        assigning = false;
+      }
+      if (op === Op.Run && auxOf(word0) === RunKind.Directive) directives.push(arg);
+      else if (op === Op.GetVar) reads.push(arg);
     }
     declared = found;
     DECLARED_DIRECTIVES.set(chunk, declared);
@@ -74,16 +86,35 @@ const declaredDirectivesOf = (chunk: ProgramChunk): readonly (readonly [number, 
 };
 
 const declaredDirectives = (root: ProgramRoot, uris: Iterable<string>): Map<string, CompiledDirective[]> => {
-  const declared = new Map<string, CompiledDirective[]>();
   const strings = root.table.strings;
-  const directives = root.table.directives;
+  const own = new Map<string, { directives: number[]; reads: string[] }>();
   for (const uri of uris) {
     for (const chunk of root.declarations(uri)?.arrays.chunks ?? []) {
-      for (const [name, indices] of declaredDirectivesOf(chunk)) {
-        const found = indices.flatMap((index) => (directives[index] ? [directives[index]!] : []));
-        if (strings[name] && found.length > 0) declared.set(strings[name]!, found);
+      for (const store of declaredDirectivesOf(chunk)) {
+        const name = strings[store.name];
+        if (!name) continue;
+        const entry = own.get(name) ?? { directives: [], reads: [] };
+        entry.directives.push(...store.directives);
+        entry.reads.push(...store.reads.flatMap((read) => (strings[read] ? [strings[read]!] : [])));
+        own.set(name, entry);
       }
     }
+  }
+  const directives = root.table.directives;
+  const declared = new Map<string, CompiledDirective[]>();
+  for (const name of own.keys()) {
+    const indices = new Set<number>();
+    const seen = new Set<string>();
+    const visit = (store: string) => {
+      const entry = own.get(store);
+      if (!entry || seen.has(store)) return;
+      seen.add(store);
+      for (const index of entry.directives) indices.add(index);
+      for (const read of entry.reads) visit(read);
+    };
+    visit(name);
+    const found = [...indices].flatMap((index) => (directives[index] ? [directives[index]!] : []));
+    if (found.length > 0) declared.set(name, found);
   }
   return declared;
 };

@@ -1934,6 +1934,7 @@ export class ValidationAnnotator extends SparkdownAnnotator<
       isExplicitRuleName(nodeRef.name, "LuauInterpolatedStringExpression") ||
       nodeRef.name === "LuauDoubleQuotedStringInterpolation" ||
       nodeRef.name === "LuauBacktickStringInterpolation" ||
+      nodeRef.name === "LuauStoryTextInterpolation" ||
       isExplicitRuleName(nodeRef.name, "LuauFunctionCallShorthand") ||
       nodeRef.name === "LuauDoubleQuotedFunctionCallShorthand" ||
       nodeRef.name === "LuauBacktickFunctionCallShorthand"
@@ -1954,7 +1955,7 @@ export class ValidationAnnotator extends SparkdownAnnotator<
       const closed = backtick
         ? this.isClosedInterpolation(nodeRef.node)
         : raw.trimEnd().endsWith("}");
-      if (!closed && backtick) return annotations;
+      if (!closed && (backtick || nodeRef.name === "LuauStoryTextInterpolation")) return annotations;
       if (!closed) {
         annotations.push(
           SparkdownAnnotation.mark<Diagnostic>({

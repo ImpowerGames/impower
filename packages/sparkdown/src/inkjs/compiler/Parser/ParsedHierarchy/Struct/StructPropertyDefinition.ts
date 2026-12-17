@@ -58,7 +58,11 @@ export class StructPropertyDefinition extends ParsedObject {
     }
     if (expression instanceof PartsExpression) {
       const parts = staticStoryParts(expression);
-      return parts ? storyTextData(parts) : fail("Property story text cannot contain any logic.");
+      if (!parts) return fail("Property story text cannot contain any logic.");
+      if (parts.some((part) => part.kind === "directive")) {
+        return fail("Property story text cannot hold a directive; write it on the line that shows the text.");
+      }
+      return storyTextData(parts);
     }
     if (expression instanceof ObjectExpression) {
       const entries = expression.entries;

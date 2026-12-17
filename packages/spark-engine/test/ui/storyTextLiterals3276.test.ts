@@ -115,4 +115,52 @@ describe("a layout matches story text by its text and look (I-3276)", () => {
     expect(texts).not.toContain("Plain");
     expect(texts).not.toContain("Other");
   });
+
+  test("a match takes the case whose literal shows the same text as the value joined from a string", async () => {
+    const h = createHarness(
+      [
+        "store status = @`a ` .. \"`\" .. @` b`",
+        "layout sheet {",
+        "  match status do",
+        "  case @`a \\` b`",
+        '    text "Matched"',
+        "  else",
+        '    text "Missed"',
+        "  end",
+        "}",
+        "",
+      ].join("\n"),
+      0,
+      { reactive: true },
+    );
+    await h.ready;
+    const texts = h
+      .snapshotFiltered("ui/create")
+      .filter((message: any) => message.params?.type === "span")
+      .map((message: any) => message.params?.content?.text);
+    expect(texts).toContain("Matched");
+    expect(texts).not.toContain("Missed");
+  });
+});
+
+describe("story text bound into a layout's text keeps its breaks and the markup around it (I-3276)", () => {
+  const spans = async (source: string) => {
+    const h = createHarness(source, 0, { reactive: true });
+    await h.ready;
+    return h
+      .snapshotFiltered("ui/create")
+      .filter((message: any) => message.params?.content?.text !== undefined)
+      .map((message: any) => ({ text: message.params.content.text, style: message.params.style ?? {} }));
+  };
+
+  test("a <br> in bound story text breaks the line", async () => {
+    const created = await spans('store s = @`a<br>b`\nlayout main {\n  text "{s}"\n}\n');
+    expect(created.map((span: { text: string }) => span.text)).toContain("a\nb");
+  });
+
+  test("markup written around a bound story-text value styles it too", async () => {
+    const created = await spans('store label = @`<i>hi</i>`\nlayout main {\n  text "<b>{label}</b>"\n}\n');
+    const hi = created.find((span: { text: string }) => span.text === "hi");
+    expect(hi?.style).toMatchObject({ "text-style": "italic", "text-weight": "700" });
+  });
 });

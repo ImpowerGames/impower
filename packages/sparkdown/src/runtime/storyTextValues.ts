@@ -1,4 +1,4 @@
-import { deepFreeze, joinParts, sameParts, shownText, valuePart, type StoryPart, type StoryText } from "../display/storyParts";
+import { deepFreeze, joinParts, sameShownParts, shownText, valuePart, type StoryPart, type StoryText } from "../display/storyParts";
 import type { InkObject } from "./Object";
 import { PartsValue } from "./PartsValue";
 import { FloatValue, IntValue, StringValue } from "./Value";
@@ -39,6 +39,6 @@ export const joinedStoryTextList = (
   return new PartsValue(deepFreeze<StoryPart[]>(joinParts(...texts)));
 };
 
-export const sameStoryText = (a: PartsValue, b: PartsValue): boolean => sameParts(a.parts, b.parts);
+export const sameStoryText = (a: PartsValue, b: PartsValue): boolean => sameShownParts(a.parts, b.parts);
 
 export const storyTextLength = (text: PartsValue): number => shownText(text.parts).length;
