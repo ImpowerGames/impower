@@ -503,7 +503,11 @@ function removeEntry(text: string, entries: Entry[], index: number, close?: numb
   }
   if (keepPreviousSeparator) return [{ from: entry.from, to: spaces(entry.to), insert: keptText }];
   const previous = entries[index - 1];
-  if (!previous) return [{ from: entry.from, to: entry.to, insert: keptText }];
+  if (!previous) {
+    const after = spaces(entry.to);
+    const commentFollows = commentsIn(text, after, end).some((comment) => comment.from === after);
+    return [{ from: entry.from, to: commentFollows ? after : entry.to, insert: keptText }];
+  }
   const previousSeparator = separatorAfter(text, previous.to, entry.from);
   const changes: Change[] = previousSeparator === undefined
     ? []
@@ -663,7 +667,7 @@ function planReset(document: SparkdownDocument, body: Body, path: readonly strin
   while (level > 0 && chain[level]!.entries.every((entry) => entry.key === chain[level]!.key)) {
     const parent = chain[level - 1]!;
     if (parent.list) break;
-    if (parent.close === undefined && parent.entries.filter((entry) => entry.key === parent.key).length > 1) break;
+    if (level === 1 && parent.entries.filter((entry) => entry.key === parent.key).length > 1) break;
     const table = parent.entries[lastIndexOfKey(parent.entries, parent.key)]!.value;
     if (!isContainer(table)) break;
     const inside = chain[level]!.entries;
