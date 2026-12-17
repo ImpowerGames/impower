@@ -55,6 +55,13 @@ const VALIDATOR_SYNTAX = importFormSyntax(
   "A file under packages/sparkdown/src/compiler/validators reaches the project only through the ProjectReadView it is handed: import neither SparkProgram, SparkdownCompiler, the document registry nor @lezer/common there. An OpaquePass file is the listed exception.",
 );
 
+const CONTEXT_BUILDER_FILES = ["packages/sparkdown/src/compiler/context/**"];
+
+const CONTEXT_BUILDER_SYNTAX = importFormSyntax(
+  "/^@lezer\\/common(\\/.*)?$|(^|\\/)(SparkdownCompiler|SparkdownDocumentRegistry|Story)(\\.[cm]?[jt]s)?$|(^|\\/)inkjs(\\/|$)/",
+  "A file under packages/sparkdown/src/compiler/context builds the context from the sources it is handed: import neither SparkdownCompiler, the document registry, @lezer/common nor Ink's Story there.",
+);
+
 const INTERPRETER_FILES = [
   "packages/spark-engine/src/game/modules/interpreter/**/*.ts",
 ];
@@ -242,6 +249,12 @@ export default [
     ignores: VALIDATOR_BOUNDARY_EXCEPTIONS,
     rules: {
       "no-restricted-syntax": ["error", ...RADIX_SYNTAX, ...VALIDATOR_SYNTAX],
+    },
+  },
+  {
+    files: CONTEXT_BUILDER_FILES,
+    rules: {
+      "no-restricted-syntax": ["error", ...RADIX_SYNTAX, ...CONTEXT_BUILDER_SYNTAX],
     },
   },
   {

@@ -20,6 +20,8 @@ interface Edit {
   find: string;
   by: string;
   touched: Record<PassWorkUnit, number>;
+  scenes: number;
+  readers?: Partial<Record<string, number>>;
   lowered: { topLevel: string[]; nested: string[] };
 }
 
@@ -29,27 +31,31 @@ const EDITS: Record<EditName, Edit> = {
     find: "A CRASH of thunder.",
     by: "A CRASH of lightning.",
     touched: { statements: 1, "top-level nodes": 1, marks: 0, keys: 0, files: 1, "flow runs": 1 },
+    scenes: 1,
     lowered: { topLevel: ["choose"], nested: ["HERO:", "A CRASH of lightning."] },
   },
   "unread definition": {
     uri: DEFINITIONS,
     find: '  height = "100%"',
     by: '  height = "90%"',
-    touched: { statements: 1, "top-level nodes": 1, marks: 0, keys: 1, files: 1, "flow runs": 0 },
+    touched: { statements: 1, "top-level nodes": 1, marks: 1, keys: 1, files: 1, "flow runs": 0 },
+    scenes: 0,
     lowered: { topLevel: ["define style.unread_panel {"], nested: [] },
   },
   "scene heading": {
     uri: MAIN,
     find: "  end\nend\n",
     by: "  end\nend\n\nscene EXTRA\n  The house is quiet.\nend\n",
-    touched: { statements: 3, "top-level nodes": 7, marks: 2, keys: 1, files: 1, "flow runs": 2 },
+    touched: { statements: 3, "top-level nodes": 7, marks: 3, keys: 1, files: 1, "flow runs": 2 },
+    scenes: 1,
     lowered: { topLevel: ["choose", "end", "scene EXTRA", "The house is quiet.", "end"], nested: ["A CRASH of thunder."] },
   },
   function: {
     uri: MAIN,
     find: "  end\nend\n",
     by: "  end\nend\n\nfunction tally_up()\n  return 1\nend\n",
-    touched: { statements: 2, "top-level nodes": 3, marks: 1, keys: 1, files: 1, "flow runs": 2 },
+    touched: { statements: 2, "top-level nodes": 3, marks: 2, keys: 1, files: 1, "flow runs": 2 },
+    scenes: 1,
     lowered: { topLevel: ["choose", "end", "function tally_up()"], nested: ["A CRASH of thunder.", "return 1"] },
   },
   "portrait look": {
@@ -57,23 +63,20 @@ const EDITS: Record<EditName, Edit> = {
     find: "[[hero_concerned:gloves]]",
     by: "[[hero_tired:gloves]]",
     touched: { statements: 1, "top-level nodes": 1, marks: 1, keys: 1, files: 1, "flow runs": 1 },
+    scenes: 1,
+    readers: { validateMorphs: 3 },
     lowered: { topLevel: ["choose"], nested: ["HERO:"] },
   },
 };
 
-const CEILINGS: Record<string, Partial<Record<EditName, number>>> = {
-  sceneAssetCaptures: { "story word": 1 },
-  populateSceneAssets: { "story word": 1, function: 3 },
-  buildContext: { "unread definition": 658 },
-  populateEngineChannels: { "unread definition": 517 },
-  populateStyleImages: { "unread definition": 178 },
-  declaredParentTypes: { "unread definition": 1, "scene heading": 1, function: 1 },
+const OPAQUE_PASS_CEILINGS: Record<string, Partial<Record<EditName, number>>> = {
   "validateLints:names": { "story word": 13, "unread definition": 12, "scene heading": 12, function: 13, "portrait look": 12 },
   typecheckGlobalNames: { "story word": 853, "unread definition": 852, "scene heading": 853, function: 853, "portrait look": 852 },
   validateTypes: { "story word": 1051, "unread definition": 1051, "scene heading": 1052, function: 1052, "portrait look": 1051 },
   validateSynthFields: { "story word": 12, "unread definition": 11, "scene heading": 11, function: 11, "portrait look": 11 },
-  validateMorphs: { "portrait look": 3 },
 };
+
+const SCENE_KEYED: ReadonlySet<string> = new Set(["sceneAssetCaptures", "populateSceneAssets"]);
 
 const EDITED_SCRIPT_ONLY: ReadonlySet<string> = new Set([
   ...SCRIPT_RULES.map((rule) => rule.name),
@@ -194,10 +197,10 @@ const applyTo = (languageServer: FastTier, { uri, find, by }: Pick<Edit, "uri" |
   );
 };
 
-const untouchedRows = (work: PassWork, edit: Edit) => {
+const untouchedRows = (pass: string, work: PassWork, edit: Edit) => {
   const attributed = Object.values(work.evaluatedIn).reduce((sum, rows) => sum + rows, 0);
   const inEdit = (work.evaluatedIn[edit.uri] ?? 0) + work.evaluated - attributed;
-  return work.evaluated - Math.min(edit.touched[work.unit], inEdit);
+  return work.evaluated - Math.min(SCENE_KEYED.has(pass) ? edit.scenes : edit.touched[work.unit], inEdit);
 };
 
 describe("each compile pass counts the rows it evaluated and reused (#3386)", () => {
@@ -243,8 +246,8 @@ describe("each compile pass counts the rows it evaluated and reused (#3386)", ()
     const over: string[] = [];
     for (const [pass, work] of Object.entries(reading)) {
       if (EDITED_SCRIPT_ONLY.has(pass)) continue;
-      const untouched = untouchedRows(work, edit);
-      const ceiling = CEILINGS[pass]?.[name] ?? 0;
+      const untouched = untouchedRows(pass, work, edit);
+      const ceiling = (OPAQUE_PASS_CEILINGS[pass]?.[name] ?? 0) + (edit.readers?.[pass] ?? 0);
       if (untouched > ceiling) {
         over.push(`${pass} evaluated ${untouched} untouched ${work.unit} (ceiling ${ceiling}) in ${JSON.stringify(work.evaluatedIn)}`);
       }
@@ -335,7 +338,7 @@ describe("each compile pass counts the rows it evaluated and reused (#3386)", ()
   test("every ceiling names a pass the compiler reports", () => {
     const { compiler } = session();
     const reported = Object.keys(compiler.validationWorkStats);
-    expect(Object.keys(CEILINGS).filter((pass) => !reported.includes(pass))).toEqual([]);
+    expect(Object.keys(OPAQUE_PASS_CEILINGS).filter((pass) => !reported.includes(pass))).toEqual([]);
   });
 
   test("a close match several references ask for is computed once a compile, and kept by the next one", () => {

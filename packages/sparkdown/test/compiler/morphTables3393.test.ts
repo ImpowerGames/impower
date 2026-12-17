@@ -98,7 +98,7 @@ const session = (appended: Record<string, string> = {}) => {
 };
 
 const builderMorphs = (compiler: SparkdownCompiler): Record<string, unknown> =>
-  (compiler as unknown as { _contextBase: { context: Record<string, Record<string, unknown>> } })._contextBase.context["morph"]!;
+  (compiler as unknown as { _context: { _memory: { base: Record<string, Record<string, unknown>> } } })._context._memory.base["morph"]!;
 
 const authoredMorph = (compiler: SparkdownCompiler, program: { context?: object }, name: string) =>
   (compiler as unknown as { authoredContext(p: unknown): Record<string, Record<string, unknown>> }).authoredContext(program)["morph"]![name];

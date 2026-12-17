@@ -1,0 +1,133 @@
+import { getSparklePropertyName } from "../../../../sparkle-style-transformer/src/utils/getCssEquivalent";
+import { setStructField } from "../../runtime/StructDefinition";
+
+export const isStructMap = (value: unknown): value is Record<string, any> =>
+  value != null && typeof value === "object" && !Array.isArray(value);
+
+const styleSpelling = (key: string): string | null => {
+  const match = /^(--|__)?([A-Za-z][A-Za-z0-9_-]*)$/.exec(key);
+  return match ? `${match[1] ? "__" : ""}${match[2]!.replaceAll("-", "_")}` : null;
+};
+
+const spellingIndex = (struct: Record<string, any>): Map<string, string[]> => {
+  const index = new Map<string, string[]>();
+  for (const key of Object.keys(struct)) {
+    const spelling = styleSpelling(key);
+    if (spelling === null) continue;
+    const keys = index.get(spelling);
+    if (keys) keys.push(key);
+    else index.set(spelling, [key]);
+  }
+  return index;
+};
+
+const respelled = (
+  struct: Record<string, any>,
+  key: string,
+  displaced: ReadonlySet<string>,
+): Record<string, any> => {
+  const result: Record<string, any> = {};
+  let placed = false;
+  for (const [k, v] of Object.entries(struct)) {
+    if (displaced.has(k)) {
+      if (!placed) {
+        setStructField(result, key, v);
+        placed = true;
+      }
+      continue;
+    }
+    setStructField(result, k, v);
+  }
+  return result;
+};
+
+export const yieldSchemeVariants = (
+  base: Record<string, any>,
+  override: Record<string, any>,
+  result: Record<string, any>,
+): void => {
+  const overridden = new Set(
+    Object.entries(override)
+      .filter(
+        ([k, v]) =>
+          !k.startsWith("$") &&
+          (v == null || typeof v !== "object" || Array.isArray(v)),
+      )
+      .map(([k]) => getSparklePropertyName(k)),
+  );
+  for (const [k, bv] of Object.entries(base)) {
+    const variant = result[k];
+    if (
+      overridden.size === 0 ||
+      !k.startsWith("@theme(") ||
+      bv == null ||
+      typeof bv !== "object" ||
+      variant == null ||
+      typeof variant !== "object"
+    ) {
+      continue;
+    }
+    const own = override[k];
+    for (const p of Object.keys(bv)) {
+      const name = getSparklePropertyName(p);
+      if (
+        [...overridden].some((o) => name === o || name.startsWith(`${o}-`)) &&
+        !(own != null && typeof own === "object" && Object.hasOwn(own, p))
+      ) {
+        delete variant[p];
+      }
+    }
+    if (Object.keys(variant).length === 0) {
+      delete result[k];
+    }
+  }
+  for (const k of Object.keys(result)) {
+    if (k.startsWith("@theme(")) {
+      const variant = result[k];
+      delete result[k];
+      result[k] = variant;
+    }
+  }
+};
+
+export const inheritDefaults = (base: any, override: any, styled = false): any => {
+  if (!isStructMap(base) || !isStructMap(override)) {
+    return override;
+  }
+  let result: Record<string, any> = {};
+  for (const [k, bv] of Object.entries(base)) {
+    if (k.startsWith("$")) {
+      continue;
+    }
+    setStructField(
+      result,
+      k,
+      typeof bv === "object" && bv !== null ? structuredClone(bv) : bv,
+    );
+  }
+  let spellings: Map<string, string[]> | null = null;
+  for (const [k, v] of Object.entries(override)) {
+    let inherited = Object.hasOwn(base, k) ? k : null;
+    const spelling = styled ? styleSpelling(k) : null;
+    if (spelling !== null) {
+      spellings ??= spellingIndex(result);
+      const displaced = (spellings.get(spelling) ?? []).filter((other) => other !== k);
+      if (displaced.length > 0) {
+        if (inherited === null) {
+          inherited = displaced.find((other) => Object.hasOwn(base, other)) ?? null;
+        }
+        result = respelled(result, k, new Set(displaced));
+      }
+      spellings.set(spelling, [k]);
+    }
+    const bv = inherited !== null ? base[inherited] : undefined;
+    if (isStructMap(bv) && isStructMap(v)) {
+      delete result[k];
+      setStructField(result, k, inheritDefaults(bv, v, styled));
+    } else {
+      setStructField(result, k, v);
+    }
+  }
+  yieldSchemeVariants(base, override, result);
+  return result;
+};
