@@ -471,11 +471,10 @@ export class Application implements IApplication {
   }
 
   bind() {
-    const view = this._canvas || this._view;
-    if (view) {
-      view.addEventListener("pointerdown", this.onPointerDownView);
-      view.addEventListener("pointerup", this.onPointerUpView);
-      view.addEventListener("click", this.onClickView);
+    if (this._view) {
+      this._view.addEventListener("pointerdown", this.onPointerDownView);
+      this._view.addEventListener("pointerup", this.onPointerUpView);
+      this._view.addEventListener("click", this.onClickView);
     }
     if (this._overlay) {
       this._overlay.addEventListener("pointerdown", this.onPointerDownOverlay);
@@ -486,11 +485,6 @@ export class Application implements IApplication {
   }
 
   unbind() {
-    if (this._canvas) {
-      this._canvas.removeEventListener("pointerdown", this.onPointerDownView);
-      this._canvas.removeEventListener("pointerup", this.onPointerUpView);
-      this._canvas.removeEventListener("click", this.onClickView);
-    }
     if (this._view) {
       this._view.removeEventListener("pointerdown", this.onPointerDownView);
       this._view.removeEventListener("pointerup", this.onPointerUpView);
