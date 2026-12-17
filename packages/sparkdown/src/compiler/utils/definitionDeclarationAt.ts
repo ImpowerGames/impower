@@ -5,7 +5,7 @@ import { AstExprConstantString, QuoteStyle } from "../typecheck/Ast";
 import { readLuauExpression } from "../typecheck/readLuauAst";
 import type { Range } from "../types/SparkDiagnostic";
 import { findWithin } from "./declarationOnly";
-import { defineMemberContent, defineTypeNode, parenKeyText, propertyKeyNode } from "./defineParts";
+import { defineKindNode, defineMemberContent, defineParentNode, parenKeyText, propertyKeyNode } from "./defineParts";
 import { stringLiteralValue } from "./stringLiteralValue";
 
 export interface DefinitionDeclaration {
@@ -13,6 +13,7 @@ export interface DefinitionDeclaration {
   version: number;
   name: string;
   declarationId?: number;
+  kind?: string;
   parent?: string;
   range: Range;
   property?: string;
@@ -64,7 +65,8 @@ export function defineDeclarationAt(
       const end = document.positionAt(Math.max(node.from, node.to - 1));
       if (start.line > line || end.line < line) return false;
       const header = node.getChild("LuauDefine_begin");
-      const type = defineTypeNode(node);
+      const kindNode = defineKindNode(node);
+      const parentNode = defineParentNode(node);
       const identifier = header && findWithin(header, "LuauDefineName");
       if (!identifier) return false;
       const defineName = document.read(identifier.from, identifier.to).trim();
@@ -74,12 +76,14 @@ export function defineDeclarationAt(
         if (child.name !== "LuauPropertyDefinition" || child.from >= to || child.to <= from) continue;
         property = readPropertyKey(document, child) ?? property;
       }
-      const parent = type ? document.read(type.from, type.to).trim() : undefined;
+      const kind = kindNode ? document.read(kindNode.from, kindNode.to).trim() : undefined;
+      const parent = parentNode ? document.read(parentNode.from, parentNode.to).trim() : undefined;
       selection = {
         uri: document.uri,
         version: document.version,
         name: defineName,
-        parent,
+        ...(kind ? { kind } : {}),
+        ...(parent ? { parent } : {}),
         range: { start, end: document.positionAt(node.to) },
         property,
       };

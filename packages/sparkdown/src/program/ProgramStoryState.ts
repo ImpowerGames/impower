@@ -1689,7 +1689,11 @@ export class ProgramStoryState {
 
   endLoad(): void {
     JsonSerialisation.RelinkPendingDefineRefs((className) => {
-      const value = this.variablesState.GetVariableWithName(className);
+      const [kindOrRoot, ...path] = className.split(".");
+      let value: unknown = this.variablesState.GetVariableWithName(kindOrRoot!);
+      for (const key of path) {
+        value = value instanceof ObjectValue ? (value.value?.get(key) ?? null) : null;
+      }
       return value instanceof ObjectValue ? value : null;
     });
   }

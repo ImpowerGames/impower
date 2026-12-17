@@ -3630,7 +3630,7 @@ repository:
   LuauNewExpression:
     tag: meta
     name: meta.new.luau
-    match: (new){{LUAU_NAME_END}}({{WS}}*)({{LUAU_IDENTIFIER}})
+    match: (new){{LUAU_NAME_END}}({{WS}}*)({{LUAU_DEFINE_HEADER_NAME}})
     captures:
       1:
         patterns:
@@ -3641,12 +3641,28 @@ repository:
           - { include: "#OptionalWhitespace" }
       3:
         patterns:
+          - { include: "#LuauNewKindPrefix" }
           - { include: "#LuauNewClassName" }
 
   LuauNewKeyword:
     tag: controlKeyword
     name: keyword.control.new.luau
     match: (new){{LUAU_NAME_END}}
+
+  LuauNewKindPrefix:
+    match: ({{LUAU_IDENTIFIER}})([.])
+    captures:
+      1:
+        patterns:
+          - { include: "#LuauNewKindName" }
+      2:
+        patterns:
+          - { include: "#LuauAccessorOperator" }
+
+  LuauNewKindName:
+    tag: typeName
+    name: entity.name.type.new.kind.luau
+    match: ({{LUAU_IDENTIFIER}})
 
   LuauNewClassName:
     tag: typeName

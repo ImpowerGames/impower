@@ -1,3 +1,4 @@
+import type { Tree } from "@lezer/common";
 import type {
   DefinitionLookupResult,
   DefinitionPoint,
@@ -7,10 +8,10 @@ import type {
 import type { SparkdownDocument } from "../classes/SparkdownDocument";
 import type { SparkdownDocumentRegistry } from "../classes/SparkdownDocumentRegistry";
 import { DiagnosticSeverity } from "../types/SparkDiagnostic";
-import type { SparkProgram } from "../types/SparkProgram";
+import type { DefineBinding, DefineSite, SparkProgram } from "../types/SparkProgram";
 import { defineDeclarationAt, type DefinitionDeclaration } from "./definitionDeclarationAt";
 import { invalidSynthField } from "./invalidSynthField";
-import { SYNTH_TYPE, type SynthDeclaration } from "./synthDeclarationAt";
+import { SYNTH_TYPE, synthBindingKey, type SynthDeclaration } from "./synthDeclarationAt";
 
 export interface SynthCadence {
   letter_pause: number;
@@ -38,12 +39,11 @@ export interface SynthHost {
   scriptPath(uri: string, mainUri: string): string;
 }
 
-export function synthBinding({ uri, name, parent, defaultSynth, range }: SynthDeclaration, program: SparkProgram): string | undefined {
+export function synthBinding({ uri, name, defaultSynth, range }: SynthDeclaration, program: SparkProgram): string | undefined {
   if (defaultSynth) return "$default";
-  return [name, `$${parent}_${name}`].find((key) => {
-    const match = program.defineBindings?.get(key);
-    return match?.parent === parent && match?.site?.uri === uri && match?.site?.line === range.start.line;
-  });
+  const key = synthBindingKey(name);
+  const site = program.defineBindings?.get(key)?.site;
+  return site?.uri === uri && site.line === range.start.line ? key : undefined;
 }
 
 export function invalidSynth(host: SynthHost, synth: Record<string, unknown>): string | undefined {
@@ -54,21 +54,10 @@ export function invalidSynth(host: SynthHost, synth: Record<string, unknown>): s
   });
 }
 
-export function synthParentBinding(parent: string, program: SparkProgram): string | undefined {
-  if (parent === SYNTH_TYPE) return "$default";
-  const bindings = program.defineBindings;
-  if (!bindings) return undefined;
-  const reachesSynth = (key: string) => {
-    const visited = new Set<string>();
-    for (let type = bindings.get(key)?.parent; type; type = bindings.get(type)?.parent) {
-      if (type === SYNTH_TYPE) return true;
-      if (visited.has(type)) return false;
-      visited.add(type);
-    }
-    return false;
-  };
-  const candidates = [parent, ...[...bindings.keys()].filter((key) => key.startsWith("$") && key.endsWith(`_${parent}`))];
-  return candidates.find((key) => bindings.has(key) && reachesSynth(key));
+export function synthParentBinding(parent: string | undefined, program: SparkProgram): string | undefined {
+  if (!parent) return "$default";
+  const key = synthBindingKey(parent);
+  return program.defineBindings?.has(key) ? key : undefined;
 }
 
 export function defineError(host: SynthHost, declaration: DefinitionDeclaration, document: SparkdownDocument, program?: SparkProgram) {
@@ -94,13 +83,15 @@ export function defineError(host: SynthHost, declaration: DefinitionDeclaration,
 }
 
 export function inheritedSynthError(host: SynthHost, declaration: SynthDeclaration, program: SparkProgram) {
-  for (let name = declaration.parent; name;) {
-    const binding = program.defineBindings?.get(name);
-    const site = name === SYNTH_TYPE ? program.authoredDefaultSynth : binding?.site;
+  const visited = new Set<string>();
+  for (let name: string | undefined = declaration.parent ?? SYNTH_TYPE; name && !visited.has(name);) {
+    visited.add(name);
+    const binding: DefineBinding | undefined = name === SYNTH_TYPE ? undefined : program.defineBindings?.get(synthBindingKey(name));
+    const site: DefineSite | undefined = name === SYNTH_TYPE ? program.authoredDefaultSynth : binding?.site;
     if (site) {
       const document = host.documents.get(site.uri);
-      const tree = document && host.documents.tree(site.uri);
-      const parent = document && tree && defineDeclarationAt(document, tree, site.line);
+      const tree: Tree | undefined = document ? host.documents.tree(site.uri) : undefined;
+      const parent: DefinitionDeclaration | null = document && tree ? defineDeclarationAt(document, tree, site.line) : null;
       if (document && parent?.name === name) {
         const error = defineError(host, parent, document, program);
         if (error) {
@@ -109,7 +100,7 @@ export function inheritedSynthError(host: SynthHost, declaration: SynthDeclarati
         }
       }
     }
-    name = name === SYNTH_TYPE ? undefined : binding?.parent;
+    name = name === SYNTH_TYPE || !binding ? undefined : (binding.parent ?? SYNTH_TYPE);
   }
   return undefined;
 }

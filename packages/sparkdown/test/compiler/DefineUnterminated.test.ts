@@ -212,8 +212,8 @@ describe("define header the grammar cannot read", () => {
       "define config.thing",
     ],
     "a dotted parent": [
-      "define config.thing as config.sub {\n  value = 1\n}\nscene start\n  Hi.\nend\n",
-      "define config.thing as config",
+      "define config.thing as ui.sub {\n  value = 1\n}\nscene start\n  Hi.\nend\n",
+      "define config.thing as ui",
     ],
     "a name with a letter outside A-Z": [
       'define character.héro {\n  name = "H"\n}\nscene start\n  Hi.\nend\n',

@@ -222,7 +222,9 @@ end
     expect(shown!.target.synth).toBeUndefined();
     expect(shown!.line).toBe(caret.line);
     expect(shown!.message).toBe(shown!.target.diagnostic);
-    expect(shown!.message).toBe('The parent "toner" does not resolve to a synth.');
+    expect(shown!.message).toBe(
+      "No synth is named `toner`. The `as` parent of `define synth.NAME as PARENT { … }` is declared as `define synth.PARENT { … }`.",
+    );
     compiler.updateDocument({ textDocument: { uri, version: 3 }, contentChanges: [untypo] });
     controller.invalidate(uri, [untypo], 3);
     await controller.select(caret);

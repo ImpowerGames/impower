@@ -383,10 +383,10 @@ describe("the packed form of a program's values", () => {
     ["at the top of a definition", '__proto__ = { title = "entry" }', ["__proto__"]],
     ["inside a table of a definition", 'details = { __proto__ = { title = "entry" } }', ["details", "__proto__"]],
   ])("a field an author names __proto__ %s is the record's own field, and packs and loads", (_name, property, path) => {
-    const source = ["define layer.cfg as object {", `  ${property}`, "}", "scene start", "  Hello.", "end", ""].join("\n");
+    const source = ["define layer.cfg {", `  ${property}`, "}", "scene start", "  Hello.", "end", ""].join("\n");
     const root = editingSession(scriptProject("fields", [["main.sd", source]])).compile()!;
     const held = (program: ProgramRoot) => {
-      let holder: Record<string, unknown> = program.tables!.structDefinitions["object"]!["cfg"];
+      let holder: Record<string, unknown> = program.tables!.structDefinitions["layer"]!["cfg"];
       const owned: boolean[] = [];
       for (const name of path) {
         owned.push(Object.hasOwn(holder, name) && Object.getPrototypeOf(holder) === Object.prototype);
@@ -406,15 +406,15 @@ describe("the packed form of a program's values", () => {
     [
       "named __proto__ beside a reference to another define",
       'details = { __proto__ = "kept", sound = audio.example }',
-      "object.cfg.details.__proto__",
+      "layer.cfg.details.__proto__",
       ["details", "__proto__"],
     ],
-    ["named __proto__ at the top of a definition", '__proto__ = "kept"', "object.cfg.__proto__", ["__proto__"]],
-    ["named by an empty text", '[""] = "kept"', 'object.cfg[""]', [""]],
-    ["of an ordinary name", 'plain = "kept"', "object.cfg.plain", ["plain"]],
+    ["named __proto__ at the top of a definition", '__proto__ = "kept"', "layer.cfg.__proto__", ["__proto__"]],
+    ["named by an empty text", '[""] = "kept"', 'layer.cfg[""]', [""]],
+    ["of an ordinary name", 'plain = "kept"', "layer.cfg.plain", ["plain"]],
   ])("a field %s is in the record, in the compiler's context and in what a story reads, compiled and loaded", (_name, property, read, path) => {
     const source = [
-      "define layer.cfg as object {",
+      "define layer.cfg {",
       `  ${property}`,
       "}",
       "scene start",
@@ -438,10 +438,10 @@ describe("the packed form of a program's values", () => {
     const packed = packProgram(root);
     const loaded = loadProgram(packed);
     expect({
-      record: field(root.tables!.structDefinitions["object"]!["cfg"]),
-      context: field(program.context?.["object"]?.["cfg"]),
+      record: field(root.tables!.structDefinitions["layer"]!["cfg"]),
+      context: field(program.context?.["layer"]?.["cfg"]),
       compiled: shown(root),
-      loadedRecord: field(loaded.tables!.structDefinitions["object"]!["cfg"]),
+      loadedRecord: field(loaded.tables!.structDefinitions["layer"]!["cfg"]),
       loaded: shown(loaded),
       repacked: firstDifference(packProgram(loaded), packed),
     }).toEqual({
@@ -592,7 +592,7 @@ describe("the packed form of a program's values", () => {
             '  name = "Hero"',
             '  color = "#3366cc"',
             "}",
-            "define layer.cfg as object {",
+            "define layer.cfg {",
             "  speed = 1.5",
             "  flags = { 1, 2, 3 }",
             '  nested = { deep = { deeper = "x" }, on = true }',

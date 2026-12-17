@@ -70,7 +70,7 @@ end
 function run()
 local bird = new Bird()
 bird:fly()
-local penguin = new Penguin()
+local penguin = new Bird.Penguin()
 penguin:fly()
 penguin:swim()
 host_record(bird.isFlying)
@@ -115,7 +115,7 @@ function run()
 local b1 = new Bird()
 local b2 = new Bird()
 host_record(b1.canFly)
-local p = new Penguin()
+local p = new Bird.Penguin()
 host_record(p.canFly)
 b1.canFly = false
 host_record(b1.canFly)
@@ -153,7 +153,7 @@ scene start
 end
 
 function run()
-local p = new Penguin()
+local p = new Bird.Penguin()
 p:speak()
 local b = new Bird()
 b:speak()
