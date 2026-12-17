@@ -24,7 +24,7 @@ const ON = (() => { const file = path.join(scratch, "repos-on.json"); fs.writeFi
 const cleanupReservationRoot = path.join(scratch, "cleanup-reservations");
 fs.mkdirSync(cleanupReservationRoot);
 const probeCleanup = (directory, options = {}) => guardedProbeCleanup(directory, { ...options, reservationRoot: cleanupReservationRoot });
-const runHandoff = (file, options = {}) => actualRunHandoff(file, { repos: ON, jobRoot: scratch, probeCleanup, ...options });
+const runHandoff = (file, options = {}) => actualRunHandoff(file, { repos: ON, jobRoot: scratch, probeCleanup, readPrJournals: () => [], ...options });
 const priorExec = childProcess.execFileSync, priorSpawn = childProcess.spawn;
 const restore = () => { childProcess.execFileSync = priorExec; childProcess.spawn = priorSpawn; syncBuiltinESMExports(); };
 const secretName = "IMPOWER_TEST_GEMINI_SECRET";
