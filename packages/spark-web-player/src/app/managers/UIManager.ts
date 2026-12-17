@@ -6,7 +6,7 @@ import AnimationPlayer, { getEffectTiming } from "../../../../spark-dom/src/clas
 import LayoutMotion, { layoutRuleClasses, namesLayoutTransition, type LayoutBox, type LayoutChanges, type LayoutStart } from "../../../../spark-dom/src/classes/LayoutMotion";
 import PresencePlayer from "../../../../spark-dom/src/classes/PresencePlayer";
 import { createImageElement } from "../../../../spark-dom/src/utils/createImageElement";
-import { copyPictureState, endTravelsWithin, haltPicture, placePicture, scheduleTravel, travelPicture } from "../../../../spark-dom/src/utils/placePicture";
+import { endTravelsWithin, haltPicture, movePictureState, placePicture, scheduleTravel, travelPicture } from "../../../../spark-dom/src/utils/placePicture";
 import {
   createCutsceneElement,
   createVideoElement,
@@ -2261,12 +2261,13 @@ export default class UIManager extends Manager {
       span.__sdSrcs = old.__sdSrcs;
       span.__sdPicture = (old as PictureSpan & { __sdPicture?: string }).__sdPicture;
       setShown(span, shownOf(old));
-      copyPictureState(old, span);
+      movePictureState(old, span);
       if (this._clearing.delete(old)) {
         this._clearing.add(span);
       }
       if (staged) {
         staged.release();
+        this._adopted.push(staged);
       } else {
         const group = groups.get(redraw.group) ?? new MorphGroup();
         groups.set(redraw.group, group);
@@ -2535,6 +2536,7 @@ export default class UIManager extends Manager {
     };
     const shown = this.writeTargets(target, elements).filter((el) => el.isConnected);
     const shownIds = new Set(shown.map((el) => (el as any).__sdId as string | undefined));
+    const created = this.createdTargets(target, elements, made);
     const slots = shown.map((targetEl) => {
       const id = (targetEl as any).__sdId ?? target;
       const existing = this.pictureTargets(targetEl).flatMap(({ els, property }) =>
@@ -2542,8 +2544,8 @@ export default class UIManager extends Manager {
       );
       return [...existing, ...createdUnder(id, existing)];
     });
-    for (const [id, { name }] of made) {
-      if (name.includes(target) && !shownIds.has(id)) {
+    for (const id of created) {
+      if (!shownIds.has(id)) {
         slots.push(createdUnder(id, []));
       }
     }
@@ -2597,7 +2599,8 @@ export default class UIManager extends Manager {
     target: string,
     instruction: WriteImageInstruction,
     instructions: readonly WriteImageInstruction[],
-    ops: readonly IMessage[] = [],
+    ops: readonly IMessage[] = this._beatOps,
+    elements?: string[],
   ): { zoom: number; scale: number } {
     const known = this._reaches.get(instruction);
     if (known) {
@@ -2613,51 +2616,75 @@ export default class UIManager extends Manager {
       scale: Math.max(
         1,
         ahead?.scale ?? 1,
-        keyframeScale(content?.enterAnimations ?? []) * Math.max(...shown.map((each) => this.slotScale(target, each))) * this.beatScale(target, ops),
+        keyframeScale(content?.enterAnimations ?? []) * Math.max(...shown.map((each) => this.slotScale(target, each))) * this.beatScale(target, elements, ops),
       ),
     };
     this._reaches.set(instruction, reach);
     return reach;
   }
 
-  protected createdIn(ops: readonly IMessage[]): Map<string, { parent: string | null; name: string[] }> {
-    const made = new Map<string, { parent: string | null; name: string[] }>();
+  protected createdIn(ops: readonly IMessage[]): Map<string, { parent: string | null; name: string[]; className: string }> {
+    const made = new Map<string, { parent: string | null; name: string[]; className: string }>();
     for (const op of ops) {
       if (CreateElementMessage.type.isRequest(op as RequestMessage)) {
         const { element, parent, name } = (op as RequestMessage<string, { element: string; parent: string | null; name: string }>).params;
-        made.set(element, { parent, name: (name ?? "").split(" ") });
+        made.set(element, { parent, name: (name ?? "").split(" ").filter(Boolean), className: name ?? "" });
       }
     }
     return made;
   }
 
-  protected beatScale(target: string, ops: readonly IMessage[]): number {
+  protected createdTargets(target: string, elements: string[] | undefined, made: ReturnType<UIManager["createdIn"]>): string[] {
+    if (elements) {
+      return elements.filter((id) => made.has(id));
+    }
+    const [name, instance] = target.split("#");
+    const classes = (name ?? "").split(" ").filter(Boolean);
+    if (classes.length === 0) {
+      return [];
+    }
+    const classed = [...made].filter(([, child]) => classes.every((part) => child.name.includes(part)));
+    const named = classed.filter(([, child]) => child.className === name);
+    const matches = (named.length > 0 ? named : classed).map(([id]) => id);
+    if (instance === undefined) {
+      return matches;
+    }
+    const index = Number(instance) - this.findTargetElements(name!).length;
+    return Number.isInteger(index) && index >= 0 && index < matches.length ? [matches[index]!] : [];
+  }
+
+  protected beatScale(target: string, elements: string[] | undefined, ops: readonly IMessage[]): number {
     const effects = ops.flatMap((op) => (AnimateElementsMessage.type.isRequest(op as RequestMessage) ? (op as RequestMessage<string, AnimateElementsParams>).params.effects : []));
     if (effects.length === 0) {
       return 1;
     }
     const made = this.createdIn(ops);
-    const holders = new Set<string>();
-    const hold = (id: string | undefined) => {
-      for (let at = id; at && !holders.has(at); ) {
-        holders.add(at);
-        const created = made.get(at);
-        if (created) {
-          at = created.parent ?? undefined;
-          continue;
+    const chainOf = (start: string | Element): Set<string> => {
+      const ids = new Set<string>();
+      let id = typeof start === "string" ? start : undefined;
+      while (id && made.has(id) && !ids.has(id)) {
+        ids.add(id);
+        id = made.get(id)!.parent ?? undefined;
+      }
+      if (id) {
+        ids.add(id);
+      }
+      for (let el = typeof start === "string" ? (id ? this.getElement(id)?.parentElement : undefined) : start; el; el = el.parentElement) {
+        const sdId = (el as Element & { __sdId?: string }).__sdId;
+        if (sdId) {
+          ids.add(sdId);
         }
-        at = (this.getElement(at)?.parentElement as (HTMLElement & { __sdId?: string }) | null)?.__sdId;
       }
+      return ids;
     };
-    for (const el of this.findTargetElements(target).filter((el) => el.isConnected)) {
-      hold((el as HTMLElement & { __sdId?: string }).__sdId);
-    }
-    for (const [id, { name }] of made) {
-      if (name.includes(target)) {
-        hold(id);
-      }
-    }
-    return effects.reduce((product, effect) => (holders.has(effect.element) ? product * keyframeScale(effect.animations) : product), 1);
+    const chains = [
+      ...this.writeTargets(target, elements).filter((el) => el.isConnected).map((el) => chainOf(el)),
+      ...this.createdTargets(target, elements, made).map((id) => chainOf(id)),
+    ];
+    return chains.reduce(
+      (most, chain) => Math.max(most, effects.reduce((product, effect) => (chain.has(effect.element) ? product * keyframeScale(effect.animations) : product), 1)),
+      1,
+    );
   }
 
   protected slotScale(target: string, instruction: WriteImageInstruction): number {
@@ -2715,7 +2742,7 @@ export default class UIManager extends Manager {
       const { target, elements, instructions } = write.params;
       for (const instruction of instructions.filter(drawsPicture)) {
         const content = instruction.content!;
-        const reach = this.pictureReach(target, instruction, instructions, all);
+        const reach = this.pictureReach(target, instruction, instructions, all, elements);
         const entries = this.stagedSlots(target, elements, all).flatMap((slots) => this.stageLayers(content, slots, reach));
         if (entries.length === 0) {
           continue;
@@ -2737,7 +2764,7 @@ export default class UIManager extends Manager {
       for (const instruction of instructions.filter(drawsPicture)) {
         const content = instruction.content!;
         const picture = pictureKey(target, content);
-        const reach = this.pictureReach(target, instruction, instructions, all);
+        const reach = this.pictureReach(target, instruction, instructions, all, elements);
         const key = `${picture}|${reach.zoom}|${reach.scale}`;
         if (staged.has(key)) {
           continue;
@@ -3325,7 +3352,7 @@ export default class UIManager extends Manager {
       veil && overlay
         ? new WeakSet<Element>(Array.from(overlay.querySelectorAll("*")).filter((el) => !staged || !this.withinStaged(el)))
         : undefined;
-    const gated = !before && this.gatesBeat();
+    const gated = !before;
     if (gated) {
       this._hold.gate();
     }
@@ -3353,10 +3380,6 @@ export default class UIManager extends Manager {
   }
 
   protected _unfired?: { fire: () => void; drop: () => void };
-
-  protected gatesBeat(): boolean {
-    return true;
-  }
 
   protected armFire(params: BeatParams, now: boolean) {
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -3407,7 +3430,18 @@ export default class UIManager extends Manager {
     view.requestAnimationFrame(frame);
   }
 
+  protected _beatOps: readonly IMessage[] = [];
+
   protected applyBeatOps(params: BeatParams, ops: IMessage[], plan: Map<IMessage, WriteDecision>): boolean {
+    this._beatOps = ops;
+    try {
+      return this.applyBeatOpsNow(params, ops, plan);
+    } finally {
+      this._beatOps = [];
+    }
+  }
+
+  protected applyBeatOpsNow(params: BeatParams, ops: IMessage[], plan: Map<IMessage, WriteDecision>): boolean {
     this.showRedraws();
     const layouts = this.measureLayouts(params, ops);
     let revealed = this.revealStaged(params);
@@ -4927,11 +4961,6 @@ export default class UIManager extends Manager {
         (targetEl as any).__sdAllRev = (targetEl as any).__sdLeafRev ?? 0;
       }
     }
-    if (!this.revealsText()) {
-      enter.length = 0;
-      enterNow.length = 0;
-      waiting.length = 0;
-    }
     const settle = (reveal: ReturnType<AnimationPlayer["add"]>[number]) =>
       this.settleReveal(reveal);
     const shownNow = new AnimationPlayer(this._theme, this._hold);
@@ -4969,10 +4998,6 @@ export default class UIManager extends Manager {
       );
     }
     await showing;
-  }
-
-  protected revealsText(): boolean {
-    return true;
   }
 
   protected startHeldReveal(targetEls: HTMLElement[], startTime?: number) {
@@ -5480,7 +5505,7 @@ export default class UIManager extends Manager {
                 morphGroup,
                 pictures,
                 false,
-                { reach: this.pictureReach(target, instruction, instructions) },
+                { reach: this.pictureReach(target, instruction, instructions, this._beatOps, elements) },
               );
             }
             if (instruction.control === "show") {

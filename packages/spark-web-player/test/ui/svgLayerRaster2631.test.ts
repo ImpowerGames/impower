@@ -220,6 +220,19 @@ describe("an SVG layer file without plays of its own is rasterized at the canvas
     expect(drawn()).toEqual(["/base.png", "raster 260x140", "/hair.png"]);
   });
 
+  test("an SVG layer whose viewBox has another shape than its size is drawn once, from its viewBox content at the fixed size", async () => {
+    const calls: string[] = [];
+    const fit = { width: 200, height: 100, alignX: 1, alignY: 0.5, slice: false };
+    const { canvas, drawn } = picture({ vector: { text: SVG, viewBox: true, fit } as never }, async (width, height) => {
+      calls.push(`${width}x${height}`);
+      return raster(width, height);
+    });
+    await settle(() => !!canvas() && calls.length >= 1);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(calls).toEqual(["260x130"]);
+    expect(drawn()).toEqual(["/base.png", "raster 260x130", "/hair.png"]);
+  });
+
   test("a resize recomposes the canvas at its new size from the raster it has, decodes nothing again, and dispose releases the raster", async () => {
     const made: ReturnType<typeof raster>[] = [];
     const { playback, span, canvas, drawn, resize } = picture({ vector: { text: SVG, viewBox: true } }, async (width, height) => {

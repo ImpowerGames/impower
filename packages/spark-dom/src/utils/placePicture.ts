@@ -95,7 +95,6 @@ interface ScheduledTravel {
   write: object;
   startsAt: () => number;
   stop: () => void;
-  played?: PlayedTravel;
 }
 
 const travels = new WeakMap<Element, Travel>();
@@ -103,6 +102,14 @@ const travels = new WeakMap<Element, Travel>();
 const scheduled = new WeakMap<Element, ScheduledTravel[]>();
 
 const resting = new WeakMap<Element, PictureView>();
+
+const movedTo = new WeakMap<Element, HTMLElement>();
+
+const currentOf = (el: HTMLElement): HTMLElement => {
+  let at = el;
+  for (let next = movedTo.get(at); next && next !== el; next = movedTo.get(at)) at = next;
+  return at;
+};
 
 const startOf = (el: Element, travel: PlayedTravel): number => {
   const start = travel.animation.startTime ?? el.ownerDocument.timeline?.currentTime ?? 0;
@@ -218,27 +225,23 @@ export const placePicture = (
   writePlacement(el, getPicturePlacement(framing));
 };
 
-export const copyPictureState = (from: Element, to: Element) => {
+export const movePictureState = (from: HTMLElement, to: HTMLElement) => {
   const view = resting.get(from);
   if (view) {
     resting.set(to, view);
   }
+  const travel = travels.get(from);
+  if (travel) {
+    travels.delete(from);
+    travels.set(to, travel);
+  }
   const pending = scheduled.get(from);
   if (pending) {
-    scheduled.set(
-      to,
-      pending.map((travel) => {
-        const at = travel.startsAt();
-        return { to: travel.to, write: travel.write, startsAt: () => at, stop: () => {} };
-      }),
-    );
+    scheduled.delete(from);
+    scheduled.set(to, pending);
   }
+  movedTo.set(from, to);
 };
-
-export const travelAnimations = (el: Element): Animation[] => [
-  ...(travels.has(el) ? [travels.get(el)!.animation] : []),
-  ...(scheduled.get(el) ?? []).flatMap((travel) => (travel.played ? [travel.played.animation] : [])),
-];
 
 export const haltPicture = (el: HTMLElement) => {
   if (!travels.has(el) && !scheduled.has(el)) {
@@ -295,10 +298,10 @@ export const scheduleTravel = (
     write,
     startsAt: () => startOf(el, travel),
     stop: () => stop(travel),
-    played: travel,
   };
   scheduled.set(el, [...(scheduled.get(el) ?? []), pending]);
   return () => {
+    el = currentOf(el);
     const waiting = scheduled.get(el) ?? [];
     if (!waiting.includes(pending)) {
       return;

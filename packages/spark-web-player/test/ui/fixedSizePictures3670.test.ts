@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import type { LayeredPicture, WriteImageParams } from "@impower/spark-engine/src/game/modules/ui/classes/messages/WriteImageMessage";
 import { pictureViewOf } from "../../../spark-dom/src/utils/placePicture";
-import { MorphPlayback, type PictureBitmap, type PictureCanvasContext } from "../../src/app/morph/MorphPlayback";
+import { fixedSize, MorphPlayback, type PictureBitmap, type PictureCanvasContext } from "../../src/app/morph/MorphPlayback";
 import type { SvgLayerRaster } from "../../src/app/morph/svgLayerFile";
 import { createDOMHarness, untilShown } from "./domTestHarness";
 
@@ -187,5 +187,28 @@ describe("a picture is drawn at a fixed size: its art fitted into the screen in 
     expect(doc.querySelectorAll(".backdrop")).toHaveLength(1);
     t.asked[0]!.resolve({ image: { src: "raster" } as never, release: () => {} });
     await until(() => t.events.includes("applied"), "the beat");
+  });
+});
+
+describe("the fixed size holds at its limits (#3670)", () => {
+  const view = (devicePixelRatio: number, width: number, height: number) => ({ devicePixelRatio, screen: { width, height } }) as Window & typeof globalThis;
+  const MAX = 4096 * 4096;
+
+  test("a picture far wider than tall never takes more than 4096 by 4096 pixels", () => {
+    const size = fixedSize({ width: 1e9, height: 1 }, view(1, 10000, 10000), 10000);
+    expect(size.width * size.height).toBeLessThanOrEqual(MAX);
+    expect(size.height).toBeGreaterThanOrEqual(1);
+  });
+
+  test("a picture smaller than a pixel is still fitted into the screen", () => {
+    expect(fixedSize({ width: 0.5, height: 0.5 }, view(1, 1000, 1000))).toEqual({ width: 1000, height: 1000 });
+  });
+
+  test("a pixel ratio that is not a finite number counts as one", () => {
+    expect(fixedSize({ width: 160, height: 90 }, view(Infinity, 800, 450))).toEqual({ width: 800, height: 450 });
+  });
+
+  test("an exact fit at a fractional pixel ratio is not cut short by a pixel", () => {
+    expect(fixedSize({ width: 283, height: 283 }, view(1.15, 1000, 1000))).toEqual({ width: 1150, height: 1150 });
   });
 });

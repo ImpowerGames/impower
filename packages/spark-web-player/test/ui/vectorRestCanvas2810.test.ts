@@ -579,6 +579,49 @@ describe("a beat's created targets are made and shown with the beat (#2810)", ()
     await until(() => t.rasters.length === 1, "the raster");
     expect([t.rasters[0]!.width, t.rasters[0]!.height]).toEqual([fixed(2).width, fixed(2).height]);
   });
+
+  test("a target the beat makes with several class names and then scales up is drawn at its fixed size for that scale, and shown in it", async () => {
+    const t = await setup({ holdRasters: true });
+    const stage = t.h.overlay.querySelector(".stage") as HTMLElement & { __sdId?: string };
+    const double = { ...grow, $name: "double", keyframes: [{ scale: "1" }, { scale: "2" }] } as unknown as Animation;
+    t.beat([show("plaque hero", "emblem", ["/src/emblem.svg"])], 80, [
+      { method: "ui/create", params: { parent: stage.__sdId, element: "made-hero", type: "div", name: "plaque hero", breakpoints: {} } },
+      { method: "ui/create", params: { parent: "made-hero", element: "made-hero-image", type: "div", name: "image", breakpoints: {} } },
+      { method: "ui/animate", params: { effects: [{ element: "made-hero", animations: [double] }] } },
+    ]);
+    await until(() => t.rasters.length === 1, "the raster");
+    expect([t.rasters[0]!.width, t.rasters[0]!.height]).toEqual([fixed(2).width, fixed(2).height]);
+    t.rasters[0]!.resolve(raster(t.rasters[0]!.src, t.rasters[0]!.width, t.rasters[0]!.height));
+    await until(() => t.events.includes("applied"), "the beat");
+    expect(t.h.overlay.querySelector(".hero > .image > .instance")?.shadowRoot?.querySelector("canvas")).not.toBeNull();
+  });
+
+  test("a target the beat makes and names by element is drawn at its fixed size for the scale the beat gives it", async () => {
+    const t = await setup({ holdRasters: true });
+    const stage = t.h.overlay.querySelector(".stage") as HTMLElement & { __sdId?: string };
+    const double = { ...grow, $name: "double", keyframes: [{ scale: "1" }, { scale: "2" }] } as unknown as Animation;
+    t.beat([{ ...show("portrait", "emblem", ["/src/emblem.svg"]), elements: ["made-plaque"] }], 82, [
+      ...plaque(stage.__sdId!),
+      { method: "ui/animate", params: { effects: [{ element: "made-plaque", animations: [double] }] } },
+    ]);
+    await until(() => t.rasters.length === 1, "the raster");
+    expect([t.rasters[0]!.width, t.rasters[0]!.height]).toEqual([fixed(2).width, fixed(2).height]);
+  });
+
+  test("two targets the beat makes and scales up side by side draw the picture at the larger scale, not at both scales multiplied", async () => {
+    const t = await setup({ holdRasters: true });
+    const stage = t.h.overlay.querySelector(".stage") as HTMLElement & { __sdId?: string };
+    const double = { ...grow, $name: "double", keyframes: [{ scale: "1" }, { scale: "2" }] } as unknown as Animation;
+    t.beat([show("plaque", "emblem", ["/src/emblem.svg"])], 84, [
+      ...plaque(stage.__sdId!),
+      { method: "ui/create", params: { parent: stage.__sdId, element: "made-plaque-2", type: "div", name: "plaque", breakpoints: {} } },
+      { method: "ui/create", params: { parent: "made-plaque-2", element: "made-plaque-2-image", type: "div", name: "image", breakpoints: {} } },
+      { method: "ui/animate", params: { effects: [{ element: "made-plaque", animations: [double] }, { element: "made-plaque-2", animations: [double] }] } },
+    ]);
+    await until(() => t.rasters.length >= 1, "the raster");
+    await flushMicrotasks(20);
+    expect(t.rasters.map(({ width, height }) => [width, height])).toEqual([[fixed(2).width, fixed(2).height]]);
+  });
 });
 
 const shown = async (t: Awaited<ReturnType<typeof setup>>, line: number) => {
@@ -758,6 +801,24 @@ describe("a vector picture in an element the beat reveals or creates (#2810)", (
     const painted = t.shownPaints("sigil");
     await new Promise((resolve) => setTimeout(resolve, 400));
     expect(t.shownPaints("sigil")).toEqual(painted);
+    expect(t.rasters).toHaveLength(1);
+  });
+
+  test("in an element that stays hidden, it is placed when a later beat shows the element, at the scale the page's styles give it there", async () => {
+    const t = await setup({ holdRasters: true, stretchOf: (el) => (el.ownerDocument.body.contains(el) ? undefined : { x: 1, y: 1 }) });
+    const sigil = t.h.overlay.querySelector(".sigil") as HTMLElement & { __sdId?: string };
+    sigil.style.setProperty("display", "none");
+    t.beat([show("sigil", "emblem", ["/src/emblem.svg"])], 22);
+    await until(() => t.rasters.length === 1, "the raster to be asked for");
+    const asked = t.rasters[0]!;
+    asked.resolve(raster(asked.src, asked.width, asked.height));
+    await until(() => t.events.includes("applied"), "the beat");
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    t.beat([], 24, [{ method: "ui/update", params: { element: sigil.__sdId, style: { display: null }, breakpoints: {} } }]);
+    await until(() => applied(t) === 2, "the beat that shows it");
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    const canvas = t.canvasOf("sigil")!;
+    expect([canvas.width, canvas.height]).toEqual(composed(BOX.width, BOX.height));
     expect(t.rasters).toHaveLength(1);
   });
 

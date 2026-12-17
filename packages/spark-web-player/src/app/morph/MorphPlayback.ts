@@ -685,18 +685,28 @@ const restFrame = (): MorphFrameState => ({
 const MAX_CANVAS_PIXELS = 4096 * 4096;
 
 export function fixedSize(natural: { width: number; height: number }, view: (Window & typeof globalThis) | null | undefined, reach = 1): { width: number; height: number } {
-  const dpr = view?.devicePixelRatio && view.devicePixelRatio > 0 ? view.devicePixelRatio : 1;
+  const positive = (value: number | undefined) => value !== undefined && Number.isFinite(value) && value > 0;
+  const dpr = positive(view?.devicePixelRatio) ? view!.devicePixelRatio : 1;
+  const width = positive(natural.width) ? natural.width : 1;
+  const height = positive(natural.height) ? natural.height : 1;
   const screen = view?.screen;
-  const across = screen && screen.width > 0 ? screen.width * dpr : natural.width;
-  const down = screen && screen.height > 0 ? screen.height * dpr : natural.height;
-  const fit = Math.min(across / Math.max(1, natural.width), down / Math.max(1, natural.height)) * Math.max(1, Number.isFinite(reach) ? reach : 1);
-  return cappedSize(natural.width * fit, natural.height * fit);
+  const across = screen && positive(screen.width) ? screen.width * dpr : width;
+  const down = screen && positive(screen.height) ? screen.height * dpr : height;
+  const fit = Math.min(across / width, down / height) * Math.max(1, Number.isFinite(reach) ? reach : 1);
+  return cappedSize(width * fit, height * fit);
 }
 
-function cappedSize(width: number, height: number): { width: number; height: number } {
-  const area = Math.max(1, width) * Math.max(1, height);
-  const shrink = area > MAX_CANVAS_PIXELS ? Math.sqrt(MAX_CANVAS_PIXELS / area) : 1;
-  return { width: Math.max(1, Math.floor(Math.max(1, width) * shrink)), height: Math.max(1, Math.floor(Math.max(1, height) * shrink)) };
+export function cappedSize(width: number, height: number): { width: number; height: number } {
+  const wide = Number.isFinite(width) ? Math.max(1, width) : MAX_CANVAS_PIXELS;
+  const tall = Number.isFinite(height) ? Math.max(1, height) : MAX_CANVAS_PIXELS;
+  const shrink = wide * tall > MAX_CANVAS_PIXELS ? Math.sqrt(MAX_CANVAS_PIXELS / (wide * tall)) : 1;
+  let across = Math.max(1, Math.floor(wide * shrink + 1e-6));
+  let down = Math.max(1, Math.floor(tall * shrink + 1e-6));
+  if (across * down > MAX_CANVAS_PIXELS) {
+    if (across >= down) across = Math.max(1, Math.floor(MAX_CANVAS_PIXELS / down));
+    else down = Math.max(1, Math.floor(MAX_CANVAS_PIXELS / across));
+  }
+  return { width: across, height: down };
 }
 
 const HOST_STYLE = "position:absolute;inset:0;overflow:hidden;pointer-events:none;mix-blend-mode:normal";
@@ -1814,7 +1824,11 @@ export class MorphLayer {
   }
 
   restyled(): boolean {
-    return this.styleKey() !== this.styled;
+    const computed = this.computed();
+    if (this.styleKey(computed) !== this.styled) return true;
+    if (!this.remeasure) return false;
+    const area = this.areaOf(computed);
+    return area.width > 0 && area.height > 0;
   }
 
   get live(): boolean {
@@ -1916,12 +1930,16 @@ export class MorphLayer {
     for (const still of this.stills) if (still.canvases) this.sizeObjects(still);
     const area = this.areaOf(this.computed());
     if (!(area.width > 0 && area.height > 0)) {
+      this.remeasure = true;
+      this.layout();
       this.playback.watchShown();
       return;
     }
     this.measureStyle();
     this.relayout();
   }
+
+  protected remeasure = false;
 
   protected continuation(image: ImageState): { ref: MorphRef; turned: boolean; offset: number; layer: MorphLayer; image: ImageState } | undefined {
     const [entry, extra] = image.plays;
@@ -2509,16 +2527,16 @@ export class MorphLayer {
       image.broken = true;
       return;
     }
-    const first = this.rasterSize({ width, height });
     const doc = this.span.ownerDocument;
     const made = await Promise.all(
       [...bitmaps]
         .filter(([, bitmap]) => bitmap.vector)
         .map(async ([index, bitmap]) => {
+          const size = this.vectorRasterSize(bitmap);
           const raster = await this.playback
-            .raster(bitmap.vector!, { width: bitmap.width, height: bitmap.height }, first.width, first.height, doc, this.forecast, false, this.notes)
+            .raster(bitmap.vector!, { width: bitmap.width, height: bitmap.height }, size.width, size.height, doc, this.forecast, false, this.notes)
             .catch(() => undefined);
-          return [index, raster] as const;
+          return [index, raster, size] as const;
         }),
     );
     const current = image.loading?.artifact === artifact;
@@ -2533,7 +2551,7 @@ export class MorphLayer {
       return;
     }
     const rasters = new Map<number, FileRaster>();
-    for (const [index, raster] of made) rasters.set(index, { image: raster!.image, release: raster!.release, ...first });
+    for (const [index, raster, size] of made) rasters.set(index, { image: raster!.image, release: raster!.release, ...size });
     image.files = { model, bitmaps, width, height, rasters };
   }
 
@@ -2649,9 +2667,10 @@ export class MorphLayer {
   protected maskSized = false;
 
   protected resizeMask() {
-    if (!this.maskSized) return;
-    this.span.style.removeProperty("mask-size");
-    this.maskSized = false;
+    if (this.maskSized) {
+      this.span.style.removeProperty("mask-size");
+      this.maskSized = false;
+    }
     this.keepIntrinsicSize(this.outlineSizes());
   }
 
@@ -2734,8 +2753,9 @@ export class MorphLayer {
       }
       if (!raster?.image) return undefined;
       sources.push({ ...bitmap, image: raster.image, box: undefined });
-      width = Math.max(width, raster.width);
-      height = Math.max(height, raster.height);
+      const size = bitmap.vector.fit ? this.rasterSize(bitmap) : raster;
+      width = Math.max(width, size.width);
+      height = Math.max(height, size.height);
     }
     if (!(width > 0 && height > 0)) {
       const shrink = files.width * files.height > MAX_CANVAS_PIXELS ? Math.sqrt(MAX_CANVAS_PIXELS / (files.width * files.height)) : 1;
@@ -3295,7 +3315,7 @@ export class MorphLayer {
         let source: CanvasImageSource | undefined = bitmap.image;
         let sourceWidth = raster?.width ?? bitmap.width;
         let sourceHeight = raster?.height ?? bitmap.height;
-        if (gapped || bitmap.box) {
+        if (gapped || bitmap.box || fittedDraw(bitmap.vector?.fit, { width: sourceWidth, height: sourceHeight }, 0, 0, pattern.tile.width, pattern.tile.height)) {
           const cell = doc.createElement("canvas");
           cell.width = Math.max(1, Math.round(periodX));
           cell.height = Math.max(1, Math.round(periodY));
@@ -3415,14 +3435,20 @@ export class MorphLayer {
       const want = still.rasters.get(poses.index)?.want;
       return want ? [want] : [];
     }
+    const size = this.canvasPoseSize(poses);
+    return size ? [size] : [];
+  }
+
+  protected canvasPoseSize(poses: PoseFrames): { width: number; height: number } | undefined {
     const files = poses.image.files;
-    return files && poses.image.canvas ? [this.rasterSize(files)] : [];
+    if (!files || !poses.image.canvas) return undefined;
+    const bitmap = files.bitmaps.get(poses.index);
+    return bitmap?.vector ? this.vectorRasterSize(bitmap) : this.rasterSize(files);
   }
 
   protected poseShown(poses: PoseFrames): { drawn?: { width: number; height: number }; want?: { width: number; height: number } } {
     if (!poses.still) {
-      const files = poses.image.files;
-      const size = files && poses.image.canvas ? this.rasterSize(files) : undefined;
+      const size = this.canvasPoseSize(poses);
       return size ? { drawn: size, want: size } : {};
     }
     const raster = poses.still.rasters.get(poses.index);
@@ -4069,13 +4095,21 @@ export class MorphLayer {
     this.isolateBackground(computed, frame);
     const area = this.areaOf(computed);
     const arealess = !(area.width > 0 && area.height > 0);
-    if (arealess && this.placed) return;
+    if (arealess && this.placed) {
+      this.styled = this.styleKey(computed);
+      this.remeasure = true;
+      return;
+    }
     this.arealess = arealess;
     if (this.arealess) {
       this.checkDrawn();
       return;
     }
     this.placed = true;
+    if (this.remeasure) {
+      this.remeasure = false;
+      this.measureStyle();
+    }
     const rendering = computed?.getPropertyValue("image-rendering") ?? "";
     const smooth = rendering !== "pixelated" && rendering !== "crisp-edges";
     for (const view of [...this.stills.flatMap((still) => still.canvases ?? []), ...this.images.map((image) => image.canvas)]) {
