@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+import { inheritDefaults } from "../../src/compiler/context/inheritDefaults";
 import { overlayStructs } from "../../src/compiler/utils/buildContextFromStory";
 
 const compileContext = (text: string): Record<string, any> => {
@@ -45,7 +46,7 @@ describe("restyling a builtin style keeps the author's rule order", () => {
   });
 
   it("orders a merged rule inside a merged rule as the author wrote it", () => {
-    const style = new SparkdownCompiler().inheritDefaults(
+    const style = inheritDefaults(
       {
         font_size: "1.875rem",
         "@screen_size(sm)": { ":hover": { top: "1%" }, font_size: "1.5rem" },
@@ -66,7 +67,7 @@ describe("restyling a builtin style keeps the author's rule order", () => {
   });
 
   it("keeps a scalar override in the builtin's slot", () => {
-    const style = new SparkdownCompiler().inheritDefaults(
+    const style = inheritDefaults(
       { font_size: "1.875rem", "@screen_size(sm)": { font_size: "1.5rem" }, gap: "8px" },
       { font_size: "2rem" },
       true,

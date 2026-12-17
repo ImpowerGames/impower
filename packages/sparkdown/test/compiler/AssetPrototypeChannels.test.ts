@@ -50,7 +50,7 @@ describe("prototype-named assets across the player boundary (#1762)", () => {
   it.each(names)("resolves a filtered look whose bare root is %s.png", name => {
     const { program, src } = compileAsset("image", name);
     const assets = transfer(program);
-    const look = { $type: "filtered_image", $name: "look", image: { $type: "", $name: name }, attributes: [] };
+    const look = { $type: "filteredimage", $name: "look", image: { $type: "", $name: name }, attributes: [] };
     expect(resolveImageLayers(assets, look).map(layer => layer.src)).toEqual([src]);
     expect(filterImage(assets, look).src).toBe(src);
   });
@@ -65,7 +65,7 @@ describe("prototype-named assets across the player boundary (#1762)", () => {
   });
 
   it.each(names.slice(1))("does not resolve an absent asset called %s from a prototype", name => {
-    const assets = { image: {}, filtered_image: {}, layered_image: {} };
+    const assets = { image: {}, filteredimage: {}, layeredimage: {} };
     expect(resolveImageReference(assets, { $type: "", $name: name })).toBeUndefined();
     expect(resolveImageReference(assets, { $type: "image", $name: name })).toBeUndefined();
   });

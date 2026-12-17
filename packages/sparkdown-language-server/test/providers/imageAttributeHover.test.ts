@@ -9,9 +9,9 @@ describe("attribute directive hover", () => {
     documents.set({ textDocument: { uri, text: "[[mia:hat]]", version: 1, languageId: "sparkdown" } });
     const program = { context: {
       image: { mia: { $type: "image", $name: "mia", ext: "svg", data: '<svg xmlns="http://www.w3.org/2000/svg"><g data-name="hat.on" id="hat-layer"/></svg>' } },
-      filtered_image: {
-        mia: { $type: "filtered_image", $name: "mia", image: { $type: "image", $name: "mia" }, attributes: [] },
-        "mia:hat": { $type: "filtered_image", $name: "mia hat", image: { $name: "mia" }, attributes: ["hat"] },
+      filteredimage: {
+        mia: { $type: "filteredimage", $name: "mia", image: { $type: "image", $name: "mia" }, attributes: [] },
+        "mia:hat": { $type: "filteredimage", $name: "mia hat", image: { $name: "mia" }, attributes: ["hat"] },
       },
     } } as any;
     const hover = await getHover(documents.get(uri), documents.tree(uri), documents.annotations(uri), program, undefined, { line: 0, character });

@@ -113,7 +113,7 @@ describe("project results reused across edits keep their inputs whole (#3393)", 
     expect(shown(program)).toEqual(fresh(session.text()));
   });
 
-  test("a story edit reuses the style images when a style reads a variable, and a change to that variable finds them again", () => {
+  test("a story edit reuses the style images when a style reads a variable, and a change to that variable finds again the images of the one style that reads it", () => {
     const session = openProject(
       ["scene main", "  A CRASH of thunder.", "end", ""].join("\n"),
       ['const pic = "bg"', "", "define style.card {", "  image = pic", "}", "", "define style.other {", '  color = "red"', "}", ""].join("\n"),
@@ -127,7 +127,7 @@ describe("project results reused across edits keep their inputs whole (#3393)", 
     expect(session.compiler.validationWorkStats["populateStyleImages"]).toMatchObject({ evaluated: 0, reused: coldWork.evaluated });
     session.replace('"bg"', '"none"', DEFINITIONS);
     const changed = session.compile();
-    expect(session.compiler.validationWorkStats["populateStyleImages"]!.evaluated).toBe(coldWork.evaluated);
+    expect(session.compiler.validationWorkStats["populateStyleImages"]!.evaluated).toBe(1);
     expect(changed.styleImages?.["card"]).toEqual({});
   });
 
@@ -221,9 +221,9 @@ describe("project results reused across edits keep their inputs whole (#3393)", 
       current = after;
       return compile();
     };
-    const first = compile().context?.["filtered_image"];
+    const first = compile().context?.["filteredimage"];
     expect(first).toBeDefined();
-    expect(apply("Hello world.", "Hello earth.").context?.["filtered_image"]).toBe(first);
+    expect(apply("Hello world.", "Hello earth.").context?.["filteredimage"]).toBe(first);
     expect(compiler.validationWorkStats["populateEngineChannels"]?.evaluated).toBe(0);
     quiet(() =>
       compiler.previewCompile({
@@ -233,7 +233,7 @@ describe("project results reused across edits keep their inputs whole (#3393)", 
         startFrom: { file: URI, line: 0 },
       } as never),
     );
-    expect(apply("Hello earth.", "Hello mars.").context?.["filtered_image"]).toBe(first);
+    expect(apply("Hello earth.", "Hello mars.").context?.["filteredimage"]).toBe(first);
     expect(compiler.validationWorkStats["populateEngineChannels"]?.evaluated).toBe(0);
   });
 });

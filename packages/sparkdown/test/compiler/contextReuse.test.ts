@@ -172,11 +172,6 @@ describe("the assembled context of an unchanged project (#654)", () => {
           2,
         ),
     },
-    {
-      name: "a declaration's value changes",
-      apply: (compiler: SparkdownCompiler, text: string) =>
-        edit(compiler, text, "store trust = 0", "store trust = 7", 2),
-    },
   ])("is rebuilt and moves the revision when $name", ({ apply }) => {
     const text = screenplay();
     const compiler = compilerFor(text);
@@ -186,6 +181,22 @@ describe("the assembled context of an unchanged project (#654)", () => {
 
     expect(builds(compiler)).toBe(2);
     expect(second.contextRevision).not.toBe(first.contextRevision);
+    expect(stable(second.context)).toBe(
+      stable(compile(compilerFor(after)).context),
+    );
+  });
+
+  it("keeps every table and the revision when a declaration no define reads changes", () => {
+    const text = screenplay();
+    const compiler = compilerFor(text);
+    const first = compile(compiler);
+    const after = edit(compiler, text, "store trust = 0", "store trust = 7", 2);
+    const second = compile(compiler);
+
+    expect(second.contextRevision).toBe(first.contextRevision);
+    for (const type of Object.keys(first.context ?? {})) {
+      expect(second.context?.[type], type).toBe(first.context?.[type]);
+    }
     expect(stable(second.context)).toBe(
       stable(compile(compilerFor(after)).context),
     );
@@ -222,8 +233,8 @@ describe("a compile's own implicit definitions (#654)", () => {
     const text = screenplay();
     const compiler = compilerFor(text);
     const first = compile(compiler);
-    expect(first.context?.["filtered_image"]?.["mia:happy"]).toBeDefined();
-    expect(first.context?.["filtered_image"]?.["mia:sad"]).toBeUndefined();
+    expect(first.context?.["filteredimage"]?.["mia:happy"]).toBeDefined();
+    expect(first.context?.["filteredimage"]?.["mia:sad"]).toBeUndefined();
 
     const withDirective = edit(
       compiler,
@@ -233,16 +244,16 @@ describe("a compile's own implicit definitions (#654)", () => {
       2,
     );
     const second = compile(compiler);
-    const added = second.context?.["filtered_image"]?.["mia:sad"];
+    const added = second.context?.["filteredimage"]?.["mia:sad"];
     expect(added).toBeDefined();
     expect(added?.["attributes"]).toEqual(["sad"]);
     expect(added?.["image"]).toBeDefined();
     expect(second.contextRevision).not.toBe(first.contextRevision);
-    expect(first.context?.["filtered_image"]?.["mia:sad"]).toBeUndefined();
+    expect(first.context?.["filteredimage"]?.["mia:sad"]).toBeUndefined();
 
     edit(compiler, withDirective, "\n[[mia:sad]]", "", 3);
     const third = compile(compiler);
-    expect(third.context?.["filtered_image"]?.["mia:sad"]).toBeUndefined();
+    expect(third.context?.["filteredimage"]?.["mia:sad"]).toBeUndefined();
     expect(third.contextRevision).toBe(first.contextRevision);
   });
 
@@ -250,7 +261,7 @@ describe("a compile's own implicit definitions (#654)", () => {
     const text = screenplay();
     const compiler = compilerFor(text);
     const canonical = compile(compiler);
-    expect(canonical.context?.["filtered_image"]?.["mia:sad"]).toBeUndefined();
+    expect(canonical.context?.["filteredimage"]?.["mia:sad"]).toBeUndefined();
     const buildsBefore = builds(compiler);
 
     const offset = text.indexOf("[[mia:happy]]");
@@ -272,14 +283,14 @@ describe("a compile's own implicit definitions (#654)", () => {
     ) as { program?: { context?: Record<string, Record<string, any>> } };
     expect(preview.program).toBeDefined();
     expect(
-      preview.program?.context?.["filtered_image"]?.["mia:sad"],
+      preview.program?.context?.["filteredimage"]?.["mia:sad"],
     ).toBeDefined();
 
     const afterPreview = compile(compiler);
     expect(
-      afterPreview.context?.["filtered_image"]?.["mia:sad"],
+      afterPreview.context?.["filteredimage"]?.["mia:sad"],
     ).toBeUndefined();
-    expect(canonical.context?.["filtered_image"]?.["mia:sad"]).toBeUndefined();
+    expect(canonical.context?.["filteredimage"]?.["mia:sad"]).toBeUndefined();
     expect(builds(compiler)).toBe(buildsBefore);
   });
 });

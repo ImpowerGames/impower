@@ -583,7 +583,7 @@ const CHOMP = `define morph.chomp {
 const SCRIPT_BODY = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 140" width="260" height="140"><path d="M0,100H260V140H0Z" fill="#358"/></svg>`;
 
 const SCRIPT = `${CHOMP}
-define layered_image.kit {
+define layeredimage.kit {
   assets = {
     ["body"] = body,
     ["face"] = bunny,

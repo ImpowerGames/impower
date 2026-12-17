@@ -102,7 +102,7 @@ describe("the close-match quick fix", () => {
       lines(
         "First beat.",
         "",
-        "define filtered_image.warm {",
+        "define filteredimage.warm {",
         `  image = image.${name}`,
         "}",
         "",

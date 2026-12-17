@@ -33,7 +33,7 @@ const messages = (program: SparkProgram) =>
 const drawn = (program: SparkProgram, type: string, name: string) =>
   decodeURIComponent(filterImage(program.context!, program.context?.[type]?.[name]).src ?? "");
 
-const LOOK = `define filtered_image.mia@party {
+const LOOK = `define filteredimage.mia@party {
   image = image.mia@night
   attributes = { "sad", "hat" }
 }
@@ -65,10 +65,10 @@ end
     expect(messages(program)).toEqual([]);
     const shown = (program.chunks?.table.directives ?? []).flatMap((directive) => directive.assets);
     expect(shown).toEqual(["mia@night", "mia@night:sad", "mia@night:hat"]);
-    expect(program.context?.["filtered_image"]?.["mia@night:sad"]?.attributes).toEqual(["sad"]);
-    expect(drawn(program, "filtered_image", "mia@night:sad")).toMatch(/id=['"]sad['"]/);
-    expect(drawn(program, "filtered_image", "mia@night:sad")).not.toMatch(/id=['"]happy['"]/);
-    expect(program.context?.["filtered_image"]?.["mia@night:hat"]?.attributes).toEqual(["hat"]);
+    expect(program.context?.["filteredimage"]?.["mia@night:sad"]?.attributes).toEqual(["sad"]);
+    expect(drawn(program, "filteredimage", "mia@night:sad")).toMatch(/id=['"]sad['"]/);
+    expect(drawn(program, "filteredimage", "mia@night:sad")).not.toMatch(/id=['"]happy['"]/);
+    expect(program.context?.["filteredimage"]?.["mia@night:hat"]?.attributes).toEqual(["hat"]);
   });
 
   it("resolves a named look built on the image, alone and in a composition", () => {
@@ -80,8 +80,8 @@ scene start
 end
 `);
     expect(messages(program)).toEqual([]);
-    expect(program.context?.["filtered_image"]?.["mia@party"]?.image).toMatchObject({ $name: "mia@night" });
-    const party = drawn(program, "filtered_image", "mia@party");
+    expect(program.context?.["filteredimage"]?.["mia@party"]?.image).toMatchObject({ $name: "mia@night" });
+    const party = drawn(program, "filteredimage", "mia@party");
     expect(party).toMatch(/id=['"]sad['"]/);
     expect(party).toMatch(/id=['"]hat['"]/);
     expect(party).not.toMatch(/id=['"]happy['"]/);
@@ -119,7 +119,7 @@ end
 
   it("records each image's thing, the part of its name before the first @", () => {
     const program = compile(`${LOOK}
-define filtered_image.mia_plain {
+define filteredimage.mia_plain {
   image = image.mia@night
 }
 `);
@@ -147,7 +147,7 @@ end
 scene start
   & word@count = count@all("abc")
   & local look = image.mia@night
-  & local party = filtered_image.mia@party
+  & local party = filteredimage.mia@party
   [[mia@party]]
   The count is {word@count}.
 end
@@ -156,10 +156,10 @@ end
   });
 
   it.each([
-    ["a doubled @", "define filtered_image.mia@@night {\n  image = image.mia@night\n}\n"],
-    ["a trailing @", "define filtered_image.mia@ {\n  image = image.mia@night\n}\n"],
-    ["a leading @", "define filtered_image.@mia {\n  image = image.mia@night\n}\n"],
-    ["a doubled @ in an as parent", "define filtered_image.mia_look as mia@@night {\n}\n"],
+    ["a doubled @", "define filteredimage.mia@@night {\n  image = image.mia@night\n}\n"],
+    ["a trailing @", "define filteredimage.mia@ {\n  image = image.mia@night\n}\n"],
+    ["a leading @", "define filteredimage.@mia {\n  image = image.mia@night\n}\n"],
+    ["a doubled @ in an as parent", "define filteredimage.mia_look as mia@@night {\n}\n"],
     ["a doubled @ in a style header", "define style.card@@x {\n  opacity = 0.5\n}\n"],
   ])("explains the @ rule when a header holds %s", (_, header) => {
     const program = compile(`${header}\nscene start\nend\n`);

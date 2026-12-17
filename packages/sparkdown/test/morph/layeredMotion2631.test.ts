@@ -8,7 +8,7 @@ import type { MorphArtifact } from "../../src/morph/types";
 const image = (name: string) => ({ $type: "image", $name: name, src: `/${name}.png`, uri: `file:///${name}.png` });
 
 const KIT = {
-  $type: "layered_image",
+  $type: "layeredimage",
   $name: "kit",
   assets: {
     base: { $name: "base" },
@@ -19,7 +19,7 @@ const KIT = {
 
 const CONTEXT = {
   image: Object.fromEntries(["base", "brows", "lids"].map((name) => [name, image(name)])),
-  layered_image: { kit: KIT },
+  layeredimage: { kit: KIT },
 };
 
 const bake = (morph: Record<string, unknown>) => {

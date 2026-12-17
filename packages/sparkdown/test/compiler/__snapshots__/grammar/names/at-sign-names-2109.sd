@@ -1,4 +1,4 @@
-define filtered_image.mia@party {
+define filteredimage.mia@party {
   image = image.mia@night
   attributes = { "happy", "hat" }
 }
