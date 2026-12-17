@@ -36,7 +36,7 @@ function compileMultiFile(
 }
 
 describe("cross-file namespace scoping", () => {
-  test("`new X()` in main resolves an X defined (as a leaf) in another script", () => {
+  test("`new X()` in main resolves a type X defined in another script", () => {
     const { errors, recorded } = compileMultiFile([
       {
         rel: "includes/defs.sd",
@@ -56,9 +56,9 @@ scene start
   done
 end
 function run()
-  local h = new Hero()
+  local h = new Base()
   host_record(h.hp)
-  host_record(h.name)
+  host_record(Base.Hero.name)
 end
 `,
       },
@@ -75,8 +75,8 @@ end
   name = "Knight"
 }
 function run()
-  host_record(Actor.Hero.name)
-  host_record(Actor.Hero.hp)
+  host_record(character.Hero.name)
+  host_record(character.Hero.hp)
 end
 `,
       },
@@ -119,7 +119,7 @@ scene start
 end
 function run()
   host_record(Orion)
-  host_record(companion.Orion.name)
+  host_record(character.Orion.name)
 end
 `,
       },

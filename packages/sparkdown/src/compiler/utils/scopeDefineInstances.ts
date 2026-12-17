@@ -19,26 +19,20 @@ export const isBlockDefine = (obj: ParsedObject): obj is VariableAssignment =>
   !obj.structDefinition &&
   !!obj.identifier?.name?.startsWith("$");
 
-export const scopedDefineKey = (
-  obj: VariableAssignment,
-  typeNames: ReadonlySet<string>,
-): string | undefined => {
-  const parentName = obj.structDefinition?.type?.name ?? "";
+export const scopedDefineKey = (obj: VariableAssignment): string | undefined => {
+  const kindName = obj.structDefinition?.type?.name ?? "";
   const bareName = obj.structDefinition?.name?.name ?? "";
-  if (!parentName || !bareName) {
+  if (!kindName || !bareName) {
     return undefined;
   }
-  return typeNames.has(bareName)
-    ? bareName
-    : `$${parentName}_${bareName}`;
+  return `$${kindName}_${bareName}`;
 };
 
 export const classifyDefine = (
   obj: VariableAssignment,
-  typeNames: ReadonlySet<string>,
   onRename?: (previous: Identifier | null) => void,
 ): boolean => {
-  const desired = scopedDefineKey(obj, typeNames);
+  const desired = scopedDefineKey(obj);
   if (desired === undefined || obj.identifier?.name === desired) {
     return false;
   }
@@ -49,7 +43,6 @@ export const classifyDefine = (
 
 export function scopeDefineInstances(
   roots: readonly ParsedObject[],
-  typeNames: ReadonlySet<string>,
   opts?: {
     skip?: ReadonlySet<ParsedObject>;
     collect?: Set<ParsedObject>;
@@ -64,7 +57,7 @@ export function scopeDefineInstances(
     const obj = stack.pop()!;
     if (isScopedDefine(obj) && !(skip && skip.has(obj))) {
       collect?.add(obj);
-      if (classifyDefine(obj, typeNames)) {
+      if (classifyDefine(obj)) {
         renamed?.push(obj);
       }
     } else if ((isRootDefine(obj) || isBlockDefine(obj)) && !(skip && skip.has(obj))) {

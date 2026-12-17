@@ -2,7 +2,7 @@
 import type { TextDocumentContentChangeEvent } from "vscode-languageserver-textdocument";
 import type { SyntaxNode, Tree } from "@lezer/common";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
-import { configDefineKind, headerTypeNode } from "../utils/defineParts";
+import { configDefineKind, headerKindNode } from "../utils/defineParts";
 import { ASSET_TYPES } from "../constants/assetTypes";
 import { resolveImageAttributes } from "../utils/filterImage";
 import { fingerprintSource } from "../utils/fingerprintSource";
@@ -159,7 +159,7 @@ import { unreachableBranches } from "../utils/unreachableBranches";
 import type { SparkdownCompilerConfig } from "../types/SparkdownCompilerConfig";
 import type { SparkdownCompilerState } from "../types/SparkdownCompilerState";
 import type { ProgramChangeSummary } from "../types/ProgramChangeSummary";
-import type { DefineSite, SparkProgram } from "../types/SparkProgram";
+import type { DefineBinding, DefineSite, SparkProgram } from "../types/SparkProgram";
 import { cloneBuiltinStructs } from "../utils/cloneBuiltinStructs";
 import { propSpan } from "../utils/propSpan";
 import { BUILT_IN_LINE_KINDS, entryTemplateWarnings } from "../utils/entryTemplates";
@@ -187,7 +187,7 @@ import {
 import { getContextEntry } from "../utils/getContextEntry";
 import { defineDeclarationAt, mapDeclarationStart, type DefinitionDeclaration } from "../utils/definitionDeclarationAt";
 import { definitionInspection } from "../utils/definitionInspections";
-import { asSynthDeclaration, declarationKind, SYNTH_TYPE, type SynthDeclaration } from "../utils/synthDeclarationAt";
+import { asSynthDeclaration, declarationKind, SYNTH_TYPE, synthBindingKey, type SynthDeclaration } from "../utils/synthDeclarationAt";
 import { invalidSynthField } from "../utils/invalidSynthField";
 import { buildDefinesContext, readProgramDefine } from "../utils/buildContextFromStory";
 import { inheritDefaults } from "../utils/applyBuiltinDefaults";
@@ -1178,17 +1178,6 @@ export class SparkdownCompiler {
     return id;
   }
 
-  protected reachesOtherDefinitionType(parent: string | undefined, programs: readonly SparkProgram[]) {
-    const visited = new Set<string>();
-    for (let type = parent; type && type !== SYNTH_TYPE && !visited.has(type);) {
-      if (definitionInspection(type)) return true;
-      visited.add(type);
-      const current: string = type;
-      type = programs.map((program) => program.defineBindings?.get(current)?.parent).find((next) => next != null);
-    }
-    return false;
-  }
-
   protected noteDocumentEdits(
     uri: string,
     contentChanges: readonly TextDocumentContentChangeEvent[],
@@ -1292,7 +1281,7 @@ export class SparkdownCompiler {
     const document = this.documents.get(uri);
     const tree = this.documents.tree(uri);
     const found = document && tree ? defineDeclarationAt(document, tree, line) : null;
-    if (!found || found.parent != null || found.name === SYNTH_TYPE) return response;
+    if (!found || found.kind != null || found.name === SYNTH_TYPE) return response;
     const declarationId = this.definitionDeclarationId(SYNTH_TYPE, uri, found.range.start, false);
     if (declarationId == null) return response;
     return { target: { ...found, declarationId, diagnostic: "The synth definition is incomplete.", unresolved: true } };
@@ -1312,7 +1301,7 @@ export class SparkdownCompiler {
     if (!selection) return { target: null };
     const owners = Array.from(programs).filter(candidate => Object.hasOwn(candidate.scripts, uri));
     const current = this.currentPrograms(uri, owners);
-    if (this.reachesOtherDefinitionType(selection.parent, current)) return { target: null };
+    if (selection.kind && selection.kind !== SYNTH_TYPE && definitionInspection(selection.kind)) return { target: null };
     const defines = (candidate: SparkProgram) => declarationKind(selection, candidate) !== "missing";
     const program = current.find(defines) ?? current[0];
     const resolving = owners.find(defines);
@@ -1320,8 +1309,8 @@ export class SparkdownCompiler {
     const declaration = asSynthDeclaration(selection, program);
     if (!declaration) {
       const missing = !program || !defines(program);
-      if (selection.parent && missing && (!program || (resolving && resolving !== program))) return { target: null, compileUri };
-      if (selection.parent && missing && program) {
+      if (selection.kind && missing && (!program || (resolving && resolving !== program))) return { target: null, compileUri };
+      if (selection.kind && missing && program) {
         const diagnostic = this.defineError(selection, document, program)?.message ??
           `The parent "${selection.parent}" does not resolve to a synth.`;
         return { target: { ...selection, diagnostic, unresolved: true } };
@@ -1341,7 +1330,7 @@ export class SparkdownCompiler {
     const hint = !diagnostic && declaration.property === "frequency" && typeof frequency === "number" && Number.isFinite(frequency)
       ? `Set pitch = { frequency = ${frequency} } to change the base pitch.` : undefined;
     const define = defineNodeAt(tree, document, declaration.range.start.line);
-    const inheritedBinding = defaultSynth || diagnostic ? undefined : this.synthParentBinding(parent!, program);
+    const inheritedBinding = defaultSynth || diagnostic ? undefined : this.synthParentBinding(parent, program);
     const defaults = getContextEntry(getCompiledPrelude().context, "synth", "$default") as Record<string, unknown> | undefined;
     const inherited = defaultSynth ? defaults : inheritedBinding ? resolve(program, inheritedBinding) : undefined;
     const dialogue = getContextEntry(program.context, "typewriter", "dialogue") ??
@@ -1363,12 +1352,11 @@ export class SparkdownCompiler {
     } };
   }
 
-  private synthBinding({ uri, name, parent, defaultSynth, range }: SynthDeclaration, program: SparkProgram): string | undefined {
+  private synthBinding({ uri, name, defaultSynth, range }: SynthDeclaration, program: SparkProgram): string | undefined {
     if (defaultSynth) return "$default";
-    return [name, `$${parent}_${name}`].find((key) => {
-      const match = program.defineBindings?.get(key);
-      return match?.parent === parent && match?.site?.uri === uri && match?.site?.line === range.start.line;
-    });
+    const key = synthBindingKey(name);
+    const site = program.defineBindings?.get(key)?.site;
+    return site?.uri === uri && site.line === range.start.line ? key : undefined;
   }
 
   private invalidSynth(synth: Record<string, unknown>): string | undefined {
@@ -1383,16 +1371,8 @@ export class SparkdownCompiler {
     const uri = program.uri;
     profile("start", this._profilerId, "validateSynthFields", uri);
     const bindings = program.defineBindings;
-    const reachesSynth = (parent: string) => {
-      const visited = new Set<string>();
-      for (let type: string | undefined = parent; type && !visited.has(type); type = bindings?.get(type)?.parent) {
-        if (type === SYNTH_TYPE) return true;
-        visited.add(type);
-      }
-      return false;
-    };
     this._passWork.pass("validateSynthFields", "keys").evaluated += bindings?.size ?? 0;
-    const sites = [...(bindings?.values() ?? [])].filter(({ parent }) => reachesSynth(parent)).map(({ site }) => site);
+    const sites = [...(bindings?.values() ?? [])].filter(({ kind }) => kind === SYNTH_TYPE).map(({ site }) => site);
     const declarations: { declaration: SynthDeclaration; document: SparkdownDocument; tree: Tree }[] = [];
     for (const site of [program.authoredDefaultSynth, ...sites]) {
       if (!site || site.uri === BUILTINS_PRELUDE_URI) continue;
@@ -1417,7 +1397,7 @@ export class SparkdownCompiler {
         const synth = binding ? resolve(binding) : undefined;
         const message = synth ? this.invalidSynth(synth) : undefined;
         if (!message) continue;
-        const parentBinding = declaration.defaultSynth ? undefined : this.synthParentBinding(declaration.parent!, program);
+        const parentBinding = declaration.defaultSynth ? undefined : this.synthParentBinding(declaration.parent, program);
         const parentSynth = parentBinding ? resolve(parentBinding) : undefined;
         if (parentSynth && this.invalidSynth(parentSynth) === message) continue;
         const header = defineNodeAt(tree, document, declaration.range.start.line)?.getChild("LuauDefine_begin");
@@ -1432,21 +1412,10 @@ export class SparkdownCompiler {
     profile("end", this._profilerId, "validateSynthFields", uri);
   }
 
-  private synthParentBinding(parent: string, program: SparkProgram): string | undefined {
-    if (parent === SYNTH_TYPE) return "$default";
-    const bindings = program.defineBindings;
-    if (!bindings) return undefined;
-    const reachesSynth = (key: string) => {
-      const visited = new Set<string>();
-      for (let type = bindings.get(key)?.parent; type; type = bindings.get(type)?.parent) {
-        if (type === SYNTH_TYPE) return true;
-        if (visited.has(type)) return false;
-        visited.add(type);
-      }
-      return false;
-    };
-    const candidates = [parent, ...[...bindings.keys()].filter((key) => key.startsWith("$") && key.endsWith(`_${parent}`))];
-    return candidates.find((key) => bindings.has(key) && reachesSynth(key));
+  private synthParentBinding(parent: string | undefined, program: SparkProgram): string | undefined {
+    if (!parent) return "$default";
+    const key = synthBindingKey(parent);
+    return program.defineBindings?.has(key) ? key : undefined;
   }
 
   editDefinition({ type, uri, version, line, name, operations }: EditDefinitionParams): DefinitionEditResult {
@@ -1488,13 +1457,15 @@ export class SparkdownCompiler {
   }
 
   private inheritedSynthError(declaration: SynthDeclaration, program: SparkProgram) {
-    for (let name = declaration.parent; name;) {
-      const binding = program.defineBindings?.get(name);
-      const site = name === SYNTH_TYPE ? program.authoredDefaultSynth : binding?.site;
+    const visited = new Set<string>();
+    for (let name: string | undefined = declaration.parent ?? SYNTH_TYPE; name && !visited.has(name);) {
+      visited.add(name);
+      const binding: DefineBinding | undefined = name === SYNTH_TYPE ? undefined : program.defineBindings?.get(synthBindingKey(name));
+      const site: DefineSite | undefined = name === SYNTH_TYPE ? program.authoredDefaultSynth : binding?.site;
       if (site) {
         const document = this.documents.get(site.uri);
-        const tree = document && this.documents.tree(site.uri);
-        const parent = document && tree && defineDeclarationAt(document, tree, site.line);
+        const tree: Tree | undefined = document ? this.documents.tree(site.uri) : undefined;
+        const parent: DefinitionDeclaration | null = document && tree ? defineDeclarationAt(document, tree, site.line) : null;
         if (document && parent?.name === name) {
           const error = this.defineError(parent, document, program);
           if (error) {
@@ -1504,7 +1475,7 @@ export class SparkdownCompiler {
           }
         }
       }
-      name = name === SYNTH_TYPE ? undefined : binding?.parent;
+      name = name === SYNTH_TYPE || !binding ? undefined : (binding.parent ?? SYNTH_TYPE);
     }
     return undefined;
   }
@@ -1913,18 +1884,6 @@ export class SparkdownCompiler {
       enter("resolve");
       profile("end", this._profilerId, "ink/parse", uri);
       profile("start", this._profilerId, "scopeDefineInstances", uri);
-      const collectTypeNamesFor = (uris: Iterable<string>): Set<string> => {
-        const names = new Set<string>();
-        for (const scanUri of uris) {
-          if (!this.documents.has(scanUri)) {
-            continue;
-          }
-          for (const name of this.documents.defineTypeNames(scanUri)) {
-            names.add(name);
-          }
-        }
-        return names;
-      };
       let preludeVAs = new Set<ParsedObject>();
       const preludeStory = this._cachedPreludeParsedStory;
       this._renamedNames = this._namesRolledBack.slice();
@@ -1932,29 +1891,23 @@ export class SparkdownCompiler {
         if (this._scopedPrelude?.story === preludeStory) {
           preludeVAs = this._scopedPrelude.declarations;
         } else {
-          const preludeTypeNames = collectTypeNamesFor([BUILTINS_PRELUDE_URI]);
-          scopeDefineInstances([preludeStory], preludeTypeNames, {
+          scopeDefineInstances([preludeStory], {
             collect: preludeVAs,
             renamed: this._renamedNames,
           });
           this._scopedPrelude = { story: preludeStory, declarations: preludeVAs };
         }
       }
-      const userUris = new Set<string>(Object.keys(program.scripts));
-      userUris.add(uri);
-      userUris.delete(BUILTINS_PRELUDE_URI);
-      const userTypeNames = collectTypeNamesFor(userUris);
       const previewUndo = this._previewing ? this._previewUndo : undefined;
       const userVAs = this._defineScope.scope(
         this._defineScopeBlocks ?? [],
-        userTypeNames,
         this._renamedNames,
         previewUndo
           ? { undo: previewUndo, rolledBack: () => this._namesRolledBack }
           : undefined,
       );
       if (DefineScopeRecord.verify) {
-        DefineScopeRecord.check(parsedStory, userVAs, preludeVAs, userTypeNames);
+        DefineScopeRecord.check(parsedStory, userVAs, preludeVAs);
       }
       this.applyBuiltinOverrides(preludeVAs);
       profile("end", this._profilerId, "scopeDefineInstances", uri);
@@ -3788,7 +3741,7 @@ export class SparkdownCompiler {
     this._unsupported = unsupported;
     if (!unsupported) {
       program.chunks = build.root;
-      const defineBindings = new Map<string, { parent: string; site?: DefineSite }>();
+      const defineBindings = new Map<string, DefineBinding>();
       const literals = new Map<string, VariableLiteral | null>();
       const styleVariables = new Map<string, VariableFields>();
       for (const [key, value] of parsedStory.variableDeclarations) {
@@ -3797,13 +3750,15 @@ export class SparkdownCompiler {
         const variables = defineVariablesOf(value);
         if (variables?.type === "style") styleVariables.set(variables.name, variables.fields);
         const struct = value.structDefinition;
-        const parent = struct?.type?.name;
+        const kind = struct?.type?.name;
+        const name = struct?.name?.name;
+        const parent = struct?.asParent?.name;
         const position = struct?.name?.debugMetadata ?? value.identifier?.debugMetadata;
         const uri = position?.filePath;
         const site = uri && Object.hasOwn(program.scripts, uri) && position.startLineNumber > 0
           ? { uri, line: position.startLineNumber - 1 } : undefined;
-        if (parent) {
-          defineBindings.set(key, { parent, site });
+        if (kind && name) {
+          defineBindings.set(key, { kind, name, ...(parent ? { parent } : {}), ...(site ? { site } : {}) });
         } else if (site && !struct && value.isDefineDeclaration && value.variableName === SYNTH_TYPE) {
           program.authoredDefaultSynth = site;
         }
@@ -4182,7 +4137,7 @@ export class SparkdownCompiler {
     const spans: [number, number][] = [];
     const defineType = (define: SyntaxNode) => {
       const header = getDescendent("LuauDefineNameAndInheritance", define);
-      const type = headerTypeNode(header);
+      const type = headerKindNode(header);
       return type ? doc.read(type.from, type.to).trim() : "";
     };
     const ui = (node: SyntaxNode) =>
@@ -4414,8 +4369,8 @@ export class SparkdownCompiler {
     }
     this.populateAssets(state, staging);
     this.populateImplicitImageDefs(staging);
+    this.inheritParentEntries(context, program.defineBindings);
     this.populateDefinedDefaultProperties(state, staging);
-    this.populateAncestorEntries(context, program.defineBindings);
     this._contextBaseBuilds++;
     this._contextBase = {
       uri,
@@ -4920,20 +4875,14 @@ export class SparkdownCompiler {
     profile("end", this._profilerId, "populateImplicitDefs", uri);
   }
 
-  populateAncestorEntries(
+  inheritParentEntries(
     context: { [type: string]: { [name: string]: any } },
     bindings: SparkProgram["defineBindings"],
   ) {
     const parentOf = new Map<string, string>();
-    for (const [type, binding] of bindings ?? []) {
-      const parent = binding.parent;
-      if (
-        parent !== type &&
-        Object.hasOwn(context, type) &&
-        Object.hasOwn(context, parent) &&
-        !Object.hasOwn(context[type] ?? {}, "$default")
-      ) {
-        parentOf.set(type, parent);
+    for (const { kind, name, parent } of bindings?.values() ?? []) {
+      if (parent && Object.hasOwn(context[kind] ?? {}, name)) {
+        parentOf.set(`${kind}/${name}`, parent);
       }
     }
     if (parentOf.size === 0) return;
@@ -4941,44 +4890,26 @@ export class SparkdownCompiler {
       value != null && typeof value === "object" && !Array.isArray(value);
     const effective = new Map<string, any>();
     const resolving = new Set<string>();
-    const effectiveEntry = (type: string, name: string): any => {
-      const key = `${type}/${name}`;
+    const effectiveEntry = (kind: string, name: string): any => {
+      const key = `${kind}/${name}`;
       if (effective.has(key)) return effective.get(key);
-      const own = context[type]?.[name];
-      const parent = parentOf.get(type);
+      const own = context[kind]?.[name];
+      const parent = parentOf.get(key);
       if (!isStruct(own) || parent === undefined || resolving.has(key)) {
         return own;
       }
       resolving.add(key);
-      const base = effectiveEntry(parent, type);
+      const base = effectiveEntry(kind, parent);
       resolving.delete(key);
       const result = isStruct(base) ? this.inheritDefaults(base, own) : own;
       effective.set(key, result);
       return result;
     };
-    const registrations: [string, string, any][] = [];
-    for (const type of parentOf.keys()) {
-      for (const name of Object.keys(context[type] ?? {})) {
-        if (name.startsWith("$")) continue;
-        const struct = effectiveEntry(type, name);
-        registrations.push([type, name, struct]);
-        const seen = new Set([type]);
-        for (
-          let ancestor = parentOf.get(type);
-          ancestor !== undefined && !seen.has(ancestor);
-          ancestor = parentOf.get(ancestor)
-        ) {
-          seen.add(ancestor);
-          registrations.push([ancestor, name, struct]);
-        }
-      }
-    }
-    for (const [type, name, struct] of registrations) {
-      const existing = getContextEntry(context, type, name);
-      if (existing?.$type !== undefined && existing.$type !== struct?.$type) {
-        continue;
-      }
-      setContextEntry(context, type, name, struct);
+    for (const key of parentOf.keys()) {
+      const at = key.indexOf("/");
+      const kind = key.slice(0, at);
+      const name = key.slice(at + 1);
+      setContextEntry(context, kind, name, effectiveEntry(kind, name));
     }
   }
 
@@ -5437,7 +5368,7 @@ export class SparkdownCompiler {
         if (declarations.value.type === "define") {
           let header: SyntaxNode | null = tree?.resolveInner(declarations.from, 1) ?? null;
           while (header && header.name !== "LuauDefineNameAndInheritance") header = header.parent;
-          const typeNode = headerTypeNode(header);
+          const typeNode = headerKindNode(header);
           const type = typeNode ? doc.read(typeNode.from, typeNode.to).trim() : "";
           if (["image", "filtered_image", "layered_image"].includes(type)) {
             const name = doc.read(declarations.from, declarations.to);

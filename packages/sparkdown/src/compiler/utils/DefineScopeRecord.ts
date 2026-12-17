@@ -23,8 +23,6 @@ export class DefineScopeRecord {
   static verifyFailures: string[] = [];
 
   protected _blocks = new WeakMap<object, BlockDefines>();
-  protected _typeNames?: ReadonlySet<string>;
-  protected _overlay?: PreviewOverlay;
 
   stats: DefineScopeStats = DefineScopeRecord.emptyStats();
 
@@ -41,14 +39,10 @@ export class DefineScopeRecord {
 
   scope(
     blocks: readonly object[],
-    typeNames: ReadonlySet<string>,
     renamed: ParsedObject[],
     preview?: { undo: (() => void)[]; rolledBack: () => ParsedObject[] },
   ): ParsedObject[] {
     const stats = (this.stats = DefineScopeRecord.emptyStats());
-    const overlay = preview ? this.overlayFor(preview.undo) : undefined;
-    const last = overlay ? overlay.typeNames : this._typeNames;
-    const union = last && sameNames(last, typeNames) ? last : typeNames;
     const declarations: ParsedObject[] = [];
     stats.blocks = blocks.length;
     for (const block of blocks) {
@@ -66,7 +60,7 @@ export class DefineScopeRecord {
       for (const va of held) {
         declarations.push(va);
       }
-      if (entry.under === union) {
+      if (entry.scoped) {
         continue;
       }
       for (const va of held) {
@@ -79,36 +73,17 @@ export class DefineScopeRecord {
               });
             }
           : undefined;
-        if (classifyDefine(va, union, journal)) {
+        if (classifyDefine(va, journal)) {
           stats.renamed++;
           renamed.push(va);
         }
       }
-      if (!overlay) {
-        entry.under = union;
+      if (!preview) {
+        entry.scoped = true;
       }
     }
     stats.declarations = declarations.length;
-    if (overlay) {
-      overlay.typeNames = union;
-    } else {
-      this._typeNames = union;
-    }
     return declarations;
-  }
-
-  protected overlayFor(undo: (() => void)[]): PreviewOverlay {
-    if (this._overlay?.undo === undo) {
-      return this._overlay;
-    }
-    const overlay: PreviewOverlay = { undo, typeNames: this._typeNames };
-    this._overlay = overlay;
-    undo.push(() => {
-      if (this._overlay === overlay) {
-        this._overlay = undefined;
-      }
-    });
-    return overlay;
   }
 
   protected walk(block: CompiledBlock): VariableAssignment[] {
@@ -151,7 +126,6 @@ export class DefineScopeRecord {
     story: ParsedObject,
     held: readonly ParsedObject[],
     skip: ReadonlySet<ParsedObject>,
-    typeNames: ReadonlySet<string>,
   ): void {
     const declarations = new Set(held);
     if (declarations.size !== held.length) {
@@ -165,7 +139,7 @@ export class DefineScopeRecord {
       const obj = stack.pop()!;
       if (isScopedDefine(obj) && !skip.has(obj)) {
         inStory.add(obj);
-        const desired = scopedDefineKey(obj, typeNames);
+        const desired = scopedDefineKey(obj);
         if (desired !== undefined && obj.identifier?.name !== desired) {
           DefineScopeRecord.verifyFailures.push(
             `${obj.structDefinition?.name?.name}: holds ${obj.identifier?.name}, a walk of the story gives ${desired}`,
@@ -193,26 +167,9 @@ export class DefineScopeRecord {
   }
 }
 
-interface PreviewOverlay {
-  readonly undo: (() => void)[];
-  typeNames?: ReadonlySet<string>;
-}
-
 interface BlockDefines {
   readonly held: readonly VariableAssignment[];
-  under?: ReadonlySet<string>;
+  scoped?: boolean;
 }
 
 const NO_DEFINES: BlockDefines = Object.freeze({ held: [] });
-
-const sameNames = (a: ReadonlySet<string>, b: ReadonlySet<string>): boolean => {
-  if (a.size !== b.size) {
-    return false;
-  }
-  for (const name of a) {
-    if (!b.has(name)) {
-      return false;
-    }
-  }
-  return true;
-};

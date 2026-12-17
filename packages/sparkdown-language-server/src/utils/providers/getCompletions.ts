@@ -56,7 +56,6 @@ import {
   defineBlockPathAt,
   defineHeader,
   defineKindNode,
-  defineTypeNode,
   isConfigDefineKind,
   OWN_KEYWORD_KINDS,
 } from "@impower/sparkdown/src/compiler/utils/defineParts";
@@ -271,16 +270,14 @@ const getDefineContext = (
   const defineNode = leftStack.find((n) => n.name === "LuauDefine");
   if (defineNode) {
     const configKind = configDefineKind(defineNode.node, read);
-    const parentNode = defineTypeNode(defineNode.node);
+    const kindNode = defineKindNode(defineNode.node);
     const nameNode = getDescendent("LuauDefineName", defineNode);
     if (configKind) {
       return { type: configKind, name: nameNode ? read(nameNode.from, nameNode.to).trim() : "$default" };
     }
-    const parent = parentNode
-      ? read(parentNode.from, parentNode.to).trim()
-      : "";
+    const kind = kindNode ? read(kindNode.from, kindNode.to).trim() : "";
     const name = nameNode ? read(nameNode.from, nameNode.to).trim() : "";
-    return { type: parent || name, name: parent ? name : "$default" };
+    return { type: kind || name, name: kind ? name : "$default" };
   }
   return null;
 };

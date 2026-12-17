@@ -67,7 +67,7 @@ import {
   lowerExpression,
   pathNames,
 } from "../expression/lowerExpression";
-import { defineBody, defineHeader, defineMemberContent, defineTypeNode, isWithDefine, parenKeyText, propertyKeyNode } from "../../utils/defineParts";
+import { defineBody, defineHeader, defineKindNode, defineMemberContent, defineParentNode, isWithDefine, parenKeyText, propertyKeyNode } from "../../utils/defineParts";
 import {
   luauEscapedBytes,
   processLuauEscapes,
@@ -503,9 +503,11 @@ export function lowerLuauDefine(
   if (!nameNode) return {};
   const nameIdentifier = identifierAt(nameNode, ctx);
 
-  const parentNode = defineTypeNode(nodeRef.node);
+  const kindNode = defineKindNode(nodeRef.node);
+  const kindIdentifier = kindNode ? identifierAt(kindNode, ctx) : null;
+  const parentNode = defineParentNode(nodeRef.node);
   const parentIdentifier = parentNode ? identifierAt(parentNode, ctx) : null;
-  const defineType = (parentIdentifier ?? nameIdentifier).name;
+  const defineType = (kindIdentifier ?? nameIdentifier).name;
   if (defineType === "animation") {
     for (const prop of properties) {
       if (!prop.key && prop.name === KEYFRAMES_KEY && isMapTable(prop.expr)) {
@@ -537,7 +539,7 @@ export function lowerLuauDefine(
     const headerIsRead = !lentEnd || method !== methodNodes[methodNodes.length - 1];
     const lowered = lowerDefineMethod(method.name, method.node, ctx, headerIsRead, (local) =>
       defineCellName(
-        parentIdentifier?.name ?? "",
+        kindIdentifier?.name ?? "",
         nameIdentifier.name ?? "",
         method.name,
         local,
@@ -579,17 +581,19 @@ export function lowerLuauDefine(
   const defineExpr = new FunctionCall(new Identifier("__def"), [
     new ObjectExpression(entries),
     new StringExpression([new Text(nameIdentifier.name ?? "")]),
+    new StringExpression([new Text(kindIdentifier?.name ?? "")]),
     new StringExpression([new Text(parentIdentifier?.name ?? "")]),
   ]);
 
   let structDef: StructDefinition | null = null;
-  if (parentIdentifier) {
+  if (kindIdentifier) {
     const propertyDefs = named.map(
       (p) => new StructPropertyDefinition(new Identifier(p.name), p.expr),
     );
     structDef = new StructDefinition(propertyDefs);
     structDef.name = nameIdentifier;
-    structDef.type = parentIdentifier;
+    structDef.type = kindIdentifier;
+    structDef.asParent = parentIdentifier;
     structDef.identifier = nameIdentifier;
   }
 
@@ -603,11 +607,12 @@ export function lowerLuauDefine(
 
   const block = wrapInWeave([declaration, ...cellBindings]);
 
-  if (parentIdentifier) {
-    const type = parentIdentifier.name ?? "";
+  if (kindIdentifier) {
+    const type = kindIdentifier.name ?? "";
     const name = nameIdentifier.name ?? "";
+    const parent = parentIdentifier?.name ?? "";
     if (type && name) {
-      const struct: Record<string, unknown> = { $type: type, $name: name };
+      const struct: Record<string, unknown> = { $type: type, $name: name, ...(parent ? { $extends: parent } : {}) };
       for (const prop of named) {
         let value =
           prop.expr instanceof VariableReference

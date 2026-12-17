@@ -40,8 +40,11 @@ function diagnosticsFor(source: string, extraFiles: File[] = []): string[] {
   return diagnosticsFrom(compilerFor(source, extraFiles));
 }
 
-const missingType = (diagnostics: string[], type: string) =>
-  diagnostics.some((message) => message.includes(`type named \`${type}\``));
+const missingParent = (diagnostics: string[], kind: string, parent: string) =>
+  diagnostics.some((message) => message.startsWith(`No ${kind} is named \`${parent}\``));
+
+const notAKind = (diagnostics: string[], kind: string) =>
+  diagnostics.some((message) => message.startsWith(`\`${kind}\` is not a builtin kind`));
 
 describe("define parent type validity", () => {
   test("accepts a user-defined parent type declared in the same program", () => {
@@ -58,7 +61,7 @@ scene only
 end
 `);
 
-    expect(missingType(diagnostics, "companion")).toBe(false);
+    expect(missingParent(diagnostics, "character", "companion")).toBe(false);
   });
 
   test("accepts a user-defined parent type declared later in the program", () => {
@@ -71,39 +74,41 @@ define character.companion {
 }
 `);
 
-    expect(missingType(diagnostics, "companion")).toBe(false);
+    expect(missingParent(diagnostics, "character", "companion")).toBe(false);
   });
 
-  test("still warns for an unknown parent type", () => {
+  test("refuses an unknown kind", () => {
     const diagnostics = diagnosticsFor(`define nosuchtype.O {
   name = "Orion"
 }
 `);
 
-    expect(missingType(diagnostics, "nosuchtype")).toBe(true);
+    expect(notAKind(diagnostics, "nosuchtype")).toBe(true);
   });
 
   test("does not accept an asset name as an undeclared parent", () => {
     const diagnostics = diagnosticsFor(
-      'define typewriter.O as portrait {\n  name = "Orion"\n}\n',
+      'define typewriter.O as skyline {\n  name = "Orion"\n}\n',
       [{
-        uri: "file:///project/portrait.png",
+        uri: "file:///project/skyline.png",
         type: "image",
-        name: "portrait",
+        name: "skyline",
         ext: "png",
-        src: "/portrait.png",
+        src: "/skyline.png",
       }],
     );
-    expect(missingType(diagnostics, "portrait")).toBe(true);
+    expect(missingParent(diagnostics, "typewriter", "skyline")).toBe(true);
   });
 
-  test.each(["red", "linear", "loading"])(
-    "does not accept the builtin instance %s as an undeclared parent",
-    (parent) => {
-      const diagnostics = diagnosticsFor(
-        `define ${({ red: "color", linear: "ease", loading: "character" } as Record<string, string>)[parent]}.O as ${parent} {\n  name = "Orion"\n}\n`,
-      );
-      expect(missingType(diagnostics, parent)).toBe(true);
+  test.each([
+    ["color", "red", false],
+    ["ease", "linear", false],
+    ["character", "loading", true],
+  ] as const)(
+    "takes the as parent %s.%s only from the instances of its kind",
+    (kind, parent, refused) => {
+      const diagnostics = diagnosticsFor(`define ${kind}.O as ${parent} {\n  name = "Orion"\n}\n`);
+      expect(missingParent(diagnostics, kind, parent)).toBe(refused);
     },
   );
 
@@ -113,11 +118,7 @@ define character.companion {
       const diagnostics = diagnosticsFor(
         `${["screen", "component", "layout"].includes(keyword) ? `${keyword} card` : `define ${keyword}.card`} {\n}\ndefine character.O as card {\n  name = "Orion"\n}\n`,
       );
-      expect(
-        ["screen", "component", "layout"].includes(keyword)
-          ? missingType(diagnostics, "card")
-          : diagnostics.some((message) => message.startsWith("`card` is not a kind of `character`")),
-      ).toBe(true);
+      expect(missingParent(diagnostics, "character", "card")).toBe(true);
     },
   );
 
@@ -125,7 +126,7 @@ define character.companion {
     const diagnostics = diagnosticsFor(
       'define style.card {\n}\ndefine character.card {\n  store trust = 0\n}\ndefine character.O as card {\n  name = "Orion"\n}\n',
     );
-    expect(missingType(diagnostics, "card")).toBe(false);
+    expect(missingParent(diagnostics, "character", "card")).toBe(false);
   });
 
   test.each([true, false])("only accepts a parent from a participating script (in the project's folder: %s)", (included) => {
@@ -141,14 +142,14 @@ define character.companion {
         languageId: "sparkdown",
       }],
     );
-    expect(missingType(diagnostics, "companion")).toBe(!included);
+    expect(missingParent(diagnostics, "character", "companion")).toBe(!included);
   });
 
   test("refreshes parent validity after a declaration is renamed and restored", () => {
     const compiler = compilerFor(
       'define character.companion {\n  store trust = 0\n}\ndefine character.O as companion {\n  name = "Orion"\n}\n',
     );
-    expect(missingType(diagnosticsFrom(compiler), "companion")).toBe(false);
+    expect(missingParent(diagnosticsFrom(compiler), "character", "companion")).toBe(false);
     compiler.updateDocument({
       textDocument: { uri: URI, version: 2 },
       contentChanges: [{
@@ -156,7 +157,7 @@ define character.companion {
         text: "friend",
       }],
     });
-    expect(missingType(diagnosticsFrom(compiler), "companion")).toBe(true);
+    expect(missingParent(diagnosticsFrom(compiler), "character", "companion")).toBe(true);
     compiler.updateDocument({
       textDocument: { uri: URI, version: 3 },
       contentChanges: [{
@@ -164,6 +165,6 @@ define character.companion {
         text: "companion",
       }],
     });
-    expect(missingType(diagnosticsFrom(compiler), "companion")).toBe(false);
+    expect(missingParent(diagnosticsFrom(compiler), "character", "companion")).toBe(false);
   });
 });

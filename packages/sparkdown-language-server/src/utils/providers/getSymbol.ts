@@ -3,7 +3,7 @@ import { SparkdownNodeName } from "@impower/sparkdown/src/compiler/types/Sparkdo
 import { runOperandNameSpan } from "@impower/sparkdown/src/compiler/utils/runOperand";
 import { GrammarSyntaxNode } from "@impower/textmate-grammar-tree/src/tree/types/GrammarSyntaxNode";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
-import { defineTypeNode, isDefineMemberContent, propertyKeyNode } from "@impower/sparkdown/src/compiler/utils/defineParts";
+import { defineKindNode, isDefineMemberContent, propertyKeyNode } from "@impower/sparkdown/src/compiler/utils/defineParts";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
 import { Tree } from "@lezer/common";
 import { Position } from "vscode-languageserver";
@@ -54,10 +54,10 @@ const findCharacterNameValue = (
   if (!defineNode) {
     return undefined;
   }
-  const parentNode = defineTypeNode(defineNode.node);
+  const kindNode = defineKindNode(defineNode.node);
   if (
-    !parentNode ||
-    document.read(parentNode.from, parentNode.to).trim() !== "character"
+    !kindNode ||
+    document.read(kindNode.from, kindNode.to).trim() !== "character"
   ) {
     return undefined;
   }

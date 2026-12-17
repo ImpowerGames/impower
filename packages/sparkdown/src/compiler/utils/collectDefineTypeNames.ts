@@ -42,7 +42,6 @@ export function collectDefineTypeNameOccurrences(
         stats.nodes += 1;
       }
       if (
-        nodeRef.name === "LuauDefineParentName" ||
         nodeRef.name === "LuauDefineKindName" ||
         nodeRef.name === "LuauNewClassName"
       ) {
