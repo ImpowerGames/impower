@@ -465,7 +465,7 @@ export function lowerLuauDefine(
         if (end !== null) {
           while (child.nextSibling && child.nextSibling.from < end) child = child.nextSibling;
         }
-        openLine = ctx.lineNumber(Math.max(end ?? child.to, child.to));
+        openLine = ctx.lineNumber(child.from + ctx.read(child.from, Math.max(end ?? child.to, child.to)).trimEnd().length - 1);
         child = child.nextSibling;
         continue;
       } else if (!isBlockTrivia(child)) {
@@ -1049,7 +1049,7 @@ export function readPropertyKeyAndValue(
   const { opNode, consumed } = values;
   const reading = values.reading ?? readExpressionAst(consumed, ctx);
   if (reading && !reported) reportReadingErrors(reading.source.errors, consumed[0]!, ctx, "string");
-  if (opNode && !reported && (!reading || reading.source.errors.length > 0)) validateAssignmentValue(opNode, ctx);
+  if (opNode && !reported && consumed.every(isTrivia) && (!reading || reading.source.errors.length > 0)) validateAssignmentValue(opNode, ctx);
   return { key, values, reading };
 }
 

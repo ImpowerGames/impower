@@ -8,10 +8,6 @@ const official = (body: string) =>
     .map((error) => error.replace(/^(\d+):0-(\d+):3 (.*)'end'$/, "$1:0-$2:1 $3'}'"))
     .sort();
 
-const withEndOfficial = (body: string) => officialErrorList(`do\n${body}end\n`).sort();
-
-const WITH_END_BODIES = ["  y =\n    local z = 1\n", "  y =\n    x.\n", "  y =\n"];
-
 function nodeNames(text: string): string[] {
   const names: string[] = [];
   const cursor = parseSource(text).topNode.cursor();
@@ -57,11 +53,6 @@ describe("a define property's value on the line after its `=` (I-1536)", () => {
   for (const body of [...MALFORMED, ...VALID]) {
     const text = `define X {\n${body}}\n${STORY}`;
     test(`${JSON.stringify(body)}: the official parser's errors for the body`, () => {
-      if (WITH_END_BODIES.includes(body)) {
-        const withEndText = `define X with\n${body}end\n${STORY}`;
-        expect(errors(withEndText), stripAnsi(dumpTree(withEndText))).toEqual(withEndOfficial(body));
-        return;
-      }
       expect(errors(text), stripAnsi(dumpTree(text))).toEqual(official(body));
     });
     test(`${JSON.stringify(body)}: the define keeps its end`, () => {
