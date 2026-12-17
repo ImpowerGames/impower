@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { BeatMessage } from "@impower/spark-engine/src/game/modules/ui/classes/messages/BeatMessage";
+import { BatchElementsMessage } from "@impower/spark-engine/src/game/modules/ui/classes/messages/BatchElementsMessage";
 import { CreateElementMessage } from "@impower/spark-engine/src/game/modules/ui/classes/messages/CreateElementMessage";
 import { MotionBeginMessage } from "@impower/spark-engine/src/game/modules/ui/classes/messages/MotionBeginMessage";
 import { MotionEndedMessage } from "@impower/spark-engine/src/game/modules/ui/classes/messages/MotionEndedMessage";
@@ -7,6 +7,8 @@ import { PresenceElementsMessage } from "@impower/spark-engine/src/game/modules/
 import { MessageRouter } from "../../src/app/MessageRouter";
 import UIManager from "../../src/app/managers/UIManager";
 import { createStubApp, flushMicrotasks, installJSDOM } from "./domTestHarness";
+
+let beatNumber = 0;
 
 const cleanups: (() => void)[] = [];
 
@@ -23,7 +25,7 @@ interface FakeAnimation {
 }
 
 class VeiledPlayer extends UIManager {
-  protected override veilsBeat() {
+  protected override veilsBatch() {
     return true;
   }
 
@@ -37,7 +39,7 @@ class VeiledPlayer extends UIManager {
 }
 
 const composed = (name: string, time?: number) => ({
-  ...BeatMessage.type.notification({
+  ...BatchElementsMessage.type.notification({ beat: ++beatNumber,
     ...(time != null ? { time } : {}),
     messages: [
       CreateElementMessage.type.request({

@@ -55,7 +55,7 @@ const playing = async () => {
   const audio = (from: number) =>
     h.toRouter
       .slice(from)
-      .filter((m: any) => m.method === "audio/update")
+      .filter((m: any) => m.method === "audio/batch")
       .flatMap((m: any) =>
         (m.params.updates ?? []).map((u: any) => `${m.params.channel} ${u.control} ${u.key}`),
       );

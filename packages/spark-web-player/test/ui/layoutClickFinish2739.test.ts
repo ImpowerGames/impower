@@ -58,7 +58,7 @@ async function pump(h: Awaited<ReturnType<typeof setup>>, c?: Coordinator<any>) 
   for (let i = 0; i < 20; i += 1) {
     await flushMicrotasks(10);
     (c as any)?._onTick?.(0);
-    (h.ui as any).flushPendingBeat();
+    (h.ui as any).flushPendingBatch();
   }
   await flushMicrotasks(30);
 }

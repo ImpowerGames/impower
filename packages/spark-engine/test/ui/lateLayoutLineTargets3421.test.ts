@@ -125,7 +125,7 @@ async function play(script: string): Promise<UIHarness> {
 }
 
 const sent = (h: UIHarness): any[] =>
-  flattenMessages(h.messages.flatMap((m: any) => (m.method === "ui/beat" ? m.params.messages : [m])));
+  flattenMessages(h.messages.flatMap((m: any) => ((m.method === "ui/batch" && m.params?.beat !== undefined) ? m.params.messages : [m])));
 
 const idOf = (h: UIHarness, name: string): string => {
   const created = sent(h).find((m: any) => m.method === "ui/create" && m.params.name === name);

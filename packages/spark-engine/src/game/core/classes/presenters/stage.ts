@@ -44,7 +44,7 @@ export function writeStage(
   textOnly = false,
 ): void {
   if (textOnly) {
-    game.module.ui.settleLinePictures();
+    game.module.ui.settleBeatPictures();
   } else {
     game.module.ui.noteImageRecordsBeforeWrite();
     if (instructions.image) {

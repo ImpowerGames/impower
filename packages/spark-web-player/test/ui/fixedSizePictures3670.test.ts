@@ -125,24 +125,26 @@ async function setup(options: { holdRasters?: boolean } = {}) {
       }),
   });
   playback.placeholders = true;
-  const ui = h.ui as unknown as { applyBeat: (...args: unknown[]) => void };
-  const apply = ui.applyBeat.bind(h.ui);
-  ui.applyBeat = (...args: unknown[]) => {
+  const ui = h.ui as unknown as { applyBatch: (...args: unknown[]) => void };
+  const apply = ui.applyBatch.bind(h.ui);
+  ui.applyBatch = (...args: unknown[]) => {
     events.push("applied");
     apply(...args);
   };
   let id = 0;
-  const beat = (writes: WriteImageParams[], line = 20) => {
+  let beatNumber = 0;
+  const batch = (writes: WriteImageParams[], line = 20) => {
     h.ui.onReceiveNotification({
       jsonrpc: "2.0",
-      method: "ui/beat",
+      method: "ui/batch",
       params: {
+        beat: ++beatNumber,
         messages: writes.map((params) => ({ jsonrpc: "2.0", id: `write-${++id}`, method: "ui/write-image", params })),
         source: { uri: "file:///main.sd", range: { start: { line, character: 0 }, end: { line, character: 1 } } },
       },
     } as never);
   };
-  const pending = () => (h.overlay as HTMLElement & { __sdBeat?: unknown }).__sdBeat !== undefined;
+  const pending = () => (h.overlay as HTMLElement & { __sdBatch?: unknown }).__sdBatch !== undefined;
   cleanup = () => {
     h.ui.onDispose();
     if (width) Object.defineProperty(proto, "offsetWidth", width);
@@ -151,7 +153,7 @@ async function setup(options: { holdRasters?: boolean } = {}) {
     else delete (proto as unknown as Record<string, unknown>)["offsetHeight"];
     if (rect) Object.defineProperty(proto, "getBoundingClientRect", rect);
   };
-  return { h, win, events, asked, beat, pending, box };
+  return { h, win, events, asked, batch, pending, box };
 }
 
 const sizes = (asked: { width: number; height: number }[]) => asked.map(({ width, height }) => `${width}x${height}`);
@@ -159,28 +161,28 @@ const sizes = (asked: { width: number; height: number }[]) => asked.map(({ width
 describe("a picture is drawn at a fixed size: its art fitted into the screen in device pixels, times the zoom its beat predicts (#3670)", () => {
   test("a vector picture is drawn at the screen fit, whatever size its box has", async () => {
     const t = await setup();
-    t.beat([show("dusk", "/src/dusk.svg")]);
+    t.batch([show("dusk", "/src/dusk.svg")]);
     await until(() => t.events.includes("applied"), "the beat");
     expect(sizes(t.asked)).toEqual(["1600x900"]);
   });
 
   test("a beat that frames the picture at twice its size draws it at twice the screen fit", async () => {
     const t = await setup();
-    t.beat([show("dusk", "/src/dusk.svg", 2)]);
+    t.batch([show("dusk", "/src/dusk.svg", 2)]);
     await until(() => t.events.includes("applied"), "the beat");
     expect(sizes(t.asked)).toEqual(["3200x1800"]);
   });
 
   test("a zoom past 4096 by 4096 pixels draws the picture at the largest size within that area, keeping its aspect", async () => {
     const t = await setup();
-    t.beat([show("dusk", "/src/dusk.svg", 4)]);
+    t.batch([show("dusk", "/src/dusk.svg", 4)]);
     await until(() => t.events.includes("applied"), "the beat");
     expect(sizes(t.asked)).toEqual(["5461x3072"]);
   });
 
   test("a shown picture whose box changes size is placed again from the same drawing, never drawn again", async () => {
     const t = await setup();
-    t.beat([show("dusk", "/src/dusk.svg")]);
+    t.batch([show("dusk", "/src/dusk.svg")]);
     await until(() => t.events.includes("applied"), "the beat");
     const canvas = () => t.h.overlay.querySelector(".backdrop .instance > span.morph")?.shadowRoot?.querySelector("canvas");
     const before = canvas()?.width;
@@ -198,7 +200,7 @@ describe("a picture is drawn at a fixed size: its art fitted into the screen in 
 
   test("while a beat waits for its picture, the page holds no copy of the stage", async () => {
     const t = await setup({ holdRasters: true });
-    t.beat([show("dusk", "/src/dusk.svg")]);
+    t.batch([show("dusk", "/src/dusk.svg")]);
     await until(() => t.asked.length === 1, "the drawing");
     expect(t.pending()).toBe(true);
     const doc = t.h.overlay.ownerDocument;

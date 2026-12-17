@@ -392,7 +392,7 @@ export function createDOMHarness(
 
 export async function untilShown(overlay: HTMLElement): Promise<void> {
   await flushMicrotasks(10);
-  for (let i = 0; i < 200 && (overlay as any).__sdBeat != null; i++) {
+  for (let i = 0; i < 200 && (overlay as any).__sdBatch != null; i++) {
     await new Promise((resolve) => setTimeout(resolve, 5));
   }
   await flushMicrotasks(10);

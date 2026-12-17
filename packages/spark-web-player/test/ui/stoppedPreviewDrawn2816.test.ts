@@ -11,6 +11,8 @@ import { AssetCache, type LayerFile } from "../../src/app/assets/AssetCache";
 import { MorphPlayback, type PictureBitmap, type PictureCanvasContext } from "../../src/app/morph/MorphPlayback";
 import { createDOMHarness, flushMicrotasks, untilShown } from "./domTestHarness";
 
+let beatNumber = 0;
+
 vi.setConfig({ testTimeout: 60_000 });
 
 const SOURCE = `layout main {
@@ -165,9 +167,9 @@ async function setup(options: { load?: (src: string) => Promise<PictureBitmap> }
   playback.setEnabled(false);
   let ui: UIManager = h.ui;
   const watch = (manager: UIManager) => {
-    const target = manager as unknown as { applyBeat: (...args: unknown[]) => void };
-    const apply = target.applyBeat.bind(manager);
-    target.applyBeat = (...args: unknown[]) => {
+    const target = manager as unknown as { applyBatch: (...args: unknown[]) => void };
+    const apply = target.applyBatch.bind(manager);
+    target.applyBatch = (...args: unknown[]) => {
       events.push("applied");
       apply(...args);
     };
@@ -178,8 +180,8 @@ async function setup(options: { load?: (src: string) => Promise<PictureBitmap> }
   const beat = (writes: (WriteImageParams | { method: string; params: unknown })[], line = 20) => {
     ui.onReceiveNotification({
       jsonrpc: "2.0",
-      method: "ui/beat",
-      params: {
+      method: "ui/batch",
+      params: { beat: ++beatNumber,
         messages: writes.map((entry) => ("method" in entry ? request(entry.method, entry.params) : request("ui/write-image", entry))),
         source: { uri: "file:///main.sd", range: { start: { line, character: 0 }, end: { line, character: 1 } } },
       },

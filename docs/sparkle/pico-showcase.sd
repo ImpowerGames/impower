@@ -10,7 +10,7 @@
 // Element TAGS are builtins, named readably rather than after HTML — block, span,
 // scroller, text, link, label, field, textarea, button, picture, input, slider,
 // checkbox, radio, switch, dropdown, option, divider, progress, list,
-// ordered_list, item, table + table_header/table_body/table_row/head/cell,
+// orderedlist, item, table + tablehead/tablebody/tablerow/head/cell,
 // quote, citation, figure, caption, foldout, article, section, header,
 // footer, form, fieldset, legend, modal.
 //
@@ -61,17 +61,17 @@ define config.ui {
 // them, without touching a single style rule.
 //
 // The slate ramp lines up with Pico's headings ONE PER LEVEL — h1..h6 are
-// slate_95, _90, (body), _75, _70, _65 in both systems, and slate_80 is
+// slate95, 90, (body), 75, 70, 65 in both systems, and slate80 is
 // simultaneously body text and Pico's h3, exactly as `--pico-color` is. The
 // mapping was discovered, not imposed.
 //
-// Two tokens serve two Pico roles each and take their dominant one: slate_30 is
+// Two tokens serve two Pico roles each and take their dominant one: slate30 is
 // the form-element background (#1c212c) though Pico draws table/muted borders a
-// shade lighter (#202632), and slate_70 is h5 (#a4acba) though Pico's secondary
+// shade lighter (#202632), and slate70 is h5 (#a4acba) though Pico's secondary
 // text is #969eaf. Both differences are under 5/255 and invisible; naming them
 // here so the next person does not hunt for a bug.
 //
-// slate_45 was a THIRD such collision and is not one any more: the switch's off
+// slate45 was a THIRD such collision and is not one any more: the switch's off
 // track had been borrowing the form-element border, so it could not be given
 // Pico's #333c4e without dragging every input border with it. It has its own
 // step now, which is the general fix — a token shared by two things that have
@@ -79,37 +79,37 @@ define config.ui {
 //
 // What each token pays for:
 //
-//   slate_20  backdrop, kbd text, slider thumb ring   slate_75  h4
-//   slate_30  form element background                 slate_80  body text, h3
-//   slate_40  form element border                     slate_90  h2, form text
-//   slate_45  switch off track                        slate_95  h1, contrast
-//   slate_50  secondary background, slider thumb      sky_20    mark background
-//   slate_60  muted text                              sky_40    primary button
-//   slate_65  h6, spinner                             sky_50    primary hover bg
-//   slate_70  h5                                      sky_60    link text, accent
-//                                                     sky_70    link hover text
+//   slate20   backdrop, kbd text, slider thumb ring   slate75   h4
+//   slate30   form element background                 slate80   body text, h3
+//   slate40   form element border                     slate90   h2, form text
+//   slate45   switch off track                        slate95   h1, contrast
+//   slate50   secondary background, slider thumb      sky20     mark background
+//   slate60   muted text                              sky40     primary button
+//   slate65   h6, spinner                             sky50     primary hover bg
+//   slate70   h5                                      sky60     link text, accent
+//                                                     sky70     link hover text
 //
 // (A note can follow each `define` on its own line: after the closing `}`, a
-// `--` is a comment, as in `define color.sky_50 { value = "#017fc0" } -- link`.)
+// `--` is a comment, as in `define color.sky50 { value = "#017fc0" } -- link`.)
 
-define color.slate_20 { value = "#13171f" }
-define color.slate_30 { value = "#1c212c" }
-define color.slate_40 { value = "#2a3140" }
-define color.slate_45 { value = "#333c4e" }
-define color.slate_50 { value = "#525f7a" }
-define color.slate_60 { value = "#7b8495" }
-define color.slate_65 { value = "#8891a4" }
-define color.slate_70 { value = "#a4acba" }
-define color.slate_75 { value = "#b3b9c5" }
-define color.slate_80 { value = "#c2c7d0" }
-define color.slate_90 { value = "#e0e3e7" }
-define color.slate_95 { value = "#f0f1f3" }
+define color.slate20 { value = "#13171f" }
+define color.slate30 { value = "#1c212c" }
+define color.slate40 { value = "#2a3140" }
+define color.slate45 { value = "#333c4e" }
+define color.slate50 { value = "#525f7a" }
+define color.slate60 { value = "#7b8495" }
+define color.slate65 { value = "#8891a4" }
+define color.slate70 { value = "#a4acba" }
+define color.slate75 { value = "#b3b9c5" }
+define color.slate80 { value = "#c2c7d0" }
+define color.slate90 { value = "#e0e3e7" }
+define color.slate95 { value = "#f0f1f3" }
 
-define color.sky_20 { value = "#014063" }
-define color.sky_40 { value = "#0172ad" }
-define color.sky_50 { value = "#017fc0" }
-define color.sky_60 { value = "#01aaff" }
-define color.sky_70 { value = "#79c0ff" }
+define color.sky20 { value = "#014063" }
+define color.sky40 { value = "#0172ad" }
+define color.sky50 { value = "#017fc0" }
+define color.sky60 { value = "#01aaff" }
+define color.sky70 { value = "#79c0ff" }
 
 store first_name = ""
 store email = ""
@@ -372,7 +372,7 @@ layout main {
           }
 
           label "File browser" {
-            input.file_input #type="file" #margin_bottom=18
+            input.fileinput #type="file" #margin_bottom=18
           }
 
           label "Range slider" {
@@ -456,10 +456,10 @@ layout main {
       -- Tables -------------------------------------------------------------
       section {
         h2 "Tables"
-        block.overflow_auto {
+        block.overflowauto {
           table.striped {
-            table_header {
-              table_row {
+            tablehead {
+              tablerow {
                 head "#" #scope="col"
                 head "Heading" #scope="col"
                 head "Heading" #scope="col"
@@ -470,11 +470,11 @@ layout main {
                 head "Heading" #scope="col"
               }
             }
-            table_body {
+            tablebody {
               -- The row number is a `head` with `#scope="row"`, not a
               -- plain cell: it LABELS the row, so a screen reader announces it
               -- alongside each value in that row.
-              table_row {
+              tablerow {
                 head "1" #scope="row"
                 cell "Cell"
                 cell "Cell"
@@ -484,7 +484,7 @@ layout main {
                 cell "Cell"
                 cell "Cell"
               }
-              table_row {
+              tablerow {
                 head "2" #scope="row"
                 cell "Cell"
                 cell "Cell"
@@ -494,7 +494,7 @@ layout main {
                 cell "Cell"
                 cell "Cell"
               }
-              table_row {
+              tablerow {
                 head "3" #scope="row"
                 cell "Cell"
                 cell "Cell"

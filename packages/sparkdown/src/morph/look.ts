@@ -143,17 +143,21 @@ export function resolvePictureLook(
       });
     }
   }
-  const speech = new Set<string>();
   const playsPicked = (name: string) => {
     const picked = morphRefsForStruct(context, channel, struct, name);
     return !!artwork && picked.length === 1 && picked[0]!.morphs.includes(name);
   };
-  for (const name of speechMorphsForStruct(context, channel, struct)) {
-    if (!root || playsPicked(name)) speech.add(name);
-  }
-  for (const layer of plays ? children : visible) {
-    if (layer.struct) for (const name of speechMorphsForStruct(context, channel, layer.struct)) speech.add(name);
-  }
+  const speechOf = (): string[] => {
+    const speech = new Set<string>();
+    for (const name of speechMorphsForStruct(context, channel, struct)) {
+      if (!root || playsPicked(name)) speech.add(name);
+    }
+    for (const layer of plays ? children : visible) {
+      if (layer.struct) for (const name of speechMorphsForStruct(context, channel, layer.struct)) speech.add(name);
+    }
+    return [...speech].sort();
+  };
+  let speech: string[] | undefined;
   return {
     struct,
     ...(root ? { root } : {}),
@@ -169,7 +173,9 @@ export function resolvePictureLook(
     ...(startPose ? { start: startPose === morphRestPose ? rest : posed(startPose) } : {}),
     empty: rest.length === 0,
     decisions,
-    speech: [...speech].sort(),
+    get speech() {
+      return (speech ??= speechOf());
+    },
   };
 }
 

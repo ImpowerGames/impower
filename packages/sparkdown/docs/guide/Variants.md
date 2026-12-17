@@ -145,8 +145,8 @@ define style.character_name {
 
 ```sparkdown
 define style.character_name {
-  (@speaker(raffles)) { text_color = "red_40" }
-  (@speaker(bunny)) { text_color = "sky_60" }
+  (@speaker(raffles)) { text_color = "red40" }
+  (@speaker(bunny)) { text_color = "sky60" }
 }
 
 define style.dialogue {

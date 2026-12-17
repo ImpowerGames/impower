@@ -177,7 +177,7 @@ async function runOnce(options, plan, evidence) {
     await wait(async () => (await read().catch(() => null))?.playing, "RUN never entered playback");
     await ensurePreviewVisible(page);
     await wait(async () => {
-      const fired = await inGame((w) => w.performance.getEntriesByType("mark").some((m) => m.name.startsWith("beat fired ")));
+      const fired = await inGame((w) => w.performance.getEntriesByType("mark").some((m) => m.name.startsWith("batch fired ")));
       const state = await read().catch(() => null);
       return fired && state?.beatFinished ? state : null;
     }, "the first line never played after RUN", Math.max(options.timeout, 120000));

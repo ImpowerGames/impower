@@ -31,7 +31,7 @@ describe("dom semantic elements", () => {
     item "Alpha"
     item "Beta"
   }
-  ordered_list {
+  orderedlist {
     item "First"
   }
 }
@@ -155,18 +155,18 @@ describe("dom semantic elements", () => {
   test("tables render as a real table with direct-child rows and cells", async () => {
     const h = await render(`layout main {
   table {
-    table_header {
-      table_row {
+    tablehead {
+      tablerow {
         head "Name"
         head "Qty"
       }
     }
-    table_body {
-      table_row {
+    tablebody {
+      tablerow {
         cell "Sword"
         cell "1"
       }
-      table_row {
+      tablerow {
         cell "Potion"
         cell "3"
       }

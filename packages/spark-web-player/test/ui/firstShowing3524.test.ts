@@ -10,6 +10,8 @@ import UIManager from "../../src/app/managers/UIManager";
 import { MorphPlayback, type PictureBitmap } from "../../src/app/morph/MorphPlayback";
 import { createDOMHarness, flushMicrotasks, untilShown } from "./domTestHarness";
 
+let beatNumber = 0;
+
 vi.setConfig({ testTimeout: 120_000 });
 
 const SOURCE = `layout main {
@@ -165,14 +167,14 @@ async function setup(onPose?: () => void) {
   });
   playback.setEnabled(true);
   (h.ui as unknown as { app: { previewing?: boolean } }).app.previewing = true;
-  const target = UIManager.prototype as unknown as { applyBeat: (...args: unknown[]) => void; applyBeatOps: (...args: unknown[]) => boolean; stageLayers: (...args: unknown[]) => unknown[] };
-  const apply = target.applyBeat;
-  const applyOps = target.applyBeatOps;
-  vi.spyOn(target, "applyBeat").mockImplementation(function (this: unknown, ...args) {
+  const target = UIManager.prototype as unknown as { applyBatch: (...args: unknown[]) => void; applyBatchOps: (...args: unknown[]) => boolean; stageLayers: (...args: unknown[]) => unknown[] };
+  const apply = target.applyBatch;
+  const applyOps = target.applyBatchOps;
+  vi.spyOn(target, "applyBatch").mockImplementation(function (this: unknown, ...args) {
     work.applied += 1;
     return apply.apply(this, args);
   });
-  vi.spyOn(target, "applyBeatOps").mockImplementation(function (this: unknown, ...args) {
+  vi.spyOn(target, "applyBatchOps").mockImplementation(function (this: unknown, ...args) {
     if (this === ui) order.push("write");
     return applyOps.apply(this, args);
   });
@@ -190,8 +192,8 @@ async function setup(onPose?: () => void) {
     sent = look;
     ui.onReceiveNotification({
       jsonrpc: "2.0",
-      method: "ui/beat",
-      params: {
+      method: "ui/batch",
+      params: { beat: ++beatNumber,
         messages: [{ jsonrpc: "2.0", id: `write-${++id}`, method: "ui/write-image", params: show(look, morphs) }],
         source: { uri: "file:///main.sd", range: { start: { line: look, character: 0 }, end: { line: look, character: 1 } } },
       },

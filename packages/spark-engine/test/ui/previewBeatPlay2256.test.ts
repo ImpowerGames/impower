@@ -232,7 +232,7 @@ describe("playing the previewed beat once (#2256)", () => {
     expect(audio.filter((m) => m.method === "audio/measure")).toEqual([]);
     expect(
       audio
-        .filter((m) => m.method === "audio/update")
+        .filter((m) => m.method === "audio/batch")
         .flatMap((m) => m.params?.updates ?? [])
         .filter((update: any) => update.control === "start"),
     ).toEqual([]);

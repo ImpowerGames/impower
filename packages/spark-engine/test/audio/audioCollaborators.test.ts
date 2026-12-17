@@ -353,8 +353,8 @@ describe("AudioPlaybackTransport epoch, page and timeout gating", () => {
         }
         return {} as R;
       },
-      update: (channel, updates, time) =>
-        transport.sendUpdate(channel, updates, time),
+      batch: (channel, updates, time) =>
+        transport.sendBatch(channel, updates, time),
       loadAudio: (data) =>
         customLoadAudio
           ? customLoadAudio(data)
@@ -420,7 +420,7 @@ describe("AudioPlaybackTransport epoch, page and timeout gating", () => {
     expect(
       emitted.some(
         ({ msg }) =>
-          msg.method === "audio/update" && msg.params?.["time"] === 50,
+          msg.method === "audio/batch" && msg.params?.["time"] === 50,
       ),
     ).toBe(true);
 
@@ -457,7 +457,7 @@ describe("AudioPlaybackTransport epoch, page and timeout gating", () => {
 
     const startedKeys = () =>
       emitted
-        .filter(({ msg }) => msg.method === "audio/update")
+        .filter(({ msg }) => msg.method === "audio/batch")
         .flatMap(({ msg }) => {
           const updates = (msg.params?.["updates"] ??
             []) as AudioPlayerUpdate[];
@@ -490,7 +490,7 @@ describe("AudioPlaybackTransport epoch, page and timeout gating", () => {
       { key: "audio.theme", syncedTo: "audio.theme", to: 0.3 },
     ]);
 
-    transport.sendUpdate("music", [
+    transport.sendBatch("music", [
       { control: "start", key: "audio.theme", loop: true, to: 0.3 },
     ]);
     const pendingTurnId = transport.schedule("music", [
@@ -533,7 +533,7 @@ describe("AudioPlaybackTransport epoch, page and timeout gating", () => {
         .slice(updatesBeforePreviewSettle)
         .some(
           ({ msg }) =>
-            msg.method === "audio/update" &&
+            msg.method === "audio/batch" &&
             msg.params?.["channel"] === "typewriter",
         ),
     ).toBe(true);

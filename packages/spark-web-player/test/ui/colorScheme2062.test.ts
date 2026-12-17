@@ -21,11 +21,11 @@ end
 `;
 
 const ROLES = {
-  paper: { property: "background-color", light: "neutral_99", dark: "neutral_10" },
-  ink: { property: "color", light: "slate_20", dark: "slate_90" },
-  accent: { property: "color", light: "orange_30", dark: "orange_80" },
-  muted: { property: "color", light: "slate_60", dark: "slate_70" },
-  alert: { property: "color", light: "red_40", dark: "red_80" },
+  paper: { property: "background-color", light: "neutral99", dark: "neutral10" },
+  ink: { property: "color", light: "slate20", dark: "slate90" },
+  accent: { property: "color", light: "orange30", dark: "orange80" },
+  muted: { property: "color", light: "slate60", dark: "slate70" },
+  alert: { property: "color", light: "red40", dark: "red80" },
 } as const;
 
 const DARK_RULE = ':where([data-color-scheme="dark"]) &';
@@ -73,7 +73,7 @@ const resolveRole = (css: string, style: string, property: string, scheme: strin
   return variant ?? declaration(body, property);
 };
 
-const paletteVariable = (value: string | undefined) => /--theme-color-[a-z]+-\d+/.exec(value ?? "")?.[0];
+const paletteVariable = (value: string | undefined) => /--theme-color-[a-z]+\d+/.exec(value ?? "")?.[0];
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -184,7 +184,7 @@ describe("the five page roles resolve from the setting and the scheme (#2062)", 
     expect(current === page).toBe(true);
     expect([...current.children].map((el) => el.textContent)).toEqual(entries);
     expect(stylesheet(h)).toBe(cssBefore);
-    expect(paletteVariable(resolveRole(cssBefore, "ink", "color", attribute(h)))).toBe(getThemeVariableName("color", "slate_90"));
+    expect(paletteVariable(resolveRole(cssBefore, "ink", "color", attribute(h)))).toBe(getThemeVariableName("color", "slate90"));
   });
 
   test("a simulated scheme from the preview wins over the device, and holds for the next run", async () => {
@@ -245,23 +245,23 @@ describe("only the page roles change between schemes (#2062)", () => {
     "an author's ink with its own dark variant, written with %s, puts the variant after its base colour",
     async (spelling) => {
       const h = await mount(
-        `${config("system")}${STORY}\ndefine style.ink {\n  ${spelling} = "red_50"\n  (@theme(dark)) {\n    ${spelling} = "red_90"\n  }\n}\n`,
+        `${config("system")}${STORY}\ndefine style.ink {\n  ${spelling} = "red50"\n  (@theme(dark)) {\n    ${spelling} = "red90"\n  }\n}\n`,
         1,
       );
       const body = block(stylesheet(h), "#game .ink {") ?? "";
       const variantAt = body.indexOf(DARK_RULE);
       expect(variantAt).toBeGreaterThan(-1);
-      expect(body.lastIndexOf("--theme-color-red-50")).toBeLessThan(variantAt);
-      expect(body.slice(variantAt)).toContain("--theme-color-red-90");
-      expect(body.slice(variantAt)).not.toContain("--theme-color-slate-90");
+      expect(body.lastIndexOf("--theme-color-red50")).toBeLessThan(variantAt);
+      expect(body.slice(variantAt)).toContain("--theme-color-red90");
+      expect(body.slice(variantAt)).not.toContain("--theme-color-slate90");
     },
   );
 
   test("an author's own ink applies in both schemes", async () => {
-    const h = await mount(`${config("system")}${STORY}\ndefine style.ink {\n  text_color = "red_50"\n}\n`, 1);
+    const h = await mount(`${config("system")}${STORY}\ndefine style.ink {\n  text_color = "red50"\n}\n`, 1);
     const css = stylesheet(h);
-    expect(paletteVariable(resolveRole(css, "ink", "color", "light"))).toBe(getThemeVariableName("color", "red_50"));
-    expect(paletteVariable(resolveRole(css, "ink", "color", "dark"))).toBe(getThemeVariableName("color", "red_50"));
-    expect(paletteVariable(resolveRole(css, "accent", "color", "dark"))).toBe(getThemeVariableName("color", "orange_80"));
+    expect(paletteVariable(resolveRole(css, "ink", "color", "light"))).toBe(getThemeVariableName("color", "red50"));
+    expect(paletteVariable(resolveRole(css, "ink", "color", "dark"))).toBe(getThemeVariableName("color", "red50"));
+    expect(paletteVariable(resolveRole(css, "accent", "color", "dark"))).toBe(getThemeVariableName("color", "orange80"));
   });
 });

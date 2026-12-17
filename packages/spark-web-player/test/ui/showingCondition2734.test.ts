@@ -203,7 +203,7 @@ layout hud {
 
 define style.frame {
   (@showing(action)) {
-    background_color = "neutral_95"
+    background_color = "neutral95"
   }
 }
 
@@ -404,7 +404,7 @@ async function commitHeldBeat(h: DOMHarness, timeline: Timeline) {
   timeline.currentTime = 1200;
   vi.advanceTimersByTime(200);
   await flushMicrotasks(30);
-  expect((h.overlay as any).__sdBeat).toBeUndefined();
+  expect((h.overlay as any).__sdBatch).toBeUndefined();
 }
 
 describe("a layout removed while a later beat waits to show (#2734)", () => {
@@ -423,11 +423,11 @@ describe("a layout removed while a later beat waits to show (#2734)", () => {
       await ui.text.change("line write", "action", [{ text: "New action.", after: 0.1 }], false, 1100);
       await ui.endCompose({ time: 1100 });
       await flushMicrotasks(30);
-      expect((h.overlay as any).__sdBeat).toBeDefined();
+      expect((h.overlay as any).__sdBatch).toBeDefined();
       expect(h.overlay.getAttribute("data-showing")).toBe("dialogue notice");
       ui.retire(retiring);
       await flushMicrotasks(30);
-      expect((h.overlay as any).__sdBeat).toBeDefined();
+      expect((h.overlay as any).__sdBatch).toBeDefined();
       expect(h.overlay.querySelector(".notice")).toBeNull();
       expect(h.overlay.querySelector(".dialogue")?.textContent).toContain("Old dialogue.");
       expect(h.overlay.getAttribute("data-showing")).toBe("dialogue");
@@ -451,10 +451,10 @@ describe("a layout removed while a later beat waits to show (#2734)", () => {
       await ui.text.change("line write", "action", [{ text: "New action.", after: 0.1 }], false, 1100);
       await ui.endCompose({ time: 1100 });
       await flushMicrotasks(30);
-      expect((h.overlay as any).__sdBeat).toBeDefined();
+      expect((h.overlay as any).__sdBatch).toBeDefined();
       ui.retire(retiring);
       await flushMicrotasks(30);
-      expect((h.overlay as any).__sdBeat).toBeDefined();
+      expect((h.overlay as any).__sdBatch).toBeDefined();
       expect(h.overlay.querySelector(".notice")).toBeNull();
       expect(h.overlay.getAttribute("data-showing")).toBe("dialogue");
       await commitHeldBeat(h, timeline);
@@ -472,7 +472,7 @@ describe("a layout removed while a later beat waits to show (#2734)", () => {
       await ui.text.change("line write", "action", [{ text: "New action.", after: 0.1 }], false, 1100);
       await ui.endCompose({ time: 1100 });
       await flushMicrotasks(30);
-      expect((h.overlay as any).__sdBeat).toBeDefined();
+      expect((h.overlay as any).__sdBatch).toBeDefined();
       const [retiring] = [...ui._retiring];
       expect(retiring?.name).toBe("banner");
       ui.retire(retiring);

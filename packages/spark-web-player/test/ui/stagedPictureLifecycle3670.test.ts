@@ -112,20 +112,22 @@ async function setup(options: {
     },
     encodeOutline: async () => ({ url: `blob:outline-${++outlineCount}`, release: () => {} }),
   });
-  const ui = h.ui as unknown as { applyBeat: (...args: unknown[]) => void };
-  const origApply = ui.applyBeat.bind(h.ui);
+  const ui = h.ui as unknown as { applyBatch: (...args: unknown[]) => void };
+  const origApply = ui.applyBatch.bind(h.ui);
   const posesAtApply: number[] = [];
-  ui.applyBeat = (...args: unknown[]) => {
+  ui.applyBatch = (...args: unknown[]) => {
     events.push("applied");
     posesAtApply.push(rasters.filter((r) => r.src === "pose").length);
     origApply(...args);
   };
   let id = 0;
-  const beat = (writes: WriteImageParams[], line = 20, before: { method: string; params: unknown }[] = []) => {
+  let beatNumber = 0;
+  const batch = (writes: WriteImageParams[], line = 20, before: { method: string; params: unknown }[] = []) => {
     h.ui.onReceiveNotification({
       jsonrpc: "2.0",
-      method: "ui/beat",
+      method: "ui/batch",
       params: {
+        beat: ++beatNumber,
         messages: [
           ...before.map((m) => ({ jsonrpc: "2.0", id: `op-${++id}`, ...m })),
           ...writes.map((params) => ({ jsonrpc: "2.0", id: `write-${++id}`, method: "ui/write-image", params })),
@@ -144,7 +146,7 @@ async function setup(options: {
     else delete (proto as unknown as Record<string, unknown>)["offsetHeight"];
     if (rectDesc) Object.defineProperty(proto, "getBoundingClientRect", rectDesc);
   };
-  return { h, win, playback, rasters, events, posesAtApply, beat, spanOf, canvasOf };
+  return { h, win, playback, rasters, events, posesAtApply, batch, spanOf, canvasOf };
 }
 
 const OUTSIDE_REPEATS = `span.instance { background-repeat: repeat; } .stage span.instance { width: 400px !important; height: 225px !important; background-size: 100% 100% !important; background-position: 0% 0% !important; background-repeat: no-repeat !important; }`;
@@ -205,7 +207,7 @@ describe("a picture drawn on the stage outside the player is drawn as the player
   test("a layered picture's morph canvas is built even where the page outside the player repeats backgrounds", async () => {
     const t = await setup({ css: OUTSIDE_REPEATS });
     t.playback.configure({ host: kitHost() });
-    t.beat([talkingKit("badge")], 20);
+    t.batch([talkingKit("badge")], 20);
     await until(() => t.events.includes("applied"), "the beat");
     await until(() => t.canvasOf("badge") !== null, "the morph canvas");
     expect(t.canvasOf("badge")).not.toBeNull();
@@ -214,7 +216,7 @@ describe("a picture drawn on the stage outside the player is drawn as the player
   test("a layered picture whose morph canvas could not be built on the stage builds it once taken into the player", async () => {
     const t = await setup({ css: OUTSIDE_REPEATS.replace("span.instance { background-repeat: repeat; }", "span.instance { background-repeat: repeat !important; }") });
     t.playback.configure({ host: kitHost() });
-    t.beat([talkingKit("badge")], 20);
+    t.batch([talkingKit("badge")], 20);
     await until(() => t.events.includes("applied"), "the beat");
     await until(() => t.canvasOf("badge") !== null, "the morph canvas");
     expect(t.canvasOf("badge")).not.toBeNull();
@@ -235,7 +237,7 @@ describe("a picture drawn on the stage outside the player is drawn as the player
     });
     const timing = { duration: 0.4, delay: 0, easing: "linear", iterations: 1, direction: "normal" } as never;
     const talkPlay = { ref: { morphs: ["talk"], key: "poses-inner", image: "nova", selection: "{}", groups: ["mouth"] }, morph: "talk", timing, definition: "talk" };
-    t.beat(
+    t.batch(
       [
         {
           target: "badge",
@@ -283,10 +285,10 @@ describe("a shown picture's canvas follows its screen scale at once (#3670)", ()
     const badge = t.h.overlay.querySelector(".badge") as HTMLElement & { __sdId?: string };
     sigil.style.removeProperty("display");
     badge.style.removeProperty("display");
-    t.beat([showVector("sigil")], 20);
+    t.batch([showVector("sigil")], 20);
     await until(() => t.events.length === 1, "the first beat");
     expect([t.canvasOf("sigil")!.width, t.canvasOf("sigil")!.height]).toEqual([400, 225]);
-    t.beat([showVector("badge")], 22, [
+    t.batch([showVector("badge")], 22, [
       { method: "ui/update", params: { element: sigil.__sdId, attributes: { class: "sigil wide big" }, breakpoints: {} } },
       { method: "ui/update", params: { element: badge.__sdId, attributes: { class: "badge wide big" }, breakpoints: {} } },
     ]);
@@ -304,9 +306,9 @@ describe("a shown picture's canvas follows its screen scale at once (#3670)", ()
     });
     const sigil = t.h.overlay.querySelector(".sigil") as HTMLElement & { __sdId?: string };
     sigil.style.setProperty("display", "none");
-    t.beat([showVector("sigil")], 20);
+    t.batch([showVector("sigil")], 20);
     await until(() => t.events.length === 1, "the hidden beat");
-    t.beat([], 22, [{ method: "ui/update", params: { element: sigil.__sdId, style: { display: null }, breakpoints: {} } }]);
+    t.batch([], 22, [{ method: "ui/update", params: { element: sigil.__sdId, style: { display: null }, breakpoints: {} } }]);
     await until(() => t.events.length === 2, "the reveal");
     await flushMicrotasks(20);
     expect([t.canvasOf("sigil")!.width, t.canvasOf("sigil")!.height]).toEqual([128, 128]);
@@ -323,7 +325,7 @@ describe("a picture staged for a target the beat's own update names is taken who
       instant: false,
       instructions: [{ control: "show", content: { background: 'url("/src/nova.svg")', imageNames: "nova", srcs: ["/src/nova.svg"], pictures: [pic] } }],
     });
-    t.beat([show("dynamic")], 22, [
+    t.batch([show("dynamic")], 22, [
       { method: "ui/create", params: { parent: stage.__sdId, element: "made-dyn", type: "div", name: "holder", breakpoints: {} } },
       { method: "ui/create", params: { parent: "made-dyn", element: "made-dyn-img", type: "div", name: "image", breakpoints: {} } },
       { method: "ui/create", params: { parent: "made-dyn", element: "made-dyn-mask", type: "div", name: "mask", breakpoints: {} } },

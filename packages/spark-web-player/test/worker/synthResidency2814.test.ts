@@ -45,9 +45,9 @@ describe("synthesised sounds the page already holds (#2814)", () => {
     await page.onInit();
 
     const start = await worker.play([{ control: "start", assets: [KEY], loop: true }]);
-    await page.updateAudioPlayers({ channel: "music", updates: start });
+    await page.batchAudioPlayers({ channel: "music", updates: start });
     const fade = await worker.play([{ control: "fade", assets: [KEY], to: 0.5 }]);
-    await page.updateAudioPlayers({ channel: "music", updates: fade });
+    await page.batchAudioPlayers({ channel: "music", updates: fade });
 
     expect(loads.map((p) => p.samples?.length ?? 0)).toEqual([96000, 0]);
     expect(audio.buffers).toHaveLength(1);
@@ -90,14 +90,14 @@ describe("synthesised sounds the page already holds (#2814)", () => {
     await page.onInit();
 
     const first = await worker.play([{ control: "start", assets: [KEY] }]);
-    await page.updateAudioPlayers({ channel: "music", updates: first });
+    await page.batchAudioPlayers({ channel: "music", updates: first });
     const player = (page as any).getAudioChannel("music").get(KEY);
     (page as any).getAudioChannel("music").delete(KEY);
     (page as any)._synthKeys.delete(KEY);
     player.dispose();
     app.emit(AudioReleasedMessage.type.notification({ channel: "music", key: KEY }));
     const again = await worker.play([{ control: "start", assets: [KEY] }]);
-    await page.updateAudioPlayers({ channel: "music", updates: again });
+    await page.batchAudioPlayers({ channel: "music", updates: again });
 
     expect(inFlight).toHaveLength(1);
     expect(loads.map((p) => [p.held ?? false, p.samples?.length ?? 0])).toEqual([

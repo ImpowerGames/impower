@@ -17,7 +17,7 @@ import { getElementContent } from "../../../../spark-dom/src/utils/getElementCon
 import { getHiddenUntilAnimation } from "../../../../spark-dom/src/utils/getHiddenUntilAnimation";
 import { getRevealAnimation } from "../../../../spark-dom/src/utils/getRevealAnimation";
 import { whenUnseen } from "../../../../spark-dom/src/utils/whenUnseen";
-import { BeatMarks } from "../utils/BeatMarks";
+import { BatchMarks } from "../utils/BatchMarks";
 import {
   STREAM_FROM_ATTRIBUTE,
   STREAM_ORIGIN_ATTRIBUTE,
@@ -27,7 +27,11 @@ import {
 import type { TextInstruction } from "../../../../spark-engine/src/game/core/types/Instruction";
 import type { Animation } from "../../../../spark-engine/src/game/modules/ui/types/Animation";
 import { AnimateElementsMessage, type AnimateElementsParams } from "../../../../spark-engine/src/game/modules/ui/classes/messages/AnimateElementsMessage";
-import { BatchElementsMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/BatchElementsMessage";
+import {
+  BatchElementsMessage,
+  type BatchElementsParams,
+  isPlainBatch,
+} from "../../../../spark-engine/src/game/modules/ui/classes/messages/BatchElementsMessage";
 import { BeginReconcileMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/BeginReconcileMessage";
 import { CreateElementMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/CreateElementMessage";
 import { DestroyElementMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/DestroyElementMessage";
@@ -81,7 +85,7 @@ import { escapeCssIdentifier } from "../../../../sparkle-style-transformer/src/u
 import { PRESENCE_ATTRIBUTE, STYLE_IMAGE_ATTRIBUTE } from "../../../../sparkle-style-transformer/src/utils/sparkleSelector";
 import { getCssEquivalent } from "../../../../sparkle-style-transformer/src/utils/getCssEquivalent";
 import { readCssPictureName } from "../../../../sparkle-style-transformer/src/utils/transformers";
-import { answeredInBeat } from "../utils/answeredInBeat";
+import { answeredInBatch } from "../utils/answeredInBatch";
 import { getCssPropertyNames } from "../../../../sparkle-style-transformer/src/utils/getCssPropertyNames";
 import type { Clock } from "../../../../spark-engine/src/game/core/classes/Clock";
 import type { StreamMessage } from "../../../../spark-engine/src/game/core/classes/Connection";
@@ -95,10 +99,6 @@ import { DrawAheadMessage, type DrawAheadPicture } from "../../../../spark-engin
 import { DrawAhead } from "./DrawAhead";
 import { getEventData } from "../utils/getEventData";
 import type { IMessage } from "@impower/jsonrpc/src/common/types/IMessage";
-import {
-  BeatMessage,
-  type BeatParams,
-} from "../../../../spark-engine/src/game/modules/ui/classes/messages/BeatMessage";
 
 type WriteDecision =
   | "skip"
@@ -118,7 +118,6 @@ const PAINT_ONLY_STYLES = new Set(["opacity", "visibility"]);
 
 const LAYOUT_NEUTRAL_METHODS = new Set<string>([
   LayoutMotionMessage.method,
-  BeatMessage.method,
   MotionBeginMessage.method,
   MotionEndedMessage.method,
   ObserveElementMessage.method,
@@ -160,8 +159,8 @@ interface HeldState {
   empty: boolean;
 }
 
-interface PendingBeat {
-  params: BeatParams;
+interface PendingBatch {
+  params: BatchElementsParams;
   ops: IMessage[];
   plan: Map<IMessage, WriteDecision>;
   at: number;
@@ -189,13 +188,13 @@ interface LaterDrawing {
 }
 
 interface PinnedPictures {
-  line?: number;
+  beat?: number;
   late: Set<string>;
   srcs: string[];
   release: () => void;
 }
 
-type OverlayWithBeat = HTMLElement & { __sdBeat?: PendingBeat; __sdStaged?: StagedSwap; __sdPinnedSrcs?: string[] };
+type OverlayWithBatch = HTMLElement & { __sdBatch?: PendingBatch; __sdStaged?: StagedSwap; __sdPinnedSrcs?: string[] };
 
 type Answer = Awaited<ReturnType<Manager["onReceiveRequest"]>>;
 
@@ -204,11 +203,11 @@ interface DirectOp {
   settle?: { resolve: (value: Answer | PromiseLike<Answer>) => void; reject: (reason: unknown) => void };
 }
 
-type Waiting = BeatParams & { direct?: DirectOp };
+type Waiting = BatchElementsParams & { direct?: DirectOp };
 
 interface StagedSwap {
   owner: UIManager;
-  params: BeatParams;
+  params: BatchElementsParams;
   ops: Set<IMessage>;
   roots: Set<HTMLElement>;
   initial: Element[];
@@ -270,7 +269,6 @@ const PSEUDO_ELEMENT = /::?(before|after|marker|placeholder|selection|backdrop|f
 const STRUCTURAL_SELECTORS = new WeakMap<CSSStyleSheet, string[]>();
 
 const HALTS_DRAWING_AHEAD = new Set([
-  "ui/beat",
   "ui/batch",
   "ui/reconcile-begin",
   "ui/reconcile-sweep",
@@ -364,7 +362,7 @@ const MOVIE_IN_STEP = 0.25;
 
 const MOVIE_AT = 0.01;
 
-function beatOps(params: BeatParams): IMessage[] {
+function batchOps(params: BatchElementsParams): IMessage[] {
   return params.messages.flatMap((message) =>
     BatchElementsMessage.type.isNotification(message as NotificationMessage)
       ? (((message as NotificationMessage).params as { messages?: IMessage[] })
@@ -658,16 +656,16 @@ function createSignature(
   ]);
 }
 
-export function pendingBeatImageSrcs(
+export function pendingBatchImageSrcs(
   overlay: HTMLElement | null | undefined,
 ): string[] {
-  const holder = overlay as OverlayWithBeat | null | undefined;
+  const holder = overlay as OverlayWithBatch | null | undefined;
   const pinned = holder?.__sdPinnedSrcs ?? [];
-  const pending = holder?.__sdBeat;
+  const pending = holder?.__sdBatch;
   if (!pending) {
     return [...pinned];
   }
-  return [...pinned, ...[...beatOps(pending.params), ...(pending.params.waitsForPictures ?? [])].flatMap((op) =>
+  return [...pinned, ...[...batchOps(pending.params), ...(pending.params.waitsForPictures ?? [])].flatMap((op) =>
     WriteImageMessage.type.isRequest(op as RequestMessage)
       ? (op as ReturnType<typeof WriteImageMessage.type.request>).params.instructions.flatMap(
           (i) =>
@@ -744,11 +742,11 @@ export default class UIManager extends Manager {
   protected _leaveCut = false;
 
   protected get stagedSwap(): StagedSwap | undefined {
-    return (this.app.overlay as OverlayWithBeat | undefined)?.__sdStaged;
+    return (this.app.overlay as OverlayWithBatch | undefined)?.__sdStaged;
   }
 
   protected set stagedSwap(staged: StagedSwap | undefined) {
-    const overlay = this.app.overlay as OverlayWithBeat | undefined;
+    const overlay = this.app.overlay as OverlayWithBatch | undefined;
     if (overlay) {
       overlay.__sdStaged = staged;
     }
@@ -756,9 +754,9 @@ export default class UIManager extends Manager {
 
   protected _fresh?: { made: Set<Element>; initial: Set<Element> };
 
-  protected _swapWait?: { beat: Waiting; timer: ReturnType<typeof setTimeout> | undefined; expired: boolean };
+  protected _swapWait?: { batch: Waiting; timer: ReturnType<typeof setTimeout> | undefined; expired: boolean };
 
-  protected _beatMarks = new BeatMarks();
+  protected _batchMarks = new BatchMarks();
 
   protected _drawTimeout = 8;
 
@@ -1190,9 +1188,9 @@ export default class UIManager extends Manager {
   override onDispose() {
     this.unwatchStyleImages();
     this._motion = { before: new WeakSet() };
-    const beating = (this.app.overlay as OverlayWithBeat | undefined)?.__sdBeat;
-    if (beating?.owner === this) {
-      beating.later?.release();
+    const prepared = (this.app.overlay as OverlayWithBatch | undefined)?.__sdBatch;
+    if (prepared?.owner === this) {
+      prepared.later?.release();
     }
     this.releasePins();
     this._drawAhead.dispose();
@@ -1224,34 +1222,34 @@ export default class UIManager extends Manager {
     morphs?.detachClock(this);
     morphs?.setPaused(false);
     this._veil?.drop();
-    const overlay = this.app.overlay as OverlayWithBeat | undefined;
-    const pending = overlay?.__sdBeat;
+    const overlay = this.app.overlay as OverlayWithBatch | undefined;
+    const pending = overlay?.__sdBatch;
     if (overlay && pending?.owner === this) {
-      overlay.__sdBeat = undefined;
+      overlay.__sdBatch = undefined;
       clearTimeout(pending.timer);
       clearTimeout(pending.drawTimer);
       clearTimeout(pending.lateTimer);
       pending.later?.release();
-      this._beatMarks.dropped(pending.params);
+      this._batchMarks.dropped(pending.params);
       for (const op of pending.ops) {
-        if (answeredInBeat(op)) {
+        if (answeredInBatch(op)) {
           this.app.answer(
             op as RequestMessage,
-            Promise.reject(new Error("the beat was called off")),
+            Promise.reject(new Error("the batch was called off")),
           );
         }
       }
     }
     this.dropStaged();
-    for (const waiting of this._waitingBeats.splice(0)) {
+    for (const waiting of this._waitingBatches.splice(0)) {
       if (waiting.direct) {
-        waiting.direct.settle?.reject(new Error("the beat was called off"));
+        waiting.direct.settle?.reject(new Error("the batch was called off"));
       } else {
-        this._beatMarks.dropped(waiting);
+        this._batchMarks.dropped(waiting);
       }
     }
     this.liftVeil();
-    this._beatMarks.clear();
+    this._batchMarks.clear();
     this.releasePins();
     for (const entries of this._prepared.values()) {
       for (const { layer } of entries) {
@@ -1539,7 +1537,7 @@ export default class UIManager extends Manager {
     return found;
   }
 
-  protected _waitingBeats: Waiting[] = [];
+  protected _waitingBatches: Waiting[] = [];
 
   protected _runningDirect = false;
 
@@ -1547,31 +1545,31 @@ export default class UIManager extends Manager {
 
   protected _applying = 0;
 
-  protected receiveBeat(params: BeatParams) {
-    this._beatReceived = true;
+  protected receiveBatch(params: BatchElementsParams) {
+    this._batchReceived = true;
     clearTimeout(this._clearingTimer);
     this._clearingTimer = undefined;
-    this._beatMarks.received(params);
-    this._waitingBeats.push(params);
+    this._batchMarks.received(params);
+    this._waitingBatches.push(params);
     this.drainWaiting();
   }
 
   protected busy(): boolean {
     return (
-      this._waitingBeats.length > 0 ||
+      this._waitingBatches.length > 0 ||
       this._applying > 0 ||
       !!this._unfired ||
       !!this._veil ||
-      !!(this.app.overlay as OverlayWithBeat | undefined)?.__sdBeat
+      !!(this.app.overlay as OverlayWithBatch | undefined)?.__sdBatch
     );
   }
 
-  get beatWaiting(): boolean {
+  get batchWaiting(): boolean {
     return this.busy();
   }
 
   protected drawingPending(): boolean {
-    const pending = (this.app.overlay as OverlayWithBeat | undefined)?.__sdBeat;
+    const pending = (this.app.overlay as OverlayWithBatch | undefined)?.__sdBatch;
     return !!this._veil || (!!pending && pending.owner === this && (!!pending.drawing || !!pending.leaving));
   }
 
@@ -1581,11 +1579,11 @@ export default class UIManager extends Manager {
     }
     this._draining = true;
     try {
-      while (this._waitingBeats.length > 0 && !this._unfired && !this.drawingPending()) {
-        const next = this._waitingBeats.shift()!;
-        this.flushPendingBeat();
+      while (this._waitingBatches.length > 0 && !this._unfired && !this.drawingPending()) {
+        const next = this._waitingBatches.shift()!;
+        this.flushPendingBatch();
         if (this._unfired || this.drawingPending()) {
-          this._waitingBeats.unshift(next);
+          this._waitingBatches.unshift(next);
           break;
         }
         if (next.direct) {
@@ -1593,9 +1591,9 @@ export default class UIManager extends Manager {
           continue;
         }
         if (next.waitsForSwap) {
-          const follower = this._waitingBeats[0];
+          const follower = this._waitingBatches[0];
           if (!follower && this.awaitSwap(next)) {
-            this._waitingBeats.unshift(next);
+            this._waitingBatches.unshift(next);
             break;
           }
           this.endSwapWait();
@@ -1603,22 +1601,22 @@ export default class UIManager extends Manager {
             this.stageSwap(follower, next);
           }
         }
-        this.processBeat(next);
+        this.processBatch(next);
       }
     } finally {
       this._draining = false;
     }
   }
 
-  protected awaitSwap(beat: Waiting): boolean {
+  protected awaitSwap(batch: Waiting): boolean {
     const waiting = this._swapWait;
-    if (waiting?.beat === beat) {
+    if (waiting?.batch === batch) {
       return !waiting.expired;
     }
     this.endSwapWait();
     const seconds = this.drawSeconds();
     const wait: NonNullable<UIManager["_swapWait"]> = {
-      beat,
+      batch,
       expired: false,
       timer:
         seconds > 0
@@ -1653,18 +1651,18 @@ export default class UIManager extends Manager {
     return false;
   }
 
-  protected stageSwap(params: BeatParams, preceding: BeatParams): void {
-    if (this.stagedSwap || params.sweep || preceding.sweep || !this.app.overlay || this.reshapes(beatOps(preceding))) {
+  protected stageSwap(params: BatchElementsParams, preceding: BatchElementsParams): void {
+    if (this.stagedSwap || params.sweep || preceding.sweep || !this.app.overlay || this.reshapes(batchOps(preceding))) {
       return;
     }
-    const ops = beatOps(params);
-    const split = this.splitSwap(ops, beatOps(preceding));
+    const ops = batchOps(params);
+    const split = this.splitSwap(ops, batchOps(preceding));
     if (!split) {
       return;
     }
     this.stagedSheet();
     const stagedOps = ops.filter((op) => split.staged.has(op));
-    const plan = this.planBeat(stagedOps);
+    const plan = this.planBatch(stagedOps);
     const staged: StagedSwap = { owner: this, params, ops: split.staged, roots: new Set(), initial: [] };
     const fresh = { made: new Set<Element>(), initial: new Set<Element>() };
     this.stagedSwap = staged;
@@ -1674,7 +1672,7 @@ export default class UIManager extends Manager {
       for (const op of stagedOps) {
         const decision = plan.get(op);
         if (decision !== "skip") {
-          this.applyBeatMessage(op, decision);
+          this.applyBatchMessage(op, decision);
         }
         const doomed = split.roots.get(op);
         if (doomed) {
@@ -1966,7 +1964,7 @@ export default class UIManager extends Manager {
     }
   }
 
-  protected revealStaged(params: BeatParams): StagedSwap | undefined {
+  protected revealStaged(params: BatchElementsParams): StagedSwap | undefined {
     const staged = this.stagedSwap;
     if (!staged || staged.params !== params) {
       return undefined;
@@ -2288,11 +2286,11 @@ export default class UIManager extends Manager {
     }
   }
 
-  protected processBeat(params: BeatParams, force = false) {
-    const overlay = this.app.overlay as OverlayWithBeat | undefined;
-    const ops = beatOps(params);
+  protected processBatch(params: BatchElementsParams, force = false) {
+    const overlay = this.app.overlay as OverlayWithBatch | undefined;
+    const ops = batchOps(params);
     this.findArrivedPictures();
-    const plan = this.planBeat(ops);
+    const plan = this.planBatch(ops);
     if (this.stagedSwap?.params === params) {
       for (const op of this.stagedSwap.ops) {
         plan.set(op, "skip");
@@ -2303,19 +2301,19 @@ export default class UIManager extends Manager {
     const storyNow = now - (this.lag(now) - lag);
     const wait = params.swap ? 0 : this.waitToCommit(params, ops, plan, storyNow);
     const leaving = params.swap && !force ? this.leaveEnded(params.after ?? []) : undefined;
-    const later = overlay && !force ? this.drawBeat(params, ops, plan) : undefined;
+    const later = overlay && !force ? this.drawBatch(params, ops, plan) : undefined;
     const drawing = (later?.layers ?? []).filter((layer) => !layer.drawn);
-    const late = this.latePicturesIn(params.line, ops, plan);
+    const late = this.latePicturesIn(params.beat, ops, plan);
     const lateLayers = drawing.filter((layer) => late.has(later?.pictures.get(layer) ?? ""));
-    const veil = !!overlay && !force && this.veilsBeat(ops, plan);
+    const veil = !!overlay && !force && this.veilsBatch(ops, plan);
     if (drawing.length === 0 && !veil) {
-      this._beatMarks.ready(params);
+      this._batchMarks.ready(params);
     }
     if (!overlay || force || (wait <= 0 && drawing.length === 0 && !leaving)) {
-      this.shiftBeat(params, ops, this.lag(now) - lag);
-      this.applyBeat(params, ops, plan, veil, force || params.swap === true);
-      this.pinLater(later, params.line);
-      this.releasePinsOutside(params.line);
+      this.shiftBatch(params, ops, this.lag(now) - lag);
+      this.applyBatch(params, ops, plan, veil, force || params.swap === true);
+      this.pinLater(later, params.beat);
+      this.releasePinsOutside(params.beat);
       if (force) {
         this._veil?.overdue();
       } else if (late.size > 0) {
@@ -2323,7 +2321,7 @@ export default class UIManager extends Manager {
       }
       return;
     }
-    const pending: PendingBeat = {
+    const pending: PendingBatch = {
       params,
       ops,
       plan,
@@ -2334,11 +2332,11 @@ export default class UIManager extends Manager {
       ...(later ? { later } : {}),
       ...(late.size > 0 ? { late } : {}),
     };
-    overlay.__sdBeat = pending;
+    overlay.__sdBatch = pending;
     if (leaving) {
       pending.leaving = true;
       void leaving.then(() => {
-        if (overlay.__sdBeat !== pending || !pending.leaving) {
+        if (overlay.__sdBatch !== pending || !pending.leaving) {
           return;
         }
         pending.leaving = false;
@@ -2349,7 +2347,7 @@ export default class UIManager extends Manager {
     if (drawing.length > 0) {
       pending.drawing = drawing;
       const landed = () => {
-        if (overlay.__sdBeat !== pending || !pending.drawing) {
+        if (overlay.__sdBatch !== pending || !pending.drawing) {
           return;
         }
         pending.drawing = undefined;
@@ -2358,7 +2356,7 @@ export default class UIManager extends Manager {
         clearTimeout(pending.lateTimer);
         pending.lateTimer = undefined;
         if (!pending.veil) {
-          this._beatMarks.ready(params);
+          this._batchMarks.ready(params);
         }
         pending.owner.scheduleCommit();
         pending.owner.drainWaiting();
@@ -2367,7 +2365,7 @@ export default class UIManager extends Manager {
       if (lateLayers.length > 0) {
         pending.lateTimer = setTimeout(() => {
           pending.lateTimer = undefined;
-          if (overlay.__sdBeat !== pending || !pending.drawing) {
+          if (overlay.__sdBatch !== pending || !pending.drawing) {
             return;
           }
           this.overdueLater(pending.later, lateLayers);
@@ -2379,7 +2377,7 @@ export default class UIManager extends Manager {
       const seconds = this.drawSeconds();
       if (seconds > 0) {
         pending.drawTimer = setTimeout(() => {
-          if (overlay.__sdBeat !== pending || !pending.drawing) {
+          if (overlay.__sdBatch !== pending || !pending.drawing) {
             return;
           }
           this.overdueLater(pending.later, pending.drawing);
@@ -2445,8 +2443,8 @@ export default class UIManager extends Manager {
   }
 
   protected swapHeld(): boolean {
-    const pending = (this.app.overlay as OverlayWithBeat | undefined)?.__sdBeat;
-    return (pending?.owner === this && pending.params.swap === true) || this._waitingBeats.some((waiting) => waiting.swap === true);
+    const pending = (this.app.overlay as OverlayWithBatch | undefined)?.__sdBatch;
+    return (pending?.owner === this && pending.params.swap === true) || this._waitingBatches.some((waiting) => waiting.swap === true);
   }
 
   protected holdsDirect(): boolean {
@@ -2470,7 +2468,7 @@ export default class UIManager extends Manager {
     return this._drawTimeout;
   }
 
-  protected veilsBeat(ops: IMessage[], plan: Map<IMessage, WriteDecision>): boolean {
+  protected veilsBatch(ops: IMessage[], plan: Map<IMessage, WriteDecision>): boolean {
     return !this.stageSlot() && pictureKeys(ops.filter((op) => plan.get(op) !== "skip" && plan.get(op) !== "same")).length > 0;
   }
 
@@ -2611,7 +2609,7 @@ export default class UIManager extends Manager {
     target: string,
     instruction: WriteImageInstruction,
     instructions: readonly WriteImageInstruction[],
-    ops: readonly IMessage[] = this._beatOps,
+    ops: readonly IMessage[] = this._batchOps,
     elements?: string[],
   ): { zoom: number; scale: number } {
     const known = this._reaches.get(instruction);
@@ -2732,7 +2730,7 @@ export default class UIManager extends Manager {
     return reach;
   }
 
-  protected drawBeat(params: BeatParams, ops: IMessage[], plan: Map<IMessage, WriteDecision>): LaterDrawing | undefined {
+  protected drawBatch(params: BatchElementsParams, ops: IMessage[], plan: Map<IMessage, WriteDecision>): LaterDrawing | undefined {
     const stage = this.stageSlot();
     if (!this.morphs || !stage) {
       return undefined;
@@ -2848,12 +2846,12 @@ export default class UIManager extends Manager {
     }
   }
 
-  protected pinLater(later: LaterDrawing | undefined, line: number | undefined): void {
+  protected pinLater(later: LaterDrawing | undefined, beat: number | undefined): void {
     if (!later) {
       return;
     }
     this.overdueShown(later);
-    if (line === undefined || later.waits.size === 0) {
+    if (beat === undefined || later.waits.size === 0) {
       later.release();
       return;
     }
@@ -2861,7 +2859,7 @@ export default class UIManager extends Manager {
     const unpin = this.morphs?.pin(later.notes) ?? (() => {});
     later.release();
     const pinned: PinnedPictures = {
-      line,
+      beat,
       late: later.late,
       srcs: later.srcs,
       release: () => {
@@ -2893,16 +2891,16 @@ export default class UIManager extends Manager {
     }
   }
 
-  protected releasePinsOutside(line: number | undefined): void {
+  protected releasePinsOutside(beat: number | undefined): void {
     for (const pin of [...this._pins]) {
-      if (line === undefined || pin.line !== line) {
+      if (beat === undefined || pin.beat !== beat) {
         pin.release();
       }
     }
   }
 
   protected notePinnedSrcs(): void {
-    const overlay = this.app.overlay as OverlayWithBeat | undefined;
+    const overlay = this.app.overlay as OverlayWithBatch | undefined;
     if (!overlay) {
       return;
     }
@@ -2920,14 +2918,14 @@ export default class UIManager extends Manager {
     }
   }
 
-  protected latePicturesIn(line: number | undefined, ops: IMessage[], plan: Map<IMessage, WriteDecision>): Set<string> {
+  protected latePicturesIn(beat: number | undefined, ops: IMessage[], plan: Map<IMessage, WriteDecision>): Set<string> {
     const late = new Set<string>();
-    if (line === undefined || ops.some((op) => BeginReconcileMessage.type.isNotification(op as NotificationMessage))) {
+    if (beat === undefined || ops.some((op) => BeginReconcileMessage.type.isNotification(op as NotificationMessage))) {
       return late;
     }
     for (const picture of pictureKeys(ops.filter((op) => plan.get(op) !== "skip" && plan.get(op) !== "same"))) {
       for (const pin of this._pins) {
-        if (pin.line === line && pin.late.delete(picture)) {
+        if (pin.beat === beat && pin.late.delete(picture)) {
           late.add(picture);
         }
       }
@@ -2946,7 +2944,7 @@ export default class UIManager extends Manager {
     this._veil?.lift();
   }
 
-  protected veilMade(params: BeatParams, before: WeakSet<Element>) {
+  protected veilMade(params: BatchElementsParams, before: WeakSet<Element>) {
     const overlay = this.app.overlay;
     const layers = overlay ? (this.morphs?.undrawnWithin(overlay) ?? []) : [];
     const roots: HTMLElement[] = [];
@@ -2964,8 +2962,8 @@ export default class UIManager extends Manager {
       roots.splice(0, roots.length, ...kept, root);
     }
     if (roots.length === 0) {
-      this._beatMarks.ready(params);
-      this._beatMarks.fired(params);
+      this._batchMarks.ready(params);
+      this._batchMarks.fired(params);
       return;
     }
     const veiled = roots.map((el) => ({ el, value: el.style.getPropertyValue("visibility"), priority: el.style.getPropertyPriority("visibility") }));
@@ -2994,8 +2992,8 @@ export default class UIManager extends Manager {
             el.style.removeProperty("visibility");
           }
         }
-        this._beatMarks.ready(params);
-        this._beatMarks.fired(params);
+        this._batchMarks.ready(params);
+        this._batchMarks.fired(params);
         this.drainWaiting();
       },
       overdue: () => {
@@ -3033,13 +3031,13 @@ export default class UIManager extends Manager {
     }
   }
 
-  protected dueAt(pending: PendingBeat, now: number): number {
+  protected dueAt(pending: PendingBatch, now: number): number {
     return pending.at + this.lag(now) - pending.lag;
   }
 
   protected scheduleCommit() {
-    const overlay = this.app.overlay as OverlayWithBeat | undefined;
-    const pending = overlay?.__sdBeat;
+    const overlay = this.app.overlay as OverlayWithBatch | undefined;
+    const pending = overlay?.__sdBatch;
     if (!pending || pending.owner !== this) {
       return;
     }
@@ -3051,7 +3049,7 @@ export default class UIManager extends Manager {
     const now = this.documentNow();
     const due = this.dueAt(pending, now);
     if (due - now <= 0) {
-      this.flushPendingBeat();
+      this.flushPendingBatch();
       return;
     }
     if (this._heldAt == null) {
@@ -3068,9 +3066,9 @@ export default class UIManager extends Manager {
     return Math.max(now, view.performance.now());
   }
 
-  protected commitWhenDue(pending: PendingBeat) {
-    const overlay = this.app.overlay as OverlayWithBeat | undefined;
-    if (overlay?.__sdBeat !== pending || this._heldAt != null || pending.drawing || pending.leaving) {
+  protected commitWhenDue(pending: PendingBatch) {
+    const overlay = this.app.overlay as OverlayWithBatch | undefined;
+    if (overlay?.__sdBatch !== pending || this._heldAt != null || pending.drawing || pending.leaving) {
       return;
     }
     const view = overlay.ownerDocument.defaultView;
@@ -3079,37 +3077,37 @@ export default class UIManager extends Manager {
       view.requestAnimationFrame(() => pending.owner.commitWhenDue(pending));
       return;
     }
-    this.flushPendingBeat();
+    this.flushPendingBatch();
   }
 
-  protected flushPendingBeat(force = false) {
+  protected flushPendingBatch(force = false) {
     if (force) {
       this._unfired?.fire();
     }
-    this.applyPendingBeat(force);
+    this.applyPendingBatch(force);
     if (!force || this._applying > 0) {
       this.drainWaiting();
       return;
     }
     this._veil?.overdue();
-    this.applyPendingBeat(true);
+    this.applyPendingBatch(true);
     this.endSwapWait();
-    for (let next = this._waitingBeats.shift(); next; next = this._waitingBeats.shift()) {
+    for (let next = this._waitingBatches.shift(); next; next = this._waitingBatches.shift()) {
       if (next.direct) {
         this.runDirect(next.direct);
       } else {
-        this.processBeat(next, true);
+        this.processBatch(next, true);
       }
     }
   }
 
-  protected applyPendingBeat(force: boolean) {
-    const overlay = this.app.overlay as OverlayWithBeat | undefined;
-    const pending = overlay?.__sdBeat;
+  protected applyPendingBatch(force: boolean) {
+    const overlay = this.app.overlay as OverlayWithBatch | undefined;
+    const pending = overlay?.__sdBatch;
     if (!overlay || !pending) {
       return;
     }
-    overlay.__sdBeat = undefined;
+    overlay.__sdBatch = undefined;
     clearTimeout(pending.timer);
     clearTimeout(pending.drawTimer);
     clearTimeout(pending.lateTimer);
@@ -3120,10 +3118,10 @@ export default class UIManager extends Manager {
       pending.leaving = false;
       this._leaveCheck = undefined;
     }
-    this.shiftBeat(pending.params, pending.ops, this.lag() - pending.lag);
-    this.applyBeat(pending.params, pending.ops, pending.plan, pending.veil, force || pending.params.swap === true);
-    this.pinLater(pending.later, pending.params.line);
-    this.releasePinsOutside(pending.params.line);
+    this.shiftBatch(pending.params, pending.ops, this.lag() - pending.lag);
+    this.applyBatch(pending.params, pending.ops, pending.plan, pending.veil, force || pending.params.swap === true);
+    this.pinLater(pending.later, pending.params.beat);
+    this.releasePinsOutside(pending.params.beat);
     if (pending.late) {
       this._veil?.late(pending.late);
     }
@@ -3149,7 +3147,7 @@ export default class UIManager extends Manager {
     }
   }
 
-  protected shiftBeat(params: BeatParams, ops: IMessage[], shift: number) {
+  protected shiftBatch(params: BatchElementsParams, ops: IMessage[], shift: number) {
     if (shift === 0 || !Number.isFinite(shift)) {
       return;
     }
@@ -3165,7 +3163,7 @@ export default class UIManager extends Manager {
   }
 
   protected waitToCommit(
-    params: BeatParams,
+    params: BatchElementsParams,
     ops: IMessage[],
     plan: Map<IMessage, WriteDecision>,
     now: number,
@@ -3204,7 +3202,7 @@ export default class UIManager extends Manager {
     return wait >= 1 ? wait : 0;
   }
 
-  protected measureLayouts(params: BeatParams, ops: IMessage[]) {
+  protected measureLayouts(params: BatchElementsParams, ops: IMessage[]) {
     const overlay = this.app.overlay;
     if (!overlay || params.time == null || params.settled) {
       this._layoutMotion.settle();
@@ -3231,7 +3229,7 @@ export default class UIManager extends Manager {
   }
 
   protected layoutChangesOf(
-    params: BeatParams,
+    params: BatchElementsParams,
     ops: IMessage[],
     incoming: () => boolean,
   ): LayoutChanges | undefined {
@@ -3350,8 +3348,8 @@ export default class UIManager extends Manager {
     return incoming() ? undefined : { changed };
   }
 
-  protected applyBeat(
-    params: BeatParams,
+  protected applyBatch(
+    params: BatchElementsParams,
     ops: IMessage[],
     plan: Map<IMessage, WriteDecision>,
     veil = false,
@@ -3371,7 +3369,7 @@ export default class UIManager extends Manager {
     let moves = false;
     this._applying += 1;
     try {
-      moves = this.applyBeatOps(params, ops, plan);
+      moves = this.applyBatchOps(params, ops, plan);
       if (params.swap && this._leaveCut) {
         this._leaveCut = false;
         this._layoutMotion.settle();
@@ -3383,7 +3381,7 @@ export default class UIManager extends Manager {
       if (gated) {
         this.armFire(params, now || !moves);
       } else if (!before) {
-        this._beatMarks.fired(params);
+        this._batchMarks.fired(params);
       }
     }
     if (before) {
@@ -3393,7 +3391,7 @@ export default class UIManager extends Manager {
 
   protected _unfired?: { fire: () => void; drop: () => void };
 
-  protected armFire(params: BeatParams, now: boolean) {
+  protected armFire(params: BatchElementsParams, now: boolean) {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const settled = () => {
       if (this._unfired !== unfired) {
@@ -3405,12 +3403,12 @@ export default class UIManager extends Manager {
     };
     const drop = () => {
       if (settled()) {
-        this._beatMarks.dropped(params);
+        this._batchMarks.dropped(params);
       }
     };
     const fire = () => {
       if (settled()) {
-        this._beatMarks.fired(params);
+        this._batchMarks.fired(params);
         this._hold.open();
       }
     };
@@ -3442,18 +3440,18 @@ export default class UIManager extends Manager {
     view.requestAnimationFrame(frame);
   }
 
-  protected _beatOps: readonly IMessage[] = [];
+  protected _batchOps: readonly IMessage[] = [];
 
-  protected applyBeatOps(params: BeatParams, ops: IMessage[], plan: Map<IMessage, WriteDecision>): boolean {
-    this._beatOps = ops;
+  protected applyBatchOps(params: BatchElementsParams, ops: IMessage[], plan: Map<IMessage, WriteDecision>): boolean {
+    this._batchOps = ops;
     try {
-      return this.applyBeatOpsNow(params, ops, plan);
+      return this.applyBatchOpsNow(params, ops, plan);
     } finally {
-      this._beatOps = [];
+      this._batchOps = [];
     }
   }
 
-  protected applyBeatOpsNow(params: BeatParams, ops: IMessage[], plan: Map<IMessage, WriteDecision>): boolean {
+  protected applyBatchOpsNow(params: BatchElementsParams, ops: IMessage[], plan: Map<IMessage, WriteDecision>): boolean {
     this.showRedraws();
     const layouts = this.measureLayouts(params, ops);
     let revealed = this.revealStaged(params);
@@ -3464,13 +3462,13 @@ export default class UIManager extends Manager {
       }
       const decision = plan.get(op);
       if (decision !== "skip") {
-        this.applyBeatMessage(op, decision);
+        this.applyBatchMessage(op, decision);
       }
     }
     if (revealed) {
       this.restage(revealed);
     }
-    this._beatApplied = true;
+    this._batchApplied = true;
     this.settleClears();
     this.refitAdopted();
     if (params.sweep && this._passBegun) {
@@ -3516,7 +3514,7 @@ export default class UIManager extends Manager {
     return starts;
   }
 
-  protected applyBeatMessage(message: IMessage, decision?: WriteDecision) {
+  protected applyBatchMessage(message: IMessage, decision?: WriteDecision) {
     if ("id" in message) {
       const request = message as RequestMessage;
       this._decision = decision;
@@ -3533,11 +3531,11 @@ export default class UIManager extends Manager {
   }
 
   protected settleRequest(request: RequestMessage, done: Promise<unknown>) {
-    if (answeredInBeat(request)) {
+    if (answeredInBatch(request)) {
       this.app.answer(request, done);
     } else {
       done.catch((error) => {
-        console.error(`${request.method} failed in a beat`, error);
+        console.error(`${request.method} failed in a batch`, error);
       });
     }
   }
@@ -3563,7 +3561,7 @@ export default class UIManager extends Manager {
     return el.getAnimations?.().some((animation) => animation.playState === "running" || animation.pending) ?? false;
   }
 
-  protected planBeat(ops: IMessage[]): Map<IMessage, WriteDecision> {
+  protected planBatch(ops: IMessage[]): Map<IMessage, WriteDecision> {
     const plan = new Map<IMessage, WriteDecision>();
     const overlay = this.app.overlay;
     const revs = new Map<Element, number>();
@@ -3720,18 +3718,18 @@ export default class UIManager extends Manager {
       return into;
     };
     let passOpen = this._passBegun;
-    let passInBeat = false;
+    let passInBatch = false;
     const passTouched = new Set<HTMLElement>();
     const stale = (el: HTMLElement) =>
       !making.has(el) &&
-      (passInBeat ? state(el).txt !== undefined : this._staleTextTargets.has(el));
+      (passInBatch ? state(el).txt !== undefined : this._staleTextTargets.has(el));
     for (const op of ops) {
       if (BeginReconcileMessage.type.isNotification(op as NotificationMessage)) {
         if (!(op as NotificationMessage<string, { content?: boolean }>).params?.content) {
           cursor.clear();
         }
         passOpen = true;
-        passInBeat = true;
+        passInBatch = true;
         passTouched.clear();
         continue;
       }
@@ -4073,7 +4071,7 @@ export default class UIManager extends Manager {
     }
     if (msg.method.startsWith("ui/") && !retiredOnly(msg) && this.holdsDirect()) {
       return new Promise<Answer>((resolve, reject) => {
-        this._waitingBeats.push({ messages: [], direct: { msg, settle: { resolve, reject } } });
+        this._waitingBatches.push({ messages: [], direct: { msg, settle: { resolve, reject } } });
       });
     }
     if (HALTS_DRAWING_AHEAD.has(msg.method)) {
@@ -4085,7 +4083,7 @@ export default class UIManager extends Manager {
     this.endPreviewCutscene(msg);
     if (msg.method.startsWith("ui/") && !retiredOnly(msg)) {
       if (!this._runningDirect) {
-        this.flushPendingBeat(true);
+        this.flushPendingBatch(true);
       }
       this.morphs?.requestRelayout();
     }
@@ -4464,8 +4462,8 @@ export default class UIManager extends Manager {
       this.speak(msg.params);
       return;
     }
-    if (BeatMessage.type.isNotification(msg)) {
-      this.receiveBeat(msg.params);
+    if (BatchElementsMessage.type.isNotification(msg) && !isPlainBatch(msg.params)) {
+      this.receiveBatch(msg.params);
       this.morphs?.requestRelayout();
       return;
     }
@@ -4479,14 +4477,14 @@ export default class UIManager extends Manager {
       return;
     }
     if (msg.method.startsWith("ui/") && !retiredOnly(msg) && this.holdsDirect()) {
-      this._waitingBeats.push({ messages: [], direct: { msg } });
+      this._waitingBatches.push({ messages: [], direct: { msg } });
       return;
     }
     if (msg.method.startsWith("ui/")) {
       this.morphs?.requestRelayout();
     }
     if (msg.method.startsWith("ui/") && !retiredOnly(msg) && !this._runningDirect) {
-      this.flushPendingBeat(true);
+      this.flushPendingBatch(true);
     }
     if (ShowingMessage.type.isNotification(msg)) {
       this.applyShowing(msg.params);
@@ -5115,12 +5113,12 @@ export default class UIManager extends Manager {
 
   protected _clearing = new Set<HTMLElement>();
 
-  protected _beatApplied = false;
+  protected _batchApplied = false;
 
-  protected _beatReceived = false;
+  protected _batchReceived = false;
 
   protected holdClear(contentEl: HTMLElement): boolean {
-    if (this._beatApplied) {
+    if (this._batchApplied) {
       return false;
     }
     const children = Array.from(contentEl.children) as HTMLElement[];
@@ -5137,7 +5135,7 @@ export default class UIManager extends Manager {
     }
     if (
       this._clearingTimer === undefined &&
-      !this._beatReceived &&
+      !this._batchReceived &&
       this._drawTimeout > 0
     ) {
       this._clearingTimer = setTimeout(
@@ -5517,7 +5515,7 @@ export default class UIManager extends Manager {
                 morphGroup,
                 pictures,
                 false,
-                { reach: this.pictureReach(target, instruction, instructions, this._beatOps, elements) },
+                { reach: this.pictureReach(target, instruction, instructions, this._batchOps, elements) },
               );
             }
             if (instruction.control === "show") {
@@ -5909,8 +5907,8 @@ export default class UIManager extends Manager {
   }
 
   protected skipWaitingCutscenes(supersededBy?: number) {
-    for (let i = this._waitingBeats.length - 1; i >= 0; i -= 1) {
-      const direct = this._waitingBeats[i]!.direct;
+    for (let i = this._waitingBatches.length - 1; i >= 0; i -= 1) {
+      const direct = this._waitingBatches[i]!.direct;
       const msg = direct?.msg as RequestMessage | undefined;
       if (!direct || !msg || !PlayCutsceneMessage.type.isRequest(msg)) {
         continue;
@@ -5919,7 +5917,7 @@ export default class UIManager extends Manager {
       if (supersededBy !== undefined && !(msg.params.preview && epoch < supersededBy)) {
         continue;
       }
-      this._waitingBeats.splice(i, 1);
+      this._waitingBatches.splice(i, 1);
       direct.settle?.resolve(PlayCutsceneMessage.type.result(null));
     }
   }

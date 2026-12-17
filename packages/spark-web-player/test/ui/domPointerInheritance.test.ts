@@ -79,7 +79,7 @@ spark-web-player #viewport, spark-web-player #game { position: relative; width: 
 }
 
 describe("builtin pointer-events inheritance", () => {
-  test("display primitives, cutscene_video, option, stroke, screen, and file_input drop obsolete pointer-events rules", async () => {
+  test("display primitives, cutscene_video, option, stroke, screen, and fileinput drop obsolete pointer-events rules", async () => {
     const { h, css } = await renderHarness(`layout main {
   text "Plain"
   stroke "Outline"
@@ -88,7 +88,7 @@ describe("builtin pointer-events inheritance", () => {
   dropdown #disabled=true {
     option "A"
   }
-  input.file_input #type="file" #disabled=true
+  input.fileinput #type="file" #disabled=true
 }
 `);
     const styles = (h.game.context as any)?.style;
@@ -100,7 +100,7 @@ describe("builtin pointer-events inheritance", () => {
     expect(styles?.cutscene_video?.pointer_events).toBeUndefined();
     expect(styles?.cutscene?.pointer_events).toBe("auto");
 
-    for (const sel of [".text", ".image", ".mask", ".cutscene_video", ".stroke", ".screen", ".file_input"]) {
+    for (const sel of [".text", ".image", ".mask", ".cutscene_video", ".stroke", ".screen", ".fileinput"]) {
       const block = ruleBlock(css, sel);
       expect(block, sel).toBeDefined();
       expect(block, sel).not.toMatch(/pointer-events:/);
@@ -259,7 +259,7 @@ layout main {
     input.open_input "Open" @change={ s = event.value }
     input.bare_input @change={ s = event.value }
     input.disabled_bare_input #disabled=true
-    input.file_input.disabled_file_input #type="file" #disabled=true
+    input.fileinput.disabled_file_input #type="file" #disabled=true
 
     radio.prop_lock_radio "PL" #interactable=false #tooltip="Tip" @change={ v = event.checked }
     radio.class_lock_radio.locked "CL" #tooltip="Tip" @change={ v = event.checked }
