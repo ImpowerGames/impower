@@ -1,0 +1,4 @@
+define style.card {
+  opacity = "0.5"
+  text_weight = "400"
+}

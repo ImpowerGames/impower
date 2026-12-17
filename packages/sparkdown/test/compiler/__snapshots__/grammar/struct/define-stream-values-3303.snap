@@ -62,7 +62,7 @@ sparkdown [0..71]
  │   │       │   │   │       │       │       │   └─ LuauDoubleQuotedString_begin_c1 [34..35]
  │   │       │   │   │       │       │       │       └─ PunctuationStringDoubleQuoteOpen [34..35]: "\""
  │   │       │   │   │       │       │       ├─ LuauDoubleQuotedString_content [35..39]
- │   │       │   │   │       │       │       │   └─ Word [35..39]: "auto"
+ │   │       │   │   │       │       │       │   └─ ConfigValueWord [35..39]: "auto"
  │   │       │   │   │       │       │       └─ LuauDoubleQuotedString_end [39..40]
  │   │       │   │   │       │       │           ├─ LuauDoubleQuotedString_end_c1 [39..40]
  │   │       │   │   │       │       │           │   └─ PunctuationStringDoubleQuoteClose [39..40]: "\""

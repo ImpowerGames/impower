@@ -1,0 +1,5 @@
+define theme.dark {
+  text_color = "#fff"
+  background_color = "rgb(255 120 0)"
+  border_color = "hsl(200 50% 40%)"
+}

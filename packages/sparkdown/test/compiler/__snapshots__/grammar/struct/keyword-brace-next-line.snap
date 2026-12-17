@@ -203,7 +203,9 @@ sparkdown [0..152]
  │   │       │   │   │       │       │       │   └─ LuauDoubleQuotedString_begin_c1 [105..106]
  │   │       │   │   │       │       │       │       └─ PunctuationStringDoubleQuoteOpen [105..106]: "\""
  │   │       │   │   │       │       │       ├─ LuauDoubleQuotedString_content [106..109]
- │   │       │   │   │       │       │       │   └─ Word [106..109]: "4px"
+ │   │       │   │   │       │       │       │   └─ UnitValue [106..109]
+ │   │       │   │   │       │       │       │       ├─ UnitValue_c1 [106..107]: "4"
+ │   │       │   │   │       │       │       │       └─ UnitValue_c2 [107..109]: "px"
  │   │       │   │   │       │       │       └─ LuauDoubleQuotedString_end [109..110]
  │   │       │   │   │       │       │           ├─ LuauDoubleQuotedString_end_c1 [109..110]
  │   │       │   │   │       │       │           │   └─ PunctuationStringDoubleQuoteClose [109..110]: "\""
@@ -284,7 +286,7 @@ sparkdown [0..152]
  │   │       │   │   │       │       │       │   └─ LuauDoubleQuotedString_begin_c1 [144..145]
  │   │       │   │   │       │       │       │       └─ PunctuationStringDoubleQuoteOpen [144..145]: "\""
  │   │       │   │   │       │       │       ├─ LuauDoubleQuotedString_content [145..148]
- │   │       │   │   │       │       │       │   └─ Word [145..148]: "red"
+ │   │       │   │   │       │       │       │   └─ ConfigValueWord [145..148]: "red"
  │   │       │   │   │       │       │       └─ LuauDoubleQuotedString_end [148..149]
  │   │       │   │   │       │       │           ├─ LuauDoubleQuotedString_end_c1 [148..149]
  │   │       │   │   │       │       │           │   └─ PunctuationStringDoubleQuoteClose [148..149]: "\""

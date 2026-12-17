@@ -70,12 +70,22 @@ export class MatchRule implements Rule {
         const index = parseInt(key, 10);
         if (value != null) {
           const captureId = this.id + `_c${index}`;
-          if (isSwitchRuleDefinition(value)) {
-            this.captures[index] = repo.add(value, captureId);
-            if (value.contentName) {
+          const captureNode =
+            def.node === undefined ? undefined : def.node + `_c${index}`;
+          const capture =
+            captureNode === undefined ? value : { ...value, node: captureNode };
+          if (isSwitchRuleDefinition(capture)) {
+            this.captures[index] = repo.add(capture, captureId);
+            if (capture.contentName) {
               this.captureContents ??= [];
               this.captureContents[index] = repo.add(
-                { name: value.contentName },
+                {
+                  name: capture.contentName,
+                  node:
+                    captureNode === undefined
+                      ? undefined
+                      : captureNode + "_content",
+                },
                 captureId + "_content",
               );
               if (hasCaptureReferences(value.contentName)) {
@@ -84,7 +94,7 @@ export class MatchRule implements Rule {
               }
             }
           } else {
-            this.captures[index] = repo.add(value, captureId);
+            this.captures[index] = repo.add(capture, captureId);
           }
           if (hasCaptureReferences(value.name)) {
             this.captureTemplates ??= [];

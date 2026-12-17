@@ -74,7 +74,7 @@ sparkdown [0..259]
  │   │       │   │   │       │       │       │   └─ LuauDoubleQuotedString_begin_c1 [44..45]
  │   │       │   │   │       │       │       │       └─ PunctuationStringDoubleQuoteOpen [44..45]: "\""
  │   │       │   │   │       │       │       ├─ LuauDoubleQuotedString_content [45..50]
- │   │       │   │   │       │       │       │   └─ Word [45..50]: "white"
+ │   │       │   │   │       │       │       │   └─ ConfigValueWord [45..50]: "white"
  │   │       │   │   │       │       │       └─ LuauDoubleQuotedString_end [50..51]
  │   │       │   │   │       │       │           ├─ LuauDoubleQuotedString_end_c1 [50..51]
  │   │       │   │   │       │       │           │   └─ PunctuationStringDoubleQuoteClose [50..51]: "\""
@@ -112,7 +112,9 @@ sparkdown [0..259]
  │   │       │   │   │       │       │       │   └─ LuauDoubleQuotedString_begin_c1 [63..64]
  │   │       │   │   │       │       │       │       └─ PunctuationStringDoubleQuoteOpen [63..64]: "\""
  │   │       │   │   │       │       │       ├─ LuauDoubleQuotedString_content [64..67]
- │   │       │   │   │       │       │       │   └─ Word [64..67]: "8px"
+ │   │       │   │   │       │       │       │   └─ UnitValue [64..67]
+ │   │       │   │   │       │       │       │       ├─ UnitValue_c1 [64..65]: "8"
+ │   │       │   │   │       │       │       │       └─ UnitValue_c2 [65..67]: "px"
  │   │       │   │   │       │       │       └─ LuauDoubleQuotedString_end [67..68]
  │   │       │   │   │       │       │           ├─ LuauDoubleQuotedString_end_c1 [67..68]
  │   │       │   │   │       │       │           │   └─ PunctuationStringDoubleQuoteClose [67..68]: "\""
@@ -217,7 +219,9 @@ sparkdown [0..259]
  │   │       │   │   │       │       │   │   │       │       │       │   └─ LuauDoubleQuotedString_begin_c1 [134..135]
  │   │       │   │   │       │       │   │   │       │       │       │       └─ PunctuationStringDoubleQuoteOpen [134..135]: "\""
  │   │       │   │   │       │       │   │   │       │       │       ├─ LuauDoubleQuotedString_content [135..139]
- │   │       │   │   │       │       │   │   │       │       │       │   └─ Word [135..139]: "24px"
+ │   │       │   │   │       │       │   │   │       │       │       │   └─ UnitValue [135..139]
+ │   │       │   │   │       │       │   │   │       │       │       │       ├─ UnitValue_c1 [135..137]: "24"
+ │   │       │   │   │       │       │   │   │       │       │       │       └─ UnitValue_c2 [137..139]: "px"
  │   │       │   │   │       │       │   │   │       │       │       └─ LuauDoubleQuotedString_end [139..140]
  │   │       │   │   │       │       │   │   │       │       │           ├─ LuauDoubleQuotedString_end_c1 [139..140]
  │   │       │   │   │       │       │   │   │       │       │           │   └─ PunctuationStringDoubleQuoteClose [139..140]: "\""
@@ -371,7 +375,7 @@ sparkdown [0..259]
  │   │       │   │   │       │       │       │   └─ LuauDoubleQuotedString_begin_c1 [210..211]
  │   │       │   │   │       │       │       │       └─ PunctuationStringDoubleQuoteOpen [210..211]: "\""
  │   │       │   │   │       │       │       ├─ LuauDoubleQuotedString_content [211..216]
- │   │       │   │   │       │       │       │   └─ Word [211..216]: "white"
+ │   │       │   │   │       │       │       │   └─ ConfigValueWord [211..216]: "white"
  │   │       │   │   │       │       │       └─ LuauDoubleQuotedString_end [216..217]
  │   │       │   │   │       │       │           ├─ LuauDoubleQuotedString_end_c1 [216..217]
  │   │       │   │   │       │       │           │   └─ PunctuationStringDoubleQuoteClose [216..217]: "\""
@@ -414,7 +418,9 @@ sparkdown [0..259]
  │   │       │   │   │       │       │       │   └─ LuauDoubleQuotedString_begin_c1 [228..229]
  │   │       │   │   │       │       │       │       └─ PunctuationStringDoubleQuoteOpen [228..229]: "\""
  │   │       │   │   │       │       │       ├─ LuauDoubleQuotedString_content [229..232]
- │   │       │   │   │       │       │       │   └─ Word [229..232]: "8px"
+ │   │       │   │   │       │       │       │   └─ UnitValue [229..232]
+ │   │       │   │   │       │       │       │       ├─ UnitValue_c1 [229..230]: "8"
+ │   │       │   │   │       │       │       │       └─ UnitValue_c2 [230..232]: "px"
  │   │       │   │   │       │       │       └─ LuauDoubleQuotedString_end [232..233]
  │   │       │   │   │       │       │           ├─ LuauDoubleQuotedString_end_c1 [232..233]
  │   │       │   │   │       │       │           │   └─ PunctuationStringDoubleQuoteClose [232..233]: "\""

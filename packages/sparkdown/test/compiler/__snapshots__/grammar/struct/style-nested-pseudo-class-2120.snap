@@ -177,7 +177,7 @@ sparkdown [0..370]
  │   │       │   │   │       │       │   │   │       │       │   │   │       │       │       │   └─ LuauDoubleQuotedString_begin_c1 [126..127]
  │   │       │   │   │       │       │   │   │       │       │   │   │       │       │       │       └─ PunctuationStringDoubleQuoteOpen [126..127]: "\""
  │   │       │   │   │       │       │   │   │       │       │   │   │       │       │       ├─ LuauDoubleQuotedString_content [127..131]
- │   │       │   │   │       │       │   │   │       │       │   │   │       │       │       │   └─ Word [127..131]: "auto"
+ │   │       │   │   │       │       │   │   │       │       │   │   │       │       │       │   └─ ConfigValueWord [127..131]: "auto"
  │   │       │   │   │       │       │   │   │       │       │   │   │       │       │       └─ LuauDoubleQuotedString_end [131..132]
  │   │       │   │   │       │       │   │   │       │       │   │   │       │       │           ├─ LuauDoubleQuotedString_end_c1 [131..132]
  │   │       │   │   │       │       │   │   │       │       │   │   │       │       │           │   └─ PunctuationStringDoubleQuoteClose [131..132]: "\""
@@ -294,7 +294,7 @@ sparkdown [0..370]
  │   │       │   │   │       │       │   │   │       │       │       │   └─ LuauDoubleQuotedString_begin_c1 [204..205]
  │   │       │   │   │       │       │   │   │       │       │       │       └─ PunctuationStringDoubleQuoteOpen [204..205]: "\""
  │   │       │   │   │       │       │   │   │       │       │       ├─ LuauDoubleQuotedString_content [205..209]
- │   │       │   │   │       │       │   │   │       │       │       │   └─ Word [205..209]: "none"
+ │   │       │   │   │       │       │   │   │       │       │       │   └─ ConfigValueWord [205..209]: "none"
  │   │       │   │   │       │       │   │   │       │       │       └─ LuauDoubleQuotedString_end [209..210]
  │   │       │   │   │       │       │   │   │       │       │           ├─ LuauDoubleQuotedString_end_c1 [209..210]
  │   │       │   │   │       │       │   │   │       │       │           │   └─ PunctuationStringDoubleQuoteClose [209..210]: "\""
@@ -424,7 +424,7 @@ sparkdown [0..370]
  │   │       │   │   │       │       │   │   │       │       │       │   └─ LuauDoubleQuotedString_begin_c1 [275..276]
  │   │       │   │   │       │       │   │   │       │       │       │       └─ PunctuationStringDoubleQuoteOpen [275..276]: "\""
  │   │       │   │   │       │       │   │   │       │       │       ├─ LuauDoubleQuotedString_content [276..283]
- │   │       │   │   │       │       │   │   │       │       │       │   └─ Word [276..283]: "pointer"
+ │   │       │   │   │       │       │   │   │       │       │       │   └─ ConfigValueWord [276..283]: "pointer"
  │   │       │   │   │       │       │   │   │       │       │       └─ LuauDoubleQuotedString_end [283..284]
  │   │       │   │   │       │       │   │   │       │       │           ├─ LuauDoubleQuotedString_end_c1 [283..284]
  │   │       │   │   │       │       │   │   │       │       │           │   └─ PunctuationStringDoubleQuoteClose [283..284]: "\""
@@ -551,7 +551,7 @@ sparkdown [0..370]
  │   │       │   │   │       │       │   │   │       │       │       │   └─ LuauDoubleQuotedString_begin_c1 [357..358]
  │   │       │   │   │       │       │   │   │       │       │       │       └─ PunctuationStringDoubleQuoteOpen [357..358]: "\""
  │   │       │   │   │       │       │   │   │       │       │       ├─ LuauDoubleQuotedString_content [358..362]
- │   │       │   │   │       │       │   │   │       │       │       │   └─ Word [358..362]: "auto"
+ │   │       │   │   │       │       │   │   │       │       │       │   └─ ConfigValueWord [358..362]: "auto"
  │   │       │   │   │       │       │   │   │       │       │       └─ LuauDoubleQuotedString_end [362..363]
  │   │       │   │   │       │       │   │   │       │       │           ├─ LuauDoubleQuotedString_end_c1 [362..363]
  │   │       │   │   │       │       │   │   │       │       │           │   └─ PunctuationStringDoubleQuoteClose [362..363]: "\""
