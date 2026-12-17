@@ -39,7 +39,7 @@ export interface CaseRef {
   readonly name: string;
 }
 
-export const areaFileOf = (area: string): string => `${CASES_FOLDER}/${area}${AREA_EXTENSION}`;
+const areaFileOf = (area: string): string => `${CASES_FOLDER}/${area}${AREA_EXTENSION}`;
 
 const areaPath = (corpusRoot: string, area: string): string => join(corpusRoot, CASES_FOLDER, `${area}${AREA_EXTENSION}`);
 
