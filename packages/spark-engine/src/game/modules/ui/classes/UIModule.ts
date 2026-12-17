@@ -1269,6 +1269,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected _standingOps?: number;
 
+  protected _pageSends = 0;
+
+  protected _redisplayFrom?: { ops: number; sends: number };
+
   protected _sweptBeforePlay = false;
 
   constructor(game: Game) {
@@ -1872,7 +1876,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (!standing || !tree || standing.build !== tree.build) {
       return "unshown";
     }
-    if (!standing.contentOnly || this._uiOps !== this._standingOps) {
+    const from = this._redisplayFrom;
+    if (
+      !standing.contentOnly ||
+      (from?.ops ?? this._uiOps) !== this._standingOps ||
+      (from !== undefined && from.sends !== this._pageSends)
+    ) {
       return "screen";
     }
     if (tree.calls) {
@@ -1927,15 +1936,21 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   async onRedisplay(moved = false) {
     const standing = this._standing;
+    const from = this._redisplayFrom ?? { ops: this._uiOps, sends: this._pageSends };
     this.discardCompose();
     this.setMotion(false);
     this._presentation += 1;
-    this._standing = undefined;
     this._building = undefined;
     this._restoredEdits = undefined;
     const previewing = this.context?.system?.previewing;
     if (previewing != null && previewing !== false) {
       this.beginCompose("display");
+    }
+    if (this._compose) {
+      this._redisplayFrom = from;
+    } else {
+      this._standing = undefined;
+      this._redisplayFrom = undefined;
     }
     this._reconcileLayouts = true;
     const transient = this.getTransientTargets();
@@ -2101,6 +2116,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this._lineSent = undefined;
     this.forgetPresence();
     this._standing = undefined;
+    this._redisplayFrom = undefined;
     this._restoredEdits = undefined;
     this._reconcileLayouts = false;
     this._styleImageSeen = new WeakSet();
@@ -3741,7 +3757,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const holder = line ?? this.adoptedLine(c);
     const waits = holder != null && holder.motions.length > 0;
     const swaps = line != null && waits && this.swapsAfterLeave(line);
-    void super.emit(
+    void this.post(
       BeatMessage.type.notification({
         messages: waits
           ? c.messages.flatMap((m) =>
@@ -3766,6 +3782,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (c.standing) {
       this._standing = c.standing;
       this._standingOps = this._uiOps;
+    } else if (c.kind === "display") {
+      this._standing = undefined;
+    }
+    if (c.kind === "display") {
+      this._redisplayFrom = undefined;
     }
     this.runAfterSent(c);
     if (line && waits) {
@@ -3778,7 +3799,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   protected emitBend<M extends string, P, R>(request: RequestMessage<M, P, R>): Promise<R | undefined> {
     this._uiOps += 1;
     const answered = this._game.connection.expect(request) as Promise<R>;
-    void super.emit(BeatMessage.type.notification({ messages: [request] }));
+    void this.post(BeatMessage.type.notification({ messages: [request] }));
     return this.settled(request.method, answered);
   }
 
@@ -3874,7 +3895,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         return (await captured.result) as R;
       }
     }
-    return super.emit(msg, transfer);
+    return this.post(msg, transfer);
   }
 
   override async emitSettled<M extends string, P, R>(
@@ -3889,7 +3910,16 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         return this.settled(msg.method, Promise.resolve(captured.result as R));
       }
     }
+    this._pageSends += 1;
     return super.emitSettled(msg, transfer);
+  }
+
+  protected post<M extends string, P, R>(
+    msg: RequestMessage<M, P, R> | NotificationMessage<M, P>,
+    transfer?: ArrayBuffer[],
+  ): Promise<R> {
+    this._pageSends += 1;
+    return super.emit(msg, transfer);
   }
 
   protected capture(
@@ -4654,7 +4684,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
     this.endLine(line, time);
     if (line.held.length > 0) {
-      void super.emit(
+      void this.post(
         BeatMessage.type.notification({ messages: line.held, time }),
       );
     }
@@ -4691,7 +4721,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         line.swapSent = true;
         if (line.cutPending) {
           line.cutPending = false;
-          void super.emit(EndLeaveMessage.type.notification({}));
+          void this.post(EndLeaveMessage.type.notification({}));
         }
       });
     }
@@ -4712,7 +4742,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
     line.cut = true;
     if (line.swapSent) {
-      void super.emit(EndLeaveMessage.type.notification({}));
+      void this.post(EndLeaveMessage.type.notification({}));
     } else {
       line.cutPending = true;
     }
@@ -8980,7 +9010,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         void this.emit(batch);
       } else {
         this._uiOps += 1;
-        void super.emit(batch);
+        void this.post(batch);
       }
     }
   }

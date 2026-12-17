@@ -675,6 +675,7 @@ export function installPlayerWorker(connection: MessageConnection) {
       releaseUnneeded();
       const stepErrors: SimulationError[] = [];
       displayErrors = stepErrors;
+      const shownBefore = standing;
       const beatOnly = workerBeatOnly(standing, {
         game,
         fresh,
@@ -701,6 +702,9 @@ export function installPlayerWorker(connection: MessageConnection) {
         playId: params.playId,
         onPath: (taken) => {
           path = taken;
+          if (taken.beatOnly) {
+            standing = shownBefore;
+          }
         },
         send: sendToPage,
         superseded: () =>

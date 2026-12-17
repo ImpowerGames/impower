@@ -445,7 +445,7 @@ export class Game<T extends M = {}> {
 
   protected _declarationsCarried = false;
 
-  protected _changesSince?: {
+  protected _changesSince: {
     program: SparkProgram;
     beat?: { uri: string; line: number };
     scene?: string | null;
@@ -456,7 +456,7 @@ export class Game<T extends M = {}> {
     scenes: Set<string>;
     rewritten: RewrittenSince;
     unmeasured: boolean;
-  };
+  }[] = [];
 
   protected _routeTargetWrote?: boolean;
   protected _routeTargetVisits?: string;
@@ -1011,21 +1011,31 @@ export class Game<T extends M = {}> {
     return this._program;
   }
 
+  protected changesSinceShown() {
+    const shown = this.module.ui.standing?.program;
+    return shown ? this._changesSince.findLast((since) => since.program === shown) : undefined;
+  }
+
   protected beginChangesSince(): void {
     const previewing = this._context.system.previewing;
-    this._changesSince = {
-      program: this._program,
-      beat:
-        typeof previewing === "number" ? this.beatStart(previewing) : undefined,
-      scene: typeof previewing === "number" ? this.sceneOf(previewing) : undefined,
-      route: this.routeOfProgram(),
-      targetWrote: this._routeTargetWrote,
-      targetVisits: this._routeTargetVisits,
-      unrepeatable: this._routeUnrepeatable,
-      scenes: new Set(),
-      rewritten: new Map(),
-      unmeasured: false,
-    };
+    const shown = this.changesSinceShown();
+    const kept = shown && shown.program !== this._program ? [shown] : [];
+    this._changesSince = [
+      ...kept,
+      {
+        program: this._program,
+        beat:
+          typeof previewing === "number" ? this.beatStart(previewing) : undefined,
+        scene: typeof previewing === "number" ? this.sceneOf(previewing) : undefined,
+        route: this.routeOfProgram(),
+        targetWrote: this._routeTargetWrote,
+        targetVisits: this._routeTargetVisits,
+        unrepeatable: this._routeUnrepeatable,
+        scenes: new Set(),
+        rewritten: new Map(),
+        unmeasured: false,
+      },
+    ];
   }
 
   protected watchTargetWrites(): void {
@@ -1080,10 +1090,6 @@ export class Game<T extends M = {}> {
     before: SparkProgram | undefined,
     program: SparkProgram,
   ): void {
-    const since = this._changesSince;
-    if (!since) {
-      return;
-    }
     const changes = program.changes;
     const chunks = changes?.chunks;
     if (
@@ -1094,25 +1100,29 @@ export class Game<T extends M = {}> {
       !program.chunks ||
       !before.chunks
     ) {
-      since.unmeasured = true;
+      for (const since of this._changesSince) {
+        since.unmeasured = true;
+      }
       return;
     }
     const sceneIn = (root: ProgramRoot, id: number) => {
       const at = root.position(id);
       return at ? (root.sceneOf(at.sequence) ?? "") : "";
     };
-    for (const id of chunks.emitted) {
-      since.scenes.add(sceneIn(program.chunks, id));
+    for (const since of this._changesSince) {
+      for (const id of chunks.emitted) {
+        since.scenes.add(sceneIn(program.chunks, id));
+      }
+      for (const id of chunks.dropped) {
+        since.scenes.add(sceneIn(before.chunks, id));
+      }
+      const displayed = since.program.chunks;
+      noteRewrittenChunks(
+        since.rewritten,
+        chunks.rewritten,
+        (id) => displayed?.position(id) !== undefined,
+      );
     }
-    for (const id of chunks.dropped) {
-      since.scenes.add(sceneIn(before.chunks, id));
-    }
-    const displayed = since.program.chunks;
-    noteRewrittenChunks(
-      since.rewritten,
-      chunks.rewritten,
-      (id) => displayed?.position(id) !== undefined,
-    );
   }
 
   protected settleSceneMap(cursor: ProgramAddress | null | undefined): void {
@@ -1716,12 +1726,11 @@ export class Game<T extends M = {}> {
     if (refused) {
       return refused;
     }
-    const since = this._changesSince;
+    const since = this.changesSinceShown();
     const beat = cursor != null ? this.beatStart(cursor) : undefined;
     const route = this.routeOfProgram();
     if (
       !since ||
-      since.program !== ui.standing?.program ||
       !beat ||
       !since.beat ||
       since.beat.uri !== beat.uri ||
@@ -1750,18 +1759,21 @@ export class Game<T extends M = {}> {
       return "flows";
     }
     const before = this._sceneProgram;
-    if (!before || this.sceneMapChanged(before, cursor)) {
+    if (
+      !before ||
+      this.sceneMapChanged(before, cursor) ||
+      (since.program !== before && this.sceneMapChanged(since.program, cursor))
+    ) {
       return "scenes";
     }
     return null;
   }
 
   standsForMoveTo(cursor: ProgramAddress | null | undefined): boolean {
-    const since = this._changesSince;
+    const since = this.changesSinceShown();
     return (
       since !== undefined &&
       since.program === this._program &&
-      this.module.ui.standing?.program === this._program &&
       since.beat !== undefined &&
       cursor != null &&
       since.scene === this.sceneOf(cursor) &&

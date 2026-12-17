@@ -1282,44 +1282,106 @@ describe("a beat-only display", () => {
     expect(a.next.frame).toEqual(full.next.frame);
   }, 120_000);
 
-  it("neither previews nor sweeps a beat-only display taken over by a newer one, and connects the next in full", async () => {
-    const p = await player(SOURCE, SECOND);
-    await p.suggest("The second line.", "The line zero.");
-    expect(after(p).answers).toEqual([
+  it("neither previews nor sweeps a beat-only display taken over by a newer one, and shows the next beat-only as a full display shows it", async () => {
+    const { a, full } = await twins(SOURCE, SECOND, async (p) => {
+      await p.suggest("The second line.", "The line zero.");
+      const zero = after(p);
+      const hold = holdFirstPreview(p);
+      const first = p.suggest("The second line.", "The line one.");
+      await settle(200);
+      const seen = { ...p.watched.seen };
+      const previews = hold.previews();
+      const second = p.suggest("The second line.", "The line two.");
+      await settle(200);
+      hold.release();
+      await Promise.all([first, second]);
+      await settle(80);
+      const overtaken = after(p);
+      await p.suggest("The second line.", "The line three.");
+      return { zero, seen, previews, overtaken, three: after(p) };
+    });
+    expect(a.zero.answers).toEqual([
       expect.objectContaining({ displayed: true, path: "beat" }),
     ]);
-    let release!: () => void;
-    const held = new Promise<void>((resolve) => (release = resolve));
-    const game = p.game as any;
-    const preview = game.preview.bind(game);
-    let previews = 0;
-    game.preview = async (...args: unknown[]) => {
-      previews += 1;
-      if (previews === 1) {
-        await held;
-      }
-      return preview(...args);
-    };
-    const first = p.suggest("The second line.", "The line one.");
+    expect(a.seen).toMatchObject({ redisplays: 1, connects: 0 });
+    expect(a.previews).toBe(1);
+    expect(a.overtaken.answers).toContainEqual({ displayed: false });
+    expect(a.overtaken.answers).toContainEqual(
+      expect.objectContaining({ displayed: true, path: "beat" }),
+    );
+    expect(a.overtaken.seen).toMatchObject({ connects: 0, connected: 0, entered: 0, redisplays: 2 });
+    expect(a.overtaken.sent.filter((m) => m?.method === "ui/beat" && m.params.sweep)).toHaveLength(1);
+    expect(letters(a.overtaken.frame)).toContain("The line two.");
+    expect(letters(a.overtaken.frame)).not.toContain("The line one.");
+    expect(a.overtaken.frame).toEqual(full.overtaken.frame);
+    expectBeatOnly(a.three);
+    expect(a.three.frame).toEqual(full.three.frame);
+  }, 120_000);
+
+  it("shows a typed edit beat-only after the edit before it was taken over, as a full display shows it", async () => {
+    const { a, full } = await twins(SOURCE, SECOND, async (p) => {
+      await p.edit("The second line.", "The second line, a.");
+      const typed = after(p);
+      const hold = holdFirstPreview(p);
+      const first = p.edit("The second line, a.", "The second line, ab.");
+      await settle(200);
+      const previews = hold.previews();
+      const second = p.edit("The second line, ab.", "The second line, abc.");
+      await settle(200);
+      hold.release();
+      await Promise.all([first, second]);
+      await settle(80);
+      return { typed, previews, overtaken: after(p) };
+    });
+    expectBeatOnly(a.typed);
+    expect(a.previews).toBe(1);
+    expect(a.overtaken.answers).toContainEqual({ displayed: false });
+    expect(a.overtaken.answers.filter((answer) => answer.displayed)).toEqual([
+      expect.objectContaining({ displayed: true, path: "beat" }),
+    ]);
+    expect(a.overtaken.seen.connects).toBe(0);
+    expect(letters(a.overtaken.frame)).toContain("The second line, abc.");
+    expect(a.overtaken.frame).toEqual(full.overtaken.frame);
+  }, 120_000);
+
+  it("connects the display after a full display taken over by a newer one in full", async () => {
+    const p = await player(SOURCE, SECOND);
+    await p.edit("The second line.", "The second line, edited.");
+    expectBeatOnly(after(p));
+    const hold = holdFirstPreview(p);
+    const first = p.edit("The first line.", "The first line, edited.");
     await settle(200);
-    expect(p.watched.seen).toMatchObject({ redisplays: 1, connects: 0 });
-    expect(previews).toBe(1);
-    const second = p.suggest("The second line.", "The line two.");
+    expect(p.watched.seen).toMatchObject({ connects: 1, redisplays: 0 });
+    expect(hold.previews()).toBe(1);
+    const second = p.edit("The second line, edited.", "The second line, again.");
     await settle(200);
-    release();
+    hold.release();
     await Promise.all([first, second]);
     await settle(80);
     const overtaken = after(p);
     expect(overtaken.answers).toContainEqual({ displayed: false });
-    expect(overtaken.answers).toContainEqual(
+    expect(overtaken.answers.filter((answer) => answer.displayed)).toEqual([
       expect.objectContaining({ displayed: true, path: "full", refused: "unshown" }),
-    );
-    expect(letters(overtaken.frame)).toContain("The line two.");
-    expect(letters(overtaken.frame)).not.toContain("The line one.");
-    await p.suggest("The second line.", "The line three.");
-    expectBeatOnly(after(p));
+    ]);
+    expect(letters(overtaken.frame)).toContain("The second line, again.");
   }, 120_000);
 });
+
+function holdFirstPreview(p: Player) {
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  const game = p.game as any;
+  const preview = game.preview.bind(game);
+  let previews = 0;
+  game.preview = async (...args: unknown[]) => {
+    previews += 1;
+    if (previews === 1) {
+      await held;
+    }
+    return preview(...args);
+  };
+  return { release, previews: () => previews };
+}
 
 describe("the classes the in-place design found (#1806)", () => {
   it("shows a layout's bound picture as the loaded state names it (class 1)", async () => {
