@@ -61,10 +61,23 @@ export function classifyChecks(checks, required) {
   return latestChecks(checks).map((c) => ({ name: c.name, workflow: c.workflow ?? null, state: c.state ?? null, result: resultOf(c), required: required.includes(c.name) }));
 }
 
-export function mainFailures(checks, mainCi) {
-  if (mainCi?.verdict !== "red" || !Array.isArray(mainCi.failedJobs)) return [];
-  const redSince = Date.parse(mainCi.createdAt ?? "");
-  return latestChecks(checks).filter((c) => c.workflow === SUITE_WORKFLOW && String(c.state ?? "").toUpperCase() === "FAILURE" && mainCi.failedJobs.includes(c.name) && Date.parse(c.runCreatedAt ?? "") >= redSince).map((c) => c.name);
+const DECIDED_JOB = new Set(["success", "neutral", "skipped", "timed_out", "failure"]);
+
+export function mainFailures(checks, mainRuns) {
+  const found = { failures: [], waits: [] };
+  if (!Array.isArray(mainRuns)) return found;
+  for (const c of latestChecks(checks)) {
+    if (c.workflow !== SUITE_WORKFLOW || String(c.state ?? "").toUpperCase() !== "FAILURE") continue;
+    for (const r of mainRuns) {
+      if (!Array.isArray(r.jobs)) break;
+      const result = String(r.jobs.find((j) => j.name === c.name)?.conclusion ?? "").toLowerCase();
+      const at = { name: c.name, run: r.id ?? null, head: r.headSha ?? null, url: r.url ?? null };
+      if (result === "failure") { found.failures.push(at); break; }
+      if (DECIDED_JOB.has(result)) break;
+      if (String(r.status ?? "").toLowerCase() !== "completed") { found.waits.push(at); break; }
+    }
+  }
+  return found;
 }
 
 export function suiteGate(checks, where) {
