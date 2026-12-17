@@ -491,4 +491,70 @@ describe("migrate-builtin-names (#3593)", () => {
     expect(protoResult.text).toBe(protoInput);
     expect(protoResult.migrated).toBe(0);
   });
+
+  it("handles chat_text, unquoted keyword-block values, call-expression line lists, @-parent / with-form hints, and CSS/file token boundaries", () => {
+    const builtinsPath = path.join(REPO_ROOT, "packages/sparkdown/src/compiler/builtins/builtins.sd");
+    const migratedBuiltins = migrateBuiltinNames(fs.readFileSync(builtinsPath, "utf8"), { group: "all" });
+    expect(migratedBuiltins.text).toContain("chattext {");
+    expect(migratedBuiltins.text).not.toContain("chat_text");
+
+    const unquotedBlock = [
+      "style character_name as textbox_content {",
+      "  text_color = sky_40",
+      "  border_top = 1px solid slate_30",
+      "  animation = tooltip_slide 0.2s in_out_cubic",
+      "  framing = top_left",
+      "  display_target = character_name",
+      "}",
+      "animation pulse {",
+      "  timing {",
+      "    duration = 0.25",
+      "    easing = in_out_cubic",
+      "  }",
+      "}",
+    ].join("\n");
+    expect(migrateBuiltinNames(unquotedBlock, { group: "all" }).text).toBe(
+      [
+        "style speakername as textboxcontent {",
+        "  text_color = sky40",
+        "  border_top = 1px solid slate30",
+        "  animation = tooltipin 0.2s inoutcubic",
+        "  framing = topleft",
+        "  display_target = speakername",
+        "}",
+        "animation pulse {",
+        "  timing {",
+        "    duration = 0.25",
+        "    easing = inoutcubic",
+        "  }",
+        "}",
+      ].join("\n"),
+    );
+
+    const callHelperTs = [
+      "const text = lines(",
+      '  "define filtered_image.warm {",',
+      '  "  image = layered_image.kit",',
+      '  "}",',
+      ");",
+      'const atParent = `define filtered_image.mia@vip as mia@party {\n  image = layered_image.kit\n}`;',
+      'const withLayout = `layout dialogue with\n  character_name { text }\nend`;',
+    ].join("\n");
+    const callRes = migrateScriptBuiltinNames(callHelperTs, ts, "helpers.test.ts", { group: "all" });
+    expect(callRes.text).toContain('"define filteredimage.warm {"');
+    expect(callRes.text).toContain('"  image = layeredimage.kit"');
+    expect(callRes.text).toContain("define filteredimage.mia@vip as mia@party");
+    expect(callRes.text).toContain("speakername { text }");
+
+    const cssBoundary = [
+      "define style.card {",
+      '  border_color = "var(--custom-sky_40)"',
+      '  animation_name = "custom-tooltip_slide"',
+      '  filter = "url(top_left.svg#mask)"',
+      "}",
+    ].join("\n");
+    const cssRes = migrateBuiltinNames(cssBoundary, { group: "ui" });
+    expect(cssRes.text).toBe(cssBoundary);
+    expect(cssRes.migrated).toBe(0);
+  });
 });

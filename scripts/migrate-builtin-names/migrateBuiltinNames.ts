@@ -176,6 +176,7 @@ export const TARGET_STYLE_RENAMES: Readonly<Record<string, string>> = {
   chat_row: "chatrow",
   chat_avatar: "chatavatar",
   chat_bubble: "chatbubble",
+  chat_text: "chattext",
   chat_typing: "chattyping",
   chat_dot: "chatdot",
   chat_note: "chatnote",
@@ -356,7 +357,7 @@ function rewriteWordsInSpan(
   edits: Edit[],
 ): void {
   const slice = source.slice(from, to);
-  const regex = /\b([a-z][a-z0-9_]*)\b/g;
+  const regex = /(?<![A-Za-z0-9_.-])([a-z][a-z0-9_]*)(?![A-Za-z0-9_.-])/g;
   let match: RegExpExecArray | null;
   while ((match = regex.exec(slice)) !== null) {
     const token = match[1]!;
@@ -649,9 +650,14 @@ function migrateLfText(source: string, group: MigrationGroup): MigrationResult {
         name === "InlinePropLiteralValue" ||
         name === "UnquotedStyleAttributeValue" ||
         name === "StringContent" ||
-        name === "StringFieldValue"
+        name === "StringFieldValue" ||
+        name === "StylingValue" ||
+        name === "UnquotedStringFieldValue"
       ) {
         if (name === "StringContent" && node.parent?.name !== "AssignedQuotedStyleAttribute_content") {
+          return true;
+        }
+        if (name === "StylingValue" && findDescendant(node, "StylingAccessPath")) {
           return true;
         }
         const isQuotedWrapper = name === "InlinePropQuotedValue" || name === "StringFieldValue";
@@ -771,7 +777,7 @@ export function migrateMarkdownBuiltinNames(source: string, options: MigrationOp
 }
 
 const SPARKDOWN_HINT =
-  /(^|\n)[ \t]*(?:define[ \t]+[A-Za-z_@][\w@]*(?:\.[A-Za-z_@][\w@]*)?(?:[ \t]+as[ \t]+[A-Za-z_][\w.]*)?[ \t]*(?:\{|with\b)|(?:layout|component|screen|style|animation|framing|theme|morph)[ \t]+[A-Za-z_][^\n]*\{|scene[ \t]+[A-Za-z_][\w@]*)/;
+  /(^|\n)[ \t]*(?:define[ \t]+[A-Za-z_@][\w@]*(?:\.[A-Za-z_@][\w@]*)?(?:[ \t]+as[ \t]+[A-Za-z_@][\w@.]*)?[ \t]*(?:\{|with\b)|(?:layout|component|screen|style|animation|framing|theme|morph)[ \t]+[A-Za-z_][^\n]*(?:\{|with\b)|scene[ \t]+[A-Za-z_][\w@]*)/;
 
 interface Literal {
   rawFrom: number;
@@ -965,40 +971,44 @@ export function migrateScriptBuiltinNames(
     }
   };
 
-  const visit = (node: ts.Node) => {
-    if (typescript.isArrayLiteralExpression(node) && node.elements.length >= 2) {
-      const items: { node: ts.Node; literal: Literal }[] = [];
-      let allSimpleStrings = true;
-      for (const el of node.elements) {
-        const lit = cookNode(typescript, el, file, source);
-        if (!lit || lit.cooked.includes("\n")) {
-          allSimpleStrings = false;
-          break;
-        }
-        items.push({ node: el, literal: lit });
-      }
-      if (allSimpleStrings) {
-        const joined = items.map((item) => item.literal.cooked).join("\n");
-        if (SPARKDOWN_HINT.test(joined)) {
-          const result = migrateBuiltinNames(joined, options);
-          if (result.text !== joined) {
-            const rewrittenLines = result.text.split("\n");
-            if (rewrittenLines.length === items.length) {
-              let credited = false;
-              for (let i = 0; i < items.length; i += 1) {
-                const item = items[i]!;
-                handledNodes.add(item.node);
-                const nextLine = rewrittenLines[i]!;
-                if (nextLine !== item.literal.cooked) {
-                  applyLiteralEdits(item.literal, item.literal.cooked, nextLine, credited ? 0 : result.migrated);
-                  credited = true;
-                }
-              }
-              return;
-            }
+  const tryMigrateStringList = (nodes: readonly ts.Node[]): boolean => {
+    if (nodes.length < 2) return false;
+    const items: { node: ts.Node; literal: Literal }[] = [];
+    for (const el of nodes) {
+      const lit = cookNode(typescript, el, file, source);
+      if (!lit || lit.cooked.includes("\n")) return false;
+      items.push({ node: el, literal: lit });
+    }
+    const joined = items.map((item) => item.literal.cooked).join("\n");
+    if (!SPARKDOWN_HINT.test(joined)) return false;
+    const result = migrateBuiltinNames(joined, options);
+    if (result.text !== joined) {
+      const rewrittenLines = result.text.split("\n");
+      if (rewrittenLines.length === items.length) {
+        let credited = false;
+        for (let i = 0; i < items.length; i += 1) {
+          const item = items[i]!;
+          handledNodes.add(item.node);
+          const nextLine = rewrittenLines[i]!;
+          if (nextLine !== item.literal.cooked) {
+            applyLiteralEdits(item.literal, item.literal.cooked, nextLine, credited ? 0 : result.migrated);
+            credited = true;
           }
         }
+        return true;
       }
+    }
+    for (const item of items) handledNodes.add(item.node);
+    return true;
+  };
+
+  const visit = (node: ts.Node) => {
+    if (typescript.isArrayLiteralExpression(node) && tryMigrateStringList(node.elements)) {
+      return;
+    }
+
+    if (typescript.isCallExpression(node) && tryMigrateStringList(node.arguments)) {
+      return;
     }
 
     if (!handledNodes.has(node)) {
