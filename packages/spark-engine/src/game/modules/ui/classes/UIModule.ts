@@ -553,7 +553,6 @@ interface UITree {
   pictures: Map<string, string>;
   globals: Set<string>;
   computed: boolean;
-  written: Record<ContentKind, Set<Element>>;
   shownValues?: ShownValues;
 }
 
@@ -567,7 +566,7 @@ export interface StandingScreen {
   contentOnly: boolean;
   pictures: string[];
   holding: { text: string[]; image: string[] };
-  movable?: { values: ShownValues; state: ScreenState; written: Record<ContentKind, Element[]> };
+  movable?: { values: ShownValues; state: ScreenState; content: ContentRecords };
 }
 
 export interface LineLabels {
@@ -661,6 +660,23 @@ const screenStateOf = (state: UIState): ScreenState => {
   const { shown, beat, key, ...entries } = page ?? { entries: [], current: 0 };
   return { ...screen, page: entries };
 };
+
+type ContentRecords = Pick<UIState, ContentStateKey>;
+
+const contentRecordsOf = (state: UIState): ContentRecords => {
+  const { text, lineText, line, textLine, textWritten, textCleared, pictureCleared, image } = state;
+  return { text, lineText, line, textLine, textWritten, textCleared, pictureCleared, image };
+};
+
+const changedKeys = (a: Record<string, unknown> | undefined, b: Record<string, unknown> | undefined): string[] =>
+  [...new Set([...Object.keys(a ?? {}), ...Object.keys(b ?? {})])].filter(
+    (key) => !sameValue(ownEntry(a, key), ownEntry(b, key)),
+  );
+
+const changedEntries = (a: readonly string[] = [], b: readonly string[] = []): string[] => [
+  ...a.filter((entry) => !b.includes(entry)),
+  ...b.filter((entry) => !a.includes(entry)),
+];
 
 const READS_ONLY_GLOBALS = /^{?[\w\s.+\-*/%<>=~]+}?$/;
 
@@ -1228,6 +1244,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected _showingContent = new WeakSet<Element>();
 
+  protected _overwritten: Record<ContentKind, WeakSet<Element>> = { text: new WeakSet(), image: new WeakSet() };
+
   protected _lineWatched: ReadonlySet<string> = new Set();
 
   protected _lineSent?: string;
@@ -1748,7 +1766,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     ) {
       return undefined;
     }
-    return { values, state: structuredClone(screenStateOf(this._state)), written: this.writtenContent(tree) };
+    return {
+      values,
+      state: structuredClone(screenStateOf(this._state)),
+      content: structuredClone(contentRecordsOf(this._state)),
+    };
   }
 
   protected imagedElements(shown: boolean): Set<Element> {
@@ -1759,27 +1781,78 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     );
   }
 
-  protected noteWritten(kind: ContentKind, elements: Element[]): void {
-    const written = (this._building ?? this._tree)?.written[kind];
-    const previewing = this.context?.system?.previewing;
-    if (written && previewing != null && previewing !== false) {
-      elements.forEach((el) => written.add(el));
-    }
+  protected reachedElements(targets: Record<ContentKind, readonly string[]>): Record<ContentKind, Set<Element>> {
+    return {
+      text: new Set([...new Set(targets.text)].flatMap((target) => this.textElements(target))),
+      image: new Set([...new Set(targets.image)].flatMap((target) => this.textElements(target))),
+    };
   }
 
-  protected writtenContent(tree: UITree): Record<ContentKind, Element[]> {
-    const { text, image } = tree.written;
-    for (const elements of [text, image]) {
-      elements.forEach((el) => this.attached(el) || elements.delete(el));
+  protected changedContent(shown: ContentRecords): Record<ContentKind, Set<Element>> {
+    const loaded = contentRecordsOf(this._state);
+    const relabeled = sameValue(shown.line, loaded.line)
+      ? []
+      : [...Object.keys(shown.lineText ?? {}), ...Object.keys(loaded.lineText ?? {})];
+    const changed = this.reachedElements({
+      text: [
+        ...changedKeys(shown.text, loaded.text),
+        ...changedKeys(shown.lineText, loaded.lineText),
+        ...changedKeys(shown.textWritten, loaded.textWritten),
+        ...relabeled,
+      ],
+      image: changedKeys(shown.image, loaded.image),
+    });
+    const paths: Record<ContentKind, Set<string>> = {
+      text: new Set(changedKeys(shown.textCleared, loaded.textCleared)),
+      image: new Set(changedEntries(shown.pictureCleared, loaded.pictureCleared)),
+    };
+    if (paths.text.size > 0 || paths.image.size > 0) {
+      const visit = (el: Element) => {
+        const path = this.elementPath(el);
+        for (const kind of ["text", "image"] as const) {
+          if (path !== undefined && paths[kind].has(path)) {
+            changed[kind].add(el);
+          }
+        }
+        el.children.forEach(visit);
+      };
+      visit(this.getOrCreateRootLayoutElement());
     }
-    return { text: [...text], image: [...image] };
+    return changed;
   }
 
-  protected restoresContent(written: Record<ContentKind, Element[]>): boolean {
+  protected restoresContent(shown: ContentRecords): boolean {
+    const ownOf = (elements: Set<Element>, kind: ContentKind) =>
+      new Set([...elements].filter((el) => this._ownPaths[kind].has(this.elementPath(el) ?? "")));
+    const held = this.reachedElements({
+      text: [...Object.keys(shown.text ?? {}), ...Object.keys(shown.lineText ?? {})],
+      image: Object.keys(shown.image ?? {}),
+    });
+    const ownHeld = { text: ownOf(held.text, "text"), image: ownOf(held.image, "image") };
+    if (this._ownPaths.text.size > 0 || this._ownPaths.image.size > 0) {
+      const lost = (el: Element): boolean =>
+        (Object.keys(ownHeld) as ContentKind[]).some(
+          (kind) =>
+            this._overwritten[kind].has(el) &&
+            !ownHeld[kind].has(el) &&
+            this._ownPaths[kind].has(this.elementPath(el) ?? ""),
+        ) || el.children.some(lost);
+      if (lost(this.getOrCreateRootLayoutElement())) {
+        return false;
+      }
+    }
+    const changed = this.changedContent(shown);
+    const checked = {
+      text: new Set([...changed.text, ...ownHeld.text]),
+      image: new Set([...changed.image, ...ownHeld.image]),
+    };
+    if (checked.text.size === 0 && checked.image.size === 0) {
+      return true;
+    }
     const saved = this.savedElements();
     const unsaved = [...this._contentSlots].filter((target) => !this.holdsSaved(target, saved));
     const texts = this.heldTextElements();
-    const shown = this.imagedElements(true);
+    const pictured = this.imagedElements(true);
     const imaged = this.imagedElements(false);
     const emptied: Record<ContentKind, Set<Element>> = {
       text: new Set(unsaved.flatMap((target) => this.clearReach(target, "unmarked"))),
@@ -1789,13 +1862,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     };
     const cleared = new Set(this._state.pictureCleared ?? []);
     return (["text", "image"] as const).every((kind) =>
-      written[kind].every((el) => {
+      [...checked[kind]].every((el) => {
         const path = this.elementPath(el) ?? "";
         const own = this._ownPaths[kind].has(path);
         const restores =
-          kind === "text" ? texts.has(el) : (own ? shown : imaged).has(el) && !cleared.has(path);
+          kind === "text" ? texts.has(el) : (own ? pictured : imaged).has(el) && !cleared.has(path);
         if (own) {
-          return !this._clearMarked.has(el) && restores;
+          return !ownHeld[kind].has(el) || (!this._clearMarked.has(el) && restores);
         }
         return this._clearMarked.has(el) || restores || emptied[kind].has(el);
       }),
@@ -1832,7 +1905,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       sameEntries(values, movable.values) &&
       sameValue(movable.state, screenStateOf(this._state)) &&
       this.layoutsInOpenOrder() &&
-      this.restoresContent(movable.written)
+      this.restoresContent(movable.content)
     );
   }
 
@@ -2044,7 +2117,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         pictures: building.pictures,
         globals: building.globals,
         computed: building.computed,
-        written: building.written,
       };
       this._tree.shownValues = this.shownValues(this._tree);
     }
@@ -2118,7 +2190,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       pictures: new Map(),
       globals: new Set(),
       computed: false,
-      written: { text: new Set(), image: new Set() },
       writes: false,
     };
     const previewing = this.context?.system?.previewing;
@@ -4219,6 +4290,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   protected updateElement(element: Element, state?: ElementState): void {
+    if (this._restoredEdits !== undefined) {
+      this._screenEdits += 1;
+    }
+    this.updateElementUncounted(element, state);
+  }
+
+  protected updateElementUncounted(element: Element, state?: ElementState): void {
     const content = state?.content;
     const style = state?.style;
     this.noteLayoutStyle(style);
@@ -5132,7 +5210,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (target) {
       const uiRoot = this._root?.findChild(target);
       if (uiRoot) {
-        this.updateElement(uiRoot, { style: { opacity: "1" } });
+        this.updateElementUncounted(uiRoot, { style: { opacity: "1" } });
       }
     }
   }
@@ -5156,6 +5234,23 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       this.updateElement(targetEl, {
         style: { display: "none" },
       });
+    }
+  }
+
+  clearChoices(reason: TextClearReason, targets: string[]): void {
+    void this.text.change(reason, targets);
+    void this.image.clearAll(targets);
+    for (const target of targets) {
+      for (const targetEl of this.findElements(target)) {
+        const path = this.elementPath(targetEl) ?? "";
+        const hidden = { style: { display: "none" } };
+        this.noteHidden(targetEl, true);
+        if (!this.isSlotElement(targetEl) || this._ownPaths.text.has(path) || this._ownPaths.image.has(path)) {
+          this.updateElement(targetEl, hidden);
+        } else {
+          this.updateElementUncounted(targetEl, hidden);
+        }
+      }
     }
   }
 
@@ -7118,7 +7213,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   protected markHandler(el: Element): void {
-    this.updateElement(el, { attributes: { [HANDLER_ATTRIBUTE]: "" } });
+    this.updateElementUncounted(el, { attributes: { [HANDLER_ATTRIBUTE]: "" } });
   }
 
   protected mountEvent(
@@ -8669,7 +8764,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     try {
       if (premount) {
         element = premount.element;
-        this.updateElement(premount.hidden, { style: { visibility: null } });
+        this.updateElementUncounted(premount.hidden, { style: { visibility: null } });
         this.hideUnwrittenTargets(element);
       } else {
         const vm = this._game.vm;
@@ -10282,7 +10377,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       for (const el of this.textElements(target)) {
         if (inLayout(el) && this.isSlotElement(el)) {
           this.noteHidden(el, true);
-          this.updateElement(el, { style: { display: "none" } });
+          this.updateElementUncounted(el, { style: { display: "none" } });
         }
       }
     }
@@ -10351,7 +10446,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             (handlers) => handlers && Object.hasOwn(handlers, targetEl.id),
           )
         ) {
-          this.updateElement(targetEl, {
+          this.updateElementUncounted(targetEl, {
             attributes: { [HANDLER_ATTRIBUTE]: null },
           });
         }
@@ -10688,13 +10783,16 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         subset = false,
         held = false,
       ) {
-        if (sequence) {
-          $.noteWritten("text", targetEls);
-        } else {
+        if (!sequence) {
           targetEls = targetEls.filter((el) => !$._heldRoom.has(el));
         }
         if (!sequence && $.knownEmpty("text", targetEls)) {
           return;
+        }
+        if (sequence) {
+          for (const el of targetEls) {
+            $._overwritten.text.add(el);
+          }
         }
         const moving = !instant && $.moving();
         const arriving: Element[] = [];
@@ -10717,7 +10815,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             if (arrives) {
               arriving.push(targetEl);
             }
-            $.updateElement(targetEl, {
+            $.updateElementUncounted(targetEl, {
               style: { display: null },
               attributes: {
                 text: sequence?.map((t) => t.text).join("") ?? null,
@@ -10726,10 +10824,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
               },
             });
           } else if ($.contentsOf(targetEl).size > 0) {
-            $.updateElement(targetEl, { attributes: { text: null } });
+            $.updateElementUncounted(targetEl, { attributes: { text: null } });
           } else {
             $.noteHidden(targetEl, true);
-            $.updateElement(targetEl, {
+            $.updateElementUncounted(targetEl, {
               style: { display: "none" },
               attributes: {
                 text: null,
@@ -10788,7 +10886,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           const keepShown = contents.size > 0;
           const presence = $.settleMark(el);
           if (keepShown) {
-            $.updateElement(el, { attributes: presence });
+            $.updateElementUncounted(el, { attributes: presence });
           } else {
             $.noteHidden(el, true);
           }
@@ -10805,7 +10903,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             return;
           }
         }
-        $.updateElement(
+        $.updateElementUncounted(
           targetEl,
           keepShown
             ? { attributes: { text: null } }
@@ -11214,7 +11312,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           $.dropExits((el) => targetEls.includes(el));
         }
         if (sequence?.length) {
-          $.noteWritten("image", targetEls);
+          for (const el of targetEls) {
+            $._overwritten.image.add(el);
+          }
         }
         if (!sequence && $.knownEmpty("image", targetEls)) {
           return;
@@ -11243,7 +11343,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             $.noteHidden(targetEl, false);
             const contents = $.contentsOf(targetEl);
             contents.delete("image");
-            $.updateElement(targetEl, {
+            $.updateElementUncounted(targetEl, {
               style: { display: null },
               ...presenceAttributes(
                 contents.size === 0 ? $.settleMark(targetEl) : {},
@@ -11255,13 +11355,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             if (arrives) {
               arriving.push(targetEl);
             }
-            $.updateElement(targetEl, {
+            $.updateElementUncounted(targetEl, {
               style: { display: null },
               ...presenceAttributes($.presenceMark(targetEl, arrives)),
             });
           } else if ($.contentsOf(targetEl).size === 0 && !$._heldRoom.has(targetEl)) {
             $.noteHidden(targetEl, true);
-            $.updateElement(targetEl, {
+            $.updateElementUncounted(targetEl, {
               style: { display: "none" },
               ...presenceAttributes($.settleMark(targetEl)),
             });
@@ -11344,7 +11444,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         view?: PictureView,
       ) {
         if (!keepShown) {
-          $.updateElement(targetEl, {
+          $.updateElementUncounted(targetEl, {
             style: { display: "none" },
             attributes: { [PRESENCE_ATTRIBUTE]: null },
           });
@@ -11517,7 +11617,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       ) {
         for (const targetEl of $.findElements(target)) {
           if (targetEl && (!waiting || $.streams.waits(targetEl))) {
-            $.updateElement(targetEl, { style });
+            $.updateElementUncounted(targetEl, { style });
           }
         }
       }
