@@ -1,9 +1,9 @@
 import { describe, expect, test } from "vitest";
 import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
 
-const SCREEN = `define BG as image with
+const SCREEN = `define image.BG {
   src = "https://example.com/bg.png"
-end
+}
 `;
 
 const SOURCE = `${SCREEN}

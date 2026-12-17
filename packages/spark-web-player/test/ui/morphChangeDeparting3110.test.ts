@@ -17,12 +17,12 @@ const box = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 120" width
 
 const FILES = [{ uri: "inmemory:///box.svg", type: "image", name: "box", ext: "svg", data: box }];
 
-const SOURCE = `morph rim_bend {
-  method = match
+const SOURCE = `define morph.rim_bend {
+  method = "match"
   timing {
-    trigger = change
+    trigger = "change"
     duration = 0.04
-    easing = linear
+    easing = "linear"
   }
 }
 
@@ -76,21 +76,21 @@ const GLOW = box.replace(
 
 const GLOW_FILES = [{ uri: "inmemory:///box.svg", type: "image", name: "box", ext: "svg", data: GLOW }];
 
-const GLOW_SOURCE = `morph glow_grow {
-  method = match
+const GLOW_SOURCE = `define morph.glow_grow {
+  method = "match"
   timing {
-    trigger = appear
+    trigger = "appear"
     duration = 0.1
   }
   keyframes {
-    0% {
+    (0%) {
       glow {
-        state = dim
+        state = "dim"
       }
     }
-    100% {
+    (100%) {
       glow {
-        state = bright
+        state = "bright"
       }
     }
   }
@@ -181,7 +181,7 @@ describe("a change morph's arriving layer shows the departing drawing until its 
   });
 
   test("a reverse change, which starts from the arriving drawing, shows the arriving drawing while its pose rasters are pending", async () => {
-    const { h, playback, edge, shown, posed, changedSpan, held } = await changed(SOURCE.replace("    easing = linear", "    easing = linear\n    direction = reverse"));
+    const { h, playback, edge, shown, posed, changedSpan, held } = await changed(SOURCE.replace('    easing = "linear"', '    easing = "linear"\n    direction = "reverse"'));
     playback.attachClock(h);
     await h.display(h.nextBeat()!, false);
     await flushMicrotasks(10);

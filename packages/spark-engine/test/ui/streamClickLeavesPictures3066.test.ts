@@ -3,25 +3,25 @@ import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 import { click, coordinator, firstBubble, release, startHeld, updateGame } from "./harness/reactiveDrivers";
 import { wire } from "./harness/wireMessages";
 
-const PICTURES = `define ui as config with
+const PICTURES = `define config.ui {
   layouts_initial = { "textbox" }
-end
+}
 
-define jo as character with
+define character.jo {
   name = "JO"
-end
+}
 
-define painting as image with
+define image.painting {
   src = "https://example.com/painting.png"
-end
+}
 
-define script_picture as image with
+define image.script_picture {
   src = "https://example.com/script-picture.png"
-end
+}
 
-define hover_picture as image with
+define image.hover_picture {
   src = "https://example.com/hover-picture.png"
-end
+}
 `;
 
 const TEXTBOX = `screen textbox {
@@ -44,12 +44,12 @@ layout handset in textbox {
   }
 }
 
-stream handset {
-  advance = auto
+define stream.handset {
+  advance = "auto"
 }
 
-style panel {
-  min-height = 160px
+define style.panel {
+  min_height = "160px"
 }
 `;
 
@@ -116,9 +116,9 @@ describe("one click that finishes a gathered stream run leaves its pictures as t
   test("a picture a style chose after the line's script picture", async () => {
     const h = await startHeld(
       `${PICTURES}${TEXTBOX}
-style illustration {
-  image = painting
-  @hovered { image = hover_picture }
+define style.illustration {
+  image = "painting"
+  (@hovered) { image = "hover_picture" }
 }
 ${story("[[show illustration script_picture]]")}`,
     );
@@ -146,9 +146,9 @@ layout main {
   }
 }
 
-style portrait {
-  image = painting
-  @hovered { image = hover_picture }
+define style.portrait {
+  image = "painting"
+  (@hovered) { image = "hover_picture" }
 }
 ${story("[[show portrait script_picture]]")}`,
     );

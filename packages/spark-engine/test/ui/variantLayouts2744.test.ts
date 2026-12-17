@@ -5,18 +5,18 @@ import type { StreamEntry } from "../../src/game/modules/ui/types/StreamState";
 import { createHarness, flushMicrotasks, MAIN_URI } from "./harness/uiTestHarness";
 import { coordinator, press, tick, typed } from "./harness/reactiveDrivers";
 
-const DEFS = `define raffles as character with
+const DEFS = `define character.raffles {
   name = "RAFFLES"
-end
+}
 
-define bunny as character with
+define character.bunny {
   name = "BUNNY"
-end
+}
 `;
 
 const EXCHANGE = `${DEFS}
-style dialogue {
-  @variant(shout) { text-size = 32px }
+define style.dialogue {
+  (@variant(shout)) { text_size = "32px" }
 }
 
 scene start
@@ -830,9 +830,9 @@ end
   });
 });
 
-const boundPhone = (side: string) => `define bunny as character with
+const boundPhone = (side: string) => `define character.bunny {
   name = "BUNNY"
-end
+}
 
 store side = "${side}"
 
@@ -874,9 +874,9 @@ describe("a stream template whose variant is bound (I-2907)", () => {
   });
 
   test("bound to a component parameter makes an entry for a line of the variant its argument holds", async () => {
-    const h = await play(`define bunny as character with
+    const h = await play(`define character.bunny {
   name = "BUNNY"
-end
+}
 
 component feed(side) {
   stream {

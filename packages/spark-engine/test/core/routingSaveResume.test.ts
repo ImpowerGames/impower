@@ -3,13 +3,13 @@ import { Game } from "../../src/game/core/classes/Game";
 import type { GameSave } from "../../src/game/core/types/GameSave";
 import { compileSrc } from "../harness/startingValuesGame";
 
-const SOURCE = `define HERO as character with
+const SOURCE = `define character.HERO {
   name = "HERO"
-end
+}
 
-define VILLAIN as character with
+define character.VILLAIN {
   name = "VILLAIN"
-end
+}
 
 layout main {
   textbox {

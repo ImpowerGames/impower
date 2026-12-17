@@ -4,11 +4,11 @@ import { effectChain, moveEffect, switchModulator } from "../src/synth/synthFiel
 import { gateRenders, setup, story, uri } from "./synthFieldHarness";
 
 const palette = "file:///palette.sd";
-const child = story + "define coin as plink with\n  volume = 0.3\nend\n";
+const child = story + "define synth.coin as plink {\n  volume = 0.3\n}\n";
 
 describe("synth edits against newer script states", () => {
   it("refuses a release after a parent in another script changed", async () => {
-    const parent = "define plink as synth with\n  envelope = { attack = 0.010 }\nend\n";
+    const parent = "define synth.plink {\n  envelope = { attack = 0.010 }\n}\n";
     const { controller, applied, state, retype } = setup(child, { extra: [{ uri: palette, text: parent }] });
     await controller.select({ uri, line: 3 });
     expect(state()?.target.scripts).toHaveProperty([palette]);
@@ -20,7 +20,7 @@ describe("synth edits against newer script states", () => {
   });
 
   it("refuses a release after a parent's script was deleted", async () => {
-    const parent = "define plink as synth with\n  envelope = { attack = 0.010 }\nend\n";
+    const parent = "define synth.plink {\n  envelope = { attack = 0.010 }\n}\n";
     const { controller, applied, state, drop } = setup(child, { extra: [{ uri: palette, text: parent }] });
     await controller.select({ uri, line: 3 });
     controller.draftValues({ "volume": 0.4 }, true);
@@ -32,7 +32,7 @@ describe("synth edits against newer script states", () => {
   });
 
   it("refuses a release when a parent in another script changes while the edit is planned", async () => {
-    const parent = "define plink as synth with\n  envelope = { attack = 0.010 }\nend\n";
+    const parent = "define synth.plink {\n  envelope = { attack = 0.010 }\n}\n";
     let change = () => {};
     const { controller, applied, state, retype } = setup(child, {
       extra: [{ uri: palette, text: parent }],
@@ -49,9 +49,9 @@ describe("synth edits against newer script states", () => {
   });
 
   it("refuses a switch when the parent changes and the synth is shown again while the edit is planned", async () => {
-    const parent = "define plink as synth with\n  volume = 0.3\nend\n";
+    const parent = "define synth.plink {\n  volume = 0.3\n}\n";
     let during = async () => {};
-    const { controller, applied, state, retype } = setup(story + "define coin as plink with\n  delay = { on = true }\nend\n", {
+    const { controller, applied, state, retype } = setup(story + "define synth.coin as plink {\n  delay = { on = true }\n}\n", {
       extra: [{ uri: palette, text: parent }],
       duringEdit: () => during(),
     });
@@ -68,7 +68,7 @@ describe("synth edits against newer script states", () => {
 
   it("refuses a drag release after a parent was reopened and changed", async () => {
     let generation = 1;
-    const parent = "define plink as synth with\n  envelope = { attack = 0.010 }\nend\n";
+    const parent = "define synth.plink {\n  envelope = { attack = 0.010 }\n}\n";
     const { controller, applied, retype } = setup(child, {
       extra: [{ uri: palette, text: parent }],
       generation: () => generation,
@@ -83,12 +83,12 @@ describe("synth edits against newer script states", () => {
   });
 
   it("refuses a drag release after the synth's parent changed on the same line", async () => {
-    const parents = "define chip as synth with\n  envelope = { attack = 0.010 }\nend\ndefine thud as synth with\n  envelope = { attack = 0.010 }\nend\n";
-    const { controller, applied, state, type, text } = setup(story + parents + "define coin as chip with\n  volume = 0.3\nend\n");
+    const parents = "define synth.chip {\n  envelope = { attack = 0.010 }\n}\ndefine synth.thud {\n  envelope = { attack = 0.010 }\n}\n";
+    const { controller, applied, state, type, text } = setup(story + parents + "define synth.coin as chip {\n  volume = 0.3\n}\n");
     await controller.select({ uri, line: 9 });
     expect(state()?.target).toMatchObject({ name: "coin", parent: "chip" });
     controller.draftValues({ "envelope.attack": 0.05 });
-    type(text().replace("define coin as chip", "define coin as thud"));
+    type(text().replace("define synth.coin as chip", "define synth.coin as thud"));
     controller.invalidate(uri, [{ text: text() }], 2);
     await controller.select({ uri, line: 9 });
     expect(state()?.target.parent).toBe("thud");

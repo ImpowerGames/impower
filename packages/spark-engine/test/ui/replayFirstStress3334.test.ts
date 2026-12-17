@@ -2,9 +2,9 @@
 import type { Instructions } from "../../src/game/core/types/Instructions";
 import { createHarness, flushMicrotasks, MAIN_URI } from "./harness/uiTestHarness";
 
-const MIA = `define mia as character with
+const MIA = `define character.mia {
   name = "MIA"
-end
+}
 `;
 
 const LINE = "Hello *there* my friend";

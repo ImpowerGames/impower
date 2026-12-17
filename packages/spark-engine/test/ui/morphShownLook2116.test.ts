@@ -20,18 +20,18 @@ scene start
 end
 `;
 
-const SHUT = `morph shut {
-  blend = cut
-  fallback = cut
+const SHUT = `define morph.shut {
+  blend = "cut"
+  fallback = "cut"
   keyframes {
-    from {
+    (from) {
       mouth {
-        state = closed
+        state = "closed"
       }
     }
-    to {
+    (to) {
       mouth {
-        state = open
+        state = "open"
       }
     }
   }

@@ -502,14 +502,19 @@ function removeEntry(text: string, entries: Entry[], index: number, close?: numb
     return [{ from: entry.from, to: entry.to, insert: keptText }, { from: separator, to: separator + 1, insert: "" }];
   }
   if (keepPreviousSeparator) return [{ from: entry.from, to: spaces(entry.to), insert: keptText }];
+  const beforeComment = /^[ \t]*--/.test(text.slice(entry.to, end));
   const previous = entries[index - 1];
-  if (!previous) return [{ from: entry.from, to: entry.to, insert: keptText }];
+  if (!previous) return [{ from: entry.from, to: beforeComment ? spaces(entry.to) : entry.to, insert: keptText }];
   const previousSeparator = separatorAfter(text, previous.to, entry.from);
   const changes: Change[] = previousSeparator === undefined
     ? []
     : [{ from: previousSeparator, to: previousSeparator + 1, insert: "" }];
   const leading = before.match(/[ \t]*$/)![0].length;
-  changes.push({ from: startsLine ? start : entry.from - leading, to: entry.to, insert: keptText });
+  changes.push(
+    startsLine && beforeComment
+      ? { from: entry.from, to: spaces(entry.to), insert: keptText }
+      : { from: startsLine ? start : entry.from - leading, to: entry.to, insert: keptText },
+  );
   return changes;
 }
 

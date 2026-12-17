@@ -12,21 +12,21 @@ const art = (name: string) =>
     data: talkingPortrait(),
   }) as any;
 
-const DEFINES = `define mia as character with
+const DEFINES = `define character.mia {
   name = "MIA"
-end
+}
 
-define bunny as character with
+define character.bunny {
   name = "BUNNY"
-end
+}
 
-define sleepy as filtered_image with
+define filtered_image.sleepy {
   image = image.mia@night
-end
+}
 
-define sleepier as filtered_image with
+define filtered_image.sleepier {
   image = image.sleepy
-end
+}
 `;
 
 const ASSETS = [art("mia"), art("mia@night"), art("stranger")];

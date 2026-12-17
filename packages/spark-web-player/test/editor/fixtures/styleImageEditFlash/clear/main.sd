@@ -1,6 +1,6 @@
-define hero as character with
+define character.hero {
   name = "HERO"
-end
+}
 
 layout card {
   box #clear {
@@ -8,13 +8,13 @@ layout card {
   }
 }
 
-style box {
-  position = absolute
+define style.box {
+  position = "absolute"
   top = 0
   left = 0
-  width = 240px
-  height = 240px
-  image = ui_box
+  width = "240px"
+  height = "240px"
+  image = "ui_box"
 }
 
 scene start

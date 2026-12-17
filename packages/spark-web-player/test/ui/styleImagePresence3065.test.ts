@@ -14,9 +14,9 @@ const BOX = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width
 
 const FILES = [{ uri: "inmemory:///ui_box.svg", type: "image", name: "ui_box", ext: "svg", data: BOX }];
 
-const source = (blocks: string) => `define ui as config with
+const source = (blocks: string) => `define config.ui {
   layouts_initial = { }
-end
+}
 
 screen textbox {
   textbox {
@@ -27,8 +27,8 @@ screen textbox {
   }
 }
 
-style box {
-  image = ui_box
+define style.box {
+  image = "ui_box"
 ${blocks}
 }
 
@@ -36,10 +36,10 @@ layout talk in textbox {
   dialogue #clear { text }
 }
 
-morph unfold {
-  method = match
+define morph.unfold {
+  method = "match"
   timing {
-    trigger = change
+    trigger = "change"
     duration = 0.2
   }
 }
@@ -51,12 +51,12 @@ const LINE = {
   text: { dialogue: [..."Hello."].map((text, i) => ({ text, after: i * 0.05 })) },
 };
 
-const FOLDING = source(`  @initial { image = ui_box:shape.folded }
-  @hide { image = ui_box:shape.folded }`);
+const FOLDING = source(`  (@initial) { image = "ui_box:shape.folded" }
+  (@hide) { image = "ui_box:shape.folded" }`);
 
-const HOLDING = source(`  @show { image = ui_box:shape.folded }`);
+const HOLDING = source(`  (@show) { image = "ui_box:shape.folded" }`);
 
-const FADING = source(`  @initial { opacity = 0 }`);
+const FADING = source(`  (@initial) { opacity = 0 }`);
 
 const PRESENCE = "data-presence";
 

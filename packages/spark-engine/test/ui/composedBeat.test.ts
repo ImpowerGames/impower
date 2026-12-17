@@ -9,9 +9,9 @@ import {
   flushMicrotasks,
 } from "./harness/uiTestHarness";
 
-const LAYOUT = `define HERO as character with
+const LAYOUT = `define character.HERO {
   name = "HERO"
-end
+}
 
 layout main {
   textbox {
@@ -47,7 +47,7 @@ const FONTS: File[] = [
   } as File,
 ];
 
-const hudStory = (directives: string) => `style hud {
+const hudStory = (directives: string) => `define style.hud {
   font_family = "Fancy"
 }
 
@@ -368,7 +368,7 @@ describe("composition, round 1 of PR #1865", () => {
 
   test("a played beat's pictures are let go only once its beat has gone to the page", async () => {
     const h = createHarness(
-      `define SPRITE as image with\n  src = "${SPRITE.src}"\nend\n\n${STORY.replace("  HERO: The first line.", "  HERO:\n    [[show portrait SPRITE]]\n    The first line.")}`,
+      `define image.SPRITE {\n  src = "${SPRITE.src}"\n}\n\n${STORY.replace("  HERO: The first line.", "  HERO:\n    [[show portrait SPRITE]]\n    The first line.")}`,
       0,
       { assets: [SPRITE], beforeConnect: playing },
     );

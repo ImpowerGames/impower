@@ -1,13 +1,13 @@
 import { describe, expect, test } from "vitest";
 import { compileUI, createHarness, flattenMessages, flushMicrotasks, type UIHarness } from "./harness/uiTestHarness";
 
-const PREFIX = `define HERO as character with
+const PREFIX = `define character.HERO {
   name = "HERO"
-end
+}
 
-define SKY as image with
+define image.SKY {
   src = "https://example.com/sky.png"
-end
+}
 
 store shown = true
 `;

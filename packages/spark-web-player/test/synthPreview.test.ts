@@ -39,7 +39,7 @@ const audio: RenderSynthResult = {
   pitch: [440, 440],
 };
 
-const definition = 'define bell as synth with shape = "sine" end';
+const definition = 'define synth.bell { shape = "sine" }';
 const story = "scene start\n  A bell.\nend\n";
 const loose = "file:///other/loose.sd";
 const selection = (uri: string, line: number) => SelectedCompilerDocumentMessage.type.notification({
@@ -100,12 +100,12 @@ describe("stopped synth preview", () => {
     compiler.configure({
       useBuiltinsPrelude: true, seedBuiltinsIntoStory: true,
       files: [{ uri, type: "script", name: "main", ext: "sd", version: 1, languageId: "sparkdown",
-        text: story + `define bell as synth with
+        text: story + `define synth.bell {
   shape = "sine"
   pitch = { frequency = 220 }
   vibrato = { on = true, rate = 1, rate_ramp = 1, shape = "sine", strength = 1 }
   distortion = { on = true, edge = 0, grit = 0 }
-end` }],
+}` }],
     });
     const { target } = compiler.inspectSynth(point(3), [compiler.compile({ textDocument: { uri } }).program], resolveSynth);
     const synth = target!.synth as unknown as Synth;
@@ -126,7 +126,7 @@ end` }],
     compiler.configure({
       useBuiltinsPrelude: true, seedBuiltinsIntoStory: true,
       files: [{ uri, type: "script", name: "main", ext: "sd", version: 1, languageId: "sparkdown",
-        text: story + `define bell as synth with
+        text: story + `define synth.bell {
   shape = "sine"
   pitch = { frequency = 3 }
   envelope = { attack = 0, decay = 0, sustain = 1, release = 0, level = 1 }
@@ -134,7 +134,7 @@ end` }],
   fm = { on = false, shape = "square" }
   bitcrush = { on = true, crush = 1, skip = 0 }
   [\`reverb\`] = { on = false }
-end` }],
+}` }],
     });
     const program = compiler.compile({ textDocument: { uri } }).program;
     const target = compiler.inspectSynth(point(7), [program], resolveSynth).target!;
@@ -168,12 +168,12 @@ end` }],
     compiler.configure({
       useBuiltinsPrelude: true, seedBuiltinsIntoStory: true,
       files: [{ uri, type: "script", name: "main", ext: "sd", version: 1, languageId: "sparkdown",
-        text: story + `define bell as synth with
+        text: story + `define synth.bell {
   shape = "sine"
   pitch = { frequency = 3 }
   envelope = { attack = 0, decay = 0, sustain = 1, release = 0, level = 1 }
   bitcrush = { on = true, crush = 0, skip = 1 }
-end` }],
+}` }],
     });
     const program = compiler.compile({ textDocument: { uri } }).program;
     const synth = compiler.inspectSynth(point(3), [program], resolveSynth).target!.synth as unknown as Synth;
@@ -192,11 +192,11 @@ end` }],
     compiler.configure({
       useBuiltinsPrelude: true, seedBuiltinsIntoStory: true,
       files: [{ uri, type: "script", name: "main", ext: "sd", version: 1, languageId: "sparkdown",
-        text: story + `define bell as synth with
+        text: story + `define synth.bell {
   shape = "sine"
   envelope = { attack = 0, decay = 0, sustain = 0.01, release = 0, level = 1 }
   bitcrush = { on = true, crush = 0.25, skip = 0 }
-end` }],
+}` }],
     });
     const program = compiler.compile({ textDocument: { uri } }).program;
     const synth = compiler.inspectSynth(point(3), [program], resolveSynth).target!.synth as unknown as Synth;
@@ -213,12 +213,12 @@ end` }],
     compiler.configure({
       useBuiltinsPrelude: true, seedBuiltinsIntoStory: true,
       files: [{ uri, type: "script", name: "main", ext: "sd", version: 1, languageId: "sparkdown",
-        text: story + `define bell as synth with
+        text: story + `define synth.bell {
   shape = "sine"
   pitch = { frequency = 4 }
   envelope = { attack = 0, decay = 0, sustain = 1, release = 0, level = 1 }
   fm = { on = true, ratio = 1, strength = 0 }
-end` }],
+}` }],
     });
     const program = compiler.compile({ textDocument: { uri } }).program;
     const synth = compiler.inspectSynth(point(3), [program], resolveSynth).target!.synth as unknown as Synth;
@@ -238,10 +238,10 @@ end` }],
     compiler.configure({
       useBuiltinsPrelude: true, seedBuiltinsIntoStory: true,
       files: [{ uri, type: "script", name: "main", ext: "sd", version: 1, languageId: "sparkdown",
-        text: story + `define bell as synth with
+        text: story + `define synth.bell {
   shape = "sine"
   envelope = { offset = 0, attack = 0, decay = 0, sustain = 0.18, release = 0, level = 1 }
-end` }],
+}` }],
     });
     const program = compiler.compile({ textDocument: { uri } }).program;
     const dry = compiler.inspectSynth(point(3), [program], resolveSynth).target!.synth as unknown as Synth;
@@ -268,7 +268,7 @@ end` }],
     ['arpeggio = { on = true, direction = "dwon", steps = { { tone = 0 }, { tone = 12 } } }', "arpeggio", "Arpeggio direction must be"],
     ['[ [=[delay]=] ] = { on = true, length = 0.25 }', "delay", undefined],
   ])("inspects the mounted worker's resolved synth for %s", async (assignment, property, diagnostic) => {
-    const text = story + "define bell as synth with\n  " + assignment + "\nend\n";
+    const text = story + "define synth.bell {\n  " + assignment + "\n}\n";
     const player = await createPlayerHarness({ files: [{ uri: MAIN_URI, text }],
       startFrom: { file: MAIN_URI, line: 1 } });
     try {
@@ -291,7 +291,7 @@ end` }],
   it("reports unsupported oscillator values and explains a misplaced base pitch", async () => {
     const uri = point(0).uri;
     const compiler = new SparkdownCompiler();
-    const source = (field: string) => story + "define bell as synth with\n  " + field + "\nend";
+    const source = (field: string) => story + "define synth.bell {\n  " + field + "\n}";
     compiler.configure({
       useBuiltinsPrelude: true, seedBuiltinsIntoStory: true, skipValidation: true,
       definitions: { schemas: DEFAULT_SCHEMA_DEFINITIONS },
@@ -353,7 +353,7 @@ end` }],
   }, 120_000);
 
   it("follows the host caret's column into the second record of a one-line points list", async () => {
-    const tap = "define tap as synth with\n  envelope = { points = { { time = 0.045, level = 0.035 }, { time = 0.046, level = 0.91 } } }\nend\n";
+    const tap = "define synth.tap {\n  envelope = { points = { { time = 0.045, level = 0.035 }, { time = 0.046, level = 0.91 } } }\n}\n";
     const text = story + tap;
     const line = 4;
     const character = text.split("\n")[line]!.indexOf("0.046");
@@ -432,7 +432,7 @@ end` }],
   }, 120_000);
 
   it("resolves the external synth through Edit Synth without moving the stopped story", async () => {
-    const text = 'scene start\n  Another story.\nend\ndefine coin as synth with\n  [ [=[pitch]=] ] = { frequency = 880 }\nend';
+    const text = 'scene start\n  Another story.\nend\ndefine synth.coin {\n  [ [=[pitch]=] ] = { frequency = 880 }\n}';
     const player = await createPlayerHarness({
       files: [{ uri: MAIN_URI, text: story }, { uri: loose, text }],
       startFrom: { file: MAIN_URI, line: 1 },
@@ -470,7 +470,7 @@ end` }],
 
   it("keeps the previous beat silent while the host hides and reopens the synth inspector", async () => {
     const text = [
-      "define theme as audio with", '  src = "https://example.com/theme.mp3"', "end",
+      "define audio.theme {", '  src = "https://example.com/theme.mp3"', "}",
       "scene start", "  ((play music theme))", "  A bell.", "end", definition,
     ].join("\n");
     const output = createStandInAudio();
@@ -523,9 +523,9 @@ end` }],
 
   it("keeps an unchanged beat audible and leaves through the destination beat's mix", async () => {
     const text = [
-      "define theme as audio with", '  src = "https://example.com/theme.mp3"', "end",
+      "define audio.theme {", '  src = "https://example.com/theme.mp3"', "}",
       "scene start", "  Quiet before the music.", "  ((play music theme))", "  Music is playing.", "end",
-      "define bell as synth with", "  volume = 0.6", "end",
+      "define synth.bell {", "  volume = 0.6", "}",
     ].join("\n");
     const output = createStandInAudio();
     const player = await createPlayerHarness({ files: [{ uri: MAIN_URI, text }],
@@ -574,9 +574,9 @@ end` }],
 
   it("routes only the accepted stopped beat through overlapping inspector and transport changes", async () => {
     const text = [
-      "define theme as audio with", '  src = "https://example.com/theme.mp3"', "end",
+      "define audio.theme {", '  src = "https://example.com/theme.mp3"', "}",
       "scene start", "  Quiet before the music.", "  ((play music theme))", "  Music is playing.", "end",
-      definition, 'define chime as synth with shape = "triangle" end',
+      definition, 'define synth.chime { shape = "triangle" }',
     ].join("\n");
     const audio = createStandInAudio();
     const player = await createPlayerHarness({
@@ -737,9 +737,9 @@ end` }],
 
   it.each(["Run", "dispose"])("keeps a displaced stopped mix closed during %s", async (action) => {
     const text = [
-      "define theme as audio with", '  src = "https://example.com/theme.mp3"', "end",
+      "define audio.theme {", '  src = "https://example.com/theme.mp3"', "}",
       "scene start", "  ((play music theme))", "  A bell.", "end",
-      "define bell as synth with", "  pitch = { frequency = 880 }", "end",
+      "define synth.bell {", "  pitch = { frequency = 880 }", "}",
     ].join("\n");
     const output = createStandInAudio();
     const player = await createPlayerHarness({ files: [{ uri: MAIN_URI, text }],
@@ -785,7 +785,7 @@ end` }],
   }, 120_000);
 
   it("shows the missing terminator diagnostic and retires the ready audition after a source edit", async () => {
-    const source = "scene start\n  A bell.\nend\ndefine bell as synth with\n  shape = \"sine\"\n";
+    const source = "scene start\n  A bell.\nend\ndefine synth.bell {\n  shape = \"sine\"\n";
     const uri = point(0).uri;
     const compiler = new SparkdownCompiler();
     compiler.configure({
@@ -796,7 +796,7 @@ end` }],
         type: "script",
         name: "main",
         ext: "sd",
-        text: source + "end\n",
+        text: source + "}\n",
         version: 1,
         languageId: "sparkdown",
       }],
@@ -835,7 +835,7 @@ end` }],
   it("blocks audition for a syntax error or scalar arpeggio in the preview compiler and recovers", async () => {
     const uri = point(0).uri;
     const valid = '  volume = 0.25\n  arpeggio = { on = true, steps = { { tone = 12 } } }';
-    const script = (fields: string) => story + "define bell as synth with\n" + fields + "\nend\n";
+    const script = (fields: string) => story + "define synth.bell {\n" + fields + "\n}\n";
     const compiler = new SparkdownCompiler();
     compiler.configure({
       skipValidation: true,

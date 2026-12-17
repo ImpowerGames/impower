@@ -10,10 +10,10 @@ export const family = (key: string) => SYNTH_FAMILIES.find((entry) => entry.key 
 
 export const typewriter = family("typewriter");
 
-export const plain = `define coin as synth with
+export const plain = `define synth.coin {
   -- a coin pickup
   pitch = { frequency = 660 }
-end
+}
 `;
 
 export async function seededRender(synth: Record<string, unknown>) {

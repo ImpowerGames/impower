@@ -2,13 +2,13 @@ import { describe, expect, test } from "vitest";
 import { EventMessage } from "../../src/game/core/classes/messages/EventMessage";
 import { createHarness, flushMicrotasks, MAIN_URI } from "./harness/uiTestHarness";
 
-const SOURCE = `define raffles as character with
+const SOURCE = `define character.raffles {
   name = "RAFFLES"
-end
+}
 
-define bunny as character with
+define character.bunny {
   name = "BUNNY"
-end
+}
 
 scene start
   RAFFLES [left]:
@@ -180,13 +180,13 @@ describe("both names of an exchange stay until it closes (I-2744)", () => {
 describe("a box limited to a speaker keeps that speaker's last line (I-2744)", () => {
   test("after loading a save taken while the other speaker talks", async () => {
     const h = createHarness(
-      `define raffles as character with
+      `define character.raffles {
   name = "RAFFLES"
-end
+}
 
-define bunny as character with
+define character.bunny {
   name = "BUNNY"
-end
+}
 
 layout main {
   box {

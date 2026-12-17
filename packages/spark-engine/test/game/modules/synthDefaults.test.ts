@@ -277,15 +277,15 @@ describe("end-to-end: authored voice through the real compiler (#268)", () => {
   };
 
   const SCRIPT = [
-    "define raffles as character with",
+    "define character.raffles {",
     '  name = "RAFFLES"',
-    "end",
+    "}",
     "",
-    "define raffles as synth with",
+    "define synth.raffles {",
     "  pitch = {",
     "    frequency = 340",
     "  }",
-    "end",
+    "}",
     "",
     "RAFFLES:",
     "\tDo I make a sound now?",

@@ -12,9 +12,9 @@ interface Reads {
 
 const message = (n: number) => `message ${n}`;
 
-const SCRIPT = `define RAFFLES as character with
+const SCRIPT = `define character.RAFFLES {
   name = "RAFFLES"
-end
+}
 
 layout phone {
   stream.thread.messages #height=240px {
@@ -22,27 +22,27 @@ layout phone {
   }
 }
 
-stream phone {
-  advance = auto
-  pause = 0.6s
-  stack = bottom
+define stream.phone {
+  advance = "auto"
+  pause = "0.6s"
+  stack = "bottom"
 }
 
-style thread {
-  overflow-y = auto
-  pointer-events = auto
+define style.thread {
+  overflow_y = "auto"
+  pointer_events = "auto"
 }
 
-style messages {
-  gap = 6px
+define style.messages {
+  gap = "6px"
 }
 
-style bubble {
-  min-height = 50px
-  transition-property = opacity, translate, layout
-  transition-duration = 0.38s
-  transition-timing-function = linear
-  @initial { opacity = 0; translate = 0 12px }
+define style.bubble {
+  min_height = "50px"
+  transition_property = "opacity, translate, layout"
+  transition_duration = "0.38s"
+  transition_timing_function = "linear"
+  (@initial) { opacity = 0, translate = "0 12px" }
 }
 
 scene start

@@ -24,33 +24,33 @@ afterEach(() => {
 async function portrait(easing: string, mode: "change" | "appear" | "replay", art = files, fields = "") {
   const extras = mode === "change" ? "" : `
   keyframes {
-    0% {
+    (0%) {
       mouth {
-        state = smile
+        state = "smile"
       }
     }
-    100% {
+    (100%) {
       mouth {
-        state = frown
+        state = "frown"
       }
     }
   }${mode === "replay" ? `
   replay {
-    from = 25%
-    to = 50%
-    chance = 100%
+    from = "25%"
+    to = "50%"
+    chance = "100%"
     delay_min = 1
     delay_max = 1
   }` : ""}`;
   const beats = mode === "change" ? ["smile", "frown", "smile"].map((state) =>
     `  [[show portrait mia:mouth.${state}]]\n  Mia ${state}s.`,
   ).join("\n") : "  [[show portrait mia]]\n  Mia waits.";
-  const source = `morph probe {
-  method = match
+  const source = `define morph.probe {
+  method = "match"
 ${fields}  timing {
-    trigger = ${mode === "change" ? "change" : "appear"}
+    trigger = "${mode === "change" ? "change" : "appear"}"
     duration = 0.5
-    easing = ${easing}
+    easing = "${easing}"
   }${extras}
 }
 
@@ -130,7 +130,7 @@ test("a pair painted with different patterns, drawn on its start drawing, holds 
   const defs = '<defs><pattern id="dots" width="4" height="4" patternUnits="userSpaceOnUse"><path d="M0,0H2V2H0Z" fill="#a33"/></pattern><pattern id="stripes" width="4" height="4" patternUnits="userSpaceOnUse"><path d="M0,0H4V1H0Z" fill="#33a"/></pattern></defs>';
   const painted = drawing.replace('fill="#a33"', 'fill="url(#dots)"').replace('fill="#a33"', 'fill="url(#stripes)"').replace('height="100">', `height="100">${defs}`);
   const art = [{ ...files[0]!, data: painted }];
-  const player = await portrait("linear(0, 1.4 50%, 1)", "appear", art, "  depth = mouth.smile\n");
+  const player = await portrait("linear(0, 1.4 50%, 1)", "appear", art, '  depth = "mouth.smile"\n');
   player.advance(0.25);
   expect(player.y()).toBe(60);
   expect(player.fill()).toContain("stripes");

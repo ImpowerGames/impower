@@ -91,7 +91,7 @@ describe("AssetModule", () => {
     });
 
     const small = createHarness(
-      `define assets as config with\n  predict_cache_size = 1\n  load_cache_size = 2\n  trim_layers = false\nend\n\n${STORY}`,
+      `define config.assets {\n  predict_cache_size = 1\n  load_cache_size = 2\n  trim_layers = false\n}\n\n${STORY}`,
       0,
       { assets: ASSETS },
     );
@@ -124,7 +124,7 @@ describe("AssetModule", () => {
 
   it("predicts a bounded window of beats that show text ahead in play, spilling into the next scene", async () => {
     const h = createHarness(
-      `define assets as config with\n  predict_distance = 3\nend\n\n${STORY}`,
+      `define config.assets {\n  predict_distance = 3\n}\n\n${STORY}`,
       0,
       { assets: ASSETS, beforeConnect: playing },
     );
@@ -352,7 +352,7 @@ describe("AssetModule", () => {
   });
 
   it("mounts a layout only once its fonts are resident, and releases them when it closes", async () => {
-    const source = `style hud {
+    const source = `define style.hud {
   font_family = "Fancy"
 }
 
@@ -400,19 +400,19 @@ end
   });
 
   it("loads the font a style names inside a font list with a fallback (#2235)", async () => {
-    const source = `style hud {
+    const source = `define style.hud {
   font_family = "Fancy, serif"
 }
 
-style deck {
+define style.deck {
   font_family = "'Fancy' , sans-serif"
 }
 
-style badge {
+define style.badge {
   font_family = "serif, Fancy"
 }
 
-style menu {
+define style.menu {
   animation_name = "Fancy, none"
 }
 
@@ -454,11 +454,11 @@ end
   });
 
   it("collects a font styled on a layout's prefixed root", async () => {
-    const source = `style layout_title {
+    const source = `define style.layout_title {
   font_family = "Fancy"
 }
 
-style layout_hud {
+define style.layout_hud {
   font_family = "Fancy"
 }
 
@@ -489,20 +489,20 @@ end
   });
 
   it("ignores a non-font property whose value equals a font name or family (#2370)", async () => {
-    const source = `define Plain as font with
+    const source = `define font.Plain {
   src = "Plain.ttf"
   font_family = "Plain Display"
-end
+}
 
-style hud {
+define style.hud {
   animation_name = "Fancy"
 }
 
-style deck {
+define style.deck {
   content = "Plain Display"
 }
 
-style card {
+define style.card {
   font_family = "Plain Display"
 }
 
@@ -544,38 +544,38 @@ end
   });
 
   it("loads a font by its declared family inside a font list, including a quoted family holding a comma (#2235)", async () => {
-    const source = `define Fancy as font with
+    const source = `define font.Fancy {
   src = "Fancy.ttf"
   font_family = "1st my.font~x"
-end
+}
 
-define Plain as font with
+define font.Plain {
   src = "Plain.ttf"
   font_family = "Plain, Display"
-end
+}
 
-style hud {
+define style.hud {
   font_family = "1st my.font~x, serif"
 }
 
-style deck {
+define style.deck {
   font_family = "'Plain, Display', serif"
 }
 
-style card {
+define style.card {
   font_family = "'O\\\\'Connor', serif"
 }
 
-define OConnor as font with
+define font.OConnor {
   src = "OConnor.ttf"
   font_family = "O'Connor"
-end
+}
 
 layout card {
   text "Card"
 }
 
-style plaque {
+define style.plaque {
   font_family = "O\\\\'Connor, serif"
 }
 
@@ -612,7 +612,7 @@ end
   });
 
   it("loads a family's @ style files with the family a style names (#2202)", async () => {
-    const source = `style hud {
+    const source = `define style.hud {
   font_family = "Plain"
 }
 

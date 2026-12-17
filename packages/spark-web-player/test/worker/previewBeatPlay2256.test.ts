@@ -4,9 +4,9 @@ import { EventMessage } from "@impower/spark-engine/src/game/core/classes/messag
 import { MorphPlayback } from "../../src/app/morph/MorphPlayback";
 import { createPlayerHarness, MAIN_URI, settle } from "./playerHarness";
 
-const SOURCE = `define mia as character with
+const SOURCE = `define character.mia {
   name = "MIA"
-end
+}
 
 scene start
   MIA: First line.

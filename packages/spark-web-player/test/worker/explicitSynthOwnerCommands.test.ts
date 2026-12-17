@@ -11,8 +11,8 @@ vi.mock("../../src/main/workers/workspace.worker", () => ({ default: "" }));
 
 const owner = "file:///library/dock.sd";
 const child = "file:///library/voices/percussion.sd";
-const dock = "scene start\n  We wait.\n  We sail.\nend\ndefine reed as synth with\n  pitch = { frequency = 320 }\nend\n";
-const voices = "define flute as reed with\n  volume = 0.7\nend\n";
+const dock = "scene start\n  We wait.\n  We sail.\nend\ndefine synth.reed {\n  pitch = { frequency = 320 }\n}\n";
+const voices = "define synth.flute as reed {\n  volume = 0.7\n}\n";
 const start = { file: owner, line: 1 };
 const flute: DefinitionPreviewPoint = { uri: child, line: 1, sourceVersion: 1 };
 
@@ -72,7 +72,7 @@ it("admits the command after its own edit reaches the player before the compiler
     sendProtocolMessage(EditDefinitionInPreview.notification({ type: "synth", ...flute }));
     await inspection.reached;
     const range = { start: { line: 3, character: 0 }, end: { line: 3, character: 0 } };
-    const params = { textDocument: { uri: child, version: 2 }, contentChanges: [{ range, text: "define spare as synth with\nend\n" }] };
+    const params = { textDocument: { uri: child, version: 2 }, contentChanges: [{ range, text: "define synth.spare {\n}\n" }] };
     versions.set(child, 2);
     sendProtocolMessage(DidChangeTextDocumentMessage.type.notification(params));
     await settle();

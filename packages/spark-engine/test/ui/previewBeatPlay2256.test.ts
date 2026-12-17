@@ -17,13 +17,13 @@ const pointerDown = {
   params: { type: "pointerdown", button: 0 },
 } as any;
 
-const SOURCE = `define mia as character with
+const SOURCE = `define character.mia {
   name = "MIA"
-end
+}
 
-define mia_hello as audio with
+define audio.mia_hello {
   src = "https://example.com/mia_hello.wav"
-end
+}
 
 scene start
   MIA: First line.
@@ -296,13 +296,13 @@ end
     ).toBe(true);
   });
 
-  const MOVIES = `define intro as video with
+  const MOVIES = `define video.intro {
   src = "intro.webm"
-end
+}
 
-define wave as video with
+define video.wave {
   src = "wave.webm"
-end
+}
 
 scene start
   [[play intro]]
