@@ -458,30 +458,8 @@ end
 `;
 
 describe("a line whose layout change gives a styled box another picture names that picture in its first beat (#3546)", () => {
-  async function swap() {
-    const h = createHarness(BOX_SWAP, 0, { reactive: true, autoOpenAll: false, holdPresence: true, beforeConnect: playing, assets: BOX_ASSETS as never });
-    await h.ready;
-    expect(h.errors).toEqual([]);
-    const clock = { now: 0 };
-    h.game.context.system.now = () => clock.now;
-    h.game.module.ui.setMotion(true);
-    h.jumpToFlow("start");
-    const action = new Coordinator(h.game, h.nextBeat()! as any);
-    await tick(action);
-    for (let i = 0; i < 3; i += 1) {
-      clock.now += 300;
-      h.releasePresence();
-      await flushMicrotasks(40);
-      await tick(action, 1);
-    }
-    h.reset();
-    const dialogue = new Coordinator(h.game, h.nextBeat()! as any);
-    await tick(dialogue);
-    return { h };
-  }
-
   test("the first beat of the line into the dialogue box carries the box's dialogue picture among its settled pictures, and settles to a stage that no longer shows the action layout", async () => {
-    const { h } = await swap();
+    const { h } = await twoLines(BOX_SWAP);
     const [opening] = beats(h);
     const pictures = (opening.params.settledPictures ?? []) as any[];
     expect(pictures.map((m: any) => [m.method, m.params.target, m.params.instructions.find((i: any) => i.control === "show")?.content?.imageNames])).toContainEqual([

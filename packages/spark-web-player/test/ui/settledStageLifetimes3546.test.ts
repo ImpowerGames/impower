@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { BeginReconcileMessage } from "@impower/spark-engine/src/game/modules/ui/classes/messages/BeginReconcileMessage";
 import type { LayeredPicture, WriteImageParams } from "@impower/spark-engine/src/game/modules/ui/classes/messages/WriteImageMessage";
-import { pictureViewOf } from "../../../spark-dom/src/utils/placePicture";
 import { pendingBeatImageSrcs } from "../../src/app/managers/UIManager";
 import { MorphPlayback, type PictureBitmap, type PictureCanvasContext } from "../../src/app/morph/MorphPlayback";
 import type { SvgLayerRaster } from "../../src/app/morph/svgLayerFile";
@@ -47,6 +46,7 @@ const show = (
   target: string,
   name: string,
   src: string,
+  framing?: { x: number; y: number; zoom: number },
   previousHideAnimations?: unknown[],
 ): WriteImageParams => ({
   target,
@@ -54,6 +54,7 @@ const show = (
   instructions: [
     {
       control: "show",
+      ...(framing ? { framing } : {}),
       content: {
         background: `url("${src}")`,
         imageNames: name,
@@ -87,12 +88,69 @@ afterEach(() => {
   cleanup = undefined;
 });
 
-async function until(check: () => boolean, what: string) {
-  for (let i = 0; i < 2000; i++) {
+async function until(check: () => boolean, what: string, maxSteps = 2000) {
+  for (let i = 0; i < maxSteps; i++) {
     if (check()) return;
     await new Promise((resolve) => setTimeout(resolve, 5));
   }
   throw new Error(`Timed out waiting for ${what}`);
+}
+
+function patchRealGeometry(views: (Window & typeof globalThis)[]): () => void {
+  const restore: (() => void)[] = [];
+  const laidOut = (el: HTMLElement) => {
+    for (let at: HTMLElement | null = el; at; at = at.parentElement) {
+      if (at.style.getPropertyValue("display") === "none") return false;
+    }
+    return el.classList.contains("instance");
+  };
+  const cssPx = (el: HTMLElement, prop: "width" | "height", fallback: number) => {
+    const view = el.ownerDocument.defaultView;
+    const raw = view?.getComputedStyle(el).getPropertyValue(prop) ?? "";
+    const parsed = Number.parseFloat(raw);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+  };
+  for (const view of views) {
+    const proto = view.HTMLElement.prototype as HTMLElement;
+    const width = Object.getOwnPropertyDescriptor(proto, "offsetWidth");
+    const height = Object.getOwnPropertyDescriptor(proto, "offsetHeight");
+    const rect = Object.getOwnPropertyDescriptor(proto, "getBoundingClientRect");
+    restore.push(() => {
+      if (width) Object.defineProperty(proto, "offsetWidth", width);
+      else delete (proto as unknown as Record<string, unknown>)["offsetWidth"];
+      if (height) Object.defineProperty(proto, "offsetHeight", height);
+      else delete (proto as unknown as Record<string, unknown>)["offsetHeight"];
+      if (rect) Object.defineProperty(proto, "getBoundingClientRect", rect);
+    });
+    Object.defineProperty(proto, "offsetWidth", {
+      configurable: true,
+      get(this: HTMLElement) {
+        return laidOut(this) ? cssPx(this, "width", BOX.width) : 0;
+      },
+    });
+    Object.defineProperty(proto, "offsetHeight", {
+      configurable: true,
+      get(this: HTMLElement) {
+        return laidOut(this) ? cssPx(this, "height", BOX.height) : 0;
+      },
+    });
+    Object.defineProperty(proto, "getBoundingClientRect", {
+      configurable: true,
+      value(this: HTMLElement) {
+        if (!laidOut(this)) {
+          return { x: 0, y: 0, left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0, toJSON() {} };
+        }
+        const cssScale = Number.parseFloat(this.style.getPropertyValue("scale"));
+        const scale = Number.isFinite(cssScale) && cssScale > 0 ? cssScale : 1;
+        const across = cssPx(this, "width", BOX.width) * scale;
+        const down = cssPx(this, "height", BOX.height) * scale;
+        return { x: 0, y: 0, left: 0, top: 0, right: across, bottom: down, width: across, height: down, toJSON() {} };
+      },
+    });
+  }
+  return () => {
+    for (const undo of restore) undo();
+  };
 }
 
 async function setup() {
@@ -108,25 +166,6 @@ async function setup() {
   const sheet = win.document.createElement("style");
   sheet.textContent = `.instance { width: ${BOX.width}px !important; height: ${BOX.height}px !important; background-size: 100% 100% !important; background-position: 0% 0% !important; background-repeat: no-repeat !important; mask-size: 100% 100% !important; } [style*="display: none"] .instance { width: auto !important; height: auto !important; }`;
   win.document.head.appendChild(sheet);
-  const proto = win.HTMLElement.prototype as HTMLElement;
-  const laidOut = (el: HTMLElement) => {
-    for (let at: HTMLElement | null = el; at; at = at.parentElement) if (at.style.getPropertyValue("display") === "none") return false;
-    return el.classList.contains("instance");
-  };
-  const width = Object.getOwnPropertyDescriptor(proto, "offsetWidth");
-  const height = Object.getOwnPropertyDescriptor(proto, "offsetHeight");
-  const rect = Object.getOwnPropertyDescriptor(proto, "getBoundingClientRect");
-  Object.defineProperty(proto, "offsetWidth", { configurable: true, get(this: HTMLElement) { return laidOut(this) ? BOX.width : 0; } });
-  Object.defineProperty(proto, "offsetHeight", { configurable: true, get(this: HTMLElement) { return laidOut(this) ? BOX.height : 0; } });
-  Object.defineProperty(proto, "getBoundingClientRect", {
-    configurable: true,
-    value(this: HTMLElement) {
-      const zoom = laidOut(this) ? pictureViewOf(this).zoom : 0;
-      const across = BOX.width * zoom;
-      const down = BOX.height * zoom;
-      return { x: 0, y: 0, left: 0, top: 0, right: across, bottom: down, width: across, height: down, toJSON() {} };
-    },
-  });
   const events: string[] = [];
   const rasters: Asked[] = [];
   const outlines: AskedOutline[] = [];
@@ -171,203 +210,236 @@ async function setup() {
   };
   const idOf = (selector: string) => (h.overlay.querySelector(selector) as HTMLElement & { __sdId?: string }).__sdId;
   const frame = () => (h.overlay.ownerDocument.querySelector("iframe[aria-hidden='true']") as HTMLIFrameElement).contentDocument!;
+  const unpatchMain = patchRealGeometry([win]);
+  let unpatchFrame: (() => void) | undefined;
+  const syncFrameGeometry = () => {
+    if (!unpatchFrame) {
+      const fwin = frame().defaultView as Window & typeof globalThis;
+      Object.defineProperty(fwin, "devicePixelRatio", { configurable: true, value: 1 });
+      unpatchFrame = patchRealGeometry([fwin]);
+    }
+  };
+  const addCss = (css: string) => {
+    const sheets: HTMLStyleElement[] = [];
+    for (const doc of [h.overlay.ownerDocument, frame()]) {
+      const s = doc.createElement("style");
+      s.textContent = css;
+      doc.head.appendChild(s);
+      sheets.push(s);
+    }
+    return () => {
+      for (const s of sheets) s.remove();
+    };
+  };
+  cleanup = () => {
+    h.ui.onDispose();
+    unpatchFrame?.();
+    unpatchMain();
+  };
   const laterLayers = () =>
     [...(playback as unknown as { layers: Set<{ span: HTMLElement; active: boolean }> }).layers].filter((layer) => layer.span.ownerDocument !== h.overlay.ownerDocument && layer.active);
   const pins = () => ui._pins.length;
-  cleanup = () => {
-    h.ui.onDispose();
-    if (width) Object.defineProperty(proto, "offsetWidth", width);
-    else delete (proto as unknown as Record<string, unknown>)["offsetWidth"];
-    if (height) Object.defineProperty(proto, "offsetHeight", height);
-    else delete (proto as unknown as Record<string, unknown>)["offsetHeight"];
-    if (rect) Object.defineProperty(proto, "getBoundingClientRect", rect);
-  };
-  return { h, ui, playback, events, rasters, outlines, send, idOf, frame, laterLayers, pins };
+  syncFrameGeometry();
+  return { h, ui, playback, events, rasters, outlines, send, idOf, frame, addCss, laterLayers, pins };
 }
 
 type T = Awaited<ReturnType<typeof setup>>;
 
 const boxChange = (t: T) => ({ method: "ui/update", params: { element: t.idOf(".dialogue"), attributes: { class: "dialogue speaking" }, breakpoints: {} } });
 
-function widenInExchange(t: T): () => void {
-  const wide = (el: Element) => el.closest('[data-showing~="exchange"]') !== null;
-  const restore: (() => void)[] = [];
-  for (const doc of [t.h.overlay.ownerDocument, t.frame()]) {
-    const sheet = doc.createElement("style");
-    sheet.textContent = `[data-showing~="exchange"] .instance { width: ${BOX.width * 1.5}px !important; }`;
-    doc.head.appendChild(sheet);
-    restore.push(() => sheet.remove());
-  }
-  for (const view of [t.h.overlay.ownerDocument.defaultView!, t.frame().defaultView!]) {
-    const proto = view.HTMLElement.prototype as HTMLElement;
-    for (const key of ["offsetWidth", "getBoundingClientRect"] as const) {
-      const before = Object.getOwnPropertyDescriptor(proto, key);
-      if (!before) continue;
-      restore.push(() => Object.defineProperty(proto, key, before));
-      if (key === "offsetWidth") {
-        Object.defineProperty(proto, key, {
-          configurable: true,
-          get(this: HTMLElement) {
-            const width = before.get!.call(this) as number;
-            return width > 0 && wide(this) ? width * 1.5 : width;
-          },
-        });
-      } else {
-        Object.defineProperty(proto, key, {
-          configurable: true,
-          value(this: HTMLElement) {
-            const box = (before.value as () => DOMRect).call(this);
-            return wide(this) && box.width > 0 ? { ...box, width: box.width * 1.5, right: box.right * 1.5 } : box;
-          },
-        });
-      }
-    }
-  }
-  return () => {
-    for (const undo of restore) undo();
-  };
-}
+const wideInExchange = `[data-showing~="exchange"] .instance { width: ${BOX.width * 1.5}px !important; }`;
 
-describe("what a beat draws for its settled stage lives until the line uses it (#3546)", () => {
+const exchange = { method: "ui/showing", params: { changes: { exchange: 1 }, reset: true } };
+
+const shownIn = (t: T, selector: string) => ({ method: "ui/update", params: { element: t.idOf(selector), style: { display: null }, breakpoints: {} } });
+
+const styledBox = (t: T) => {
+  const view = t.frame().defaultView!;
+  const computed = view.getComputedStyle.bind(view);
+  view.getComputedStyle = ((el: Element, pseudo?: string | null) =>
+    new Proxy(computed(el, pseudo), {
+      get(target, key) {
+        if (key === "getPropertyValue") {
+          return (name: string) =>
+            name === "--image" && el.classList.contains("other")
+              ? el.closest('[data-showing~="exchange"]')
+                ? '"box:header.on"'
+                : '"box:plain"'
+              : target.getPropertyValue(name);
+        }
+        return Reflect.get(target, key);
+      },
+    })) as typeof view.getComputedStyle;
+};
+
+describe("what a beat draws for its settled stage is drawn at its settled size and lives until the line uses it (#3546)", () => {
   test("a settled picture that replaces a resized shown picture with a hide animation leaves the resized copy drawing, so the first beat waits for both and the resize does not wait again", async () => {
     const t = await setup();
-    const restore = widenInExchange(t);
+    styledBox(t);
+    const removeCss = t.addCss(wideInExchange);
     try {
-      const view = t.frame().defaultView!;
-      const computed = view.getComputedStyle.bind(view);
-      view.getComputedStyle = ((el: Element, pseudo?: string | null) =>
-        new Proxy(computed(el, pseudo), {
-          get(target, key) {
-            if (key === "getPropertyValue") {
-              return (name: string) =>
-                name === "--image" && el.classList.contains("other")
-                  ? el.closest('[data-showing~="exchange"]')
-                    ? '"box:header.on"'
-                    : '"box:plain"'
-                  : target.getPropertyValue(name);
-            }
-            return Reflect.get(target, key);
-          },
-        })) as typeof view.getComputedStyle;
-
       const holder = t.idOf(".other");
-      t.send(10, [{ id: "initial-box", method: "ui/write-image", params: { ...show("other", "box:plain", "/src/box-plain.svg"), elements: [holder] } }]);
-      await until(() => t.rasters.length === 1, "initial box raster");
+      t.send(10, [shownIn(t, ".other"), { id: "initial-box", method: "ui/write-image", params: { ...show("other", "box:plain", "/src/box-plain.svg"), elements: [holder] } }]);
+      await until(() => t.rasters.length === 1, "the shown box picture's raster");
       t.rasters[0]!.resolve(raster("/src/box-plain.svg", BOX.width, BOX.height));
-      await until(() => t.events.length === 1, "initial box applied");
+      await until(() => t.events.length === 1, "the shown box picture");
 
-      const hideAnim = [{ keyframes: [{ opacity: 1 }, { opacity: 0 }], timing: { duration: 0.2 } }];
-      const boxArt = (name: string, src: string) => ({
-        id: `art-${name}`,
-        method: "ui/write-image",
-        params: { ...show("other", name, src, hideAnim), elements: [holder] },
-      });
-
-      t.send(20, [boxChange(t)], undefined, 2, {
-        settledBy: [{ method: "ui/showing", params: { changes: { exchange: 1 }, reset: true } }],
-        settledPictures: [boxArt("box:header.on", "/src/box-header.svg")],
-      });
-      await until(() => t.rasters.length >= 2 || t.events.length > 1, "settled rasters");
+      const hide = [{ keyframes: [{ opacity: 1 }, { opacity: 0 }], timing: { duration: 0.2 } }];
+      const boxArt = (name: string, src: string) => ({ id: `art-${name}`, method: "ui/write-image", params: { ...show("other", name, src, undefined, hide), elements: [holder] } });
+      t.send(20, [boxChange(t)], undefined, 2, { settledBy: [exchange], settledPictures: [boxArt("box:header.on", "/src/box-header.svg")] });
+      await until(() => t.rasters.length >= 3 || t.events.length > 1, "the settled rasters");
       await flushMicrotasks(40);
-      await new Promise((r) => setTimeout(r, 30));
+      const header = t.rasters.find((asked, i) => i > 0 && asked.src === "/src/box-header.svg");
+      const resized = t.rasters.find((asked, i) => i > 0 && asked.src === "/src/box-plain.svg");
+      expect([header?.width, resized?.width]).toEqual([BOX.width * 1.5, BOX.width * 1.5]);
 
-      const headerRaster = t.rasters.find((r, i) => i > 0 && r.src === "/src/box-header.svg");
-      const plainResized = t.rasters.find((r, i) => i > 0 && r.src === "/src/box-plain.svg");
-      expect(headerRaster).toBeDefined();
-      expect(plainResized).toBeDefined();
-
-      headerRaster!.resolve(raster("/src/box-header.svg", BOX.width * 1.5, BOX.height));
+      header!.resolve(raster("/src/box-header.svg", BOX.width * 1.5, BOX.height));
       await flushMicrotasks(40);
-      await new Promise((r) => setTimeout(r, 30));
+      await new Promise((resolve) => setTimeout(resolve, 30));
       expect(t.events).toEqual(["applied 10"]);
 
-      plainResized!.resolve(raster("/src/box-plain.svg", BOX.width * 1.5, BOX.height));
+      resized!.resolve(raster("/src/box-plain.svg", BOX.width * 1.5, BOX.height));
       await until(() => t.events.includes("applied 20"), "the first beat once both drawings are done");
       const asked = t.rasters.length;
-
       t.send(22, [{ id: null, method: "ui/showing", params: { changes: { exchange: 1 } } }], undefined, 2);
       await until(() => t.events.includes("applied 22"), "the resize");
       expect(t.rasters).toHaveLength(asked);
     } finally {
-      restore();
+      removeCss();
     }
   });
 
-  test("a resized shown picture with a mask layer has its resized mask outline drawn before the first beat fires", async () => {
+  test("a resized shown picture with a mask layer has its resized mask outline drawn before the first beat fires, and the resize asks for no new outline", async () => {
     const t = await setup();
-    const restore = widenInExchange(t);
+    const removeCss = t.addCss(wideInExchange);
     try {
-      t.send(100, [{ id: "shown-write", method: "ui/write-image", params: show("sigil", "mia", "/src/mia.svg") }]);
-      await until(() => t.rasters.length === 1, "initial raster");
+      t.send(100, [shownIn(t, ".sigil"), { id: "shown-write", method: "ui/write-image", params: show("sigil", "mia", "/src/mia.svg") }]);
+      await until(() => t.rasters.length === 1, "the shown picture's raster");
       t.rasters[0]!.resolve(raster("/src/mia.svg", BOX.width, BOX.height));
-      await until(() => t.outlines.length === 1, "initial mask outline");
-      expect([t.outlines[0]!.width, t.outlines[0]!.height]).toEqual([BOX.width, BOX.height]);
+      await until(() => t.outlines.length === 1, "the shown picture's mask outline");
       t.outlines[0]!.resolve({ url: "blob:outline-400", release: vi.fn() });
-      await until(() => t.events.length === 1, "initial beat applied");
+      await until(() => t.events.length === 1, "the shown picture");
 
-      t.send(102, [boxChange(t)], undefined, 2, {
-        settledBy: [{ method: "ui/showing", params: { changes: { exchange: 1 }, reset: true } }],
-      });
-      await until(() => t.rasters.length === 2, "resized background raster");
+      t.send(102, [boxChange(t)], undefined, 2, { settledBy: [exchange] });
+      await until(() => t.rasters.length === 2, "the resized raster");
       t.rasters[1]!.resolve(raster("/src/mia.svg", BOX.width * 1.5, BOX.height));
+      await until(() => t.outlines.length === 2, "the resized mask outline");
+      expect([t.outlines[1]!.width, t.outlines[1]!.height]).toEqual([BOX.width * 1.5, BOX.height]);
       await flushMicrotasks(40);
-      await new Promise((r) => setTimeout(r, 30));
-      const outlinesAfterBeat1Bg = t.outlines.map((o) => [o.width, o.height]);
-      const eventsAfterBeat1Bg = [...t.events];
+      expect(t.events).toEqual(["applied 100"]);
 
-      t.send(104, [{ id: null, method: "ui/showing", params: { changes: { exchange: 1 } } }], undefined, 2);
-      await until(() => t.events.length === 3, "move beat applied");
-      await until(() => t.outlines.length === 2, "mid-line mask outline");
-      const outlinesAfterMove = t.outlines.map((o) => [o.width, o.height]);
       t.outlines[1]!.resolve({ url: "blob:outline-600", release: vi.fn() });
-
-      expect({ outlinesAfterBeat1Bg, eventsAfterBeat1Bg, outlinesAfterMove }).toEqual({
-        outlinesAfterBeat1Bg: [
-          [BOX.width, BOX.height],
-          [BOX.width * 1.5, BOX.height],
-        ],
-        eventsAfterBeat1Bg: ["applied 100"],
-        outlinesAfterMove: [
-          [BOX.width, BOX.height],
-          [BOX.width * 1.5, BOX.height],
-        ],
-      });
+      await until(() => t.events.length === 2, "the first beat once the outline is drawn");
+      t.send(104, [{ id: null, method: "ui/showing", params: { changes: { exchange: 1 } } }], undefined, 2);
+      await until(() => t.events.length === 3, "the resize");
+      expect(t.outlines).toHaveLength(2);
+      expect(t.rasters).toHaveLength(2);
     } finally {
-      restore();
+      removeCss();
+    }
+  });
+
+  test("a slot the settled stage hides stays hidden in the rehearsal, so a picture that widens because of it is drawn at its settled size first", async () => {
+    const t = await setup();
+    t.send(10, [
+      shownIn(t, ".other"),
+      shownIn(t, ".sigil"),
+      { id: "w-other", method: "ui/write-image", params: show("other", "badge", "/src/badge.svg") },
+      { id: "w-sigil", method: "ui/write-image", params: show("sigil", "mia", "/src/mia.svg") },
+    ]);
+    await until(() => t.rasters.length === 2, "the two shown pictures' rasters");
+    for (const asked of t.rasters) asked.resolve(raster(asked.src, asked.width, asked.height));
+    await until(() => t.outlines.length === 1, "the shown mask outline");
+    t.outlines[0]!.resolve({ url: "blob:o1", release: vi.fn() });
+    await until(() => t.events.length === 1, "the shown pictures");
+
+    const removeCss = t.addCss(`.other[style*="display: none"] ~ .sigil .instance { width: ${BOX.width * 1.5}px !important; }`);
+    try {
+      const otherId = t.idOf(".other");
+      t.send(20, [boxChange(t)], undefined, 2, {
+        settledBy: [{ id: "settle-other", method: "ui/update", params: { element: otherId, style: { display: "none" }, breakpoints: {} } }],
+      });
+      await until(() => t.rasters.length === 3 || t.events.length > 1, "the widened picture's raster");
+      await flushMicrotasks(40);
+      expect(t.events).toEqual(["applied 10"]);
+      expect(t.rasters.slice(2).map((asked) => [asked.src, asked.width, asked.height])).toEqual([["/src/mia.svg", BOX.width * 1.5, BOX.height]]);
+      t.rasters[2]!.resolve(raster("/src/mia.svg", BOX.width * 1.5, BOX.height));
+      await until(() => t.outlines.length === 2, "the widened mask outline");
+      t.outlines[1]!.resolve({ url: "blob:o2", release: vi.fn() });
+      await until(() => t.events.length === 2, "the first beat");
+
+      t.send(22, [
+        { method: "ui/update", params: { element: otherId, style: { display: "none" }, breakpoints: {} } },
+        { method: "ui/write-image", params: { target: "other", instant: true, instructions: [], elements: [otherId] } },
+      ], undefined, 2);
+      await until(() => t.events.length === 3, "the beat that hides the slot");
+      expect(t.rasters).toHaveLength(3);
+    } finally {
+      removeCss();
+    }
+  });
+
+  test("a framed shown picture the settled stage widens is drawn at its framing's zoom once, and the resize finds it drawn", async () => {
+    const t = await setup();
+    t.send(40, [shownIn(t, ".other"), { id: "w-zoom", method: "ui/write-image", params: show("other", "hero", "/src/hero.svg", { x: 0.5, y: 0.5, zoom: 2 }) }]);
+    await until(() => t.rasters.length === 1, "the framed picture's raster");
+    expect([t.rasters[0]!.width, t.rasters[0]!.height]).toEqual([BOX.width * 2, BOX.height * 2]);
+    t.rasters[0]!.resolve(raster("/src/hero.svg", BOX.width * 2, BOX.height * 2));
+    await until(() => t.events.length === 1, "the framed picture");
+
+    const removeCss = t.addCss(wideInExchange);
+    try {
+      t.send(42, [boxChange(t)], undefined, 2, { settledBy: [exchange] });
+      await until(() => t.rasters.length === 2, "the settled raster");
+      expect([t.rasters[1]!.width, t.rasters[1]!.height]).toEqual([BOX.width * 1.5 * 2, BOX.height * 2]);
+      t.rasters[1]!.resolve(raster("/src/hero.svg", t.rasters[1]!.width, t.rasters[1]!.height));
+      await until(() => t.events.length === 2, "the first beat");
+
+      t.send(44, [{ id: null, method: "ui/showing", params: { changes: { exchange: 1 } } }], undefined, 2);
+      await until(() => t.events.length === 3, "the resize");
+      expect(t.rasters).toHaveLength(2);
+    } finally {
+      removeCss();
+    }
+  });
+
+  test("when the wait for a picture the settled stage resizes runs out, the resize marks it late after the grace instead of waiting the limit out again", async () => {
+    const t = await setup();
+    const removeCss = t.addCss(wideInExchange);
+    try {
+      t.ui._drawTimeout = 1.5;
+      t.send(370, [shownIn(t, ".other"), { id: "shown-write", method: "ui/write-image", params: show("other", "hero", "/src/hero.svg") }]);
+      await until(() => t.rasters.length === 1, "the shown picture's raster");
+      t.rasters[0]!.resolve(raster("/src/hero.svg", BOX.width, BOX.height));
+      await until(() => t.events.length === 1, "the shown picture");
+
+      t.send(372, [boxChange(t)], undefined, 2, { settledBy: [exchange] });
+      await until(() => t.rasters.length === 2, "the settled size's raster");
+      await until(() => t.events.length === 2, "the first beat after the time limit");
+
+      const sent = performance.now();
+      t.send(374, [{ id: null, method: "ui/showing", params: { changes: { exchange: 1 } } }], undefined, 2);
+      await until(() => t.events.length === 3, "the resize");
+      expect(performance.now() - sent).toBeLessThan(750);
+      expect(t.rasters).toHaveLength(2);
+    } finally {
+      removeCss();
     }
   });
 
   test("dispose during the wait and a reconcile after the beat let go of the settled drawings, their pins and their sources", async () => {
     const t = await setup();
-    const view = t.frame().defaultView!;
-    const computed = view.getComputedStyle.bind(view);
-    view.getComputedStyle = ((el: Element, pseudo?: string | null) =>
-      new Proxy(computed(el, pseudo), {
-        get(target, key) {
-          if (key === "getPropertyValue") {
-            return (name: string) =>
-              name === "--image" && el.classList.contains("other")
-                ? el.closest('[data-showing~="exchange"]')
-                  ? '"box:header.on"'
-                  : '"box:plain"'
-                : target.getPropertyValue(name);
-          }
-          return Reflect.get(target, key);
-        },
-      })) as typeof view.getComputedStyle;
+    styledBox(t);
     const holder = t.idOf(".other");
     const boxArt = (name: string, src: string) => ({ id: `art-${name}`, method: "ui/write-image", params: { ...show("other", name, src), elements: [holder] } });
 
-    t.send(200, [boxChange(t)], undefined, 2, {
-      settledBy: [{ method: "ui/showing", params: { changes: { exchange: 1 }, reset: true } }],
-      settledPictures: [boxArt("box:header.on", "/src/box-header.svg")],
-    });
-    await until(() => t.rasters.length === 1, "box header raster");
+    t.send(200, [boxChange(t)], undefined, 2, { settledBy: [exchange], settledPictures: [boxArt("box:header.on", "/src/box-header.svg")] });
+    await until(() => t.rasters.length === 1, "the settled box picture's raster");
     expect(t.laterLayers().length).toBeGreaterThan(0);
     expect(pendingBeatImageSrcs(t.h.overlay)).toContain("/src/box-header.svg");
 
     t.rasters[0]!.resolve(raster("/src/box-header.svg", BOX.width, BOX.height));
-    await until(() => t.events.length === 1, "beat 200 applied");
+    await until(() => t.events.length === 1, "the first beat");
     expect(t.laterLayers()).toHaveLength(0);
     expect(t.pins()).toBe(1);
     expect(pendingBeatImageSrcs(t.h.overlay)).toContain("/src/box-header.svg");
@@ -376,11 +448,8 @@ describe("what a beat draws for its settled stage lives until the line uses it (
     expect(t.pins()).toBe(0);
     expect(pendingBeatImageSrcs(t.h.overlay)).toEqual([]);
 
-    t.send(202, [boxChange(t)], undefined, 3, {
-      settledBy: [{ method: "ui/showing", params: { changes: { exchange: 1 }, reset: true } }],
-      settledPictures: [boxArt("box:header.on", "/src/box-header-2.svg")],
-    });
-    await until(() => t.rasters.length === 2, "second box header raster");
+    t.send(202, [boxChange(t)], undefined, 3, { settledBy: [exchange], settledPictures: [boxArt("box:header.on", "/src/box-header-2.svg")] });
+    await until(() => t.rasters.length === 2, "the second settled box picture's raster");
     expect(t.laterLayers().length).toBeGreaterThan(0);
     t.h.ui.onDispose();
     expect(t.laterLayers()).toHaveLength(0);

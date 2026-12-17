@@ -512,6 +512,16 @@ function mountHeld(
   return layer;
 }
 
+function hiddenWithin(el: HTMLElement, root: HTMLElement): boolean {
+  const view = el.ownerDocument.defaultView;
+  for (let at: HTMLElement | null = el; at && at !== root.parentElement; at = at.parentElement) {
+    if (view?.getComputedStyle(at).display === "none") {
+      return true;
+    }
+  }
+  return false;
+}
+
 function resizedTwin(span: HTMLElement, twin: HTMLElement): boolean {
   if (twin.offsetWidth !== span.offsetWidth || twin.offsetHeight !== span.offsetHeight) {
     return true;
@@ -2674,17 +2684,26 @@ export default class UIManager extends Manager {
           ? morphs.layersIn(overlay).flatMap((layer) => {
               const twin = rehearsal.replica.of(layer.span);
               const args = mountArgs.get(layer);
-              return twin?.isConnected && args && !rehearsal.rehearsed.releases(twin)
-                ? [{ layer, twin, args, zoom: pictureZoomReach(twin), moves: scheduledTravelPreviews(twin) }]
-                : [];
+              if (!twin?.isConnected || !args || rehearsal.rehearsed.releases(twin)) {
+                return [];
+              }
+              const spot = twin.cloneNode(false) as HTMLElement;
+              copyPictureState(twin, spot);
+              twin.after(spot);
+              return [{ layer, twin, spot, args, zoom: pictureZoomReach(spot), moves: scheduledTravelPreviews(spot) }];
             })
           : [];
       rehearsal.settle();
-      for (const span of [...mounted.map(({ mount }) => mount.span), ...shown.map(({ twin }) => twin)]) {
-        rehearsal.reveal(span);
+      for (const { mount } of mounted) {
+        rehearsal.reveal(mount.span);
       }
       replica.align();
-      const resized = shown.filter(({ layer, twin }) => resizedTwin(layer.span, twin));
+      const resized = shown.filter(({ layer, twin }) => !hiddenWithin(twin, replica!.root) && resizedTwin(layer.span, twin));
+      for (const { spot } of shown) {
+        if (!resized.some((entry) => entry.spot === spot)) {
+          spot.remove();
+        }
+      }
       if ((mounted.length === 0 && resized.length === 0) || !frame.settled()) {
         return undefined;
       }
@@ -2695,17 +2714,14 @@ export default class UIManager extends Manager {
         pictures.set(layer, pictureKey(targets.get(mount.instruction!)!, mount.instruction!.content!));
       }
       const redrawn = new Map<MorphLayer, MorphLayer>();
-      const spots: HTMLElement[] = [];
+      const spots = resized.map(({ spot }) => spot);
       const groups = new Map<MorphGroup, MorphGroup>();
-      for (const { layer: live, twin, args, zoom, moves } of resized) {
+      for (const { layer: live, twin, spot, args, zoom, moves } of resized) {
         const [, content, background, kind, base, liveGroup, drawn, , ahead] = args;
         const group = (liveGroup && groups.get(liveGroup)) ?? new MorphGroup();
         if (liveGroup) {
           groups.set(liveGroup, group);
         }
-        const spot = twin.cloneNode(false) as HTMLElement;
-        twin.after(spot);
-        spots.push(spot);
         const layer = mountPicture(morphs, spot, content, background, kind, `later:${base}`, group, drawn, true, {
           reach: {
             zoom: Math.max(zoom, live.sized.zoom, ahead?.reach?.zoom ?? 1),
