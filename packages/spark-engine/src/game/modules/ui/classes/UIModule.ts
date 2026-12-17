@@ -3179,6 +3179,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     picture: string,
     settled = false,
     transient = false,
+    line?: number,
   ): Promise<void> | undefined {
     if (!transient) {
       this._transientStyleImages.delete(element.id);
@@ -3229,7 +3230,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       record.passing = true;
     }
     const instant = first || settled || !this.moving();
-    return this.image.writeStyle(target, element, drawn, before, instant, !instant);
+    return this.image.writeStyle(target, element, drawn, before, instant, !instant, false, line);
   }
 
   protected ownStyleBend(line: LineWait, elements: Element[], phase: MotionPhase): void {
@@ -3362,13 +3363,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
       const settled = instant(element) || bend.settled || (bend.line !== undefined && this._line !== bend.line);
       if (bend.leaving) {
-        const departed = settled ? undefined : this.bendDeparture(element, picture, bend.leaving.get(element));
+        const departed = settled ? undefined : this.bendDeparture(element, picture, bend.leaving.get(element), bend.line?.number);
         if (departed) {
           writes.push(departed.then(() => element.id));
         }
         continue;
       }
-      const written = this.applyStyleImage(element, picture, settled, instant(element));
+      const written = this.applyStyleImage(element, picture, settled, instant(element), bend.line?.number);
       if (written) {
         if (!settled) {
           bend.pending.set(element, picture);
@@ -3391,7 +3392,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return false;
   }
 
-  protected bendDeparture(element: Element, picture: string, record: StyleImageRecord | undefined): Promise<void> | undefined {
+  protected bendDeparture(element: Element, picture: string, record: StyleImageRecord | undefined, line?: number): Promise<void> | undefined {
     const drawn = picture && picture !== "none" ? picture : undefined;
     const last = (record?.shows ?? this.nameShownOn(element)).findLast((e) => e.control === "show" && e.assets?.length);
     const wrote = record?.wrote && record.wrote !== "none" ? record.wrote : undefined;
@@ -3399,7 +3400,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (!drawn || !this.moving() || this.image.shownIn(before)?.assets.join(" ") === drawn) {
       return undefined;
     }
-    return this.image.writeStyle(this.styleImageTarget(element), element, drawn, before, false, true, true);
+    return this.image.writeStyle(this.styleImageTarget(element), element, drawn, before, false, true, true, line);
   }
 
   protected noteRestoredStyleImages(): void {
@@ -3784,10 +3785,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
   }
 
-  protected emitBend<M extends string, P, R>(request: RequestMessage<M, P, R>): Promise<R | undefined> {
+  protected emitBend<M extends string, P, R>(request: RequestMessage<M, P, R>, line = this.startLine()): Promise<R | undefined> {
     this._uiOps += 1;
     const answered = this._game.connection.expect(request) as Promise<R>;
-    this.emitBeat({ messages: [request] }, this.startLine());
+    this.emitBeat({ messages: [request] }, line);
     return this.settled(request.method, answered);
   }
 
@@ -11198,6 +11199,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         elements?: Element[],
         bends = false,
         departing = false,
+        line?: number,
       ) {
         const targetEls = elements ?? $.textElements(target);
         if (!$._collectingLinePictures) {
@@ -11307,7 +11309,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             }),
           });
         }
-        const written = request.params.bends && !$._compose ? $.emitBend(request) : $.emitSettled(request);
+        const written = request.params.bends && !$._compose ? $.emitBend(request, line) : $.emitSettled(request);
         if (exit) {
           const report = $._exitReports.get(request);
           void (report ? $.settled(request.method, report) : written).then(() =>
@@ -11453,6 +11455,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         instant: boolean,
         bends: boolean,
         departing = false,
+        line?: number,
       ) {
         if (!picture) {
           if (!$.pictureShown(before)) {
@@ -11466,7 +11469,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         const view = this.viewAfter(before);
         const sequence: ImageInstruction[] = [{ control: "show", assets: [picture], speaker: "" }];
         if (!$.context?.system?.simulating) {
-          await this.applyChanges(target, sequence, instant, undefined, view, false, [element], bends, departing);
+          await this.applyChanges(target, sequence, instant, undefined, view, false, [element], bends, departing, line);
         }
       }
     }
