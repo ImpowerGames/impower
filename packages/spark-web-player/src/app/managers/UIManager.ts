@@ -534,6 +534,7 @@ const STAGED_SPAN_STYLE: readonly [string, string][] = [
   ["width", "64px"],
   ["height", "64px"],
   ["display", "block"],
+  ["background-repeat", "no-repeat"],
 ];
 
 interface StagedPicture {
@@ -546,6 +547,7 @@ interface StagedPicture {
 interface StagedSlot {
   property: "background_image" | "mask_image";
   base: string;
+  guessed?: boolean;
 }
 
 interface PreparedSpan {
@@ -554,6 +556,7 @@ interface PreparedSpan {
   group: MorphGroup;
   property: string;
   base: string;
+  guessed?: boolean;
 }
 
 function unstage(span: HTMLElement): void {
@@ -2501,7 +2504,7 @@ export default class UIManager extends Manager {
       return [];
     }
     const group = new MorphGroup();
-    return slots.map(({ property, base }) => {
+    return slots.map(({ property, base, guessed }) => {
       const span = createImageElement(stage, property, picture.background, picture.imageNames, [], this.applyStyle.bind(this));
       for (const [name, value] of STAGED_SPAN_STYLE) {
         span.style.setProperty(name, value);
@@ -2518,7 +2521,7 @@ export default class UIManager extends Manager {
         true,
         { reach, ...options },
       );
-      return { span, layer, group, property, base };
+      return { span, layer, group, property, base, ...(guessed ? { guessed } : {}) };
     });
   }
 
@@ -2549,7 +2552,7 @@ export default class UIManager extends Manager {
         slots.push(createdUnder(id, []));
       }
     }
-    return shown.length > 0 || slots.some((list) => list.length > 0) ? slots : [[{ property: "background_image", base: `${target}:background_image:0` }]];
+    return shown.length > 0 || slots.some((list) => list.length > 0) ? slots : [[{ property: "background_image", base: `${target}:background_image:0`, guessed: true }]];
   }
 
   protected kindsOf(slots: StagedSlot[][], prefix: string): StagedSlot[] {
@@ -2568,7 +2571,8 @@ export default class UIManager extends Manager {
 
   protected preparedGroup(instruction: WriteImageInstruction, id: string): MorphGroup | undefined {
     const stage = this._stage;
-    return this._prepared.get(instruction)?.find((entry) => entry.base.startsWith(`${id}:`) && entry.layer.active && !!stage && entry.span.parentElement === stage)?.group;
+    const staged = this._prepared.get(instruction)?.filter((entry) => entry.layer.active && !!stage && entry.span.parentElement === stage) ?? [];
+    return (staged.find((entry) => entry.base.startsWith(`${id}:`)) ?? staged.find((entry) => entry.guessed))?.group;
   }
 
   protected refitAdopted(): void {
@@ -2583,11 +2587,19 @@ export default class UIManager extends Manager {
     const entries = this._prepared.get(instruction);
     const stage = this._stage;
     const usable = (entry: PreparedSpan) => entry.property === property && entry.layer.active && !!stage && entry.span.parentElement === stage;
-    const entry = entries?.find((candidate) => usable(candidate) && candidate.base === base) ?? entries?.find(usable);
+    const entry = entries?.find((candidate) => usable(candidate) && candidate.base === base) ?? entries?.find((candidate) => usable(candidate) && candidate.guessed);
     if (!entry) {
       return undefined;
     }
     entries!.splice(entries!.indexOf(entry), 1);
+    if (entry.base !== base) {
+      entry.layer.rebase(base);
+      const args = mountArgs.get(entry.layer);
+      if (args) {
+        args[4] = base;
+      }
+      entry.base = base;
+    }
     unstage(entry.span);
     contentEl.appendChild(entry.span);
     return entry;
@@ -2616,7 +2628,7 @@ export default class UIManager extends Manager {
       scale: Math.max(
         1,
         ahead?.scale ?? 1,
-        keyframeScale(content?.enterAnimations ?? []) * Math.max(...shown.map((each) => this.slotScale(target, each))) * this.beatScale(target, elements, ops),
+        keyframeScale(content?.enterAnimations ?? []) * Math.max(...shown.map((each) => this.slotScale(target, each, elements))) * this.beatScale(target, elements, ops),
       ),
     };
     this._reaches.set(instruction, reach);
@@ -2687,9 +2699,9 @@ export default class UIManager extends Manager {
     );
   }
 
-  protected slotScale(target: string, instruction: WriteImageInstruction): number {
+  protected slotScale(target: string, instruction: WriteImageInstruction, elements?: string[]): number {
     const animations = instruction.targetAnimations ?? [];
-    const targets = this.findTargetElements(target).filter((el) => el.isConnected);
+    const targets = this.writeTargets(target, elements).filter((el) => el.isConnected);
     if (targets.length === 0) {
       const arms = [...new Set(animations.flatMap(({ arm }) => (arm == null ? [] : [arm])))];
       return arms.reduce(

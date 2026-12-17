@@ -463,7 +463,7 @@ interface PaintedLayer {
   matrix?: Affine;
   wrappers: number[];
   fades: number[];
-  pose?: { id: string; image: CanvasImageSource };
+  pose?: { id: string; image: CanvasImageSource; width: number; height: number };
 }
 
 interface StandIn {
@@ -696,7 +696,7 @@ export function fixedSize(natural: { width: number; height: number }, view: (Win
   return cappedSize(width * fit, height * fit);
 }
 
-export function cappedSize(width: number, height: number): { width: number; height: number } {
+function cappedSize(width: number, height: number): { width: number; height: number } {
   const wide = Number.isFinite(width) ? Math.max(1, width) : MAX_CANVAS_PIXELS;
   const tall = Number.isFinite(height) ? Math.max(1, height) : MAX_CANVAS_PIXELS;
   const shrink = wide * tall > MAX_CANVAS_PIXELS ? Math.sqrt(MAX_CANVAS_PIXELS / (wide * tall)) : 1;
@@ -953,25 +953,6 @@ export class MorphPlayback {
       });
     }
     return loading;
-  }
-
-  request(contents: readonly { morph?: MorphImageContent; pictures?: LayeredPicture[] }[]): () => void {
-    const controller = new AbortController();
-    const refs = new Map<string, MorphRef>();
-    for (const { morph, pictures } of contents) {
-      for (const play of morph?.plays ?? []) {
-        refs.set(play.ref.key, play.ref);
-        for (const file of play.picture?.files ?? []) for (const own of file.plays ?? []) refs.set(own.ref.key, own.ref);
-      }
-      for (const picture of pictures ?? []) if (picture.vector) for (const file of picture.files) void this.picture(file.src);
-    }
-    for (const ref of refs.values()) {
-      this.host.resolve(ref, { signal: controller.signal }).then(
-        (handle) => handle.release(),
-        () => undefined,
-      );
-    }
-    return () => controller.abort();
   }
 
   protected drawings = new Map<string, Drawing>();
@@ -2425,6 +2406,16 @@ export class MorphLayer {
   renew(epoch: number) {
     if (this.content.epoch === epoch || !this.active) return;
     this.content = { ...this.content, epoch };
+    this.rekey();
+  }
+
+  rebase(base: string) {
+    if (this.base === base || !this.active) return;
+    this.base = base;
+    this.rekey();
+  }
+
+  protected rekey() {
     for (const image of this.images) {
       const keyed = [
         ...image.plays.map((entry) => ({ entry, at: image.layer as number | string })),
@@ -3095,7 +3086,7 @@ export class MorphLayer {
       }
       return;
     }
-    if (!painted) this.measureStyle();
+    if (!painted || resized) this.measureStyle();
     const place = this.stillPlacement(still, plans, area, dpr);
     for (const view of views) {
       const blended = view.segment.blend !== "normal" ? `;mix-blend-mode:${view.segment.blend}` : "";
@@ -3917,7 +3908,7 @@ export class MorphLayer {
     const { x, y, width, height } = this.canvasPlacement(rect, dpr);
     const style = `position:absolute;left:${x}px;top:${y}px;width:${width}px;height:${height}px;overflow:hidden`;
     if (view.box.getAttribute("style") !== style) view.box.setAttribute("style", style);
-    if (view.painted === undefined) this.measureStyle();
+    if (view.painted === undefined || snapped?.rect !== rectKey) this.measureStyle();
     const { w, h } = this.canvasBacking(view, width, height, dpr);
     view.snap = { x, y, width, height, rect: rectKey };
     if (view.canvas.width !== w || view.canvas.height !== h) {
@@ -3995,7 +3986,7 @@ export class MorphLayer {
         ...(matrix ? { matrix } : {}),
         wrappers: motions.map(({ wrapper }) => wrapper),
         fades: motions.map(({ label }) => view.standIns.get(label)?.pose?.opacity ?? 1),
-        ...(pose ? { pose: { id: `${pose.id}@${pose.width}x${pose.height}`, image: pose.image } } : {}),
+        ...(pose ? { pose: { id: `${pose.id}@${pose.width}x${pose.height}`, image: pose.image, width: pose.width, height: pose.height } } : {}),
       };
     });
     const { canvas, context } = view;
@@ -4046,8 +4037,9 @@ export class MorphLayer {
       const sy = canvas.height / files.height;
       context.setTransform(a, (b * sy) / sx, (c * sx) / sy, d, e * sx, f * sy);
     }
-    const raster = layer.pose?.image ?? files.rasters.get(layer.file)?.image;
-    if (raster) drawFitted(context, raster, bitmap.vector, bitmap, 0, 0, canvas.width, canvas.height);
+    const raster = layer.pose ?? files.rasters.get(layer.file);
+    if ("imageSmoothingQuality" in context) context.imageSmoothingQuality = raster && (raster.width > canvas.width || raster.height > canvas.height) ? "high" : "low";
+    if (raster) drawFitted(context, raster.image, bitmap.vector, bitmap, 0, 0, canvas.width, canvas.height);
     else drawPicture(context, bitmap, 0, 0, canvas.width, canvas.height);
     if (layer.matrix) context.setTransform(1, 0, 0, 1, 0, 0);
     context.globalAlpha = 1;
@@ -4070,7 +4062,10 @@ export class MorphLayer {
   }
 
   layout() {
-    if (!this.shadowHost) return;
+    if (!this.shadowHost) {
+      if (this.images.some((state) => state.picture && this.liveArtifact(state.slot) && !state.broken && state.files && this.pictureRect(state.files, state.layer, this.computed()))) this.build();
+      return;
+    }
     const live = this.computed();
     const computed = live && styleSnapshot(live, true);
     const count = this.layers.length;
@@ -4108,7 +4103,12 @@ export class MorphLayer {
     this.placed = true;
     if (this.remeasure) {
       this.remeasure = false;
+      const style = this.sizing.style;
       this.measureStyle();
+      if (this.sizing.style !== style && !this.settling) {
+        this.relayout();
+        return;
+      }
     }
     const rendering = computed?.getPropertyValue("image-rendering") ?? "";
     const smooth = rendering !== "pixelated" && rendering !== "crisp-edges";
@@ -4492,7 +4492,6 @@ function clearCanvas(context: PictureCanvasContext, canvas: HTMLCanvasElement, s
   context.globalAlpha = 1;
   context.clearRect(0, 0, canvas.width, canvas.height);
   context.imageSmoothingEnabled = smooth;
-  if (smooth && "imageSmoothingQuality" in context) context.imageSmoothingQuality = "high";
 }
 
 function styleSnapshot(computed: CSSStyleDeclaration, settled: boolean): CSSStyleDeclaration {

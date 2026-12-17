@@ -85,6 +85,7 @@ async function setup(options: { holdRasters?: boolean } = {}) {
   const sheet = win.document.createElement("style");
   sheet.textContent = `.instance { width: ${BOX.width}px !important; height: ${BOX.height}px !important; background-size: 100% 100% !important; background-position: 0% 0% !important; background-repeat: no-repeat !important; }`;
   win.document.head.appendChild(sheet);
+  const box = { ...BOX };
   const proto = win.HTMLElement.prototype as HTMLElement;
   const laidOut = (el: HTMLElement) => {
     for (let at: HTMLElement | null = el; at; at = at.parentElement) if (at.style.getPropertyValue("display") === "none") return false;
@@ -93,14 +94,14 @@ async function setup(options: { holdRasters?: boolean } = {}) {
   const width = Object.getOwnPropertyDescriptor(proto, "offsetWidth");
   const height = Object.getOwnPropertyDescriptor(proto, "offsetHeight");
   const rect = Object.getOwnPropertyDescriptor(proto, "getBoundingClientRect");
-  Object.defineProperty(proto, "offsetWidth", { configurable: true, get: function (this: HTMLElement) { return laidOut(this) ? BOX.width : 0; } });
-  Object.defineProperty(proto, "offsetHeight", { configurable: true, get: function (this: HTMLElement) { return laidOut(this) ? BOX.height : 0; } });
+  Object.defineProperty(proto, "offsetWidth", { configurable: true, get: function (this: HTMLElement) { return laidOut(this) ? box.width : 0; } });
+  Object.defineProperty(proto, "offsetHeight", { configurable: true, get: function (this: HTMLElement) { return laidOut(this) ? box.height : 0; } });
   Object.defineProperty(proto, "getBoundingClientRect", {
     configurable: true,
     value(this: HTMLElement) {
       const zoom = laidOut(this) ? pictureViewOf(this).zoom : 0;
-      const across = BOX.width * zoom;
-      const down = BOX.height * zoom;
+      const across = box.width * zoom;
+      const down = box.height * zoom;
       return { x: 0, y: 0, left: 0, top: 0, right: across, bottom: down, width: across, height: down, toJSON() {} };
     },
   });
@@ -150,7 +151,7 @@ async function setup(options: { holdRasters?: boolean } = {}) {
     else delete (proto as unknown as Record<string, unknown>)["offsetHeight"];
     if (rect) Object.defineProperty(proto, "getBoundingClientRect", rect);
   };
-  return { h, win, events, asked, beat, pending };
+  return { h, win, events, asked, beat, pending, box };
 }
 
 const sizes = (asked: { width: number; height: number }[]) => asked.map(({ width, height }) => `${width}x${height}`);
@@ -175,6 +176,24 @@ describe("a picture is drawn at a fixed size: its art fitted into the screen in 
     t.beat([show("dusk", "/src/dusk.svg", 4)]);
     await until(() => t.events.includes("applied"), "the beat");
     expect(sizes(t.asked)).toEqual(["5461x3072"]);
+  });
+
+  test("a shown picture whose box changes size is placed again from the same drawing, never drawn again", async () => {
+    const t = await setup();
+    t.beat([show("dusk", "/src/dusk.svg")]);
+    await until(() => t.events.includes("applied"), "the beat");
+    const canvas = () => t.h.overlay.querySelector(".backdrop .instance > span.morph")?.shadowRoot?.querySelector("canvas");
+    const before = canvas()?.width;
+    t.box.width = 800;
+    t.box.height = 450;
+    const doc = t.h.overlay.ownerDocument;
+    const wider = doc.createElement("style");
+    wider.textContent = `.instance { width: 800px !important; height: 450px !important; }`;
+    doc.head.appendChild(wider);
+    MorphPlayback.for(t.h.overlay).requestRelayout();
+    await until(() => canvas()?.width !== before, "the picture placed at its new size");
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(sizes(t.asked)).toEqual(["1600x900"]);
   });
 
   test("while a beat waits for its picture, the page holds no copy of the stage", async () => {
