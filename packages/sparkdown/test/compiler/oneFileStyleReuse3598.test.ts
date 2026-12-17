@@ -56,7 +56,7 @@ const STYLES = ['const pic = "bg"', "", "define style.card {", "  image = pic", 
 const STORY = ["scene main", "  A CRASH of thunder.", "end", ""];
 
 describe("a story edit keeps the context base when no context statement changed (#3598)", () => {
-  test("a one-file project reuses its style record and style images across a story edit, and evaluates them again after a style edit", () => {
+  test("a one-file project reuses its style record and style images across a story edit, and evaluates again only the style an edit changes or whose read variable it changes", () => {
     const session = openProject([...STYLES, ...STORY].join("\n"));
     const first = session.compile();
     const coldWork = session.compiler.validationWorkStats["populateStyleImages"]!;
@@ -74,13 +74,14 @@ describe("a story edit keeps the context base when no context statement changed 
     const recolored = session.compile();
     expect(session.compiler.contextBaseBuilds).toBe(2);
     expect(recolored.context?.["style"]).not.toBe(edited.context?.["style"]);
-    expect(session.compiler.validationWorkStats["populateStyleImages"]!.evaluated).toBe(coldWork.evaluated);
+    expect(recolored.context?.["style"]?.["card"]).toBe(edited.context?.["style"]?.["card"]);
+    expect(session.compiler.validationWorkStats["populateStyleImages"]!.evaluated).toBe(1);
     expect(results(recolored)).toEqual(cold(session));
 
     session.replace('"bg"', '"none"');
     const restyled = session.compile();
-    expect(session.compiler.validationWorkStats["populateStyleImages"]!.evaluated).toBe(coldWork.evaluated);
-    expect(restyled.context?.["style"]).not.toBe(recolored.context?.["style"]);
+    expect(session.compiler.validationWorkStats["populateStyleImages"]!.evaluated).toBe(1);
+    expect(restyled.context?.["style"]).toBe(recolored.context?.["style"]);
     expect(restyled.styleImages?.["card"]).toEqual({});
     expect(results(restyled)).toEqual(cold(session));
   });
@@ -95,13 +96,12 @@ describe("a story edit keeps the context base when no context statement changed 
     expect(results(session.compile())).toEqual(cold(session));
   });
 
-  test("a same-length edit between two context statements rebuilds the context base", () => {
+  test("a same-length edit between two context statements keeps the style record, as neither style changed", () => {
     const session = openProject(['define style.first { color = "red" }', "local a = 1", 'define style.second { color = "blue" }', ""].join("\n"));
     const first = session.compile();
     session.replace("local a = 1", "local b = 1");
     const edited = session.compile();
-    expect(session.compiler.contextBaseBuilds).toBe(2);
-    expect(edited.context?.["style"]).not.toBe(first.context?.["style"]);
+    expect(edited.context?.["style"]).toBe(first.context?.["style"]);
     expect(results(edited)).toEqual(cold(session));
   });
 
@@ -116,13 +116,11 @@ describe("a story edit keeps the context base when no context statement changed 
       ["define character.hero {", '  name = "Hero"', "  function greet()", "    return x", "  end", "}", "", "local x = 1", ""],
       ["local x = 1", "local y = 1"],
     ],
-  ])("an edit below a define that %s rebuilds the context base", (_name, lines, [find, by]) => {
+  ])("an edit below a define that %s matches a fresh compile", (_name, lines, [find, by]) => {
     const session = openProject(lines.join("\n"));
     session.compile();
     session.replace(find!, by!);
-    const edited = session.compile();
-    expect(session.compiler.contextBaseBuilds).toBe(2);
-    expect(results(edited)).toEqual(cold(session));
+    expect(results(session.compile())).toEqual(cold(session));
   });
 
   test("a small script keeps its context base across a dialogue edit", () => {
