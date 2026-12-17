@@ -449,6 +449,13 @@ export class RegExpMatcher implements Matcher {
     return this._backReferences;
   }
 
+  get backReferenceIndices(): number[] {
+    BACK_REFERENCE.lastIndex = 0;
+    return Array.from(this._pattern.matchAll(BACK_REFERENCE), ([, n]) =>
+      parseInt(n!, 10),
+    );
+  }
+
   set backReferences(value) {
     this._backReferences = value;
     const escapedPattern = this._pattern.replace(BACK_REFERENCE, (_, n) =>

@@ -23,8 +23,12 @@ const THIRD = lineOf("The third beat.");
 
 const mainLayouts = (overlay: HTMLElement) => {
   const ids = new Set<string>();
-  for (const el of overlay.querySelectorAll('[id^="e-layouts-0-main-"]')) {
-    ids.add(/^e-layouts-0-(main-\d+)/.exec(el.id)![1]!);
+  for (const el of overlay.querySelectorAll("*")) {
+    const sdId = (el as HTMLElement & { __sdId?: string }).__sdId;
+    const match = sdId ? /^e-layouts-0-(main-\d+)/.exec(sdId) : null;
+    if (match) {
+      ids.add(match[1]!);
+    }
   }
   return [...ids];
 };
