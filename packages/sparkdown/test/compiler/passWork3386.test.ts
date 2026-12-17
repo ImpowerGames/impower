@@ -21,6 +21,7 @@ interface Edit {
   by: string;
   touched: Record<PassWorkUnit, number>;
   scenes: number;
+  declarations: number;
   readers?: Partial<Record<string, number>>;
   lowered: { topLevel: string[]; nested: string[] };
 }
@@ -32,30 +33,34 @@ const EDITS: Record<EditName, Edit> = {
     by: "A CRASH of lightning.",
     touched: { statements: 1, "top-level nodes": 1, marks: 0, keys: 0, files: 1, "flow runs": 1 },
     scenes: 1,
+    declarations: 0,
     lowered: { topLevel: ["choose"], nested: ["HERO:", "A CRASH of lightning."] },
   },
   "unread definition": {
     uri: DEFINITIONS,
     find: '  height = "100%"',
     by: '  height = "90%"',
-    touched: { statements: 1, "top-level nodes": 1, marks: 1, keys: 1, files: 1, "flow runs": 0 },
+    touched: { statements: 1, "top-level nodes": 1, marks: 0, keys: 1, files: 1, "flow runs": 0 },
     scenes: 0,
+    declarations: 1,
     lowered: { topLevel: ["define style.unread_panel {"], nested: [] },
   },
   "scene heading": {
     uri: MAIN,
     find: "  end\nend\n",
     by: "  end\nend\n\nscene EXTRA\n  The house is quiet.\nend\n",
-    touched: { statements: 3, "top-level nodes": 7, marks: 3, keys: 1, files: 1, "flow runs": 2 },
+    touched: { statements: 3, "top-level nodes": 7, marks: 2, keys: 1, files: 1, "flow runs": 2 },
     scenes: 1,
+    declarations: 3,
     lowered: { topLevel: ["choose", "end", "scene EXTRA", "The house is quiet.", "end"], nested: ["A CRASH of thunder."] },
   },
   function: {
     uri: MAIN,
     find: "  end\nend\n",
     by: "  end\nend\n\nfunction tally_up()\n  return 1\nend\n",
-    touched: { statements: 2, "top-level nodes": 3, marks: 2, keys: 1, files: 1, "flow runs": 2 },
+    touched: { statements: 2, "top-level nodes": 3, marks: 1, keys: 1, files: 1, "flow runs": 2 },
     scenes: 1,
+    declarations: 2,
     lowered: { topLevel: ["choose", "end", "function tally_up()"], nested: ["A CRASH of thunder.", "return 1"] },
   },
   "portrait look": {
@@ -64,6 +69,7 @@ const EDITS: Record<EditName, Edit> = {
     by: "[[hero_tired:gloves]]",
     touched: { statements: 1, "top-level nodes": 1, marks: 1, keys: 1, files: 1, "flow runs": 1 },
     scenes: 1,
+    declarations: 0,
     readers: { validateMorphs: 3 },
     lowered: { topLevel: ["choose"], nested: ["HERO:"] },
   },
@@ -77,6 +83,8 @@ const OPAQUE_PASS_CEILINGS: Record<string, Partial<Record<EditName, number>>> = 
 };
 
 const SCENE_KEYED: ReadonlySet<string> = new Set(["sceneAssetCaptures", "populateSceneAssets"]);
+
+const DECLARATION_KEYED: ReadonlySet<string> = new Set(["declaredParentTypes"]);
 
 const EDITED_SCRIPT_ONLY: ReadonlySet<string> = new Set([
   ...SCRIPT_RULES.map((rule) => rule.name),
@@ -200,7 +208,8 @@ const applyTo = (languageServer: FastTier, { uri, find, by }: Pick<Edit, "uri" |
 const untouchedRows = (pass: string, work: PassWork, edit: Edit) => {
   const attributed = Object.values(work.evaluatedIn).reduce((sum, rows) => sum + rows, 0);
   const inEdit = (work.evaluatedIn[edit.uri] ?? 0) + work.evaluated - attributed;
-  return work.evaluated - Math.min(SCENE_KEYED.has(pass) ? edit.scenes : edit.touched[work.unit], inEdit);
+  const touched = SCENE_KEYED.has(pass) ? edit.scenes : DECLARATION_KEYED.has(pass) ? edit.declarations : edit.touched[work.unit];
+  return work.evaluated - Math.min(touched, inEdit);
 };
 
 describe("each compile pass counts the rows it evaluated and reused (#3386)", () => {
@@ -338,7 +347,13 @@ describe("each compile pass counts the rows it evaluated and reused (#3386)", ()
   test("every ceiling names a pass the compiler reports", () => {
     const { compiler } = session();
     const reported = Object.keys(compiler.validationWorkStats);
-    expect(Object.keys(OPAQUE_PASS_CEILINGS).filter((pass) => !reported.includes(pass))).toEqual([]);
+    const named = [
+      ...Object.keys(OPAQUE_PASS_CEILINGS),
+      ...Object.values(EDITS).flatMap((edit) => Object.keys(edit.readers ?? {})),
+      ...SCENE_KEYED,
+      ...DECLARATION_KEYED,
+    ];
+    expect(named.filter((pass) => !reported.includes(pass))).toEqual([]);
   });
 
   test("a close match several references ask for is computed once a compile, and kept by the next one", () => {

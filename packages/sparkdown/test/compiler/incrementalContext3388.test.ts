@@ -24,6 +24,7 @@ const STATUS_IMAGE: Edit = { uri: DEFINITIONS, find: '  image = "hero_calm"', by
 const HERO_NAME: Edit = { uri: CHARACTERS, find: 'name = "HERO"', by: 'name = "HEROINE"' };
 const GLOVED_LOOK: Edit = { uri: PORTRAITS, find: '  attributes = { "gloves" }', by: '  attributes = { "hat" }' };
 const NEW_TYPE: Edit = { uri: DEFINITIONS, find: "define morph.talk {", by: "define gadget.lamp {\n  glow = 1\n}\n\ndefine morph.talk {" };
+const TYPE_READER = { [DEFINITIONS]: "\ndefine style.odd_panel as hero_calm {\n}\n" };
 const CHARACTER_DEFAULT = '\ndefine character.$default {\n  color = "red"\n}\n';
 const CHARACTER_DEFAULT_CHANGED: Edit = { uri: CHARACTERS, find: '  color = "red"', by: '  color = "blue"' };
 const WRAPPED = {
@@ -166,11 +167,12 @@ const linesOf = (text: string, find: string) =>
 
 describe("a definition edit rebuilds only the definitions it changed (#3388)", () => {
   test("editing one definition keeps every other definition's object, the runner's name arrays and its type array, and a preview between edits leaves the canonical caches in place", () => {
-    const run = session();
+    const run = session({ appended: TYPE_READER });
     const first = run.program;
     const definitions = definitionsOf(first);
     const arrays = runnerArrays(run.compiler);
     expect(arrays.names.size).toBeGreaterThan(0);
+    expect(arrays.types).toContain("style");
     const memory = builderMemory(run.compiler);
 
     const previewed = run.preview(UNREAD_DEFINITION);
@@ -194,7 +196,9 @@ describe("a definition edit rebuilds only the definitions it changed (#3388)", (
     run.preview(NEW_TYPE);
     const again = run.apply(UNREAD_DEFINITION_AGAIN);
     expect(changedDefinitions(editedDefinitions, definitionsOf(again))).toEqual(["style.unread_panel"]);
-    expect(runnerArrays(run.compiler).types).toBe(arrays.types);
+    const afterPreviews = runnerArrays(run.compiler);
+    expect(afterPreviews.types).toBe(arrays.types);
+    for (const [type, array] of arrays.names) expect(afterPreviews.names.get(type), type).toBe(array);
     expect(diagnosticsOf(again)).toEqual(diagnosticsOf(run.cold()));
   });
 
@@ -206,7 +210,10 @@ describe("a definition edit rebuilds only the definitions it changed (#3388)", (
     expect(changed.filter((key) => !key.startsWith("character."))).toEqual([]);
     expect(changed).toContain("character.$default");
     expect(changed).toContain("character.hero");
-    expect(diagnosticsOf(run.program)).toEqual(diagnosticsOf(run.cold()));
+    const cold = run.cold();
+    expect(run.program.context!["character"]!["hero"]["color"]).toBe("blue");
+    expect(run.program.context).toEqual(cold.context);
+    expect(diagnosticsOf(run.program)).toEqual(diagnosticsOf(cold));
   });
 
   test("a builder that rebuilds every definition on every edit gives the same diagnostics for each edit, with only more work", () => {
@@ -242,7 +249,7 @@ describe("a definition edit rebuilds only the definitions it changed (#3388)", (
       if (!work) continue;
       for (const [uri, rows] of Object.entries(work.evaluatedIn)) {
         if (uri === SURFACE) readers = Math.max(readers, rows);
-        if (rows > 0 && uri !== PORTRAITS && !(uri === SURFACE && rows <= users.length)) outside.push(`${validator.name} ${rows} in ${uri}`);
+        if (rows > 0 && !(uri === PORTRAITS && rows <= 1) && !(uri === SURFACE && rows <= users.length)) outside.push(`${validator.name} ${rows} in ${uri}`);
       }
     }
     expect(outside).toEqual([]);
