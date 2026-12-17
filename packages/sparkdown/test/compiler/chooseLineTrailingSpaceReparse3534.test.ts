@@ -1,7 +1,10 @@
+import { type Tree, TreeFragment } from "@lezer/common";
 import { describe, expect, test } from "vitest";
+import { TextmateGrammarParser } from "@impower/textmate-grammar-tree/src/tree/classes/TextmateGrammarParser";
 import { cachedCompilerProp } from "@impower/textmate-grammar-tree/src/tree/props/cachedCompilerProp";
 import { printTree } from "@impower/textmate-grammar-tree/src/tree/utils/printTree";
 import { stripAnsi } from "./grammarSnapshot";
+import { scopesOf, vscodeScopes } from "../textmate-conformance/engineScopes";
 import { SparkdownDocumentRegistry } from "../../src/compiler/classes/SparkdownDocumentRegistry";
 
 const CHOOSE_LINE = 2;
@@ -90,5 +93,69 @@ describe("a trailing space on the choose line of a long block (impower-internal#
     expect(added.incremental).toBe(added.cold);
     const removed = editLine(40, CHOOSE_LINE, 2);
     expect(removed.incremental).toBe(removed.cold);
+  });
+});
+
+const INDENTED_BLOCK = {
+  name: "mini",
+  scopeName: "source.mini",
+  patterns: [{ include: "#Block" }, { include: "#Word" }, { include: "#Gap" }],
+  repository: {
+    Word: { name: "word.mini", match: "[A-Za-z0-9]+" },
+    Gap: { match: "\\s" },
+    Block: {
+      name: "block.mini",
+      begin: "^( *)(<)([a-z]+)( *)$",
+      end: "^\\1(>)",
+      patterns: [{ include: "#Block" }, { include: "#Word" }, { include: "#Gap" }],
+    },
+  },
+};
+
+describe("a begin line edit in a block whose end reads one of its begin captures (impower-internal#3534)", () => {
+  const blockText = (lines: number) =>
+    `x\n  <outer\n${"    ab cd ef\n".repeat(lines)}  >\ntail\n`;
+
+  const edit = (parser: TextmateGrammarParser, before: Tree, text: string, at: number, insert: string, remove: number) => {
+    const next = `${text.slice(0, at)}${insert}${text.slice(at + remove)}`;
+    const fragments = TreeFragment.applyChanges(TreeFragment.addTree(before), [
+      { fromA: at, toA: at + remove, fromB: at, toB: at + insert.length },
+    ]);
+    const tree = parser.parse(next, fragments);
+    const compiler = tree.prop(cachedCompilerProp) as unknown as { reparsedFrom?: number; reparsedTo?: number };
+    return {
+      next,
+      tree,
+      reparsed: (compiler.reparsedTo ?? next.length) - (compiler.reparsedFrom ?? 0),
+    };
+  };
+
+  const cold = (text: string) => printTree(new TextmateGrammarParser(structuredClone(INDENTED_BLOCK) as never).parse(text), text);
+
+  test("a trailing space after the begin line's unread capture reuses the rest of the block", () => {
+    const parser = new TextmateGrammarParser(structuredClone(INDENTED_BLOCK) as never);
+    let text = blockText(400);
+    let tree = parser.parse(text);
+    const lineEnd = text.indexOf("<outer") + "<outer".length;
+    const reparsed: number[] = [];
+    for (const [insert, remove] of [[" ", 0], ["", 1]] as const) {
+      const result = edit(parser, tree, text, lineEnd, insert, remove);
+      ({ next: text, tree } = result);
+      reparsed.push(result.reparsed);
+      expect(printTree(tree, text)).toBe(cold(text));
+    }
+    expect(Math.max(...reparsed)).toBeLessThan(200);
+  });
+
+  test("an indentation change on the begin line, which the end reads, matches vscode-textmate", async () => {
+    const parser = new TextmateGrammarParser(structuredClone(INDENTED_BLOCK) as never);
+    let text = blockText(40);
+    let tree = parser.parse(text);
+    const lineStart = text.indexOf("  <outer");
+    for (const [insert, remove] of [["  ", 0], ["", 2]] as const) {
+      ({ next: text, tree } = edit(parser, tree, text, lineStart, insert, remove));
+      expect(printTree(tree, text)).toBe(cold(text));
+      expect(scopesOf(parser, tree, text)).toEqual(await vscodeScopes(structuredClone(INDENTED_BLOCK), text));
+    }
   });
 });
