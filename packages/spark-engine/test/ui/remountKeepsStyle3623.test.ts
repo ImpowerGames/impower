@@ -1,4 +1,6 @@
 import { describe, expect, test } from "vitest";
+import type { Clock } from "../../src/game/core/classes/Clock";
+import { Coordinator } from "../../src/game/core/classes/Coordinator";
 import type { Game } from "../../src/game/core/classes/Game";
 import {
   createHarness,
@@ -107,5 +109,140 @@ describe("an element rebuilt by an if change in Play (#3623)", () => {
     await setFlag(h, true);
     const [title] = ui.findIds("title");
     expect(updates(h, title)).toEqual([]);
+  });
+});
+
+const ENTRY_IF_SOURCE = `define config.ui {
+  layouts_initial = { main }
+}
+
+define character.RAFFLES {
+  name = "RAFFLES"
+}
+
+define character.BUNNY {
+  name = "BUNNY"
+}
+
+store flag = true
+
+layout main {
+  thread {
+    stream {
+      template.dialogue.bubble {
+        text
+        if flag then
+          continue_indicator { text }
+          badge { text }
+        end
+      }
+    }
+  }
+}
+
+scene start
+  RAFFLES: first line
+  BUNNY: second line
+end
+`;
+
+const STREAM_IF_SOURCE = `define config.ui {
+  layouts_initial = { main }
+}
+
+define character.RAFFLES {
+  name = "RAFFLES"
+}
+
+define character.BUNNY {
+  name = "BUNNY"
+}
+
+store flag = true
+
+layout main {
+  thread {
+    if flag then
+      stream {
+        template.dialogue.bubble {
+          text
+          badge { text }
+        }
+      }
+    end
+  }
+}
+
+scene start
+  RAFFLES: first line
+  BUNNY: second line
+end
+`;
+
+async function playNextDialogue(h: UIHarness) {
+  let beat = h.nextBeat();
+  while (beat && !beat.text?.["dialogue"]) {
+    beat = h.nextBeat();
+  }
+  const coordinator = new Coordinator(h.game, beat!);
+  for (let i = 0; i < 10; i += 1) {
+    coordinator.onUpdate({ deltaMS: 100 } as Clock);
+    await flushMicrotasks(10);
+  }
+  await flushMicrotasks(20);
+}
+
+const styleOf = (h: UIHarness, ui: any, target: string) =>
+  ui.findElements(target).map((el: any) => written(h, el.id).style);
+
+describe("an element rebuilt by an if change inside stream entries in Play (#3623)", () => {
+  test("gets back each entry's saved style, as a reconnect does", async () => {
+    const h = createHarness(ENTRY_IF_SOURCE, 0, { reactive: true, beforeConnect: playing });
+    await h.ready;
+    const ui: any = h.game.module.ui;
+    h.jumpToFlow("start");
+    await playNextDialogue(h);
+    await ui.style.updateWaiting("continue_indicator", { display: "inline-block" });
+    await ui.style.updateWaiting("badge", { color: "green", opacity: "0.5" });
+    await ui.style.update("continue_indicator", { display: "none" });
+    await playNextDialogue(h);
+    await ui.style.updateWaiting("continue_indicator", { display: "inline-block" });
+    await ui.style.updateWaiting("badge", { color: "red" });
+    expect(ui.streams.entries("main")).toHaveLength(2);
+    await setFlag(h, false);
+    h.reset();
+    await setFlag(h, true);
+    const rebuiltIndicators = styleOf(h, ui, "continue_indicator");
+    const rebuiltBadges = styleOf(h, ui, "badge");
+    expect(rebuiltIndicators).toHaveLength(2);
+    expect(rebuiltBadges).toHaveLength(2);
+    h.reset();
+    await h.reconnect();
+    const reconnectedIndicators = styleOf(h, ui, "continue_indicator");
+    const reconnectedBadges = styleOf(h, ui, "badge");
+    expect(rebuiltIndicators[0]["display"]).toBe("none");
+    expect(rebuiltIndicators[0]["display"]).toBe(reconnectedIndicators[0]["display"]);
+    expect(rebuiltIndicators[1]["display"]).toBe(reconnectedIndicators[1]["display"]);
+    expect(rebuiltBadges).toEqual(reconnectedBadges);
+  });
+
+  test("a whole stream inside the if block comes back as a reconnect draws it", async () => {
+    const h = createHarness(STREAM_IF_SOURCE, 0, { reactive: true, beforeConnect: playing });
+    await h.ready;
+    const ui: any = h.game.module.ui;
+    h.jumpToFlow("start");
+    await playNextDialogue(h);
+    await ui.style.updateWaiting("badge", { color: "green", opacity: "0.5" });
+    await playNextDialogue(h);
+    await ui.style.updateWaiting("badge", { color: "red" });
+    expect(ui.streams.entries("main")).toHaveLength(2);
+    await setFlag(h, false);
+    h.reset();
+    await setFlag(h, true);
+    const rebuiltBadges = styleOf(h, ui, "badge");
+    expect(rebuiltBadges).toHaveLength(2);
+    h.reset();
+    await h.reconnect();
+    expect(rebuiltBadges).toEqual(styleOf(h, ui, "badge"));
   });
 });
