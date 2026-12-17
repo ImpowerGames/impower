@@ -135,6 +135,16 @@ const session = () => {
   };
 };
 
+const THREE_CHANGES: Step[] = [
+  {
+    compile: [
+      { uri: MAIN, find: "[[rival_angry]]", by: "[[rival_angry:gloves]]" },
+      { uri: MAIN, find: "The rain has not let up since noon.", by: "The rain has not let up\nsince noon." },
+      { uri: MAIN, find: "[[hero_confused]]", by: "[[hero_confused:hat]]", nth: 3 },
+    ],
+  },
+];
+
 const SEQUENCES: Record<string, Step[]> = {
   "a portrait look previewed, then accepted, then previewed again": [
     { preview: { uri: MAIN, find: "[[hero_confident:look.right]]", by: "[[hero_confident:gloves]]" } },
@@ -147,6 +157,15 @@ const SEQUENCES: Record<string, Step[]> = {
       compile: [
         { uri: MAIN, find: "[[rival_angry]]", by: "[[rival_angry:gloves]]" },
         { uri: MAIN, find: "[[hero_confused]]", by: "[[hero_confused:hat]]", nth: 3 },
+      ],
+    },
+  ],
+  "three lines changed in one update, one of them split in two": THREE_CHANGES,
+  "a definition removed and another inserted above it in one update": [
+    {
+      compile: [
+        { uri: DEFINITIONS, find: 'define morph.wince as blink {\n  unless = "mouth.teeth"\n}\n', by: "" },
+        { uri: DEFINITIONS, find: "define config.ui {", by: 'define style.extra {\n  height = "10%"\n}\n\ndefine config.ui {' },
       ],
     },
   ],
@@ -199,6 +218,20 @@ describe("the fill passes redo only the changed block and match a fresh compile 
     for (const pass of ["uiSpans", "morphSources"]) {
       expect(inserted[pass]!.evaluated, pass).toBeLessThanOrEqual(4);
       expect(Object.keys(inserted[pass]!.evaluatedIn), pass).toEqual([DEFINITIONS]);
+    }
+  });
+
+  test("an update of three changes rescans only the blocks from its first change to its last", () => {
+    const run = session();
+    run.run({ compile: [{ uri: MAIN, find: "[[hero_confident:look.right]]", by: "[[hero_confident:gloves]]" }] });
+    const single = run.compiler.validationWorkStats;
+    const nodes = single["uiSpans"]!.evaluated + single["uiSpans"]!.reused;
+    run.run(THREE_CHANGES[0]!);
+    const reading = run.compiler.validationWorkStats;
+    for (const pass of ["uiSpans", "morphSources"]) {
+      expect(reading[pass]!.evaluated, pass).toBeLessThan(500);
+      expect(reading[pass]!.evaluated + reading[pass]!.reused, pass).toBeGreaterThanOrEqual(nodes);
+      expect(Object.keys(reading[pass]!.evaluatedIn), pass).toEqual([MAIN]);
     }
   });
 });

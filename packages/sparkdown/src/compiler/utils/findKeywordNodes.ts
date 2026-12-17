@@ -1,7 +1,7 @@
 import type { SyntaxNode, Tree } from "@lezer/common";
 import { evaluatedIn, type PassWorkCounter } from "./passWork";
-import { topLevelNodes } from "./topLevelNodes";
-import { keptBeforeEdit } from "./treeEdits";
+import { TOP_LEVEL_BOUND, topLevelBounds, topLevelNodes } from "./topLevelNodes";
+import { keptBeforeEdit, settleTree, treeMark, type TreeMark } from "./treeEdits";
 
 const patterns = new WeakMap<readonly string[], { pattern: RegExp; longest: number }>();
 
@@ -80,14 +80,27 @@ const lastStartingAtOrBefore = (nodes: readonly SyntaxNode[], at: number): numbe
   return lo - 1;
 };
 
-const sameNodeAt = (nodes: readonly SyntaxNode[], node: SyntaxNode, shift: number): boolean => {
-  const at = lastStartingAtOrBefore(nodes, node.from - shift);
-  const before = nodes[at];
-  return before !== undefined && before.from === node.from - shift && before.to === node.to - shift && before.name === node.name;
+const bounds = new WeakMap<TreeMark, Int32Array>();
+
+const sameNodeAt = (before: Int32Array, node: SyntaxNode, shift: number): boolean => {
+  const from = node.from - shift;
+  let lo = 0;
+  let hi = before.length / TOP_LEVEL_BOUND;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (before[mid * TOP_LEVEL_BOUND]! < from) lo = mid + 1;
+    else hi = mid;
+  }
+  return (
+    lo < before.length / TOP_LEVEL_BOUND &&
+    before[lo * TOP_LEVEL_BOUND] === from &&
+    before[lo * TOP_LEVEL_BOUND + 1] === node.to - shift &&
+    before[lo * TOP_LEVEL_BOUND + 2] === node.type.id
+  );
 };
 
 export class KeywordIndex<V> {
-  protected readonly _kept = new WeakMap<Tree, readonly KeywordMatch<V>[]>();
+  protected readonly _kept = new WeakMap<TreeMark, readonly KeywordMatch<V>[]>();
 
   constructor(
     readonly name: string,
@@ -104,7 +117,8 @@ export class KeywordIndex<V> {
   ): readonly KeywordMatch<V>[] {
     const entry = work.pass(this.name, "top-level nodes");
     const nodes = topLevelNodes(tree);
-    const known = this._kept.get(tree);
+    const mark = treeMark(tree);
+    const known = this._kept.get(mark);
     if (known) {
       entry.reused += nodes.length;
       return known;
@@ -121,8 +135,8 @@ export class KeywordIndex<V> {
       const last = lastStartingAtOrBefore(nodes, edit.to);
       const head = nodes[first - 1];
       const tail = nodes[Math.max(last, first - 1) + 1];
-      const before = topLevelNodes(carried.tree);
-      if ((!head || sameNodeAt(before, head, 0)) && (!tail || sameNodeAt(before, tail, edit.shift))) {
+      const before = bounds.get(carried.mark);
+      if (before && (!head || sameNodeAt(before, head, 0)) && (!tail || sameNodeAt(before, tail, edit.shift))) {
         const from = head ? head.to : 0;
         const to = tail ? tail.from : text.length;
         const scanned = Math.max(0, last - first + 1);
@@ -148,7 +162,9 @@ export class KeywordIndex<V> {
       evaluatedIn(entry, uri, nodes.length);
       found = scan(0, text.length);
     }
-    this._kept.set(tree, found);
+    bounds.set(mark, topLevelBounds(tree));
+    this._kept.set(mark, found);
+    settleTree(tree);
     return found;
   }
 }

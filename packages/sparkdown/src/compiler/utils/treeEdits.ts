@@ -7,24 +7,31 @@ export interface TreeEdit {
   shift: number;
 }
 
-interface NotedEdit extends TreeEdit {
-  before: Tree;
+export type TreeMark = object;
+
+interface Hop {
+  readonly mark: TreeMark;
+  readonly edit: TreeEdit;
 }
 
-const noted = new WeakMap<Tree, NotedEdit>();
+const marks = new WeakMap<Tree, TreeMark>();
+const hops = new WeakMap<Tree, readonly Hop[]>();
+const settled = new WeakSet<TreeMark>();
 
 const MAX_HOPS = 8;
 
-export function noteTreeEdit(before: Tree | undefined, after: Tree, change: ChangedRange): void {
-  const reparsed = after.prop(cachedCompilerProp);
-  if (!before || before === after || reparsed?.reparsedFrom == null) return;
-  noted.set(after, {
-    before,
-    from: Math.min(reparsed.reparsedFrom, change.fromB),
-    to: Math.max(reparsed.reparsedTo ?? Number.POSITIVE_INFINITY, change.toB),
-    shift: change.toB - change.toA,
-  });
-}
+export const treeMark = (tree: Tree): TreeMark => {
+  let mark = marks.get(tree);
+  if (!mark) {
+    mark = {};
+    marks.set(tree, mark);
+  }
+  return mark;
+};
+
+export const settleTree = (tree: Tree): void => {
+  settled.add(treeMark(tree));
+};
 
 const afterEdit = (earlier: TreeEdit, later: TreeEdit): TreeEdit => {
   const laterEnd = later.to - later.shift;
@@ -37,19 +44,26 @@ const afterEdit = (earlier: TreeEdit, later: TreeEdit): TreeEdit => {
   };
 };
 
+export function noteTreeEdit(before: Tree | undefined, after: Tree, change: ChangedRange): void {
+  const reparsed = after.prop(cachedCompilerProp);
+  if (!before || before === after || reparsed?.reparsedFrom == null) return;
+  const edit: TreeEdit = {
+    from: Math.min(reparsed.reparsedFrom, change.fromB),
+    to: Math.max(reparsed.reparsedTo ?? Number.POSITIVE_INFINITY, change.toB),
+    shift: change.toB - change.toA,
+  };
+  const mark = treeMark(before);
+  const earlier = settled.has(mark) ? [] : (hops.get(before) ?? []).slice(0, MAX_HOPS - 1);
+  hops.set(after, [{ mark, edit }, ...earlier.map((hop) => ({ mark: hop.mark, edit: afterEdit(hop.edit, edit) }))]);
+}
+
 export function keptBeforeEdit<T>(
   after: Tree,
-  kept: WeakMap<Tree, T>,
-): { tree: Tree; value: T; edit: TreeEdit } | undefined {
-  let edit: TreeEdit | undefined;
-  let tree = after;
-  for (let hop = 0; hop < MAX_HOPS; hop++) {
-    const step = noted.get(tree);
-    if (!step) return undefined;
-    edit = edit ? afterEdit(step, edit) : { from: step.from, to: step.to, shift: step.shift };
-    const value = kept.get(step.before);
-    if (value !== undefined) return { tree: step.before, value, edit };
-    tree = step.before;
+  kept: WeakMap<TreeMark, T>,
+): { mark: TreeMark; value: T; edit: TreeEdit } | undefined {
+  for (const { mark, edit } of hops.get(after) ?? []) {
+    const value = kept.get(mark);
+    if (value !== undefined) return { mark, value, edit };
   }
   return undefined;
 }
