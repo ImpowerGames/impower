@@ -7,15 +7,15 @@ const MISPLACED = (keyword: string) =>
 const KINDS = [
   {
     keyword: "animation",
-    lines: ["animation wobble {", "  duration = 7", "}"],
-    sibling: "animation still {\n  duration = 1\n}",
+    lines: ["define animation.wobble {", "  duration = 7", "}"],
+    sibling: "define animation.still {\n  duration = 1\n}",
     path: "animation.wobble",
     value: "animation.wobble.duration",
   },
   {
     keyword: "theme",
-    lines: ["theme dusk {", "  g = 7", "}"],
-    sibling: "theme dawn {\n  g = 1\n}",
+    lines: ["define theme.dusk {", "  g = 7", "}"],
+    sibling: "define theme.dawn {\n  g = 1\n}",
     path: "theme.dusk",
     value: "theme.dusk.g",
   },
@@ -42,11 +42,11 @@ const SHAPES: Record<string, { source: (decl: readonly string[]) => string; call
     call: "f()",
   },
   "a define's `function` method": {
-    source: (decl) => `define thing with\n  function go()\n${indent(decl, 4)}\n    return 0\n  end\nend`,
+    source: (decl) => `define thing {\n  function go()\n${indent(decl, 4)}\n    return 0\n  end\n}`,
     call: "thing:go()",
   },
   "a define's method": {
-    source: (decl) => `define thing with\n  go()\n${indent(decl, 4)}\n    return 0\n  end\nend`,
+    source: (decl) => `define thing {\n  go()\n${indent(decl, 4)}\n    return 0\n  end\n}`,
     call: "thing:go()",
   },
 };
