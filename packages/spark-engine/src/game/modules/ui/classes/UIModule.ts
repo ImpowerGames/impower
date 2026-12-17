@@ -1780,8 +1780,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected reachedElements(targets: Record<ContentKind, readonly string[]>): Record<ContentKind, Set<Element>> {
     return {
-      text: new Set(targets.text.flatMap((target) => this.textElements(target))),
-      image: new Set(targets.image.flatMap((target) => this.textElements(target))),
+      text: new Set([...new Set(targets.text)].flatMap((target) => this.textElements(target))),
+      image: new Set([...new Set(targets.image)].flatMap((target) => this.textElements(target))),
     };
   }
 
@@ -5196,7 +5196,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   hide(target: string): void {
     for (const targetEl of this.findElements(target)) {
       this.noteHidden(targetEl, true);
-      this.updateElement(targetEl, {
+      this.updateElementUncounted(targetEl, {
         style: { display: "none" },
       });
     }
