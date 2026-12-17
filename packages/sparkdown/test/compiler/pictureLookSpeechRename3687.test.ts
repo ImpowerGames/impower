@@ -100,4 +100,40 @@ describe("renaming a speech morph leaves every picture's look untouched (#3687)"
     expect(diagnosticsOf(renamed)).toEqual(diagnosticsOf(compileOf(compilerOf(text))));
     expect(compiler.validationWorkStats["pictureLook"]?.evaluated ?? 0).toBe(0);
   });
+
+  test("renamed, added and removed speech picks reach a picture's morph clauses as a fresh compile reports them", () => {
+    let text = SCRIPT.replace("  [[wave]]\n", "  [[wave morph mutter]]\n");
+    let version = 1;
+    const compiler = compilerOf(text);
+    compileOf(compiler);
+    const speech = '  timing {\n    trigger = "speech"\n  }\n';
+    const apply = (find: string, by: string, at = text.indexOf(find)) => {
+      expect(at).toBeGreaterThanOrEqual(0);
+      version += 1;
+      compiler.updateDocument({
+        textDocument: { uri: URI, version },
+        contentChanges: [{ range: { start: positionOf(text, at), end: positionOf(text, at + find.length) }, text: by }],
+      } as never);
+      text = text.slice(0, at) + by + text.slice(at + find.length);
+      const program = compileOf(compiler);
+      expect(diagnosticsOf(program)).toEqual(diagnosticsOf(compileOf(compilerOf(text))));
+      return program;
+    };
+    const about = (program: Program, name: string) =>
+      (program.diagnostics?.[URI] ?? [])
+        .filter((d) => d.origin === "morph-clauses" && JSON.stringify(d.message).includes(`\`${name}\``))
+        .map((d) => (typeof d.message === "string" ? d.message : d.message.value));
+    apply("define morph.chatter {", "define morph.chitter {");
+    const picked = apply("  Hi.\n", "  Hi.\n  [[wave morph chitter]]\n  Again.\n");
+    expect(about(picked, "chitter")).toEqual([]);
+    const mutterOff = apply(speech, "", text.indexOf(speech, text.indexOf("define morph.mutter")));
+    expect(Object.keys(mutterOff.morphs?.picks?.["wave"] ?? {}).sort()).toEqual(["chitter", "none"]);
+    expect(about(mutterOff, "mutter")).toEqual([expect.stringContaining("is not a speech morph")]);
+    const bothOff = apply(speech, "");
+    expect(bothOff.morphs?.picks?.["wave"]).toBeUndefined();
+    expect(about(bothOff, "chitter")).toEqual([expect.stringContaining("is not a speech morph")]);
+    const mutterOn = apply("define morph.mutter {\n", `define morph.mutter {\n${speech}`);
+    expect(Object.keys(mutterOn.morphs?.picks?.["wave"] ?? {}).sort()).toEqual(["mutter", "none"]);
+    expect(about(mutterOn, "mutter")).toEqual([]);
+  });
 });
