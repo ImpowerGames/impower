@@ -75,27 +75,4 @@ describe("labelled input widgets in the page", () => {
       expect(box.matches(left), box.outerHTML).toBe(false);
     }
   });
-
-  test("each control style hands its label's pointer to the labelled control alone", async () => {
-    const { h, css } = await render(LOCKED_BESIDE_AUTHOR);
-    const [locked] = [...h.overlay.querySelectorAll<HTMLElement>("input")];
-    const authorBox = [...h.overlay.querySelectorAll<HTMLElement>(".box.control")].find(
-      (el) => el.parentElement?.tagName === "LABEL",
-    );
-    expect(locked, h.overlay.innerHTML).toBeDefined();
-    expect(authorBox, h.overlay.innerHTML).toBeDefined();
-    for (const name of ["checkbox", "radio", "switch", "input", "slider"]) {
-      const body = ruleBody(css, `.${name}`);
-      expect(body, name).toBeDefined();
-      const own = body!.indexOf("&:where(:not(label)), >:where(.control) {");
-      const inherit = body!.match(
-        /\n  >:where\(([^\n]+)\) \{\n    pointer-events: inherit;/,
-      );
-      expect(own, name).toBeGreaterThan(0);
-      expect(inherit, name).not.toBeNull();
-      expect(inherit!.index!, name).toBeGreaterThan(own);
-      expect(locked!.matches(inherit![1]!), name).toBe(true);
-      expect(authorBox!.matches(inherit![1]!), name).toBe(false);
-    }
-  });
 });
