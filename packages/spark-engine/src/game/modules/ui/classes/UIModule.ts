@@ -3140,7 +3140,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         return;
       }
     }
-    void this.applyStyleImage(element, params.image);
+    void this.applyStyleImage(element, params.image, false, false, this._line?.number);
   }
 
   protected receiveShowingImage(element: Element, picture: string): boolean {
@@ -3156,7 +3156,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         !this.presenceImages(element).has("initial") ||
         bend.settled ||
         (bend.line !== undefined && this._line !== bend.line);
-      const written = this.applyStyleImage(element, picture, settled, true);
+      const written = this.applyStyleImage(element, picture, settled, true, bend.line?.number);
       if (written) {
         showing.writes.push(written);
       }
