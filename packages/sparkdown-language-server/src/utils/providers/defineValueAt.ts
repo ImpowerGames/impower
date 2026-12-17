@@ -11,14 +11,19 @@ const STRING_NODES = new Set([
   "LuauSingleQuotedString",
   "LuauInterpolatedString",
   "LuauMultilineString",
+  "LuauStoryTextLiteral",
 ]);
 
 export const NAME_BEFORE = /[\p{L}\p{N}_]*$/u;
 
 export const NAME_AFTER = /^[\p{L}\p{N}_]*/u;
 
-export const insideString = (tree: Tree, offset: number) =>
-  getStack<SparkdownNodeName>(tree, offset, -1).some((node) => STRING_NODES.has(node.name));
+export const insideString = (tree: Tree, offset: number) => {
+  const enclosing = getStack<SparkdownNodeName>(tree, offset, -1).find(
+    (node) => STRING_NODES.has(node.name) || node.name === "LuauStoryTextInterpolation",
+  );
+  return enclosing !== undefined && enclosing.name !== "LuauStoryTextInterpolation";
+};
 
 const readsLiteral = (kind: string, field: ConfigField, containerKey: string) =>
   kind === "morph" && (field.kind === "item" ? MORPH_LITERAL_LIST_KEYS.has(containerKey) : field.kind === "field" && MORPH_LITERAL_KEYS.has(field.key));
