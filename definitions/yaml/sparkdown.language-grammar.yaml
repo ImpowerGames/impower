@@ -528,6 +528,14 @@ variables:
   # lookaround: a Luau name read whole (LUAU_NAME_END), so no keyword hides
   # inside a word the scan has split. Rival: SCAN_LUAU_KEYWORD.
   SCAN_LUAU_NAME: (?:(?!{{SCAN_LUAU_KEYWORD}})[a-zA-Z_][a-zA-Z0-9_]*{{LUAU_NAME_END}})
+  SCAN_LUAU_FRACTION: (?:[.][0-9_]*)
+  SCAN_LUAU_EXPONENT: (?:[eE][\+\-]?_*[0-9][0-9_]*{{SCAN_LUAU_FRACTION}}?)
+  SCAN_LUAU_DECIMAL: (?:[0-9][0-9_]*{{SCAN_LUAU_FRACTION}}?|[.][0-9][0-9_]*)
+  # lookaround: a whole Luau number, as LuauNumericHex, LuauNumericBinary and
+  # LuauNumericDecimal read it, with no letter, digit, underscore or dot after it,
+  # so no shorter reading of it is tried and its tail never reads as a name that
+  # an index could follow.
+  SCAN_LUAU_NUMBER: (?:(?:0_*[xX]_*[0-9a-fA-F_]*{{SCAN_LUAU_EXPONENT}}?|0_*[bB][01_]+{{SCAN_LUAU_EXPONENT}}?|{{SCAN_LUAU_DECIMAL}}{{SCAN_LUAU_EXPONENT}}?)(?![0-9A-Za-z_.]))
   SCAN_LUAU_DOUBLE_QUOTED: (?:["](?:[^"\\{}\r\n]|[\\][^\r\n{}])*["])
   SCAN_LUAU_SINGLE_QUOTED: (?:['](?:[^'\\{}\r\n]|[\\][^\r\n{}])*['])
   SCAN_LUAU_BACKTICK_QUOTED: (?:[`](?:[^`\\{}\r\n]|[\\][^\r\n{}])*[`])
@@ -542,14 +550,13 @@ variables:
   # (LuauGenericsInstantiation), a colon (LuauTypeCastOperation,
   # LuauTypeAnnotationOperation), an arrow (LuauDivertTargetLiteral), `@`
   # (LuauRegexLiteral, LuauAttribute), a backslash and any other character are
-  # pieces no step takes. A number is read whole, so no split of it is tried
-  # again.
-  SCAN_LUAU_ATOM: (?:{{SCAN_LUAU_NAME}}|[0-9]+(?![0-9])|{{WS}}|{{SCAN_LUAU_DOUBLE_QUOTED}}|{{SCAN_LUAU_SINGLE_QUOTED}}|{{SCAN_LUAU_BACKTICK_QUOTED}}|(?:[-][-])?{{SCAN_LONG_BRACKETS}}|[=~<>]=|[+*/%^#.,;>]|[-](?![->])|[<](?![<]))
+  # pieces no step takes. A number is read whole (SCAN_LUAU_NUMBER).
+  SCAN_LUAU_ATOM: (?:{{SCAN_LUAU_NAME}}|{{SCAN_LUAU_NUMBER}}|{{WS}}|{{SCAN_LUAU_DOUBLE_QUOTED}}|{{SCAN_LUAU_SINGLE_QUOTED}}|{{SCAN_LUAU_BACKTICK_QUOTED}}|(?:[-][-])?{{SCAN_LONG_BRACKETS}}|[=~<>]=|[+*/%^#.,;>]|[-](?![->])|[<](?![<]))
   # lookaround: a piece of a table the scan reads (SCAN_LUAU_TABLE_1 to _4): a
   # number, whitespace, a quoted string holding no brace or an operator, as
   # SCAN_LUAU_ATOM reads them, and no name, which keeps the nested tables'
   # expansion small.
-  SCAN_LUAU_TABLE_ATOM: (?:[0-9]+(?![0-9])|{{WS}}|{{SCAN_LUAU_DOUBLE_QUOTED}}|{{SCAN_LUAU_SINGLE_QUOTED}}|[+*/%^#.,;]|[-](?![-]))
+  SCAN_LUAU_TABLE_ATOM: (?:{{SCAN_LUAU_NUMBER}}|{{WS}}|{{SCAN_LUAU_DOUBLE_QUOTED}}|{{SCAN_LUAU_SINGLE_QUOTED}}|[+*/%^#.,;]|[-](?![-]))
   SCAN_LUAU_TABLE_1: (?:[{]{{SCAN_LUAU_TABLE_ATOM}}*[}])
   SCAN_LUAU_TABLE_2: (?:[{](?:{{SCAN_LUAU_TABLE_ATOM}}|{{SCAN_LUAU_TABLE_1}})*[}])
   SCAN_LUAU_TABLE_3: (?:[{](?:{{SCAN_LUAU_TABLE_ATOM}}|{{SCAN_LUAU_TABLE_2}})*[}])
@@ -567,9 +574,9 @@ variables:
   SCAN_LUAU_ACCESS: (?:(?<![0-9])(?<![0-9][.])(?!{{SCAN_LUAU_LITERAL_WORD}}){{SCAN_LUAU_NAME}}{{SCAN_LUAU_ACCESS_STEP}}+)
   SCAN_LUAU_LITERAL_WORD: (?:(?:true|false|nil|and|or|not){{LUAU_NAME_END}})
   SCAN_LUAU_ACCESS_STEP: (?:{{SCAN_LUAU_INDEX}}|{{SCAN_LUAU_METHOD}})
-  # lookaround: as SCAN_LUAU_ACCESS; a method's name is read only before its
-  # call's parenthesis.
-  SCAN_LUAU_METHOD: (?:[:]{{SCAN_LUAU_NAME}}(?=[(]))
+  # lookaround: as SCAN_LUAU_ACCESS; a method's name is a name that is no literal
+  # (LUAU_IDENTIFIER), read only before its call's parenthesis.
+  SCAN_LUAU_METHOD: (?:[:](?!{{SCAN_LUAU_LITERAL_WORD}}){{SCAN_LUAU_NAME}}(?=[(]))
   # lookaround: a parenthetical (LuauParenthetical) of pieces with its indexes
   # (LuauChainedPropertyAccess), or a table (LuauTable) of table pieces and
   # tables up to four deep, each ending at its own closer and closing nothing

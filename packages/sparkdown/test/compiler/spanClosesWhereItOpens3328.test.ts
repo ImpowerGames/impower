@@ -13,7 +13,7 @@ const PIECES = [
   "{a = 1}", "{a :: T}", "{f<<T>>()}", "{--[[c]] x}", "{x --[[c]] [b}", "{x /*c*/}", "{ {1} }",
   "{`a{b}`}", "{x -- c *}", "{\"a\" .. b}", "{) /*c*/ > b}", "{{x /*c*/} ] b}", "{end --[[c]] [b}",
   "{[1] > b}", "{1[2] > b}", "{true[1] | b}", "{t[1]}", "{f(x)[1]}",
-  "{1e2[1] > b}", "{0x[1] | b}", "{new Foo[1] > b}", "{-> foo[1] > b}", "{:b[1] > c}", "{: (x > b) > c}", "{x:upper()}", "café", "é", "—", " end ", "end", "-5", "-.5", "::",
+  "{1e2[1] > b}", "{0x[1] | b}", "{new Foo[1] > b}", "{-> foo[1] > b}", "{:b[1] > c}", "{: (x > b) > c}", "{x:upper()}", "{1e+_1[1] > b}", "{1_._1[1] > b}", "{--[[c]] 1e+_1[1] > b}", "{y:true(1 > b) > c}", "{1e+_1:nil(1 > b) > c}", "for ", "café", "é", "—", " end ", "end", "-5", "-.5", "::",
 ];
 
 const random = (seed: number) => () => {
@@ -45,8 +45,15 @@ const unclosedSpans = (source: string): string[] => {
     enter: (node) => {
       if (!SPAN.test(node.name)) return;
       let closed = false;
+      let entered = false;
       node.node.cursor().iterate((child) => {
+        if (!entered) {
+          entered = true;
+          return true;
+        }
+        if (SPAN.test(child.name)) return false;
         if (child.name === "SpanCloseMark" && child.to === node.to) closed = true;
+        return true;
       });
       if (!closed) unclosed.push(`${node.name} ${JSON.stringify(source.slice(node.from, node.to))}`);
     },

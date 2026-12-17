@@ -323,6 +323,23 @@ describe("a styling mark opens a span only where its closer follows on its line,
     expect(await readings("A *a {x:upper()} c* d")).toEqual(both("A [bold: a {x:upper()} c] d"));
   });
 
+  test("a number is read whole, as Luau reads it, so no part of it opens an index", async () => {
+    for (const number of ["1e+_1", "1e-_1", ".5e+_1", "0b1e+_1", "0_b1e+_1", "1.e+_1", "1_e+_1", "1_.e+_1", "1_._1", "1_._", "1_.e1", "1_._e1", "1e+1_._1"]) {
+      const line = `A *a {${number}[1] > b} c*`;
+      expect(await readings(line)).toEqual(both(line));
+    }
+    expect(await readings("A *a {1e+_1:nil(1 > b) > c} d*")).toEqual(both("A *a {1e+_1:nil(1 > b) > c} d*"));
+    expect(await readings("A *a {1_000.5e+_1 + 0x_ff + 0b1_0} c* d")).toEqual(both("A [bold: a {1_000.5e+_1 + 0x_ff + 0b1_0} c] d"));
+  });
+
+  test("a method's name is no literal, as Luau reads it, so `:true(` opens no call", async () => {
+    for (const literal of ["true", "false", "nil"]) {
+      const line = `Look for *a {x, y:${literal}(1 > b) > c} d*`;
+      expect(await readings(line)).toEqual(both(line));
+    }
+    expect(await readings("Look for *a {x, y:upper(1)} c* d")).toEqual(both("Look for [bold: a {x, y:upper(1)} c] d"));
+  });
+
   test("an escaped mark of a span's own kind is the span's text", async () => {
     expect(await readings("A *a \\*b c* d")).toEqual(both("A [bold: a *b c] d"));
     expect(await readings("A **a \\*b c** d")).toEqual(both("A [bold: a *b c] d"));
