@@ -6053,7 +6053,7 @@ repository:
 
   SelectorScopeAtRule:
     # lookaround: a longer state name that starts with the at-rule's name
-    # (`@scope-x`, `@scope_x(a)`, `@scope²(a)`) stays `SimpleSelectorFunction`'s or
+    # (`@scope_x`, `@scope_x(a)`, `@scope²(a)`) stays `SimpleSelectorFunction`'s or
     # `UnassignedSelectorAttribute`'s, which must come after this rule since
     # they also read `@scope(`. The `end:` closes the prelude before an `@`
     # that `SelectorAtRulePreludeText` leaves, so the key reads the state
@@ -6074,7 +6074,7 @@ repository:
 
   SelectorSupportsAtRule:
     # lookaround: as for `SelectorScopeAtRule`, a longer state name
-    # (`@supports-x`) stays `SimpleSelectorFunction`'s or
+    # (`@supports_x`) stays `SimpleSelectorFunction`'s or
     # `UnassignedSelectorAttribute`'s, and the prelude ends where
     # `SelectorScopeAtRule`'s does.
     begin: ([@])(supports)(?!{{SELECTOR_WORD_GOES_ON}})
@@ -6138,8 +6138,8 @@ repository:
   SelectorAtRule:
     # lookaround: as for `SelectorScopeAtRule`, a longer state name
     # (`@container_size(sm)`, `@media_x`) stays `SimpleSelectorFunction`'s or
-    # `UnassignedSelectorAttribute`'s. The list's own end lets a `-` go on.
-    # The prelude ends where `SelectorScopeAtRule`'s does.
+    # `UnassignedSelectorAttribute`'s. The prelude ends where
+    # `SelectorScopeAtRule`'s does.
     begin: ([@])({{SELECTOR_AT_RULE_NAMES}})(?!{{SELECTOR_WORD_GOES_ON}})
     beginCaptures:
       1:
@@ -6490,13 +6490,14 @@ repository:
     end: (?=$|.)
 
   SimpleSelectorFunction:
-    begin: ([@])({{SPARKLE_NAME}})?(?=[(])
+    begin: ([@])({{SPARKLE_HYPHEN_JOINED}}|{{SPARKLE_NAME}})?(?=[(])
     beginCaptures:
       1:
         patterns:
           - { include: "#SelectorStateOperator" }
       2:
         patterns:
+          - { include: "#LuauSparkleHyphenatedName" }
           - { include: "#SelectorStateName" }
     patterns:
       - { include: "#LuauComment" }
@@ -6551,6 +6552,7 @@ repository:
       - { include: "#LuauComment" }
       - { include: "#LuauSparkleElementClass" }
       - { include: "#SelectorPropertyNamePart" }
+      - { include: "#LuauSparkleHyphenatedName" }
       - { include: "#ComponentName" }
       - { include: "#PunctuationComma" }
     applyEndPatternLast: true
@@ -6694,6 +6696,7 @@ repository:
       - { include: "#LuauComment" }
       - { include: "#LuauSparkleElementClass" }
       - { include: "#SelectorPropertyNamePart" }
+      - { include: "#LuauSparkleHyphenatedName" }
       - { include: "#ComponentName" }
       - { include: "#PunctuationComma" }
       - { include: "#IllegalChar" }
@@ -6732,13 +6735,14 @@ repository:
           - { include: "#PunctuationParenClose" }
 
   AssignedBracedStyleAttribute:
-    begin: ([#])({{SPARKLE_NAME}})?({{COMPARISON_OPERATOR}})?([=])([{])
+    begin: ([#])({{SPARKLE_HYPHEN_JOINED}}|{{SPARKLE_NAME}})?({{COMPARISON_OPERATOR}})?([=])([{])
     beginCaptures:
       1:
         patterns:
           - { include: "#StyleAttributeOperator" }
       2:
         patterns:
+          - { include: "#LuauSparkleHyphenatedName" }
           - { include: "#StyleAttributeName" }
       3:
         patterns:
@@ -6760,13 +6764,14 @@ repository:
   AssignedQuotedStyleAttribute:
     tag: string
     name: string.quoted.double.view.sd
-    begin: ([#])({{SPARKLE_NAME}})?({{COMPARISON_OPERATOR}})?([=])(["])
+    begin: ([#])({{SPARKLE_HYPHEN_JOINED}}|{{SPARKLE_NAME}})?({{COMPARISON_OPERATOR}})?([=])(["])
     beginCaptures:
       1:
         patterns:
           - { include: "#StyleAttributeOperator" }
       2:
         patterns:
+          - { include: "#LuauSparkleHyphenatedName" }
           - { include: "#StyleAttributeName" }
       3:
         patterns:
@@ -6787,13 +6792,14 @@ repository:
           - { include: "#PunctuationStringClose" }
 
   AssignedUnquotedStyleAttribute:
-    begin: ([#])({{SPARKLE_NAME}})?({{COMPARISON_OPERATOR}})?([=])
+    begin: ([#])({{SPARKLE_HYPHEN_JOINED}}|{{SPARKLE_NAME}})?({{COMPARISON_OPERATOR}})?([=])
     beginCaptures:
       1:
         patterns:
           - { include: "#StyleAttributeOperator" }
       2:
         patterns:
+          - { include: "#LuauSparkleHyphenatedName" }
           - { include: "#StyleAttributeName" }
       3:
         patterns:
@@ -6807,23 +6813,25 @@ repository:
     end: (?={{UNQUOTED_STRING_TERMINATOR}}|[,])
 
   UnassignedStyleAttribute:
-    match: ([#])({{SPARKLE_NAME}})?
+    match: ([#])({{SPARKLE_HYPHEN_JOINED}}|{{SPARKLE_NAME}})?
     captures:
       1:
         patterns:
           - { include: "#StyleAttributeOperator" }
       2:
         patterns:
+          - { include: "#LuauSparkleHyphenatedName" }
           - { include: "#StyleAttributeName" }
 
   AssignedBracedSelectorAttribute:
-    begin: ([@])({{SPARKLE_NAME}})?({{COMPARISON_OPERATOR}})?([=])([{])
+    begin: ([@])({{SPARKLE_HYPHEN_JOINED}}|{{SPARKLE_NAME}})?({{COMPARISON_OPERATOR}})?([=])([{])
     beginCaptures:
       1:
         patterns:
           - { include: "#SelectorStateOperator" }
       2:
         patterns:
+          - { include: "#LuauSparkleHyphenatedName" }
           - { include: "#SelectorStateName" }
       3:
         patterns:
@@ -6845,13 +6853,14 @@ repository:
   AssignedQuotedSelectorAttribute:
     tag: string
     name: string.quoted.double.view.sd
-    begin: ([@])({{SPARKLE_NAME}})?({{COMPARISON_OPERATOR}})?([=])(["])
+    begin: ([@])({{SPARKLE_HYPHEN_JOINED}}|{{SPARKLE_NAME}})?({{COMPARISON_OPERATOR}})?([=])(["])
     beginCaptures:
       1:
         patterns:
           - { include: "#SelectorStateOperator" }
       2:
         patterns:
+          - { include: "#LuauSparkleHyphenatedName" }
           - { include: "#SelectorStateName" }
       3:
         patterns:
@@ -6872,7 +6881,7 @@ repository:
           - { include: "#PunctuationStringClose" }
 
   AssignedUnquotedSelectorAttribute:
-    begin: ([@])({{SPARKLE_NAME}})?({{COMPARISON_OPERATOR}})?([=])
+    begin: ([@])({{SPARKLE_HYPHEN_JOINED}}|{{SPARKLE_NAME}})?({{COMPARISON_OPERATOR}})?([=])
     beginCaptures:
       1:
         patterns:
@@ -6880,6 +6889,7 @@ repository:
       2:
         patterns:
           - { include: "#LuauComment" }
+          - { include: "#LuauSparkleHyphenatedName" }
           - { include: "#SelectorStateName" }
       3:
         patterns:
@@ -6893,13 +6903,14 @@ repository:
     end: (?={{UNQUOTED_STRING_TERMINATOR}})
 
   UnassignedSelectorAttribute:
-    match: ([@])({{SPARKLE_NAME}})?
+    match: ([@])({{SPARKLE_HYPHEN_JOINED}}|{{SPARKLE_NAME}})?
     captures:
       1:
         patterns:
           - { include: "#SelectorStateOperator" }
       2:
         patterns:
+          - { include: "#LuauSparkleHyphenatedName" }
           - { include: "#SelectorStateName" }
 
   StringLiteral:

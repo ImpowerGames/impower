@@ -37,7 +37,49 @@ describe("an authored name holds no hyphen (I-3308)", () => {
     const { program, errors } = compile('define style.plaque {\n  text-color = "white"\n}\n');
     const plaque = (program.context as any)?.style?.["plaque"] ?? {};
     expect(Object.keys(plaque).filter((key) => /text|color/.test(key))).toEqual([]);
-    expect(errors.map((error) => error.line)).toContain(1);
+    expect(errors).toEqual([{ line: 1, text: "text-color" }]);
+  });
+
+  for (const [label, text, line] of [
+    ["in a selector block", 'define style.plaque {\n  (@hovered) {\n    text-color = "white"\n  }\n}\n', 2],
+    ["in a one-line selector block", 'define style.plaque {\n  (@hovered) { text-color = "white" }\n}\n', 1],
+  ] as [string, string, number][]) {
+    test(`a hyphen-joined key ${label} is one error on the name`, () => {
+      expect(compile(text).errors).toEqual([{ line, text: "text-color" }]);
+    });
+  }
+
+  for (const [key, name] of [
+    ["@not(my-el)", "my-el"],
+    ["@is(my-el)", "my-el"],
+    ["@has(my-el)", "my-el"],
+    ["@nth_child(2 of my-el)", "my-el"],
+    ["@speaker-repeated", "speaker-repeated"],
+    ["@screen-size(sm)", "screen-size"],
+    ["@my-state>=2", "my-state"],
+    ["@scope-x", "scope-x"],
+    ["#text-color=white", "text-color"],
+    ["#my-prop=1", "my-prop"],
+    ['#my-prop="a"', "my-prop"],
+  ] as [string, string][]) {
+    test(`\`(${key})\` in a style's selector key is one error on the whole name`, () => {
+      const { program } = compile(`define style.plaque {\n  (${key}) {\n    opacity = 0.5\n  }\n}\n`);
+      const lines = `define style.plaque {\n  (${key}) {`.split("\n");
+      const found = (program.diagnostics?.[URI] ?? []).map((d) => ({
+        severity: d.severity,
+        text: lines[d.range.start.line]?.slice(d.range.start.character, d.range.end.character),
+      }));
+      expect(found).toEqual([{ severity: 1, text: name }]);
+    });
+  }
+
+  test("an old `KIND NAME { … }` header at the top level names the define form", () => {
+    const { program } = compile("theme old_theme as base {\n}\n");
+    const messages = (program.diagnostics?.[URI] ?? [])
+      .filter((d) => d.range.start.line === 0)
+      .map((d) => (typeof d.message === "string" ? d.message : (d.message as any).value));
+    expect(messages.join("\n")).toContain("define theme.old_theme as base { … }");
+    expect(messages.join("\n")).not.toContain("inside a scene or branch");
   });
 
   for (const [prop, name] of [
@@ -91,6 +133,13 @@ describe("an authored name holds no hyphen (I-3308)", () => {
       { line: 1, text: "my-el" },
       { line: 4, text: "my-class" },
     ]);
+  });
+
+  test("underscore names in a style's selector keys and CSS in its functions are error-free", () => {
+    const { errors } = compile(
+      'define style.plaque {\n  (@not(my_el)) {\n    opacity = 0.5\n  }\n  (@nth_child(2 of my_el)) {\n    opacity = 0.5\n  }\n  (@nth_child(-n+3)) {\n    opacity = 0.5\n  }\n  (#text_color=white) {\n    opacity = 0.5\n  }\n  (@media (min-width: 400px)) {\n    opacity = 0.5\n  }\n}\n',
+    );
+    expect(errors).toEqual([]);
   });
 
   test("the underscore spellings are read as props, events, classes and elements", () => {

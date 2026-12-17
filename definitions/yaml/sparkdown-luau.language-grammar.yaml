@@ -795,6 +795,9 @@ variables:
   LUAU_SINGLE_QUOTED_CHAR: (?:[^'\\\r\n]|\\.)
   LUAU_DOUBLE_QUOTED_CHAR: (?:[^"\\\r\n]|\\.)
   LUAU_DEFINE_KEY_VALUE_START: (?:{{LUAU_ASSIGNMENT_OPERATORS}}|[{])
+  # lookaround: LuauCompareOperator reads `==`.
+  LUAU_SINGLE_EQUAL: (?:[=](?![=]))
+  LUAU_HYPHENATED_DEFINE_KEY: (?:{{SPARKLE_HYPHEN_JOINED_ELEMENT_NAME}}{{WS}}*{{LUAU_SINGLE_EQUAL}})
   LUAU_DEFINE_HEADER_TAIL_PART: (?:{{LUAU_DEFINE_HEADER_AS_CLAUSE}}|{{WS}})
   LUAU_DEFINE_HEADER_AS_CLAUSE: (?:as{{LUAU_NAME_END}}{{WS}}*{{LUAU_INHERITANCE_PARENT_NAME}})
   LUAU_DEFINE_HEADER_LINE_REST: (?:{{WS}}*(?:{{LUAU_LINE_COMMENT_START}}|{{LUAU_LINE_END}}))
@@ -1549,7 +1552,7 @@ repository:
           - { include: "#OptionalWhitespace" }
 
   LuauPropertyDefinition:
-    begin: ({{WS}}*)((?:({{LUAU_SCOPE_MODIFIERS}}|{{LUAU_ACCESS_MODIFIERS}}){{LUAU_NOT_BEFORE_DEFINE_KEY_OPERATOR}}({{WS}}*))?({{LUAU_DEFINE_KEYWORD_KEY}})?)(?=(?:{{LUAU_IDENTIFIER}}|\[[^\]\r\n]*\]){{WS}}*{{LUAU_DEFINE_KEY_VALUE_START}}|{{LUAU_DEFINE_LETTER_KEY}}{{WS}}*[{]|\[[^\]\r\n]*\]{{WS}}*{{LUAU_DEFINE_KEY_COLON}}|{{LUAU_AFTER_DEFINE_KEYWORD_KEY}}|{{LUAU_DEFINE_COLON_KEY}}|{{LUAU_DEFINE_PAREN_KEY_FIELD}})
+    begin: ({{WS}}*)((?:({{LUAU_SCOPE_MODIFIERS}}|{{LUAU_ACCESS_MODIFIERS}}){{LUAU_NOT_BEFORE_DEFINE_KEY_OPERATOR}}({{WS}}*))?({{LUAU_DEFINE_KEYWORD_KEY}})?)(?=(?:{{LUAU_IDENTIFIER}}|\[[^\]\r\n]*\]){{WS}}*{{LUAU_DEFINE_KEY_VALUE_START}}|{{LUAU_DEFINE_LETTER_KEY}}{{WS}}*[{]|\[[^\]\r\n]*\]{{WS}}*{{LUAU_DEFINE_KEY_COLON}}|{{LUAU_AFTER_DEFINE_KEYWORD_KEY}}|{{LUAU_DEFINE_COLON_KEY}}|{{LUAU_DEFINE_PAREN_KEY_FIELD}}|{{LUAU_HYPHENATED_DEFINE_KEY}})
     beginCaptures:
       1:
         patterns:
@@ -1571,6 +1574,7 @@ repository:
       - { include: "#LuauBracketKeyAssignment" }
       - { include: "#LuauDefineParenKeyAssignment" }
       - { include: "#LuauPropertyColonAssignment" }
+      - { include: "#LuauHyphenatedKeyAssignment" }
       - { include: "#LuauVariableAssignment" }
       - { include: "#LuauAssignmentOperation" }
       - { include: "#LuauPropertyColonOperation" }
@@ -2201,6 +2205,21 @@ repository:
     tag: invalid
     name: invalid.illegal.sparkle-element.sd
     match: (\S)
+
+  LuauHyphenatedKeyAssignment:
+    # lookaround: the `=` stays unconsumed for `LuauAssignmentOperation`, which reads it with its own captures.
+    begin: ({{SPARKLE_HYPHEN_JOINED_ELEMENT_NAME}})({{WS}}*)(?={{LUAU_SINGLE_EQUAL}})
+    beginCaptures:
+      1:
+        patterns:
+          - { include: "#LuauSparkleHyphenatedName" }
+      2:
+        patterns:
+          - { include: "#OptionalWhitespace" }
+    patterns:
+      - { include: "#LuauAssignmentOperation" }
+    applyEndPatternLast: true
+    end: (?=$|.)
 
   LuauSparkleHyphenatedName:
     tag: invalid
@@ -7049,6 +7068,7 @@ repository:
       - { include: "#LuauSemicolonSeparator" }
       - { include: "#LuauTableIndexDeclaration" }
       - { include: "#LuauTableMethodColon" }
+      - { include: "#LuauHyphenatedKeyAssignment" }
       - { include: "#LuauExpression" }
       - { include: "#ExtraWhitespace" }
       - { include: "#Newline" }

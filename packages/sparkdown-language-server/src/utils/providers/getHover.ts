@@ -17,7 +17,6 @@ import { imageThingsOf } from "@impower/sparkdown/src/attributes/imageFileName";
 import { rasterLayerOfPath } from "@impower/sparkdown/src/attributes/rasterSource";
 import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types/SparkdownNodeName";
 import { MORPH_CLAUSE_DOC, MORPH_FIELD_DOCS } from "@impower/sparkdown/src/compiler/morph/morphSchema";
-import { braceBlockPathAt } from "@impower/sparkdown/src/compiler/utils/braceBlocks";
 import { configDeclarationAt } from "@impower/sparkdown/src/compiler/utils/defineParts";
 import { configCursorAt, configDefineKeyAt } from "./configCursor";
 import { inPlainDefineKey } from "@impower/sparkdown/src/compiler/utils/selectorRefusal";
@@ -311,32 +310,14 @@ const getMorphFieldHover = (
   if (morph?.kind !== "morph") {
     return null;
   }
-  let name: string;
-  let path: string[];
-  let range: { start: Position; end: Position };
-  if (morph.node.name === "LuauDefine") {
-    const cursor = configCursorAt(tree, offset, read);
-    const key = cursor ? configDefineKeyAt(cursor, offset, read) : null;
-    if (!cursor || !key) {
-      return null;
-    }
-    name = key.field.key;
-    path = cursor.path;
-    range = document.range(key.from, key.to);
-  } else {
-    const line = document.getLineText(position.line);
-    const isNameChar = (ch: string | undefined) => !!ch && /[\w]/.test(ch);
-    let start = position.character;
-    let end = position.character;
-    while (isNameChar(line[start - 1])) start -= 1;
-    while (isNameChar(line[end])) end += 1;
-    name = line.slice(start, end);
-    if (!name || !/^[ \t]*(=|\{)/.test(line.slice(end))) {
-      return null;
-    }
-    path = braceBlockPathAt(tree, offset, read)?.path ?? [];
-    range = { start: { line: position.line, character: start }, end: { line: position.line, character: end } };
+  const cursor = configCursorAt(tree, offset, read);
+  const key = cursor ? configDefineKeyAt(cursor, offset, read) : null;
+  if (!cursor || !key) {
+    return null;
   }
+  const name = key.field.key;
+  const path = cursor.path;
+  const range = document.range(key.from, key.to);
   if (path[0] === "layers" && path.length === 1) {
     return null;
   }

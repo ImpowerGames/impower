@@ -9,6 +9,7 @@ import { FAST_TIER_ORIGIN } from "../types/DiagnosticOrigin";
 import { DiagnosticSeverity, type Range, type SparkDiagnostic } from "../types/SparkDiagnostic";
 import { PROJECT_DECIDED_CODES } from "../validators/registry";
 import { TOP_LEVEL_STATEMENT_MESSAGE } from "./declarationOnly";
+import { isConfigDefineKind } from "./defineParts";
 import { diagnosticMarkup } from "./diagnosticMarkup";
 import { LANGUAGE_NAME } from "./languageName";
 import { refusedAtTopLevel } from "./storyAssembly";
@@ -35,12 +36,24 @@ const isPlaced = ({ start, end }: Range): boolean =>
 export const isDecidedByProject = ({ code }: Pick<SparkDiagnostic, "code">): boolean =>
   typeof code === "string" && PROJECT_DECIDED_CODES.has(code);
 
-export function firstLineRange(document: SparkdownDocument, from: number): Range {
+const firstLineText = (document: SparkdownDocument, from: number): string => {
   const text = document.getText();
   const lineEnd = text.indexOf("\n", from);
-  const line = lineEnd < 0 ? text.slice(from) : text.slice(from, lineEnd);
+  return lineEnd < 0 ? text.slice(from) : text.slice(from, lineEnd);
+};
+
+export function firstLineRange(document: SparkdownDocument, from: number): Range {
+  const line = firstLineText(document, from);
   const start = document.positionAt(from + line.length - line.trimStart().length);
   return { start, end: { line: start.line, character: start.character + line.trim().length } };
+}
+
+const KIND_FIRST_HEADER = /^[ \t]*([_\p{L}][0-9_\p{L}]*)[ \t]+([_\p{L}][0-9_\p{L}]*)((?:[ \t]+as[ \t]+[_\p{L}][0-9_\p{L}.]*)?)[ \t]*[{]/u;
+
+function topLevelStatementMessage(line: string): string {
+  const header = KIND_FIRST_HEADER.exec(line);
+  if (!header || !isConfigDefineKind(header[1]!)) return TOP_LEVEL_STATEMENT_MESSAGE;
+  return `a definition starts with \`define\`: write \`define ${header[1]}.${header[2]}${header[3]} { … }\``;
 }
 
 function loweredDiagnostic(uri: string, diagnostic: InkDiagnostic, line: number): SparkDiagnostic | undefined {
@@ -77,7 +90,7 @@ export function statementDiagnostics(
       range,
       severity: DiagnosticSeverity.Error,
       code: TOP_LEVEL_STATEMENT_CODE,
-      message: diagnosticMarkup(TOP_LEVEL_STATEMENT_MESSAGE),
+      message: diagnosticMarkup(topLevelStatementMessage(firstLineText(document, from))),
       relatedInformation: [{ location: { uri, range }, message: "" }],
       source: LANGUAGE_NAME,
     });
