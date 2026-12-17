@@ -13,7 +13,7 @@ describe("a malformed escape in a string is reported once", () => {
   });
 
   test("in a function body", () => {
-    expect(malformed('function run()\nreturn "a\\x"\n}\n')).toHaveLength(1);
+    expect(malformed('function run()\nreturn "a\\x"\nend\n')).toHaveLength(1);
   });
 
   test("two strings with bad escapes each keep their own report", () => {

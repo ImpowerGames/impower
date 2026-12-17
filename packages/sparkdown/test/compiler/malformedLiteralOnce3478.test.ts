@@ -25,14 +25,14 @@ describe("a malformed literal is reported once (#3478)", () => {
     ["a braced define value", "define style.card { padding = 16px }\n", ["0:30-0:34 Malformed number"]],
     ["each entry of a braced value", "define character.hero {\n  size = {16px, 3em}\n}\n", ["1:10-1:14 Malformed number", "1:16-1:19 Malformed number"]],
     ["a bracket key, which only the validator reports", "define character.hero {\n  [16px] = 2\n}\n", ["1:3-1:7 Malformed number"]],
-    ["an interpolation in story text", "scene start\n  Hello {16px} there\n}\n", ["1:9-1:13 Malformed number"]],
+    ["an interpolation in story text", "scene start\n  Hello {16px} there\nend\n", ["1:9-1:13 Malformed number"]],
     ["an unfinished string", "define character.hero {\n  name = 'abc\n}\n", ["1:9-1:13 Malformed string; did you forget to finish it?"]],
     [
       "a 64-bit integer literal",
       "define character.hero {\n  size = 16i\n}\n",
       ["1:9-1:12 Luau 64-bit integer literals are not supported in Sparkdown"],
     ],
-    ["a function body", "function f()\n  return 16px\n}\n", ["1:9-1:13 Malformed number"]],
+    ["a function body", "function f()\n  return 16px\nend\n", ["1:9-1:13 Malformed number"]],
   ])("%s", (_label, text, expected) => {
     expect(literalErrors(text)).toEqual(expected);
   });
