@@ -1,5 +1,8 @@
+import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { describe, expect, test } from "vitest";
 import GRAMMAR_DEFINITION from "../../language/sparkdown.language-grammar.json";
+import { SparkdownDocument } from "../../src/compiler/classes/SparkdownDocument";
+import { readPropertyKey } from "../../src/compiler/utils/definitionDeclarationAt";
 import { compileSource } from "./compileSnapshot";
 import { errors, expectIncrementalEqualsCold } from "./defineReadings";
 import { parseSource } from "./grammarSnapshot";
@@ -58,15 +61,9 @@ describe("a define KIND.NAME brace body reads as the form it replaces (I-3610)",
   });
 
   test("a non-ASCII key is a property, as an ASCII one is", () => {
-    const theme = (key: string) => {
-      const entries = compileSource(`define theme.t {\n  ${key} = 2\n  tail = 3\n}\n${STORY}`);
-      const read = (e: { block?: { context?: any } }) => e.block?.context?.["theme"]?.["t"];
-      const entry = entries.find(read);
-      return entry ? read(entry) : undefined;
-    };
-    const { a, ...ascii } = theme("a");
+    const { a, ...ascii } = themeKeys("  a = 2\n  tail = 3\n");
     expect(a).toBe(2);
-    expect(theme("名")).toEqual({ ...ascii, 名: 2 });
+    expect(themeKeys("  名 = 2\n  tail = 3\n")).toEqual({ ...ascii, 名: 2 });
     expect(errorsOf("define theme.t {\n  名 = 2\n  tail = 3\n}\n")).toEqual([]);
   });
 
@@ -75,14 +72,32 @@ describe("a define KIND.NAME brace body reads as the form it replaces (I-3610)",
     expect(errorsOf(`define theme.t {\n  ${key} = 2\n  tail = 3\n}\n`)).toEqual([]);
   });
 
-  test("a non-ASCII key opens a nested block, as an ASCII one does", () => {
-    expect(themeKeys("  名 {\n    子 = 1\n  }\n  tail = 3\n")).toEqual({ ...themeKeys("  tail = 3\n"), 名: { 子: 1 } });
-    expect(errorsOf("define theme.t {\n  名 {\n    子 = 1\n  }\n  tail = 3\n}\n")).toEqual([]);
+  test.each(["elseé", "elseifé", "untilé", "endé"])("a nested block keeps a non-ASCII key that begins with a closer's letters: %s", (key) => {
+    expect(themeKeys(`  sub {\n    ${key} = 2\n    tail = 3\n  }\n`)).toEqual({ ...themeKeys(""), sub: { [key]: 2, tail: 3 } });
+    expect(errorsOf(`define theme.t {\n  sub {\n    ${key} = 2\n    tail = 3\n  }\n}\n`)).toEqual([]);
+  });
+
+  test.each(["名", "café"])("a non-ASCII key opens a nested block, as an ASCII one does: %s", (key) => {
+    expect(themeKeys(`  ${key} {\n    子 = 1\n  }\n  tail = 3\n`)).toEqual({ ...themeKeys("  tail = 3\n"), [key]: { 子: 1 } });
+    expect(errorsOf(`define theme.t {\n  ${key} {\n    子 = 1\n  }\n  tail = 3\n}\n`)).toEqual([]);
+  });
+
+  test.each(["名", "café"])("a nested block's non-ASCII key reads as its declaration key: %s", (key) => {
+    const source = `define theme.t {\n  ${key} {\n    子 = 1\n  }\n}\n`;
+    const property = getDescendent("LuauPropertyDefinition", parseSource(source).topNode);
+    expect(readPropertyKey(new SparkdownDocument("file:///main.sd", "sparkdown", 1, source), property!)).toBe(key);
+  });
+
+  test.each([
+    ["define X {\n  sub {\n    y =\n      local z = 1\n  }\n}\n", ["3:6-3:11 Expected identifier when parsing expression, got 'local'"]],
+    ["define config.ui {\n  y =\n    local z = 1\n}\n", ["2:4-2:9 Expected identifier when parsing expression, got 'local'"]],
+  ] as const)("a value on the line after = in a nested block or a config define is no field on the = line: %j", (source, expected) => {
+    expect(errorsOf(source)).toEqual([...expected]);
   });
 
   test("an ASCII key before a non-ASCII space stays an ordinary name", () => {
-    const source = "define theme.t {\n  a = 2\n}\n";
-    const names = nodeNamesIn(source, "a = 2");
+    const source = "define theme.t {\n  a\u00A0= 2\n}\n";
+    const names = nodeNamesIn(source, "a\u00A0= 2");
     expect(names).toContain("LuauVariableName");
     expect(names).not.toContain("LuauDefineKeywordKey");
   });
@@ -95,8 +110,8 @@ describe("a define KIND.NAME brace body reads as the form it replaces (I-3610)",
     expect(performance.now() - started).toBeLessThan(500);
   });
 
-  test("a quoted ) inside a parenthesised rule key ends nothing", () => {
-    const source = `define style.card {\n  (@container style(--label: 'width: sm )')) {\n    color = "red"\n  }\n}\n`;
+  test.each(["'width: sm )'", '"width: sm )"', "'width: \\' )'"])("a quoted ) inside a parenthesised rule key ends nothing: %s", (quoted) => {
+    const source = `define style.card {\n  (@container style(--label: ${quoted})) {\n    color = "red"\n  }\n}\n`;
     expect(errorsOf(source)).toEqual([]);
     expectIncrementalEqualsCold(`${source}${STORY}`);
   });

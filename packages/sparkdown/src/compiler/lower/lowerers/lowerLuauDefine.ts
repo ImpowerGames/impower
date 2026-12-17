@@ -465,7 +465,7 @@ export function lowerLuauDefine(
         if (end !== null) {
           while (child.nextSibling && child.nextSibling.from < end) child = child.nextSibling;
         }
-        openLine = ctx.lineNumber(child.from + ctx.read(child.from, Math.max(end ?? child.to, child.to)).trimEnd().length - 1);
+        openLine = fieldEndLine(child.from, Math.max(end ?? child.to, child.to), ctx);
         child = child.nextSibling;
         continue;
       } else if (!isBlockTrivia(child)) {
@@ -928,6 +928,10 @@ export function reportUnseparated(at: SyntaxNode, ctx: LowerContext): void {
   });
 }
 
+export function fieldEndLine(from: number, to: number, ctx: LowerContext): number {
+  return ctx.lineNumber(Math.max(from, from + ctx.read(from, to).trimEnd().length - 1));
+}
+
 export function reportUnclosedBlock(block: SyntaxNode, ctx: LowerContext): void {
   if (blockIsClosed(block)) return;
   const open = blockOpenBrace(block);
@@ -973,7 +977,7 @@ function lowerDefineBlock(block: SyntaxNode, ctx: LowerContext): ObjectExpressio
       }
       const end = prop ? (prop.value ? rangeOf(prop.value.expr.location, ctx).to : child.to) : readEnd;
       if (end !== null) child = skipThrough(child, end);
-      openLine = ctx.lineNumber(child.to);
+      openLine = fieldEndLine(child.from, child.to, ctx);
     } else if (child.name === "LuauDefineBlock") {
       startEntry(child);
       entries.push(new ObjectExpressionEntry(index++, lowerDefineBlock(child, ctx)));
