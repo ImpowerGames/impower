@@ -28,7 +28,7 @@ const errorsOf = (text: string): string[] => {
   const program = compiler.compile({ textDocument: { uri: URI } }).program;
   return (program.diagnostics?.[URI] ?? [])
     .filter((d) => d.severity === 1)
-    .map((d) => d.message);
+    .map((d) => (typeof d.message === "string" ? d.message : d.message.value));
 };
 
 describe("a define's as parent declared under a subtype of its kind", () => {
