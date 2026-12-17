@@ -70,19 +70,58 @@ describe("a story edit keeps the context base when no context statement changed 
     expect(session.compiler.validationWorkStats["populateStyleImages"]).toMatchObject({ evaluated: 0, reused: coldWork.evaluated });
     expect(results(edited)).toEqual(cold(session));
 
+    session.replace('color = "red"', 'color = "blue"');
+    const recolored = session.compile();
+    expect(session.compiler.contextBaseBuilds).toBe(2);
+    expect(recolored.context?.["style"]).not.toBe(edited.context?.["style"]);
+    expect(session.compiler.validationWorkStats["populateStyleImages"]!.evaluated).toBe(coldWork.evaluated);
+    expect(results(recolored)).toEqual(cold(session));
+
     session.replace('"bg"', '"none"');
     const restyled = session.compile();
     expect(session.compiler.validationWorkStats["populateStyleImages"]!.evaluated).toBe(coldWork.evaluated);
-    expect(restyled.context?.["style"]).not.toBe(first.context?.["style"]);
+    expect(restyled.context?.["style"]).not.toBe(recolored.context?.["style"]);
     expect(restyled.styleImages?.["card"]).toEqual({});
     expect(results(restyled)).toEqual(cold(session));
   });
 
-  test("an edit above the context statements rebuilds the context base and matches a fresh compile", () => {
+  test.each([
+    ["a longer word", "lightning"],
+    ["a word of the same length", "whistle"],
+  ])("a story edit above the context statements to %s matches a fresh compile", (_name, word) => {
     const session = openProject([...STORY, ...STYLES].join("\n"));
     session.compile();
-    session.replace("thunder", "lightning");
+    session.replace("thunder", word);
+    expect(results(session.compile())).toEqual(cold(session));
+  });
+
+  test("a same-length edit between two context statements rebuilds the context base", () => {
+    const session = openProject(['define style.first { color = "red" }', "local a = 1", 'define style.second { color = "blue" }', ""].join("\n"));
+    const first = session.compile();
+    session.replace("local a = 1", "local b = 1");
     const edited = session.compile();
+    expect(session.compiler.contextBaseBuilds).toBe(2);
+    expect(edited.context?.["style"]).not.toBe(first.context?.["style"]);
+    expect(results(edited)).toEqual(cold(session));
+  });
+
+  test.each([
+    [
+      "renames a function a define calls",
+      ["define character.hero {", '  name = "Hero"', "  function greet()", "    return helper()", "  end", "}", "", "function helper()", '  return "hi"', "end", ""],
+      ["function helper()", "function other1()"],
+    ],
+    [
+      "renames a local a define reads",
+      ["define character.hero {", '  name = "Hero"', "  function greet()", "    return x", "  end", "}", "", "local x = 1", ""],
+      ["local x = 1", "local y = 1"],
+    ],
+  ])("an edit below a define that %s rebuilds the context base", (_name, lines, [find, by]) => {
+    const session = openProject(lines.join("\n"));
+    session.compile();
+    session.replace(find!, by!);
+    const edited = session.compile();
+    expect(session.compiler.contextBaseBuilds).toBe(2);
     expect(results(edited)).toEqual(cold(session));
   });
 
