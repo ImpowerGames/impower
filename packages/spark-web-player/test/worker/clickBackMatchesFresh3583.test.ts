@@ -283,7 +283,7 @@ async function shownAfter(text: string, clicks: readonly string[], allFull = fal
     }
     await h.select(lineIn(text, click));
     await settle(40);
-    const now = new Set(h.overlay.querySelectorAll(".backdrop span.instance"));
+    const now = new Set(h.overlay.querySelectorAll("span.instance"));
     for (const el of now) {
       if (gone.has(el)) {
         returned.add(el);
@@ -296,9 +296,11 @@ async function shownAfter(text: string, clicks: readonly string[], allFull = fal
     }
     onScreen = now;
   }
+  const screen = atRest(h.snapshotDOM());
   const shown = {
     path: (h.workerState.player as any).lastDisplayPath?.(),
-    backdrop: find(atRest(h.snapshotDOM()), "backdrop"),
+    screen,
+    backdrop: find(screen, "backdrop"),
     returned: [...returned].filter((el) => onScreen.has(el)).map((el) => el.outerHTML.slice(0, 80)),
   };
   harnesses.splice(harnesses.indexOf(h), 1);
@@ -345,8 +347,8 @@ describe("a click back to an earlier line shows what a fresh open of it shows (I
     const allFull = await shownAfter(GENERATED, GENERATED_WALK, true);
     expect(walked.path).toMatchObject({ beatOnly: false });
     expect(allFull.path).toMatchObject({ beatOnly: false });
-    expect(walked.backdrop).toEqual(fresh.backdrop);
-    expect(allFull.backdrop).toEqual(fresh.backdrop);
+    expect(walked.screen).toEqual(fresh.screen);
+    expect(allFull.screen).toEqual(fresh.screen);
     expect(walked.returned).toEqual([]);
     expect(allFull.returned).toEqual([]);
   }, 240_000);

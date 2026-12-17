@@ -1030,6 +1030,14 @@ export default class UIManager extends Manager {
     }
   }
 
+  protected removePicture(el: HTMLElement) {
+    this.releaseMovies(el);
+    this.morphs?.releaseWithin(el);
+    endTravelsWithin(el);
+    this.forgetIdsWithin(el);
+    el.remove();
+  }
+
   protected removeElementById(id: string) {
     const el = this._elements.get(id) ?? this.getElement(id);
     if (el) {
@@ -5037,11 +5045,7 @@ export default class UIManager extends Manager {
       if (shown.includes(el)) {
         this._clearing.add(el);
       } else {
-        this.releaseMovies(el);
-        this.morphs?.releaseWithin(el);
-        endTravelsWithin(el);
-        this.forgetIdsWithin(el);
-        el.remove();
+        this.removePicture(el);
       }
     }
     if (
@@ -5064,11 +5068,7 @@ export default class UIManager extends Manager {
     this._clearingTimer = undefined;
     for (const el of this._clearing) {
       if (el.isConnected) {
-        this.releaseMovies(el);
-        this.morphs?.releaseWithin(el);
-        endTravelsWithin(el);
-        this.forgetIdsWithin(el);
-        el.remove();
+        this.removePicture(el);
       }
     }
     this._clearing.clear();
@@ -5510,13 +5510,6 @@ export default class UIManager extends Manager {
         }),
       ]);
     };
-    const destroy = (el: HTMLElement) => {
-      this.releaseMovies(el);
-      this.morphs?.releaseWithin(el);
-      endTravelsWithin(el);
-      this.forgetIdsWithin(el);
-      el.remove();
-    };
     for (const el of outgoing) {
       this.freezeWhenExitStarts(el, exiting.get(el) ?? []);
     }
@@ -5530,7 +5523,7 @@ export default class UIManager extends Manager {
       });
     }
     const removals = [
-      ...toDestroy.map((el) => exitsEnded(exitsOf(el)).then(() => destroy(el))),
+      ...toDestroy.map((el) => exitsEnded(exitsOf(el)).then(() => this.removePicture(el))),
       ...[...hiddenMovies].map(([video, exits]) =>
         exitsEnded(exits).then(() => {
           const span = video.closest("span.instance");
