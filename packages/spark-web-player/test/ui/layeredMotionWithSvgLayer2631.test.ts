@@ -72,7 +72,7 @@ const CHOMP = `define morph.chomp {
 
 const source = (assets: string) => `${LIFT}
 ${CHOMP}
-define layered_image.kit {
+define layeredimage.kit {
   assets = {
 ${assets}
   }

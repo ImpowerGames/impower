@@ -32,7 +32,7 @@ describe("portrait asset review regressions", () => {
     const program = compile([asset("mia/90 body.png"), asset("max/90 body.png")]);
     expect(collisions(program)).toEqual([]);
     for (const name of ["mia", "max"]) {
-      expect(resolveImageLayers(program.context, program.context?.["layered_image"]?.[name])[0]?.src)
+      expect(resolveImageLayers(program.context, program.context?.["layeredimage"]?.[name])[0]?.src)
         .toContain(`/${name}/90 body.png`);
     }
   });
@@ -43,8 +43,8 @@ describe("portrait asset review regressions", () => {
     const reverse = compile([...assets].reverse());
     expect(collisions(first).length).toBeGreaterThanOrEqual(2);
     expect(collisions(reverse).length).toBeGreaterThanOrEqual(2);
-    expect(first.context?.["layered_image"]?.["mia"]?.uri)
-      .toBe(reverse.context?.["layered_image"]?.["mia"]?.uri);
+    expect(first.context?.["layeredimage"]?.["mia"]?.uri)
+      .toBe(reverse.context?.["layeredimage"]?.["mia"]?.uri);
   });
 
   it("diagnoses an ordinary image sharing a generated portrait name", () => {
@@ -54,9 +54,9 @@ describe("portrait asset review regressions", () => {
 
   it("an authored layered image remains an intentional override", () => {
     const program = compile([asset("plain.png"), asset("mia/90 body.png")],
-      "define layered_image.mia {\n  assets = { plain }\n}\n");
+      "define layeredimage.mia {\n  assets = { plain }\n}\n");
     expect(collisions(program)).toEqual([]);
-    expect(resolveImageLayers(program.context, program.context?.["layered_image"]?.["mia"])[0]?.src)
+    expect(resolveImageLayers(program.context, program.context?.["layeredimage"]?.["mia"])[0]?.src)
       .toContain("plain.png");
   });
 
@@ -64,7 +64,7 @@ describe("portrait asset review regressions", () => {
     const vocabulary = buildSVGAttributeVocabulary('<svg><g data-name="hat.on"/></svg>');
     const context = { image: { mia: { $type: "image", $name: "mia", ext: "svg",
       src: "/file:/local/assets/mia.svg?v=1", attribute_vocabulary: vocabulary } },
-      filtered_image: { "mia:hat": { $type: "filtered_image", $name: "mia:hat",
+      filteredimage: { "mia:hat": { $type: "filteredimage", $name: "mia:hat",
         image: { $type: "image", $name: "mia" }, attributes: ["hat"] } } };
     expect(resolveImageItems({ context }, ["mia:hat"])).toHaveLength(1);
     expect(resolveImageItems({ context }, ["mia~hat"])).toEqual([]);

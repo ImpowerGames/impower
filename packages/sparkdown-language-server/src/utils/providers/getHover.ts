@@ -414,7 +414,7 @@ const getPictureFiles = (
   struct: any,
 ): string[] => {
   const root = resolveImageRoot(context, struct);
-  if (root?.$type !== "layered_image" || typeof root.uri !== "string") {
+  if (root?.$type !== "layeredimage" || typeof root.uri !== "string") {
     return [];
   }
   const portraitFiles = getPortraitFolderFiles(context, root);

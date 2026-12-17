@@ -75,7 +75,7 @@ const CHOMP = `define morph.chomp {
 
 const SOURCE = `${LIDS}
 ${CHOMP}
-define layered_image.kit {
+define layeredimage.kit {
   assets = {
     ["base"] = base_file,
     ["lids.on"] = bunny,

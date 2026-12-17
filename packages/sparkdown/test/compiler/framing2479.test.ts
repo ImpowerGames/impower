@@ -24,7 +24,7 @@ function compiled(text: string) {
         message: typeof d.message === "string" ? d.message : d.message.value,
       };
     })
-    .filter((d) => !/^Cannot find (?:image|audio|channel|layered_audio)/.test(d.message) && !d.message.startsWith(NO_END));
+    .filter((d) => !/^Cannot find (?:image|audio|channel|layeredaudio)/.test(d.message) && !d.message.startsWith(NO_END));
   return { program, found };
 }
 

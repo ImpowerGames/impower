@@ -21,17 +21,17 @@ const compile = (text: string) => {
 };
 
 describe("OOP define non-scalar context emission", () => {
-  test("a layered_image `assets` table emits {$type,$name} references", () => {
-    const result = compile(`define layered_image.bg_print_shop {
+  test("a layeredimage `assets` table emits {$type,$name} references", () => {
+    const result = compile(`define layeredimage.bg_print_shop {
   assets = {
     bg_int_print_shop_night__base,
     bg_int_print_shop_night__prop,
   }
 }
 `);
-    const li = result.program.context?.["layered_image"]?.["bg_print_shop"];
+    const li = result.program.context?.["layeredimage"]?.["bg_print_shop"];
     expect(li).toBeDefined();
-    expect(li!["$type"]).toBe("layered_image");
+    expect(li!["$type"]).toBe("layeredimage");
     expect(li!["$name"]).toBe("bg_print_shop");
     expect(li!["assets"]).toEqual([
       { $type: "", $name: "bg_int_print_shop_night__base" },
@@ -54,14 +54,14 @@ describe("OOP define non-scalar context emission", () => {
   });
 
   test("a nested keyed table emits as a JS object", () => {
-    const result = compile(`define layered_image.ui_panel {
+    const result = compile(`define layeredimage.ui_panel {
   assets = {
     base = bg_base,
     overlay = bg_overlay,
   }
 }
 `);
-    const li = result.program.context?.["layered_image"]?.["ui_panel"];
+    const li = result.program.context?.["layeredimage"]?.["ui_panel"];
     expect(li!["assets"]).toEqual({
       base: { $type: "", $name: "bg_base" },
       overlay: { $type: "", $name: "bg_overlay" },
@@ -69,7 +69,7 @@ describe("OOP define non-scalar context emission", () => {
   });
 
   test("a define whose table holds DOTTED struct refs still compiles to a runnable story", (context) => {
-    const source = `define layered_audio.mus_a_group {
+    const source = `define layeredaudio.mus_a_group {
   assets = {
     audio.mus_a_bass,
     audio.mus_a_flute,
@@ -82,7 +82,7 @@ scene start
 end
 `;
     const result = compile(source);
-    const la = result.program.context?.["layered_audio"]?.["mus_a_group"];
+    const la = result.program.context?.["layeredaudio"]?.["mus_a_group"];
     expect(la!["assets"]).toEqual([
       { $type: "audio", $name: "mus_a_bass" },
       { $type: "audio", $name: "mus_a_flute" },
@@ -97,14 +97,14 @@ end
   });
 
   test("a SCALAR bare reference emits a {$type,$name} object, not a string", () => {
-    const result = compile(`define filtered_image.bunny_angry {
+    const result = compile(`define filteredimage.bunny_angry {
   image = bunny_realization
   attributes = {
     "angry",
   }
 }
 `);
-    const fi = result.program.context?.["filtered_image"]?.["bunny_angry"];
+    const fi = result.program.context?.["filteredimage"]?.["bunny_angry"];
     expect(fi).toBeDefined();
     expect(fi!["image"]).toEqual({ $type: "", $name: "bunny_realization" });
     expect(fi!["attributes"]).toEqual(["angry"]);

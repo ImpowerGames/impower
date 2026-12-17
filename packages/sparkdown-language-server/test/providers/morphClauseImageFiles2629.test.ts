@@ -33,7 +33,7 @@ const MORPHS = `${speech("talk", "mouth", "closed", "open")}
 ${speech("chatter", "lids", "off", "on")}
 `;
 
-const DEFINES = `define layered_image.jaw {
+const DEFINES = `define layeredimage.jaw {
   assets = {
     ["lids.on"] = overlay,
   }
@@ -71,7 +71,7 @@ describe("completion after `morph` on pictures made of image files (#2629)", () 
       data: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 30"><rect data-name="mouth.closed default" width="40" height="30"/><circle data-name="mouth.open" cx="20" cy="15" r="10"/></svg>',
     };
     const smile = `define morph.smile {\n  blend = "cut"\n  keyframes {\n    (from) {\n      mouth {\n        state = "closed"\n      }\n    }\n    (to) {\n      mouth {\n        state = "open"\n      }\n    }\n  }\n}\n`;
-    const define = `define layered_image.masked {\n  assets = {\n    ["base"] = face,\n    ["lids.on"] = overlay,\n  }\n}\n`;
+    const define = `define layeredimage.masked {\n  assets = {\n    ["base"] = face,\n    ["lids.on"] = overlay,\n  }\n}\n`;
     const source = `${speech("chatter", "lids", "off", "on")}\n${smile}\n${define}\nscene start\n  [[masked morph |]]\nend\n`;
     const compiler = new SparkdownCompiler();
     const uri = "file:///proj/main.sd";

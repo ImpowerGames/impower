@@ -35,12 +35,12 @@ describe("raster portraits from numbered image folders", () => {
 
   it("creates independent folder images and applies defaults with lowest number on top", () => {
     const context = compile().context!;
-    expect(context["layered_image"]?.["mia"]).toBeDefined();
-    expect(resolveImageLayers(context, context["layered_image"]?.["mia"]).map(l => l.src)).toEqual([
+    expect(context["layeredimage"]?.["mia"]).toBeDefined();
+    expect(resolveImageLayers(context, context["layeredimage"]?.["mia"]).map(l => l.src)).toEqual([
       "/file:/local/assets/mia/90 body.png?v=1",
       "/file:/local/assets/mia/30 face.neutral default.png?v=1",
     ]);
-    expect(resolveImageLayers(context, context["layered_image"]?.["office"]).map(l => l.src)).toEqual([
+    expect(resolveImageLayers(context, context["layeredimage"]?.["office"]).map(l => l.src)).toEqual([
       "/file:/local/assets/office/90 room.png?v=1",
       "/file:/local/assets/office/20 door.closed default.png?v=1",
     ]);
@@ -48,9 +48,9 @@ describe("raster portraits from numbered image folders", () => {
 
   it("selects multiple attributes without retaining inactive alternatives", () => {
     const context = compile().context!;
-    const look = { $type: "filtered_image", $name: "party", image: { $type: "layered_image", $name: "mia" }, attributes: ["happy", "hat"] };
-    context["filtered_image"] ??= {};
-    context["filtered_image"]["party"] = look;
+    const look = { $type: "filteredimage", $name: "party", image: { $type: "layeredimage", $name: "mia" }, attributes: ["happy", "hat"] };
+    context["filteredimage"] ??= {};
+    context["filteredimage"]["party"] = look;
     expect(resolveImageLayers(context, look).map(l => l.src)).toEqual([
       "/file:/local/assets/mia/90 body.png?v=1",
       "/file:/local/assets/mia/30 face.happy.png?v=1",
@@ -58,9 +58,9 @@ describe("raster portraits from numbered image folders", () => {
     ]);
   });
 
-  it("lets an explicit layered_image override its folder", () => {
-    const context = compile("define layered_image.mia {\n  assets = { background }\n}\n").context!;
-    expect(resolveImageLayers(context, context["layered_image"]?.["mia"]).map(l => l.src)).toEqual([
+  it("lets an explicit layeredimage override its folder", () => {
+    const context = compile("define layeredimage.mia {\n  assets = { background }\n}\n").context!;
+    expect(resolveImageLayers(context, context["layeredimage"]?.["mia"]).map(l => l.src)).toEqual([
       "/file:/local/assets/background.png?v=1",
     ]);
   });

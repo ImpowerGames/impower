@@ -189,7 +189,7 @@ export class AudioAssetCatalog implements AudioCatalogPort {
     const compiled = type
       ? getContextEntry(context, type, name)
       : getContextEntry(context, "audio", name) ||
-        getContextEntry(context, "layered_audio", name) ||
+        getContextEntry(context, "layeredaudio", name) ||
         getContextEntry(context, "synth", name);
     if (!compiled || typeof compiled !== "object") {
       return [];

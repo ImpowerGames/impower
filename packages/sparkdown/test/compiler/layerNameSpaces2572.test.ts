@@ -137,7 +137,7 @@ describe("a layer file in a portrait folder starts with digits and a space (#257
     const program = compile([`${P}/mia/90_body.png`], scene());
     expect(workspace.getFileName(`${P}/mia/90_body.png`)).toBe("90_body");
     expect(Object.keys(program.context?.["image"] ?? {})).toContain("90_body");
-    expect(Object.keys(program.context?.["layered_image"] ?? {})).not.toContain("mia");
+    expect(Object.keys(program.context?.["layeredimage"] ?? {})).not.toContain("mia");
     expect(warnings(program)).toEqual([]);
   });
 

@@ -6,7 +6,7 @@ import type { Synth } from "./Synth";
 
 export interface AudioBuiltins {
   audio: Record<string, Audio>;
-  layered_audio: Record<string, LayeredAudio>;
+  layeredaudio: Record<string, LayeredAudio>;
   synth: Record<string, Synth>;
   mixer: Record<string, Mixer>;
   channel: Record<string, Channel>;
