@@ -262,7 +262,7 @@ describe("an element rebuilt by an if change inside stream entries in Play (#362
     expect(badges.map((el: any) => written(h, el.id).attributes["data-x"])).toEqual(["1", "1"]);
   });
 
-  test("keeps a style written to every entry after the older one stopped waiting", async () => {
+  test("keeps a style written to every entry where the entry already saved a style for that element", async () => {
     const h = createHarness(ENTRY_IF_SOURCE, 0, { reactive: true, beforeConnect: playing });
     await h.ready;
     const ui: any = h.game.module.ui;
@@ -279,5 +279,22 @@ describe("an element rebuilt by an if change inside stream entries in Play (#362
       "none",
       "inline-block",
     ]);
+  });
+
+  test("loses a style written to every entry where no entry saved a style for that element, until I-3689 saves it per entry", async () => {
+    const h = createHarness(ENTRY_IF_SOURCE, 0, { reactive: true, beforeConnect: playing });
+    await h.ready;
+    const ui: any = h.game.module.ui;
+    h.jumpToFlow("start");
+    await playNextDialogue(h);
+    await playNextDialogue(h);
+    await ui.style.update("badge", { color: "purple" });
+    expect(styleOf(h, "badge")).toEqual([{ color: "purple" }, { color: "purple" }]);
+    const saved = Object.values(ui._state.streams ?? {}).flatMap((stream: any) => Object.values(stream.styles ?? {}));
+    expect(saved.filter((styles: any) => styles["badge"])).toEqual([]);
+    await setFlag(h, false);
+    h.reset();
+    await setFlag(h, true);
+    expect(styleOf(h, "badge")).toEqual([{}, {}]);
   });
 });
