@@ -963,7 +963,7 @@ export default class UIManager extends Manager {
         const cache = this.app.assets?.cache ?? this.app.assetCache;
         if (cache?.hasGivenUp(src)) {
           const failed = cache.stateOf?.(src) === "failed";
-          if (!leftOut.srcs.has(src)) {
+          if (!failed || !leftOut.srcs.has(src)) {
             leftOut.srcs.set(src, failed ? "failed" : "loading");
           }
           this.watchSettles(cache);
@@ -2419,12 +2419,14 @@ export default class UIManager extends Manager {
     clearTimeout(this._reshowTimer);
     this._reshowTimer = undefined;
     this._reshowWanted = false;
-    if (this._reshow) {
-      this._reshow = undefined;
-      const overlay = this.app.overlay;
-      for (const redraw of overlay ? (leftOutOf.get(overlay)?.redraws.values() ?? []) : []) {
-        this.discardRedraw(redraw);
-      }
+    this._reshow = undefined;
+    this.discardRedraws();
+  }
+
+  protected discardRedraws(): void {
+    const overlay = this.app.overlay;
+    for (const redraw of overlay ? (leftOutOf.get(overlay)?.redraws.values() ?? []) : []) {
+      this.discardRedraw(redraw);
     }
   }
 
@@ -2477,6 +2479,11 @@ export default class UIManager extends Manager {
     }
     if (![...redraws.values()].some((redraw) => redraw.prepared)) {
       this._reshow = undefined;
+      for (const layer of [...redraws.keys()]) {
+        if (!layer.active || !layer.span.isConnected) {
+          redraws.delete(layer);
+        }
+      }
       this.discardAllPrepared();
       return;
     }
@@ -2486,6 +2493,7 @@ export default class UIManager extends Manager {
       }
       this._reshow = undefined;
       if (this.busy()) {
+        this.discardRedraws();
         this.reshowWhenIdle();
         return;
       }

@@ -686,7 +686,11 @@ describe("a picture whose file arrives after its line stopped waiting for it sho
       failed.push(src);
       for (const listener of [...listeners]) listener(src);
     };
-    return { cache, arrive, fail, listening: () => listeners.size };
+    const retry = (src: string) => {
+      failed.splice(failed.indexOf(src), 1);
+      loading.add(src);
+    };
+    return { cache, arrive, fail, retry, listening: () => listeners.size };
   }
 
   async function lateSetup(previewing: boolean, files: string[] = [FILE], failed: string[] = [], options: Parameters<typeof setup>[0] = {}) {
@@ -920,6 +924,74 @@ describe("a picture whose file arrives after its line stopped waiting for it sho
     for (const finish of finishes) finish();
     await until(() => t.state() === "1 canvas", "the line shown again");
     expect(t.applied()).toBe(1);
+  });
+
+  test("a failed file retried and shown as still loading turns to could not be read when the retry fails", async () => {
+    const t = await lateSetup(true, [], [FILE]);
+    t.beat([show("nova-stuck", 1)], 21);
+    await until(() => t.state() === "1 unread", "the unread placeholder");
+    t.beat([{ target: "portrait", instant: false, instructions: [] }, words("Elsewhere.")], 40);
+    await until(() => t.applied() === 2 && t.spans().length === 0, "the other line");
+    t.retry(FILE);
+    t.beat([show("nova-stuck", 2)], 21);
+    await until(() => t.applied() === 3 && t.state() === "1 loading", "the loading placeholder of the retry");
+    t.fail(FILE);
+    await until(() => t.state() === "1 unread", "the unread placeholder after the retry failed");
+    expect(t.applied()).toBe(3);
+  });
+
+  test("a re-show that finds a beat in progress once its pictures are drawn lets them go, and shows them once the pipeline is idle", async () => {
+    let held = false;
+    const finishes: (() => void)[] = [];
+    const t = await lateSetup(true, [FILE], [], {
+      load: (src) => (held ? new Promise((resolve) => finishes.push(() => resolve(vector(src)))) : Promise.resolve(vector(src))),
+    });
+    t.beat([show("nova-stuck", 1)], 21);
+    await until(() => t.state() === "1 loading", "the line with the placeholder");
+    const ui = t.ui() as unknown as { busy: () => boolean; drainWaiting: () => void; morphs: { layers: Set<unknown>; layersIn: (root: Element) => unknown[] } };
+    const extra = () => ui.morphs.layers.size - ui.morphs.layersIn(t.h.overlay).length;
+    held = true;
+    t.arrive(FILE);
+    await until(() => finishes.length > 0, "the arrived picture drawing");
+    expect(extra()).toBeGreaterThan(0);
+    const busy = ui.busy.bind(ui);
+    let stalled = true;
+    ui.busy = () => stalled || busy();
+    held = false;
+    for (const finish of finishes) finish();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    await flushMicrotasks(20);
+    expect(t.state()).toBe("1 loading");
+    expect(extra()).toBe(0);
+    stalled = false;
+    ui.drainWaiting();
+    await until(() => t.state() === "1 canvas", "the line shown again");
+    expect(extra()).toBe(0);
+    expect(t.applied()).toBe(1);
+  });
+
+  test("a manager disposed while a re-show waits for a beat in progress leaves no held picture behind", async () => {
+    let held = false;
+    const finishes: (() => void)[] = [];
+    const t = await lateSetup(true, [FILE], [], {
+      load: (src) => (held ? new Promise((resolve) => finishes.push(() => resolve(vector(src)))) : Promise.resolve(vector(src))),
+    });
+    t.beat([show("nova-stuck", 1)], 21);
+    await until(() => t.state() === "1 loading", "the line with the placeholder");
+    const ui = t.ui() as unknown as { busy: () => boolean; onDispose: () => void; morphs: { layers: Set<unknown>; layersIn: (root: Element) => unknown[] } };
+    const morphs = ui.morphs;
+    held = true;
+    t.arrive(FILE);
+    await until(() => finishes.length > 0, "the arrived picture drawing");
+    const busy = ui.busy.bind(ui);
+    ui.busy = () => true;
+    held = false;
+    for (const finish of finishes) finish();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    await flushMicrotasks(20);
+    ui.busy = busy;
+    ui.onDispose();
+    expect(morphs.layers.size - morphs.layersIn(t.h.overlay).length).toBe(0);
   });
 
   test("a manager that is disposed stops listening for arrivals", async () => {
