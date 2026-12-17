@@ -24,6 +24,9 @@ const STATUS_IMAGE: Edit = { uri: DEFINITIONS, find: '  image = "hero_calm"', by
 const HERO_NAME: Edit = { uri: CHARACTERS, find: 'name = "HERO"', by: 'name = "HEROINE"' };
 const GLOVED_LOOK: Edit = { uri: PORTRAITS, find: '  attributes = { "gloves" }', by: '  attributes = { "hat" }' };
 const NEW_TYPE: Edit = { uri: DEFINITIONS, find: "define morph.talk {", by: "define gadget.lamp {\n  glow = 1\n}\n\ndefine morph.talk {" };
+const SIDEKICK = { [CHARACTERS]: '\ndefine character.sidekick as hero {\n  color = "red"\n}\n' };
+const SIDEKICK_UNPARENTED: Edit = { uri: CHARACTERS, find: "define character.sidekick as hero {", by: "define character.sidekick {" };
+const SIDEKICK_REPARENTED: Edit = { uri: CHARACTERS, find: "define character.sidekick {", by: "define character.sidekick as hero {" };
 const TYPE_READER = { [DEFINITIONS]: "\ndefine style.odd_panel as hero_calm {\n}\n" };
 const CHARACTER_DEFAULT = '\ndefine character.$default {\n  color = "red"\n}\n';
 const CHARACTER_DEFAULT_CHANGED: Edit = { uri: CHARACTERS, find: '  color = "red"', by: '  color = "blue"' };
@@ -318,6 +321,24 @@ describe("a definition edit rebuilds only the definitions it changed (#3388)", (
     const after = definitionsOf(compileOf(run.compiler));
     expect(changedDefinitions(before, after)).toContain("image.hero_calm");
     expect(siblings.filter((key) => after.get(key) !== before.get(key))).toEqual([]);
+  });
+
+  test("a define with an `as` parent follows edits to its parent and to its parent name, as a cold compile does", () => {
+    const run = session({ appended: SIDEKICK });
+    const name = () => run.program.context!["character"]!["sidekick"]["name"];
+    expect(name()).toBe("HERO");
+    for (const [edit, expected] of [
+      [HERO_NAME, "HEROINE"],
+      [SIDEKICK_UNPARENTED, ""],
+      [SIDEKICK_REPARENTED, "HEROINE"],
+    ] as const) {
+      const label = `${edit.find} -> ${edit.by}`;
+      run.apply(edit);
+      expect(name(), label).toBe(expected);
+      const cold = run.cold();
+      expect(run.program.context, label).toEqual(cold.context);
+      expect(diagnosticsOf(run.program), label).toEqual(diagnosticsOf(cold));
+    }
   });
 
   test("each compile of a sequence of definition edits gives the diagnostics and context of a cold compile of the same text (#1233)", () => {
