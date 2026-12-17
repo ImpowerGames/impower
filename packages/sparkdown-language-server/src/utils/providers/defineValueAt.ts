@@ -18,16 +18,20 @@ export const NAME_BEFORE = /[\p{L}\p{N}_]*$/u;
 
 export const NAME_AFTER = /^[\p{L}\p{N}_]*/u;
 
-const holdsCode = (node: SyntaxNode, offset: number) =>
-  node.name === "LuauStoryTextInterpolation" &&
-  !(node.lastChild?.name === "LuauStoryTextInterpolation_end" && node.lastChild.to <= offset);
+const INTERPOLATION_NODES = new Set(["LuauStoryTextInterpolation", "LuauBacktickStringInterpolation"]);
 
-export const insideString = (tree: Tree, offset: number) => {
+const holdsCode = (node: SyntaxNode, offset: number) =>
+  INTERPOLATION_NODES.has(node.name) &&
+  !(node.lastChild?.name === `${node.name}_end` && node.lastChild.to <= offset);
+
+export const stringPartAt = (tree: Tree, offset: number): "text" | "code" | undefined => {
   const enclosing = getStack<SparkdownNodeName>(tree, offset, -1).find(
     (node) => STRING_NODES.has(node.name) || holdsCode(node, offset),
   );
-  return enclosing !== undefined && !holdsCode(enclosing, offset);
+  return enclosing && (holdsCode(enclosing, offset) ? "code" : "text");
 };
+
+export const insideString = (tree: Tree, offset: number) => stringPartAt(tree, offset) === "text";
 
 const readsLiteral = (kind: string, field: ConfigField, containerKey: string) =>
   kind === "morph" && (field.kind === "item" ? MORPH_LITERAL_LIST_KEYS.has(containerKey) : field.kind === "field" && MORPH_LITERAL_KEYS.has(field.key));

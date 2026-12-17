@@ -64,7 +64,7 @@ import {
 import { inPlainDefineKey } from "@impower/sparkdown/src/compiler/utils/selectorRefusal";
 import { type ConfigDefineCursor, configCursorAt, textAfterCursor, valueSpacing, wordAfterCursor } from "./configCursor";
 import { addDefineNumberCompletions } from "./defineNumberFormHelp";
-import { insideString } from "./defineValueAt";
+import { stringPartAt } from "./defineValueAt";
 import { addDefineVariableCompletions } from "./defineVariableHelp";
 import {
   type ConfigDefineFieldAt,
@@ -2257,11 +2257,11 @@ const completionsAt = (
     }
   }
 
-  const inValueText = (value: { quote: string | null } | null | undefined) =>
-    !!value && !value.quote && insideString(tree, documentCursorOffset);
+  const valueStringPart = (value: { quote: string | null } | null | undefined) =>
+    value && !value.quote ? stringPartAt(tree, documentCursorOffset) : undefined;
   const pictureCursor = leftStack.some((node) => node.name === "LuauDefine") ? configCursor() : null;
   const pictureTyping = pictureCursor
-    ? pictureCursor.value && !inValueText(pictureCursor.value)
+    ? pictureCursor.value && !valueStringPart(pictureCursor.value)
       ? stylePictureTypingInDefine(pictureCursor.value, pictureCursor.reading.kind, documentCursorOffset, read)
       : undefined
     : stylePictureTypingAt(
@@ -3285,32 +3285,35 @@ const completionsAt = (
     }
 
     const valueTyping = bodyCursor && !insideElementValue(tree, documentCursorOffset) ? bodyCursor.value : null;
-    if (bodyCursor && valueTyping?.key && inValueText(valueTyping)) {
+    const valuePart = valueStringPart(valueTyping);
+    if (bodyCursor && valueTyping?.key && valuePart === "text") {
       return buildCompletions();
     }
     if (bodyCursor && valueTyping?.key) {
       const { key, quote, closed, typedFrom, restTo } = valueTyping;
       const typed = read(typedFrom, documentCursorOffset);
-      if (!quote && DEFINE_VALUE_ASSET_TYPES.has(DEFINE_VALUE_REFERENCE.exec(typed)?.[1] ?? "")) {
+      if (!valuePart && !quote && DEFINE_VALUE_ASSET_TYPES.has(DEFINE_VALUE_REFERENCE.exec(typed)?.[1] ?? "")) {
         addStructAccessPathCompletions(completions, program, typed, typed.length);
         return buildCompletions();
       }
-      const comma = quote && STYLING_DEFINE_TYPES.includes(braceDefine.type) ? typed.lastIndexOf(",") : -1;
-      const entryFrom = comma < 0 ? typedFrom : typedFrom + comma + 1 + /^\s*/.exec(typed.slice(comma + 1))![0].length;
-      addConfigValueCompletions(
-        completions,
-        program,
-        config,
-        braceDefine.type,
-        braceDefine.name,
-        "." + [...bodyCursor.path, key].join("."),
-        quote ? (closed ? "closed" : "open") : "none",
-        quote ?? '"',
-        document.range(entryFrom, restTo),
-        context,
-        new Set(comma < 0 ? [] : typed.slice(0, comma).split(",").map((entry) => entry.trim())),
-        valueSpacing(valueTyping, entryFrom, read),
-      );
+      if (!valuePart) {
+        const comma = quote && STYLING_DEFINE_TYPES.includes(braceDefine.type) ? typed.lastIndexOf(",") : -1;
+        const entryFrom = comma < 0 ? typedFrom : typedFrom + comma + 1 + /^\s*/.exec(typed.slice(comma + 1))![0].length;
+        addConfigValueCompletions(
+          completions,
+          program,
+          config,
+          braceDefine.type,
+          braceDefine.name,
+          "." + [...bodyCursor.path, key].join("."),
+          quote ? (closed ? "closed" : "open") : "none",
+          quote ?? '"',
+          document.range(entryFrom, restTo),
+          context,
+          new Set(comma < 0 ? [] : typed.slice(0, comma).split(",").map((entry) => entry.trim())),
+          valueSpacing(valueTyping, entryFrom, read),
+        );
+      }
       if (!quote) {
         addDefineVariableCompletions(completions, scripts, document, tree, documentCursorOffset, braceDefine.type, key, valueTyping);
         addDefineNumberCompletions(

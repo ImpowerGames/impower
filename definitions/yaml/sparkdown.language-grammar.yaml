@@ -6080,10 +6080,10 @@ repository:
   # and the code after it. This rule comes before them in StoryText and
   # StoryTextSpanContent and takes such an opener as text: a `<` as Punctuation
   # does one with no closer, a `[[` or `((` as LiteralDirectiveOpener does on a
-  # story line, which warns that it opens no directive. Their own begins cannot
-  # stop at a backtick, which is text on a story line, without a copy of each
-  # under another name that every reader of a directive or tag node would have
-  # to learn.
+  # story line, which warns that it opens no directive. A variant of each
+  # command (variantOf) whose begin stops at a backtick would keep its node
+  # names, but an unclosed opener would still need this rule, so the variants
+  # would add three copies and remove no rule.
   StoryTextUnclosedOpener:
     match: ([<](?!{{STORY_TEXT_COMMAND_AFTER_OPEN}}))|(\[\[(?!{{STORY_TEXT_DOUBLE_BRACKET_TEXT}}*\]\])|[(][(](?!{{STORY_TEXT_DOUBLE_PAREN_TEXT}}*[)][)]))
     captures:

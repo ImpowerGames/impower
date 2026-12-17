@@ -56,6 +56,33 @@ describe("a define value written as story text offers no value help in its text 
   });
 });
 
+describe("a define value's interpolation braces offer code help, not whole-value help (I-3276)", () => {
+  const BRACES = [
+    ["story text", "@`{%|}`"],
+    ["a backtick string", "`{%|}`"],
+  ] as const;
+
+  test.each(BRACES)("variable names in %s braces", (_what, value) => {
+    expect(labelsAt(`${VARIABLES}define style.card {\n  margin = ${value.replace("%", "ra")}\n}\n`)).toContain("radius");
+  });
+
+  test.each(BRACES)("number forms in %s braces", (_what, value) => {
+    expect(labelsAt(spin(value.replace("%", "Inf")))).toContain("Infinity");
+  });
+
+  test.each(BRACES)("no text_align options in %s braces", (_what, value) => {
+    expect(labelsAt(`define style.card {\n  text_align = ${value.replace("%", "ce")}\n}\n`)).not.toContain("center");
+  });
+
+  test.each(BRACES)("no image names in %s braces", (_what, value) => {
+    expect(labelsAt(`define image.hero {\n}\n\ndefine style.card {\n  image = ${value.replace("%", "he")}\n}\n`)).not.toContain("hero");
+  });
+
+  test("no text_align options in a backtick string's text", () => {
+    expect(labelsAt("define style.card {\n  text_align = `ce|`\n}\n")).not.toContain("center");
+  });
+});
+
 describe("a directive opened in story text completes as on a story line (I-3276)", () => {
   test.each([
     ["[[", "show"],
