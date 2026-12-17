@@ -93,19 +93,19 @@ end
   });
 
   test("style: name, property, interdependent layer ids", () => {
-    const refs = collectReferences(`style my_button {
-  background-color = blue
-  hovered {
-    color = red
+    const refs = collectReferences(`define style.my_button {
+  background_color = "blue"
+  (hovered) {
+    color = "red"
   }
 }
 `);
     const name = find(refs, "my_button", "define_variable_name");
     expect(name?.symbolIds).toContain("style.my_button");
 
-    const bg = find(refs, "background-color", "property");
-    expect(bg?.symbolIds).toContain("style.my_button.background-color");
-    expect(bg?.interdependentIds).toContain("layer.background-color");
+    const bg = find(refs, "background_color", "property");
+    expect(bg?.symbolIds).toContain("style.my_button.background_color");
+    expect(bg?.interdependentIds).toContain("layer.background_color");
 
     const hovered = find(refs, "hovered", "property");
     expect(hovered?.symbolIds).toContain("style.my_button.hovered");
