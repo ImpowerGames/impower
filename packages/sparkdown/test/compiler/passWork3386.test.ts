@@ -4,7 +4,7 @@ import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler"
 import { FastTier } from "../../src/compiler/classes/FastTier";
 import { FAST_TIER_COPY } from "../../src/compiler/classes/FastTierCopy";
 import { SCRIPT_LINTS } from "../../src/compiler/lint/scriptLints";
-import type { PassWork, PassWorkUnit } from "../../src/compiler/utils/passWork";
+import { FLOW_RUNS, type PassWork, type PassWorkUnit } from "../../src/compiler/utils/passWork";
 import { PICTURE_CYCLES } from "../../src/compiler/validators/statement/pictureLooks";
 import { GROUP_VALIDATORS, PROJECT_CHECKS, SCRIPT_RULES, STATEMENT_VALIDATORS } from "../../src/compiler/validators/registry";
 import { loweredOutsideRebuilt } from "../program/memoLowering";
@@ -28,35 +28,35 @@ const EDITS: Record<EditName, Edit> = {
     uri: MAIN,
     find: "A CRASH of thunder.",
     by: "A CRASH of lightning.",
-    touched: { statements: 1, "top-level nodes": 1, marks: 0, keys: 0, files: 1 },
+    touched: { statements: 1, "top-level nodes": 1, marks: 0, keys: 0, files: 1, "flow runs": 1 },
     lowered: { topLevel: ["choose"], nested: ["HERO:", "A CRASH of lightning."] },
   },
   "unread definition": {
     uri: DEFINITIONS,
     find: '  height = "100%"',
     by: '  height = "90%"',
-    touched: { statements: 1, "top-level nodes": 1, marks: 0, keys: 1, files: 1 },
+    touched: { statements: 1, "top-level nodes": 1, marks: 0, keys: 1, files: 1, "flow runs": 0 },
     lowered: { topLevel: ["define style.unread_panel {"], nested: [] },
   },
   "scene heading": {
     uri: MAIN,
     find: "  end\nend\n",
     by: "  end\nend\n\nscene EXTRA\n  The house is quiet.\nend\n",
-    touched: { statements: 3, "top-level nodes": 7, marks: 2, keys: 1, files: 1 },
+    touched: { statements: 3, "top-level nodes": 7, marks: 2, keys: 1, files: 1, "flow runs": 2 },
     lowered: { topLevel: ["choose", "end", "scene EXTRA", "The house is quiet.", "end"], nested: ["A CRASH of thunder."] },
   },
   function: {
     uri: MAIN,
     find: "  end\nend\n",
     by: "  end\nend\n\nfunction tally_up()\n  return 1\nend\n",
-    touched: { statements: 2, "top-level nodes": 3, marks: 1, keys: 1, files: 1 },
+    touched: { statements: 2, "top-level nodes": 3, marks: 1, keys: 1, files: 1, "flow runs": 2 },
     lowered: { topLevel: ["choose", "end", "function tally_up()"], nested: ["A CRASH of thunder.", "return 1"] },
   },
   "portrait look": {
     uri: MAIN,
     find: "[[hero_concerned:gloves]]",
     by: "[[hero_tired:gloves]]",
-    touched: { statements: 1, "top-level nodes": 1, marks: 1, keys: 1, files: 1 },
+    touched: { statements: 1, "top-level nodes": 1, marks: 1, keys: 1, files: 1, "flow runs": 1 },
     lowered: { topLevel: ["choose"], nested: ["HERO:"] },
   },
 };
@@ -113,6 +113,7 @@ const COUNTED_PASSES = [
   "validateSynthFields",
   "topLevelStatements",
   "sceneStatementsAfterBranches",
+  FLOW_RUNS,
 ];
 
 const quiet = <T>(fn: () => T): T => {
@@ -316,6 +317,19 @@ describe("each compile pass counts the rows it evaluated and reused (#3386)", ()
     };
     expect(loweredBy('print("line 4")', 'print("line four")')).toEqual([]);
     expect(loweredBy('print("line 1")', "function inner() return 2 end")).toEqual(["inner()"]);
+  });
+
+  test("after an unread definition, every flow run of the scripts the edit did not touch is reused and none is constructed (#3399)", () => {
+    const run = session();
+    const cold = run.compiler.validationWorkStats[FLOW_RUNS]!;
+    expect(cold.evaluatedIn[MAIN]).toBeGreaterThan(0);
+    run.apply(EDITS["unread definition"]);
+    const after = run.compiler.validationWorkStats[FLOW_RUNS]!;
+    expect({ evaluated: after.evaluated, evaluatedIn: after.evaluatedIn, reused: after.reused }).toEqual({
+      evaluated: 0,
+      evaluatedIn: {},
+      reused: cold.evaluated,
+    });
   });
 
   test("every ceiling names a pass the compiler reports", () => {

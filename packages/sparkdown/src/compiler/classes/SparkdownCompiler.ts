@@ -154,7 +154,7 @@ import { DefineScopeRecord, type DefineScopeStats } from "../utils/DefineScopeRe
 import { profile } from "../utils/profile";
 import { getImageThing } from "../utils/getImageThing";
 import { resolveFileUsingImpliedExtension } from "../utils/resolveFileUsingImpliedExtension";
-import { evaluatedIn, PassWorkCounter, topLevelNodeCount, TreeIndex, type PassWorkReading } from "../utils/passWork";
+import { evaluatedIn, FLOW_RUNS, PassWorkCounter, topLevelNodeCount, TreeIndex, type PassWorkReading } from "../utils/passWork";
 import { topLevelNodes } from "../utils/topLevelNodes";
 import { collectInlineImages, collectStyleImages } from "../utils/styleImageConditions";
 import {
@@ -830,11 +830,8 @@ export class SparkdownCompiler {
     object,
     { line: number; from: number }
   >();
-  protected _prevFlowSignatures?: Map<string, string>;
-  protected _lastRootBlocksByUri?: Map<string, string[]>;
   protected _flowReuseDisabled = true;
   protected _disableFlowReuseNextCompile = false;
-  protected _reusedFlowsThisCompile?: Set<FlowBase>;
   protected _chunkReuseScan?: WeakMap<
     object,
     {
@@ -844,7 +841,6 @@ export class SparkdownCompiler {
     }
   >;
   protected _censusEntries?: string[];
-  protected _prevCensusKey?: string;
   protected _synthFreeSubtrees = new WeakMap<object, number>();
   protected _syntheticNamesLastRun: ReadonlyMap<string, string> = new Map();
 
@@ -1192,7 +1188,6 @@ export class SparkdownCompiler {
     this._filesEpoch++;
     this.files.remove(params);
     const file = params.file;
-    this._lastRootBlocksByUri?.delete(file.uri);
     this._definitionDeclarationIds.delete(file.uri);
     const removed = this.documents.remove({ textDocument: { uri: file.uri } });
     this._events[RemovedCompilerFileMessage.method].forEach((l) => {
@@ -1713,35 +1708,12 @@ export class SparkdownCompiler {
     this._changeHazard = false;
     let compileThrew = false;
     let thrown: unknown;
-    const lastRootBlocks = this._lastRootBlocksByUri;
-    const baseline = {
-      lastRootBlocks: lastRootBlocks?.get(uri),
-      census: this._prevCensusKey,
-      signatures: this._prevFlowSignatures,
-      disableReuse: this._disableFlowReuseNextCompile,
-    };
-    this._flowReuseDisabled = this._disableFlowReuseNextCompile;
+    const disableReuse = this._disableFlowReuseNextCompile;
+    this._flowReuseDisabled =
+      disableReuse ||
+      this._lastCompileResult?.uri !== uri ||
+      this._lastCompileResult.filesEpoch !== this._filesEpoch;
     this._disableFlowReuseNextCompile = false;
-    if (
-      this._lastCompileResult &&
-      this._lastCompileResult.uri === uri &&
-      this._lastCompileResult.filesEpoch === this._filesEpoch
-    ) {
-      for (const [scriptUri, scriptVersion] of Object.entries(
-        this._lastCompileResult.scripts,
-      )) {
-        if (
-          scriptUri !== uri &&
-          this.documents.get(scriptUri)?.version !== scriptVersion
-        ) {
-          this._flowReuseDisabled = true;
-          break;
-        }
-      }
-    } else {
-      this._flowReuseDisabled = true;
-    }
-    this._reusedFlowsThisCompile = new Set();
     this._nextFlowRuns = new Map();
     this._censusEntries = [];
     let restoreWatch: StatementWatch | null | undefined;
@@ -1811,14 +1783,7 @@ export class SparkdownCompiler {
       }
       this.applyBuiltinOverrides(preludeVAs);
       profile("end", this._profilerId, "scopeDefineInstances", uri);
-      const censusKey = (this._censusEntries ?? []).sort().join("");
-      if (
-        this._prevCensusKey !== undefined &&
-        this._prevCensusKey !== censusKey
-      ) {
-        this._flowReuseDisabled = true;
-      }
-      this._prevCensusKey = censusKey;
+      this._censusEntries?.sort();
       const watch = this._chunkStore?.watch;
       if (this._memoAttempt === 0) {
         watch?.changed.clear();
@@ -1828,26 +1793,6 @@ export class SparkdownCompiler {
       this.canonicalizeSyntheticFlowNames(parsedStory);
       profile("end", this._profilerId, "ink/canonicalizeSyntheticNames", uri);
       this.dropNumberedMemos();
-      const flowSignatures = this.collectFlowSignatures(parsedStory);
-      if (this._prevFlowSignatures) {
-        const prev = this._prevFlowSignatures;
-        let signaturesChanged = flowSignatures.size !== prev.size;
-        if (!signaturesChanged) {
-          for (const [name, sig] of flowSignatures) {
-            if (prev.get(name) !== sig) {
-              signaturesChanged = true;
-              break;
-            }
-          }
-        }
-        if (signaturesChanged) {
-          this._flowReuseDisabled = true;
-        }
-      }
-      this._prevFlowSignatures = flowSignatures;
-      if (this._flowReuseDisabled && this._reusedFlowsThisCompile?.size) {
-        this._reusedFlowsThisCompile.clear();
-      }
       if (
         this._config.useBuiltinsPrelude !== false &&
         !this._config.seedBuiltinsIntoStory
@@ -1948,15 +1893,7 @@ export class SparkdownCompiler {
           profile("end", this._profilerId, phase, uri);
         }
         this._memoCandidates = new Map();
-        if (baseline.lastRootBlocks) {
-          lastRootBlocks!.set(uri, baseline.lastRootBlocks);
-        } else {
-          lastRootBlocks?.delete(uri);
-        }
-        this._lastRootBlocksByUri = lastRootBlocks;
-        this._prevCensusKey = baseline.census;
-        this._prevFlowSignatures = baseline.signatures;
-        this._disableFlowReuseNextCompile = baseline.disableReuse;
+        this._disableFlowReuseNextCompile = disableReuse;
         return {
           textDocument: { uri, version: this.documents.get(uri)?.version ?? -1 },
           program,
@@ -1975,8 +1912,6 @@ export class SparkdownCompiler {
       }
       console.error(e instanceof StatementFailure ? e.error : e);
       this._prevFlowRuns = undefined;
-      this._lastRootBlocksByUri = undefined;
-      this._prevCensusKey = undefined;
       this._disableFlowReuseNextCompile = true;
     }
     this._memoCandidates = new Map();
@@ -2441,52 +2376,24 @@ export class SparkdownCompiler {
       return cached;
     };
 
-    {
-      const rootDescriptors: string[] = [];
-      for (const rec of chunkRecords) {
-        const block = rec.block as any;
-        for (const run of [
-          ...(block.run ? [block.run] : []),
-          ...scanChunkForReuse(block).runCalls.map((call) => call.operand),
-        ]) {
-          rootDescriptors.push(
-            `run:${run.quote ? JSON.stringify(run.path) : run.path}`,
-          );
-        }
-        if (chunkFlowKind(block) === "external") {
-          const ext = block.content?.[0] as ExternalDeclaration | undefined;
-          rootDescriptors.push(
-            `ext:${ext?.identifier?.name ?? "?"}/${
-              ext?.argumentNames?.length ?? 0
-            }`,
-          );
-        }
-        if (block.content) {
-          const scan = scanChunkForReuse(block);
-          if (!this._injectingPrelude) {
-            for (const name of scan.declaredNames) {
-              this._censusEntries?.push(`${uri}|${name}`);
-            }
-            if (scan.disqualifies) {
-              this._contextKeyIds?.push(block);
-            }
+    for (const rec of chunkRecords) {
+      const block = rec.block as any;
+      if (block.content) {
+        const scan = scanChunkForReuse(block);
+        if (!this._injectingPrelude) {
+          for (const name of scan.declaredNames) {
+            this._censusEntries?.push(`${uri}|${name}`);
           }
-          if (this._prevCompilationIds && !this._prevCompilationIds.has(block)) {
-            if (scan.disqualifies) {
-              this._changeHazard = true;
-            }
+          if (scan.disqualifies) {
+            this._contextKeyIds?.push(block);
+          }
+        }
+        if (this._prevCompilationIds && !this._prevCompilationIds.has(block)) {
+          if (scan.disqualifies) {
+            this._changeHazard = true;
           }
         }
       }
-      const prevRootDescriptors = this._lastRootBlocksByUri?.get(uri);
-      if (
-        !prevRootDescriptors ||
-        prevRootDescriptors.length !== rootDescriptors.length ||
-        rootDescriptors.some((d, i) => prevRootDescriptors[i] !== d)
-      ) {
-        this._flowReuseDisabled = true;
-      }
-      (this._lastRootBlocksByUri ??= new Map()).set(uri, rootDescriptors);
     }
 
     const holdsRun = (block: any): boolean =>
@@ -2495,10 +2402,12 @@ export class SparkdownCompiler {
     const reuseSkipBlocks = new Set<object>();
     type FlowRun = { flow: FlowBase; contentChunks: object[] };
     const runsByFlow = new Map<ParsedObject, FlowRun>();
+    const flowRuns = this._passWork.pass(FLOW_RUNS, "flow runs");
     const startRun = (flow: FlowBase, declBlock: object) => {
       const run: FlowRun = { flow, contentChunks: [declBlock] };
       runsByFlow.set(flow, run);
       this._nextFlowRuns?.set(declBlock, run);
+      evaluatedIn(flowRuns, uri);
     };
     const continueRun = (flow: ParsedObject | undefined, block: object) => {
       if (flow) {
@@ -2557,7 +2466,7 @@ export class SparkdownCompiler {
         reuseSkipBlocks.add(c);
       }
       this._nextFlowRuns?.set(declBlock, prevRun);
-      this._reusedFlowsThisCompile?.add(prevRun.flow);
+      flowRuns.reused += 1;
       return prevRun.flow;
     };
 
@@ -3020,28 +2929,6 @@ export class SparkdownCompiler {
     );
 
     return combinedParsedStory;
-  }
-
-  protected collectFlowSignatures(
-    flow: FlowBase,
-    into: Map<string, string> = new Map(),
-  ): Map<string, string> {
-    for (const sub of flow.subFlowsByName.values()) {
-      const name = sub.identifier?.name;
-      if (name) {
-        const args = (sub.args ?? [])
-          .map(
-            (a) =>
-              `p${a.isVararg ? "*" : ""}${a.isByReference ? "&" : ""}${
-                a.isDivertTarget ? ">" : ""
-              }`,
-          )
-          .join(",");
-        into.set(name, `${sub.isFunction ? "fn" : "knot"}(${args})`);
-      }
-      this.collectFlowSignatures(sub, into);
-    }
-    return into;
   }
 
   protected canonicalizeSyntheticFlowNames(root: ParsedObject): void {
