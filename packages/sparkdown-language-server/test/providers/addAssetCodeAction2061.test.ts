@@ -114,7 +114,7 @@ describe("the Add to assets quick fix", () => {
     const text = lines(
       "First beat.",
       "",
-      "define filtered_image.warm {",
+      "define filteredimage.warm {",
       "  image = image.backdrp",
       "}",
       "",

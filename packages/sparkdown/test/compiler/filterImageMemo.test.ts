@@ -37,9 +37,9 @@ const imageRootContext = (overrides: Record<string, unknown> = {}) => ({
       ...overrides,
     } as any,
   },
-  filtered_image: {
+  filteredimage: {
     p: {
-      $type: "filtered_image",
+      $type: "filteredimage",
       $name: "p",
       image: { $type: "image", $name: "portrait" },
       attributes: ["hat.off"],
@@ -60,9 +60,9 @@ const layeredRootContext = () => ({
       src: "/file:/local/assets/portrait__body.png?v=1",
     } as any,
   },
-  layered_image: {
+  layeredimage: {
     portrait: {
-      $type: "layered_image",
+      $type: "layeredimage",
       $name: "portrait",
       assets: {
         "hat.on": { $type: "image", $name: "portrait__hat" },
@@ -70,30 +70,30 @@ const layeredRootContext = () => ({
       },
     } as any,
   },
-  filtered_image: {
+  filteredimage: {
     p: {
-      $type: "filtered_image",
+      $type: "filteredimage",
       $name: "p",
-      image: { $type: "layered_image", $name: "portrait" },
+      image: { $type: "layeredimage", $name: "portrait" },
       attributes: ["hat.off"],
     } as any,
   },
 });
 
 const drawnLayers = (context: any): string[] =>
-  (filterImage(context, context.filtered_image.p).layers ?? []).map(
+  (filterImage(context, context.filteredimage.p).layers ?? []).map(
     (l: { $name: string }) => l.$name,
   );
 
 const filteredSrc = (context: any) =>
-  filterImage(context, context.filtered_image.p).src;
+  filterImage(context, context.filteredimage.p).src;
 
 describe("resolving the same filtered image twice", () => {
   it("evaluates layer visibility once", () => {
     const context = layeredRootContext();
     counters.visibility = 0;
-    filterImage(context, context.filtered_image.p);
-    filterImage(context, context.filtered_image.p);
+    filterImage(context, context.filteredimage.p);
+    filterImage(context, context.filteredimage.p);
     expect(drawnLayers(context)).toEqual(["portrait__body"]);
     expect(counters.visibility).toBe(1);
   });
@@ -121,26 +121,26 @@ describe("re-deriving when an input changes", () => {
     const root = context.image.portrait;
     const wasVocabulary = root.attribute_vocabulary;
     const layered = layeredRootContext();
-    root.$type = "layered_image";
+    root.$type = "layeredimage";
     root.attribute_vocabulary = undefined;
-    root.assets = layered.layered_image.portrait.assets;
+    root.assets = layered.layeredimage.portrait.assets;
     context.image.portrait__hat = layered.image.portrait__hat;
     context.image.portrait__body = layered.image.portrait__body;
-    context.filtered_image.p.image = { $type: "image", $name: "portrait" };
+    context.filteredimage.p.image = { $type: "image", $name: "portrait" };
     expect(filteredSrc(context)).toBeUndefined();
     expect(drawnLayers(context)).toEqual(["portrait__body"]);
 
     root.$type = "image";
     root.attribute_vocabulary = wasVocabulary;
     delete root.assets;
-    const result = filterImage(context, context.filtered_image.p);
+    const result = filterImage(context, context.filteredimage.p);
     expect(result.layers).toBeUndefined();
     expect(typeof result.src).toBe("string");
   });
 
   it("tells no attributes apart from one empty attribute", () => {
     const context = imageRootContext();
-    const look = context.filtered_image.p;
+    const look = context.filteredimage.p;
     look.attributes = [];
     expect(resolveImageAttributes(context, look).diagnostics).toEqual([]);
     look.attributes = [""];
@@ -165,7 +165,7 @@ describe("re-deriving when an input changes", () => {
     const context = layeredRootContext();
     counters.visibility = 0;
     expect(drawnLayers(context)).toEqual(["portrait__body"]);
-    context.filtered_image.p.attributes = ["hat.on"];
+    context.filteredimage.p.attributes = ["hat.on"];
     expect(drawnLayers(context)).toEqual([
       "portrait__hat",
       "portrait__body",

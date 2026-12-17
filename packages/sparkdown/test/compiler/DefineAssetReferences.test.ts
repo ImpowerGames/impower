@@ -41,11 +41,11 @@ describe("asset references in define bodies", () => {
       '  src = "https://example.com/a.svg"',
       "}",
       "",
-      "define filtered_image.warm {",
+      "define filteredimage.warm {",
       "  image = source",
       "}",
       "",
-      "define filtered_image.portrait {",
+      "define filteredimage.portrait {",
       "  image = warm",
       "}",
     ]);
@@ -57,15 +57,15 @@ describe("asset references in define bodies", () => {
       [
         "First beat.",
         "",
-        "define layered_image.stack {",
+        "define layeredimage.stack {",
         "  assets = { backdrop }",
         "}",
         "",
-        "define filtered_image.warm {",
+        "define filteredimage.warm {",
         "  image = backdrop",
         "}",
         "",
-        "define filtered_image.stacked {",
+        "define filteredimage.stacked {",
         "  image = stack",
         "}",
       ],
@@ -78,11 +78,11 @@ describe("asset references in define bodies", () => {
     const program = compile([
       "First beat.",
       "",
-      "define filtered_image.loop_a {",
+      "define filteredimage.loop_a {",
       "  image = loop_b",
       "}",
       "",
-      "define filtered_image.loop_b {",
+      "define filteredimage.loop_b {",
       "  image = loop_a",
       "}",
     ]);
@@ -93,7 +93,7 @@ describe("asset references in define bodies", () => {
     const program = compile([
       "First beat.",
       "",
-      "define filtered_image.warm {",
+      "define filteredimage.warm {",
       "  image = does_not_exist_anywhere",
       "}",
     ]);
@@ -106,12 +106,12 @@ describe("asset references in define bodies", () => {
     const program = compile([
       "First beat.",
       "",
-      "define filtered_image.warm {",
-      "  image = filtered_image.missing",
+      "define filteredimage.warm {",
+      "  image = filteredimage.missing",
       "}",
     ]);
     expect(missing(program)).toEqual([
-      { message: "Cannot find filtered_image named `missing`", line: 3, from: 25, to: 32 },
+      { message: "Cannot find filteredimage named `missing`", line: 3, from: 25, to: 32 },
     ]);
   });
 
@@ -119,17 +119,17 @@ describe("asset references in define bodies", () => {
     const program = compile([
       "First beat.",
       "",
-      "define filtered_image.warm {",
+      "define filteredimage.warm {",
       "  image = image.missing",
       "}",
       "",
-      "define filtered_image.cool {",
-      "  image = layered_image.missing",
+      "define filteredimage.cool {",
+      "  image = layeredimage.missing",
       "}",
     ]);
     expect(missing(program)).toEqual([
       { message: "Cannot find image named `missing`", line: 3, from: 16, to: 23 },
-      { message: "Cannot find layered_image named `missing`", line: 7, from: 24, to: 31 },
+      { message: "Cannot find layeredimage named `missing`", line: 7, from: 24, to: 31 },
     ]);
   });
 
@@ -138,14 +138,14 @@ describe("asset references in define bodies", () => {
       [
         "First beat.",
         "",
-        "define filtered_image.warm {",
-        "  image = filtered_image.backdrop",
+        "define filteredimage.warm {",
+        "  image = filteredimage.backdrop",
         "}",
       ],
       [asset("backdrop.png")],
     );
     expect(missing(program)).toEqual([
-      { message: "Cannot find filtered_image named `backdrop`", line: 3, from: 25, to: 33 },
+      { message: "Cannot find filteredimage named `backdrop`", line: 3, from: 25, to: 33 },
     ]);
   });
 
@@ -154,20 +154,20 @@ describe("asset references in define bodies", () => {
       [
         "First beat.",
         "",
-        "define layered_image.stack {",
+        "define layeredimage.stack {",
         "  assets = { backdrop }",
         "}",
         "",
-        "define filtered_image.warm {",
+        "define filteredimage.warm {",
         "  image = image.backdrop",
         "}",
         "",
-        "define filtered_image.cool {",
-        "  image = filtered_image.warm",
+        "define filteredimage.cool {",
+        "  image = filteredimage.warm",
         "}",
         "",
-        "define filtered_image.stacked {",
-        "  image = layered_image.stack",
+        "define filteredimage.stacked {",
+        "  image = layeredimage.stack",
         "}",
       ],
       [asset("backdrop.png")],
@@ -178,10 +178,10 @@ describe("asset references in define bodies", () => {
   it("warns on a parenthesized bare name declared nowhere (#1612)", () => {
     const program = compile([
       "First beat.",
-      "define filtered_image.a6 {",
+      "define filteredimage.a6 {",
       "  image = (missing3)",
       "}",
-      "define filtered_image.a7 {",
+      "define filteredimage.a7 {",
       "  image = ((missing4))",
       "}",
     ]);
@@ -195,10 +195,10 @@ describe("asset references in define bodies", () => {
     const program = compile(
       [
         "First beat.",
-        "define filtered_image.warm {",
+        "define filteredimage.warm {",
         "  image = (backdrop)",
         "}",
-        "define filtered_image.cool {",
+        "define filteredimage.cool {",
         "  image = ((warm))",
         "}",
       ],
@@ -211,17 +211,17 @@ describe("asset references in define bodies", () => {
     const program = compile(
       [
         "First beat.",
-        "define filtered_image.warm {",
-        "  image = (filtered_image.missing)",
+        "define filteredimage.warm {",
+        "  image = (filteredimage.missing)",
         "}",
-        "define filtered_image.cool {",
+        "define filteredimage.cool {",
         "  image = (image.backdrop)",
         "}",
       ],
       [asset("backdrop.png")],
     );
     expect(missing(program)).toEqual([
-      { message: "Cannot find filtered_image named `missing`", line: 2, from: 26, to: 33 },
+      { message: "Cannot find filteredimage named `missing`", line: 2, from: 26, to: 33 },
     ]);
   });
 
@@ -229,16 +229,16 @@ describe("asset references in define bodies", () => {
     let text = [
       "First beat.",
       "",
-      "define filtered_image.warm {",
+      "define filteredimage.warm {",
       '  src = "https://example.com/a.svg"',
       "}",
       "",
-      "define filtered_image.portrait {",
+      "define filteredimage.portrait {",
       "  image = warm",
       "}",
       "",
-      "define filtered_image.typed {",
-      "  image = filtered_image.warm",
+      "define filteredimage.typed {",
+      "  image = filteredimage.warm",
       "}",
       "",
       "Last beat.",
@@ -267,12 +267,12 @@ describe("asset references in define bodies", () => {
 
     expect(missing(compiler.compile({ textDocument: { uri } }).program)).toEqual([]);
     expect(edit("Last beat.", "Last beat, edited.")).toEqual([]);
-    expect(edit("define filtered_image.warm {", "define filtered_image.warmer {")).toEqual([
+    expect(edit("define filteredimage.warm {", "define filteredimage.warmer {")).toEqual([
       { message: "Cannot find variable named `warm`", line: 7, from: 10, to: 14 },
-      { message: "Cannot find filtered_image named `warm`", line: 11, from: 25, to: 29 },
+      { message: "Cannot find filteredimage named `warm`", line: 11, from: 25, to: 29 },
     ]);
     expect(edit("First beat.", "First beat again.")).toHaveLength(2);
-    expect(edit("define filtered_image.warmer {", "define filtered_image.warm {")).toEqual([]);
+    expect(edit("define filteredimage.warmer {", "define filteredimage.warm {")).toEqual([]);
     expect(edit("  image = warm\n", "  image = warm2\n")).toEqual([
       { message: "Cannot find variable named `warm2`", line: 7, from: 10, to: 15 },
     ]);

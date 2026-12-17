@@ -120,7 +120,7 @@ export function resolvePictureLook(
   const pictureLookStruct = (poseOf: LookPose) => {
     const look = shownLook(context, channel, struct, poseOf, picturePick, pictureFrom);
     if (!look?.attributes.length) return undefined;
-    return struct?.$type === "filtered_image"
+    return struct?.$type === "filteredimage"
       ? { ...struct, attributes: [...(Array.isArray(struct.attributes) ? struct.attributes : []), ...look.attributes] }
       : shownLookStruct(struct, look.attributes);
   };

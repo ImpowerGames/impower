@@ -27,7 +27,7 @@ const LIDS = `define morph.lids_blink {
 const svg = { uri: "inmemory:///bunny.svg", type: "image", name: "bunny", ext: "svg", data: talkingPortrait() } as any;
 const png = (name: string) => ({ uri: `inmemory:///${name}.png`, type: "image", name, ext: "png", src: `/src/${name}.png` }) as any;
 
-const kit = (assets: string) => `define layered_image.kit {\n  assets = {\n${assets}  }\n}\n`;
+const kit = (assets: string) => `define layeredimage.kit {\n  assets = {\n${assets}  }\n}\n`;
 
 async function written(source: string, assets: any[]) {
   const harness = createHarness(source, 0, { assets });

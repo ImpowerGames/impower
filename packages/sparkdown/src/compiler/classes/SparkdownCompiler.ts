@@ -4351,7 +4351,7 @@ export class SparkdownCompiler {
   populateImageThings(program: SparkProgram) {
     const work = this._passWork.pass("populateImageThings", "keys");
     const names: string[] = [];
-    for (const type of ["image", "layered_image", "filtered_image"]) {
+    for (const type of ["image", "layeredimage", "filteredimage"]) {
       for (const name of Object.keys(program.context?.[type] ?? {})) names.push(name);
     }
     const kept = this._kept.imageThings;
@@ -4597,7 +4597,7 @@ export class SparkdownCompiler {
       for (const file of files) {
         const rasterLayer = rasterLayerOfFile(file);
         const rasterFile = rasterLayer !== undefined;
-        const explicitRaster = rasterFile && getContextEntry(state.structDefinitions, "layered_image", rasterLayer.folder) !== undefined;
+        const explicitRaster = rasterFile && getContextEntry(state.structDefinitions, "layeredimage", rasterLayer.folder) !== undefined;
         if (rasterFile && !explicitRaster && rasterAliases.get(file.name)! > 1) continue;
         const type = file.type;
         const member = type === "image" && !rasterFile ? imageFileNameOf(file.uri) : undefined;
@@ -4671,7 +4671,7 @@ export class SparkdownCompiler {
       }
     }
     const beside = createBesideImageDefinitions(files, (name) =>
-      getContextEntry(state.structDefinitions, "layered_image", name) !== undefined ||
+      getContextEntry(state.structDefinitions, "layeredimage", name) !== undefined ||
       getContextEntry(state.structDefinitions, "image", name) !== undefined,
     );
     const addGeneratedImages = (images: Record<string, any>) => {
@@ -4686,8 +4686,8 @@ export class SparkdownCompiler {
     for (const name of beside.layered) delete program.context["image"][name];
     addGeneratedImages(beside.images);
     for (const [name, image] of Object.entries(beside.layeredImages)) {
-      if (!getContextEntry(program.context, "layered_image", name)) {
-        setContextEntry(program.context, "layered_image", name, image);
+      if (!getContextEntry(program.context, "layeredimage", name)) {
+        setContextEntry(program.context, "layeredimage", name, image);
       }
     }
     for (const { uri, message } of beside.diagnostics) {
@@ -4700,7 +4700,7 @@ export class SparkdownCompiler {
     const raster = createRasterImageDefinitions(files);
     addGeneratedImages(raster.images);
     for (const diagnostic of raster.diagnostics) {
-      if (getContextEntry(state.structDefinitions, "layered_image", diagnostic.folder)) continue;
+      if (getContextEntry(state.structDefinitions, "layeredimage", diagnostic.folder)) continue;
       const range = { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } };
       ((program.diagnostics ??= {})[diagnostic.uri] ??= []).push({
         range, severity: DiagnosticSeverity.Warning,
@@ -4708,24 +4708,24 @@ export class SparkdownCompiler {
       });
     }
     for (const { name, firstUri, otherUri } of raster.collisions) {
-      if (getContextEntry(state.structDefinitions, "layered_image", name)) continue;
-      this.pushAssetCollisionDiagnostic(program, firstUri, otherUri, "layered_image", name);
-      this.pushAssetCollisionDiagnostic(program, otherUri, firstUri, "layered_image", name);
+      if (getContextEntry(state.structDefinitions, "layeredimage", name)) continue;
+      this.pushAssetCollisionDiagnostic(program, firstUri, otherUri, "layeredimage", name);
+      this.pushAssetCollisionDiagnostic(program, otherUri, firstUri, "layeredimage", name);
     }
     for (const [name, image] of Object.entries(raster.layeredImages)) {
       const ordinary = getContextEntry(program.context, "image", name) ?? beside.layeredImages[name];
-      if (ordinary && !getContextEntry(state.structDefinitions, "layered_image", name)) {
+      if (ordinary && !getContextEntry(state.structDefinitions, "layeredimage", name)) {
         const firstUri = raster.origins[name]!;
         const otherUri = ordinary.uri ?? program.uri;
         this.pushAssetCollisionDiagnostic(program, firstUri, otherUri, "image", name);
         this.pushAssetCollisionDiagnostic(program, otherUri, firstUri, "image", name);
       }
-      if (!ordinary && !getContextEntry(program.context, "layered_image", name)) {
-        setContextEntry(program.context, "layered_image", name, image);
+      if (!ordinary && !getContextEntry(program.context, "layeredimage", name)) {
+        setContextEntry(program.context, "layeredimage", name, image);
       }
     }
     const characters = new Map<string, any[]>();
-    for (const image of Object.values({ ...program.context["image"], ...program.context["layered_image"] })) {
+    for (const image of Object.values({ ...program.context["image"], ...program.context["layeredimage"] })) {
       if (!image.attribute_vocabulary) continue;
       const character = image.$name.split("_")[0];
       const images = characters.get(character) ?? [];
@@ -4778,18 +4778,18 @@ export class SparkdownCompiler {
   populateImplicitImageDefs(program: SparkProgram) {
     const uri = program.uri;
     profile("start", this._profilerId, "populateImplicitImageDefs", uri);
-    const images = { ...program.context?.["image"], ...program.context?.["layered_image"] };
+    const images = { ...program.context?.["image"], ...program.context?.["layeredimage"] };
     if (images) {
       for (const image of Object.values(images)) {
         if (
           image["ext"]?.toLowerCase() === "svg" ||
           image["data"] ||
           image.attribute_vocabulary ||
-          (image["$type"] === "layered_image" && getContextEntry(program.context, "image", image["$name"]))
+          (image["$type"] === "layeredimage" && getContextEntry(program.context, "image", image["$name"]))
         ) {
           const type = image["$type"];
           const name = image["$name"];
-          const implicitType = "filtered_image";
+          const implicitType = "filteredimage";
           program.context ??= {};
           if (!getContextEntry(program.context, implicitType, name)) {
             setContextEntry(program.context, implicitType, name, {

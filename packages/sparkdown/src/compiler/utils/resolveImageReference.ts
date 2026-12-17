@@ -3,7 +3,7 @@ import { getContextEntry } from "./getContextEntry";
 type ImageContext = { [type: string]: { [name: string]: any } };
 
 export const typedImageTypes = (type: string): string[] =>
-  type === "image" ? ["image", "layered_image"] : [type];
+  type === "image" ? ["image", "layeredimage"] : [type];
 
 export const getTypedImageEntry = (
   context: ImageContext | undefined,
@@ -17,7 +17,7 @@ export const getTypedImageEntry = (
   return undefined;
 };
 
-export const UNTYPED_IMAGE_TYPES = ["filtered_image", "image", "layered_image"];
+export const UNTYPED_IMAGE_TYPES = ["filteredimage", "image", "layeredimage"];
 
 export const resolveImageReference = (
   context: ImageContext | undefined,

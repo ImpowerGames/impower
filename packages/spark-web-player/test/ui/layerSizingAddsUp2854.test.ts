@@ -27,7 +27,7 @@ define image.TOP {
   src = "${svg("#3a3")}"
 }
 
-define layered_image.STACK {
+define layeredimage.STACK {
   assets = { BASE, TOP }
 }
 

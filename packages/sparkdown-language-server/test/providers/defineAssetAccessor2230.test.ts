@@ -28,7 +28,7 @@ describe("a typed asset accessor in a define property value lists asset names (#
   }, 60000);
 
   it("offers image names after image. in a define value", () => {
-    expect(labels("define filtered_image.look {\n  image = image.@1\n}\n")).toEqual(
+    expect(labels("define filteredimage.look {\n  image = image.@1\n}\n")).toEqual(
       expect.arrayContaining(["office", "mia"]),
     );
   });
@@ -42,7 +42,7 @@ describe("a typed asset accessor in a define property value lists asset names (#
   });
 
   it("keeps Luau variable completion for a non-asset root", () => {
-    const result = labels("store = { coins = 1 }\ndefine filtered_image.look {\n  image = store.@1\n}\n");
+    const result = labels("store = { coins = 1 }\ndefine filteredimage.look {\n  image = store.@1\n}\n");
     expect(result).not.toContain("office");
   });
 

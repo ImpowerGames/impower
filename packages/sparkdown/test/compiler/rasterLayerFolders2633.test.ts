@@ -33,12 +33,12 @@ const compile = (paths: readonly (string | File)[], text = "") => {
 };
 const drawn = (context: any, name: string, attributes: string[]) => {
   const look = attributes.length
-    ? { $type: "filtered_image", $name: `${name}:${attributes.join(":")}`, image: { $type: "layered_image", $name: name }, attributes }
-    : context["layered_image"][name];
+    ? { $type: "filteredimage", $name: `${name}:${attributes.join(":")}`, image: { $type: "layeredimage", $name: name }, attributes }
+    : context["layeredimage"][name];
   return resolveImageLayers(context, look).map((layer) => layer.src.replace("/local/assets/", ""));
 };
 const portraitsOf = (context: any): string[] =>
-  Object.keys(context?.["layered_image"] ?? {}).filter((name) => !name.startsWith("$")).sort();
+  Object.keys(context?.["layeredimage"] ?? {}).filter((name) => !name.startsWith("$")).sort();
 const messagesOn = (program: any, path: string): string[] =>
   (program.diagnostics?.[`file:///proj/assets/${path}`] ?? []).map((d: any) => String(d.message?.value ?? d.message));
 
@@ -46,9 +46,9 @@ describe("layer folders inside a portrait folder (#2633)", () => {
   it("reads the tree as one portrait whose nested files take their folder as parent", () => {
     const context = compile(MIA).context!;
     expect(portraitsOf(context)).toEqual(["mia"]);
-    expect(context["layered_image"]?.["60 face.happy"]).toBeUndefined();
-    expect(context["layered_image"]?.["60 face.neutral default"]).toBeUndefined();
-    const vocabulary = context["layered_image"]!["mia"].attribute_vocabulary as AttributeVocabulary;
+    expect(context["layeredimage"]?.["60 face.happy"]).toBeUndefined();
+    expect(context["layeredimage"]?.["60 face.neutral default"]).toBeUndefined();
+    const vocabulary = context["layeredimage"]!["mia"].attribute_vocabulary as AttributeVocabulary;
     const byKey = new Map(vocabulary.layers.map((layer) => [layer.key, layer]));
     const parentName = (name: string) =>
       vocabulary.layers.filter((layer) => layer.name === name).map((layer) => byKey.get(layer.parent)?.name ?? null);
@@ -92,7 +92,7 @@ describe("layer folders inside a portrait folder (#2633)", () => {
       "mia/60 face.neutral default/40 pupils eyes.open.png",
       "mia/60 face.neutral default/40 lids eyes.closed default.png",
     ]);
-    const vocabulary = apart.context!["layered_image"]!["mia"].attribute_vocabulary as AttributeVocabulary;
+    const vocabulary = apart.context!["layeredimage"]!["mia"].attribute_vocabulary as AttributeVocabulary;
     expect(vocabulary.diagnostics.filter((d) => d.code === "conflicting-defaults")).toEqual([]);
     expect(drawn(apart.context, "mia", [])).toEqual([
       "mia/90 body.png",
@@ -169,7 +169,7 @@ describe("layer folders inside a portrait folder (#2633)", () => {
 
   it("puts a warning about a layer folder's own name on a file inside that folder", () => {
     const program = compile(["mia/90 body.png", "mia/60 face_happy/40 pupils.png"]);
-    const vocabulary = program.context!["layered_image"]!["mia"].attribute_vocabulary as AttributeVocabulary;
+    const vocabulary = program.context!["layeredimage"]!["mia"].attribute_vocabulary as AttributeVocabulary;
     expect(vocabulary.diagnostics.filter((d) => d.path === "60 face_happy")).not.toEqual([]);
     expect(messagesOn(program, "mia/60 face_happy/40 pupils.png")).not.toEqual([]);
     expect(messagesOn(program, "mia/90 body.png")).toEqual([]);
@@ -190,10 +190,10 @@ describe("layer folders inside a portrait folder (#2633)", () => {
   });
 
   it("adds nothing for a layer folder that holds no layer files", () => {
-    const plain = compile(["mia/90 body.png", "mia/60 face.happy/10 mouth.png"]).context!["layered_image"]!["mia"];
+    const plain = compile(["mia/90 body.png", "mia/60 face.happy/10 mouth.png"]).context!["layeredimage"]!["mia"];
     const withEmpty = compile([
       "mia/90 body.png", "mia/60 face.happy/10 mouth.png", asset("mia/60 face.sad/10 hum.mp3", "audio"),
-    ]).context!["layered_image"]!["mia"];
+    ]).context!["layeredimage"]!["mia"];
     expect(withEmpty.assets).toEqual(plain.assets);
     expect(withEmpty.attribute_vocabulary).toEqual(plain.attribute_vocabulary);
   });
@@ -203,6 +203,6 @@ describe("layer folders inside a portrait folder (#2633)", () => {
     expect(imageFileNameOf(path).layer).toBeUndefined();
     expect(imageThingsOf([path, "/proj/assets/mia/90 body.png"])).toEqual([]);
     const program = compile([...MIA, "40.png"]);
-    expect(program.context!["layered_image"]?.["40"]).toBeUndefined();
+    expect(program.context!["layeredimage"]?.["40"]).toBeUndefined();
   });
 });

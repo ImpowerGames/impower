@@ -331,13 +331,13 @@ function expected(bracket: Bracket, content: string, chunk: Chunk, parsed: reado
     for (const asset of chunk.assets) {
       const base = asset.split(":")[0]!;
       if (!isLookedUpName(base) || base === "none") continue;
-      if (/^[^:]+(?::[^:\s]+)+$/u.test(asset)) link("filtered_image", asset);
-      link("filtered_image", base);
+      if (/^[^:]+(?::[^:\s]+)+$/u.test(asset)) link("filteredimage", asset);
+      link("filteredimage", base);
     }
   };
   if (chunk.tag === "audio") {
     if (target) link("channel", target);
-    for (const asset of chunk.assets) if (isName(asset) && asset !== "none") link("layered_audio", asset);
+    for (const asset of chunk.assets) if (isName(asset) && asset !== "none") link("layeredaudio", asset);
     const modulation = value("with");
     if (modulation && isName(modulation)) link("modulation", modulation);
   } else {
@@ -563,7 +563,7 @@ function compilerReadingsOf(text: string, keep: (line: number, from: number) => 
   const implicits = annotations.implicits.iter();
   while (implicits.value) {
     const line = doc.positionAt(implicits.from).line;
-    if (implicits.value.type === "filtered_image" && keep(line, implicits.from)) reading(line).implicitNames.push(doc.read(implicits.from, implicits.to));
+    if (implicits.value.type === "filteredimage" && keep(line, implicits.from)) reading(line).implicitNames.push(doc.read(implicits.from, implicits.to));
     implicits.next();
   }
   const { program } = compileUI(text);

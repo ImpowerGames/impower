@@ -1,0 +1,323 @@
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import ts from "typescript";
+import { describe, expect, it } from "vitest";
+import {
+  COLOR_RENAMES,
+  EASE_RENAMES,
+  migrateBuiltinNames,
+  migrateMarkdownBuiltinNames,
+  migrateScriptBuiltinNames,
+} from "../../../../scripts/migrate-builtin-names/migrateBuiltinNames";
+
+const REPO_ROOT = path.resolve(__dirname, "../../../..");
+const SCRIPT_PATH = path.join(REPO_ROOT, "scripts/migrate-builtin-names.mjs");
+
+describe("migrate-builtin-names (#3593)", () => {
+  it("covers all 247 color shades and 24 directional easings", () => {
+    expect(Object.keys(COLOR_RENAMES)).toHaveLength(247);
+    expect(COLOR_RENAMES["sky_40"]).toBe("sky40");
+    expect(COLOR_RENAMES["slate_45"]).toBe("slate45");
+    expect(COLOR_RENAMES["neutral_0"]).toBe("neutral0");
+    expect(COLOR_RENAMES["neutral_100"]).toBe("neutral100");
+    expect(Object.keys(EASE_RENAMES)).toHaveLength(24);
+    expect(EASE_RENAMES["in_sine"]).toBe("insine");
+    expect(EASE_RENAMES["in_out_cubic"]).toBe("inoutcubic");
+    expect(EASE_RENAMES["out_back"]).toBe("outback");
+  });
+
+  it("rewrites --group kinds in .sd while leaving fields, attributes, states, and user assets untouched", () => {
+    const input = [
+      "define layered_image {",
+      "  assets = { image.none }",
+      "}",
+      "",
+      "define layered_image.my_portrait_kit {",
+      "  assets = { image.my_hero_base, filtered_image.mia@party }",
+      "}",
+      "",
+      "define filtered_image.mia@party {",
+      "  image = layered_image.my_portrait_kit",
+      '  attributes = { "happy" }',
+      "}",
+      "",
+      "define layered_audio.bg_theme_loop {",
+      "  assets = { audio.theme_piano }",
+      "  loop_start = 0",
+      "  loop_end = 10",
+      "}",
+      "",
+      "define style.character_name {",
+      '  text_color = "sky_40"',
+      "  (@screen_size(sm)) {",
+      '    margin_bottom = "8px"',
+      "  }",
+      "}",
+    ].join("\n");
+
+    const result = migrateBuiltinNames(input, { group: "kinds" });
+    expect(result.text).toBe(
+      [
+        "define layeredimage {",
+        "  assets = { image.none }",
+        "}",
+        "",
+        "define layeredimage.my_portrait_kit {",
+        "  assets = { image.my_hero_base, filteredimage.mia@party }",
+        "}",
+        "",
+        "define filteredimage.mia@party {",
+        "  image = layeredimage.my_portrait_kit",
+        '  attributes = { "happy" }',
+        "}",
+        "",
+        "define layeredaudio.bg_theme_loop {",
+        "  assets = { audio.theme_piano }",
+        "  loop_start = 0",
+        "  loop_end = 10",
+        "}",
+        "",
+        "define style.character_name {",
+        '  text_color = "sky_40"',
+        "  (@screen_size(sm)) {",
+        '    margin_bottom = "8px"',
+        "  }",
+        "}",
+      ].join("\n"),
+    );
+  });
+
+  it("rewrites --group ui in .sd including elements, classes, colors, easings, framings, animations, and __theme refs", () => {
+    const input = [
+      "define style.my_panel as overflow_auto {",
+      '  text_color = "sky_40"',
+      '  background_color = "var(__theme_color_slate_80)"',
+      '  animation = "tooltip_slide 0.2s in_out_cubic"',
+      '  framing = "top_left"',
+      "  (@focus_visible) {",
+      "    border_color = color.red_50",
+      "    ease = ease.in_out_sine",
+      "  }",
+      "}",
+      "",
+      "layout roster {",
+      '  ordered_list .file_input .input_label #child_gap=8 #text_color="neutral_100" {',
+      '    item "First"',
+      "  }",
+      "  table {",
+      "    table_header { table_row { head \"Name\" } }",
+      "    table_body { table_row { cell \"Mia\" } }",
+      "    table_footer { table_row { cell \"1\" } }",
+      "  }",
+      "  foldout {",
+      '    foldout_label "More"',
+      "  }",
+      "}",
+    ].join("\n");
+
+    const result = migrateBuiltinNames(input, { group: "ui" });
+    expect(result.text).toBe(
+      [
+        "define style.my_panel as overflowauto {",
+        '  text_color = "sky40"',
+        '  background_color = "var(__theme_color_slate80)"',
+        '  animation = "tooltipin 0.2s inoutcubic"',
+        '  framing = "topleft"',
+        "  (@focus_visible) {",
+        "    border_color = color.red50",
+        "    ease = ease.inoutsine",
+        "  }",
+        "}",
+        "",
+        "layout roster {",
+        '  orderedlist .fileinput .inputlabel #child_gap=8 #text_color="neutral100" {',
+        '    item "First"',
+        "  }",
+        "  table {",
+        "    tablehead { tablerow { head \"Name\" } }",
+        "    tablebody { tablerow { cell \"Mia\" } }",
+        "    tablefoot { tablerow { cell \"1\" } }",
+        "  }",
+        "  foldout {",
+        '    foldoutlabel "More"',
+        "  }",
+        "}",
+      ].join("\n"),
+    );
+  });
+
+  it("rewrites --group targets in .sd including speaker/prompt targets, typewriters, wrappers, and sub-styles", () => {
+    const input = [
+      "define typewriter.character_name {",
+      "  letter_pause = 0.02",
+      "}",
+      "",
+      "define style.character_parenthetical as textbox_content {",
+      '  display_target = "character_name"',
+      "  (&.end_mark) {",
+      '    text_color = "sky_40"',
+      "  }",
+      "}",
+      "",
+      "screen textbox {",
+      "  textbox {",
+      "    textbox_background",
+      "    textbox_content { slot }",
+      '    continue_indicator { text "v" }',
+      "  }",
+      "}",
+      "",
+      "layout dialogue in textbox {",
+      "  character_info .layout_dialogue .text_line {",
+      "    character_name { text }",
+      "    character_parenthetical { text }",
+      "  }",
+      "}",
+    ].join("\n");
+
+    const result = migrateBuiltinNames(input, { group: "targets" });
+    expect(result.text).toBe(
+      [
+        "define typewriter.speakername {",
+        "  letter_pause = 0.02",
+        "}",
+        "",
+        "define style.speakerparen as textboxcontent {",
+        '  display_target = "speakername"',
+        "  (&.endmark) {",
+        '    text_color = "sky_40"',
+        "  }",
+        "}",
+        "",
+        "screen textbox {",
+        "  textbox {",
+        "    textboxbackground",
+        "    textboxcontent { slot }",
+        '    continuemark { text "v" }',
+        "  }",
+        "}",
+        "",
+        "layout dialogue in textbox {",
+        "  speakerinfo .layoutdialogue .textline {",
+        "    speakername { text }",
+        "    speakerparen { text }",
+        "  }",
+        "}",
+      ].join("\n"),
+    );
+  });
+
+  it("rewrites fenced sparkdown blocks in .md while leaving prose and non-sparkdown fences untouched", () => {
+    const input = [
+      "# Guide",
+      "",
+      "Prose mentioning layered_image and sky_40 stays untouched.",
+      "",
+      "```sparkdown",
+      "define layered_image.kit {",
+      "  assets = { image.bg }",
+      "}",
+      "```",
+      "",
+      "```ts",
+      'const kind = "layered_image";',
+      "```",
+    ].join("\n");
+
+    const result = migrateMarkdownBuiltinNames(input, { group: "all" });
+    expect(result.text).toBe(
+      [
+        "# Guide",
+        "",
+        "Prose mentioning layered_image and sky_40 stays untouched.",
+        "",
+        "```sparkdown",
+        "define layeredimage.kit {",
+        "  assets = { image.bg }",
+        "}",
+        "```",
+        "",
+        "```ts",
+        'const kind = "layered_image";',
+        "```",
+      ].join("\n"),
+    );
+  });
+
+  it("rewrites Sparkdown template and line-array strings in .ts without touching TypeScript identifiers", () => {
+    const input = [
+      "const layered_image = 1;",
+      "const sky_40 = 'not sparkdown';",
+      "const script = `",
+      "define filtered_image.mia@party {",
+      "  image = layered_image.kit",
+      "}",
+      "define style.character_name {",
+      '  text_color = "sky_40"',
+      "}",
+      "`;",
+      "const lines = [",
+      '  "define layered_audio.theme {",',
+      '  "  assets = { audio.piano }",',
+      '  "}",',
+      "];",
+    ].join("\n");
+
+    const result = migrateScriptBuiltinNames(input, ts, "sample.test.ts", { group: "all" });
+    expect(result.text).toBe(
+      [
+        "const layered_image = 1;",
+        "const sky_40 = 'not sparkdown';",
+        "const script = `",
+        "define filteredimage.mia@party {",
+        "  image = layeredimage.kit",
+        "}",
+        "define style.speakername {",
+        '  text_color = "sky40"',
+        "}",
+        "`;",
+        "const lines = [",
+        '  "define layeredaudio.theme {",',
+        '  "  assets = { audio.piano }",',
+        '  "}",',
+        "];",
+      ].join("\n"),
+    );
+  });
+
+  it("CLI --check exits non-zero when rewrites remain and 0 after migrating", () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "migrate-builtin-cli-"));
+    try {
+      const file = path.join(tmp, "sample.sd");
+      fs.writeFileSync(file, "define layered_image.kit {\n  assets = { image.bg }\n}\n");
+
+      let checkFailed = false;
+      try {
+        execFileSync(process.execPath, [SCRIPT_PATH, "--group", "kinds", "--check", file], {
+          encoding: "utf8",
+          stdio: "pipe",
+        });
+      } catch (err: any) {
+        checkFailed = err.status === 1;
+      }
+      expect(checkFailed).toBe(true);
+
+      execFileSync(process.execPath, [SCRIPT_PATH, "--group", "kinds", file], {
+        encoding: "utf8",
+        stdio: "pipe",
+      });
+      expect(fs.readFileSync(file, "utf8")).toBe(
+        "define layeredimage.kit {\n  assets = { image.bg }\n}\n",
+      );
+
+      execFileSync(process.execPath, [SCRIPT_PATH, "--group", "kinds", "--check", file], {
+        encoding: "utf8",
+        stdio: "pipe",
+      });
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+});

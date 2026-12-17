@@ -104,7 +104,7 @@ export interface MorphVariantBinding {
 
 export interface MorphCandidate {
   image: string;
-  type: "image" | "layered_image";
+  type: "image" | "layeredimage";
   uri?: string;
   vocabulary: AttributeVocabulary;
   missingGroups: string[];
@@ -129,12 +129,12 @@ export function groupHasState(
 
 export function morphImages(context: ImageContext): {
   name: string;
-  type: "image" | "layered_image";
+  type: "image" | "layeredimage";
   struct: any;
   vocabulary: AttributeVocabulary;
 }[] {
   const images: ReturnType<typeof morphImages> = [];
-  for (const type of ["image", "layered_image"] as const) {
+  for (const type of ["image", "layeredimage"] as const) {
     for (const [name, struct] of Object.entries(context[type] ?? {})) {
       if (name.startsWith("$") || !struct || typeof struct !== "object") continue;
       const vocabulary = resolveImageAttributes(context, struct).vocabulary;
@@ -293,7 +293,7 @@ function morphLooks(context: ImageContext): () => MorphLook[] {
   return () => {
     if (!looks) {
       looks = [];
-      for (const [name, filtered] of Object.entries(context["filtered_image"] ?? {})) {
+      for (const [name, filtered] of Object.entries(context["filteredimage"] ?? {})) {
         if (name.startsWith("$")) continue;
         const resolved = resolveImageAttributes(context, filtered);
         looks.push({ name, image: resolved.image, selection: resolved.selection });

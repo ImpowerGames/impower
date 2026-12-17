@@ -18,8 +18,8 @@ type ImageContext = { [type: string]: { [name: string]: any } };
 const lookup = (context: ImageContext, ref: any): any => {
   if (!ref?.$name) return undefined;
   if (ref.$type) return getTypedImageEntry(context, ref.$type, ref.$name);
-  return getContextEntry(context, "filtered_image", ref.$name) ??
-    getContextEntry(context, "layered_image", ref.$name) ??
+  return getContextEntry(context, "filteredimage", ref.$name) ??
+    getContextEntry(context, "layeredimage", ref.$name) ??
     getContextEntry(context, "image", ref.$name);
 };
 
@@ -65,7 +65,7 @@ const rootMemo = (image: any): RootMemo => {
   if (!vocabulary && image.$type === "image" && image.data) {
     vocabulary = buildSVGAttributeVocabulary(image.data);
   }
-  if (!vocabulary && image.$type === "layered_image") {
+  if (!vocabulary && image.$type === "layeredimage") {
     vocabulary = buildAttributeVocabulary(Object.keys(image.assets ?? {}).map((key) => ({
       key,
       name: key,
@@ -120,7 +120,7 @@ export const resolveChain = (context: ImageContext, struct: any): {
     }
     seen.add(current);
     if (!current.$type) return visit(lookup(context, current));
-    if (current.$type !== "filtered_image") return current;
+    if (current.$type !== "filteredimage") return current;
     looks.push(current);
     const image = visit(lookup(context, current.image));
     if (Array.isArray(current.attributes)) {
@@ -147,7 +147,7 @@ export const resolveImageMember = (
   for (const type of UNTYPED_IMAGE_TYPES) {
     const entry = getContextEntry(context, type, ref.$name);
     if (entry === undefined || containing.has(entry)) continue;
-    if (type === "filtered_image" && containing.has(resolveImageRoot(context, entry))) continue;
+    if (type === "filteredimage" && containing.has(resolveImageRoot(context, entry))) continue;
     return entry;
   }
   return undefined;
@@ -180,7 +180,7 @@ export const resolveImageAttributes = (context: ImageContext, struct: any, optio
 
 export const layeredImageShownKeys = (context: ImageContext, struct: any): string[] | undefined => {
   const { image, attributes } = resolveChain(context, struct);
-  if (!image || typeof image !== "object" || image.$type !== "layered_image") return undefined;
+  if (!image || typeof image !== "object" || image.$type !== "layeredimage") return undefined;
   const entry = rootMemo(image);
   const derivation = entry.vocabulary ? derivationOf(entry, attributes) : undefined;
   const visible = derivation && entry.vocabulary ? visibilityOf(entry, derivation).visible : undefined;
@@ -215,7 +215,7 @@ export const filterImage = (context: ImageContext, filteredImage: any): Filtered
     if (derivation) derivation.filteredSrc = filteredSrc;
     return { src: filteredSrc };
   }
-  if (image.$type === "layered_image") {
+  if (image.$type === "layeredimage") {
     let layers = derivation?.filteredLayers;
     if (!layers) {
       const visible = derivation && entry.vocabulary

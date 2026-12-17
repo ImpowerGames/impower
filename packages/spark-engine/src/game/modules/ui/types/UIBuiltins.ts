@@ -33,8 +33,8 @@ export interface UIBuiltins {
     movie: MovieConfig;
   };
   image: Record<string, Image>;
-  layered_image: Record<string, LayeredImage>;
-  filtered_image: Record<string, FilteredImage>;
+  layeredimage: Record<string, LayeredImage>;
+  filteredimage: Record<string, FilteredImage>;
   color: Record<string, Color>;
   component: Record<string, any>;
   theme: Record<string, any>;

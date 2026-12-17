@@ -408,7 +408,7 @@ describe("the editor's readers see a define of the six kinds as its keyword form
   it("a style's `image` inside `= { … }` declares the filtered image it declares inside `{ … }`", () => {
     const block = compiled("define style.card {", '  (@hovered) { image = "ui_box:shape.action" }', "}");
     const table = compiled("define style.card {", '  (@hovered) = { image = "ui_box:shape.action" }', "}");
-    const filtered = (result: ReturnType<typeof compiled>) => result.program.context?.["filtered_image"]?.["ui_box:shape.action"];
+    const filtered = (result: ReturnType<typeof compiled>) => result.program.context?.["filteredimage"]?.["ui_box:shape.action"];
     expect(filtered(block)).toBeDefined();
     expect(filtered(table)).toEqual(filtered(block));
   });
@@ -416,7 +416,7 @@ describe("the editor's readers see a define of the six kinds as its keyword form
   it("a style's quoted `image` picture with options declares the filtered image the keyword form declares", () => {
     const keyword = compiled("style card {", "  image = ui_box:shape.action", "}");
     const define = compiled("define style.card {", '  image = "ui_box:shape.action"', "}");
-    const filtered = (result: ReturnType<typeof compiled>) => result.program.context?.["filtered_image"]?.["ui_box:shape.action"];
+    const filtered = (result: ReturnType<typeof compiled>) => result.program.context?.["filteredimage"]?.["ui_box:shape.action"];
     expect(filtered(keyword)).toBeDefined();
     expect(filtered(define)).toEqual(filtered(keyword));
   });

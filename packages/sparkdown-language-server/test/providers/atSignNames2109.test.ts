@@ -13,7 +13,7 @@ const ASSETS = [
   { name: "mia@night", ext: "svg", type: "image" as const },
 ];
 
-const SCRIPT = `define filtered_image.mia@party {
+const SCRIPT = `define filteredimage.mia@party {
   image = image.mia@night
 }
 

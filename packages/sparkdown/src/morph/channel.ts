@@ -59,7 +59,7 @@ interface MorphMember {
 }
 
 export const morphSourceToken = (context: Context | undefined, image: any): string | undefined =>
-  image?.$type === "layered_image" ? layeredToken(context, image) : sourceToken(image);
+  image?.$type === "layeredimage" ? layeredToken(context, image) : sourceToken(image);
 
 function makeRef(
   token: string,
@@ -78,7 +78,7 @@ function makeRef(
     selection: canonical,
     groups: members.flatMap((member) => member.groups),
   };
-  if (image?.$type === "layered_image") {
+  if (image?.$type === "layeredimage") {
     ref.layered = true;
   }
   const changes = members.filter((member) => member.change);
@@ -157,7 +157,7 @@ interface BoundLook {
 
 interface BoundPicture {
   name: string;
-  type: "image" | "layered_image";
+  type: "image" | "layeredimage";
   struct: any;
   vocabulary: AttributeVocabulary;
   fitting: BoundMember[];
@@ -229,7 +229,7 @@ export function prepareMorphChannelBase(
     const fitting = members.filter(({ requirements }) => drawsEveryState(vocabulary, requirements));
     if (fitting.length === 0) return [];
     const token = morphSourceToken(context, struct);
-    const sizes = type === "layered_image" ? layeredSizeCheck(context, struct) : undefined;
+    const sizes = type === "layeredimage" ? layeredSizeCheck(context, struct) : undefined;
     return [{ name, type, struct, vocabulary, fitting, token, sizes, looks: new Map() }];
   });
   return { head, members, pictures, results: [] };
@@ -258,7 +258,7 @@ const shownAlike = (a: readonly ShownVariant[][], b: readonly ShownVariant[][]):
 
 export function materializeMorphChannel(base: MorphChannelBase, context: Context, previewing = false): MorphChannelResult {
   const implied = new Map<unknown, { name: string; struct: any; key: string }[]>(base.pictures.map((picture) => [picture.struct, []]));
-  for (const [name, struct] of Object.entries(context["filtered_image"] ?? {})) {
+  for (const [name, struct] of Object.entries(context["filteredimage"] ?? {})) {
     if (name.startsWith("$")) continue;
     const { image, attributes } = resolveChain(context, struct);
     if (image) implied.get(image)?.push({ name, struct, key: JSON.stringify(attributes) });
@@ -397,8 +397,8 @@ export function channelRefs(channel: MorphProgramChannel | undefined): { variant
 }
 
 const rootImage = (context: Context, ref: any, depth = 0): any => {
-  const entry = ref?.$type === "filtered_image" && ref.image ? ref : resolveImageReference(context, ref);
-  return entry?.$type === "filtered_image" && entry.image && depth < 16 ? rootImage(context, entry.image, depth + 1) : entry;
+  const entry = ref?.$type === "filteredimage" && ref.image ? ref : resolveImageReference(context, ref);
+  return entry?.$type === "filteredimage" && entry.image && depth < 16 ? rootImage(context, entry.image, depth + 1) : entry;
 };
 
 const listedFor = (context: Context, struct: any, name: string): boolean => {
@@ -453,7 +453,7 @@ export function morphRefsForStruct(
   if (from === undefined || !context || !channel?.change || refs.length > 1) return refs;
   const resolved = resolveImageAttributes(context, struct, { visibility: false });
   const image = resolved.image;
-  if (!image || (image.$type !== "image" && image.$type !== "layered_image") || !resolved.vocabulary || typeof image.$name !== "string") {
+  if (!image || (image.$type !== "image" && image.$type !== "layeredimage") || !resolved.vocabulary || typeof image.$name !== "string") {
     return refs;
   }
   const members = refs[0] ? refMembers(channel, refs[0]) : [];
@@ -587,7 +587,7 @@ function playingMembers(
   const resolved = resolveImageAttributes(context, struct, { visibility: false });
   const image = resolved.image;
   const vocabulary = resolved.vocabulary;
-  if (!image || (image.$type !== "image" && image.$type !== "layered_image") || !vocabulary || typeof image.$name !== "string") {
+  if (!image || (image.$type !== "image" && image.$type !== "layeredimage") || !vocabulary || typeof image.$name !== "string") {
     return { selection: resolved.selection, members: [] };
   }
   const members: MorphMember[] = [];
@@ -672,5 +672,5 @@ export function shownLook(
 
 export function shownLookStruct(struct: any, attributes: readonly string[]): any {
   if (!attributes.length || !struct || typeof struct !== "object") return struct;
-  return { $type: "filtered_image", $name: struct.$name, image: { $type: struct.$type, $name: struct.$name }, attributes: [...attributes] };
+  return { $type: "filteredimage", $name: struct.$name, image: { $type: struct.$type, $name: struct.$name }, attributes: [...attributes] };
 }
