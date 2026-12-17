@@ -39,21 +39,6 @@ const SCENE = "\nscene start\n  [[open phone]]\n  RAFFLES: slight problem\nend\n
 
 const block = (lines: string) => `${PHONE}\ndefine stream.phone {\n${lines}\n}\n${SCENE}`;
 
-const KEYWORD_PHONE = `define RAFFLES as character with
-  name = "RAFFLES"
-end
-
-layout phone {
-  thread {
-    stream {
-      template.dialogue.bubble { text }
-    }
-  }
-}
-`;
-
-const keywordStreamBlock = (lines: string) => `${KEYWORD_PHONE}\nstream phone {\n${lines}\n}\n${SCENE}`;
-
 describe("the `clear` and `carry` stream settings (I-2745)", () => {
   test("a stream block accepts both settings and compiles them as written", () => {
     const { program, found } = compiled(block('  advance = "auto"\n  clear = "run"\n  carry = 1'));
@@ -80,14 +65,17 @@ describe("the `clear` and `carry` stream settings (I-2745)", () => {
       ["carry", "1.5"],
       ["carry", "all"],
     ]) {
-      const source = keywordStreamBlock(`  ${setting} = ${value}`);
+      const written = setting === "carry" && /^-?[0-9.]+$/.test(value!) ? value : `"${value}"`;
+      const source = block(`  ${setting} = ${written}`);
       const line = source.split("\n").findIndex((text) => text.trim().startsWith(setting!));
       const found = compiled(source).found;
+      const textInNumber = setting === "carry" && written !== value;
       expect(
         found.map(({ line, word, severity }) => [line, word, severity]),
         `${setting} = ${value}`,
-      ).toEqual([[line, value, 1]]);
+      ).toEqual(textInNumber ? [[line, written, 1], [line, written, 1]] : [[line, written, 1]]);
       expect(found[0]!.message.startsWith(`\`${setting}\` should be`)).toBe(true);
+      if (textInNumber) expect(found[1]!.message).toBe("Cannot assign 'string' to 'number' property");
     }
   });
 
