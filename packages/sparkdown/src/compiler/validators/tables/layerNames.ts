@@ -1,13 +1,12 @@
 import {
   configuredLayerNames,
   IMPLICIT_ELEMENT_NAMES,
-  LAYER_SPARKLE_KINDS,
   LAYER_STRUCT_TYPES,
   sparkleLayerNames,
   structLayerNames,
 } from "../../utils/collectLayerNames";
 import type { DerivedTable } from "../contracts";
-import { sameStrings, SPARKLE_NAMES, SPARKLE_TREE, type SparkleKind } from "../inputTables";
+import { sameStrings, SPARKLE_KINDS, SPARKLE_NAMES, SPARKLE_TREE, type SparkleKind } from "../inputTables";
 
 export const STRUCT_LAYER_NAMES: DerivedTable<readonly [string, string], readonly string[]> = {
   name: "structLayerNames",
@@ -35,7 +34,7 @@ export const LAYER_NAME: DerivedTable<string, boolean> = {
         }
       }
     }
-    for (const kind of LAYER_SPARKLE_KINDS) {
+    for (const kind of SPARKLE_KINDS) {
       for (const tree of read.get(SPARKLE_NAMES, kind)) {
         if (read.get(SPARKLE_LAYER_NAMES, [kind, tree]).includes(name)) {
           return true;

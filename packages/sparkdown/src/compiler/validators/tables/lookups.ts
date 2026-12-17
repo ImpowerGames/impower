@@ -1,8 +1,8 @@
-import { closeMatchData, type CloseMatchData } from "../../utils/closeMatch";
+import { closeMatchData, closeMatchDistance, type CloseMatchData } from "../../utils/closeMatch";
 import { resolveSelector } from "../../utils/resolveSelector";
 import type { SparkSelector } from "../../types/SparkSelector";
 import type { DerivedTable } from "../contracts";
-import { FUNCTION_LOCATIONS, KNOT_LOCATIONS, SCENE_LOCATIONS } from "../inputTables";
+import { FUNCTION_LOCATIONS, IMPLICIT_NAMES, KNOT_LOCATIONS, SCENE_LOCATIONS } from "../inputTables";
 
 export type SelectorKey = readonly [
   types: readonly string[],
@@ -52,9 +52,15 @@ export const CLOSE_MATCH: DerivedTable<readonly [name: string, types: readonly s
   name: "nameCloseMatch",
   compute: ([name, types], read) => {
     const candidates = new Set<string>();
+    const bound = closeMatchDistance(name);
     for (const type of types) {
       for (const candidate of read.names(type)) {
         candidates.add(candidate);
+      }
+      for (let length = Math.max(0, name.length - bound); length <= name.length + bound; length += 1) {
+        for (const candidate of read.get(IMPLICIT_NAMES, [type, length])) {
+          candidates.add(candidate);
+        }
       }
     }
     return closeMatchData(name, candidates);

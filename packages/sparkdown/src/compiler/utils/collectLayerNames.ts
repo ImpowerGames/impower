@@ -1,5 +1,5 @@
 import type { ProjectReadView } from "../validators/contracts";
-import { SPARKLE_NAMES, SPARKLE_TREE, type SparkleKind } from "../validators/inputTables";
+import { SPARKLE_KINDS, SPARKLE_NAMES, SPARKLE_TREE } from "../validators/inputTables";
 
 const MAX_DEPTH = 32;
 
@@ -7,7 +7,6 @@ export const IMPLICIT_ELEMENT_NAMES: readonly string[] = ["foldout_label"];
 
 export const LAYER_STRUCT_TYPES = ["layout", "screen", "component"] as const;
 
-export const LAYER_SPARKLE_KINDS: readonly SparkleKind[] = ["layouts", "screens", "components"];
 
 const nameAdder = (names: Set<string>) => (key: string) => {
   for (const segment of key.split(".")) {
@@ -103,7 +102,7 @@ export const collectLayerNames = (read: ProjectReadView): Set<string> => {
     }
   }
   const components = read.get(SPARKLE_NAMES, "components");
-  for (const kind of LAYER_SPARKLE_KINDS) {
+  for (const kind of SPARKLE_KINDS) {
     for (const name of read.get(SPARKLE_NAMES, kind)) {
       for (const found of sparkleLayerNames(read.get(SPARKLE_TREE, [kind, name]), components)) {
         names.add(found);

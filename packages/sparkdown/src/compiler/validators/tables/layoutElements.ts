@@ -7,9 +7,8 @@ import {
   type StructElementNames,
 } from "../../utils/layoutElementNames";
 import type { DerivedTable, ProjectReadView } from "../contracts";
-import { sameJson, SPARKLE_NAMES, SPARKLE_ORDER, SPARKLE_TREE, type SparkleKind } from "../inputTables";
+import { sameJson, SPARKLE_KINDS, SPARKLE_NAMES, SPARKLE_ORDER, SPARKLE_TREE, type SparkleKind } from "../inputTables";
 
-export const SPARKLE_KINDS: readonly SparkleKind[] = ["layouts", "screens", "components"];
 
 export const SPARKLE_ELEMENTS: DerivedTable<readonly [SparkleKind, string], SparkleElementNames> = {
   name: "sparkleElements",

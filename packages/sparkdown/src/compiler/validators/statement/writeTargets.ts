@@ -17,13 +17,14 @@ const hintFor = (target: string, read: ProjectReadView): string => {
   return match ? ` Did you mean \`${match}\`?` : ` Name a layout element after it, such as \`${target} { text }\`.`;
 };
 
-export const WRITE_TARGETS: StatementValidator<NodeView> = {
+export const WRITE_TARGETS: StatementValidator<NodeView, true> = {
   name: "write-targets",
   items: { nodes: ["WriteTarget"] },
-  check(node, read) {
+  check(node, read, emit) {
     const text = node.text();
     const written = text.trim();
     const target = written.split("#")[0] ?? "";
+    if (target) emit(target, true);
     if (!target || read.get(ELEMENT_NAMED, target)) return [];
     const from = node.from + text.indexOf(written);
     return [
