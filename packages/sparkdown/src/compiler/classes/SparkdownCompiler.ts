@@ -355,12 +355,25 @@ interface CompiledPrelude {
   context: Record<string, any>;
   root: ProgramRoot | undefined;
   sparkle: Record<string, any>;
-  parsed: ParsedText | undefined;
+  parsed: WeakParsedText | undefined;
 }
 
-let _cachedPrelude: CompiledPrelude | null = null;
+interface WeakParsedText {
+  tree: WeakRef<ParsedText["tree"]>;
+  parser: WeakRef<ParsedText["parser"]>;
+  text: string;
+}
 
-let _keepPreludeParse = false;
+const heldParse = (held: WeakParsedText | undefined): ParsedText | undefined => {
+  const tree = held?.tree.deref();
+  const parser = held?.parser.deref();
+  return held && tree && parser ? { tree, parser, text: held.text } : undefined;
+};
+
+const weakParse = (parsed: ParsedText | undefined): WeakParsedText | undefined =>
+  parsed && { tree: new WeakRef(parsed.tree), parser: new WeakRef(parsed.parser), text: parsed.text };
+
+let _cachedPrelude: CompiledPrelude | null = null;
 
 function getCompiledPrelude(): CompiledPrelude {
   if (_cachedPrelude) {
@@ -390,7 +403,7 @@ function getCompiledPrelude(): CompiledPrelude {
     context: result.program.context ?? {},
     root: result.program.chunks,
     sparkle: result.program.sparkle ?? {},
-    parsed: _keepPreludeParse ? compiler.documents.parsedText(BUILTINS_PRELUDE_URI) : undefined,
+    parsed: weakParse(compiler.documents.parsedText(BUILTINS_PRELUDE_URI)),
   };
   return _cachedPrelude;
 }
@@ -983,7 +996,6 @@ export class SparkdownCompiler {
       config.seedBuiltinsIntoStory !== this._config.seedBuiltinsIntoStory
     ) {
       this._config.seedBuiltinsIntoStory = config.seedBuiltinsIntoStory;
-      _keepPreludeParse ||= config.seedBuiltinsIntoStory;
     }
     if (
       config.stripImageData !== undefined &&
@@ -2477,7 +2489,7 @@ export class SparkdownCompiler {
               version: 0,
               text: BUILTINS_PRELUDE,
             },
-          }, { parsed: getCompiledPrelude().parsed, onDemand: VALIDATION_ANNOTATORS });
+          }, { parsed: heldParse(getCompiledPrelude().parsed), onDemand: VALIDATION_ANNOTATORS });
         }
         const wasInjecting = this._injectingPrelude;
         this._injectingPrelude = true;

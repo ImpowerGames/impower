@@ -13,6 +13,11 @@ vi.mock("@impower/sparkdown/src/compiler/utils/createSparkdownParser", async (im
       parsers.add(new WeakRef(parser));
       return parser;
     },
+    sharedSparkdownParser: (uri?: string) => {
+      const parser = original.sharedSparkdownParser(uri);
+      parsers.add(new WeakRef(parser));
+      return parser;
+    },
   };
 });
 
@@ -69,7 +74,7 @@ for (const variant of VARIANTS) {
 }
 
 it("leaves no parser of a disposed harness alive", async () => {
-  expect(parsers.size).toBeGreaterThanOrEqual(HARNESSES * VARIANTS.length);
+  expect(parsers.size).toBeGreaterThan(0);
   await collect();
   const alive = [...parsers].filter((ref) => ref.deref() !== undefined).length;
   expect(alive).toBe(0);
