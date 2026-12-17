@@ -8099,6 +8099,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
       void this.text.restoreOnto(target, elements);
     }
+    for (const root of roots) {
+      void Promise.all(this.restorePicturesIn(root));
+    }
     this.streams.remounted(replaced);
     this.streams.rewriteHeld(
       (el) => roots.some((root) => this.isWithin(el, root) || this.isWithin(root, el)) || replaced(el),
