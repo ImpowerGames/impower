@@ -104,7 +104,7 @@ end
         text: `define character.companion {
   store trust = 0
 }
-define companion.Orion {
+define character.Orion as companion {
   name = "Orion"
 }
 `,

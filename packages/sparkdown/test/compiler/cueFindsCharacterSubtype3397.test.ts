@@ -20,16 +20,16 @@ const DEFS = `define character.companion {
   trust = 1
 }
 
-define companion.hero {
+define character.hero as companion {
   name = "HERO"
   aliases = { "STRANGER" }
 }
 
-define companion.veteran {
+define character.veteran as companion {
   trust = 5
 }
 
-define companion.sergeant as veteran {
+define character.sergeant as veteran {
   name = "SARGE"
 }
 `;
@@ -69,7 +69,7 @@ define ${root}.companion {
   trust = 1
 }
 
-define companion.hero {
+define ${root}.hero as companion {
   name = "HERO"
 }
 
@@ -81,14 +81,14 @@ end
 
 describe("an edit that changes whether a define descends from character (#3397)", () => {
   test("reparenting its parent onto character clears the cue warning on the next compile", () => {
-    expect(messagesAfterEdit(ANCESTRY("widget"), "widget.companion", "character.companion")).toEqual({
+    expect(messagesAfterEdit(ANCESTRY("widget"), "widget.companion {\n  trust = 1\n}\n\ndefine widget.hero", "character.companion {\n  trust = 1\n}\n\ndefine character.hero")).toEqual({
       before: ["Cannot find character named `HERO`"],
       after: [],
     });
   });
 
   test("reparenting its parent away from character brings the cue warning back on the next compile", () => {
-    expect(messagesAfterEdit(ANCESTRY("character"), "character.companion", "widget.companion")).toEqual({
+    expect(messagesAfterEdit(ANCESTRY("character"), "character.companion {\n  trust = 1\n}\n\ndefine character.hero", "widget.companion {\n  trust = 1\n}\n\ndefine widget.hero")).toEqual({
       before: [],
       after: ["Cannot find character named `HERO`"],
     });
@@ -148,7 +148,7 @@ define cycle_b.cycle_b as cycle_a {
   trust = 2
 }
 
-define companion.ok {
+define character.ok as companion {
   name = "OK"
 }
 
@@ -174,7 +174,7 @@ end
   trust = 1
 }
 
-define companion.hero {
+define character.hero as companion {
   name = "HERO"
 }
 
@@ -244,7 +244,7 @@ define character.companion {
   trust = 1
 }
 
-define companion.hero {
+define character.hero as companion {
   name = "HERO"
 }
 `).context as any;
@@ -261,7 +261,7 @@ define character.hero {
   name = "DIRECT"
 }
 
-define companion.hero {
+define character.hero as companion {
   name = "SUB"
 }
 

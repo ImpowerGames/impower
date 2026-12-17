@@ -35,7 +35,7 @@ const shadowed = (diags: string[]) =>
 const COMPANION = `define character.companion {
   store trust = 0
 }
-define companion.O {
+define character.O as companion {
   name = "Orion"
 }
 `;

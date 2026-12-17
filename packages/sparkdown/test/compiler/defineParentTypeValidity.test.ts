@@ -49,7 +49,7 @@ describe("define parent type validity", () => {
   store trust = 0
 }
 
-define companion.O {
+define character.O as companion {
   name = "Orion"
 }
 
@@ -62,7 +62,7 @@ end
   });
 
   test("accepts a user-defined parent type declared later in the program", () => {
-    const diagnostics = diagnosticsFor(`define companion.O {
+    const diagnostics = diagnosticsFor(`define character.O as companion {
   name = "Orion"
 }
 
@@ -130,7 +130,7 @@ define character.companion {
 
   test.each([true, false])("only accepts a parent from a participating script (in the project's folder: %s)", (included) => {
     const diagnostics = diagnosticsFor(
-      `define companion.O {\n  name = "Orion"\n}\n`,
+      `define character.O as companion {\n  name = "Orion"\n}\n`,
       [{
         uri: included ? "file:///project/parents.sd" : "file:///elsewhere/parents.sd",
         type: "script",
@@ -146,7 +146,7 @@ define character.companion {
 
   test("refreshes parent validity after a declaration is renamed and restored", () => {
     const compiler = compilerFor(
-      'define character.companion {\n  store trust = 0\n}\ndefine companion.O {\n  name = "Orion"\n}\n',
+      'define character.companion {\n  store trust = 0\n}\ndefine character.O as companion {\n  name = "Orion"\n}\n',
     );
     expect(missingType(diagnosticsFrom(compiler), "companion")).toBe(false);
     compiler.updateDocument({

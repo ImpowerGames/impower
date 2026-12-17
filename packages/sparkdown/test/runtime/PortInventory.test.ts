@@ -104,7 +104,7 @@ end
 define character.companion {
   store trust = 5
 }
-define companion.O {
+define character.O as companion {
   name = "Orion"
 }
 scene start

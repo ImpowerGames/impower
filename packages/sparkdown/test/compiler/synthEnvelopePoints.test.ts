@@ -170,12 +170,12 @@ describe("envelope point records", () => {
   });
 
   it("removes every repeated points key with the last visible record, so inherited points apply", () => {
-    const repeated = `define thing.tap as base {
+    const repeated = `define base.tap {
   envelope = { points = { { time = 0, level = 0.5 } }, points = { { time = 0.1, level = 0.75 } } }
 }
 `;
     expect(edit(repeated, [{ kind: "reset", path: ["envelope", "points", "0"] }])).toEqual({
-      text: "define thing.tap as base {\n}\n",
+      text: "define base.tap {\n}\n",
       count: 1,
     });
   });
@@ -226,7 +226,7 @@ describe("envelope point records", () => {
   });
 
   it("removes the points override with its last record even when a comment sits inside the list", () => {
-    const commented = `define thing.tap as base {
+    const commented = `define base.tap {
   volume = 0.4
   envelope = {
     points = {
@@ -237,7 +237,7 @@ describe("envelope point records", () => {
 }
 `;
     expect(edit(commented, [{ kind: "reset", path: ["envelope", "points", "0"] }])).toEqual({
-      text: "define thing.tap as base {\n  volume = 0.4\n  -- the second impact\n}\n",
+      text: "define base.tap {\n  volume = 0.4\n  -- the second impact\n}\n",
       count: 1,
     });
   });

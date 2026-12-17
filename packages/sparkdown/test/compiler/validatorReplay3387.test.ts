@@ -34,7 +34,7 @@ const SURFACE = [
   "define layer.item as object {",
   "}",
   "",
-  "define item.lamp {",
+  "define layer.lamp as item {",
   "}",
   "",
   "define style.panel {",

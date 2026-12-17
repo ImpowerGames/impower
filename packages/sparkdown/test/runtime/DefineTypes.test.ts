@@ -43,7 +43,7 @@ define character.companion {
   store trust = 0
 }
 
-define companion.O {
+define character.O as companion {
   name = "Orion"
   color = "teal"
 }
@@ -115,7 +115,7 @@ end
 
   test("instances(T) iterates members only, yielding (name, instance)", () => {
     const { errors, recorded } = compileAndCapture(`${COMPANION_PRELUDE}
-define companion.P {
+define character.P as companion {
   name = "Pax"
 }
 

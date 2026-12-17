@@ -383,7 +383,7 @@ describe("the packed form of a program's values", () => {
     ["at the top of a definition", '__proto__ = { title = "entry" }', ["__proto__"]],
     ["inside a table of a definition", 'details = { __proto__ = { title = "entry" } }', ["details", "__proto__"]],
   ])("a field an author names __proto__ %s is the record's own field, and packs and loads", (_name, property, path) => {
-    const source = ["define object.cfg {", `  ${property}`, "}", "scene start", "  Hello.", "end", ""].join("\n");
+    const source = ["define layer.cfg as object {", `  ${property}`, "}", "scene start", "  Hello.", "end", ""].join("\n");
     const root = editingSession(scriptProject("fields", [["main.sd", source]])).compile()!;
     const held = (program: ProgramRoot) => {
       let holder: Record<string, unknown> = program.tables!.structDefinitions["object"]!["cfg"];
@@ -414,7 +414,7 @@ describe("the packed form of a program's values", () => {
     ["of an ordinary name", 'plain = "kept"', "object.cfg.plain", ["plain"]],
   ])("a field %s is in the record, in the compiler's context and in what a story reads, compiled and loaded", (_name, property, read, path) => {
     const source = [
-      "define object.cfg {",
+      "define layer.cfg as object {",
       `  ${property}`,
       "}",
       "scene start",
