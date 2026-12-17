@@ -44,21 +44,6 @@ const block = (lines: string) => `${PHONE}\ndefine stream.phone {\n${lines}\n}\n
 
 const keywordBlock = (lines: string) => `${PHONE}\nstream phone {\n${lines}\n}\n${SCENE}`;
 
-const WITH_END_PHONE = `define RAFFLES as character with
-  name = "RAFFLES"
-end
-
-layout phone {
-  thread {
-    stream {
-      template.dialogue.bubble { text }
-    }
-  }
-}
-`;
-
-const withEndKeywordBlock = (lines: string) => `${WITH_END_PHONE}\nstream phone {\n${lines}\n}\n${SCENE}`;
-
 describe("the `stack` stream setting (I-3167)", () => {
   test("a stream block accepts `top` and `bottom` and compiles them as written", () => {
     for (const value of ["top", "bottom"]) {
@@ -78,13 +63,13 @@ describe("the `stack` stream setting (I-3167)", () => {
 
   test("any other value gets a warning at the value with the setting's message", () => {
     for (const value of ["middle", "end", "1", "Bottom"]) {
-      const source = withEndKeywordBlock(`  stack = ${value}`);
+      const source = block(`  stack = "${value}"`);
       const line = source.split("\n").findIndex((text) => text.trim().startsWith("stack"));
       const found = compiled(source).found;
       expect(
         found.map(({ line, word, severity, message }) => [line, word, severity, message]),
         `stack = ${value}`,
-      ).toEqual([[line, value, 2, STACK_MESSAGE]]);
+      ).toEqual([[line, `"${value}"`, 2, STACK_MESSAGE]]);
     }
   });
 
