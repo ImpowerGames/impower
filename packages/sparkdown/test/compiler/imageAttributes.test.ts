@@ -28,10 +28,10 @@ describe("image attributes in scripts", () => {
     expect(sortFilteredName("mia:happy:sad")).not.toBe(sortFilteredName("mia:sad:happy"));
   });
   it("applies a named look before the directive override", () => {
-    const program = compile(`define mia_party as filtered_image with
+    const program = compile(`define filtered_image.mia_party {
   image = mia
   attributes = { "happy" }
-end
+}
 [[mia_party:sad]]`);
     const look = program.context?.["filtered_image"]?.["mia_party:sad"];
     const src = decodeURIComponent(filterImage(program.context!, look).src ?? "");

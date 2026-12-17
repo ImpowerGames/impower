@@ -398,8 +398,8 @@ describe("a cutscene: the builtins", () => {
       width: "100%",
       height: "100%",
       object_fit: "contain",
-      pointer_events: "auto",
     });
+    expect(styles.cutscene_video.pointer_events).toBeUndefined();
   });
 
   test("an author restyles the cutscene with `define style.cutscene { … }`", async () => {

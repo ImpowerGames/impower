@@ -54,11 +54,14 @@ describe("the compiler warns of a cue's character exactly where the player finds
     ["<b=1>NOVA</b>", "*NOVA*", true],
     ["-NOVA-", "<s>NOVA</s>", true],
     ["<s>NOVA</s>", "-NOVA-", true],
+    ["--NOVA--", "<s=2>NOVA</s>", true],
+    ["<s=2>NOVA</s>", "--NOVA--", true],
+    ["-NOVA-", "--NOVA--", false],
     ["NOVA", "NOVA", true],
     ["NOVA", "^NOVA^", false],
     ["*NOVA* <s>Jr.</s>", "*NOVA* <s>Jr.</s>", false],
     ["^^NOVA^^", "^^NOVA^^", false],
-    ["*NOVA", "*NOVA", false],
+    ["*NOVA", "*NOVA", true],
   ] as const)("a character named %s and the cue %s", async (name, cue, found) => {
     const source = script(`${cue}: Hey`, declaring(name));
     const cellsOf = await renderedBeat(source);

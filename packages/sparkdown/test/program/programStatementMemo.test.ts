@@ -508,7 +508,7 @@ describe("an edit that changes what a later statement of the block lowers to", (
     const s = warmed(clauseScript([...FILLER, "store thing = 1", ...FILLER], ABOVE));
     s.edit(
       "scene FIRST\n",
-      "define thing with\n  x = 1\nend\n\ndefine sidekick as thing with\n  x = 2\nend\n\nscene FIRST\n",
+      "define thing {\n  x = 1\n}\n\ndefine thing.sidekick {\n  x = 2\n}\n\nscene FIRST\n",
     );
     expect(loweredBeyondRebuilt(s)).toEqual(["store thing = 1"]);
     sameAsCold(s);

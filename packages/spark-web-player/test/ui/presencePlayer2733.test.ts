@@ -8,7 +8,7 @@ const PRESENCE = "data-presence";
 const started = new Map<string, FakeTransition>();
 
 const motionOf = (element: Element, presence: string) =>
-  started.get(`${element.id}:${presence}`);
+  started.get(`${(element as any).__sdId ?? element.id}:${presence}`);
 
 const installTransitions = (win: any) => {
   win.Element.prototype.getAnimations = function (this: Element) {
@@ -16,7 +16,7 @@ const installTransitions = (win: any) => {
     if (presence !== "show" && presence !== "hide") {
       return [];
     }
-    const key = `${this.id}:${presence}`;
+    const key = `${(this as any).__sdId ?? this.id}:${presence}`;
     if (!started.has(key)) {
       started.set(key, new FakeTransition(this, "opacity", presence === "show" ? 280 : 120));
     }

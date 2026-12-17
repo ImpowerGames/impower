@@ -6,7 +6,7 @@ const malformed = (source: string) =>
 
 describe("a malformed escape in a string is reported once", () => {
   test("in a define value, on the escape itself", () => {
-    const found = malformed('define style.card with\n  padding = "a\\x"\nend\n');
+    const found = malformed('define style.card {\n  padding = "a\\x"\n}\n');
     expect(found.map((d) => d.range)).toEqual([
       { start: { line: 1, character: 14 }, end: { line: 1, character: 16 } },
     ]);
@@ -17,7 +17,7 @@ describe("a malformed escape in a string is reported once", () => {
   });
 
   test("two strings with bad escapes each keep their own report", () => {
-    const found = malformed('define style.card with\n  padding = "a\\x"\n  margin = "\\u"\nend\n');
+    const found = malformed('define style.card {\n  padding = "a\\x"\n  margin = "\\u"\n}\n');
     expect(found.map((d) => d.range?.start.line)).toEqual([1, 2]);
   });
 });

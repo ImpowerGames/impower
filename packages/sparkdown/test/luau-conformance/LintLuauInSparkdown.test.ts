@@ -47,17 +47,17 @@ describe("Luau in Sparkdown's text", () => {
 
 describe("Luau in a define", () => {
   test.each([
-    ["an and chain", "store a = true\ndefine hero as character with\n  v = a and a\nend\nHi.\n", ["2:12 DuplicateCondition"]],
-    ["an if expression", "store a = true\ndefine hero as character with\n  v = if a then 1 elseif a then 2 else 3\nend\nHi.\n", ["2:25 DuplicateCondition"]],
-    ["a chain in a table", "store a = true\ndefine hero as character with\n  v = { x = a and a }\nend\nHi.\n", ["2:18 DuplicateCondition"]],
+    ["an and chain", "store a = true\ndefine character.hero {\n  v = a and a\n}\nHi.\n", ["2:12 DuplicateCondition"]],
+    ["an if expression", "store a = true\ndefine character.hero {\n  v = if a then 1 elseif a then 2 else 3\n}\nHi.\n", ["2:25 DuplicateCondition"]],
+    ["a chain in a table", "store a = true\ndefine character.hero {\n  v = { x = a and a }\n}\nHi.\n", ["2:18 DuplicateCondition"]],
     [
       "a function value",
-      "define hero as character with\n  cb = function()\n    for i = 10, 1 do print(i) end\n    if x then elseif x then end\n  end\nend\nHi.\n",
+      "define character.hero {\n  cb = function()\n    for i = 10, 1 do print(i) end\n    if x then elseif x then end\n  end\n}\nHi.\n",
       ["2:12 ForRange", "3:21 DuplicateCondition"],
     ],
     [
       "a method",
-      "store a = true\ndefine hero as character with\n  greet()\n    for i = 10, 1 do print(i) end\n    if x then elseif x then end\n    local u = a and a\n  end\nend\nHi.\n",
+      "store a = true\ndefine character.hero {\n  greet()\n    for i = 10, 1 do print(i) end\n    if x then elseif x then end\n    local u = a and a\n  end\n}\nHi.\n",
       ["3:12 ForRange", "4:21 DuplicateCondition", "5:20 DuplicateCondition"],
     ],
   ])("%s", (_name, source, expected) => {

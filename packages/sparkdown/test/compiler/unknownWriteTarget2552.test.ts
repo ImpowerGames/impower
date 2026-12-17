@@ -22,9 +22,9 @@ const targetDiagnostics = (program: SparkProgram) =>
       message: typeof d.message === "string" ? d.message : d.message.value,
     }));
 
-const script = (element: string, write = "@clock: 12:00") => `define ui as config with
+const script = (element: string, write = "@clock: 12:00") => `define config.ui {
   layouts_initial = { "textbox", "hud" }
-end
+}
 
 layout hud {
   ${element}

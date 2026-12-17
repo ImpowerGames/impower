@@ -20,17 +20,17 @@ function compile(source: string): any {
   return compiler.compile({ textDocument: { uri } }).program;
 }
 
-const SOURCE = String.raw`define character with
+const SOURCE = String.raw`define character {
   name = ""
-end
+}
 
-define alice as character with
+define character.alice {
   name = "Alice"
   portrait = { mood = "happy", size = 2 }
   tags = { "a", "b" }
   mixed = { dropped = math.max(1, 2), kept = "yes" }
   listed = { "a", math.max(1, 2) }
-end
+}
 
 scene start
 end

@@ -111,15 +111,15 @@ describe("an edited script reports the same problems as a fresh compile of its t
   });
 
   test.each([
-    ["an unclosed table in a define body", "Hello.\nscene start\n  define A as character with\n    t = {1, 2\n    name = 1\n", "\n"],
+    ["an unclosed table in a define body", "Hello.\nscene start\n  define character.A {\n    t = {1, 2\n    name = 1\n", "\n"],
     [
       "an unclosed table after a print line",
-      ' print("a{b}")\nscene start\n  define A as character with\n    t[1] = {1, 2\n    local c = function(q)',
+      ' print("a{b}")\nscene start\n  define character.A {\n    t[1] = {1, 2\n    local c = function(q)',
       "  local z = )\n",
     ],
     [
       "an unclosed function in a define body",
-      "  local a = )\n  -- note\n  define A as character with\n    local c = function(q)\n    local a = )",
+      "  local a = )\n  -- note\n  define character.A {\n    local c = function(q)\n    local a = )",
       "    local a = )\n",
     ],
   ])("a line added above %s moves the line its message names", (_, before, inserted) => {

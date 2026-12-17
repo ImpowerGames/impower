@@ -11,61 +11,61 @@ const FACE = `<svg xmlns="http://www.w3.org/2000/svg">
 <g data-name="lips mouth.teeth" id="m-teeth"/>
 </svg>`;
 
-const TALK = `morph talk {
-  blend = cut
+const TALK = `define morph.talk {
+  blend = "cut"
   keyframes {
-    from {
+    (from) {
       mouth {
-        state = closed
+        state = "closed"
       }
     }
-    50% {
+    (50%) {
       mouth {
-        state = open
+        state = "open"
       }
     }
-    to {
+    (to) {
       mouth {
-        state = closed
+        state = "closed"
       }
     }
   }
   timing {
-    trigger = speech
+    trigger = "speech"
   }
 }
 `;
 
-const BLINK = `morph blink {
-  method = bend
+const BLINK = `define morph.blink {
+  method = "bend"
   keyframes {
-    from {
+    (from) {
       eyes {
-        state = open
+        state = "open"
       }
     }
-    50% {
+    (50%) {
       eyes {
-        state = closed
+        state = "closed"
       }
     }
-    to {
+    (to) {
       eyes {
-        state = open
+        state = "open"
       }
     }
   }
 }
 `;
 
-const CHARACTERS = `define bunny as character with
+const CHARACTERS = `define character.bunny {
   name = "BUNNY"
   aliases = { "STRANGER" }
-end
+}
 
-define raffles as character with
+define character.raffles {
   name = "RAFFLES"
-end
+}
 `;
 
 const story = (lines: string, head = "") => `${CHARACTERS}
@@ -99,8 +99,8 @@ function warnings(text: string) {
 }
 
 describe("a speech morph's override is never warned, on any line; other morphs are (I-2442)", () => {
-  const PAIR = "define pair as layered_image with\n  assets = { image.bunny, image.raffles }\nend\n";
-  const SHUT = 'define bunny_shut as filtered_image with\n  image = image.bunny\n  attributes = { "mouth.teeth" }\nend\n';
+  const PAIR = "define layered_image.pair {\n  assets = { image.bunny, image.raffles }\n}\n";
+  const SHUT = 'define filtered_image.bunny_shut {\n  image = image.bunny\n  attributes = { "mouth.teeth" }\n}\n';
   test.each([
     ["narration", "  [[bunny:mouth.teeth]]\n  This is Bunny.", ""],
     ["another character's line", "  RAFFLES:\n    [[bunny:mouth.teeth]]\n    Look at him.", ""],
@@ -129,10 +129,10 @@ describe("a speech morph's override is never warned, on any line; other morphs a
   test("a named look choosing a state a morph that is not a speech morph rests over still warns on its declaration", () => {
     const text = story(
       "  [[bunny_lidded]]",
-      'define bunny_lidded as filtered_image with\n  image = image.bunny\n  attributes = { "eyes.closed" }\nend\n',
+      'define filtered_image.bunny_lidded {\n  image = image.bunny\n  attributes = { "eyes.closed" }\n}\n',
     );
     const found = warnings(text);
-    expect(found.map((d) => d.line)).toEqual(["define bunny_lidded as filtered_image with"]);
+    expect(found.map((d) => d.line)).toEqual(["define filtered_image.bunny_lidded {"]);
     expect(found[0]!.message).toContain("`blink` plays on this look");
   });
 });

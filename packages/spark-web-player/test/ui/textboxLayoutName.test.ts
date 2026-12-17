@@ -50,7 +50,7 @@ describe("a layout and an element with the same name", () => {
     const named = [...h.overlay.querySelectorAll<HTMLElement>(".textbox")];
     expect(named).toHaveLength(1);
     expect(named[0]!.parentElement).toBe(roots[1]);
-    expect(h.game.module.ui.findIds("textbox")).toEqual([named[0]!.id]);
+    expect(h.game.module.ui.findIds("textbox")).toEqual([(named[0] as any).__sdId]);
     expect(named[0]!.querySelector(".action")?.textContent).toContain(
       "Hello there.",
     );
@@ -75,7 +75,7 @@ describe("a layout and an element with the same name", () => {
     expect(root!.matches(".hud")).toBe(false);
     const element = root!.querySelector<HTMLElement>(":scope > .hud");
     expect(element, h.overlay.innerHTML).not.toBeNull();
-    expect(h.game.module.ui.findIds("hud")).toEqual([element!.id]);
+    expect(h.game.module.ui.findIds("hud")).toEqual([(element as any).__sdId]);
   });
 
   test("a layout with no self-named element keeps its name on its root", async () => {
@@ -91,6 +91,6 @@ describe("a layout and an element with the same name", () => {
     const root = h.overlay.querySelector<HTMLElement>(".layouts > .panel");
     expect(root, h.overlay.innerHTML).not.toBeNull();
     expect(h.overlay.querySelector(".layout_panel")).toBeNull();
-    expect(h.game.module.ui.findIds("panel")).toEqual([root!.id]);
+    expect(h.game.module.ui.findIds("panel")).toEqual([(root as any).__sdId]);
   });
 });

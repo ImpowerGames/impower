@@ -32,9 +32,9 @@ function coveredLines(source: string): number[] {
   });
 }
 
-const FIXTURE = `define HERO as character with
+const FIXTURE = `define character.HERO {
   name = "HERO"
-end
+}
 
 scene start
   The room is quiet.
@@ -61,9 +61,9 @@ scene two
 end
 `;
 
-const GLUED = `define HERO as character with
+const GLUED = `define character.HERO {
   name = "HERO"
-end
+}
 
 scene start
   Some ..
@@ -135,9 +135,9 @@ function placedErrors(source: string) {
 }
 
 function producerScene(body: string) {
-  return `define HERO as character with
+  return `define character.HERO {
   name = "HERO"
-end
+}
 
 scene start
 ${body}

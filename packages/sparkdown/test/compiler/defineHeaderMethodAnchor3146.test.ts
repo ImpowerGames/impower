@@ -14,8 +14,8 @@ const UNFINISHED_HEADERS = [
 ];
 
 const FINISHED_HEADERS: [text: string, readings: string[]][] = [
-  ["define X as Y with f() return 1 end end\n", ["f:method"]],
-  ["define X with f() return 1 end end\n", ["f:method"]],
+  ["define Y.X { f() return 1 end }\n", ["f:method"]],
+  ["define X { f() return 1 end }\n", ["f:method"]],
   ["define X as Y with --[[c]] f() return 1 end end\n", ["f:method"]],
   ["define X as Y with --[[a]] --[==[b]==] f() return 1 end end\n", ["f:method"]],
   ["define X with --[====[a]b]====] f() return 1 end end\n", ["f:method"]],
@@ -24,9 +24,9 @@ const FINISHED_HEADERS: [text: string, readings: string[]][] = [
   ["if c then define X with f() return 1 end end end\n", ["f:method"]],
   ["define X as Y with --[[c]]  f()\n  return 1\n  end\nend\n", ["f:method"]],
   ["define X with --[[a]] --[==[b]==]   f()\n  return 1\n  end\nend\n", ["f:method"]],
-  ["define X with f()\nreturn 1\n  end\nend\n", ["f:method"]],
-  ["define X as Y with   f()\n  return 1\n  end\nend\n", ["f:method"]],
-  ["define X with   f()\n return 1\n  end\nend\n", ["f:method"]],
+  ["define X { f()\nreturn 1\n  end\n}\n", ["f:method"]],
+  ["define Y.X {   f()\n  return 1\n  end\n}\n", ["f:method"]],
+  ["define X {   f()\n return 1\n  end\n}\n", ["f:method"]],
   ["function outer()\n  define X as Y with --[[c]]  f()\n    return 1\n    end\n  end\nend\n", ["f:method"]],
   ["if c then define X with --[[c]] f()\n  return 1\n  end\nend end\n", ["f:method"]],
   ["define X as Y with --[=====[ note ]====] fake() ]=====] f() return 2 end end\n", ["f:method"]],
@@ -66,12 +66,12 @@ describe("a method on a define's header line opens only where the define's begin
     });
   }
   test("a method body on the lines after a comment that follows `with` stays the method's", () => {
-    const text = `define Y with\nend\n${MULTILINE_AFTER_COMMENT}${STORY}`;
+    const text = `define Y {\n}\n${MULTILINE_AFTER_COMMENT}${STORY}`;
     expect(methodSpans(text), stripAnsi(dumpTree(text))).toEqual(["f()\n  return 1\n  end"]);
     expect(errors(text), stripAnsi(dumpTree(text))).toEqual([]);
   });
   test("a method body written at the line's start after a header-line method stays the method's", () => {
-    for (const define of ["define X with f()\nreturn 1\n  end\nend\n"]) {
+    for (const define of ["define X { f()\nreturn 1\n  end\n}\n"]) {
       const text = `${define}${STORY}`;
       expect(methodSpans(text), stripAnsi(dumpTree(text))).toHaveLength(1);
       expect(methodSpans(text)[0], define).toContain("return 1");

@@ -73,7 +73,7 @@ describe("envelope point records", () => {
   });
 
   it("inserts a record above the comments that lead the record it precedes", () => {
-    const commented = `define tap as synth with
+    const commented = `define synth.tap {
   envelope = {
     points = {
       { time = 0, level = 1 }, -- start
@@ -82,7 +82,7 @@ describe("envelope point records", () => {
       { time = 0.1, level = 0 },
     }
   }
-end
+}
 `;
     expect(edit(commented, [{ kind: "insert", path: ["envelope", "points"], index: 1, value: { time: 0.05, level: 0.5 } }])).toEqual({
       text: commented.replace("      -- End of attack\n", "      { time = 0.05, level = 0.5 },\n      -- End of attack\n"),
@@ -101,14 +101,14 @@ end
   });
 
   it("inserts a record before a block comment that leads the next record on its line", () => {
-    const block = `define tap as synth with
+    const block = `define synth.tap {
   envelope = {
     points = {
       { time = 0, level = 1 },
       --[[ End of attack ]] { time = 0.1, level = 0 },
     }
   }
-end
+}
 `;
     expect(edit(block, [{ kind: "insert", path: ["envelope", "points"], index: 1, value: { time: 0.05, level: 0.5 } }])).toEqual({
       text: block.replace("      --[[ End of attack ]]", "      { time = 0.05, level = 0.5 },\n      --[[ End of attack ]]"),
@@ -122,24 +122,24 @@ end
   });
 
   it("writes a record key that is not a plain name in brackets", () => {
-    const plain = `define tap as synth with
+    const plain = `define synth.tap {
   volume = 0.4
-end
+}
 `;
     expect(edit(plain, [{
       kind: "set",
       path: ["envelope", "points"],
       value: [{ time: 0, level: 0.5, "label-text": "attack", end: true, shape: { curve: [1, 2] } }],
     }])).toEqual({
-      text: plain.replace("end\n", '  envelope = { points = { { time = 0, level = 0.5, ["label-text"] = "attack", ["end"] = true, shape = { curve = { 1, 2 } } } } }\nend\n'),
+      text: plain.replace("}\n", '  envelope = { points = { { time = 0, level = 0.5, ["label-text"] = "attack", ["end"] = true, shape = { curve = { 1, 2 } } } } }\n}\n'),
       count: 1,
     });
   });
 
   it("writes a copied record's keys, strings and numbers as Luau reads them back", () => {
-    const plain = `define tap as synth with
+    const plain = `define synth.tap {
   volume = 0.4
-end
+}
 `;
     const bell = String.fromCharCode(7);
     const result = edit(plain, [{
@@ -148,7 +148,7 @@ end
       value: [{ time: 0.0451234567891234, level: 0.5, [`label${bell}`]: `a"b${bell}` }],
     }]);
     expect(result).toEqual({
-      text: plain.replace("end\n", `  envelope = { points = { { time = 0.0451234567891234, level = 0.5, ["label\\007"] = "a\\"b\\007" } } }\nend\n`),
+      text: plain.replace("}\n", `  envelope = { points = { { time = 0.0451234567891234, level = 0.5, ["label\\007"] = "a\\"b\\007" } } }\n}\n`),
       count: 1,
     });
     const { document, tree } = open((result as { text: string }).text);
@@ -159,9 +159,9 @@ end
 
   it("reads a list ending in a call or varargs as calculated, since its length is only known when it runs", () => {
     for (const tail of ["pointPair()", "..."]) {
-      const { document, tree } = open(`define tap as synth with
+      const { document, tree } = open(`define synth.tap {
   envelope = { points = { { time = 0, level = 1 }, ${tail} } }
-end
+}
 `);
       const sources = definitionFieldSources(document, defineNodeAt(tree, document, 0)!);
       expect(sources["envelope.points"]).toMatchObject({ kind: "expression" });
@@ -170,20 +170,20 @@ end
   });
 
   it("removes every repeated points key with the last visible record, so inherited points apply", () => {
-    const repeated = `define tap as base with
+    const repeated = `define base.tap {
   envelope = { points = { { time = 0, level = 0.5 } }, points = { { time = 0.1, level = 0.75 } } }
-end
+}
 `;
     expect(edit(repeated, [{ kind: "reset", path: ["envelope", "points", "0"] }])).toEqual({
-      text: "define tap as base with\nend\n",
+      text: "define base.tap {\n}\n",
       count: 1,
     });
   });
 
   it("writes a tiny nonzero value without rounding it to zero", () => {
-    const one = `define tap as synth with
+    const one = `define synth.tap {
   envelope = { points = { { time = 0, level = 0.5 } } }
-end
+}
 `;
     expect(edit(one, [{ kind: "set", path: ["envelope", "points", "0", "level"], value: 1e-21 }])).toEqual({
       text: one.replace("level = 0.5", "level = 1e-21"),
@@ -212,12 +212,12 @@ end
   });
 
   it("removes the points override with its last record and keeps the rest of the envelope", () => {
-    const one = `define tap as synth with
+    const one = `define synth.tap {
   envelope = {
     attack = 0.002, -- quick
     points = { { time = 0, level = 0.5 } }
   }
-end
+}
 `;
     expect(edit(one, [{ kind: "reset", path: ["envelope", "points", "0"] }])).toEqual({
       text: one.replace("\n    points = { { time = 0, level = 0.5 } }", ""),
@@ -226,7 +226,7 @@ end
   });
 
   it("removes the points override with its last record even when a comment sits inside the list", () => {
-    const commented = `define tap as base with
+    const commented = `define base.tap {
   volume = 0.4
   envelope = {
     points = {
@@ -234,18 +234,18 @@ end
       { time = 0, level = 0.5 }
     }
   }
-end
+}
 `;
     expect(edit(commented, [{ kind: "reset", path: ["envelope", "points", "0"] }])).toEqual({
-      text: "define tap as base with\n  volume = 0.4\n  -- the second impact\nend\n",
+      text: "define base.tap {\n  volume = 0.4\n  -- the second impact\n}\n",
       count: 1,
     });
   });
 
   it("inserts between inline records with the list's own separator", () => {
-    const inline = `define tap as synth with
+    const inline = `define synth.tap {
   envelope = { points = { { time = 0, level = 1 }; { time = 0.02, level = 0 } } }
-end
+}
 `;
     expect(edit(inline, [{ kind: "insert", path: ["envelope", "points"], index: 1, value: { time: 0.01, level: 0.5 } }])).toEqual({
       text: inline.replace("{ time = 0, level = 1 }; ", "{ time = 0, level = 1 }; { time = 0.01, level = 0.5 }; "),
@@ -254,9 +254,9 @@ end
   });
 
   it("adds a first record to an empty points table", () => {
-    const empty = `define tap as synth with
+    const empty = `define synth.tap {
   envelope = { points = {} }
-end
+}
 `;
     expect(edit(empty, [{ kind: "insert", path: ["envelope", "points"], index: 0, value: { time: 0, level: 1 } }])).toEqual({
       text: empty.replace("points = {}", "points = { { time = 0, level = 1 } }"),
@@ -265,9 +265,9 @@ end
   });
 
   it("writes a whole points list as a new local override", () => {
-    const plain = `define tap as synth with
+    const plain = `define synth.tap {
   envelope = { attack = 0.01 }
-end
+}
 `;
     expect(edit(plain, [{
       kind: "set",
@@ -280,9 +280,9 @@ end
   });
 
   it("refuses a calculated point and a record that is not written", () => {
-    const calculated = `define tap as synth with
+    const calculated = `define synth.tap {
   envelope = { points = { { time = 0.01 * 2, level = 1 } } }
-end
+}
 `;
     expect(edit(calculated, [{ kind: "set", path: ["envelope", "points", "0", "time"], value: 0.03 }])).toEqual({
       refused: "envelope.points.0.time is calculated on line 2. Edit it in the script.",
@@ -290,9 +290,9 @@ end
     expect(edit(calculated, [{ kind: "set", path: ["envelope", "points", "1", "time"], value: 0.03 }])).toEqual({
       refused: "envelope.points has no record 2.",
     });
-    expect(edit(`define tap as synth with
+    expect(edit(`define synth.tap {
   envelope = { attack = 0.01 }
-end
+}
 `, [{ kind: "insert", path: ["envelope", "points"], index: 0, value: { time: 0, level: 1 } }])).toEqual({
       refused: "envelope.points is not written in this synth.",
     });

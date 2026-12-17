@@ -48,6 +48,7 @@ import { getCodeActions, getDiagnosticActions, type ActionableDiagnostic } from 
 import { diffDirtyRange } from "../utils/providers/getFormatDirtyRange";
 import { getTodoNotes } from "../utils/providers/getTodoNotes";
 import { moveDiagnostics } from "../utils/movedDiagnostics";
+import { nextTask } from "../utils/nextTask";
 import {
   type CodeAction,
   type CodeActionParams,
@@ -910,23 +911,79 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
 
   protected static readonly FAST_TIER_WARM_DELAY = 200;
 
-  protected _fastTierWarmups?: Map<string, ReturnType<typeof setTimeout>>;
+  protected static readonly FAST_TIER_WARM_SLICE = 8;
 
-  protected get fastTierWarmups(): Map<string, ReturnType<typeof setTimeout>> {
+  protected _fastTierWarmups?: Map<string, () => void>;
+
+  protected get fastTierWarmups(): Map<string, () => void> {
     return (this._fastTierWarmups ??= new Map());
+  }
+
+  protected _fastTierWarmPublishes?: Set<string>;
+
+  protected get fastTierWarmPublishes(): Set<string> {
+    return (this._fastTierWarmPublishes ??= new Set());
   }
 
   protected warmFastTier(uri: string) {
     if (!this.tracksFastTier(uri) || this._fastTier.isReady(uri) || this.fastTierWarmups.has(uri)) {
       return;
     }
-    this.fastTierWarmups.set(
+    this.scheduleFastTierWarmup(
       uri,
-      setTimeout(() => {
-        this.fastTierWarmups.delete(uri);
-        this._fastTier.diagnostics(uri);
-      }, SparkdownLanguageServerWorkspace.FAST_TIER_WARM_DELAY),
+      this._fastTier.isWarming(uri) ? 0 : SparkdownLanguageServerWorkspace.FAST_TIER_WARM_DELAY,
+      () => this.warmFastTierSlice(uri),
     );
+  }
+
+  protected scheduleFastTierWarmup(uri: string, delay: number, step: () => void) {
+    let cancelled = false;
+    const run = () => {
+      if (!cancelled) {
+        this.fastTierWarmups.delete(uri);
+        step();
+      }
+    };
+    if (delay > 0) {
+      const timer = setTimeout(run, delay);
+      this.fastTierWarmups.set(uri, () => {
+        cancelled = true;
+        clearTimeout(timer);
+      });
+    } else {
+      nextTask(run);
+      this.fastTierWarmups.set(uri, () => {
+        cancelled = true;
+      });
+    }
+  }
+
+  protected cancelFastTierWarmup(uri: string) {
+    this.fastTierWarmups.get(uri)?.();
+    this.fastTierWarmups.delete(uri);
+  }
+
+  protected warmFastTierSlice(uri: string) {
+    if (!this.tracksFastTier(uri)) {
+      return;
+    }
+    if (this._fastTier.isReady(uri)) {
+      if (this.fastTierWarmPublishes.delete(uri)) {
+        this.publishFastTier(uri);
+      }
+      return;
+    }
+    const started = performance.now();
+    const lowered = this._fastTier.warm(uri, () => performance.now() - started < SparkdownLanguageServerWorkspace.FAST_TIER_WARM_SLICE);
+    this.scheduleFastTierWarmup(uri, 0, () => (lowered ? this.finishFastTierWarmup(uri) : this.warmFastTierSlice(uri)));
+  }
+
+  protected finishFastTierWarmup(uri: string) {
+    if (this.fastTierWarmPublishes.delete(uri)) {
+      this.publishFastTier(uri);
+    } else if (this.tracksFastTier(uri)) {
+      this._fastTier.diagnostics(uri);
+    }
   }
 
   protected tracksFastTier(uri: string): boolean {
@@ -1008,12 +1065,12 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
   protected cancelFastTierPublish(uri: string) {
     clearTimeout(this.fastTierPublishes.get(uri));
     this.fastTierPublishes.delete(uri);
+    this.fastTierWarmPublishes.delete(uri);
   }
 
   protected closeFastTier(uri: string) {
     this.cancelFastTierPublish(uri);
-    clearTimeout(this.fastTierWarmups.get(uri));
-    this.fastTierWarmups.delete(uri);
+    this.cancelFastTierWarmup(uri);
     this.fastTierEdits.delete(uri);
     this.projectBaselines.delete(uri);
     this.receivedVersions.delete(uri);
@@ -1191,6 +1248,11 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     }
     const document = this._documents.get(uri);
     if (!document) {
+      return;
+    }
+    if (this._fastTier.isWarming(uri)) {
+      this.fastTierWarmPublishes.add(uri);
+      this.warmFastTier(uri);
       return;
     }
     const skips = this.fastTierSkips.get(uri) ?? 0;

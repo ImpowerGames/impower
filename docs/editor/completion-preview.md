@@ -77,6 +77,18 @@ A display whose state before the beat is unchanged is beat-only (#657): the game
 - no other flow changed (`flows`);
 - the scenes are those observed, apart from the beat at the cursor (`scenes`).
 
+A click on another line of the scene displays another beat, so the `checkpoint` condition refuses it. Its display is beat-only all the same (#3554) when, once the checkpoint has loaded, the screen that stands is the screen the checkpoint describes apart from the beat's content (`Game.standsForMoveTo`, `UIModule.standsForLoadedState`):
+- the program is the one on screen, and the line is in the scene on screen;
+- the state the two beats start from differs only in what a beat writes: its text, its pictures, what they cleared and the box shown. The open layouts, styles, attributes, conditions and casts are equal;
+- the bindings of the standing tree read only globals and literal words, with operators between them, and each of those globals holds the same text, number, boolean or nil as when the tree was built. A call, a parenthesis, a read of a table's field or a global that holds a table refuses;
+- no element waits for input, and no style gives an element its picture;
+- the open layouts are stacked in the order the checkpoint opens them;
+- every element a line wrote words or a picture to since the tree was built ends as a new tree would leave it. Any image directive on an element counts as writing a picture to it, an animation included. For each kind of content, the checkpoint either writes that kind to it again, or the display empties it: an element marked `#clear`, or an unwritten slot of the kind the display clears. The checkpoint writes a picture again when its image state for the element has any event and has not cleared its path. An element whose layout gives it content of a kind must be written again with that kind and must not be marked `#clear`, since only a new tree gives that content back. For a picture, that means the checkpoint shows one there and has not cleared its path. Layout content is a `text` or `stroke` child with words, or an `image` or `mask` child with a picture, by tag or by class. A component or a `slot` inside an element counts as content of both kinds.
+
+Such a display clears what a connect clears after it has built the tree, the slots the checkpoint leaves unwritten included, starts the record of which elements hold content empty, as a connect does, and goes on as any beat-only display. Anything else is a full display, with `checkpoint` as its reason.
+
+While a display is under way, the controller holds what the worker's game reports to the editor and to the player's bar (`game/executed`, `game/previewed`), and passes the latest of each on in the task after the frame that shows the beat (`HeldReports`), so the editor's work on them doesn't delay that frame. A display that overtakes another goes on holding; each display lets the reports go once its beat is shown, unless a later display has started holding since. The reports go out 250 ms after the first one held at the latest, and at once when the preview detaches. Closing the player and restarting a stuck worker send them before anything else they report.
+
 The answer to `player/displayPreview` says which path the display took and why (`path`, `refused`), and the player records it as a measure. The game keeps its scene tracker and the asset module its prediction window across a program update whose scene map is unchanged (`Game.settleSceneMap`).
 
 ## PLAY
@@ -106,7 +118,7 @@ The player's worker sends its workspace summaries, which the program transport p
 
 ## Typed edits
 
-Every change to a script reaches the preview through the player's ordinary keystroke compile, not a preview compile. `SparkdownWorkspace.scheduleChangeCompile` holds a typed change for a trailing debounce, with a max-wait of four times the delay so the preview keeps following sustained typing. The workspace runs one keystroke compile at a time: when the debounce runs out while any compile is still running, the next one starts as soon as that compile returns, with the text as it is by then. Documents in different compile trees still compile one after another in a batch.
+Every change to a script reaches the preview through the player's ordinary keystroke compile, not a preview compile. `SparkdownWorkspace.scheduleChangeCompile` holds a typed change for a trailing debounce, with a max-wait of four times the delay so the preview keeps following sustained typing. The workspace runs one keystroke compile at a time: a change held while any compile is still running waits for that compile to return, then starts once the debounce from the last key has run out, or at once when it already has or the max-wait has passed, with the text as it is by then. Documents in different compile trees still compile one after another in a batch.
 
 The player holds a typed change 25 ms, in the web editor and in VS Code's Game Preview, counted from the edit when the editor says when it was made (`changedAt`). `SparkdownWorkspace`'s own default is 50 ms, which the language server uses, counted from the change's arrival. A host can change either with `compileDebounceDelay` in its initialize options.
 

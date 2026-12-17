@@ -39,6 +39,6 @@ end
   return mia@end
 end
 
-define end@thing with
+define end@thing {
   value = 1
-end
+}

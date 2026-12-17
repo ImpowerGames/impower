@@ -32,7 +32,7 @@ describe("a regex literal as a define value", () => {
           type: "script",
           name: "main",
           ext: "sd",
-          text: "define Thing with\n  plain = @/ab+c/i\n  grouped = @/(ab)+c/\nend\n",
+          text: "define Thing {\n  plain = @/ab+c/i\n  grouped = @/(ab)+c/\n}\n",
           version: 1,
           languageId: "sparkdown",
         },

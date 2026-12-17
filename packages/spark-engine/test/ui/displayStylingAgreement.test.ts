@@ -89,10 +89,10 @@ describe("the player renders the mark pairing corpus as the grammar reads it", (
   );
 });
 
-describe("the player renders marks committed to a span on their line", () => {
-  test("a mark with text after it and no closer renders its style to the line's end", async () => {
+describe("the player renders a span only where its closer follows on its line", () => {
+  test("a mark with text after it and no closer renders as text", async () => {
     const cellsOf = await renderedBeat(script("Go *far away"));
-    expect(show(cellsOf("action"))).toBe("Go [bold: far away]");
+    expect(show(cellsOf("action"))).toBe("Go *far away");
   });
 
   test("a run of four stars renders bold", async () => {
@@ -100,9 +100,14 @@ describe("the player renders marks committed to a span on their line", () => {
     expect(show(cellsOf("action"))).toBe("A [bold: x] y");
   });
 
-  test("a span opened inside another closes first, so the outer closer inside it renders as text", async () => {
+  test("a span closes before a mark it holds could close, and that mark renders as text", async () => {
     const cellsOf = await renderedBeat(script("A *a _b* c_ d"));
-    expect(show(cellsOf("action"))).toBe("A [bold: a ][bold underline: b* c][bold:  d]");
+    expect(show(cellsOf("action"))).toBe("A [bold: a _b] c_ d");
+  });
+
+  test("a span holds a closed span of another mark", async () => {
+    const cellsOf = await renderedBeat(script("A *a _b_ c* d"));
+    expect(show(cellsOf("action"))).toBe("A [bold: a ][bold underline: b][bold:  c] d");
   });
 
   test("an underscore inside a word renders unstyled", async () => {
@@ -118,7 +123,7 @@ describe("the player reads choice text as a display line reads the same text", (
     const [display, choice] = await renderedBeats(script(body), 2);
     const line = (cells: Cell[]) => show(cells.filter(({ char }) => char !== "\n"));
     expect(line(choice!("choice 0"))).toBe(line(display!("action")));
-    expect(line(choice!("choice 0"))).toBe("Choice snake_case_name [bold: open `raw 2]");
+    expect(line(choice!("choice 0"))).toBe("Choice snake_case_name *open `raw 2");
   });
 });
 
@@ -175,37 +180,37 @@ describe("the player renders choice lines styled as the grammar reads them", () 
   });
 });
 
-describe("a span closes at its choice region's end", () => {
+describe("a closer past its choice region's end closes nothing", () => {
   const rendered = async (text: string) => {
     const reading = await renderedChoice(script(`choose\n    + ${text}\n      Done.\n  end`));
     const line = (cells: Cell[]) => show(cells.filter(({ char }) => char !== "\n"));
     return { menu: line(reading.menu), echo: line(reading.echo) };
   };
 
-  test("a span in the start text closes at the suppression, and a mark the inner text holds alone is text", async () => {
+  test("a mark in the start text whose closer is in the inner text is text, and so is the closer", async () => {
     expect(await rendered("Cross *far [away] now* x")).toEqual({
-      menu: "Cross [bold: far] away",
-      echo: "Cross [bold: far] now* x",
+      menu: "Cross *far away",
+      echo: "Cross *far now* x",
     });
   });
 
-  test("a span in the start text closes at the suppression, and a mark the suppressed text holds alone is text", async () => {
+  test("a mark in the start text whose closer is in the suppressed text is text, and so is the closer", async () => {
     expect(await rendered("Go *far [away* now] x")).toEqual({
-      menu: "Go [bold: far] away* now",
-      echo: "Go [bold: far] x",
+      menu: "Go *far away* now",
+      echo: "Go *far x",
     });
   });
 
-  test("a span in the suppressed text closes at its bracket, and a mark the inner text holds alone is text", async () => {
+  test("a mark in the suppressed text whose closer is in the inner text is text, and so is the closer", async () => {
     expect(await rendered("Go [far *away] now* x")).toEqual({
-      menu: "Go far [bold: away]",
+      menu: "Go far *away",
       echo: "Go now* x",
     });
   });
 
-  test("a span closed inside one part is styled beside a span that closes at another part's end", async () => {
+  test("a span closed inside one part is styled beside a mark with no closer in another part", async () => {
     expect(await rendered("Go *a* [b *c] d")).toEqual({
-      menu: "Go [bold: a] b [bold: c]",
+      menu: "Go [bold: a] b *c",
       echo: "Go [bold: a] d",
     });
   });
@@ -215,7 +220,7 @@ describe("the output joins the text on either side of a suppression with one spa
   test.each([
     ["Go a [b] c", "Go a c"],
     ["Go [a] b", "Go b"],
-    ["Cross *far [away] now* x", "Cross far now* x"],
+    ["Cross *far [away] now* x", "Cross *far now* x"],
     ["Go *a* [b] *c* d", "Go a c d"],
     ["Go a [b] c #tag", "Go a c #tag"],
     ["Go a[b] c", "Go a c"],

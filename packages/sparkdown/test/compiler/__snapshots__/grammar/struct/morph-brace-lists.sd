@@ -1,10 +1,10 @@
-morph blink {
-  method = bend
+define morph.blink {
+  method = "bend"
   keyframes {
-    { offset = 0; eyes { state = eyes.open } }
-    { offset = 0.4; eyes { state = eyes.closed } }
+    { offset = 0, eyes { state = "eyes.open" } }
+    { offset = 0.4, eyes { state = "eyes.closed" } }
   }
   clips {
-    { between { eyelash-left }; targets { eyeball-white-left; pupil-left } }
+    { between { "eyelash-left" }, targets { "eyeball-white-left", "pupil-left" } }
   }
 }

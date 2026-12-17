@@ -27,7 +27,7 @@ function compile(src: string) {
 describe("type vs same-named instance coexistence", () => {
   test("`image` type + `style.image` coexist (type-first)", () => {
     const r = compile(
-      `define image with\n  src = ""\nend\n\nstyle image {\n  display = block\n}\n`,
+      `define image {\n  src = ""\n}\n\ndefine style.image {\n  display = "block"\n}\n`,
     );
     expect(r.errors).toBe(0);
     expect(r.program.context?.["image"]?.["$default"]).toBeDefined();
@@ -37,7 +37,7 @@ describe("type vs same-named instance coexistence", () => {
 
   test("coexist regardless of order (instance-first)", () => {
     const r = compile(
-      `style image {\n  display = block\n}\n\ndefine image with\n  src = ""\nend\n`,
+      `define style.image {\n  display = "block"\n}\n\ndefine image {\n  src = ""\n}\n`,
     );
     expect(r.errors).toBe(0);
     expect(r.program.context?.["image"]?.["$default"]).toBeDefined();
@@ -46,7 +46,7 @@ describe("type vs same-named instance coexistence", () => {
 
   test("two SAME-type same-name defines still error", () => {
     const r = compile(
-      `define hero as character with\n  name = "Hero"\nend\n\ndefine hero as character with\n  name = "Other"\nend\n`,
+      `define character.hero {\n  name = "Hero"\n}\n\ndefine character.hero {\n  name = "Other"\n}\n`,
     );
     expect(r.errors).toBeGreaterThan(0);
   });

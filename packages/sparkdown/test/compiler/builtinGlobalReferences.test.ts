@@ -85,7 +85,7 @@ describe("references to builtin defines", () => {
 
   test("an authored define may still take a builtin's name in an unseeded compile", () => {
     const { program, messages } = compile(
-      `define assets as config with\n  predict_distance = 4\nend\n\nlayout loading {\n  text "{config.assets.predict_distance}"\n}\n\nscene A\n  Hi.\nend\n`,
+      `define config.assets {\n  predict_distance = 4\n}\n\nlayout loading {\n  text "{config.assets.predict_distance}"\n}\n\nscene A\n  Hi.\nend\n`,
       false,
     );
     expect(program.chunks).toBeTruthy();

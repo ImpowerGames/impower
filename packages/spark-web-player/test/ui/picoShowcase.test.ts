@@ -216,13 +216,13 @@ describe("pico showcase example", () => {
       expect(el, `expected a "${label}" button`).toBeTruthy();
       expect(el!.hasAttribute("data-ui-handler")).toBe(true);
       expect(
-        typeof registered[el!.id],
+        typeof registered[(el as any).__sdId],
         `expected a click handler registered for "${label}"`,
       ).toBe("function");
     }
 
     const plain = byLabel("Primary");
     expect(plain).toBeTruthy();
-    expect(registered[plain!.id]).toBeUndefined();
+    expect(registered[(plain as any).__sdId]).toBeUndefined();
   });
 });

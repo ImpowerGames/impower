@@ -28,21 +28,21 @@ describe("a typed asset accessor in a define property value lists asset names (#
   }, 60000);
 
   it("offers image names after image. in a define value", () => {
-    expect(labels("define look as filtered_image with\n  image = image.@1\nend\n")).toEqual(
+    expect(labels("define filtered_image.look {\n  image = image.@1\n}\n")).toEqual(
       expect.arrayContaining(["office", "mia"]),
     );
   });
 
   it("offers audio names after audio. in a define value", () => {
-    expect(labels("define cue as synth with\n  sound = audio.@1\nend\n")).toContain("rain");
+    expect(labels("define synth.cue {\n  sound = audio.@1\n}\n")).toContain("rain");
   });
 
   it("offers font names after font. in a define value", () => {
-    expect(labels("define body as typography with\n  font = font.@1\nend\n")).toContain("serif");
+    expect(labels("define typography.body {\n  font = font.@1\n}\n")).toContain("serif");
   });
 
   it("keeps Luau variable completion for a non-asset root", () => {
-    const result = labels("store = { coins = 1 }\ndefine look as filtered_image with\n  image = store.@1\nend\n");
+    const result = labels("store = { coins = 1 }\ndefine filtered_image.look {\n  image = store.@1\n}\n");
     expect(result).not.toContain("office");
   });
 

@@ -9,22 +9,22 @@ const P = "file:///project/assets/Images/Portraits";
 const base = `${P}/ava.png`;
 const lids = `${P}/ava%20lids.on.png`;
 
-const SCRIPT = `morph blink {
-  blend = cut
+const SCRIPT = `define morph.blink {
+  blend = "cut"
   keyframes {
-    from {
+    (from) {
       lids {
-        state = off
+        state = "off"
       }
     }
-    50% {
+    (50%) {
       lids {
-        state = on
+        state = "on"
       }
     }
-    to {
+    (to) {
       lids {
-        state = off
+        state = "off"
       }
     }
   }

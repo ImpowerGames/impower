@@ -23,31 +23,31 @@ function compile(source: string): any {
 describe("Sparkle struct/style value trailing comments", () => {
   test("style scalar values drop a trailing --/// comment", () => {
     const style = compile(
-      `style card {\n` +
-        `  background-color = red -- swap later\n` +
-        `  note = blue // done\n` +
+      `define style.card {\n` +
+        `  background_color = "red" -- swap later\n` +
+        `  note = "blue" -- done\n` +
         `}\n`,
     ).styles?.["card"];
-    expect(style?.["background-color"]).toBe("red");
+    expect(style?.["background_color"]).toBe("red");
     expect(style?.["note"]).toBe("blue");
   });
 
   test("values without a whitespace-delimited comment are untouched", () => {
     const style = compile(
-      `style card {\n` +
-        `  transition = all 0.2s ease-in\n` +
-        `  grid-template = auto-fill\n` +
-        `  bg = url(http://x.com/y)\n` +
+      `define style.card {\n` +
+        `  transition = "all 0.2s ease-in"\n` +
+        `  grid_template = "auto-fill"\n` +
+        `  bg = "url(http://x.com/y)"\n` +
         `}\n`,
     ).styles?.["card"];
     expect(style?.["transition"]).toBe("all 0.2s ease-in");
-    expect(style?.["grid-template"]).toBe("auto-fill");
+    expect(style?.["grid_template"]).toBe("auto-fill");
     expect(style?.["bg"]).toBe("url(http://x.com/y)");
   });
 
   test("a quoted value keeps a `--` inside the quotes", () => {
     const style = compile(
-      `style card {\n  quip = "a -- b"\n}\n`,
+      `define style.card {\n  quip = "a -- b"\n}\n`,
     ).styles?.["card"];
     expect(style?.["quip"]).toBe("a -- b");
   });
@@ -100,11 +100,11 @@ describe("Sparkle struct/style value trailing comments", () => {
 
   test("typed (animation) keyframe values drop a trailing comment", () => {
     const kf = compile(
-      `animation slide as animation {\n` +
+      `define animation.slide as animation {\n` +
         `  target = layer.self\n` +
         `  keyframes {\n` +
         `    {\n` +
-        `      background_position = right -- move it\n` +
+        `      background_position = "right" -- move it\n` +
         `    }\n` +
         `  }\n` +
         `}\n`,

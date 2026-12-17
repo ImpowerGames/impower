@@ -207,13 +207,13 @@ describe("valid blocks report nothing new", () => {
   const cases: Record<string, string> = {
     "the builtins prelude": "scene start\n  Hi.\nend\n",
     "a define with a member after `with`":
-      'define hero as character with name = "Hero"\nend\nscene start\n  Hi.\nend\n',
+      'define character.hero { name = "Hero"\n}\nscene start\n  Hi.\nend\n',
     "a define with a comment after `with`":
-      "define hero as character with -- the lead\nend\nscene start\n  Hi.\nend\n",
+      "define character.hero { -- the lead\n}\nscene start\n  Hi.\nend\n",
     "a style with a comment after `{`":
-      "style s { -- note\n  color = red\n}\nscene start\n  Hi.\nend\n",
+      "define style.s { -- note\n  color = \"red\"\n}\nscene start\n  Hi.\nend\n",
     "a style with a nested block":
-      "style s {\n  &.a {\n    color = red\n  }\n}\nscene start\n  Hi.\nend\n",
+      "define style.s {\n  (&.a) {\n    color = \"red\"\n  }\n}\nscene start\n  Hi.\nend\n",
     "a layout in a screen":
       "screen hud {\n}\nlayout main as base in hud {\n  box {\n  }\n}\nlayout base {\n}\nscene start\n  Hi.\nend\n",
   };

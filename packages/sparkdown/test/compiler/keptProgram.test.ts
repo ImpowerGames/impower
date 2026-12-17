@@ -10,13 +10,13 @@ function coupledScreenplay(): string {
   const L: string[] = [];
   L.push("title: Activation Fixture");
   L.push("");
-  L.push("define hero as character with");
+  L.push("define character.hero {");
   L.push(`  name = "Hero"`);
-  L.push("end");
+  L.push("}");
   L.push("");
-  L.push("define cfg as object with");
+  L.push("define layer.cfg as object {");
   L.push("  speed = 5");
-  L.push("end");
+  L.push("}");
   L.push("");
   L.push("store trust = 0");
   L.push("");

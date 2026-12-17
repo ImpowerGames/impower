@@ -20,13 +20,15 @@ const SPAN_NAMES = [
 ] as const;
 
 const SPAN_NODES: ReadonlySet<string> = nodeNameSet(
-  SPAN_NAMES.flatMap((span) => [
-    span,
-    `ChoiceStart${span}`,
-    `ChoiceOnly${span}`,
-    `ChoiceInner${span}`,
-    ...(span === "Raw" ? [] : [`Arm${span}`, `GluedArm${span}`]),
-  ]) as SparkdownNodeName[],
+  SPAN_NAMES.flatMap((span) =>
+    (span === "Raw" ? [span] : [span, `Nested${span}`]).flatMap((name) => [
+      name,
+      `ChoiceStart${name}`,
+      `ChoiceOnly${name}`,
+      `ChoiceInner${name}`,
+      ...(span === "Raw" ? [] : [`Arm${name}`, `GluedArm${name}`]),
+    ]),
+  ) as SparkdownNodeName[],
 );
 
 const RAW_SPANS: ReadonlySet<string> = nodeNameSet([

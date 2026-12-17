@@ -80,7 +80,7 @@ describe("the tester's picture", () => {
   it("follows the program: a script that redefines the picture changes what the tester draws", async () => {
     stubComposition();
     const paths = [...MIA, `${P}/still.png`];
-    const redefined = `define mia as layered_image with\n  assets = { still }\nend\n`;
+    const redefined = `define layered_image.mia {\n  assets = { still }\n}\n`;
     expect(await picture(paths, { image: "mia", attributes: ["happy"] }, redefined)).toEqual({
       src: `/src/${P}/still.png`,
       layers: [`${ROOT}/${P}/still.png`],

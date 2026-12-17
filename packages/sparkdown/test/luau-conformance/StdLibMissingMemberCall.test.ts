@@ -235,7 +235,7 @@ describe("a local named like a library", () => {
 
   test("a define method reads the library, whatever scene declares a local of its name", () => {
     const define =
-      "define Penguin with\n  swim()\n    print(table.nogetn())\n  end\nend\n";
+      "define Penguin {\n  swim()\n    print(table.nogetn())\n  end\n}\n";
     expect(diagnoseWithLints(define)).toEqual(MISSING);
     expect(diagnoseWithLints(`${define}${inScene(SHADOW)}`)).toEqual(MISSING);
     expect(diagnoseWithLints(`${inScene(SHADOW)}${define}`)).toEqual(MISSING);

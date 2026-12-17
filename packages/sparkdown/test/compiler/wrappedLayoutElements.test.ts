@@ -283,7 +283,7 @@ layout hud {
     end
     "after if"
     row { stroke }
-    #after-block=1
+    #after_block=1
     image
     row:
     @click=go
@@ -299,7 +299,7 @@ layout tail {
     const strays = errorsOf(text)
       .filter((e) => e.message.startsWith("There is no element"))
       .map((e) => e.text);
-    expect(strays).toEqual(['"after if"', "#after-block=1", "@click=go"]);
+    expect(strays).toEqual(['"after if"', "#after_block=1", "@click=go"]);
     const [column] = lowered(text, "layout", "hud").tree.children;
     expect(column.children.map((c: any) => [c.kind, c.tag, c.classes ?? []])).toEqual([
       ["element", "text", []],

@@ -64,7 +64,7 @@ describe("a CSS-nesting selector is not a dotted class", () => {
       expect(
         warnsDotted(
           diagnosticsFor(
-            `style card {\n  ${selector} {\n    color = blue\n  }\n}\n`,
+            `define style.card {\n  (${selector}) {\n    color = "blue"\n  }\n}\n`,
           ),
         ),
       ).toBe(false);
