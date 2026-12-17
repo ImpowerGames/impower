@@ -223,7 +223,8 @@ export class DrawAhead {
       this.current = undefined;
       this.host.unmount(layers);
       this.stopRecording(morphs);
-      this.drawn.set(key, { drawings: recording, box, finished });
+      const drawings = finished ? recording : new Map([...(known?.box === box ? known.drawings : []), ...work.drawings, ...recording]);
+      this.drawn.set(key, { drawings, box, finished });
       await this.wait(0, run);
     }
     if (run !== this.run) return;

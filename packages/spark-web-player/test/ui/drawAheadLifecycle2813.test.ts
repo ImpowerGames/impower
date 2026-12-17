@@ -52,8 +52,9 @@ async function setup(options: { hold?: boolean; art?: string; host?: boolean; sh
     if (!own) sources.set(src, (own = { text: `<svg viewBox="0 0 100 100"><path id="${src}"/></svg>`, viewBox: true }));
     return own;
   };
-  const requests: { text: string; width: number; resolve: (value: unknown) => void; release: ReturnType<typeof vi.fn> }[] = [];
+  const requests: { text: string; width: number; resolve: (value: unknown) => void; release: ReturnType<typeof vi.fn>; resolved: boolean }[] = [];
   const outlines: { width: number; height: number; release: ReturnType<typeof vi.fn> }[] = [];
+  let hold = !!options.hold;
   playback.configure({
     requestFrame: (callback) => win.setTimeout(() => callback(0), 16) as unknown as number,
     cancelFrame: (handle) => win.clearTimeout(handle),
@@ -61,9 +62,18 @@ async function setup(options: { hold?: boolean; art?: string; host?: boolean; sh
     pictureCanvas: () => ({ globalAlpha: 1, imageSmoothingEnabled: true, setTransform() {}, clearRect() {}, drawImage() {} }),
     rasterizeSvgLayer: (raster, _natural, width) =>
       new Promise((resolve) => {
-        const release = vi.fn();
-        requests.push({ text: raster.text, width, resolve: resolve as (value: unknown) => void, release });
-        if (!options.hold) resolve({ image: {} as never, release });
+        const request = {
+          text: raster.text,
+          width,
+          release: vi.fn(),
+          resolved: false,
+          resolve: (value: unknown) => {
+            request.resolved = true;
+            resolve(value as never);
+          },
+        };
+        requests.push(request);
+        if (!hold) request.resolve({ image: {} as never, release: request.release });
       }),
     encodeOutline: async (canvas) => {
       const release = vi.fn();
@@ -89,7 +99,10 @@ async function setup(options: { hold?: boolean; art?: string; host?: boolean; sh
     ui.onDispose();
     win.close();
   });
-  return { ui, playback, overlay, win, requests, outlines, draw, ahead, instances, layers };
+  const holdDrawings = (next: boolean) => {
+    hold = next;
+  };
+  return { ui, playback, overlay, win, requests, outlines, draw, ahead, instances, layers, holdDrawings };
 }
 
 describe("drawing ahead keeps to its budget, its layout and its owner (#2813)", () => {
@@ -311,7 +324,17 @@ async function portraitAhead(options: { hold?: boolean; fillers?: number } = {})
   return { ...t, counts, state, pictures, pass, built, live };
 }
 
-async function twoTargets(options: { hold?: boolean } = {}) {
+const twoFiles = (a: string, b: string) => ({
+  background: `url("/${a}.svg"), url("/${b}.svg")`,
+  imageNames: `${a} ${b}`,
+  srcs: [`/${a}.svg`, `/${b}.svg`],
+  pictures: [
+    { layer: 0, span: 1, name: a, vector: true as const, files: [{ src: `/${a}.svg`, name: `${a}.svg` }] },
+    { layer: 1, span: 1, name: b, vector: true as const, files: [{ src: `/${b}.svg`, name: `${b}.svg` }] },
+  ],
+});
+
+async function twoTargets(options: Parameters<typeof setup>[0] = {}) {
   const t = await setup({ perFile: true, ...options });
   t.overlay.insertAdjacentHTML("beforeend", '<div class="side"><div class="image"></div></div>');
   (t.overlay.lastElementChild as HTMLElement & { __sdId?: string }).__sdId = "side";
@@ -335,9 +358,24 @@ async function twoTargets(options: { hold?: boolean } = {}) {
     await until(() => !forecast.current && forecast.queue.length === 0 && !forecast.unlisten, "the list to be drawn");
   };
   const nameOf = (text: string) => text.slice(text.indexOf("/") + 1, text.indexOf(".svg"));
-  const live = () =>
-    t.requests.filter((request) => request.release.mock.calls.length === 0).map((request) => `${nameOf(request.text.slice(request.text.indexOf("id=")))} ${request.width}`);
-  return { ...t, resize, pass, live, onSide: (name: string, distance: number) => ({ ...t.ahead(name, distance), target: "side" }) };
+  const named = (requests: typeof t.requests) => requests.map((request) => `${nameOf(request.text.slice(request.text.indexOf("id=")))} ${request.width}`);
+  const live = () => named(t.requests.filter((request) => request.release.mock.calls.length === 0));
+  const made = () => named(t.requests.filter((request) => request.resolved && request.release.mock.calls.length === 0));
+  const configure = (beatTimeout: number) => t.ui.onReceiveNotification({ jsonrpc: "2.0", method: "assets/configure", params: { beatTimeout } } as never);
+  const answer = (request: (typeof t.requests)[number]) => request.resolve({ image: {} as never, release: request.release });
+  const asked = (name: string) => t.requests.find((request) => request.text.includes(`/${name}.svg`));
+  return {
+    ...t,
+    resize,
+    pass,
+    live,
+    made,
+    forecast,
+    configure,
+    answer,
+    asked,
+    onSide: (name: string, distance: number, content?: unknown) => ({ ...t.ahead(name, distance, content), target: "side" }),
+  };
 }
 
 async function refusedBySwing() {
@@ -600,10 +638,8 @@ describe("work on a portrait drawn ahead is not repeated for a drawing there is 
   test("drawing ahead mounts nothing until the beat that sent the list has painted", async () => {
     const t = await setup();
     const frames: (() => void)[] = [];
-    Object.assign(t.win, {
-      requestAnimationFrame: (callback: () => void) => frames.push(callback),
-      cancelAnimationFrame: () => {},
-    });
+    Object.assign(t.win, { requestAnimationFrame: (callback: () => void) => frames.push(callback) });
+    delete (t.win as { cancelAnimationFrame?: unknown }).cancelAnimationFrame;
     t.draw([t.ahead("a")]);
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(t.instances()).toHaveLength(0);
@@ -621,17 +657,8 @@ describe("work on a portrait drawn ahead is not repeated for a drawing there is 
   ])("the drawings of a picture that ran out of time stay for it when a picture further ahead is drawn and %s", async (_, rooms) => {
     const t = await twoTargets({ hold: true });
     t.playback.frameBudget = () => ONE * rooms;
-    t.ui.onReceiveNotification({ jsonrpc: "2.0", method: "assets/configure", params: { beatTimeout: 0.05 } } as never);
-    const twoFiles = (a: string, b: string) => ({
-      background: `url("/${a}.svg"), url("/${b}.svg")`,
-      imageNames: `${a} ${b}`,
-      srcs: [`/${a}.svg`, `/${b}.svg`],
-      pictures: [
-        { layer: 0, span: 1, name: a, vector: true as const, files: [{ src: `/${a}.svg`, name: `${a}.svg` }] },
-        { layer: 1, span: 1, name: b, vector: true as const, files: [{ src: `/${b}.svg`, name: `${b}.svg` }] },
-      ],
-    });
-    const list = t.pass([{ ...t.ahead("a", 1, twoFiles("a0", "a1")), target: "side" }, t.ahead("b", 2, twoFiles("b0", "b1"))]);
+    t.configure(0.05);
+    const list =t.pass([{ ...t.ahead("a", 1, twoFiles("a0", "a1")), target: "side" }, t.ahead("b", 2, twoFiles("b0", "b1"))]);
     await until(() => t.requests.length === 2, "the first picture's drawings asked for");
     t.requests[0]!.resolve({ image: {} as never, release: t.requests[0]!.release });
     await until(() => t.requests.some((request) => request.text.includes("/b0.svg")), "the picture further ahead mounted");
@@ -644,11 +671,13 @@ describe("work on a portrait drawn ahead is not repeated for a drawing there is 
     const t = await twoTargets();
     const list = Array.from({ length: 14 }, (_, i) => t.ahead(`p${i}`, i + 1));
     await t.pass(list);
-    const forecast = (t.ui as unknown as { _drawAhead: { host: { box: (picture: unknown) => string } } })._drawAhead;
+    const host = (t.ui as unknown as { _drawAhead: { host: { box: (picture: unknown) => string } } })._drawAhead.host;
+    const frames: (() => void)[] = [];
+    Object.assign(t.win, { requestAnimationFrame: (callback: () => void) => frames.push(callback) });
     let boxes = 0;
     let claims = 0;
-    const box = forecast.host.box.bind(forecast.host);
-    forecast.host.box = (picture) => {
+    const box = host.box.bind(host);
+    host.box = (picture) => {
       boxes += 1;
       return box(picture);
     };
@@ -658,11 +687,79 @@ describe("work on a portrait drawn ahead is not repeated for a drawing there is 
       begin(...args);
     };
     t.draw(list);
-    for (let i = 0; i < 20; i++) await Promise.resolve();
-    expect(boxes).toBe(0);
-    await t.pass(list);
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    expect({ boxes, claims }).toEqual({ boxes: 0, claims: 0 });
+    for (const frame of frames.splice(0)) frame();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect({ boxes, claims }).toEqual({ boxes: 0, claims: 0 });
+    await until(() => !t.forecast.current && t.forecast.queue.length === 0 && !t.forecast.unlisten, "the list to be drawn");
     expect(claims).toBe(1);
     expect(boxes).toBeLessThanOrEqual(list.length * 2);
+  });
+
+  test("a picture that ran out of time is mounted again by the next list, and its drawings stay claimed while a nearer picture is drawn", async () => {
+    const t = await twoTargets({ hold: true });
+    t.playback.frameBudget = () => ONE * 10;
+    t.configure(0.05);
+    const first = t.pass([t.onSide("a", 2, twoFiles("a0", "a1")), t.ahead("b", 3)]);
+    await until(() => t.requests.length === 2, "the first picture's drawings asked for");
+    t.answer(t.requests[0]!);
+    await until(() => !!t.asked("b"), "the picture further ahead mounted");
+    t.answer(t.asked("b")!);
+    await first;
+    t.playback.frameBudget = () => ONE * 3;
+    let mountsOfA = 0;
+    const mount = t.playback.mount.bind(t.playback);
+    t.playback.mount = (...args: Parameters<MorphPlayback["mount"]>) => {
+      if (args[2].includes("/a0.svg")) mountsOfA += 1;
+      return mount(...args);
+    };
+    const second = t.pass([t.ahead("c", 1), t.onSide("a", 2, twoFiles("a0", "a1")), t.ahead("b", 3)]);
+    await until(() => !!t.asked("c"), "the nearer picture asked for");
+    t.answer(t.asked("c")!);
+    await second;
+    expect(mountsOfA).toBe(1);
+    expect(t.made().sort()).toEqual(["a0 100", "c 100"]);
+  });
+
+  const timedOutAgain = async (room: number, further: string, distance: number, refuseFifth: boolean) => {
+    const t = await twoTargets({ hold: true, art: talkingPortrait(), host: true });
+    t.playback.frameBudget = () => room;
+    t.configure(0.4);
+    const list = [t.ahead("nova", 1, portrait()), t.onSide(further, distance)];
+    const first = t.pass(list);
+    for (let i = 0; i < 4; i++) {
+      await until(() => t.requests.length > i, "the next drawing");
+      t.answer(t.requests[i]!);
+    }
+    await until(() => t.requests.length >= 5, "a fifth drawing asked for");
+    t.configure(0.03);
+    await until(() => !!t.asked(further), "the picture after the portrait mounted");
+    t.answer(t.asked(further)!);
+    await first;
+    if (refuseFifth) t.requests[4]!.resolve(undefined);
+    const made = t.requests.slice(0, 4);
+    expect(made.every((request) => request.release.mock.calls.length === 0)).toBe(true);
+    t.configure(0.005);
+    await t.pass(list);
+    return { ...t, list, made };
+  };
+
+  test("a portrait that runs out of time sooner when it is mounted again keeps the drawings it made before for the next list", async () => {
+    const t = await timedOutAgain(4_000_000, "b", 2, false);
+    await t.pass(t.list);
+    expect(t.made.filter((request) => request.release.mock.calls.length > 0)).toHaveLength(0);
+  });
+
+  test("a portrait that runs out of time sooner when it is mounted again keeps the drawings it made before over a picture further ahead when room is tight", async () => {
+    const t = await timedOutAgain(ONE * 100, "c", 3, true);
+    t.holdDrawings(false);
+    t.playback.frameBudget = () => ONE * 5;
+    const c = t.asked("c")!;
+    await t.pass([t.ahead("nova", 1, portrait()), t.onSide("b", 2), t.onSide("c", 3)]);
+    expect(t.made.filter((request) => request.release.mock.calls.length > 0)).toHaveLength(0);
+    expect(c.release).toHaveBeenCalledTimes(1);
   });
 
   const stoppedAfter = async (poses: number, nearer: unknown[] = []) => {
