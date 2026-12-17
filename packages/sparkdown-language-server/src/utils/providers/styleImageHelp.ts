@@ -120,7 +120,7 @@ export const stylePictureTypingInDefine = (
     quote: !value.quote ? "none" : value.closed ? "closed" : "open",
     mark: value.quote ?? '"',
     rest: value.restTo - cursor,
-    spacing: valueSpacing(value, read),
+    spacing: valueSpacing(value, value.typedFrom, read),
   };
 };
 

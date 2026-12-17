@@ -108,9 +108,14 @@ describe("style value lists and = spacing in a define body (I-3616)", () => {
 
   const labelsAt = (line: string) => complete(`define style.card {\n  ${line}\n}\n`, { program }).labels;
 
-  test("after a comma the values not yet listed are offered", () => {
+  test("after a comma the values not yet listed are offered, and accepting one keeps the entries written", () => {
     expect(labelsAt('transition_property = "opacity, @1"')).toEqual(["layout"]);
     expect(labelsAt('transition_property = "opacity, la@1"')).toEqual(["layout"]);
+    for (const typed of ["", "la"]) {
+      const source = `define style.card {\n  transition_property = "opacity, ${typed}@1"\n}\n`;
+      const layout = complete(source, { program }).items.find((item) => item.label === "layout")!;
+      expect(acceptAtMarker(source, layout)).toBe('define style.card {\n  transition_property = "opacity, layout"\n}\n');
+    }
   });
 
   test("a completion triggered by the equals sign inserts a space before the quoted value", () => {
@@ -137,6 +142,13 @@ describe("other values completed straight after `=` in a define body (I-3616)", 
     const program = compileProject(source.replace("@1", ""));
     const { items } = complete(source, { program, trigger: "=" });
     expect(editOf(items.find((item) => item.label === "radius"))).toBe(" radius");
+  });
+
+  test("a variable later in a value written straight after `=` gets no space", () => {
+    const source = 'const radius = "0px"\n\ndefine style.card {\n  corner =1 + ra@1\n}\n';
+    const program = compileProject(source.replace("@1", ""));
+    const { items } = complete(source, { program });
+    expect(editOf(items.find((item) => item.label === "radius"))).toBe("radius");
   });
 });
 
@@ -207,6 +219,15 @@ describe("a later timing block in a morph define (I-3616)", () => {
     const offersEdge = (source: string) => complete(source, { program, config }).labels.includes("edge");
     expect(offersEdge(`${twoTimings("base")}}\n\ndefine morph.shift as base {\n  keyframes {\n    (to) {\n      @0\n    }\n  }\n}\n`)).toBe(true);
     expect(offersEdge(`${twoTimings("shift")}  keyframes {\n    (to) {\n      @0\n    }\n  }\n}\n`)).toBe(true);
+  });
+
+  test("a later `trigger` in one timing block replaces an earlier one", () => {
+    const config = { definitions: { builtins: { morph: {} } } };
+    const triggers = (first: string, second: string) =>
+      `define morph.shift {\n  timing {\n    trigger = "${first}"\n    trigger = "${second}"\n  }\n  keyframes {\n    (to) {\n      @0\n    }\n  }\n}\n`;
+    const offersEdge = (source: string) => complete(source, { program, config }).labels.includes("edge");
+    expect(offersEdge(triggers("change", "appear"))).toBe(true);
+    expect(offersEdge(triggers("appear", "change"))).toBe(false);
   });
 });
 

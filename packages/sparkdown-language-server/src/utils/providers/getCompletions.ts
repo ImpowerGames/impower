@@ -311,9 +311,9 @@ const defineBlockStates = (
   const timing = reading.fields.findLast((field) => field.kind === "field" && field.key === "timing");
   const written =
     timing?.kind === "field" && timing.value.kind === "table"
-      ? configDefineFields(timing.value.fields, (key) => key === "trigger").find(({ path }) => path.length === 0)
+      ? timing.value.fields.findLast((field) => field.kind === "field" && field.key === "trigger")
       : undefined;
-  return { states, keyframes, ...(written ? { trigger: defineFieldText(written.field, read) } : {}) };
+  return { states, keyframes, ...(written?.kind === "field" ? { trigger: defineFieldText(written, read) } : {}) };
 };
 
 const blockStates = (
@@ -374,6 +374,8 @@ interface DefineMorphEntry {
 
 const KEYFRAME_POSITION_REST = /^[\p{L}\p{N}_.%]*/u;
 
+const VALUE_WORD_BEFORE = /[\p{L}\p{N}_@.%-]*$/u;
+
 const BLOCK_KEY = /^(\s*)([^\s(){}]+) \{ \$0 \}$/;
 const BLOCK_INSERT = /^(\s*)\(?([^(){}]+?)\)?\s*\{ \$0 \}$/;
 
@@ -418,7 +420,7 @@ const defineMorphEntry = (
       opened: false,
       closed: false,
       positionRest: 0,
-      spacing: valueSpacing(value, read),
+      spacing: valueSpacing(value, offset - VALUE_WORD_BEFORE.exec(typed)![0].length, read),
     };
   }
   const written = cursor.entryText;
@@ -2216,7 +2218,7 @@ const completionsAt = (
       const morphValue = morphCursor?.value;
       if (morphValue?.key && !morphValue.quote) {
         const variables = new Map(written.map((item) => [String(item.label), item]));
-        addDefineVariableCompletions(variables, scripts, document, tree, documentCursorOffset, "morph", morphValue.key, defineEntry.spacing);
+        addDefineVariableCompletions(variables, scripts, document, tree, documentCursorOffset, "morph", morphValue.key, morphValue);
         return [...variables.values()];
       }
       return written;
@@ -2309,16 +2311,7 @@ const completionsAt = (
     }
     const pictureValue = pictureCursor?.value;
     if (pictureCursor && pictureValue?.key && !pictureValue.quote) {
-      addDefineVariableCompletions(
-        completions,
-        scripts,
-        document,
-        tree,
-        documentCursorOffset,
-        pictureCursor.reading.kind,
-        pictureValue.key,
-        valueSpacing(pictureValue, read),
-      );
+      addDefineVariableCompletions(completions, scripts, document, tree, documentCursorOffset, pictureCursor.reading.kind, pictureValue.key, pictureValue);
     }
     return buildCompletions();
   }
@@ -3316,7 +3309,6 @@ const completionsAt = (
       }
       const comma = quote && STYLING_DEFINE_TYPES.includes(braceDefine.type) ? typed.lastIndexOf(",") : -1;
       const entryFrom = comma < 0 ? typedFrom : typedFrom + comma + 1 + /^\s*/.exec(typed.slice(comma + 1))![0].length;
-      const spacing = valueSpacing(valueTyping, read);
       addConfigValueCompletions(
         completions,
         program,
@@ -3329,10 +3321,10 @@ const completionsAt = (
         document.range(entryFrom, restTo),
         context,
         new Set(comma < 0 ? [] : typed.slice(0, comma).split(",").map((entry) => entry.trim())),
-        spacing,
+        valueSpacing(valueTyping, entryFrom, read),
       );
       if (!quote) {
-        addDefineVariableCompletions(completions, scripts, document, tree, documentCursorOffset, braceDefine.type, key, spacing);
+        addDefineVariableCompletions(completions, scripts, document, tree, documentCursorOffset, braceDefine.type, key, valueTyping);
       }
       return buildCompletions();
     }

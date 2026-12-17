@@ -30,8 +30,8 @@ export const textAfterCursor = (cursor: ConfigDefineCursor, offset: number, read
   return lineEnd < 0 ? text : text.slice(0, lineEnd);
 };
 
-export const valueSpacing = (value: ConfigDefineValueAt, read: Read): string =>
-  !value.quote && read(value.typedFrom - 1, value.typedFrom) === "=" ? " " : "";
+export const valueSpacing = (value: ConfigDefineValueAt, from: number, read: Read): string =>
+  !value.quote && from === value.typedFrom && read(from - 1, from) === "=" ? " " : "";
 
 export const wordAfterCursor = (cursor: ConfigDefineCursor, offset: number, read: Read): number =>
   WORD_AFTER.exec(textAfterCursor(cursor, offset, read))![0].length;

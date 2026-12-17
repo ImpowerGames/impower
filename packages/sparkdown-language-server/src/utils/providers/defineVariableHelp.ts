@@ -1,6 +1,6 @@
 import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/classes/SparkdownDocument";
 import { type SparkdownNodeName } from "@impower/sparkdown/src/compiler/types/SparkdownNodeName";
-import { readConfigDefine } from "@impower/sparkdown/src/compiler/lower/lowerers/configDefineReading";
+import { type ConfigDefineValueAt, readConfigDefine } from "@impower/sparkdown/src/compiler/lower/lowerers/configDefineReading";
 import { type ConfigField } from "@impower/sparkdown/src/compiler/lower/lowerers/lowerConfigDefine";
 import { MORPH_LITERAL_KEYS, MORPH_LITERAL_LIST_KEYS } from "@impower/sparkdown/src/compiler/morph/morphSchema";
 import { ancestorMatching } from "@impower/sparkdown/src/compiler/utils/ancestorMatching";
@@ -17,6 +17,7 @@ import {
   type Position,
 } from "vscode-languageserver";
 import { type AnnotatedScript } from "../annotations/getDeclarationScopes";
+import { valueSpacing } from "./configCursor";
 
 interface DefineVariable {
   name: string;
@@ -93,7 +94,7 @@ export const addDefineVariableCompletions = (
   offset: number,
   kind: string,
   key: string,
-  spacing: string,
+  value: ConfigDefineValueAt,
 ) => {
   if (kind === "morph" && MORPH_LITERAL_KEYS.has(key)) return;
   if (getStack<SparkdownNodeName>(tree, offset, -1).some((node) => STRING_NODES.has(node.name))) return;
@@ -103,6 +104,7 @@ export const addDefineVariableCompletions = (
   if (line[position.character - (offset - from) - 1] === ".") return;
   const to = offset + NAME_AFTER.exec(line.slice(position.character))![0].length;
   const range = document.range(from, to);
+  const spacing = valueSpacing(value, from, (start, end) => document.read(start, end));
   for (const { name, keyword } of defineVariables(scripts).values()) {
     completions.set(`${keyword} ${name}`, {
       label: name,
