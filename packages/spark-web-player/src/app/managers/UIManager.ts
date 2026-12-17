@@ -861,6 +861,8 @@ export default class UIManager extends Manager {
 
   protected _staleIds = new Set<string>();
 
+  protected _passRedraws = false;
+
   protected _staleImageTargets = new Set<HTMLElement>();
 
   protected _staleTextTargets = new Set<HTMLElement>();
@@ -911,6 +913,7 @@ export default class UIManager extends Manager {
     this._staleIds.clear();
     this._staleImageTargets.clear();
     this._staleTextTargets.clear();
+    this._passRedraws = !content;
     if (!content) {
       this._placeCursor.clear();
     }
@@ -1013,6 +1016,17 @@ export default class UIManager extends Manager {
         }
       }
       delete this._listeners[id];
+    }
+  }
+
+  protected forgetIdsWithin(root: Element) {
+    for (const el of [root, ...Array.from(root.querySelectorAll("*"))]) {
+      const id = (el as any).__sdId;
+      if (id && this._elements.get(id) === el) {
+        this.removeListeners(id);
+        this._elements.delete(id);
+        this._staleIds.delete(id);
+      }
     }
   }
 
@@ -2693,6 +2707,7 @@ export default class UIManager extends Manager {
     rehearsal._elements = new Map([...this._elements].flatMap(([id, el]): [string, HTMLElement][] => (twin(el) ? [[id, twin(el)!]] : [])));
     rehearsal._staleIds = new Set(this._staleIds);
     rehearsal._staleImageTargets = twins(this._staleImageTargets);
+    rehearsal._passRedraws = this._passRedraws;
     rehearsal._staleTextTargets = twins(this._staleTextTargets);
     rehearsal._clearing = twins(this._clearing);
     rehearsal._placeCursor = new Map(
@@ -5113,9 +5128,7 @@ export default class UIManager extends Manager {
     bends?: boolean,
   ) {
     const targetEls = this.writeTargets(target, elements);
-    for (const el of targetEls) {
-      this._staleImageTargets.delete(el);
-    }
+    const drawnBefore = targetEls.filter((el) => this._staleImageTargets.delete(el));
     const sig = imageSignature(instructions);
     const holding =
       this._clearing.size > 0 &&
@@ -5169,6 +5182,11 @@ export default class UIManager extends Manager {
       }
       return;
     }
+    if (this._passRedraws && instructions.length > 0 && instructions.every((i) => !i.content)) {
+      for (const el of drawnBefore) {
+        this.clearImageLayers(el);
+      }
+    }
     for (const el of targetEls) {
       (el as any).__sdImg = sig;
       (el as any).__sdImgRev = (el as any).__sdRev ?? 0;
@@ -5196,6 +5214,9 @@ export default class UIManager extends Manager {
           this.releaseMovies(contentEl);
           this.morphs?.releaseWithin(contentEl);
           endTravelsWithin(contentEl);
+          for (const child of Array.from(contentEl.children)) {
+            this.forgetIdsWithin(child);
+          }
           contentEl.replaceChildren();
         }
         continue;
@@ -5491,6 +5512,7 @@ export default class UIManager extends Manager {
       this.releaseMovies(el);
       this.morphs?.releaseWithin(el);
       endTravelsWithin(el);
+      this.forgetIdsWithin(el);
       el.remove();
     };
     for (const el of outgoing) {
@@ -5512,6 +5534,7 @@ export default class UIManager extends Manager {
           const span = video.closest("span.instance");
           this.releaseMovies(video);
           endTravelsWithin(span ?? video);
+          this.forgetIdsWithin(span ?? video);
           (span ?? video).remove();
         }),
       ),
