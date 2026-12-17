@@ -526,6 +526,16 @@ describe("a game handed an older real program between two edits", () => {
     expect(globalsOf(game).LIMIT).toBe(4);
   });
 
+  it("reruns the declarations for another compiler's first program whose change id the game held", () => {
+    const s = session(SOURCE);
+    const game = makeGame(s.compile());
+    update(game, s.edit("Line one of dialogue.", "Line one, rewritten."));
+    update(game, s.edit("Last line.", "The last line."));
+    const restarted = session(SOURCE.replace("const LIMIT = 3", "const LIMIT = 4"));
+    expect(update(game, restarted.compile()).declarations).toBeGreaterThan(0);
+    expect(globalsOf(game).LIMIT).toBe(4);
+  });
+
   it("reruns the declarations when it moves back across a program that changed one", () => {
     const s = session(SOURCE);
     const game = makeGame(s.compile());
