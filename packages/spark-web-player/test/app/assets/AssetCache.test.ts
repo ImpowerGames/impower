@@ -160,6 +160,17 @@ describe("AssetCache", () => {
     expect(inFlight().map((i) => i.src)).toEqual(looks.slice(0, 6).map((i) => i.src));
   });
 
+  it("keeps a predicted filtered SVG within the filter cap while the nearest predicted line's fill it", () => {
+    const { cache, inFlight } = makeCache();
+    const looks = filtered(7);
+    cache.hint(looks.slice(0, 4));
+    cache.predict(looks.slice(0, 4), 1, true);
+    cache.hint([]);
+    cache.predict(looks.slice(4, 6), 1, false);
+    cache.predict([looks[6]!], 2, false);
+    expect(inFlight().map((i) => i.src)).toEqual(looks.slice(0, 6).map((i) => i.src));
+  });
+
   it("puts a picture the nearest predicted line no longer shows back behind the shown line's gate", async () => {
     const { cache, inFlight, finish } = makeCache();
     const [noticed, other] = filtered(2);

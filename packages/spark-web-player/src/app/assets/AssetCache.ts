@@ -1023,10 +1023,10 @@ export class AssetCache {
 
   protected canStart(entry: Entry): boolean {
     const priority = entry.priority;
+    if (isFilteredSvg(entry.item) && this.filtersFull()) {
+      return false;
+    }
     if (priority === 0) {
-      if (isFilteredSvg(entry.item) && this.filtersFull()) {
-        return false;
-      }
       const lane =
         entry.gatePins.size > 0
           ? this._maxConcurrent
@@ -1051,11 +1051,10 @@ export class AssetCache {
       return head ? 0 : -1;
     }
     const held =
-      head.priority === 0
-        ? this.filtersFull()
-        : head.express
-          ? this.expressFiltersHeld()
-          : this.predictedFilterHeld();
+      this.filtersFull() ||
+      (head.express
+        ? this.expressFiltersHeld()
+        : head.priority > 0 && this.predictedFilterHeld());
     return held && isFilteredSvg(head.item)
       ? queue.findIndex((e) => !isFilteredSvg(e.item) && this.canStart(e))
       : -1;

@@ -92,7 +92,7 @@ function nextPictureLine(beats: SceneBeat[]): number {
     return 0;
   }
   const text = beats.findIndex((beat, i) => i >= first && showsText(beat));
-  return (text < 0 ? first : text) + 1;
+  return text < 0 ? beats.length : text + 1;
 }
 
 export function predictedBeats(
