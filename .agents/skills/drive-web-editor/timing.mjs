@@ -157,6 +157,12 @@ export function metronomeRow(beat, onset, timeOrigin, { requireWorker = false } 
   return row;
 }
 
+export function imageWrites(entries) {
+  const times = (m) =>
+    m?.method === "ui/write-image" ? (m.params?.time != null ? [m.params.time] : []) : m?.method === "ui/batch" ? (m.params?.messages ?? []).flatMap(times) : [];
+  return entries.flatMap((e) => times(e.m).map((time) => ({ t: e.t, time })));
+}
+
 export function pairMetronome({ keys, beats, writes, anims, onsets, sends = [], timeOrigin, requireWorker = false }) {
   const paired = keys.map((key, i) => {
     const end = keys[i + 1] ?? Infinity;
@@ -427,19 +433,23 @@ export async function runMetronome(page, frame, workers, options) {
   const from = await frame.evaluate(() => ({ keys: window.__timing.keys.length, beats: window.__timing.beats.length, anims: window.__timing.anims.length, at: window.__timing.timeOrigin + performance.now() }));
   await frame.evaluate(({ total, interval }) => window.__timing.pressOnGrid(total, interval), { total, interval });
   await page.waitForTimeout(1000);
-  const read = await frame.evaluate((from) => {
+  const { messages, ...read } = await frame.evaluate((from) => {
     const T = window.__timing;
+    const shape = (m) => ({
+      method: m?.method,
+      params: { time: m?.params?.time, messages: m?.method === "ui/batch" ? (m.params?.messages ?? []).map(shape) : undefined },
+    });
     return {
       keys: T.keys.slice(from.keys),
       beats: T.beats.slice(from.beats),
       anims: T.anims.slice(from.anims),
       onsets: T.tap.onsets.map((o) => ({ frame: o.frame, contextTime: o.contextTime, peak: o.peak })),
-      writes: T.messages.filter((e) => e.m.method === "ui/write-image" && e.m.params?.time != null).map((e) => ({ t: e.t, time: e.m.params.time })),
+      messages: T.messages.filter((e) => e.m.method === "ui/write-image" || e.m.method === "ui/batch").map((e) => ({ t: e.t, m: shape(e.m) })),
       timeOrigin: T.timeOrigin,
     };
   }, from);
   const sends = (await workerSends(workers, from.at)).filter((s) => s.channel === "sound" && s.time != null);
-  return metronomeSamples(pairMetronome({ ...read, sends, requireWorker: options.requireWorker }), total, options.warmup);
+  return metronomeSamples(pairMetronome({ ...read, writes: imageWrites(messages), sends, requireWorker: options.requireWorker }), total, options.warmup);
 }
 
 async function runOnce(options, deps, scratch) {

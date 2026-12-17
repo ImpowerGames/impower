@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 import assert from "node:assert/strict";
-import { attributeInputSample, metronomeRow, metronomeSamples, pairMetronome, parseTimingArgs, runMetronome, stats, summarizeInput, summarizeMetronome, timingFailed } from "../../../skills/drive-web-editor/timing.mjs";
+import { attributeInputSample, imageWrites, metronomeRow, metronomeSamples, pairMetronome, parseTimingArgs, runMetronome, stats, summarizeInput, summarizeMetronome, timingFailed } from "../../../skills/drive-web-editor/timing.mjs";
 import { buildInputFixture, buildMetronomeFixture, clickWav } from "../../../skills/drive-web-editor/timing-fixture.mjs";
 
 let failures = 0;
@@ -215,6 +215,23 @@ await check("a missing flash fails its beat instead of borrowing the next beat's
   assert.equal(rows[1].flashMinusStamp, 40);
 });
 
+await check("a beat's image write is found inside the batch that carries it, at any depth, as well as on its own (I-3638)", () => {
+  const write = (time) => ({ method: "ui/write-image", params: { time } });
+  const batch = (time, messages) => ({ method: "ui/batch", params: { time, messages } });
+  const entries = [
+    { t: 10, m: batch(1_000, [{ method: "ui/write-text", params: { time: 1_000 } }, write(1_000)]) },
+    { t: 20, m: batch(2_000, [batch(undefined, [write(2_000)])]) },
+    { t: 30, m: write(3_000) },
+    { t: 40, m: batch(4_000, [{ method: "ui/write-image", params: {} }]) },
+    { t: 50, m: { method: "ui/write-text", params: { time: 5_000 } } },
+  ];
+  assert.deepEqual(imageWrites(entries), [
+    { t: 10, time: 1_000 },
+    { t: 20, time: 2_000 },
+    { t: 30, time: 3_000 },
+  ]);
+});
+
 await check("the flash is the new layer's enter animation, not the exit of the layer before it", () => {
   const b = played(0);
   const exit = { setAt: b.arrivedAt + 1.5, startTime: b.stamp - timeOrigin + 40 + 200, fresh: false };
@@ -291,7 +308,8 @@ await check("a phase that pressed fewer keys than it asked for fails the run, ev
 
 await check("the metronome command itself fails a shortfall, and counts no click for it", async () => {
   const beats = [played(0), played(1), played(2)];
-  const readback = { keys: [5_000, 5_500, 6_000], beats, anims: beats.map(enterOf), onsets: beats.map(onsetOf), writes: beats.map(writeOf), timeOrigin };
+  const messages = beats.map((b) => ({ t: b.arrivedAt + 1, m: { method: "ui/batch", params: { time: b.stamp, messages: [{ method: "ui/write-image", params: { time: b.stamp } }] } } }));
+  const readback = { keys: [5_000, 5_500, 6_000], beats, anims: beats.map(enterOf), onsets: beats.map(onsetOf), messages, timeOrigin };
   const answers = [{ keys: 0, beats: 0, anims: 0, at: 0 }, true, readback];
   const frame = { evaluate: async () => answers.shift() };
   const page = { waitForTimeout: async () => {} };
