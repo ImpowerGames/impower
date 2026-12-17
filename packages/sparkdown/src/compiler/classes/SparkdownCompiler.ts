@@ -1157,8 +1157,9 @@ export class SparkdownCompiler {
   }
 
   updateDocument(params: UpdateCompilerDocumentParams) {
+    const unchanged = this.documents.holdsText(params.textDocument.uri, params.contentChanges);
     const applied = this.documents.update(params);
-    if (applied) {
+    if (applied && !unchanged) {
       this.noteDocumentEdits(params.textDocument.uri, params.contentChanges);
       this.mapDefinitionDeclarationIds(params.textDocument.uri, params.contentChanges);
     }
