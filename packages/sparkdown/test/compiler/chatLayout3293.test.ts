@@ -88,6 +88,7 @@ describe("the built-in chat layout (I-3293)", () => {
       "chatbubble",
       "chattyping",
       "chatdot",
+      "chattext",
       "chatnote",
       "chatreplies",
       "chatreply",

@@ -2109,6 +2109,10 @@ exports[`screen > screen tree construction (full ui/create stream at connect) 1`
                   "flex_direction": "row",
                   "gap": "8px",
                 },
+                "chattext": {
+                  "$name": "chattext",
+                  "$type": "style",
+                },
                 "chatthread": {
                   "$name": "chatthread",
                   "$type": "style",

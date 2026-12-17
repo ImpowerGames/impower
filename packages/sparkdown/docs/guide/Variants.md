@@ -166,7 +166,7 @@ define typewriter.receive {
 }
 ```
 
-The name and the parenthetical above the line keep their own typewriters.
+The name and the parenthetical above the line keep their own typewriters (`typewriter.speakername` and `typewriter.speakerparen`).
 
 ## In the screenplay
 

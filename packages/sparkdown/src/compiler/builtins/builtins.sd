@@ -3912,6 +3912,9 @@ define style.chatdot {
   }
 }
 
+define style.chattext {
+}
+
 define style.chatnote {
   align_self = "center"
   max_width = "80%"

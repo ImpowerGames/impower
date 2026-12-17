@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { accept, completeAt } from "./braceCompletionHarness";
+import { compileProject } from "./completionHarness";
 
 const program = {
   context: {
@@ -93,5 +94,83 @@ describe("style name completion in a define style header", () => {
     expect(labels("define style.panel {\n  |\n}\n")).not.toContain(
       "exchange_bubble",
     );
+  });
+
+  it("offers renamed builtin style and typewriter names from the real builtins prelude and omits legacy underscored names", () => {
+    const preludeProgram = compileProject("scene start\n  Hello.\nend\n");
+    const styleLabels = completeAt("define style.|\n", preludeProgram).map((item) => String(item.label));
+    expect(styleLabels).toEqual(
+      expect.arrayContaining([
+        "speakerinfo",
+        "speakername",
+        "speakerparen",
+        "continuemark",
+        "endmark",
+        "textline",
+        "textword",
+        "textspace",
+        "textletter",
+        "cutscenevideo",
+        "screentextbox",
+        "layoutdialogue",
+        "layoutaction",
+        "layouttitle",
+        "layoutheading",
+        "layouttransitional",
+        "layoutchoices",
+        "layouttextbox",
+        "layouttextstream",
+        "loadingbackdrop",
+        "loadingcontent",
+        "loadingbar",
+        "loadingfill",
+        "textboxbackground",
+        "textboxcontent",
+        "exchangenames",
+        "exchangename",
+        "exchangelines",
+        "exchangeline",
+        "chatwindow",
+        "chatthread",
+        "chatmessage",
+        "chatbody",
+        "chatname",
+        "chatrow",
+        "chatavatar",
+        "chatbubble",
+        "chattyping",
+        "chatdot",
+        "chattext",
+        "chatnote",
+        "chatreplies",
+        "chatreply",
+        "textstreamcolumn",
+        "textstreamaction",
+        "textstreamdialogue",
+        "textstreamname",
+        "textstreamheading",
+        "textstreamrule",
+        "textstreamoptions",
+        "textstreamoption",
+        "textstreamchosen",
+        "textstreamend",
+      ]),
+    );
+    expect(styleLabels).not.toContain(["character", "name"].join("_"));
+    expect(styleLabels).not.toContain(["character", "parenthetical"].join("_"));
+    expect(styleLabels).not.toContain(["continue", "indicator"].join("_"));
+    expect(styleLabels).not.toContain(["chat", "text"].join("_"));
+    expect(styleLabels).not.toContain(["textbox", "content"].join("_"));
+
+    const typewriterLabels = completeAt("define typewriter.|\n", preludeProgram).map((item) => String(item.label));
+    expect(typewriterLabels).toEqual(
+      expect.arrayContaining(["speakername", "speakerparen", "dialogue", "action"]),
+    );
+    expect(typewriterLabels).not.toContain(["character", "name"].join("_"));
+    expect(typewriterLabels).not.toContain(["character", "parenthetical"].join("_"));
+
+    const filteredTypewriter = completeAt("define typewriter.sp|\n", preludeProgram).map((item) => String(item.label));
+    expect(filteredTypewriter).toEqual(expect.arrayContaining(["speakername", "speakerparen"]));
+    expect(filteredTypewriter).not.toContain("dialogue");
   });
 });

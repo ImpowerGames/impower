@@ -433,6 +433,10 @@ exports[`style > authored style block content payload 1`] = `
       "flex_direction": "row",
       "gap": "8px",
     },
+    "chattext": {
+      "$name": "chattext",
+      "$type": "style",
+    },
     "chatthread": {
       "$name": "chatthread",
       "$type": "style",
@@ -4052,6 +4056,10 @@ exports[`style > style + variables construction stream 1`] = `
             "display": "flex",
             "flex_direction": "row",
             "gap": "8px",
+          },
+          "chattext": {
+            "$name": "chattext",
+            "$type": "style",
           },
           "chatthread": {
             "$name": "chatthread",

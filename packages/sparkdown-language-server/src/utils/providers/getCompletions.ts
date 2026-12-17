@@ -3008,16 +3008,17 @@ const completionsAt = (
     const afterKindDot = getNodeText(leftStack[0]) === "." && prevNode.name === "LuauDefineName";
     const atName = !afterKindDot && leftStack[0]?.name === "LuauDefineName";
     const kindText = headerKind ? getNodeText(headerKind) : afterKindDot ? getNodeText(prevNode) : "";
-    if ((afterKindDot || atName) && kindText.trim() === "style") {
+    const trimmedKind = kindText.trim();
+    if ((afterKindDot || atName) && (trimmedKind === "style" || trimmedKind === "typewriter")) {
       const typed = atName ? read(leftStack[0]!.from, documentCursorOffset) : "";
       const ownName = atName ? getNodeText(leftStack[0]).trim() : "";
       const range = document.range(documentCursorOffset - typed.length, documentCursorOffset);
-      for (const name of definedNamesOfKind(program, "style")) {
+      for (const name of definedNamesOfKind(program, trimmedKind)) {
         if (name === ownName || !name.startsWith(typed) || completions.has(name)) continue;
         completions.set(name, {
           label: name,
           textEdit: { range, newText: name },
-          labelDetails: { description: "style" },
+          labelDetails: { description: trimmedKind },
           kind: CompletionItemKind.TypeParameter,
         });
       }

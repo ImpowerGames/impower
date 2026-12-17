@@ -19,7 +19,7 @@ async function showing() {
   await h.rerender(SOURCE, LINE);
   await flushMicrotasks(10);
   const dialogue = () => h.overlay.querySelector(".dialogue > .text")?.textContent ?? "";
-  const speaker = () => h.overlay.querySelector(".character_name > .text")?.textContent ?? "";
+  const speaker = () => h.overlay.querySelector(".speakername > .text")?.textContent ?? "";
   return { h, dialogue, speaker };
 }
 
@@ -84,7 +84,7 @@ describe("the page takes every group of screen changes as one ui/batch (#3638)",
     try {
       h.ui.onReceiveNotification(
         notification("ui/batch", {
-          messages: [...write("ALICE", 1_100, "character_name"), ...write("Waiting", 1_100)],
+          messages: [...write("ALICE", 1_100, "speakername"), ...write("Waiting", 1_100)],
           time: 1_100,
           beat: 1,
         }),
