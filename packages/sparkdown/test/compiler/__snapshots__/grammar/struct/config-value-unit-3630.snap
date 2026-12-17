@@ -40,9 +40,10 @@ sparkdown [0..119]
  │   │       │   │   ├─ LuauPropertyDefinition_content [26..60]
  │   │       │   │   │   └─ LuauDefineBlockAssignment [26..60]
  │   │       │   │   │       ├─ LuauDefineBlockAssignment_begin [26..33]
- │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c1 [26..32]
+ │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c1 26
+ │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c2 [26..32]
  │   │       │   │   │       │   │   └─ LuauVariableName [26..32]: "timing"
- │   │       │   │   │       │   └─ LuauDefineBlockAssignment_begin_c2 [32..33]
+ │   │       │   │   │       │   └─ LuauDefineBlockAssignment_begin_c3 [32..33]
  │   │       │   │   │       │       └─ OptionalWhitespace [32..33]: " "
  │   │       │   │   │       ├─ LuauDefineBlockAssignment_content [33..60]
  │   │       │   │   │       │   └─ LuauDefineBlock [33..60]
