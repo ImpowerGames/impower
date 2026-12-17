@@ -19,6 +19,7 @@ import {
   defineKindNode,
   defineParentNode,
   isDefineMemberContent,
+  parenKeyText,
   propertyKeyNode,
 } from "../../utils/defineParts";
 import { nodeNameSet } from "../../utils/nodeNameSet";
@@ -503,6 +504,16 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
     return node && text ? { node, text, paren: !name } : null;
   }
 
+  private defineKeySegment(property: SyntaxNode): string | null {
+    const key = this.defineKeyToken(property);
+    if (key) return key.text;
+    const keyNode = propertyKeyNode(property);
+    if (!keyNode) return null;
+    if (keyNode.name === "LuauDefineParenKey") return parenKeyText(keyNode, (from, to) => this.read(from, to)) || null;
+    const quoted = getDescendent(["LuauDoubleQuotedString_content", "LuauSingleQuotedString_content"], keyNode);
+    return this.textOf(quoted ?? keyNode) || null;
+  }
+
   private containerPath(container: SyntaxNode | null | undefined): string[] | null {
     if (isDefineMemberContent(container)) return [];
     if (container?.name !== "LuauDefineBlock_content") return null;
@@ -519,9 +530,9 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
     if (!block || !holder) return null;
     if (holder.name === "LuauDefineBlockAssignment_content") {
       const property = holder.parent?.parent?.parent;
-      const key = property && this.defineKeyToken(property);
-      const prefix = key ? this.containerPath(property.parent) : null;
-      return prefix && key ? [...prefix, key.text] : null;
+      const segment = property && this.defineKeySegment(property);
+      const prefix = segment ? this.containerPath(property.parent) : null;
+      return prefix && segment ? [...prefix, segment] : null;
     }
     const prefix = this.containerPath(holder);
     if (!prefix) return null;

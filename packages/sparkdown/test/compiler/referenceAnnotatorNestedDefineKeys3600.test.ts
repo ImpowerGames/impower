@@ -110,6 +110,31 @@ describe("ReferenceAnnotator · nested keys in a define body", () => {
     ]);
   });
 
+  test("keys inside a rule whose key has no name are keyed by the rule's text", () => {
+    const refs = collectReferences(`define style.card {
+  (> *) {
+    position = "absolute"
+    (> object) {
+      top = 0
+    }
+  }
+  (:last-child) {
+    color = "red"
+  }
+  ["> label"] {
+    opacity = 1
+  }
+}
+`);
+    expect(properties(refs)).toEqual([
+      "position style.card.> *.position layer.position",
+      "object style.card.> *.object layer.object",
+      "top style.card.> *.object.top layer.top",
+      "color style.card.:last-child.color layer.color",
+      "opacity style.card.> label.opacity layer.opacity",
+    ]);
+  });
+
   test("a list entry block is keyed by its position in the list", () => {
     const refs = collectReferences(`define animation.pulse {
   keyframes {
