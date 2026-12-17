@@ -8,3 +8,15 @@ export function createSparkdownParser(uri?: string): TextmateGrammarParser {
     lookaheadContextStart(input.read(0, pos), pos);
   return parser;
 }
+
+const sharedParsers = new Map<ReturnType<typeof sparkdownGrammarFor>, TextmateGrammarParser>();
+
+export function sharedSparkdownParser(uri?: string): TextmateGrammarParser {
+  const grammar = sparkdownGrammarFor(uri);
+  let parser = sharedParsers.get(grammar);
+  if (!parser) {
+    parser = createSparkdownParser(uri);
+    sharedParsers.set(grammar, parser);
+  }
+  return parser;
+}

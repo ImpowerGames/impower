@@ -221,7 +221,7 @@ import {
 import type { UpdateCompilerDocumentParams } from "./messages/UpdateCompilerDocumentMessage";
 import type { UpdateCompilerFileParams } from "./messages/UpdateCompilerFileMessage";
 import type { SparkdownDocument } from "./SparkdownDocument";
-import { SparkdownDocumentRegistry } from "./SparkdownDocumentRegistry";
+import { type ParsedText, SparkdownDocumentRegistry } from "./SparkdownDocumentRegistry";
 import { SparkdownFileRegistry } from "./SparkdownFileRegistry";
 import { ChunkStore, type ProgramBuild } from "../../program/ChunkStore";
 import {
@@ -351,17 +351,18 @@ const BUILTINS_PRELUDE_URI = "file:///__builtins__.sd";
 
 
 
-let _cachedPrelude: {
+interface CompiledPrelude {
   context: Record<string, any>;
   root: ProgramRoot | undefined;
   sparkle: Record<string, any>;
-} | null = null;
+  parsed: ParsedText | undefined;
+}
 
-function getCompiledPrelude(): {
-  context: Record<string, any>;
-  root: ProgramRoot | undefined;
-  sparkle: Record<string, any>;
-} {
+let _cachedPrelude: CompiledPrelude | null = null;
+
+let _keepPreludeParse = false;
+
+function getCompiledPrelude(): CompiledPrelude {
   if (_cachedPrelude) {
     return _cachedPrelude;
   }
@@ -389,6 +390,7 @@ function getCompiledPrelude(): {
     context: result.program.context ?? {},
     root: result.program.chunks,
     sparkle: result.program.sparkle ?? {},
+    parsed: _keepPreludeParse ? compiler.documents.parsedText(BUILTINS_PRELUDE_URI) : undefined,
   };
   return _cachedPrelude;
 }
@@ -977,6 +979,7 @@ export class SparkdownCompiler {
       config.seedBuiltinsIntoStory !== this._config.seedBuiltinsIntoStory
     ) {
       this._config.seedBuiltinsIntoStory = config.seedBuiltinsIntoStory;
+      _keepPreludeParse ||= config.seedBuiltinsIntoStory;
     }
     if (
       config.stripImageData !== undefined &&
@@ -2470,7 +2473,7 @@ export class SparkdownCompiler {
               version: 0,
               text: BUILTINS_PRELUDE,
             },
-          });
+          }, { parsed: getCompiledPrelude().parsed, onDemand: VALIDATION_ANNOTATORS });
         }
         const wasInjecting = this._injectingPrelude;
         this._injectingPrelude = true;
