@@ -784,7 +784,7 @@ variables:
   # `LuauConfigQuotedValue`; its rival is `LuauExpression`, tried after it,
   # which reads a string that an operator or a call goes on from as it
   # reads it in any other body.
-  LUAU_CONFIG_QUOTED_VALUE_AHEAD: (?=(?:[^"\\\r\n]|\\.)*["]{{WS}}*(?:$|[,;)\]}]|{{LUAU_COMMENT_START}}))
+  LUAU_CONFIG_QUOTED_VALUE_AHEAD: (?={{LUAU_DOUBLE_QUOTED_CHAR}}*["]{{WS}}*(?:$|[,;)\]}]|{{LUAU_COMMENT_START}}))
   # lookaround: a brace header's name is never the bare word `as`, which
   # starts a parent; the rival is `LuauDefineUnreadHeader`, which takes
   # `define as { … }` as text the header cannot read, so the define
@@ -808,9 +808,9 @@ variables:
   LUAU_PAREN_KEY_LEVEL_3: \((?:{{LUAU_PAREN_KEY_CHAR}}|{{LUAU_PAREN_KEY_LEVEL_4}})*\)
   LUAU_PAREN_KEY_LEVEL_4: \({{LUAU_PAREN_KEY_CHAR}}*\)
   # lookaround: a quote is read as a quoted string when its line closes it and as a plain character when it does not, so the alternatives never match at the same place and a key the line does not finish fails in linear time. The rival is LuauDefineParenKey's closing `)`, which a quoted `)` (`style(--label: 'width: sm )')`) would otherwise end the key at; reading every quote as a possible plain character as well would let LuauPropertyDefinition's begin retry each split of the quotes before failing.
-  LUAU_PAREN_KEY_CHAR: (?:'{{LUAU_PAREN_KEY_SINGLE_QUOTED_CHAR}}*'|'(?!{{LUAU_PAREN_KEY_SINGLE_QUOTED_CHAR}}*')|"{{LUAU_PAREN_KEY_DOUBLE_QUOTED_CHAR}}*"|"(?!{{LUAU_PAREN_KEY_DOUBLE_QUOTED_CHAR}}*")|[^()'"\r\n])
-  LUAU_PAREN_KEY_SINGLE_QUOTED_CHAR: (?:[^'\\\r\n]|\\.)
-  LUAU_PAREN_KEY_DOUBLE_QUOTED_CHAR: (?:[^"\\\r\n]|\\.)
+  LUAU_PAREN_KEY_CHAR: (?:'{{LUAU_SINGLE_QUOTED_CHAR}}*'|'(?!{{LUAU_SINGLE_QUOTED_CHAR}}*')|"{{LUAU_DOUBLE_QUOTED_CHAR}}*"|"(?!{{LUAU_DOUBLE_QUOTED_CHAR}}*")|[^()'"\r\n])
+  LUAU_SINGLE_QUOTED_CHAR: (?:[^'\\\r\n]|\\.)
+  LUAU_DOUBLE_QUOTED_CHAR: (?:[^"\\\r\n]|\\.)
   LUAU_DEFINE_KEY_VALUE_START: (?:{{LUAU_ASSIGNMENT_OPERATORS}}|[{])
   LUAU_DEFINE_HEADER_TAIL_PART: (?:{{LUAU_DEFINE_HEADER_AS_CLAUSE}}|{{WS}})
   LUAU_DEFINE_HEADER_AS_CLAUSE: (?:as{{LUAU_NAME_END}}{{WS}}*{{LUAU_INHERITANCE_PARENT_NAME}})
