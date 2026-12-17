@@ -60,7 +60,7 @@ async function frame() {
 
 type Harness = { outlineMask: { encode(trial: number): Promise<boolean>; paint(): void; clear(): void } };
 
-describe("an encoded outline paints its mask in the first frame after the mask takes its URL (#3652)", () => {
+describe("an outline the morph playback holds paints its mask in the first frame after the mask takes its URL (#3652)", () => {
   test("even after garbage collection runs between encoding and painting", { timeout: 60_000 }, async () => {
     const firstFrames: (number | undefined)[] = [];
     for (let trial = 0; trial < TRIALS; trial++) {
