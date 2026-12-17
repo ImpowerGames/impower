@@ -253,7 +253,6 @@ export async function createPlayerHarness(options: PlayerHarnessOptions) {
   const clock = { now: 1_000_000, frames: [] as (() => void)[] };
   const versions = new Map(options.files.map((f) => [f.uri, 1]));
 
-  const workerTimers = new Set<number>();
   const createWorker = () => {
     const page = new LoopbackConnection();
     const worker = new LoopbackConnection((message, transfer) => {
@@ -263,20 +262,6 @@ export async function createPlayerHarness(options: PlayerHarnessOptions) {
     page.peer = worker;
     worker.peer = page;
     const workerState = installPlayerWorker(worker);
-    const { systemConfiguration } = workerState.gameState;
-    const schedule = systemConfiguration.setTimeout!;
-    systemConfiguration.setTimeout = (handler, timeout, ...args) => {
-      const handle = schedule(
-        (...called: any[]) => {
-          workerTimers.delete(handle);
-          handler(...called);
-        },
-        timeout,
-        ...args,
-      );
-      workerTimers.add(handle);
-      return handle;
-    };
     if (options.manualClock) {
       workerState.gameState.systemConfiguration.now = () => clock.now;
       workerState.gameState.systemConfiguration.requestFrame = (callback) => {
@@ -662,10 +647,6 @@ export async function createPlayerHarness(options: PlayerHarnessOptions) {
       restore();
       releaseWorker(page, workerState);
       workerState = undefined;
-      for (const handle of workerTimers) {
-        clearTimeout(handle);
-      }
-      workerTimers.clear();
       clock.frames.length = 0;
     },
   };
