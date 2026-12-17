@@ -1,6 +1,0 @@
-function greet
-  Hello there.
-
-scene A
-  Line one.
-end

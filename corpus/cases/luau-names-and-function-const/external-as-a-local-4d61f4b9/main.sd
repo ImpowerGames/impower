@@ -1,7 +1,0 @@
-function f()
-  local external = 1
-  return external
-end
-scene start
-  Go {f()}.
-end

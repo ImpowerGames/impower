@@ -1,7 +1,0 @@
-scene start
-  Value {f()}.
-end
-function f(): types
-  .Button
-  return 5
-end

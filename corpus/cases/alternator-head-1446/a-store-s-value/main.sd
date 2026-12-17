@@ -1,5 +1,0 @@
-store s = cycle 1 | 'a' | 'b' end
-
-scene start
-  Value {s}.
-end

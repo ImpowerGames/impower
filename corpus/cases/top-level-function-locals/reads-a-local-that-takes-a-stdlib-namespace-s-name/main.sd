@@ -1,7 +1,0 @@
-scene start
-  local math = 7
-  local function g()
-    return math
-  end
-  Got {g()}.
-end

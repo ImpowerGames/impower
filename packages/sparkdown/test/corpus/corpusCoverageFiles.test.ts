@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
-import { listCases, readCaseMarks, readUnrecorded } from "./caseFiles";
+import { listAreas, readAreaMarks, readUnrecorded } from "./caseFiles";
 import { caseIdOf } from "./caseFormat";
 import { areaOfTestFile } from "./caseNames";
 import { CORPUS_ROOT, REPO_ROOT } from "./corpusRoot";
@@ -17,8 +17,11 @@ describe("the test files the corpus names", () => {
   });
 
   test("every recorded case names a test file that exists, and sits in that file's area", () => {
-    const wrong = listCases(CORPUS_ROOT).flatMap((ref) => {
-      const recordedFrom = readCaseMarks(CORPUS_ROOT, ref).recordedFrom;
+    const marks = listAreas(CORPUS_ROOT).flatMap((area) =>
+      [...readAreaMarks(CORPUS_ROOT, area)].map(([name, marks]) => ({ ref: { area, name }, marks })),
+    );
+    const wrong = marks.flatMap(({ ref, marks }) => {
+      const recordedFrom = marks.recordedFrom;
       if (!recordedFrom) {
         return [];
       }

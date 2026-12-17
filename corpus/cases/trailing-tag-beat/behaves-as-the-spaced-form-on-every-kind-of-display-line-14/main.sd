@@ -1,5 +1,0 @@
-store n = 8
-scene start
-  Room# pic{n}
-  After.
-end

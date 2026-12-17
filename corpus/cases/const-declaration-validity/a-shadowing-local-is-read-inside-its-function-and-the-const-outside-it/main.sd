@@ -1,9 +1,0 @@
-const SHOW = 5
-function f(n)
-  local SHOW = n
-  return SHOW
-end
-
-scene start
-  Value {f(2)} {SHOW}.
-end

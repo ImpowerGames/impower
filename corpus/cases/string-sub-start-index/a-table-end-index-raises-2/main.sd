@@ -1,7 +1,0 @@
-scene start
-  Got {run()}.
-end
-function run()
-  local ok, e = pcall(function() return ("abc"):sub(1, {}) end)
-  return tostring(ok) .. " " .. tostring(e)
-end

@@ -1,5 +1,0 @@
-[
-  {"op":"createVm"},
-  {"op":"loadSave","save":"not-json"},
-  {"op":"loadSaveValues","save":"not-json"}
-]

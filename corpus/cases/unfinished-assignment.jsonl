@@ -1,0 +1,76 @@
+{"case":"an-unfinished-local-in-a-function-leaves-its-caller-s-values-alone","marks":{"area":"unfinished-assignment","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/runtime/UnfinishedAssignment.test.ts","test":"an unfinished `local` > an unfinished local in a function leaves its caller's values alone"}}}
+{"file":"main.sd","text":"function f()\n  local z =\n  return 1\nend\nscene start\n  Sum is {10 + f()}.\nend\n"}
+{"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
+{"step":{"op":"standing"},"expected":{"op":"standing","status":"ready","untouched":true,"at":"main.sd:6:1","previous":null,"restsAfter":null,"callDepth":1}}
+{"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"beat","beat":{"parts":[{"kind":"text","text":"Sum is "},{"kind":"value","text":"11"},{"kind":"text","text":".\n"}],"tags":[],"display":[{"target":"action","text":[{"kind":"text","text":"Sum is "},{"kind":"value","text":"11"},{"kind":"text","text":"."}]}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:7:1","previous":"main.sd:6:1","restsAfter":"main.sd:6:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
+{"step":{"op":"toSave","gameVersion":"","as":"save-1"},"expected":{"op":"toSave","ok":true}}
+{"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"ended","ending":"out","last":null,"address":"main.sd:7:1","tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":"main.sd:7:1","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
+{"step":{"op":"toSave","gameVersion":"","as":"save-2"},"expected":{"op":"toSave","ok":true}}
+{"case":"local-y-declares-the-local-nil-and-saves","marks":{"area":"unfinished-assignment","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/runtime/UnfinishedAssignment.test.ts","test":"an unfinished `local` > `& local y =` declares the local nil and saves"}}}
+{"file":"main.sd","text":"scene start\n  & local y =\n  y is {y == nil}.\n  Well, then,\n  Story follows.\nend\n"}
+{"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
+{"step":{"op":"standing"},"expected":{"op":"standing","status":"ready","untouched":true,"at":"main.sd:2:1","previous":null,"restsAfter":null,"callDepth":1}}
+{"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"beat","beat":{"parts":[{"kind":"text","text":"y is "},{"kind":"value","text":"true"},{"kind":"text","text":".\n"}],"tags":[],"display":[{"target":"action","text":[{"kind":"text","text":"y is "},{"kind":"value","text":"true"},{"kind":"text","text":"."}]}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:4:1","previous":"main.sd:3:1","restsAfter":"main.sd:3:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
+{"step":{"op":"toSave","gameVersion":"","as":"save-1"},"expected":{"op":"toSave","ok":true}}
+{"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"beat","beat":{"parts":[{"kind":"text","text":"Well, then,\n"}],"tags":[],"display":[{"target":"action","text":[{"kind":"text","text":"Well, then,"}]}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:5:1","previous":"main.sd:4:1","restsAfter":"main.sd:4:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
+{"step":{"op":"toSave","gameVersion":"","as":"save-2"},"expected":{"op":"toSave","ok":true}}
+{"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"beat","beat":{"parts":[{"kind":"text","text":"Story follows.\n"}],"tags":[],"display":[{"target":"action","text":[{"kind":"text","text":"Story follows."}]}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:6:1","previous":"main.sd:5:1","restsAfter":"main.sd:5:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
+{"step":{"op":"toSave","gameVersion":"","as":"save-3"},"expected":{"op":"toSave","ok":true}}
+{"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"ended","ending":"out","last":null,"address":"main.sd:6:1","tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":"main.sd:6:1","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
+{"step":{"op":"toSave","gameVersion":"","as":"save-4"},"expected":{"op":"toSave","ok":true}}
+{"case":"the-statements-after-it-still-run-and-assign","marks":{"area":"unfinished-assignment","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/runtime/UnfinishedAssignment.test.ts","test":"an unfinished assignment > the statements after it still run and assign"}}}
+{"file":"main.sd","text":"store x = 0\nscene start\n  & x =\n  & x = 5\n  x is {x}.\nend\n"}
+{"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
+{"step":{"op":"standing"},"expected":{"op":"standing","status":"ready","untouched":true,"at":"main.sd:4:1","previous":null,"restsAfter":null,"callDepth":1}}
+{"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"beat","beat":{"parts":[{"kind":"text","text":"x is "},{"kind":"value","text":"5"},{"kind":"text","text":".\n"}],"tags":[],"display":[{"target":"action","text":[{"kind":"text","text":"x is "},{"kind":"value","text":"5"},{"kind":"text","text":"."}]}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:6:1","previous":"main.sd:5:1","restsAfter":"main.sd:5:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
+{"step":{"op":"toSave","gameVersion":"","as":"save-1"},"expected":{"op":"toSave","ok":true}}
+{"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"ended","ending":"out","last":null,"address":"main.sd:6:1","tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":"main.sd:6:1","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
+{"step":{"op":"toSave","gameVersion":"","as":"save-2"},"expected":{"op":"toSave","ok":true}}
+{"case":"x-reports-one-error-leaves-the-store-as-it-was-and-saves-24181874","marks":{"area":"unfinished-assignment","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/runtime/UnfinishedAssignment.test.ts","test":"an unfinished assignment > `& x +=` reports one error, leaves the store as it was and saves"}}}
+{"file":"main.sd","text":"store x = 0\nscene start\n  & x +=\n  Well, then,\n  Story follows.\nend\n"}
+{"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
+{"step":{"op":"global","name":"x"},"expected":{"op":"global","ok":true,"value":0}}
+{"step":{"op":"standing"},"expected":{"op":"standing","status":"ready","untouched":true,"at":"main.sd:4:1","previous":null,"restsAfter":null,"callDepth":1}}
+{"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"beat","beat":{"parts":[{"kind":"text","text":"Well, then,\n"}],"tags":[],"display":[{"target":"action","text":[{"kind":"text","text":"Well, then,"}]}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:5:1","previous":"main.sd:4:1","restsAfter":"main.sd:4:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
+{"step":{"op":"toSave","gameVersion":"","as":"save-1"},"expected":{"op":"toSave","ok":true}}
+{"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"beat","beat":{"parts":[{"kind":"text","text":"Story follows.\n"}],"tags":[],"display":[{"target":"action","text":[{"kind":"text","text":"Story follows."}]}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:6:1","previous":"main.sd:5:1","restsAfter":"main.sd:5:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
+{"step":{"op":"toSave","gameVersion":"","as":"save-2"},"expected":{"op":"toSave","ok":true}}
+{"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"ended","ending":"out","last":null,"address":"main.sd:6:1","tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":"main.sd:6:1","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
+{"step":{"op":"toSave","gameVersion":"","as":"save-3"},"expected":{"op":"toSave","ok":true}}
+{"step":{"op":"global","name":"x"},"expected":{"op":"global","ok":true,"value":0}}
+{"case":"x-reports-one-error-leaves-the-store-as-it-was-and-saves-3e59d179","marks":{"area":"unfinished-assignment","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/runtime/UnfinishedAssignment.test.ts","test":"an unfinished assignment > `& x =` reports one error, leaves the store as it was and saves"}}}
+{"file":"main.sd","text":"store x = 0\nscene start\n  & x =\n  Well, then,\n  Story follows.\nend\n"}
+{"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
+{"step":{"op":"global","name":"x"},"expected":{"op":"global","ok":true,"value":0}}
+{"step":{"op":"standing"},"expected":{"op":"standing","status":"ready","untouched":true,"at":"main.sd:4:1","previous":null,"restsAfter":null,"callDepth":1}}
+{"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"beat","beat":{"parts":[{"kind":"text","text":"Well, then,\n"}],"tags":[],"display":[{"target":"action","text":[{"kind":"text","text":"Well, then,"}]}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:5:1","previous":"main.sd:4:1","restsAfter":"main.sd:4:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
+{"step":{"op":"toSave","gameVersion":"","as":"save-1"},"expected":{"op":"toSave","ok":true}}
+{"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"beat","beat":{"parts":[{"kind":"text","text":"Story follows.\n"}],"tags":[],"display":[{"target":"action","text":[{"kind":"text","text":"Story follows."}]}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:6:1","previous":"main.sd:5:1","restsAfter":"main.sd:5:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
+{"step":{"op":"toSave","gameVersion":"","as":"save-2"},"expected":{"op":"toSave","ok":true}}
+{"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"ended","ending":"out","last":null,"address":"main.sd:6:1","tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":"main.sd:6:1","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
+{"step":{"op":"toSave","gameVersion":"","as":"save-3"},"expected":{"op":"toSave","ok":true}}
+{"step":{"op":"global","name":"x"},"expected":{"op":"global","ok":true,"value":0}}
+{"case":"x-reports-one-error-leaves-the-store-as-it-was-and-saves-eac1564d","marks":{"area":"unfinished-assignment","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/runtime/UnfinishedAssignment.test.ts","test":"an unfinished assignment > `& x ..=` reports one error, leaves the store as it was and saves"}}}
+{"file":"main.sd","text":"store x = \"a\"\nscene start\n  & x ..=\n  Well, then,\n  Story follows.\nend\n"}
+{"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
+{"step":{"op":"global","name":"x"},"expected":{"op":"global","ok":true,"value":"a"}}
+{"step":{"op":"standing"},"expected":{"op":"standing","status":"ready","untouched":true,"at":"main.sd:4:1","previous":null,"restsAfter":null,"callDepth":1}}
+{"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"beat","beat":{"parts":[{"kind":"text","text":"Well, then,\n"}],"tags":[],"display":[{"target":"action","text":[{"kind":"text","text":"Well, then,"}]}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:5:1","previous":"main.sd:4:1","restsAfter":"main.sd:4:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
+{"step":{"op":"toSave","gameVersion":"","as":"save-1"},"expected":{"op":"toSave","ok":true}}
+{"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"beat","beat":{"parts":[{"kind":"text","text":"Story follows.\n"}],"tags":[],"display":[{"target":"action","text":[{"kind":"text","text":"Story follows."}]}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:6:1","previous":"main.sd:5:1","restsAfter":"main.sd:5:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
+{"step":{"op":"toSave","gameVersion":"","as":"save-2"},"expected":{"op":"toSave","ok":true}}
+{"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"ended","ending":"out","last":null,"address":"main.sd:6:1","tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":"main.sd:6:1","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
+{"step":{"op":"toSave","gameVersion":"","as":"save-3"},"expected":{"op":"toSave","ok":true}}
+{"step":{"op":"global","name":"x"},"expected":{"op":"global","ok":true,"value":"a"}}
+{"case":"x-reports-one-error-leaves-the-store-as-it-was-and-saves-f2cb052c","marks":{"area":"unfinished-assignment","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/runtime/UnfinishedAssignment.test.ts","test":"an unfinished assignment > `& x = )` reports one error, leaves the store as it was and saves"}}}
+{"file":"main.sd","text":"store x = 0\nscene start\n  & x = )\n  Well, then,\n  Story follows.\nend\n"}
+{"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
+{"step":{"op":"global","name":"x"},"expected":{"op":"global","ok":true,"value":0}}
+{"step":{"op":"standing"},"expected":{"op":"standing","status":"ready","untouched":true,"at":"main.sd:4:1","previous":null,"restsAfter":null,"callDepth":1}}
+{"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"beat","beat":{"parts":[{"kind":"text","text":"Well, then,\n"}],"tags":[],"display":[{"target":"action","text":[{"kind":"text","text":"Well, then,"}]}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:5:1","previous":"main.sd:4:1","restsAfter":"main.sd:4:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
+{"step":{"op":"toSave","gameVersion":"","as":"save-1"},"expected":{"op":"toSave","ok":true}}
+{"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"beat","beat":{"parts":[{"kind":"text","text":"Story follows.\n"}],"tags":[],"display":[{"target":"action","text":[{"kind":"text","text":"Story follows."}]}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:6:1","previous":"main.sd:5:1","restsAfter":"main.sd:5:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
+{"step":{"op":"toSave","gameVersion":"","as":"save-2"},"expected":{"op":"toSave","ok":true}}
+{"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"ended","ending":"out","last":null,"address":"main.sd:6:1","tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":"main.sd:6:1","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
+{"step":{"op":"toSave","gameVersion":"","as":"save-3"},"expected":{"op":"toSave","ok":true}}
+{"step":{"op":"global","name":"x"},"expected":{"op":"global","ok":true,"value":0}}

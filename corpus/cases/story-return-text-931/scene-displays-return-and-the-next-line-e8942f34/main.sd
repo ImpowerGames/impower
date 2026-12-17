@@ -1,6 +1,0 @@
-scene start
-  Before.
-  return
-  After.
-  done
-end

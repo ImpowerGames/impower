@@ -1,3 +1,0 @@
-scene start
-  & ok = (function() repeat local a = 5 until a - 4 < 0 or a - 4 >= 0 end)()
-end

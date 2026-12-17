@@ -1,5 +1,0 @@
-store c = false
-scene start
-  Value {match c | "k" | x = "m" end}.
-  After.
-end

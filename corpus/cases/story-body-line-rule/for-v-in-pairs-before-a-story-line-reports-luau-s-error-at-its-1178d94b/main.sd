@@ -1,4 +1,0 @@
-scene start
-  for _, v in pairs({})
-  The hero waits.
-end

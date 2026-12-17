@@ -1,8 +1,0 @@
-{
-  "area": "route-search",
-  "layer": "story",
-  "recordedFrom": {
-    "file": "packages/sparkdown/test/memory/RouteSearch.test.ts",
-    "test": "a route search > replays a route with beats from a list set before the first run"
-  }
-}

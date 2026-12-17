@@ -1,8 +1,0 @@
-function inspect()
-  local hp = print
-  hp(1)
-end
-
-scene start
-  After.
-end

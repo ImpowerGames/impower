@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
@@ -95,7 +95,7 @@ describe("a corpus the pack step cannot read", () => {
     packCorpus(corpusRoot, buildRoot);
     const earlier = join(buildRoot, "from-an-earlier-pack.txt");
     writeFileSync(earlier, "kept\n");
-    mkdirSync(join(corpusRoot, "cases", "packing", "unfinished"));
+    appendFileSync(join(corpusRoot, "cases", "packing.jsonl"), `${JSON.stringify({ case: "unfinished", marks: { area: "packing", layer: "story" } })}\n`);
     expect(() => packCorpus(corpusRoot, buildRoot)).toThrow(/packing\/unfinished/);
     expect(existsSync(join(buildRoot, "packing", "plays", "program.bin"))).toBe(true);
     expect(readFileSync(earlier, "utf8")).toBe("kept\n");

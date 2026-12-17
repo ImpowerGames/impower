@@ -1,7 +1,0 @@
-scene start
-  choose
-    * BUNNY [send]: Pick the lock # quiet
-  end
-  Done.
-  done
-end

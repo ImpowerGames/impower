@@ -1,7 +1,0 @@
-function f()
-  local x --[[c]], y = 4, 5
-  return x + y
-end
-scene start
-  Value {f()}.
-end

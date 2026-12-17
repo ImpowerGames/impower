@@ -1,9 +1,0 @@
-scene start
-  Value {f()}.
-end
-function f()
-  local v: typeof({ k = 1 })
-  -- note
-  | string = { k = 5 }
-  return v.k
-end

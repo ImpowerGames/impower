@@ -1,7 +1,0 @@
-scene start
-  choose
-    + Go *far /* a
-      b */ away* home
-      done
-  end
-end

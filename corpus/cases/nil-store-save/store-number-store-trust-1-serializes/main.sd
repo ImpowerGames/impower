@@ -1,7 +1,0 @@
-store number
-store trust = 1
-
-scene start
-  Hello there.
-  done
-end

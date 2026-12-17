@@ -1,8 +1,0 @@
-function f()
-  local w = 1
-  w += 4 --[[c]] print(1)
-  return w
-end
-scene start
-  Value {f()}.
-end

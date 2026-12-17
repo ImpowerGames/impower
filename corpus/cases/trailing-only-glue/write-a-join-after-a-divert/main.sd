@@ -1,6 +1,0 @@
-scene start
-  @hud: You go -> outdoors
-end
-scene outdoors
-  outside.
-end

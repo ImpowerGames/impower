@@ -1,8 +1,0 @@
-scene start
-  Value {f()}.
-end
-function f()
-  local style = 7
-  local y = style
-  return y
-end

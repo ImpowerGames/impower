@@ -1,8 +1,0 @@
-{
-  "area": "varargs",
-  "layer": "story",
-  "recordedFrom": {
-    "file": "packages/sparkdown/test/luau-conformance/Varargs.test.ts",
-    "test": "Luau varargs > function with regular params plus `...`"
-  }
-}

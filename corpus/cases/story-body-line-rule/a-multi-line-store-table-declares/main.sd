@@ -1,7 +1,0 @@
-store inventory = {
-  sword = 1,
-  shield = 2,
-}
-scene start
-  Count {inventory.sword + inventory.shield}.
-end

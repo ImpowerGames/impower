@@ -1,7 +1,0 @@
-scene start
-  choose
-    * if true [Wait]: Hello
-  end
-  Done.
-  done
-end

@@ -1,9 +1,0 @@
-scene start
-  A -> later
-end
-
-scene later
-  Later.
-  fin
-
-end

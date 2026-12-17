@@ -1,16 +1,10 @@
-import { existsSync, lstatSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { existsSync, lstatSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import {
-  EDITS_FOLDER,
-  EXPECTED_FILE,
   MAIN_FILE,
-  MARKS_FILE,
   PORTABLE_PATH_PART,
-  SAVES_FOLDER,
-  STORED_SAVE_EXTENSION,
   STORY_FIELDS,
   TOP_LEVEL_POSITION,
-  STEPS_FILE,
   caseIdOf,
   type CaseMarks,
   type CorpusCase,
@@ -25,16 +19,16 @@ import { checkedExemption, checkedMarks, checkedRecord, checkedSteps, checkedUnr
 import { checkCorpusText, parseCorpusJson, readCorpusText } from "./corpusText";
 
 const CASES_FOLDER = "cases";
+const AREA_EXTENSION = ".jsonl";
 const EXEMPTIONS_FOLDER = "exemptions";
 const EXEMPTIONS_EXTENSION = ".jsonl";
 const UNRECORDED_FILE = "unrecorded.jsonl";
 
+const CASE_LINE_START = '{"case":';
+
 const NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 const DEVICE_NAME = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/;
-
-
-const RESERVED = new Set([MARKS_FILE, STEPS_FILE, EXPECTED_FILE, EDITS_FOLDER, SAVES_FOLDER]);
 
 const POSITION_FIELDS = new Set(["site", "address", "at", "previous", "restsAfter", "declaration"]);
 
@@ -45,63 +39,19 @@ export interface CaseRef {
   readonly name: string;
 }
 
-export const caseFolder = (corpusRoot: string, ref: CaseRef): string =>
-  join(corpusRoot, CASES_FOLDER, ref.area, ref.name);
+export const areaFileOf = (area: string): string => `${CASES_FOLDER}/${area}${AREA_EXTENSION}`;
+
+const areaPath = (corpusRoot: string, area: string): string => join(corpusRoot, CASES_FOLDER, `${area}${AREA_EXTENSION}`);
 
 const byPath = <T>(entries: Iterable<[string, T]>): Map<string, T> =>
   new Map([...entries].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
 
-const linkRefusal = (path: string): string => `${path} is a link, and the corpus holds only plain folders.`;
+const linkRefusal = (path: string): string => `${path} is a link, and the corpus holds only plain folders and files.`;
 
 const refuseLink = (corpusRoot: string, path: string): void => {
   if (lstatSync(join(corpusRoot, ...path.split("/")), { throwIfNoEntry: false })?.isSymbolicLink()) {
     throw new Error(linkRefusal(path));
   }
-};
-
-const refuseLinksTo = (corpusRoot: string, ref: CaseRef, depth: 2 | 3): void => {
-  [CASES_FOLDER, `${CASES_FOLDER}/${ref.area}`, `${CASES_FOLDER}/${ref.area}/${ref.name}`]
-    .slice(0, depth)
-    .forEach((path) => refuseLink(corpusRoot, path));
-};
-
-const foldersIn = (corpusRoot: string, path: string): string[] => {
-  const folder = join(corpusRoot, ...path.split("/"));
-  if (!existsSync(folder)) {
-    return [];
-  }
-  const entries = readdirSync(folder, { withFileTypes: true });
-  const link = entries.find((entry) => entry.isSymbolicLink());
-  if (link) {
-    throw new Error(linkRefusal(`${path}/${link.name}`));
-  }
-  return entries
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => entry.name)
-    .sort();
-};
-
-const filesUnder = (folder: string, id: string): Map<string, string> => {
-  const files: [string, string][] = [];
-  const walk = (inside: string, prefix: string) => {
-    const entries = readdirSync(inside, { withFileTypes: true });
-    if (entries.length === 0 && prefix !== "") {
-      throw new Error(`${id}/${prefix.slice(0, -1)} is an empty folder, and a case holds none.`);
-    }
-    for (const entry of entries) {
-      const path = `${prefix}${entry.name}`;
-      if (entry.isSymbolicLink()) {
-        throw new Error(linkRefusal(`${CASES_FOLDER}/${id}/${path}`));
-      }
-      if (entry.isDirectory()) {
-        walk(join(inside, entry.name), `${path}/`);
-      } else {
-        files.push([path, readCorpusText(join(inside, entry.name), `${id}/${path}`)]);
-      }
-    }
-  };
-  walk(folder, "");
-  return byPath(files);
 };
 
 const linesOf = (text: string, where: string): string[] => {
@@ -146,9 +96,7 @@ const checkEdits = (
       return;
     }
     if (!edits.has(step.edit)) {
-      throw new Error(
-        `Step ${index + 1} of ${id} applies the edit ${step.edit}, and the case holds no ${EDITS_FOLDER}/${step.edit} folder.`,
-      );
+      throw new Error(`Step ${index + 1} of ${id} applies the edit ${step.edit}, and the case holds no edit of that name.`);
     }
     applied.add(step.edit);
   });
@@ -258,7 +206,7 @@ const checkForms = (id: string, steps: readonly Step[], expected: readonly StepR
     }
     for (const skipped of skippedOf(expected[index]!)) {
       if ("form" in skipped && !forms.includes(skipped.form)) {
-        throw new Error(`${id}/${EXPECTED_FILE} line ${index + 1} skips a change under the form ${skipped.form}, and step ${index + 1} makes no change under it.`);
+        throw new Error(`Record ${index + 1} of ${id} skips a change under the form ${skipped.form}, and step ${index + 1} makes no change under it.`);
       }
     }
     if (step.op === "savedKey") {
@@ -278,7 +226,7 @@ const checkSaveValues = (id: string, expected: readonly StepRecord[]): void => {
     record.values.forEach((value, at) => {
       const before = record.values[at - 1];
       if (before && !(before.key < value.key)) {
-        throw new Error(`${id}/${EXPECTED_FILE} line ${index + 1} lists the save value ${value.key} after ${before.key}, and a record lists save values once each in the order of their keys.`);
+        throw new Error(`Record ${index + 1} of ${id} lists the save value ${value.key} after ${before.key}, and a record lists save values once each in the order of their keys.`);
       }
     });
   });
@@ -289,7 +237,7 @@ const checkSortedSets = (id: string, expected: readonly StepRecord[]): void => {
     names.forEach((name, at) => {
       const before = names[at - 1];
       if (before !== undefined && !(before < name)) {
-        throw new Error(`${id}/${EXPECTED_FILE} line ${line} lists the ${what} ${name} after ${before}, and a record lists them once each in UTF-16 code unit order.`);
+        throw new Error(`Record ${line} of ${id} lists the ${what} ${name} after ${before}, and a record lists them once each in UTF-16 code unit order.`);
       }
     });
   };
@@ -312,7 +260,7 @@ const checkSortedSets = (id: string, expected: readonly StepRecord[]): void => {
         cursors.forEach((cursor, at) => {
           const before = cursors[at - 1];
           if (before !== undefined && (before.site > cursor.site || (before.site === cursor.site && before.taken > cursor.taken))) {
-            throw new Error(`${id}/${EXPECTED_FILE} line ${line} lists the cursor at ${cursor.site} after the one at ${before.site}, and a record sorts cursors by site in UTF-16 code unit order and then by taken.`);
+            throw new Error(`Record ${line} of ${id} lists the cursor at ${cursor.site} after the one at ${before.site}, and a record sorts cursors by site in UTF-16 code unit order and then by taken.`);
           }
         });
       }
@@ -328,7 +276,7 @@ const checkStarts = (id: string, steps: readonly Step[], expected: readonly Step
     }
     if ((step.preset !== undefined) !== "skipped" in record) {
       throw new Error(
-        `${id}/${EXPECTED_FILE} line ${index + 1} ${step.preset ? "lacks" : "holds"} the diagnostics and skipped values of a start ${step.preset ? "with" : "without"} a preset.`,
+        `Record ${index + 1} of ${id} ${step.preset ? "lacks" : "holds"} the diagnostics and skipped values of a start ${step.preset ? "with" : "without"} a preset.`,
       );
     }
   });
@@ -435,7 +383,7 @@ const checkRefs = (id: string, steps: readonly Step[], expected: readonly StepRe
     for (const set of deps) {
       for (const table of set?.tables ?? []) {
         if (named.get(table) !== "table") {
-          throw new Error(`${id}/${EXPECTED_FILE} line ${index + 1} lists the table ${table}, and no earlier record gave a table that name.`);
+          throw new Error(`Record ${index + 1} of ${id} lists the table ${table}, and no earlier record gave a table that name.`);
         }
       }
     }
@@ -455,7 +403,7 @@ const checkRefs = (id: string, steps: readonly Step[], expected: readonly StepRe
         const next = `${step.as}-${count + 1}`;
         if (earlier !== undefined || name !== next) {
           throw new Error(
-            `${id}/${EXPECTED_FILE} line ${index + 1} names a ${kind} ${name}, which is neither ${next}, the next name step ${index + 1} gives, nor one an earlier record gave a ${kind}.`,
+            `Record ${index + 1} of ${id} names a ${kind} ${name}, which is neither ${next}, the next name step ${index + 1} gives, nor one an earlier record gave a ${kind}.`,
           );
         }
         count += 1;
@@ -476,7 +424,7 @@ const checkRefs = (id: string, steps: readonly Step[], expected: readonly StepRe
       digestSteps.add(step.as);
       if (record.digest !== null && !digests.has(record.digest)) {
         if (record.digest !== step.as) {
-          throw new Error(`${id}/${EXPECTED_FILE} line ${index + 1} names a digest ${record.digest}, which is neither the name step ${index + 1} gives nor one an earlier record gave.`);
+          throw new Error(`Record ${index + 1} of ${id} names a digest ${record.digest}, which is neither the name step ${index + 1} gives nor one an earlier record gave.`);
         }
         digests.add(record.digest);
       }
@@ -509,7 +457,7 @@ const checkRunReports = (id: string, steps: readonly Step[], expected: readonly 
     ];
     for (const [field, wanted] of asked) {
       if (wanted !== field in record) {
-        throw new Error(`${id}/${EXPECTED_FILE} line ${index + 1} ${wanted ? "lacks" : "holds"} ${field}, which a run record holds exactly when its step asks for it.`);
+        throw new Error(`Record ${index + 1} of ${id} ${wanted ? "lacks" : "holds"} ${field}, which a run record holds exactly when its step asks for it.`);
       }
     }
   });
@@ -534,7 +482,7 @@ const checkPositions = (id: string, project: Files, expected: readonly StepRecor
         for (const position of placed.filter((entry) => entry !== TOP_LEVEL_POSITION)) {
           const file = position.slice(0, position.indexOf(":"));
           if (!project.has(file)) {
-            throw new Error(`${id}/${EXPECTED_FILE} line ${index + 1} places ${key} at ${position}, and the project holds no ${file}.`);
+            throw new Error(`Record ${index + 1} of ${id} places ${key} at ${position}, and the project holds no ${file}.`);
           }
         }
       } else {
@@ -548,18 +496,14 @@ const checkPositions = (id: string, project: Files, expected: readonly StepRecor
 const checkPaths = (id: string, files: Files): void => {
   const folded = new Map<string, string>();
   for (const path of files.keys()) {
-    const segments = checkSegments(path, () => {
-      throw new Error(`${id} names a file ${path}, which is not a portable path inside its folder.`);
+    checkSegments(path, () => {
+      throw new Error(`${id} names a file ${path}, which is not a portable path.`);
     });
     const other = folded.get(path.toLowerCase());
     if (other !== undefined) {
       throw new Error(`${id} names the files ${other} and ${path}, which a file system that ignores case holds as one.`);
     }
     folded.set(path.toLowerCase(), path);
-    const first = segments[0]!;
-    if (!RESERVED.has(first) && RESERVED.has(first.toLowerCase())) {
-      throw new Error(`${id} names a file ${path}, which a file system that ignores case puts at ${first.toLowerCase()}.`);
-    }
   }
   const folders = new Map<string, string>();
   for (const path of files.keys()) {
@@ -583,80 +527,152 @@ const checkRecordedFrom = (id: string, marks: CaseMarks): void => {
   const file = marks.recordedFrom?.file;
   if (file !== undefined) {
     checkSegments(file, () => {
-      throw new Error(`${id}/${MARKS_FILE} records the case from ${file}, which is not a path inside the repository.`);
+      throw new Error(`The marks of ${id} record the case from ${file}, which is not a path inside the repository.`);
     });
   }
 };
 
-const required = (files: Files, path: string, id: string): string => {
-  const text = files.get(path);
-  if (text === undefined) {
-    throw new Error(`${id} holds no ${path}.`);
+type CaseLine =
+  | { readonly kind: "case"; readonly name: string; readonly marks: unknown }
+  | { readonly kind: "file"; readonly path: string; readonly text: string }
+  | { readonly kind: "edit"; readonly edit: string; readonly path: string; readonly text: string }
+  | { readonly kind: "save"; readonly save: string; readonly text: string }
+  | { readonly kind: "step"; readonly step: unknown; readonly expected: unknown };
+
+const LINE_KEYS: readonly (readonly [CaseLine["kind"], string])[] = [
+  ["case", "case,marks"],
+  ["file", "file,text"],
+  ["edit", "edit,file,text"],
+  ["save", "save,text"],
+  ["step", "expected,step"],
+];
+
+const LINE_ORDER: readonly CaseLine["kind"][] = ["case", "file", "edit", "save", "step"];
+
+const stringField = (value: Record<string, unknown>, key: string, where: string): string => {
+  const field = value[key];
+  if (typeof field !== "string") {
+    throw new Error(`${where} holds a ${key} that is not a string.`);
   }
-  return text;
+  return field;
 };
 
-export const parseCase = (ref: CaseRef, files: Files): CorpusCase => {
-  checkName("area", ref.area);
-  checkName("case name", ref.name);
-  const id = caseIdOf(ref);
+const caseLineOf = (text: string, where: string): CaseLine => {
+  const value = parseCorpusJson(text, where);
+  if (value === null || typeof value !== "object" || Array.isArray(value)) {
+    throw new Error(`${where} is not a JSON object.`);
+  }
+  const fields = value as Record<string, unknown>;
+  const keys = Object.keys(fields).sort().join(",");
+  const kind = LINE_KEYS.find(([, held]) => held === keys)?.[0];
+  if (kind === undefined) {
+    throw new Error(`${where} holds the keys ${keys}, and a line of an area holds a case, a file, an edit's file, a stored save or a step.`);
+  }
+  if (kind === "case" && !text.startsWith(CASE_LINE_START)) {
+    throw new Error(`${where} begins a case and does not begin with ${CASE_LINE_START}.`);
+  }
+  switch (kind) {
+    case "case":
+      return { kind, name: stringField(fields, "case", where), marks: fields["marks"] };
+    case "file":
+      return { kind, path: stringField(fields, "file", where), text: stringField(fields, "text", where) };
+    case "edit":
+      return {
+        kind,
+        edit: stringField(fields, "edit", where),
+        path: stringField(fields, "file", where),
+        text: stringField(fields, "text", where),
+      };
+    case "save":
+      return { kind, save: stringField(fields, "save", where), text: stringField(fields, "text", where) };
+    case "step":
+      return { kind, step: fields["step"], expected: fields["expected"] };
+  }
+};
+
+const sortKeyOf = (line: CaseLine): readonly string[] =>
+  line.kind === "file" ? [line.path] : line.kind === "edit" ? [line.edit, line.path] : line.kind === "save" ? [line.save] : [];
+
+const before = (a: readonly string[], b: readonly string[]): boolean => {
+  for (let index = 0; index < a.length; index += 1) {
+    if (a[index] !== b[index]) {
+      return a[index]! < b[index]!;
+    }
+  }
+  return false;
+};
+
+interface NumberedLine {
+  readonly line: number;
+  readonly text: string;
+}
+
+const parseCaseLines = (area: string, lines: readonly NumberedLine[]): CorpusCase => {
+  const fileWhere = areaFileOf(area);
+  const whereOf = (line: number): string => `${fileWhere} line ${line}`;
+  const [first, ...rest] = lines;
+  const header = caseLineOf(first!.text, whereOf(first!.line));
+  if (header.kind !== "case") {
+    throw new Error(`${whereOf(first!.line)} is the first line of ${fileWhere}, and does not begin a case.`);
+  }
+  checkName("case name", header.name);
+  const id = caseIdOf({ area, name: header.name });
   const project = new Map<string, string>();
   const edits = new Map<string, Map<string, string>>();
   const saves = new Map<string, string>();
-  checkPaths(id, files);
-  for (const [path, text] of files) {
-    checkCorpusText(text, `${id}/${path}`);
-    const [first, ...rest] = path.split("/");
-    if (first === EDITS_FOLDER) {
-      const [edit, ...inside] = rest;
-      if (edit === undefined || inside.length === 0) {
-        throw new Error(`${id}/${path} is not inside the folder of an edit.`);
-      }
-      checkName("edit", edit);
-      if (!edits.has(edit)) {
-        edits.set(edit, new Map());
-      }
-      edits.get(edit)!.set(inside.join("/"), text);
-    } else if (first === SAVES_FOLDER) {
-      const [file, ...inside] = rest;
-      if (file === undefined || inside.length > 0 || !file.endsWith(STORED_SAVE_EXTENSION)) {
-        throw new Error(`${id}/${path} is not a stored save, a file ${SAVES_FOLDER}/<name>${STORED_SAVE_EXTENSION}.`);
-      }
-      const name = file.slice(0, -STORED_SAVE_EXTENSION.length);
-      checkName("stored save", name);
-      saves.set(name, text);
-    } else if (RESERVED.has(first!)) {
-      if (rest.length > 0) {
-        throw new Error(`${id} names a file ${path} inside ${first}, which is a file.`);
-      }
-    } else {
-      project.set(path, text);
+  const rawSteps: unknown[] = [];
+  const expected: StepRecord[] = [];
+  let previous: CaseLine = header;
+  for (const { line, text } of rest) {
+    const where = whereOf(line);
+    const entry = caseLineOf(text, where);
+    if (entry.kind === "case") {
+      throw new Error(`${where} begins a case inside ${id}.`);
+    }
+    const order = LINE_ORDER.indexOf(entry.kind) - LINE_ORDER.indexOf(previous.kind);
+    if (order < 0 || (order === 0 && entry.kind !== "step" && !before(sortKeyOf(previous), sortKeyOf(entry)))) {
+      throw new Error(
+        `${where} is out of place in ${id}, which lists its files by path, then its edits' files by edit and path, then its stored saves by name, then its steps, each once.`,
+      );
+    }
+    previous = entry;
+    switch (entry.kind) {
+      case "file":
+        checkCorpusText(entry.text, `${id}/${entry.path}`);
+        project.set(entry.path, entry.text);
+        break;
+      case "edit":
+        checkName("edit", entry.edit);
+        checkCorpusText(entry.text, `${id} edit ${entry.edit}/${entry.path}`);
+        if (!edits.has(entry.edit)) {
+          edits.set(entry.edit, new Map());
+        }
+        edits.get(entry.edit)!.set(entry.path, entry.text);
+        break;
+      case "save":
+        checkName("stored save", entry.save);
+        checkCorpusText(entry.text, `${id} save ${entry.save}`);
+        saves.set(entry.save, entry.text);
+        break;
+      case "step":
+        rawSteps.push(entry.step);
+        expected.push(checkedRecord(entry.expected, `Record ${rawSteps.length} of ${id} (${where})`));
+        break;
     }
   }
+  checkPaths(id, project);
   if (!project.has(MAIN_FILE)) {
     throw new Error(`${id} holds no ${MAIN_FILE}, the script its story is compiled from.`);
   }
-  const marksWhere = `${id}/${MARKS_FILE}`;
-  const marks = checkedMarks(parseCorpusJson(required(files, MARKS_FILE, id), marksWhere), marksWhere);
-  if (marks.area !== ref.area) {
-    throw new Error(`${marksWhere} marks the case as area ${marks.area}, and it is filed under ${ref.area}.`);
+  const marks = checkedMarks(header.marks, `The marks of ${id}`);
+  if (marks.area !== area) {
+    throw new Error(`The marks of ${id} mark the case as area ${marks.area}, and it is filed under ${area}.`);
   }
   checkRecordedFrom(id, marks);
-  const stepsWhere = `${id}/${STEPS_FILE}`;
-  const steps = checkedSteps(parseCorpusJson(required(files, STEPS_FILE, id), stepsWhere), stepsWhere);
-  const expectedWhere = `${id}/${EXPECTED_FILE}`;
-  const expected = linesOf(required(files, EXPECTED_FILE, id), expectedWhere).map((line, index) => {
-    const where = `${expectedWhere} line ${index + 1}`;
-    return checkedRecord(parseCorpusJson(line, where), where);
-  });
-  if (expected.length !== steps.length) {
-    throw new Error(
-      `${id} holds ${steps.length} steps and ${expected.length} expected records, and a case holds one record for each step.`,
-    );
-  }
+  const steps = checkedSteps(rawSteps, `The steps of ${id}`);
   expected.forEach((record, index) => {
     if (record.op !== steps[index]!.op) {
-      throw new Error(`${expectedWhere} line ${index + 1} is the record of ${record.op}, and step ${index + 1} is ${steps[index]!.op}.`);
+      throw new Error(`Record ${index + 1} of ${id} is the record of ${record.op}, and step ${index + 1} is ${steps[index]!.op}.`);
     }
   });
   checkEdits(id, steps, project, edits);
@@ -673,94 +689,184 @@ export const parseCase = (ref: CaseRef, files: Files): CorpusCase => {
   checkRunReports(id, steps, expected);
   checkPositions(id, project, expected);
   return {
-    area: ref.area,
-    name: ref.name,
+    area,
+    name: header.name,
     marks,
-    project: byPath(project),
-    edits: byPath([...edits].map(([edit, inside]) => [edit, byPath(inside)])),
-    ...(saves.size > 0 ? { saves: byPath(saves) } : {}),
+    project,
+    edits,
+    ...(saves.size > 0 ? { saves } : {}),
     steps,
     expected,
   };
 };
 
-export const caseFilesOf = (corpusCase: CorpusCase): Files =>
-  byPath([
-    ...corpusCase.project,
-    ...[...corpusCase.edits].flatMap(([edit, files]) =>
-      [...files].map(([path, text]): [string, string] => [`${EDITS_FOLDER}/${edit}/${path}`, text]),
-    ),
-    ...[...(corpusCase.saves ?? [])].map(([name, text]): [string, string] => [
-      `${SAVES_FOLDER}/${name}${STORED_SAVE_EXTENSION}`,
-      text,
-    ]),
-    [MARKS_FILE, `${JSON.stringify(corpusCase.marks, null, 2)}\n`],
-    [STEPS_FILE, `[\n${corpusCase.steps.map((step) => `  ${JSON.stringify(step)}`).join(",\n")}\n]\n`],
-    [EXPECTED_FILE, `${corpusCase.expected.map((record) => JSON.stringify(record)).join("\n")}\n`],
-  ]);
+interface CaseBlock {
+  readonly name: string;
+  readonly lines: readonly NumberedLine[];
+}
 
-export const listCases = (corpusRoot: string): CaseRef[] => {
-  refuseLink(corpusRoot, CASES_FOLDER);
-  return foldersIn(corpusRoot, CASES_FOLDER).flatMap((area) =>
-    foldersIn(corpusRoot, `${CASES_FOLDER}/${area}`).map((name) => ({ area, name })),
-  );
+const blocksOf = (area: string, text: string): CaseBlock[] => {
+  checkName("area", area);
+  const fileWhere = areaFileOf(area);
+  const blocks: { name: string; lines: NumberedLine[] }[] = [];
+  linesOf(text, fileWhere).forEach((lineText, index) => {
+    const line = { line: index + 1, text: lineText };
+    if (lineText.startsWith(CASE_LINE_START)) {
+      const where = `${fileWhere} line ${line.line}`;
+      const header = caseLineOf(lineText, where);
+      const name = header.kind === "case" ? header.name : "";
+      const last = blocks.at(-1);
+      if (last && !(last.name < name)) {
+        throw new Error(`${where} begins the case ${name} after ${last.name}, and an area lists its cases once each in the order of their names.`);
+      }
+      blocks.push({ name, lines: [line] });
+    } else if (blocks.length === 0) {
+      throw new Error(`${fileWhere} line ${line.line} comes before the first case of ${fileWhere}.`);
+    } else {
+      blocks.at(-1)!.lines.push(line);
+    }
+  });
+  return blocks;
 };
+
+const textOfBlocks = (blocks: readonly { readonly lines: readonly NumberedLine[] }[]): string =>
+  blocks.map((block) => block.lines.map((line) => `${line.text}\n`).join("")).join("");
+
+export const parseArea = (area: string, text: string): CorpusCase[] =>
+  blocksOf(area, text).map((block) => parseCaseLines(area, block.lines));
+
+export const caseLinesOf = (corpusCase: CorpusCase): string[] => [
+  JSON.stringify({ case: corpusCase.name, marks: corpusCase.marks }),
+  ...[...byPath(corpusCase.project)].map(([path, text]) => JSON.stringify({ file: path, text })),
+  ...[...byPath(corpusCase.edits)].flatMap(([edit, files]) =>
+    [...byPath(files)].map(([path, text]) => JSON.stringify({ edit, file: path, text })),
+  ),
+  ...[...byPath(corpusCase.saves ?? [])].map(([save, text]) => JSON.stringify({ save, text })),
+  ...corpusCase.steps.map((step, index) => JSON.stringify({ step, expected: corpusCase.expected[index] })),
+];
+
+export const readBack = (corpusCase: CorpusCase): CorpusCase => {
+  const read = parseArea(corpusCase.area, `${caseLinesOf(corpusCase).join("\n")}\n`);
+  if (read.length !== 1) {
+    throw new Error(`${caseIdOf(corpusCase)} writes ${read.length} cases.`);
+  }
+  return read[0]!;
+};
+
+export const listAreas = (corpusRoot: string): string[] => {
+  refuseLink(corpusRoot, CASES_FOLDER);
+  const folder = join(corpusRoot, CASES_FOLDER);
+  if (!existsSync(folder)) {
+    return [];
+  }
+  return readdirSync(folder, { withFileTypes: true })
+    .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
+    .map((entry) => {
+      const path = `${CASES_FOLDER}/${entry.name}`;
+      if (entry.isSymbolicLink()) {
+        throw new Error(linkRefusal(path));
+      }
+      if (!entry.isFile() || !entry.name.endsWith(AREA_EXTENSION)) {
+        throw new Error(`${path} is not an area's file, and ${CASES_FOLDER}/ holds one file <area>${AREA_EXTENSION} for each area and nothing else.`);
+      }
+      const area = entry.name.slice(0, -AREA_EXTENSION.length);
+      checkName("area", area);
+      return area;
+    });
+};
+
+const readAreaText = (corpusRoot: string, area: string): string | null => {
+  checkName("area", area);
+  refuseLink(corpusRoot, CASES_FOLDER);
+  refuseLink(corpusRoot, areaFileOf(area));
+  const file = areaPath(corpusRoot, area);
+  return existsSync(file) ? readCorpusText(file, areaFileOf(area)) : null;
+};
+
+export const readArea = (corpusRoot: string, area: string): CorpusCase[] => {
+  const text = readAreaText(corpusRoot, area);
+  return text === null ? [] : parseArea(area, text);
+};
+
+export const readAreaMarks = (corpusRoot: string, area: string): Map<string, CaseMarks> => {
+  const text = readAreaText(corpusRoot, area);
+  const marks = new Map<string, CaseMarks>();
+  for (const block of text === null ? [] : blocksOf(area, text)) {
+    const { line, text: header } = block.lines[0]!;
+    const where = `${areaFileOf(area)} line ${line}`;
+    const parsed = caseLineOf(header, where) as Extract<CaseLine, { kind: "case" }>;
+    marks.set(block.name, checkedMarks(parsed.marks, where));
+  }
+  return marks;
+};
+
+export const listCases = (corpusRoot: string): CaseRef[] =>
+  listAreas(corpusRoot).flatMap((area) => [...readAreaMarks(corpusRoot, area).keys()].map((name) => ({ area, name })));
 
 export const readCase = (corpusRoot: string, ref: CaseRef): CorpusCase => {
-  refuseLinksTo(corpusRoot, ref, 3);
-  return parseCase(ref, filesUnder(caseFolder(corpusRoot, ref), caseIdOf(ref)));
+  const found = readArea(corpusRoot, ref.area).find((corpusCase) => corpusCase.name === ref.name);
+  if (!found) {
+    throw new Error(`The corpus holds no case ${caseIdOf(ref)}.`);
+  }
+  return found;
 };
 
-export const readCaseMarks = (corpusRoot: string, ref: CaseRef): CaseMarks => {
-  refuseLinksTo(corpusRoot, ref, 3);
-  const where = `${caseIdOf(ref)}/${MARKS_FILE}`;
-  return checkedMarks(parseCorpusJson(readCorpusText(join(caseFolder(corpusRoot, ref), MARKS_FILE), where), where), where);
-};
+export const caseExists = (corpusRoot: string, ref: CaseRef): boolean =>
+  readAreaMarks(corpusRoot, ref.area).has(ref.name);
 
 export const casesRecordedFrom = (corpusRoot: string, area: string, file: string): Map<string, string[]> => {
   const held = new Map<string, string[]>();
-  refuseLink(corpusRoot, CASES_FOLDER);
-  refuseLink(corpusRoot, `${CASES_FOLDER}/${area}`);
-  for (const name of foldersIn(corpusRoot, `${CASES_FOLDER}/${area}`)) {
-    const ref = { area, name };
-    const recordedFrom = readCaseMarks(corpusRoot, ref).recordedFrom;
+  for (const [name, marks] of readAreaMarks(corpusRoot, area)) {
+    const recordedFrom = marks.recordedFrom;
     if (recordedFrom?.file === file) {
-      held.set(recordedFrom.test, [...(held.get(recordedFrom.test) ?? []), caseIdOf(ref)]);
+      held.set(recordedFrom.test, [...(held.get(recordedFrom.test) ?? []), caseIdOf({ area, name })]);
     }
   }
   return held;
 };
 
-export const caseExistsMessage = (corpusRoot: string, ref: CaseRef): string =>
-  `${caseIdOf(ref)} already has ${caseFolder(corpusRoot, ref)}; delete that folder to write the case again.`;
+export const caseExistsMessage = (ref: CaseRef): string =>
+  `${caseIdOf(ref)} is already in ${areaFileOf(ref.area)}; delete its lines to write the case again.`;
 
 export class CaseExistsError extends Error {
   override readonly name = "CaseExistsError";
 }
 
-export const writeCaseFiles = (corpusRoot: string, ref: CaseRef, files: Files): void => {
-  parseCase(ref, files);
-  refuseLinksTo(corpusRoot, ref, 2);
-  const folder = caseFolder(corpusRoot, ref);
-  mkdirSync(dirname(folder), { recursive: true });
-  try {
-    mkdirSync(folder);
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "EEXIST") {
-      throw new CaseExistsError(caseExistsMessage(corpusRoot, ref));
-    }
-    throw error;
+const writeAreaText = (corpusRoot: string, area: string, text: string): void => {
+  refuseLink(corpusRoot, CASES_FOLDER);
+  refuseLink(corpusRoot, areaFileOf(area));
+  const file = areaPath(corpusRoot, area);
+  if (text === "") {
+    rmSync(file, { force: true });
+    return;
   }
-  const marksLast = [...files].sort(([a], [b]) => Number(a === MARKS_FILE) - Number(b === MARKS_FILE));
-  for (const [path, text] of marksLast) {
-    const file = join(folder, ...path.split("/"));
-    mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(file, text, { flag: "wx" });
-  }
+  mkdirSync(join(corpusRoot, CASES_FOLDER), { recursive: true });
+  const scratch = `${file}.${process.pid}.writing`;
+  writeFileSync(scratch, text);
+  renameSync(scratch, file);
 };
 
-export const writeCase = (corpusRoot: string, corpusCase: CorpusCase): void =>
-  writeCaseFiles(corpusRoot, corpusCase, caseFilesOf(corpusCase));
+export const writeCase = (corpusRoot: string, corpusCase: CorpusCase): void => {
+  readBack(corpusCase);
+  const lines = caseLinesOf(corpusCase);
+  const blocks = blocksOf(corpusCase.area, readAreaText(corpusRoot, corpusCase.area) ?? "");
+  if (blocks.some((block) => block.name === corpusCase.name)) {
+    throw new CaseExistsError(caseExistsMessage(corpusCase));
+  }
+  const added = { name: corpusCase.name, lines: lines.map((text, index) => ({ line: index + 1, text })) };
+  const at = blocks.findIndex((block) => corpusCase.name < block.name);
+  blocks.splice(at === -1 ? blocks.length : at, 0, added);
+  writeAreaText(corpusRoot, corpusCase.area, textOfBlocks(blocks));
+};
+
+export const deleteCase = (corpusRoot: string, ref: CaseRef): void => {
+  const blocks = blocksOf(ref.area, readAreaText(corpusRoot, ref.area) ?? "");
+  const kept = blocks.filter((block) => block.name !== ref.name);
+  if (kept.length === blocks.length) {
+    throw new Error(`The corpus holds no case ${caseIdOf(ref)}.`);
+  }
+  writeAreaText(corpusRoot, ref.area, textOfBlocks(kept));
+};
 
 export const exemptionAdder = (corpusRoot: string, area: string, exemption: Exemption): (() => void) => {
   checkName("area of an exemption list", area);

@@ -1,6 +1,0 @@
-[
-  {"op":"createVm"},
-  {"op":"callTracked","name":"worth","args":[],"as":"worth"},
-  {"op":"run"},
-  {"op":"takeChanges","as":"none"}
-]

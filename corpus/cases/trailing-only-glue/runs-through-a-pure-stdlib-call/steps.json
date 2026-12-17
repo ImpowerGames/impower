@@ -1,6 +1,0 @@
-[
-  {"op":"createVm"},
-  {"op":"standing"},
-  {"op":"run"},
-  {"op":"global","name":"x"}
-]

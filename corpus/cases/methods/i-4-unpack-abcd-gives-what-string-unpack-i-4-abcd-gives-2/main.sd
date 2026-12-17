@@ -1,5 +1,0 @@
-function run() return string.unpack("i4", "abcd") end
-
-scene start
-  Got {run()}.
-end

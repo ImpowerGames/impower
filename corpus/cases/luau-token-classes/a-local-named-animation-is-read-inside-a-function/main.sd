@@ -1,8 +1,0 @@
-scene start
-  Value {f()}.
-end
-function f()
-  local animation = 7
-  local y = animation
-  return y
-end

@@ -1,8 +1,0 @@
-function f(a, b)
-  local x = a && b
-  local y = a != b
-  return x
-end
-scene start
-  : {f(true, false)}
-end

@@ -1,5 +1,0 @@
-store x = "mage"
-
-scene start
-  Value {queue | "a" | "b" end}.
-end

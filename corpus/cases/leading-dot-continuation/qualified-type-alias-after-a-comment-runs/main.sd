@@ -1,8 +1,0 @@
-scene start
-  Value {f()}.
-end
-function f()
-  type Alias = types -- note.
-    .Button
-  return 1
-end

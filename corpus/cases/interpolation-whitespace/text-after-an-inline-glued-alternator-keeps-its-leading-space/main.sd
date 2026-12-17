@@ -1,4 +1,0 @@
-scene start
-  ALICE:
-    Before .. queue|A|B|C .. After.
-end

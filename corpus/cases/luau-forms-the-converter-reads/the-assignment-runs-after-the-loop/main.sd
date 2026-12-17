@@ -1,9 +1,0 @@
-scene start
-  Value {f()}.
-end
-function f()
-  local x = 0
-  local function p() return true end
-  repeat until p() x = 5
-  return x
-end

@@ -1,7 +1,7 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { BASE_PROGRAM, binaryFile, factsFile, positionsFile, updateProgram } from "../test/corpus/buildFiles";
-import { listCases, readCase } from "../test/corpus/caseFiles";
+import { listAreas, readArea } from "../test/corpus/caseFiles";
 import { CaseProgram } from "../test/corpus/CaseProgram";
 
 const CORPUS_FOLDER = "corpus";
@@ -18,7 +18,7 @@ const writeProgram = (folder: string, name: string, program: CaseProgram): void 
 };
 
 export function packCorpus(corpusRoot: string, buildRoot: string): PackedCorpus {
-  const cases = listCases(corpusRoot).map((ref) => readCase(corpusRoot, ref));
+  const cases = listAreas(corpusRoot).flatMap((area) => readArea(corpusRoot, area));
   rmSync(buildRoot, { recursive: true, force: true });
   let updates = 0;
   for (const corpusCase of cases) {

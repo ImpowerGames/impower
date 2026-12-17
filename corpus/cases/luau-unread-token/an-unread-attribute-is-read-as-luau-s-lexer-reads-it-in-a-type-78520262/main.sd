@@ -1,6 +1,0 @@
-function f()
-  local x: @ = 1
-end
-
-scene start
-end

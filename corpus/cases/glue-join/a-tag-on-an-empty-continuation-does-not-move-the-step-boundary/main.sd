@@ -1,8 +1,0 @@
-scene start
-  You see ..
-  if true then
-    .. {if true then "" else ""} .. # marker
-  end
-  .. The door.
-  After.
-end

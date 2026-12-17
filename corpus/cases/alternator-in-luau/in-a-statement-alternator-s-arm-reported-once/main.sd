@@ -1,8 +1,0 @@
-function f()
-  cycle
-    | !
-  end
-end
-scene start
-  & f()
-end

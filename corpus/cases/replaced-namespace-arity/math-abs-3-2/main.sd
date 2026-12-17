@@ -1,3 +1,0 @@
-scene start
-  Got {math.abs(-3, 2)}.
-end

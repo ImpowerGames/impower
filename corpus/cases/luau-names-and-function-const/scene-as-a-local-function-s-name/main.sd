@@ -1,9 +1,0 @@
-function f()
-  local function scene()
-    return 3
-  end
-  return scene()
-end
-scene start
-  Go {f()}.
-end

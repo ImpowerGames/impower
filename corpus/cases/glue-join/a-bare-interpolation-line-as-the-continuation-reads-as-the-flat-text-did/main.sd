@@ -1,6 +1,0 @@
-store count = 3
-scene start
-  You have ..
-  .. {count}
-  done
-end

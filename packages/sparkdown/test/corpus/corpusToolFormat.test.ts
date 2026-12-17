@@ -1,6 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { parseCase } from "./caseFiles";
-import type { Files } from "./caseFormat";
+import { caseText, parseOneCase as parseCase } from "./caseText";
 import { checkedRecord, checkedSteps } from "./caseSchema";
 import { CasePlayer } from "./CasePlayer";
 import { CaseProgram } from "./CaseProgram";
@@ -21,13 +20,7 @@ const DECISION = {
 
 const NO_READS = { globals: [], tables: [], otherTables: 0 };
 
-const filesOf = (steps: object[], records: object[]): Files =>
-  new Map([
-    ["main.sd", "scene start\nend\n"],
-    ["case.json", '{ "area": "debugger", "layer": "story" }\n'],
-    ["steps.json", `${JSON.stringify(steps)}\n`],
-    ["expected.jsonl", records.map((record) => `${JSON.stringify(record)}\n`).join("")],
-  ]);
+const filesOf = (steps: object[], records: object[]): string => caseText(REF, steps, records);
 
 describe("the schema of the debug, search, write tracking and reactive steps", () => {
   test("accepts each of their steps and run options", () => {
@@ -120,7 +113,8 @@ describe("reading a case with debug, search and reactive steps", () => {
     const verdict = { op: "extendDecisions", verdicts: [{ kind: "condition", site: "main.sd:2:3", value: true }] };
     const pause = { op: "run", options: { decisions: "pause" } };
     const set = { op: "setProgram", ok: true, declarations: "carried", diagnostics: [] };
-    const files = (steps: object[], records: object[]): Files => new Map([...filesOf(steps, records), ["edits/more/main.sd", "scene start\nend\n"]]);
+    const files = (steps: object[], records: object[]): string =>
+      caseText(REF, steps, records, [{ edit: "more", file: "main.sd", text: "scene start\nend\n" }]);
     const edit = { op: "setProgram", edit: "more" };
     expect(parseCase(REF, files([{ op: "createVm" }, edit, pause, verdict], [CREATED, set, DECISION, { op: "extendDecisions" }])).steps).toHaveLength(4);
     expect(() => parseCase(REF, files([{ op: "createVm" }, pause, edit, verdict], [CREATED, DECISION, set, { op: "extendDecisions" }]))).toThrow(
@@ -135,16 +129,16 @@ describe("reading a case with debug, search and reactive steps", () => {
     ];
     expect(parseCase(REF, filesOf(...changes(["bag", "gold"]))).steps).toHaveLength(2);
     expect(() => parseCase(REF, filesOf(...changes(["gold", "bag"])))).toThrow(
-      "debugger/a-case/expected.jsonl line 2 lists the global bag after gold, and a record lists them once each in UTF-16 code unit order.",
+      "Record 2 of debugger/a-case lists the global bag after gold, and a record lists them once each in UTF-16 code unit order.",
     );
     expect(() => parseCase(REF, filesOf(...changes(["gold", "gold"])))).toThrow(
-      "debugger/a-case/expected.jsonl line 2 lists the global gold after gold, and a record lists them once each in UTF-16 code unit order.",
+      "Record 2 of debugger/a-case lists the global gold after gold, and a record lists them once each in UTF-16 code unit order.",
     );
     const cursors = (...sites: [string, number][]) => ({ op: "decisionCursors", taken: 2, conditions: sites.map(([site, taken]) => ({ site, taken })), choices: [] });
     const read = (record: object) => parseCase(REF, filesOf([{ op: "createVm" }, { op: "decisionCursors" }], [CREATED, record]));
     expect(read(cursors(["main.sd:12:3", 1], ["main.sd:12:3", 2], ["main.sd:7:3", 1])).steps).toHaveLength(2);
     expect(() => read(cursors(["main.sd:7:3", 1], ["main.sd:12:3", 1]))).toThrow(
-      "debugger/a-case/expected.jsonl line 2 lists the cursor at main.sd:12:3 after the one at main.sd:7:3, and a record sorts cursors by site in UTF-16 code unit order and then by taken.",
+      "Record 2 of debugger/a-case lists the cursor at main.sd:12:3 after the one at main.sd:7:3, and a record sorts cursors by site in UTF-16 code unit order and then by taken.",
     );
     expect(() => read(cursors(["main.sd:12:3", 2], ["main.sd:12:3", 1]))).toThrow(/lists the cursor at main.sd:12:3 after the one at main.sd:12:3/);
   });
@@ -176,7 +170,7 @@ describe("reading a case with debug, search and reactive steps", () => {
     );
     expect(() =>
       parseCase(REF, filesOf([{ op: "createVm" }, { op: "takeChanges", as: "c" }], [CREATED, { op: "takeChanges", globals: [], tables: ["g-1"], otherTables: 0 }])),
-    ).toThrow("debugger/a-case/expected.jsonl line 2 lists the table g-1, and no earlier record gave a table that name.");
+    ).toThrow("Record 2 of debugger/a-case lists the table g-1, and no earlier record gave a table that name.");
     expect(() =>
       parseCase(
         REF,
@@ -185,7 +179,7 @@ describe("reading a case with debug, search and reactive steps", () => {
           [CREATED, { op: "variables", variables: [{ name: "bag", value: { kind: "table", table: "other-1" } }] }],
         ),
       ),
-    ).toThrow("debugger/a-case/expected.jsonl line 2 names a table other-1, which is neither g-1, the next name step 2 gives, nor one an earlier record gave a table.");
+    ).toThrow("Record 2 of debugger/a-case names a table other-1, which is neither g-1, the next name step 2 gives, nor one an earlier record gave a table.");
   });
 
   test("refuses a name out of sequence, and one name given to a table and a function", () => {
@@ -197,10 +191,10 @@ describe("reading a case with debug, search and reactive steps", () => {
     const fn = (name: string) => ({ kind: "function", function: name });
     expect(parseCase(REF, filesOf(...variables(table("g-1"), fn("g-2"), table("g-1")))).steps).toHaveLength(2);
     expect(() => parseCase(REF, filesOf(...variables(table("g-2"))))).toThrow(
-      "debugger/a-case/expected.jsonl line 2 names a table g-2, which is neither g-1, the next name step 2 gives, nor one an earlier record gave a table.",
+      "Record 2 of debugger/a-case names a table g-2, which is neither g-1, the next name step 2 gives, nor one an earlier record gave a table.",
     );
     expect(() => parseCase(REF, filesOf(...variables(table("g-1"), fn("g-1"))))).toThrow(
-      "debugger/a-case/expected.jsonl line 2 names a function g-1, which is neither g-2, the next name step 2 gives, nor one an earlier record gave a function.",
+      "Record 2 of debugger/a-case names a function g-1, which is neither g-2, the next name step 2 gives, nor one an earlier record gave a function.",
     );
   });
 
@@ -218,7 +212,7 @@ describe("reading a case with debug, search and reactive steps", () => {
     });
     expect(parseCase(REF, filesOf(steps, [CREATED, called([], 1)])).steps).toHaveLength(2);
     expect(() => parseCase(REF, filesOf(steps, [CREATED, called(["purse-1"], 0)]))).toThrow(
-      "debugger/a-case/expected.jsonl line 2 lists the table purse-1, and no earlier record gave a table that name.",
+      "Record 2 of debugger/a-case lists the table purse-1, and no earlier record gave a table that name.",
     );
   });
 
@@ -239,7 +233,7 @@ describe("reading a case with debug, search and reactive steps", () => {
     expect(parseCase(REF, filesOf(steps, records("first"))).steps).toHaveLength(4);
     expect(parseCase(REF, filesOf(steps, records("second"))).steps).toHaveLength(4);
     expect(() => parseCase(REF, filesOf(steps, records("third")))).toThrow(
-      "debugger/a-case/expected.jsonl line 4 names a digest third, which is neither the name step 4 gives nor one an earlier record gave.",
+      "Record 4 of debugger/a-case names a digest third, which is neither the name step 4 gives nor one an earlier record gave.",
     );
   });
 
@@ -248,10 +242,10 @@ describe("reading a case with debug, search and reactive steps", () => {
     const record = (fields: object) => ({ op: "run", stop: { kind: "stepLimit" }, ...RUN_FIELDS, ...fields });
     expect(parseCase(REF, filesOf([{ op: "createVm" }, run({ watches: "check" })], [CREATED, record({ breaks: [] })])).steps).toHaveLength(2);
     expect(() => parseCase(REF, filesOf([{ op: "createVm" }, run({ watches: "check" })], [CREATED, record({})]))).toThrow(
-      "debugger/a-case/expected.jsonl line 2 lacks breaks, which a run record holds exactly when its step asks for it.",
+      "Record 2 of debugger/a-case lacks breaks, which a run record holds exactly when its step asks for it.",
     );
     expect(() => parseCase(REF, filesOf([{ op: "createVm" }, run({})], [CREATED, record({ executed: [] })]))).toThrow(
-      "debugger/a-case/expected.jsonl line 2 holds executed, which a run record holds exactly when its step asks for it.",
+      "Record 2 of debugger/a-case holds executed, which a run record holds exactly when its step asks for it.",
     );
   });
 

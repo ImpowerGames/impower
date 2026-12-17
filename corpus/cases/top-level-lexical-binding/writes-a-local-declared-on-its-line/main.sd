@@ -1,5 +1,0 @@
-scene start
-  & local a = 1; local g = function() a = 5 end
-  & g()
-  Got {a}.
-end

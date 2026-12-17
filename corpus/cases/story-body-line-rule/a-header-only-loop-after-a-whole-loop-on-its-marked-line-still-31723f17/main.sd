@@ -1,4 +1,0 @@
-scene start
-  & while false do end while true
-  The hero waits.
-end

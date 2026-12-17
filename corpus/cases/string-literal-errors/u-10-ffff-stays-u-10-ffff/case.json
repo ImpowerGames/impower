@@ -1,8 +1,0 @@
-{
-  "area": "string-literal-errors",
-  "layer": "luau",
-  "recordedFrom": {
-    "file": "packages/sparkdown/test/luau-conformance/StringLiteralErrors.test.ts",
-    "test": "code points above U+10FFFF > \"\\u{10FFFF}\" stays U+10FFFF"
-  }
-}

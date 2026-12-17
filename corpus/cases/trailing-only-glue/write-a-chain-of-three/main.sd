@@ -1,5 +1,0 @@
-scene start
-  @hud: a ..
-  @hud: .. b..
-  @hud: ..c.
-end

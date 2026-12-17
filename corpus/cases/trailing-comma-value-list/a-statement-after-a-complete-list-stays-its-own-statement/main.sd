@@ -1,8 +1,0 @@
-function f()
-  local a, g = 1, 2
-  g = 3
-  return g
-end
-scene start
-  Value {f()}.
-end

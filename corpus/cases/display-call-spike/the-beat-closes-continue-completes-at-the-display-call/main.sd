@@ -1,5 +1,0 @@
-scene start
-  & display({ body = "first" })
-  & display({ body = "second" })
-  done
-end

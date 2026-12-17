@@ -1,6 +1,0 @@
-store y =
-scene start
-  y is {y == nil}.
-  & y = 2
-  y is {y}.
-end

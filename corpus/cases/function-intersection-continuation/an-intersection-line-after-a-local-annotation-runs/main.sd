@@ -1,8 +1,0 @@
-scene start
-  Value {f()}.
-end
-function f()
-  local value: { x: number }
-    & { y: string } = { x = 2, y = "ok" }
-  return value.x
-end

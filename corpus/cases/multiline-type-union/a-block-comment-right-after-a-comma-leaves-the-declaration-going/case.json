@@ -1,8 +1,0 @@
-{
-  "area": "multiline-type-union",
-  "layer": "story",
-  "recordedFrom": {
-    "file": "packages/sparkdown/test/luau-conformance/MultilineTypeUnion.test.ts",
-    "test": "a type in Luau code goes on past comments > a block comment right after a comma leaves the declaration going"
-  }
-}

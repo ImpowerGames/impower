@@ -1,4 +1,0 @@
-[
-  {"op":"createVm"},
-  {"op":"call","name":"pair","args":[7]}
-]

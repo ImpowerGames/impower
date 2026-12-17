@@ -1,4 +1,0 @@
-scene start
-  local v = "a" .. "b" & v = v .. "c"
-  Value {v}.
-end

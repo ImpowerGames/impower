@@ -1,4 +1,3 @@
-import { existsSync } from "node:fs";
 import { formatLiteral } from "../../src/program/startingValueLiterals";
 import { withExternalBodies } from "../engineUnderTest";
 import type { Scalar } from "../../src/vm";
@@ -9,11 +8,10 @@ import { firstDifference } from "./compareRecords";
 import {
   CaseExistsError,
   caseExistsMessage,
-  caseFilesOf,
-  caseFolder,
+  caseExists,
   exemptionAdder,
-  parseCase,
-  writeCaseFiles,
+  readBack,
+  writeCase,
 } from "./caseFiles";
 import {
   caseIdOf,
@@ -361,18 +359,17 @@ export const writeJudgedCase = (
 ): RecordOutcome => {
   const { corpusCase, exemption } = judged;
   const id = caseIdOf(corpusCase);
-  if (existsSync(caseFolder(corpusRoot, corpusCase))) {
-    throw new CaseExistsError(caseExistsMessage(corpusRoot, corpusCase));
+  if (caseExists(corpusRoot, corpusCase)) {
+    throw new CaseExistsError(caseExistsMessage(corpusCase));
   }
-  const files = caseFilesOf(corpusCase);
   if (exemption === null) {
-    replayCase(parseCase(corpusCase, files));
-    writeCaseFiles(corpusRoot, corpusCase, files);
+    replayCase(readBack(corpusCase));
+    writeCase(corpusRoot, corpusCase);
     return { kind: "written", id };
   }
   const addExemption = exemptionAdder(corpusRoot, corpusCase.area, exemption);
-  replayExemptedCase(parseCase(corpusCase, files), exemption);
-  writeCaseFiles(corpusRoot, corpusCase, files);
+  replayExemptedCase(readBack(corpusCase), exemption);
+  writeCase(corpusRoot, corpusCase);
   addExemption();
   return { kind: "exempted", id, exemption };
 };
@@ -383,8 +380,8 @@ export const recordCase = (
   identity: CaseIdentity,
   oracle: LuauOracle | null = null,
 ): RecordOutcome => {
-  if (existsSync(caseFolder(corpusRoot, identity))) {
-    throw new CaseExistsError(caseExistsMessage(corpusRoot, identity));
+  if (caseExists(corpusRoot, identity)) {
+    throw new CaseExistsError(caseExistsMessage(identity));
   }
   const judged = judgeCase(corpusRoot, story, identity, oracle);
   return judged.kind === "unrecordable"

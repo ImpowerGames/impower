@@ -1,4 +1,0 @@
-store a, b, c = 1, true, false
-scene start
-  Value {a} {b} {c}.
-end

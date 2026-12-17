@@ -1,3 +1,0 @@
-scene start
-  Hello {cycle undefinedName | 'a' | 'b' end}.
-end

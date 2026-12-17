@@ -1,8 +1,0 @@
-function f()
-  local t = {external = 4}
-  t.external = t.external + 1
-  return t.external
-end
-scene start
-  Go {f()}.
-end

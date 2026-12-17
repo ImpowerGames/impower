@@ -1,8 +1,0 @@
-scene start
-  Value {f()}.
-end
-function f()
-  local screen = 7
-  local y = screen
-  return y
-end

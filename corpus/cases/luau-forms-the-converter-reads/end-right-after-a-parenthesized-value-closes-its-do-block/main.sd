@@ -1,8 +1,0 @@
-scene start
-  Value {f()}.
-  After.
-end
-function f()
-  do local y = (1)end
-  return 2
-end

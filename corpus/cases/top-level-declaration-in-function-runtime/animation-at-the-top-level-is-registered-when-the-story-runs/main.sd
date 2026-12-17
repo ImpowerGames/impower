@@ -1,9 +1,0 @@
-animation wobble {
-  duration = 7
-}
-function f()
-  return 0
-end
-scene start
-  Go {f()}. Registered {animation.wobble.duration}.
-end

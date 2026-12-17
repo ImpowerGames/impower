@@ -1,7 +1,0 @@
-function f(c, t)
-  local s = tostring(1 ? 2)
-  return 1
-end
-scene start
-  Value {f(true, {})}.
-end

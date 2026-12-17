@@ -1,7 +1,0 @@
-function f()
-  local a: "a\"b", c: number = "a\"b", 1
-  return c
-end
-scene start
-  Value {f()}.
-end

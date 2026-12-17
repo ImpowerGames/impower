@@ -1,4 +1,0 @@
-scene start
-  ^: first..
-  ^: ..second.
-end

@@ -1,4 +1,0 @@
-store f = @native function() return 7 end
-scene start
-  Value {f()}.
-end

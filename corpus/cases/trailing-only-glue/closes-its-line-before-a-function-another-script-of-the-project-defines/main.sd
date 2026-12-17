@@ -1,7 +1,0 @@
-scene start
-  choose
-    Pick.
-    & aside()
-    * One
-  end
-end

@@ -1,4 +1,0 @@
-const a, g = 1
-scene start
-  Value {a} {g}.
-end

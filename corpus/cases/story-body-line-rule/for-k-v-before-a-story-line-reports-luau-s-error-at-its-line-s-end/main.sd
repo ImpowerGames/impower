@@ -1,4 +1,0 @@
-scene start
-  & for k, v
-  The hero waits.
-end

@@ -1,8 +1,0 @@
-function f()
-  local x --[[a
-  b]] = 11
-  return x
-end
-scene start
-  Value {f()}.
-end

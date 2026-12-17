@@ -1,7 +1,0 @@
-scene start
-  choose
-    * Pick the lock # sfx: click
-  end
-  Done.
-  done
-end

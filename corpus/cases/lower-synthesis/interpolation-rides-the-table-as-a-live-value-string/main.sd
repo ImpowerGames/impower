@@ -1,5 +1,0 @@
-store score = 5
-scene start
-  You have {score} gold.
-  done
-end

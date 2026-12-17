@@ -1,8 +1,0 @@
-scene start
-  -> next /*one*//*two*/
-  done
-end
-scene next
-  Next.
-  done
-end

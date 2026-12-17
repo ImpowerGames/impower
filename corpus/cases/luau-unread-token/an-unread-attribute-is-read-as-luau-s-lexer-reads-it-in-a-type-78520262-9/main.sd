@@ -1,8 +1,0 @@
-define X with
-  function f()
-    local x = @5
-  end
-end
-
-scene start
-end

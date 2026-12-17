@@ -1,6 +1,0 @@
-scene start
-  Before.
-  /* a whole-line note */
-  After.
-  done
-end

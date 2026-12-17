@@ -1,0 +1,56 @@
+{"case":"2-true","marks":{"area":"booleans","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/runtime/Booleans.test.ts","test":"Booleans (ported from inkjs) > 2 + true"}}}
+{"file":"main.sd","text":"scene start\n  {2 + true}\nend\n"}
+{"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
+{"step":{"op":"standing"},"expected":{"op":"standing","status":"ready","untouched":true,"at":"main.sd:2:1","previous":null,"restsAfter":null,"callDepth":1}}
+{"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"ended","ending":"error","last":null,"address":null,"tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":null,"restsAfter":null,"callDepth":1},"diagnostics":[{"severity":"error","message":"attempt to perform arithmetic (add) on number and boolean","address":"main.sd:2:1"}],"conditions":[],"draws":0,"ambientReads":0}}
+{"case":"3-1","marks":{"area":"booleans","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/runtime/Booleans.test.ts","test":"Booleans (ported from inkjs) > 3 > 1"}}}
+{"file":"main.sd","text":"scene start\n  {3 > 1}\nend\n"}
+{"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
+{"step":{"op":"standing"},"expected":{"op":"standing","status":"ready","untouched":true,"at":"main.sd:2:1","previous":null,"restsAfter":null,"callDepth":1}}
+{"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"beat","beat":{"parts":[{"kind":"value","text":"true"},{"kind":"text","text":"\n"}],"tags":[],"display":[{"target":"action","text":[{"kind":"value","text":"true"}]}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:3:1","previous":"main.sd:2:1","restsAfter":"main.sd:2:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
+{"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"ended","ending":"out","last":null,"address":"main.sd:3:1","tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":"main.sd:3:1","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
+{"case":"false-false","marks":{"area":"booleans","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/runtime/Booleans.test.ts","test":"Booleans (ported from inkjs) > false + false"}}}
+{"file":"main.sd","text":"scene start\n  {false + false}\nend\n"}
+{"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
+{"step":{"op":"standing"},"expected":{"op":"standing","status":"ready","untouched":true,"at":"main.sd:2:1","previous":null,"restsAfter":null,"callDepth":1}}
+{"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"ended","ending":"error","last":null,"address":null,"tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":null,"restsAfter":null,"callDepth":1},"diagnostics":[{"severity":"error","message":"attempt to perform arithmetic (add) on boolean","address":"main.sd:2:1"}],"conditions":[],"draws":0,"ambientReads":0}}
+{"case":"list-hasnt-not-t-find-x-truthy-check-rewrite-of-inkjs-list-hasnt-ink","marks":{"area":"booleans","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/runtime/Booleans.test.ts","test":"Booleans (ported from inkjs) > list hasnt — `not t:find(x)` truthy-check (rewrite of inkjs `list_hasnt.ink`)"}}}
+{"file":"main.sd","text":"store list = {\"b\", \"d\"}\nscene start\n  {not list:find(\"c\")}\nend\n"}
+{"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
+{"step":{"op":"standing"},"expected":{"op":"standing","status":"ready","untouched":true,"at":"main.sd:3:1","previous":null,"restsAfter":null,"callDepth":1}}
+{"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"beat","beat":{"parts":[{"kind":"value","text":"true"},{"kind":"text","text":"\n"}],"tags":[],"display":[{"target":"action","text":[{"kind":"value","text":"true"}]}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:4:1","previous":"main.sd:3:1","restsAfter":"main.sd:3:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
+{"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"ended","ending":"out","last":null,"address":"main.sd:4:1","tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":"main.sd:4:1","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
+{"case":"not-1","marks":{"area":"booleans","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/runtime/Booleans.test.ts","test":"Booleans (ported from inkjs) > not 1"}}}
+{"file":"main.sd","text":"scene start\n  {not 1}\nend\n"}
+{"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
+{"step":{"op":"standing"},"expected":{"op":"standing","status":"ready","untouched":true,"at":"main.sd:2:1","previous":null,"restsAfter":null,"callDepth":1}}
+{"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"beat","beat":{"parts":[{"kind":"value","text":"false"},{"kind":"text","text":"\n"}],"tags":[],"display":[{"target":"action","text":[{"kind":"value","text":"false"}]}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:3:1","previous":"main.sd:2:1","restsAfter":"main.sd:2:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
+{"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"ended","ending":"out","last":null,"address":"main.sd:3:1","tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":"main.sd:3:1","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
+{"case":"not-true","marks":{"area":"booleans","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/runtime/Booleans.test.ts","test":"Booleans (ported from inkjs) > not true"}}}
+{"file":"main.sd","text":"scene start\n  {not true}\nend\n"}
+{"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
+{"step":{"op":"standing"},"expected":{"op":"standing","status":"ready","untouched":true,"at":"main.sd:2:1","previous":null,"restsAfter":null,"callDepth":1}}
+{"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"beat","beat":{"parts":[{"kind":"value","text":"false"},{"kind":"text","text":"\n"}],"tags":[],"display":[{"target":"action","text":[{"kind":"value","text":"false"}]}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:3:1","previous":"main.sd:2:1","restsAfter":"main.sd:2:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
+{"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"ended","ending":"out","last":null,"address":"main.sd:3:1","tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":"main.sd:3:1","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
+{"case":"true","marks":{"area":"booleans","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/runtime/Booleans.test.ts","test":"Booleans (ported from inkjs) > true"}}}
+{"file":"main.sd","text":"scene start\n  {true}\nend\n"}
+{"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
+{"step":{"op":"standing"},"expected":{"op":"standing","status":"ready","untouched":true,"at":"main.sd:2:1","previous":null,"restsAfter":null,"callDepth":1}}
+{"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"beat","beat":{"parts":[{"kind":"value","text":"true"},{"kind":"text","text":"\n"}],"tags":[],"display":[{"target":"action","text":[{"kind":"value","text":"true"}]}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:3:1","previous":"main.sd:2:1","restsAfter":"main.sd:2:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
+{"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"ended","ending":"out","last":null,"address":"main.sd:3:1","tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":"main.sd:3:1","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
+{"case":"true-1-61b70eb4","marks":{"area":"booleans","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/runtime/Booleans.test.ts","test":"Booleans (ported from inkjs) > true + 1"}}}
+{"file":"main.sd","text":"scene start\n  {true + 1}\nend\n"}
+{"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
+{"step":{"op":"standing"},"expected":{"op":"standing","status":"ready","untouched":true,"at":"main.sd:2:1","previous":null,"restsAfter":null,"callDepth":1}}
+{"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"ended","ending":"error","last":null,"address":null,"tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":null,"restsAfter":null,"callDepth":1},"diagnostics":[{"severity":"error","message":"attempt to perform arithmetic (add) on boolean and number","address":"main.sd:2:1"}],"conditions":[],"draws":0,"ambientReads":0}}
+{"case":"true-1-ee08a91f","marks":{"area":"booleans","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/runtime/Booleans.test.ts","test":"Booleans (ported from inkjs) > true == 1"}}}
+{"file":"main.sd","text":"scene start\n  {true == 1}\nend\n"}
+{"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
+{"step":{"op":"standing"},"expected":{"op":"standing","status":"ready","untouched":true,"at":"main.sd:2:1","previous":null,"restsAfter":null,"callDepth":1}}
+{"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"beat","beat":{"parts":[{"kind":"value","text":"false"},{"kind":"text","text":"\n"}],"tags":[],"display":[{"target":"action","text":[{"kind":"value","text":"false"}]}]}},"standing":{"status":"ready","untouched":false,"at":"main.sd:3:1","previous":"main.sd:2:1","restsAfter":"main.sd:2:1","callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
+{"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"ended","ending":"out","last":null,"address":"main.sd:3:1","tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":"main.sd:3:1","restsAfter":null,"callDepth":1},"diagnostics":[],"conditions":[],"draws":0,"ambientReads":0}}
+{"case":"true-true","marks":{"area":"booleans","layer":"story","recordedFrom":{"file":"packages/sparkdown/test/runtime/Booleans.test.ts","test":"Booleans (ported from inkjs) > true + true"}}}
+{"file":"main.sd","text":"scene start\n  {true + true}\nend\n"}
+{"step":{"op":"createVm"},"expected":{"op":"createVm","ok":true,"diagnostics":[]}}
+{"step":{"op":"standing"},"expected":{"op":"standing","status":"ready","untouched":true,"at":"main.sd:2:1","previous":null,"restsAfter":null,"callDepth":1}}
+{"step":{"op":"run"},"expected":{"op":"run","stop":{"kind":"ended","ending":"error","last":null,"address":null,"tunnelReturn":false},"standing":{"status":"stopped","untouched":false,"at":null,"previous":null,"restsAfter":null,"callDepth":1},"diagnostics":[{"severity":"error","message":"attempt to perform arithmetic (add) on boolean","address":"main.sd:2:1"}],"conditions":[],"draws":0,"ambientReads":0}}

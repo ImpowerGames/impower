@@ -1,6 +1,0 @@
-function f()
-  ?Who
-end
-scene start
-  After it.
-end

@@ -1,5 +1,0 @@
-scene start
-  local s: number
-  & s = 2
-  Value {s}.
-end
