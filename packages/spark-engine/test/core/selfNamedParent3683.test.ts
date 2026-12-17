@@ -1,0 +1,55 @@
+import { describe, expect, test } from "vitest";
+import { buildDefinesContext } from "@impower/sparkdown/src/compiler/utils/buildContextFromStory";
+import { createHarness } from "../ui/harness/uiTestHarness";
+
+const SCENE = `
+scene start
+  Hello.
+end
+`;
+
+const contextOf = async (source: string) => {
+  const harness = createHarness(`${source}${SCENE}`);
+  await harness.ready;
+  return buildDefinesContext(harness.game.vm.defines()) as any;
+};
+
+describe("a define whose `as` parent is its own name", () => {
+  test("an animation named like a builtin animation extends that builtin and takes its parent from one of its kinds", async () => {
+    const ctx = await contextOf(`define animation.character {
+}
+
+define character.show {
+  origin = 5
+  timing {
+    duration = 5
+  }
+}
+
+define animation.show as show {
+  marker = 1
+}
+`);
+    expect(ctx.animation.show.origin).toBe(5);
+    expect(ctx.animation.show.timing.duration).toBe(0);
+    expect(ctx.animation.show.marker).toBe(1);
+  });
+
+  test("an animation takes a define of one of its kinds with its name as its parent", async () => {
+    const ctx = await contextOf(`define animation.character {
+}
+
+define character.card {
+  timing {
+    duration = 5
+  }
+}
+
+define animation.card as card {
+  marker = 1
+}
+`);
+    expect(ctx.animation.card.timing.duration).toBe(5);
+    expect(ctx.animation.card.marker).toBe(1);
+  });
+});

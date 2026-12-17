@@ -39,7 +39,7 @@ async function runBeat(body: string) {
 }
 
 describe("audio", () => {
-  test("explicit SFX directive schedules audio/load + audio/update", async () => {
+  test("explicit SFX directive schedules audio/load + audio/batch", async () => {
     const { harness, beat } = await runBeat(`  ((play sound beep))\n  Hi.`);
     expect(Object.keys(beat?.audio ?? {})).toContain("sound");
     expect(harness.snapshotFiltered("audio/")).toMatchSnapshot();

@@ -2188,7 +2188,7 @@ export class ValidationAnnotator extends SparkdownAnnotator<
       if (!unclosed && scheme !== "light" && scheme !== "dark") {
         const to = nodeRef.to + (parameters?.[0].length ?? 0);
         const given = parameters ? `, not \`${parameters[0]}\`` : " right after it";
-        const message = `\`@theme\` takes \`(light)\` or \`(dark)\`${given}, so ${this.deadSelectorStateConsequence(nodeRef.node)}\n> e.g. \`@theme(dark) { text-color = slate_90 }\``;
+        const message = `\`@theme\` takes \`(light)\` or \`(dark)\`${given}, so ${this.deadSelectorStateConsequence(nodeRef.node)}\n> e.g. \`@theme(dark) { text-color = slate90 }\``;
         annotations.push(
           SparkdownAnnotation.mark<Diagnostic>({
             message,

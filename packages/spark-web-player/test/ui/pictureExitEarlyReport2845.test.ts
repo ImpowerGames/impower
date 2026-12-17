@@ -1,9 +1,11 @@
-import { BeatMessage } from "@impower/spark-engine/src/game/modules/ui/classes/messages/BeatMessage";
+import { BatchElementsMessage } from "@impower/spark-engine/src/game/modules/ui/classes/messages/BatchElementsMessage";
 import { CreateElementMessage } from "@impower/spark-engine/src/game/modules/ui/classes/messages/CreateElementMessage";
 import { WriteImageMessage } from "@impower/spark-engine/src/game/modules/ui/classes/messages/WriteImageMessage";
 import breakpoints from "@impower/spark-engine/src/game/modules/ui/builtinBreakpoints.json";
 import { afterEach, describe, expect, test } from "vitest";
 import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
+
+let beatNumber = 0;
 
 const SOURCE = `
 
@@ -160,7 +162,7 @@ const hideTwice = async (second: ReturnType<typeof fadeout>) => {
       reportsExit: true,
     });
     const answered = h.game.connection.expect(request);
-    h.ui.onReceiveNotification(BeatMessage.type.notification({ messages: [request] } as any));
+    h.ui.onReceiveNotification(BatchElementsMessage.type.notification({ beat: ++beatNumber, messages: [request] } as any));
     return answered;
   };
   const going = hide(fadeout("4s"));

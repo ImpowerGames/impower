@@ -13,6 +13,8 @@ import {
   groupHasState,
   morphImageLabels,
   morphImages,
+  morphLooks,
+  type MorphBinding,
 } from "./bindMorph";
 import { ambiguousSpeechMorphs } from "../../morph/channel";
 import type { MorphProgramChannel } from "../../morph/types";
@@ -245,20 +247,64 @@ export function readWrittenMorphs(scripts: readonly (MorphScript & { uri: string
   return morphs;
 }
 
+interface CheckedMorph {
+  issues: readonly LocatedMorphIssue[];
+}
+
+export type MorphCheckMemo = Map<string, CheckedMorph>;
+
+export interface MorphCheckOptions {
+  withdrawn?: { uri: string; from: number; to: number }[];
+  lookup?: VariableLookup;
+  memo?: { previous: MorphCheckMemo | undefined; next: MorphCheckMemo };
+  checked?: (uri: string, evaluated: boolean) => void;
+}
+
+const vocabularyIds = new WeakMap<object, number>();
+let nextVocabularyId = 0;
+
+const vocabularyId = (vocabulary: object): number => {
+  let id = vocabularyIds.get(vocabulary);
+  if (id === undefined) {
+    id = nextVocabularyId;
+    nextVocabularyId += 1;
+    vocabularyIds.set(vocabulary, id);
+  }
+  return id;
+};
+
+const bindingOutcome = (binding: MorphBinding | undefined): unknown =>
+  binding?.candidates.map((candidate) => [
+    candidate.image,
+    candidate.uri ?? null,
+    vocabularyId(candidate.vocabulary),
+    candidate.missingGroups,
+    candidate.missingStates,
+    candidate.excluded,
+    candidate.variants.filter((variant) => variant.status === "skipped").map((variant) => [variant.name, variant.problems]),
+  ]) ?? null;
+
+const withoutRest = ({ rest: _rest, ...played }: Record<string, unknown>): Record<string, unknown> => played;
+
+const shifted = <T extends { from: number; to: number }>(span: T, by: number): T => ({ ...span, from: span.from + by, to: span.to + by });
+
 export function collectMorphIssues(
   scripts: readonly (MorphScript & { uri: string })[],
   context: Context,
   inherit: (base: any, override: any) => any,
   declared: Context,
   channel?: MorphProgramChannel,
-  withdrawn?: { uri: string; from: number; to: number }[],
-  lookup?: VariableLookup,
+  options: MorphCheckOptions = {},
 ): Map<string, LocatedMorphIssue[]> {
+  const { withdrawn, lookup, memo, checked } = options;
   const result = new Map<string, LocatedMorphIssue[]>();
   const unchecked = new Set<string>();
   const morphs = readWrittenMorphs(scripts, lookup);
   if (morphs.length === 0) return result;
+  const scriptOf = new Map(scripts.map((script) => [script.uri, script]));
   const images = morphImages(context);
+  const looksOf = morphLooks(context);
+  const imagesKey = JSON.stringify(images.map((image) => [image.name, image.type, image.struct?.uri, vocabularyId(image.vocabulary)]));
   const written = new Map<string, Record<string, unknown>>();
   const parents = new Map<string, string>();
   const parentSpans = new Map<WrittenMorph, SourceSpan>();
@@ -268,7 +314,7 @@ export function collectMorphIssues(
     if (parentNode) parentSpans.set(morph, parentNode);
     if (!morph.name) continue;
     written.set(morph.name, morph.own.struct);
-    const script = scripts.find((s) => s.uri === morph.uri)!;
+    const script = scriptOf.get(morph.uri)!;
     const parent = parentNode ? script.read(parentNode.from, parentNode.to).trim() : "";
     if (parent) parents.set(morph.name, parent);
   }
@@ -284,6 +330,7 @@ export function collectMorphIssues(
     if (morph.unread || ancestors.some((layer) => layer.written && writtenBodies.get(layer.struct)?.unread)) {
       unchecked.add(morph.name);
       if (morph.own.issues.length > 0) result.set(morph.uri, [...(result.get(morph.uri) ?? []), ...morph.own.issues]);
+      checked?.(morph.uri, false);
       continue;
     }
     const nameSpan = morph.nameNode ?? {
@@ -297,39 +344,79 @@ export function collectMorphIssues(
     const keyframesLayer = ancestors.find((layer) => Object.hasOwn(layer.struct, "keyframes"));
     const keyframesSupplier = keyframesLayer?.written ? writtenBodies.get(keyframesLayer.struct) : undefined;
     const suppliedFrames = keyframesSupplier?.own.struct["keyframes"];
-    const issues = [
-      ...validateWithUnwrittenParents(
-        {
-          name: nameSpan,
-          parent: parentSpan ?? null,
-          block: morph.node,
-          own: morph.own,
+    const timingWritten = writtenTimingFields(ancestors, morph.own.struct, declared);
+    const parentName = morph.name ? parents.get(morph.name) : undefined;
+    const change = isChangeMorph(effective);
+    const binding = change
+      ? bindMorph(looksOf, withoutRest(effective), images, { perGroup: true })
+      : bindMorph(looksOf, effective, images);
+    const parentBinding =
+      parentEffective && Object.keys(inheritedFields(effective, morph.own.struct)).length > 0
+        ? bindMorph(looksOf, parentEffective, images)
+        : undefined;
+    const at = morph.node.from;
+    const script = scriptOf.get(morph.uri)!;
+    const key = memo
+      ? JSON.stringify([
+          morph.uri,
+          script.read(morph.node.from, morph.node.to),
+          morph.own.struct,
+          morph.own.issues.map((issue) => shifted(issue, -at)),
+          ancestors,
           effective,
           parentEffective,
-          timingWritten: writtenTimingFields(ancestors, morph.own.struct, declared),
-          ...(keyframesSupplier && Array.isArray(suppliedFrames)
-            ? { inheritedKeyframes: { frames: suppliedFrames, sources: keyframesSupplier.own.sources } }
-            : {}),
-        },
-        ancestors,
-        parentSpan ?? nameSpan,
-        inherit,
-      ),
-      ...coverageIssues(morph.name, nameSpan, morph.own, effective, context, images, {
-        span: parentSpan ?? nameSpan,
-        ancestors,
-        parentEffective,
-      }),
-    ];
-    const parentName = morph.name ? parents.get(morph.name) : undefined;
-    if (parentSpan && parentName && ancestors[0]?.name !== parentName) {
-      issues.push({
-        from: parentSpan.from,
-        to: parentSpan.to,
-        severity: "warning",
-        message: `No morph named \`${parentName}\` to inherit from; this morph inherits only the builtin defaults.`,
-      });
+          [...timingWritten],
+          keyframesSupplier && keyframesSupplier !== morph
+            ? [keyframesSupplier.uri, keyframesSupplier.node.from, at, scriptOf.get(keyframesSupplier.uri)!.read(keyframesSupplier.node.from, keyframesSupplier.node.to)]
+            : null,
+          parentName ?? null,
+          imagesKey,
+          bindingOutcome(binding),
+          bindingOutcome(parentBinding),
+        ])
+      : "";
+    let found = memo?.previous?.get(key) ?? memo?.next.get(key);
+    if (!found) {
+      const issues = [
+        ...validateWithUnwrittenParents(
+          {
+            name: nameSpan,
+            parent: parentSpan ?? null,
+            block: morph.node,
+            own: morph.own,
+            effective,
+            parentEffective,
+            timingWritten,
+            ...(keyframesSupplier && Array.isArray(suppliedFrames)
+              ? { inheritedKeyframes: { frames: suppliedFrames, sources: keyframesSupplier.own.sources } }
+              : {}),
+          },
+          ancestors,
+          parentSpan ?? nameSpan,
+          inherit,
+        ),
+        ...coverageIssues(morph.name, nameSpan, morph.own, effective, images, binding, {
+          span: parentSpan ?? nameSpan,
+          ancestors,
+          parentEffective,
+          parentBinding,
+        }),
+      ];
+      if (parentSpan && parentName && ancestors[0]?.name !== parentName) {
+        issues.push({
+          from: parentSpan.from,
+          to: parentSpan.to,
+          severity: "warning",
+          message: `No morph named \`${parentName}\` to inherit from; this morph inherits only the builtin defaults.`,
+        });
+      }
+      found = { issues: issues.map((issue) => shifted(issue, -at)) };
+      checked?.(morph.uri, true);
+    } else {
+      checked?.(morph.uri, false);
     }
+    memo?.next.set(key, found);
+    const issues = found.issues.map((issue) => shifted(issue, at));
     if (issues.length > 0) {
       result.set(morph.uri, [...(result.get(morph.uri) ?? []), ...issues]);
     }
@@ -609,18 +696,17 @@ function coverageIssues(
   nameSpan: { from: number; to: number },
   own: ReturnType<typeof readMorphBody>,
   effective: Record<string, unknown>,
-  context: Context,
   images: ReturnType<typeof morphImages>,
+  binding: MorphBinding,
   inheritance: {
     span: SourceSpan;
     ancestors: readonly MorphLayer[];
     parentEffective: Record<string, unknown> | null;
+    parentBinding: MorphBinding | undefined;
   },
 ): LocatedMorphIssue[] {
   const issues: LocatedMorphIssue[] = [];
   const change = isChangeMorph(effective);
-  const { rest: _rest, ...played } = effective;
-  const binding = change ? bindMorph(context, played, images, { perGroup: true }) : bindMorph(context, effective, images);
   const { sources } = own;
   const src = (obj: unknown): StructSource | undefined =>
     obj && typeof obj === "object" ? sources.get(obj) : undefined;
@@ -639,9 +725,9 @@ function coverageIssues(
   const inherited = inheritedFields(effective, own.struct);
   if (Object.keys(inherited).length > 0) {
     const reported = new Set<string>();
-    const { parentEffective } = inheritance;
-    if (parentEffective) {
-      fieldWarnings(parentEffective, bindMorph(context, parentEffective, images), images, label, () => undefined, (field, _span, message) =>
+    const { parentEffective, parentBinding } = inheritance;
+    if (parentEffective && parentBinding) {
+      fieldWarnings(parentEffective, parentBinding, images, label, () => undefined, (field, _span, message) =>
         reported.add(`${field}\n${message}`),
       );
     }

@@ -2075,13 +2075,14 @@ function configParentIn(
   parentName: string,
   child: ObjectValue,
 ): ObjectValue | null {
+  const own = coerceString(metatableMap(child)?.get(DEFINE_MARKER) ?? null) === parentName;
   const seen = new Set<ObjectValue>();
   const queue = [typeTable];
   for (let i = 0; i < queue.length; i += 1) {
     const table = queue[i]!;
     if (seen.has(table)) continue;
     seen.add(table);
-    const member = table.value!.get(parentName) ?? null;
+    const member = own && table === typeTable ? null : (table.value!.get(parentName) ?? null);
     if (isDefineTable(member) && member !== child) return member;
     for (const [key, entry] of table.value!) {
       if (key === "style" || !isDefineTable(entry)) continue;

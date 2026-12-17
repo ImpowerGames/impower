@@ -231,10 +231,10 @@ export function analyzeLine(trace, record, clock) {
     kind: record.kind ?? null,
     text: record.text ?? null,
     waitMs: record.clickAt != null && record.firedAt != null ? round(record.firedAt - record.clickAt) : null,
-    beatWaitMs: round(record.beatWaitMs),
+    batchWaitMs: round(record.batchWaitMs),
     layers: record.layers ?? [],
   };
-  if (fired == null) return { ...out, failure: "no beat fired after the click" };
+  if (fired == null) return { ...out, failure: "no batch fired after the click" };
   const frames = trace.frames.get(clock.pid);
   if (!frames) return { ...out, failure: "the trace holds no frame reports from the page's renderer" };
   const firstEnd = fired + FIRST_SECOND_MS;
@@ -367,7 +367,7 @@ export function formatReport(report) {
       const layers = [...groups].map(([image, paints]) => `${image} ${paints.join(",")}`).join("; ");
       const canvases = Object.entries(l.canvasPaints ?? {}).map(([image, counts]) => `${image || "?"} ${counts.beforeFire}/${counts.afterFire}`).join("; ");
       out.push(
-        `  ${cell(l.line, 4)} ${String(l.kind ?? "-").padEnd(15)} ${cell(l.waitMs, 9)} ${cell(l.beatWaitMs, 5)} | ${cell(s.stalls?.count, 13)} ${cell(s.stalls?.longestMs, 7)} ${cell(s.stalls?.totalMs, 5)} ${cell(s.droppedFrames, 7)} ${cell(s.framesPerSecond, 3)} ${cell(s.graphicsMs, 8)} ${cell(s.graphicsTasks?.length, 6)} | ${cell(l.pageThread?.fromClockMs, 7)} ${cell(l.pageThread?.longTasks?.length, 6)} | ${cell(l.mouth?.changes, 7)} ${cell(l.mouth?.meanMs, 7)} | ${cell(l.motionFramesPerSecond, 10)} | ${layers} | ${canvases}${l.failure ? `  FAILED: ${l.failure}` : ""}`,
+        `  ${cell(l.line, 4)} ${String(l.kind ?? "-").padEnd(15)} ${cell(l.waitMs, 9)} ${cell(l.batchWaitMs, 5)} | ${cell(s.stalls?.count, 13)} ${cell(s.stalls?.longestMs, 7)} ${cell(s.stalls?.totalMs, 5)} ${cell(s.droppedFrames, 7)} ${cell(s.framesPerSecond, 3)} ${cell(s.graphicsMs, 8)} ${cell(s.graphicsTasks?.length, 6)} | ${cell(l.pageThread?.fromClockMs, 7)} ${cell(l.pageThread?.longTasks?.length, 6)} | ${cell(l.mouth?.changes, 7)} ${cell(l.mouth?.meanMs, 7)} | ${cell(l.motionFramesPerSecond, 10)} | ${layers} | ${canvases}${l.failure ? `  FAILED: ${l.failure}` : ""}`,
       );
     }
   }

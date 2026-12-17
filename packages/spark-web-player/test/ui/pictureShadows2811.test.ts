@@ -8,6 +8,8 @@ import { MorphPlayback, type PictureBitmap, type PictureCanvasContext } from "..
 import type { SvgLayerRaster } from "../../src/app/morph/svgLayerFile";
 import { createDOMHarness, flushMicrotasks, untilShown } from "./domTestHarness";
 
+let beatNumber = 0;
+
 vi.setConfig({ testTimeout: 60_000 });
 
 const SHADOWS = 6;
@@ -174,18 +176,18 @@ async function setup(
   playback.placeholders = true;
   const reports = vi.fn();
   playback.reportStill = reports;
-  const ui = h.ui as unknown as { applyBeat: (...args: unknown[]) => void };
-  const apply = ui.applyBeat.bind(h.ui);
-  ui.applyBeat = (...args: unknown[]) => {
+  const ui = h.ui as unknown as { applyBatch: (...args: unknown[]) => void };
+  const apply = ui.applyBatch.bind(h.ui);
+  ui.applyBatch = (...args: unknown[]) => {
     events.push("applied");
     apply(...args);
   };
   let id = 0;
-  const beat = (writes: WriteImageParams[], line = 20) => {
+  const batch = (writes: WriteImageParams[], line = 20) => {
     h.ui.onReceiveNotification({
       jsonrpc: "2.0",
-      method: "ui/beat",
-      params: {
+      method: "ui/batch",
+      params: { beat: ++beatNumber,
         messages: writes.map((params) => ({ jsonrpc: "2.0", id: `write-${++id}`, method: "ui/write-image", params })),
         source: { uri: "file:///main.sd", range: { start: { line, character: 0 }, end: { line, character: 1 } } },
       },
@@ -205,13 +207,13 @@ async function setup(
     else delete (proto as unknown as Record<string, unknown>)["offsetHeight"];
     if (rect) Object.defineProperty(proto, "getBoundingClientRect", rect);
   };
-  return { h, events, paints, rasterized, outlines, reports, beat, shadows, masks, outlinePaints, playback };
+  return { h, events, paints, rasterized, outlines, reports, batch, shadows, masks, outlinePaints, playback };
 }
 
 describe("a picture's shadows reuse the picture's rest-pose drawing (#2811)", () => {
   test("six mask elements show one outline, produced once from the picture's raster before the beat is applied, and none names an SVG", async () => {
     const t = await setup();
-    t.beat([show("nova", ["/src/nova.svg"])]);
+    t.batch([show("nova", ["/src/nova.svg"])]);
     await until(() => t.events.includes("applied"), "the beat");
     const size = `${BOX.width * DPR}x${BOX.height * DPR}`;
     expect(t.rasterized).toEqual([`/src/nova.svg ${size}`]);
@@ -228,7 +230,7 @@ describe("a picture's shadows reuse the picture's rest-pose drawing (#2811)", ()
 
   test("a picture made of image files on its canvas gives its shadows an outline of its composited files, and one on the CSS drawing keeps CSS mask-image", async () => {
     const t = await setup();
-    t.beat([show("hall", ["/src/sky.png", "/src/towers.png"], { vector: false })]);
+    t.batch([show("hall", ["/src/sky.png", "/src/towers.png"], { vector: false })]);
     await until(() => t.events.includes("applied"), "the beat");
     expect(t.rasterized).toEqual([]);
     expect(t.outlines.map((outline) => `${outline.width}x${outline.height}`)).toEqual(["160x120"]);
@@ -238,7 +240,7 @@ describe("a picture's shadows reuse the picture's rest-pose drawing (#2811)", ()
     const kept = await (async () => {
       cleanup?.();
       const again = await setup({ load: async (src) => ({ ...bitmap(src), animated: true }) });
-      again.beat([show("hall", ["/src/sky.png", "/src/towers.png"], { vector: false })]);
+      again.batch([show("hall", ["/src/sky.png", "/src/towers.png"], { vector: false })]);
       await until(() => again.events.includes("applied"), "the beat on the CSS drawing");
       return again;
     })();
@@ -248,7 +250,7 @@ describe("a picture's shadows reuse the picture's rest-pose drawing (#2811)", ()
 
   test("a picture whose rest pose cannot be drawn gives its shadows nothing to show, with the placeholder and one warning on the picture", async () => {
     const t = await setup({ refuse: () => true });
-    t.beat([show("nova", ["/src/nova.svg"])]);
+    t.batch([show("nova", ["/src/nova.svg"])]);
     await until(() => t.events.includes("applied"), "the beat");
     await flushMicrotasks(10);
     expect(t.outlines).toEqual([]);
@@ -259,7 +261,7 @@ describe("a picture's shadows reuse the picture's rest-pose drawing (#2811)", ()
 
   test("the beat waits for the outline, and a beat that changes the picture's look replaces the outline before it is applied", async () => {
     const t = await setup({ holdOutlines: true });
-    t.beat([show("nova", ["/src/nova.svg"])], 30);
+    t.batch([show("nova", ["/src/nova.svg"])], 30);
     await until(() => t.outlines.length === 1, "the first outline");
     await flushMicrotasks(10);
     expect(t.events).not.toContain("applied");
@@ -267,7 +269,7 @@ describe("a picture's shadows reuse the picture's rest-pose drawing (#2811)", ()
     await until(() => t.events.includes("applied"), "the first beat");
     expect(t.masks()).toEqual(Array(SHADOWS).fill('url("blob:outline-1")'));
 
-    t.beat([show("nova smiling", ["/src/nova-smile.svg"])], 32);
+    t.batch([show("nova smiling", ["/src/nova-smile.svg"])], 32);
     await until(() => t.outlines.length === 2, "the second outline");
     await flushMicrotasks(10);
     expect(t.events.filter((event) => event === "applied")).toHaveLength(1);
@@ -278,7 +280,7 @@ describe("a picture's shadows reuse the picture's rest-pose drawing (#2811)", ()
     expect(t.outlines[0]!.release).not.toHaveBeenCalled();
   });
 
-  describe("a ui/ message outside a beat during a pose change waits, and the new pose and its shadows' outline land in the same frame (I-3518)", () => {
+  describe("a ui/ message outside a beat's batch during a pose change waits, and the new pose and its shadows' outline land in the same frame (I-3518)", () => {
     const watchCommits = (t: Awaited<ReturnType<typeof setup>>) => {
       const shown = () =>
         (Array.from(t.h.overlay.querySelectorAll(".portrait > .image > .instance")) as HTMLElement[])
@@ -289,9 +291,9 @@ describe("a picture's shadows reuse the picture's rest-pose drawing (#2811)", ()
           .filter((src, index, all) => all.indexOf(src) === index);
       const snapshot = () => ({ picture: shown(), masks: t.masks() });
       const commits: { before: ReturnType<typeof snapshot>; after: ReturnType<typeof snapshot> }[] = [];
-      const ui = t.h.ui as unknown as { applyBeat: (...args: unknown[]) => void };
-      const apply = ui.applyBeat.bind(t.h.ui);
-      ui.applyBeat = (...args: unknown[]) => {
+      const ui = t.h.ui as unknown as { applyBatch: (...args: unknown[]) => void };
+      const apply = ui.applyBatch.bind(t.h.ui);
+      ui.applyBatch = (...args: unknown[]) => {
         const before = snapshot();
         apply(...args);
         commits.push({ before, after: snapshot() });
@@ -314,12 +316,12 @@ describe("a picture's shadows reuse the picture's rest-pose drawing (#2811)", ()
     test("when the outline is the last thing to finish", async () => {
       const t = await setup({ holdOutlines: true });
       const { commits, snapshot } = watchCommits(t);
-      t.beat([show("nova", ["/src/nova.svg"])], 34);
+      t.batch([show("nova", ["/src/nova.svg"])], 34);
       await until(() => t.outlines.length === 1, "the first outline");
       t.outlines[0]!.land();
       await until(() => commits.length === 1, "the first beat");
       expect(snapshot()).toEqual(OLD);
-      t.beat([show("nova smiling", ["/src/nova-smile.svg"])], 36);
+      t.batch([show("nova smiling", ["/src/nova-smile.svg"])], 36);
       await until(() => t.outlines.length === 2, "the second outline, made from the new pose's drawing");
       batch(t);
       await flushMicrotasks(20);
@@ -341,10 +343,10 @@ describe("a picture's shadows reuse the picture's rest-pose drawing (#2811)", ()
           src.includes("smile") ? new Promise<PictureBitmap | undefined>((resolve) => (finish = () => resolve(vector(src)))) : Promise.resolve(vector(src)),
       });
       const { commits, snapshot } = watchCommits(t);
-      t.beat([show("nova", ["/src/nova.svg"])], 38);
+      t.batch([show("nova", ["/src/nova.svg"])], 38);
       await until(() => commits.length === 1, "the first beat");
       expect(snapshot()).toEqual(OLD);
-      t.beat([show("nova smiling", ["/src/nova-smile.svg"])], 40);
+      t.batch([show("nova smiling", ["/src/nova-smile.svg"])], 40);
       await until(() => !!finish, "the new pose's file to be asked for");
       batch(t);
       await flushMicrotasks(20);
@@ -368,7 +370,7 @@ describe("a picture's shadows reuse the picture's rest-pose drawing (#2811)", ()
       method: "assets/configure",
       params: { predictBytes: 0, loadBytes: 0, trimLayers: true, beatTimeout: 0.05 },
     } as never);
-    t.beat([show("nova", ["/src/nova.svg"])], 40);
+    t.batch([show("nova", ["/src/nova.svg"])], 40);
     await until(() => t.events.includes("applied"), "the beat after its timeout");
     expect(t.masks()).toEqual(Array(SHADOWS).fill(HIDDEN));
     t.outlines[0]!.land();
@@ -435,7 +437,7 @@ describe("a drawn portrait's shadows keep its resting outline while a morph play
       }),
     });
     const files = KIT.map((name) => ({ src: `/src/${name}.png`, name: `${name}.png` }));
-    t.beat([talkingKit(files, false)]);
+    t.batch([talkingKit(files, false)]);
     await until(() => t.events.includes("applied"), "the beat");
     expect(t.outlines).toHaveLength(1);
     expect(t.events.indexOf("outline 160x120")).toBeLessThan(t.events.indexOf("applied"));
@@ -460,7 +462,7 @@ describe("a drawn portrait's shadows keep its resting outline while a morph play
       }),
     });
     const files = KIT.map((name) => (name === "base" ? { src: "/src/base.svg", name: "base.svg" } : { src: `/src/${name}.png`, name: `${name}.png` }));
-    t.beat([talkingKit(files, true)]);
+    t.batch([talkingKit(files, true)]);
     await until(() => t.events.includes("applied"), "the beat");
     await until(() => t.masks().every((mask) => mask === 'none, url("blob:outline-1")'), "the outline on every shadow");
     expect(t.outlines).toHaveLength(1);

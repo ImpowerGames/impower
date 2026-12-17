@@ -62,7 +62,7 @@ export class InteractiveFictionPresenter implements Presenter {
     if (this._options.stage) {
       ui.beginPresentation();
     }
-    const composed = ui.beginCompose("beat", this._options.line);
+    const composed = ui.beginCompose("beat", this._options.beat);
     ui.composeSource(this._instructions.source);
     ui.page.onChoose(this._options.choose);
     if (this._options.stage) {

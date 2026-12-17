@@ -202,12 +202,8 @@ import {
 import {
   BatchElementsMessage,
   type BatchElementsMessageMap,
+  type BatchElementsParams,
 } from "./messages/BatchElementsMessage";
-import {
-  BeatMessage,
-  type BeatMessageMap,
-  type BeatParams,
-} from "./messages/BeatMessage";
 import {
   BeginReconcileMessage,
   type BeginReconcileMessageMap,
@@ -480,12 +476,12 @@ interface OwnedMotion {
   settle: () => void;
 }
 
-interface LinePicture {
+interface BeatPicture {
   elements: Element[];
   write: RequestMessage<string, WriteImageParams>;
 }
 
-interface LineWait {
+interface BeatWait {
   time: number;
   number: number;
   presenting: boolean;
@@ -508,7 +504,7 @@ interface LineWait {
 type PresenceBlock = NonNullable<StyleImageConditions["presence"]>[number];
 
 interface StyleBend {
-  line?: LineWait;
+  beat?: BeatWait;
   number?: number;
   elements: Set<Element>;
   queued: Map<Element, string>;
@@ -533,8 +529,8 @@ const moved = (result: unknown): boolean =>
 interface Composition {
   kind: "display" | "beat";
   number: number;
-  line?: LineWait;
-  adopted?: LineWait;
+  beat?: BeatWait;
+  adopted?: BeatWait;
   messages: IMessage[];
   realizing: { done: boolean }[];
   afterSent: (() => void)[];
@@ -1053,13 +1049,13 @@ const ELEMENT_TAGS: Record<string, string> = {
   span: "span",
   divider: "hr",
   list: "ul",
-  ordered_list: "ol",
+  orderedlist: "ol",
   item: "li",
   table: "table",
-  table_header: "thead",
-  table_body: "tbody",
-  table_footer: "tfoot",
-  table_row: "tr",
+  tablehead: "thead",
+  tablebody: "tbody",
+  tablefoot: "tfoot",
+  tablerow: "tr",
   head: "th",
   cell: "td",
   strong: "strong",
@@ -1095,7 +1091,7 @@ const ELEMENT_TAGS: Record<string, string> = {
 };
 
 const IMPLICIT_LABEL_TAGS: Record<string, { type: string; name: string }> = {
-  foldout: { type: "summary", name: "foldout_label" },
+  foldout: { type: "summary", name: "foldoutlabel" },
 };
 
 
@@ -1140,7 +1136,6 @@ export const UNKNOWN_COLOR_SCHEME_MESSAGE =
 
 export type UIMessageMap = AnimateElementsMessageMap &
   BatchElementsMessageMap &
-  BeatMessageMap &
   BeginReconcileMessageMap &
   CreateElementMessageMap &
   DestroyElementMessageMap &
@@ -1183,7 +1178,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected _leavingRoots = new WeakSet<Element>();
 
-  protected _vacating = new WeakMap<Element, LineWait>();
+  protected _vacating = new WeakMap<Element, BeatWait>();
 
   protected _awaitingEntry = new WeakSet<Element>();
 
@@ -1210,19 +1205,19 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected _leavingScheduled = false;
 
-  protected _line?: LineWait;
+  protected _beat?: BeatWait;
 
-  protected _lineSerial = 0;
+  protected _beatSerial = 0;
 
   protected _inlineLayout = false;
 
-  protected _lineRemovals = false;
+  protected _beatRemovals = false;
 
-  protected _lineTimed = new WeakSet<IMessage>();
+  protected _beatTimed = new WeakSet<IMessage>();
 
-  protected _linePictures?: LinePicture[];
+  protected _beatPictures?: BeatPicture[];
 
-  protected _collectingLinePictures = false;
+  protected _collectingBeatPictures = false;
 
   protected _realizationChange?: { promise: Promise<void>; resolve: () => void };
 
@@ -1466,7 +1461,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   override onReset() {
     this._carriedStylePictures = undefined;
     this._transientStyleImages?.clear();
-    this.settleLine();
+    this.settleBeat();
     this._exits.clear();
     this._inlineLayout = false;
     this._events = {};
@@ -3225,7 +3220,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         return;
       }
     }
-    void this.applyStyleImage(element, params.image, false, false, this._line?.number);
+    void this.applyStyleImage(element, params.image, false, false, this._beat?.number);
   }
 
   protected receiveShowingImage(element: Element, picture: string): boolean {
@@ -3240,8 +3235,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       const settled =
         !this.presenceImages(element).has("initial") ||
         bend.settled ||
-        (bend.line !== undefined && this._line !== bend.line);
-      const written = this.applyStyleImage(element, picture, settled, true, bend.number ?? bend.line?.number);
+        (bend.beat !== undefined && this._beat !== bend.beat);
+      const written = this.applyStyleImage(element, picture, settled, true, bend.number ?? bend.beat?.number);
       if (written) {
         showing.writes.push(written);
       }
@@ -3264,7 +3259,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     picture: string,
     settled = false,
     transient = false,
-    line?: number,
+    beat?: number,
   ): Promise<void> | undefined {
     if (!transient) {
       this._transientStyleImages.delete(element.id);
@@ -3315,13 +3310,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       record.passing = true;
     }
     const instant = first || settled || !this.moving();
-    return this.image.writeStyle(target, element, drawn, before, instant, !instant, false, line);
+    return this.image.writeStyle(target, element, drawn, before, instant, !instant, false, beat);
   }
 
-  protected ownStyleBend(line: LineWait, elements: Element[], phase: MotionPhase): void {
-    const bend: StyleBend = { line, elements: new Set(elements), queued: new Map(), pending: new Map(), settled: false };
+  protected ownStyleBend(beat: BeatWait, elements: Element[], phase: MotionPhase): void {
+    const bend: StyleBend = { beat, elements: new Set(elements), queued: new Map(), pending: new Map(), settled: false };
     this._bends.add(bend);
-    this.own(line, {
+    this.own(beat, {
       phase,
       start: () => this.sampleStyleBend(bend),
       finish: () => {
@@ -3446,15 +3441,15 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       if (bend.presence && (bend.settled ? !release || !askedSettled : !this.ownsPresence(bend, element))) {
         continue;
       }
-      const settled = instant(element) || bend.settled || (bend.line !== undefined && this._line !== bend.line);
+      const settled = instant(element) || bend.settled || (bend.beat !== undefined && this._beat !== bend.beat);
       if (bend.leaving) {
-        const departed = settled ? undefined : this.bendDeparture(element, picture, bend.leaving.get(element), bend.number ?? bend.line?.number);
+        const departed = settled ? undefined : this.bendDeparture(element, picture, bend.leaving.get(element), bend.number ?? bend.beat?.number);
         if (departed) {
           writes.push(departed.then(() => element.id));
         }
         continue;
       }
-      const written = this.applyStyleImage(element, picture, settled, instant(element), bend.number ?? bend.line?.number);
+      const written = this.applyStyleImage(element, picture, settled, instant(element), bend.number ?? bend.beat?.number);
       if (written) {
         if (!settled) {
           bend.pending.set(element, picture);
@@ -3477,7 +3472,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return false;
   }
 
-  protected bendDeparture(element: Element, picture: string, record: StyleImageRecord | undefined, line?: number): Promise<void> | undefined {
+  protected bendDeparture(element: Element, picture: string, record: StyleImageRecord | undefined, beat?: number): Promise<void> | undefined {
     const drawn = picture && picture !== "none" ? picture : undefined;
     const last = (record?.shows ?? this.nameShownOn(element)).findLast((e) => e.control === "show" && e.assets?.length);
     const wrote = record?.wrote && record.wrote !== "none" ? record.wrote : undefined;
@@ -3485,7 +3480,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (!drawn || !this.moving() || this.image.shownIn(before)?.assets.join(" ") === drawn) {
       return undefined;
     }
-    return this.image.writeStyle(this.styleImageTarget(element), element, drawn, before, false, true, true, line);
+    return this.image.writeStyle(this.styleImageTarget(element), element, drawn, before, false, true, true, beat);
   }
 
   protected noteRestoredStyleImages(): void {
@@ -3729,7 +3724,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       open &&
       ((open.kind === "display" && !(open.ending && this._beatPlaying)) ||
         !open.ending ||
-        (open.line === this._line && open.line?.presenting))
+        (open.beat === this._beat && open.beat?.presenting))
     ) {
       return false;
     }
@@ -3742,12 +3737,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       afterSent: [],
       expected: [],
     };
-    const line = this._line;
-    if (kind === "beat" && line && !line.composition) {
-      line.composition = next;
-      next.line = line;
+    const beat = this._beat;
+    if (kind === "beat" && beat && !beat.composition) {
+      beat.composition = next;
+      next.beat = beat;
     }
-    next.number = number ?? next.line?.number ?? this.startLine();
+    next.number = number ?? next.beat?.number ?? this.startBeat();
     if (open) {
       next.realizing.push(...open.realizing.filter((e) => !e.done));
       for (const [mount, owner] of this._mountOwners) {
@@ -3808,18 +3803,18 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (this._compose !== c) {
       return;
     }
-    const line = this.lineOf(c);
+    const beat = this.beatOf(c);
     this.pruneStyleImageRecords();
     const bending = this.noteStyleConditions();
-    if (line && bending.length > 0 && this.moving()) {
-      this.ownStyleBend(line, bending, line.motions.some((m) => m.removes) ? "move" : "leave");
+    if (beat && bending.length > 0 && this.moving()) {
+      this.ownStyleBend(beat, bending, beat.motions.some((m) => m.removes) ? "move" : "leave");
     }
-    if (line) {
+    if (beat) {
       if (this.transitionsLayout()) {
-        this.ownLayoutMotion(line, "leave");
+        this.ownLayoutMotion(beat, "leave");
       }
-      if (!line.motions.some((m) => m.phase === "leave")) {
-        this.startPhase(line, line.motions.some((m) => m.phase === "move") ? "move" : "arrive");
+      if (!beat.motions.some((m) => m.phase === "leave")) {
+        this.startPhase(beat, beat.motions.some((m) => m.phase === "move") ? "move" : "arrive");
       }
     }
     this.sendCompose(c);
@@ -3830,14 +3825,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       this.flushUIBatch(lineMarks);
       this._compose = undefined;
     }
-    const line = this.lineOf(c);
-    const holder = line ?? this.adoptedLine(c);
+    const beat = this.beatOf(c);
+    const holder = beat ?? this.adoptedBeat(c);
     const waits = holder != null && holder.motions.length > 0;
-    const swaps = line != null && waits && this.swapsAfterLeave(line);
+    const swaps = beat != null && waits && this.swapsAfterLeave(beat);
     const pictures = waits
       ? c.messages.filter((m) => holder.held.includes(m) && WriteImageMessage.type.isRequest(m as RequestMessage))
       : [];
-    this.emitBeat({
+    this.emitBatch({
         messages: waits
           ? c.messages.flatMap((m) =>
               !holder.held.includes(m)
@@ -3863,27 +3858,27 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       this._standingOps = this._uiOps;
     }
     this.runAfterSent(c);
-    if (line && waits) {
-      void this.playOut(line);
-    } else if (line) {
-      this.endLine(line, line.time);
+    if (beat && waits) {
+      void this.playOut(beat);
+    } else if (beat) {
+      this.endBeat(beat, beat.time);
     }
   }
 
-  protected emitBend<M extends string, P, R>(request: RequestMessage<M, P, R>, line = this.startLine()): Promise<R | undefined> {
+  protected emitBend<M extends string, P, R>(request: RequestMessage<M, P, R>, beat = this.startBeat()): Promise<R | undefined> {
     this._uiOps += 1;
     const answered = this._game.connection.expect(request) as Promise<R>;
-    this.emitBeat({ messages: [request] }, line);
+    this.emitBatch({ messages: [request] }, beat);
     return this.settled(request.method, answered);
   }
 
-  protected emitBeat(params: Omit<BeatParams, "line">, line: number): void {
-    void super.emit(BeatMessage.type.notification({ ...params, line }));
+  protected emitBatch(params: Omit<BatchElementsParams, "beat">, beat: number): void {
+    void super.emit(BatchElementsMessage.type.notification({ ...params, beat }));
   }
 
-  startLine(): number {
-    this._lineSerial += 1;
-    return this._lineSerial;
+  startBeat(): number {
+    this._beatSerial += 1;
+    return this._beatSerial;
   }
 
   protected heldWrite(
@@ -3895,8 +3890,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   protected discardCompose() {
     const c = this._compose;
     if (c) {
-      if (c.line) {
-        this.settleLine(c.line);
+      if (c.beat) {
+        this.settleBeat(c.beat);
       }
       this._compose = undefined;
       this._uiBatch = [];
@@ -3905,7 +3900,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       for (const id of c.expected.splice(0)) {
         this._game.connection.cancel(id, {
           code: SUPERSEDED,
-          message: "the beat that carried it was dropped",
+          message: "the batch that carried it was dropped",
         });
       }
       for (const [mount, owner] of this._mountOwners) {
@@ -4040,15 +4035,15 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   protected captureInto(c: Composition, msg: IMessage): void {
     const captured = structuredClone(msg);
     c.messages.push(captured);
-    const line = c.line ?? c.adopted;
-    if (line && this._lineTimed.has(msg)) {
-      line.held.push(captured);
+    const beat = c.beat ?? c.adopted;
+    if (beat && this._beatTimed.has(msg)) {
+      beat.held.push(captured);
     }
   }
 
-  protected onLine<T extends IMessage>(msg: T, timed: boolean): T {
+  protected onBeat<T extends IMessage>(msg: T, timed: boolean): T {
     if (timed) {
-      this._lineTimed.add(msg);
+      this._beatTimed.add(msg);
     }
     return msg;
   }
@@ -4364,7 +4359,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   setMotion(motion: boolean, still = false, endsTransitions = true): void {
     this._endsTransitions = endsTransitions;
     if (!motion) {
-      this.settleLine();
+      this.settleBeat();
       this.settlePresence();
     }
     this._motion = motion;
@@ -4386,10 +4381,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return this._still;
   }
 
-  beginLine(time: number, number = this.startLine()): Promise<number | null> | undefined {
-    this.abandonLine();
-    this._linePictures = [];
-    this._collectingLinePictures = true;
+  beginBeat(time: number, number = this.startBeat()): Promise<number | null> | undefined {
+    this.abandonBeat();
+    this._beatPictures = [];
+    this._collectingBeatPictures = true;
     if (!this.context?.system?.composeBeats || !this.moving()) {
       return undefined;
     }
@@ -4398,7 +4393,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       const settling = new Promise<void>((done) => {
         settle = done;
       });
-      this._line = {
+      this._beat = {
         time,
         number,
         presenting: true,
@@ -4411,34 +4406,34 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     });
   }
 
-  closeLine(): void {
-    this._collectingLinePictures = false;
-    const line = this._line;
-    if (line) {
-      line.presenting = false;
+  closeBeat(): void {
+    this._collectingBeatPictures = false;
+    const beat = this._beat;
+    if (beat) {
+      beat.presenting = false;
     }
-    if (line && !line.composition) {
-      this.endLine(line, line.time);
+    if (beat && !beat.composition) {
+      this.endBeat(beat, beat.time);
     }
   }
 
-  protected lineOf(c: Composition): LineWait | undefined {
-    return c.line && c.line === this._line ? c.line : undefined;
+  protected beatOf(c: Composition): BeatWait | undefined {
+    return c.beat && c.beat === this._beat ? c.beat : undefined;
   }
 
-  protected adoptedLine(c: Composition): LineWait | undefined {
-    return c.adopted && c.adopted === this._line ? c.adopted : undefined;
+  protected adoptedBeat(c: Composition): BeatWait | undefined {
+    return c.adopted && c.adopted === this._beat ? c.adopted : undefined;
   }
 
-  joinLine(): void {
+  joinBeat(): void {
     const c = this._compose;
-    const line = this._line;
-    if (!c || c.line || c.adopted || !line || line.arriving || line.motions.length === 0) {
+    const beat = this._beat;
+    if (!c || c.beat || c.adopted || !beat || beat.arriving || beat.motions.length === 0) {
       return;
     }
-    c.adopted = line;
-    c.number = line.number;
-    (line.joins ??= []).push(
+    c.adopted = beat;
+    c.number = beat.number;
+    (beat.joins ??= []).push(
       new Promise<void>((resolve) => {
         c.afterSent.push(resolve);
       }),
@@ -4446,8 +4441,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   protected enterAfterVacate(element: Element, frame: Element): void {
-    const line = this._vacating.get(frame);
-    if (!line || line !== this._line || line.leavePlayed) {
+    const beat = this._vacating.get(frame);
+    if (!beat || beat !== this._beat || beat.leavePlayed) {
       return;
     }
     this.updateElement(element, { style: { display: "none" } });
@@ -4464,7 +4459,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         }
       }
     };
-    this.own(line, {
+    this.own(beat, {
       phase: "move",
       start: () => {
         enter();
@@ -4475,21 +4470,21 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     });
   }
 
-  protected composingLine(): LineWait | undefined {
+  protected composingBeat(): BeatWait | undefined {
     const c = this._compose;
-    return c ? (this.lineOf(c) ?? this.adoptedLine(c)) : undefined;
+    return c ? (this.beatOf(c) ?? this.adoptedBeat(c)) : undefined;
   }
 
-  protected endLine(line: LineWait, time: number | null): void {
-    if (this._line === line) {
-      this._line = undefined;
+  protected endBeat(beat: BeatWait, time: number | null): void {
+    if (this._beat === beat) {
+      this._beat = undefined;
     }
-    line.resolve(time);
+    beat.resolve(time);
   }
 
-  protected leavesEnded(line: LineWait, waited = new Set<OwnedMotion>(), late = true): Promise<void> | undefined {
+  protected leavesEnded(beat: BeatWait, waited = new Set<OwnedMotion>(), late = true): Promise<void> | undefined {
     const pending = () => {
-      const found = line.motions.filter(
+      const found = beat.motions.filter(
         (motion) =>
           motion.phase === "leave" && !motion.resumes && (late || !motion.late) && motion.started && !waited.has(motion),
       );
@@ -4506,7 +4501,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       for (let leaving = first; leaving.length > 0; leaving = pending()) {
         const settled = await Promise.race([
           Promise.allSettled(leaving.map((motion) => motion.started)).then(() => false),
-          line.settling.then(() => true),
+          beat.settling.then(() => true),
         ]);
         if (settled) {
           return;
@@ -4515,8 +4510,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     })();
   }
 
-  protected own(line: LineWait, motion: OwnedMotion): void {
-    if (motion.phase === "leave" && (line.leavePlayed || line.swapping)) {
+  protected own(beat: BeatWait, motion: OwnedMotion): void {
+    if (motion.phase === "leave" && (beat.leavePlayed || beat.swapping)) {
       let done = false;
       const once = (end: () => void) => () => {
         if (!done) {
@@ -4525,19 +4520,19 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         }
       };
       const late: OwnedMotion = { ...motion, late: true, finish: once(motion.finish), settle: once(motion.settle) };
-      line.motions.push(late);
+      beat.motions.push(late);
       late.started = late.start();
       void late.started.then(late.finish, late.settle);
       return;
     }
-    line.motions.push(motion);
+    beat.motions.push(motion);
     if (motion.phase === "leave") {
       motion.started = motion.start();
     }
   }
 
-  protected ownLayoutMotion(line: LineWait, phase: MotionPhase): void {
-    this.own(line, {
+  protected ownLayoutMotion(beat: BeatWait, phase: MotionPhase): void {
+    this.own(beat, {
       phase,
       ahead: true,
       start: () => {
@@ -4589,22 +4584,22 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return false;
   }
 
-  protected startPhase(line: LineWait, phase: MotionPhase): OwnedMotion[] {
+  protected startPhase(beat: BeatWait, phase: MotionPhase): OwnedMotion[] {
     if (phase === "arrive") {
-      line.arriving = true;
+      beat.arriving = true;
     }
-    const due = line.motions.filter((m) => m.phase === phase);
+    const due = beat.motions.filter((m) => m.phase === phase);
     for (const motion of due) {
       motion.started ??= motion.start();
     }
     return due;
   }
 
-  settleLinePictures(): void {
-    const pictures = (this._linePictures ?? [])
+  settleBeatPictures(): void {
+    const pictures = (this._beatPictures ?? [])
       .map((picture) => ({ ...picture, elements: picture.elements.filter((el) => this.attached(el)) }))
       .filter((picture) => picture.elements.length > 0);
-    this._linePictures = undefined;
+    this._beatPictures = undefined;
     if (pictures.length === 0) {
       return;
     }
@@ -4616,24 +4611,24 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
   }
 
-  protected supersedeLinePictures(elements: Element[]): void {
-    if (this._linePictures && elements.length > 0) {
-      this._linePictures = this._linePictures
+  protected supersedeBeatPictures(elements: Element[]): void {
+    if (this._beatPictures && elements.length > 0) {
+      this._beatPictures = this._beatPictures
         .map((picture) => ({ ...picture, elements: picture.elements.filter((el) => !elements.includes(el)) }))
         .filter((picture) => picture.elements.length > 0);
     }
   }
 
-  protected settleLine(line = this._line): void {
-    if (line && this._line === line) {
+  protected settleBeat(beat = this._beat): void {
+    if (beat && this._beat === beat) {
       this.whileSettling(() => {
-        line.settle();
-        this.endLine(line, null);
-        for (const motion of line.motions) {
+        beat.settle();
+        this.endBeat(beat, null);
+        for (const motion of beat.motions) {
           motion.settle();
         }
-        this.endLeave(line);
-        this.runAfterLeave(line);
+        this.endLeave(beat);
+        this.runAfterLeave(beat);
       });
     }
   }
@@ -4649,62 +4644,62 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   afterLeave(work: () => void): void {
-    const line = this._line;
-    if (line?.swapping && !line.leavePlayed) {
-      (line.afterLeave ??= []).push(work);
+    const beat = this._beat;
+    if (beat?.swapping && !beat.leavePlayed) {
+      (beat.afterLeave ??= []).push(work);
     } else {
       work();
     }
   }
 
-  protected runAfterLeave(line: LineWait): void {
-    for (const work of line.afterLeave?.splice(0) ?? []) {
+  protected runAfterLeave(beat: BeatWait): void {
+    for (const work of beat.afterLeave?.splice(0) ?? []) {
       work();
     }
   }
 
-  protected abandonLine(line = this._line): void {
-    if (line && this._line === line) {
-      this.endLine(line, null);
-      for (const motion of line.motions) {
+  protected abandonBeat(beat = this._beat): void {
+    if (beat && this._beat === beat) {
+      this.endBeat(beat, null);
+      for (const motion of beat.motions) {
         if (motion.started) {
           void motion.started.then(() => motion.finish());
         } else {
           motion.settle();
         }
       }
-      if (line.afterLeave?.length) {
+      if (beat.afterLeave?.length) {
         void Promise.allSettled(
-          line.motions.filter((m) => m.phase === "leave" && m.started).map((m) => m.started),
-        ).then(() => this.runAfterLeave(line));
+          beat.motions.filter((m) => m.phase === "leave" && m.started).map((m) => m.started),
+        ).then(() => this.runAfterLeave(beat));
       }
     }
   }
 
-  protected dropHeld(line: LineWait): void {
-    for (const message of line.held) {
+  protected dropHeld(beat: BeatWait): void {
+    for (const message of beat.held) {
       if ((message as { params?: WriteImageParams }).params?.reportsExit) {
         this._game.connection.cancel((message as RequestMessage).id, {
           code: SUPERSEDED,
-          message: "the line that held it was settled",
+          message: "the beat that held it was settled",
         });
       }
     }
   }
 
-  protected async playOut(line: LineWait): Promise<void> {
+  protected async playOut(beat: BeatWait): Promise<void> {
     let anyMoved = false;
     const left = new Set<OwnedMotion>();
     const play = async (phase: MotionPhase) => {
-      const due = this.startPhase(line, phase);
+      const due = this.startPhase(beat, phase);
       if (phase === "leave") {
         for (const motion of due) {
           left.add(motion);
         }
       }
       const results = await Promise.all(due.map((m) => m.started));
-      if (this._line !== line) {
-        this.dropHeld(line);
+      if (this._beat !== beat) {
+        this.dropHeld(beat);
         return false;
       }
       anyMoved = anyMoved || results.some(moved);
@@ -4715,35 +4710,35 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
       return true;
     };
-    const removes = line.motions.some((m) => m.removes);
-    const swaps = this.swapsAfterLeave(line);
+    const removes = beat.motions.some((m) => m.removes);
+    const swaps = this.swapsAfterLeave(beat);
     if (swaps) {
-      line.swapping = true;
-      this.composeRemovals(line, true);
+      beat.swapping = true;
+      this.composeRemovals(beat, true);
     }
     if (!(await play("leave"))) {
       return;
     }
-    line.leavePlayed = true;
-    this.runAfterLeave(line);
+    beat.leavePlayed = true;
+    this.runAfterLeave(beat);
     if (removes && !swaps) {
-      this.composeRemovals(line, false);
+      this.composeRemovals(beat, false);
     }
-    if ((removes || line.motions.some((m) => m.phase === "move")) && !(await play("move"))) {
+    if ((removes || beat.motions.some((m) => m.phase === "move")) && !(await play("move"))) {
       return;
     }
-    const leaving = this.leavesEnded(line, left);
+    const leaving = this.leavesEnded(beat, left);
     if (leaving) {
       await leaving;
-      if (this._line !== line) {
-        this.dropHeld(line);
+      if (this._beat !== beat) {
+        this.dropHeld(beat);
         return;
       }
     }
-    for (let joins = line.joins?.splice(0) ?? []; joins.length > 0; joins = line.joins?.splice(0) ?? []) {
-      await Promise.race([Promise.all(joins), line.settling]);
-      if (this._line !== line) {
-        this.dropHeld(line);
+    for (let joins = beat.joins?.splice(0) ?? []; joins.length > 0; joins = beat.joins?.splice(0) ?? []) {
+      await Promise.race([Promise.all(joins), beat.settling]);
+      if (this._beat !== beat) {
+        this.dropHeld(beat);
         return;
       }
     }
@@ -4752,56 +4747,56 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
     const time = anyMoved
       ? this.context.system.now() + BEAT_LEAD_MS
-      : line.time;
-    const shift = time - line.time;
-    for (const message of line.held) {
+      : beat.time;
+    const shift = time - beat.time;
+    for (const message of beat.held) {
       const params = (message as { params?: { time?: unknown } }).params;
       if (typeof params?.time === "number") {
         params.time += shift;
       }
     }
     if (shift !== 0) {
-      this.text.retime(line.time, time);
-      this.streams.retime(line.time, time);
-      this.page.retime(line.time, time);
+      this.text.retime(beat.time, time);
+      this.streams.retime(beat.time, time);
+      this.page.retime(beat.time, time);
     }
-    this.endLine(line, time);
-    if (line.held.length > 0) {
-      this.emitBeat({ messages: line.held, time }, line.number);
+    this.endBeat(beat, time);
+    if (beat.held.length > 0) {
+      this.emitBatch({ messages: beat.held, time }, beat.number);
     }
   }
 
-  protected swapsAfterLeave(line: LineWait): boolean {
+  protected swapsAfterLeave(beat: BeatWait): boolean {
     return (
-      line.motions.some((m) => m.drops) &&
-      line.motions.every((m) => m.phase !== "leave" || m.late || m.ahead)
+      beat.motions.some((m) => m.drops) &&
+      beat.motions.every((m) => m.phase !== "leave" || m.late || m.ahead)
     );
   }
 
-  protected composeRemovals(line: LineWait, swap: boolean): void {
-    const after = line.motions.flatMap((m) => (m.phase === "leave" && !m.late ? (m.hides ?? []) : [])).map((el) => el.id);
-    const composed = this.beginCompose("beat", line.number);
-    this._lineRemovals = true;
+  protected composeRemovals(beat: BeatWait, swap: boolean): void {
+    const after = beat.motions.flatMap((m) => (m.phase === "leave" && !m.late ? (m.hides ?? []) : [])).map((el) => el.id);
+    const composed = this.beginCompose("beat", beat.number);
+    this._beatRemovals = true;
     try {
-      for (const motion of line.motions) {
+      for (const motion of beat.motions) {
         if (motion.phase === "leave" && !motion.late) {
           motion.finish();
         }
       }
     } finally {
-      this._lineRemovals = false;
+      this._beatRemovals = false;
     }
     if (this.transitionsLayout()) {
-      this.ownLayoutMotion(line, "move");
+      this.ownLayoutMotion(beat, "move");
     }
     if (swap || this.transitionsLayout()) {
-      this.startPhase(line, "move");
+      this.startPhase(beat, "move");
     }
     if (swap) {
       this.afterCompose(() => {
-        line.swapSent = true;
-        if (line.cutPending) {
-          line.cutPending = false;
+        beat.swapSent = true;
+        if (beat.cutPending) {
+          beat.cutPending = false;
           void super.emit(EndLeaveMessage.type.notification({}));
         }
       });
@@ -4814,18 +4809,18 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
   }
 
-  endLeave(line = this._line): boolean {
-    if (!line?.swapping || line.leavePlayed) {
+  endLeave(beat = this._beat): boolean {
+    if (!beat?.swapping || beat.leavePlayed) {
       return false;
     }
-    if (line.cut) {
+    if (beat.cut) {
       return true;
     }
-    line.cut = true;
-    if (line.swapSent) {
+    beat.cut = true;
+    if (beat.swapSent) {
       void super.emit(EndLeaveMessage.type.notification({}));
     } else {
-      line.cutPending = true;
+      beat.cutPending = true;
     }
     return true;
   }
@@ -5021,8 +5016,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     elements: Element[],
     presence: PresenceMotion,
     record?: (element: Element) => Omit<PresenceRecord, "presence">,
-    line: LineWait | null = this.composingLine() ?? null,
-    owner: LineWait | undefined = line ?? undefined,
+    beat: BeatWait | null = this.composingBeat() ?? null,
+    owner: BeatWait | undefined = beat ?? undefined,
   ): Promise<Set<Element>> {
     const bend = this.presenceBend(elements, presence);
     const motions = new Map<Element, PresenceRecord>();
@@ -5031,8 +5026,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       motions.set(element, motion);
       this._presence.set(element, motion);
     }
-    if (bend && line) {
-      bend.line = line;
+    if (bend && beat) {
+      bend.beat = beat;
     }
     if (bend && owner) {
       bend.number = owner.number;
@@ -5048,7 +5043,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
               : this.emitPresence(owned, presence, motions, bend);
           })
       : () => this.emitPresence(elements, presence, motions, bend);
-    if (!line) {
+    if (!beat) {
       return play();
     }
     let done = false;
@@ -5065,7 +5060,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     };
     if (presence === "show") {
       return new Promise((resolve) => {
-        this.own(line, {
+        this.own(beat, {
           phase: "arrive",
           start: play,
           finish: () => {
@@ -5079,7 +5074,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         });
       });
     }
-    this.own(line, {
+    this.own(beat, {
       phase: "leave",
       removes: true,
       ...([...motions.values()].some((motion) => motion.retiring?.name) ? {} : { ahead: true }),
@@ -5175,9 +5170,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     };
     element.remove();
     this._retiring.add(retiring);
-    const line = this.composingLine();
+    const beat = this.composingBeat();
     const ended = this.present([element], "hide", () => ({ retiring }));
-    if (!line) {
+    if (!beat) {
       void ended.then(() => this.retire(retiring, "presence"));
     }
     if (!beside.length) {
@@ -5190,8 +5185,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         this.retire(retiring, "beside");
       }
     };
-    if (line) {
-      this.own(line, {
+    if (beat) {
+      this.own(beat, {
         phase: "leave",
         removes: true,
         start: () => this.animateElements(beside),
@@ -5204,7 +5199,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   protected forgetPresence(): void {
-    this.settleLine();
+    this.settleBeat();
     this._motion = false;
     this._endsTransitions = true;
     this._presence.clear();
@@ -5868,7 +5863,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
     this._speaking = speaking;
     void this.emit(
-      this.onLine(
+      this.onBeat(
         SpeechMessage.type.notification({
           ...(speech?.character ? { character: speech.character } : {}),
           spans,
@@ -8845,9 +8840,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (styled) {
       this.arrive([arriving]);
       if (own.length || accompanying.length) {
-        const line = this.composingLine();
-        if (line) {
-          this.own(line, {
+        const beat = this.composingBeat();
+        if (beat) {
+          this.own(beat, {
             phase: "arrive",
             start: () => this.animateElements(effects()),
             finish: () => {},
@@ -8861,11 +8856,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       return;
     }
     if ((own.length || accompanying.length) && !instant) {
-      const line = this.composingLine();
-      if (line) {
+      const beat = this.composingBeat();
+      if (beat) {
         this.updateElement(element, { style: { visibility: "hidden" } });
         let started = false;
-        this.own(line, {
+        this.own(beat, {
           phase: "arrive",
           start: () => {
             started = true;
@@ -8938,10 +8933,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       ? []
       : this.resolveLayoutAnimations("exit", clauses, instant, styled);
     const effects = exit.length ? [{ element, animations: exit }] : [];
-    const traveling = travel ? this.composingLine() : undefined;
+    const traveling = travel ? this.composingBeat() : undefined;
     const vacates =
       frame && !leaving
-        ? (traveling ?? (styled || (effects.length && !instant) ? this.composingLine() : undefined))
+        ? (traveling ?? (styled || (effects.length && !instant) ? this.composingBeat() : undefined))
         : undefined;
     if (vacates) {
       this._vacating.set(frame!.element, vacates);
@@ -9042,9 +9037,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       this._mountedLayouts.delete(name);
       element.remove();
       this._retiring.add(retiring);
-      const line = this.composingLine();
-      if (line) {
-        this.own(line, {
+      const beat = this.composingBeat();
+      if (beat) {
+        this.own(beat, {
           phase: "leave",
           removes: true,
           start: () => this.animateElements(effects),
@@ -9139,7 +9134,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this._uiBatch = [];
     if (messages.length > 0) {
       const batch = this.directBatch(messages);
-      if (this._lineRemovals) {
+      if (this._beatRemovals) {
         void this.emit(batch);
       } else {
         this._uiOps += 1;
@@ -9917,9 +9912,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       return;
     }
     const playing = this.animateElements(effects);
-    const line = this.composingLine();
-    if (line) {
-      this.own(line, { phase: "arrive", start: () => playing, finish: () => {}, settle: () => {} });
+    const beat = this.composingBeat();
+    if (beat) {
+      this.own(beat, { phase: "arrive", start: () => playing, finish: () => {}, settle: () => {} });
     }
   }
 
@@ -10902,7 +10897,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           void $.present(arriving, "show");
         }
         await $.emitSettled(
-          $.onLine(
+          $.onBeat(
             WriteTextMessage.type.request({
               target,
               instructions: sequence ?? [],
@@ -11346,11 +11341,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         elements?: Element[],
         bends = false,
         departing = false,
-        line?: number,
+        beat?: number,
       ) {
         const targetEls = elements ?? $.textElements(target);
-        if (!$._collectingLinePictures) {
-          $.supersedeLinePictures(targetEls);
+        if (!$._collectingBeatPictures) {
+          $.supersedeBeatPictures(targetEls);
         }
         if (instant) {
           $.dropExits((el) => targetEls.includes(el));
@@ -11378,8 +11373,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         for (const targetEl of leaving) {
           $.noteHidden(targetEl, !sequence);
         }
-        if ($._collectingLinePictures) {
-          $.supersedeLinePictures(leaving);
+        if ($._collectingBeatPictures) {
+          $.supersedeBeatPictures(leaving);
         }
         const writing = targetEls.filter((el) => !leaving.includes(el));
         for (const targetEl of departing ? [] : writing) {
@@ -11428,7 +11423,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         if (arriving.length > 0) {
           void $.present(arriving, "show");
         }
-        const request = $.onLine(
+        const request = $.onBeat(
           WriteImageMessage.type.request({
             target,
             instructions: sequence ? this.resolve(sequence, instant, view, targetEls[0]?.name) : [],
@@ -11446,10 +11441,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
                 sequence?.some((e) => e.control === "animate" || timed(e)),
               )),
         );
-        if ($._collectingLinePictures && !$._lineTimed.has(request)) {
-          $.supersedeLinePictures(targetEls);
-        } else if ($._collectingLinePictures) {
-          $._linePictures?.push({
+        if ($._collectingBeatPictures && !$._beatTimed.has(request)) {
+          $.supersedeBeatPictures(targetEls);
+        } else if ($._collectingBeatPictures) {
+          $._beatPictures?.push({
             elements: writing,
             write: WriteImageMessage.type.request({
               target,
@@ -11458,7 +11453,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             }),
           });
         }
-        const written = request.params.bends && !$._compose ? $.emitBend(request, line) : $.emitSettled(request);
+        const written = request.params.bends && !$._compose ? $.emitBend(request, beat) : $.emitSettled(request);
         if (exit) {
           const report = $._exitReports.get(request);
           void (report ? $.settled(request.method, report) : written).then(() =>
@@ -11604,7 +11599,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         instant: boolean,
         bends: boolean,
         departing = false,
-        line?: number,
+        beat?: number,
       ) {
         if (!picture) {
           if (!$.pictureShown(before)) {
@@ -11618,7 +11613,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         const view = this.viewAfter(before);
         const sequence: ImageInstruction[] = [{ control: "show", assets: [picture], speaker: "" }];
         if (!$.context?.system?.simulating) {
-          await this.applyChanges(target, sequence, instant, undefined, view, false, [element], bends, departing, line);
+          await this.applyChanges(target, sequence, instant, undefined, view, false, [element], bends, departing, beat);
         }
       }
     }
@@ -12125,7 +12120,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
       protected _presented?: { instant: boolean; time?: number; lag?: number };
 
-      protected _line?: StreamAheadLine;
+      protected _beat?: StreamAheadLine;
 
       protected _closing = new Map<string, StreamState>();
 
@@ -12152,7 +12147,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         this._reveals.clear();
         this._closing.clear();
         this._typing.clear();
-        this._line = undefined;
+        this._beat = undefined;
         for (const stream of Object.values($._state.streams ?? {})) {
           if (stream.next !== undefined) {
             continue;
@@ -12203,7 +12198,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           ),
         );
         const before = new Map([...ending.keys()].map((id) => [id, structuredClone(states[id]!)]));
-        this._line = aheadLine(instructions);
+        this._beat = aheadLine(instructions);
         for (const layout of $.openedLayoutsAfter(events)) {
           const own = events.filter((event) => event.name === layout);
           const closed = own.some((event) => event.control === LayoutVerb.close);
@@ -12588,7 +12583,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
               $.isWithin(el, host) &&
               !others.some((other) => $.isWithin(el, other)));
           const claimed = new Set<Element>();
-          const lines = this._line ? [this._line, ...ahead] : ahead;
+          const lines = this._beat ? [this._beat, ...ahead] : ahead;
           const first = lines.length - ahead.length;
           for (const [index, { text, ...line }] of lines.entries()) {
             for (const [target, events] of Object.entries(text)) {
@@ -12827,14 +12822,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         );
         let shown = restarted ? 0 : mount.entries.length;
         if (restarted) {
-          const line = $.composingLine();
-          const carried = this.carryOver(mount, entries, signatures, line);
-          if (line && carried.waits) {
+          const beat = $.composingBeat();
+          const carried = this.carryOver(mount, entries, signatures, beat);
+          if (beat && carried.waits) {
             const origins =
               arriving && !instant && $.moving()
                 ? this.holdOrigins(mount, entries.slice(0, entries.length - (presented ? (stream?.reserved ?? 0) : 0)))
                 : new Set<Element>();
-            this.enterAfterLeave(line, mount, (settled) => {
+            this.enterAfterLeave(beat, mount, (settled) => {
               const shownNow = settled ? { instant: true } : (this._presented ?? presented);
               const growing = mount.growing?.reused ? mount.growing.index : undefined;
               mount.growing = undefined;
@@ -12988,7 +12983,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         mount: MountedStream,
         entries: readonly StreamEntry[],
         signatures: readonly string[],
-        line?: LineWait,
+        beat?: BeatWait,
       ): { kept: number; shown: number; waits: boolean; continues?: number } {
         const leading = entries.findIndex((entry) => !entry.carried);
         const count = leading < 0 ? entries.length : leading;
@@ -13008,7 +13003,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             leaving = true;
           }
         }
-        const waits = leaving && line !== undefined;
+        const waits = leaving && beat !== undefined;
         mount.entries.splice(0, mount.entries.length, ...views);
         mount.rendered.splice(0, mount.rendered.length, ...signatures.slice(0, views.length));
         const extended = views.length - 1;
@@ -13068,7 +13063,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
 
       protected enterAfterLeave(
-        line: LineWait,
+        beat: BeatWait,
         mount: MountedStream,
         resume: (settled: boolean) => void,
       ): void {
@@ -13084,8 +13079,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             return;
           }
           const composing = $._compose;
-          if (!settled && composing && !composing.line) {
-            composing.adopted = line;
+          if (!settled && composing && !composing.beat) {
+            composing.adopted = beat;
           }
           const entries = $._state.streams?.[mount.key]?.entries ?? [];
           mount.entries.forEach((view, index) => {
@@ -13095,12 +13090,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           });
           resume(settled);
         };
-        $.own(line, {
+        $.own(beat, {
           phase: "leave",
           removes: true,
           resumes: true,
           ahead: true,
-          start: () => ($.leavesEnded(line, new Set(), false) ?? Promise.resolve()).then(() => new Set<Element>()),
+          start: () => ($.leavesEnded(beat, new Set(), false) ?? Promise.resolve()).then(() => new Set<Element>()),
           finish: () => enter(false),
           settle: () => enter(true),
         });
@@ -13149,22 +13144,22 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           $.updateElement(root, { attributes: $.presenceMark(root, true) });
         }
         const joins = phase === "move";
-        const line = $.composingLine();
-        if (!line) {
+        const beat = $.composingBeat();
+        if (!beat) {
           if (joins) {
             this.unhide(view);
           }
           void $.present(roots, "show", undefined, null);
           return;
         }
-        $.own(line, {
+        $.own(beat, {
           phase,
           ahead: true,
           start: () => {
             if (joins) {
               this.unhide(view);
             }
-            return $.present($.collectNodes(view.group), "show", undefined, null, line);
+            return $.present($.collectNodes(view.group), "show", undefined, null, beat);
           },
           finish: () => {},
           settle: () => {
@@ -13311,7 +13306,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
       protected travelJoined(key: string, stream: StreamState): boolean {
         const entry = stream.joined;
-        if (!entry || !$._compose || !$.composingLine() || !$.moving()) {
+        if (!entry || !$._compose || !$.composingBeat() || !$.moving()) {
           return false;
         }
         let travels = false;
@@ -13395,12 +13390,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
       protected showReserved(view: StreamEntryView): void {
         const show = () => this.unhide(view);
-        const line = $.composingLine();
-        if (!line) {
+        const beat = $.composingBeat();
+        if (!beat) {
           show();
           return;
         }
-        $.own(line, {
+        $.own(beat, {
           phase: "arrive",
           start: () => {
             show();

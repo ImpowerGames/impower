@@ -30,8 +30,8 @@ Built-in animations, which follow `with`:
 - The structural `show` and `hide`: a `show` or `hide` line plays them as its
   own motion unless it names a transition with `using` (see
   [The line's own motion beside every `with`](#the-lines-own-motion-beside-every-with)).
-- For the built-in components: `tooltip_slide`, `tooltip_caret_slide` and
-  `progress_indeterminate`.
+- For the built-in components: `tooltipin`, `caretin` and
+  `progresssweep`.
 
 Built-in transitions, which follow `using`:
 

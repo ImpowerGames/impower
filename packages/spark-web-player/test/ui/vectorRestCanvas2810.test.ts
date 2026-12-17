@@ -12,6 +12,8 @@ import { MeasureFrame } from "../../src/app/utils/replicate";
 import type { SvgLayerRaster } from "../../src/app/morph/svgLayerFile";
 import { createDOMHarness, flushMicrotasks, untilShown } from "./domTestHarness";
 
+let beatNumber = 0;
+
 vi.setConfig({ testTimeout: 60_000 });
 
 const SOURCE = `layout main {
@@ -100,21 +102,21 @@ const raster = (src: string, width: number, height: number): SvgLayerRaster => (
 
 let cleanup: (() => void) | undefined;
 
-const clearBeatEntries = () => {
+const clearBatchEntries = () => {
   for (const entry of [...performance.getEntriesByType("mark"), ...performance.getEntriesByType("measure")]) {
-    if (entry.name.startsWith("beat ")) {
+    if (entry.name.startsWith("batch ")) {
       performance.clearMarks(entry.name);
       performance.clearMeasures(entry.name);
     }
   }
 };
 
-beforeEach(clearBeatEntries);
+beforeEach(clearBatchEntries);
 
 afterEach(() => {
   cleanup?.();
   cleanup = undefined;
-  clearBeatEntries();
+  clearBatchEntries();
 });
 
 async function until(check: () => boolean, what: string) {
@@ -224,9 +226,9 @@ async function setup(
   playback.placeholders = options.placeholders ?? true;
   const reports = vi.fn();
   playback.reportStill = reports;
-  const ui = h.ui as unknown as { applyBeat: (...args: unknown[]) => void };
-  const apply = ui.applyBeat.bind(h.ui);
-  ui.applyBeat = (...args: unknown[]) => {
+  const ui = h.ui as unknown as { applyBatch: (...args: unknown[]) => void };
+  const apply = ui.applyBatch.bind(h.ui);
+  ui.applyBatch = (...args: unknown[]) => {
     events.push("applied");
     apply(...args);
   };
@@ -234,8 +236,8 @@ async function setup(
   const beat = (writes: WriteImageParams[], line = 20, before: { method: string; params: unknown }[] = []) => {
     h.ui.onReceiveNotification({
       jsonrpc: "2.0",
-      method: "ui/beat",
-      params: {
+      method: "ui/batch",
+      params: { beat: ++beatNumber,
         messages: [
           ...before.map((message) => ({ jsonrpc: "2.0", id: `op-${++id}`, ...message })),
           ...writes.map((params) => ({ jsonrpc: "2.0", id: `write-${++id}`, method: "ui/write-image", params })),
@@ -246,7 +248,7 @@ async function setup(
   };
   const spanOf = (target: string) => (Array.from(h.overlay.querySelectorAll(`.${target} > .image > .instance`)) as HTMLElement[]).at(-1);
   const shadowOf = (target: string) => spanOf(target)?.querySelector(":scope > span.morph")?.shadowRoot ?? null;
-  const pending = () => (h.overlay as HTMLElement & { __sdBeat?: unknown }).__sdBeat !== undefined;
+  const pending = () => (h.overlay as HTMLElement & { __sdBatch?: unknown }).__sdBatch !== undefined;
   cleanup = () => {
     h.ui.onDispose();
     effect["getTiming"] = untimed;
@@ -2682,7 +2684,7 @@ describe("a picture's prepared drawings across ordered moves, restyles, rebuilds
   });
 });
 
-describe("a ui/ message outside a beat waits for the pending beat's pictures instead of declaring them late (I-3518)", () => {
+describe("a ui/ message outside a beat's batch waits for the pending beat's pictures instead of declaring them late (I-3518)", () => {
   const createIn = (parent: string | undefined, element: string, id: string) => ({
     jsonrpc: "2.0",
     id,
@@ -2702,7 +2704,7 @@ describe("a ui/ message outside a beat waits for the pending beat's pictures ins
 
   const draw = (held: Deferred) => held.resolve(raster(held.src, held.width, held.height));
 
-  test("a batch that arrives while a drawn picture's next picture is drawing keeps the drawn picture on screen, and applies once the beat fires", async () => {
+  test("a plain batch that arrives while a drawn picture's next picture is drawing keeps the drawn picture on screen, and applies once the beat fires", async () => {
     const t = await setup({ holdRasters: true, placeholders: true });
     t.beat([show("backdrop", "dusk", ["/src/dusk.svg"])], 60);
     await until(() => t.rasters.length === 1, "the first picture's raster");
@@ -2746,7 +2748,7 @@ describe("a ui/ message outside a beat waits for the pending beat's pictures ins
     expect(t.reports).not.toHaveBeenCalled();
   });
 
-  test("a batch that arrives while a beat's new element is veiled until its picture draws keeps the veil and the drawing", async () => {
+  test("a plain batch that arrives while a beat's new element is veiled until its picture draws keeps the veil and the drawing", async () => {
     const t = await setup({ holdRasters: true, placeholders: true });
     const stage = t.h.overlay.querySelector(".stage") as HTMLElement & { __sdId?: string };
     const settled = vi.spyOn(MeasureFrame.prototype, "settled").mockReturnValue(false);

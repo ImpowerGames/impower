@@ -436,32 +436,32 @@ The page draws every colour from five styles, so a game re-themes the whole page
 
 | Style | What it colours | Built-in value | Dark value |
 | --- | --- | --- | --- |
-| `paper` | The page's ground | `neutral_99` | `neutral_10` |
-| `ink` | The text | `slate_20` | `slate_90` |
-| `accent` | Speaker names and option buttons | `orange_30` | `orange_80` |
-| `muted` | Headings, the picked option and the line that ends the story | `slate_60` | `slate_70` |
-| `alert` | The line that ends the story when an error stopped it | `red_40` | `red_80` |
+| `paper` | The page's ground | `neutral99` | `neutral10` |
+| `ink` | The text | `slate20` | `slate90` |
+| `accent` | Speaker names and option buttons | `orange30` | `orange80` |
+| `muted` | Headings, the picked option and the line that ends the story | `slate60` | `slate70` |
+| `alert` | The line that ends the story when an error stopped it | `red40` | `red80` |
 
 ```sparkdown
 define style.paper {
-  background_color = "slate_10"
+  background_color = "slate10"
   color_scheme = "dark"
 }
 
 define style.ink {
-  text_color = "slate_95"
+  text_color = "slate95"
 }
 
 define style.accent {
-  text_color = "orange_80"
+  text_color = "orange80"
 }
 
 define style.muted {
-  text_color = "slate_70"
+  text_color = "slate70"
 }
 
 define style.alert {
-  text_color = "red_80"
+  text_color = "red80"
 }
 ```
 
@@ -487,9 +487,9 @@ Only styles with a dark variant change. Of the built-in styles, only these five 
 
 ```sparkdown
 define style.note {
-  text_color = "slate_30"
+  text_color = "slate30"
   (@theme(dark)) {
-    text_color = "slate_80"
+    text_color = "slate80"
   }
 }
 ```
@@ -717,7 +717,7 @@ define style.thanks {
 }
 
 define style.end_mark {
-  color = "sky_60"
+  color = "sky60"
 }
 ```
 
