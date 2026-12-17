@@ -120,9 +120,9 @@ host_record(new companion())
 
   test("a second define of one KIND.NAME is a duplicate named as KIND.NAME", () => {
     const { diagnostics } = compile(`define character.hero { }\n\ndefine character.hero { }\n${run("")}`);
-    const duplicates = diagnostics.map((d) => [d.line, d.severity, d.message.split(" already exists")[0]]);
-    expect(duplicates).toContainEqual([2, 1, "Duplicate identifier `character.hero`. A define named `character.hero`"]);
-    expect(duplicates.every(([line, , message]) => line === 2 && !String(message).includes("$"))).toBe(true);
+    expect(diagnostics.map((d) => [d.line, d.severity, d.message.split(" already exists")[0]])).toEqual([
+      [2, 1, "Duplicate identifier `character.hero`. A define named `character.hero`"],
+    ]);
   });
 
   test("new KIND.NAME() makes the kind a type name and leaves the define's name free", () => {

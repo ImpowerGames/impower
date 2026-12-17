@@ -944,7 +944,7 @@ describe("a naming collision", () => {
     const s = session({ [MAIN_URI]: text });
     expect(messages(s.program).filter((m) => m.includes("Duplicate identifier"))).toEqual([]);
     s.edit("scene MAIN", `${duplicate}scene MAIN`);
-    const reported = messages(s.program).filter((m) => m.includes("Duplicate identifier `raffles`"));
+    const reported = messages(s.program).filter((m) => m.includes("Duplicate identifier `character.raffles`"));
     expect(reported.length).toBeGreaterThan(0);
     expect(reported.some((m) => /line 1\b/.test(m))).toBe(true);
     expect(collisionLines(s.program)).toContain(text.split("\n").indexOf("scene MAIN"));
