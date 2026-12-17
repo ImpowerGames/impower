@@ -115,7 +115,6 @@ interface Entry {
   traits?: PictureFileTraits;
   trimmed?: TrimmedLayer;
   inspecting?: Promise<void>;
-  arriving?: boolean;
 }
 
 interface Tracked {
@@ -1043,7 +1042,7 @@ export class AssetCache {
         }
         this.maybeEvict();
         if (late && entry.inspecting) {
-          entry.arriving = true;
+          entry.givenUp = true;
         } else if (late && this._entries.get(entry.key) === entry) {
           this.settled(entry);
         }
@@ -1183,8 +1182,7 @@ export class AssetCache {
     }
     entry.inspecting = this.inspect(entry).then((file) => {
       entry.inspecting = undefined;
-      const late = entry.givenUp || entry.arriving;
-      entry.arriving = false;
+      const late = entry.givenUp;
       if (this._entries.get(entry.key) !== entry || !entry.image) {
         file.trimmed?.image.close?.();
         return;

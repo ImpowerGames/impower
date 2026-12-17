@@ -689,8 +689,8 @@ describe("a picture whose file arrives after its line stopped waiting for it sho
     return { cache, arrive, fail, listening: () => listeners.size };
   }
 
-  async function lateSetup(previewing: boolean, files: string[] = [FILE], failed: string[] = []) {
-    const t = await setup();
+  async function lateSetup(previewing: boolean, files: string[] = [FILE], failed: string[] = [], options: Parameters<typeof setup>[0] = {}) {
+    const t = await setup(options);
     t.app.previewing = previewing;
     t.playback.setEnabled(!previewing);
     const late = lateFiles(files, failed);
@@ -712,6 +712,15 @@ describe("a picture whose file arrives after its line stopped waiting for it sho
     };
     return { ...t, ...late, applied, spans, root, state, samples };
   }
+
+  const watchSwaps = (t: { pictureOf: (name: "image") => Element | undefined }, from: Element | undefined) => {
+    const replaced = new Set<Element>();
+    const watcher = setInterval(() => {
+      const shown = t.pictureOf("image");
+      if (shown && shown !== from) replaced.add(shown);
+    }, 1);
+    return { replaced, stop: () => clearInterval(watcher) };
+  };
 
   test.each([
     ["the stopped preview", true],
@@ -767,16 +776,12 @@ describe("a picture whose file arrives after its line stopped waiting for it sho
     expect(t.pictureOf("image")).toBe(placeheld);
     expect(t.state()).toBe("1 loading");
 
-    const replaced = new Set<Element>();
-    const watcher = setInterval(() => {
-      const shown = t.pictureOf("image");
-      if (shown && shown !== placeheld) replaced.add(shown);
-    }, 1);
+    const swaps = watchSwaps(t, placeheld);
     t.arrive(SECOND);
     await until(() => t.state() === "1 canvas", "the line shown again with its picture");
     await new Promise((resolve) => setTimeout(resolve, 100));
-    clearInterval(watcher);
-    expect(replaced.size).toBe(1);
+    swaps.stop();
+    expect(swaps.replaced.size).toBe(1);
     expect(t.applied()).toBe(1);
   });
 
@@ -784,18 +789,13 @@ describe("a picture whose file arrives after its line stopped waiting for it sho
     const t = await lateSetup(true, [FILE, SECOND]);
     t.beat([showFiles("nova-stuck", 1, [FILE, SECOND])], 21);
     await until(() => t.state() === "1 loading", "the line with the placeholder");
-    const placeheld = t.pictureOf("image");
-    const replaced = new Set<Element>();
-    const watcher = setInterval(() => {
-      const shown = t.pictureOf("image");
-      if (shown && shown !== placeheld) replaced.add(shown);
-    }, 1);
+    const swaps = watchSwaps(t, t.pictureOf("image"));
     t.arrive(FILE);
     t.arrive(SECOND);
     await until(() => t.state() === "1 canvas", "the line shown again with its picture");
     await new Promise((resolve) => setTimeout(resolve, 100));
-    clearInterval(watcher);
-    expect(replaced.size).toBe(1);
+    swaps.stop();
+    expect(swaps.replaced.size).toBe(1);
   });
 
   test("the placeholder of a file still loading says so, and the one of a file that failed says it could not be read", async () => {
@@ -848,15 +848,6 @@ describe("a picture whose file arrives after its line stopped waiting for it sho
     expect(applied()).toBe(1);
     cache.dispose();
   });
-
-  const watchSwaps = (t: { pictureOf: (name: "image") => Element | undefined }, from: Element | undefined) => {
-    const replaced = new Set<Element>();
-    const watcher = setInterval(() => {
-      const shown = t.pictureOf("image");
-      if (shown && shown !== from) replaced.add(shown);
-    }, 1);
-    return { replaced, stop: () => clearInterval(watcher) };
-  };
 
   test("a file that fails after the line stopped waiting turns its placeholder from still loading to could not be read", async () => {
     const t = await lateSetup(true);
@@ -911,6 +902,24 @@ describe("a picture whose file arrives after its line stopped waiting for it sho
     expect(t.listening()).toBe(1);
     t.arrive(FILE);
     await until(() => t.state() === "1 canvas", "the line shown again");
+  });
+
+  test("a new manager taking over the overlay while the arrived picture is still drawing shows the line again", async () => {
+    let held = false;
+    const finishes: (() => void)[] = [];
+    const t = await lateSetup(true, [FILE], [], {
+      load: (src) => (held ? new Promise((resolve) => finishes.push(() => resolve(vector(src)))) : Promise.resolve(vector(src))),
+    });
+    t.beat([show("nova-stuck", 1)], 21);
+    await until(() => t.state() === "1 loading", "the line with the placeholder");
+    held = true;
+    t.arrive(FILE);
+    await until(() => finishes.length > 0, "the arrived picture drawing");
+    await t.fresh();
+    held = false;
+    for (const finish of finishes) finish();
+    await until(() => t.state() === "1 canvas", "the line shown again");
+    expect(t.applied()).toBe(1);
   });
 
   test("a manager that is disposed stops listening for arrivals", async () => {

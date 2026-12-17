@@ -974,7 +974,8 @@ export default class UIManager extends Manager {
       };
     }
     const cache = this.app.assets?.cache ?? this.app.assetCache;
-    if (cache && overlay && (leftOutOf.get(overlay)?.srcs.size ?? 0) > 0) {
+    const leftOut = overlay && leftOutOf.get(overlay);
+    if (cache && leftOut && (leftOut.srcs.size > 0 || leftOut.redraws.size > 0)) {
       this.watchSettles(cache);
       this.scheduleReshow();
     }

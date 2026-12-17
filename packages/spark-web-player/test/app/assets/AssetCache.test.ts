@@ -48,10 +48,14 @@ class FakeImage implements ImageTarget {
 
 const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
-const makeCache = (options?: ConstructorParameters<typeof AssetCache>[1]) => {
+const makeCache = (
+  options?: ConstructorParameters<typeof AssetCache>[1],
+  deps: Omit<ConstructorParameters<typeof AssetCache>[0], "createImage"> = {},
+) => {
   const created: FakeImage[] = [];
   const cache = new AssetCache(
-    { createImage: () => {
+    { ...deps,
+      createImage: () => {
         const img = new FakeImage();
         created.push(img);
         return img;
@@ -384,6 +388,28 @@ describe("AssetCache", () => {
     cache.giveUp("preview:2");
     await finish(later.src);
     expect(arrived).toEqual([slow!.src]);
+  });
+
+  it("still counts a file an update waited out as given up while its late second read for a layered picture is pending, and tells its listeners when that read answers", async () => {
+    let answer = () => {};
+    const { cache, find } = makeCache(undefined, {
+      inspectImage: () => new Promise((resolve) => (answer = () => resolve({ animated: false, profile: false }))),
+    });
+    const plain = image("/file:/layer.png?v=1");
+    const settled: string[] = [];
+    cache.onSettle((key) => settled.push(key));
+    void cache.request([plain], 0, "line:1");
+    find(plain.src)!.finishLoad();
+    void cache.request([{ ...plain, layer: true }], 0, "preview:1");
+    cache.giveUp("preview:1");
+    await settle();
+    expect(cache.isResident(plain.src)).toBe(true);
+    expect(cache.hasGivenUp(plain.src)).toBe(true);
+    expect(settled).toEqual([]);
+    answer();
+    await settle();
+    expect(cache.hasGivenUp(plain.src)).toBe(false);
+    expect(settled).toEqual([plain.src]);
   });
 
   it("tells its listeners once when a file an update waited out fails for good", async () => {
