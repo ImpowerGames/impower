@@ -39,9 +39,7 @@ text.source.sparkdown [0..382]
  │       ├─ punctuation.whitespace.optional.sd [79..80]: " "
  │       ├─ string.quoted.double.luau [80..90]
  │       │   ├─ punctuation.definition.string.double.begin.sd [80..81]: "\""
- │       │   ├─ markup.raw.text.sd [81..86]: "slate"
- │       │   ├─ markup.raw.punctuation.sd [86..87]: "_"
- │       │   ├─ markup.raw.text.sd [87..89]: "50"
+ │       │   ├─ markup.raw.text.sd [81..89]: "slate_50"
  │       │   └─ punctuation.definition.string.double.end.sd [89..90]: "\""
  │       ├─ punctuation.whitespace.extra.sd [90..91]: " "
  │       └─ punctuation.definition.template-expression.end.sd [91..92]: "}"
@@ -105,9 +103,7 @@ text.source.sparkdown [0..382]
  │       ├─ punctuation.whitespace.optional.sd [198..199]: " "
  │       └─ string.quoted.double.luau [199..207]
  │           ├─ punctuation.definition.string.double.begin.sd [199..200]: "\""
- │           ├─ markup.raw.text.sd [200..203]: "sky"
- │           ├─ markup.raw.punctuation.sd [203..204]: "_"
- │           ├─ markup.raw.text.sd [204..206]: "50"
+ │           ├─ markup.raw.text.sd [200..206]: "sky_50"
  │           └─ punctuation.definition.string.double.end.sd [206..207]: "\""
  ├─ Newline [207..208]: "\n"
  ├─ meta.function.luau [208..211]
@@ -138,8 +134,8 @@ text.source.sparkdown [0..382]
  │       ├─ punctuation.whitespace.optional.sd [246..247]: " "
  │       └─ string.quoted.double.luau [247..253]
  │           ├─ punctuation.definition.string.double.begin.sd [247..248]: "\""
- │           ├─ markup.raw.text.sd [248..251]: "100"
- │           ├─ markup.raw.punctuation.sd [251..252]: "%"
+ │           ├─ constant.numeric.amount.sd [248..251]: "100"
+ │           ├─ constant.numeric.unit.sd [251..252]: "%"
  │           └─ punctuation.definition.string.double.end.sd [252..253]: "\""
  ├─ Newline [253..254]: "\n"
  ├─ meta.function.luau [254..289]
@@ -160,7 +156,8 @@ text.source.sparkdown [0..382]
  │       ├─ punctuation.whitespace.optional.sd [280..281]: " "
  │       ├─ string.quoted.double.luau [281..287]
  │       │   ├─ punctuation.definition.string.double.begin.sd [281..282]: "\""
- │       │   ├─ markup.raw.text.sd [282..286]: "12px"
+ │       │   ├─ constant.numeric.amount.sd [282..284]: "12"
+ │       │   ├─ constant.numeric.unit.sd [284..286]: "px"
  │       │   └─ punctuation.definition.string.double.end.sd [286..287]: "\""
  │       ├─ punctuation.whitespace.extra.sd [287..288]: " "
  │       └─ punctuation.definition.template-expression.end.sd [288..289]: "}"

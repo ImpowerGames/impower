@@ -123,9 +123,7 @@ text.source.sparkdown [0..251]
  │       ├─ punctuation.whitespace.extra.sd [204..205]: " "
  │       ├─ string.quoted.double.luau [205..220]
  │       │   ├─ punctuation.definition.string.double.begin.sd [205..206]: "\""
- │       │   ├─ markup.raw.text.sd [206..213]: "eyelash"
- │       │   ├─ markup.raw.punctuation.sd [213..214]: "-"
- │       │   ├─ markup.raw.text.sd [214..219]: "right"
+ │       │   ├─ markup.raw.text.sd [206..219]: "eyelash-right"
  │       │   └─ punctuation.definition.string.double.end.sd [219..220]: "\""
  │       ├─ punctuation.whitespace.extra.sd [220..221]: " "
  │       ├─ punctuation.definition.template-expression.end.sd [221..222]: "}"

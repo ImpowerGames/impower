@@ -18,8 +18,8 @@ text.source.sparkdown [0..59]
  │       ├─ punctuation.whitespace.optional.sd [27..28]: " "
  │       └─ string.quoted.double.luau [28..33]
  │           ├─ punctuation.definition.string.double.begin.sd [28..29]: "\""
- │           ├─ markup.raw.text.sd [29..31]: "60"
- │           ├─ markup.raw.punctuation.sd [31..32]: "%"
+ │           ├─ constant.numeric.amount.sd [29..31]: "60"
+ │           ├─ constant.numeric.unit.sd [31..32]: "%"
  │           └─ punctuation.definition.string.double.end.sd [32..33]: "\""
  ├─ Newline [33..34]: "\n"
  ├─ meta.function.luau [34..43]

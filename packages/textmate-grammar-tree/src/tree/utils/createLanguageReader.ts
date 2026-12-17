@@ -79,20 +79,20 @@ export const createLanguageReader = (
 ): LanguageReader => {
   const keys = Object.keys(embeddedLanguages).sort().reverse();
   const loadedTypes = grammar.loadedTypes;
-  const nameByNode = new Map<string, string>();
+  const nameByNode = new Map<number, string>();
   for (let i = 0; i < loadedTypes; i++) {
     const node = grammar.nodes[i]!;
     const { name } = node.props;
-    if (typeof name === "string") nameByNode.set(node.typeId, name);
+    if (typeof name === "string") nameByNode.set(node.typeIndex, name);
   }
-  const languageByNode = new Map<string, string | null>();
+  const languageByNode = new Map<number, string | null>();
   const languageByExpandedType = new WeakMap<NodeType, string | null>();
   const languageOf = (scopeName: string | undefined): string | null =>
     scopeName === undefined
       ? null
       : (languageOfScopeName(scopeName, keys, embeddedLanguages) ?? null);
   const scope = (type: NodeType): string | undefined =>
-    type.id >= loadedTypes ? expandedScopeOf(type) : nameByNode.get(type.name);
+    type.id >= loadedTypes ? expandedScopeOf(type) : nameByNode.get(type.id);
   const languageOfNode = (type: NodeType): string | null => {
     if (type.id >= loadedTypes) {
       const cached = languageByExpandedType.get(type);
@@ -101,10 +101,10 @@ export const createLanguageReader = (
       languageByExpandedType.set(type, language);
       return language;
     }
-    const cached = languageByNode.get(type.name);
+    const cached = languageByNode.get(type.id);
     if (cached !== undefined) return cached;
-    const language = languageOf(nameByNode.get(type.name));
-    languageByNode.set(type.name, language);
+    const language = languageOf(nameByNode.get(type.id));
+    languageByNode.set(type.id, language);
     return language;
   };
   const character: LanguageReader["character"] = (

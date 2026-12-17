@@ -43,9 +43,7 @@ text.source.sparkdown [0..205]
  │       ├─ punctuation.whitespace.optional.sd [83..84]: " "
  │       ├─ string.quoted.double.luau [84..89]
  │       │   ├─ punctuation.definition.string.double.begin.sd [84..85]: "\""
- │       │   ├─ markup.raw.text.sd [85..86]: "0"
- │       │   ├─ markup.raw.punctuation.sd [86..87]: "."
- │       │   ├─ markup.raw.text.sd [87..88]: "4"
+ │       │   ├─ constant.numeric.sd [85..88]: "0.4"
  │       │   └─ punctuation.definition.string.double.end.sd [88..89]: "\""
  │       ├─ punctuation.whitespace.extra.sd [89..90]: " "
  │       └─ punctuation.definition.template-expression.end.sd [90..91]: "}"
