@@ -433,15 +433,15 @@ describe("names in a list (#1292)", () => {
     ],
     [
       "a define's method",
-      "define thing.box {\n  sum()\n    local a, const = 1, 2\n    return a + const\n  end\n}\nscene start\n  Go.\nend\n",
+      "define character.box {\n  sum()\n    local a, const = 1, 2\n    return a + const\n  end\n}\nscene start\n  Go.\nend\n",
     ],
     [
       "a define's method declaring a const",
-      "define thing.box {\n  sum()\n    const a, const = 1, 2\n    return a + const\n  end\n}\nscene start\n  Go.\nend\n",
+      "define character.box {\n  sum()\n    const a, const = 1, 2\n    return a + const\n  end\n}\nscene start\n  Go.\nend\n",
     ],
     [
       "a define's function-valued property",
-      "define thing.box {\n  sum = function()\n    local a, const = 1, 2\n    return a + const\n  end\n}\nscene start\n  Go.\nend\n",
+      "define character.box {\n  sum = function()\n    local a, const = 1, 2\n    return a + const\n  end\n}\nscene start\n  Go.\nend\n",
     ],
     [
       "a Sparkle handler",
@@ -585,8 +585,8 @@ describe("a function's `const` errors in every place Luau is read", () => {
     ["a function", "function f()\n  const a = 1\n  a = 2\n  return a\nend\nscene start\n  Go {f()}.\nend\n", REASSIGNED],
     ["a function value in an interpolation", "scene start\n  Go {(function() const a = 1; a = 2; return a end)()}.\nend\n", REASSIGNED],
     ["a function value in an interpolation, with a value missing", "scene start\n  Go {(function() const a, b = 1; return a end)()}.\nend\n", MISSING],
-    ["a define's method", "define thing.box {\n  sum()\n    const a = 1\n    a = 2\n    return a\n  end\n}\nscene start\n  Go.\nend\n", REASSIGNED],
-    ["a define's function-valued property", "define thing.box {\n  sum = function()\n    const a = 1\n    a = 2\n    return a\n  end\n}\nscene start\n  Go.\nend\n", REASSIGNED],
+    ["a define's method", "define character.box {\n  sum()\n    const a = 1\n    a = 2\n    return a\n  end\n}\nscene start\n  Go.\nend\n", REASSIGNED],
+    ["a define's function-valued property", "define character.box {\n  sum = function()\n    const a = 1\n    a = 2\n    return a\n  end\n}\nscene start\n  Go.\nend\n", REASSIGNED],
     ["a Sparkle handler", "store g = 0\nlayout form {\n  button \"Go\" @click={ const a = 1 a = 2 g = a }\n}\nscene start\n  Value {g}.\nend\n", REASSIGNED],
     ["a function statement over the const", "function f()\n  const a = 1\n  function a() end\n  return 1\nend\nscene start\n  Go {f()}.\nend\n", REASSIGNED],
     [

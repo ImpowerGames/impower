@@ -124,19 +124,19 @@ define companion.O {
 
   test("scoped leaf instance + new-instance of a type both survive one round-trip", () => {
     const { errors, recorded } = roundTrip(
-      `companion.O.trust = 1
-inst = new companion()
+      `character.O.trust = 1
+inst = new character.companion()
 inst.trust = 9`,
-      `host_record(companion.O.trust)
-host_record(companion.O.name)
+      `host_record(character.O.trust)
 host_record(character.O.name)
+host_record(rawget(character.companion, "O") == nil)
 host_record(inst.trust)
-host_record(rawequal(getmetatable(inst).__index, companion))`,
+host_record(rawequal(getmetatable(inst).__index, character.companion))`,
       `
 define character.companion {
   store trust = 5
 }
-define companion.O {
+define character.O as companion {
   name = "Orion"
 }
 `,
@@ -145,7 +145,7 @@ define companion.O {
     expect(recorded).toEqual([
       1,
       "Orion",
-      "Orion",
+      true,
       9,
       true,
     ]);
