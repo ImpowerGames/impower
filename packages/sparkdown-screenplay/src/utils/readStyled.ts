@@ -5,7 +5,7 @@ import {
   spanTags,
   writePartRange,
 } from "../../../sparkdown/src/compiler/lower/utils/displaySpans";
-import { appendPart, compileTag, type CompiledTag, type PrintedPart } from "../../../sparkdown/src/display/storyParts";
+import { appendPart, compileTag, type CompiledTag, type PrintedPart, type StoryPart } from "../../../sparkdown/src/display/storyParts";
 import { readStoryTag } from "../../../sparkdown/src/display/storyTags";
 import { isPrintedTag } from "./styleText";
 import { styledLength } from "./styledParts";
@@ -37,12 +37,12 @@ const applyTag = (open: OpenTag[], content: string): OpenTag[] => {
 const tagContent = (tag: CompiledTag): string =>
   tag.closes ? `/${tag.name}` : tag.argument !== undefined ? `${tag.name}=${tag.argument}` : tag.name;
 
-const tagPart = (content: string): PrintedPart[] => {
+const tagPart = (content: string): StoryPart[] => {
   const tag = compileTag(content);
   return tag ? [{ kind: "tag", tag }] : [];
 };
 
-const restoringParts = (open: readonly OpenTag[], restored: readonly OpenTag[]): PrintedPart[] => [
+const restoringParts = (open: readonly OpenTag[], restored: readonly OpenTag[]): StoryPart[] => [
   ...open
     .filter((entry) => !restored.includes(entry))
     .reverse()

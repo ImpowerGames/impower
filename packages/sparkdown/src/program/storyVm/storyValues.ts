@@ -1,7 +1,7 @@
 import { tableFromPairs } from "../../runtime/evaluation";
 import type { InkObject } from "../../runtime/Object";
 import type { VmContext } from "../../runtime/VmContext";
-import type { StoryPart } from "../../display/storyParts";
+import { canonicalParts, deepFreeze, type StoryPart } from "../../display/storyParts";
 import { PartsValue } from "../../runtime/PartsValue";
 import { stdLibMarkerMapName } from "../../runtime/StdLibMarker";
 import {
@@ -169,6 +169,9 @@ export const refOut = (value: InkObject | null | undefined, refs: StoryRefs): Va
   if (isStoryTable(one)) {
     return { kind: "table", table: refs.tableId(one) };
   }
+  if (one instanceof PartsValue) {
+    return { kind: "text", text: copyParts(one.parts) };
+  }
   return { kind: "value", value: scalarOf(one) ?? null };
 };
 
@@ -195,6 +198,10 @@ export const argumentIn = (
   switch (argument.kind) {
     case "value":
       return copyIn(argument.value, context);
+    case "text": {
+      const parts = canonicalParts(argument.text);
+      return parts ? new PartsValue(deepFreeze(parts)) : null;
+    }
     case "table":
       return targets.table(argument.table);
     case "function":

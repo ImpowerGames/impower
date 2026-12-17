@@ -3801,7 +3801,7 @@ class Parser {
     const expressions = stringPartNodes(node, STORY_TEXT_INTERPOLATION).map((child) => this.interpolation(child, false).expr);
     const end = findChildByName(node, `${STORY_TEXT_LITERAL}_end`);
     if (!end || !/`/.test(this.ctx.text.slice(end.from, end.to))) {
-      return this.reportExprError(token.location, expressions, "Malformed story text; did you forget to add a '`'?");
+      return this.reportStringError(token.location, expressions, "Malformed story text; did you forget to add a '`'?");
     }
     const source: SparkdownSource = { name: node.name, from: node.from, to: node.to, node };
     return new AstExprSparkdownStoryText(token.location, expressions, source);

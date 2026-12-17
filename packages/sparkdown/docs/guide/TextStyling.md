@@ -111,3 +111,33 @@ A typewriter named after a variant can set its own scales for that variant's lin
 ## 23.5 In the screenplay
 
 The screenplay prints bold, italic, underlined, struck-through and centred text from both marks and tags. Wavy and shaky text, and the pacing tags, print as plain text.
+
+## 23.6 Story text in code
+
+A value a script computes shows as it is written. When a line shows `{name}`, a `*`, a `<b>` or a `[[show portrait hero]]` inside `name` is text: it neither styles the line nor shows a picture. The same holds for what `print` writes and for every quoted string.
+
+To build text with marks, tags and directives in code, write a story-text literal: `@` and a pair of backticks around the text, written as a line is.
+
+```sparkdown
+store badge = @`<color=amber_60>*WANTED*</color>`
+store reveal = @`[[show portrait bunny]]`
+
+scene start
+  The poster reads {badge}.
+  The room {reveal}spins.
+end
+```
+
+The editor colours and checks a literal's text as it does a line's: an unknown tag or a missing picture in it is reported, and the pictures and sounds it names load with the scene that shows it. A `{ }` inside it shows a value, written as it is. A literal is one line's text, so `>`, `>>` and `->` inside it are text, and a backtick ends it; write `` \` `` for a backtick.
+
+A literal joins with `..`, `table.concat` and `:concat`, with strings and numbers too, into another literal's text. Two literals are equal when they show the same text with the same marks and tags, and never equal to a string. `#` counts the characters it shows, and `tostring`, `string.format("%s", …)` and a quoted string's `{ }` give the text it shows. Functions that work on a string's characters, such as `string.upper`, take a string: pass `tostring(x)`.
+
+A character's `name` can be a literal, and a cue that spells the name it shows finds that character:
+
+```sparkdown
+define mia as character with
+  name = @`<color=red>MIA</color>`
+end
+```
+
+A literal also styles a layout's `text {x}`, and a stored literal is kept in a save.

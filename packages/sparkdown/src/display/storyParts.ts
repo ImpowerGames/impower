@@ -188,10 +188,10 @@ export function trimParts<P extends PrintedPart>(
 }
 
 export function trimmedCounts(
-  parts: StoryText,
+  parts: readonly PrintedPart[],
   { start = true, end = true }: { start?: boolean; end?: boolean } = {},
 ): { lead: number; trail: number } {
-  const count = (ordered: StoryText, edge: RegExp): number => {
+  const count = (ordered: readonly PrintedPart[], edge: RegExp): number => {
     let trimmed = 0;
     for (const part of ordered) {
       if (part.kind === "tag") continue;

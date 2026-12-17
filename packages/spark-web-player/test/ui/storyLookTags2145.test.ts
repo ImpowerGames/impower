@@ -15,7 +15,7 @@ async function letterStyles(line: string): Promise<[string, CSSStyleDeclaration]
 }
 
 async function letters(line: string) {
-  const src = `store nickname = "<b>Ace"\n\nscene start\n  HERO: ${line}\nend\n`;
+  const src = `store nickname = @\`<b>Ace\`\n\nscene start\n  HERO: ${line}\nend\n`;
   const at = src.split("\n").findIndex((l) => l.includes(line));
   const h = createDOMHarness(src, at, { compose: true });
   await h.ready;

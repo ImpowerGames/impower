@@ -115,7 +115,7 @@ describe("a cue's directive runs at its boundaries (I-3275)", () => {
   });
 
   test.each([
-    ["a value", 'store louder = "*louder*"', "({louder})", "(louder)", "louder"],
+    ["a story-text value", "store louder = @`*louder*`", "({louder})", "(louder)", "louder"],
     ["a raw span", "", "(`a\\b`)", "(a\\b)", ""],
     ["a span", "", "(*louder*)", "(louder)", "louder"],
   ])("a parenthetical line written with %s keeps its runs when it carries on a box", async (_label, prelude, line, shown, strong) => {
@@ -163,7 +163,7 @@ describe("a cue's directive runs at its boundaries (I-3275)", () => {
     ["a line break", "", "First. <br>.."],
     ["a glued line holding only a tag", "", "First. ..\n  .. <wait=0>.."],
     ["a glued line holding only an empty value", 'store empty = ""', "First. ..\n  .. {empty}.."],
-    ["a value ending in a directive and a space", 'store shown = "[[show illustration picture]] "', "First. {shown}.."],
+    ["a story-text value ending in a directive and a space", "store shown = @`[[show illustration picture]] `", "First. {shown}.."],
     ["a written line break", "", "First.\\ .."],
     ["a space and a written line break", "", "First. \\ .."],
     ["a value holding a line break", 'store nl = "\\n"', "First.{nl}.."],
@@ -264,10 +264,10 @@ describe("a cue's directive runs at its boundaries (I-3275)", () => {
   });
 
   test.each([
-    ["a value holding a directive", 'store d = "[[show illustration picture]]"', "{d}\n    second."],
-    ["a value holding a directive and the next line", 'store d = "[[show illustration picture]]\\nsecond."', "{d}"],
-    ["a value holding a directive, above a directive line", 'store d = "[[show illustration picture]]"', "{d}\n    [[show illustration picture]]\n    second."],
-    ["a directive, above a value holding a directive", 'store d = "[[show illustration picture]]"', "[[show illustration picture]]\n    {d}\n    second."],
+    ["a story-text value holding a directive", "store d = @`[[show illustration picture]]`", "{d}\n    second."],
+    ["a story-text value holding a directive and the next line", "store d = @`[[show illustration picture]]\\ second.`", "{d}"],
+    ["a story-text value holding a directive, above a directive line", "store d = @`[[show illustration picture]]`", "{d}\n    [[show illustration picture]]\n    second."],
+    ["a directive, above a story-text value holding a directive", "store d = @`[[show illustration picture]]`", "[[show illustration picture]]\n    {d}\n    second."],
   ])("a continuation whose first lines hold only %s adds no line break", async (_label, prelude, rest) => {
     const { beats } = await playCarried(`${prelude}\nscene start\n  ADA:\n    First. .. >\n    .. ${rest}\nend\n`, 2);
     expect(beats.map((beat) => text(beat, "dialogue"))).toEqual(["First.", "First. second."]);
@@ -342,9 +342,9 @@ describe("a cue's directive runs at its boundaries (I-3275)", () => {
     expect(bold(carried[1])).toBe(bold(glued));
   });
 
-  test("a choice whose value holds a directive notices its picture once on the menu and once on its echo", async () => {
+  test("a choice whose story-text value holds a directive notices its picture once on the menu and once on its echo", async () => {
     const harness = createHarness(
-      `${DEFINITIONS}\n\nstore pic = "[[show illustration picture]] "\n\nscene start\n  choose\n    * ADA: {pic}Pick the lock\n  end\n  done\nend\n`,
+      `${DEFINITIONS}\n\nstore pic = @\`[[show illustration picture]] \`\n\nscene start\n  choose\n    * ADA: {pic}Pick the lock\n  end\n  done\nend\n`,
     );
     await harness.ready;
     expect(harness.errors).toEqual([]);

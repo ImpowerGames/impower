@@ -66,7 +66,7 @@ export class StoryRefs {
   }
 
   hold(ref: ValueRef): boolean {
-    if (ref.kind === "value") {
+    if (ref.kind === "value" || ref.kind === "text") {
       return true;
     }
     const id = ref.kind === "table" ? ref.table : ref.function;
@@ -84,7 +84,7 @@ export class StoryRefs {
   }
 
   release(ref: ValueRef): void {
-    if (ref.kind === "value") {
+    if (ref.kind === "value" || ref.kind === "text") {
       return;
     }
     const id = ref.kind === "table" ? ref.table : ref.function;

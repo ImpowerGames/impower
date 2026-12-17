@@ -11,6 +11,8 @@ import {
   isLuauTruthy,
 } from "./Value";
 import { StoryException, luauRuntimeError } from "./StoryException";
+import { PartsValue } from "./PartsValue";
+import { joinedStoryText, sameStoryText, storyTextLength } from "./storyTextValues";
 import { Void } from "./Void";
 import { InkObject } from "./Object";
 import {
@@ -284,6 +286,19 @@ export class NativeFunctionCall extends InkObject {
       return this._typelessOp(parameters);
     }
 
+    if (
+      parameters.length === 2 &&
+      parameters[0] instanceof PartsValue &&
+      parameters[1] instanceof PartsValue &&
+      (this.name === NativeFunctionCall.Equal || this.name === NativeFunctionCall.NotEquals)
+    ) {
+      return new BoolValue(sameStoryText(parameters[0], parameters[1]) === (this.name === NativeFunctionCall.Equal));
+    }
+
+    if (parameters.length === 1 && parameters[0] instanceof PartsValue && this.name === NativeFunctionCall.Length) {
+      return new IntValue(storyTextLength(parameters[0]));
+    }
+
     if (parameters.length === 2) {
       const aIsNull = parameters[0] instanceof NullValue;
       const bIsNull = parameters[1] instanceof NullValue;
@@ -510,6 +525,8 @@ export class NativeFunctionCall extends InkObject {
       this.AddTypelessOp(this.And, 2, ([x, y]) => (isLuauTruthy(x) ? y! : x!));
       this.AddTypelessOp(this.Or, 2, ([x, y]) => (isLuauTruthy(x) ? x! : y!));
       this.AddTypelessOp(this.Concat, 2, ([x, y]) => {
+        const joined = joinedStoryText([x, y], luauNumberToString);
+        if (joined) return joined;
         const l = luauConcatOperand(x);
         const r = luauConcatOperand(y);
         if (l === null || r === null) {

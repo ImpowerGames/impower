@@ -380,7 +380,9 @@ export class CasePlayer {
     return (ref) =>
       ref.kind === "value"
         ? { kind: "value", value: toPlain(ref.value) }
-        : ref.kind === "table"
+        : ref.kind === "text"
+          ? { kind: "text", text: toPlain(ref.text as unknown as Value) }
+          : ref.kind === "table"
           ? { kind: "table", table: nameOf("table", ref.table) }
           : { kind: "function", function: nameOf("function", ref.function) };
   }

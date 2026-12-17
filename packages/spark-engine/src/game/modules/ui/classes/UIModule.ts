@@ -184,12 +184,14 @@ import { escapeCssIdentifier } from "../../../../../../sparkle-style-transformer
 import { getImageOwner } from "@impower/sparkdown/src/compiler/utils/getImageOwner";
 import { getContextEntry } from "@impower/sparkdown/src/compiler/utils/getContextEntry";
 import { collectLayerNames } from "@impower/sparkdown/src/compiler/utils/collectLayerNames";
+import { shownText } from "@impower/sparkdown/src/display/storyParts";
 import { finishedProgramView } from "@impower/sparkdown/src/compiler/validators/programView";
 import { bodyChildLists } from "../utils/bodyChildren";
 import { getVarName } from "../utils/getVarName";
 import {
   isPlainRichText,
   parseRichText,
+  storyTextSegments,
   type RichTextSegment,
 } from "../utils/parseRichText";
 import { Element } from "./helpers/Element";
@@ -723,7 +725,12 @@ type ReactiveEnv = Record<string, unknown>;
 
 type ReactiveDeps = { globals: Set<string>; tables: Set<TableId> };
 
-type StoryRef = Exclude<ValueRef, { kind: "value" }>;
+type StoryRef = Extract<ValueRef, { kind: "table" | "function" }>;
+
+type StoryTextRef = Extract<ValueRef, { kind: "text" }>;
+
+const isStoryTextRef = (value: unknown): value is StoryTextRef =>
+  typeof value === "object" && value !== null && (value as ValueRef).kind === "text";
 
 const noDeps = (): ReactiveDeps => ({ globals: new Set(), tables: new Set() });
 
@@ -7186,8 +7193,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (!content || content.length === 0) {
       return;
     }
-    const { text, deps } = this.resolveContentTracked(content, scope.env);
-    const runs = parseRichText(text);
+    const { text, segments: runs, deps } = this.resolveContentTracked(content, scope.env);
     const span = this.createElement(
       parent,
       isPlainRichText(runs)
@@ -7206,8 +7212,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
   }
 
-  protected renderRichText(el: Element, text: string): void {
-    const runs = parseRichText(text);
+  protected renderRichText(el: Element, runs: RichTextSegment[]): void {
     for (const child of [...el.children]) {
       this.destroyElement(child);
     }
@@ -7232,11 +7237,41 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   protected resolveContentTracked(
     content: ContentPart[],
     env: ReactiveEnv,
-  ): { text: string; deps: ReactiveDeps } {
-    const { value: text, deps } = this.tracked(() =>
-      this.resolveContent(content, env),
-    );
-    return { text, deps };
+  ): { text: string; segments: RichTextSegment[]; deps: ReactiveDeps } {
+    const { value, deps } = this.tracked(() => this.resolveContentSegments(content, env));
+    return { ...value, deps };
+  }
+
+  protected resolveContentSegments(
+    content: ContentPart[],
+    env: ReactiveEnv,
+  ): { text: string; segments: RichTextSegment[] } {
+    let key = "";
+    let pending = "";
+    const segments: RichTextSegment[] = [];
+    const flush = () => {
+      if (pending) segments.push(...parseRichText(pending));
+      pending = "";
+    };
+    for (const part of content) {
+      if (part.kind === "literal") {
+        key += part.text;
+        pending += part.text;
+        continue;
+      }
+      const value = this.evalBinding(part.binding, env);
+      if (isStoryTextRef(value)) {
+        flush();
+        segments.push(...storyTextSegments(value.text));
+        key += JSON.stringify(value.text);
+      } else {
+        const text = this.textOf(value);
+        key += text;
+        pending += text;
+      }
+    }
+    flush();
+    return { text: key, segments };
   }
 
   protected mountImageContent(
@@ -7704,6 +7739,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     if (value === null) {
       return "nil";
     }
+    if (isStoryTextRef(value)) {
+      return shownText(value.text);
+    }
     if (typeof value !== "number" && !isStoryRef(value)) {
       return String(value);
     }
@@ -7764,14 +7802,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const envScope = this.scopeHasEnv(scope);
     for (const entry of scope.texts) {
       if (envScope || this.depsChanged(entry.deps, changes)) {
-        const { text, deps } = this.resolveContentTracked(
+        const { text, segments, deps } = this.resolveContentTracked(
           entry.content,
           scope.env,
         );
         entry.deps = deps;
         if (this._refreshAll || text !== entry.last) {
           entry.last = text;
-          this.renderRichText(entry.element, text);
+          this.renderRichText(entry.element, segments);
         }
       }
     }

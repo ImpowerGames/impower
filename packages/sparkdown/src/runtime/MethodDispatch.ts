@@ -12,7 +12,9 @@ import {
 import { Void } from "./Void";
 import { StoryException } from "./StoryException";
 import { oneValue, spreadCallArgs } from "./CallArgs";
-import { coerceNumber, luauTypeOf } from "./StdLib";
+import { coerceNumber, luauNumberToString, luauTypeOf } from "./StdLib";
+import { PartsValue } from "./PartsValue";
+import { joinedStoryText } from "./storyTextValues";
 import { executeLuaPattern, luaPatternToJs } from "./LuaPatterns";
 
 export const METHOD_PREFIX = "__method_";
@@ -421,6 +423,14 @@ function methodConcat(params: InkObject[]): InkObject {
   const j = checkNumberArg(params[3], 3, "concat", true) ?? arr.length;
   const [start, end] = normalizeRange(i, j, arr.length);
   const slice = arr.slice(start, end);
+  if (params[1] instanceof PartsValue || slice.some((v) => v instanceof PartsValue)) {
+    const separated = slice.flatMap((v, index) =>
+      index > 0 && params[1] instanceof PartsValue ? [params[1], v] : index > 0 && sep ? [new StringValue(sep), v] : [v],
+    );
+    const joined = joinedStoryText(separated, luauNumberToString);
+    if (!joined) throw new StoryException(":concat: invalid value (not a string, number or story text)");
+    return joined;
+  }
   return new StringValue(
     slice.map((v) => (v == null ? "" : v.toString())).join(sep),
   );

@@ -7,6 +7,8 @@ import type { VmContext } from "./VmContext";
 import { Void } from "./Void";
 import { withValueText } from "./displayTables";
 import { PartsValue } from "./PartsValue";
+import { joinedStoryText } from "./storyTextValues";
+import type { InkObject } from "./Object";
 import { appendPart, valuePart, type StoryPart } from "../display/storyParts";
 import { isStdLibMarker, stdLibMarkerMapName } from "./StdLibMarker";
 import {
@@ -120,6 +122,7 @@ function luauPointerId(context: VmContext, o: object, counted: boolean): string 
 
 export function luauToString(story: any, v: any, counted = true): string {
   if (v == null) return "nil";
+  if (v instanceof PartsValue) return v.toString();
   if (v instanceof ObjectValue && v.metatable instanceof ObjectValue) {
     const handler = (v.metatable.value as Map<string, AbstractValue>)?.get(
       "__tostring",
@@ -1314,7 +1317,7 @@ function formatLuaString(story: any, fmt: string, args: any[]): string {
     }
     if (type === "s") {
       const argType = luauTypeOf(args[argIdx]);
-      if (argType !== "string" && argType !== "number") {
+      if (argType !== "string" && argType !== "number" && !(args[argIdx] instanceof PartsValue)) {
         story.Error(
           `invalid argument #${argIdx + 2} to 'format' (string expected, got ${argType})`,
         );
@@ -3196,6 +3199,21 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
       return "";
     }
     let sep = "";
+    const i = args.length > 2 ? (coerceNumber(args[2]) ?? 1) : 1;
+    let len = 0;
+    while (map.has(String(len + 1))) len++;
+    const j = args.length > 3 ? (coerceNumber(args[3]) ?? len) : len;
+    const items: unknown[] = [];
+    for (let k = i; k <= j; k++) items.push(map.get(String(k)));
+    if (args[1] instanceof PartsValue || items.some((item) => item instanceof PartsValue)) {
+      const joined = joinedStoryText(
+        items.flatMap((item, index) => (index > 0 && args[1] != null && !(args[1] instanceof NullValue) ? [args[1], item] : [item])) as InkObject[],
+        luauNumberToString,
+      );
+      if (joined) return joined;
+      story.Error("table.concat: invalid value (not a string, number or story text)");
+      return "";
+    }
     if (args.length > 1 && args[1] != null && !(args[1] instanceof NullValue)) {
       const s = coerceString(args[1]);
       if (s === null) {
@@ -3206,10 +3224,6 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
       }
       sep = s;
     }
-    const i = args.length > 2 ? (coerceNumber(args[2]) ?? 1) : 1;
-    let len = 0;
-    while (map.has(String(len + 1))) len++;
-    const j = args.length > 3 ? (coerceNumber(args[3]) ?? len) : len;
     const parts: string[] = [];
     for (let k = i; k <= j; k++) {
       const v = map.get(String(k));

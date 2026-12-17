@@ -1,3 +1,4 @@
+import { shownText, type StoryText } from "@impower/sparkdown/src/display/storyParts";
 import { FLAG_TAGS, VALUE_TAGS } from "@impower/sparkdown/src/display/tagLooks";
 
 export { FLAG_TAGS, VALUE_TAGS };
@@ -169,4 +170,37 @@ export function hasRichText(text: string): boolean {
 
 export function isPlainRichText(runs: RichTextSegment[]): boolean {
   return runs.length <= 1 && !runs[0]?.style;
+}
+
+export function storyTextSegments(parts: StoryText): RichTextSegment[] {
+  const runs: RichTextSegment[] = [];
+  const open: { name: string; style: Record<string, string>; tag?: string }[] = [];
+  const append = (text: string) => {
+    if (!text) return;
+    const style = open.length ? mergeStyles(open.map((entry) => entry.style)) : undefined;
+    const tag = open.findLast((entry) => entry.tag)?.tag;
+    const previous = runs.at(-1);
+    if (previous && previous.tag === tag && JSON.stringify(previous.style) === JSON.stringify(style)) {
+      previous.text += text;
+      return;
+    }
+    const run: RichTextSegment = { text };
+    if (style && Object.keys(style).length > 0) run.style = style;
+    if (tag) run.tag = tag;
+    runs.push(run);
+  };
+  for (const part of parts) {
+    if (part.kind === "raw") append(part.text);
+    else if (part.kind === "text") append(shownText([part]));
+    else if (part.kind === "tag") {
+      const { name, closes, look } = part.tag;
+      if (closes) {
+        const at = open.findLastIndex((entry) => entry.name === name);
+        if (at >= 0) open.splice(at, 1);
+      } else if (look || ELEMENT_RUN_TAGS[name]) {
+        open.push({ name, style: { ...(look ?? {}) }, ...(ELEMENT_RUN_TAGS[name] ? { tag: ELEMENT_RUN_TAGS[name] } : {}) });
+      }
+    }
+  }
+  return runs;
 }

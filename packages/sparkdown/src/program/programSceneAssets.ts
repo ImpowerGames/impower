@@ -6,6 +6,7 @@ import {
 import { scanCompiledDirective, type ScannedTexts } from "../compiler/utils/scanAssetDirectives";
 import { CALL_TUNNEL, Op, RunKind, auxOf, flagsOf, opOf } from "./ProgramInstructions";
 import type { ProgramRoot, SequenceRow } from "./ProgramRoot";
+import type { CompiledDirective } from "../display/storyParts";
 import { SymbolKind } from "./ProgramSymbols";
 import {
   HEADER_WORDS,
@@ -44,6 +45,33 @@ interface DisplayValue {
 }
 
 const textShows = (text: string | undefined): boolean => text !== undefined && /\S/.test(text);
+
+const declaredDirectives = (root: ProgramRoot, uris: Iterable<string>): Map<string, CompiledDirective[]> => {
+  const declared = new Map<string, CompiledDirective[]>();
+  const strings = root.table.strings;
+  const directives = root.table.directives;
+  for (const uri of uris) {
+    for (const chunk of root.declarations(uri)?.arrays.chunks ?? []) {
+      let pending: CompiledDirective[] = [];
+      const words = codeWords(chunk);
+      for (let offset = 0; offset < words; offset += 2) {
+        const word0 = chunk[HEADER_WORDS + offset]!;
+        const arg = chunk[HEADER_WORDS + offset + 1]!;
+        const op = opOf(word0);
+        if (op === Op.Run && auxOf(word0) === RunKind.Directive && directives[arg]) {
+          pending.push(directives[arg]!);
+        } else if (op === Op.SetVar) {
+          const name = strings[arg];
+          if (name && pending.length > 0) declared.set(name, pending);
+          pending = [];
+        } else if (op === Op.LineStart) {
+          pending = [];
+        }
+      }
+    }
+  }
+  return declared;
+};
 
 class DisplayCallReader {
   private readonly stack: DisplayValue[] = [];
@@ -236,6 +264,7 @@ export const captureProgramAssets = (
     return scanned;
   };
   let bodies = new Map<number, SequenceRow | undefined>();
+  const declaredByName = new Map<string, CompiledDirective[]>();
   const visitChunk = (chunk: ProgramChunk, capture: SceneAssetCapture) => {
     const id = chunkId(chunk);
     const words = codeWords(chunk);
@@ -315,6 +344,17 @@ export const captureProgramAssets = (
           }
           break;
         }
+        case Op.GetVar: {
+          const declared = declaredByName.get(strings[arg] ?? "");
+          if (declared) {
+            const address = addressOf(id, beat >= 0 ? beat : offset);
+            for (const directive of declared) {
+              const scanned = scanCompiledDirective(directive, address, capture, texts, scannedTexts);
+              lineBeat = placeBeat(capture, address, scanned, false) ?? lineBeat;
+            }
+          }
+          break;
+        }
         case Op.JumpSym: {
           const target = flowOfName(symbols[arg]);
           if (target) {
@@ -361,6 +401,7 @@ export const captureProgramAssets = (
   for (const row of root.flowSequences()) {
     uris.add(row.uri);
   }
+  for (const [name, list] of declaredDirectives(root, root.parts.declarations.keys())) declaredByName.set(name, list);
   for (const uri of uris) {
     for (const row of root.flows(uri)) {
       let symbol = row.flow;

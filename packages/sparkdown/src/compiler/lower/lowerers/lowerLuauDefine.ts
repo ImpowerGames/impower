@@ -54,6 +54,7 @@ import {
   AstExprGroup,
   AstExprSparkdownInterpString,
   AstExprSparkdownRegex,
+  AstExprSparkdownStoryText,
   AstExprTable,
   AstExprUnary,
   BinaryOp,
@@ -99,6 +100,8 @@ import { KEYFRAMES_KEY } from "./lowerStructBodyTyped";
 import { functionBindings } from "../utils/functionBindings";
 import { reportErasedConstErrors } from "../utils/publishesConst";
 import { syntheticId } from "../utils/documentTag";
+import { staticStoryText } from "../expression/lowerStoryText";
+import { storyTextData } from "../../../display/storyParts";
 import {
   closeFunctionBody,
   openFunctionBody,
@@ -256,6 +259,10 @@ function coerceScalarLiteral(value: DefineValue | null, ctx: LowerContext): unkn
   }
   if (expr instanceof AstExprSparkdownInterpString) {
     return processLuauEscapes(stripQuotes(text));
+  }
+  if (expr instanceof AstExprSparkdownStoryText) {
+    const parts = staticStoryText(expr, ctx);
+    return parts ? storyTextData(parts) : undefined;
   }
   if (expr instanceof AstExprConstantBool) return expr.value;
   if (expr instanceof AstExprConstantNumber) {

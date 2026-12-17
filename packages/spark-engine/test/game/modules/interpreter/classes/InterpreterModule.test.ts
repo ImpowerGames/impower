@@ -234,35 +234,20 @@ describe("InterpreterModule text tags", () => {
   });
 
   describe("marks inside an inserted value", () => {
-    it("styles a marked value within the value", () => {
-      const result = render(`Value ${scanned("*b*")} here`);
-      expect(result.text).toBe("Value b here");
-      expect(result.emphasized).toEqual([{ text: "b", emphasis: ["bold"] }]);
-    });
-
-    it("ends a value's unclosed mark with the value", () => {
-      const result = render(`${scanned("*a")} b`);
-      expect(result.text).toBe("a b");
-      expect(result.emphasized).toEqual([{ text: "a", emphasis: ["bold"] }]);
+    it("show as written and style nothing", () => {
+      const result = render(`Value ${scanned("*b* _c_ ^d^ ~~e~~ ::f:: `g` /h/ -i-")} here`);
+      expect(result.text).toBe("Value *b* _c_ ^d^ ~~e~~ ::f:: `g` /h/ -i- here");
+      expect(result.emphasized).toEqual([]);
     });
 
     it("cannot close a span written in the script", () => {
       const result = render(`${opens("*")}far ${scanned("a* b")} away`);
-      expect(result.text).toBe("far a b away");
-      expect(result.emphasized).toEqual([
-        { text: "far a b away", emphasis: ["bold"] },
-      ]);
+      expect(result.text).toBe("far a* b away");
+      expect(result.emphasized).toEqual([{ text: "far a* b away", emphasis: ["bold"] }]);
     });
 
-    it("ends a value's unclosed backtick at a line break inside the value", () => {
-      const result = render(`${scanned("`a\nb *c*")} end`);
-      expect(result.emphasized).toEqual([{ text: "c", emphasis: ["bold"] }]);
-    });
-
-    it("leaves a slash and a dash in a value as text", () => {
-      const result = render(`${scanned("and/or 2024-01-01 /a/ -b-")} end`);
-      expect(result.text).toBe("and/or 2024-01-01 /a/ -b- end");
-      expect(result.emphasized).toEqual([]);
+    it("keep a backslash as written", () => {
+      expect(render(`${scanned("a \\ \\* b")} end`).text).toBe("a \\ \\* b end");
     });
   });
 
@@ -474,42 +459,25 @@ describe("InterpreterModule text tags", () => {
     });
   });
 
-  describe("tags inside an inserted value", () => {
-    it("act from where the value lands to the end of the line", () => {
+  describe("tags and directives inside an inserted value", () => {
+    it("show as written and act on nothing", () => {
       expect(looks(`Everyone calls you ${scanned("<b>Ace")} around here.`)).toEqual([
-        { text: "Everyone calls you " },
-        { text: "Ace around here.", style: { "text-weight": "700" } },
+        { text: "Everyone calls you <b>Ace around here." },
       ]);
+      expect(typedTimes(`${scanned("<speed=0.5>")}Come closer`).length).toBe(
+        typedTimes("<speed=0.5>Come closer").length,
+      );
     });
 
-    it("change the typing speed to the end of the line", () => {
-      const slowed = typedTimes(`${scanned("<speed=0.5>")}Come closer`);
-      const plain = typedTimes("Come closer");
-      expect(slowed.length).toBe(plain.length);
-      expect(slowed.at(-1)).toBeCloseTo(2 * plain.at(-1)!);
-    });
-
-    it("can close a tag the script opened", () => {
+    it("cannot close a tag the script opened", () => {
       expect(looks(`${tagCode("b")}a ${scanned("b</b>")} c`)).toEqual([
-        { text: "a b", style: { "text-weight": "700" } },
-        { text: " c" },
+        { text: "a b</b> c", style: { "text-weight": "700" } },
       ]);
     });
 
-    it("are removed when unknown", () => {
-      expect(render(`Str a ${scanned("<b2>")} c end.`).text).toBe("Str a  c end.");
-    });
-
-    it("are read in the grammar's form", () => {
-      expect(render(scanned("a <speed=2>b")).text).toBe("a b");
-      expect(render(scanned("x <wait\\> y")).text).toBe("x  y");
-      expect(render(scanned("x <wait\\> y < c")).text).toBe("x  y < c");
-      expect(render(scanned("x < c> <d")).text).toBe("x < c> <d");
-      expect(render(scanned("x<b:a\\>b>y")).text).toBe("xy");
-    });
-
-    it("end with the value", () => {
-      expect(render(`${scanned("<b")}old> x`).text).toBe("<bold> x");
+    it("play no directive", () => {
+      const result = render(`Look ${scanned("[[show portrait hero]] ((play music theme))")} here.`);
+      expect(result.text).toBe("Look [[show portrait hero]] ((play music theme)) here.");
     });
   });
 
@@ -589,7 +557,6 @@ describe("a style boundary inside zero-delay text", () => {
     ["a look tag", `${zero}... a${tagCode("b")}b${tagCode("/b")}c`],
     ["a look tag with a value", `${zero}... a${tagCode("color=red")}b${tagCode("/color")}c`],
     ["an unknown tag", `${zero}... a${tagCode("b2")}b${tagCode("/b2")}c`],
-    ["a look tag in a value", `${zero}... a${scanned("<b>b</b>")}c`],
   ])("glued to its neighbours, %s adds no time and no tone", (_what, styled) => {
     expect(timing(styled)).toEqual(timing(`${zero}... abc`));
   });

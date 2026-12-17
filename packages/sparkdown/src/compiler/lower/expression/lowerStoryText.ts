@@ -2,6 +2,7 @@ import type { SyntaxNode } from "@lezer/common";
 import type { ParsedObject } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Object";
 import type { Expression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/Expression";
 import type { AstExpr, AstExprSparkdownStoryText } from "../../typecheck/Ast";
+import { appendPart, type StoryPart } from "../../../display/storyParts";
 import type { LowerContext } from "../context";
 import {
   applyDisplayEscapes,
@@ -60,4 +61,18 @@ export function lowerStoryText(
   });
   writeText(to);
   return new PartsExpression(objects);
+}
+
+export function staticStoryText(
+  expr: AstExprSparkdownStoryText,
+  ctx: Pick<LowerContext, "read">,
+): StoryPart[] | undefined {
+  const node = expr.source.node as SyntaxNode;
+  if (interpolationNodes(node).length > 0) return undefined;
+  const { from, to } = storyTextContent(node);
+  const parts: StoryPart[] = [];
+  for (const piece of writePartRange(collectStoryParts(node, from, to, ctx), from, to, ctx)) {
+    appendPart(parts, typeof piece === "string" ? { kind: "text", text: applyDisplayEscapes(piece) } : piece);
+  }
+  return parts;
 }
