@@ -484,7 +484,7 @@ const WIDGET_CASES: [string, string, string][] = [
   ["title", "queue | A *cat* | A _dog_ end", "queue | A cat | A dog end"],
   ["title", "A {person .. '*bold*'} beside _word_.", "A {person .. 'bold'} beside word."],
   ["title", 'A {"&amp;"} beside *word*.', 'A {"&amp;"} beside word.'],
-  ["dialogue", "A *bold .. queue | cat | dog .. bold* beside {person}.", "A bold {cat|dog} bold* beside {person}."],
+  ["dialogue", "A *bold .. queue | cat | dog .. bold* beside {person}.", "A *bold {cat|dog} bold* beside {person}."],
   ["dialogue", 'A {"<b>owl</b>"} beside *word*.', 'A {"<b>owl</b>"} beside word.'],
   ["title", 'A <b>x</b> &amp; "q" </script> end', 'A x &amp; "q"  end'],
 ];

@@ -169,8 +169,8 @@ describe("lowerer synthesis: display() from authored prose", () => {
     });
   });
 
-  test("a mark with no closer styles the rest of its line", (context) => {
-    expect(segmentsOf(context, "A *rest of line").segments).toEqual([{ text: "A " }, { text: "rest of line", marks: ["*"] }]);
+  test("a mark with no closer is text", (context) => {
+    expect(segmentsOf(context, "A *rest of line").segments).toEqual([{ text: "A *rest of line" }]);
   });
 
   test("an interpolation inside a span is a value run that keeps the span's marks", (context) => {

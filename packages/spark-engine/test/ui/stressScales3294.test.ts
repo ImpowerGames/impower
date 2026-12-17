@@ -176,6 +176,21 @@ describe("each emphasis mark's stress pitch and pause scale in typewriter (#3294
     },
   );
 
+  test.each([
+    ["-there-", "--there--"],
+    ["<s>there</s>", "<s=2>there</s>"],
+  ])("struck at twice the strength, %s then %s, stresses twice as high and pauses twice as long", async (once, twice) => {
+    const prelude = typewriter({
+      strikethrough_pitch_scale: 0.5,
+      strikethrough_pause_scale: 10,
+    });
+    const single = await stressOf(`Hello ${once} my friend`, prelude);
+    const double = await stressOf(`Hello ${twice} my friend`, prelude);
+    expect(single.pitch).toBeCloseTo(0.5, 9);
+    expect(double.pitch).toBeCloseTo(1, 9);
+    expect(double.pause).toBeCloseTo(single.pause * 2, 9);
+  });
+
   test("a non-zero yelled_pause_scale pauses after a word in capitals", async () => {
     const stress = await stressOf(
       "Hello THERE my friend",

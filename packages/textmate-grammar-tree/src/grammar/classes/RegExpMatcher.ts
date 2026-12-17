@@ -181,6 +181,28 @@ const REWRITE_MARKERS: UnicodeEscapes = {
   inside: { w: "", W: "", d: "", D: "", s: "", S: "" },
 };
 
+const WORD_MARKERS: UnicodeEscapes = {
+  outside: { w: "", W: "", d: "", D: "", b: "", B: "" },
+  afterWord: { b: "", B: "" },
+  beforeWord: { b: "", B: "" },
+  inside: { w: "", W: "", d: "", D: "" },
+};
+
+let spaceEscapesCache: UnicodeEscapes | undefined;
+
+const spaceEscapes = (): UnicodeEscapes =>
+  (spaceEscapesCache ??= {
+    outside: { s: `[${classBody(SPACE)}]`, S: `[^${classBody(SPACE)}]` },
+    afterWord: {},
+    beforeWord: {},
+    inside: { s: classBody(SPACE), S: classBody(complement(SPACE)) },
+  });
+
+const readsSpaceOnly = (pattern: string, flags: string) =>
+  /[uv]/.test(flags) &&
+  resolveUnicodeEscapes(pattern, WORD_MARKERS, flags.includes("v")) === pattern &&
+  resolveUnicodeEscapes(pattern, REWRITE_MARKERS, flags.includes("v")) !== pattern;
+
 let bmpEscapesCache: UnicodeEscapes | undefined;
 
 const bmpEscapes = () =>
@@ -424,6 +446,12 @@ export class RegExpMatcher implements Matcher {
     return this.groups;
   }
 
+  private get compileFlags(): string {
+    return this.hasCapturingGroups && !this.flatGroups && !this._flags.includes("d")
+      ? `${this._flags}d`
+      : this._flags;
+  }
+
   private anchored: boolean | undefined;
 
   get hasAnchor(): boolean {
@@ -481,7 +509,8 @@ export class RegExpMatcher implements Matcher {
     this._pattern = pattern;
     this._source = pattern;
     this._flags = flags;
-    this.escapes = escapes;
+    this.escapes =
+      escapes ?? (readsSpaceOnly(pattern, flags) ? spaceEscapes() : undefined);
   }
 
   protected compileSource(source: string) {
@@ -489,12 +518,12 @@ export class RegExpMatcher implements Matcher {
     this.anchoredByPosition.clear();
     this.leadingAnchoredRegexp = undefined;
     if (!this.hasAnchor) {
-      this.compiled = compile(source, this._flags, this.escapes);
+      this.compiled = compile(source, this.compileFlags, this.escapes);
       return;
     }
     this.compiled = compile(
       resolveAnchor(source, ANCHOR_REFUSED) ?? source,
-      this._flags,
+      this.compileFlags,
       this.escapes,
     );
     const rest = source.slice(ANCHOR.length);
@@ -504,7 +533,7 @@ export class RegExpMatcher implements Matcher {
     ) {
       this.leadingAnchoredRegexp = compile(
         LEADING_ANCHOR_ALLOWED + rest,
-        this._flags,
+        this.compileFlags,
         this.escapes,
       );
     }
@@ -554,7 +583,7 @@ export class RegExpMatcher implements Matcher {
     if (!regexp) {
       regexp = compile(
         resolveAnchor(this._source, anchorAt(before)) ?? this._source,
-        this._flags,
+        this.compileFlags,
         this.escapes,
       );
       this.anchoredByPosition.set(before, regexp);
