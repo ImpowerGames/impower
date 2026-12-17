@@ -84,13 +84,11 @@ export function validateDefineStructure(
   const content = findChildByName(node, "LuauDefine_content");
   const namedHeader = defineHeader(node);
   const headerName = namedHeader ? getDescendent("LuauDefineName", namedHeader) : null;
-  const headerKind = namedHeader ? getDescendent("LuauDefineKindName", namedHeader) : null;
-  const namedAs = !!headerName && !headerKind && ctx.read(headerName.from, headerName.to) === "as";
-  if (!headerName || namedAs) {
+  if (!headerName) {
     let first = unreadHeaderToken(node) ?? content?.firstChild ?? null;
     while (first && isTrivia(first)) first = first.nextSibling;
     const token =
-      !namedAs && first && first.name !== "LuauDefineBody" && onHeaderLine(first.from)
+      first && first.name !== "LuauDefineBody" && onHeaderLine(first.from)
         ? lineTextSpan(first.from, first.to, ctx)
         : null;
     if (token) {

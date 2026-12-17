@@ -1085,9 +1085,6 @@ variables:
   STRUCT_BLOCK_BRACKET_BODY: (?:{{STRUCT_BLOCK_QUOTED}}|{{STRUCT_BLOCK_SQUOTED}}|{{STRUCT_BLOCK_WS_IN_TEXT}}|[^\]\s"'{}])*
   STRUCT_BLOCK_BRACKET: (?:[\[]{{STRUCT_BLOCK_BRACKET_BODY}}[\]])
   STRUCT_BLOCK_LONE_BRACKET: (?:[\[](?!{{STRUCT_BLOCK_BRACKET_BODY}}[\]]))
-  STRUCT_BLOCK_LITERAL: (?:[-]?(?:\d*[.])?\d+|Infinity|NaN|true|false|"(?:\\.|[^"\\\n])*")
-  STRUCT_BLOCK_AFTER_LITERAL_COMMENT: (?:{{WS}}*(?:{{LUAU_COMMENT_START}}|[/][/]))
-  STRUCT_BLOCK_LITERAL_THEN_COMMENT: (?:{{STRUCT_BLOCK_LITERAL}}{{STRUCT_BLOCK_AFTER_LITERAL_COMMENT}})
   # lookaround: LuauSparkleBraceBody reads the `}` of a layout, screen or component, and the keyword's block ends right after it; the rival is the header still waiting for its `{`, which no `}` precedes, so only the character behind the position tells a closed body from an open header.
   STRUCT_KEYWORD_BRACE_CLOSED: (?<=[}])
   # lookaround: a define, layout, screen or component whose header opens no `{` ends at the first later line that is not blank, a comment or a `{`; the rival is the body rule (LuauDefineBody, LuauSparkleBraceBody) or the table that takes a `{` opening a later line, so the end reads the line without consuming it.
@@ -1165,7 +1162,10 @@ variables:
   SPARKLE_NAME: (?:{{IDENTIFIER_START}}{{SPARKLE_NAME_PART}}{{SPARKLE_NAME_AT_PART}}*)
   SPARKLE_ELEMENT_NAME: (?:{{SPARKLE_NAME}})
   SPARKLE_CLASS_NAME: (?:[0-9_\p{L}]{{SPARKLE_NAME_PART}}{{SPARKLE_NAME_AT_PART}}*)
-  SPARKLE_HEAD_TOKEN: (?:{{STRUCT_BLOCK_QUOTED}}|{{SPARKLE_SQUOTED}}|{{SPARKLE_LONE_SQUOTE}}|{{SPARKLE_BACKTICKED}}|{{SPARKLE_ATTR}}|[()]|{{SPARKLE_COMMENT}}|[.]{{SPARKLE_CLASS_NAME}}|[,](?![\s;}]|$)|{{WS}}+(?!{{SPARKLE_NO_PART_AFTER_WS}}))
+  SPARKLE_HYPHEN_JOINED_PART: '[-0-9_\p{L}]*'
+  SPARKLE_HYPHEN_JOINED: (?:{{SPARKLE_HYPHEN_JOINED_PART}}[-]{{SPARKLE_HYPHEN_JOINED_PART}})
+  SPARKLE_HYPHEN_JOINED_ELEMENT_NAME: (?:{{IDENTIFIER_START}}{{SPARKLE_HYPHEN_JOINED}})
+  SPARKLE_HEAD_TOKEN: (?:{{STRUCT_BLOCK_QUOTED}}|{{SPARKLE_SQUOTED}}|{{SPARKLE_LONE_SQUOTE}}|{{SPARKLE_BACKTICKED}}|{{SPARKLE_ATTR}}|[()]|{{SPARKLE_COMMENT}}|[.](?:{{SPARKLE_HYPHEN_JOINED}}|{{SPARKLE_CLASS_NAME}})|[,](?![\s;}]|$)|{{WS}}+(?!{{SPARKLE_NO_PART_AFTER_WS}}))
   SPARKLE_CONTINUATION_START: (?:{{WS}}*[.#@"'])
   SPARKLE_BLOCK_BAIL: (?:{{BEAT}}|^{{WS}}*(?:end|else|elseif|case)(?!{{IDENTIFIER_GOES_ON}}))
   SPARKLE_KEYWORD_END: (?!{{IDENTIFIER_GOES_ON}})
@@ -6137,7 +6137,7 @@ repository:
 
   SelectorAtRule:
     # lookaround: as for `SelectorScopeAtRule`, a longer state name
-    # (`@container-size(sm)`, `@media-x`) stays `SimpleSelectorFunction`'s or
+    # (`@container_size(sm)`, `@media_x`) stays `SimpleSelectorFunction`'s or
     # `UnassignedSelectorAttribute`'s. The list's own end lets a `-` go on.
     # The prelude ends where `SelectorScopeAtRule`'s does.
     begin: ([@])({{SELECTOR_AT_RULE_NAMES}})(?!{{SELECTOR_WORD_GOES_ON}})
@@ -6380,7 +6380,7 @@ repository:
 
   # lookaround: a name that a `(` follows is a function's; the rival is
   # `PlainText`, which reads the name as a word. The end takes nothing and
-  # holds once the parameters have closed, as `StylingFunction`'s does.
+  # holds once the parameters have closed.
   ConfigValueFunction:
     begin: ({{IDENTIFIER}})({{WS}}*)(?=[(])
     beginCaptures:

@@ -60,10 +60,10 @@ sparkdown [0..75]
  │   │       │   │   ├─ LuauMethodDefinition_begin [28..36]
  │   │       │   │   │   ├─ LuauMethodDefinition_begin_c2 [28..30]
  │   │       │   │   │   │   └─ OptionalWhitespace [28..30]: "  "
- │   │       │   │   │   ├─ LuauMethodDefinition_begin_c5 [30..36]
+ │   │       │   │   │   ├─ LuauMethodDefinition_begin_c4 [30..36]
  │   │       │   │   │   │   └─ LuauFunctionName [30..36]: "toggle"
- │   │       │   │   │   └─ LuauMethodDefinition_begin_c6 36
- │   │       │   │   │       └─ LuauMethodDefinition_begin_c6 36
+ │   │       │   │   │   └─ LuauMethodDefinition_begin_c5 36
+ │   │       │   │   │       └─ LuauMethodDefinition_begin_c5 36
  │   │       │   │   │           └─ OptionalWhitespace 36
  │   │       │   │   ├─ LuauMethodDefinition_content [36..67]
  │   │       │   │   │   ├─ LuauFunctionParameters [36..38]

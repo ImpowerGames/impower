@@ -57,7 +57,7 @@ function play(program: SparkProgram): { output: string; errors: string[] } {
 
 describe("a root define named after a builtin type root", () => {
   test.each(["game", "config", "color", "world", "image", "mixer", "character"])(
-    "`define %s with ... end` compiles and plays in a seeded compile",
+    "`define %s { … }` compiles and plays in a seeded compile",
     (root) => {
       const program = compileWith({ [MAIN]: scriptOverriding(root) }, true);
       expect(errorsOf(program)).toEqual([]);
@@ -67,7 +67,7 @@ describe("a root define named after a builtin type root", () => {
   );
 
   test.each(["game", "config", "color", "world"])(
-    "the unseeded compile of `define %s with ... end` agrees",
+    "the unseeded compile of `define %s { … }` agrees",
     (root) => {
       const texts = { [MAIN]: scriptOverriding(root) };
       const seeded = compileWith(texts, true);

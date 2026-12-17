@@ -32,7 +32,6 @@ function firstDescendant(
 }
 
 const ATTRIBUTE_NAMES: ReadonlySet<string> = nodeNameSet([
-  "LuauEventAttribute",
   "LuauSparkleEventAttribute",
   "LuauSparklePropAttribute",
   "LuauSparkleEventClosureAttribute",
@@ -105,16 +104,11 @@ function textExcluding(
   return result;
 }
 
-export interface StructBodyOptions {
-  elementKeys?: boolean;
-}
-
 export function parseStructBody(
   entries: StructEntry[],
   ctx: LowerContext,
-  options: StructBodyOptions = {},
 ): Record<string, unknown> {
-  return evaluate(entries, ctx, !!options.elementKeys);
+  return evaluate(entries, ctx);
 }
 
 const COMMENT_NAMES: ReadonlySet<string> = nodeNameSet([
@@ -189,7 +183,6 @@ function evaluateElement(
   entry: StructEntry,
   obj: Record<string, unknown>,
   ctx: LowerContext,
-  elementKeys: boolean,
 ): void {
   const segments = elementSegments(entry);
   const keyOf = (value: SyntaxNode | null) =>
@@ -212,7 +205,7 @@ function evaluateElement(
     );
   if (entry.kind === "header") {
     const value = entry.children
-      ? evaluate(entry.children, ctx, elementKeys)
+      ? evaluate(entry.children, ctx)
       : {};
     if (holdsClearProp(segments, ctx)) {
       value["$clear"] = true;
@@ -267,10 +260,9 @@ function holdsClearProp(segments: ElementSegment[], ctx: LowerContext): boolean 
 function evaluate(
   entries: StructEntry[],
   ctx: LowerContext,
-  elementKeys: boolean,
 ): Record<string, unknown> {
   const obj: Record<string, unknown> = {};
-  for (const entry of entries) evaluateElement(entry, obj, ctx, elementKeys);
+  for (const entry of entries) evaluateElement(entry, obj, ctx);
   return obj;
 }
 
@@ -307,12 +299,6 @@ function parseScalar(raw: string): unknown {
   const s = raw.trim();
   if (s.length >= 2 && s.startsWith('"') && s.endsWith('"')) {
     return unescapeString(s.slice(1, -1));
-  }
-  if (s === "true") {
-    return true;
-  }
-  if (s === "false") {
-    return false;
   }
   return s;
 }

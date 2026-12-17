@@ -285,10 +285,9 @@ export const getCustomPropertyCompletions = (
   return items;
 };
 
-const NAME_HOSTS: Record<string, (stack: readonly SyntaxNode[], read: Read) => boolean> = {
+const NAME_HOSTS: Partial<Record<SparkdownNodeName, (stack: readonly SyntaxNode[]) => boolean>> = {
   StyleAttributeName: (stack) =>
     stack.some((node) => node.name === "LuauSparklePropAttribute") && stack.some((node) => SPARKLE_BODIES.has(node.name)),
-  DeclarationScalarPropertyKey: (stack, read) => configKindAt(stack, read) === "style",
 };
 
 export const getCustomPropertyHover = (
@@ -318,7 +317,7 @@ export const getCustomPropertyHover = (
         if (offset >= from && offset <= to) span = { from, to };
       }
     }
-  } else if (nameNode && NAME_HOSTS[nameNode.name]!(stack, read) && document.read(nameNode.from, nameNode.to).startsWith(PREFIX)) {
+  } else if (nameNode && NAME_HOSTS[nameNode.name]!(stack) &&document.read(nameNode.from, nameNode.to).startsWith(PREFIX)) {
     span = { from: nameNode.from, to: nameNode.to };
   } else if (valueHost(stack, read)) {
     const lineStart = document.offsetAt({ line: position.line, character: 0 });
