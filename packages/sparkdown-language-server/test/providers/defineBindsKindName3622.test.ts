@@ -99,6 +99,41 @@ describe("a define is named only by KIND.NAME in the editor (#3622)", { timeout:
     expect(renameAt("companion", 1, "friend")).toEqual(["0:companion", "3:companion", "8:companion"]);
   });
 
+  test("references and rename of a define reach its new KIND.NAME() sites", () => {
+    const text = `${DEFINES}function f()\n  return new character.companion()\nend\n`;
+    const { documents, workspace } = workspaceOf(text);
+    const at = positionOf(text, "companion", 1);
+    const { references } = getReferences(documents.get(URI), documents.tree(URI), undefined, workspace, at, {
+      searchOtherFiles: false,
+      includeDeclaration: true,
+      includeInterdependent: false,
+      includeLinks: false,
+    });
+    expect(spans(text, (references ?? []).map((reference) => reference.range))).toEqual([
+      "0:companion",
+      "3:companion",
+      "7:companion",
+    ]);
+    const edits = getRenameEdits(undefined, documents.get(URI), documents.tree(URI), undefined, workspace, "friend", at);
+    expect(spans(text, (edits?.changes?.[URI] ?? []).map((edit) => edit.range))).toEqual([
+      "0:companion",
+      "3:companion",
+      "7:companion",
+    ]);
+  });
+
+  test("completion after as leaves out the defines of other kinds", () => {
+    const program = compileProject("scene start\nend\n");
+    const labels = complete("define synth.bell as @0\n", { program }).labels;
+    expect(labels).toContain("typewriter");
+    expect(labels).not.toContain("dialogue");
+  });
+
+  test("completion of an interim header's as type offers the kinds", () => {
+    const program = compileProject("scene start\nend\n");
+    expect(complete("define O as ch@0\n", { program }).labels).toContain("character");
+  });
+
   test("completion after as offers only the instances of the header's kind", () => {
     const defines = `${DEFINES}define animal { }\ndefine animal.mammal { }\n`;
     const program = compileProject(`${defines}scene start\nend\n`);

@@ -56,6 +56,7 @@ import {
   defineBlockPathAt,
   defineHeader,
   defineKindNode,
+  defineWrittenKindNode,
   isConfigDefineKind,
   OWN_KEYWORD_KINDS,
 } from "@impower/sparkdown/src/compiler/utils/defineParts";
@@ -953,26 +954,8 @@ const addDefineKindCompletions = (
   }
 };
 
-const definedNamesOfKind = (program: SparkProgram | undefined, kind: string): string[] => {
-  const typesOf = new Map<string, Set<string>>();
-  for (const [type, entries] of Object.entries(program?.context ?? {})) {
-    for (const name of Object.keys(entries ?? {})) {
-      if (name.startsWith("$")) continue;
-      const types = typesOf.get(name) ?? new Set<string>();
-      types.add(type);
-      typesOf.set(name, types);
-    }
-  }
-  const reaches = (name: string, seen: Set<string>): boolean => {
-    if (seen.has(name)) return false;
-    seen.add(name);
-    for (const type of typesOf.get(name) ?? []) {
-      if (type === kind || reaches(type, seen)) return true;
-    }
-    return false;
-  };
-  return [...typesOf.keys()].filter((name) => reaches(name, new Set())).sort();
-};
+const definedNamesOfKind = (program: SparkProgram | undefined, kind: string): string[] =>
+  Object.keys(program?.context?.[kind] ?? {}).filter((name) => !name.startsWith("$")).sort();
 
 const addDefineParentCompletions = (
   completions: Map<string, CompletionItem>,
@@ -3006,7 +2989,7 @@ const completionsAt = (
 
 
   const headerDefine = leftStack.find((n) => n.name === "LuauDefine");
-  const headerKind = headerDefine ? defineKindNode(headerDefine.node) : null;
+  const headerKind = headerDefine ? defineWrittenKindNode(headerDefine.node) : null;
   if (
     headerDefine &&
     ((isWhitespaceNode(leftStack[0]?.name) && prevNode.name === "LuauDefineKeyword") ||

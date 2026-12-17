@@ -85,6 +85,7 @@ describe("a define is filed only under the kind its header names (#3622)", () =>
     const { diagnostics } = compile(`${COMPANION}${run(`
 host_record(character.O.name)
 host_record(companion.O.name)
+host_record(character.companion.O)
 `)}`);
     expect(diagnostics.map((d) => [d.line, d.severity, d.message])).toEqual([
       [18, 2, "Cannot find item or path named `companion.O.name`"],

@@ -1119,6 +1119,21 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
       this.pushAccessPathSegments(annotations, nodeRef.node, name);
       return annotations;
     }
+    if (nodeRef.name === "LuauNewKindName" || nodeRef.name === "LuauNewClassName") {
+      const name = this.read(nodeRef.from, nodeRef.to).trim();
+      const prefix = nodeRef.name === "LuauNewClassName" ? nodeRef.node.prevSibling : null;
+      const kindNode = prefix?.name === "LuauNewKindPrefix" ? getDescendent("LuauNewKindName", prefix) : null;
+      const kind = kindNode ? this.read(kindNode.from, kindNode.to).trim() : "";
+      annotations.push(
+        SparkdownAnnotation.mark<Reference>({
+          symbolIds: kind ? [`${kind}.${name}`] : ["." + name, name],
+          kind: "read",
+          linkable: true,
+          ...(kind ? {} : { firstMatchOnly: true }),
+        }).range(nodeRef.from, nodeRef.to),
+      );
+      return annotations;
+    }
     if (nodeRef.name === "LuauPropertyName") {
       const valueReference = definePropertyReference(
         nodeRef.node.parent?.parent?.parent?.parent?.parent,
