@@ -358,9 +358,10 @@ sparkdown [0..265]
  │   │       │   │   ├─ LuauPropertyDefinition_content [183..207]
  │   │       │   │   │   └─ LuauDefineBlockAssignment [183..207]
  │   │       │   │   │       ├─ LuauDefineBlockAssignment_begin [183..191]
- │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c1 [183..190]
+ │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c1 183
+ │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c2 [183..190]
  │   │       │   │   │       │   │   └─ LuauVariableName [183..190]: "margins"
- │   │       │   │   │       │   └─ LuauDefineBlockAssignment_begin_c2 [190..191]
+ │   │       │   │   │       │   └─ LuauDefineBlockAssignment_begin_c3 [190..191]
  │   │       │   │   │       │       └─ OptionalWhitespace [190..191]: " "
  │   │       │   │   │       ├─ LuauDefineBlockAssignment_content [191..207]
  │   │       │   │   │       │   └─ LuauDefineBlock [191..207]
