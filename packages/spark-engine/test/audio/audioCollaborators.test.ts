@@ -353,8 +353,8 @@ describe("AudioPlaybackTransport epoch, page and timeout gating", () => {
         }
         return {} as R;
       },
-      update: (channel, updates, time) =>
-        transport.sendUpdate(channel, updates, time),
+      batch: (channel, updates, time) =>
+        transport.sendBatch(channel, updates, time),
       loadAudio: (data) =>
         customLoadAudio
           ? customLoadAudio(data)
@@ -490,7 +490,7 @@ describe("AudioPlaybackTransport epoch, page and timeout gating", () => {
       { key: "audio.theme", syncedTo: "audio.theme", to: 0.3 },
     ]);
 
-    transport.sendUpdate("music", [
+    transport.sendBatch("music", [
       { control: "start", key: "audio.theme", loop: true, to: 0.3 },
     ]);
     const pendingTurnId = transport.schedule("music", [

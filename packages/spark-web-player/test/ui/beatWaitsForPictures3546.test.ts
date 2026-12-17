@@ -739,6 +739,7 @@ describe("a beat that changes the box waits for the pictures its line shows in a
     resolveRaster(t.rasters[0]!);
     await until(() => t.events.length === 1, "the numbered box change");
     expect(t.pins()).toBe(1);
+    expect(pendingBatchImageSrcs(t.h.overlay)).toEqual(["/src/mia.svg"]);
     t.h.ui.onReceiveNotification({
       jsonrpc: "2.0",
       method: "ui/batch",
@@ -747,11 +748,13 @@ describe("a beat that changes the box waits for the pictures its line shows in a
     await flushMicrotasks(10);
     expect(t.h.overlay.querySelector(".dialogue")?.classList.contains("plain")).toBe(true);
     expect(t.pins()).toBe(1);
+    expect(pendingBatchImageSrcs(t.h.overlay)).toEqual(["/src/mia.svg"]);
     t.send(334, [boxChange(t)], [other], 9);
     await until(() => t.rasters.length === 2, "bunny's raster");
     resolveRaster(t.rasters[1]!);
     await until(() => t.events.length === 2, "the next beat's box change");
     expect(t.pins()).toBe(1);
+    expect(pendingBatchImageSrcs(t.h.overlay)).toEqual(["/src/bunny.svg"]);
   });
 
   test("a beat that adds a stylesheet and waits for a picture leaves no copy of that sheet in the measure frame once the sheet is gone", async () => {

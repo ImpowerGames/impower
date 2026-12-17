@@ -73,6 +73,7 @@ describe("every module sends its group of changes as <module>/batch (#3638)", ()
     const swept = batches(h.messages).filter((b) => b.sweep === true);
     expect(swept).toHaveLength(1);
     expect(swept[0].time).toBeUndefined();
+    expect(typeof swept[0].beat).toBe("number");
   });
 
   test("a played beat reaches the page as ui/batch stamped with its start and numbered by its beat", async () => {

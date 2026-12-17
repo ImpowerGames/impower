@@ -57,7 +57,7 @@ export class AudioModule extends Module<AudioState, AudioMessageMap, AudioBuilti
     setTimeout: (handler, timeoutMs) => this.context.system.setTimeout(handler, timeoutMs),
     clearTimeout: (handle) => this.context.system.clearTimeout?.(handle as number),
     emitSettled: (msg, transfer) => this.emitSettled(msg, transfer),
-    update: (channel, updates, time) => this.update(channel, updates, time),
+    batch: (channel, updates, time) => this.batch(channel, updates, time),
     configure: (mixer, gain) => this.configure(mixer, gain),
     loadAudio: (data) => this.loadAudio(data),
     loadAllAudio: (dataArray) => this.loadAllAudio(dataArray),
@@ -232,8 +232,8 @@ export class AudioModule extends Module<AudioState, AudioMessageMap, AudioBuilti
     return this.schedule(channel, [{ control: "fade", to, after, over, now }], true);
   }
 
-  protected update(channel: string, updates: AudioPlayerUpdate[], time?: number): void {
-    this._transport.sendUpdate(channel, updates, time);
+  protected batch(channel: string, updates: AudioPlayerUpdate[], time?: number): void {
+    this._transport.sendBatch(channel, updates, time);
   }
 
   protected configure(mixer: string, gain: number): void {

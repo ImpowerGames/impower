@@ -17,13 +17,14 @@ async function showing() {
   await h.rerender(SOURCE, LINE);
   await flushMicrotasks(10);
   const dialogue = () => h.overlay.querySelector(".dialogue > .text")?.textContent ?? "";
-  return { h, dialogue };
+  const speaker = () => h.overlay.querySelector(".character_name > .text")?.textContent ?? "";
+  return { h, dialogue, speaker };
 }
 
-const write = (text: string, time?: number) => [
-  WriteTextMessage.type.request({ target: "dialogue", instructions: [], instant: true }),
+const write = (text: string, time?: number, target = "dialogue") => [
+  WriteTextMessage.type.request({ target, instructions: [], instant: true }),
   WriteTextMessage.type.request({
-    target: "dialogue",
+    target,
     instructions: [{ text }] as any,
     instant: time == null,
     ...(time != null ? { time } : {}),
@@ -76,16 +77,20 @@ describe("the page takes every group of screen changes as one ui/batch (#3638)",
   });
 
   test("a numbered batch that arrives while another waits for its time puts the waiting one up first", async () => {
-    const { h, dialogue } = await showing();
+    const { h, dialogue, speaker } = await showing();
     const time = controlTime(h);
     try {
       h.ui.onReceiveNotification(
-        notification("ui/batch", { messages: write("Waiting", 1_100), time: 1_100, beat: 1 }),
+        notification("ui/batch", {
+          messages: [...write("ALICE", 1_100, "character_name"), ...write("Waiting", 1_100)],
+          time: 1_100,
+          beat: 1,
+        }),
       );
       await time.at(1_010);
-      expect(dialogue()).toBe("Do you understand?");
+      expect([speaker(), dialogue()]).toEqual(["HERO", "Do you understand?"]);
       h.ui.onReceiveNotification(notification("ui/batch", { messages: write("Next"), beat: 2 }));
-      expect(dialogue()).toBe("Next");
+      expect([speaker(), dialogue()]).toEqual(["ALICE", "Next"]);
     } finally {
       time.restore();
     }

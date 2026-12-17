@@ -110,6 +110,15 @@ await check("a late answer to an earlier request is never counted for this key",
   assert.equal(unanswered.ms, undefined);
 });
 
+await check("the page watcher reads the player's batch received and fired marks, and no other entry (I-3638)", () => {
+  const read = (name) => measureModule.BATCH_MARK.exec(name)?.slice(1) ?? null;
+  assert.deepEqual(read("batch received main.sd:14 #3"), ["received", "main.sd:14 #3"]);
+  assert.deepEqual(read("batch fired main.sd:14 #3"), ["fired", "main.sd:14 #3"]);
+  assert.equal(read("batch ready main.sd:14 #3"), null);
+  assert.equal(read("batch wait main.sd:14 #3"), null);
+  assert.equal(read("beat fired main.sd:14 #3"), null);
+});
+
 await check("a suggestion ends at the first frame that shows its beat, after the showing state or before it (I-3488)", () => {
   const wait = measure(690, 58, "batch wait main.sd:3515 #1");
   const after = preview([key(100), request(104, 42), ...beat(1, 690, 748, 755), wait, state(700, 42, "showing")]);
