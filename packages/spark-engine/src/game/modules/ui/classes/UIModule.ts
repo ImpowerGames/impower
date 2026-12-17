@@ -3888,18 +3888,21 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       );
       for (const picture of pictures) {
         if (picture !== shown) {
-          writes.push(
-            WriteImageMessage.type.request({
-              target: this.styleImageTarget(element),
-              instructions: this.image.styleInstructions(element, picture, before, !this._styleImageSeen.has(element) || !this.moving()),
-              instant: false,
-              elements: [element.id],
-            }),
-          );
+          try {
+            writes.push(
+              WriteImageMessage.type.request({
+                target: this.styleImageTarget(element),
+                instructions: this.image.styleInstructions(element, picture, before, !this._styleImageSeen.has(element) || !this.moving()),
+                instant: false,
+                elements: [element.id],
+              }),
+            );
+          } finally {
+            this._morphChanges = changes;
+          }
         }
       }
     }
-    this._morphChanges = changes;
     return writes;
   }
 

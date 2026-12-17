@@ -2695,10 +2695,18 @@ export default class UIManager extends Manager {
         pictures.set(layer, pictureKey(targets.get(mount.instruction!)!, mount.instruction!.content!));
       }
       const redrawn = new Map<MorphLayer, MorphLayer>();
+      const spots: HTMLElement[] = [];
+      const groups = new Map<MorphGroup, MorphGroup>();
       for (const { layer: live, twin, args, zoom, moves } of resized) {
-        const [, content, background, kind, base, , drawn, , ahead] = args;
-        removeMorphHosts(twin);
-        const layer = mountPicture(morphs, twin, content, background, kind, `later:${base}`, new MorphGroup(), drawn, true, {
+        const [, content, background, kind, base, liveGroup, drawn, , ahead] = args;
+        const group = (liveGroup && groups.get(liveGroup)) ?? new MorphGroup();
+        if (liveGroup) {
+          groups.set(liveGroup, group);
+        }
+        const spot = twin.cloneNode(false) as HTMLElement;
+        twin.after(spot);
+        spots.push(spot);
+        const layer = mountPicture(morphs, spot, content, background, kind, `later:${base}`, group, drawn, true, {
           reach: {
             zoom: Math.max(zoom, live.sized.zoom, ahead?.reach?.zoom ?? 1),
             scale: Math.max(rehearsal.scaleOf(twin), live.sized.scale, ahead?.reach?.scale ?? 1),
@@ -2723,7 +2731,7 @@ export default class UIManager extends Manager {
         release: () => {
           if (!released) {
             released = true;
-            for (const span of [...mounted.map(({ mount }) => mount.span), ...resized.map(({ twin }) => twin)]) {
+            for (const span of [...mounted.map(({ mount }) => mount.span), ...spots]) {
               this.discardPrepared(span);
             }
             kept.dispose();
