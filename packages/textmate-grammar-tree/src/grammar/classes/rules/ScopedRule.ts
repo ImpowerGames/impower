@@ -10,6 +10,7 @@ SwitchRuleDefinition,
 } from "../../types/GrammarDefinition";
 import type { Rule } from "../../types/Rule";
 import {
+  captureReferenceIndices,
   expandCaptureReferences,
   hasCaptureReferences,
 } from "../../utils/captureReferences";
@@ -90,6 +91,20 @@ export class ScopedRule implements Rule {
     this.contentNameTemplate = hasCaptureReferences(def.contentName)
       ? def.contentName
       : undefined;
+
+    this.readCaptures = new Set([
+      ...(this.endRule.matcher?.backReferenceIndices ?? []),
+      ...captureReferenceIndices(this.nameTemplate),
+      ...captureReferenceIndices(this.contentNameTemplate),
+    ]);
+  }
+
+  readCaptures: ReadonlySet<number>;
+
+  protected keptCaptures(groups: readonly (string | undefined)[]): string[] {
+    return groups.map((group, i) =>
+      this.readCaptures.has(i) ? (group ?? "") : "",
+    );
   }
 
   nodeFor(beginCaptures: readonly string[]): GrammarNode {
@@ -115,7 +130,7 @@ export class ScopedRule implements Rule {
     if (!begun) {
       return null;
     }
-    const captures = begun.groups.map((group) => group ?? "");
+    const captures = this.keptCaptures(begun.groups);
     const beginMatched = begun.matched.wrap(
       this.nodeFor(captures),
       Wrapping.BEGIN,

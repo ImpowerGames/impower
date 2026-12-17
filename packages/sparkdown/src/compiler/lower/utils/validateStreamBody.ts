@@ -20,11 +20,13 @@ export const STREAM_CLEARS: ReadonlySet<string> = new Set(["never", "run"]);
 
 export const STREAM_STACKS: ReadonlySet<string> = new Set(["top", "bottom"]);
 
+const isSeconds = (value: number): boolean => Number.isFinite(value) && value >= 0;
+
 const isTime = (value: unknown): boolean =>
-  (typeof value === "number" && Number.isFinite(value) && value >= 0) ||
+  (typeof value === "number" && isSeconds(value)) ||
   (typeof value === "string" &&
-    directiveValueKind(value) === "time" &&
-    Number.parseFloat(value) >= 0);
+    ((value.trim() !== "" && isSeconds(Number(value))) ||
+      (directiveValueKind(value) === "time" && Number.parseFloat(value) >= 0)));
 
 const isCount = (value: unknown): boolean =>
   typeof value === "number" && Number.isInteger(value) && value >= 0;

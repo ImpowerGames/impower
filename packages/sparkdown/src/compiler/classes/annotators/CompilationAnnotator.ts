@@ -103,6 +103,7 @@ export interface CompilationConfig {
   recordLoweringReads?: boolean;
   statementMemo?: StatementMemoHost;
   builtinTypeNames?: Pick<ReadonlySet<string>, "has">;
+  builtinDefault?: (type: string) => unknown;
 }
 
 export const loweringWithoutStory = (): CompilationConfig => ({
