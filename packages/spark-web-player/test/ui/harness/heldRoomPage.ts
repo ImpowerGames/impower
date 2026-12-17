@@ -39,7 +39,7 @@ const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
 async function tick(ms: number) {
   coordinator()?.onUpdate({ deltaMS: ms });
   await flush();
-  ui.flushPendingBeat();
+  ui.flushPendingBatch();
   await frame();
 }
 

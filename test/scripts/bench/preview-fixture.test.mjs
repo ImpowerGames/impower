@@ -232,7 +232,7 @@ await check("the fixture holds a dialogue line beside its portrait, and only a s
   const uri = "file:///local/main.sd";
   const stream = (line, said) => [
     JSON.stringify({ method: "game/previewed", params: { location: { uri, range: { start: { line }, end: { line: line + 2 } } } } }),
-    JSON.stringify({ method: "ui/beat", params: { messages: [...said].map((text) => ({ params: { text } })) } }),
+    JSON.stringify({ method: "ui/batch", params: { beat: 1, messages: [...said].map((text) => ({ params: { text } })) } }),
   ];
   const shows = (said, expected, line = spot.line - 2) => dialoguePaintProblem(stream(line, said), uri, spot, expected);
   assert.equal(shows("Do bel understand?", { typed: "bel" }), null);

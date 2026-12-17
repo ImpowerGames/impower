@@ -895,7 +895,7 @@ async function twins<T>(
 
 const ops = (sent: any[]): any[] =>
   sent.flatMap((m) =>
-    m?.method === "ui/beat"
+    (m?.method === "ui/batch" && m?.params?.beat !== undefined)
       ? ops(m.params.messages)
       : m?.method === "ui/batch"
         ? [m, ...ops(m.params.messages)]
@@ -929,7 +929,7 @@ const sounds = (sent: any[]) =>
   ops(sent).filter(
     (m) =>
       m?.method === "audio/load" ||
-      (m?.method === "audio/update" &&
+      (m?.method === "audio/batch" &&
         m.params?.updates?.some((u: any) => u?.control === "start")),
   );
 
@@ -945,7 +945,7 @@ const expectBeatOnly = (step: ReturnType<typeof after>, displays = 1) => {
   expect(methods).not.toContain("assets/prefetch");
   expect(methods).not.toContain("assets/configure");
   expect(sounds(step.sent)).toEqual([]);
-  expect(step.sent.filter((m) => m?.method === "ui/beat" && m.params.sweep)).toHaveLength(displays);
+  expect(step.sent.filter((m) => (m?.method === "ui/batch" && m?.params?.beat !== undefined) && m.params.sweep)).toHaveLength(displays);
 };
 
 const expectFull = (step: ReturnType<typeof after>, refused: string) => {

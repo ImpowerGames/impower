@@ -23,7 +23,7 @@ const byMethod = (messages: any[], method: string) =>
   messages.filter((m) => m?.method === method);
 
 const musicUpdates = (messages: any[], channel = "music") =>
-  byMethod(messages, "audio/update").filter(
+  byMethod(messages, "audio/batch").filter(
     (m) => m.params?.channel === channel,
   );
 

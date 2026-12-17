@@ -196,7 +196,7 @@ describe("page messages", () => {
       await flushMicrotasks(20);
       return sent.slice(mark).map((m) => m.method);
     };
-    expect(await restoreLoop(false)).toContain("audio/update");
+    expect(await restoreLoop(false)).toContain("audio/batch");
     expect(await restoreLoop(true)).toEqual([]);
   });
 

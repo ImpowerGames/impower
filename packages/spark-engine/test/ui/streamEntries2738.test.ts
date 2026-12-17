@@ -324,7 +324,7 @@ define style.bubble {
 
   const wire = (messages: any[]): any[] =>
     messages.flatMap((m: any) =>
-      (m?.method === "ui/batch" || m?.method === "ui/beat") &&
+      m?.method === "ui/batch" &&
       Array.isArray(m.params?.messages)
         ? wire(m.params.messages)
         : [m],
@@ -405,7 +405,7 @@ define style.bubble {
       ]),
     );
     expect(motions(h)).toHaveLength(2);
-    const swap = h.messages.find((m: any) => m?.method === "ui/beat" && m.params?.swap === true);
+    const swap = h.messages.find((m: any) => (m?.method === "ui/batch" && m?.params?.beat !== undefined) && m.params?.swap === true);
     expect(swap?.params.after).toEqual(expect.arrayContaining([first, added[0]]));
     const swapped = (swap?.params.messages ?? []).flatMap((m: any) => (m?.method === "ui/batch" ? m.params.messages : [m]));
     expect(swapped.filter((m: any) => m?.method === "ui/destroy").map((m: any) => m.params.element)).toEqual(

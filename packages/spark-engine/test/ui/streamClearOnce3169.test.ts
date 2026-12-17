@@ -67,7 +67,7 @@ const rootsOf = (h: Harness, view: any): any[] => (h.game.module.ui as any).coll
 
 const wire = (messages: any[]): any[] =>
   messages.flatMap((m: any) =>
-    (m?.method === "ui/batch" || m?.method === "ui/beat") && Array.isArray(m.params?.messages)
+    m?.method === "ui/batch" && Array.isArray(m.params?.messages)
       ? wire(m.params.messages)
       : [m],
   );
@@ -487,12 +487,12 @@ end
       .filter((effect: any) => effect.presence === "hide")
       .map((effect: any) => effect.element);
     expect(leaving.length).toBeGreaterThan(0);
-    void (h.game.module.ui as any).beginLine(h.game.context.system.now());
+    void (h.game.module.ui as any).beginBeat(h.game.context.system.now());
     await flushMicrotasks(30);
-    const unswapped = wire(h.messages.filter((m: any) => !(m?.method === "ui/beat" && m.params?.swap === true)));
+    const unswapped = wire(h.messages.filter((m: any) => !((m?.method === "ui/batch" && m?.params?.beat !== undefined) && m.params?.swap === true)));
     expect(unswapped.filter((m: any) => m?.method === "ui/destroy" && leaving.includes(m.params.element))).toEqual([]);
     expect(unswapped.filter((m: any) => m?.method === "ui/update" && m.params.attributes?.["data-carried"] === "")).toEqual([]);
-    const swapped = wire(h.messages.filter((m: any) => m?.method === "ui/beat" && m.params?.swap === true));
+    const swapped = wire(h.messages.filter((m: any) => (m?.method === "ui/batch" && m?.params?.beat !== undefined) && m.params?.swap === true));
     expect(swapped.filter((m: any) => m?.method === "ui/destroy" && leaving.includes(m.params.element)).length).toBeGreaterThan(0);
   });
 

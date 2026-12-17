@@ -6,6 +6,8 @@ import { MorphPlayback, type PictureBitmap, type PictureCanvasContext } from "..
 import type { SvgLayerRaster } from "../../src/app/morph/svgLayerFile";
 import { createDOMHarness, flushMicrotasks, untilShown } from "./domTestHarness";
 
+let beatNumber = 0;
+
 vi.setConfig({ testTimeout: 60_000 });
 
 const SOURCE = `layout main {
@@ -193,18 +195,18 @@ async function setup(options: { holdRasters?: boolean } = {}) {
   playback.reportStill = reports;
   let animations: FakeAnimation[] = [];
   (h.overlay as unknown as { getAnimations: () => FakeAnimation[] }).getAnimations = () => animations;
-  const ui = h.ui as unknown as { applyBeat: (...args: unknown[]) => void };
-  const apply = ui.applyBeat.bind(h.ui);
-  ui.applyBeat = (...args: unknown[]) => {
+  const ui = h.ui as unknown as { applyBatch: (...args: unknown[]) => void };
+  const apply = ui.applyBatch.bind(h.ui);
+  ui.applyBatch = (...args: unknown[]) => {
     events.push("applied");
     apply(...args);
   };
   let id = 0;
-  const beat = (writes: WriteImageParams[], line = 20) => {
+  const batch = (writes: WriteImageParams[], line = 20) => {
     h.ui.onReceiveNotification({
       jsonrpc: "2.0",
-      method: "ui/beat",
-      params: {
+      method: "ui/batch",
+      params: { beat: ++beatNumber,
         messages: writes.map((params) => ({ jsonrpc: "2.0", id: `write-${++id}`, method: "ui/write-image", params })),
         source: { uri: "file:///main.sd", range: { start: { line, character: 0 }, end: { line, character: 1 } } },
       },
@@ -214,7 +216,7 @@ async function setup(options: { holdRasters?: boolean } = {}) {
     h.ui.onReceiveNotification({ jsonrpc: "2.0", method: "assets/draw", params: { pictures } } as never);
   };
   const spans = (target: string) => Array.from(h.overlay.querySelectorAll(`.${target} > .image > .instance`)) as HTMLElement[];
-  const idle = () => (h.overlay as HTMLElement & { __sdBeat?: unknown }).__sdBeat === undefined;
+  const idle = () => (h.overlay as HTMLElement & { __sdBatch?: unknown }).__sdBatch === undefined;
   cleanup = () => {
     h.ui.onDispose();
     if (width) Object.defineProperty(proto, "offsetWidth", width);
@@ -231,7 +233,7 @@ async function setup(options: { holdRasters?: boolean } = {}) {
     released,
     reports,
     raster,
-    beat,
+    batch,
     drawAhead,
     spans,
     idle,
@@ -253,10 +255,10 @@ describe("the next beat's pictures are drawn while the current beat is settled, 
     await settledAhead(t, ["backdrop"]);
     expect(t.playback.drawnAheadBytes()).toBe(big.width * big.height * 4);
     t.events.length = 0;
-    t.beat([show("backdrop", "dusk", "/src/dusk.svg")], 30);
+    t.batch([show("backdrop", "dusk", "/src/dusk.svg")], 30);
     await until(() => t.events.includes("applied"), "the beat");
     expect(t.events).toEqual([`paint ${big.width}x${big.height}`, "applied"]);
-    t.beat([zoomTo("backdrop", 1.5)], 32);
+    t.batch([zoomTo("backdrop", 1.5)], 32);
     await until(() => t.events.filter((event) => event === "applied").length === 2, "the zoom");
     await new Promise((resolve) => setTimeout(resolve, 400));
     expect(t.asked).toHaveLength(1);
@@ -284,7 +286,7 @@ describe("the next beat's pictures are drawn while the current beat is settled, 
     expect(t.asked).toHaveLength(1);
     expect(t.events).toHaveLength(paints);
     expect(t.playback.drawnAheadBytes()).toBe(bytes);
-    t.beat([show("backdrop", "dusk", "/src/dusk.svg")], 30);
+    t.batch([show("backdrop", "dusk", "/src/dusk.svg")], 30);
     await until(() => t.events.includes("applied"), "the beat");
     expect(t.asked).toHaveLength(1);
   });
@@ -332,14 +334,14 @@ describe("the next beat's pictures are drawn while the current beat is settled, 
     expect(t.asked).toHaveLength(1);
     expect(t.spans("badge")).toHaveLength(0);
     t.events.length = 0;
-    t.beat([show("sigil", "emblem", "/src/emblem.svg")], 40);
+    t.batch([show("sigil", "emblem", "/src/emblem.svg")], 40);
     await until(() => t.events.includes("applied"), "the beat");
     expect(t.asked).toHaveLength(1);
   });
 
   test("both branches of a choice have their pictures drawn while the choice is on screen, and either branch's beat fires from them", async () => {
     const t = await setup();
-    t.beat([show("backdrop", "dusk", "/src/dusk.svg")], 50);
+    t.batch([show("backdrop", "dusk", "/src/dusk.svg")], 50);
     await until(() => t.events.includes("applied"), "the choice");
     const before = t.asked.length;
     t.drawAhead([ahead("sigil", "emblem", "/src/emblem.svg", 1), ahead("badge", "hall", "/src/hall.svg", 3)]);
@@ -347,7 +349,7 @@ describe("the next beat's pictures are drawn while the current beat is settled, 
     expect(t.asked.slice(before).map((entry) => entry.src)).toEqual(["/src/emblem.svg", "/src/hall.svg"]);
     await settledAhead(t, ["sigil", "badge"]);
     t.events.length = 0;
-    t.beat([show("badge", "hall", "/src/hall.svg")], 60);
+    t.batch([show("badge", "hall", "/src/hall.svg")], 60);
     await until(() => t.events.includes("applied"), "the second branch's beat");
     expect(t.asked).toHaveLength(before + 2);
   });
@@ -379,7 +381,7 @@ describe("the next beat's pictures are drawn while the current beat is settled, 
     expect(t.asked.map((entry) => entry.src)).toEqual(["/src/dusk.svg", "/src/emblem.svg", "/src/dawn.svg"]);
     expect(t.released).toEqual([drawn("/src/emblem.svg")]);
     expect(t.playback.drawnAheadBytes()).toBe(bytes * 2);
-    t.beat([show("backdrop", "dusk", "/src/dusk.svg")], 70);
+    t.batch([show("backdrop", "dusk", "/src/dusk.svg")], 70);
     await until(() => t.idle() && t.events.includes("applied"), "the beat showing the drawing");
     expect(t.asked).toHaveLength(3);
     t.drawAhead([ahead("sigil", "far", "/src/far.svg", 1), ahead("badge", "farther", "/src/farther.svg", 2)]);

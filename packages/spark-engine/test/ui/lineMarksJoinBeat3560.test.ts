@@ -47,7 +47,7 @@ async function displayLive(h: UIHarness, beat: any) {
 
 const lineMarksOutsideBeats = (messages: any[]): unknown[] =>
   messages.flatMap((m: any) =>
-    m?.method === "ui/beat"
+    (m?.method === "ui/batch" && m?.params?.beat !== undefined)
       ? []
       : m?.method === "ui/batch" && Array.isArray(m.params?.messages)
         ? lineMarksOutsideBeats(m.params.messages)
@@ -58,7 +58,7 @@ const lineMarksOutsideBeats = (messages: any[]): unknown[] =>
 
 const lineMarks = (messages: any[]): unknown[] =>
   messages.flatMap((m: any) =>
-    (m?.method === "ui/beat" || m?.method === "ui/batch") && Array.isArray(m.params?.messages)
+    m?.method === "ui/batch" && Array.isArray(m.params?.messages)
       ? lineMarks(m.params.messages)
       : m?.method === "ui/showing" && m.params?.line
         ? [m.params.line]
@@ -67,7 +67,7 @@ const lineMarks = (messages: any[]): unknown[] =>
 
 const lineMarksInBeats = (messages: any[]): unknown[] =>
   messages.flatMap((m: any) =>
-    m?.method === "ui/beat" && Array.isArray(m.params?.messages)
+    (m?.method === "ui/batch" && m?.params?.beat !== undefined) && Array.isArray(m.params?.messages)
       ? lineMarks(m.params.messages)
       : m?.method === "ui/batch" && Array.isArray(m.params?.messages)
         ? lineMarksInBeats(m.params.messages)
@@ -75,7 +75,7 @@ const lineMarksInBeats = (messages: any[]): unknown[] =>
   );
 
 describe("a line's variant joins the beat that shows the line (#3560)", () => {
-  test("the next line's variant is sent inside its beat, never in a batch ahead of it", async () => {
+  test("the next line's variant is sent inside its beat's batch, never in a plain batch ahead of it", async () => {
     const h = createHarness(SOURCE, 0, { reactive: true, autoOpenAll: false, beforeConnect: live });
     await h.ready;
     await flushMicrotasks(10);
@@ -103,8 +103,8 @@ describe("a line's variant joins the beat that shows the line (#3560)", () => {
     expect(ui.beginCompose("beat")).toBe(true);
     ui.sendCompose(ui._compose);
     await flushMicrotasks(10);
-    const beats = h.messages.filter((m: any) => m?.method === "ui/beat");
-    expect(beats.map((beat: any) => lineMarks(beat.params.messages))).toEqual([[], [{ variant: "left" }]]);
+    const batches = h.messages.filter((m: any) => (m?.method === "ui/batch" && m?.params?.beat !== undefined));
+    expect(batches.map((batch: any) => lineMarks(batch.params.messages))).toEqual([[], [{ variant: "left" }]]);
     expect(lineMarksOutsideBeats(h.messages)).toEqual([]);
   });
 });

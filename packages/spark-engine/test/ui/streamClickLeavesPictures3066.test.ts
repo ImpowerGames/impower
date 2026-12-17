@@ -71,7 +71,7 @@ async function typeFirstMessage(h: Harness) {
   for (let count = 0; count < 12 && !coordinator(h)?._startedExecution; count++) {
     await updateGame(h);
   }
-  for (let count = 0; count < 12 && coordinator(h)._lineStartedMS == null; count++) {
+  for (let count = 0; count < 12 && coordinator(h)._beatStartedMS == null; count++) {
     await release(h);
     await updateGame(h, 10);
   }

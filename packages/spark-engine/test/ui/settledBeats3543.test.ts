@@ -55,11 +55,15 @@ const lineOf = (text: string) => SOURCE.split("\n").findIndex((line) => line.inc
 
 const tick = (deltaMS: number) => ({ deltaMS }) as Clock;
 
-const sent = (h: UIHarness, method: string) => h.messages.filter((m) => m?.method === method);
+const batches = (h: UIHarness) => h.messages.filter((m) => m?.method === "ui/batch");
+
+const numbered = (h: UIHarness) => batches(h).filter((m) => m.params.beat !== undefined);
+
+const plain = (h: UIHarness) => batches(h).filter((m) => m.params.beat === undefined);
 
 const marks = (h: UIHarness) => ({
-  beats: sent(h, "ui/beat").map((m) => m.params.settled === true),
-  batches: sent(h, "ui/batch").map((m) => m.params.settled === true),
+  numberedMarks: numbered(h).map((m) => m.params.settled === true),
+  plainMarks: plain(h).map((m) => m.params.settled === true),
 });
 
 function composeBeats(h: UIHarness) {
@@ -86,16 +90,16 @@ async function playToItsEnd(h: UIHarness, line: number) {
 }
 
 describe("the settled mark on what a display without motion sends (I-3543)", () => {
-  test("a click on a line in the stopped preview marks every beat and direct batch it sends", async () => {
+  test("a click on a line in the stopped preview marks every beat's batch and plain batch it sends", async () => {
     const h = await harness();
     await h.preview(lineOf("SAM: Hello there."));
     await flushMicrotasks(10);
     h.reset();
     await h.preview(lineOf("The door opens."));
     await flushMicrotasks(10);
-    const { beats, batches } = marks(h);
-    expect(beats.length).toBeGreaterThan(0);
-    expect([...beats, ...batches].every(Boolean)).toBe(true);
+    const { numberedMarks, plainMarks } = marks(h);
+    expect(numberedMarks.length).toBeGreaterThan(0);
+    expect([...numberedMarks, ...plainMarks].every(Boolean)).toBe(true);
   });
 
   test("a played beat that ends on its own sends no settled mark, through the still it rests on", async () => {
@@ -107,10 +111,10 @@ describe("the settled mark on what a display without motion sends (I-3543)", () 
     await flushMicrotasks(10);
     h.reset();
     await playToItsEnd(h, line("The door opens."));
-    const played = sent(h, "ui/beat").filter((m) => typeof m.params.time === "number");
+    const played = numbered(h).filter((m) => typeof m.params.time === "number");
     expect(played.length).toBeGreaterThan(0);
-    expect(sent(h, "ui/beat").every((m) => m.params.settled !== true)).toBe(true);
-    expect(sent(h, "ui/batch").every((m) => m.params.settled !== true)).toBe(true);
+    expect(numbered(h).every((m) => m.params.settled !== true)).toBe(true);
+    expect(plain(h).every((m) => m.params.settled !== true)).toBe(true);
   });
 
   test("after a played beat ends on its own, a reconnect and a click on another line mark everything they send", async () => {
@@ -125,10 +129,10 @@ describe("the settled mark on what a display without motion sends (I-3543)", () 
     await h.preview(lineOf("SAM: Back again."));
     h.game.module.ui.sweepReconcile();
     await flushMicrotasks(10);
-    const { beats, batches } = marks(h);
-    expect(beats.length + batches.length).toBeGreaterThan(0);
-    expect(beats.every(Boolean)).toBe(true);
-    expect(batches.every(Boolean)).toBe(true);
+    const { numberedMarks, plainMarks } = marks(h);
+    expect(numberedMarks.length + plainMarks.length).toBeGreaterThan(0);
+    expect(numberedMarks.every(Boolean)).toBe(true);
+    expect(plainMarks.every(Boolean)).toBe(true);
   });
 
   test("after a played beat ends on its own, a reconnect and a Replay beat of another line mark the starting picture it restores", async () => {
@@ -142,7 +146,7 @@ describe("the settled mark on what a display without motion sends (I-3543)", () 
     await flushMicrotasks(10);
     await h.game.preview(MAIN_URI, lineOf("SAM: Back again."), undefined, undefined, { playId: 2 });
     await flushMicrotasks(10);
-    const restored = sent(h, "ui/beat").filter((m) => m.params.sweep === true);
+    const restored = numbered(h).filter((m) => m.params.sweep === true);
     expect(restored.length).toBeGreaterThan(0);
     expect(restored.every((m) => m.params.settled === true)).toBe(true);
   });
@@ -190,7 +194,7 @@ async function whileLeaving(): Promise<UIHarness> {
 }
 
 function expectRetiredMarked(h: UIHarness) {
-  const retiring = sent(h, "ui/batch").filter((m) =>
+  const retiring = plain(h).filter((m) =>
     (m.params.messages as any[]).some((inner) => inner?.params?.retired === true),
   );
   expect(retiring.length).toBeGreaterThan(0);
