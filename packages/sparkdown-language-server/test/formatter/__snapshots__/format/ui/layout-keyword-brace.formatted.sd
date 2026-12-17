@@ -7,7 +7,7 @@ function save() end
 screen hud {}
 
 layout settings in hud as base {
-  column.menu #child-gap=16 {
+  column.menu #child_gap=16 {
     text.title "Settings"
     row { button "Back" @click=go_back; button "Apply" @click=save }
     row.empty {}

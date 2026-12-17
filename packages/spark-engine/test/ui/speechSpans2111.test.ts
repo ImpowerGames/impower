@@ -18,9 +18,9 @@ const P = L * 5;
 const EM = L * 16;
 const STRESS = L * 10;
 
-const MIA = `define mia as character with
+const MIA = `define character.mia {
   name = "MIA"
-end
+}
 `;
 
 async function beatOf(line: string, opts: { prelude?: string; cue?: string } = {}): Promise<Instructions> {
@@ -124,9 +124,9 @@ describe("the speech a typed line yields (#2111)", () => {
   });
 
   test("the cue's name and parenthetical add nothing to the speech", async () => {
-    const typedName = `define character_name as typewriter with
+    const typedName = `define typewriter.character_name {
   letter_pause = 0.025
-end
+}
 `;
     const plain = await beatOf("Hi yo", { prelude: typedName });
     const withParenthetical = await beatOf("Hi yo", { prelude: typedName, cue: "MIA (softly)" });
@@ -153,7 +153,7 @@ end
     [
       "a letter pause of zero",
       "Hi yo",
-      { prelude: "define dialogue as typewriter with\n  letter_pause = 0\nend\n" },
+      { prelude: "define typewriter.dialogue {\n  letter_pause = 0\n}\n" },
     ],
   ] as const)("%s yields no speech", async (label, line, opts) => {
     const beat = await beatOf(line, label === "narration" ? { ...opts, cue: "" } : opts);

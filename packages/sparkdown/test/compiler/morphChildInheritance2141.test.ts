@@ -5,21 +5,21 @@ import { buildMorphMotion } from "../../src/morph/motion";
 const URI = "file:///main.sd";
 
 const BASE_BODY = [
-  "  blend = cut",
+  "  blend = \"cut\"",
   "  timing {",
   "    duration = 0.75",
-  "    easing = linear",
+  "    easing = \"linear\"",
   "  }",
   "  keyframes {",
-  "    from {",
+  "    (from) {",
   "      mouth {",
-  "        state = closed",
-  "        translate = 0 2px",
+  "        state = \"closed\"",
+  "        translate = \"0 2px\"",
   "      }",
   "    }",
-  "    to {",
+  "    (to) {",
   "      mouth {",
-  "        state = open",
+  "        state = \"open\"",
   "      }",
   "    }",
   "  }",
@@ -42,12 +42,12 @@ function compile(lines: string[], builtinBase?: Record<string, unknown>) {
   return compiler.compile({ textDocument: { uri: URI } }).program;
 }
 
-const written = ["morph base {", ...BASE_BODY, "}", ""];
+const written = ["define morph.base {", ...BASE_BODY, "}", ""];
 
 const cases: [string, string[], Record<string, unknown> | undefined, string][] = [
-  ["a parent written in the scripts", [...written, "morph child as base {", "  blend = cut", "}"], undefined, "child"],
-  ["a grandchild chain", [...written, "morph child as base {", "  blend = cut", "}", "", "morph grandchild as child {", "  blend = cut", "}"], undefined, "grandchild"],
-  ["a parent from definitions.builtins.morph", ["morph child as base {", "  blend = cut", "}"], BASE_STRUCT, "child"],
+  ["a parent written in the scripts", [...written, "define morph.child as base {", "  blend = \"cut\"", "}"], undefined, "child"],
+  ["a grandchild chain", [...written, "define morph.child as base {", "  blend = \"cut\"", "}", "", "define morph.grandchild as child {", "  blend = \"cut\"", "}"], undefined, "grandchild"],
+  ["a parent from definitions.builtins.morph", ["define morph.child as base {", "  blend = \"cut\"", "}"], BASE_STRUCT, "child"],
 ];
 
 describe("program.context resolves a child morph's inherited fields", () => {
@@ -61,14 +61,14 @@ describe("program.context resolves a child morph's inherited fields", () => {
   });
 
   test("a child's own timing field overrides only that field", () => {
-    const program = compile([...written, "morph child as base {", "  timing {", "    duration = 0.5", "  }", "}"]);
+    const program = compile([...written, "define morph.child as base {", "  timing {", "    duration = 0.5", "  }", "}"]);
     const morph = program.context!["morph"]!["child"]!;
     expect(morph.timing.duration).toBe(0.5);
     expect(morph.timing.easing).toBe("linear");
   });
 
   test("a parent's unknown timing key reaches the child", () => {
-    const program = compile(["morph child as base {", "  blend = cut", "}"], { ...BASE_STRUCT, timing: { ...BASE_STRUCT.timing, trigger: "speech" } });
+    const program = compile(["define morph.child as base {", "  blend = \"cut\"", "}"], { ...BASE_STRUCT, timing: { ...BASE_STRUCT.timing, trigger: "speech" } });
     expect(program.context!["morph"]!["child"]!.timing.trigger).toBe("speech");
   });
 });

@@ -4,17 +4,17 @@ import { Coordinator } from "../../src/game/core/classes/Coordinator";
 import { clickToContinue } from "./harness/reactiveDrivers";
 import { createHarness, flushMicrotasks, settle, type UIHarness } from "./harness/uiTestHarness";
 
-const DEFS = `define SEAL as image with
+const DEFS = `define image.SEAL {
   src = "https://example.com/seal.svg"
-end
+}
 
-define PLAIN as image with
+define image.PLAIN {
   src = "https://example.com/plain.svg"
-end
+}
 
-define ui as config with
+define config.ui {
   layouts_initial = { }
-end
+}
 `;
 
 const HOLDER = `layout holder {
@@ -23,7 +23,7 @@ const HOLDER = `layout holder {
   note { text }
 }
 
-style emblem { image = PLAIN }
+define style.emblem { image = "PLAIN" }
 `;
 
 const wire = (messages: any[]): any[] =>
@@ -503,9 +503,9 @@ end
   test("ends a stepped-back beat's layouts when the line closes its text layout and opens it again by itself", async () => {
     const h = createHarness(
       `${DEFS}
-define ADA as character with
+define character.ADA {
   name = "ADA"
-end
+}
 layout dialogue {
   bare { image }
   dialogue #clear { text }

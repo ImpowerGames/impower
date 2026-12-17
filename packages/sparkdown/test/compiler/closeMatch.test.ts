@@ -67,14 +67,14 @@ const lines = (...text: string[]) => text.join(String.fromCharCode(10));
 const SVG =
   '<svg xmlns="http://www.w3.org/2000/svg"><g data-name="face.happy default" id="happy"/><g data-name="face.sad" id="sad"/></svg>';
 const define = (name: string) =>
-  lines(`define ${name} as image with`, `  src = "https://example.com/${name}.png"`, "end", "");
+  lines(`define image.${name} {`, `  src = "https://example.com/${name}.png"`, "}", "");
 const scene = (s: number, reference: string, attribute = "happy") =>
   lines(`scene scene_${s}`, `  Room ${s}.`, `  [[show backdrop ${reference}]]`, `  [[mia:${attribute}]]`, "end", "");
 const script = (misspelled: string) =>
   lines(
-    "define pace as config with",
+    "define config.pace {",
     "  speed = 5",
-    "end",
+    "}",
     "",
     ...Array.from({ length: 6 }, (_, s) => scene(s, s === 0 ? misspelled : "mia")),
   );
@@ -138,8 +138,8 @@ describe("close match after an edit", () => {
     let { compiler, text } = warmed("alcie");
     const match = { closeMatch: { name: "alcie", match: "alice" }, expect: "alcie", ...missing("alcie") };
     const steps: [string, string, unknown][] = [
-      ["define pace", define("alice") + "define pace", match],
-      ["define pace", define("alcid") + "define pace", missing("alcie")],
+      ["define config.pace", define("alice") + "define config.pace", match],
+      ["define config.pace", define("alcid") + "define config.pace", missing("alcie")],
       [define("alcid"), "", match],
       [define("alice"), "", missing("alcie")],
     ];

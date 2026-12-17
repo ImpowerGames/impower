@@ -80,7 +80,7 @@ describe("morph channel", () => {
     const base = key(SCRIPT);
     expect(key(SCRIPT)).toBe(base);
     expect(key(SCRIPT, portrait({ dx: 21 }))).not.toBe(base);
-    expect(key(`${blinkScript("  fallback = cut\n")}\n[[bunny]]\n`)).not.toBe(base);
+    expect(key(`${blinkScript('  fallback = "cut"\n')}\n[[bunny]]\n`)).not.toBe(base);
     expect(key(`${blinkScript("  timing {\n    duration = 2\n  }\n")}\n[[bunny]]\n`)).toBe(base);
   });
 

@@ -137,11 +137,11 @@ describe.each([
       ["layout", "  column {", "    row = {", "}"],
       ["layout", "  column {", '    row { text "a"; text "b" }; row {', "}"],
       ["layout", "  if open then", "    row.busy {", "}"],
-      ["style", "style card {", "  > text {", "}"],
-      ["style", "style card {", "  &.wide {", " }"],
-      ["style", "style card {", "  @hovered, @pressed {", "}"],
-      ["style", "style card {", "  &[data-label='a;b'] {", "}"],
-      ["style", "  @hovered {", "    > text {", "}"],
+      ["style", "define style.card {", "  (> text) {", "}"],
+      ["style", "define style.card {", "  (&.wide) {", " }"],
+      ["style", "define style.card {", "  (@hovered, @pressed) {", "}"],
+      ["style", "define style.card {", "  (&[data-label='a;b']) {", "}"],
+      ["style", "  (@hovered) {", "    (> text) {", "}"],
     ];
 
     it.each(cases)("%s: `%s` / `%s|%s`", (_body, previousLine, before, after) => {
@@ -325,7 +325,7 @@ describe("the story increaseIndentPattern", () => {
 
   it("does not indent after a closed or non-header declaration line", () => {
     for (const line of [
-      "define x with a = 1 end",
+      "define x { a = 1 }",
       "define name",
       "define character.hero",
       "  define",
@@ -455,7 +455,7 @@ describe("the story define onEnterRule", () => {
   });
 
   it("ignores a define closed on its own line", () => {
-    expect(before.test("define x with a = 1 end")).toBe(false);
+    expect(before.test("define x { a = 1 }")).toBe(false);
     expect(before.test("define Hero, with")).toBe(false);
     expect(before.test("define end with")).toBe(false);
   });

@@ -163,32 +163,32 @@ ${options.mouth ?? ""}
   return portrait(options).replace("</svg>", `${mouth}\n</svg>`);
 }
 
-export const talkScript = (extra = "", name = "talk") => `morph ${name} {
-  method = bend
+export const talkScript = (extra = "", name = "talk") => `define morph.${name} {
+  method = "bend"
 ${extra}  keyframes {
-    0% {
+    (0%) {
       mouth {
-        state = open
+        state = "open"
       }
     }
-    50% {
+    (50%) {
       mouth {
-        state = closed
+        state = "closed"
       }
     }
-    100% {
+    (100%) {
       mouth {
-        state = open
+        state = "open"
       }
     }
   }
   clips {
     {
       between {
-        lip
+        "lip"
       }
       targets {
-        teeth
+        "teeth"
       }
     }
   }
@@ -210,33 +210,33 @@ export function talk(overrides: Record<string, unknown> = {}): MorphRecipe {
   });
 }
 
-export const blinkScript = (extra = "") => `morph blink {
-  method = bend
+export const blinkScript = (extra = "") => `define morph.blink {
+  method = "bend"
 ${extra}  keyframes {
-    0% {
+    (0%) {
       eyes {
-        state = open
+        state = "open"
       }
     }
-    33.333% {
+    (33.333%) {
       eyes {
-        state = closed
+        state = "closed"
       }
     }
-    100% {
+    (100%) {
       eyes {
-        state = open
+        state = "open"
       }
     }
   }
   clips {
     {
       between {
-        eyelash-left
+        "eyelash-left"
       }
       targets {
-        eyeball-white-left
-        pupil-left
+        "eyeball-white-left"
+        "pupil-left"
       }
     }
   }

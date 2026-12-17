@@ -26,13 +26,13 @@ describe("the script's problems and the synth inspector agree on an invalid synt
     ['shape = "sinse"', "shape has an unsupported oscillator shape 'sinse'."],
     ['arpeggio = { on = true, direction = "dwon", steps = { { tone = 0 }, { tone = 12 } } }', "Arpeggio direction must be"],
   ])("%s", (field, expected) => {
-    const { problems, inspector } = check(`define coin as synth with\n  ${field}\nend\n`);
+    const { problems, inspector } = check(`define synth.coin {\n  ${field}\n}\n`);
     expect(inspector).toContain(expected);
     expect(problems).toEqual([inspector]);
   });
 
   it("a valid synth shows neither", () => {
-    expect(check("define coin as synth with\n  envelope = { points = { { time = 0.046, level = 0.91 } } }\nend\n"))
+    expect(check("define synth.coin {\n  envelope = { points = { { time = 0.046, level = 0.91 } } }\n}\n"))
       .toEqual({ problems: [], inspector: undefined });
   });
 });

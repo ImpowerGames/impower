@@ -12,6 +12,8 @@ export interface BeatParams {
   settled?: boolean;
   after?: string[];
   waitsForSwap?: boolean;
+  waitsForPictures?: IMessage[];
+  line?: number;
   source?: DocumentLocation;
 }
 

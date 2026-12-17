@@ -26,32 +26,32 @@ const hoverAt = async (text: string, needle: string, within = 1, n = 0) => {
   return { value: (hover.contents as { value: string }).value, marked: document.getText(hover.range) };
 };
 
-const MORPH = `morph blink {
-  method = bend
+const MORPH = `define morph.blink {
+  method = "bend"
   layers {
-    fill { fallback = cut }
-    eyeball-shadow-left { partner = { eyeball-shadow-left; eyelash-left } }
+    fill { fallback = "cut" }
+    (eyeball-shadow-left) { partner = { "eyeball-shadow-left", "eyelash-left" } }
   }
   keyframes {
-    from { eyes { state = open } }
-    50% { eyes { state = closed } }
-    to { eyes { state = open } }
+    (from) { eyes { state = "open" } }
+    (50%) { eyes { state = "closed" } }
+    (to) { eyes { state = "open" } }
   }
   timing {
     duration = 3
   }
   clips {
-    { between { eyelash-left }; targets { pupil-left }; spread = 1px }
+    { between { "eyelash-left" }, targets { "pupil-left" }, spread = "1px" }
   }
   paints {
     {
-      targets { eyelash-left }
-      state = eyes.closed
-      when = mask.on
-      fill = #c9c9c9
-      stroke = red
+      targets { "eyelash-left" }
+      state = "eyes.closed"
+      when = "mask.on"
+      fill = "#c9c9c9"
+      stroke = "red"
       opacity = 0
-      span = 40%
+      span = "40%"
     }
   }
 }
@@ -64,9 +64,9 @@ describe("morph field hover", () => {
     expect(await hoverAt(MORPH, "paints {")).toEqual({ value: expect.stringContaining("Colours and opacities that layers take at one pose"), marked: "paints" });
     const fields: [string, string, string][] = [
       ["targets {", "targets", "whose drawings this entry paints"],
-      ["state = eyes.closed", "state", "The pose the colour belongs to"],
+      ['state = "eyes.closed"', "state", "The pose the colour belongs to"],
       ["when =", "when", "does not drive"],
-      ["fill = #", "fill", "fill colour"],
+      ['fill = "#', "fill", "fill colour"],
       ["stroke =", "stroke", "stroke colour"],
       ["opacity = 0", "opacity", "The opacity the drawings take at the pose"],
       ["span =", "span", "Default `\"100%\"`"],
@@ -79,7 +79,7 @@ describe("morph field hover", () => {
 
   it("documents the fields a `paints` entry shares with other places by where they are written", async () => {
     expect((await hoverAt(MORPH, "targets {"))?.value).toBe("The layers the aperture clips.");
-    expect((await hoverAt(MORPH, "state = open"))?.value).toContain("The attribute state this group shows at this pose");
+    expect((await hoverAt(MORPH, 'state = "open"'))?.value).toContain("The attribute state this group shows at this pose");
   });
 
   it("documents a clip entry's `spread` with the clip text", async () => {
@@ -94,12 +94,12 @@ describe("morph field hover", () => {
   });
 
   it("documents what an `easing` past 0 or 1 does, and which `method` follows it", async () => {
-    const RIM = `morph rim_out {
-  method = match
+    const RIM = `define morph.rim_out {
+  method = "match"
   timing {
-    trigger = change
+    trigger = "change"
     duration = 0.08
-    easing = cubic-bezier(0.541, 1.65, 0.609, 1.65)
+    easing = "cubic-bezier(0.541, 1.65, 0.609, 1.65)"
   }
 }
 `;
@@ -110,14 +110,14 @@ describe("morph field hover", () => {
   });
 
   it("documents `trigger` with what `appear` and `speech` do", async () => {
-    const TALK = `morph talk {
-  blend = cut
+    const TALK = `define morph.talk {
+  blend = "cut"
   keyframes {
-    from { mouth { state = closed } }
-    to { mouth { state = open } }
+    (from) { mouth { state = "closed" } }
+    (to) { mouth { state = "open" } }
   }
   timing {
-    trigger = speech
+    trigger = "speech"
     delay = 1
   }
 }
@@ -132,35 +132,35 @@ describe("morph field hover", () => {
 
   it("does not document values, labels or anything outside the morph", async () => {
     expect(await hoverAt(MORPH, "#c9c9c9")).toBeNull();
-    expect(await hoverAt(MORPH, "eyelash-left }", 2, 1)).toBeNull();
+    expect(await hoverAt(MORPH, '"eyelash-left" }', 2, 1)).toBeNull();
     expect(await hoverAt(MORPH, "fill { fallback")).toBeNull();
     expect(await hoverAt(MORPH, "fill = 2")).toBeNull();
   });
 });
 
 describe("a drawing's `spread` hover", () => {
-  const SPREAD = `morph blink {
-  method = bend
-  spread = 0.5px
+  const SPREAD = `define morph.blink {
+  method = "bend"
+  spread = "0.5px"
   layers {
-    eyeball-shadow-left { partner = eyelash-left; spread = -1px }
+    (eyeball-shadow-left) { partner = "eyelash-left", spread = "-1px" }
   }
   keyframes {
-    from { eyes { state = open } }
-    50% { eyes { state = closed } }
-    to { eyes { state = open } }
+    (from) { eyes { state = "open" } }
+    (50%) { eyes { state = "closed" } }
+    (to) { eyes { state = "open" } }
   }
   clips {
-    { between { eyelash-left }; targets { pupil-left }; spread = 1px }
+    { between { "eyelash-left" }, targets { "pupil-left" }, spread = "1px" }
   }
 }
 `;
 
   it("documents `spread` at the root and under a label with the drawing text, and in a clip entry with the clip text", async () => {
     const drawing = "Grows (positive) or shrinks (negative) the outline of drawings";
-    expect(await hoverAt(SPREAD, "spread = 0.5px")).toEqual({ value: expect.stringContaining(drawing), marked: "spread" });
-    expect(await hoverAt(SPREAD, "spread = -1px")).toEqual({ value: expect.stringContaining(drawing), marked: "spread" });
-    expect((await hoverAt(SPREAD, "spread = -1px"))?.value).toContain("shrinks only when it is a single contour that does not overlap itself; split a drawing of several contours into one layer per contour. The overlap check is exact to a ten-thousandth of the drawing's size: an overlap narrower than that counts as touching");
-    expect(await hoverAt(SPREAD, "spread = 1px")).toEqual({ value: expect.stringContaining("How far this clip's opening reaches past its outline"), marked: "spread" });
+    expect(await hoverAt(SPREAD, 'spread = "0.5px"')).toEqual({ value: expect.stringContaining(drawing), marked: "spread" });
+    expect(await hoverAt(SPREAD, 'spread = "-1px"')).toEqual({ value: expect.stringContaining(drawing), marked: "spread" });
+    expect((await hoverAt(SPREAD, 'spread = "-1px"'))?.value).toContain("shrinks only when it is a single contour that does not overlap itself; split a drawing of several contours into one layer per contour. The overlap check is exact to a ten-thousandth of the drawing's size: an overlap narrower than that counts as touching");
+    expect(await hoverAt(SPREAD, 'spread = "1px"')).toEqual({ value: expect.stringContaining("How far this clip's opening reaches past its outline"), marked: "spread" });
   });
 });

@@ -5,9 +5,9 @@ import { createDOMHarness, flushMicrotasks, type DOMHarness } from "./domTestHar
 import { BEAT_LEAD_MS } from "../../../spark-engine/src/game/core/utils/sharedClock";
 import { advanceTo, timeline, useTimedAnimations } from "./timedAnimation";
 
-const SOURCE = `define RAFFLES as character with
+const SOURCE = `define character.RAFFLES {
   name = "RAFFLES"
-end
+}
 
 store expanded = true
 
@@ -434,9 +434,9 @@ describe("a line first presented during a pause keeps its time on every path (#2
   ];
 
   const sourceOf = (fixture: (typeof fixtures)[number] & { style?: string }) =>
-    `define RAFFLES as character with
+    `define character.RAFFLES {
   name = "RAFFLES"
-end
+}
 
 store expanded = true
 store rows = { 1, 2 }
@@ -517,7 +517,7 @@ end
   test("the textstream page, whose line the line wait released after a pause during its arrival, shows the letters of one never replayed after it reopens", async () => {
     const fixture = {
       ...fixtures[1]!,
-      style: "style textstream_dialogue {\n  opacity = 1\n  @initial { opacity = 0 }\n  @show { transition-duration = 280ms }\n}",
+      style: "define style.textstream_dialogue {\n  opacity = 1\n  (@initial) { opacity = 0 }\n  (@show) { transition_duration = \"280ms\" }\n}",
     };
     const h = harness(sourceOf(fixture));
     await h.ready;

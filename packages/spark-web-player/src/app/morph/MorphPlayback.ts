@@ -869,10 +869,11 @@ export class MorphPlayback {
   protected outlines = new Map<string, Outline>();
   protected static readonly IDLE_OUTLINES = 8;
 
-  outline(source: Extract<OutlineSource, { state: "ready" }>, forecast?: number): OutlineHold {
+  outline(source: Extract<OutlineSource, { state: "ready" }>, forecast?: number, notes?: Set<string>): OutlineHold {
     const known = this.outlines.get(source.key);
     const bytes = source.width * source.height * FRAME_BYTES_PER_PIXEL;
     if (forecast !== undefined) this.recording?.set(`outline ${source.key}`, bytes);
+    notes?.add(`outline ${source.key}`);
     if (known) {
       this.outlines.delete(source.key);
       this.outlines.set(source.key, known);
@@ -1015,10 +1016,12 @@ export class MorphPlayback {
     doc: Document,
     forecast?: number,
     byText = false,
+    notes?: Set<string>,
   ): Promise<SvgLayerRaster | undefined> {
     const key = this.drawingKey(source, natural, width, height, byText);
     const bytes = width * height * FRAME_BYTES_PER_PIXEL;
     if (forecast !== undefined) this.recording?.set(key, bytes);
+    notes?.add(key);
     let drawing = this.drawings.get(key);
     if (!drawing) {
       if (forecast !== undefined) {
@@ -1162,6 +1165,34 @@ export class MorphPlayback {
 
   protected drawnAhead(key: string): Drawing | Outline | undefined {
     return key.startsWith("outline ") ? this.outlines.get(key.slice("outline ".length)) : this.drawings.get(key);
+  }
+
+  pin(keys: Iterable<string>): () => void {
+    const releases: (() => void)[] = [];
+    for (const key of keys) {
+      const outline = key.startsWith("outline ") ? this.outlines.get(key.slice("outline ".length)) : undefined;
+      if (outline) {
+        const hold = outline.holders.hold(false);
+        releases.push(() => {
+          if (hold.release()) this.settleOutline(outline);
+        });
+        continue;
+      }
+      const drawing = this.drawings.get(key);
+      if (drawing) {
+        const hold = drawing.holders.hold(false);
+        releases.push(() => {
+          if (hold.release()) this.settleDrawing(drawing);
+        });
+      }
+    }
+    let pinned = true;
+    return () => {
+      if (pinned) {
+        pinned = false;
+        for (const release of releases) release();
+      }
+    };
   }
 
   retain(drawings: ReadonlyMap<string, number>, distance: number): boolean {
@@ -1559,9 +1590,9 @@ export class MorphPlayback {
     group: MorphGroup = new MorphGroup(),
     pictures: LayeredPicture[] = [],
     held = false,
-    ahead: { forecast?: number; reach?: { zoom?: number; scale?: number }; measure?: (layer: MorphLayer) => void } = {},
+    ahead: { forecast?: number; reach?: { zoom?: number; scale?: number }; measure?: (layer: MorphLayer) => void; notes?: Set<string>; quiet?: boolean } = {},
   ): MorphLayer {
-    const layer = new MorphLayer(this, span, content, background, kind, base, group, pictures, ahead.forecast);
+    const layer = new MorphLayer(this, span, content, background, kind, base, group, pictures, ahead.forecast, ahead.notes, ahead.quiet);
     if (ahead.reach) layer.widen(ahead.reach);
     if (held) layer.hold();
     this.layers.add(layer);
@@ -1781,6 +1812,8 @@ export class MorphLayer {
     protected group: MorphGroup,
     protected pictures: LayeredPicture[] = [],
     readonly forecast?: number,
+    protected notes?: Set<string>,
+    protected quiet = false,
   ) {
     this.layers = cssList(background).reverse();
     group.add(this);
@@ -1791,7 +1824,7 @@ export class MorphLayer {
   }
 
   protected get reporter(): ((params: MorphStillParams) => void) | undefined {
-    return this.forecast === undefined ? this.playback.reportStill : undefined;
+    return this.forecast === undefined && !this.quiet ? this.playback.reportStill : undefined;
   }
 
   get pending(): boolean {
@@ -2064,7 +2097,7 @@ export class MorphLayer {
   protected acquireDeparture(still: StillPicture, index: number, entry: Departure, source: DepartureSource) {
     entry.busy = true;
     void this.playback
-      .raster(source.source, source.natural, source.width, source.height, this.span.ownerDocument, this.forecast, source.byText)
+      .raster(source.source, source.natural, source.width, source.height, this.span.ownerDocument, this.forecast, source.byText, this.notes)
       .catch(() => undefined)
       .then((made) => {
         entry.busy = false;
@@ -2524,7 +2557,7 @@ export class MorphLayer {
     if (!bitmap?.vector) return;
     next.pending += 1;
     void this.playback
-      .raster(bitmap.vector, { width: bitmap.width, height: bitmap.height }, next.w, next.h, this.span.ownerDocument, this.forecast)
+      .raster(bitmap.vector, { width: bitmap.width, height: bitmap.height }, next.w, next.h, this.span.ownerDocument, this.forecast, false, this.notes)
       .catch(() => undefined)
       .then((made) => {
         const holder = this.images.find((image) => image.canvas?.prepared.includes(next))?.canvas;
@@ -2861,7 +2894,7 @@ export class MorphLayer {
         .filter(([, bitmap]) => bitmap.vector)
         .map(async ([index, bitmap]) => {
           const raster = await this.playback
-            .raster(bitmap.vector!, { width: bitmap.width, height: bitmap.height }, first.width, first.height, doc, this.forecast)
+            .raster(bitmap.vector!, { width: bitmap.width, height: bitmap.height }, first.width, first.height, doc, this.forecast, false, this.notes)
             .catch(() => undefined);
           return [index, raster] as const;
         }),
@@ -3096,7 +3129,7 @@ export class MorphLayer {
         entry.natural = source.natural;
         if (held && (held.outline.key === source.key || (held.outline.width >= source.width && held.outline.height >= source.height))) continue;
         entry.pending?.release();
-        const outline = this.playback.outline(source, this.forecast);
+        const outline = this.playback.outline(source, this.forecast, this.notes);
         entry.pending = outline;
         if (!entry.shown) entry.state = entry.late ? "none" : "waiting";
         void outline.outline.ready.then((url) => this.landOutline(entry, outline, url));
@@ -3539,7 +3572,7 @@ export class MorphLayer {
     if (raster.image && raster.width === want.width && raster.height === want.height) return;
     raster.busy = true;
     void this.playback
-      .raster(bitmap.vector, { width: bitmap.width, height: bitmap.height }, want.width, want.height, this.span.ownerDocument, this.forecast)
+      .raster(bitmap.vector, { width: bitmap.width, height: bitmap.height }, want.width, want.height, this.span.ownerDocument, this.forecast, false, this.notes)
       .catch(() => undefined)
       .then((made) => {
         raster.busy = false;
@@ -4084,7 +4117,7 @@ export class MorphLayer {
   protected async drawPose(owner: PoseOwner, poses: PoseFrames, set: PoseSet, frame: PoseFrame, request: DepartureSource | undefined) {
     const raster = request
       ? await this.playback
-          .raster(request.source, request.natural, request.width, request.height, this.span.ownerDocument, this.forecast, request.byText)
+          .raster(request.source, request.natural, request.width, request.height, this.span.ownerDocument, this.forecast, request.byText, this.notes)
           .catch(() => undefined)
       : undefined;
     if (set.released || !this.active || owner.poses !== poses) {
@@ -4379,7 +4412,7 @@ export class MorphLayer {
     if ((raster.width === want.width && raster.height === want.height) || raster.refused === key) return;
     raster.busy = true;
     void this.playback
-      .raster(bitmap.vector, { width: bitmap.width, height: bitmap.height }, want.width, want.height, this.span.ownerDocument, this.forecast)
+      .raster(bitmap.vector, { width: bitmap.width, height: bitmap.height }, want.width, want.height, this.span.ownerDocument, this.forecast, false, this.notes)
       .catch(() => undefined)
       .then((made) => {
         raster.busy = false;

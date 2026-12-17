@@ -9,17 +9,17 @@ import {
 
 const PRESENCE = "data-presence";
 
-const SOURCE = `define ui as config with
+const SOURCE = `define config.ui {
   layouts_initial = { }
-end
+}
 
 store expanded = true
 
-style dialogue {
+define style.dialogue {
   opacity = 1
-  @initial { opacity = 0 }
-  @show { transition-duration = 280ms }
-  @hide { opacity = 0 }
+  (@initial) { opacity = 0 }
+  (@show) { transition_duration = "280ms" }
+  (@hide) { opacity = 0 }
 }
 
 layout main {
@@ -167,10 +167,10 @@ function toggle()
   expanded = not expanded
 end
 
-style dialogue {
+define style.dialogue {
   opacity = 1
-  @initial { opacity = 0 }
-  @show { transition-duration = 280ms }
+  (@initial) { opacity = 0 }
+  (@show) { transition_duration = "280ms" }
 }
 
 layout main {

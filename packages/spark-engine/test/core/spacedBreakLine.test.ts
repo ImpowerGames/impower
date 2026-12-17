@@ -2,9 +2,9 @@ import { describe, expect, test } from "vitest";
 import { programLocator } from "@impower/sparkdown/src/compiler/utils/programLocator";
 import { createHarness, MAIN_URI } from "../ui/harness/uiTestHarness";
 
-const SOURCE = `define BG as image with
+const SOURCE = `define image.BG {
   src = "https://example.com/bg.png"
-end
+}
 
 
 

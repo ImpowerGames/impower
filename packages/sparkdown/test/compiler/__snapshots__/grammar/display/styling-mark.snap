@@ -101,15 +101,15 @@ sparkdown [0..212]
  │   │       │       │   │   │       └─ SpanOpenMark [53..54]
  │   │       │       │   │   │           └─ SpanOpenMark_c1 [53..54]: "*"
  │   │       │       │   │   ├─ Bold_content [54..60]
- │   │       │       │   │   │   └─ Italic [54..60]
- │   │       │       │   │   │       ├─ Italic_begin [54..55]
- │   │       │       │   │   │       │   └─ Italic_begin_c1 [54..55]
+ │   │       │       │   │   │   └─ NestedItalic [54..60]
+ │   │       │       │   │   │       ├─ NestedItalic_begin [54..55]
+ │   │       │       │   │   │       │   └─ NestedItalic_begin_c1 [54..55]
  │   │       │       │   │   │       │       └─ SpanOpenMark [54..55]
  │   │       │       │   │   │       │           └─ SpanOpenMark_c1 [54..55]: "/"
- │   │       │       │   │   │       ├─ Italic_content [55..59]
+ │   │       │       │   │   │       ├─ NestedItalic_content [55..59]
  │   │       │       │   │   │       │   └─ Word [55..59]: "both"
- │   │       │       │   │   │       └─ Italic_end [59..60]
- │   │       │       │   │   │           └─ Italic_end_c1 [59..60]
+ │   │       │       │   │   │       └─ NestedItalic_end [59..60]
+ │   │       │       │   │   │           └─ NestedItalic_end_c1 [59..60]
  │   │       │       │   │   │               └─ SpanCloseMark [59..60]
  │   │       │       │   │   │                   └─ SpanCloseMark_c1 [59..60]: "/"
  │   │       │       │   │   └─ Bold_end [60..61]

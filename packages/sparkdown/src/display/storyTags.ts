@@ -94,6 +94,7 @@ const levelOf = (tag: StoryTag, fallback: number, least: number, inclusive: bool
 export function storyTagLevel(tag: StoryTag): TagLevel | undefined {
   if (tag.closes) return undefined;
   if (STRESS_TAGS.includes(tag.name)) return levelOf(tag, 0, 0, true);
+  if (tag.name === "s") return levelOf(tag, 1, 0, true);
   if (EFFECT_TAGS.includes(tag.name)) return levelOf(tag, 1, 0, false);
   return undefined;
 }

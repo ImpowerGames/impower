@@ -716,7 +716,7 @@ export class StoryLineParser {
     const italicized = levelOf("i");
     const bolded = levelOf("b");
     const underlined = levelOf("u");
-    const struck = state.looks.some((entry) => entry.name === "s") ? 1 : 0;
+    const struck = levelOf("s");
     const speed = state.speedModifier / (activeWavy?.level ?? 1) / (activeShaky?.level ?? 1);
     const emDashBoundary = this.isEmDashBoundary(chars, index);
     const phraseBoundary = state.spaceLength > 1 || emDashBoundary;

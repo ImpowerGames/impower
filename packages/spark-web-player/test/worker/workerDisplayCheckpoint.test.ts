@@ -3,10 +3,10 @@ import { ProgramStory } from "@impower/sparkdown/src/program/ProgramStory";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createPlayerHarness, MAIN_URI, settle } from "./playerHarness";
 
-const SOURCE = `define Hero with
+const SOURCE = `define Hero {
   store hp = 10
   title = "wanderer"
-end
+}
 
 store trust = 0
 store seen = 0
@@ -52,7 +52,7 @@ const SOURCE_UNSAVED = SOURCE.replace(
 
 const SOURCE_NAMED = SOURCE.replace(
   "store trust = 0\n",
-  "define guide with\n  store mood = 1\n  title = \"calm\"\nend\n\nstore trust = 0\n",
+  "define guide {\n  store mood = 1\n  title = \"calm\"\n}\n\nstore trust = 0\n",
 ).replace(
   "  & hero.hp = hero.hp + 2\n",
   "  & hero.hp = hero.hp + 2\n  & guide.title = \"stern\"\n",
@@ -297,9 +297,9 @@ describe("the route's checkpoint, handed to the display", () => {
 
   it("after an edit, keeps a table the story shares as one table", async () => {
     const text = `store bag = { n = 0 }
-define link with
+define link {
   contents = bag
-end
+}
 
 
 

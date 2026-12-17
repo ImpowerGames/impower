@@ -152,9 +152,9 @@ end
 
 describe("an authored define may take a builtin's name in an unseeded compile", () => {
   test("a root override replaces the marker and compiles", () => {
-    const program = compileUnseeded(`define game with
+    const program = compileUnseeded(`define game {
   loading = { percent = 5 }
-end
+}
 
 scene start
   {game.loading.percent}
@@ -168,9 +168,9 @@ end
   });
 
   test("a leaf-instance override keeps its scoped key", () => {
-    const program = compileUnseeded(`define red as color with
+    const program = compileUnseeded(`define color.red {
   value = "rgb(1,2,3)"
-end
+}
 
 scene start
   Hi.
@@ -185,13 +185,13 @@ end
   });
 
   test("a dual-typed name used as a type still produces a program", () => {
-    const program = compileUnseeded(`define character as synth with
+    const program = compileUnseeded(`define synth.character {
   wave = "sine"
-end
+}
 
-define alice as character with
+define character.alice {
   name = "Alice"
-end
+}
 
 scene start
   choose
@@ -282,9 +282,9 @@ end
   });
 
   test("a scene still named after a builtin global is reported when an authored define took the marker's slot", () => {
-    const program = compileUnseeded(`define game with
+    const program = compileUnseeded(`define game {
   loading = { percent = 5 }
-end
+}
 
 scene start
   -> game
@@ -326,9 +326,9 @@ end
   });
 
   test("a bare divert to a branch named after a builtin global is reported, even under an authored override", () => {
-    const program = compileUnseeded(`define game with
+    const program = compileUnseeded(`define game {
   loading = { percent = 5 }
-end
+}
 
 scene start
   Hi.

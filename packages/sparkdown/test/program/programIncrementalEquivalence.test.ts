@@ -63,7 +63,7 @@ describe("incrementalEquivalence on the binary program", () => {
     quiet(() => {
       const base = warmText(coupledScreenplay());
       const rand = lcg(0x2f6e2b1);
-      const inserts = ["x", "\n", " ", "1", "}", "{", "{trust}", "// c", "->", "end", ")", "", "# t", "then", ":add(1)", " += 1", "{t.a}", "function() return 1 end", "\ndefine thing with\n"];
+      const inserts = ["x", "\n", " ", "1", "}", "{", "{trust}", "// c", "->", "end", ")", "", "# t", "then", ":add(1)", " += 1", "{t.a}", "function() return 1 end", "\ndefine thing {\n"];
       const draw = editDrawer(rand, inserts, COUPLED_LINES);
       const failures: string[] = [];
       let compiles = 0;

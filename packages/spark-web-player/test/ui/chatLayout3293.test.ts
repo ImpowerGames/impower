@@ -14,15 +14,15 @@ const imageFile = (name: string) => ({
   src: `/src/${name}.png`,
 });
 
-const STORY = `define RAFFLES as character with
+const STORY = `define character.RAFFLES {
   name = "Raffles"
   avatar = "raffles_face"
-end
+}
 
-define BUNNY as character with
+define character.BUNNY {
   name = "Bunny"
   avatar = "bunny_face"
-end
+}
 
 scene start
   [[open chat]]
@@ -116,7 +116,7 @@ describe("the built-in chat layout (I-3293)", () => {
   });
 
   test("a story's `stream chat` block keeps the thread advancing by itself and stacking from the bottom", async () => {
-    const { h } = await play(3, `stream chat {\n  pause = 0.2s\n}\n\n${STORY}`);
+    const { h } = await play(3, `define stream.chat {\n  pause = "0.2s"\n}\n\n${STORY}`);
     const thread = h.overlay.querySelector<HTMLElement>(".chat_thread");
     expect(thread?.getAttribute("data-stream-stack"), h.overlay.innerHTML).toBe("bottom");
     expect(streamSettings(h.game, "chat")).toMatchObject({ advance: "auto", stack: "bottom", pause: 0.2 });

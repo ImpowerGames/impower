@@ -21,10 +21,10 @@ const compile = (text: string) => {
 
 describe("selector and bracket-key properties", () => {
   test("a style's selector and $-prefixed blocks reach context alongside identifier keys", () => {
-    const result = compile(`style text {
-  display = block
-  >> * { display = inline }
-  $link { audio {} }
+    const result = compile(`define style.text {
+  display = "block"
+  (>> *) { display = "inline" }
+  ($link) { (audio) {} }
 }
 `);
     const s = result.program.context?.["style"]?.["text"];
@@ -37,10 +37,10 @@ describe("selector and bracket-key properties", () => {
   });
 
   test("a bracket-key line does NOT desync the rest of the body", () => {
-    const result = compile(`define img as image with
+    const result = compile(`define image.img {
   ["$x"] = {}
   src = "after.png"
-end
+}
 `);
     const img = result.program.context?.["image"]?.["img"];
     expect(img).toBeDefined();
@@ -48,8 +48,8 @@ end
   });
 
   test("compiles without diagnostics", () => {
-    const result = compile(`style text {
-  >> * { display = inline }
+    const result = compile(`define style.text {
+  (>> *) { display = "inline" }
 }
 
 scene start

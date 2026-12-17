@@ -265,12 +265,12 @@ describe("a reserved word is never a name", () => {
 
   test("a define's key may be a modifier, and a reserved word's value may hold assignments (#1081)", (context) => {
     const source =
-      "define cfg with\n  repeat = function() local inner = 7; return inner end\n  local = 3\n  store = 4\n  read = 5\n  local x = 8\n  store y = 9\nend\nscene start\n  Value {cfg['repeat']()} {cfg['local']} {cfg.store} {cfg.read} {cfg.x} {cfg.y}.\nend\n";
+      "define cfg {\n  repeat = function() local inner = 7; return inner end\n  local = 3\n  store = 4\n  read = 5\n  local x = 8\n  store y = 9\n}\nscene start\n  Value {cfg['repeat']()} {cfg['local']} {cfg.store} {cfg.read} {cfg.x} {cfg.y}.\nend\n";
     expect(run(source, context)).toEqual({ errors: [], warnings: [], output: "Value 7 3 4 5 8 9.\n" });
   });
 
   test("a define's key may be a reserved word (#1081)", (context) => {
-    const source = "define cfg with\n  repeat = 3\n  if = 4\n  x = 5\nend\nscene start\n  Value {cfg['repeat']} {cfg['if']} {cfg.x}.\nend\n";
+    const source = "define cfg {\n  repeat = 3\n  if = 4\n  x = 5\n}\nscene start\n  Value {cfg['repeat']} {cfg['if']} {cfg.x}.\nend\n";
     expect(run(source, context)).toEqual({ errors: [], warnings: [], output: "Value 3 4 5.\n" });
   });
 });
@@ -346,13 +346,13 @@ describe("a structural word is a name outside its shape (#984)", () => {
   test("the scope opened at an `=` ends at a later line's first token in define bodies, and narrative statements end at their line", (context) => {
     const tree = (source: string) => stripAnsi(dumpTree(source));
     expect(tree("scene A\n  y = -- note\n  Hello there.\nend\n")).toMatch(/─ ActionLineEnd \[/);
-    expect(run("define cfg with\n  sameLine = if true then 10 else 0\n  nextLine =\n    if true then 10 else 0\nend\nscene start\n  Values {cfg.sameLine} {cfg.nextLine}.\nend\n", context)).toEqual({
+    expect(run("define cfg {\n  sameLine = if true then 10 else 0\n  nextLine =\n    if true then 10 else 0\n}\nscene start\n  Values {cfg.sameLine} {cfg.nextLine}.\nend\n", context)).toEqual({
       errors: [],
       warnings: [],
       output: "Values 10 10.\n",
     });
-    expect(tree("define cfg with\n  name =\nend\n")).toMatch(/LuauDefine_end \[\d+\.\.\d+\]/);
-    expect(tree("define cfg with\n  name =\nend\n")).not.toMatch(/ERROR_INCOMPLETE/);
+    expect(tree("define cfg {\n  name =\n}\n")).toMatch(/LuauDefineBody_end \[\d+\.\.\d+\]/);
+    expect(tree("define cfg {\n  name =\n}\n")).not.toMatch(/ERROR_INCOMPLETE/);
   });
 
   test("continue is a value where one stands, as in Luau", () => {

@@ -534,7 +534,7 @@ describe("the asset inspector", () => {
           use("Scripts/market.sd", 2, "  ((door_chime))"),
           use("main.sd", 11, "  ((play sound door_chime))"),
           use("main.sd", 3, "  ((door_chime))"),
-          use("Scripts/Definitions/audio.sd", 0, "define door_chime as sound with", "define"),
+          use("Scripts/Definitions/audio.sd", 0, "define sound.door_chime {", "define"),
         ],
       },
       order: ["main.sd", "Scripts/market.sd", "Scripts/Definitions/audio.sd"],
@@ -547,13 +547,13 @@ describe("the asset inspector", () => {
     expect(rows.map((row) => row.getAttribute("aria-label"))).toEqual([
       "Open main · line 4, ((door_chime))",
       "Open main · line 12, ((play sound door_chime))",
-      "Open audio · line 1, define door_chime as sound with",
+      "Open audio · line 1, define sound.door_chime {",
       "Open market · line 3, ((door_chime))",
     ]);
     expect(rows.map((row) => [...row.querySelectorAll("span, small")].filter((el) => !el.children.length).map((el) => el.textContent))).toEqual([
       ["main · line 4", "((door_chime))"],
       ["main · line 12", "((play sound door_chime))"],
-      ["audio · line 1", "define door_chime as sound with"],
+      ["audio · line 1", "define sound.door_chime {"],
       ["market · line 3", "((door_chime))"],
     ]);
     expect(rows.every((row) => row.className.split(" ").includes("min-h-[52px]"))).toBe(true);

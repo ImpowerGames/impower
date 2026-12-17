@@ -23,14 +23,24 @@ beforeAll(() => {
   compile(LAYOUTS);
 }, 60_000);
 
-const warnings = (selector: string, code: string) =>
-  (compile(`${LAYOUTS}
+const keyed = (selector: string) => `${LAYOUTS}
+define style.frame {
+  (${selector}) {
+    opacity = 1
+  }
+}
+`;
+
+const keyword = (selector: string) => `${LAYOUTS}
 style frame {
   ${selector} {
     opacity = 1
   }
 }
-`).diagnostics?.[MAIN] ?? [])
+`;
+
+const warnings = (selector: string, code: string, source = keyed) =>
+  (compile(source(selector)).diagnostics?.[MAIN] ?? [])
     .filter((d: any) => d.code === code)
     .map((d: any) => ({
       message: typeof d.message === "string" ? d.message : d.message.value,
@@ -40,7 +50,7 @@ style frame {
     }));
 
 const listWarning = (selector: string, written: string, consequence = "this block never applies") => {
-  const from = 2 + selector.indexOf(written);
+  const from = 3 + selector.indexOf(written);
   return {
     message: `\`${/^@[\w-]+/.exec(written)![0]}\` is not on every selector of this comma list, so ${consequence}.\n> Write each selector of the list as its own key`,
     line: 7,
@@ -52,8 +62,8 @@ const listWarning = (selector: string, written: string, consequence = "this bloc
 describe("a comma list whose selectors hold different at-rule states is reported on each at-rule state (#2785)", () => {
   it.each([
     ["@hovered, @media (min-width: 1px)", ["@media (min-width: 1px)"]],
-    ["@hovered @container-size(sm), @focused", ["@container-size(sm)"]],
-    ["@hovered @container-size(sm), text", ["@container-size(sm)"]],
+    ["@hovered @container_size(sm), @focused", ["@container_size(sm)"]],
+    ["@hovered @container_size(sm), text", ["@container_size(sm)"]],
   ])("%s", (selector, written) => {
     expect(warnings(selector, "at-rule-list")).toEqual(written.map((w) => listWarning(selector, w)));
   });
@@ -73,20 +83,20 @@ describe("a comma list whose selectors hold different at-rule states is reported
     "@hovered @theme(dark)",
     "@media (min-width: 1px)",
     "@hovered, @focused",
-    "@hovered @container-size(sm), @focused @container-size(640px)",
-    "@hovered @screen-size(sm) @screen-size(sm), @focused @screen-size(sm)",
+    "@hovered @container_size(sm), @focused @container_size(640px)",
+    "@hovered @screen_size(sm) @screen_size(sm), @focused @screen_size(sm)",
   ])("does not warn on %s", (selector) => {
     expect(warnings(selector, "at-rule-list")).toEqual([]);
   });
 });
 
-const queryListWarning = (selector: string, state: string, consequence = "this block never applies") => {
-  const from = 2 + selector.indexOf(`@${state} `);
+const queryListWarning = (selector: string, state: string, consequence = "this block never applies", column = 3) => {
+  const from = column + selector.indexOf(`@${state} `);
   return {
     message: `\`@${state}\` lists queries with a comma beside a selector or state, so ${consequence}.\n> Nest the blocks, as in \`(@${state} (…), (…)) { (@hovered) { … } }\`, or write each query as its own key`,
     line: 7,
     from,
-    to: 2 + selector.length,
+    to: column + selector.length,
   };
 };
 
@@ -109,9 +119,12 @@ describe("a raw at-rule that lists queries with a comma beside a selector or sta
     ['@hovered @container style(--mode: dark), style(--mode: "@night")', "container"],
     ["@showing(hud) @media (min-width: 1px), print", "media"],
     ["@media (min-width: 1px), print @theme(dark)", "media"],
-    ["@hovered @media (foo: url(foo\\(bar)), print", "media"],
   ])("%s", (selector, state) => {
     expect(warnings(selector, "at-rule-query-list")).toEqual([queryListWarning(selector, state)]);
+  });
+
+  it.each([["@hovered @media (foo: url(foo\\(bar)), print", "media"]])("%s", (selector, state) => {
+    expect(warnings(selector, "at-rule-query-list", keyword)).toEqual([queryListWarning(selector, state, undefined, 2)]);
   });
 
   it.each([
@@ -119,23 +132,23 @@ describe("a raw at-rule that lists queries with a comma beside a selector or sta
     "@media (min-width: 1px), speech",
     "@media (min-width: 1px), text",
     '@container style(--mode: dark), style(--mode: "@night")',
-    '@container style(--mode: dark), style(--label: ")@night")',
     "@container card (min-width: 1px), sidebar (min-width: 2px)",
     "@layer base, theme",
-    "@media (min-width: 1px), (foo: url(x\\)\\)@hovered))",
   ])("does not warn on %s, which holds only the at-rule", (selector) => {
     expect(warnings(selector, "at-rule-query-list")).toEqual([]);
     expect(warnings(selector, "at-rule-list")).toEqual([]);
   });
 
+  it.each([
+    '@container style(--mode: dark), style(--label: ")@night")',
+    "@media (min-width: 1px), (foo: url(x\\)\\)@hovered))",
+  ])("does not warn on %s, which holds only the at-rule", (selector) => {
+    expect(warnings(selector, "at-rule-query-list", keyword)).toEqual([]);
+    expect(warnings(selector, "at-rule-list", keyword)).toEqual([]);
+  });
+
   const allDiagnostics = (selector: string) =>
-    (compile(`${LAYOUTS}
-style frame {
-  ${selector} {
-    opacity = 1
-  }
-}
-`).diagnostics?.[MAIN] ?? [])
+    (compile(keyed(selector)).diagnostics?.[MAIN] ?? [])
       .filter((d: any) => d.range.start.line === 7)
       .map((d: any) => ({
         code: d.code,
@@ -168,26 +181,14 @@ style frame {
     "@media (min-width: 1px), (foo: url(x\\)\\)@hovered))",
     "@hovered @media (foo: url(foo\\(bar)), print",
   ])("reads the escaped parentheses in %s as text, not as a group", (selector) => {
-    const all = (compile(`${LAYOUTS}
-style frame {
-  ${selector} {
-    opacity = 1
-  }
-}
-`).diagnostics?.[MAIN] ?? []).map((d: any) => (typeof d.message === "string" ? d.message : d.message.value));
+    const all = (compile(keyword(selector)).diagnostics?.[MAIN] ?? []).map((d: any) => (typeof d.message === "string" ? d.message : d.message.value));
     expect(all.filter((message: string) => message.includes("Missing ')'"))).toEqual([]);
   });
 });
 
 describe("a state written after an at-rule's condition is checked as a state (#2785)", () => {
   const messages = (selector: string) =>
-    (compile(`${LAYOUTS}
-style frame {
-  ${selector} {
-    opacity = 1
-  }
-}
-`).diagnostics?.[MAIN] ?? []).map((d: any) => ({
+    (compile(keyed(selector)).diagnostics?.[MAIN] ?? []).map((d: any) => ({
       code: d.code,
       message: typeof d.message === "string" ? d.message : d.message.value,
     }));
@@ -207,7 +208,7 @@ style frame {
 });
 
 describe("@showing beside an at-rule state is accepted (#2785)", () => {
-  it.each(["@showing(hud) @media (min-width: 1px)", "@media (min-width: 1px) @showing(hud)", "@showing(hud) @container-size(sm) @hovered"])(
+  it.each(["@showing(hud) @media (min-width: 1px)", "@media (min-width: 1px) @showing(hud)", "@showing(hud) @container_size(sm) @hovered"])(
     "does not warn on %s",
     (selector) => {
       expect(warnings(selector, "showing-position")).toEqual([]);

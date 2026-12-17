@@ -161,8 +161,33 @@ const KINDS: Record<string, Sample[]> = {
   LuauSparkdownInlineGluedConditionalAlternatorBlock: [speaker("[Say nothing] .. plural(1) | one | many .. -> next")],
 };
 
+const NESTED_MARKS: [span: string, mark: string][] = [
+  ["Bold", "*"],
+  ["Italic", "/"],
+  ["Strikethrough", "-"],
+  ["Underline", "_"],
+  ["Centered", "^"],
+  ["EmphasisTilde", "~~"],
+  ["EmphasisColon", "::"],
+];
+
+const nestedSpan = (span: string, mark: string) => {
+  const [around, parent] = span === "Italic" ? ["*", "Bold"] : ["/", "Italic"];
+  return { text: `${around}a ${mark}b${mark} c${around}`, parent };
+};
+
 const ONLY_INSIDE: Record<string, { option: string; parent: string }> = {
   Whitespace: { option: "[Say nothing] .. -> next", parent: "Glue" },
+  ...Object.fromEntries(
+    NESTED_MARKS.flatMap(([span, mark]) => {
+      const { text, parent } = nestedSpan(span, mark);
+      return [
+        [`ChoiceStartNested${span}`, { option: text, parent: `ChoiceStart${parent}` }],
+        [`ChoiceOnlyNested${span}`, { option: `[Say ${text}] -> next`, parent: `ChoiceOnly${parent}` }],
+        [`ChoiceInnerNested${span}`, { option: `[Say nothing] ${text} -> next`, parent: `ChoiceInner${parent}` }],
+      ];
+    }),
+  ),
 };
 
 const READ_AS_ANOTHER_KIND: Record<string, { option: string; readAs: string }> = {
@@ -177,6 +202,12 @@ const READ_AS_ANOTHER_KIND: Record<string, { option: string; readAs: string }> =
   Raw: { option: "`Pick`", readAs: "ChoiceStartRaw" },
   SparkdownBlockCommentOnLine: { option: "*Pick /* a */ now*", readAs: "SparkdownBlockComment" },
   Newline: { option: "Pick", readAs: "ChoiceStartTextContent" },
+  ...Object.fromEntries(
+    NESTED_MARKS.map(([span, mark]) => [
+      `Nested${span}`,
+      { option: nestedSpan(span, mark).text, readAs: `ChoiceStartNested${span}` },
+    ]),
+  ),
 };
 
 const CUE = "BUNNY [send]: ";

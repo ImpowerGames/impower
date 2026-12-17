@@ -172,12 +172,12 @@ describe("structured codes on the compile's diagnostics (#3387)", () => {
         "  store inner = 1",
         "end",
         "",
-        "define base as image with",
-        "end",
+        "define image.base {",
+        "}",
         "",
-        "define warm as filtered_image with",
+        "define filtered_image.warm {",
         "  image = base",
-        "end",
+        "}",
       ].join("\n"),
     );
     const list = program.diagnostics?.[URI] ?? [];

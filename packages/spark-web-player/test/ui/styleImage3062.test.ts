@@ -16,9 +16,9 @@ const BOX = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width
 
 const FILES = [{ uri: "inmemory:///ui_box.svg", type: "image", name: "ui_box", ext: "svg", data: BOX }];
 
-const SOURCE = `define HERO as character with
+const SOURCE = `define character.HERO {
   name = "HERO"
-end
+}
 
 layout main {
   box { image }
@@ -27,18 +27,18 @@ layout main {
   plain { image }
 }
 
-style box {
-  image = ui_box
-  @showing(action) { image = ui_box:shape.action }
-  @hovered { image = ui_box:header.on }
+define style.box {
+  image = "ui_box"
+  (@showing(action)) { image = "ui_box:shape.action" }
+  (@hovered) { image = "ui_box:header.on" }
 }
 
-style tray {
-  image = ui_box:header.on
+define style.tray {
+  image = "ui_box:header.on"
 }
 
-style plain {
-  @hovered { image = ui_box }
+define style.plain {
+  (@hovered) { image = "ui_box" }
 }
 
 scene start
@@ -129,7 +129,7 @@ describe("the player reports a style's `image` (#3062)", () => {
       return [...(h.ui as any)._imageHolders].map((holder: HTMLElement) => holder.classList[0]).sort();
     };
     expect(await watched(SOURCE)).toEqual(["box", "label", "plain", "tray"]);
-    expect(await watched(`layout main {\n  box { image }\n  other { image }\n}\n\nstyle box {\n  opacity = 0.5\n}\n\nscene start\n  Hello.\nend\n`)).toEqual([]);
+    expect(await watched(`layout main {\n  box { image }\n  other { image }\n}\n\ndefine style.box {\n  opacity = 0.5\n}\n\nscene start\n  Hello.\nend\n`)).toEqual([]);
   });
 
   test("starts reading a standing holder once an update marks it", async () => {
@@ -317,13 +317,13 @@ describe("the player reports a style's `image` (#3062)", () => {
 });
 
 describe("a line whose condition changes a style's `image` (#3062)", () => {
-  const LIVE = `define HERO as character with
+  const LIVE = `define character.HERO {
   name = "HERO"
-end
+}
 
-define ui as config with
+define config.ui {
   layouts_initial = { "textbox" }
-end
+}
 
 screen textbox {
   textbox {
@@ -334,15 +334,15 @@ screen textbox {
   }
 }
 
-style box {
-  image = ui_box
-  @showing(action) { image = ui_box:shape.action }
+define style.box {
+  image = "ui_box"
+  (@showing(action)) { image = "ui_box:shape.action" }
 }
 
-morph bend {
-  method = match
+define morph.bend {
+  method = "match"
   timing {
-    trigger = change
+    trigger = "change"
     duration = 0.08
   }
 }

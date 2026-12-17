@@ -2,13 +2,13 @@ import { RangeSet } from "@codemirror/state";
 import { NodeType, Tree } from "@lezer/common";
 import { describe, expect, test } from "vitest";
 import { buildPreviewFixture } from "../../../../scripts/bench/preview-fixture.mjs";
-import { ProjectValidationRunner, replayEvaluation, type Evaluation } from "../../src/compiler/classes/ProjectValidationRunner";
+import { evaluationName, ProjectValidationRunner, replayEvaluation, type Evaluation } from "../../src/compiler/classes/ProjectValidationRunner";
 import { SparkdownAnnotation } from "../../src/compiler/classes/SparkdownAnnotation";
 import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
 import { DiagnosticSeverity } from "../../src/compiler/types/SparkDiagnostic";
 import type { SparkProgram } from "../../src/compiler/types/SparkProgram";
 import type { AnnotationItem, StatementValidator } from "../../src/compiler/validators/contracts";
-import { DERIVED_TABLES, STATEMENT_VALIDATORS } from "../../src/compiler/validators/registry";
+import { DERIVED_TABLES, GROUP_VALIDATORS, PROJECT_CHECKS, STATEMENT_VALIDATORS } from "../../src/compiler/validators/registry";
 import {
   EXPECTED_PROPERTY_VALUE,
   SCHEMA_SCALAR_TYPES,
@@ -18,29 +18,29 @@ const ROOT = "file:///proj/";
 const MAIN = `${ROOT}main.sd`;
 
 const SURFACE = [
-  "define raffles as character with",
+  "define character.raffles {",
   '  name = "Raffles"',
   '  aliases = { "STRANGER", "Raffles", "BUNNY" }',
-  "end",
+  "}",
   "",
-  "define bunny as character with",
+  "define character.bunny {",
   '  name = "Bunny"',
-  "end",
+  "}",
   "",
-  "define pace as config with",
+  "define config.pace {",
   '  speed = "fast"',
-  "end",
+  "}",
   "",
-  "define item as object with",
-  "end",
+  "define layer.item as object {",
+  "}",
   "",
-  "define lamp as item with",
-  "end",
+  "define layer.lamp as item {",
+  "}",
   "",
-  "define panel as style with",
+  "define style.panel {",
   "  color = color.missing_color",
   "  text_align = sideways",
-  "end",
+  "}",
   "",
   "layout tray {",
   "  column {",
@@ -49,25 +49,33 @@ const SURFACE = [
   "  }",
   "}",
   "",
-  "style tray {",
-  "  @showing(text) { color = red }",
-  "  @showing(image) { color = red }",
+  "define style.tray {",
+  "  (@showing(text)) { color = \"red\" }",
+  "  (@showing(image)) { color = \"red\" }",
   "}",
   "",
-  "define board as layout with",
+  "define layout.board {",
   "  panel = { text = 1 }",
-  "end",
+  "}",
   "",
-  "define gem as object with",
-  "end",
+  "define layer.gem as object {",
+  "}",
   "",
-  "define gem.ruby as lamp with",
-  "end",
+  "define gem.ruby as lamp {",
+  "}",
   "",
-  "animation swell {",
+  "define filtered_image.loop_a {",
+  "  image = loop_b",
+  "}",
+  "",
+  "define filtered_image.loop_b {",
+  "  image = loop_a",
+  "}",
+  "",
+  "define animation.swell {",
   "  keyframes {",
-  "    from { scale = 1 }",
-  "    to { scale = 2 }",
+  "    (from) { scale = 1 }",
+  "    (to) { scale = 2 }",
   "  }",
   "}",
   "",
@@ -111,7 +119,7 @@ const fixtureCompile = () => {
   return { compiler, program };
 };
 
-const nameOf = (evaluation: Evaluation) => (evaluation.kind === "table" ? evaluation.table.name : evaluation.validator.name);
+const nameOf = (evaluation: Evaluation) => evaluationName(evaluation);
 
 const mismatches = (evaluations: readonly Evaluation[]) =>
   evaluations.flatMap((evaluation) => {
@@ -154,7 +162,11 @@ describe("replaying every evaluation against only what it read (#3387)", () => {
     });
     const evaluations = [...compiler.validationRunner.evaluations, ...direct.evaluations];
     const evaluated = new Set(evaluations.map(nameOf));
-    expect([...STATEMENT_VALIDATORS, ...DERIVED_TABLES].map((entry) => entry.name).filter((name) => !evaluated.has(name))).toEqual([]);
+    expect(
+      [...STATEMENT_VALIDATORS, ...PROJECT_CHECKS, ...GROUP_VALIDATORS, ...DERIVED_TABLES]
+        .map((entry) => entry.name)
+        .filter((name) => !evaluated.has(name)),
+    ).toEqual([]);
     expect(mismatches(evaluations)).toEqual([]);
   });
 

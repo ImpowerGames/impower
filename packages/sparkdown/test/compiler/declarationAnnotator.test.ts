@@ -112,8 +112,8 @@ end
   });
 
   test("a word after a comment in a block body declares nothing", () => {
-    const decls = collectDeclarations(`style banner {
---[[ note ]] accidental
+    const decls = collectDeclarations(`define style.banner {
+--[[ note ]] "accidental"
 }
 layout hud {
   text "hi"
@@ -125,8 +125,8 @@ component card(title) {
 screen menu {
 --[[ note ]] extra
 }
-animation fade {
---[[ note ]] spare
+define animation.fade {
+--[[ note ]] "spare"
 }
 external message(text) --[[ note ]] more
 `);

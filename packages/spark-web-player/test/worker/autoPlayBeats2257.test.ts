@@ -3,9 +3,9 @@ import { SelectCompilerDocumentMessage } from "@impower/sparkdown/src/compiler/c
 import { DisplayPreviewMessage } from "../../src/main/workers/messages/DisplayPreviewMessage";
 import { createPlayerHarness, MAIN_URI, settle } from "./playerHarness";
 
-const SOURCE = `define mia as character with
+const SOURCE = `define character.mia {
   name = "MIA"
-end
+}
 
 scene start
   MIA: First line.

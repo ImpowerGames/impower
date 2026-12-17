@@ -10,73 +10,73 @@ import { createDOMHarness, flushMicrotasks, installJSDOM } from "./domTestHarnes
 
 vi.setConfig({ testTimeout: 60_000 });
 
-const LIFT = `morph lift {
-  blend = cut
+const LIFT = `define morph.lift {
+  blend = "cut"
   keyframes {
-    from {
+    (from) {
       lids {
-        state = on
+        state = "on"
       }
     }
-    50% {
+    (50%) {
       lids {
-        state = on
+        state = "on"
       }
       face {
-        translate = 10px 0
+        translate = "10px 0"
       }
       brows {
-        translate = 0 8px
+        translate = "0 8px"
       }
     }
-    to {
+    (to) {
       lids {
-        state = on
+        state = "on"
       }
     }
   }
   timing {
     duration = 2
-    iterations = infinite
-    easing = linear
+    iterations = "infinite"
+    easing = "linear"
   }
 }
 `;
 
-const CHOMP = `morph chomp {
-  blend = cut
+const CHOMP = `define morph.chomp {
+  blend = "cut"
   keyframes {
-    from {
+    (from) {
       mouth {
-        state = open
+        state = "open"
       }
     }
-    50% {
+    (50%) {
       mouth {
-        state = closed
+        state = "closed"
       }
     }
-    to {
+    (to) {
       mouth {
-        state = open
+        state = "open"
       }
     }
   }
   timing {
     duration = 0.7
-    iterations = infinite
-    easing = linear
+    iterations = "infinite"
+    easing = "linear"
   }
 }
 `;
 
 const source = (assets: string) => `${LIFT}
 ${CHOMP}
-define kit as layered_image with
+define layered_image.kit {
   assets = {
 ${assets}
   }
-end
+}
 
 scene start
   HERO:

@@ -1,9 +1,9 @@
-style button {
-&.secondary { background-color = slate_50 }
-label { color = white }
+define style.button {
+(&.secondary) { background_color = "slate_50" }
+(label) { color = "white" }
 }
-animation fade {
-keyframes { from { opacity = 0 } }
+define animation.fade {
+keyframes { (from) { opacity = 0 } }
 }
 screen hud {
 { }

@@ -32,34 +32,34 @@ const hoverOn = async (text: string, word: string) => {
     : null;
 };
 
-const FRAME = `style frame {
+const FRAME = `define style.frame {
   opacity = 1
-  @initial { opacity = 0 }
-  @show { transition-duration = 280ms }
-  @hide { opacity = 0 }
-  @hovered { opacity = 0.5 }
+  (@initial) { opacity = 0 }
+  (@show) { transition_duration = "280ms" }
+  (@hide) { opacity = 0 }
+  (@hovered) { opacity = 0.5 }
 }
 `;
 
 describe("editor help for @initial, @show and @hide (#2733)", () => {
   test("typing @ in a style offers the three blocks", () => {
-    for (const source of ["style frame {\n  @|\n}\n", "style frame {\n  @in|\n}\n"]) {
+    for (const source of ["define style.frame {\n  (@|)\n}\n", "define style.frame {\n  (@in|)\n}\n"]) {
       const labels = completeAt(source, program, "@").map((item) => String(item.label));
       expect(labels).toEqual(expect.arrayContaining(["@initial", "@show", "@hide"]));
     }
   });
 
   test("accepting a block writes it with its braces at the @", () => {
-    const source = "style frame {\n  @sh|\n}\n";
+    const source = "define style.frame {\n  (@sh|) {  }\n}\n";
     const item = completeAt(source, program, "@").find((i) => i.label === "@show")!;
     expect(item.documentation).toMatchObject({
       value: expect.stringContaining("applies only while an element is arriving"),
     });
-    expect(accept(source, item).text).toBe("style frame {\n  @show {  }\n}\n");
+    expect(accept(source, item).text).toBe("define style.frame {\n  (@show) {  }\n}\n");
   });
 
   test("the blocks are offered inside a nested selector block", () => {
-    const labels = completeAt("style line {\n  @hovered {\n    @|\n  }\n}\n", program, "@").map(
+    const labels = completeAt("define style.line {\n  (@hovered) {\n    (@|)\n  }\n}\n", program, "@").map(
       (item) => String(item.label),
     );
     expect(labels).toEqual(expect.arrayContaining(["@initial", "@show", "@hide"]));

@@ -89,17 +89,17 @@ const srcs = (items: AssetItem[] | null) =>
 
 const src = (name: string) => `/file:/proj/${name}.png?v=1`;
 
-const BLINK = `morph blink {
-  blend = cut
+const BLINK = `define morph.blink {
+  blend = "cut"
   keyframes {
-    0% {
+    (0%) {
       eyes {
-        state = open
+        state = "open"
       }
     }
-    100% {
+    (100%) {
       eyes {
-        state = closed
+        state = "closed"
       }
     }
   }
@@ -212,7 +212,7 @@ describe("planPreviewHint", () => {
 
   it("covers the cursor's own beat from any line of it, and never reaches ahead past the window it is issued with", () => {
     const narrow = compile(
-      `define assets as config with\n  predict_distance = 1\nend\n\n${STORY}`,
+      `define config.assets {\n  predict_distance = 1\n}\n\n${STORY}`,
     );
     const beats = narrow.sceneAssets!["A"]!.beats.filter((b) => b.image);
     const locator = programLocator(narrow);
@@ -244,10 +244,10 @@ describe("planPreviewHint", () => {
   });
 
   it("asks for the filtered variant the engine resolves, query string and all", () => {
-    const story = `define dim as filtered_image with
+    const story = `define filtered_image.dim {
   image = hall
   attributes = { "glow" }
-end
+}
 
 scene A
   [[show backdrop hall:glow]]
@@ -268,9 +268,9 @@ end
 
   it("asks for the files the gate waits for, at each picture's rest pose, for the cursor, the window and the rest of the scene (I-3535)", () => {
     const story = `${BLINK}
-define assets as config with
+define config.assets {
   predict_distance = 1
-end
+}
 
 scene A
   [[show portrait ava]]
@@ -329,7 +329,7 @@ end
 
   it("re-sends the window only when the cursor leaves half of it, not the whole of it", () => {
     const wide = compile(
-      `define assets as config with\n  predict_distance = 6\nend\n\n${STORY}`,
+      `define config.assets {\n  predict_distance = 6\n}\n\n${STORY}`,
     );
     const at = (line: number, last?: PreviewHintState) =>
       planPreviewHint(wide, URI, line + 4, last);
@@ -350,7 +350,7 @@ end
 
   it("re-sends the window only when the cursor leaves half of it", () => {
     const narrow = compile(
-      `define assets as config with\n  predict_distance = 2\nend\n\n${STORY}`,
+      `define config.assets {\n  predict_distance = 2\n}\n\n${STORY}`,
     );
     const at = (line: number, last?: PreviewHintState) =>
       planPreviewHint(narrow, URI, line + 4, last);
@@ -366,9 +366,9 @@ end
   });
 
   it("counts the window and the hint's next beat in beats that show text, not in beats that name an asset (#2827)", () => {
-    const story = `define assets as config with
+    const story = `define config.assets {
   predict_distance = 1
-end
+}
 
 scene A
   [[show backdrop room]]
@@ -392,9 +392,9 @@ end
   });
 
   it("hints again when the cursor moves to where the next picture comes into the window, though its own picture stays the same (#2827)", () => {
-    const story = `define assets as config with
+    const story = `define config.assets {
   predict_distance = 1
-end
+}
 
 scene A
   Line one.
@@ -420,9 +420,9 @@ end
     const past = at("Line six.", reached.state);
     const back = at("Line five.", past.state);
     expect(srcs(back.cursor)).toEqual([]);
-    const sparse = compile(`define assets as config with
+    const sparse = compile(`define config.assets {
   predict_distance = 1
-end
+}
 
 scene A
   [[show backdrop room]]

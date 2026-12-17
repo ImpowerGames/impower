@@ -7,6 +7,7 @@ import type {
 } from "../lower/lowerers/lowerStructBodyTyped";
 import { findChildByName } from "../lower/utils/alternatorArms";
 import { findKeywordNodes } from "../utils/findKeywordNodes";
+import { getContextEntry } from "../utils/getContextEntry";
 import {
   bindMorph,
   groupHasState,
@@ -71,16 +72,45 @@ export interface MorphLayer {
   written: boolean;
 }
 
-export function compiledAncestor(
+export interface MorphLookups {
+  written(name: string): { own: Record<string, unknown>; parent: string } | undefined;
+  typeOrder(): Iterable<string>;
+  has(type: string, name: string): boolean;
+  entry(type: string, name: string): unknown;
+}
+
+export const contextTypeOrder = (context: object | undefined): readonly string[] =>
+  Object.freeze(
+    Object.keys(context ?? {}).filter((type) => isRecord((context as Record<string, unknown>)[type])),
+  );
+
+export const contextMorphLookups = (
   context: Context,
+  written?: ReadonlyMap<string, Record<string, unknown>>,
+  parents?: ReadonlyMap<string, string>,
+): MorphLookups => {
+  let types: readonly string[] | undefined;
+  return {
+    written: (name) => {
+      const own = written?.get(name);
+      return own ? { own, parent: parents?.get(name) ?? "" } : undefined;
+    },
+    typeOrder: () => (types ??= contextTypeOrder(context)),
+    has: (type, name) => getContextEntry(context, type, name) !== undefined,
+    entry: (type, name) => getContextEntry(context, type, name),
+  };
+};
+
+export function compiledAncestorThrough(
+  lookups: MorphLookups,
   name: string,
 ): { struct: Record<string, unknown>; parent?: string } | undefined {
   if (name.startsWith("$")) return undefined;
-  const direct = context["morph"]?.[name];
+  const direct = lookups.entry("morph", name);
   if (isRecord(direct)) return { struct: plainPoseStates(direct) };
-  for (const [type, table] of Object.entries(context)) {
-    if (type === "morph" || !isRecord(table)) continue;
-    const struct = table[name];
+  for (const type of lookups.typeOrder()) {
+    if (type === "morph" || !lookups.has(type, name)) continue;
+    const struct = lookups.entry(type, name);
     if (isRecord(struct) && struct["$type"] === type) {
       return { struct: plainPoseStates(struct), parent: type };
     }
@@ -88,26 +118,21 @@ export function compiledAncestor(
   return undefined;
 }
 
-export function morphAncestors(
-  name: string,
-  written: ReadonlyMap<string, Record<string, unknown>>,
-  parents: ReadonlyMap<string, string>,
-  context: Context,
-): MorphLayer[] {
+export function morphAncestorsThrough(lookups: MorphLookups, name: string): MorphLayer[] {
   const layers: MorphLayer[] = [];
   let unconfirmed: MorphLayer[] = [];
   const seen = new Set<string>([name]);
-  let current = parents.get(name);
+  let current = lookups.written(name)?.parent;
   while (current && !seen.has(current)) {
     seen.add(current);
-    const body = written.get(current);
+    const body = lookups.written(current);
     if (body) {
-      layers.push(...unconfirmed, { name: current, struct: body, written: true });
+      layers.push(...unconfirmed, { name: current, struct: body.own, written: true });
       unconfirmed = [];
-      current = parents.get(current);
+      current = body.parent;
       continue;
     }
-    const found = compiledAncestor(context, current);
+    const found = compiledAncestorThrough(lookups, current);
     if (!found) break;
     unconfirmed.push({ name: current, struct: found.struct, written: false });
     if (found.parent === undefined) {
@@ -220,32 +245,6 @@ export function readWrittenMorphs(scripts: readonly (MorphScript & { uri: string
   return morphs;
 }
 
-export function collectEffectiveMorphs(
-  scripts: readonly (MorphScript & { uri: string })[],
-  context: Context,
-  inherit: (base: any, override: any) => any,
-  lookup?: VariableLookup,
-): Map<string, Record<string, unknown>> {
-  const result = new Map<string, Record<string, unknown>>();
-  const morphs = readWrittenMorphs(scripts, lookup).filter((m) => m.name);
-  if (morphs.length === 0) return result;
-  const written = new Map<string, Record<string, unknown>>();
-  const parents = new Map<string, string>();
-  for (const morph of morphs) {
-    written.set(morph.name, morph.own.struct);
-    const parentNode = getDescendent("LuauDefineParentName", morph.node);
-    const script = scripts.find((s) => s.uri === morph.uri)!;
-    const parent = parentNode ? script.read(parentNode.from, parentNode.to).trim() : "";
-    if (parent) parents.set(morph.name, parent);
-  }
-  const base = (context["morph"] ?? {})["$default"] as Record<string, unknown> | undefined;
-  for (const morph of morphs) {
-    const ancestors = morphAncestors(morph.name, written, parents, context);
-    result.set(morph.name, effectiveMorph(base, ancestors, morph.own.struct, inherit));
-  }
-  return result;
-}
-
 export function collectMorphIssues(
   scripts: readonly (MorphScript & { uri: string })[],
   context: Context,
@@ -276,7 +275,7 @@ export function collectMorphIssues(
   const base = (context["morph"] ?? {})["$default"] as Record<string, unknown> | undefined;
   for (const morph of morphs) {
     const ancestors = morph.name
-      ? morphAncestors(morph.name, written, parents, context)
+      ? morphAncestorsThrough(contextMorphLookups(context, written, parents), morph.name)
       : [];
     const effective = effectiveMorph(base, ancestors, morph.own.struct, inherit);
     const ownKeyframes = morph.own.struct["keyframes"];
@@ -381,7 +380,7 @@ function writtenTimingFields(
 ): Set<string> {
   const fields = new Set<string>();
   for (const layer of [{ name: "", struct: own, written: true }, ...ancestors]) {
-    const timing = (layer.written ? layer.struct : compiledAncestor(declared, layer.name)?.struct)?.["timing"];
+    const timing = (layer.written ? layer.struct : compiledAncestorThrough(contextMorphLookups(declared), layer.name)?.struct)?.["timing"];
     if (isRecord(timing)) for (const field of Object.keys(timing)) fields.add(field);
   }
   return fields;

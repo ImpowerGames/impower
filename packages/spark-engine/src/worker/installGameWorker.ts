@@ -103,6 +103,7 @@ export function installGameWorker(connection: MessageConnection) {
     composeBeats: true,
     setTimeout: (handler: Function, timeout?: number, ...args: any[]) =>
       self.setTimeout(handler as TimerHandler, timeout, ...args),
+    clearTimeout: (handle: number) => self.clearTimeout(handle),
     requestFrame: (callback: FrameRequestCallback) => {
       const handle = frames.waiting.push(callback);
       if (frames.timer === undefined) {

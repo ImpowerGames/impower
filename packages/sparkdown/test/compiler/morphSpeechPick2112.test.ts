@@ -12,48 +12,48 @@ const FACE = `<svg xmlns="http://www.w3.org/2000/svg">
 <g data-name="lips mouth.teeth" id="m-teeth"/>
 </svg>`;
 
-const speech = (name: string, peak: string, extra = "", head = `morph ${name} {`) => `${head}
-  blend = cut
+const speech = (name: string, peak: string, extra = "", head = `define morph.${name} {`) => `${head}
+  blend = "cut"
 ${extra}  keyframes {
-    from {
+    (from) {
       mouth {
-        state = closed
+        state = "closed"
       }
     }
-    50% {
+    (50%) {
       mouth {
-        state = ${peak}
+        state = "${peak}"
       }
     }
-    to {
+    (to) {
       mouth {
-        state = closed
+        state = "closed"
       }
     }
   }
   timing {
-    trigger = speech
+    trigger = "speech"
     duration = 0.16
   }
 }
 `;
 
-const BLINK = `morph blink {
-  blend = cut
+const BLINK = `define morph.blink {
+  blend = "cut"
   keyframes {
-    from {
+    (from) {
       eyes {
-        state = open
+        state = "open"
       }
     }
-    50% {
+    (50%) {
       eyes {
-        state = closed
+        state = "closed"
       }
     }
-    to {
+    (to) {
       eyes {
-        state = open
+        state = "open"
       }
     }
   }
@@ -61,21 +61,21 @@ const BLINK = `morph blink {
 `;
 
 const TALK = speech("talk", "open", "  default = true\n");
-const GRITTED = `morph talk_gritted as talk {
+const GRITTED = `define morph.talk_gritted as talk {
   keyframes {
-    from {
+    (from) {
       mouth {
-        state = closed
+        state = "closed"
       }
     }
-    50% {
+    (50%) {
       mouth {
-        state = teeth
+        state = "teeth"
       }
     }
-    to {
+    (to) {
       mouth {
-        state = closed
+        state = "closed"
       }
     }
   }
@@ -144,7 +144,7 @@ describe("the `morph` clause and `default = true` (I-2112)", () => {
 
   test("a child of a `default = true` morph that is not a speech morph is not reported for its parent's mark", () => {
     const text = story(
-      `${BLINK.replace("morph blink {\n", "morph blink {\n  default = true\n")}\nmorph blink_slow as blink {\n  blend = fade\n}\n`,
+      `${BLINK.replace("define morph.blink {\n", "define morph.blink {\n  default = true\n")}\ndefine morph.blink_slow as blink {\n  blend = "fade"\n}\n`,
       "  [[bunny]]",
     );
     const reported = about(text, /`default` marks the speech morph/);
@@ -154,7 +154,7 @@ describe("the `morph` clause and `default = true` (I-2112)", () => {
   });
 
   test("`default` on a morph that is not a speech morph is an error on the field", () => {
-    const text = story(BLINK.replace("morph blink {\n", "morph blink {\n  default = false\n"), "  [[bunny]]");
+    const text = story(BLINK.replace("define morph.blink {\n", "define morph.blink {\n  default = false\n"), "  [[bunny]]");
     expect(about(text, /`default` marks the speech morph/)).toEqual([
       expect.objectContaining({ severity: 1, text: "default" }),
     ]);
@@ -194,7 +194,7 @@ describe("the `morph` clause and `default = true` (I-2112)", () => {
   });
 
   test("a speech morph named like a clause word is picked as the interpreter reads it, and `morph` alone still needs a name", () => {
-    const morphs = [TALK, speech("wait", "teeth", "", "morph wait as talk {"), speech("ease", "teeth", "", "morph ease as talk {")].join("\n");
+    const morphs = [TALK, speech("wait", "teeth", "", "define morph.wait as talk {"), speech("ease", "teeth", "", "define morph.ease as talk {")].join("\n");
     const lines = ["  [[bunny morph wait]]", "  [[bunny morph ease over 1s]]", "  [[bunny morph]]"];
     const text = story(morphs, lines.join("\n"));
     const all = text.split("\n");
@@ -253,7 +253,7 @@ describe("the `morph` clause and `default = true` (I-2112)", () => {
   });
 
   test("a clause naming a speech morph that plays on no image in the directive is a warning", () => {
-    const smile = speech("talk_smile", "open", "  when = mouth.teeth\n");
+    const smile = speech("talk_smile", "open", '  when = "mouth.teeth"\n');
     const text = story(`${TALK}\n${smile}`, "  [[bunny morph talk_smile]]\n  [[bunny:mouth.teeth morph talk_smile]]");
     expect(about(text, /plays on no image in this directive/)).toEqual([
       expect.objectContaining({ severity: 2, text: "talk_smile", line: text.split("\n").indexOf("  [[bunny morph talk_smile]]") }),
@@ -288,9 +288,9 @@ describe("the `morph` clause and `default = true` (I-2112)", () => {
   test("a morph ambiguous in different sets on different looks is still reported once", () => {
     const morphs = [
       speech("talk", "open"),
-      speech("closed_talk", "open", "  unless = mouth.teeth\n"),
-      speech("teeth_talk", "open", "  when = mouth.teeth\n"),
-      `define bunny_teeth as filtered_image with\n  image = image.bunny\n  attributes = { "mouth.teeth" }\nend\n`,
+      speech("closed_talk", "open", '  unless = "mouth.teeth"\n'),
+      speech("teeth_talk", "open", '  when = "mouth.teeth"\n'),
+      `define filtered_image.bunny_teeth {\n  image = image.bunny\n  attributes = { "mouth.teeth" }\n}\n`,
     ].join("\n");
     const reported = about(story(morphs, "  [[bunny]]\n  [[bunny_teeth]]"), /nothing plays there/);
     expect(reported.map((d) => d.text).sort()).toEqual(["closed_talk", "talk", "teeth_talk"]);

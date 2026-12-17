@@ -21,13 +21,13 @@ function found(text: string) {
     .filter((d) => !d.message.startsWith(NO_END));
 }
 
-const CHARACTERS = `define mia as character with
+const CHARACTERS = `define character.mia {
   name = "MIA"
-end
+}
 
-define sam as character with
+define character.sam {
   name = "SAM"
-end
+}
 `;
 
 const layout = (speaker: string) => `

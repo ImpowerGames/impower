@@ -17,12 +17,12 @@ const quick = vector('<rect id="quick" x="92" y="0" width="8" height="8" fill="g
 const file = (name: string, data: string) => ({ uri: `inmemory:///${name}.svg`, name, type: "image", ext: "svg", data });
 const FILES = [file("rim", rim), file("slow", slow), file("quick", quick)];
 const dataUrl = (svg: string) => `data:image/svg+xml,${encodeURIComponent(svg)}`;
-const SOURCE = `morph bend {
-  method = match
+const SOURCE = `define morph.bend {
+  method = "match"
   timing {
-    trigger = change
+    trigger = "change"
     duration = 0.04
-    easing = linear
+    easing = "linear"
   }
 }
 scene start
@@ -49,7 +49,7 @@ async function until(check: () => boolean, what: string) {
 }
 
 async function begin(mode: "segments" | "zero" | "reverse" | "control") {
-  const script = mode === "reverse" ? SOURCE.replace("    easing = linear", "    easing = linear\n    direction = reverse") : SOURCE;
+  const script = mode === "reverse" ? SOURCE.replace('    easing = "linear"', '    easing = "linear"\n    direction = "reverse"') : SOURCE;
   const h = createDOMHarness(script, 0, { files: FILES });
   const doc = h.overlay.ownerDocument;
   const undoLayout = layOutPictures(doc, { width: 400, height: 300 }, ".image > .instance:not(.zero-area)");

@@ -7,17 +7,17 @@ import { accept, completeAt } from "./braceCompletionHarness";
 
 const MAIN = "file:///proj/main.sd";
 
-const PROJECT = `style card {
-  __accent = red
-  border_color = var(__accent)
+const PROJECT = `define style.card {
+  __accent = "red"
+  border_color = "var(__accent)"
 }
 
-theme dusk {
+define theme.dusk {
   size {
-    gutter = 8px
-    corner = 4px
+    gutter = "8px"
+    corner = "4px"
   }
-  __tint = blue
+  __tint = "blue"
 }
 
 layout main {
@@ -59,7 +59,7 @@ describe("custom property and theme names complete (I-3339)", () => {
   });
 
   it("inside var( in a style value", () => {
-    const found = labels(`style panel {\n  background_color = var(__|)\n}\n`);
+    const found = labels(`define style.panel {\n  background_color = "var(__|)"\n}\n`);
     expect(found).toEqual(expect.arrayContaining(EXPECTED));
     expect(found.every((label) => label.startsWith("__"))).toBe(true);
   });
@@ -69,22 +69,22 @@ describe("custom property and theme names complete (I-3339)", () => {
   });
 
   it("at the start of a style key", () => {
-    const found = labels(`style panel {\n  __|\n}\n`);
+    const found = labels(`define style.panel {\n  __|\n}\n`);
     expect(found).toEqual(expect.arrayContaining(EXPECTED));
     expect(found.every((label) => label.startsWith("__"))).toBe(true);
   });
 
   it.each([
-    ["after the brace of a one-line rule", `style panel {\n  @hovered { __| }\n}\n`],
-    ["after a semicolon", `style panel {\n  opacity = 1; __|\n}\n`],
+    ["after the brace of a one-line rule", `define style.panel {\n  (@hovered) { __| }\n}\n`],
+    ["after a semicolon", `define style.panel {\n  opacity = 1, __|\n}\n`],
   ])("at the start of a style key %s", (_, source) => {
     expect(labels(source)).toEqual(expect.arrayContaining(EXPECTED));
   });
 
   it.each([
-    ["a hyphenated prefix", `style panel {\n  background_color = var(__theme-color-sky-4|)\n}\n`],
-    ["a key position inside a quoted value", `style panel {\n  content = "; __|"\n}\n`],
-    ["var( inside a comment", `style panel {\n  -- var(__|\n}\n`],
+    ["a hyphenated prefix", `define style.panel {\n  background_color = "var(__theme-color-sky-4|)"\n}\n`],
+    ["a key position inside a quoted value", `define style.panel {\n  content = "; __|"\n}\n`],
+    ["var( inside a comment", `define style.panel {\n  -- var(__|\n}\n`],
   ])("offers no custom property for %s", (_, source) => {
     const found = labels(source);
     expect(found).not.toContain("__accent");
@@ -92,26 +92,26 @@ describe("custom property and theme names complete (I-3339)", () => {
   });
 
   it("keeps a theme entry's underscores as the author wrote them", () => {
-    expect(labels(`style panel {\n  __|\n}\n`)).toContain("__theme_ease_in_out_sine");
+    expect(labels(`define style.panel {\n  __|\n}\n`)).toContain("__theme_ease_in_out_sine");
   });
 
   it("names a theme block entry by the CSS property it sets, as the runtime does", () => {
-    const found = labels(`style panel {\n  __|\n}\n`);
+    const found = labels(`define style.panel {\n  __|\n}\n`);
     expect(found).toContain("__theme_size_border_radius");
     expect(found).not.toContain("__theme_size_corner");
   });
 
   it("leaves a theme block's own custom property out of the theme names", () => {
-    const found = labels(`style panel {\n  __|\n}\n`);
+    const found = labels(`define style.panel {\n  __|\n}\n`);
     expect(found.filter((label) => label.includes("tint"))).toEqual([]);
   });
 
   it("narrows to the typed prefix and replaces the whole name", () => {
-    const source = `style panel {\n  background_color = var(__theme_color_sky_4|0)\n}\n`;
+    const source = `define style.panel {\n  background_color = "var(__theme_color_sky_4|0)"\n}\n`;
     const items = completeAt(source, program);
     expect(items.every((item) => String(item.label).startsWith("__theme_color_sky_4"))).toBe(true);
     const item = items.find((candidate) => candidate.label === "__theme_color_sky_40")!;
-    expect(accept(source, item).text).toBe(`style panel {\n  background_color = var(__theme_color_sky_40)\n}\n`);
+    expect(accept(source, item).text).toBe(`define style.panel {\n  background_color = "var(__theme_color_sky_40)"\n}\n`);
   });
 
   it("offers no custom property after a plain #", () => {
@@ -128,7 +128,7 @@ describe("custom property and theme names hover (I-3339)", () => {
   });
 
   it("names a theme colour read inside var( with its kind and value", async () => {
-    const text = `style panel {\n  border_color = var(__theme_color_sky_40)\n}\n`;
+    const text = `define style.panel {\n  border_color = "var(__theme_color_sky_40)"\n}\n`;
     const value = await hoverAt(text, "__theme_color_sky_40", 5);
     expect(value).toContain("theme");
     expect(value).toContain("color");
@@ -146,24 +146,24 @@ describe("custom property and theme names hover (I-3339)", () => {
   });
 
   it("reads a name written with hyphens inside var( as the runtime does", async () => {
-    const text = `style panel {\n  border_color = var(__theme-color-sky-40)\n}\n`;
+    const text = `define style.panel {\n  border_color = "var(__theme-color-sky-40)"\n}\n`;
     const value = await hoverAt(text, "__theme-color-sky-40", 12);
     expect(value).toContain("`sky_40`");
     expect(value).toContain("rgb(3,105,161)");
   });
 
   it("gives no custom-property hover for a key outside a style", async () => {
-    const text = `theme dusk {\n  __accent = red\n}\n`;
+    const text = `define theme.dusk {\n  __accent = "red"\n}\n`;
     expect(await hoverAt(text, "__accent", 3)).not.toContain("custom property");
   });
 
   it("gives no custom-property hover inside a comment", async () => {
-    const text = `style panel {\n  -- var(__accent)\n  opacity = 1\n}\n`;
+    const text = `define style.panel {\n  -- var(__accent)\n  opacity = 1\n}\n`;
     expect(await hoverAt(text, "__accent", 3)).not.toContain("custom property");
   });
 
   it("gives no hover for a name var( cannot read", async () => {
-    const text = `style panel {\n  border_color = var(__theme.color.sky_40)\n}\n`;
+    const text = `define style.panel {\n  border_color = "var(__theme.color.sky_40)"\n}\n`;
     expect(await hoverAt(text, "__theme.color", 3)).not.toContain("`__theme`");
   });
 

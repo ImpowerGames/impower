@@ -16,10 +16,10 @@ const face = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" widt
 
 const FILES = [{ uri: "inmemory:///mia.svg", type: "image", name: "mia", ext: "svg", data: face }];
 
-const SOURCE = `morph bend {
-  method = match
+const SOURCE = `define morph.bend {
+  method = "match"
   timing {
-    trigger = change
+    trigger = "change"
     duration = 0.5
   }
 }

@@ -2,13 +2,13 @@ import { describe, expect, test } from "vitest";
 import type { Instructions } from "../../src/game/core/types/Instructions";
 import { createHarness } from "./harness/uiTestHarness";
 
-const DEFINITIONS = `define ada as character with
+const DEFINITIONS = `define character.ada {
   name = "ADA"
-end
+}
 
-define picture as image with
+define image.picture {
   src = "https://example.com/picture.png"
-end
+}
 
 layout main {
   illustration { image }

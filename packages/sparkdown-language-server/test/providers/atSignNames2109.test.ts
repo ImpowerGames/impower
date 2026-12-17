@@ -13,9 +13,9 @@ const ASSETS = [
   { name: "mia@night", ext: "svg", type: "image" as const },
 ];
 
-const SCRIPT = `define mia@party as filtered_image with
+const SCRIPT = `define filtered_image.mia@party {
   image = image.mia@night
-end
+}
 
 scene start
   [[mia]]
@@ -87,7 +87,7 @@ describe("@ inside names in the language server (#2109)", () => {
     ["background_image = image.mia@@1", "background_image = image.mia@night"],
     ["background_image = image.mia@ni@1", "background_image = image.mia@night"],
   ])("offers the @ image after image. and replaces the whole typed name: %s", (line, text) => {
-    expect(accepted(`style card {\n  ${line}\n}\n`, "mia@night")).toBe(`style card {\n  ${text}\n}\n`);
+    expect(accepted(`define style.card {\n  ${line}\n}\n`, "mia@night")).toBe(`define style.card {\n  ${text}\n}\n`);
   });
 
   it.each([
@@ -111,7 +111,7 @@ describe("@ inside names in the language server (#2109)", () => {
       includeInterdependent: false,
       includeLinks: false,
     });
-    expect((references ?? []).map((r) => r.range)).toContainEqual({ start: { line: 0, character: 7 }, end: { line: 0, character: 16 } });
+    expect((references ?? []).map((r) => r.range)).toContainEqual({ start: { line: 0, character: 22 }, end: { line: 0, character: 31 } });
   });
 
   it("renames an @ name as one word, to another @ name", () => {

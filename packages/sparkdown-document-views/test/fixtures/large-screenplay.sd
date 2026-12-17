@@ -393,7 +393,7 @@ scene ACT_ONE
   MRS. MANDERS (49, bubbly, affectionate) carries on,  chipper\:
 
   MRS. MANDERS:
-    So your Tita called the \~~other day~ ~~ >
+    So your Tita called the ~~other day~ ~~ >
     Jason passed the NCLEX -- First try! >
     Did you see?   
     I sent it on your socials.
@@ -406,7 +406,7 @@ scene ACT_ONE
   MRS. MANDERS:
     (sing-song)
     ~~/Alam mo yun~/~~   
-    Even if medical school didn't work out,  there's always \~~nursing~... ~~
+    Even if medical school didn't work out,  there's always ~~nursing~... ~~
 
   Bunny sighs and pulls the phone from his ear --
 
@@ -3773,7 +3773,7 @@ scene ACT_THREE
 
     \    *(Maria Manders)\:*
     \    *remember its ok if the pay is a little low...*
-    \    *you just have to get your foot in the door! :\-)*
+    \    *you just have to get your foot in the door! :-)*
     \    **                  [Reply?]                     **
 
     Bunny flinches.  He stares at the message.
@@ -4477,7 +4477,7 @@ scene ACT_FOUR
     Would'ya QUIT Bunny-ing me??  
     [[animate stage with shake]]
     ((m_todo_sfx_emotional_yelling+temp_sfx_smack))
-    I REFUSE TO BE 'BUNNY'\-ED!!!
+    I REFUSE TO BE 'BUNNY'-ED!!!
 
   RAFFLES:
     Bunny,  I asked if you wanted to movie hop once and you nearly had a panic attack.
@@ -5942,7 +5942,7 @@ scene ACT_FIVE
   [[hide backdrop]]
   The office door swings open.
 
-  $: INT.\/EXT. INTERCUT
+  $: INT./EXT. INTERCUT
 
   [[show backdrop bg_danbys_office_dawn]]
 

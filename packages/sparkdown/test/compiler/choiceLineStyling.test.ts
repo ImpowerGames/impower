@@ -128,21 +128,30 @@ const OPEN = "[bracket: []";
 const CLOSE = "[bracket: ]]";
 
 const AT_A_BRACKET: [text: string, reading: string][] = MARK_STYLES.flatMap(([mark, style]) => [
-  [`Go ${mark}a [b${mark} c] d`, `Go [${style}: a] ${OPEN}b${mark} c${CLOSE} d`],
-  [`Go ${mark}a [b] c${mark} d`, `Go [${style}: a] ${OPEN}b${CLOSE} c${mark} d`],
-  [`Go [a ${mark}b] c${mark} d`, `Go ${OPEN}a [${style}: b]${CLOSE} c${mark} d`],
+  [`Go ${mark}a [b${mark} c] d`, `Go ${mark}a ${OPEN}b${mark} c${CLOSE} d`],
+  [`Go ${mark}a [b] c${mark} d`, `Go ${mark}a ${OPEN}b${CLOSE} c${mark} d`],
+  [`Go [a ${mark}b] c${mark} d`, `Go ${OPEN}a ${mark}b${CLOSE} c${mark} d`],
+  [`Go ${mark}a${mark} [${mark}b${mark}] ${mark}c${mark} d`, `Go [${style}: a] ${OPEN}[${style}: b]${CLOSE} [${style}: c] d`],
 ]);
 
-describe("a span in choice text closes at its region's end, a suppression bracket included", () => {
+describe("a closer past its choice region's end, a suppression bracket included, closes nothing", () => {
   test.each(AT_A_BRACKET)("both grammar engines read %s", async (text, reading) => {
     expect(await choiceReadings(text)).toEqual(both(reading));
   });
 
-  test("the label and the output write the span closed at the bracket, and a mark after it is text", (context) => {
+  test("the label and the output write both marks of a span the bracket splits as text", (context) => {
     expect(choiceOutcome("Cross *far [away] now* x", context)).toEqual({
       errors: [],
+      labels: ["Cross *far away"],
+      chosen: "Cross *far now* x\nBody.\n",
+    });
+  });
+
+  test("the label and the output write a span closed before the bracket as its tag", (context) => {
+    expect(choiceOutcome("Cross *far* [away] now x", context)).toEqual({
+      errors: [],
       labels: ["Cross <b=1>far</b> away"],
-      chosen: "Cross <b=1>far</b> now* x\nBody.\n",
+      chosen: "Cross <b=1>far</b> now x\nBody.\n",
     });
   });
 });

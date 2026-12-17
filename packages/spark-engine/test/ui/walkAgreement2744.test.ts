@@ -5,9 +5,9 @@ import type { Instructions } from "../../src/game/core/types/Instructions";
 import { streamTemplate } from "../../src/game/modules/ui/utils/streamTemplate";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 
-const DEFS = `define bunny as character with
+const DEFS = `define character.bunny {
   name = "BUNNY"
-end
+}
 `;
 
 interface Case {

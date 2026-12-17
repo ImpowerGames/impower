@@ -43,10 +43,10 @@ const find = (refs: Ref[], text: string, declaration?: string) =>
 
 describe("ReferenceAnnotator · defines (D2)", () => {
   test("OOP define: name, parent, properties, character-name value", () => {
-    const refs = collectReferences(`define raffles as character with
+    const refs = collectReferences(`define character.raffles {
   name = "RAFFLES"
   color = "teal"
-end
+}
 `);
     const name = find(refs, "raffles", "define_variable_name");
     expect(name?.symbolIds).toContain("character.raffles");
@@ -68,9 +68,9 @@ end
   });
 
   test("dialogue cue resolves to the define name (shared symbolId)", () => {
-    const refs = collectReferences(`define hero as character with
+    const refs = collectReferences(`define character.hero {
   name = "HERO"
-end
+}
 hero: Hi.
 `);
     const decl = find(refs, "hero", "define_variable_name");
@@ -82,9 +82,9 @@ hero: Hi.
   });
 
   test("root define (no parent): name is the type", () => {
-    const refs = collectReferences(`define animation with
+    const refs = collectReferences(`define animation {
   duration = 1
-end
+}
 `);
     const typeName = find(refs, "animation", "define_type_name");
     expect(typeName?.symbolIds).toContain("animation");
@@ -93,19 +93,19 @@ end
   });
 
   test("style: name, property, interdependent layer ids", () => {
-    const refs = collectReferences(`style my_button {
-  background-color = blue
-  hovered {
-    color = red
+    const refs = collectReferences(`define style.my_button {
+  background_color = "blue"
+  (hovered) {
+    color = "red"
   }
 }
 `);
     const name = find(refs, "my_button", "define_variable_name");
     expect(name?.symbolIds).toContain("style.my_button");
 
-    const bg = find(refs, "background-color", "property");
-    expect(bg?.symbolIds).toContain("style.my_button.background-color");
-    expect(bg?.interdependentIds).toContain("layer.background-color");
+    const bg = find(refs, "background_color", "property");
+    expect(bg?.symbolIds).toContain("style.my_button.background_color");
+    expect(bg?.interdependentIds).toContain("layer.background_color");
 
     const hovered = find(refs, "hovered", "property");
     expect(hovered?.symbolIds).toContain("style.my_button.hovered");
@@ -140,8 +140,8 @@ end
     image = "bg"
   }
 }
-style backdrop {
-  background-color = black
+define style.backdrop {
+  background_color = "black"
 }
 `);
     const layer = find(refs, "backdrop", "property");
@@ -151,7 +151,7 @@ style backdrop {
   });
 
   test("animation: $extends parent is a read-ref to the same type", () => {
-    const refs = collectReferences(`animation pan_right as animation {
+    const refs = collectReferences(`define animation.pan_right as animation {
   target = layer.self
   keyframes {
     {

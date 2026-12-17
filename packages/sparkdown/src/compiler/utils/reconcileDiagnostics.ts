@@ -23,7 +23,7 @@ const diagnosticOf = (
 ): SparkDiagnostic => ({
   range,
   severity: outcome.severity,
-  code: outcome.code,
+  ...(outcome.code ? { code: outcome.code } : {}),
   message: typeof outcome.message === "string" ? outcome.message : { ...outcome.message },
   ...(outcome.data !== undefined ? { data: structuredClone(outcome.data) } : {}),
   ...(outcome.tags ? { tags: [...outcome.tags] } : {}),

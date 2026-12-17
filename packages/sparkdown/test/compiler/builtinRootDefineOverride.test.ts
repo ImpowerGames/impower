@@ -10,9 +10,9 @@ import {
 
 const MAIN = "inmemory:///main.sd";
 
-const scriptOverriding = (root: string) => `define ${root} with
+const scriptOverriding = (root: string) => `define ${root} {
   probe_field = 1
-end
+}
 
 scene start
   choose
@@ -80,21 +80,21 @@ describe("a root define named after a builtin type root", () => {
   test("the authored table takes the slot and keeps the builtin's other values and instances", () => {
     const program = compileWith(
       {
-        [MAIN]: `define game with
+        [MAIN]: `define game {
   probe_field = 1
-end
+}
 
-define color with
+define color {
   probe_field = 2
-end
+}
 
-define config with
+define config {
   probe_field = 3
-end
+}
 
-define mine as color with
+define color.mine {
   value = "rgb(1,2,3)"
-end
+}
 
 scene start
   G {game.probe_field} {game.loading.percent}
@@ -117,9 +117,9 @@ end
   test("a builtin instance inherits from the authored root", () => {
     const program = compileWith(
       {
-        [MAIN]: `define color with
+        [MAIN]: `define color {
   probe_field = 2
-end
+}
 
 scene start
   {color.red.probe_field} {color.red.value}
@@ -141,9 +141,9 @@ end
         {
           [MAIN]: `store custom = 7
 
-define game with
+define game {
   probe_field = custom
-end
+}
 
 scene start
   {game.probe_field}
@@ -164,13 +164,13 @@ end
     (seeded) => {
       const program = compileWith(
         {
-          [MAIN]: `define pebble as rock with
+          [MAIN]: `define rock.pebble {
   size = 1
-end
+}
 
-define rock with
+define rock {
   hardness = 5
-end
+}
 
 scene start
   {rock.pebble.size} {rock.pebble.hardness}
@@ -189,9 +189,9 @@ end
   test("a key the author restates takes the authored value", () => {
     const program = compileWith(
       {
-        [MAIN]: `define game with
+        [MAIN]: `define game {
   loading = { percent = 5 }
-end
+}
 
 scene start
   {game.loading.percent}
@@ -215,9 +215,9 @@ end
 
 end
 `,
-        "inmemory:///theme.sd": `define game with
+        "inmemory:///theme.sd": `define game {
   probe_field = 7
-end
+}
 `,
       },
       true,
@@ -227,9 +227,9 @@ end
   });
 
   test("later compiles of an edited override agree with a cold compile", () => {
-    const text = `define game with
+    const text = `define game {
   probe_field = 1
-end
+}
 
 scene start
   {game.probe_field} {game.loading.percent} {type(color.red)}
@@ -253,11 +253,11 @@ end
       errors: [],
     });
     expect(
-      output(s.edit("define game with\n  probe_field = 2\nend\n", "")),
+      output(s.edit("define game {\n  probe_field = 2\n}\n", "")),
     ).toEqual({ output: "nil 0 table\n", errors: [] });
     expect(
       output(
-        s.edit("scene start", "define game with\n  probe_field = 3\nend\n\nscene start"),
+        s.edit("scene start", "define game {\n  probe_field = 3\n}\n\nscene start"),
       ),
     ).toEqual({ output: "3 0 table\n", errors: [] });
   });
@@ -267,13 +267,13 @@ end
     (seeded) => {
       const program = compileWith(
         {
-          [MAIN]: `define game with
+          [MAIN]: `define game {
   probe_field = 1
-end
+}
 
-define game with
+define game {
   probe_field = 2
-end
+}
 
 scene start
   Hi.
@@ -319,13 +319,13 @@ end
     "an override of the dual-named root `%s` reaches a member defined after it",
     (type) => {
       shows(
-        `define ${type} with
+        `define ${type} {
   probe_field = 7
-end
+}
 
-define hero as ${type} with
+define ${type}.hero {
   other = 3
-end
+}
 `,
         `{${type}.hero.probe_field} {${type}.hero.other}`,
         "7 3",
@@ -335,9 +335,9 @@ end
 
   test("a builtin member of the displaced `typewriter` root inherits the override", () => {
     shows(
-      `define typewriter with
+      `define typewriter {
   probe_field = 7
-end
+}
 `,
       "{typewriter.title.probe_field}",
       "7",
@@ -349,13 +349,13 @@ end
     (type) => {
       const program = compileWith(
         {
-          [MAIN]: `define ${type} with
+          [MAIN]: `define ${type} {
   probe_field = 1
-end
+}
 
-define ${type} with
+define ${type} {
   probe_field = 2
-end
+}
 
 scene start
   Hi.
@@ -374,13 +374,13 @@ end
 
   test("a builtin member owns the `store` defaults the override declares", () => {
     shows(
-      `define color with
+      `define color {
   store score = 7
-end
+}
 
-define mine as color with
+define color.mine {
   own = 1
-end
+}
 `,
       `& color.score = 9
   {color.red.score} {rawget(color.red, "score")} {color.mine.score} {color.score}`,
@@ -390,13 +390,13 @@ end
 
   test("a member written before its own root owns the root's `store` defaults", () => {
     shows(
-      `define pebble as rock with
+      `define rock.pebble {
   size = 1
-end
+}
 
-define rock with
+define rock {
   store hardness = 5
-end
+}
 `,
       `{rock.pebble.hardness} {rawget(rock.pebble, "hardness")}`,
       "5 5",
@@ -405,17 +405,17 @@ end
 
   test("a grandchild keeps inheriting from its own parent", () => {
     shows(
-      `define shade as color with
+      `define color.shade {
   probe_field = 8
-end
+}
 
-define dark as shade with
+define color.dark as shade {
   own = 1
-end
+}
 
-define color with
+define color {
   probe_field = 7
-end
+}
 `,
       "{color.dark.probe_field} {color.shade.probe_field} {color.red.probe_field}",
       "8 8 7",
@@ -424,17 +424,17 @@ end
 
   test("a structural block keeps inheriting from its sibling parent", () => {
     shows(
-      `animation base {
+      `define animation.base {
   probe_field = 8
 }
 
-animation child as base {
+define animation.child as base {
   own = 1
 }
 
-define animation with
+define animation {
   probe_field = 7
-end
+}
 `,
       "{animation.child.probe_field} {animation.base.probe_field}",
       "8 8",
@@ -443,15 +443,15 @@ end
 
   test("a structural block waiting for its parent links to it after the override", () => {
     shows(
-      `animation child as later {
+      `define animation.child as later {
   own = 1
 }
 
-define animation with
+define animation {
   probe_field = 7
-end
+}
 
-animation later {
+define animation.later {
   probe_field = 8
 }
 `,
@@ -462,9 +462,9 @@ animation later {
 
   test("a typed define named after a type root leaves that root alone", () => {
     shows(
-      `define game as foo with
+      `define foo.game {
   probe_field = 7
-end
+}
 `,
       "{game.loading.percent} {foo.game.probe_field}",
       "0 7",
@@ -475,9 +475,9 @@ end
     shows(
       `store custom = { percent = 5 }
 
-define game with
+define game {
   loading = custom
-end
+}
 `,
       "{game.loading.percent} {game.loading.active}",
       "5 false",
@@ -488,9 +488,9 @@ end
     shows(
       `store field = "percent"
 
-define game with
+define game {
   loading = { [field] = 5 }
-end
+}
 `,
       "{game.loading.percent} {game.loading.active}",
       "5 false",
@@ -499,10 +499,10 @@ end
 
   test("a member the override restates as a table keeps its registration and values", () => {
     shows(
-      `define config with
+      `define config {
   probe = 7
   ui = { root_text_size = "112.5%" }
-end
+}
 `,
       "{config.ui.root_text_size} {config.ui.layouts_element_name} {config.ui.probe}",
       "112.5% layouts 7",
@@ -511,9 +511,9 @@ end
 
   test("a nested table mixing positions with names is merged as a record", () => {
     shows(
-      `define game with
+      `define game {
   loading = { [1] = 99, percent = 5 }
-end
+}
 `,
       "{game.loading.percent} {game.loading.active} {game.loading[1]}",
       "5 false 99",
@@ -522,9 +522,9 @@ end
 
   test("a mixed table restating a member keeps the member", () => {
     shows(
-      `define config with
+      `define config {
   ui = { [1] = 99, root_text_size = "112.5%" }
-end
+}
 `,
       "{config.ui.root_text_size} {config.ui.layouts_element_name}",
       "112.5% layouts",
@@ -535,9 +535,9 @@ end
     shows(
       `store setup = rawset(game, "loading", math.abs)
 
-define game with
+define game {
   loading = { percent = 5 }
-end
+}
 `,
       "{type(game.loading)} {game.loading.percent}",
       "table 5",
@@ -548,9 +548,9 @@ end
     shows(
       `store original = rawget(game, "loading")
 
-define game with
+define game {
   loading = rawget({ f = math.abs }, "f")
-end
+}
 `,
       "{type(original)} {type(game.loading)}",
       "table function",
@@ -561,10 +561,10 @@ end
     shows(
       `store setup = rawset(game, "alias", game.loading)
 
-define game with
+define game {
   loading = { percent = 5 }
   alias = { percent = 6 }
-end
+}
 `,
       "{game.loading.active} {game.alias.active} {game.alias.percent}",
       "false false 6",
@@ -573,9 +573,9 @@ end
 
   test("an empty table restating a nested record keeps the builtin's fields", () => {
     const program = shows(
-      `define game with
+      `define game {
   loading = {}
-end
+}
 `,
       "{game.loading.active} {game.loading.percent}",
       "false 0",
@@ -588,10 +588,10 @@ end
 
   test("an empty table restating a member keeps the member", () => {
     shows(
-      `define config with
+      `define config {
   probe = 7
   ui = {}
-end
+}
 `,
       "{config.ui.layouts_element_name} {config.ui.probe}",
       "layouts 7",
@@ -600,9 +600,9 @@ end
 
   test("an empty table restating a list empties it, as the context does", () => {
     const program = shows(
-      `define inflection with
+      `define inflection {
   lilt = {}
-end
+}
 `,
       "{#inflection.lilt}",
       "0",
@@ -612,9 +612,9 @@ end
 
   test("a list the override restates replaces the builtin's list whole", () => {
     shows(
-      `define inflection with
+      `define inflection {
   lilt = { 9, 8 }
-end
+}
 `,
       "{#inflection.lilt} {inflection.lilt[1]} {inflection.lilt[2]}",
       "2 9 8",
@@ -623,9 +623,9 @@ end
 
   test("a nested table the override restates keeps the builtin's other fields, as the context does", () => {
     const program = shows(
-      `define game with
+      `define game {
   loading = { percent = 5 }
-end
+}
 `,
       "{game.loading.percent} {game.loading.active}",
       "5 false",

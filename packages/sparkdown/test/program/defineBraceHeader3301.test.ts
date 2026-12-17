@@ -437,12 +437,14 @@ describe("a brace define's fields annotate as a `with` define's", () => {
     expect(aliasesOf('  aliases { "H", "The Hero" }')).toEqual(table);
   });
 
-  it("a block's key is the define's field, and the block's own fields are not", () => {
+  it("a block's key is the define's field and its own fields are keyed under it, and only the define's own name is the character's name", () => {
     const source = ["define character.hero {", '  name = "Hero"', "  sub {", '    name = "Inner"', "  }", "  (> text) = other", "}", ""].join("\n");
     const references = referencesOf(source);
     expect(references.filter((r) => r.declaration === "property").map((r) => [r.text, r.symbolIds])).toEqual([
       ["name", ["character.hero.name"]],
       ["sub", ["character.hero.sub"]],
+      ["name", ["character.hero.sub.name"]],
+      ["text", ["character.hero.text"]],
     ]);
     expect(references.filter((r) => r.declaration === "character_name").map((r) => r.symbolIds)).toEqual([
       ["character.?.name=Hero"],

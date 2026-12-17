@@ -8,9 +8,9 @@ const ASSETS: File[] = [
   { uri: "inmemory:///bunny.png", type: "image", name: "bunny", ext: "png", src: "/file:/proj/bunny.png?v=1" },
 ];
 
-const SOFA_FRAMING = `framing sofa {
-  x = 60%
-  y = 100%
+const SOFA_FRAMING = `define framing.sofa {
+  x = "60%"
+  y = "100%"
   zoom = 1.2
 }
 `;

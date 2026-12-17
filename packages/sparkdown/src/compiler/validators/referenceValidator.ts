@@ -198,6 +198,7 @@ const checkReference = (item: AnnotationItem<Reference>, read: ProjectReadView):
       reference.declaration === "define_type_name" &&
       selector?.types?.some((type) => read.get(DECLARED_PARENT_TYPE, type))
     ) {
+    } else if (reference.colorKeyword) {
     } else if (reference.otherKind && selector?.name && read.has(reference.otherKind.kind, selector.name)) {
       report(
         REFERENCE_CODES.otherKind,

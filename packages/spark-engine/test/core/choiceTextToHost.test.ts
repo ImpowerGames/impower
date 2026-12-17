@@ -15,7 +15,7 @@ const FIXTURE = [
   "      Paid.",
   "    * Climb _over_ [~~the~~ wall] ^now^",
   "      Climbed.",
-  "    * Leave *now",
+  "    * Leave *now*",
   "      Left.",
   "  end",
   "  The end.",

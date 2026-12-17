@@ -4,13 +4,13 @@ import { Coordinator } from "../../../spark-engine/src/game/core/classes/Coordin
 import { createDOMHarness, flushMicrotasks, type DOMHarness } from "./domTestHarness";
 import { animations, TimedAnimation, TimedEffect, timeline } from "./timedAnimation";
 
-const STORY = `define RAFFLES as character with
+const STORY = `define character.RAFFLES {
   name = "RAFFLES"
-end
+}
 
-define BUNNY as character with
+define character.BUNNY {
   name = "BUNNY"
-end
+}
 
 layout phone {
   thread {
@@ -20,8 +20,8 @@ layout phone {
   }
 }
 
-style bubble {
-  @latest { opacity = 1 }
+define style.bubble {
+  (@latest) { opacity = 1 }
 }
 
 scene start
@@ -98,8 +98,8 @@ describe("the player draws a stream's entries (#2738)", () => {
       "    stream {",
       "    stream.feed #height=44px #overflow=scroll {",
     ).replace(
-      "style bubble {",
-      "style feed {\n  background-color = red\n  overflow-y = auto\n  pointer-events = auto\n}\n\nstyle bubble {",
+      "define style.bubble {",
+      "define style.feed {\n  background_color = \"red\"\n  overflow_y = \"auto\"\n  pointer_events = \"auto\"\n}\n\ndefine style.bubble {",
     );
     const h = createDOMHarness(source, 0, { reactive: true, autoOpenAll: false });
     await h.ready;
@@ -178,9 +178,9 @@ describe("the player draws a stream's entries (#2738)", () => {
   });
 
   test("an entry whose condition changes keeps its own line in the new branch, and stays the latest", async () => {
-    const source = `define RAFFLES as character with
+    const source = `define character.RAFFLES {
   name = "RAFFLES"
-end
+}
 
 store expanded = true
 
@@ -255,9 +255,9 @@ end
   });
 });
 
-const TOGGLED = (body: string) => `define RAFFLES as character with
+const TOGGLED = (body: string) => `define character.RAFFLES {
   name = "RAFFLES"
-end
+}
 
 store expanded = true
 

@@ -13,6 +13,11 @@ vi.mock("@impower/sparkdown/src/compiler/utils/createSparkdownParser", async (im
       parsers.add(new WeakRef(parser));
       return parser;
     },
+    sharedSparkdownParser: (uri?: string) => {
+      const parser = original.sharedSparkdownParser(uri);
+      parsers.add(new WeakRef(parser));
+      return parser;
+    },
   };
 });
 

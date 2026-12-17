@@ -37,13 +37,13 @@ interface Line {
   settled: Sample;
 }
 
-const CHARACTERS = `define MIA as character with
+const CHARACTERS = `define character.MIA {
   name = "MIA"
-end
+}
 
-define SAM as character with
+define character.SAM {
   name = "SAM"
-end
+}
 `;
 
 const phone = (options: {
@@ -73,34 +73,34 @@ layout phone {
   }
 }
 
-stream phone {
-  advance = auto
-  pause = 0.6s
-  ${options.settings ?? "clear = run\n  stack = bottom"}
+define stream.phone {
+  advance = "auto"
+  pause = "0.6s"
+  ${options.settings ?? 'clear = "run"\n  stack = "bottom"'}
 }
 
-style thread {
-  gap = 6px
+define style.thread {
+  gap = "6px"
 }
 
-style bubble {
-  transition-property = ${options.transition ?? "opacity, translate, layout"}
-  transition-duration = 0.38s
-  transition-timing-function = linear
-  @initial { opacity = 0; translate = 0 12px }
-  @hide { opacity = 0; transition-duration = 0.22s }
+define style.bubble {
+  transition_property = "${options.transition ?? "opacity, translate, layout"}"
+  transition_duration = "0.38s"
+  transition_timing_function = "linear"
+  (@initial) { opacity = 0, translate = "0 12px" }
+  (@hide) { opacity = 0, transition_duration = "0.22s" }
 }
 
-${options.settledOutgoing === false ? "" : "style outgoing {\n  @initial { opacity = 1; translate = 0 0 }\n}"}
+${options.settledOutgoing === false ? "" : "define style.outgoing {\n  (@initial) { opacity = 1, translate = \"0 0\" }\n}"}
 
-style draft {
-  transition = opacity 0.2s
-  @initial { opacity = 0 }
-  @hide { opacity = 0 }
+define style.draft {
+  transition = "opacity 0.2s"
+  (@initial) { opacity = 0 }
+  (@hide) { opacity = 0 }
 }
 
-style spot {
-  height = 24px
+define style.spot {
+  height = "24px"
 }
 
 ${options.styles ?? ""}
@@ -213,7 +213,7 @@ describe("in Chromium, a `#from` entry whose `@initial` is not its settled look 
   let send: Across;
 
   beforeAll(async () => {
-    page = await open(phone({ script: EXAMPLE_SCRIPT, settings: "stack = bottom", settledOutgoing: false }));
+    page = await open(phone({ script: EXAMPLE_SCRIPT, settings: 'stack = "bottom"', settledOutgoing: false }));
     await call<Sample>(page, "until", REPLY);
     send = await call<Across>(page, "across", "maybe");
   }, 180_000);
@@ -240,7 +240,7 @@ describe("in Chromium, `#from` naming an element inside a scaled strip (I-3197)"
     page = await open(
       phone({
         script: EXAMPLE_SCRIPT,
-        styles: "style compose {\n  scale = 0.5\n  transform-origin = top left\n}",
+        styles: "define style.compose {\n  scale = 0.5\n  transform_origin = \"top left\"\n}",
       }),
     );
     await call<Sample>(page, "until", REPLY);
@@ -270,7 +270,7 @@ describe("in Chromium, `#from` naming a word two elements carry (I-3197)", () =>
         outgoing: "#add=after #from=spot",
         above: "header.spot { }",
         below: "footer.spot { }",
-        settings: "stack = bottom",
+        settings: 'stack = "bottom"',
         script: EXAMPLE_SCRIPT,
       }),
     );
@@ -300,7 +300,7 @@ describe("in Chromium, `#from` naming an element that is not on screen (I-3197)"
       phone({
         outgoing: "#add=after #from=ghost",
         below: "ghost { }",
-        styles: "style ghost {\n  display = none\n}",
+        styles: "define style.ghost {\n  display = \"none\"\n}",
         script: EXAMPLE_SCRIPT,
       }),
     );

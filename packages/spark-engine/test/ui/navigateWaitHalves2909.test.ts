@@ -24,9 +24,9 @@ layout settings in menu {
 layout panel {
   text "Panel"
 }
-define BG as image with
+define image.BG {
   src = "https://example.com/bg.png"
-end
+}
 `;
 
 const lasts = (value: unknown): number => {

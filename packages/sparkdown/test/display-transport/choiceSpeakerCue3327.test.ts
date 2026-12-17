@@ -52,7 +52,7 @@ function play(context: RecordingContext, source: string, picks: number[] = []): 
   return played;
 }
 
-const DEFINES = `define bunny as character with\n  name = "BUNNY"\nend\n\n`;
+const DEFINES = `define character.bunny {\n  name = "BUNNY"\n}\n\n`;
 
 function diagnosticsOf(source: string, linePrefix: string) {
   const compiler = testCompiler();

@@ -14,13 +14,13 @@ const CHAPTER = readFileSync(resolve(GUIDE, "TextBoxes.md"), "utf8");
 const STYLE_PROPS = readFileSync(resolve(GUIDE, "StyleProps.md"), "utf8");
 const README = readFileSync(resolve(GUIDE, "README.md"), "utf8");
 
-const CHARACTERS = `define mia as character with
+const CHARACTERS = `define character.mia {
   name = "MIA"
-end
+}
 
-define sam as character with
+define character.sam {
   name = "SAM"
-end
+}
 `;
 
 const sparkdownBlocks = (text: string): string[] => [...text.matchAll(/^```sparkdown\n([\s\S]*?)^```$/gm)].map((m) => m[1]!);

@@ -92,7 +92,7 @@ describe("a backtick string's own errors, from the reading of the statement it s
       expectIncrementalEqualsCold(text);
     });
     test(`a define's value s = ${string}`, () => {
-      const text = `define Thing with\n  s = ${string}\nend\n`;
+      const text = `define Thing {\n  s = ${string}\n}\n`;
       expect(sparkdownErrors(text)).toEqual(official(`local s = ${string}\n`, 1, -4));
       expectIncrementalEqualsCold(text);
     });
@@ -151,7 +151,7 @@ describe("a backtick string where no lowerer lowers the expression it stands in"
     ["an alternator in parentheses in another's arm, used as a value", "store n = cycle | (cycle | `a {} b` | 'ok' end) | 'last' end\n", 0, 27],
     ["an alternator in another's arm, used as a value", "store n = cycle | cycle | `a {} b` | 'ok' end | 'last' end\n", 0, 26],
     ["an alternator in a sequential alternator's head, used as a value", "store n = cycle (cycle | `a {} b` | 'ok' end) | 'last' end\n", 0, 25],
-    ["a define's computed key", "define Thing with\n  [`a {} b`] = 1\nend\n", 1, 3],
+    ["a define's computed key", "define Thing {\n  [`a {} b`] = 1\n}\n", 1, 3],
     ["a statement in a story alternator's arm", "scene start\n  cycle\n    |\n      local s = `a {} b`\n    |\n      Hi.\n  end\nend\n", 3, 16],
     ["a statement in the arm of an alternator used as a value", "function f()\n  local c = cycle |\n    local s = `a {} b`\n  | 2 end\nend\n", 2, 14],
     ["an alternator in a tag's braces", "scene start\n  Hello # tag {cycle | `a {} b` | 2 end}\nend\n", 1, 23],
@@ -198,7 +198,7 @@ describe("a string the statement rejects reports the statement's error, none of 
     expectIncrementalEqualsCold(text);
   });
   test("a define's value s = 1 `a {} b`", () => {
-    const text = "define Thing with\n  s = 1 `a {} b`\nend\n";
+    const text = "define Thing {\n  s = 1 `a {} b`\n}\n";
     const both = [
       "1:8-1:12 Expected identifier when parsing expression, got `a {",
       "1:12-1:16 Expected identifier when parsing expression, got } b`",
@@ -261,7 +261,7 @@ describe("round 1's undirected probes", () => {
     });
   }
   test("a define's value whose key does not lower", () => {
-    const text = "define Thing with\n  [`a {} b`] = `c {} d`\nend\n";
+    const text = "define Thing {\n  [`a {} b`] = `c {} d`\n}\n";
     expect(sparkdownErrors(text)).toEqual(
       [...officialFirst("local _ = `a {} b`\n", 1, -7), ...officialFirst("local _ = `c {} d`\n", 1, 5)].sort(),
     );
@@ -283,7 +283,7 @@ describe("round 1's undirected probes", () => {
 
 describe("round 2's author-experience probes", () => {
   test("a define's value on the next line, whose key does not lower", () => {
-    const text = "define Bad with\n  [`a {} b`] =\n    `c {} d`\nend\n";
+    const text = "define Bad {\n  [`a {} b`] =\n    `c {} d`\n}\n";
     expect(sparkdownErrors(text)).toEqual(
       [...officialFirst("local _ = `a {} b`\n", 1, -7), ...officialFirst("local _ = `c {} d`\n", 2, -6)].sort(),
     );
@@ -312,7 +312,7 @@ describe("round 2's undirected probes", () => {
   for (const [text, line, column] of [
     ["store s = (cycle | 1 | 2 end) .. (cycle | `a {} b` | 3 end)\n", 0, 42],
     ["store s = if (cycle | 1 | 2 end) then (cycle | `a {} b` | 3 end) else 0\n", 0, 47],
-    ["define Thing with\n  s = (cycle | 1 | 2 end) .. (cycle | `a {} b` | 3 end)\nend\n", 1, 38],
+    ["define Thing {\n  s = (cycle | 1 | 2 end) .. (cycle | `a {} b` | 3 end)\n}\n", 1, 38],
   ] as const) {
     test(text.split("\n").find((l) => l.includes("`"))!.trim(), () => {
       expect(sparkdownErrors(text)).toEqual(officialFirst("local _ = `a {} b`\n", line, column - 10));
@@ -434,7 +434,7 @@ describe("the round-4 ownership probes (I-1419)", () => {
     });
     if (!body.includes("\n")) continue;
     test(`a define's method ${JSON.stringify(body)}`, () => {
-      expect(sparkdownErrors(`define Thing with\n  run()\n    ${body}\n  end\nend\n`)).toEqual(official(`\n\n    ${body}\n`));
+      expect(sparkdownErrors(`define Thing {\n  run()\n    ${body}\n  end\n}\n`)).toEqual(official(`\n\n    ${body}\n`));
     });
   }
 
@@ -473,7 +473,7 @@ describe("a body a lowerer reads", () => {
     const expected = () => official(`\n\n    ${body}\n`);
     test(`a define's method ${body}`, () => {
       expect(expected().length, "the official parser reports the form").toBeGreaterThan(0);
-      expect(sparkdownErrors(`define Thing with\n  run()\n    ${body}\n  end\nend\n`)).toEqual(expected());
+      expect(sparkdownErrors(`define Thing {\n  run()\n    ${body}\n  end\n}\n`)).toEqual(expected());
     });
     test(`a Sparkle handler ${body}`, () => {
       expect(sparkdownErrors(`layout main {\n  button @click={\n    ${body}\n  }\n}\n`)).toEqual(expected());

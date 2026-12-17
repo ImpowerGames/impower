@@ -277,7 +277,13 @@ class PreSliceCompiler extends SparkdownCompiler {
     return related;
   }
 
-  override validateTypes(program: SparkProgram) {
+  constructor() {
+    super();
+    const checkTypes = this._typeCheck;
+    this._typeCheck = (program) => this.checkTypesWithSlices(program, checkTypes);
+  }
+
+  protected checkTypesWithSlices(program: SparkProgram, checkTypes: (program: SparkProgram) => void) {
     const errorsBefore = new Map<string, SparkDiagnostic[]>();
     for (const scriptUri of Object.keys(program.scripts)) {
       errorsBefore.set(
@@ -287,7 +293,7 @@ class PreSliceCompiler extends SparkdownCompiler {
         ),
       );
     }
-    super.validateTypes(program);
+    checkTypes(program);
     const typechecker = (this as unknown as { _typechecker: { checksOf(uri: string): readonly LuauUnitCheck[] } })._typechecker;
     this.typesSyntax = [];
     for (const scriptUri of Object.keys(program.scripts)) {
@@ -357,11 +363,11 @@ export interface ObservedCompile {
 export function compileObserved(compile: BaselineCompile): ObservedCompile {
   const compiler = configured(new FastTierCompiler(), compile);
   const typesSyntax: string[] = [];
-  const own = compiler as unknown as { validateTypes(program: SparkProgram): void };
-  const validateTypes = own.validateTypes.bind(compiler);
-  own.validateTypes = (program: SparkProgram) => {
+  const own = compiler as unknown as { _typeCheck(program: SparkProgram): void };
+  const checkTypes = own._typeCheck;
+  own._typeCheck = (program: SparkProgram) => {
     const before = new Map(Object.entries(program.diagnostics ?? {}).map(([uri, list]) => [uri, new Set(list)]));
-    validateTypes(program);
+    checkTypes(program);
     typesSyntax.length = 0;
     for (const [uri, list] of Object.entries(program.diagnostics ?? {})) {
       const had = before.get(uri);

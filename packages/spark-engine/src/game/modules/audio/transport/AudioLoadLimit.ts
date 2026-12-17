@@ -11,6 +11,7 @@ export interface AudioLoadLimitHost {
   superseded(epoch: number): boolean;
   getBeatTimeoutSeconds(): number;
   setTimeout(handler: () => void, timeoutMs: number): unknown;
+  clearTimeout(handle: unknown): void;
   loadAllAudio(dataArray: LoadAudioPlayerParams[]): Promise<boolean | void>;
 }
 
@@ -23,6 +24,8 @@ export class AudioLoadLimit {
   private _givenUp = new Set<string>();
 
   private _run = 0;
+
+  private _timers = new Set<unknown>();
 
   constructor(host: AudioLoadLimitHost) {
     this._host = host;
@@ -40,8 +43,10 @@ export class AudioLoadLimit {
     return this._givenUp.has(loadId(data));
   }
 
-  dropWaits(): void {
+  destroy(): void {
     this._run += 1;
+    this._timers.forEach((timer) => this._host.clearTimeout(timer));
+    this._timers.clear();
   }
 
   load(data: LoadAudioPlayerParams): AudioLoad {
@@ -59,9 +64,14 @@ export class AudioLoadLimit {
     const page = this._host.getPage();
     const run = this._run;
     let over = false;
+    let timer: unknown;
     const finish = () => {
       if (!over) {
         over = true;
+        if (timer !== undefined) {
+          this._timers.delete(timer);
+          this._host.clearTimeout(timer);
+        }
         settled();
       }
     };
@@ -78,7 +88,7 @@ export class AudioLoadLimit {
       });
     }
     if (timeoutSeconds > 0) {
-      this._host.setTimeout(() => {
+      timer = this._host.setTimeout(() => {
         if (over) {
           return;
         }
@@ -91,6 +101,7 @@ export class AudioLoadLimit {
         }
         finish();
       }, timeoutSeconds * 1000);
+      this._timers.add(timer);
     }
   }
 

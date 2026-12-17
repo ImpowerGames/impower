@@ -1,8 +1,8 @@
-define d with
+define d {
   x@define e with greet()
-end
+}
 
-define d with
+define d {
   value = 1
-  x@define e with greet() end
+  x@define e with greet() }
 end

@@ -62,21 +62,21 @@ function format(
 
 const CANONICAL = format(`external host_record(v)
 
-define companion as character with
+define character.companion {
   store trust = 5
   greet()
     print("hi")
   end
-end
+}
 
 function tally(a, b)
   local total = a + b
   return total
 end
 
-style panel as button {
-  bg-color = surface-2
-  corner = md
+define style.panel as button {
+  bg_color = "surface-2"
+  corner = "md"
 }
 
 layout settings {
@@ -97,10 +97,10 @@ layout hud {
   }
 }
 
-animation fade {
+define animation.fade {
   keyframes {
-    from { opacity = 0 }
-    to { opacity = 1 }
+    (from) { opacity = 0 }
+    (to) { opacity = 1 }
   }
 }
 
@@ -148,7 +148,7 @@ const CORRUPTIONS: { label: string; lineMatch: RegExp; mutate: (l: string) => st
   { label: "define method body (extra indent)", lineMatch: /print\("hi"\)/, mutate: (l) => "        " + l.trim() },
   { label: "top-level external (bad spacing)", lineMatch: /external host_record/, mutate: (l) => l.replace("(", " ( ") },
   { label: "type function body (under-indent)", lineMatch: /return t$/, mutate: (l) => l.trim() },
-  { label: "style prop (under-indent)", lineMatch: /bg-color/, mutate: (l) => l.trim() },
+  { label: "style prop (under-indent)", lineMatch: /bg_color/, mutate: (l) => l.trim() },
   { label: "screen element (bad attr spacing)", lineMatch: /#class=title/, mutate: (l) => l.replace("=", " = ") },
 ];
 
@@ -157,7 +157,7 @@ const BRACE_CORRUPTIONS: typeof CORRUPTIONS = [
   { label: "one-line layout block (tight)", lineMatch: /row \{ text "a"/, mutate: (l) => l.replace("{ ", "{").replace("; ", ";").replace(" }", "}") },
   { label: "continuation line (under-indent)", lineMatch: /^\s*\.primary$/, mutate: (l) => l.trim() },
   { label: "multi-line closure body (under-indent)", lineMatch: /tally\(1, 2\)/, mutate: (l) => l.trim() },
-  { label: "keyframe block (tight)", lineMatch: /from \{ opacity/, mutate: (l) => l.replace(" { ", "{").replace(" }", "}") },
+  { label: "keyframe block (tight)", lineMatch: /\(from\) \{ opacity/, mutate: (l) => l.replace(" { ", "{").replace(" }", "}") },
 ];
 CORRUPTIONS.push(...BRACE_CORRUPTIONS);
 

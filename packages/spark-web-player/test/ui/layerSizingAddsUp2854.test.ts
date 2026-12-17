@@ -7,7 +7,7 @@ import { partsOf } from "@impower/spark-engine/test/harness/markedParts";
 const svg = (fill: string) =>
   `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect width="100" height="100" fill="${fill}"/></svg>`)}`;
 
-const grow = (name: string, target: string, scale: number) => `animation ${name} {
+const grow = (name: string, target: string, scale: number) => `define animation.${name} {
   target = layer.${target}
   keyframes {
     { transform = "scale(1)" }
@@ -19,26 +19,26 @@ const grow = (name: string, target: string, scale: number) => `animation ${name}
 }
 `;
 
-const source = `define BASE as image with
+const source = `define image.BASE {
   src = "${svg("#d33")}"
-end
+}
 
-define TOP as image with
+define image.TOP {
   src = "${svg("#3a3")}"
-end
+}
 
-define STACK as layered_image with
+define layered_image.STACK {
   assets = { BASE, TOP }
-end
+}
 
 ${grow("growself", "self", 2)}
 ${grow("growportrait", "portrait", 2)}
 ${grow("growstage", "stage", 2)}
 ${grow("growimage", "image", 3)}
 
-define stagegrow as transition with
+define transition.stagegrow {
   stage = animation.growself
-end
+}
 
 layout main {
   stage {

@@ -10,6 +10,9 @@ import { buildSparkleBody, warnAt } from "./lowerSparkleBody";
 import { TEMPLATE_TAG, TEMPLATED_TAGS } from "../../utils/layoutStreams";
 import { validateSparkleBlocks } from "../utils/validateSparkleBlocks";
 import { validateBlockStructure } from "../utils/validateBlockStructure";
+import { ErrorType } from "../../../runtime/Error";
+import { entryTemplateWarnings, type TemplateRoot } from "../../utils/entryTemplates";
+import { propSpan } from "../../utils/propSpan";
 import {
   type ComponentNode,
   type LayoutNode,
@@ -35,6 +38,29 @@ function collectFunctionParameterNames(
   };
   walk(node);
   return names;
+}
+
+function reportTemplateWarnings(root: TemplateRoot, ctx: LowerContext): void {
+  const chunkFrom = ctx.chunkFrom ?? 0;
+  for (const warning of entryTemplateWarnings(root)) {
+    const span = propSpan(warning.at);
+    if (!span) continue;
+    const from = span.from + chunkFrom;
+    const to = span.to + chunkFrom;
+    ctx.diagnostics?.push({
+      message: warning.message,
+      severity: ErrorType.Warning,
+      source: {
+        fileName: null,
+        filePath: ctx.filePath ?? null,
+        startLineNumber: ctx.lineNumber(from) + 1,
+        endLineNumber: ctx.lineNumber(to) + 1,
+        startCharacterNumber: ctx.characterNumber(from) + 1,
+        endCharacterNumber: ctx.characterNumber(to) + 1,
+      },
+      code: warning.code,
+    });
+  }
 }
 
 export function lowerLuauUI(
@@ -99,6 +125,7 @@ export function lowerLuauUI(
   const children = buildSparkleBody(contentNode, ctx);
   ctx.sparkleLoopVars = savedLoopVars;
   ctx.sparkleOwner = savedOwner;
+  reportTemplateWarnings({ name, children }, ctx);
   const sparkle =
     uiType === "layout"
       ? {
@@ -161,6 +188,7 @@ export function lowerLuauScreen(
   const children = buildSparkleBody(contentNode, ctx);
   ctx.sparkleInScreen = undefined;
   ctx.sparkleOwner = savedOwner;
+  reportTemplateWarnings({ name, children }, ctx);
 
   const structure = validateSparkleBlocks(contentNode, ctx);
 

@@ -2,22 +2,22 @@ import { describe, expect, test } from "vitest";
 import { buildMorphMotion } from "@impower/sparkdown/src/morph/motion";
 import { createHarness } from "../ui/harness/uiTestHarness";
 
-const BASE = `morph base {
-  blend = cut
+const BASE = `define morph.base {
+  blend = "cut"
   timing {
     duration = 0.75
-    easing = linear
+    easing = "linear"
   }
   keyframes {
-    from {
+    (from) {
       mouth {
-        state = closed
-        translate = 0 2px
+        state = "closed"
+        translate = "0 2px"
       }
     }
-    to {
+    (to) {
       mouth {
-        state = open
+        state = "open"
       }
     }
   }
@@ -30,11 +30,11 @@ scene start
 end
 `;
 
-const CHILD = `morph child as base {\n  blend = cut\n}\n`;
+const CHILD = `define morph.child as base {\n  blend = "cut"\n}\n`;
 
 const cases: [string, string, string][] = [
   ["a parent written in the scripts", `${BASE}\n${CHILD}${SCENE}`, "child"],
-  ["a grandchild chain", `${BASE}\n${CHILD}\nmorph grandchild as child {\n  blend = cut\n}\n${SCENE}`, "grandchild"],
+  ["a grandchild chain", `${BASE}\n${CHILD}\ndefine morph.grandchild as child {\n  blend = "cut"\n}\n${SCENE}`, "grandchild"],
 ];
 
 describe("the engine plays a child morph with its inherited timing and motion", () => {

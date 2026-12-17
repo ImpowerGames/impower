@@ -16,8 +16,8 @@ const lips = (...ys: number[]) => ys.map((y) => `<path data-name="lip" d="M10,${
 const svg = (body: string) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">${body}</svg>`;
 const FACE = svg(`<g data-name="mouth.smile default">${lips(40, 60)}</g><g data-name="mouth.frown">${lips(30, 50, 70)}</g>`);
 
-const CHANGE = `morph bend {\n  method = match\n  timing {\n    trigger = change\n    duration = 0.08\n  }\n}\n`;
-const PIP = `define pip as layered_image with\n  assets = {\n    ["base"] = head,\n    ["mouth.smile default"] = smile,\n    ["mouth.frown"] = frown,\n  }\nend\n`;
+const CHANGE = `define morph.bend {\n  method = "match"\n  timing {\n    trigger = "change"\n    duration = 0.08\n  }\n}\n`;
+const PIP = `define layered_image.pip {\n  assets = {\n    ["base"] = head,\n    ["mouth.smile default"] = smile,\n    ["mouth.frown"] = frown,\n  }\n}\n`;
 const shows = (image: string) =>
   `\nscene start\n  [[show portrait ${image}:mouth.smile]]\n  First.\n  [[show portrait ${image}:mouth.frown]]\n  Second.\nend\n`;
 

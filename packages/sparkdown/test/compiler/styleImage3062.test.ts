@@ -51,15 +51,15 @@ layout menu {
   confirm #image=ui_box:header.on { image }
 }
 
-style box {
-  image = ui_box
-  @showing(action) { image = ui_box:shape.action }
-  @hovered { image = ui_box:header.on }
-  @screen-size(small) { image = none }
+define style.box {
+  image = "ui_box"
+  (@showing(action)) { image = "ui_box:shape.action" }
+  (@hovered) { image = "ui_box:header.on" }
+  (@screen_size(small)) { image = "none" }
 }
 
-style frame {
-  box { image = ui_box:shape.action:header.on }
+define style.frame {
+  (box) { image = "ui_box:shape.action:header.on" }
 }
 `);
     expect(diagnostics).toEqual([]);
@@ -76,10 +76,10 @@ layout menu {
   confirm #image=ui_box:header.on { image }
 }
 
-style box {
-  image = ui_box
-  @showing(action) { image = ui_box : shape.action }
-  @hovered { image = "ui_box:shape.action:header.on" }
+define style.box {
+  image = "ui_box"
+  (@showing(action)) { image = "ui_box : shape.action" }
+  (@hovered) { image = "ui_box:shape.action:header.on" }
 }
 `);
     const looks = program.context?.["filtered_image"] ?? {};
@@ -90,20 +90,20 @@ style box {
 
   test("lists the conditions each style's `image` blocks test", () => {
     const { program } = compile(`${SCREEN}
-style box {
-  image = ui_box
-  @showing(action) { image = ui_box:shape.action }
-  @variant(whisper) @hovered { image = ui_box:header.on }
-  @speaker(mia) { opacity = 0.5 }
+define style.box {
+  image = "ui_box"
+  (@showing(action)) { image = "ui_box:shape.action" }
+  (@variant(whisper) @hovered) { image = "ui_box:header.on" }
+  (@speaker(mia)) { opacity = 0.5 }
 }
 
-style frame {
-  @showing(display) {
-    box { image = none }
+define style.frame {
+  (@showing(display)) {
+    (box) { image = "none" }
   }
 }
 
-style plain {
+define style.plain {
   opacity = 0.5
 }
 `);
@@ -122,12 +122,12 @@ style plain {
   }
 }
 
-style frame {
-  box {
-    image = ui_box
-    @showing(hud) { image = ui_box:shape.action }
+define style.frame {
+  (box) {
+    image = "ui_box"
+    (@showing(hud)) { image = "ui_box:shape.action" }
   }
-  tray { image = ui_box }
+  (tray) { image = "ui_box" }
 }
 `);
     expect(program.styleImages).toEqual({ "frame box": { showing: ["hud"], always: true }, "frame tray": { always: true } });
@@ -142,10 +142,10 @@ style frame {
   }
 }
 
-style frame {
-  @showing(hud) > box, @showing(menu) > tray { image = ui_box }
-  @hovered {
-    box, tray { image = ui_box:shape.action }
+define style.frame {
+  (@showing(hud) > box, @showing(menu) > tray) { image = "ui_box" }
+  (@hovered) {
+    (box, tray) { image = "ui_box:shape.action" }
   }
 }
 `);
@@ -158,8 +158,8 @@ style frame {
   });
 
   test("lists the style's own element for an `image` set only inside a media query, and warns for it alone", () => {
-    const style = `style box {
-  @media (min-width: 1px) { image = ui_box }
+    const style = `define style.box {
+  (@media (min-width: 1px)) { image = "ui_box" }
 }
 `;
     const held = compile(`screen textbox {
@@ -187,8 +187,8 @@ ${style}`);
   slot
 }
 
-style box {
-  @not(@is(tray), badge) { image = ui_box }
+define style.box {
+  (@not(@is(tray), badge)) { image = "ui_box" }
 }
 `);
     expect(program.styleImages).toEqual({ box: {} });
@@ -203,8 +203,8 @@ style box {
   slot
 }
 
-style box {
-  @hovered, > badge { image = ui_box }
+define style.box {
+  (@hovered, > badge) { image = "ui_box" }
 }
 `);
     expect(program.styleImages).toEqual({ box: {}, "box > badge": { always: true } });
@@ -212,9 +212,9 @@ style box {
   });
 
   test("gives a nested block the enclosing selector's self arm as well as its other arms", () => {
-    const style = `style frame {
-  @hovered, > badge {
-    @focused { image = none }
+    const style = `define style.frame {
+  (@hovered, > badge) {
+    (@focused) { image = "none" }
   }
 }
 `;
@@ -248,10 +248,10 @@ ${style}`);
   }
 }
 
-style frame {
-  > badge {
-    image = none
-    @showing(hud) { image = none }
+define style.frame {
+  (> badge) {
+    image = "none"
+    (@showing(hud)) { image = "none" }
   }
 }
 `);
@@ -271,8 +271,8 @@ screen textbox {
   slot
 }
 
-style box {
-  image = ui_box
+define style.box {
+  image = "ui_box"
 }
 `);
     expect(diagnostics.filter((d) => d.message.includes("has no `image`"))).toEqual([]);
@@ -287,19 +287,19 @@ style box {
   }
 }
 
-style frame {
-  box.left {
-    @showing(hud) { image = ui_box:shape.action }
+define style.frame {
+  (box.left) {
+    (@showing(hud)) { image = "ui_box:shape.action" }
   }
-  box.right { image = ui_box }
+  (box.right) { image = "ui_box" }
 }
 `);
     expect(program.styleImages).toEqual({ "frame box.left": { showing: ["hud"] }, "frame box.right": { always: true } });
   });
 
   test("lists the children a `> *` block reaches under its element, and warns when none holds an `image`", () => {
-    const style = `style frame {
-  > * { image = ui_box }
+    const style = `define style.frame {
+  (> *) { image = "ui_box" }
 }
 `;
     const held = compile(`screen textbox {
@@ -343,13 +343,13 @@ layout hud {
   badge
 }
 
-style box {
-  image = ui_box
+define style.box {
+  image = "ui_box"
 }
 
-style frame {
-  @showing(hud) {
-    > box { image = ui_box:shape.action }
+define style.frame {
+  (@showing(hud)) {
+    (> box) { image = "ui_box:shape.action" }
   }
 }
 `);
@@ -363,8 +363,8 @@ style frame {
   slot
 }
 
-style box {
-  @opened { image = ui_box }
+define style.box {
+  (@opened) { image = "ui_box" }
 }
 `);
     expect(program.styleImages).toEqual({ box: {} });
@@ -388,8 +388,8 @@ layout menu {
   }
 }
 
-style frame {
-  > box.raised { image = ui_box }
+define style.frame {
+  (> box.raised) { image = "ui_box" }
 }
 `);
     expect(program.styleImages).toEqual({ "frame > box.raised": { always: true } });
@@ -406,8 +406,8 @@ style frame {
   }
 }
 
-style box {
-  image = ui_box
+define style.box {
+  image = "ui_box"
 }
 `);
     expect(diagnostics.filter((d) => d.message.includes("has no `image`"))).toEqual([]);
@@ -423,8 +423,8 @@ style box {
   }
 }
 
-style frame {
-  box, tray, badge { image = ui_box }
+define style.frame {
+  (box, tray, badge) { image = "ui_box" }
 }
 `);
     expect(program.styleImages).toEqual({
@@ -446,9 +446,9 @@ layout menu {
 
   test("reports an option the picture does not draw, and a name that is no picture, as a script line does", () => {
     const { diagnostics } = compile(`${SCREEN}
-style box {
-  image = ui_box:shape.torn
-  @hovered { image = nobox }
+define style.box {
+  image = "ui_box:shape.torn"
+  (@hovered) { image = "nobox" }
 }
 
 scene start
@@ -467,8 +467,8 @@ end
 
   test("warns when the style's elements hold no `image`", () => {
     const { diagnostics } = compile(`${SCREEN}
-style frame {
-  image = ui_box
+define style.frame {
+  image = "ui_box"
 }
 `);
     expect(diagnostics).toEqual([{ message: "`frame` has no `image` to show a picture in.", text: "image" }]);
@@ -476,8 +476,8 @@ style frame {
 
   test("warns at a background image written with options", () => {
     const { diagnostics } = compile(`${SCREEN}
-style frame {
-  background-image = ui_box:shape.action
+define style.frame {
+  background_image = "ui_box:shape.action"
 }
 `);
     expect(diagnostics).toEqual([

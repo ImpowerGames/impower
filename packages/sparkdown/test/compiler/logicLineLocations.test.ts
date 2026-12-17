@@ -180,7 +180,7 @@ describe("logic lines own their instructions' addresses (#824)", () => {
   });
 
   it("a definition's assignments get no address", () => {
-    const program = compile(`define thing with\n  value = 1\nend\n\nscene start\nend\n`);
+    const program = compile(`define thing {\n  value = 1\n}\n\nscene start\nend\n`);
     expect(addressesOn(program, 1)).toEqual([]);
   });
 });
