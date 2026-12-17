@@ -75,7 +75,7 @@ describe("a wrapped layout mounts as its one-line form", () => {
 layout hud {
   column
     .panel
-    #child-gap=8
+    #child_gap=8
   {
     text
       .title
@@ -91,7 +91,7 @@ layout hud {
 `);
     const oneLine = createHarness(`${STATE}
 layout hud {
-  column.panel #child-gap=8 {
+  column.panel #child_gap=8 {
     text.title "Inventory"
     button.primary "Use" { text "inside" }
   }

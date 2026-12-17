@@ -9,9 +9,9 @@ const source = (
   body: string,
   scene = "[[open phone]] RAFFLES: first message\n  RAFFLES: second message",
   frame = false,
-) => `define RAFFLES as character with
+) => `define character.RAFFLES {
   name = "RAFFLES"
-end
+}
 
 store expanded = true
 

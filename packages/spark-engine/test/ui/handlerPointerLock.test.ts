@@ -29,7 +29,7 @@ describe("handler pointer lock", () => {
     const h = createHarness(
       `store x = false
 store n = 0
-style locked {
+define style.locked {
   interactable = false
 }
 layout main {
@@ -83,13 +83,13 @@ layout main {
     const h = createHarness(
       `store x = ""
 layout main {
-  box.forged #data-ui-handler="x"
-  box.upper #DATA-UI-HANDLER="x"
-  button.forged_button "B" #data-ui-handler="x"
-  checkbox #data-ui-handler="x"
-  textarea #data-ui-handler="x"
-  dropdown #data-ui-handler="x" {
-    option "A" #data-ui-handler="x"
+  box.forged #data_ui_handler="x"
+  box.upper #DATA_UI_HANDLER="x"
+  button.forged_button "B" #data_ui_handler="x"
+  checkbox #data_ui_handler="x"
+  textarea #data_ui_handler="x"
+  dropdown #data_ui_handler="x" {
+    option "A" #data_ui_handler="x"
   }
 }
 `,

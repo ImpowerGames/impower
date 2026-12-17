@@ -54,9 +54,9 @@ const thread = ({
   still = false,
   stack = "bottom" as "bottom" | "top",
   runs = [6, 10, 13],
-} = {}) => `define RAFFLES as character with
+} = {}) => `define character.RAFFLES {
   name = "RAFFLES"
-end
+}
 
 layout phone {
 ${
@@ -70,45 +70,45 @@ ${
 }
 }
 
-stream phone {
-  advance = auto
-  pause = 0.6s
-  stack = ${stack}${carry ? `\n  clear = run\n  carry = ${carry}` : ""}
+define stream.phone {
+  advance = "auto"
+  pause = "0.6s"
+  stack = "${stack}"${carry ? `\n  clear = "run"\n  carry = ${carry}` : ""}
 }
 
-style thread {
-  overflow-y = auto
-  pointer-events = auto${smooth ? "\n  scroll-behavior = smooth" : ""}
+define style.thread {
+  overflow_y = "auto"
+  pointer_events = "auto"${smooth ? '\n  scroll_behavior = "smooth"' : ""}
 }
 
-style heading {
-  position = ${heading || "sticky"}
+define style.heading {
+  position = "${heading || "sticky"}"
   top = 0
-  height = ${headingHeight}px
-  flex-shrink = 0
-  background-color = #202020
+  height = "${headingHeight}px"
+  flex_shrink = 0
+  background_color = "#202020"
 }
 
-style notes {
-  position = relative
-  height = 300px
-  flex-shrink = 0
+define style.notes {
+  position = "relative"
+  height = "300px"
+  flex_shrink = 0
 }
 
-style messages {
-  gap = 6px
+define style.messages {
+  gap = "6px"
 }
 
-style bubble {
-  min-height = 50px${
+define style.bubble {
+  min_height = "50px"${
     still
       ? ""
       : `
-  transition-property = opacity, translate, layout
-  transition-duration = 0.38s
-  transition-timing-function = linear
-  @initial { opacity = 0; translate = 0 12px }`
-  }${ordered ? "\n  @nth-child(1) { order = 1 }" : ""}${stickyEntries ? "\n  position = sticky\n  top = -1000px" : ""}${shortCarried ? "\n  @carried { min-height = 20px; height = 20px }" : ""}
+  transition_property = "opacity, translate, layout"
+  transition_duration = "0.38s"
+  transition_timing_function = "linear"
+  (@initial) { opacity = 0, translate = "0 12px" }`
+  }${ordered ? "\n  (@nth_child(1)) { order = 1 }" : ""}${stickyEntries ? '\n  position = "sticky"\n  top = "-1000px"' : ""}${shortCarried ? '\n  (@carried) { min_height = "20px", height = "20px" }' : ""}
 }
 
 scene start

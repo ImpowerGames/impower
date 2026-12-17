@@ -16,13 +16,13 @@ store boosted = boost()
 
 const LIMIT = 3
 
-define pace as config with
+define config.pace {
   speed = base_speed
-end
+}
 
-define hero as character with
+define character.hero {
   name = "Hero"
-end
+}
 
 
 
@@ -255,10 +255,10 @@ describe("a game given a program that runs the same declarations (#1759)", () =>
   });
 });
 
-const GUIDE = `define guide with
+const GUIDE = `define guide {
   store mood = 1
   title = "calm"
-end
+}
 
 
 scene start

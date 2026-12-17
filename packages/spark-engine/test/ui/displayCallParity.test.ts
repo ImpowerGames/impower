@@ -2,9 +2,9 @@ import { describe, expect, test } from "vitest";
 import type { Instructions } from "../../src/game/core/types/Instructions";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 
-const SCREEN = `define HERO as character with
+const SCREEN = `define character.HERO {
   name = "HERO"
-end
+}
 
 layout main {
   title #clear {
@@ -33,13 +33,13 @@ layout main {
 }
 `;
 
-const IMAGE_SCREEN = `define HERO as character with
+const IMAGE_SCREEN = `define character.HERO {
   name = "HERO"
-end
+}
 
-define BG as image with
+define image.BG {
   src = "https://example.com/bg.png"
-end
+}
 
 layout main {
   stage {

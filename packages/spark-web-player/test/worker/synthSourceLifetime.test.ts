@@ -14,7 +14,7 @@ const root = "file:///library/main.sd";
 const child = "file:///library/voices.sd";
 const moved = "file:///library/moved.sd";
 const scene = "scene start\n  Waiting.\nend\n";
-const voice = (pitch: number, name = "bell") => `define ${name} as synth with\n  pitch = { frequency = ${pitch} }\nend\n`;
+const voice = (pitch: number, name = "bell") => `define synth.${name} {\n  pitch = { frequency = ${pitch} }\n}\n`;
 const startFrom = { file: root, line: 1 };
 const below = (uri: string, version: number) => {
   const at = { line: 3, character: 0 };

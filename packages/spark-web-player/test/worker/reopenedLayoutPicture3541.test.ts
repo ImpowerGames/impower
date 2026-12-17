@@ -4,13 +4,13 @@ import { RollForwardGameMessage } from "@impower/spark-engine/src/game/core/clas
 import { describe, expect, it } from "vitest";
 import { createPlayerHarness, MAIN_URI, settle } from "./playerHarness";
 
-const PICTURES = `define SEAL as image with
+const PICTURES = `define image.SEAL {
   src = "https://example.com/seal.svg"
-end
+}
 
-define PLAIN as image with
+define image.PLAIN {
   src = "https://example.com/plain.svg"
-end
+}
 `;
 
 const REOPENED = `${PICTURES}
@@ -26,8 +26,8 @@ layout holder {
   }
 }
 
-style emblem {
-  image = PLAIN
+define style.emblem {
+  image = "PLAIN"
 }
 
 scene start

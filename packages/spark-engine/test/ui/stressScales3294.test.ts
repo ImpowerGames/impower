@@ -2,9 +2,9 @@ import { describe, expect, test } from "vitest";
 import type { Instructions } from "../../src/game/core/types/Instructions";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 
-const MIA = `define mia as character with
+const MIA = `define character.mia {
   name = "MIA"
-end
+}
 `;
 
 const LETTER_PAUSE = 0.025;
@@ -47,9 +47,9 @@ async function stressOf(line: string, prelude = "") {
 }
 
 const typewriter = (settings: Record<string, number>) =>
-  `\ndefine typewriter with\n${Object.entries(settings)
+  `\ndefine typewriter {\n${Object.entries(settings)
     .map(([key, value]) => `  ${key} = ${value}`)
-    .join("\n")}\nend\n`;
+    .join("\n")}\n}\n`;
 
 describe("each emphasis mark's stress pitch and pause scale in typewriter (#3294)", () => {
   test.each([

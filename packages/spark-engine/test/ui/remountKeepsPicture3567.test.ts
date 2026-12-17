@@ -7,13 +7,13 @@ import {
   type UIHarness,
 } from "./harness/uiTestHarness";
 
-const SOURCE = `define ui as config with
+const SOURCE = `define config.ui {
   layouts_initial = { main }
-end
+}
 
-define SEAL as image with
+define image.SEAL {
   src = "https://example.com/seal.png"
-end
+}
 
 store flag = true
 

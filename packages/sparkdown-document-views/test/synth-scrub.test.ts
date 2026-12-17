@@ -3,7 +3,7 @@ import { EditorView } from "@codemirror/view";
 import { afterEach, expect, it, vi } from "vitest";
 
 const uri = "file:///main.sd";
-const source = "define coin as synth with\n  envelope = { attack = 0.010, release = 0.005 * 2 }\nend\nscene start\n  A coin lands.\nend\n";
+const source = "define synth.coin {\n  envelope = { attack = 0.010, release = 0.005 * 2 }\n}\nscene start\n  A coin lands.\nend\n";
 const attack = source.indexOf("0.010");
 const dialogue = source.indexOf("A coin");
 

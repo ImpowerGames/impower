@@ -19,22 +19,22 @@ const FILES = [
   file("logo.svg", "svg"),
 ];
 
-const FLAP = `morph flap {
-  blend = cut
+const FLAP = `define morph.flap {
+  blend = "cut"
   keyframes {
-    from {
+    (from) {
       mouth {
-        state = closed
+        state = "closed"
       }
     }
-    50% {
+    (50%) {
       mouth {
-        state = open
+        state = "open"
       }
     }
-    to {
+    (to) {
       mouth {
-        state = closed
+        state = "closed"
       }
     }
   }
@@ -120,7 +120,7 @@ describe("an image write of a layered picture made of image files (#2656)", () =
   });
 
   test("marks a file as a layer file when one picture shows it alone and another as one of its layers", async () => {
-    const kit = ["define kit as layered_image with", "  assets = {", '    ["base"] = sky,', '    ["top"] = prop,', "  }", "end"];
+    const kit = ["define layered_image.kit {", "  assets = {", '    ["base"] = sky,', '    ["top"] = prop,', "  }", "}"];
     const source = [...kit, "", "scene start", "  HERO:", "    Line one.", "end", ""].join("\n");
     const harness = createHarness(source, 0, { assets: [...FILES, file("prop.png")] });
     await harness.ready;
@@ -132,7 +132,7 @@ describe("an image write of a layered picture made of image files (#2656)", () =
   });
 
   test("marks a hand-written layered_image of image files", async () => {
-    const prelude = `define kit as layered_image with\n  assets = {\n    ["base"] = sky,\n    ["top"] = office,\n  }\nend\n`;
+    const prelude = `define layered_image.kit {\n  assets = {\n    ["base"] = sky,\n    ["top"] = office,\n  }\n}\n`;
     const [content] = await written("backdrop kit", prelude);
     expect(content.pictures?.[0]).toMatchObject({ layer: 0, span: content.background.split(", ").length });
     expect(content.pictures[0].files[0]).toEqual({ src: "/src/sky.png", name: "sky.png" });

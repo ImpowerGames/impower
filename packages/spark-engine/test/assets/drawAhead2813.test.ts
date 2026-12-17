@@ -20,11 +20,11 @@ const ASSETS: File[] = [
   asset("image", "room", "png"),
 ];
 
-const STORY = `framing close {
+const STORY = `define framing.close {
   zoom = 1.5
 }
 
-animation swell {
+define animation.swell {
   keyframes {
     {
       scale = "1"
@@ -159,7 +159,7 @@ const at = (story: string, line: string) => story.split("\n").indexOf(line);
 
 describe("what the beats ahead are walked through (#2813, round 1)", () => {
   it("gives the zoom after a choice joins to the picture of every branch, and skips a branch the current line cannot reach", async () => {
-    const story = `framing close {
+    const story = `define framing.close {
   zoom = 1.5
 }
 
@@ -189,7 +189,7 @@ end
   });
 
   it("keeps a picture on screen through an animate that adds another, so the later zoom reaches it", async () => {
-    const story = `framing close {
+    const story = `define framing.close {
   zoom = 1.5
 }
 
@@ -209,7 +209,7 @@ end
   });
 
   it("takes the scale keyframes of a transition's show animation, as the write resolves it", async () => {
-    const story = `animation swell {
+    const story = `define animation.swell {
   keyframes {
     {
       scale = "1"
@@ -223,9 +223,9 @@ end
   }
 }
 
-define grow as transition with
+define transition.grow {
   on_show = animation.swell
-end
+}
 
 scene start
   Current.
@@ -239,7 +239,7 @@ end
   });
 
   it("multiplies the picture's own scale by the scales of the elements a transition moves with it, as a beat prepares it", async () => {
-    const story = `animation swell {
+    const story = `define animation.swell {
   keyframes {
     {
       scale = "1"
@@ -253,7 +253,7 @@ end
   }
 }
 
-animation stage_swell {
+define animation.stage_swell {
   keyframes {
     {
       scale = "1"
@@ -267,10 +267,10 @@ animation stage_swell {
   }
 }
 
-define grow as transition with
+define transition.grow {
   on_show = animation.swell
   stage = animation.stage_swell
-end
+}
 
 scene start
   Current.
@@ -284,7 +284,7 @@ end
   });
 
   it("multiplies each transition arm's scale separately when the arms move differently named elements (#2874)", async () => {
-    const story = `animation swell {
+    const story = `define animation.swell {
   target = layer.self
   keyframes {
     {
@@ -299,7 +299,7 @@ end
   }
 }
 
-animation stage_swell {
+define animation.stage_swell {
   target = layer.stage
   keyframes {
     {
@@ -314,7 +314,7 @@ animation stage_swell {
   }
 }
 
-animation screen_swell {
+define animation.screen_swell {
   target = layer.screen
   keyframes {
     {
@@ -329,11 +329,11 @@ animation screen_swell {
   }
 }
 
-define grow as transition with
+define transition.grow {
   on_show = animation.swell
   stage = animation.stage_swell
   screen = animation.screen_swell
-end
+}
 
 scene start
   Current.
@@ -349,7 +349,7 @@ end
   });
 
   it("gives a picture the scale its hiding effect grows it to", async () => {
-    const story = `animation swell {
+    const story = `define animation.swell {
   keyframes {
     {
       scale = "1"
@@ -402,9 +402,9 @@ end
   });
 
   it("counts the beats that show text against predict_distance in the stopped preview", async () => {
-    const story = (distance: number) => `define assets as config with
+    const story = (distance: number) => `define config.assets {
   predict_distance = ${distance}
-end
+}
 
 scene start
   [[show backdrop hall]]
@@ -429,9 +429,9 @@ end
 
 describe("how far the beats ahead reach (#2813, round 3)", () => {
   it("counts only the beats the current line can reach against predict_distance", async () => {
-    const story = `define assets as config with
+    const story = `define config.assets {
   predict_distance = 1
-end
+}
 
 store open = true
 
@@ -455,11 +455,11 @@ end
   });
 
   it("draws the next scene's pictures that a load has brought in, and not those of a scene no load covers", async () => {
-    const story = `define assets as config with
+    const story = `define config.assets {
   predict_distance = 2
   load_distance = 1
   loading_min = 0
-end
+}
 
 scene start
   Holding.
@@ -496,11 +496,11 @@ const loadedRoutes = async (story: string, loads: string[]) => {
   return settle(h);
 };
 
-const routeConfig = (distance: number) => `define assets as config with
+const routeConfig = (distance: number) => `define config.assets {
   predict_distance = ${distance}
   load_distance = 0
   loading_min = 0
-end
+}
 `;
 
 describe("the loaded scenes ahead, route by route (#2813, round 4)", () => {
@@ -549,7 +549,7 @@ end
 
   it("sizes each alternative scene's picture for the zoom of the scene both lead to", async () => {
     const story = `${routeConfig(5)}
-framing close {
+define framing.close {
   zoom = 1.5
 }
 

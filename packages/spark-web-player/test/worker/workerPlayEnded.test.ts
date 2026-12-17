@@ -15,7 +15,7 @@ const RAN_OUT = "scene start\n  First.\n  Hello.\n  done\nend\n";
 const FIN = "scene start\n  First.\n  Hello.\n  fin\nend\n";
 const ERROR = 'scene start\n  First.\n  Hello.\n  & error("boom")\n  Goodbye.\nend\n';
 const HELLO = 2;
-const OPEN_TEXTSTREAM = 'define ui as config with\n  layouts_initial = { "textstream" }\nend\n\n';
+const OPEN_TEXTSTREAM = 'define config.ui {\n  layouts_initial = { "textstream" }\n}\n\n';
 
 type Host = "editor" | "standalone";
 

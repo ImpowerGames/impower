@@ -58,18 +58,18 @@ scene other
 end
 `;
 
-const NO_STORY_FLOW = `define config with
+const NO_STORY_FLOW = `define config {
   value = 1
-end
+}
 `;
 
 const SCENE_THEN_DEFINE = `scene start
   First beat of the scene.
 end
 
-define config with
+define config {
   value = 1
-end
+}
 `;
 
 const ENDLESS_LOOP = `scene start

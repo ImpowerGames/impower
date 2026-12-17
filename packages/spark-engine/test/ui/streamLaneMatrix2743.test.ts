@@ -53,16 +53,16 @@ async function walk(h: Harness, names: string[], last: string): Promise<Step[]> 
   }
   return steps;
 }
-const actor = `define RAFFLES as character with
+const actor = `define character.RAFFLES {
   name = "RAFFLES"
-end
+}
 `;
 const layout = (name: string, templates = "template.dialogue { text }") => `layout ${name} {
   thread { stream { ${templates} } }
 }
 `;
 const settings = (name: string, pause = "0.6s", advance = "auto") =>
-  `stream ${name} { advance = ${advance}; pause = ${pause} }
+  `define stream.${name} { advance = "${advance}", pause = "${pause}" }
 `;
 const lines = (from: number, to: number, last = "") =>
   Array.from({ length: to - from + 1 }, (_, i) =>
@@ -285,7 +285,7 @@ end
   });
 
   test.each(["constructor", "toString", "__proto__"])("a layout named %s that opens by itself gathers its run", async (name) => {
-    const h = await start(`${layout(name, `template.note.${name} { text }`)}stream ${name} { advance = auto; pause = 0.8s }
+    const h = await start(`${layout(name, `template.note.${name} { text }`)}define stream.${name} { advance = "auto", pause = "0.8s" }
 scene start
   @${name}: one
   @${name}: two >

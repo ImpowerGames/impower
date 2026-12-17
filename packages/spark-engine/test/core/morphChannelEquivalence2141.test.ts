@@ -2,32 +2,32 @@ import { describe, expect, test } from "vitest";
 import { buildDefinesContext } from "@impower/sparkdown/src/compiler/utils/buildContextFromStory";
 import { compileUI, createHarness } from "../ui/harness/uiTestHarness";
 
-const SOURCE = `morph base {
-  blend = cut
+const SOURCE = `define morph.base {
+  blend = "cut"
   timing {
     duration = 0.75
-    easing = linear
+    easing = "linear"
   }
   keyframes {
-    from {
+    (from) {
       mouth {
-        state = closed
-        translate = 0 2px
+        state = "closed"
+        translate = "0 2px"
       }
     }
-    to {
+    (to) {
       mouth {
-        state = open
+        state = "open"
       }
     }
   }
 }
 
-morph child as base {
-  blend = cut
+define morph.child as base {
+  blend = "cut"
 }
 
-morph grandchild as child {
+define morph.grandchild as child {
   timing {
     delay = 0.1
   }

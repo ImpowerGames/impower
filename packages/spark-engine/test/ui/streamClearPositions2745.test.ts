@@ -21,9 +21,9 @@ const ASSETS = [
   },
 ] as never;
 
-const story = (phone: string, lines: string, log = "  advance = auto\n  pause = 0s") => `define raffles as character with
+const story = (phone: string, lines: string, log = '  advance = "auto"\n  pause = "0s"') => `define character.raffles {
   name = "RAFFLES"
-end
+}
 
 layout main {
   cast { template.actor { portrait #clear { image } } }
@@ -41,11 +41,11 @@ layout log {
   }
 }
 
-stream phone {
+define stream.phone {
 ${phone}
 }
 
-stream log {
+define stream.log {
 ${log}
 }
 
@@ -56,8 +56,8 @@ ${lines}
 end
 `;
 
-const AUTO_RUN = "  advance = auto\n  pause = 0s\n  clear = run\n  carry = 1";
-const AUTO_NEVER = "  advance = auto\n  pause = 0s\n  carry = 1";
+const AUTO_RUN = '  advance = "auto"\n  pause = "0s"\n  clear = "run"\n  carry = 1';
+const AUTO_NEVER = '  advance = "auto"\n  pause = "0s"\n  carry = 1';
 
 type Harness = ReturnType<typeof createHarness>;
 
@@ -170,7 +170,7 @@ describe("a clear in each position, beside a second layout receiving the same ru
       story(
         AUTO_RUN,
         "  [[raffles@happy]]\n  RAFFLES: one\n  RAFFLES: two >\n  RAFFLES: three\n  RAFFLES: four >\n  RAFFLES: five >",
-        "  advance = auto\n  pause = 0s\n  clear = run",
+        '  advance = "auto"\n  pause = "0s"\n  clear = "run"',
       ),
     );
     expect(brief(seen)).toEqual([
@@ -265,7 +265,7 @@ describe("saves, step back and the preview before a clear, on it and after it (I
   const SOURCE = story(
     AUTO_RUN,
     "  [[raffles@happy]]\n  RAFFLES: one\n  RAFFLES: two >\n  RAFFLES: three\n  RAFFLES: four >\n  RAFFLES: five >",
-    "  advance = auto\n  pause = 0s\n  clear = run",
+    '  advance = "auto"\n  pause = "0s"\n  clear = "run"',
   );
 
   const POSITIONS: [line: string, phone: string[], log: string[], cast: string[]][] = [
@@ -357,9 +357,9 @@ describe("saves, step back and the preview before a clear, on it and after it (I
 });
 
 describe("a mounted stream that missed two clears (I-2745)", () => {
-  const LAYOUT = `define RAFFLES as character with
+  const LAYOUT = `define character.RAFFLES {
   name = "RAFFLES"
-end
+}
 
 layout phone {
   stream {
@@ -367,7 +367,7 @@ layout phone {
   }
 }
 
-stream phone {
+define stream.phone {
   carry = 1
 }
 

@@ -114,7 +114,7 @@ async function open(text: string) {
 }
 
 it("opens a registered second definition type on the caret, applies one edit as one host transaction and follows its source version", async () => {
-  const f = await open(story + "define panel as stub with\n  level = 1\nend\n");
+  const f = await open(story + "define stub.panel {\n  level = 1\n}\n");
   try {
     await f.player.select(declaration + 1);
     await vi.waitFor(() => expect(f.stub().state?.target).toMatchObject({ name: "panel", parent: STUB, version: 1, value: { level: 1 } }));
@@ -138,11 +138,11 @@ it("opens a registered second definition type on the caret, applies one edit as 
 }, 120_000);
 
 it("moves a declaration retyped from synth to a registered type to that type's inspector", async () => {
-  const f = await open(story + "define panel as synth with\n  volume = 0.5\nend\n");
+  const f = await open(story + "define synth.panel {\n  volume = 0.5\n}\n");
   try {
     await f.player.select(declaration + 1);
     await vi.waitFor(() => expect(f.controller._inspectors.get("synth").state?.target).toMatchObject({ name: "panel", version: 1 }));
-    await f.edit([{ range: { start: { line: declaration, character: 16 }, end: { line: declaration, character: 21 } }, text: STUB }]);
+    await f.edit([{ range: { start: { line: declaration, character: 7 }, end: { line: declaration, character: 12 } }, text: STUB }]);
     await f.compile();
     await f.player.select(declaration + 1);
     await vi.waitFor(() => expect(f.stub().state?.target).toMatchObject({ name: "panel", parent: STUB, version: 2 }));

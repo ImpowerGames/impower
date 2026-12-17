@@ -14,13 +14,13 @@ import {
 } from "./harness/uiTestHarness";
 import { coordinator, finishThenPress, tick, typed } from "./harness/reactiveDrivers";
 
-const DEFS = `define RAFFLES as character with
+const DEFS = `define character.RAFFLES {
   name = "RAFFLES"
-end
+}
 
-define BUNNY as character with
+define character.BUNNY {
   name = "BUNNY"
-end
+}
 
 layout phone {
   thread {
@@ -39,7 +39,7 @@ layout note {
 
 const MAIN = "file:///local/main.sd";
 
-const settings = (lines: string) => `stream phone {\n${lines}\n}\n`;
+const settings = (lines: string) => `define stream.phone {\n${lines}\n}\n`;
 
 const thread = (block: string) => `${DEFS}
 ${block}
@@ -53,7 +53,7 @@ scene start
 end
 `;
 
-const AUTO = "  advance = auto\n  pause = 0.2s";
+const AUTO = '  advance = "auto"\n  pause = "0.2s"';
 
 type Harness = ReturnType<typeof createHarness>;
 
@@ -162,7 +162,7 @@ const marked = (h: Harness, attribute: string): boolean[] =>
 describe("the stream settings `clear` and `carry` (I-2745)", () => {
   test("the game reads both settings, with `never` and `0` where they are left out", async () => {
     const h = createHarness(
-      `${DEFS}\n${settings("  clear = run\n  carry = 2")}\nscene start\n  RAFFLES: one\nend\n`,
+      `${DEFS}\n${settings('  clear = "run"\n  carry = 2')}\nscene start\n  RAFFLES: one\nend\n`,
       0,
       { autoOpenAll: false },
     );
@@ -187,7 +187,7 @@ describe("the stream settings `clear` and `carry` (I-2745)", () => {
 
 describe("a stream that clears at each new run (I-2745)", () => {
   test("with `clear = run`, the second run's first line removes the first run's entries", async () => {
-    const h = await play(thread(settings(`${AUTO}\n  clear = run`)));
+    const h = await play(thread(settings(`${AUTO}\n  clear = "run"`)));
     await tickUntil(h, "two");
     expect(entries(h)).toEqual(["one", "two"]);
     await finishThenPress(h);
@@ -198,7 +198,7 @@ describe("a stream that clears at each new run (I-2745)", () => {
   });
 
   test("with `clear = never`, the second run keeps every entry of the first", async () => {
-    const h = await play(thread(settings(`${AUTO}\n  clear = never`)));
+    const h = await play(thread(settings(`${AUTO}\n  clear = "never"`)));
     await tickUntil(h, "two");
     await finishThenPress(h);
     expect(shown(h)).toBe("three");
@@ -207,7 +207,7 @@ describe("a stream that clears at each new run (I-2745)", () => {
   });
 
   test("with `carry = 1`, the newest entry of the first run stays at the top of the second", async () => {
-    const h = await play(thread(settings(`${AUTO}\n  clear = run\n  carry = 1`)));
+    const h = await play(thread(settings(`${AUTO}\n  clear = "run"\n  carry = 1`)));
     await tickUntil(h, "two");
     await finishThenPress(h);
     expect(shown(h)).toBe("three");
@@ -219,7 +219,7 @@ describe("a stream that clears at each new run (I-2745)", () => {
   });
 
   test("a carry larger than the run keeps every entry there is", async () => {
-    const h = await play(thread(settings(`${AUTO}\n  clear = run\n  carry = 5`)));
+    const h = await play(thread(settings(`${AUTO}\n  clear = "run"\n  carry = 5`)));
     await tickUntil(h, "two");
     await finishThenPress(h);
     expect(entries(h)).toEqual(["one", "two", "three", "four"]);
@@ -227,7 +227,7 @@ describe("a stream that clears at each new run (I-2745)", () => {
   });
 
   test("with `advance = click` in a layout the author opened, each line is a run and clears the one before", async () => {
-    const h = await play(thread(settings("  clear = run\n  carry = 1")));
+    const h = await play(thread(settings('  clear = "run"\n  carry = 1')));
     expect(entries(h)).toEqual(["one"]);
     await finishThenPress(h);
     expect(shown(h)).toBe("two");
@@ -281,7 +281,7 @@ end
 
 describe("`@carried` and `@latest` on the entries of a cleared stream (I-2745)", () => {
   test("`@carried` is on the kept entry and no other, and `@latest` moves to the next run's first entry", async () => {
-    const h = await play(thread(settings(`${AUTO}\n  clear = run\n  carry = 1`)));
+    const h = await play(thread(settings(`${AUTO}\n  clear = "run"\n  carry = 1`)));
     await tickUntil(h, "two");
     await typed(h);
     expect(marked(h, "data-carried")).toEqual([false, false]);
@@ -303,10 +303,10 @@ describe("`@carried` and `@latest` on the entries of a cleared stream (I-2745)",
 describe("the order of a clear (I-2745)", () => {
   const SOURCE = `${DEFS}
 ${settings("  carry = 1")}
-style bubble {
-  transition = layout 0.38s
-  @initial { opacity = 0 }
-  @hide { opacity = 0; transition-duration = 0.22s }
+define style.bubble {
+  transition = "layout 0.38s"
+  (@initial) { opacity = 0 }
+  (@hide) { opacity = 0, transition_duration = "0.22s" }
 }
 
 scene start
@@ -426,10 +426,10 @@ end
 describe("how far a stream that clears at each run is gathered (I-2745)", () => {
   test("a layout that opened by itself with `clear = run` is gathered to the next wait, not to its close", async () => {
     const source = `${DEFS}
-stream note {
-  advance = auto
-  pause = 0.2s
-  clear = run
+define stream.note {
+  advance = "auto"
+  pause = "0.2s"
+  clear = "run"
 }
 
 scene start
@@ -455,7 +455,7 @@ describe("a line that continues the newest entry across a clear (I-2745)", () =>
     `${DEFS}\n${settings(lines)}\nscene start\n  [[open phone]]\n  RAFFLES: slight problem .. > .. doors locked >\nend\n`;
 
   test("adds to the carried entry instead of copying it, with `carry = 1`", async () => {
-    const h = await play(CONTINUED("  clear = run\n  carry = 1"));
+    const h = await play(CONTINUED('  clear = "run"\n  carry = 1'));
     expect(entries(h)).toEqual(["slight problem"]);
     await finishThenPress(h);
     expect(shown(h)).toBe("slight problem doors locked");
@@ -467,7 +467,7 @@ describe("a line that continues the newest entry across a clear (I-2745)", () =>
   });
 
   test("keeps the entry it continues even with `carry = 0`", async () => {
-    const h = await play(CONTINUED("  clear = run"));
+    const h = await play(CONTINUED('  clear = "run"'));
     await finishThenPress(h);
     expect(shown(h)).toBe("slight problem doors locked");
     expect(entries(h)).toEqual(["slight problem doors locked"]);
@@ -496,7 +496,7 @@ end
   });
 
   test("a step back and forward again keep one entry", async () => {
-    const h = await play(CONTINUED("  clear = run\n  carry = 1"));
+    const h = await play(CONTINUED('  clear = "run"\n  carry = 1'));
     await finishThenPress(h);
     expect(entries(h)).toEqual(["slight problem doors locked"]);
     expect((await h.game.rollBack("beat")).moved).toBe(true);
@@ -513,9 +513,9 @@ end
 describe("a line that continues the newest entry across a close (I-2745)", () => {
   test("starts the reopened stream with an uncarried entry, and the closed entry's picture leaves", async () => {
     const h = await play(
-      `define raffles as character with
+      `define character.raffles {
   name = "RAFFLES"
-end
+}
 
 layout main {
   cast { template.actor { portrait #clear { image } } }
@@ -567,9 +567,9 @@ end
 });
 
 describe("a cast picture shown with a carried line (I-2745)", () => {
-  const story = `define raffles as character with
+  const story = `define character.raffles {
   name = "RAFFLES"
-end
+}
 
 layout main {
   cast { template.actor { portrait #clear { image } } }
@@ -581,7 +581,7 @@ layout phone {
   }
 }
 
-${settings("  clear = run\n  carry = 1")}
+${settings('  clear = "run"\n  carry = 1')}
 scene start
   [[open phone]]
   [[raffles@happy]]
@@ -623,7 +623,7 @@ describe("a run longer than 100 lines keeps one page (I-2745)", () => {
   const ALL = Array.from({ length: COUNT }, (_, i) => `line${i + 1}`);
   const LONG = (() => {
     const lines = ALL.map((text) => `  RAFFLES: ${text}`).join("\n");
-    return `${DEFS}\n${settings("  advance = auto\n  pause = 0s\n  clear = run\n  carry = 1")}\nscene start\n  [[open phone]]\n${lines}\nend\n`;
+    return `${DEFS}\n${settings('  advance = "auto"\n  pause = "0s"\n  clear = "run"\n  carry = 1')}\nscene start\n  [[open phone]]\n${lines}\nend\n`;
   })();
 
   test("the line after the hundredth adds to the page with no click and no clear", async () => {
@@ -652,7 +652,7 @@ describe("a run longer than 100 lines keeps one page (I-2745)", () => {
 });
 
 describe("a checkpoint and the preview inside the second run (I-2745)", () => {
-  const SOURCE = thread(settings(`${AUTO}\n  clear = run\n  carry = 1`));
+  const SOURCE = thread(settings(`${AUTO}\n  clear = "run"\n  carry = 1`));
 
   test("a save taken in the second run loads with the carried entry and that run's lines", async () => {
     const h = await play(SOURCE);

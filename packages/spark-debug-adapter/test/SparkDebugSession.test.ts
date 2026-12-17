@@ -205,7 +205,7 @@ describe("SparkDebugSession in a browser page", () => {
   ])("answers a breakpoint the engine refuses on %s with the engine's reason", async (_, line, reason) => {
     const game = new Game({
       program: compileProgram(
-        "define companion as character with\n  store trust = 0\nend\n\nscene start\n  Hello there.\nend\n",
+        "define character.companion {\n  store trust = 0\n}\n\nscene start\n  Hello there.\nend\n",
       ),
     } as never);
     const { request } = createSession({ syncCursorToExecution: false }, (breakpoints) =>

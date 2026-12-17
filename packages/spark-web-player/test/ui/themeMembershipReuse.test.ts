@@ -15,15 +15,15 @@ const styles = (overlay: HTMLElement) =>
     .map((e) => e.textContent ?? "")
     .join("\n");
 
-const defined = `define rebeccapurple as color with\n  value = "#00ff00"\nend\n`;
+const defined = `define color.rebeccapurple {\n  value = "#00ff00"\n}\n`;
 const core =
-  "style sample { color = rebeccapurple }\nlayout main { box.sample }";
+  "define style.sample { color = \"rebeccapurple\" }\nlayout main { box.sample }";
 
 describe("an author's own --theme-* declaration is an ordinary custom property", () => {
   test("an explicit var() of it passes through unchanged", async () => {
     const h = createDOMHarness(
       `layout main {
-  box.sample #--theme-size-gutter=20px #--theme-color-brand="#ff0000" #padding="var(--theme-size-gutter)" #color="var(--theme-color-brand)" #filter="var(--theme-filter-dim, none)"
+  box.sample #__theme_size_gutter=20px #__theme_color_brand="#ff0000" #padding="var(__theme_size_gutter)" #color="var(__theme_color_brand)" #filter="var(__theme_filter_dim, none)"
 }
 `,
       0,
@@ -40,10 +40,10 @@ describe("an author's own --theme-* declaration is an ordinary custom property",
   test("a native word beside it stays native", async () => {
     const h = createDOMHarness(
       `component unused {
-  box #--theme-size-auto=20px
+  box #__theme_size_auto=20px
 }
 layout main {
-  box.sample #--theme-size-gutter=20px #--theme-filter-dim="brightness(0.5)" #margin=auto #filter=dim
+  box.sample #__theme_size_gutter=20px #__theme_filter_dim="brightness(0.5)" #margin=auto #filter=dim
 }
 `,
       0,

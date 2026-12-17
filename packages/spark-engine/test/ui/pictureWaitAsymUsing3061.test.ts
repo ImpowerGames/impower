@@ -6,15 +6,15 @@ const ASSETS: File[] = [
   { uri: "inmemory:///hero.png", type: "image", name: "hero", ext: "png", src: "/file:/proj/hero.png?v=1" },
 ];
 
-const story = (line: string) => `define asym as transition with
+const story = (line: string) => `define transition.asym {
   on_show = animation.blackpulse
   on_hide = animation.fadein
-end
+}
 
-define asymback as transition with
+define transition.asymback {
   on_show = animation.fadein
   on_hide = animation.blackpulse
-end
+}
 
 scene start
   [[show portrait hero]]

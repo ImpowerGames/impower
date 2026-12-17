@@ -7,9 +7,9 @@ import { requestReplayBeat } from "../../src/components/PlayerBar/replayBeat";
 import type { PlayerBarView } from "../../src/GamePlayerController";
 import { createPlayerHarness, MAIN_URI, settle } from "./playerHarness";
 
-const SOURCE = `define mia as character with
+const SOURCE = `define character.mia {
   name = "MIA"
-end
+}
 
 scene start
   MIA: First line.

@@ -127,10 +127,10 @@ describe("the starting value listing", () => {
 describe("a define's store fields on an instance made with new", () => {
   test("are listed with nil for a field whose first value has no literal form, in the define's order", () => {
     const lines = [
-      "define companion as character with",
+      "define character.companion {",
       "  store trust = 5",
       "  store greet = function() return 1 end",
-      "end",
+      "}",
       "store pal = new companion()",
       "scene s",
       "  Trust {pal.trust}.",
@@ -185,14 +185,14 @@ describe("an edited save", () => {
 describe("store fields of instances of two defines that declare the same fields", () => {
   test("are listed in the order of the instance's own define", () => {
     const lines = [
-      "define left as character with",
+      "define character.left {",
       "  store warmth = 4",
       "  store trust = 3",
-      "end",
-      "define right as character with",
+      "}",
+      "define character.right {",
       "  store trust = 3",
       "  store warmth = 4",
-      "end",
+      "}",
       "store a = new left()",
       "store b = new right()",
       "scene s",
@@ -209,14 +209,14 @@ describe("store fields of instances of two defines that declare the same fields"
 
   test("are listed in the order of the outer constructor when an argument constructs another define", () => {
     const lines = [
-      "define left as character with",
+      "define character.left {",
       "  store warmth = 4",
       "  store trust = 3",
-      "end",
-      "define right as character with",
+      "}",
+      "define character.right {",
       "  store trust = 5",
       "  store warmth = 6",
-      "end",
+      "}",
       "store a = new right(new left())",
       "scene s",
       "  Values {a.trust}.",
@@ -234,14 +234,14 @@ describe("store fields of instances of two defines that declare the same fields"
 
   test("are listed in the order of the constructed define when the store shares another define's name", () => {
     const lines = [
-      "define left as character with",
+      "define character.left {",
       "  store warmth = 4",
       "  store trust = 3",
-      "end",
-      "define right as character with",
+      "}",
+      "define character.right {",
       "  store trust = 5",
       "  store warmth = 6",
-      "end",
+      "}",
       "store right = new left()",
       "scene s",
       "  Values {right.trust}.",
@@ -259,14 +259,14 @@ describe("store fields of instances of two defines that declare the same fields"
 
   test("lists a define made into instances with new in its own order", () => {
     const lines = [
-      "define left as character with",
+      "define character.left {",
       "  store warmth = 4",
       "  store trust = 3",
-      "end",
-      "define right as character with",
+      "}",
+      "define character.right {",
       "  store trust = 3",
       "  store warmth = 4",
-      "end",
+      "}",
       "store a = new right()",
       "scene s",
       "  Values {a.trust}.",
@@ -287,14 +287,14 @@ describe("store fields of instances of two defines that declare the same fields"
 
   test("are listed in the order of the instance's own define when a field's first value has no literal form", () => {
     const lines = [
-      "define left as character with",
+      "define character.left {",
       "  store warmth = function() return 4 end",
       "  store trust = 3",
-      "end",
-      "define right as character with",
+      "}",
+      "define character.right {",
       "  store trust = 3",
       "  store warmth = function() return 4 end",
-      "end",
+      "}",
       "store a = new left()",
       "store b = new right()",
       "scene s",
@@ -315,14 +315,14 @@ describe("store fields of instances of two defines that declare the same fields"
 
   test("are listed in the order of the define an aliased store's instance was made from", () => {
     const lines = [
-      "define left as character with",
+      "define character.left {",
       "  store warmth = 4",
       "  store trust = 3",
-      "end",
-      "define right as character with",
+      "}",
+      "define character.right {",
       "  store trust = 3",
       "  store warmth = 4",
-      "end",
+      "}",
       "store a = new right()",
       "store b = a",
       "scene s",
@@ -339,14 +339,14 @@ describe("store fields of instances of two defines that declare the same fields"
 
   test("are listed in the order of the define a function made the instance from", () => {
     const lines = [
-      "define left as character with",
+      "define character.left {",
       "  store warmth = 4",
       "  store trust = 3",
-      "end",
-      "define right as character with",
+      "}",
+      "define character.right {",
       "  store trust = 5",
       "  store warmth = 6",
-      "end",
+      "}",
       "function make() return new right() end",
       "store a = make()",
       "scene s",
@@ -365,14 +365,14 @@ describe("store fields of instances of two defines that declare the same fields"
 
   test("are listed in the order of the define a conditional chose", () => {
     const lines = [
-      "define left as character with",
+      "define character.left {",
       "  store warmth = 4",
       "  store trust = 3",
-      "end",
-      "define right as character with",
+      "}",
+      "define character.right {",
       "  store trust = 5",
       "  store warmth = 6",
-      "end",
+      "}",
       "store flag = false",
       "store a = flag and new left() or new right()",
       "scene s",
@@ -444,9 +444,9 @@ describe("starting the story's first scene with its starting values", () => {
 
   test("applies two values set on one field through different names in the order they were set", () => {
     const lines = [
-      "define hero as character with",
+      "define character.hero {",
       "  store trust = 5",
-      "end",
+      "}",
       "store pal = character.hero",
       "scene start",
       "  Trust {character.hero.trust} {pal.trust}.",
@@ -469,14 +469,14 @@ describe("starting the story's first scene with its starting values", () => {
 
 describe("an instance that inherits its define through another table", () => {
   const lines = [
-    "define left as character with",
+    "define character.left {",
     "  store warmth = 4",
     "  store trust = 3",
-    "end",
-    "define right as character with",
+    "}",
+    "define character.right {",
     "  store trust = 5",
     "  store warmth = 6",
-    "end",
+    "}",
     "store pal = setmetatable({}, {__index = new right()})",
     "scene start",
     "  Trust {pal.trust}, warmth {pal.warmth}.",
@@ -505,9 +505,9 @@ describe("an instance that inherits its define through another table", () => {
 
 describe("an instance at the edge of what a script's field read reaches", () => {
   const linesWrapping = (times: number) => [
-    "define hero as character with",
+    "define character.hero {",
     "  store trust = 5",
-    "end",
+    "}",
     "function wrap(value)",
     `  for i = 1, ${times} do`,
     "    value = setmetatable({}, {__index = value})",

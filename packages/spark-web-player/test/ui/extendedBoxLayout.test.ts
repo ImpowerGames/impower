@@ -2,9 +2,9 @@ import { describe, expect, test } from "vitest";
 import { writeBeatText } from "@impower/spark-engine/src/game/core/classes/Coordinator";
 import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
 
-const SCREEN = `define HERO as character with
+const SCREEN = `define character.HERO {
   name = "HERO"
-end
+}
 
 layout main {
   textbox {

@@ -3,13 +3,13 @@ import { EventMessage } from "../../src/game/core/classes/messages/EventMessage"
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 
 const fixture = ({ double = false, departure = true, hide = true, continuation = false } = {}) => `
-define ADA as character with
+define character.ADA {
   name = "Ada"
-end
+}
 
-define BO as character with
+define character.BO {
   name = "Bo"
-end
+}
 
 store swap = false
 
@@ -26,15 +26,15 @@ layout phone {
   ${double ? "stream { template.dialogue { incoming } }" : ""}
 }
 
-style bubble {
-  transition = layout 0.38s
-  ${hide ? "@hide { opacity = 0; transition-duration = 0.22s }" : ""}
+define style.bubble {
+  transition = "layout 0.38s"
+  ${hide ? '(@hide) { opacity = 0, transition_duration = "0.22s" }' : ""}
 }
 
-stream phone {
-  advance = auto
-  pause = 0.2s
-  stack = bottom
+define stream.phone {
+  advance = "auto"
+  pause = "0.2s"
+  stack = "bottom"
   carry = 1
 }
 

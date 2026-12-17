@@ -158,7 +158,7 @@ const PRODUCERS: Producer[] = [
     name: "a defined character's name",
     target: "character_name",
     body: "nova: hello",
-    declarations: "define nova as character with\n  name = v\nend\n",
+    declarations: "define character.nova {\n  name = v\n}\n",
   },
 ];
 

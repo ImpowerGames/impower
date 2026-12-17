@@ -11,8 +11,8 @@ const MAIN = `scene start
 end
 `;
 
-const NOTES = `layout tint0 { text #--colors=#ff8800 }
-layout tint1 { text #--colors=#3366ff }
+const NOTES = `layout tint0 { text #__colors=#ff8800 }
+layout tint1 { text #__colors=#3366ff }
 `;
 
 const lastGameState = (sent: any[]): GameState | undefined =>

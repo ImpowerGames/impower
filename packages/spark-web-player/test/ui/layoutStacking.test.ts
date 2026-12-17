@@ -118,9 +118,9 @@ end
 
   test("the textstream page paints above the stage and under the main layout's screen and a later overlay", async () => {
     const h = createDOMHarness(
-      `define ui as config with
+      `define config.ui {
   layouts_initial = { "textstream" }
-end
+}
 
 layout hud {
   stats {
