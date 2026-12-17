@@ -30,12 +30,12 @@ end
 
 A mark opens a span where no letter or digit stands right before it, the next character is neither a space nor another of the same mark, and its closing marks follow later in the same line's text. It closes at the same number of marks with no space before them and no letter or digit after them. Punctuation on either side is fine, inside the marks or outside them: `"*qualms*"`, `*"No money"*`, `/(softly)/`, `/Moonlight/.` and `_BANG_!` are all styled.
 
-A mark that no closing mark follows is plain text, and shows as written: `Go *far away` shows its star. The slashes after a colon and a dash before a digit never open a span, so `Visit http://example.com today.` keeps its slashes and `It is -5 degrees` keeps its minus sign, inside a span too: `//Visit http://example.com today//` is italic and `-It is -5 degrees-` is struck through.
+A mark that no closing mark follows is plain text, and shows as written: `Go *far away` shows its star. Slashes right after a letter's colon and a dash before a number never open a span, so `Visit http://example.com today.` keeps its slashes and `It is -5 degrees` keeps its minus sign, inside a span too: `//Visit http://example.com today//` is italic and `-It is -5 degrees-` is struck through.
 
 These stay as plain text too:
 
 - A mark inside a word or a number: `foo_bar`, `Strong-willed`, `50/50`, `5*6`, `word--word`.
-- Slashes after a colon, and a dash before a digit: `http://`, `-5`.
+- Slashes right after a colon that follows a letter or digit, and a dash before a number: `http://`, `-5`, `-.5`. Slashes after a run of colons do open, so `::/word/::` is shaky and italic. To strike a number through, write the tag: `<s>5</s>`.
 - A mark with a space after it: `2 * 3`, `a - b`, `a -- b`.
 - A run of marks with nothing after it: `***`, `Sign here: _____`.
 - Three or more dashes: `---`. `->` is an arrow.

@@ -288,6 +288,29 @@ describe("a styling mark opens a span only where its closer follows on its line,
     expect(await readings("A -It is -5 degrees- b")).toEqual(both("A [strike: It is -5 degrees] b"));
     expect(await readings("A --It is -5 degrees-- b")).toEqual(both("A [strike: It is -5 degrees] b"));
     expect(await choiceReadings("Go /to http://a.com/ now")).toEqual(both("Go [italic: to http://a.com] now"));
+    expect(await readings("A -It is -.5 degrees- b")).toEqual(both("A [strike: It is -.5 degrees] b"));
+    expect(await readings("A -5- and --5-- b")).toEqual(both("A -5- and --5-- b"));
+  });
+
+  test("slashes after a run of colons open a span, so italic nests inside shaky text", async () => {
+    expect(await readings("A ::/word/:: b")).toEqual(both("A [italic shaky: word] b"));
+  });
+
+  test("a nested italic holds no opener of the span around it, as every other nested span does", async () => {
+    expect(await readings("A */a *b/* c")).toEqual(both("A *[italic: a *b]* c"));
+    expect(await readings("A *_a *b_* c")).toEqual(both("A *[underline: a *b]* c"));
+  });
+
+  test("a span's scan reads a word past ASCII whole, so an arm's end inside it ends nothing", async () => {
+    expect(await readings("cycle | *a caféend b* | c end")).toEqual(both("cycle | [bold: a caféend b] | c end"));
+  });
+
+  test("an index follows only a name or a parenthetical, so a bracket after a number or a literal ends the interpolation and the marks are text", async () => {
+    expect(await readings("A *a {[1] > b} c*")).toEqual(both("A *a {[1] > b} c*"));
+    expect(await readings("A *a {1[2] > b} c*")).toEqual(both("A *a {1[2] > b} c*"));
+    expect(await readings("A *a {true[1] > b} c*")).toEqual(both("A *a {true[1] > b} c*"));
+    expect(await readings("A *a {t[1]} c* d")).toEqual(both("A [bold: a {t[1]} c] d"));
+    expect(await readings("A *a {f(x)[1]} c* d")).toEqual(both("A [bold: a {f(x)[1]} c] d"));
   });
 
   test("an escaped mark of a span's own kind is the span's text", async () => {
@@ -420,11 +443,12 @@ describe("a styling mark opens a span only where its closer follows on its line,
   });
 
   test.each([
-    ["It is \\-5 degrees", "It is -5 degrees"],
-    ["A :\\-) smile", "A :-) smile"],
-    ["INT.\\/EXT. INTERCUT", "INT./EXT. INTERCUT"],
-    ["Visit http:\\//example.com now", "Visit http://example.com now"],
-  ])("an escaped mark shows as itself and opens no span: %s", async (line, reading) => {
+    ["A \\*b* c", "A *b* c"],
+    ["A \\-b- c", "A -b- c"],
+    ["A \\/b/ c", "A /b/ c"],
+    ["A \\_b_ c", "A _b_ c"],
+    ["A \\~~b~~ c", "A ~~b~~ c"],
+  ])("an escaped mark shows as itself and opens no span where its closer follows: %s", async (line, reading) => {
     expect(await readings(line)).toEqual(both(reading));
   });
 
