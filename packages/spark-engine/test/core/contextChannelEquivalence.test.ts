@@ -2,29 +2,29 @@ import { describe, expect, test } from "vitest";
 import { buildDefinesContext } from "@impower/sparkdown/src/compiler/utils/buildContextFromStory";
 import { compileUI, createHarness } from "../ui/harness/uiTestHarness";
 
-const SOURCE = `animation pan_right {
+const SOURCE = `define animation.pan_right {
   keyframes {
-    background_position = right
+    background_position = "right"
   }
 }
 
-define companion as character with
+define character.companion {
   store trust = 0
-end
+}
 
-define O as companion with
+define character.O as companion {
   name = "Orion"
-end
+}
 
-define raffles as synth with
+define synth.raffles {
   pitch = {
     frequency = 340
   }
-end
+}
 
-define narrator as typewriter with
+define typewriter.narrator {
   letter_pause = 0.05
-end
+}
 
 
 scene start

@@ -2,9 +2,9 @@ import { describe, expect, test } from "vitest";
 import { EventMessage } from "../../src/game/core/classes/messages/EventMessage";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 
-const SOURCE = `define raffles as character with
+const SOURCE = `define character.raffles {
   name = "RAFFLES"
-end
+}
 
 layout phone {
   thread {

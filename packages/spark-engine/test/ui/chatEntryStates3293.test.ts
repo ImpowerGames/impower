@@ -5,13 +5,13 @@ import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 import { coordinator, press, tick } from "./harness/reactiveDrivers";
 import { wire } from "./harness/wireMessages";
 
-const STORY = `define RAFFLES as character with
+const STORY = `define character.RAFFLES {
   name = "Raffles"
-end
+}
 
-define BUNNY as character with
+define character.BUNNY {
   name = "Bunny"
-end
+}
 
 scene start
   [[open chat]]
@@ -82,9 +82,9 @@ layout phone {
   }
 }
 
-style bubble {
-  @initial { opacity = 0 }
-  @hide { opacity = 0 }
+define style.bubble {
+  (@initial) { opacity = 0 }
+  (@hide) { opacity = 0 }
 }
 
 scene start
@@ -142,8 +142,8 @@ layout phone {
   }
 }
 
-style bubble {
-  transition = layout 0.3s
+define style.bubble {
+  transition = "layout 0.3s"
 }
 
 scene start

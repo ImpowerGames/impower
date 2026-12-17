@@ -87,7 +87,7 @@ describe("the engine draws a picture's layer files with it (#2201)", () => {
   });
 
   it("keeps image.ava's variable the picture itself when a look of the same name chooses its options", () => {
-    const look = `define ava as filtered_image with\n  image = layered_image.ava\n  attributes = { "face.happy" }\nend\n\n${TEXT}`;
+    const look = `define filtered_image.ava {\n  image = layered_image.ava\n  attributes = { "face.happy" }\n}\n\n${TEXT}`;
     const variables = (engine(look) as any).getThemeVariables() as Record<string, string>;
     expect(variables[getVarName("image", "ava")]).toBe('url("/src/ava 30 mouth.closed default.png"), url("/src/ava.png")');
   });

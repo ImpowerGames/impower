@@ -18,7 +18,7 @@ const voices = preludeContext()["synth"] as Record<string, Synth>;
 const defaults = voices["$default"]!;
 
 const EXAMPLE = `
-define chime as synth with
+define synth.chime {
   shape = "sine"
   arpeggio = {
     on = true,
@@ -29,19 +29,19 @@ define chime as synth with
       { tone = 7 }
     }
   }
-end
+}
 
-define quick_chime as chime with
+define synth.quick_chime as chime {
   arpeggio = { rate = 20 }
-end
+}
 
-define no_steps as chime with
+define synth.no_steps as chime {
   arpeggio = { steps = {} }
-end
+}
 
-define neutral_step as chime with
+define synth.neutral_step as chime {
   arpeggio = { steps = { {} } }
-end
+}
 `;
 
 const compiledSynths = (source: string) => {

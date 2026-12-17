@@ -3,9 +3,9 @@ import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 import { coordinator, press, tick } from "./harness/reactiveDrivers";
 import { wire } from "./harness/wireMessages";
 
-const SOURCE = (styles: string) => `define ben as character with
+const SOURCE = (styles: string) => `define character.ben {
   name = "BEN"
-end
+}
 
 ${styles}
 
@@ -83,14 +83,14 @@ describe("consecutive lines in PLAY replace the line before (I-3066)", () => {
 
   test("when a style that styles no element holds an `@initial` block", async () => {
     expect(
-      await playThree("style nothing_here {\n  @initial { opacity = 0 }\n}"),
+      await playThree("define style.nothing_here {\n  (@initial) { opacity = 0 }\n}"),
     ).toEqual(["First line.", "Second line.", "Third line."]);
   });
 
   test("when the line's own element is styled with `@initial`", async () => {
     expect(
       await playThree(
-        "style dialogue {\n  opacity = 1\n  transition = opacity 0.1s\n  @initial { opacity = 0 }\n}",
+        "define style.dialogue {\n  opacity = 1\n  transition = \"opacity 0.1s\"\n  (@initial) { opacity = 0 }\n}",
       ),
     ).toEqual(["First line.", "Second line.", "Third line."]);
   });

@@ -10,12 +10,12 @@ const file = (path: string, ext = "png") => {
 
 const FILES = [file("sky.png"), file("dusk.svg", "svg"), file("logo.svg", "svg")];
 
-const KIT = `define kit as layered_image with
+const KIT = `define layered_image.kit {
   assets = {
     ["base"] = sky,
     ["mark"] = logo,
   }
-end
+}
 `;
 
 async function written(show: string, prelude = "") {

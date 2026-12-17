@@ -10,7 +10,7 @@ const FIXTURE: Record<string, string> = {
   "Scripts/chapter_1.sd": "scene chapter_one\n  raffles: Hi.\n  & greet()\n  -> chapter_two\nend\n",
   "Scripts/chapter_2.sd": "scene chapter_two\n  raffles: Again.\n  & greet()\nend\n",
   "Scripts/chapter_3.sd": "scene chapter_three\n  raffles: Last.\nend\n",
-  "Scripts/cast.sd": 'define raffles as character with\n  name = "RAFFLES"\nend\n',
+  "Scripts/cast.sd": 'define character.raffles {\n  name = "RAFFLES"\n}\n',
   "Scripts/helpers.sd": "function greet()\n  return 1\nend\n",
   "Scripts/unused.sd": "scene unused\n  Nobody comes here.\nend\n",
 };

@@ -7,13 +7,13 @@ import { planPreviewHint } from "../../src/main/utils/previewHint";
 import { PreviewHintMessage } from "../../src/main/workers/messages/PreviewHintMessage";
 import { createPlayerHarness, MAIN_URI } from "./playerHarness";
 
-const SOURCE = `define SPRITE_A as image with
+const SOURCE = `define image.SPRITE_A {
   src = "https://example.com/a.png"
-end
+}
 
-define SPRITE_B as image with
+define image.SPRITE_B {
   src = "https://example.com/b.png"
-end
+}
 
 
 

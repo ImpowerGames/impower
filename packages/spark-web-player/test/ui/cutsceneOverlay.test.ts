@@ -11,22 +11,22 @@ vi.setConfig({ testTimeout: 60_000 });
 
 const INTRO = "/file:/proj/intro.webm?v=1";
 
-const SOURCE = `define intro as video with
+const SOURCE = `define video.intro {
   src = "${INTRO}"
-end
+}
 
-define film as mixer with
+define mixer.film {
   gain = 0.25
-end
+}
 
-define movie as channel with
+define channel.movie {
   mixer = "film"
-end
+}
 
-define spinning as transition with
+define transition.spinning {
   on_hide = animation.spin
   on_show = animation.spin
-end
+}
 
 scene start
   [[play intro]]

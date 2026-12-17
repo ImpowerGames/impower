@@ -6,7 +6,7 @@ import {
 } from "./harness/uiTestHarness";
 
 const inventory = (element: string) => `layout inventory {
-  column.panel #child-gap=8 {
+  column.panel #child_gap=8 {
     ${element}
     text "Rope"
   }
@@ -296,9 +296,9 @@ end
   text.avatar "Label"
 }
 
-define HERO as image with
+define image.HERO {
   src = "https://example.com/hero.png"
-end
+}
 
 scene start
   [[show avatar HERO]]

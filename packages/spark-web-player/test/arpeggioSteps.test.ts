@@ -19,7 +19,7 @@ import { expectSameSound, family } from "./synthRollHarness";
 
 const LINE = 3;
 
-const chime = `define chime as synth with
+const chime = `define synth.chime {
   shape = "sine"
   arpeggio = {
     on = true,
@@ -31,7 +31,7 @@ const chime = `define chime as synth with
       { tone = 7 }
     }
   }
-end
+}
 `;
 
 type Harness = ReturnType<typeof setup>;
@@ -98,9 +98,9 @@ describe("arpeggio steps in the synth inspector", { timeout: 120_000 }, () => {
   });
 
   it("keeps a silent step and a cleared step in their places, and writes an empty list when the last step goes", async () => {
-    const source = story + `define tick as synth with
+    const source = story + `define synth.tick {
   arpeggio = { on = true, steps = { { tone = 0 }, { tone = 5 } } }
-end
+}
 `;
     const harness = setup(source);
     await harness.controller.select({ uri, line: LINE });
@@ -119,9 +119,9 @@ end
   });
 
   it("removes the only step when its tone is calculated", async () => {
-    const source = story + `define tick as synth with
+    const source = story + `define synth.tick {
   arpeggio = { on = true, steps = { { tone = 2 + 2 } } }
-end
+}
 `;
     const harness = setup(source);
     await harness.controller.select({ uri, line: LINE });
@@ -132,7 +132,7 @@ end
 
   it("brings back neutral steps and an empty step list when the arpeggio is switched off and on again", async () => {
     for (const written of ["steps = { {}, { tone = 4 } }", "steps = {}"]) {
-      const arp = `define arp as synth with\n  arpeggio = { on = true, rate = 8, ${written} }\nend\n`;
+      const arp = `define synth.arp {\n  arpeggio = { on = true, rate = 8, ${written} }\n}\n`;
       const harness = setup(story + arp);
       const target = () => harness.state()!.target;
       await harness.controller.select({ uri, line: LINE });
@@ -148,28 +148,28 @@ end
   });
 
   it("copies inherited steps into the child with only their authored values", async () => {
-    const source = story + `define base as synth with
+    const source = story + `define synth.base {
   arpeggio = { on = true, steps = { { tone = 0 }, { tone = 4, shape = "triangle" } } }
-end
-define child as base with
+}
+define synth.child as base {
   arpeggio = { rate = 20 }
-end
+}
 `;
     const harness = setup(source);
     await harness.controller.select({ uri, line: 6 });
     expect(local(harness)).toBe(false);
     expect(steps(harness)).toEqual([{ tone: 0 }, { tone: 4, shape: "triangle" }]);
     expect(await harness.controller.commit(moveArpeggioStep(steps(harness), false, 1, 0))).toBe(true);
-    expect(harness.text()).toContain('  arpeggio = { rate = 20, steps = { { tone = 4, shape = "triangle" }, { tone = 0 } } }\nend\n');
+    expect(harness.text()).toContain('  arpeggio = { rate = 20, steps = { { tone = 4, shape = "triangle" }, { tone = 0 } } }\n}\n');
     await harness.controller.select({ uri, line: 6 });
     expect(local(harness)).toBe(true);
     expect(steps(harness)).toEqual([{ tone: 4, shape: "triangle" }, { tone: 0 }]);
   });
 
   it("moves a calculated tone with its expression and keeps it read-only at its row", async () => {
-    const source = story + `define tick as synth with
+    const source = story + `define synth.tick {
   arpeggio = { on = true, steps = { { tone = 0 }, { tone = 2 + 2, level = 0.5 } } }
-end
+}
 `;
     const harness = setup(source);
     await harness.controller.select({ uri, line: LINE });
@@ -264,7 +264,7 @@ end
 
   it("names sine as the synth's shape when the synth's shape is empty or unknown, as the engine plays it", async () => {
     for (const written of ['shape = ""', 'shape = "chirp"']) {
-      const harness = setup(story + `define odd as synth with\n  ${written}\n  arpeggio = { on = true, steps = { { tone = 0 } } }\nend\n`);
+      const harness = setup(story + `define synth.odd {\n  ${written}\n  arpeggio = { on = true, steps = { { tone = 0 } } }\n}\n`);
       await harness.controller.select({ uri, line: LINE });
       const view = mount(harness);
       expect(view.rows()[0]!.querySelector('[data-record-field="shape"] option[value=""]')?.textContent).toBe("Sine (synth)");
@@ -291,9 +291,9 @@ end
   }, 60_000);
 
   it("rolls a pitch family over authored steps into exactly the rolled records, and Undo and Redo bring them back without a new draw", async () => {
-    const source = story + `define coin as synth with
+    const source = story + `define synth.coin {
   arpeggio = { on = true, steps = { { level = 0.5, shape = "triangle" }, { tone = 3 }, { phase = 0.25 } } }
-end
+}
 `;
     const harness = setup(source);
     const { controller, text, type, notice, start } = harness;

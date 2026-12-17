@@ -15,11 +15,11 @@ vi.mock("../../src/main/workers/workspace.worker", () => ({ default: "" }));
 const root = "file:///library/dock.sd";
 const child = "file:///library/voices/sound.sd";
 const startFrom = { file: root, line: 1 };
-const mainText = "scene start\n  Ships wait.\nend\ndefine reed as synth with\n  pitch = { frequency = 320 }\nend\n";
-const childText = "define flute as reed with\n  volume = 0.7\nend\n";
+const mainText = "scene start\n  Ships wait.\nend\ndefine synth.reed {\n  pitch = { frequency = 320 }\n}\n";
+const childText = "define synth.flute as reed {\n  volume = 0.7\n}\n";
 
 const harbor = "file:///library/voices/harbor.sd";
-const harborText = "scene harbor\n  Gulls.\nend\ndefine reed as synth with\n  pitch = { frequency = 440 }\nend\n";
+const harborText = "scene harbor\n  Gulls.\nend\ndefine synth.reed {\n  pitch = { frequency = 440 }\n}\n";
 
 async function open(extra: { uri: string; text: string }[] = []) {
   const player = await createPlayerHarness({ files: [{ uri: root, text: mainText }, { uri: child, text: childText }, ...extra], startFrom });
@@ -63,9 +63,9 @@ it("does not fall back to another owner when the held owner defines the parent a
   const dock = "file:///library/dock.sd", port = "file:///library/voices/port.sd", flute = "file:///library/voices/flute.sd";
   const from = { file: dock, line: 1 };
   const player = await createPlayerHarness({ startFrom: from, files: [
-    { uri: dock, text: "scene start\n  Dock.\nend\ndefine reed as character with\n  name = \"Reed\"\nend\n" },
-    { uri: port, text: "scene port\n  Port.\nend\ndefine reed as synth with\n  pitch = { frequency = 440 }\nend\n" },
-    { uri: flute, text: "define flute as reed with\nend\n" },
+    { uri: dock, text: "scene start\n  Dock.\nend\ndefine character.reed {\n  name = \"Reed\"\n}\n" },
+    { uri: port, text: "scene port\n  Port.\nend\ndefine synth.reed {\n  pitch = { frequency = 440 }\n}\n" },
+    { uri: flute, text: "define synth.flute as reed {\n}\n" },
   ] });
   window.requestAnimationFrame ??= cb => window.setTimeout(() => cb(performance.now()), 0);
   try {
@@ -89,7 +89,7 @@ it("does not fall back to another owner when the held owner defines the parent a
 it("opens a synth in a script whose creation on disk is handled after the editor opened it, as a rename does", async () => {
   const f = await open();
   const renamed = "file:///library/voices/renamed.sd";
-  const lyre = "define lyre as synth with\n  pitch = { frequency = 450 }\nend\n";
+  const lyre = "define synth.lyre {\n  pitch = { frequency = 450 }\n}\n";
   try {
     f.disk(lyre, 1);
     const creating = f.adapter.createFile(renamed);

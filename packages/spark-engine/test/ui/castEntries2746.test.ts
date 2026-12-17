@@ -16,13 +16,13 @@ const PICTURES = ["mia@happy", "mia@sad", "sam@calm", "sam@cross"].map((name) =>
   src: `https://example.com/${name}.png`,
 }));
 
-const CHARACTERS = `define mia as character with
+const CHARACTERS = `define character.mia {
   name = "MIA"
-end
+}
 
-define sam as character with
+define character.sam {
   name = "SAM"
-end
+}
 `;
 
 const castLayout = (portrait: string) => `layout main {
@@ -300,16 +300,16 @@ end
 describe("a cast's entries arrive and leave (#2746)", () => {
   const SOURCE = `${CHARACTERS}
 ${castLayout("portrait #clear")}
-style actor {
-  transition-property = translate
-  transition-duration = 0.18s
-  @initial { translate = 64px 0 }
+define style.actor {
+  transition_property = "translate"
+  transition_duration = "0.18s"
+  (@initial) { translate = "64px 0" }
 }
 
-style portrait {
-  transition = opacity 0.26s
-  @initial { opacity = 0 }
-  @hide { opacity = 0 }
+define style.portrait {
+  transition = "opacity 0.26s"
+  (@initial) { opacity = 0 }
+  (@hide) { opacity = 0 }
 }
 
 scene start

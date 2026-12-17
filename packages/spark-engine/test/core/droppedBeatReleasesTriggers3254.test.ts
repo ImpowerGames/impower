@@ -12,13 +12,13 @@ import {
 const MAIN = "file:///local/main.sd";
 
 const SOURCE = [
-  "define theme as audio with",
+  "define audio.theme {",
   '  src = "https://example.com/theme.wav"',
-  "end",
+  "}",
   "",
-  "define rain as audio with",
+  "define audio.rain {",
   '  src = "https://example.com/rain.wav"',
-  "end",
+  "}",
   "",
   "scene start",
   "  ((play music theme))",

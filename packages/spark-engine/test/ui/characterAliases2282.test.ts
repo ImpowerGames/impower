@@ -2,21 +2,21 @@ import { describe, expect, test } from "vitest";
 import type { Instructions } from "../../src/game/core/types/Instructions";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 
-const DEFS = `define raffles as character with
+const DEFS = `define character.raffles {
   name = "RAFFLES"
   aliases = { "STRANGER", "STRANGER?", "???" }
-end
+}
 
-define bunny as character with
+define character.bunny {
   name = "BUNNY"
   aliases = { "???" }
-end
+}
 
-define raffles as synth with
+define synth.raffles {
   pitch = {
     frequency = 340
   }
-end
+}
 
 layout main {
   textbox {
@@ -89,7 +89,7 @@ describe("a cue that is one of a character's aliases (#2282)", () => {
 
   test("an alias every character inherits from the character define is a unique alias of the one character that inherits it", async () => {
     const h = createHarness(
-      `define character with\n  aliases = { "MASK" }\nend\n\ndefine raffles as character with\n  name = "RAFFLES"\nend\n\n\nscene start\n  MASK:\n    Hello.\nend\n`,
+      `define character {\n  aliases = { "MASK" }\n}\n\ndefine character.raffles {\n  name = "RAFFLES"\n}\n\n\nscene start\n  MASK:\n    Hello.\nend\n`,
     );
     await h.ready;
     h.jumpToFlow("start");
@@ -100,7 +100,7 @@ describe("a cue that is one of a character's aliases (#2282)", () => {
 
   test.each(["constructor", "toString"])("an alias named like an object property, `%s`, names its character", async (alias) => {
     const h = createHarness(
-      `define raffles as character with\n  name = "RAFFLES"\n  aliases = { "${alias}" }\nend\n\n\nscene start\n  ${alias}:\n    Hello.\nend\n`,
+      `define character.raffles {\n  name = "RAFFLES"\n  aliases = { "${alias}" }\n}\n\n\nscene start\n  ${alias}:\n    Hello.\nend\n`,
     );
     await h.ready;
     h.jumpToFlow("start");

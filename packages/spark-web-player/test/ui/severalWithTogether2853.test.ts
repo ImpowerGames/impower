@@ -3,9 +3,9 @@ import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
 import { animations, TimedAnimation, TimedEffect, timeline } from "./timedAnimation";
 import { partsOf } from "@impower/spark-engine/test/harness/markedParts";
 
-const source = `define P as image with
+const source = `define image.P {
   src = "https://example.com/p.png"
-end
+}
 layout main {
   stage {
     portrait { image }

@@ -44,46 +44,46 @@ const backing = file("backing", [["back", "#696", 15]]);
 const low = file("low", [["edge", "#a33", 20]]);
 const high = file("high", [["edge", "#a33", 80]]);
 
-const speech = `morph talk {
-  method = match
+const speech = `define morph.talk {
+  method = "match"
   default = true
-  timing { trigger = speech }
-  rest { lamp { state = lit } }
+  timing { trigger = "speech" }
+  rest { lamp { state = "lit" } }
   keyframes {
-    0% { lamp { state = dim } }
-    100% { lamp { state = lit } }
+    (0%) { lamp { state = "dim" } }
+    (100%) { lamp { state = "lit" } }
   }
 }`;
 
-const appear = `morph glow {
-  method = match
+const appear = `define morph.glow {
+  method = "match"
   keyframes {
-    0% { lamp { state = dim } }
-    100% { lamp { state = lit } }
+    (0%) { lamp { state = "dim" } }
+    (100%) { lamp { state = "lit" } }
   }
 }`;
 
-const kit = `define kit as layered_image with
+const kit = `define layered_image.kit {
   assets = {
     ["base"] = backing,
     ["rim.low"] = low,
     ["rim.high"] = high,
   }
-end`;
+}`;
 
-const change = (name: string, group?: string, first = "low", last = "high", direction = "normal") => `morph ${name} {
-  method = match
+const change = (name: string, group?: string, first = "low", last = "high", direction = "normal") => `define morph.${name} {
+  method = "match"
   timing {
-    trigger = change
+    trigger = "change"
     duration = 0.04
-    easing = linear
-    direction = ${direction}
+    easing = "linear"
+    direction = "${direction}"
   }
   ${
     group
       ? `keyframes {
-    0% { ${group} { state = ${first} } }
-    100% { ${group} { state = ${last} } }
+    (0%) { ${group} { state = "${first}" } }
+    (100%) { ${group} { state = "${last}" } }
   }`
       : ""
   }
@@ -263,14 +263,14 @@ describe("a change morph's arriving layer shows the drawing its first pose start
   });
 
   test("two named looks of one image start from the first look's drawing", async () => {
-    const looks = `define low_panel as filtered_image with
+    const looks = `define filtered_image.low_panel {
   image = box
   attributes = { "rim.low" }
-end
-define high_panel as filtered_image with
+}
+define filtered_image.high_panel {
   image = box
   attributes = { "rim.high" }
-end
+}
 `;
     const p = await changed("low_panel", "high_panel", [box], `${looks}\n${change("bend")}`);
     expect(p.edges("#a33")).toEqual([20]);

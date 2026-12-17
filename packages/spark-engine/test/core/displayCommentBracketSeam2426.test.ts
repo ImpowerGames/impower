@@ -32,7 +32,7 @@ const LAYOUT = `layout main {
 
 async function dialogueOf(line: string): Promise<string> {
   const harness = createHarness(
-    `define nova as character with\n  name = "NOVA"\nend\n\n${LAYOUT}\nscene start\n  NOVA:\n    ${line}\nend\n`,
+    `define character.nova {\n  name = "NOVA"\n}\n\n${LAYOUT}\nscene start\n  NOVA:\n    ${line}\nend\n`,
   );
   await harness.ready;
   harness.jumpToFlow("start");

@@ -1,21 +1,21 @@
 import { describe, expect, test } from "vitest";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 
-const DEFS = `define BG as image with
+const DEFS = `define image.BG {
   src = "https://example.com/bg.png"
-end
+}
 
-define BG2 as image with
+define image.BG2 {
   src = "https://example.com/bg2.png"
-end
+}
 
-define SPRITE as image with
+define image.SPRITE {
   src = "https://example.com/hero.png"
-end
+}
 
-define SHADOW as image with
+define image.SHADOW {
   src = "https://example.com/shadow.png"
-end
+}
 
 layout main {
   stage {

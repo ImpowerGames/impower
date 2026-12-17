@@ -17,13 +17,13 @@ const line = (n: number) => {
   return `  ${speaker}: ${message(n)}${n === 300 ? " >" : ""}`;
 };
 
-const SCRIPT = `define RAFFLES as character with
+const SCRIPT = `define character.RAFFLES {
   name = "Raffles"
-end
+}
 
-define BUNNY as character with
+define character.BUNNY {
   name = "Bunny"
-end
+}
 
 scene start
   [[open chat]]

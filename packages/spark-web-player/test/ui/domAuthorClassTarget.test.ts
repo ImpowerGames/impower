@@ -6,7 +6,7 @@ import {
 } from "./domTestHarness";
 
 const SOURCE = `layout inventory {
-  column.panel #child-gap=8 {
+  column.panel #child_gap=8 {
     text.action "Inventory"
     text "Rope"
   }

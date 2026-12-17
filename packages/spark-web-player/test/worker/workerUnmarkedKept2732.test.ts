@@ -19,15 +19,15 @@ const textIn = (root: Node, cls: string): string => {
   return out;
 };
 
-const SOURCE = `style box {
-  position = absolute
-  left = 24px
-  right = 24px
-  bottom = 48px
-  color = white
-  font_size = 28px
-  display = flex
-  flex_direction = column
+const SOURCE = `define style.box {
+  position = "absolute"
+  left = "24px"
+  right = "24px"
+  bottom = "48px"
+  color = "white"
+  font_size = "28px"
+  display = "flex"
+  flex_direction = "column"
 }
 
 layout textbox {

@@ -3,17 +3,17 @@ import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 
 type Harness = ReturnType<typeof createHarness>;
 
-const story = (options: { clear?: boolean } = {}) => `define ada as character with
+const story = (options: { clear?: boolean } = {}) => `define character.ada {
   name = "ADA"
-end
+}
 
-define landscape as image with
+define image.landscape {
   src = "https://example.com/landscape.png"
-end
+}
 
-define ui as config with
+define config.ui {
   layouts_initial = { "textbox" }
-end
+}
 
 screen textbox {
   frame {
@@ -41,14 +41,14 @@ const MENU = SOURCE.replace(
   "  [[animate picture with shake]]\n  choose\n    + [Yes.]\n      ADA: Yes. >\n    + [No.]\n      ADA: No. >\n  end",
 );
 
-const HOLDER = SOURCE.replace("scene start", "style picture { image = landscape }\n\nscene start").replace(
+const HOLDER = SOURCE.replace("scene start", "define style.picture { image = \"landscape\" }\n\nscene start").replace(
   "  [[show picture landscape]]\n  ADA: Ready.",
   "  [[show picture landscape]] [[animate picture#0 with shake]] ADA: Ready.",
 );
 
 const SHARED_HOLDERS = SOURCE.replace("picture { image }", "picture #clear { image }\n    picture { image }").replace(
   "scene start",
-  "style picture { image = landscape }\n\nscene start",
+  "define style.picture { image = \"landscape\" }\n\nscene start",
 );
 
 const SAME_BEAT_SHARED_HOLDERS = SHARED_HOLDERS.replace(
@@ -60,7 +60,7 @@ const withPoster = (source: string, pictureMark = "") =>
   source
     .replace(
       "define ui as config",
-      'define poster_art as image with\n  src = "https://example.com/poster.png"\nend\n\ndefine ui as config',
+      'define image.poster_art {\n  src = "https://example.com/poster.png"\n}\n\ndefine ui as config',
     )
     .replace("picture { image }", `picture${pictureMark} { image }\n    poster #clear { image }`)
     .replace("[[animate picture with shake]]", "[[show poster poster_art]] [[animate picture with shake]]");
@@ -70,20 +70,20 @@ const POSTER = withPoster(SOURCE);
 const CLEARED_POSTER = withPoster(SOURCE, " #clear");
 
 const STYLED_CLEARED = story({ clear: true })
-  .replace("scene start", "style picture { image = landscape }\n\nscene start")
+  .replace("scene start", "define style.picture { image = \"landscape\" }\n\nscene start")
   .replace("  [[show picture landscape]]\n", "");
 
-const HOVER_STYLED = `define landscape as image with
+const HOVER_STYLED = `define image.landscape {
   src = "https://example.com/landscape.png"
-end
+}
 
-define other as image with
+define image.other {
   src = "https://example.com/other.png"
-end
+}
 
-define ui as config with
+define config.ui {
   layouts_initial = { "textbox" }
-end
+}
 
 screen textbox {
   frame {
@@ -99,9 +99,9 @@ layout main {
   picture { image }
 }
 
-style picture {
-  image = landscape
-  @hovered { image = other }
+define style.picture {
+  image = "landscape"
+  (@hovered) { image = "other" }
 }
 
 scene start
@@ -111,13 +111,13 @@ scene start
 end
 `;
 
-const ASSETS = `define landscape as image with
+const ASSETS = `define image.landscape {
   src = "https://example.com/landscape.png"
-end
+}
 
-define ui as config with
+define config.ui {
   layouts_initial = { "textbox" }
-end
+}
 
 layout dialogue in textbox {
   dialogue #clear { text }
@@ -133,9 +133,9 @@ layout main {
   picture { image }
 }
 
-style picture {
-  image = landscape
-  @hovered { image = none }
+define style.picture {
+  image = "landscape"
+  (@hovered) { image = "none" }
 }
 `;
 
@@ -147,7 +147,7 @@ screen textbox {
   }
 }
 
-style picture { image = landscape }
+define style.picture { image = "landscape" }
 
 scene start
   Ready.
@@ -158,17 +158,17 @@ end
 `;
 
 
-const TWO_IMAGES = `define landscape as image with
+const TWO_IMAGES = `define image.landscape {
   src = "https://example.com/landscape.png"
-end
+}
 
-define other as image with
+define image.other {
   src = "https://example.com/other.png"
-end
+}
 
-define ui as config with
+define config.ui {
   layouts_initial = { "textbox" }
-end
+}
 
 layout dialogue in textbox {
   dialogue #clear { text }
@@ -184,7 +184,7 @@ screen textbox {
   }
 }
 
-style picture { image = landscape }
+define style.picture { image = "landscape" }
 
 scene start
   [[show picture landscape at left]] Ready.
@@ -202,9 +202,9 @@ layout main {
   picture { image }
 }
 
-style picture {
-  image = landscape
-  @hovered { image = other }
+define style.picture {
+  image = "landscape"
+  (@hovered) { image = "other" }
 }
 
 scene start

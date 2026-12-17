@@ -15,15 +15,15 @@ const PICTURES = ["mia@happy", "mia@sad", "mia@angry", "sam@calm", "sam@cross", 
   src: `https://example.com/${name}.png`,
 }));
 
-const CHARACTERS = `define mia as character with
+const CHARACTERS = `define character.mia {
   name = "MIA"
-end
+}
 
-define sam as character with
+define character.sam {
   name = "SAM"
-end
+}
 
-animation crouch {
+define animation.crouch {
   keyframes {
     {
       transform = "translateY(5%)"
@@ -34,7 +34,7 @@ animation crouch {
   }
 }
 
-animation flip {
+define animation.flip {
   keyframes {
     {
       transform = "scaleX(-1)"
@@ -45,7 +45,7 @@ animation flip {
   }
 }
 
-animation halfbob {
+define animation.halfbob {
   keyframes {
     {
       transform = "translateY(0%)"
@@ -63,7 +63,7 @@ animation halfbob {
   }
 }
 
-animation halfway {
+define animation.halfway {
   keyframes {
     {
       transform = "translateY(0%)"
@@ -81,7 +81,7 @@ animation halfway {
   }
 }
 
-animation bob {
+define animation.bob {
   keyframes {
     {
       transform = "translateY(0%)"

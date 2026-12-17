@@ -3,9 +3,9 @@ import { Game } from "../../src/game/core/classes/Game";
 import type { Instructions } from "../../src/game/core/types/Instructions";
 import { compileSrc } from "../harness/startingValuesGame";
 
-const SOURCE = `define HERO as character with
+const SOURCE = `define character.HERO {
   name = "Hero"
-end
+}
 
 layout main {
   title #clear {
@@ -190,9 +190,9 @@ describe("the beat as data (#1988)", () => {
   });
 });
 
-const MENU_AFTER_PICTURE = `define BG as image with
+const MENU_AFTER_PICTURE = `define image.BG {
   src = "https://example.com/bg.png"
-end
+}
 
 layout main {
   stage {

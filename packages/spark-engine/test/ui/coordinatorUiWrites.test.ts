@@ -5,13 +5,13 @@ import { type Game } from "../../src/game/core/classes/Game";
 import type { Instructions } from "../../src/game/core/types/Instructions";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 
-const STORY = `define HERO as character with
+const STORY = `define character.HERO {
   name = "Hero"
-end
+}
 
-define BG as image with
+define image.BG {
   src = "https://example.com/bg.png"
-end
+}
 
 layout main {
   stage {

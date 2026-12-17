@@ -21,10 +21,10 @@ const rms = (buffer: Float32Array) => {
 
 const scriptPlaying = (key: string) =>
   [
-    "define chime as synth with",
+    "define synth.chime {",
     '  shape = "sine"',
     "  pitch = { frequency = 441 }",
-    "end",
+    "}",
     "",
     "scene start",
     `  ((play sound ${key}))`,

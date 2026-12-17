@@ -3,13 +3,13 @@ import type { Instructions } from "../../src/game/core/types/Instructions";
 import { createHarness } from "./harness/uiTestHarness";
 import { coordinator, press, tick } from "./harness/reactiveDrivers";
 
-const source = (settings: string, outgoing: string, lines: string) => `define MIA as character with
+const source = (settings: string, outgoing: string, lines: string) => `define character.MIA {
   name = "MIA"
-end
+}
 
-define SAM as character with
+define character.SAM {
   name = "SAM"
-end
+}
 
 layout phone {
   handset {
@@ -26,20 +26,20 @@ layout phone {
   }
 }
 
-style draft {
-  @hide { opacity = 0 }
+define style.draft {
+  (@hide) { opacity = 0 }
 }
 
-style bubble {
-  transition-property = opacity, translate, layout
-  transition-duration = 0.38s
-  @initial { opacity = 0; translate = 0 12px }
-  @hide { opacity = 0; transition-duration = 0.22s }
+define style.bubble {
+  transition_property = "opacity, translate, layout"
+  transition_duration = "0.38s"
+  (@initial) { opacity = 0, translate = "0 12px" }
+  (@hide) { opacity = 0, transition_duration = "0.22s" }
 }
 
-stream phone {
-  advance = auto
-  pause = 0.2s
+define stream.phone {
+  advance = "auto"
+  pause = "0.2s"
 ${settings}
 }
 
@@ -113,7 +113,7 @@ async function atSend(script: string) {
 
 describe("the beat whose leave ends in a swap tells the player to wait for the swap (I-3382)", () => {
   test("at a send in a `clear = run` stream, the click's beat carries the leaving entries' @hide and `waitsForSwap`, and the swap that follows does not", async () => {
-    const h = await atSend(source("  clear = run", "#add=after #from=draft", LINES));
+    const h = await atSend(source('  clear = "run"', "#add=after #from=draft", LINES));
     const sentBeats = beats(h);
     const waiting = sentBeats.filter((m) => m.params.waitsForSwap === true);
     expect(waiting).toHaveLength(1);

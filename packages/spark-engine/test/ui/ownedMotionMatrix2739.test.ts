@@ -7,44 +7,44 @@ import {
   type UIHarness,
 } from "./harness/uiTestHarness";
 
-const SOURCE = `define ui as config with
+const SOURCE = `define config.ui {
   layouts_initial = { }
-end
+}
 
-define SPRITE as image with
+define image.SPRITE {
   src = "https://example.com/hero.png"
-end
-
-style portrait {
-  opacity = 1
-  @initial { opacity = 0 }
-  @show { transition-duration = 500ms }
-  @hide { opacity = 0 }
 }
 
-style dialogue {
+define style.portrait {
   opacity = 1
-  @initial { opacity = 0 }
-  @show { transition-duration = 500ms }
-  @hide { opacity = 0 }
+  (@initial) { opacity = 0 }
+  (@show) { transition_duration = "500ms" }
+  (@hide) { opacity = 0 }
 }
 
-style caption {
+define style.dialogue {
   opacity = 1
-  @initial { opacity = 0 }
-  @show { transition-duration = 500ms }
-  @hide { opacity = 0 }
+  (@initial) { opacity = 0 }
+  (@show) { transition_duration = "500ms" }
+  (@hide) { opacity = 0 }
 }
 
-style action {
-  transition = layout 0.5s
+define style.caption {
+  opacity = 1
+  (@initial) { opacity = 0 }
+  (@show) { transition_duration = "500ms" }
+  (@hide) { opacity = 0 }
 }
 
-style panel {
+define style.action {
+  transition = "layout 0.5s"
+}
+
+define style.panel {
   opacity = 1
-  @initial { opacity = 0 }
-  @show { transition-duration = 500ms }
-  @hide { opacity = 0 }
+  (@initial) { opacity = 0 }
+  (@show) { transition_duration = "500ms" }
+  (@hide) { opacity = 0 }
 }
 
 layout main {
@@ -73,9 +73,9 @@ scene start
 end
 `;
 
-const INLINE = SOURCE.replace(/style action \{[^}]*\}/, "").replace(
+const INLINE = SOURCE.replace(/define style\.action \{[^}]*\}/, "").replace(
   "  action #clear {",
-  "  action #clear #transition-property=layout #transition-duration=0.5s {",
+  "  action #clear #transition_property=layout #transition_duration=0.5s {",
 );
 
 const LEAD = 20;
@@ -763,9 +763,9 @@ end
   });
 });
 
-const MENU = `define ui as config with
+const MENU = `define config.ui {
   layouts_initial = { }
-end
+}
 
 layout main {
   action #clear { text }

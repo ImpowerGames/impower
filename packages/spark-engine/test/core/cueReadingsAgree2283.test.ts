@@ -60,7 +60,7 @@ const ROWS = CUES.flatMap(([label, cue]) => [
   [`${label}, inline`, cue, "inline"] as const,
 ]);
 
-const DEFS = CHARACTERS.map((name) => `define ${name} as character with\nend\n`).join("\n");
+const DEFS = CHARACTERS.map((name) => `define character.${name} {\n}\n`).join("\n");
 
 const rowLines = ROWS.flatMap(([, cue, form]) => (form === "block" ? [`  ${cue}:`, "    Hello."] : [`  ${cue}: Hello.`]));
 

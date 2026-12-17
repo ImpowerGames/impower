@@ -321,7 +321,7 @@ describe("the rail's References and Rename views", () => {
     {
       uri: MAIN,
       uses: [
-        { uri: MAIN, range: range(0, 7, 12), lineText: "define imani as character with", declaration: true },
+        { uri: MAIN, range: range(0, 17, 22), lineText: "define character.imani {", declaration: true },
         { uri: MAIN, range: range(4, 2, 7), lineText: "  imani: Hi." },
       ],
     },
@@ -340,7 +340,7 @@ describe("the rail's References and Rename views", () => {
     expect(host.querySelector("h2")?.textContent).toBe("References to imani");
     expect(host.textContent).toContain("2 references in 1 script");
     const labels = Array.from(host.querySelectorAll("li button")).map((b) => b.getAttribute("aria-label") ?? b.textContent);
-    expect(labels[0]).toBe("Line 1: define imani as character with, where it is defined");
+    expect(labels[0]).toBe("Line 1: define character.imani {, where it is defined");
     const file = Array.from(host.querySelectorAll("li button")).find((b) => b.textContent === "imani.png")!;
     await act(async () => (file as HTMLButtonElement).click());
     await flush();
