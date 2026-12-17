@@ -24,6 +24,13 @@ export interface DefineSite {
   line: number;
 }
 
+export interface DefineBinding {
+  kind: string;
+  name: string;
+  parent?: string;
+  site?: DefineSite;
+}
+
 export interface SparkProgram {
   uri: string;
   scripts: Record<string, number>;
@@ -36,7 +43,7 @@ export interface SparkProgram {
     [type: string]: { [name: string]: any };
   };
   contextRevision?: string;
-  defineBindings?: ReadonlyMap<string, { parent: string; site?: DefineSite }>;
+  defineBindings?: ReadonlyMap<string, DefineBinding>;
   authoredDefaultSynth?: DefineSite;
   layouts?: { [name: string]: any };
   screens?: { [name: string]: any };

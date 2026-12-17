@@ -59,7 +59,7 @@ async function open(extra: { uri: string; text: string }[] = []) {
   return { player, c, raw, compile, adapter, connection, disk, follow, press, pitch, label };
 }
 
-it("does not fall back to another owner when the held owner defines the parent as a different type", async () => {
+it("finds the parent in synth when another kind holds a define of the same name", async () => {
   const dock = "file:///library/dock.sd", port = "file:///library/voices/port.sd", flute = "file:///library/voices/flute.sd";
   const from = { file: dock, line: 1 };
   const player = await createPlayerHarness({ startFrom: from, files: [
@@ -77,11 +77,11 @@ it("does not fall back to another owner when the held owner defines the parent a
     await player.select(1, dock);
     await player.held();
     const inspect = () => player.link.request(InspectDefinitionMessage, { type: "synth", uri: flute, sourceVersion: 1, line: 0 });
-    expect((await inspect()).target).toBeNull();
+    expect((await inspect()).target).toMatchObject({ name: "flute", kind: "synth", parent: "reed" });
     await compile(port);
     await settle(15);
     const after = await inspect();
-    expect(after.target).toBeNull();
+    expect(after.target).toMatchObject({ name: "flute", kind: "synth", parent: "reed" });
     expect(after).not.toHaveProperty("compileUri");
   } finally { player.dispose(); }
 }, 30000);

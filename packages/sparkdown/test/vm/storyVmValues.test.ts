@@ -118,14 +118,14 @@ describe("the story VM's value operations over ProgramStory", () => {
         "  store trust = 5",
         "  store warmth = 6",
         "}",
-        "function make() return new right() end",
+        "function make() return new character.right() end",
         "store flag = false",
-        "store direct = new right()",
-        "store nested = new right(new left())",
+        "store direct = new character.right()",
+        "store nested = new character.right(new character.left())",
         "store made = make()",
-        "store either = flag and new left() or new right()",
-        "store box = {pal = new left()}",
-        "store wrapped = setmetatable({}, {__index = new right()})",
+        "store either = flag and new character.left() or new character.right()",
+        "store box = {pal = new character.left()}",
+        "store wrapped = setmetatable({}, {__index = new character.right()})",
         "store crate = {pal = wrapped}",
         "store gold = 1",
         "scene start",
@@ -138,7 +138,8 @@ describe("the story VM's value operations over ProgramStory", () => {
     expect(vm.defineOf(["nested"])).toEqual(right);
     expect(vm.defineOf(["made"])).toEqual(right);
     expect(vm.defineOf(["either"])).toEqual(right);
-    expect(vm.defineOf(["right"])).toEqual(right);
+    expect(vm.defineOf(["character", "right"])).toEqual(right);
+    expect(vm.defineOf(["right"])).toEqual({ ok: false, failure: { kind: "unknownGlobal" } });
     expect(vm.defineOf(["box", "pal"])).toEqual({ ok: true, type: "character", name: "left" });
     expect(vm.defineOf(["wrapped"])).toEqual(right);
     expect(vm.defineOf(["crate", "pal"])).toEqual(right);
@@ -163,7 +164,7 @@ describe("the story VM's value operations over ProgramStory", () => {
           "  end",
           "  return value",
           "end",
-          "store pal = wrap(new right())",
+          "store pal = wrap(new character.right())",
           "scene start",
           "  Hello.",
           "end",

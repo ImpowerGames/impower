@@ -141,7 +141,7 @@ functions:
   unpack: { arity: variadic, minArgs: 1, params: [ table ], deprecated: The global `unpack` is deprecated in Luau. Use `table.unpack(t)` instead. }
   next: { arity: variadic, minArgs: 1, params: [ table ] }
   __new: { arity: variadic }
-  __def: { arity: 3 }
+  __def: { arity: 4 }
   __defs: { arity: 4 }
   __adjust_iter: { arity: 3 }
   pairs: { arity: 1, params: [ table ] }

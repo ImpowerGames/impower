@@ -44,6 +44,12 @@
                 "content": [
                   ""
                 ]
+              },
+              {
+                "type": "StringExpression",
+                "content": [
+                  ""
+                ]
               }
             ]
           }

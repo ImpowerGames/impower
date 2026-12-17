@@ -85,7 +85,7 @@ end
     expect(ctx["character"]?.["companion"]).not.toHaveProperty("__storeProps");
   });
 
-  test("inheritance: child inherits store defaults + registers under every ancestor", async () => {
+  test("inheritance: child inherits store defaults and is listed only under its kind", async () => {
     const { harness, story } = defines(SRC);
     await harness.ready;
     const ctx = buildDefinesContext(story());
@@ -93,11 +93,11 @@ end
     const expected = {
       trust: 0,
       name: "Orion",
-      $type: "companion",
+      $type: "character",
       $name: "O",
     };
-    expect(ctx["companion"]?.["O"]).toMatchObject(expected);
     expect(ctx["character"]?.["O"]).toMatchObject(expected);
+    expect(ctx["companion"]).toBeUndefined();
   });
 
   test("array-valued prop (struct refs) converts to a JS array of inert refs", async () => {

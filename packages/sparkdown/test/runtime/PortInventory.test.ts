@@ -108,11 +108,11 @@ define character.O as companion {
   name = "Orion"
 }
 scene start
-  -> LoseTrust(companion.O) ->
-  & host_record(companion.O.trust)
+  -> LoseTrust(character.O) ->
+  & host_record(character.O.trust)
   done
 end
-scene LoseTrust(c: companion)
+scene LoseTrust(c: character)
   if c.trust == 0 then
     & host_record(-1)
   else

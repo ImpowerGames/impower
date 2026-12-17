@@ -49,7 +49,7 @@ define synth {
 }
 `;
 
-it("auditions the selected declaration when two synth parents define the same name", async () => {
+it("auditions the selected declaration of two synths with different parents", async () => {
   const script = `define synth.wood {
   shape = "sine"
   pitch = { frequency = 330 }
@@ -58,14 +58,14 @@ define synth.metal {
   shape = "sine"
   pitch = { frequency = 880 }
 }
-define synth.bell as wood {
+define synth.wood_bell as wood {
   volume = 0.3
 }
-define synth.bell as metal {
+define synth.metal_bell as metal {
   volume = 0.8
 }
 scene start
-  Wood {wood.bell.volume} at {wood.bell.pitch.frequency} Hz. Metal {metal.bell.volume} at {metal.bell.pitch.frequency} Hz.
+  Wood {synth.wood_bell.volume} at {synth.wood_bell.pitch.frequency} Hz. Metal {synth.metal_bell.volume} at {synth.metal_bell.pitch.frequency} Hz.
 end
 `;
   const held = { file: MAIN_URI, line: 15 };
@@ -78,10 +78,10 @@ end
   try {
     await player.compile();
     expect.soft(await readSelection(player, wood)).toMatchObject({
-      name: "bell", parent: "wood", synth: { pitch: { frequency: 330 }, volume: 0.3 },
+      name: "wood_bell", parent: "wood", synth: { pitch: { frequency: 330 }, volume: 0.3 },
     });
     expect.soft(await readSelection(player, metal)).toMatchObject({
-      name: "bell", parent: "metal", synth: { pitch: { frequency: 880 }, volume: 0.8 },
+      name: "metal_bell", parent: "metal", synth: { pitch: { frequency: 880 }, volume: 0.8 },
     });
     await player.select(held.line);
     expect(player.controller.getGameState().shownBeatDescription?.words)
@@ -387,7 +387,7 @@ const voiceParent = (frequency: number) => `define synth.river {
   pitch = { frequency = ${frequency} }
 }
 `;
-const voiceChild = `define character.ripple as river {
+const voiceChild = `define synth.ripple as river {
   volume = 0.73
 }
 `;
@@ -419,7 +419,7 @@ const configureSelection = (followsCursor: boolean, line = 1) =>
     visible: true, followsCursor, playInspectorAudio: true, caret: { uri: MAIN_URI, line },
   }));
 
-it.each([true, false])("inspects the child of the parent bound in the game (synth first: %s)", async (synthFirst) => {
+it.each([true, false])("inspects the synth child of its synth parent whichever define comes first (synth first: %s)", async (synthFirst) => {
   const parent = voiceParent(330);
   const definitions = synthFirst ? parent + character : character + parent;
   const text = dialogue + definitions + voiceChild;
@@ -433,14 +433,10 @@ it.each([true, false])("inspects the child of the parent bound in the game (synt
     const { target } = await player.page.sendRequest(InspectDefinitionMessage, {
       type: "synth", uri: MAIN_URI, line: (dialogue + definitions).split("\n").length - 1,
     }) as InspectSynthResponse;
-    if (synthFirst) {
-      const actual = game.context["synth"]?.["ripple"];
-      expect(actual?.pitch?.frequency).toBe(330);
-      expect(target).toMatchObject({ name: "ripple", synth: actual });
-    } else {
-      expect(game.context["character"]?.["ripple"]).toBeDefined();
-      expect(target).toBeNull();
-    }
+    const actual = game.context["synth"]?.["ripple"];
+    expect(actual?.pitch?.frequency).toBe(330);
+    expect(target).toMatchObject({ name: "ripple", synth: actual });
+    expect(game.context["character"]?.["ripple"]).toBeUndefined();
   } finally {
     player.dispose();
   }
