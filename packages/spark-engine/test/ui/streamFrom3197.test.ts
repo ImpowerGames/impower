@@ -287,7 +287,7 @@ define image.PLAIN {
 define style.emblem { image = "PLAIN" }
 
 ${source(
-  "  clear = run",
+  '  clear = "run"',
   `
 MIA [receive]: one
 [[show emblem SEAL]]
@@ -320,7 +320,7 @@ layout holder { emblem { image } }
 define style.emblem { image = "PLAIN" }
 
 ${source(
-  "  clear = run",
+  '  clear = "run"',
   `
 MIA [receive]: one
 [[show emblem SEAL]]
@@ -362,7 +362,7 @@ layout holder { emblem { image } }
 define style.emblem { image = "PLAIN" }
 
 ${source(
-  "  clear = run",
+  '  clear = "run"',
   `
 MIA [receive]: one
 [[show emblem SEAL]]

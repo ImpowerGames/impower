@@ -425,8 +425,8 @@ describe("a movie on a layer, across runs", () => {
 describe("a movie beside a morphed image", () => {
   const MORPH_SOURCE = `${blinkScript(`  timing {
     duration = 0.25
-    easing = linear
-    iterations = infinite
+    easing = "linear"
+    iterations = "infinite"
   }
 `)}
 define video.rain {
