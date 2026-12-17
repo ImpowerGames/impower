@@ -681,6 +681,27 @@ describe("a burst of keys", () => {
     });
     expect(answered).toBe(true);
   });
+
+  it("in a standalone tree compiles only the newest version when colour requests for its scripts ask with every key", async () => {
+    const workspace = new TestWorkspace();
+    for (const uri of [LIBRARY, PARENT, CHILD]) await open(workspace, uri);
+    workspace.answerCompiles = true;
+    await workspace.compile(LIBRARY, true);
+    workspace.answerCompiles = false;
+    workspace.compiles.length = 0;
+    workspace.compileMs = COMPILE;
+    const colours: Promise<any>[] = [];
+    const typed = await typeEvery(workspace, 8, DELAY / 2, () => {
+      colours.push(workspace.currentProgram(PARENT, { debounced: true }));
+      colours.push(workspace.currentProgram(CHILD, { debounced: true }));
+    }, PARENT);
+    await vi.advanceTimersByTimeAsync(DELAY * 8);
+    const latest = typed.at(-1)!.version;
+    expect(versionsCompiled(workspace, PARENT)).toEqual([latest]);
+    for (const program of await Promise.all(colours)) {
+      expect(program?.scripts[PARENT]).toBe(latest);
+    }
+  });
 });
 
 describe("an edit's compile", () => {

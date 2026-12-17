@@ -1472,7 +1472,7 @@ export abstract class SparkdownWorkspace {
         return program;
       }
       if (
-        !(options?.debounced && this.changeCompileScheduledFor(uri)) &&
+        !(options?.debounced && this.changeCompileScheduledFor(entry)) &&
         !this.compilingCurrent(entry)
       ) {
         return this.compile(entry, true);
