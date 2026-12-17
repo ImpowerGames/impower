@@ -142,9 +142,11 @@ describe("the incremental oracle over edits to a script other than the root (#33
       const log = replay([ROOT_EDITS[0]!, ...steps, ROOT_EDITS[1]!, UNDO, ...undoAll(scenario.steps), UNDO]);
       expect(diverged(log)).toEqual([]);
       if (scenario.steps.every((step) => step.uri === DEFS || step.uri === SIDE)) {
-        const [edit] = log.filter((entry) => !entry.step.preview).slice(1);
+        const [edit, rootAfterPreviews] = log.filter((entry) => !entry.step.preview).slice(1);
         expect(Object.keys(edit!.flowRuns.evaluatedIn).filter((uri) => uri !== edit!.step.uri)).toEqual([]);
         expect(edit!.flowRuns.reused).toBeGreaterThan(8);
+        expect(rootAfterPreviews!.flowRuns.evaluatedIn[MAIN_URI]).toBe(1);
+        expect(Object.keys(rootAfterPreviews!.flowRuns.evaluatedIn).filter((uri) => uri !== MAIN_URI && uri !== edit!.step.uri)).toEqual([]);
       }
     });
   }
