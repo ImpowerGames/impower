@@ -313,6 +313,16 @@ describe("a styling mark opens a span only where its closer follows on its line,
     expect(await readings("A *a {f(x)[1]} c* d")).toEqual(both("A [bold: a {f(x)[1]} c] d"));
   });
 
+  test("a number's tail, `new`, an arrow or a colon outside a method call opens no index, so the marks around it are text", async () => {
+    expect(await readings("A *a {1e2[1] > b} c*")).toEqual(both("A *a {1e2[1] > b} c*"));
+    expect(await readings("A *a {0x1[1] > b} c*")).toEqual(both("A *a {0x1[1] > b} c*"));
+    expect(await readings("A *a {new Foo[1] > b} c*")).toEqual(both("A *a {new Foo[1] > b} c*"));
+    expect(await readings("A *a {-> foo[1] > b} c*")).toEqual(both("A *a {-> foo[1] > b} c*"));
+    expect(await readings("A *a {:b[1] > c} d*")).toEqual(both("A *a {:b[1] > c} d*"));
+    expect(await readings("A *a {: (x > b) > c} d*")).toEqual(both("A *a {: (x > b) > c} d*"));
+    expect(await readings("A *a {x:upper()} c* d")).toEqual(both("A [bold: a {x:upper()} c] d"));
+  });
+
   test("an escaped mark of a span's own kind is the span's text", async () => {
     expect(await readings("A *a \\*b c* d")).toEqual(both("A [bold: a *b c] d"));
     expect(await readings("A **a \\*b c** d")).toEqual(both("A [bold: a *b c] d"));
