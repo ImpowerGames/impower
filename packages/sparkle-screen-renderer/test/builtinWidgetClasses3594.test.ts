@@ -65,14 +65,38 @@ describe("screen-preview builtin widget classes and theme variables", () => {
     const themeCss = readFileSync(resolve(PREVIEW_MAIN, "styles/theme.css"), "utf8");
     const defaultCss = readFileSync(resolve(PREVIEW_MAIN, "sparkle-screen-default.css"), "utf8");
 
-    const theme = getThemeVariables(darkCss, lightCss, themeCss, defaultCss);
-    expect(theme.has("--theme-color-sky40")).toBe(true);
-    expect(theme.has("--theme-color-slate40")).toBe(true);
-    expect(theme.has("--theme-color-slate45")).toBe(true);
-    expect(theme.has("--theme-color-slate65")).toBe(true);
-    expect(theme.has("--theme-color-slate75")).toBe(true);
-    expect(theme.has("--theme-color-neutral100")).toBe(true);
-    expect(theme.has("--theme-color-sky-40")).toBe(false);
+    const darkOnly = getThemeVariables(darkCss);
+    const lightOnly = getThemeVariables(lightCss);
+    for (const schemeVars of [darkOnly, lightOnly]) {
+      expect(schemeVars.has("--theme-color-sky40")).toBe(true);
+      expect(schemeVars.has("--theme-color-slate40")).toBe(true);
+      expect(schemeVars.has("--theme-color-slate45")).toBe(true);
+      expect(schemeVars.has("--theme-color-slate65")).toBe(true);
+      expect(schemeVars.has("--theme-color-slate75")).toBe(true);
+      expect(schemeVars.has("--theme-color-neutral100")).toBe(true);
+      expect(schemeVars.has("--theme-color-sky-40")).toBe(false);
+    }
+
+    const darkResolved = getThemeVariables(darkCss, themeCss, defaultCss);
+    const lightResolved = getThemeVariables(lightCss, themeCss, defaultCss);
+    const optionalUnset = new Set(["--theme-color-text"]);
+    for (const [label, sheet, declared] of [
+      ["dark.css", darkCss, darkResolved],
+      ["light.css", lightCss, lightResolved],
+      ["theme.css (dark)", themeCss, darkResolved],
+      ["theme.css (light)", themeCss, lightResolved],
+      ["sparkle-screen-default.css (dark)", defaultCss, darkResolved],
+      ["sparkle-screen-default.css (light)", defaultCss, lightResolved],
+    ] as const) {
+      const unresolved: string[] = [];
+      for (const match of sheet.matchAll(/var\(\s*(--theme-color-[a-z0-9-]+)\b/g)) {
+        const ref = match[1]!;
+        if (!optionalUnset.has(ref) && !declared.has(ref)) {
+          unresolved.push(ref);
+        }
+      }
+      expect(unresolved, `unresolved color refs in ${label}`).toEqual([]);
+    }
 
     const { css, html } = loadScreenPreview({
       text: [
