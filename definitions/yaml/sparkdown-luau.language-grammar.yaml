@@ -9361,6 +9361,38 @@ repository:
         patterns:
           - { include: "#OptionalWhitespace" }
 
+  # lookaround: an empty `{}` is the literal's text, as LuauInterpolatedStringExpression
+  # leaves it on a story line. A literal is one line, so an interpolation left open
+  # ends at the line's end (`$`), at a closer that is no brace (LUAU_NOT_BRACE_CLOSER)
+  # and, as LuauBacktickStringInterpolation's end does, at a string its line ends
+  # inside, whose opener is the literal's closing backtick when one follows `{name`.
+  # LuauExpression reads a string whole, so only the end can stop at that backtick.
+  LuauStoryTextInterpolation:
+    tag: meta
+    name: meta.template.expression.luau
+    contentName: meta.embedded.line.luau
+    brackets: true
+    begin: ([{])(?![}])
+    beginCaptures:
+      1:
+        patterns:
+          - { include: "#PunctuationBraceOpen" }
+    patterns:
+      - { include: "#LuauExpression" }
+      - { include: "#ExtraWhitespace" }
+      - { include: "#LuauUnreadToken" }
+    end: ([}])|({{WS}}*)({{LUAU_UNFINISHED_LINE_STRING}})|(?={{WS}}*{{LUAU_NOT_BRACE_CLOSER}})|$
+    endCaptures:
+      1:
+        patterns:
+          - { include: "#PunctuationBraceClose" }
+      2:
+        patterns:
+          - { include: "#ExtraWhitespace" }
+      3:
+        patterns:
+          - { include: "#LuauString" }
+
   LuauRegexEscape:
     tag: escape
     name: constant.character.escape.backslash.regexp.sd

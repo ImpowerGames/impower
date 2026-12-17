@@ -169,11 +169,11 @@ sparkdown [0..360]
  │   │       │       │       │   │               └─ OptionalWhitespace [90..91]: " "
  │   │       │       │       │   ├─ Word [91..96]: "spins"
  │   │       │       │       │   ├─ Space [96..97]: " "
- │   │       │       │       │   ├─ LuauInterpolatedStringExpression [97..102]
- │   │       │       │       │   │   ├─ LuauInterpolatedStringExpression_begin [97..98]
- │   │       │       │       │   │   │   └─ LuauInterpolatedStringExpression_begin_c1 [97..98]
+ │   │       │       │       │   ├─ LuauStoryTextInterpolation [97..102]
+ │   │       │       │       │   │   ├─ LuauStoryTextInterpolation_begin [97..98]
+ │   │       │       │       │   │   │   └─ LuauStoryTextInterpolation_begin_c1 [97..98]
  │   │       │       │       │   │   │       └─ PunctuationBraceOpen [97..98]: "{"
- │   │       │       │       │   │   ├─ LuauInterpolatedStringExpression_content [98..101]
+ │   │       │       │       │   │   ├─ LuauStoryTextInterpolation_content [98..101]
  │   │       │       │       │   │   │   └─ LuauAccessPath [98..101]
  │   │       │       │       │   │   │       ├─ LuauAccessPath_begin 98
  │   │       │       │       │   │   │       ├─ LuauAccessPath_content [98..101]
@@ -183,9 +183,11 @@ sparkdown [0..360]
  │   │       │       │       │   │   │       │               └─ LuauVariableName [98..101]: "who"
  │   │       │       │       │   │   │       └─ LuauAccessPath_end 101
  │   │       │       │       │   │   │           └─ LuauAccessPath_end_c1 101
- │   │       │       │       │   │   └─ LuauInterpolatedStringExpression_end [101..102]
- │   │       │       │       │   │       └─ LuauInterpolatedStringExpression_end_c1 [101..102]
- │   │       │       │       │   │           └─ PunctuationBraceClose [101..102]: "}"
+ │   │       │       │       │   │   └─ LuauStoryTextInterpolation_end [101..102]
+ │   │       │       │       │   │       ├─ LuauStoryTextInterpolation_end_c1 [101..102]
+ │   │       │       │       │   │       │   └─ PunctuationBraceClose [101..102]: "}"
+ │   │       │       │       │   │       ├─ LuauStoryTextInterpolation_end_c2 102
+ │   │       │       │       │   │       └─ LuauStoryTextInterpolation_end_c3 102
  │   │       │       │       │   ├─ Space [102..103]: " "
  │   │       │       │       │   ├─ Punctuation [103..104]: ">"
  │   │       │       │       │   ├─ Space [104..105]: " "
@@ -282,11 +284,11 @@ sparkdown [0..360]
  │   │       │       │       ├─ LuauStoryTextLiteral_content [160..210]
  │   │       │       │       │   ├─ Word [160..161]: "a"
  │   │       │       │       │   ├─ Space [161..162]: " "
- │   │       │       │       │   ├─ LuauInterpolatedStringExpression [162..170]
- │   │       │       │       │   │   ├─ LuauInterpolatedStringExpression_begin [162..163]
- │   │       │       │       │   │   │   └─ LuauInterpolatedStringExpression_begin_c1 [162..163]
+ │   │       │       │       │   ├─ LuauStoryTextInterpolation [162..170]
+ │   │       │       │       │   │   ├─ LuauStoryTextInterpolation_begin [162..163]
+ │   │       │       │       │   │   │   └─ LuauStoryTextInterpolation_begin_c1 [162..163]
  │   │       │       │       │   │   │       └─ PunctuationBraceOpen [162..163]: "{"
- │   │       │       │       │   │   ├─ LuauInterpolatedStringExpression_content [163..169]
+ │   │       │       │       │   │   ├─ LuauStoryTextInterpolation_content [163..169]
  │   │       │       │       │   │   │   └─ LuauStoryTextLiteral [163..169]
  │   │       │       │       │   │   │       ├─ LuauStoryTextLiteral_begin [163..165]
  │   │       │       │       │   │   │       │   ├─ LuauStoryTextLiteral_begin_c1 [163..164]: "@"
@@ -308,9 +310,11 @@ sparkdown [0..360]
  │   │       │       │       │   │   │           ├─ LuauStoryTextLiteral_end_c1 [168..169]
  │   │       │       │       │   │   │           │   └─ PunctuationStringBacktickQuoteClose [168..169]: "`"
  │   │       │       │       │   │   │           └─ LuauStoryTextLiteral_end_c2 169
- │   │       │       │       │   │   └─ LuauInterpolatedStringExpression_end [169..170]
- │   │       │       │       │   │       └─ LuauInterpolatedStringExpression_end_c1 [169..170]
- │   │       │       │       │   │           └─ PunctuationBraceClose [169..170]: "}"
+ │   │       │       │       │   │   └─ LuauStoryTextInterpolation_end [169..170]
+ │   │       │       │       │   │       ├─ LuauStoryTextInterpolation_end_c1 [169..170]
+ │   │       │       │       │   │       │   └─ PunctuationBraceClose [169..170]: "}"
+ │   │       │       │       │   │       ├─ LuauStoryTextInterpolation_end_c2 170
+ │   │       │       │       │   │       └─ LuauStoryTextInterpolation_end_c3 170
  │   │       │       │       │   ├─ Space [170..171]: " "
  │   │       │       │       │   ├─ Word [171..172]: "c"
  │   │       │       │       │   ├─ Space [172..173]: " "
@@ -613,11 +617,11 @@ sparkdown [0..360]
  │   │       │       │   │   │       │   │           └─ SpanCloseMark [298..299]
  │   │       │       │   │   │       │   │               └─ SpanCloseMark_c1 [298..299]: "*"
  │   │       │       │   │   │       │   ├─ Space [299..300]: " "
- │   │       │       │   │   │       │   └─ LuauInterpolatedStringExpression [300..305]
- │   │       │       │   │   │       │       ├─ LuauInterpolatedStringExpression_begin [300..301]
- │   │       │       │   │   │       │       │   └─ LuauInterpolatedStringExpression_begin_c1 [300..301]
+ │   │       │       │   │   │       │   └─ LuauStoryTextInterpolation [300..305]
+ │   │       │       │   │   │       │       ├─ LuauStoryTextInterpolation_begin [300..301]
+ │   │       │       │   │   │       │       │   └─ LuauStoryTextInterpolation_begin_c1 [300..301]
  │   │       │       │   │   │       │       │       └─ PunctuationBraceOpen [300..301]: "{"
- │   │       │       │   │   │       │       ├─ LuauInterpolatedStringExpression_content [301..304]
+ │   │       │       │   │   │       │       ├─ LuauStoryTextInterpolation_content [301..304]
  │   │       │       │   │   │       │       │   └─ LuauAccessPath [301..304]
  │   │       │       │   │   │       │       │       ├─ LuauAccessPath_begin 301
  │   │       │       │   │   │       │       │       ├─ LuauAccessPath_content [301..304]
@@ -627,9 +631,11 @@ sparkdown [0..360]
  │   │       │       │   │   │       │       │       │               └─ LuauVariableName [301..304]: "who"
  │   │       │       │   │   │       │       │       └─ LuauAccessPath_end 304
  │   │       │       │   │   │       │       │           └─ LuauAccessPath_end_c1 304
- │   │       │       │   │   │       │       └─ LuauInterpolatedStringExpression_end [304..305]
- │   │       │       │   │   │       │           └─ LuauInterpolatedStringExpression_end_c1 [304..305]
- │   │       │       │   │   │       │               └─ PunctuationBraceClose [304..305]: "}"
+ │   │       │       │   │   │       │       └─ LuauStoryTextInterpolation_end [304..305]
+ │   │       │       │   │   │       │           ├─ LuauStoryTextInterpolation_end_c1 [304..305]
+ │   │       │       │   │   │       │           │   └─ PunctuationBraceClose [304..305]: "}"
+ │   │       │       │   │   │       │           ├─ LuauStoryTextInterpolation_end_c2 305
+ │   │       │       │   │   │       │           └─ LuauStoryTextInterpolation_end_c3 305
  │   │       │       │   │   │       └─ LuauStoryTextLiteral_end [305..306]
  │   │       │       │   │   │           ├─ LuauStoryTextLiteral_end_c1 [305..306]
  │   │       │       │   │   │           │   └─ PunctuationStringBacktickQuoteClose [305..306]: "`"

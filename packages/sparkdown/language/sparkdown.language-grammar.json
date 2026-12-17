@@ -10247,7 +10247,7 @@
           "include": "#AudioCommand"
         },
         {
-          "include": "#LuauInterpolatedStringExpression"
+          "include": "#LuauStoryTextInterpolation"
         },
         {
           "include": "#TextCommand"
@@ -10290,7 +10290,7 @@
           "include": "#AudioCommand"
         },
         {
-          "include": "#LuauInterpolatedStringExpression"
+          "include": "#LuauStoryTextInterpolation"
         },
         {
           "include": "#TextCommand"
@@ -28945,6 +28945,57 @@
           "patterns": [
             {
               "include": "#OptionalWhitespace"
+            }
+          ]
+        }
+      }
+    },
+    "LuauStoryTextInterpolation": {
+      "tag": "meta",
+      "name": "meta.template.expression.luau",
+      "contentName": "meta.embedded.line.luau",
+      "brackets": true,
+      "begin": "([{])(?![}])",
+      "beginCaptures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#PunctuationBraceOpen"
+            }
+          ]
+        }
+      },
+      "patterns": [
+        {
+          "include": "#LuauExpression"
+        },
+        {
+          "include": "#ExtraWhitespace"
+        },
+        {
+          "include": "#LuauUnreadToken"
+        }
+      ],
+      "end": "([}])|((?:[^\\S\\n\\r])*)((?:(?:\"(?:(?:(?:\\\\z(?![ \\t\\v\\f]*$)|\\\\[^z\\r\\n])|[^\"\\\\\\r\\n])*)|'(?:(?:(?:\\\\z(?![ \\t\\v\\f]*$)|\\\\[^z\\r\\n])|[^'\\\\\\r\\n])*)|`(?:(?:(?:\\\\z(?![ \\t\\v\\f]*$)|\\\\[^z\\r\\n])|(?:[{](?:(?:\"(?:(?:\\\\.|[^\"\\\\\\r\\n])*)\")|(?:'(?:(?:\\\\.|[^'\\\\\\r\\n])*)')|(?:`(?:(?:\\\\.|[^`\\\\\\r\\n])*)`)|[^{}`\"'\\[\\r\\n-]|\\[(?![\\[=])|-(?!-))*[}])|[^`{\\\\\\r\\n])*))$))|(?=(?:[^\\S\\n\\r])*(?:(?:(?:end|else|elseif|until)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))|[)\\]]))|$",
+      "endCaptures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#PunctuationBraceClose"
+            }
+          ]
+        },
+        "2": {
+          "patterns": [
+            {
+              "include": "#ExtraWhitespace"
+            }
+          ]
+        },
+        "3": {
+          "patterns": [
+            {
+              "include": "#LuauString"
             }
           ]
         }

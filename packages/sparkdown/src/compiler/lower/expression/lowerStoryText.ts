@@ -12,7 +12,7 @@ import {
 } from "../utils/displaySpans";
 import { PartsExpression, pieceObjects, valueObjects } from "../utils/partObjects";
 
-export const STORY_TEXT_INTERPOLATION = "LuauInterpolatedStringExpression";
+export const STORY_TEXT_INTERPOLATION = "LuauStoryTextInterpolation";
 
 const isInterpolation = (node: SyntaxNode): boolean => node.name === STORY_TEXT_INTERPOLATION;
 

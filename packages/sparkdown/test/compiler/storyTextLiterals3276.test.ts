@@ -58,6 +58,41 @@ describe("a story-text literal's markup is checked as a story line's is (I-3276)
     const messages = (compile(source).diagnostics?.[URI] ?? []).map(messageOf);
     expect(messages).toContain("Malformed story text; did you forget to add a '`'?");
   });
+
+  const reported = (source: string) =>
+    (compile(source).diagnostics?.[URI] ?? []).map(
+      (d) => `${d.range.start.line}:${d.range.start.character}-${d.range.end.line}:${d.range.end.character} ${messageOf(d)}`,
+    );
+
+  test.each([
+    ["before the closing backtick", "@`*Hi*, {who`", ["1:24-1:28 Malformed interpolated string; did you forget to add a '}'?"]],
+    ["after an operator, before the closing backtick", "@`*Hi {who*`", ["1:22-1:27 Malformed interpolated string; did you forget to add a '}'?"]],
+    ["at a closer that is no brace", "@`Hi {f(who]} there`", ["1:21-1:27 Malformed interpolated string; did you forget to add a '}'?"]],
+    [
+      "with no closing backtick",
+      "@`*Hi*, {who",
+      ["1:16-1:28 Malformed story text; did you forget to add a '`'?", "1:24-1:28 Malformed interpolated string; did you forget to add a '}'?"],
+    ],
+  ])("an unclosed interpolation %s is reported on its line, and the lines after it read as written", (_where, literal, errors) => {
+    const source = `scene start\n  & local msg = ${literal}\n  {msg}\n  After.\nend\n`;
+    expect(reported(source).sort()).toEqual(errors.sort());
+  });
+
+  test("an interpolation's `if` with no `else` is refused, since the literal holds expressions and not a line's inline conditional", () => {
+    expect(reported('scene start\n  & local c = true\n  & local msg = @`x {if c then "a"} y`\n  {msg}\nend\n')).toEqual([
+      "2:21-2:23 Expected 'else' when parsing if then else expression",
+    ]);
+  });
+
+  test.each([
+    ["double quotes", '@"*Hi*"'],
+    ["single quotes", "@'*Hi*'"],
+    ["a space before the backtick", "@ `*Hi*`"],
+  ])("an @ before %s says how story text is written", (_mistake, written) => {
+    const errors = reported(`scene start\n  & local msg = ${written}\n  After.\nend\n`);
+    expect(errors).toContain("1:16-1:17 Story text is written @`...`, with its backtick right after the @");
+    expect(errors.filter((error) => error.includes("Attribute"))).toEqual([]);
+  });
 });
 
 describe("a story-text literal's type is StoryText (I-3276)", () => {
@@ -105,6 +140,18 @@ describe("a define field written as a literal is story text in the program's con
     );
     expect(errorsOf(program)).toContain("Property story text cannot contain any logic.");
     expect(storyTextOf(nameOf(program, "lee"))).toBeUndefined();
+  });
+
+  const MIA = ["define character.mia {", "  name = @`<color=red>Mia</color>`", "}"];
+
+  test("an alias that is the shown text of the character's own name is refused, as one equal to a string name is", () => {
+    const program = compile([...MIA.slice(0, 2), '  aliases = { "Mia" }', "}", "scene start", "  Hi.", "end", ""].join("\n"));
+    expect(errorsOf(program)).toEqual(["`Mia` already names this character, so it cannot be one of its aliases"]);
+  });
+
+  test("a cue written as the shown text of a story-text name finds its character", () => {
+    const program = compile([...MIA, "scene start", "  Mia:", "    Hi.", "end", ""].join("\n"));
+    expect((program.diagnostics?.[URI] ?? []).map(messageOf)).toEqual([]);
   });
 });
 

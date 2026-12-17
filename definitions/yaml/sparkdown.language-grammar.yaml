@@ -6041,7 +6041,7 @@ repository:
       - { include: "#Escape" }
       - { include: "#ImageCommand" }
       - { include: "#AudioCommand" }
-      - { include: "#LuauInterpolatedStringExpression" }
+      - { include: "#LuauStoryTextInterpolation" }
       - { include: "#TextCommand" }
       - { include: "#StoryTextUnderline" }
       - { include: "#StoryTextBold" }
@@ -6057,7 +6057,7 @@ repository:
       - { include: "#Escape" }
       - { include: "#ImageCommand" }
       - { include: "#AudioCommand" }
-      - { include: "#LuauInterpolatedStringExpression" }
+      - { include: "#LuauStoryTextInterpolation" }
       - { include: "#TextCommand" }
 
   # lookaround: as Underline's, in a story-text literal, whose end (STORY_TEXT_SPAN_END)

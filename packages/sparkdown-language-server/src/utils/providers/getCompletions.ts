@@ -1,4 +1,5 @@
 import { isExplicitRuleName } from "@impower/sparkdown/src/compiler/utils/explicitRuleNames";
+import { nameText } from "@impower/sparkdown/src/compiler/utils/cueCharacter";
 import GRAMMAR_DEFINITION from "@impower/sparkdown/language/sparkdown.language-grammar.json";
 import { resolveAttributes, type AttributeVocabulary } from "@impower/sparkdown/src/attributes";
 import { SparkdownAnnotations } from "@impower/sparkdown/src/compiler/classes/SparkdownCombinedAnnotator";
@@ -778,7 +779,7 @@ const cueBeingTyped = (text: string, program: SparkProgram | undefined) =>
     ([name, character]) =>
       !name.startsWith("$") &&
       (name === text ||
-        character?.name === text ||
+        nameText(character?.name) === text ||
         (Array.isArray(character?.aliases) &&
           character.aliases.includes(text))),
   );
