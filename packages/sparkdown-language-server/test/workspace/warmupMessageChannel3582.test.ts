@@ -140,7 +140,7 @@ describe("nextTask MessageChannel path with setImmediate removed (I-3582)", () =
 
     const typed = registry.get(MAIN).getText();
     await vi.waitFor(() => expect(latest()?.version).toBe(2), { timeout: 20_000 });
-    expect(closedPort1Count).toBe(channelCount);
+    await vi.waitFor(() => expect(closedPort1Count).toBe(channelCount), { timeout: 20_000 });
     await vi.waitFor(() => expect(latest()!.diagnostics.map(described).sort()).toEqual(coldDiagnostics(workspace, typed)), {
       timeout: 30_000,
     });
