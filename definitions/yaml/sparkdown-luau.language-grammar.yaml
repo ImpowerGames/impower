@@ -3560,6 +3560,7 @@ repository:
           - { include: "#OptionalWhitespace" }
       3:
         patterns:
+          - { include: "#LuauNewKindPrefix" }
           - { include: "#LuauNewClassName" }
 
   LuauNewKeyword:
@@ -3567,10 +3568,25 @@ repository:
     name: keyword.control.new.luau
     match: (new){{LUAU_NAME_END}}
 
+  LuauNewKindPrefix:
+    match: ({{LUAU_IDENTIFIER}})([.])
+    captures:
+      1:
+        patterns:
+          - { include: "#LuauNewKindName" }
+      2:
+        patterns:
+          - { include: "#LuauAccessorOperator" }
+
+  LuauNewKindName:
+    tag: typeName
+    name: entity.name.type.new.kind.luau
+    match: ({{LUAU_IDENTIFIER}})
+
   LuauNewClassName:
     tag: typeName
     name: entity.name.type.new.luau
-    match: ({{LUAU_DEFINE_HEADER_NAME}})
+    match: ({{LUAU_IDENTIFIER}})
 
   LuauDefineKeyword:
     tag: controlKeyword

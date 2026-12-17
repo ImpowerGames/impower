@@ -123,6 +123,14 @@ host_record(new companion())
     expect(duplicates.every(([line, , message]) => line === 2 && !String(message).includes("$"))).toBe(true);
   });
 
+  test("new KIND.NAME() makes the kind a type name and leaves the define's name free", () => {
+    const shadow = (source: string) =>
+      compile(source).diagnostics.filter((d) => d.message.includes("bare name now refers to this variable"));
+    const make = `define character.left { }\n\nfunction f()\n  return new character.left()\nend\n`;
+    expect(shadow(`${make}store left = 1\n${run("")}`)).toEqual([]);
+    expect(shadow(`define pet { }\n\ndefine pet.cat { }\n\nfunction f()\n  return new pet.cat()\nend\nstore pet = 1\n${run("")}`)).toHaveLength(1);
+  });
+
   test("new takes KIND.NAME for a kinded define", () => {
     const { diagnostics } = compile(`${COMPANION}${run(`
 local pal = new character.companion()

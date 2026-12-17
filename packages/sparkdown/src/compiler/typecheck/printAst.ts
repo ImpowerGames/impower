@@ -290,7 +290,7 @@ class Printer {
     } else if (node instanceof AstExprSparkdownSequentialAlternator) {
       this.line(depth, `SparkdownSequentialAlternator ${node.source.name}`);
     } else if (node instanceof AstExprSparkdownNew) {
-      this.line(depth, `SparkdownNew ${node.className}${node.hasArgs ? " call" : ""}`);
+      this.line(depth, `SparkdownNew ${node.kindName ? `${node.kindName}.` : ""}${node.className}${node.hasArgs ? " call" : ""}`);
       for (const a of node.args) this.node(a, d);
     } else if (node instanceof AstExprSparkdownCallShorthand) {
       this.line(depth, "SparkdownCallShorthand");

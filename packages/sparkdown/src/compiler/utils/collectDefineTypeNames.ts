@@ -43,14 +43,14 @@ export function collectDefineTypeNameOccurrences(
       }
       if (
         nodeRef.name === "LuauDefineKindName" ||
-        nodeRef.name === "LuauNewClassName"
+        nodeRef.name === "LuauNewKindName" ||
+        (nodeRef.name === "LuauNewClassName" &&
+          nodeRef.node.prevSibling?.name !== "LuauNewKindPrefix")
       ) {
-        const name = read(nodeRef.from, nodeRef.to).trim();
-        const dot = name.indexOf(".");
         occurrences.push({
           from: nodeRef.from,
           to: nodeRef.to,
-          name: dot < 0 ? name : name.slice(0, dot),
+          name: read(nodeRef.from, nodeRef.to).trim(),
         });
       }
       return undefined;
