@@ -3,6 +3,7 @@ import {
   type SceneAssetCapture,
   type SceneBeat,
 } from "../compiler/types/SceneAssets";
+import { evaluatedIn, type PassWork } from "../compiler/utils/passWork";
 import { scanCompiledDirective, type ScannedTexts } from "../compiler/utils/scanAssetDirectives";
 import { CALL_TUNNEL, Op, RunKind, auxOf, flagsOf, opOf } from "./ProgramInstructions";
 import type { ProgramRoot, SequenceRow } from "./ProgramRoot";
@@ -281,7 +282,7 @@ export const captureProgramAssets = (
   texts?: CaptureWork,
   scannedTexts?: ScannedTexts,
   previous?: CapturedProgramAssets,
-  scenes?: CaptureWork,
+  scenes?: PassWork,
 ): CapturedProgramAssets => {
   const captures = new Map<string, SceneAssetCapture>();
   const flows = new Map<string, CapturedFlow>();
@@ -507,7 +508,7 @@ export const captureProgramAssets = (
     captures.set(name, capture);
     flows.set(name, { rows, bodies, stores });
     if (scenes) {
-      scenes.evaluated += 1;
+      evaluatedIn(scenes, rows[0]!.uri);
     }
     const keys = new Map<SceneBeat, [number, number, number]>();
     for (const beat of capture.beats) {

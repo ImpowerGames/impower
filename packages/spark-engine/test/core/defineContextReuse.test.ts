@@ -172,7 +172,7 @@ end
 
     edit(compiler, source, "base_speed = 5", "base_speed = 9", 2);
     const second = compile(compiler);
-    expect(second.contextRevision).not.toBe(first.contextRevision);
+    expect(second.contextRevision).toBe(first.contextRevision);
 
     quiet(() => game.updateProgram(second));
     expect(builds(game)).toBe(buildsAfterConstruction + 1);

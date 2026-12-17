@@ -113,7 +113,7 @@ describe("project results reused across edits keep their inputs whole (#3393)", 
     expect(shown(program)).toEqual(fresh(session.text()));
   });
 
-  test("a story edit reuses the style images when a style reads a variable, and a change to that variable finds them again", () => {
+  test("a story edit reuses the style images when a style reads a variable, and a change to that variable finds again the images of the one style that reads it", () => {
     const session = openProject(
       ["scene main", "  A CRASH of thunder.", "end", ""].join("\n"),
       ['const pic = "bg"', "", "define style.card {", "  image = pic", "}", "", "define style.other {", '  color = "red"', "}", ""].join("\n"),
@@ -127,7 +127,7 @@ describe("project results reused across edits keep their inputs whole (#3393)", 
     expect(session.compiler.validationWorkStats["populateStyleImages"]).toMatchObject({ evaluated: 0, reused: coldWork.evaluated });
     session.replace('"bg"', '"none"', DEFINITIONS);
     const changed = session.compile();
-    expect(session.compiler.validationWorkStats["populateStyleImages"]!.evaluated).toBe(coldWork.evaluated);
+    expect(session.compiler.validationWorkStats["populateStyleImages"]!.evaluated).toBe(1);
     expect(changed.styleImages?.["card"]).toEqual({});
   });
 
