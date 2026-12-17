@@ -1,4 +1,4 @@
-import { compiledAncestor } from "@impower/sparkdown/src/compiler/morph/collectMorphDiagnostics";
+import { compiledAncestorThrough, contextMorphLookups } from "@impower/sparkdown/src/compiler/morph/collectMorphDiagnostics";
 import {
   groupHasState,
   morphImageLabels,
@@ -107,13 +107,14 @@ export function getMorphCompletions(
   const inRest = path[0] === "rest" && path.length === 2;
   const container = inKeyframe || inRest ? path[path.length - 1]! : undefined;
   if (container) driven.add(container);
+  const lookups = contextMorphLookups(context);
   const morphs = (context["morph"] ?? {}) as Record<string, any>;
-  let keyframeStruct: Record<string, unknown> | undefined = braces?.keyframes ? compiledAncestor(context, block.name)?.struct : undefined;
+  let keyframeStruct: Record<string, unknown> | undefined = braces?.keyframes ? compiledAncestorThrough(lookups, block.name)?.struct : undefined;
   const seen = new Set<string>();
   let ancestor: string | undefined = morphs[block.name]?.$extends;
   while (typeof ancestor === "string" && !seen.has(ancestor)) {
     seen.add(ancestor);
-    const found = compiledAncestor(context, ancestor);
+    const found = compiledAncestorThrough(lookups, ancestor);
     if (!found) break;
     const struct = found.struct as Record<string, any>;
     for (const group of morphRequirements(struct).groups.keys()) {
@@ -136,9 +137,9 @@ export function getMorphCompletions(
     if (braces?.parent !== undefined) {
       if (braces.parent === null) return false;
       if (braces.parentTrigger !== undefined) return braces.parentTrigger === "change";
-      return isChangeMorph(compiledAncestor(context, braces.parent)?.struct);
+      return isChangeMorph(compiledAncestorThrough(lookups, braces.parent)?.struct);
     }
-    return isChangeMorph(compiledAncestor(context, block.name)?.struct);
+    return isChangeMorph(compiledAncestorThrough(lookups, block.name)?.struct);
   };
   const changeKeyframes = path[0] === "keyframes" && changeMorph();
   const candidates = changeKeyframes

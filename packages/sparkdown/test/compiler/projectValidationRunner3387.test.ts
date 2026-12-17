@@ -3,6 +3,7 @@ import { NodeSet, NodeType, Tree } from "@lezer/common";
 import { describe, expect, test, vi } from "vitest";
 import {
   ProjectValidationRunner,
+  evaluationName,
   READ_ENTRY,
   READ_GET,
   READ_HAS,
@@ -324,7 +325,7 @@ describe("ProjectValidationRunner (#3387)", () => {
     expect(checks).toBe(0);
     expect(previewed.placed).toEqual([]);
     expect(target.owners).toEqual(["bunny"]);
-    expect(runner.evaluations.map((e) => (e.kind === "table" ? e.table.name : e.validator.name))).toEqual(["testAliasOwners"]);
+    expect(runner.evaluations.map(evaluationName)).toEqual(["testAliasOwners"]);
     expect(sameLeaves(before, runner.snapshot())).toEqual([]);
 
     const resumed = run(runner, parts, context);

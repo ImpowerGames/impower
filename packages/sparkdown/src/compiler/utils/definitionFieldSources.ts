@@ -668,7 +668,7 @@ function planReset(document: SparkdownDocument, body: Body, path: readonly strin
   while (level > 0 && chain[level]!.entries.every((entry) => entry.key === chain[level]!.key)) {
     const parent = chain[level - 1]!;
     if (parent.list) break;
-    if (parent.close === undefined && parent.entries.filter((entry) => entry.key === parent.key).length > 1) break;
+    if (level === 1 && parent.entries.filter((entry) => entry.key === parent.key).length > 1) break;
     const table = parent.entries[lastIndexOfKey(parent.entries, parent.key)]!.value;
     if (!isContainer(table)) break;
     const inside = chain[level]!.entries;
