@@ -1,3 +1,4 @@
+import { corpusScripts } from "@impower/sparkdown/test/corpus/caseFiles";
 import { execFileSync } from "child_process";
 import { readFileSync } from "fs";
 import { dirname, join, resolve } from "path";
@@ -21,21 +22,8 @@ const scripts = new Map<string, () => string>(
   gitFiles("*.sd").map((path) => [path, () => readFileSync(join(REPO, path), "utf8")]),
 );
 
-for (const area of gitFiles("corpus/cases/*.jsonl")) {
-  let name = "";
-  for (const line of readFileSync(join(REPO, area), "utf8").split("\n")) {
-    if (line === "") {
-      continue;
-    }
-    const entry = JSON.parse(line) as { case?: string; edit?: string; file?: string; text?: string };
-    if (entry.case !== undefined) {
-      name = entry.case;
-    } else if (entry.file?.endsWith(".sd") && entry.text !== undefined) {
-      const text = entry.text;
-      const where = entry.edit === undefined ? entry.file : `edits/${entry.edit}/${entry.file}`;
-      scripts.set(`${area} ${name}/${where}`, () => text);
-    }
-  }
+for (const script of corpusScripts(join(REPO, "corpus"))) {
+  scripts.set(`corpus/${script.path}`, () => script.text);
 }
 
 const tracked = [...scripts.keys()];

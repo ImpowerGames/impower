@@ -303,6 +303,13 @@ describe("reading a case from its area's file", () => {
     expect(caseLinesOf(read)[0]).toBe('{"case":"a-case","marks":{"area":"saves","layer":"story"}}');
   });
 
+  test("refuses to write a case whose expected records and steps differ in number", () => {
+    const read = parseCase(REF, filesOf([{ op: "createVm" }], [CREATED]));
+    const message = "saves/a-case holds 1 steps and 2 expected records, and a case holds one record for each step.";
+    expect(() => caseLinesOf({ ...read, expected: [...read.expected, read.expected[0]!] })).toThrow(message);
+    expect(() => caseLinesOf({ ...read, expected: [] })).toThrow("saves/a-case holds 1 steps and 0 expected records");
+  });
+
   test("refuses a blank line in the area's file, naming the line as it stands in the file", () => {
     const text = filesOf([{ op: "createVm" }], [CREATED]);
     expect(() => parseCase(REF, `${text}\n`)).toThrow("cases/saves.jsonl line 4 is blank");
@@ -401,7 +408,7 @@ describe("reading a case from its area's file", () => {
     expect(() => parseCase(REF, filesOf([{ op: "createVm" }], [CREATED], [{ file: "notes.sd", text: "\ud800\n" }]))).toThrow(
       "cases/saves.jsonl line 3 holds a string with a lone UTF-16 surrogate",
     );
-    expect(() => parseCase(REF, filesOf([{ op: "createVm" }], [CREATED], [{ file: "notes.sd", text: "﻿scene notes\nend\n" }]))).toThrow(
+    expect(() => parseCase(REF, filesOf([{ op: "createVm" }], [CREATED], [{ file: "notes.sd", text: "\ufeffscene notes\nend\n" }]))).toThrow(
       "saves/a-case/notes.sd begins with a byte order mark",
     );
   });

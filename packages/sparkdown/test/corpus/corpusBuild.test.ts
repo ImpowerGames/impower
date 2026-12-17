@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { packCorpus } from "../../scripts/corpusBuild";
 import { BuiltProgram } from "./BuiltProgram";
-import { listCases, readCase, readExemptions, writeCase } from "./caseFiles";
+import { listAreas, readArea, readCase, readExemptions, writeCase } from "./caseFiles";
 import { caseIdOf, MAIN_FILE, type CorpusCase, type Files, type Step } from "./caseFormat";
 import { CasePlayer } from "./CasePlayer";
 import { CaseProgram } from "./CaseProgram";
@@ -223,13 +223,12 @@ describe("the packed-program command", () => {
 
   test("writes, for every case of the corpus, the files a runner with no compiler replays it from", () => {
     const build = join(scratch, "whole");
-    const cases = listCases(CORPUS_ROOT);
+    const cases = listAreas(CORPUS_ROOT).flatMap((area) => readArea(CORPUS_ROOT, area));
     const exemptions = readExemptions(CORPUS_ROOT);
     expect(packCorpus(CORPUS_ROOT, build).cases).toBe(cases.length);
-    for (const ref of cases) {
-      const corpusCase = readCase(CORPUS_ROOT, ref);
-      const built = new BuiltProgram(join(build, ref.area, ref.name), new Set(corpusCase.project.keys()));
-      const exemption = exemptions.get(caseIdOf(ref));
+    for (const corpusCase of cases) {
+      const built = new BuiltProgram(join(build, corpusCase.area, corpusCase.name), new Set(corpusCase.project.keys()));
+      const exemption = exemptions.get(caseIdOf(corpusCase));
       if (exemption) {
         replayExemptedCase(corpusCase, exemption, built);
       } else {

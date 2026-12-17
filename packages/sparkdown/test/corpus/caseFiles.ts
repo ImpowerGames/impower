@@ -735,15 +735,22 @@ const textOfBlocks = (blocks: readonly { readonly lines: readonly NumberedLine[]
 export const parseArea = (area: string, text: string): CorpusCase[] =>
   blocksOf(area, text).map((block) => parseCaseLines(area, block.lines));
 
-export const caseLinesOf = (corpusCase: CorpusCase): string[] => [
-  JSON.stringify({ case: corpusCase.name, marks: corpusCase.marks }),
-  ...[...byPath(corpusCase.project)].map(([path, text]) => JSON.stringify({ file: path, text })),
-  ...[...byPath(corpusCase.edits)].flatMap(([edit, files]) =>
-    [...byPath(files)].map(([path, text]) => JSON.stringify({ edit, file: path, text })),
-  ),
-  ...[...byPath(corpusCase.saves ?? [])].map(([save, text]) => JSON.stringify({ save, text })),
-  ...corpusCase.steps.map((step, index) => JSON.stringify({ step, expected: corpusCase.expected[index] })),
-];
+export const caseLinesOf = (corpusCase: CorpusCase): string[] => {
+  if (corpusCase.expected.length !== corpusCase.steps.length) {
+    throw new Error(
+      `${caseIdOf(corpusCase)} holds ${corpusCase.steps.length} steps and ${corpusCase.expected.length} expected records, and a case holds one record for each step.`,
+    );
+  }
+  return [
+    JSON.stringify({ case: corpusCase.name, marks: corpusCase.marks }),
+    ...[...byPath(corpusCase.project)].map(([path, text]) => JSON.stringify({ file: path, text })),
+    ...[...byPath(corpusCase.edits)].flatMap(([edit, files]) =>
+      [...byPath(files)].map(([path, text]) => JSON.stringify({ edit, file: path, text })),
+    ),
+    ...[...byPath(corpusCase.saves ?? [])].map(([save, text]) => JSON.stringify({ save, text })),
+    ...corpusCase.steps.map((step, index) => JSON.stringify({ step, expected: corpusCase.expected[index] })),
+  ];
+};
 
 export const readBack = (corpusCase: CorpusCase): CorpusCase => {
   const read = parseArea(corpusCase.area, `${caseLinesOf(corpusCase).join("\n")}\n`);
@@ -804,12 +811,26 @@ export const listCases = (corpusRoot: string): CaseRef[] =>
   listAreas(corpusRoot).flatMap((area) => [...readAreaMarks(corpusRoot, area).keys()].map((name) => ({ area, name })));
 
 export const readCase = (corpusRoot: string, ref: CaseRef): CorpusCase => {
-  const found = readArea(corpusRoot, ref.area).find((corpusCase) => corpusCase.name === ref.name);
-  if (!found) {
+  const text = readAreaText(corpusRoot, ref.area);
+  const block = text === null ? undefined : blocksOf(ref.area, text).find((candidate) => candidate.name === ref.name);
+  if (!block) {
     throw new Error(`The corpus holds no case ${caseIdOf(ref)}.`);
   }
-  return found;
+  return parseCaseLines(ref.area, block.lines);
 };
+
+export const corpusScripts = (corpusRoot: string): { path: string; text: string }[] =>
+  listAreas(corpusRoot).flatMap((area) =>
+    readArea(corpusRoot, area).flatMap((corpusCase) => {
+      const at = `${areaFileOf(area)} ${corpusCase.name}`;
+      return [
+        ...[...byPath(corpusCase.project)].map(([path, text]) => ({ path: `${at}/${path}`, text })),
+        ...[...byPath(corpusCase.edits)].flatMap(([edit, files]) =>
+          [...byPath(files)].map(([path, text]) => ({ path: `${at}/edits/${edit}/${path}`, text })),
+        ),
+      ].filter((script) => script.path.endsWith(".sd"));
+    }),
+  );
 
 export const caseExists = (corpusRoot: string, ref: CaseRef): boolean =>
   readAreaMarks(corpusRoot, ref.area).has(ref.name);

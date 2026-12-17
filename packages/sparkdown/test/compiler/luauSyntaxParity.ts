@@ -24,7 +24,7 @@ import { rangeContains } from "../../src/compiler/utils/rangeContains";
 import { isStartSceneMessage } from "../../src/compiler/utils/startScene";
 import { cutIslands } from "../../src/compiler/utils/storyIslands";
 import { STORE_SYNTAX } from "../../src/compiler/validators/syntax/storeSyntax";
-import { listCases, readCase } from "../corpus/caseFiles";
+import { listAreas, readArea } from "../corpus/caseFiles";
 import { MAIN_FILE } from "../corpus/caseFormat";
 import { CORPUS_ROOT } from "../corpus/corpusRoot";
 
@@ -46,12 +46,11 @@ const CORPUS_PROJECT_URI = "inmemory:///";
 const BUILTINS_PRELUDE_URI = "file:///__builtins__.sd";
 
 export function corpusCompiles(): BaselineCompile[] {
-  return listCases(CORPUS_ROOT).map((ref) => {
-    const corpusCase = readCase(CORPUS_ROOT, ref);
+  return listAreas(CORPUS_ROOT).flatMap((area) => readArea(CORPUS_ROOT, area)).map((corpusCase) => {
     const files = [...corpusCase.project]
       .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
       .map(([path, text]): BaselineFile => [`${CORPUS_PROJECT_URI}${path}`, path.replace(/\.[^./]*$/, ""), path.split(".").at(-1)!, "sparkdown", 1, text]);
-    return { name: `${ref.area}/${ref.name}`, files, entry: `${CORPUS_PROJECT_URI}${MAIN_FILE}` };
+    return { name: `${corpusCase.area}/${corpusCase.name}`, files, entry: `${CORPUS_PROJECT_URI}${MAIN_FILE}` };
   });
 }
 
