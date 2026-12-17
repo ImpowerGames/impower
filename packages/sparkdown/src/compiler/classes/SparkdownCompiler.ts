@@ -628,6 +628,56 @@ interface KeptResults {
   styleImages?: { styles: object | undefined; variables: string; roots: readonly unknown[]; found: ReturnType<typeof collectStyleImages> };
 }
 
+interface ContextKeySpan {
+  uri: string;
+  from: number;
+  to: number;
+}
+
+function commonPrefixLength(a: string | undefined, b: string | undefined): number {
+  if (a === undefined || b === undefined) {
+    return 0;
+  }
+  if (a === b) {
+    return a.length;
+  }
+  const length = Math.min(a.length, b.length);
+  let i = 0;
+  while (i < length && a.charCodeAt(i) === b.charCodeAt(i)) {
+    i++;
+  }
+  return i;
+}
+
+function sameNameReads(a: ReadonlyMap<string, boolean> | undefined, b: ReadonlyMap<string, boolean> | undefined): boolean {
+  if ((a?.size ?? 0) !== (b?.size ?? 0)) {
+    return false;
+  }
+  for (const [name, found] of a ?? []) {
+    if (b!.get(name) !== found) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function sameLoweringReads(a: CompiledBlock, b: CompiledBlock): boolean {
+  const readsA = a.reads ?? [];
+  const readsB = b.reads ?? [];
+  return (
+    sameNameReads(a.globalCallableReads, b.globalCallableReads) &&
+    sameNameReads(a.defineTypeReads, b.defineTypeReads) &&
+    readsA.length === readsB.length &&
+    readsA.every(
+      (read, i) =>
+        read.kind === readsB[i]!.kind &&
+        read.value === readsB[i]!.value &&
+        read.node === readsB[i]!.node &&
+        read.at === readsB[i]!.at,
+    )
+  );
+}
+
 export class SparkdownCompiler {
   protected _profilerId?: string;
   get profilerId() {
@@ -674,6 +724,8 @@ export class SparkdownCompiler {
   protected _contextBase?: {
     uri: string;
     ids: object[];
+    spans: ContextKeySpan[];
+    sources: Map<string, string>;
     filesEpoch: number;
     configKey: string;
     hasDefineBindings: boolean;
@@ -683,6 +735,7 @@ export class SparkdownCompiler {
   };
   protected _contextContributions?: Array<{ [type: string]: { [name: string]: any } }>;
   protected _contextKeyIds?: object[];
+  protected _contextKeySpans?: ContextKeySpan[];
   protected _contextLayerTypes?: Set<string>;
   protected _preludeSparkle = new WeakMap<object, object>();
   protected _authoredContexts = new WeakMap<object, { [type: string]: { [name: string]: any } }>();
@@ -1700,6 +1753,7 @@ export class SparkdownCompiler {
     this._memoCandidates = new Map();
     this._contextContributions = [];
     this._contextKeyIds = [];
+    this._contextKeySpans = [];
     this._variableLiterals = new Map();
     this._styleVariables = new Map();
     this._contextLayerTypes = new Set();
@@ -2384,7 +2438,7 @@ export class SparkdownCompiler {
             this._censusEntries?.push(`${uri}|${name}`);
           }
           if (scan.disqualifies) {
-            this._contextKeyIds?.push(block);
+            this.noteContextKey(block, uri, rec.from, rec.to);
           }
         }
         if (this._prevCompilationIds && !this._prevCompilationIds.has(block)) {
@@ -2835,10 +2889,10 @@ export class SparkdownCompiler {
         if (!sparkleCollides) {
           this._contextContributions?.push(context);
         }
-        this._contextKeyIds?.push(compiledBlock);
+        this.noteContextKey(compiledBlock, uri, rec.from, rec.to);
       }
       if (sparkle && !this._injectingPrelude) {
-        this._contextKeyIds?.push(compiledBlock);
+        this.noteContextKey(compiledBlock, uri, rec.from, rec.to);
         const stamped = this._sparkleSpanOffset.get(sparkle) ?? {
           line: 0,
           from: 0,
@@ -2864,7 +2918,7 @@ export class SparkdownCompiler {
         }
       }
       if (defaultDefinitions && !this._injectingPrelude) {
-        this._contextKeyIds?.push(compiledBlock);
+        this.noteContextKey(compiledBlock, uri, rec.from, rec.to);
         for (const [type, struct] of Object.entries(defaultDefinitions)) {
           state.defaultDefinitions ??= {};
           state.defaultDefinitions[type] ??= struct;
@@ -4096,9 +4150,40 @@ export class SparkdownCompiler {
     const uri = program.uri;
     profile("start", this._profilerId, "buildContext", uri);
     const ids = this._contextKeyIds ?? [];
+    const spans = this._contextKeySpans ?? [];
+    const sources = new Map<string, string>();
+    for (const span of spans) {
+      if (!sources.has(span.uri)) {
+        const text = this.documents.get(span.uri)?.getText();
+        if (text !== undefined) {
+          sources.set(span.uri, text);
+        }
+      }
+    }
     const configKey = `${!!this._config.useBuiltinsPrelude}|${!!this._config
       .stripImageData}`;
     const cached = this._contextBase;
+    const unchangedBefore = new Map<string, number>();
+    const recompiledAlike = (i: number) => {
+      const before = cached!.spans[i];
+      const after = spans[i];
+      if (
+        before === undefined ||
+        after === undefined ||
+        before.uri !== after.uri ||
+        before.from !== after.from ||
+        before.to !== after.to ||
+        !sameLoweringReads(cached!.ids[i] as CompiledBlock, ids[i] as CompiledBlock)
+      ) {
+        return false;
+      }
+      let unchanged = unchangedBefore.get(after.uri);
+      if (unchanged === undefined) {
+        unchanged = commonPrefixLength(cached!.sources.get(after.uri), sources.get(after.uri));
+        unchangedBefore.set(after.uri, unchanged);
+      }
+      return after.to <= unchanged;
+    };
     const reusable =
       cached !== undefined &&
       cached.uri === uri &&
@@ -4106,9 +4191,9 @@ export class SparkdownCompiler {
       cached.configKey === configKey &&
       (cached.hasDefineBindings || program.defineBindings === undefined) &&
       cached.ids.length === ids.length &&
-      cached.ids.every((id, i) => id === ids[i]);
+      cached.ids.every((id, i) => id === ids[i] || recompiledAlike(i));
     if (!reusable) {
-      this.buildContextBase(state, program, ids, configKey);
+      this.buildContextBase(state, program, ids, spans, sources, configKey);
     }
     const base = this._contextBase!;
     const contextWork = this._passWork.pass("buildContext", "keys");
@@ -4153,6 +4238,11 @@ export class SparkdownCompiler {
     profile("end", this._profilerId, "buildContext", uri);
   }
 
+  protected noteContextKey(block: object, uri: string, from: number, to: number) {
+    this._contextKeyIds?.push(block);
+    this._contextKeySpans?.push({ uri, from, to });
+  }
+
   protected keepLayeredTypes(
     base: { [type: string]: { [name: string]: any } },
     layer: { [type: string]: { [name: string]: any } },
@@ -4186,6 +4276,8 @@ export class SparkdownCompiler {
     state: SparkdownCompilerState,
     program: SparkProgram,
     ids: object[],
+    spans: ContextKeySpan[],
+    sources: Map<string, string>,
     configKey: string,
   ) {
     const uri = program.uri;
@@ -4233,6 +4325,8 @@ export class SparkdownCompiler {
     this._contextBase = {
       uri,
       ids: ids.slice(),
+      spans: spans.slice(),
+      sources,
       filesEpoch: this._filesEpoch,
       configKey,
       hasDefineBindings: program.defineBindings !== undefined,
