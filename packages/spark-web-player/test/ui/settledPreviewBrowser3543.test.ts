@@ -36,20 +36,20 @@ layout action in textbox {
   action #clear { text }
 }
 
-style frame {
-  width = 400px
-  padding = 8px
-  font-size = 16px
-  line-height = 20px
-  background-color = rgb(0, 0, 255)
-  transition = background-color 0.4s linear
-  @showing(action) { background-color = rgb(255, 0, 0) }
+define style.frame {
+  width = "400px"
+  padding = "8px"
+  font_size = "16px"
+  line_height = "20px"
+  background_color = "rgb(0, 0, 255)"
+  transition = "background-color 0.4s linear"
+  (@showing(action)) { background_color = "rgb(255, 0, 0)" }
 }
 
-style character_name {
+define style.character_name {
   opacity = 0.5
-  transition = opacity 0.4s linear
-  @showing(dialogue) { opacity = 1 }
+  transition = "opacity 0.4s linear"
+  (@showing(dialogue)) { opacity = 1 }
 }
 
 scene start

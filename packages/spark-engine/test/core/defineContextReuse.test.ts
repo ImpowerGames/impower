@@ -5,13 +5,14 @@ import { Game } from "../../src/game/core/classes/Game";
 
 const URI = "file:///main.sd";
 
-const SOURCE = `define pace as config with
+const SOURCE = `define config.pace {
   speed = 5
-end
+}
 
-define hero as character with
+define character.hero {
   name = "Hero"
-end
+  title = "x"
+}
 
 
 scene start
@@ -153,9 +154,9 @@ describe("a game receiving a program with an unchanged context (#654)", () => {
   it("rebuilds them when a global a define reads is edited, not the define", () => {
     const source = `store base_speed = 5
 
-define pace as config with
+define config.pace {
   speed = base_speed
-end
+}
 
 
 scene start

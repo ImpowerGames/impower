@@ -9,7 +9,7 @@ import { createHarness, flattenMessages, normalizeMessages } from "./harness/uiT
 const MAIN = "file:///local/main.sd";
 
 const config = (colorScheme?: string, layouts = `{ "textstream" }`) =>
-  `define ui as config with\n  layouts_initial = ${layouts}\n${colorScheme === undefined ? "" : `  color_scheme = "${colorScheme}"\n`}end\n`;
+  `define config.ui {\n  layouts_initial = ${layouts}\n${colorScheme === undefined ? "" : `  color_scheme = "${colorScheme}"\n`}}\n`;
 
 const STORY = `scene start
   One.

@@ -40,36 +40,36 @@ layout action in textbox {
   action #clear { text }
 }
 
-style frame {
-  width = 400px
-  padding = 8px
-  font-size = 16px
-  line-height = 20px
-  transition-property = layout
-  transition-duration = 0.3s
-  transition-easing = linear
-  @showing(action) { width = 300px }
+define style.frame {
+  width = "400px"
+  padding = "8px"
+  font_size = "16px"
+  line_height = "20px"
+  transition_property = "layout"
+  transition_duration = "0.3s"
+  transition_easing = "linear"
+  (@showing(action)) { width = "300px" }
 }
 
-style character_name {
+define style.character_name {
   opacity = 1
-  transition = opacity 0.2s
-  @initial { opacity = 0 }
-  @hide { opacity = 0 }
+  transition = "opacity 0.2s"
+  (@initial) { opacity = 0 }
+  (@hide) { opacity = 0 }
 }
 
-style dialogue {
+define style.dialogue {
   opacity = 1
-  transition = opacity 0.2s
-  @initial { opacity = 0 }
-  @hide { opacity = 0 }
+  transition = "opacity 0.2s"
+  (@initial) { opacity = 0 }
+  (@hide) { opacity = 0 }
 }
 
-style action {
+define style.action {
   opacity = 1
-  transition = opacity 0.2s
-  @initial { opacity = 0 }
-  @hide { opacity = 0 }
+  transition = "opacity 0.2s"
+  (@initial) { opacity = 0 }
+  (@hide) { opacity = 0 }
 }
 
 scene start
@@ -101,45 +101,45 @@ layout exchange in textbox {
   }
 }
 
-style frame {
-  width = 400px
-  padding = 8px
-  font-size = 16px
-  line-height = 20px
-  transition-property = layout
-  transition-duration = 0.3s
-  transition-easing = linear
+define style.frame {
+  width = "400px"
+  padding = "8px"
+  font_size = "16px"
+  line_height = "20px"
+  transition_property = "layout"
+  transition_duration = "0.3s"
+  transition_easing = "linear"
 }
 
-style character_name {
+define style.character_name {
   opacity = 1
-  transition = opacity 0.2s
-  @initial { opacity = 0 }
-  @hide { opacity = 0 }
+  transition = "opacity 0.2s"
+  (@initial) { opacity = 0 }
+  (@hide) { opacity = 0 }
 }
 
-style dialogue {
+define style.dialogue {
   opacity = 1
-  transition = opacity 0.2s
-  @initial { opacity = 0 }
-  @hide { opacity = 0 }
+  transition = "opacity 0.2s"
+  (@initial) { opacity = 0 }
+  (@hide) { opacity = 0 }
 }
 
-style names {
-  display = flex
-  justify-content = space-between
+define style.names {
+  display = "flex"
+  justify_content = "space-between"
 }
 
-style lines {
-  display = flex
-  flex-direction = column
+define style.lines {
+  display = "flex"
+  flex_direction = "column"
 }
 
-style line {
+define style.line {
   opacity = 1
-  transition = opacity 0.2s
-  @initial { opacity = 0 }
-  @hide { opacity = 0 }
+  transition = "opacity 0.2s"
+  (@initial) { opacity = 0 }
+  (@hide) { opacity = 0 }
 }
 
 scene start

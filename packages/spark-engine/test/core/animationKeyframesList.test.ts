@@ -4,31 +4,31 @@ import { compileUI, createHarness } from "../ui/harness/uiTestHarness";
 import { programDefinesOf } from "../harness/compileProgram";
 import { buildDefinesContext } from "@impower/sparkdown/src/compiler/utils/buildContextFromStory";
 
-const SRC = `define pan_left as animation with
+const SRC = `define animation.pan_left {
   keyframes = { background_position = "left" }
-end
+}
 
-animation pan_right {
+define animation.pan_right {
   keyframes {
-    background_position = right
+    background_position = "right"
   }
 }
 
-animation pan_up {
+define animation.pan_up {
   keyframes = { background_position = "top" }
 }
 
-define empty_frames as animation with
+define animation.empty_frames {
   keyframes = {}
-end
+}
 
-define two_frames as animation with
+define animation.two_frames {
   keyframes = { { opacity = "0" }, { opacity = "1" } }
-end
+}
 
-define slide as morph with
+define morph.slide {
   method = "bend"
-end
+}
 
 
 scene start
@@ -61,8 +61,8 @@ describe("map-valued animation keyframes lower to a one-element list", () => {
     ]);
     expect(animation["empty_frames"]!.keyframes).toEqual([{}]);
     expect(animation["two_frames"]!.keyframes).toEqual([
-      { opacity: "0" },
-      { opacity: "1" },
+      { opacity: 0 },
+      { opacity: 1 },
     ]);
   });
 
@@ -79,8 +79,8 @@ describe("map-valued animation keyframes lower to a one-element list", () => {
     ]);
     expect(animation["empty_frames"]!.keyframes).toEqual([{}]);
     expect(animation["two_frames"]!.keyframes).toEqual([
-      { opacity: "0" },
-      { opacity: "1" },
+      { opacity: 0 },
+      { opacity: 1 },
     ]);
   });
 
@@ -95,11 +95,11 @@ describe("map-valued animation keyframes lower to a one-element list", () => {
     const animation = (
       await runtimeContext(`store frame = { opacity = "0.5" }
 
-define animation with
+define animation {
   keyframes = frame
-end
+}
 
-animation inherited {
+define animation.inherited {
 }
 
 
@@ -113,13 +113,13 @@ end
 
   test("a define whose parent is another animation define reaches the runtime as a list", async () => {
     const animation = (
-      await runtimeContext(`define fancy as animation with
+      await runtimeContext(`define animation.fancy {
   keyframes = { opacity = "1" }
-end
+}
 
-define glow as fancy with
+define animation.glow as fancy {
   keyframes = { opacity = "0" }
-end
+}
 
 
 scene start
@@ -127,7 +127,7 @@ scene start
 end
 `)
     )["animation"]!;
-    expect(animation["glow"]!.keyframes).toEqual([{ opacity: "0" }]);
+    expect(animation["glow"]!.keyframes).toEqual([{ opacity: 0 }]);
   });
 
   test("an animation without keyframes in a runtime without the builtin prelude gets an empty list", () => {
@@ -141,7 +141,7 @@ end
           type: "script",
           name: "main",
           ext: "sd",
-          text: `animation no_frames {
+          text: `define animation.no_frames {
 }
 
 

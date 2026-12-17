@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { createPlayerHarness, MAIN_URI } from "./playerHarness";
 
 const SOURCE = [
-  "define hero as character with",
+  "define character.hero {",
   `  name = "Hero"`,
-  "end",
+  "}",
   "",
   ...Array.from({ length: 4 }, (_, s) => [
     `scene scene_${s}`,

@@ -15,17 +15,17 @@ async function finishLine(h: Harness) {
   expect(coordinator(h)?._finishedExecution).toBe(true);
 }
 
-const STORY = (line: string) => `define ui as config with
+const STORY = (line: string) => `define config.ui {
   layouts_initial = { "textbox" }
-end
+}
 
-define ada as character with
+define character.ada {
   name = "ADA"
-end
+}
 
-define picture as image with
+define image.picture {
   src = "https://example.com/picture.png"
-end
+}
 
 screen textbox {
   frame {

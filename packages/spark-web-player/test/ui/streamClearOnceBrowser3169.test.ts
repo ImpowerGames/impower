@@ -25,13 +25,13 @@ interface Across {
   settled: Sample;
 }
 
-const PHONE = (stack: string) => `define RAFFLES as character with
+const PHONE = (stack: string) => `define character.RAFFLES {
   name = "RAFFLES"
-end
+}
 
-define BUNNY as character with
+define character.BUNNY {
   name = "BUNNY"
-end
+}
 
 layout phone {
   handset {
@@ -41,27 +41,27 @@ layout phone {
   }
 }
 
-stream phone {
-  advance = auto
-  pause = 0.6s
-  clear = run
+define stream.phone {
+  advance = "auto"
+  pause = "0.6s"
+  clear = "run"
   carry = 1
-  stack = ${stack}
+  stack = "${stack}"
 }
 
-style thread {
-  gap = 6px
+define style.thread {
+  gap = "6px"
 }
 
-style bubble {
-  transition-property = opacity, translate, layout
-  transition-duration = 0.38s
-  transition-timing-function = linear
-  @initial { opacity = 0; translate = 0 12px }
-  @hide { opacity = 0; transition-duration = 0.22s }
-  @carried { padding-bottom = 10px }
-  @latest { padding-top = 4px }
-  @last { padding-bottom = 3px }
+define style.bubble {
+  transition_property = "opacity, translate, layout"
+  transition_duration = "0.38s"
+  transition_timing_function = "linear"
+  (@initial) { opacity = 0, translate = "0 12px" }
+  (@hide) { opacity = 0, transition_duration = "0.22s" }
+  (@carried) { padding_bottom = "10px" }
+  (@latest) { padding_top = "4px" }
+  (@last) { padding_bottom = "3px" }
 }
 
 scene start
@@ -171,13 +171,13 @@ describe("in Chromium, the carried entry of a bottom-stacking stream across a cl
   });
 });
 
-const EXTENDED = `define RAFFLES as character with
+const EXTENDED = `define character.RAFFLES {
   name = "RAFFLES"
-end
+}
 
-define ADA as character with
+define character.ADA {
   name = "ADA"
-end
+}
 
 layout phone {
   handset {
@@ -187,27 +187,27 @@ layout phone {
   }
 }
 
-stream phone {
-  advance = auto
-  pause = 0.6s
+define stream.phone {
+  advance = "auto"
+  pause = "0.6s"
   carry = 1
-  stack = bottom
+  stack = "bottom"
 }
 
-style handset {
-  width = 160px
+define style.handset {
+  width = "160px"
 }
 
-style thread {
-  gap = 6px
+define style.thread {
+  gap = "6px"
 }
 
-style bubble {
-  transition-property = opacity, translate, layout
-  transition-duration = 0.38s
-  transition-timing-function = linear
-  @initial { opacity = 0; translate = 0 12px }
-  @hide { opacity = 0; transition-duration = 0.22s }
+define style.bubble {
+  transition_property = "opacity, translate, layout"
+  transition_duration = "0.38s"
+  transition_timing_function = "linear"
+  (@initial) { opacity = 0, translate = "0 12px" }
+  (@hide) { opacity = 0, transition_duration = "0.22s" }
 }
 
 scene start

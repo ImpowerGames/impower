@@ -187,13 +187,13 @@ describe("@showing(name) compiles to a mark on the game's root (#2734)", () => {
   });
 });
 
-const SOURCE = `define HERO as character with
+const SOURCE = `define character.HERO {
   name = "HERO"
-end
+}
 
-define ui as config with
+define config.ui {
   layouts_initial = { "textbox", "hud" }
-end
+}
 
 layout hud {
   frame {
@@ -201,9 +201,9 @@ layout hud {
   }
 }
 
-style frame {
-  @showing(action) {
-    background-color = neutral_95
+define style.frame {
+  (@showing(action)) {
+    background_color = "neutral_95"
   }
 }
 
@@ -255,9 +255,9 @@ describe("a style under @showing(action) applies in another layout (#2734)", () 
   });
 });
 
-const STYLED = (inline: string, styles: string) => `define ui as config with
+const STYLED = (inline: string, styles: string) => `define config.ui {
   layouts_initial = { "overlay", "hud" }
-end
+}
 
 layout overlay {
   badge ${inline} {
@@ -271,8 +271,8 @@ layout hud {
   }
 }
 
-style frame {
-  @showing(badge) { opacity = 0.5 }
+define style.frame {
+  (@showing(badge)) { opacity = 0.5 }
 }
 
 ${styles}
@@ -284,9 +284,9 @@ end
 
 describe("a layout and an element named with @ alternates (#2734)", () => {
   test("are marked under their full names", async () => {
-    const source = `define ui as config with
+    const source = `define config.ui {
   layouts_initial = { "menu@pause" }
-end
+}
 
 layout menu@pause {
   badge@night {
@@ -294,9 +294,9 @@ layout menu@pause {
   }
 }
 
-style frame {
-  @showing(menu@pause) { opacity = 1 }
-  @showing(badge@night) { opacity = 1 }
+define style.frame {
+  (@showing(menu@pause)) { opacity = 1 }
+  (@showing(badge@night)) { opacity = 1 }
 }
 
 scene start
@@ -318,7 +318,7 @@ end
 
 describe("styling an element does not change whether it is showing (#2734)", () => {
   test.each([
-    ["a style block", "", "style badge { display = none }"],
+    ["a style block", "", "define style.badge { display = \"none\" }"],
     ["an inline prop", "#display=none", ""],
   ])("a badge hidden by %s stays marked", async (_way, inline, styles) => {
     const h = createDOMHarness(STYLED(inline, styles), 0, { reactive: true, autoOpenAll: false });
@@ -335,13 +335,13 @@ describe("styling an element does not change whether it is showing (#2734)", () 
   });
 });
 
-const RETIRING = `define HERO as character with
+const RETIRING = `define character.HERO {
   name = "HERO"
-end
+}
 
-define ui as config with
+define config.ui {
   layouts_initial = { "box", "notice" }
-end
+}
 
 layout box {
   character_name #clear {
@@ -363,11 +363,11 @@ layout banner {
   text "Arriving"
 }
 
-style frame {
-  @showing(action) { opacity = 1 }
-  @showing(dialogue) { opacity = 1 }
-  @showing(notice) { opacity = 1 }
-  @showing(banner) { opacity = 1 }
+define style.frame {
+  (@showing(action)) { opacity = 1 }
+  (@showing(dialogue)) { opacity = 1 }
+  (@showing(notice)) { opacity = 1 }
+  (@showing(banner)) { opacity = 1 }
 }
 
 scene start

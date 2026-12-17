@@ -7,29 +7,29 @@ const svg = (width: number) =>
 
 const inline = (width: number) => `data:image/svg+xml,${encodeURIComponent(svg(width))}`;
 
-const SOURCE = `define WIDE as image with
+const SOURCE = `define image.WIDE {
   src = "https://example.com/wide.svg"
-end
+}
 
-define PANORAMA as image with
+define image.PANORAMA {
   src = "https://example.com/panorama.svg"
-end
+}
 
-define NARROW_INLINE as image with
+define image.NARROW_INLINE {
   src = "${inline(100)}"
-end
+}
 
-define WIDE_INLINE as image with
+define image.WIDE_INLINE {
   src = "${inline(400)}"
-end
+}
 
-define STACK as layered_image with
+define layered_image.STACK {
   assets = { NARROW_INLINE, WIDE_INLINE }
-end
+}
 
-framing sofa {
-  x = 60%
-  y = 100%
+define framing.sofa {
+  x = "60%"
+  y = "100%"
   zoom = 1.2
 }
 

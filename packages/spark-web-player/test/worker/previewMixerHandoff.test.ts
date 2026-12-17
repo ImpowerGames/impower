@@ -91,9 +91,9 @@ const latch = () => {
 
 it("keeps the accepted movie's late fade-in audio route through synth inspection", async () => {
   const source = [
-    "define intro as video with", '  src = "intro.webm"', "end", "scene start",
+    "define video.intro {", '  src = "intro.webm"', "}", "scene start",
     "  Harbor still.", "  [[play intro using fade]]", "  After the movie.", "end",
-    "define ripple as synth with", "  pitch = { frequency = 330 }", "end",
+    "define synth.ripple {", "  pitch = { frequency = 330 }", "}",
   ].join("\n");
   const audio = createStandInAudio({ timed: true });
   const player = await createPlayerHarness({
@@ -170,9 +170,9 @@ it("keeps the accepted movie's late fade-in audio route through synth inspection
 
 it("retires a superseded replay and keeps an accepted movie until the preview changes beats", async () => {
   const script = [
-    "define intro as video with", '  src = "intro.webm"', "end", "scene start",
+    "define video.intro {", '  src = "intro.webm"', "}", "scene start",
     "  Harbor still.", "  [[play intro]]", "  After the movie.", "end",
-    "define ripple as synth with", "  pitch = { frequency = 330 }", "end",
+    "define synth.ripple {", "  pitch = { frequency = 330 }", "}",
   ].join("\n");
   const audio = createStandInAudio({ timed: true });
   const player = await createPlayerHarness({

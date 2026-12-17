@@ -16,6 +16,42 @@ import { SwitchRule } from "./rules/SwitchRule";
 
 const EMPTY_STEP_LIMIT = 100;
 
+const switchMatchesEmpty = new WeakMap<SwitchRule, boolean>();
+
+const mayMatchEmpty = (rule: Rule | undefined): boolean => {
+  if (rule instanceof MatchRule) {
+    return !rule.matcher.needsInput;
+  }
+  if (rule instanceof ScopedRule) {
+    return !rule.beginRule.matcher.needsInput;
+  }
+  if (rule instanceof SwitchRule) {
+    const known = switchMatchesEmpty.get(rule);
+    if (known !== undefined) {
+      return known;
+    }
+    if (!rule.rules) {
+      return true;
+    }
+    switchMatchesEmpty.set(rule, true);
+    const matches = rule.rules.some(mayMatchEmpty);
+    switchMatchesEmpty.set(rule, matches);
+    return matches;
+  }
+  return rule !== undefined;
+};
+
+const emptyMatchingRules = new WeakMap<Rule[], Rule[]>();
+
+const rulesMatchingEmpty = (rules: Rule[]): Rule[] => {
+  let kept = emptyMatchingRules.get(rules);
+  if (!kept) {
+    kept = rules.filter(mayMatchEmpty);
+    emptyMatchingRules.set(rules, kept);
+  }
+  return kept;
+};
+
 interface TokenizerFrame {
   rule: ScopedRule;
 
@@ -307,7 +343,9 @@ export class ResumableTokenizer {
     return false;
   }
 
-  protected dispatch(rules: Rule[], pos: number): DispatchResult | null {
+  protected dispatch(candidates: Rule[], pos: number): DispatchResult | null {
+    const rules =
+      pos === this.state.exhaustedAt ? rulesMatchingEmpty(candidates) : candidates;
     for (let i = 0; i < rules.length; i++) {
       const rule = rules[i];
       if (!rule) {

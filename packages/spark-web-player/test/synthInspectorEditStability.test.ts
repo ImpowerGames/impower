@@ -177,14 +177,14 @@ describe("synth inspector while its definition is edited", () => {
 
 describe("synth preview with an unresolved parent", () => {
   const resolveSynth = createSynthDefinitionResolver();
-  const source = (parent: string) => `define tone as synth with
+  const source = (parent: string) => `define synth.tone {
   shape = "sine"
   volume = 0.3
-end
+}
 
-define bell as ${parent} with
+define synth.bell as ${parent} {
   pitch = { frequency = 660 }
-end
+}
 
 scene start
   Hello there.
@@ -206,8 +206,8 @@ end
     return { compiler, controller, change };
   };
   const caret = { uri, line: 5 };
-  const typo = { range: { start: { line: 5, character: 19 }, end: { line: 5, character: 19 } }, text: "r" };
-  const untypo = { range: { start: { line: 5, character: 19 }, end: { line: 5, character: 20 } }, text: "" };
+  const typo = { range: { start: { line: 5, character: 25 }, end: { line: 5, character: 25 } }, text: "r" };
+  const untypo = { range: { start: { line: 5, character: 25 }, end: { line: 5, character: 26 } }, text: "" };
 
   it("keeps the inspector it shows while the parent being typed does not resolve", async () => {
     const { compiler, controller, change } = setup("tone");
@@ -245,9 +245,9 @@ end
   });
 
   it("drops the inspector when another declaration with an unresolved parent moves under the caret", async () => {
-    const tone = 'define tone as synth with\n  shape = "sine"\n  volume = 0.3\nend\n\n';
-    const bell = "define bell as tone with\n  pitch = { frequency = 660 }\nend\n\n";
-    const gong = "define gong as gongish with\n  volume = 0.2\nend\n\n";
+    const tone = 'define synth.tone {\n  shape = "sine"\n  volume = 0.3\n}\n\n';
+    const bell = "define synth.bell as tone {\n  pitch = { frequency = 660 }\n}\n\n";
+    const gong = "define synth.gong as gongish {\n  volume = 0.2\n}\n\n";
     const scene = "scene start\n  Hello there.\nend\n";
     const { compiler, controller, change } = setup("tone", tone + bell + gong + scene);
     await controller.select({ uri, line: 6 });
@@ -285,8 +285,8 @@ end
     await controller.select({ uri, line: 6 });
     expect(change).toHaveBeenLastCalledWith(expect.objectContaining({ target: expect.objectContaining({ name: "bell", parent: "tone", synth: expect.any(Object) }) }));
     const paste = {
-      range: { start: { line: 7, character: 3 }, end: { line: 7, character: 3 } },
-      text: "\n\ndefine bell as toneTypo with\n  volume = 0.1\nend",
+      range: { start: { line: 7, character: 1 }, end: { line: 7, character: 1 } },
+      text: "\n\ndefine synth.bell as toneTypo {\n  volume = 0.1\n}",
     };
     compiler.updateDocument({ textDocument: { uri, version: 2 }, contentChanges: [paste] });
     controller.invalidate(uri, [paste], 2);
@@ -327,7 +327,7 @@ end
     const env = setup("tone");
     await env.controller.select({ uri, line: 6 });
     const change = await edit(env, [
-      { range: { start: at(6, 29), end: at(8, 0) }, text: "\n  envelope = { attack = 0.01 }\n  phase = 0.25\nend\n" },
+      { range: { start: at(6, 29), end: at(8, 0) }, text: "\n  envelope = { attack = 0.01 }\n  phase = 0.25\n}\n" },
     ], 9);
     expect(change).not.toHaveBeenCalledWith(null);
     expect(change).toHaveBeenLastCalledWith(expect.objectContaining({
@@ -340,7 +340,7 @@ end
     await env.controller.select({ uri, line: 6 });
     const id = (env.change.mock.lastCall?.[0] as SynthPreviewState).target.declarationId;
     const change = await edit(env, [
-      { range: { start: at(5, 0), end: at(5, 0) }, text: "define gong as synth with\n  volume = 0.2\nend\n\n" },
+      { range: { start: at(5, 0), end: at(5, 0) }, text: "define synth.gong {\n  volume = 0.2\n}\n\n" },
     ], 10);
     expect(change).not.toHaveBeenCalledWith(null);
     expect(change).toHaveBeenLastCalledWith(expect.objectContaining({
@@ -356,7 +356,7 @@ end
     await env.controller.select({ uri, line: 5 });
     expect(env.change).toHaveBeenLastCalledWith(expect.objectContaining({ target: expect.objectContaining({ parent: "toner", unresolved: true }) }));
     const id = (env.change.mock.lastCall?.[0] as SynthPreviewState).target.declarationId;
-    const paste = { range: { start: at(5, 0), end: at(5, 0) }, text:'define bell as synth with\n  shape = "triangle"\n  volume = 0.17\nend\n\n' };
+    const paste = { range: { start: at(5, 0), end: at(5, 0) }, text:'define synth.bell {\n  shape = "triangle"\n  volume = 0.17\n}\n\n' };
     env.compiler.updateDocument({ textDocument: { uri, version: 3 }, contentChanges: [paste] });
     env.change.mockClear();
     env.controller.invalidate(uri, [paste], 3);
@@ -375,7 +375,7 @@ end
     env.controller.invalidate(uri, [typo], 2);
     await env.controller.select({ uri, line: 6 });
     expect(env.change).toHaveBeenLastCalledWith(expect.objectContaining({ target: expect.objectContaining({ parent: "toner", unresolved: true }) }));
-    const paste = { range: { start: at(7, 3), end: at(7, 3) }, text: "\n\ndefine bell as toner with\n  volume = 0.17\nend" };
+    const paste = { range: { start: at(7, 1), end: at(7, 1) }, text: "\n\ndefine synth.bell as toner {\n  volume = 0.17\n}" };
     env.compiler.updateDocument({ textDocument: { uri, version: 3 }, contentChanges: [paste] });
     env.controller.invalidate(uri, [paste], 3);
     env.controller.move({ uri, line: 11 }, true);
@@ -387,15 +387,15 @@ end
     const env = setup("tone");
     await env.controller.select({ uri, line: 6 });
     const change = await edit(env, [
-      { range: { start: at(5, 0), end: at(7, 3) }, text: "define gong as missingParent with\n  volume = 0.2\nend" },
+      { range: { start: at(5, 0), end: at(7, 1) }, text: "define synth.gong as missingParent {\n  volume = 0.2\n}" },
     ], 6);
     expect(change).toHaveBeenLastCalledWith(null);
   });
 
   it("drops the inspector when the declaration is deleted up to the next one", async () => {
-    const tone = 'define tone as synth with\n  shape = "sine"\n  volume = 0.3\nend\n\n';
-    const bell = "define bell as tone with\n  pitch = { frequency = 660 }\nend\n\n";
-    const gong = "define gong as gongish with\n  volume = 0.2\nend\n\n";
+    const tone = 'define synth.tone {\n  shape = "sine"\n  volume = 0.3\n}\n\n';
+    const bell = "define synth.bell as tone {\n  pitch = { frequency = 660 }\n}\n\n";
+    const gong = "define synth.gong as gongish {\n  volume = 0.2\n}\n\n";
     const env = setup("tone", tone + bell + gong + "scene start\n  Hello there.\nend\n");
     await env.controller.select({ uri, line: 6 });
     const change = await edit(env, [{ range: { start: at(5, 0), end: at(9, 0) }, text: "" }], 6);
@@ -406,10 +406,10 @@ end
     const env = setup("tone");
     await env.controller.select({ uri, line: 6 });
     const id = (env.change.mock.lastCall?.[0] as SynthPreviewState).target.declarationId;
-    const erased = await edit(env, [{ range: { start: at(5, 7), end: at(5, 12) }, text: "" }], 6);
+    const erased = await edit(env, [{ range: { start: at(5, 13), end: at(5, 18) }, text: "" }], 6);
     expect(erased).not.toHaveBeenCalledWith(null);
-    expect(erased).toHaveBeenLastCalledWith(expect.objectContaining({ target: expect.objectContaining({ declarationId: id, unresolved: true }) }));
-    const typed = { range: { start: at(5, 7), end: at(5, 7) }, text: "chime " };
+    expect(erased).toHaveBeenLastCalledWith(expect.objectContaining({ target: expect.objectContaining({ declarationId: id, diagnostic: expect.stringContaining("This define header cannot be read") }) }));
+    const typed = { range: { start: at(5, 13), end: at(5, 13) }, text: "chime " };
     env.compiler.updateDocument({ textDocument: { uri, version: 3 }, contentChanges: [typed] });
     env.change.mockClear();
     env.controller.invalidate(uri, [typed], 3);
@@ -425,13 +425,13 @@ end
     const env = setup("tone");
     await env.controller.select({ uri, line: 6 });
     const id = (env.change.mock.lastCall?.[0] as SynthPreviewState).target.declarationId;
-    const change = await edit(env, [{ range: { start: at(5, 7), end: at(5, 11) }, text: "chime" }], 6);
+    const change = await edit(env, [{ range: { start: at(5, 13), end: at(5, 17) }, text: "chime" }], 6);
     expect(change).not.toHaveBeenCalledWith(null);
     expect(change).toHaveBeenLastCalledWith(expect.objectContaining({ target: expect.objectContaining({ name: "chime", declarationId: id }) }));
   });
 
   it("keeps the inspector when an unfinished paste lands before an indented end", async () => {
-    const text = 'define bell as synth with\n  shape = "sine"\n  volume = 0.4\n  end\n\nscene start\n  Hello there.\nend\n';
+    const text = 'define synth.bell {\n  shape = "sine"\n  volume = 0.4\n  }\n\nscene start\n  Hello there.\nend\n';
     const { compiler, controller, change } = setup("synth", text);
     await controller.select({ uri, line: 2 });
     expect(change).toHaveBeenLastCalledWith(expect.objectContaining({ target: expect.objectContaining({ name: "bell", synth: expect.any(Object) }) }));

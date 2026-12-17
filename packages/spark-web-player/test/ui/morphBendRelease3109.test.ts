@@ -22,14 +22,14 @@ const FRAME = 1 / 60;
 
 type Trim = "none" | "inside" | "beside";
 
-const source = (trim: Trim, beatTimeout?: number, exit?: boolean) => `define HERO as character with
+const source = (trim: Trim, beatTimeout?: number, exit?: boolean) => `define character.HERO {
   name = "HERO"
-end
-${beatTimeout === undefined ? "" : `\ndefine assets as config with\n  beat_timeout = ${beatTimeout}\nend\n`}
-${exit ? `\ndefine animation with\n  hide = { timing = { duration = 0.5 } }\nend\n` : ""}
-define ui as config with
+}
+${beatTimeout === undefined ? "" : `\ndefine config.assets {\n  beat_timeout = ${beatTimeout}\n}\n`}
+${exit ? `\ndefine animation {\n  hide = { timing = { duration = 0.5 } }\n}\n` : ""}
+define config.ui {
   layouts_initial = { "textbox" }
-end
+}
 
 screen textbox {
   textbox {
@@ -44,17 +44,17 @@ screen textbox {
   }
 }
 
-style box {
-  image = ui_box
-  @showing(action) { image = ui_box:shape.action }
+define style.box {
+  image = "ui_box"
+  (@showing(action)) { image = "ui_box:shape.action" }
 }
 
-morph bend {
-  method = match
+define morph.bend {
+  method = "match"
   timing {
-    trigger = change
+    trigger = "change"
     duration = 0.08
-    easing = linear
+    easing = "linear"
   }
 }
 

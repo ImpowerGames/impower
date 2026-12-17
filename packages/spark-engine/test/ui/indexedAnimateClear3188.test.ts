@@ -4,17 +4,17 @@ import type { Game } from "../../src/game/core/classes/Game";
 import type { Instructions } from "../../src/game/core/types/Instructions";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 
-const DEFS = `define HERO as character with
+const DEFS = `define character.HERO {
   name = "HERO"
-end
+}
 
-define BOB as character with
+define character.BOB {
   name = "BOB"
-end
+}
 
-define a as image with
+define image.a {
   src = "https://example.com/a.png"
-end
+}
 
 layout main {
   stage {

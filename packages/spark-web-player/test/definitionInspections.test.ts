@@ -38,10 +38,11 @@ const registerStub = () => unregister.push(registerDefinitionInspection("stub", 
 
 const retype = (from: string, to: string) => {
   registerStub();
-  const f = open(`define base as ${from} with\n  level = 1\nend\ndefine voice as base with\n  volume = 0.5\nend\n`);
+  const f = open(`define ${from}.base {\n  level = 1\n}\ndefine ${from}.voice as base {\n  volume = 0.5\n}\n`);
   const stale = f.compiler.compile({ textDocument: { uri } }).program;
-  const range = { start: { line: 3, character: 15 }, end: { line: 3, character: 15 + from.length } };
-  expect(f.compiler.updateDocument({ textDocument: { uri, version: 2 }, contentChanges: [{ range, text: to }] })).toBe(true);
+  const kindAt = (line: number) => ({ start: { line, character: 7 }, end: { line, character: 7 + from.length } });
+  const contentChanges = [{ range: kindAt(6), text: to }, { range: kindAt(3), text: to }];
+  expect(f.compiler.updateDocument({ textDocument: { uri, version: 2 }, contentChanges })).toBe(true);
   return { ...f, stale };
 };
 
@@ -68,24 +69,24 @@ describe("synth inspection after a parent is retyped", () => {
 describe("synth inspection beside a registered type", () => {
   it("declines a declaration whose parent is a registered type", () => {
     registerStub();
-    const f = open("define panel as stub with\n  level = 1\nend\n");
+    const f = open("define stub.panel {\n  level = 1\n}\n");
     expect(f.inspect("stub", 4).target).toMatchObject({ name: "panel" });
     expect(f.inspect("synth", 4).target).toBeNull();
   });
 
   it("declines a declaration derived from a registered type", () => {
     registerStub();
-    const f = open("define base as stub with\n  level = 1\nend\ndefine panel as base with\nend\n");
+    const f = open("define stub.base {\n  level = 1\n}\ndefine stub.panel as base {\n}\n");
     expect(f.inspect("synth", 6).target).toBeNull();
   });
 
   it("does not take another type's declaration id as its own", () => {
     registerStub();
-    const f = open("define panel as stub with\n  level = 1\nend\n");
+    const f = open("define stub.panel {\n  level = 1\n}\n");
     expect(f.inspect("stub", 3).target?.declarationId).toEqual(expect.any(Number));
-    const removed = { start: { line: 3, character: 12 }, end: { line: 3, character: 20 } };
+    const removed = { start: { line: 3, character: 7 }, end: { line: 3, character: 12 } };
     expect(f.compiler.updateDocument({ textDocument: { uri, version: 2 }, contentChanges: [{ range: removed, text: "" }] })).toBe(true);
-    expect(f.compiler.documents.get(uri)?.getText().split("\n")[3]).toBe("define panel with");
+    expect(f.compiler.documents.get(uri)?.getText().split("\n")[3]).toBe("define panel {");
     expect(f.inspect("synth", 3).target).toBeNull();
   });
 });

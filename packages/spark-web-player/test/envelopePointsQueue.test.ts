@@ -97,9 +97,9 @@ describe("queued envelope point edits in the synth inspector", () => {
   it("follows the pressed record through same-time points and the list's own edits", async () => {
     const run = async (points: string, press: (container: HTMLElement, controller: ReturnType<typeof setup>["controller"]) => Promise<void> | void,
       outside?: (text: string) => string) => {
-      const source = story + `define tap as synth with
+      const source = story + `define synth.tap {
   envelope = { attack = 0.01, sustain = 0.09, points = { ${points} } }
-end
+}
 `;
       const harness = setup(source);
       await harness.controller.select({ uri, line: LINE });
@@ -156,9 +156,9 @@ end
   }, 120_000);
 
   it("removes the pressed record when the script gains a point before the queued Remove runs", async () => {
-    const source = story + `define tap as synth with
+    const source = story + `define synth.tap {
   envelope = { attack = 0.01, sustain = 0.09, points = { { time = 0, level = 1 }, { time = 0.02, level = 0.5 } } }
-end
+}
 `;
     const { controller, state, text, type } = setup(source);
     await controller.select({ uri, line: LINE });

@@ -7,6 +7,7 @@
 * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 import type { Matcher } from "../types/Matcher";
 import { analyzeCaptureGroups } from "../utils/analyzeCaptureGroups";
+import { needsInput } from "../utils/needsInput";
 import { escapeRegExpPattern } from "../utils/escapeRegExpPattern";
 import {
   classBody,
@@ -444,6 +445,13 @@ export class RegExpMatcher implements Matcher {
       };
     }
     return this.groups;
+  }
+
+  private needs: boolean | undefined;
+
+  get needsInput(): boolean {
+    return (this.needs ??=
+      needsInput(this._pattern, this._flags) && this.regexp !== undefined);
   }
 
   private get compileFlags(): string {

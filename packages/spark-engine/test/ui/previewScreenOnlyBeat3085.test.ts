@@ -120,9 +120,9 @@ layout settings in menu {
 layout hud {
   text "HUD"
 }
-define intro as video with
+define video.intro {
   src = "intro.webm"
-end
+}
 `;
 
 const scene = (lines: string[]) =>

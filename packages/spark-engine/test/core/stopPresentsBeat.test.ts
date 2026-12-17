@@ -388,10 +388,10 @@ describe("a debugger stop leaves a beat the settled drawing cannot finish to run
   it("keeps a held music beat's loop when history returns to it after Resume", async () => {
     const game = make(
       [
-        "define theme as audio with",
+        "define audio.theme {",
         '  src = "https://example.com/theme.wav"',
         "  loop = true",
-        "end",
+        "}",
         "scene start",
         "  Before.",
         "  ((play music theme)) With music.",
@@ -426,9 +426,9 @@ describe("a debugger stop leaves a beat the settled drawing cannot finish to run
   it("schedules the music a Step reaches and starts it only on Resume", async () => {
     const game = make(
       [
-        "define theme as audio with",
+        "define audio.theme {",
         '  src = "https://example.com/theme.wav"',
-        "end",
+        "}",
         "",
         "scene start",
         "  Before.",
@@ -484,9 +484,9 @@ describe("a debugger stop leaves a beat the settled drawing cannot finish to run
 
 describe("a beat a Step presents joins the page as a new beat", () => {
   const TEXTSTREAM = [
-    "define ui as config with",
+    "define config.ui {",
     '  layouts_initial = { "textstream" }',
-    "end",
+    "}",
     "scene start",
     "  First beat.",
     "  Second beat.",
@@ -539,10 +539,10 @@ describe("a beat a Step presents ends the sound and voice of the beat before it,
       it(`stops a looping ${channel} on a ${advance} to a plain beat`, async () => {
         const { program: compiled } = compileUI(
           [
-            "define asset as audio with",
+            "define audio.asset {",
             '  src = "https://example.com/a.wav"',
             "  loop = true",
-            "end",
+            "}",
             "scene start",
             `  ((play ${channel} asset)) First.`,
             "  Second.",

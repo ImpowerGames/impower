@@ -18,21 +18,21 @@ const PICTURES = ["mia@happy", "mia@sad", "sam@calm"].map((name) => ({
   src: `https://example.com/${name}.png`,
 }));
 
-const CHARACTERS = `define raffles as character with
+const CHARACTERS = `define character.raffles {
   name = "RAFFLES"
-end
+}
 
-define bunny as character with
+define character.bunny {
   name = "BUNNY"
-end
+}
 
-define mia as character with
+define character.mia {
   name = "MIA"
-end
+}
 
-define sam as character with
+define character.sam {
   name = "SAM"
-end
+}
 `;
 
 function compile(source: string): SparkProgram {
@@ -941,10 +941,10 @@ ${templates.join("\n")}
   }
 }
 
-stream phone {
-  advance = auto
-  pause = 0.2s
-  stack = bottom
+define stream.phone {
+  advance = "auto"
+  pause = "0.2s"
+  stack = "bottom"
   carry = 1
 }
 

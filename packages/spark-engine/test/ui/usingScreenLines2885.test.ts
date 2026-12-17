@@ -11,11 +11,11 @@ const MAIN = `layout main {
 }
 `;
 
-const STYLED = `style bag {
+const STYLED = `define style.bag {
   opacity = 1
-  @initial { opacity = 0 }
-  @show { transition-duration = 280ms }
-  @hide { opacity = 0 }
+  (@initial) { opacity = 0 }
+  (@show) { transition_duration = "280ms" }
+  (@hide) { opacity = 0 }
 }
 `;
 
@@ -682,10 +682,10 @@ layout inventory {
     ["[[open inventory using asym over 2s after 0.25s wait]]", 2.25],
     ["[[close inventory using asym wait]]", 1],
   ])("`wait` on `%s` holds for the whole transition, not only the half that plays", async (line, end) => {
-    const { h } = await start(`${MAIN}define asym as transition with
+    const { h } = await start(`${MAIN}define transition.asym {
   on_show = animation.fadein
   on_hide = animation.blackpulse
-end
+}
 
 layout inventory {
   text "Bag"
@@ -841,9 +841,9 @@ layout settings in menu {
     animation
   }
 }
-style panel {
-  transition-duration = 1s
-  @hide { opacity = 0 }
+define style.panel {
+  transition_duration = "1s"
+  (@hide) { opacity = 0 }
 }
 screen menu {
   screen {

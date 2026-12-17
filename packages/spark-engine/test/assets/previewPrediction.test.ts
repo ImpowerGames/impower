@@ -1048,7 +1048,7 @@ end
   });
 
   it("waits without a clock when `beat_timeout` is 0, until the page answers or a later preview takes over", async () => {
-    const story = `define assets as config with\n  beat_timeout = 0\nend\n\n${STORY}`;
+    const story = `define config.assets {\n  beat_timeout = 0\n}\n\n${STORY}`;
     const h = connected(story, 7);
     await h.ready;
     h.reset();
@@ -1090,7 +1090,7 @@ end
   });
 
   it("keeps the abandoned pin through a connect's own gates, and lets it go with the next beat's", async () => {
-    const story = `style main {\n  font_family = "Fancy"\n}\n\n${STORY}`;
+    const story = `define style.main {\n  font_family = "Fancy"\n}\n\n${STORY}`;
     const h = connected(story, 7);
     await flushMicrotasks(20);
     expect(h.releaseAssets("layout:main")).toBe(1);
@@ -1379,7 +1379,7 @@ end
 
   it("warms the beats around the cursor first, the rest of the scene behind them, then the next scene", async () => {
     const h = createHarness(
-      `define assets as config with\n  predict_distance = 1\nend\n\n${STORY}`,
+      `define config.assets {\n  predict_distance = 1\n}\n\n${STORY}`,
       5,
       {
         assets: ASSETS,
@@ -1405,7 +1405,7 @@ end
 
   it("enters a scene through the game's own path watcher", async () => {
     const h = createHarness(
-      `define assets as config with\n  predict_distance = 1\nend\n\n${STORY}`,
+      `define config.assets {\n  predict_distance = 1\n}\n\n${STORY}`,
       3,
       {
         assets: ASSETS,
@@ -1427,7 +1427,7 @@ end
 
   it("enters a scene the cursor is not in from that scene's first beat, whichever side of the cursor it lies", async () => {
     const h = createHarness(
-      `define assets as config with\n  predict_distance = 1\nend\n\n${STORY}`,
+      `define config.assets {\n  predict_distance = 1\n}\n\n${STORY}`,
       18,
       {
         assets: ASSETS,
@@ -1446,7 +1446,7 @@ end
 
   it("sends the window around the cursor when the cursor leaves half of the last one", async () => {
     const h = createHarness(
-      `define assets as config with\n  predict_distance = 2\nend\n\n${STORY}`,
+      `define config.assets {\n  predict_distance = 2\n}\n\n${STORY}`,
       1,
       {
         assets: ASSETS,
@@ -1484,7 +1484,7 @@ end
 
   it("re-sends the window when the cursor leaves half of its reach, not the whole of it", async () => {
     const h = createHarness(
-      `define assets as config with\n  predict_distance = 6\nend\n\n${STORY}`,
+      `define config.assets {\n  predict_distance = 6\n}\n\n${STORY}`,
       1,
       {
         assets: ASSETS,
@@ -1507,7 +1507,7 @@ end
 
   it("keeps play's forward window unchanged", async () => {
     const h = createHarness(
-      `define assets as config with\n  predict_distance = 2\nend\n\n${STORY}`,
+      `define config.assets {\n  predict_distance = 2\n}\n\n${STORY}`,
       0,
       {
         assets: ASSETS,

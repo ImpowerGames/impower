@@ -12,10 +12,10 @@ import { resolveSynthAudition, type SynthAuditionSource } from "../src/synth/res
 
 export const uri = "file:///main.sd";
 export const story = "scene start\n  A coin.\nend\n";
-export const coin = `define coin as synth with
+export const coin = `define synth.coin {
   envelope = { attack = 0.010, release = 0.080 } -- keep this note
   delay = { on = true, length = 2 * 0.1 }
-end
+}
 `;
 const resolveSynth = createSynthDefinitionResolver();
 

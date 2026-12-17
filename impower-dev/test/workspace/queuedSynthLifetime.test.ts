@@ -47,7 +47,7 @@ async function setup() {
   localStorage.setItem(WorkspaceConstants.LOADED_PROJECT_STORAGE_KEY, "a");
   store.current = savedWorkspaceState();
   f.win = new WorkspaceWindow(Workspace);
-  f.files[uri] = { uri, text: "define bell as synth with\n  volume = 0.5\nend\n", version: 1 };
+  f.files[uri] = { uri, text: "define synth.bell {\n  volume = 0.5\n}\n", version: 1 };
   f.next = 0; f.replies.length = 0; f.wire.length = 0;
   const host = document.body.appendChild(document.createElement("div"));
   const mount = async (id: number) => {
@@ -83,7 +83,7 @@ it("forgets only the deleted script when its URI is reused before the preview's 
     s.requestDefinitionPreview(point);
     s.requestDefinitionPreview(kept);
     sendProtocolMessage(DidChangeWatchedFilesMessage.type.notification({ changes: [{ uri, type: FileChangeType.Deleted }] }));
-    f.files[uri] = { uri, text: "define oboe as synth with\n  volume = 1\nend\n", version: 1 };
+    f.files[uri] = { uri, text: "define synth.oboe {\n  volume = 1\n}\n", version: 1 };
     sendProtocolMessage(DidChangeWatchedFilesMessage.type.notification({ changes: [{ uri, type: FileChangeType.Created }] }));
     const oboe = { type: "synth", uri, line: 0, sourceVersion: 1 };
     s.requestDefinitionPreview(oboe);
