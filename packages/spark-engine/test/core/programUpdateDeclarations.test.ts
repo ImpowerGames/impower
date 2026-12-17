@@ -564,36 +564,51 @@ describe("the flows a game measures across a move back to an older real program"
     second: s.edit("Line one of dialogue.", "Line one, rewritten."),
     third: s.edit("Last line.", "The last line."),
     fourth: s.edit("Action line.", "The action line."),
+    fifth: s.edit("The last line.", "The very last line."),
   });
 
-  it("measures the move back and the next compile as the same edits made in order", () => {
-    const inOrder = session(SOURCE);
-    const straight = makeGame(inOrder.compile());
-    const a = edits(inOrder);
-    update(straight, a.second);
-    (straight as any).beginChangesSince();
-    update(straight, a.third);
-    update(straight, a.fourth);
-
+  const inOrder = () => {
     const s = session(SOURCE);
     const game = makeGame(s.compile());
-    const b = edits(s);
-    update(game, b.second);
+    const { second, third, fourth, fifth } = edits(s);
+    update(game, second);
     (game as any).beginChangesSince();
-    update(game, b.third);
-    update(game, b.second);
-    expect(flowsSince(game).unmeasured).toBe(false);
-    update(game, b.fourth);
-    expect(flowsSince(game)).toEqual(flowsSince(straight));
+    update(game, third);
+    update(game, fourth);
+    update(game, fifth);
+    return flowsSince(game);
+  };
+
+  it.each([
+    { moves: "one program back", back: ["second"], ahead: ["third"] },
+    { moves: "two programs back", back: ["second"], ahead: ["third", "fourth"] },
+    { moves: "back twice, one program each time", back: ["third", "second"], ahead: ["third", "fourth"] },
+  ])("measures a move $moves and the next compiles as the same edits made in order", ({ back, ahead }) => {
+    const s = session(SOURCE);
+    const game = makeGame(s.compile());
+    const programs = edits(s) as Record<string, SparkProgram>;
+    update(game, programs["second"]!);
+    (game as any).beginChangesSince();
+    for (const name of ahead) {
+      update(game, programs[name]!);
+    }
+    for (const name of back) {
+      update(game, programs[name]!);
+      expect(flowsSince(game).unmeasured).toBe(false);
+    }
+    for (const name of ["third", "fourth", "fifth"].filter((name) => !ahead.includes(name))) {
+      update(game, programs[name]!);
+    }
+    expect(flowsSince(game)).toEqual(inOrder());
   });
 
-  it("leaves the flows unmeasured after a move back of more than one program", () => {
+  it("leaves the flows unmeasured after a move back past the program its display began on", () => {
     const s = session(SOURCE);
     const game = makeGame(s.compile());
     const { second, third, fourth } = edits(s);
     update(game, second);
-    (game as any).beginChangesSince();
     update(game, third);
+    (game as any).beginChangesSince();
     update(game, fourth);
     update(game, second);
     expect(flowsSince(game).unmeasured).toBe(true);
