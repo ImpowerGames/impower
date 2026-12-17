@@ -38,6 +38,7 @@ export type SparkdownDocumentContentChangeEvent =
 export interface ParsedText {
   tree: Tree;
   text: string;
+  parser: TextmateGrammarParser;
 }
 
 interface TextDocumentState {
@@ -348,11 +349,7 @@ export class SparkdownDocumentRegistry {
       this.noteSnapshotEdit(afterDocument.uri, 0, 0);
       const text = documentText(afterDocument.getText());
       state.text = text;
-      const parser = this.parserFor(afterDocument.uri);
-      state.tree =
-        parsed && parser.nodeSet.types[parsed.type.id] === parsed.type
-          ? parsed
-          : parser.parse(afterDocument);
+      state.tree = parsed ?? this.parserFor(afterDocument.uri).parse(afterDocument);
       state.treeFragments = TreeFragment.addTree(state.tree);
       const warming = state.warming;
       if (warming) {
@@ -566,7 +563,11 @@ export class SparkdownDocumentRegistry {
       beforeDocument,
       syncedDocument,
       undefined,
-      parsed && parsed.text === syncedDocument.getText() ? parsed.tree : undefined,
+      parsed &&
+        parsed.parser === this.parserFor(td.uri) &&
+        parsed.text === syncedDocument.getText()
+        ? parsed.tree
+        : undefined,
     );
     return true;
   }
@@ -574,7 +575,9 @@ export class SparkdownDocumentRegistry {
   parsedText(uri: string): ParsedText | undefined {
     const tree = this.tree(uri);
     const document = this._syncedDocuments.get(uri);
-    return tree && document ? { tree, text: document.getText() } : undefined;
+    return tree && document
+      ? { tree, text: document.getText(), parser: this.parserFor(uri) }
+      : undefined;
   }
 
   update(params: {

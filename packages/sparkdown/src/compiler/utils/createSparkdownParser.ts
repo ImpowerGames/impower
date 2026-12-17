@@ -9,14 +9,14 @@ export function createSparkdownParser(uri?: string): TextmateGrammarParser {
   return parser;
 }
 
-const sharedParsers = new Map<ReturnType<typeof sparkdownGrammarFor>, TextmateGrammarParser>();
+const sharedParsers = new Map<ReturnType<typeof sparkdownGrammarFor>, WeakRef<TextmateGrammarParser>>();
 
 export function sharedSparkdownParser(uri?: string): TextmateGrammarParser {
   const grammar = sparkdownGrammarFor(uri);
-  let parser = sharedParsers.get(grammar);
+  let parser = sharedParsers.get(grammar)?.deref();
   if (!parser) {
     parser = createSparkdownParser(uri);
-    sharedParsers.set(grammar, parser);
+    sharedParsers.set(grammar, new WeakRef(parser));
   }
   return parser;
 }
