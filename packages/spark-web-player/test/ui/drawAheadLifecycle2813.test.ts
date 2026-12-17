@@ -271,6 +271,37 @@ describe("drawing ahead keeps to its budget, its layout and its owner (#2813)", 
     expect(grids(shown)).toEqual(ahead);
     expect(t.requests).toHaveLength(drawnAhead);
   });
+
+  test("a beat showing a portrait drawn ahead builds none of its poses' markup again", async () => {
+    const t = await setup({ art: talkingPortrait(), host: true });
+    t.playback.frameBudget = () => 40_000 * 12;
+    const content = portrait();
+    const built = { ahead: 0, shown: 0 };
+    const mount = t.playback.mount.bind(t.playback);
+    t.playback.mount = (...args: Parameters<MorphPlayback["mount"]>) => {
+      const layer = mount(...args) as MorphLayer & { poseMarkup: (owner: unknown, artifact: unknown, frame: unknown) => string | undefined };
+      const build = layer.poseMarkup.bind(layer);
+      const forecast = layer.forecast !== undefined;
+      layer.poseMarkup = (owner, artifact, frame) => {
+        if (forecast) built.ahead += 1;
+        else built.shown += 1;
+        return build(owner, artifact, frame);
+      };
+      return layer;
+    };
+    const forecast = (t.ui as unknown as { _drawAhead: { current?: unknown; queue: unknown[]; unlisten?: unknown } })._drawAhead;
+    t.draw([t.ahead("nova", 1, content)]);
+    await until(() => built.ahead > 0 && !forecast.current && forecast.queue.length === 0 && !forecast.unlisten, "the portrait drawn ahead");
+    const drawnAhead = t.requests.length;
+    t.ui.onReceiveNotification({
+      jsonrpc: "2.0",
+      method: "ui/beat",
+      params: { messages: [{ jsonrpc: "2.0", id: "show", method: "ui/write-image", params: { target: "backdrop", instructions: [{ control: "show", content }], instant: true } }] },
+    } as never);
+    await until(() => t.layers().some((layer) => layer.forecast === undefined && layer.drawn), "the beat's portrait");
+    expect(t.requests).toHaveLength(drawnAhead);
+    expect(built.shown).toBe(0);
+  });
 });
 
 const portrait = (name = "nova") => ({
@@ -830,10 +861,16 @@ describe("work on a portrait drawn ahead is not repeated for a drawing there is 
     t.state.room = t.all - ONE * 1.5;
     await t.pass();
     t.state.room = t.all + ONE;
+    let stopped = false;
+    t.state.onMount = () =>
+      queueMicrotask(() => {
+        t.win.document.dispatchEvent(new t.win.Event("keydown"));
+        stopped = forecast.unfinished !== undefined;
+      });
     t.draw(t.pictures);
-    await until(() => t.counts.markups.size > 0, "the portrait mounted again");
-    t.win.document.dispatchEvent(new t.win.Event("keydown"));
-    expect(forecast.unfinished).toBeDefined();
+    await until(() => t.counts.mounts > 0, "the portrait mounted again");
+    t.state.onMount = () => {};
+    expect(stopped).toBe(true);
     t.state.room = t.all - ONE * 1.5;
     const mounts = t.counts.mounts;
     const retain = t.playback.retain.bind(t.playback);
@@ -879,10 +916,8 @@ describe("work on a portrait drawn ahead is not repeated for a drawing there is 
     expect((t.ui as unknown as { _drawAhead: { unfinished?: unknown } })._drawAhead.unfinished).toBeUndefined();
   });
 
-  test("a portrait mounted again with its drawings held builds at most one pose between two tasks", async () => {
-    const t = await drawnWhole();
-    t.state.room = t.all - ONE / 2;
-    await t.pass();
+  test("a portrait drawn ahead builds at most one pose between two tasks", async () => {
+    const t = await portraitAhead({ fillers: 12 });
     let builtInTask = 0;
     let most = 0;
     t.state.onBuild = () => {
@@ -890,10 +925,21 @@ describe("work on a portrait drawn ahead is not repeated for a drawing there is 
       most = Math.max(most, builtInTask);
       if (builtInTask === 1) setTimeout(() => (builtInTask = 0), 0);
     };
-    t.state.room = t.all + ONE;
     await t.pass();
     expect(t.counts.mounts).toBe(1);
     expect(t.built()).toBeGreaterThanOrEqual(5);
     expect(most).toBe(1);
+  });
+
+  test("a portrait mounted again while it stays listed builds none of its poses' markup again", async () => {
+    const t = await drawnWhole();
+    t.state.room = t.all - ONE / 2;
+    await t.pass();
+    const drawn = t.requests.length;
+    t.state.room = t.all + ONE;
+    await t.pass();
+    expect(t.counts.mounts).toBe(1);
+    expect(t.requests.length).toBeGreaterThan(drawn);
+    expect(t.built()).toBe(0);
   });
 });

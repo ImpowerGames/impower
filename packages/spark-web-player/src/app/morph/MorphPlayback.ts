@@ -1008,6 +1008,7 @@ export class MorphPlayback {
   protected drawings = new Map<string, Drawing>();
   recording?: Map<string, number>;
   poseTexts?: PoseTexts;
+  keptPoseText?: (artifact: MorphArtifact, key: string) => string | undefined;
   protected sources = new WeakMap<SvgLayerSource, number>();
   protected sourceCount = 0;
 
@@ -4097,7 +4098,8 @@ export class MorphLayer {
   }
 
   protected keptText(owner: PoseOwner, poses: PoseFrames, id: string): string | undefined {
-    return this.playback.poseTexts?.get(poses.artifact)?.get(this.keptTextKey(owner, poses, id));
+    const key = this.keptTextKey(owner, poses, id);
+    return this.playback.poseTexts?.get(poses.artifact)?.get(key) ?? this.playback.keptPoseText?.(poses.artifact, key);
   }
 
   protected keepText(owner: PoseOwner, poses: PoseFrames, id: string, text: string) {
@@ -4111,7 +4113,7 @@ export class MorphLayer {
   protected poseRequest(owner: PoseOwner, poses: PoseFrames, set: PoseSet, id: string, frame: PoseFrame): DepartureSource | undefined {
     const files = this.posePicture(poses);
     const ahead = this.forecast !== undefined;
-    const text = files ? ((ahead ? this.keptText(owner, poses, id) : undefined) ?? this.poseMarkup(owner, poses.artifact, frame)) : undefined;
+    const text = files ? (this.keptText(owner, poses, id) ?? this.poseMarkup(owner, poses.artifact, frame)) : undefined;
     if (ahead && text !== undefined) this.keepText(owner, poses, id, text);
     return text && files
       ? { source: { text, viewBox: !!poses.artifact.viewBox }, byText: true, natural: { width: files.width, height: files.height }, width: set.width, height: set.height }

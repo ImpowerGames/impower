@@ -1,4 +1,5 @@
 import type { DrawAheadPicture } from "@impower/spark-engine/src/game/modules/assets/classes/messages/DrawAheadMessage";
+import type { MorphArtifact } from "../../../../sparkdown/src/morph/types";
 import type { MorphLayer, MorphPlayback, PoseTexts } from "../morph/MorphPlayback";
 
 export interface DrawAheadHost {
@@ -38,7 +39,7 @@ const moving = (animation: Animation): boolean => {
 export class DrawAhead {
   protected queue: DrawAheadPicture[] = [];
   protected reaches = new Map<string, DrawAheadReach>();
-  protected drawn = new Map<string, { drawings: Map<string, number>; box: string; finished: boolean }>();
+  protected drawn = new Map<string, { drawings: Map<string, number>; box: string; finished: boolean; texts: PoseTexts }>();
   protected listed = new Map<string, DrawAheadPicture>();
   protected unfinished?: DrawAheadWork;
   protected changed = false;
@@ -99,9 +100,19 @@ export class DrawAhead {
         if (work?.box === box) claims.push({ drawings: work.drawings, distance: picture.distance });
       }
     }
-    this.host.morphs()?.beginForecast(claims, this.changed);
+    const morphs = this.host.morphs();
+    if (morphs) morphs.keptPoseText = this.keptText;
+    morphs?.beginForecast(claims, this.changed);
     this.changed = false;
   }
+
+  protected keptText = (artifact: MorphArtifact, key: string): string | undefined => {
+    for (const work of [this.current?.work, this.unfinished, ...this.drawn.values()]) {
+      const text = work?.texts.get(artifact)?.get(key);
+      if (text !== undefined) return text;
+    }
+    return undefined;
+  };
 
   interrupt() {
     const queue = this.current && [this.current.picture, ...this.queue];
@@ -149,7 +160,9 @@ export class DrawAhead {
     this.listed.clear();
     this.unfinished = undefined;
     this.changed = false;
-    this.host.morphs()?.dropForecasts();
+    const morphs = this.host.morphs();
+    if (morphs?.keptPoseText === this.keptText) morphs.keptPoseText = undefined;
+    morphs?.dropForecasts();
   }
 
   protected listen() {
@@ -249,7 +262,7 @@ export class DrawAhead {
       this.host.unmount(layers);
       this.stopRecording(morphs);
       const drawings = finished ? recording : new Map([...(known?.box === box ? known.drawings : []), ...work.drawings, ...recording]);
-      this.drawn.set(key, { drawings, box, finished });
+      this.drawn.set(key, { drawings, box, finished, texts: work.texts });
       await this.wait(0, run);
     }
     if (run !== this.run) return;
