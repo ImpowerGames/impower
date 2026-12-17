@@ -34,7 +34,7 @@ it("routes unused artwork warnings once to the asset with unique hierarchy paths
 it("suppresses automatic raster naming warnings for explicit layered image overrides",()=>{
  const files=[raster("90 body.png"),raster("face.png")];
  expect(compile("",files).diagnostics?.[files[1]!.uri]?.some(d=>message(d).includes('"NN face.png"'))).toBe(true);
- expect(compile('define mia as layered_image with\n assets = {}\nend\n',files).diagnostics?.[files[1]!.uri]?.some(d=>message(d).includes('"NN face.png"'))).not.toBe(true);
+ expect(compile('define layered_image.mia {\n assets = {}\n}\n',files).diagnostics?.[files[1]!.uri]?.some(d=>message(d).includes('"NN face.png"'))).not.toBe(true);
 });
 
 it("keeps selection warnings at the script and links their source artwork",()=>{

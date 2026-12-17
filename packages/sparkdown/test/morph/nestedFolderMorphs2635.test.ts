@@ -136,22 +136,22 @@ describe("morphs on a portrait folder that groups its layers in folders (#2635)"
   });
 });
 
-const TALK = `morph talk {
-  blend = cut
+const TALK = `define morph.talk {
+  blend = "cut"
   keyframes {
-    from {
+    (from) {
       mouth {
-        state = closed
+        state = "closed"
       }
     }
-    50% {
+    (50%) {
       mouth {
-        state = open
+        state = "open"
       }
     }
-    to {
+    (to) {
       mouth {
-        state = closed
+        state = "closed"
       }
     }
   }

@@ -23,14 +23,14 @@ function diagnosticsOf(text: string) {
   };
 }
 
-const RAFFLES = (aliases: string) => `define raffles as character with
+const RAFFLES = (aliases: string) => `define character.raffles {
   name = "RAFFLES"
   aliases = ${aliases}
-end
+}
 
-define bunny as character with
+define character.bunny {
   name = "BUNNY"
-end
+}
 `;
 
 const scene = (cues: string) => `
@@ -137,21 +137,21 @@ describe("`aliases` on a character (#2282)", () => {
       "11:2 `STRANGER` is an alias of `raffles` and `bunny`, so this line names none of them: write `STRANGER as raffles` or `STRANGER as bunny` to say who speaks",
     ]);
     expect(shared).toEqual(cold(current));
-    edit(`\n  aliases = { "STRANGER" }\nend\n\nscene`, `\nend\n\nscene`, 4);
+    edit(`\n  aliases = { "STRANGER" }\n}\n\nscene`, `\n}\n\nscene`, 4);
     expect(messages()).toEqual([]);
   });
 
   test("a cue that is an alias of two characters warns that the line names neither, and does not warn that it cannot find a character", () => {
     const { diagnostics } = diagnosticsOf(
-      `define raffles as character with
+      `define character.raffles {
   name = "RAFFLES"
   aliases = { "???" }
-end
+}
 
-define bunny as character with
+define character.bunny {
   name = "BUNNY"
   aliases = { "???" }
-end
+}
 ` + scene(`  ???:\n    You don't remember me?\n`),
     );
     expect(diagnostics).toEqual([

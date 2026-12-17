@@ -8,44 +8,56 @@ const STORY = "scene start\n  Hello.\nend\n";
 const MISSING_AS = "0:7-0:19 This define header is missing `as` between `X` and `typewriter`: `define X as typewriter with`.";
 
 const SPACINGS: [text: string, readings: string[], errors?: string[]][] = [
-  ["define X with f()\n  return 1\n  end\nend\n", ["f:method"]],
-  ["define X with  f()\n  return 1\n  end\nend\n", ["f:method"]],
-  ["define X with   f()\n return 1\n  end\nend\n", ["f:method"]],
+  ["define X { f()\n  return 1\n  end\n}\n", ["f:method"]],
+  ["define X {  f()\n  return 1\n  end\n}\n", ["f:method"]],
+  ["define X {   f()\n return 1\n  end\n}\n", ["f:method"]],
   ["define X with --[[c]] f()\nreturn 1\n  end\nend\n", ["f:method"]],
-  ["define X with\tf()\n  return 1\n  end\nend\n", ["f:method"]],
+  ["define X {\tf()\n  return 1\n  end\n}\n", ["f:method"]],
   ["define X typewriter with --[[c]]   f()\n return 1\n  end\nend\n", ["f:method"], [MISSING_AS]],
-  ["define X with  f()\n  return 1\n  end\n  g()\n    return 2\n  end\nend\n", ["f:method", "g:method"]],
-  ["function outer()\n  define X with   f()\n   return 1\n    end\n  end\nend\n", ["f:method"]],
-  ["function outer()\n\tdefine X with f()\n      return 1\n      end\n\tend\nend\n", ["f:method"]],
-  ["function outer()\n\tdefine X with   f()\n      return 1\n      end\n\tend\nend\n", ["f:method"]],
-  ["define X with print(1)\nend\n", ["print:call"]],
-  ["define X with   print(1)\nend\n", ["print:call"]],
+  ["define X {  f()\n  return 1\n  end\n  g()\n    return 2\n  end\n}\n", ["f:method", "g:method"]],
+  ["function outer()\n  define X {   f()\n   return 1\n    end\n  }\nend\n", ["f:method"]],
+  ["function outer()\n\tdefine X { f()\n      return 1\n      end\n\t}\nend\n", ["f:method"]],
+  ["function outer()\n\tdefine X {   f()\n      return 1\n      end\n\t}\nend\n", ["f:method"]],
+  ["define X { print(1)\n}\n", ["print:call"]],
+  ["define X {   print(1)\n}\n", ["print:call"]],
   ["function outer()\n  define X with --[[c]] print(1)\n  end\nend\n", ["print:call"]],
-  ["function outer()\n  define X with   print(1)\n end\nend\n", ["print:call"]],
-  ["function outer()\n  define X with print(1)\n end\nend\n", ["print:call"]],
-  ["define X with\n  f()\n    return 1\n  --[=====[ a note ]====] g() ]=====]\n  end\nend\n", ["f:method"]],
+  ["function outer()\n  define X {   print(1)\n }\nend\n", ["print:call"]],
+  ["function outer()\n  define X { print(1)\n }\nend\n", ["print:call"]],
+  ["define X {\n  f()\n    return 1\n  --[=====[ a note ]====] g() ]=====]\n  end\n}\n", ["f:method"]],
 ];
 
 const DEFINE_END_AT_HEADER: string[] = [
-  "define X with f()\n  return 1\nend\n",
-  "define X with   f()\n  return 1\nend\n",
-  "define X with --[[c]] f()\n  return 1\nend\n",
-  "function outer()\n  define X with f()\n    return 1\n  end\nend\n",
-  "function outer()\n  define X with   f()\n    return 1\n  end\nend\n",
+  "define X { f()\n  return 1\n}\n",
+  "define X {   f()\n  return 1\n}\n",
+  "define X { --[[c]] f()\n  return 1\n}\n",
+  "function outer()\n  define X { f()\n    return 1\n  }\nend\n",
+  "function outer()\n  define X {   f()\n    return 1\n  }\nend\n",
 ];
 
 const DEFINE_END_LEFT_OF_HEADER: string[] = [
+  "function outer()\n  define X { f()\n    return 1\n}\n",
+  "function outer()\n  define X {   f()\n    return 1\n}\n",
+  "function outer()\n  define X { --[[c]] f()\n    return 1\n}\n",
+];
+
+const WITH_FORM_DEFINE_END_AT_HEADER: string[] = [
+  "define X with f()\n  return 1\nend\n",
+  "define X with   f()\n  return 1\nend\n",
+  "define X with --[[c]] f()\n  return 1\nend\n",
+];
+
+const WITH_FORM_DEFINE_END_LEFT_OF_HEADER: string[] = [
   "function outer()\n  define X with f()\n    return 1\nend\n",
   "function outer()\n  define X with   f()\n    return 1\nend\n",
   "function outer()\n  define X with --[[c]] f()\n    return 1\nend\n",
 ];
 
 const LEADING_COMMENT_PAIRS: [commented: string, plain: string, readings: string[], errorCount: number][] = [
-  ["define X with\n  --[[c]] f()\n  return 1\n  end\nend\n", "define X with\n  f()\n  return 1\n  end\nend\n", ["f:call"], 1],
-  ["define X with\n  --[[c]] f()\n    return 1\n  end\nend\n", "define X with\n  f()\n    return 1\n  end\nend\n", ["f:method"], 0],
-  ["define X with\n  --[[c]] f()\n    return 1\n  g()\n    return 2\n  end\nend\n", "define X with\n  f()\n    return 1\n  g()\n    return 2\n  end\nend\n", ["f:method", "g:method"], 1],
-  ["define X with\n  print()\n  --[[c]] g()\n    return 2\n  end\nend\n", "define X with\n  print()\n  g()\n    return 2\n  end\nend\n", ["print:call", "g:method"], 0],
-  ["define X with\n  f()\n    return 1\n  --[[c]] end\nend\n", "define X with\n  f()\n    return 1\n  end\nend\n", ["f:method"], 0],
+  ["define X {\n  --[[c]] f()\n  return 1\n  }\nend\n", "define X {\n  f()\n  return 1\n  }\nend\n", ["f:call"], 1],
+  ["define X {\n  --[[c]] f()\n    return 1\n  end\n}\n", "define X {\n  f()\n    return 1\n  end\n}\n", ["f:method"], 0],
+  ["define X {\n  --[[c]] f()\n    return 1\n  g()\n    return 2\n  end\n}\n", "define X {\n  f()\n    return 1\n  g()\n    return 2\n  end\n}\n", ["f:method", "g:method"], 1],
+  ["define X {\n  print()\n  --[[c]] g()\n    return 2\n  end\n}\n", "define X {\n  print()\n  g()\n    return 2\n  end\n}\n", ["print:call", "g:method"], 0],
+  ["define X {\n  f()\n    return 1\n  --[[c]] end\n}\n", "define X {\n  f()\n    return 1\n  end\n}\n", ["f:method"], 0],
 ];
 
 describe("the lines below a define header-line method read the same whatever the spacing before its name (I-3156)", () => {
@@ -62,9 +74,9 @@ describe("the lines below a define header-line method read the same whatever the
   }
   const withoutStartColumn = (list: string[]) => list.map((e) => e.replace(/^(\d+):\d+-/, "$1:"));
   for (const [name, sources] of [
-    ["at the header line's indentation", DEFINE_END_AT_HEADER.slice(0, 3)],
+    ["at the header line's indentation", WITH_FORM_DEFINE_END_AT_HEADER],
     ["at an indented header line's indentation", DEFINE_END_AT_HEADER.slice(3)],
-    ["left of the header line's indentation", DEFINE_END_LEFT_OF_HEADER],
+    ["left of the header line's indentation", WITH_FORM_DEFINE_END_LEFT_OF_HEADER],
   ] as const) {
     test(`an \`end\` ${name} is the define's, whatever the spacing`, () => {
       const expected = errors(`${sources[0]}${STORY}`);

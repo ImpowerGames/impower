@@ -190,7 +190,7 @@ describe("the Sparkle guide's examples", () => {
 });
 
 const style = (rule: string) =>
-  `style dialogue {\n  ${rule} { color = red }\n}\n`;
+  `define style.dialogue {\n  (${rule}) { color = "red" }\n}\n`;
 const layout = (body: string) => `layout hud {\n  ${body}\n}\n`;
 
 describe("the guide's old-form check", () => {
@@ -276,11 +276,11 @@ describe("the guide's old-form check", () => {
     ],
     [
       "a theme key of two words",
-      `theme dusk {\n  font sizes { sm = 10px; lg = 20px }\n}\n`,
+      `define theme.dusk {\n  (font sizes) { sm = "10px", lg = "20px" }\n}\n`,
     ],
     [
       "keyframe positions",
-      `animation fade {\n  keyframes {\n    from { opacity = 0 }\n    40% { opacity = 1 }\n  }\n}\n`,
+      `define animation.fade {\n  keyframes {\n    (from) { opacity = 0 }\n    (40%) { opacity = 1 }\n  }\n}\n`,
     ],
   ])("accepts %s", (_, source) => {
     expect(readDeclarations(source).oldForms).toEqual([]);

@@ -96,7 +96,7 @@ const FORMS: Record<string, string> = {
 const CONTAINERS: Record<string, (body: string) => string> = {
   "a function": (body) => `function f(p)\n${indent(body, "  ")}\nend\n`,
   "a type function": (body) => `type function F(p)\n${indent(body, "  ")}\n  return p\nend\n`,
-  "a define method": (body) => `define D with\n  m(p)\n${indent(body, "    ")}\n  end\nend\n`,
+  "a define method": (body) => `define D {\n  m(p)\n${indent(body, "    ")}\n  end\n}\n`,
   "a scene's one-line explicit statement": (body) =>
     `scene s(p)\n  & ${body
       .split("\n")

@@ -7,17 +7,17 @@ import { getVariantPicture } from "../../src/utils/providers/getVariantPicture";
 
 const MAIN = "file:///project/main.sd";
 
-const morph = (from: string, to: string) => `morph lid_rest {
-  blend = cut
+const morph = (from: string, to: string) => `define morph.lid_rest {
+  blend = "cut"
   keyframes {
-    from {
+    (from) {
       lids {
-        state = ${from}
+        state = "${from}"
       }
     }
-    to {
+    (to) {
       lids {
-        state = ${to}
+        state = "${to}"
       }
     }
   }
@@ -26,7 +26,7 @@ const morph = (from: string, to: string) => `morph lid_rest {
 
 const compile = (overlayKey: string, from: string, to: string) => {
   const compiler = new SparkdownCompiler();
-  const text = `${morph(from, to)}\ndefine kit as layered_image with\n  assets = {\n    ["${overlayKey}"] = overlay,\n  }\nend\n\nscene start\n  [[kit]]\nend\n`;
+  const text = `${morph(from, to)}\ndefine layered_image.kit {\n  assets = {\n    ["${overlayKey}"] = overlay,\n  }\n}\n\nscene start\n  [[kit]]\nend\n`;
   compiler.configure({
     files: [
       { uri: MAIN, name: "main", type: "script", ext: "sd", text, languageId: "sparkdown", version: 1 },

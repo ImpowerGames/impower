@@ -9,17 +9,17 @@ const EYES = `<svg xmlns="http://www.w3.org/2000/svg">
 <g data-name="lids eyes.closed" id="closed"/>
 </svg>`;
 
-const BLINK = `morph blink {
-  method = bend
+const BLINK = `define morph.blink {
+  method = "bend"
   keyframes {
-    from {
+    (from) {
       eyes {
-        state = open
+        state = "open"
       }
     }
-    to {
+    (to) {
       eyes {
-        state = closed
+        state = "closed"
       }
     }
   }

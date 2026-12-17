@@ -6,10 +6,10 @@ import { compileProject, complete } from "./completionHarness";
 
 const URI = "file:///provider.sd";
 
-const SOURCE = `define raffles as character with
+const SOURCE = `define character.raffles {
   name = "RAFFLES"
   aliases = { "STRANGER", "VISITOR" }
-end
+}
 
 scene start
   STRANGER:
@@ -93,7 +93,7 @@ describe("a character's aliases in the editor (#2282)", () => {
     ["an escaped alias", `aliases = { "\\86ISITOR" }`, "\\86ISITOR"],
     ["an escaped `name`", `name = "\\86ISITOR"`, "\\86ISITOR"],
   ])("go to definition on a cue lands on %s that spells it", (_label, field, declared) => {
-    const source = `define raffles as character with\n  ${field}\nend\n\nscene start\n  VISITOR:\n    Hello.\nend\n`;
+    const source = `define character.raffles {\n  ${field}\n}\n\nscene start\n  VISITOR:\n    Hello.\nend\n`;
     const { documents, workspace } = workspaceOf(source);
     const { references } = getReferences(
       documents.get(URI),

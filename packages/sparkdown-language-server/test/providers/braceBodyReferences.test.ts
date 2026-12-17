@@ -182,15 +182,15 @@ describe("provider · a dotted class and its style", () => {
 layout menu {
   row.panel { text "b" }
 }
-style panel {
-  background-color = black
+define style.panel {
+  background_color = "black"
 }
 `;
-  const classes = spotsOf(source, ".panel").map((spot) => {
+  const classes = spotsOf(source.slice(0, source.indexOf("define style.panel")), ".panel").map((spot) => {
     const [line, character] = spot.split(":").map(Number);
     return `${line}:${character! + 1}`;
   });
-  const styleName = "8:6";
+  const styleName = "8:13";
 
   test("find references on a dotted class reaches every use of the class and the style", () => {
     expect(referencesAt(source, "panel", 1, true)).toEqual(
@@ -223,12 +223,12 @@ style panel {
       "Use"
   }
 }
-style panel {
-  background-color = black
+define style.panel {
+  background_color = "black"
 }
 `;
-    expect(referencesAt(wrapped, "panel", 1, true)).toEqual(["3:7", "7:6"]);
-    expect(referencesAt(wrapped, "panel", 2, true)).toEqual(["3:7", "7:6"]);
+    expect(referencesAt(wrapped, "panel", 1, true)).toEqual(["3:7", "7:13"]);
+    expect(referencesAt(wrapped, "panel", 2, true)).toEqual(["3:7", "7:13"]);
   });
 
   test("go to definition on a dotted class reaches the style", () => {
@@ -265,23 +265,23 @@ layout hud {
     card(1).panel
   }
 }
-style panel {
-  background-color = black
+define style.panel {
+  background_color = "black"
 }
 `;
-    expect(referencesAt(called, "panel", 1, true)).toEqual(["5:12", "8:6"]);
-    expect(referencesAt(called, "panel", 2, true)).toEqual(["5:12", "8:6"]);
+    expect(referencesAt(called, "panel", 1, true)).toEqual(["5:12", "8:13"]);
+    expect(referencesAt(called, "panel", 2, true)).toEqual(["5:12", "8:13"]);
   });
 
   test("an element's name links to the style of its name too", () => {
     const named = `layout hud {
   backdrop { text "a" }
 }
-style backdrop {
-  background-color = black
+define style.backdrop {
+  background_color = "black"
 }
 `;
-    expect(referencesAt(named, "backdrop", 1, true)).toEqual(["1:2", "3:6"]);
-    expect(referencesAt(named, "backdrop", 2, true)).toEqual(["1:2", "3:6"]);
+    expect(referencesAt(named, "backdrop", 1, true)).toEqual(["1:2", "3:13"]);
+    expect(referencesAt(named, "backdrop", 2, true)).toEqual(["1:2", "3:13"]);
   });
 });

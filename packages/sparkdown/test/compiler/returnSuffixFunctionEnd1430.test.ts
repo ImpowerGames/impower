@@ -111,7 +111,7 @@ describe("a function's return followed by two or more tokens reports Luau's erro
     test(`${JSON.stringify(line)} in a define's method`, () => {
       const official = officialErrorList(`\n  function f()\n    ${line}\n  end\n`).sort();
       expect(official.length, "the official parser reports the form").toBeGreaterThan(0);
-      expect(sparkdownErrors(`define X with\n  f()\n    ${line}\n  end\nend\n`)).toEqual(official);
+      expect(sparkdownErrors(`define X {\n  f()\n    ${line}\n  end\n}\n`)).toEqual(official);
     });
   }
 

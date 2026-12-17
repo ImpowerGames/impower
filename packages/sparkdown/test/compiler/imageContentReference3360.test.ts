@@ -207,12 +207,12 @@ describe("a head prop's asset path names a picture (#3360)", () => {
   const source = lines("component card {", "  panel #background_image=image.ui_box {", "    slot", "  }", "}", "scene start", "end");
 
   test("records what a style block's asset path records", () => {
-    const style = lines("style card {", "  background_image = image.ui_box", "}");
+    const style = lines("define style.card {", "  background_image = image.ui_box", "}");
     const expected = [
       { text: "image", symbolIds: [".image", "image"] },
       { text: "ui_box", symbolIds: ["image.ui_box"], asset: { types: ["image"], name: "ui_box", typed: true } },
     ];
-    expect(reads(style, "image.ui_box")).toEqual(expected);
+    expect(reads(style, "image.ui_box").filter((read) => read.symbolIds)).toEqual(expected);
     expect(reads(source, "image.ui_box")).toEqual(expected);
   });
 

@@ -5,14 +5,14 @@ import { readCueNode } from "../../src/compiler/lower/utils/cueSource";
 import type { StoryCue } from "../../src/display/storyParts";
 import { compileScript, MAIN_URI } from "../program/programHarness";
 
-const DEFS = `define ada as character with
+const DEFS = `define character.ada {
   name = "ADA"
   aliases = { "Ada Lovelace", "[Ada] Lovelace" }
-end
+}
 
-define a as image with
+define image.a {
   src = "https://example.com/a.png"
-end
+}
 `;
 
 const LEAD = "[[show illustration a]]";

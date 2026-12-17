@@ -35,18 +35,18 @@ describe("a define property keyed by `function`", () => {
   test.each(["if", "repeat", "local", "function"])(
     "`%s = 3` is a property and the define keeps its end",
     (key) => {
-      expect(errors(`define box with\n  ${key} = 3\nend\n\nscene start\nend\n`)).toEqual([]);
+      expect(errors(`define box {\n  ${key} = 3\n}\n\nscene start\nend\n`)).toEqual([]);
     },
   );
 
   test("method headers in a define body stay methods", () => {
     const source = [
-      "define box with",
+      "define box {",
       "  function = 3",
       "  function greet()",
       "    return 1",
       "  end",
-      "end",
+      "}",
       "",
       "scene start",
       "end",

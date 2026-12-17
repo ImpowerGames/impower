@@ -59,7 +59,7 @@ describe("raster portraits from numbered image folders", () => {
   });
 
   it("lets an explicit layered_image override its folder", () => {
-    const context = compile("define mia as layered_image with\n  assets = { background }\nend\n").context!;
+    const context = compile("define layered_image.mia {\n  assets = { background }\n}\n").context!;
     expect(resolveImageLayers(context, context["layered_image"]?.["mia"]).map(l => l.src)).toEqual([
       "/file:/local/assets/background.png?v=1",
     ]);

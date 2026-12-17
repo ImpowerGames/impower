@@ -74,7 +74,7 @@ describe("unsupported Luau integer literals (#1309)", () => {
   test.each([
     ["local initializer", "function f()\n  local x = 123i\n  return x\nend\n"],
     ["call argument", "function f()\n  return integer.div(5i, 2i)\nend\n"],
-    ["define field", "define my_thing with\n  value = 123i\nend\n"],
+    ["define field", "define my_thing {\n  value = 123i\n}\n"],
     ["config field", "config my_config with\n  value = 123i\nend\n"],
     ["flow statement", "scene A\n  & local x = 123i\nend\n"],
   ])("%s reports the unsupported literal", (_context, source) => {
@@ -110,8 +110,8 @@ describe("unsupported Luau integer literals (#1309)", () => {
 
   test.each([
     "The code example uses 123i.\n",
-    "style my_style {\n  padding = 8i\n}\n",
-    "theme my_theme {\n  gap = 1i\n}\n",
+    "define style.my_style {\n  padding = \"8i\"\n}\n",
+    "define theme.my_theme {\n  gap = \"1i\"\n}\n",
     "Hello <1i:there> friend.\n",
     "function f()\n  return '123i'\nend\n",
     "function f()\n  -- 123i\n  return 123\nend\n",

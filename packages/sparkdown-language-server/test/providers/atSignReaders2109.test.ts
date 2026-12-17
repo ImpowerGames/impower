@@ -17,12 +17,12 @@ describe("readers of @ names in the language server (#2109)", { timeout: 60000 }
   });
 
   it("shows the color of a named color whose name holds an @", () => {
-    const script = `define red@night as color with
+    const script = `define color.red@night {
   value = "#ff0000"
-end
+}
 
-style card {
-  background-color = red@night
+define style.card {
+  background_color = "red@night"
 }
 
 scene start

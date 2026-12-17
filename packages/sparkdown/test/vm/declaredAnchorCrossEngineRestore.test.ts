@@ -14,10 +14,10 @@ const NESTED = script(
 );
 
 const DEFINED = script(
-  "define guide with",
+  "define guide {",
   "  store mood = 1",
   '  title = "calm"',
-  "end",
+  "}",
   "scene start",
   "  & guide.mood = 5",
   "  Hello.",
@@ -26,10 +26,10 @@ const DEFINED = script(
 );
 
 const DEFINE_WRITTEN = script(
-  "define guide with",
+  "define guide {",
   "  store mood = 1",
   '  title = "calm"',
-  "end",
+  "}",
   "scene start",
   "  & guide.mood = 5",
   '  & guide.title = "fierce"',

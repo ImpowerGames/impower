@@ -92,18 +92,18 @@ describe("prototype asset names at author reference boundaries (#1762)", () => {
   });
 
   it.each(names)("keeps an explicit layered-image override named %s", name => {
-    const program = compile(`define ${name} as layered_image with\n  assets = { background }\nend\nscene start\n  [[${name}]]\nend`, [asset(`${name}/90 body.png`), asset("background.png")]);
+    const program = compile(`define layered_image.${name} {\n  assets = { background }\n}\nscene start\n  [[${name}]]\nend`, [asset(`${name}/90 body.png`), asset("background.png")]);
     const image = resolveImageReference(program.assets, { $type: "layered_image", $name: name });
     expect(resolveImageLayers(program.assets, image).map(layer => layer.src)).toEqual(["/file:/local/assets/background.png"]);
   });
 
   it.each(names)("accepts the authored image definition named %s", name => {
-    const program = compile(`define ${name} as image with\n  src = "override.png"\nend\nscene start\n  [[show backdrop ${name}]]\n  A beat.\nend`);
+    const program = compile(`define image.${name} {\n  src = "override.png"\n}\nscene start\n  [[show backdrop ${name}]]\n  A beat.\nend`);
     expect(messages(program)).toEqual([]);
   });
 
   it("still rejects a root definition named after a registered builtin", () => {
-    const program = compile('define next with\n  src = "override.png"\nend\nscene start\n  A beat.\nend');
+    const program = compile('define next {\n  src = "override.png"\n}\nscene start\n  A beat.\nend');
     expect(messages(program)).toContain("`next` cannot be used for the name of a var because it's a built in function");
   });
 
@@ -134,7 +134,7 @@ describe("prototype asset names at author reference boundaries (#1762)", () => {
   it.each(names.flatMap(name => [false, true].map(seed => ({ name, seed }))))(
     "keeps the authored source for $name when builtins are seeded: $seed",
     ({ name, seed }) => {
-      const program = compile(`define ${name} as image with\n  src = "override.png"\nend\nscene start\n  [[show backdrop ${name}]]\n  A beat.\nend`, [asset(`${name}.png`)], seed);
+      const program = compile(`define image.${name} {\n  src = "override.png"\n}\nscene start\n  [[show backdrop ${name}]]\n  A beat.\nend`, [asset(`${name}.png`)], seed);
       const assets = playerAssets(program);
       const image = resolveImageReference(assets, { $name: name });
       expect(resolveImageLayers(assets, image).map(layer => layer.src)).toEqual(["override.png"]);
@@ -146,14 +146,14 @@ describe("prototype asset names at author reference boundaries (#1762)", () => {
     ({ type, name }) => {
       const ext = { audio: "mp3", font: "ttf", video: "mp4" }[type];
       const file = { ...asset(`${name}.${ext}`), type };
-      const program = compile(`define ${name} as ${type} with\n  src = "override.${ext}"\nend\nscene start\n  A beat.\nend`, [file]);
+      const program = compile(`define ${type}.${name} {\n  src = "override.${ext}"\n}\nscene start\n  A beat.\nend`, [file]);
       expect(playerAssets(program)[type]?.[name].src).toBe(`override.${ext}`);
     },
   );
 
   it.each(names)("does not warn that an explicitly included layer in %s was omitted", name => {
     const extra = asset(`${name}/extra.png`);
-    const program = compile(`define ${name} as layered_image with\n  assets = { extra }\nend\nscene start\n  [[${name}]]\nend`, [asset(`${name}/90 body.png`), extra]);
+    const program = compile(`define layered_image.${name} {\n  assets = { extra }\n}\nscene start\n  [[${name}]]\nend`, [asset(`${name}/90 body.png`), extra]);
     const image = resolveImageReference(program.assets, { $name: name });
     expect(resolveImageLayers(program.assets, image).map(layer => layer.src)).toEqual([extra.src]);
     expect(messages(program, extra.uri).filter(m => m.includes("no numeric ordering prefix"))).toEqual([]);

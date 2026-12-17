@@ -233,9 +233,9 @@ describe("Each node's location is the parser's, in the document", () => {
 
 describe("Sparkdown's own constructs", () => {
   const text = [
-    "define Penguin with",
+    "define Penguin {",
     '  name = "p"',
-    "end",
+    "}",
     "& x = -> elsewhere.part",
     "& r = @/a+b/gi",
     "& p = new Penguin(1, 2).name",

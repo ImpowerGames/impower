@@ -4,10 +4,10 @@ export function generatePerfScreenplay(sceneCount: number): string {
   lines.push("author: Anonymous");
   lines.push("");
   for (let i = 0; i < 8; i++) {
-    lines.push(`define char_${i} as character with`);
+    lines.push(`define character.char_${i} {`);
     lines.push(`  name = "Character ${i}"`);
     lines.push(`  color = "#${(i * 111111).toString(16).padStart(6, "0")}"`);
-    lines.push("end");
+    lines.push("}");
     lines.push("");
   }
   for (let i = 0; i < 4; i++) {

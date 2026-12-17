@@ -3,9 +3,9 @@ import { makeRuntimeStoryFromSource } from "./runtimeRecordingHarness";
 
 test("a store below a closed define stays global", (context) => {
   const source = [
-    "define hero as character with",
+    "define character.hero {",
     '  name = "Hero"',
-    "end",
+    "}",
     "",
     "store trust = 5",
     "",

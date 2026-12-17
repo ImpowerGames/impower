@@ -41,7 +41,7 @@ describe("overwriting a builtin global across sparkdown's units and scripts (Bui
     ]);
   });
   test.each(([
-    ["callback", "define hero as character with\n callback = function() math = {}; return math end\nend\n", 1, 23],
+    ["callback", "define character.hero {\n callback = function() math = {}; return math end\n}\n", 1, 23],
     ["method", "local T = {}\nfunction T:update()\n math = {}\nend\n", 2, 1],
     ["scene", "scene intro()\n & math = {}\nend\n", 1, 3],
   ] as const).flatMap(([kind, body, line, character]) => [true, false].map((local) => ({ kind, body, line, character, local }))))("$kind surrounding local=$local", ({ body, line, character, local }) => {
@@ -154,7 +154,7 @@ describe("overwriting a builtin global across sparkdown's units and scripts (Bui
     "store math = {}\nReady.\n",
     "const math = 1\nReady.\n",
     "function run() store math = {} end\nReady.\n",
-    "define hero as character with\n callback = function() store math = {}; return math end\nend\nReady.\n",
+    "define character.hero {\n callback = function() store math = {}; return math end\n}\nReady.\n",
   ])("explicit global declarations warn once: %s", (source) => {
     const ds = diagnoseDetailed(source).filter((d) => d.code === "BuiltinGlobalWrite");
     expect(ds.map((d) => d.message)).toEqual(["Built-in global 'math' is overwritten here; consider using a local or changing the name"]);

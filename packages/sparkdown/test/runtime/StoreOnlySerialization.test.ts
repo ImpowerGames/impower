@@ -71,13 +71,13 @@ function roundTrip(setupBody: string, checkBody: string, prelude = "") {
 }
 
 const HERO = `
-define Hero with
+define Hero {
   store hp = 10
   title = "wanderer"
   levelUp()
     self.hp = self.hp + 5
   end
-end
+}
 `;
 
 describe("store-only · new instances", () => {
@@ -110,12 +110,12 @@ describe("store-only · named define globals", () => {
       `host_record(companion.O.trust)
 host_record(companion.O.name)`,
       `
-define companion with
+define companion {
   store trust = 5
-end
-define O as companion with
+}
+define companion.O {
   name = "Orion"
-end
+}
 `,
     );
     expect(errors).toEqual([]);
@@ -133,12 +133,12 @@ host_record(character.O.name)
 host_record(inst.trust)
 host_record(rawequal(getmetatable(inst).__index, companion))`,
       `
-define companion as character with
+define character.companion {
   store trust = 5
-end
-define O as companion with
+}
+define companion.O {
   name = "Orion"
-end
+}
 `,
     );
     expect(errors).toEqual([]);
@@ -156,10 +156,10 @@ end
       `local _ = 1`,
       `host_record(true)`,
       `
-define Widget with
+define Widget {
   secret = "do-not-save"
   color = "red"
-end
+}
 `,
     );
     expect(errors).toEqual([]);

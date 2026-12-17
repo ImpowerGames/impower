@@ -1,7 +1,7 @@
-style card {
+define style.card {
   -- Whole-line comment
   gap = 16
-  panel {
+  (panel) {
     -- Nested comment
     width = 32
   }

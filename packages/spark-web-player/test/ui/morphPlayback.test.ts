@@ -16,13 +16,18 @@ import { cssList } from "@impower/sparkdown/src/morph/cssList";
 import { drawPosesOnCanvases, layOutPictures, untilDrawn } from "./canvasPoses";
 import { createDOMHarness, createStubApp, flushMicrotasks, installJSDOM } from "./domTestHarness";
 
+const replaceOrThrow = (text: string, find: string, replacement: string) => {
+  if (!text.includes(find)) throw new Error(`fixture text is missing ${JSON.stringify(find)}`);
+  return text.replace(find, replacement);
+};
+
 vi.setConfig({ testTimeout: 60_000 });
 
 const TIMING = `  timing {
     duration = 0.25
     frame_rate = 80
-    easing = linear
-    iterations = infinite
+    easing = "linear"
+    iterations = "infinite"
   }
 `;
 
@@ -83,10 +88,11 @@ const WINK_ART = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 100" 
 </g>
 <path data-name="eyeball-white-right" d="${shiftRight(WINK_WHITE)}" fill="#fff"/>
 </svg>`;
-const WINK_SOURCE = SOURCE.replace(
-  "      between {\n        eyelash-left\n      }",
-  "      between {\n        eyelash-left\n        eyelash-right\n      }",
-).replace("        pupil-left\n", "        eyeball-white-right\n");
+const WINK_SOURCE = replaceOrThrow(
+  replaceOrThrow(SOURCE, '      between {\n        "eyelash-left"\n      }', '      between {\n        "eyelash-left"\n        "eyelash-right"\n      }'),
+  '        "pupil-left"\n',
+  '        "eyeball-white-right"\n',
+);
 const WINK_FILES = [{ uri: "inmemory:///bunny.svg", type: "image", name: "bunny", ext: "svg", data: WINK_ART }];
 
 const lineOf = (source: string, text: string) => source.split("\n").findIndex((l) => l.includes(text));
@@ -397,9 +403,9 @@ end
     ["3px", /stroke:#fff;stroke-opacity:1;stroke-width:6px/, true],
     ["-1px", /stroke:#000;stroke-opacity:1;stroke-width:2px/, false],
   ])("a moving aperture's stroke follows its clip's `spread = %s`", async (spread, stroke, reached) => {
-    const clip = "      between {\n        eyelash-left\n      }";
+    const clip = '      between {\n        "eyelash-left"\n      }';
     expect(SOURCE).toContain(clip);
-    const { frames, art, shown, drawn } = await previewed(SOURCE.replace(clip, `${clip}\n      spread = ${spread}`));
+    const { frames, art, shown, drawn } = await previewed(SOURCE.replace(clip, `${clip}\n      spread = "${spread}"`));
     await drawn();
     const artifact = art();
     frames.run(1000);
@@ -414,7 +420,7 @@ end
   });
 
   test("a shrinking drawing's mask is written and posed between poses and removed at the pose, as the reference renderer draws it", async () => {
-    const source = SOURCE.replace(blinkScript(TIMING), blinkScript(`  layers {\n    eyelash-left {\n      spread = -1px\n    }\n  }\n${TIMING}`));
+    const source = replaceOrThrow(SOURCE, blinkScript(TIMING), blinkScript(`  layers {\n    (eyelash-left) {\n      spread = "-1px"\n    }\n  }\n${TIMING}`));
     const { frames, art, shown, drawn } = await previewed(source);
     await drawn();
     const artifact = art();
@@ -443,7 +449,7 @@ end
   });
 
   test("a growing drawing takes a stroke in its fill's paint between poses, as the reference renderer draws it", async () => {
-    const source = SOURCE.replace(blinkScript(TIMING), blinkScript(`  layers {\n    eyelash-left {\n      spread = 1px\n    }\n  }\n${TIMING}`));
+    const source = replaceOrThrow(SOURCE, blinkScript(TIMING), blinkScript(`  layers {\n    (eyelash-left) {\n      spread = "1px"\n    }\n  }\n${TIMING}`));
     const { frames, art, shown, drawn } = await previewed(source);
     await drawn();
     const artifact = art();
@@ -465,7 +471,7 @@ end
   });
 
   test("a drawing carried in its partner's shape shows at the held pose as the reference renderer draws it", async () => {
-    const source = SOURCE.replace(blinkScript(TIMING), `morph blink {
+    const source = replaceOrThrow(SOURCE, blinkScript(TIMING), `morph blink {
   method = bend
   layers {
     eyeball-shadow-left { partner = eyelash-left }
@@ -959,11 +965,11 @@ describe("two morphs on one portrait", () => {
   const TALK_TIMING = `  timing {
     duration = 0.4
     frame_rate = 20
-    easing = linear
-    iterations = infinite
+    easing = "linear"
+    iterations = "infinite"
   }
 `;
-  const PAIR_SOURCE = `${blinkScript(TIMING.replace("frame_rate = 80", "frame_rate = 20"))}
+  const PAIR_SOURCE = `${blinkScript(replaceOrThrow(TIMING, "frame_rate = 80", "frame_rate = 20"))}
 ${talkScript(TALK_TIMING)}
 
 
@@ -1053,9 +1059,9 @@ end
 
 describe("a speech morph beside a blink", () => {
   const SPEECH_TIMING = `  timing {
-    trigger = speech
+    trigger = "speech"
     duration = 0.4
-    easing = linear
+    easing = "linear"
   }
 `;
   const scene = `
@@ -1066,12 +1072,12 @@ scene start
     First line.
 end
 `;
-  const BLINK_AT_20 = TIMING.replace("frame_rate = 80", "frame_rate = 20");
+  const BLINK_AT_20 = replaceOrThrow(TIMING, "frame_rate = 80", "frame_rate = 20");
   const rows: [string, string][] = [
     ["a speech morph", `${blinkScript(BLINK_AT_20)}\n${talkScript(SPEECH_TIMING)}${scene}`],
     [
       "a child of a speech morph",
-      `${blinkScript(BLINK_AT_20)}\n${talkScript(`  when = eyes.closed\n${SPEECH_TIMING}`, "speaking")}\nmorph talk as speaking {\n  when = eyes.open\n}\n${scene}`,
+      `${blinkScript(BLINK_AT_20)}\n${talkScript(`  when = "eyes.closed"\n${SPEECH_TIMING}`, "speaking")}\nmorph talk as speaking {\n  when = eyes.open\n}\n${scene}`,
     ],
   ];
   const files = [{ uri: "inmemory:///bunny.svg", type: "image", name: "bunny", ext: "svg", data: talkingPortrait({ dx: 0, dy: 0 }) }];
@@ -1113,10 +1119,10 @@ end
 
 describe("a speech morph while its character speaks (#2111)", () => {
   const SPEECH_TIMING = `  timing {
-    trigger = speech
+    trigger = "speech"
     duration = 0.1
     frame_rate = 100
-    easing = linear
+    easing = "linear"
   }
 `;
   const CHARACTERS = `define mia as character with
@@ -1140,7 +1146,7 @@ end
   const files = [art("mia"), art("mia@night"), art("bunny")];
   const speechMorphs: [string, string][] = [
     ["a speech morph", talkScript(SPEECH_TIMING)],
-    ["a child of a speech morph", `${talkScript(`  when = eyes.closed\n${SPEECH_TIMING}`, "speaking")}\nmorph talk as speaking {\n  when = eyes.open\n}\n`],
+    ["a child of a speech morph", `${talkScript(`  when = "eyes.closed"\n${SPEECH_TIMING}`, "speaking")}\nmorph talk as speaking {\n  when = eyes.open\n}\n`],
   ];
 
   async function speaking(backdrop = "bunny", morphs = speechMorphs[0]![1]) {
@@ -1260,9 +1266,9 @@ end
 
   test("a continued line that changes the speaker's expression flaps exactly as it would without the change", async () => {
     const timing = `  timing {
-    trigger = speech
+    trigger = "speech"
     duration = 0.1
-    easing = linear
+    easing = "linear"
     iteration_delay_min = 0.2
     iteration_delay_max = 0.6
   }
@@ -1447,7 +1453,7 @@ end
 
 describe("morph claims", () => {
   test("two morphs claiming one image's group are reported, and the image stays still", async () => {
-    const second = blinkScript(TIMING).replace("morph blink", "morph wink");
+    const second = replaceOrThrow(blinkScript(TIMING), "morph.blink", "morph.wink");
     const source = `${blinkScript(TIMING)}
 ${second}
 
@@ -1481,11 +1487,11 @@ end
 });
 
 describe("layer motion on the morph's clock", () => {
-  const POSE = "        state = closed\n      }\n";
+  const POSE = '        state = "closed"\n      }\n';
   const motionSource = (timing = TIMING) => {
-    const source = SOURCE.replace(TIMING, timing);
+    const source = replaceOrThrow(SOURCE, TIMING, timing);
     expect(source).toContain(POSE);
-    return source.replace(POSE, `${POSE}      nose {\n        translate = 0 -2px\n        rotate = 2deg\n      }\n`);
+    return source.replace(POSE, `${POSE}      nose {\n        translate = "0 -2px"\n        rotate = "2deg"\n      }\n`);
   };
   const MIDDLE = 0.33333;
 
@@ -1543,7 +1549,7 @@ describe("layer motion on the morph's clock", () => {
   });
 
   test("the play's easing is applied once: each frame's layer is sampled at the eased offset its shapes are drawn at", async () => {
-    const source = motionSource(TIMING.replace("easing = linear", "easing = steps(3)"));
+    const source = motionSource(replaceOrThrow(TIMING, 'easing = "linear"', 'easing = "steps(3)"'));
     const writes: any[] = [];
     const h = createDOMHarness(source, 0, {
       files: FILES,
@@ -1636,9 +1642,9 @@ describe("layer motion on the morph's clock", () => {
 
 describe("a beat played in the stopped preview moves the speaker's mouth (#2256)", () => {
   const SPEECH_TIMING = `  timing {
-    trigger = speech
+    trigger = "speech"
     duration = 0.1
-    easing = linear
+    easing = "linear"
   }
 `;
   const source = `define hero as character with

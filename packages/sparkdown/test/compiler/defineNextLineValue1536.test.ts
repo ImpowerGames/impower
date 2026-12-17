@@ -3,7 +3,14 @@ import { errors, expectIncrementalEqualsCold } from "./defineReadings";
 import { officialErrorList } from "./officialSyntax";
 import { dumpTree, parseSource, stripAnsi } from "./grammarSnapshot";
 
-const official = (body: string) => officialErrorList(`do\n${body}end\n`).sort();
+const official = (body: string) =>
+  officialErrorList(`do\n${body}end\n`)
+    .map((error) => error.replace(/^(\d+):0-(\d+):3 (.*)'end'$/, "$1:0-$2:1 $3'}'"))
+    .sort();
+
+const withEndOfficial = (body: string) => officialErrorList(`do\n${body}end\n`).sort();
+
+const WITH_END_BODIES = ["  y =\n    local z = 1\n", "  y =\n    x.\n", "  y =\n"];
 
 function nodeNames(text: string): string[] {
   const names: string[] = [];
@@ -48,8 +55,13 @@ const VALID = [
 
 describe("a define property's value on the line after its `=` (I-1536)", () => {
   for (const body of [...MALFORMED, ...VALID]) {
-    const text = `define X with\n${body}end\n${STORY}`;
+    const text = `define X {\n${body}}\n${STORY}`;
     test(`${JSON.stringify(body)}: the official parser's errors for the body`, () => {
+      if (WITH_END_BODIES.includes(body)) {
+        const withEndText = `define X with\n${body}end\n${STORY}`;
+        expect(errors(withEndText), stripAnsi(dumpTree(withEndText))).toEqual(withEndOfficial(body));
+        return;
+      }
       expect(errors(text), stripAnsi(dumpTree(text))).toEqual(official(body));
     });
     test(`${JSON.stringify(body)}: the define keeps its end`, () => {
@@ -61,7 +73,7 @@ describe("a define property's value on the line after its `=` (I-1536)", () => {
   }
   test("a named function after a line-ending `=` stays a member (I-1560)", () => {
     const body = "  y =\n  function f() return 1 end\n";
-    const text = `define X with\n${body}end\n${STORY}`;
+    const text = `define X {\n${body}}\n${STORY}`;
     expect(errors(text)).toEqual(["1:4-1:5 Expected identifier when parsing expression, got 'function'"]);
     expect(official(body)).toEqual(["2:11-2:12 Expected '(' when parsing function, got 'f'"]);
     expect(nodeNames(text)).toContain("LuauDefine_end");

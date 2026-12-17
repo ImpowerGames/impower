@@ -28,48 +28,48 @@ const FILES = [
   `${P}/kit_lids.png`,
 ].map(imageFile);
 
-const TEXT = `morph blink {
-  blend = cut
-  unless = mouth.open
+const TEXT = `define morph.blink {
+  blend = "cut"
+  unless = "mouth.open"
   keyframes {
-    from {
+    (from) {
       lids {
-        state = off
+        state = "off"
       }
     }
-    50% {
+    (50%) {
       lids {
-        state = on
+        state = "on"
       }
     }
-    to {
+    (to) {
       lids {
-        state = off
+        state = "off"
       }
     }
   }
 }
 
-morph wobble as blink {
-  unless = mouth.shut
+define morph.wobble as blink {
+  unless = "mouth.shut"
 }
 
-define kit as layered_image with
+define layered_image.kit {
   assets = {
     ["base"] = kit_base,
     ["mouth.closed default"] = kit_closed,
     ["mouth.open"] = kit_open,
     ["lids.on"] = kit_lids,
   }
-end
+}
 
-define kit_talking as filtered_image with
+define filtered_image.kit_talking {
   image = kit,
   attributes = { "mouth.open" }
-end
+}
 
-style title {
-  height = 100%
+define style.title {
+  height = "100%"
 }
 
 scene start
@@ -88,10 +88,10 @@ end
 const NOTES_MORPH = `const lamp = 1
 
 define morph.glow {
-  unless = mouth.faded
+  unless = "mouth.faded"
   keyframes {
-    from { mouth { state = closed } }
-    to { mouth { state = open } }
+    (from) { mouth { state = "closed" } }
+    (to) { mouth { state = "open" } }
   }
 }
 
@@ -101,24 +101,24 @@ const SHIFTED = `const other = 1
 
 define morph.bend {
   method = "bend"
-  unless = mouth.missing
+  unless = "mouth.missing"
   timing {
     trigger = "change"
   }
   keyframes {
     {
       offset = 0
-      mouth { state = closed }
+      mouth { state = "closed" }
     }
-    to { mouth { state = open } }
+    (to) { mouth { state = "open" } }
   }
 }
 
 define morph.sway {
-  unless = mouth.lost
+  unless = "mouth.lost"
   keyframes {
-    from { mouth { state = closed } }
-    to { mouth { state = open } }
+    (from) { mouth { state = "closed" } }
+    (to) { mouth { state = "open" } }
   }
 }
 
@@ -201,7 +201,7 @@ describe("morph checks reuse their results when an edit changes nothing they rea
 
   test.each([
     ["a story line", "The rain will not stop tonight.", "The snow will not stop tonight."],
-    ["a style value", "height = 100%", "height = 90%"],
+    ["a style value", 'height = "100%"', 'height = "90%"'],
   ])("an edit to %s rebuilds neither the channel nor the morph checks and reports what a cold compile reports", (_kind, find, by) => {
     const edit = session();
     const before = { ...edit.compiler.morphWorkStats };
@@ -212,8 +212,8 @@ describe("morph checks reuse their results when an edit changes nothing they rea
   });
 
   test.each([
-    ["a morph's field", "unless = mouth.shut", "unless = mouth.gone"],
-    ["a morph's parent", "morph wobble as blink", "morph wobble as blinky"],
+    ["a morph's field", 'unless = "mouth.shut"', 'unless = "mouth.gone"'],
+    ["a morph's parent", "define morph.wobble as blink {", "define morph.wobble as blinky {"],
     ["a look's attributes", 'attributes = { "mouth.open" }', 'attributes = { "mouth.gone" }'],
     ["a picture's assets", '["lids.on"] = kit_lids,', '["lids.off"] = kit_lids,'],
   ])("an edit to %s checks the morphs again and reports what a cold compile reports", (_kind, find, by) => {
@@ -228,14 +228,14 @@ describe("morph checks reuse their results when an edit changes nothing they rea
 
   test("a preview of a morph edit leaves the morph results of the compiled text in place", () => {
     const edit = session();
-    const find = "unless = mouth.shut";
+    const find = 'unless = "mouth.shut"';
     const from = TEXT.indexOf(find);
     const range = { start: positionOf(TEXT, from), end: positionOf(TEXT, from + find.length) };
     quiet(() =>
       edit.compiler.previewCompile({
         root: { uri: MAIN },
         textDocument: { uri: MAIN, version: 1 },
-        contentChanges: [{ range, text: "unless = mouth.gone" }],
+        contentChanges: [{ range, text: 'unless = "mouth.gone"' }],
       } as never),
     );
     const afterPreview = { ...edit.compiler.morphWorkStats };

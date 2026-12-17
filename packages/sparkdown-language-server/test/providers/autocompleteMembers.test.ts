@@ -135,7 +135,7 @@ describe("autocomplete · member access", () => {
 
   upstreamCase.bug(BUG.members, "we_know_the_fields_of_a_class_instance", "a define's fields are offered after a dot", () => {
     const labels = labelsTypedAt(
-      "define Point2d with\n  x = 3\n  y = 4\nend\n\nfunction main()\n  local q = Point2d.@1\nend\n",
+      "define Point2d {\n  x = 3\n  y = 4\n}\n\nfunction main()\n  local q = Point2d.@1\nend\n",
     );
     expect(labels).toContain("x");
     expect(labels).toContain("y");
@@ -144,7 +144,7 @@ describe("autocomplete · member access", () => {
 
   upstreamCase.bug(BUG.members, "ac_static_method_autocomplete", "a define's method is offered after a dot", () => {
     const labels = labelsTypedAt(
-      "define Bar with\n  value = 0\n  function new()\n    return Bar\n  end\nend\n\nfunction main()\n  Bar.@1\nend\n",
+      "define Bar {\n  value = 0\n  function new()\n    return Bar\n  end\n}\n\nfunction main()\n  Bar.@1\nend\n",
     );
     expect(labels).toContain("new");
   });

@@ -7,13 +7,13 @@ import { complete } from "./completionHarness";
 
 const MAIN = "file:///proj/main.sd";
 
-const DEFS = `define raffles as character with
+const DEFS = `define character.raffles {
   name = "RAFFLES"
-end
+}
 
-define bunny as character with
+define character.bunny {
   name = "BUNNY"
-end
+}
 `;
 
 const compile = (text: string) => {
@@ -68,8 +68,8 @@ describe("a word in a cue's brackets is the line's variant (#2741)", () => {
 
 describe("@variant and @speaker are states of the style's own selector (#2741)", () => {
   const styled = (selector: string) => `${DEFS}
-style frame {
-  ${selector} {
+define style.frame {
+  (${selector}) {
     opacity = 1
   }
 }
@@ -104,8 +104,8 @@ end
 
 describe("editor help for variants and speakers (#2741)", () => {
   const source = `${DEFS}
-style frame {
-  @1 {
+define style.frame {
+  (@1) {
     opacity = 1
   }
 }

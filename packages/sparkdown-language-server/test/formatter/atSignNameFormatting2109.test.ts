@@ -1,10 +1,10 @@
 import { describe, expect, test } from "vitest";
 import { formatSource } from "./formatSource";
 
-const FORMATTED = `define mia@party as filtered_image with
+const FORMATTED = `define filtered_image.mia@party {
   image = image.mia@night
   attributes = { "happy", "hat" }
-end
+}
 
 store word@count = 0
 

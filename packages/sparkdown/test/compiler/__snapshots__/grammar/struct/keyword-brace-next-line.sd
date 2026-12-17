@@ -8,10 +8,10 @@ layout hud
     row { text "a" }
   }
 
-style after {
-  corner = 4px
+define style.after {
+  corner = "4px"
 }
 
-theme bare {
-  color = red
+define theme.bare {
+  color = "red"
 }
