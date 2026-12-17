@@ -2302,10 +2302,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     await Promise.all(tasks);
   }
 
-  protected restoreProperties(): Promise<void>[] {
+  protected restoreProperties(within?: (element: Element) => boolean): Promise<void>[] {
     return [
-      ...Object.keys(this._state.style ?? {}).map((target) => this.style.restore(target)),
-      ...Object.keys(this._state.attributes ?? {}).map((target) => this.attributes.restore(target)),
+      ...Object.keys(this._state.style ?? {}).map((target) => this.style.restore(target, within)),
+      ...Object.keys(this._state.attributes ?? {}).map((target) => this.attributes.restore(target, within)),
     ];
   }
 
@@ -8204,6 +8204,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     for (const root of roots) {
       void Promise.all(this.restorePicturesIn(root));
     }
+    void Promise.all(this.restoreProperties((el) => roots.some((root) => this.isWithin(el, root))));
     this.streams.remounted(replaced);
     this.streams.rewriteHeld(
       (el) => roots.some((root) => this.isWithin(el, root) || this.isWithin(root, el)) || replaced(el),
@@ -11608,10 +11609,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         }
       }
 
-      async restore(target: string) {
+      async restore(target: string, within?: (element: Element) => boolean) {
         const state = $._state.style?.[target];
         if (state) {
-          await this.applyChanges(target, state);
+          await this.applyChanges(target, state, within !== undefined, within);
         }
       }
 
@@ -11619,9 +11620,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         target: string,
         style: Record<string, string | null> | null,
         waiting = false,
+        within?: (element: Element) => boolean,
       ) {
         for (const targetEl of $.findElements(target)) {
-          if (targetEl && (!waiting || $.streams.waits(targetEl))) {
+          if (targetEl && (!within || within(targetEl)) && (!waiting || $.streams.waits(targetEl))) {
             $.updateElementUncounted(targetEl, { style });
           }
         }
@@ -11674,19 +11676,20 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         }
       }
 
-      async restore(target: string) {
+      async restore(target: string, within?: (element: Element) => boolean) {
         const state = $._state.attributes?.[target];
         if (state) {
-          await this.applyChanges(target, state);
+          await this.applyChanges(target, state, within);
         }
       }
 
       protected async applyChanges(
         target: string,
         attributes: Record<string, string | null> | null,
+        within?: (element: Element) => boolean,
       ) {
         for (const targetEl of $.findElements(target)) {
-          if (targetEl) {
+          if (targetEl && (!within || within(targetEl))) {
             $.updateElement(targetEl, { attributes });
           }
         }
