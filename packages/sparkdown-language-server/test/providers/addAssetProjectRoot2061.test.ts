@@ -30,6 +30,8 @@ function setup(scriptUri: string, withMain: boolean) {
     _onNextCompiled: new Map(),
     _pendingChangeCompileUris: new Set(),
     _compilesInFlight: 0,
+    _compilesStarted: new Set(),
+    _compileSettledWaiters: [],
     _openDocuments: new Set(),
     _scriptFilePattern: /[.]sd$/,
     _clientCapabilities: { textDocument: { codeAction: {} } },

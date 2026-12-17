@@ -118,7 +118,7 @@ The player's worker sends its workspace summaries, which the program transport p
 
 ## Typed edits
 
-Every change to a script reaches the preview through the player's ordinary keystroke compile, not a preview compile. `SparkdownWorkspace.scheduleChangeCompile` holds a typed change for a trailing debounce, with a max-wait of four times the delay so the preview keeps following sustained typing. The workspace runs one keystroke compile at a time: when the debounce runs out while any compile is still running, the next one starts as soon as that compile returns, with the text as it is by then. Documents in different compile trees still compile one after another in a batch.
+Every change to a script reaches the preview through the player's ordinary keystroke compile, not a preview compile. `SparkdownWorkspace.scheduleChangeCompile` holds a typed change for a trailing debounce, with a max-wait of four times the delay so the preview keeps following sustained typing. The workspace runs one keystroke compile at a time: a change held while any compile is still running waits for that compile to return, then starts once the debounce from the last key has run out, or at once when it already has or the max-wait has passed, with the text as it is by then. Documents in different compile trees still compile one after another in a batch.
 
 The player holds a typed change 25 ms, in the web editor and in VS Code's Game Preview, counted from the edit when the editor says when it was made (`changedAt`). `SparkdownWorkspace`'s own default is 50 ms, which the language server uses, counted from the change's arrival. A host can change either with `compileDebounceDelay` in its initialize options.
 
