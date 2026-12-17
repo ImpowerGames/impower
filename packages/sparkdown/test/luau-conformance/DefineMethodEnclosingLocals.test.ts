@@ -299,14 +299,14 @@ function nestedDefines(depth: number): string[] {
   const out = ["function outer(v)", "  local a = v"];
   const open = (i: number): void => {
     const pad = "  ".repeat(1 + i * 2);
-    out.push(`${pad}define d${i} with`, `${pad}  function get()`);
+    out.push(`${pad}define d${i} {`, `${pad}  function get()`);
     if (i + 1 < depth) {
       open(i + 1);
       out.push(`${pad}    return d${i + 1}.get()`);
     } else {
       out.push(`${pad}    return a`);
     }
-    out.push(`${pad}  end`, `${pad}end`);
+    out.push(`${pad}  end`, `${pad}}`);
   };
   open(0);
   out.push("  return d0.get()", "end");

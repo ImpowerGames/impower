@@ -156,10 +156,10 @@ end
   });
 
   it.each([
-    ["a doubled @", "define mia@@night as filtered_image with\n  image = image.mia@night\nend\n"],
-    ["a trailing @", "define mia@ as filtered_image with\n  image = image.mia@night\nend\n"],
-    ["a leading @", "define @mia as filtered_image with\n  image = image.mia@night\nend\n"],
-    ["a doubled @ in an as parent", "define mia_look as mia@@night with\nend\n"],
+    ["a doubled @", "define filtered_image.mia@@night {\n  image = image.mia@night\n}\n"],
+    ["a trailing @", "define filtered_image.mia@ {\n  image = image.mia@night\n}\n"],
+    ["a leading @", "define filtered_image.@mia {\n  image = image.mia@night\n}\n"],
+    ["a doubled @ in an as parent", "define filtered_image.mia_look as mia@@night {\n}\n"],
     ["a doubled @ in a style header", "define style.card@@x {\n  opacity = 0.5\n}\n"],
   ])("explains the @ rule when a header holds %s", (_, header) => {
     const program = compile(`${header}\nscene start\nend\n`);

@@ -259,7 +259,7 @@ ${keyframes}}
     const labels = labelsAt(source);
     expect(labels).toEqual(expect.arrayContaining(["eyelash-left", "pupil-left", "creases", "lids"]));
     expect(labels).not.toContain("leaves");
-    expectBlockInserted(source, "eyelash-left");
+    expectBlockInserted(source, "eyelash-left", "(eyelash-left)");
   });
 
   test("states after `state =`, with partial coverage", () => {
