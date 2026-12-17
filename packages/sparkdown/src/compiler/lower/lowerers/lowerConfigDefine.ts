@@ -335,6 +335,14 @@ class ConfigBodyReader<N extends SyntaxNodeLike> {
         }
         openLine = null;
       } else if (!top && !isTrivia(child)) {
+        let ruleBlock = child.name === "LuauAttribute" ? child.nextSibling : null;
+        while (ruleBlock && isTrivia(ruleBlock)) ruleBlock = ruleBlock.nextSibling;
+        if (ruleBlock?.name === "LuauDefineBlock") {
+          this.reports?.at(NOT_A_FIELD, child.from, ruleBlock.to);
+          openLine = null;
+          child = ruleBlock.nextSibling;
+          continue;
+        }
         startEntry(child);
         const candidates: SyntaxNodeLike[] = [];
         for (let next: SyntaxNodeLike | null = child; next; next = next.nextSibling) {

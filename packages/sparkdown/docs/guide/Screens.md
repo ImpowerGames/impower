@@ -523,7 +523,7 @@ scene explore
   [[close inventory]]
 ```
 
-`open` mounts and reveals the layout; `close` hides and tears it down (freeing its state). Reopening builds it fresh.
+`open` mounts and reveals the layout; `close` hides and tears it down (freeing its state). Reopening builds it fresh: the pictures and text the script showed in it are gone, including a picture shown while it was closed, and an element whose style sets `image` shows the style's picture. Show them again after the `open` to bring them back. A layout that opens and closes by itself starts fresh in the same way.
 
 The built-in `loading` and `ending` layouts are engine-managed: `load` opens and closes `loading`, `fin` opens `ending`, navigation never closes either, and neither is recorded in a checkpoint. Keep them out of any `screen`. See [Loading & Preloading](./Loading.md) and [6.5 The ending screen](#65-the-ending-screen).
 
