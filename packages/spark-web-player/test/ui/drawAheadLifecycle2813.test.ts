@@ -297,8 +297,8 @@ describe("drawing ahead keeps to its budget, its layout and its owner (#2813)", 
     const drawnAhead = t.requests.length;
     t.ui.onReceiveNotification({
       jsonrpc: "2.0",
-      method: "ui/beat",
-      params: { messages: [{ jsonrpc: "2.0", id: "show", method: "ui/write-image", params: { target: "backdrop", instructions: [{ control: "show", content }], instant: true } }] },
+      method: "ui/batch",
+      params: { beat: ++beatNumber, messages: [{ jsonrpc: "2.0", id: "show", method: "ui/write-image", params: { target: "backdrop", instructions: [{ control: "show", content }], instant: true } }] },
     } as never);
     await until(() => t.layers().some((layer) => layer.forecast === undefined && layer.drawn), "the beat's portrait");
     expect(t.requests).toHaveLength(drawnAhead);
