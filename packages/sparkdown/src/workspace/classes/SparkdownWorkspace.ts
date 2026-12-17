@@ -970,6 +970,8 @@ export abstract class SparkdownWorkspace {
     }
     this._changeCompileDue = false;
     if (this._pendingChangeCompileUris.size === 0) {
+      this._changeCompileDeadline = undefined;
+      this._changeCompileQuietAt = undefined;
       return;
     }
     const wait =
@@ -1008,12 +1010,14 @@ export abstract class SparkdownWorkspace {
     });
   }
 
-  protected changeCompilesScheduled(): boolean {
-    return (
-      this._pendingChangeCompileUris.size > 0 ||
-      this._changeCompileRunning ||
-      this._changeCompileDue
-    );
+  protected changeCompileScheduledFor(uri: string): boolean {
+    const root = this.getMainScriptUri(uri) ?? uri;
+    for (const pending of this._pendingChangeCompileUris) {
+      if (pending === uri || (this.getMainScriptUri(pending) ?? pending) === root) {
+        return true;
+      }
+    }
+    return false;
   }
 
   protected compilingCurrent(uri: string): boolean {
@@ -1456,41 +1460,25 @@ export abstract class SparkdownWorkspace {
 
   protected _compiledFilesRevisions = new Map<string, number | undefined>();
 
-  protected _currentCompiles = new Map<string, { revision: number; program: Promise<SparkProgram | undefined> }>();
-
   async currentProgram(
     uri: string,
     options?: { debounced?: boolean },
   ): Promise<SparkProgram | undefined> {
-    await this._fileUpdates;
-    uri = this.compileEntryFor(uri);
     for (;;) {
-      const program = this.program(uri);
+      await this._fileUpdates;
+      const entry = this.compileEntryFor(uri);
+      const program = this.program(entry);
       if (program && this.programCurrent(program)) {
         return program;
       }
       if (
-        !(options?.debounced && this.changeCompilesScheduled()) &&
-        !this.compilingCurrent(uri)
+        !(options?.debounced && this.changeCompileScheduledFor(uri)) &&
+        !this.compilingCurrent(entry)
       ) {
-        break;
+        return this.compile(entry, true);
       }
       await this.nextCompileSettled();
     }
-    const revision = this._filesRevision;
-    const pending = this._currentCompiles.get(uri);
-    if (pending?.revision === revision) {
-      return pending.program;
-    }
-    const compiling = this.compile(uri, true);
-    this._currentCompiles.set(uri, { revision, program: compiling });
-    const forget = () => {
-      if (this._currentCompiles.get(uri)?.program === compiling) {
-        this._currentCompiles.delete(uri);
-      }
-    };
-    compiling.then(forget, forget);
-    return compiling;
   }
 
   protected holdsScript(uri: string) {
