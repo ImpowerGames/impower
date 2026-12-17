@@ -150,28 +150,32 @@ export const collectInlineImages = (trees: readonly unknown[]): Set<string> => {
   return names;
 };
 
+const walkStyleImage = (name: string, style: unknown, onImage: (path: SubjectPath, value: unknown) => void): void => {
+  if (name.startsWith("$") || !style || typeof style !== "object") return;
+  const visit = (block: Record<string, unknown>, readings: SparkleSelectorReading[]) => {
+    for (const [key, value] of Object.entries(block)) {
+      if (key.startsWith("$")) continue;
+      if (value && typeof value === "object" && !Array.isArray(value)) {
+        const reading = readSparkleSelector(key, readings.at(-1)?.afterCombinator ?? false);
+        if (!reading.refused) {
+          visit(value as Record<string, unknown>, [...readings, reading]);
+        }
+      } else if (getSparklePropertyName(key) === "image") {
+        for (const path of followPaths(readings, name)) {
+          onImage(path, value);
+        }
+      }
+    }
+  };
+  visit(style as Record<string, unknown>, []);
+};
+
 const walkStyleImages = (
   styles: Record<string, unknown> | undefined,
   onImage: (path: SubjectPath, value: unknown) => void,
 ): void => {
   for (const [name, style] of Object.entries(styles ?? {})) {
-    if (name.startsWith("$") || !style || typeof style !== "object") continue;
-    const visit = (block: Record<string, unknown>, readings: SparkleSelectorReading[]) => {
-      for (const [key, value] of Object.entries(block)) {
-        if (key.startsWith("$")) continue;
-        if (value && typeof value === "object" && !Array.isArray(value)) {
-          const reading = readSparkleSelector(key, readings.at(-1)?.afterCombinator ?? false);
-          if (!reading.refused) {
-            visit(value as Record<string, unknown>, [...readings, reading]);
-          }
-        } else if (getSparklePropertyName(key) === "image") {
-          for (const path of followPaths(readings, name)) {
-            onImage(path, value);
-          }
-        }
-      }
-    };
-    visit(style as Record<string, unknown>, []);
+    walkStyleImage(name, style, onImage);
   }
 };
 
@@ -192,7 +196,27 @@ export const collectStylePictures = (styles: Record<string, unknown> | undefined
   return listed;
 };
 
-export const collectStyleImages = (styles: Record<string, unknown> | undefined): Record<string, StyleImageConditions> => {
+export interface StyleImageSighting {
+  subject: string;
+  always: boolean;
+  tested: readonly { state: string; name: string }[];
+  presence: readonly Presence[];
+}
+
+export const styleImageSightings = (name: string, style: unknown): StyleImageSighting[] => {
+  const sightings: StyleImageSighting[] = [];
+  walkStyleImage(name, style, (path, value) => {
+    sightings.push({
+      subject: formatStyleSubject(path.subject),
+      always: String(value).trim() !== "none" && !path.conditional,
+      tested: path.tested,
+      presence: path.presence,
+    });
+  });
+  return sightings;
+};
+
+export const mergeStyleImages = (styles: Iterable<readonly StyleImageSighting[]>): Record<string, StyleImageConditions> => {
   const found = new Map<string, Record<ConditionKind, Set<string>> & { presence: Set<Presence>; always: boolean }>();
   const subjectEntry = (subject: string) => {
     let entry = found.get(subject);
@@ -202,14 +226,16 @@ export const collectStyleImages = (styles: Record<string, unknown> | undefined):
     }
     return entry;
   };
-  walkStyleImages(styles, (path, value) => {
-    const entry = subjectEntry(formatStyleSubject(path.subject));
-    entry.always ||= String(value).trim() !== "none" && !path.conditional;
-    for (const { state, name: condition } of path.tested) {
-      if (isConditionKind(state)) entry[state].add(condition);
+  for (const sightings of styles) {
+    for (const sighting of sightings) {
+      const entry = subjectEntry(sighting.subject);
+      entry.always ||= sighting.always;
+      for (const { state, name: condition } of sighting.tested) {
+        if (isConditionKind(state)) entry[state].add(condition);
+      }
+      for (const presence of sighting.presence) entry.presence.add(presence);
     }
-    for (const presence of path.presence) entry.presence.add(presence);
-  });
+  }
   const listed: Record<string, StyleImageConditions> = {};
   for (const [subject, entry] of [...found].sort(([a], [b]) => a.localeCompare(b))) {
     const conditions: StyleImageConditions = {};
