@@ -307,21 +307,21 @@ describe("a script with a define error still compiles", () => {
 
 describe("valid define forms stay clean", () => {
   const cases: Record<string, string> = {
-    "one-line define": 'define red as color with value = "#13171f" end\nscene start\n  Hi.\nend\n',
+    "one-line define": 'define color.red { value = "#13171f" }\nscene start\n  Hi.\nend\n',
     "empty body": "define character.X {}\nscene start\n  Hi.\nend\n",
     "one-line body": 'define character.X { name = "X", store trust = 0 }\nscene start\n  Hi.\nend\n',
     "brace body": 'define character.hero {\n  name = "Hero"\n  store trust = 0\n}\nscene start\n  Hi.\nend\n',
     "brace body with a parent": 'define character.companion {\n  store trust = 0\n}\ndefine character.O as companion {\n  name = "O"\n}\nscene start\n  Hi.\nend\n',
     "brace body with a method": "define Lamp {\n  lit = false\n  toggle()\n    self.lit = not self.lit\n  end\n}\nscene start\n  Hi.\nend\n",
-    "root define": "define thing with\n  size = 1\nend\nscene start\n  Hi.\nend\n",
-    "comment after `with`":
-      'define hero as character with -- the lead\n  name = "Hero"\nend\nscene start\n  Hi.\nend\n',
+    "root define": "define thing {\n  size = 1\n}\nscene start\n  Hi.\nend\n",
+    "comment after `{`":
+      'define character.hero { -- the lead\n  name = "Hero"\n}\nscene start\n  Hi.\nend\n',
     "comment after a brace body":
       "define character.X {} -- note\nscene start\n  Hi.\nend\n",
     "comment line in the body":
-      'define hero as character with\n  -- the lead\n  name = "Hero"\nend\nscene start\n  Hi.\nend\n',
+      'define character.hero {\n  -- the lead\n  name = "Hero"\n}\nscene start\n  Hi.\nend\n',
     "method in the body":
-      "define hero as character with\n  greet()\n    return 1\n  end\nend\nscene start\n  Hi.\nend\n",
+      "define character.hero {\n  greet()\n    return 1\n  end\n}\nscene start\n  Hi.\nend\n",
   };
   for (const [label, source] of Object.entries(cases)) {
     test(label, () => {

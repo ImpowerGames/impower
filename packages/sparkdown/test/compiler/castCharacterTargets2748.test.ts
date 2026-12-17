@@ -12,17 +12,17 @@ const PICTURES = ["mia@happy", "sam@calm"].map((name) => ({
   src: `https://example.com/${name}.png`,
 }));
 
-const HEADER = `define mia as character with
+const HEADER = `define character.mia {
   name = "MIA"
-end
+}
 
-define sam as character with
+define character.sam {
   name = "SAM"
-end
+}
 
-define nobody as character with
+define character.nobody {
   name = "NOBODY"
-end
+}
 
 layout main {
   stage {

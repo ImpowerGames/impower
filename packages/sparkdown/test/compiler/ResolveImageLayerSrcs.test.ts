@@ -43,13 +43,13 @@ const layersOf = (program: any, type: string, name: string) =>
 describe("resolveImageLayerSrcs", () => {
   it("returns layers bottom-first, matching the order the game paints", () => {
     const program = compile(
-      `define bg as layered_image with
+      `define layered_image.bg {
   assets = {
     bg__base,
     bg__prop,
     bg__light,
   }
-end
+}
 `,
       [
         assetFile("file://proj/a/bg__base.png"),
@@ -66,12 +66,12 @@ end
 
   it("flattens a keyed assets table in declaration order", () => {
     const program = compile(
-      `define bg as layered_image with
+      `define layered_image.bg {
   assets = {
     base = bg__base,
     prop = bg__prop,
   }
-end
+}
 `,
       [
         assetFile("file://proj/a/bg__base.png"),
@@ -105,16 +105,16 @@ end
 
   it("descends through a filtered_image onto its layered root", () => {
     const program = compile(
-      `define bg as layered_image with
+      `define layered_image.bg {
   assets = {
     bg__base,
     bg__prop,
   }
-end
+}
 
-define bg_dim as filtered_image with
+define filtered_image.bg_dim {
   image = bg
-end
+}
 `,
       [
         assetFile("file://proj/a/bg__base.png"),
@@ -129,13 +129,13 @@ end
 
   it("keeps a layer that reuses an asset an earlier layer already used", () => {
     const program = compile(
-      `define bg as layered_image with
+      `define layered_image.bg {
   assets = {
     bg__base,
     bg__prop,
     bg__base,
   }
-end
+}
 `,
       [
         assetFile("file://proj/a/bg__base.png"),
@@ -147,12 +147,12 @@ end
 
   it("skips layers that do not resolve", () => {
     const program = compile(
-      `define bg as layered_image with
+      `define layered_image.bg {
   assets = {
     bg__missing,
     bg__real,
   }
-end
+}
 `,
       [assetFile("file://proj/a/bg__real.png")],
     );
@@ -163,13 +163,13 @@ end
 
   it("terminates on a circular chain", () => {
     const program = compile(
-      `define loop_a as filtered_image with
+      `define filtered_image.loop_a {
   image = loop_b
-end
+}
 
-define loop_b as filtered_image with
+define filtered_image.loop_b {
   image = loop_a
-end
+}
 `,
       [],
     );

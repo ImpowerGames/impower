@@ -39,19 +39,19 @@ function compileAndCapture(source: string): {
 
 const COMPANION_PRELUDE = `external host_record(v)
 
-define companion as character with
+define character.companion {
   store trust = 0
-end
+}
 
-define O as companion with
+define character.O as companion {
   name = "Orion"
   color = "teal"
-end
+}
 
-define N as character with
+define character.N {
   name = "Nova"
   color = "violet"
-end
+}
 `;
 
 describe("define type/instance/namespace model", () => {
@@ -115,9 +115,9 @@ end
 
   test("instances(T) iterates members only, yielding (name, instance)", () => {
     const { errors, recorded } = compileAndCapture(`${COMPANION_PRELUDE}
-define P as companion with
+define character.P as companion {
   name = "Pax"
-end
+}
 
 scene start
   & run()
@@ -207,16 +207,16 @@ end
   test("props(x) enumerates own + inherited DATA properties only", () => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 
-define Actor as character with
+define character.Actor {
   store hp = 10
   greet()
     host_record(self.hp)
   end
-end
+}
 
-define Hero as Actor with
+define character.Hero as Actor {
   name = "Knight"
-end
+}
 
 scene start
   & run()
@@ -243,16 +243,16 @@ end
   test("methods + data coexist on a type; instances dispatch them", () => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 
-define Actor as character with
+define character.Actor {
   store hp = 10
   greet()
     host_record(self.name)
   end
-end
+}
 
-define Hero as Actor with
+define character.Hero as Actor {
   name = "Knight"
-end
+}
 
 scene start
   & run()

@@ -30,7 +30,7 @@ function compile(text: string) {
 }
 
 const typewriter = (value: string) =>
-  compile(`define t as typewriter with\n  voiced = ${value}\nend\n`);
+  compile(`define typewriter.t {\n  voiced = ${value}\n}\n`);
 
 describe("regex literals", () => {
   test("a literal lowers to the same string the quoted form produced", () => {

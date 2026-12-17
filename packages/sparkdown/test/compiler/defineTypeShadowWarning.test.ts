@@ -32,12 +32,12 @@ function diagnosticsFor(source: string): string[] {
 const shadowed = (diags: string[]) =>
   diags.some((m) => m.includes("bare name now refers to this variable"));
 
-const COMPANION = `define companion as character with
+const COMPANION = `define character.companion {
   store trust = 0
-end
-define O as companion with
+}
+define character.O as companion {
   name = "Orion"
-end
+}
 `;
 
 describe("define-type shadow warning", () => {
@@ -54,9 +54,9 @@ describe("define-type shadow warning", () => {
   });
 
   test("`store` reusing a `new`-target type name warns", () => {
-    const src = `define Bird with
+    const src = `define Bird {
   store wings = 2
-end
+}
 store Bird = 1
 & fly()
 done

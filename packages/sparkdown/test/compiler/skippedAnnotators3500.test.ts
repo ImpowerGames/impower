@@ -7,9 +7,9 @@ import { fieldSig } from "./programSignature";
 const URI = "inmemory:///main.sd";
 
 const SOURCE = [
-  "define hero as character with",
+  "define character.hero {",
   '  name = "Hero"',
-  "end",
+  "}",
   "",
   "store trust = 0",
   "",
@@ -125,7 +125,7 @@ describe("a compiler that skips validation", () => {
 
   it("reads the validation marks on one statement without walking the rest of the script", () => {
     const broken = (n: number) =>
-      [`define card_${n} as object with`, `  size = = ${n}`, "end", "", `scene scene_${n}`, `  if trust > ${n}`, "    trust = 2", "  end", "  Quiet words.", "end", ""].join("\n");
+      [`define layer.card_${n} as object {`, `  size = = ${n}`, "}", "", `scene scene_${n}`, `  if trust > ${n}`, "    trust = 2", "  end", "  Quiet words.", "end", ""].join("\n");
     const text = `store trust = 0\n\n${Array.from({ length: 6 }, (_, n) => broken(n)).join("\n")}`;
     const skipping = compilerFor(text, true).documents;
     const validating = compilerFor(text, false).documents;

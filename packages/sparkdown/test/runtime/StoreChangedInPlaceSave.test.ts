@@ -84,9 +84,9 @@ end
   });
 
   test("a define a store table holds is the live define after a load", (context) => {
-    const run = recordedSaveAfterFirstLine(`define Bird with
+    const run = recordedSaveAfterFirstLine(`define Bird {
   name = "Bird"
-end
+}
 store state = { bird = Bird }
 scene start
   First.
@@ -100,9 +100,9 @@ end
 
   test("a store table a define holds stays one table after a load", (context) => {
     const run = recordedSaveAfterFirstLine(`store t = { n = 1 }
-define Holder with
+define Holder {
   alias = t
-end
+}
 scene start
   First.
   & t.n = 2
@@ -220,9 +220,9 @@ end
   });
 
   test("a store's frozen new instance is still frozen after a load", (context) => {
-    const run = recordedSaveAfterFirstLine(`define Box with
+    const run = recordedSaveAfterFirstLine(`define Box {
   store n = 1
-end
+}
 store box = new Box()
 scene start
   & table.freeze(box)
@@ -236,9 +236,9 @@ end
   });
 
   test("a store table a define holds stays one table in a program whose stores were reordered", (context) => {
-    const scene = `define Holder with
+    const scene = `define Holder {
   alias = b
-end
+}
 scene start
   & a = b
   First.
@@ -304,9 +304,9 @@ end
 
   test("an anchor naming a table by another path init gave it still resolves to that table", () => {
     const source = `store a = { n = 1 }
-define Holder with
+define Holder {
   alias = a
-end
+}
 scene start
   First.
   & a.n = 2
@@ -331,9 +331,9 @@ end
   });
 
   test("a store's new instance a saved closure shares stays one table after a load", (context) => {
-    const run = recordedSaveAfterFirstLine(`define Box with
+    const run = recordedSaveAfterFirstLine(`define Box {
   n = 1
-end
+}
 store box = new Box()
 scene start
   & local alias = box

@@ -47,23 +47,23 @@ const emptyRhsDiagnostics = (source: string): CapturedDiagnostic[] =>
 
 describe("empty assignment RHS diagnostic", () => {
   test("define property `name =` then `end` → got 'end' (Error)", () => {
-    const src = `define KING as character with
+    const src = `define character.KING {
   name =
-end
+}
 `;
     const diags = emptyRhsDiagnostics(src);
     expect(diags).toHaveLength(1);
     expect(diags[0]!.message).toBe(
-      "Expected identifier when parsing expression, got 'end'",
+      "Expected identifier when parsing expression, got '}'",
     );
     expect(diags[0]!.severity).toBe(1);
   });
 
   test("define property followed by another property → got the next prop name", () => {
-    const src = `define KING as character with
+    const src = `define character.KING {
   name =
   color = red
-end
+}
 `;
     const diags = emptyRhsDiagnostics(src);
     expect(diags).toHaveLength(1);
@@ -103,9 +103,9 @@ end
   });
 
   test("a property WITH a value produces no such diagnostic", () => {
-    const src = `define KING as character with
+    const src = `define character.KING {
   name = "Arthur"
-end
+}
 `;
     expect(emptyRhsDiagnostics(src)).toHaveLength(0);
   });
@@ -119,14 +119,14 @@ end
   });
 
   test("a line comment after `=` does not count as a value (define prop)", () => {
-    const src = `define K as character with
+    const src = `define character.K {
   name = -- the king
-end
+}
 `;
     const diags = emptyRhsDiagnostics(src);
     expect(diags).toHaveLength(1);
     expect(diags[0]!.message).toBe(
-      "Expected identifier when parsing expression, got 'end'",
+      "Expected identifier when parsing expression, got '}'",
     );
   });
 
@@ -151,9 +151,9 @@ end
   });
 
   test("a value WITH a trailing comment is fine — no diagnostic", () => {
-    const src = `define K as character with
+    const src = `define character.K {
   name = "Arthur" -- the king
-end
+}
 `;
     expect(emptyRhsDiagnostics(src)).toHaveLength(0);
   });

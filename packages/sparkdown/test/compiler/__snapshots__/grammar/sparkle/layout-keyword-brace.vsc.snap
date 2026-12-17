@@ -21,7 +21,7 @@ text.source.sparkdown [0..275]
  │       ├─ entity.name.type.class.view.sd [33..39]: "column"
  │       ├─ punctuation.whitespace.required.sd [39..40]: " "
  │       ├─ variable.other.constant.attribute.style.sd [40..41]: "#"
- │       ├─ variable.other.constant.attribute.style.sd [41..50]: "child-gap"
+ │       ├─ variable.other.constant.attribute.style.sd [41..50]: "child_gap"
  │       ├─ keyword.operator.assignment.sd [50..51]: "="
  │       ├─ constant.numeric.sd [51..53]: "16"
  │       ├─ punctuation.whitespace.sd [53..54]: " "

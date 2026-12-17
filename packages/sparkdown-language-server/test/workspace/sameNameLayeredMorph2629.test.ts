@@ -5,33 +5,33 @@ import { SparkdownLanguageServerWorkspace } from "../../src/classes/SparkdownLan
 
 const main = "file:///project/main.sd";
 
-const SCRIPT = `morph blink {
-  blend = cut
+const SCRIPT = `define morph.blink {
+  blend = "cut"
   keyframes {
-    from {
+    (from) {
       lids {
-        state = off
+        state = "off"
       }
     }
-    50% {
+    (50%) {
       lids {
-        state = on
+        state = "on"
       }
     }
-    to {
+    (to) {
       lids {
-        state = off
+        state = "off"
       }
     }
   }
 }
 
-define kit as layered_image with
+define layered_image.kit {
   assets = {
     ["base"] = kit,
     ["lids.on"] = overlay,
   }
-end
+}
 
 scene start
   [[kit]]

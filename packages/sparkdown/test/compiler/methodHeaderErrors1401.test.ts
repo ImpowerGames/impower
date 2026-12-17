@@ -36,26 +36,26 @@ describe("a define's method reports the errors Luau reports in its header (I-140
     const empty = officialErrorList(`\n  ${FUNCTION}${header}\n  end\n`).sort();
     test(`${JSON.stringify(header)} in a method`, () => {
       expect(official.length, "the official parser reports the form").toBeGreaterThan(0);
-      expect(sparkdownErrors(`define X with\n  ${header}\n    x = 1\n  end\nend\n`)).toEqual(withoutFunctionKeyword(official));
+      expect(sparkdownErrors(`define X {\n  ${header}\n    x = 1\n  end\n}\n`)).toEqual(withoutFunctionKeyword(official));
     });
     test(`${JSON.stringify(header)} in a method spelled as a function`, () => {
-      expect(sparkdownErrors(`define X with\n  ${FUNCTION}${header}\n    x = 1\n  end\nend\n`)).toEqual(official);
+      expect(sparkdownErrors(`define X {\n  ${FUNCTION}${header}\n    x = 1\n  end\n}\n`)).toEqual(official);
     });
     test(`${JSON.stringify(header)} in a method with no body`, () => {
-      expect(sparkdownErrors(`define X with\n  ${header}\n  end\nend\n`)).toEqual(withoutFunctionKeyword(empty));
+      expect(sparkdownErrors(`define X {\n  ${header}\n  end\n}\n`)).toEqual(withoutFunctionKeyword(empty));
     });
     test(`${JSON.stringify(header)} in a method spelled as a function with no body`, () => {
-      expect(sparkdownErrors(`define X with\n  ${FUNCTION}${header}\n  end\nend\n`)).toEqual(empty);
+      expect(sparkdownErrors(`define X {\n  ${FUNCTION}${header}\n  end\n}\n`)).toEqual(empty);
     });
   }
 
   for (const call of ['print("x")', "print(1)"]) {
     test(`${JSON.stringify(call)} as a line of the body reports nothing`, () => {
-      expect(sparkdownErrors(`define X with\n  x = 1\n  ${call}\nend\n`)).toEqual([]);
+      expect(sparkdownErrors(`define X {\n  x = 1\n  ${call}\n}\n`)).toEqual([]);
     });
   }
   test("a method before a call line still reports its header", () => {
-    expect(sparkdownErrors("define X with\n  f(a b)\n    x = 1\n  end\n  print(1)\nend\n")).toContain(
+    expect(sparkdownErrors("define X {\n  f(a b)\n    x = 1\n  end\n  print(1)\n}\n")).toContain(
       "1:6-1:7 Expected ')' (to close '(' at column 4), got 'b'",
     );
   });

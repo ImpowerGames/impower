@@ -259,7 +259,7 @@ describe("cumulative randomized edits on the statement chunks", () => {
   it.runIf(FULL)("keeps the chunks of a cold compile through #1846's seed 77 sequence of the cumulative fixture", () => {
     const quiet = silence();
     try {
-      const INSERTS_1846 = ["x", "\n", " ", "1", "}", "{", "{trust}", "// c", "->", "end", ")", "{scene_2}", "hero:", "-> scene_5", "\n& f = function() return 9 end\n", "then", ":add(1)", " += 1", "function() return 1 end", "{t.a}", "\ndefine header with\n", "\nfunction later()\n  return 7\nend\n"];
+      const INSERTS_1846 = ["x", "\n", " ", "1", "}", "{", "{trust}", "// c", "->", "end", ")", "{scene_2}", "hero:", "-> scene_5", "\n& f = function() return 9 end\n", "then", ":add(1)", " += 1", "function() return 1 end", "{t.a}", "\ndefine header {\n", "\nfunction later()\n  return 7\nend\n"];
       let seed = 77;
       const rand = () => {
         seed = (seed * 1103515245 + 12345) & 0x7fffffff;

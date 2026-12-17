@@ -8,13 +8,13 @@ import { compileProject, complete } from "./completionHarness";
 
 const URI = "file:///provider.sd";
 
-const DEFS = `define raffles as character with
+const DEFS = `define character.raffles {
   name = "RAFFLES"
-end
+}
 
-define bunny as character with
+define character.bunny {
   name = "BUNNY"
-end
+}
 `;
 
 const scene = (line: string) => `${DEFS}

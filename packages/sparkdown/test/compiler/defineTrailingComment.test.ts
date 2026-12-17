@@ -1,12 +1,12 @@
 import { describe, expect, test } from "vitest";
 import { compileScript, errorsOf, recordedScript } from "../program/programHarness";
 
-const script = `define thing with
+const script = `define thing {
   count = 5 -- note
   hidden = false -- for now
   label = "x" --[[ why ]]
   ["key"] = 2 -- bracket key
-end
+}
 
 scene start
   {type(thing.count)} {thing.count + 1} {type(thing.hidden)} {thing.hidden} {thing.label} {thing.key}

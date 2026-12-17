@@ -2,7 +2,7 @@ layout wrapped {
   button
     .fancy
     .large
-    #bg-color=green
+    #bg_color=green
     "Okay"
     @click=confirm
     'single'

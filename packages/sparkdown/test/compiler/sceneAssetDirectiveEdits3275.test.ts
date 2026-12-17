@@ -17,9 +17,9 @@ const file = (text: string, version: number): File => ({
 });
 
 const STORY = [
-  "define ada as character with",
+  "define character.ada {",
   '  name = "ADA"',
-  "end",
+  "}",
   "",
   ...Array.from({ length: 3 }, (_, s) => [
     `scene scene_${s}`,

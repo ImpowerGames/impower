@@ -92,7 +92,7 @@ describe("the bending box sample and its worked example in Screens (#3066)", () 
     for (const example of [screen!, bends!, `${screen}\n${around}`]) {
       expect(diagnosticsOf(compile(`${example}\nscene start\n  Hello.\nend\n`))).toEqual([]);
     }
-    expect(diagnosticsOf(compile(`define ben as character with\n  name = "BEN"\nend\n${screen}\n${story}`))).toEqual([]);
+    expect(diagnosticsOf(compile(`define character.ben {\n  name = "BEN"\n}\n${screen}\n${story}`))).toEqual([]);
     expect(pictures(compile(`${screen}\nscene start\n  Hello.\nend\n`).context?.["style"]?.["box"])).toEqual(BOX_PICTURES);
     const aroundStyles = compile(`${screen}\n${around}\nscene start\n  Hello.\nend\n`).context?.["style"];
     expect(pictures(aroundStyles?.["menu_button"])).toEqual(BUTTON_PICTURES);

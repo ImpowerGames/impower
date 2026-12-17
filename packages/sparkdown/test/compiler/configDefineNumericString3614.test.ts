@@ -22,7 +22,7 @@ function compile(text: string) {
 }
 
 const streamScript = (pause: string) =>
-  `define RAFFLES as character with\n  name = "RAFFLES"\nend\n\n${PHONE}\ndefine stream.phone {\n  advance = "auto"\n  pause = ${pause}\n}\n${SCENE}`;
+  `define character.RAFFLES {\n  name = "RAFFLES"\n}\n\n${PHONE}\ndefine stream.phone {\n  advance = "auto"\n  pause = ${pause}\n}\n${SCENE}`;
 
 describe("a numeric string in a string-typed define property", () => {
   test.each(['"0"', '"1"'])("define stream.phone { pause = %s } keeps pause a string", (pause) => {

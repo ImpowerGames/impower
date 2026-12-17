@@ -8,7 +8,7 @@ vi.setConfig({ testTimeout: 60_000 });
 const URI = "file:///proj/main.sd";
 
 const swatchesOf = (value: string) => {
-  const text = `scene start\nHi.\nend\n\ndefine brick as color with\n  value = "#aa3322"\nend\n\ndefine bob as character with\n  color = ${value}\nend\n\ndefine bad as color with\n  value = "notacolor"\nend\n`;
+  const text = `scene start\nHi.\nend\n\ndefine color.brick {\n  value = "#aa3322"\n}\n\ndefine character.bob {\n  color = ${value}\n}\n\ndefine color.bad {\n  value = "notacolor"\n}\n`;
   const compiler = new SparkdownCompiler();
   compiler.configure({
     useBuiltinsPrelude: true,

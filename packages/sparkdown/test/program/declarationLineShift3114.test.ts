@@ -11,9 +11,9 @@ title: Shift
 
 store hp = 100
 const LIMIT = 3
-define hero as character with
+define character.hero {
   name = "Hero"
-end
+}
 
 scene start
   First line.

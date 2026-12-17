@@ -26,7 +26,7 @@ const asset = (type: string, name: string, ext: string): File => ({
 const listed = (beats: SceneBeat[]) =>
   beats.filter((beat) => beat.writes || beat.image || beat.audio || beat.layouts || beat.loads);
 
-const SOURCE = `framing close {
+const SOURCE = `define framing.close {
   zoom = 1.5
 }
 

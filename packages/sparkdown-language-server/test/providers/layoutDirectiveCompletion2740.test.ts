@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { compileProject, complete } from "./completionHarness";
 
-const SOURCE = (line: string) => `define BG as image with
+const SOURCE = (line: string) => `define image.BG {
   src = "https://example.com/bg.png"
-end
+}
 
 screen menu {
   slot

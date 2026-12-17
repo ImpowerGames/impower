@@ -21,22 +21,22 @@ const imageFile = (uri: string, size: Size) => {
   };
 };
 
-const BLINK = `morph blink {
-  blend = cut
+const BLINK = `define morph.blink {
+  blend = "cut"
   keyframes {
-    from {
+    (from) {
       lids {
-        state = off
+        state = "off"
       }
     }
-    50% {
+    (50%) {
       lids {
-        state = on
+        state = "on"
       }
     }
-    to {
+    (to) {
       lids {
-        state = off
+        state = "off"
       }
     }
   }
@@ -122,22 +122,22 @@ describe("a layered picture whose layer files differ in pixel size (#2630)", () 
   ])("a layer drawn through a filtered_image is sized by its file: %s", (_which, base, lids, warnedUri) => {
     const compiler = new SparkdownCompiler();
     const text = `${BLINK}
-define base_look as filtered_image with
+define filtered_image.base_look {
   image = kit_base,
   attributes = {}
-end
+}
 
-define lid_look as filtered_image with
+define filtered_image.lid_look {
   image = lid_file,
   attributes = {}
-end
+}
 
-define kit as layered_image with
+define layered_image.kit {
   assets = {
     ["base"] = ${base},
     ["lids.on"] = ${lids},
   }
-end
+}
 
 scene start
   [[kit]]
