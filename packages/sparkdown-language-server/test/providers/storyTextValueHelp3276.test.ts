@@ -78,6 +78,20 @@ describe("a define value's interpolation braces offer code help, not whole-value
     expect(labelsAt(`define image.hero {\n}\n\ndefine style.card {\n  image = ${value.replace("%", "he")}\n}\n`)).not.toContain("hero");
   });
 
+  test.each([
+    ["story text braces at the line end", "@`{ra|"],
+    ["story text braces before a stray )", "@`{ra|)`"],
+    ["story text braces before a stray ]", "@`{ra|]`"],
+    ["backtick string braces before a stray )", "`{ra|)`"],
+    ["backtick string braces before a stray ]", "`{ra|]`"],
+  ])("variable names in unclosed %s", (_where, value) => {
+    expect(labelsAt(`${VARIABLES}define style.card {\n  margin = ${value}\n}\n`)).toContain("radius");
+  });
+
+  test("number forms in unclosed story text braces at the line end", () => {
+    expect(labelsAt(spin("@`{Inf|"))).toContain("Infinity");
+  });
+
   test("no text_align options in a backtick string's text", () => {
     expect(labelsAt("define style.card {\n  text_align = `ce|`\n}\n")).not.toContain("center");
   });

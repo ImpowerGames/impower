@@ -20,9 +20,12 @@ export const NAME_AFTER = /^[\p{L}\p{N}_]*/u;
 
 const INTERPOLATION_NODES = new Set(["LuauStoryTextInterpolation", "LuauBacktickStringInterpolation"]);
 
-const holdsCode = (node: SyntaxNode, offset: number) =>
-  INTERPOLATION_NODES.has(node.name) &&
-  !(node.lastChild?.name === `${node.name}_end` && node.lastChild.to <= offset);
+const closedBefore = (node: SyntaxNode, offset: number) => {
+  const end = node.lastChild;
+  return end?.name === `${node.name}_end` && end.from < end.to && end.to <= offset;
+};
+
+const holdsCode = (node: SyntaxNode, offset: number) => INTERPOLATION_NODES.has(node.name) && !closedBefore(node, offset);
 
 export const stringPartAt = (tree: Tree, offset: number): "text" | "code" | undefined => {
   const enclosing = getStack<SparkdownNodeName>(tree, offset, -1).find(
