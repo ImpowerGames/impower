@@ -763,7 +763,12 @@ const contentsOf = (ui: any): Record<string, string[]> => {
   return contents;
 };
 
-async function walk(text: string, beats: readonly string[], refuse: boolean): Promise<Shown[]> {
+async function walk(
+  text: string,
+  beats: readonly string[],
+  refuse: boolean,
+  prepare?: (game: any) => void,
+): Promise<Shown[]> {
   const h = await createPlayerHarness({
     files: [{ uri: MAIN_URI, text }],
     startFrom: { file: MAIN_URI, line: lineIn(text, beats[0]!) },
@@ -776,6 +781,7 @@ async function walk(text: string, beats: readonly string[], refuse: boolean): Pr
   if (refuse) {
     game.beatOnlyRefusal = () => "refused";
   }
+  prepare?.(game);
   const out: Shown[] = [];
   for (const beat of beats.slice(1)) {
     await h.select(lineIn(text, beat));
@@ -794,9 +800,13 @@ async function walk(text: string, beats: readonly string[], refuse: boolean): Pr
   return out;
 }
 
-async function walksAlike(text: string, beats: readonly string[]): Promise<Shown[]> {
-  const own = await walk(text, beats, false);
-  const full = await walk(text, beats, true);
+async function walksAlike(
+  text: string,
+  beats: readonly string[],
+  prepare?: (game: any) => void,
+): Promise<Shown[]> {
+  const own = await walk(text, beats, false, prepare);
+  const full = await walk(text, beats, true, prepare);
   expect(full.map((step) => step.path)).toEqual(
     full.map(() => ({ beatOnly: false, refused: "refused" })),
   );
@@ -975,5 +985,61 @@ describe("a click on another line of the scene (I-3554)", () => {
       "In the first scene.",
     ]);
     expect(pathsOf(shown)).toEqual(["beat", "checkpoint", "beat", "checkpoint"]);
+  }, 240_000);
+});
+
+const outlasting = (name: string) => OUTLASTING.find((kind) => kind.name === name)!;
+
+const TENSE = `layout main {
+${TEXTBOX}
+}
+scene start
+  Action zero.
+  Action one.
+  Action two.
+end
+`;
+
+const markTense = (game: any) => {
+  const ui = game.module.ui;
+  const tense = lineIn(TENSE, "Action one.");
+  let previewing = -1;
+  const preview = game.preview.bind(game);
+  game.preview = (file: string, line: number, ...rest: unknown[]) => {
+    previewing = line;
+    return preview(file, line, ...rest);
+  };
+  const reveal = ui.reveal.bind(ui);
+  ui.reveal = () => {
+    reveal();
+    if (previewing === tense) {
+      ui.updateElement(ui.findElements("textbox")[0], { attributes: { "data-mood": "tense" } });
+    }
+  };
+};
+
+describe("a click that compares the content records (I-3632)", () => {
+  it("builds the screen again after an element update that no record covers", async () => {
+    const shown = await walksAlike(TENSE, ["Action zero.", "Action one.", "Action two."], markTense);
+    expect(JSON.stringify(shown[0]!.frame)).toContain("tense");
+    expect(JSON.stringify(shown[1]!.frame)).not.toContain("tense");
+    expect(pathsOf(shown)).toEqual(["beat", "screen"]);
+  }, 240_000);
+
+  it.each([
+    { name: "own words in a child named by its class", paths: ["beat", "checkpoint"] },
+    { name: "own words passed through a component's slot into another component", paths: ["beat", "checkpoint"] },
+    { name: "an animated element whose name the player's own layouts clear, clicked back", paths: ["checkpoint", "beat"] },
+  ])("builds the screen again once a line has written where $name", async ({ name, paths }) => {
+    const { text, beats } = outlasting(name);
+    const shown = await walksAlike(text, beats);
+    expect(pathsOf(shown)).toEqual(paths);
+  }, 240_000);
+
+  it("builds the screen again when a changed line picture reaches an element with a picture of its own", async () => {
+    const beats = ["Still its own.", "The line's picture.", "Still the line's.", "Still its own."];
+    const shown = await walksAlike(PICTURED, beats);
+    expect(shown.map((step) => pictureIn(step, "illustration"))).toEqual(["happy", "happy", "box"]);
+    expect(pathsOf(shown).at(-1)).toBe("checkpoint");
   }, 240_000);
 });
