@@ -286,6 +286,26 @@ describe("engine scope-stack equality", () => {
     expect(marks.map((mark) => stacks[mark]!.at(-1))).toEqual(marks.map(() => "keyword.other.statement.explicit.luau.mark.sd"));
   });
 
+  test("new KIND.NAME() scopes the kind and the name alike in both editors", async () => {
+    const statements = [
+      "local pal = new character.left()",
+      "local mood = new character.left():greet()",
+      "return new character.left()",
+      "local bird = new Bird()",
+    ];
+    const source = `define character.left { }\n\nfunction f()\n${statements.map((statement) => `  ${statement}\n`).join("")}end\n`;
+    await assertEqual(source);
+    const stacks = await vscodeScopeStacksPerChar(source);
+    const innermost = (needle: string, from: number) => stacks[source.indexOf(needle, from)]!.at(-1);
+    const body = source.indexOf("function f()");
+    for (const statement of statements.slice(0, 3)) {
+      const at = source.indexOf(statement, body);
+      expect(innermost("character.", at), statement).toMatch(/^entity\.name\.type\.new\.kind\.luau/);
+      expect(innermost("left()", at), statement).toMatch(/^entity\.name\.type\.new\.luau/);
+    }
+    expect(innermost("Bird", body)).toMatch(/^entity\.name\.type\.new\.luau/);
+  });
+
   describe("snapshot corpus", () => {
     for (const fixture of loadCorpus()) {
       test(`${fixture.category}/${fixture.name}`, async () => {
