@@ -244,6 +244,7 @@ export function readStoryParts(
 }
 
 export function applyDisplayEscapes(raw: string): string {
+  // value-level: a text piece the grammar isolated, whose line endings this normalizes
   const input = raw.replace(/\r\n?/g, "\n");
   let out = "";
   let i = 0;
