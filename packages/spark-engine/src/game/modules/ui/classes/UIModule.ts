@@ -3673,7 +3673,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           this._mountOwners.set(mount, next);
         }
       }
-      this.sendCompose(open);
+      this.sendCompose(open, false);
     }
     this._compose = next;
     return true;
@@ -3743,9 +3743,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this.sendCompose(c);
   }
 
-  protected sendCompose(c: Composition) {
+  protected sendCompose(c: Composition, lineMarks = true) {
     if (this._compose === c) {
-      this.flushUIBatch();
+      this.flushUIBatch(lineMarks);
       this._compose = undefined;
     }
     const line = this.lineOf(c);
