@@ -6,21 +6,21 @@ it("lets explicit layered images reference their numbered raster files", () => {
   const uri = "file:///project/main.sd";
   const compiler = new SparkdownCompiler();
   compiler.configure({ files: [
-    { uri, type: "script", name: "main", ext: "sd", version: 1, languageId: "sparkdown", text: `define layered_image.mia {
+    { uri, type: "script", name: "main", ext: "sd", version: 1, languageId: "sparkdown", text: `define layeredimage.mia {
   assets = { { ["$type"] = "image", ["$name"] = "90 body" } }
 }
 ` },
     { uri: "file:///project/assets/mia/90 body.png", type: "image", name: "90 body", ext: "png", src: "/body.png" },
   ] });
   const program = compiler.compile({ textDocument: { uri } }).program;
-  expect(resolveImageLayers(program.context, program.context?.["layered_image"]?.["mia"]).map((layer) => layer.src)).toEqual(["/body.png"]);
+  expect(resolveImageLayers(program.context, program.context?.["layeredimage"]?.["mia"]).map((layer) => layer.src)).toEqual(["/body.png"]);
 });
 
 it("renders explicitly listed full stems without reinterpreting their filename conditions", () => {
   const uri = "file:///project/main.sd";
   const compiler = new SparkdownCompiler();
   compiler.configure({ files: [
-    { uri, type: "script", name: "main", ext: "sd", version: 1, languageId: "sparkdown", text: `define layered_image.mia {
+    { uri, type: "script", name: "main", ext: "sd", version: 1, languageId: "sparkdown", text: `define layeredimage.mia {
   assets = {
     { ["$type"] = "image", ["$name"] = "30 face.happy default" },
     { ["$type"] = "image", ["$name"] = "30 face.sad" },
@@ -31,5 +31,5 @@ it("renders explicitly listed full stems without reinterpreting their filename c
     { uri: "file:///project/assets/mia/30 face.sad.png", type: "image", name: "30 face", ext: "png", src: "/sad.png" },
   ] });
   const program = compiler.compile({ textDocument: { uri } }).program;
-  expect(resolveImageLayers(program.context, program.context?.["layered_image"]?.["mia"]).map((layer) => layer.src)).toEqual(["/happy.png", "/sad.png"]);
+  expect(resolveImageLayers(program.context, program.context?.["layeredimage"]?.["mia"]).map((layer) => layer.src)).toEqual(["/happy.png", "/sad.png"]);
 });

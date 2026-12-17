@@ -91,11 +91,11 @@ type Target = { uri: string; type: string };
 
 const ASSET_KINDS: Record<string, string> = {
   image: "image",
-  layered_image: "image",
-  filtered_image: "image",
+  layeredimage: "image",
+  filteredimage: "image",
   graphic: "image",
   audio: "audio",
-  layered_audio: "audio",
+  layeredaudio: "audio",
   synth: "audio",
   video: "video",
   font: "font",

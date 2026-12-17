@@ -140,11 +140,11 @@ define video {
   src = ""
 }
 
-define layered_image {
+define layeredimage {
   assets = { image.none }
 }
 
-define filtered_image {
+define filteredimage {
   image = image.none
   attributes = {}
 }
@@ -5350,7 +5350,7 @@ define audio {
   cues = { 0 }
 }
 
-define layered_audio {
+define layeredaudio {
   assets = { audio.none }
   cues = { 0 }
   loop_start = 0

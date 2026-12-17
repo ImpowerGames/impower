@@ -34,7 +34,7 @@ const acceptAtMarker = (source: string, item: CompletionItem) => {
 
 describe("image. in a define body offers picture names (I-3616)", () => {
   const atSignProgram = compileProject(
-    `define filtered_image.mia@party {\n  image = image.mia@night\n}\n`,
+    `define filteredimage.mia@party {\n  image = image.mia@night\n}\n`,
     [
       { name: "mia", ext: "svg", type: "image" as const },
       { name: "mia@night", ext: "svg", type: "image" as const },

@@ -97,7 +97,7 @@ describe("a `trigger = change` morph in the image write (#2737)", () => {
   test("a named look built on the portrait is the same portrait", async () => {
     const source = SOURCE.replace(
       "scene start",
-      `define filtered_image.mia_glum {\n  image = image.mia\n  attributes = { "mouth.frown" }\n}\n\nscene start`,
+      `define filteredimage.mia_glum {\n  image = image.mia\n  attributes = { "mouth.frown" }\n}\n\nscene start`,
     ).replace("[[show portrait mia:mouth.frown]]\n  Then", "[[show portrait mia_glum]]\n  Then");
     const [, changed] = await beats(undefined, source, 2);
     expect(changed.morph.plays.map((play: any) => play.morph)).toEqual(["bend"]);

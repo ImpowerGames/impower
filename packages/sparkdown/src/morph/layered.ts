@@ -37,7 +37,7 @@ export interface LayeredMorphArtwork {
 
 export const layeredMorphRoot = (context: Context | undefined, struct: any): any => {
   const root = context && struct && typeof struct === "object" ? resolveImageRoot(context, struct) : undefined;
-  return root?.$type === "layered_image" ? root : undefined;
+  return root?.$type === "layeredimage" ? root : undefined;
 };
 
 const escapeAttribute = (text: string) =>
@@ -66,7 +66,7 @@ interface LayeredMorphStack {
 }
 
 function layeredMorphStack(context: Context | undefined, image: any): LayeredMorphStack | undefined {
-  if (!context || image?.$type !== "layered_image") return undefined;
+  if (!context || image?.$type !== "layeredimage") return undefined;
   const vocabulary = resolveImageAttributes(context, image, { visibility: false }).vocabulary;
   if (!vocabulary) return undefined;
   const children = new Map<string, AttributeLayer[]>();
@@ -86,7 +86,7 @@ function layeredMorphStack(context: Context | undefined, image: any): LayeredMor
     if (resolved.length === 0) return undefined;
     if (resolved.length > 1) return null;
     const drawn = resolved[0]!;
-    const root = drawn.struct?.$type === "filtered_image" ? resolveImageRoot(context, drawn.struct) : drawn.struct;
+    const root = drawn.struct?.$type === "filteredimage" ? resolveImageRoot(context, drawn.struct) : drawn.struct;
     const file = root?.$type === "image" ? root : undefined;
     const size = sizeOf(file);
     if (!size && typeof file?.uri === "string") unsized.add(file.uri);

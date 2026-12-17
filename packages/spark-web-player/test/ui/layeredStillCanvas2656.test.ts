@@ -391,8 +391,8 @@ describe("a still layered picture made of image files is drawn on a canvas (#265
     const names = ["base", "closed", "open"];
     const context = {
       image: Object.fromEntries(names.map((name) => [name, { $type: "image", $name: name, src: `${name}.png`, uri: `file:///${name}.png` }])),
-      layered_image: {
-        kit: { $type: "layered_image", $name: "kit", assets: { base: { $name: "base" }, "mouth.closed default": { $name: "closed" }, "mouth.open": { $name: "open" } } },
+      layeredimage: {
+        kit: { $type: "layeredimage", $name: "kit", assets: { base: { $name: "base" }, "mouth.closed default": { $name: "closed" }, "mouth.open": { $name: "open" } } },
       },
     };
     const recipe = serializeMorphRecipe(

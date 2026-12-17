@@ -311,7 +311,7 @@ describe("the language server's morph bakes while a project loads and changes (I
     workspace.onCompiledTextDocument({ textDocument: { uri: MAIN }, program });
     await until(() => state.blockerStarted);
     const hover = workspace.morphRestRender(program.context, {
-      $type: "filtered_image",
+      $type: "filteredimage",
       $name: "bunny:eyes.open",
       image: { $name: "bunny" },
       attributes: ["eyes.open"],
@@ -423,7 +423,7 @@ describe("the language server's morph bakes while a project loads and changes (I
       { uri: KIT, name: "kit", ext: "png" },
       { uri: OVERLAY, name: "overlay", ext: "png" },
     ];
-    const layered = (name: string) => `define layered_image.${name} {
+    const layered = (name: string) => `define layeredimage.${name} {
   assets = {
     ["base"] = kit,
     ["lids.on"] = overlay,

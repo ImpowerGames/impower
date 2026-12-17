@@ -5981,7 +5981,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         }
       }
     }
-    for (const name of Object.keys(this.context?.layered_image ?? {})) {
+    for (const name of Object.keys(this.context?.layeredimage ?? {})) {
       const varName = getVarName("image", name);
       if (name.startsWith("$") || Object.hasOwn(variablesStyle, varName)) {
         continue;

@@ -52,7 +52,7 @@ describe("the guide's `image` examples (#3062)", () => {
     const program = compile(button!);
     expect(program.diagnostics?.[URI] ?? []).toEqual([]);
     expect(program.styleImages).toEqual({ confirm: { always: true } });
-    expect(Object.keys(program.context?.["filtered_image"] ?? {})).toEqual(
+    expect(Object.keys(program.context?.["filteredimage"] ?? {})).toEqual(
       expect.arrayContaining(["ui_button:pose.raised", "ui_button:pose.pressed"]),
     );
   });

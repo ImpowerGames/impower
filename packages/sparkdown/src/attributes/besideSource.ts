@@ -83,7 +83,7 @@ export const createBesideImageDefinitions = (
           : [diagnostic],
       );
       layeredImages[picture.name] = {
-        $type: "layered_image",
+        $type: "layeredimage",
         $name: picture.name,
         uri: members[0]!.path,
         assets,

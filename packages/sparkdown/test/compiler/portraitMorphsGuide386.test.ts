@@ -505,8 +505,8 @@ describe("the portraits made of image files section of the portrait morphs guide
     expect(program.morphs?.picks?.["ava"]?.["talk"]).toEqual([expect.objectContaining({ morphs: ["blink", "talk"], image: "ava" })]);
   });
 
-  test("the keyed layered_image compiles with no diagnostics, and the overlay blink plays on it", () => {
-    const kit = imageFilesExamples().find((text) => text.includes("define layered_image.kit"))!;
+  test("the keyed layeredimage compiles with no diagnostics, and the overlay blink plays on it", () => {
+    const kit = imageFilesExamples().find((text) => text.includes("define layeredimage.kit"))!;
     const blink = imageFilesExamples()[0]!.slice(imageFilesExamples()[0]!.indexOf("define morph.blink"), imageFilesExamples()[0]!.indexOf("define morph.talk"));
     const program = compilePainted(`${kit}\n${blink}\nscene start\n  [[kit]]\nend\n`);
     expect(diagnostics(program)).toEqual([]);
@@ -516,7 +516,7 @@ describe("the portraits made of image files section of the portrait morphs guide
   test("an unkeyed list gives its layers no group, as the section says", () => {
     expect(imageFilesSection()).toContain("A list without keys, such as `assets = { kit_base, kit_lids }`, gives its layers no names");
     const blink = imageFilesExamples()[0]!.slice(imageFilesExamples()[0]!.indexOf("define morph.blink"), imageFilesExamples()[0]!.indexOf("define morph.talk"));
-    const program = compilePainted(`define layered_image.kit {\n  assets = { kit_base, kit_lids }\n}\n\n${blink}\nscene start\n  [[kit]]\nend\n`);
+    const program = compilePainted(`define layeredimage.kit {\n  assets = { kit_base, kit_lids }\n}\n\n${blink}\nscene start\n  [[kit]]\nend\n`);
     expect(program.morphs?.variants["kit"]).toBeUndefined();
   });
 });
