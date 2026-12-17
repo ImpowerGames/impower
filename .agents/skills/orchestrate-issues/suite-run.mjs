@@ -61,7 +61,7 @@ export function classifyChecks(checks, required) {
   return latestChecks(checks).map((c) => ({ name: c.name, workflow: c.workflow ?? null, state: c.state ?? null, result: resultOf(c), required: required.includes(c.name) }));
 }
 
-const DECIDED_JOB = new Set(["success", "neutral", "skipped", "timed_out", "failure"]);
+const DECIDED_JOB = new Set(["success", "neutral", "timed_out", "failure"]);
 
 export function mainFailures(checks, mainRuns) {
   const found = { failures: [], waits: [] };
@@ -69,8 +69,10 @@ export function mainFailures(checks, mainRuns) {
   for (const c of latestChecks(checks)) {
     if (c.workflow !== SUITE_WORKFLOW || String(c.state ?? "").toUpperCase() !== "FAILURE") continue;
     for (const r of mainRuns) {
-      if (!Array.isArray(r.jobs)) break;
-      const result = String(r.jobs.find((j) => j.name === c.name)?.conclusion ?? "").toLowerCase();
+      const jobs = r.jobs;
+      if (!Array.isArray(jobs)) break;
+      const cancelledGate = SUITE_GATES.includes(c.name) && String(r.conclusion ?? "").toLowerCase() === "cancelled" && !jobs.some((j) => !SUITE_GATES.includes(j.name) && String(j.conclusion ?? "").toLowerCase() === "failure");
+      const result = cancelledGate ? "" : String(jobs.find((j) => j.name === c.name)?.conclusion ?? "").toLowerCase();
       const at = { name: c.name, run: r.id ?? null, head: r.headSha ?? null, url: r.url ?? null };
       if (result === "failure") { found.failures.push(at); break; }
       if (DECIDED_JOB.has(result)) break;

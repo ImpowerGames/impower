@@ -486,14 +486,13 @@ export function mainRunsOf(client, contains, head) {
   let runs;
   try { runs = client.mainRuns(MAIN_BRANCH); } catch { return null; }
   const newest = runs.filter((r) => r.headSha && contains(r.headSha, head)).sort((a, b) => (Date.parse(b.createdAt ?? "") || 0) - (Date.parse(a.createdAt ?? "") || 0));
-  const read = [];
-  for (const r of newest) {
-    let jobs;
-    try { jobs = client.mainRunJobs(r.id); } catch (error) { jobs = `the jobs of run ${r.id} could not be read: ${String(error.stderr || error.message).trim().split("\n")[0]}`; }
-    read.push({ id: r.id, headSha: r.headSha, status: r.status, conclusion: r.conclusion, url: r.url ?? null, jobs });
-    if (!Array.isArray(jobs) || (String(r.status).toLowerCase() === "completed" && !["cancelled", "skipped"].includes(String(r.conclusion).toLowerCase()))) break;
-  }
-  return read;
+  return newest.map((r) => {
+    let jobs, done = false;
+    const read = () => {
+      try { return client.mainRunJobs(r.id); } catch (error) { return `the jobs of run ${r.id} could not be read: ${String(error.stderr || error.message).trim().split("\n")[0]}`; }
+    };
+    return { id: r.id, headSha: r.headSha, status: r.status, conclusion: r.conclusion, url: r.url ?? null, get jobs() { if (!done) { jobs = read(); done = true; } return jobs; } };
+  });
 }
 
 export function gatherEvidence({ record, ticket, pr, client, git }) {
