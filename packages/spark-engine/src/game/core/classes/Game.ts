@@ -9,7 +9,6 @@ import {
   type ProgramLocator,
 } from "@impower/sparkdown/src/compiler/types/ProgramAddress";
 import { type SparkProgram } from "@impower/sparkdown/src/compiler/types/SparkProgram";
-import { initializersKept } from "@impower/sparkdown/src/program/initializersKept";
 import { ProgramStory } from "@impower/sparkdown/src/program/ProgramStory";
 import type { ProgramRoot } from "@impower/sparkdown/src/program/ProgramRoot";
 import {
@@ -444,6 +443,8 @@ export class Game<T extends M = {}> {
   }
 
   protected _declarationsCarried = false;
+
+  protected _declaredChangeIds = new Set<number>();
 
   protected _changesSince?: {
     program: SparkProgram;
@@ -967,7 +968,7 @@ export class Game<T extends M = {}> {
     let declared: readonly Diagnostic[] = [];
     if (this._vm) {
       const set = this._vm.setProgramRoot(chunks, {
-        initializersChanged: !initializersKept(before, program),
+        initializersChanged: !this.keepsDeclarations(program),
       });
       declared = set.diagnostics;
       this._seed = undefined;
@@ -975,6 +976,7 @@ export class Game<T extends M = {}> {
       this._declarationsCarried = set.declarations === "carried";
       if (set.declarations === "rerun") {
         this._declarationsRun += 1;
+        this._declaredChangeIds.clear();
       } else if (
         this._listedStores?.root === before?.chunks &&
         JSON.stringify(before?.storeTypes ?? null) ===
@@ -992,6 +994,10 @@ export class Game<T extends M = {}> {
       Game.refuseDeclared(created.diagnostics);
       this._vm = created.vm;
       this._declarationsRun += 1;
+      this._declaredChangeIds.clear();
+    }
+    if (program.changes) {
+      this._declaredChangeIds.add(program.changes.id);
     }
     this._vm.trackChanges(program.sparkle?.layouts ? "on" : "off");
     this._storyEnded = null;
@@ -1009,6 +1015,22 @@ export class Game<T extends M = {}> {
       this._previewedAddress = undefined;
     }
     return this._program;
+  }
+
+  protected keepsDeclarations(program: SparkProgram): boolean {
+    const changes = program.changes;
+    if (!changes) {
+      return false;
+    }
+    if (this._declaredChangeIds.has(changes.id)) {
+      return true;
+    }
+    return Boolean(
+      changes.chunks &&
+        !changes.chunks.initializers &&
+        changes.since !== undefined &&
+        this._declaredChangeIds.has(changes.since),
+    );
   }
 
   protected beginChangesSince(): void {

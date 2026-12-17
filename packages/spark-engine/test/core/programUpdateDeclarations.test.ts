@@ -480,3 +480,62 @@ describe("a game given a program that changes a declaration (#1759)", () => {
     check(game);
   });
 });
+
+describe("a game handed an older real program between two edits", () => {
+  it("runs no declaration when the program after it chains to the one the game was on", () => {
+    const s = session(SOURCE);
+    const game = makeGame(s.compile());
+    const second = s.edit("Line one of dialogue.", "Line one, rewritten.");
+    const third = s.edit("Last line.", "The last line.");
+    const fourth = s.edit("Action line.", "The action line.");
+    expect(update(game, second).declarations).toBe(0);
+    expect(update(game, third).declarations).toBe(0);
+    const before = game.declarationsRun;
+    const back = update(game, second).declarations;
+    const forward = update(game, fourth).declarations;
+    expect(back).toBe(0);
+    expect(forward).toBe(0);
+    expect(game.declarationsRun).toBe(before);
+  });
+
+  it("runs no declaration when it moves back more than one program", () => {
+    const s = session(SOURCE);
+    const game = makeGame(s.compile());
+    const second = s.edit("Line one of dialogue.", "Line one, rewritten.");
+    const third = s.edit("Last line.", "The last line.");
+    const fourth = s.edit("Action line.", "The action line.");
+    update(game, second);
+    update(game, third);
+    update(game, fourth);
+    const before = game.declarationsRun;
+    expect(update(game, second).declarations).toBe(0);
+    expect(update(game, fourth).declarations).toBe(0);
+    expect(game.declarationsRun).toBe(before);
+  });
+
+  it("reruns the declarations when the program after it changes one", () => {
+    const s = session(SOURCE);
+    const game = makeGame(s.compile());
+    const second = s.edit("Line one of dialogue.", "Line one, rewritten.");
+    const third = s.edit("Last line.", "The last line.");
+    const changed = s.edit("const LIMIT = 3", "const LIMIT = 4");
+    update(game, second);
+    update(game, third);
+    update(game, second);
+    expect(update(game, changed).declarations).toBeGreaterThan(0);
+    expect(globalsOf(game).LIMIT).toBe(4);
+  });
+
+  it("reruns the declarations when it moves back across a program that changed one", () => {
+    const s = session(SOURCE);
+    const game = makeGame(s.compile());
+    const second = s.edit("Line one of dialogue.", "Line one, rewritten.");
+    const changed = s.edit("const LIMIT = 3", "const LIMIT = 4");
+    const after = s.edit("Last line.", "The last line.");
+    update(game, second);
+    update(game, changed);
+    update(game, after);
+    expect(update(game, second).declarations).toBeGreaterThan(0);
+    expect(globalsOf(game).LIMIT).toBe(3);
+  });
+});
