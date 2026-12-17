@@ -87,6 +87,7 @@ import type { StreamMessage } from "../../../../spark-engine/src/game/core/class
 import { isAdvanceKey } from "../../../../spark-engine/src/game/core/utils/isAdvanceKey";
 import { Manager } from "../Manager";
 import type { LiveClip } from "./AudioManager";
+import type { AssetCache } from "../assets/AssetCache";
 import { MorphGroup, MorphPlayback, pictureGauge, type MorphLayer, type PictureBitmap, type PictureGauge } from "../morph/MorphPlayback";
 import { keyframesScale } from "@impower/spark-engine/src/game/modules/ui/utils/keyframeScale";
 import { laidOutApart, reachesAcross } from "../utils/laidOutApart";
@@ -359,6 +360,8 @@ interface Speech {
 }
 
 let playSessions = 0;
+
+const RESHOW_RETRY_MS = 50;
 
 const MOVIE_IN_STEP = 0.25;
 
@@ -638,6 +641,8 @@ const UNREAD_PICTURE: PictureBitmap = {
   unread: true,
 };
 
+const LOADING_PICTURE: PictureBitmap = { ...UNREAD_PICTURE, loading: true };
+
 type MountArgs = Parameters<MorphPlayback["mount"]>;
 
 interface LeftOut {
@@ -873,6 +878,12 @@ export default class UIManager extends Manager {
 
   protected _drawTimeout = 8;
 
+  protected _arrivals?: { cache: AssetCache; stop: () => void };
+
+  protected _reshow?: object;
+
+  protected _reshowTimer?: ReturnType<typeof setTimeout>;
+
   protected leftOut(overlay: HTMLElement): LeftOut {
     let leftOut = leftOutOf.get(overlay);
     if (!leftOut) {
@@ -950,7 +961,8 @@ export default class UIManager extends Manager {
         const cache = this.app.assets?.cache ?? this.app.assetCache;
         if (cache?.hasGivenUp(src)) {
           leftOut.srcs.add(src);
-          return UNREAD_PICTURE;
+          this.watchArrivals(cache);
+          return cache.stateOf?.(src) === "failed" ? UNREAD_PICTURE : LOADING_PICTURE;
         }
         const picture = cache?.picture(src);
         return picture ? { ...picture, image: picture.image as unknown as CanvasImageSource } : undefined;
@@ -1308,6 +1320,7 @@ export default class UIManager extends Manager {
 
   override onDispose() {
     this.unwatchStyleImages();
+    this.stopArrivals();
     this._motion = { before: new WeakSet() };
     const beating = (this.app.overlay as OverlayWithBeat | undefined)?.__sdBeat;
     if (beating?.owner === this) {
@@ -2370,9 +2383,86 @@ export default class UIManager extends Manager {
     }
   }
 
+  protected watchArrivals(cache: AssetCache): void {
+    if (this._arrivals?.cache === cache) {
+      return;
+    }
+    this._arrivals?.stop();
+    const stop = cache.onArrive?.((src) => {
+      const overlay = this.app.overlay;
+      if (overlay && leftOutOf.get(overlay)?.srcs.has(src)) {
+        this.scheduleReshow(0);
+      }
+    });
+    this._arrivals = { cache, stop: stop ?? (() => {}) };
+  }
+
+  protected stopArrivals(): void {
+    this._arrivals?.stop();
+    this._arrivals = undefined;
+    clearTimeout(this._reshowTimer);
+    this._reshowTimer = undefined;
+    this._reshow = undefined;
+  }
+
+  protected scheduleReshow(delay: number): void {
+    clearTimeout(this._reshowTimer);
+    this._reshowTimer = setTimeout(() => {
+      this._reshowTimer = undefined;
+      this.reshowArrived();
+    }, delay);
+  }
+
+  protected stillLoadingOnScreen(overlay: HTMLElement): boolean {
+    const cache = this.app.assets?.cache ?? this.app.assetCache;
+    const leftOut = leftOutOf.get(overlay);
+    return (this.morphs?.layersIn(overlay) ?? []).some((layer) =>
+      ((layer.span as PictureSpan).__sdSrcs ?? []).some(
+        (src) => leftOut?.srcs.has(src) && cache?.hasGivenUp(src) && cache.stateOf?.(src) !== "failed",
+      ),
+    );
+  }
+
+  protected reshowArrived(): void {
+    const overlay = this.app.overlay;
+    const morphs = this.morphs;
+    if (!overlay || !morphs || this.stillLoadingOnScreen(overlay)) {
+      return;
+    }
+    if (this.busy()) {
+      this.scheduleReshow(RESHOW_RETRY_MS);
+      return;
+    }
+    this.findArrivedPictures();
+    if ((leftOutOf.get(overlay)?.redraws.size ?? 0) === 0) {
+      return;
+    }
+    const reshow = {};
+    this._reshow = reshow;
+    const { layers, unprepared } = this.measureDrawing(morphs, overlay, { messages: [] }, [], new Map(), false);
+    if (unprepared) {
+      this._reshow = undefined;
+      this.scheduleReshow(RESHOW_RETRY_MS);
+      return;
+    }
+    void Promise.all(layers.filter((layer) => !layer.drawn).map((layer) => layer.whenDrawn())).then(() => {
+      if (this._reshow !== reshow) {
+        return;
+      }
+      this._reshow = undefined;
+      if (this.busy()) {
+        this.scheduleReshow(RESHOW_RETRY_MS);
+        return;
+      }
+      this.showRedraws();
+      morphs.adoptPrepared();
+    });
+  }
+
   protected processBeat(params: BeatParams, force = false) {
     const overlay = this.app.overlay as OverlayWithBeat | undefined;
     const ops = beatOps(params);
+    this._reshow = undefined;
     this.findArrivedPictures();
     const plan = this.planBeat(ops);
     if (this.stagedSwap?.params === params) {

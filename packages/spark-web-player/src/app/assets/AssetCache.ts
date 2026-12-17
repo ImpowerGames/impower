@@ -115,6 +115,7 @@ interface Entry {
   traits?: PictureFileTraits;
   trimmed?: TrimmedLayer;
   inspecting?: Promise<void>;
+  arriving?: boolean;
 }
 
 interface Tracked {
@@ -182,6 +183,8 @@ export class AssetCache {
   protected _tracked = new Map<string, Tracked[]>();
 
   protected _progressListeners = new Set<(p: AssetsProgressParams) => void>();
+
+  protected _arriveListeners = new Set<(key: string) => void>();
 
   constructor(
     protected _deps: AssetCacheDeps,
@@ -309,6 +312,19 @@ export class AssetCache {
 
   setDerivedPins(provider: () => Iterable<string>): void {
     this._derivedPins = provider;
+  }
+
+  onArrive(listener: (key: string) => void): () => void {
+    this._arriveListeners.add(listener);
+    return () => {
+      this._arriveListeners.delete(listener);
+    };
+  }
+
+  protected arrived(entry: Entry): void {
+    for (const listener of [...this._arriveListeners]) {
+      listener(entry.key);
+    }
   }
 
   onProgress(listener: (p: AssetsProgressParams) => void): () => void {
@@ -1015,6 +1031,7 @@ export class AssetCache {
         if (entry.item.kind === "image" && entry.item.layer && !isSvg(entry.item)) {
           bytes = this.imageBytes(entry);
         }
+        const late = entry.givenUp;
         entry.state = "resident";
         entry.givenUp = false;
         entry.bytes = bytes;
@@ -1025,6 +1042,11 @@ export class AssetCache {
           w();
         }
         this.maybeEvict();
+        if (late && entry.inspecting) {
+          entry.arriving = true;
+        } else if (late && this._entries.get(entry.key) === entry) {
+          this.arrived(entry);
+        }
       } else {
         entry.attempts++;
         this.releasePlatform(entry);
@@ -1157,14 +1179,19 @@ export class AssetCache {
       return;
     }
     entry.inspecting = this.inspect(entry).then((file) => {
-      if (this._entries.get(entry.key) === entry && entry.image) {
-        this.adopt(entry, file);
-        this.recount(entry);
-        entry.givenUp = false;
-      } else {
-        file.trimmed?.image.close?.();
-      }
       entry.inspecting = undefined;
+      const late = entry.givenUp || entry.arriving;
+      entry.arriving = false;
+      if (this._entries.get(entry.key) !== entry || !entry.image) {
+        file.trimmed?.image.close?.();
+        return;
+      }
+      this.adopt(entry, file);
+      this.recount(entry);
+      entry.givenUp = false;
+      if (late) {
+        this.arrived(entry);
+      }
     });
   }
 

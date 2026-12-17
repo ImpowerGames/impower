@@ -643,3 +643,213 @@ describe("the stopped preview shows a drawn picture from the same drawing as pla
     expect(t.reports).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("a picture whose file arrives after its line stopped waiting for it shows the line again (#3542)", () => {
+  const SECOND = "/src/twin.svg";
+
+  const showFiles = (key: string, epoch: number, files: string[]): WriteImageParams => {
+    const params = show(key, epoch);
+    params.instructions[0]!.content = {
+      ...params.instructions[0]!.content!,
+      background: files.map((src) => `url("${src}")`).join(", "),
+      srcs: files,
+      pictures: [{ layer: 0, span: files.length, name: "nova", vector: true, files: files.map((src) => ({ src, name: src.split("/").pop()! })) }],
+    } as never;
+    return params;
+  };
+
+  const words = (text: string) => ({
+    method: "ui/write-text",
+    params: { target: "dialogue", instant: false, instructions: [...text].map((letter) => ({ text: letter })) },
+  });
+
+  function lateFiles(files: string[], failed: string[] = []) {
+    const loading = new Set(files);
+    const listeners = new Set<(src: string) => void>();
+    const cache = {
+      hasGivenUp: (src: string) => loading.has(src) || failed.includes(src),
+      stateOf: (src: string) => (failed.includes(src) ? "failed" : loading.has(src) ? "loading" : "resident"),
+      onArrive: (listener: (src: string) => void) => {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      },
+      picture: () => undefined,
+      keepWhole: () => {},
+      predictionRoom: Infinity,
+    };
+    const arrive = (src: string) => {
+      loading.delete(src);
+      for (const listener of [...listeners]) listener(src);
+    };
+    return { cache, arrive, listening: () => listeners.size };
+  }
+
+  async function lateSetup(previewing: boolean, files: string[] = [FILE], failed: string[] = []) {
+    const t = await setup();
+    t.app.previewing = previewing;
+    t.playback.setEnabled(!previewing);
+    const late = lateFiles(files, failed);
+    t.app.assetCache = late.cache;
+    const applied = () => t.events.filter((event) => event === "applied").length;
+    const spans = () => Array.from(t.h.overlay.querySelector(".portrait > .image")?.children ?? []).filter((el) => (el as { __sdMorph?: unknown }).__sdMorph);
+    const root = () => t.pictureOf("image")?.querySelector(":scope > .morph")?.shadowRoot;
+    const state = () => {
+      const shown = spans();
+      const placeholder = root()?.querySelector("[data-undrawn]")?.getAttribute("data-undrawn") ?? "";
+      return `${shown.length} ${placeholder || (root()?.querySelector("canvas") ? "canvas" : "none")}`;
+    };
+    const samples: string[] = [];
+    const sampler = setInterval(() => samples.push(state()), 1);
+    const stop = cleanup;
+    cleanup = () => {
+      clearInterval(sampler);
+      stop?.();
+    };
+    return { ...t, ...late, applied, spans, root, state, samples };
+  }
+
+  test.each([
+    ["the stopped preview", true],
+    ["play", false],
+  ])("in %s, the file arriving while its line is still shown shows the line again whole in one step, without a new beat or retyping", async (_, previewing) => {
+    const t = await lateSetup(previewing);
+    t.beat([show("nova-stuck", 1), words("Hi.")], 21);
+    await until(() => t.applied() === 1 && t.state() === "1 loading", "the line with the placeholder");
+    const text = t.h.overlay.querySelector(".dialogue > .text")!;
+    const letters = Array.from(text.querySelectorAll("*"));
+    const written = text.innerHTML;
+    const placeheld = t.pictureOf("image");
+
+    t.samples.length = 0;
+    t.arrive(FILE);
+    await until(() => t.state() === "1 canvas", "the line shown again with its picture");
+    await flushMicrotasks(20);
+
+    expect(t.pictureOf("image")).not.toBe(placeheld);
+    expect(t.samples.every((sample) => sample === "1 loading" || sample === "1 canvas")).toBe(true);
+    expect(t.samples.indexOf("1 canvas")).toBeGreaterThanOrEqual(0);
+    expect(t.samples.slice(t.samples.indexOf("1 canvas")).every((sample) => sample === "1 canvas")).toBe(true);
+    expect(t.applied()).toBe(1);
+    expect(text.innerHTML).toBe(written);
+    expect(Array.from(text.querySelectorAll("*")).every((el, i) => el === letters[i])).toBe(true);
+  });
+
+  test("when the author has moved to a line without the picture before the file arrives, nothing is shown again", async () => {
+    const t = await lateSetup(true);
+    t.beat([show("nova-stuck", 1)], 21);
+    await until(() => t.state() === "1 loading", "the line with the placeholder");
+    t.beat([{ target: "portrait", instant: false, instructions: [] }, words("Elsewhere.")], 40);
+    await until(() => t.applied() === 2 && t.spans().length === 0, "the other line");
+    const after = t.h.overlay.innerHTML;
+
+    t.arrive(FILE);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    await flushMicrotasks(20);
+    expect(t.spans()).toHaveLength(0);
+    expect(t.applied()).toBe(2);
+    expect(t.h.overlay.innerHTML).toBe(after);
+  });
+
+  test("several files of one shown picture arriving one after another show the line again once, when the last of them arrives", async () => {
+    const t = await lateSetup(true, [FILE, SECOND]);
+    t.beat([showFiles("nova-stuck", 1, [FILE, SECOND])], 21);
+    await until(() => t.state() === "1 loading", "the line with the placeholder");
+    const placeheld = t.pictureOf("image");
+
+    t.arrive(FILE);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    await flushMicrotasks(20);
+    expect(t.pictureOf("image")).toBe(placeheld);
+    expect(t.state()).toBe("1 loading");
+
+    const replaced = new Set<Element>();
+    const watcher = setInterval(() => {
+      const shown = t.pictureOf("image");
+      if (shown && shown !== placeheld) replaced.add(shown);
+    }, 1);
+    t.arrive(SECOND);
+    await until(() => t.state() === "1 canvas", "the line shown again with its picture");
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    clearInterval(watcher);
+    expect(replaced.size).toBe(1);
+    expect(t.applied()).toBe(1);
+  });
+
+  test("several files arriving together show the line again once", async () => {
+    const t = await lateSetup(true, [FILE, SECOND]);
+    t.beat([showFiles("nova-stuck", 1, [FILE, SECOND])], 21);
+    await until(() => t.state() === "1 loading", "the line with the placeholder");
+    const placeheld = t.pictureOf("image");
+    const replaced = new Set<Element>();
+    const watcher = setInterval(() => {
+      const shown = t.pictureOf("image");
+      if (shown && shown !== placeheld) replaced.add(shown);
+    }, 1);
+    t.arrive(FILE);
+    t.arrive(SECOND);
+    await until(() => t.state() === "1 canvas", "the line shown again with its picture");
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    clearInterval(watcher);
+    expect(replaced.size).toBe(1);
+  });
+
+  test("the placeholder of a file still loading says so, and the one of a file that failed says it could not be read", async () => {
+    const loading = await lateSetup(true);
+    loading.beat([show("nova-stuck", 1)], 21);
+    await until(() => loading.state() === "1 loading", "the loading placeholder");
+    expect(loading.root()!.querySelector("[data-undrawn]")!.textContent).toContain("Its file is still loading.");
+    expect(loading.reports).toHaveBeenCalledWith({ image: "nova", file: "nova.svg", reason: "late", placeholder: true });
+    cleanup?.();
+    cleanup = undefined;
+
+    const failed = await lateSetup(true, [], [FILE]);
+    failed.beat([show("nova-stuck", 1)], 21);
+    await until(() => failed.state() === "1 unread", "the unread placeholder");
+    expect(failed.root()!.querySelector("[data-undrawn]")!.textContent).toContain("Its file could not be read.");
+    expect(failed.reports).toHaveBeenCalledWith({ image: "nova", file: "nova.svg", reason: "unread", placeholder: true });
+  });
+
+  test("a layered file whose second read arrives after the line stopped waiting shows the line again once that read answers", async () => {
+    const t = await setup({ load: () => new Promise<PictureBitmap>(() => {}) });
+    let answer = (_: LayerFile) => {};
+    const cache = new AssetCache({
+      createImage: () => {
+        const img = {
+          ...{ naturalWidth: NATURAL.width, naturalHeight: NATURAL.height },
+          onload: null as ((ev: unknown) => void) | null,
+          onerror: null,
+          set src(_: string) {
+            queueMicrotask(() => img.onload?.({}));
+          },
+        };
+        return img as never;
+      },
+      inspectImage: () => new Promise((resolve) => (answer = resolve)),
+    });
+    t.app.assetCache = cache;
+    const layered = { kind: "image" as const, src: FILE, layer: true as const };
+    await cache.request([{ kind: "image", src: FILE }], 0, "line:1");
+    const gate = cache.request([layered], 0, "preview:1");
+    cache.giveUp("preview:1");
+    const applied = () => t.events.filter((event) => event === "applied").length;
+    const root = () => t.pictureOf("image")?.querySelector(":scope > .morph")?.shadowRoot;
+    t.beat([show("nova-stuck", 1)], 21);
+    await until(() => applied() === 1, "the line");
+    expect(root()?.querySelector("[data-undrawn]")?.getAttribute("data-undrawn")).toBe("loading");
+
+    answer({ ...vector(FILE), image: undefined } as never);
+    await gate;
+    await until(() => !!root()?.querySelector("canvas") && !root()?.querySelector("[data-undrawn]"), "the line shown again");
+    expect(applied()).toBe(1);
+    cache.dispose();
+  });
+
+  test("a manager that is disposed stops listening for arrivals", async () => {
+    const t = await lateSetup(true);
+    t.beat([show("nova-stuck", 1)], 21);
+    await until(() => t.state() === "1 loading", "the line with the placeholder");
+    expect(t.listening()).toBe(1);
+    t.ui().onDispose();
+    expect(t.listening()).toBe(0);
+  });
+});

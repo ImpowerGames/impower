@@ -47,6 +47,7 @@ export interface PictureBitmap {
   animated?: boolean;
   profile?: boolean;
   unread?: boolean;
+  loading?: boolean;
   box?: Rect;
   unsized?: boolean;
   styled?: string;
@@ -396,7 +397,7 @@ interface StillRaster {
   busy?: boolean;
 }
 
-export type UndrawnReason = "unread" | "unsized" | "undrawn" | "styled" | "late" | "unlisted";
+export type UndrawnReason = "unread" | "loading" | "unsized" | "undrawn" | "styled" | "late" | "unlisted";
 
 interface Undrawn {
   reason: UndrawnReason;
@@ -406,6 +407,7 @@ interface Undrawn {
 
 const UNDRAWN_LINES: Record<UndrawnReason, string> = {
   unread: "Its file could not be read.",
+  loading: "Its file is still loading.",
   unsized: "Its SVG has no size of its own.",
   undrawn: "The browser would not draw it at this size.",
   styled: "Its SVG root has styling the player cannot draw.",
@@ -2187,7 +2189,7 @@ export class MorphLayer {
       );
       const refused = index >= 0 ? loaded[index] : undefined;
       if (index >= 0) {
-        const reason: UndrawnReason = !refused || refused.unread ? "unread" : refused.unsized ? "unsized" : refused.styled !== undefined ? "styled" : "undrawn";
+        const reason: UndrawnReason = refused?.loading ? "loading" : !refused || refused.unread ? "unread" : refused.unsized ? "unsized" : refused.styled !== undefined ? "styled" : "undrawn";
         this.refuse(still, { reason, file: still.picture.files[index]!.name, ...(refused?.styled !== undefined ? { declaration: refused.styled } : {}) });
         return;
       }
@@ -2237,7 +2239,7 @@ export class MorphLayer {
     this.reporter?.({
       image: still.picture.name ?? still.picture.files[0]?.name ?? "",
       file: undrawn.file,
-      reason: undrawn.reason,
+      reason: undrawn.reason === "loading" ? "late" : undrawn.reason,
       ...(undrawn.declaration !== undefined ? { declaration: undrawn.declaration } : {}),
       placeholder: true,
     });
@@ -3277,7 +3279,7 @@ export class MorphLayer {
         const undrawn: Undrawn = { reason: "unlisted", file: name };
         if (!alone.reported) {
           alone.reported = true;
-          this.reporter?.({ image: name, file: name, reason: undrawn.reason, placeholder: true });
+          this.reporter?.({ image: name, file: name, reason: "unlisted", placeholder: true });
         }
         if (this.playback.placeholders) root.appendChild(this.placeholderBox(name, undrawn, doc));
         continue;

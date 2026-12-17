@@ -366,6 +366,26 @@ describe("AssetCache", () => {
     expect((await cache.request([slow], 0, "preview:2")).loaded).toEqual([slow.src]);
   });
 
+  it("tells its listeners once when a file an update waited out arrives, and not for files nobody gave up on", async () => {
+    const { cache, finish } = makeCache();
+    const [slow, prompt] = images(2);
+    const arrived: string[] = [];
+    const stop = cache.onArrive((key) => arrived.push(key));
+    void cache.request([slow!, prompt!], 0, "preview:1");
+    await finish(prompt!.src);
+    cache.giveUp("preview:1");
+    expect(arrived).toEqual([]);
+    await finish(slow!.src);
+    expect(arrived).toEqual([slow!.src]);
+    expect(cache.hasGivenUp(slow!.src)).toBe(false);
+    stop();
+    const later = image("/file:/later.png?v=1");
+    void cache.request([later], 0, "preview:2");
+    cache.giveUp("preview:2");
+    await finish(later.src);
+    expect(arrived).toEqual([slow!.src]);
+  });
+
   it("waits for a file again once it changes", () => {
     const { cache, created } = makeCache();
     const stuck = image("/file:/stuck.png?v=1");
