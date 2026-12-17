@@ -99,6 +99,8 @@ export const getSymbol = (
         n.name === "LuauDefineName" ||
         n.name === "LuauDefineParentName" ||
         n.name === "LuauDefineKindName" ||
+        n.name === "LuauNewKindName" ||
+        n.name === "LuauNewClassName" ||
         n.name === "StylingDeclarationScalarPropertyName" ||
         n.name === "DeclarationScalarPropertyKey" ||
         n.name === "BuiltinComponentName" ||

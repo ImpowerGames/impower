@@ -2,6 +2,7 @@ import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/class
 import { DEFAULT_OPTIONAL_DEFINITIONS } from "@impower/spark-engine/src/game/modules/DEFAULT_OPTIONAL_DEFINITIONS";
 import { DEFAULT_SCHEMA_DEFINITIONS } from "@impower/spark-engine/src/game/modules/DEFAULT_SCHEMA_DEFINITIONS";
 import { describe, expect, test } from "vitest";
+import { canRename } from "../../src/utils/providers/canRename";
 import { getHover } from "../../src/utils/providers/getHover";
 import { getReferences } from "../../src/utils/providers/getReferences";
 import { getRenameEdits } from "../../src/utils/providers/getRenameEdits";
@@ -120,6 +121,36 @@ describe("a define is named only by KIND.NAME in the editor (#3622)", { timeout:
       "3:companion",
       "7:companion",
     ]);
+  });
+
+  test("rename and references start from either edge of a name in new KIND.NAME()", () => {
+    const text = `${DEFINES}function f()\n  return new character.companion()\nend\n`;
+    const { documents, workspace } = workspaceOf(text);
+    const document = documents.get(URI);
+    const tree = documents.tree(URI);
+    const start = positionOf(text, "companion", 3);
+    const end = { line: start.line, character: start.character - 1 + "companion".length };
+    const kind = positionOf(text, "character.companion()", 1);
+    const renameSpan = (at: { line: number; character: number }) => {
+      const range = canRename(document, tree, at);
+      expect(range, "a rename range").toBeTruthy();
+      return spans(text, [range as any]);
+    };
+    for (const at of [start, end]) {
+      expect(renameSpan(at)).toEqual(["7:companion"]);
+      const { references } = getReferences(document, tree, undefined, workspace, at, {
+        searchOtherFiles: false,
+        includeDeclaration: true,
+        includeInterdependent: false,
+        includeLinks: false,
+      });
+      expect(spans(text, (references ?? []).map((reference) => reference.range))).toEqual([
+        "0:companion",
+        "3:companion",
+        "7:companion",
+      ]);
+    }
+    expect(renameSpan(kind)).toEqual(["7:character"]);
   });
 
   test("completion after as leaves out the defines of other kinds", () => {

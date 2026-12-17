@@ -71,7 +71,7 @@ end
     expect(narrator!.levels[1]).toEqual(root[0]!.levels[0]);
   });
 
-  test("the chain carries pacing AND the tuned voice payload", () => {
+  test("the chain carries the typewriter pacing and no synth voice fields", () => {
     const story = compileStory(SOURCE);
     const struct: any = convertDefine(story.find((define) => define.name === "narrator")!);
     expect(struct.letter_pause).toBe(0.05);

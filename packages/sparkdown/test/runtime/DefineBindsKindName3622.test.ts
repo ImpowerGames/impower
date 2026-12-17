@@ -147,3 +147,70 @@ host_record(rawget(animal.mammal, "dog") == nil)
     ]);
   });
 });
+
+function saveAndLoad(source: string) {
+  const compiler = testCompiler();
+  compiler.configure({
+    files: [
+      { uri: "inmemory:///main.sd", type: "script", name: "main", ext: "sd", text: source, version: 1, languageId: "sparkdown" },
+    ],
+  });
+  const { program } = compiler.compile({ textDocument: { uri: "inmemory:///main.sd" } });
+  if (!program.chunks) throw new Error("compile failed");
+  const errors: string[] = [];
+  const recorded: unknown[] = [];
+  const before = testStory(program.chunks);
+  before.BindExternalFunction("host_record", (v: unknown) => v);
+  before.onError = (m: string) => errors.push(`[before] ${m}`);
+  before.ContinueMaximally();
+  const saved = before.state.ToJson() as string;
+  const after = testStory(program.chunks);
+  after.BindExternalFunction("host_record", (v: unknown) => {
+    recorded.push(v);
+    return v;
+  });
+  after.onError = (m: string) => errors.push(`[after] ${m}`);
+  after.state.LoadJson(saved);
+  after.ChooseChoiceIndex(0);
+  after.ContinueMaximally();
+  return { errors, recorded };
+}
+
+describe("a saved instance of a define with an as parent (#3622)", () => {
+  test("keeps its own stored field and reads its define's and parent's fields after a load", () => {
+    const { errors, recorded } = saveAndLoad(`external host_record(v)
+
+define character.O as companion {
+  name = "Orion"
+}
+
+define character.companion {
+  store trust = 5
+}
+
+scene start
+  & setup()
+  choose
+    * [go]
+  then
+    & check()
+  end
+  done
+end
+
+function setup()
+  pal = new character.O()
+  pal.trust = 9
+end
+
+function check()
+  host_record(pal.trust)
+  host_record(pal.name)
+  host_record(character.O.trust)
+  host_record(rawequal(getmetatable(pal).__index, character.O))
+end
+`);
+    expect(errors).toEqual([]);
+    expect(recorded).toEqual([9, "Orion", 5, true]);
+  });
+});
