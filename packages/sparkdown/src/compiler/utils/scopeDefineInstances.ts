@@ -37,7 +37,9 @@ export const classifyDefine = (
     return false;
   }
   onRename?.(obj.identifier);
-  obj.identifier = new Identifier(desired);
+  const renamed = new Identifier(desired);
+  renamed.debugMetadata = obj.identifier?.debugMetadata ?? null;
+  obj.identifier = renamed;
   return true;
 };
 

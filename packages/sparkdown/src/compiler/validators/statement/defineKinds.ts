@@ -1,4 +1,6 @@
+import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { DiagnosticSeverity } from "../../types/SparkDiagnostic";
+import { findChildByName } from "../../utils/findChildByName";
 import { defineParentNode, defineWrittenKindNode, isConfigDefineKind, OWN_KEYWORD_KINDS } from "../../utils/defineParts";
 import type { NodeView, ProjectReadView, StatementValidator } from "../contracts";
 import { KIND_REACHED, TYPES_OF_NAME } from "../tables/defineKinds";
@@ -34,6 +36,8 @@ export const DEFINE_KINDS: StatementValidator<NodeView> = {
     const parentNode = defineParentNode(node);
     const parent = parentNode?.text().trim();
     if (!parentNode || !parent || OWN_KEYWORD_KINDS.has(parent)) return [];
+    const begin = findChildByName(node, "LuauDefine_begin");
+    if (begin && getDescendent("LuauDefineUnreadHeader", begin)) return [];
     if (config ? hasParentOfKind(read, kind, parent) : read.has(kind, parent)) return [];
     return [
       {
@@ -42,7 +46,7 @@ export const DEFINE_KINDS: StatementValidator<NodeView> = {
         to: parentNode.to,
         code: DEFINE_PARENT_CODE,
         severity: DiagnosticSeverity.Error,
-        message: config || !(read.has(parent, "$default") || read.get(TYPES_OF_NAME, parent).length > 0)
+        message: config || parent === kind || !(read.has(parent, "$default") || read.get(TYPES_OF_NAME, parent).length > 0)
           ? `No ${kind} is named \`${parent}\`. The \`as\` parent of \`define ${kind}.NAME as PARENT { … }\` is declared as \`define ${kind}.PARENT { … }\`.`
           : `\`${parent}\` is not a kind of \`${kind}\`. A define's \`as\` parent is of the kind before its name: \`define ${kind}.NAME as PARENT { … }\`.`,
       },

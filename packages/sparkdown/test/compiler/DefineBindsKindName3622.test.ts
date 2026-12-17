@@ -90,6 +90,39 @@ host_record(companion.O.name)
     ]);
   });
 
+  test("the kind itself as the as parent is refused as a define the kind does not hold", () => {
+    const { diagnostics } = compile(`define character.Q as character { }\n${run("")}`);
+    expect(diagnostics.map((d) => [d.line, d.severity, d.message])).toEqual([
+      [
+        0,
+        1,
+        "No character is named `character`. The `as` parent of `define character.NAME as PARENT { … }` is declared as `define character.PARENT { … }`.",
+      ],
+    ]);
+  });
+
+  test("a KIND.NAME as parent gets only the header's own error", () => {
+    const { diagnostics } = compile(`define character.companion { }\n\ndefine character.Q as character.companion { }\n${run("")}`);
+    expect(diagnostics.map((d) => [d.line, d.severity])).toEqual([[2, 1]]);
+    expect(diagnostics[0]!.message).toMatch(/^This define header cannot be read past `define character\.Q as character`\./);
+  });
+
+  test("new with a bare instance name finds no such name", () => {
+    const { diagnostics } = compile(`${COMPANION}${run(`
+host_record(new companion())
+`)}`);
+    expect(diagnostics.map((d) => [d.line, d.severity, d.message])).toEqual([
+      [17, 2, "Cannot find variable named `companion`"],
+    ]);
+  });
+
+  test("a second define of one KIND.NAME is a duplicate named as KIND.NAME", () => {
+    const { diagnostics } = compile(`define character.hero { }\n\ndefine character.hero { }\n${run("")}`);
+    const duplicates = diagnostics.map((d) => [d.line, d.severity, d.message.split(" already exists")[0]]);
+    expect(duplicates).toContainEqual([2, 1, "Duplicate identifier `character.hero`. A define named `character.hero`"]);
+    expect(duplicates.every(([line, , message]) => line === 2 && !String(message).includes("$"))).toBe(true);
+  });
+
   test("new takes KIND.NAME for a kinded define", () => {
     const { diagnostics } = compile(`${COMPANION}${run(`
 local pal = new character.companion()
