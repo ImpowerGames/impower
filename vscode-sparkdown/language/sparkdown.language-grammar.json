@@ -5295,13 +5295,13 @@
     "RGBColor": {
       "tag": "string",
       "name": "string.color.rgb.sd",
-      "match": "(rgb)(a)?([(])([^()\\r\\n]*)([)])",
+      "match": "(rgb)(a)?([(])([^()\"'`\\\\\\[\\]{}\\r\\n]*)([)])",
       "color": true
     },
     "HSLColor": {
       "tag": "string",
       "name": "string.color.hsl.sd",
-      "match": "(hsl)(a)?([(])([^()\\r\\n]*)([)])",
+      "match": "(hsl)(a)?([(])([^()\"'`\\\\\\[\\]{}\\r\\n]*)([)])",
       "color": true
     },
     "FrontMatter": {

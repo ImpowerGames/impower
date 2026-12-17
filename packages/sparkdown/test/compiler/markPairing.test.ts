@@ -340,6 +340,26 @@ describe("a styling mark opens a span only where its closer follows on its line,
     expect(await readings("Look for *a {x, y:upper(1)} c* d")).toEqual(both("Look for [bold: a {x, y:upper(1)} c] d"));
   });
 
+  test("a color call in a Luau string ends inside the string, so a span over it closes at its own closer", async () => {
+    expect(await readings('A *a {"rgb(1"} c* )')).toEqual(both('A [bold: a {"rgb(1"} c] )'));
+    expect(await readings("A *a {'hsl(1'} c* )")).toEqual(both("A [bold: a {'hsl(1'} c] )"));
+    expect(await readings("A *a {`rgba(1`} c* )")).toEqual(both("A [bold: a {`rgba(1`} c] )"));
+    expect(await readings("A *a {[[hsla(1]]} c* )")).toEqual(both("A [bold: a {[[hsla(1]]} c] )"));
+    expect(await readings('A *a {("rgb(1") } c*')).toEqual(both('A [bold: a {("rgb(1") } c]'));
+    expect(await readings('cycle | *a {"rgb(1"} c* ) | b end')).toEqual(both('cycle | [bold: a {"rgb(1"} c] ) | b end'));
+    expect(await choiceReadings("Go *a {[[rgb(1]]} c* )")).toEqual(both("Go [bold: a {[[rgb(1]]} c] )"));
+  });
+
+  test("a closed color call in a Luau string still reads as a color", () => {
+    const source = displayScript('A {"rgb(1, 2, 3)"} and {"hsla(1, 2%, 3%, 0.5)"}');
+    const colors: string[] = [];
+    const cursor = parseSource(source).cursor();
+    do {
+      if (cursor.name === "RGBColor" || cursor.name === "HSLColor") colors.push(source.slice(cursor.from, cursor.to));
+    } while (cursor.next());
+    expect(colors).toEqual(["rgb(1, 2, 3)", "hsla(1, 2%, 3%, 0.5)"]);
+  });
+
   test("an escaped mark of a span's own kind is the span's text", async () => {
     expect(await readings("A *a \\*b c* d")).toEqual(both("A [bold: a *b c] d"));
     expect(await readings("A **a \\*b c** d")).toEqual(both("A [bold: a *b c] d"));
