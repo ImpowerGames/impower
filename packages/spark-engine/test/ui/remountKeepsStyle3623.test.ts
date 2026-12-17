@@ -192,57 +192,92 @@ async function playNextDialogue(h: UIHarness) {
   await flushMicrotasks(20);
 }
 
-const styleOf = (h: UIHarness, ui: any, target: string) =>
-  ui.findElements(target).map((el: any) => written(h, el.id).style);
+const styleOf = (h: UIHarness, target: string) =>
+  (h.game.module.ui as any).findElements(target).map((el: any) => written(h, el.id).style);
+
+type EntryStyles = [Record<string, string> | null, Record<string, string> | null];
+
+async function rebuildStream(source: string, badges: EntryStyles) {
+  const h = createHarness(source, 0, { reactive: true, beforeConnect: playing });
+  await h.ready;
+  const ui: any = h.game.module.ui;
+  h.jumpToFlow("start");
+  for (const badge of badges) {
+    await playNextDialogue(h);
+    if (badge) {
+      await ui.style.updateWaiting("badge", badge);
+    }
+  }
+  expect(ui.streams.entries("main")).toHaveLength(2);
+  const played = styleOf(h, "badge");
+  const fresh = createHarness(source, 0, {
+    reactive: true,
+    beforeConnect: playing,
+    loadCheckpoint: h.game.save(),
+  });
+  await fresh.ready;
+  const loaded = styleOf(fresh, "badge");
+  await setFlag(h, false);
+  h.reset();
+  await setFlag(h, true);
+  return { played, loaded, rebuilt: styleOf(h, "badge") };
+}
 
 describe("an element rebuilt by an if change inside stream entries in Play (#3623)", () => {
-  test("gets back each entry's saved style, as a reconnect does", async () => {
+  test.each([
+    ["both entries styled", [{ color: "green", opacity: "0.5" }, { color: "red" }]],
+    ["only the newer entry styled", [null, { color: "red" }]],
+    ["only the older entry styled", [{ color: "green" }, null]],
+  ] as [string, EntryStyles][])(
+    "gets back only its own entry's saved style, as Play showed it (%s)",
+    async (_, badges) => {
+      const { played, rebuilt } = await rebuildStream(ENTRY_IF_SOURCE, badges);
+      const expected = badges.map((badge) => badge ?? {});
+      expect(played).toEqual(expected);
+      expect(rebuilt).toEqual(expected);
+    },
+  );
+
+  test("a whole stream inside the if block comes back as Play showed it and a load draws it", async () => {
+    const badges: EntryStyles = [{ color: "green", opacity: "0.5" }, { color: "red" }];
+    const { played, loaded, rebuilt } = await rebuildStream(STREAM_IF_SOURCE, badges);
+    expect(played).toEqual(badges);
+    expect(loaded).toEqual(badges);
+    expect(rebuilt).toEqual(badges);
+  });
+
+  test("gets back the attributes written to every entry", async () => {
+    const h = createHarness(ENTRY_IF_SOURCE, 0, { reactive: true, beforeConnect: playing });
+    await h.ready;
+    const ui: any = h.game.module.ui;
+    h.jumpToFlow("start");
+    await playNextDialogue(h);
+    await playNextDialogue(h);
+    await ui.attributes.update("badge", { "data-x": "1" });
+    await setFlag(h, false);
+    h.reset();
+    await setFlag(h, true);
+    const badges = ui.findElements("badge");
+    expect(badges).toHaveLength(2);
+    expect(badges.map((el: any) => written(h, el.id).attributes["data-x"])).toEqual(["1", "1"]);
+  });
+
+  test("keeps a style written to every entry after the older one stopped waiting", async () => {
     const h = createHarness(ENTRY_IF_SOURCE, 0, { reactive: true, beforeConnect: playing });
     await h.ready;
     const ui: any = h.game.module.ui;
     h.jumpToFlow("start");
     await playNextDialogue(h);
     await ui.style.updateWaiting("continue_indicator", { display: "inline-block" });
-    await ui.style.updateWaiting("badge", { color: "green", opacity: "0.5" });
     await ui.style.update("continue_indicator", { display: "none" });
     await playNextDialogue(h);
     await ui.style.updateWaiting("continue_indicator", { display: "inline-block" });
-    await ui.style.updateWaiting("badge", { color: "red" });
-    expect(ui.streams.entries("main")).toHaveLength(2);
     await setFlag(h, false);
     h.reset();
     await setFlag(h, true);
-    const rebuiltIndicators = styleOf(h, ui, "continue_indicator");
-    const rebuiltBadges = styleOf(h, ui, "badge");
-    expect(rebuiltIndicators).toHaveLength(2);
-    expect(rebuiltBadges).toHaveLength(2);
-    h.reset();
-    await h.reconnect();
-    const reconnectedIndicators = styleOf(h, ui, "continue_indicator");
-    const reconnectedBadges = styleOf(h, ui, "badge");
-    expect(rebuiltIndicators[0]["display"]).toBe("none");
-    expect(rebuiltIndicators[0]["display"]).toBe(reconnectedIndicators[0]["display"]);
-    expect(rebuiltIndicators[1]["display"]).toBe(reconnectedIndicators[1]["display"]);
-    expect(rebuiltBadges).toEqual(reconnectedBadges);
-  });
-
-  test("a whole stream inside the if block comes back as a reconnect draws it", async () => {
-    const h = createHarness(STREAM_IF_SOURCE, 0, { reactive: true, beforeConnect: playing });
-    await h.ready;
-    const ui: any = h.game.module.ui;
-    h.jumpToFlow("start");
-    await playNextDialogue(h);
-    await ui.style.updateWaiting("badge", { color: "green", opacity: "0.5" });
-    await playNextDialogue(h);
-    await ui.style.updateWaiting("badge", { color: "red" });
-    expect(ui.streams.entries("main")).toHaveLength(2);
-    await setFlag(h, false);
-    h.reset();
-    await setFlag(h, true);
-    const rebuiltBadges = styleOf(h, ui, "badge");
-    expect(rebuiltBadges).toHaveLength(2);
-    h.reset();
-    await h.reconnect();
-    expect(rebuiltBadges).toEqual(styleOf(h, ui, "badge"));
+    expect(styleOf(h, "continue_indicator").map((style: any) => style["display"])).toEqual([
+      "none",
+      "inline-block",
+    ]);
   });
 });

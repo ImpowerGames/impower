@@ -2302,10 +2302,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     await Promise.all(tasks);
   }
 
-  protected restoreProperties(within?: (element: Element) => boolean): Promise<void>[] {
+  protected restoreProperties(
+    styled?: (element: Element) => boolean,
+    attributed = styled,
+  ): Promise<void>[] {
     return [
-      ...Object.keys(this._state.style ?? {}).map((target) => this.style.restore(target, within)),
-      ...Object.keys(this._state.attributes ?? {}).map((target) => this.attributes.restore(target, within)),
+      ...Object.keys(this._state.style ?? {}).map((target) => this.style.restore(target, styled)),
+      ...Object.keys(this._state.attributes ?? {}).map((target) => this.attributes.restore(target, attributed)),
     ];
   }
 
@@ -8205,9 +8208,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     for (const root of roots) {
       void Promise.all(this.restorePicturesIn(root));
     }
-    void Promise.all(this.restoreProperties(rebuilt));
-    this.streams.restyle(rebuilt);
-    this.streams.remounted(replaced);
+    void Promise.all(this.restoreProperties((el) => rebuilt(el) && !this.insideStream(el), rebuilt));
+    this.streams.remounted(replaced, rebuilt);
     this.streams.rewriteHeld(
       (el) => roots.some((root) => this.isWithin(el, root) || this.isWithin(root, el)) || replaced(el),
     );
@@ -13076,15 +13078,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         });
       }
 
-      restyle(rebuilt: (el: Element) => boolean): void {
-        for (const mounts of this._mounted.values()) {
-          for (const mount of mounts) {
-            mount.entries.forEach((view, index) => this.applyStyles(mount, view, index, rebuilt));
-          }
-        }
-      }
-
-      remounted(replaced: (el: Element) => boolean): void {
+      remounted(replaced: (el: Element) => boolean, rebuilt: (el: Element) => boolean): void {
         for (const mounts of this._mounted.values()) {
           for (const mount of mounts) {
             if (replaced(mount.element)) {
@@ -13099,6 +13093,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
               if (!entry || (!shown && mount.rendered[index] !== this.signatureOf(stream, entry))) {
                 return;
               }
+              this.applyStyles(mount, view, index, rebuilt);
               const reveal = (!shown && this._reveals.get(this.revealKey(mount, index))) || {
                 complete: true,
               };
