@@ -1641,7 +1641,7 @@ repository:
           - { include: "#LuauDefineParentName" }
 
   LuauPropertyDefinition:
-    begin: ({{WS}}*)((?:({{LUAU_SCOPE_MODIFIERS}}|{{LUAU_ACCESS_MODIFIERS}}){{LUAU_NOT_BEFORE_DEFINE_KEY_OPERATOR}}({{WS}}*))?({{LUAU_DEFINE_KEYWORD_KEY}})?)(?=(?:{{LUAU_IDENTIFIER}}|{{LUAU_DEFINE_LETTER_KEY}}|\[[^\]\r\n]*\]){{WS}}*{{LUAU_DEFINE_KEY_VALUE_START}}|\[[^\]\r\n]*\]{{WS}}*{{LUAU_DEFINE_KEY_COLON}}|{{LUAU_AFTER_DEFINE_KEYWORD_KEY}}|{{LUAU_DEFINE_COLON_KEY}}|{{LUAU_DEFINE_PAREN_KEY_FIELD}})
+    begin: ({{WS}}*)((?:({{LUAU_SCOPE_MODIFIERS}}|{{LUAU_ACCESS_MODIFIERS}}){{LUAU_NOT_BEFORE_DEFINE_KEY_OPERATOR}}({{WS}}*))?({{LUAU_DEFINE_KEYWORD_KEY}})?)(?=(?:{{LUAU_IDENTIFIER}}|\[[^\]\r\n]*\]){{WS}}*{{LUAU_DEFINE_KEY_VALUE_START}}|{{LUAU_DEFINE_LETTER_KEY}}{{WS}}*[{]|\[[^\]\r\n]*\]{{WS}}*{{LUAU_DEFINE_KEY_COLON}}|{{LUAU_AFTER_DEFINE_KEYWORD_KEY}}|{{LUAU_DEFINE_COLON_KEY}}|{{LUAU_DEFINE_PAREN_KEY_FIELD}})
     beginCaptures:
       1:
         patterns:

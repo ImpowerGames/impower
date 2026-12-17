@@ -11,6 +11,8 @@ const STORY = "scene start\n  Hi.\nend\n";
 
 const errorsOf = (source: string) => errors(`${source}${STORY}`);
 
+const HEADERS = ["define X {", "define theme.t {", "define style.card {"];
+
 const themeKeys = (body: string) => {
   const read = (e: { block?: { context?: any } }) => e.block?.context?.["theme"]?.["t"];
   const entry = compileSource(`define theme.t {\n${body}}\n${STORY}`).find(read);
@@ -40,22 +42,31 @@ describe("a define KIND.NAME brace body reads as the form it replaces (I-3610)",
     expectIncrementalEqualsCold(`${source}${STORY}`);
   });
 
-  test.each(["else", "elseif", "until"])("a stray %s line reports Luau's error at the token", (closer) => {
-    const source = `define X {\n  a = 1\n  ${closer}\n}\n`;
-    expect(errorsOf(source)).toEqual([`2:2-2:${2 + closer.length} Expected <eof>, got '${closer}'`]);
-    expectIncrementalEqualsCold(`${source}${STORY}`);
-  });
+  test.each(HEADERS.flatMap((header) => ["else", "elseif", "until"].map((closer) => [header, closer] as const)))(
+    "%s: a stray %s line reports Luau's error at the token",
+    (header, closer) => {
+      const source = `${header}\n  a = 1\n  ${closer}\n}\n`;
+      expect(errorsOf(source)).toEqual([`2:2-2:${2 + closer.length} Expected <eof>, got '${closer}'`]);
+      expectIncrementalEqualsCold(`${source}${STORY}`);
+    },
+  );
 
   test("a define without its closing } is still reported on its header", () => {
     expect(errorsOf("define X {\n  a = 1\n").some((e) => e.startsWith("0:") && /missing its closing/.test(e))).toBe(true);
   });
 
-  test.each([
-    ["  y =\n    x.\n", ["3:0-3:1 Expected identifier, got '}'"]],
-    ["  y =\n    local z = 1\n", ["2:4-2:9 Expected identifier when parsing expression, got 'local'"]],
-    ["  y =\n", ["2:0-2:1 Expected identifier when parsing expression, got '}'"]],
-  ] as const)("a value on the line after = reports only what its with form reports: %j", (body, expected) => {
-    const source = `define X {\n${body}}\n`;
+  test.each(
+    HEADERS.flatMap((header) =>
+      (
+        [
+          ["  y =\n    x.\n", ["3:0-3:1 Expected identifier, got '}'"]],
+          ["  y =\n    local z = 1\n", ["2:4-2:9 Expected identifier when parsing expression, got 'local'"]],
+          ["  y =\n", ["2:0-2:1 Expected identifier when parsing expression, got '}'"]],
+        ] as const
+      ).map(([body, expected]) => [header, body, expected] as const),
+    ),
+  )("%s: a value on the line after = reports only what its with form reports: %j", (header, body, expected) => {
+    const source = `${header}\n${body}}\n`;
     expect(errorsOf(source)).toEqual([...expected]);
     expectIncrementalEqualsCold(`${source}${STORY}`);
   });
@@ -88,11 +99,16 @@ describe("a define KIND.NAME brace body reads as the form it replaces (I-3610)",
     expect(readPropertyKey(new SparkdownDocument("file:///main.sd", "sparkdown", 1, source), property!)).toBe(key);
   });
 
-  test.each([
-    ["define X {\n  sub {\n    y =\n      local z = 1\n  }\n}\n", ["3:6-3:11 Expected identifier when parsing expression, got 'local'"]],
-    ["define config.ui {\n  y =\n    local z = 1\n}\n", ["2:4-2:9 Expected identifier when parsing expression, got 'local'"]],
-  ] as const)("a value on the line after = in a nested block or a config define is no field on the = line: %j", (source, expected) => {
-    expect(errorsOf(source)).toEqual([...expected]);
+  test.each(HEADERS)("%s: a value on the line after = in a nested block is no field on the = line", (header) => {
+    expect(errorsOf(`${header}\n  sub {\n    y =\n      local z = 1\n  }\n}\n`)).toEqual([
+      "3:6-3:11 Expected identifier when parsing expression, got 'local'",
+    ]);
+  });
+
+  test.each(HEADERS)("%s: a non-ASCII key before a compound operator opens no field", (header) => {
+    const source = `${header}\n  名 += 2\n  tail = 3\n}\n`;
+    expect(errorsOf(source).some((e) => /between fields/.test(e))).toBe(false);
+    expect(nodeNamesIn(source, "  名 += 2")).not.toContain("LuauPropertyDefinition");
   });
 
   test("an ASCII key before a non-ASCII space stays an ordinary name", () => {
