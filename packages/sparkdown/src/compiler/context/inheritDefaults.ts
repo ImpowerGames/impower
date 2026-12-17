@@ -41,7 +41,7 @@ const respelled = (
   return result;
 };
 
-export const yieldSchemeVariants = (
+const yieldSchemeVariants = (
   base: Record<string, any>,
   override: Record<string, any>,
   result: Record<string, any>,

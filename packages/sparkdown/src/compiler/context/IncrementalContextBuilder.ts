@@ -161,13 +161,13 @@ class Build {
 
   constructor(readonly before: Map<string, Held> | undefined) {}
 
-  value<T>(id: string, key: string, inputs: readonly unknown[], build: () => T, same = (a: unknown, b: unknown) => a === b): T {
+  value<T>(id: string, key: string | undefined, inputs: readonly unknown[], build: () => T, same = (a: unknown, b: unknown) => a === b): T {
     const held = this.before?.get(id);
     if (held && held.inputs.length === inputs.length && held.inputs.every((input, i) => same(input, inputs[i]))) {
       this.held.set(id, { inputs, value: held.value });
       return held.value as T;
     }
-    this.evaluated.add(key);
+    if (key !== undefined) this.evaluated.add(key);
     const value = build();
     this.held.set(id, { inputs, value });
     return value;
@@ -518,21 +518,17 @@ export class IncrementalContextBuilder {
     }
     for (const [character, group] of characters) {
       const vocabularies = group.map(({ entry }) => entry.attribute_vocabulary as AttributeVocabulary);
-      const rare = run.value(`rare:${character}`, `rare/${character}`, vocabularies, () => diagnoseRareAttributeOptions(vocabularies));
+      const rare = run.value(`rare:${character}`, undefined, vocabularies, () => diagnoseRareAttributeOptions(vocabularies));
       for (const { name, entry } of group) {
-        const adjusted = run.value(`vocabulary:${name}`, `${entry.$type}/${name}`, [entry, rare], () => {
-          const vocabulary = entry.attribute_vocabulary as AttributeVocabulary;
-          return {
-            ...entry,
-            attribute_vocabulary: {
-              ...vocabulary,
-              diagnostics: [
-                ...vocabulary.diagnostics.filter((diagnostic) => diagnostic.code !== "rare-attribute-option"),
-                ...rare.filter((diagnostic) => vocabulary.layers.some((layer) => layer.name === diagnostic.layer && layer.key === diagnostic.path)),
-              ],
-            },
-          };
-        });
+        const vocabulary = entry.attribute_vocabulary as AttributeVocabulary;
+        const own = rare.filter((diagnostic) => vocabulary.layers.some((layer) => layer.name === diagnostic.layer && layer.key === diagnostic.path));
+        const adjusted = run.value(`vocabulary:${name}`, `${entry.$type}/${name}`, [entry, JSON.stringify(own)], () => ({
+          ...entry,
+          attribute_vocabulary: {
+            ...vocabulary,
+            diagnostics: [...vocabulary.diagnostics.filter((diagnostic) => diagnostic.code !== "rare-attribute-option"), ...own],
+          },
+        }));
         if (Object.hasOwn(layered, name) && layered[name] === entry) layered[name] = adjusted;
         if (Object.hasOwn(images, name) && images[name] === entry) images[name] = adjusted;
       }

@@ -308,6 +308,18 @@ describe("a definition edit rebuilds only the definitions it changed (#3388)", (
     expect(compileOf(compiler).context?.["image"]?.["hero"]?.["src"]).toBe("/assets/v2.png");
   });
 
+  test("updating one portrait's file keeps the objects of the same character's other portraits", () => {
+    const run = session();
+    const before = definitionsOf(run.program);
+    const portrait = fixtureFiles({}).find((file) => file.uri === `${ROOT}assets/hero_calm.svg`)!;
+    const siblings = [...before.keys()].filter((key) => key.startsWith("image.hero_") && key !== "image.hero_calm");
+    expect(siblings.length).toBeGreaterThan(1);
+    run.compiler.updateFile({ file: { ...portrait, version: 2 } } as never);
+    const after = definitionsOf(compileOf(run.compiler));
+    expect(changedDefinitions(before, after)).toContain("image.hero_calm");
+    expect(siblings.filter((key) => after.get(key) !== before.get(key))).toEqual([]);
+  });
+
   test("each compile of a sequence of definition edits gives the diagnostics and context of a cold compile of the same text (#1233)", () => {
     const sequences: Edit[][] = [
       [UNREAD_DEFINITION, TALK_VALUE, TALK_RENAMED, STORY_WORD, TALK_RESTORED, UNREAD_DEFINITION_AGAIN],
