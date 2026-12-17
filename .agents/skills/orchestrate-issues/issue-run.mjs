@@ -1982,7 +1982,7 @@ function reportContact(record, owner, defaults = readWriterDefaults()) {
 const contactLine = (record, owner, defaults) => `Your coordinator is now session ${record.coordinator.session} on ${record.coordinator.host}, title ${JSON.stringify(record.title ?? null)}; send every further report, blocker and question using this contact instruction: ${reportContact(record, owner, defaults)}. This holds even if you set the rest of this message aside as a copy you already have.`;
 
 export function assertExtensionPublished(record, number, text) {
-  const asked = (record.tickets[number]?.requests ?? []).map((q) => q.text).filter((t) => typeof t === "string" && t);
+  const asked = (record.tickets[number]?.requests ?? []).flatMap((q) => [q.text, q.answer?.text]).filter((t) => typeof t === "string" && t);
   const words = asked.reduce((left, t) => left.split(t).join(" "), String(text ?? ""));
   const limit = Math.max(0, ...[...words.matchAll(/\breviewRoundLimit\W{0,3}(?:(?:to|of|is)\s+)?(\d+)/gi)].map((m) => Number(m[1])));
   if (limit <= 3) return;

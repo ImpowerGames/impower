@@ -356,9 +356,11 @@ export function journalRecoveryAdmission(config, accounting) {
   const latest = accounting.completions.filter((c) => c.round === recorded.completedReviewRound).at(-1);
   const carry = `carry completedReviewRound ${recorded.completedReviewRound}, reviewedHead ${recorded.reviewedHead}, completedRoundReviews ${recorded.completedRoundReviews}${recorded.completedRoundReviewers ? `, completedRoundReviewers ${JSON.stringify(recorded.completedRoundReviewers)} and plannedRoundReviewers ${JSON.stringify(recorded.plannedRoundReviewers)}` : ""} from the PR's journals, whose latest completion is in ${latest.file}; completedReviewRound is the latest completed row's completedRound, even while that round still plans a reviewer`;
   if (config.completedReviewRound < recorded.completedReviewRound) throw new Error(`completedReviewRound ${config.completedReviewRound} is below round ${recorded.completedReviewRound}, which already has a reviewer completion; ${carry}`);
-  if (config.completedRoundReviews != null && recorded.completedRoundReviews != null && config.completedRoundReviews < recorded.completedRoundReviews) throw new Error(`completedRoundReviews ${config.completedRoundReviews} is below the ${recorded.completedRoundReviews} completed reviewers of round ${recorded.completedReviewRound}; ${carry}`);
-  if (config.completedRoundReviewers && recorded.completedRoundReviewers) {
-    const dropped = Object.entries(recorded.completedRoundReviewers).filter(([id, attempt]) => !(config.completedRoundReviewers[id] >= attempt)).map(([id, attempt]) => `${id} attempt ${attempt}`);
+  const continuing = config.steps?.[config.first]?.round === recorded.completedReviewRound;
+  const reviews = config.completedRoundReviews ?? (continuing ? 0 : recorded.completedRoundReviews);
+  if (recorded.completedRoundReviews != null && reviews < recorded.completedRoundReviews) throw new Error(`completedRoundReviews ${config.completedRoundReviews ?? "(omitted)"} is below the ${recorded.completedRoundReviews} completed reviewers of round ${recorded.completedReviewRound}; ${carry}`);
+  if (recorded.completedRoundReviewers && (config.completedRoundReviewers || continuing)) {
+    const dropped = Object.entries(recorded.completedRoundReviewers).filter(([id, attempt]) => !(config.completedRoundReviewers?.[id] >= attempt)).map(([id, attempt]) => `${id} attempt ${attempt}`);
     if (dropped.length) throw new Error(`completedRoundReviewers drops ${dropped.join(", ")} of round ${recorded.completedReviewRound}; ${carry}`);
   }
 }

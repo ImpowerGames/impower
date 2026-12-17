@@ -33,7 +33,7 @@ export function buildReviewPrompt(context, markdown = fs.readFileSync(skill, "ut
     if ((diffBytes[0] === 255 && diffBytes[1] === 254) || (diffBytes[0] === 254 && diffBytes[1] === 255)) throw new Error("UTF-16 BOM");
     const diffText = new TextDecoder("utf-8", { fatal: true }).decode(diffBytes);
     if (diffText.includes(String.fromCharCode(0))) throw new Error("raw NUL bytes (including BOM-less UTF-16) are not a textual patch");
-    if (!/^(?:﻿)?diff --git /m.test(diffText)) throw new Error(diffBytes.length ? "it holds no diff --git header" : "it is empty");
+    if (!/^diff --git /m.test(diffText)) throw new Error(diffBytes.length ? "it holds no diff --git header" : "it is empty");
   } catch (error) {
     throw new Error(`Review diff ${context.diff} must be a UTF-8 Git patch (${error.message}); recapture it with git diff origin/main...HEAD --output=<absolute-path>, or the round's range, so the shell does not re-encode it`);
   }

@@ -417,6 +417,14 @@ assert.equal(fs.existsSync(config.journal), false, "a coordinated fourth round w
   config.completedReviewRound = 2;
   config.completedRoundReviewers = { undirected: 1 };
   write(); await assert.rejects(runHandoff(file, offline), /completedRoundReviewers drops boundaries attempt 1 of round 2/, "a plan cannot drop a recorded reviewer's completion");
+  {
+    const named = { step: config.steps.first, reviews: config.completedRoundReviews, reviewers: config.completedRoundReviewers, planned: config.plannedRoundReviewers };
+    delete config.completedRoundReviews; delete config.completedRoundReviewers; delete config.plannedRoundReviewers;
+    config.steps.first = { ...named.step, reviewers: 2 }; delete config.steps.first.reviewerId;
+    write(); await assert.rejects(runHandoff(file, offline), /completedRoundReviews \(omitted\) is below the 1 completed reviewers of round 2; carry/, "an unnamed plan continuing the round cannot omit the round's recorded completions");
+    assert.equal(fs.existsSync(config.journal), false, "the omission refusal comes before any journal");
+    Object.assign(config, { completedRoundReviews: named.reviews, plannedRoundReviewers: named.planned }); config.steps.first = named.step;
+  }
   config.completedRoundReviewers = { boundaries: 1 };
   config.journal = path.join(scratch, "serial-second-reviewer-carried.jsonl");
   write(); await assert.rejects(runHandoff(file, offline), /posted comment IDs/, "the plan carrying the journal's round launches the pending serial reviewer");
