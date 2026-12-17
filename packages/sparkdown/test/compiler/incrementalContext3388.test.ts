@@ -27,6 +27,9 @@ const NEW_TYPE: Edit = { uri: DEFINITIONS, find: "define morph.talk {", by: "def
 const SIDEKICK = { [CHARACTERS]: '\ndefine character.sidekick as hero {\n  color = "red"\n}\n' };
 const SIDEKICK_UNPARENTED: Edit = { uri: CHARACTERS, find: "define character.sidekick as hero {", by: "define character.sidekick {" };
 const SIDEKICK_REPARENTED: Edit = { uri: CHARACTERS, find: "define character.sidekick {", by: "define character.sidekick as hero {" };
+const CHAIN = '\ndefine character.sidekick as hero {\n  color = "green"\n}\n\ndefine character.intern as sidekick {\n  badge = "paper"\n}\n';
+const SIDEKICK_COLOR: Edit = { uri: CHARACTERS, find: '  color = "green"', by: '  color = "teal"' };
+const INTERN_BADGE: Edit = { uri: CHARACTERS, find: '  badge = "paper"', by: '  badge = "gold"' };
 const TYPE_READER = { [DEFINITIONS]: "\ndefine style.odd_panel as hero_calm {\n}\n" };
 const CHARACTER_DEFAULT = '\ndefine character.$default {\n  color = "red"\n}\n';
 const CHARACTER_DEFAULT_CHANGED: Edit = { uri: CHARACTERS, find: '  color = "red"', by: '  color = "blue"' };
@@ -338,6 +341,57 @@ describe("a definition edit rebuilds only the definitions it changed (#3388)", (
       const cold = run.cold();
       expect(run.program.context, label).toEqual(cold.context);
       expect(diagnosticsOf(run.program), label).toEqual(diagnosticsOf(cold));
+    }
+  });
+
+  test("a chain of `as` parents under a $default rebuilds only the edited define and its descendants, as a cold compile does", () => {
+    const run = session({ appended: { [CHARACTERS]: CHARACTER_DEFAULT + CHAIN } });
+    expect(run.program.context!["character"]!["intern"]).toMatchObject({ name: "HERO", color: "green", badge: "paper" });
+    for (const [edit, rebuilt] of [
+      [HERO_NAME, ["character.hero", "character.intern", "character.sidekick"]],
+      [SIDEKICK_COLOR, ["character.intern", "character.sidekick"]],
+      [INTERN_BADGE, ["character.intern"]],
+      [CHARACTER_DEFAULT_CHANGED, null],
+      [SIDEKICK_UNPARENTED, null],
+      [SIDEKICK_REPARENTED, null],
+    ] as const) {
+      const label = `${edit.find} -> ${edit.by}`;
+      const before = definitionsOf(run.program);
+      run.apply(edit);
+      if (rebuilt) expect(changedDefinitions(before, definitionsOf(run.program)), label).toEqual(rebuilt);
+      const cold = run.cold();
+      expect(run.program.context, label).toEqual(cold.context);
+      expect(diagnosticsOf(run.program), label).toEqual(diagnosticsOf(cold));
+    }
+    expect(run.program.context!["character"]!["intern"]).toMatchObject({ name: "HEROINE", color: "teal", badge: "gold" });
+  });
+
+  test("an `as` parent's fields follow a construct elsewhere that stops and restores define bindings, though no define changed", () => {
+    const text = ["define character.companion {", "  trust = 1", "}", "", "define character.hero as companion {", '  name = "HERO"', "}", "", "scene start", "  HERO:", "    Hi.", "end", ""].join("\n");
+    const files = [{ uri: MAIN, type: "script", name: "main", ext: "sd", text, version: 1, languageId: "sparkdown" }];
+    const compiler = compilerOf(files as unknown as Files);
+    const trust = (program: Program) => program.context?.["character"]?.["hero"]?.["trust"];
+    expect(trust(compileOf(compiler))).toBe(1);
+    let version = 1;
+    let current = text;
+    for (const [find, by, expected] of [
+      ["    Hi.\n", "    Hi.\n  * Go left\n", undefined],
+      ["  * Go left\n", "", 1],
+    ] as const) {
+      const from = current.indexOf(find);
+      const range = { start: positionOf(current, from), end: positionOf(current, from + find.length) };
+      const previewed = quiet(() =>
+        compiler.previewCompile({ root: { uri: MAIN }, textDocument: { uri: MAIN, version }, contentChanges: [{ range, text: by }], startFrom: { file: MAIN, line: 0 } } as never),
+      ).program!;
+      expect(trust(previewed), `preview ${find}`).toBe(expected);
+      version += 1;
+      compiler.updateDocument({ textDocument: { uri: MAIN, version }, contentChanges: [{ range, text: by }] } as never);
+      current = current.slice(0, from) + by + current.slice(from + find.length);
+      const program = compileOf(compiler);
+      const cold = compileOf(compilerOf([{ ...files[0]!, text: current }] as unknown as Files));
+      expect(trust(program), find).toBe(expected);
+      expect(program.context, find).toEqual(cold.context);
+      expect(diagnosticsOf(program), find).toEqual(diagnosticsOf(cold));
     }
   });
 
