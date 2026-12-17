@@ -247,7 +247,7 @@ end
   it("drops the inspector when another declaration with an unresolved parent moves under the caret", async () => {
     const tone = 'define synth.tone {\n  shape = "sine"\n  volume = 0.3\n}\n\n';
     const bell = "define synth.bell as tone {\n  pitch = { frequency = 660 }\n}\n\n";
-    const gong = "define gongish.gong {\n  volume = 0.2\n}\n\n";
+    const gong = "define synth.gong as gongish {\n  volume = 0.2\n}\n\n";
     const scene = "scene start\n  Hello there.\nend\n";
     const { compiler, controller, change } = setup("tone", tone + bell + gong + scene);
     await controller.select({ uri, line: 6 });
@@ -286,7 +286,7 @@ end
     expect(change).toHaveBeenLastCalledWith(expect.objectContaining({ target: expect.objectContaining({ name: "bell", parent: "tone", synth: expect.any(Object) }) }));
     const paste = {
       range: { start: { line: 7, character: 1 }, end: { line: 7, character: 1 } },
-      text: "\n\ndefine toneTypo.bell {\n  volume = 0.1\n}",
+      text: "\n\ndefine synth.bell as toneTypo {\n  volume = 0.1\n}",
     };
     compiler.updateDocument({ textDocument: { uri, version: 2 }, contentChanges: [paste] });
     controller.invalidate(uri, [paste], 2);
@@ -375,7 +375,7 @@ end
     env.controller.invalidate(uri, [typo], 2);
     await env.controller.select({ uri, line: 6 });
     expect(env.change).toHaveBeenLastCalledWith(expect.objectContaining({ target: expect.objectContaining({ parent: "toner", unresolved: true }) }));
-    const paste = { range: { start: at(7, 1), end: at(7, 1) }, text: "\n\ndefine toner.bell {\n  volume = 0.17\n}" };
+    const paste = { range: { start: at(7, 1), end: at(7, 1) }, text: "\n\ndefine synth.bell as toner {\n  volume = 0.17\n}" };
     env.compiler.updateDocument({ textDocument: { uri, version: 3 }, contentChanges: [paste] });
     env.controller.invalidate(uri, [paste], 3);
     env.controller.move({ uri, line: 11 }, true);
@@ -387,7 +387,7 @@ end
     const env = setup("tone");
     await env.controller.select({ uri, line: 6 });
     const change = await edit(env, [
-      { range: { start: at(5, 0), end: at(7, 1) }, text: "define missingParent.gong {\n  volume = 0.2\n}" },
+      { range: { start: at(5, 0), end: at(7, 1) }, text: "define synth.gong as missingParent {\n  volume = 0.2\n}" },
     ], 6);
     expect(change).toHaveBeenLastCalledWith(null);
   });
@@ -395,7 +395,7 @@ end
   it("drops the inspector when the declaration is deleted up to the next one", async () => {
     const tone = 'define synth.tone {\n  shape = "sine"\n  volume = 0.3\n}\n\n';
     const bell = "define synth.bell as tone {\n  pitch = { frequency = 660 }\n}\n\n";
-    const gong = "define gongish.gong {\n  volume = 0.2\n}\n\n";
+    const gong = "define synth.gong as gongish {\n  volume = 0.2\n}\n\n";
     const env = setup("tone", tone + bell + gong + "scene start\n  Hello there.\nend\n");
     await env.controller.select({ uri, line: 6 });
     const change = await edit(env, [{ range: { start: at(5, 0), end: at(9, 0) }, text: "" }], 6);

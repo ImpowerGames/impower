@@ -322,7 +322,7 @@ it("opens a derived synth explicitly after its standalone program is evicted", a
   const paletteText = `define synth.harbor {
   volume = 0.35
 }
-define harbor.bell {
+define synth.bell as harbor {
   phase = 0.25
 }
 scene start
