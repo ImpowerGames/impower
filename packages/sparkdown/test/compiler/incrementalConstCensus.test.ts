@@ -75,10 +75,10 @@ describe("incremental constant census", () => {
     expect(log.filter((l) => l.includes("DIVERGED"))).toEqual([]);
   });
 
-  it("editing a const's value or removing the const keeps every untouched flow run", () => {
+  it("editing a const's value keeps every flow run, and removing the const keeps all but one", () => {
     const w = console.warn, e = console.error;
     console.warn = () => {}; console.error = () => {};
-    const seen: { reused: number; matches: boolean }[] = [];
+    const seen: { evaluated: number; reused: number; matches: boolean }[] = [];
     try {
       let text = base();
       const incr = conf(text);
@@ -98,6 +98,7 @@ describe("incremental constant census", () => {
         const a = stable(pick((incr.compile({ textDocument: { uri: URI } } as any) as any).program));
         const b = stable(pick((conf(text).compile({ textDocument: { uri: URI } } as any) as any).program));
         seen.push({
+          evaluated: incr.validationWorkStats[FLOW_RUNS]?.evaluated ?? -1,
           reused: incr.validationWorkStats[FLOW_RUNS]?.reused ?? -1,
           matches: a === b,
         });
@@ -105,9 +106,11 @@ describe("incremental constant census", () => {
     } finally {
       console.warn = w; console.error = e;
     }
-    expect(seen.map((s) => s.matches)).toEqual([true, true, true]);
-    expect(seen[1]!.reused).toBeGreaterThan(0);
-    expect(seen[2]!.reused).toBeGreaterThan(0);
+    expect(seen).toEqual([
+      { evaluated: 1, reused: 3, matches: true },
+      { evaluated: 0, reused: 4, matches: true },
+      { evaluated: 1, reused: 3, matches: true },
+    ]);
   });
 });
 

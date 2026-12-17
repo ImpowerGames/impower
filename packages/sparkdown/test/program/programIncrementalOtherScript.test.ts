@@ -148,6 +148,11 @@ describe("the incremental oracle over edits to a script other than the root (#33
         expect(rootAfterPreviews!.flowRuns.evaluatedIn[MAIN_URI]).toBe(1);
         expect(Object.keys(rootAfterPreviews!.flowRuns.evaluatedIn).filter((uri) => uri !== MAIN_URI && uri !== edit!.step.uri)).toEqual([]);
       }
+      if (scenario.steps.every((step) => step.uri !== MAIN_URI)) {
+        const elsewhere = log.filter((entry) => !entry.step.preview && (entry.step.uri === DEFS || entry.step.uri === SIDE));
+        expect(elsewhere.length).toBeGreaterThanOrEqual(2);
+        expect(elsewhere.filter((entry) => entry.flowRuns.evaluatedIn[MAIN_URI] !== undefined).map((entry) => entry.step.replace)).toEqual([]);
+      }
     });
   }
 
@@ -155,5 +160,7 @@ describe("the incremental oracle over edits to a script other than the root (#33
     const steps = Object.values(SCENARIOS).flatMap((scenario) => [...scenario.steps, ...undoAll(scenario.steps)]);
     const log = replay([...ROOT_EDITS, ...steps]);
     expect(diverged(log)).toEqual([]);
+    const elsewhere = log.filter((entry) => entry.step.uri === DEFS || entry.step.uri === SIDE);
+    expect(elsewhere.filter((entry) => entry.flowRuns.evaluatedIn[MAIN_URI] !== undefined).map((entry) => entry.step.replace)).toEqual([]);
   });
 });

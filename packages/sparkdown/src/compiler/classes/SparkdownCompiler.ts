@@ -1783,7 +1783,6 @@ export class SparkdownCompiler {
       }
       this.applyBuiltinOverrides(preludeVAs);
       profile("end", this._profilerId, "scopeDefineInstances", uri);
-      this._censusEntries?.sort();
       const watch = this._chunkStore?.watch;
       if (this._memoAttempt === 0) {
         watch?.changed.clear();
