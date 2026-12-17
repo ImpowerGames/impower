@@ -1,9 +1,0 @@
-define bunny as character with
-  name = "BUNNY"
-end
-
-scene start
-  choose
-    * BUNNY [send] Pick the lock
-  end
-end
