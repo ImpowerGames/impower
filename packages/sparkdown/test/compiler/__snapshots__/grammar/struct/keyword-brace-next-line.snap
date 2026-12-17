@@ -286,7 +286,7 @@ sparkdown [0..152]
  │   │       │   │   │       │       │       │   └─ LuauDoubleQuotedString_begin_c1 [144..145]
  │   │       │   │   │       │       │       │       └─ PunctuationStringDoubleQuoteOpen [144..145]: "\""
  │   │       │   │   │       │       │       ├─ LuauDoubleQuotedString_content [145..148]
- │   │       │   │   │       │       │       │   └─ Word [145..148]: "red"
+ │   │       │   │   │       │       │       │   └─ ConfigValueWord [145..148]: "red"
  │   │       │   │   │       │       │       └─ LuauDoubleQuotedString_end [148..149]
  │   │       │   │   │       │       │           ├─ LuauDoubleQuotedString_end_c1 [148..149]
  │   │       │   │   │       │       │           │   └─ PunctuationStringDoubleQuoteClose [148..149]: "\""

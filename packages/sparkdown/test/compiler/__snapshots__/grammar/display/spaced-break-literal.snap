@@ -391,7 +391,7 @@ sparkdown [0..197]
  │   │       │   │   │       │       │   │   │       │       │       │   └─ LuauDoubleQuotedString_begin_c1 [184..185]
  │   │       │   │   │       │       │   │   │       │       │       │       └─ PunctuationStringDoubleQuoteOpen [184..185]: "\""
  │   │       │   │   │       │       │   │   │       │       │       ├─ LuauDoubleQuotedString_content [185..189]
- │   │       │   │   │       │       │   │   │       │       │       │   └─ Word [185..189]: "flex"
+ │   │       │   │   │       │       │   │   │       │       │       │   └─ ConfigValueWord [185..189]: "flex"
  │   │       │   │   │       │       │   │   │       │       │       └─ LuauDoubleQuotedString_end [189..190]
  │   │       │   │   │       │       │   │   │       │       │           ├─ LuauDoubleQuotedString_end_c1 [189..190]
  │   │       │   │   │       │       │   │   │       │       │           │   └─ PunctuationStringDoubleQuoteClose [189..190]: "\""

@@ -26,9 +26,7 @@ text.source.sparkdown [0..182]
  │       ├─ punctuation.whitespace.optional.sd [56..57]: " "
  │       ├─ string.quoted.double.luau [57..67]
  │       │   ├─ punctuation.definition.string.double.begin.sd [57..58]: "\""
- │       │   ├─ markup.raw.text.sd [58..63]: "slate"
- │       │   ├─ markup.raw.punctuation.sd [63..64]: "_"
- │       │   ├─ constant.numeric.sd [64..66]: "50"
+ │       │   ├─ markup.raw.text.sd [58..66]: "slate_50"
  │       │   └─ punctuation.definition.string.double.end.sd [66..67]: "\""
  │       ├─ punctuation.whitespace.extra.sd [67..68]: " "
  │       └─ punctuation.definition.template-expression.end.sd [68..69]: "}"

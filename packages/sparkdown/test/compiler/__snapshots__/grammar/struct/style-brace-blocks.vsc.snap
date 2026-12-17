@@ -39,9 +39,7 @@ text.source.sparkdown [0..382]
  │       ├─ punctuation.whitespace.optional.sd [79..80]: " "
  │       ├─ string.quoted.double.luau [80..90]
  │       │   ├─ punctuation.definition.string.double.begin.sd [80..81]: "\""
- │       │   ├─ markup.raw.text.sd [81..86]: "slate"
- │       │   ├─ markup.raw.punctuation.sd [86..87]: "_"
- │       │   ├─ constant.numeric.sd [87..89]: "50"
+ │       │   ├─ markup.raw.text.sd [81..89]: "slate_50"
  │       │   └─ punctuation.definition.string.double.end.sd [89..90]: "\""
  │       ├─ punctuation.whitespace.extra.sd [90..91]: " "
  │       └─ punctuation.definition.template-expression.end.sd [91..92]: "}"
@@ -105,9 +103,7 @@ text.source.sparkdown [0..382]
  │       ├─ punctuation.whitespace.optional.sd [198..199]: " "
  │       └─ string.quoted.double.luau [199..207]
  │           ├─ punctuation.definition.string.double.begin.sd [199..200]: "\""
- │           ├─ markup.raw.text.sd [200..203]: "sky"
- │           ├─ markup.raw.punctuation.sd [203..204]: "_"
- │           ├─ constant.numeric.sd [204..206]: "50"
+ │           ├─ markup.raw.text.sd [200..206]: "sky_50"
  │           └─ punctuation.definition.string.double.end.sd [206..207]: "\""
  ├─ Newline [207..208]: "\n"
  ├─ meta.function.luau [208..211]

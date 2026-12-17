@@ -148,13 +148,13 @@ sparkdown [0..193]
  │   │       │   │   │       │       │   │   │   └─ LuauDoubleQuotedString_begin_c1 [79..80]
  │   │       │   │   │       │       │   │   │       └─ PunctuationStringDoubleQuoteOpen [79..80]: "\""
  │   │       │   │   │       │       │   │   ├─ LuauDoubleQuotedString_content [80..99]
- │   │       │   │   │       │       │   │   │   ├─ Word [80..85]: "https"
+ │   │       │   │   │       │       │   │   │   ├─ ConfigValueWord [80..85]: "https"
  │   │       │   │   │       │       │   │   │   ├─ Punctuation [85..86]: ":"
  │   │       │   │   │       │       │   │   │   ├─ Punctuation [86..87]: "/"
  │   │       │   │   │       │       │   │   │   ├─ Punctuation [87..88]: "/"
- │   │       │   │   │       │       │   │   │   ├─ Word [88..95]: "example"
+ │   │       │   │   │       │       │   │   │   ├─ ConfigValueWord [88..95]: "example"
  │   │       │   │   │       │       │   │   │   ├─ Punctuation [95..96]: "."
- │   │       │   │   │       │       │   │   │   └─ Word [96..99]: "com"
+ │   │       │   │   │       │       │   │   │   └─ ConfigValueWord [96..99]: "com"
  │   │       │   │   │       │       │   │   └─ LuauDoubleQuotedString_end [99..100]
  │   │       │   │   │       │       │   │       ├─ LuauDoubleQuotedString_end_c1 [99..100]
  │   │       │   │   │       │       │   │       │   └─ PunctuationStringDoubleQuoteClose [99..100]: "\""
@@ -252,7 +252,7 @@ sparkdown [0..193]
  │   │       │   │   │       │       │       │   └─ LuauDoubleQuotedString_begin_c1 [149..150]
  │   │       │   │   │       │       │       │       └─ PunctuationStringDoubleQuoteOpen [149..150]: "\""
  │   │       │   │   │       │       │       ├─ LuauDoubleQuotedString_content [150..155]
- │   │       │   │   │       │       │       │   └─ Word [150..155]: "black"
+ │   │       │   │   │       │       │       │   └─ ConfigValueWord [150..155]: "black"
  │   │       │   │   │       │       │       └─ LuauDoubleQuotedString_end [155..156]
  │   │       │   │   │       │       │           ├─ LuauDoubleQuotedString_end_c1 [155..156]
  │   │       │   │   │       │       │           │   └─ PunctuationStringDoubleQuoteClose [155..156]: "\""

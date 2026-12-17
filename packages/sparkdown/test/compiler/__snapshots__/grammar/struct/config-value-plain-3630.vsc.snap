@@ -37,11 +37,7 @@ text.source.sparkdown [0..214]
  │       ├─ punctuation.whitespace.optional.sd [69..70]: " "
  │       └─ string.quoted.double.luau [70..83]
  │           ├─ punctuation.definition.string.double.begin.sd [70..71]: "\""
- │           ├─ markup.raw.text.sd [71..75]: "ease"
- │           ├─ markup.raw.punctuation.sd [75..76]: "-"
- │           ├─ markup.raw.text.sd [76..78]: "in"
- │           ├─ markup.raw.punctuation.sd [78..79]: "-"
- │           ├─ markup.raw.text.sd [79..82]: "out"
+ │           ├─ markup.raw.text.sd [71..82]: "ease-in-out"
  │           └─ punctuation.definition.string.double.end.sd [82..83]: "\""
  ├─ Newline [83..84]: "\n"
  ├─ meta.function.luau [84..87]

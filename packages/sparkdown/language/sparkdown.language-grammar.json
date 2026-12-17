@@ -11365,8 +11365,16 @@
         },
         {
           "include": "#NumberLiteral"
+        },
+        {
+          "include": "#ConfigValueWord"
         }
       ]
+    },
+    "ConfigValueWord": {
+      "tag": "content",
+      "name": "markup.raw.text.sd",
+      "match": "((?:[_\\p{L}][0-9_\\p{L}-]*(?:[@][0-9_\\p{L}][0-9_\\p{L}-]*)*(?<![-])))"
     },
     "ConfigValueFunction": {
       "begin": "((?:[_\\p{L}][0-9_\\p{L}-]*(?:[@][0-9_\\p{L}][0-9_\\p{L}-]*)*(?<![-])))((?:[^\\S\\n\\r])*)(?=[(])",

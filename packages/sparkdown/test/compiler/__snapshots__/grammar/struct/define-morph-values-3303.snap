@@ -62,7 +62,7 @@ sparkdown [0..251]
  │   │       │   │   │       │       │       │   └─ LuauDoubleQuotedString_begin_c1 [32..33]
  │   │       │   │   │       │       │       │       └─ PunctuationStringDoubleQuoteOpen [32..33]: "\""
  │   │       │   │   │       │       │       ├─ LuauDoubleQuotedString_content [33..38]
- │   │       │   │   │       │       │       │   └─ Word [33..38]: "match"
+ │   │       │   │   │       │       │       │   └─ ConfigValueWord [33..38]: "match"
  │   │       │   │   │       │       │       └─ LuauDoubleQuotedString_end [38..39]
  │   │       │   │   │       │       │           ├─ LuauDoubleQuotedString_end_c1 [38..39]
  │   │       │   │   │       │       │           │   └─ PunctuationStringDoubleQuoteClose [38..39]: "\""
@@ -256,7 +256,7 @@ sparkdown [0..251]
  │   │       │   │   │       │       │   │   │       │       │   │   │       │       │   │   │       │       │       │   └─ LuauDoubleQuotedString_begin_c1 [126..127]
  │   │       │   │   │       │       │   │   │       │       │   │   │       │       │   │   │       │       │       │       └─ PunctuationStringDoubleQuoteOpen [126..127]: "\""
  │   │       │   │   │       │       │   │   │       │       │   │   │       │       │   │   │       │       │       ├─ LuauDoubleQuotedString_content [127..131]
- │   │       │   │   │       │       │   │   │       │       │   │   │       │       │   │   │       │       │       │   └─ Word [127..131]: "open"
+ │   │       │   │   │       │       │   │   │       │       │   │   │       │       │   │   │       │       │       │   └─ ConfigValueWord [127..131]: "open"
  │   │       │   │   │       │       │   │   │       │       │   │   │       │       │   │   │       │       │       └─ LuauDoubleQuotedString_end [131..132]
  │   │       │   │   │       │       │   │   │       │       │   │   │       │       │   │   │       │       │           ├─ LuauDoubleQuotedString_end_c1 [131..132]
  │   │       │   │   │       │       │   │   │       │       │   │   │       │       │   │   │       │       │           │   └─ PunctuationStringDoubleQuoteClose [131..132]: "\""
@@ -429,9 +429,7 @@ sparkdown [0..251]
  │   │       │   │   │       │       │   │   │   │   │       │       │   │   │   └─ LuauDoubleQuotedString_begin_c1 [205..206]
  │   │       │   │   │       │       │   │   │   │   │       │       │   │   │       └─ PunctuationStringDoubleQuoteOpen [205..206]: "\""
  │   │       │   │   │       │       │   │   │   │   │       │       │   │   ├─ LuauDoubleQuotedString_content [206..219]
- │   │       │   │   │       │       │   │   │   │   │       │       │   │   │   ├─ Word [206..213]: "eyelash"
- │   │       │   │   │       │       │   │   │   │   │       │       │   │   │   ├─ Punctuation [213..214]: "-"
- │   │       │   │   │       │       │   │   │   │   │       │       │   │   │   └─ Word [214..219]: "right"
+ │   │       │   │   │       │       │   │   │   │   │       │       │   │   │   └─ ConfigValueWord [206..219]: "eyelash-right"
  │   │       │   │   │       │       │   │   │   │   │       │       │   │   └─ LuauDoubleQuotedString_end [219..220]
  │   │       │   │   │       │       │   │   │   │   │       │       │   │       ├─ LuauDoubleQuotedString_end_c1 [219..220]
  │   │       │   │   │       │       │   │   │   │   │       │       │   │       │   └─ PunctuationStringDoubleQuoteClose [219..220]: "\""
@@ -471,7 +469,7 @@ sparkdown [0..251]
  │   │       │   │   │       │       │   │   │   │   │       │       │   │   │   └─ LuauDoubleQuotedString_begin_c1 [234..235]
  │   │       │   │   │       │       │   │   │   │   │       │       │   │   │       └─ PunctuationStringDoubleQuoteOpen [234..235]: "\""
  │   │       │   │   │       │       │   │   │   │   │       │       │   │   ├─ LuauDoubleQuotedString_content [235..236]
- │   │       │   │   │       │       │   │   │   │   │       │       │   │   │   └─ Word [235..236]: "a"
+ │   │       │   │   │       │       │   │   │   │   │       │       │   │   │   └─ ConfigValueWord [235..236]: "a"
  │   │       │   │   │       │       │   │   │   │   │       │       │   │   └─ LuauDoubleQuotedString_end [236..237]
  │   │       │   │   │       │       │   │   │   │   │       │       │   │       ├─ LuauDoubleQuotedString_end_c1 [236..237]
  │   │       │   │   │       │       │   │   │   │   │       │       │   │       │   └─ PunctuationStringDoubleQuoteClose [236..237]: "\""
@@ -487,7 +485,7 @@ sparkdown [0..251]
  │   │       │   │   │       │       │   │   │   │   │       │       │   │   │   └─ LuauDoubleQuotedString_begin_c1 [239..240]
  │   │       │   │   │       │       │   │   │   │   │       │       │   │   │       └─ PunctuationStringDoubleQuoteOpen [239..240]: "\""
  │   │       │   │   │       │       │   │   │   │   │       │       │   │   ├─ LuauDoubleQuotedString_content [240..241]
- │   │       │   │   │       │       │   │   │   │   │       │       │   │   │   └─ Word [240..241]: "b"
+ │   │       │   │   │       │       │   │   │   │   │       │       │   │   │   └─ ConfigValueWord [240..241]: "b"
  │   │       │   │   │       │       │   │   │   │   │       │       │   │   └─ LuauDoubleQuotedString_end [241..242]
  │   │       │   │   │       │       │   │   │   │   │       │       │   │       ├─ LuauDoubleQuotedString_end_c1 [241..242]
  │   │       │   │   │       │       │   │   │   │   │       │       │   │       │   └─ PunctuationStringDoubleQuoteClose [241..242]: "\""

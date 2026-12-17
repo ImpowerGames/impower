@@ -75,7 +75,7 @@ sparkdown [0..214]
  │   │       │   │   │       │       │   │   │       │       │   └─ LuauDoubleQuotedString_begin_c1 [48..49]
  │   │       │   │   │       │       │   │   │       │       │       └─ PunctuationStringDoubleQuoteOpen [48..49]: "\""
  │   │       │   │   │       │       │   │   │       │       ├─ LuauDoubleQuotedString_content [49..57]
- │   │       │   │   │       │       │   │   │       │       │   └─ Word [49..57]: "infinite"
+ │   │       │   │   │       │       │   │   │       │       │   └─ ConfigValueWord [49..57]: "infinite"
  │   │       │   │   │       │       │   │   │       │       └─ LuauDoubleQuotedString_end [57..58]
  │   │       │   │   │       │       │   │   │       │           ├─ LuauDoubleQuotedString_end_c1 [57..58]
  │   │       │   │   │       │       │   │   │       │           │   └─ PunctuationStringDoubleQuoteClose [57..58]: "\""
@@ -112,11 +112,7 @@ sparkdown [0..214]
  │   │       │   │   │       │       │   │   │       │       │       │   └─ LuauDoubleQuotedString_begin_c1 [70..71]
  │   │       │   │   │       │       │   │   │       │       │       │       └─ PunctuationStringDoubleQuoteOpen [70..71]: "\""
  │   │       │   │   │       │       │   │   │       │       │       ├─ LuauDoubleQuotedString_content [71..82]
- │   │       │   │   │       │       │   │   │       │       │       │   ├─ Word [71..75]: "ease"
- │   │       │   │   │       │       │   │   │       │       │       │   ├─ Punctuation [75..76]: "-"
- │   │       │   │   │       │       │   │   │       │       │       │   ├─ Word [76..78]: "in"
- │   │       │   │   │       │       │   │   │       │       │       │   ├─ Punctuation [78..79]: "-"
- │   │       │   │   │       │       │   │   │       │       │       │   └─ Word [79..82]: "out"
+ │   │       │   │   │       │       │   │   │       │       │       │   └─ ConfigValueWord [71..82]: "ease-in-out"
  │   │       │   │   │       │       │   │   │       │       │       └─ LuauDoubleQuotedString_end [82..83]
  │   │       │   │   │       │       │   │   │       │       │           ├─ LuauDoubleQuotedString_end_c1 [82..83]
  │   │       │   │   │       │       │   │   │       │       │           │   └─ PunctuationStringDoubleQuoteClose [82..83]: "\""

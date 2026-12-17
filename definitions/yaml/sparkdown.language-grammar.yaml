@@ -6629,6 +6629,12 @@ repository:
       - { include: "#ConfigValueFunction" }
       - { include: "#UnitValue" }
       - { include: "#NumberLiteral" }
+      - { include: "#ConfigValueWord" }
+
+  ConfigValueWord:
+    tag: content
+    name: markup.raw.text.sd
+    match: ({{IDENTIFIER}})
 
   # lookaround: a name that a `(` follows is a function's; the rival is
   # `PlainText`, which reads the name as a word. The end takes nothing and

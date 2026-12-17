@@ -100,7 +100,7 @@ sparkdown [0..205]
  │   │       │   │   │       │       │   │   │       │       │       │   └─ LuauDoubleQuotedString_begin_c1 [67..68]
  │   │       │   │   │       │       │   │   │       │       │       │       └─ PunctuationStringDoubleQuoteOpen [67..68]: "\""
  │   │       │   │   │       │       │   │   │       │       │       ├─ LuauDoubleQuotedString_content [68..73]
- │   │       │   │   │       │       │   │   │       │       │       │   └─ Word [68..73]: "start"
+ │   │       │   │   │       │       │   │   │       │       │       │   └─ ConfigValueWord [68..73]: "start"
  │   │       │   │   │       │       │   │   │       │       │       └─ LuauDoubleQuotedString_end [73..74]
  │   │       │   │   │       │       │   │   │       │       │           ├─ LuauDoubleQuotedString_end_c1 [73..74]
  │   │       │   │   │       │       │   │   │       │       │           │   └─ PunctuationStringDoubleQuoteClose [73..74]: "\""
@@ -272,7 +272,7 @@ sparkdown [0..205]
  │   │       │   │   │       │       │   │   │       │       │       │   └─ LuauDoubleQuotedString_begin_c1 [152..153]
  │   │       │   │   │       │       │   │   │       │       │       │       └─ PunctuationStringDoubleQuoteOpen [152..153]: "\""
  │   │       │   │   │       │       │   │   │       │       │       ├─ LuauDoubleQuotedString_content [153..156]
- │   │       │   │   │       │       │   │   │       │       │       │   └─ Word [153..156]: "end"
+ │   │       │   │   │       │       │   │   │       │       │       │   └─ ConfigValueWord [153..156]: "end"
  │   │       │   │   │       │       │   │   │       │       │       └─ LuauDoubleQuotedString_end [156..157]
  │   │       │   │   │       │       │   │   │       │       │           ├─ LuauDoubleQuotedString_end_c1 [156..157]
  │   │       │   │   │       │       │   │   │       │       │           │   └─ PunctuationStringDoubleQuoteClose [156..157]: "\""

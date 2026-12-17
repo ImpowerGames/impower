@@ -107,11 +107,7 @@ text.source.sparkdown [0..338]
  │       ├─ punctuation.whitespace.optional.sd [178..179]: " "
  │       ├─ string.quoted.double.luau [179..192]
  │       │   ├─ punctuation.definition.string.double.begin.sd [179..180]: "\""
- │       │   ├─ markup.raw.text.sd [180..184]: "ease"
- │       │   ├─ markup.raw.punctuation.sd [184..185]: "-"
- │       │   ├─ markup.raw.text.sd [185..187]: "in"
- │       │   ├─ markup.raw.punctuation.sd [187..188]: "-"
- │       │   ├─ markup.raw.text.sd [188..191]: "out"
+ │       │   ├─ markup.raw.text.sd [180..191]: "ease-in-out"
  │       │   └─ punctuation.definition.string.double.end.sd [191..192]: "\""
  │       └─ keyword.operator.comma.luau [192..193]: ","
  ├─ Newline [193..194]: "\n"
