@@ -124,4 +124,61 @@ describe("a morph or look edit re-checks only what it changed, as a fresh compil
     expect(messagesOf(renamed)).toEqual([expect.stringContaining("`squint` plays on this look and rests its `eyes` on `open`")]);
     expect(run.compiler.validationWorkStats["picture-references"]?.evaluated).toBe(2);
   });
+
+  test("a change morph inheriting keyframes from another file is checked again when those keyframes change their positions", () => {
+    const DEFS = "file:///defs.sd";
+    const main = `define morph.shift as base {
+  timing {
+    trigger = "change"
+  }
+}
+
+scene start
+  Hello.
+end
+`;
+    const defsOf = (start: string, end: string) => `define morph.base {
+  blend = "cut"
+  keyframes {
+    (${start}) {
+      eyes {
+        state = "open"
+      }
+    }
+    (${end}) {
+      eyes {
+        state = "closed"
+      }
+    }
+  }
+}
+`;
+    const compilerWith = (defs: string) => {
+      const compiler = new SparkdownCompiler();
+      compiler.configure({
+        files: [
+          { uri: URI, type: "script", name: "main", ext: "sd", text: main, version: 1, languageId: "sparkdown" },
+          { uri: DEFS, type: "script", name: "defs", ext: "sd", text: defs, version: 1, languageId: "sparkdown" },
+        ],
+      } as never);
+      return compiler;
+    };
+    let defs = defsOf("0%", "100%");
+    const compiler = compilerWith(defs);
+    const inherited = expect.stringContaining("`keyframes`, inherited:");
+    expect(messagesOf(compileOf(compiler))).toEqual([inherited, inherited]);
+    for (const [version, next] of [
+      [2, defsOf("from", "to")],
+      [3, defsOf("0%", "100%")],
+    ] as const) {
+      compiler.updateDocument({
+        textDocument: { uri: DEFS, version },
+        contentChanges: [{ range: { start: positionOf(defs, 0), end: positionOf(defs, defs.length) }, text: next }],
+      } as never);
+      defs = next;
+      const program = compileOf(compiler);
+      expect(diagnosticsOf(program)).toEqual(diagnosticsOf(compileOf(compilerWith(defs))));
+      expect(messagesOf(program)).toHaveLength(next.includes("(from)") ? 0 : 2);
+    }
+  });
 });

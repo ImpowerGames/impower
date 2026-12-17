@@ -301,6 +301,7 @@ export function collectMorphIssues(
   const unchecked = new Set<string>();
   const morphs = readWrittenMorphs(scripts, lookup);
   if (morphs.length === 0) return result;
+  const scriptOf = new Map(scripts.map((script) => [script.uri, script]));
   const images = morphImages(context);
   const looksOf = morphLooks(context);
   const imagesKey = JSON.stringify(images.map((image) => [image.name, image.type, image.struct?.uri, vocabularyId(image.vocabulary)]));
@@ -313,7 +314,7 @@ export function collectMorphIssues(
     if (parentNode) parentSpans.set(morph, parentNode);
     if (!morph.name) continue;
     written.set(morph.name, morph.own.struct);
-    const script = scripts.find((s) => s.uri === morph.uri)!;
+    const script = scriptOf.get(morph.uri)!;
     const parent = parentNode ? script.read(parentNode.from, parentNode.to).trim() : "";
     if (parent) parents.set(morph.name, parent);
   }
@@ -354,7 +355,7 @@ export function collectMorphIssues(
         ? bindMorph(looksOf, parentEffective, images)
         : undefined;
     const at = morph.node.from;
-    const script = scripts.find((s) => s.uri === morph.uri)!;
+    const script = scriptOf.get(morph.uri)!;
     const key = memo
       ? JSON.stringify([
           morph.uri,
@@ -366,7 +367,7 @@ export function collectMorphIssues(
           parentEffective,
           [...timingWritten],
           keyframesSupplier && keyframesSupplier !== morph
-            ? [keyframesSupplier.uri, keyframesSupplier.node.from, at, script.read(keyframesSupplier.node.from, keyframesSupplier.node.to)]
+            ? [keyframesSupplier.uri, keyframesSupplier.node.from, at, scriptOf.get(keyframesSupplier.uri)!.read(keyframesSupplier.node.from, keyframesSupplier.node.to)]
             : null,
           parentName ?? null,
           imagesKey,
