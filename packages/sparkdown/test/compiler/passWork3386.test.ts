@@ -114,6 +114,8 @@ const COUNTED_PASSES = [
   "populateMorphChannel",
   "copyFastTier",
   "morphBindings",
+  "morphImpliedRows",
+  "implicitTables",
   "sceneAssetTexts",
   "sceneAssetCaptures",
   "uiSpans",

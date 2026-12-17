@@ -710,7 +710,7 @@ export class IncrementalContextBuilder {
         layer[type] = kept.map;
         options.implicitTableWork.reused += 1;
       } else {
-        evaluatedIn(options.implicitTableWork, sources.uri);
+        options.implicitTableWork.evaluated += 1;
         layer[type] = { ...layer[type] };
         for (const [name, struct] of list) setContextEntry(layer, type, name, struct);
         layered.set(type, { base: base[type], added: list, map: layer[type]! });

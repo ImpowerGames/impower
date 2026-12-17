@@ -249,12 +249,14 @@ describe("the fill passes redo only the changed block and match a fresh compile 
     expect(after["morphImpliedRows"]!.reused).toBe(edited["morphImpliedRows"]!.reused);
   });
 
-  test("a portrait edit resolves only the filtered image rows it changes", () => {
+  test("a portrait edit resolves only the filtered image rows it changes and charges no script for the tables it copies", () => {
     const run = session();
     run.run({ compile: [{ uri: PORTRAITS, find: "  image = image.hero_calm\n", by: "  image = image.rival_calm\n" }] });
     const reading = run.compiler.validationWorkStats;
     expect(reading["morphImpliedRows"]!.evaluated).toBeGreaterThan(0);
     expect(reading["morphImpliedRows"]!.evaluated).toBeLessThan(reading["morphImpliedRows"]!.reused);
+    expect(reading["implicitTables"]!.evaluated).toBeGreaterThan(0);
+    expect(reading["implicitTables"]!.evaluatedIn).toEqual({});
   });
 
   test("UI spans read between two edits leave the morph scan carried across both", () => {
