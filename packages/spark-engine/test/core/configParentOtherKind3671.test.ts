@@ -45,6 +45,42 @@ ${HERO}`);
     expect(ctx.animation.card.timing.duration).toBe(7);
   });
 
+  test("an animation inherits such a parent when the animation that reaches its kind is declared last", async () => {
+    const ctx = await contextOf(`${HERO}
+define animation.card as hero {
+}
+
+define animation.character {
+}
+`);
+    expect(ctx.animation.card.timing.duration).toBe(7);
+  });
+
+  test("an animation inherits a parent declared last two types away", async () => {
+    const ctx = await contextOf(`define animation.card as base {
+}
+
+define family {
+}
+
+define clan {
+}
+
+define animation.family {
+}
+
+define family.clan {
+}
+
+define clan.base {
+  timing {
+    duration = 7
+  }
+}
+`);
+    expect(ctx.animation.card.timing.duration).toBe(7);
+  });
+
   test("an animation named like its parent inherits that parent declared after it under one of its kinds", async () => {
     const ctx = await contextOf(`define animation.hero as hero {
 }
