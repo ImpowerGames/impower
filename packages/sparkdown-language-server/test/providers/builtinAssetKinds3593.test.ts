@@ -1,6 +1,7 @@
 import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/classes/SparkdownDocumentRegistry";
 import { describe, expect, it } from "vitest";
 import { getFileReferences } from "../../src/utils/providers/getFileReferences";
+import { getHover } from "../../src/utils/providers/getHover";
 import { compileProject, complete } from "./completionHarness";
 
 describe("lowercase builtin asset define kinds in language server (#3593)", () => {
@@ -81,5 +82,32 @@ describe("lowercase builtin asset define kinds in language server (#3593)", () =
 
     const refs = getFileReferences(workspace, baseProgram, pianoUri);
     expect(refs?.references.length).toBeGreaterThan(0);
+  });
+
+  it("provides hovers on layeredimage and filteredimage directive references", async () => {
+    const mainUri = "file:///proj/main.sd";
+    const documents = new SparkdownDocumentRegistry(["characters", "declarations", "references"]);
+    documents.set({ textDocument: { uri: mainUri, text: SCRIPT, version: 1, languageId: "sparkdown" } });
+    const document = documents.get(mainUri)!;
+    const tree = documents.tree(mainUri);
+    const annotations = documents.annotations(mainUri);
+    const atNeedle = (needle: string, offset: number) => {
+      const idx = SCRIPT.indexOf(needle) + offset;
+      const before = SCRIPT.slice(0, idx);
+      return { line: before.split("\n").length - 1, character: idx - (before.lastIndexOf("\n") + 1) };
+    };
+
+    const kitHover = await getHover(document, tree, annotations, baseProgram, undefined, atNeedle("[[kit]]", 3));
+    expect(kitHover).toBeTruthy();
+
+    const partyHover = await getHover(
+      document,
+      tree,
+      annotations,
+      baseProgram,
+      undefined,
+      atNeedle("[[mia@party]]", 4),
+    );
+    expect(partyHover).toBeTruthy();
   });
 });

@@ -203,42 +203,46 @@ interface ActiveMaps {
   themeTypes: Record<string, Record<string, string>>;
 }
 
+function nullDict<T>(...sources: Readonly<Record<string, T>>[]): Record<string, T> {
+  return Object.assign(Object.create(null), ...sources);
+}
+
 function buildActiveMaps(group: MigrationGroup): ActiveMaps {
   const includeKinds = group === "kinds" || group === "all";
   const includeUi = group === "ui" || group === "all";
   const includeTargets = group === "targets" || group === "all";
 
-  const kinds: Record<string, string> = includeKinds ? { ...KIND_RENAMES } : {};
-  const instancesByKind: Record<string, Record<string, string>> = {};
-  const elements: Record<string, string> = {};
-  const classes: Record<string, string> = {};
-  const uiQuotedValues: Record<string, string> = {};
-  const targetQuotedValues: Record<string, string> = {};
-  const themeTypes: Record<string, Record<string, string>> = {};
+  const kinds: Record<string, string> = includeKinds ? nullDict(KIND_RENAMES) : nullDict();
+  const instancesByKind: Record<string, Record<string, string>> = nullDict();
+  const elements: Record<string, string> = nullDict();
+  const classes: Record<string, string> = nullDict();
+  const uiQuotedValues: Record<string, string> = nullDict();
+  const targetQuotedValues: Record<string, string> = nullDict();
+  const themeTypes: Record<string, Record<string, string>> = nullDict();
 
   if (includeUi) {
-    instancesByKind["style"] = { ...(instancesByKind["style"] ?? {}), ...UI_STYLE_RENAMES };
-    instancesByKind["color"] = { ...COLOR_RENAMES };
-    instancesByKind["framing"] = { ...FRAMING_RENAMES };
-    instancesByKind["ease"] = { ...EASE_RENAMES };
-    instancesByKind["animation"] = { ...ANIMATION_RENAMES };
+    instancesByKind["style"] = nullDict(instancesByKind["style"] ?? {}, UI_STYLE_RENAMES);
+    instancesByKind["color"] = nullDict(COLOR_RENAMES);
+    instancesByKind["framing"] = nullDict(FRAMING_RENAMES);
+    instancesByKind["ease"] = nullDict(EASE_RENAMES);
+    instancesByKind["animation"] = nullDict(ANIMATION_RENAMES);
     Object.assign(elements, UI_ELEMENT_RENAMES);
     Object.assign(classes, UI_STYLE_RENAMES);
     Object.assign(uiQuotedValues, COLOR_RENAMES, FRAMING_RENAMES, EASE_RENAMES, ANIMATION_RENAMES);
-    themeTypes["color"] = { ...COLOR_RENAMES };
-    themeTypes["framing"] = { ...FRAMING_RENAMES };
-    themeTypes["ease"] = { ...EASE_RENAMES };
-    themeTypes["animation"] = { ...ANIMATION_RENAMES };
+    themeTypes["color"] = nullDict(COLOR_RENAMES);
+    themeTypes["framing"] = nullDict(FRAMING_RENAMES);
+    themeTypes["ease"] = nullDict(EASE_RENAMES);
+    themeTypes["animation"] = nullDict(ANIMATION_RENAMES);
   }
 
   if (includeTargets) {
-    instancesByKind["style"] = { ...(instancesByKind["style"] ?? {}), ...TARGET_STYLE_RENAMES };
-    instancesByKind["typewriter"] = { ...TARGET_TYPEWRITER_RENAMES };
+    instancesByKind["style"] = nullDict(instancesByKind["style"] ?? {}, TARGET_STYLE_RENAMES);
+    instancesByKind["typewriter"] = nullDict(TARGET_TYPEWRITER_RENAMES);
     Object.assign(elements, TARGET_STYLE_RENAMES);
     Object.assign(classes, TARGET_STYLE_RENAMES);
     Object.assign(targetQuotedValues, TARGET_DISPLAY_RENAMES);
-    themeTypes["style"] = { ...TARGET_STYLE_RENAMES };
-    themeTypes["typewriter"] = { ...TARGET_TYPEWRITER_RENAMES };
+    themeTypes["style"] = nullDict(TARGET_STYLE_RENAMES);
+    themeTypes["typewriter"] = nullDict(TARGET_TYPEWRITER_RENAMES);
   }
 
   return { kinds, instancesByKind, elements, classes, uiQuotedValues, targetQuotedValues, themeTypes };
@@ -252,7 +256,15 @@ const TARGET_VALUE_FIELDS = new Set([
 ]);
 
 const UI_VALUE_FIELD_PATTERN =
-  /(?:^|_)(?:color|background|border|outline|shadow|caret|accent|fill|stroke|tint|animation(?:_name|_timing_function|_easing)?|transition(?:_timing_function|_easing)?|ease|easing|timing_function|framing)$/;
+  /(?:^|_)(?:color(?:_(?:top|bottom|left|right|inline|block|start|end))?|background(?:_color)?|border(?:_(?:top|bottom|left|right|inline|block|start|end|color(?:_(?:top|bottom|left|right|inline|block|start|end))?))?|outline(?:_color)?|shadow|caret(?:_color)?|accent(?:_color)?|fill(?:_color)?|stroke(?:_color)?|tint|text_decoration|column_rule|glow|ring|filter|backdrop_filter|animation(?:_name|_timing_function|_easing)?|transition(?:_timing_function|_easing)?|ease|easing|timing_function|framing)$/;
+
+const KEYWORD_BLOCK_KINDS: Readonly<Record<string, string>> = {
+  LuauStyle: "style",
+  LuauAnimation: "animation",
+  LuauFraming: "framing",
+  LuauTheme: "theme",
+  LuauMorph: "morph",
+};
 
 const parser = createSparkdownParser();
 
@@ -356,22 +368,65 @@ function rewriteWordsInSpan(
   }
 }
 
+function extractKeyFromSibling(node: SyntaxNode | null, source: string): string | null {
+  let prev = node;
+  while (prev && (prev.name === "ExtraWhitespace" || prev.name === "OptionalWhitespace" || prev.name === "Whitespace" || prev.name === "Newline")) {
+    prev = prev.prevSibling;
+  }
+  if (!prev) return null;
+  const varName = findDescendant(prev, "LuauVariableName");
+  if (varName) return source.slice(varName.from, varName.to);
+  const strContent =
+    findDescendant(prev, "LuauDoubleQuotedString_content") ??
+    findDescendant(prev, "LuauSingleQuotedString_content");
+  if (strContent) return source.slice(strContent.from, strContent.to);
+  const raw = source.slice(prev.from, prev.to).trim();
+  const bracketMatch = /^\[\s*["']([^"']+)["']\s*\]$/.exec(raw);
+  if (bracketMatch) return bracketMatch[1]!;
+  return null;
+}
+
 function fieldNameForValue(node: SyntaxNode, source: string): string | null {
   for (let p = node.parent; p; p = p.parent) {
+    if (p.name === "LuauAssignmentOperation" && p.parent?.name !== "LuauVariableAssignment_content") {
+      const siblingKey = extractKeyFromSibling(p.prevSibling, source);
+      if (siblingKey) return siblingKey;
+    }
     if (p.name === "LuauVariableAssignment") {
       const begin = findChildByName(p, "LuauVariableAssignment_begin");
       const nameNode = begin ? findDescendant(begin, "LuauVariableName") : null;
       return nameNode ? source.slice(nameNode.from, nameNode.to) : null;
     }
-    if (p.name === "LuauSparklePropAttribute" || p.name === "AssignedUnquotedStyleAttribute" || p.name === "AssignedQuotedStyleAttribute" || p.name === "SelectorAttribute") {
+    if (p.name === "LuauStructBlockProperty") {
+      const nameNode =
+        findDescendant(p, "StylingDeclarationScalarPropertyName") ??
+        findDescendant(p, "DeclarationScalarPropertyKey") ??
+        findDescendant(p, "PropertyName");
+      return nameNode ? source.slice(nameNode.from, nameNode.to) : null;
+    }
+    if (
+      p.name === "LuauSparklePropAttribute" ||
+      p.name === "AssignedUnquotedStyleAttribute" ||
+      p.name === "AssignedQuotedStyleAttribute" ||
+      p.name === "SelectorAttribute"
+    ) {
       const nameNode = findDescendant(p, "StyleAttributeName");
       return nameNode ? source.slice(nameNode.from, nameNode.to) : null;
     }
-    if (p.name === "LuauDefine" || p.name === "LuauLayout" || p.name === "LuauScreen") {
+    if (
+      p.name === "LuauDefine" ||
+      p.name === "LuauLayout" ||
+      p.name === "LuauScreen" ||
+      p.name in KEYWORD_BLOCK_KINDS
+    ) {
       return null;
     }
   }
   return null;
+}
+
+function isCustomPropertyField(field: string): boolean {
+  return field.startsWith("__") && !/^_+$/.test(field);
 }
 
 function migrateLfText(source: string, group: MigrationGroup): MigrationResult {
@@ -418,6 +473,69 @@ function migrateLfText(source: string, group: MigrationGroup): MigrationResult {
           }
         }
         return true;
+      }
+
+      if (name in KEYWORD_BLOCK_KINDS) {
+        const kindText = KEYWORD_BLOCK_KINDS[name]!;
+        const content = findChildByName(node, `${name}_content`) ?? node;
+        const header = content.firstChild;
+        if (header) {
+          const nameNode = findDescendant(header, "LuauDefineName");
+          if (nameNode) {
+            const nameText = source.slice(nameNode.from, nameNode.to);
+            const renamed = maps.instancesByKind[kindText]?.[nameText];
+            if (renamed) {
+              edits.push({ from: nameNode.from, to: nameNode.to, insert: renamed });
+            }
+          }
+          const parentNode = findDescendant(header, "LuauDefineParentName");
+          if (parentNode) {
+            const parentText = source.slice(parentNode.from, parentNode.to);
+            const renamed = maps.instancesByKind[kindText]?.[parentText];
+            if (renamed) {
+              edits.push({ from: parentNode.from, to: parentNode.to, insert: renamed });
+            }
+          }
+        }
+        return true;
+      }
+
+      if (name === "LuauNewExpression") {
+        const kindNode = findDescendant(node, "LuauNewKindName");
+        const classNode = findDescendant(node, "LuauNewClassName");
+        const kindText = kindNode ? source.slice(kindNode.from, kindNode.to) : null;
+        if (kindNode && kindText && maps.kinds[kindText]) {
+          edits.push({ from: kindNode.from, to: kindNode.to, insert: maps.kinds[kindText]! });
+        }
+        if (classNode) {
+          const classText = source.slice(classNode.from, classNode.to);
+          const renamed = kindText
+            ? maps.instancesByKind[kindText]?.[classText]
+            : maps.kinds[classText];
+          if (renamed) {
+            edits.push({ from: classNode.from, to: classNode.to, insert: renamed });
+          }
+        }
+        return true;
+      }
+
+      if (name === "StylingAccessPath") {
+        const typeNode = findDescendant(node, "TypeName");
+        const varNode = findDescendant(node, "VariableName");
+        if (typeNode) {
+          const typeText = source.slice(typeNode.from, typeNode.to);
+          if (maps.kinds[typeText]) {
+            edits.push({ from: typeNode.from, to: typeNode.to, insert: maps.kinds[typeText]! });
+          }
+          if (varNode) {
+            const varText = source.slice(varNode.from, varNode.to);
+            const renamed = maps.instancesByKind[typeText]?.[varText];
+            if (renamed) {
+              edits.push({ from: varNode.from, to: varNode.to, insert: renamed });
+            }
+          }
+        }
+        return false;
       }
 
       if (name === "LuauAccessPath") {
@@ -477,6 +595,29 @@ function migrateLfText(source: string, group: MigrationGroup): MigrationResult {
 
       if (name === "ParameterStringIdentifier") {
         rewriteThemeReferencesInSpan(source, node.from, node.to, maps.themeTypes, edits);
+        for (let p = node.parent; p; p = p.parent) {
+          if (p.name === "SimpleSelectorFunction") {
+            const stateNode = findDescendant(p, "SelectorStateName");
+            if (stateNode && source.slice(stateNode.from, stateNode.to) === "showing") {
+              const text = source.slice(node.from, node.to);
+              const renamed = maps.targetQuotedValues[text] ?? maps.elements[text];
+              if (renamed) {
+                edits.push({ from: node.from, to: node.to, insert: renamed });
+              }
+            }
+            break;
+          }
+          if (p.name === "LuauDefine" || p.name === "LuauLayout") break;
+        }
+        return false;
+      }
+
+      if (name === "AssetCommandTarget") {
+        const text = source.slice(node.from, node.to);
+        const renamed = maps.targetQuotedValues[text] ?? maps.elements[text];
+        if (renamed) {
+          edits.push({ from: node.from, to: node.to, insert: renamed });
+        }
         return false;
       }
 
@@ -506,18 +647,42 @@ function migrateLfText(source: string, group: MigrationGroup): MigrationResult {
         name === "LuauSingleQuotedString_content" ||
         name === "InlinePropQuotedValue" ||
         name === "InlinePropLiteralValue" ||
-        name === "UnquotedStyleAttributeValue"
+        name === "UnquotedStyleAttributeValue" ||
+        name === "StringContent" ||
+        name === "StringFieldValue"
       ) {
-        const spanFrom = name === "InlinePropQuotedValue" ? node.from + 1 : node.from;
-        const spanTo = name === "InlinePropQuotedValue" ? node.to - 1 : node.to;
+        if (name === "StringContent" && node.parent?.name !== "AssignedQuotedStyleAttribute_content") {
+          return true;
+        }
+        const isQuotedWrapper = name === "InlinePropQuotedValue" || name === "StringFieldValue";
+        const spanFrom = isQuotedWrapper ? node.from + 1 : node.from;
+        const spanTo = isQuotedWrapper ? node.to - 1 : node.to;
         if (spanTo > spanFrom) {
+          if (name === "InlinePropLiteralValue") {
+            const rawText = source.slice(spanFrom, spanTo);
+            const dotMatch = /^([A-Za-z_]\w*)\.([A-Za-z_@][\w@]*)$/.exec(rawText);
+            if (dotMatch) {
+              const kind = dotMatch[1]!;
+              const member = dotMatch[2]!;
+              if (maps.kinds[kind]) {
+                edits.push({ from: spanFrom, to: spanFrom + kind.length, insert: maps.kinds[kind]! });
+              }
+              const renamedMember = maps.instancesByKind[kind]?.[member];
+              if (renamedMember) {
+                const memberStart = spanFrom + kind.length + 1;
+                edits.push({ from: memberStart, to: memberStart + member.length, insert: renamedMember });
+              }
+              return false;
+            }
+          }
           rewriteThemeReferencesInSpan(source, spanFrom, spanTo, maps.themeTypes, edits);
           const field = fieldNameForValue(node, source);
           if (field) {
-            if (TARGET_VALUE_FIELDS.has(field)) {
+            const normField = field.replaceAll("-", "_");
+            if (TARGET_VALUE_FIELDS.has(normField)) {
               rewriteWordsInSpan(source, spanFrom, spanTo, maps.targetQuotedValues, edits);
             }
-            if (UI_VALUE_FIELD_PATTERN.test(field) || field.startsWith("__")) {
+            if (UI_VALUE_FIELD_PATTERN.test(normField) || isCustomPropertyField(normField)) {
               rewriteWordsInSpan(source, spanFrom, spanTo, maps.uiQuotedValues, edits);
             }
           }
@@ -606,7 +771,7 @@ export function migrateMarkdownBuiltinNames(source: string, options: MigrationOp
 }
 
 const SPARKDOWN_HINT =
-  /(^|\n)[ \t]*(?:define[ \t]+[A-Za-z_@][\w@]*(?:\.[A-Za-z_@][\w@]*)?(?:[ \t]+as[ \t]+[A-Za-z_][\w.]*)?[ \t]*\{|(?:layout|component|screen)[ \t]+[A-Za-z_][^\n]*\{|scene[ \t]+[A-Za-z_][\w@]*)/;
+  /(^|\n)[ \t]*(?:define[ \t]+[A-Za-z_@][\w@]*(?:\.[A-Za-z_@][\w@]*)?(?:[ \t]+as[ \t]+[A-Za-z_][\w.]*)?[ \t]*(?:\{|with\b)|(?:layout|component|screen|style|animation|framing|theme|morph)[ \t]+[A-Za-z_][^\n]*\{|scene[ \t]+[A-Za-z_][\w@]*)/;
 
 interface Literal {
   rawFrom: number;
@@ -819,14 +984,14 @@ export function migrateScriptBuiltinNames(
           if (result.text !== joined) {
             const rewrittenLines = result.text.split("\n");
             if (rewrittenLines.length === items.length) {
-              let countRemaining = result.migrated;
+              let credited = false;
               for (let i = 0; i < items.length; i += 1) {
                 const item = items[i]!;
                 handledNodes.add(item.node);
                 const nextLine = rewrittenLines[i]!;
                 if (nextLine !== item.literal.cooked) {
-                  applyLiteralEdits(item.literal, item.literal.cooked, nextLine, countRemaining > 0 ? 1 : 0);
-                  if (countRemaining > 0) countRemaining -= 1;
+                  applyLiteralEdits(item.literal, item.literal.cooked, nextLine, credited ? 0 : result.migrated);
+                  credited = true;
                 }
               }
               return;

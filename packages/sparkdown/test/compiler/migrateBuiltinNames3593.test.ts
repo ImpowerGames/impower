@@ -397,4 +397,98 @@ describe("migrate-builtin-names (#3593)", () => {
       'const s = `scene start\n  [[animate backdrop to bottomright over 1s with inoutcubic]]\nend`;',
     );
   });
+
+  it("handles inline #prop=KIND.NAME, new expressions, keyword brace blocks, tables, quoted selector attrs, and builtins.sd", () => {
+    const inlineInput = [
+      "component card {",
+      '  panel #background_image=layered_image.kit #image=filtered_image.mia@party #text-color="sky_40" {',
+      "    slot",
+      "  }",
+      "}",
+      "scene start",
+      "  & local x = new layered_image.kit",
+      "  & local y = new style.overflow_auto",
+      "  [[show continue_indicator ui_arrow]]",
+      "  [[hide character_info]]",
+      "end",
+      "style character_name as textbox_content {",
+      "  background_image = layered_image.kit",
+      '  text_color = "sky_40"',
+      "}",
+      "define animation.pulse {",
+      '  timing = { delay = 0, duration = 0.25, easing = "in_out_cubic" }',
+      "}",
+      "define style.card {",
+      '  (> text.label) = { color = "sky_40" }',
+      '  ["text_color"] = "slate_80"',
+      '  (&#data_display_target="character_name") { opacity = 1 }',
+      '  (&#text_color="sky_40") { opacity = 1 }',
+      '  (@showing(continue_indicator)) { opacity = 1 }',
+      '  border_top = "1px solid slate_30"',
+      "}",
+    ].join("\n");
+
+    const result = migrateBuiltinNames(inlineInput, { group: "all" });
+    expect(result.text).toBe(
+      [
+        "component card {",
+        '  panel #background_image=layeredimage.kit #image=filteredimage.mia@party #text-color="sky40" {',
+        "    slot",
+        "  }",
+        "}",
+        "scene start",
+        "  & local x = new layeredimage.kit",
+        "  & local y = new style.overflowauto",
+        "  [[show continuemark ui_arrow]]",
+        "  [[hide speakerinfo]]",
+        "end",
+        "style speakername as textboxcontent {",
+        "  background_image = layeredimage.kit",
+        '  text_color = "sky40"',
+        "}",
+        "define animation.pulse {",
+        '  timing = { delay = 0, duration = 0.25, easing = "inoutcubic" }',
+        "}",
+        "define style.card {",
+        '  (> text.label) = { color = "sky40" }',
+        '  ["text_color"] = "slate80"',
+        '  (&#data_display_target="speakername") { opacity = 1 }',
+        '  (&#text_color="sky40") { opacity = 1 }',
+        '  (@showing(continuemark)) { opacity = 1 }',
+        '  border_top = "1px solid slate30"',
+        "}",
+      ].join("\n"),
+    );
+
+    const maskedTs = [
+      'const field = "when";',
+      "const s = `define morph.glance {",
+      '  ${field} = "top_left"',
+      "}`;",
+    ].join("\n");
+    const maskedResult = migrateScriptBuiltinNames(maskedTs, ts, "masked.test.ts", { group: "all" });
+    expect(maskedResult.text).toBe(maskedTs);
+    expect(maskedResult.migrated).toBe(0);
+
+    const arrayTs = [
+      "const lines = [",
+      '  "scene start",',
+      '  "  [[animate backdrop to bottom_right over 1s with in_out_cubic]]",',
+      '  "end",',
+      "];",
+    ].join("\n");
+    const arrayResult = migrateScriptBuiltinNames(arrayTs, ts, "array.test.ts", { group: "ui" });
+    expect(arrayResult.migrated).toBe(2);
+    expect(arrayResult.text).toContain("to bottomright over 1s with inoutcubic");
+
+    const builtinsPath = path.join(REPO_ROOT, "packages/sparkdown/src/compiler/builtins/builtins.sd");
+    const migratedBuiltins = migrateBuiltinNames(fs.readFileSync(builtinsPath, "utf8"), { group: "all" });
+    expect(migratedBuiltins.text).toContain('border_top = "1px solid slate30"');
+    expect(migratedBuiltins.text).not.toContain("slate_30");
+
+    const protoInput = 'define style.constructor {\n  text_color = "toString"\n}\nlayout main {\n  toString .valueOf #text_color=constructor\n}\n';
+    const protoResult = migrateBuiltinNames(protoInput, { group: "all" });
+    expect(protoResult.text).toBe(protoInput);
+    expect(protoResult.migrated).toBe(0);
+  });
 });
