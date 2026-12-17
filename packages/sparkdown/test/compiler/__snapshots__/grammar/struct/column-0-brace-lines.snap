@@ -94,7 +94,7 @@ sparkdown [0..182]
  │   │       │   │   │       │       │   │   │       │       │       ├─ LuauDoubleQuotedString_content [58..66]
  │   │       │   │   │       │       │   │   │       │       │       │   ├─ Word [58..63]: "slate"
  │   │       │   │   │       │       │   │   │       │       │       │   ├─ Punctuation [63..64]: "_"
- │   │       │   │   │       │       │   │   │       │       │       │   └─ Word [64..66]: "50"
+ │   │       │   │   │       │       │   │   │       │       │       │   └─ NumberLiteral [64..66]: "50"
  │   │       │   │   │       │       │   │   │       │       │       └─ LuauDoubleQuotedString_end [66..67]
  │   │       │   │   │       │       │   │   │       │       │           ├─ LuauDoubleQuotedString_end_c1 [66..67]
  │   │       │   │   │       │       │   │   │       │       │           │   └─ PunctuationStringDoubleQuoteClose [66..67]: "\""

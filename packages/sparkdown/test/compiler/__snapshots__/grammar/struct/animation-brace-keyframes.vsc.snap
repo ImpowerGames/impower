@@ -185,12 +185,10 @@ text.source.sparkdown [0..338]
  │       ├─ punctuation.whitespace.optional.sd [312..313]: " "
  │       └─ string.quoted.double.luau [313..325]
  │           ├─ punctuation.definition.string.double.begin.sd [313..314]: "\""
- │           ├─ markup.raw.text.sd [314..319]: "scale"
- │           ├─ markup.raw.punctuation.sd [319..320]: "("
- │           ├─ markup.raw.text.sd [320..321]: "1"
- │           ├─ markup.raw.punctuation.sd [321..322]: "."
- │           ├─ markup.raw.text.sd [322..323]: "1"
- │           ├─ markup.raw.punctuation.sd [323..324]: ")"
+ │           ├─ entity.name.function.sd [314..319]: "scale"
+ │           ├─ punctuation.definition.template-expression.begin.sd [319..320]: "("
+ │           ├─ constant.numeric.sd [320..323]: "1.1"
+ │           ├─ punctuation.definition.template-expression.end.sd [323..324]: ")"
  │           └─ punctuation.definition.string.double.end.sd [324..325]: "\""
  ├─ Newline [325..326]: "\n"
  ├─ meta.function.luau [326..331]

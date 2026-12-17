@@ -106,8 +106,9 @@ sparkdown [0..134]
  │   │       │   │   │       │       │   │   │       │       │       │   └─ LuauDoubleQuotedString_begin_c1 [59..60]
  │   │       │   │   │       │       │   │   │       │       │       │       └─ PunctuationStringDoubleQuoteOpen [59..60]: "\""
  │   │       │   │   │       │       │   │   │       │       │       ├─ LuauDoubleQuotedString_content [60..64]
- │   │       │   │   │       │       │   │   │       │       │       │   ├─ Word [60..63]: "100"
- │   │       │   │   │       │       │   │   │       │       │       │   └─ Punctuation [63..64]: "%"
+ │   │       │   │   │       │       │   │   │       │       │       │   └─ UnitValue [60..64]
+ │   │       │   │   │       │       │   │   │       │       │       │       ├─ UnitValue_c1 [60..63]: "100"
+ │   │       │   │   │       │       │   │   │       │       │       │       └─ UnitValue_c2 [63..64]: "%"
  │   │       │   │   │       │       │   │   │       │       │       └─ LuauDoubleQuotedString_end [64..65]
  │   │       │   │   │       │       │   │   │       │       │           ├─ LuauDoubleQuotedString_end_c1 [64..65]
  │   │       │   │   │       │       │   │   │       │       │           │   └─ PunctuationStringDoubleQuoteClose [64..65]: "\""

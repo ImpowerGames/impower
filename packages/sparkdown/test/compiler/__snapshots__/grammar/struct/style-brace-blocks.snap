@@ -132,7 +132,7 @@ sparkdown [0..382]
  │   │       │   │   │       │       │   │   │       │       │       ├─ LuauDoubleQuotedString_content [81..89]
  │   │       │   │   │       │       │   │   │       │       │       │   ├─ Word [81..86]: "slate"
  │   │       │   │   │       │       │   │   │       │       │       │   ├─ Punctuation [86..87]: "_"
- │   │       │   │   │       │       │   │   │       │       │       │   └─ Word [87..89]: "50"
+ │   │       │   │   │       │       │   │   │       │       │       │   └─ NumberLiteral [87..89]: "50"
  │   │       │   │   │       │       │   │   │       │       │       └─ LuauDoubleQuotedString_end [89..90]
  │   │       │   │   │       │       │   │   │       │       │           ├─ LuauDoubleQuotedString_end_c1 [89..90]
  │   │       │   │   │       │       │   │   │       │       │           │   └─ PunctuationStringDoubleQuoteClose [89..90]: "\""
@@ -335,7 +335,7 @@ sparkdown [0..382]
  │   │       │   │   │       │       │   │   │       │       │       ├─ LuauDoubleQuotedString_content [200..206]
  │   │       │   │   │       │       │   │   │       │       │       │   ├─ Word [200..203]: "sky"
  │   │       │   │   │       │       │   │   │       │       │       │   ├─ Punctuation [203..204]: "_"
- │   │       │   │   │       │       │   │   │       │       │       │   └─ Word [204..206]: "50"
+ │   │       │   │   │       │       │   │   │       │       │       │   └─ NumberLiteral [204..206]: "50"
  │   │       │   │   │       │       │   │   │       │       │       └─ LuauDoubleQuotedString_end [206..207]
  │   │       │   │   │       │       │   │   │       │       │           ├─ LuauDoubleQuotedString_end_c1 [206..207]
  │   │       │   │   │       │       │   │   │       │       │           │   └─ PunctuationStringDoubleQuoteClose [206..207]: "\""
@@ -424,8 +424,9 @@ sparkdown [0..382]
  │   │       │   │   │       │       │   │   │       │       │       │   └─ LuauDoubleQuotedString_begin_c1 [247..248]
  │   │       │   │   │       │       │   │   │       │       │       │       └─ PunctuationStringDoubleQuoteOpen [247..248]: "\""
  │   │       │   │   │       │       │   │   │       │       │       ├─ LuauDoubleQuotedString_content [248..252]
- │   │       │   │   │       │       │   │   │       │       │       │   ├─ Word [248..251]: "100"
- │   │       │   │   │       │       │   │   │       │       │       │   └─ Punctuation [251..252]: "%"
+ │   │       │   │   │       │       │   │   │       │       │       │   └─ UnitValue [248..252]
+ │   │       │   │   │       │       │   │   │       │       │       │       ├─ UnitValue_c1 [248..251]: "100"
+ │   │       │   │   │       │       │   │   │       │       │       │       └─ UnitValue_c2 [251..252]: "%"
  │   │       │   │   │       │       │   │   │       │       │       └─ LuauDoubleQuotedString_end [252..253]
  │   │       │   │   │       │       │   │   │       │       │           ├─ LuauDoubleQuotedString_end_c1 [252..253]
  │   │       │   │   │       │       │   │   │       │       │           │   └─ PunctuationStringDoubleQuoteClose [252..253]: "\""
@@ -490,7 +491,9 @@ sparkdown [0..382]
  │   │       │   │   │       │       │   │   │       │       │   │   │       │       │       │   └─ LuauDoubleQuotedString_begin_c1 [281..282]
  │   │       │   │   │       │       │   │   │       │       │   │   │       │       │       │       └─ PunctuationStringDoubleQuoteOpen [281..282]: "\""
  │   │       │   │   │       │       │   │   │       │       │   │   │       │       │       ├─ LuauDoubleQuotedString_content [282..286]
- │   │       │   │   │       │       │   │   │       │       │   │   │       │       │       │   └─ Word [282..286]: "12px"
+ │   │       │   │   │       │       │   │   │       │       │   │   │       │       │       │   └─ UnitValue [282..286]
+ │   │       │   │   │       │       │   │   │       │       │   │   │       │       │       │       ├─ UnitValue_c1 [282..284]: "12"
+ │   │       │   │   │       │       │   │   │       │       │   │   │       │       │       │       └─ UnitValue_c2 [284..286]: "px"
  │   │       │   │   │       │       │   │   │       │       │   │   │       │       │       └─ LuauDoubleQuotedString_end [286..287]
  │   │       │   │   │       │       │   │   │       │       │   │   │       │       │           ├─ LuauDoubleQuotedString_end_c1 [286..287]
  │   │       │   │   │       │       │   │   │       │       │   │   │       │       │           │   └─ PunctuationStringDoubleQuoteClose [286..287]: "\""

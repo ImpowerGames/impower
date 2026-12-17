@@ -1,0 +1,39 @@
+text.source.sparkdown [0..62]
+ ├─ meta.function.luau [0..19]
+ │   ├─ keyword.control.define.luau [0..6]: "define"
+ │   ├─ punctuation.whitespace.optional.sd [6..7]: " "
+ │   ├─ entity.name.type.define.kind.luau [7..12]: "style"
+ │   ├─ meta.template.expression.accessor.sd [12..13]: "."
+ │   ├─ entity.name.type.define.luau [13..17]: "card"
+ │   ├─ punctuation.whitespace.extra.sd [17..18]: " "
+ │   └─ meta.embedded.block.luau [18..19]
+ │       └─ punctuation.definition.template-expression.begin.sd [18..19]: "{"
+ ├─ Newline [19..20]: "\n"
+ ├─ meta.function.luau [20..37]
+ │   └─ meta.embedded.block.luau [20..37]
+ │       ├─ punctuation.whitespace.optional.sd [20..22]: "  "
+ │       ├─ variable.other.readwrite.luau [22..29]: "opacity"
+ │       ├─ punctuation.whitespace.optional.sd [29..30]: " "
+ │       ├─ keyword.operator.assignment.luau [30..31]: "="
+ │       ├─ punctuation.whitespace.optional.sd [31..32]: " "
+ │       └─ string.quoted.double.luau [32..37]
+ │           ├─ punctuation.definition.string.double.begin.sd [32..33]: "\""
+ │           ├─ constant.numeric.sd [33..36]: "0.5"
+ │           └─ punctuation.definition.string.double.end.sd [36..37]: "\""
+ ├─ Newline [37..38]: "\n"
+ ├─ meta.function.luau [38..59]
+ │   └─ meta.embedded.block.luau [38..59]
+ │       ├─ punctuation.whitespace.optional.sd [38..40]: "  "
+ │       ├─ variable.other.readwrite.luau [40..51]: "text_weight"
+ │       ├─ punctuation.whitespace.optional.sd [51..52]: " "
+ │       ├─ keyword.operator.assignment.luau [52..53]: "="
+ │       ├─ punctuation.whitespace.optional.sd [53..54]: " "
+ │       └─ string.quoted.double.luau [54..59]
+ │           ├─ punctuation.definition.string.double.begin.sd [54..55]: "\""
+ │           ├─ constant.numeric.sd [55..58]: "400"
+ │           └─ punctuation.definition.string.double.end.sd [58..59]: "\""
+ ├─ Newline [59..60]: "\n"
+ ├─ meta.function.luau [60..61]
+ │   └─ meta.embedded.block.luau [60..61]
+ │       └─ punctuation.definition.template-expression.end.sd [60..61]: "}"
+ └─ Newline [61..62]: "\n"

@@ -252,7 +252,9 @@ sparkdown [0..310]
  │   │       │   │   │       │       │   │   │       │       │       │   └─ LuauDoubleQuotedString_begin_c1 [147..148]
  │   │       │   │   │       │       │   │   │       │       │       │       └─ PunctuationStringDoubleQuoteOpen [147..148]: "\""
  │   │       │   │   │       │       │   │   │       │       │       ├─ LuauDoubleQuotedString_content [148..152]
- │   │       │   │   │       │       │   │   │       │       │       │   └─ Word [148..152]: "24px"
+ │   │       │   │   │       │       │   │   │       │       │       │   └─ UnitValue [148..152]
+ │   │       │   │   │       │       │   │   │       │       │       │       ├─ UnitValue_c1 [148..150]: "24"
+ │   │       │   │   │       │       │   │   │       │       │       │       └─ UnitValue_c2 [150..152]: "px"
  │   │       │   │   │       │       │   │   │       │       │       └─ LuauDoubleQuotedString_end [152..153]
  │   │       │   │   │       │       │   │   │       │       │           ├─ LuauDoubleQuotedString_end_c1 [152..153]
  │   │       │   │   │       │       │   │   │       │       │           │   └─ PunctuationStringDoubleQuoteClose [152..153]: "\""
@@ -428,7 +430,9 @@ sparkdown [0..310]
  │   │       │   │   │       │       │   │   │       │       │       │   └─ LuauDoubleQuotedString_begin_c1 [243..244]
  │   │       │   │   │       │       │   │   │       │       │       │       └─ PunctuationStringDoubleQuoteOpen [243..244]: "\""
  │   │       │   │   │       │       │   │   │       │       │       ├─ LuauDoubleQuotedString_content [244..247]
- │   │       │   │   │       │       │   │   │       │       │       │   └─ Word [244..247]: "4px"
+ │   │       │   │   │       │       │   │   │       │       │       │   └─ UnitValue [244..247]
+ │   │       │   │   │       │       │   │   │       │       │       │       ├─ UnitValue_c1 [244..245]: "4"
+ │   │       │   │   │       │       │   │   │       │       │       │       └─ UnitValue_c2 [245..247]: "px"
  │   │       │   │   │       │       │   │   │       │       │       └─ LuauDoubleQuotedString_end [247..248]
  │   │       │   │   │       │       │   │   │       │       │           ├─ LuauDoubleQuotedString_end_c1 [247..248]
  │   │       │   │   │       │       │   │   │       │       │           │   └─ PunctuationStringDoubleQuoteClose [247..248]: "\""

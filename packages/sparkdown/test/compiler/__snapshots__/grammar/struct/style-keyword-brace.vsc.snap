@@ -34,7 +34,8 @@ text.source.sparkdown [0..259]
  │       ├─ punctuation.whitespace.optional.sd [62..63]: " "
  │       └─ string.quoted.double.luau [63..68]
  │           ├─ punctuation.definition.string.double.begin.sd [63..64]: "\""
- │           ├─ markup.raw.text.sd [64..67]: "8px"
+ │           ├─ constant.numeric.amount.sd [64..65]: "8"
+ │           ├─ constant.numeric.unit.sd [65..67]: "px"
  │           └─ punctuation.definition.string.double.end.sd [67..68]: "\""
  ├─ Newline [68..69]: "\n"
  ├─ meta.function.luau [69..108]
@@ -67,7 +68,8 @@ text.source.sparkdown [0..259]
  │       ├─ punctuation.whitespace.optional.sd [133..134]: " "
  │       ├─ string.quoted.double.luau [134..140]
  │       │   ├─ punctuation.definition.string.double.begin.sd [134..135]: "\""
- │       │   ├─ markup.raw.text.sd [135..139]: "24px"
+ │       │   ├─ constant.numeric.amount.sd [135..137]: "24"
+ │       │   ├─ constant.numeric.unit.sd [137..139]: "px"
  │       │   └─ punctuation.definition.string.double.end.sd [139..140]: "\""
  │       ├─ punctuation.whitespace.extra.sd [140..141]: " "
  │       └─ punctuation.definition.template-expression.end.sd [141..142]: "}"
@@ -122,7 +124,8 @@ text.source.sparkdown [0..259]
  │       ├─ punctuation.whitespace.optional.sd [227..228]: " "
  │       ├─ string.quoted.double.luau [228..233]
  │       │   ├─ punctuation.definition.string.double.begin.sd [228..229]: "\""
- │       │   ├─ markup.raw.text.sd [229..232]: "8px"
+ │       │   ├─ constant.numeric.amount.sd [229..230]: "8"
+ │       │   ├─ constant.numeric.unit.sd [230..232]: "px"
  │       │   └─ punctuation.definition.string.double.end.sd [232..233]: "\""
  │       ├─ punctuation.whitespace.extra.sd [233..234]: " "
  │       └─ punctuation.definition.template-expression.end.sd [234..235]: "}"

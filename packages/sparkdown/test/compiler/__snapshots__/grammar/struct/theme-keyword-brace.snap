@@ -113,7 +113,9 @@ sparkdown [0..193]
  │   │       │   │   │       │       │       │   └─ LuauDoubleQuotedString_begin_c1 [59..60]
  │   │       │   │   │       │       │       │       └─ PunctuationStringDoubleQuoteOpen [59..60]: "\""
  │   │       │   │   │       │       │       ├─ LuauDoubleQuotedString_content [60..63]
- │   │       │   │   │       │       │       │   └─ Word [60..63]: "8px"
+ │   │       │   │   │       │       │       │   └─ UnitValue [60..63]
+ │   │       │   │   │       │       │       │       ├─ UnitValue_c1 [60..61]: "8"
+ │   │       │   │   │       │       │       │       └─ UnitValue_c2 [61..63]: "px"
  │   │       │   │   │       │       │       └─ LuauDoubleQuotedString_end [63..64]
  │   │       │   │   │       │       │           ├─ LuauDoubleQuotedString_end_c1 [63..64]
  │   │       │   │   │       │       │           │   └─ PunctuationStringDoubleQuoteClose [63..64]: "\""

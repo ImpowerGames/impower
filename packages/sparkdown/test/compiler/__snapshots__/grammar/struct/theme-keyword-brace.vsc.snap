@@ -34,7 +34,8 @@ text.source.sparkdown [0..193]
  │       ├─ punctuation.whitespace.optional.sd [58..59]: " "
  │       └─ string.quoted.double.luau [59..64]
  │           ├─ punctuation.definition.string.double.begin.sd [59..60]: "\""
- │           ├─ markup.raw.text.sd [60..63]: "8px"
+ │           ├─ constant.numeric.amount.sd [60..61]: "8"
+ │           ├─ constant.numeric.unit.sd [61..63]: "px"
  │           └─ punctuation.definition.string.double.end.sd [63..64]: "\""
  ├─ Newline [64..65]: "\n"
  ├─ meta.function.luau [65..74]

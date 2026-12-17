@@ -397,6 +397,30 @@ const compile = (
   }
 };
 
+const grammarRegexps = new Map<
+  UnicodeEscapes | undefined,
+  Map<string, RegExp>
+>();
+
+const compileShared = (
+  pattern: string,
+  flags: string,
+  escapes: UnicodeEscapes | undefined,
+) => {
+  let byPattern = grammarRegexps.get(escapes);
+  if (!byPattern) {
+    byPattern = new Map();
+    grammarRegexps.set(escapes, byPattern);
+  }
+  const key = `${flags}/${pattern}`;
+  let regexp = byPattern.get(key);
+  if (regexp === undefined && !byPattern.has(key)) {
+    regexp = compile(pattern, flags, escapes);
+    byPattern.set(key, regexp);
+  }
+  return regexp!;
+};
+
 export class RegExpMatcher implements Matcher {
   declare private compiled: RegExp;
 
@@ -525,11 +549,12 @@ export class RegExpMatcher implements Matcher {
     this.compiledSource = source;
     this.anchoredByPosition.clear();
     this.leadingAnchoredRegexp = undefined;
+    const build = source === this._pattern ? compileShared : compile;
     if (!this.hasAnchor) {
-      this.compiled = compile(source, this.compileFlags, this.escapes);
+      this.compiled = build(source, this.compileFlags, this.escapes);
       return;
     }
-    this.compiled = compile(
+    this.compiled = build(
       resolveAnchor(source, ANCHOR_REFUSED) ?? source,
       this.compileFlags,
       this.escapes,
@@ -539,7 +564,7 @@ export class RegExpMatcher implements Matcher {
       source.startsWith(ANCHOR) &&
       resolveAnchor(rest, ANCHOR_REFUSED) == null
     ) {
-      this.leadingAnchoredRegexp = compile(
+      this.leadingAnchoredRegexp = build(
         LEADING_ANCHOR_ALLOWED + rest,
         this.compileFlags,
         this.escapes,
