@@ -280,7 +280,7 @@ describe("a picture's shadows reuse the picture's rest-pose drawing (#2811)", ()
     expect(t.outlines[0]!.release).not.toHaveBeenCalled();
   });
 
-  describe("a ui/ message outside a beat during a pose change waits, and the new pose and its shadows' outline land in the same frame (I-3518)", () => {
+  describe("a ui/ message outside a beat's batch during a pose change waits, and the new pose and its shadows' outline land in the same frame (I-3518)", () => {
     const watchCommits = (t: Awaited<ReturnType<typeof setup>>) => {
       const shown = () =>
         (Array.from(t.h.overlay.querySelectorAll(".portrait > .image > .instance")) as HTMLElement[])

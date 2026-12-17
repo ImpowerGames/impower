@@ -196,7 +196,7 @@ describe("a prepared beat fires a frame after it is prepared (I-3292)", () => {
     expect(t.fired).toEqual([moving, still]);
   });
 
-  test("a message outside any beat fires a prepared beat before it runs", async () => {
+  test("a message outside any beat's batch fires a prepared beat before it runs", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const t = await setup();
     const params = { messages: [] };

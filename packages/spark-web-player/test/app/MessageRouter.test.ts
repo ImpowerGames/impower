@@ -50,7 +50,7 @@ const settle = (promise: Promise<unknown>) =>
     (error) => ({ rejected: error }),
   );
 
-const sendBeat = (connection: Connection) => {
+const sendBatch = (connection: Connection) => {
   const animate = (element: string) =>
     AnimateElementsMessage.type.request({
       effects: [{ element, animations: [] }],
@@ -160,7 +160,7 @@ describe("MessageRouter", () => {
   it("answers the animations of a beat that arrives after the page disconnected", async () => {
     const { connection, router } = connect([new StalledManager([])]);
     router.disconnect();
-    expect(await Promise.all(sendBeat(connection))).toMatchObject([
+    expect(await Promise.all(sendBatch(connection))).toMatchObject([
       { rejected: { code: DISCONNECTED, data: "ui/animate" } },
       { rejected: { code: DISCONNECTED, data: "ui/animate" } },
     ]);
@@ -172,7 +172,7 @@ describe("MessageRouter", () => {
       ...BatchElementsMessage.type.notification({ messages: [] }),
       epoch: connection.epoch + 1,
     });
-    expect(await Promise.all(sendBeat(connection))).toMatchObject([
+    expect(await Promise.all(sendBatch(connection))).toMatchObject([
       { rejected: { code: SUPERSEDED, data: "ui/animate" } },
       { rejected: { code: SUPERSEDED, data: "ui/animate" } },
     ]);
@@ -186,7 +186,7 @@ describe("MessageRouter", () => {
       }
     })({} as any);
     const { connection } = connect([answering]);
-    const waits = sendBeat(connection);
+    const waits = sendBatch(connection);
     await flush();
     expect(received).toEqual(["ui/batch"]);
     let settled = 0;

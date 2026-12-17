@@ -75,7 +75,7 @@ const lineMarksInBeats = (messages: any[]): unknown[] =>
   );
 
 describe("a line's variant joins the beat that shows the line (#3560)", () => {
-  test("the next line's variant is sent inside its beat, never in a batch ahead of it", async () => {
+  test("the next line's variant is sent inside its beat's batch, never in a plain batch ahead of it", async () => {
     const h = createHarness(SOURCE, 0, { reactive: true, autoOpenAll: false, beforeConnect: live });
     await h.ready;
     await flushMicrotasks(10);
@@ -104,7 +104,7 @@ describe("a line's variant joins the beat that shows the line (#3560)", () => {
     ui.sendCompose(ui._compose);
     await flushMicrotasks(10);
     const beats = h.messages.filter((m: any) => (m?.method === "ui/batch" && m?.params?.beat !== undefined));
-    expect(beats.map((beat: any) => lineMarks(beat.params.messages))).toEqual([[], [{ variant: "left" }]]);
+    expect(beats.map((batch: any) => lineMarks(batch.params.messages))).toEqual([[], [{ variant: "left" }]]);
     expect(lineMarksOutsideBeats(h.messages)).toEqual([]);
   });
 });

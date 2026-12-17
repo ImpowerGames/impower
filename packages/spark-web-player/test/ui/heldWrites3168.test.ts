@@ -25,7 +25,7 @@ const line = (flags: { instant: boolean; held?: boolean }, time?: number) =>
     ...(time != null ? { time } : {}),
   });
 
-const beat = (messages: unknown[], time?: number) =>
+const batch = (messages: unknown[], time?: number) =>
   BatchElementsMessage.type.notification({ beat: ++beatNumber,
     messages,
     ...(time != null ? { time } : {}),
@@ -123,13 +123,13 @@ afterEach(() => {
 describe("a line written ahead and held (I-3168, I-3210)", () => {
   test("lays its letters out unrevealed, and types them out when the same line is written timed", async () => {
     const page = makePage();
-    await page.send(beat([line({ instant: false, held: true })]));
+    await page.send(batch([line({ instant: false, held: true })]));
     expect(page.letters()).toHaveLength(TEXT.length);
     expect(page.revealed()).toBe(0);
     page.frame(2_000);
     expect(page.revealed()).toBe(0);
     const held = page.letters();
-    await page.send(beat([line({ instant: false }, page.now())], page.now()));
+    await page.send(batch([line({ instant: false }, page.now())], page.now()));
     expect(page.letters()).toEqual(held);
     expect(page.revealed()).toBeLessThanOrEqual(1);
     page.frame(450);
@@ -157,10 +157,10 @@ describe("a held line released to its element and to one that holds nothing yet 
 
   test("types the held copy in place and writes the other element once, with no second copy in the held one", async () => {
     const { page, lettersOf } = twoPlaces();
-    await page.send(beat([towards("draft", { instant: false, held: true })]));
+    await page.send(batch([towards("draft", { instant: false, held: true })]));
     expect(lettersOf("draft")).toHaveLength(TEXT.length);
     const held = lettersOf("draft");
-    await page.send(beat([towards("dialogue", { instant: false }, page.now())], page.now()));
+    await page.send(batch([towards("dialogue", { instant: false }, page.now())], page.now()));
     expect(lettersOf("draft")).toEqual(held);
     expect(lettersOf("mirror")).toHaveLength(TEXT.length);
     page.frame(450);
@@ -174,9 +174,9 @@ describe("a held line released to its element and to one that holds nothing yet 
 
   test("shows the held copy at once and writes the other element once when the release is instant", async () => {
     const { page, lettersOf } = twoPlaces();
-    await page.send(beat([towards("draft", { instant: false, held: true })]));
+    await page.send(batch([towards("draft", { instant: false, held: true })]));
     const held = lettersOf("draft");
-    await page.send(beat([towards("dialogue", { instant: true })]));
+    await page.send(batch([towards("dialogue", { instant: true })]));
     expect(lettersOf("draft")).toEqual(held);
     expect(lettersOf("mirror")).toHaveLength(TEXT.length);
     expect(page.revealed()).toBe(2 * TEXT.length);
@@ -186,10 +186,10 @@ describe("a held line released to its element and to one that holds nothing yet 
 describe("a write identical to what an element shows, with the same flags (I-3168)", () => {
   test("is skipped: the letters the first write drew stay in place", async () => {
     const page = makePage();
-    await page.send(beat([line({ instant: true })]));
+    await page.send(batch([line({ instant: true })]));
     expect(page.revealed()).toBe(TEXT.length);
     const before = page.letters();
-    await page.send(beat([line({ instant: true })]));
+    await page.send(batch([line({ instant: true })]));
     expect(page.letters()).toEqual(before);
     expect(page.revealed()).toBe(TEXT.length);
   });

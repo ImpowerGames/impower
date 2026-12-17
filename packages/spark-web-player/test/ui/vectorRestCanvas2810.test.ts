@@ -2684,7 +2684,7 @@ describe("a picture's prepared drawings across ordered moves, restyles, rebuilds
   });
 });
 
-describe("a ui/ message outside a beat waits for the pending beat's pictures instead of declaring them late (I-3518)", () => {
+describe("a ui/ message outside a beat's batch waits for the pending beat's pictures instead of declaring them late (I-3518)", () => {
   const createIn = (parent: string | undefined, element: string, id: string) => ({
     jsonrpc: "2.0",
     id,
@@ -2704,7 +2704,7 @@ describe("a ui/ message outside a beat waits for the pending beat's pictures ins
 
   const draw = (held: Deferred) => held.resolve(raster(held.src, held.width, held.height));
 
-  test("a batch that arrives while a drawn picture's next picture is drawing keeps the drawn picture on screen, and applies once the beat fires", async () => {
+  test("a plain batch that arrives while a drawn picture's next picture is drawing keeps the drawn picture on screen, and applies once the beat fires", async () => {
     const t = await setup({ holdRasters: true, placeholders: true });
     t.beat([show("backdrop", "dusk", ["/src/dusk.svg"])], 60);
     await until(() => t.rasters.length === 1, "the first picture's raster");
@@ -2748,7 +2748,7 @@ describe("a ui/ message outside a beat waits for the pending beat's pictures ins
     expect(t.reports).not.toHaveBeenCalled();
   });
 
-  test("a batch that arrives while a beat's new element is veiled until its picture draws keeps the veil and the drawing", async () => {
+  test("a plain batch that arrives while a beat's new element is veiled until its picture draws keeps the veil and the drawing", async () => {
     const t = await setup({ holdRasters: true, placeholders: true });
     const stage = t.h.overlay.querySelector(".stage") as HTMLElement & { __sdId?: string };
     const settled = vi.spyOn(MeasureFrame.prototype, "settled").mockReturnValue(false);

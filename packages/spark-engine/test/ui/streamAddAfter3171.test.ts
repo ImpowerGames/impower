@@ -1604,7 +1604,7 @@ SAM [send]: next >
     expect(textWrittenTo(h, [old!]) ?? "").toBe("");
   });
 
-  test("at the story's end the joined bubble is created and written in one beat message", async () => {
+  test("at the story's end the joined bubble is created and written in one beat's batch", async () => {
     const h = await startHeld(
       script(
         `${AUTO}\n  clear = "run"`,

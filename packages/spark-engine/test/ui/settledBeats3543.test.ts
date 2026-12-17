@@ -90,7 +90,7 @@ async function playToItsEnd(h: UIHarness, line: number) {
 }
 
 describe("the settled mark on what a display without motion sends (I-3543)", () => {
-  test("a click on a line in the stopped preview marks every beat and direct batch it sends", async () => {
+  test("a click on a line in the stopped preview marks every beat's batch and plain batch it sends", async () => {
     const h = await harness();
     await h.preview(lineOf("SAM: Hello there."));
     await flushMicrotasks(10);

@@ -72,10 +72,10 @@ const wire = (messages: any[]): any[] =>
     message?.method === "ui/batch" ? wire(message.params.messages) : [message],
   );
 
-const beats = (h: Harness): any[] => h.messages.filter((m) => (m?.method === "ui/batch" && m?.params?.beat !== undefined));
+const batches = (h: Harness): any[] => h.messages.filter((m) => (m?.method === "ui/batch" && m?.params?.beat !== undefined));
 
-const hidesIn = (beat: any): string[] =>
-  wire(beat.params.messages)
+const hidesIn = (batch: any): string[] =>
+  wire(batch.params.messages)
     .filter((m) => m?.method === "ui/presence")
     .flatMap((m) => m.params.effects.filter((e: any) => e.presence === "hide").map((e: any) => e.element as string));
 
@@ -114,7 +114,7 @@ async function atSend(script: string) {
 describe("the beat whose leave ends in a swap tells the player to wait for the swap (I-3382)", () => {
   test("at a send in a `clear = run` stream, the click's beat carries the leaving entries' @hide and `waitsForSwap`, and the swap that follows does not", async () => {
     const h = await atSend(source('  clear = "run"', "#add=after #from=draft", LINES));
-    const sentBeats = beats(h);
+    const sentBeats = batches(h);
     const waiting = sentBeats.filter((m) => m.params.waitsForSwap === true);
     expect(waiting).toHaveLength(1);
     const swapAt = sentBeats.findIndex((m) => m.params.swap === true);
@@ -126,7 +126,7 @@ describe("the beat whose leave ends in a swap tells the player to wait for the s
 
   test("with `clear = never` a send sends no swap and no beat waits for one", async () => {
     const h = await atSend(source("", "#add=after #from=draft", LINES));
-    expect(beats(h).some((m) => m.params.swap === true)).toBe(false);
-    expect(beats(h).some((m) => m.params.waitsForSwap === true)).toBe(false);
+    expect(batches(h).some((m) => m.params.swap === true)).toBe(false);
+    expect(batches(h).some((m) => m.params.waitsForSwap === true)).toBe(false);
   });
 });
