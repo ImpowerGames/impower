@@ -26,7 +26,7 @@ import {
 } from "../../../../sparkdown/src/compiler/constants/dataAttributeProps";
 import type { TextInstruction } from "../../../../spark-engine/src/game/core/types/Instruction";
 import type { Animation } from "../../../../spark-engine/src/game/modules/ui/types/Animation";
-import { AnimateElementsMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/AnimateElementsMessage";
+import { AnimateElementsMessage, type AnimateElementsParams } from "../../../../spark-engine/src/game/modules/ui/classes/messages/AnimateElementsMessage";
 import { BatchElementsMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/BatchElementsMessage";
 import { BeginReconcileMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/BeginReconcileMessage";
 import { CreateElementMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/CreateElementMessage";
@@ -2522,35 +2522,32 @@ export default class UIManager extends Manager {
   }
 
   protected stagedSlots(target: string, elements: string[] | undefined, ops: readonly IMessage[]): StagedSlot[][] {
-    const shown = this.writeTargets(target, elements).filter((el) => el.isConnected);
-    if (shown.length > 0) {
-      return shown.map((targetEl) => {
-        const id = (targetEl as any).__sdId ?? target;
-        return this.pictureTargets(targetEl).flatMap(({ els, property }) =>
-          els.map((_, index): StagedSlot => ({ property: property as StagedSlot["property"], base: `${id}:${property}:${index}` })),
-        );
+    const made = this.createdIn(ops);
+    const createdUnder = (id: string, existing: readonly StagedSlot[]): StagedSlot[] => {
+      const children = [...made].filter(([, child]) => child.parent === id);
+      return (["image", "mask"] as const).flatMap((kind) => {
+        const property = kind === "mask" ? "mask_image" : "background_image";
+        const offset = existing.filter((slot) => slot.property === property).length;
+        return children
+          .filter(([, child]) => child.name.includes(kind))
+          .map((_, index): StagedSlot => ({ property, base: `${id}:${property}:${offset + index}` }));
       });
-    }
-    const made = new Map<string, { parent: string | null; name: string[] }>();
-    for (const op of ops) {
-      if (CreateElementMessage.type.isRequest(op as RequestMessage)) {
-        const { element, parent, name } = (op as RequestMessage<string, { element: string; parent: string | null; name: string }>).params;
-        made.set(element, { parent, name: (name ?? "").split(" ") });
+    };
+    const shown = this.writeTargets(target, elements).filter((el) => el.isConnected);
+    const shownIds = new Set(shown.map((el) => (el as any).__sdId as string | undefined));
+    const slots = shown.map((targetEl) => {
+      const id = (targetEl as any).__sdId ?? target;
+      const existing = this.pictureTargets(targetEl).flatMap(({ els, property }) =>
+        els.map((_, index): StagedSlot => ({ property: property as StagedSlot["property"], base: `${id}:${property}:${index}` })),
+      );
+      return [...existing, ...createdUnder(id, existing)];
+    });
+    for (const [id, { name }] of made) {
+      if (name.includes(target) && !shownIds.has(id)) {
+        slots.push(createdUnder(id, []));
       }
     }
-    const created = [...made].filter(([, { name }]) => name.includes(target));
-    const slots = created.map(([id]) => {
-      const children = [...made].filter(([, child]) => child.parent === id);
-      return (["image", "mask"] as const).flatMap((kind) =>
-        children
-          .filter(([, child]) => child.name.includes(kind))
-          .map((_, index): StagedSlot => {
-            const property = kind === "mask" ? "mask_image" : "background_image";
-            return { property, base: `${id}:${property}:${index}` };
-          }),
-      );
-    });
-    return slots.some((list) => list.length > 0) ? slots : [[{ property: "background_image", base: `${target}:background_image:0` }]];
+    return shown.length > 0 || slots.some((list) => list.length > 0) ? slots : [[{ property: "background_image", base: `${target}:background_image:0` }]];
   }
 
   protected kindsOf(slots: StagedSlot[][], prefix: string): StagedSlot[] {
@@ -2596,7 +2593,12 @@ export default class UIManager extends Manager {
 
   protected _reaches = new WeakMap<WriteImageInstruction, { zoom: number; scale: number }>();
 
-  protected pictureReach(target: string, instruction: WriteImageInstruction, instructions: readonly WriteImageInstruction[]): { zoom: number; scale: number } {
+  protected pictureReach(
+    target: string,
+    instruction: WriteImageInstruction,
+    instructions: readonly WriteImageInstruction[],
+    ops: readonly IMessage[] = [],
+  ): { zoom: number; scale: number } {
     const known = this._reaches.get(instruction);
     if (known) {
       return known;
@@ -2608,10 +2610,54 @@ export default class UIManager extends Manager {
     const shown = at < 0 ? [instruction] : instructions.slice(at, next < 0 ? undefined : next);
     const reach = {
       zoom: Math.max(1, ahead?.zoom ?? 1, ...shown.flatMap((each) => [each.framing?.zoom ?? 1, each.travel?.framing?.zoom ?? 1])),
-      scale: Math.max(1, ahead?.scale ?? 1, keyframeScale(content?.enterAnimations ?? []) * Math.max(...shown.map((each) => this.slotScale(target, each)))),
+      scale: Math.max(
+        1,
+        ahead?.scale ?? 1,
+        keyframeScale(content?.enterAnimations ?? []) * Math.max(...shown.map((each) => this.slotScale(target, each))) * this.beatScale(target, ops),
+      ),
     };
     this._reaches.set(instruction, reach);
     return reach;
+  }
+
+  protected createdIn(ops: readonly IMessage[]): Map<string, { parent: string | null; name: string[] }> {
+    const made = new Map<string, { parent: string | null; name: string[] }>();
+    for (const op of ops) {
+      if (CreateElementMessage.type.isRequest(op as RequestMessage)) {
+        const { element, parent, name } = (op as RequestMessage<string, { element: string; parent: string | null; name: string }>).params;
+        made.set(element, { parent, name: (name ?? "").split(" ") });
+      }
+    }
+    return made;
+  }
+
+  protected beatScale(target: string, ops: readonly IMessage[]): number {
+    const effects = ops.flatMap((op) => (AnimateElementsMessage.type.isRequest(op as RequestMessage) ? (op as RequestMessage<string, AnimateElementsParams>).params.effects : []));
+    if (effects.length === 0) {
+      return 1;
+    }
+    const made = this.createdIn(ops);
+    const holders = new Set<string>();
+    const hold = (id: string | undefined) => {
+      for (let at = id; at && !holders.has(at); ) {
+        holders.add(at);
+        const created = made.get(at);
+        if (created) {
+          at = created.parent ?? undefined;
+          continue;
+        }
+        at = (this.getElement(at)?.parentElement as (HTMLElement & { __sdId?: string }) | null)?.__sdId;
+      }
+    };
+    for (const el of this.findTargetElements(target).filter((el) => el.isConnected)) {
+      hold((el as HTMLElement & { __sdId?: string }).__sdId);
+    }
+    for (const [id, { name }] of made) {
+      if (name.includes(target)) {
+        hold(id);
+      }
+    }
+    return effects.reduce((product, effect) => (holders.has(effect.element) ? product * keyframeScale(effect.animations) : product), 1);
   }
 
   protected slotScale(target: string, instruction: WriteImageInstruction): number {
@@ -2669,7 +2715,7 @@ export default class UIManager extends Manager {
       const { target, elements, instructions } = write.params;
       for (const instruction of instructions.filter(drawsPicture)) {
         const content = instruction.content!;
-        const reach = this.pictureReach(target, instruction, instructions);
+        const reach = this.pictureReach(target, instruction, instructions, all);
         const entries = this.stagedSlots(target, elements, all).flatMap((slots) => this.stageLayers(content, slots, reach));
         if (entries.length === 0) {
           continue;
@@ -2691,7 +2737,7 @@ export default class UIManager extends Manager {
       for (const instruction of instructions.filter(drawsPicture)) {
         const content = instruction.content!;
         const picture = pictureKey(target, content);
-        const reach = this.pictureReach(target, instruction, instructions);
+        const reach = this.pictureReach(target, instruction, instructions, all);
         const key = `${picture}|${reach.zoom}|${reach.scale}`;
         if (staged.has(key)) {
           continue;

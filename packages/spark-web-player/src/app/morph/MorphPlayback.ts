@@ -1912,6 +1912,12 @@ export class MorphLayer {
 
   refit() {
     if (!this.active || !this.span.isConnected) return;
+    for (const still of this.stills) if (still.canvases) this.sizeObjects(still);
+    const area = this.areaOf(this.computed());
+    if (!(area.width > 0 && area.height > 0)) {
+      this.playback.watchShown();
+      return;
+    }
     this.measureStyle();
     this.relayout();
   }
@@ -4045,11 +4051,14 @@ export class MorphLayer {
     }
     this.isolateBackground(computed, frame);
     const area = this.areaOf(computed);
-    this.arealess = !(area.width > 0 && area.height > 0);
+    const arealess = !(area.width > 0 && area.height > 0);
+    if (arealess && this.placed) return;
+    this.arealess = arealess;
     if (this.arealess) {
       this.checkDrawn();
       return;
     }
+    this.placed = true;
     const rendering = computed?.getPropertyValue("image-rendering") ?? "";
     const smooth = rendering !== "pixelated" && rendering !== "crisp-edges";
     for (const view of [...this.stills.flatMap((still) => still.canvases ?? []), ...this.images.map((image) => image.canvas)]) {
@@ -4068,6 +4077,8 @@ export class MorphLayer {
   }
 
   protected arealess = false;
+
+  protected placed = false;
 
   protected isolateBackground(computed: CSSStyleDeclaration | undefined, frame: string) {
     const host = this.shadowHost!;
