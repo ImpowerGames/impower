@@ -36,7 +36,7 @@ export interface PicturePreviewPort {
   readonly layerFallback: string | undefined;
   isSceneLoadPinned(flow: string): boolean;
   shown(target: string): { assets: string[]; at?: string } | undefined;
-  shownTargets(): string[];
+  showing(): readonly { target: string; content: DrawAheadPicture["content"]; at?: string }[];
   stylePictures(): readonly { target: string; picture: string }[];
   getFraming(name: string | undefined): { readonly zoom?: number } | undefined;
   effectScale(event: ImageInstruction): number;
@@ -142,20 +142,6 @@ export class SceneAssetPredictor {
     const reach = distance === 0 ? Number.POSITIVE_INFINITY : distance;
     const fallback = this._port.layerFallback;
     const runs = this.predictRuns(flow, beats, distance, reach, address, fallback);
-    for (const target of previewing ? this._port.shownTargets() : []) {
-      const shown = this._port.shown(target);
-      if (!shown) {
-        continue;
-      }
-      runs.push({
-        target,
-        assets: shown.assets,
-        distance: 1,
-        scope: [],
-        framings: shown.at ? [shown.at] : [],
-        effects: [],
-      });
-    }
     for (const { target, picture } of this._port.stylePictures()) {
       runs.push({
         target,
@@ -166,7 +152,17 @@ export class SceneAssetPredictor {
         effects: [],
       });
     }
-    return this.mergeDrawAheadRuns(runs);
+    const pictures = this.mergeDrawAheadRuns(runs);
+    for (const { target, content, at } of previewing ? this._port.showing() : []) {
+      if (content.video || !(content.pictures?.length || content.morph)) {
+        continue;
+      }
+      if (pictures.some((p) => p.target === target && p.content.background === content.background)) {
+        continue;
+      }
+      pictures.push({ target, distance: 1, zoom: Math.max(1, this._port.getFraming(at)?.zoom ?? 1), scale: 1, content });
+    }
+    return pictures.sort((a, b) => a.distance - b.distance);
   }
 
   protected executingBeatScope(

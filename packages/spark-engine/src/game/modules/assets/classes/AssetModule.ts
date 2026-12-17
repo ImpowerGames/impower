@@ -115,7 +115,7 @@ export class AssetModule extends Module<
       },
       isSceneLoadPinned: (flow) => self._pins.isSceneLoaded(flow),
       shown: (target) => self._game.module.ui.image.shown(target),
-      shownTargets: () => self._game.module.ui.image.shownTargets(),
+      showing: () => self._game.module.ui.image.showing(),
       stylePictures: () => self._game.module.ui.stylePictures(),
       getFraming: (name) => self._game.module.ui.getFraming(name),
       effectScale: (event) => self._game.module.ui.image.effectScale(event),

@@ -10973,11 +10973,15 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         return this.shownIn($._state.image?.[target] ?? []);
       }
 
-      shownTargets(): string[] {
-        return Object.keys($._state.image ?? {}).filter((target) => this.shown(target));
+      showing(): { target: string; content: NonNullable<WriteImageInstruction["content"]>; at?: string }[] {
+        return Object.entries($._state.image ?? {}).flatMap(([target, events]) => {
+          const shown = this.shownEvent(events);
+          const content = shown ? this.resolve([shown], true)[0]?.content : undefined;
+          return content ? [{ target, content, ...(shown?.at ? { at: shown.at } : {}) }] : [];
+        });
       }
 
-      shownIn(events: readonly ImageInstruction[]): { assets: string[]; at?: string } | undefined {
+      shownEvent(events: readonly ImageInstruction[]): ImageInstruction | undefined {
         let shown: ImageInstruction | undefined;
         for (const event of events) {
           if (event.assets?.length) {
@@ -10988,6 +10992,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             shown = undefined;
           }
         }
+        return shown?.assets?.length ? shown : undefined;
+      }
+
+      shownIn(events: readonly ImageInstruction[]): { assets: string[]; at?: string } | undefined {
+        const shown = this.shownEvent(events);
         return shown?.assets?.length
           ? { assets: shown.assets, ...(shown.at ? { at: shown.at } : {}) }
           : undefined;
