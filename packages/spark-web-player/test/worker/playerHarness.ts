@@ -287,6 +287,15 @@ export async function createPlayerHarness(options: PlayerHarnessOptions) {
     return { page, workerState };
   };
 
+  const releaseWorker = (
+    page: LoopbackConnection,
+    state: ReturnType<typeof installPlayerWorker> | undefined,
+  ) => {
+    page.close();
+    state?.gameState.running?.destroy();
+    state?.gameState.game?.destroy();
+  };
+
   const initialize = async (page: LoopbackConnection) => {
     await page.sendRequest(CompilerInitializeMessage.type, {
       profilerId: "test",
@@ -512,11 +521,13 @@ export async function createPlayerHarness(options: PlayerHarnessOptions) {
         listeners: hangListeners,
       });
       const stuck = page;
+      const stuckState = workerState;
       const next = createWorker();
       page = next.page;
       workerState = next.workerState;
       link.reconnect(page);
       stuck.abandon(new CompilerRestartedError());
+      releaseWorker(stuck, stuckState);
       await initialize(page);
       await settle();
       return hang;
@@ -649,9 +660,7 @@ export async function createPlayerHarness(options: PlayerHarnessOptions) {
       controller.dispose();
       setWorkspace(undefined as any);
       restore();
-      page.close();
-      workerState?.gameState.running?.destroy();
-      workerState?.gameState.game?.destroy();
+      releaseWorker(page, workerState);
       workerState = undefined;
       for (const handle of workerTimers) {
         clearTimeout(handle);

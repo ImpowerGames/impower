@@ -18,6 +18,7 @@ vi.mock("@impower/sparkdown/src/compiler/utils/createSparkdownParser", async (im
 
 vi.mock("../../src/main/workers/workspace.worker", () => ({ default: "" }));
 
+import { WORKER_HANG_AFTER_MS } from "../../src/main/workers/WorkerWatchdog";
 import { createPlayerHarness, MAIN_URI, settle } from "./playerHarness";
 import { installWorkspaceAdapter } from "./workspaceAdapter";
 
@@ -32,15 +33,18 @@ const collect = async () => {
   }
 };
 
-for (const adapted of [false, true]) {
+const VARIANTS = ["", " with a workspace adapter", " after a worker hang"] as const;
+
+for (const variant of VARIANTS) {
   for (let i = 1; i <= HARNESSES; i++) {
-    it(`creates, compiles and disposes harness ${i}${adapted ? " with a workspace adapter" : ""}`, async () => {
+    it(`runs and disposes harness ${i}${variant}`, async () => {
       const player = await createPlayerHarness({
         files: [{ uri: MAIN_URI, text: "scene start\n  The harbor is quiet.\nend\n" }],
         startFrom: { file: MAIN_URI, line: 1 },
       });
+      window.requestAnimationFrame ??= (callback) => window.setTimeout(() => callback(performance.now()), 0);
       try {
-        if (adapted) {
+        if (variant === " with a workspace adapter") {
           installWorkspaceAdapter(player);
         }
         await player.compile();
@@ -48,6 +52,15 @@ for (const adapted of [false, true]) {
         await player.controller.run();
         await settle(40);
         expect(player.playing()).toBeDefined();
+        if (variant === " after a worker hang") {
+          player.stall();
+          await player.hang({
+            busyMs: WORKER_HANG_AFTER_MS,
+            location: { uri: MAIN_URI, range: { start: { line: 1, character: 0 }, end: { line: 1, character: 0 } } },
+            routingTo: null,
+          });
+          await settle(40);
+        }
       } finally {
         player.dispose();
       }
@@ -56,7 +69,7 @@ for (const adapted of [false, true]) {
 }
 
 it("leaves no parser of a disposed harness alive", async () => {
-  expect(parsers.size).toBeGreaterThanOrEqual(HARNESSES * 2);
+  expect(parsers.size).toBeGreaterThanOrEqual(HARNESSES * VARIANTS.length);
   await collect();
   const alive = [...parsers].filter((ref) => ref.deref() !== undefined).length;
   expect(alive).toBe(0);
