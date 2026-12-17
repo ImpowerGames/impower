@@ -528,6 +528,15 @@ export class SparkdownDocumentRegistry {
       state.text = undefined;
       return true;
     }
+    const state = this._documentStates.get(td.uri);
+    if (
+      state?.tree &&
+      state.treeVersion === beforeDocument.version &&
+      beforeDocument.getText() === syncedDocument.getText()
+    ) {
+      state.treeVersion = syncedDocument.version;
+      return true;
+    }
     this.updateSyntaxTree(beforeDocument, syncedDocument);
     return true;
   }
