@@ -18,7 +18,7 @@ const hoverAt = async (text: string, needle: string) => {
 
 describe("`frame_rate` in a morph's `timing` in the editor (#3095)", () => {
   test("completion offers `frame_rate` inside a `timing` block", () => {
-    const labels = completeAt(`morph rim_in {
+    const labels = completeAt(`define morph.rim_in {
   timing {
     |
   }
@@ -28,7 +28,7 @@ describe("`frame_rate` in a morph's `timing` in the editor (#3095)", () => {
   });
 
   test("hovering `frame_rate` shows its docs with the default 60", async () => {
-    const value = await hoverAt(`morph rim_in {
+    const value = await hoverAt(`define morph.rim_in {
   timing {
     duration = 0.04
     frame_rate = 120

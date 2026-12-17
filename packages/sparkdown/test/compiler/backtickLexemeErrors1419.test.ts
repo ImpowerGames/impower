@@ -136,7 +136,7 @@ describe("a rejected backtick string in a body a lowerer reads is read as Luau's
     const expected = () => official(`\n\n    ${body}\n`);
     test(`a define's method ${body}`, () => {
       expect(expected().length, "the official parser reports the form").toBeGreaterThan(0);
-      expect(sparkdownErrors(`define Thing with\n  run()\n    ${body}\n  end\nend\n`)).toEqual(expected());
+      expect(sparkdownErrors(`define Thing {\n  run()\n    ${body}\n  end\n}\n`)).toEqual(expected());
     });
     test(`a Sparkle handler ${body}`, () => {
       expect(sparkdownErrors(`layout main {\n  button @click={\n    ${body}\n  }\n}\n`)).toEqual(expected());

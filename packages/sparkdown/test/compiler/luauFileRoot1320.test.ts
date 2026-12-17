@@ -74,10 +74,10 @@ describe("the .luau root's tree and scopes", () => {
     "local function add(x: number, y: number): number",
     "  return x + y",
     "end",
-    "define X with",
+    "define X {",
     "store x = 1",
     "-> start",
-    "end",
+    "}",
     "",
   ].join("\n");
 
@@ -100,7 +100,7 @@ describe("a .luau file's Sparkdown-looking lines get the official parser's error
       .filter((d) => d.file === "snippet.luau" && d.severity === DiagnosticSeverity.Error)
       .map(({ range, message }) => `${range!.start.line}:${range!.start.character}-${range!.end.line}:${range!.end.character} ${message}`)
       .sort();
-  for (const snippet of ["define X with\nend\n", "define X with\n", "store x = 1\n", "-> start\n", "layout main {\n}\n"]) {
+  for (const snippet of ["define X {\n}\n", "define X {\n", "store x = 1\n", "-> start\n", "layout main {\n}\n"]) {
     test(JSON.stringify(snippet), () => {
       const official = officialErrorList(snippet, { luauFile: true }).sort();
       expect(official.length).toBeGreaterThan(0);

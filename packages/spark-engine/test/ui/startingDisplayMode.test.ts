@@ -16,14 +16,14 @@ const HUD = `layout hud {
 }
 `;
 
-const WITH_HUD = `define ui as config with
+const WITH_HUD = `define config.ui {
   layouts_initial = { "textbox", "hud" }
-end
+}
 `;
 
-const STORY = `define MARA as character with
+const STORY = `define character.MARA {
   name = "MARA"
-end
+}
 
 scene subway
   The train rattles on.
@@ -39,9 +39,9 @@ scene subway
 end
 `;
 
-const WITH_BOTH = `define ui as config with
+const WITH_BOTH = `define config.ui {
   layouts_initial = { "textbox", "textstream" }
-end
+}
 `;
 
 const LOOP = `scene start

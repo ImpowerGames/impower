@@ -32,7 +32,7 @@ class VeiledPlayer extends UIManager {
       this._veil = undefined;
       this.drainWaiting();
     };
-    this._veil = { lift, overdue: lift };
+    this._veil = { lift, overdue: lift, late: () => {}, drop: () => {} };
   }
 }
 
@@ -189,7 +189,7 @@ describe("the player answers ui/motion-ended for a replayed beat (#3077)", () =>
       });
     p.begin();
     p.router.receive({
-      ...PresenceElementsMessage.type.request({ effects: [{ element: layout.id, presence: "show" }] }),
+      ...PresenceElementsMessage.type.request({ effects: [{ element: (layout as any).__sdId, presence: "show" }] }),
       epoch: 1,
     });
     await flushMicrotasks(10);

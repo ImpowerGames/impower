@@ -114,8 +114,8 @@ end
 
 test("a style written inside a scene indents its body past the scene", () => {
   const source = `scene main
-  style panel as button {
-    bg-color = surface-2
+  define style.panel as button {
+    bg_color = "surface-2"
   }
   Hello.
 end

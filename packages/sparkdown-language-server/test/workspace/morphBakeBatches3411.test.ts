@@ -45,54 +45,54 @@ const CLEAN = art(120);
 const BROKEN = art(120, ` stroke="url(#gone)"`);
 const BLOCKING = art(121);
 
-const BLINK = `morph blink {
-  method = bend
+const BLINK = `define morph.blink {
+  method = "bend"
   keyframes {
-    0% {
+    (0%) {
       eyes {
-        state = open
+        state = "open"
       }
     }
-    50% {
+    (50%) {
       eyes {
-        state = closed
+        state = "closed"
       }
     }
-    100% {
+    (100%) {
       eyes {
-        state = open
+        state = "open"
       }
     }
   }
   clips {
     {
       between {
-        eyelash-left
+        "eyelash-left"
       }
       targets {
-        eyeball-white-left
+        "eyeball-white-left"
       }
     }
   }
 }
 `;
 
-const CUT_BLINK = `morph cutblink {
-  blend = cut
+const CUT_BLINK = `define morph.cutblink {
+  blend = "cut"
   keyframes {
-    from {
+    (from) {
       lids {
-        state = off
+        state = "off"
       }
     }
-    50% {
+    (50%) {
       lids {
-        state = on
+        state = "on"
       }
     }
-    to {
+    (to) {
       lids {
-        state = off
+        state = "off"
       }
     }
   }
@@ -423,12 +423,12 @@ describe("the language server's morph bakes while a project loads and changes (I
       { uri: KIT, name: "kit", ext: "png" },
       { uri: OVERLAY, name: "overlay", ext: "png" },
     ];
-    const layered = (name: string) => `define ${name} as layered_image with
+    const layered = (name: string) => `define layered_image.${name} {
   assets = {
     ["base"] = kit,
     ["lids.on"] = overlay,
   }
-end`;
+}`;
     const before = compileProgram(
       MAIN,
       `${BLINK}\n${CUT_BLINK}\n${layered("kit_a")}\n${layered("kit_b")}\nscene start\n  [[blocker]]\n  [[kit_a]]\n  [[kit_b]]\nend\n`,

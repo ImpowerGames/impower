@@ -144,9 +144,9 @@ describe("the seed", () => {
 describe("stores by path", () => {
   const tables = [
     'store player = { name = "Ana", hp = 10 }',
-    "define guide with",
+    "define guide {",
     "  store mood = 1",
-    "end",
+    "}",
     "scene s",
     "  {player.name} {player.hp} {guide.mood}",
     "end",
@@ -368,9 +368,9 @@ describe("first values of tables", () => {
     const { game } = routeTo(
       [
         "store player = { hp = 10 }",
-        "define guide with",
+        "define guide {",
         "  store mood = 1",
-        "end",
+        "}",
         "scene s",
         "  & player.hp = 3",
         "  & guide.mood = 5",

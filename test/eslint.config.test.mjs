@@ -385,6 +385,34 @@ test("the OpaquePass file, the view's own contracts and the same imports outside
   assert.deepEqual(await lint("packages/sparkdown/src/compiler/classes/probe.ts", program), []);
 });
 
+const COMPILER_FILE = "packages/sparkdown/src/compiler/classes/SparkdownCompiler.ts";
+
+test("SparkdownCompiler that declares a validate* method or property fails, also with an inline disable comment", async () => {
+  for (const member of [
+    "validateThings(program: unknown) {\n    return program;\n  }",
+    "protected validateThings(): void {}",
+    "static validateThings() {}",
+    "validateThings = () => {};",
+    "// eslint-disable-next-line no-restricted-syntax\n  validateThings() {}",
+  ]) {
+    const messages = await lint(COMPILER_FILE, `export class SparkdownCompiler {\n  ${member}\n}\n`);
+    assert.equal(messages.length, 1, `${member}: ${messages.join("; ")}`);
+    assert.ok(messages[0].startsWith("no-restricted-syntax: "), messages[0]);
+    assert.match(messages[0], /SparkdownCompiler declares no validate\* member/);
+  }
+});
+
+test("SparkdownCompiler's other members, and a validate* method on another class or in another file, pass", async () => {
+  assert.deepEqual(await lint(COMPILER_FILE, "export class SparkdownCompiler {\n  compile() {}\n  revalidate() {}\n}\n"), []);
+  assert.deepEqual(await lint(COMPILER_FILE, "export class SparkdownCompiler {}\nexport class Other {\n  validateThings() {}\n}\n"), []);
+  assert.deepEqual(await lint("packages/sparkdown/src/compiler/classes/probe.ts", "export class SparkdownCompiler {\n  validateThings() {}\n}\n"), []);
+});
+
+test("the OpaquePass files under validators/opaque may import the program and the document registry", async () => {
+  const program = 'import type { SparkProgram } from "../../types/SparkProgram";\nexport type P = SparkProgram;\n';
+  assert.deepEqual(await lint("packages/sparkdown/src/compiler/validators/opaque/probe.ts", program), []);
+});
+
 const INTERPRETER_COLLABORATOR_DIRS = ["context", "queue", "parse", "timeline"];
 const INTERPRETER_FACADE = "packages/spark-engine/src/game/modules/interpreter/classes/InterpreterModule.ts";
 

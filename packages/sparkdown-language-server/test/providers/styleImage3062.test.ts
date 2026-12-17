@@ -19,10 +19,10 @@ const URI = "file:///proj/main.sd";
 
 const config = { definitions: { optionals: DEFAULT_OPTIONAL_DEFINITIONS, schemas: DEFAULT_SCHEMA_DEFINITIONS } } as any;
 
-const LOOK = `define ui_box_glum as filtered_image with
+const LOOK = `define filtered_image.ui_box_glum {
   image = image.ui_box
   attributes = { "shape.action" }
-end
+}
 `;
 
 const compile = (text: string) => {

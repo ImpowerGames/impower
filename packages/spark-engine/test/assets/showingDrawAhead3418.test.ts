@@ -12,9 +12,9 @@ const ASSETS = [
   { uri: "inmemory:///ui_box.svg", type: "image", name: "ui_box", ext: "svg", data: BOX, src: "/file:/proj/ui_box.svg?v=1" },
 ] as File[];
 
-const STORY = `define ui as config with
+const STORY = `define config.ui {
   layouts_initial = { "textbox" }
-end
+}
 
 screen textbox {
   textbox {
@@ -23,9 +23,9 @@ screen textbox {
   }
 }
 
-style box {
-  image = ui_box
-  @showing(action) { image = ui_box:shape.action }
+define style.box {
+  image = "ui_box"
+  (@showing(action)) { image = "ui_box:shape.action" }
 }
 
 scene start

@@ -7,7 +7,7 @@ type Rule = {
   deletesSavedText: boolean;
   recordsStamp: boolean;
   opensLine: boolean;
-  reach: "marked" | "unmarked" | "name" | "line";
+  reach: "marked" | "unmarked" | "name" | "line" | "saved" | "path";
 };
 
 const EXPECTED_RULES: Record<TextReason, Rule> = {
@@ -20,6 +20,8 @@ const EXPECTED_RULES: Record<TextReason, Rule> = {
   "connect reset": { deletesSavedText: true, recordsStamp: true, opensLine: true, reach: "marked" },
   "unwritten slot": { deletesSavedText: false, recordsStamp: false, opensLine: false, reach: "unmarked" },
   redisplay: { deletesSavedText: true, recordsStamp: true, opensLine: false, reach: "marked" },
+  "layout close": { deletesSavedText: true, recordsStamp: false, opensLine: false, reach: "saved" },
+  "layout open": { deletesSavedText: false, recordsStamp: true, opensLine: true, reach: "path" },
 };
 
 const REASON_SOURCE = `
@@ -91,6 +93,8 @@ describe("every text write and clear names its reason (I-2732)", () => {
         unmarked: [unmarkedTag],
         name: [markedTag, unmarkedTag],
         line: [markedTag, unmarkedTag],
+        saved: [],
+        path: [],
       }[rule.reach];
       if (reason === "line write") {
         delete ui.state.textWritten.note;
@@ -102,7 +106,7 @@ describe("every text write and clear names its reason (I-2732)", () => {
         await ui.text.change(reason, "tag", [{ text: "Tagged." }], true);
         expect(calls.filter((c) => c.target === "tag").flatMap((c) => c.ids)).toEqual(reached);
       } else {
-        await ui.text.change(reason as TextClearReason, ["note"]);
+        await ui.text.change(reason as TextClearReason, [rule.reach === "path" ? notePath : "note"]);
         expect(savedText(ui, "note") === undefined, "saved text deleted").toBe(rule.deletesSavedText);
         expect(ui.state.textCleared?.[notePath] !== clearedBefore, "stamp").toBe(rule.recordsStamp);
         if (rule.recordsStamp) {
@@ -199,9 +203,9 @@ const KINDS: Kind[] = [
 ];
 
 const scene = (kind: Kind) => `
-define HERO as character with
+define character.HERO {
   name = "HERO"
-end
+}
 
 scene start
 ${kind.scene ?? "  HERO: Hello.\n"}end

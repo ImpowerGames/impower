@@ -20,6 +20,8 @@ export const KNOT_LOCATIONS = locations("knotLocations");
 
 export type SparkleKind = "layouts" | "screens" | "components";
 
+export const SPARKLE_KINDS: readonly SparkleKind[] = ["layouts", "screens", "components"];
+
 export const SPARKLE_NAMES: InputTable<SparkleKind, readonly string[]> = {
   name: "sparkleNames",
   input: (kind, inputs) => Object.freeze(Object.keys((own(inputs.sparkle, kind) as object | undefined) ?? {}).sort()),
@@ -40,6 +42,16 @@ export const SPARKLE_TREE: InputTable<readonly [SparkleKind, string], unknown> =
 
 export type DefinitionsPart = "builtins" | "optionals" | "schemas";
 
+export const SPARKLE_ROOT: InputTable<readonly [SparkleKind, string], unknown> = {
+  name: "sparkleRoot",
+  input: ([kind, name], inputs) => own(own(inputs.sparkle, kind) as object | undefined, name),
+};
+
+export const WRITTEN_TARGET: InputTable<string, boolean> = {
+  name: "writtenTarget",
+  input: (target, inputs) => inputs.factKeys?.("write-targets").has(target) ?? false,
+};
+
 export const CONFIGURED_DEFINITIONS: InputTable<DefinitionsPart, any> = {
   name: "configuredDefinitions",
   input: (part, inputs) => own(inputs.definitions, part),
@@ -48,6 +60,14 @@ export const CONFIGURED_DEFINITIONS: InputTable<DefinitionsPart, any> = {
 export const DECLARED_PARENT_TYPE: InputTable<string, boolean> = {
   name: "declaredParentType",
   input: (type, inputs) => inputs.declaredParentTypes?.has(type) ?? false,
+};
+
+const NO_NAMES: readonly string[] = Object.freeze([]);
+
+export const IMPLICIT_NAMES: InputTable<readonly [type: string, length: number], readonly string[]> = {
+  name: "implicitNames",
+  input: ([type, length], inputs) => inputs.implicitNames?.get(type)?.get(length) ?? NO_NAMES,
+  equal: sameStrings,
 };
 
 export const DEFINITION_ORDER: InputTable<string, readonly string[]> = {
@@ -59,6 +79,11 @@ export const DEFINITION_ORDER: InputTable<string, readonly string[]> = {
 export const CONTEXT_TYPE: InputTable<string, boolean> = {
   name: "contextType",
   input: (type, inputs) => own(inputs.context, type) !== undefined,
+};
+
+export const MORPH_CHANNEL_PRESENT: InputTable<string, boolean> = {
+  name: "morphChannelPresent",
+  input: (_, inputs) => inputs.morphs !== undefined,
 };
 
 export const MORPH_CHANNEL_PART: InputTable<string, boolean> = {

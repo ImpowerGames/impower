@@ -11,7 +11,7 @@ describe("formatting a layout body written with brace blocks", () => {
 }
 
 layout inventory {
-  column.panel #child-gap=8 {
+  column.panel #child_gap=8 {
     text.title "Inventory"
     for item in player.bag do
       row.item {
@@ -39,7 +39,7 @@ layout inventory {
     const source = `layout popup {
   button
     .fancy
-    #bg-color=green
+    #bg_color=green
     "Okay"
     @click={
       score = 0

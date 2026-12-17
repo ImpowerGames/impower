@@ -7,26 +7,26 @@ function defines(source: string) {
   return { harness, story: () => harness.game.vm.defines() };
 }
 
-const SRC = `animation pan_right {
+const SRC = `define animation.pan_right {
   keyframes {
-    background_position = right
+    background_position = "right"
   }
 }
 
-define companion as character with
+define character.companion {
   store trust = 0
   speak()
     print("hi")
   end
-end
+}
 
-define O as companion with
+define character.O as companion {
   name = "Orion"
-end
+}
 
-define stack as layered_image with
+define layered_image.stack {
   assets = { pan_right, O }
-end
+}
 
 
 scene start
@@ -36,15 +36,15 @@ end
 
 describe("buildDefinesContext (runtime __def → JS)", () => {
   test("a field named __proto__ is an own field at every level", async () => {
-    const { harness, story } = defines(`define widget with
+    const { harness, story } = defines(`define widget {
   base = "ordinary"
   inherited = { __proto__ = "parent", kept = 1 }
-end
-define cfg as widget with
+}
+define widget.cfg {
   __proto__ = "outer"
   details = { __proto__ = "inner", other = 2 }
   inherited = { kept = 3 }
-end
+}
 
 scene start
   Hello.

@@ -121,7 +121,7 @@ describe("autocomplete · scope and visibility", () => {
   for (const [header, parameters, outerType] of [
     ["store abc = 1", "", "var"],
     ["const abc = 1", "", "const"],
-    ["define abc with\n  value = 1\nend", "", "define"],
+    ["define abc {\n  value = 1\n}", "", "define"],
     ["", "abc", "param"],
   ]) {
     upstreamCase("bias_toward_inner_scope", `a local function shadows an outer ${outerType} with function metadata`, async () => {
@@ -527,14 +527,14 @@ describe("autocomplete · scope and visibility", () => {
 
   upstreamCase("class_autocomplete_classname_inside_method","a define's name is offered inside its own method", () => {
     const labels = labelsAt(
-      "define Bar with\n  value = 0\n  function new()\n    return B@1\n  end\nend\n",
+      "define Bar {\n  value = 0\n  function new()\n    return B@1\n  end\n}\n",
     );
     expect(labels).toContain("Bar");
   });
 
   upstreamCase("class_autocomplete_classname_inside_method", "define methods are not bare names inside or outside their define", () => {
     for (const header of ["function fly()", "fly()"]) {
-      const source = `define Bird with\n  ${header}\n    return f@1\n  end\nend\nfunction main()\n  return f@2\nend\n`;
+      const source = `define Bird {\n  ${header}\n    return f@1\n  }\nend\nfunction main()\n  return f@2\nend\n`;
       for (const at of ["1", "2"]) {
         const labels = labelsAt(source, { at });
         expect(labels).toContain("Bird");
@@ -544,7 +544,7 @@ describe("autocomplete · scope and visibility", () => {
   });
 
   upstreamCase("class_autocomplete_classname_inside_method", "functions nested in a define method retain their own scope", () => {
-    const source = "define Bird with\n  function fly()\n    function globalHelper() end\n    local function localHelper() end\n    return l@1\n  end\nend\nfunction main()\n  return l@2\nend\n";
+    const source = "define Bird {\n  function fly()\n    function globalHelper() end\n    local function localHelper() end\n    return l@1\n  end\n}\nfunction main()\n  return l@2\nend\n";
     const inside = labelsAt(source, { at: "1" });
     expect(inside).toContain("localHelper");
     expect(inside).toContain("globalHelper");

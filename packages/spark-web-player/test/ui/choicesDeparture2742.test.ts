@@ -1,12 +1,12 @@
 import { expect, test } from "vitest";
 import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
 
-const SOURCE = `define MARA as character with
+const SOURCE = `define character.MARA {
   name = "MARA"
-end
-style choices {
-  transition = opacity 4s
-  @hide { opacity = 0 }
+}
+define style.choices {
+  transition = "opacity 4s"
+  (@hide) { opacity = 0 }
 }
 scene start
   MARA: Stay or go?
@@ -64,7 +64,7 @@ function holdHide(h: H) {
 
 function pick(h: H, index = 0) {
   const id = h.game.module.ui.findIds(`choice ${index}`)[0]!;
-  const el = h.overlay.ownerDocument.getElementById(id)!;
+  const el = h.ui.getElement(id)!;
   el.dispatchEvent(
     new h.overlay.ownerDocument.defaultView!.MouseEvent("click", {
       bubbles: true,

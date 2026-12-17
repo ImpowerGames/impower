@@ -1,30 +1,30 @@
 import { describe, expect, test } from "vitest";
 import { createHarness } from "./harness/uiTestHarness";
 
-const SOURCE = `style dialogue {
-  height = 100%
-  @screen-size(sm) {
-    width = 100%
+const SOURCE = `define style.dialogue {
+  height = "100%"
+  (@screen_size(sm)) {
+    width = "100%"
   }
-  > text {
-    color = black
-    font_size = 3cqh
+  (> text) {
+    color = "black"
+    font_size = "3cqh"
   }
 }
 
-style dialogue_background {
+define style.dialogue_background {
   background_image = image.ui_dialogue_box
-  position = absolute
-  aspect_ratio = 1341/381
+  position = "absolute"
+  aspect_ratio = "1341/381"
 }
 
-define ui_dialogue_box as image with
+define image.ui_dialogue_box {
   src = "https://example.com/box.png"
-end
+}
 
-define accent as color with
+define color.accent {
   value = "rgb(10,20,30)"
-end
+}
 
 layout main {
   textbox {

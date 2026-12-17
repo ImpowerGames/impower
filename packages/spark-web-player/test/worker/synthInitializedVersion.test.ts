@@ -9,8 +9,8 @@ vi.mock("../../src/main/workers/workspace.worker", () => ({ default: "" }));
 
 const owner = "file:///library/dock.sd";
 const child = "file:///library/voices/percussion.sd";
-const main = "scene start\n  We wait.\n  We sail.\nend\ndefine reed as synth with\n  pitch = { frequency = 320 }\nend\n";
-const voice = "define flute as reed with\n  volume = 0.7\nend\n";
+const main = "scene start\n  We wait.\n  We sail.\nend\ndefine synth.reed {\n  pitch = { frequency = 320 }\n}\n";
+const voice = "define synth.flute as reed {\n  volume = 0.7\n}\n";
 const start = { file: owner, line: 1 };
 const below = (version: number) => {
   const at = { line: 3, character: 0 };

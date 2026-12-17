@@ -147,7 +147,7 @@ describe("every `with` plays wherever an `animate` line's instruction is read (I
   });
 
   it("a `with` without its own `over` plays and waits for its definition's length on a layer whose typewriter fades", async () => {
-    const h: Harness = createHarness("define portrait as typewriter with\n  fade_duration = 5\nend\nscene start\n  Hi.\nend\n", 0, {
+    const h: Harness = createHarness("define typewriter.portrait {\n  fade_duration = 5\n}\nscene start\n  Hi.\nend\n", 0, {
       assets: ASSETS,
     });
     await h.ready;

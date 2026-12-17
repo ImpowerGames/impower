@@ -10,20 +10,20 @@ const PICTURES = ["hall", "nova", "rex", "mia", "attic", "cellar"];
 const SOUNDS = ["chime", "theme", "storm"];
 
 const SOURCE = `${PICTURES.map(
-  (name) => `define ${name} as image with
+  (name) => `define image.${name} {
   src = "https://example.com/${name}.png"
-end
+}
 `,
 ).join("\n")}
 ${SOUNDS.map(
-  (name) => `define ${name} as audio with
+  (name) => `define audio.${name} {
   src = "https://example.com/${name}.mp3"
-end
+}
 `,
 ).join("\n")}
-define assets as config with
+define config.assets {
   predict_distance = 3
-end
+}
 
 scene start
   [[show backdrop hall]]

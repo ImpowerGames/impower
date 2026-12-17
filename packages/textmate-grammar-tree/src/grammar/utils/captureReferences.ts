@@ -8,6 +8,16 @@ export const hasCaptureReferences = (name: unknown): name is string => {
   return CAPTURE_REFERENCE.test(name);
 };
 
+export const captureReferenceIndices = (name: unknown): number[] => {
+  if (typeof name !== "string") {
+    return [];
+  }
+  CAPTURE_REFERENCE.lastIndex = 0;
+  return Array.from(name.matchAll(CAPTURE_REFERENCE), ([, plain, cased]) =>
+    parseInt(plain ?? cased!, 10),
+  );
+};
+
 export const expandCaptureReferences = (
   template: string,
   captures: ArrayLike<string | undefined>,

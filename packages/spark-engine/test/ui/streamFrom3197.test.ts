@@ -7,13 +7,13 @@ const FROM = "data-stream-from";
 
 const ORIGIN = "data-stream-origin";
 
-const source = (settings: string, lines: string, styles = "") => `define MIA as character with
+const source = (settings: string, lines: string, styles = "") => `define character.MIA {
   name = "MIA"
-end
+}
 
-define SAM as character with
+define character.SAM {
   name = "SAM"
-end
+}
 
 layout phone {
   handset {
@@ -30,22 +30,22 @@ layout phone {
   }
 }
 
-style draft {
-  @hide { opacity = 0 }
+define style.draft {
+  (@hide) { opacity = 0 }
 }
 
-style bubble {
-  transition-property = opacity, translate, layout
-  transition-duration = 0.38s
-  @initial { opacity = 0; translate = 0 12px }
-  @hide { opacity = 0; transition-duration = 0.22s }
+define style.bubble {
+  transition_property = "opacity, translate, layout"
+  transition_duration = "0.38s"
+  (@initial) { opacity = 0, translate = "0 12px" }
+  (@hide) { opacity = 0, transition_duration = "0.22s" }
 }
 
 ${styles}
 
-stream phone {
-  advance = auto
-  pause = 0.2s
+define stream.phone {
+  advance = "auto"
+  pause = "0.2s"
 ${settings}
 }
 
@@ -160,7 +160,7 @@ describe("the order of a `#from` entry's move with a renderer that reports motio
   test("at a clear the draft's place is kept at the click and the entry's travel from the draft goes to the player with the carried entries in the swap sent at the click; the next line starts after the move", async () => {
     const h = await startHeld(
       source(
-        "  clear = run\n  carry = 1",
+        '  clear = "run"\n  carry = 1',
         `
 MIA [receive]: one
 MIA [receive]: two
@@ -221,7 +221,7 @@ MIA [receive]: two >
   test("a reply followed by `[[close phone]]`: the entry travels, and the layout's close starts after the move ends", async () => {
     const h = await startHeld(
       source(
-        "  clear = run",
+        '  clear = "run"',
         `
 MIA [receive]: one
 SAM [send]: reply >
@@ -246,8 +246,8 @@ MIA: later
   });
 });
 
-const PHONE_HIDE = `style phone {
-  @hide { opacity = 0 }
+const PHONE_HIDE = `define style.phone {
+  (@hide) { opacity = 0 }
 }`;
 
 const presenceOf = (h: Harness, presence: "show" | "hide", ids: readonly string[]) =>
@@ -275,6 +275,118 @@ async function pressHeld(h: Harness) {
 }
 
 describe("a `#from` entry's appearance, a close's own exit and a click (I-3197)", () => {
+  test("a picture held in a layout that closes while its entry travels is neither saved nor passed to the layout that replaces it (#3541)", async () => {
+    const script = `define image.SEAL {
+  src = "https://example.com/seal.svg"
+}
+
+define image.PLAIN {
+  src = "https://example.com/plain.svg"
+}
+
+define style.emblem { image = "PLAIN" }
+
+${source(
+  '  clear = "run"',
+  `
+MIA [receive]: one
+[[show emblem SEAL]]
+SAM [send]: reply >
+[[close phone]] [[open phone]] MIA [receive]: later
+`,
+).replace("  handset {", "  emblem { image }\n  handset {")}`;
+    const h = await startHeld(script, "reply");
+    const held = () => JSON.stringify(ui(h)._state.styleImage ?? {});
+    expect(held()).toContain("SEAL");
+    const leaving = ui(h)._mountedLayouts.get("phone").element;
+    await pressHeld(h);
+    expect(ui(h).attached(leaving)).toBe(true);
+    expect(ui(h)._mountedLayouts.get("phone").element === leaving).toBe(false);
+    expect(held()).not.toContain("SEAL");
+    expect(JSON.stringify(JSON.parse(h.game.save()).modules.ui)).not.toContain("SEAL");
+  });
+
+  test("a layout that closes while its entry travels neither refills nor records the picture of the layout that replaces it (#3541)", async () => {
+    const script = `define image.SEAL {
+  src = "https://example.com/seal.svg"
+}
+
+define image.PLAIN {
+  src = "https://example.com/plain.svg"
+}
+
+layout holder { emblem { image } }
+
+define style.emblem { image = "PLAIN" }
+
+${source(
+  '  clear = "run"',
+  `
+MIA [receive]: one
+[[show emblem SEAL]]
+SAM [send]: reply >
+[[close phone]] [[open phone]] MIA [receive]: later
+`,
+)
+  .replace("  handset {", "  emblem { image }\n  handset {")
+  .replace("  [[open phone]]\n", "  [[open phone]] [[open holder]]\n")}`;
+    const h = await startHeld(script, "reply");
+    const leaving = ui(h)._mountedLayouts.get("phone").element;
+    const emblem = ui(h).findIds("emblem").find((id: string) => id.startsWith(`${leaving.id}-`));
+    await pressHeld(h);
+    expect(ui(h).attached(leaving)).toBe(true);
+    const cleared = [...(ui(h)._state.pictureCleared ?? [])];
+    expect(cleared).toHaveLength(1);
+    h.game.connection.receive({
+      jsonrpc: "2.0",
+      method: "ui/style-image",
+      params: { element: emblem, image: "PLAIN" },
+    } as any);
+    await flushMicrotasks(20);
+    expect(ui(h)._state.pictureCleared).toEqual(cleared);
+    ui(h).recordNamedStyleImages();
+    expect(ui(h)._state.styleImage?.[emblem]).toBeUndefined();
+  });
+
+  test("a layout that closes while its entry travels keeps no style picture record from a report the player sends meanwhile (#3541)", async () => {
+    const script = `define image.SEAL {
+  src = "https://example.com/seal.svg"
+}
+
+define image.PLAIN {
+  src = "https://example.com/plain.svg"
+}
+
+layout holder { emblem { image } }
+
+define style.emblem { image = "PLAIN" }
+
+${source(
+  '  clear = "run"',
+  `
+MIA [receive]: one
+[[show emblem SEAL]]
+SAM [send]: reply >
+[[close phone]] MIA: away >
+`,
+)
+  .replace("  handset {", "  emblem { image }\n  handset {")
+  .replace("  [[open phone]]\n", "  [[open phone]] [[open holder]]\n")}`;
+    const h = await startHeld(script, "reply");
+    const leaving = ui(h)._mountedLayouts.get("phone").element;
+    const emblem = ui(h).findIds("emblem").find((id: string) => id.startsWith(`${leaving.id}-`));
+    await pressHeld(h);
+    expect(ui(h).attached(leaving)).toBe(true);
+    expect(ui(h)._state.styleImage?.[emblem]).toBeUndefined();
+    h.game.connection.receive({
+      jsonrpc: "2.0",
+      method: "ui/style-image",
+      params: { element: emblem, image: "PLAIN" },
+    } as any);
+    await flushMicrotasks(20);
+    expect(ui(h)._state.styleImage?.[emblem]).toBeUndefined();
+  });
+
   test("with no clear the entry's `@show` starts with its move rather than after it", async () => {
     const h = await startHeld(
       source(
@@ -297,7 +409,7 @@ MIA [receive]: two >
   test("a close with a styled exit starts its `@hide` after the move, and the next line waits for it", async () => {
     const h = await startHeld(
       source(
-        "  clear = run",
+        '  clear = "run"',
         `
 MIA [receive]: one
 SAM [send]: reply >
@@ -328,7 +440,7 @@ MIA: later
   test("a click while the close's `@hide` plays closes the layout at once", async () => {
     const h = await startHeld(
       source(
-        "  clear = run",
+        '  clear = "run"',
         `
 MIA [receive]: one
 SAM [send]: reply >
@@ -353,7 +465,7 @@ MIA: later
   test("a click during the move before a close closes the layout at once", async () => {
     const h = await startHeld(
       source(
-        "  clear = run",
+        '  clear = "run"',
         `
 MIA [receive]: one
 SAM [send]: reply >
@@ -375,7 +487,7 @@ MIA: later
   test("a click while the old page leaves ends the leave in the player, keeps the line, and the draft's origin mark is lifted once the leave has played", async () => {
     const h = await startHeld(
       source(
-        "  clear = run",
+        '  clear = "run"',
         `
 MIA [receive]: one
 SAM [send]: reply >
@@ -398,7 +510,7 @@ MIA [receive]: two >
 
 describe("a checkpoint, a step back and the preview with a `#from` entry (I-3197)", () => {
   const SOURCE = source(
-    "  clear = run",
+    '  clear = "run"',
     `
 MIA [receive]: slight problem
 SAM [send]: Anything you can do about it? >

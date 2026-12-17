@@ -38,9 +38,9 @@ function posAt(source: string, needle: string, occurrence = 1) {
 }
 
 describe("provider · define references (D2)", () => {
-  const source = `define raffles as character with
+  const source = `define character.raffles {
   name = "RAFFLES"
-end
+}
 raffles: Hello.
 `;
 
@@ -89,7 +89,7 @@ describe("provider · references through access paths and bindings (I-1969)", ()
   const CHAPTER = "file:///chapter.sd";
   const HELPERS = "file:///helpers.sd";
   const sources: Record<string, string> = {
-    [CAST]: 'define raffles as character with\n  name = "RAFFLES"\nend\ndefine settings with\n  score = 1\nend\n',
+    [CAST]: 'define character.raffles {\n  name = "RAFFLES"\n}\ndefine settings {\n  score = 1\n}\n',
     [CHAPTER]: 'scene chapter\n  {character.raffles.name}\n  {character["raffles"].name}\n  {settings.score}\n  {((character).raffles).name}\nend\n',
     [HELPERS]: "function show(settings)\n  return settings.score\nend\nfunction total()\n  local settings = 2\n  return settings\nend\nfunction other()\n  local settings = 3\n  return settings\nend\nfunction count()\n  local function settings(n)\n    return settings(n - 1)\n  end\n  return settings(2)\nend\nscene local_scene\n  local settings = 4\n  {settings}\nend\n",
   };
@@ -224,8 +224,8 @@ describe("provider · screen/style layer interdependency (D2)", () => {
     image = "bg"
   }
 }
-style backdrop {
-  background-color = black
+define style.backdrop {
+  background_color = "black"
 }
 `;
 

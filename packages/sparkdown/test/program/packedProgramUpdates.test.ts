@@ -73,11 +73,11 @@ const takenBack = (changes: readonly Edit[], source: string): Edit[] => {
 };
 
 const COMPILES_WITHOUT_A_PROGRAM = [
-  "fuzzed single change 59",
   "fuzzed transaction 5",
   "fuzzed transaction 35",
   "fuzzed transaction 43",
-  "fuzzed transaction 68",
+  "fuzzed transaction 89",
+  "fuzzed transaction 94",
   "fuzzed transaction 129",
 ];
 
@@ -166,9 +166,9 @@ describe("an update applied to the previous packed program equals a fresh pack o
 
 const STORY = `store hp = 100
 const LIMIT = 3
-define hero as character with
+define character.hero {
   name = "Hero"
-end
+}
 
 scene start
   First line.
@@ -238,12 +238,12 @@ describe("what an update holds", () => {
   test("a define edited to nest 66 tables deep goes in an update and plays", () => {
     const DEPTH = 66;
     const source = [
-      "define Tree with",
+      "define Tree {",
       "  nested = {}",
-      "end",
-      "define cfg as Tree with",
+      "}",
+      "define Tree.cfg {",
       "  nested = { child = 42 }",
-      "end",
+      "}",
       "scene start",
       "  Hello.",
       "end",

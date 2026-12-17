@@ -7,9 +7,9 @@ import { complete } from "./completionHarness";
 
 const MAIN = "file:///proj/main.sd";
 
-const SOFA = `framing sofa {
-  x = 60%
-  y = 100%
+const SOFA = `define framing.sofa {
+  x = "60%"
+  y = "100%"
   zoom = 1.2
 }
 `;
@@ -68,8 +68,8 @@ describe("framing names complete after at and to (I-2479)", () => {
 
 describe("framing fields complete inside a framing body (I-2479)", () => {
   it("completes x, y and zoom", () => {
-    expect(labels(`framing close {\n  zo@0\n}\n`)).toEqual(["x", "y", "zoom"]);
-    expect(labels(`framing close { x = 10%; y@0 }\n`)).toEqual(expect.arrayContaining(["y", "zoom"]));
+    expect(labels(`define framing.close {\n  zo@0\n}\n`)).toEqual(["x", "y", "zoom"]);
+    expect(labels(`define framing.close { x = "10%", y@0 }\n`)).toEqual(expect.arrayContaining(["y", "zoom"]));
   });
 });
 

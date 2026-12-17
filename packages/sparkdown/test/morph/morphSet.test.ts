@@ -35,8 +35,8 @@ ${talkScript()}
 [[bunny]]
 `;
 
-const MOVE_NOSE = "      nose {\n        translate = 0 -2px\n      }\n";
-const movingNose = (script: string, state: string) => script.replace(`        state = ${state}\n      }\n`, `        state = ${state}\n      }\n${MOVE_NOSE}`);
+const MOVE_NOSE = '      nose {\n        translate = "0 -2px"\n      }\n';
+const movingNose = (script: string, state: string) => script.replace(`        state = "${state}"\n      }\n`, `        state = "${state}"\n      }\n${MOVE_NOSE}`);
 
 async function bakeRef(text: string, svg?: string): Promise<MorphArtifact> {
   const program = compile(text, svg ? { svg } : {});
@@ -76,8 +76,8 @@ describe("morphs that drive different groups play together", () => {
   test("the key covers the set: changing either morph's recipe changes it, retiming either does not", () => {
     const key = (text: string) => compile(text).morphs!.variants["bunny"]![0]!.key;
     const base = key(SCRIPT);
-    expect(key(`${blinkScript("  fallback = cut\n")}\n${talkScript()}\n[[bunny]]\n`)).not.toBe(base);
-    expect(key(`${blinkScript()}\n${talkScript("  fallback = cut\n")}\n[[bunny]]\n`)).not.toBe(base);
+    expect(key(`${blinkScript('  fallback = "cut"\n')}\n${talkScript()}\n[[bunny]]\n`)).not.toBe(base);
+    expect(key(`${blinkScript()}\n${talkScript('  fallback = "cut"\n')}\n[[bunny]]\n`)).not.toBe(base);
     expect(key(`${blinkScript()}\n${talkScript("  timing {\n    duration = 2\n  }\n")}\n[[bunny]]\n`)).toBe(base);
   });
 
@@ -179,9 +179,9 @@ describe("morphs that drive different groups play together", () => {
 
 describe("morphs that overlap keep the image still", () => {
   const cases: [string, string, string[], string[], string[]][] = [
-    ["drive the same group", `${blinkScript()}\n${blinkScript().replace("morph blink", "morph squint")}\n[[bunny]]\n`, ["eyes"], [], ["eyeball-white-left", "eyelash-left", "pupil-left"]],
+    ["drive the same group", `${blinkScript()}\n${blinkScript().replace("morph.blink", "morph.squint")}\n[[bunny]]\n`, ["eyes"], [], ["eyeball-white-left", "eyelash-left", "pupil-left"]],
     ["move the same label", `${movingNose(blinkScript(), "closed")}\n${movingNose(talkScript(), "open")}\n[[bunny]]\n`, [], ["nose"], []],
-    ["name the same clip label", `${blinkScript()}\n${talkScript().replace("        teeth\n", "        teeth\n        pupil-left\n")}\n[[bunny]]\n`, [], [], ["pupil-left"]],
+    ["name the same clip label", `${blinkScript()}\n${talkScript().replace('        "teeth"\n', '        "teeth"\n        "pupil-left"\n')}\n[[bunny]]\n`, [], [], ["pupil-left"]],
   ];
   for (const [what, text, groups, moved, clips] of cases) {
     test(`two morphs that ${what} get a reference each, and the overlap names what they share`, () => {

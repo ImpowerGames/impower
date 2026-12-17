@@ -154,6 +154,13 @@ const NAMED: Record<string, number> = {
   yellowgreen: 0x9acd32,
 };
 
+export const isHexColor = (text: string) => /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(text);
+
+export const isColorKeyword = (text: string) => {
+  const lower = text.toLowerCase();
+  return lower === "transparent" || lower === "currentcolor" || own(NAMED, lower) !== undefined;
+};
+
 const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
 
 export const cssTrim = (text: string) => text.replace(/^[ \t\n\r\f]+|[ \t\n\r\f]+$/g, "");

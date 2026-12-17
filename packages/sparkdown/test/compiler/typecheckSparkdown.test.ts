@@ -155,9 +155,9 @@ end
   });
 
   test("a type the program defines can annotate Luau", () => {
-    const program = compile(`define companion with
+    const program = compile(`define companion {
   trust = 0
-end
+}
 
 scene start(c: companion)
   local other: companion = c

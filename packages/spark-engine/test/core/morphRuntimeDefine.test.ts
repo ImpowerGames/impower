@@ -2,32 +2,32 @@ import { describe, expect, test } from "vitest";
 import { buildDefinesContext } from "@impower/sparkdown/src/compiler/utils/buildContextFromStory";
 import { createHarness } from "../ui/harness/uiTestHarness";
 
-const SRC = `morph blink {
-  method = bend
+const SRC = `define morph.blink {
+  method = "bend"
   layers {
     creases {
-      fallback = scale
+      fallback = "scale"
     }
   }
   keyframes {
-    from {
+    (from) {
       eyes {
-        state = eyes.open
+        state = "eyes.open"
       }
     }
-    50% {
+    (50%) {
       eyes {
         state = 01
       }
     }
-    to {
+    (to) {
       eyes {
-        state = open
+        state = "open"
       }
     }
   }
   timing {
-    iterations = infinite
+    iterations = "infinite"
     iteration_delay_min = 0.2
     iteration_delay_max = 6
   }

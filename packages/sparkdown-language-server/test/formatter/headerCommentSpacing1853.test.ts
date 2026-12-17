@@ -10,7 +10,7 @@ describe("Format Document spaces a header's block comments", () => {
     ["layout   --[[c]]  hud {\n}\n", "layout --[[c]] hud {\n}\n"],
     ["screen   --[[c]]  scr {\n}\n", "screen --[[c]] scr {\n}\n"],
     ["component   --[[c]]  card {\n}\n", "component --[[c]] card {\n}\n"],
-    ["define   --[[c]]  Person with\n  name = \"a\"\nend\n", "define --[[c]] Person with\n  name = \"a\"\nend\n"],
+    ["define   --[[c]]  Person {\n  name = \"a\"\n}\n", "define --[[c]] Person {\n  name = \"a\"\n}\n"],
     ["export type function   --[[c]]  Keys<T>(t) return t end\n", "export type function --[[c]] Keys<T>(t) return t end\n"],
   ])("%j formats to one space on each side of the comment", (source, expected) => {
     expect(formatSource(source)).toBe(expected);

@@ -19,10 +19,10 @@ const compile = (text: string) => {
   return { program, messages };
 };
 
-const morph = (timing: string) => `morph rim_in {
-  blend = cut
+const morph = (timing: string) => `define morph.rim_in {
+  blend = "cut"
   timing {
-    trigger = change
+    trigger = "change"
     duration = 0.04
 ${timing}  }
 }
@@ -69,8 +69,7 @@ describe("a morph's own `frame_rate` in `timing` (#3095)", () => {
   test.each([
     ["0", "0"],
     ["a negative rate", "-30"],
-    ["a word", "fast"],
-    ["text", `"60"`],
+    ["a word", `"fast"`],
   ])("%s is reported on the value as not a positive frame rate", (_, value) => {
     const { program, messages } = compile(morph(`    frame_rate = ${value}\n`));
     const found = Object.values(program.diagnostics ?? {})

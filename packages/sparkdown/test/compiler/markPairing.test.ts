@@ -250,24 +250,163 @@ describe("a backtick run is raw only where a run of its own length closes it", (
   });
 });
 
-describe("a styling mark commits to its span on its line in both grammar engines", () => {
-  test("a mark with text after it and no closer styles the rest of the line", async () => {
-    expect(await readings("Go *far away")).toEqual(both("Go [bold: far away]"));
+describe("a styling mark opens a span only where its closer follows on its line, in both grammar engines", () => {
+  test("a mark that no closer follows is text", async () => {
+    expect(await readings("Go *far away")).toEqual(both("Go *far away"));
+    expect(await readings("Visit http://example.com today.")).toEqual(both("Visit http://example.com today."));
+    expect(await readings("It is -5 degrees")).toEqual(both("It is -5 degrees"));
+    expect(await readings("http://a.com and http://b.com")).toEqual(both("http://a.com and http://b.com"));
+    expect(await choiceReadings("Go *far")).toEqual(both("Go *far"));
   });
 
-  test("a span closes before a beat break and leaves its closer after the break as text", async () => {
-    expect(await readings("*First > second*")).toEqual(both("[bold: First] > second*"));
-    expect(await readings("*First >> second*")).toEqual(both("[bold: First] >> second*"));
+  test("a closer after a beat break is text, and so is its opener", async () => {
+    expect(await readings("*First > second*")).toEqual(both("*First > second*"));
+    expect(await readings("*First >> second*")).toEqual(both("*First >> second*"));
+    expect(await readings("*First* > *second*")).toEqual(both("[bold: First] > [bold: second]"));
   });
 
-  test("a span closes before a chain mark", async () => {
-    expect(await readings("A *x \\ y* z")).toEqual(both("A [bold: x] \\ y* z"));
+  test("a closer after a chain mark is text, and so is its opener", async () => {
+    expect(await readings("A *x \\ y* z")).toEqual(both("A *x \\ y* z"));
   });
 
-  test("a span closes before a line comment, a tag and an arrow", async () => {
-    expect(await readings("A *a // comment")).toEqual(both("A [bold: a] // comment"));
-    expect(await readings("A *a # tag")).toEqual(both("A [bold: a] # tag"));
-    expect(await readings("A *a -> next")).toEqual(both("A [bold: a] -> next"));
+  test("a closer after a line comment, a tag or an arrow closes nothing", async () => {
+    expect(await readings("A *a // comment*")).toEqual(both("A *a // comment*"));
+    expect(await readings("A *a # tag*")).toEqual(both("A *a # tag*"));
+    expect(await readings("A *a -> next*")).toEqual(both("A *a -> next*"));
+  });
+
+  test("a closer pairs with the nearest opener of its mark before it", async () => {
+    expect(await readings("A *a *b* c* d")).toEqual(both("A *a [bold: b] c* d"));
+    expect(await readings("A **a **b** c")).toEqual(both("A **a [bold: b] c"));
+    expect(await readings("A **a *b* c** d")).toEqual(both("A **a [bold: b] c** d"));
+    expect(await readings("A **a *b** c* d")).toEqual(both("A **a [bold: b** c] d"));
+    expect(await choiceReadings("Go **a *b** c* now")).toEqual(both("Go **a [bold: b** c] now"));
+  });
+
+  test("a URL's slashes and a minus sign open no span, so a span around them closes where written", async () => {
+    expect(await readings("A //Visit http://example.com today// b")).toEqual(both("A [italic: Visit http://example.com today] b"));
+    expect(await readings("A -It is -5 degrees- b")).toEqual(both("A [strike: It is -5 degrees] b"));
+    expect(await readings("A --It is -5 degrees-- b")).toEqual(both("A [strike: It is -5 degrees] b"));
+    expect(await choiceReadings("Go /to http://a.com/ now")).toEqual(both("Go [italic: to http://a.com] now"));
+    expect(await readings("A -It is -.5 degrees- b")).toEqual(both("A [strike: It is -.5 degrees] b"));
+    expect(await readings("A -5- and --5-- b")).toEqual(both("A -5- and --5-- b"));
+  });
+
+  test("slashes after a run of colons open a span, so italic nests inside shaky text", async () => {
+    expect(await readings("A ::/word/:: b")).toEqual(both("A [italic shaky: word] b"));
+  });
+
+  test("a nested italic holds no opener of the span around it, as every other nested span does", async () => {
+    expect(await readings("A */a *b/* c")).toEqual(both("A *[italic: a *b]* c"));
+    expect(await readings("A *_a *b_* c")).toEqual(both("A *[underline: a *b]* c"));
+  });
+
+  test("a span's scan reads a word past ASCII whole, so an arm's end inside it ends nothing", async () => {
+    expect(await readings("cycle | *a caféend b* | c end")).toEqual(both("cycle | [bold: a caféend b] | c end"));
+  });
+
+  test("an index follows only a name or a parenthetical, so a bracket after a number or a literal ends the interpolation and the marks are text", async () => {
+    expect(await readings("A *a {[1] > b} c*")).toEqual(both("A *a {[1] > b} c*"));
+    expect(await readings("A *a {1[2] > b} c*")).toEqual(both("A *a {1[2] > b} c*"));
+    expect(await readings("A *a {true[1] > b} c*")).toEqual(both("A *a {true[1] > b} c*"));
+    expect(await readings("A *a {t[1]} c* d")).toEqual(both("A [bold: a {t[1]} c] d"));
+    expect(await readings("A *a {f(x)[1]} c* d")).toEqual(both("A [bold: a {f(x)[1]} c] d"));
+  });
+
+  test("a number's tail, `new`, an arrow or a colon outside a method call opens no index, so the marks around it are text", async () => {
+    expect(await readings("A *a {1e2[1] > b} c*")).toEqual(both("A *a {1e2[1] > b} c*"));
+    expect(await readings("A *a {0x1[1] > b} c*")).toEqual(both("A *a {0x1[1] > b} c*"));
+    expect(await readings("A *a {new Foo[1] > b} c*")).toEqual(both("A *a {new Foo[1] > b} c*"));
+    expect(await readings("A *a {-> foo[1] > b} c*")).toEqual(both("A *a {-> foo[1] > b} c*"));
+    expect(await readings("A *a {:b[1] > c} d*")).toEqual(both("A *a {:b[1] > c} d*"));
+    expect(await readings("A *a {: (x > b) > c} d*")).toEqual(both("A *a {: (x > b) > c} d*"));
+    expect(await readings("A *a {x:upper()} c* d")).toEqual(both("A [bold: a {x:upper()} c] d"));
+  });
+
+  test("a number is read whole, as Luau reads it, so no part of it opens an index", async () => {
+    for (const number of ["1e+_1", "1e-_1", ".5e+_1", "0b1e+_1", "0_b1e+_1", "1.e+_1", "1_e+_1", "1_.e+_1", "1_._1", "1_._", "1_.e1", "1_._e1", "1e+1_._1"]) {
+      const line = `A *a {${number}[1] > b} c*`;
+      expect(await readings(line)).toEqual(both(line));
+    }
+    expect(await readings("A *a {1e+_1:nil(1 > b) > c} d*")).toEqual(both("A *a {1e+_1:nil(1 > b) > c} d*"));
+    expect(await readings("A *a {1_000.5e+_1 + 0x_ff + 0b1_0} c* d")).toEqual(both("A [bold: a {1_000.5e+_1 + 0x_ff + 0b1_0} c] d"));
+  });
+
+  test("a method's name is no literal, as Luau reads it, so `:true(` opens no call", async () => {
+    for (const literal of ["true", "false", "nil"]) {
+      const line = `Look for *a {x, y:${literal}(1 > b) > c} d*`;
+      expect(await readings(line)).toEqual(both(line));
+    }
+    expect(await readings("Look for *a {x, y:upper(1)} c* d")).toEqual(both("Look for [bold: a {x, y:upper(1)} c] d"));
+  });
+
+  test("a color call in a Luau string ends inside the string, so a span over it closes at its own closer", async () => {
+    expect(await readings('A *a {"rgb(1"} c* )')).toEqual(both('A [bold: a {"rgb(1"} c] )'));
+    expect(await readings("A *a {'hsl(1'} c* )")).toEqual(both("A [bold: a {'hsl(1'} c] )"));
+    expect(await readings("A *a {`rgba(1`} c* )")).toEqual(both("A [bold: a {`rgba(1`} c] )"));
+    expect(await readings("A *a {[[hsla(1]]} c* )")).toEqual(both("A [bold: a {[[hsla(1]]} c] )"));
+    expect(await readings('A *a {("rgb(1") } c*')).toEqual(both('A [bold: a {("rgb(1") } c]'));
+    expect(await readings('cycle | *a {"rgb(1"} c* ) | b end')).toEqual(both('cycle | [bold: a {"rgb(1"} c] ) | b end'));
+    expect(await choiceReadings("Go *a {[[rgb(1]]} c* )")).toEqual(both("Go [bold: a {[[rgb(1]]} c] )"));
+  });
+
+  test("a closed color call in a Luau string still reads as a color", () => {
+    const source = displayScript('A {"rgb(1, 2, 3)"} and {"hsla(1, 2%, 3%, 0.5)"}');
+    const colors: string[] = [];
+    const cursor = parseSource(source).cursor();
+    do {
+      if (cursor.name === "RGBColor" || cursor.name === "HSLColor") colors.push(source.slice(cursor.from, cursor.to));
+    } while (cursor.next());
+    expect(colors).toEqual(["rgb(1, 2, 3)", "hsla(1, 2%, 3%, 0.5)"]);
+  });
+
+  test("an escaped mark of a span's own kind is the span's text", async () => {
+    expect(await readings("A *a \\*b c* d")).toEqual(both("A [bold: a *b c] d"));
+    expect(await readings("A **a \\*b c** d")).toEqual(both("A [bold: a *b c] d"));
+  });
+
+  test("a nested span of a longer run holds a shorter run of its own mark as text", async () => {
+    expect(await readings("A /x **a* b**/ y")).toEqual(both("A [italic: x ][bold italic: a* b] y"));
+  });
+
+  test("an escaped closing bracket inside a suppression is the span's text", async () => {
+    expect(await choiceReadings("Go [a *b \\] c*] now")).toEqual(both("Go [a [bold: b ] c]] now"));
+  });
+
+  test("a span closes across an interpolation whose end the scan can tell, and its marks are text across one it cannot", async () => {
+    expect(await readings("A *{f(x)}* b")).toEqual(both("A [bold: {f(x)}] b"));
+    expect(await readings("A *{t[1] .. \"s\"}* b")).toEqual(both("A [bold: {t[1] .. \"s\"}] b"));
+    expect(await readings("A *{{x}}* b")).toEqual(both("A [bold: {{x}}] b"));
+    expect(await readings("A *{if a then b else c}* b")).toEqual(both("A *{if a then b else c}* b"));
+    expect(await readings("A *a {) > b} c*")).toEqual(both("A *a {) > b} c*"));
+    expect(await readings("A *a {{x} > b} c*")).toEqual(both("A *a {{x} > b} c*"));
+    expect(await readings("A *a {\"}\"} c* b")).toEqual(both("A *a {\"}\"} c* b"));
+    expect(await readings("A *a /{x}/ b* c")).toEqual(both("A [bold: a ][bold italic: {x}][bold:  b] c"));
+    expect(await readings("A *a /{f(x)}/ b* c")).toEqual(both("A [bold: a /{f(x)}/ b] c"));
+  });
+
+  test("in choice text a span closes across an interpolation the choice text keeps whole, however deep its tables", async () => {
+    expect(await choiceReadings("Go *far {#{{{{1}}}}} away* now")).toEqual(both("Go [bold: far {#{{{{1}}}}} away] now"));
+    expect(await choiceReadings("Go *a {\"}\"} c* now")).toEqual(both("Go [bold: a {\"}\"} c] now"));
+    expect(await choiceReadings("Go *a {) /*c*/ > b} c* now")).toEqual(both("Go *a {) > b} c* now"));
+  });
+
+  test("a span closes before a span of another mark that it holds could close, which is text", async () => {
+    expect(await readings("A *a /b* c/ d")).toEqual(both("A [bold: a /b] c/ d"));
+    expect(await readings("A /a *b/ c* d")).toEqual(both("A [italic: a *b] c* d"));
+    expect(await choiceReadings("Go *a /b* c/ now")).toEqual(both("Go [bold: a /b] c/ now"));
+  });
+
+  test("a span holds a closed span of another mark, and an unclosed mark inside it is text", async () => {
+    expect(await readings("A */x/* b")).toEqual(both("A [bold italic: x] b"));
+    expect(await readings("A *a /b/ c* d")).toEqual(both("A [bold: a ][bold italic: b][bold:  c] d"));
+    expect(await readings("A *a _b c* d")).toEqual(both("A [bold: a _b c] d"));
+    expect(await choiceReadings("Go */x/* now")).toEqual(both("Go [bold italic: x] now"));
+    expect(await choiceReadings("Go [*/x/*] now")).toEqual(both("Go [[bold italic: x]] now"));
+  });
+
+  test("a span inside a span holds no span itself", async () => {
+    expect(await readings("A */_x_/* b")).toEqual(both("A *[italic underline: x]* b"));
   });
 
   test("a bar or a `..` outside an alternator is text inside a span", async () => {
@@ -277,17 +416,20 @@ describe("a styling mark commits to its span on its line in both grammar engines
     expect(await choiceReadings("Choose *A | B* now")).toEqual(both("Choose [bold: A | B] now"));
   });
 
-  test("a span in an alternator's arm closes before the arm's bar and the closing glue", async () => {
-    expect(await readings("x .. cycle|*a|b .. y")).toEqual(both("x .. cycle|[bold: a]|b .. y"));
-    expect(await readings("x .. cycle|a|*b c|d .. y")).toEqual(both("x .. cycle|a|[bold: b c]|d .. y"));
-    expect(await readings("x .. cycle|a|*b c .. y")).toEqual(both("x .. cycle|a|[bold: b c] .. y"));
-    expect(await readings("x .. cycle|/a b|c .. y")).toEqual(both("x .. cycle|[italic: a b]|c .. y"));
-    expect(await choiceReadings("Go .. cycle|*a|b .. now")).toEqual(both("Go .. cycle|[bold: a]|b .. now"));
+  test("a span in an alternator's arm closes before the arm's bar and the closing glue, and a mark no closer follows there is text", async () => {
+    expect(await readings("x .. cycle|*a*|b .. y")).toEqual(both("x .. cycle|[bold: a]|b .. y"));
+    expect(await readings("x .. cycle|a|*b c*|d .. y")).toEqual(both("x .. cycle|a|[bold: b c]|d .. y"));
+    expect(await readings("x .. cycle|*a|b* .. y")).toEqual(both("x .. cycle|*a|b* .. y"));
+    expect(await readings("x .. cycle|a|*b c .. y*")).toEqual(both("x .. cycle|a|*b c .. y*"));
+    expect(await readings("x .. cycle|/a b|c/ .. y")).toEqual(both("x .. cycle|/a b|c/ .. y"));
+    expect(await choiceReadings("Go .. cycle|*a*|b .. now")).toEqual(both("Go .. cycle|[bold: a]|b .. now"));
+    expect(await choiceReadings("Go .. cycle|*a|b* .. now")).toEqual(both("Go .. cycle|*a|b* .. now"));
   });
 
   test("a span in a one-line alternator's arm closes before the arm's bar and the alternator's end, and a `..` there is text", async () => {
-    expect(await readings("cycle | a | *b end")).toEqual(both("cycle | a | [bold: b] end"));
-    expect(await readings("cycle | *a | b end")).toEqual(both("cycle | [bold: a] | b end"));
+    expect(await readings("cycle | a | *b* end")).toEqual(both("cycle | a | [bold: b] end"));
+    expect(await readings("cycle | *a | b* end")).toEqual(both("cycle | *a | b* end"));
+    expect(await readings("cycle | a | *b end")).toEqual(both("cycle | a | *b end"));
     expect(await readings("cycle | *one .. two* | b end")).toEqual(both("cycle | [bold: one .. two] | b end"));
   });
 
@@ -318,8 +460,12 @@ describe("a styling mark commits to its span on its line in both grammar engines
     expect(await readings("A *> b")).toEqual(both("A *> b"));
   });
 
-  test("a dash opens only alone, so an em-dash and an arrow stay text", async () => {
+  test("one or two dashes open a span, so an em-dash, three dashes and an arrow stay text", async () => {
     expect(await readings("Wait -- no --stop")).toEqual(both("Wait -- no --stop"));
+    expect(await readings("A --struck-- b")).toEqual(both("A [strike: struck] b"));
+    expect(await readings("A word--word -- and ---x--- b")).toEqual(both("A word--word -- and ---x--- b"));
+    expect(await readings("A -a-- b-")).toEqual(both("A [strike: a-- b]"));
+    expect(await choiceReadings("Go --struck-- now")).toEqual(both("Go [strike: struck] now"));
   });
 
   test("a slash before a star opens a block comment and no span", async () => {
@@ -336,18 +482,20 @@ describe("a styling mark commits to its span on its line in both grammar engines
     expect(await readingsOf(source, "//italic// now")).toEqual(both("[italic: italic] now"));
   });
 
-  test("a span closes before the glue that ends its line, with the space before it", async () => {
-    expect(await readings("A _hello ..")).toEqual(both("A [underline: hello] .."));
-    expect(await readings("A -hello ..")).toEqual(both("A [strike: hello] .."));
-    expect(await readings("A _hello..")).toEqual(both("A [underline: hello].."));
+  test("glue that ends a line ends the text a span's closer is looked for in", async () => {
+    expect(await readings("A _hello ..")).toEqual(both("A _hello .."));
+    expect(await readings("A -hello ..")).toEqual(both("A -hello .."));
+    expect(await readings("A _hello_ ..")).toEqual(both("A [underline: hello] .."));
+    expect(await readings("A _hello_..")).toEqual(both("A [underline: hello].."));
   });
 
   test.each([
-    ["It is \\-5 degrees", "It is -5 degrees"],
-    ["A :\\-) smile", "A :-) smile"],
-    ["INT.\\/EXT. INTERCUT", "INT./EXT. INTERCUT"],
-    ["Visit http:\\//example.com now", "Visit http://example.com now"],
-  ])("an escaped mark shows as itself and opens no span: %s", async (line, reading) => {
+    ["A \\*b* c", "A *b* c"],
+    ["A \\-b- c", "A -b- c"],
+    ["A \\/b/ c", "A /b/ c"],
+    ["A \\_b_ c", "A _b_ c"],
+    ["A \\~~b~~ c", "A ~~b~~ c"],
+  ])("an escaped mark shows as itself and opens no span where its closer follows: %s", async (line, reading) => {
     expect(await readings(line)).toEqual(both(reading));
   });
 

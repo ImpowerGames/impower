@@ -10,9 +10,9 @@ const BOX = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width
 
 const FILES = [{ uri: "inmemory:///ui_box.svg", type: "image", name: "ui_box", ext: "svg", data: BOX }];
 
-const SOURCE = `define hero as character with
+const SOURCE = `define character.hero {
   name = "HERO"
-end
+}
 
 layout card {
   box {
@@ -20,13 +20,13 @@ layout card {
   }
 }
 
-style box {
-  position = absolute
+define style.box {
+  position = "absolute"
   top = 0
   left = 0
-  width = 240px
-  height = 240px
-  image = ui_box
+  width = "240px"
+  height = "240px"
+  image = "ui_box"
 }
 
 scene start

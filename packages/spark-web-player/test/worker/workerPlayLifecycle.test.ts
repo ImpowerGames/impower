@@ -10,9 +10,9 @@ import { StartPlayMessage } from "../../src/main/workers/messages/StartPlayMessa
 import { StopPlayMessage } from "../../src/main/workers/messages/StopPlayMessage";
 import { createPlayerHarness, MAIN_URI, settle } from "./playerHarness";
 
-const SOURCE = `define SPRITE_A as image with
+const SOURCE = `define image.SPRITE_A {
   src = "https://example.com/a.png"
-end
+}
 
 
 
@@ -530,9 +530,10 @@ describe("PLAY pressed again while STOP waits for its frames", () => {
       expect(await h.controller.startGameAndApp()).toBe(true);
       await settle(10);
 
+      const asked = frames.length;
       const stopped = h.controller.stopGame("quit");
-      for (let i = 0; i < 100 && frames.length === 0; i++) await settle(2);
-      expect(frames.length).toBe(1);
+      for (let i = 0; i < 100 && frames.length === asked; i++) await settle(2);
+      expect(frames.length).toBe(asked + 1);
       h.toEditor.length = 0;
       h.workspace.selections.length = 0;
       expect(await h.controller.startGameAndApp()).toBe(true);

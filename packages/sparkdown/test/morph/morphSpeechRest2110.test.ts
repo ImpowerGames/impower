@@ -18,32 +18,32 @@ ${square("lips mouth.closed", "m-closed", 45)}
 ${square("lips mouth.teeth", "m-teeth", 60)}
 </svg>`;
 
-const TALK_SMILE = `morph talk_smile {
-  blend = cut
+const TALK_SMILE = `define morph.talk_smile {
+  blend = "cut"
   rest {
     mouth {
-      state = teeth
+      state = "teeth"
     }
   }
   keyframes {
-    from {
+    (from) {
       mouth {
-        state = closed
+        state = "closed"
       }
     }
-    50% {
+    (50%) {
       mouth {
-        state = open
+        state = "open"
       }
     }
-    to {
+    (to) {
       mouth {
-        state = closed
+        state = "closed"
       }
     }
   }
   timing {
-    trigger = speech
+    trigger = "speech"
     duration = 0.16
   }
 }
@@ -99,7 +99,7 @@ describe("a speech morph's rest in the bake and the still", () => {
   });
 
   test("the same morph with `trigger = appear` keeps its time-based schedule", () => {
-    const program = compile(TALK_SMILE.replace("trigger = speech", "trigger = appear"));
+    const program = compile(TALK_SMILE.replace('trigger = "speech"', 'trigger = "appear"'));
     const timing = program.context!["morph"]!["talk_smile"]["timing"] as MorphTiming;
     expect(new MorphTimeline(timing, () => 0).at(0.08).phase).toBe("playing");
   });

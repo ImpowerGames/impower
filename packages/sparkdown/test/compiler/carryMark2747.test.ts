@@ -94,7 +94,7 @@ describe("`>>` elsewhere on a line", () => {
 });
 
 const CAST = ["RAFFLES", "BUNNY", "ALICE"]
-  .map((name) => `define ${name} as character with\n  name = "${name}"\nend\n`)
+  .map((name) => `define character.${name} {\n  name = "${name}"\n}\n`)
   .join("\n");
 
 describe("the Joining Lines guide's `>>` and tag examples (I-2747)", () => {

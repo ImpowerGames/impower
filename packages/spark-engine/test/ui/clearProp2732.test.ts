@@ -2,21 +2,21 @@ import { describe, expect, test } from "vitest";
 import { Coordinator } from "../../src/game/core/classes/Coordinator";
 import { createHarness, flattenMessages, flushMicrotasks } from "./harness/uiTestHarness";
 
-const SOURCE = `define sky as image with
+const SOURCE = `define image.sky {
   src = "https://example.com/sky.png"
-end
+}
 
-define red as image with
+define image.red {
   src = "https://example.com/red.png"
-end
+}
 
-define hat as image with
+define image.hat {
   src = "https://example.com/hat.png"
-end
+}
 
-define HERO as character with
+define character.HERO {
   name = "HERO"
-end
+}
 
 layout main {
   stage {
@@ -161,13 +161,13 @@ describe("#clear decides which elements empty after their line (I-2732)", () => 
     }
   });
 
-  const SHARED_PREFIX = `define HERO as character with
+  const SHARED_PREFIX = `define character.HERO {
   name = "HERO"
-end
+}
 
-define SKY as image with
+define image.SKY {
   src = "https://example.com/sky.png"
-end
+}
 `;
 
   const SHARED_STORY = `
@@ -539,9 +539,9 @@ end
   });
 
   test("rolling back puts back the text a shared element held through a line that wrote elsewhere, and rolling forward puts back the later line", async () => {
-    const h = createHarness(`define HERO as character with
+    const h = createHarness(`define character.HERO {
   name = "HERO"
-end
+}
 
 layout main {
   textbox {

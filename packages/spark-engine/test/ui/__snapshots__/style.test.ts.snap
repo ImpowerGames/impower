@@ -534,7 +534,6 @@ exports[`style > authored style block content payload 1`] = `
         "corner": "0.25rem",
         "cursor": "pointer",
         "height": "1.25rem",
-        "pointer_events": "auto",
         "transition": "background-color 0.2s ease-in-out, border-color 0.2s ease-in-out, box-shadow 0.2s ease-in-out",
         "width": "1.25rem",
       },
@@ -546,12 +545,9 @@ exports[`style > authored style block content payload 1`] = `
         "flex_direction": "row",
         "gap": "0.5rem",
         "margin_bottom": "0.375rem",
-        "pointer_events": "auto",
         "text_weight": "400",
       },
-      "> :where(#data_widget_control)": {
-        "pointer_events": "inherit",
-      },
+      "pointer_events": "auto",
     },
     "choice": {
       "$name": "choice",
@@ -657,7 +653,6 @@ exports[`style > authored style block content payload 1`] = `
       "height": "100%",
       "inset": "0",
       "object_fit": "contain",
-      "pointer_events": "auto",
       "position": "absolute",
       "width": "100%",
     },
@@ -681,7 +676,7 @@ exports[`style > authored style block content payload 1`] = `
         "color": "black",
         "font_size": "3cqh",
       },
-      "@screen-size(sm)": {
+      "@screen_size(sm)": {
         "width": "100%",
       },
       "height": "100%",
@@ -843,11 +838,6 @@ exports[`style > authored style block content payload 1`] = `
       "$name": "file_input",
       "$type": "style",
       "&:where(:not(label)), > :where(.control)": {
-        "@disabled": {
-          "cursor": "not-allowed",
-          "opacity": "0.5",
-          "pointer_events": "none",
-        },
         "@file_button": {
           "@hovered": {
             "background_color": "slate_60",
@@ -1151,7 +1141,6 @@ exports[`style > authored style block content payload 1`] = `
       "display": "block",
       "inset": "0",
       "isolation": "isolate",
-      "pointer_events": "auto",
       "position": "absolute",
       "will_change": "transform",
     },
@@ -1227,7 +1216,6 @@ exports[`style > authored style block content payload 1`] = `
         "corner": "0.25rem",
         "height": "3.125rem",
         "padding": "0.75rem 1rem",
-        "pointer_events": "auto",
         "text_color": "slate_90",
         "text_leading": "1.5",
         "transition": "all 0.2s ease-in-out",
@@ -1238,13 +1226,10 @@ exports[`style > authored style block content payload 1`] = `
           "margin_top": "0.25rem",
         },
         "margin_bottom": "0.375rem",
-        "pointer_events": "auto",
         "text_weight": "400",
         "width": "100%",
       },
-      "> :where(#data_widget_control)": {
-        "pointer_events": "inherit",
-      },
+      "pointer_events": "auto",
     },
     "inserted": {
       "$name": "inserted",
@@ -1571,7 +1556,6 @@ exports[`style > authored style block content payload 1`] = `
       "display": "block",
       "inset": "0",
       "isolation": "isolate",
-      "pointer_events": "auto",
       "position": "absolute",
       "will_change": "transform",
     },
@@ -1725,7 +1709,6 @@ exports[`style > authored style block content payload 1`] = `
     "option": {
       "$name": "option",
       "$type": "style",
-      "pointer_events": "auto",
     },
     "ordered_list": {
       "$name": "ordered_list",
@@ -1880,7 +1863,6 @@ exports[`style > authored style block content payload 1`] = `
         "corner": "50%",
         "cursor": "pointer",
         "height": "1.25rem",
-        "pointer_events": "auto",
         "transition": "all 0.2s ease-in-out",
         "width": "1.25rem",
       },
@@ -1892,12 +1874,9 @@ exports[`style > authored style block content payload 1`] = `
         "flex_direction": "row",
         "gap": "0.5rem",
         "margin_bottom": "0.375rem",
-        "pointer_events": "auto",
         "text_weight": "400",
       },
-      "> :where(#data_widget_control)": {
-        "pointer_events": "inherit",
-      },
+      "pointer_events": "auto",
     },
     "row": {
       "$name": "row",
@@ -1908,12 +1887,6 @@ exports[`style > authored style block content payload 1`] = `
     "screen": {
       "$name": "screen",
       "$type": "style",
-      "&:where(:not(#data_ui_handler))": {
-        "pointer_events": "none",
-      },
-      ">> :where(:not(#data_ui_handler))": {
-        "pointer_events": "none",
-      },
       "inset": "0",
       "position": "absolute",
     },
@@ -1993,7 +1966,6 @@ exports[`style > authored style block content payload 1`] = `
         "corner": "0.25rem",
         "cursor": "pointer",
         "height": "1.25rem",
-        "pointer_events": "auto",
         "width": "100%",
       },
       "&:where(label)": {
@@ -2001,13 +1973,10 @@ exports[`style > authored style block content payload 1`] = `
           "margin_top": "0.25rem",
         },
         "margin_bottom": "0.375rem",
-        "pointer_events": "auto",
         "text_weight": "400",
         "width": "100%",
       },
-      "> :where(#data_widget_control)": {
-        "pointer_events": "inherit",
-      },
+      "pointer_events": "auto",
     },
     "small": {
       "$name": "small",
@@ -2048,9 +2017,6 @@ exports[`style > authored style block content payload 1`] = `
     "stroke": {
       "$name": "stroke",
       "$type": "style",
-      "&:where(:not(#data_ui_handler))": {
-        "pointer_events": "none",
-      },
       ">> *": {
         "display": "inline",
       },
@@ -2107,7 +2073,6 @@ exports[`style > authored style block content payload 1`] = `
         "corner": "1.25rem",
         "cursor": "pointer",
         "height": "1.25rem",
-        "pointer_events": "auto",
         "position": "relative",
         "transition": "background-color 0.2s ease-in-out, border-color 0.2s ease-in-out",
         "width": "2.25rem",
@@ -2120,12 +2085,9 @@ exports[`style > authored style block content payload 1`] = `
         "flex_direction": "row",
         "gap": "0.5rem",
         "margin_bottom": "0.375rem",
-        "pointer_events": "auto",
         "text_weight": "400",
       },
-      "> :where(#data_widget_control)": {
-        "pointer_events": "inherit",
-      },
+      "pointer_events": "auto",
     },
     "table": {
       "$name": "table",
@@ -2171,7 +2133,6 @@ exports[`style > authored style block content payload 1`] = `
         "display": "inline",
       },
       "display": "block",
-      "pointer_events": "auto",
       "text_wrap": "wrap",
       "user_select": "none",
       "white_space": "pre-line",
@@ -4193,7 +4154,6 @@ exports[`style > style + variables construction stream 1`] = `
               "corner": "0.25rem",
               "cursor": "pointer",
               "height": "1.25rem",
-              "pointer_events": "auto",
               "transition": "background-color 0.2s ease-in-out, border-color 0.2s ease-in-out, box-shadow 0.2s ease-in-out",
               "width": "1.25rem",
             },
@@ -4205,12 +4165,9 @@ exports[`style > style + variables construction stream 1`] = `
               "flex_direction": "row",
               "gap": "0.5rem",
               "margin_bottom": "0.375rem",
-              "pointer_events": "auto",
               "text_weight": "400",
             },
-            "> :where(#data_widget_control)": {
-              "pointer_events": "inherit",
-            },
+            "pointer_events": "auto",
           },
           "choice": {
             "$name": "choice",
@@ -4316,7 +4273,6 @@ exports[`style > style + variables construction stream 1`] = `
             "height": "100%",
             "inset": "0",
             "object_fit": "contain",
-            "pointer_events": "auto",
             "position": "absolute",
             "width": "100%",
           },
@@ -4340,7 +4296,7 @@ exports[`style > style + variables construction stream 1`] = `
               "color": "black",
               "font_size": "3cqh",
             },
-            "@screen-size(sm)": {
+            "@screen_size(sm)": {
               "width": "100%",
             },
             "height": "100%",
@@ -4502,11 +4458,6 @@ exports[`style > style + variables construction stream 1`] = `
             "$name": "file_input",
             "$type": "style",
             "&:where(:not(label)), > :where(.control)": {
-              "@disabled": {
-                "cursor": "not-allowed",
-                "opacity": "0.5",
-                "pointer_events": "none",
-              },
               "@file_button": {
                 "@hovered": {
                   "background_color": "slate_60",
@@ -4810,7 +4761,6 @@ exports[`style > style + variables construction stream 1`] = `
             "display": "block",
             "inset": "0",
             "isolation": "isolate",
-            "pointer_events": "auto",
             "position": "absolute",
             "will_change": "transform",
           },
@@ -4886,7 +4836,6 @@ exports[`style > style + variables construction stream 1`] = `
               "corner": "0.25rem",
               "height": "3.125rem",
               "padding": "0.75rem 1rem",
-              "pointer_events": "auto",
               "text_color": "slate_90",
               "text_leading": "1.5",
               "transition": "all 0.2s ease-in-out",
@@ -4897,13 +4846,10 @@ exports[`style > style + variables construction stream 1`] = `
                 "margin_top": "0.25rem",
               },
               "margin_bottom": "0.375rem",
-              "pointer_events": "auto",
               "text_weight": "400",
               "width": "100%",
             },
-            "> :where(#data_widget_control)": {
-              "pointer_events": "inherit",
-            },
+            "pointer_events": "auto",
           },
           "inserted": {
             "$name": "inserted",
@@ -5230,7 +5176,6 @@ exports[`style > style + variables construction stream 1`] = `
             "display": "block",
             "inset": "0",
             "isolation": "isolate",
-            "pointer_events": "auto",
             "position": "absolute",
             "will_change": "transform",
           },
@@ -5384,7 +5329,6 @@ exports[`style > style + variables construction stream 1`] = `
           "option": {
             "$name": "option",
             "$type": "style",
-            "pointer_events": "auto",
           },
           "ordered_list": {
             "$name": "ordered_list",
@@ -5539,7 +5483,6 @@ exports[`style > style + variables construction stream 1`] = `
               "corner": "50%",
               "cursor": "pointer",
               "height": "1.25rem",
-              "pointer_events": "auto",
               "transition": "all 0.2s ease-in-out",
               "width": "1.25rem",
             },
@@ -5551,12 +5494,9 @@ exports[`style > style + variables construction stream 1`] = `
               "flex_direction": "row",
               "gap": "0.5rem",
               "margin_bottom": "0.375rem",
-              "pointer_events": "auto",
               "text_weight": "400",
             },
-            "> :where(#data_widget_control)": {
-              "pointer_events": "inherit",
-            },
+            "pointer_events": "auto",
           },
           "row": {
             "$name": "row",
@@ -5567,12 +5507,6 @@ exports[`style > style + variables construction stream 1`] = `
           "screen": {
             "$name": "screen",
             "$type": "style",
-            "&:where(:not(#data_ui_handler))": {
-              "pointer_events": "none",
-            },
-            ">> :where(:not(#data_ui_handler))": {
-              "pointer_events": "none",
-            },
             "inset": "0",
             "position": "absolute",
           },
@@ -5652,7 +5586,6 @@ exports[`style > style + variables construction stream 1`] = `
               "corner": "0.25rem",
               "cursor": "pointer",
               "height": "1.25rem",
-              "pointer_events": "auto",
               "width": "100%",
             },
             "&:where(label)": {
@@ -5660,13 +5593,10 @@ exports[`style > style + variables construction stream 1`] = `
                 "margin_top": "0.25rem",
               },
               "margin_bottom": "0.375rem",
-              "pointer_events": "auto",
               "text_weight": "400",
               "width": "100%",
             },
-            "> :where(#data_widget_control)": {
-              "pointer_events": "inherit",
-            },
+            "pointer_events": "auto",
           },
           "small": {
             "$name": "small",
@@ -5707,9 +5637,6 @@ exports[`style > style + variables construction stream 1`] = `
           "stroke": {
             "$name": "stroke",
             "$type": "style",
-            "&:where(:not(#data_ui_handler))": {
-              "pointer_events": "none",
-            },
             ">> *": {
               "display": "inline",
             },
@@ -5766,7 +5693,6 @@ exports[`style > style + variables construction stream 1`] = `
               "corner": "1.25rem",
               "cursor": "pointer",
               "height": "1.25rem",
-              "pointer_events": "auto",
               "position": "relative",
               "transition": "background-color 0.2s ease-in-out, border-color 0.2s ease-in-out",
               "width": "2.25rem",
@@ -5779,12 +5705,9 @@ exports[`style > style + variables construction stream 1`] = `
               "flex_direction": "row",
               "gap": "0.5rem",
               "margin_bottom": "0.375rem",
-              "pointer_events": "auto",
               "text_weight": "400",
             },
-            "> :where(#data_widget_control)": {
-              "pointer_events": "inherit",
-            },
+            "pointer_events": "auto",
           },
           "table": {
             "$name": "table",
@@ -5830,7 +5753,6 @@ exports[`style > style + variables construction stream 1`] = `
               "display": "inline",
             },
             "display": "block",
-            "pointer_events": "auto",
             "text_wrap": "wrap",
             "user_select": "none",
             "white_space": "pre-line",

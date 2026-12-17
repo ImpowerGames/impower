@@ -67,7 +67,7 @@ function themeColor(h: { overlay: HTMLElement }, name: string): string | null {
 describe("overriding a builtin config value", () => {
   test("a project define replaces the builtin's value", async () => {
     const h = await render(
-      source(`define ui as config with\n  root_text_size = "112.5%"\nend\n`),
+      source(`define config.ui {\n  root_text_size = "112.5%"\n}\n`),
     );
     await flushMicrotasks();
     expect(h.overlay.ownerDocument.documentElement.style.fontSize).toBe(
@@ -77,7 +77,7 @@ describe("overriding a builtin config value", () => {
 
   test("a partial override keeps the builtin's other fields", async () => {
     const h = await render(
-      source(`define ui as config with\n  root_text_size = "112.5%"\nend\n`),
+      source(`define config.ui {\n  root_text_size = "112.5%"\n}\n`),
     );
     const ui = (h.game as any)?.context?.config?.ui;
     expect(ui?.root_text_size).toBe("112.5%");
@@ -88,7 +88,7 @@ describe("overriding a builtin config value", () => {
 
   test("compile-time context and the runtime table agree", async () => {
     const h = await render(
-      source(`define ui as config with\n  root_text_size = "112.5%"\nend\n`),
+      source(`define config.ui {\n  root_text_size = "112.5%"\n}\n`),
     );
     const game = h.game as any;
     expect(game?.program?.context?.config?.ui?.root_text_size).toBe("112.5%");
@@ -99,7 +99,7 @@ describe("overriding a builtin config value", () => {
 describe("overriding a builtin colour token", () => {
   test("a project define replaces the builtin's value", async () => {
     const h = await render(
-      source(`define slate_80 as color with\n  value = "${OVERRIDE}"\nend\n`),
+      source(`define color.slate_80 {\n  value = "${OVERRIDE}"\n}\n`),
     );
     expect(themeColor(h, "slate_80")).toBe(OVERRIDE);
   });
@@ -107,8 +107,8 @@ describe("overriding a builtin colour token", () => {
   test("two colliding AUTHORED defines still error", () => {
     const messages = diagnose(
       source(
-        `define brandy as color with\n  value = "rgb(4,5,6)"\nend\n` +
-          `define brandy as color with\n  value = "rgb(7,8,9)"\nend\n`,
+        `define color.brandy {\n  value = "rgb(4,5,6)"\n}\n` +
+          `define color.brandy {\n  value = "rgb(7,8,9)"\n}\n`,
       ),
     );
     expect(messages.some((m) => /Duplicate identifier/i.test(m))).toBe(true);
@@ -116,14 +116,14 @@ describe("overriding a builtin colour token", () => {
 
   test("overriding a builtin reports no duplicate-identifier error", () => {
     const messages = diagnose(
-      source(`define slate_80 as color with\n  value = "${OVERRIDE}"\nend\n`),
+      source(`define color.slate_80 {\n  value = "${OVERRIDE}"\n}\n`),
     );
     expect(messages.filter((m) => /Duplicate identifier/i.test(m))).toEqual([]);
   });
 
   test("a brand-new colour name is emitted as a theme variable", async () => {
     const h = await render(
-      source(`define brandy as color with\n  value = "rgb(4,5,6)"\nend\n`),
+      source(`define color.brandy {\n  value = "rgb(4,5,6)"\n}\n`),
     );
     expect(themeColor(h, "brandy")).toBe("rgb(4,5,6)");
   });

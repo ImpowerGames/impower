@@ -55,6 +55,14 @@ export class FastTier {
     return this.documents.isRequested(uri, LOWERING);
   }
 
+  isWarming(uri: string): boolean {
+    return this.documents.isWarming(uri, LOWERING);
+  }
+
+  warm(uri: string, more: () => boolean): boolean {
+    return this.documents.warm(uri, LOWERING, more);
+  }
+
   release(uri: string) {
     this.documents.release(uri, LOWERING);
   }

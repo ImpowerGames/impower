@@ -1,8 +1,8 @@
 import { imageHoldersIn, subjectHolds, type ImageHolderEntry } from "../../utils/layoutElementNames";
 import { layoutStreams } from "../../utils/layoutStreams";
 import type { DerivedTable, ProjectReadView } from "../contracts";
-import { sameStrings, SPARKLE_NAMES, SPARKLE_TREE, type SparkleKind } from "../inputTables";
-import { SPARKLE_ELEMENTS, SPARKLE_KINDS } from "./layoutElements";
+import { sameStrings, SPARKLE_KINDS, SPARKLE_NAMES, SPARKLE_TREE, type SparkleKind } from "../inputTables";
+import { SPARKLE_ELEMENTS } from "./layoutElements";
 
 type Sparkle = NonNullable<Parameters<typeof layoutStreams>[0]>;
 type Components = NonNullable<Sparkle["components"]>;

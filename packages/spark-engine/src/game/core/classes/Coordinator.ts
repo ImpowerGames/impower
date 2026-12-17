@@ -100,6 +100,8 @@ export class Coordinator<G extends Game> {
     return this._styleImageRecordsAfter;
   }
 
+  protected _restored = false;
+
   protected _presented = false;
   get presented(): boolean {
     return this._presented;
@@ -139,6 +141,8 @@ export class Coordinator<G extends Game> {
 
   protected _audioTriggerIds: number[] = [];
 
+  protected _lineNumber: number;
+
   constructor(
     game: G,
     instructions: Instructions,
@@ -155,6 +159,7 @@ export class Coordinator<G extends Game> {
     },
   ) {
     this._game = game;
+    this._lineNumber = game.module.ui.startLine();
     this._still = Boolean(options?.still);
     this._imageRecordsBefore = options?.imageRecordsBefore;
     this._styleImageRecordsAfter = options?.styleImageRecordsAfter;
@@ -221,6 +226,7 @@ export class Coordinator<G extends Game> {
 
   onSettle(restored: boolean) {
     this._displayed = restored;
+    this._restored = restored;
     this.display({ instant: true, presented: !restored });
     this._startedExecution = true;
     this._onTick = () => {};
@@ -539,6 +545,7 @@ export class Coordinator<G extends Game> {
       game.module.ui.casts.shown(pageKey(instructions));
     }
     const presenters = this.presenters({
+      line: this._lineNumber,
       instant,
       preview: previewing,
       textOnly: options?.textOnly,
@@ -557,6 +564,12 @@ export class Coordinator<G extends Game> {
     const presenter = {
       present: (time?: number) => {
         game.module.ui.takeImageRecordsBeforeWrite();
+        if (!options?.textOnly) {
+          const runs = Object.values(instructions.layout ?? {}).filter((events) => events.length > 0);
+          if (runs.length > 0) {
+            game.module.ui.forgetClosedLayouts(runs, this._restored);
+          }
+        }
         game.module.ui.line(instructions);
         for (const p of presenters) {
           p.present(time);
@@ -701,7 +714,7 @@ export class Coordinator<G extends Game> {
       this._startedExecution = true;
       const time = game.context.system.now() + BEAT_LEAD_MS;
       beatTime = time;
-      const line = game.module.ui.beginLine(time);
+      const line = game.module.ui.beginLine(time, this._lineNumber);
       if (assetTriggerId != null) {
         assets.trigger(assetTriggerId);
       }

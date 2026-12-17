@@ -6,9 +6,9 @@ import { programIdentity } from "../../src/utils/programIdentity";
 import { createPlayerHarness, MAIN_URI } from "./playerHarness";
 
 const TEXT = [
-  "define hero as character with",
+  "define character.hero {",
   `  name = "Hero"`,
-  "end",
+  "}",
   "",
   "scene start",
   "  -> scene_0",

@@ -52,8 +52,8 @@ function fixture() {
   }
 }
 
-style panel {
-  &.wide { width = 100% }
+define style.panel {
+  (&.wide) { width = "100%" }
 }
 `);
   return lines.join("\n");

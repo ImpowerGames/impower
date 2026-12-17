@@ -4,25 +4,25 @@ import { DisplayPreviewMessage } from "../../src/main/workers/messages/DisplayPr
 import { programIdentity } from "../../src/utils/programIdentity";
 import { atRest, createPlayerHarness, MAIN_URI, settle } from "./playerHarness";
 
-const SOURCE = `define BG as image with
+const SOURCE = `define image.BG {
   src = "https://example.com/bg.png"
-end
+}
 
-define DUSK as image with
+define image.DUSK {
   src = "https://example.com/dusk.png"
-end
+}
 
-define HAPPY as image with
+define image.HAPPY {
   src = "https://example.com/happy.png"
-end
+}
 
-define SAD as image with
+define image.SAD {
   src = "https://example.com/sad.png"
-end
+}
 
-define theme as audio with
+define audio.theme {
   src = "https://example.com/theme.wav"
-end
+}
 
 store open = true
 
@@ -74,13 +74,13 @@ const SECOND = lineIn(SOURCE, "The second line.");
 const MENU = lineIn(SOURCE, "if open then");
 const FOURTH = lineIn(SOURCE, "The fourth line.");
 
-const BOUND = `define HAPPY as image with
+const BOUND = `define image.HAPPY {
   src = "https://example.com/happy.png"
-end
+}
 
-define SAD as image with
+define image.SAD {
   src = "https://example.com/sad.png"
-end
+}
 
 store pic = "HAPPY"
 
@@ -269,9 +269,9 @@ scene start
 end
 `;
 
-const SWAPPED = `define HAPPY as image with
+const SWAPPED = `define image.HAPPY {
   src = "https://example.com/happy.png"
-end
+}
 
 layout main {
   stage {
@@ -347,9 +347,9 @@ end
 `;
 const SPOKEN = lineIn(PLACEHOLDER, "Spoken.");
 
-const IMPLIED = `define HAPPY as image with
+const IMPLIED = `define image.HAPPY {
   src = "https://example.com/happy.png"
-end
+}
 
 layout main {
   stage {
@@ -403,9 +403,9 @@ end
 `;
 const OPENED = lineIn(OPENS, "Opened.");
 
-const UNTAKEN = `define HAPPY as image with
+const UNTAKEN = `define image.HAPPY {
   src = "https://example.com/happy.png"
-end
+}
 
 store skip = true
 
@@ -679,13 +679,13 @@ scene start
 end
 `;
 
-const PICTURED = `define SEAL as image with
+const PICTURED = `define image.SEAL {
   src = "https://example.com/seal.png"
-end
+}
 
-define PLAIN as image with
+define image.PLAIN {
   src = "https://example.com/plain.png"
-end
+}
 
 layout dialogue {
   crest {
@@ -702,8 +702,8 @@ layout dialogue {
   }
 }
 
-style emblem {
-  image = PLAIN
+define style.emblem {
+  image = "PLAIN"
 }
 
 scene start
@@ -798,9 +798,9 @@ function watch(game: any, refuse: boolean) {
   };
   if (game.redisplay && game.beatOnlyRefusal) {
     const redisplay = game.redisplay.bind(game);
-    game.redisplay = (send: unknown) => {
+    game.redisplay = (...args: Parameters<typeof redisplay>) => {
       seen.redisplays += 1;
-      return redisplay(send);
+      return redisplay(...args);
     };
     const refusal = game.beatOnlyRefusal.bind(game);
     game.beatOnlyRefusal = (cursor: unknown) =>
@@ -955,6 +955,17 @@ const expectFull = (step: ReturnType<typeof after>, refused: string) => {
 };
 
 describe("a beat-only display", () => {
+  it("redisplays when the cursor moves to another beat on the same screen", async () => {
+    const { a, full } = await twins(SOURCE, SECOND, async (p) => {
+      await p.h.select(lineIn(SOURCE, "The third line."));
+      await settle(40);
+      return after(p);
+    });
+    expectBeatOnly(a);
+    expect(letters(a.frame)).toContain("The third line.");
+    expect(a.frame).toEqual(full.frame);
+  }, 120_000);
+
   it.each([
     {
       change: "a portrait",
@@ -1054,7 +1065,7 @@ describe("a beat-only display", () => {
     async ({ find }) => {
       const { a, full } = await twins(ALTERNATING, lineIn(ALTERNATING, find), async (p) => {
         const layouts = () =>
-          [...p.h.overlay.querySelectorAll("[class^='layout_']")].map((el) => [el.className, el.id]);
+          [...p.h.overlay.querySelectorAll("[class^='layout_']")].map((el) => [el.className, (el as any).__sdId]);
         const start = { ...after(p), layouts: layouts() };
         await p.edit(find, `Now, ${find}`);
         const edited = { ...after(p), layouts: layouts() };
@@ -1592,13 +1603,13 @@ describe("a display that connects in full", () => {
   }, 120_000);
 
   it("stays beat-only for a portrait changed in a dialogue whose text interpolates a user function", async () => {
-    const text = `define HAPPY as image with
+    const text = `define image.HAPPY {
   src = "https://example.com/happy.png"
-end
+}
 
-define SAD as image with
+define image.SAD {
   src = "https://example.com/sad.png"
-end
+}
 
 function shout(s)
   return s
@@ -1651,13 +1662,6 @@ end
     } finally {
       vi.useRealTimers();
     }
-  }, 120_000);
-
-  it("(c) connects in full when the cursor moves to another beat", async () => {
-    const p = await player(SOURCE, SECOND);
-    await p.h.select(lineIn(SOURCE, "The third line."));
-    await settle(40);
-    expectFull(after(p), "checkpoint");
   }, 120_000);
 
   it("(d) connects in full when the declarations ran again", async () => {

@@ -29,17 +29,17 @@ async function finishLine(h: Harness) {
   expect(coordinator(h)?._finishedExecution).toBe(true);
 }
 
-const ANIMATED = `define ada as character with
+const ANIMATED = `define character.ada {
   name = "ADA"
-end
+}
 
-define sky as image with
+define image.sky {
   src = "https://example.com/sky.png"
-end
+}
 
-define ui as config with
+define config.ui {
   layouts_initial = { "textbox" }
-end
+}
 
 screen textbox {
   frame {
@@ -63,21 +63,21 @@ scene start
 end
 `;
 
-const HELD = (advance: string) => `define ui as config with
+const HELD = (advance: string) => `define config.ui {
   layouts_initial = { "textbox" }
-end
+}
 
-define ada as character with
+define character.ada {
   name = "ADA"
-end
+}
 
-define first_picture as image with
+define image.first_picture {
   src = "https://example.com/first.png"
-end
+}
 
-define second_picture as image with
+define image.second_picture {
   src = "https://example.com/second.png"
-end
+}
 
 screen textbox {
   frame {
@@ -99,18 +99,18 @@ layout phone in textbox {
   }
 }
 
-stream phone {
+define stream.phone {
 ${advance}
 }
 
-style frame {
-  min-height = 160px
-  transition = layout 0.2s
-  @showing(phone) { min-height = 340px }
+define style.frame {
+  min_height = "160px"
+  transition = "layout 0.2s"
+  (@showing(phone)) { min_height = "340px" }
 }
 
-style illustration {
-  image = first_picture
+define style.illustration {
+  image = "first_picture"
 }
 
 scene start
@@ -150,8 +150,8 @@ describe("a click that shows a started line whole leaves its picture writes as t
   });
 
   for (const [path, advance] of [
-    ["a plain line", "  advance = click"],
-    ["a stream run", "  advance = auto"],
+    ["a plain line", '  advance = "click"'],
+    ["a stream run", '  advance = "auto"'],
   ] as const) {
     test(`a click on ${path} while its frame moves delivers the picture the line held`, async () => {
       const h = createHarness(HELD(advance), 0, {
@@ -378,7 +378,7 @@ describe("a click that shows a started line whole leaves its picture writes as t
   }
 
   test("a click sends a held show to the holder a style left alone and not to the one it hovered", async () => {
-    const h = createHarness(HOLDERS.replace("store extra = false", "store extra = true").replace("slot\n  }\n}", "slot\n  }\n}\n\nstyle frame {\n  transition = layout 0.2s\n}"), 0, {
+    const h = createHarness(HOLDERS.replace("store extra = false", "store extra = true").replace("slot\n  }\n}", "slot\n  }\n}\n\ndefine style.frame {\n  transition = \"layout 0.2s\"\n}"), 0, {
       reactive: true,
       autoOpenAll: false,
       holdLayout: true,
@@ -613,21 +613,21 @@ describe("a click that shows a started line whole leaves its picture writes as t
   });
 });
 
-const PICTURE = (holders = false) => `define ada as character with
+const PICTURE = (holders = false) => `define character.ada {
   name = "ADA"
-end
+}
 
-define old_picture as image with
+define image.old_picture {
   src = "https://example.com/old.png"
-end
+}
 
-define new_picture as image with
+define image.new_picture {
   src = "https://example.com/new.png"
-end
+}
 
-define ui as config with
+define config.ui {
   layouts_initial = { "textbox" }
-end
+}
 
 screen textbox {
   frame {
@@ -639,7 +639,7 @@ ${holders ? "    picture { image }\n" : ""}    slot
 layout dialogue in textbox {
   dialogue #clear { text }
 }
-${holders ? "\nstyle frame {\n  transition = layout 0.2s\n}\n" : ""}
+${holders ? "\ndefine style.frame {\n  transition = \"layout 0.2s\"\n}\n" : ""}
 scene start
   [[show picture old_picture]]
   ADA: Ready.
@@ -650,25 +650,25 @@ end
 
 const HOLDERS = `store extra = false
 
-define ada as character with
+define character.ada {
   name = "ADA"
-end
+}
 
-define resting as image with
+define image.resting {
   src = "https://example.com/resting.png"
-end
+}
 
-define scripted as image with
+define image.scripted {
   src = "https://example.com/scripted.png"
-end
+}
 
-define hovered as image with
+define image.hovered {
   src = "https://example.com/hovered.png"
-end
+}
 
-define ui as config with
+define config.ui {
   layouts_initial = { "textbox" }
-end
+}
 
 screen textbox {
   frame {
@@ -684,9 +684,9 @@ layout dialogue in textbox {
   dialogue #clear { text }
 }
 
-style picture {
-  image = resting
-  @hovered { image = hovered }
+define style.picture {
+  image = "resting"
+  (@hovered) { image = "hovered" }
 }
 
 scene start
@@ -696,21 +696,21 @@ scene start
 end
 `;
 
-const MIXED = `define ada as character with
+const MIXED = `define character.ada {
   name = "ADA"
-end
+}
 
-define old_picture as image with
+define image.old_picture {
   src = "https://example.com/old.png"
-end
+}
 
-define new_picture as image with
+define image.new_picture {
   src = "https://example.com/new.png"
-end
+}
 
-define ui as config with
+define config.ui {
   layouts_initial = { "textbox" }
-end
+}
 
 screen textbox {
   frame {
@@ -724,14 +724,14 @@ layout dialogue in textbox {
   dialogue #clear { text }
 }
 
-style frame {
-  transition = layout 0.2s
+define style.frame {
+  transition = "layout 0.2s"
 }
 
-style picture {
-  @hide {
+define style.picture {
+  (@hide) {
     opacity = 0
-    transition = opacity 0.2s
+    transition = "opacity 0.2s"
   }
 }
 
@@ -743,17 +743,17 @@ scene start
 end
 `;
 
-const CAST_CLEAR = `define ada as character with
+const CAST_CLEAR = `define character.ada {
   name = "ADA"
-end
+}
 
-define first_picture as image with
+define image.first_picture {
   src = "https://example.com/first.png"
-end
+}
 
-define ui as config with
+define config.ui {
   layouts_initial = { "textbox" }
-end
+}
 
 screen textbox {
   frame { slot }
@@ -769,7 +769,7 @@ layout dialogue in textbox {
   }
 }
 
-style frame { transition = layout 0.2s }
+define style.frame { transition = "layout 0.2s" }
 
 scene start
   ADA: Ready. [[show portrait first_picture]]
@@ -793,17 +793,17 @@ scene start
 end
 `;
 
-const CAST_ANIMATED = `define ada as character with
+const CAST_ANIMATED = `define character.ada {
   name = "ADA"
-end
+}
 
-define portrait_asset as image with
+define image.portrait_asset {
   src = "https://example.com/portrait.png"
-end
+}
 
-define ui as config with
+define config.ui {
   layouts_initial = { "textbox" }
-end
+}
 
 screen textbox {
   frame { slot }
@@ -821,17 +821,17 @@ scene start
 end
 `;
 
-const CAST = `define ada as character with
+const CAST = `define character.ada {
   name = "ADA"
-end
+}
 
-define landscape as image with
+define image.landscape {
   src = "https://example.com/landscape.png"
-end
+}
 
-define ui as config with
+define config.ui {
   layouts_initial = { "textbox" }
-end
+}
 
 screen textbox {
   frame {
@@ -845,7 +845,7 @@ layout dialogue in textbox {
   cast { template.actor { dialogue { text } } }
 }
 
-style frame { transition = layout 0.2s }
+define style.frame { transition = "layout 0.2s" }
 
 scene start
   [[show picture landscape]]

@@ -35,7 +35,20 @@ const IMPOWER_UI_SRC_SYNTAX = importFormSyntax(
 
 const VALIDATOR_FILES = ["packages/sparkdown/src/compiler/validators/**"];
 
-const VALIDATOR_BOUNDARY_EXCEPTIONS = ["packages/sparkdown/src/compiler/validators/OpaquePass.ts"];
+const VALIDATOR_BOUNDARY_EXCEPTIONS = [
+  "packages/sparkdown/src/compiler/validators/OpaquePass.ts",
+  "packages/sparkdown/src/compiler/validators/opaque/**",
+];
+
+const COMPILER_FILES = ["packages/sparkdown/src/compiler/classes/SparkdownCompiler.ts"];
+
+const COMPILER_SYNTAX = [
+  `ClassDeclaration[id.name="SparkdownCompiler"] > ClassBody > :matches(MethodDefinition, PropertyDefinition, TSAbstractMethodDefinition)[key.name=/^validate/]`,
+].map((selector) => ({
+  selector,
+  message:
+    "SparkdownCompiler declares no validate* member: a check is a validator, a table or a project check registered in packages/sparkdown/src/compiler/validators/registry.ts, or an OpaquePass in packages/sparkdown/src/compiler/validators/opaque.",
+}));
 
 const VALIDATOR_SYNTAX = importFormSyntax(
   "/^@lezer\\/common(\\/.*)?$|(^|\\/)(SparkProgram|SparkdownCompiler|SparkdownDocumentRegistry)(\\.[cm]?[jt]s)?$/",
@@ -229,6 +242,12 @@ export default [
     ignores: VALIDATOR_BOUNDARY_EXCEPTIONS,
     rules: {
       "no-restricted-syntax": ["error", ...RADIX_SYNTAX, ...VALIDATOR_SYNTAX],
+    },
+  },
+  {
+    files: COMPILER_FILES,
+    rules: {
+      "no-restricted-syntax": ["error", ...RADIX_SYNTAX, ...COMPILER_SYNTAX],
     },
   },
   {

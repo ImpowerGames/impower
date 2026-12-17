@@ -37,22 +37,22 @@ end
 
 describe("the pictures each style subject's `image` values name (#3418)", () => {
   test("lists a style's own picture and the picture of each condition and state block, leaving out `none`", () => {
-    const styles = stylesOf(`style box {
-  image = ui_box
-  @showing(action) { image = ui_box:shape.action }
-  @hovered { image = ui_box:header.on }
-  @screen-size(small) { image = none }
+    const styles = stylesOf(`define style.box {
+  image = "ui_box"
+  (@showing(action)) { image = "ui_box:shape.action" }
+  (@hovered) { image = "ui_box:header.on" }
+  (@screen_size(small)) { image = "none" }
 }
 `);
     expect(collectStylePictures(styles)).toEqual({ box: ["ui_box", "ui_box:header.on", "ui_box:shape.action"] });
   });
 
   test("files a nested selector's pictures under the subject the selector reaches", () => {
-    const styles = stylesOf(`style frame {
-  box.left {
-    @showing(hud) { image = ui_box:shape.action }
+    const styles = stylesOf(`define style.frame {
+  (box.left) {
+    (@showing(hud)) { image = "ui_box:shape.action" }
   }
-  box.right { image = ui_box }
+  (box.right) { image = "ui_box" }
 }
 `);
     expect(collectStylePictures(styles)).toEqual({ "frame box.left": ["ui_box:shape.action"], "frame box.right": ["ui_box"] });

@@ -2,9 +2,9 @@ import { describe, expect, test } from "vitest";
 import { Coordinator } from "../../src/game/core/classes/Coordinator";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 
-const script = (element: string) => `define ui as config with
+const script = (element: string) => `define config.ui {
   layouts_initial = { "textbox", "hud" }
-end
+}
 
 layout hud {
   ${element}

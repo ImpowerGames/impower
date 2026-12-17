@@ -8,9 +8,9 @@ const story = (count: number, settings: string) => {
     { length: count },
     (_, i) => `  RAFFLES: l${i + 1}${i === count - 1 ? " >" : ""}`,
   ).join("\n");
-  return `define RAFFLES as character with
+  return `define character.RAFFLES {
   name = "RAFFLES"
-end
+}
 
 layout phone {
   thread {
@@ -20,9 +20,9 @@ layout phone {
   }
 }
 
-stream phone {
-  advance = auto
-  pause = 0
+define stream.phone {
+  advance = "auto"
+  pause = "0"
 ${settings}
 }
 
@@ -97,7 +97,7 @@ async function walk(h: Harness, last: string): Promise<{ seen: Seen[]; clicks: s
 
 describe("a stream that advances by itself past its 100th line (I-3259)", () => {
   test.each([
-    ["stack = bottom", "a bottom-stacking thread"],
+    ['stack = "bottom"', "a bottom-stacking thread"],
     ["", "a top-stacking thread"],
   ])("%s: lines 101 to 110 follow line 100 with no click (%s)", async (settings) => {
     const h = await play(story(110, settings));
@@ -110,9 +110,9 @@ describe("a stream that advances by itself past its 100th line (I-3259)", () => 
   });
 
   test("a click in an endless loop shows the lines up to the end of the gathered part, and the stream goes on by itself", async () => {
-    const h = await play(`define RAFFLES as character with
+    const h = await play(`define character.RAFFLES {
   name = "RAFFLES"
-end
+}
 
 layout phone {
   thread {
@@ -122,9 +122,9 @@ layout phone {
   }
 }
 
-stream phone {
-  advance = auto
-  pause = 0.6s
+define stream.phone {
+  advance = "auto"
+  pause = "0.6s"
 }
 
 scene start
@@ -157,9 +157,9 @@ end
       { length: 110 },
       (_, i) => `  RAFFLES: l${i + 1}${i === 109 ? " >" : ""}`,
     ).join("\n");
-    const h = await play(`define RAFFLES as character with
+    const h = await play(`define character.RAFFLES {
   name = "RAFFLES"
-end
+}
 
 layout phone {
   thread {
@@ -169,9 +169,9 @@ layout phone {
   }
 }
 
-stream phone {
-  advance = auto
-  pause = 5s
+define stream.phone {
+  advance = "auto"
+  pause = "5s"
 }
 
 scene start
@@ -198,9 +198,9 @@ describe("a stream that waits for a click at its 100th line (I-3259)", () => {
     const lines = Array.from({ length: 101 }, (_, i) =>
       i < 100 ? `  RAFFLES: <speed=0>l${i + 1} >>` : "  RAFFLES: l101",
     ).join("\n");
-    const h = await play(`define RAFFLES as character with
+    const h = await play(`define character.RAFFLES {
   name = "RAFFLES"
-end
+}
 
 layout phone {
   thread {
@@ -210,9 +210,9 @@ layout phone {
   }
 }
 
-stream phone {
-  advance = click
-  clear = run
+define stream.phone {
+  advance = "click"
+  clear = "run"
   carry = 1
 }
 

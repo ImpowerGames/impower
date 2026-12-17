@@ -5,10 +5,10 @@ import { getReferences } from "../../src/utils/providers/getReferences";
 
 const URI = "file:///provider.sd";
 
-const SOURCE = `define raffles as character with
+const SOURCE = `define character.raffles {
   name = "RAFFLES"
   aliases = { "STRANGER", "???" }
-end
+}
 
 scene start
   STRANGER:

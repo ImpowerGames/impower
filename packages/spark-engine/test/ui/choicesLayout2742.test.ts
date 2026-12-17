@@ -3,9 +3,9 @@ import { EventMessage } from "../../src/game/core/classes/messages/EventMessage"
 import { createHarness, flushMicrotasks, settle } from "./harness/uiTestHarness";
 import { clickToContinue } from "./harness/reactiveDrivers";
 
-const DEFS = `define MARA as character with
+const DEFS = `define character.MARA {
   name = "MARA"
-end
+}
 `;
 
 type Harness = ReturnType<typeof createHarness>;
@@ -105,8 +105,8 @@ end
 
 describe("a menu shows in its own choices layout (I-2742)", () => {
   test("choices opens beside the question's box, which keeps its line, and closes on a pick", async () => {
-    const h = await play(`style textbox {
-  @showing(choices) {
+    const h = await play(`define style.textbox {
+  (@showing(choices)) {
     opacity = 0.9
   }
 }
@@ -155,10 +155,10 @@ ${QUESTION}`);
   }
 }
 
-style choices {
-  transition = opacity 0.2s
-  @initial { opacity = 0 }
-  @hide { opacity = 0 }
+define style.choices {
+  transition = "opacity 0.2s"
+  (@initial) { opacity = 0 }
+  (@hide) { opacity = 0 }
 }
 
 ${CAPTIONED}`);
@@ -178,10 +178,10 @@ layout choices {
   }
 }
 
-style choices {
-  transition = opacity 0.2s
-  @initial { opacity = 0 }
-  @hide { opacity = 0 }
+define style.choices {
+  transition = "opacity 0.2s"
+  (@initial) { opacity = 0 }
+  (@hide) { opacity = 0 }
 }
 
 ${QUESTION}`,
@@ -305,9 +305,9 @@ end
   });
 
   test("a pick followed by a beat that shows only a picture closes choices and leaves no buttons", async () => {
-    const h = await play(`define sky as image with
+    const h = await play(`define image.sky {
   src = "https://example.com/sky.png"
-end
+}
 
 scene start
   MARA: Stay or go?

@@ -88,7 +88,7 @@ describe("the guide's `#add=after` section (I-3171)", () => {
 
   test("both examples compile with no diagnostics", () => {
     expect(blocks).toHaveLength(2);
-    const characters = 'define MIA as character with\n  name = "MIA"\nend\n\ndefine SAM as character with\n  name = "SAM"\nend\n\n';
+    const characters = 'define character.MIA {\n  name = "MIA"\n}\n\ndefine character.SAM {\n  name = "SAM"\n}\n\n';
     for (const block of blocks) {
       const scene = block.includes("scene start") ? "" : "\nscene start\n  MIA: hello\nend\n";
       expect(diagnostics(`${characters}${block}${scene}`), block).toEqual([]);

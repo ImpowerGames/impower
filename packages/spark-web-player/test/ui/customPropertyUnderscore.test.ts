@@ -32,9 +32,9 @@ describe("a custom property written with a leading __", () => {
 
   test("a style key sets the custom property and a value in the same style reads it", async () => {
     const h = createDOMHarness(
-      `style card {
-  __accent = red
-  border_color = var(__accent)
+      `define style.card {
+  __accent = "red"
+  border_color = "var(__accent)"
 }
 layout main {
   box.card
@@ -52,7 +52,7 @@ layout main {
   test("a var() written as CSS text passes through as written", async () => {
     const h = createDOMHarness(
       `layout main {
-  box.sample #--raw-name=4px #padding="var(--raw-name)"
+  box.sample #__raw_name=4px #padding="var(__raw_name)"
 }
 `,
       0,
@@ -128,10 +128,10 @@ describe("a theme variable is named through the underscore mapping", () => {
 
   test("a style naming the colour sky_40 resolves to its variable, which an inline __ prop sets", async () => {
     const h = createDOMHarness(
-      `define sky_40 as color with
+      `define color.sky_40 {
   value = "#0000ff"
-end
-style sample { color = sky_40 }
+}
+define style.sample { color = "sky_40" }
 layout main {
   box.sample #__theme_color_sky_40="#ff0000"
 }
@@ -159,10 +159,10 @@ describe("a __ name with an uppercase letter keeps its case", () => {
 
   test("a colour skyBlue is read through var(__theme_color_skyBlue)", async () => {
     const h = createDOMHarness(
-      `define skyBlue as color with
+      `define color.skyBlue {
   value = "#0000ff"
-end
-style sample { border_color = var(__theme_color_skyBlue) }
+}
+define style.sample { border_color = "var(__theme_color_skyBlue)" }
 layout main {
   box.sample #__theme_color_skyBlue="#ff0000"
 }
@@ -180,9 +180,9 @@ layout main {
 
   test("a style key __myValue sets --myValue and var(__myValue) reads it", async () => {
     const h = createDOMHarness(
-      `style card {
-  __myValue = red
-  border_color = var(__myValue)
+      `define style.card {
+  __myValue = "red"
+  border_color = "var(__myValue)"
 }
 layout main {
   box.card

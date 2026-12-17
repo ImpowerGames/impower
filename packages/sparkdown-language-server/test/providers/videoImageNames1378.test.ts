@@ -51,9 +51,9 @@ describe("video name completions in image commands (I-1378)", () => {
 
 describe("video name definitions in image commands (I-1378)", () => {
   const URI = "file:///provider.sd";
-  const source = `define bunny_idle as video with
+  const source = `define video.bunny_idle {
   src = "bunny_idle.webm"
-end
+}
 [[show backdrop bunny_idle]]
 [[animate backdrop bunny_idle]]
 `;
@@ -91,7 +91,7 @@ end
       },
     );
     expect(references?.map((r) => r.range)).toEqual([
-      { start: { line: 0, character: 7 }, end: { line: 0, character: 17 } },
+      { start: { line: 0, character: 13 }, end: { line: 0, character: 23 } },
     ]);
   });
 });

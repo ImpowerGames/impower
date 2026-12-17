@@ -287,6 +287,7 @@ interface BeatPlay<G extends Game> {
 interface Stage {
   text: string[];
   image: string[];
+  pictureCleared: string[];
   style: Map<string, string[]>;
   attributes: Map<string, string[]>;
   layout: string[];
@@ -295,6 +296,7 @@ interface Stage {
 const stageOf = (state: RecursiveReadonly<UIState>): Stage => ({
   text: Object.keys(state.text ?? {}),
   image: Object.keys(state.image ?? {}),
+  pictureCleared: [...(state.pictureCleared ?? [])],
   style: new Map(
     Object.entries(state.style ?? {}).map(([target, set]) => [
       target,
@@ -446,6 +448,7 @@ export class Game<T extends M = {}> {
   protected _changesSince?: {
     program: SparkProgram;
     beat?: { uri: string; line: number };
+    scene?: string | null;
     route?: RoutePlan;
     targetWrote?: boolean;
     targetVisits?: string;
@@ -895,6 +898,7 @@ export class Game<T extends M = {}> {
           (() => {
             throw new Error("setTimeout not configured");
           }),
+        clearTimeout: options?.clearTimeout,
         log: options?.log,
         fetch: options?.fetch,
         resolve: options?.resolve,
@@ -1014,6 +1018,7 @@ export class Game<T extends M = {}> {
       program: this._program,
       beat:
         typeof previewing === "number" ? this.beatStart(previewing) : undefined,
+      scene: typeof previewing === "number" ? this.sceneOf(previewing) : undefined,
       route: this.routeOfProgram(),
       targetWrote: this._routeTargetWrote,
       targetVisits: this._routeTargetVisits,
@@ -1673,8 +1678,14 @@ export class Game<T extends M = {}> {
     this.module.ui.markRestored();
   }
 
-  async redisplay(send: (message: Message, transfer?: ArrayBuffer[]) => void) {
+  async redisplay(
+    send: (message: Message, transfer?: ArrayBuffer[]) => void,
+    moved = false,
+  ) {
     this.cancelPreview();
+    if (moved) {
+      this._shownChoices = [];
+    }
     this.beginChangesSince();
     this._connection.connectOutput(send);
     const epoch = this._connection.beginEpoch();
@@ -1686,7 +1697,7 @@ export class Game<T extends M = {}> {
     }
     const shown = this.module.ui.standing?.pictures ?? [];
     await Promise.all([
-      this.module.ui.onRedisplay(),
+      this.module.ui.onRedisplay(moved),
       this.module.assets.onRedisplay(shown),
     ]);
     if (this._connection.epoch !== epoch) {
@@ -1743,6 +1754,19 @@ export class Game<T extends M = {}> {
       return "scenes";
     }
     return null;
+  }
+
+  standsForMoveTo(cursor: ProgramAddress | null | undefined): boolean {
+    const since = this._changesSince;
+    return (
+      since !== undefined &&
+      since.program === this._program &&
+      this.module.ui.standing?.program === this._program &&
+      since.beat !== undefined &&
+      cursor != null &&
+      since.scene === this.sceneOf(cursor) &&
+      this.module.ui.standsForLoadedState()
+    );
   }
 
   setStartFrom(
@@ -3000,9 +3024,7 @@ export class Game<T extends M = {}> {
       ),
     ];
     for (const target of stage.image) {
-      if (!now.image?.[target]) {
-        cleared.push(ui.image.clear(target));
-      }
+      cleared.push(now.image?.[target] ? ui.image.clearFilled(target, stage.pictureCleared) : ui.image.clear(target));
     }
     for (const [target, keys] of stage.style) {
       const unset = unsetKeys(keys, now.style?.[target]);

@@ -22,7 +22,7 @@ async function render(src: string) {
 describe("overriding the assets config", () => {
   test("a project define replaces the builtin's value and keeps the rest", async () => {
     const h = await render(
-      source(`define assets as config with\n  loading_min = 1\nend\n`),
+      source(`define config.assets {\n  loading_min = 1\n}\n`),
     );
     const assets = (h.game as any)?.context?.config?.assets;
     expect(assets?.loading_min).toBe(1);
@@ -35,7 +35,7 @@ describe("overriding the assets config", () => {
 
   test("compile-time context and the runtime table agree", async () => {
     const h = await render(
-      source(`define assets as config with\n  predict_distance = 4\nend\n`),
+      source(`define config.assets {\n  predict_distance = 4\n}\n`),
     );
     const game = h.game as any;
     expect(game?.program?.context?.config?.assets?.predict_distance).toBe(4);

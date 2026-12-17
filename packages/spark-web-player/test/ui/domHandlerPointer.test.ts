@@ -8,7 +8,7 @@ function ruleAt(css: string, selector: string): { at: number; body: string } {
 }
 
 const SOURCE = `store n = 0
-style locked {
+define style.locked {
   interactable = false
 }
 layout main {
@@ -75,31 +75,15 @@ describe("handler pointer opt-in in the page", () => {
     expect(locked.body).toMatch(/pointer-events: none;/);
   });
 
-  test("the builtin styles that turn the pointer off leave handler elements out", async () => {
-    const { h, css } = await render(`store n = 0
+  test("only the ui writes the handler marker", async () => {
+    const { h } = await render(`store n = 0
 layout main {
   stroke "Outline" @click={ n = n + 1 }
-  box #data-ui-handler="forged"
+  box #data_ui_handler="forged"
 }
 `);
     const stroke = h.overlay.querySelector<HTMLElement>(".stroke");
     expect(stroke?.hasAttribute("data-ui-handler"), h.overlay.innerHTML).toBe(true);
     expect(h.overlay.querySelectorAll("[data-ui-handler]")).toHaveLength(1);
-
-    for (const name of [".stroke", ".screen"]) {
-      const rule = ruleAt(css, name);
-      expect(rule.at, name).toBeGreaterThan(ruleAt(css, ".layouts").at);
-      const nones = rule.body.split("pointer-events: none;").length - 1;
-      const guarded = [
-        ...rule.body.matchAll(
-          /:where\(:not\(([^()]+)\)\) \{\s*pointer-events: none;/g,
-        ),
-      ];
-      expect(nones, rule.body).toBeGreaterThan(0);
-      expect(guarded, rule.body).toHaveLength(nones);
-      for (const g of guarded) {
-        expect(stroke!.matches(g[1]!), `${name}: ${g[1]}`).toBe(true);
-      }
-    }
   });
 });

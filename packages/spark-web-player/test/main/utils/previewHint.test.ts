@@ -101,17 +101,17 @@ const keys = (items: AssetItem[]) => items.map(assetItemKey);
 
 const inScene = (predicted: { next: AssetItem[]; scene: AssetItem[] }) => [...predicted.next, ...predicted.scene];
 
-const BLINK = `morph blink {
-  blend = cut
+const BLINK = `define morph.blink {
+  blend = "cut"
   keyframes {
-    0% {
+    (0%) {
       eyes {
-        state = open
+        state = "open"
       }
     }
-    100% {
+    (100%) {
       eyes {
-        state = closed
+        state = "closed"
       }
     }
   }
@@ -232,9 +232,9 @@ end
 
   it("predicts the beats the engine predicts for the same line, with the same distance and successors", () => {
     for (const distance of [0, 1, 3, 6]) {
-      const story = `define assets as config with
+      const story = `define config.assets {
   predict_distance = ${distance}
-end
+}
 
 ${STORY}`;
       const configured = compile(story);
@@ -303,10 +303,10 @@ end
   });
 
   it("asks for the filtered variant the engine resolves, query string and all", () => {
-    const story = `define dim as filtered_image with
+    const story = `define filtered_image.dim {
   image = hall
   attributes = { "glow" }
-end
+}
 
 scene A
   [[show backdrop hall:glow]]
@@ -326,9 +326,9 @@ end
 
   it("asks for the files the gate waits for, at each picture's rest pose, for the cursor and the beats ahead (I-3535)", () => {
     const story = `${BLINK}
-define assets as config with
+define config.assets {
   predict_distance = 4
-end
+}
 
 scene A
   [[show portrait ava]]
@@ -377,9 +377,9 @@ end
   });
 
   it("counts the distance in beats that show text, not in beats that name an asset (#2827)", () => {
-    const story = `define assets as config with
+    const story = `define config.assets {
   predict_distance = 1
-end
+}
 
 scene A
   [[show backdrop room]]

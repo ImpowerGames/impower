@@ -206,11 +206,11 @@ describe("each diagnostic of one script is reported once (#3402)", () => {
 
 describe("a lowering diagnostic a validator withdraws is left to the compile (#3402)", () => {
   const SCENE = "\nscene start\n  Hi.\nend\n";
-  const KEYFRAMES = "  keyframes {\n    from { eyes { state = open } }\n    { offset = 1, eyes = { state = closed } }\n  }\n";
+  const KEYFRAMES = "  keyframes {\n    (from) { eyes { state = \"open\" } }\n    { offset = 1, eyes = { state = \"closed\" } }\n  }\n";
   const mixedIn = (shown: readonly string[]) => shown.filter((d) => /cannot be mixed/.test(d));
 
   test("mixed keyframes of a morph that extends nothing", () => {
-    const { program, compile, languageServer } = bothThreads(`morph blink {\n  method = match\n${KEYFRAMES}}\n${SCENE}`);
+    const { program, compile, languageServer } = bothThreads(`define morph.blink {\n  method = \"match\"\n${KEYFRAMES}}\n${SCENE}`);
     expect(mixedIn(languageServer)).toEqual([]);
     expect(mixedIn(compile)).toEqual([]);
     const reported = program.filter(({ shown }) => /cannot be mixed/.test(shown));
@@ -219,8 +219,8 @@ describe("a lowering diagnostic a validator withdraws is left to the compile (#3
 
   test("mixed keyframes of a morph that inherits `trigger = change` from another script's morph", () => {
     const { program, compile, languageServer } = bothThreads(
-      `morph blink as base {\n${KEYFRAMES}}\n${SCENE}`,
-      "morph base {\n  method = match\n  timing {\n    trigger = change\n  }\n}\n",
+      `define morph.blink as base {\n${KEYFRAMES}}\n${SCENE}`,
+      "define morph.base {\n  method = \"match\"\n  timing {\n    trigger = \"change\"\n  }\n}\n",
     );
     expect(mixedIn(languageServer)).toEqual([]);
     expect(mixedIn(compile)).toEqual([]);

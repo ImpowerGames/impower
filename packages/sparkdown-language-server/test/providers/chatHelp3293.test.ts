@@ -16,9 +16,9 @@ const SOURCE = `layout phone {
   }
 }
 
-style bubble {
-  @typing { opacity = 0.5 }
-  @speaker_repeated { opacity = 0.8 }
+define style.bubble {
+  (@typing) { opacity = 0.5 }
+  (@speaker_repeated) { opacity = 0.8 }
 }
 `;
 
@@ -59,21 +59,21 @@ describe("editor help for the built-in chat's names (I-3293)", () => {
 
   it("offers the project's pictures inside a character's quoted `avatar`", () => {
     const pictures = compileProject(
-      'define RAFFLES as character with\n  avatar = ""\nend\n',
+      'define character.RAFFLES {\n  avatar = ""\n}\n',
       [
         { name: "raffles_face", ext: "png", type: "image" },
         { name: "bunny_face", ext: "png", type: "image" },
       ],
     );
     for (const source of [
-      'define RAFFLES as character with\n  avatar = "r@0"\nend\n',
-      "define RAFFLES as character with\n  avatar = '@0'\nend\n",
+      'define character.RAFFLES {\n  avatar = "r@0"\n}\n',
+      "define character.RAFFLES {\n  avatar = '@0'\n}\n",
     ]) {
       const labels = complete(source, { program: pictures }).labels;
       expect(labels, source).toEqual(expect.arrayContaining(["raffles_face", "bunny_face"]));
       expect(labels, source).not.toContain("none");
     }
-    const after = complete('define RAFFLES as character with\n  avatar = "raffles_face"@0\nend\n', { program: pictures });
+    const after = complete('define character.RAFFLES {\n  avatar = "raffles_face"@0\n}\n', { program: pictures });
     const insideQuotes = after.items.filter(
       (item) => (item.textEdit as { range?: { start: { line: number; character: number } } } | undefined)?.range?.start.character === 12,
     );
@@ -85,7 +85,7 @@ describe("editor help for the built-in chat's names (I-3293)", () => {
   });
 
   it("typing @ in a style offers `@typing` and `@speaker_repeated` with their help", () => {
-    const items = completeAt("style bubble {\n  @ty|\n}\n", styles, "@");
+    const items = completeAt("define style.bubble {\n  (@ty|)\n}\n", styles, "@");
     for (const state of ["typing", "speaker_repeated"]) {
       const item = items.find((i) => i.label === `@${state}`);
       expect(item, state).toBeDefined();

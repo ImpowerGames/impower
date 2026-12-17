@@ -31,8 +31,8 @@ describe("provider · define completions (D2)", () => {
   });
 
   test("does not throw on a struct scalar value", () => {
-    const source = `style b {
-  background-color = @0
+    const source = `define style.b {
+  background_color = "@0"
 }
 `;
     expect(() =>

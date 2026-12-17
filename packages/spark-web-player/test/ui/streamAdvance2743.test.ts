@@ -2,13 +2,13 @@ import { describe, expect, test } from "vitest";
 import { EventMessage } from "../../../spark-engine/src/game/core/classes/messages/EventMessage";
 import { createDOMHarness, flushMicrotasks, type DOMHarness } from "./domTestHarness";
 
-const STORY = `define RAFFLES as character with
+const STORY = `define character.RAFFLES {
   name = "RAFFLES"
-end
+}
 
-define BUNNY as character with
+define character.BUNNY {
   name = "BUNNY"
-end
+}
 
 layout phone {
   thread {
@@ -18,9 +18,9 @@ layout phone {
   }
 }
 
-stream phone {
-  advance = auto
-  pause = 0.6s
+define stream.phone {
+  advance = "auto"
+  pause = "0.6s"
 }
 
 scene start
@@ -147,9 +147,9 @@ const SHELL = `screen shell {
 }
 `;
 
-const REMOUNTED = (frame: boolean) => `define RAFFLES as character with
+const REMOUNTED = (frame: boolean) => `define character.RAFFLES {
   name = "RAFFLES"
-end
+}
 
 store expanded = true
 
@@ -172,9 +172,9 @@ layout phone${frame ? " in shell" : ""} {
   }
 }
 
-stream phone {
-  advance = auto
-  pause = 0.6s
+define stream.phone {
+  advance = "auto"
+  pause = "0.6s"
 }
 
 scene start

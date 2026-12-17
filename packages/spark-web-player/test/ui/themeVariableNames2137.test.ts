@@ -146,29 +146,29 @@ const IMAGES = [
   image("hero(night)", "hero-paren-night"),
 ];
 
-const SOURCE = `style hero_named {
-  background-image = hero
+const SOURCE = `define style.hero_named {
+  background_image = "hero"
 }
 
-style hero_referenced {
+define style.hero_referenced {
   background_image = image.hero
 }
 
-style at_named {
-  background-image = mia@night
+define style.at_named {
+  background_image = "mia@night"
 }
 
-style at_referenced {
+define style.at_referenced {
   background_image = image.mia@night
 }
 
-style paren_named {
-  background-image = "hero(night)"
+define style.paren_named {
+  background_image = "hero(night)"
 }
 
-define red@dim as color with
+define color.red@dim {
   value = "rgb(4, 5, 6)"
-end
+}
 
 layout main {
   box.hero_named
@@ -176,7 +176,7 @@ layout main {
   box.at_named
   box.at_referenced
   box.paren_named
-  box.inline_override #--theme-color-red@dim="rgb(1, 2, 3)" #color=red@dim
+  box.inline_override #__theme_color_red@dim="rgb(1, 2, 3)" #color=red@dim
 }
 
 

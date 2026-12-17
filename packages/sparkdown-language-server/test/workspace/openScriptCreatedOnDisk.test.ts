@@ -37,7 +37,7 @@ beforeEach(() => { vi.stubGlobal("self", globalThis); });
 afterEach(() => { vi.unstubAllGlobals(); });
 
 it("keeps an open script's unsaved text and revision in both its documents when its creation on disk is handled after it was opened", async () => {
-  const disk = "define bell as synth with\n  pitch = { frequency = 330 }\nend\n";
+  const disk = "define synth.bell {\n  pitch = { frequency = 330 }\n}\n";
   const unsaved = disk.replace("330", "770");
   const f = await setup(disk);
   const creating = f.workspace.createFile(uri);

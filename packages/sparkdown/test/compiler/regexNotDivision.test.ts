@@ -21,7 +21,7 @@ describe("division is never mistaken for a regex", () => {
 
 describe("a sigil-prefixed literal IS a regex", () => {
   test.each([
-    ["struct property", "define t as typewriter with\n  voiced = @/(a)/u\nend\n"],
+    ["struct property", "define typewriter.t {\n  voiced = @/(a)/u\n}\n"],
     ["assignment", "store re = @/(a)/u\n"],
     ["call argument", "store x = f(@/(a)/u)\n"],
     ["table value", "store t = { p = @/(a)/u }\n"],

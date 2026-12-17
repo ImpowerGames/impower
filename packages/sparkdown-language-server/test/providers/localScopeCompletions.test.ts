@@ -56,12 +56,12 @@ describe("completion · Luau local scope", () => {
 
   test("a define method's local and parameter are offered only in the method", () => {
     const source = [
-      "define Bird with",
+      "define Bird {",
       "  sing(tune)",
       "    local volume = 1",
       "    return t@1",
       "  end",
-      "end",
+      "}",
       "",
       "function other()",
       "  return t@2",
@@ -178,11 +178,11 @@ describe("completion · Luau local scope", () => {
       "function after()",
       "  return m@1",
       "end",
-      "define D with",
+      "define D {",
       "  meth()",
       "    return m@2",
       "  end",
-      "end",
+      "}",
       "{m@3}",
       "",
     ].join("\n");

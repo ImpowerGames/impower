@@ -18,13 +18,13 @@ const circularDiagnostics = (program: ReturnType<typeof compile>) =>
 
 describe("circular filtered_image chains", () => {
   it("reports one error at the declaration that closes the cycle", () => {
-    const program = compile(`define loop_a as filtered_image with
+    const program = compile(`define filtered_image.loop_a {
   image = loop_b
-end
+}
 
-define loop_b as filtered_image with
+define filtered_image.loop_b {
   image = loop_a
-end
+}
 `);
     const diagnostics = circularDiagnostics(program);
     expect(diagnostics).toHaveLength(1);
@@ -37,9 +37,9 @@ end
   });
 
   it("reports a look that names itself", () => {
-    const program = compile(`define selfie as filtered_image with
+    const program = compile(`define filtered_image.selfie {
   image = selfie
-end
+}
 `);
     const diagnostics = circularDiagnostics(program);
     expect(diagnostics).toHaveLength(1);
@@ -47,17 +47,17 @@ end
   });
 
   it("reports the cycle once, not at a look that only leads into it", () => {
-    const program = compile(`define loop_a as filtered_image with
+    const program = compile(`define filtered_image.loop_a {
   image = loop_b
-end
+}
 
-define loop_b as filtered_image with
+define filtered_image.loop_b {
   image = loop_a
-end
+}
 
-define entry as filtered_image with
+define filtered_image.entry {
   image = loop_a
-end
+}
 `);
     const diagnostics = circularDiagnostics(program);
     expect(diagnostics).toHaveLength(1);
@@ -65,12 +65,12 @@ end
   });
 
   it("reports at the look, not at a later define of another type with its name", () => {
-    const program = compile(`define selfie as filtered_image with
+    const program = compile(`define filtered_image.selfie {
   image = filtered_image.selfie
-end
-define selfie as character with
+}
+define character.selfie {
   name = "Selfie"
-end
+}
 `);
     expect(program.context?.["character"]?.["selfie"]).toBeDefined();
     const diagnostics = circularDiagnostics(program);
@@ -79,13 +79,13 @@ end
   });
 
   it("puts a look's attribute warning on the look, not on a define of another type with its name", () => {
-    const program = compile(`define mia_look as filtered_image with
+    const program = compile(`define filtered_image.mia_look {
   image = mia
   attributes = { "nowhere" }
-end
-define mia_look as character with
+}
+define character.mia_look {
   name = "Mia"
-end
+}
 `);
     const lines = (program.diagnostics?.[URI] ?? [])
       .filter((diagnostic) =>
@@ -97,15 +97,15 @@ end
   });
 
   it("says nothing about a chain that reaches an image", () => {
-    const program = compile(`define happy_mia as filtered_image with
+    const program = compile(`define filtered_image.happy_mia {
   image = mia
   attributes = { "happy" }
-end
+}
 
-define sad_mia as filtered_image with
+define filtered_image.sad_mia {
   image = happy_mia
   attributes = { "sad" }
-end
+}
 `);
     expect(circularDiagnostics(program)).toEqual([]);
   });

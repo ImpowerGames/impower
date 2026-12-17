@@ -3,11 +3,11 @@ import { StartGameMessage } from "@impower/spark-engine/src/game/core/classes/me
 import { afterEach, describe, expect, it } from "vitest";
 import { createPlayerHarness, MAIN_URI, settle } from "./playerHarness";
 
-const LAYOUTS = `style panel {
+const LAYOUTS = `define style.panel {
   opacity = 1
-  @initial { opacity = 0 }
-  @show { transition-duration = 1500ms }
-  @hide { opacity = 0; transition-duration = 1500ms }
+  (@initial) { opacity = 0 }
+  (@show) { transition_duration = "1500ms" }
+  (@hide) { opacity = 0, transition_duration = "1500ms" }
 }
 
 layout styled {
@@ -39,9 +39,9 @@ scene start
 end
 `;
 
-const BACKDROP = `define bg as image with
+const BACKDROP = `define image.bg {
   src = "https://example.com/bg.png"
-end
+}
 
 scene start
   HERO: First line.

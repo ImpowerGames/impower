@@ -65,9 +65,9 @@ function compileUser(source: string, seed: boolean) {
   return compiler.compile({ textDocument: { uri: USER_URI } });
 }
 
-const USER_SRC = `animation my_anim {
+const USER_SRC = `define animation.my_anim {
   keyframes {
-    background_position = right
+    background_position = "right"
   }
 }
 

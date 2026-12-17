@@ -72,7 +72,7 @@ describe("autocomplete · sparkdown surfaces", () => {
 
     test("a divert works in a script that declares a define", () => {
       const labels = labelsAt(
-        "define hero with\n  strength = 1\nend\n\nscene intro\n  -> @1\nend\n",
+        "define hero {\n  strength = 1\n}\n\nscene intro\n  -> @1\nend\n",
       );
       expect(labels).toContain("intro");
     });
@@ -101,23 +101,23 @@ describe("autocomplete · sparkdown surfaces", () => {
     const program = compileProject("");
 
     sparkdownBug(BUG.defineFields, "a define body offers its type's fields", () => {
-      const labels = labelsAt("define hero as character with\n  @1\nend\n", { program });
+      const labels = labelsAt("define character.hero {\n  @1\n}\n", { program });
       expect(labels).toContain("name");
     });
 
     sparkdownBug(BUG.defineFields, "a partly typed field name in a define body offers the matching fields", () => {
-      const labels = labelsAt("define hero as character with\n  na@1\nend\n", { program });
+      const labels = labelsAt("define character.hero {\n  na@1\n}\n", { program });
       expect(labels).toContain("name");
     });
 
     sparkdownBug(BUG.defineFields, "a struct-reference field's value offers the structs of that type", () => {
-      const labels = labelsAt("animation fade {\n  target = @1\n}\n", { program });
+      const labels = labelsAt("define animation.fade {\n  target = \"@1\"\n}\n", { program });
       expect(labels).toContain("self");
     });
 
     test("identifier completion works in a script that declares a define", () => {
       const source =
-        'define hero as character with\n  name = "Hero"\nend\n\nstore gold = 5\nfunction main()\n  return g@1\nend\n';
+        'define character.hero {\n  name = "Hero"\n}\n\nstore gold = 5\nfunction main()\n  return g@1\nend\n';
       expect(labelsAt(source, { program })).toContain("gold");
     });
 

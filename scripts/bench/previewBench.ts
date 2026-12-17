@@ -170,6 +170,11 @@ function pageResult(method: string, params: any): unknown {
   }
 }
 
+interface TakenPath {
+  refused: string | null;
+  moved: boolean;
+}
+
 class PageSink {
   open = false;
   count = 0;
@@ -211,8 +216,8 @@ class PageSink {
     return game.connect(this.send(game));
   }
 
-  redisplay(game: Game) {
-    return game.redisplay(this.send(game));
+  redisplay(game: Game, moved: boolean) {
+    return game.redisplay(this.send(game), moved);
   }
 
   protected send(game: Game) {
@@ -459,12 +464,12 @@ async function main() {
       if (checkpoint) game.loadCheckpoint(checkpoint);
     });
   };
-  const display = async (game: Game, beatOnly: boolean, line: number) => {
+  const display = async (game: Game, { refused, moved }: TakenPath, line: number) => {
     sink.reset();
     sink.open = true;
     connectClock.reset();
     previewClock.reset();
-    await connectClock.timeAsync(() => (beatOnly ? sink.redisplay(game) : sink.connect(game)));
+    await connectClock.timeAsync(() => (refused === null ? sink.redisplay(game, moved) : sink.connect(game)));
     const previewed = await previewClock.timeAsync(async () => {
       const previewed = await game.preview(mainUri, line);
       game.module.ui.sweepReconcile();
@@ -479,12 +484,16 @@ async function main() {
     const offered = workerBeatOnly(standing, { game, fresh: false, checkpoint });
     return offered === true ? game.beatOnlyRefusal(searched?.to) : offered;
   };
+  const prepareOn = (game: Game, checkpoint: StoredCheckpoint | undefined, speculative: boolean): TakenPath => {
+    const refused = refusalFor(game, checkpoint);
+    prepare(game, checkpoint, speculative);
+    const moved = checkpoint !== undefined && refused === "checkpoint" && loadClock.time(() => game.standsForMoveTo(searched?.to));
+    return { refused: moved ? null : refused, moved };
+  };
   const showUntimed = async (game: Game, speculative: boolean, line: number) => {
     const checkpoint = searched?.checkpoint;
     lastCheckpoint = () => (checkpoint && game.checkpointJson(checkpoint)) || "";
-    const refused = refusalFor(game, checkpoint);
-    prepare(game, checkpoint, speculative);
-    await display(game, refused === null, line);
+    await display(game, prepareOn(game, checkpoint, speculative), line);
     standing = { game };
     takeMeasures();
   };
@@ -591,10 +600,9 @@ async function main() {
     let written: string | undefined;
     lastCheckpoint = () => (written ??= (checkpoint && workerGame?.checkpointJson(checkpoint)) || "");
     const speculative = config.mode === "preview";
-    const refused = refusalFor(game, checkpoint);
+    const taken = prepareOn(game, checkpoint, speculative);
     standing = undefined;
-    prepare(game, checkpoint, speculative);
-    const shown = await display(game, refused === null, previewLine);
+    const shown = await display(game, taken, previewLine);
     standing = { game };
     const { sums: phases, cpu: cpuPhases, intervals } = takeMeasures();
     const problem = dialogue ? (editProblem ?? dialoguePaintProblem(sink.stream, mainUri, dialogue.spot, keystroke ? { typed: keystroke.typed } : untimedShown)) : null;
@@ -612,7 +620,7 @@ async function main() {
       ...(keystroke ? { key: keystroke.key, word: keystroke.word } : {}),
       ...(dialogue ? { lineText: documentText()?.split("\n")[line0], ...(problem ? { problem } : {}) } : {}),
       ...(selected ? { selected } : {}),
-      path: refused === null ? "beat" : `full: ${refused}`,
+      path: taken.refused === null ? "beat" : `full: ${taken.refused}`,
       wall: {
         "worker compile, game and route": t1 - t0,
         "(of which compile)": t1 - t0 - gameClock.wall - route.wall,
