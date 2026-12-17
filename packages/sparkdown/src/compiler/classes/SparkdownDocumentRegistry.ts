@@ -552,6 +552,14 @@ export class SparkdownDocumentRegistry {
       state.text = undefined;
       return true;
     }
+    if (
+      state.tree &&
+      state.treeVersion === beforeDocument.version &&
+      beforeDocument.getText() === syncedDocument.getText()
+    ) {
+      state.treeVersion = syncedDocument.version;
+      return true;
+    }
     const parsed = options?.parsed;
     this.updateSyntaxTree(
       beforeDocument,
