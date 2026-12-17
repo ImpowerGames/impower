@@ -2,6 +2,7 @@ import { type SyntaxNode } from "@lezer/common";
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { ErrorType } from "../../../runtime/Error";
+import { lookupStdLibConstant } from "../../../runtime/StdLib";
 import { setStructField } from "../../../runtime/StructDefinition";
 import type { CompiledBlock, InkDiagnostic } from "../../classes/annotators/CompilationAnnotator";
 import type { SparkdownSyntaxNodeRef } from "../../types/SparkdownSyntaxNodeRef";
@@ -591,17 +592,17 @@ const GLOBAL_NUMBERS: ReadonlyMap<string, number> = new Map([
   ["NaN", NaN],
 ]);
 
-const MATH_NUMBERS: ReadonlyMap<string, number> = new Map([
-  ["huge", Infinity],
-  ["pi", Math.PI],
-]);
+function mathConstant(name: string): number | null {
+  const value = lookupStdLibConstant(`${MATH}.${name}`);
+  return typeof value === "number" ? value : null;
+}
 
 function constantNumber(expr: AstExpr): number | null {
   if (expr instanceof AstExprConstantNumber) return expr.malformed ? null : expr.value;
   if (expr instanceof AstExprGroup) return constantNumber(expr.expr);
   if (expr instanceof AstExprGlobal) return GLOBAL_NUMBERS.get(expr.name) ?? null;
   if (expr instanceof AstExprIndexName) {
-    return expr.op === "." && expr.expr instanceof AstExprGlobal && expr.expr.name === MATH ? (MATH_NUMBERS.get(expr.index) ?? null) : null;
+    return expr.op === "." && expr.expr instanceof AstExprGlobal && expr.expr.name === MATH ? mathConstant(expr.index) : null;
   }
   if (expr instanceof AstExprUnary) {
     const operand = expr.op === UnaryOp.Minus ? constantNumber(expr.expr) : null;
