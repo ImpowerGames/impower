@@ -126,6 +126,7 @@ export class DrawAhead {
   halt() {
     this.run += 1;
     this.queue = [];
+    this.held = undefined;
     this.abort?.stop();
     this.abort = undefined;
     const morphs = this.host.morphs();
@@ -143,7 +144,6 @@ export class DrawAhead {
 
   dispose() {
     this.halt();
-    this.held = undefined;
     this.reaches.clear();
     this.drawn.clear();
     this.listed.clear();

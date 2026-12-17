@@ -68,8 +68,17 @@ const recordDrawing = () => {
   return drawn;
 };
 
+const followInspector = (controller: any) => {
+  controller._inspectorFollowsCursor = true;
+  controller.inspectorPreviewEligible = () => true;
+  controller.inspectStoppedDefinition = async () => {
+    await settle(DRAW_MS * 3);
+    return false;
+  };
+};
+
 describe("drawing ahead waits for the beat the reader moved to (#3528)", () => {
-  it("draws nothing ahead from a stopped-preview click until that line paints, and draws ahead again after", async () => {
+  const click = async (follow: boolean) => {
     const drawn = recordDrawing();
     let release!: () => void;
     const held = new Promise<void>((resolve) => (release = resolve));
@@ -81,6 +90,7 @@ describe("drawing ahead waits for the beat the reader moved to (#3528)", () => {
     const win = h.overlay.ownerDocument.defaultView as any;
     win.requestAnimationFrame ??= (callback: () => void) => setTimeout(callback, 0);
     await h.compile();
+    if (follow) followInspector(h.controller);
     for (let i = 0; i < 1000 && drawn.length === 0; i++) {
       await settle(5);
     }
@@ -105,5 +115,9 @@ describe("drawing ahead waits for the beat the reader moved to (#3528)", () => {
       await settle(5);
     }
     expect(drawn.length).toBeGreaterThan(atPaint);
-  }, 120_000);
+  };
+
+  it("draws nothing ahead from a stopped-preview click until that line paints, and draws ahead again after", () => click(false), 120_000);
+
+  it("draws nothing ahead from a stopped-preview click while the definition inspector follows the cursor, until that line paints", () => click(true), 120_000);
 });

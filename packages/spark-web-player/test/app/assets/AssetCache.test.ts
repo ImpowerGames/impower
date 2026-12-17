@@ -151,6 +151,38 @@ describe("AssetCache", () => {
     expect(loading()).toEqual(looks.slice(1, 7).map((i) => i.src));
   });
 
+  it("leaves the filter slots to the shown line's hinted filtered SVGs before the nearest predicted line's", async () => {
+    const { cache, inFlight } = makeCache();
+    const looks = filtered(8);
+    cache.hint(looks.slice(0, 6));
+    cache.predict(looks.slice(6), 1, true);
+    void cache.request(looks.slice(0, 6), 0, "preview:0");
+    expect(inFlight().map((i) => i.src)).toEqual(looks.slice(0, 6).map((i) => i.src));
+  });
+
+  it("puts a picture the nearest predicted line no longer shows back behind the shown line's gate", async () => {
+    const { cache, inFlight, finish } = makeCache();
+    const [noticed, other] = filtered(2);
+    cache.prefetch(images(4), 2);
+    cache.prefetch([noticed!], 2);
+    cache.predict([noticed!], 1, true);
+    cache.predict([other!], 1, true);
+    void cache.request(images(1, "gate"), 0, "preview:0");
+    await finish(images(1)[0]!.src);
+    expect(inFlight().map((i) => i.src)).toContain(other!.src);
+    expect(inFlight().map((i) => i.src)).not.toContain(noticed!.src);
+  });
+
+  it("starts a scene load's files ahead of the nearest predicted line's", async () => {
+    const { cache, inFlight, finish } = makeCache({ maxConcurrent: 3, expressSlots: 1 });
+    const busy = images(2, "busy");
+    cache.prefetch(busy, 2);
+    cache.predict(images(2, "next"), 1, true);
+    void cache.request(images(1, "load"), 1, "load:scene");
+    await finish(busy[0]!.src);
+    expect(inFlight().map((i) => i.src)).toEqual([busy[1]!.src, images(1, "load")[0]!.src]);
+  });
+
   it("loads one predicted filtered SVG at a time, beside the plain files predicted with it", async () => {
     const { cache, inFlight, finish } = makeCache();
     cache.prefetch([...filtered(4), ...images(2)], 3);

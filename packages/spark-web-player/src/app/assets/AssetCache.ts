@@ -437,6 +437,8 @@ export class AssetCache {
           entry.priority = 0;
         }
         this.promoteInLane(entry);
+      } else if (entry.priority === 1) {
+        this.promoteInLane(entry);
       }
       entries.push(entry);
     }
@@ -548,7 +550,11 @@ export class AssetCache {
       }
     }
     for (const e of passed) {
-      this.discardUnwanted(e);
+      if (e.state === "queued" && e.priority === 1 && !e.express && e.pins.size === 0) {
+        this.demote(e);
+      } else {
+        this.discardUnwanted(e);
+      }
     }
     this.pump();
   }
@@ -943,6 +949,10 @@ export class AssetCache {
     return filters >= this._maxConcurrent;
   }
 
+  protected expressFiltersHeld(): boolean {
+    return this.filtersFull() || this._queues[0]!.some((e) => isFilteredSvg(e.item));
+  }
+
   protected discardUnwanted(entry: Entry): void {
     if (
       entry.state !== "queued" ||
@@ -991,16 +1001,18 @@ export class AssetCache {
   }
 
   protected promoteInLane(entry: Entry): void {
-    if (entry.state !== "queued" || entry.priority !== 0) {
+    if (entry.state !== "queued" || entry.priority > 1) {
       return;
     }
-    const lane = this._queues[0]!;
+    const lane = this._queues[entry.priority]!;
     const from = lane.indexOf(entry);
     if (from < 0) {
       return;
     }
+    const pinned = (e: Entry) =>
+      entry.priority === 0 ? e.gatePins.size > 0 : e.pins.size > 0;
     let to = 0;
-    while (to < from && lane[to]!.gatePins.size > 0) {
+    while (to < from && pinned(lane[to]!)) {
       to++;
     }
     if (to < from) {
@@ -1024,7 +1036,7 @@ export class AssetCache {
     if (priority >= 2 && this.gatePending()) {
       return false;
     }
-    if (entry.express && isFilteredSvg(entry.item) && this.filtersFull()) {
+    if (entry.express && isFilteredSvg(entry.item) && this.expressFiltersHeld()) {
       return false;
     }
     if (isPredictedFilter(entry) && this.predictedFilterHeld()) {
@@ -1039,9 +1051,11 @@ export class AssetCache {
       return head ? 0 : -1;
     }
     const held =
-      head.priority === 0 || head.express
+      head.priority === 0
         ? this.filtersFull()
-        : this.predictedFilterHeld();
+        : head.express
+          ? this.expressFiltersHeld()
+          : this.predictedFilterHeld();
     return held && isFilteredSvg(head.item)
       ? queue.findIndex((e) => !isFilteredSvg(e.item) && this.canStart(e))
       : -1;

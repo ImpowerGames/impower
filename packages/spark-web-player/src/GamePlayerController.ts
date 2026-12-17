@@ -1928,6 +1928,16 @@ export class GamePlayerController {
   protected handleSelectedCompilerDocument = async (
     message: SelectedCompilerDocumentMessage.Notification,
   ) => {
+    if (!message.params.userEvent) return this.followSelection(message);
+    this.handleSelecting(true);
+    try {
+      await this.followSelection(message);
+    } finally {
+      this.handleSelecting(false);
+    }
+  };
+
+  protected async followSelection(message: SelectedCompilerDocumentMessage.Notification) {
     const { textDocument, selectedRange, userEvent, docChanged, programOutdated } =
       message.params;
     if (userEvent) {
@@ -1994,7 +2004,7 @@ export class GamePlayerController {
         }
       }
     }
-  };
+  }
 
   protected handleRemovedCompilerFile = async (
     message: RemovedCompilerFileMessage.Notification,
@@ -3837,7 +3847,8 @@ export class GamePlayerController {
 
   protected handleSelecting = (selecting: boolean) => {
     if (selecting) {
-      if (this._selecting++ === 0 && !this.playing) {
+      this._selecting += 1;
+      if (!this._selectingUi && !this.playing) {
         this._selectingUi = this._previewOutputApp?.ui;
         this._selectingUi?.holdDrawingAhead();
       }
