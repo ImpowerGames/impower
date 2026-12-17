@@ -548,6 +548,7 @@ interface Composition {
   source?: ScriptLocation;
   standing?: StandingScreen;
   empty?: { text: Set<Element>; image: Set<Element> };
+  bending?: Element[];
 }
 
 interface UITree {
@@ -3503,6 +3504,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       if (this._showingHidden.has(el) && !(settled && this._awaitingEntry.has(el))) {
         return false;
       }
+      if (settled && this._leavingRoots.has(el)) {
+        return false;
+      }
       let holds = this._showingContent.has(el) || written.has(el);
       for (const child of el.children) {
         if (visit(child)) {
@@ -3736,6 +3740,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const line = this.lineOf(c);
     this.pruneStyleImageRecords();
     const bending = this.noteStyleConditions();
+    c.bending = bending;
     if (line && bending.length > 0 && this.moving()) {
       this.ownStyleBend(line, bending, line.motions.some((m) => m.removes) ? "move" : "leave");
     }
@@ -3762,8 +3767,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     const pictures = waits
       ? c.messages.filter((m) => holder.held.includes(m) && WriteImageMessage.type.isRequest(m as RequestMessage))
       : [];
-    const settling = line != null && waits && !line.settledBySent;
-    const settledPictures = settling ? this.settledPictures() : [];
+    const settling = line != null && waits && !swaps && !line.settledBySent;
+    const settledPictures = settling ? this.settledPictures(c.bending ?? []) : [];
     const settledBy = settling ? this.settledBy(line) : undefined;
     if (line != null && waits) {
       line.settledBySent = true;
@@ -3815,41 +3820,63 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   protected settledBy(line: LineWait): IMessage[] | undefined {
-    const gone = [...this._retiring]
-      .filter((retiring) => retiring.root === this._root)
-      .map((retiring) => DestroyElementMessage.type.request({ element: retiring.element.id, retired: true }));
-    const entering = (line.entering ?? [])
-      .filter((element) => this._awaitingEntry.has(element) && this.attached(element))
-      .map((element) =>
-        UpdateElementMessage.type.request({ element: element.id, style: { display: "flex" }, breakpoints: this.breakpoints }),
-      );
+    const leaving: Element[] = [];
+    const visit = (element: Element) => {
+      if (this._leavingRoots.has(element)) {
+        leaving.push(element);
+        return;
+      }
+      element.children.forEach(visit);
+    };
+    if (this._root) {
+      visit(this._root);
+    }
+    const retired = [...this._retiring].filter((retiring) => retiring.root === this._root).map((retiring) => retiring.element);
+    const gone = [...retired, ...leaving];
+    const goneRoots = new WeakSet(gone);
+    const hidden = [
+      ...new Set(line.motions.flatMap((motion) => (motion.phase === "leave" && !motion.late ? (motion.hides ?? []) : []))),
+    ].filter((element) => this.attached(element) && !goneRoots.has(element) && !this.inside(element, goneRoots));
+    const entering = (line.entering ?? []).filter((element) => this._awaitingEntry.has(element) && this.attached(element));
     const claims = this.showingClaims(true);
-    const sent = this._showingSent;
-    const same = sent !== undefined && claims.size === sent.size && [...claims].every(([name, count]) => sent.get(name) === count);
-    if (gone.length === 0 && entering.length === 0 && same) {
+    const sent = this._showingSent ?? new Map<string, number>();
+    const same = claims.size === sent.size && [...claims].every(([name, count]) => sent.get(name) === count);
+    if (gone.length === 0 && hidden.length === 0 && entering.length === 0 && same) {
       return undefined;
     }
     return [
-      ...gone,
-      ...entering,
+      ...gone.map((element) => DestroyElementMessage.type.request({ element: element.id, retired: true })),
+      ...hidden.map((element) =>
+        UpdateElementMessage.type.request({ element: element.id, style: { display: "none" }, breakpoints: this.breakpoints }),
+      ),
+      ...entering.map((element) =>
+        UpdateElementMessage.type.request({ element: element.id, style: { display: "flex" }, breakpoints: this.breakpoints }),
+      ),
       ShowingMessage.type.notification({ changes: Object.fromEntries(claims), reset: true }),
     ];
   }
 
-  protected settledPictures(): IMessage[] {
+  protected settledPictures(bending: readonly Element[]): IMessage[] {
     if (!this._game.program?.styleImages) {
       return [];
     }
     const now = this._state.styleConditions ?? this.styleConditionTruth();
     const settled = this.styleConditionTruth(true);
     const changed = new Set(Object.keys(settled).filter((key) => settled[key] !== (now[key] ?? false)));
-    if (changed.size === 0) {
+    const bent = new Set(bending);
+    if (changed.size === 0 && bent.size === 0) {
       return [];
     }
     const writes: IMessage[] = [];
     const changes = this._morphChanges;
     for (const element of this.styleImageElements()) {
-      if (!this.styleImagesOf(element).some((conditions) => this.styleConditionKeys(conditions).some((key) => changed.has(key)))) {
+      if (this._leavingRoots.has(element) || this.inside(element, this._leavingRoots)) {
+        continue;
+      }
+      if (
+        !bent.has(element) &&
+        !this.styleImagesOf(element).some((conditions) => this.styleConditionKeys(conditions).some((key) => changed.has(key)))
+      ) {
         continue;
       }
       const before = this._state.styleImage?.[element.id]?.shows ?? this.nameShownOn(element);
@@ -3864,7 +3891,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
           writes.push(
             WriteImageMessage.type.request({
               target: this.styleImageTarget(element),
-              instructions: this.image.styleInstructions(element, picture, before),
+              instructions: this.image.styleInstructions(element, picture, before, !this._styleImageSeen.has(element) || !this.moving()),
               instant: false,
               elements: [element.id],
             }),
@@ -11535,8 +11562,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         }
       }
 
-      styleInstructions(element: Element, picture: string, before: ImageState[]): WriteImageInstruction[] {
-        return this.resolve([{ control: "show", assets: [picture], speaker: "" }], false, this.viewAfter(before), element.name);
+      styleInstructions(element: Element, picture: string, before: ImageState[], instant: boolean): WriteImageInstruction[] {
+        return this.resolve([{ control: "show", assets: [picture], speaker: "" }], instant, this.viewAfter(before), element.name);
       }
 
       async writeStyle(

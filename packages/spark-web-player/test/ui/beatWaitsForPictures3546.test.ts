@@ -126,7 +126,7 @@ async function setup() {
   };
   const send = (
     line: number,
-    messages: { id?: string; method: string; params: unknown }[],
+    messages: { id?: string | null; method: string; params: unknown }[],
     waitsForPictures?: { id: string; method: string; params: unknown }[],
     beatLine: number | null = 1,
     settled: { settledBy?: { id?: string; method: string; params: unknown }[]; settledPictures?: { id: string; method: string; params: unknown }[] } = {},
@@ -135,7 +135,7 @@ async function setup() {
       jsonrpc: "2.0",
       method: "ui/beat",
       params: {
-        messages: messages.map((message, i) => ({ jsonrpc: "2.0", id: `op-${line}-${i}`, ...message })),
+        messages: messages.map(({ id, ...message }, i) => (id === null ? { jsonrpc: "2.0", ...message } : { jsonrpc: "2.0", id: id ?? `op-${line}-${i}`, ...message })),
         ...(waitsForPictures ? { waitsForPictures: waitsForPictures.map((message) => ({ jsonrpc: "2.0", ...message })) } : {}),
         ...(settled.settledBy ? { settledBy: settled.settledBy.map((message) => ({ jsonrpc: "2.0", ...message })) } : {}),
         ...(settled.settledPictures ? { settledPictures: settled.settledPictures.map((message) => ({ jsonrpc: "2.0", ...message })) } : {}),
@@ -811,6 +811,7 @@ describe("a beat that changes the box waits for the pictures its line shows in a
     await until(() => t.rasters.length === 1 || t.events.length > 0, "the settled box picture's raster");
     await flushMicrotasks(20);
     expect(t.events).toEqual([]);
+    expect(pendingBeatImageSrcs(t.h.overlay)).toContain("/src/box-header.svg");
     expect(t.rasters.map((asked) => [asked.src, asked.width, asked.height])).toEqual([["/src/box-header.svg", BOX.width, BOX.height]]);
 
     resolveRaster(t.rasters[0]!);
@@ -824,39 +825,7 @@ describe("a beat that changes the box waits for the pictures its line shows in a
 
   test("a beat whose line settles on a layout that resizes a shown picture waits for that picture drawn at its settled size, and the resize then finds it drawn", async () => {
     const t = await setup();
-    const wide = (el: Element) => el.closest('[data-showing~="exchange"]') !== null;
-    const restore: (() => void)[] = [];
-    for (const doc of [t.h.overlay.ownerDocument, t.frame()]) {
-      const sheet = doc.createElement("style");
-      sheet.textContent = `[data-showing~="exchange"] .instance { width: ${BOX.width * 1.5}px !important; }`;
-      doc.head.appendChild(sheet);
-      restore.push(() => sheet.remove());
-    }
-    for (const view of [t.h.overlay.ownerDocument.defaultView!, t.frame().defaultView!]) {
-      const proto = view.HTMLElement.prototype as HTMLElement;
-      for (const key of ["offsetWidth", "getBoundingClientRect"] as const) {
-        const before = Object.getOwnPropertyDescriptor(proto, key);
-        if (!before) continue;
-        restore.push(() => Object.defineProperty(proto, key, before));
-        if (key === "offsetWidth") {
-          Object.defineProperty(proto, key, {
-            configurable: true,
-            get(this: HTMLElement) {
-              const width = before.get!.call(this) as number;
-              return width > 0 && wide(this) ? width * 1.5 : width;
-            },
-          });
-        } else {
-          Object.defineProperty(proto, key, {
-            configurable: true,
-            value(this: HTMLElement) {
-              const box = (before.value as () => DOMRect).call(this);
-              return wide(this) && box.width > 0 ? { ...box, width: box.width * 1.5, right: box.right * 1.5 } : box;
-            },
-          });
-        }
-      }
-    }
+    const restore = widenInExchange(t);
     try {
       t.send(360, [{ id: "shown-write", method: "ui/write-image", params: show("sigil", "mia", "/src/mia.svg") }]);
       await until(() => t.rasters.length === 1, "the shown picture's raster");
@@ -875,12 +844,77 @@ describe("a beat that changes the box waits for the pictures its line shows in a
       resolveRaster(t.rasters[1]!);
       await until(() => t.events.length === 2, "the beat that changes the box");
 
-      t.send(364, [{ method: "ui/showing", params: { changes: { exchange: 1 } } }], undefined, 2);
+      t.send(364, [{ id: null, method: "ui/showing", params: { changes: { exchange: 1 } } }], undefined, 2);
       await until(() => t.events.length === 3, "the beat that resizes the picture");
       await flushMicrotasks(40);
+      expect(t.h.overlay.getAttribute("data-showing")).toBe("exchange");
+      expect(t.rasters).toHaveLength(2);
+      expect(t.spanOf("sigil")?.style.getPropertyValue("visibility")).toBe("");
+    } finally {
+      restore();
+    }
+  });
+
+  test("when the wait for a picture the settled layout resizes runs out, the resize marks it late after the grace instead of waiting the limit out again", async () => {
+    const t = await setup();
+    const restore = widenInExchange(t);
+    try {
+      t.ui._drawTimeout = 1.5;
+      t.send(370, [{ id: "shown-write", method: "ui/write-image", params: show("sigil", "mia", "/src/mia.svg") }]);
+      await until(() => t.rasters.length === 1, "the shown picture's raster");
+      resolveRaster(t.rasters[0]!);
+      await until(() => t.events.length === 1, "the shown picture");
+
+      t.send(372, [boxChange(t)], undefined, 2, { settledBy: [{ method: "ui/showing", params: { changes: { exchange: 1 }, reset: true } }] });
+      await until(() => t.rasters.length === 2, "the settled size's raster");
+      await until(() => t.events.length === 2, "the box change after the time limit");
+
+      const sent = performance.now();
+      t.send(374, [{ id: null, method: "ui/showing", params: { changes: { exchange: 1 } } }], undefined, 2);
+      await until(() => t.events.length === 3, "the beat that resizes the picture");
+      expect(performance.now() - sent).toBeLessThan(750);
       expect(t.rasters).toHaveLength(2);
     } finally {
-      for (const undo of restore) undo();
+      restore();
     }
   });
 });
+
+function widenInExchange(t: T): () => void {
+  const wide = (el: Element) => el.closest('[data-showing~="exchange"]') !== null;
+  const restore: (() => void)[] = [];
+  for (const doc of [t.h.overlay.ownerDocument, t.frame()]) {
+    const sheet = doc.createElement("style");
+    sheet.textContent = `[data-showing~="exchange"] .instance { width: ${BOX.width * 1.5}px !important; }`;
+    doc.head.appendChild(sheet);
+    restore.push(() => sheet.remove());
+  }
+  for (const view of [t.h.overlay.ownerDocument.defaultView!, t.frame().defaultView!]) {
+    const proto = view.HTMLElement.prototype as HTMLElement;
+    for (const key of ["offsetWidth", "getBoundingClientRect"] as const) {
+      const before = Object.getOwnPropertyDescriptor(proto, key);
+      if (!before) continue;
+      restore.push(() => Object.defineProperty(proto, key, before));
+      if (key === "offsetWidth") {
+        Object.defineProperty(proto, key, {
+          configurable: true,
+          get(this: HTMLElement) {
+            const width = before.get!.call(this) as number;
+            return width > 0 && wide(this) ? width * 1.5 : width;
+          },
+        });
+      } else {
+        Object.defineProperty(proto, key, {
+          configurable: true,
+          value(this: HTMLElement) {
+            const box = (before.value as () => DOMRect).call(this);
+            return wide(this) && box.width > 0 ? { ...box, width: box.width * 1.5, right: box.right * 1.5 } : box;
+          },
+        });
+      }
+    }
+  }
+  return () => {
+    for (const undo of restore) undo();
+  };
+}

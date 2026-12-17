@@ -2606,6 +2606,10 @@ export class MorphLayer {
 
   protected settling = false;
 
+  get sized(): { zoom: number; scale: number } {
+    return { zoom: this.sizing.zoom, scale: this.sizing.scale };
+  }
+
   size(reach: { zoom?: number; scale?: number }) {
     if (this.widen(reach)) this.relayout();
   }

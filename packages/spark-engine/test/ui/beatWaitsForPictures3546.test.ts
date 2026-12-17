@@ -494,4 +494,150 @@ describe("a line whose layout change gives a styled box another picture names th
     expect(showing?.params).toMatchObject({ reset: true });
     expect(showing?.params.changes).toEqual({});
   });
+
+  test("a line whose speaker flips the box's style names the box's picture for the new speaker in its first beat", async () => {
+    const { h } = await twoLines(SPEAKER_BOX);
+    const [opening] = beats(h);
+    expect(shownNames(opening.params.settledPictures)).toContainEqual(["box", "ui_box:rim.action"]);
+  });
+
+  test("a line whose outgoing layout leaves with no hide motion names the box's picture for the incoming layout in its first beat", async () => {
+    const { h } = await twoLines(NO_HIDE_SWAP);
+    const [opening] = beats(h);
+    expect(shownNames(opening.params.settledPictures)).toContainEqual(["box", "ui_box"]);
+  });
+
+  test("a line that hides a slot as it leaves settles with that slot hidden and names the box's picture without it", async () => {
+    const { h } = await twoLines(LEAVING_NAMEPLATE);
+    const [opening] = beats(h);
+    const nameplate = (h.game.module.ui as any).findElements("character_name", true)[0];
+    const settles = wire(opening.params.settledBy ?? []);
+    expect(settles).toContainEqual(expect.objectContaining({ method: "ui/update", params: expect.objectContaining({ element: nameplate.id, style: { display: "none" } }) }));
+    expect(shownNames(opening.params.settledPictures)).toContainEqual(["box", "ui_box"]);
+  });
 });
+
+const SPEAKER_BOX = `define sam as character with
+  name = "SAM"
+end
+
+define hero as character with
+  name = "HERO"
+end
+
+layout dialogue {
+  box { image }
+  character_name #clear { text }
+  dialogue #clear { text }
+}
+
+style box {
+  image = ui_box
+  @speaker(hero) {
+    image = ui_box:rim.action
+  }
+}
+
+scene start
+  SAM: Hi.
+  HERO: Come on.
+end
+`;
+
+const NO_HIDE_SWAP = `define hero as character with
+  name = "HERO"
+end
+
+screen textbox {
+  frame {
+    box { image }
+    slot
+  }
+}
+
+layout dialogue in textbox {
+  character_name #clear { text }
+  dialogue #clear { text }
+}
+
+layout action in textbox {
+  action #clear { text }
+}
+
+style frame {
+  transition-property = layout
+  transition-duration = 0.2s
+}
+
+style box {
+  image = ui_box
+  @showing(action) {
+    image = ui_box:rim.action
+  }
+}
+
+style dialogue {
+  opacity = 1
+  @initial { opacity = 0 }
+}
+
+scene start
+  The doors shut.
+  HERO: Come on.
+end
+`;
+
+const LEAVING_NAMEPLATE = `define hero as character with
+  name = "HERO"
+end
+
+layout main {
+  box { image }
+  character_name #clear { text }
+  dialogue #clear { text }
+  action #clear { text }
+}
+
+style box {
+  image = ui_box
+  @showing(character_name) {
+    image = ui_box:rim.action
+  }
+}
+
+style character_name {
+  opacity = 1
+  @hide { opacity = 0 }
+}
+
+scene start
+  HERO: Come on.
+  The doors shut.
+end
+`;
+
+
+const shownNames = (writes: any[] | undefined) =>
+  (writes ?? []).map((m: any) => [m.params.target, m.params.instructions.find((i: any) => i.control === "show")?.content?.imageNames]);
+
+async function twoLines(source: string) {
+  const h = createHarness(source, 0, { reactive: true, autoOpenAll: false, holdPresence: true, beforeConnect: playing, assets: BOX_ASSETS as never });
+  await h.ready;
+  expect(h.errors).toEqual([]);
+  const clock = { now: 0 };
+  h.game.context.system.now = () => clock.now;
+  h.game.module.ui.setMotion(true);
+  h.jumpToFlow("start");
+  const first = new Coordinator(h.game, h.nextBeat()! as any);
+  await tick(first);
+  for (let i = 0; i < 3; i += 1) {
+    clock.now += 300;
+    h.releasePresence();
+    await flushMicrotasks(40);
+    await tick(first, 1);
+  }
+  h.reset();
+  const second = new Coordinator(h.game, h.nextBeat()! as any);
+  await tick(second);
+  return { h };
+}

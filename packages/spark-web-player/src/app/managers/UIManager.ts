@@ -182,15 +182,18 @@ interface PendingBeat {
 interface LaterDrawing {
   layers: MorphLayer[];
   pictures: Map<MorphLayer, string>;
+  resized: Map<MorphLayer, MorphLayer>;
   srcs: string[];
   notes: Set<string>;
   late: Set<string>;
+  lateShown: Set<MorphLayer>;
   release: () => void;
 }
 
 interface PinnedPictures {
   line?: number;
   late: Set<string>;
+  lateShown: Set<MorphLayer>;
   srcs: string[];
   release: () => void;
 }
@@ -509,6 +512,22 @@ function mountHeld(
   return layer;
 }
 
+function resizedTwin(span: HTMLElement, twin: HTMLElement): boolean {
+  if (twin.offsetWidth !== span.offsetWidth || twin.offsetHeight !== span.offsetHeight) {
+    return true;
+  }
+  const shown = span.getBoundingClientRect();
+  const settled = twin.getBoundingClientRect();
+  if (Math.abs(shown.width - settled.width) > 0.5 || Math.abs(shown.height - settled.height) > 0.5) {
+    return true;
+  }
+  const before = span.ownerDocument.defaultView?.getComputedStyle(span);
+  const after = twin.ownerDocument.defaultView?.getComputedStyle(twin);
+  return ["background-size", "mask-size", "-webkit-mask-size"].some(
+    (property) => (before?.getPropertyValue(property) ?? "") !== (after?.getPropertyValue(property) ?? ""),
+  );
+}
+
 function pictureKey(target: string, content: NonNullable<WriteImageInstruction["content"]>): string {
   return [target, content.imageNames ?? "", ...(content.srcs?.length ? [...content.srcs].sort() : [content.background])].join("|");
 }
@@ -778,7 +797,7 @@ export function pendingBeatImageSrcs(
   if (!pending) {
     return [...pinned];
   }
-  return [...pinned, ...[...beatOps(pending.params), ...(pending.params.waitsForPictures ?? [])].flatMap((op) =>
+  return [...new Set([...pinned, ...(pending.later?.srcs ?? []), ...[...beatOps(pending.params), ...(pending.params.waitsForPictures ?? [])].flatMap((op) =>
     WriteImageMessage.type.isRequest(op as RequestMessage)
       ? (op as ReturnType<typeof WriteImageMessage.type.request>).params.instructions.flatMap(
           (i) =>
@@ -787,7 +806,7 @@ export function pendingBeatImageSrcs(
             ),
         )
       : [],
-  )];
+  )])];
 }
 
 function applyAttribute(element: Element, k: string, v: string | null): void {
@@ -2391,7 +2410,8 @@ export default class UIManager extends Manager {
       overlay && !force && !prepared.unprepared ? this.drawLater(params, ops, plan, this._replica !== kept ? this._replica : undefined) : undefined;
     let drawing = [...prepared.layers, ...(later?.layers ?? [])].filter((layer) => !layer.drawn);
     const late = this.latePicturesIn(params.line, ops, plan);
-    const lateLayers = drawing.filter((layer) => late.has(prepared.pictures?.get(layer) ?? ""));
+    const lateShown = this.lateShownIn(params.line, ops, drawing);
+    const lateLayers = drawing.filter((layer) => late.has(prepared.pictures?.get(layer) ?? "") || lateShown.has(layer));
     if (force) {
       for (const layer of drawing) {
         layer.overdue();
@@ -2611,7 +2631,11 @@ export default class UIManager extends Manager {
       (op): op is RequestMessage<string, WriteImageParams> =>
         WriteImageMessage.type.isRequest(op as RequestMessage) && (op as RequestMessage<string, WriteImageParams>).params.instructions.some(drawsPicture),
     );
-    if (!morphs || !overlay?.parentElement || (later.length === 0 && choices.length === 0 && settling.length === 0)) {
+    if (
+      !morphs ||
+      !overlay?.parentElement ||
+      (later.length === 0 && choices.length === 0 && (settling.length === 0 || morphs.layersIn(overlay).length === 0))
+    ) {
       return undefined;
     }
     const targets = new Map<WriteImageInstruction, string>(
@@ -2631,11 +2655,11 @@ export default class UIManager extends Manager {
       const rehearsal = this.rehearse(frame, params, all, decisions, (rehearsed) => {
         const styled = this.settledStylePictures(rehearsed, choices);
         for (const op of styled) {
-          for (const instruction of op.params.instructions) {
+          for (const instruction of op.params.instructions.filter(drawsPicture)) {
             targets.set(instruction, op.params.target);
           }
         }
-        letGo.push(morphs.request(styled.flatMap((op) => op.params.instructions.map((instruction) => instruction.content!))));
+        letGo.push(morphs.request(styled.flatMap((op) => op.params.instructions.filter(drawsPicture).map((instruction) => instruction.content!))));
         return styled;
       });
       if (!rehearsal) {
@@ -2660,7 +2684,7 @@ export default class UIManager extends Manager {
         rehearsal.reveal(span);
       }
       replica.align();
-      const resized = shown.filter(({ layer, twin }) => twin.offsetWidth !== layer.span.offsetWidth || twin.offsetHeight !== layer.span.offsetHeight);
+      const resized = shown.filter(({ layer, twin }) => resizedTwin(layer.span, twin));
       if ((mounted.length === 0 && resized.length === 0) || !frame.settled()) {
         return undefined;
       }
@@ -2670,23 +2694,29 @@ export default class UIManager extends Manager {
         const layer = mountHeld(morphs, mount, { zoom, scale: rehearsal.scaleOf(mount.span) }, moves, { base: `later:${mount.base}`, notes, quiet: true });
         pictures.set(layer, pictureKey(targets.get(mount.instruction!)!, mount.instruction!.content!));
       }
-      const redrawn = resized.map(({ twin, args, zoom, moves }) => {
+      const redrawn = new Map<MorphLayer, MorphLayer>();
+      for (const { layer: live, twin, args, zoom, moves } of resized) {
         const [, content, background, kind, base, , drawn, , ahead] = args;
         removeMorphHosts(twin);
         const layer = mountPicture(morphs, twin, content, background, kind, `later:${base}`, new MorphGroup(), drawn, true, {
-          reach: { zoom: Math.max(zoom, ahead?.reach?.zoom ?? 1), scale: Math.max(rehearsal.scaleOf(twin), ahead?.reach?.scale ?? 1) },
+          reach: {
+            zoom: Math.max(zoom, live.sized.zoom, ahead?.reach?.zoom ?? 1),
+            scale: Math.max(rehearsal.scaleOf(twin), live.sized.scale, ahead?.reach?.scale ?? 1),
+          },
           notes,
           quiet: true,
         });
         layer.prepareHeld(moves);
-        return layer;
-      });
+        redrawn.set(layer, live);
+      }
       const kept = replica;
       replica = undefined;
       let released = false;
       return {
-        layers: [...pictures.keys(), ...redrawn],
+        layers: [...pictures.keys(), ...redrawn.keys()],
         pictures,
+        resized: redrawn,
+        lateShown: new Set(),
         srcs: [...new Set([...targets.keys()].flatMap((instruction) => (instruction.content?.srcs ?? []).filter((src): src is string => typeof src === "string" && !!src)))],
         notes,
         late: new Set(),
@@ -2737,6 +2767,11 @@ export default class UIManager extends Manager {
         later!.late.add(picture);
       }
     }
+    for (const [copy, live] of later?.resized ?? []) {
+      if (!copy.drawn) {
+        later!.lateShown.add(live);
+      }
+    }
   }
 
   protected pinLater(later: LaterDrawing | undefined, line: number | undefined): void {
@@ -2753,6 +2788,7 @@ export default class UIManager extends Manager {
     const pinned: PinnedPictures = {
       line,
       late: later.late,
+      lateShown: later.lateShown,
       srcs: later.srcs,
       release: () => {
         this._pins = this._pins.filter((pin) => pin !== pinned);
@@ -2800,6 +2836,21 @@ export default class UIManager extends Manager {
       for (const pin of this._pins) {
         if (pin.line === line && pin.late.delete(picture)) {
           late.add(picture);
+        }
+      }
+    }
+    return late;
+  }
+
+  protected lateShownIn(line: number | undefined, ops: IMessage[], drawing: readonly MorphLayer[]): Set<MorphLayer> {
+    const late = new Set<MorphLayer>();
+    if (line === undefined || ops.some((op) => BeginReconcileMessage.type.isNotification(op as NotificationMessage))) {
+      return late;
+    }
+    for (const layer of drawing) {
+      for (const pin of this._pins) {
+        if (pin.line === line && pin.lateShown.delete(layer)) {
+          late.add(layer);
         }
       }
     }
@@ -3071,12 +3122,12 @@ export default class UIManager extends Manager {
     } as unknown as DrawAhead;
     try {
       rehearsal.applyBeat(params, ops, plan);
-      const more = then?.(rehearsal) ?? [];
-      if (more.length > 0) {
-        rehearsal.applyBeat(params, more, this.planBeat(more));
-      }
       inert(replica.root);
       replica.settleSheets();
+      const more = then?.(rehearsal) ?? [];
+      if (more.length > 0) {
+        rehearsal.applyBeat(params, more, rehearsal.planBeat(more));
+      }
     } catch (error) {
       replica.dispose();
       console.warn("a beat could not be measured before it fires", error);
