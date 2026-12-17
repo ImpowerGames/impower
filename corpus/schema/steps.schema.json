@@ -149,6 +149,15 @@
               },
               {
                 "type": "object",
+                "required": ["kind", "text"],
+                "additionalProperties": false,
+                "properties": {
+                  "kind": { "const": "text" },
+                  "text": { "type": "array", "items": { "$ref": "value.schema.json#/$defs/plain" } }
+                }
+              },
+              {
+                "type": "object",
                 "required": ["kind", "table"],
                 "additionalProperties": false,
                 "properties": { "kind": { "const": "table" }, "table": { "$ref": "#/$defs/name" } }

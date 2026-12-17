@@ -89,6 +89,21 @@ describe("checking a plain-Luau case against the official Luau VM", () => {
     replayExemptedCase(restated, { case: "snippet", step: 4, field: "stop.beat.display[0].text[0].text", reason: "r", ticket: "I-1" });
   });
 
+  test("restates a printed line holding a backslash: the beat's parts read its escape, its display table keeps it", () => {
+    const verdict = checkAgainstLuau(played('print("a\\\\b", 1)'), vm);
+    expect(verdict).toMatchObject({ kind: "differs", luau: { lines: ["a\\b\t1"] }, vm: { lines: ["a\\b 1"] } });
+    if (verdict.kind !== "differs") return;
+    expect(verdict.expected[2]).toMatchObject({
+      stop: {
+        kind: "beat",
+        beat: {
+          parts: [{ kind: "text", text: "a\\b\t1\n" }],
+          display: [{ text: [{ kind: "text", text: "a\\\\b\t1" }] }],
+        },
+      },
+    });
+  });
+
   test("reads a printed line holding a line feed as the one line the VM printed", () => {
     expect(checkAgainstLuau(played('print("a\\nb")\nprint("c")'), vm)).toMatchObject({
       kind: "agrees",

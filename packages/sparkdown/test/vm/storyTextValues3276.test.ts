@@ -62,6 +62,36 @@ describe("a story-text literal is a value its operators read as story text (I-32
     expect(lineOf('store list = {"a", "b"}', "store t = list:concat(@`*,*`)", "scene main", "  {t}", "end").parts).toEqual(joined);
   });
 
+  test("table.concat and :concat with a story-text separator join no item and one item into story text", () => {
+    const read = globalOf(
+      "store none = table.concat({}, @`*,*`)",
+      'store one = table.concat({"a"}, @`*,*`)',
+      "store empty = {}",
+      "store methodNone = empty:concat(@`*,*`)",
+      'store only = {"a"}',
+      "store methodOne = only:concat(@`*,*`)",
+    );
+    expect(read("none")).toEqual({ ok: true, value: [] });
+    expect(read("one")).toEqual({ ok: true, value: [{ kind: "text", text: "a" }] });
+    expect(read("methodNone")).toEqual({ ok: true, value: [] });
+    expect(read("methodOne")).toEqual({ ok: true, value: [{ kind: "text", text: "a" }] });
+  });
+
+  test("table.concat and :concat over story text take a number separator and refuse a boolean, as over strings", () => {
+    const read = globalOf(
+      "store list = {@`a`, @`b`}",
+      "store byFunction = table.concat(list, 0)",
+      "store byMethod = list:concat(0)",
+    );
+    expect(read("byFunction")).toEqual({ ok: true, value: [{ kind: "text", text: "a0b" }] });
+    expect(read("byMethod")).toEqual({ ok: true, value: [{ kind: "text", text: "a0b" }] });
+    for (const call of ["table.concat(list, sep)", "list:concat(sep)"]) {
+      const { vm } = vmOf(script("store list = {@`a`}", "scene main", "  & local sep: any = true", `  & local t = ${call}`, "  Hi.", "end"));
+      vm.start({ kind: "flow", name: "main" });
+      expect(vm.run().stop).toMatchObject({ kind: "ended", ending: "error" });
+    }
+  });
+
   test("== compares story text by its parts, and a string is never equal to it", () => {
     const read = globalOf(
       "store same = @`*a*` == @`*a*`",
@@ -74,6 +104,12 @@ describe("a story-text literal is a value its operators read as story text (I-32
     expect(read("joined")).toEqual({ ok: true, value: true });
     expect(read("other")).toEqual({ ok: true, value: false });
     expect(read("string")).toEqual({ ok: true, value: false });
+    expect(read("unequal")).toEqual({ ok: true, value: true });
+  });
+
+  test("== and ~= between story text and a table say they differ", () => {
+    const read = globalOf("store equal = @`a` == {}", "store table = {}", "store unequal = table ~= @`a`");
+    expect(read("equal")).toEqual({ ok: true, value: false });
     expect(read("unequal")).toEqual({ ok: true, value: true });
   });
 
@@ -131,15 +167,27 @@ describe("a story-text value crosses the surface and saves as plain data (I-3276
     const { vm } = vmOf(SOURCE);
     vm.start({ kind: "flow", name: "main" });
     runToStop(vm, {}, ["beat"]);
-    const saved = vm.saveValues().values.find((value) => value.key === "store:t");
-    expect(saved?.value).toMatchObject({ entries: [{ key: "$parts" }] });
+    const { values } = vm.saveValues();
+    expect(values.filter((value) => value.key.startsWith("store:t")).map((value) => value.key)).toEqual(["store:t"]);
+    expect(values.find((value) => value.key === "store:t")?.value).toMatchObject({ entries: [{ key: "$parts" }] });
     const { vm: fresh } = vmOf(SOURCE);
-    expect(fresh.applySaveValues([saved!])).toEqual({ skipped: [] });
+    expect(fresh.applySaveValues(values)).toEqual({ skipped: [] });
     expect(fresh.global("t")).toEqual({
       ok: true,
       value: [BOLD_OPEN, { kind: "text", text: "Ace" }, BOLD_CLOSE, { kind: "text", text: "!" }],
     });
     expect(fresh.global("t")).toEqual(vm.global("t"));
+  });
+
+  test("a literal holding a directive with no clauses comes back as story text from saveValues", () => {
+    const source = script("store look = @`[[show portrait hero]]Hi`", "scene main", "  {look}", "  Bye.", "end");
+    const { vm } = vmOf(source);
+    vm.start({ kind: "flow", name: "main" });
+    runToStop(vm, {}, ["beat"]);
+    const { vm: fresh } = vmOf(source);
+    expect(fresh.applySaveValues(vm.saveValues().values)).toEqual({ skipped: [] });
+    expect(fresh.global("look")).toEqual(vm.global("look"));
+    expect(Array.isArray((fresh.global("look") as { value?: unknown }).value)).toBe(true);
   });
 
   test("toSave and loadSave keep it", () => {

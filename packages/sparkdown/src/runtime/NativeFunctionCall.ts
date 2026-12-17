@@ -288,11 +288,12 @@ export class NativeFunctionCall extends InkObject {
 
     if (
       parameters.length === 2 &&
-      parameters[0] instanceof PartsValue &&
-      parameters[1] instanceof PartsValue &&
+      (parameters[0] instanceof PartsValue || parameters[1] instanceof PartsValue) &&
       (this.name === NativeFunctionCall.Equal || this.name === NativeFunctionCall.NotEquals)
     ) {
-      return new BoolValue(sameStoryText(parameters[0], parameters[1]) === (this.name === NativeFunctionCall.Equal));
+      const [a, b] = parameters;
+      const same = a instanceof PartsValue && b instanceof PartsValue && sameStoryText(a, b);
+      return new BoolValue(same === (this.name === NativeFunctionCall.Equal));
     }
 
     if (parameters.length === 1 && parameters[0] instanceof PartsValue && this.name === NativeFunctionCall.Length) {

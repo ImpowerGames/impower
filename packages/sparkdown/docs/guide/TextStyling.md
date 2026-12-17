@@ -130,7 +130,7 @@ end
 
 The editor colours and checks a literal's text as it does a line's: an unknown tag or a missing picture in it is reported, and the pictures and sounds it names load with the scene that shows it. A `{ }` inside it shows a value, written as it is. A literal is one line's text, so `>`, `>>` and `->` inside it are text, and a backtick ends it; write `` \` `` for a backtick.
 
-A literal joins with `..`, `table.concat` and `:concat`, with strings and numbers too, into another literal's text. Two literals are equal when they show the same text with the same marks and tags, and never equal to a string. `#` counts the characters it shows, and `tostring`, `string.format("%s", …)` and a quoted string's `{ }` give the text it shows. Functions that work on a string's characters, such as `string.upper`, take a string: pass `tostring(x)`.
+A literal joins with `..`, `table.concat` and `:concat`, with strings and numbers too, into another literal's text. Two literals are equal when they show the same text with the same marks and tags, and a literal is never equal to a string or a table. `#` counts the characters it shows, and `tostring`, `string.format("%s", …)` and a quoted string's `{ }` give the text it shows. Functions that work on a string's characters, such as `string.upper`, take a string: pass `tostring(x)`.
 
 A character's `name` can be a literal, and a cue that spells the name it shows finds that character:
 

@@ -227,7 +227,7 @@ const storeTargetsOf = (story: ProgramStory): Map<string, string[]> => {
           continue;
         }
         targets.set(storeKey(name), [name]);
-        if (isLiteralTable(first)) {
+        if (isLiteralTable(first) && !(value instanceof PartsValue)) {
           for (const { key: field } of storeFieldsOf(first)) {
             targets.set(storeKey(fieldPath(name, field)), [name, keyTextOf(field)]);
           }

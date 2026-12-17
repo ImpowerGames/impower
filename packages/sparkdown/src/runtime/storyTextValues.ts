@@ -3,6 +3,13 @@ import type { InkObject } from "./Object";
 import { PartsValue } from "./PartsValue";
 import { FloatValue, IntValue, StringValue } from "./Value";
 
+const textOf = (operand: InkObject | null | undefined, numberText: (value: number) => string): StoryText | null => {
+  if (operand instanceof PartsValue) return operand.parts;
+  if (operand instanceof StringValue) return [valuePart(operand.value ?? "")];
+  if (operand instanceof IntValue || operand instanceof FloatValue) return [valuePart(numberText(operand.value ?? 0))];
+  return null;
+};
+
 export const joinedStoryText = (
   operands: readonly (InkObject | null | undefined)[],
   numberText: (value: number) => string,
@@ -10,10 +17,24 @@ export const joinedStoryText = (
   if (!operands.some((operand) => operand instanceof PartsValue)) return null;
   const texts: StoryText[] = [];
   for (const operand of operands) {
-    if (operand instanceof PartsValue) texts.push(operand.parts);
-    else if (operand instanceof StringValue) texts.push([valuePart(operand.value ?? "")]);
-    else if (operand instanceof IntValue || operand instanceof FloatValue) texts.push([valuePart(numberText(operand.value ?? 0))]);
-    else return null;
+    const text = textOf(operand, numberText);
+    if (!text) return null;
+    texts.push(text);
+  }
+  return new PartsValue(deepFreeze<StoryPart[]>(joinParts(...texts)));
+};
+
+export const joinedStoryTextList = (
+  items: readonly (InkObject | null | undefined)[],
+  separator: PartsValue | StringValue | null,
+  numberText: (value: number) => string,
+): PartsValue | null => {
+  const texts: StoryText[] = [];
+  for (const [index, item] of items.entries()) {
+    if (index > 0 && separator) texts.push(textOf(separator, numberText)!);
+    const text = textOf(item, numberText);
+    if (!text) return null;
+    texts.push(text);
   }
   return new PartsValue(deepFreeze<StoryPart[]>(joinParts(...texts)));
 };

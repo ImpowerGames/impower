@@ -78,6 +78,24 @@ describe("a story-text literal's markup is checked as a story line's is (I-3276)
     expect(reported(source).sort()).toEqual(errors.sort());
   });
 
+  test.each([
+    ["a tag", '& local s = @`a <b` .. "c>"'],
+    ["an image directive", '& local s = @`a [[b` .. "c]]"'],
+    ["an audio directive", '& local s = @`a ((b` .. "c))"'],
+    ["a tag inside a span", '& local s = @`*a <b` .. "c> d*"'],
+    ["a tag in a condition", "if @`<x` == @`y` and 2 > 1 then"],
+  ])("%s whose closer comes after the closing backtick is text, and the literal ends at its backtick", (_what, line) => {
+    const source = `scene start\n  ${line}\n  After.\n${line.startsWith("if") ? "  end\n" : ""}end\n`;
+    expect(reported(source)).toEqual([]);
+  });
+
+  test("an interpolation's operator at the end of its line leaves the next line to the story", () => {
+    const source = "scene start\n  & local x = 1\n  & local msg = @`Hi {x +\n  The hero waits.\nend\n";
+    const errors = reported(source);
+    expect(errors.filter((error) => error.startsWith("3:"))).toEqual([]);
+    expect(errors).toContain("2:21-2:25 Malformed interpolated string; did you forget to add a '}'?");
+  });
+
   test("an interpolation's `if` with no `else` is refused, since the literal holds expressions and not a line's inline conditional", () => {
     expect(reported('scene start\n  & local c = true\n  & local msg = @`x {if c then "a"} y`\n  {msg}\nend\n')).toEqual([
       "2:21-2:23 Expected 'else' when parsing if then else expression",
@@ -140,6 +158,13 @@ describe("a define field written as a literal is story text in the program's con
     );
     expect(errorsOf(program)).toContain("Property story text cannot contain any logic.");
     expect(storyTextOf(nameOf(program, "lee"))).toBeUndefined();
+  });
+
+  test("a literal inside a define's table field is its parts under $parts in the program's context", () => {
+    const program = compile(["define character.mia {", '  __titles = { @`<color=red>MIA</color>`, "plain" }', "}", "scene start", "  Hi.", "end", ""].join("\n"));
+    expect(errorsOf(program)).toEqual([]);
+    const titles = (program.context as Record<string, Record<string, { __titles?: unknown[] }>>)["character"]!["mia"]!.__titles;
+    expect(titles?.map((title) => storyTextOf(title) ?? title)).toEqual([MIA_NAME, "plain"]);
   });
 
   const MIA = ["define character.mia {", "  name = @`<color=red>Mia</color>`", "}"];

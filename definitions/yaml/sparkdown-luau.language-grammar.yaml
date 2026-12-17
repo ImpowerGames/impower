@@ -9366,7 +9366,9 @@ repository:
   # ends at the line's end (`$`), at a closer that is no brace (LUAU_NOT_BRACE_CLOSER)
   # and, as LuauBacktickStringInterpolation's end does, at a string its line ends
   # inside, whose opener is the literal's closing backtick when one follows `{name`.
-  # LuauExpression reads a string whole, so only the end can stop at that backtick.
+  # Its expression is the `&` line's (LuauSparkdownExplicitExpression), whose
+  # operators take no line break, so an operator left open ends with the line;
+  # that family reads a string whole, so only the end can stop at that backtick.
   LuauStoryTextInterpolation:
     tag: meta
     name: meta.template.expression.luau
@@ -9378,7 +9380,7 @@ repository:
         patterns:
           - { include: "#PunctuationBraceOpen" }
     patterns:
-      - { include: "#LuauExpression" }
+      - { include: "#LuauSparkdownExplicitExpression" }
       - { include: "#ExtraWhitespace" }
       - { include: "#LuauUnreadToken" }
     end: ([}])|({{WS}}*)({{LUAU_UNFINISHED_LINE_STRING}})|(?={{WS}}*{{LUAU_NOT_BRACE_CLOSER}})|$

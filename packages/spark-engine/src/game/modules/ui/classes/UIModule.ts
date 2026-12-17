@@ -184,7 +184,7 @@ import { escapeCssIdentifier } from "../../../../../../sparkle-style-transformer
 import { getImageOwner } from "@impower/sparkdown/src/compiler/utils/getImageOwner";
 import { getContextEntry } from "@impower/sparkdown/src/compiler/utils/getContextEntry";
 import { collectLayerNames } from "@impower/sparkdown/src/compiler/utils/collectLayerNames";
-import { shownText } from "@impower/sparkdown/src/display/storyParts";
+import { sameParts, shownText } from "@impower/sparkdown/src/display/storyParts";
 import { finishedProgramView } from "@impower/sparkdown/src/compiler/validators/programView";
 import { bodyChildLists } from "../utils/bodyChildren";
 import { getVarName } from "../utils/getVarName";
@@ -752,7 +752,11 @@ const refKey = (ref: StoryRef): bigint =>
   ref.kind === "table" ? BigInt(ref.table) * 2n : BigInt(ref.function) * 2n + 1n;
 
 const sameResult = (a: unknown, b: unknown): boolean =>
-  isStoryRef(a) && isStoryRef(b) ? refKey(a) === refKey(b) : a === b;
+  isStoryRef(a) && isStoryRef(b)
+    ? refKey(a) === refKey(b)
+    : isStoryTextRef(a) && isStoryTextRef(b)
+      ? sameParts(a.text, b.text)
+      : a === b;
 
 const resultOf = (ref: ValueRef | undefined): unknown =>
   ref === undefined ? null : ref.kind === "value" ? ref.value : ref;

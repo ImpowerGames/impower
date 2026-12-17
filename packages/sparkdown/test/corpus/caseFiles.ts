@@ -405,7 +405,7 @@ const refsOf = (inside: unknown, found: (readonly [string, string])[]): void => 
     found.push([ref.table, "table"]);
   } else if (ref.kind === "function" && typeof ref.function === "string") {
     found.push([ref.function, "function"]);
-  } else if (ref.kind !== "value") {
+  } else if (ref.kind !== "value" && ref.kind !== "text") {
     Object.values(inside).forEach((value) => refsOf(value, found));
   }
 };

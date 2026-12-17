@@ -174,15 +174,15 @@ sparkdown [0..360]
  │   │       │       │       │   │   │   └─ LuauStoryTextInterpolation_begin_c1 [97..98]
  │   │       │       │       │   │   │       └─ PunctuationBraceOpen [97..98]: "{"
  │   │       │       │       │   │   ├─ LuauStoryTextInterpolation_content [98..101]
- │   │       │       │       │   │   │   └─ LuauAccessPath [98..101]
- │   │       │       │       │   │   │       ├─ LuauAccessPath_begin 98
- │   │       │       │       │   │   │       ├─ LuauAccessPath_content [98..101]
- │   │       │       │       │   │   │       │   └─ LuauAccessPart [98..101]
+ │   │       │       │       │   │   │   └─ LuauSparkdownExplicitAccessPath [98..101]
+ │   │       │       │       │   │   │       ├─ LuauSparkdownExplicitAccessPath_begin 98
+ │   │       │       │       │   │   │       ├─ LuauSparkdownExplicitAccessPath_content [98..101]
+ │   │       │       │       │   │   │       │   └─ LuauSparkdownExplicitAccessPart [98..101]
  │   │       │       │       │   │   │       │       └─ LuauVariable [98..101]
  │   │       │       │       │   │   │       │           └─ LuauVariable_c1 [98..101]
  │   │       │       │       │   │   │       │               └─ LuauVariableName [98..101]: "who"
- │   │       │       │       │   │   │       └─ LuauAccessPath_end 101
- │   │       │       │       │   │   │           └─ LuauAccessPath_end_c1 101
+ │   │       │       │       │   │   │       └─ LuauSparkdownExplicitAccessPath_end 101
+ │   │       │       │       │   │   │           └─ LuauSparkdownExplicitAccessPath_end_c1 101
  │   │       │       │       │   │   └─ LuauStoryTextInterpolation_end [101..102]
  │   │       │       │       │   │       ├─ LuauStoryTextInterpolation_end_c1 [101..102]
  │   │       │       │       │   │       │   └─ PunctuationBraceClose [101..102]: "}"
@@ -622,15 +622,15 @@ sparkdown [0..360]
  │   │       │       │   │   │       │       │   └─ LuauStoryTextInterpolation_begin_c1 [300..301]
  │   │       │       │   │   │       │       │       └─ PunctuationBraceOpen [300..301]: "{"
  │   │       │       │   │   │       │       ├─ LuauStoryTextInterpolation_content [301..304]
- │   │       │       │   │   │       │       │   └─ LuauAccessPath [301..304]
- │   │       │       │   │   │       │       │       ├─ LuauAccessPath_begin 301
- │   │       │       │   │   │       │       │       ├─ LuauAccessPath_content [301..304]
- │   │       │       │   │   │       │       │       │   └─ LuauAccessPart [301..304]
+ │   │       │       │   │   │       │       │   └─ LuauSparkdownExplicitAccessPath [301..304]
+ │   │       │       │   │   │       │       │       ├─ LuauSparkdownExplicitAccessPath_begin 301
+ │   │       │       │   │   │       │       │       ├─ LuauSparkdownExplicitAccessPath_content [301..304]
+ │   │       │       │   │   │       │       │       │   └─ LuauSparkdownExplicitAccessPart [301..304]
  │   │       │       │   │   │       │       │       │       └─ LuauVariable [301..304]
  │   │       │       │   │   │       │       │       │           └─ LuauVariable_c1 [301..304]
  │   │       │       │   │   │       │       │       │               └─ LuauVariableName [301..304]: "who"
- │   │       │       │   │   │       │       │       └─ LuauAccessPath_end 304
- │   │       │       │   │   │       │       │           └─ LuauAccessPath_end_c1 304
+ │   │       │       │   │   │       │       │       └─ LuauSparkdownExplicitAccessPath_end 304
+ │   │       │       │   │   │       │       │           └─ LuauSparkdownExplicitAccessPath_end_c1 304
  │   │       │       │   │   │       │       └─ LuauStoryTextInterpolation_end [304..305]
  │   │       │       │   │   │       │           ├─ LuauStoryTextInterpolation_end_c1 [304..305]
  │   │       │       │   │   │       │           │   └─ PunctuationBraceClose [304..305]: "}"

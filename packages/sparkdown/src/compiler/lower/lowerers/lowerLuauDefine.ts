@@ -101,7 +101,8 @@ import { functionBindings } from "../utils/functionBindings";
 import { reportErasedConstErrors } from "../utils/publishesConst";
 import { syntheticId } from "../utils/documentTag";
 import { staticStoryText } from "../expression/lowerStoryText";
-import { storyTextData } from "../../../display/storyParts";
+import { storyTextData, storyTextOf } from "../../../display/storyParts";
+import { PartsExpression, pieceObjects, staticStoryParts } from "../utils/partObjects";
 import {
   closeFunctionBody,
   openFunctionBody,
@@ -350,6 +351,10 @@ function expressionToContextValue(expr: Expression | null): unknown {
   if (expr instanceof StringExpression) {
     return expr.isSingleString ? expr.toString() : undefined;
   }
+  if (expr instanceof PartsExpression) {
+    const parts = staticStoryParts(expr);
+    return parts ? storyTextData(parts) : undefined;
+  }
   if (expr instanceof VariableReference) {
     const path = structRefPath(expr);
     return path ? { $type: path[0], $name: path[1] } : undefined;
@@ -410,6 +415,10 @@ export function contextValueToExpression(value: unknown): Expression {
   }
   if (typeof value === "string") {
     return new StringExpression([new Text(value)]);
+  }
+  const storyText = storyTextOf(value);
+  if (storyText) {
+    return new PartsExpression(pieceObjects(storyText));
   }
   if (Array.isArray(value)) {
     return new ObjectExpression(

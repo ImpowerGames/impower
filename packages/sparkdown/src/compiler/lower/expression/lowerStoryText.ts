@@ -34,6 +34,23 @@ export function storyTextContent(node: SyntaxNode): { from: number; to: number }
   return { from, to };
 }
 
+export function storyTextRun(
+  node: SyntaxNode,
+  ctx: Pick<LowerContext, "read">,
+): { from: number; to: number; text: string } | undefined {
+  if (interpolationNodes(node).length > 0) return undefined;
+  const { from, to } = storyTextContent(node);
+  const positions: number[] = [];
+  const pieces = writePartRange(collectStoryParts(node, from, to, ctx), from, to, ctx, undefined, positions);
+  if (pieces.some((piece) => typeof piece !== "string" && piece.kind !== "tag")) return undefined;
+  const text = pieces.filter((piece): piece is string => typeof piece === "string").join("");
+  // value-level: the literal's text the grammar isolated, refused when an escape would make its shown text differ from its source
+  if (!text || text.includes("\\") || positions.length !== text.length) return undefined;
+  const start = positions[0]!;
+  if (positions.some((position, index) => position !== start + index)) return undefined;
+  return { from: start, to: start + text.length, text };
+}
+
 export function lowerStoryText(
   expr: AstExprSparkdownStoryText,
   lower: (expr: AstExpr) => Expression | null,

@@ -7,7 +7,7 @@ import type { VmContext } from "./VmContext";
 import { Void } from "./Void";
 import { withValueText } from "./displayTables";
 import { PartsValue } from "./PartsValue";
-import { joinedStoryText } from "./storyTextValues";
+import { joinedStoryTextList } from "./storyTextValues";
 import type { InkObject } from "./Object";
 import { appendPart, valuePart, type StoryPart } from "../display/storyParts";
 import { isStdLibMarker, stdLibMarkerMapName } from "./StdLibMarker";
@@ -3205,16 +3205,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
     const j = args.length > 3 ? (coerceNumber(args[3]) ?? len) : len;
     const items: unknown[] = [];
     for (let k = i; k <= j; k++) items.push(map.get(String(k)));
-    if (args[1] instanceof PartsValue || items.some((item) => item instanceof PartsValue)) {
-      const joined = joinedStoryText(
-        items.flatMap((item, index) => (index > 0 && args[1] != null && !(args[1] instanceof NullValue) ? [args[1], item] : [item])) as InkObject[],
-        luauNumberToString,
-      );
-      if (joined) return joined;
-      story.Error("table.concat: invalid value (not a string, number or story text)");
-      return "";
-    }
-    if (args.length > 1 && args[1] != null && !(args[1] instanceof NullValue)) {
+    if (args.length > 1 && args[1] != null && !(args[1] instanceof NullValue) && !(args[1] instanceof PartsValue)) {
       const s = coerceString(args[1]);
       if (s === null) {
         story.Error(
@@ -3223,6 +3214,13 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
         return "";
       }
       sep = s;
+    }
+    if (args[1] instanceof PartsValue || items.some((item) => item instanceof PartsValue)) {
+      const separator = args[1] instanceof PartsValue ? args[1] : sep ? new StringValue(sep) : null;
+      const joined = joinedStoryTextList(items as InkObject[], separator, luauNumberToString);
+      if (joined) return joined;
+      story.Error("table.concat: invalid value (not a string, number or story text)");
+      return "";
     }
     const parts: string[] = [];
     for (let k = i; k <= j; k++) {

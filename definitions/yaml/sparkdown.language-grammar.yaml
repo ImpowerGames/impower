@@ -680,16 +680,45 @@ variables:
   # of its line. A literal is one beat's text, so a break, a chain, an arrow and
   # a comment mark are text inside it.
   STORY_TEXT_SPAN_END: (?:$|[`])
+  # lookaround: as SCAN_COMMAND_CHARACTER, in a story-text literal, whose
+  # closing backtick no command reads past (StoryTextUnclosedOpener).
+  STORY_TEXT_SCAN_COMMAND_CHARACTER: "[^<>()\\[\\]\\\\/`\\r\\n]"
+  # lookaround: as SCAN_COMMAND_TEXT, in a story-text literal.
+  STORY_TEXT_SCAN_COMMAND_TEXT: (?:{{STORY_TEXT_SCAN_COMMAND_CHARACTER}}|[/](?![*]))
+  # lookaround: as SCAN_TEXT_COMMAND, SCAN_IMAGE_COMMAND and
+  # SCAN_AUDIO_COMMAND, in a story-text literal.
+  STORY_TEXT_SCAN_TEXT_COMMAND: (?:[<](?!{{WS}}){{STORY_TEXT_SCAN_COMMAND_TEXT}}*(?<![-])[>])
+  STORY_TEXT_SCAN_IMAGE_COMMAND: (?:\[\[{{STORY_TEXT_SCAN_COMMAND_TEXT}}*\]\])
+  STORY_TEXT_SCAN_AUDIO_COMMAND: (?:[(][(]{{STORY_TEXT_SCAN_COMMAND_TEXT}}*[)][)])
+  # lookaround: a command's text in a story-text literal stops before a
+  # backtick, which closes the literal, so a command opens there only where
+  # its closer comes before one (StoryTextUnclosedOpener).
+  STORY_TEXT_COMMAND_UNIT: (?:[\\][^\r\n]|[^>\\`\r\n])
+  STORY_TEXT_COMMAND_CONTENT: (?:{{STORY_TEXT_COMMAND_UNIT}}*?{{TEXT_COMMAND_NOT_ARROW}}|{{STORY_TEXT_COMMAND_UNIT}}*[\\])
+  # lookaround: as TEXT_COMMAND_AFTER_OPEN (Punctuation takes a `<` before
+  # whitespace), with the text stopping before the literal's backtick.
+  STORY_TEXT_COMMAND_AFTER_OPEN: (?:(?!{{WS}}){{STORY_TEXT_COMMAND_CONTENT}}[>])
+  # lookaround: as SPAN_DOUBLE_BRACKET_TEXT (ImageCommand ends at the first
+  # `]]`), with the text stopping before the literal's backtick.
+  STORY_TEXT_DOUBLE_BRACKET_TEXT: (?:[^\]`\r\n]|\](?!\]))
+  # lookaround: as SPAN_DOUBLE_PAREN_TEXT (AudioCommand ends at the first `))`),
+  # with the text stopping before the literal's backtick.
+  STORY_TEXT_DOUBLE_PAREN_TEXT: (?:[^)`\r\n]|[)](?![)]))
+  # lookaround: as SCAN_NOT_A_COMMAND, in a story-text literal.
+  STORY_TEXT_SCAN_NOT_A_COMMAND: (?:[<](?!{{STORY_TEXT_COMMAND_AFTER_OPEN}})|\[(?!\[{{STORY_TEXT_DOUBLE_BRACKET_TEXT}}*\]\])|[(](?![(]{{STORY_TEXT_DOUBLE_PAREN_TEXT}}*[)][)]))
   # lookaround: as OUTER_SPAN_SCAN_PIECE, in a story-text literal, which reads
   # no comment, so a block comment's marks are text its spans read unit by unit.
-  STORY_TEXT_SCAN_PIECE: (?:{{SCAN_WORD}}|{{WS}}+|[\\][^\s]|{{SCAN_INTERPOLATION}}|{{SCAN_TEXT_COMMAND}}|{{SCAN_IMAGE_COMMAND}}|{{SCAN_AUDIO_COMMAND}}|{{SCAN_NOT_A_COMMAND}})
+  STORY_TEXT_SCAN_PIECE: (?:{{SCAN_WORD}}|{{WS}}+|[\\][^\s]|{{SCAN_INTERPOLATION}}|{{STORY_TEXT_SCAN_TEXT_COMMAND}}|{{STORY_TEXT_SCAN_IMAGE_COMMAND}}|{{STORY_TEXT_SCAN_AUDIO_COMMAND}}|{{STORY_TEXT_SCAN_NOT_A_COMMAND}})
   # lookaround: as SPAN_SCAN_PIECE, in a story-text literal.
-  STORY_TEXT_NESTED_SCAN_PIECE: (?:{{SCAN_WORD}}|{{WS}}+|[\\][^\s]|{{SCAN_NESTED_INTERPOLATION}}|{{SCAN_TEXT_COMMAND}}|{{SCAN_IMAGE_COMMAND}}|{{SCAN_AUDIO_COMMAND}}|{{SCAN_NOT_A_COMMAND}})
+  STORY_TEXT_NESTED_SCAN_PIECE: (?:{{SCAN_WORD}}|{{WS}}+|[\\][^\s]|{{SCAN_NESTED_INTERPOLATION}}|{{STORY_TEXT_SCAN_TEXT_COMMAND}}|{{STORY_TEXT_SCAN_IMAGE_COMMAND}}|{{STORY_TEXT_SCAN_AUDIO_COMMAND}}|{{STORY_TEXT_SCAN_NOT_A_COMMAND}})
   # lookaround: as _SPAN_STEP_3_, in a story-text literal.
-  _STORY_TEXT_SPAN_STEP_3_: (?:(?=({{STORY_TEXT_NESTED_SCAN_PIECE}}|{{_CODE_SPAN_4_}}|{{SPAN_SCAN_CHARACTER}}))\3)
+  _STORY_TEXT_SPAN_STEP_3_: (?:(?=({{STORY_TEXT_NESTED_SCAN_PIECE}}|{{SPAN_SCAN_CHARACTER}}))\3)
   # lookaround: as _SPAN_STEP_6_, in a story-text literal.
-  _STORY_TEXT_SPAN_STEP_6_: (?:(?=({{STORY_TEXT_NESTED_SCAN_PIECE}}|{{_CODE_SPAN_7_}}|{{SPAN_SCAN_CHARACTER}}))\6)
+  _STORY_TEXT_SPAN_STEP_6_: (?:(?=({{STORY_TEXT_NESTED_SCAN_PIECE}}|{{SPAN_SCAN_CHARACTER}}))\6)
   # lookaround: as _SPAN_CLOSES_AHEAD_, in a story-text literal (STORY_TEXT_SPAN_END).
+  # A literal holds no code span, since its backtick ends the literal, but
+  # _CODE_SPAN_4_ keeps group 4 taken, so the nested italic's opener stays in
+  # the group 5 that SPAN_CLOSER_5 reads.
   _STORY_TEXT_SPAN_CLOSES_AHEAD_: (?:(?:(?!{{STORY_TEXT_SPAN_END}}|{{SAME_SPAN_OPEN}})(?=({{STORY_TEXT_SCAN_PIECE}}|{{_CODE_SPAN_4_}}|{{_STORY_TEXT_NESTED_SPAN_5_}}|{{SPAN_SCAN_CHARACTER}}))\3)*?{{SPAN_CLOSER}})
   # lookaround: as _NESTED_SPAN_5_, in a story-text literal (STORY_TEXT_SPAN_END).
   _STORY_TEXT_NESTED_SPAN_5_: (?:({{SLASH_OPEN}})(?:(?!{{STORY_TEXT_SPAN_END}}|{{SLASH_OPEN}}|{{SAME_SPAN_OPEN}}|{{OTHER_RUN_CLOSES_SLASH}}){{_STORY_TEXT_SPAN_STEP_6_}})*?{{SPAN_CLOSER_5}})
@@ -6036,9 +6065,25 @@ repository:
         patterns:
           - { include: "#SpanCloseMark" }
 
+  # lookaround: TextCommand, ImageCommand and AudioCommand open where their
+  # closer follows on the line, so in a story-text literal one whose closer
+  # comes only after the literal's closing backtick would read that backtick
+  # and the code after it. This rule comes before them in StoryText and
+  # StoryTextSpanContent and takes such an opener as text, as Punctuation does
+  # one with no closer. Their own begins cannot stop at a backtick, which is
+  # text on a story line, without a copy of each under another name that every
+  # reader of a directive or tag node would have to learn.
+  StoryTextUnclosedOpener:
+    match: ([<](?!{{STORY_TEXT_COMMAND_AFTER_OPEN}})|\[\[(?!{{STORY_TEXT_DOUBLE_BRACKET_TEXT}}*\]\])|[(][(](?!{{STORY_TEXT_DOUBLE_PAREN_TEXT}}*[)][)]))
+    captures:
+      1:
+        patterns:
+          - { include: "#Punctuation" }
+
   StoryText:
     patterns:
       - { include: "#Escape" }
+      - { include: "#StoryTextUnclosedOpener" }
       - { include: "#ImageCommand" }
       - { include: "#AudioCommand" }
       - { include: "#LuauStoryTextInterpolation" }
@@ -6055,6 +6100,7 @@ repository:
   StoryTextSpanContent:
     patterns:
       - { include: "#Escape" }
+      - { include: "#StoryTextUnclosedOpener" }
       - { include: "#ImageCommand" }
       - { include: "#AudioCommand" }
       - { include: "#LuauStoryTextInterpolation" }

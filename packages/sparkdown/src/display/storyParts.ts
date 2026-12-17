@@ -321,6 +321,9 @@ export function compileTag(content: string): CompiledTag | undefined {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === "object" && !Array.isArray(value);
 
+const recordOf = (value: unknown): Record<string, unknown> | undefined =>
+  isRecord(value) ? value : Array.isArray(value) && value.length === 0 ? {} : undefined;
+
 const isFiniteNumber = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
 
 const DIRECTIVE_KINDS: ReadonlySet<unknown> = new Set(["image", "layout", "load", "cutscene", "audio"]);
@@ -329,11 +332,12 @@ export function canonicalTag(value: unknown): CompiledTag | undefined {
   if (!isRecord(value) || typeof value["name"] !== "string") return undefined;
   const name = value["name"];
   if (value["closes"] !== undefined) return value["closes"] === true ? { name, closes: true } : undefined;
-  const { argument, level, value: number, look } = value;
+  const { argument, level, value: number } = value;
+  const look = value["look"] === undefined ? undefined : recordOf(value["look"]);
   if (argument !== undefined && typeof argument !== "string") return undefined;
   if (level !== undefined && !isFiniteNumber(level)) return undefined;
   if (number !== undefined && !isFiniteNumber(number)) return undefined;
-  if (look !== undefined && !(isRecord(look) && Object.values(look).every((entry) => typeof entry === "string"))) {
+  if (value["look"] !== undefined && !(look && Object.values(look).every((entry) => typeof entry === "string"))) {
     return undefined;
   }
   return {
@@ -346,8 +350,9 @@ export function canonicalTag(value: unknown): CompiledTag | undefined {
 }
 
 const canonicalClauses = (value: unknown): Record<string, ClauseValue> | undefined => {
-  if (!isRecord(value)) return undefined;
-  const entries = Object.entries(value);
+  const record = recordOf(value);
+  if (!record) return undefined;
+  const entries = Object.entries(record);
   return entries.every(([, entry]) => typeof entry === "string" || entry === true || isFiniteNumber(entry))
     ? Object.fromEntries(entries as [string, ClauseValue][])
     : undefined;

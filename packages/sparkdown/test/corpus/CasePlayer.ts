@@ -54,6 +54,7 @@ import type {
   StepRecord,
   StopRecord,
 } from "./caseFormat";
+import { canonicalParts } from "../../src/display/storyParts";
 import { fromPlain, fromPlainLiteral, toPlain, toPlainLiteral } from "./plainValues";
 import { visitKeysOf } from "./programAddresses";
 
@@ -381,7 +382,7 @@ export class CasePlayer {
       ref.kind === "value"
         ? { kind: "value", value: toPlain(ref.value) }
         : ref.kind === "text"
-          ? { kind: "text", text: toPlain(ref.text as unknown as Value) }
+          ? { kind: "text", text: ref.text.map((part) => toPlain(part as unknown as Value)) }
           : ref.kind === "table"
           ? { kind: "table", table: nameOf("table", ref.table) }
           : { kind: "function", function: nameOf("function", ref.function) };
@@ -390,6 +391,11 @@ export class CasePlayer {
   protected readonly argument = (argument: ArgumentStep): Argument => {
     if (argument.kind === "value") {
       return { kind: "value", value: fromPlain(argument.value) };
+    }
+    if (argument.kind === "text") {
+      const text = canonicalParts(argument.text.map((part) => fromPlain(part)));
+      if (!text) throw new Error("A text argument of the case holds something other than story parts.");
+      return { kind: "text", text };
     }
     const name = argument.kind === "table" ? argument.table : argument.function;
     const ref = this._refs.get(name);

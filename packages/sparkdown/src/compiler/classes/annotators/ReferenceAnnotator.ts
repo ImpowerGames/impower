@@ -63,6 +63,7 @@ import {
 import { CHARACTER_ALIAS_ID } from "../../utils/characterAliasOwners";
 import { cueNameSpellings } from "../../utils/cueCharacter";
 import { readCueNode } from "../../lower/utils/cueSource";
+import { storyTextRun } from "../../lower/expression/lowerStoryText";
 import { processLuauEscapes } from "../../utils/stringLiteralValue";
 import { isColorKeyword, isHexColor } from "../../../morph/color";
 
@@ -1019,6 +1020,17 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
               symbolIds: ["character.?.name=" + value],
               kind: "write",
             }).range(contentNode.from, contentNode.to),
+          );
+        }
+        const literal = contentNode ? null : getDescendent("LuauStoryTextLiteral", nodeRef.node);
+        const run = literal ? storyTextRun(literal as SyntaxNode, { read: (from, to) => this.read(from, to) }) : undefined;
+        if (run) {
+          annotations.push(
+            SparkdownAnnotation.mark<Reference>({
+              declaration: "character_name",
+              symbolIds: ["character.?.name=" + run.text],
+              kind: "write",
+            }).range(run.from, run.to),
           );
         }
       }

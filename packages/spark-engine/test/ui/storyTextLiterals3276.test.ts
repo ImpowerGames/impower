@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { Instructions } from "../../src/game/core/types/Instructions";
 import { renderedBeat, script } from "./harness/displayStyleHarness";
+import { createHarness } from "./harness/uiTestHarness";
 
 const BOLD = { "text-weight": "700" };
 const ITALIC = { "text-style": "italic" };
@@ -82,5 +83,36 @@ describe("a story-text literal carries its marks and tags into the line (I-3276)
     expect(
       await actionRuns("Hi {greeting}.", 'store name = "*Mia*"\nstore greeting = @`*dear* {name}`\n'),
     ).toEqual([{ text: "Hi " }, { text: "dear", style: BOLD }, { text: " *Mia*." }]);
+  });
+});
+
+describe("a layout matches story text by its text and look (I-3276)", () => {
+  test("a match on a literal takes the case written with the same literal", async () => {
+    const h = createHarness(
+      [
+        "store status = @`*ok*`",
+        "layout sheet {",
+        "  match status do",
+        "  case @`ok`",
+        '    text "Plain"',
+        "  case @`*ok*`",
+        '    text "Good"',
+        "  else",
+        '    text "Other"',
+        "  end",
+        "}",
+        "",
+      ].join("\n"),
+      0,
+      { reactive: true },
+    );
+    await h.ready;
+    const texts = h
+      .snapshotFiltered("ui/create")
+      .filter((message: any) => message.params?.type === "span")
+      .map((message: any) => message.params?.content?.text);
+    expect(texts).toContain("Good");
+    expect(texts).not.toContain("Plain");
+    expect(texts).not.toContain("Other");
   });
 });
