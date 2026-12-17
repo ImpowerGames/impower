@@ -70,6 +70,14 @@ describe("a story-text literal carries its marks and tags into the line (I-3276)
     ]);
   });
 
+  test("a braced alternator's chosen literal styles its text", async () => {
+    expect(await actionRuns('A {queue | @`*one*` | "two" end} end')).toEqual([
+      { text: "A " },
+      { text: "one", style: BOLD },
+      { text: " end" },
+    ]);
+  });
+
   test("a literal interpolates a value as plain text", async () => {
     expect(
       await actionRuns("Hi {greeting}.", 'store name = "*Mia*"\nstore greeting = @`*dear* {name}`\n'),

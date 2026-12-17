@@ -14,7 +14,7 @@ const styledOf = (source: string, needle: string) => {
   const parser = new ScreenplayParser();
   const row = parser.parse(source).find((token) => token.text?.includes(needle));
   return row?.styled
-    ?.map((run) => (run.kind === "value" ? `{source:${run.text}}` : "text" in run ? run.text : ""))
+    ?.map((run) => (run.kind === "source" ? `{source:${run.text}}` : "text" in run ? run.text : ""))
     .join("");
 };
 
