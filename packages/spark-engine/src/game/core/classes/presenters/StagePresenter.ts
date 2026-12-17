@@ -19,7 +19,7 @@ export class StagePresenter implements Presenter {
   present(time?: number): void {
     const ui = this._game.module.ui;
     ui.beginPresentation();
-    const composed = ui.beginCompose();
+    const composed = ui.beginCompose("beat", this._options.line);
     ui.composeSource(this._instructions.source);
     const textOnly = Boolean(this._options.textOnly);
     if (!textOnly) {

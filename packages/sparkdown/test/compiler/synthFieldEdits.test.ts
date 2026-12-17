@@ -45,20 +45,6 @@ define synth.coin {
 }
 `;
 
-const coinAsSynthWith = `scene start
-  Coin.
-end
-define coin as synth with
-  shape = "triangle" -- bright
-  envelope = { attack = 0.010, release = 0.080 }
-  pitch = {
-    frequency = 660, -- base
-    frequency_ramp = -0.2
-  }
-  delay = { on = true, length = 2 * 0.1 }
-end
-`;
-
 describe("synth field sources", () => {
   it("maps nested literals, expressions and tables to their source ranges", () => {
     const { document, tree } = open(coin);
@@ -156,12 +142,12 @@ describe("synth field edits", () => {
   });
 
   it("removes a whole group and keeps a trailing comment on its line", () => {
-    expect(edit(coinAsSynthWith, 3, [{ kind: "reset", path: ["delay"] }])).toEqual({
-      text: coinAsSynthWith.replace("  delay = { on = true, length = 2 * 0.1 }\n", ""),
+    expect(edit(coin, 3, [{ kind: "reset", path: ["delay"] }])).toEqual({
+      text: coin.replace("  delay = { on = true, length = 2 * 0.1 }\n", ""),
       count: 1,
     });
-    expect(edit(coinAsSynthWith, 3, [{ kind: "reset", path: ["shape"] }])).toEqual({
-      text: coinAsSynthWith.replace(`shape = "triangle" `, ""),
+    expect(edit(coin, 3, [{ kind: "reset", path: ["shape"] }])).toEqual({
+      text: coin.replace(`shape = "triangle" `, ""),
       count: 1,
     });
   });
@@ -355,7 +341,7 @@ describe("synth field edits", () => {
   });
 
   it("keeps an earlier group of the same name when resetting a field of the later one", () => {
-    const repeated = "define coin as synth with\n  envelope = { release = 0.080 }\n  envelope = { attack = 0.010 }\nend\n";
+    const repeated = "define synth.coin {\n  envelope = { release = 0.080 }\n  envelope = { attack = 0.010 }\n}\n";
     expect(edit(repeated, 0, [{ kind: "reset", path: ["envelope", "attack"] }])).toEqual({
       text: repeated.replace("{ attack = 0.010 }", "{  }"),
       count: 1,

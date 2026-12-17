@@ -85,20 +85,11 @@ export const writtenWords = (
 export const onlyOnTemplateItself = (key: string) =>
   `\`#${key}\` limits the lines of an entry only on its \`template\`, so it limits nothing on an element inside one.`;
 
-export function entryTemplateWarnings(
-  sparkle: Sparkle | undefined,
-  kinds: ReadonlySet<string>,
-): EntryTemplateWarning[] {
-  const warnings: EntryTemplateWarning[] = [];
-  const components = sparkle?.components ?? {};
-  const propWarning = (node: ElementNode, key: string, message: string) => {
-    const prop = Object.hasOwn(node.props ?? {}, key) ? node.props[key] : undefined;
-    if (prop) {
-      warnings.push({ at: prop, code: "template-prop", message });
-    }
-  };
+export type TemplateCallers = (node: ElementNode) => readonly (TemplateCaller | undefined)[];
+
+export const templateCallers = (sparkle: Sparkle | undefined): TemplateCallers => {
   let callers: Map<ElementNode, (TemplateCaller | undefined)[]> | undefined;
-  const callersOf = (node: ElementNode): (TemplateCaller | undefined)[] => {
+  return (node) => {
     if (!callers) {
       const found = new Map<ElementNode, (TemplateCaller | undefined)[]>();
       for (const layout of Object.keys(sparkle?.layouts ?? {})) {
@@ -117,18 +108,41 @@ export function entryTemplateWarnings(
     }
     return callers.get(node) ?? [];
   };
-  const takesLine = (taken: ReadonlySet<string>) => [...taken].some((name) => kinds.has(name));
+};
+
+export interface TemplateProject {
+  components: NonNullable<Sparkle>["components"];
+  takesKind: (kind: string) => boolean;
+  callersOf: TemplateCallers;
+}
+
+export interface TemplateRoot {
+  name: string;
+  children?: readonly BodyNode[];
+}
+
+export function entryTemplateWarnings(root: TemplateRoot, project?: TemplateProject): EntryTemplateWarning[] {
+  const warnings: EntryTemplateWarning[] = [];
+  const components = project?.components ?? {};
+  const propWarning = (node: ElementNode, key: string, message: string) => {
+    const prop = Object.hasOwn(node.props ?? {}, key) ? node.props[key] : undefined;
+    if (prop) {
+      warnings.push({ at: prop, code: "template-prop", message });
+    }
+  };
+  const takesLine = (taken: ReadonlySet<string>) => [...taken].some((name) => project!.takesKind(name));
   const template = (node: ElementNode, owner: string) => {
-    if (owner === "stream") {
+    if (owner === "stream" && project) {
       const taken = templateKindsOf(node, components);
       const takesThroughCallers = () => {
-        const calls = callersOf(node);
+        const calls = project.callersOf(node);
         return calls.length === 0 || calls.some((caller) => takesLine(templateKinds(node, components, caller)));
       };
       const takes = takesLine(taken.kinds) || (taken.readsCallerSlot && takesThroughCallers());
       if (!takes) {
         warnings.push({ at: node, code: "template-kind", message: templateTakesNoLine() });
       }
+    } else if (owner === "stream") {
       const add = Object.hasOwn(node.props ?? {}, "add") ? node.props["add"] : undefined;
       if (add && !addsAfter(node)) {
         warnings.push({ at: add, code: "template-prop", message: ADD_VALUE });
@@ -137,10 +151,10 @@ export function entryTemplateWarnings(
       const word = fromWord(node);
       if (from && !word) {
         warnings.push({ at: from, code: "template-prop", message: FROM_VALUE });
-      } else if (from && word && root && !writtenWords(root.children, (seen) => seen === node).has(word)) {
+      } else if (from && word && !writtenWords(root.children, (seen) => seen === node).has(word)) {
         warnings.push({ at: from, code: "template-prop", message: fromNamesNothing(root.name, word) });
       }
-    } else {
+    } else if (!project) {
       for (const key of CAST_IGNORED_PROPS) {
         propWarning(node, key, notOnCastTemplate(key));
       }
@@ -148,25 +162,29 @@ export function entryTemplateWarnings(
     list(node.children, true);
   };
   const element = (node: ElementNode, inside: boolean) => {
-    for (const key of STREAM_TEMPLATE_PROPS) {
-      propWarning(node, key, onlyOnStreamTemplate(key));
-    }
-    if (inside) {
-      for (const key of LINE_LIMIT_PROPS) {
-        propWarning(node, key, onlyOnTemplateItself(key));
+    if (!project) {
+      for (const key of STREAM_TEMPLATE_PROPS) {
+        propWarning(node, key, onlyOnStreamTemplate(key));
+      }
+      if (inside) {
+        for (const key of LINE_LIMIT_PROPS) {
+          propWarning(node, key, onlyOnTemplateItself(key));
+        }
       }
     }
     if (isTemplated(node)) {
-      for (const dropped of droppedEntries(node)) {
-        warnings.push({
-          at: dropped,
-          code: "template-required",
-          message: notTemplate(
-            node.tag,
-            dropped.head,
-            Object.hasOwn(components, dropped.tag) ? "component" : "element",
-          ),
-        });
+      if (project) {
+        for (const dropped of droppedEntries(node)) {
+          warnings.push({
+            at: dropped,
+            code: "template-required",
+            message: notTemplate(
+              node.tag,
+              dropped.head,
+              Object.hasOwn(components, dropped.tag) ? "component" : "element",
+            ),
+          });
+        }
       }
       node.templates.forEach((child) => template(child, node.tag));
     }
@@ -183,12 +201,6 @@ export function entryTemplateWarnings(
       }
     }
   };
-  let root: { name: string; children?: BodyNode[] } | undefined;
-  for (const kind of ["layouts", "screens", "components"] as const) {
-    for (const [name, written] of Object.entries(sparkle?.[kind] ?? {})) {
-      root = { name, children: (written as { children?: BodyNode[] }).children };
-      list(root.children, false);
-    }
-  }
+  list(root.children, false);
   return warnings;
 }

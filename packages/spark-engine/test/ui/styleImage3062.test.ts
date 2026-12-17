@@ -212,6 +212,36 @@ describe("a style's `image` (#3062)", () => {
     expect(bend.params.instructions[0].content.morph.plays.map((play: any) => play.morph)).toEqual(["bend"]);
   });
 
+  test("a line's bend is sent under the line's own number, so the line keeps what the player holds for it (#3546)", async () => {
+    const h = await opened();
+    await report(h, "ui_box");
+    await displayLive(h);
+    await displayLive(h);
+    h.reset();
+    await displayLive(h, "ui_box:shape.action");
+    const beats = h.messages.filter((m: any) => m?.method === "ui/beat");
+    const bent = beats.find((beat: any) => wire([beat]).some((m: any) => m?.method === "ui/write-image" && m.params?.bends));
+    expect(bent).toBeDefined();
+    expect(typeof beats[0]?.params.line).toBe("number");
+    expect(bent.params.line).toBe(beats[0].params.line);
+  });
+
+  test("a picture the player reports while a line is in motion is sent under that line's number, so the line keeps what the player holds for it (#3546)", async () => {
+    const h = await opened();
+    await report(h, "ui_box");
+    const ui = h.game.module.ui as any;
+    ui.setMotion(true);
+    const line = ui.startLine();
+    void ui.beginLine(0, line);
+    expect(ui._line?.number).toBe(line);
+    h.reset();
+    await report(h, "ui_box:shape.action");
+    const beats = h.messages.filter((m: any) => m?.method === "ui/beat");
+    const reported = beats.filter((beat: any) => wire([beat]).some((m: any) => m?.method === "ui/write-image" && shown(m) === "ui_box:shape.action"));
+    expect(reported).toHaveLength(1);
+    expect(reported[0].params.line).toBe(line);
+  });
+
   test("a preview replayed with no player attached shows what play shows", async () => {
     const preview = async (text: string) => {
       const line = SCENE.split("\n").findIndex((source) => source.includes(text));

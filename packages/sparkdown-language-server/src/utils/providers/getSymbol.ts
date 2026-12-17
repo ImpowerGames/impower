@@ -109,6 +109,8 @@ export const getSymbol = (
         n.name === "ComponentName" ||
         n.name === "PropertyName" ||
         n.name === "SelectorPropertyNamePart" ||
+        n.name === "LuauKeyframeSelector" ||
+        n.name === "SelectorStateName" ||
         n.name === "LuauVariableName" ||
         n.name === "TypeName" ||
         n.name === "DialogueCharacterName" ||

@@ -19,6 +19,7 @@ import {
   defineKindNode,
   defineWrittenKindNode,
   isDefineMemberContent,
+  parenKeyText,
   propertyKeyNode,
 } from "../../utils/defineParts";
 import { nodeNameSet } from "../../utils/nodeNameSet";
@@ -94,6 +95,7 @@ export interface Reference {
   asset?: { types: string[]; name: string; typed?: boolean };
   otherKind?: { word: string; kind: string; refusal?: Exclude<UsingRefusal, "sound">; beside?: string };
   root?: number;
+  look?: string;
 }
 
 export const DEFINE_ASSET_TYPES = ["image", "layered_image", "filtered_image"];
@@ -200,6 +202,11 @@ const LIST_ENTRY_NAMES = nodeNameSet([
 
 const STRUCT_KEY_TOKENS = STRUCT_KEY_TOKEN_NAMES;
 
+const PAREN_KEY_TOKENS = new Set([
+  ...STRUCT_KEY_TOKEN_NAMES,
+  ...nodeNameSet(["LuauKeyframeSelector", "LuauSparkleClassName", "SelectorStateName"]),
+]);
+
 const STRUCTURAL_TYPE_BY_NODE: Partial<Record<SparkdownNodeName, string>> = {
   LuauStyle: "style",
   LuauLayout: "layout",
@@ -280,7 +287,7 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
           continue;
         }
         if (filtered) shown(name, ["filtered_image", "layered_image", "image", "graphic"], "image", filtered);
-        shown(baseWord, ["filtered_image", "layered_image", "image", "graphic", "video"], "image");
+        shown(baseWord, ["filtered_image", "layered_image", "image", "graphic", "video"], "image", baseWord.text, filtered ? { look: filtered } : {});
       }
     }
     const refusal = usingRefusalOf(directive);
@@ -327,8 +334,11 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
 
   continuationOwners: ContinuationOwners = new Map();
 
+  defineBlockPaths = new Map<number, string[] | null>();
+
   override begin() {
     this.continuationOwners = new Map();
+    this.defineBlockPaths = new Map();
     this.defineType = "";
     this.defineName = "";
     this.inStructural = false;
@@ -482,6 +492,54 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
             : [],
       kind: "write",
     }).range(from, to);
+  }
+
+  private defineKeyToken(property: SyntaxNode): { node: SyntaxNode; text: string; paren: boolean } | null {
+    const name = propertyNameNode(property);
+    const parenKey = name ? null : propertyKeyNode(property);
+    const keyText = parenKey?.name === "LuauDefineParenKey" ? getDescendent("LuauDefineParenKeyText", parenKey) : null;
+    const node: SyntaxNode | null = name ?? (keyText ? firstDescendant(keyText, PAREN_KEY_TOKENS) : null);
+    const text = node ? this.read(node.from, node.to).trim() : "";
+    return node && text ? { node, text, paren: !name } : null;
+  }
+
+  private defineKeySegment(property: SyntaxNode): string | null {
+    const key = this.defineKeyToken(property);
+    if (key) return key.text;
+    const keyNode = propertyKeyNode(property);
+    if (!keyNode) return null;
+    if (keyNode.name === "LuauDefineParenKey") return parenKeyText(keyNode, (from, to) => this.read(from, to)) || null;
+    const quoted = getDescendent(["LuauDoubleQuotedString_content", "LuauSingleQuotedString_content"], keyNode);
+    return this.textOf(quoted ?? keyNode) || null;
+  }
+
+  private containerPath(container: SyntaxNode | null | undefined): string[] | null {
+    if (isDefineMemberContent(container)) return [];
+    if (container?.name !== "LuauDefineBlock_content") return null;
+    const cached = this.defineBlockPaths.get(container.from);
+    if (cached !== undefined) return cached;
+    const path = this.defineBlockPath(container);
+    this.defineBlockPaths.set(container.from, path);
+    return path;
+  }
+
+  private defineBlockPath(content: SyntaxNode): string[] | null {
+    const block = content.parent;
+    const holder = block?.parent;
+    if (!block || !holder) return null;
+    if (holder.name === "LuauDefineBlockAssignment_content") {
+      const property = holder.parent?.parent?.parent;
+      const segment = property && this.defineKeySegment(property);
+      const prefix = segment ? this.containerPath(property.parent) : null;
+      return prefix && segment ? [...prefix, segment] : null;
+    }
+    const prefix = this.containerPath(holder);
+    if (!prefix) return null;
+    let index = 0;
+    for (let prev = block.prevSibling; prev; prev = prev.prevSibling) {
+      if (prev.name === "LuauDefineBlock") index += 1;
+    }
+    return [...prefix, String(index)];
   }
 
   private pushSegments(
@@ -676,22 +734,24 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
       if (value && value.text && value.text !== "none" && !value.text.includes("(") && !isHexColor(value.text.trim())) {
         const { base } = pictureNameParts(value.text);
         const colorKeyword = isColorKeyword(value.text.trim());
-        const shown = (from: number, to: number, types: string[], name: string) =>
+        const shown = (from: number, to: number, types: string[], name: string, look?: string) =>
           annotations.push(
             SparkdownAnnotation.mark<Reference>({
               selectors: [{ types, name, displayType: "image" }],
               symbolIds: types.map((type) => `${type}.${name}`),
               kind: "read",
               linkable: true,
+              ...(look ? { look } : {}),
               ...(colorKeyword ? { colorKeyword } : {}),
             }).range(from, to),
           );
-        if (declaresFiltered && value.text.includes(":")) {
-          shown(value.from, value.to, ["filtered_image", "layered_image", "image"], value.text);
+        const look = declaresFiltered && value.text.includes(":") ? value.text : undefined;
+        if (look) {
+          shown(value.from, value.to, ["filtered_image", "layered_image", "image"], look);
         }
         const raw = this.read(value.from, value.to);
         const baseFrom = value.from + (raw.length - raw.trimStart().length);
-        shown(baseFrom, baseFrom + raw.trimStart().split(":")[0]!.trimEnd().length, ["filtered_image", "layered_image", "image"], base);
+        shown(baseFrom, baseFrom + raw.trimStart().split(":")[0]!.trimEnd().length, ["filtered_image", "layered_image", "image"], base, look);
       }
     }
     if (
@@ -904,61 +964,56 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
     }
 
     if (nodeRef.name === "LuauPropertyDefinition") {
-      if (!isDefineMemberContent(nodeRef.node.parent)) return annotations;
-      const nameNode = propertyNameNode(nodeRef.node);
-      if (nameNode) {
-        const blockKey = propertyKeyNode(nodeRef.node);
-        const propName = this.read(nameNode.from, nameNode.to).trim();
-        annotations.push(
-          SparkdownAnnotation.mark<Reference>({
-            declaration: "property",
-            symbolIds: [`${this.defineType}.${this.defineName}.${propName}`],
-            kind: "write",
-          }).range(nameNode.from, nameNode.to),
+      const path = this.containerPath(nodeRef.node.parent);
+      const nested = !!path?.length;
+      const key = path && this.defineKeyToken(nodeRef.node);
+      if (!path || !key) return annotations;
+      annotations.push(this.structKeyReference([...path, key.text], key.text, key.node.from, key.node.to));
+      if (nested || key.paren) return annotations;
+      const blockKey = propertyKeyNode(nodeRef.node);
+      const propName = key.text;
+      if (blockKey && propName !== "aliases") return annotations;
+      if (!blockKey && propName !== "aliases") {
+        annotations.push(...this.assignedValueReferences(propName, assignmentValues(nodeRef.node)));
+      }
+      if (this.defineType === "character" && propName === "name") {
+        const stringNode = getDescendent(
+          "LuauDoubleQuotedString",
+          nodeRef.node,
         );
-        if (blockKey && propName !== "aliases") return annotations;
-        if (!blockKey && propName !== "aliases") {
-          annotations.push(...this.assignedValueReferences(propName, assignmentValues(nodeRef.node)));
-        }
-        if (this.defineType === "character" && propName === "name") {
-          const stringNode = getDescendent(
-            "LuauDoubleQuotedString",
-            nodeRef.node,
+        const contentNode = stringNode
+          ? getDescendent("LuauDoubleQuotedString_content", stringNode)
+          : null;
+        if (contentNode) {
+          const value = processLuauEscapes(this.read(contentNode.from, contentNode.to));
+          annotations.push(
+            SparkdownAnnotation.mark<Reference>({
+              declaration: "character_name",
+              symbolIds: ["character.?.name=" + value],
+              kind: "write",
+            }).range(contentNode.from, contentNode.to),
           );
-          const contentNode = stringNode
-            ? getDescendent("LuauDoubleQuotedString_content", stringNode)
-            : null;
-          if (contentNode) {
-            const value = processLuauEscapes(this.read(contentNode.from, contentNode.to));
-            annotations.push(
-              SparkdownAnnotation.mark<Reference>({
-                declaration: "character_name",
-                symbolIds: ["character.?.name=" + value],
-                kind: "write",
-              }).range(contentNode.from, contentNode.to),
-            );
-          }
         }
-        if (this.defineType === "character" && propName === "aliases") {
-          annotations.push(...this.characterAliasReferences(nodeRef.node));
-        }
-        if (this.defineType === "character" && propName === "avatar") {
-          const stringNode = getDescendent(["LuauDoubleQuotedString", "LuauSingleQuotedString"], nodeRef.node);
-          const contentNode = stringNode
-            ? getDescendent(["LuauDoubleQuotedString_content", "LuauSingleQuotedString_content"], stringNode)
-            : null;
-          const value = contentNode ? processLuauEscapes(this.read(contentNode.from, contentNode.to)) : "";
-          if (contentNode && value) {
-            const types = ["filtered_image", "layered_image", "image"];
-            annotations.push(
-              SparkdownAnnotation.mark<Reference>({
-                selectors: [{ types, name: value, displayType: "image" }],
-                symbolIds: types.map((type) => `${type}.${value}`),
-                kind: "read",
-                linkable: true,
-              }).range(contentNode.from, contentNode.to),
-            );
-          }
+      }
+      if (this.defineType === "character" && propName === "aliases") {
+        annotations.push(...this.characterAliasReferences(nodeRef.node));
+      }
+      if (this.defineType === "character" && propName === "avatar") {
+        const stringNode = getDescendent(["LuauDoubleQuotedString", "LuauSingleQuotedString"], nodeRef.node);
+        const contentNode = stringNode
+          ? getDescendent(["LuauDoubleQuotedString_content", "LuauSingleQuotedString_content"], stringNode)
+          : null;
+        const value = contentNode ? processLuauEscapes(this.read(contentNode.from, contentNode.to)) : "";
+        if (contentNode && value) {
+          const types = ["filtered_image", "layered_image", "image"];
+          annotations.push(
+            SparkdownAnnotation.mark<Reference>({
+              selectors: [{ types, name: value, displayType: "image" }],
+              symbolIds: types.map((type) => `${type}.${value}`),
+              kind: "read",
+              linkable: true,
+            }).range(contentNode.from, contentNode.to),
+          );
         }
       }
       return annotations;
