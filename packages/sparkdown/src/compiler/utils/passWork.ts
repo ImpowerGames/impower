@@ -6,7 +6,10 @@ export type PassWorkUnit =
   | "top-level nodes"
   | "keys"
   | "files"
-  | "marks";
+  | "marks"
+  | "flow runs";
+
+export const FLOW_RUNS = "flowRuns";
 
 export interface PassWork {
   readonly unit: PassWorkUnit;
