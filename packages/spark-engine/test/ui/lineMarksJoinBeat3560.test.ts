@@ -103,8 +103,8 @@ describe("a line's variant joins the beat that shows the line (#3560)", () => {
     expect(ui.beginCompose("beat")).toBe(true);
     ui.sendCompose(ui._compose);
     await flushMicrotasks(10);
-    const beats = h.messages.filter((m: any) => (m?.method === "ui/batch" && m?.params?.beat !== undefined));
-    expect(beats.map((batch: any) => lineMarks(batch.params.messages))).toEqual([[], [{ variant: "left" }]]);
+    const batches = h.messages.filter((m: any) => (m?.method === "ui/batch" && m?.params?.beat !== undefined));
+    expect(batches.map((batch: any) => lineMarks(batch.params.messages))).toEqual([[], [{ variant: "left" }]]);
     expect(lineMarksOutsideBeats(h.messages)).toEqual([]);
   });
 });

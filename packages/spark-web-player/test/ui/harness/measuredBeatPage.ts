@@ -64,7 +64,7 @@ async function stage(holdLoad: boolean) {
       },
     ],
   });
-  const beat = (messages: unknown[]) => ui.onReceiveNotification({ jsonrpc: "2.0", method: "ui/batch", params: { beat: ++beatNumber, messages } } as never);
+  const batch = (messages: unknown[]) => ui.onReceiveNotification({ jsonrpc: "2.0", method: "ui/batch", params: { beat: ++beatNumber, messages } } as never);
   const sheet = (styles: Record<string, Record<string, string>>) =>
     ui.onReceiveRequest(request("ui/create", { parent: null, element: "sheet", type: "style", name: "sheet", content: { styles }, breakpoints: {} }));
   const settle = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -73,7 +73,7 @@ async function stage(holdLoad: boolean) {
     card: ui.getElement("card") as HTMLElement,
     rasters,
     show,
-    beat,
+    batch,
     sheet,
     settle,
     applied: () => applied,
@@ -92,7 +92,7 @@ async function measured(t: Staged, messages: unknown[]) {
   const asked = t.rasters.length;
   const applied = t.applied();
   const before = t.look();
-  t.beat(messages);
+  t.batch(messages);
   for (let i = 0; i < 100 && t.rasters.length <= asked; i++) await t.settle(10);
   await t.settle(30);
   const during = {
@@ -191,7 +191,7 @@ async function sheetEnabledThenShown() {
       breakpoints: {},
     }),
   );
-  t.beat([request("ui/update", { element: "sheet", attributes: { media: "all" }, breakpoints: {} }), t.show]);
+  t.batch([request("ui/update", { element: "sheet", attributes: { media: "all" }, breakpoints: {} }), t.show]);
   for (let i = 0; i < 100 && t.rasters.length < 1; i++) await t.settle(10);
   const first = t.rasters.map(({ width, height }) => [width, height]);
   for (const raster of t.rasters) raster.resolve({ image: document.createElement("canvas"), release: () => {} });
@@ -282,7 +282,7 @@ async function beatHandlers() {
 async function sheetRemoved() {
   const t = await stage(false);
   await t.sheet({ card: { width: "300px" } });
-  t.beat([t.show]);
+  t.batch([t.show]);
   for (let i = 0; i < 100 && t.rasters.length < 1; i++) await t.settle(10);
   const first = t.rasters[0];
   first?.resolve({ image: document.createElement("canvas"), release: () => {} });
@@ -302,7 +302,7 @@ async function holdStyleChange() {
 
 async function startStyleChange() {
   const t = held!;
-  t.beat([request("ui/update", { element: "card", style: { width: "3000px", background_color: "rgb(0, 128, 0)" }, breakpoints: {} }), t.show]);
+  t.batch([request("ui/update", { element: "card", style: { width: "3000px", background_color: "rgb(0, 128, 0)" }, breakpoints: {} }), t.show]);
   await t.settle(50);
   const scroller = document.scrollingElement!;
   return { applied: t.applied(), waiting: t.waiting(), scroll: { width: scroller.scrollWidth, height: scroller.scrollHeight } };
@@ -316,7 +316,7 @@ function endStyleChange() {
 async function styledAnimation(kind: string) {
   const t = await stage(false);
   t.card.classList.add(kind === "variable" ? "reaching" : "pulsing");
-  t.beat([t.show]);
+  t.batch([t.show]);
   for (let i = 0; i < 100 && t.rasters.length < 1; i++) await t.settle(10);
   const result = { asked: t.rasters.map(({ width, height }) => [width, height]), applied: t.applied(), waiting: t.waiting() };
   t.ui.onDispose();

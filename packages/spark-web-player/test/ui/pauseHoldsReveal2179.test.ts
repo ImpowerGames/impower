@@ -337,7 +337,7 @@ describe("pausing PLAY holds the typewriter (#2179)", () => {
   const NEXT = "klmnopqrst";
   const dialogue = (page: ReturnType<typeof makePage>) =>
     page.overlay.querySelector(".dialogue .text")?.textContent ?? "";
-  const beat = (time: number) =>
+  const batch = (time: number) =>
     BatchElementsMessage.type.notification({ beat: ++beatNumber,
       messages: [
         WriteTextMessage.type.request({ target: "dialogue", instructions: [], instant: true }),
@@ -351,7 +351,7 @@ describe("pausing PLAY holds the typewriter (#2179)", () => {
     const page = makePage();
     await page.write(true);
     page.frame(1_000);
-    page.ui.onReceiveNotification(beat(1_100));
+    page.ui.onReceiveNotification(batch(1_100));
     page.frame(50);
     page.pause();
     page.frame(1_000);
@@ -378,7 +378,7 @@ describe("pausing PLAY holds the typewriter (#2179)", () => {
     page.frame(1_000);
     page.pause();
     page.frame(50);
-    page.ui.onReceiveNotification(beat(1_100));
+    page.ui.onReceiveNotification(batch(1_100));
     page.frame(2_000);
     await realWait(150);
     page.frame(0);

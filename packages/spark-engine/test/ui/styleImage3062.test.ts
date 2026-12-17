@@ -212,21 +212,21 @@ describe("a style's `image` (#3062)", () => {
     expect(bend.params.instructions[0].content.morph.plays.map((play: any) => play.morph)).toEqual(["bend"]);
   });
 
-  test("a line's bend is sent under the line's own number, so the line keeps what the player holds for it (#3546)", async () => {
+  test("a beat's bend is sent under the beat's own number, so the beat keeps what the player holds for it (#3546)", async () => {
     const h = await opened();
     await report(h, "ui_box");
     await displayLive(h);
     await displayLive(h);
     h.reset();
     await displayLive(h, "ui_box:shape.action");
-    const beats = h.messages.filter((m: any) => (m?.method === "ui/batch" && m?.params?.beat !== undefined));
-    const bent = beats.find((beat: any) => wire([beat]).some((m: any) => m?.method === "ui/write-image" && m.params?.bends));
+    const batches = h.messages.filter((m: any) => (m?.method === "ui/batch" && m?.params?.beat !== undefined));
+    const bent = batches.find((batch: any) => wire([batch]).some((m: any) => m?.method === "ui/write-image" && m.params?.bends));
     expect(bent).toBeDefined();
-    expect(typeof beats[0]?.params.beat).toBe("number");
-    expect(bent.params.beat).toBe(beats[0].params.beat);
+    expect(typeof batches[0]?.params.beat).toBe("number");
+    expect(bent.params.beat).toBe(batches[0].params.beat);
   });
 
-  test("a picture the player reports while a line is in motion is sent under that line's number, so the line keeps what the player holds for it (#3546)", async () => {
+  test("a picture the player reports while a beat is in motion is sent under that beat's number, so the beat keeps what the player holds for it (#3546)", async () => {
     const h = await opened();
     await report(h, "ui_box");
     const ui = h.game.module.ui as any;
@@ -236,8 +236,8 @@ describe("a style's `image` (#3062)", () => {
     expect(ui._beat?.number).toBe(beat);
     h.reset();
     await report(h, "ui_box:shape.action");
-    const beats = h.messages.filter((m: any) => (m?.method === "ui/batch" && m?.params?.beat !== undefined));
-    const reported = beats.filter((batch: any) => wire([batch]).some((m: any) => m?.method === "ui/write-image" && shown(m) === "ui_box:shape.action"));
+    const batches = h.messages.filter((m: any) => (m?.method === "ui/batch" && m?.params?.beat !== undefined));
+    const reported = batches.filter((batch: any) => wire([batch]).some((m: any) => m?.method === "ui/write-image" && shown(m) === "ui_box:shape.action"));
     expect(reported).toHaveLength(1);
     expect(reported[0].params.beat).toBe(beat);
   });

@@ -195,8 +195,8 @@ async function setup() {
   return { h, ui, work, held, heldOutlines, gate, events, send, boxChange, line, peaks };
 }
 
-describe("a line whose morph portrait with a mask shadow comes in a later beat (#3546)", () => {
-  test("the box change waits for the portrait's rest pose, its morph poses and its mask outline, and the later beat draws none of them again", async () => {
+describe("a beat whose morph portrait with a mask shadow comes in a later batch (#3546)", () => {
+  test("the box change waits for the portrait's rest pose, its morph poses and its mask outline, and the later batch draws none of them again", async () => {
     const t = await setup();
     await t.line(0);
     t.gate.closed = true;

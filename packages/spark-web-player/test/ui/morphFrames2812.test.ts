@@ -177,7 +177,7 @@ async function setup(recipes: Record<string, MorphRecipe>, art = ART) {
     apply(...args);
   };
   let id = 0;
-  const beat = (writes: WriteImageParams[], line = 20) => {
+  const batch = (writes: WriteImageParams[], line = 20) => {
     h.ui.onReceiveNotification({
       jsonrpc: "2.0",
       method: "ui/batch",
@@ -202,7 +202,7 @@ async function setup(recipes: Record<string, MorphRecipe>, art = ART) {
     else delete (proto as unknown as Record<string, unknown>)["offsetHeight"];
     if (rect) Object.defineProperty(proto, "getBoundingClientRect", rect);
   };
-  return { h, events, paints, rasterized, reports, beat, playback, layer, artifact, shown };
+  return { h, events, paints, rasterized, reports, batch, playback, layer, artifact, shown };
 }
 
 function leafStates(markup: string): string {
@@ -234,7 +234,7 @@ describe("a drawn portrait's morphs play from frames drawn before the beat fires
   test("each pose of a cut morph is drawn once before the beat is applied, and every pose change after it draws only from pixels already made", async () => {
     const t = await setup(CUT);
     const plays = [play("nova-cut", ["talk", "blink"], "talk", speech()), play("nova-cut", ["talk", "blink"], "blink", loop())];
-    t.beat([show(plays)]);
+    t.batch([show(plays)]);
     await until(() => t.events.includes("applied"), "the beat");
     const made = t.rasterized.length;
     const applied = t.events.indexOf("applied");
@@ -287,7 +287,7 @@ describe("a drawn portrait's morphs play from frames drawn before the beat fires
         });
       },
     });
-    t.beat([show([play("nova-wait", ["talk"], "talk", speech())])], 30);
+    t.batch([show([play("nova-wait", ["talk"], "talk", speech())])], 30);
     await until(() => hold !== undefined, "the first pose to start drawing");
     await flushMicrotasks(10);
     expect(t.events).not.toContain("applied");
@@ -311,7 +311,7 @@ describe("a drawn portrait's morphs play from frames drawn before the beat fires
     t.playback.configure({
       rasterizeSvgLayer: (source, natural, w, h, doc) => ((source as unknown as { src?: string }).src ? rasterize(source, natural, w, h, doc) : Promise.resolve(undefined)),
     });
-    t.beat([show([play("nova-refused", ["talk", "blink"], "talk", speech()), play("nova-refused", ["talk", "blink"], "blink", loop())])], 40);
+    t.batch([show([play("nova-refused", ["talk", "blink"], "talk", speech()), play("nova-refused", ["talk", "blink"], "blink", loop())])], 40);
     await until(() => t.events.includes("applied"), "the beat");
     await until(() => t.reports.mock.calls.length > 0, "the warning");
     t.playback.speak("nova", [[0, 1]]);
@@ -326,7 +326,7 @@ describe("a drawn portrait's morphs play from frames drawn before the beat fires
 
   test("an enormous `frame_rate` plans a bounded grid and still plays", async () => {
     const t = await setup(TWEEN);
-    t.beat([show([play("nova-huge-rate", ["blink"], "blink", loop({ duration: 1, frame_rate: 4294967296, iteration_delay_min: 0, iteration_delay_max: 0 }))])], 50);
+    t.batch([show([play("nova-huge-rate", ["blink"], "blink", loop({ duration: 1, frame_rate: 4294967296, iteration_delay_min: 0, iteration_delay_max: 0 }))])], 50);
     await until(() => t.events.includes("applied"), "the beat");
     const set = t.layer().images[0].poses.sets[0];
     expect(set.grids[0]).toBeGreaterThan(60);
@@ -341,7 +341,7 @@ describe("a drawn portrait's smooth tween plays from frames drawn at its morph's
   const frames = async (rate: number | undefined, easing: string) => {
     const t = await setup(TWEEN);
     const timing = loop({ duration: 1, easing, iteration_delay_min: 0, iteration_delay_max: 0, ...(rate === undefined ? {} : { frame_rate: rate }) });
-    t.beat([show([play(`nova-tween-${rate}-${easing}`, ["blink"], "blink", timing)])]);
+    t.batch([show([play(`nova-tween-${rate}-${easing}`, ["blink"], "blink", timing)])]);
     await until(() => t.events.includes("applied"), "the beat");
     const applied = t.events.indexOf("applied");
     return { t, drawn: t.events.slice(0, applied).filter((event) => event.startsWith("rest") || event.startsWith("pose")).length };
@@ -382,7 +382,7 @@ describe("a tween that does not fit what `predict_cache_size` leaves (#2812)", (
     const t = await setup(TWEEN);
     const cache = (t.h.ui as unknown as { app: { assetCache: { configure(options: { predictBytes: number }): void } } }).app.assetCache;
     cache.configure({ predictBytes: frames * BOX.width * BOX.height * 4 });
-    t.beat([show([play(`nova-budget-${frames}`, ["blink"], "blink", loop({ duration: 1, iteration_delay_min: 0, iteration_delay_max: 0 }))])]);
+    t.batch([show([play(`nova-budget-${frames}`, ["blink"], "blink", loop({ duration: 1, iteration_delay_min: 0, iteration_delay_max: 0 }))])]);
     await until(() => t.events.includes("applied"), "the beat");
     return t;
   };
@@ -439,7 +439,7 @@ describe("a morph that moves a labelled layer plays from drawn frames like any t
         };
       },
     });
-    t.beat([show([play("nova-motion", ["blink"], "blink", loop({ duration: 1, frame_rate: 24, iteration_delay_min: 0, iteration_delay_max: 0 }), { motion })])]);
+    t.batch([show([play("nova-motion", ["blink"], "blink", loop({ duration: 1, frame_rate: 24, iteration_delay_min: 0, iteration_delay_max: 0 }), { motion })])]);
     await until(() => t.events.includes("applied"), "the beat");
     const sampled = (markup: string) => /--sampled:([0-9.e-]+)/.exec(new DOMParser().parseFromString(markup, "image/svg+xml").querySelector('[data-morph-motion="nose"]')?.getAttribute("style") ?? "")?.[1];
     const poses = t.rasterized.filter((entry) => entry.text !== undefined);
@@ -473,7 +473,7 @@ describe("planning a picture's poses is bounded before any pose is listed (#2812
   test("two five-second smooth morphs with no room hold the rest pose, planned without listing their combinations", async () => {
     const t = await setup(LONG);
     t.playback.frameBudget = () => 0;
-    t.beat([show(longPlays())]);
+    t.batch([show(longPlays())]);
     await until(() => t.events.includes("applied"), "the beat");
     expect(t.rasterized.filter((entry) => entry.text !== undefined)).toEqual([]);
     const layer = t.layer();
@@ -501,7 +501,7 @@ ${GROUPS.map((group, k) => STATES.map((state, j) => `<g data-name="${group}.${st
     t.playback.frameBudget = () => 0;
     const morphs = Object.keys(recipes);
     const plays = morphs.map((morph) => ({ ...play("nova-six", morphs, morph, loop({ duration: 0.6 })), ref: { morphs, key: "nova-six", image: "nova", selection: "{}", groups: GROUPS } }));
-    t.beat([show(plays)]);
+    t.batch([show(plays)]);
     await until(() => t.events.includes("applied"), "the beat");
     const layer = t.layer();
     const image = layer.images[0];
@@ -525,7 +525,7 @@ ${GROUPS.map((group, k) => STATES.map((state, j) => `<g data-name="${group}.${st
   test("with unlimited room they are drawn with at most 256 frames, from at most 1024 listed combinations", async () => {
     const t = await setup(LONG);
     t.playback.frameBudget = () => Infinity;
-    t.beat([show(longPlays())]);
+    t.batch([show(longPlays())]);
     await until(() => t.events.includes("applied"), "the beat");
     const poses = t.rasterized.filter((entry) => entry.text !== undefined);
     expect(poses.length).toBeGreaterThan(24);

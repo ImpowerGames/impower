@@ -436,16 +436,16 @@ const kinds: Kind[] = [
     },
     playedOut: (s) => {
       const menu = menuOf(s.h);
-      const beats = s.h.messages.filter(
+      const batches = s.h.messages.filter(
         (m: any) =>
           (m?.method === "ui/batch" && m?.params?.beat !== undefined) &&
           wire(m.params.messages).some(
             (inner: any) => inner?.method === "ui/destroy" && inner.params?.element === menu,
           ),
       );
-      expect(beats).toHaveLength(1);
+      expect(batches).toHaveLength(1);
       expect(
-        wire(beats[0].params.messages).some((inner: any) => inner?.method === "ui/layout"),
+        wire(batches[0].params.messages).some((inner: any) => inner?.method === "ui/layout"),
       ).toBe(true);
     },
     settled: (s) => {

@@ -185,7 +185,7 @@ const swapIn = (gone: string, arriving: string) => {
   });
 };
 
-describe("a swap beat lands the moment the leave it follows ends (I-3356)", () => {
+describe("a swap batch lands the moment the leave it follows ends (I-3356)", () => {
   test("it waits while the old entry's @hide plays and lands in the frame the @hide would reach its end", async () => {
     swapIn("old", "new");
     await frame();
@@ -268,7 +268,7 @@ describe("a swap beat lands the moment the leave it follows ends (I-3356)", () =
     expect(overlay.querySelector(".new .a .b")).toBe(ui.getElement("b"));
   });
 
-  test("a direct op held behind a swap does not force a timed beat queued after it", async () => {
+  test("a direct op held behind a swap does not force a timed batch queued after it", async () => {
     swapIn("old", "new");
     await frame();
     const direct = ui.onReceiveRequest(create("a", "new") as never);

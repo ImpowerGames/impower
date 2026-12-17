@@ -75,7 +75,7 @@ const twoTargets = () => {
     audioClock: new AudioClock(0, () => 0),
     emit: () => {},
   } as any);
-  const beat = async (messages: unknown[]) => {
+  const batch = async (messages: unknown[]) => {
     ui.onReceiveNotification(BatchElementsMessage.type.notification({ beat: ++beatNumber, messages } as any));
     await flushMicrotasks(10);
   };
@@ -85,7 +85,7 @@ const twoTargets = () => {
   return {
     a: overlay.querySelector("#a .text")!,
     b: overlay.querySelector("#b .text")!,
-    beat,
+    batch,
     write,
     reconcile,
     restore,
@@ -95,13 +95,13 @@ const twoTargets = () => {
 const hi = [{ text: "Hi", after: 0, over: 0 }];
 
 test("separate clears of two targets are undone by one identical write to both", async () => {
-  const { a, b, beat, write, restore } = twoTargets();
+  const { a, b, batch, write, restore } = twoTargets();
   try {
-    await beat([write("dialogue", hi)]);
+    await batch([write("dialogue", hi)]);
     expect([a.textContent, b.textContent]).toEqual(["Hi", "Hi"]);
     const inA = await records(a, async () => {
       const inB = await records(b, () =>
-        beat([write("dialogue a", []), write("dialogue b", []), write("dialogue", hi)]),
+        batch([write("dialogue a", []), write("dialogue b", []), write("dialogue", hi)]),
       );
       expect(inB).toBe(0);
     });
@@ -113,10 +113,10 @@ test("separate clears of two targets are undone by one identical write to both",
 });
 
 test("a write to fewer targets than were cleared leaves the rest cleared", async () => {
-  const { a, b, beat, write, restore } = twoTargets();
+  const { a, b, batch, write, restore } = twoTargets();
   try {
-    await beat([write("dialogue", hi)]);
-    await beat([write("dialogue a", []), write("dialogue", []), write("dialogue a", hi)]);
+    await batch([write("dialogue", hi)]);
+    await batch([write("dialogue a", []), write("dialogue", []), write("dialogue a", hi)]);
     expect([a.textContent, b.textContent]).toEqual(["Hi", ""]);
   } finally {
     restore();
@@ -124,11 +124,11 @@ test("a write to fewer targets than were cleared leaves the rest cleared", async
 });
 
 test("a clear before a reconcile pass is undone by the pass's identical write", async () => {
-  const { a, beat, write, reconcile, restore } = twoTargets();
+  const { a, batch, write, reconcile, restore } = twoTargets();
   try {
-    await beat([write("dialogue a", hi)]);
+    await batch([write("dialogue a", hi)]);
     const inA = await records(a, () =>
-      beat([write("dialogue a", []), reconcile(), write("dialogue a", hi)]),
+      batch([write("dialogue a", []), reconcile(), write("dialogue a", hi)]),
     );
     expect(inA).toBe(0);
     expect(a.textContent).toBe("Hi");
@@ -138,12 +138,12 @@ test("a clear before a reconcile pass is undone by the pass's identical write", 
 });
 
 test("a clear of one target before a reconcile pass is undone by an identical write to both", async () => {
-  const { a, b, beat, write, reconcile, restore } = twoTargets();
+  const { a, b, batch, write, reconcile, restore } = twoTargets();
   try {
-    await beat([write("dialogue", hi)]);
+    await batch([write("dialogue", hi)]);
     const inA = await records(a, async () => {
       const inB = await records(b, () =>
-        beat([write("dialogue a", []), reconcile(), write("dialogue", hi)]),
+        batch([write("dialogue a", []), reconcile(), write("dialogue", hi)]),
       );
       expect(inB).toBe(0);
     });

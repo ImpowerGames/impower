@@ -67,7 +67,7 @@ async function setup() {
   };
 }
 
-describe("an animation started while a beat is prepared waits for the beat to fire (I-3292)", () => {
+describe("an animation started while a batch is prepared waits for the batch to fire (I-3292)", () => {
   const animated = () => {
     const target = document.body.appendChild(document.createElement("div"));
     return new FakeTransition(target, "opacity", 300) as unknown as Animation & FakeTransition;
@@ -86,7 +86,7 @@ describe("an animation started while a beat is prepared waits for the beat to fi
     expect(during.playState).toBe("running");
   });
 
-  test("a game pause while the beat is prepared keeps it held when the beat fires, until the game resumes", () => {
+  test("a game pause while the batch is prepared keeps it held when the batch fires, until the game resumes", () => {
     const hold = new AnimationHold();
     hold.gate();
     const during = animated();
@@ -98,7 +98,7 @@ describe("an animation started while a beat is prepared waits for the beat to fi
     expect(during.playState).toBe("running");
   });
 
-  test("a game resume while the beat is prepared starts the paused game's animations but not the beat's", () => {
+  test("a game resume while the batch is prepared starts the paused game's animations but not the batch's", () => {
     const hold = new AnimationHold();
     const before = animated();
     void hold.add(before);
@@ -113,7 +113,7 @@ describe("an animation started while a beat is prepared waits for the beat to fi
     expect(during.playState).toBe("running");
   });
 
-  test("releasing the hold while the beat is prepared starts the beat's animations", () => {
+  test("releasing the hold while the batch is prepared starts the batch's animations", () => {
     const hold = new AnimationHold();
     hold.gate();
     const during = animated();
@@ -123,7 +123,7 @@ describe("an animation started while a beat is prepared waits for the beat to fi
   });
 });
 
-describe("a prepared beat fires a frame after it is prepared (I-3292)", () => {
+describe("a prepared batch fires a frame after it is prepared (I-3292)", () => {
   test("it does not fire on a frame that began before its preparation was a frame old, and fires on the next", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const t = await setup();
@@ -154,7 +154,7 @@ describe("a prepared beat fires a frame after it is prepared (I-3292)", () => {
     expect(t.fired).toEqual([params]);
   });
 
-  test("a beat prepared while another waits to fire fires the earlier one first", async () => {
+  test("a batch prepared while another waits to fire fires the earlier one first", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const t = await setup();
     const first = { messages: [] };
@@ -166,7 +166,7 @@ describe("a prepared beat fires a frame after it is prepared (I-3292)", () => {
     expect(t.fired).toEqual([first, second]);
   });
 
-  test("a beat that starts no layout motion fires at the end of the task that prepares it", async () => {
+  test("a batch that starts no layout motion fires at the end of the task that prepares it", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const t = await setup();
     t.still();
@@ -178,7 +178,7 @@ describe("a prepared beat fires a frame after it is prepared (I-3292)", () => {
     expect(vi.getTimerCount()).toBe(timers);
   });
 
-  test("a beat waits for a later frame exactly when its layout motion says it started motion", async () => {
+  test("a batch waits for a later frame exactly when its layout motion says it started motion", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const t = await setup();
     delete (t.ui as Partial<typeof t.ui>).applyBatchOps;
@@ -196,7 +196,7 @@ describe("a prepared beat fires a frame after it is prepared (I-3292)", () => {
     expect(t.fired).toEqual([moving, still]);
   });
 
-  test("a message outside any beat's batch fires a prepared beat before it runs", async () => {
+  test("a message outside any numbered batch fires a prepared batch before it runs", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const t = await setup();
     const params = { messages: [] };
@@ -206,7 +206,7 @@ describe("a prepared beat fires a frame after it is prepared (I-3292)", () => {
     expect(t.ui.busy()).toBe(false);
   });
 
-  test("a beat that waits behind one just prepared stays queued until that one fires, and is prepared in a later task", async () => {
+  test("a batch that waits behind one just prepared stays queued until that one fires, and is prepared in a later task", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const t = await setup();
     const first = { messages: [] };
@@ -229,7 +229,7 @@ describe("a prepared beat fires a frame after it is prepared (I-3292)", () => {
     expect(applied).toEqual([second]);
   });
 
-  test("disposing the manager drops a prepared beat, its marks and its timer", async () => {
+  test("disposing the manager drops a prepared batch, its marks and its timer", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const t = await setup();
     const timers = vi.getTimerCount();

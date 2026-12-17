@@ -80,7 +80,7 @@ const nestedTargets = (leaf = "text") => {
     audioClock: new AudioClock(0, () => 0),
     emit: () => {},
   } as any);
-  const beat = async (messages: unknown[]) => {
+  const batch = async (messages: unknown[]) => {
     ui.onReceiveNotification(BatchElementsMessage.type.notification({ beat: ++beatNumber, messages } as any));
     await flushMicrotasks(10);
   };
@@ -94,7 +94,7 @@ const nestedTargets = (leaf = "text") => {
     outer: ids["outer-leaf"]!,
     inner: ids["inner-leaf"]!,
     slot: ids["slot"]!,
-    beat,
+    batch,
     write,
     update,
     create,
@@ -107,12 +107,12 @@ const hi = [{ text: "Hi", after: 0, over: 0 }];
 test.each(["text", "stroke"])(
   "a nested target's style updates between a clear and an identical write keep the outer %s letters",
   async (leaf) => {
-    const { outer, inner, beat, write, update, restore } = nestedTargets(leaf);
+    const { outer, inner, batch, write, update, restore } = nestedTargets(leaf);
     try {
-      await beat([write("dialogue", hi)]);
+      await batch([write("dialogue", hi)]);
       expect([outer.textContent, inner.textContent]).toEqual(["Hi", "Hi"]);
       const seen = await records([outer, inner], () =>
-        beat([
+        batch([
           write("dialogue", []),
           update("inner", { style: { display: "none" } }),
           update("inner", { style: { display: null } }),
@@ -130,11 +130,11 @@ test.each(["text", "stroke"])(
 );
 
 test("an update that changes nothing keeps the target's letters", async () => {
-  const { outer, beat, write, update, restore } = nestedTargets();
+  const { outer, batch, write, update, restore } = nestedTargets();
   try {
-    await beat([write("dialogue", hi)]);
+    await batch([write("dialogue", hi)]);
     const seen = await records([outer], () =>
-      beat([write("dialogue", []), update("outer-leaf", {}), write("dialogue", hi)]),
+      batch([write("dialogue", []), update("outer-leaf", {}), write("dialogue", hi)]),
     );
     expect(seen).toEqual([0]);
     expect(outer.textContent).toBe("Hi");
@@ -147,11 +147,11 @@ test.each([
   ["its content replaced", { content: { text: "x" } }],
   ["its style changed", { style: { color: "red" } }],
 ])("the target's own leaf with %s still rebuilds its letters", async (_, change) => {
-  const { outer, inner, beat, write, update, restore } = nestedTargets();
+  const { outer, inner, batch, write, update, restore } = nestedTargets();
   try {
-    await beat([write("dialogue", hi)]);
+    await batch([write("dialogue", hi)]);
     const seen = await records([outer, inner], () =>
-      beat([write("dialogue", []), update("outer-leaf", change), write("dialogue", hi)]),
+      batch([write("dialogue", []), update("outer-leaf", change), write("dialogue", hi)]),
     );
     expect(seen[0]).toBeGreaterThan(0);
     expect([outer.textContent, inner.textContent]).toEqual(["Hi", "Hi"]);
@@ -161,10 +161,10 @@ test.each([
 });
 
 test("a child renamed in place into a text leaf with content is written", async () => {
-  const { outer, slot, beat, write, create, restore } = nestedTargets();
+  const { outer, slot, batch, write, create, restore } = nestedTargets();
   try {
-    await beat([write("dialogue", hi)]);
-    await beat([
+    await batch([write("dialogue", hi)]);
+    await batch([
       create("slot", { parent: "outer", before: "line", name: "text", content: { text: "placeholder" } }),
       write("dialogue", hi),
     ]);
@@ -176,10 +176,10 @@ test("a child renamed in place into a text leaf with content is written", async 
 });
 
 test("a style update on a child reclassed into a leaf earlier in the beat counts as a change to that leaf", async () => {
-  const { outer, slot, beat, write, update, restore } = nestedTargets();
+  const { outer, slot, batch, write, update, restore } = nestedTargets();
   try {
-    await beat([write("dialogue", hi)]);
-    await beat([
+    await batch([write("dialogue", hi)]);
+    await batch([
       update("slot", { attributes: { class: "text" } }),
       write("dialogue", hi),
       write("dialogue", []),
@@ -188,7 +188,7 @@ test("a style update on a child reclassed into a leaf earlier in the beat counts
     ]);
     expect([outer.textContent, slot.textContent]).toEqual(["Hi", "Hi"]);
     const seen = await records([outer, slot], () =>
-      beat([write("dialogue", []), write("dialogue", hi)]),
+      batch([write("dialogue", []), write("dialogue", hi)]),
     );
     expect(seen).toEqual([0, 0]);
     expect([outer.textContent, slot.textContent]).toEqual(["Hi", "Hi"]);

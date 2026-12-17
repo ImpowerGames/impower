@@ -1,5 +1,7 @@
+import { BatchAudioPlayersMessage } from "@impower/spark-engine/src/game/modules/audio/classes/messages/BatchAudioPlayersMessage";
 import { WriteTextMessage } from "@impower/spark-engine/src/game/modules/ui/classes/messages/WriteTextMessage";
 import { afterEach, describe, expect, test, vi } from "vitest";
+import AudioManager from "../../src/app/managers/AudioManager";
 import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
 
 const SOURCE = `
@@ -107,5 +109,31 @@ describe("the page takes every group of screen changes as one ui/batch (#3638)",
     h.ui.onReceiveNotification(notification("ui/beat", { messages: write("Old"), beat: 1 }));
     await flushMicrotasks(10);
     expect(dialogue()).toBe("Do you understand?");
+  });
+});
+
+describe("the page takes a channel's group of sound changes as one audio/batch (#3638)", () => {
+  const params = { channel: "sound", updates: [{ control: "start", key: "click" }], time: 5 } as any;
+
+  const audioSide = () => {
+    const app: any = { overlay: document.createElement("div"), emit: () => {} };
+    const audio = new AudioManager(app);
+    app.audio = audio;
+    const applied = vi.spyOn(audio as any, "onBatchAudioPlayers").mockResolvedValue({});
+    return { audio, applied };
+  };
+
+  test("an audio/batch is applied once and answered with its changes", async () => {
+    const { audio, applied } = audioSide();
+    const answer = await audio.onReceiveRequest(BatchAudioPlayersMessage.type.request(params));
+    expect(applied.mock.calls).toEqual([[params]]);
+    expect(answer).toEqual(BatchAudioPlayersMessage.type.result(params));
+  });
+
+  test("the old audio/update name is not taken", async () => {
+    const { audio, applied } = audioSide();
+    const answer = await audio.onReceiveRequest({ jsonrpc: "2.0", id: "old", method: "audio/update", params } as any);
+    expect(applied).not.toHaveBeenCalled();
+    expect(answer).toBeUndefined();
   });
 });

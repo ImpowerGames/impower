@@ -114,13 +114,13 @@ async function atSend(script: string) {
 describe("the beat whose leave ends in a swap tells the player to wait for the swap (I-3382)", () => {
   test("at a send in a `clear = run` stream, the click's beat carries the leaving entries' @hide and `waitsForSwap`, and the swap that follows does not", async () => {
     const h = await atSend(source('  clear = "run"', "#add=after #from=draft", LINES));
-    const sentBeats = batches(h);
-    const waiting = sentBeats.filter((m) => m.params.waitsForSwap === true);
+    const sentBatches = batches(h);
+    const waiting = sentBatches.filter((m) => m.params.waitsForSwap === true);
     expect(waiting).toHaveLength(1);
-    const swapAt = sentBeats.findIndex((m) => m.params.swap === true);
-    expect(swapAt).toBeGreaterThan(sentBeats.indexOf(waiting[0]));
-    expect(sentBeats[swapAt].params.waitsForSwap).toBeUndefined();
-    expect(sentBeats[swapAt].params.after).toEqual(expect.arrayContaining(hidesIn(waiting[0])));
+    const swapAt = sentBatches.findIndex((m) => m.params.swap === true);
+    expect(swapAt).toBeGreaterThan(sentBatches.indexOf(waiting[0]));
+    expect(sentBatches[swapAt].params.waitsForSwap).toBeUndefined();
+    expect(sentBatches[swapAt].params.after).toEqual(expect.arrayContaining(hidesIn(waiting[0])));
     expect(hidesIn(waiting[0]).length).toBeGreaterThan(0);
   });
 

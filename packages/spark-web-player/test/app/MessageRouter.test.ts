@@ -157,7 +157,7 @@ describe("MessageRouter", () => {
     ).toMatchObject({ rejected: { code: DISCONNECTED } });
   });
 
-  it("answers the animations of a beat that arrives after the page disconnected", async () => {
+  it("answers the animations of a batch that arrives after the page disconnected", async () => {
     const { connection, router } = connect([new StalledManager([])]);
     router.disconnect();
     expect(await Promise.all(sendBatch(connection))).toMatchObject([
@@ -166,7 +166,29 @@ describe("MessageRouter", () => {
     ]);
   });
 
-  it("answers the animations of a beat from a superseded stream", async () => {
+  it("answers nothing a plain batch carries, and the animations a numbered batch carries, after the page disconnected", async () => {
+    const replies: any[] = [];
+    const router = new MessageRouter(
+      () => [new StalledManager([])],
+      (message) => replies.push(message),
+    );
+    router.disconnect();
+    const plain = AnimateElementsMessage.type.request({
+      effects: [{ element: "portrait", animations: [] }],
+    });
+    const numbered = AnimateElementsMessage.type.request({
+      effects: [{ element: "backdrop", animations: [] }],
+    });
+    router.receive(BatchElementsMessage.type.notification({ messages: [plain] }) as any);
+    router.receive(
+      BatchElementsMessage.type.notification({ beat: ++beatNumber, messages: [numbered] }) as any,
+    );
+    await flush();
+    expect(replies.map((r) => r.id)).toEqual([numbered.id]);
+    expect(replies[0]).toMatchObject({ error: { code: DISCONNECTED } });
+  });
+
+  it("answers the animations of a batch from a superseded stream", async () => {
     const { connection, router } = connect([new StalledManager([])]);
     router.receive({
       ...BatchElementsMessage.type.notification({ messages: [] }),
@@ -178,7 +200,7 @@ describe("MessageRouter", () => {
     ]);
   });
 
-  it("hands a beat from the current stream to the managers and leaves its animations for them to answer", async () => {
+  it("hands a batch from the current stream to the managers and leaves its animations for them to answer", async () => {
     const received: string[] = [];
     const answering = new (class extends Manager {
       override onReceiveNotification(msg: { method: string }) {

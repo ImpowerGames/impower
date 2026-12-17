@@ -159,7 +159,7 @@ describe("a box remounted with its line (#2787)", () => {
 });
 
 describe("a box remounted after its line waited for an arrival (#2787)", () => {
-  test("is rewritten with the start time the line wait chose", async () => {
+  test("is rewritten with the start time the beat wait chose", async () => {
     const h = createHarness(
       `store expanded = true
 

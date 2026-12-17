@@ -1891,15 +1891,15 @@ define style.ending {
     expect(ending).toBeDefined();
     expect(presenceSent(h, "show", [ending.id])).toHaveLength(1);
     expect(lastSent(h, ending.id, "attributes", "data-presence")).toBe("initial");
-    const beat = h.messages.findIndex(
+    const batchAt = h.messages.findIndex(
       (m: any) =>
         (m?.method === "ui/batch" && m?.params?.beat !== undefined) &&
         wire([m]).some((x) => x?.method === "ui/create" && /bubble_outgoing-\d+$/.test(x.params?.element)),
     );
     const finished = h.messages.findIndex((m: any) => m?.method === "game/finished");
-    expect(beat).toBeGreaterThan(-1);
-    expect(finished).toBeGreaterThan(beat);
-    expect(wire([h.messages[beat]]).some((x) => x?.method === "ui/create" && x.params?.element === ending.id)).toBe(
+    expect(batchAt).toBeGreaterThan(-1);
+    expect(finished).toBeGreaterThan(batchAt);
+    expect(wire([h.messages[batchAt]]).some((x) => x?.method === "ui/create" && x.params?.element === ending.id)).toBe(
       false,
     );
   });

@@ -188,7 +188,7 @@ describe("a composed beat on the page (#1820)", () => {
     }
   });
 
-  test("a beat that arrives while one waits for its commit puts the waiting one up first, and later beats still go up", async () => {
+  test("a batch that arrives while one waits for its commit puts the waiting one up first, and later batches still go up", async () => {
     const { h, dialogue } = await showing();
     const time = controlTime(h);
     try {
@@ -211,7 +211,7 @@ describe("a composed beat on the page (#1820)", () => {
     }
   });
 
-  test("a beat's failure once applied is reported", async () => {
+  test("a batch's failure once applied is reported", async () => {
     const { h } = await showing();
     const errors = vi.spyOn(console, "error").mockImplementation(() => {});
     const apply = h.ui.onReceiveRequest.bind(h.ui);
@@ -229,7 +229,7 @@ describe("a composed beat on the page (#1820)", () => {
     );
   });
 
-  test("the pictures a beat waiting for its commit will paint stay resident", async () => {
+  test("the pictures a batch waiting for its commit will paint stay resident", async () => {
     const { h } = await showing();
     const assets = new AssetManager(createStubApp(h.overlay, () => {}));
     const src = "https://example.com/waiting.png";
@@ -414,7 +414,7 @@ const NESTED = `layout main {
 ${SOURCE}`;
 
 describe("a composed beat on the page, round 1 of PR #1865", () => {
-  test("a message for another of the page's managers leaves a waiting beat waiting", async () => {
+  test("a message for another of the page's managers leaves a waiting batch waiting", async () => {
     const { h, dialogue } = await showing();
     const time = controlTime(h);
     try {
@@ -890,7 +890,7 @@ const outcome = (answered: Promise<unknown>) =>
   ]);
 
 describe("the retirement path on the page, round 3 of PR #1865", () => {
-  test("a layout going once it has retired leaves a beat waiting for its commit waiting", async () => {
+  test("a layout going once it has retired leaves a batch waiting for its commit waiting", async () => {
     const { h, dialogue } = await showing();
     apply(h, CreateElementMessage.type.request({ parent: null, element: "probe-retiring", type: "div", name: "probe_retiring", breakpoints }));
     const time = controlTime(h);
@@ -923,7 +923,7 @@ describe("the retirement path on the page, round 3 of PR #1865", () => {
       effects: [{ element: (h.overlay.querySelector(".dialogue") as any).__sdId, animations: [] }],
     });
 
-  test("an animation a beat carries is answered with the effects it played", async () => {
+  test("an animation a batch carries is answered with the effects it played", async () => {
     const { h } = await showing();
     const animate = animation(h);
     const answered = h.game.connection.expect(animate);
@@ -932,7 +932,7 @@ describe("the retirement path on the page, round 3 of PR #1865", () => {
     expect(await outcome(answered)).toEqual({ result: [0] });
   });
 
-  test("an animation a beat carries is answered with an error when it fails, or when the page goes first", async () => {
+  test("an animation a batch carries is answered with an error when it fails, or when the page goes first", async () => {
     const { h } = await showing();
     const handle = h.ui.onReceiveRequest.bind(h.ui);
     let fail = true;
@@ -1094,7 +1094,7 @@ describe("round 5 of PR #1865", () => {
     expect(texts(h, ".probe_made > .text")).toEqual(["A"]);
   });
 
-  test("a played beat waiting for its commit never goes up once its application is torn down", async () => {
+  test("a played beat's batch waiting for its commit never goes up once its application is torn down", async () => {
     const { h, dialogue } = await showing();
     const time = controlTime(h);
     try {
@@ -1116,7 +1116,7 @@ describe("round 5 of PR #1865", () => {
     }
   });
 
-  test("an animation a beat waiting for its commit carries is answered with the disconnect error when STOP calls the beat off (#1219)", async () => {
+  test("an animation a batch waiting for its commit carries is answered with the disconnect error when STOP calls the batch off (#1219)", async () => {
     const { h } = await showing();
     const exit = AnimateElementsMessage.type.request({
       effects: [{ element: (h.overlay.querySelector(".dialogue") as any).__sdId, animations: [] }],

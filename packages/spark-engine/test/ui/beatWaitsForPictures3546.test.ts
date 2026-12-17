@@ -141,8 +141,8 @@ end
 const heldTextWrites = (messages: any[], target: string) =>
   wire(messages).filter((m: any) => m?.method === "ui/write-text" && m.params?.target === target && m.params.held);
 
-describe("a line whose pictures wait for its motion tells the player about them in its first beat (#3546)", () => {
-  test("the beat that changes the box carries the line's held picture writes, and the beat that shows them later sends the same writes", async () => {
+describe("a beat whose pictures wait for its motion tells the player about them in its first batch (#3546)", () => {
+  test("the batch that changes the box carries the beat's held picture writes, and the batch that shows them later sends the same writes", async () => {
     const { h, clock } = await scene();
     const coordinator = new Coordinator(h.game, { end: 0, text: { dialogue: typed("Come on.") }, image: newPicture } as any);
     await tick(coordinator);
@@ -172,7 +172,7 @@ describe("a line whose pictures wait for its motion tells the player about them 
     expect(later.map((batch: any) => batch.params.beat)).toEqual(later.map(() => first.params.beat));
   });
 
-  test("a line that causes no motion sends its pictures in its one beat and names none to wait for", async () => {
+  test("a beat that causes no motion sends its pictures in its one batch and names none to wait for", async () => {
     const { h, clock } = await scene();
     const first = new Coordinator(h.game, { end: 0, text: { dialogue: typed("Hi.") } } as any);
     await tick(first);
@@ -192,7 +192,7 @@ describe("a line whose pictures wait for its motion tells the player about them 
     expect(sent.every((batch: any) => typeof batch.params.beat === "number" && !earlier.includes(batch.params.beat))).toBe(true);
   });
 
-  test("the first beat after a step back carries a line number no earlier beat carried", async () => {
+  test("the first batch after a step back carries a beat number no earlier batch carried", async () => {
     const { h, clock } = await scene();
     const first = new Coordinator(h.game, { end: 0, text: { dialogue: typed("Hi.") } } as any);
     await tick(first);
@@ -213,7 +213,7 @@ describe("a line whose pictures wait for its motion tells the player about them 
     expect(after.every((line: unknown) => typeof line === "number" && !earlier.includes(line))).toBe(true);
   });
 
-  test("a line shown settled after a waiting line carries its own line number", async () => {
+  test("a beat shown settled after a waiting beat carries its own beat number", async () => {
     const { h } = await scene();
     const waiting = new Coordinator(h.game, { end: 0, text: { dialogue: typed("One.") }, image: newPicture } as any);
     await tick(waiting);
@@ -227,7 +227,7 @@ describe("a line whose pictures wait for its motion tells the player about them 
     expect(settled.every((batch: any) => typeof batch.params.beat === "number" && batch.params.beat !== first.params.beat)).toBe(true);
   });
 
-  test("a beat composed at the story's end, after a waiting line, carries a line number of its own", async () => {
+  test("a batch composed at the story's end, after a waiting beat, carries a beat number of its own", async () => {
     const { h } = await scene();
     const waiting = new Coordinator(h.game, { end: 0, text: { dialogue: typed("One.") }, image: newPicture } as any);
     await tick(waiting);
@@ -246,7 +246,7 @@ describe("a line whose pictures wait for its motion tells the player about them 
     expect(ending.every((batch: any) => typeof batch.params.beat === "number" && batch.params.beat !== first.params.beat)).toBe(true);
   });
 
-  test("a line's beat sent only once the next line has begun carries its own line's number", async () => {
+  test("a beat's batch sent only once the next beat has begun carries its own beat's number", async () => {
     const { h } = await scene();
     const ui = h.game.module.ui;
     let open!: () => void;
@@ -272,7 +272,7 @@ describe("a line whose pictures wait for its motion tells the player about them 
     expect(late.params.beat).not.toBe(next.params.beat);
   });
 
-  test("a restore while a line plays out leaves every later beat of that line, its removal beat included, with the line's own number", async () => {
+  test("a restore while a beat plays out leaves every later batch of that beat, its removal batch included, with the beat's own number", async () => {
     const { h, clock } = await scene();
     const coordinator = new Coordinator(h.game, { end: 0, text: { dialogue: typed("Come on.") }, image: newPicture } as any);
     await tick(coordinator);
@@ -293,7 +293,7 @@ describe("a line whose pictures wait for its motion tells the player about them 
     expect(later.map((batch: any) => batch.params.beat)).toEqual(later.map(() => first.params.beat));
   });
 
-  test("a preview-played line keeps its own number on every beat after the preview's own reset", async () => {
+  test("a preview-played beat keeps its own number on every batch after the preview's own reset", async () => {
     const { h, clock } = await scene();
     h.game.context.system.previewing = true;
     const coordinator = new Coordinator(h.game, { end: 0, text: { dialogue: typed("Come on.") }, image: newPicture } as any, { played: () => {} });
@@ -314,7 +314,7 @@ describe("a line whose pictures wait for its motion tells the player about them 
     expect(later.map((batch: any) => batch.params.beat)).toEqual(later.map(() => first.params.beat));
   });
 
-  test("a composition that joins a line in motion carries that line's number, even after a handler ran", async () => {
+  test("a composition that joins a beat in motion carries that beat's number, even after a handler ran", async () => {
     const { h } = await scene();
     const ui = h.game.module.ui;
     const coordinator = new Coordinator(h.game, { end: 0, text: { dialogue: typed("Come on.") }, image: newPicture } as any);
@@ -332,7 +332,7 @@ describe("a line whose pictures wait for its motion tells the player about them 
     expect(sent[1].params.beat).toBe(first.params.beat);
   });
 
-  test("a line whose assets arrive after a handler ran keeps its own number, and its show-whole beat carries the same", async () => {
+  test("a beat whose assets arrive after a handler ran keeps its own number, and its show-whole batch carries the same", async () => {
     const { h } = await scene();
     const assets = h.game.module.assets as any;
     let ready = false;
@@ -363,7 +363,7 @@ describe("a line whose pictures wait for its motion tells the player about them 
     }
   });
 
-  test("a line that keeps its box, whose frame animates layout, and replaces a shown portrait holds back its new words and names the new pose in its first beat", async () => {
+  test("a beat that keeps its box, whose frame animates layout, and replaces a shown portrait holds back its new words and names the new pose in its first batch", async () => {
     const h = createHarness(SAME_BOX, 0, { reactive: true, autoOpenAll: false, holdPresence: true, beforeConnect: playing, assets: POSES as never });
     await h.ready;
     expect(h.errors).toEqual([]);

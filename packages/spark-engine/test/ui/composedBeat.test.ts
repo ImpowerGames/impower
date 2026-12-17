@@ -83,8 +83,8 @@ const batches = (messages: any[]) =>
 
 const opsOf = (batch: any) => flattenMessages(batch.messages);
 
-const writesOf = (beat: any, target: string) =>
-  opsOf(beat)
+const writesOf = (batch: any, target: string) =>
+  opsOf(batch)
     .filter((m: any) => m.method === "ui/write-text" && m.params.target === target)
     .map((m: any) => m.params);
 
@@ -112,7 +112,7 @@ async function releaseFonts(h: ReturnType<typeof createHarness>) {
 }
 
 describe("a composed display (#1820)", () => {
-  test("a preview's display reaches the page as one beat, at its sweep", async () => {
+  test("a preview's display reaches the page as one batch, at its sweep", async () => {
     const h = createHarness(STORY, 0, { beforeConnect: composing });
     await h.ready;
     expect(screenOps(h.messages)).toEqual([]);
@@ -121,17 +121,17 @@ describe("a composed display (#1820)", () => {
     h.game.module.ui.sweepReconcile();
     await flushMicrotasks(10);
 
-    const [beat, ...more] = batches(h.messages);
+    const [batch, ...more] = batches(h.messages);
     expect(more).toEqual([]);
-    expect(beat.sweep).toBe(true);
-    expect(beat.time).toBeUndefined();
-    expect(beat.messages[0].method).toBe("ui/reconcile-begin");
-    expect(opsOf(beat).some((m: any) => m.method === "ui/create")).toBe(true);
-    expect(writesOf(beat, "dialogue").map((w: any) => w.instructions)).toEqual([[]]);
+    expect(batch.sweep).toBe(true);
+    expect(batch.time).toBeUndefined();
+    expect(batch.messages[0].method).toBe("ui/reconcile-begin");
+    expect(opsOf(batch).some((m: any) => m.method === "ui/create")).toBe(true);
+    expect(writesOf(batch, "dialogue").map((w: any) => w.instructions)).toEqual([[]]);
     expect(screenOps(h.messages)).toEqual([]);
   });
 
-  test("a played beat reaches the page as one beat, stamped with its start", async () => {
+  test("a played beat reaches the page as one batch, stamped with its start", async () => {
     const h = createHarness(STORY, 0, { beforeConnect: playing });
     await h.ready;
     h.jumpToFlow("start");
@@ -139,11 +139,11 @@ describe("a composed display (#1820)", () => {
 
     await play(h);
 
-    const [beat, ...more] = batches(h.messages);
+    const [batch, ...more] = batches(h.messages);
     expect(more).toEqual([]);
-    expect(typeof beat.time).toBe("number");
+    expect(typeof batch.time).toBe("number");
     for (const target of ["dialogue", "character_name"]) {
-      const writes = writesOf(beat, target);
+      const writes = writesOf(batch, target);
       expect(writes.map((w: any) => w.instructions.length > 0)).toEqual([false, true]);
       expect(typeof writes[1].time).toBe("number");
     }
@@ -161,8 +161,8 @@ describe("a composed display (#1820)", () => {
     ui.sweepReconcile();
     await flushMicrotasks(10);
 
-    const [beat] = batches(h.messages);
-    expect(writesOf(beat, "dialogue").map((w: any) => w.instructions).slice(-4)).toEqual([
+    const [batch] = batches(h.messages);
+    expect(writesOf(batch, "dialogue").map((w: any) => w.instructions).slice(-4)).toEqual([
       [],
       [{ text: "B" }],
       [],
@@ -204,10 +204,10 @@ describe("a composed beat that opens a layout whose font is loading (#1820)", ()
 
     await releaseFonts(h);
 
-    const [beat, ...more] = batches(h.messages);
+    const [batch, ...more] = batches(h.messages);
     expect(more).toEqual([]);
-    expect(opsOf(beat).some((m: any) => m.method === "ui/create" && m.params.name === "hud")).toBe(true);
-    expect(writesOf(beat, "dialogue").some((w: any) => w.instructions.length > 0)).toBe(true);
+    expect(opsOf(batch).some((m: any) => m.method === "ui/create" && m.params.name === "hud")).toBe(true);
+    expect(writesOf(batch, "dialogue").some((w: any) => w.instructions.length > 0)).toBe(true);
     expect(screenOps(h.messages)).toEqual([]);
   });
 
@@ -227,9 +227,9 @@ describe("a composed beat that opens a layout whose font is loading (#1820)", ()
     });
     await releaseFonts(h);
 
-    const [beat] = batches(h.messages);
-    expect(beat).toBeTruthy();
-    expect(opsOf(beat).some((m: any) => m.method === "ui/create" && m.params.name === "hud")).toBe(true);
+    const [batch] = batches(h.messages);
+    expect(batch).toBeTruthy();
+    expect(opsOf(batch).some((m: any) => m.method === "ui/create" && m.params.name === "hud")).toBe(true);
     expect(screenOps(h.messages).some((m) => m.params?.name === "hud")).toBe(false);
   });
 
@@ -334,7 +334,7 @@ describe("composition, round 1 of PR #1865", () => {
     expect(batches(h.messages.slice(mark)).filter((b) => b.sweep)).toHaveLength(1);
   });
 
-  test("a played beat that starts while the last one waits on what it realizes gets a beat of its own, and takes that work over", async () => {
+  test("a played beat that starts while the last one waits on what it realizes gets a batch of its own, and takes that work over", async () => {
     const h = createHarness(STORY, 0, { beforeConnect: playing });
     await h.ready;
     h.reset();
@@ -366,7 +366,7 @@ describe("composition, round 1 of PR #1865", () => {
     expect(texts).toEqual([["First"], ["Second"]]);
   });
 
-  test("a played beat's pictures are let go only once its beat has gone to the page", async () => {
+  test("a played beat's pictures are let go only once its batch has gone to the page", async () => {
     const h = createHarness(
       `define image.SPRITE {\n  src = "${SPRITE.src}"\n}\n\n${STORY.replace("  HERO: The first line.", "  HERO:\n    [[show portrait SPRITE]]\n    The first line.")}`,
       0,
@@ -378,13 +378,13 @@ describe("composition, round 1 of PR #1865", () => {
 
     await play(h);
 
-    const beatAt = h.messages.findIndex((m) => (m.method === "ui/batch" && m.params?.beat !== undefined));
+    const batchAt = h.messages.findIndex((m) => (m.method === "ui/batch" && m.params?.beat !== undefined));
     const releases = h.messages
       .map((m, i) => ({ m, i }))
       .filter(({ m }) => m.method === "assets/release" && (m.params?.pins ?? []).some((p: string) => p.startsWith("beat:")));
-    expect(beatAt).toBeGreaterThan(-1);
+    expect(batchAt).toBeGreaterThan(-1);
     expect(releases.length).toBeGreaterThan(0);
-    expect(releases.every(({ i }) => i > beatAt)).toBe(true);
+    expect(releases.every(({ i }) => i > batchAt)).toBe(true);
   });
 
   test("a beat that waits on nothing leaves no subscription behind", async () => {
@@ -480,9 +480,9 @@ describe("composition, round 2 of PR #1865", () => {
     void ui.endCompose({ time: 100 });
     await flushMicrotasks(20);
 
-    const [beat, ...more] = batches(h.messages);
+    const [timed, ...more] = batches(h.messages);
     expect(more).toEqual([]);
-    const exit = opsOf(beat).find(
+    const exit = opsOf(timed).find(
       (m: any) => m.method === "ui/animate" && m.params.effects[0]?.element === hudId,
     );
     expect(exit).toBeTruthy();
