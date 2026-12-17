@@ -1,4 +1,4 @@
-define box with
+define box {
   function = 3
   local function : 4
   function greet()
@@ -7,4 +7,4 @@ define box with
   local function helper(x)
     return x
   end
-end
+}

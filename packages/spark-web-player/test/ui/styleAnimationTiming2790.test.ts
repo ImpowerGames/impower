@@ -19,10 +19,10 @@ const rule = (out: string, selector: string): string => {
 const variable = (out: string, name: string): string | undefined =>
   out.match(new RegExp(`--theme-animation-${name}:\\s*([^;]*);`))?.[1]?.trim();
 
-const POP = `animation pop {
+const POP = `define animation.pop {
   keyframes {
-    from { opacity = "0" }
-    to { opacity = "1" }
+    (from) { opacity = "0" }
+    (to) { opacity = "1" }
   }
   timing { duration = 0.6 }
 }
@@ -30,8 +30,8 @@ const POP = `animation pop {
 
 describe("a style's `animation = name` plays the declaration's timing (#2790)", () => {
   test("the animation's declared duration reaches the style's animation", async () => {
-    const out = await css(`${POP}style box {
-  animation = pop
+    const out = await css(`${POP}define style.box {
+  animation = "pop"
 }
 layout main {
   box
@@ -45,22 +45,22 @@ layout main {
   });
 
   test("every declared timing setting is carried", async () => {
-    const out = await css(`animation whirl {
+    const out = await css(`define animation.whirl {
   keyframes {
-    from { rotate = 0deg }
-    to { rotate = 360deg }
+    (from) { rotate = "0deg" }
+    (to) { rotate = "360deg" }
   }
   timing {
     duration = 2
     delay = 0.25
-    easing = linear
-    iterations = infinite
-    direction = alternate
-    fill = forwards
+    easing = "linear"
+    iterations = "infinite"
+    direction = "alternate"
+    fill = "forwards"
   }
 }
-style box {
-  animation = whirl
+define style.box {
+  animation = "whirl"
 }
 layout main {
   box
@@ -79,18 +79,18 @@ layout main {
   });
 
   test("a declared `fill = auto` leaves the shorthand valid CSS", async () => {
-    const out = await css(`animation fade {
+    const out = await css(`define animation.fade {
   keyframes {
-    from { opacity = "0" }
-    to { opacity = "1" }
+    (from) { opacity = "0" }
+    (to) { opacity = "1" }
   }
   timing {
     duration = 0.6
-    fill = auto
+    fill = "auto"
   }
 }
-style box {
-  animation = fade
+define style.box {
+  animation = "fade"
 }
 layout main {
   box
@@ -104,18 +104,18 @@ layout main {
   });
 
   test("a name that is also a fill keyword stays the name when the fill is auto", async () => {
-    const out = await css(`animation forwards {
+    const out = await css(`define animation.forwards {
   keyframes {
-    from { opacity = "0" }
-    to { opacity = "1" }
+    (from) { opacity = "0" }
+    (to) { opacity = "1" }
   }
   timing {
     duration = 0.6
-    fill = auto
+    fill = "auto"
   }
 }
-style box {
-  animation = forwards
+define style.box {
+  animation = "forwards"
 }
 layout main {
   box
@@ -127,18 +127,18 @@ layout main {
   test.each(["running", "paused"])(
     "a name that is also a play-state keyword (%s) stays the name",
     async (name) => {
-      const out = await css(`animation ${name} {
+      const out = await css(`define animation.${name} {
   keyframes {
-    from { opacity = "0" }
-    to { opacity = "1" }
+    (from) { opacity = "0" }
+    (to) { opacity = "1" }
   }
   timing {
     duration = 0.6
-    fill = auto
+    fill = "auto"
   }
 }
-style box {
-  animation = ${name}
+define style.box {
+  animation = "${name}"
 }
 layout main {
   box
@@ -149,18 +149,18 @@ layout main {
   );
 
   test("a comma-separated list of names plays each declaration's timing", async () => {
-    const out = await css(`${POP}animation sway {
+    const out = await css(`${POP}define animation.sway {
   keyframes {
-    from { rotate = 0deg }
-    to { rotate = 10deg }
+    (from) { rotate = "0deg" }
+    (to) { rotate = "10deg" }
   }
   timing {
     duration = 2
-    iterations = infinite
+    iterations = "infinite"
   }
 }
-style box {
-  animation = pop, sway
+define style.box {
+  animation = "pop, sway"
 }
 layout main {
   box
@@ -173,8 +173,8 @@ layout main {
   });
 
   test("timing written in the value itself is the animation's whole timing", async () => {
-    const out = await css(`${POP}style box {
-  animation = 0.5s infinite pop
+    const out = await css(`${POP}define style.box {
+  animation = "0.5s infinite pop"
 }
 layout main {
   box
@@ -184,9 +184,9 @@ layout main {
   });
 
   test("a longhand set after `animation` still overrides the declared timing", async () => {
-    const out = await css(`${POP}style box {
-  animation = pop
-  animation-duration = 2s
+    const out = await css(`${POP}define style.box {
+  animation = "pop"
+  animation_duration = "2s"
 }
 layout main {
   box
@@ -200,11 +200,11 @@ layout main {
   });
 
   test("a longhand written before `animation` comes before the shorthand, and one written after it follows", async () => {
-    const out = await css(`${POP}style box {
-  animation-delay = 1s
-  animation-fill-mode = forwards
-  animation = pop
-  animation-iteration-count = 3
+    const out = await css(`${POP}define style.box {
+  animation_delay = "1s"
+  animation_fill_mode = "forwards"
+  animation = "pop"
+  animation_iteration_count = 3
 }
 layout main {
   box
@@ -221,8 +221,8 @@ layout main {
   });
 
   test("an animation set in a presence block uses the declared timing", async () => {
-    const out = await css(`${POP}style box {
-  @show { animation = pop }
+    const out = await css(`${POP}define style.box {
+  (@show) { animation = "pop" }
 }
 layout main {
   box

@@ -104,7 +104,7 @@ describe("shared AST name facts", () => {
     expect(index([{ uri: "second", names: names(edited) }]).uncertainNames.size).toBe(0);
   });
   test("embedded stores publish explicit global writes", () => {
-    const source = "define hero as character with\n callback = function() store saved = 1; return saved end\nend\nscene start\n  Hi.\nend\n";
+    const source = "define character.hero {\n callback = function() store saved = 1; return saved end\n}\nscene start\n  Hi.\nend\n";
     expect(diagnoseDetailed(source).filter(d => d.severity === 1)).toEqual([]);
     const value = script(source);
     const facts = names(value);
@@ -118,7 +118,7 @@ describe("shared AST name facts", () => {
   });
 
   test("embedded function-valued stores retain explicit kind and function identity", () => {
-    const source = "define hero as character with\n callback = function() store storedCallback = function() return 1 end; return storedCallback end\nend\nscene start\n  Hi.\nend\n";
+    const source = "define character.hero {\n callback = function() store storedCallback = function() return 1 end; return storedCallback end\n}\nscene start\n  Hi.\nend\n";
     expect(diagnoseDetailed(source).filter(d => d.severity === 1)).toEqual([]);
     const value = script(source);
     const facts = names(value);
@@ -316,7 +316,7 @@ describe("shared AST name facts", () => {
   });
 
   test("embedded tables index their values without publishing field keys as reads", () => {
-    const value = script("store a = true\ndefine hero as character with\n v = { x = a and a, nested = { y = a }, [key] = a }\nend\nHi.\n");
+    const value = script("store a = true\ndefine character.hero {\n v = { x = a and a, nested = { y = a }, [key] = a }\n}\nHi.\n");
     const reads = names(value).references.filter((r: any) => r.access === "read").map((r: any) => r.name);
     expect(reads).toEqual(["a", "a", "a", "key", "a"]);
     expect(value.result.lints.filter(lint => lint.code === "DuplicateCondition")).toHaveLength(1);

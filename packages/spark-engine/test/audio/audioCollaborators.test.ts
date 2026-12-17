@@ -332,6 +332,7 @@ describe("AudioPlaybackTransport epoch, page and timeout gating", () => {
         timers.push(fn);
         return timers.length;
       },
+      clearTimeout: () => {},
       emitSettled: async <M extends string, P, R>(
         msg: RequestMessage<M, P, R>,
         transfer?: ArrayBuffer[],

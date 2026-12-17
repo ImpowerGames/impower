@@ -15,44 +15,44 @@ const ART = {
 
 const ARTS = [ART, { ...ART, uri: "inmemory:///bob.svg", name: "bob" }, { ...ART, uri: "inmemory:///statue.svg", name: "statue" }];
 
-const speech = (name: string, peak: string, extra = "", head = `morph ${name} {`) => `${head}
-  blend = cut
+const speech = (name: string, peak: string, extra = "", head = `define morph.${name} {`) => `${head}
+  blend = "cut"
 ${extra}  keyframes {
-    from {
+    (from) {
       mouth {
-        state = closed
+        state = "closed"
       }
     }
-    50% {
+    (50%) {
       mouth {
-        state = ${peak}
+        state = "${peak}"
       }
     }
-    to {
+    (to) {
       mouth {
-        state = closed
+        state = "closed"
       }
     }
   }
   timing {
-    trigger = speech
+    trigger = "speech"
     duration = 0.16
   }
 }
 `;
 
-const MORPHS = `define mia as character with
+const MORPHS = `define character.mia {
   name = "MIA"
   aliases = { "STRANGER" }
-end
+}
 
-define bob as character with
+define character.bob {
   name = "BOB"
-end
+}
 
 ${blinkScript()}
 ${speech("talk", "open", "  default = true\n")}
-${speech("talk_gritted", "teeth", "", "morph talk_gritted as talk {")}`;
+${speech("talk_gritted", "teeth", "", "define morph.talk_gritted as talk {")}`;
 
 const scene = (body: string) => `${MORPHS}
 
@@ -159,7 +159,7 @@ describe("a speech morph acts only on its character's lines (I-2390)", () => {
 
   test("a named layered image decides each layer by its own character", async () => {
     const source = (body: string) =>
-      scene(`${body}`).replace("scene start", "define pair as layered_image with\n  assets = { image.mia, image.bob }\nend\n\nscene start");
+      scene(`${body}`).replace("scene start", "define layered_image.pair {\n  assets = { image.mia, image.bob }\n}\n\nscene start");
     const plays = async (body: string) => {
       const content = await written(source(body));
       const by = (owner: string) =>

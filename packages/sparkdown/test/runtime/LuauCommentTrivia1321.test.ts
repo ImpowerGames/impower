@@ -234,7 +234,7 @@ describe("a comment after a closing `end` is not story text", () => {
     [
       "a define",
       declaration(
-        'define O as companion with\n  name = "Orion"\nend',
+        'define companion.O {\n  name = "Orion"\n}',
         "Values 1.",
       ),
     ],

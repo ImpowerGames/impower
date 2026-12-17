@@ -1,11 +1,11 @@
-theme dusk {
+define theme.dusk {
     colors{
-primary = red
+primary = "red"
           surface = "#101010"
   }
-    fonts{"Courier Prime";serif}
+    fonts{"Courier Prime","serif"}
     spacing   {
-  small = 4px
-            large{inner = 8px;   outer = 16px}
+  small = "4px"
+            large{inner = "8px",   outer = "16px"}
 }
 }

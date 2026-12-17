@@ -187,7 +187,7 @@ describe("dom semantic elements", () => {
   test("style-class names are NOT promoted to tags (no bogus warning path)", async () => {
     const h = await render(`layout main {
   text.small "Small print"
-  row.nav #child-gap=8 {
+  row.nav #child_gap=8 {
     link "Home"
   }
 }

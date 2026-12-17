@@ -17,18 +17,18 @@ function screenplay(
   options: { speed?: number; extraDefine?: boolean; directive?: boolean } = {},
 ): string {
   const L: string[] = [];
-  L.push("define hero as character with");
+  L.push("define character.hero {");
   L.push(`  name = "Hero"`);
-  L.push("end");
+  L.push("}");
   L.push("");
-  L.push("define pace as config with");
+  L.push("define config.pace {");
   L.push(`  speed = ${options.speed ?? 5}`);
-  L.push("end");
+  L.push("}");
   if (options.extraDefine) {
     L.push("");
-    L.push("define sidekick as character with");
+    L.push("define character.sidekick {");
     L.push(`  name = "Sidekick"`);
-    L.push("end");
+    L.push("}");
   }
   L.push("");
   L.push("store trust = 0");
@@ -168,7 +168,7 @@ describe("the assembled context of an unchanged project (#654)", () => {
           compiler,
           text,
           "store trust = 0",
-          'define sidekick as character with\n  name = "Sidekick"\nend\n\nstore trust = 0',
+          'define character.sidekick {\n  name = "Sidekick"\n}\n\nstore trust = 0',
           2,
         ),
     },

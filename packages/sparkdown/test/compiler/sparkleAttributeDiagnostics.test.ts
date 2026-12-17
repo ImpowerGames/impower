@@ -70,7 +70,7 @@ describe("Sparkle @event name validation", () => {
   for (const sel of selectors) {
     test(`the style selector \`${sel} { … }\` does not warn`, () => {
       const ds = diagnose(
-        `style card {\n  ${sel} {\n    color = blue\n  }\n}\n`,
+        `define style.card {\n  (${sel}) {\n    color = "blue"\n  }\n}\n`,
       );
       expect(has(ds, "Unrecognized event")).toBe(false);
     });
@@ -91,13 +91,13 @@ describe("Sparkle #prop name validation", () => {
 
   test("a valid raw CSS prop (pass-through) does not warn", () => {
     expect(
-      propWarns(`layout main {\n  row #object-fit=cover {\n    text "x"\n  }\n}\n`),
+      propWarns(`layout main {\n  row #object_fit=cover {\n    text "x"\n  }\n}\n`),
     ).toBe(false);
   });
 
   test("a --custom property does not warn", () => {
     expect(
-      propWarns(`layout main {\n  row #--my-var=4 {\n    text "x"\n  }\n}\n`),
+      propWarns(`layout main {\n  row #__my_var=4 {\n    text "x"\n  }\n}\n`),
     ).toBe(false);
   });
 
@@ -116,41 +116,41 @@ describe("Sparkle #prop name validation", () => {
 
   test("a data-* attribute does not warn", () => {
     expect(
-      propWarns(`layout main {\n  row #data-id=5 {\n    text "x"\n  }\n}\n`),
+      propWarns(`layout main {\n  row #data_id=5 {\n    text "x"\n  }\n}\n`),
     ).toBe(false);
   });
 
   test("the reserved data-widget-control attribute warns", () => {
     expect(
       propWarns(
-        `layout main {\n  row #data-widget-control=1 {\n    text "x"\n  }\n}\n`,
+        `layout main {\n  row #data_widget_control=1 {\n    text "x"\n  }\n}\n`,
       ),
     ).toBe(true);
     expect(
       propWarns(
-        `layout main {\n  row #data-Widget-Control=1 {\n    text "x"\n  }\n}\n`,
+        `layout main {\n  row #data_Widget_Control=1 {\n    text "x"\n  }\n}\n`,
       ),
     ).toBe(true);
   });
 
   test("the reserved data-ui-handler attribute warns", () => {
     expect(
-      propWarns(`layout main {\n  box #data-ui-handler=1\n}\n`),
+      propWarns(`layout main {\n  box #data_ui_handler=1\n}\n`),
     ).toBe(true);
     expect(
-      propWarns(`layout main {\n  box #Data-UI-Handler=1\n}\n`),
+      propWarns(`layout main {\n  box #Data_UI_Handler=1\n}\n`),
     ).toBe(true);
   });
 
   test("the reserved data-display-target attribute warns", () => {
     expect(
       propWarns(
-        `layout main {\n  row.title #data-display-target=1 {\n    text "x"\n  }\n}\n`,
+        `layout main {\n  row.title #data_display_target=1 {\n    text "x"\n  }\n}\n`,
       ),
     ).toBe(true);
     expect(
       propWarns(
-        `layout main {\n  row #DATA-DISPLAY-TARGET=1 {\n    text "x"\n  }\n}\n`,
+        `layout main {\n  row #DATA_DISPLAY_TARGET=1 {\n    text "x"\n  }\n}\n`,
       ),
     ).toBe(true);
   });

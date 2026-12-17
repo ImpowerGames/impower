@@ -5,8 +5,8 @@ import { File } from "../../src/compiler/types/File";
 const URI = "file://proj/main.sd";
 
 const SOURCE = [
-  "style card {",
-  "  background_color = black",
+  "define style.card {",
+  "  background_color = \"black\"",
   "}",
   "layout main {",
   "  box",

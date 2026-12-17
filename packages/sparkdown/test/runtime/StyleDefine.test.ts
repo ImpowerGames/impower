@@ -37,10 +37,10 @@ function compileStyle(source: string): {
 
 describe("style · flat props", () => {
   test("scalar props become struct keys (raw CSS names preserved)", () => {
-    const r = compileStyle(`style panel {
-  position = absolute
-  flex_direction = column
-  font_size = 3.4cqh
+    const r = compileStyle(`define style.panel {
+  position = "absolute"
+  flex_direction = "column"
+  font_size = "3.4cqh"
 }
 `);
     expect(r.errors).toEqual([]);
@@ -54,10 +54,10 @@ describe("style · flat props", () => {
   });
 
   test("whole-line `--` Luau comments are skipped (not bogus props)", () => {
-    const r = compileStyle(`style panel {
-  position = absolute
+    const r = compileStyle(`define style.panel {
+  position = "absolute"
   -- background_color = rgba(0,0,0,0.8)
-  font_size = 3.4cqh
+  font_size = "3.4cqh"
 }
 `);
     expect(r.errors).toEqual([]);
@@ -72,10 +72,10 @@ describe("style · flat props", () => {
   });
 
   test("complex CSS values kept raw; quoted strings unquoted", () => {
-    const r = compileStyle(`style bg {
-  translate = calc(cos(45deg)*1cqh) calc(sin(45deg*-1)*1cqh)
+    const r = compileStyle(`define style.bg {
+  translate = "calc(cos(45deg)*1cqh) calc(sin(45deg*-1)*1cqh)"
   image = "black"
-  aspect_ratio = 4/3
+  aspect_ratio = "4/3"
 }
 `);
     expect(r.errors).toEqual([]);
@@ -86,11 +86,11 @@ describe("style · flat props", () => {
   });
 
   test("`<type>.<name>` references resolve to { $type, $name } (not raw strings)", () => {
-    const r = compileStyle(`style dialogue_background {
+    const r = compileStyle(`define style.dialogue_background {
   background_image = image.ui_dialogue_box
   font_family = font.courier_prime_sans
-  position = absolute
-  aspect_ratio = 1341/381
+  position = "absolute"
+  aspect_ratio = "1341/381"
 }
 `);
     expect(r.errors).toEqual([]);
@@ -110,14 +110,14 @@ describe("style · flat props", () => {
 
 describe("style · nested (breakpoints + selectors)", () => {
   test("@breakpoint and > selector nest under their literal keys", () => {
-    const r = compileStyle(`style speech_box {
-  height = 100%
-  @screen-size(sm) {
-    width = 100%
+    const r = compileStyle(`define style.speech_box {
+  height = "100%"
+  (@screen_size(sm)) {
+    width = "100%"
   }
-  > text {
-    color = black
-    font_size = 3cqh
+  (> text) {
+    color = "black"
+    font_size = "3cqh"
   }
 }
 `);
@@ -126,18 +126,18 @@ describe("style · nested (breakpoints + selectors)", () => {
       $type: "style",
       $name: "speech_box",
       height: "100%",
-      "@screen-size(sm)": { width: "100%" },
+      "@screen_size(sm)": { width: "100%" },
       "> text": { color: "black", font_size: "3cqh" },
     });
   });
 
   test("attribute selectors (`> #image^=raffles_ { … }`) survive", () => {
-    const r = compileStyle(`style shadow {
-  > #image^=raffles_ {
-    background_color = #E5323E
+    const r = compileStyle(`define style.shadow {
+  (> #image^=raffles_) {
+    background_color = "#E5323E"
   }
-  > #image^=bunny_ {
-    background_color = #48A5F2
+  (> #image^=bunny_) {
+    background_color = "#48A5F2"
   }
 }
 `);
@@ -150,8 +150,8 @@ describe("style · nested (breakpoints + selectors)", () => {
 
 describe("style · inheritance + boundaries", () => {
   test("`as PARENT` records $extends", () => {
-    const r = compileStyle(`style danger as button {
-  background_color = red
+    const r = compileStyle(`define style.danger as button {
+  background_color = "red"
 }
 `);
     expect(r.errors).toEqual([]);
@@ -159,15 +159,15 @@ describe("style · inheritance + boundaries", () => {
   });
 
   test("many style blocks coexist (no duplicate-`style` collision)", () => {
-    const r = compileStyle(`style a {
-  position = absolute
+    const r = compileStyle(`define style.a {
+  position = "absolute"
 }
-style b {
-  position = relative
+define style.b {
+  position = "relative"
 }
-style c {
-  > text {
-    color = white
+define style.c {
+  (> text) {
+    color = "white"
   }
 }
 `);

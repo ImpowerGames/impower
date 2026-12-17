@@ -124,7 +124,7 @@ describe("a function written in a flow reads the flow's locals declared above it
     ],
     [
       "a define's method reading a scene local named like a library",
-      "scene main\n  local table = { nogetn = function() return 1 end }\n  define thing with\n    function get() return table.nogetn() end\n  end\nend\n",
+      "scene main\n  local table = { nogetn = function() return 1 end }\n  define thing {\n    function get() return table.nogetn() end\n  }\nend\n",
       ["4: Cannot find variable named `table`"],
     ],
   ])("still reports %s", (_, source, expected) => {

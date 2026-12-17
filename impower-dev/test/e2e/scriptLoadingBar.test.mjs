@@ -4,9 +4,9 @@ import { launchEditorBrowser, openEditorPage, waitForEditor, withEditor, writeMa
 import { VIEWPORT_PRESETS } from "../../../.agents/skills/drive-web-editor/viewport.mjs";
 
 const SCRIPT = [
-  "define MARA as character with",
+  "define character.MARA {",
   "  color = red",
-  "end",
+  "}",
   "",
   ...Array.from({ length: 40 }, (_, i) => [`scene PLACE_${i}`, "  The lamps come on one by one.", "  MARA: We should go.", "end", ""]).flat(),
 ].join("\n");

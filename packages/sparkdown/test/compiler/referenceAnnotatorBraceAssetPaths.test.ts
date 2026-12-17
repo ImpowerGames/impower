@@ -92,10 +92,10 @@ describe("ReferenceAnnotator · asset paths in brace-form blocks", () => {
       "scene start",
       "  Hi.",
       "end",
-      "style panel {",
+      "define style.panel {",
       `  background_image = ${IMAGE}`,
       "}",
-      "style dialogue_text {",
+      "define style.dialogue_text {",
       `  font_family = ${FONT}`,
       "}",
     );

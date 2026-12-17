@@ -26,7 +26,7 @@ describe("a stray closing brace in a define line", () => {
   });
 
   test("reports its error on its own line after a complete define block", () => {
-    const text = "define alice as character with\n  name = \"Alice\"\nend\n\ndefine }{ } end\nscene start\n  Hi.\nend\n";
+    const text = "define character.alice {\n  name = \"Alice\"\n}\n\ndefine }{ } end\nscene start\n  Hi.\nend\n";
     expect(strayBraceRanges(text)).toEqual(["4:10-4:11"]);
   });
 });

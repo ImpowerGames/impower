@@ -19,21 +19,21 @@ const SPRITE: File = {
   src: "/file:/proj/sprite.png?v=1",
 } as File;
 
-const DEFINES = `define HERO as character with
+const DEFINES = `define character.HERO {
   name = "HERO"
-end
+}
 
-define SPRITE as image with
+define image.SPRITE {
   src = "${SPRITE.src}"
-end
+}
 
-define theme as audio with
+define audio.theme {
   src = "https://example.com/theme.wav"
-end
+}
 
-define next_theme as audio with
+define audio.next_theme {
   src = "https://example.com/next.wav"
-end
+}
 `;
 
 const LOOP_LINE = `  HERO:

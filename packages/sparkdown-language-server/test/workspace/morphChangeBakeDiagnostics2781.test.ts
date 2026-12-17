@@ -10,6 +10,11 @@ vi.mock("@impower/sparkdown/src/worker/sparkdown.worker", () => ({ default: "" }
 import { SparkdownLanguageServerWorkspace } from "../../src/classes/SparkdownLanguageServerWorkspace";
 
 const main = "file:///project/main.sd";
+
+const replaceOrThrow = (text: string, find: string, replacement: string) => {
+  if (!text.includes(find)) throw new Error(`source text is missing ${JSON.stringify(find)}`);
+  return text.replace(find, replacement);
+};
 const asset = "file:///project/mia.svg";
 const other = "file:///project/tom.svg";
 
@@ -20,9 +25,9 @@ const SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
 <g data-name="mouth.open">${lips(45, 65)}</g>
 </svg>`;
 
-const CHANGE = `morph bend {\n  method = match\n  timing {\n    trigger = change\n    duration = 0.08\n  }\n}\n`;
-const TALK = `morph talk {\n  blend = cut\n  timing { trigger = speech }\n  keyframes {\n    from { mouth { state = smile } }\n    to { mouth { state = open } }\n  }\n}\n`;
-const MIA = `define mia as character with\n  name = "Mia"\nend\n`;
+const CHANGE = `define morph.bend {\n  method = "match"\n  timing {\n    trigger = "change"\n    duration = 0.08\n  }\n}\n`;
+const TALK = `define morph.talk {\n  blend = "cut"\n  timing { trigger = "speech" }\n  keyframes {\n    (from) { mouth { state = "smile" } }\n    (to) { mouth { state = "open" } }\n  }\n}\n`;
+const MIA = `define character.mia {\n  name = "Mia"\n}\n`;
 
 const shows = (...looks: string[]) => `\nscene start\n${looks.map((look) => `  [[show portrait ${look}]]\n  Mia speaks.\n`).join("")}end\n`;
 
@@ -147,7 +152,7 @@ describe("a change morph's bake diagnostics", () => {
   it("a layered picture's played pair lands each problem on its own layer file", async () => {
     const svg = (body: string) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">${body}</svg>`;
     const layer = (name: string, body: string) => ({ uri: `file:///project/${name}.svg`, type: "image", name, ext: "svg", data: svg(body) });
-    const script = `${CHANGE}\ndefine pip as layered_image with\n  assets = {\n    ["base"] = head,\n    ["mouth.smile default"] = smile,\n    ["mouth.frown"] = frown,\n  }\nend\n${shows("pip:mouth.smile", "pip:mouth.frown")}`;
+    const script = `${CHANGE}\ndefine layered_image.pip {\n  assets = {\n    ["base"] = head,\n    ["mouth.smile default"] = smile,\n    ["mouth.frown"] = frown,\n  }\n}\n${shows("pip:mouth.smile", "pip:mouth.frown")}`;
     const compiler = new SparkdownCompiler();
     compiler.configure({
       files: [
@@ -311,7 +316,7 @@ describe("a change morph's bake diagnostics", () => {
     ["a portrait replaced on its target", `${CHANGE}${shows("mia:mouth.smile", "tom:mouth.smile", "mia:mouth.frown")}`],
     ["a jump at the end of the line between the shows", `${CHANGE}\nscene start\n  [[show portrait mia:mouth.smile]]\n  First. -> elsewhere\n  [[show portrait mia:mouth.frown]]\n  Second.\nend\n\nscene elsewhere\n  Arrived.\nend\n`],
     ["a target only an unopened layout holds", `${CHANGE}\nlayout unused {\n  ghost\n}\n\nscene start\n  [[show ghost mia:mouth.smile]]\n  Mia smiles.\n  [[show ghost mia:mouth.frown]]\n  Then she does not.\nend\n`],
-    ["two change morphs driving the changed group", `${CHANGE}${CHANGE.replace("morph bend", "morph sway")}${shows("mia:mouth.smile", "mia:mouth.frown")}`],
+    ["two change morphs driving the changed group", `${CHANGE}${replaceOrThrow(CHANGE, "define morph.bend {", "define morph.sway {")}${shows("mia:mouth.smile", "mia:mouth.frown")}`],
     ["a target nested in a text area", `${CHANGE}\nlayout main {\n  textarea {\n    ghost { image }\n  }\n}\n\nscene start\n  [[show ghost mia:mouth.smile]]\n  First.\n  [[show ghost mia:mouth.frown]]\n  Second.\nend\n`],
   ])("%s: a compile with no play bakes no change pair and reports none", async (_case, script) => {
     const request = vi.spyOn(MorphBakeService.prototype, "request");

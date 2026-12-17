@@ -12,7 +12,7 @@ import { type ChangedRange, Tree, TreeFragment } from "@lezer/common";
 import { isLuauFile } from "../typecheck/LuauUnitNodes";
 import { noteLuauDocumentEdit } from "../typecheck/readLuauAst";
 import { collectDefineTypeNames } from "../utils/collectDefineTypeNames";
-import { createSparkdownParser } from "../utils/createSparkdownParser";
+import { sharedSparkdownParser } from "../utils/createSparkdownParser";
 import { documentString, documentText, editedDocumentText } from "../utils/documentString";
 import { profile } from "../utils/profile";
 import { carryRootLocals } from "../utils/rootLocals";
@@ -35,6 +35,12 @@ const MINT_SPAN = 4096;
 export type SparkdownDocumentContentChangeEvent =
   TextDocumentContentChangeEvent;
 
+export interface ParsedText {
+  tree: Tree;
+  text: string;
+  parser: TextmateGrammarParser;
+}
+
 interface TextDocumentState {
   tree?: Tree;
   treeFragments?: readonly TreeFragment[];
@@ -44,6 +50,7 @@ interface TextDocumentState {
   validationNodes?: number;
   skipped: Set<keyof SparkdownAnnotators>;
   requested: Set<keyof SparkdownAnnotators>;
+  onDemand?: ReadonlySet<keyof SparkdownAnnotators>;
   warming?: Warming;
 }
 
@@ -68,7 +75,7 @@ export interface SparkdownDocumentSnapshot {
 }
 
 export class SparkdownDocumentRegistry {
-  protected _parser: TextmateGrammarParser = createSparkdownParser();
+  protected _parser: TextmateGrammarParser = sharedSparkdownParser();
   get parser() {
     return this._parser;
   }
@@ -79,7 +86,7 @@ export class SparkdownDocumentRegistry {
     if (!isLuauFile(uri)) {
       return this._parser;
     }
-    this._luauFileParser ??= createSparkdownParser(uri);
+    this._luauFileParser ??= sharedSparkdownParser(uri);
     return this._luauFileParser;
   }
 
@@ -115,7 +122,11 @@ export class SparkdownDocumentRegistry {
   }
 
   protected activeAnnotators(state: TextDocumentState): Set<keyof SparkdownAnnotators> {
-    return new Set([...this._active].filter((key) => !this._onRequest.has(key) || state.requested.has(key)));
+    return new Set(
+      [...this._active].filter(
+        (key) => (!this._onRequest.has(key) || state.requested.has(key)) && !state.onDemand?.has(key),
+      ),
+    );
   }
 
   skipAnnotators(skipped: readonly (keyof SparkdownAnnotators)[]) {
@@ -221,6 +232,7 @@ export class SparkdownDocumentRegistry {
     beforeDocument: SparkdownDocument,
     afterDocument: SparkdownDocument,
     changes?: readonly TextDocumentContentChangeEvent[],
+    parsed?: Tree,
   ): Tree {
     const state = this.getDocumentState(afterDocument.uri);
     if (state.tree && state.treeVersion === afterDocument.version) {
@@ -337,7 +349,7 @@ export class SparkdownDocumentRegistry {
       this.noteSnapshotEdit(afterDocument.uri, 0, 0);
       const text = documentText(afterDocument.getText());
       state.text = text;
-      state.tree = this.parserFor(afterDocument.uri).parse(afterDocument);
+      state.tree = parsed ?? this.parserFor(afterDocument.uri).parse(afterDocument);
       state.treeFragments = TreeFragment.addTree(state.tree);
       const warming = state.warming;
       if (warming) {
@@ -493,7 +505,11 @@ export class SparkdownDocumentRegistry {
         languageId: string | null;
       };
     },
-    options?: { defer?: boolean },
+    options?: {
+      defer?: boolean;
+      parsed?: ParsedText;
+      onDemand?: readonly (keyof SparkdownAnnotators)[];
+    },
   ) {
     return this.set(params, options);
   }
@@ -507,7 +523,11 @@ export class SparkdownDocumentRegistry {
         languageId: string | null;
       };
     },
-    options?: { defer?: boolean },
+    options?: {
+      defer?: boolean;
+      parsed?: ParsedText;
+      onDemand?: readonly (keyof SparkdownAnnotators)[];
+    },
   ) {
     const td = params.textDocument;
     const beforeDocument =
@@ -520,24 +540,35 @@ export class SparkdownDocumentRegistry {
       td.text.replace(NEWLINE_REGEX, "\n"),
     );
     this._syncedDocuments.set(td.uri, syncedDocument);
+    const state = this.getDocumentState(td.uri);
+    state.onDemand = options?.onDemand ? new Set(options.onDemand) : undefined;
     if (options?.defer) {
-      const state = this.getDocumentState(td.uri);
       state.tree = undefined;
       state.treeFragments = undefined;
       state.treeVersion = undefined;
       state.text = undefined;
       return true;
     }
-    const state = this._documentStates.get(td.uri);
     if (
-      state?.tree &&
+      state.tree &&
       state.treeVersion === beforeDocument.version &&
       beforeDocument.getText() === syncedDocument.getText()
     ) {
       state.treeVersion = syncedDocument.version;
+      this.annotateSkipped(td.uri, state, this.activeAnnotators(state));
       return true;
     }
-    this.updateSyntaxTree(beforeDocument, syncedDocument);
+    const parsed = options?.parsed;
+    this.updateSyntaxTree(
+      beforeDocument,
+      syncedDocument,
+      undefined,
+      parsed &&
+        parsed.parser === this.parserFor(td.uri) &&
+        parsed.text === syncedDocument.getText()
+        ? parsed.tree
+        : undefined,
+    );
     return true;
   }
 
@@ -548,6 +579,14 @@ export class SparkdownDocumentRegistry {
     }
     const text = document.getText();
     return changes.every((c) => !("range" in c) && c.text.replace(NEWLINE_REGEX, "\n") === text);
+  }
+
+  parsedText(uri: string): ParsedText | undefined {
+    const tree = this.tree(uri);
+    const document = this._syncedDocuments.get(uri);
+    return tree && document
+      ? { tree, text: document.getText(), parser: this.parserFor(uri) }
+      : undefined;
   }
 
   update(params: {

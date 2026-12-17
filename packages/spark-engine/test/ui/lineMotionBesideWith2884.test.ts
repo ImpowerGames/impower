@@ -11,7 +11,7 @@ const ASSETS: File[] = [
   { uri: "inmemory:///hero.png", type: "image", name: "hero", ext: "png", src: "/file:/proj/hero.png?v=1" },
 ];
 
-const STORY = `animation repeatfade {
+const STORY = `define animation.repeatfade {
   target = layer.self
   keyframes {
     {
@@ -26,7 +26,7 @@ const STORY = `animation repeatfade {
   }
 }
 
-animation localfade {
+define animation.localfade {
   target = layer.portrait
   keyframes {
     {
@@ -38,7 +38,7 @@ animation localfade {
   }
 }
 
-animation childfade {
+define animation.childfade {
   target = layer.instance
   keyframes {
     {

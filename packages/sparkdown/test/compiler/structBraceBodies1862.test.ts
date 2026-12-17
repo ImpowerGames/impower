@@ -69,7 +69,7 @@ const PAIRS: {
     name: "panel",
     header: "style panel as base",
     body: "  text-color = white\n  corner = 8px\n  background-color = rgb(0 0 0 / 40%)\n  > text { text-size = 24px }\n  @hovered { opacity = 0.5 }\n",
-    extra: "style base {\n}\n",
+    extra: "define style.base {\n}\n",
   },
   {
     label: "an animation with `to { … }` keyframes",
@@ -128,12 +128,12 @@ describe("a struct keyword's brace body compiles", () => {
   }
 
   test("a one-line style separates its entries as an inner block does", () => {
-    const oneLine = compile(`style blue { text-color = white; corner = 8px }\n${SCENE}`);
-    const lines = compile(`style blue {\n  text-color = white\n  corner = 8px\n}\n${SCENE}`);
+    const oneLine = compile(`define style.blue { text_color = "white", corner = "8px" }\n${SCENE}`);
+    const lines = compile(`define style.blue {\n  text_color = "white"\n  corner = "8px"\n}\n${SCENE}`);
     expect((oneLine.program.context as any)?.style?.blue).toEqual(
       (lines.program.context as any)?.style?.blue,
     );
-    expect(errors(`style blue { text-color = white; corner = 8px }\n${SCENE}`)).toEqual([]);
+    expect(errors(`define style.blue { text_color = "white", corner = "8px" }\n${SCENE}`)).toEqual([]);
   });
 });
 
@@ -192,12 +192,12 @@ describe("a closed brace body whose entries are shaped like declaration headers"
 
 describe("valid brace bodies report nothing", () => {
   const FORMS = [
-    ["style", "style s", "  color = red"],
+    ["style", "define style.s", '  color = "red"'],
     ["layout", "layout main", "  box {\n  }"],
     ["screen", "screen menu", ""],
     ["component", "component card(t)", "  box {\n  }"],
-    ["animation", "animation a", "  timing { duration = 1 }"],
-    ["theme", "theme t", "  x = 1"],
+    ["animation", "define animation.a", "  timing { duration = 1 }"],
+    ["theme", "define theme.t", "  x = 1"],
   ] as const;
   for (const [keyword, header, body] of FORMS) {
     test(`an empty one-line ${keyword}`, () => {
@@ -214,7 +214,7 @@ describe("valid brace bodies report nothing", () => {
 
 describe("a brace body opened in the wrong place", () => {
   test("a `{` on the line after the header is an error at the brace, and the next block compiles on its own", () => {
-    const source = `style panel\n{\n  corner = 8px\n}\n\nstyle after {\n  corner = 4px\n}\n${SCENE}`;
+    const source = `style panel\n{\n  corner = 8px\n}\n\ndefine style.after {\n  corner = "4px"\n}\n${SCENE}`;
     const errs = errors(source);
     expect(errs.map((e) => [e.startLine, e.message])).toEqual([
       [1, "A style's `{` goes at the end of its header line: `style NAME [as PARENT] {`."],

@@ -3,13 +3,13 @@ import { afterEach, describe, expect, it } from "vitest";
 import { PreviewHintMessage } from "../../src/main/workers/messages/PreviewHintMessage";
 import { createPlayerHarness, MAIN_URI } from "./playerHarness";
 
-const SOURCE = `define HAPPY as image with
+const SOURCE = `define image.HAPPY {
   src = "https://example.com/happy.png"
-end
+}
 
-define SAD as image with
+define image.SAD {
   src = "https://example.com/sad.png"
-end
+}
 
 scene start
   HERO:

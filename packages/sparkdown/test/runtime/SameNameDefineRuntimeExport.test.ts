@@ -33,15 +33,15 @@ function compile(src: string) {
 describe("same-name define runtime export", () => {
   test("char+synth same name + later choice still produces a runnable program", () => {
     const r = compile(
-      `define raffles as character with
+      `define character.raffles {
   name = "RAFFLES"
-end
+}
 
-define raffles as synth with
+define synth.raffles {
   pitch = {
     frequency = 340
   }
-end
+}
 
 scene start
   RAFFLES:
@@ -64,13 +64,13 @@ end
     const r = compile(
       `external host_record(v)
 
-define raffles as character with
+define character.raffles {
   name = "RAFFLES"
-end
+}
 
-define raffles as synth with
+define synth.raffles {
   frequency = 340
-end
+}
 
 scene start
   & run()

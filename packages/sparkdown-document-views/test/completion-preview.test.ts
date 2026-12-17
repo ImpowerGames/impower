@@ -123,7 +123,7 @@ describe("the edit reported for a highlighted option", () => {
       items: [
         item("define", {
           insertTextFormat: 2,
-          insertText: "define ${1:name} as ${2:type} with\n  $0\nend",
+          insertText: "define ${1:type}.${2:name} {\n  $0\n}",
         }),
       ],
     },

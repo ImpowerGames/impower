@@ -16,9 +16,9 @@ const BOX = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width
 
 const FILES = [{ uri: "inmemory:///ui_box.svg", type: "image", name: "ui_box", ext: "svg", data: BOX }];
 
-const SOURCE = `define HERO as character with
+const SOURCE = `define character.HERO {
   name = "HERO"
-end
+}
 
 layout main {
   box { image }
@@ -27,18 +27,18 @@ layout main {
   plain { image }
 }
 
-style box {
-  image = ui_box
-  @showing(action) { image = ui_box:shape.action }
-  @hovered { image = ui_box:header.on }
+define style.box {
+  image = "ui_box"
+  (@showing(action)) { image = "ui_box:shape.action" }
+  (@hovered) { image = "ui_box:header.on" }
 }
 
-style tray {
-  image = ui_box:header.on
+define style.tray {
+  image = "ui_box:header.on"
 }
 
-style plain {
-  @hovered { image = ui_box }
+define style.plain {
+  (@hovered) { image = "ui_box" }
 }
 
 scene start
@@ -84,7 +84,7 @@ const read = async (h: DOMHarness) => {
 };
 
 const named = (h: DOMHarness, reports: StyleImageParams[]) =>
-  reports.map((report) => [h.overlay.ownerDocument.getElementById(report.element)?.classList[0], report.image]);
+  reports.map((report) => [h.ui.getElement(report.element)?.classList[0], report.image]);
 
 describe("the player reports a style's `image` (#3062)", () => {
   test("the stylesheet carries the value as `--image`, under each condition that sets it", async () => {
@@ -129,7 +129,7 @@ describe("the player reports a style's `image` (#3062)", () => {
       return [...(h.ui as any)._imageHolders].map((holder: HTMLElement) => holder.classList[0]).sort();
     };
     expect(await watched(SOURCE)).toEqual(["box", "label", "plain", "tray"]);
-    expect(await watched(`layout main {\n  box { image }\n  other { image }\n}\n\nstyle box {\n  opacity = 0.5\n}\n\nscene start\n  Hello.\nend\n`)).toEqual([]);
+    expect(await watched(`layout main {\n  box { image }\n  other { image }\n}\n\ndefine style.box {\n  opacity = 0.5\n}\n\nscene start\n  Hello.\nend\n`)).toEqual([]);
   });
 
   test("starts reading a standing holder once an update marks it", async () => {
@@ -265,6 +265,7 @@ describe("the player reports a style's `image` (#3062)", () => {
     reports.length = 0;
     (h.ui as any).applyShowing({ changes: { action: 1 } });
     const box = element(h, "box");
+    const boxId = (box as any).__sdId as string;
     const view = h.overlay.ownerDocument.defaultView as any;
     const frames: (() => void)[] = [];
     view.requestAnimationFrame = (callback: () => void) => frames.push(callback);
@@ -274,7 +275,7 @@ describe("the player reports a style's `image` (#3062)", () => {
         jsonrpc: "2.0",
         id: "sync",
         method: "ui/style-images",
-        params: { elements: [box.id] },
+        params: { elements: [boxId] },
       })
       .then((answer: unknown) => {
         settled = true;
@@ -285,7 +286,7 @@ describe("the player reports a style's `image` (#3062)", () => {
     expect(frames.length).toBeGreaterThan(0);
     frames.splice(0).forEach((frame) => frame());
     const answered = await answering;
-    expect(answered).toEqual({ result: { [box.id]: "ui_box:shape.action" } });
+    expect(answered).toEqual({ result: { [boxId]: "ui_box:shape.action" } });
     await read(h);
     expect(reports).toEqual([]);
   });
@@ -316,13 +317,13 @@ describe("the player reports a style's `image` (#3062)", () => {
 });
 
 describe("a line whose condition changes a style's `image` (#3062)", () => {
-  const LIVE = `define HERO as character with
+  const LIVE = `define character.HERO {
   name = "HERO"
-end
+}
 
-define ui as config with
+define config.ui {
   layouts_initial = { "textbox" }
-end
+}
 
 screen textbox {
   textbox {
@@ -333,15 +334,15 @@ screen textbox {
   }
 }
 
-style box {
-  image = ui_box
-  @showing(action) { image = ui_box:shape.action }
+define style.box {
+  image = "ui_box"
+  (@showing(action)) { image = "ui_box:shape.action" }
 }
 
-morph bend {
-  method = match
+define morph.bend {
+  method = "match"
   timing {
-    trigger = change
+    trigger = "change"
     duration = 0.08
   }
 }
@@ -386,7 +387,7 @@ end
     const inner = (messages: any[]): any[] =>
       messages.flatMap((m) => (Array.isArray(m?.params?.messages) ? inner(m.params.messages) : [m]));
     const flat = inner(sent);
-    expect(flat.filter((m) => m?.method === "ui/style-images").map((m) => m.params.elements)).toEqual([[element(h, "box").id]]);
+    expect(flat.filter((m) => m?.method === "ui/style-images").map((m) => m.params.elements)).toEqual([[(element(h, "box") as any).__sdId]]);
     const bend = flat.find((m) => m?.method === "ui/write-image" && m.params.target === "box" && m.params.bends);
     expect(bend?.params.instructions[0].content.imageNames).toBe("ui_box:shape.action");
     expect(bend?.params.instructions[0].content.morph.plays.map((play: any) => play.morph)).toEqual(["bend"]);

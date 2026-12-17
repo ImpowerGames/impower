@@ -33,7 +33,7 @@ const listed = (program: any): string[] =>
       )}`,
   );
 
-const DEFINE = ["define thing with", "  x = 1", "end", ""];
+const DEFINE = ["define thing {", "  x = 1", "}", ""];
 const STORE = ["store thing = 1", ""];
 const SCENE = ["scene start","  Hi.", "  -> nowhere", "end", ""];
 

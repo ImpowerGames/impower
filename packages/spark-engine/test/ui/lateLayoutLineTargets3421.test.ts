@@ -20,13 +20,13 @@ const indent = (lines: string, by: string) =>
     .map((line) => `${by}${line.trim()}`)
     .join("\n");
 
-const source = (phone: string, lines: string) => `define MIA as character with
+const source = (phone: string, lines: string) => `define character.MIA {
   name = "MIA"
-end
+}
 
-define SAM as character with
+define character.SAM {
   name = "SAM"
-end
+}
 
 layout phone {
   handset {
@@ -46,13 +46,13 @@ layout notification {
   }
 }
 
-style notification_slab {
+define style.notification_slab {
   font_family = "Fancy"
 }
 
-stream phone {
-  advance = auto
-  pause = 0.2s
+define stream.phone {
+  advance = "auto"
+  pause = "0.2s"
 }
 
 scene start
@@ -64,9 +64,9 @@ end
 const DRAFTS = `      dialogue.draft #variant=send #clear { text }
       dialogue.draft #variant=unsent #clear { text }`;
 
-const joining = (late: string, line: string) => `define SAM as character with
+const joining = (late: string, line: string) => `define character.SAM {
   name = "SAM"
-end
+}
 
 layout box {
   dialogue.near #clear { text }
@@ -80,7 +80,7 @@ layout aside {
   ${late}
 }
 
-style aside {
+define style.aside {
   font_family = "Fancy"
 }
 

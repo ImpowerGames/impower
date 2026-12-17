@@ -27,9 +27,9 @@ const linesOf = (source: string) => {
 const SCRIPT = `---
 title: Sample
 ---
-define harbor with
+define harbor {
   color = "blue"
-end
+}
 include "other.sd"
 store trust = 0
 // a note to self
@@ -87,14 +87,14 @@ describe("the preview line request", () => {
 
   test("identifies a synth on its header and nested fields beside a same-named character", () => {
     const lines = linesOf([
-      "define bell as character with",
+      "define character.bell {",
       '  name = "Bell"',
-      "end",
-      "define bell as synth with",
+      "}",
+      "define synth.bell {",
       "  pitch = {",
       "    frequency = 660",
       "  }",
-      "end",
+      "}",
       SCENE,
     ].join("\n"));
     expect(lines(0)).toEqual({ kind: "setup" });
@@ -104,20 +104,20 @@ describe("the preview line request", () => {
   });
 
   test("identifies the default synth declaration", () => {
-    const lines = linesOf(`define synth with\n  volume = 0.42\nend\n${SCENE}`);
+    const lines = linesOf(`define synth {\n  volume = 0.42\n}\n${SCENE}`);
     expect(lines(0)).toEqual({ kind: "synth", name: "synth", version: 1 });
     expect(lines(1)).toEqual({ kind: "synth", name: "synth", version: 1 });
   });
 
   test("labels the selected declaration using current participating definitions", async () => {
-    const main = `define bell as washed with
+    const main = `define synth.bell as washed {
   volume = 0.7
-end
-define bell as character with
+}
+define character.bell {
   name = "Bell"
-end
+}
 ${SCENE}`;
-    const parent = 'define washed as synth with shape = "triangle" end';
+    const parent = 'define synth.washed { shape = "triangle" }';
     const files = { [URI]: main, [OTHER]: parent };
     const documents = registryOf(files);
     const compiler = new SparkdownCompiler();
@@ -155,10 +155,10 @@ ${SCENE}`;
   });
 
   test.each([true, false])("labels the child using the compiled parent binding (synth first: %s)", async (synthFirst) => {
-    const synth = "define river as synth with\n  pitch = { frequency = 330 }\nend\n";
-    const character = 'define river as character with\n  name = "River"\nend\n';
+    const synth = "define synth.river {\n  pitch = { frequency = 330 }\n}\n";
+    const character = 'define character.river {\n  name = "River"\n}\n';
     const parents = synthFirst ? synth + character : character + synth;
-    const text = parents + "define ripple as river with\n  volume = 0.73\nend\n" + SCENE;
+    const text = parents + "define character.ripple as river {\n  volume = 0.73\n}\n" + SCENE;
     const documents = registryOf({ [URI]: text });
     const compiler = new SparkdownCompiler();
     compiler.configure({
@@ -189,7 +189,7 @@ describe("the line the strip labels while the game displays nothing", () => {
   test("calls every definition the compiler counts as a declaration setup, layouts and morphs included", () => {
     for (const definition of [
       'layout main {\n  content {\n    text = "Hi"\n  }\n}',
-      "morph blink {\n  fallback = fade\n}",
+      "define morph.blink {\n  fallback = \"fade\"\n}",
     ]) {
       const lines = linesOf(`${definition}\n\nscene start\n  Hello.\nend\n`);
       expect(lines(0), definition).toEqual({ kind: "setup" });

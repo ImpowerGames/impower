@@ -178,7 +178,7 @@ describe("a cutscene: the UI module", () => {
   test("its sound goes through the mixer the `movie` channel names, at that mixer's gain", async () => {
     const h = await harness({
       playing: true,
-      defines: `define film as mixer with\n  gain = 0.25\nend\n\ndefine movie as channel with\n  mixer = "film"\nend\n`,
+      defines: `define mixer.film {\n  gain = 0.25\n}\n\ndefine channel.movie {\n  mixer = "film"\n}\n`,
     });
     h.game.module.ui.runCutscene({ name: "intro" });
     expect(byMethod(h.messages, "ui/play-cutscene")[0]?.params).toMatchObject({
@@ -348,7 +348,7 @@ describe("a cutscene: the UI module", () => {
 
   test("leaves the music alone when `stop_music` is off", async () => {
     const h = await withMusic(
-      "define movie as config with\n  stop_music = false\nend\n",
+      "define config.movie {\n  stop_music = false\n}\n",
     );
     h.game.module.ui.runCutscene({ name: "intro" });
     await flushMicrotasks(10);
@@ -357,7 +357,7 @@ describe("a cutscene: the UI module", () => {
     const restored = createHarness(
       story(
         "  ((play music theme loop))\n  Music.",
-        "define movie as config with\n  stop_music = false\nend\n",
+        "define config.movie {\n  stop_music = false\n}\n",
       ),
       0,
       { assets: ASSETS, loadCheckpoint: h.game.save(), beforeConnect: playing },
@@ -402,11 +402,11 @@ describe("a cutscene: the builtins", () => {
     expect(styles.cutscene_video.pointer_events).toBeUndefined();
   });
 
-  test("an author restyles the cutscene with `style cutscene { … }`", async () => {
+  test("an author restyles the cutscene with `define style.cutscene { … }`", async () => {
     const h = createHarness(
       story(
         "  A line.",
-        "style cutscene {\n  background_color = white\n}\n",
+        "define style.cutscene {\n  background_color = \"white\"\n}\n",
       ),
       0,
       { assets: ASSETS },

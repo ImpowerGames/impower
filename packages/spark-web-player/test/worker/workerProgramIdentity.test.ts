@@ -6,9 +6,9 @@ import { StopPlayMessage } from "../../src/main/workers/messages/StopPlayMessage
 import { programIdentity } from "../../src/utils/programIdentity";
 import { createPlayerHarness, MAIN_URI } from "./playerHarness";
 
-const SOURCE = `define BG as image with
+const SOURCE = `define image.BG {
   src = "https://example.com/bg.png"
-end
+}
 
 
 

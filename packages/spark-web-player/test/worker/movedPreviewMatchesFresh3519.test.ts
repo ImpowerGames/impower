@@ -1,17 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { createPlayerHarness, MAIN_URI, settle } from "./playerHarness";
 
-const PICTURES = `define portrait_pic as image with
+const PICTURES = `define image.portrait_pic {
   src = "https://example.com/portrait.svg"
-end
+}
 
-define ui_box as image with
+define image.ui_box {
   src = "https://example.com/box.svg"
-end
+}
 
-define ui_action as image with
+define image.ui_action {
   src = "https://example.com/action.svg"
-end
+}
 `;
 
 const HIDDEN_PICTURE = `${PICTURES}
@@ -21,8 +21,8 @@ layout card {
   }
 }
 
-style box {
-  image = ui_box
+define style.box {
+  image = "ui_box"
 }
 
 scene start
@@ -56,9 +56,9 @@ layout panel {
   }
 }
 
-style box {
-  image = ui_box
-  @showing(hud) { image = ui_action }
+define style.box {
+  image = "ui_box"
+  (@showing(hud)) { image = "ui_action" }
 }
 
 scene start

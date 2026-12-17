@@ -176,10 +176,10 @@ describe("the story VM's surface at its boundaries over ProgramStory", () => {
 
   describe("rebuilds a define's unsaved fields on a load after a restore brought back the declarations an edit carried", () => {
     const GUIDE = script(
-      "define guide with",
+      "define guide {",
       "  store mood = 1",
       '  title = "calm"',
-      "end",
+      "}",
       "",
       "-> start",
       "scene start",

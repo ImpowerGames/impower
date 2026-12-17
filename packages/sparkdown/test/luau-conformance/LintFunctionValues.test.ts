@@ -29,14 +29,14 @@ describe("the functions the rules read", () => {
   });
 
   test("a function value in a define's property", () => {
-    expect(functionLints("define hero as character with\n  callback = function()\n    local unused = 1\n    return _\n  end\nend\nHi.\n")).toEqual([
+    expect(functionLints("define character.hero {\n  callback = function()\n    local unused = 1\n    return _\n  end\n}\nHi.\n")).toEqual([
       "2:10 LocalUnused",
       "3:11 PlaceholderRead",
     ]);
   });
 
   test("a method in a define", () => {
-    expect(functionLints("define hero as character with\n  greet(): number\n    local u = 1\n    return 1\n  end\nend\nHi.\n")).toEqual(["2:10 LocalUnused"]);
+    expect(functionLints("define character.hero {\n  greet(): number\n    local u = 1\n    return 1\n  end\n}\nHi.\n")).toEqual(["2:10 LocalUnused"]);
   });
 });
 

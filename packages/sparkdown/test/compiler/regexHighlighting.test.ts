@@ -9,7 +9,7 @@ function nodeNames(source: string): string[] {
 }
 
 const literal = (re: string) =>
-  nodeNames(`define t as typewriter with\n  voiced = ${re}\nend\n`);
+  nodeNames(`define typewriter.t {\n  voiced = ${re}\n}\n`);
 
 describe("regex literal internals are tokenized", () => {
   test("the whole literal is still a regex literal", () => {

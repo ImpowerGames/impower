@@ -7,9 +7,9 @@ import {
   type DOMHarness,
 } from "./domTestHarness";
 
-const STORY = `define RAFFLES as character with
+const STORY = `define character.RAFFLES {
   name = "RAFFLES"
-end
+}
 
 layout phone {
   thread {

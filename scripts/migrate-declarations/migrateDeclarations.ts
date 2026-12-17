@@ -9,6 +9,7 @@ import { braceBodyParts, keywordBraceBody } from "../../packages/sparkdown/src/c
 import { createSparkdownParser } from "../../packages/sparkdown/src/compiler/utils/createSparkdownParser";
 import { findChildByName } from "../../packages/sparkdown/src/compiler/utils/findChildByName";
 import { processLuauEscapes } from "../../packages/sparkdown/src/compiler/utils/stringLiteralValue";
+import BUILTINS from "../../packages/sparkdown/src/compiler/builtins/builtins.sd?raw";
 
 export interface DeclarationSkip {
   line: number;
@@ -177,6 +178,50 @@ function customPropertyEdits(text: string, from: number, to: number): Edit[] {
   return edits;
 }
 
+const DEFAULT_TOKEN = /\s+|--[^\n]*|"(?:[^"\\]|\\.)*"|\[[^\]]*\]|[{}=,;]|[^\s{}=,;"[\]]+/gy;
+
+function defaultTokens(body: string): string[] {
+  const tokens: string[] = [];
+  DEFAULT_TOKEN.lastIndex = 0;
+  for (let match = DEFAULT_TOKEN.exec(body); match && match[0]; match = DEFAULT_TOKEN.exec(body)) {
+    if (!/^\s/.test(match[0]) && !match[0].startsWith("--")) tokens.push(match[0]);
+  }
+  return tokens;
+}
+
+function readDefaultFields(tokens: string[], at: number, prefix: string, out: Set<string>): number {
+  let i = at;
+  while (i < tokens.length && tokens[i] !== "}") {
+    const key = tokens[i++]!;
+    if (key === "," || key === ";") continue;
+    if (key === "{") {
+      i = readDefaultFields(tokens, i, `${prefix}[].`, out) + 1;
+      continue;
+    }
+    if (tokens[i] === "=") i += 1;
+    else if (tokens[i] !== "{") continue;
+    const value = tokens[i++];
+    if (value === "{") {
+      i = readDefaultFields(tokens, i, `${prefix}${key}.`, out) + 1;
+    } else if (value?.startsWith('"') && IDENTIFIER.test(key)) {
+      out.add(`${prefix}${key}`);
+    }
+  }
+  return i;
+}
+
+let stringDefaults: Set<string> | undefined;
+
+function hasStringDefault(kind: string, path: string): boolean {
+  if (!stringDefaults) {
+    stringDefaults = new Set();
+    for (const match of BUILTINS.matchAll(/^define ([a-z_]+) \{\r?\n([\s\S]*?)^\}/gm)) {
+      readDefaultFields(defaultTokens(match[2]!), 0, `${match[1]}:`, stringDefaults);
+    }
+  }
+  return stringDefaults.has(`${kind}:${path}`);
+}
+
 class Unmigratable extends Error {}
 
 class StructRewriter {
@@ -187,22 +232,34 @@ class StructRewriter {
     private readonly kind: string,
   ) {}
 
-  entries(entries: StructEntry[], container: string): void {
+  entries(entries: StructEntry[], container: string, path = ""): void {
+    let previous: StructEntry | undefined;
     for (const entry of entries) {
+      if (previous) this.separate(previous, entry);
+      previous = entry;
       if (entry.element || entry.continuations) throw new Unmigratable("it holds an element line");
-      if (entry.kind === "property") this.property(entry);
-      else if (entry.kind === "header") this.header(entry);
-      else if (entry.kind === "item" && entry.children) this.entries(entry.children, container);
-      else if (entry.kind === "item") this.value(firstDescendant(entry.shape, FIELD_VALUE_NAMES), this.literalItem(container));
+      if (entry.kind === "property") this.property(entry, path);
+      else if (entry.kind === "header") this.header(entry, path);
+      else if (entry.kind === "item" && entry.children) this.entries(entry.children, container, `${path}[].`);
+      else if (entry.kind === "item") this.value(firstDescendant(entry.shape, FIELD_VALUE_NAMES), this.literalItem(container), false);
       else throw new Unmigratable(`it holds a line the script cannot read: ${this.text.slice(entry.line.from, entry.line.to).trim()}`);
     }
+  }
+
+  private separate(previous: StructEntry, next: StructEntry): void {
+    const end = trimmedRange(this.text, previous.shape).to;
+    const start = trimmedRange(this.text, next.shape).from;
+    if (start < end || /[,;]$/.test(this.text.slice(0, end))) return;
+    if (this.text.slice(end, start).trim() !== "") return;
+    if (this.text.slice(end, start).includes("\n")) return;
+    this.edits.push({ from: end, to: end, insert: "," });
   }
 
   private literalItem(container: string): boolean {
     return this.kind === "morph" && MORPH_LITERAL_LIST_KEYS.has(container);
   }
 
-  private property(entry: StructEntry): void {
+  private property(entry: StructEntry, path: string): void {
     const key = firstDescendant(entry.shape, KEY_TOKEN_NAMES);
     if (!key) throw new Unmigratable("a field has no key the script can read");
     const name = underscoreName(this.text.slice(key.from, key.to).trim());
@@ -211,10 +268,10 @@ class StructRewriter {
     if (rename) this.edits.push(rename);
     const value = firstDescendant(entry.shape, FIELD_VALUE_NAMES);
     if (!value) throw new Unmigratable(`the field \`${name}\` has no value`);
-    this.value(value, this.kind === "morph" && MORPH_LITERAL_KEYS.has(name));
+    this.value(value, this.kind === "morph" && MORPH_LITERAL_KEYS.has(name), hasStringDefault(this.kind, `${path}${name}`));
   }
 
-  private header(entry: StructEntry): void {
+  private header(entry: StructEntry, path: string): void {
     const key = entry.key;
     if (!key) throw new Unmigratable("a block has no key the script can read");
     const { from, to } = trimmedRange(this.text, key);
@@ -230,14 +287,22 @@ class StructRewriter {
       }
       this.edits.push({ from: to, to, insert: ")" });
     }
-    this.entries(entry.children ?? [], written);
+    this.entries(entry.children ?? [], written, `${path}${named ? written : "()"}.`);
+    const open = this.text.indexOf("{", to);
+    if (open >= 0 && /^\s*=\s*$/.test(this.text.slice(to, open)) && holdsBlock(entry.children ?? [])) {
+      this.edits.push({ from: to, to: open, insert: " " });
+    }
   }
 
-  private value(field: SyntaxNode | null, literal: boolean): void {
+  private value(field: SyntaxNode | null, literal: boolean, text: boolean): void {
     if (!field) throw new Unmigratable("a list entry has no value");
     const node = structValueNode(field);
     const { from, to } = trimmedRange(this.text, node);
     const raw = this.text.slice(from, to);
+    if (node.name === "NumericFieldValue" && text) {
+      this.edits.push({ from, to, insert: quoteText(raw) });
+      return;
+    }
     if (node.name === "NumericFieldValue" || node.name === "BooleanFieldValue") return;
     if (node.name === "StringFieldValueInterpolated") throw new Unmigratable(`the value ${raw} interpolates`);
     if (node.name === "StringFieldValue" || isOneQuotedString(raw)) {
@@ -257,6 +322,10 @@ class StructRewriter {
     if (!literal && isReference(this.text, node)) return;
     this.edits.push({ from, to, insert: quoteText(rewriteCustomPropertyReferences(raw)) });
   }
+}
+
+function holdsBlock(entries: StructEntry[]): boolean {
+  return entries.some((entry) => entry.kind === "header" || holdsBlock(entry.children ?? []));
 }
 
 function balanced(text: string): boolean {
@@ -361,7 +430,15 @@ function treeEdits(tree: Tree, text: string): Edit[] {
 
 export function collectDeclarations(text: string, parents: Parents = new Map()): Parents {
   const tree = parser.parse(text);
-  for (const define of descendants(tree.topNode, new Set(["LuauDefine"]))) {
+  const defines: SyntaxNode[] = [];
+  const blocks: SyntaxNode[] = [];
+  tree.iterate({
+    enter: (ref) => {
+      if (ref.name === "LuauDefine") defines.push(ref.node);
+      else if (CONFIG_KINDS.has(ref.name)) blocks.push(ref.node);
+    },
+  });
+  for (const define of defines) {
     const begin = findChildByName(define, "LuauDefine_begin");
     if (!begin) continue;
     const name = find(begin, "LuauDefineName");
@@ -373,6 +450,19 @@ export function collectDeclarations(text: string, parents: Parents = new Map()):
     if (kindName) parents.set(kindName, null);
     const declared = read(name)!;
     const value = read(parent) ?? kindName;
+    if (!parents.has(declared) || declarationRank(value) >= declarationRank(parents.get(declared)!)) {
+      parents.set(declared, value);
+    }
+  }
+  for (const block of blocks) {
+    const kind = CONFIG_KINDS.get(block.name)!;
+    const body = keywordBraceBody(block);
+    const name = find(block, "LuauDefineName", body?.from);
+    if (!name) continue;
+    const parent = find(block, "LuauDefineParentName", body?.from);
+    const declared = text.slice(name.from, name.to);
+    const value = parent ? text.slice(parent.from, parent.to) : kind;
+    if (!parents.has(kind)) parents.set(kind, null);
     if (!parents.has(declared) || declarationRank(value) >= declarationRank(parents.get(declared)!)) {
       parents.set(declared, value);
     }

@@ -60,21 +60,21 @@ interface ScopeStats {
 
 const defs = (): string =>
   [
-    "define Actor as character with",
+    "define character.Actor {",
     "  store hp = 7",
-    "end",
+    "}",
     "",
-    "define hero as Actor with",
+    "define character.hero as Actor {",
     '  name = "Hero"',
-    "end",
+    "}",
     "",
-    "define spawner as object with",
+    "define layer.spawner as object {",
     "  rate = 1",
-    "end",
+    "}",
     "",
-    "define lamp as object with",
+    "define layer.lamp as object {",
     "  lit = true",
-    "end",
+    "}",
     "",
   ].join("\n");
 
@@ -92,9 +92,9 @@ const chapter = (): string => {
 
 const main = (): string => {
   const L: string[] = [];
-  L.push("define villain as character with");
+  L.push("define character.villain {");
   L.push('  name = "Villain"');
-  L.push("end");
+  L.push("}");
   L.push("");
   L.push("function make()");
   L.push("  local s = new spawner()");
@@ -260,12 +260,12 @@ describe.each<[string, Config]>([
     let keys = s.edit(
       MAIN,
       "function make()",
-      'define glow as lamp with\n  hue = "red"\nend\n\nfunction make()',
+      'define layer.glow as lamp {\n  hue = "red"\n}\n\nfunction make()',
     );
     expect(keys).toContain("lamp");
     expect(keys).not.toContain("$object_lamp");
     expect(keys).toContain("$lamp_glow");
-    keys = s.edit(MAIN, 'define glow as lamp with\n  hue = "red"\nend\n\n', "");
+    keys = s.edit(MAIN, 'define layer.glow as lamp {\n  hue = "red"\n}\n\n', "");
     expect(keys).toContain("$object_lamp");
     expect(keys).not.toContain("lamp");
 
@@ -274,22 +274,22 @@ describe.each<[string, Config]>([
     keys = s.edit(MAIN, "local s = 0", "local s = new spawner()");
     expect(keys).toContain("spawner");
 
-    keys = s.edit(DEFS, "define lamp as object with\n  lit = true\nend\n", "");
+    keys = s.edit(DEFS, "define layer.lamp as object {\n  lit = true\n}\n", "");
     expect(keys).not.toContain("$object_lamp");
     keys = s.edit(
       CHAPTER,
       "scene chapter_5",
-      "define lamp as object with\n  lit = false\nend\n\nscene chapter_5",
+      "define layer.lamp as object {\n  lit = false\n}\n\nscene chapter_5",
     );
     expect(keys).toContain("$object_lamp");
     s.edit(DEFS, '  name = "Hero"', '  name = "Heroine"');
     keys = s.edit(
       CHAPTER,
       "scene chapter_0",
-      'define henchman as villain with\n  name = "H"\nend\n\nscene chapter_0',
+      'define character.henchman as villain {\n  name = "H"\n}\n\nscene chapter_0',
     );
     expect(keys).toContain("villain");
-    keys = s.edit(CHAPTER, 'define henchman as villain with\n  name = "H"\nend\n\n', "");
+    keys = s.edit(CHAPTER, 'define character.henchman as villain {\n  name = "H"\n}\n\n', "");
     expect(keys).toContain("$character_villain");
   });
 
@@ -303,7 +303,7 @@ describe.each<[string, Config]>([
     s.edit(
       MAIN,
       "function make()",
-      'define glow as lamp with\n  hue = "red"\nend\n\nfunction make()',
+      'define layer.glow as lamp {\n  hue = "red"\n}\n\nfunction make()',
     );
     s.compiler.addFile({ file: defsFile } as never);
     s.texts[DEFS] = defsFile!.text;
@@ -318,7 +318,7 @@ describe.each<[string, Config]>([
     const previewed = s.preview(
       MAIN,
       "function make()",
-      'define glow as lamp with\n  hue = "red"\nend\n\nfunction make()',
+      'define layer.glow as lamp {\n  hue = "red"\n}\n\nfunction make()',
     );
     expect(previewed).toContain("lamp");
     let keys = s.compile();
@@ -328,10 +328,10 @@ describe.each<[string, Config]>([
     keys = s.edit(
       MAIN,
       "function make()",
-      'define glow as lamp with\n  hue = "red"\nend\n\nfunction make()',
+      'define layer.glow as lamp {\n  hue = "red"\n}\n\nfunction make()',
     );
     expect(keys).toContain("lamp");
-    s.preview(MAIN, 'define glow as lamp with\n  hue = "red"\nend\n\n', "");
+    s.preview(MAIN, 'define layer.glow as lamp {\n  hue = "red"\n}\n\n', "");
     keys = s.edit(MAIN, "Prose of main scene 2.", "Prose of main scene two.");
     expect(keys).toContain("lamp");
   });
@@ -342,8 +342,8 @@ describe.each<[string, Config]>([
     const SIDE = "inmemory:///side.sd";
     const texts: Record<string, string> = {
       [ROOT]: "scene inner\n  Inner.\nend\n",
-      [SHARED]: "define lamp as object with\n  lit = true\nend\n",
-      [SIDE]: 'define glow as lamp with\n  hue = "red"\nend\n\nscene side\n  Side.\nend\n',
+      [SHARED]: "define layer.lamp as object {\n  lit = true\n}\n",
+      [SIDE]: 'define layer.glow as lamp {\n  hue = "red"\n}\n\nscene side\n  Side.\nend\n',
     };
     const c = compilerOver(texts, config);
     quiet(() => c.compile({ textDocument: { uri: ROOT } }));
@@ -406,7 +406,7 @@ describe.each<[string, Config]>([
     s.edit(
       MAIN,
       "function make()",
-      'define glow as lamp with\n  hue = "red"\nend\n\nfunction make()',
+      'define layer.glow as lamp {\n  hue = "red"\n}\n\nfunction make()',
     );
     expect(total("blocksWalked")).toBeLessThan(coldStats.blocks / 8);
     expect(total("classified")).toBe(s.attempts.at(-1)!.declarations);

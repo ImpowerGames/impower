@@ -53,16 +53,16 @@ describe("well-formed numbers are not flagged", () => {
 
 describe("number contexts", () => {
   test.each([
-    ["define field", "define my_thing with\n  version = 1.0.0\nend\n"],
-    ["define field with a unit", "define my_thing with\n  delay = 100ms\nend\n"],
-    ["config field", "config my_config with\n  version = 1.0.0\nend\n"],
+    ["define field", "define my_thing {\n  version = 1.0.0\n}\n"],
+    ["define field with a unit", "define my_thing {\n  delay = 100ms\n}\n"],
+    ["config field", "define config.my_config {\n  version = 1.0.0\n}\n"],
   ])("%s is a Luau expression", (_label, source) => {
     expect(diagnose(source)).toContain("Malformed number");
   });
 
   test.each([
-    ["style field with a unit", "style my_style {\n  padding = 8px\n}\n"],
-    ["theme field with a unit", "theme my_theme {\n  gap = 1rem\n}\n"],
+    ["style field with a unit", "define style.my_style {\n  padding = \"8px\"\n}\n"],
+    ["theme field with a unit", "define theme.my_theme {\n  gap = \"1rem\"\n}\n"],
     ["narrative text", "He ran 5k today, version 1.0.2, from 1..2.\n"],
     ["inline text command control", "Hello <1.5x:there> friend.\n"],
   ])("%s is not checked", (_label, source) => {

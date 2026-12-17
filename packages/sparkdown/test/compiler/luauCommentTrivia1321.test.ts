@@ -120,7 +120,7 @@ describe("a level-nine comment holding another level-nine close", () => {
     ["choose\n  + [One]\n    Picked.\nend", "LuauSparkdownChooseBlock"],
     ["& if true then local x = 1 end", "LuauSparkdownExplicitIfBlock"],
     ["& do local x = 1 end", "LuauSparkdownExplicitDoBlock"],
-    ["define D with\nend", "LuauDefine"],
+    ["define D {\n}", "LuauDefine"],
     ["style S {\n}", "LuauStyle"],
     ["animation A {\n}", "LuauAnimation"],
     ["theme T {\n}", "LuauTheme"],

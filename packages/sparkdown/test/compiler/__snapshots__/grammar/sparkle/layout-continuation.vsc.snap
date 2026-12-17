@@ -28,7 +28,7 @@ text.source.sparkdown [0..840]
  │   └─ meta.embedded.block.luau [48..67]
  │       ├─ punctuation.whitespace.optional.sd [48..52]: "    "
  │       ├─ variable.other.constant.attribute.style.sd [52..53]: "#"
- │       ├─ variable.other.constant.attribute.style.sd [53..61]: "bg-color"
+ │       ├─ variable.other.constant.attribute.style.sd [53..61]: "bg_color"
  │       ├─ keyword.operator.assignment.sd [61..62]: "="
  │       └─ string.unquoted.sd [62..67]: "green"
  ├─ Newline [67..68]: "\n"

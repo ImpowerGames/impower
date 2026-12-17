@@ -45,13 +45,13 @@ const missingType = (diagnostics: string[], type: string) =>
 
 describe("define parent type validity", () => {
   test("accepts a user-defined parent type declared in the same program", () => {
-    const diagnostics = diagnosticsFor(`define companion as character with
+    const diagnostics = diagnosticsFor(`define character.companion {
   store trust = 0
-end
+}
 
-define O as companion with
+define character.O as companion {
   name = "Orion"
-end
+}
 
 scene only
   Hello.
@@ -62,22 +62,22 @@ end
   });
 
   test("accepts a user-defined parent type declared later in the program", () => {
-    const diagnostics = diagnosticsFor(`define O as companion with
+    const diagnostics = diagnosticsFor(`define character.O as companion {
   name = "Orion"
-end
+}
 
-define companion as character with
+define character.companion {
   store trust = 0
-end
+}
 `);
 
     expect(missingType(diagnostics, "companion")).toBe(false);
   });
 
   test("still warns for an unknown parent type", () => {
-    const diagnostics = diagnosticsFor(`define O as nosuchtype with
+    const diagnostics = diagnosticsFor(`define nosuchtype.O {
   name = "Orion"
-end
+}
 `);
 
     expect(missingType(diagnostics, "nosuchtype")).toBe(true);
@@ -85,7 +85,7 @@ end
 
   test("does not accept an asset name as an undeclared parent", () => {
     const diagnostics = diagnosticsFor(
-      'define O as portrait with\n  name = "Orion"\nend\n',
+      'define typewriter.O as portrait {\n  name = "Orion"\n}\n',
       [{
         uri: "file:///project/portrait.png",
         type: "image",
@@ -101,7 +101,7 @@ end
     "does not accept the builtin instance %s as an undeclared parent",
     (parent) => {
       const diagnostics = diagnosticsFor(
-        `define O as ${parent} with\n  name = "Orion"\nend\n`,
+        `define ${({ red: "color", linear: "ease", loading: "character" } as Record<string, string>)[parent]}.O as ${parent} {\n  name = "Orion"\n}\n`,
       );
       expect(missingType(diagnostics, parent)).toBe(true);
     },
@@ -111,28 +111,32 @@ end
     "does not accept a structural %s instance as an OOP parent",
     (keyword) => {
       const diagnostics = diagnosticsFor(
-        `${keyword} card {\n}\ndefine O as card with\n  name = "Orion"\nend\n`,
+        `${["screen", "component", "layout"].includes(keyword) ? `${keyword} card` : `define ${keyword}.card`} {\n}\ndefine character.O as card {\n  name = "Orion"\n}\n`,
       );
-      expect(missingType(diagnostics, "card")).toBe(true);
+      expect(
+        ["screen", "component", "layout"].includes(keyword)
+          ? missingType(diagnostics, "card")
+          : diagnostics.some((message) => message.startsWith("`card` is not a kind of `character`")),
+      ).toBe(true);
     },
   );
 
   test("accepts an actual define even when a structural instance shares its name", () => {
     const diagnostics = diagnosticsFor(
-      'style card {\n}\ndefine card as character with\n  store trust = 0\nend\ndefine O as card with\n  name = "Orion"\nend\n',
+      'define style.card {\n}\ndefine character.card {\n  store trust = 0\n}\ndefine character.O as card {\n  name = "Orion"\n}\n',
     );
     expect(missingType(diagnostics, "card")).toBe(false);
   });
 
   test.each([true, false])("only accepts a parent from a participating script (in the project's folder: %s)", (included) => {
     const diagnostics = diagnosticsFor(
-      `define O as companion with\n  name = "Orion"\nend\n`,
+      `define character.O as companion {\n  name = "Orion"\n}\n`,
       [{
         uri: included ? "file:///project/parents.sd" : "file:///elsewhere/parents.sd",
         type: "script",
         name: "parents",
         ext: "sd",
-        text: "define companion as character with\n  store trust = 0\nend\n",
+        text: "define character.companion {\n  store trust = 0\n}\n",
         version: 1,
         languageId: "sparkdown",
       }],
@@ -142,13 +146,13 @@ end
 
   test("refreshes parent validity after a declaration is renamed and restored", () => {
     const compiler = compilerFor(
-      'define companion as character with\n  store trust = 0\nend\ndefine O as companion with\n  name = "Orion"\nend\n',
+      'define character.companion {\n  store trust = 0\n}\ndefine character.O as companion {\n  name = "Orion"\n}\n',
     );
     expect(missingType(diagnosticsFrom(compiler), "companion")).toBe(false);
     compiler.updateDocument({
       textDocument: { uri: URI, version: 2 },
       contentChanges: [{
-        range: { start: { line: 0, character: 7 }, end: { line: 0, character: 16 } },
+        range: { start: { line: 0, character: 17 }, end: { line: 0, character: 26 } },
         text: "friend",
       }],
     });
@@ -156,7 +160,7 @@ end
     compiler.updateDocument({
       textDocument: { uri: URI, version: 3 },
       contentChanges: [{
-        range: { start: { line: 0, character: 7 }, end: { line: 0, character: 13 } },
+        range: { start: { line: 0, character: 17 }, end: { line: 0, character: 23 } },
         text: "companion",
       }],
     });

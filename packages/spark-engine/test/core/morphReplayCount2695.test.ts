@@ -7,21 +7,21 @@ scene start
 end
 `;
 
-const morph = (body: string) => `morph talk {
-  blend = cut
+const morph = (body: string) => `define morph.talk {
+  blend = "cut"
   timing {
     duration = 1
-    easing = linear
+    easing = "linear"
 ${body}  }
   keyframes {
-    from {
+    (from) {
       mouth {
-        state = closed
+        state = "closed"
       }
     }
-    to {
+    (to) {
       mouth {
-        state = open
+        state = "open"
       }
     }
   }
@@ -29,7 +29,7 @@ ${body}  }
 ${SCENE}`;
 
 const ROOT = (count: string) =>
-  morph("").replace("  keyframes {", `  replay {\n    chance = 100%\n    count = ${count}\n  }\n  keyframes {`);
+  morph("").replace("  keyframes {", `  replay {\n    chance = "100%"\n    count = ${count}\n  }\n  keyframes {`);
 
 const replayOf = async (source: string) => {
   const harness = createHarness(source);
@@ -48,9 +48,9 @@ describe("the engine never plays a replay whose count is above 1000 (#2695)", ()
   });
 
   test("a replay written inside timing is not played, whatever its count", async () => {
-    const misplaced = "    replay {\n      { from = 0; to = 1; chance = 1; count = 100000000 }\n    }\n";
+    const misplaced = "    replay {\n      { from = 0, to = 1, chance = 1, count = 100000000 }\n    }\n";
     expect(await replayOf(morph(misplaced))).toBeUndefined();
-    const single = "    replay {\n      chance = 100%\n      count = 2\n    }\n";
+    const single = '    replay {\n      chance = "100%"\n      count = 2\n    }\n';
     expect(await replayOf(morph(single))).toBeUndefined();
   });
 });

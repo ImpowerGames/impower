@@ -1,11 +1,11 @@
-define mia@party as filtered_image with
+define filtered_image.mia@party {
   image = image.mia@night
   attributes = { "happy", "hat" }
-end
+}
 
-style toggle {
-  @checked { background-color = black }
-  @hovered, @focused {
+define style.toggle {
+  (@checked) { background_color = "black" }
+  (@hovered, @focused) {
     opacity = 0.5
   }
 }
