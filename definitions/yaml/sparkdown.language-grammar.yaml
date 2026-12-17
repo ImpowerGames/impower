@@ -6638,7 +6638,6 @@ repository:
       - { include: "#ConfigValueFunction" }
       - { include: "#ConfigValueNumber" }
       - { include: "#UnitValue" }
-      - { include: "#NumberLiteral" }
       - { include: "#ConfigValueWord" }
 
   ConfigValueNumber:
@@ -6688,7 +6687,6 @@ repository:
       - { include: "#ConfigValueFunctionParameters" }
       - { include: "#ConfigValueNumber" }
       - { include: "#UnitValue" }
-      - { include: "#NumberLiteral" }
       - { include: "#PunctuationComma" }
       - { include: "#CalcOperator" }
       - { include: "#ParameterStringIdentifier" }

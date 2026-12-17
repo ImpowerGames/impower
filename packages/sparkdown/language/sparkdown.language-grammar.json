@@ -11370,9 +11370,6 @@
           "include": "#UnitValue"
         },
         {
-          "include": "#NumberLiteral"
-        },
-        {
           "include": "#ConfigValueWord"
         }
       ]
@@ -11453,9 +11450,6 @@
         },
         {
           "include": "#UnitValue"
-        },
-        {
-          "include": "#NumberLiteral"
         },
         {
           "include": "#PunctuationComma"
