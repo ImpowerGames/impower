@@ -66,8 +66,10 @@ const DECIDED_JOB = new Set(["success", "neutral", "timed_out", "failure"]);
 export function mainFailures(checks, mainRuns) {
   const found = { failures: [], waits: [] };
   if (!Array.isArray(mainRuns)) return found;
-  const failed = latestChecks(checks).filter((c) => c.workflow === SUITE_WORKFLOW && String(c.state ?? "").toUpperCase() === "FAILURE");
+  const suite = latestChecks(checks).filter((c) => c.workflow === SUITE_WORKFLOW);
+  const failed = suite.filter((c) => String(c.state ?? "").toUpperCase() === "FAILURE");
   const jobsFailed = failed.filter((c) => !SUITE_GATES.includes(c.name));
+  const jobsNotPassed = suite.filter((c) => !SUITE_GATES.includes(c.name) && resultOf(c) === "failed");
   for (const c of jobsFailed) {
     for (const r of mainRuns) {
       const jobs = r.jobs;
@@ -80,7 +82,7 @@ export function mainFailures(checks, mainRuns) {
     }
   }
   const explained = found.failures.length + found.waits.length;
-  if (jobsFailed.length && explained === jobsFailed.length) {
+  if (jobsFailed.length && explained === jobsNotPassed.length) {
     const into = found.waits.length ? found.waits : found.failures;
     for (const g of failed.filter((c) => SUITE_GATES.includes(c.name))) into.push({ ...into[0], name: g.name });
   }

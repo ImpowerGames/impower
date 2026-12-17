@@ -218,6 +218,11 @@ try {
     pull.checks = inherited(after);
     m = evidence();
     assert.deepEqual([m.blockers, m.mainFailures], [[], [{ name: "packages (spark-engine)", run: 77, head: redSha, url: redUrl }, { name: "test-suite", run: 77, head: redSha, url: redUrl }]], "the head's gate failure follows its failed jobs, so a later tooling-only main run whose gate passed does not make it the head's own");
+    for (const state of ["CANCELLED", "TIMED_OUT"]) {
+      pull.checks = [...inherited(after), job("packages (sparkdown)", state, after)];
+      m = evidence();
+      assert.deepEqual([m.mainFailures, ciBlockers(m)], [[{ name: "packages (spark-engine)", run: 77, head: redSha, url: redUrl }], [`test-suite FAILURE, packages (sparkdown) ${state}`]], `a job ${state.toLowerCase()} on the head also fails its gate, so the gate stays the head's own`);
+    }
     client.mainRuns = () => [queuedRun, cancelledRun, greenRun];
     pull.checks = [...inherited(after), job("packages (sparkdown)", "FAILURE", after)];
     reads = [];
