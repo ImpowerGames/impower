@@ -109,8 +109,18 @@ const session = () => {
   };
   const fresh = (after: ReadonlyMap<string, string>) =>
     filled(compileMain(compilerOf(fixtureFiles().map((file) => (file.type === "script" ? { ...file, text: after.get(file.uri)! } : file)))));
+  const update = (changes: readonly Change[]) => {
+    const { after, contentChanges } = edited(changes);
+    for (const [uri, list] of contentChanges) {
+      versions.set(uri, versionOf(uri) + 1);
+      compiler.updateDocument({ textDocument: { uri, version: versionOf(uri) }, contentChanges: list } as never);
+    }
+    for (const [uri, text] of after) texts.set(uri, text);
+    return after;
+  };
   return {
     compiler,
+    update,
     run(step: Step): { incremental: unknown; fresh: unknown } {
       if ("preview" in step) {
         const { after, contentChanges } = edited([step.preview]);
@@ -124,12 +134,7 @@ const session = () => {
         );
         return { incremental: filled(program), fresh: fresh(after) };
       }
-      const { after, contentChanges } = edited(step.compile);
-      for (const [uri, changes] of contentChanges) {
-        versions.set(uri, versionOf(uri) + 1);
-        compiler.updateDocument({ textDocument: { uri, version: versionOf(uri) }, contentChanges: changes } as never);
-      }
-      for (const [uri, text] of after) texts.set(uri, text);
+      const after = update(step.compile);
       return { incremental: filled(compileMain(compiler)), fresh: fresh(after) };
     },
   };
@@ -219,6 +224,17 @@ describe("the fill passes redo only the changed block and match a fresh compile 
       expect(inserted[pass]!.evaluated, pass).toBeLessThanOrEqual(4);
       expect(Object.keys(inserted[pass]!.evaluatedIn), pass).toEqual([DEFINITIONS]);
     }
+  });
+
+  test("UI spans read between two edits leave the morph scan carried across both", () => {
+    const run = session();
+    run.update([{ uri: MAIN, find: "[[hero_confident:look.right]]", by: "[[hero_confident:gloves]]" }]);
+    run.compiler.uiSpansOf(MAIN);
+    run.update([{ uri: MAIN, find: "[[rival_angry]]", by: "[[rival_angry:gloves]]" }]);
+    compileMain(run.compiler);
+    const reading = run.compiler.validationWorkStats;
+    expect(Object.keys(reading["morphSources"]!.evaluatedIn)).toEqual([MAIN]);
+    expect(reading["morphSources"]!.reused).toBeGreaterThan(800);
   });
 
   test("an update of three changes rescans only the blocks from its first change to its last", () => {

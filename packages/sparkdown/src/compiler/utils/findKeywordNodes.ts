@@ -1,7 +1,7 @@
 import type { SyntaxNode, Tree } from "@lezer/common";
 import { evaluatedIn, type PassWorkCounter } from "./passWork";
 import { TOP_LEVEL_BOUND, topLevelBounds, topLevelNodes } from "./topLevelNodes";
-import { keptBeforeEdit, settleTree, treeMark, type TreeMark } from "./treeEdits";
+import { keptBeforeEdit, treeMark, type TreeMark } from "./treeEdits";
 
 const patterns = new WeakMap<readonly string[], { pattern: RegExp; longest: number }>();
 
@@ -164,7 +164,6 @@ export class KeywordIndex<V> {
     }
     bounds.set(mark, topLevelBounds(tree));
     this._kept.set(mark, found);
-    settleTree(tree);
     return found;
   }
 }

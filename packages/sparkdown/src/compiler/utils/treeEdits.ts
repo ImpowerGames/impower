@@ -16,7 +16,6 @@ interface Hop {
 
 const marks = new WeakMap<Tree, TreeMark>();
 const hops = new WeakMap<Tree, readonly Hop[]>();
-const settled = new WeakSet<TreeMark>();
 
 const MAX_HOPS = 8;
 
@@ -27,10 +26,6 @@ export const treeMark = (tree: Tree): TreeMark => {
     marks.set(tree, mark);
   }
   return mark;
-};
-
-export const settleTree = (tree: Tree): void => {
-  settled.add(treeMark(tree));
 };
 
 const afterEdit = (earlier: TreeEdit, later: TreeEdit): TreeEdit => {
@@ -52,9 +47,11 @@ export function noteTreeEdit(before: Tree | undefined, after: Tree, change: Chan
     to: Math.max(reparsed.reparsedTo ?? Number.POSITIVE_INFINITY, change.toB),
     shift: change.toB - change.toA,
   };
-  const mark = treeMark(before);
-  const earlier = settled.has(mark) ? [] : (hops.get(before) ?? []).slice(0, MAX_HOPS - 1);
-  hops.set(after, [{ mark, edit }, ...earlier.map((hop) => ({ mark: hop.mark, edit: afterEdit(hop.edit, edit) }))]);
+  const earlier = (hops.get(before) ?? []).slice(0, MAX_HOPS - 1);
+  hops.set(after, [
+    { mark: treeMark(before), edit },
+    ...earlier.map((hop) => ({ mark: hop.mark, edit: afterEdit(hop.edit, edit) })),
+  ]);
 }
 
 export function keptBeforeEdit<T>(
