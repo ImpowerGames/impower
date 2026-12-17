@@ -4384,12 +4384,10 @@ export class Game<T extends M = {}> {
   clearChoices(reason: "leave choices" | "rollback cleanup") {
     const targets = this._shownChoices;
     this._shownChoices = [];
-    void this.module.ui.text.change(reason, targets);
     for (const target of targets) {
-      this.module.ui.image.clear(target);
       this.module.ui.unobserve("click", target);
-      this.module.ui.hide(target);
     }
+    this.module.ui.clearChoices(reason, targets);
   }
 
   protected noteShownChoices(instructions: Instructions | null) {
