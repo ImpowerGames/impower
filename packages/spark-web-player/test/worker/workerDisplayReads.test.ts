@@ -142,7 +142,7 @@ describe("the preview's reads", () => {
     const first = planPreviewHint(on.program, MAIN_URI, AFTER, undefined, false)!;
     const second = planPreviewHint(on.program, MAIN_URI, UNREACHED, first.state, false);
     expect([first, second].map((plan) => plan?.predicted)).toEqual(
-      Array(2).fill({ scene: [], successors: [] }),
+      Array(2).fill({ next: [], scene: [], successors: [] }),
     );
     expect(second!.cursor).toEqual(first.cursor);
     expect(on.prefetches).toEqual([{ cursor: first.cursor, predicted: first.predicted }]);

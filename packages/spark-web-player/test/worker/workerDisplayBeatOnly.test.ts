@@ -933,7 +933,7 @@ const sounds = (sent: any[]) =>
         m.params?.updates?.some((u: any) => u?.control === "start")),
   );
 
-const expectBeatOnly = (step: ReturnType<typeof after>, displays = 1) => {
+const expectBeatOnly = (step: ReturnType<typeof after>, displays = 1, prefetches = 0) => {
   expect(step.path).toEqual({ beatOnly: true });
   expect(step.seen).toMatchObject({ connects: 0, connected: 0, entered: 0, redisplays: displays });
   const all = ops(step.sent);
@@ -942,7 +942,7 @@ const expectBeatOnly = (step: ReturnType<typeof after>, displays = 1) => {
     Array(displays).fill({ content: true }),
   );
   expect(methods).not.toContain("ui/create");
-  expect(methods).not.toContain("assets/prefetch");
+  expect(methods.filter((m) => m === "assets/prefetch")).toHaveLength(prefetches);
   expect(methods).not.toContain("assets/configure");
   expect(sounds(step.sent)).toEqual([]);
   expect(step.sent.filter((m) => m?.method === "ui/beat" && m.params.sweep)).toHaveLength(displays);
@@ -961,7 +961,7 @@ describe("a beat-only display", () => {
       await settle(40);
       return after(p);
     });
-    expectBeatOnly(a);
+    expectBeatOnly(a, 1, 1);
     expect(letters(a.frame)).toContain("The third line.");
     expect(a.frame).toEqual(full.frame);
   }, 120_000);

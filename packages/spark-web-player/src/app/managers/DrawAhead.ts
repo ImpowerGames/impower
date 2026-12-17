@@ -46,6 +46,8 @@ export class DrawAhead {
   protected current?: { picture: DrawAheadPicture; layers: MorphLayer[]; work: DrawAheadWork };
   protected abort?: { run: number; stopped: Promise<void>; stop: () => void };
   protected unlisten?: () => void;
+  protected holds = 0;
+  protected held?: DrawAheadPicture[];
 
   constructor(protected host: DrawAheadHost) {}
 
@@ -60,11 +62,33 @@ export class DrawAhead {
     this.changed ||= changed;
     const queue = [...pictures].sort((a, b) => a.distance - b.distance);
     if (queue.length === 0) {
+      this.held = undefined;
       this.claimDrawings();
       this.host.morphs()?.endForecast();
       return;
     }
+    if (this.holds > 0) {
+      this.held = queue;
+      return;
+    }
     this.start(queue);
+  }
+
+  hold() {
+    this.holds += 1;
+    if (this.holds > 1) return;
+    const queue = this.current ? [this.current.picture, ...this.queue] : this.queue;
+    this.halt();
+    this.held = queue.length > 0 ? queue : undefined;
+  }
+
+  release() {
+    if (this.holds === 0) return;
+    this.holds -= 1;
+    if (this.holds > 0) return;
+    const queue = this.held;
+    this.held = undefined;
+    if (queue) this.start(queue);
   }
 
   protected claimDrawings() {
@@ -119,6 +143,7 @@ export class DrawAhead {
 
   dispose() {
     this.halt();
+    this.held = undefined;
     this.reaches.clear();
     this.drawn.clear();
     this.listed.clear();
