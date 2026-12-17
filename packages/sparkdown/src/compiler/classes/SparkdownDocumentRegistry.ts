@@ -541,6 +541,15 @@ export class SparkdownDocumentRegistry {
     return true;
   }
 
+  holdsText(uri: string, changes: readonly TextDocumentContentChangeEvent[]) {
+    const document = this._syncedDocuments.get(uri);
+    if (!document || changes.length === 0 || changes.some((c) => "range" in c)) {
+      return false;
+    }
+    const text = document.getText();
+    return changes.every((c) => !("range" in c) && c.text.replace(NEWLINE_REGEX, "\n") === text);
+  }
+
   update(params: {
     textDocument: {
       uri: string;
@@ -561,6 +570,15 @@ export class SparkdownDocumentRegistry {
     const existingDocument = this._syncedDocuments.get(td.uri);
     if (existingDocument && existingDocument.version === td.version) {
       return false;
+    }
+    if (existingDocument && this.holdsText(td.uri, changes)) {
+      const state = this._documentStates.get(td.uri);
+      const current = state?.tree && state.treeVersion === existingDocument.version;
+      existingDocument.update([], td.version);
+      if (current) {
+        state.treeVersion = td.version;
+      }
+      return true;
     }
     let syncedDocument =
       this._syncedDocuments.get(td.uri) ||
