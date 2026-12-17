@@ -2,9 +2,7 @@
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler/classes/SparkdownCompiler";
 import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/classes/SparkdownDocumentRegistry";
 import { beforeAll, describe, expect, it } from "vitest";
-import { type CompletionItem } from "vscode-languageserver";
 import { getHover } from "../../src/utils/providers/getHover";
-import { complete } from "./completionHarness";
 
 const MAIN = "file:///proj/main.sd";
 
@@ -38,190 +36,24 @@ beforeAll(() => {
   program = compile(`${DEFS}${SCENE}`);
 }, 60_000);
 
-const styled = (body: string) => `${DEFS}
-style text {
-${body}
+describe("hovering an attribute selector block in a style (#2805)", () => {
+  const SOURCE = `${DEFS}
+define style.text {
+  (#variant=left) { opacity = 1 }
+  (#speaker=bunny) { opacity = 1 }
+  (#tooltip=hint) { opacity = 1 }
+  ([data-variant=right]) { opacity = 1 }
+  ([variant=right]) { opacity = 1 }
+  ([type=submit]) { opacity = 1 }
+  ([data-variant=LEFT i]) { opacity = 1 }
+  ([data-speaker="Bunny"i]) { opacity = 1 }
+  ([variant=shout i]) { opacity = 1 }
+  ([data-variant=right s]) { opacity = 1 }
+  ([data-tooltip="Say \\"hi\\""]) { opacity = 1 }
+  ([data-tooltip='it\\'s' i]) { opacity = 1 }
+  (#tooltip="Say \\"so\\"") { opacity = 1 }
 }
 ${SCENE}`;
-
-const completeIn = (body: string, trigger?: string) => complete(styled(body), { program, trigger });
-
-const accepted = (body: string, item: CompletionItem) => {
-  const text = styled(body).replace("@1", "");
-  const edit = item.textEdit as {
-    range: { start: { line: number; character: number }; end: { line: number; character: number } };
-    newText: string;
-  };
-  const lines = text.split("\n");
-  const at = (p: { line: number; character: number }) =>
-    lines.slice(0, p.line).reduce((n, l) => n + l.length + 1, 0) + p.character;
-  return text.slice(0, at(edit.range.start)) + edit.newText.replace(/\$\d/g, "") + text.slice(at(edit.range.end));
-};
-
-describe("completing attribute selector blocks in a style (#2805)", () => {
-  it.each(["  #@1", "  #var@1", "  @hovered {\n    #@1\n  }"])("offers the selectable props after # in %j", (body) => {
-    const { labels } = completeIn(body, "#");
-    expect(labels).toEqual(expect.arrayContaining(["#variant", "#speaker", "#tooltip"]));
-  });
-
-  it("writes the prop's selector block at the #", () => {
-    const body = "  #var@1";
-    const item = completeIn(body, "#").items.find((i) => i.label === "#variant")!;
-    expect(item.documentation).toMatchObject({ value: expect.stringContaining("`#variant=name`") });
-    expect(accepted(body, item)).toBe(styled("  #variant= {  }").replace("@1", ""));
-  });
-
-  it("writes a boolean prop's block with no value", () => {
-    const body = "  #dis@1";
-    const item = completeIn(body, "#").items.find((i) => i.label === "#disabled")!;
-    expect(accepted(body, item)).toBe(styled("  #disabled {  }"));
-  });
-
-  it.each(["  [@1", "  [data-@1"])("offers the attributes the props write after [ in %j", (body) => {
-    const { labels } = completeIn(body, "[");
-    expect(labels).toEqual(expect.arrayContaining(["[data-variant]", "[data-speaker]", "[data-tooltip]", "[aria-busy]"]));
-  });
-
-  it("writes the attribute's selector block at the [", () => {
-    const body = "  [@1";
-    const item = completeIn(body, "[").items.find((i) => i.label === "[data-speaker]")!;
-    expect(accepted(body, item)).toBe(styled("  [data-speaker=] {  }"));
-  });
-
-  it("writes the block on the key's line when the next line opens a brace, which is not the key's body", () => {
-    const nextLine = (compile(styled("  #variant=left\n  {\n    opacity = 1\n  }")).context as any).style.text;
-    expect(nextLine["#variant=left"]).toBeUndefined();
-    expect(nextLine["0"]).toBe("#variant=left");
-    const sameLine = (compile(styled("  #variant=left {\n    opacity = 1\n  }")).context as any).style.text;
-    expect(sameLine["#variant=left"]).toEqual({ opacity: "1" });
-    const body = "  #var@1\n  {\n    opacity = 1\n  }";
-    const item = completeIn(body, "#").items.find((i) => i.label === "#variant")!;
-    expect(accepted(body, item)).toBe(styled("  #variant= {  }\n  {\n    opacity = 1\n  }"));
-  });
-
-  it.each([
-    ["  [data-sp@1]", "[", "[data-speaker]", "  [data-speaker=]"],
-    ["  #var@1 }", "#", "#variant", "  #variant= }"],
-    ["  [data-sp@1] }", "[", "[data-speaker]", "  [data-speaker=] }"],
-    ["  #dis@1; opacity = 1", "#", "#disabled", "  #disabled; opacity = 1"],
-    ["  #var@1, opacity = 1", "#", "#variant", "  #variant=, opacity = 1"],
-    ["  #dis@1 -- keep this note", "#", "#disabled", "  #disabled -- keep this note"],
-    ["  [data-sp@1] // keep this note", "[", "[data-speaker]", "  [data-speaker=] // keep this note"],
-    ["  #var@1 -- a { brace", "#", "#variant", "  #variant= -- a { brace"],
-    ["  #var@1; x = { 1 }", "#", "#variant", "  #variant=; x = { 1 }"],
-    ["  @hovered { #dis@1 } @hide { opacity = 0 }", "#", "#disabled", "  @hovered { #disabled } @hide { opacity = 0 }"],
-    ["  @hovered { [dis@1] } @hide { opacity = 0 }", "[", "[disabled]", "  @hovered { [disabled] } @hide { opacity = 0 }"],
-    ["  #var@1 { opacity = 1 }", "#", "#variant", "  #variant= { opacity = 1 }"],
-    ["  #var@1 @hovered { opacity = 1 }", "#", "#variant", "  #variant= @hovered { opacity = 1 }"],
-    ["  #var@1, #variant=right { opacity = 1 }", "#", "#variant", "  #variant=, #variant=right { opacity = 1 }"],
-    ['  #var@1 [title="a -- b"] { opacity = 1 }', "#", "#variant", '  #variant= [title="a -- b"] { opacity = 1 }'],
-    ["  #var@1 [title='a // b'] { opacity = 1 }", "#", "#variant", "  #variant= [title='a // b'] { opacity = 1 }"],
-    ['  #var@1 [title="a;b"] { opacity = 1 }', "#", "#variant", '  #variant= [title="a;b"] { opacity = 1 }'],
-    ["  #dis@1 .foo--bar { opacity = 1 }", "#", "#disabled", "  #disabled .foo--bar { opacity = 1 }"],
-    ["  [dis@1] .foo--bar { opacity = 1 }", "[", "[disabled]", "  [disabled] .foo--bar { opacity = 1 }"],
-    ["  #dis@1 .a//b { opacity = 1 }", "#", "#disabled", "  #disabled .a//b { opacity = 1 }"],
-    ["  #var@1 @has([title='}']) { opacity = 1 }", "#", "#variant", "  #variant= @has([title='}']) { opacity = 1 }"],
-    ["  #var@1iant=left { opacity = 1 }", "#", "#variant", "  #variant=left { opacity = 1 }"],
-    ["  #sp@1=bunny { opacity = 1 }", "#", "#speaker", "  #speaker=bunny { opacity = 1 }"],
-    ["  #dis@1 { opacity = 1 }", "#", "#disabled", "  #disabled { opacity = 1 }"],
-    ["  [data-sp@1] { opacity = 1 }", "[", "[data-speaker]", "  [data-speaker=] { opacity = 1 }"],
-    ["  [data-sp@1eaker=bunny] { opacity = 1 }", "[", "[data-speaker]", "  [data-speaker=bunny] { opacity = 1 }"],
-    ["  [dis@1] { opacity = 1 }", "[", "[disabled]", "  [disabled] { opacity = 1 }"],
-    ["  [data-sp@1 = bunny] { opacity = 1 }", "[", "[data-speaker]", "  [data-speaker = bunny] { opacity = 1 }"],
-    ["  [data-sp@1 ] { opacity = 1 }", "[", "[data-speaker]", "  [data-speaker= ] { opacity = 1 }"],
-    ["  [data-sp@1 ]", "[", "[data-speaker]", "  [data-speaker= ]"],
-  ])("accepting in %j writes one block per key and leaves the text after the caret", (body, trigger, label, expected) => {
-    const item = completeIn(body, trigger).items.find((i) => i.label === label)!;
-    const result = accepted(body, item);
-    expect(result).toBe(styled(expected));
-    const caretLine = body.slice(0, body.indexOf("@1")).split("\n").length - 1;
-    const before = body.replace("@1", "").split("\n")[caretLine]!;
-    const after = body.slice(body.indexOf("@1") + 2).split("\n")[0]!;
-    const nameRest = /^[\p{L}\p{N}_-]*/u.exec(after)![0];
-    const kept = /^\s*[~|^$*]?=/.test(after.slice(nameRest.length)) ? after.slice(nameRest.length) : after;
-    const resultLine = expected.split("\n")[caretLine]!;
-    expect(resultLine.endsWith(kept)).toBe(true);
-    const braces = (line: string) => line.split("{").length - 1;
-    expect(braces(resultLine)).toBe(braces(before) + (after.trim() ? 0 : 1));
-  });
-
-  const REMAINDERS = [
-    ["empty", "  ", ""],
-    ["spaces", "  ", "   "],
-    ["a tab", "  ", "\t"],
-    ["a body", "  ", " { opacity = 1 }"],
-    ["a comment", "  ", " -- a note"],
-    ["a slash comment", "  ", " // a note"],
-    ["a next entry", "  ", "; opacity = 1"],
-    ["a sibling block", "  @hovered { ", " } @hide { opacity = 0 }"],
-    ["a selector list", "  ", ", #variant=right { opacity = 1 }"],
-    ["a quoted brace", "  ", ' [title="a { b"] { opacity = 1 }'],
-    ["a quoted comment marker", "  ", " [title='a -- b'] { opacity = 1 }"],
-    ["a class name with hyphens", "  ", " .foo--bar { opacity = 1 }"],
-    ["a closing bracket", "  ", "]"],
-  ] as const;
-
-  const edited = (opener: "#" | "[", prefix: string, remainder: string) => {
-    const typed = opener === "#" ? "#var" : "[data-sp";
-    const label = opener === "#" ? "#variant" : "[data-speaker]";
-    const body = `${prefix}${typed}@1${remainder}`;
-    const item = completeIn(body, opener).items.find((i) => i.label === label)!;
-    const edit = item.textEdit as {
-      range: { start: { character: number }; end: { character: number } };
-      newText: string;
-    };
-    const caret = prefix.length + typed.length;
-    return { newText: edit.newText, from: caret - edit.range.start.character, to: edit.range.end.character - caret };
-  };
-
-  it.each(REMAINDERS.flatMap(([name, prefix, remainder]) => (["#", "["] as const).map((opener) => [opener, name, prefix, remainder] as const)))(
-    "after %s with %s after the caret, writes a body only for a blank remainder",
-    (opener, _name, prefix, remainder) => {
-      const { newText, to } = edited(opener, prefix, remainder);
-      expect(newText.includes("{")).toBe(remainder.trim() === "");
-      expect(to).toBe(0);
-    },
-  );
-
-  it.each(["#", "["] as const)("after %s, writes the same edit for every remainder that is not blank", (opener) => {
-    const results = REMAINDERS.filter(([, , remainder]) => remainder.trim()).map(([, prefix, remainder]) =>
-      JSON.stringify(edited(opener, prefix, remainder)),
-    );
-    expect(new Set(results).size).toBe(1);
-  });
-
-  it.each(["  #variant=@1", "  #variant=sh@1", "  [data-variant=@1", "  [data-variant=@1]"])("offers the script's variants in %j", (body) => {
-    const { items, labels } = completeIn(body, "=");
-    expect(labels).toEqual(expect.arrayContaining(["left", "shout"]));
-    expect(labels).not.toContain("#variant");
-    expect(items.find((item) => item.label === "shout")?.labelDetails?.description).toBe("variant");
-  });
-
-  it.each(["  #speaker=@1", "  [data-speaker=b@1"])("offers the characters' define names in %j", (body) => {
-    const { labels } = completeIn(body, "=");
-    expect(labels).toEqual(expect.arrayContaining(["bunny", "raffles"]));
-  });
-
-  it("offers no selector block in a property's value", () => {
-    const { labels } = completeIn("  text-color = #@1", "#");
-    expect(labels).not.toContain("#variant");
-  });
-});
-
-describe("hovering an attribute selector block in a style (#2805)", () => {
-  const SOURCE = styled(`  #variant=left { opacity = 1 }
-  #speaker=bunny { opacity = 1 }
-  #tooltip=hint { opacity = 1 }
-  [data-variant=right] { opacity = 1 }
-  [variant=right] { opacity = 1 }
-  [type=submit] { opacity = 1 }
-  [data-variant=LEFT i] { opacity = 1 }
-  [data-speaker="Bunny"i] { opacity = 1 }
-  [variant=shout i] { opacity = 1 }
-  [data-variant=right s] { opacity = 1 }
-  [data-tooltip="Say \\"hi\\""] { opacity = 1 }
-  [data-tooltip='it\\'s' i] { opacity = 1 }
-  #tooltip="Say \\"so\\"" { opacity = 1 }`);
 
   const hoverOn = async (word: string) => {
     const documents = new SparkdownDocumentRegistry(["references"]);

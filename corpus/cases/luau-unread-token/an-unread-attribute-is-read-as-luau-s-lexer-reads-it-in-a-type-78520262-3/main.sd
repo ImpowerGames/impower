@@ -1,0 +1,6 @@
+function f()
+  b = @5
+end
+
+scene start
+end

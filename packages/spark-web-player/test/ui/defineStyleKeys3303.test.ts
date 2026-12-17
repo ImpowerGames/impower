@@ -9,7 +9,7 @@ const BREAKPOINTS = { sm: 640 };
 const KEYS = [
   "> text",
   "@hovered",
-  "& >> :where(#data-ui-handler)",
+  "& >> :where(#data_ui_handler)",
   "@hovered @before, @focused @before",
   "@screen_size(sm)",
   "@theme(dark)",
@@ -33,25 +33,25 @@ const compiledStyle = (text: string) => {
 const css = (style: Record<string, unknown>) =>
   getStyleContent({ card: style }, { breakpoints: BREAKPOINTS, theme: new Set<string>() });
 
-const keywordStyle = (key: string) => `style card {\n  ${key} { opacity = 0.5 }\n}\n`;
+const bracketStyle = (key: string) => `define style.card {\n  ["${key}"] = { opacity = "0.5" }\n}\n`;
 
 const defineStyle = (key: string) => `define style.card {\n  (${key}) { opacity = "0.5" }\n}\n`;
 
-describe("a parenthesised key in `define style.NAME` writes the CSS its header writes in a style block (I-3303)", () => {
+describe("a parenthesised key in `define style.NAME` writes the CSS its bracket key writes (I-3303)", () => {
   for (const key of KEYS) {
     it(`(${key})`, () => {
-      const keyword = compiledStyle(keywordStyle(key));
+      const bracket = compiledStyle(bracketStyle(key));
       const define = compiledStyle(defineStyle(key));
-      expect(define).toEqual(keyword);
+      expect(define).toEqual(bracket);
       const written = css(define);
       expect(written).toContain("0.5");
-      expect(written).toEqual(css(keyword));
+      expect(written).toEqual(css(bracket));
     });
   }
 
-  it("every key in one define writes the CSS the same keys write in one style block", () => {
-    const keyword = compiledStyle(`style card {\n${KEYS.map((key) => `  ${key} { opacity = 0.5 }`).join("\n")}\n}\n`);
+  it("every key in one define writes the CSS the same keys write as bracket keys", () => {
+    const bracket = compiledStyle(`define style.card {\n${KEYS.map((key) => `  ["${key}"] = { opacity = "0.5" }`).join("\n")}\n}\n`);
     const define = compiledStyle(`define style.card {\n${KEYS.map((key) => `  (${key}) { opacity = "0.5" }`).join("\n")}\n}\n`);
-    expect(css(define)).toEqual(css(keyword));
+    expect(css(define)).toEqual(css(bracket));
   });
 });

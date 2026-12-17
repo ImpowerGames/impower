@@ -1,0 +1,10 @@
+define box {
+  speed: 2
+}
+
+-> start
+scene start
+  S {box.speed}
+  fin
+
+end

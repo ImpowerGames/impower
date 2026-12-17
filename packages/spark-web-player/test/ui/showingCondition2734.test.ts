@@ -151,7 +151,7 @@ describe("@showing(name) compiles to a mark on the game's root (#2734)", () => {
     test.each([
       ["@hovered", "@showing(action)"],
       ["icon", "@showing(action)"],
-      ["@screen-size(sm)", "@showing(action)"],
+      ["@screen_size(sm)", "@showing(action)"],
     ])("under %s, %s writes its rule", (outer, inner) => {
       for (const css of [styled(outer, inner), previewed(outer, inner)]) {
         expect(css).toContain("data-showing~=");

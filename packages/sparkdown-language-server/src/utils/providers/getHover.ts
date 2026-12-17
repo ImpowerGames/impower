@@ -229,18 +229,14 @@ const getStyleValueHover = (
     return null;
   }
   const stack = getStack<SparkdownNodeName>(tree, document.offsetAt(position), 1);
-  const value = stack.find((node) => node.name === "StylingValue");
-  const property = stack.find((node) => node.name === "LuauStructBlockProperty");
-  const defineCursor =
-    !value && stack.some((node) => node.name === "LuauDefine")
-      ? configCursorAt(tree, document.offsetAt(position), (from, to) => document.read(from, to))
-      : null;
-  const defineKey = defineCursor?.reading.kind === "style" ? defineCursor.value?.key : undefined;
-  if ((!value || !property) && !defineKey) {
+  const defineCursor = stack.some((node) => node.name === "LuauDefine")
+    ? configCursorAt(tree, document.offsetAt(position), (from, to) => document.read(from, to))
+    : null;
+  const key = defineCursor?.reading.kind === "style" ? defineCursor.value?.key : undefined;
+  if (!key) {
     return null;
   }
-  const key = defineKey ?? /^\s*([\w-]+)\s*=\s*$/.exec(document.read(property!.from, value!.from))?.[1];
-  const description = key ? getStyleValueDescription(key, word) : undefined;
+  const description = getStyleValueDescription(key, word);
   if (!description) {
     return null;
   }

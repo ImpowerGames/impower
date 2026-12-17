@@ -67,12 +67,9 @@ const hoverAt = async (text: string, needle: string, offsetInNeedle: number) => 
 };
 
 describe("property names complete inside `define style.NAME { … }` (I-3303)", () => {
-  it("a body line offers the property names a style body offers", () => {
-    const keyword = labels("style card {\n  te|\n}\n");
-    expect(keyword).toContain("text_align");
+  it("a body line offers the style property names", () => {
     expect(labels("define style.card {\n  |\n}\n")).toContain("text_align");
-    const define = labels("define style.card {\n  te|\n}\n");
-    expect(define).toEqual(expect.arrayContaining(keyword.filter((label) => !label.startsWith("@"))));
+    expect(labels("define style.card {\n  te|\n}\n")).toEqual(expect.arrayContaining(["text_align", "text_color", "text_size"]));
   });
 
   it("a nested block offers the property names of that block", () => {
@@ -142,8 +139,8 @@ describe("value completion inside `define style.NAME { … }` inserts quoted val
     expect(accept(open, itemAt(open, "center")).text).toBe("define style.card {\n  text_align = 'center'\n}\n");
   });
 
-  it("`stack` in `define stream.NAME` offers the values `stack` offers in a stream body, in quotes", () => {
-    expect(labels("stream phone {\n  stack = |\n}\n")).toEqual(expect.arrayContaining(["top", "bottom"]));
+  it("`stack` in `define stream.NAME` offers its values, in quotes", () => {
+    expect(labels("define stream.phone {\n  stack = |\n}\n")).toEqual(expect.arrayContaining(["top", "bottom"]));
     const source = "define stream.phone {\n  stack = |\n}\n";
     expect(accept(source, itemAt(source, "bottom")).text).toBe('define stream.phone {\n  stack = "bottom"\n}\n');
   });
@@ -156,16 +153,12 @@ describe("value completion inside `define style.NAME { … }` inserts quoted val
 });
 
 describe("selector parts complete inside a parenthesised key (I-3303)", () => {
-  it("`(#` offers the props a `#` key offers in a style body", () => {
-    const keyword = labels("style card {\n  #|\n}\n");
-    expect(keyword.length).toBeGreaterThan(0);
-    expect(labels("define style.card {\n  (#|\n}\n")).toEqual(expect.arrayContaining(keyword));
+  it("`(#` offers the selectable props", () => {
+    expect(labels("define style.card {\n  (#|\n}\n")).toEqual(expect.arrayContaining(["#variant", "#speaker", "#tooltip"]));
   });
 
-  it("`(@` offers the states an `@` key offers in a style body", () => {
-    const keyword = labels("style card {\n  @|\n}\n");
-    expect(keyword.length).toBeGreaterThan(0);
-    expect(labels("define style.card {\n  (@|\n}\n")).toEqual(expect.arrayContaining(keyword));
+  it("`(@` offers states", () => {
+    expect(labels("define style.card {\n  (@|\n}\n")).toEqual(expect.arrayContaining(["@hovered", "@focused"]));
   });
 
   it("a state chosen inside `(` closes the rule, and before a written `)` it is inserted alone", () => {
@@ -287,11 +280,6 @@ describe("a picture name completes in quotes after `image =` in `define style.NA
     expect(double).toContain("shape");
     expect(options("define style.card {\n  image = 'ui_box:@0'\n}\n")).toEqual(double);
   });
-
-  it("the keyword form keeps the bare name", () => {
-    const source = "style card {\n  image = |\n}\n";
-    expect(accept(source, pictureItem(source, "ui_box")).text).toBe("style card {\n  image = ui_box\n}\n");
-  });
 });
 
 const EYES_SVG = `<svg xmlns="http://www.w3.org/2000/svg">
@@ -363,10 +351,8 @@ describe("`@showing`, `@variant` and `@speaker` in a define of another kind are 
 });
 
 describe("`define morph.NAME` completes while it is being written (I-3303)", () => {
-  it("an unclosed body offers the fields the keyword form's unclosed body offers", () => {
-    const keyword = labels("morph blink {\n  |");
-    expect(keyword).toContain("method");
-    expect(labels("define morph.blink {\n  |")).toEqual(keyword);
+  it("an unclosed body offers the morph's fields", () => {
+    expect(labels("define morph.blink {\n  |")).toContain("method");
   });
 
   it("a value with `}` on the same line is offered and inserted in quotes", () => {
@@ -638,30 +624,24 @@ describe("comments, bracket keys, quoted items and unclosed tables read as the c
 });
 
 describe("formatting keeps a parenthesised key as written (I-3303)", () => {
-  it("spaces inside a selector key's parentheses stay, as they do in a style block's key", () => {
-    const keyword = formatSource('style card {\n  @screen_size( sm ) { corner = 4px }\n}\n');
-    expect(keyword).toContain("@screen_size( sm )");
+  it("spaces inside a selector key's parentheses stay", () => {
     const define = formatSource('define style.card {\n  (@screen_size( sm )) { corner = "4px" }\n}\n');
     expect(define).toContain("(@screen_size( sm ))");
   });
 });
 
-describe("morph completion reads define-form morphs as it reads keyword ones (I-3303)", () => {
+describe("morph completion reads a define-form parent's trigger (I-3303)", () => {
   const offered = (base: string[], child: string[]) =>
     labels([...base, ...child, ""].join("\n"))
       .filter((label) => label === "offset" || label === "state")
       .sort();
 
   it("a child of a change-triggered parent is offered the parent's keyframe fields", () => {
-    const keyword = offered(
-      ["morph base {", "  timing { trigger = change }", "}"],
-      ["morph child as base {", "  keyframes {", "    {", "      |", "    }", "  }", "}"],
-    );
     const define = offered(
       ["define morph.base {", '  timing { trigger = "change" }', "}"],
       ["define morph.child as base {", "  keyframes {", "    {", "      |", "    }", "  }", "}"],
     );
-    expect(define).toEqual(keyword);
+    expect(define).toEqual(["offset", "state"]);
   });
 });
 

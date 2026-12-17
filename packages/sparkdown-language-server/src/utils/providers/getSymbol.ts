@@ -101,8 +101,6 @@ export const getSymbol = (
         n.name === "LuauDefineKindName" ||
         n.name === "LuauNewKindName" ||
         n.name === "LuauNewClassName" ||
-        n.name === "StylingDeclarationScalarPropertyName" ||
-        n.name === "DeclarationScalarPropertyKey" ||
         n.name === "BuiltinComponentName" ||
         n.name === "CustomComponentName" ||
         n.name === "LuauSparkleElementName" ||
@@ -114,7 +112,6 @@ export const getSymbol = (
         n.name === "LuauKeyframeSelector" ||
         n.name === "SelectorStateName" ||
         n.name === "LuauVariableName" ||
-        n.name === "TypeName" ||
         n.name === "DialogueCharacterName" ||
         n.name === "DialogueCharacterSpeaker" ||
         n.name === "AssetCommandFileName" ||

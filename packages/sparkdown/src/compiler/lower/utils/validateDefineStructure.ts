@@ -4,13 +4,8 @@ import { ErrorType, type SourceMetadata } from "../../../runtime/Error";
 import type { InkDiagnostic } from "../../classes/annotators/CompilationAnnotator";
 import type { LowerContext } from "../context";
 import { findChildByName } from "./alternatorArms";
-import { UNREAD_TOKENS } from "../../utils/unreadTokens";
-import { DEFINE_MEMBERS } from "../../utils/defineStatement";
-import { nodeNameSet } from "../../utils/nodeNameSet";
-import { defineBody, defineHeader, isConfigDefineKind, isWithDefine, OWN_KEYWORD_KINDS } from "../../utils/defineParts";
+import { defineBody, defineHeader, OWN_KEYWORD_KINDS } from "../../utils/defineParts";
 import { blockIsClosed } from "./structBodyEntries";
-
-const SEPARATORS = nodeNameSet(["LuauCommaSeparator", "LuauSemicolonSeparator"]);
 
 const TRIVIA = new Set([
   "Newline",
@@ -115,109 +110,13 @@ export function validateDefineStructure(
       ),
     ];
   }
-  if (!isWithDefine(node)) {
-    const withWord = withWordOnHeaderLine(content, ctx, onHeaderLine);
-    if (namedHeader && withWord) {
-      return validateUnreadWithHeader(node, ctx, headerLine, error, onHeaderLine, namedHeader, withWord);
-    }
-    return validateBraceDefine(node, ctx, headerLine, error, onHeaderLine);
-  }
-
-  const begin = findChildByName(node, "LuauDefine_begin");
-  const header = begin
-    ? (getDescendent("LuauDefineNameAndInheritance", begin) ?? null)
-    : null;
-  const endNode = findChildByName(node, "LuauDefine_end");
-  const hasEnd = !!endNode && !!getDescendent("LuauEndKeyword", endNode);
-  const diagnostics: InkDiagnostic[] = [];
-  const parentNode = header ? getDescendent("LuauDefineParentName", header) : null;
-  const parentType = parentNode ? ctx.read(parentNode.from, parentNode.to).trim() : "";
-  const nameNode = header ? getDescendent("LuauDefineName", header) : null;
-  const withKeyword = begin ? getDescendent("LuauWithKeyword", begin) : null;
-  if (header && withKeyword && getDescendent("LuauDefineKindName", header)) {
-    return [
-      error(
-        `A define that names its kind takes its body in braces: ${BRACE_FORM}.`,
-        withKeyword.from,
-        withKeyword.to,
-      ),
-    ];
-  }
-  if (
-    nameNode &&
-    parentNode &&
-    header &&
-    getDescendent("LuauInheritanceMissingAs", header)
-  ) {
-    const name = ctx.read(nameNode.from, nameNode.to);
-    diagnostics.push(
-      error(
-        `This define header is missing \`as\` between \`${name}\` and \`${parentType}\`: \`define ${name} as ${parentType} with\`.`,
-        nameNode.from,
-        parentNode.to,
-      ),
-    );
-  }
-  let rest = header ? (content?.firstChild ?? null) : null;
-  while (rest && isTrivia(rest)) rest = rest.nextSibling;
-  if (
-    header &&
-    rest &&
-    onHeaderLine(rest.from) &&
-    UNREAD_TOKENS.has(rest.name)
-  ) {
-    const readable = lineTextSpan(headerLine.from, header.to, ctx) ?? headerLine;
-    return [
-      ...diagnostics,
-      error(
-        `This define cannot be read past \`${readable.text}\`.`,
-        readable.from,
-        readable.to,
-      ),
-    ];
-  }
-
-  const kindError = structKeywordKind(parentNode ?? null, ctx, error, true);
-  if (kindError) diagnostics.push(kindError);
-  if (!hasEnd) diagnostics.push(error(MISSING_END, headerLine.from, headerLine.to));
-  if (!content || !header) return diagnostics;
-
-  let child = content.firstChild;
-  while (child && isTrivia(child)) child = child.nextSibling;
-  if (!child) return diagnostics;
-  const separator = SEPARATORS.has(child.name)
-    ? lineTextSpan(child.from, child.to, ctx)
-    : null;
-  if (separator && onHeaderLine(separator.from)) {
-    diagnostics.push(
-      error(
-        `Unexpected \`${separator.text}\` after \`with\` in the define header. Remove it.`,
-        separator.from,
-        separator.to,
-      ),
-    );
-    return diagnostics;
-  }
-  const afterWith = DEFINE_MEMBERS.has(child.name)
-    ? null
-    : lineTextSpan(child.from, content.to, ctx);
-  if (afterWith && onHeaderLine(afterWith.from)) {
-    diagnostics.push(
-      error(
-        `Unexpected \`${afterWith.text}\` after \`with\` in the define header.`,
-        afterWith.from,
-        afterWith.to,
-      ),
-    );
-  }
-  return diagnostics;
+  return validateBraceDefine(node, ctx, headerLine, error, onHeaderLine);
 }
 
 function structKeywordKind(
   node: SyntaxNode | null,
   ctx: LowerContext,
   error: DefineError,
-  withForm: boolean,
 ): InkDiagnostic | null {
   if (!node) return null;
   const type = ctx.read(node.from, node.to).trim();
@@ -228,82 +127,7 @@ function structKeywordKind(
       node.to,
     );
   }
-  if (withForm && isConfigDefineKind(type)) {
-    return error(
-      `${capitalizedArticle(type)} ${type} is declared as \`define ${type}.NAME { … }\`.`,
-      node.from,
-      node.to,
-    );
-  }
   return null;
-}
-
-function withWordOnHeaderLine(
-  content: SyntaxNode | null,
-  ctx: LowerContext,
-  onHeaderLine: (pos: number) => boolean,
-): SyntaxNode | null {
-  for (let child = content?.firstChild ?? null; child && onHeaderLine(child.from); child = child.nextSibling) {
-    if (child.name === "LuauDefineBody") return null;
-    if (!isTrivia(child) && ctx.read(child.from, child.to) === "with") return child;
-  }
-  return null;
-}
-
-const MISSING_END =
-  "Define is missing its closing `end` keyword. Without it, every line up to the next `scene`, `branch` or the end of the file is read as part of this define.";
-
-function validateUnreadWithHeader(
-  node: SyntaxNode,
-  ctx: LowerContext,
-  headerLine: { from: number; to: number; text: string },
-  error: DefineError,
-  onHeaderLine: (pos: number) => boolean,
-  header: SyntaxNode,
-  withWord: SyntaxNode,
-): InkDiagnostic[] {
-  const content = findChildByName(node, "LuauDefine_content");
-  const endNode = findChildByName(node, "LuauDefine_end");
-  const hasEnd = !!endNode && !!getDescendent("LuauEndKeyword", endNode);
-  let first = content?.firstChild ?? null;
-  let comment: SyntaxNode | null = null;
-  while (first && isTrivia(first)) {
-    if (!TRIVIA.has(first.name)) comment = first;
-    first = first.nextSibling;
-  }
-  if (first && onHeaderLine(first.from) && UNREAD_TOKENS.has(first.name) && first.from === header.to) {
-    const readable = lineTextSpan(headerLine.from, header.to, ctx) ?? headerLine;
-    return [error(`This define header cannot be read past \`${readable.text}\`. ${NAME_RULE}`, readable.from, readable.to)];
-  }
-  const diagnostics: InkDiagnostic[] = [];
-  const kindError = structKeywordKind(getDescendent("LuauDefineParentName", header) ?? null, ctx, error, true);
-  if (kindError) diagnostics.push(kindError);
-  if (!hasEnd) diagnostics.push(error(MISSING_END, headerLine.from, headerLine.to));
-  if (!first) return diagnostics;
-  for (let sibling: SyntaxNode | null = first; sibling && sibling.from < withWord.from; sibling = sibling.nextSibling) {
-    if (isTrivia(sibling) && !TRIVIA.has(sibling.name)) comment = sibling;
-  }
-  const commentText = comment && onHeaderLine(comment.from) ? lineTextSpan(comment.from, comment.to, ctx) : null;
-  const asWord = first.resolveInner(first.from, 1);
-  const parent =
-    asWord.from === first.from && ctx.read(asWord.from, asWord.to) === "as"
-      ? lineTextSpan(asWord.to, withWord.from, ctx)
-      : null;
-  if (commentText) {
-    diagnostics.push(
-      error(
-        `The comment \`${commentText.text}\` before \`with\` stops this define header from being read. Move the comment after \`with\`.`,
-        commentText.from,
-        commentText.to,
-      ),
-    );
-  } else if (parent) {
-    diagnostics.push(error(`\`${parent.text}\` cannot be an \`as\` parent. ${NAME_RULE}`, parent.from, parent.to));
-  } else {
-    const unexpected = lineTextSpan(first.from, withWord.to, ctx);
-    if (unexpected) diagnostics.push(error(`Unexpected \`${unexpected.text}\` in the define header.`, unexpected.from, unexpected.to));
-  }
-  return diagnostics;
 }
 
 function unreadHeaderToken(define: SyntaxNode): SyntaxNode | null {
@@ -373,7 +197,7 @@ function validateBraceDefine(
     }
     return [error(`A define's body goes in braces: ${BRACE_FORM}.`, headerLine.from, headerLine.to)];
   }
-  const kindError = structKeywordKind(kindNode, ctx, error, false) ?? structKeywordKind(parentNode, ctx, error, false);
+  const kindError = structKeywordKind(kindNode, ctx, error) ?? structKeywordKind(parentNode, ctx, error);
   if (kindError) diagnostics.push(kindError);
   if (parentNode && !kindNode && nameNode) {
     diagnostics.push(

@@ -4,8 +4,7 @@ import type { LowerContext } from "../lower/context";
 import type {
   SourceSpan,
   StructSource,
-} from "../lower/lowerers/lowerStructBodyTyped";
-import { findChildByName } from "../lower/utils/alternatorArms";
+} from "../lower/lowerers/structSource";
 import { findKeywordNodes } from "../utils/findKeywordNodes";
 import { getContextEntry } from "../utils/getContextEntry";
 import {
@@ -17,7 +16,7 @@ import {
 import { ambiguousSpeechMorphs } from "../../morph/channel";
 import type { MorphProgramChannel } from "../../morph/types";
 import { isChangeMorph, parseMorphQualifiedState, withoutMorphOwnFields } from "./morphSchema";
-import { plainPoseStates, poseStateProblems, readMorphBody, type MorphIssue } from "./readMorphBody";
+import { plainPoseStates, poseStateProblems, type MorphBody, type MorphIssue } from "./readMorphBody";
 import { validateMorphDeclaration, type MorphDeclaration } from "./validateMorph";
 import { configDefineKind } from "../utils/defineParts";
 import { readConfigDefine } from "../lower/lowerers/configDefineReading";
@@ -51,7 +50,7 @@ export function findMorphNodes(tree: Tree, text: string): SyntaxNode[] {
     tree,
     text,
     MORPH_WORDS,
-    (node) => node.name === "LuauMorph" || (node.name === "LuauDefine" && configDefineKind(node, read) === "morph"),
+    (node) => node.name === "LuauDefine" && configDefineKind(node, read) === "morph",
   );
   morphNodesByTree.set(tree, { text, nodes });
   return nodes;
@@ -62,7 +61,7 @@ export interface WrittenMorph {
   node: SyntaxNode;
   name: string;
   nameNode: SyntaxNode | null;
-  own: ReturnType<typeof readMorphBody>;
+  own: MorphBody;
   unread: boolean;
 }
 
@@ -221,17 +220,11 @@ export function readWrittenMorphs(scripts: readonly (MorphScript & { uri: string
     };
     for (const node of findMorphNodes(script.tree, script.read(0, script.tree.length))) {
       const nameNode = getDescendent("LuauDefineName", node);
-      let own: ReturnType<typeof readMorphBody>;
-      let unread = false;
-      if (node.name === "LuauDefine") {
-        const shared = readConfigDefine(node, script.read)!;
-        const read = lookup && shared.variables.length > 0 ? evaluateConfigDefine(shared.fields, "morph", ctx, { lookup }) : shared;
-        const variables = lookup ? unreadVariables(read.body, read.sources, script.read, lookup) : { unread: false, issues: [] };
-        unread = variables.unread;
-        own = { struct: read.body, sources: read.sources, issues: [...read.issues, ...variables.issues] };
-      } else {
-        own = readMorphBody(findChildByName(node, "LuauMorph_content"), ctx);
-      }
+      const shared = readConfigDefine(node, script.read)!;
+      const read = lookup && shared.variables.length > 0 ? evaluateConfigDefine(shared.fields, "morph", ctx, { lookup }) : shared;
+      const variables = lookup ? unreadVariables(read.body, read.sources, script.read, lookup) : { unread: false, issues: [] };
+      const unread = variables.unread;
+      const own: MorphBody = { struct: read.body, sources: read.sources, issues: [...read.issues, ...variables.issues] };
       morphs.push({
         uri: script.uri,
         node,
@@ -607,7 +600,7 @@ function fieldWarnings(
 function coverageIssues(
   name: string,
   nameSpan: { from: number; to: number },
-  own: ReturnType<typeof readMorphBody>,
+  own: MorphBody,
   effective: Record<string, unknown>,
   context: Context,
   images: ReturnType<typeof morphImages>,

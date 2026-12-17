@@ -197,7 +197,7 @@ variables:
   LUAU_RETURN_KEYWORDS: ["return"]
   LUAU_LOGICAL_KEYWORDS: ["and", "or", "not"]
   LUAU_MODULE_KEYWORDS: ["export"]
-  LUAU_FILE_SPARKDOWN_WORDS: ["define", "store", "layout", "style", "screen", "component", "animation", "theme", "framing", "morph", "stream"]
+  LUAU_FILE_SPARKDOWN_WORDS: ["define", "store", "layout", "screen", "component"]
   LUAU_MATCH_CASE_END_KEYWORDS: ["case", "else", "end"]
   LUAU_TERNARY_PRECEDING_KEYWORDS: (?:return|and|or|not|then|else|if|elseif|while|until|in)
   LUAU_UNTIL_CONDITION_END_KEYWORDS:
@@ -387,7 +387,7 @@ variables:
   LUAU_THEN_BEHIND: (?:{{LUAU_NAME_START_BEHIND}}then|/[dgimsuvy]{1,8}then)
   LUAU_GLUED_THEN_BEHIND: (?:{{LUAU_GLUEABLE_OPERAND_END}}then)
   LUAU_STATEMENT_LINE_START: (?:(?:end|until|local|return|break|do|while|repeat|for){{LUAU_NAME_END}}|;|function{{WS}}+{{LUAU_IDENTIFIER}})
-  LUAU_LIST_LINE_START_STATEMENT: (?:{{LUAU_DECLARATION_STOP}}|{{LUAU_STATEMENT_LINE_START}}|then{{LUAU_NAME_END}}|[:][:]|(?:define|style|layout|screen|component|animation|theme|framing|morph|stream){{LUAU_NAME_END}}{{WS}}+{{LUAU_IDENTIFIER}})
+  LUAU_LIST_LINE_START_STATEMENT: (?:{{LUAU_DECLARATION_STOP}}|{{LUAU_STATEMENT_LINE_START}}|then{{LUAU_NAME_END}}|[:][:]|(?:define|layout|screen|component){{LUAU_NAME_END}}{{WS}}+{{LUAU_IDENTIFIER}})
   # lookaround: the `(?!…)` leaves the line to the rules that read on to
   # it: `LuauThenExpression` and `LuauTernaryExpression` read a line that
   # begins with `then`, `else` or `elseif`, `LuauLineContinuation` a
@@ -459,8 +459,6 @@ variables:
   # lookaround: LuauCompareOperator reads `==`.
   LUAU_SINGLE_EQUALS: =(?!=)
   LUAU_WORD: (?:[a-zA-Z_][a-zA-Z0-9_]*{{LUAU_NAME_AT_PART}}*{{LUAU_NAME_END}})
-  LUAU_SPARKLE_PROP_WORD_PART: (?:[-]{{LUAU_WORD}})
-  LUAU_SPARKLE_PROP_WORD: (?:(?:[-]{2})?{{LUAU_WORD}}{{LUAU_SPARKLE_PROP_WORD_PART}}*)
   LUAU_NAME_OR_CONSTANT: (?:(?:nil|true|false){{LUAU_NAME_END}}|{{LUAU_IDENTIFIER}})
   # lookaround: `LuauEscapeLine` refuses its `$` end at the spot where its
   # begin took the line break and the line's input ends. Both engines try the
@@ -708,32 +706,29 @@ variables:
   LUAU_FUNCTION_BODY_AT_SEMICOLON_OR_COMMENT: (?<={{LUAU_TYPE_END}}{{WS}}*)(?<!{{LUAU_FUNCTION_HEADER}}{{WS}}*)(?={{WS}}*(?:;|{{LUAU_COMMENT_START}}\[=*\[))
   LUAU_FUNCTION_BODY_AT_LINE_BREAK: (?<={{LUAU_TYPE_END}}){{WS}}*(?=\n)
   LUAU_FUNCTION_BODY_AT_LINE_START: ^(?!{{BEAT}}|{{WS}}*{{LUAU_NAME_START}}end{{LUAU_NAME_END}})(?={{WS}}*[\w"'`(\[{&\-@#:;.])
-  # lookaround: LuauMethodDefinition's end stops before an `end` that is the define's, reading the line ahead and leaving it unread for the define; the end's consuming alternative, which takes the method's own `end`, would take it if tried first. `\4` is the indentation of the method's header line and `\5` its first character (`_LUAU_LINE_INDENTATION_BEHIND_IN_GROUPS_4_AND_5_`); `\1` is the `with` of a method on a define's header line, empty for one that begins its line. At a line start `(?<=\1)` holds only for an empty `\1` and `(?<!\1)` only for a `with`, since the text behind a line start ends in a line break; `(?<=\2)` holds only for an empty `\2`, the `{` of a brace body the method opens right after (`_LUAU_AFTER_BRACE_BODY_OPEN_IN_GROUP_2_`), so neither alternative ends that method, whose define has no `end` and whose body's `}` ends it. For a method that begins its line the define's `end` is one written left of its indentation. For a header-line method it is one not deeper than the header line, where the define's own `end` stands: one at the line's start, or one whose indentation is not `\4` followed by more whitespace and begins with the same character as `\4`; its own `end` is any other, so one written deeper with other whitespace (six spaces under a tab) stays its own.
-  LUAU_METHOD_DEFINE_END_AHEAD: ^(?<=\1)(?<=\2)(?!\4)(?={{WS}}*end{{LUAU_NAME_END}})|^(?<!\1)(?!\4{{WS}})(?=\5{{WS}}*end{{LUAU_NAME_END}}|end{{LUAU_NAME_END}})
-  # lookaround: a method that begins its line also stops before a code line at its indentation (`\4`), the define's next member, read ahead so that the define reads it; the end's earlier alternatives have already taken an `end` there. Block comments that begin such a line are passed over (`LUAU_MEMBER_LINE_LEADING_COMMENTS`), so a method written after them (`--[[c]] g()`) opens. At a line start `(?<=\1)` holds only for an empty `\1`, and `(?<=\2)` only for an empty `\2`, as above, so no code line ends a header-line method or one that opens right after a brace body's `{`, whose body may begin at any indentation.
-  LUAU_METHOD_SAME_INDENT_CODE_LINE: ^(?<=\1)(?<=\2)(?=\4{{LUAU_MEMBER_LINE_LEADING_COMMENTS}}?(?:[^\s-]|[-][^-]))
+  # lookaround: LuauMethodDefinition's end stops before an `end` written left of the method's indentation, which belongs to a block around the define, reading the line ahead and leaving it unread; the end's consuming alternative, which takes the method's own `end`, would take it if tried first. `\3` is the indentation of the method's header line (`_LUAU_LINE_INDENTATION_BEHIND_IN_GROUPS_3_AND_4_`). At a line start `(?<=\1)` holds only for an empty `\1`, the `{` of a brace body the method opens right after (`_LUAU_AFTER_BRACE_BODY_OPEN_IN_GROUP_1_`), since the text behind a line start ends in a line break, so the alternative never ends that method, whose body's `}` ends it.
+  LUAU_METHOD_DEFINE_END_AHEAD: ^(?<=\1)(?!\3)(?={{WS}}*end{{LUAU_NAME_END}})
+  # lookaround: a method that begins its line also stops before a code line at its indentation (`\3`), the define's next member, read ahead so that the define's body reads it; the end's earlier alternatives have already taken an `end` there. Block comments that begin such a line are passed over (`LUAU_MEMBER_LINE_LEADING_COMMENTS`), so a method written after them (`--[[c]] g()`) opens. At a line start `(?<=\1)` holds only for an empty `\1`, as above, so no code line ends a method that opens right after a brace body's `{`, whose body may begin at any indentation.
+  LUAU_METHOD_SAME_INDENT_CODE_LINE: ^(?<=\1)(?=\3{{LUAU_MEMBER_LINE_LEADING_COMMENTS}}?(?:[^\s-]|[-][^-]))
   # lookaround: block comments of levels 0 to 8 at the start of a member line, each read to the close of its own level (`LUAU_EXACT_LEVEL_BLOCK_COMMENT`, as LuauBlockComment closes it); an `end` after them (`--[[c]] end`) is excluded because it is the method's own, and LuauMethodDefinition's consuming `end` alternative, which does not read past a comment, cannot take it first.
   LUAU_MEMBER_LINE_LEADING_COMMENTS: (?:{{LUAU_EXACT_LEVEL_BLOCK_COMMENT}}+(?!end{{LUAU_NAME_END}}))
-  # lookaround: a method's indentation is the whitespace its header line begins with, whatever stands between it and the method's name (block comments, a define's header), so the begin reads it behind the name, with its first character on its own; `(?:\S.*)?` and the lazy `*?` make the fourth group the line's whole leading whitespace and the fifth its first character in both engines, since JavaScript matches a lookbehind from its right end. The captures are the fourth and fifth groups of LuauMethodDefinition's begin.
-  _LUAU_LINE_INDENTATION_BEHIND_IN_GROUPS_4_AND_5_: (?<=^(({{WS}}?){{WS}}*?)(?:\S.*)?)
+  # lookaround: a method's indentation is the whitespace its header line begins with, whatever stands between it and the method's name (block comments, a brace body's `{`), so the begin reads it behind the name, with its first character on its own; `(?:\S.*)?` and the lazy `*?` make the third group the line's whole leading whitespace and the fourth its first character in both engines, since JavaScript matches a lookbehind from its right end. The captures are the third and fourth groups of LuauMethodDefinition's begin.
+  _LUAU_LINE_INDENTATION_BEHIND_IN_GROUPS_3_AND_4_: (?<=^(({{WS}}?){{WS}}*?)(?:\S.*)?)
   # lookaround: a method that opens right after a brace body's `{`
-  # (`define X { f()`) records that `{` in LuauMethodDefinition's second
+  # (`define X { f()`) records that `{` in LuauMethodDefinition's first
   # group, the begin's alternative that sees it, and leaves it empty
   # otherwise; the end's line-start alternatives
   # (`LUAU_METHOD_DEFINE_END_AHEAD`, `LUAU_METHOD_SAME_INDENT_CODE_LINE`)
-  # hold only while it is empty. The rival is a method on a `with` header's
-  # line, whose first group holds the `with` and whose define's `end` those
-  # alternatives must leave unread; the first group cannot also hold the
-  # `{`, since that alternative ends the method before an `end` at the
-  # line's start, which in a brace body is the method's own. Block comments
+  # hold only while it is empty. The rival is a method that begins its
+  # line, which those alternatives end. Block comments
   # between the `{` and the method's name are trivia (`{ --[[c]] f()`), so
   # the lookbehind passes over them as it passes over the whitespace the
-  # begin's third group takes; without them the method's rival, LuauBlockBody's
-  # call statement, reads `f()` and leaves the method's `end` to the define.
+  # begin's second group takes; without them the method's rival, LuauBlockBody's
+  # call statement, reads `f()` and leaves the method's `end` to the body.
   # A `{` written inside a block comment that the line's comments close
   # (`--[[define Fake { --[[c]] print(1)`) opens no body, so the
   # `(?<!…)` refuses a `{` behind an unclosed comment's open on its line.
-  _LUAU_AFTER_BRACE_BODY_OPEN_IN_GROUP_2_: (?:(?<=([{]){{LUAU_LINE_LEADING_BLOCK_COMMENTS}}?)(?<!--\[=*\[[^\]\r\n]*[{]{{LUAU_LINE_LEADING_BLOCK_COMMENTS}}))
+  _LUAU_AFTER_BRACE_BODY_OPEN_IN_GROUP_1_: (?:(?<=([{]){{LUAU_LINE_LEADING_BLOCK_COMMENTS}}?)(?<!--\[=*\[[^\]\r\n]*[{]{{LUAU_LINE_LEADING_BLOCK_COMMENTS}}))
   LUAU_NOT_END_OR_COMMENT_AHEAD: (?!end{{LUAU_NAME_END}}|{{LUAU_COMMENT_START}})
   LUAU_NOT_END_COMMENT_OR_RETURN_TYPE_AHEAD: (?!end{{LUAU_NAME_END}}|{{LUAU_COMMENT_START}}|{{LUAU_SINGLE_COLON}}|[<])
   LUAU_SINGLE_COLON: '[:](?![:])'
@@ -748,28 +743,16 @@ variables:
   LUAU_PLAIN_BLOCK_COMMENT_LEVEL_3: ===\[(?:{{LUAU_PLAIN_COMMENT_CHAR}}|\][^=\r\n]|\]=[^=\r\n]|\]==[^=\r\n]|\]==={{LUAU_PLAIN_COMMENT_CHAR}})*(?:\]={0,2})?\]===\]
   LUAU_PLAIN_BLOCK_COMMENTS: (?:{{WS}}*(?:{{LUAU_PLAIN_BLOCK_COMMENT}}{{WS}}*)+)
   LUAU_HEADER_COMMENTS: (?:{{LUAU_PLAIN_BLOCK_COMMENTS}})
-  # lookaround: `(?!\]\6\])` reads a comment's text up to the close of its own level, as LuauBlockComment's end does with its `\3`, so a header's begin takes each comment whole and LuauStyleNameAndInheritance and the other header names open after it; the level is the sixth group of the begins that use it (LuauStyle and the other structures, LuauDefine).
+  # lookaround: `(?!\]\6\])` reads a comment's text up to the close of its own level, as LuauBlockComment's end does with its `\3`, so a header's begin takes each comment whole and LuauLayoutNameAndInheritance and the other header names open after it; the level is the sixth group of the begins that use it (LuauLayout and the other structures, LuauDefine).
   _LUAU_HEADER_BLOCK_COMMENTS_LEVEL_IN_GROUP_6_: (?:--\[(=*)\[(?:(?!\]\6\])[^\r\n])*\]\6\]{{WS}}*)+
   # lookaround: as _LUAU_HEADER_BLOCK_COMMENTS_LEVEL_IN_GROUP_6_, for LuauFunctionTypeDeclaration, whose comments' level is its tenth group, so LuauTypeFunctionName opens after them.
   _LUAU_HEADER_BLOCK_COMMENTS_LEVEL_IN_GROUP_10_: (?:--\[(=*)\[{{LUAU_COMMENT_CHAR_BEFORE_GROUP_10_CLOSE}}*\]\10\]{{WS}}*)+
   # lookaround: a character of a block comment whose level is a begin's
   # tenth group, before the close of that level, as LuauBlockComment's end
   # reads it with its `\3`; the rival is the close itself, which ends the
-  # comment (`_LUAU_HEADER_BLOCK_COMMENTS_LEVEL_IN_GROUP_10_`,
-  # `_LUAU_DEFINE_WITH_COMMENT_LEVEL_IN_GROUP_10_`).
+  # comment (`_LUAU_HEADER_BLOCK_COMMENTS_LEVEL_IN_GROUP_10_`).
   LUAU_COMMENT_CHAR_BEFORE_GROUP_10_CLOSE: (?:(?!\]\10\])[^\r\n])
   LUAU_LINE_LEADING_BLOCK_COMMENTS: (?:{{LUAU_PLAIN_BLOCK_COMMENTS}}|{{LUAU_PLAIN_BLOCK_COMMENTS}}?{{WS}}*{{LUAU_LONGER_LEVEL_COMMENT_TO_LAST_CLOSE}}{{LUAU_PLAIN_BLOCK_COMMENTS}}?{{WS}}*)
-  # lookaround: the rival is LuauBlockBody's call statement, which also reads `name(` after a define header; a method and a call share their whole prefix, so splitting the rule or tightening LUAU_IDENTIFIER cannot tell them apart, and trying LuauBlockBody first would read every header-line method as a call. Only the position decides it: `\G` is where LuauDefine's begin stopped, so LuauMethodDefinition's begin opens a method on the header's line only right after a header the begin itself read, and a header the begin did not finish (`define X as true with`, `define X as Y --[[c]] with`) opens none. `(?<=…)` tells a begin that stopped on its `with`, or on the block comments it takes after it and the whitespace after them, from one that stopped on the trailing whitespace of a header it took without `with`, since both leave `\G` before the method's name; whitespace after `with` with no comment before it is that other begin's shape, so the begin takes whitespace after `with` only behind a comment. Reordering cannot decide it, since the begin has chosen before any child is tried; the define's `end:` cannot, since it does not govern where a child opens; and a scope for the finished header that owns `with` would change the tree of every define, which LuauDefine_begin's readers depend on. The `with` is the first group of LuauMethodDefinition's begin, which its end reads to tell a header-line method from one that begins its line (LUAU_METHOD_SAME_INDENT_CODE_LINE).
-  _LUAU_AFTER_DEFINE_HEADER_WITH_IN_GROUP_1_: (?:\G(?<={{WS}}(with){{LUAU_DEFINE_WITH_COMMENTS_BEHIND}}?))
-  LUAU_DEFINE_WITH_COMMENTS_BEHIND: (?:{{LUAU_DEFINE_WITH_COMMENT_BEHIND}}+{{WS}}*)
-  LUAU_DEFINE_WITH_COMMENT_BEHIND: (?:{{WS}}*{{LUAU_DEFINE_WITH_COMMENT_SHAPE}})
-  LUAU_DEFINE_WITH_COMMENT_SHAPE: (?:{{LUAU_PLAIN_BLOCK_COMMENT}}|{{LUAU_LONGER_LEVEL_COMMENT_TO_LAST_CLOSE}})
-  # lookaround: `(?!\]\10\])` reads each block comment after the named header's `with` up to the close of its own level, as LuauBlockComment's end does with its `\3`, so LuauDefine's begin stops after the last of them and the whitespace after it, where _LUAU_AFTER_DEFINE_HEADER_WITH_IN_GROUP_1_ opens the method. LuauBlockComment cannot own these comments: its scope closes on the comment, past the `\G` its parent's begin left, so a method after it could only be anchored by reading the header again behind it, which is how a method came to open after a header the begin had not read. Reordering LuauDefine's patterns leaves that anchor where it is; the define's `end:` closes the define and does not place a child; and LUAU_PLAIN_BLOCK_COMMENT, the tightest existing variable, accepts the close of a lower level from level four on (`--[=====[a]====]`), so the begin would stop inside the comment. The level is the tenth group of LuauDefine's begin.
-  _LUAU_DEFINE_WITH_COMMENT_LEVEL_IN_GROUP_10_: (?:{{WS}}*--\[(=*)\[{{LUAU_COMMENT_CHAR_BEFORE_GROUP_10_CLOSE}}*\]\10\])
-  _LUAU_DEFINE_WITH_COMMENTS_LEVEL_IN_GROUP_10_: (?:{{_LUAU_DEFINE_WITH_COMMENT_LEVEL_IN_GROUP_10_}}+{{WS}}*)?
-  # lookaround: as _LUAU_DEFINE_WITH_COMMENT_LEVEL_IN_GROUP_10_, for a header whose parent is written without its `as` (LUAU_DEFINE_HEADER_PARENT_WITHOUT_AS), whose comments' level is the eleventh group of LuauDefine's begin.
-  _LUAU_DEFINE_WITH_COMMENT_LEVEL_IN_GROUP_11_: (?:{{WS}}*--\[(=*)\[(?:(?!\]\11\])[^\r\n])*\]\11\])
-  _LUAU_DEFINE_WITH_HEADER_IN_GROUP_9_: (?:{{LUAU_DEFINE_HEADER_NAME}}{{LUAU_DEFINE_HEADER_AS_PARENT_NAMED}}*{{LUAU_DEFINE_HEADER_WITH}}{{_LUAU_DEFINE_WITH_COMMENTS_LEVEL_IN_GROUP_10_}}|{{LUAU_DEFINE_NAMELESS_WITH_HEADER}}|{{LUAU_DEFINE_MISSING_AS_HEADER}}{{_LUAU_DEFINE_WITH_COMMENT_LEVEL_IN_GROUP_11_}}*|{{LUAU_DEFINE_WITH_LINE_HEADER}})
   LUAU_DEFINE_BRACE_HEADER: (?:{{LUAU_DEFINE_BRACE_HEADER_NAME}}{{LUAU_DEFINE_HEADER_TAIL_PART}}*{{LUAU_PLAIN_BLOCK_COMMENTS}}?)
   LUAU_DEFINE_HEADER_NAME: (?:{{LUAU_IDENTIFIER}}(?:[.]{{LUAU_IDENTIFIER}})?)
   LUAU_CONFIG_DEFINE_KIND: (?:style|animation|theme|framing|morph|stream)
@@ -814,76 +797,12 @@ variables:
   LUAU_DEFINE_KEY_VALUE_START: (?:{{LUAU_ASSIGNMENT_OPERATORS}}|[{])
   LUAU_DEFINE_HEADER_TAIL_PART: (?:{{LUAU_DEFINE_HEADER_AS_CLAUSE}}|{{WS}})
   LUAU_DEFINE_HEADER_AS_CLAUSE: (?:as{{LUAU_NAME_END}}{{WS}}*{{LUAU_INHERITANCE_PARENT_NAME}})
-  LUAU_DEFINE_MISSING_AS_HEADER: (?:{{LUAU_IDENTIFIER}}{{LUAU_DEFINE_HEADER_PARENT_WITHOUT_AS}})
-  # lookaround: a header line that reaches the word `with` before any `{`,
-  # outside its comments and strings, is a `with` header even where the header cannot
-  # be read up to it (`define hero as true with`,
-  # `define X as Y --[[c]] with`), so the define reads its body to `end`
-  # and its validation names what stopped the read. The rival is a brace
-  # header, captured in the begin's twelfth group (`LUAU_DEFINE_BRACE_HEADER`),
-  # which ends at the next line when no `{` follows; the begin tries the
-  # `with` headers (`_LUAU_DEFINE_WITH_HEADER_IN_GROUP_9_`) first, and the
-  # word `with` later on the line is all that tells the two apart. The scan
-  # passes over each block comment and string whole and stops at a line
-  # comment, so a `with` written in a comment or a string
-  # (`define X --[[ starts with a hat ]] {`, `define X as [[a with b]] {`)
-  # leaves a brace header.
-  LUAU_DEFINE_WITH_LINE_HEADER: (?:{{LUAU_DEFINE_HEADER_NAME}}{{LUAU_DEFINE_HEADER_TAIL_PART}}*(?={{LUAU_DEFINE_HEADER_LINE_TO_WITH}}))
-  LUAU_DEFINE_HEADER_LINE_TO_WITH: (?:{{LUAU_DEFINE_HEADER_LINE_TEXT}}*?{{LUAU_DEFINE_WITH_WORD}})
-  LUAU_DEFINE_HEADER_LINE_TEXT: (?:{{LUAU_PLAIN_BLOCK_COMMENT}}|{{LUAU_DEFINE_HEADER_STRING}}|{{LUAU_DEFINE_HEADER_LINE_CHAR}})
-  # lookaround: LuauDefine's begin reads its header line once more, from
-  # before the header, as `LUAU_DEFINE_HEADER_LINE_TO_WITH` does, and keeps
-  # the word `with` it reaches in its seventh group; when nothing follows
-  # `define` on its line but whitespace and comments, its eighth group keeps
-  # the word `define` behind them (as `_LUAU_AFTER_DEFINE_HEADER_WITH_IN_GROUP_1_`
-  # keeps `with` behind the comments after it), so a define with no header
-  # reads its body to `end` as a `with` define does. Both hold nothing for
-  # any other header. The end's gate
-  # (`LUAU_DEFINE_WITH_FORM_IN_GROUPS_7_AND_8`) reads those groups, so the
-  # end of every define is one of three patterns, whatever its header says;
-  # the rival is the header's own text, which differs from define to define
-  # and would make the end a new pattern for each. The groups that hold the
-  # header cannot tell the end the form either way, for the same reason.
-  # The word `with` is never the header's first, which is the name of a
-  # brace define (`define with { … }`) as it is of a `with` one.
-  _LUAU_DEFINE_FORM_IN_GROUPS_7_AND_8_: (?:(?={{LUAU_DEFINE_HEADER_LINE_TEXT}}+?{{LUAU_DEFINE_WITH_WORD_START}}(with){{LUAU_NAME_END}})|{{LUAU_DEFINE_EMPTY_HEADER_AHEAD}}(?<=(define){{WS}}*{{LUAU_DEFINE_WITH_COMMENTS_BEHIND}}?)|)
-  # lookaround: where LuauDefine's begin has taken the whitespace and the
-  # block comments after `define`, the rest of a header line that holds no
-  # header, only a line comment or the line's end. The rival is
-  # `LuauDefineUnreadHeader`, which takes any other text there and makes
-  # the define a brace one. The begin must know the form when it matches,
-  # since its end is fixed then, so neither reordering the define's
-  # patterns nor a rule of their own can decide it.
-  LUAU_DEFINE_EMPTY_HEADER_AHEAD: (?={{LUAU_DEFINE_HEADER_LINE_REST}})
   LUAU_DEFINE_HEADER_LINE_REST: (?:{{WS}}*(?:{{LUAU_LINE_COMMENT_START}}|{{LUAU_LINE_END}}))
   LUAU_DEFINE_HEADER_STRING: (?:{{LUAU_STRING_ON_LINE}}|{{LUAU_PLAIN_LONG_BRACKET}})
   LUAU_LONG_BRACKET_OPEN: \[=*\[
-  # lookaround: a character of a define's header line before its `{`
-  # that does not start a comment or a string; the rivals are a `--`,
-  # which starts a block comment that `LUAU_DEFINE_HEADER_LINE_TO_WITH`
-  # passes over whole or a line comment that ends the header's text, and a
-  # quote or a long bracket's `[[`, which starts a string it passes over
-  # whole (`LUAU_DEFINE_HEADER_STRING`), so a `with` or `--` in a string
-  # (`define X as "play with fire" {`, `define X as "--" with`) is text.
-  LUAU_DEFINE_HEADER_LINE_CHAR: (?:(?!--|{{LUAU_LONG_BRACKET_OPEN}})[^\r\n{"'`])
-  LUAU_DEFINE_WITH_WORD: (?:{{LUAU_DEFINE_WITH_WORD_START}}with{{LUAU_NAME_END}})
-  # lookaround: `with` as a word of the header line, not the end of a
-  # longer name (`notwith`, `config.with`); the rival is `LuauUnreadName`,
-  # which reads such a name whole.
-  LUAU_DEFINE_WITH_WORD_START: (?<![a-zA-Z0-9_@.])
-  # lookaround: a header that is only `as`, with `with` later on its line
-  # (`define as PARENT with`), is a `with` define with no name, which reads
-  # its body to `end` and leaves the rest of its header line unread. The
-  # rival is a brace header that begins with the word `as`
-  # (`define as { … }`, `define as.hero { … }`), whose text before its
-  # `{` the begin's fourteenth group takes as unread
-  # (`LuauDefineUnreadHeader`), so the define ends after its
-  # `LuauDefineBody`; the two share their first word, and only what follows
-  # on the line tells them apart.
-  LUAU_DEFINE_NAMELESS_WITH_HEADER: (?:as{{LUAU_NAME_END}}{{LUAU_DEFINE_HEADER_TAIL_PART}}*(?=(?:{{LUAU_IDENTIFIER}}|{{WS}})*?{{LUAU_DEFINE_HEADER_WITH}}))
   # lookaround: text a define header cannot read, up to a `{` on its line,
   # a line comment or the line's end, is taken by the define's begin (its
-  # thirteenth group after a brace header, its fourteenth for a define with no
+  # eighth group after a header, its ninth for a define with no
   # header it can read) so that `{` still opens the body right after it
   # (`LuauDefineBody` begins at `\G`) and the body's members are read and
   # reported. The rival is the `{` read as a `LuauTable`, whose fields hold
@@ -892,58 +811,29 @@ variables:
   LUAU_DEFINE_UNREAD_HEADER_TEXT: (?:{{LUAU_DEFINE_UNREAD_HEADER_START}}{{LUAU_DEFINE_UNREAD_HEADER_PART}}*)
   LUAU_DEFINE_UNREAD_HEADER_START: (?:{{LUAU_DEFINE_HEADER_STRING}}|{{LUAU_DEFINE_UNREAD_HEADER_GUARD}}[^\s{"'`])
   LUAU_DEFINE_UNREAD_HEADER_PART: (?:{{LUAU_DEFINE_HEADER_STRING}}|{{LUAU_PLAIN_BLOCK_COMMENT}}|{{LUAU_DEFINE_UNREAD_HEADER_GUARD}}[^{\r\n"'`])
-  # lookaround: unread header text takes no `--`, `[[` or word `with` as a
-  # plain character. The rivals are `LUAU_PLAIN_BLOCK_COMMENT` and
+  # lookaround: unread header text takes no `--` or `[[` as a plain
+  # character. The rivals are `LUAU_PLAIN_BLOCK_COMMENT` and
   # `LUAU_DEFINE_HEADER_STRING`, which take a block comment or long-bracket
-  # string whole, `LuauComment`, which reads a line comment past any `{` on
-  # its line, and a `with` header's body, which runs to the define's `end`
-  # and which `LUAU_DEFINE_NAMELESS_WITH_HEADER` leaves to the define's
-  # content when its header has no name.
-  LUAU_DEFINE_UNREAD_HEADER_GUARD: (?!--|{{LUAU_LONG_BRACKET_OPEN}}|{{LUAU_DEFINE_WITH_WORD}})
+  # string whole, and `LuauComment`, which reads a line comment past any `{`
+  # on its line.
+  LUAU_DEFINE_UNREAD_HEADER_GUARD: (?!--|{{LUAU_LONG_BRACKET_OPEN}})
   # lookaround: the begin takes unread text that a `{`, a line comment or
-  # the line's end follows (`LUAU_DEFINE_UNREAD_HEADER_END`). Its line
-  # reaches no word `with`, so the define's end is the brace form's
-  # (`LUAU_DEFINE_BRACE_FORM_IN_GROUPS_7_AND_8`), and a header with no name
-  # it can read (`define as companion`, `define 123`) ends at the next line
-  # as a brace header does, and leaves the lines after it to the rules that
-  # read them. The rival is text the define's content reads as
-  # `LuauUnreadToken` before the word `with` (`define 123 with`), which
-  # the define's validation names. The group cannot be tightened to the
-  # header's shapes, since it holds whatever the header could not read.
+  # the line's end follows (`LUAU_DEFINE_UNREAD_HEADER_END`), so a header
+  # with no name it can read (`define as companion`, `define 123`) ends at
+  # the next line as a header with no body does, and leaves the lines after
+  # it to the rules that read them. The rival is text the define's content
+  # would read as `LuauUnreadToken`, which the define's validation could not
+  # tell from its header. The group cannot be tightened to the header's
+  # shapes, since it holds whatever the header could not read.
   LUAU_DEFINE_UNREAD_HEADER_TAIL: (?:{{LUAU_DEFINE_UNREAD_HEADER_TEXT}}(?={{LUAU_DEFINE_UNREAD_HEADER_END}}))
   LUAU_DEFINE_UNREAD_HEADER_END: (?:[{]|{{LUAU_DEFINE_HEADER_LINE_REST}})
-  # lookaround: whether LuauDefine's begin left both of its form groups
-  # (`_LUAU_DEFINE_FORM_IN_GROUPS_7_AND_8_`) empty, as it does for a brace
-  # header, tested where the line ends: the text there is a line break or
-  # the end of the file, which neither group's word can begin, so the
-  # backreferences match there only when both groups are empty. The rival
-  # is body text that repeats a group's word, which a test at the end's own
-  # position would compare it with (`with` behind an `end`), letting a
-  # brace define take an enclosing block's `end`.
-  LUAU_DEFINE_BRACE_FORM_IN_GROUPS_7_AND_8: (?={{LUAU_REST_OF_LINE}}\7\8)
-  # lookaround: the opposite of LUAU_DEFINE_BRACE_FORM_IN_GROUPS_7_AND_8,
-  # for the `end` alternative of a `with` define.
-  LUAU_DEFINE_WITH_FORM_IN_GROUPS_7_AND_8: (?!{{LUAU_REST_OF_LINE}}\7\8)
-  # lookaround: the rest of a line, up to its line break or the end of the
-  # file; the rival is a shorter run of the line's text, after which the
-  # backreferences of `LUAU_DEFINE_BRACE_FORM_IN_GROUPS_7_AND_8` could
-  # otherwise match the line's own text by giving characters back.
-  LUAU_REST_OF_LINE: (?:[^\r\n]*(?![^\r\n]))
   # lookaround: the end of a line, before its line break or the end of the
   # file; the rival is `LuauUnreadToken`, which reads the define's header
   # text that `LUAU_DEFINE_UNREAD_HEADER_TAIL` stops before when that text
   # is not the line's last.
   LUAU_LINE_END: (?![^\r\n])
-  LUAU_DEFINE_HEADER_AS_PARENT_NAMED: (?:{{WS}}+as{{LUAU_NAME_END}}{{WS}}*{{LUAU_IDENTIFIER}})
-  LUAU_DEFINE_HEADER_PARENT_WITHOUT_AS: (?:{{WS}}+{{LUAU_DEFINE_PARENT_WITHOUT_AS_NAME}}{{LUAU_DEFINE_HEADER_WITH}})
-  # lookaround: the parent of a header written without its `as` is never
-  # the word `as` itself; the rival is `LUAU_DEFINE_WITH_LINE_HEADER`, which
-  # reads `define X as with` as a header whose `as` has no parent, so its
-  # begin stops before `with` and no method opens on its line.
-  LUAU_DEFINE_PARENT_WITHOUT_AS_NAME: (?:(?!as{{LUAU_NAME_END}}){{LUAU_IDENTIFIER}})
   LUAU_INHERITANCE_PARENT_NAME: (?:$|{{LUAU_IDENTIFIER}})
   LUAU_INHERITANCE_PARENT_GAP: (?:$|{{WS}}*)
-  LUAU_DEFINE_HEADER_WITH: (?:{{WS}}*with{{LUAU_NAME_END}})
   LUAU_LONGER_LEVEL_COMMENT_TO_LAST_CLOSE: --\[====+\[[^\r\n]*\]====+\]
   LUAU_HEADER_LINE_START: (?:^{{WS}}*{{LUAU_HEADER_ATTRIBUTE}}*{{LUAU_DECLARATION_MODIFIER}}*)
   LUAU_HEADER_ATTRIBUTE: (?:(?:{{LUAU_ATTRIBUTE_NAME_ON_LINE}}|@\[{{LUAU_PLAIN_ATTRIBUTE_LIST_TEXT}}*\]){{LUAU_ATTRIBUTE_TRIVIA}}*)
@@ -1187,15 +1077,9 @@ repository:
   LuauExpressionDeclarations:
     patterns:
       - { include: "#LuauShebang" }
-      - { include: "#LuauStyle" }
       - { include: "#LuauLayout" }
       - { include: "#LuauScreen" }
       - { include: "#LuauComponent" }
-      - { include: "#LuauAnimation" }
-      - { include: "#LuauTheme" }
-      - { include: "#LuauFraming" }
-      - { include: "#LuauMorph" }
-      - { include: "#LuauStream" }
       - { include: "#LuauDefine" }
       - { include: "#LuauFunctionDefinition" }
       - { include: "#LuauVariableDefinition" }
@@ -1318,44 +1202,25 @@ repository:
           - { include: "#LuauAccessPath" }
           - { include: "#LuauVariable" }
 
-  # lookaround: a define written with a brace header ends after its body's
-  # `}` (`LuauDefineBody`), and one written with `with` ends at its `end`.
-  # The rival of the brace alternatives is `LuauTable`, whose `}` closes a
-  # table in a `with` body: the define reads that body's members
-  # (`LuauPropertyDefinition`) directly, so a lookbehind cannot tell that
-  # `}` from the body's own. The end is fixed when the begin matches,
-  # so the begin records the form in its seventh and eighth groups
-  # (`_LUAU_DEFINE_FORM_IN_GROUPS_7_AND_8_`), the word `with` its header
-  # line reaches or the word `define` with nothing after it, and captures a
-  # `with` header in its ninth group and any other header in its twelfth,
-  # the text it cannot read after that header in its thirteenth, and the
-  # text of a header it cannot read at all in its fourteenth; a define with
-  # no header whose `{` follows `define` takes the begin's last, empty
-  # alternative, so its form groups hold nothing and it is a brace define.
-  # The `end` alternative holds only
-  # when one of the form groups holds its word
-  # (`LUAU_DEFINE_WITH_FORM_IN_GROUPS_7_AND_8`), and the brace alternatives
-  # only when both are empty (`LUAU_DEFINE_BRACE_FORM_IN_GROUPS_7_AND_8`),
-  # and a brace define
-  # ends before a closer it did not open (`LUAU_NOT_BRACE_CLOSER`), as its
-  # body does: their rival is the `end` of a block around a brace define
-  # left without its `}`, which that block's own end must take. Reordering cannot
-  # decide it, since an end does not choose among a rule's patterns; a
-  # second rule for the brace form would give every reader of a define a
-  # second node name; and the body's own rule cannot end its parent.
-  # `LuauDefineBody` opens only right after the header (`\G`), so a `{` in
-  # a `with` body, such as a value on the line after its `=`, stays a
-  # `LuauTable`. Without a body, a brace define ends at the first later line
-  # that is not blank, a comment or a `{`, so a header with no body leaves
-  # the lines after it to the rules that read them (`LuauPropertyDefinition`
-  # and the story's), which would otherwise read them as the define's
-  # members; a `{` on the next line is read as a table, after whose `}` the
-  # define ends, and the define's validation reports where it stands.
+  # lookaround: a define ends after its body's `}` (`LuauDefineBody`), or
+  # before a closer it did not open (`LUAU_NOT_BRACE_CLOSER`), as its body
+  # does; the rival is the `end` of a block around a define left without its
+  # `}`, which that block's own end must take. Reordering cannot decide it,
+  # since an end does not choose among a rule's patterns, and the body's own
+  # rule cannot end its parent. The begin captures the header in its seventh
+  # group, the text it cannot read after that header in its eighth, and the
+  # text of a header it cannot read at all in its ninth; a define with no
+  # header takes the begin's last, empty alternative. `LuauDefineBody` opens
+  # only right after the header (`\G`). Without a body, a define ends at the
+  # first later line that is not blank, a comment or a `{`, so a header with
+  # no body leaves the lines after it to the rules that read them; a `{` on
+  # the next line is read as a table, after whose `}` the define ends, and
+  # the define's validation reports where it stands.
   LuauDefine:
     tag: meta
     name: meta.function.luau
     contentName: meta.embedded.block.luau
-    begin: ({{WS}}*)(define){{LUAU_NAME_END}}{{LUAU_DEFINE_AHEAD}}({{WS}}*)(({{_LUAU_HEADER_BLOCK_COMMENTS_LEVEL_IN_GROUP_6_}})?){{_LUAU_DEFINE_FORM_IN_GROUPS_7_AND_8_}}(?:({{_LUAU_DEFINE_WITH_HEADER_IN_GROUP_9_}})|({{LUAU_DEFINE_BRACE_HEADER}})({{LUAU_DEFINE_UNREAD_HEADER_TAIL}})?|({{LUAU_DEFINE_UNREAD_HEADER_TAIL}})|)
+    begin: ({{WS}}*)(define){{LUAU_NAME_END}}{{LUAU_DEFINE_AHEAD}}({{WS}}*)(({{_LUAU_HEADER_BLOCK_COMMENTS_LEVEL_IN_GROUP_6_}})?)(?:({{LUAU_DEFINE_BRACE_HEADER}})({{LUAU_DEFINE_UNREAD_HEADER_TAIL}})?|({{LUAU_DEFINE_UNREAD_HEADER_TAIL}})|)
     beginCaptures:
       1:
         patterns:
@@ -1370,42 +1235,26 @@ repository:
       5:
         patterns:
           - { include: "#LuauComment" }
-      9:
+      7:
         patterns:
           - { include: "#LuauDefineNameAndInheritance" }
           - { include: "#LuauComment" }
-      12:
-        patterns:
-          - { include: "#LuauDefineNameAndInheritance" }
-          - { include: "#LuauComment" }
-      13:
+      8:
         patterns:
           - { include: "#LuauDefineUnreadHeader" }
-      14:
+      9:
         patterns:
           - { include: "#LuauDefineUnreadHeader" }
     patterns:
       - { include: "#LuauConfigDefineBody" }
       - { include: "#LuauDefineBody" }
       - { include: "#LuauComment" }
-      - { include: "#LuauPropertyDefinition" }
-      - { include: "#LuauFunctionDefinition" }
-      - { include: "#LuauMethodDefinition" }
       - { include: "#LuauBlockBody" }
       - { include: "#LuauStrayCloser" }
       - { include: "#LuauUnreadToken" }
-    end: (?:(?={{BEAT}})|({{WS}}*)(end){{LUAU_NAME_END}}{{LUAU_DEFINE_WITH_FORM_IN_GROUPS_7_AND_8}}|(?<=[}]){{LUAU_DEFINE_BRACE_FORM_IN_GROUPS_7_AND_8}}|(?={{WS}}*{{LUAU_NOT_BRACE_CLOSER}}){{LUAU_DEFINE_BRACE_FORM_IN_GROUPS_7_AND_8}}|^(?!{{WS}}*(?:[{]|$|{{LUAU_COMMENT_START}})){{LUAU_DEFINE_BRACE_FORM_IN_GROUPS_7_AND_8}})({{_LUAU_END_TRAILING_COMMENTS_}})?
+    end: (?:(?={{BEAT}})|(?<=[}])|(?={{WS}}*{{LUAU_NOT_BRACE_CLOSER}})|{{HEADER_WITHOUT_BODY_LINE}})({{_LUAU_END_TRAILING_COMMENTS_}})?
     endCaptures:
       1:
-        name: meta.embedded.block.luau
-        emit: true
-        patterns:
-          - { include: "#OptionalWhitespace" }
-      2:
-        name: meta.embedded.block.luau
-        patterns:
-          - { include: "#LuauEndKeyword" }
-      3:
         name: meta.embedded.block.luau
         patterns:
           - { include: "#LuauComment" }
@@ -1596,32 +1445,30 @@ repository:
   # lookaround: the begin's `(?=[(])` leaves a name without a parameter list
   # to LuauPropertyDefinition and LuauBlockBody. The begin's `^`, or its
   # lookbehind over block comments that begin the line (`--[[c]] f()`,
-  # comments being trivia, `LUAU_LINE_LEADING_BLOCK_COMMENTS`), or its `\G`
-  # where LuauDefine's begin stopped after the header's `with`
-  # (`_LUAU_AFTER_DEFINE_HEADER_WITH_IN_GROUP_1_`), or its `(?<=[{])` right
-  # after a brace body's `{` (`LuauDefineBody`, the only rule that includes
-  # this one and opens with `{`; the second group records that `{`,
-  # `_LUAU_AFTER_BRACE_BODY_OPEN_IN_GROUP_2_`), leaves a
+  # comments being trivia, `LUAU_LINE_LEADING_BLOCK_COMMENTS`), or its
+  # `(?<=[{])` right after a brace body's `{` (`LuauDefineBody`, the only
+  # rule that includes this one and opens with `{`; the first group records
+  # that `{`, `_LUAU_AFTER_BRACE_BODY_OPEN_IN_GROUP_1_`), leaves a
   # `name(` after code on its line (`y = 1; print(1)`) to LuauBlockBody,
-  # which reads it as a call statement of the define's body: `LuauDefine`
-  # tries its patterns again at every position of its body, so without it a
-  # call after a `;` opened this rule and took the define's `end` (I-1506).
-  # Ordering cannot decide it: LuauBlockBody tried first reads every
+  # which reads it as a call statement of the define's body: the body
+  # tries its patterns again at every position, so without it a call after
+  # a `;` would open this rule and take the method's `end` from the line
+  # after it. Ordering cannot decide it: LuauBlockBody tried first reads every
   # header's `name(` as a call too, and tried after, as here, it is reached
   # only where this rule declines. Splitting the rule cannot either, since a
-  # header and a call share their whole prefix; the define's end cannot
+  # header and a call share their whole prefix; the body's end cannot
   # decide where a child opens; and the name pattern cannot see what came
-  # before it on the line. Only the position is left, which the `^`, the
-  # lookbehind and the `\G` read. A comment that spans lines still hides the header,
+  # before it on the line. Only the position is left, which the `^` and the
+  # lookbehinds read. A comment that spans lines still hides the header,
   # since a lookbehind sees no further back than its line. The end's
   # line-start
   # alternatives (`LUAU_METHOD_DEFINE_END_AHEAD`,
   # `LUAU_METHOD_SAME_INDENT_CODE_LINE`) compare a line with the indentation
-  # of the header's line (`_LUAU_LINE_INDENTATION_BEHIND_IN_GROUPS_4_AND_5_`), never
+  # of the header's line (`_LUAU_LINE_INDENTATION_BEHIND_IN_GROUPS_3_AND_4_`), never
   # with the whitespace before the name, and leave every other line to the
   # method's body (LuauBlockBody) and the method's own `end` to the end's
-  # consuming alternative; the lines they end before are the define's (its
-  # `end`, LuauPropertyDefinition, this rule again). The end's last
+  # consuming alternative; the lines they end before are the define body's
+  # (LuauPropertyDefinition, this rule again). The end's last
   # alternative stops before any `}` the method reaches, which closes the
   # brace body around it (`LuauDefineBody`): a table in the method takes its
   # own `}` inside `LuauTable`, so its rival is the method's
@@ -1629,15 +1476,15 @@ repository:
   LuauMethodDefinition:
     tag: meta
     name: meta.function.luau
-    begin: (?:^|(?<=^{{LUAU_LINE_LEADING_BLOCK_COMMENTS}})|{{_LUAU_AFTER_DEFINE_HEADER_WITH_IN_GROUP_1_}}|{{_LUAU_AFTER_BRACE_BODY_OPEN_IN_GROUP_2_}})({{WS}}*){{_LUAU_LINE_INDENTATION_BEHIND_IN_GROUPS_4_AND_5_}}({{LUAU_IDENTIFIER}})({{WS}}*)(?=[(])
+    begin: (?:^|(?<=^{{LUAU_LINE_LEADING_BLOCK_COMMENTS}})|{{_LUAU_AFTER_BRACE_BODY_OPEN_IN_GROUP_1_}})({{WS}}*){{_LUAU_LINE_INDENTATION_BEHIND_IN_GROUPS_3_AND_4_}}({{LUAU_IDENTIFIER}})({{WS}}*)(?=[(])
     beginCaptures:
-      3:
+      2:
         patterns:
           - { include: "#OptionalWhitespace" }
-      6:
+      5:
         patterns:
           - { include: "#LuauFunctionName" }
-      7:
+      6:
         emit: true
         patterns:
           - { include: "#OptionalWhitespace" }
@@ -1677,17 +1524,8 @@ repository:
           - { include: "#LuauDefineName" }
     patterns:
       - { include: "#LuauInheritanceOperation" }
-      - { include: "#LuauInheritanceMissingAs" }
       - { include: "#ExtraWhitespace" }
-    end: (?={{BEAT}})|({{WS}}*)(with){{LUAU_NAME_END}}|$|{{LUAU_NAME_HEADER_STOP}}
-    endCaptures:
-      1:
-        emit: true
-        patterns:
-          - { include: "#OptionalWhitespace" }
-      2:
-        patterns:
-          - { include: "#LuauWithKeyword" }
+    end: (?={{BEAT}})|$|{{LUAU_NAME_HEADER_STOP}}
 
   LuauInheritanceOperation:
     match: ({{WS}}*)(as){{LUAU_NAME_END}}({{WS}}*)({{LUAU_INHERITANCE_PARENT_NAME}})({{LUAU_INHERITANCE_PARENT_GAP}})
@@ -1709,17 +1547,6 @@ repository:
         emit: true
         patterns:
           - { include: "#OptionalWhitespace" }
-
-  LuauInheritanceMissingAs:
-    match: ({{WS}}+)({{LUAU_IDENTIFIER}})
-    captures:
-      1:
-        emit: true
-        patterns:
-          - { include: "#OptionalWhitespace" }
-      2:
-        patterns:
-          - { include: "#LuauDefineParentName" }
 
   LuauPropertyDefinition:
     begin: ({{WS}}*)((?:({{LUAU_SCOPE_MODIFIERS}}|{{LUAU_ACCESS_MODIFIERS}}){{LUAU_NOT_BEFORE_DEFINE_KEY_OPERATOR}}({{WS}}*))?({{LUAU_DEFINE_KEYWORD_KEY}})?)(?=(?:{{LUAU_IDENTIFIER}}|\[[^\]\r\n]*\]){{WS}}*{{LUAU_DEFINE_KEY_VALUE_START}}|{{LUAU_DEFINE_LETTER_KEY}}{{WS}}*[{]|\[[^\]\r\n]*\]{{WS}}*{{LUAU_DEFINE_KEY_COLON}}|{{LUAU_AFTER_DEFINE_KEYWORD_KEY}}|{{LUAU_DEFINE_COLON_KEY}}|{{LUAU_DEFINE_PAREN_KEY_FIELD}})
@@ -1789,351 +1616,6 @@ repository:
       - { include: "#LuauTableIndexDeclaration" }
       - { include: "#LuauAssignmentOperation" }
     end: (?={{BEAT}})|(?=$|{{WS}}|[,:])
-
-  LuauStyle:
-    tag: meta
-    name: meta.style.luau
-    contentName: meta.embedded.block.luau
-    begin: ({{WS}}*)(style)({{WS}}+)(({{_LUAU_HEADER_BLOCK_COMMENTS_LEVEL_IN_GROUP_6_}})?){{LUAU_STRUCTURE_NAME_AHEAD}}
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#OptionalWhitespace" }
-      2:
-        patterns:
-          - { include: "#LuauStyleKeyword" }
-      3:
-        emit: true
-        patterns:
-          - { include: "#OptionalWhitespace" }
-      5:
-        patterns:
-          - { include: "#LuauComment" }
-    patterns:
-      - { include: "#LuauComment" }
-      - { include: "#LuauStyleNameAndInheritance" }
-      - { include: "#LuauStructWithBody" }
-      - { include: "#LuauStructBraceBody" }
-      - { include: "#ExtraWhitespace" }
-      - { include: "#Newline" }
-    end: (?={{BEAT}})|({{WS}}*)(end{{LUAU_NAME_END}}|{{STRUCT_KEYWORD_BRACE_CLOSED}})({{_LUAU_END_TRAILING_COMMENTS_}})?
-    endCaptures:
-      1:
-        name: meta.embedded.block.luau
-        emit: true
-        patterns:
-          - { include: "#OptionalWhitespace" }
-      2:
-        name: meta.embedded.block.luau
-        patterns:
-          - { include: "#LuauEndKeyword" }
-      3:
-        name: meta.embedded.block.luau
-        patterns:
-          - { include: "#LuauComment" }
-
-  LuauAnimation:
-    tag: meta
-    name: meta.animation.luau
-    contentName: meta.embedded.block.luau
-    begin: ({{WS}}*)(animation)({{WS}}+)(({{_LUAU_HEADER_BLOCK_COMMENTS_LEVEL_IN_GROUP_6_}})?){{LUAU_STRUCTURE_NAME_AHEAD}}
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#OptionalWhitespace" }
-      2:
-        patterns:
-          - { include: "#LuauAnimationKeyword" }
-      3:
-        emit: true
-        patterns:
-          - { include: "#OptionalWhitespace" }
-      5:
-        patterns:
-          - { include: "#LuauComment" }
-    patterns:
-      - { include: "#LuauComment" }
-      - { include: "#LuauAnimationThemeNameAndInheritance" }
-      - { include: "#LuauStructWithBody" }
-      - { include: "#LuauStructBraceBody" }
-      - { include: "#ExtraWhitespace" }
-      - { include: "#Newline" }
-    end: (?={{BEAT}})|({{WS}}*)(end{{LUAU_NAME_END}}|{{STRUCT_KEYWORD_BRACE_CLOSED}})({{_LUAU_END_TRAILING_COMMENTS_}})?
-    endCaptures:
-      1:
-        name: meta.embedded.block.luau
-        emit: true
-        patterns:
-          - { include: "#OptionalWhitespace" }
-      2:
-        name: meta.embedded.block.luau
-        patterns:
-          - { include: "#LuauEndKeyword" }
-      3:
-        name: meta.embedded.block.luau
-        patterns:
-          - { include: "#LuauComment" }
-
-  LuauTheme:
-    tag: meta
-    name: meta.theme.luau
-    contentName: meta.embedded.block.luau
-    begin: ({{WS}}*)(theme)({{WS}}+)(({{_LUAU_HEADER_BLOCK_COMMENTS_LEVEL_IN_GROUP_6_}})?){{LUAU_STRUCTURE_NAME_AHEAD}}
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#OptionalWhitespace" }
-      2:
-        patterns:
-          - { include: "#LuauThemeKeyword" }
-      3:
-        emit: true
-        patterns:
-          - { include: "#OptionalWhitespace" }
-      5:
-        patterns:
-          - { include: "#LuauComment" }
-    patterns:
-      - { include: "#LuauComment" }
-      - { include: "#LuauAnimationThemeNameAndInheritance" }
-      - { include: "#LuauStructWithBody" }
-      - { include: "#LuauStructBraceBody" }
-      - { include: "#ExtraWhitespace" }
-      - { include: "#Newline" }
-    end: (?={{BEAT}})|({{WS}}*)(end{{LUAU_NAME_END}}|{{STRUCT_KEYWORD_BRACE_CLOSED}})({{_LUAU_END_TRAILING_COMMENTS_}})?
-    endCaptures:
-      1:
-        name: meta.embedded.block.luau
-        emit: true
-        patterns:
-          - { include: "#OptionalWhitespace" }
-      2:
-        name: meta.embedded.block.luau
-        patterns:
-          - { include: "#LuauEndKeyword" }
-      3:
-        name: meta.embedded.block.luau
-        patterns:
-          - { include: "#LuauComment" }
-
-  LuauFraming:
-    tag: meta
-    name: meta.framing.luau
-    contentName: meta.embedded.block.luau
-    begin: ({{WS}}*)(framing)({{WS}}+)(({{_LUAU_HEADER_BLOCK_COMMENTS_LEVEL_IN_GROUP_6_}})?){{LUAU_STRUCTURE_NAME_AHEAD}}
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#OptionalWhitespace" }
-      2:
-        patterns:
-          - { include: "#LuauFramingKeyword" }
-      3:
-        emit: true
-        patterns:
-          - { include: "#OptionalWhitespace" }
-      5:
-        patterns:
-          - { include: "#LuauComment" }
-    patterns:
-      - { include: "#LuauComment" }
-      - { include: "#LuauAnimationThemeNameAndInheritance" }
-      - { include: "#LuauStructWithBody" }
-      - { include: "#LuauStructBraceBody" }
-      - { include: "#ExtraWhitespace" }
-      - { include: "#Newline" }
-    end: (?={{BEAT}})|({{WS}}*)(end{{LUAU_NAME_END}}|{{STRUCT_KEYWORD_BRACE_CLOSED}})({{_LUAU_END_TRAILING_COMMENTS_}})?
-    endCaptures:
-      1:
-        name: meta.embedded.block.luau
-        emit: true
-        patterns:
-          - { include: "#OptionalWhitespace" }
-      2:
-        name: meta.embedded.block.luau
-        patterns:
-          - { include: "#LuauEndKeyword" }
-      3:
-        name: meta.embedded.block.luau
-        patterns:
-          - { include: "#LuauComment" }
-
-  LuauMorph:
-    tag: meta
-    name: meta.morph.luau
-    contentName: meta.embedded.block.luau
-    begin: ({{WS}}*)(morph)({{WS}}+)(({{_LUAU_HEADER_BLOCK_COMMENTS_LEVEL_IN_GROUP_6_}})?){{LUAU_STRUCTURE_NAME_AHEAD}}
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#OptionalWhitespace" }
-      2:
-        patterns:
-          - { include: "#LuauMorphKeyword" }
-      3:
-        emit: true
-        patterns:
-          - { include: "#OptionalWhitespace" }
-      5:
-        patterns:
-          - { include: "#LuauComment" }
-    patterns:
-      - { include: "#LuauComment" }
-      - { include: "#LuauAnimationThemeNameAndInheritance" }
-      - { include: "#LuauStructWithBody" }
-      - { include: "#LuauStructBraceBody" }
-      - { include: "#ExtraWhitespace" }
-      - { include: "#Newline" }
-    end: (?={{BEAT}})|({{WS}}*)(end{{LUAU_NAME_END}}|{{STRUCT_KEYWORD_BRACE_CLOSED}})({{_LUAU_END_TRAILING_COMMENTS_}})?
-    endCaptures:
-      1:
-        name: meta.embedded.block.luau
-        emit: true
-        patterns:
-          - { include: "#OptionalWhitespace" }
-      2:
-        name: meta.embedded.block.luau
-        patterns:
-          - { include: "#LuauEndKeyword" }
-      3:
-        name: meta.embedded.block.luau
-        patterns:
-          - { include: "#LuauComment" }
-
-  LuauStream:
-    tag: meta
-    name: meta.stream.luau
-    contentName: meta.embedded.block.luau
-    begin: ({{WS}}*)(stream)({{WS}}+)(({{_LUAU_HEADER_BLOCK_COMMENTS_LEVEL_IN_GROUP_6_}})?){{LUAU_STRUCTURE_NAME_AHEAD}}
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#OptionalWhitespace" }
-      2:
-        patterns:
-          - { include: "#LuauStreamKeyword" }
-      3:
-        emit: true
-        patterns:
-          - { include: "#OptionalWhitespace" }
-      5:
-        patterns:
-          - { include: "#LuauComment" }
-    patterns:
-      - { include: "#LuauComment" }
-      - { include: "#LuauAnimationThemeNameAndInheritance" }
-      - { include: "#LuauStructWithBody" }
-      - { include: "#LuauStructBraceBody" }
-      - { include: "#ExtraWhitespace" }
-      - { include: "#Newline" }
-    end: (?={{BEAT}})|({{WS}}*)(end{{LUAU_NAME_END}}|{{STRUCT_KEYWORD_BRACE_CLOSED}})({{_LUAU_END_TRAILING_COMMENTS_}})?
-    endCaptures:
-      1:
-        name: meta.embedded.block.luau
-        emit: true
-        patterns:
-          - { include: "#OptionalWhitespace" }
-      2:
-        name: meta.embedded.block.luau
-        patterns:
-          - { include: "#LuauEndKeyword" }
-      3:
-        name: meta.embedded.block.luau
-        patterns:
-          - { include: "#LuauComment" }
-
-
-  LuauStructWithBody:
-    begin: ({{WS}}*)(with){{LUAU_NAME_END}}|{{STRUCT_WITHOUT_WITH_LINE}}
-    beginCaptures:
-      1:
-        emit: true
-        patterns:
-          - { include: "#OptionalWhitespace" }
-      2:
-        patterns:
-          - { include: "#LuauStructWithKeyword" }
-    patterns:
-      - { include: "#LuauComment" }
-      - { include: "#LuauStructBlockLine" }
-      - { include: "#ExtraWhitespace" }
-      - { include: "#Newline" }
-    end: (?={{BEAT}})|(?={{END}})|(?={{WS}}*[{])
-
-  LuauStructBraceBody:
-    brackets: true
-    begin: ([{])
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#LuauStructBlockOpen" }
-    patterns:
-      - { include: "#LuauStructBlockEntries" }
-    end: ([}])|(?={{STRUCT_BLOCK_BAIL}})
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#LuauStructBlockClose" }
-
-  LuauStyleNameAndInheritance:
-    begin: \G({{LUAU_IDENTIFIER}})
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#LuauDefineName" }
-    patterns:
-      - { include: "#LuauInheritanceOperation" }
-      - { include: "#ExtraWhitespace" }
-    end: (?={{BEAT}})|(?={{WS}}*with{{LUAU_NAME_END}})|({{WS}}*)(?=[{])|$|{{LUAU_NAME_HEADER_STOP}}
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#Whitespace" }
-
-  LuauAnimationThemeNameAndInheritance:
-    begin: \G({{LUAU_IDENTIFIER}})
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#LuauDefineName" }
-    patterns:
-      - { include: "#LuauInheritanceOperation" }
-      - { include: "#ExtraWhitespace" }
-    end: (?={{BEAT}})|(?={{WS}}*with{{LUAU_NAME_END}})|({{WS}}*)(?=[{])|$|{{LUAU_NAME_HEADER_STOP}}
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#Whitespace" }
-
-  LuauStyleKeyword:
-    tag: controlKeyword
-    name: keyword.control.style.luau
-    match: (style){{LUAU_NAME_END}}
-
-  LuauAnimationKeyword:
-    tag: controlKeyword
-    name: keyword.control.animation.luau
-    match: (animation){{LUAU_NAME_END}}
-
-  LuauThemeKeyword:
-    tag: controlKeyword
-    name: keyword.control.theme.luau
-    match: (theme){{LUAU_NAME_END}}
-
-  LuauFramingKeyword:
-    tag: controlKeyword
-    name: keyword.control.framing.luau
-    match: (framing){{LUAU_NAME_END}}
-
-  LuauMorphKeyword:
-    tag: controlKeyword
-    name: keyword.control.morph.luau
-    match: (morph){{LUAU_NAME_END}}
-
-  LuauStreamKeyword:
-    tag: controlKeyword
-    name: keyword.control.stream.luau
-    match: (stream){{LUAU_NAME_END}}
 
   LuauKeyframeSelector:
     tag: constant(variableName)
@@ -2222,70 +1704,6 @@ repository:
 
 
 
-  LuauStructBlockLine:
-    # lookaround: LuauEndKeyword and BEAT must remain outside this line wrapper;
-    # reordering entries cannot prevent its zero-width begin from claiming them.
-    # Splitting entries or changing the parent's end cannot identify a blank
-    # line before this wrapper opens; the second assertion leaves it to Newline.
-    begin: ^(?!{{STRUCT_BLOCK_BAIL}})(?=\S|{{WS}}+\S)
-    patterns:
-      - { include: "#LuauStructStrayBlockClose" }
-      - { include: "#LuauStructBlockEntries" }
-    end: $|(?={{STRUCT_BLOCK_BAIL}})
-
-  LuauStructBlockEntries:
-    patterns:
-      - { include: "#LuauComment" }
-      - { include: "#LuauStructBlockSlashComment" }
-      - { include: "#Whitespace" }
-      - { include: "#Newline" }
-      - { include: "#LuauStructBlockSeparator" }
-      - { include: "#LuauStructBlockTrailingComma" }
-      - { include: "#LuauStructBlockEntryComma" }
-      - { include: "#LuauStructBlockItemMark" }
-      - { include: "#LuauStructBlockProperty" }
-      - { include: "#LuauStructInvalidHeader" }
-      - { include: "#LuauStructBlock" }
-      - { include: "#LuauStructListBlock" }
-      - { include: "#LuauStructListValue" }
-
-  LuauStructBlock:
-    # lookaround: LuauStructListValue owns literals followed by comments whose
-    # text may contain a brace. Moving the whole list rule first consumes real
-    # headers; splitting its value forms duplicates their comment boundaries.
-    # The brace belongs to LuauStructBlockBody for bracket matching, so begin
-    # cannot consume it; the end assertion returns after that child closes.
-    begin: (?!{{STRUCT_BLOCK_LITERAL_THEN_COMMENT}})({{STRUCT_BLOCK_HEADER}})({{STRUCT_BLOCK_ASSIGN}})(?=[{])
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#LuauStructBlockKey" }
-      2:
-        patterns:
-          - { include: "#AssignEqualOperator" }
-          - { include: "#Whitespace" }
-    patterns:
-      - { include: "#LuauStructBlockBody" }
-    end: (?<=[}])|(?={{STRUCT_BLOCK_BAIL}})
-
-  LuauStructBlockKey:
-    match: (.+)
-    captures:
-      1:
-        patterns:
-          - { include: "#LuauStructBlockKeyBracket" }
-          - { include: "#LuauStructBlockKeyString" }
-          - { include: "#RequiredWhitespace" }
-          - { include: "#LuauComment" }
-          - { include: "#SparkdownLineComment" }
-          - { include: "#LuauEventAttribute" }
-          - { include: "#LuauKeyframeSelector" }
-          - { include: "#LuauSparkleElementClass" }
-          - { include: "#SelectorPropertyNamePart" }
-          - { include: "#ComponentName" }
-          - { include: "#PropertyName" }
-          - { include: "#LuauStructBlockKeyChar" }
-
   LuauStructBlockKeyChar:
     match: (.)
 
@@ -2302,36 +1720,6 @@ repository:
     name: string.quoted.struct-block-key.sd
     match: ({{STRUCT_BLOCK_QUOTED}}|{{STRUCT_BLOCK_SQUOTED}})
 
-  LuauStructBlockBody:
-    brackets: true
-    begin: ([{])
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#LuauStructBlockOpen" }
-    patterns:
-      - { include: "#LuauStructBlockEntries" }
-    end: ([}])|(?={{STRUCT_BLOCK_BAIL}})
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#LuauStructBlockClose" }
-
-  LuauStructListBlock:
-    brackets: true
-    begin: ([{])
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#LuauStructBlockOpen" }
-    patterns:
-      - { include: "#LuauStructBlockEntries" }
-    end: ([}])|(?={{STRUCT_BLOCK_BAIL}})
-    endCaptures:
-      1:
-        patterns:
-          - { include: "#LuauStructBlockClose" }
-
   LuauStructBlockOpen:
     tag: keyword
     name: punctuation.definition.template-expression.begin.sd
@@ -2341,70 +1729,6 @@ repository:
     tag: keyword
     name: punctuation.definition.template-expression.end.sd
     match: ([}])
-
-  # lookaround: `(?!{{WS}}*[{])` steps aside for `LuauStructBlock`
-  # (`timing = { … }`). Without it the property reads `name =` with an
-  # empty value and the braces become a list block (fixture
-  # struct/animation-brace-keyframes). Reordering does not replace it:
-  # `LuauStructBlock` could go after `LuauStructInvalidHeader` and before
-  # the property only if `STRUCT_BLOCK_HEADER` also stopped at `=` (else it
-  # reads `a = 1, b { … }` as one header). The value may be empty while an
-  # author types (`key =`), so the value variable cannot refuse the brace,
-  # and a property is a match, so no end can carry it. Splitting out a
-  # narrower `name = {` rule to try first would copy `LuauStructBlock`, and
-  # its begin would still have to look for the brace, as
-  # `LuauStructBlock`'s `(?=[{])` does.
-  LuauStructBlockProperty:
-    match: ({{STRUCT_BLOCK_PROPERTY_KEY}})({{ASSIGN_EQUAL_OPERATOR}}|{{WS}}*[:]{{WS}}+)(?!{{WS}}*[{])({{STRUCT_BLOCK_VALUE}}?)({{WS}}*[/][/][^\n]*)?
-    captures:
-      1:
-        patterns:
-          - { include: "#BuiltinComponentName" }
-          - { include: "#StylingDeclarationScalarPropertyName" }
-      2:
-        patterns:
-          - { include: "#AssignEqualOperator" }
-          - { include: "#LuauStructInvalidColon" }
-          - { include: "#Whitespace" }
-      3:
-        patterns:
-          - { include: "#NumericFieldValue" }
-          - { include: "#BooleanFieldValue" }
-          - { include: "#StringFieldValueInterpolated" }
-          - { include: "#StringFieldValue" }
-          - { include: "#StylingValue" }
-          - { include: "#UnquotedStringFieldValue" }
-      4:
-        patterns:
-          - { include: "#LuauStructBlockValueComment" }
-
-  LuauStructListValue:
-    match: ({{STRUCT_BLOCK_ITEM}})({{WS}}*[/][/][^\n]*)?
-    captures:
-      1:
-        patterns:
-          - { include: "#NumericFieldValue" }
-          - { include: "#BooleanFieldValue" }
-          - { include: "#StringFieldValueInterpolated" }
-          - { include: "#StringFieldValue" }
-          - { include: "#StylingValue" }
-          - { include: "#UnquotedStringFieldValue" }
-      2:
-        patterns:
-          - { include: "#LuauStructBlockValueComment" }
-
-  LuauStructBlockValueComment:
-    tag: lineComment
-    name: comment.line.double-slash.sd
-    match: ({{WS}}*)([/]{2})([^\n]*)
-    captures:
-      1:
-        patterns:
-          - { include: "#Whitespace" }
-      2:
-        name: punctuation.definition.comment.sd
-      3:
-        name: comment.line.double-slash.content.sd
 
   LuauStructBlockSeparator:
     tag: punctuation
@@ -2460,18 +1784,6 @@ repository:
     tag: invalid
     name: invalid.illegal.struct-block-item.sd
     match: ([-])(?={{WS}}|$)
-
-  LuauStructStrayBlockClose:
-    tag: invalid
-    name: invalid.illegal.struct-block-close.sd
-    match: ([}])
-
-  LuauSparkleBlockLine:
-    begin: ^(?!{{SPARKLE_BLOCK_BAIL}})(?=\S|{{WS}}+\S)
-    patterns:
-      - { include: "#LuauStructStrayBlockClose" }
-      - { include: "#LuauSparkleBlockEntries" }
-    end: $|(?={{SPARKLE_BLOCK_BAIL}})
 
   LuauSparkleBlockEntries:
     patterns:
@@ -2905,7 +2217,7 @@ repository:
           - { include: "#LuauSparkleElementInvalid" }
 
   LuauSparklePropAttribute:
-    match: ([#])({{LUAU_SPARKLE_PROP_WORD}})(?:({{WS}}*)([=])({{WS}}*)({{SPARKLE_ATTR_VALUE}}?)|{{SPARKLE_VALUE_END}})
+    match: ([#])({{LUAU_WORD}})(?:({{WS}}*)([=])({{WS}}*)({{SPARKLE_ATTR_VALUE}}?)|{{SPARKLE_VALUE_END}})
     captures:
       1:
         patterns:
@@ -3183,123 +2495,6 @@ repository:
       - { include: "#LuauSparkleBlockEntries" }
     end: (?={{LUAU_MATCH_CASE_END_KEYWORDS}}{{SPARKLE_KEYWORD_END}})|(?=[}])|(?={{BEAT}})
 
-  LuauSparkleControlBlock:
-    patterns:
-      - { include: "#LuauSparkleIfBlock" }
-      - { include: "#LuauSparkleForLoop" }
-      - { include: "#LuauSparkleMatchBlock" }
-
-  LuauSparkleIfBlock:
-    begin: ({{WS}}*)(if){{LUAU_NAME_END}}({{WS}}*)
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#OptionalWhitespace" }
-      2:
-        patterns:
-          - { include: "#LuauIfKeyword" }
-      3:
-        emit: true
-        patterns:
-          - { include: "#OptionalWhitespace" }
-    patterns:
-      - { include: "#LuauIfBlockCondition" }
-      - { include: "#LuauComment" }
-      - { include: "#SparkleTrailingLineComment" }
-      - { include: "#LuauSparkleElseifBlock" }
-      - { include: "#LuauSparkleElseBlock" }
-      - { include: "#LuauSparkleControlBlock" }
-      - { include: "#LuauSparkleBlockLine" }
-      - { include: "#ExtraWhitespace" }
-      - { include: "#Newline" }
-    end: (?={{BEAT}})|({{WS}}*)(end){{LUAU_NAME_END}}
-    endCaptures:
-      1:
-        emit: true
-        patterns:
-          - { include: "#OptionalWhitespace" }
-      2:
-        patterns:
-          - { include: "#LuauEndKeyword" }
-
-  LuauSparkleElseifBlock:
-    begin: ({{WS}}*)(elseif){{LUAU_NAME_END}}({{WS}}*)
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#OptionalWhitespace" }
-      2:
-        patterns:
-          - { include: "#LuauElseifKeyword" }
-      3:
-        emit: true
-        patterns:
-          - { include: "#OptionalWhitespace" }
-    patterns:
-      - { include: "#LuauElseifBlockCondition" }
-      - { include: "#LuauComment" }
-      - { include: "#SparkleTrailingLineComment" }
-      - { include: "#LuauSparkleControlBlock" }
-      - { include: "#LuauSparkleBlockLine" }
-      - { include: "#ExtraWhitespace" }
-      - { include: "#Newline" }
-    end: (?={{BEAT}})|(?={{WS}}*{{LUAU_IF_BRANCH_END_KEYWORDS}})
-
-  LuauSparkleElseBlock:
-    begin: ({{WS}}*)(else){{LUAU_NAME_END}}({{WS}}*)
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#OptionalWhitespace" }
-      2:
-        patterns:
-          - { include: "#LuauElseKeyword" }
-      3:
-        emit: true
-        patterns:
-          - { include: "#OptionalWhitespace" }
-    patterns:
-      - { include: "#LuauComment" }
-      - { include: "#SparkleTrailingLineComment" }
-      - { include: "#LuauSparkleControlBlock" }
-      - { include: "#LuauSparkleBlockLine" }
-      - { include: "#ExtraWhitespace" }
-      - { include: "#Newline" }
-    end: (?={{BEAT}})|(?={{WS}}*(?:end){{LUAU_NAME_END}})
-
-  LuauSparkleForLoop:
-    begin: ({{WS}}*)(for){{LUAU_NAME_END}}({{WS}}*)
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#OptionalWhitespace" }
-      2:
-        patterns:
-          - { include: "#LuauForKeyword" }
-      3:
-        emit: true
-        patterns:
-          - { include: "#OptionalWhitespace" }
-    patterns:
-      - { include: "#LuauForCondition" }
-      - { include: "#LuauComment" }
-      - { include: "#SparkleTrailingLineComment" }
-      - { include: "#LuauSparkleDoMark" }
-      - { include: "#LuauSparkleElseBlock" }
-      - { include: "#LuauSparkleControlBlock" }
-      - { include: "#LuauSparkleBlockLine" }
-      - { include: "#ExtraWhitespace" }
-      - { include: "#Newline" }
-    end: (?={{BEAT}})|({{WS}}*)(end){{LUAU_NAME_END}}
-    endCaptures:
-      1:
-        emit: true
-        patterns:
-          - { include: "#OptionalWhitespace" }
-      2:
-        patterns:
-          - { include: "#LuauEndKeyword" }
-
   LuauSparkleDoMark:
     match: ({{WS}}*)(do){{LUAU_NAME_END}}({{WS}}*)
     captures:
@@ -3314,38 +2509,6 @@ repository:
         patterns:
           - { include: "#OptionalWhitespace" }
 
-  LuauSparkleMatchBlock:
-    begin: ({{WS}}*)(match){{LUAU_NAME_END}}({{WS}}*)
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#OptionalWhitespace" }
-      2:
-        patterns:
-          - { include: "#LuauMatchKeyword" }
-      3:
-        emit: true
-        patterns:
-          - { include: "#OptionalWhitespace" }
-    patterns:
-      - { include: "#LuauSparkleMatchCondition" }
-      - { include: "#LuauComment" }
-      - { include: "#SparkleTrailingLineComment" }
-      - { include: "#LuauSparkleDoMark" }
-      - { include: "#LuauSparkleCaseClause" }
-      - { include: "#LuauSparkleElseBlock" }
-      - { include: "#ExtraWhitespace" }
-      - { include: "#Newline" }
-    end: (?={{BEAT}})|({{WS}}*)(end){{LUAU_NAME_END}}
-    endCaptures:
-      1:
-        emit: true
-        patterns:
-          - { include: "#OptionalWhitespace" }
-      2:
-        patterns:
-          - { include: "#LuauEndKeyword" }
-
   # lookaround: `(?!do{{LUAU_NAME_END}})` leaves a `do` right after `match` to LuauSparkleDoMark.
   LuauSparkleMatchCondition:
     begin: \G(?!do{{LUAU_NAME_END}})
@@ -3354,27 +2517,6 @@ repository:
       - { include: "#ExtraWhitespace" }
       - { include: "#Newline" }
     end: (?={{BEAT}}|{{END}}|[}])|(?={{WS}}*do{{LUAU_NAME_END}})
-
-  LuauSparkleCaseClause:
-    begin: ({{WS}}*)(case){{LUAU_NAME_END}}({{WS}}*)
-    beginCaptures:
-      1:
-        patterns:
-          - { include: "#OptionalWhitespace" }
-      2:
-        patterns:
-          - { include: "#LuauCaseKeyword" }
-      3:
-        emit: true
-        patterns:
-          - { include: "#OptionalWhitespace" }
-    patterns:
-      - { include: "#LuauSparkleCaseValue" }
-      - { include: "#LuauSparkleControlBlock" }
-      - { include: "#LuauSparkleBlockLine" }
-      - { include: "#ExtraWhitespace" }
-      - { include: "#Newline" }
-    end: (?={{BEAT}})|(?={{WS}}*{{LUAU_MATCH_CASE_END_KEYWORDS}})
 
   # lookaround: `(?!$)` leaves the line break after a bare `case` to LuauSparkleCaseClause's Newline.
   LuauSparkleCaseValue:
@@ -3408,22 +2550,12 @@ repository:
     patterns:
       - { include: "#LuauComment" }
       - { include: "#LuauLayoutNameAndInheritance" }
-      - { include: "#LuauSparkleWithBody" }
       - { include: "#LuauSparkleBraceBody" }
       - { include: "#ExtraWhitespace" }
       - { include: "#Newline" }
-    end: (?={{BEAT}})|({{WS}}*)(end{{LUAU_NAME_END}}|{{STRUCT_KEYWORD_BRACE_CLOSED}})({{_LUAU_END_TRAILING_COMMENTS_}})?
+    end: (?={{BEAT}})|{{STRUCT_KEYWORD_BRACE_CLOSED}}({{_LUAU_END_TRAILING_COMMENTS_}})?|{{HEADER_WITHOUT_BODY_LINE}}
     endCaptures:
       1:
-        name: meta.embedded.block.luau
-        emit: true
-        patterns:
-          - { include: "#OptionalWhitespace" }
-      2:
-        name: meta.embedded.block.luau
-        patterns:
-          - { include: "#LuauEndKeyword" }
-      3:
         name: meta.embedded.block.luau
         patterns:
           - { include: "#LuauComment" }
@@ -3450,22 +2582,12 @@ repository:
     patterns:
       - { include: "#LuauComment" }
       - { include: "#LuauScreenNameHeader" }
-      - { include: "#LuauSparkleWithBody" }
       - { include: "#LuauSparkleBraceBody" }
       - { include: "#ExtraWhitespace" }
       - { include: "#Newline" }
-    end: (?={{BEAT}})|({{WS}}*)(end{{LUAU_NAME_END}}|{{STRUCT_KEYWORD_BRACE_CLOSED}})({{_LUAU_END_TRAILING_COMMENTS_}})?
+    end: (?={{BEAT}})|{{STRUCT_KEYWORD_BRACE_CLOSED}}({{_LUAU_END_TRAILING_COMMENTS_}})?|{{HEADER_WITHOUT_BODY_LINE}}
     endCaptures:
       1:
-        name: meta.embedded.block.luau
-        emit: true
-        patterns:
-          - { include: "#OptionalWhitespace" }
-      2:
-        name: meta.embedded.block.luau
-        patterns:
-          - { include: "#LuauEndKeyword" }
-      3:
         name: meta.embedded.block.luau
         patterns:
           - { include: "#LuauComment" }
@@ -3478,7 +2600,7 @@ repository:
           - { include: "#LuauDefineName" }
     patterns:
       - { include: "#ExtraWhitespace" }
-    end: (?={{BEAT}})|(?={{WS}}*with{{LUAU_NAME_END}})|({{WS}}*)(?=[{])|$|(?=\S)
+    end: (?={{BEAT}})|({{WS}}*)(?=[{])|$|(?=\S)
     endCaptures:
       1:
         patterns:
@@ -3506,22 +2628,12 @@ repository:
     patterns:
       - { include: "#LuauComment" }
       - { include: "#LuauComponentNameAndInheritance" }
-      - { include: "#LuauSparkleWithBody" }
       - { include: "#LuauSparkleBraceBody" }
       - { include: "#ExtraWhitespace" }
       - { include: "#Newline" }
-    end: (?={{BEAT}})|({{WS}}*)(end{{LUAU_NAME_END}}|{{STRUCT_KEYWORD_BRACE_CLOSED}})({{_LUAU_END_TRAILING_COMMENTS_}})?
+    end: (?={{BEAT}})|{{STRUCT_KEYWORD_BRACE_CLOSED}}({{_LUAU_END_TRAILING_COMMENTS_}})?|{{HEADER_WITHOUT_BODY_LINE}}
     endCaptures:
       1:
-        name: meta.embedded.block.luau
-        emit: true
-        patterns:
-          - { include: "#OptionalWhitespace" }
-      2:
-        name: meta.embedded.block.luau
-        patterns:
-          - { include: "#LuauEndKeyword" }
-      3:
         name: meta.embedded.block.luau
         patterns:
           - { include: "#LuauComment" }
@@ -3536,7 +2648,7 @@ repository:
       - { include: "#LuauInheritanceOperation" }
       - { include: "#LuauLayoutScreenOperation" }
       - { include: "#ExtraWhitespace" }
-    end: (?={{BEAT}})|(?={{WS}}*with{{LUAU_NAME_END}})|({{WS}}*)(?=[{])|$|{{LUAU_LAYOUT_HEADER_STOP}}
+    end: (?={{BEAT}})|({{WS}}*)(?=[{])|$|{{LUAU_LAYOUT_HEADER_STOP}}
     endCaptures:
       1:
         patterns:
@@ -3552,29 +2664,11 @@ repository:
       - { include: "#LuauFunctionParameters" }
       - { include: "#LuauInheritanceOperation" }
       - { include: "#ExtraWhitespace" }
-    end: (?={{BEAT}})|(?={{WS}}*with{{LUAU_NAME_END}})|({{WS}}*)(?=[{])|$|{{LUAU_COMPONENT_HEADER_STOP}}
+    end: (?={{BEAT}})|({{WS}}*)(?=[{])|$|{{LUAU_COMPONENT_HEADER_STOP}}
     endCaptures:
       1:
         patterns:
           - { include: "#Whitespace" }
-
-  LuauSparkleWithBody:
-    begin: ({{WS}}*)(with){{LUAU_NAME_END}}|{{STRUCT_WITHOUT_WITH_LINE}}
-    beginCaptures:
-      1:
-        emit: true
-        patterns:
-          - { include: "#OptionalWhitespace" }
-      2:
-        patterns:
-          - { include: "#LuauStructWithKeyword" }
-    patterns:
-      - { include: "#LuauComment" }
-      - { include: "#LuauSparkleControlBlock" }
-      - { include: "#LuauSparkleBlockLine" }
-      - { include: "#ExtraWhitespace" }
-      - { include: "#Newline" }
-    end: (?={{BEAT}})|(?={{END}})|(?={{WS}}*[{])
 
   LuauSparkleBraceBody:
     brackets: true
@@ -3678,16 +2772,6 @@ repository:
     tag: controlKeyword
     name: keyword.control.as.luau
     match: (as){{LUAU_NAME_END}}
-
-  LuauWithKeyword:
-    tag: controlKeyword
-    name: keyword.control.as.luau
-    match: (with){{LUAU_NAME_END}}
-
-  LuauStructWithKeyword:
-    tag: invalid
-    name: invalid.illegal.with.luau
-    match: (with){{LUAU_NAME_END}}
 
   LuauDefineName:
     tag: definition(typeName)
@@ -5731,15 +4815,9 @@ repository:
   LuauSparkdownExplicitExpressionDeclarations:
     patterns:
       - { include: "#LuauShebang" }
-      - { include: "#LuauStyle" }
       - { include: "#LuauLayout" }
       - { include: "#LuauScreen" }
       - { include: "#LuauComponent" }
-      - { include: "#LuauAnimation" }
-      - { include: "#LuauTheme" }
-      - { include: "#LuauFraming" }
-      - { include: "#LuauMorph" }
-      - { include: "#LuauStream" }
       - { include: "#LuauDefine" }
       - { include: "#LuauFunctionDefinition" }
       - { include: "#LuauSparkdownExplicitVariableDefinition" }

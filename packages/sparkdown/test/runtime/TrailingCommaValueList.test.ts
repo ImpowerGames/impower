@@ -238,7 +238,7 @@ describe("Luau code: a comma with nothing after it", () => {
     ["a type declaration", "  type T = number\n  local x: T = 1\n  return x", "type"],
     ["an exported type", "  export type T = number\n  return 1", "export"],
     ["a store declaration", "  store s = 4\n  return s", "store"],
-    ["a define after an operator line", "  return 1\nend\ndefine cfg with\n  k = 1", "return"],
+    ["a define after an operator line", "  return 1\nend\ndefine cfg {\n  k = 1\n}\nfunction g()", "return"],
   ])("directly before %s: the error, and the statement stays", (_name, after, got) => {
     const { errorMessages } = collectDiagnostics(
       `function f()\n  local a, g = 1,\n${after}\nend\nscene start\n  Value {f()}.\nend\n`,

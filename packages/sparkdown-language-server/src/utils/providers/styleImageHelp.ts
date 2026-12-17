@@ -33,7 +33,7 @@ const DEFINE_STYLE_IMAGE_DOCUMENTATION = styleImageDocumentation('"ui_box:shape.
 
 export const DEFINE_STYLE_IMAGE_COMPLETION_DOCUMENTATION = { kind: MarkupKind.Markdown, value: DEFINE_STYLE_IMAGE_DOCUMENTATION };
 
-const KEY_NODES = new Set(["BuiltinComponentName", "StylingDeclarationScalarPropertyName", "DeclarationScalarPropertyKey", "StyleAttributeName"]);
+const KEY_NODES = new Set(["BuiltinComponentName", "StyleAttributeName"]);
 
 const HOSTS = STYLE_PICTURE_HOSTS;
 

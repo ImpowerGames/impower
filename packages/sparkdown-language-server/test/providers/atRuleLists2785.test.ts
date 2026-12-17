@@ -6,7 +6,7 @@ const MAIN = "file:///proj/main.sd";
 
 const LAYOUTS = `layout hud {
   frame {
-    text = HUD
+    text "HUD"
   }
 }
 `;
@@ -26,14 +26,6 @@ beforeAll(() => {
 const keyed = (selector: string) => `${LAYOUTS}
 define style.frame {
   (${selector}) {
-    opacity = 1
-  }
-}
-`;
-
-const keyword = (selector: string) => `${LAYOUTS}
-style frame {
-  ${selector} {
     opacity = 1
   }
 }
@@ -123,10 +115,6 @@ describe("a raw at-rule that lists queries with a comma beside a selector or sta
     expect(warnings(selector, "at-rule-query-list")).toEqual([queryListWarning(selector, state)]);
   });
 
-  it.each([["@hovered @media (foo: url(foo\\(bar)), print", "media"]])("%s", (selector, state) => {
-    expect(warnings(selector, "at-rule-query-list", keyword)).toEqual([queryListWarning(selector, state, undefined, 2)]);
-  });
-
   it.each([
     "@media (min-width: 1px), print",
     "@media (min-width: 1px), speech",
@@ -137,14 +125,6 @@ describe("a raw at-rule that lists queries with a comma beside a selector or sta
   ])("does not warn on %s, which holds only the at-rule", (selector) => {
     expect(warnings(selector, "at-rule-query-list")).toEqual([]);
     expect(warnings(selector, "at-rule-list")).toEqual([]);
-  });
-
-  it.each([
-    '@container style(--mode: dark), style(--label: ")@night")',
-    "@media (min-width: 1px), (foo: url(x\\)\\)@hovered))",
-  ])("does not warn on %s, which holds only the at-rule", (selector) => {
-    expect(warnings(selector, "at-rule-query-list", keyword)).toEqual([]);
-    expect(warnings(selector, "at-rule-list", keyword)).toEqual([]);
   });
 
   const allDiagnostics = (selector: string) =>
@@ -175,14 +155,6 @@ describe("a raw at-rule that lists queries with a comma beside a selector or sta
     expect(warning?.message).toBe(
       "`@media` sits beside a selector or state in a key with a backslash before `=`, which a block header does not read as an escape, so this block never applies.\n> Nest the blocks, as in `(@media …) { (@hovered) { … } }`, or write the key without that backslash",
     );
-  });
-
-  it.each([
-    "@media (min-width: 1px), (foo: url(x\\)\\)@hovered))",
-    "@hovered @media (foo: url(foo\\(bar)), print",
-  ])("reads the escaped parentheses in %s as text, not as a group", (selector) => {
-    const all = (compile(keyword(selector)).diagnostics?.[MAIN] ?? []).map((d: any) => (typeof d.message === "string" ? d.message : d.message.value));
-    expect(all.filter((message: string) => message.includes("Missing ')'"))).toEqual([]);
   });
 });
 

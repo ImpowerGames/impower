@@ -132,8 +132,8 @@ Parenthetical:
 LuauSparkdownDoBlock:
   begin: do
   end: (end)\\b
-LuauStyle:
-  begin: style
+LuauLayout:
+  begin: layout
   end: (end)\\b`,
   });
   assert.deepEqual(findings(source), []);

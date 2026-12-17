@@ -225,11 +225,6 @@ describe("a head prop's asset path names a picture (#3360)", () => {
     expect(implicits(source)).toEqual([]);
   });
 
-  test("the hyphenated prop name records the same reference", () => {
-    const hyphen = lines("component card {", "  panel #background-image=image.ui_box {", "    slot", "  }", "}", "scene start", "end");
-    expect(reads(hyphen, "image.ui_box")).toEqual(reads(source, "image.ui_box"));
-  });
-
   test.each([
     ["a quoted path", '"image.ui_box"'],
     ["a bare name", "ui_box"],

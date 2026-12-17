@@ -461,9 +461,9 @@ asset:icon
     });
   });
 
-  test("an unquoted value ends at `;` and at the block's `}`, and a quoted value may hold `{`, `}` and `;`", () => {
-    const braced = `style s {
-  &.a { color = red; content = "a { b } ; c"; width = 10px }
+  test("a value ends at `;` and at the block's `}`, and a quoted value may hold `{`, `}` and `;`", () => {
+    const braced = `define style.s {
+  (&.a) { color = "red"; content = "a { b } ; c"; width = "10px" }
 }
 `;
     const style = structOf(braced, "style", "s");
@@ -472,11 +472,11 @@ asset:icon
       content: "a { b } ; c",
       width: "10px",
     });
-    const indented = `style s {
-  &.a {
-    color = red
+    const indented = `define style.s {
+  (&.a) {
+    color = "red"
     content = "a { b } ; c"
-    width = 10px
+    width = "10px"
   }
 }
 `;
@@ -675,8 +675,8 @@ describe("commas", () => {
       duration: 1,
       delay: 2,
     });
-    for (const key of ['"b"', "$b", '["b"]', "2"]) {
-      const keyed = (sep: string) => `theme t {
+    for (const key of ["b", '["b"]']) {
+      const keyed = (sep: string) => `define theme.t {
   g { a = 1${sep} ${key} = 2 }
 }
 `;
@@ -685,7 +685,7 @@ describe("commas", () => {
         structOf(keyed(";"), "theme", "t"),
       );
     }
-    const unicode = `theme t {
+    const unicode = `define theme.t {
   g { a = 1, 名 = 2, tail = 3 }
 }
 `;
@@ -709,17 +709,15 @@ describe("commas", () => {
     expect(structOf(text, "morph", "m").clips).toEqual([
       { between: ["a"], targets: ["b", "c"] },
     ]);
-    for (const value of ['"a"', "a"]) {
-      const beforeObject = `theme t {
-  entries { ${value}, { v = 1 } }
+    const beforeObject = `define theme.t {
+  entries { "a", { v = 1 } }
 }
 `;
-      expect(errorsOf(beforeObject), value).toEqual([]);
-      expect(structOf(beforeObject, "theme", "t").entries, value).toEqual([
-        "a",
-        { v: 1 },
-      ]);
-    }
+    expect(errorsOf(beforeObject)).toEqual([]);
+    expect(structOf(beforeObject, "theme", "t").entries).toEqual([
+      "a",
+      { v: 1 },
+    ]);
   });
 
   test("a comma between a property and a nested block separates them, and the block keeps its own header", () => {
@@ -745,14 +743,14 @@ describe("commas", () => {
   });
 
   test("one-line blocks with commas lower to the struct of their `;` forms in a morph body and a style body", () => {
-    const morph = (sep: string) => `morph m {
-  method = bend
+    const morph = (sep: string) => `define morph.m {
+  method = "bend"
   keyframes {
-    from { eyes { state = open } }
-    to { eyes { state = closed } }
+    (from) { eyes { state = "open" } }
+    (to) { eyes { state = "closed" } }
   }
-  clips { { between { eyelash-right${sep} eyelash-top-right }${sep} targets { a${sep} b } } }
-  paints = { { targets { a }${sep} state = eyes.closed${sep} fill = red }${sep} { targets { b }${sep} state = eyes.closed${sep} fill = blue } }
+  clips { { between { "eyelash-right"${sep} "eyelash-top-right" }${sep} targets { "a"${sep} "b" } } }
+  paints { { targets { "a" }${sep} state = "eyes.closed"${sep} fill = "red" }${sep} { targets { "b" }${sep} state = "eyes.closed"${sep} fill = "blue" } }
 }
 `;
     expect(errorsOf(morph(","))).toEqual([]);
@@ -764,8 +762,8 @@ describe("commas", () => {
       { targets: ["b"], state: "eyes.closed", fill: "blue" },
     ]);
 
-    const style = (sep: string) => `style s {
-  &.a { opacity = 1${sep} text-color = red${sep} > text { margin = 2${sep} padding = 3 } }
+    const style = (sep: string) => `define style.s {
+  (&.a) { opacity = 1${sep} text_color = "red"${sep} (> text) { margin = 2${sep} padding = 3 } }
 }
 `;
     expect(errorsOf(style(","))).toEqual([]);
@@ -837,21 +835,6 @@ describe("indentation inside a block", () => {
     expect(diagnosticsOf(flat).filter((d) => d.severity === 1)).toEqual([]);
   });
 
-  test("an invalid colon mark before a block's `{` is reported on the colon, not read as a key", () => {
-    const text = `theme t {
-  values { - { a = 1 } }
-  colors { accents: { value = red } }
-}
-`;
-    expect(errorsOf(text)).toMatchObject([
-      { message: "Invalid syntax", line: 1, text: "-" },
-      { message: "Expected '=' when parsing field, got ':'", line: 2, text: ":" },
-    ]);
-    const struct = structOf(text, "theme", "t");
-    expect(struct.values).toEqual([{ a: 1 }]);
-    expect(Object.keys(struct.colors)).not.toContain("accents:");
-  });
-
   test("a brace inside a comment leaves an indented line in the multiline form", () => {
     const text = `define theme.t {
   values {
@@ -899,50 +882,6 @@ describe("indentation inside a block", () => {
       group: { k: 4, j: false, pick: "a[x='}']", label: '&[data-label="}"]' },
     });
     expect(struct.flags).toHaveLength(2);
-  });
-
-  test("an invalid colon `key:` header or `-` item inside a block is reported on its mark", () => {
-    const text = `theme t {
-  colors {
-    accents:
-      - red
-  }
-}
-`;
-    const errors = errorsOf(text);
-    expect(errors).toMatchObject([
-      { message: "Expected '=' when parsing field, got ':'", line: 2, text: ":" },
-      { message: "Invalid syntax", line: 3, text: "-" },
-    ]);
-    const quoted = `style t {
-  outer {
-    &[data-label="x"]:
-      color = red
-    &[data-label='a;b']:
-      color = blue
-    &[data-label='a{b']: { color = green }
-  }
-}
-`;
-    expect(errorsOf(quoted).map((d) => [d.message, d.line, d.text])).toEqual([
-      ["Expected '=' when parsing field, got ':'", 2, ":"],
-      ["Expected '=' when parsing field, got ':'", 4, ":"],
-      ["Expected '=' when parsing field, got ':'", 6, ":"],
-    ]);
-    const comma = `theme t {
-  outer {
-    accents:,
-      v = 1
-    &[data-label='a;b']:,
-      w = 2
-  }
-}
-`;
-    expect(errorsOf(comma).map((d) => [d.message, d.line, d.text])).toEqual([
-      ["Expected '=' when parsing field, got ':'", 2, ":"],
-      ["Expected '=' when parsing field, got ':'", 4, ":"],
-    ]);
-    expect(structOf(comma, "theme", "t").outer).toEqual({ v: 1, w: 2 });
   });
 });
 

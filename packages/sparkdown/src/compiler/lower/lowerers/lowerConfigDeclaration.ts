@@ -1,4 +1,3 @@
-import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import {
   ObjectExpression,
   ObjectExpressionEntry,
@@ -12,57 +11,18 @@ import type {
   CompiledBlock,
   InkDiagnostic,
 } from "../../classes/annotators/CompilationAnnotator";
-import type { SparkdownSyntaxNodeRef } from "../../types/SparkdownSyntaxNodeRef";
 import type { LowerContext } from "../context";
-import { findChildByName } from "../utils/alternatorArms";
 import { wrapInWeave } from "../utils/wrapInWeave";
 import { contextValueToExpression } from "./lowerLuauDefine";
-import { readMorphBody } from "../../morph/readMorphBody";
 import {
   KEYFRAMES_KEY,
   keyframesAsList,
-  parseStructBodyTyped,
   type SourceSpan,
   type StructSource,
-} from "./lowerStructBodyTyped";
-import { validateBlockStructure } from "../utils/validateBlockStructure";
+} from "./structSource";
 import { validateFramingBody } from "../utils/validateFramingBody";
 import { validateStreamBody } from "../utils/validateStreamBody";
 import { onlyVariables, withoutVariables } from "../utils/configVariable";
-
-const CONTENT_NODE = {
-  animation: "LuauAnimation_content",
-  theme: "LuauTheme_content",
-  framing: "LuauFraming_content",
-  morph: "LuauMorph_content",
-  stream: "LuauStream_content",
-} as const;
-
-export function lowerLuauStructDefine(
-  nodeRef: SparkdownSyntaxNodeRef,
-  ctx: LowerContext,
-  type: keyof typeof CONTENT_NODE,
-): CompiledBlock {
-  ctx.diagnostics?.push(...validateBlockStructure(nodeRef.node, ctx, type));
-  const nameNode = getDescendent("LuauDefineName", nodeRef.node);
-  if (!nameNode) return { content: [] };
-  const name = ctx.read(nameNode.from, nameNode.to).trim();
-  if (!name) return { content: [] };
-
-  const parentNode = getDescendent("LuauDefineParentName", nodeRef.node);
-  const parent = parentNode
-    ? ctx.read(parentNode.from, parentNode.to).trim()
-    : "";
-
-  const contentNode = findChildByName(nodeRef.node, CONTENT_NODE[type]);
-  const diagnostics: InkDiagnostic[] = [];
-  const sources = new WeakMap<object, StructSource>();
-  const body =
-    type === "morph"
-      ? readMorphBody(contentNode, ctx, diagnostics).struct
-      : parseStructBodyTyped(contentNode, ctx, diagnostics, type === "framing" || type === "stream" ? { sources } : {});
-  return lowerStructDeclaration(type, name, parent, body, sources, nameNode, ctx, diagnostics);
-}
 
 export type StructKind = "style" | "animation" | "theme" | "framing" | "morph" | "stream";
 

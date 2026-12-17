@@ -1,0 +1,9 @@
+define character.bunny {
+  name = "BUNNY"
+}
+
+scene start
+  choose
+    * BUNNY [send]:Pick the lock
+  end
+end

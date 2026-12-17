@@ -149,11 +149,6 @@ export const propertyKeyNode = ((property: LinkedNode): LinkedNode | null => {
   return paren ? (getDescendent("LuauDefineParenKey", paren) ?? null) : null;
 }) as NodeStep;
 
-export function isWithDefine(define: SyntaxNodeLike): boolean {
-  const begin = findChildByName(define as LinkedNode, "LuauDefine_begin");
-  return !!begin && !!getDescendent("LuauWithKeyword", begin);
-}
-
 export function defineBlockPathAt(
   tree: Tree,
   offset: number,

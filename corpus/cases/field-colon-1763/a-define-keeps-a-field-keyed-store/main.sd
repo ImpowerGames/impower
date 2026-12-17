@@ -1,0 +1,10 @@
+define box {
+  store : 3
+}
+
+-> start
+scene start
+  S {box["store"]}
+  fin
+
+end

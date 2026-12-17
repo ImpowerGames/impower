@@ -67,7 +67,7 @@ import {
   lowerExpression,
   pathNames,
 } from "../expression/lowerExpression";
-import { defineBody, defineHeader, defineKindNode, defineMemberContent, defineParentNode, isWithDefine, parenKeyText, propertyKeyNode } from "../../utils/defineParts";
+import { defineBody, defineHeader, defineKindNode, defineMemberContent, defineParentNode, parenKeyText, propertyKeyNode } from "../../utils/defineParts";
 import {
   luauEscapedBytes,
   processLuauEscapes,
@@ -95,7 +95,7 @@ import { validateAssignmentValue } from "../utils/validateAssignmentValue";
 import { isTrivia, makeSource, validateDefineStructure } from "../utils/validateDefineStructure";
 import { blockIsClosed, blockOpenBrace } from "../utils/structBodyEntries";
 import { wrapInWeave } from "../utils/wrapInWeave";
-import { KEYFRAMES_KEY } from "./lowerStructBodyTyped";
+import { KEYFRAMES_KEY } from "./structSource";
 import { functionBindings } from "../utils/functionBindings";
 import { reportErasedConstErrors } from "../utils/publishesConst";
 import { syntheticId } from "../utils/documentTag";
@@ -444,7 +444,7 @@ export function lowerLuauDefine(
   const body = defineBody(nodeRef.node);
   const inBody = (node: SyntaxNode) => !!body || ctx.lineNumber(node.from) !== headerLine;
   const memberContent = defineMemberContent(nodeRef.node);
-  let firstMember = body || isWithDefine(nodeRef.node) ? null : (memberContent?.firstChild ?? null);
+  let firstMember = body ? null : (memberContent?.firstChild ?? null);
   while (firstMember && isBlockTrivia(firstMember)) firstMember = firstMember.nextSibling;
   const content = firstMember?.name === "LuauTable" ? null : memberContent;
   const properties: DefineProperty[] = [];

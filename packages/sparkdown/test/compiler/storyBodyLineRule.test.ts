@@ -563,15 +563,9 @@ describe("the story statement rules", () => {
     "LuauAttributedFunctionValue",
     "LuauFunctionTypeDeclaration",
     "LuauDefine",
-    "LuauStyle",
     "LuauLayout",
     "LuauScreen",
     "LuauComponent",
-    "LuauAnimation",
-    "LuauTheme",
-    "LuauFraming",
-    "LuauMorph",
-    "LuauStream",
   ]);
   const NEXT_LINE_RULES = [
     "Newline",

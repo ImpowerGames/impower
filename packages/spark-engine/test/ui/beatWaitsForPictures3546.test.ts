@@ -3,28 +3,28 @@ import { Coordinator } from "../../src/game/core/classes/Coordinator";
 import type { Game } from "../../src/game/core/classes/Game";
 import { createHarness, flushMicrotasks, type UIHarness } from "./harness/uiTestHarness";
 
-const SOURCE = `define ui as config with
+const SOURCE = `define config.ui {
   layouts_initial = { }
-end
-
-define SPRITE as image with
-  src = "https://example.com/hero.png"
-end
-
-define OTHER as image with
-  src = "https://example.com/other.png"
-end
-
-style dialogue {
-  opacity = 1
-  @initial { opacity = 0 }
-  @hide { opacity = 0 }
 }
 
-style action {
+define image.SPRITE {
+  src = "https://example.com/hero.png"
+}
+
+define image.OTHER {
+  src = "https://example.com/other.png"
+}
+
+define style.dialogue {
   opacity = 1
-  @initial { opacity = 0 }
-  @hide { opacity = 0 }
+  (@initial) { opacity = 0 }
+  (@hide) { opacity = 0 }
+}
+
+define style.action {
+  opacity = 1
+  (@initial) { opacity = 0 }
+  (@hide) { opacity = 0 }
 }
 
 layout main {
@@ -100,9 +100,9 @@ const POSES = ["mia@happy", "mia@sad"].map((name) => ({
   src: `https://example.com/${name}.png`,
 }));
 
-const SAME_BOX = `define mia as character with
+const SAME_BOX = `define character.mia {
   name = "MIA"
-end
+}
 
 layout main {
   stage {
@@ -125,9 +125,9 @@ layout dialogue in textbox {
   dialogue #clear { text }
 }
 
-style frame {
-  transition-property = layout
-  transition-duration = 0.2s
+define style.frame {
+  transition_property = "layout"
+  transition_duration = "0.2s"
 }
 
 scene start

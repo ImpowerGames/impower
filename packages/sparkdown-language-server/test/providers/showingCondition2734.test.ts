@@ -85,7 +85,7 @@ define style.frame {
   it.each([
     ["@has(icon @showing(hud))", "inside `@has(…)`"],
     ["@host(@showing(hud))", "inside `@host(…)`"],
-    ["@nth-child(1 of @showing(hud))", "inside `@nth-child(…)`"],
+    ["@nth_child(1 of @showing(hud))", "inside `@nth_child(…)`"],
     ["@not(@showing(hud))", "inside `@not(…)`"],
     ["@is(@showing(hud))", "inside `@is(…)`"],
     ["@where(@showing(hud))", "inside `@where(…)`"],

@@ -4,7 +4,7 @@ import { getSparklePropertyName } from "../../../../sparkle-style-transformer/sr
 import { getPictureName } from "../../../../sparkle-style-transformer/src/utils/transformers";
 import { joinSparkleContinuations } from "../lower/utils/sparkleContinuations";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
-import { sparkleElementKeyParts, structBlockKeyNode } from "./braceBlocks";
+import { sparkleElementKeyParts } from "./braceBlocks";
 import { configDefineKind, defineHeader } from "./defineParts";
 import { configDefineFields, readConfigDefine } from "../lower/lowerers/configDefineReading";
 import { hashText } from "../../morph/hash";
@@ -12,7 +12,6 @@ import { AstExprConstantString } from "../typecheck/Ast";
 import { readSelectorPath, subjectsAlong } from "./styleImageConditions";
 
 export const STYLE_PICTURE_HOSTS: ReadonlySet<string> = new Set([
-  "LuauStructBlockProperty",
   "LuauSparklePropAttribute",
   "LuauDefine",
 ]);
@@ -33,18 +32,6 @@ const PICTURE_PROPS = new Set<string>(["image", "background-image"]);
 const PICTURE_WORD = /image|\\/i;
 
 const BOUND_VALUES = new Set(["LuauSparklePropClosure", "LuauInterpolatedStringExpression", "LuauFunctionCallShorthand"]);
-
-const STYLE_HOSTS = new Set(["LuauStyle"]);
-
-const STOP_HOSTS = new Set(["LuauLayout", "LuauScreen", "LuauComponent", "LuauMorph", "LuauAnimation", "LuauTheme"]);
-
-const insideStyle = (node: SyntaxNodeLike): boolean => {
-  for (let parent = node.parent; parent; parent = parent.parent) {
-    if (STYLE_HOSTS.has(parent.name)) return true;
-    if (STOP_HOSTS.has(parent.name)) return false;
-  }
-  return false;
-};
 
 const childNamed = <N extends SyntaxNodeLike>(node: N, name: string): NodeOf<N> | null => {
   for (let child = (node as unknown as LinkedNode).firstChild; child; child = child.nextSibling) {
@@ -145,19 +132,6 @@ export const readStylePictureProp = (
   node: SyntaxNodeLike,
   read: (from: number, to: number) => string,
 ): StylePictureProp | undefined => {
-  if (node.name === "LuauStructBlockProperty") {
-    const keyNode = node.firstChild;
-    if (!keyNode || !insideStyle(node)) return undefined;
-    const name = getSparklePropertyName(read(keyNode.from, keyNode.to).trim());
-    if (!PICTURE_PROPS.has(name)) return undefined;
-    const valueNode = childNamed(node, "LuauStructBlockProperty_c3");
-    return {
-      property: name as StylePictureName,
-      key: { from: keyNode.from, to: keyNode.to },
-      ...(valueNode && valueNode.to > valueNode.from ? { value: pictureValue(read, valueNode.from, valueNode.to) } : {}),
-      inline: false,
-    };
-  }
   if (node.name === "LuauSparklePropAttribute") {
     const keyNode = firstDescendantIn(node, new Set(["StyleAttributeName"]));
     if (!keyNode) return undefined;
@@ -226,22 +200,6 @@ const continuationOwnersIn = (body: SyntaxNode): Map<number, SyntaxNode> => {
     if (element) for (const line of lines) byLine.set(line.from, element);
   }
   return byLine;
-};
-
-export const stylePictureTargets = (node: SyntaxNodeLike, read: (from: number, to: number) => string): string[] => {
-  const keys: string[] = [];
-  for (let parent = node.parent; parent; parent = parent.parent) {
-    if (parent.name === "LuauStructBlock") {
-      const key = structBlockKeyNode(parent);
-      if (key) keys.unshift(read(key.from, key.to));
-    }
-    if (parent.name === "LuauStyle") {
-      const name = firstDescendantIn(parent, new Set(["LuauDefineName"]));
-      const readings = readSelectorPath(keys);
-      return readings && name ? subjectsAlong(readings, read(name.from, name.to).trim()) : [];
-    }
-  }
-  return [];
 };
 
 const PICTURE_BASE = /^[\p{L}_][\p{L}\p{N}_~-]*$/u;

@@ -5,7 +5,6 @@ import { blockIsClosed } from "../../src/compiler/lower/utils/structBodyEntries"
 import {
   braceBodyParts,
   keywordBraceBody,
-  keywordWithBody,
   STRUCT_KEYWORD_BLOCK_NAMES,
 } from "../../src/compiler/utils/braceBlocks";
 import { parseSource } from "./grammarSnapshot";
@@ -20,12 +19,6 @@ const CORPUS_DIRS = [
 const CORPUS_FILES = ["packages/sparkdown/src/compiler/builtins/builtins.sd"];
 
 const KEYWORDS: Record<string, string> = {
-  LuauStyle: "style",
-  LuauAnimation: "animation",
-  LuauTheme: "theme",
-  LuauFraming: "framing",
-  LuauMorph: "morph",
-  LuauStream: "stream",
   LuauLayout: "layout",
   LuauComponent: "component",
   LuauScreen: "screen",
@@ -69,16 +62,9 @@ export function readCorpus(root: string): CorpusFile[] {
 
 function bodyRange(node: SyntaxNode): { from: number; to: number } | null {
   const brace = keywordBraceBody(node);
-  if (brace) {
-    if (!blockIsClosed(brace)) return null;
-    const { begin, end } = braceBodyParts(brace);
-    return begin && end ? { from: begin.to, to: end.from } : null;
-  }
-  const withBody = keywordWithBody(node);
-  const end = node.lastChild;
-  if (!withBody || !end || end.name !== `${node.name}_end` || end.to <= end.from) return null;
-  const begin = withBody.firstChild;
-  return { from: begin?.to ?? withBody.from, to: withBody.to };
+  if (!brace || !blockIsClosed(brace)) return null;
+  const { begin, end } = braceBodyParts(brace);
+  return begin && end ? { from: begin.to, to: end.from } : null;
 }
 
 export function bodyProbe(path: string, keyword: string, lines: string[]): BodyProbe {

@@ -1,0 +1,10 @@
+define box {
+  if : 3
+}
+
+-> start
+scene start
+  S {box["if"]}
+  fin
+
+end

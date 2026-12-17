@@ -5,7 +5,7 @@ import { inPositionOrder, officialErrorList } from "./officialSyntax";
 import { messageOf } from "./luauSyntaxReadings";
 
 const URI = "inmemory:///main.sd";
-const HEADER = "define X with";
+const HEADER = "define X {";
 
 function newCompiler(text: string): SparkdownCompiler {
   const compiler = new SparkdownCompiler();
@@ -27,7 +27,7 @@ const errors = (text: string) => errorsOf(newCompiler(text));
 
 const official = (body: string) => officialErrorList(`do\n${body}end\n`);
 
-const define = (body: string) => `${HEADER}\n${body}end\n`;
+const define = (body: string) => `${HEADER}\n${body}}\n`;
 
 function positionAt(text: string, offset: number) {
   const lines = text.slice(0, offset).split("\n");
@@ -134,8 +134,7 @@ describe("a define body statement reports every Luau error once (I-1489)", () =>
   const BROKEN: [form: string, text: string, header: string][] = [
     ["no name", `define {\n${BROKEN_BODY}}\n`, "This define has no name"],
     ["an unreadable name", `define 2hero {\n${BROKEN_BODY}}\n`, "`2` cannot be a define name"],
-    ["an unreadable header", `define X with )\n${BROKEN_BODY}end\n`, "This define cannot be read past"],
-    ["a missing end", `define X with\n${BROKEN_BODY}`, "Define is missing its closing `end` keyword"],
+    ["an unreadable header", `define X ) {\n${BROKEN_BODY}}\n`, "cannot be read past"],
     ["a parent that cannot be read", `define X as true {\n${BROKEN_BODY}}\n`, "cannot be an `as` parent"],
     ["a missing `}`", `define X {\n${BROKEN_BODY}`, "missing its closing `}`"],
   ];
@@ -147,17 +146,6 @@ describe("a define body statement reports every Luau error once (I-1489)", () =>
       expectIncrementalEqualsCold(text);
     });
   }
-
-  test("a define with a statement on its header line reads its body", () => {
-    const text = `define X with t.f(1 +)\n${BROKEN_BODY}end\n`;
-    const reported = errors(text);
-    expect(reported.filter((e) => e.includes("after `with` in the define header")), reported.join("\n")).toHaveLength(1);
-    expect(reported.filter((e) => e.startsWith("0:") && e.includes("got ')'"))).toEqual([
-      "0:21-0:22 Expected identifier when parsing expression, got ')'",
-    ]);
-    expect(reported.filter((e) => !e.startsWith("0:"))).toEqual(official(BROKEN_BODY));
-    expectIncrementalEqualsCold(text);
-  });
 
   const HEADER_RUNS_ON: [text: string, error: string][] = [
     ["define 2hero { there.\n  t.f(1 +)\n}\n", "1:9-1:10 Expected identifier when parsing expression, got ')'"],

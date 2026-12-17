@@ -36,17 +36,11 @@ const compiled = (...lines: string[]) => {
   };
 };
 
-describe("define KIND.NAME { … } declares what the `with` form declares", () => {
-  it("`define character.hero { … }` and `define hero as character with … end`", () => {
+describe("define KIND.NAME { … } declares its fields", () => {
+  it("`define character.hero { … }` declares its fields and stored properties", () => {
     const brace = compiled("define character.hero {", '  name = "Hero"', "  store trust = 0", "}");
-    const withForm = compiled("define hero as character with", '  name = "Hero"', "  store trust = 0", "end");
     expect(brace.errors).toEqual([]);
-    expect(withForm.errors).toEqual([]);
-    expect(brace.program.context?.["character"]?.["hero"]).toEqual(
-      withForm.program.context?.["character"]?.["hero"],
-    );
     expect(brace.program.context?.["character"]?.["hero"]).toMatchObject({ name: "Hero", trust: 0 });
-    expect(brace.code).toEqual(withForm.code);
   });
 
   it("`define character.O as companion { … }` files O under character with companion's fields", () => {
@@ -70,12 +64,10 @@ describe("define KIND.NAME { … } declares what the `with` form declares", () =
     expect(oneLine.code).toEqual(lines.code);
   });
 
-  it("`define NAME { … }` declares the kind's defaults as `define NAME with … end` does", () => {
+  it("`define NAME { … }` declares the kind's defaults", () => {
     const brace = compiled("define Lamp {", "  lit = false", "}");
-    const withForm = compiled("define Lamp with", "  lit = false", "end");
     expect(brace.errors).toEqual([]);
-    expect(brace.program.context?.["Lamp"]).toEqual(withForm.program.context?.["Lamp"]);
-    expect(brace.code).toEqual(withForm.code);
+    expect(brace.program.context?.["Lamp"]?.["$default"]).toMatchObject({ lit: false });
   });
 });
 
@@ -155,18 +147,6 @@ describe("block and table fields build the same table", () => {
 });
 
 describe("a brace define's members end where its body does", () => {
-  it("a call statement in a brace body reads as it does in a `with` body", () => {
-    const brace = compiled("define Lamp {", '  print("hi")', "}");
-    const withForm = compiled("define Lamp with", '  print("hi")', "end");
-    expect(brace.errors).toEqual(withForm.errors);
-    expect(brace.code).toEqual(withForm.code);
-  });
-
-  it("a block left open in a `with` body reports its missing `}` and leaves the define its `end`", () => {
-    const { errors } = compiled("define soft as shadow with", "  timing {", "    delay = 0", "end");
-    expect(errors.map((e) => [e.line, e.message.split(".")[0]])).toEqual([[1, "This block is missing its closing `}`"]]);
-  });
-
   it("a call statement before the body's `}` on its line leaves the `}` to the body", () => {
     const { program, errors } = compiled("define Lamp {", '  print("hi") }', "define character.bob {", '  name = "Bob"', "}");
     expect(errors).toEqual([]);
@@ -194,7 +174,7 @@ describe("a brace define's members end where its body does", () => {
   );
 
   it.each(["--[[ starts with a hat ]]", "--[==[ with ]==]", "--[[a]] --[[ with ]]"])(
-    "a `with` in the block comment %s of a brace header leaves it a brace header",
+    "the block comment %s in a brace header leaves it a brace header",
     (comment) => {
       const { program, errors } = compiled(
         `define character.alice ${comment} {`,
@@ -210,9 +190,9 @@ describe("a brace define's members end where its body does", () => {
     },
   );
 
-  it("a `with` in a brace header's line comment leaves it a brace header whose `{` is on the next line", () => {
+  it("a line comment after a brace header leaves its `{` on the next line", () => {
     const { program, errors } = compiled(
-      "define character.alice -- compatible with v2",
+      "define character.alice -- a note",
       "{",
       '  name = "Alice"',
       "}",
@@ -221,22 +201,6 @@ describe("a brace define's members end where its body does", () => {
       "}",
     );
     expect(errors.map((e) => [e.line, e.message.split(":")[0]])).toEqual([[1, "A define's `{` goes at the end of its header line"]]);
-    expect(program.context?.["character"]?.["bob"]).toMatchObject({ name: "Bob" });
-  });
-
-  it("a `with` body whose header line ends in a table after a comment keeps its members", () => {
-    const { program, errors } = compiled("define Lamp with --[[c]] data = { 1, 2 }", "  lit = false", "end");
-    expect(errors).toEqual([]);
-    expect(program.context?.["Lamp"]?.["$default"]).toMatchObject({ data: [1, 2], lit: false });
-  });
-
-  it.each([
-    ['define hero as true with a = { 1 }\n  name = "Hero"\nend', "`true` cannot be an `as` parent"],
-    ["define as tone with a = { 1 }\n  pitch = 1\nend", "This define has no name"],
-    ['define hero as "--" with\n  name = "Hero"\nend', '`"--"` cannot be an `as` parent'],
-  ])("`%s` reads its body to `end` and reports its header", (text, message) => {
-    const { program, errors } = compiled(...text.split("\n"), "define character.bob {", '  name = "Bob"', "}");
-    expect(errors.map((e) => [e.line, e.message.slice(0, message.length)])).toEqual([[0, message]]);
     expect(program.context?.["character"]?.["bob"]).toMatchObject({ name: "Bob" });
   });
 
@@ -253,29 +217,11 @@ describe("a brace define's members end where its body does", () => {
   });
 
   it.each([
-    "define Lamp with\n  --[[ { ]]print(1)\n  lit = false\nend",
-    "define Lamp with\n  --[[{]]print(1)\n  lit = false\nend",
     "define Lamp {\n  --[[ { ]]print(1)\n  lit = false\n}",
   ])("a call after a block comment holding `{` leaves the next member its own: %j", (text) => {
     const { program, errors } = compiled(...text.split("\n"), "define character.bob {", '  name = "Bob"', "}");
     expect(errors).toEqual([]);
     expect(program.context?.["Lamp"]?.["$default"]).toMatchObject({ lit: false });
-    expect(program.context?.["character"]?.["bob"]).toMatchObject({ name: "Bob" });
-  });
-
-  it("a method left open after a block comment holding `{` leaves the define its `end`", () => {
-    const { program, errors } = compiled(
-      "define Lamp with",
-      "  --[[ { ]]f()",
-      "    if true then",
-      "      return 1",
-      "    end",
-      "end",
-      "define character.bob {",
-      '  name = "Bob"',
-      "}",
-    );
-    expect(errors.filter((e) => e.message.includes("missing its closing `end`"))).toEqual([]);
     expect(program.context?.["character"]?.["bob"]).toMatchObject({ name: "Bob" });
   });
 
@@ -321,24 +267,6 @@ describe("a brace define's members end where its body does", () => {
     const formatted = compiled("define Lamp {", "  toggle()", "    self.lit = not self.lit", "  end", "}");
     expect(brace.errors).toEqual(formatted.errors);
     expect(brace.code).toEqual(formatted.code);
-  });
-
-  it("a `with` body that begins with a table keeps its fields", () => {
-    const { program } = compileScript(["define Lamp with", "  { 1, 2 }", "  lit = false", "end", SCENE].join("\n"));
-    expect(program.context?.["Lamp"]?.["$default"]).toMatchObject({ lit: false });
-  });
-
-  it("a method on a one-line brace body reads as it does on a one-line `with` body", () => {
-    const brace = compiled("define Lamp { toggle() self.lit = not self.lit end }");
-    const withForm = compiled("define Lamp with toggle() self.lit = not self.lit end end");
-    expect(brace.errors).toEqual(withForm.errors);
-    expect(brace.code).toEqual(withForm.code);
-  });
-
-  it("`define as PARENT with … end` has no name and reads its body to `end`", () => {
-    const { program } = compileScript(["define as tone with", "  pitch = 1", "end", SCENE].join("\n"));
-    const errors = diagnosticsOf(program).filter((d) => d.severity === 1);
-    expect(errors.map((e) => [e.line, e.message.split(":")[0]])).toEqual([[0, "This define has no name"]]);
   });
 
   it("`define as { … }` left open inside a block leaves the block its `end`", () => {
@@ -415,7 +343,7 @@ describe("a block's field sources", () => {
   });
 });
 
-describe("a brace define's fields annotate as a `with` define's", () => {
+describe("a define's fields annotate", () => {
   const referencesOf = (source: string) => {
     const registry = new SparkdownDocumentRegistry(["references"]);
     registry.set({ textDocument: { uri: MAIN_URI, text: source, version: 1, languageId: "sparkdown" } });
@@ -463,7 +391,6 @@ describe("a define's structure errors state the form", () => {
     ["a `{` on the line after the header", ["define character.hero", "{", '  name = "Hero"', "}"], 1],
     ["a missing `}`", ["define character.hero {", '  name = "Hero"'], 0],
     ["an `as` parent without a kind", ["define eve as character {", '  name = "Eve"', "}"], 0],
-    ["a kind with a `with` body", ["define character.frank with", '  name = "Frank"', "end"], 0],
   ])("%s reports one error", (_label, lines, line) => {
     const { errors } = compiled(...lines);
     expect(errors).toHaveLength(1);
@@ -521,23 +448,6 @@ describe("a define's structure errors state the form", () => {
     const { errors } = compiled(...lines);
     expect(errors.map((e) => e.message)).toEqual([
       `\`${parent}\` is not a kind of \`character\`. A define's \`as\` parent is of the kind before its name: \`define character.NAME as PARENT { … }\`.`,
-    ]);
-  });
-
-  it("an `as` parent of another kind is refused", () => {
-    const { errors } = compiled(
-      "define companion as character with",
-      "  store trust = 0",
-      "end",
-      "define Clock {",
-      "  size = 0",
-      "}",
-      "define Clock.c as companion {",
-      "  size = 1",
-      "}",
-    );
-    expect(errors.map((e) => e.message)).toEqual([
-      "`companion` is not a kind of `Clock`. A define's `as` parent is of the kind before its name: `define Clock.NAME as PARENT { … }`.",
     ]);
   });
 });

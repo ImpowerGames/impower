@@ -26,7 +26,7 @@ const errors = (text: string) => errorsOf(newCompiler(text));
 
 const official = (body: string) => officialErrorList(`do\n${body}end\n`);
 
-const define = (body: string) => `define X with\n${body}end\nscene start\nend\n`;
+const define = (body: string) => `define X {\n${body}}\nscene start\nend\n`;
 
 function positionAt(text: string, offset: number) {
   const lines = text.slice(0, offset).split("\n");
@@ -91,7 +91,6 @@ describe("a define body property reports every Luau error of its value once (I-1
   const BROKEN: [form: string, text: string, header: string][] = [
     ["no name", `define {\n${BROKEN_BODY}}\n`, "This define has no name"],
     ["an unreadable name", `define 2hero {\n${BROKEN_BODY}}\n`, "`2` cannot be a define name"],
-    ["a missing end", `define X with\n${BROKEN_BODY}`, "Define is missing its closing `end` keyword"],
     ["a parent that cannot be read", `define X as true {\n${BROKEN_BODY}}\n`, "cannot be an `as` parent"],
     ["a missing `}`", `define X {\n${BROKEN_BODY}`, "missing its closing `}`"],
   ];

@@ -198,12 +198,6 @@ ${talkSmile('  when {\n    "mouth.teeth"\n    "eyes.open"\n  }\n')}`;
     expect(found.filter((d) => d.message.includes("$type") || d.message.includes("$name"))).toEqual([]);
   });
 
-  test("a malformed condition inherited from a parent the scripts do not write is reported like a written one, on the `as`", () => {
-    const text = `define base as morph with\n  unless = "closed"\nend\n\n${talkSmile("").replace("define morph.talk_smile {", "define morph.talk_smile as base {")}`;
-    const found = diagnosticsOf(text).find((d) => d.message === "`unless` names a state with its group. Write `unless = \"mouth.closed\"`.");
-    expect(found).toMatchObject({ line: 4, text: "base", severity: 1 });
-  });
-
   test("a condition that is not a state with its group is an error", () => {
     const found = diagnosticsOf(blink('  unless = "closed"\n')).find((d) => d.text === '"closed"' && d.line === 2);
     expect(found).toMatchObject({ severity: 1 });

@@ -15,21 +15,11 @@ export interface SparkleJoins {
   stray: SyntaxNode[];
 }
 
-const INDENTED_CONTROL_NAMES = nodeNameSet([
-  "LuauSparkleIfBlock",
-  "LuauSparkleForLoop",
-  "LuauSparkleMatchBlock",
-  "LuauSparkleElseifBlock",
-  "LuauSparkleElseBlock",
-  "LuauSparkleCaseClause",
-]);
-
 const INVALID_ENTRY_NAMES = nodeNameSet([
   "LuauStructInvalidHeader",
   "LuauStructBlockItemMark",
   "LuauSparkleBlockUnknown",
   "LuauSparkleBlockAssign",
-  "LuauStructStrayBlockClose",
 ]);
 
 function entryNodes(container: SyntaxNode): SyntaxNode[] {
@@ -100,11 +90,8 @@ export function joinSparkleContinuations(
 
   const lines = (node: SyntaxNode, state: JoinState) => {
     for (let child = node.firstChild; child; child = child.nextSibling) {
-      if (child.name === "LuauSparkleBlockLine" || child.name === "LuauSparkleBraceBody") {
+      if (child.name === "LuauSparkleBraceBody") {
         entries(entryNodes(child), state);
-      } else if (INDENTED_CONTROL_NAMES.has(child.name)) {
-        state.open = null;
-        lines(child, { open: null });
       } else {
         lines(child, state);
       }

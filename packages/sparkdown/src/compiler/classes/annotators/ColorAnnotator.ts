@@ -22,7 +22,6 @@ export class ColorAnnotator extends SparkdownAnnotator<
       return annotations;
     }
     if (
-      nodeRef.name === "StylingStringIdentifier" ||
       nodeRef.name === "ParameterStringIdentifier" ||
       (QUOTED_CONTENT.has(nodeRef.name) && this.namesColorInConfigDefine(nodeRef))
     ) {

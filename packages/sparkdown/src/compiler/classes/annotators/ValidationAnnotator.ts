@@ -50,10 +50,6 @@ import { mapScope, type LocalSyntaxRule, type Outcome, type OutcomeSpan, type Sc
 import { LOCAL_SYNTAX_RULES } from "../../validators/registry";
 import { NO_NAMES, type NameSet } from "../../utils/scriptFacts";
 import { SparkdownAnnotator, type SparkdownAnnotatorSnapshot } from "../SparkdownAnnotator";
-import {
-  blockIsClosed,
-  blockOpenBrace,
-} from "../../lower/utils/structBodyEntries";
 import { RUN_WRAPPER_SUFFIX, runWrapperName } from "../../utils/runWrapper";
 import { propClosureHoldsExpression } from "../../utils/propClosureHoldsExpression";
 import { luauNameAtStart, LUAU_NAME_SOURCE } from "../../utils/luauName";
@@ -171,14 +167,9 @@ const TREE_LINE_FORM =
 const TREE_DECLARATIONS: ReadonlySet<string> = nodeNameSet(["LuauLayout", "LuauComponent", "LuauScreen"]);
 const TREE_LINE_OPERATOR = nodeNameSet(["LuauSparkleBlockAssignOperator"]);
 const TREE_LINE_NAME = nodeNameSet(["LuauSparkleBlockAssignName"]);
-const UNCLOSED_STRUCT_BLOCK =
-  "This block is missing its closing `}`. Without it, every line up to the declaration's `end`, the next `scene` or `branch`, or the end of the file is read as part of this block.";
 const UNCLOSED_BLOCK_COMMENT =
   "This comment is missing its closing `*/`. Without it, the rest of the script is read as part of this comment.";
-const INVALID_STRUCT_BLOCK_TOKENS: ReadonlySet<string> = nodeNameSet([
-  "LuauStructStrayBlockClose",
-  "LuauStructBlockItemMark",
-]);
+const INVALID_STRUCT_BLOCK_TOKENS: ReadonlySet<string> = nodeNameSet(["LuauStructBlockItemMark"]);
 const INVALID_SPARKLE_BLOCK_TOKENS: ReadonlySet<string> = nodeNameSet([
   "LuauSparkleBlockUnknown",
   "LuauSparkleElementInvalid",
@@ -312,7 +303,6 @@ const LUAU_BINDING_INTERPOLATION_HOSTS = nodeNameSet([
   "LuauSparklePropAttribute",
   "LuauSparklePropClosureAttribute",
   "LuauSparklePropParenAttribute",
-  "StringFieldValueInterpolated",
   "LuauElementContentStringInterpolated",
 ]);
 
@@ -474,7 +464,6 @@ const PAREN_CLOSED_LISTS = nodeNameSet([
   "SimpleSelectorFunctionParameters",
   "SelectorAtRuleGroup",
   "SelectorSupportsAtRuleGroup",
-  "StylingFunctionParameters",
 ]);
 
 const PAREN_OPEN = nodeNameSet(["PunctuationParenOpen"]);
@@ -1120,21 +1109,6 @@ export class ValidationAnnotator extends SparkdownAnnotator<
     annotations: Range<SparkdownAnnotation<Diagnostic>>[],
     nodeRef: SparkdownSyntaxNodeRef,
   ): boolean {
-    if (
-      nodeRef.name === "LuauStructBlockBody" ||
-      nodeRef.name === "LuauStructListBlock"
-    ) {
-      if (!blockIsClosed(nodeRef.node)) {
-        const open = blockOpenBrace(nodeRef.node);
-        this.error(
-          annotations,
-          UNCLOSED_STRUCT_BLOCK,
-          open?.from ?? nodeRef.from,
-          open?.to ?? nodeRef.from + 1,
-        );
-      }
-      return false;
-    }
     if (nodeRef.name === "LuauSparklePropParenAttribute") {
       const content = childNamed(nodeRef.node, "LuauSparklePropParenAttribute_content");
       const overflow = content && firstDescendant(content, PROP_PAREN_OVERFLOW);
@@ -2085,7 +2059,7 @@ export class ValidationAnnotator extends SparkdownAnnotator<
       const name = raw.replace(/^#/, "");
       const hyphenated = hyphenateName(name);
       const isPassThrough =
-        (name.length > 2 && (name.startsWith("--") || name.startsWith("__"))) ||
+        (name.length > 2 && name.startsWith("__")) ||
         (hyphenated.startsWith("data-") && !isReservedAttribute(hyphenated)) ||
         hyphenated.startsWith("aria-") ||
         isAliasedAttributeProp(name) ||
@@ -2097,27 +2071,8 @@ export class ValidationAnnotator extends SparkdownAnnotator<
         !VALID_STYLE_PROPS.has(name) &&
         !VALID_STYLE_PROPS.has(normalizeStylePropName(name))
       ) {
-        const customName = name.replace(/^[_-]+/, "") || "name";
+        const customName = name.replace(/^_+/, "") || "name";
         const message = `Unrecognized prop \`#${name}\` — not a known style property, so it has no effect\n> Sparkle props are style property names (\`background_color\`, \`gap\`, \`padding\`) or short aliases; use \`#__${customName}\` for a custom CSS variable`;
-        annotations.push(
-          SparkdownAnnotation.mark<Diagnostic>({
-            message,
-            severity: "warning",
-          }).range(nodeRef.from, nodeRef.to),
-        );
-        return annotations;
-      }
-    }
-    if (
-      nodeRef.name === "LuauStructBlockProperty" &&
-      getContextNames(nodeRef.node).includes("LuauStyle")
-    ) {
-      let next = nodeRef.node.nextSibling;
-      while (next?.name === "Whitespace") next = next.nextSibling;
-      if (next?.name === "LuauStructListBlock") {
-        const key = this.read(nodeRef.from, nodeRef.to).trim();
-        const attribute = key.replace(/\s*=\s*/, "=");
-        const message = `\`${key}\` is not a selector, so this block never applies\n> Write \`#${attribute}\` or \`[${attribute}]\` to match the attribute`;
         annotations.push(
           SparkdownAnnotation.mark<Diagnostic>({
             message,
@@ -2194,12 +2149,7 @@ export class ValidationAnnotator extends SparkdownAnnotator<
     if (PAREN_CLOSED_LISTS.has(nodeRef.name)) {
       const end = childNamed(nodeRef.node, `${nodeRef.name}_end`);
       if (!end || !firstDescendant(end, PAREN_CLOSE)) {
-        const message =
-          nodeRef.name !== "StylingFunctionParameters"
-            ? "Missing ')' to close the selector's parameter list"
-            : /^[ \t]*;/.test(this.read(nodeRef.to, nodeRef.to + 64))
-              ? "Missing ')' to close the function's parameter list before ';', which ends the property"
-              : "Missing ')' to close the function's parameter list";
+        const message = "Missing ')' to close the selector's parameter list";
         const begin = childNamed(nodeRef.node, `${nodeRef.name}_begin`);
         const open = (begin && firstDescendant(begin, PAREN_OPEN)) ?? nodeRef;
         annotations.push(

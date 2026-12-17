@@ -52,15 +52,9 @@ export interface MisplacedDeclaration {
 
 const DEFINES = new Map<string, string>([
   ["LuauDefine", "define"],
-  ["LuauStyle", "style"],
   ["LuauLayout", "layout"],
   ["LuauScreen", "screen"],
   ["LuauComponent", "component"],
-  ["LuauAnimation", "animation"],
-  ["LuauTheme", "theme"],
-  ["LuauFraming", "framing"],
-  ["LuauMorph", "morph"],
-  ["LuauStream", "stream"],
 ]);
 const DEFINE_KEYWORDS = new Set(DEFINES.values());
 
