@@ -184,7 +184,7 @@ export class AssetCache {
 
   protected _progressListeners = new Set<(p: AssetsProgressParams) => void>();
 
-  protected _arriveListeners = new Set<(key: string) => void>();
+  protected _settleListeners = new Set<(key: string) => void>();
 
   constructor(
     protected _deps: AssetCacheDeps,
@@ -314,15 +314,15 @@ export class AssetCache {
     this._derivedPins = provider;
   }
 
-  onArrive(listener: (key: string) => void): () => void {
-    this._arriveListeners.add(listener);
+  onSettle(listener: (key: string) => void): () => void {
+    this._settleListeners.add(listener);
     return () => {
-      this._arriveListeners.delete(listener);
+      this._settleListeners.delete(listener);
     };
   }
 
-  protected arrived(entry: Entry): void {
-    for (const listener of [...this._arriveListeners]) {
+  protected settled(entry: Entry): void {
+    for (const listener of [...this._settleListeners]) {
       listener(entry.key);
     }
   }
@@ -1045,7 +1045,7 @@ export class AssetCache {
         if (late && entry.inspecting) {
           entry.arriving = true;
         } else if (late && this._entries.get(entry.key) === entry) {
-          this.arrived(entry);
+          this.settled(entry);
         }
       } else {
         entry.attempts++;
@@ -1069,6 +1069,9 @@ export class AssetCache {
           entry.failedAt = this.now();
           for (const w of entry.waiters.splice(0)) {
             w();
+          }
+          if (entry.givenUp) {
+            this.settled(entry);
           }
         }
       }
@@ -1190,7 +1193,7 @@ export class AssetCache {
       this.recount(entry);
       entry.givenUp = false;
       if (late) {
-        this.arrived(entry);
+        this.settled(entry);
       }
     });
   }

@@ -361,7 +361,7 @@ interface Speech {
 
 let playSessions = 0;
 
-const RESHOW_RETRY_MS = 50;
+const RESHOW_FALLBACK_MS = 1000;
 
 const MOVIE_IN_STEP = 0.25;
 
@@ -646,7 +646,7 @@ const LOADING_PICTURE: PictureBitmap = { ...UNREAD_PICTURE, loading: true };
 type MountArgs = Parameters<MorphPlayback["mount"]>;
 
 interface LeftOut {
-  srcs: Set<string>;
+  srcs: Map<string, "loading" | "failed">;
   redraws: Map<MorphLayer, { group: MorphGroup; prepared?: MorphLayer }>;
 }
 
@@ -878,16 +878,18 @@ export default class UIManager extends Manager {
 
   protected _drawTimeout = 8;
 
-  protected _arrivals?: { cache: AssetCache; stop: () => void };
+  protected _settles?: { cache: AssetCache; stop: () => void };
 
   protected _reshow?: object;
 
   protected _reshowTimer?: ReturnType<typeof setTimeout>;
 
+  protected _reshowWanted = false;
+
   protected leftOut(overlay: HTMLElement): LeftOut {
     let leftOut = leftOutOf.get(overlay);
     if (!leftOut) {
-      leftOut = { srcs: new Set(), redraws: new Map() };
+      leftOut = { srcs: new Map(), redraws: new Map() };
       leftOutOf.set(overlay, leftOut);
     }
     return leftOut;
@@ -960,13 +962,21 @@ export default class UIManager extends Manager {
       morphs.residentPicture = (src) => {
         const cache = this.app.assets?.cache ?? this.app.assetCache;
         if (cache?.hasGivenUp(src)) {
-          leftOut.srcs.add(src);
-          this.watchArrivals(cache);
-          return cache.stateOf?.(src) === "failed" ? UNREAD_PICTURE : LOADING_PICTURE;
+          const failed = cache.stateOf?.(src) === "failed";
+          if (!leftOut.srcs.has(src)) {
+            leftOut.srcs.set(src, failed ? "failed" : "loading");
+          }
+          this.watchSettles(cache);
+          return failed ? UNREAD_PICTURE : LOADING_PICTURE;
         }
         const picture = cache?.picture(src);
         return picture ? { ...picture, image: picture.image as unknown as CanvasImageSource } : undefined;
       };
+    }
+    const cache = this.app.assets?.cache ?? this.app.assetCache;
+    if (cache && overlay && (leftOutOf.get(overlay)?.srcs.size ?? 0) > 0) {
+      this.watchSettles(cache);
+      this.scheduleReshow();
     }
     this.beginReconcilePass();
     this.endCutscene(true);
@@ -1320,7 +1330,7 @@ export default class UIManager extends Manager {
 
   override onDispose() {
     this.unwatchStyleImages();
-    this.stopArrivals();
+    this.stopSettles();
     this._motion = { before: new WeakSet() };
     const beating = (this.app.overlay as OverlayWithBeat | undefined)?.__sdBeat;
     if (beating?.owner === this) {
@@ -1731,6 +1741,9 @@ export default class UIManager extends Manager {
       }
     } finally {
       this._draining = false;
+    }
+    if (this._reshowWanted && !this.busy()) {
+      this.scheduleReshow();
     }
   }
 
@@ -2291,7 +2304,9 @@ export default class UIManager extends Manager {
       return;
     }
     const cache = this.app.assets?.cache ?? this.app.assetCache;
-    const arrived = [...leftOut.srcs].filter((src) => !cache?.hasGivenUp(src));
+    const arrived = [...leftOut.srcs]
+      .filter(([src, shown]) => !cache?.hasGivenUp(src) || (shown === "loading" && cache.stateOf?.(src) === "failed"))
+      .map(([src]) => src);
     if (arrived.length === 0) {
       return;
     }
@@ -2383,29 +2398,36 @@ export default class UIManager extends Manager {
     }
   }
 
-  protected watchArrivals(cache: AssetCache): void {
-    if (this._arrivals?.cache === cache) {
+  protected watchSettles(cache: AssetCache): void {
+    if (this._settles?.cache === cache) {
       return;
     }
-    this._arrivals?.stop();
-    const stop = cache.onArrive?.((src) => {
+    this._settles?.stop();
+    const stop = cache.onSettle?.((src) => {
       const overlay = this.app.overlay;
       if (overlay && leftOutOf.get(overlay)?.srcs.has(src)) {
-        this.scheduleReshow(0);
+        this.scheduleReshow();
       }
     });
-    this._arrivals = { cache, stop: stop ?? (() => {}) };
+    this._settles = { cache, stop: stop ?? (() => {}) };
   }
 
-  protected stopArrivals(): void {
-    this._arrivals?.stop();
-    this._arrivals = undefined;
+  protected stopSettles(): void {
+    this._settles?.stop();
+    this._settles = undefined;
     clearTimeout(this._reshowTimer);
     this._reshowTimer = undefined;
-    this._reshow = undefined;
+    this._reshowWanted = false;
+    if (this._reshow) {
+      this._reshow = undefined;
+      const overlay = this.app.overlay;
+      for (const redraw of overlay ? (leftOutOf.get(overlay)?.redraws.values() ?? []) : []) {
+        this.discardRedraw(redraw);
+      }
+    }
   }
 
-  protected scheduleReshow(delay: number): void {
+  protected scheduleReshow(delay = 0): void {
     clearTimeout(this._reshowTimer);
     this._reshowTimer = setTimeout(() => {
       this._reshowTimer = undefined;
@@ -2423,26 +2445,38 @@ export default class UIManager extends Manager {
     );
   }
 
+  protected reshowWhenIdle(): void {
+    this._reshowWanted = true;
+    this.scheduleReshow(RESHOW_FALLBACK_MS);
+  }
+
   protected reshowArrived(): void {
+    this._reshowWanted = false;
     const overlay = this.app.overlay;
     const morphs = this.morphs;
     if (!overlay || !morphs || this.stillLoadingOnScreen(overlay)) {
       return;
     }
     if (this.busy()) {
-      this.scheduleReshow(RESHOW_RETRY_MS);
+      this.reshowWhenIdle();
       return;
     }
     this.findArrivedPictures();
-    if ((leftOutOf.get(overlay)?.redraws.size ?? 0) === 0) {
+    const redraws = leftOutOf.get(overlay)?.redraws;
+    if (!redraws || redraws.size === 0) {
       return;
     }
     const reshow = {};
     this._reshow = reshow;
-    const { layers, unprepared } = this.measureDrawing(morphs, overlay, { messages: [] }, [], new Map(), false);
+    const { layers, unprepared } = this.measureDrawing(morphs, overlay, { messages: [] }, [], new Map(), true);
     if (unprepared) {
       this._reshow = undefined;
-      this.scheduleReshow(RESHOW_RETRY_MS);
+      this.reshowWhenIdle();
+      return;
+    }
+    if (![...redraws.values()].some((redraw) => redraw.prepared)) {
+      this._reshow = undefined;
+      this.discardAllPrepared();
       return;
     }
     void Promise.all(layers.filter((layer) => !layer.drawn).map((layer) => layer.whenDrawn())).then(() => {
@@ -2451,11 +2485,12 @@ export default class UIManager extends Manager {
       }
       this._reshow = undefined;
       if (this.busy()) {
-        this.scheduleReshow(RESHOW_RETRY_MS);
+        this.reshowWhenIdle();
         return;
       }
       this.showRedraws();
       morphs.adoptPrepared();
+      this.discardAllPrepared();
     });
   }
 

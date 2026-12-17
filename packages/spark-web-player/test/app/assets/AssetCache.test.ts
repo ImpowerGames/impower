@@ -370,7 +370,7 @@ describe("AssetCache", () => {
     const { cache, finish } = makeCache();
     const [slow, prompt] = images(2);
     const arrived: string[] = [];
-    const stop = cache.onArrive((key) => arrived.push(key));
+    const stop = cache.onSettle((key) => arrived.push(key));
     void cache.request([slow!, prompt!], 0, "preview:1");
     await finish(prompt!.src);
     cache.giveUp("preview:1");
@@ -384,6 +384,22 @@ describe("AssetCache", () => {
     cache.giveUp("preview:2");
     await finish(later.src);
     expect(arrived).toEqual([slow!.src]);
+  });
+
+  it("tells its listeners once when a file an update waited out fails for good", async () => {
+    const { cache, fail } = makeCache();
+    const broken = image("/file:/broken.png?v=1");
+    const settled: string[] = [];
+    cache.onSettle((key) => settled.push(key));
+    void cache.request([broken], 0, "preview:1");
+    cache.giveUp("preview:1");
+    for (let attempt = 1; attempt < MAX_LOAD_ATTEMPTS; attempt++) {
+      await fail(broken.src);
+      expect(settled).toEqual([]);
+    }
+    await fail(broken.src);
+    expect(cache.stateOf(broken.src)).toBe("failed");
+    expect(settled).toEqual([broken.src]);
   });
 
   it("waits for a file again once it changes", () => {
