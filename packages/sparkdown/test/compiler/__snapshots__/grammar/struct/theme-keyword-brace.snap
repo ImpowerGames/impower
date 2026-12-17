@@ -129,9 +129,10 @@ sparkdown [0..193]
  │   │       │   │   ├─ LuauPropertyDefinition_content [67..116]
  │   │       │   │   │   └─ LuauDefineBlockAssignment [67..116]
  │   │       │   │   │       ├─ LuauDefineBlockAssignment_begin [67..73]
- │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c1 [67..72]
+ │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c1 67
+ │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c2 [67..72]
  │   │       │   │   │       │   │   └─ LuauVariableName [67..72]: "links"
- │   │       │   │   │       │   └─ LuauDefineBlockAssignment_begin_c2 [72..73]
+ │   │       │   │   │       │   └─ LuauDefineBlockAssignment_begin_c3 [72..73]
  │   │       │   │   │       │       └─ OptionalWhitespace [72..73]: " "
  │   │       │   │   │       ├─ LuauDefineBlockAssignment_content [73..116]
  │   │       │   │   │       │   └─ LuauDefineBlock [73..116]

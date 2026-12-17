@@ -81,7 +81,8 @@ sparkdown [0..110]
  │   │       │   │   ├─ LuauPropertyDefinition_content [57..107]
  │   │       │   │   │   └─ LuauDefineBlockAssignment [57..107]
  │   │       │   │   │       ├─ LuauDefineBlockAssignment_begin [57..65]
- │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c1 [57..64]
+ │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c1 57
+ │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c2 [57..64]
  │   │       │   │   │       │   │   └─ LuauDefineParenKey [57..64]
  │   │       │   │   │       │   │       ├─ LuauDefineParenKey_c1 [57..58]
  │   │       │   │   │       │   │       │   └─ PunctuationParenOpen [57..58]: "("
@@ -91,7 +92,7 @@ sparkdown [0..110]
  │   │       │   │   │       │   │       │           └─ CustomComponentName [58..63]: "panel"
  │   │       │   │   │       │   │       └─ LuauDefineParenKey_c3 [63..64]
  │   │       │   │   │       │   │           └─ PunctuationParenClose [63..64]: ")"
- │   │       │   │   │       │   └─ LuauDefineBlockAssignment_begin_c2 [64..65]
+ │   │       │   │   │       │   └─ LuauDefineBlockAssignment_begin_c3 [64..65]
  │   │       │   │   │       │       └─ OptionalWhitespace [64..65]: " "
  │   │       │   │   │       ├─ LuauDefineBlockAssignment_content [65..107]
  │   │       │   │   │       │   └─ LuauDefineBlock [65..107]

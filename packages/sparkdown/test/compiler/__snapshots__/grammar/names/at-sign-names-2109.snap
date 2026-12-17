@@ -193,7 +193,8 @@ sparkdown [0..461]
  │   │       │   │   ├─ LuauPropertyDefinition_content [121..162]
  │   │       │   │   │   └─ LuauDefineBlockAssignment [121..162]
  │   │       │   │   │       ├─ LuauDefineBlockAssignment_begin [121..132]
- │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c1 [121..131]
+ │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c1 121
+ │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c2 [121..131]
  │   │       │   │   │       │   │   └─ LuauDefineParenKey [121..131]
  │   │       │   │   │       │   │       ├─ LuauDefineParenKey_c1 [121..122]
  │   │       │   │   │       │   │       │   └─ PunctuationParenOpen [121..122]: "("
@@ -208,7 +209,7 @@ sparkdown [0..461]
  │   │       │   │   │       │   │       │                       └─ SelectorStateName [123..130]: "checked"
  │   │       │   │   │       │   │       └─ LuauDefineParenKey_c3 [130..131]
  │   │       │   │   │       │   │           └─ PunctuationParenClose [130..131]: ")"
- │   │       │   │   │       │   └─ LuauDefineBlockAssignment_begin_c2 [131..132]
+ │   │       │   │   │       │   └─ LuauDefineBlockAssignment_begin_c3 [131..132]
  │   │       │   │   │       │       └─ OptionalWhitespace [131..132]: " "
  │   │       │   │   │       ├─ LuauDefineBlockAssignment_content [132..162]
  │   │       │   │   │       │   └─ LuauDefineBlock [132..162]
@@ -267,7 +268,8 @@ sparkdown [0..461]
  │   │       │   │   ├─ LuauPropertyDefinition_content [165..209]
  │   │       │   │   │   └─ LuauDefineBlockAssignment [165..209]
  │   │       │   │   │       ├─ LuauDefineBlockAssignment_begin [165..186]
- │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c1 [165..185]
+ │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c1 165
+ │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c2 [165..185]
  │   │       │   │   │       │   │   └─ LuauDefineParenKey [165..185]
  │   │       │   │   │       │   │       ├─ LuauDefineParenKey_c1 [165..166]
  │   │       │   │   │       │   │       │   └─ PunctuationParenOpen [165..166]: "("
@@ -290,7 +292,7 @@ sparkdown [0..461]
  │   │       │   │   │       │   │       │                       └─ SelectorStateName [177..184]: "focused"
  │   │       │   │   │       │   │       └─ LuauDefineParenKey_c3 [184..185]
  │   │       │   │   │       │   │           └─ PunctuationParenClose [184..185]: ")"
- │   │       │   │   │       │   └─ LuauDefineBlockAssignment_begin_c2 [185..186]
+ │   │       │   │   │       │   └─ LuauDefineBlockAssignment_begin_c3 [185..186]
  │   │       │   │   │       │       └─ OptionalWhitespace [185..186]: " "
  │   │       │   │   │       ├─ LuauDefineBlockAssignment_content [186..209]
  │   │       │   │   │       │   └─ LuauDefineBlock [186..209]
