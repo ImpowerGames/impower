@@ -568,26 +568,40 @@ function readScalar(expr: AstExpr, reading: ScalarReading, ctx: LowerContext, fa
   if (reading === "literal") return source;
   if (expr instanceof AstExprConstantBool) return expr.value;
   if (expr instanceof AstExprConstantNumber && expr.malformed) return source;
-  const number = constantNumber(expr);
-  if (number !== null) return reading === "style" ? source : number;
+  if (reading === "style") {
+    if (isSignedNumberLiteral(expr)) return source;
+  } else {
+    const number = constantNumber(expr);
+    if (number !== null) return number;
+  }
   const path = pathNames(expr);
-  if (path?.length === 2) return { $type: path[0]!.name, $name: path[1]!.name };
+  if (path?.length === 2 && (reading === "style" || path[0]!.name !== MATH)) return { $type: path[0]!.name, $name: path[1]!.name };
   return undefined;
 }
+
+function isSignedNumberLiteral(expr: AstExpr): boolean {
+  const literal = expr instanceof AstExprUnary && expr.op === UnaryOp.Minus ? expr.expr : expr;
+  return literal instanceof AstExprConstantNumber && !literal.malformed;
+}
+
+const MATH = "math";
 
 const GLOBAL_NUMBERS: ReadonlyMap<string, number> = new Map([
   ["Infinity", Infinity],
   ["NaN", NaN],
 ]);
 
-const MATH_NUMBERS: ReadonlyMap<string, number> = new Map([["huge", Infinity]]);
+const MATH_NUMBERS: ReadonlyMap<string, number> = new Map([
+  ["huge", Infinity],
+  ["pi", Math.PI],
+]);
 
 function constantNumber(expr: AstExpr): number | null {
   if (expr instanceof AstExprConstantNumber) return expr.malformed ? null : expr.value;
   if (expr instanceof AstExprGroup) return constantNumber(expr.expr);
   if (expr instanceof AstExprGlobal) return GLOBAL_NUMBERS.get(expr.name) ?? null;
   if (expr instanceof AstExprIndexName) {
-    return expr.op === "." && expr.expr instanceof AstExprGlobal && expr.expr.name === "math" ? (MATH_NUMBERS.get(expr.index) ?? null) : null;
+    return expr.op === "." && expr.expr instanceof AstExprGlobal && expr.expr.name === MATH ? (MATH_NUMBERS.get(expr.index) ?? null) : null;
   }
   if (expr instanceof AstExprUnary) {
     const operand = expr.op === UnaryOp.Minus ? constantNumber(expr.expr) : null;
@@ -624,7 +638,7 @@ function variableLiteral(name: PathName[], reading: ScalarReading, options: Scal
 }
 
 function variableName(expr: AstExpr, reading: ScalarReading) {
-  if (reading === "literal" || constantNumber(expr) !== null) return null;
+  if (reading === "literal" || (reading === "typed" && constantNumber(expr) !== null)) return null;
   const path = pathNames(expr);
   return path?.length === 1 ? path : null;
 }
