@@ -41,6 +41,7 @@ export interface ContextBuildOptions {
   commit: boolean;
   work: PassWork;
   implicitWork: PassWork;
+  implicitTableWork: PassWork;
   profilerId?: string;
 }
 
@@ -707,7 +708,9 @@ export class IncrementalContextBuilder {
         kept.added.every(([name, struct], i) => name === list[i]![0] && struct === list[i]![1])
       ) {
         layer[type] = kept.map;
+        options.implicitTableWork.reused += 1;
       } else {
+        evaluatedIn(options.implicitTableWork, sources.uri);
         layer[type] = { ...layer[type] };
         for (const [name, struct] of list) setContextEntry(layer, type, name, struct);
         layered.set(type, { base: base[type], added: list, map: layer[type]! });

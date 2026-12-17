@@ -4062,6 +4062,7 @@ export class SparkdownCompiler {
         commit: !this._previewing,
         work: this._passWork.pass("buildContext", "keys"),
         implicitWork: this._passWork.pass("populateImplicitDefs", "marks"),
+        implicitTableWork: this._passWork.pass("implicitTables", "keys"),
         profilerId: this._profilerId,
       },
     );
@@ -4570,14 +4571,18 @@ export class SparkdownCompiler {
     delete program.imageSizeRequests;
     const channelWork = this._passWork.pass("populateMorphChannel", "keys");
     const bindingWork = this._passWork.pass("morphBindings", "keys");
+    const rowWork = this._passWork.pass("morphImpliedRows", "keys");
     if (effective.size === 0) {
       delete program.morphs;
     } else {
       const { base, prepared } = this.morphChannelBase(context, effective, signature);
       channelWork[prepared ? "evaluated" : "reused"] += effective.size;
-      const { channel, warnings, imageSizeRequests, evaluatedLooks, reusedLooks } = materializeMorphChannel(base, context, this._previewing);
+      const { channel, warnings, imageSizeRequests, evaluatedLooks, reusedLooks, evaluatedRows, reusedRows } =
+        materializeMorphChannel(base, context, this._previewing);
       bindingWork.evaluated += evaluatedLooks;
       bindingWork.reused += reusedLooks;
+      rowWork.evaluated += evaluatedRows;
+      rowWork.reused += reusedRows;
       this._morphWorkStats.looksEvaluated += evaluatedLooks;
       program.morphs = channel;
       if (imageSizeRequests.length > 0) program.imageSizeRequests = imageSizeRequests;

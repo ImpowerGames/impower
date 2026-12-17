@@ -226,6 +226,30 @@ describe("the fill passes redo only the changed block and match a fresh compile 
     }
   });
 
+  test("a story edit after a preview keeps every implicit table and filtered image row the last compile built", () => {
+    const run = session();
+    run.run({ compile: [{ uri: MAIN, find: "The rain has not let up since noon.", by: "The rain has let up since noon." }] });
+    const edited = run.compiler.validationWorkStats;
+    expect(edited["implicitTables"]!.evaluated).toBe(0);
+    expect(edited["implicitTables"]!.reused).toBeGreaterThan(0);
+    expect(edited["morphImpliedRows"]!.evaluated).toBe(0);
+    expect(edited["morphImpliedRows"]!.reused).toBeGreaterThan(0);
+    run.run({ preview: { uri: PORTRAITS, find: "  image = image.hero_calm\n", by: "  image = image.rival_calm\n" } });
+    run.run({ compile: [{ uri: MAIN, find: "The rain has let up since noon.", by: "The rain has not let up since noon." }] });
+    const after = run.compiler.validationWorkStats;
+    expect(after["implicitTables"]!.evaluated).toBe(0);
+    expect(after["morphImpliedRows"]!.evaluated).toBe(0);
+    expect(after["morphImpliedRows"]!.reused).toBe(edited["morphImpliedRows"]!.reused);
+  });
+
+  test("a portrait edit resolves only the filtered image rows it changes", () => {
+    const run = session();
+    run.run({ compile: [{ uri: PORTRAITS, find: "  image = image.hero_calm\n", by: "  image = image.rival_calm\n" }] });
+    const reading = run.compiler.validationWorkStats;
+    expect(reading["morphImpliedRows"]!.evaluated).toBeGreaterThan(0);
+    expect(reading["morphImpliedRows"]!.evaluated).toBeLessThan(reading["morphImpliedRows"]!.reused);
+  });
+
   test("UI spans read between two edits leave the morph scan carried across both", () => {
     const run = session();
     run.update([{ uri: MAIN, find: "[[hero_confident:look.right]]", by: "[[hero_confident:gloves]]" }]);
