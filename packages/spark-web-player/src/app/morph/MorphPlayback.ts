@@ -1912,6 +1912,7 @@ export class MorphLayer {
 
   refit() {
     if (!this.active || !this.span.isConnected) return;
+    this.resizeMask();
     for (const still of this.stills) if (still.canvases) this.sizeObjects(still);
     const area = this.areaOf(this.computed());
     if (!(area.width > 0 && area.height > 0)) {
@@ -2627,18 +2628,31 @@ export class MorphLayer {
   protected paintMask() {
     if (this.outlines.length === 0) return;
     const layers = [...this.layers];
-    const sized: { cssIndex: number; natural: { width: number; height: number } }[] = [];
     for (const entry of this.outlines) {
       if (entry.state === "css") continue;
       const { layer, span } = entry.picture;
       for (let k = 0; k < span; k++) layers[layer + k] = "none";
       layers[layer] = entry.shown?.outline.url ? `url("${entry.shown.outline.url}")` : HIDDEN_MASK_IMAGE;
-      if (entry.shown?.outline.url && entry.natural) sized.push({ cssIndex: this.layers.length - 1 - layer, natural: entry.natural });
     }
     const value = [...layers].reverse().join(", ");
     if (this.span.style.getPropertyValue("mask-image") === value) return;
     this.span.style.setProperty("mask-image", value);
-    this.keepIntrinsicSize(sized);
+    this.keepIntrinsicSize(this.outlineSizes());
+  }
+
+  protected outlineSizes(): { cssIndex: number; natural: { width: number; height: number } }[] {
+    return this.outlines.flatMap((entry) =>
+      entry.state !== "css" && entry.shown?.outline.url && entry.natural ? [{ cssIndex: this.layers.length - 1 - entry.picture.layer, natural: entry.natural }] : [],
+    );
+  }
+
+  protected maskSized = false;
+
+  protected resizeMask() {
+    if (!this.maskSized) return;
+    this.span.style.removeProperty("mask-size");
+    this.maskSized = false;
+    this.keepIntrinsicSize(this.outlineSizes());
   }
 
   protected keepIntrinsicSize(sized: { cssIndex: number; natural: { width: number; height: number } }[]) {
@@ -2654,7 +2668,10 @@ export class MorphLayer {
       sizes[cssIndex] = `${natural.width}px ${natural.height}px`;
       changed = true;
     }
-    if (changed) this.span.style.setProperty("mask-size", sizes.join(", "));
+    if (changed) {
+      this.span.style.setProperty("mask-size", sizes.join(", "));
+      this.maskSized = true;
+    }
   }
 
   protected startOutlines() {

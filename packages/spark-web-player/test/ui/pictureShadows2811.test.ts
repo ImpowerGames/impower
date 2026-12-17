@@ -227,6 +227,19 @@ describe("a picture's shadows reuse the picture's rest-pose drawing (#2811)", ()
     expect(t.events.at(-1)).toBe("applied");
   });
 
+  test("shadows whose mask size the page sets for the portrait keep that size once the beat fires", async () => {
+    const t = await setup();
+    const win = t.h.overlay.ownerDocument.defaultView!;
+    const sheet = win.document.createElement("style");
+    sheet.textContent = `.portrait > .mask > .instance { mask-size: 100% 100%; }`;
+    win.document.head.appendChild(sheet);
+    t.beat([show("nova", ["/src/nova.svg"])]);
+    await until(() => t.events.includes("applied"), "the beat");
+    expect(t.masks()).toEqual(Array(SHADOWS).fill('url("blob:outline-1")'));
+    expect(t.shadows().map((span) => span!.style.getPropertyValue("mask-size"))).toEqual(Array(SHADOWS).fill(""));
+    expect(t.shadows().map((span) => win.getComputedStyle(span!).getPropertyValue("mask-size"))).toEqual(Array(SHADOWS).fill("100% 100%"));
+  });
+
   test("a picture made of image files on its canvas gives its shadows an outline of its composited files, and one on the CSS drawing keeps CSS mask-image", async () => {
     const t = await setup();
     t.beat([show("hall", ["/src/sky.png", "/src/towers.png"], { vector: false })]);
