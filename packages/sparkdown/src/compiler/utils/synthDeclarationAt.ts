@@ -26,11 +26,7 @@ export function declarationKind(
     visited.add(name);
     const context = program?.context ?? definitions;
     const entry = getContextEntry(context, SYNTH_TYPE, name) as { $extends?: unknown } | undefined;
-    if (!entry) {
-      const missing = name;
-      const elsewhere = Object.keys(context).some((type) => type !== SYNTH_TYPE && !type.startsWith("$") && getContextEntry(context, type, missing));
-      return elsewhere ? "other" : "missing";
-    }
+    if (!entry) return "missing";
     name = typeof entry.$extends === "string" ? entry.$extends : undefined;
   }
   return "synth";

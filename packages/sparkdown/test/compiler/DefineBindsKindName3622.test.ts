@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { declarationKind } from "../../src/compiler/utils/synthDeclarationAt";
 import { testCompiler } from "../engineUnderTest";
 
 type Diagnostic = { message: string; severity: number; line: number };
@@ -129,6 +130,21 @@ host_record(new companion())
     const make = `define character.left { }\n\nfunction f()\n  return new character.left()\nend\n`;
     expect(shadow(`${make}store left = 1\n${run("")}`)).toEqual([]);
     expect(shadow(`define pet { }\n\ndefine pet.cat { }\n\nfunction f()\n  return new pet.cat()\nend\nstore pet = 1\n${run("")}`)).toHaveLength(1);
+  });
+
+  test("a synth whose as parent names only another kind's define is a synth with a missing parent", () => {
+    const bell = {
+      uri: "inmemory:///main.sd",
+      version: 1,
+      name: "bell",
+      kind: "synth",
+      parent: "river",
+      range: { start: { line: 2, character: 0 }, end: { line: 3, character: 1 } },
+    };
+    const inCharacter = compile(`define character.river { }\n\ndefine synth.bell as river {\n}\n${run("")}`).program;
+    expect(declarationKind(bell, inCharacter)).toBe("missing");
+    const inSynth = compile(`define synth.river { }\n\ndefine synth.bell as river {\n}\n${run("")}`).program;
+    expect(declarationKind(bell, inSynth)).toBe("synth");
   });
 
   test("new takes KIND.NAME for a kinded define", () => {
