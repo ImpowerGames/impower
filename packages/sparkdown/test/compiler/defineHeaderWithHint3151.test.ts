@@ -64,7 +64,7 @@ describe("a define header names what stopped its read", () => {
   });
 
   test("text after the parent is named by where the read stopped", () => {
-    expect(headerErrors(`define character.X as hero f() { name = "X" }${SCENE}`)).toEqual([
+    expect(headerErrors(`define character.X as hero f() { name = "X" }${SCENE}define character.hero {\n}\n`)).toEqual([
       `0:0-0:26 This define header cannot be read past \`define character.X as hero\`. ${UNREADABLE}`,
     ]);
   });

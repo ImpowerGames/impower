@@ -3353,6 +3353,8 @@ class Parser {
     const node = token.node;
     const classNode = node ? findDescendant(node, "LuauNewClassName") : undefined;
     const className = classNode ? this.ctx.text.slice(classNode.from, classNode.to) : "";
+    const kindNode = node ? findDescendant(node, "LuauNewKindName") : undefined;
+    const kindName = kindNode ? this.ctx.text.slice(kindNode.from, kindNode.to) : "";
     const classLocation = classNode
       ? new Location(this.ctx.index.position(classNode.from), this.ctx.index.position(classNode.to))
       : new Location(token.location.end, token.location.end);
@@ -3363,9 +3365,9 @@ class Parser {
       if (!this.is(")")) this.parseExprList(args);
       const end = this.current().location;
       this.expectMatchAndConsume(")", matchParen);
-      return new AstExprSparkdownNew(Location.span(token.location, end), className, classLocation, args, true);
+      return new AstExprSparkdownNew(Location.span(token.location, end), className, classLocation, args, true, kindName);
     }
-    return new AstExprSparkdownNew(token.location, className, classLocation, [], false);
+    return new AstExprSparkdownNew(token.location, className, classLocation, [], false, kindName);
   }
 
   private parseFunctionArgs(func: AstExpr, self: boolean): AstExpr {

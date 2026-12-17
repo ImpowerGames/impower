@@ -462,7 +462,10 @@ define animation.later {
 
   test("a typed define named after a type root leaves that root alone", () => {
     shows(
-      `define foo.game {
+      `define foo {
+}
+
+define foo.game {
   probe_field = 7
 }
 `,

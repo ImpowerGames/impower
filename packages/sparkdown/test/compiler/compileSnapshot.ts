@@ -74,7 +74,7 @@ export function compileSource(source: string): LoweredEntry[] {
   }
   for (const entry of entries) {
     if (entry.block?.content) {
-      scopeDefineInstances(entry.block.content, defineTypeNames);
+      scopeDefineInstances(entry.block.content);
     }
   }
   return entries;
@@ -173,7 +173,8 @@ function parsedObjectToJson(obj: ParsedObject): unknown {
     return {
       type: "StructDefinition",
       name: obj.name?.name ?? null,
-      parent: obj.type?.name ?? null,
+      kind: obj.type?.name ?? null,
+      parent: obj.asParent?.name ?? null,
       props: obj.propertyDefinitions.map(parsedObjectToJson),
     };
   }

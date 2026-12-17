@@ -137,7 +137,11 @@ describe("migrateDeclarations", () => {
     const after = compiled(migrateDeclarations(input).text);
     expect(before.errors).toEqual([]);
     expect(after.errors).toEqual([]);
-    expect(underscoreKeys(after.context)).toEqual(underscoreKeys(before.context));
+    const { companion: _instanceType, ...declared } = underscoreKeys(before.context) as Record<string, Record<string, unknown>>;
+    const migrated = underscoreKeys(after.context) as Record<string, Record<string, unknown>>;
+    expect(migrated["character"]?.["O"]).toMatchObject({ $type: "character", $extends: "companion", name: "O", trust: 0 });
+    const { O: _filedUnderKind, ...characters } = migrated["character"]!;
+    expect({ ...migrated, character: characters }).toEqual(declared);
   });
 
   test("an `as` parent declared with a parent of its own keeps `as` and takes the root kind", () => {

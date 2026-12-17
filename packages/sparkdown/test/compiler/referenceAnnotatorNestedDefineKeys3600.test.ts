@@ -159,7 +159,8 @@ describe("ReferenceAnnotator · nested keys in a define body", () => {
 }
 `);
     expect(refs.find((r) => r.text === "mara")?.symbolIds).toEqual(["character.mara"]);
-    expect(refs.find((r) => r.text === "companion")?.declaration).toBe("define_type_name");
+    expect(refs.find((r) => r.text === "companion")?.symbolIds).toEqual(["character.companion"]);
+    expect(refs.find((r) => r.text === "companion")?.declaration).toBeUndefined();
     expect(properties(refs)).toEqual([
       "name character.mara.name",
       "stats character.mara.stats",

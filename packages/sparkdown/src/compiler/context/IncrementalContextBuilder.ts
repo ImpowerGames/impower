@@ -4,6 +4,7 @@ import { fontFileNameOf } from "../../attributes/fontFileName";
 import { imageFileNameOf, imageMemberOf } from "../../attributes/imageFileName";
 import { createRasterImageDefinitions, isRasterLayerFile, rasterLayerOfFile } from "../../attributes/rasterSource";
 import type { File } from "../types/File";
+import type { DefineBinding } from "../types/SparkProgram";
 import { DiagnosticSeverity, type SparkDiagnostic } from "../types/SparkDiagnostic";
 import { sameContextEntry } from "../utils/contextReads";
 import { getContextEntry } from "../utils/getContextEntry";
@@ -29,7 +30,7 @@ export interface ContextSources {
   cloneSeed: boolean;
   files: readonly File[];
   definitions: Context | undefined;
-  bindings: ReadonlyMap<string, { parent: string }> | undefined;
+  bindings: ReadonlyMap<string, DefineBinding> | undefined;
   stripImageData: boolean;
   scripts: readonly string[];
   implicits(uri: string): ImplicitCursor | undefined;
@@ -109,8 +110,13 @@ const sameTable = (a: { [name: string]: any } | undefined, b: { [name: string]: 
   return keys.length === before.length && keys.every((key, i) => before[i] === key && a[key] === b[key]);
 };
 
-const bindingsSignature = (bindings: ContextSources["bindings"]): string =>
-  bindings ? [...bindings].map(([type, binding]) => `${type}\u0001${binding.parent}`).join("\u0002") : "";
+const bindingsSignature = (bindings: ContextSources["bindings"]): string => {
+  const parts: string[] = [];
+  for (const { kind, name, parent } of bindings?.values() ?? []) {
+    if (parent) parts.push(`${kind}\u0001${name}\u0001${parent}`);
+  }
+  return parts.join("\u0002");
+};
 
 const ownTable = (context: Context, type: string): { [name: string]: any } | undefined =>
   Object.hasOwn(context, type) ? context[type] : undefined;
@@ -250,8 +256,8 @@ export class IncrementalContextBuilder {
       this.merge(run, draft, contributions);
       const beside = this.assets(run, draft, sources, memory);
       this.implicitImages(run, draft);
-      this.defaults(run, draft);
       this.ancestors(run, draft, sources.bindings);
+      this.defaults(run, draft);
       base = this.keep(draft, memory?.base);
       diagnostics = run.diagnostics;
       revision = base === memory?.base ? memory.revision : ++this._revisionCounter;
@@ -578,47 +584,32 @@ export class IncrementalContextBuilder {
 
   protected ancestors(run: Build, draft: Context, bindings: ContextSources["bindings"]): void {
     const parentOf = new Map<string, string>();
-    for (const [type, binding] of bindings ?? []) {
-      const parent = binding.parent;
-      if (parent !== type && Object.hasOwn(draft, type) && Object.hasOwn(draft, parent) && !Object.hasOwn(draft[type] ?? {}, "$default")) {
-        parentOf.set(type, parent);
-      }
+    for (const { kind, name, parent } of bindings?.values() ?? []) {
+      if (parent && Object.hasOwn(draft[kind] ?? {}, name)) parentOf.set(`${kind}/${name}`, parent);
     }
     if (parentOf.size === 0) return;
     const effective = new Map<string, any>();
     const resolving = new Set<string>();
-    const effectiveEntry = (type: string, name: string): any => {
-      const key = `${type}/${name}`;
+    const effectiveEntry = (kind: string, name: string): any => {
+      const key = `${kind}/${name}`;
       if (effective.has(key)) return effective.get(key);
-      const own = draft[type]?.[name];
-      const parent = parentOf.get(type);
+      const own = draft[kind]?.[name];
+      const parent = parentOf.get(key);
       if (!isStructMap(own) || parent === undefined || resolving.has(key)) {
         return own;
       }
       resolving.add(key);
-      const base = effectiveEntry(parent, type);
+      const base = effectiveEntry(kind, parent);
       resolving.delete(key);
       const result = isStructMap(base) ? run.value(`ancestor:${key}`, key, [base, own], () => inheritDefaults(base, own)) : own;
       effective.set(key, result);
       return result;
     };
-    const registrations: [string, string, any][] = [];
-    for (const type of parentOf.keys()) {
-      for (const name of Object.keys(draft[type] ?? {})) {
-        if (name.startsWith("$")) continue;
-        const struct = effectiveEntry(type, name);
-        registrations.push([type, name, struct]);
-        const seen = new Set([type]);
-        for (let ancestor = parentOf.get(type); ancestor !== undefined && !seen.has(ancestor); ancestor = parentOf.get(ancestor)) {
-          seen.add(ancestor);
-          registrations.push([ancestor, name, struct]);
-        }
-      }
-    }
-    for (const [type, name, struct] of registrations) {
-      const existing = getContextEntry(draft, type, name);
-      if (existing?.$type !== undefined && existing.$type !== struct?.$type) continue;
-      setContextEntry(draft, type, name, struct);
+    for (const key of parentOf.keys()) {
+      const at = key.indexOf("/");
+      const kind = key.slice(0, at);
+      const name = key.slice(at + 1);
+      setContextEntry(draft, kind, name, effectiveEntry(kind, name));
     }
   }
 

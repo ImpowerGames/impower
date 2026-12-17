@@ -259,6 +259,8 @@ describe("a define written in a function", () => {
       play(
         withStart(
           [
+            "define kind {",
+            "}",
             "define kind.thing {",
             "  function get()",
             "    return 3",
@@ -278,7 +280,7 @@ describe("a define written in a function", () => {
         ),
         context,
       ),
-    ).toEqual(got("Before 3.", "Got 3 3."));
+    ).toEqual(got("Before 3.", "Got 7 3."));
   });
 
   test("has methods that keep the function's local across a save and a load", (context) => {

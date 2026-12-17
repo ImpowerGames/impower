@@ -154,11 +154,11 @@ ${SCENE}`;
     expect(await pending).toBeNull();
   });
 
-  test.each([true, false])("labels the child using the compiled parent binding (synth first: %s)", async (synthFirst) => {
+  test.each([true, false])("labels a synth child of a synth parent whichever define comes first (synth first: %s)", async (synthFirst) => {
     const synth = "define synth.river {\n  pitch = { frequency = 330 }\n}\n";
     const character = 'define character.river {\n  name = "River"\n}\n';
     const parents = synthFirst ? synth + character : character + synth;
-    const text = parents + "define character.ripple as river {\n  volume = 0.73\n}\n" + SCENE;
+    const text = parents + "define synth.ripple as river {\n  volume = 0.73\n}\n" + SCENE;
     const documents = registryOf({ [URI]: text });
     const compiler = new SparkdownCompiler();
     compiler.configure({
@@ -173,7 +173,7 @@ ${SCENE}`;
       tree: (uri) => documents.tree(uri),
       currentProgram: async () => transported,
     }, { textDocument: { uri: URI }, line: parents.split("\n").length });
-    expect(result).toEqual(synthFirst ? { kind: "synth", name: "ripple", version: 1 } : { kind: "setup" });
+    expect(result).toEqual({ kind: "synth", name: "ripple", version: 1 });
   });
 });
 

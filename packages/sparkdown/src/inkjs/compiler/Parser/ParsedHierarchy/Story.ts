@@ -1136,6 +1136,11 @@ export class Story extends FlowBase {
         if (fromPrelude(value) !== fromPrelude(obj)) {
           continue;
         }
+        const refused = (o: any): boolean =>
+          Boolean(o?.isRefusedAsDuplicate ?? o?.variableAssignment?.isRefusedAsDuplicate);
+        if (refused(value) || refused(obj)) {
+          continue;
+        }
         this.NameConflictError(obj, identifier, value.identifier || value);
       }
     }

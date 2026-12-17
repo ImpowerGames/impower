@@ -899,7 +899,7 @@
       "arity": "variadic"
     },
     "__def": {
-      "arity": 3
+      "arity": 4
     },
     "__defs": {
       "arity": 4

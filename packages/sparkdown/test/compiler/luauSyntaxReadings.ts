@@ -8,6 +8,9 @@ const URI = "inmemory:///main.sd";
 
 export const NOT_SYNTAX: RegExp[] = [
   /^Cannot find /,
+  /^`\w+` is not a builtin kind or a type declared with /,
+  /^`\w+` is not a kind of `\w+`\. A define's `as` parent /,
+  /^No \w+ is named `\w+`\. The `as` parent /,
   /^Duplicate identifier /,
   /^Return statements can only be used (?:in |inside a function body)/,
   /shouldn't be preceded by '->' here\.$/,
