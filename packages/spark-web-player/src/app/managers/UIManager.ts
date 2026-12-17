@@ -5040,6 +5040,7 @@ export default class UIManager extends Manager {
         this.releaseMovies(el);
         this.morphs?.releaseWithin(el);
         endTravelsWithin(el);
+        this.forgetIdsWithin(el);
         el.remove();
       }
     }
@@ -5066,6 +5067,7 @@ export default class UIManager extends Manager {
         this.releaseMovies(el);
         this.morphs?.releaseWithin(el);
         endTravelsWithin(el);
+        this.forgetIdsWithin(el);
         el.remove();
       }
     }
