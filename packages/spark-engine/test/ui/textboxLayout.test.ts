@@ -47,7 +47,7 @@ function shown(h: UIHarness, target: string): string {
 
 function wire(messages: any[]): any[] {
   return messages.flatMap((m: any) =>
-    (m?.method === "ui/batch" || m?.method === "ui/beat") && Array.isArray(m.params?.messages)
+    m?.method === "ui/batch" && Array.isArray(m.params?.messages)
       ? wire(m.params.messages)
       : [m],
   );
@@ -206,7 +206,7 @@ end
     expect(
       flattenMessages(
         h.messages.flatMap((m: any) =>
-          m.method === "ui/beat" ? m.params.messages : [m],
+          (m.method === "ui/batch" && m.params?.beat !== undefined) ? m.params.messages : [m],
         ),
       )
         .filter(
@@ -470,7 +470,7 @@ end
     expect(ids).toHaveLength(1);
     const written = flattenMessages(
       h.messages.flatMap((m: any) =>
-        m.method === "ui/beat" ? m.params.messages : [m],
+        (m.method === "ui/batch" && m.params?.beat !== undefined) ? m.params.messages : [m],
       ),
     ).filter(
       (m: any) =>
@@ -519,7 +519,7 @@ end
     expect(ids).toHaveLength(2);
     const written = flattenMessages(
       h.messages.flatMap((m: any) =>
-        m.method === "ui/beat" ? m.params.messages : [m],
+        (m.method === "ui/batch" && m.params?.beat !== undefined) ? m.params.messages : [m],
       ),
     )
       .filter(
@@ -570,7 +570,7 @@ end
     expect(ids).toHaveLength(1);
     const written = flattenMessages(
       h.messages.flatMap((m: any) =>
-        m.method === "ui/beat" ? m.params.messages : [m],
+        (m.method === "ui/batch" && m.params?.beat !== undefined) ? m.params.messages : [m],
       ),
     )
       .filter(

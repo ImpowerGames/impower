@@ -23,23 +23,23 @@ async function setup() {
   const request = win.requestAnimationFrame;
   win.requestAnimationFrame = ((callback: FrameRequestCallback) => frames.push(callback)) as typeof win.requestAnimationFrame;
   const internals = ui as unknown as {
-    applyBeat: (params: unknown, ops: unknown[], plan: Map<unknown, unknown>) => void;
+    applyBatch: (params: unknown, ops: unknown[], plan: Map<unknown, unknown>) => void;
     busy: () => boolean;
     drainWaiting: () => void;
-    flushPendingBeat: (force?: boolean) => void;
+    flushPendingBatch: (force?: boolean) => void;
     onDispose: () => void;
-    _waitingBeats: unknown[];
-    applyBeatOps: (params: unknown, ops: unknown[], plan: Map<unknown, unknown>) => boolean;
-    _beatMarks: { fired: (params: unknown) => void; dropped: (params: unknown) => void };
+    _waitingBatches: unknown[];
+    applyBatchOps: (params: unknown, ops: unknown[], plan: Map<unknown, unknown>) => boolean;
+    _batchMarks: { fired: (params: unknown) => void; dropped: (params: unknown) => void };
   };
   let moves = true;
-  internals.applyBeatOps = () => moves;
+  internals.applyBatchOps = () => moves;
   const fired: unknown[] = [];
-  internals._beatMarks.fired = (params: unknown) => {
+  internals._batchMarks.fired = (params: unknown) => {
     fired.push(params);
   };
   const dropped: unknown[] = [];
-  internals._beatMarks.dropped = (params: unknown) => {
+  internals._batchMarks.dropped = (params: unknown) => {
     dropped.push(params);
   };
   cleanups.push(restore, () => {
@@ -53,7 +53,7 @@ async function setup() {
     }
   };
   const pend = (params: unknown) => {
-    (overlay as HTMLElement & { __sdBeat?: unknown }).__sdBeat = { params, ops: [], plan: new Map(), at: 0, lag: 0, owner: ui };
+    (overlay as HTMLElement & { __sdBatch?: unknown }).__sdBatch = { params, ops: [], plan: new Map(), at: 0, lag: 0, owner: ui };
   };
   return {
     ui: internals,
@@ -128,7 +128,7 @@ describe("a prepared beat fires a frame after it is prepared (I-3292)", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const t = await setup();
     const params = { messages: [] };
-    t.ui.applyBeat(params, [], new Map());
+    t.ui.applyBatch(params, [], new Map());
     expect(t.fired).toEqual([]);
     expect(t.ui.busy(), "a prepared beat holds the next one").toBe(true);
     t.frame(1010);
@@ -144,7 +144,7 @@ describe("a prepared beat fires a frame after it is prepared (I-3292)", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const t = await setup();
     const params = { messages: [] };
-    t.ui.applyBeat(params, [], new Map());
+    t.ui.applyBatch(params, [], new Map());
     vi.advanceTimersByTime(50);
     expect(t.fired).toEqual([]);
     vi.advanceTimersByTime(60);
@@ -159,8 +159,8 @@ describe("a prepared beat fires a frame after it is prepared (I-3292)", () => {
     const t = await setup();
     const first = { messages: [] };
     const second = { messages: [] };
-    t.ui.applyBeat(first, [], new Map());
-    t.ui.applyBeat(second, [], new Map());
+    t.ui.applyBatch(first, [], new Map());
+    t.ui.applyBatch(second, [], new Map());
     expect(t.fired).toEqual([first]);
     t.frame(1020);
     expect(t.fired).toEqual([first, second]);
@@ -172,7 +172,7 @@ describe("a prepared beat fires a frame after it is prepared (I-3292)", () => {
     t.still();
     const timers = vi.getTimerCount();
     const params = { messages: [] };
-    t.ui.applyBeat(params, [], new Map());
+    t.ui.applyBatch(params, [], new Map());
     expect(t.fired).toEqual([params]);
     expect(t.ui.busy()).toBe(false);
     expect(vi.getTimerCount()).toBe(timers);
@@ -181,18 +181,18 @@ describe("a prepared beat fires a frame after it is prepared (I-3292)", () => {
   test("a beat waits for a later frame exactly when its layout motion says it started motion", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const t = await setup();
-    delete (t.ui as Partial<typeof t.ui>).applyBeatOps;
+    delete (t.ui as Partial<typeof t.ui>).applyBatchOps;
     const motion = (t.ui as unknown as { _layoutMotion: { play: () => boolean } })._layoutMotion;
     let started = true;
     motion.play = () => started;
     const moving = { messages: [] };
-    t.ui.applyBeat(moving, [], new Map());
+    t.ui.applyBatch(moving, [], new Map());
     expect(t.fired).toEqual([]);
     t.frame(1017);
     expect(t.fired).toEqual([moving]);
     started = false;
     const still = { messages: [] };
-    t.ui.applyBeat(still, [], new Map());
+    t.ui.applyBatch(still, [], new Map());
     expect(t.fired).toEqual([moving, still]);
   });
 
@@ -200,8 +200,8 @@ describe("a prepared beat fires a frame after it is prepared (I-3292)", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const t = await setup();
     const params = { messages: [] };
-    t.ui.applyBeat(params, [], new Map());
-    t.ui.flushPendingBeat(true);
+    t.ui.applyBatch(params, [], new Map());
+    t.ui.flushPendingBatch(true);
     expect(t.fired).toEqual([params]);
     expect(t.ui.busy()).toBe(false);
   });
@@ -212,15 +212,15 @@ describe("a prepared beat fires a frame after it is prepared (I-3292)", () => {
     const first = { messages: [] };
     const second = { messages: [] };
     t.pend(first);
-    t.ui._waitingBeats.push(second);
+    t.ui._waitingBatches.push(second);
     t.ui.drainWaiting();
     expect(t.fired).toEqual([]);
-    expect(t.ui._waitingBeats).toEqual([second]);
+    expect(t.ui._waitingBatches).toEqual([second]);
     const applied: unknown[] = [];
-    const applyBeat = t.ui.applyBeat.bind(t.ui);
-    t.ui.applyBeat = (params, ops, plan) => {
+    const applyBatch = t.ui.applyBatch.bind(t.ui);
+    t.ui.applyBatch = (params, ops, plan) => {
       applied.push(params);
-      applyBeat(params, ops, plan);
+      applyBatch(params, ops, plan);
     };
     t.frame(1017);
     expect(t.fired).toEqual([first]);
@@ -234,7 +234,7 @@ describe("a prepared beat fires a frame after it is prepared (I-3292)", () => {
     const t = await setup();
     const timers = vi.getTimerCount();
     const params = { messages: [] };
-    t.ui.applyBeat(params, [], new Map());
+    t.ui.applyBatch(params, [], new Map());
     expect(vi.getTimerCount()).toBe(timers + 1);
     t.ui.onDispose();
     expect(t.dropped).toEqual([params]);

@@ -8,6 +8,8 @@ import { MorphPlayback, type PictureBitmap, type PictureCanvasContext } from "..
 import type { SvgLayerRaster } from "../../src/app/morph/svgLayerFile";
 import { createDOMHarness, flushMicrotasks, untilShown } from "./domTestHarness";
 
+let beatNumber = 0;
+
 vi.setConfig({ testTimeout: 60_000 });
 
 const SHADOWS = 6;
@@ -174,9 +176,9 @@ async function setup(
   playback.placeholders = true;
   const reports = vi.fn();
   playback.reportStill = reports;
-  const ui = h.ui as unknown as { applyBeat: (...args: unknown[]) => void };
-  const apply = ui.applyBeat.bind(h.ui);
-  ui.applyBeat = (...args: unknown[]) => {
+  const ui = h.ui as unknown as { applyBatch: (...args: unknown[]) => void };
+  const apply = ui.applyBatch.bind(h.ui);
+  ui.applyBatch = (...args: unknown[]) => {
     events.push("applied");
     apply(...args);
   };
@@ -184,8 +186,8 @@ async function setup(
   const beat = (writes: WriteImageParams[], line = 20) => {
     h.ui.onReceiveNotification({
       jsonrpc: "2.0",
-      method: "ui/beat",
-      params: {
+      method: "ui/batch",
+      params: { beat: ++beatNumber,
         messages: writes.map((params) => ({ jsonrpc: "2.0", id: `write-${++id}`, method: "ui/write-image", params })),
         source: { uri: "file:///main.sd", range: { start: { line, character: 0 }, end: { line, character: 1 } } },
       },
@@ -289,9 +291,9 @@ describe("a picture's shadows reuse the picture's rest-pose drawing (#2811)", ()
           .filter((src, index, all) => all.indexOf(src) === index);
       const snapshot = () => ({ picture: shown(), masks: t.masks() });
       const commits: { before: ReturnType<typeof snapshot>; after: ReturnType<typeof snapshot> }[] = [];
-      const ui = t.h.ui as unknown as { applyBeat: (...args: unknown[]) => void };
-      const apply = ui.applyBeat.bind(t.h.ui);
-      ui.applyBeat = (...args: unknown[]) => {
+      const ui = t.h.ui as unknown as { applyBatch: (...args: unknown[]) => void };
+      const apply = ui.applyBatch.bind(t.h.ui);
+      ui.applyBatch = (...args: unknown[]) => {
         const before = snapshot();
         apply(...args);
         commits.push({ before, after: snapshot() });

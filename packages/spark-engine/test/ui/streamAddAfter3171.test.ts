@@ -77,14 +77,14 @@ const viewTexts = (h: Harness): string[] => {
 
 const wire = (messages: any[]): any[] =>
   messages.flatMap((message) =>
-    ["ui/beat", "ui/batch"].includes(message?.method) ? wire(message.params.messages) : [message],
+    message?.method === "ui/batch" ? wire(message.params.messages) : [message],
   );
 
 const sent = (h: Harness): any[] => wire(h.messages);
 
 const swapShows = (h: Harness): string[] =>
   h.messages
-    .filter((m) => m?.method === "ui/beat" && m.params?.swap === true)
+    .filter((m) => (m?.method === "ui/batch" && m?.params?.beat !== undefined) && m.params?.swap === true)
     .flatMap((m) => wire(m.params.messages))
     .filter((m) => m?.method === "ui/presence")
     .flatMap((m) => m.params.effects.filter((e: any) => e.presence === "show").map((e: any) => e.element as string));
@@ -1625,7 +1625,7 @@ SAM [send]: Got it. >
     const together = h.messages.filter((m: any) => {
       const inner = wire([m]);
       return (
-        m?.method === "ui/beat" &&
+        (m?.method === "ui/batch" && m?.params?.beat !== undefined) &&
         inner.some((x) => x?.method === "ui/create" && x.params?.element === root) &&
         inner.some(
           (x) =>
@@ -1893,7 +1893,7 @@ define style.ending {
     expect(lastSent(h, ending.id, "attributes", "data-presence")).toBe("initial");
     const beat = h.messages.findIndex(
       (m: any) =>
-        m?.method === "ui/beat" &&
+        (m?.method === "ui/batch" && m?.params?.beat !== undefined) &&
         wire([m]).some((x) => x?.method === "ui/create" && /bubble_outgoing-\d+$/.test(x.params?.element)),
     );
     const finished = h.messages.findIndex((m: any) => m?.method === "game/finished");

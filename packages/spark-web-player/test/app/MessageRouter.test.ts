@@ -8,7 +8,6 @@ import {
 } from "@impower/spark-engine/src/game/core/classes/Connection";
 import { AnimateElementsMessage } from "@impower/spark-engine/src/game/modules/ui/classes/messages/AnimateElementsMessage";
 import { BatchElementsMessage } from "@impower/spark-engine/src/game/modules/ui/classes/messages/BatchElementsMessage";
-import { BeatMessage } from "@impower/spark-engine/src/game/modules/ui/classes/messages/BeatMessage";
 import { LoadAssetsMessage } from "@impower/spark-engine/src/game/modules/assets/classes/messages/LoadAssetsMessage";
 import { LoadAudioPlayerMessage } from "@impower/spark-engine/src/game/modules/audio/classes/messages/LoadAudioPlayerMessage";
 import { WriteTextMessage } from "@impower/spark-engine/src/game/modules/ui/classes/messages/WriteTextMessage";
@@ -16,6 +15,8 @@ import { cloneMessage } from "@impower/spark-engine/test/harness/cloneMessage";
 import { describe, expect, it } from "vitest";
 import { Manager } from "../../src/app/Manager";
 import { MessageRouter } from "../../src/app/MessageRouter";
+
+let beatNumber = 0;
 
 class StalledManager extends Manager {
   received: string[] = [];
@@ -60,7 +61,7 @@ const sendBeat = (connection: Connection) => {
     settle(connection.expect(msg)),
   );
   void connection.emit(
-    BeatMessage.type.notification({
+    BatchElementsMessage.type.notification({ beat: ++beatNumber,
       messages: [
         alone,
         BatchElementsMessage.type.notification({ messages: [batched] }),
@@ -187,7 +188,7 @@ describe("MessageRouter", () => {
     const { connection } = connect([answering]);
     const waits = sendBeat(connection);
     await flush();
-    expect(received).toEqual(["ui/beat"]);
+    expect(received).toEqual(["ui/batch"]);
     let settled = 0;
     waits.forEach((w) => w.then(() => (settled += 1)));
     await flush();

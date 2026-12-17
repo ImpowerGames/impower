@@ -420,7 +420,7 @@ describe("AudioPlaybackTransport epoch, page and timeout gating", () => {
     expect(
       emitted.some(
         ({ msg }) =>
-          msg.method === "audio/update" && msg.params?.["time"] === 50,
+          msg.method === "audio/batch" && msg.params?.["time"] === 50,
       ),
     ).toBe(true);
 
@@ -457,7 +457,7 @@ describe("AudioPlaybackTransport epoch, page and timeout gating", () => {
 
     const startedKeys = () =>
       emitted
-        .filter(({ msg }) => msg.method === "audio/update")
+        .filter(({ msg }) => msg.method === "audio/batch")
         .flatMap(({ msg }) => {
           const updates = (msg.params?.["updates"] ??
             []) as AudioPlayerUpdate[];
@@ -533,7 +533,7 @@ describe("AudioPlaybackTransport epoch, page and timeout gating", () => {
         .slice(updatesBeforePreviewSettle)
         .some(
           ({ msg }) =>
-            msg.method === "audio/update" &&
+            msg.method === "audio/batch" &&
             msg.params?.["channel"] === "typewriter",
         ),
     ).toBe(true);

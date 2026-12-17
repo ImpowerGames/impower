@@ -69,10 +69,10 @@ const shown = (h: Harness): string => lineText(coordinator(h)?._instructions);
 
 const wire = (messages: any[]): any[] =>
   messages.flatMap((message) =>
-    ["ui/beat", "ui/batch"].includes(message?.method) ? wire(message.params.messages) : [message],
+    message?.method === "ui/batch" ? wire(message.params.messages) : [message],
   );
 
-const beats = (h: Harness): any[] => h.messages.filter((m) => m?.method === "ui/beat");
+const beats = (h: Harness): any[] => h.messages.filter((m) => (m?.method === "ui/batch" && m?.params?.beat !== undefined));
 
 const hidesIn = (beat: any): string[] =>
   wire(beat.params.messages)

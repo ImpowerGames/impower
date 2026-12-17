@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import type { LayeredPicture, WriteImageParams } from "@impower/spark-engine/src/game/modules/ui/classes/messages/WriteImageMessage";
 import { pictureViewOf } from "../../../spark-dom/src/utils/placePicture";
-import { pendingBeatImageSrcs } from "../../src/app/managers/UIManager";
+import { pendingBatchImageSrcs } from "../../src/app/managers/UIManager";
 import { MorphLayer, MorphPlayback, type PictureBitmap, type PictureCanvasContext } from "../../src/app/morph/MorphPlayback";
 import type { SvgLayerRaster } from "../../src/app/morph/svgLayerFile";
 import { createDOMHarness, flushMicrotasks, untilShown } from "./domTestHarness";
@@ -118,26 +118,26 @@ async function setup() {
   });
   playback.placeholders = true;
   playback.reportStill = vi.fn();
-  const ui = h.ui as unknown as { applyBeat: (...args: unknown[]) => void; _drawTimeout: number };
-  const apply = ui.applyBeat.bind(h.ui);
-  ui.applyBeat = (...args: unknown[]) => {
+  const ui = h.ui as unknown as { applyBatch: (...args: unknown[]) => void; _drawTimeout: number };
+  const apply = ui.applyBatch.bind(h.ui);
+  ui.applyBatch = (...args: unknown[]) => {
     events.push(`applied ${(args[0] as { source?: { range: { start: { line: number } } } }).source?.range.start.line}`);
     apply(...args);
   };
-  const send = (line: number, messages: { id?: string; method: string; params: unknown }[], waitsForPictures?: { id: string; method: string; params: unknown }[], beatLine: number | null = 1) => {
+  const send = (line: number, messages: { id?: string; method: string; params: unknown }[], waitsForPictures?: { id: string; method: string; params: unknown }[], beatNumber = 1) => {
     h.ui.onReceiveNotification({
       jsonrpc: "2.0",
-      method: "ui/beat",
+      method: "ui/batch",
       params: {
         messages: messages.map((message, i) => ({ jsonrpc: "2.0", id: `op-${line}-${i}`, ...message })),
         ...(waitsForPictures ? { waitsForPictures: waitsForPictures.map((message) => ({ jsonrpc: "2.0", ...message })) } : {}),
-        ...(beatLine !== null ? { line: beatLine } : {}),
+        beat: beatNumber,
         source: { uri: "file:///main.sd", range: { start: { line, character: 0 }, end: { line, character: 1 } } },
       },
     } as never);
   };
   const idOf = (selector: string) => (h.overlay.querySelector(selector) as HTMLElement & { __sdId?: string }).__sdId;
-  const pending = () => (h.overlay as HTMLElement & { __sdBeat?: unknown }).__sdBeat !== undefined;
+  const pending = () => (h.overlay as HTMLElement & { __sdBatch?: unknown }).__sdBatch !== undefined;
   const spanOf = (target: string) => (Array.from(h.overlay.querySelectorAll(`.${target} > .image > .instance`)) as HTMLElement[]).at(-1);
   cleanup = () => {
     h.ui.onDispose();
@@ -289,14 +289,14 @@ describe("a beat that changes the box waits for the pictures its line shows in a
     const t = await setup();
     t.send(90, [boxChange(t)], [portrait]);
     await until(() => t.rasters.length === 1, "the later picture's raster");
-    expect(pendingBeatImageSrcs(t.h.overlay)).toEqual(["/src/mia.svg"]);
+    expect(pendingBatchImageSrcs(t.h.overlay)).toEqual(["/src/mia.svg"]);
     expect(t.frame().body.querySelectorAll(".stage")).toHaveLength(1);
     expect(t.laterLayers()).toHaveLength(1);
     resolveRaster(t.rasters[0]!);
     await until(() => t.events.length === 1, "the box change");
     expect(t.frame().body.querySelectorAll(".stage")).toHaveLength(0);
     expect(t.laterLayers()).toHaveLength(0);
-    expect(pendingBeatImageSrcs(t.h.overlay)).toEqual(["/src/mia.svg"]);
+    expect(pendingBatchImageSrcs(t.h.overlay)).toEqual(["/src/mia.svg"]);
     t.send(92, [portrait]);
     await until(() => t.events.length === 2, "the picture's beat");
     expect(t.rasters).toHaveLength(1);
@@ -444,7 +444,7 @@ describe("a beat that changes the box waits for the pictures its line shows in a
     await until(() => t.events.length === 3, "the next line's clear");
     await flushMicrotasks(20);
     expect(t.pins()).toBe(0);
-    expect(pendingBeatImageSrcs(t.h.overlay)).toEqual([]);
+    expect(pendingBatchImageSrcs(t.h.overlay)).toEqual([]);
     expect(mia.release).toHaveBeenCalled();
   });
 
@@ -475,7 +475,7 @@ describe("a beat that changes the box waits for the pictures its line shows in a
     t.send(230, [{ method: "ui/update", params: { element: t.idOf(".dialogue"), attributes: { class: "dialogue plain" }, breakpoints: {} } }], undefined, 2);
     await until(() => t.events.length === 3, "the next line");
     expect(t.pins()).toBe(0);
-    expect(pendingBeatImageSrcs(t.h.overlay)).toEqual([]);
+    expect(pendingBatchImageSrcs(t.h.overlay)).toEqual([]);
   });
 
   test("a step back, whose first beat carries a line number no pin holds, lets the pin go", async () => {
@@ -658,8 +658,8 @@ describe("a beat that changes the box waits for the pictures its line shows in a
       };
       (t.h.ui as unknown as { rehearse: () => undefined }).rehearse = () => undefined;
       let veiled = false;
-      const apply = t.ui.applyBeat;
-      t.ui.applyBeat = (...args: unknown[]) => {
+      const apply = t.ui.applyBatch;
+      t.ui.applyBatch = (...args: unknown[]) => {
         apply(...args);
         veiled ||= (t.h.ui as unknown as { _veil?: unknown })._veil !== undefined;
       };
@@ -717,10 +717,10 @@ describe("a beat that changes the box waits for the pictures its line shows in a
       };
       t.h.ui.onReceiveNotification({
         jsonrpc: "2.0",
-        method: "ui/beat",
+        method: "ui/batch",
         params: {
           messages: [{ jsonrpc: "2.0", method: "ui/reconcile-begin", params: {} }, { jsonrpc: "2.0", ...portrait }],
-          line: 7,
+          beat: 7,
           source: { uri: "file:///main.sd", range: { start: { line: 322, character: 0 }, end: { line: 322, character: 1 } } },
         },
       } as never);
@@ -731,7 +731,7 @@ describe("a beat that changes the box waits for the pictures its line shows in a
     }
   });
 
-  test("a beat without a line number pins nothing and lets every pin go", async () => {
+  test("a plain batch, which carries no beat number, keeps the pins, and the next beat's batch lets them go", async () => {
     const t = await setup();
     const other = { id: "other-write", method: "ui/write-image", params: show("other", "bunny", "/src/bunny.svg") };
     t.send(330, [boxChange(t)], [portrait], 8);
@@ -739,14 +739,19 @@ describe("a beat that changes the box waits for the pictures its line shows in a
     resolveRaster(t.rasters[0]!);
     await until(() => t.events.length === 1, "the numbered box change");
     expect(t.pins()).toBe(1);
-    t.send(332, [{ method: "ui/update", params: { element: t.idOf(".dialogue"), attributes: { class: "dialogue plain" }, breakpoints: {} } }], undefined, null);
-    await until(() => t.events.length === 2, "the beat without a number");
-    expect(t.pins()).toBe(0);
-    t.send(334, [boxChange(t)], [other], null);
+    t.h.ui.onReceiveNotification({
+      jsonrpc: "2.0",
+      method: "ui/batch",
+      params: { messages: [{ jsonrpc: "2.0", id: "plain-update", method: "ui/update", params: { element: t.idOf(".dialogue"), attributes: { class: "dialogue plain" }, breakpoints: {} } }] },
+    } as never);
+    await flushMicrotasks(10);
+    expect(t.h.overlay.querySelector(".dialogue")?.classList.contains("plain")).toBe(true);
+    expect(t.pins()).toBe(1);
+    t.send(334, [boxChange(t)], [other], 9);
     await until(() => t.rasters.length === 2, "bunny's raster");
     resolveRaster(t.rasters[1]!);
-    await until(() => t.events.length === 3, "the waiting beat without a number");
-    expect(t.pins()).toBe(0);
+    await until(() => t.events.length === 2, "the next beat's box change");
+    expect(t.pins()).toBe(1);
   });
 
   test("a beat that adds a stylesheet and waits for a picture leaves no copy of that sheet in the measure frame once the sheet is gone", async () => {

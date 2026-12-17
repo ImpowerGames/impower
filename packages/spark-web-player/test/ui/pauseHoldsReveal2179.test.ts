@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { BeatMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/BeatMessage";
+import { BatchElementsMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/BatchElementsMessage";
 import { WriteImageMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/WriteImageMessage";
 import { WriteTextMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/WriteTextMessage";
 import { AnimateElementsMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/AnimateElementsMessage";
@@ -95,6 +95,8 @@ import {
   restoreProperty,
   type SavedProperty,
 } from "./domGlobalsRegistry";
+
+let beatNumber = 0;
 
 let savedCSS: SavedProperty | undefined;
 
@@ -336,7 +338,7 @@ describe("pausing PLAY holds the typewriter (#2179)", () => {
   const dialogue = (page: ReturnType<typeof makePage>) =>
     page.overlay.querySelector(".dialogue .text")?.textContent ?? "";
   const beat = (time: number) =>
-    BeatMessage.type.notification({
+    BatchElementsMessage.type.notification({ beat: ++beatNumber,
       messages: [
         WriteTextMessage.type.request({ target: "dialogue", instructions: [], instant: true }),
         line(false, time, NEXT),

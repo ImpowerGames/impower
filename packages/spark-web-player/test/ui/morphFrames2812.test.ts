@@ -11,6 +11,8 @@ import { pictureViewOf } from "../../../spark-dom/src/utils/placePicture";
 import { MorphPlayback, type PictureBitmap, type PictureCanvasContext } from "../../src/app/morph/MorphPlayback";
 import { createDOMHarness, flushMicrotasks, untilShown } from "./domTestHarness";
 
+let beatNumber = 0;
+
 vi.setConfig({ testTimeout: 60_000 });
 
 const SOURCE = `layout main {
@@ -168,9 +170,9 @@ async function setup(recipes: Record<string, MorphRecipe>, art = ART) {
   playback.placeholders = true;
   const reports = vi.fn();
   playback.reportStill = reports;
-  const ui = h.ui as unknown as { applyBeat: (...args: unknown[]) => void };
-  const apply = ui.applyBeat.bind(h.ui);
-  ui.applyBeat = (...args: unknown[]) => {
+  const ui = h.ui as unknown as { applyBatch: (...args: unknown[]) => void };
+  const apply = ui.applyBatch.bind(h.ui);
+  ui.applyBatch = (...args: unknown[]) => {
     events.push("applied");
     apply(...args);
   };
@@ -178,8 +180,8 @@ async function setup(recipes: Record<string, MorphRecipe>, art = ART) {
   const beat = (writes: WriteImageParams[], line = 20) => {
     h.ui.onReceiveNotification({
       jsonrpc: "2.0",
-      method: "ui/beat",
-      params: {
+      method: "ui/batch",
+      params: { beat: ++beatNumber,
         messages: writes.map((params) => ({ jsonrpc: "2.0", id: `write-${++id}`, method: "ui/write-image", params })),
         source: { uri: "file:///main.sd", range: { start: { line, character: 0 }, end: { line, character: 1 } } },
       },

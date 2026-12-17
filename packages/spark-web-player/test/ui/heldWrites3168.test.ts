@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { BeatMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/BeatMessage";
+import { BatchElementsMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/BatchElementsMessage";
 import { CreateElementMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/CreateElementMessage";
 import { UpdateElementMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/UpdateElementMessage";
 import { WriteTextMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/WriteTextMessage";
@@ -26,7 +26,7 @@ const line = (flags: { instant: boolean; held?: boolean }, time?: number) =>
   });
 
 const beat = (messages: unknown[], time?: number) =>
-  BeatMessage.type.notification({
+  BatchElementsMessage.type.notification({ beat: ++beatNumber,
     messages,
     ...(time != null ? { time } : {}),
   } as any);
@@ -87,6 +87,8 @@ import {
   restoreProperty,
   type SavedProperty,
 } from "./domGlobalsRegistry";
+
+let beatNumber = 0;
 
 let savedCSS: SavedProperty | undefined;
 

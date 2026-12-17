@@ -158,22 +158,22 @@ async function setup() {
   const ui = h.ui;
   cleanups.push(() => ui.onDispose());
   const events: number[] = [];
-  const target = ui as unknown as { applyBeat: (...args: unknown[]) => void };
-  const apply = target.applyBeat.bind(ui);
-  target.applyBeat = (...args: unknown[]) => {
+  const target = ui as unknown as { applyBatch: (...args: unknown[]) => void };
+  const apply = target.applyBatch.bind(ui);
+  target.applyBatch = (...args: unknown[]) => {
     events.push((args[0] as { source: { range: { start: { line: number } } } }).source.range.start.line);
     apply(...args);
   };
   let id = 0;
   const dialogue = (h.overlay.querySelector(".dialogue") as HTMLElement & { __sdId?: string }).__sdId;
-  const send = (line: number, messages: { id?: string; method: string; params: unknown }[], waitsForPictures?: { id: string; method: string; params: unknown }[], beatLine = 1) => {
+  const send = (line: number, messages: { id?: string; method: string; params: unknown }[], waitsForPictures?: { id: string; method: string; params: unknown }[], beatNumber = 1) => {
     ui.onReceiveNotification({
       jsonrpc: "2.0",
-      method: "ui/beat",
+      method: "ui/batch",
       params: {
         messages: messages.map((message) => ({ jsonrpc: "2.0", id: `op-${++id}`, ...message })),
         ...(waitsForPictures ? { waitsForPictures: waitsForPictures.map((message) => ({ jsonrpc: "2.0", ...message })) } : {}),
-        line: beatLine,
+        beat: beatNumber,
         source: { uri: "file:///main.sd", range: { start: { line, character: 0 }, end: { line, character: 1 } } },
       },
     } as never);

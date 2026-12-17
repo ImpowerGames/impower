@@ -1,0 +1,106 @@
+import { WriteTextMessage } from "@impower/spark-engine/src/game/modules/ui/classes/messages/WriteTextMessage";
+import { afterEach, describe, expect, test, vi } from "vitest";
+import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
+
+const SOURCE = `
+
+scene start
+  HERO: Do you understand?
+end
+`;
+
+const LINE = SOURCE.split("\n").findIndex((l) => l.includes("Do you understand?"));
+
+async function showing() {
+  const h = createDOMHarness(SOURCE, LINE, { compose: true });
+  await h.ready;
+  await h.rerender(SOURCE, LINE);
+  await flushMicrotasks(10);
+  const dialogue = () => h.overlay.querySelector(".dialogue > .text")?.textContent ?? "";
+  return { h, dialogue };
+}
+
+const write = (text: string, time?: number) => [
+  WriteTextMessage.type.request({ target: "dialogue", instructions: [], instant: true }),
+  WriteTextMessage.type.request({
+    target: "dialogue",
+    instructions: [{ text }] as any,
+    instant: time == null,
+    ...(time != null ? { time } : {}),
+  }),
+];
+
+const notification = (method: string, params: Record<string, unknown>) =>
+  ({ jsonrpc: "2.0", method, params }) as any;
+
+function controlTime(h: { overlay: HTMLElement }) {
+  const timeline = h.overlay.ownerDocument.timeline as unknown as {
+    currentTime: number;
+  };
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  timeline.currentTime = 1_000;
+  return {
+    async at(time: number) {
+      const step = time - timeline.currentTime;
+      timeline.currentTime = time;
+      vi.advanceTimersByTime(step);
+      await flushMicrotasks(10);
+    },
+    restore() {
+      timeline.currentTime = 0;
+    },
+  };
+}
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+describe("the page takes every group of screen changes as one ui/batch (#3638)", () => {
+  test("a batch numbered by its beat and stamped with a time goes up at that time", async () => {
+    const { h, dialogue } = await showing();
+    const time = controlTime(h);
+    try {
+      h.ui.onReceiveNotification(
+        notification("ui/batch", { messages: write("Later", 1_100), time: 1_100, beat: 1 }),
+      );
+      await time.at(1_050);
+      expect(dialogue()).toBe("Do you understand?");
+
+      await time.at(1_300);
+      expect(dialogue()).toBe("Later");
+    } finally {
+      time.restore();
+    }
+  });
+
+  test("a numbered batch that arrives while another waits for its time puts the waiting one up first", async () => {
+    const { h, dialogue } = await showing();
+    const time = controlTime(h);
+    try {
+      h.ui.onReceiveNotification(
+        notification("ui/batch", { messages: write("Waiting", 1_100), time: 1_100, beat: 1 }),
+      );
+      await time.at(1_010);
+      expect(dialogue()).toBe("Do you understand?");
+      h.ui.onReceiveNotification(notification("ui/batch", { messages: write("Next"), beat: 2 }));
+      expect(dialogue()).toBe("Next");
+    } finally {
+      time.restore();
+    }
+  });
+
+  test("a plain batch with no beat number goes up as it arrives", async () => {
+    const { h, dialogue } = await showing();
+    h.ui.onReceiveNotification(notification("ui/batch", { messages: write("Plain") }));
+    expect(dialogue()).toBe("Plain");
+  });
+
+  test("the old ui/beat name is not taken as a batch", async () => {
+    const { h, dialogue } = await showing();
+    h.ui.onReceiveNotification(notification("ui/beat", { messages: write("Old"), beat: 1 }));
+    await flushMicrotasks(10);
+    expect(dialogue()).toBe("Do you understand?");
+  });
+});

@@ -72,7 +72,7 @@ const audioLoads = (h: UIHarness) =>
 
 const starts = (h: UIHarness) =>
   flattenMessages(h.messages)
-    .filter((m) => m?.method === "audio/update")
+    .filter((m) => m?.method === "audio/batch")
     .flatMap((m) =>
       (m.params.updates as { control: string; key?: string }[])
         .filter((u) => u.control === "start")
@@ -369,7 +369,7 @@ describe("a played line and its own sounds share `beat_timeout` (#3494)", () => 
   };
 
   const beatTime = (h: UIHarness) =>
-    flattenMessages(h.messages).find((m) => m.method === "ui/beat" && m.params?.time != null)
+    flattenMessages(h.messages).find((m) => (m.method === "ui/batch" && m.params?.beat !== undefined) && m.params?.time != null)
       ?.params.time as number | undefined;
 
   test("a sound that loads in time starts with the line", async () => {

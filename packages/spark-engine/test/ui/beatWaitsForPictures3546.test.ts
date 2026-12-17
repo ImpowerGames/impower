@@ -51,10 +51,10 @@ const playing = (game: Game) => {
 
 const wire = (messages: any[]): any[] =>
   messages.flatMap((m: any) =>
-    (m?.method === "ui/batch" || m?.method === "ui/beat") && Array.isArray(m.params?.messages) ? wire(m.params.messages) : [m],
+    m?.method === "ui/batch" && Array.isArray(m.params?.messages) ? wire(m.params.messages) : [m],
   );
 
-const beats = (h: UIHarness) => h.messages.filter((m: any) => m?.method === "ui/beat");
+const beats = (h: UIHarness) => h.messages.filter((m: any) => (m?.method === "ui/batch" && m?.params?.beat !== undefined));
 
 const imageWrites = (messages: any[], target: string) =>
   wire(messages).filter((m: any) => m?.method === "ui/write-image" && m.params?.target === target);
@@ -152,7 +152,7 @@ describe("a line whose pictures wait for its motion tells the player about them 
     expect(imageWrites([first], "portrait")).toEqual([]);
     const waits = (first.params.waitsForPictures ?? []) as any[];
     expect(waits.map((m: any) => [m.method, m.params.target])).toEqual([["ui/write-image", "portrait"]]);
-    expect(typeof first.params.line).toBe("number");
+    expect(typeof first.params.beat).toBe("number");
     expect(waits[0].params.instructions.find((i: any) => i.control === "show")?.content).toBeDefined();
 
     clock.now = 600;
@@ -169,7 +169,7 @@ describe("a line whose pictures wait for its motion tells the player about them 
     expect(shown?.id).toBe(waits[0].id);
     expect(shown?.params.instructions).toEqual(waits[0].params.instructions.map((i: any) => expect.objectContaining({ control: i.control })));
     expect(later.every((beat: any) => beat.params.waitsForPictures === undefined)).toBe(true);
-    expect(later.map((beat: any) => beat.params.line)).toEqual(later.map(() => first.params.line));
+    expect(later.map((beat: any) => beat.params.beat)).toEqual(later.map(() => first.params.beat));
   });
 
   test("a line that causes no motion sends its pictures in its one beat and names none to wait for", async () => {
@@ -180,7 +180,7 @@ describe("a line whose pictures wait for its motion tells the player about them 
     h.releasePresence();
     await flushMicrotasks(40);
     await tick(first, 1);
-    const earlier = beats(h).map((beat: any) => beat.params.line);
+    const earlier = beats(h).map((beat: any) => beat.params.beat);
     h.reset();
 
     clock.now = 900;
@@ -189,7 +189,7 @@ describe("a line whose pictures wait for its motion tells the player about them 
     const sent = beats(h);
     expect(imageWrites(sent, "portrait")).toHaveLength(1);
     expect(sent.every((beat: any) => beat.params.waitsForPictures === undefined)).toBe(true);
-    expect(sent.every((beat: any) => typeof beat.params.line === "number" && !earlier.includes(beat.params.line))).toBe(true);
+    expect(sent.every((beat: any) => typeof beat.params.beat === "number" && !earlier.includes(beat.params.beat))).toBe(true);
   });
 
   test("the first beat after a step back carries a line number no earlier beat carried", async () => {
@@ -200,7 +200,7 @@ describe("a line whose pictures wait for its motion tells the player about them 
     h.releasePresence();
     await flushMicrotasks(40);
     await tick(first, 1);
-    const earlier = beats(h).map((beat: any) => beat.params.line);
+    const earlier = beats(h).map((beat: any) => beat.params.beat);
     expect(earlier.every((line: unknown) => typeof line === "number")).toBe(true);
     h.reset();
     await h.game.module.ui.onRestore();
@@ -208,7 +208,7 @@ describe("a line whose pictures wait for its motion tells the player about them 
     clock.now = 900;
     new Coordinator(h.game, { end: 0, text: { dialogue: typed("Again.") } } as any, { settled: "restored" });
     await flushMicrotasks(40);
-    const after = beats(h).map((beat: any) => beat.params.line);
+    const after = beats(h).map((beat: any) => beat.params.beat);
     expect(after.length).toBeGreaterThan(0);
     expect(after.every((line: unknown) => typeof line === "number" && !earlier.includes(line))).toBe(true);
   });
@@ -224,7 +224,7 @@ describe("a line whose pictures wait for its motion tells the player about them 
     await flushMicrotasks(40);
     const settled = beats(h);
     expect(settled.length).toBeGreaterThan(0);
-    expect(settled.every((beat: any) => typeof beat.params.line === "number" && beat.params.line !== first.params.line)).toBe(true);
+    expect(settled.every((beat: any) => typeof beat.params.beat === "number" && beat.params.beat !== first.params.beat)).toBe(true);
   });
 
   test("a beat composed at the story's end, after a waiting line, carries a line number of its own", async () => {
@@ -243,7 +243,7 @@ describe("a line whose pictures wait for its motion tells the player about them 
     await flushMicrotasks(20);
     const ending = beats(h);
     expect(ending.length).toBeGreaterThan(0);
-    expect(ending.every((beat: any) => typeof beat.params.line === "number" && beat.params.line !== first.params.line)).toBe(true);
+    expect(ending.every((beat: any) => typeof beat.params.beat === "number" && beat.params.beat !== first.params.beat)).toBe(true);
   });
 
   test("a line's beat sent only once the next line has begun carries its own line's number", async () => {
@@ -253,23 +253,23 @@ describe("a line whose pictures wait for its motion tells the player about them 
     const gate = new Promise<void>((resolve) => {
       open = resolve;
     });
-    ui.beginLine(100, ui.startLine());
+    ui.beginBeat(100, ui.startBeat());
     expect(ui.beginCompose("beat")).toBe(true);
     ui.composeWait(gate);
     void ui.endCompose({ time: 100 });
-    ui.closeLine();
+    ui.closeBeat();
     await flushMicrotasks(10);
     expect(beats(h)).toEqual([]);
-    ui.beginLine(200, ui.startLine());
+    ui.beginBeat(200, ui.startBeat());
     expect(ui.beginCompose("beat")).toBe(true);
     open();
     void ui.endCompose({ time: 200 });
-    ui.closeLine();
+    ui.closeBeat();
     await flushMicrotasks(20);
     const [late, next] = beats(h);
-    expect(typeof late?.params.line).toBe("number");
-    expect(typeof next?.params.line).toBe("number");
-    expect(late.params.line).not.toBe(next.params.line);
+    expect(typeof late?.params.beat).toBe("number");
+    expect(typeof next?.params.beat).toBe("number");
+    expect(late.params.beat).not.toBe(next.params.beat);
   });
 
   test("a restore while a line plays out leaves every later beat of that line, its removal beat included, with the line's own number", async () => {
@@ -290,7 +290,7 @@ describe("a line whose pictures wait for its motion tells the player about them 
     const later = beats(h).slice(1);
     expect(imageWrites(later, "portrait").length).toBeGreaterThan(0);
     expect(later.length).toBeGreaterThan(1);
-    expect(later.map((beat: any) => beat.params.line)).toEqual(later.map(() => first.params.line));
+    expect(later.map((beat: any) => beat.params.beat)).toEqual(later.map(() => first.params.beat));
   });
 
   test("a preview-played line keeps its own number on every beat after the preview's own reset", async () => {
@@ -311,7 +311,7 @@ describe("a line whose pictures wait for its motion tells the player about them 
     await tick(coordinator, 1);
     const later = beats(h).slice(1);
     expect(imageWrites(later, "portrait").length).toBeGreaterThan(0);
-    expect(later.map((beat: any) => beat.params.line)).toEqual(later.map(() => first.params.line));
+    expect(later.map((beat: any) => beat.params.beat)).toEqual(later.map(() => first.params.beat));
   });
 
   test("a composition that joins a line in motion carries that line's number, even after a handler ran", async () => {
@@ -323,13 +323,13 @@ describe("a line whose pictures wait for its motion tells the player about them 
     expect(first.params.waitsForPictures).toBeDefined();
     ui.onPreview();
     expect(ui.beginCompose("beat")).toBe(true);
-    ui.joinLine();
+    ui.joinBeat();
     ui.style.update("dialogue", { opacity: "0.9" });
     await ui.endCompose({ time: 500 });
     await flushMicrotasks(20);
     const sent = beats(h);
     expect(sent).toHaveLength(2);
-    expect(sent[1].params.line).toBe(first.params.line);
+    expect(sent[1].params.beat).toBe(first.params.beat);
   });
 
   test("a line whose assets arrive after a handler ran keeps its own number, and its show-whole beat carries the same", async () => {
@@ -355,7 +355,7 @@ describe("a line whose pictures wait for its motion tells the player about them 
       await flushMicrotasks(30);
       const all = beats(h);
       expect(all.length).toBeGreaterThanOrEqual(2);
-      expect(all.map((beat: any) => beat.params.line)).toEqual(all.map(() => opening.params.line));
+      expect(all.map((beat: any) => beat.params.beat)).toEqual(all.map(() => opening.params.beat));
     } finally {
       assets.prepareBeat = prepare;
       assets.isReady = isReady;
@@ -392,7 +392,7 @@ describe("a line whose pictures wait for its motion tells the player about them 
     expect(heldTextWrites([opening], "dialogue")).toHaveLength(1);
     expect(imageWrites([opening], "portrait").filter((m: any) => m.params.instructions.some((i: any) => i.control === "show"))).toEqual([]);
     const waits = (opening.params.waitsForPictures ?? []) as any[];
-    expect(typeof opening.params.line).toBe("number");
+    expect(typeof opening.params.beat).toBe("number");
     expect(waits.map((m: any) => [m.method, m.params.target, m.params.instructions.find((i: any) => i.control === "show")?.content?.imageNames])).toEqual([
       ["ui/write-image", "portrait", "mia@sad"],
     ]);

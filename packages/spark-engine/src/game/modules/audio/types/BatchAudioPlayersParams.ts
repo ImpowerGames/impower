@@ -1,6 +1,6 @@
 import type { AudioPlayerUpdate } from "./AudioPlayerUpdate";
 
-export interface UpdateAudioPlayersParams {
+export interface BatchAudioPlayersParams {
   channel: string;
   updates: AudioPlayerUpdate[];
   time?: number;

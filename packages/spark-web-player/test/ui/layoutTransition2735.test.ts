@@ -1,4 +1,4 @@
-import { BeatMessage } from "@impower/spark-engine/src/game/modules/ui/classes/messages/BeatMessage";
+import { BatchElementsMessage } from "@impower/spark-engine/src/game/modules/ui/classes/messages/BatchElementsMessage";
 import { PresenceElementsMessage } from "@impower/spark-engine/src/game/modules/ui/classes/messages/PresenceElementsMessage";
 import { UpdateElementMessage } from "@impower/spark-engine/src/game/modules/ui/classes/messages/UpdateElementMessage";
 import { WriteTextMessage } from "@impower/spark-engine/src/game/modules/ui/classes/messages/WriteTextMessage";
@@ -17,6 +17,8 @@ import { schema_style } from "../../../spark-engine/src/game/modules/ui/construc
 import { getCssEquivalent } from "../../../sparkle-style-transformer/src/utils/getCssEquivalent";
 import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
 import { animations, TimedAnimation, TimedEffect, timeline } from "./timedAnimation";
+
+let beatNumber = 0;
 
 const geometry = new Map<Element, () => LayoutBox>();
 
@@ -913,7 +915,7 @@ const write = (text: string, time?: number) => [
 ];
 
 const beat = (text: string, time?: number, before: unknown[] = []) =>
-  BeatMessage.type.notification({
+  BatchElementsMessage.type.notification({ beat: ++beatNumber,
     messages: [...before, ...write(text, time)],
     ...(time != null ? { time } : {}),
   } as any);
@@ -1020,7 +1022,7 @@ describe("a box whose text grows (I-2735)", () => {
     const hiding = PresenceElementsMessage.type.request({
       effects: [{ element: (dialogue as any).__sdId, presence: "hide" }],
     } as any);
-    h.ui.onReceiveNotification(BeatMessage.type.notification({ messages: [hiding], time: 1_000 } as any));
+    h.ui.onReceiveNotification(BatchElementsMessage.type.notification({ beat: ++beatNumber, messages: [hiding], time: 1_000 } as any));
     await flushMicrotasks(10);
     expect(dialogue.getAttribute("data-presence")).toBe("hide");
     expect(sizeOf(dialogue), "the box's size motion").toBeDefined();
@@ -1060,7 +1062,7 @@ describe("a hide's answer (I-2735)", () => {
   test("a hide on an element with no layout transition answers without waiting for any time", async () => {
     const { h, dialogue, state, request } = await hiding(false);
     timeline.currentTime = 1_000;
-    h.ui.onReceiveNotification(BeatMessage.type.notification({ messages: [request()], time: 1_000 } as any));
+    h.ui.onReceiveNotification(BatchElementsMessage.type.notification({ beat: ++beatNumber, messages: [request()], time: 1_000 } as any));
     await flushMicrotasks(10);
     expect(motionsOf(dialogue)).toEqual([]);
     expect(state.answered).toBe(true);
@@ -1068,7 +1070,7 @@ describe("a hide's answer (I-2735)", () => {
 
   test("a hide in a beat shown at once answers without waiting for any time", async () => {
     const { h, dialogue, state, request } = await hiding(true);
-    h.ui.onReceiveNotification(BeatMessage.type.notification({ messages: [request()] } as any));
+    h.ui.onReceiveNotification(BatchElementsMessage.type.notification({ beat: ++beatNumber, messages: [request()] } as any));
     await flushMicrotasks(10);
     expect(motionsOf(dialogue)).toEqual([]);
     expect(state.answered).toBe(true);

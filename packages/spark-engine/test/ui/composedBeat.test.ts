@@ -79,7 +79,7 @@ const playing = (game: Game) => {
 const tick = (deltaMS = 0) => ({ deltaMS }) as Clock;
 
 const beats = (messages: any[]) =>
-  messages.filter((m) => m.method === "ui/beat").map((m) => m.params);
+  messages.filter((m) => (m.method === "ui/batch" && m.params?.beat !== undefined)).map((m) => m.params);
 
 const opsOf = (beat: any) => flattenMessages(beat.messages);
 
@@ -90,7 +90,7 @@ const writesOf = (beat: any, target: string) =>
 
 const screenOps = (messages: any[]) =>
   flattenMessages(messages).filter(
-    (m) => m.method?.startsWith("ui/") && m.method !== "ui/beat",
+    (m) => m.method?.startsWith("ui/") && !(m.method === "ui/batch" && m.params?.beat !== undefined),
   );
 
 async function play(h: ReturnType<typeof createHarness>, settle?: () => Promise<void>) {
@@ -378,7 +378,7 @@ describe("composition, round 1 of PR #1865", () => {
 
     await play(h);
 
-    const beatAt = h.messages.findIndex((m) => m.method === "ui/beat");
+    const beatAt = h.messages.findIndex((m) => (m.method === "ui/batch" && m.params?.beat !== undefined));
     const releases = h.messages
       .map((m, i) => ({ m, i }))
       .filter(({ m }) => m.method === "assets/release" && (m.params?.pins ?? []).some((p: string) => p.startsWith("beat:")));
@@ -502,7 +502,7 @@ describe("composition, round 2 of PR #1865", () => {
     expect(destroyed()).toBe(true);
     const batch = h.messages.find(
       (m: any) =>
-        m.method === "ui/batch" &&
+        m.method === "ui/batch" && m.params.beat === undefined &&
         m.params.messages.some((op: any) => op.method === "ui/destroy" && op.params.element === hudId),
     );
     expect(batch.params.messages.every((op: any) => op.params.retired === true)).toBe(true);
@@ -719,7 +719,7 @@ describe("round 5 of PR #1865", () => {
 
     const at = h.messages.findIndex(
       (m: any) =>
-        m.method === "ui/batch" &&
+        m.method === "ui/batch" && m.params.beat === undefined &&
         m.params.messages.some((op: any) => op.method === "ui/destroy" && op.params.element === hudId),
     );
     expect(at).toBeGreaterThan(-1);

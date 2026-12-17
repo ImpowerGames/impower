@@ -6,6 +6,8 @@ import { MorphPlayback, type PictureBitmap, type PictureCanvasContext } from "..
 import type { SvgLayerRaster } from "../../src/app/morph/svgLayerFile";
 import { createDOMHarness, flushMicrotasks, untilShown } from "./domTestHarness";
 
+let beatNumber = 0;
+
 vi.setConfig({ testTimeout: 60_000 });
 
 const SOURCE = `layout main {
@@ -193,9 +195,9 @@ async function setup(options: { holdRasters?: boolean } = {}) {
   playback.reportStill = reports;
   let animations: FakeAnimation[] = [];
   (h.overlay as unknown as { getAnimations: () => FakeAnimation[] }).getAnimations = () => animations;
-  const ui = h.ui as unknown as { applyBeat: (...args: unknown[]) => void };
-  const apply = ui.applyBeat.bind(h.ui);
-  ui.applyBeat = (...args: unknown[]) => {
+  const ui = h.ui as unknown as { applyBatch: (...args: unknown[]) => void };
+  const apply = ui.applyBatch.bind(h.ui);
+  ui.applyBatch = (...args: unknown[]) => {
     events.push("applied");
     apply(...args);
   };
@@ -203,8 +205,8 @@ async function setup(options: { holdRasters?: boolean } = {}) {
   const beat = (writes: WriteImageParams[], line = 20) => {
     h.ui.onReceiveNotification({
       jsonrpc: "2.0",
-      method: "ui/beat",
-      params: {
+      method: "ui/batch",
+      params: { beat: ++beatNumber,
         messages: writes.map((params) => ({ jsonrpc: "2.0", id: `write-${++id}`, method: "ui/write-image", params })),
         source: { uri: "file:///main.sd", range: { start: { line, character: 0 }, end: { line, character: 1 } } },
       },
@@ -214,7 +216,7 @@ async function setup(options: { holdRasters?: boolean } = {}) {
     h.ui.onReceiveNotification({ jsonrpc: "2.0", method: "assets/draw", params: { pictures } } as never);
   };
   const spans = (target: string) => Array.from(h.overlay.querySelectorAll(`.${target} > .image > .instance`)) as HTMLElement[];
-  const idle = () => (h.overlay as HTMLElement & { __sdBeat?: unknown }).__sdBeat === undefined;
+  const idle = () => (h.overlay as HTMLElement & { __sdBatch?: unknown }).__sdBatch === undefined;
   cleanup = () => {
     h.ui.onDispose();
     if (width) Object.defineProperty(proto, "offsetWidth", width);

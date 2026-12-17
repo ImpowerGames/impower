@@ -47,7 +47,7 @@ const makeAudio = async () => {
   await audio.loadAudioPlayer({ key: "loop", channel: "music", loop: true } as any);
   (audio as any)._synthKeys.add("beep");
   const start = (channel: string, key: string, after = 0) =>
-    audio.updateAudioPlayers({ channel, updates: [{ control: "start", key, after }] } as any);
+    audio.batchAudioPlayers({ channel, updates: [{ control: "start", key, after }] } as any);
   return { start };
 };
 

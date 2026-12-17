@@ -668,7 +668,7 @@ const MUSIC = [
 const musicUpdates = (emitted: Recorded[], from: number) =>
   emitted
     .slice(from)
-    .filter((m) => m.method === "audio/update" && m.params?.channel === "music")
+    .filter((m) => m.method === "audio/batch" && m.params?.channel === "music")
     .flatMap((m) => m.params.updates ?? []);
 
 describe("the loops of a restored beat, as the player hears them", () => {
@@ -826,7 +826,7 @@ describe("music still loading when its beat is left", () => {
     const musicStarts = (from: number) =>
       h.messages
         .slice(from)
-        .filter((m) => m.method === "audio/update" && m.params.channel === "music")
+        .filter((m) => m.method === "audio/batch" && m.params.channel === "music")
         .flatMap((m) => m.params.updates)
         .filter((u: any) => u.control === "start" && u.key === "audio.theme");
     h.game.start();
@@ -881,7 +881,7 @@ describe("a replacement track still loading when its beat is left", () => {
       };
       const updates = () =>
         h.messages
-          .filter((m) => m.method === "audio/update" && m.params.channel === "music")
+          .filter((m) => m.method === "audio/batch" && m.params.channel === "music")
           .flatMap((m) => m.params.updates);
       h.game.start();
       if (quiet) {
@@ -946,7 +946,7 @@ describe("a track a queue left to end", () => {
     };
     const updates = () =>
       h.messages
-        .filter((m) => m.method === "audio/update" && m.params.channel === "music")
+        .filter((m) => m.method === "audio/batch" && m.params.channel === "music")
         .flatMap((m) => m.params.updates);
     h.game.start();
     await tick();
@@ -997,7 +997,7 @@ describe("a track played once after it looped", () => {
     };
     const updates = () =>
       h.messages
-        .filter((m) => m.method === "audio/update" && m.params.channel === "ambient")
+        .filter((m) => m.method === "audio/batch" && m.params.channel === "ambient")
         .flatMap((m) => m.params.updates);
     h.game.start();
     await tick();
@@ -1087,7 +1087,7 @@ describe("the beat-scoped channels of a restored beat", () => {
     await tick();
     const updates = h.messages
       .slice(from)
-      .filter((m) => m.method === "audio/update" && m.params.channel === "sound")
+      .filter((m) => m.method === "audio/batch" && m.params.channel === "sound")
       .flatMap((m) => m.params.updates);
     expect(updates.filter((u: any) => u.control === "stop" && u.key === "audio.ding")).toHaveLength(1);
     expect(rolled.moved && rolled.restored.loops).toEqual([]);
@@ -1122,7 +1122,7 @@ describe("a one-shot still sounding when a roll leaves its beat", () => {
     const updates = (from = 0) =>
       h.messages
         .slice(from)
-        .filter((m) => m.method === "audio/update" && m.params.channel === "voice")
+        .filter((m) => m.method === "audio/batch" && m.params.channel === "voice")
         .flatMap((m) => m.params.updates);
     h.game.start();
     await tick();
@@ -1175,7 +1175,7 @@ describe("a channel stop the left beat had only scheduled", () => {
       ]);
       const stops = h.messages
         .slice(from)
-        .filter((m) => m.method === "audio/update" && m.params.channel === channel)
+        .filter((m) => m.method === "audio/batch" && m.params.channel === channel)
         .flatMap((m) => m.params.updates)
         .filter((u: any) => u.control === "stop" && (!u.key || u.key === "audio.theme"));
       expect(stops).toEqual([]);

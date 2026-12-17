@@ -89,7 +89,7 @@ const shake = { portrait: [{ control: "animate", with: [{ name: "shake" }] }] };
 
 const wire = (messages: any[]): any[] =>
   messages.flatMap((m: any) =>
-    (m?.method === "ui/batch" || m?.method === "ui/beat") &&
+    m?.method === "ui/batch" &&
     Array.isArray(m.params?.messages)
       ? wire(m.params.messages)
       : [m],
@@ -438,7 +438,7 @@ const kinds: Kind[] = [
       const menu = menuOf(s.h);
       const beats = s.h.messages.filter(
         (m: any) =>
-          m?.method === "ui/beat" &&
+          (m?.method === "ui/batch" && m?.params?.beat !== undefined) &&
           wire(m.params.messages).some(
             (inner: any) => inner?.method === "ui/destroy" && inner.params?.element === menu,
           ),
@@ -485,7 +485,7 @@ const endings: Ending[] = [
       expect(s.sounds).toEqual([MOTION_END + LEAD]);
       const [animate] = shakes(s.h);
       expect(animate?.params.time).toBeGreaterThanOrEqual(MOTION_END);
-      expect((s.h.game.module.ui as any)._line).toBeUndefined();
+      expect((s.h.game.module.ui as any)._beat).toBeUndefined();
       kind.playedOut?.(s);
     },
   },
@@ -502,7 +502,7 @@ const endings: Ending[] = [
       await flushMicrotasks(40);
     },
     check: (s, kind) => {
-      expect((s.h.game.module.ui as any)._line).toBeUndefined();
+      expect((s.h.game.module.ui as any)._beat).toBeUndefined();
       expect(instantWrites(s.h, kind.words)).toHaveLength(1);
       expect(s.sounds).toEqual([100 + LEAD]);
       if (kind.name === "an arrival") {
@@ -551,7 +551,7 @@ const endings: Ending[] = [
       );
     },
     check: (s, kind) => {
-      expect((s.h.game.module.ui as any)._line).toBeUndefined();
+      expect((s.h.game.module.ui as any)._beat).toBeUndefined();
       expect(typedWrites(s.h, kind.words)).toEqual([]);
       expect(instantWrites(s.h, kind.words).length).toBeGreaterThan(0);
       if (kind.name === "an arrival") {
@@ -575,7 +575,7 @@ const endings: Ending[] = [
       await flushMicrotasks(60);
     },
     check: (s, kind) => {
-      expect((s.h.game.module.ui as any)._line).toBeUndefined();
+      expect((s.h.game.module.ui as any)._beat).toBeUndefined();
       expect(typedWrites(s.h, kind.words)).toEqual([]);
       expect(s.sounds).toEqual([]);
       if (kind.name === "a layout move") {
@@ -726,12 +726,12 @@ end
     await drive();
     expect(text()).toBe("Then a line of action arrives.");
     expect(h.heldPresence()).not.toEqual([]);
-    expect((h.game.module.ui as any)._line).toBeDefined();
+    expect((h.game.module.ui as any)._beat).toBeDefined();
     return { h, drive, text, save };
   };
 
   const settledAfter = async (r: Awaited<ReturnType<typeof running>>) => {
-    expect((r.h.game.module.ui as any)._line).toBeUndefined();
+    expect((r.h.game.module.ui as any)._beat).toBeUndefined();
     r.h.reset();
     r.h.releasePresence();
     await r.drive();

@@ -3,7 +3,6 @@ import { Coordinator } from "@impower/spark-engine/src/game/core/classes/Coordin
 import { AnimateElementsMessage } from "@impower/spark-engine/src/game/modules/ui/classes/messages/AnimateElementsMessage";
 import { BatchElementsMessage } from "@impower/spark-engine/src/game/modules/ui/classes/messages/BatchElementsMessage";
 import { BeginReconcileMessage } from "@impower/spark-engine/src/game/modules/ui/classes/messages/BeginReconcileMessage";
-import { BeatMessage } from "@impower/spark-engine/src/game/modules/ui/classes/messages/BeatMessage";
 import { CreateElementMessage } from "@impower/spark-engine/src/game/modules/ui/classes/messages/CreateElementMessage";
 import { DestroyElementMessage } from "@impower/spark-engine/src/game/modules/ui/classes/messages/DestroyElementMessage";
 import { MoveElementMessage } from "@impower/spark-engine/src/game/modules/ui/classes/messages/MoveElementMessage";
@@ -19,6 +18,8 @@ import {
   flushMicrotasks,
   untilShown,
 } from "./domTestHarness";
+
+let beatNumber = 0;
 
 const SOURCE = `
 
@@ -58,7 +59,7 @@ const beat = ({
   image = [],
   ...params
 }: { text?: unknown[][]; image?: unknown[]; [key: string]: unknown }) =>
-  BeatMessage.type.notification({
+  BatchElementsMessage.type.notification({ beat: ++beatNumber,
     messages: [...text.flat(), ...image],
     ...params,
   } as any);
@@ -223,7 +224,7 @@ describe("a composed beat on the page (#1820)", () => {
     await flushMicrotasks(10);
 
     expect(errors).toHaveBeenCalledWith(
-      expect.stringContaining("ui/write-text failed in a beat"),
+      expect.stringContaining("ui/write-text failed in a batch"),
       expect.objectContaining({ message: "failed to apply" }),
     );
   });
@@ -425,7 +426,7 @@ describe("a composed beat on the page, round 1 of PR #1865", () => {
       );
       await time.at(1_010);
       h.ui.onReceiveNotification({ jsonrpc: "2.0", method: "assets/prefetch", params: {} } as any);
-      void h.ui.onReceiveRequest({ jsonrpc: "2.0", id: "1", method: "audio/update", params: {} } as any);
+      void h.ui.onReceiveRequest({ jsonrpc: "2.0", id: "1", method: "audio/batch", params: {} } as any);
       await flushMicrotasks(10);
       expect(dialogue()).toBe("Do you understand?");
 
@@ -1109,7 +1110,7 @@ describe("round 5 of PR #1865", () => {
       await time.at(1_300);
       expect(dialogue()).toBe("Do you understand?");
       expect(time.changedAt()).toBeUndefined();
-      expect((h.overlay as any).__sdBeat).toBeUndefined();
+      expect((h.overlay as any).__sdBatch).toBeUndefined();
     } finally {
       time.restore();
     }
@@ -1131,7 +1132,7 @@ describe("round 5 of PR #1865", () => {
         }),
       );
       await time.at(1_010);
-      expect((h.overlay as any).__sdBeat).toBeDefined();
+      expect((h.overlay as any).__sdBatch).toBeDefined();
       h.router.disconnect();
       h.ui.onDispose();
 

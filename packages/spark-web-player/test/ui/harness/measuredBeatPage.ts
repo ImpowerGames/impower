@@ -2,6 +2,8 @@ import UIManager from "../../../src/app/managers/UIManager";
 import { MorphPlayback, type PictureBitmap, type PictureCanvasContext } from "../../../src/app/morph/MorphPlayback";
 import type { SvgLayerRaster } from "../../../src/app/morph/svgLayerFile";
 
+let beatNumber = 0;
+
 let id = 0;
 
 const request = (method: string, params: unknown) => ({ jsonrpc: "2.0", id: `probe-${++id}`, method, params }) as never;
@@ -28,7 +30,7 @@ body > spark-web-player:last-child .card.last { width: 300px; }
 
 async function stage(holdLoad: boolean) {
   document.body.innerHTML = STAGE;
-  const overlay = document.getElementById("game-ui") as HTMLElement & { __sdBeat?: unknown };
+  const overlay = document.getElementById("game-ui") as HTMLElement & { __sdBatch?: unknown };
   const rasters: { width: number; height: number; resolve: (raster: SvgLayerRaster | undefined) => void }[] = [];
   const context: PictureCanvasContext = { globalAlpha: 1, imageSmoothingEnabled: true, setTransform: () => {}, clearRect: () => {}, drawImage: () => {} };
   MorphPlayback.for(overlay).configure({
@@ -40,9 +42,9 @@ async function stage(holdLoad: boolean) {
   });
   const ui = new UIManager({ overlay, answer() {}, emit() {}, audioClock: { reading: { outputLatency: 0 }, toDocumentTime: (time: number) => time } } as never);
   let applied = 0;
-  const target = ui as unknown as { applyBeat: (...args: unknown[]) => void };
-  const apply = target.applyBeat.bind(ui);
-  target.applyBeat = (...args: unknown[]) => {
+  const target = ui as unknown as { applyBatch: (...args: unknown[]) => void };
+  const apply = target.applyBatch.bind(ui);
+  target.applyBatch = (...args: unknown[]) => {
     applied += 1;
     apply(...args);
   };
@@ -62,7 +64,7 @@ async function stage(holdLoad: boolean) {
       },
     ],
   });
-  const beat = (messages: unknown[]) => ui.onReceiveNotification({ jsonrpc: "2.0", method: "ui/beat", params: { messages } } as never);
+  const beat = (messages: unknown[]) => ui.onReceiveNotification({ jsonrpc: "2.0", method: "ui/batch", params: { beat: ++beatNumber, messages } } as never);
   const sheet = (styles: Record<string, Record<string, string>>) =>
     ui.onReceiveRequest(request("ui/create", { parent: null, element: "sheet", type: "style", name: "sheet", content: { styles }, breakpoints: {} }));
   const settle = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -75,7 +77,7 @@ async function stage(holdLoad: boolean) {
     sheet,
     settle,
     applied: () => applied,
-    waiting: () => Boolean(overlay.__sdBeat),
+    waiting: () => Boolean(overlay.__sdBatch),
     veiled: () => Boolean((ui as unknown as { _veil?: unknown })._veil),
     look: () => {
       const card = ui.getElement("card") as HTMLElement;

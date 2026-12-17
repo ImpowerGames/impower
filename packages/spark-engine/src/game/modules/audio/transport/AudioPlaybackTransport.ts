@@ -9,7 +9,7 @@ import { AudioReleasedMessage } from "../classes/messages/AudioReleasedMessage";
 import { AudioSampleRateMessage } from "../classes/messages/AudioSampleRateMessage";
 import { ConfigureAudioMixerMessage } from "../classes/messages/ConfigureAudioMixerMessage";
 import { LoadAudioPlayerMessage } from "../classes/messages/LoadAudioPlayerMessage";
-import { UpdateAudioPlayersMessage } from "../classes/messages/UpdateAudioPlayersMessage";
+import { BatchAudioPlayersMessage } from "../classes/messages/BatchAudioPlayersMessage";
 import type {
   AudioChannelPlanner,
   ChannelPlanMark,
@@ -651,7 +651,7 @@ export class AudioPlaybackTransport {
   sendUpdate(channel: string, updates: AudioPlayerUpdate[], time?: number): void {
     this.hear(channel, updates);
     void this._host.emitSettled(
-      UpdateAudioPlayersMessage.type.request({
+      BatchAudioPlayersMessage.type.request({
         channel,
         updates,
         ...(time != null ? { time } : {}),

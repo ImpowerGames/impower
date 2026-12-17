@@ -61,7 +61,7 @@ const tick = (deltaMS = 0) => ({ deltaMS }) as Clock;
 
 const starts = (messages: any[], key = "audio.theme") =>
   flattenMessages(messages)
-    .filter((m) => m.method === "audio/update" && m.params?.channel === "music")
+    .filter((m) => m.method === "audio/batch" && m.params?.channel === "music")
     .flatMap((m) =>
       (m.params.updates ?? [])
         .filter((u: any) => u.control === "start" && u.key === key)
@@ -70,7 +70,7 @@ const starts = (messages: any[], key = "audio.theme") =>
 
 const timedBeat = (messages: any[]) =>
   flattenMessages(messages).find(
-    (m) => m.method === "ui/beat" && m.params?.time != null,
+    (m) => (m.method === "ui/batch" && m.params?.beat !== undefined) && m.params?.time != null,
   );
 
 const harness = (source: string) =>
@@ -350,7 +350,7 @@ end
 
   const musicBatches = (messages: any[]) =>
     flattenMessages(messages)
-      .filter((m) => m.method === "audio/update" && m.params?.channel === "music")
+      .filter((m) => m.method === "audio/batch" && m.params?.channel === "music")
       .map((m) =>
         (m.params.updates ?? []).map((u: any) => [u.control, u.key]),
       )

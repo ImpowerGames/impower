@@ -14,13 +14,13 @@ import type { AudioPlayerUpdate } from "../types/AudioPlayerUpdate";
 import type { LoadAudioPlayerParams } from "../types/LoadAudioPlayerParams";
 import type { Tone } from "../types/Tone";
 import type { LoadAudioPlayerMessageMap } from "./messages/LoadAudioPlayerMessage";
-import type { UpdateAudioPlayersMessageMap } from "./messages/UpdateAudioPlayersMessage";
+import type { BatchAudioPlayersMessageMap } from "./messages/BatchAudioPlayersMessage";
 
 export type { AudibleLoop, AudioState };
 
 export interface AudioConfig {}
 
-export type AudioMessageMap = LoadAudioPlayerMessageMap & UpdateAudioPlayersMessageMap;
+export type AudioMessageMap = LoadAudioPlayerMessageMap & BatchAudioPlayersMessageMap;
 
 export class AudioModule extends Module<AudioState, AudioMessageMap, AudioBuiltins> {
   protected _catalog: AudioAssetCatalog = new AudioAssetCatalog(() => this.context, {

@@ -86,7 +86,7 @@ const animate = (id: string, presence: "hide" | "show", duration: number) => {
 const fakeOf = (id: string, presence: "hide" | "show") => fakes.get(id)?.get(presence);
 
 const beat = (messages: unknown[], extra: Record<string, unknown> = {}) =>
-  ui.onReceiveNotification({ jsonrpc: "2.0", method: "ui/beat", params: { messages, ...extra } } as never);
+  ui.onReceiveNotification({ jsonrpc: "2.0", method: "ui/batch", params: { beat: ++beatNumber, messages, ...extra } } as never);
 
 const create = (element: string, parent: string | null = null, attributes?: Record<string, string>) =>
   CreateElementMessage.type.request({ parent, element, type: "div", name: element, breakpoints: {}, ...(attributes ? { attributes } : {}) } as never);
@@ -129,6 +129,8 @@ import {
   restoreProperty,
   type SavedProperty,
 } from "./domGlobalsRegistry";
+
+let beatNumber = 0;
 
 let savedCSS: SavedProperty | undefined;
 

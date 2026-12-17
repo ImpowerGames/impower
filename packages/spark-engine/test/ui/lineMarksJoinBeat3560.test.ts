@@ -47,7 +47,7 @@ async function displayLive(h: UIHarness, beat: any) {
 
 const lineMarksOutsideBeats = (messages: any[]): unknown[] =>
   messages.flatMap((m: any) =>
-    m?.method === "ui/beat"
+    (m?.method === "ui/batch" && m?.params?.beat !== undefined)
       ? []
       : m?.method === "ui/batch" && Array.isArray(m.params?.messages)
         ? lineMarksOutsideBeats(m.params.messages)
@@ -58,7 +58,7 @@ const lineMarksOutsideBeats = (messages: any[]): unknown[] =>
 
 const lineMarks = (messages: any[]): unknown[] =>
   messages.flatMap((m: any) =>
-    (m?.method === "ui/beat" || m?.method === "ui/batch") && Array.isArray(m.params?.messages)
+    m?.method === "ui/batch" && Array.isArray(m.params?.messages)
       ? lineMarks(m.params.messages)
       : m?.method === "ui/showing" && m.params?.line
         ? [m.params.line]
@@ -67,7 +67,7 @@ const lineMarks = (messages: any[]): unknown[] =>
 
 const lineMarksInBeats = (messages: any[]): unknown[] =>
   messages.flatMap((m: any) =>
-    m?.method === "ui/beat" && Array.isArray(m.params?.messages)
+    (m?.method === "ui/batch" && m?.params?.beat !== undefined) && Array.isArray(m.params?.messages)
       ? lineMarks(m.params.messages)
       : m?.method === "ui/batch" && Array.isArray(m.params?.messages)
         ? lineMarksInBeats(m.params.messages)
@@ -103,7 +103,7 @@ describe("a line's variant joins the beat that shows the line (#3560)", () => {
     expect(ui.beginCompose("beat")).toBe(true);
     ui.sendCompose(ui._compose);
     await flushMicrotasks(10);
-    const beats = h.messages.filter((m: any) => m?.method === "ui/beat");
+    const beats = h.messages.filter((m: any) => (m?.method === "ui/batch" && m?.params?.beat !== undefined));
     expect(beats.map((beat: any) => lineMarks(beat.params.messages))).toEqual([[], [{ variant: "left" }]]);
     expect(lineMarksOutsideBeats(h.messages)).toEqual([]);
   });

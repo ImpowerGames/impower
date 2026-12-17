@@ -1,11 +1,13 @@
 import { expect, test } from "vitest";
-import { BeatMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/BeatMessage";
+import { BatchElementsMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/BatchElementsMessage";
 import { CreateElementMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/CreateElementMessage";
 import { UpdateElementMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/UpdateElementMessage";
 import { WriteTextMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/WriteTextMessage";
 import { AudioClock } from "../../src/app/AudioClock";
 import UIManager from "../../src/app/managers/UIManager";
 import { createDOMHarness, flushMicrotasks, installJSDOM } from "./domTestHarness";
+
+let beatNumber = 0;
 
 const src = `layout main {
   textbox {
@@ -79,7 +81,7 @@ const nestedTargets = (leaf = "text") => {
     emit: () => {},
   } as any);
   const beat = async (messages: unknown[]) => {
-    ui.onReceiveNotification(BeatMessage.type.notification({ messages } as any));
+    ui.onReceiveNotification(BatchElementsMessage.type.notification({ beat: ++beatNumber, messages } as any));
     await flushMicrotasks(10);
   };
   const write = (target: string, instructions: unknown[]) =>

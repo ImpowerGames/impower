@@ -832,7 +832,7 @@ layout phone in device {
 }`;
   const uiMessages = (h: Awaited<ReturnType<typeof begin>>) =>
     h.messages.flatMap(function flat(m: any): any[] {
-      return (m?.method === "ui/batch" || m?.method === "ui/beat") && Array.isArray(m.params?.messages)
+      return m?.method === "ui/batch" && Array.isArray(m.params?.messages)
         ? m.params.messages.flatMap(flat)
         : [m];
     });

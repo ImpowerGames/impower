@@ -29,7 +29,7 @@ const held = (beat: any): number => (Object.values(beat.text ?? {}).flat()[0] as
 
 const wire = (messages: any[]): any[] =>
   messages.flatMap((m) =>
-    (m.method === "ui/beat" || m.method === "ui/batch") && Array.isArray(m.params?.messages) ? wire(m.params.messages) : [m],
+    m.method === "ui/batch" && Array.isArray(m.params?.messages) ? wire(m.params.messages) : [m],
   );
 
 const lastImageWrite = (h: ReturnType<typeof createHarness>, target: string) =>
