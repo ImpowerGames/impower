@@ -25,7 +25,7 @@ export function readPropertyKey(document: SparkdownDocument, property: SyntaxNod
   if (fieldKey?.name === "LuauDefineParenKey") {
     return parenKeyText(fieldKey, (from, to) => document.read(from, to));
   }
-  if (fieldKey?.name === "LuauVariableName") return document.read(fieldKey.from, fieldKey.to).trim();
+  if (fieldKey?.name === "LuauVariableName" || fieldKey?.name === "LuauDefineKeywordKey") return document.read(fieldKey.from, fieldKey.to).trim();
   const bracket = fieldKey?.name === "LuauTableIndexDeclaration" ? fieldKey : content.getChild("LuauBracketKeyAssignment");
   if (bracket) {
     const index = bracket.name === "LuauTableIndexDeclaration" ? bracket : findWithin(bracket, "LuauTableIndexDeclaration");

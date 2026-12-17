@@ -256,7 +256,8 @@ sparkdown [0..323]
  │   │       │   │   ├─ LuauPropertyDefinition_content [197..235]
  │   │       │   │   │   └─ LuauDefineBlockAssignment [197..235]
  │   │       │   │   │       ├─ LuauDefineBlockAssignment_begin [197..211]
- │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c1 [197..210]
+ │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c1 197
+ │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c2 [197..210]
  │   │       │   │   │       │   │   └─ LuauDefineParenKey [197..210]
  │   │       │   │   │       │   │       ├─ LuauDefineParenKey_c1 [197..198]
  │   │       │   │   │       │   │       │   └─ PunctuationParenOpen [197..198]: "("
@@ -271,7 +272,7 @@ sparkdown [0..323]
  │   │       │   │   │       │   │       │                   └─ LuauSparkleClassName [200..209]: "secondary"
  │   │       │   │   │       │   │       └─ LuauDefineParenKey_c3 [209..210]
  │   │       │   │   │       │   │           └─ PunctuationParenClose [209..210]: ")"
- │   │       │   │   │       │   └─ LuauDefineBlockAssignment_begin_c2 [210..211]
+ │   │       │   │   │       │   └─ LuauDefineBlockAssignment_begin_c3 [210..211]
  │   │       │   │   │       │       └─ OptionalWhitespace [210..211]: " "
  │   │       │   │   │       ├─ LuauDefineBlockAssignment_content [211..235]
  │   │       │   │   │       │   └─ LuauDefineBlock [211..235]
@@ -332,7 +333,8 @@ sparkdown [0..323]
  │   │       │   │   ├─ LuauPropertyDefinition_content [238..276]
  │   │       │   │   │   └─ LuauDefineBlockAssignment [238..276]
  │   │       │   │   │       ├─ LuauDefineBlockAssignment_begin [238..253]
- │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c1 [238..252]
+ │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c1 238
+ │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c2 [238..252]
  │   │       │   │   │       │   │   └─ LuauDefineParenKey [238..252]
  │   │       │   │   │       │   │       ├─ LuauDefineParenKey_c1 [238..239]
  │   │       │   │   │       │   │       │   └─ PunctuationParenOpen [238..239]: "("
@@ -349,7 +351,7 @@ sparkdown [0..323]
  │   │       │   │   │       │   │       │                   └─ LuauSparkleClassName [246..251]: "label"
  │   │       │   │   │       │   │       └─ LuauDefineParenKey_c3 [251..252]
  │   │       │   │   │       │   │           └─ PunctuationParenClose [251..252]: ")"
- │   │       │   │   │       │   └─ LuauDefineBlockAssignment_begin_c2 [252..253]
+ │   │       │   │   │       │   └─ LuauDefineBlockAssignment_begin_c3 [252..253]
  │   │       │   │   │       │       └─ OptionalWhitespace [252..253]: " "
  │   │       │   │   │       ├─ LuauDefineBlockAssignment_content [253..276]
  │   │       │   │   │       │   └─ LuauDefineBlock [253..276]
@@ -410,7 +412,8 @@ sparkdown [0..323]
  │   │       │   │   ├─ LuauPropertyDefinition_content [279..320]
  │   │       │   │   │   └─ LuauDefineBlockAssignment [279..320]
  │   │       │   │   │       ├─ LuauDefineBlockAssignment_begin [279..301]
- │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c1 [279..300]
+ │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c1 279
+ │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c2 [279..300]
  │   │       │   │   │       │   │   └─ LuauDefineParenKey [279..300]
  │   │       │   │   │       │   │       ├─ LuauDefineParenKey_c1 [279..280]
  │   │       │   │   │       │   │       │   └─ PunctuationParenOpen [279..280]: "("
@@ -430,7 +433,7 @@ sparkdown [0..323]
  │   │       │   │   │       │   │       │                   └─ LuauSparkleClassName [290..299]: "secondary"
  │   │       │   │   │       │   │       └─ LuauDefineParenKey_c3 [299..300]
  │   │       │   │   │       │   │           └─ PunctuationParenClose [299..300]: ")"
- │   │       │   │   │       │   └─ LuauDefineBlockAssignment_begin_c2 [300..301]
+ │   │       │   │   │       │   └─ LuauDefineBlockAssignment_begin_c3 [300..301]
  │   │       │   │   │       │       └─ OptionalWhitespace [300..301]: " "
  │   │       │   │   │       ├─ LuauDefineBlockAssignment_content [301..320]
  │   │       │   │   │       │   └─ LuauDefineBlock [301..320]

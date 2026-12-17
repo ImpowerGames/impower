@@ -60,6 +60,7 @@ import {
   reportDefineStatement,
   reportUnclosedBlock,
   reportUnseparated,
+  fieldEndLine,
   VALUE_ENDS,
 } from "./lowerLuauDefine";
 import {
@@ -312,7 +313,7 @@ class ConfigBodyReader<N extends SyntaxNodeLike> {
         startEntry(child);
         const end = this.property(child, fields);
         if (end !== null) child = skipThrough(child, end);
-        openLine = ctx.lineNumber(Math.max(end ?? child.to, child.to));
+        openLine = fieldEndLine(child.from, Math.max(end ?? child.to, child.to), ctx);
       } else if (child.name === "LuauDefineBlock") {
         startEntry(child);
         const span = { from: child.from, to: child.to };

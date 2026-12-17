@@ -138,7 +138,7 @@ describe("project results reused across edits keep their inputs whole (#3393)", 
       "scripts/surface.sd",
       "The count stands at {trust}.",
       "The count sits at {trust}.",
-      { sceneAssetCaptures: 1, populateSceneAssets: 1 },
+      { sceneAssetCaptures: 1, populateSceneAssets: 1, flowRuns: 1 },
     ],
     ["a morph definition", "scripts/definitions.sd", 'unless = "mouth.teeth"', 'unless = "mouth.closed"', {}],
   ];

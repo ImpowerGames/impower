@@ -81,8 +81,10 @@ export const surface = (program: SparkProgram): Surface => ({
     ),
 });
 
-export const coldSurface = (text: string): Surface =>
-  quiet(() => surface(programCompiler({ [MAIN_URI]: text }, CONFIG).compile().program));
+export const coldSurface = (text: string): Surface => coldProjectSurface({ [MAIN_URI]: text });
+
+export const coldProjectSurface = (texts: Record<string, string>): Surface =>
+  quiet(() => surface(programCompiler(texts, CONFIG).compile().program));
 
 export const firstDifference = (a: readonly string[], b: readonly string[]) => {
   for (let i = 0; i < Math.max(a.length, b.length); i++) {
@@ -236,9 +238,10 @@ export function update(
   offset: number,
   end: number,
   insert: string,
+  uri = MAIN_URI,
 ): string {
   compiler.updateDocument({
-    textDocument: { uri: MAIN_URI, version },
+    textDocument: { uri, version },
     contentChanges: [{ range: { start: posAt(text, offset), end: posAt(text, end) }, text: insert }],
   });
   return text.slice(0, offset) + insert + text.slice(end);
@@ -415,11 +418,59 @@ export function cumulativeRun(
   return { failures, chunked, nested, served };
 }
 
-export const preview = (c: SparkdownCompiler, version: number, offset: number, end: number, text: string, insert: string) =>
+export const preview = (
+  c: SparkdownCompiler,
+  version: number,
+  offset: number,
+  end: number,
+  text: string,
+  insert: string,
+  uri = MAIN_URI,
+) =>
   quiet(() =>
     c.previewCompile({
       root: { uri: MAIN_URI },
-      textDocument: { uri: MAIN_URI, version },
+      textDocument: { uri, version },
       contentChanges: [{ range: { start: posAt(text, offset), end: posAt(text, end) }, text: insert }],
     } as never),
   );
+
+export interface ProjectStep {
+  uri: string;
+  find: string;
+  replace: string;
+  preview?: boolean;
+  at?: number;
+}
+
+export function projectSession(texts: Record<string, string>) {
+  const c = programCompiler(texts, CONFIG);
+  quiet(() => c.compile());
+  const now = { ...texts };
+  const versions: Record<string, number> = Object.fromEntries(Object.keys(texts).map((uri) => [uri, 1]));
+  const where = (step: ProjectStep) => {
+    const text = now[step.uri] ?? "";
+    const offset = step.at ?? text.indexOf(step.find);
+    expect(offset, `"${step.find}" is in ${step.uri}`).toBeGreaterThanOrEqual(0);
+    expect(text.slice(offset, offset + step.find.length), `${step.uri} at ${offset}`).toBe(step.find);
+    return { text, offset, end: offset + step.find.length };
+  };
+  return {
+    c,
+    texts: now,
+    apply(step: ProjectStep): { divergence?: string; inverse: ProjectStep } {
+      const { text, offset, end } = where(step);
+      const inverse = { uri: step.uri, find: step.replace, replace: step.find, at: offset };
+      if (step.preview) {
+        const previewed = preview(c.compiler, versions[step.uri]!, offset, end, text, step.replace, step.uri);
+        const after = { ...now, [step.uri]: text.slice(0, offset) + step.replace + text.slice(end) };
+        const played = (s: Surface): Surface => ({ ...s, reportsError: true, diagnostics: [] });
+        const detail = divergence(played(surface(previewed.program!)), played(coldProjectSurface(after)));
+        return { divergence: detail && `preview: ${detail}`, inverse };
+      }
+      versions[step.uri]! += 1;
+      now[step.uri] = update(c.compiler, text, versions[step.uri]!, offset, end, step.replace, step.uri);
+      return { divergence: divergence(quiet(() => surface(c.compile().program)), coldProjectSurface(now)), inverse };
+    },
+  };
+}

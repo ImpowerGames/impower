@@ -143,7 +143,7 @@ export const propertyKeyNode = ((property: LinkedNode): LinkedNode | null => {
   const block = findChildByName(content, "LuauDefineBlockAssignment");
   const begin = block ? findChildByName(block, "LuauDefineBlockAssignment_begin") : null;
   if (begin) {
-    return getDescendent(["LuauDefineParenKey", "LuauTableIndexDeclaration", "LuauVariableName"], begin) ?? null;
+    return getDescendent(["LuauDefineParenKey", "LuauTableIndexDeclaration", "LuauVariableName", "LuauDefineKeywordKey"], begin) ?? null;
   }
   const paren = findChildByName(content, "LuauDefineParenKeyAssignment");
   return paren ? (getDescendent("LuauDefineParenKey", paren) ?? null) : null;
