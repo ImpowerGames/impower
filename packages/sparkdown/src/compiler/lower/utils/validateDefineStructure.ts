@@ -134,11 +134,8 @@ function unreadHeaderToken(define: SyntaxNode): SyntaxNode | null {
   const begin = findChildByName(define, "LuauDefine_begin");
   const unread = begin ? getDescendent("LuauDefineUnreadHeader", begin) : null;
   if (!unread) return null;
-  let token = unread.resolveInner(unread.from, 1);
-  while (token.parent && token.parent.from >= unread.from && !token.parent.name.startsWith("LuauDefineUnreadHeader")) {
-    token = token.parent;
-  }
-  return token;
+  const capture = unread.firstChild ?? unread;
+  return capture.firstChild ?? capture;
 }
 
 function firstCommentFrom(define: SyntaxNode, from: number, to: number): number | null {
