@@ -37,6 +37,17 @@ describe("a config define's `as` parent declared under a type of its kind", () =
     ).toEqual([]);
   });
 
+  test.each(KINDS.filter((kind) => kind !== "style"))(
+    "a %s refuses a parent reached only through style, whose literal defines have no run-time table",
+    (kind) => {
+      const refusal = `No ${kind} is named \`hero\`. The \`as\` parent of \`define ${kind}.NAME as PARENT { … }\` is declared as \`define ${kind}.PARENT { … }\`.`;
+      expect(errorsOf(`define ${kind}.style { }\n\ndefine style.hero { }\n\ndefine ${kind}.card as hero { }\n`)).toEqual([refusal]);
+      expect(
+        errorsOf(`define ${kind}.style { }\n\ndefine style.character { }\n\ndefine character.hero { }\n\ndefine ${kind}.card as hero { }\n`),
+      ).toEqual([refusal]);
+    },
+  );
+
   test.each(KINDS)("a %s refuses a parent declared under a type that is not one of its defines", (kind) => {
     expect(errorsOf(`define family { }\n\ndefine family.base { }\n\ndefine ${kind}.child as base { }\n`)).toEqual([
       `No ${kind} is named \`base\`. The \`as\` parent of \`define ${kind}.NAME as PARENT { … }\` is declared as \`define ${kind}.PARENT { … }\`.`,

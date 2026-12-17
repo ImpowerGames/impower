@@ -45,6 +45,37 @@ ${HERO}`);
     expect(ctx.animation.card.timing.duration).toBe(7);
   });
 
+  test("an animation named like its parent inherits that parent declared after it under one of its kinds", async () => {
+    const ctx = await contextOf(`define animation.hero as hero {
+}
+
+define animation.character {
+}
+
+${HERO}`);
+    expect(ctx.animation.hero.timing.duration).toBe(7);
+  });
+
+  test("an animation never takes its parent from a style, even one holding a variable", async () => {
+    const ctx = await contextOf(`const radius = "8px"
+
+define animation.style {
+}
+
+define style.hero {
+  corner = radius
+}
+
+define animation.character {
+}
+
+${HERO}
+define animation.card as hero {
+}
+`);
+    expect(ctx.animation.card.timing.duration).toBe(7);
+  });
+
   test("an animation's own parent comes before a define of the same name under one of its kinds", async () => {
     const ctx = await contextOf(`define animation.character {
 }

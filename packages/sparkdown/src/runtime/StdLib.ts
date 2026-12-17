@@ -2070,6 +2070,7 @@ function configParentIn(
   story: any,
   typeTable: ObjectValue,
   parentName: string,
+  child: ObjectValue,
 ): ObjectValue | null {
   const seen = new Set<ObjectValue>();
   const queue = [typeTable];
@@ -2078,9 +2079,9 @@ function configParentIn(
     if (seen.has(table)) continue;
     seen.add(table);
     const member = table.value!.get(parentName) ?? null;
-    if (isDefineTable(member)) return member;
+    if (isDefineTable(member) && member !== child) return member;
     for (const [key, entry] of table.value!) {
-      if (!isDefineTable(entry)) continue;
+      if (key === "style" || !isDefineTable(entry)) continue;
       const subtype = typeTableNamed(story, key);
       if (subtype && !seen.has(subtype)) queue.push(subtype);
     }
@@ -2115,8 +2116,8 @@ function linkWaitingConfigChildren(story: any, written: Written): void {
   const still: WaitingConfigChild[] = [];
   for (const entry of waiting) {
     if (typeTableNamed(story, entry.typeName) !== entry.typeTable) continue;
-    const parent = configParentIn(story, entry.typeTable, entry.parentName);
-    if (!parent || parent === entry.child) {
+    const parent = configParentIn(story, entry.typeTable, entry.parentName, entry.child);
+    if (!parent) {
       still.push(entry);
     } else if (linkStructuralParent(entry.child, parent, written)) {
       copyStructuralStoreDefaults(entry.child, written);
@@ -3930,8 +3931,8 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
     table.metatable = new ObjectValue(mt);
 
     if (parentName) {
-      const member = configParentIn(story, typeTable, parentName);
-      if (member && member !== table) {
+      const member = configParentIn(story, typeTable, parentName, table);
+      if (member) {
         linkStructuralParent(table, member, written);
       } else {
         waitForConfigParent(story, typeName, typeTable, parentName, table);
