@@ -80,15 +80,37 @@ describe("the compiler worker given a script's whole text again (#3628)", () => 
 
   it("parses again when the reopened text differs", () => {
     const text = script(40);
+    const before = problems(compile(setup(text).compiler));
     const { compiler, parse } = setup(text);
     parse.mockClear();
 
-    const changed = text.replace("Line one of scene 3.", "Line two of scene 3.");
+    const changed = text.replace("  store y = \n", "  store y = 1\n");
     compiler.updateDocument({ textDocument: { uri: URI, version: 2 }, contentChanges: [{ text: changed }] });
 
     expect(parse).toHaveBeenCalledTimes(1);
     expect(editedFrom(compiler)).toBe(0);
     expect(compiler.documents.get(URI)?.getText()).toBe(changed);
     expect(compiler.documents.tree(URI)?.length).toBe(changed.length);
+    const after = problems(compile(compiler));
+    expect(after).not.toEqual(before);
+    expect(after).toEqual(problems(compile(setup(changed).compiler)));
+  });
+
+  it("parses unchanged text given over a deferred document on the next read", () => {
+    const text = script(10);
+    const { compiler, parse } = setup(text);
+    compiler.documents.add(
+      { textDocument: { uri: URI, languageId: "sparkdown", version: 2, text } },
+      { defer: true },
+    );
+    parse.mockClear();
+
+    compiler.updateDocument({ textDocument: { uri: URI, version: 3 }, contentChanges: [{ text }] });
+
+    expect(parse).not.toHaveBeenCalled();
+    expect(compiler.documents.get(URI)?.version).toBe(3);
+    expect(compiler.documents.tree(URI)?.length).toBe(text.length);
+    expect(parse).toHaveBeenCalledTimes(1);
+    expect(problems(compile(compiler))).toEqual(problems(compile(setup(text).compiler)));
   });
 });
