@@ -57,7 +57,7 @@ const shown = (game: any): string => {
       .map((event: any) => event.text ?? "")
       .join("");
   const entries = Object.entries(beat?.text ?? {});
-  return `${text(entries.filter(([t]) => !t.startsWith("character_")))}|${text(
+  return `${text(entries.filter(([t]) => !["speakername", "speakerparen"].includes(t)))}|${text(
     entries.filter(([t]) => t === "speakername"),
   )}`;
 };

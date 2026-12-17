@@ -324,7 +324,7 @@ describe("simulating records entries as data only (#1990)", () => {
     h.game.setStartFrom({ file: "inmemory:///main.sd", line: last });
     h.game.simulate();
     expect(h.game.simulation).toBe("success");
-    expect(created.filter((name) => name.startsWith("textstream_"))).toEqual([]);
+    expect(created.filter((name) => name.startsWith("textstream") && name !== "textstream")).toEqual([]);
     expect(h.game.module.ui.page.entries).toHaveLength(199);
     simulated = true;
     await h.reconnect();

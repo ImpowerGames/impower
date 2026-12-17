@@ -48,7 +48,7 @@ function story(body: string) {
 
 const typed = (beat: any): string =>
   Object.entries(beat?.text ?? {})
-    .filter(([target]) => !target.startsWith("character_"))
+    .filter(([target]) => !["speakername", "speakerparen"].includes(target))
     .flatMap(([, events]) => events as any[])
     .map((event: any) => event.text ?? "")
     .join("");
@@ -89,15 +89,15 @@ describe("spaced `>` break", () => {
     const joined = harness.nextBeat();
     expect(typed(joined)).toBe("Hi. more");
     expect(Object.keys(joined?.text ?? {}).sort()).toEqual([
-      "speakername",
       "dialogue",
+      "speakername",
     ]);
     expect(advancesByItself(harness, joined)).toBe(false);
     const after = harness.nextBeat();
     expect(typed(after)).toBe("Bye.");
     expect(Object.keys(after?.text ?? {}).sort()).toEqual([
-      "speakername",
       "dialogue",
+      "speakername",
     ]);
   });
 

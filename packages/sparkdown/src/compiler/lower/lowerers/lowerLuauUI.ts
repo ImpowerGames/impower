@@ -121,7 +121,7 @@ export function lowerLuauUI(
   if (params.length > 0) {
     ctx.sparkleLoopVars = [...(savedLoopVars ?? []), ...params];
   }
-  ctx.sparkleOwner = `${uiType}${name}`;
+  ctx.sparkleOwner = `${uiType}_${name}`;
   const children = buildSparkleBody(contentNode, ctx);
   ctx.sparkleLoopVars = savedLoopVars;
   ctx.sparkleOwner = savedOwner;
@@ -183,7 +183,7 @@ export function lowerLuauScreen(
   };
 
   const savedOwner = ctx.sparkleOwner;
-  ctx.sparkleOwner = `screen${name}`;
+  ctx.sparkleOwner = `screen_${name}`;
   ctx.sparkleInScreen = true;
   const children = buildSparkleBody(contentNode, ctx);
   ctx.sparkleInScreen = undefined;
