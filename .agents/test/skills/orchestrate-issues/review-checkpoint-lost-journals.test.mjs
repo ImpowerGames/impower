@@ -104,6 +104,24 @@ try {
   assert.ok(restarted.audit.some((v) => /launched a round 1 reviewer at .* after round 2 completed; a restarted count is not a new round/.test(v)), `a journal round below a thread-counted round is a restarted count: ${restarted.audit.join("; ")}`);
   console.log("PASS: thread-counted rounds set the completed round when no journal is later, and a restarted count after them is refused");
 
+  const lone = (round, minute, extra = (s, r) => [adjudicateText(r, round, s)]) => {
+    const s = { id: 5000 + round * 10, created_at: at(minute), updated_at: at(minute), body: `Review round state: acme/widgets#500, round ${round}.` };
+    const r = { id: s.id + 1, created_at: at(minute + 1), updated_at: at(minute + 1), body: `### Adversarial review - undirected\n\nRound ${round}.` };
+    return [s, r, ...extra(s, r)];
+  };
+  const adjudicateText = (r, round, s, ids = [r.id], minute = 3) => ({ id: s.id + minute, created_at: at(Date.parse(s.created_at) / 60000 - Date.parse(at(0)) / 60000 + minute), updated_at: at(0), body: `Adjudication of review comments ${ids.join(" and ")} (round ${round}) at reviewed head ${sha("a")}, after round-state comment ${s.id}.` });
+  const ceiling = evidence([], lone(11, 4));
+  assert.ok(ceiling.audit.includes("round 11 exceeds the 10-round ceiling"), `a thread-counted round past the ceiling is refused: ${ceiling.audit.join("; ")}`);
+  assert.equal(ceiling.due, false);
+  const unextended = evidence([], lone(4, 4));
+  assert.ok(unextended.audit.some((v) => v.startsWith(`round 4 launched at ${at(4)} with no published extension`)), `a thread-counted round after the third needs its extension: ${unextended.audit.join("; ")}`);
+  const untenured = evidence([], lone(1, 33));
+  assert.ok(untenured.blockers.some((b) => b.endsWith(`round 1's round-state comment 5010 falls in no single writer's tenure in the run record, so the machine that ran it is unknown`)), untenured.blockers.join("; "));
+  const second = { id: 5013, created_at: at(6), updated_at: at(6), body: "### Adversarial review - ax\n\nRound 1." };
+  const both = evidence([], [...lone(1, 4, (s, r) => [second, adjudicateText(r, 1, s, [r.id, second.id], 5)])]);
+  assert.deepEqual(both.threadRounds?.[0].reports.map((r) => r.comment), [5011, 5013], `one adjudication naming two reports counts both, and never the round-state comment it names: ${JSON.stringify(both.threadRounds)}`);
+  console.log("PASS: thread-counted rounds meet the ten-round ceiling and the extension audit, an untenured round stays blocked, and one adjudication may name several reports");
+
   const unadjudicated = thread.filter((c) => !c.body.startsWith(`Adjudication of review comment ${r2.id}`));
   const stillOpen = evidence(round3Only, unadjudicated);
   assert.ok(stillOpen.blockers.includes(`the PR posts the state of round 2, but no journal here records its reviews; read those journals where they ran; round 2 ran on ${LOST}, declared lost, but no adjudication on the thread names its report, round and reviewed head`), `a lost round with no adjudicated report is not counted: ${stillOpen.blockers.join("; ")}`);

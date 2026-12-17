@@ -134,7 +134,7 @@ export function uncoveredRounds(state, decisions) {
 export function audit(state, decisions) {
   const violations = [];
   const uncovered = uncoveredRounds(state, decisions);
-  for (let r = MAX_REVIEW_ROUNDS + 1; r <= state.startedRound; r++) if (state.launches.some((l) => l.round === r)) violations.push(`round ${r} exceeds the ${MAX_REVIEW_ROUNDS}-round ceiling`);
+  for (let r = MAX_REVIEW_ROUNDS + 1; r <= state.startedRound; r++) if ([...state.launches, ...(state.threadLaunches ?? [])].some((l) => l.round === r)) violations.push(`round ${r} exceeds the ${MAX_REVIEW_ROUNDS}-round ceiling`);
   violations.push(...uncovered.filter((u) => u.launch).map((u) => u.text));
   for (const c of state.changedPlans ?? []) violations.push(`${c.file} declares round ${c.round}'s planned reviewers as ${c.declared}, but the round was planned with ${c.planned}; a round's planned reviewers never change`);
   const reached = [...state.completions, ...(state.postedReports ?? [])];
@@ -228,8 +228,10 @@ export function threadRounds({ rounds, comments, record, ticket }) {
       const first = firstLine(c);
       if (!isAdjudication(c) || Number(first.match(ADJUDICATED_ROUND)?.[1]) !== round) continue;
       const head = first.match(/\b[0-9a-f]{40}\b/)?.[0];
-      const report = comments.find((r) => r.id !== c.id && !isAdjudication(r) && Date.parse(r.created_at) >= Date.parse(state.created_at) && Date.parse(r.created_at) <= Date.parse(c.created_at) && new RegExp(`\\b${r.id}\\b`).test(first));
-      if (head && report && !reports.some((r) => r.comment === report.id)) reports.push({ comment: report.id, reviewedHead: head, time: report.created_at });
+      if (!head) continue;
+      for (const report of comments.filter((r) => r.id !== c.id && !isAdjudication(r) && !postedReviewRounds([r]).size && Date.parse(r.created_at) >= Date.parse(state.created_at) && Date.parse(r.created_at) <= Date.parse(c.created_at) && new RegExp(`\\b${r.id}\\b`).test(first))) {
+        if (!reports.some((r) => r.comment === report.id)) reports.push({ comment: report.id, reviewedHead: head, time: report.created_at });
+      }
     }
     if (!host) refused.push(`round ${round}'s round-state comment ${state.id} falls in no single writer's tenure in the run record, so the machine that ran it is unknown`);
     else if (!lost.has(host)) refused.push(`round ${round} ran on ${host}, which is not declared lost`);
