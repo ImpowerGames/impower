@@ -50,22 +50,22 @@ const EXAMPLE = `layout phone {
   }
 }
 
-stream phone {
-  advance = auto
-  pause = 0.6s
+define stream.phone {
+  advance = "auto"
+  pause = "0.6s"
 }
 
-style handset { width = 220px }
+define style.handset { width = "220px" }
 
-style rule { height = 2px; background-color = #888888; visibility = visible }
+define style.rule { height = "2px", background_color = "#888888", visibility = "visible" }
 
-style draft {
-  transition = opacity 0.2s
-  @initial { opacity = 0 }
-  @hide { opacity = 0 }
-  @before {
+define style.draft {
+  transition = "opacity 0.2s"
+  (@initial) { opacity = 0 }
+  (@hide) { opacity = 0 }
+  (@before) {
     content = "Draft"
-    visibility = visible
+    visibility = "visible"
   }
 }
 

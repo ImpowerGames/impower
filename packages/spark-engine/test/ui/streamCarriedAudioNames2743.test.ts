@@ -10,16 +10,16 @@ const shown = (h: Harness): string => Object.entries(coordinator(h)?._instructio
 
 describe("audio carried through a finished run on channels named after Object.prototype properties (I-2743)", () => {
   test.each(["constructor", "__proto__"])("a loop on a channel named %s, written on a skipped line, plays when a click finishes the run", async (channel) => {
-    const h = createHarness(`define RAFFLES as character with
+    const h = createHarness(`define character.RAFFLES {
   name = "RAFFLES"
-end
-define beep as audio with
+}
+define audio.beep {
   src = "https://example.com/beep.wav"
-end
+}
 layout phone {
   thread { stream { template.dialogue { text } } }
 }
-stream phone { advance = auto; pause = 0.6s }
+define stream.phone { advance = "auto", pause = "0.6s" }
 scene start
   [[open phone]]
   RAFFLES: one

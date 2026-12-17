@@ -3,9 +3,9 @@ import { SynthBuffer } from "@impower/spark-engine/src/game/modules/audio/classe
 import { createPlayerHarness, MAIN_URI, settle } from "./playerHarness";
 import { createStandInAudio, type StandInAudio } from "./standInAudio";
 
-const SOURCE = `define mia as character with
+const SOURCE = `define character.mia {
   name = "MIA"
-end
+}
 
 scene start
   MIA: Hello there, how are you today?
@@ -81,8 +81,8 @@ describe("voice beeps are synthesised off the page thread (#2814)", () => {
   }, 120_000);
 
   it("hands the page the samples of a looping synth that PLAY restores when it starts at a later line", async () => {
-    const source = `define blip as synth with
-end
+    const source = `define synth.blip {
+}
 
 scene start
   ((play music blip~d1 loop))

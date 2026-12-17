@@ -4,19 +4,19 @@ import { stubMedia } from "./mediaStubs";
 import { animations, TimedAnimation, TimedEffect, timeline } from "./timedAnimation";
 import { partsOf } from "@impower/spark-engine/test/harness/markedParts";
 
-const source = `define P as image with
+const source = `define image.P {
   src = "https://example.com/p.png"
-end
-define movie as video with
+}
+define video.movie {
   src = "/file:/proj/movie.webm?v=1"
-end
-define Q as image with
+}
+define image.Q {
   src = "https://example.com/q.png"
-end
-define uneven as transition with
+}
+define transition.uneven {
   on_hide = animation.shake
   on_show = animation.fadein
-end
+}
 layout main {
   stage {
     portrait { image }

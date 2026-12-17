@@ -24,10 +24,10 @@ export class GrammarNode implements Node {
       data: RuleDefinition,
     ) => Record<string, any>,
   ) {
-    let { id, ...definitionProps } = def;
+    let { id, node, ...definitionProps } = def;
 
     this.typeIndex = typeIndex;
-    this.typeId = id || createID();
+    this.typeId = node || id || createID();
 
     const otherProps = declarator?.(this.typeIndex, this.typeId, def);
     this.props = { ...definitionProps, ...otherProps };

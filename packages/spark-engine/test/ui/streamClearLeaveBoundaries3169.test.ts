@@ -3,13 +3,13 @@ import { EventMessage } from "../../src/game/core/classes/messages/EventMessage"
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 
 const story = (previous: string, next: string, hide = true, carry = 1) => `
-define RAFFLES as character with
+define character.RAFFLES {
   name = "RAFFLES"
-end
+}
 
-define BUNNY as character with
+define character.BUNNY {
   name = "BUNNY"
-end
+}
 
 store alternate = false
 
@@ -25,15 +25,15 @@ layout phone {
   stream { template.dialogue { incoming } }
 }
 
-style bubble {
-  transition = layout 0.38s
-  ${hide ? "@hide { opacity = 0; transition-duration = 0.22s }" : ""}
+define style.bubble {
+  transition = "layout 0.38s"
+  ${hide ? '(@hide) { opacity = 0, transition_duration = "0.22s" }' : ""}
 }
 
-stream phone {
-  advance = auto
-  pause = 0.2s
-  stack = bottom
+define stream.phone {
+  advance = "auto"
+  pause = "0.2s"
+  stack = "bottom"
   carry = ${carry}
 }
 

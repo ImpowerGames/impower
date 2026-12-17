@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+import { FLOW_RUNS } from "../../src/compiler/utils/passWork";
 import { programContent } from "../programListing";
 const URI = "inmemory:///main.sd";
 const pick = (p: any) => ({ chunks: programContent(p.chunks), diagnostics: p.diagnostics });
@@ -64,9 +65,8 @@ describe("incremental constant census", () => {
         text = text.slice(0, off) + s.replace + text.slice(off + s.find.length);
         const a = stable(pick((incr.compile({ textDocument: { uri: URI } } as any) as any).program));
         const b = stable(pick((conf(text).compile({ textDocument: { uri: URI } } as any) as any).program));
-        const reused = (incr as any)._reusedFlowsThisCompile?.size ?? -1;
-        const dis = (incr as any)._flowReuseDisabled;
-        log.push(`step${i + 1} reused=${reused} disabled=${dis} ${a === b ? "ok" : "DIVERGED"}`);
+        const reused = incr.validationWorkStats[FLOW_RUNS]?.reused ?? -1;
+        log.push(`step${i + 1} reused=${reused} ${a === b ? "ok" : "DIVERGED"}`);
       }
     } finally {
       console.warn = w; console.error = e;
@@ -75,10 +75,10 @@ describe("incremental constant census", () => {
     expect(log.filter((l) => l.includes("DIVERGED"))).toEqual([]);
   });
 
-  it("editing a const's VALUE keeps reuse; removing the const does not", () => {
+  it("editing a const's value keeps every flow run, and removing the const keeps all but one", () => {
     const w = console.warn, e = console.error;
     console.warn = () => {}; console.error = () => {};
-    const seen: { reused: number; matches: boolean }[] = [];
+    const seen: { evaluated: number; reused: number; matches: boolean }[] = [];
     try {
       let text = base();
       const incr = conf(text);
@@ -98,16 +98,19 @@ describe("incremental constant census", () => {
         const a = stable(pick((incr.compile({ textDocument: { uri: URI } } as any) as any).program));
         const b = stable(pick((conf(text).compile({ textDocument: { uri: URI } } as any) as any).program));
         seen.push({
-          reused: (incr as any)._reusedFlowsThisCompile?.size ?? -1,
+          evaluated: incr.validationWorkStats[FLOW_RUNS]?.evaluated ?? -1,
+          reused: incr.validationWorkStats[FLOW_RUNS]?.reused ?? -1,
           matches: a === b,
         });
       }
     } finally {
       console.warn = w; console.error = e;
     }
-    expect(seen.map((s) => s.matches)).toEqual([true, true, true]);
-    expect(seen[1]!.reused).toBeGreaterThan(0);
-    expect(seen[2]!.reused).toBe(0);
+    expect(seen).toEqual([
+      { evaluated: 1, reused: 3, matches: true },
+      { evaluated: 0, reused: 4, matches: true },
+      { evaluated: 1, reused: 3, matches: true },
+    ]);
   });
 });
 

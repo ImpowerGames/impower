@@ -1,9 +1,9 @@
 import { describe, expect, test } from "vitest";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 
-const SOURCE = `define theme as audio with
+const SOURCE = `define audio.theme {
   src = "https://example.com/theme.wav"
-end
+}
 
 layout main {
   textbox {

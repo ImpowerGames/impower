@@ -306,8 +306,8 @@ describe("synth audition requests in the preview", () => {
 
   it("does not play an edit when another script of its program changes while its sound renders", async () => {
     const palette = "file:///palette.sd";
-    const parent = "define plink as synth with\n  envelope = { attack = 0.010 }\nend\n";
-    const { controller, render, start, state, type, text, retype } = setup(story + "define coin as plink with\n  volume = 0.3\nend\n", {
+    const parent = "define synth.plink {\n  envelope = { attack = 0.010 }\n}\n";
+    const { controller, render, start, state, type, text, retype } = setup(story + "define synth.coin as plink {\n  volume = 0.3\n}\n", {
       extra: [{ uri: palette, text: parent }],
     });
     await controller.select({ uri, line: 3 });
@@ -334,7 +334,7 @@ describe("synth audition requests in the preview", () => {
   });
 
   it("plays a nudge on another synth while the preview stays on the one it shows", async () => {
-    const bell = "define bell as synth with\n  envelope = { attack = 0.020 }\nend\n";
+    const bell = "define synth.bell {\n  envelope = { attack = 0.020 }\n}\n";
     const { controller, render, start, played, state, type, text } = setup(story + coin + bell);
     gateRenders(render);
     await controller.select({ uri, line: 8 });
@@ -349,10 +349,10 @@ describe("synth audition requests in the preview", () => {
 
   it("does not play an edit whose parent changes while audio activates", async () => {
     const palette = "file:///palette.sd";
-    const parent = "define plink as synth with\n  envelope = { attack = 0.010 }\nend\n";
+    const parent = "define synth.plink {\n  envelope = { attack = 0.010 }\n}\n";
     let activate!: () => void;
     const activation = new Promise<void>((resolve) => { activate = resolve; });
-    const { controller, start, resumed, type, text, retype } = setup(story + "define coin as plink with\n  volume = 0.3\nend\n", {
+    const { controller, start, resumed, type, text, retype } = setup(story + "define synth.coin as plink {\n  volume = 0.3\n}\n", {
       extra: [{ uri: palette, text: parent }],
       activation,
     });
@@ -390,7 +390,7 @@ describe("synth audition requests in the preview", () => {
 
   it("keeps an audition when a script it does not depend on is announced while it renders", async () => {
     const other = "file:///other.sd";
-    const bell = "define bell as synth with\n  envelope = { attack = 0.020 }\nend\n";
+    const bell = "define synth.bell {\n  envelope = { attack = 0.020 }\n}\n";
     const { controller, render, start, type, text } = setup(undefined, { extra: [{ uri: other, text: bell }] });
     const gates = gateRenders(render);
     await controller.select({ uri: other, line: 1 });
@@ -406,7 +406,7 @@ describe("synth audition requests in the preview", () => {
 
   it("keeps an audition when the preview's pinned script is removed while it renders", async () => {
     const other = "file:///other.sd";
-    const bell = "define bell as synth with\n  envelope = { attack = 0.020 }\nend\n";
+    const bell = "define synth.bell {\n  envelope = { attack = 0.020 }\n}\n";
     const { controller, render, start, type, text } = setup(undefined, { extra: [{ uri: other, text: bell }] });
     const gates = gateRenders(render);
     await controller.select({ uri: other, line: 1 });
@@ -422,8 +422,8 @@ describe("synth audition requests in the preview", () => {
 
   it("stops a playing audition when a script it depends on is removed", async () => {
     const palette = "file:///palette.sd";
-    const parent = "define plink as synth with\n  envelope = { attack = 0.010 }\nend\n";
-    const { controller, start, stop, type, text, drop } = setup(story + "define coin as plink with\n  volume = 0.3\nend\n", {
+    const parent = "define synth.plink {\n  envelope = { attack = 0.010 }\n}\n";
+    const { controller, start, stop, type, text, drop } = setup(story + "define synth.coin as plink {\n  volume = 0.3\n}\n", {
       extra: [{ uri: palette, text: parent }],
     });
     await controller.select({ uri, line: 1 });
@@ -455,7 +455,7 @@ describe("synth audition requests in the preview", () => {
 
   it("stops a playing audition as soon as the next audition is requested", async () => {
     const other = "file:///other.sd";
-    const bell = "define bell as synth with\n  envelope = { attack = 0.030 }\nend\n";
+    const bell = "define synth.bell {\n  envelope = { attack = 0.030 }\n}\n";
     const { controller, render, start, stop, type, text, retype } = setup(undefined, { extra: [{ uri: other, text: bell }] });
     const gates = gateRenders(render);
     await controller.select({ uri, line: 4 });

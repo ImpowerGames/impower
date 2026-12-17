@@ -3,13 +3,13 @@ import type { Clock } from "../../src/game/core/classes/Clock";
 import { Coordinator } from "../../src/game/core/classes/Coordinator";
 import { createHarness, flushMicrotasks, type UIHarness } from "./harness/uiTestHarness";
 
-const CHARACTERS = `define raffles as character with
+const CHARACTERS = `define character.raffles {
   name = "RAFFLES"
-end
+}
 
-define bunny as character with
+define character.bunny {
   name = "BUNNY"
-end
+}
 `;
 
 const LINES = `scene start
@@ -23,9 +23,9 @@ const LINES = `scene start
 end
 `;
 
-const LAYOUT = `define ui as config with
+const LAYOUT = `define config.ui {
   layouts_initial = { "main" }
-end
+}
 
 layout main {
   box {
@@ -37,18 +37,18 @@ layout main {
 }
 `;
 
-const STYLES = `style character_name {
-  @speaker(bunny) { text-color = sky_60 }
+const STYLES = `define style.character_name {
+  (@speaker(bunny)) { text_color = "sky_60" }
 }
 
-style dialogue {
-  @variant(shout) { text-size = lg }
+define style.dialogue {
+  (@variant(shout)) { text_size = "lg" }
 }
 `;
 
-const TYPEWRITER = `define receive as typewriter with
+const TYPEWRITER = `define typewriter.receive {
   letter_pause = 0
-end
+}
 `;
 
 function wire(messages: any[]): any[] {
@@ -126,9 +126,9 @@ describe("a cue's brackets hold the line's variant (#2741)", () => {
 
 describe("a character defined with an Object member's name speaks (#2741)", () => {
   test.each(["constructor", "toString"])("a line spoken by a character defined as %s is read", async (name) => {
-    const h = await start(`define ${name} as character with
+    const h = await start(`define character.${name} {
   name = "BUNNY"
-end
+}
 
 scene start
   BUNNY: Hello.
@@ -143,12 +143,12 @@ end
   });
 
   test.each(["constructor", "toString"])("a synth defined as %s voices the character of that name", async (name) => {
-    const h = await start(`define ${name} as character with
+    const h = await start(`define character.${name} {
   name = "BUNNY"
-end
+}
 
-define ${name} as synth with
-end
+define synth.${name} {
+}
 
 scene start
   BUNNY: Hello.
@@ -186,9 +186,9 @@ end
 describe("a line written to a target named after an Object member is written (#2741)", () => {
   test.each(["constructor", "toString", "__proto__"])("@%s: is read and shown", async (name) => {
     const h = await start(`${CHARACTERS}
-define ui as config with
+define config.ui {
   layouts_initial = { "main" }
-end
+}
 
 layout main {
   box {
@@ -259,9 +259,9 @@ describe("a bound #variant or #speaker limits the element by its current value (
       `${CHARACTERS}
 store selected = "raffles"
 
-define ui as config with
+define config.ui {
   layouts_initial = { "main" }
-end
+}
 
 layout main {
   dialogue #${prop}={selected} #clear { text }

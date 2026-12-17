@@ -51,7 +51,7 @@ it("sends buffered document changes before an Edit Synth relying on their revisi
   store.current = savedWorkspaceState();
   f.window = new WorkspaceWindow(Workspace);
   const uri = "file://a/voices.sd";
-  f.files[uri] = { uri, version: 1, text: "define flute as synth with\n  pitch = { frequency = 320 }\nend\n" };
+  f.files[uri] = { uri, version: 1, text: "define synth.flute {\n  pitch = { frequency = 320 }\n}\n" };
   const host = document.body.appendChild(document.createElement("div"));
   try {
     await act(async () => render(h(PreviewGame, {}), host));

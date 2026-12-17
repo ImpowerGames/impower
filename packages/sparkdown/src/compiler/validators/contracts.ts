@@ -29,6 +29,15 @@ export interface ProjectInputs {
   definitions?: object;
   declaredParentTypes?: ReadonlySet<string>;
   context?: object;
+  contextTypeOrder?: readonly string[];
+  implicitNames?: ReadonlyMap<string, ReadonlyMap<number, readonly string[]>>;
+  factKeys?: (validator: string) => ReadonlySet<string>;
+  writtenMorphs?: ReadonlyMap<string, WrittenMorphInput>;
+}
+
+export interface WrittenMorphInput {
+  own: Record<string, unknown>;
+  parent: string;
 }
 
 export interface InputTable<Key, Value> {
@@ -81,6 +90,7 @@ export interface AnnotationItem<Value> {
   from: number;
   to: number;
   value: Value;
+  written: string;
 }
 
 export interface NodeView extends SyntaxNodeLike {
@@ -138,4 +148,34 @@ export interface StatementValidator<Item, Fact = never> {
   items: ItemSource;
   suppresses?: readonly string[];
   check(item: Item, read: ProjectReadView, emit: (key: string, fact: Fact) => void): Outcome[];
+}
+
+export interface FactPlace {
+  uri: string;
+  line: number;
+}
+
+export type GroupOutcome = Outcome & { fact: number };
+
+export interface ProjectLocation {
+  uri: string;
+  from: number;
+  to: number;
+}
+
+export type ProjectPlacement = { at: object; word?: string } | { uri: string };
+
+export type ProjectOutcome = Outcome & { place: ProjectPlacement };
+
+export interface ProjectCheck<Key> {
+  name: string;
+  keys(read: ProjectReadView): readonly Key[];
+  check(key: Key, read: ProjectReadView): ProjectOutcome[];
+}
+
+export interface GroupValidator<Fact> {
+  name: string;
+  facts: StatementValidator<any, Fact>;
+  suppresses?: readonly string[];
+  check(key: string, facts: readonly Fact[], read: ProjectReadView, place: (fact: number, offset?: number) => FactPlace): GroupOutcome[];
 }

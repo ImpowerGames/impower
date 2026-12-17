@@ -33,7 +33,7 @@ export const propertyNameNode = ((property: LinkedNode): LinkedNode | null => {
   const content = findChildByName(property, "LuauPropertyDefinition_content");
   if (content && findChildByName(content, "LuauBracketKeyAssignment")) return null;
   const blockKey = propertyKeyNode(property);
-  if (blockKey && blockKey.name !== "LuauVariableName") return null;
+  if (blockKey && blockKey.name !== "LuauVariableName" && blockKey.name !== "LuauDefineKeywordKey") return null;
   const ownBegin = findChildByName(property, "LuauPropertyDefinition_begin");
   const keywordKey = ownBegin ? getDescendent("LuauDefineKeywordKey", ownBegin) : undefined;
   if (keywordKey ?? blockKey) return keywordKey ?? blockKey;

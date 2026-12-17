@@ -32,8 +32,8 @@ text.source.sparkdown [0..134]
  │       ├─ punctuation.whitespace.optional.sd [58..59]: " "
  │       └─ string.quoted.double.luau [59..65]
  │           ├─ punctuation.definition.string.double.begin.sd [59..60]: "\""
- │           ├─ markup.raw.text.sd [60..63]: "100"
- │           ├─ markup.raw.punctuation.sd [63..64]: "%"
+ │           ├─ constant.numeric.amount.sd [60..63]: "100"
+ │           ├─ constant.numeric.unit.sd [63..64]: "%"
  │           └─ punctuation.definition.string.double.end.sd [64..65]: "\""
  ├─ Newline [65..66]: "\n"
  ├─ meta.function.luau [66..69]

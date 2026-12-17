@@ -22,13 +22,13 @@ interface Across {
   settled: Sample;
 }
 
-const PHONE = `define MIA as character with
+const PHONE = `define character.MIA {
   name = "MIA"
-end
+}
 
-define SAM as character with
+define character.SAM {
   name = "SAM"
-end
+}
 
 layout phone {
   handset {
@@ -45,29 +45,29 @@ layout phone {
   }
 }
 
-stream phone {
-  advance = auto
-  pause = 0.6s
-  clear = run
-  stack = bottom
+define stream.phone {
+  advance = "auto"
+  pause = "0.6s"
+  clear = "run"
+  stack = "bottom"
 }
 
-style thread {
-  gap = 6px
+define style.thread {
+  gap = "6px"
 }
 
-style bubble {
-  transition-property = opacity, translate, layout
-  transition-duration = 0.38s
-  transition-timing-function = linear
-  @initial { opacity = 0; translate = 0 12px }
-  @hide { opacity = 0; transition-duration = 0.22s }
+define style.bubble {
+  transition_property = "opacity, translate, layout"
+  transition_duration = "0.38s"
+  transition_timing_function = "linear"
+  (@initial) { opacity = 0, translate = "0 12px" }
+  (@hide) { opacity = 0, transition_duration = "0.22s" }
 }
 
-style draft {
-  transition = opacity 0.2s
-  @initial { opacity = 0 }
-  @hide { opacity = 0 }
+define style.draft {
+  transition = "opacity 0.2s"
+  (@initial) { opacity = 0 }
+  (@hide) { opacity = 0 }
 }
 
 scene start

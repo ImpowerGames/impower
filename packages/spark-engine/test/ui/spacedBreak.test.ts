@@ -8,17 +8,17 @@ import {
   MAIN_URI,
 } from "./harness/uiTestHarness";
 
-const DEFS = `define HERO as character with
+const DEFS = `define character.HERO {
   name = "HERO"
-end
+}
 
-define VILLAIN as character with
+define character.VILLAIN {
   name = "VILLAIN"
-end
+}
 
-define BG as image with
+define image.BG {
   src = "https://example.com/bg.png"
-end
+}
 
 layout main {
   stage {

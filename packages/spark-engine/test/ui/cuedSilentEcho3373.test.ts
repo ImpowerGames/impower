@@ -2,21 +2,21 @@ import { describe, expect, test } from "vitest";
 import type { Instructions } from "../../src/game/core/types/Instructions";
 import { createHarness } from "./harness/uiTestHarness";
 
-const DEFS = `define bunny as character with
+const DEFS = `define character.bunny {
   name = "BUNNY"
-end
+}
 
-define raffles as character with
+define character.raffles {
   name = "RAFFLES"
-end
+}
 
-define hero as character with
+define character.hero {
   name = "HERO"
-end
+}
 
-define villain as character with
+define character.villain {
   name = "VILLAIN"
-end
+}
 
 layout main {
   textbox {

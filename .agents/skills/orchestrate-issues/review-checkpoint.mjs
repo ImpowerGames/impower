@@ -7,8 +7,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { readJson } from "../../scripts/review-job-store.mjs";
 import { assertLiveWatch } from "./watch-liveness.mjs";
-import { reviewJobFiles } from "../../scripts/review-job-root.mjs";
-import { endsWithToken, readJournalRows, reviewAccounting, tallyRounds } from "../../scripts/agent-handoff.mjs";
+import { endsWithToken, readJournals, reviewAccounting, tallyRounds } from "../../scripts/agent-handoff.mjs";
 import { readRepos } from "../../repos.mjs";
 import { CHECKPOINT_BLOCK as BLOCK, CHECKPOINT_MARK as MARK, sameWords as sameText, unfenced } from "../../scripts/checkpoint-blocks.mjs";
 import { requestFacts } from "../ask-maintainer/maintainer-request.mjs";
@@ -25,29 +24,7 @@ const sha256 = (text) => createHash("sha256").update(text).digest("hex");
 const byTime = (a, b) => Date.parse(a.time) - Date.parse(b.time);
 const tieRank = (e) => (e.kind === "launching" ? 1 : e.kind === "completed" && e.recordedAt ? 2 : 0);
 
-function firstLine(file) {
-  const fd = fs.openSync(file, "r");
-  try { const buffer = Buffer.alloc(4096); const n = fs.readSync(fd, buffer, 0, buffer.length, 0); return buffer.subarray(0, n).toString("utf8").split("\n")[0]; }
-  finally { fs.closeSync(fd); }
-}
-export function readJournals(jobDir) {
-  const journalFiles = [], plans = new Map();
-  for (const { file, size } of reviewJobFiles(jobDir)) {
-    if (size === 0) continue;
-    let head;
-    try { head = JSON.parse(firstLine(file)); } catch { head = null; }
-    if (head?.event === "coordinator") { journalFiles.push(file); continue; }
-    if (size > 4 * 2 ** 20) continue;
-    let plan;
-    try { plan = readJson(file); } catch { continue; }
-    if (typeof plan?.journal === "string" && plan.steps && typeof plan.steps === "object") plans.set(path.resolve(plan.journal), plan);
-  }
-  return journalFiles.sort().flatMap((file) => {
-    let rows;
-    try { rows = readJournalRows(file); } catch (error) { if (error.code === "ENOENT") return []; throw error; }
-    return [{ file, rows, plan: plans.get(path.resolve(file)) ?? null }];
-  });
-}
+export { readJournals };
 
 export function roundState(journals) {
   const accounting = reviewAccounting(journals);

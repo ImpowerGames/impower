@@ -15,10 +15,10 @@ const FACE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
 </svg>`;
 
 const SOURCE = [
-  "morph bend {",
-  "  method = match",
+  "define morph.bend {",
+  '  method = "match"',
   "  timing {",
-  "    trigger = change",
+  '    trigger = "change"',
   "    duration = 0.08",
   "  }",
   "}",

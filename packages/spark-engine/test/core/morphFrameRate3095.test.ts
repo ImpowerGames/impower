@@ -10,7 +10,7 @@ const ART = {
   data: talkingPortrait(),
 } as any;
 
-const timing = (rate: string) => `  timing {\n    duration = 0.04\n    easing = linear\n${rate}  }\n`;
+const timing = (rate: string) => `  timing {\n    duration = 0.04\n    easing = "linear"\n${rate}  }\n`;
 
 const scene = (morph: string) => `${morph}
 

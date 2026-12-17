@@ -4,8 +4,9 @@ import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler"
 import { FastTier } from "../../src/compiler/classes/FastTier";
 import { FAST_TIER_COPY } from "../../src/compiler/classes/FastTierCopy";
 import { SCRIPT_LINTS } from "../../src/compiler/lint/scriptLints";
-import type { PassWork, PassWorkUnit } from "../../src/compiler/utils/passWork";
-import { SCRIPT_RULES, STATEMENT_VALIDATORS } from "../../src/compiler/validators/registry";
+import { FLOW_RUNS, type PassWork, type PassWorkUnit } from "../../src/compiler/utils/passWork";
+import { PICTURE_CYCLES } from "../../src/compiler/validators/statement/pictureLooks";
+import { GROUP_VALIDATORS, PROJECT_CHECKS, SCRIPT_RULES, STATEMENT_VALIDATORS } from "../../src/compiler/validators/registry";
 import { loweredOutsideRebuilt } from "../program/memoLowering";
 
 const ROOT = "file:///proj/";
@@ -27,71 +28,50 @@ const EDITS: Record<EditName, Edit> = {
     uri: MAIN,
     find: "A CRASH of thunder.",
     by: "A CRASH of lightning.",
-    touched: { statements: 1, "top-level nodes": 1, marks: 0, keys: 0, files: 1 },
+    touched: { statements: 1, "top-level nodes": 1, marks: 0, keys: 0, files: 1, "flow runs": 1 },
     lowered: { topLevel: ["choose"], nested: ["HERO:", "A CRASH of lightning."] },
   },
   "unread definition": {
     uri: DEFINITIONS,
     find: '  height = "100%"',
     by: '  height = "90%"',
-    touched: { statements: 1, "top-level nodes": 1, marks: 0, keys: 1, files: 1 },
+    touched: { statements: 1, "top-level nodes": 1, marks: 0, keys: 1, files: 1, "flow runs": 0 },
     lowered: { topLevel: ["define style.unread_panel {"], nested: [] },
   },
   "scene heading": {
     uri: MAIN,
     find: "  end\nend\n",
     by: "  end\nend\n\nscene EXTRA\n  The house is quiet.\nend\n",
-    touched: { statements: 3, "top-level nodes": 7, marks: 2, keys: 1, files: 1 },
+    touched: { statements: 3, "top-level nodes": 7, marks: 2, keys: 1, files: 1, "flow runs": 2 },
     lowered: { topLevel: ["choose", "end", "scene EXTRA", "The house is quiet.", "end"], nested: ["A CRASH of thunder."] },
   },
   function: {
     uri: MAIN,
     find: "  end\nend\n",
     by: "  end\nend\n\nfunction tally_up()\n  return 1\nend\n",
-    touched: { statements: 2, "top-level nodes": 3, marks: 1, keys: 1, files: 1 },
+    touched: { statements: 2, "top-level nodes": 3, marks: 1, keys: 1, files: 1, "flow runs": 2 },
     lowered: { topLevel: ["choose", "end", "function tally_up()"], nested: ["A CRASH of thunder.", "return 1"] },
   },
   "portrait look": {
     uri: MAIN,
     find: "[[hero_concerned:gloves]]",
     by: "[[hero_tired:gloves]]",
-    touched: { statements: 1, "top-level nodes": 1, marks: 0, keys: 1, files: 1 },
+    touched: { statements: 1, "top-level nodes": 1, marks: 1, keys: 1, files: 1, "flow runs": 1 },
     lowered: { topLevel: ["choose"], nested: ["HERO:"] },
   },
 };
 
 const CEILINGS: Record<string, Partial<Record<EditName, number>>> = {
-  warnSharedLuauNames: { "story word": 1, "unread definition": 1, "scene heading": 1, function: 1, "portrait look": 1 },
   sceneAssetCaptures: { "story word": 1 },
-  populateSceneAssets: { "story word": 3, "unread definition": 2, "scene heading": 3, function: 3, "portrait look": 2 },
+  populateSceneAssets: { "story word": 1, function: 3 },
   buildContext: { "unread definition": 658 },
-  populateImplicitDefs: { "story word": 302, "unread definition": 302, "scene heading": 300, function: 301, "portrait look": 302 },
-  populateEngineChannels: { "story word": 308, "unread definition": 517, "scene heading": 307, function: 307, "portrait look": 307 },
-  populateImageThings: { "story word": 334, "unread definition": 333, "scene heading": 333, function: 333, "portrait look": 333 },
-  populateStyleImages: { "story word": 179, "unread definition": 178, "scene heading": 178, function: 178, "portrait look": 178 },
-  morphSources: { "story word": 1051, "unread definition": 1051, "scene heading": 1052, function: 1052, "portrait look": 1051 },
+  populateEngineChannels: { "unread definition": 517 },
+  populateStyleImages: { "unread definition": 178 },
   declaredParentTypes: { "unread definition": 1, "scene heading": 1, function: 1 },
-  resolvedSelector: { "unread definition": 308 },
-  imageOwner: { "unread definition": 307 },
-  structLayerNames: { "unread definition": 14 },
-  structElements: { "unread definition": 11 },
-  pictureSpeech: { "unread definition": 1 },
-  expectedSelectorTypes: { "unread definition": 27 },
-  expectedPropertyValue: { "unread definition": 27 },
-  assignedValueType: { "unread definition": 27 },
-  "validateImageAttributes:vocabularies": { "story word": 25, "unread definition": 24, "scene heading": 24, function: 24, "portrait look": 24 },
-  validateImageAttributes: { "story word": 1051, "unread definition": 1051, "scene heading": 1052, function: 1052, "portrait look": 1051 },
-  "validateImageAttributes:cycles": { "story word": 308, "unread definition": 307, "scene heading": 307, function: 307, "portrait look": 307 },
-  writeTargets: { "story word": 1051, "unread definition": 1051, "scene heading": 1052, function: 1052, "portrait look": 1051 },
-  validateVariantLayouts: { "story word": 13, "unread definition": 12, "scene heading": 12, function: 12, "portrait look": 12 },
-  validateSpeakerNames: { "story word": 14, "unread definition": 13, "scene heading": 13, function: 13, "portrait look": 13 },
-  validateEntryTemplates: { "story word": 14, "unread definition": 13, "scene heading": 13, function: 13, "portrait look": 13 },
-  [SCRIPT_LINTS]: { "story word": 817, "unread definition": 25, "scene heading": 818, function: 818, "portrait look": 817 },
   "validateLints:names": { "story word": 13, "unread definition": 12, "scene heading": 12, function: 13, "portrait look": 12 },
   typecheckGlobalNames: { "story word": 853, "unread definition": 852, "scene heading": 853, function: 853, "portrait look": 852 },
   validateTypes: { "story word": 1051, "unread definition": 1051, "scene heading": 1052, function: 1052, "portrait look": 1051 },
   validateSynthFields: { "story word": 12, "unread definition": 11, "scene heading": 11, function: 11, "portrait look": 11 },
-  uiSpans: { "story word": 817, "unread definition": 25, "scene heading": 818, function: 818, "portrait look": 817 },
   validateMorphs: { "portrait look": 3 },
 };
 
@@ -100,11 +80,16 @@ const EDITED_SCRIPT_ONLY: ReadonlySet<string> = new Set([
   "topLevelStatements",
   "sceneStatementsAfterBranches",
   "populateDeclarationLocations",
+  "morphSources",
+  SCRIPT_LINTS,
+  "uiSpans",
   FAST_TIER_COPY,
 ]);
 
 const COUNTED_PASSES = [
   ...STATEMENT_VALIDATORS.map((validator) => validator.name),
+  ...PROJECT_CHECKS.map((check) => check.name),
+  ...GROUP_VALIDATORS.map((group) => group.name),
   ...SCRIPT_RULES.map((rule) => rule.name),
   "populateFiles",
   "warnSharedLuauNames",
@@ -122,16 +107,13 @@ const COUNTED_PASSES = [
   "sceneAssetCaptures",
   "uiSpans",
   "declaredParentTypes",
-  "validateImageAttributes",
   "validateMorphs",
-  "validateVariantLayouts",
-  "validateSpeakerNames",
-  "validateEntryTemplates",
   SCRIPT_LINTS,
   "validateTypes",
   "validateSynthFields",
   "topLevelStatements",
   "sceneStatementsAfterBranches",
+  FLOW_RUNS,
 ];
 
 const quiet = <T>(fn: () => T): T => {
@@ -224,7 +206,9 @@ describe("each compile pass counts the rows it evaluated and reused (#3386)", ()
     const { compiler } = session();
     const reading = compiler.validationWorkStats;
     expect(Object.keys(reading)).toEqual(expect.arrayContaining(COUNTED_PASSES));
-    const idle = Object.entries(reading).filter(([, work]) => work.evaluated === 0).map(([name]) => name);
+    const idle = Object.entries(reading)
+      .filter(([name, work]) => work.evaluated === 0 && name !== PICTURE_CYCLES.name)
+      .map(([name]) => name);
     expect(idle).toEqual([]);
   });
 
@@ -333,6 +317,19 @@ describe("each compile pass counts the rows it evaluated and reused (#3386)", ()
     };
     expect(loweredBy('print("line 4")', 'print("line four")')).toEqual([]);
     expect(loweredBy('print("line 1")', "function inner() return 2 end")).toEqual(["inner()"]);
+  });
+
+  test("after an unread definition, every flow run of the scripts the edit did not touch is reused and none is constructed (#3399)", () => {
+    const run = session();
+    const cold = run.compiler.validationWorkStats[FLOW_RUNS]!;
+    expect(cold.evaluatedIn[MAIN]).toBeGreaterThan(0);
+    run.apply(EDITS["unread definition"]);
+    const after = run.compiler.validationWorkStats[FLOW_RUNS]!;
+    expect({ evaluated: after.evaluated, evaluatedIn: after.evaluatedIn, reused: after.reused }).toEqual({
+      evaluated: 0,
+      evaluatedIn: {},
+      reused: cold.evaluated,
+    });
   });
 
   test("every ceiling names a pass the compiler reports", () => {

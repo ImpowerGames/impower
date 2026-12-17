@@ -187,12 +187,12 @@ it("plays a handwritten typewriter definition as a character’s syllable sound"
     "utf8",
   );
   const harness = createHarness(`${definition}
-define reader as character with
+define character.reader {
   name = "READER"
-end
-define reader as story_key with
+}
+define synth.reader as story_key {
   volume = 0.22
-end
+}
 scene start
   READER:
     Wait.   Someone is at the door.

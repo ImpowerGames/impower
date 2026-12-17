@@ -9,25 +9,25 @@ import {
 
 const PRESENCE = "data-presence";
 
-const SOURCE = `define ui as config with
+const SOURCE = `define config.ui {
   layouts_initial = { }
-end
-
-define SPRITE as image with
-  src = "https://example.com/hero.png"
-end
-
-style dialogue {
-  opacity = 1
-  @initial { opacity = 0 }
-  @show { transition-duration = 280ms }
-  @hide { opacity = 0 }
 }
 
-style action {
+define image.SPRITE {
+  src = "https://example.com/hero.png"
+}
+
+define style.dialogue {
   opacity = 1
-  @initial { opacity = 0 }
-  @hide { opacity = 0 }
+  (@initial) { opacity = 0 }
+  (@show) { transition_duration = "280ms" }
+  (@hide) { opacity = 0 }
+}
+
+define style.action {
+  opacity = 1
+  (@initial) { opacity = 0 }
+  (@hide) { opacity = 0 }
 }
 
 layout main {
@@ -307,29 +307,29 @@ describe("a line that makes an element arrive (#2739)", () => {
   });
 });
 
-const BESIDE = (stream: boolean) => `define ui as config with
+const BESIDE = (stream: boolean) => `define config.ui {
   layouts_initial = { ${stream ? '"textstream"' : ""} }
-end
-
-define SPRITE as image with
-  src = "https://example.com/hero.png"
-end
-
-define OTHER as image with
-  src = "https://example.com/other.png"
-end
-
-style portrait {
-  opacity = 1
-  @initial { opacity = 0 }
-  @show { transition-duration = 500ms }
 }
 
-style action {
+define image.SPRITE {
+  src = "https://example.com/hero.png"
+}
+
+define image.OTHER {
+  src = "https://example.com/other.png"
+}
+
+define style.portrait {
   opacity = 1
-  @initial { opacity = 0 }
-  @show { transition-duration = 500ms }
-  @hide { opacity = 0 }
+  (@initial) { opacity = 0 }
+  (@show) { transition_duration = "500ms" }
+}
+
+define style.action {
+  opacity = 1
+  (@initial) { opacity = 0 }
+  (@show) { transition_duration = "500ms" }
+  (@hide) { opacity = 0 }
 }
 
 layout main {
@@ -594,9 +594,9 @@ describe("every kind of line waits behind one gate (#2739)", () => {
 });
 
 describe("a stream entry arriving with its line (#2739)", () => {
-  const PHONE = `define RAFFLES as character with
+  const PHONE = `define character.RAFFLES {
   name = "RAFFLES"
-end
+}
 
 layout phone {
   thread {
@@ -606,10 +606,10 @@ layout phone {
   }
 }
 
-style bubble {
-  @initial { opacity = 0 }
-  @show { transition-duration = 400ms }
-  @hide { opacity = 0 }
+define style.bubble {
+  (@initial) { opacity = 0 }
+  (@show) { transition_duration = "400ms" }
+  (@hide) { opacity = 0 }
 }
 `;
 

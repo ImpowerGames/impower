@@ -2,17 +2,17 @@ import { afterEach, describe, expect, it } from "vitest";
 import { CompileProgramMessage } from "@impower/sparkdown/src/compiler/classes/messages/CompileProgramMessage";
 import { atRest, createPlayerHarness, MAIN_URI, settle } from "./playerHarness";
 
-const IMAGES = `define BG as image with
+const IMAGES = `define image.BG {
   src = "https://example.com/bg.png"
-end
+}
 
-define HAPPY as image with
+define image.HAPPY {
   src = "https://example.com/happy.png"
-end
+}
 
-define SAD as image with
+define image.SAD {
   src = "https://example.com/sad.png"
-end
+}
 
 `;
 

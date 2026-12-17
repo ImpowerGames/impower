@@ -10,44 +10,44 @@ const png = (path: string) => {
 
 const FILES = [png("ava.png"), png("ava mouth.closed default.png"), png("ava mouth.open.png"), png("ava lids.on.png")];
 
-const LIDS = `morph lids_blink {
-  blend = cut
+const LIDS = `define morph.lids_blink {
+  blend = "cut"
   keyframes {
-    from {
+    (from) {
       lids {
-        state = off
+        state = "off"
       }
     }
-    50% {
+    (50%) {
       lids {
-        state = on
+        state = "on"
       }
     }
-    to {
+    (to) {
       lids {
-        state = off
+        state = "off"
       }
     }
   }
 }
 `;
 
-const FLAP = `morph flap {
-  blend = cut
+const FLAP = `define morph.flap {
+  blend = "cut"
   keyframes {
-    from {
+    (from) {
       mouth {
-        state = closed
+        state = "closed"
       }
     }
-    50% {
+    (50%) {
       mouth {
-        state = open
+        state = "open"
       }
     }
-    to {
+    (to) {
       mouth {
-        state = closed
+        state = "closed"
       }
     }
   }
@@ -111,8 +111,8 @@ describe("an image write of a picture made of image files (#2629)", () => {
       { uri: "inmemory:///kit_base.png", type: "image", name: "kit_base", ext: "png", src: "/src/kit_base.png" },
       { uri: "inmemory:///kit_lids.png", type: "image", name: "kit_lids", ext: "png", src: "/src/kit_lids.png" },
     ] as any[];
-    const chatter = `morph chatter {\n  blend = cut\n  keyframes {\n    from {\n      mouth {\n        state = off\n      }\n    }\n    to {\n      mouth {\n        state = on\n      }\n    }\n  }\n  timing {\n    trigger = speech\n  }\n}\n`;
-    const source = `${LIDS}\n${chatter}\ndefine kit as layered_image with\n  assets = {\n    ["base"] = kit_base,\n    ["lids.on"] = kit_lids,\n  }\nend\n\nscene start\n  HERO:\n    [[show portrait kit]]\n    Line one.\nend\n`;
+    const chatter = `define morph.chatter {\n  blend = "cut"\n  keyframes {\n    (from) {\n      mouth {\n        state = "off"\n      }\n    }\n    (to) {\n      mouth {\n        state = "on"\n      }\n    }\n  }\n  timing {\n    trigger = "speech"\n  }\n}\n`;
+    const source = `${LIDS}\n${chatter}\ndefine layered_image.kit {\n  assets = {\n    ["base"] = kit_base,\n    ["lids.on"] = kit_lids,\n  }\n}\n\nscene start\n  HERO:\n    [[show portrait kit]]\n    Line one.\nend\n`;
     const harness = createHarness(source, 0, { assets: files });
     await harness.ready;
     await harness.preview(source.split("\n").findIndex((line) => line.includes("Line one.")));
@@ -126,8 +126,8 @@ describe("an image write of a picture made of image files (#2629)", () => {
 
   test("a picked look that shows no layer paints nothing, rather than the unpicked look", async () => {
     const files = [{ uri: "inmemory:///overlay.png", type: "image", name: "overlay", ext: "png", src: "/src/overlay.png" }] as any[];
-    const chatter = `morph chatter {\n  blend = cut\n  keyframes {\n    from {\n      lids {\n        state = off\n      }\n    }\n    to {\n      lids {\n        state = on\n      }\n    }\n  }\n  timing {\n    trigger = speech\n  }\n}\n`;
-    const source = `${chatter}\ndefine kit as layered_image with\n  assets = {\n    ["lids.on"] = overlay,\n  }\nend\n\nscene start\n  HERO:\n    [[show portrait kit]]\n    Line one.\nend\n`;
+    const chatter = `define morph.chatter {\n  blend = "cut"\n  keyframes {\n    (from) {\n      lids {\n        state = "off"\n      }\n    }\n    (to) {\n      lids {\n        state = "on"\n      }\n    }\n  }\n  timing {\n    trigger = "speech"\n  }\n}\n`;
+    const source = `${chatter}\ndefine layered_image.kit {\n  assets = {\n    ["lids.on"] = overlay,\n  }\n}\n\nscene start\n  HERO:\n    [[show portrait kit]]\n    Line one.\nend\n`;
     const harness = createHarness(source, 0, { assets: files });
     await harness.ready;
     await harness.preview(source.split("\n").findIndex((line) => line.includes("Line one.")));
@@ -142,7 +142,7 @@ describe("an image write of a picture made of image files (#2629)", () => {
       { uri: "inmemory:///kit.png", type: "image", name: "kit", ext: "png", src: "/src/kit.png" },
       { uri: "inmemory:///overlay.png", type: "image", name: "overlay", ext: "png", src: "/src/overlay.png" },
     ] as any[];
-    const source = `${LIDS}\ndefine kit as layered_image with\n  assets = {\n    ["base"] = kit,\n    ["lids.on"] = overlay,\n  }\nend\n\nscene start\n  HERO:\n    [[show portrait kit]]\n    Line one.\nend\n`;
+    const source = `${LIDS}\ndefine layered_image.kit {\n  assets = {\n    ["base"] = kit,\n    ["lids.on"] = overlay,\n  }\n}\n\nscene start\n  HERO:\n    [[show portrait kit]]\n    Line one.\nend\n`;
     const { contents, artifacts, warnings } = await written(source, files, "kit");
     const plays = contents.at(-1).morph.plays;
     expect(plays.map((play: any) => [play.morph, play.ref.image, play.ref.layered, play.picture?.files.map((file: any) => file.src)])).toEqual([
@@ -155,8 +155,8 @@ describe("an image write of a picture made of image files (#2629)", () => {
 
   test("inside one write, two different pick functions for one picture each get their own look", async () => {
     const files = [{ uri: "inmemory:///overlay.png", type: "image", name: "overlay", ext: "png", src: "/src/overlay.png" }] as any[];
-    const chatter = `morph chatter {\n  blend = cut\n  keyframes {\n    from {\n      lids {\n        state = off\n      }\n    }\n    to {\n      lids {\n        state = on\n      }\n    }\n  }\n  timing {\n    trigger = speech\n  }\n}\n`;
-    const source = `${chatter}\ndefine kit as layered_image with\n  assets = {\n    ["lids.on"] = overlay,\n  }\nend\n\nscene start\n  HERO:\n    [[show portrait kit]]\n    Line one.\nend\n`;
+    const chatter = `define morph.chatter {\n  blend = "cut"\n  keyframes {\n    (from) {\n      lids {\n        state = "off"\n      }\n    }\n    (to) {\n      lids {\n        state = "on"\n      }\n    }\n  }\n  timing {\n    trigger = "speech"\n  }\n}\n`;
+    const source = `${chatter}\ndefine layered_image.kit {\n  assets = {\n    ["lids.on"] = overlay,\n  }\n}\n\nscene start\n  HERO:\n    [[show portrait kit]]\n    Line one.\nend\n`;
     const harness = createHarness(source, 0, { assets: files });
     await harness.ready;
     await harness.preview(source.split("\n").findIndex((line) => line.includes("Line one.")));
@@ -171,7 +171,7 @@ describe("an image write of a picture made of image files (#2629)", () => {
 
   test("a write that throws part-way closes its look cache, so the next write resolves afresh", async () => {
     const files = [{ uri: "inmemory:///overlay.png", type: "image", name: "overlay", ext: "png", src: "/src/overlay.png" }] as any[];
-    const source = `define kit as layered_image with\n  assets = {\n    ["lids.on"] = overlay,\n  }\nend\n\nscene start\n  HERO:\n    [[show portrait kit]]\n    Line one.\nend\n`;
+    const source = `define layered_image.kit {\n  assets = {\n    ["lids.on"] = overlay,\n  }\n}\n\nscene start\n  HERO:\n    [[show portrait kit]]\n    Line one.\nend\n`;
     const harness = createHarness(source, 0, { assets: files });
     await harness.ready;
     await harness.preview(source.split("\n").findIndex((line) => line.includes("Line one.")));
@@ -192,7 +192,7 @@ describe("an image write of a picture made of image files (#2629)", () => {
       { uri: "inmemory:///overlay.png", type: "image", name: "overlay", ext: "png", src: "/src/overlay.png" },
       { uri: "inmemory:///base_file.png", type: "image", name: "base_file", ext: "png", src: "/src/base_file.png" },
     ] as any[];
-    const source = `define kit as layered_image with\n  assets = {\n    ["lids.on"] = overlay,\n  }\nend\n\nscene start\n  HERO:\n    [[show portrait kit]]\n    Line one.\nend\n`;
+    const source = `define layered_image.kit {\n  assets = {\n    ["lids.on"] = overlay,\n  }\n}\n\nscene start\n  HERO:\n    [[show portrait kit]]\n    Line one.\nend\n`;
     const harness = createHarness(source, 0, { assets: files });
     await harness.ready;
     await harness.preview(source.split("\n").findIndex((line) => line.includes("Line one.")));
@@ -207,8 +207,8 @@ describe("an image write of a picture made of image files (#2629)", () => {
 
   test("an overlay-only picture whose morph rests on its overlay shows that overlay through every way the engine paints it", async () => {
     const files = [{ uri: "inmemory:///overlay.png", type: "image", name: "overlay", ext: "png", src: "/src/overlay.png" }] as any[];
-    const show = `morph show {\n  blend = cut\n  keyframes {\n    from {\n      lids {\n        state = off\n      }\n    }\n    to {\n      lids {\n        state = on\n      }\n    }\n  }\n}\n`;
-    const source = `${show}\ndefine kit as layered_image with\n  assets = {\n    ["lids.on"] = overlay,\n  }\nend\n\nscene start\n  HERO:\n    [[show portrait kit]]\n    Line one.\nend\n`;
+    const show = `define morph.show {\n  blend = "cut"\n  keyframes {\n    (from) {\n      lids {\n        state = "off"\n      }\n    }\n    (to) {\n      lids {\n        state = "on"\n      }\n    }\n  }\n}\n`;
+    const source = `${show}\ndefine layered_image.kit {\n  assets = {\n    ["lids.on"] = overlay,\n  }\n}\n\nscene start\n  HERO:\n    [[show portrait kit]]\n    Line one.\nend\n`;
     const harness = createHarness(source, 0, { assets: files });
     await harness.ready;
     await harness.preview(source.split("\n").findIndex((line) => line.includes("Line one.")));
@@ -243,9 +243,9 @@ describe("an image write of a picture made of image files (#2629)", () => {
 
   test("an overlay-only picture of a character listening on another's line rests in its own look, not its speech morph's rest", async () => {
     const files = [{ uri: "inmemory:///overlay.png", type: "image", name: "overlay", ext: "png", src: "/src/overlay.png" }] as any[];
-    const chatter = `morph chatter {\n  blend = cut\n  keyframes {\n    from {\n      lids {\n        state = off\n      }\n    }\n    to {\n      lids {\n        state = on\n      }\n    }\n  }\n  timing {\n    trigger = speech\n  }\n}\n`;
+    const chatter = `define morph.chatter {\n  blend = "cut"\n  keyframes {\n    (from) {\n      lids {\n        state = "off"\n      }\n    }\n    (to) {\n      lids {\n        state = "on"\n      }\n    }\n  }\n  timing {\n    trigger = "speech"\n  }\n}\n`;
     const write = async (speaker: string) => {
-      const source = `define ava as character with\n  name = "AVA"\nend\n\n${chatter}\ndefine ava as layered_image with\n  assets = {\n    ["lids.on"] = overlay,\n  }\nend\n\nscene start\n  ${speaker}:\n    [[show portrait ava]]\n    Line one.\nend\n`;
+      const source = `define character.ava {\n  name = "AVA"\n}\n\n${chatter}\ndefine layered_image.ava {\n  assets = {\n    ["lids.on"] = overlay,\n  }\n}\n\nscene start\n  ${speaker}:\n    [[show portrait ava]]\n    Line one.\nend\n`;
       const harness = createHarness(source, 0, { assets: files });
       await harness.ready;
       await harness.preview(source.split("\n").findIndex((line) => line.includes("Line one.")));

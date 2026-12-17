@@ -16,13 +16,13 @@ store boosted = boost()
 
 const LIMIT = 3
 
-define pace as config with
+define config.pace {
   speed = base_speed
-end
+}
 
-define hero as character with
+define character.hero {
   name = "Hero"
-end
+}
 
 
 
@@ -255,10 +255,10 @@ describe("a game given a program that runs the same declarations (#1759)", () =>
   });
 });
 
-const GUIDE = `define guide with
+const GUIDE = `define guide {
   store mood = 1
   title = "calm"
-end
+}
 
 
 scene start
@@ -478,5 +478,32 @@ describe("a game given a program that changes a declaration (#1759)", () => {
     expect(game.programStory.declarationsCarried === true).toBe(false);
     expect(game.programStory.stateIsPristine).toBe(true);
     check(game);
+  });
+
+  it("gives a define the new value of a function its initializer reads while the context revision stays put", () => {
+    const s = session(`store base_speed = 5
+
+function boost()
+  return 2
+end
+
+store boosted = boost()
+
+define config.pace {
+  speed = boosted
+}
+
+scene start
+  Line one.
+end
+`);
+    const first = s.compile();
+    const game = makeGame(first);
+    expect(context(game)["config"]?.["pace"]?.["speed"]).toBe(2);
+    const second = s.edit("return 2", "return 7");
+    expect(second.contextRevision).toBe(first.contextRevision);
+    expect(update(game, second).builds).toBe(1);
+    expect(context(game)["config"]?.["pace"]?.["speed"]).toBe(7);
+    expect(context(makeGame(second))["config"]?.["pace"]?.["speed"]).toBe(7);
   });
 });

@@ -30,9 +30,8 @@ text.source.sparkdown [0..70]
  │       ├─ punctuation.whitespace.optional.sd [58..59]: " "
  │       └─ string.quoted.double.luau [59..67]
  │           ├─ punctuation.definition.string.double.begin.sd [59..60]: "\""
- │           ├─ markup.raw.text.sd [60..61]: "3"
- │           ├─ markup.raw.punctuation.sd [61..62]: "."
- │           ├─ markup.raw.text.sd [62..66]: "4cqh"
+ │           ├─ constant.numeric.amount.sd [60..63]: "3.4"
+ │           ├─ constant.numeric.unit.sd [63..66]: "cqh"
  │           └─ punctuation.definition.string.double.end.sd [66..67]: "\""
  ├─ Newline [67..68]: "\n"
  ├─ meta.function.luau [68..69]

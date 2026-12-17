@@ -9,78 +9,78 @@ import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
 
 vi.setConfig({ testTimeout: 60_000 });
 
-const LIDS = `morph lids_blink {
-  blend = fade
+const LIDS = `define morph.lids_blink {
+  blend = "fade"
   keyframes {
-    0% {
+    (0%) {
       lids {
-        state = off
+        state = "off"
       }
     }
-    25% {
+    (25%) {
       lids {
-        state = off
+        state = "off"
       }
     }
-    50% {
+    (50%) {
       lids {
-        state = on
+        state = "on"
       }
     }
-    75% {
+    (75%) {
       lids {
-        state = on
+        state = "on"
       }
     }
-    100% {
+    (100%) {
       lids {
-        state = off
+        state = "off"
       }
     }
   }
   timing {
     duration = 4
-    iterations = infinite
-    easing = linear
+    iterations = "infinite"
+    easing = "linear"
   }
 }
 `;
 
-const CHOMP = `morph chomp {
-  blend = cut
+const CHOMP = `define morph.chomp {
+  blend = "cut"
   keyframes {
-    from {
+    (from) {
       mouth {
-        state = open
+        state = "open"
       }
     }
-    50% {
+    (50%) {
       mouth {
-        state = closed
+        state = "closed"
       }
     }
-    to {
+    (to) {
       mouth {
-        state = open
+        state = "open"
       }
     }
   }
   timing {
     duration = 0.7
-    iterations = infinite
-    easing = linear
+    iterations = "infinite"
+    easing = "linear"
   }
 }
 `;
 
 const SOURCE = `${LIDS}
 ${CHOMP}
-define kit as layered_image with
+define layered_image.kit {
   assets = {
     ["base"] = base_file,
     ["lids.on"] = bunny,
   }
-end
+}
 
 scene start
   HERO:

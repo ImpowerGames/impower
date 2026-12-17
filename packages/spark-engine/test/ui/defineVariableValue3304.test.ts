@@ -104,7 +104,7 @@ const runtimeStyles = async (source: string) => {
 describe("only a style that names a variable is declared at initialisation (I-3304)", () => {
   it("the builtins and a style without a variable declare no style at initialisation", async () => {
     const { styles } = await runtimeStyles(
-      ['define style.ledger { corner = "8px" }', "style tally {", "  opacity = 0.5", "}"].join("\n"),
+      ['define style.ledger { corner = "8px" }', "define style.tally {", "  opacity = 0.5", "}"].join("\n"),
     );
     expect(styles).toEqual([]);
   });

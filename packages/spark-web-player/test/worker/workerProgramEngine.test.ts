@@ -21,9 +21,9 @@ const framesForStop = (h: { overlay: HTMLElement }) => {
   win.requestAnimationFrame ??= (callback: () => void) => setTimeout(callback, 0);
 };
 
-const SCENES = `define theme as audio with
+const SCENES = `define audio.theme {
   src = "https://example.com/theme.wav"
-end
+}
 
 scene start
   ((play music theme))

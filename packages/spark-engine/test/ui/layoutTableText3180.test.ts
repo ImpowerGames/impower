@@ -82,8 +82,8 @@ end
 store hero = ${NAMED}
 
 layout main {
-  text "a" #aria-label={hero}
-  text "b" #aria-label={greet}
+  text "a" #aria_label={hero}
+  text "b" #aria_label={greet}
 }
 `,
       0,
@@ -105,7 +105,7 @@ function rename()
 end
 
 layout main {
-  text "a" #aria-label={hero}
+  text "a" #aria_label={hero}
   button "Rename" @click=rename
 }
 `,
@@ -212,7 +212,7 @@ layout form {
     option "{1 / 0}"
     option "{-0}"
   }
-  text "a" #aria-label={-1 / 0}
+  text "a" #aria_label={-1 / 0}
 }
 `,
       0,

@@ -69,8 +69,8 @@ layout main {
   test("role and aria-*/data-* pass through", async () => {
     const h = await render(`store busy = true
 layout main {
-  button "Save" #aria-busy={busy}
-  box #role="status" #data-testid="live"
+  button "Save" #aria_busy={busy}
+  box #role="status" #data_testid="live"
 }
 `);
     const btn = h.overlay.querySelector("button") as HTMLElement;
@@ -82,7 +82,7 @@ layout main {
 
   test("styling props still go to style, not attributes", async () => {
     const h = await render(`layout main {
-  box #padding=16 #background-color="slate_30"
+  box #padding=16 #background_color="slate_30"
 }
 `);
     const box = h.overlay.querySelector(".box") as HTMLElement;
@@ -142,7 +142,7 @@ layout main {
 describe("an inline custom property reaches the element", () => {
   test("`#--my-var` becomes a real custom property", async () => {
     const h = await render(`layout main {
-  box #--my-var=4 #gap=12 #background-color=red {
+  box #__my_var=4 #gap=12 #background_color=red {
     text "x"
   }
 }

@@ -1,13 +1,13 @@
 import { describe, expect, test } from "vitest";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 
-const DEFS = `define HERO as character with
+const DEFS = `define character.HERO {
   name = "HERO"
-end
+}
 
-define beep as audio with
+define audio.beep {
   src = "https://example.com/beep.wav"
-end
+}
 
 layout main {
   textbox {

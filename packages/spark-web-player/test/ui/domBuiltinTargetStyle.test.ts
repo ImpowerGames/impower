@@ -59,7 +59,7 @@ async function play(source: string): Promise<{ h: DOMHarness; css: string }> {
 describe("a builtin target's style", () => {
   test("reaches the builtin target and not an author's element with its class", async () => {
     const { h, css } = await play(`layout inventory {
-  column.panel #child-gap=8 {
+  column.panel #child_gap=8 {
 ${TARGETS.map((t) => `    text.${t} "Inventory ${t}"`).join("\n")}
     row.title { text "Row" }
     text "Rope"
@@ -165,9 +165,9 @@ end
   });
 
   test("reaches a slot through the target it is the slot of, not another class it carries", async () => {
-    const { h, css } = await play(`define HERO as character with
+    const { h, css } = await play(`define character.HERO {
   name = "HERO"
-end
+}
 
 layout main {
   column.panel {

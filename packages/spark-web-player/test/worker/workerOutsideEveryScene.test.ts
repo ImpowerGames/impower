@@ -106,10 +106,10 @@ describe("lines inside a scene", () => {
   }, 120_000);
 });
 
-const WITH_UI = `define accent as color with value = "#13171f" end
+const WITH_UI = `define color.accent { value = "#13171f" }
 
-style card {
-  background_color = black
+define style.card {
+  background_color = "black"
 }
 
 function bump(n)
@@ -124,7 +124,7 @@ scene other
   Inside other.
 end
 
-define --[[palette]] muted as color with value = "#333c4e" end
+define --[[palette]] color.muted { value = "#333c4e" }
 `;
 
 const UI_LINES = [
@@ -181,9 +181,9 @@ describe("a line inside a top-level UI declaration", () => {
   ] as const)(
     "keeps the same beat after %s inside the UI declaration above the scene",
     async (_name, range, text, cursor, kept, shown, other) => {
-      const source = `style card {
-  background_color = black
-  color = white
+      const source = `define style.card {
+  background_color = "black"
+  color = "white"
 }
 
 scene start
@@ -222,8 +222,8 @@ end
   );
 
   it("falls back to the start scene's first beat when the kept scene is renamed", async () => {
-    const source = `style card {
-  background_color = black
+    const source = `define style.card {
+  background_color = "black"
 }
 
 scene start
@@ -260,8 +260,8 @@ end
   }, 120_000);
 
   it("falls back to the start scene, not the next scene, when the kept scene shrinks past its point", async () => {
-    const source = `style card {
-  background_color = black
+    const source = `define style.card {
+  background_color = "black"
 }
 
 scene start
