@@ -1,0 +1,110 @@
+import { describe, expect, test } from "vitest";
+import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+
+const URI = "inmemory:///main.sd";
+const DEFINITIONS = "inmemory:///definitions.sd";
+
+const quiet = <T>(fn: () => T): T => {
+  const { warn, error, log } = console;
+  console.warn = console.error = console.log = () => {};
+  try {
+    return fn();
+  } finally {
+    Object.assign(console, { warn, error, log });
+  }
+};
+
+const positionOf = (text: string, offset: number) => {
+  const before = text.slice(0, offset).split("\n");
+  return { line: before.length - 1, character: before.at(-1)!.length };
+};
+
+const openProject = (text: string, definitions?: string) => {
+  const compiler = new SparkdownCompiler();
+  const script = (uri: string, name: string, text: string) => ({ uri, type: "script", name, ext: "sd", text, version: 1, languageId: "sparkdown" });
+  compiler.configure({
+    files: [script(URI, "main", text), ...(definitions === undefined ? [] : [script(DEFINITIONS, "definitions", definitions)])] as never,
+  });
+  const texts = new Map([[URI, text], ...(definitions === undefined ? [] : [[DEFINITIONS, definitions] as const])]);
+  let version = 1;
+  const compile = () => quiet(() => compiler.compile({ textDocument: { uri: URI } })).program;
+  const replace = (find: string, by: string, uri = URI) => {
+    const current = texts.get(uri)!;
+    const from = current.indexOf(find);
+    expect(from).toBeGreaterThanOrEqual(0);
+    compiler.updateDocument({
+      textDocument: { uri, version: ++version },
+      contentChanges: [{ range: { start: positionOf(current, from), end: positionOf(current, from + find.length) }, text: by }],
+    });
+    texts.set(uri, current.slice(0, from) + by + current.slice(from + find.length));
+  };
+  return { compiler, compile, replace, texts };
+};
+
+type Program = ReturnType<ReturnType<typeof openProject>["compile"]>;
+
+const results = (program: Program) => ({
+  diagnostics: program.diagnostics ?? {},
+  context: program.context,
+  styleImages: program.styleImages,
+});
+
+const cold = (session: ReturnType<typeof openProject>) =>
+  results(openProject(session.texts.get(URI)!, session.texts.get(DEFINITIONS)).compile());
+
+const STYLES = ['const pic = "bg"', "", "define style.card {", "  image = pic", "}", "", "define style.other {", '  color = "red"', "}", ""];
+const STORY = ["scene main", "  A CRASH of thunder.", "end", ""];
+
+describe("a story edit keeps the context base when no context statement changed (#3598)", () => {
+  test("a one-file project reuses its style record and style images across a story edit, and evaluates them again after a style edit", () => {
+    const session = openProject([...STYLES, ...STORY].join("\n"));
+    const first = session.compile();
+    const coldWork = session.compiler.validationWorkStats["populateStyleImages"]!;
+    expect(coldWork.evaluated).toBeGreaterThan(0);
+    expect(first.styleImages?.["card"]).toEqual({ always: true });
+
+    session.replace("thunder", "lightning");
+    const edited = session.compile();
+    expect(edited.context?.["style"]).toBe(first.context?.["style"]);
+    expect(session.compiler.contextBaseBuilds).toBe(1);
+    expect(session.compiler.validationWorkStats["populateStyleImages"]).toMatchObject({ evaluated: 0, reused: coldWork.evaluated });
+    expect(results(edited)).toEqual(cold(session));
+
+    session.replace('"bg"', '"none"');
+    const restyled = session.compile();
+    expect(session.compiler.validationWorkStats["populateStyleImages"]!.evaluated).toBe(coldWork.evaluated);
+    expect(restyled.context?.["style"]).not.toBe(first.context?.["style"]);
+    expect(restyled.styleImages?.["card"]).toEqual({});
+    expect(results(restyled)).toEqual(cold(session));
+  });
+
+  test("an edit above the context statements rebuilds the context base and matches a fresh compile", () => {
+    const session = openProject([...STORY, ...STYLES].join("\n"));
+    session.compile();
+    session.replace("thunder", "lightning");
+    const edited = session.compile();
+    expect(results(edited)).toEqual(cold(session));
+  });
+
+  test("a small script keeps its context base across a dialogue edit", () => {
+    const session = openProject(
+      ['define character.hero { name = "Hero" }', "", "scene start", ":", "  Action line.", "hero:", "  Line one of dialogue.", "end", ""].join("\n"),
+    );
+    const first = session.compile();
+    session.replace("Line one of dialogue.", "Line one of dialogue, rewritten.");
+    const edited = session.compile();
+    expect(session.compiler.contextBaseBuilds).toBe(1);
+    expect(edited.contextRevision).toBe(first.contextRevision);
+    expect(results(edited)).toEqual(cold(session));
+  });
+
+  test("a project with styles in a separate file keeps its style record across a story edit", () => {
+    const session = openProject(STORY.join("\n"), STYLES.join("\n"));
+    const first = session.compile();
+    session.replace("thunder", "lightning");
+    const edited = session.compile();
+    expect(edited.context?.["style"]).toBe(first.context?.["style"]);
+    expect(session.compiler.contextBaseBuilds).toBe(1);
+    expect(results(edited)).toEqual(cold(session));
+  });
+});
