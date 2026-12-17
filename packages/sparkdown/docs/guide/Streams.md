@@ -187,7 +187,7 @@ define style.bubble {
   (@initial) { opacity = 0, translate = "0 12px" }
   (@show) { transition_duration = "0.2s" }
   (@hide) { opacity = 0, transition_duration = "0.22s" }
-  (@carried) { background_color = "neutral_95" }
+  (@carried) { background_color = "neutral95" }
 }
 
 scene start
@@ -631,7 +631,7 @@ define style.chat_thread {
 | `chat_avatar` | The speaker's picture. |
 | `chat_bubble` | The bubble around the message. |
 | `chat_typing` | The row of dots shown while a line types. |
-| `chat_dot` | One dot. Its motion is the `chat_dot_pulse` animation. |
+| `chat_dot` | One dot. Its motion is the `dotpulse` animation. |
 | `chat_text` | The message's words. |
 | `chat_note` | A line with no speaker. |
 | `chat_replies` | The strip of replies under the thread. |

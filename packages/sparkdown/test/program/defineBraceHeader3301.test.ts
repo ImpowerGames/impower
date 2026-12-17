@@ -49,15 +49,17 @@ describe("define KIND.NAME { … } declares what the `with` form declares", () =
     expect(brace.code).toEqual(withForm.code);
   });
 
-  it("`define character.O as companion { … }` and `define O as companion with … end`", () => {
-    const companion = ["define companion as character with", "  store trust = 0", "end"];
-    const brace = compiled(...companion, "define character.O as companion {", '  name = "O"', "}");
-    const withForm = compiled(...companion, "define O as companion with", '  name = "O"', "end");
+  it("`define character.O as companion { … }` files O under character with companion's fields", () => {
+    const brace = compiled("define character.companion {", "  store trust = 0", "}", "define character.O as companion {", '  name = "O"', "}");
     expect(brace.errors).toEqual([]);
-    expect(withForm.errors).toEqual([]);
-    expect(brace.program.context?.["companion"]?.["O"]).toEqual(withForm.program.context?.["companion"]?.["O"]);
-    expect(brace.program.context?.["companion"]?.["O"]).toMatchObject({ $type: "companion", $name: "O", name: "O" });
-    expect(brace.code).toEqual(withForm.code);
+    expect(brace.program.context?.["companion"]).toBeUndefined();
+    expect(brace.program.context?.["character"]?.["O"]).toMatchObject({
+      $type: "character",
+      $name: "O",
+      $extends: "companion",
+      name: "O",
+      trust: 0,
+    });
   });
 
   it("a one-line body declares what the same body over several lines declares", () => {

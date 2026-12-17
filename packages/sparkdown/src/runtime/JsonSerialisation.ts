@@ -356,6 +356,8 @@ export class JsonSerialisation {
 
   static readonly DEFINE_MARKER = "__define";
 
+  static readonly DEFINE_KIND_MARKER = "__defineParent";
+
   static defineSerializationInfo(
     objVal: ObjectValue,
   ): { kind: "named" | "instance"; name: string; storeNames: Set<string> } | null {
@@ -373,16 +375,19 @@ export class JsonSerialisation {
     const indexTarget = mtMap.get("__index");
     if (indexTarget instanceof ObjectValue) {
       const idxMt = indexTarget.metatable;
-      const idxDefine =
+      const idxMap =
         idxMt instanceof ObjectValue
-          ? (idxMt.value as Map<string, AbstractValue>).get(
-              JsonSerialisation.DEFINE_MARKER,
-            )
+          ? (idxMt.value as Map<string, AbstractValue>)
           : null;
+      const idxDefine = idxMap?.get(JsonSerialisation.DEFINE_MARKER);
       if (idxDefine instanceof StringValue) {
+        const idxKind = idxMap?.get(JsonSerialisation.DEFINE_KIND_MARKER);
         return {
           kind: "instance",
-          name: idxDefine.value!,
+          name:
+            idxKind instanceof StringValue && idxKind.value
+              ? `${idxKind.value}.${idxDefine.value}`
+              : idxDefine.value!,
           storeNames: JsonSerialisation.collectDefineStoreNames(objVal),
         };
       }

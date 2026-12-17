@@ -94,7 +94,7 @@ describe("the built-in chat layout (I-3293)", () => {
     ]) {
       expect(program.styles?.[name], name).toBeDefined();
     }
-    expect(program.context?.["animation"]?.["chat_dot_pulse"]).toBeDefined();
+    expect(program.context?.["animation"]?.["dotpulse"]).toBeDefined();
   });
 
   test("an author's style named for a chat class changes its look", () => {

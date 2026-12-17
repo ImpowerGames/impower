@@ -40,7 +40,7 @@ const registerStub = () => [
       if (!document || !tree || (sourceVersion != null && document.version !== sourceVersion)) return { target: null };
       const found = defineDeclarationAt(document, tree, line);
       const define = found && defineNodeAt(tree, document, found.range.start.line);
-      if (!found || found.parent !== STUB || !define) return { target: null };
+      if (!found || found.kind !== STUB || !define) return { target: null };
       const fields = definitionFieldSources(document, define);
       const value = Object.fromEntries(Object.entries(fields)
         .filter(([, source]) => source.kind === "literal")
@@ -117,7 +117,7 @@ it("opens a registered second definition type on the caret, applies one edit as 
   const f = await open(story + "define stub.panel {\n  level = 1\n}\n");
   try {
     await f.player.select(declaration + 1);
-    await vi.waitFor(() => expect(f.stub().state?.target).toMatchObject({ name: "panel", parent: STUB, version: 1, value: { level: 1 } }));
+    await vi.waitFor(() => expect(f.stub().state?.target).toMatchObject({ name: "panel", kind: STUB, version: 1, value: { level: 1 } }));
     expect(f.controller._inspectors.get("synth").showing).toBe(false);
     expect(f.controller.getGameState().inspectingDefinition).toBe(true);
     expect(f.controller._previewOutputIntent).toMatchObject({ kind: "inspector", type: STUB, point: { uri: MAIN_URI, line: declaration + 1 } });
@@ -145,7 +145,7 @@ it("moves a declaration retyped from synth to a registered type to that type's i
     await f.edit([{ range: { start: { line: declaration, character: 7 }, end: { line: declaration, character: 12 } }, text: STUB }]);
     await f.compile();
     await f.player.select(declaration + 1);
-    await vi.waitFor(() => expect(f.stub().state?.target).toMatchObject({ name: "panel", parent: STUB, version: 2 }));
+    await vi.waitFor(() => expect(f.stub().state?.target).toMatchObject({ name: "panel", kind: STUB, version: 2 }));
     expect(f.controller._inspectors.get("synth").showing).toBe(false);
   } finally {
     await f.close();

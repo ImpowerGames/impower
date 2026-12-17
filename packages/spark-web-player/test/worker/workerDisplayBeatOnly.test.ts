@@ -895,7 +895,7 @@ async function twins<T>(
 
 const ops = (sent: any[]): any[] =>
   sent.flatMap((m) =>
-    m?.method === "ui/beat"
+    (m?.method === "ui/batch" && m?.params?.beat !== undefined)
       ? ops(m.params.messages)
       : m?.method === "ui/batch"
         ? [m, ...ops(m.params.messages)]
@@ -929,7 +929,7 @@ const sounds = (sent: any[]) =>
   ops(sent).filter(
     (m) =>
       m?.method === "audio/load" ||
-      (m?.method === "audio/update" &&
+      (m?.method === "audio/batch" &&
         m.params?.updates?.some((u: any) => u?.control === "start")),
   );
 
@@ -945,7 +945,7 @@ const expectBeatOnly = (step: ReturnType<typeof after>, displays = 1, prefetches
   expect(methods.filter((m) => m === "assets/prefetch")).toHaveLength(prefetches);
   expect(methods).not.toContain("assets/configure");
   expect(sounds(step.sent)).toEqual([]);
-  expect(step.sent.filter((m) => m?.method === "ui/beat" && m.params.sweep)).toHaveLength(displays);
+  expect(step.sent.filter((m) => (m?.method === "ui/batch" && m?.params?.beat !== undefined) && m.params.sweep)).toHaveLength(displays);
 };
 
 const expectFull = (step: ReturnType<typeof after>, refused: string) => {
@@ -1159,6 +1159,32 @@ describe("a beat-only display", () => {
     expect(a.edited.frame).toEqual(full.edited.frame);
     expect(a.clicked.frame).toEqual(a.edited.frame);
     expect(a.clicked.sent).toEqual([]);
+  }, 120_000);
+
+  it("stays beat-only over consecutive edits of a menu's choice", async () => {
+    const { a } = await twins(SOURCE, MENU, async (p) => {
+      await p.edit("Go left", "Go left!");
+      const first = after(p);
+      await p.edit("Go left!", "Go left!!");
+      return { first, second: after(p) };
+    });
+    expectBeatOnly(a.first);
+    expectBeatOnly(a.second);
+    expect(shows(a.second.frame, "Go left!!")).toBe(true);
+    expect(shows(a.second.frame, "Go right")).toBe(true);
+  }, 120_000);
+
+  it("stays beat-only on the edit after one that took a menu's choices off the page", async () => {
+    const { a, full } = await twins(SOURCE, MENU, async (p) => {
+      await p.edit("if open then", "if not open then");
+      const removed = after(p);
+      await p.edit("The end of the scene.", "The end of the scene!");
+      return { removed, edited: after(p) };
+    });
+    expect(a.removed.path).toEqual({ beatOnly: true });
+    expectBeatOnly(a.edited);
+    expect(shows(a.edited.frame, "The end of the scene!")).toBe(true);
+    expect(a.edited.frame).toEqual(full.edited.frame);
   }, 120_000);
 
   it("leaves a kept menu's story where a full display leaves it, though the full display evaluated the badge's binding", async () => {

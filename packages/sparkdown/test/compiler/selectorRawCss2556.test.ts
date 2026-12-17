@@ -35,25 +35,13 @@ const PREFIX = "define style.card {\n  (";
 
 const style = (key: string) => `${PREFIX}${key}) {\n    color = "red"\n  }\n}\n`;
 
-const KEYWORD_STYLE_PREFIX = "style card {\n  ";
-
-const keywordStyle = (key: string) => `${KEYWORD_STYLE_PREFIX}${key} {\n    color = red\n  }\n}\n`;
-
-const DEFINE_FORM = { prefix: PREFIX, wrap: style };
-
-const KEYWORD_FORM = { prefix: KEYWORD_STYLE_PREFIX, wrap: keywordStyle };
-
-const KEYWORD_FORM_KEYS = new Set(["@container style(--label: 'width: sm )')"]);
-
-const formOf = (key: string) => (KEYWORD_FORM_KEYS.has(key) ? KEYWORD_FORM : DEFINE_FORM);
-
 const COMPONENT_NODES = new Set(["CustomComponentName", "BuiltinComponentName"]);
 
 const COMPONENT_SCOPES = ["entity.name.type.class.view.sd", "keyword.other.component.builtin.name.sd"];
 
-function treeLeaves(key: string, form = DEFINE_FORM): [name: string, text: string][] {
-  const source = form.wrap(key);
-  const from = form.prefix.length;
+function treeLeaves(key: string): [name: string, text: string][] {
+  const source = style(key);
+  const from = PREFIX.length;
   const to = from + key.length;
   const leaves: [string, string][] = [];
   parseSource(source).iterate({
@@ -67,13 +55,13 @@ function treeLeaves(key: string, form = DEFINE_FORM): [name: string, text: strin
   return leaves;
 }
 
-const componentWords = (key: string, form = DEFINE_FORM) =>
-  treeLeaves(key, form)
+const componentWords = (key: string) =>
+  treeLeaves(key)
     .filter(([name]) => COMPONENT_NODES.has(name))
     .map(([, text]) => text);
 
-const errorLeaves = (key: string, form = DEFINE_FORM) =>
-  treeLeaves(key, form).filter(([name]) => name.startsWith("ERROR_") || name.includes("Comment"));
+const errorLeaves = (key: string) =>
+  treeLeaves(key).filter(([name]) => name.startsWith("ERROR_") || name.includes("Comment"));
 
 const misreadScope = (scope: string) =>
   COMPONENT_SCOPES.includes(scope) ||
@@ -81,11 +69,11 @@ const misreadScope = (scope: string) =>
   scope.startsWith("comment.") ||
   scope.includes(".comment.");
 
-async function vscodeComponentOrInvalidChars(key: string, form = DEFINE_FORM): Promise<string> {
-  const source = form.wrap(key);
+async function vscodeComponentOrInvalidChars(key: string): Promise<string> {
+  const source = style(key);
   const stacks = await vscodeScopeStacksPerChar(source);
   let flagged = "";
-  for (let i = form.prefix.length; i < form.prefix.length + key.length; i++) {
+  for (let i = PREFIX.length; i < PREFIX.length + key.length; i++) {
     if ((stacks[i] ?? []).some(misreadScope)) {
       flagged += source[i];
     }
@@ -158,8 +146,8 @@ describe("raw CSS in a style block's selector key (I-2556)", () => {
   describe("is not coloured as component names in the tree", () => {
     for (const key of RAW_CSS_KEYS) {
       test(key, () => {
-        expect(componentWords(key, formOf(key))).toEqual([]);
-        expect(errorLeaves(key, formOf(key))).toEqual([]);
+        expect(componentWords(key)).toEqual([]);
+        expect(errorLeaves(key)).toEqual([]);
       });
     }
   });
@@ -167,7 +155,7 @@ describe("raw CSS in a style block's selector key (I-2556)", () => {
   describe("is not coloured as component names in VS Code", () => {
     for (const key of RAW_CSS_KEYS) {
       test(key, async () => {
-        expect(await vscodeComponentOrInvalidChars(key, formOf(key))).toBe("");
+        expect(await vscodeComponentOrInvalidChars(key)).toBe("");
       });
     }
   });

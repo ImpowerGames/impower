@@ -24,12 +24,12 @@ const synthesizeFilteredImage = (
   }
   const attributes = [...filtered.attributes];
   const name = [filtered.image, ...attributes].join(":");
-  const existing = context["filtered_image"]?.[name];
+  const existing = context["filteredimage"]?.[name];
   if (existing) {
     return { context, struct: existing };
   }
   const struct = {
-    $type: "filtered_image",
+    $type: "filteredimage",
     $name: name,
     image: { $name: filtered.image },
     attributes,
@@ -37,7 +37,7 @@ const synthesizeFilteredImage = (
   return {
     context: {
       ...context,
-      filtered_image: { ...context["filtered_image"], [name]: struct },
+      filteredimage: { ...context["filteredimage"], [name]: struct },
     },
     struct,
   };

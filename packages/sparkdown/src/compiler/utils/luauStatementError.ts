@@ -1,6 +1,7 @@
 import { readLuauStatementCandidate, luauPositionOffset, nextLuauToken } from "../typecheck/readLuauAst";
 import type { SyntaxNode } from "@lezer/common";
 import type { Location } from "../typecheck/Location";
+import { braceBodyParts } from "./braceBlocks";
 
 export interface LuauStatementError {
   message: string;
@@ -23,15 +24,19 @@ export function luauStatementErrors(
     documentText = read(0, root.to);
   }
   let lineEnd = endOfLine(Math.max(from, nodeEnd - 1), read);
+  const bodyClose = defineBodyCloseFrom(node);
   read: for (;;) {
     const next = nextLuauToken(lineEnd, documentText);
     const to = next ? endOfLine(next.from + next.text.length, read) : lineEnd;
     const text = read(from, to);
     const result = readLuauStatementCandidate(node, documentText, from, to);
     const errors: LuauStatementError[] = [];
+    let pastChunkEnd = false;
     for (const error of result.errors) {
       const found = locate(error, documentText);
       if (BLOCK_KEYWORD_PAST_END.test(error.message) && found.from > from && found.from >= nodeEnd) break;
+      if (pastChunkEnd && found.from >= bodyClose) continue;
+      pastChunkEnd ||= BLOCK_KEYWORD_PAST_END.test(error.message);
       let owner = statementHolding(
         result.root.body,
         error.location.begin,
@@ -67,7 +72,16 @@ export function luauStatementErrors(
   }
 }
 
-const BLOCK_KEYWORD_PAST_END = /^Expected <eof>, got '(?:end|else|elseif|until)'$/;
+function defineBodyCloseFrom(node: SyntaxNode): number {
+  for (let parent = node.parent; parent; parent = parent.parent) {
+    if (parent.name !== "LuauDefineBody") continue;
+    const { end } = braceBodyParts(parent);
+    return end && end.to > end.from ? end.from : Infinity;
+  }
+  return Infinity;
+}
+
+const BLOCK_KEYWORD_PAST_END =/^Expected <eof>, got '(?:end|else|elseif|until)'$/;
 
 function statementHolding<T extends { location: { begin: { line: number; column: number } } }>(
   statements: T[],

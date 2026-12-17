@@ -604,7 +604,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     if (!program) return undefined;
     const image = ref.layered ? undefined : getContextEntry(program.context, "image", ref.image);
     if (!image) {
-      const artwork = layeredMorphArtwork(program.context, getContextEntry(program.context, "layered_image", ref.image));
+      const artwork = layeredMorphArtwork(program.context, getContextEntry(program.context, "layeredimage", ref.image));
       return artwork ? { text: artwork.text, ...(artwork.uri === undefined ? {} : { uri: artwork.uri }) } : undefined;
     }
     const uri = typeof image?.uri === "string" ? image.uri : undefined;
@@ -1316,7 +1316,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     }
     return morphEditorDiagnostics(
       params.morphBakes.flatMap((bake) => {
-        const image = getContextEntry(program.context, bake.layered ? "layered_image" : "image", bake.image);
+        const image = getContextEntry(program.context, bake.layered ? "layeredimage" : "image", bake.image);
         if (bake.source === undefined || bake.source !== morphSourceToken(program.context, image)) return [];
         const artwork = morphArtworkFiles(program.context, bake);
         return artwork ? [{ variant: bake.variant, ...artwork, diagnostics: bake.diagnostics }] : [];

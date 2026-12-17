@@ -2,7 +2,7 @@
 import type { TextDocumentContentChangeEvent } from "vscode-languageserver-textdocument";
 import type { SyntaxNode, Tree } from "@lezer/common";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
-import { configDefineKind, headerTypeNode } from "../utils/defineParts";
+import { configDefineKind, headerKindNode } from "../utils/defineParts";
 import { ASSET_TYPES } from "../constants/assetTypes";
 import { fingerprintSource } from "../utils/fingerprintSource";
 import {
@@ -53,16 +53,11 @@ import {
   type MorphChannelBase,
 } from "../../morph/channel";
 import { SparkdownTypechecker } from "../typecheck/SparkdownTypechecker";
-import { setStructField } from "../../runtime/StructDefinition";
-import { fontFileNameOf } from "../../attributes/fontFileName";
-import { imageFileNameOf, imageMemberOf } from "../../attributes/imageFileName";
-import { createBesideImageDefinitions } from "../../attributes/besideSource";
-import { createRasterImageDefinitions, isRasterLayerFile, rasterLayerOfFile } from "../../attributes/rasterSource";
 import type { File } from "../types/File";
-import { diagnoseRareAttributeOptions, type AttributeVocabulary } from "../../attributes";
+import { assetCollisionDiagnostic, IncrementalContextBuilder } from "../context/IncrementalContextBuilder";
+import { inheritDefaults } from "../context/inheritDefaults";
 import GRAMMAR_DEFINITION from "../../../language/sparkdown.language-grammar.json";
 import BUILTINS_PRELUDE from "../builtins/builtins.sd?raw";
-import { getSparklePropertyName } from "../../../../sparkle-style-transformer/src/utils/getCssEquivalent";
 import type { IFileHandler } from "../../inkjs/compiler/IFileHandler";
 import { ErrorType } from "../../inkjs/compiler/Parser/ErrorType";
 import { Choice } from "../../inkjs/compiler/Parser/ParsedHierarchy/Choice";
@@ -127,8 +122,6 @@ const UI_DECLARATION_KEYWORDS: [SparkdownNodeName, string][] = [
 ];
 const UI_DECLARATION_NODES = nodeNameSet(UI_DECLARATION_KEYWORDS.map(([name]) => name));
 const DEFINE_NODES = nodeNameSet(["LuauDefine"]);
-const isStructMap = (value: unknown): value is Record<string, any> =>
-  value != null && typeof value === "object" && !Array.isArray(value);
 const UI_SPAN_KEYWORDS = [...UI_DECLARATION_KEYWORDS.map(([, keyword]) => keyword), "define"];
 const UI_DEFINE_TYPES = new Set(["config", "color"]);
 const VALIDATION_ANNOTATORS = ["references", "validations"] as const;
@@ -146,7 +139,7 @@ import { unreachableBranches } from "../utils/unreachableBranches";
 import type { SparkdownCompilerConfig } from "../types/SparkdownCompilerConfig";
 import type { SparkdownCompilerState } from "../types/SparkdownCompilerState";
 import type { ProgramChangeSummary } from "../types/ProgramChangeSummary";
-import type { DefineSite, SparkProgram } from "../types/SparkProgram";
+import type { DefineBinding, SparkProgram } from "../types/SparkProgram";
 import { cloneBuiltinStructs } from "../utils/cloneBuiltinStructs";
 import { propSpan } from "../utils/propSpan";
 import { scopeDefineInstances } from "../utils/scopeDefineInstances";
@@ -154,9 +147,9 @@ import { DefineScopeRecord, type DefineScopeStats } from "../utils/DefineScopeRe
 import { profile } from "../utils/profile";
 import { getImageThing } from "../utils/getImageThing";
 import { resolveFileUsingImpliedExtension } from "../utils/resolveFileUsingImpliedExtension";
-import { evaluatedIn, PassWorkCounter, topLevelNodeCount, TreeIndex, type PassWorkReading } from "../utils/passWork";
+import { evaluatedIn, FLOW_RUNS, PassWorkCounter, topLevelNodeCount, TreeIndex, type PassWorkReading } from "../utils/passWork";
 import { topLevelNodes } from "../utils/topLevelNodes";
-import { collectInlineImages, collectStyleImages } from "../utils/styleImageConditions";
+import { collectInlineImages, mergeStyleImages, styleImageSightings, type StyleImageSighting } from "../utils/styleImageConditions";
 import {
   defineVariablesOf,
   holdsVariableReads,
@@ -176,7 +169,6 @@ import { defineNodeAt, planDefinitionEdits, definitionFieldSources, type Definit
 import type { EditDefinitionParams } from "./messages/EditDefinitionMessage";
 import type { InspectDefinitionParams, InspectDefinitionResponse } from "./messages/InspectDefinitionMessage";
 import type { DefinitionInspection, TypedDefinitionResolver } from "../types/DefinitionInspection";
-import { setContextEntry } from "../utils/setContextEntry";
 import type { AddCompilerFileParams } from "./messages/AddCompilerFileMessage";
 import {
   CompiledProgramMessage,
@@ -574,16 +566,6 @@ const ownsItsNumbering = (candidate: MemoCandidate): boolean => {
   return !other && [...names].every((name) => own.has(name));
 };
 
-const CONTEXT_REVISION_ORDINAL = Symbol.for(
-  "@impower/sparkdown/contextRevisionOrdinal",
-);
-const nextCompilerOrdinal = (): number => {
-  const registry = globalThis as unknown as Record<symbol, number | undefined>;
-  const next = (registry[CONTEXT_REVISION_ORDINAL] ?? 0) + 1;
-  registry[CONTEXT_REVISION_ORDINAL] = next;
-  return next;
-};
-
 const PLAY_REFUSAL_FIELD: FieldPass = {
   name: "playRefusal",
   fill(program, read) {
@@ -622,10 +604,22 @@ interface KeptResults {
     morphs: ReadonlyMap<string, WrittenMorphInput>;
   };
   effectiveMorphs?: { entries: [string, Record<string, unknown>][]; signature: string };
+  publishedMorphs?: {
+    source: Record<string, unknown> | undefined;
+    table: Record<string, unknown>;
+    placed: ReadonlyMap<string, Record<string, unknown>>;
+  };
   imageThings?: { names: readonly string[]; things: { [name: string]: string } };
   sharedLuauNames?: { files: readonly string[]; asWritten: boolean; collisions: (readonly [uri: string, other: string, name: string])[] };
-  sceneAssets?: { functionKey: string; byName: Map<string, { closure: [string, SceneAssetCapture | undefined][]; result: SceneAssets }> };
-  styleImages?: { styles: object | undefined; variables: string; roots: readonly unknown[]; found: ReturnType<typeof collectStyleImages> };
+  sceneAssets?: Map<string, { closure: [string, SceneAssetCapture | undefined][]; functions: [string, boolean][]; result: SceneAssets }>;
+  styleImages?: {
+    styles: object | undefined;
+    variables: string;
+    roots: readonly unknown[];
+    sightings: ReadonlyMap<string, { style: unknown; fields: string; sightings: StyleImageSighting[] }>;
+    inline: ReadonlySet<string>;
+    found: ReturnType<typeof mergeStyleImages>;
+  };
 }
 
 export class SparkdownCompiler {
@@ -671,29 +665,10 @@ export class SparkdownCompiler {
   protected _editedFrom = new Map<string, number>();
   protected _changeFilesEpoch = -1;
 
-  protected _contextBase?: {
-    uri: string;
-    ids: object[];
-    filesEpoch: number;
-    configKey: string;
-    hasDefineBindings: boolean;
-    context: { [type: string]: { [name: string]: any } };
-    diagnostics: { [uri: string]: SparkDiagnostic[] };
-    revision: number;
-  };
-  protected _contextContributions?: Array<{ [type: string]: { [name: string]: any } }>;
-  protected _contextKeyIds?: object[];
-  protected _contextLayerTypes?: Set<string>;
+  protected _context = new IncrementalContextBuilder();
   protected _preludeSparkle = new WeakMap<object, object>();
-  protected _authoredContexts = new WeakMap<object, { [type: string]: { [name: string]: any } }>();
-  protected _contextLayerAdded?: string[];
-  protected _contextLayerSerials?: Map<string, number>;
-  protected _contextLayerSerialCounter = 0;
-  protected _contextRevisionCounter = 0;
-  protected readonly _contextRevisionToken = `c${nextCompilerOrdinal()}`;
-  protected _contextBaseBuilds = 0;
   get contextBaseBuilds() {
-    return this._contextBaseBuilds;
+    return this._context.baseBuilds;
   }
   protected _engineChannelCache?: Map<
     string,
@@ -703,9 +678,7 @@ export class SparkdownCompiler {
   protected _styleVariables: ReadonlyMap<string, VariableFields> = new Map();
   protected _kept: KeptResults = {};
   protected _morphNodes = new WeakMap<Tree, { starts: number[]; shapes: string[] }>();
-  protected _implicitTexts = new WeakMap<object, string>();
-  protected _layeredTypes = new Map<string, { base: object | undefined; added: readonly [string, unknown][]; map: { [name: string]: any } }>();
-  protected readonly _morphTables: MorphTables = morphTables((base, override) => this.inheritDefaults(base, override));
+  protected readonly _morphTables: MorphTables = morphTables((base, override) => inheritDefaults(base, override));
   protected _morphChannelBases: {
     signature: string;
     reads: ContextReads;
@@ -726,7 +699,7 @@ export class SparkdownCompiler {
     passWork: () => this._passWork,
     sources: (program) => this.morphSources(program),
     builtins: () => this._config.definitions?.builtins,
-    inherit: (base, override) => this.inheritDefaults(base, override),
+    inherit: (base, override) => inheritDefaults(base, override),
     variableLiterals: () => this._variableLiterals,
     previewing: () => this._previewing,
     collected: () => {
@@ -737,7 +710,6 @@ export class SparkdownCompiler {
   get morphWorkStats() {
     return this._morphWorkStats;
   }
-  protected _implicitDefCache?: Map<string, any>;
   protected _runner = new ProjectValidationRunner();
   protected _scriptRules = new ScriptRuleHost();
   protected _fastTierCopy = new FastTierCopy(this._scriptRules);
@@ -830,11 +802,8 @@ export class SparkdownCompiler {
     object,
     { line: number; from: number }
   >();
-  protected _prevFlowSignatures?: Map<string, string>;
-  protected _lastRootBlocksByUri?: Map<string, string[]>;
   protected _flowReuseDisabled = true;
   protected _disableFlowReuseNextCompile = false;
-  protected _reusedFlowsThisCompile?: Set<FlowBase>;
   protected _chunkReuseScan?: WeakMap<
     object,
     {
@@ -844,7 +813,6 @@ export class SparkdownCompiler {
     }
   >;
   protected _censusEntries?: string[];
-  protected _prevCensusKey?: string;
   protected _synthFreeSubtrees = new WeakMap<object, number>();
   protected _syntheticNamesLastRun: ReadonlyMap<string, string> = new Map();
 
@@ -1161,17 +1129,6 @@ export class SparkdownCompiler {
     return id;
   }
 
-  protected reachesOtherDefinitionType(parent: string | undefined, programs: readonly SparkProgram[]) {
-    const visited = new Set<string>();
-    for (let type = parent; type && type !== SYNTH_TYPE && !visited.has(type);) {
-      if (definitionInspection(type)) return true;
-      visited.add(type);
-      const current: string = type;
-      type = programs.map((program) => program.defineBindings?.get(current)?.parent).find((next) => next != null);
-    }
-    return false;
-  }
-
   protected noteDocumentEdits(
     uri: string,
     contentChanges: readonly TextDocumentContentChangeEvent[],
@@ -1192,7 +1149,6 @@ export class SparkdownCompiler {
     this._filesEpoch++;
     this.files.remove(params);
     const file = params.file;
-    this._lastRootBlocksByUri?.delete(file.uri);
     this._definitionDeclarationIds.delete(file.uri);
     const removed = this.documents.remove({ textDocument: { uri: file.uri } });
     this._events[RemovedCompilerFileMessage.method].forEach((l) => {
@@ -1275,7 +1231,7 @@ export class SparkdownCompiler {
     const document = this.documents.get(uri);
     const tree = this.documents.tree(uri);
     const found = document && tree ? defineDeclarationAt(document, tree, line) : null;
-    if (!found || found.parent != null || found.name === SYNTH_TYPE) return response;
+    if (!found || found.kind != null || found.name === SYNTH_TYPE) return response;
     const declarationId = this.definitionDeclarationId(SYNTH_TYPE, uri, found.range.start, false);
     if (declarationId == null) return response;
     return { target: { ...found, declarationId, diagnostic: "The synth definition is incomplete.", unresolved: true } };
@@ -1295,7 +1251,7 @@ export class SparkdownCompiler {
     if (!selection) return { target: null };
     const owners = Array.from(programs).filter(candidate => Object.hasOwn(candidate.scripts, uri));
     const current = this.currentPrograms(uri, owners);
-    if (this.reachesOtherDefinitionType(selection.parent, current)) return { target: null };
+    if (selection.kind && selection.kind !== SYNTH_TYPE && definitionInspection(selection.kind)) return { target: null };
     const defines = (candidate: SparkProgram) => declarationKind(selection, candidate) !== "missing";
     const program = current.find(defines) ?? current[0];
     const resolving = owners.find(defines);
@@ -1303,8 +1259,8 @@ export class SparkdownCompiler {
     const declaration = asSynthDeclaration(selection, program);
     if (!declaration) {
       const missing = !program || !defines(program);
-      if (selection.parent && missing && (!program || (resolving && resolving !== program))) return { target: null, compileUri };
-      if (selection.parent && missing && program) {
+      if (selection.kind && missing && (!program || (resolving && resolving !== program))) return { target: null, compileUri };
+      if (selection.kind && missing && program) {
         const diagnostic = defineError(this.synthHost, selection, document, program)?.message ??
           `The parent "${selection.parent}" does not resolve to a synth.`;
         return { target: { ...selection, diagnostic, unresolved: true } };
@@ -1324,7 +1280,7 @@ export class SparkdownCompiler {
     const hint = !diagnostic && declaration.property === "frequency" && typeof frequency === "number" && Number.isFinite(frequency)
       ? `Set pitch = { frequency = ${frequency} } to change the base pitch.` : undefined;
     const define = defineNodeAt(tree, document, declaration.range.start.line);
-    const inheritedBinding = defaultSynth || diagnostic ? undefined : synthParentBinding(parent!, program);
+    const inheritedBinding = defaultSynth || diagnostic ? undefined : synthParentBinding(parent, program);
     const defaults = getContextEntry(getCompiledPrelude().context, "synth", "$default") as Record<string, unknown> | undefined;
     const inherited = defaultSynth ? defaults : inheritedBinding ? resolve(program, inheritedBinding) : undefined;
     const dialogue = getContextEntry(program.context, "typewriter", "dialogue") ??
@@ -1703,45 +1659,19 @@ export class SparkdownCompiler {
     this._statementRecords = new Map();
     this._memoBlocks = new Set();
     this._memoCandidates = new Map();
-    this._contextContributions = [];
-    this._contextKeyIds = [];
+    this._context.begin();
     this._variableLiterals = new Map();
     this._styleVariables = new Map();
-    this._contextLayerTypes = new Set();
-    this._contextLayerAdded = [];
     this._flowAssetAccum = undefined;
     this._changeHazard = false;
     let compileThrew = false;
     let thrown: unknown;
-    const lastRootBlocks = this._lastRootBlocksByUri;
-    const baseline = {
-      lastRootBlocks: lastRootBlocks?.get(uri),
-      census: this._prevCensusKey,
-      signatures: this._prevFlowSignatures,
-      disableReuse: this._disableFlowReuseNextCompile,
-    };
-    this._flowReuseDisabled = this._disableFlowReuseNextCompile;
+    const disableReuse = this._disableFlowReuseNextCompile;
+    this._flowReuseDisabled =
+      disableReuse ||
+      this._lastCompileResult?.uri !== uri ||
+      this._lastCompileResult.filesEpoch !== this._filesEpoch;
     this._disableFlowReuseNextCompile = false;
-    if (
-      this._lastCompileResult &&
-      this._lastCompileResult.uri === uri &&
-      this._lastCompileResult.filesEpoch === this._filesEpoch
-    ) {
-      for (const [scriptUri, scriptVersion] of Object.entries(
-        this._lastCompileResult.scripts,
-      )) {
-        if (
-          scriptUri !== uri &&
-          this.documents.get(scriptUri)?.version !== scriptVersion
-        ) {
-          this._flowReuseDisabled = true;
-          break;
-        }
-      }
-    } else {
-      this._flowReuseDisabled = true;
-    }
-    this._reusedFlowsThisCompile = new Set();
     this._nextFlowRuns = new Map();
     this._censusEntries = [];
     let restoreWatch: StatementWatch | null | undefined;
@@ -1766,18 +1696,6 @@ export class SparkdownCompiler {
       enter("resolve");
       profile("end", this._profilerId, "ink/parse", uri);
       profile("start", this._profilerId, "scopeDefineInstances", uri);
-      const collectTypeNamesFor = (uris: Iterable<string>): Set<string> => {
-        const names = new Set<string>();
-        for (const scanUri of uris) {
-          if (!this.documents.has(scanUri)) {
-            continue;
-          }
-          for (const name of this.documents.defineTypeNames(scanUri)) {
-            names.add(name);
-          }
-        }
-        return names;
-      };
       let preludeVAs = new Set<ParsedObject>();
       const preludeStory = this._cachedPreludeParsedStory;
       this._renamedNames = this._namesRolledBack.slice();
@@ -1785,40 +1703,26 @@ export class SparkdownCompiler {
         if (this._scopedPrelude?.story === preludeStory) {
           preludeVAs = this._scopedPrelude.declarations;
         } else {
-          const preludeTypeNames = collectTypeNamesFor([BUILTINS_PRELUDE_URI]);
-          scopeDefineInstances([preludeStory], preludeTypeNames, {
+          scopeDefineInstances([preludeStory], {
             collect: preludeVAs,
             renamed: this._renamedNames,
           });
           this._scopedPrelude = { story: preludeStory, declarations: preludeVAs };
         }
       }
-      const userUris = new Set<string>(Object.keys(program.scripts));
-      userUris.add(uri);
-      userUris.delete(BUILTINS_PRELUDE_URI);
-      const userTypeNames = collectTypeNamesFor(userUris);
       const previewUndo = this._previewing ? this._previewUndo : undefined;
       const userVAs = this._defineScope.scope(
         this._defineScopeBlocks ?? [],
-        userTypeNames,
         this._renamedNames,
         previewUndo
           ? { undo: previewUndo, rolledBack: () => this._namesRolledBack }
           : undefined,
       );
       if (DefineScopeRecord.verify) {
-        DefineScopeRecord.check(parsedStory, userVAs, preludeVAs, userTypeNames);
+        DefineScopeRecord.check(parsedStory, userVAs, preludeVAs);
       }
       this.applyBuiltinOverrides(preludeVAs);
       profile("end", this._profilerId, "scopeDefineInstances", uri);
-      const censusKey = (this._censusEntries ?? []).sort().join("");
-      if (
-        this._prevCensusKey !== undefined &&
-        this._prevCensusKey !== censusKey
-      ) {
-        this._flowReuseDisabled = true;
-      }
-      this._prevCensusKey = censusKey;
       const watch = this._chunkStore?.watch;
       if (this._memoAttempt === 0) {
         watch?.changed.clear();
@@ -1828,26 +1732,6 @@ export class SparkdownCompiler {
       this.canonicalizeSyntheticFlowNames(parsedStory);
       profile("end", this._profilerId, "ink/canonicalizeSyntheticNames", uri);
       this.dropNumberedMemos();
-      const flowSignatures = this.collectFlowSignatures(parsedStory);
-      if (this._prevFlowSignatures) {
-        const prev = this._prevFlowSignatures;
-        let signaturesChanged = flowSignatures.size !== prev.size;
-        if (!signaturesChanged) {
-          for (const [name, sig] of flowSignatures) {
-            if (prev.get(name) !== sig) {
-              signaturesChanged = true;
-              break;
-            }
-          }
-        }
-        if (signaturesChanged) {
-          this._flowReuseDisabled = true;
-        }
-      }
-      this._prevFlowSignatures = flowSignatures;
-      if (this._flowReuseDisabled && this._reusedFlowsThisCompile?.size) {
-        this._reusedFlowsThisCompile.clear();
-      }
       if (
         this._config.useBuiltinsPrelude !== false &&
         !this._config.seedBuiltinsIntoStory
@@ -1948,15 +1832,7 @@ export class SparkdownCompiler {
           profile("end", this._profilerId, phase, uri);
         }
         this._memoCandidates = new Map();
-        if (baseline.lastRootBlocks) {
-          lastRootBlocks!.set(uri, baseline.lastRootBlocks);
-        } else {
-          lastRootBlocks?.delete(uri);
-        }
-        this._lastRootBlocksByUri = lastRootBlocks;
-        this._prevCensusKey = baseline.census;
-        this._prevFlowSignatures = baseline.signatures;
-        this._disableFlowReuseNextCompile = baseline.disableReuse;
+        this._disableFlowReuseNextCompile = disableReuse;
         return {
           textDocument: { uri, version: this.documents.get(uri)?.version ?? -1 },
           program,
@@ -1975,8 +1851,6 @@ export class SparkdownCompiler {
       }
       console.error(e instanceof StatementFailure ? e.error : e);
       this._prevFlowRuns = undefined;
-      this._lastRootBlocksByUri = undefined;
-      this._prevCensusKey = undefined;
       this._disableFlowReuseNextCompile = true;
     }
     this._memoCandidates = new Map();
@@ -2235,7 +2109,7 @@ export class SparkdownCompiler {
       this.keepCached("sharedLuauNames", { files, asWritten, collisions });
     }
     for (const [uri, other, name] of collisions) {
-      this.pushAssetCollisionDiagnostic(program, uri, other, "luau", name);
+      ((program.diagnostics ??= {})[uri] ??= []).push(assetCollisionDiagnostic(other, "luau", name));
     }
   }
 
@@ -2441,52 +2315,21 @@ export class SparkdownCompiler {
       return cached;
     };
 
-    {
-      const rootDescriptors: string[] = [];
-      for (const rec of chunkRecords) {
-        const block = rec.block as any;
-        for (const run of [
-          ...(block.run ? [block.run] : []),
-          ...scanChunkForReuse(block).runCalls.map((call) => call.operand),
-        ]) {
-          rootDescriptors.push(
-            `run:${run.quote ? JSON.stringify(run.path) : run.path}`,
-          );
-        }
-        if (chunkFlowKind(block) === "external") {
-          const ext = block.content?.[0] as ExternalDeclaration | undefined;
-          rootDescriptors.push(
-            `ext:${ext?.identifier?.name ?? "?"}/${
-              ext?.argumentNames?.length ?? 0
-            }`,
-          );
-        }
-        if (block.content) {
-          const scan = scanChunkForReuse(block);
-          if (!this._injectingPrelude) {
-            for (const name of scan.declaredNames) {
-              this._censusEntries?.push(`${uri}|${name}`);
-            }
-            if (scan.disqualifies) {
-              this._contextKeyIds?.push(block);
-            }
+    for (const rec of chunkRecords) {
+      const block = rec.block as any;
+      if (block.content) {
+        const scan = scanChunkForReuse(block);
+        if (!this._injectingPrelude) {
+          for (const name of scan.declaredNames) {
+            this._censusEntries?.push(`${uri}|${name}`);
           }
-          if (this._prevCompilationIds && !this._prevCompilationIds.has(block)) {
-            if (scan.disqualifies) {
-              this._changeHazard = true;
-            }
+        }
+        if (this._prevCompilationIds && !this._prevCompilationIds.has(block)) {
+          if (scan.disqualifies) {
+            this._changeHazard = true;
           }
         }
       }
-      const prevRootDescriptors = this._lastRootBlocksByUri?.get(uri);
-      if (
-        !prevRootDescriptors ||
-        prevRootDescriptors.length !== rootDescriptors.length ||
-        rootDescriptors.some((d, i) => prevRootDescriptors[i] !== d)
-      ) {
-        this._flowReuseDisabled = true;
-      }
-      (this._lastRootBlocksByUri ??= new Map()).set(uri, rootDescriptors);
     }
 
     const holdsRun = (block: any): boolean =>
@@ -2495,10 +2338,12 @@ export class SparkdownCompiler {
     const reuseSkipBlocks = new Set<object>();
     type FlowRun = { flow: FlowBase; contentChunks: object[] };
     const runsByFlow = new Map<ParsedObject, FlowRun>();
+    const flowRuns = this._passWork.pass(FLOW_RUNS, "flow runs");
     const startRun = (flow: FlowBase, declBlock: object) => {
       const run: FlowRun = { flow, contentChunks: [declBlock] };
       runsByFlow.set(flow, run);
       this._nextFlowRuns?.set(declBlock, run);
+      evaluatedIn(flowRuns, uri);
     };
     const continueRun = (flow: ParsedObject | undefined, block: object) => {
       if (flow) {
@@ -2557,7 +2402,7 @@ export class SparkdownCompiler {
         reuseSkipBlocks.add(c);
       }
       this._nextFlowRuns?.set(declBlock, prevRun);
-      this._reusedFlowsThisCompile?.add(prevRun.flow);
+      flowRuns.reused += 1;
       return prevRun.flow;
     };
 
@@ -2923,14 +2768,10 @@ export class SparkdownCompiler {
           }
         }
       }
-      if (context && !this._injectingPrelude) {
-        if (!sparkleCollides) {
-          this._contextContributions?.push(context);
-        }
-        this._contextKeyIds?.push(compiledBlock);
+      if (context && !this._injectingPrelude && !sparkleCollides) {
+        this._context.contribute(context);
       }
       if (sparkle && !this._injectingPrelude) {
-        this._contextKeyIds?.push(compiledBlock);
         const stamped = this._sparkleSpanOffset.get(sparkle) ?? {
           line: 0,
           from: 0,
@@ -2956,7 +2797,6 @@ export class SparkdownCompiler {
         }
       }
       if (defaultDefinitions && !this._injectingPrelude) {
-        this._contextKeyIds?.push(compiledBlock);
         for (const [type, struct] of Object.entries(defaultDefinitions)) {
           state.defaultDefinitions ??= {};
           state.defaultDefinitions[type] ??= struct;
@@ -3020,28 +2860,6 @@ export class SparkdownCompiler {
     );
 
     return combinedParsedStory;
-  }
-
-  protected collectFlowSignatures(
-    flow: FlowBase,
-    into: Map<string, string> = new Map(),
-  ): Map<string, string> {
-    for (const sub of flow.subFlowsByName.values()) {
-      const name = sub.identifier?.name;
-      if (name) {
-        const args = (sub.args ?? [])
-          .map(
-            (a) =>
-              `p${a.isVararg ? "*" : ""}${a.isByReference ? "&" : ""}${
-                a.isDivertTarget ? ">" : ""
-              }`,
-          )
-          .join(",");
-        into.set(name, `${sub.isFunction ? "fn" : "knot"}(${args})`);
-      }
-      this.collectFlowSignatures(sub, into);
-    }
-    return into;
   }
 
   protected canonicalizeSyntheticFlowNames(root: ParsedObject): void {
@@ -3658,7 +3476,7 @@ export class SparkdownCompiler {
     this._unsupported = unsupported;
     if (!unsupported) {
       program.chunks = build.root;
-      const defineBindings = new Map<string, { parent: string; site?: DefineSite }>();
+      const defineBindings = new Map<string, DefineBinding>();
       const literals = new Map<string, VariableLiteral | null>();
       const styleVariables = new Map<string, VariableFields>();
       for (const [key, value] of parsedStory.variableDeclarations) {
@@ -3667,13 +3485,15 @@ export class SparkdownCompiler {
         const variables = defineVariablesOf(value);
         if (variables?.type === "style") styleVariables.set(variables.name, variables.fields);
         const struct = value.structDefinition;
-        const parent = struct?.type?.name;
+        const kind = struct?.type?.name;
+        const name = struct?.name?.name;
+        const parent = struct?.asParent?.name;
         const position = struct?.name?.debugMetadata ?? value.identifier?.debugMetadata;
         const uri = position?.filePath;
         const site = uri && Object.hasOwn(program.scripts, uri) && position.startLineNumber > 0
           ? { uri, line: position.startLineNumber - 1 } : undefined;
-        if (parent) {
-          defineBindings.set(key, { parent, site });
+        if (kind && name) {
+          defineBindings.set(key, { kind, name, ...(parent ? { parent } : {}), ...(site ? { site } : {}) });
         } else if (site && !struct && value.isDefineDeclaration && value.variableName === SYNTH_TYPE) {
           program.authoredDefaultSynth = site;
         }
@@ -3789,7 +3609,6 @@ export class SparkdownCompiler {
     const functionNames = new Set(
       Object.keys(program.functionLocations ?? {}),
     );
-    const functionKey = [...functionNames].join("\u0000");
     const isInternal = (name: string) =>
       functionNames.has(name) ||
       CANONICAL_SYNTH_NAME.test(name) ||
@@ -3805,6 +3624,7 @@ export class SparkdownCompiler {
       capture: SceneAssetCapture;
       successors: string[];
       calls: string[];
+      functions: [string, boolean][];
     };
     const NAME_KEYS = ["image", "audio", "layouts", "loads"] as const;
     const own = new Map<string, Own>();
@@ -3821,6 +3641,7 @@ export class SparkdownCompiler {
         loads: [],
         successors: [],
         calls: [],
+        functions: [],
       };
       const seen = {
         image: new Set<string>(),
@@ -3841,6 +3662,9 @@ export class SparkdownCompiler {
         if (edge.target === name) {
           continue;
         }
+        if (!edge.call) {
+          entry.functions.push([edge.target, functionNames.has(edge.target)]);
+        }
         if (edge.call || isInternal(edge.target)) {
           addUnique(entry.calls, seenCalls, edge.target);
         } else {
@@ -3850,20 +3674,31 @@ export class SparkdownCompiler {
       own.set(name, entry);
       return entry;
     };
-    const kept = this._kept.sceneAssets?.functionKey === functionKey ? this._kept.sceneAssets.byName : undefined;
-    const byName = new Map<string, { closure: [string, SceneAssetCapture | undefined][]; result: SceneAssets }>();
+    const kept = this._kept.sceneAssets;
+    const flows = this._capturedSceneAssets?.flows;
+    const byName: NonNullable<KeptResults["sceneAssets"]> = new Map();
     const sceneAssets: NonNullable<SparkProgram["sceneAssets"]> = {};
     for (const name of accum.keys()) {
       const previous = kept?.get(name);
-      if (previous && previous.closure.every(([callee, capture]) => accum.get(callee) === capture)) {
+      if (
+        previous &&
+        previous.closure.every(([callee, capture]) => accum.get(callee) === capture) &&
+        previous.functions.every(([target, was]) => functionNames.has(target) === was)
+      ) {
         work.reused += 1;
         byName.set(name, previous);
         sceneAssets[name] = previous.result;
         continue;
       }
-      work.evaluated += 1;
+      const uri = flows?.get(name)?.rows[0]?.uri;
+      if (uri) {
+        evaluatedIn(work, uri);
+      } else {
+        work.evaluated += 1;
+      }
       const entry = ownOf(name)!;
       const closure: [string, SceneAssetCapture | undefined][] = [[name, entry.capture]];
+      const functions: [string, boolean][] = [[name, functionNames.has(name)], ...entry.functions];
       const names: Names = {
         image: [...entry.image],
         audio: [...entry.audio],
@@ -3891,6 +3726,7 @@ export class SparkdownCompiler {
         if (!c) {
           continue;
         }
+        functions.push(...c.functions);
         for (const key of NAME_KEYS) {
           for (const n of c[key]) {
             addUnique(names[key], seen[key], n);
@@ -3919,10 +3755,10 @@ export class SparkdownCompiler {
           result.dynamicBases = dynamicBases;
         }
       }
-      byName.set(name, { closure, result });
+      byName.set(name, { closure, functions, result });
       sceneAssets[name] = result;
     }
-    this.keepCached("sceneAssets", { functionKey, byName });
+    this.keepCached("sceneAssets", byName);
     program.sceneAssets = sceneAssets;
   }
 
@@ -4072,7 +3908,7 @@ export class SparkdownCompiler {
     const spans: [number, number][] = [];
     const defineType = (define: SyntaxNode) => {
       const header = getDescendent("LuauDefineNameAndInheritance", define);
-      const type = headerTypeNode(header);
+      const type = headerKindNode(header);
       return type ? doc.read(type.from, type.to).trim() : "";
     };
     const ui = (node: SyntaxNode) =>
@@ -4208,197 +4044,41 @@ export class SparkdownCompiler {
 
   buildContext(state: SparkdownCompilerState, program: SparkProgram) {
     const uri = program.uri;
-    profile("start", this._profilerId, "buildContext", uri);
-    const ids = this._contextKeyIds ?? [];
-    const configKey = `${!!this._config.useBuiltinsPrelude}|${!!this._config
-      .stripImageData}`;
-    const cached = this._contextBase;
-    const reusable =
-      cached !== undefined &&
-      cached.uri === uri &&
-      cached.filesEpoch === this._filesEpoch &&
-      cached.configKey === configKey &&
-      (cached.hasDefineBindings || program.defineBindings === undefined) &&
-      cached.ids.length === ids.length &&
-      cached.ids.every((id, i) => id === ids[i]);
-    if (!reusable) {
-      this.buildContextBase(state, program, ids, configKey);
-    }
-    const base = this._contextBase!;
-    const contextWork = this._passWork.pass("buildContext", "keys");
-    let contextKeys = 0;
-    for (const structs of Object.values(base.context)) contextKeys += Object.keys(structs ?? {}).length;
-    if (reusable) contextWork.reused += contextKeys;
-    else contextWork.evaluated += contextKeys;
-    profile("start", this._profilerId, "contextLayerCopy", uri);
-    const layer: { [type: string]: { [name: string]: any } } = {};
-    for (const [type, structs] of Object.entries(base.context)) {
-      layer[type] = structs;
-    }
-    program.context = layer;
-    this._authoredContexts.set(layer, base.context);
-    this._contextLayerTypes = new Set();
-    this._contextLayerAdded = [];
-    profile("end", this._profilerId, "contextLayerCopy", uri);
+    const built = this._context.build(
+      {
+        uri,
+        seed: this._config.useBuiltinsPrelude ? getCompiledPrelude().context : this._builtinStructs,
+        cloneSeed: !!this._config.useBuiltinsPrelude,
+        files: this.projectFilesOf(uri),
+        definitions: state.structDefinitions,
+        bindings: program.defineBindings,
+        stripImageData: !!this._config.stripImageData,
+        scripts: Object.keys(program.scripts).filter((scriptUri) => this.documents.get(scriptUri)),
+        implicits: (scriptUri) => this.documents.annotations(scriptUri).implicits.iter(),
+        read: (scriptUri, from, to) => this.documents.get(scriptUri)!.read(from, to),
+      },
+      {
+        commit: !this._previewing,
+        work: this._passWork.pass("buildContext", "keys"),
+        implicitWork: this._passWork.pass("populateImplicitDefs", "marks"),
+        profilerId: this._profilerId,
+      },
+    );
+    program.context = built.context;
+    program.contextRevision = built.revision;
     profile("start", this._profilerId, "contextDiagnosticsReplay", uri);
-    for (const [diagnosticUri, diagnostics] of Object.entries(
-      base.diagnostics,
-    )) {
+    for (const [diagnosticUri, diagnostics] of Object.entries(built.diagnostics)) {
       if (diagnostics.length > 0) {
-        ((program.diagnostics ??= {})[diagnosticUri] ??= []).push(
-          ...diagnostics,
-        );
+        ((program.diagnostics ??= {})[diagnosticUri] ??= []).push(...diagnostics);
       }
     }
     profile("end", this._profilerId, "contextDiagnosticsReplay", uri);
-    this.populateImplicitDefs(state, program);
-    this.keepLayeredTypes(base.context, layer);
-    const layerSignature = (this._contextLayerAdded ?? []).join(",");
-    const serials = (this._contextLayerSerials ??= new Map());
-    let layerSerial = serials.get(layerSignature);
-    if (layerSerial === undefined) {
-      layerSerial = ++this._contextLayerSerialCounter;
-      if (serials.size >= 64) {
-        serials.clear();
-      }
-      serials.set(layerSignature, layerSerial);
-    }
-    program.contextRevision = `${this._contextRevisionToken}:${base.revision}:${layerSerial}`;
-    profile("end", this._profilerId, "buildContext", uri);
-  }
-
-  protected keepLayeredTypes(
-    base: { [type: string]: { [name: string]: any } },
-    layer: { [type: string]: { [name: string]: any } },
-  ): void {
-    const added = new Map<string, [string, unknown][]>();
-    for (const key of this._contextLayerAdded ?? []) {
-      const at = key.indexOf("/");
-      const type = key.slice(0, at);
-      const name = key.slice(at + 1);
-      let entries = added.get(type);
-      if (!entries) added.set(type, (entries = []));
-      entries.push([name, getContextEntry(layer, type, name)]);
-    }
-    for (const type of this._contextLayerTypes ?? []) {
-      const entries = added.get(type) ?? [];
-      const kept = this._layeredTypes.get(type);
-      if (
-        kept &&
-        kept.base === base[type] &&
-        kept.added.length === entries.length &&
-        kept.added.every(([name, struct], i) => name === entries[i]![0] && struct === entries[i]![1])
-      ) {
-        layer[type] = kept.map;
-      } else if (layer[type]) {
-        this.keepCachedEntry(this._layeredTypes, type, { base: base[type], added: entries, map: layer[type]! });
-      }
-    }
-  }
-
-  protected buildContextBase(
-    state: SparkdownCompilerState,
-    program: SparkProgram,
-    ids: object[],
-    configKey: string,
-  ) {
-    const uri = program.uri;
-    profile("start", this._profilerId, "buildContextBase", uri);
-    const context: { [type: string]: { [name: string]: any } } = {};
-    const staging = {
-      uri,
-      scripts: program.scripts,
-      files: program.files,
-      context,
-      diagnostics: {} as { [uri: string]: SparkDiagnostic[] },
-    } as SparkProgram;
-    if (this._config.useBuiltinsPrelude) {
-      this.mergePreludeContext(staging);
-    } else {
-      this.populateBuiltins(staging);
-    }
-    const REPLACE_TYPES = new Set(["layout", "screen", "component"]);
-    for (const contribution of this._contextContributions ?? []) {
-      for (const [type, structs] of Object.entries(contribution) as [
-        string,
-        Record<string, any>,
-      ][]) {
-        for (const [name, struct] of Object.entries(structs)) {
-          const existing = getContextEntry(context, type, name);
-          setContextEntry(context, type, name,
-            existing && !REPLACE_TYPES.has(type)
-              ? this.inheritDefaults(existing, struct, type === "style")
-              : struct,
-          );
-        }
-      }
-    }
-    this.populateAssets(state, staging);
-    this.populateImplicitImageDefs(staging);
-    this.populateDefinedDefaultProperties(state, staging);
-    this.populateAncestorEntries(context, program.defineBindings);
-    const baseBefore = this._contextBase;
-    const implicitBefore = this._implicitDefCache;
-    this._previewUndo?.push(() => {
-      this._contextBase = baseBefore;
-      this._implicitDefCache = implicitBefore;
-    });
-    this._contextBaseBuilds++;
-    this._contextBase = {
-      uri,
-      ids: ids.slice(),
-      filesEpoch: this._filesEpoch,
-      configKey,
-      hasDefineBindings: program.defineBindings !== undefined,
-      context,
-      diagnostics: staging.diagnostics ?? {},
-      revision: ++this._contextRevisionCounter,
-    };
-    this._implicitDefCache = undefined;
-    profile("end", this._profilerId, "buildContextBase", uri);
-  }
-
-  protected addImplicitDef(
-    program: SparkProgram,
-    type: string,
-    name: string,
-    build: () => any,
-  ): boolean {
-    const context = (program.context ??= {});
-    if (getContextEntry(context, type, name)) {
-      return false;
-    }
-    const key = `${type}/${name}`;
-    const cache = (this._implicitDefCache ??= new Map());
-    let struct = cache.get(key);
-    if (struct === undefined) {
-      struct = build();
-      const defaultStruct = context[type]?.["$default"];
-      if (
-        defaultStruct &&
-        typeof defaultStruct === "object" &&
-        struct &&
-        typeof struct === "object" &&
-        !Array.isArray(struct)
-      ) {
-        struct = this.inheritDefaults(defaultStruct, struct);
-      }
-      cache.set(key, struct);
-    }
-    const layerTypes = (this._contextLayerTypes ??= new Set());
-    if (!layerTypes.has(type)) {
-      context[type] = { ...context[type] };
-      layerTypes.add(type);
-    }
-    setContextEntry(context, type, name, struct);
-    (this._contextLayerAdded ??= []).push(key);
-    return true;
   }
 
   populateImageThings(program: SparkProgram) {
     const work = this._passWork.pass("populateImageThings", "keys");
     const names: string[] = [];
-    for (const type of ["image", "layered_image", "filtered_image"]) {
+    for (const type of ["image", "layeredimage", "filteredimage"]) {
       for (const name of Object.keys(program.context?.[type] ?? {})) names.push(name);
     }
     const kept = this._kept.imageThings;
@@ -4504,20 +4184,6 @@ export class SparkdownCompiler {
     }
   }
 
-  mergePreludeContext(program: SparkProgram) {
-    const uri = program.uri;
-    profile("start", this._profilerId, "mergePreludeContext", uri);
-    const { context } = getCompiledPrelude();
-    program.context ??= {};
-    for (const [type, structs] of Object.entries(context)) {
-      program.context[type] ??= {};
-      for (const [name, struct] of Object.entries(structs)) {
-        program.context[type][name] = structuredClone(struct);
-      }
-    }
-    profile("end", this._profilerId, "mergePreludeContext", uri);
-  }
-
   mergePreludeSparkle(program: SparkProgram) {
     const uri = program.uri;
     profile("start", this._profilerId, "mergePreludeSparkle", uri);
@@ -4599,522 +4265,6 @@ export class SparkdownCompiler {
         target?.debugMetadata ?? divert.debugMetadata,
         warning ? DiagnosticSeverity.Warning : DiagnosticSeverity.Error,
       );
-    }
-  }
-
-  populateBuiltins(program: SparkProgram) {
-    const uri = program.uri;
-    profile("start", this._profilerId, "populateBuiltins", uri);
-    for (const [type, structs] of Object.entries(this._builtinStructs)) {
-      for (const [name, struct] of Object.entries(structs)) {
-        program.context ??= {};
-        program.context[type] ??= {};
-        program.context[type][name] = struct;
-      }
-    }
-    profile("end", this._profilerId, "populateBuiltins", uri);
-  }
-
-  populateAssets(state: SparkdownCompilerState, program: SparkProgram) {
-    const uri = program.uri;
-    profile("start", this._profilerId, "populateAssets", uri);
-    program.context ??= {};
-    const files = this.projectFilesOf(uri);
-    const rasterAliases = new Map<string, number>();
-    for (const file of files) {
-      if (isRasterLayerFile(file))
-        rasterAliases.set(file.name, (rasterAliases.get(file.name) ?? 0) + 1);
-    }
-    if (files) {
-      const claimedBy = new Map<string, string>();
-      const flaggedCollision = new Set<string>();
-      const claim = (uri: string, type: string, name: string) => {
-        const key = `${type}/${name}`;
-        const firstUri = claimedBy.get(key);
-        if (firstUri === undefined) {
-          claimedBy.set(key, uri);
-        } else if (firstUri !== uri) {
-          this.pushAssetCollisionDiagnostic(program, uri, firstUri, type, name);
-          if (!flaggedCollision.has(key)) {
-            this.pushAssetCollisionDiagnostic(program, firstUri, uri, type, name);
-            flaggedCollision.add(key);
-          }
-        }
-      };
-      for (const file of files) {
-        const rasterLayer = rasterLayerOfFile(file);
-        const rasterFile = rasterLayer !== undefined;
-        const explicitRaster = rasterFile && getContextEntry(state.structDefinitions, "layered_image", rasterLayer.folder) !== undefined;
-        if (rasterFile && !explicitRaster && rasterAliases.get(file.name)! > 1) continue;
-        const type = file.type;
-        const member = type === "image" && !rasterFile ? imageFileNameOf(file.uri) : undefined;
-        if (member?.layer !== undefined) {
-          claim(file.uri, type, imageMemberOf(member).replaceAll("%40", "@"));
-          continue;
-        }
-        const name = file.name;
-        if (name && type !== "script") {
-          claim(file.uri, type, name);
-        }
-        program.context[type] ??= {};
-        if (!Object.hasOwn(program.context[type], name)) {
-          Object.defineProperty(program.context[type], name, {
-            value: { $type: type, $name: name },
-            enumerable: true,
-            configurable: true,
-            writable: true,
-          });
-        }
-        const definitions = state.structDefinitions?.[type];
-        const definedFile = definitions && Object.hasOwn(definitions, name)
-          ? definitions[name]
-          : undefined;
-        const contextFile = program.context[type][name] || {};
-        if (contextFile["$type"] === undefined) {
-          contextFile["$type"] = type;
-        }
-        if (contextFile["$name"] === undefined) {
-          contextFile["$name"] = name;
-        }
-        if (definedFile?.["src"] === undefined) {
-          contextFile["src"] = file["src"];
-        }
-        if (type === "font") {
-          const fontFile = fontFileNameOf(name);
-          if (definedFile?.["font_family"] === undefined) {
-            contextFile["font_family"] = fontFile.family;
-          }
-          if (definedFile?.["font_weight"] === undefined) {
-            contextFile["font_weight"] = fontFile.weight;
-          }
-          if (definedFile?.["font_style"] === undefined) {
-            contextFile["font_style"] = fontFile.style;
-          }
-          if (definedFile?.["font_stretch"] === undefined) {
-            contextFile["font_stretch"] = "normal";
-          }
-          if (definedFile?.["font_display"] === undefined) {
-            contextFile["font_display"] = "block";
-          }
-        }
-        for (const [k, v] of Object.entries(file)) {
-          if (definedFile?.[k] === undefined) {
-            contextFile[k] = v;
-          }
-        }
-        program.context[type][name] = { ...file, ...contextFile };
-        delete program.context[type][name].text;
-        if (this._config.stripImageData) {
-          delete program.context[type][name].data;
-        }
-        if (explicitRaster) {
-          const filename = decodeURIComponent(new URL(file.uri).pathname).split("/").at(-1)!;
-          const stem = filename.slice(0, -(file.ext.length + 1));
-          if (stem !== name) {
-            claim(file.uri, type, stem);
-            program.context[type][stem] = { ...program.context[type][name], $name: stem, name: stem };
-          }
-        }
-      }
-    }
-    const beside = createBesideImageDefinitions(files, (name) =>
-      getContextEntry(state.structDefinitions, "layered_image", name) !== undefined ||
-      getContextEntry(state.structDefinitions, "image", name) !== undefined,
-    );
-    const addGeneratedImages = (images: Record<string, any>) => {
-      for (const [name, image] of Object.entries(images)) {
-        const entry = { ...image };
-        delete entry.text;
-        if (this._config.stripImageData) delete entry.data;
-        program.context!["image"]![name] = entry;
-      }
-    };
-    program.context["image"] ??= {};
-    for (const name of beside.layered) delete program.context["image"][name];
-    addGeneratedImages(beside.images);
-    for (const [name, image] of Object.entries(beside.layeredImages)) {
-      if (!getContextEntry(program.context, "layered_image", name)) {
-        setContextEntry(program.context, "layered_image", name, image);
-      }
-    }
-    for (const { uri, message } of beside.diagnostics) {
-      const range = { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } };
-      ((program.diagnostics ??= {})[uri] ??= []).push({
-        range, severity: DiagnosticSeverity.Warning,
-        message: { kind: "markdown", value: message }, source: LANGUAGE_NAME,
-      });
-    }
-    const raster = createRasterImageDefinitions(files);
-    addGeneratedImages(raster.images);
-    for (const diagnostic of raster.diagnostics) {
-      if (getContextEntry(state.structDefinitions, "layered_image", diagnostic.folder)) continue;
-      const range = { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } };
-      ((program.diagnostics ??= {})[diagnostic.uri] ??= []).push({
-        range, severity: DiagnosticSeverity.Warning,
-        message: { kind: "markdown", value: diagnostic.message }, source: LANGUAGE_NAME,
-      });
-    }
-    for (const { name, firstUri, otherUri } of raster.collisions) {
-      if (getContextEntry(state.structDefinitions, "layered_image", name)) continue;
-      this.pushAssetCollisionDiagnostic(program, firstUri, otherUri, "layered_image", name);
-      this.pushAssetCollisionDiagnostic(program, otherUri, firstUri, "layered_image", name);
-    }
-    for (const [name, image] of Object.entries(raster.layeredImages)) {
-      const ordinary = getContextEntry(program.context, "image", name) ?? beside.layeredImages[name];
-      if (ordinary && !getContextEntry(state.structDefinitions, "layered_image", name)) {
-        const firstUri = raster.origins[name]!;
-        const otherUri = ordinary.uri ?? program.uri;
-        this.pushAssetCollisionDiagnostic(program, firstUri, otherUri, "image", name);
-        this.pushAssetCollisionDiagnostic(program, otherUri, firstUri, "image", name);
-      }
-      if (!ordinary && !getContextEntry(program.context, "layered_image", name)) {
-        setContextEntry(program.context, "layered_image", name, image);
-      }
-    }
-    const characters = new Map<string, any[]>();
-    for (const image of Object.values({ ...program.context["image"], ...program.context["layered_image"] })) {
-      if (!image.attribute_vocabulary) continue;
-      const character = image.$name.split("_")[0];
-      const images = characters.get(character) ?? [];
-      images.push(image);
-      characters.set(character, images);
-    }
-    for (const images of characters.values()) {
-      const rare = diagnoseRareAttributeOptions(images.map((image) => image.attribute_vocabulary));
-      for (const image of images) {
-        const vocabulary = image.attribute_vocabulary as AttributeVocabulary;
-        image.attribute_vocabulary = { ...vocabulary, diagnostics: [
-          ...vocabulary.diagnostics.filter((diagnostic) => diagnostic.code !== "rare-attribute-option"),
-          ...rare.filter((diagnostic) => vocabulary.layers.some((layer) => layer.name === diagnostic.layer && layer.key === diagnostic.path)),
-        ] };
-      }
-    }
-    profile("end", this._profilerId, "populateAssets", uri);
-  }
-
-  protected pushAssetCollisionDiagnostic(
-    program: SparkProgram,
-    targetUri: string,
-    otherUri: string,
-    type: string,
-    name: string,
-  ) {
-    const range = {
-      start: { line: 0, character: 0 },
-      end: { line: 0, character: 0 },
-    };
-    program.diagnostics ??= {};
-    program.diagnostics[targetUri] ??= [];
-    program.diagnostics[targetUri].push({
-      range,
-      severity: DiagnosticSeverity.Warning,
-      message: {
-        value: `Asset name collision: \`${name}\` (${type}) is provided by more than one file. Asset names are shared across the project, so a script that references \`${name}\` is ambiguous — rename or remove one of the files.`,
-        kind: "markdown",
-      },
-      relatedInformation: [
-        {
-          location: { uri: otherUri, range },
-          message: `also provides \`${name}\``,
-        },
-      ],
-      source: LANGUAGE_NAME,
-    });
-  }
-
-  populateImplicitImageDefs(program: SparkProgram) {
-    const uri = program.uri;
-    profile("start", this._profilerId, "populateImplicitImageDefs", uri);
-    const images = { ...program.context?.["image"], ...program.context?.["layered_image"] };
-    if (images) {
-      for (const image of Object.values(images)) {
-        if (
-          image["ext"]?.toLowerCase() === "svg" ||
-          image["data"] ||
-          image.attribute_vocabulary ||
-          (image["$type"] === "layered_image" && getContextEntry(program.context, "image", image["$name"]))
-        ) {
-          const type = image["$type"];
-          const name = image["$name"];
-          const implicitType = "filtered_image";
-          program.context ??= {};
-          if (!getContextEntry(program.context, implicitType, name)) {
-            setContextEntry(program.context, implicitType, name, {
-              $type: implicitType,
-              $name: name,
-              image: { $type: type, $name: name },
-              attributes: [],
-            });
-          }
-        }
-      }
-    }
-    profile("end", this._profilerId, "populateImplicitImageDefs", uri);
-  }
-
-  populateImplicitDefs(_state: SparkdownCompilerState, program: SparkProgram) {
-    const uri = program.uri;
-    profile("start", this._profilerId, "populateImplicitDefs", uri);
-    const resolvedImplicits = new Set<string>();
-    const work = this._passWork.pass("populateImplicitDefs", "marks");
-    for (const uri of Object.keys(program.scripts)) {
-      const doc = this.documents.get(uri);
-      if (doc) {
-        const annotations = this.documents.annotations(uri);
-        const cur = annotations.implicits.iter();
-        while (cur.value) {
-          let text = this._implicitTexts.get(cur.value);
-          if (text === undefined) {
-            evaluatedIn(work, uri);
-            text = doc.read(cur.from, cur.to).trim();
-            this._implicitTexts.set(cur.value, text);
-          } else {
-            work.reused += 1;
-          }
-          if (!resolvedImplicits.has(text)) {
-            resolvedImplicits.add(text);
-            const type = cur.value.type;
-            const parts = text.split(":").map((part) => part.trim());
-            const [fileName, ...attributes] = parts;
-            const name = parts.join(":");
-            this.addImplicitDef(program, type, name, () => ({
-              $type: type,
-              $name: name,
-              image: { $name: fileName },
-              attributes,
-            }));
-          }
-          cur.next();
-        }
-      }
-    }
-    profile("end", this._profilerId, "populateImplicitDefs", uri);
-  }
-
-  populateAncestorEntries(
-    context: { [type: string]: { [name: string]: any } },
-    bindings: SparkProgram["defineBindings"],
-  ) {
-    const parentOf = new Map<string, string>();
-    for (const [type, binding] of bindings ?? []) {
-      const parent = binding.parent;
-      if (
-        parent !== type &&
-        Object.hasOwn(context, type) &&
-        Object.hasOwn(context, parent) &&
-        !Object.hasOwn(context[type] ?? {}, "$default")
-      ) {
-        parentOf.set(type, parent);
-      }
-    }
-    if (parentOf.size === 0) return;
-    const isStruct = (value: unknown): value is Record<string, any> =>
-      value != null && typeof value === "object" && !Array.isArray(value);
-    const effective = new Map<string, any>();
-    const resolving = new Set<string>();
-    const effectiveEntry = (type: string, name: string): any => {
-      const key = `${type}/${name}`;
-      if (effective.has(key)) return effective.get(key);
-      const own = context[type]?.[name];
-      const parent = parentOf.get(type);
-      if (!isStruct(own) || parent === undefined || resolving.has(key)) {
-        return own;
-      }
-      resolving.add(key);
-      const base = effectiveEntry(parent, type);
-      resolving.delete(key);
-      const result = isStruct(base) ? this.inheritDefaults(base, own) : own;
-      effective.set(key, result);
-      return result;
-    };
-    const registrations: [string, string, any][] = [];
-    for (const type of parentOf.keys()) {
-      for (const name of Object.keys(context[type] ?? {})) {
-        if (name.startsWith("$")) continue;
-        const struct = effectiveEntry(type, name);
-        registrations.push([type, name, struct]);
-        const seen = new Set([type]);
-        for (
-          let ancestor = parentOf.get(type);
-          ancestor !== undefined && !seen.has(ancestor);
-          ancestor = parentOf.get(ancestor)
-        ) {
-          seen.add(ancestor);
-          registrations.push([ancestor, name, struct]);
-        }
-      }
-    }
-    for (const [type, name, struct] of registrations) {
-      const existing = getContextEntry(context, type, name);
-      if (existing?.$type !== undefined && existing.$type !== struct?.$type) {
-        continue;
-      }
-      setContextEntry(context, type, name, struct);
-    }
-  }
-
-  populateDefinedDefaultProperties(
-    _state: SparkdownCompilerState,
-    program: SparkProgram,
-  ) {
-    const uri = program.uri;
-    profile("start", this._profilerId, "populateDefinedDefaultProperties", uri);
-    const context = program.context;
-    if (context) {
-      for (const structs of Object.values(context)) {
-        const defaultStruct = (structs as Record<string, any>)?.["$default"];
-        if (!defaultStruct || typeof defaultStruct !== "object") {
-          continue;
-        }
-        for (const [name, struct] of Object.entries(structs)) {
-          if (name.startsWith("$")) {
-            continue;
-          }
-          if (!struct || typeof struct !== "object" || Array.isArray(struct)) {
-            continue;
-          }
-          (structs as Record<string, any>)[name] = this.inheritDefaults(
-            defaultStruct,
-            struct,
-          );
-        }
-      }
-    }
-    profile("end", this._profilerId, "populateDefinedDefaultProperties", uri);
-  }
-
-  inheritDefaults(base: any, override: any, styled = false): any {
-    if (
-      base == null ||
-      typeof base !== "object" ||
-      Array.isArray(base) ||
-      override == null ||
-      typeof override !== "object" ||
-      Array.isArray(override)
-    ) {
-      return override;
-    }
-    let result: Record<string, any> = {};
-    for (const [k, bv] of Object.entries(base)) {
-      if (k.startsWith("$")) {
-        continue;
-      }
-      setStructField(
-        result,
-        k,
-        typeof bv === "object" && bv !== null ? structuredClone(bv) : bv,
-      );
-    }
-    let spellings: Map<string, string[]> | null = null;
-    for (const [k, v] of Object.entries(override)) {
-      let inherited = Object.hasOwn(base, k) ? k : null;
-      const spelling = styled ? this.styleSpelling(k) : null;
-      if (spelling !== null) {
-        spellings ??= this.spellingIndex(result);
-        const displaced = (spellings.get(spelling) ?? []).filter((other) => other !== k);
-        if (displaced.length > 0) {
-          if (inherited === null) {
-            inherited = displaced.find((other) => Object.hasOwn(base, other)) ?? null;
-          }
-          result = this.respelled(result, k, new Set(displaced));
-        }
-        spellings.set(spelling, [k]);
-      }
-      const bv = inherited !== null ? base[inherited] : undefined;
-      if (isStructMap(bv) && isStructMap(v)) {
-        delete result[k];
-        setStructField(result, k, this.inheritDefaults(bv, v, styled));
-      } else {
-        setStructField(result, k, v);
-      }
-    }
-    this.yieldSchemeVariants(base, override, result);
-    return result;
-  }
-
-  protected styleSpelling(key: string): string | null {
-    const match = /^(--|__)?([A-Za-z][A-Za-z0-9_-]*)$/.exec(key);
-    return match ? `${match[1] ? "__" : ""}${match[2]!.replaceAll("-", "_")}` : null;
-  }
-
-  protected spellingIndex(struct: Record<string, any>): Map<string, string[]> {
-    const index = new Map<string, string[]>();
-    for (const key of Object.keys(struct)) {
-      const spelling = this.styleSpelling(key);
-      if (spelling === null) continue;
-      const keys = index.get(spelling);
-      if (keys) keys.push(key);
-      else index.set(spelling, [key]);
-    }
-    return index;
-  }
-
-  protected respelled(
-    struct: Record<string, any>,
-    key: string,
-    displaced: ReadonlySet<string>,
-  ): Record<string, any> {
-    const result: Record<string, any> = {};
-    let placed = false;
-    for (const [k, v] of Object.entries(struct)) {
-      if (displaced.has(k)) {
-        if (!placed) {
-          setStructField(result, key, v);
-          placed = true;
-        }
-        continue;
-      }
-      setStructField(result, k, v);
-    }
-    return result;
-  }
-
-  protected yieldSchemeVariants(
-    base: Record<string, any>,
-    override: Record<string, any>,
-    result: Record<string, any>,
-  ) {
-    const overridden = new Set(
-      Object.entries(override)
-        .filter(
-          ([k, v]) =>
-            !k.startsWith("$") &&
-            (v == null || typeof v !== "object" || Array.isArray(v)),
-        )
-        .map(([k]) => getSparklePropertyName(k)),
-    );
-    for (const [k, bv] of Object.entries(base)) {
-      const variant = result[k];
-      if (
-        overridden.size === 0 ||
-        !k.startsWith("@theme(") ||
-        bv == null ||
-        typeof bv !== "object" ||
-        variant == null ||
-        typeof variant !== "object"
-      ) {
-        continue;
-      }
-      const own = override[k];
-      for (const p of Object.keys(bv)) {
-        const name = getSparklePropertyName(p);
-        if (
-          [...overridden].some((o) => name === o || name.startsWith(`${o}-`)) &&
-          !(own != null && typeof own === "object" && Object.hasOwn(own, p))
-        ) {
-          delete variant[p];
-        }
-      }
-      if (Object.keys(variant).length === 0) {
-        delete result[k];
-      }
-    }
-    for (const k of Object.keys(result)) {
-      if (k.startsWith("@theme(")) {
-        const variant = result[k];
-        delete result[k];
-        result[k] = variant;
-      }
     }
   }
 
@@ -5200,7 +4350,7 @@ export class SparkdownCompiler {
   }
 
   protected authoredContext(program: SparkProgram): SparkProgram["context"] {
-    return (program.context && this._authoredContexts.get(program.context)) ?? program.context;
+    return this._context.authored(program.context) ?? program.context;
   }
 
   protected projectInputs(program: SparkProgram): ProjectInputs {
@@ -5214,14 +4364,14 @@ export class SparkdownCompiler {
       contextTypeOrder: contextTypeOrder(program.context),
       definitions: this._config.definitions,
       declaredParentTypes: this.declaredParentTypes(program),
-      implicitNames: this.implicitNames(),
+      implicitNames: this.implicitNames(program),
       writtenMorphs: this.writtenMorphs(program),
     };
   }
 
-  protected implicitNames(): Map<string, Map<number, string[]>> {
+  protected implicitNames(program: SparkProgram): Map<string, Map<number, string[]>> {
     const byType = new Map<string, Map<number, string[]>>();
-    for (const key of this._contextLayerAdded ?? []) {
+    for (const key of this._context.implicitAdded(program.context)) {
       const at = key.indexOf("/");
       const type = key.slice(0, at);
       const name = key.slice(at + 1);
@@ -5402,9 +4552,21 @@ export class SparkdownCompiler {
     profile("start", this._profilerId, "populateMorphChannel", uri);
     const { morphs: effective, placed, signature } = this.effectiveMorphs(program, read);
     if (placed.size > 0) {
-      const morphs = { ...context["morph"] };
-      for (const [name, entry] of placed) morphs[name] = entry;
-      context["morph"] = morphs;
+      const source = context["morph"];
+      const kept = this._kept.publishedMorphs;
+      if (
+        kept &&
+        kept.source === source &&
+        kept.placed.size === placed.size &&
+        [...placed].every(([name, entry]) => kept.placed.get(name) === entry)
+      ) {
+        context["morph"] = kept.table;
+      } else {
+        const morphs = { ...source };
+        for (const [name, entry] of placed) morphs[name] = entry;
+        context["morph"] = morphs;
+        this.keepCached("publishedMorphs", { source, table: morphs, placed });
+      }
     }
     delete program.imageSizeRequests;
     const channelWork = this._passWork.pass("populateMorphChannel", "keys");
@@ -5477,27 +4639,37 @@ export class SparkdownCompiler {
     const kinds = [sparkle?.layouts, sparkle?.screens, sparkle?.components];
     const roots = kinds.flatMap((trees) => Object.entries(trees ?? {})).flat();
     const kept = this._kept.styleImages;
-    let found: ReturnType<typeof collectStyleImages>;
-    if (
-      kept &&
-      kept.styles === styles &&
-      kept.variables === variables &&
-      kept.roots.length === roots.length &&
-      kept.roots.every((root, i) => root === roots[i])
-    ) {
+    const sameRoots = !!kept && kept.roots.length === roots.length && kept.roots.every((root, i) => root === roots[i]);
+    let found: ReturnType<typeof mergeStyleImages>;
+    if (kept && kept.styles === styles && kept.variables === variables && sameRoots) {
       work.reused += keys;
       found = kept.found;
     } else {
-      work.evaluated += keys;
-      const view =
-        styles && resolved.length > 0
-          ? { ...styles, ...Object.fromEntries(resolved.map(([name, fields]) => [name, withResolvedFields(styles[name], fields)])) }
-          : styles;
-      found = collectStyleImages(view);
-      for (const name of collectInlineImages(kinds)) {
+      const fieldsOf = new Map(resolved);
+      const sightings = new Map<string, { style: unknown; fields: string; sightings: StyleImageSighting[] }>();
+      for (const [name, style] of Object.entries(styles ?? {})) {
+        const fields = fieldsOf.get(name);
+        const fieldsKey = fields ? JSON.stringify(fields) : "";
+        const held = kept?.sightings.get(name);
+        if (held && held.style === style && held.fields === fieldsKey) {
+          work.reused += 1;
+          sightings.set(name, held);
+          continue;
+        }
+        work.evaluated += 1;
+        sightings.set(name, {
+          style,
+          fields: fieldsKey,
+          sightings: styleImageSightings(name, fields ? withResolvedFields(style, fields) : style),
+        });
+      }
+      const inline = sameRoots ? kept!.inline : collectInlineImages(kinds);
+      work[sameRoots ? "reused" : "evaluated"] += this.sparkleKeys(program);
+      found = mergeStyleImages([...sightings.values()].map((entry) => entry.sightings));
+      for (const name of inline) {
         found[name] ??= {};
       }
-      this.keepCached("styleImages", { styles, variables, roots, found });
+      this.keepCached("styleImages", { styles, variables, roots, sightings, inline, found });
     }
     if (Object.keys(found).length > 0) {
       program.styleImages = found;

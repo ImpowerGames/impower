@@ -462,7 +462,7 @@ describe("a preview the same point repeats while it waits for its picture (#1820
       await repeat.previewed;
       await settle(40);
 
-      expect((h.overlay as any).__sdBeat).toBeUndefined();
+      expect((h.overlay as any).__sdBatch).toBeUndefined();
       expect(h.overlay.textContent).toContain("The beat that waits for its picture.");
       expect(h.overlay.textContent).not.toContain("The beat that takes over.");
     } finally {

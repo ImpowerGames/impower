@@ -290,7 +290,7 @@ describe("the `morph` clause and `default = true` (I-2112)", () => {
       speech("talk", "open"),
       speech("closed_talk", "open", '  unless = "mouth.teeth"\n'),
       speech("teeth_talk", "open", '  when = "mouth.teeth"\n'),
-      `define filtered_image.bunny_teeth {\n  image = image.bunny\n  attributes = { "mouth.teeth" }\n}\n`,
+      `define filteredimage.bunny_teeth {\n  image = image.bunny\n  attributes = { "mouth.teeth" }\n}\n`,
     ].join("\n");
     const reported = about(story(morphs, "  [[bunny]]\n  [[bunny_teeth]]"), /nothing plays there/);
     expect(reported.map((d) => d.text).sort()).toEqual(["closed_talk", "talk", "teeth_talk"]);

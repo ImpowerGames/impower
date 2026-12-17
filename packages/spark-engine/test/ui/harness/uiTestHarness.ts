@@ -113,7 +113,7 @@ function resultForMethod(method: string, params?: any): unknown {
       return [];
     case "audio/load":
       return params;
-    case "audio/update":
+    case "audio/batch":
       return [];
     case "assets/load": {
       const keys = ((params?.items ?? []) as AssetItem[]).map(assetItemKey);
@@ -211,7 +211,7 @@ export function createHarness(
   const respond = (sent: any) => {
     const msg = cloneMessage(sent);
     messages.push(msg);
-    if (msg?.method === "ui/beat" && Array.isArray(msg.params?.messages)) {
+    if ((msg?.method === "ui/batch" && msg?.params?.beat !== undefined) && Array.isArray(msg.params?.messages)) {
       for (const inner of msg.params.messages) {
         if (inner?.method === "ui/presence" && "id" in inner) {
           if (opts?.holdPresence) {
@@ -580,7 +580,7 @@ export function normalizeMessages(messages: any[]): unknown[] {
     if ("params" in m) {
       out.kind = "id" in m ? "request" : "notification";
       if (
-        m.method === "ui/batch" &&
+        m.method === "ui/batch" && m.params?.beat === undefined &&
         m.params &&
         Array.isArray(m.params.messages)
       ) {
@@ -602,7 +602,7 @@ export function normalizeMessages(messages: any[]): unknown[] {
 export function flattenMessages(messages: any[]): any[] {
   const out: any[] = [];
   for (const m of messages) {
-    if (m && m.method === "ui/batch" && Array.isArray(m.params?.messages)) {
+    if (m && m.method === "ui/batch" && m.params?.beat === undefined && Array.isArray(m.params?.messages)) {
       out.push(...m.params.messages);
     } else {
       out.push(m);

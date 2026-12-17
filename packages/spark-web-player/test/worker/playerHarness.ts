@@ -176,7 +176,7 @@ export const writtenText = (sent: any[]): string => {
   };
   for (const m of sent) {
     if (m.method === "ui/write-text") collect(m.params);
-    if (m.method === "ui/beat") {
+    if ((m.method === "ui/batch" && m.params?.beat !== undefined)) {
       for (const op of m.params?.messages ?? []) {
         if (op.method === "ui/write-text") collect(op.params);
       }

@@ -665,7 +665,6 @@ export class Game<T extends M = {}> {
     return this._program;
   }
 
-  protected _definesContextRevision?: string;
   protected _definesContextBuilds = 0;
   protected _definesContextBuilt = false;
   get definesContextBuilds() {
@@ -1236,12 +1235,7 @@ export class Game<T extends M = {}> {
   }
 
   protected assignRuntimeDefines() {
-    const revision = this._program?.contextRevision;
-    if (revision !== undefined && revision === this._definesContextRevision) {
-      return;
-    }
     if (this._declarationsCarried && this._definesContextBuilt) {
-      this._definesContextRevision = revision;
       return;
     }
     const defines = this._vm.defines();
@@ -1260,7 +1254,6 @@ export class Game<T extends M = {}> {
     for (const [type, structs] of Object.entries(others)) {
       this._context[type] = structs;
     }
-    this._definesContextRevision = revision;
     this._definesContextBuilds++;
     this._definesContextBuilt = true;
   }
@@ -4390,12 +4383,10 @@ export class Game<T extends M = {}> {
   clearChoices(reason: "leave choices" | "rollback cleanup") {
     const targets = this._shownChoices;
     this._shownChoices = [];
-    void this.module.ui.text.change(reason, targets);
     for (const target of targets) {
-      this.module.ui.image.clear(target);
       this.module.ui.unobserve("click", target);
-      this.module.ui.hide(target);
     }
+    this.module.ui.clearChoices(reason, targets);
   }
 
   protected noteShownChoices(instructions: Instructions | null) {

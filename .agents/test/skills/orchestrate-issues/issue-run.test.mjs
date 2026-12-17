@@ -842,19 +842,19 @@ try {
     assert.equal(unlinkedMove.tickets[104].requests[0].relayed.maintainerRequest.number, 9003, "so is one GitHub no longer blocks the ticket on");
   }
   assert.match(plan104().reason, /relayed to the maintainer at .* as maintainer request #9002 \(https:\/\/github\.com\/acme\/widgets\/issues\/9002\); once .*maintainer-request\.mjs read shows it answered, record it there, then record answer with the recorded words and send it/, "a relayed request stays open and names its maintainer request");
-  assert.throws(() => mutate(rev, (r) => run.answer(r, { ticket: 104, request: requestId, text: "round 4 is authorized" })), /relayed as maintainer request #9002; answer it with --maintainer-request 9002/, "a relayed request's answer is not typed");
+  assert.throws(() => mutate(rev, (r) => run.answer(r, { ticket: 104, request: requestId, text: "wait for the published checkpoint decision" })), /relayed as maintainer request #9002; answer it with --maintainer-request 9002/, "a relayed request's answer is not typed");
   assert.throws(() => mutate(rev, (r) => run.answer(r, { ticket: 104, request: requestId, maintainerRequest: asking })), /#9002 has no answer yet: it is waiting/);
   const answeredRequest = requestOf({ number: 9002, url: "https://github.com/acme/widgets/issues/9002", question: "May #104 take a fourth review round?", tickets: [104], words: [{ url: "https://github.com/acme/widgets/issues/9002#issuecomment-2", at: "2026-11-13T16:09:00Z", body: "Yes, one more round." }] });
   assert.throws(() => mutate(rev, (r) => run.answered(r, { ticket: 104, request: requestId })), /record answer before sending it/);
-  const answering = run.updateRecord(record, { expectRevision: rev, coordinator: "local_a" }, (r) => run.answer(r, { ticket: 104, request: requestId, text: "round 4 is authorized", maintainerRequest: answeredRequest }));
+  const answering = run.updateRecord(record, { expectRevision: rev, coordinator: "local_a" }, (r) => run.answer(r, { ticket: 104, request: requestId, text: "wait for the published checkpoint decision", maintainerRequest: answeredRequest }));
   rev = answering.record.revision;
-  assert.match(answering.output.message, new RegExp(`^Answer to your request ${requestId}, which asked: "authorize round 4\\?" \\(delivery \\w+\\):\\nMaintainer request #9002 \\(https://github\\.com/acme/widgets/issues/9002\\) asked "May #104 take a fourth review round\\?"; the maintainer answered in the words quoted below\\.\\n\\nTheir comment at 2026-11-13 16:09 UTC \\(https://github\\.com/acme/widgets/issues/9002#issuecomment-2\\):\\n> Yes, one more round\\.\\nThe coordinator adds: round 4 is authorized\\nIf you already received an answer to request ${requestId}, ignore this copy\\.`), "the answer quotes the question it answers");
+  assert.match(answering.output.message, new RegExp(`^Answer to your request ${requestId}, which asked: "authorize round 4\\?" \\(delivery \\w+\\):\\nMaintainer request #9002 \\(https://github\\.com/acme/widgets/issues/9002\\) asked "May #104 take a fourth review round\\?"; the maintainer answered in the words quoted below\\.\\n\\nTheir comment at 2026-11-13 16:09 UTC \\(https://github\\.com/acme/widgets/issues/9002#issuecomment-2\\):\\n> Yes, one more round\\.\\nThe coordinator adds: wait for the published checkpoint decision\\nIf you already received an answer to request ${requestId}, ignore this copy\\.`), "the answer quotes the question it answers");
   assert.equal(plan104().action, "answer-request", "an answer recorded but not confirmed sent keeps the request open");
   assert.match(plan104().reason, /may still be queued; .* answer --retry/);
   assert.throws(() => mutate(rev, (r) => run.answer(r, { ticket: 104, request: requestId, text: "again" })), /--retry/);
   const resent = run.updateRecord(record, { expectRevision: rev, coordinator: "local_a" }, (r) => run.answer(r, { ticket: 104, request: requestId, retry: true }));
   rev = resent.record.revision;
-  assert.match(resent.output.message, /round 4 is authorized/, "a retry resends the same answer");
+  assert.match(resent.output.message, /wait for the published checkpoint decision/, "a retry resends the same answer");
   rev = mutate(rev, (r) => run.answered(r, { ticket: 104, request: requestId, evidence: "the writer acknowledged it" }));
   assert.throws(() => mutate(rev, (r) => run.answer(r, { ticket: 104, request: requestId, text: "again" })), /already answered/);
   assert.equal(plan104().action, "collect-report");

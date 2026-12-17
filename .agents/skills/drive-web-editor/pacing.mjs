@@ -130,7 +130,7 @@ async function runOnce(options, plan, evidence, deps) {
         const inGame = (fn, arg) => frame.evaluate(({ source, arg }) => (0, eval)(`(${source})`)(window, arg), { source: fn.toString(), arg: arg ?? null });
         const firstBy = Date.now() + 120_000;
         for (;;) {
-          const fired = await inGame((w) => w.performance.getEntriesByType("mark").some((m) => m.name.startsWith("beat fired "))).catch(() => false);
+          const fired = await inGame((w) => w.performance.getEntriesByType("mark").some((m) => m.name.startsWith("batch fired "))).catch(() => false);
           const finished = await page.evaluate(() => window.__pacingState?.finished === true);
           if (fired && finished) break;
           if (Date.now() > firstBy) throw new Error("the first line never played after Play From Here");

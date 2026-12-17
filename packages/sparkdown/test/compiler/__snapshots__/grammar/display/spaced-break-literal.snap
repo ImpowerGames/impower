@@ -337,7 +337,8 @@ sparkdown [0..197]
  │   │       │   │   ├─ LuauPropertyDefinition_content [152..194]
  │   │       │   │   │   └─ LuauDefineBlockAssignment [152..194]
  │   │       │   │   │       ├─ LuauDefineBlockAssignment_begin [152..168]
- │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c1 [152..167]
+ │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c1 152
+ │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c2 [152..167]
  │   │       │   │   │       │   │   └─ LuauDefineParenKey [152..167]
  │   │       │   │   │       │   │       ├─ LuauDefineParenKey_c1 [152..153]
  │   │       │   │   │       │   │       │   └─ PunctuationParenOpen [152..153]: "("
@@ -353,7 +354,7 @@ sparkdown [0..197]
  │   │       │   │   │       │   │       │           └─ BuiltinComponentName [162..166]: "item"
  │   │       │   │   │       │   │       └─ LuauDefineParenKey_c3 [166..167]
  │   │       │   │   │       │   │           └─ PunctuationParenClose [166..167]: ")"
- │   │       │   │   │       │   └─ LuauDefineBlockAssignment_begin_c2 [167..168]
+ │   │       │   │   │       │   └─ LuauDefineBlockAssignment_begin_c3 [167..168]
  │   │       │   │   │       │       └─ OptionalWhitespace [167..168]: " "
  │   │       │   │   │       ├─ LuauDefineBlockAssignment_content [168..194]
  │   │       │   │   │       │   └─ LuauDefineBlock [168..194]
@@ -391,7 +392,7 @@ sparkdown [0..197]
  │   │       │   │   │       │       │   │   │       │       │       │   └─ LuauDoubleQuotedString_begin_c1 [184..185]
  │   │       │   │   │       │       │   │   │       │       │       │       └─ PunctuationStringDoubleQuoteOpen [184..185]: "\""
  │   │       │   │   │       │       │   │   │       │       │       ├─ LuauDoubleQuotedString_content [185..189]
- │   │       │   │   │       │       │   │   │       │       │       │   └─ Word [185..189]: "flex"
+ │   │       │   │   │       │       │   │   │       │       │       │   └─ ConfigValueWord [185..189]: "flex"
  │   │       │   │   │       │       │   │   │       │       │       └─ LuauDoubleQuotedString_end [189..190]
  │   │       │   │   │       │       │   │   │       │       │           ├─ LuauDoubleQuotedString_end_c1 [189..190]
  │   │       │   │   │       │       │   │   │       │       │           │   └─ PunctuationStringDoubleQuoteClose [189..190]: "\""

@@ -17,7 +17,7 @@ import {
   configDefineKind,
   defineHeader,
   defineKindNode,
-  defineParentNode,
+  defineWrittenKindNode,
   isDefineMemberContent,
   parenKeyText,
   propertyKeyNode,
@@ -98,7 +98,7 @@ export interface Reference {
   look?: string;
 }
 
-export const DEFINE_ASSET_TYPES = ["image", "layered_image", "filtered_image"];
+export const DEFINE_ASSET_TYPES = ["image", "layeredimage", "filteredimage"];
 
 function onlyTrivia(node: SyntaxNode | null, direction: "prevSibling" | "nextSibling"): boolean {
   for (let sibling = node; sibling; sibling = sibling[direction]) {
@@ -255,7 +255,7 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
     if (directive.bracket === "audio") {
       if (target) shown(target, ["channel"]);
       for (const name of names) {
-        if (directiveValueKind(name.text) === "name" && name.text !== "none") shown(name, ["layered_audio", "audio", "synth"], "audio");
+        if (directiveValueKind(name.text) === "name" && name.text !== "none") shown(name, ["layeredaudio", "audio", "synth"], "audio");
       }
       for (const value of valueOf("with")) shown(value, ["modulation"]);
       return references;
@@ -286,8 +286,8 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
           references.push(this.loadTargetReference(base, baseWord));
           continue;
         }
-        if (filtered) shown(name, ["filtered_image", "layered_image", "image", "graphic"], "image", filtered);
-        shown(baseWord, ["filtered_image", "layered_image", "image", "graphic", "video"], "image", baseWord.text, filtered ? { look: filtered } : {});
+        if (filtered) shown(name, ["filteredimage", "layeredimage", "image", "graphic"], "image", filtered);
+        shown(baseWord, ["filteredimage", "layeredimage", "image", "graphic", "video"], "image", baseWord.text, filtered ? { look: filtered } : {});
       }
     }
     const refusal = usingRefusalOf(directive);
@@ -326,11 +326,9 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
 
   inStructural = false;
 
-  oopHasParent = false;
-
   oopKind = "";
 
-  pendingOOPName: { from: number; to: number; name: string } | null = null;
+  oopKindWritten = false;
 
   divertPathParts: string[] = [];
 
@@ -344,9 +342,8 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
     this.defineType = "";
     this.defineName = "";
     this.inStructural = false;
-    this.oopHasParent = false;
     this.oopKind = "";
-    this.pendingOOPName = null;
+    this.oopKindWritten = false;
     this.divertPathParts = [];
   }
 
@@ -425,9 +422,8 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
     this.defineType = "";
     this.defineName = "";
     this.inStructural = false;
-    this.oopHasParent = false;
     this.oopKind = "";
-    this.pendingOOPName = null;
+    this.oopKindWritten = false;
   }
 
   private braceBlockPath(node: SyntaxNode): string[] {
@@ -751,11 +747,11 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
           );
         const look = declaresFiltered && value.text.includes(":") ? value.text : undefined;
         if (look) {
-          shown(value.from, value.to, ["filtered_image", "layered_image", "image"], look);
+          shown(value.from, value.to, ["filteredimage", "layeredimage", "image"], look);
         }
         const raw = this.read(value.from, value.to);
         const baseFrom = value.from + (raw.length - raw.trimStart().length);
-        shown(baseFrom, baseFrom + raw.trimStart().split(":")[0]!.trimEnd().length, ["filtered_image", "layered_image", "image"], base, look);
+        shown(baseFrom, baseFrom + raw.trimStart().split(":")[0]!.trimEnd().length, ["filteredimage", "layeredimage", "image"], base, look);
       }
     }
     if (
@@ -871,15 +867,13 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
         return annotations;
       }
       this.inStructural = false;
-      const parent = defineParentNode(nodeRef.node);
-      this.oopHasParent = !!parent;
       const kind = defineKindNode(nodeRef.node);
       this.oopKind = kind ? this.read(kind.from, kind.to).trim() : "";
+      this.oopKindWritten = !!defineWrittenKindNode(nodeRef.node);
       const header = defineHeader(nodeRef.node);
       const name = header ? this.textOf(getDescendent("LuauDefineName", header)) : "";
-      const type = this.oopKind || (parent ? this.textOf(parent) : "");
-      if (type) {
-        this.defineType = type;
+      if (this.oopKind) {
+        this.defineType = this.oopKind;
         this.defineName = name;
       } else if (name) {
         this.defineType = name;
@@ -924,21 +918,16 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
         );
         return annotations;
       }
-      if (!this.oopHasParent) {
-        this.defineType = name;
-        this.defineName = "$default";
-        annotations.push(
-          SparkdownAnnotation.mark<Reference>({
-            declaration: "define_type_name",
-            symbolIds: [name],
-            kind: "write",
-            selectors: this.typeNameSelector(name),
-          }).range(nodeRef.from, nodeRef.to),
-        );
-        return annotations;
-      }
-      this.defineName = name;
-      this.pendingOOPName = { from: nodeRef.from, to: nodeRef.to, name };
+      this.defineType = name;
+      this.defineName = "$default";
+      annotations.push(
+        SparkdownAnnotation.mark<Reference>({
+          declaration: "define_type_name",
+          symbolIds: [name],
+          kind: "write",
+          selectors: this.typeNameSelector(name),
+        }).range(nodeRef.from, nodeRef.to),
+      );
       return annotations;
     }
     if (nodeRef.name === "LuauDefineKindName") {
@@ -957,36 +946,20 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
     }
     if (nodeRef.name === "LuauDefineParentName") {
       const parent = this.read(nodeRef.from, nodeRef.to).trim();
-      if (this.inStructural) {
-        annotations.push(
-          SparkdownAnnotation.mark<Reference>({
-            symbolIds: [`${this.defineType}.${parent}`],
-            kind: "read",
-            linkable: true,
-          }).range(nodeRef.from, nodeRef.to),
-        );
-        return annotations;
-      }
-      if (!this.oopKind) this.defineType = parent;
       annotations.push(
-        SparkdownAnnotation.mark<Reference>({
-          declaration: "define_type_name",
-          symbolIds: [parent],
-          kind: "write",
-          selectors: this.typeNameSelector(parent),
-        }).range(nodeRef.from, nodeRef.to),
+        this.inStructural || this.oopKindWritten
+          ? SparkdownAnnotation.mark<Reference>({
+              symbolIds: [`${this.defineType}.${parent}`],
+              kind: "read",
+              linkable: true,
+            }).range(nodeRef.from, nodeRef.to)
+          : SparkdownAnnotation.mark<Reference>({
+              declaration: "define_type_name",
+              symbolIds: [parent],
+              kind: "write",
+              selectors: this.typeNameSelector(parent),
+            }).range(nodeRef.from, nodeRef.to),
       );
-      if (this.pendingOOPName) {
-        annotations.push(
-          SparkdownAnnotation.mark<Reference>({
-            declaration: "define_variable_name",
-            symbolIds: [`${parent}.${this.pendingOOPName.name}`],
-            kind: "write",
-            linkable: true,
-          }).range(this.pendingOOPName.from, this.pendingOOPName.to),
-        );
-        this.pendingOOPName = null;
-      }
       return annotations;
     }
 
@@ -1032,7 +1005,7 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
           : null;
         const value = contentNode ? processLuauEscapes(this.read(contentNode.from, contentNode.to)) : "";
         if (contentNode && value) {
-          const types = ["filtered_image", "layered_image", "image"];
+          const types = ["filteredimage", "layeredimage", "image"];
           annotations.push(
             SparkdownAnnotation.mark<Reference>({
               selectors: [{ types, name: value, displayType: "image" }],
@@ -1144,6 +1117,21 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
         }).range(nodeRef.from, nodeRef.to),
       );
       this.pushAccessPathSegments(annotations, nodeRef.node, name);
+      return annotations;
+    }
+    if (nodeRef.name === "LuauNewKindName" || nodeRef.name === "LuauNewClassName") {
+      const name = this.read(nodeRef.from, nodeRef.to).trim();
+      const prefix = nodeRef.name === "LuauNewClassName" ? nodeRef.node.prevSibling : null;
+      const kindNode = prefix?.name === "LuauNewKindPrefix" ? getDescendent("LuauNewKindName", prefix) : null;
+      const kind = kindNode ? this.read(kindNode.from, kindNode.to).trim() : "";
+      annotations.push(
+        SparkdownAnnotation.mark<Reference>({
+          symbolIds: kind ? [`${kind}.${name}`] : ["." + name, name],
+          kind: "read",
+          linkable: true,
+          ...(kind ? {} : { firstMatchOnly: true }),
+        }).range(nodeRef.from, nodeRef.to),
+      );
       return annotations;
     }
     if (nodeRef.name === "LuauPropertyName") {

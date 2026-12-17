@@ -10,6 +10,8 @@ import type { SvgLayerRaster } from "../../src/app/morph/svgLayerFile";
 import { MeasureFrame } from "../../src/app/utils/replicate";
 import { createDOMHarness, flushMicrotasks, untilShown } from "./domTestHarness";
 
+let beatNumber = 0;
+
 const source = `layout main {
   stage {
     badge #clear {
@@ -160,9 +162,9 @@ async function setup() {
     },
   });
   let applied = 0;
-  const ui = h.ui as unknown as { applyBeat: (...args: unknown[]) => void };
-  const apply = ui.applyBeat.bind(h.ui);
-  ui.applyBeat = (...args) => {
+  const ui = h.ui as unknown as { applyBatch: (...args: unknown[]) => void };
+  const apply = ui.applyBatch.bind(h.ui);
+  ui.applyBatch = (...args) => {
     apply(...args);
     applied++;
   };
@@ -171,8 +173,8 @@ async function setup() {
     const line = ++nextBeat + 100;
     h.ui.onReceiveNotification({
       jsonrpc: "2.0",
-      method: "ui/beat",
-      params: {
+      method: "ui/batch",
+      params: { beat: ++beatNumber,
         messages: [{ jsonrpc: "2.0", id: `picture-${line}`, method: "ui/write-image", params }],
         source: { uri: "file:///main.sd", range: { start: { line, character: 0 }, end: { line, character: 1 } } },
       },

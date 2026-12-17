@@ -10,7 +10,7 @@ import { type AssetsProgressParams } from "../../../../spark-engine/src/game/mod
 import { AssetCache } from "../assets/AssetCache";
 import { createDomAssetCacheDeps } from "../assets/domAssetCacheDeps";
 import { Manager } from "../Manager";
-import { pendingBeatImageSrcs } from "./UIManager";
+import { pendingBatchImageSrcs } from "./UIManager";
 
 export default class AssetManager extends Manager {
   protected _cache?: AssetCache;
@@ -81,7 +81,7 @@ export default class AssetManager extends Manager {
         }
       }
     }
-    for (const src of pendingBeatImageSrcs(overlay)) {
+    for (const src of pendingBatchImageSrcs(overlay)) {
       keys.add(src);
     }
     for (const key of this.app.audio?.playingKeys?.() ?? []) {

@@ -833,8 +833,9 @@ export abstract class FlowBase extends ParsedObject implements INamedContent {
       }
 
       if (!varDecl.isPropertyDeclaration) {
+        const shownName = varDecl.structDefinition?.key || varName;
         this.Error(
-          `Duplicate identifier \`${varName}\`. A ${varab.typeName.toLowerCase()} named \`${varName}\` already exists on ${
+          `Duplicate identifier \`${shownName}\`. A ${varab.typeName.toLowerCase()} named \`${shownName}\` already exists on ${
             varab.identifier?.debugMetadata ?? varab.debugMetadata
           }`,
           varDecl.identifier!.debugMetadata,

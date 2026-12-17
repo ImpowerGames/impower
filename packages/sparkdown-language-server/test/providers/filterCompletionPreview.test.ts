@@ -61,17 +61,17 @@ describe("provider · attribute completion preview (#474)", () => {
   test("reuses an existing ordered combination without adding another struct", async () => {
     const program = buildProgram();
     const name = "bunny_bruh:phone:look.down";
-    const declared: any = Object.freeze({ $type: "filtered_image", $name: name, image: Object.freeze({ $name: "bunny_bruh" }), attributes: Object.freeze(["phone", "look.down"]) });
-    program.context.filtered_image = { [name]: declared };
+    const declared: any = Object.freeze({ $type: "filteredimage", $name: name, image: Object.freeze({ $name: "bunny_bruh" }), attributes: Object.freeze(["phone", "look.down"]) });
+    program.context.filteredimage = { [name]: declared };
     const src = await previewSrc(itemNamed("[[bunny_bruh:phone:look.d|]]", program, "down"), program);
     expect(src).toContain("look-down");
-    expect(Object.keys(program.context.filtered_image)).toEqual([name]);
-    expect(program.context.filtered_image[name]).toBe(declared);
+    expect(Object.keys(program.context.filteredimage)).toEqual([name]);
+    expect(program.context.filteredimage[name]).toBe(declared);
   });
   test("does not declare an unaccepted candidate in the program", async () => {
     const program = buildProgram();
     await previewSrc(itemNamed("[[bunny_bruh:phone:look.d|]]", program, "down"), program);
-    expect(program.context.filtered_image).toBeUndefined();
+    expect(program.context.filteredimage).toBeUndefined();
   });
   test.each(["[[:look.d|]]", "((bark:look.d|))"])("offers no image attributes without an image vocabulary: %s", (source) => {
     expect(completionsAt(source, buildProgram()) ?? []).toEqual([]);

@@ -146,7 +146,7 @@ describe("the hover and the suggestion preview show the directive's own look on 
   });
 
   test("hovering an image named outside any directive keeps the preview a named look gets", async () => {
-    const head = 'define filtered_image.teeth {\n  image = image.bunny\n  attributes = { "mouth.teeth" }\n}\n\n';
+    const head = 'define filteredimage.teeth {\n  image = image.bunny\n  attributes = { "mouth.teeth" }\n}\n\n';
     const src = await hovered("  This is Bunny.", "image = image.bunny", head);
     expect(src).toContain("closed");
   });

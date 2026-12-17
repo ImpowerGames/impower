@@ -128,7 +128,7 @@ export function buildPreviewFixture({ beforeLines = 1300, thenLines = 1100 } = {
   files.set("scripts/characters.sd", CHARACTERS.map((c) => `define character.${c.id} {\n  name = "${c.name}"\n}\n`).join("\n"));
   files.set(
     "scripts/portraits.sd",
-    CHARACTERS.flatMap((c) => EXPRESSIONS.slice(0, 4).map((e) => `define filtered_image.${c.id}_${e}_gloved {\n  image = image.${c.id}_${e}\n  attributes = { "gloves" }\n}\n`)).join("\n"),
+    CHARACTERS.flatMap((c) => EXPRESSIONS.slice(0, 4).map((e) => `define filteredimage.${c.id}_${e}_gloved {\n  image = image.${c.id}_${e}\n  attributes = { "gloves" }\n}\n`)).join("\n"),
   );
   files.set("scripts/definitions.sd", DEFINITIONS);
   files.set("scripts/surface.sd", surfaceScript());
@@ -194,7 +194,7 @@ const DEFINITIONS = [
   '  height = "100%"',
   "}",
   "",
-  "define filtered_image.rival_calm_hatted {",
+  "define filteredimage.rival_calm_hatted {",
   "  image = image.rival_calm",
   '  attributes = { "hat" }',
   "}",

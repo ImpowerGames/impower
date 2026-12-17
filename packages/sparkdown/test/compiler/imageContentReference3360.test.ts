@@ -78,7 +78,7 @@ const missing = (source: string, files: File[] = []) => {
   }
 };
 
-const IMAGE_TYPES = ["filtered_image", "layered_image", "image"];
+const IMAGE_TYPES = ["filteredimage", "layeredimage", "image"];
 const picture = (name: string) => ({
   text: name,
   symbolIds: IMAGE_TYPES.map((type) => `${type}.${name}`),

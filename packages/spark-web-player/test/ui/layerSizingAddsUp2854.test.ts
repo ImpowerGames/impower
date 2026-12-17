@@ -27,7 +27,7 @@ define image.TOP {
   src = "${svg("#3a3")}"
 }
 
-define layered_image.STACK {
+define layeredimage.STACK {
   assets = { BASE, TOP }
 }
 
@@ -90,7 +90,7 @@ async function sizedFor(line: string) {
   void h.game.module.ui.image.write("portrait", beat.image!["portrait"]!, false);
   for (let i = 0; i < 10; i += 1) {
     await flushMicrotasks(10);
-    ui.flushPendingBeat();
+    ui.flushPendingBatch();
   }
   return { layers: layers.length, writes: writes.length, scale: Math.max(1, ...scales), sized: scales.length };
 }

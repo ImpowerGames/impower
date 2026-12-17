@@ -29,7 +29,7 @@ const context = (() => {
   return compiler.compile({ textDocument: { uri: MAIN } }).program!.context as any;
 })();
 
-const look = (...attributes: string[]) => ({ $type: "filtered_image", $name: "box", image: { $type: "layered_image", $name: "box" }, attributes });
+const look = (...attributes: string[]) => ({ $type: "filteredimage", $name: "box", image: { $type: "layeredimage", $name: "box" }, attributes });
 
 const change = (keyframes: Record<string, unknown>[]) => ({ method: "match", keyframes, timing: { trigger: "change" } });
 const RIM_IN = change([
@@ -52,7 +52,7 @@ const played = (morphs: Record<string, Record<string, unknown>>, shared: ChangeS
 
 describe("choosing a change morph for each changed group (#3063)", () => {
   test("a morph with no keyframes moves the rim alone, since the `badge` folder draws `header.off` with no `header.on`", () => {
-    expect(context.layered_image?.box).toBeDefined();
+    expect(context.layeredimage?.box).toBeDefined();
     expect(refsOf({ any: change([]) }).map((ref) => [ref.morphs, ref.groups])).toEqual([[["any"], ["rim"]]]);
   });
 

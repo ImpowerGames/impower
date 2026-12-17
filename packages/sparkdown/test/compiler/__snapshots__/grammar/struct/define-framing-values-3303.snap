@@ -62,8 +62,9 @@ sparkdown [0..59]
  │   │       │   │   │       │       │       │   └─ LuauDoubleQuotedString_begin_c1 [28..29]
  │   │       │   │   │       │       │       │       └─ PunctuationStringDoubleQuoteOpen [28..29]: "\""
  │   │       │   │   │       │       │       ├─ LuauDoubleQuotedString_content [29..32]
- │   │       │   │   │       │       │       │   ├─ Word [29..31]: "60"
- │   │       │   │   │       │       │       │   └─ Punctuation [31..32]: "%"
+ │   │       │   │   │       │       │       │   └─ UnitValue [29..32]
+ │   │       │   │   │       │       │       │       ├─ UnitValue_c1 [29..31]: "60"
+ │   │       │   │   │       │       │       │       └─ UnitValue_c2 [31..32]: "%"
  │   │       │   │   │       │       │       └─ LuauDoubleQuotedString_end [32..33]
  │   │       │   │   │       │       │           ├─ LuauDoubleQuotedString_end_c1 [32..33]
  │   │       │   │   │       │       │           │   └─ PunctuationStringDoubleQuoteClose [32..33]: "\""

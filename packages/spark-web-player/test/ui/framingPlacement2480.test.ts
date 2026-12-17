@@ -17,7 +17,7 @@ define image.WIDE {
   src = "https://example.com/wide.png"
 }
 
-define layered_image.STACK {
+define layeredimage.STACK {
   assets = { NARROW, WIDE }
 }
 

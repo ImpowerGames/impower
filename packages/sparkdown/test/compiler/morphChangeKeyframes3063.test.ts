@@ -171,7 +171,7 @@ describe("a change morph's keyframes name the change it plays on (#3063)", () =>
     } as any);
     const program = compiler.compile({ textDocument: { uri: URI } }).program;
     expect(program.diagnostics?.[URI] ?? []).toEqual([]);
-    const look = (rim: string, state: string) => ({ $type: "filtered_image", $name: "box", image: { $type: "image", $name: "box" }, attributes: [`rim.${rim}`, `constructor.${state}`] });
+    const look = (rim: string, state: string) => ({ $type: "filteredimage", $name: "box", image: { $type: "image", $name: "box" }, attributes: [`rim.${rim}`, `constructor.${state}`] });
     const refs = morphRefsForStruct(program.context, program.morphs, look("action", "on"), undefined, { struct: look("dialogue", "off") });
     expect(refs.map((ref) => [...ref.groups].sort())).toEqual([["constructor", "rim"]]);
   });
@@ -295,7 +295,7 @@ define morph.rim_in as base {
       morph("rim_change", "    (from) { rim { state = \"dialogue\" } }\n    (to) { rim { state = \"action\" } }\n").replace("  timing {", "  rest { rim { state = \"decorative\" } }\n  timing {"),
     );
     expect(diagnostics.filter((d) => d.message.includes("cannot move"))).toEqual([]);
-    const look = (state: string) => ({ $type: "filtered_image", $name: "box", image: { $type: "image", $name: "box" }, attributes: [`rim.${state}`] });
+    const look = (state: string) => ({ $type: "filteredimage", $name: "box", image: { $type: "image", $name: "box" }, attributes: [`rim.${state}`] });
     const refs = morphRefsForStruct(program.context, program.morphs, look("action"), undefined, { struct: look("dialogue") });
     expect(refs.map((ref) => ref.groups)).toEqual([["rim"]]);
   });

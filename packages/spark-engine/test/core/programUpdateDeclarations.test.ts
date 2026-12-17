@@ -193,7 +193,7 @@ describe("a game given a program that runs the same declarations (#1759)", () =>
     expect(second.contextRevision).not.toBe(first.contextRevision);
     expect(update(game, second).builds).toBe(0);
     expect(
-      context(game)["filtered_image"]?.["hero_worried:gloves"],
+      context(game)["filteredimage"]?.["hero_worried:gloves"],
     ).toBeDefined();
   });
 
@@ -478,5 +478,32 @@ describe("a game given a program that changes a declaration (#1759)", () => {
     expect(game.programStory.declarationsCarried === true).toBe(false);
     expect(game.programStory.stateIsPristine).toBe(true);
     check(game);
+  });
+
+  it("gives a define the new value of a function its initializer reads while the context revision stays put", () => {
+    const s = session(`store base_speed = 5
+
+function boost()
+  return 2
+end
+
+store boosted = boost()
+
+define config.pace {
+  speed = boosted
+}
+
+scene start
+  Line one.
+end
+`);
+    const first = s.compile();
+    const game = makeGame(first);
+    expect(context(game)["config"]?.["pace"]?.["speed"]).toBe(2);
+    const second = s.edit("return 2", "return 7");
+    expect(second.contextRevision).toBe(first.contextRevision);
+    expect(update(game, second).builds).toBe(1);
+    expect(context(game)["config"]?.["pace"]?.["speed"]).toBe(7);
+    expect(context(makeGame(second))["config"]?.["pace"]?.["speed"]).toBe(7);
   });
 });

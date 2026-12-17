@@ -133,10 +133,10 @@ const withImplicitLooks = (
     const [base, ...attributes] = name.split(":");
     if (
       attributes.length > 0 &&
-      !getContextEntry(context, "filtered_image", name)
+      !getContextEntry(context, "filteredimage", name)
     ) {
       looks[name] = {
-        $type: "filtered_image",
+        $type: "filteredimage",
         $name: name,
         image: { $name: base },
         attributes,
@@ -144,7 +144,7 @@ const withImplicitLooks = (
     }
   }
   return Object.keys(looks).length > 0
-    ? { ...context, filtered_image: { ...context["filtered_image"], ...looks } }
+    ? { ...context, filteredimage: { ...context["filteredimage"], ...looks } }
     : context;
 };
 

@@ -4280,7 +4280,7 @@ export class GamePlayerController {
   protected _displayWaiters = new Set<() => void>();
 
   protected _reports = new HeldReports({
-    beatWaiting: () => this._app?.ui?.beatWaiting === true,
+    batchWaiting: () => this._app?.ui?.batchWaiting === true,
     nextFrame: (run) => {
       if (window.requestAnimationFrame) {
         window.requestAnimationFrame(run);

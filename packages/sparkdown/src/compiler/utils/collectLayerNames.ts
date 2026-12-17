@@ -3,7 +3,7 @@ import { SPARKLE_KINDS, SPARKLE_NAMES, SPARKLE_TREE } from "../validators/inputT
 
 const MAX_DEPTH = 32;
 
-export const IMPLICIT_ELEMENT_NAMES: readonly string[] = ["foldout_label"];
+export const IMPLICIT_ELEMENT_NAMES: readonly string[] = ["foldoutlabel"];
 
 export const LAYER_STRUCT_TYPES = ["layout", "screen", "component"] as const;
 

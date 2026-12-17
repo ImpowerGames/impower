@@ -4,6 +4,7 @@
 
 export interface RuleDefinition {
   id?: string;
+  node?: string;
 
   name?: string;
   contentName?: string;

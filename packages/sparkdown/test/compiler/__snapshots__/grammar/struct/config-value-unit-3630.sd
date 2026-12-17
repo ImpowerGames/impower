@@ -1,0 +1,9 @@
+define animation.fade {
+  timing {
+    duration = "0.3s"
+  }
+}
+define style.card {
+  corner = "12px"
+  width = "50%"
+}

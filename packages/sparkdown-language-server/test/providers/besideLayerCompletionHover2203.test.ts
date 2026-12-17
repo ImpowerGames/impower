@@ -121,8 +121,8 @@ describe("completion offers a beside-layer picture's own options (#2203)", () =>
     expect(labels("[[show backdrop beach@night:@0]]")).toEqual(["clouds", "sky", "stars"]);
   });
 
-  it("offers the filtered picture's options inside a filtered_image's attributes", () => {
-    const text = 'define filtered_image.ava@party {\n  image = image.ava@night\n  attributes = { "@0" }\n}\n';
+  it("offers the filtered picture's options inside a filteredimage's attributes", () => {
+    const text = 'define filteredimage.ava@party {\n  image = image.ava@night\n  attributes = { "@0" }\n}\n';
     const compiled = compile(text.replace("@0", ""));
     expect(labels(text, undefined, compiled)).toEqual(["face", "happy"]);
   });
@@ -173,7 +173,7 @@ describe("hover lists the files a beside-layer picture is made from (#2203)", ()
   });
 
   it("lists the files on a define's image.ava@night", async () => {
-    const text = 'define filtered_image.ava@party {\n  image = image.ava@night\n}\n';
+    const text = 'define filteredimage.ava@party {\n  image = image.ava@night\n}\n';
     const documents = new SparkdownDocumentRegistry(["references"]);
     documents.set({ textDocument: { uri: MAIN, text, version: 1, languageId: "sparkdown" } });
     const hover = await getHover(documents.get(MAIN), documents.tree(MAIN), documents.annotations(MAIN), compile(text), undefined, { line: 1, character: 18 });
@@ -182,7 +182,7 @@ describe("hover lists the files a beside-layer picture is made from (#2203)", ()
 
   it("lists no files for a plain picture or a picture a define replaces", async () => {
     expect(listed(await hoverAt("[[office]]", 3))).toEqual([]);
-    const text = "[[ava:happy]]\n\ndefine layered_image.ava {\n  assets = { base = image.office }\n}\n";
+    const text = "[[ava:happy]]\n\ndefine layeredimage.ava {\n  assets = { base = image.office }\n}\n";
     expect(listed(await hoverAt(text, 3))).toEqual([]);
   });
 });

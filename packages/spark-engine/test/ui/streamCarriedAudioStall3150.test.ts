@@ -38,7 +38,7 @@ define audio.theme {
   src = "https://example.com/theme.wav"
 }
 
-define layered_audio.duo {
+define layeredaudio.duo {
   assets = { chime, bell }
 }
 
@@ -366,13 +366,13 @@ describe("a click that finishes a gathered stream run while music carried from a
     const h = await start({ carried: "  ((play ambient chime loop))", final: "  ((play ambient bell loop))" });
     const chime = holdChimeLoad(h);
     const audio = h.game.module.audio as any;
-    const update = audio.update.bind(audio);
+    const batch = audio.batch.bind(audio);
     const requests: string[][] = [];
-    vi.spyOn(audio, "update").mockImplementation((channel: any, updates: any, time: any) => {
+    vi.spyOn(audio, "batch").mockImplementation((channel: any, updates: any, time: any) => {
       if (channel === "ambient") {
         requests.push(updates.map((u: any) => u.control === "start" ? u.key ?? "" : u.control));
       }
-      return update(channel, updates, time);
+      return batch(channel, updates, time);
     });
     await clickToFinishRun(h);
     for (let count = 0; count < 4; count++) {
@@ -393,13 +393,13 @@ describe("a click that finishes a gathered stream run while music carried from a
   test("sends loaded carried audio and the final line's own audio on a channel as one request, carried first", async () => {
     const h = await start({ carried: "  ((play ambient chime loop))", final: "  ((play ambient bell loop))" });
     const audio = h.game.module.audio as any;
-    const update = audio.update.bind(audio);
+    const batch = audio.batch.bind(audio);
     const requests: string[][] = [];
-    vi.spyOn(audio, "update").mockImplementation((channel: any, updates: any, time: any) => {
+    vi.spyOn(audio, "batch").mockImplementation((channel: any, updates: any, time: any) => {
       if (channel === "ambient") {
         requests.push(updates.map((u: any) => u.control === "start" ? u.key ?? "" : u.control));
       }
-      return update(channel, updates, time);
+      return batch(channel, updates, time);
     });
     await finishRun(h);
     expect(requests).toHaveLength(1);

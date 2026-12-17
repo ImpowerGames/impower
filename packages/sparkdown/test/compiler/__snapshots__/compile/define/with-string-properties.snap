@@ -5,10 +5,11 @@
       "content": [
         {
           "type": "VariableAssignment",
-          "name": "$companion_O",
+          "name": "$character_O",
           "struct": {
             "type": "StructDefinition",
             "name": "O",
+            "kind": "character",
             "parent": "companion",
             "props": [
               {

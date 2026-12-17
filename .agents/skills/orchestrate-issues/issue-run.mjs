@@ -491,6 +491,7 @@ export function carriedRun(prev, { file, record, defaults }) {
   return {
     ...(prev.checkIn && { checkIn: { ...prev.checkIn, interval: spec.interval, cron: spec.cron, prompt: spec.prompt, command: spec.command, job: null, state: "recreate on this coordinator's runner", since: null, expires: null, instance: null, tracked: null } }),
     ...(prev.title && { title: prev.title }),
+    ...(prev.lostHosts?.length && { lostHosts: structuredClone(prev.lostHosts) }),
   };
 }
 
@@ -1981,16 +1982,27 @@ function reportContact(record, owner, defaults = readWriterDefaults()) {
 }
 const contactLine = (record, owner, defaults) => `Your coordinator is now session ${record.coordinator.session} on ${record.coordinator.host}, title ${JSON.stringify(record.title ?? null)}; send every further report, blocker and question using this contact instruction: ${reportContact(record, owner, defaults)}. This holds even if you set the rest of this message aside as a copy you already have.`;
 
+export function assertExtensionPublished(record, number, text) {
+  const quoted = (record.tickets[number]?.requests ?? []).flatMap((q) => [q.text, q.answer?.quoted]).filter((t) => typeof t === "string" && t).sort((a, b) => b.length - a.length);
+  const words = quoted.reduce((left, t) => left.split(t).join(" "), String(text ?? ""));
+  const limit = Math.max(0, ...[...words.matchAll(/\breviewRoundLimit\W{0,3}(?:(?:to|of|is)\s+)?(\d+)/gi)].map((m) => Number(m[1])));
+  if (limit <= 3) return;
+  const decisions = (record.tickets[number]?.checkpoints ?? []).filter((d) => d.state === "published" || d.state === "intent");
+  const latest = decisions.at(-1);
+  if (latest?.state === "published" && latest.kind === "extend" && latest.limit === limit) return;
+  throw new Error(`This message to #${number}'s writer sets reviewRoundLimit ${limit}, and the latest decision for #${number} is ${latest ? `${latest.id}, ${latest.kind}${latest.kind === "extend" ? ` to ${latest.limit}` : ""}, ${latest.state}` : "none"}, not a published extension to ${limit}. An extension past round 3 exists only as a published checkpoint decision: run review-checkpoint.mjs decide --kind extend, post it, record published, then send the writer the decision's text`);
+}
+
 function answerWords(number, r, { text, maintainerRequest }) {
   const relayed = r.relayed?.maintainerRequest;
   if (!relayed) {
     if (maintainerRequest) throw new Error(`Request ${r.id} was not relayed to the maintainer as a filed request; relay it with --maintainer-request first`);
     if (!text) throw new Error("--text must give the answer");
-    return text;
+    return { words: text };
   }
   if (!maintainerRequest || maintainerRequest.number !== relayed.number) throw new Error(`Request ${r.id} was relayed as maintainer request #${relayed.number}; answer it with --maintainer-request ${relayed.number}, whose recorded answer is the words sent, and give only your own instructions with --text`);
   const recorded = recordedAnswer(maintainerRequest, number, { what: `Answering request ${r.id}`, kinds: ["decision", "task"], fallback: true });
-  return text ? `${recorded.text}\nThe coordinator adds: ${text}` : recorded.text;
+  return { words: text ? `${recorded.text}\nThe coordinator adds: ${text}` : recorded.text, quoted: recorded.text };
 }
 
 export function answer(record, { ticket: number, request: id, text, retry = false, maintainerRequest }) {
@@ -1998,9 +2010,10 @@ export function answer(record, { ticket: number, request: id, text, retry = fals
   if (r.answer?.state === "delivered") throw new Error(`Request ${id} was already answered at ${r.answer.time}`);
   if (r.answer?.state === "intent" && !retry) throw new Error(`Answer ${r.answer.deliveryId} to request ${id} has no recorded outcome; settle it from the writer's transcript, or resend with --retry`);
   if (!r.answer && retry) throw new Error(`Request ${id} has no answer to retry`);
-  const words = retry ? r.answer.text : answerWords(number, r, { text, maintainerRequest });
+  const { words, quoted } = retry ? { words: r.answer.text, quoted: r.answer.quoted } : answerWords(number, r, { text, maintainerRequest });
+  if (!retry) assertExtensionPublished(record, number, text);
   const owner = ticketOf(record, number).owner, to = record.coordinator.session;
-  r.answer = { state: "intent", text: words, deliveryId: randomUUID().slice(0, 8), attempts: (r.answer?.attempts ?? 0) + 1, time: new Date().toISOString(), to };
+  r.answer = { state: "intent", text: words, ...(quoted && { quoted }), deliveryId: randomUUID().slice(0, 8), attempts: (r.answer?.attempts ?? 0) + 1, time: new Date().toISOString(), to };
   log(record, "answer-intent", { ticket: number, id, deliveryId: r.answer.deliveryId, attempt: r.answer.attempts });
   const contactNote = owner ? `\n${contactLine(record, owner)}` : "";
   return { message: `Answer to your request ${id}, which asked: "${r.text}" (delivery ${r.answer.deliveryId}):\n${words}\nIf you already received an answer to request ${id}, ignore this copy.${contactNote}` };
@@ -2434,6 +2447,7 @@ export function resumeWriter(file, { coordinator, expectRevision, ticket: number
     ).test(a));
     if (chosen) throw new Error(isAgy ? `The resume supplies --conversation with the conversation id the writer's stream names; drop ${chosen} from --arg` : `The resume supplies --resume with the session the writer's stream names; drop ${chosen} from --arg`);
     checkLaunchArgs(args, owner);
+    assertExtensionPublished(r, number, fs.readFileSync(prompt, "utf8"));
     const cwd = isAgy ? agyLaunchCwd(r, owner.worktree) : r.checkout;
     if (isAgy) assertAgyWorktreeHooks(cwd);
     const sessionId = owner.sessionId ?? streamSession(owner.handle.launchDir, "resume");

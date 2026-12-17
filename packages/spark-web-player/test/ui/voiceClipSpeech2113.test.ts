@@ -95,7 +95,7 @@ const makePage = (options: { running?: boolean } = {}) => {
       ui.onUpdate({ elapsedTime: elapsed } as any);
     },
     async play(updates: Record<string, unknown>[]) {
-      await audio.updateAudioPlayers({ channel: "voice", updates: updates as any });
+      await audio.batchAudioPlayers({ channel: "voice", updates: updates as any });
     },
     say(params: Record<string, unknown>) {
       ui.onReceiveNotification({ jsonrpc: "2.0", method: "morph/speech", params } as any);
@@ -289,7 +289,7 @@ describe("a line's voice clip drives the speaker's speech (#2113)", () => {
     const page = makePage();
     page.clip("a");
     page.clip("b");
-    void page.audio.updateAudioPlayers({
+    void page.audio.batchAudioPlayers({
       channel: "voice",
       updates: [{ control: "start", key: "a" }, { control: "await" }, { control: "start", key: "b" }] as any,
     });
@@ -315,7 +315,7 @@ describe("a line's voice clip drives the speaker's speech (#2113)", () => {
     const page = makePage();
     page.clip("a");
     page.clip("b");
-    void page.audio.updateAudioPlayers({
+    void page.audio.batchAudioPlayers({
       channel: "voice",
       updates: [{ control: "start", key: "a" }, { control: "await" }, { control: "start", key: "b" }] as any,
     });

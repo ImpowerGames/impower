@@ -862,7 +862,7 @@ describe("a replayed line resumes where a line never replayed has got to (#2787)
     expect(visible(h)).toBe(live);
   });
 
-  test("a line the line wait releases after a pause during its box's arrival leaves a replay showing the letters of a box never replayed (#2861)", async () => {
+  test("a line the beat wait releases after a pause during its box's arrival leaves a replay showing the letters of a box never replayed (#2861)", async () => {
     const h = createDOMHarness(
       source(`dialogue {
     if expanded then

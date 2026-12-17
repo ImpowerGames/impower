@@ -7,6 +7,8 @@ import UIManager from "../../src/app/managers/UIManager";
 import { MorphPlayback, type MorphLayer } from "../../src/app/morph/MorphPlayback";
 import { createStubApp, installJSDOM } from "./domTestHarness";
 
+let beatNumber = 0;
+
 vi.setConfig({ testTimeout: 60_000 });
 
 const cleanups: (() => void)[] = [];
@@ -217,8 +219,8 @@ describe("drawing ahead keeps to its budget, its layout and its owner (#2813)", 
     expect(t.playback.drawnAheadBytes()).toBe(100 * 100 * 4 * 3);
     t.ui.onReceiveNotification({
       jsonrpc: "2.0",
-      method: "ui/beat",
-      params: { messages: [{ jsonrpc: "2.0", id: "show", method: "ui/write-image", params: { target: "backdrop", instructions: [{ control: "show", content: both }], instant: true } }] },
+      method: "ui/batch",
+      params: { beat: ++beatNumber, messages: [{ jsonrpc: "2.0", id: "show", method: "ui/write-image", params: { target: "backdrop", instructions: [{ control: "show", content: both }], instant: true } }] },
     } as never);
     await until(() => t.layers().some((layer) => layer.forecast === undefined && layer.drawn), "the beat's picture");
     expect(t.requests).toHaveLength(2);
@@ -263,8 +265,8 @@ describe("drawing ahead keeps to its budget, its layout and its owner (#2813)", 
     const drawnAhead = t.requests.length;
     t.ui.onReceiveNotification({
       jsonrpc: "2.0",
-      method: "ui/beat",
-      params: { messages: [{ jsonrpc: "2.0", id: "show", method: "ui/write-image", params: { target: "backdrop", instructions: [{ control: "show", content }], instant: true } }] },
+      method: "ui/batch",
+      params: { beat: ++beatNumber, messages: [{ jsonrpc: "2.0", id: "show", method: "ui/write-image", params: { target: "backdrop", instructions: [{ control: "show", content }], instant: true } }] },
     } as never);
     await until(() => t.layers().some((layer) => layer.forecast === undefined && layer.drawn), "the beat's portrait");
     const shown = t.layers().find((layer) => layer.forecast === undefined)!;
@@ -533,8 +535,8 @@ describe("work on a portrait drawn ahead is not repeated for a drawing there is 
     t.state.room = t.low;
     t.ui.onReceiveNotification({
       jsonrpc: "2.0",
-      method: "ui/beat",
-      params: { messages: [{ jsonrpc: "2.0", id: "show", method: "ui/write-image", params: { target: "backdrop", instructions: [{ control: "show", content: picture("a0") }], instant: true } }] },
+      method: "ui/batch",
+      params: { beat: ++beatNumber, messages: [{ jsonrpc: "2.0", id: "show", method: "ui/write-image", params: { target: "backdrop", instructions: [{ control: "show", content: picture("a0") }], instant: true } }] },
     } as never);
     await until(() => t.layers().some((layer) => layer.forecast === undefined && layer.drawn), "the shown picture");
     const drawn = t.requests.length;

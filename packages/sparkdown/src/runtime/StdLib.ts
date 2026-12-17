@@ -1654,16 +1654,15 @@ const BUILTIN_ITERATORS: Record<string, IterStep> = {
     return { values: [new IntValue(i), v], nextCursor: new IntValue(i) };
   },
   instances: (state, cursor, scratch) => {
-    if (!(state instanceof ObjectValue)) return null;
-    const map = state.value as Map<string, AbstractValue> | null;
+    if (!(state instanceof ObjectValue) || !state.value) return null;
+    const map = instanceHome(state).value as Map<string, AbstractValue> | null;
     if (!map) return null;
     const atStart =
       cursor == null ||
       cursor instanceof NullValue ||
       (cursor as any).value === null;
     let keys: string[];
-    const memberKeys = () =>
-      Array.from(map.keys()).filter((k) => isDefineTable(map.get(k)));
+    const memberKeys = () => instanceKeys(state, map);
     if (scratch) {
       if (atStart || !scratch.has(ITER_KEY_SNAPSHOT)) {
         keys = memberKeys();
@@ -1691,16 +1690,15 @@ const BUILTIN_ITERATORS: Record<string, IterStep> = {
     };
   },
   iinstances: (state, cursor, scratch) => {
-    if (!(state instanceof ObjectValue)) return null;
-    const map = state.value as Map<string, AbstractValue> | null;
+    if (!(state instanceof ObjectValue) || !state.value) return null;
+    const map = instanceHome(state).value as Map<string, AbstractValue> | null;
     if (!map) return null;
     const atStart =
       cursor == null ||
       cursor instanceof NullValue ||
       (cursor as any).value === null;
     let keys: string[];
-    const memberKeys = () =>
-      Array.from(map.keys()).filter((k) => isDefineTable(map.get(k)));
+    const memberKeys = () => instanceKeys(state, map);
     if (scratch) {
       if (atStart || !scratch.has(ITER_KEY_SNAPSHOT)) {
         keys = memberKeys();
@@ -1856,29 +1854,42 @@ function isDefineTable(v: AbstractValue | null | undefined): v is ObjectValue {
   return metatableMap(v as AbstractValue)?.get(DEFINE_MARKER) != null;
 }
 
-function resolveParentType(
+function displacedTypeRoot(
   story: any,
   parentName: string,
   flat: ObjectValue,
-): ObjectValue {
+): ObjectValue | null {
   const flatMeta = metatableMap(flat);
   const flatParent = flatMeta?.get(DEFINE_PARENT_MARKER);
   if (flatParent == null || coerceString(flatParent) === "") {
-    return flat;
+    return null;
   }
   const displaced = story.state.variablesState.GetVariableWithName(
     `$${parentName}_${parentName}`,
   ) as AbstractValue | null;
   if (!(displaced instanceof ObjectValue)) {
-    return flat;
+    return null;
   }
   const rootMeta = metatableMap(displaced);
   if (
     coerceString(rootMeta?.get(DEFINE_MARKER) ?? null) !== parentName ||
     rootMeta?.get(DEFINE_PARENT_MARKER) != null
   ) {
+    return null;
+  }
+  return displaced;
+}
+
+function resolveParentType(
+  story: any,
+  parentName: string,
+  flat: ObjectValue,
+): ObjectValue {
+  const displaced = displacedTypeRoot(story, parentName, flat);
+  if (!displaced) {
     return flat;
   }
+  const rootMeta = metatableMap(displaced);
   if (rootMeta && !rootMeta.has("__index")) {
     writtenIn(story)(displaced.metatable);
     rootMeta.set("__index", flat);
@@ -1959,6 +1970,29 @@ function chainReaches(start: ObjectValue, target: ObjectValue): boolean {
   return false;
 }
 
+function instanceHome(type: ObjectValue): ObjectValue {
+  const chain = defineChain(type);
+  return chain[chain.length - 1]!;
+}
+
+function instanceKeys(
+  type: ObjectValue,
+  home: Map<string, AbstractValue>,
+): string[] {
+  const keys: string[] = [];
+  const root = home === type.value;
+  for (const [key, member] of home) {
+    if (
+      isDefineTable(member) &&
+      member !== type &&
+      (root || chainReaches(member, type))
+    ) {
+      keys.push(key);
+    }
+  }
+  return keys;
+}
+
 function linkStructuralParent(
   child: ObjectValue,
   parent: ObjectValue,
@@ -1992,6 +2026,21 @@ function copyStructuralStoreDefaults(
   }
 }
 
+function waitForStructuralParent(
+  typeTable: ObjectValue,
+  parentName: string,
+  child: ObjectValue,
+): void {
+  let waiting = pendingStructuralParents.get(typeTable);
+  if (!waiting) {
+    waiting = new Map();
+    pendingStructuralParents.set(typeTable, waiting);
+  }
+  const children = waiting.get(parentName) ?? [];
+  children.push(child);
+  waiting.set(parentName, children);
+}
+
 function linkWaitingStructuralChildren(
   typeTable: ObjectValue,
   name: string,
@@ -2007,6 +2056,75 @@ function linkWaitingStructuralChildren(
       copyStructuralStoreDefaults(child, written);
     }
   }
+}
+
+function typeTableNamed(story: any, name: string): ObjectValue | null {
+  const flat = story.state.variablesState.GetVariableWithName(
+    name,
+  ) as AbstractValue | null;
+  if (!isDefineTable(flat)) return null;
+  return displacedTypeRoot(story, name, flat) ?? flat;
+}
+
+function configParentIn(
+  story: any,
+  typeTable: ObjectValue,
+  parentName: string,
+  child: ObjectValue,
+): ObjectValue | null {
+  const own = coerceString(metatableMap(child)?.get(DEFINE_MARKER) ?? null) === parentName;
+  const seen = new Set<ObjectValue>();
+  const queue = [typeTable];
+  for (let i = 0; i < queue.length; i += 1) {
+    const table = queue[i]!;
+    if (seen.has(table)) continue;
+    seen.add(table);
+    const member = own && table === typeTable ? null : (table.value!.get(parentName) ?? null);
+    if (isDefineTable(member) && member !== child) return member;
+    for (const [key, entry] of table.value!) {
+      if (key === "style" || !isDefineTable(entry)) continue;
+      const subtype = typeTableNamed(story, key);
+      if (subtype && !seen.has(subtype)) queue.push(subtype);
+    }
+  }
+  return null;
+}
+
+interface WaitingConfigChild {
+  typeName: string;
+  typeTable: ObjectValue;
+  parentName: string;
+  child: ObjectValue;
+}
+
+const pendingConfigParents = new WeakMap<object, WaitingConfigChild[]>();
+
+function waitForConfigParent(
+  story: any,
+  typeName: string,
+  typeTable: ObjectValue,
+  parentName: string,
+  child: ObjectValue,
+): void {
+  const waiting = pendingConfigParents.get(story) ?? [];
+  waiting.push({ typeName, typeTable, parentName, child });
+  pendingConfigParents.set(story, waiting);
+}
+
+function linkWaitingConfigChildren(story: any, written: Written): void {
+  const waiting = pendingConfigParents.get(story);
+  if (!waiting || waiting.length === 0) return;
+  const still: WaitingConfigChild[] = [];
+  for (const entry of waiting) {
+    if (typeTableNamed(story, entry.typeName) !== entry.typeTable) continue;
+    const parent = configParentIn(story, entry.typeTable, entry.parentName, entry.child);
+    if (!parent) {
+      still.push(entry);
+    } else if (linkStructuralParent(entry.child, parent, written)) {
+      copyStructuralStoreDefaults(entry.child, written);
+    }
+  }
+  pendingConfigParents.set(story, still);
 }
 
 function isRootTypeTable(v: AbstractValue | null, name: string): boolean {
@@ -3724,38 +3842,39 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
     }
     return inst;
   },
-  "__def": (story, [tableArg, nameArg, parentArg]) => {
+  "__def": (story, [tableArg, nameArg, kindArg, parentArg]) => {
     if (!(tableArg instanceof ObjectValue)) return tableArg ?? null;
     const table = tableArg;
     const name = coerceString(nameArg) ?? "";
+    const kindName = coerceString(kindArg) ?? "";
     const parentName = coerceString(parentArg) ?? "";
 
     const mt = new Map<string, AbstractValue>();
     mt.set(DEFINE_MARKER, new StringValue(name));
-    if (parentName) mt.set(DEFINE_PARENT_MARKER, new StringValue(parentName));
+    if (kindName) mt.set(DEFINE_PARENT_MARKER, new StringValue(kindName));
 
-    let parent: ObjectValue | null = null;
-    if (parentName) {
+    let kind: ObjectValue | null = null;
+    if (kindName) {
       const existing = story.state.variablesState.GetVariableWithName(
-        parentName,
+        kindName,
       ) as AbstractValue | null;
       if (existing instanceof ObjectValue) {
-        parent = resolveParentType(story, parentName, existing);
+        kind = resolveParentType(story, kindName, existing);
       } else {
-        parent = new ObjectValue(new Map<string, AbstractValue>());
-        const pmt = new Map<string, AbstractValue>();
-        pmt.set(DEFINE_MARKER, new StringValue(parentName));
-        parent.metatable = new ObjectValue(pmt);
-        story.state.variablesState.SetGlobal(parentName, parent);
+        kind = new ObjectValue(new Map<string, AbstractValue>());
+        const kmt = new Map<string, AbstractValue>();
+        kmt.set(DEFINE_MARKER, new StringValue(kindName));
+        kind.metatable = new ObjectValue(kmt);
+        story.state.variablesState.SetGlobal(kindName, kind);
       }
-      mt.set("__index", parent);
+      mt.set("__index", kind);
     }
     const written = writtenIn(story);
     written(table);
     table.metatable = new ObjectValue(mt);
 
-    if (parent) {
-      const replaced = parent.value!.get(name);
+    if (kind) {
+      const replaced = kind.value!.get(name);
       if (
         replaced instanceof ObjectValue &&
         replaced !== table &&
@@ -3764,15 +3883,19 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
       ) {
         fillMissingEntries(table, replaced, written, new Set([table]));
       }
-      const chain = defineChain(parent);
-      copyStoreDefaults(chain, table, written);
-      for (const level of chain) {
-        written(level);
-        level.value!.set(name, table);
+      if (parentName) {
+        const parent = kind.value!.get(parentName) ?? null;
+        if (isDefineTable(parent) && parent !== table) {
+          linkStructuralParent(table, parent, written);
+        } else {
+          waitForStructuralParent(kind, parentName, table);
+        }
       }
-      for (const level of chain) {
-        linkWaitingStructuralChildren(level, name, table, written);
-      }
+      copyStructuralStoreDefaults(table, written);
+      written(kind);
+      kind.value!.set(name, table);
+      linkWaitingStructuralChildren(kind, name, table, written);
+      linkWaitingConfigChildren(story, written);
     } else if (name) {
       const merged = mergeIntoRootTable(story, name, table, written);
       if (merged) return merged;
@@ -3809,18 +3932,11 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
     table.metatable = new ObjectValue(mt);
 
     if (parentName) {
-      const member = typeTable.value!.get(parentName) ?? null;
-      if (isDefineTable(member) && member !== table) {
+      const member = configParentIn(story, typeTable, parentName, table);
+      if (member) {
         linkStructuralParent(table, member, written);
       } else {
-        let waiting = pendingStructuralParents.get(typeTable);
-        if (!waiting) {
-          waiting = new Map();
-          pendingStructuralParents.set(typeTable, waiting);
-        }
-        const children = waiting.get(parentName) ?? [];
-        children.push(table);
-        waiting.set(parentName, children);
+        waitForConfigParent(story, typeName, typeTable, parentName, table);
       }
     }
     const replaced = typeTable.value!.get(name);
@@ -3839,6 +3955,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
       level.value!.set(name, table);
     }
     linkWaitingStructuralChildren(typeTable, name, table, written);
+    linkWaitingConfigChildren(story, written);
     return table;
   },
   "__adjust_iter": (story, [fRaw, s, c]) => {

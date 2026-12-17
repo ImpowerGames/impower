@@ -147,16 +147,16 @@ const layers = (root: string, ext: string) =>
 describe("planPreviewCompileHint (#3499)", () => {
   const planned = (before: string, after: string, files: File[]) => {
     const canonical = compile(scene(before), 1, files);
-    const context = JSON.stringify(canonical.context!["filtered_image"]);
+    const context = JSON.stringify(canonical.context!["filteredimage"]);
     const hint = planPreviewCompileHint(canonical, [`  ${after}`], false);
-    expect(JSON.stringify(canonical.context!["filtered_image"])).toBe(context);
+    expect(JSON.stringify(canonical.context!["filteredimage"])).toBe(context);
     const edited = compile(scene(after), 2, files);
     const names = edited.sceneAssets!["A"]!.beats.flatMap((b) => b.image ?? []);
     const game = new Game({ program: edited } as any);
     return {
       hint,
       engine: game.module.assets.resolveImageItems(names),
-      known: names.every((name) => name in (canonical.context!["filtered_image"] ?? {})),
+      known: names.every((name) => name in (canonical.context!["filteredimage"] ?? {})),
     };
   };
 
@@ -303,7 +303,7 @@ end
   });
 
   it("asks for the filtered variant the engine resolves, query string and all", () => {
-    const story = `define filtered_image.dim {
+    const story = `define filteredimage.dim {
   image = hall
   attributes = { "glow" }
 }
