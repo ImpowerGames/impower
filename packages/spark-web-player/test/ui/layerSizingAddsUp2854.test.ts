@@ -75,7 +75,7 @@ async function sizedFor(line: string) {
   const writeImage = ui.writeImage.bind(ui);
   ui.writeImage = (target: string, instructions: WriteImageInstruction[], ...rest: unknown[]) => {
     for (const instruction of instructions) {
-      scales.push(ui.pictureReach(target, instruction).scale);
+      scales.push(ui.pictureReach(target, instruction, instructions).scale);
     }
     return writeImage(target, instructions, ...rest);
   };
