@@ -76,7 +76,7 @@ export interface PictureCanvasContext {
 
 export type PictureCanvasFactory = (canvas: HTMLCanvasElement) => PictureCanvasContext | null | undefined;
 
-export type OutlineEncoder = (canvas: HTMLCanvasElement) => Promise<{ url: string; release(): void } | undefined>;
+export type OutlineEncoder = (canvas: HTMLCanvasElement) => Promise<{ url: string; image?: HTMLImageElement; release(): void } | undefined>;
 
 function outlineWorker(scope: { onmessage: ((event: MessageEvent) => void) | null; postMessage(message: unknown): void }) {
   scope.onmessage = async (event: MessageEvent) => {
@@ -217,8 +217,8 @@ export const browserOutlineEncoder: OutlineEncoder = async (canvas) => {
       : null);
   if (!blob) return undefined;
   const url = urls.createObjectURL(blob);
-  await decodeImage(doc, url);
-  return { url, release: () => urls.revokeObjectURL(url) };
+  const image = await decodeImage(doc, url);
+  return { url, image, release: () => urls.revokeObjectURL(url) };
 };
 
 export interface Hold {
@@ -262,6 +262,7 @@ interface Outline {
   holders: Holders;
   ready: Promise<string | undefined>;
   url?: string;
+  image?: HTMLImageElement;
   release?: () => void;
   distance?: number;
   stale?: boolean;
@@ -922,6 +923,7 @@ export class MorphPlayback {
             return undefined;
           }
           outline.url = encoded.url;
+          outline.image = encoded.image;
           outline.release = encoded.release;
           return encoded.url;
         });
@@ -951,6 +953,7 @@ export class MorphPlayback {
     outline.release?.();
     outline.release = undefined;
     outline.url = undefined;
+    outline.image = undefined;
   }
 
   protected trimOutlines() {
@@ -1780,13 +1783,14 @@ function inNextTask(view: (Window & typeof globalThis) | null, run: () => void) 
   port2.postMessage(null);
 }
 
-async function decodeImage(doc: Document, url: string): Promise<void> {
+async function decodeImage(doc: Document, url: string): Promise<HTMLImageElement | undefined> {
   const Img = doc.defaultView?.Image;
-  if (!Img) return;
+  if (!Img) return undefined;
   const img = new Img();
   img.crossOrigin = "anonymous";
   img.src = url;
   if (typeof img.decode === "function") await img.decode().catch(() => undefined);
+  return img;
 }
 
 export class MorphLayer {
