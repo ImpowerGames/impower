@@ -11427,6 +11427,9 @@
           "include": "#ConfigValueFunction"
         },
         {
+          "include": "#ConfigValueFunctionParameters"
+        },
+        {
           "include": "#UnitValue"
         },
         {

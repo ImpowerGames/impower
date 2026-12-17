@@ -6664,6 +6664,7 @@ repository:
       - { include: "#Separator" }
       - { include: "#Color" }
       - { include: "#ConfigValueFunction" }
+      - { include: "#ConfigValueFunctionParameters" }
       - { include: "#UnitValue" }
       - { include: "#NumberLiteral" }
       - { include: "#PunctuationComma" }

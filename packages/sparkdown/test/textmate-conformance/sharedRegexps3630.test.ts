@@ -24,13 +24,33 @@ describe("matchers of the same pattern share its compiled regex (I-3630)", () =>
     expect(compiled(resolved)).not.toBe(compiled(plain));
   });
 
+  test("the line-end form of an end pattern whose back-references hold captured text compiles a regex of its own", () => {
+    const lineEndOf = (matcher: RegExpMatcher) =>
+      (matcher as unknown as { atLineEnd(): RegExpMatcher }).atLineEnd();
+    const resolved = new RegExpMatcher("^(?!\\1)|x");
+    resolved.backReferences = ["", "  "];
+    const lineEnd = lineEndOf(resolved);
+    expect(lineEnd).not.toBe(resolved);
+    const plainTwin = new RegExpMatcher((lineEnd as unknown as { _pattern: string })._pattern);
+    lineEnd.match("ab\n", 0);
+    plainTwin.match("ab\n", 0);
+    expect(compiled(lineEnd)).toBeDefined();
+    expect(compiled(lineEnd)).not.toBe(compiled(plainTwin));
+    const shared = new RegExpMatcher("^(?=y)|x");
+    const sharedLineEnd = lineEndOf(shared);
+    const sharedTwin = new RegExpMatcher((sharedLineEnd as unknown as { _pattern: string })._pattern);
+    sharedLineEnd.match("ab\n", 0);
+    sharedTwin.match("ab\n", 0);
+    expect(compiled(sharedLineEnd)).toBe(compiled(sharedTwin));
+  });
+
   test("a config body's variant rules run the regexes their originals compiled", () => {
     const parser = new TextmateGrammarParser(structuredClone(grammar) as never);
     parser.parse('define style.card {\n  corner = "12px"\n}\ndefine character.hero {\n  name = "Hero"\n}\n');
     const rules = (parser.grammar as unknown as { repositories: Map<unknown, { map: Map<string, any> }> }).repositories;
     const byId = new Map<string, any>();
     for (const repository of rules.values()) for (const [id, rule] of repository.map) byId.set(id, rule);
-    const pairs = [
+    const pairs: [string, string][] = [
       ["LuauConfigPropertyDefinition_begin", "LuauPropertyDefinition_begin"],
       ["LuauConfigPropertyDefinition_end", "LuauPropertyDefinition_end"],
       ["LuauConfigVariableAssignment_begin", "LuauVariableAssignment_begin"],

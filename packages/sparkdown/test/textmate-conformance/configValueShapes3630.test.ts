@@ -1,3 +1,4 @@
+import { TextmateGrammarParser } from "@impower/textmate-grammar-tree/src/tree/classes/TextmateGrammarParser";
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import grammar from "../../language/sparkdown.language-grammar.json";
@@ -166,6 +167,21 @@ describe("a quoted value in a config kind's body is coloured by its shape (I-363
         expect(scopes[i]!.split(" ").filter((scope) => SHAPE_SCOPES.includes(scope)), `${kind} at ${i}`).toEqual([]);
       }
     }
+  });
+
+  test("parentheses nested inside a call's arguments balance, and the call reads to its own `)`", async () => {
+    const value = `"calc((100% - 12px) / 2)"`;
+    const text = ["define style.box {", `  width = ${value}`, '  corner = "12px"', "}", ""].join("\n");
+    const scopes = await bothEngines(text);
+    const start = text.indexOf(value);
+    expect(at(text, scopes, value, 1)).toContain(FUNCTION_NAME);
+    expect(scopes[start + value.indexOf("/")]!.split(" ")).toContain("keyword.other.calc.operator.sd");
+    expect(scopes[start + value.length - 2]!.split(" ")).toContain("punctuation.definition.template-expression.end.sd");
+    expect(at(text, scopes, `100%`, 3)).toContain(UNIT);
+    const tree = new TextmateGrammarParser(structuredClone(grammar) as never).parse(text);
+    const cursor = tree.cursor();
+    do expect(cursor.name).not.toMatch(/^(?:unrecognized|incomplete)$|ERROR/);
+    while (cursor.next());
   });
 
   test("an escaped quote inside a call's arguments stays inside its string", async () => {

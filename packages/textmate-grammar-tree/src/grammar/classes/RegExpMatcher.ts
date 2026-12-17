@@ -537,6 +537,8 @@ export class RegExpMatcher implements Matcher {
 
   declare private astralMatcher: RegExpMatcher | undefined;
 
+  private sharesCompiled = true;
+
   constructor(pattern: string, flags = "muy", escapes?: UnicodeEscapes) {
     this._pattern = pattern;
     this._source = pattern;
@@ -549,7 +551,8 @@ export class RegExpMatcher implements Matcher {
     this.compiledSource = source;
     this.anchoredByPosition.clear();
     this.leadingAnchoredRegexp = undefined;
-    const build = source === this._pattern ? compileShared : compile;
+    const build =
+      this.sharesCompiled && source === this._pattern ? compileShared : compile;
     if (!this.hasAnchor) {
       this.compiled = build(source, this.compileFlags, this.escapes);
       return;
@@ -595,6 +598,7 @@ export class RegExpMatcher implements Matcher {
             this._flags,
             fullEscapes(),
           ));
+    matcher.sharesCompiled = this.sharesCompiled;
     if (matcher._source !== this._source) {
       matcher.backReferences = this._backReferences;
     }
@@ -628,10 +632,13 @@ export class RegExpMatcher implements Matcher {
     if (this.lineEndSource !== this._source) {
       this.lineEndSource = this._source;
       const pattern = resolveLineStart(this._source);
-      this.lineEndMatcher =
-        pattern == null
-          ? this
-          : new RegExpMatcher(pattern, this._flags, this.escapes);
+      if (pattern == null) {
+        this.lineEndMatcher = this;
+      } else {
+        this.lineEndMatcher = new RegExpMatcher(pattern, this._flags, this.escapes);
+        this.lineEndMatcher.sharesCompiled =
+          this.sharesCompiled && this._source === this._pattern;
+      }
     }
     return this.lineEndMatcher;
   }
