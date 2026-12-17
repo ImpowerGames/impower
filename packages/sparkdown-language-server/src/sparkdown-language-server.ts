@@ -155,6 +155,9 @@ try {
 
   connection.onShutdown(() => workspace.stopMorphBakes());
   connection.onExit(() => workspace.stopMorphBakes());
+  if (typeof self.addEventListener === "function") {
+    self.addEventListener("message", (event) => workspace.receiveMessage(event.data));
+  }
 
   connection.onInitialized(async () => {
     const settings = await connection.workspace.getConfiguration("sparkdown");
@@ -210,7 +213,7 @@ try {
 
   connection.onDocumentColor(async (params) => {
     const uri = params.textDocument.uri;
-    const program = await workspace.currentProgram(uri);
+    const program = await workspace.currentProgram(uri, { debounced: true });
     const document = workspace.document(uri);
     const annotations = workspace.annotations(uri);
     const result = profiled("lsp: onDocumentColor", uri, () =>

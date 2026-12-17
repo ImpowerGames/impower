@@ -127,6 +127,8 @@ const UI_DECLARATION_KEYWORDS: [SparkdownNodeName, string][] = [
 ];
 const UI_DECLARATION_NODES = nodeNameSet(UI_DECLARATION_KEYWORDS.map(([name]) => name));
 const DEFINE_NODES = nodeNameSet(["LuauDefine"]);
+const isStructMap = (value: unknown): value is Record<string, any> =>
+  value != null && typeof value === "object" && !Array.isArray(value);
 const UI_SPAN_KEYWORDS = [...UI_DECLARATION_KEYWORDS.map(([, keyword]) => keyword), "define"];
 const UI_DEFINE_TYPES = new Set(["config", "color"]);
 const VALIDATION_ANNOTATORS = ["references", "validations"] as const;
@@ -763,6 +765,10 @@ export class SparkdownCompiler {
         this._config.useBuiltinsPrelude === true &&
         getPreludeTypeNames().has(name),
     },
+    builtinDefault: (type) =>
+      this._config.useBuiltinsPrelude === true
+        ? getContextEntry(getCompiledPrelude().context, type, "$default")
+        : undefined,
   };
   protected _chunkStore?: ChunkStore;
   protected _placedBy = new WeakMap<ParsedObject, object>();
@@ -4998,11 +5004,13 @@ export class SparkdownCompiler {
         }
         spellings.set(spelling, [k]);
       }
-      setStructField(
-        result,
-        k,
-        inherited !== null ? this.inheritDefaults(base[inherited], v, styled) : v,
-      );
+      const bv = inherited !== null ? base[inherited] : undefined;
+      if (isStructMap(bv) && isStructMap(v)) {
+        delete result[k];
+        setStructField(result, k, this.inheritDefaults(bv, v, styled));
+      } else {
+        setStructField(result, k, v);
+      }
     }
     this.yieldSchemeVariants(base, override, result);
     return result;

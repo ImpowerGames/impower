@@ -48,6 +48,7 @@ import { getCodeActions, getDiagnosticActions, type ActionableDiagnostic } from 
 import { diffDirtyRange } from "../utils/providers/getFormatDirtyRange";
 import { getTodoNotes } from "../utils/providers/getTodoNotes";
 import { moveDiagnostics } from "../utils/movedDiagnostics";
+import { nextTask } from "../utils/nextTask";
 import {
   type CodeAction,
   type CodeActionParams,
@@ -410,9 +411,14 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     contentChanges: SparkdownDocumentContentChangeEvent[];
   }) {
     const applied = this._documents.update(params);
+    if ((this.receivedVersions.get(params.textDocument.uri) ?? -Infinity) <= params.textDocument.version) {
+      this.receivedVersions.delete(params.textDocument.uri);
+    }
     this.scheduleLuauDocument(params.textDocument.uri);
     if (applied) {
       this.editFastTier(params.textDocument.uri, params.textDocument.version, params.contentChanges);
+    } else if (this.fastTierSkips.has(params.textDocument.uri) && !this.newerChangeWaiting(params.textDocument.uri)) {
+      this.scheduleFastTierPublish(params.textDocument.uri);
     }
   }
 
@@ -864,29 +870,120 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     return (this._fastTierPublishes ??= new Map());
   }
 
+  protected _receivedVersions?: Map<string, number>;
+
+  protected get receivedVersions(): Map<string, number> {
+    return (this._receivedVersions ??= new Map());
+  }
+
+  protected _fastTierSkips?: Map<string, number>;
+
+  protected get fastTierSkips(): Map<string, number> {
+    return (this._fastTierSkips ??= new Map());
+  }
+
   protected static readonly FAST_TIER_EDITS = 512;
 
   protected static readonly FAST_TIER_DELAY = 5;
 
+  protected static readonly FAST_TIER_SKIPS = 2;
+
+  receiveMessage(message: unknown) {
+    const { method, params } = (message ?? {}) as {
+      method?: string;
+      params?: { textDocument?: { uri?: string; version?: number }; contentChanges?: unknown[] };
+    };
+    const uri = params?.textDocument?.uri;
+    const version = params?.textDocument?.version;
+    if (method !== "textDocument/didChange" || uri === undefined || version === undefined || !params?.contentChanges?.length) {
+      return;
+    }
+    if (version > (this.receivedVersions.get(uri) ?? -Infinity)) {
+      this.receivedVersions.set(uri, version);
+    }
+  }
+
+  protected newerChangeWaiting(uri: string): boolean {
+    const document = this._documents.get(uri);
+    const received = this.receivedVersions.get(uri);
+    return document !== undefined && received !== undefined && received > document.version;
+  }
+
   protected static readonly FAST_TIER_WARM_DELAY = 200;
 
-  protected _fastTierWarmups?: Map<string, ReturnType<typeof setTimeout>>;
+  protected static readonly FAST_TIER_WARM_SLICE = 8;
 
-  protected get fastTierWarmups(): Map<string, ReturnType<typeof setTimeout>> {
+  protected _fastTierWarmups?: Map<string, () => void>;
+
+  protected get fastTierWarmups(): Map<string, () => void> {
     return (this._fastTierWarmups ??= new Map());
+  }
+
+  protected _fastTierWarmPublishes?: Set<string>;
+
+  protected get fastTierWarmPublishes(): Set<string> {
+    return (this._fastTierWarmPublishes ??= new Set());
   }
 
   protected warmFastTier(uri: string) {
     if (!this.tracksFastTier(uri) || this._fastTier.isReady(uri) || this.fastTierWarmups.has(uri)) {
       return;
     }
-    this.fastTierWarmups.set(
+    this.scheduleFastTierWarmup(
       uri,
-      setTimeout(() => {
-        this.fastTierWarmups.delete(uri);
-        this._fastTier.diagnostics(uri);
-      }, SparkdownLanguageServerWorkspace.FAST_TIER_WARM_DELAY),
+      this._fastTier.isWarming(uri) ? 0 : SparkdownLanguageServerWorkspace.FAST_TIER_WARM_DELAY,
+      () => this.warmFastTierSlice(uri),
     );
+  }
+
+  protected scheduleFastTierWarmup(uri: string, delay: number, step: () => void) {
+    let cancelled = false;
+    const run = () => {
+      if (!cancelled) {
+        this.fastTierWarmups.delete(uri);
+        step();
+      }
+    };
+    if (delay > 0) {
+      const timer = setTimeout(run, delay);
+      this.fastTierWarmups.set(uri, () => {
+        cancelled = true;
+        clearTimeout(timer);
+      });
+    } else {
+      nextTask(run);
+      this.fastTierWarmups.set(uri, () => {
+        cancelled = true;
+      });
+    }
+  }
+
+  protected cancelFastTierWarmup(uri: string) {
+    this.fastTierWarmups.get(uri)?.();
+    this.fastTierWarmups.delete(uri);
+  }
+
+  protected warmFastTierSlice(uri: string) {
+    if (!this.tracksFastTier(uri)) {
+      return;
+    }
+    if (this._fastTier.isReady(uri)) {
+      if (this.fastTierWarmPublishes.delete(uri)) {
+        this.publishFastTier(uri);
+      }
+      return;
+    }
+    const started = performance.now();
+    const lowered = this._fastTier.warm(uri, () => performance.now() - started < SparkdownLanguageServerWorkspace.FAST_TIER_WARM_SLICE);
+    this.scheduleFastTierWarmup(uri, 0, () => (lowered ? this.finishFastTierWarmup(uri) : this.warmFastTierSlice(uri)));
+  }
+
+  protected finishFastTierWarmup(uri: string) {
+    if (this.fastTierWarmPublishes.delete(uri)) {
+      this.publishFastTier(uri);
+    } else if (this.tracksFastTier(uri)) {
+      this._fastTier.diagnostics(uri);
+    }
   }
 
   protected tracksFastTier(uri: string): boolean {
@@ -968,14 +1065,16 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
   protected cancelFastTierPublish(uri: string) {
     clearTimeout(this.fastTierPublishes.get(uri));
     this.fastTierPublishes.delete(uri);
+    this.fastTierWarmPublishes.delete(uri);
   }
 
   protected closeFastTier(uri: string) {
     this.cancelFastTierPublish(uri);
-    clearTimeout(this.fastTierWarmups.get(uri));
-    this.fastTierWarmups.delete(uri);
+    this.cancelFastTierWarmup(uri);
     this.fastTierEdits.delete(uri);
     this.projectBaselines.delete(uri);
+    this.receivedVersions.delete(uri);
+    this.fastTierSkips.delete(uri);
   }
 
   protected editFastTier(uri: string, version: number, changes: SparkdownDocumentContentChangeEvent[]) {
@@ -1084,6 +1183,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
         return;
       }
       this.cancelFastTierPublish(uri);
+      this.fastTierSkips.delete(uri);
     }
     this.publishDiagnostics(uri, this.getDiagnostics(program, uri), owner, program);
   }
@@ -1150,6 +1250,17 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     if (!document) {
       return;
     }
+    if (this._fastTier.isWarming(uri)) {
+      this.fastTierWarmPublishes.add(uri);
+      this.warmFastTier(uri);
+      return;
+    }
+    const skips = this.fastTierSkips.get(uri) ?? 0;
+    if (this.newerChangeWaiting(uri) && skips < SparkdownLanguageServerWorkspace.FAST_TIER_SKIPS) {
+      this.fastTierSkips.set(uri, skips + 1);
+      return;
+    }
+    this.fastTierSkips.delete(uri);
     profile("start", this._profilerId, "fastTierDiagnostics", uri);
     const fast = this._fastTier.diagnostics(uri)!;
     const baseline = this.projectBaselines.get(uri);

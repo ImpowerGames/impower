@@ -20,11 +20,16 @@ import {
 const STYLE_PROPS_GUIDE =
   "https://github.com/ImpowerGames/impower/blob/main/packages/sparkdown/docs/guide/StyleProps.md#image";
 
-export const STYLE_IMAGE_DOCUMENTATION = [
-  "`image` sets the picture this element's `image` shows, written as a script line writes it: a picture's name, then a colon and an option for each thing to set (`ui_box:shape.action`), a named look, or `none`.",
-  "The last block that holds wins. A change to other options of the same picture plays the change morphs that fit, a change to a different picture replaces it at once, and a picture that appears shows its state with no motion. A script line's picture in the element stays until the style next writes.",
-  `[The \`image\` property](${STYLE_PROPS_GUIDE})`,
-].join("\n\n");
+const styleImageDocumentation = (example: string, none: string) =>
+  [
+    `\`image\` sets the picture this element's \`image\` shows, written as a script line writes it: a picture's name, then a colon and an option for each thing to set (\`${example}\`), a named look, or \`${none}\`.`,
+    "The last block that holds wins. A change to other options of the same picture plays the change morphs that fit, a change to a different picture replaces it at once, and a picture that appears shows its state with no motion. A script line's picture in the element stays until the style next writes.",
+    `[The \`image\` property](${STYLE_PROPS_GUIDE})`,
+  ].join("\n\n");
+
+export const STYLE_IMAGE_DOCUMENTATION = styleImageDocumentation("ui_box:shape.action", "none");
+
+const DEFINE_STYLE_IMAGE_DOCUMENTATION = styleImageDocumentation('"ui_box:shape.action"', '"none"');
 
 const KEY_NODES = new Set(["BuiltinComponentName", "StylingDeclarationScalarPropertyName", "DeclarationScalarPropertyKey", "StyleAttributeName"]);
 
@@ -45,7 +50,7 @@ export const getStyleImageHover = (document: SparkdownDocument, tree: Tree, posi
       return null;
     }
     return {
-      contents: { kind: MarkupKind.Markdown, value: STYLE_IMAGE_DOCUMENTATION },
+      contents: { kind: MarkupKind.Markdown, value: DEFINE_STYLE_IMAGE_DOCUMENTATION },
       range: document.range(key.from, key.to),
     };
   }

@@ -1272,10 +1272,11 @@ define style.layouts {
   -- overlay leaves off by default (see spark-web-player.css). `:where()` keeps
   -- the rule at the specificity of one class and it comes before every author
   -- style, so `interactable = false` on the element, as a prop or from a class
-  -- (at any breakpoint or state), still wins. The builtin styles that turn the
-  -- pointer off (`stroke`, `screen`) leave marked elements out. The control
-  -- inside a labelled widget keeps taking its pointer from its label. Only the
-  -- ui writes the marker; an authored `#data_ui_handler` is reserved.
+  -- (at any breakpoint or state), still wins. Display styles (`text`, `stroke`,
+  -- `image`, `mask`, `screen`) set no pointer of their own and inherit their
+  -- parent's, so marked elements keep this opt-in. The control inside a labelled
+  -- widget keeps taking its pointer from its label. Only the ui writes the
+  -- marker; an authored `#data_ui_handler` is reserved.
   (& >> :where(#data_ui_handler)) {
     (&:where(:not(#data_widget_control))) {
       pointer_events = "auto"
@@ -1472,7 +1473,6 @@ define style.overlay {
 
 define style.text {
   display = "block"
-  pointer_events = "auto"
   user_select = "none"
   text_wrap = "wrap"
   white_space = "pre-line"
@@ -1483,11 +1483,6 @@ define style.text {
 
 define style.stroke {
   display = "block"
-  -- An element with a handler (`data-ui-handler`) keeps the pointer the
-  -- `layouts` rule gives it.
-  (&:where(:not(#data_ui_handler))) {
-    pointer_events = "none"
-  }
   user_select = "none"
   text_wrap = "wrap"
   position = "absolute"
@@ -1518,7 +1513,6 @@ define style.text_letter {
 
 define style.image {
   display = "block"
-  pointer_events = "auto"
   position = "absolute"
   inset = 0
   isolation = "isolate"
@@ -1567,7 +1561,6 @@ define style.object {
 
 define style.mask {
   display = "block"
-  pointer_events = "auto"
   position = "absolute"
   inset = 0
   isolation = "isolate"
@@ -1667,20 +1660,11 @@ define style.cutscene_video {
   width = "100%"
   height = "100%"
   object_fit = "contain"
-  pointer_events = "auto"
 }
 
 define style.screen {
   position = "absolute"
   inset = 0
-  -- An element with a handler (`data-ui-handler`) keeps the pointer the
-  -- `layouts` rule gives it.
-  (&:where(:not(#data_ui_handler))) {
-    pointer_events = "none"
-  }
-  (>> :where(:not(#data_ui_handler))) {
-    pointer_events = "none"
-  }
 }
 
 define style.stage {
@@ -1977,18 +1961,17 @@ define style.button {
 //   where an author's later rule for the same name wins over them, and a
 //   state rule (`@checked`, `@focused`, `@disabled`) keeps its extra
 //   pseudo-class, as before.
-// - `(> :where(#data_widget_control))`, last, hands the label's pointer setting
-//   to the control, so `interactable = false` on the widget, as a prop or a
-//   class, reaches it. The ui marks a labelled widget's control with
-//   `data-widget-control` and no author can write that attribute, so the rule
-//   reaches that control and nothing an author builds. It follows the
-//   control's own `pointer_events = "auto"` so it wins over it at the same
-//   specificity, while `@disabled` and an author's own `> control` rule still
-//   win over it. The engine and the tooltip rule in `style.layouts` leave
-//   such a control's pointer to its label for the same reason.
+// - Top-level `pointer_events = "auto"` opts the outer widget element into the
+//   pointer (whether `<label class="checkbox">` or bare `<input class="checkbox">`).
+//   A labelled widget's inner `<input class="control" data-widget-control>` does
+//   not carry the widget class, so it inherits `pointer-events` directly from
+//   its `<label>`, letting `interactable = false` on the widget (as a prop or
+//   class) reach it while `@disabled` still turns the control off. The handler
+//   and tooltip rules in `style.layouts` exclude `#data_widget_control` so they
+//   leave a labelled control's pointer to its label.
 define style.checkbox {
+  pointer_events = "auto"
   (&:where(label)) {
-    pointer_events = "auto"
     text_weight = 400
     margin_bottom = "0.375rem"
     display = "flex"
@@ -1999,7 +1982,6 @@ define style.checkbox {
     cursor = "pointer"
   }
   (&:where(:not(label)), > :where(.control)) {
-    pointer_events = "auto"
     appearance = "none"
     width = "1.25rem"
     height = "1.25rem"
@@ -2033,9 +2015,6 @@ define style.checkbox {
       pointer_events = "none"
     }
   }
-  (> :where(#data_widget_control)) {
-    pointer_events = "inherit"
-  }
 }
 
 // `input` is the generic form control (`input #type="email|search|date|…"`).
@@ -2054,8 +2033,8 @@ define style.checkbox {
 // under each one that nothing asked for and no gap accounts for. Spacing a
 // form is the FORM's business, and the showcase states it per control.
 define style.input {
+  pointer_events = "auto"
   (&:where(label)) {
-    pointer_events = "auto"
     text_weight = 400
     margin_bottom = "0.375rem"
     width = "100%"
@@ -2064,7 +2043,6 @@ define style.input {
     }
   }
   (&:where(:not(label)), > :where(.control)) {
-    pointer_events = "auto"
     color_scheme = "dark"
     text_leading = 1.5
     width = "100%"
@@ -2142,14 +2120,11 @@ define style.input {
       shadow = "none"
     }
   }
-  (> :where(#data_widget_control)) {
-    pointer_events = "inherit"
-  }
 }
 
 define style.radio {
+  pointer_events = "auto"
   (&:where(label)) {
-    pointer_events = "auto"
     text_weight = 400
     margin_bottom = "0.375rem"
     display = "flex"
@@ -2160,7 +2135,6 @@ define style.radio {
     cursor = "pointer"
   }
   (&:where(:not(label)), > :where(.control)) {
-    pointer_events = "auto"
     appearance = "none"
     width = "1.25rem"
     height = "1.25rem"
@@ -2186,9 +2160,6 @@ define style.radio {
       pointer_events = "none"
     }
   }
-  (> :where(#data_widget_control)) {
-    pointer_events = "inherit"
-  }
 }
 
 // A `switch` is a checkbox carrying role="switch". Pico draws it as a pill
@@ -2196,8 +2167,8 @@ define style.radio {
 // appearance is dropped and the thumb is an `@before` pseudo-element that
 // translates across on `@checked`.
 define style.switch {
+  pointer_events = "auto"
   (&:where(label)) {
-    pointer_events = "auto"
     text_weight = 400
     margin_bottom = "0.375rem"
     display = "flex"
@@ -2208,7 +2179,6 @@ define style.switch {
     cursor = "pointer"
   }
   (&:where(:not(label)), > :where(.control)) {
-    pointer_events = "auto"
     appearance = "none"
     width = "2.25rem"
     height = "1.25rem"
@@ -2248,9 +2218,6 @@ define style.switch {
       cursor = "not-allowed"
       pointer_events = "none"
     }
-  }
-  (> :where(#data_widget_control)) {
-    pointer_events = "inherit"
   }
 }
 
@@ -2295,8 +2262,8 @@ define style.textarea {
 }
 
 define style.slider {
+  pointer_events = "auto"
   (&:where(label)) {
-    pointer_events = "auto"
     text_weight = 400
     margin_bottom = "0.375rem"
     width = "100%"
@@ -2305,7 +2272,6 @@ define style.slider {
     }
   }
   (&:where(:not(label)), > :where(.control)) {
-    pointer_events = "auto"
     -- Fills its field like every other form control; a fixed 200px made it the
     -- one control that did not line up with the inputs above and below it.
     width = "100%"
@@ -2412,9 +2378,6 @@ define style.slider {
       pointer_events = "none"
     }
   }
-  (> :where(#data_widget_control)) {
-    pointer_events = "inherit"
-  }
 }
 
 define style.link {
@@ -2510,7 +2473,6 @@ define style.dropdown {
 }
 
 define style.option {
-  pointer_events = "auto"
 }
 
 // Pico UI component classes ------------------------------------------------
@@ -3194,22 +3156,18 @@ define style.file_input {
         border_color = "slate_60"
       }
     }
-    (@disabled) {
-      opacity = 0.5
-      cursor = "not-allowed"
-      pointer_events = "none"
-    }
   }
 }
 
 // SCROLLING IS AN INTERACTION, so a scroller has to be hit-testable.
 //
-// The ui overlay is `pointer-events: none` so the game canvas behind it stays
-// clickable, and each interactive builtin opts back in with `pointer_events =
-// auto` (button, field, input, slider, …). A scroller was never given a style
-// block, so it never opted in — and a wheel gesture over one hit-tested
-// straight THROUGH the ui to the canvas, leaving the browser with no scroll
-// container under the cursor and nothing to scroll.
+// The ui overlay root (`#game-ui`) sets `pointer-events: none` so the game
+// canvas behind it stays clickable, and descendants inherit that unless an
+// interactive builtin opts back in with `pointer_events = "auto"` (button,
+// input, slider, …). A scroller was never given a style block, so it inherited
+// `none` — and a wheel gesture over one hit-tested straight THROUGH the ui to
+// the canvas, leaving the browser with no scroll container under the cursor
+// and nothing to scroll.
 //
 // The symptom was maddeningly intermittent rather than total, because the
 // gesture DOES land whenever the pointer happens to be over a control that had
@@ -3225,10 +3183,10 @@ define style.overflow_auto {
   display = "block"
   overflow_x = "auto"
   width = "100%"
-  -- The overlay sets `pointer-events: none` on everything, so a scrollable box
-  -- has to opt back IN. Without this the scrollbar renders and the content
-  -- genuinely overflows -- it simply cannot be grabbed or wheeled, which reads
-  -- as "overflow is broken" rather than as a pointer problem.
+  -- `#game-ui` sets `pointer-events: none` and descendants inherit it, so a
+  -- scrollable box has to opt back IN. Without this the scrollbar renders and
+  -- the content genuinely overflows -- it simply cannot be grabbed or wheeled,
+  -- which reads as "overflow is broken" rather than as a pointer problem.
   pointer_events = "auto"
 }
 
@@ -5220,152 +5178,152 @@ define shadow.xl {
 }
 
 define ease {
-  ["function"] = "cubic-bezier"
+  method = "cubic-bezier"
   parameters = { 0.2, 0, 0, 1 }
 }
 
 define ease.none {
-  ["function"] = "cubic-bezier"
+  method = "cubic-bezier"
   parameters = { 0, 0, 0, 0 }
 }
 
 define ease.linear {
-  ["function"] = "cubic-bezier"
+  method = "cubic-bezier"
   parameters = { 0, 0, 1, 1 }
 }
 
 define ease.spring {
-  ["function"] = "linear"
+  method = "linear"
   parameters = { "0", "0.009", "0.035 2.1%", "0.141", "0.281 6.7%", "0.723 12.9%", "0.938 16.7%", "1.017", "1.077", "1.121", "1.149 24.3%", "1.159", "1.163", "1.161", "1.154 29.9%", "1.129 32.8%", "1.051 39.6%", "1.017 43.1%", "0.991", "0.977 51%", "0.974 53.8%", "0.975 57.1%", "0.997 69.8%", "1.003 76.9%", "1.004 83.8%", "1" }
 }
 
 define ease.elastic {
-  ["function"] = "linear"
+  method = "linear"
   parameters = { "0", "0.218 2.1%", "0.862 6.5%", "1.114", "1.296 10.7%", "1.346", "1.37 12.9%", "1.373", "1.364 14.5%", "1.315 16.2%", "1.032 21.8%", "0.941 24%", "0.891 25.9%", "0.877", "0.869 27.8%", "0.87", "0.882 30.7%", "0.907 32.4%", "0.981 36.4%", "1.012 38.3%", "1.036", "1.046 42.7% 44.1%", "1.042 45.7%", "0.996 53.3%", "0.988", "0.984 57.5%", "0.985 60.7%", "1.001 68.1%", "1.006 72.2%", "0.998 86.7%", "1" }
 }
 
 define ease.bounce {
-  ["function"] = "linear"
+  method = "linear"
   parameters = { "0", "0.004", "0.016", "0.035", "0.063", "0.098", "0.141 13.6%", "0.25", "0.391", "0.563", "0.765", "1", "0.891 40.9%", "0.848", "0.813", "0.785", "0.766", "0.754", "0.75", "0.754", "0.766", "0.785", "0.813", "0.848", "0.891 68.2%", "1 72.7%", "0.973", "0.953", "0.941", "0.938", "0.941", "0.953", "0.973", "1", "0.988", "0.984", "0.988", "1" }
 }
 
 define ease.in_sine {
-  ["function"] = "cubic-bezier"
+  method = "cubic-bezier"
   parameters = { 0.12, 0, 0.39, 0 }
 }
 
 define ease.out_sine {
-  ["function"] = "cubic-bezier"
+  method = "cubic-bezier"
   parameters = { 0.61, 1, 0.88, 1 }
 }
 
 define ease.in_out_sine {
-  ["function"] = "cubic-bezier"
+  method = "cubic-bezier"
   parameters = { 0.37, 0, 0.63, 1 }
 }
 
 define ease.in_quad {
-  ["function"] = "cubic-bezier"
+  method = "cubic-bezier"
   parameters = { 0.11, 0, 0.5, 0 }
 }
 
 define ease.out_quad {
-  ["function"] = "cubic-bezier"
+  method = "cubic-bezier"
   parameters = { 0.5, 1, 0.89, 1 }
 }
 
 define ease.in_out_quad {
-  ["function"] = "cubic-bezier"
+  method = "cubic-bezier"
   parameters = { 0.45, 0, 0.55, 1 }
 }
 
 define ease.in_cubic {
-  ["function"] = "cubic-bezier"
+  method = "cubic-bezier"
   parameters = { 0.32, 0, 0.67, 0 }
 }
 
 define ease.out_cubic {
-  ["function"] = "cubic-bezier"
+  method = "cubic-bezier"
   parameters = { 0.33, 1, 0.68, 1 }
 }
 
 define ease.in_out_cubic {
-  ["function"] = "cubic-bezier"
+  method = "cubic-bezier"
   parameters = { 0.65, 0, 0.35, 1 }
 }
 
 define ease.in_quart {
-  ["function"] = "cubic-bezier"
+  method = "cubic-bezier"
   parameters = { 0.5, 0, 0.75, 0 }
 }
 
 define ease.out_quart {
-  ["function"] = "cubic-bezier"
+  method = "cubic-bezier"
   parameters = { 0.25, 1, 0.5, 1 }
 }
 
 define ease.in_out_quart {
-  ["function"] = "cubic-bezier"
+  method = "cubic-bezier"
   parameters = { 0.76, 0, 0.24, 1 }
 }
 
 define ease.in_quint {
-  ["function"] = "cubic-bezier"
+  method = "cubic-bezier"
   parameters = { 0.64, 0, 0.78, 0 }
 }
 
 define ease.out_quint {
-  ["function"] = "cubic-bezier"
+  method = "cubic-bezier"
   parameters = { 0.22, 1, 0.36, 1 }
 }
 
 define ease.in_out_quint {
-  ["function"] = "cubic-bezier"
+  method = "cubic-bezier"
   parameters = { 0.83, 0, 0.17, 1 }
 }
 
 define ease.in_expo {
-  ["function"] = "cubic-bezier"
+  method = "cubic-bezier"
   parameters = { 0.7, 0, 0.84, 0 }
 }
 
 define ease.out_expo {
-  ["function"] = "cubic-bezier"
+  method = "cubic-bezier"
   parameters = { 0.16, 1, 0.3, 1 }
 }
 
 define ease.in_out_expo {
-  ["function"] = "cubic-bezier"
+  method = "cubic-bezier"
   parameters = { 0.87, 0, 0.13, 1 }
 }
 
 define ease.in_circ {
-  ["function"] = "cubic-bezier"
+  method = "cubic-bezier"
   parameters = { 0.55, 0, 1, 0.45 }
 }
 
 define ease.out_circ {
-  ["function"] = "cubic-bezier"
+  method = "cubic-bezier"
   parameters = { 0, 0.55, 0.45, 1 }
 }
 
 define ease.in_out_circ {
-  ["function"] = "cubic-bezier"
+  method = "cubic-bezier"
   parameters = { 0.85, 0, 0.15, 1 }
 }
 
 define ease.in_back {
-  ["function"] = "cubic-bezier"
+  method = "cubic-bezier"
   parameters = { 0.36, 0, 0.66, -0.56 }
 }
 
 define ease.out_back {
-  ["function"] = "cubic-bezier"
+  method = "cubic-bezier"
   parameters = { 0.34, 1.56, 0.64, 1 }
 }
 
 define ease.in_out_back {
-  ["function"] = "cubic-bezier"
+  method = "cubic-bezier"
   parameters = { 0.68, -0.6, 0.32, 1.6 }
 }
 

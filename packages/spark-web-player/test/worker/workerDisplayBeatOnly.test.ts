@@ -798,9 +798,9 @@ function watch(game: any, refuse: boolean) {
   };
   if (game.redisplay && game.beatOnlyRefusal) {
     const redisplay = game.redisplay.bind(game);
-    game.redisplay = (send: unknown) => {
+    game.redisplay = (...args: Parameters<typeof redisplay>) => {
       seen.redisplays += 1;
-      return redisplay(send);
+      return redisplay(...args);
     };
     const refusal = game.beatOnlyRefusal.bind(game);
     game.beatOnlyRefusal = (cursor: unknown) =>
@@ -955,6 +955,17 @@ const expectFull = (step: ReturnType<typeof after>, refused: string) => {
 };
 
 describe("a beat-only display", () => {
+  it("redisplays when the cursor moves to another beat on the same screen", async () => {
+    const { a, full } = await twins(SOURCE, SECOND, async (p) => {
+      await p.h.select(lineIn(SOURCE, "The third line."));
+      await settle(40);
+      return after(p);
+    });
+    expectBeatOnly(a);
+    expect(letters(a.frame)).toContain("The third line.");
+    expect(a.frame).toEqual(full.frame);
+  }, 120_000);
+
   it.each([
     {
       change: "a portrait",
@@ -1652,13 +1663,6 @@ end
     } finally {
       vi.useRealTimers();
     }
-  }, 120_000);
-
-  it("(c) connects in full when the cursor moves to another beat", async () => {
-    const p = await player(SOURCE, SECOND);
-    await p.h.select(lineIn(SOURCE, "The third line."));
-    await settle(40);
-    expectFull(after(p), "checkpoint");
   }, 120_000);
 
   it("(d) connects in full when the declarations ran again", async () => {

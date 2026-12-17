@@ -34,7 +34,12 @@ function deepMerge(base: unknown, override: unknown): unknown {
   const result: Record<string, unknown> = { ...base };
   for (const [k, v] of Object.entries(override)) {
     const bv = Object.hasOwn(base, k) ? base[k] : undefined;
-    setField(result, k, isPlainMap(bv) && isPlainMap(v) ? deepMerge(bv, v) : v);
+    if (isPlainMap(bv) && isPlainMap(v)) {
+      delete result[k];
+      setField(result, k, deepMerge(bv, v));
+    } else {
+      setField(result, k, v);
+    }
   }
   return result;
 }
