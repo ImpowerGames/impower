@@ -115,6 +115,7 @@ export class AssetModule extends Module<
       },
       isSceneLoadPinned: (flow) => self._pins.isSceneLoaded(flow),
       shown: (target) => self._game.module.ui.image.shown(target),
+      shownTargets: () => self._game.module.ui.image.shownTargets(),
       stylePictures: () => self._game.module.ui.stylePictures(),
       getFraming: (name) => self._game.module.ui.getFraming(name),
       effectScale: (event) => self._game.module.ui.image.effectScale(event),
@@ -236,7 +237,7 @@ export class AssetModule extends Module<
     const entry = flow ? this._game.program.sceneAssets?.[flow] : undefined;
     const pictures =
       flow && entry
-        ? this._predictor.drawAheadPictures(flow, entry, this.shownAddressIn(flow))
+        ? this._predictor.drawAheadPictures(flow, entry, this.shownAddressIn(flow), this.previewing)
         : [];
     void this.emit(DrawAheadMessage.type.notification({ pictures }));
   }

@@ -32,7 +32,7 @@ flowchart TD
 ## Narrow structural ports
 
 - `AssetCatalogPort` (`packages/spark-engine/src/game/modules/assets/resolve/AssetItemResolver.ts`): `getImageSrcsByName`, `layeredImageFiles`, `getFontNamesForLayout`, `clearedPictureNames`, `resolveAudioLoadParams`, `videos`, `fonts`, and `rawAssetsConfig`.
-- `PicturePreviewPort` (`packages/spark-engine/src/game/modules/assets/predict/SceneAssetPredictor.ts`): `program`, `locator`, `context`, `layerFallback`, `isSceneLoadPinned`, `shown`, `stylePictures`, `getFraming`, `effectScale`, and `predictPicture`.
+- `PicturePreviewPort` (`packages/spark-engine/src/game/modules/assets/predict/SceneAssetPredictor.ts`): `program`, `locator`, `context`, `layerFallback`, `isSceneLoadPinned`, `shown`, `shownTargets`, `stylePictures`, `getFraming`, `effectScale`, and `predictPicture`.
 - `AssetTransportHost` (`packages/spark-engine/src/game/modules/assets/pins/AssetPinCoordinator.ts`): `destroyed`, `silent`, `previewing`, `timed`, `media`, `sceneAssets`, `hasWorld`, `loadWorld`, `beginLoading`, `updateLoading`, `endLoading`, `nextTriggerId`, `enableTrigger`, `epoch`, `now`, `setTimeout`, and `emit`.
 
 ## Enforced ESLint boundaries

@@ -173,7 +173,7 @@ const drawnPictures = (h: any) => {
 };
 
 describe("a directive line's pictures are drawn with the beat that shows them (#2827, round 1)", () => {
-  it("shows the directive lines after the stopped preview's cursor with the line they display with, so none of them is drawn ahead", async () => {
+  it("shows the directive lines after the stopped preview's cursor with the line they display with, so only the pictures on screen are listed", async () => {
     const story = configured(
       1,
       `scene start
@@ -193,7 +193,10 @@ end
     const image = (h.game.module.ui as any).image;
     expect(image.shown("backdrop")).toEqual({ assets: ["dusk"] });
     expect(image.shown("portrait")).toEqual({ assets: ["nova"] });
-    expect(drawnPictures(h)).toEqual([]);
+    expect(drawnPictures(h)).toEqual([
+      { name: "nova", distance: 1 },
+      { name: "dusk", distance: 1 },
+    ]);
   });
 
   it("draws a loaded scene's first pictures when the beat settled on is a directive line after the scene's last text", async () => {

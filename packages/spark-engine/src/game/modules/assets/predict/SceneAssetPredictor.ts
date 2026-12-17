@@ -36,6 +36,7 @@ export interface PicturePreviewPort {
   readonly layerFallback: string | undefined;
   isSceneLoadPinned(flow: string): boolean;
   shown(target: string): { assets: string[]; at?: string } | undefined;
+  shownTargets(): string[];
   stylePictures(): readonly { target: string; picture: string }[];
   getFraming(name: string | undefined): { readonly zoom?: number } | undefined;
   effectScale(event: ImageInstruction): number;
@@ -134,12 +135,27 @@ export class SceneAssetPredictor {
     flow: string,
     entry: SceneAssets,
     address: ProgramAddress | null | undefined,
+    previewing = false,
   ): DrawAheadPicture[] {
     const beats = entry.beats;
     const distance = this._resolver.config.predict_distance;
     const reach = distance === 0 ? Number.POSITIVE_INFINITY : distance;
     const fallback = this._port.layerFallback;
     const runs = this.predictRuns(flow, beats, distance, reach, address, fallback);
+    for (const target of previewing ? this._port.shownTargets() : []) {
+      const shown = this._port.shown(target);
+      if (!shown) {
+        continue;
+      }
+      runs.push({
+        target,
+        assets: shown.assets,
+        distance: 1,
+        scope: [],
+        framings: shown.at ? [shown.at] : [],
+        effects: [],
+      });
+    }
     for (const { target, picture } of this._port.stylePictures()) {
       runs.push({
         target,

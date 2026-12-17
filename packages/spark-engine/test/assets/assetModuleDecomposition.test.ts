@@ -506,6 +506,7 @@ describe("docs/engine/assets-architecture.md and ESLint boundaries", () => {
           getFraming: () => undefined,
           image: {
             shown: () => undefined,
+            shownTargets: () => [],
             effectScale: () => 1,
             predict: (assets: string[]) => ({
               background: "",
@@ -757,6 +758,7 @@ describe("SceneAssetPredictor", () => {
       layerFallback: "portrait",
       isSceneLoadPinned: () => false,
       shown: () => undefined,
+      shownTargets: () => [],
       stylePictures: () => [],
       getFraming: () => undefined,
       effectScale: () => 1,
@@ -910,6 +912,7 @@ describe("SceneAssetPredictor", () => {
       isSceneLoadPinned: (flow) => flow === "Next",
       shown: (target) =>
         target === "backdrop" ? { assets: ["already_on_screen"] } : undefined,
+      shownTargets: () => ["backdrop"],
       stylePictures: () => [{ target: "textbox", picture: "frame_svg" }],
       getFraming: (name) =>
         name === "close"

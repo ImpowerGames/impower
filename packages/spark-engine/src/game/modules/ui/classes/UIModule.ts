@@ -10973,6 +10973,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         return this.shownIn($._state.image?.[target] ?? []);
       }
 
+      shownTargets(): string[] {
+        return Object.keys($._state.image ?? {}).filter((target) => this.shown(target));
+      }
+
       shownIn(events: readonly ImageInstruction[]): { assets: string[]; at?: string } | undefined {
         let shown: ImageInstruction | undefined;
         for (const event of events) {
