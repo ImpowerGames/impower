@@ -10,7 +10,7 @@ const file = (path: string, ext = "png") => {
 
 const FILES = [file("sky.png"), file("dusk.svg", "svg"), file("logo.svg", "svg")];
 
-const KIT = `define layered_image.kit {
+const KIT = `define layeredimage.kit {
   assets = {
     ["base"] = sky,
     ["mark"] = logo,

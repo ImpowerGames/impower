@@ -98,7 +98,7 @@ export interface Reference {
   look?: string;
 }
 
-export const DEFINE_ASSET_TYPES = ["image", "layered_image", "filtered_image"];
+export const DEFINE_ASSET_TYPES = ["image", "layeredimage", "filteredimage"];
 
 function onlyTrivia(node: SyntaxNode | null, direction: "prevSibling" | "nextSibling"): boolean {
   for (let sibling = node; sibling; sibling = sibling[direction]) {
@@ -255,7 +255,7 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
     if (directive.bracket === "audio") {
       if (target) shown(target, ["channel"]);
       for (const name of names) {
-        if (directiveValueKind(name.text) === "name" && name.text !== "none") shown(name, ["layered_audio", "audio", "synth"], "audio");
+        if (directiveValueKind(name.text) === "name" && name.text !== "none") shown(name, ["layeredaudio", "audio", "synth"], "audio");
       }
       for (const value of valueOf("with")) shown(value, ["modulation"]);
       return references;
@@ -286,8 +286,8 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
           references.push(this.loadTargetReference(base, baseWord));
           continue;
         }
-        if (filtered) shown(name, ["filtered_image", "layered_image", "image", "graphic"], "image", filtered);
-        shown(baseWord, ["filtered_image", "layered_image", "image", "graphic", "video"], "image", baseWord.text, filtered ? { look: filtered } : {});
+        if (filtered) shown(name, ["filteredimage", "layeredimage", "image", "graphic"], "image", filtered);
+        shown(baseWord, ["filteredimage", "layeredimage", "image", "graphic", "video"], "image", baseWord.text, filtered ? { look: filtered } : {});
       }
     }
     const refusal = usingRefusalOf(directive);
@@ -747,11 +747,11 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
           );
         const look = declaresFiltered && value.text.includes(":") ? value.text : undefined;
         if (look) {
-          shown(value.from, value.to, ["filtered_image", "layered_image", "image"], look);
+          shown(value.from, value.to, ["filteredimage", "layeredimage", "image"], look);
         }
         const raw = this.read(value.from, value.to);
         const baseFrom = value.from + (raw.length - raw.trimStart().length);
-        shown(baseFrom, baseFrom + raw.trimStart().split(":")[0]!.trimEnd().length, ["filtered_image", "layered_image", "image"], base, look);
+        shown(baseFrom, baseFrom + raw.trimStart().split(":")[0]!.trimEnd().length, ["filteredimage", "layeredimage", "image"], base, look);
       }
     }
     if (
@@ -1005,7 +1005,7 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
           : null;
         const value = contentNode ? processLuauEscapes(this.read(contentNode.from, contentNode.to)) : "";
         if (contentNode && value) {
-          const types = ["filtered_image", "layered_image", "image"];
+          const types = ["filteredimage", "layeredimage", "image"];
           annotations.push(
             SparkdownAnnotation.mark<Reference>({
               selectors: [{ types, name: value, displayType: "image" }],

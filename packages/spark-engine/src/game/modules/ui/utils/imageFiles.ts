@@ -6,7 +6,7 @@ export function isVectorFile(layer: ImageLayer): boolean {
 }
 
 export function isPictureFile(layer: ImageLayer): boolean {
-  return layer.struct?.$type === "image" || (layer.struct?.$type === "filtered_image" && !!layer.src);
+  return layer.struct?.$type === "image" || (layer.struct?.$type === "filteredimage" && !!layer.src);
 }
 
 function isImageFile(layer: ImageLayer): boolean {

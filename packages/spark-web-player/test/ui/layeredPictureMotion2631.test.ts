@@ -20,9 +20,9 @@ const FILES = ["base", "brows", "lids"];
 
 const CONTEXT = {
   image: Object.fromEntries(FILES.map((name) => [name, { $type: "image", $name: name, src: `${name}.png`, uri: `file:///${name}.png` }])),
-  layered_image: {
+  layeredimage: {
     kit: {
-      $type: "layered_image",
+      $type: "layeredimage",
       $name: "kit",
       assets: { base: { $name: "base" }, brows: { $name: "brows" }, "lids.on": { $name: "lids" } },
     },

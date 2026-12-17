@@ -11,7 +11,7 @@ const program = { context: {
     mia: { $type: "image", $name: "mia", attribute_vocabulary: vocabulary },
     other: { $type: "image", $name: "other", attribute_vocabulary: { ...vocabulary, groups: { coat: { options: ["on", "off"], switch: true } } } },
   },
-  filtered_image: { party: { $type: "filtered_image", $name: "party", image: { $name: "mia" }, attributes: ["happy"] } },
+  filteredimage: { party: { $type: "filteredimage", $name: "party", image: { $name: "mia" }, attributes: ["happy"] } },
 } } as any;
 
 const completeItems = (source: string, contextProgram = program, trigger?: string) =>
@@ -89,7 +89,7 @@ describe("image attribute completion", () => {
     expect(complete("[[mia:hat:|]]", svgProgram)).toEqual(["face", "happy"]);
   });
   it.each(['"', "'"])("completes a named look attribute inside %s quotes without replacing the quotes", (quote) => {
-    const source = `define filtered_image.party {\n  image = image.mia\n  attributes = { ${quote}hat${quote}, ${quote}sa|d${quote} }\n}\n`;
+    const source = `define filteredimage.party {\n  image = image.mia\n  attributes = { ${quote}hat${quote}, ${quote}sa|d${quote} }\n}\n`;
     const labels = complete(source);
     expect(labels).toEqual(["face", "far-left", "happy", "look", "sad"]);
     const { text, item } = accept(source, "sad");
@@ -97,25 +97,25 @@ describe("image attribute completion", () => {
     expect(item.data.filtered).toEqual({ image: "mia", attributes: ["hat", "sad"] });
   });
   it("completes a group's options after its dot inside a quoted attribute", () => {
-    const source = `define filtered_image.party {\n  image = image.mia\n  attributes = { "face.|" }\n}\n`;
+    const source = `define filteredimage.party {\n  image = image.mia\n  attributes = { "face.|" }\n}\n`;
     expect(complete(source, program, ".")).toEqual(["happy", "sad"]);
     const { text, item } = accept(source, "sad", ".");
     expect(text.split("\n")[2]).toBe(`  attributes = { "face.sad" }`);
     expect(item.data.filtered).toEqual({ image: "mia", attributes: ["face.sad"] });
   });
   it("completes multiline lists while retaining later attribute priority", () => {
-    const source = `define filtered_image.party {\n  image = image.mia\n  attributes = {\n    "|",\n    "hat.off"\n  }\n}\n`;
+    const source = `define filteredimage.party {\n  image = image.mia\n  attributes = {\n    "|",\n    "hat.off"\n  }\n}\n`;
     const sad = completeItems(source).find((item) => item.label === "sad");
     expect(sad?.data.filtered).toEqual({ image: "mia", attributes: ["sad", "hat.off"] });
   });
   it.each([
-    `define filtered_image.party {\n  image = image.mia\n  description = { "|" }\n}\n`,
+    `define filteredimage.party {\n  image = image.mia\n  description = { "|" }\n}\n`,
     `define audio.party {\n  attributes = { "|" }\n}\n`,
     `local attributes = { "|" }\n`,
     `Narration "|"\n`,
-    `define filtered_image.missing {\n  image = image.missing\n  attributes = { "|" }\n}\n`,
-    `define filtered_image.party {\n  attributes = { nested = { "|" } }\n}\n`,
-    `define filtered_image.party {\n  attributes = { named = "|" }\n}\n`,
+    `define filteredimage.missing {\n  image = image.missing\n  attributes = { "|" }\n}\n`,
+    `define filteredimage.party {\n  attributes = { nested = { "|" } }\n}\n`,
+    `define filteredimage.party {\n  attributes = { named = "|" }\n}\n`,
   ])("does not offer image attributes outside a resolved filtered-image list: %s", (source) => {
     expect(complete(source)).not.toContain("sad");
   });

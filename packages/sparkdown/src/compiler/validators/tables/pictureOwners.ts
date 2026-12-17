@@ -2,7 +2,7 @@ import { imageOwnerThrough } from "../../utils/getImageOwner";
 import type { DerivedTable } from "../contracts";
 import { sameStrings } from "../inputTables";
 
-export const PICTURE_OWNER_TYPES = ["image", "layered_image", "filtered_image", "graphic"];
+export const PICTURE_OWNER_TYPES = ["image", "layeredimage", "filteredimage", "graphic"];
 
 export const IMAGE_OWNER: DerivedTable<string, string | undefined> = {
   name: "imageOwner",
@@ -10,7 +10,7 @@ export const IMAGE_OWNER: DerivedTable<string, string | undefined> = {
     imageOwnerThrough(
       {
         isCharacter: (thing) => read.has("character", thing),
-        filteredImage: (look) => read.entry("filtered_image", look),
+        filteredImage: (look) => read.entry("filteredimage", look),
       },
       picture,
     ),

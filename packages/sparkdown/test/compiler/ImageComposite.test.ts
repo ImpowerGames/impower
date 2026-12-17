@@ -26,9 +26,9 @@ const makeContext = (salt: string, layerNames: string[]) => {
   }
   return {
     image,
-    layered_image: {
+    layeredimage: {
       bg: {
-        $type: "layered_image",
+        $type: "layeredimage",
         $name: "bg",
         assets: layerNames.map((name) => ({ $type: "", $name: name })),
       },
@@ -225,7 +225,7 @@ describe("getImageCompositeSrc", () => {
     stubRasterizer();
     stubFetch();
     const ctx = makeContext("order", ["base", "prop", "light"]);
-    const src = await getImageCompositeSrc(ctx, ctx.layered_image.bg);
+    const src = await getImageCompositeSrc(ctx, ctx.layeredimage.bg);
     expect(src).toMatch(/^data:image\/webp;base64,/);
     expect(drawn).toEqual(["base", "prop", "light"]);
   });
@@ -303,7 +303,7 @@ describe("getImageCompositeSrc", () => {
     stubFetch({ fails: true });
     const ctx = makeContext("bridge", ["base", "prop"]);
     const asked: string[] = [];
-    const src = await getImageCompositeSrc(ctx, ctx.layered_image.bg, {
+    const src = await getImageCompositeSrc(ctx, ctx.layeredimage.bg, {
       readFileBytes: async (uri) => {
         asked.push(uri);
         return btoa(uri.split("/").pop()!.split(".")[0]!);
@@ -321,7 +321,7 @@ describe("getImageCompositeSrc", () => {
     stubRasterizer();
     const calls = stubFetch({ fails: true });
     const ctx = makeContext("unreachable", ["base", "prop"]);
-    const src = await getImageCompositeSrc(ctx, ctx.layered_image.bg);
+    const src = await getImageCompositeSrc(ctx, ctx.layeredimage.bg);
     expect(src).toBeUndefined();
     expect(calls.length).toBe(2);
   });
@@ -330,9 +330,9 @@ describe("getImageCompositeSrc", () => {
     stubRasterizer();
     const calls = stubFetch({ fails: true });
     const ctx = makeContext("failcache", ["base", "prop"]);
-    await getImageCompositeSrc(ctx, ctx.layered_image.bg);
+    await getImageCompositeSrc(ctx, ctx.layeredimage.bg);
     const afterFirst = calls.length;
-    await getImageCompositeSrc(ctx, ctx.layered_image.bg);
+    await getImageCompositeSrc(ctx, ctx.layeredimage.bg);
     expect(calls.length).toBe(afterFirst);
   });
 
@@ -340,9 +340,9 @@ describe("getImageCompositeSrc", () => {
     stubRasterizer();
     const calls = stubFetch();
     const ctx = makeContext("hit", ["base", "prop"]);
-    const first = await getImageCompositeSrc(ctx, ctx.layered_image.bg);
+    const first = await getImageCompositeSrc(ctx, ctx.layeredimage.bg);
     const afterFirst = calls.length;
-    const second = await getImageCompositeSrc(ctx, ctx.layered_image.bg);
+    const second = await getImageCompositeSrc(ctx, ctx.layeredimage.bg);
     expect(second).toBe(first);
     expect(calls.length).toBe(afterFirst);
   });
@@ -351,7 +351,7 @@ describe("getImageCompositeSrc", () => {
     stubRasterizer(600 * 1024);
     stubFetch();
     const ctx = makeContext("toobig", ["base", "prop"]);
-    const src = await getImageCompositeSrc(ctx, ctx.layered_image.bg);
+    const src = await getImageCompositeSrc(ctx, ctx.layeredimage.bg);
     expect(src).toBeUndefined();
   });
 
@@ -362,10 +362,10 @@ describe("getImageCompositeSrc", () => {
       makeContext(`evict${i}`, ["base", "prop"]),
     );
     for (const ctx of contexts) {
-      await getImageCompositeSrc(ctx, ctx.layered_image.bg);
+      await getImageCompositeSrc(ctx, ctx.layeredimage.bg);
     }
     const before = calls.length;
-    await getImageCompositeSrc(contexts[0]!, contexts[0]!.layered_image.bg);
+    await getImageCompositeSrc(contexts[0]!, contexts[0]!.layeredimage.bg);
     expect(calls.length).toBeGreaterThan(before);
   });
 
@@ -373,29 +373,29 @@ describe("getImageCompositeSrc", () => {
     stubRasterizer();
     const calls = stubFetch();
     const hot = makeContext("hot", ["base", "prop"]);
-    await getImageCompositeSrc(hot, hot.layered_image.bg);
+    await getImageCompositeSrc(hot, hot.layeredimage.bg);
 
     const filler = Array.from({ length: 30 }, (_, i) =>
       makeContext(`filler${i}`, ["base", "prop"]),
     );
     for (const ctx of filler) {
-      await getImageCompositeSrc(ctx, ctx.layered_image.bg);
+      await getImageCompositeSrc(ctx, ctx.layeredimage.bg);
     }
 
     const beforeTouch = calls.length;
-    await getImageCompositeSrc(hot, hot.layered_image.bg);
+    await getImageCompositeSrc(hot, hot.layeredimage.bg);
     expect(calls.length).toBe(beforeTouch);
 
     for (const ctx of Array.from({ length: 20 }, (_, i) =>
       makeContext(`after${i}`, ["base", "prop"]),
     )) {
-      await getImageCompositeSrc(ctx, ctx.layered_image.bg);
+      await getImageCompositeSrc(ctx, ctx.layeredimage.bg);
     }
 
     const beforeFinal = calls.length;
-    await getImageCompositeSrc(hot, hot.layered_image.bg);
+    await getImageCompositeSrc(hot, hot.layeredimage.bg);
     expect(calls.length).toBe(beforeFinal);
-    await getImageCompositeSrc(filler[0]!, filler[0]!.layered_image.bg);
+    await getImageCompositeSrc(filler[0]!, filler[0]!.layeredimage.bg);
     expect(calls.length).toBeGreaterThan(beforeFinal);
   });
 
@@ -404,7 +404,7 @@ describe("getImageCompositeSrc", () => {
     vi.stubGlobal("OffscreenCanvas", undefined);
     vi.stubGlobal("createImageBitmap", undefined);
     const ctx = makeContext("norender", ["base", "prop"]);
-    const src = await getImageCompositeSrc(ctx, ctx.layered_image.bg);
+    const src = await getImageCompositeSrc(ctx, ctx.layeredimage.bg);
     expect(src).toBeUndefined();
   });
 });
@@ -416,7 +416,7 @@ describe("getImagePreviewMarkupComposited", () => {
     const ctx = makeContext("markup", ["base", "prop"]);
     const markup = await getImagePreviewMarkupComposited(
       ctx,
-      ctx.layered_image.bg,
+      ctx.layeredimage.bg,
     );
     expect(markup).toContain("src=\"data:image/webp;base64,");
     expect(markup).toContain(`style="height:${IMAGE_PREVIEW_HEIGHT}px"`);
@@ -472,7 +472,7 @@ describe("the composite's size", () => {
     const { canvases } = stubArt(portrait);
     stubFetch();
     const ctx = makeContext("hoversize", ["base", "prop"]);
-    expect(await getImageCompositeSrc(ctx, ctx.layered_image.bg)).toMatch(/^data:image\/webp;base64,/);
+    expect(await getImageCompositeSrc(ctx, ctx.layeredimage.bg)).toMatch(/^data:image\/webp;base64,/);
     expect(canvases).toEqual(["270x360"]);
   });
 
@@ -480,7 +480,7 @@ describe("the composite's size", () => {
     const { canvases, decodes } = stubArt(portrait);
     stubFetch();
     const ctx = makeContext("artsize", ["base", "prop"]);
-    expect(await getImageCompositeSrc(ctx, ctx.layered_image.bg, { size: 1280 })).toMatch(/^data:image\/webp;base64,/);
+    expect(await getImageCompositeSrc(ctx, ctx.layeredimage.bg, { size: 1280 })).toMatch(/^data:image\/webp;base64,/);
     expect(canvases).toEqual(["300x400"]);
     expect(decodes).toEqual(["base 300x400", "prop 300x400"]);
   });
@@ -489,7 +489,7 @@ describe("the composite's size", () => {
     const { canvases, decodes } = stubArt({ base: { w: 1500, h: 2000 }, prop: { w: 600, h: 300 } });
     stubFetch();
     const ctx = makeContext("asksize", ["base", "prop"]);
-    await getImageCompositeSrc(ctx, ctx.layered_image.bg, { size: 1000 });
+    await getImageCompositeSrc(ctx, ctx.layeredimage.bg, { size: 1000 });
     expect(canvases).toEqual(["750x1000"]);
     expect(decodes.slice(2)).toEqual(["base 750x1000", "prop 300x150"]);
   });
@@ -498,7 +498,7 @@ describe("the composite's size", () => {
     const { canvases } = stubArt({ base: { w: 8000, h: 8000 }, prop: { w: 8000, h: 8000 } });
     stubFetch();
     const ctx = makeContext("ceiling", ["base", "prop"]);
-    await getImageCompositeSrc(ctx, ctx.layered_image.bg, { size: 99999 });
+    await getImageCompositeSrc(ctx, ctx.layeredimage.bg, { size: 99999 });
     expect(COMPOSITE_MAX_EDGE).toBeGreaterThan(THUMB_MAX_WIDTH);
     expect(canvases).toEqual([`${COMPOSITE_MAX_EDGE}x${COMPOSITE_MAX_EDGE}`]);
     expect(clampThumbnailWidth(99999)).toBe(THUMB_MAX_WIDTH);
@@ -508,12 +508,12 @@ describe("the composite's size", () => {
     const { canvases } = stubArt({ base: { w: 1500, h: 2000 }, prop: { w: 1500, h: 2000 } });
     const calls = stubFetch();
     const ctx = makeContext("twosizes", ["base", "prop"]);
-    const hover = await getImageCompositeSrc(ctx, ctx.layered_image.bg);
-    const inspector = await getImageCompositeSrc(ctx, ctx.layered_image.bg, { size: 1280 });
+    const hover = await getImageCompositeSrc(ctx, ctx.layeredimage.bg);
+    const inspector = await getImageCompositeSrc(ctx, ctx.layeredimage.bg, { size: 1280 });
     expect(canvases).toEqual(["270x360", "960x1280"]);
     const fetched = calls.length;
-    expect(await getImageCompositeSrc(ctx, ctx.layered_image.bg)).toBe(hover);
-    expect(await getImageCompositeSrc(ctx, ctx.layered_image.bg, { size: 1280 })).toBe(inspector);
+    expect(await getImageCompositeSrc(ctx, ctx.layeredimage.bg)).toBe(hover);
+    expect(await getImageCompositeSrc(ctx, ctx.layeredimage.bg, { size: 1280 })).toBe(inspector);
     expect(calls.length).toBe(fetched);
     expect(canvases).toHaveLength(2);
   });
@@ -535,7 +535,7 @@ describe("the composite's size", () => {
     );
     stubFetch();
     const ctx = makeContext("lossless", ["base", "prop"]);
-    await getImageCompositeSrc(ctx, ctx.layered_image.bg, { size: 1280 });
+    await getImageCompositeSrc(ctx, ctx.layeredimage.bg, { size: 1280 });
     await composeThumbnailBlob([{ path: "/a.png", blob: new Blob(["a"]), lastModified: 0, size: 1 }], 144);
     expect(asked).toEqual([
       { type: "image/webp", quality: 1 },
@@ -547,7 +547,7 @@ describe("the composite's size", () => {
     const { canvases } = stubArt({ base: { w: 1500, h: 2000 }, prop: { w: 1500, h: 2000 } }, 1);
     stubFetch();
     const ctx = makeContext("stepdown", ["base", "prop"]);
-    const src = await getImageCompositeSrc(ctx, ctx.layered_image.bg, { size: 2000 });
+    const src = await getImageCompositeSrc(ctx, ctx.layeredimage.bg, { size: 2000 });
     expect(src).toMatch(/^data:image\/webp;base64,/);
     expect(src!.length).toBeLessThanOrEqual(512 * 1024);
     expect(canvases[0]).toBe("1500x2000");

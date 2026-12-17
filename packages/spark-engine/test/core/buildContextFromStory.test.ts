@@ -24,7 +24,7 @@ define character.O as companion {
   name = "Orion"
 }
 
-define layered_image.stack {
+define layeredimage.stack {
   assets = { pan_right, O }
 }
 
@@ -105,7 +105,7 @@ end
     await harness.ready;
     const ctx = buildDefinesContext(story());
 
-    const stack = ctx["layered_image"]?.["stack"] as any;
+    const stack = ctx["layeredimage"]?.["stack"] as any;
     expect(stack?.$name).toBe("stack");
     expect(Array.isArray(stack?.assets)).toBe(true);
     expect(stack.assets).toHaveLength(2);

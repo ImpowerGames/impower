@@ -385,9 +385,9 @@ const KIT_CONTEXT = {
     ...Object.fromEntries(KIT.map((name) => [name, { $type: "image", $name: name, src: `/src/${name}.png`, uri: `file:///${name}.png` }])),
     base: { $type: "image", $name: "base", src: "/src/base.svg", uri: "file:///base.svg" },
   },
-  layered_image: {
+  layeredimage: {
     kit: {
-      $type: "layered_image",
+      $type: "layeredimage",
       $name: "kit",
       assets: { base: { $name: "base" }, "mouth.closed default": { $name: "closed" }, "mouth.open": { $name: "open" } },
     },

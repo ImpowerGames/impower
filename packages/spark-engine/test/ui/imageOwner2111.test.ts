@@ -20,11 +20,11 @@ define character.bunny {
   name = "BUNNY"
 }
 
-define filtered_image.sleepy {
+define filteredimage.sleepy {
   image = image.mia@night
 }
 
-define filtered_image.sleepier {
+define filteredimage.sleepier {
   image = image.sleepy
 }
 `;

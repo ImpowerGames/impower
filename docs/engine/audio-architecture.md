@@ -9,7 +9,7 @@ flowchart TD
   AM["AudioModule.ts: Thin Module facade and lifecycle hooks"]
   APT["AudioPlaybackTransport.ts: Audible loops, SynthBuffer PCM transfer, restoreChannel, carried triggers"]
   ACP["AudioChannelPlanner.ts: Pure AudioState reducer, play, queue, replace and fade planning, rollback"]
-  AAC["AudioAssetCatalog.ts: Pure audio, layered_audio, synth, cue and mixer context lookup"]
+  AAC["AudioAssetCatalog.ts: Pure audio, layeredaudio, synth, cue and mixer context lookup"]
 
   ALL["AudioLoadLimit.ts: Bounded waits and the sounds no later wait holds for"]
 
@@ -40,8 +40,8 @@ The standalone DSP synthesis kernel `packages/spark-engine/src/game/modules/audi
 
 `AudioAssetCatalog` implements `AudioCatalogPort` over a read-only `() => Partial<AudioBuiltins> | undefined` callback with zero RPC, timer, `SynthBuffer`, `Connection`, or `Module` dependencies:
 
-- Resolves bare names across `audio`, `layered_audio`, and `synth` tables using `getContextEntry` so prototype property names (`constructor`, `toString`, `__proto__`) never shadow authored assets.
-- Expands `layered_audio` asset lists and propagates layer-level `cues` and `syncedTo` identifiers onto child entries that do not define their own cues.
+- Resolves bare names across `audio`, `layeredaudio`, and `synth` tables using `getContextEntry` so prototype property names (`constructor`, `toString`, `__proto__`) never shadow authored assets.
+- Expands `layeredaudio` asset lists and propagates layer-level `cues` and `syncedTo` identifiers onto child entries that do not define their own cues.
 - Decodes `~`-delimited tone suffixes on synth keys (`parseTones`, defaulting bare synth keys without `~` to `[{}]` per `I-3409`) and attaches resolved `Synth` definitions and tone lists exclusively to synth assets via `isSynth`.
 - Resolves channel mixer names (defaulting to the channel name when unconfigured, or `""` when empty) and mixer gain factors.
 
