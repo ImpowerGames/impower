@@ -76,7 +76,7 @@ end
 
 const KEPT = `layout main {
   textbox {
-    character_name #clear {
+    speakername #clear {
       text
     }
     dialogue {

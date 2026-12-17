@@ -47,7 +47,7 @@ function sample(): Sample {
     colors: Array.from(document.querySelectorAll<HTMLElement>("#game-ui .frame")).map(
       (el) => getComputedStyle(el).backgroundColor,
     ),
-    opacities: Array.from(document.querySelectorAll<HTMLElement>("#game-ui .character_name")).map(
+    opacities: Array.from(document.querySelectorAll<HTMLElement>("#game-ui .speakername")).map(
       (el) => getComputedStyle(el).opacity,
     ),
     moving: moving(),

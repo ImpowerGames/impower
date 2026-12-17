@@ -18,12 +18,12 @@ screen textbox {
   frame {
     box { image }
     slot
-    continue_indicator { image }
+    continuemark { image }
   }
 }
 
 layout dialogue in textbox {
-  character_name #clear { text }
+  speakername #clear { text }
   page {
     dialogue #clear { text }
   }
@@ -95,7 +95,7 @@ define style.box {
   (@showing(phone)) { image = "ui_box:shape.phone" }
 }
 
-define style.character_name {
+define style.speakername {
   position = "absolute"
   top = "4%"
   left = "9%"
@@ -103,7 +103,7 @@ define style.character_name {
   font_weight = 700
 }
 
-define style.character_name {
+define style.speakername {
   (#variant=right) {
     left = "auto"
     right = "9%"
@@ -115,7 +115,7 @@ define style.page {
   padding = "66px 16% 32px 11%"
 }
 
-define style.exchange_lines {
+define style.exchangelines {
   position = "relative"
   padding = "64px 12% 40px"
 }
@@ -173,7 +173,7 @@ define style.bubble {
   }
 }
 
-define style.continue_indicator {
+define style.continuemark {
   position = "absolute"
   right = "10%"
   bottom = "16%"

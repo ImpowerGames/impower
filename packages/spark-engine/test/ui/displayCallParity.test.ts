@@ -20,11 +20,11 @@ layout main {
     text
   }
   dialogue #clear {
-    character_info {
-      character_name #clear {
+    speakerinfo {
+      speakername #clear {
         text
       }
-      character_parenthetical #clear {
+      speakerparen #clear {
         text
       }
     }
@@ -51,8 +51,8 @@ layout main {
     text
   }
   dialogue #clear {
-    character_info {
-      character_name #clear {
+    speakerinfo {
+      speakername #clear {
         text
       }
     }
@@ -171,12 +171,12 @@ const FIXTURES: [label: string, body: string, beats: Beat[]][] = [
   [
     "dialogue line",
     `  HERO: Hello there.`,
-    [{ text: { dialogue: ["Hello there."], character_name: ["HERO"] } }],
+    [{ text: { dialogue: ["Hello there."], speakername: ["HERO"] } }],
   ],
   [
     "dialogue with interpolation",
     `  HERO: I count {10 * 2} coins.`,
-    [{ text: { dialogue: ["I count 20 coins."], character_name: ["HERO"] } }],
+    [{ text: { dialogue: ["I count 20 coins."], speakername: ["HERO"] } }],
   ],
   [
     "dialogue with parenthetical + position",
@@ -185,7 +185,7 @@ const FIXTURES: [label: string, body: string, beats: Beat[]][] = [
       {
         text: {
           dialogue: ["Wonderful!"],
-          character_name: ["HERO (cheerful) >"],
+          speakername: ["HERO (cheerful) >"],
         },
       },
     ],
@@ -204,7 +204,7 @@ const FIXTURES: [label: string, body: string, beats: Beat[]][] = [
       {
         text: {
           dialogue: ["First line.\nSecond line."],
-          character_name: ["HERO"],
+          speakername: ["HERO"],
         },
       },
     ],
@@ -213,8 +213,8 @@ const FIXTURES: [label: string, body: string, beats: Beat[]][] = [
     "chained dialogue (mid-line > break)",
     `  HERO: First part. > Second part.`,
     [
-      { text: { dialogue: ["First part."], character_name: ["HERO"] } },
-      { text: { dialogue: ["Second part."], character_name: ["HERO"] } },
+      { text: { dialogue: ["First part."], speakername: ["HERO"] } },
+      { text: { dialogue: ["Second part."], speakername: ["HERO"] } },
     ],
   ],
   [
@@ -229,8 +229,8 @@ const FIXTURES: [label: string, body: string, beats: Beat[]][] = [
     "line-end > break (block dialogue, two beats)",
     `  HERO:\n    First part. >\n    Second part.`,
     [
-      { text: { dialogue: ["First part."], character_name: ["HERO"] } },
-      { text: { dialogue: ["Second part."], character_name: ["HERO"] } },
+      { text: { dialogue: ["First part."], speakername: ["HERO"] } },
+      { text: { dialogue: ["Second part."], speakername: ["HERO"] } },
     ],
   ],
   [
@@ -251,7 +251,7 @@ const FIXTURES: [label: string, body: string, beats: Beat[]][] = [
   [
     "dialogue with a trailing # tag",
     `  HERO: Goodbye. # final`,
-    [{ text: { dialogue: ["Goodbye."], character_name: ["HERO"] } }],
+    [{ text: { dialogue: ["Goodbye."], speakername: ["HERO"] } }],
   ],
   [
     "write with no layer",
@@ -293,7 +293,7 @@ const FIXTURES: [label: string, body: string, beats: Beat[]][] = [
   [
     "glued dialogue continuation",
     `  HERO: Wait ..\n  .. right there.`,
-    [{ text: { dialogue: ["Wait right there."], character_name: ["HERO"] } }],
+    [{ text: { dialogue: ["Wait right there."], speakername: ["HERO"] } }],
   ],
   [
     "continuation inside an if branch",
@@ -303,12 +303,12 @@ const FIXTURES: [label: string, body: string, beats: Beat[]][] = [
   [
     "chain of three trailing-glue dialogue lines",
     `  HERO: One ..\n  HERO: .. two ..\n  HERO: .. three.`,
-    [{ text: { dialogue: ["One two three."], character_name: ["HERO"] } }],
+    [{ text: { dialogue: ["One two three."], speakername: ["HERO"] } }],
   ],
   [
     "mid-body glue in a block dialogue",
     `  HERO:\n    First ..\n    .. second.`,
-    [{ text: { dialogue: ["First second."], character_name: ["HERO"] } }],
+    [{ text: { dialogue: ["First second."], speakername: ["HERO"] } }],
   ],
   [
     "glued line continued by a bare {expr} line",
@@ -419,7 +419,7 @@ const FIXTURES: [label: string, body: string, beats: Beat[]][] = [
     `  choose\n    * Take it -> row\n  end\nend\n\nscene row\n  HERO: Now.`,
     [
       { text: { "choice 0": ["Take it"] } },
-      { text: { dialogue: ["Take it Now."], character_name: ["HERO"] } },
+      { text: { dialogue: ["Take it Now."], speakername: ["HERO"] } },
     ],
   ],
   [
@@ -436,23 +436,23 @@ const FIXTURES: [label: string, body: string, beats: Beat[]][] = [
     `  & f()\n  HERO: After.\nend\n\nfunction f()\nprint("printed")`,
     [
       { text: { action: ["printed"] } },
-      { text: { dialogue: ["After."], character_name: ["HERO"] } },
+      { text: { dialogue: ["After."], speakername: ["HERO"] } },
     ],
   ],
   [
     "dialogue line with a tag evaluated after its text",
     `  store x = 0\n  HERO: Say {bump()} # {x}\nend\n\nfunction bump()\nx += 1\nreturn "Hello"`,
-    [{ text: { dialogue: ["Say Hello"], character_name: ["HERO"] } }],
+    [{ text: { dialogue: ["Say Hello"], speakername: ["HERO"] } }],
   ],
   [
     "mid-body glue after an interpolation",
     `  HERO:\n    You have {1 + 1} ..\n    .. apples.`,
-    [{ text: { dialogue: ["You have 2 apples."], character_name: ["HERO"] } }],
+    [{ text: { dialogue: ["You have 2 apples."], speakername: ["HERO"] } }],
   ],
   [
     "mid-body glue before an interpolation",
     `  HERO:\n    Count ..\n    .. {1 + 1} apples.`,
-    [{ text: { dialogue: ["Count 2 apples."], character_name: ["HERO"] } }],
+    [{ text: { dialogue: ["Count 2 apples."], speakername: ["HERO"] } }],
   ],
   [
     "text after a mid-line divert",
@@ -477,7 +477,7 @@ const IMAGE_FIXTURES: [label: string, body: string, beats: Beat[]][] = [
     `  HERO: Look! [[show backdrop BG]]`,
     [
       {
-        text: { dialogue: ["Look! "], character_name: ["HERO"] },
+        text: { dialogue: ["Look! "], speakername: ["HERO"] },
         image: { backdrop: [{ control: "show", assets: ["BG"] }] },
       },
     ],

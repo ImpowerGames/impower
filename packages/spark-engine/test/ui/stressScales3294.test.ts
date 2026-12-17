@@ -150,8 +150,8 @@ describe("each emphasis mark's stress pitch and pause scale in typewriter (#3294
       "transitional",
       "dialogue",
       "action",
-      "character_name",
-      "character_parenthetical",
+      "speakername",
+      "speakerparen",
       "portrait",
     ];
     for (const name of variants) {

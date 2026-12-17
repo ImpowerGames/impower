@@ -78,7 +78,7 @@ function timed(h: DOMHarness) {
 const at = advanceTo;
 
 const letters = (h: DOMHarness, index: number) => [
-  ...entries(h)[index]!.querySelectorAll<HTMLElement>(".text_letter"),
+  ...entries(h)[index]!.querySelectorAll<HTMLElement>(".textletter"),
 ];
 
 const visible = (h: DOMHarness, index: number) =>

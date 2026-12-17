@@ -192,7 +192,7 @@ export const lettersIn = (root: SnapshotNode, cls: string): string => {
   const walk = (n: SnapshotNode, inside: boolean) => {
     const classes = (n.class ?? "").split(/\s+/);
     const now = inside || classes.includes(cls);
-    if (now && classes.includes("text_letter")) {
+    if (now && classes.includes("textletter")) {
       out += n.text ?? "";
     }
     for (const c of n.children ?? []) {

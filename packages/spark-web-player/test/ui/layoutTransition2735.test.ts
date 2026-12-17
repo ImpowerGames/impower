@@ -758,12 +758,12 @@ end
   test("a sheet whose layout rules style nothing on the page measures nothing until an element takes one (I-3293)", () => {
     useLayout();
     const root = document.createElement("div");
-    root.innerHTML = `<style>.chat_message { transition: opacity 0.2s, layout 0.3s; }</style><div class="box"></div>`;
+    root.innerHTML = `<style>.chatmessage { transition: opacity 0.2s, layout 0.3s; }</style><div class="box"></div>`;
     document.body.append(root);
     const el = root.querySelector(".box")!;
     geometry.set(el, () => box(0, 0, 10, 10));
     expect(new LayoutMotion().measure(root)).toBeUndefined();
-    el.classList.add("chat_message");
+    el.classList.add("chatmessage");
     expect([...new LayoutMotion().measure(root)!.keys()]).toEqual([el]);
     root.remove();
   });
@@ -773,7 +773,7 @@ describe("a beat measures layouts only where a layout rule can apply (I-3293)", 
   test("a game that never opens the chat measures nothing on a beat, though the chat's rules name layout", async () => {
     const { h } = await showing(false);
     const sheets = Array.from(h.overlay.querySelectorAll("style")).map((s) => s.textContent ?? "");
-    expect(sheets.some((text) => layoutRuleSelectors(text).some((selector) => selector.includes(".chat_message")))).toBe(true);
+    expect(sheets.some((text) => layoutRuleSelectors(text).some((selector) => selector.includes(".chatmessage")))).toBe(true);
     expect((h.ui as any).measureLayouts({ time: 1_000 }, write("Next.", 1_000))).toBeUndefined();
   });
 
@@ -781,7 +781,7 @@ describe("a beat measures layouts only where a layout rule can apply (I-3293)", 
     const { h, dialogue } = await showing(false);
     const giving = UpdateElementMessage.type.request({
       element: (dialogue as any).__sdId,
-      attributes: { class: "dialogue chat_message" },
+      attributes: { class: "dialogue chatmessage" },
     } as any);
     expect((h.ui as any).measureLayouts({ time: 1_000 }, [giving, ...write("Next.", 1_000)])).toBeDefined();
   });

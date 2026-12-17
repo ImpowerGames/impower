@@ -8,8 +8,8 @@ import {
 const TARGETS = [
   "backdrop",
   "portrait",
-  "character_name",
-  "character_parenthetical",
+  "speakername",
+  "speakerparen",
   "title",
   "heading",
   "transitional",

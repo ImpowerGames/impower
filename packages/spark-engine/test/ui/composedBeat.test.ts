@@ -15,8 +15,8 @@ const LAYOUT = `define character.HERO {
 
 layout main {
   textbox {
-    character_info {
-      character_name #clear {
+    speakerinfo {
+      speakername #clear {
         text
       }
     }
@@ -142,7 +142,7 @@ describe("a composed display (#1820)", () => {
     const [beat, ...more] = beats(h.messages);
     expect(more).toEqual([]);
     expect(typeof beat.time).toBe("number");
-    for (const target of ["dialogue", "character_name"]) {
+    for (const target of ["dialogue", "speakername"]) {
       const writes = writesOf(beat, target);
       expect(writes.map((w: any) => w.instructions.length > 0)).toEqual([false, true]);
       expect(typeof writes[1].time).toBe("number");

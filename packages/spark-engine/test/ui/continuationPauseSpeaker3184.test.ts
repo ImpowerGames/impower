@@ -7,7 +7,7 @@ const DEFINITIONS = `define character.ada {
 }
 
 layout main {
-  character_name #clear { text }
+  speakername #clear { text }
   dialogue #speaker=ada #clear { text }
 }`;
 

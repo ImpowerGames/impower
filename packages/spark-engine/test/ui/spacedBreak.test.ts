@@ -27,8 +27,8 @@ layout main {
     }
   }
   textbox {
-    character_info {
-      character_name #clear {
+    speakerinfo {
+      speakername #clear {
         text
       }
     }
@@ -54,7 +54,7 @@ const typed = (beat: any): string =>
     .join("");
 
 const cue = (beat: any): string =>
-  ((beat?.text?.character_name ?? []) as any[])
+  ((beat?.text?.speakername ?? []) as any[])
     .map((event: any) => event.text ?? "")
     .join("");
 
@@ -89,14 +89,14 @@ describe("spaced `>` break", () => {
     const joined = harness.nextBeat();
     expect(typed(joined)).toBe("Hi. more");
     expect(Object.keys(joined?.text ?? {}).sort()).toEqual([
-      "character_name",
+      "speakername",
       "dialogue",
     ]);
     expect(advancesByItself(harness, joined)).toBe(false);
     const after = harness.nextBeat();
     expect(typed(after)).toBe("Bye.");
     expect(Object.keys(after?.text ?? {}).sort()).toEqual([
-      "character_name",
+      "speakername",
       "dialogue",
     ]);
   });

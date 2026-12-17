@@ -615,7 +615,7 @@ define style.bubble {
 
   const said = (text: string, extra: Record<string, unknown> = {}) => ({
     text: {
-      character_name: [{ text: "RAFFLES" }],
+      speakername: [{ text: "RAFFLES" }],
       dialogue: typed(text),
     },
     ...extra,

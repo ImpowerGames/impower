@@ -342,7 +342,7 @@ end
 
   const line = (text: string, extra: Record<string, unknown> = {}) => ({
     text: {
-      character_name: [{ text: "RAFFLES" }],
+      speakername: [{ text: "RAFFLES" }],
       dialogue: [...text].map((letter, i) => ({ text: letter, after: i * 0.05 })),
     },
     ...extra,

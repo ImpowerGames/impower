@@ -448,7 +448,7 @@ describe("a brace define's fields annotate as a `with` define's", () => {
       ["name", ["character.hero.sub.name"]],
       ["text", ["character.hero.text"]],
     ]);
-    expect(references.filter((r) => r.declaration === "character_name").map((r) => r.symbolIds)).toEqual([
+    expect(references.filter((r) => r.declaration === "speakername").map((r) => r.symbolIds)).toEqual([
       ["character.?.name=Hero"],
     ]);
     expect(references.filter((r) => r.text === "sub" && r.kind === "read")).toEqual([]);

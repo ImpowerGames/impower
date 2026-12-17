@@ -88,7 +88,7 @@ end
 
 const lineOf = (entry: StreamEntry) =>
   Object.entries(entry.text)
-    .filter(([target]) => target !== "character_name")
+    .filter(([target]) => target !== "speakername")
     .map(([target, events]) => `${target}: ${events.map((event) => event.text).join("")}`)
     .join(" | ");
 

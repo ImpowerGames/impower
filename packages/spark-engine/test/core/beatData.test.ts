@@ -21,11 +21,11 @@ layout main {
     text
   }
   textbox {
-    character_info {
-      character_name #clear {
+    speakerinfo {
+      speakername #clear {
         text
       }
-      character_parenthetical #clear {
+      speakerparen #clear {
         text
       }
     }
@@ -115,7 +115,7 @@ describe("the beat as data (#1988)", () => {
       ["title"],
       ["heading"],
       ["action"],
-      ["dialogue", "character_parenthetical", "character_name"],
+      ["dialogue", "speakerparen", "speakername"],
       ["transitional"],
       ["choice 0", "choice 1", "choice 2"],
     ]);

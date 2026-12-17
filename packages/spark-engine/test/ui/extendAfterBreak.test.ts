@@ -37,11 +37,11 @@ layout main {
     }
   }
   textbox {
-    character_info {
-      character_name #clear {
+    speakerinfo {
+      speakername #clear {
         text
       }
-      character_parenthetical #clear {
+      speakerparen #clear {
         text
       }
     }
@@ -117,20 +117,20 @@ describe("a `..` on each side of a break carries on in the box", () => {
       `  ???: Hello... .. >\n  ALICE: .. It's me.`,
       2,
     );
-    expect(on(beats[0], "character_name")).toBe("???");
+    expect(on(beats[0], "speakername")).toBe("???");
     expect(on(beats[0], "dialogue")).toBe("Hello...");
-    expect(on(beats[1], "character_name")).toBe("ALICE");
+    expect(on(beats[1], "speakername")).toBe("ALICE");
     expect(on(beats[1], "dialogue")).toBe("Hello... It's me.");
-    expect(beats[1]?.extended?.["character_name"]).toBeUndefined();
+    expect(beats[1]?.extended?.["speakername"]).toBeUndefined();
   });
 
   test("a continuation without a cue keeps the name", async () => {
     const { beats } = await beatsOf(`  HERO: Hold .. >\n  .. on tight.`, 2);
-    expect(on(beats[1], "character_name")).toBe("HERO");
+    expect(on(beats[1], "speakername")).toBe("HERO");
     expect(on(beats[1], "dialogue")).toBe("Hold on tight.");
     expect(beats[1]?.extended).toEqual({
       dialogue: "Hold ".length,
-      character_name: 1,
+      speakername: 1,
     });
   });
 
@@ -139,15 +139,15 @@ describe("a `..` on each side of a break carries on in the box", () => {
       `  HERO:\n    Quiet .. >\n    .. (louder)\n    now!`,
       2,
     );
-    expect(on(beats[0], "character_parenthetical")).toBe("");
-    expect(on(beats[1], "character_parenthetical")).toBe("(louder)");
+    expect(on(beats[0], "speakerparen")).toBe("");
+    expect(on(beats[1], "speakerparen")).toBe("(louder)");
     expect(on(beats[1], "dialogue")).toBe("Quiet now!");
   });
 
   test("an action box extended by a cue gets the text and no name, typed as the speaker", async () => {
     const { beats } = await beatsOf(`  Knock .. >\n  BOB: .. Who's there?`, 2);
     expect(on(beats[1], "action")).toBe("Knock Who's there?");
-    expect(beats[1]?.text?.["character_name"]).toBeUndefined();
+    expect(beats[1]?.text?.["speakername"]).toBeUndefined();
     expect(beats[1]?.text?.["dialogue"]).toBeUndefined();
     const synth = (beat: Instructions | undefined) =>
       beat?.audio?.["typewriter"]?.[0]?.assets?.[0]?.split("~")[0];
@@ -160,7 +160,7 @@ describe("a `..` on each side of a break carries on in the box", () => {
   test("a mark on one side only starts a new box", async () => {
     for (const body of [`  HERO: A .. >\n  BOB: B`, `  HERO: A >\n  BOB: .. B`]) {
       const { beats } = await beatsOf(body, 2);
-      expect(on(beats[1], "character_name"), body).toBe("BOB");
+      expect(on(beats[1], "speakername"), body).toBe("BOB");
       expect(on(beats[1], "dialogue"), body).toBe("B");
       expect(beats[1]?.extended, body).toBeUndefined();
     }
@@ -209,8 +209,8 @@ describe("a `..` on each side of a break carries on in the box", () => {
 
   test("a continuation of only pictures that names a speaker shows the name at the click", async () => {
     const { beats } = await beatsOf(`  HERO: A .. >\n  BOB: .. [[b]]`, 2);
-    expect(on(beats[0], "character_name")).toBe("HERO");
-    expect(on(beats[1], "character_name")).toBe("BOB");
+    expect(on(beats[0], "speakername")).toBe("HERO");
+    expect(on(beats[1], "speakername")).toBe("BOB");
     expect(on(beats[1], "dialogue")).toBe("A ");
     expect(beats[1]?.extended?.["dialogue"]).toBe("A ".length);
     expect(Object.keys(beats[1]?.image ?? {})).toEqual(["portrait"]);
@@ -221,7 +221,7 @@ describe("a `..` on each side of a break carries on in the box", () => {
       `  HERO: A .. >\n  BOB: .. [[b]] ..\n  .. C`,
       2,
     );
-    expect(on(beats[1], "character_name")).toBe("BOB");
+    expect(on(beats[1], "speakername")).toBe("BOB");
     expect(on(beats[1], "dialogue")).toBe("A C");
     expect(Object.keys(beats[1]?.image ?? {})).toEqual(["portrait"]);
   });
@@ -231,15 +231,15 @@ describe("a `..` on each side of a break carries on in the box", () => {
       `  HERO (softly): Quiet .. >\n  HERO (loudly): .. now!`,
       2,
     );
-    expect(on(replaced.beats[0], "character_parenthetical")).toBe("(softly)");
-    expect(on(replaced.beats[1], "character_parenthetical")).toBe("(loudly)");
+    expect(on(replaced.beats[0], "speakerparen")).toBe("(softly)");
+    expect(on(replaced.beats[1], "speakerparen")).toBe("(loudly)");
     expect(on(replaced.beats[1], "dialogue")).toBe("Quiet now!");
     expect(
-      replaced.beats[1]?.extended?.["character_parenthetical"],
+      replaced.beats[1]?.extended?.["speakerparen"],
     ).toBeUndefined();
     const kept = await beatsOf(`  HERO (softly): Quiet .. >\n  .. now.`, 2);
-    expect(on(kept.beats[1], "character_parenthetical")).toBe("(softly)");
-    expect(kept.beats[1]?.extended?.["character_parenthetical"]).toBe(1);
+    expect(on(kept.beats[1], "speakerparen")).toBe("(softly)");
+    expect(kept.beats[1]?.extended?.["speakerparen"]).toBe(1);
   });
 
   test("a new program drops the box the replaced one left", async () => {
@@ -288,7 +288,7 @@ describe("the extended beat on the page", () => {
     expect(typed.map((e) => e.text).join("")).toBe("second.");
     expect(typed[0].after ?? 0).toBe(0);
     expect(typed.at(-1).after).toBeGreaterThan(0);
-    const name = writesTo(harness, "character_name");
+    const name = writesTo(harness, "speakername");
     expect(name).toHaveLength(1);
     expect(name[0].params.shown).toBe(name[0].params.instructions.length);
     expect(name[0].params.instructions.map((e: any) => e.text).join("")).toBe(
@@ -403,7 +403,7 @@ async function scrubTo(source: string, line: number) {
   const pictures = [...restored, ...portrait()];
   return {
     dialogue: text("dialogue"),
-    name: text("character_name"),
+    name: text("speakername"),
     portrait: pictures.findLast((write) => write.includes(".png")) ?? "",
   };
 }

@@ -12,7 +12,7 @@ How long content lasts is up to [`#clear`](./Structure.md#clear-content-that-las
 
 ```sparkdown
 layout dialogue in textbox {
-  character_name #clear { text }
+  speakername #clear { text }
   dialogue #clear { text }
 }
 
@@ -103,7 +103,7 @@ screen textbox {
 }
 
 layout dialogue in textbox {
-  character_name #clear { text }
+  speakername #clear { text }
   dialogue #clear { text }
 }
 
@@ -166,8 +166,8 @@ Two speakers trade lines in one box, each on their own side. Start with a layout
 ```sparkdown
 layout exchange in textbox {
   names {
-    character_name #variant=left { text }
-    character_name #variant=right { text }
+    speakername #variant=left { text }
+    speakername #variant=right { text }
   }
   stream.lines {
     template.dialogue.line #variant=left { text }
@@ -225,7 +225,7 @@ define style.names {
   justify_content = "space-between"
 }
 
-define style.character_name {
+define style.speakername {
   opacity = 0.5
   transition = "opacity 0.2s"
   (@initial) { opacity = 0 }
@@ -433,7 +433,7 @@ layout phone {
         rule
         text
       }
-      continue_indicator "►"
+      continuemark "►"
     }
   }
 }
@@ -606,7 +606,7 @@ define style.rule {
   background_color = "#e5bd2f"
 }
 
-define style.continue_indicator {
+define style.continuemark {
   position = "absolute"
   right = "-1.65em"
   top = "0.5em"

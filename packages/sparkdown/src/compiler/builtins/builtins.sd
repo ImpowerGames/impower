@@ -1495,20 +1495,20 @@ define style.stroke {
   }
 }
 
-define style.text_line {
+define style.textline {
   display = "block"
   text_wrap = "wrap"
 }
 
-define style.text_word {
+define style.textword {
   display = "inline-block"
 }
 
-define style.text_space {
+define style.textspace {
   display = "inline"
 }
 
-define style.text_letter {
+define style.textletter {
 }
 
 define style.image {
@@ -1610,13 +1610,13 @@ define style.loading {
   justify_content = "center"
 }
 
-define style.loading_backdrop {
+define style.loadingbackdrop {
   position = "absolute"
   inset = 0
   background_color = "black"
 }
 
-define style.loading_content {
+define style.loadingcontent {
   position = "relative"
   display = "flex"
   flex_direction = "column"
@@ -1626,7 +1626,7 @@ define style.loading_content {
   color = "white"
 }
 
-define style.loading_bar {
+define style.loadingbar {
   position = "relative"
   width = "100%"
   height = "4px"
@@ -1634,7 +1634,7 @@ define style.loading_bar {
   background_color = "rgb(255 255 255 / 20%)"
 }
 
-define style.loading_fill {
+define style.loadingfill {
   width = "100%"
   height = "100%"
   background_color = "cyan60"
@@ -1654,7 +1654,7 @@ define style.cutscene {
   pointer_events = "auto"
 }
 
-define style.cutscene_video {
+define style.cutscenevideo {
   position = "absolute"
   inset = 0
   width = "100%"
@@ -1675,44 +1675,44 @@ define style.stage {
   flex_direction = "column"
 }
 
-define style.screen_textbox {
+define style.screentextbox {
   z_index = -1
 }
 
-define style.layout_dialogue {
+define style.layoutdialogue {
   position = "static"
 }
 
-define style.layout_action {
+define style.layoutaction {
   position = "static"
 }
 
-define style.layout_title {
+define style.layouttitle {
   position = "static"
 }
 
-define style.layout_heading {
+define style.layoutheading {
   position = "static"
 }
 
-define style.layout_transitional {
+define style.layouttransitional {
   position = "static"
 }
 
-define style.layout_choices {
+define style.layoutchoices {
   z_index = -1
 }
 
-define style.layout_textbox {
+define style.layouttextbox {
   z_index = -1
 }
 
-define style.layout_textstream {
+define style.layouttextstream {
   z_index = -1
 }
 
 // The style named after each of the story's display targets (`backdrop`,
-// `portrait`, and the textbox's `character_name` through `action` below)
+// `portrait`, and the textbox's `speakername` through `action` below)
 // applies through `(&:where(#data_display_target~=<target>))`. The ui gives
 // `data-display-target` to exactly the elements a write to such a target
 // reaches (the builtin element named after it, or the container that is its
@@ -3602,13 +3602,13 @@ define style.textbox {
   flex = 1
 }
 
-define style.textbox_background {
+define style.textboxbackground {
   position = "absolute"
   inset = 0
   background_image = "linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.5) 25%, rgba(0, 0, 0, 1) 100%)"
 }
 
-define style.textbox_content {
+define style.textboxcontent {
   position = "relative"
   flex = 1
   display = "flex"
@@ -3624,7 +3624,7 @@ define style.textbox_content {
   }
 }
 
-define style.character_info {
+define style.speakerinfo {
   display = "flex"
   flex_direction = "row"
   justify_content = "center"
@@ -3639,15 +3639,15 @@ define style.character_info {
 
 // The textbox's display targets, scoped to `data-display-target` as
 // `style.backdrop` describes.
-define style.character_name {
-  (&:where(#data_display_target~=character_name)) {
+define style.speakername {
+  (&:where(#data_display_target~=speakername)) {
     padding_bottom = "8px"
     font_weight = 600
   }
 }
 
-define style.character_parenthetical {
-  (&:where(#data_display_target~=character_parenthetical)) {
+define style.speakerparen {
+  (&:where(#data_display_target~=speakerparen)) {
     padding_bottom = "8px"
     font_weight = 400
     font_size = "1rem"
@@ -3727,7 +3727,7 @@ define style.action {
   }
 }
 
-define style.exchange_names {
+define style.exchangenames {
   display = "flex"
   flex_direction = "row"
   width = "100%"
@@ -3735,13 +3735,13 @@ define style.exchange_names {
   margin = "0 auto"
 }
 
-define style.exchange_name {
+define style.exchangename {
   (#variant=right) {
     margin_left = "auto"
   }
 }
 
-define style.exchange_lines {
+define style.exchangelines {
   display = "flex"
   flex_direction = "column"
   gap = "8px"
@@ -3751,7 +3751,7 @@ define style.exchange_lines {
   padding_bottom = "24px"
 }
 
-define style.exchange_line {
+define style.exchangeline {
   max_width = "60%"
   opacity = 0.5
   (> dialogue) {
@@ -3771,7 +3771,7 @@ define style.exchange_line {
   }
 }
 
-define style.chat_window {
+define style.chatwindow {
   position = "absolute"
   inset = 0
   display = "flex"
@@ -3785,7 +3785,7 @@ define style.chat_window {
   text_leading = 1.4
 }
 
-define style.chat_thread {
+define style.chatthread {
   flex = 1
   min_height = 0
   display = "flex"
@@ -3796,7 +3796,7 @@ define style.chat_thread {
   pointer_events = "auto"
 }
 
-define style.chat_message {
+define style.chatmessage {
   display = "flex"
   flex_direction = "column"
   align_items = "flex-start"
@@ -3814,59 +3814,59 @@ define style.chat_message {
     transition_duration = "0.22s"
   }
   (@typing) {
-    (> chat_row > chat_body > chat_bubble > chat_typing) {
+    (> chatrow > chatbody > chatbubble > chattyping) {
       display = "flex"
     }
-    (> chat_row > chat_body > chat_bubble > chat_text) {
+    (> chatrow > chatbody > chatbubble > chattext) {
       visibility = "hidden"
     }
   }
   (@speaker_repeated) {
-    (> chat_row > chat_body > chat_name) {
+    (> chatrow > chatbody > chatname) {
       display = "none"
     }
   }
   (#variant=send) {
     align_items = "flex-end"
     align_self = "flex-end"
-    (> chat_row > chat_avatar) {
+    (> chatrow > chatavatar) {
       display = "none"
     }
-    (> chat_row > chat_body) {
+    (> chatrow > chatbody) {
       align_items = "flex-end"
     }
-    (> chat_row > chat_body > chat_name) {
+    (> chatrow > chatbody > chatname) {
       display = "none"
     }
-    (> chat_row > chat_body > chat_bubble) {
+    (> chatrow > chatbody > chatbubble) {
       background_color = "sky40"
       color = "white"
     }
   }
 }
 
-define style.chat_body {
+define style.chatbody {
   display = "flex"
   flex_direction = "column"
   align_items = "flex-start"
   min_width = 0
 }
 
-define style.chat_name {
+define style.chatname {
   margin_bottom = "2px"
   text_size = "0.75rem"
   text_weight = 600
   opacity = 0.7
 }
 
-define style.chat_row {
+define style.chatrow {
   display = "flex"
   flex_direction = "row"
   align_items = "flex-end"
   gap = "8px"
 }
 
-define style.chat_avatar {
+define style.chatavatar {
   position = "relative"
   flex_shrink = 0
   width = "36px"
@@ -3878,7 +3878,7 @@ define style.chat_avatar {
   }
 }
 
-define style.chat_bubble {
+define style.chatbubble {
   position = "relative"
   padding = "8px 12px"
   border_radius = "16px"
@@ -3887,7 +3887,7 @@ define style.chat_bubble {
   overflow_wrap = "anywhere"
 }
 
-define style.chat_typing {
+define style.chattyping {
   display = "none"
   position = "absolute"
   inset = 0
@@ -3897,7 +3897,7 @@ define style.chat_typing {
   padding = "inherit"
 }
 
-define style.chat_dot {
+define style.chatdot {
   width = 0
   height = 0
   border = "3px solid"
@@ -3912,7 +3912,7 @@ define style.chat_dot {
   }
 }
 
-define style.chat_note {
+define style.chatnote {
   align_self = "center"
   max_width = "80%"
   padding = "4px 0"
@@ -3931,7 +3931,7 @@ define style.chat_note {
   }
 }
 
-define style.chat_replies {
+define style.chatreplies {
   display = "flex"
   flex_direction = "row"
   flex_wrap = "wrap"
@@ -3944,7 +3944,7 @@ define style.chat_replies {
   pointer_events = "auto"
 }
 
-define style.chat_reply {
+define style.chatreply {
   width = "auto"
   max_width = "100%"
   padding = "8px 14px"
@@ -3960,7 +3960,7 @@ define style.chat_reply {
   }
 }
 
-define style.continue_indicator {
+define style.continuemark {
   opacity = 0
   line_height = 1
   width = "16px"
@@ -3977,12 +3977,12 @@ define style.continue_indicator {
 define style.ending {
   -- The engine-managed ending screen, which `fin` opens over the last frame.
   -- An author may replace it (`layout ending { … }`) or restyle its mark
-  -- (`define style.end_mark { … }`). It lets clicks through to the game's own
+  -- (`define style.endmark { … }`). It lets clicks through to the game's own
   -- layouts.
   z_index = 900
 }
 
-define style.end_mark {
+define style.endmark {
   line_height = 1
   width = "16px"
   height = "16px"
@@ -4002,7 +4002,7 @@ define style.textstream {
   container_type = "inline-size"
 }
 
-define style.textstream_column {
+define style.textstreamcolumn {
   max_width = "36em"
   margin = "0 auto"
   padding = "clamp(20px, 6cqi, 40px) clamp(16px, 6cqi, 40px) 56px"
@@ -4013,16 +4013,16 @@ define style.textstream_column {
   cursor = "default"
 }
 
-define style.textstream_action {
+define style.textstreamaction {
   margin = "1.5em 0"
   font_style = "italic"
 }
 
-define style.textstream_dialogue {
+define style.textstreamdialogue {
   margin = "0 4em"
 }
 
-define style.textstream_name {
+define style.textstreamname {
   display = "block"
   margin_top = "1.5em"
   font_variant_caps = "all-small-caps"
@@ -4030,27 +4030,27 @@ define style.textstream_name {
   font_weight = 700
 }
 
-define style.textstream_heading {
+define style.textstreamheading {
   margin = 0
   text_align = "center"
   font_variant_caps = "all-small-caps"
   letter_spacing = "0.1em"
 }
 
-define style.textstream_rule {
+define style.textstreamrule {
   margin = "1.5em 0"
   border = 0
   border_top = "1px solid"
   opacity = 0.3
 }
 
-define style.textstream_options {
+define style.textstreamoptions {
   display = "grid"
   gap = "6px"
   margin = "1em 0 1.2em"
 }
 
-define style.textstream_option {
+define style.textstreamoption {
   min_height = "44px"
   padding = "8px 14px"
   text_align = "left"
@@ -4070,7 +4070,7 @@ define style.textstream_option {
   }
 }
 
-define style.textstream_chosen {
+define style.textstreamchosen {
   display = "flex"
   flex_direction = "row"
   align_items = "baseline"
@@ -4083,7 +4083,7 @@ define style.textstream_chosen {
   }
 }
 
-define style.textstream_end {
+define style.textstreamend {
   margin = "1em 0"
   text_align = "center"
   font_size = "0.8em"
@@ -4096,16 +4096,16 @@ define screen {
 }
 
 layout loading {
-  loading_backdrop
-  loading_content {
-    loading_bar {
-      loading_fill #transform="scaleX({game.loading.progress})"
+  loadingbackdrop
+  loadingcontent {
+    loadingbar {
+      loadingfill #transform="scaleX({game.loading.progress})"
     }
   }
 }
 
 layout ending {
-  end_mark {
+  endmark {
     text "■"
   }
 }
@@ -4127,23 +4127,23 @@ layout main {
 
 screen textbox {
   textbox {
-    textbox_background
-    textbox_content {
+    textboxbackground
+    textboxcontent {
       slot
     }
-    continue_indicator {
+    continuemark {
       text "▼"
     }
   }
 }
 
 layout dialogue in textbox {
-  character_info {
-    character_name #clear {
+  speakerinfo {
+    speakername #clear {
       stroke
       text
     }
-    character_parenthetical #clear {
+    speakerparen #clear {
       stroke
       text
     }
@@ -4183,22 +4183,22 @@ layout transitional in textbox {
 }
 
 layout exchange in textbox {
-  exchange_names {
-    character_name.exchange_name #variant=left {
+  exchangenames {
+    speakername.exchangename #variant=left {
       stroke
       text
     }
-    character_name.exchange_name #variant=right {
+    speakername.exchangename #variant=right {
       stroke
       text
     }
   }
-  stream.exchange_lines {
-    template.dialogue.exchange_line #variant=left {
+  stream.exchangelines {
+    template.dialogue.exchangeline #variant=left {
       stroke
       text
     }
-    template.dialogue.exchange_line #variant=right {
+    template.dialogue.exchangeline #variant=right {
       stroke
       text
     }
@@ -4210,26 +4210,26 @@ define stream.exchange {
 }
 
 layout chat {
-  chat_window {
-    stream.chat_thread {
-      template.dialogue.chat_message {
-        chat_row {
-          avatar.chat_avatar {
+  chatwindow {
+    stream.chatthread {
+      template.dialogue.chatmessage {
+        chatrow {
+          avatar.chatavatar {
             image
           }
-          chat_body {
-            chat_name {
-              character_name {
+          chatbody {
+            chatname {
+              speakername {
                 text
               }
             }
-            chat_bubble {
-              chat_typing {
-                chat_dot
-                chat_dot
-                chat_dot
+            chatbubble {
+              chattyping {
+                chatdot
+                chatdot
+                chatdot
               }
-              chat_text {
+              chattext {
                 dialogue {
                   text
                 }
@@ -4238,27 +4238,27 @@ layout chat {
           }
         }
       }
-      template.action.chat_note {
+      template.action.chatnote {
         text
       }
     }
-    chat_replies {
-      choice.0.chat_reply #clear {
+    chatreplies {
+      choice.0.chatreply #clear {
         text
       }
-      choice.1.chat_reply #clear {
+      choice.1.chatreply #clear {
         text
       }
-      choice.2.chat_reply #clear {
+      choice.2.chatreply #clear {
         text
       }
-      choice.3.chat_reply #clear {
+      choice.3.chatreply #clear {
         text
       }
-      choice.4.chat_reply #clear {
+      choice.4.chatreply #clear {
         text
       }
-      choice.5.chat_reply #clear {
+      choice.5.chatreply #clear {
         text
       }
     }
@@ -4295,7 +4295,7 @@ layout choices {
 
 layout textstream {
   textstream.paper.ink {
-    textstream_column
+    textstreamcolumn
   }
 }
 
@@ -5609,7 +5609,7 @@ define typewriter.action {
   punctuated = @/(?:^|\s)(?:[.]\s*?)+(?:$|\s)/u
 }
 
-define typewriter.character_name {
+define typewriter.speakername {
   ["$link"] = { image = {}, audio = {}, synth = {}, character = {}, inflection = {}, prosody = {} }
   fade_duration = 0
   animation_offset = 0.06
@@ -5623,7 +5623,7 @@ define typewriter.character_name {
   punctuated = @/(?:^|\s)(?:[.]\s*?)+(?:$|\s)/u
 }
 
-define typewriter.character_parenthetical {
+define typewriter.speakerparen {
   ["$link"] = { image = {}, audio = {}, synth = {}, character = {}, inflection = {}, prosody = {} }
   fade_duration = 0
   animation_offset = 0.06

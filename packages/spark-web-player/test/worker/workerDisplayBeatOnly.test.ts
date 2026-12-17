@@ -162,7 +162,7 @@ const BRANCHED_INSIDE = BRANCHED.replace(
 
 const SHARED = `layout main {
   textbox {
-    character_name.dialogue #clear {
+    speakername.dialogue #clear {
       text
     }
   }
@@ -325,7 +325,7 @@ const ACTS = lineIn(PERSISTENT, "> Second.");
 
 const PLACEHOLDER = `layout main {
   textbox {
-    character_name #clear {
+    speakername #clear {
       text
     }
     dialogue {
@@ -694,7 +694,7 @@ layout dialogue {
   emblem {
     image
   }
-  character_name {
+  speakername {
     text
   }
   dialogue {
@@ -746,7 +746,7 @@ function mutations(p: { h: { overlay: HTMLElement } }) {
     for (const r of records) {
       const node = r.target.nodeType === 1 ? r.target : r.target.parentElement;
       if (within(node, "portrait")) counts.portrait += 1;
-      if (within(node, "character_name")) counts.name += 1;
+      if (within(node, "speakername")) counts.name += 1;
       if (within(node, "dialogue")) counts.dialogue += 1;
       if (
         r.type === "attributes" &&
@@ -920,7 +920,7 @@ const after = (p: Player) => {
 };
 
 const letters = (node: any): string =>
-  (node.class === "text_letter" ? (node.text ?? "") : "") +
+  (node.class === "textletter" ? (node.text ?? "") : "") +
   (node.children ?? []).map(letters).join("");
 
 const shows = (frame: unknown, text: string) => JSON.stringify(frame).includes(text);
@@ -1086,14 +1086,14 @@ describe("a beat-only display", () => {
   );
 
   it.each([
-    { change: "narration edited into speech", at: "The rain falls on beat four.", find: "The rain falls", replace: "HERO: The rain falls", from: "Beat four.", mounted: "layout_dialogue" },
-    { change: "speech edited into narration", at: "HERO: Beat five.", find: "HERO: Beat five.", replace: "Beat five.", from: undefined, mounted: "layout_action" },
+    { change: "narration edited into speech", at: "The rain falls on beat four.", find: "The rain falls", replace: "HERO: The rain falls", from: "Beat four.", mounted: "layoutdialogue" },
+    { change: "speech edited into narration", at: "HERO: Beat five.", find: "HERO: Beat five.", replace: "Beat five.", from: undefined, mounted: "layoutaction" },
   ])(
     "mounts the layout of $change in place of the other, as a full display does",
     async ({ at, find, replace, from, mounted }) => {
       const { a, full } = await twins(ALTERNATING, lineIn(ALTERNATING, at), async (p) => {
         await p.edit(find, replace, from);
-        const layouts = [...p.h.overlay.querySelector(".textbox_content")!.children];
+        const layouts = [...p.h.overlay.querySelector(".textboxcontent")!.children];
         return { ...after(p), layouts: layouts.map((el) => el.className) };
       });
       expect(a.path).toEqual({ beatOnly: true });
@@ -1152,7 +1152,7 @@ describe("a beat-only display", () => {
     const created = ops(a.edited.sent)
       .filter((m: any) => m?.method === "ui/create")
       .map((m: any) => String(m.params.name));
-    expect(created).toContain("layout_action");
+    expect(created).toContain("layoutaction");
     expect(created.filter((name) => /textbox|choice|dialogue/.test(name))).toEqual([]);
     expect(shows(a.edited.frame, "Go left")).toBe(false);
     expect(shows(a.edited.frame, "The end of the scene.")).toBe(true);

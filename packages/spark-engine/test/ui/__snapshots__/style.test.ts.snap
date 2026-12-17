@@ -269,42 +269,8 @@ exports[`style > authored style block content payload 1`] = `
       "display": "table-cell",
       "padding": "0.5rem 1rem",
     },
-    "character_info": {
-      "$name": "character_info",
-      "$type": "style",
-      "@screen_size(sm)": {
-        "font_size": "1.5rem",
-      },
-      "align_items": "flex-end",
-      "display": "flex",
-      "flex_direction": "row",
-      "font_size": "1.875rem",
-      "gap": "8px",
-      "justify_content": "center",
-      "line_height": "1",
-    },
-    "character_name": {
-      "$name": "character_name",
-      "$type": "style",
-      "&:where(#data_display_target~=character_name)": {
-        "font_weight": "600",
-        "padding_bottom": "8px",
-      },
-    },
-    "character_parenthetical": {
-      "$name": "character_parenthetical",
-      "$type": "style",
-      "&:where(#data_display_target~=character_parenthetical)": {
-        "@screen_size(sm)": {
-          "font_size": "0.875rem",
-        },
-        "font_size": "1rem",
-        "font_weight": "400",
-        "padding_bottom": "8px",
-      },
-    },
-    "chat_avatar": {
-      "$name": "chat_avatar",
+    "chatavatar": {
+      "$name": "chatavatar",
       "$type": "style",
       "> image >> *": {
         "background_size": "cover",
@@ -316,16 +282,16 @@ exports[`style > authored style block content payload 1`] = `
       "position": "relative",
       "width": "36px",
     },
-    "chat_body": {
-      "$name": "chat_body",
+    "chatbody": {
+      "$name": "chatbody",
       "$type": "style",
       "align_items": "flex-start",
       "display": "flex",
       "flex_direction": "column",
       "min_width": "0",
     },
-    "chat_bubble": {
-      "$name": "chat_bubble",
+    "chatbubble": {
+      "$name": "chatbubble",
       "$type": "style",
       "background_color": "slate30",
       "border_radius": "16px",
@@ -334,8 +300,8 @@ exports[`style > authored style block content payload 1`] = `
       "padding": "8px 12px",
       "position": "relative",
     },
-    "chat_dot": {
-      "$name": "chat_dot",
+    "chatdot": {
+      "$name": "chatdot",
       "$type": "style",
       "@nth_child(2)": {
         "animation_delay": "0.15s",
@@ -350,25 +316,25 @@ exports[`style > authored style block content payload 1`] = `
       "opacity": "0.4",
       "width": "0",
     },
-    "chat_message": {
+    "chatmessage": {
       "#variant=send": {
-        "> chat_row > chat_avatar": {
+        "> chatrow > chatavatar": {
           "display": "none",
         },
-        "> chat_row > chat_body": {
+        "> chatrow > chatbody": {
           "align_items": "flex-end",
         },
-        "> chat_row > chat_body > chat_bubble": {
+        "> chatrow > chatbody > chatbubble": {
           "background_color": "sky40",
           "color": "white",
         },
-        "> chat_row > chat_body > chat_name": {
+        "> chatrow > chatbody > chatname": {
           "display": "none",
         },
         "align_items": "flex-end",
         "align_self": "flex-end",
       },
-      "$name": "chat_message",
+      "$name": "chatmessage",
       "$type": "style",
       "@hide": {
         "opacity": "0",
@@ -379,15 +345,15 @@ exports[`style > authored style block content payload 1`] = `
         "translate": "0 12px",
       },
       "@speaker_repeated": {
-        "> chat_row > chat_body > chat_name": {
+        "> chatrow > chatbody > chatname": {
           "display": "none",
         },
       },
       "@typing": {
-        "> chat_row > chat_body > chat_bubble > chat_text": {
+        "> chatrow > chatbody > chatbubble > chattext": {
           "visibility": "hidden",
         },
-        "> chat_row > chat_body > chat_bubble > chat_typing": {
+        "> chatrow > chatbody > chatbubble > chattyping": {
           "display": "flex",
         },
       },
@@ -400,16 +366,16 @@ exports[`style > authored style block content payload 1`] = `
       "transition_duration": "0.38s",
       "transition_property": "opacity, translate, layout",
     },
-    "chat_name": {
-      "$name": "chat_name",
+    "chatname": {
+      "$name": "chatname",
       "$type": "style",
       "margin_bottom": "2px",
       "opacity": "0.7",
       "text_size": "0.75rem",
       "text_weight": "600",
     },
-    "chat_note": {
-      "$name": "chat_note",
+    "chatnote": {
+      "$name": "chatnote",
       "$type": "style",
       "@hide": {
         "opacity": "0",
@@ -428,8 +394,8 @@ exports[`style > authored style block content payload 1`] = `
       "transition_duration": "0.38s",
       "transition_property": "opacity, layout",
     },
-    "chat_replies": {
-      "$name": "chat_replies",
+    "chatreplies": {
+      "$name": "chatreplies",
       "$type": "style",
       "align_items": "flex-end",
       "border_top": "1px solid slate30",
@@ -442,8 +408,8 @@ exports[`style > authored style block content payload 1`] = `
       "padding": "8px 16px 12px",
       "pointer_events": "auto",
     },
-    "chat_reply": {
-      "$name": "chat_reply",
+    "chatreply": {
+      "$name": "chatreply",
       "$type": "style",
       "@hovered": {
         "background_color": "sky40",
@@ -459,16 +425,16 @@ exports[`style > authored style block content payload 1`] = `
       "text_align": "left",
       "width": "auto",
     },
-    "chat_row": {
-      "$name": "chat_row",
+    "chatrow": {
+      "$name": "chatrow",
       "$type": "style",
       "align_items": "flex-end",
       "display": "flex",
       "flex_direction": "row",
       "gap": "8px",
     },
-    "chat_thread": {
-      "$name": "chat_thread",
+    "chatthread": {
+      "$name": "chatthread",
       "$type": "style",
       "display": "flex",
       "flex": "1",
@@ -479,8 +445,8 @@ exports[`style > authored style block content payload 1`] = `
       "padding": "16px",
       "pointer_events": "auto",
     },
-    "chat_typing": {
-      "$name": "chat_typing",
+    "chattyping": {
+      "$name": "chattyping",
       "$type": "style",
       "align_items": "center",
       "display": "none",
@@ -490,8 +456,8 @@ exports[`style > authored style block content payload 1`] = `
       "padding": "inherit",
       "position": "absolute",
     },
-    "chat_window": {
-      "$name": "chat_window",
+    "chatwindow": {
+      "$name": "chatwindow",
       "$type": "style",
       "background_color": "slate10",
       "color": "slate95",
@@ -623,8 +589,8 @@ exports[`style > authored style block content payload 1`] = `
       "width": "100%",
       "width_max": "700px",
     },
-    "continue_indicator": {
-      "$name": "continue_indicator",
+    "continuemark": {
+      "$name": "continuemark",
       "$type": "style",
       "animation": "0.5s infinite bounce",
       "animation_play_state": "paused",
@@ -647,8 +613,8 @@ exports[`style > authored style block content payload 1`] = `
       "position": "absolute",
       "z_index": "2000",
     },
-    "cutscene_video": {
-      "$name": "cutscene_video",
+    "cutscenevideo": {
+      "$name": "cutscenevideo",
       "$type": "style",
       "height": "100%",
       "inset": "0",
@@ -754,8 +720,13 @@ exports[`style > authored style block content payload 1`] = `
       "display": "inline",
       "text_style": "italic",
     },
-    "end_mark": {
-      "$name": "end_mark",
+    "ending": {
+      "$name": "ending",
+      "$type": "style",
+      "z_index": "900",
+    },
+    "endmark": {
+      "$name": "endmark",
       "$type": "style",
       "bottom": "16px",
       "color": "white",
@@ -767,12 +738,7 @@ exports[`style > authored style block content payload 1`] = `
       "text_align": "center",
       "width": "16px",
     },
-    "ending": {
-      "$name": "ending",
-      "$type": "style",
-      "z_index": "900",
-    },
-    "exchange_line": {
+    "exchangeline": {
       "#variant=left": {
         "align_self": "flex-start",
         "text_align": "left",
@@ -781,7 +747,7 @@ exports[`style > authored style block content payload 1`] = `
         "align_self": "flex-end",
         "text_align": "right",
       },
-      "$name": "exchange_line",
+      "$name": "exchangeline",
       "$type": "style",
       "> dialogue": {
         "margin": "0",
@@ -793,8 +759,8 @@ exports[`style > authored style block content payload 1`] = `
       "max_width": "60%",
       "opacity": "0.5",
     },
-    "exchange_lines": {
-      "$name": "exchange_lines",
+    "exchangelines": {
+      "$name": "exchangelines",
       "$type": "style",
       "display": "flex",
       "flex_direction": "column",
@@ -804,15 +770,15 @@ exports[`style > authored style block content payload 1`] = `
       "padding_bottom": "24px",
       "width": "100%",
     },
-    "exchange_name": {
+    "exchangename": {
       "#variant=right": {
         "margin_left": "auto",
       },
-      "$name": "exchange_name",
+      "$name": "exchangename",
       "$type": "style",
     },
-    "exchange_names": {
-      "$name": "exchange_names",
+    "exchangenames": {
+      "$name": "exchangenames",
       "$type": "style",
       "display": "flex",
       "flex_direction": "row",
@@ -1291,43 +1257,23 @@ exports[`style > authored style block content payload 1`] = `
       "pointer_events": "auto",
       "text_weight": "400",
     },
-    "layout_action": {
-      "$name": "layout_action",
+    "layoutaction": {
+      "$name": "layoutaction",
       "$type": "style",
       "position": "static",
     },
-    "layout_choices": {
-      "$name": "layout_choices",
+    "layoutchoices": {
+      "$name": "layoutchoices",
       "$type": "style",
       "z_index": "-1",
     },
-    "layout_dialogue": {
-      "$name": "layout_dialogue",
+    "layoutdialogue": {
+      "$name": "layoutdialogue",
       "$type": "style",
       "position": "static",
     },
-    "layout_heading": {
-      "$name": "layout_heading",
-      "$type": "style",
-      "position": "static",
-    },
-    "layout_textbox": {
-      "$name": "layout_textbox",
-      "$type": "style",
-      "z_index": "-1",
-    },
-    "layout_textstream": {
-      "$name": "layout_textstream",
-      "$type": "style",
-      "z_index": "-1",
-    },
-    "layout_title": {
-      "$name": "layout_title",
-      "$type": "style",
-      "position": "static",
-    },
-    "layout_transitional": {
-      "$name": "layout_transitional",
+    "layoutheading": {
+      "$name": "layoutheading",
       "$type": "style",
       "position": "static",
     },
@@ -1420,6 +1366,26 @@ exports[`style > authored style block content payload 1`] = `
       },
       "isolation": "isolate",
     },
+    "layouttextbox": {
+      "$name": "layouttextbox",
+      "$type": "style",
+      "z_index": "-1",
+    },
+    "layouttextstream": {
+      "$name": "layouttextstream",
+      "$type": "style",
+      "z_index": "-1",
+    },
+    "layouttitle": {
+      "$name": "layouttitle",
+      "$type": "style",
+      "position": "static",
+    },
+    "layouttransitional": {
+      "$name": "layouttransitional",
+      "$type": "style",
+      "position": "static",
+    },
     "legend": {
       "$name": "legend",
       "$type": "style",
@@ -1474,15 +1440,15 @@ exports[`style > authored style block content payload 1`] = `
       "pointer_events": "auto",
       "z_index": "1000",
     },
-    "loading_backdrop": {
-      "$name": "loading_backdrop",
+    "loadingbackdrop": {
+      "$name": "loadingbackdrop",
       "$type": "style",
       "background_color": "black",
       "inset": "0",
       "position": "absolute",
     },
-    "loading_bar": {
-      "$name": "loading_bar",
+    "loadingbar": {
+      "$name": "loadingbar",
       "$type": "style",
       "background_color": "rgb(255 255 255 / 20%)",
       "height": "4px",
@@ -1490,8 +1456,8 @@ exports[`style > authored style block content payload 1`] = `
       "position": "relative",
       "width": "100%",
     },
-    "loading_content": {
-      "$name": "loading_content",
+    "loadingcontent": {
+      "$name": "loadingcontent",
       "$type": "style",
       "align_items": "center",
       "color": "white",
@@ -1501,8 +1467,8 @@ exports[`style > authored style block content payload 1`] = `
       "position": "relative",
       "width": "min(60%, 320px)",
     },
-    "loading_fill": {
-      "$name": "loading_fill",
+    "loadingfill": {
+      "$name": "loadingfill",
       "$type": "style",
       "background_color": "cyan60",
       "height": "100%",
@@ -1890,8 +1856,8 @@ exports[`style > authored style block content payload 1`] = `
       "inset": "0",
       "position": "absolute",
     },
-    "screen_textbox": {
-      "$name": "screen_textbox",
+    "screentextbox": {
+      "$name": "screentextbox",
       "$type": "style",
       "z_index": "-1",
     },
@@ -1982,6 +1948,40 @@ exports[`style > authored style block content payload 1`] = `
       "$name": "small",
       "$type": "style",
       "text_size": "0.875em",
+    },
+    "speakerinfo": {
+      "$name": "speakerinfo",
+      "$type": "style",
+      "@screen_size(sm)": {
+        "font_size": "1.5rem",
+      },
+      "align_items": "flex-end",
+      "display": "flex",
+      "flex_direction": "row",
+      "font_size": "1.875rem",
+      "gap": "8px",
+      "justify_content": "center",
+      "line_height": "1",
+    },
+    "speakername": {
+      "$name": "speakername",
+      "$type": "style",
+      "&:where(#data_display_target~=speakername)": {
+        "font_weight": "600",
+        "padding_bottom": "8px",
+      },
+    },
+    "speakerparen": {
+      "$name": "speakerparen",
+      "$type": "style",
+      "&:where(#data_display_target~=speakerparen)": {
+        "@screen_size(sm)": {
+          "font_size": "0.875rem",
+        },
+        "font_size": "1rem",
+        "font_weight": "400",
+        "padding_bottom": "8px",
+      },
     },
     "stack": {
       "$name": "stack",
@@ -2137,26 +2137,6 @@ exports[`style > authored style block content payload 1`] = `
       "user_select": "none",
       "white_space": "pre-line",
     },
-    "text_letter": {
-      "$name": "text_letter",
-      "$type": "style",
-    },
-    "text_line": {
-      "$name": "text_line",
-      "$type": "style",
-      "display": "block",
-      "text_wrap": "wrap",
-    },
-    "text_space": {
-      "$name": "text_space",
-      "$type": "style",
-      "display": "inline",
-    },
-    "text_word": {
-      "$name": "text_word",
-      "$type": "style",
-      "display": "inline-block",
-    },
     "textarea": {
       "$name": "textarea",
       "$type": "style",
@@ -2205,15 +2185,15 @@ exports[`style > authored style block content payload 1`] = `
       "position": "absolute",
       "right": "0",
     },
-    "textbox_background": {
-      "$name": "textbox_background",
+    "textboxbackground": {
+      "$name": "textboxbackground",
       "$type": "style",
       "background_image": "linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.5) 25%, rgba(0, 0, 0, 1) 100%)",
       "inset": "0",
       "position": "absolute",
     },
-    "textbox_content": {
-      "$name": "textbox_content",
+    "textboxcontent": {
+      "$name": "textboxcontent",
       "$type": "style",
       "@screen_size(sm)": {
         "min_height": "240px",
@@ -2229,6 +2209,21 @@ exports[`style > authored style block content payload 1`] = `
       "position": "relative",
       "width": "100%",
     },
+    "textletter": {
+      "$name": "textletter",
+      "$type": "style",
+    },
+    "textline": {
+      "$name": "textline",
+      "$type": "style",
+      "display": "block",
+      "text_wrap": "wrap",
+    },
+    "textspace": {
+      "$name": "textspace",
+      "$type": "style",
+      "display": "inline",
+    },
     "textstream": {
       "$name": "textstream",
       "$type": "style",
@@ -2238,14 +2233,14 @@ exports[`style > authored style block content payload 1`] = `
       "pointer_events": "auto",
       "position": "absolute",
     },
-    "textstream_action": {
-      "$name": "textstream_action",
+    "textstreamaction": {
+      "$name": "textstreamaction",
       "$type": "style",
       "font_style": "italic",
       "margin": "1.5em 0",
     },
-    "textstream_chosen": {
-      "$name": "textstream_chosen",
+    "textstreamchosen": {
+      "$name": "textstreamchosen",
       "$type": "style",
       "@before": {
         "content": "▸",
@@ -2258,8 +2253,8 @@ exports[`style > authored style block content payload 1`] = `
       "font_style": "italic",
       "margin": "0",
     },
-    "textstream_column": {
-      "$name": "textstream_column",
+    "textstreamcolumn": {
+      "$name": "textstreamcolumn",
       "$type": "style",
       "cursor": "default",
       "margin": "0 auto",
@@ -2270,13 +2265,13 @@ exports[`style > authored style block content payload 1`] = `
       "text_size": "clamp(14px, 3.2cqi, 17px)",
       "text_weight": "400",
     },
-    "textstream_dialogue": {
-      "$name": "textstream_dialogue",
+    "textstreamdialogue": {
+      "$name": "textstreamdialogue",
       "$type": "style",
       "margin": "0 4em",
     },
-    "textstream_end": {
-      "$name": "textstream_end",
+    "textstreamend": {
+      "$name": "textstreamend",
       "$type": "style",
       "font_size": "0.8em",
       "font_variant_caps": "all-small-caps",
@@ -2284,16 +2279,16 @@ exports[`style > authored style block content payload 1`] = `
       "margin": "1em 0",
       "text_align": "center",
     },
-    "textstream_heading": {
-      "$name": "textstream_heading",
+    "textstreamheading": {
+      "$name": "textstreamheading",
       "$type": "style",
       "font_variant_caps": "all-small-caps",
       "letter_spacing": "0.1em",
       "margin": "0",
       "text_align": "center",
     },
-    "textstream_name": {
-      "$name": "textstream_name",
+    "textstreamname": {
+      "$name": "textstreamname",
       "$type": "style",
       "display": "block",
       "font_variant_caps": "all-small-caps",
@@ -2301,8 +2296,8 @@ exports[`style > authored style block content payload 1`] = `
       "letter_spacing": "0.05em",
       "margin_top": "1.5em",
     },
-    "textstream_option": {
-      "$name": "textstream_option",
+    "textstreamoption": {
+      "$name": "textstreamoption",
       "$type": "style",
       "&:where(#data_focused)": {
         "outline": "2px solid",
@@ -2322,20 +2317,25 @@ exports[`style > authored style block content payload 1`] = `
       "padding": "8px 14px",
       "text_align": "left",
     },
-    "textstream_options": {
-      "$name": "textstream_options",
+    "textstreamoptions": {
+      "$name": "textstreamoptions",
       "$type": "style",
       "display": "grid",
       "gap": "6px",
       "margin": "1em 0 1.2em",
     },
-    "textstream_rule": {
-      "$name": "textstream_rule",
+    "textstreamrule": {
+      "$name": "textstreamrule",
       "$type": "style",
       "border": "0",
       "border_top": "1px solid",
       "margin": "1.5em 0",
       "opacity": "0.3",
+    },
+    "textword": {
+      "$name": "textword",
+      "$type": "style",
+      "display": "inline-block",
     },
     "title": {
       "$name": "title",
@@ -3889,42 +3889,8 @@ exports[`style > style + variables construction stream 1`] = `
             "display": "table-cell",
             "padding": "0.5rem 1rem",
           },
-          "character_info": {
-            "$name": "character_info",
-            "$type": "style",
-            "@screen_size(sm)": {
-              "font_size": "1.5rem",
-            },
-            "align_items": "flex-end",
-            "display": "flex",
-            "flex_direction": "row",
-            "font_size": "1.875rem",
-            "gap": "8px",
-            "justify_content": "center",
-            "line_height": "1",
-          },
-          "character_name": {
-            "$name": "character_name",
-            "$type": "style",
-            "&:where(#data_display_target~=character_name)": {
-              "font_weight": "600",
-              "padding_bottom": "8px",
-            },
-          },
-          "character_parenthetical": {
-            "$name": "character_parenthetical",
-            "$type": "style",
-            "&:where(#data_display_target~=character_parenthetical)": {
-              "@screen_size(sm)": {
-                "font_size": "0.875rem",
-              },
-              "font_size": "1rem",
-              "font_weight": "400",
-              "padding_bottom": "8px",
-            },
-          },
-          "chat_avatar": {
-            "$name": "chat_avatar",
+          "chatavatar": {
+            "$name": "chatavatar",
             "$type": "style",
             "> image >> *": {
               "background_size": "cover",
@@ -3936,16 +3902,16 @@ exports[`style > style + variables construction stream 1`] = `
             "position": "relative",
             "width": "36px",
           },
-          "chat_body": {
-            "$name": "chat_body",
+          "chatbody": {
+            "$name": "chatbody",
             "$type": "style",
             "align_items": "flex-start",
             "display": "flex",
             "flex_direction": "column",
             "min_width": "0",
           },
-          "chat_bubble": {
-            "$name": "chat_bubble",
+          "chatbubble": {
+            "$name": "chatbubble",
             "$type": "style",
             "background_color": "slate30",
             "border_radius": "16px",
@@ -3954,8 +3920,8 @@ exports[`style > style + variables construction stream 1`] = `
             "padding": "8px 12px",
             "position": "relative",
           },
-          "chat_dot": {
-            "$name": "chat_dot",
+          "chatdot": {
+            "$name": "chatdot",
             "$type": "style",
             "@nth_child(2)": {
               "animation_delay": "0.15s",
@@ -3970,25 +3936,25 @@ exports[`style > style + variables construction stream 1`] = `
             "opacity": "0.4",
             "width": "0",
           },
-          "chat_message": {
+          "chatmessage": {
             "#variant=send": {
-              "> chat_row > chat_avatar": {
+              "> chatrow > chatavatar": {
                 "display": "none",
               },
-              "> chat_row > chat_body": {
+              "> chatrow > chatbody": {
                 "align_items": "flex-end",
               },
-              "> chat_row > chat_body > chat_bubble": {
+              "> chatrow > chatbody > chatbubble": {
                 "background_color": "sky40",
                 "color": "white",
               },
-              "> chat_row > chat_body > chat_name": {
+              "> chatrow > chatbody > chatname": {
                 "display": "none",
               },
               "align_items": "flex-end",
               "align_self": "flex-end",
             },
-            "$name": "chat_message",
+            "$name": "chatmessage",
             "$type": "style",
             "@hide": {
               "opacity": "0",
@@ -3999,15 +3965,15 @@ exports[`style > style + variables construction stream 1`] = `
               "translate": "0 12px",
             },
             "@speaker_repeated": {
-              "> chat_row > chat_body > chat_name": {
+              "> chatrow > chatbody > chatname": {
                 "display": "none",
               },
             },
             "@typing": {
-              "> chat_row > chat_body > chat_bubble > chat_text": {
+              "> chatrow > chatbody > chatbubble > chattext": {
                 "visibility": "hidden",
               },
-              "> chat_row > chat_body > chat_bubble > chat_typing": {
+              "> chatrow > chatbody > chatbubble > chattyping": {
                 "display": "flex",
               },
             },
@@ -4020,16 +3986,16 @@ exports[`style > style + variables construction stream 1`] = `
             "transition_duration": "0.38s",
             "transition_property": "opacity, translate, layout",
           },
-          "chat_name": {
-            "$name": "chat_name",
+          "chatname": {
+            "$name": "chatname",
             "$type": "style",
             "margin_bottom": "2px",
             "opacity": "0.7",
             "text_size": "0.75rem",
             "text_weight": "600",
           },
-          "chat_note": {
-            "$name": "chat_note",
+          "chatnote": {
+            "$name": "chatnote",
             "$type": "style",
             "@hide": {
               "opacity": "0",
@@ -4048,8 +4014,8 @@ exports[`style > style + variables construction stream 1`] = `
             "transition_duration": "0.38s",
             "transition_property": "opacity, layout",
           },
-          "chat_replies": {
-            "$name": "chat_replies",
+          "chatreplies": {
+            "$name": "chatreplies",
             "$type": "style",
             "align_items": "flex-end",
             "border_top": "1px solid slate30",
@@ -4062,8 +4028,8 @@ exports[`style > style + variables construction stream 1`] = `
             "padding": "8px 16px 12px",
             "pointer_events": "auto",
           },
-          "chat_reply": {
-            "$name": "chat_reply",
+          "chatreply": {
+            "$name": "chatreply",
             "$type": "style",
             "@hovered": {
               "background_color": "sky40",
@@ -4079,16 +4045,16 @@ exports[`style > style + variables construction stream 1`] = `
             "text_align": "left",
             "width": "auto",
           },
-          "chat_row": {
-            "$name": "chat_row",
+          "chatrow": {
+            "$name": "chatrow",
             "$type": "style",
             "align_items": "flex-end",
             "display": "flex",
             "flex_direction": "row",
             "gap": "8px",
           },
-          "chat_thread": {
-            "$name": "chat_thread",
+          "chatthread": {
+            "$name": "chatthread",
             "$type": "style",
             "display": "flex",
             "flex": "1",
@@ -4099,8 +4065,8 @@ exports[`style > style + variables construction stream 1`] = `
             "padding": "16px",
             "pointer_events": "auto",
           },
-          "chat_typing": {
-            "$name": "chat_typing",
+          "chattyping": {
+            "$name": "chattyping",
             "$type": "style",
             "align_items": "center",
             "display": "none",
@@ -4110,8 +4076,8 @@ exports[`style > style + variables construction stream 1`] = `
             "padding": "inherit",
             "position": "absolute",
           },
-          "chat_window": {
-            "$name": "chat_window",
+          "chatwindow": {
+            "$name": "chatwindow",
             "$type": "style",
             "background_color": "slate10",
             "color": "slate95",
@@ -4243,8 +4209,8 @@ exports[`style > style + variables construction stream 1`] = `
             "width": "100%",
             "width_max": "700px",
           },
-          "continue_indicator": {
-            "$name": "continue_indicator",
+          "continuemark": {
+            "$name": "continuemark",
             "$type": "style",
             "animation": "0.5s infinite bounce",
             "animation_play_state": "paused",
@@ -4267,8 +4233,8 @@ exports[`style > style + variables construction stream 1`] = `
             "position": "absolute",
             "z_index": "2000",
           },
-          "cutscene_video": {
-            "$name": "cutscene_video",
+          "cutscenevideo": {
+            "$name": "cutscenevideo",
             "$type": "style",
             "height": "100%",
             "inset": "0",
@@ -4374,8 +4340,13 @@ exports[`style > style + variables construction stream 1`] = `
             "display": "inline",
             "text_style": "italic",
           },
-          "end_mark": {
-            "$name": "end_mark",
+          "ending": {
+            "$name": "ending",
+            "$type": "style",
+            "z_index": "900",
+          },
+          "endmark": {
+            "$name": "endmark",
             "$type": "style",
             "bottom": "16px",
             "color": "white",
@@ -4387,12 +4358,7 @@ exports[`style > style + variables construction stream 1`] = `
             "text_align": "center",
             "width": "16px",
           },
-          "ending": {
-            "$name": "ending",
-            "$type": "style",
-            "z_index": "900",
-          },
-          "exchange_line": {
+          "exchangeline": {
             "#variant=left": {
               "align_self": "flex-start",
               "text_align": "left",
@@ -4401,7 +4367,7 @@ exports[`style > style + variables construction stream 1`] = `
               "align_self": "flex-end",
               "text_align": "right",
             },
-            "$name": "exchange_line",
+            "$name": "exchangeline",
             "$type": "style",
             "> dialogue": {
               "margin": "0",
@@ -4413,8 +4379,8 @@ exports[`style > style + variables construction stream 1`] = `
             "max_width": "60%",
             "opacity": "0.5",
           },
-          "exchange_lines": {
-            "$name": "exchange_lines",
+          "exchangelines": {
+            "$name": "exchangelines",
             "$type": "style",
             "display": "flex",
             "flex_direction": "column",
@@ -4424,15 +4390,15 @@ exports[`style > style + variables construction stream 1`] = `
             "padding_bottom": "24px",
             "width": "100%",
           },
-          "exchange_name": {
+          "exchangename": {
             "#variant=right": {
               "margin_left": "auto",
             },
-            "$name": "exchange_name",
+            "$name": "exchangename",
             "$type": "style",
           },
-          "exchange_names": {
-            "$name": "exchange_names",
+          "exchangenames": {
+            "$name": "exchangenames",
             "$type": "style",
             "display": "flex",
             "flex_direction": "row",
@@ -4911,43 +4877,23 @@ exports[`style > style + variables construction stream 1`] = `
             "pointer_events": "auto",
             "text_weight": "400",
           },
-          "layout_action": {
-            "$name": "layout_action",
+          "layoutaction": {
+            "$name": "layoutaction",
             "$type": "style",
             "position": "static",
           },
-          "layout_choices": {
-            "$name": "layout_choices",
+          "layoutchoices": {
+            "$name": "layoutchoices",
             "$type": "style",
             "z_index": "-1",
           },
-          "layout_dialogue": {
-            "$name": "layout_dialogue",
+          "layoutdialogue": {
+            "$name": "layoutdialogue",
             "$type": "style",
             "position": "static",
           },
-          "layout_heading": {
-            "$name": "layout_heading",
-            "$type": "style",
-            "position": "static",
-          },
-          "layout_textbox": {
-            "$name": "layout_textbox",
-            "$type": "style",
-            "z_index": "-1",
-          },
-          "layout_textstream": {
-            "$name": "layout_textstream",
-            "$type": "style",
-            "z_index": "-1",
-          },
-          "layout_title": {
-            "$name": "layout_title",
-            "$type": "style",
-            "position": "static",
-          },
-          "layout_transitional": {
-            "$name": "layout_transitional",
+          "layoutheading": {
+            "$name": "layoutheading",
             "$type": "style",
             "position": "static",
           },
@@ -5040,6 +4986,26 @@ exports[`style > style + variables construction stream 1`] = `
             },
             "isolation": "isolate",
           },
+          "layouttextbox": {
+            "$name": "layouttextbox",
+            "$type": "style",
+            "z_index": "-1",
+          },
+          "layouttextstream": {
+            "$name": "layouttextstream",
+            "$type": "style",
+            "z_index": "-1",
+          },
+          "layouttitle": {
+            "$name": "layouttitle",
+            "$type": "style",
+            "position": "static",
+          },
+          "layouttransitional": {
+            "$name": "layouttransitional",
+            "$type": "style",
+            "position": "static",
+          },
           "legend": {
             "$name": "legend",
             "$type": "style",
@@ -5094,15 +5060,15 @@ exports[`style > style + variables construction stream 1`] = `
             "pointer_events": "auto",
             "z_index": "1000",
           },
-          "loading_backdrop": {
-            "$name": "loading_backdrop",
+          "loadingbackdrop": {
+            "$name": "loadingbackdrop",
             "$type": "style",
             "background_color": "black",
             "inset": "0",
             "position": "absolute",
           },
-          "loading_bar": {
-            "$name": "loading_bar",
+          "loadingbar": {
+            "$name": "loadingbar",
             "$type": "style",
             "background_color": "rgb(255 255 255 / 20%)",
             "height": "4px",
@@ -5110,8 +5076,8 @@ exports[`style > style + variables construction stream 1`] = `
             "position": "relative",
             "width": "100%",
           },
-          "loading_content": {
-            "$name": "loading_content",
+          "loadingcontent": {
+            "$name": "loadingcontent",
             "$type": "style",
             "align_items": "center",
             "color": "white",
@@ -5121,8 +5087,8 @@ exports[`style > style + variables construction stream 1`] = `
             "position": "relative",
             "width": "min(60%, 320px)",
           },
-          "loading_fill": {
-            "$name": "loading_fill",
+          "loadingfill": {
+            "$name": "loadingfill",
             "$type": "style",
             "background_color": "cyan60",
             "height": "100%",
@@ -5510,8 +5476,8 @@ exports[`style > style + variables construction stream 1`] = `
             "inset": "0",
             "position": "absolute",
           },
-          "screen_textbox": {
-            "$name": "screen_textbox",
+          "screentextbox": {
+            "$name": "screentextbox",
             "$type": "style",
             "z_index": "-1",
           },
@@ -5602,6 +5568,40 @@ exports[`style > style + variables construction stream 1`] = `
             "$name": "small",
             "$type": "style",
             "text_size": "0.875em",
+          },
+          "speakerinfo": {
+            "$name": "speakerinfo",
+            "$type": "style",
+            "@screen_size(sm)": {
+              "font_size": "1.5rem",
+            },
+            "align_items": "flex-end",
+            "display": "flex",
+            "flex_direction": "row",
+            "font_size": "1.875rem",
+            "gap": "8px",
+            "justify_content": "center",
+            "line_height": "1",
+          },
+          "speakername": {
+            "$name": "speakername",
+            "$type": "style",
+            "&:where(#data_display_target~=speakername)": {
+              "font_weight": "600",
+              "padding_bottom": "8px",
+            },
+          },
+          "speakerparen": {
+            "$name": "speakerparen",
+            "$type": "style",
+            "&:where(#data_display_target~=speakerparen)": {
+              "@screen_size(sm)": {
+                "font_size": "0.875rem",
+              },
+              "font_size": "1rem",
+              "font_weight": "400",
+              "padding_bottom": "8px",
+            },
           },
           "stack": {
             "$name": "stack",
@@ -5757,26 +5757,6 @@ exports[`style > style + variables construction stream 1`] = `
             "user_select": "none",
             "white_space": "pre-line",
           },
-          "text_letter": {
-            "$name": "text_letter",
-            "$type": "style",
-          },
-          "text_line": {
-            "$name": "text_line",
-            "$type": "style",
-            "display": "block",
-            "text_wrap": "wrap",
-          },
-          "text_space": {
-            "$name": "text_space",
-            "$type": "style",
-            "display": "inline",
-          },
-          "text_word": {
-            "$name": "text_word",
-            "$type": "style",
-            "display": "inline-block",
-          },
           "textarea": {
             "$name": "textarea",
             "$type": "style",
@@ -5825,15 +5805,15 @@ exports[`style > style + variables construction stream 1`] = `
             "position": "absolute",
             "right": "0",
           },
-          "textbox_background": {
-            "$name": "textbox_background",
+          "textboxbackground": {
+            "$name": "textboxbackground",
             "$type": "style",
             "background_image": "linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.5) 25%, rgba(0, 0, 0, 1) 100%)",
             "inset": "0",
             "position": "absolute",
           },
-          "textbox_content": {
-            "$name": "textbox_content",
+          "textboxcontent": {
+            "$name": "textboxcontent",
             "$type": "style",
             "@screen_size(sm)": {
               "min_height": "240px",
@@ -5849,6 +5829,21 @@ exports[`style > style + variables construction stream 1`] = `
             "position": "relative",
             "width": "100%",
           },
+          "textletter": {
+            "$name": "textletter",
+            "$type": "style",
+          },
+          "textline": {
+            "$name": "textline",
+            "$type": "style",
+            "display": "block",
+            "text_wrap": "wrap",
+          },
+          "textspace": {
+            "$name": "textspace",
+            "$type": "style",
+            "display": "inline",
+          },
           "textstream": {
             "$name": "textstream",
             "$type": "style",
@@ -5858,14 +5853,14 @@ exports[`style > style + variables construction stream 1`] = `
             "pointer_events": "auto",
             "position": "absolute",
           },
-          "textstream_action": {
-            "$name": "textstream_action",
+          "textstreamaction": {
+            "$name": "textstreamaction",
             "$type": "style",
             "font_style": "italic",
             "margin": "1.5em 0",
           },
-          "textstream_chosen": {
-            "$name": "textstream_chosen",
+          "textstreamchosen": {
+            "$name": "textstreamchosen",
             "$type": "style",
             "@before": {
               "content": "▸",
@@ -5878,8 +5873,8 @@ exports[`style > style + variables construction stream 1`] = `
             "font_style": "italic",
             "margin": "0",
           },
-          "textstream_column": {
-            "$name": "textstream_column",
+          "textstreamcolumn": {
+            "$name": "textstreamcolumn",
             "$type": "style",
             "cursor": "default",
             "margin": "0 auto",
@@ -5890,13 +5885,13 @@ exports[`style > style + variables construction stream 1`] = `
             "text_size": "clamp(14px, 3.2cqi, 17px)",
             "text_weight": "400",
           },
-          "textstream_dialogue": {
-            "$name": "textstream_dialogue",
+          "textstreamdialogue": {
+            "$name": "textstreamdialogue",
             "$type": "style",
             "margin": "0 4em",
           },
-          "textstream_end": {
-            "$name": "textstream_end",
+          "textstreamend": {
+            "$name": "textstreamend",
             "$type": "style",
             "font_size": "0.8em",
             "font_variant_caps": "all-small-caps",
@@ -5904,16 +5899,16 @@ exports[`style > style + variables construction stream 1`] = `
             "margin": "1em 0",
             "text_align": "center",
           },
-          "textstream_heading": {
-            "$name": "textstream_heading",
+          "textstreamheading": {
+            "$name": "textstreamheading",
             "$type": "style",
             "font_variant_caps": "all-small-caps",
             "letter_spacing": "0.1em",
             "margin": "0",
             "text_align": "center",
           },
-          "textstream_name": {
-            "$name": "textstream_name",
+          "textstreamname": {
+            "$name": "textstreamname",
             "$type": "style",
             "display": "block",
             "font_variant_caps": "all-small-caps",
@@ -5921,8 +5916,8 @@ exports[`style > style + variables construction stream 1`] = `
             "letter_spacing": "0.05em",
             "margin_top": "1.5em",
           },
-          "textstream_option": {
-            "$name": "textstream_option",
+          "textstreamoption": {
+            "$name": "textstreamoption",
             "$type": "style",
             "&:where(#data_focused)": {
               "outline": "2px solid",
@@ -5942,20 +5937,25 @@ exports[`style > style + variables construction stream 1`] = `
             "padding": "8px 14px",
             "text_align": "left",
           },
-          "textstream_options": {
-            "$name": "textstream_options",
+          "textstreamoptions": {
+            "$name": "textstreamoptions",
             "$type": "style",
             "display": "grid",
             "gap": "6px",
             "margin": "1em 0 1.2em",
           },
-          "textstream_rule": {
-            "$name": "textstream_rule",
+          "textstreamrule": {
+            "$name": "textstreamrule",
             "$type": "style",
             "border": "0",
             "border_top": "1px solid",
             "margin": "1.5em 0",
             "opacity": "0.3",
+          },
+          "textword": {
+            "$name": "textword",
+            "$type": "style",
+            "display": "inline-block",
           },
           "title": {
             "$name": "title",

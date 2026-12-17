@@ -12,11 +12,11 @@ const SCREEN = `layout main {
     }
   }
   textbox {
-    character_info {
-      character_name #clear {
+    speakerinfo {
+      speakername #clear {
         text
       }
-      character_parenthetical #clear {
+      speakerparen #clear {
         text
       }
     }
@@ -24,7 +24,7 @@ const SCREEN = `layout main {
       stroke
       text
     }
-    continue_indicator
+    continuemark
   }
 }
 `;

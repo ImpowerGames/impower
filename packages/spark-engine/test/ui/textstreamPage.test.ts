@@ -335,7 +335,7 @@ describe("simulating records entries as data only (#1990)", () => {
     expect(page).toHaveLength(200);
     expect(page.map(words)).toEqual(lines.map((l) => l.trim()));
     const entryCreates = flattenMessages(h.messages).filter(
-      (m: any) => m.method === "ui/create" && m.params.name === "textstream_action",
+      (m: any) => m.method === "ui/create" && m.params.name === "textstreamaction",
     );
     expect(entryCreates).toHaveLength(200);
   });
@@ -427,9 +427,9 @@ describe("with textbox and textstream both open (#1990)", () => {
     );
     expect(writes.some((m: any) => m.params.target === "dialogue")).toBe(false);
     expect(h.game.module.ui.findIds("textbox")).toEqual([]);
-    const dialogueEntries = created(h, "textstream_dialogue");
+    const dialogueEntries = created(h, "textstreamdialogue");
     expect(dialogueEntries.length).toBeGreaterThanOrEqual(4);
-    const options = created(h, "textstream_option");
+    const options = created(h, "textstreamoption");
     expect(options).toHaveLength(2);
     h.reset();
     h.emitEvent("click", options[0].params.element);
@@ -437,7 +437,7 @@ describe("with textbox and textstream both open (#1990)", () => {
     expect(h.game.module.ui.page.entries.map(describeEntry)).toContain("chosen Run.");
     expect(h.game.story.currentChoices).toHaveLength(0);
     const flat = flattenMessages(h.messages);
-    expect(flat.some((m: any) => m.method === "ui/create" && m.params.name === "textstream_chosen muted")).toBe(true);
+    expect(flat.some((m: any) => m.method === "ui/create" && m.params.name === "textstreamchosen muted")).toBe(true);
   });
 });
 
@@ -622,7 +622,7 @@ end
     h.jumpToFlow("start");
     new Coordinator(h.game, h.nextBeat()!);
     await flushMicrotasks(30);
-    expect(created(h, "textstream_action")).toHaveLength(1);
+    expect(created(h, "textstreamaction")).toHaveLength(1);
     h.reset();
     (h.game.context.system as any).simulating = "start";
     new Coordinator(h.game, h.nextBeat()!);
@@ -631,7 +631,7 @@ end
       "First.",
       "Second.",
     ]);
-    expect(created(h, "textstream_action")).toHaveLength(0);
+    expect(created(h, "textstreamaction")).toHaveLength(0);
   });
 });
 
@@ -649,7 +649,7 @@ end
     const page = (h: UIHarness) => {
       const flat = h.snapshotFiltered("ui/") as any[];
       const at = flat.findIndex(
-        (m) => m.method === "ui/create" && m.params?.name === "layout_textstream",
+        (m) => m.method === "ui/create" && m.params?.name === "layouttextstream",
       );
       expect(at).toBeGreaterThanOrEqual(0);
       const slice = flat.slice(at, at + 4);
@@ -711,7 +711,7 @@ describe("the page marks its scroller (#1990)", () => {
 layout textstream {
   textstream.paper.ink {
     wrapper {
-      textstream_column
+      textstreamcolumn
     }
   }
 }
@@ -730,7 +730,7 @@ end
       `${OPEN_TEXTSTREAM}
 layout textstream {
   reader {
-    textstream_column
+    textstreamcolumn
   }
 }
 
@@ -751,7 +751,7 @@ end
 
 layout reader_page {
   reader {
-    textstream_column
+    textstreamcolumn
   }
 }
 
@@ -970,9 +970,9 @@ end
 
   test("the line is a status in the page column, muted for an ending and in the error colour for an error", async () => {
     for (const [kind, name, text] of [
-      ["fin", "textstream_end muted", "End of story"],
-      ["out", "textstream_end muted", "Story ran out"],
-      ["error", "textstream_end alert", "Stopped by an error"],
+      ["fin", "textstreamend muted", "End of story"],
+      ["out", "textstreamend muted", "Story ran out"],
+      ["error", "textstreamend alert", "Stopped by an error"],
     ] as const) {
       const h = createHarness(ending(kind), 0, {
         reactive: true,
@@ -982,7 +982,7 @@ end
       h.jumpToFlow("start");
       new Coordinator(h.game, h.nextBeat()!);
       await flushMicrotasks(30);
-      expect(created(h, "textstream_action")).toHaveLength(1);
+      expect(created(h, "textstreamaction")).toHaveLength(1);
       h.reset();
       h.game.module.ui.page.end(kind);
       await flushMicrotasks(10);

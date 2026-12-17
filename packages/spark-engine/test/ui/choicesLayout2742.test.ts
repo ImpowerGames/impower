@@ -119,7 +119,7 @@ ${QUESTION}`);
     expect(beat(h).choices).toEqual(["choice 0", "choice 1"]);
     expect(mounted(h)).toEqual(["dialogue", "choices"]);
     expect(shownText(h, "dialogue")).toBe("Stay or go?");
-    expect(shownText(h, "character_name")).toBe("MARA");
+    expect(shownText(h, "speakername")).toBe("MARA");
     expect(findAll(h, "textbox")).toHaveLength(1);
     expect(findAll(h, "choice")).toHaveLength(6);
     expect(shownText(h, "choice 0")).toBe("Stay.");

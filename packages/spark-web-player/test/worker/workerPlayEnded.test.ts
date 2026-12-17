@@ -116,7 +116,7 @@ describe("PLAY in the worker reaching the end of the story", () => {
     it(`ends the Interactive Fiction page with the status line at ${name} (#2189)`, async () => {
       const { h } = await start(`${OPEN_TEXTSTREAM}${source}`, HELLO + 4);
       try {
-        const lines = () => [...h.overlay.querySelectorAll(".textstream_end")];
+        const lines = () => [...h.overlay.querySelectorAll(".textstreamend")];
         expect(lines()).toEqual([]);
         await click(h);
         expect(sent(h, "game/ended")).toEqual([
@@ -131,7 +131,7 @@ describe("PLAY in the worker reaching the end of the story", () => {
         expect(line.classList.contains("alert")).toBe(kind === "error");
         expect(line.classList.contains("muted")).toBe(kind !== "error");
         expect(line.parentElement!.lastElementChild).toBe(line);
-        expect(line.parentElement!.classList.contains("textstream_column")).toBe(true);
+        expect(line.parentElement!.classList.contains("textstreamcolumn")).toBe(true);
         await click(h);
         expect(lines()).toHaveLength(1);
       } finally {
@@ -148,10 +148,10 @@ describe("PLAY in the worker reaching the end of the story", () => {
       expect(sent(h, "game/ended")).toEqual([
         expect.objectContaining({ kind: "fin" }),
       ]);
-      const column = h.overlay.querySelector(".textstream_column")!;
+      const column = h.overlay.querySelector(".textstreamcolumn")!;
       expect(column).not.toBeNull();
       expect([...column.children].map((el) => el.className)).toEqual([
-        "textstream_end muted",
+        "textstreamend muted",
       ]);
       expect(column.textContent).toBe("End of story");
     } finally {
@@ -165,13 +165,13 @@ describe("PLAY in the worker reaching the end of the story", () => {
     try {
       await click(h);
       expect(launchStates(h).at(-1)).toBe("ended");
-      expect(h.overlay.querySelectorAll(".textstream_end")).toHaveLength(0);
+      expect(h.overlay.querySelectorAll(".textstreamend")).toHaveLength(0);
       await (h.controller as any).handleSetStartingDisplayMode(
         SetStartingDisplayModeMessage.type.request({ mode: "textstream" }),
       );
       await settle(40);
       await h.tick(1000 / 60, 60);
-      const lines = [...h.overlay.querySelectorAll(".textstream_end")];
+      const lines = [...h.overlay.querySelectorAll(".textstreamend")];
       expect(lines.map((el) => el.textContent)).toEqual(["End of story"]);
       expect(lines[0]!.parentElement!.lastElementChild).toBe(lines[0]);
     } finally {

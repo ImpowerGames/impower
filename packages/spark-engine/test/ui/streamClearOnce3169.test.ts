@@ -412,12 +412,12 @@ component incoming {
   if alternate then
     dialogue.bubble.alternate {
       text
-      continue_indicator { text "continue" }
+      continuemark { text "continue" }
     }
   else
     dialogue.bubble.original {
       text
-      continue_indicator { text "continue" }
+      continuemark { text "continue" }
     }
   end
 }
@@ -501,7 +501,7 @@ end
     const h = await clearAfter(BOUNDARIES, "kept", (h) => {
       const ui = h.game.module.ui as any;
       const [kept] = ui.collectNodes(mountOf(h).entries.at(-1).group);
-      const [element] = ui.searchForAll(kept, "continue_indicator");
+      const [element] = ui.searchForAll(kept, "continuemark");
       indicator = element.id;
       expect(lastSent(h, indicator, "style", "opacity")).toBe("1");
     });
