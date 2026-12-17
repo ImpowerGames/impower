@@ -262,12 +262,12 @@ function installProbe() {
       return receive(m);
     };
     const audio = app.audio;
-    const onUpdate = audio.onBatchAudioPlayers.bind(audio);
+    const onBatch = audio.onBatchAudioPlayers.bind(audio);
     let current = null;
     audio.onBatchAudioPlayers = (params) => {
       current = params.time != null && params.channel === "sound" ? { stamp: params.time, arrivedAt: performance.now() } : null;
       try {
-        return onUpdate(params);
+        return onBatch(params);
       } finally {
         current = null;
       }
