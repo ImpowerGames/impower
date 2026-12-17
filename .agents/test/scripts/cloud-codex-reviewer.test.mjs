@@ -28,7 +28,7 @@ console.log(`Scratch repository: ${scratch}`);
 const committed=readRepos();
 const pinRepos=cutover=>{const file=path.join(scratch,`repos-${cutover?'on':'off'}.json`);fs.writeFileSync(file,JSON.stringify({...committed,cutover}));return readRepos(file);};
 const OFF=pinRepos(false),ON=pinRepos(true);
-const runHandoff=(file,options={})=>actualRunHandoff(file,{repos:ON,...options});
+const runHandoff=(file,options={})=>actualRunHandoff(file,{repos:ON,readPrJournals:()=>[],...options});
 const cleanupReservationRoot=path.join(scratch,'cleanup-reservations');fs.mkdirSync(cleanupReservationRoot);
 const removeProbeCheckouts=(directory,options={})=>guardedProbeCleanup(directory,{...options,reservationRoot:cleanupReservationRoot});
 const originalExec=childProcess.execFileSync,originalSpawn=childProcess.spawn;
