@@ -42,20 +42,15 @@ export class SparkdownFileRegistry {
   }
 
   add(params: { file: File }) {
-    const file = params.file;
+    const file = { ...params.file };
     this.processText(file);
     this._syncedFiles.set(file.uri, file);
     return true;
   }
 
   update(params: { file: File }) {
-    const file = params.file;
+    const file = { ...params.file };
     this.processText(file);
-    let syncedFile = this._syncedFiles.get(file.uri);
-    if (syncedFile) {
-      this._syncedFiles.set(file.uri, file);
-      return true;
-    }
     this._syncedFiles.set(file.uri, file);
     return true;
   }
