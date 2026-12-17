@@ -766,7 +766,7 @@ describe("a beat that changes the box waits for the pictures its line shows in a
     expect(copies()).toBeLessThanOrEqual(1);
     for (const asked of t.rasters) resolveRaster(asked);
     await until(() => t.events.length === 1, "the beat");
-    expect(copies()).toBeLessThanOrEqual(1);
+    expect(copies()).toBe(0);
     t.send(342, [{ method: "ui/destroy", params: { element: "own-style" } }], undefined, 2);
     await until(() => t.events.length === 2, "the sheet's removal");
     t.send(344, [{ id: "sync-write", method: "ui/write-image", params: show("sigil", "mia2", "/src/mia2.svg") }], undefined, 3);

@@ -507,6 +507,7 @@ type PresenceBlock = NonNullable<StyleImageConditions["presence"]>[number];
 
 interface StyleBend {
   line?: LineWait;
+  number?: number;
   elements: Set<Element>;
   queued: Map<Element, string>;
   pending: Map<Element, string>;
@@ -3156,7 +3157,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         !this.presenceImages(element).has("initial") ||
         bend.settled ||
         (bend.line !== undefined && this._line !== bend.line);
-      const written = this.applyStyleImage(element, picture, settled, true, bend.line?.number);
+      const written = this.applyStyleImage(element, picture, settled, true, bend.number ?? bend.line?.number);
       if (written) {
         showing.writes.push(written);
       }
@@ -3363,13 +3364,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       }
       const settled = instant(element) || bend.settled || (bend.line !== undefined && this._line !== bend.line);
       if (bend.leaving) {
-        const departed = settled ? undefined : this.bendDeparture(element, picture, bend.leaving.get(element), bend.line?.number);
+        const departed = settled ? undefined : this.bendDeparture(element, picture, bend.leaving.get(element), bend.number ?? bend.line?.number);
         if (departed) {
           writes.push(departed.then(() => element.id));
         }
         continue;
       }
-      const written = this.applyStyleImage(element, picture, settled, instant(element), bend.line?.number);
+      const written = this.applyStyleImage(element, picture, settled, instant(element), bend.number ?? bend.line?.number);
       if (written) {
         if (!settled) {
           bend.pending.set(element, picture);
@@ -4930,6 +4931,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     presence: PresenceMotion,
     record?: (element: Element) => Omit<PresenceRecord, "presence">,
     line: LineWait | null = this.composingLine() ?? null,
+    owner: LineWait | undefined = line ?? undefined,
   ): Promise<Set<Element>> {
     const bend = this.presenceBend(elements, presence);
     const motions = new Map<Element, PresenceRecord>();
@@ -4940,6 +4942,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     }
     if (bend && line) {
       bend.line = line;
+    }
+    if (bend && owner) {
+      bend.number = owner.number;
     }
     const starting = bend && presence === "show" ? [...bend.elements].filter((element) => this.presenceImages(element).has("initial")) : [];
     const initial = starting.length > 0 ? this.sampleStyleBend(bend!, false, () => true, starting) : undefined;
@@ -8854,7 +8859,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         this._retiring.add(retired);
         exited = Promise.all([
           styled
-            ? this.present([element], "hide", () => ({ retiring: retired }), null).then(() => {
+            ? this.present([element], "hide", () => ({ retiring: retired }), null, traveling).then(() => {
                 if (!vacates) {
                   this.retire(retired, "presence");
                 }
@@ -13018,7 +13023,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
             if (joins) {
               this.unhide(view);
             }
-            return $.present($.collectNodes(view.group), "show", undefined, null);
+            return $.present($.collectNodes(view.group), "show", undefined, null, line);
           },
           finish: () => {},
           settle: () => {
