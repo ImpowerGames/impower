@@ -1,5 +1,6 @@
 import {
   type ConfigDefineCursor,
+  type ConfigDefineValueAt,
   configDefineCursor,
   configDefineKeyAt,
   readConfigDefine,
@@ -28,6 +29,9 @@ export const textAfterCursor = (cursor: ConfigDefineCursor, offset: number, read
   const lineEnd = text.search(/\r?\n/);
   return lineEnd < 0 ? text : text.slice(0, lineEnd);
 };
+
+export const valueSpacing = (value: ConfigDefineValueAt, read: Read): string =>
+  !value.quote && read(value.typedFrom - 1, value.typedFrom) === "=" ? " " : "";
 
 export const wordAfterCursor = (cursor: ConfigDefineCursor, offset: number, read: Read): number =>
   WORD_AFTER.exec(textAfterCursor(cursor, offset, read))![0].length;

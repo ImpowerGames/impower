@@ -93,6 +93,7 @@ export const addDefineVariableCompletions = (
   offset: number,
   kind: string,
   key: string,
+  spacing: string,
 ) => {
   if (kind === "morph" && MORPH_LITERAL_KEYS.has(key)) return;
   if (getStack<SparkdownNodeName>(tree, offset, -1).some((node) => STRING_NODES.has(node.name))) return;
@@ -106,7 +107,7 @@ export const addDefineVariableCompletions = (
     completions.set(`${keyword} ${name}`, {
       label: name,
       filterText: name,
-      textEdit: { range, newText: name },
+      textEdit: { range, newText: `${spacing}${name}` },
       labelDetails: { description: keyword },
       kind: CompletionItemKind.Variable,
     });

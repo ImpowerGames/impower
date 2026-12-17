@@ -61,7 +61,7 @@ import {
   OWN_KEYWORD_KINDS,
 } from "@impower/sparkdown/src/compiler/utils/defineParts";
 import { inPlainDefineKey } from "@impower/sparkdown/src/compiler/utils/selectorRefusal";
-import { type ConfigDefineCursor, configCursorAt, textAfterCursor, wordAfterCursor } from "./configCursor";
+import { type ConfigDefineCursor, configCursorAt, textAfterCursor, valueSpacing, wordAfterCursor } from "./configCursor";
 import { addDefineVariableCompletions } from "./defineVariableHelp";
 import {
   type ConfigDefineFieldAt,
@@ -369,7 +369,7 @@ interface DefineMorphEntry {
   mark: string;
   rest: number;
   positionRest: number;
-  unspaced: boolean;
+  spacing: string;
 }
 
 const KEYFRAME_POSITION_REST = /^[\p{L}\p{N}_.%]*/u;
@@ -418,7 +418,7 @@ const defineMorphEntry = (
       opened: false,
       closed: false,
       positionRest: 0,
-      unspaced: !value.quote && read(value.typedFrom - 1, value.typedFrom) === "=",
+      spacing: valueSpacing(value, read),
     };
   }
   const written = cursor.entryText;
@@ -435,7 +435,7 @@ const defineMorphEntry = (
     opened,
     closed: after.startsWith(")", positionRest),
     positionRest,
-    unspaced: false,
+    spacing: "",
   };
 };
 const defineMorphItem = (item: CompletionItem, entry: DefineMorphEntry, table: boolean): CompletionItem => {
@@ -478,7 +478,7 @@ const defineMorphItem = (item: CompletionItem, entry: DefineMorphEntry, table: b
   if (!valueItem) return item;
   if (/[\p{L}\p{N}_-]\.[\p{L}\p{N}_.-]*$/u.test(entry.entry)) return { ...item, textEdit: { range, newText: text } };
   const leading = /^\s*/.exec(text)![0];
-  return { ...item, textEdit: { range, newText: `${entry.unspaced ? " " : leading}"${text.slice(leading.length)}"` } };
+  return { ...item, textEdit: { range, newText: `${entry.spacing || leading}"${text.slice(leading.length)}"` } };
 };
 const writtenMorphTrigger = (
   name: string,
@@ -2216,7 +2216,7 @@ const completionsAt = (
       const morphValue = morphCursor?.value;
       if (morphValue?.key && !morphValue.quote) {
         const variables = new Map(written.map((item) => [String(item.label), item]));
-        addDefineVariableCompletions(variables, scripts, document, tree, documentCursorOffset, "morph", morphValue.key);
+        addDefineVariableCompletions(variables, scripts, document, tree, documentCursorOffset, "morph", morphValue.key, defineEntry.spacing);
         return [...variables.values()];
       }
       return written;
@@ -2309,7 +2309,16 @@ const completionsAt = (
     }
     const pictureValue = pictureCursor?.value;
     if (pictureCursor && pictureValue?.key && !pictureValue.quote) {
-      addDefineVariableCompletions(completions, scripts, document, tree, documentCursorOffset, pictureCursor.reading.kind, pictureValue.key);
+      addDefineVariableCompletions(
+        completions,
+        scripts,
+        document,
+        tree,
+        documentCursorOffset,
+        pictureCursor.reading.kind,
+        pictureValue.key,
+        valueSpacing(pictureValue, read),
+      );
     }
     return buildCompletions();
   }
@@ -3307,6 +3316,7 @@ const completionsAt = (
       }
       const comma = quote && STYLING_DEFINE_TYPES.includes(braceDefine.type) ? typed.lastIndexOf(",") : -1;
       const entryFrom = comma < 0 ? typedFrom : typedFrom + comma + 1 + /^\s*/.exec(typed.slice(comma + 1))![0].length;
+      const spacing = valueSpacing(valueTyping, read);
       addConfigValueCompletions(
         completions,
         program,
@@ -3319,10 +3329,10 @@ const completionsAt = (
         document.range(entryFrom, restTo),
         context,
         new Set(comma < 0 ? [] : typed.slice(0, comma).split(",").map((entry) => entry.trim())),
-        !quote && read(typedFrom - 1, typedFrom) === "=" ? " " : "",
+        spacing,
       );
       if (!quote) {
-        addDefineVariableCompletions(completions, scripts, document, tree, documentCursorOffset, braceDefine.type, key);
+        addDefineVariableCompletions(completions, scripts, document, tree, documentCursorOffset, braceDefine.type, key, spacing);
       }
       return buildCompletions();
     }

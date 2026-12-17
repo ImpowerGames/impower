@@ -122,6 +122,24 @@ describe("style value lists and = spacing in a define body (I-3616)", () => {
   });
 });
 
+describe("other values completed straight after `=` in a define body (I-3616)", () => {
+  const editOf = (item: CompletionItem | undefined) => (item?.textEdit as Edit | undefined)?.newText;
+
+  test("a style `image` value gets a space before its quoted picture name", () => {
+    const program = compileProject("define style.card {\n}\n", [{ name: "mia", ext: "svg", type: "image" as const }]);
+    const { items } = complete("define style.card {\n  image =@1\n}\n", { program, trigger: "=" });
+    expect(editOf(items.find((item) => item.label === "mia"))).toBe(' "mia"');
+    expect(editOf(items.find((item) => item.label === "none"))).toBe(' "none"');
+  });
+
+  test("a variable named as the value gets a space before it", () => {
+    const source = 'const radius = "0px"\n\ndefine style.card {\n  corner =@1\n}\n';
+    const program = compileProject(source.replace("@1", ""));
+    const { items } = complete(source, { program, trigger: "=" });
+    expect(editOf(items.find((item) => item.label === "radius"))).toBe(" radius");
+  });
+});
+
 describe("a morph `=` typed without a space in a define body (I-3616)", () => {
   const BUNNY = `<svg xmlns="http://www.w3.org/2000/svg">
 <g data-name="eyelash-left eyes.open default" id="la"/>
