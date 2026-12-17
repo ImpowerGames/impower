@@ -1299,7 +1299,7 @@ export async function runHandoff(configFile, options = {}) {
   finally { withheld.restore(); }
 }
 
-async function runHandoffWithheld(configFile, config, { slotRoot, identifyProcess = processIdentity, automaticJob, jobRoot, repos = readRepos(), listComments = listThreadComments, readCoordination = (thread, dir) => threadCoordination(thread, dir), readPull = (pr, dir) => readPullState(repos, pr, dir), probeTimeoutMs, editorPreflight = driverPreflight, probeCleanup = removeProbeCheckouts, startExecution = startExecutionService } = {}, withheld) {
+async function runHandoffWithheld(configFile, config, { slotRoot, identifyProcess = processIdentity, automaticJob, jobRoot, repos = readRepos(), listComments = listThreadComments, readCoordination = (thread, dir) => threadCoordination(thread, dir), readPrJournals = readJournals, readPull = (pr, dir) => readPullState(repos, pr, dir), probeTimeoutMs, editorPreflight = driverPreflight, probeCleanup = removeProbeCheckouts, startExecution = startExecutionService } = {}, withheld) {
   if (config.continuation) throw new Error('Automatic continuation requires review-supervisor capability preflight');
   applyLensEditorGrant(config);
   validatePlanShape(config);
@@ -1324,7 +1324,7 @@ async function runHandoffWithheld(configFile, config, { slotRoot, identifyProces
   const reviewRoundLimit = config.reviewRoundLimit ?? 3;
   promptReviewerAdmission(config, selection.resolved);
   let finalCorrections = validateReviewRecovery(config);
-  journalRecoveryAdmission(config, reviewAccounting(readJournals(path.join(root, `pr-${config.pr}`))));
+  journalRecoveryAdmission(config, reviewAccounting(readPrJournals(path.join(root, `pr-${config.pr}`))));
   if (reviewRoundLimit > 3) extensionAdmission(config, listComments(thread, "1970-01-01T00:00:00Z", cwd).filter((comment) => onThread(comment, thread)), () => repos.cutover ? readCoordination(thread, cwd) : null);
   if (!Number.isInteger(config.maxSteps) || config.maxSteps < 1 || config.maxSteps > 30) throw new Error("maxSteps must be 1..30");
   validateSlotWait(config.slotWaitSeconds);
