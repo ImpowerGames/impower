@@ -93,6 +93,23 @@ describe("ReferenceAnnotator · nested keys in a define body", () => {
     ]);
   });
 
+  test("a parenthesised key is annotated on its name, whatever surrounds it", () => {
+    const refs = collectReferences(`define style.card {
+  ( from ) { opacity = 0 }
+  (@hovered) { color = "red" }
+  (.panel) { color = "blue" }
+}
+`);
+    expect(properties(refs)).toEqual([
+      "from style.card.from layer.from",
+      "opacity style.card.from.opacity layer.opacity",
+      "hovered style.card.hovered layer.hovered",
+      "color style.card.hovered.color layer.color",
+      "panel style.card.panel layer.panel",
+      "color style.card.panel.color layer.color",
+    ]);
+  });
+
   test("a list entry block is keyed by its position in the list", () => {
     const refs = collectReferences(`define animation.pulse {
   keyframes {

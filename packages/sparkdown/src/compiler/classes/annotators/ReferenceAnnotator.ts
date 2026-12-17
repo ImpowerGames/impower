@@ -198,6 +198,11 @@ const LIST_ENTRY_NAMES = nodeNameSet([
 
 const STRUCT_KEY_TOKENS = STRUCT_KEY_TOKEN_NAMES;
 
+const PAREN_KEY_TOKENS = new Set([
+  ...STRUCT_KEY_TOKEN_NAMES,
+  ...nodeNameSet(["LuauKeyframeSelector", "LuauSparkleClassName", "SelectorStateName"]),
+]);
+
 const STRUCTURAL_TYPE_BY_NODE: Partial<Record<SparkdownNodeName, string>> = {
   LuauStyle: "style",
   LuauLayout: "layout",
@@ -493,7 +498,7 @@ export class ReferenceAnnotator extends SparkdownAnnotator<
     const name = propertyNameNode(property);
     const parenKey = name ? null : propertyKeyNode(property);
     const keyText = parenKey?.name === "LuauDefineParenKey" ? getDescendent("LuauDefineParenKeyText", parenKey) : null;
-    const node = name ?? (keyText ? structKeyToken(keyText) : null);
+    const node: SyntaxNode | null = name ?? (keyText ? firstDescendant(keyText, PAREN_KEY_TOKENS) : null);
     const text = node ? this.read(node.from, node.to).trim() : "";
     return node && text ? { node, text, paren: !name } : null;
   }
