@@ -29,46 +29,46 @@ const WIDE = `<svg xmlns="http://www.w3.org/2000/svg">
 <g data-name="lids eyes.closed" id="closed"/>
 </svg>`;
 
-const blink = (fields = "") => `morph blink {
-  method = bend
+const blink = (fields = "") => `define morph.blink {
+  method = "bend"
 ${fields}
   keyframes {
-    from {
+    (from) {
       eyes {
-        state = open
+        state = "open"
       }
     }
-    50% {
+    (50%) {
       eyes {
-        state = closed
+        state = "closed"
       }
     }
-    to {
+    (to) {
       eyes {
-        state = open
+        state = "open"
       }
     }
   }
 }
 `;
 
-const talkSmile = (fields = "") => `morph talk_smile {
-  blend = cut
+const talkSmile = (fields = "") => `define morph.talk_smile {
+  blend = "cut"
 ${fields}
   keyframes {
-    from {
+    (from) {
       mouth {
-        state = closed
+        state = "closed"
       }
     }
-    50% {
+    (50%) {
       mouth {
-        state = open
+        state = "open"
       }
     }
-    to {
+    (to) {
       mouth {
-        state = closed
+        state = "closed"
       }
     }
   }
@@ -145,8 +145,8 @@ const statusOf = (text: string, images: Image[], morph: string) => {
 
 describe("`when`, `unless` and `rest` forms", () => {
   test("a single state and a block of several lower as states with their groups, and compile without problems", () => {
-    const text = `${blink("  unless = eyes.closed\n")}
-${talkSmile("  when {\n    mouth.teeth\n    eyes.open\n  }\n")}`;
+    const text = `${blink('  unless = "eyes.closed"\n')}
+${talkSmile('  when {\n    "mouth.teeth"\n    "eyes.open"\n  }\n')}`;
     const program = compile(text);
     expect(program.context!["morph"]!["blink"]["unless"]).toBe("eyes.closed");
     expect(program.context!["morph"]!["talk_smile"]["when"]).toEqual(["mouth.teeth", "eyes.open"]);
@@ -154,7 +154,7 @@ ${talkSmile("  when {\n    mouth.teeth\n    eyes.open\n  }\n")}`;
   });
 
   test("`rest` holds group states, and its states are in the recipe", () => {
-    const text = talkSmile("  rest {\n    mouth {\n      state = teeth\n    }\n  }\n");
+    const text = talkSmile('  rest {\n    mouth {\n      state = "teeth"\n    }\n  }\n');
     const program = compile(text);
     expect(diagnosticsOf(text).filter((d) => d.code === "morph")).toEqual([]);
     const recipe = parseMorphRecipe(program.morphs!.recipes["talk_smile"]!);
@@ -162,61 +162,61 @@ ${talkSmile("  when {\n    mouth.teeth\n    eyes.open\n  }\n")}`;
   });
 
   test("a group prefix in `rest` is stripped as in a keyframe", () => {
-    const text = talkSmile("  rest {\n    mouth {\n      state = mouth.teeth\n    }\n  }\n");
+    const text = talkSmile('  rest {\n    mouth {\n      state = "mouth.teeth"\n    }\n  }\n');
     const recipe = parseMorphRecipe(compile(text).morphs!.recipes["talk_smile"]!);
     expect(recipe?.rest).toEqual({ mouth: "teeth" });
   });
 
   test("a layer movement field inside `rest` is an error where it is written", () => {
-    const text = talkSmile("  rest {\n    mouth {\n      state = teeth\n      translate = 0 2px\n    }\n  }\n");
+    const text = talkSmile('  rest {\n    mouth {\n      state = "teeth"\n      translate = "0 2px"\n    }\n  }\n');
     const found = diagnosticsOf(text).find((d) => d.text === "translate");
     expect(found).toMatchObject({ severity: 1 });
     expect(found!.message).toContain("`rest`");
   });
 
   test("`rest` written as a value is an error on the value that shows the block form", () => {
-    const text = talkSmile("  rest = mouth.teeth\n");
+    const text = talkSmile('  rest = "mouth.teeth"\n');
     const found = diagnosticsOf(text).filter((d) => d.severity === 1);
     expect(found).toEqual([
-      expect.objectContaining({ line: 2, text: "mouth.teeth", message: "`rest` is a block, not a value: write `rest { mouth { state = \"teeth\" } }`." }),
+      expect.objectContaining({ line: 2, text: '"mouth.teeth"', message: "`rest` is a block, not a value: write `rest { mouth { state = \"teeth\" } }`." }),
     ]);
   });
 
   test("a `rest` group written as a value is an error on its line that shows the container form", () => {
     for (const value of ["mouth.teeth", "teeth"]) {
-      const found = diagnosticsOf(talkSmile(`  rest {\n    mouth = ${value}\n  }\n`)).filter((d) => d.severity === 1);
+      const found = diagnosticsOf(talkSmile(`  rest {\n    mouth = "${value}"\n  }\n`)).filter((d) => d.severity === 1);
       expect(found).toEqual([
-        expect.objectContaining({ line: 3, text: `mouth = ${value}`, message: "`mouth = …` is not a pose. Write `rest { mouth { state = \"teeth\" } }`." }),
+        expect.objectContaining({ line: 3, text: `mouth = "${value}"`, message: "`mouth = …` is not a pose. Write `rest { mouth { state = \"teeth\" } }`." }),
       ]);
     }
   });
 
   test("a keyframe group written as a qualified value is reported on its line, not as internal fields at the name", () => {
-    const text = talkSmile("").replace("    from {\n      mouth {\n        state = closed\n      }\n    }", "    from {\n      mouth = mouth.closed\n    }");
+    const text = talkSmile("").replace('    (from) {\n      mouth {\n        state = "closed"\n      }\n    }', "    (from) {\n      mouth = mouth.closed\n    }");
     const found = diagnosticsOf(text).filter((d) => d.severity === 1);
     expect(found.find((d) => d.text === "mouth = mouth.closed")?.message).toContain("`mouth = …` is not a pose");
     expect(found.filter((d) => d.message.includes("$type") || d.message.includes("$name"))).toEqual([]);
   });
 
   test("a malformed condition inherited from a parent the scripts do not write is reported like a written one, on the `as`", () => {
-    const text = `define base as morph with\n  unless = "closed"\nend\n\n${talkSmile("").replace("morph talk_smile {", "morph talk_smile as base {")}`;
+    const text = `define base as morph with\n  unless = "closed"\nend\n\n${talkSmile("").replace("define morph.talk_smile {", "define morph.talk_smile as base {")}`;
     const found = diagnosticsOf(text).find((d) => d.message === "`unless` names a state with its group. Write `unless = \"mouth.closed\"`.");
     expect(found).toMatchObject({ line: 4, text: "base", severity: 1 });
   });
 
   test("a condition that is not a state with its group is an error", () => {
-    const found = diagnosticsOf(blink("  unless = closed\n")).find((d) => d.text === "closed" && d.line === 2);
+    const found = diagnosticsOf(blink('  unless = "closed"\n')).find((d) => d.text === '"closed"' && d.line === 2);
     expect(found).toMatchObject({ severity: 1 });
     expect(found!.message).toContain("`unless = \"eyes.closed\"`");
   });
 
   test("a state no candidate portrait draws is reported where it is written", () => {
-    const rest = diagnosticsOf(talkSmile("  rest {\n    mouth {\n      state = grin\n    }\n  }\n"));
-    expect(rest.find((d) => d.text === "grin")).toMatchObject({ severity: 2 });
-    const unless = diagnosticsOf(blink("  unless = eyes.shut\n"));
-    expect(unless.find((d) => d.text === "eyes.shut")).toMatchObject({ severity: 2 });
-    const group = diagnosticsOf(blink("  unless = hat.on\n"));
-    expect(group.find((d) => d.text === "hat.on")).toMatchObject({ severity: 2 });
+    const rest = diagnosticsOf(talkSmile('  rest {\n    mouth {\n      state = "grin"\n    }\n  }\n'));
+    expect(rest.find((d) => d.text === '"grin"')).toMatchObject({ severity: 2 });
+    const unless = diagnosticsOf(blink('  unless = "eyes.shut"\n'));
+    expect(unless.find((d) => d.text === '"eyes.shut"')).toMatchObject({ severity: 2 });
+    const group = diagnosticsOf(blink('  unless = "hat.on"\n'));
+    expect(group.find((d) => d.text === '"hat.on"')).toMatchObject({ severity: 2 });
   });
 });
 
@@ -233,7 +233,7 @@ end
   });
 
   test("`unless = eyes.closed` keeps the blink off a closed look and off a face drawn closed, with nothing reported", () => {
-    const text = `${blink("  unless = eyes.closed\n")}
+    const text = `${blink('  unless = "eyes.closed"\n')}
 scene start
   [[bunny:eyes.closed]]
   [[sleepy]]
@@ -258,7 +258,7 @@ end
   });
 
   test("`when` admits only looks where every listed state is active", () => {
-    const text = `${talkSmile("  when = mouth.teeth\n")}
+    const text = `${talkSmile('  when = "mouth.teeth"\n')}
 scene start
   [[bunny:mouth.teeth]]
   [[bunny:mouth.closed]]
@@ -270,7 +270,7 @@ end
   });
 
   test("`when` with several states admits only a look where all of them are active", () => {
-    const text = `${talkSmile("  when {\n    mouth.teeth\n    eyes.open\n  }\n")}
+    const text = `${talkSmile('  when {\n    "mouth.teeth"\n    "eyes.open"\n  }\n')}
 scene start
   [[bunny:mouth.teeth]]
   [[bunny:mouth.teeth:eyes.closed]]
@@ -284,7 +284,7 @@ end
   });
 
   test("`unless` with several states keeps the morph off a look where any one of them is active", () => {
-    const text = `${blink("  unless {\n    eyes.closed\n    mouth.teeth\n  }\n")}
+    const text = `${blink('  unless {\n    "eyes.closed"\n    "mouth.teeth"\n  }\n')}
 scene start
   [[bunny:mouth.teeth]]
   [[bunny:eyes.closed]]
@@ -305,32 +305,32 @@ end
       { name: "bunny", svg: FACE },
       { name: "asleep", svg: asleep },
     ];
-    for (const condition of ["  unless = eyes.closed\n", "  when = eyes.open\n"]) {
+    for (const condition of ['  unless = "eyes.closed"\n', '  when = "eyes.open"\n']) {
       expect(diagnosticsOf(blink(condition), images).filter((d) => d.code === "morph").map((d) => d.message)).toEqual([]);
     }
     expect(diagnosticsOf(blink(), images).filter((d) => d.message.includes("does not apply to image `asleep`"))).toHaveLength(1);
   });
 
   test("an inherited `rest` naming a group the child's keyframes no longer drive is reported on the `as`", () => {
-    const text = `morph base {
-  method = bend
+    const text = `define morph.base {
+  method = "bend"
   rest {
-    eyes { state = closed }
+    eyes { state = "closed" }
   }
   keyframes {
-    from { eyes { state = open } }
-    to { eyes { state = closed } }
+    (from) { eyes { state = "open" } }
+    (to) { eyes { state = "closed" } }
   }
 }
 
-${talkSmile("").replace("morph talk_smile {", "morph talk_smile as base {")}`;
+${talkSmile("").replace("define morph.talk_smile {", "define morph.talk_smile as base {")}`;
     const found = diagnosticsOf(text).filter((d) => d.message.includes("`rest.eyes`, inherited"));
     expect(found).toEqual([expect.objectContaining({ line: 11, text: "base", severity: 1 })]);
     expect(diagnosticsOf(text).filter((d) => d.code === "morph" && d.line < 10 && d.severity === 1)).toEqual([]);
   });
 
   test("an inherited `rest` from a parent the scripts do not write is checked like a written one, with the written message on the `as`", () => {
-    const child = talkSmile("").replace("morph talk_smile {", "morph talk_smile as base {");
+    const child = talkSmile("").replace("define morph.talk_smile {", "define morph.talk_smile as base {");
     const errorsOnAs = (rest: unknown) =>
       diagnosticsOf(child, undefined, { rest })
         .filter((d) => d.severity === 1 && d.text === "base")
@@ -343,7 +343,7 @@ ${talkSmile("").replace("morph talk_smile {", "morph talk_smile as base {")}`;
   });
 
   test("a state qualified with its own group, inherited from a parent the scripts do not write, is read like a written one", () => {
-    const child = talkSmile("").replace("morph talk_smile {", "morph talk_smile as base {");
+    const child = talkSmile("").replace("define morph.talk_smile {", "define morph.talk_smile as base {");
     const unwritten = { rest: { mouth: { state: "mouth.teeth" } } };
     expect(diagnosticsOf(child, undefined, unwritten).filter((d) => d.code === "morph" && (d.severity === 1 || d.severity === 2))).toEqual([]);
     expect(parseMorphRecipe(compile(child, undefined, unwritten).morphs!.recipes["talk_smile"]!)?.rest).toEqual({ mouth: "teeth" });
@@ -351,7 +351,7 @@ ${talkSmile("").replace("morph talk_smile {", "morph talk_smile as base {")}`;
       { offset: 0, mouth: { state: "mouth.closed" } },
       { offset: 1, mouth: { state: "mouth.open" } },
     ];
-    const inheriting = "morph talk as base {\n  blend = cut\n}\n";
+    const inheriting = "define morph.talk as base {\n  blend = \"cut\"\n}\n";
     expect(parseMorphRecipe(compile(inheriting, undefined, { keyframes }).morphs!.recipes["talk"]!)?.keyframes.map((k) => k.states)).toEqual([
       { mouth: "closed" },
       { mouth: "open" },
@@ -359,7 +359,7 @@ ${talkSmile("").replace("morph talk_smile {", "morph talk_smile as base {")}`;
   });
 
   test("an inherited `rest` naming another group's state, or written as a value, is an error on the `as`", () => {
-    const child = talkSmile("").replace("morph talk_smile {", "morph talk_smile as base {");
+    const child = talkSmile("").replace("define morph.talk_smile {", "define morph.talk_smile as base {");
     const errorsOnAs = (rest: unknown) =>
       diagnosticsOf(child, undefined, { rest })
         .filter((d) => d.severity === 1 && d.text === "base")
@@ -374,7 +374,7 @@ ${talkSmile("").replace("morph talk_smile {", "morph talk_smile as base {")}`;
 
   test("an inherited state that is only its group's prefix is empty, and is an error on the `as` like a written one", () => {
     const empty = "`state` names an attribute state, such as `\"closed\"` or `\"eyes.closed\"`.";
-    const child = talkSmile("").replace("morph talk_smile {", "morph talk_smile as base {");
+    const child = talkSmile("").replace("define morph.talk_smile {", "define morph.talk_smile as base {");
     const errorsOnAs = (text: string, unwritten: Record<string, unknown>) =>
       diagnosticsOf(text, undefined, unwritten)
         .filter((d) => d.severity === 1 && d.text === "base")
@@ -384,13 +384,13 @@ ${talkSmile("").replace("morph talk_smile {", "morph talk_smile as base {")}`;
       { offset: 0, mouth: { state: "mouth." } },
       { offset: 1, mouth: { state: "open" } },
     ];
-    expect(errorsOnAs("morph talk as base {\n  blend = cut\n}\n", { keyframes })).toContain(empty);
+    expect(errorsOnAs("define morph.talk as base {\n  blend = \"cut\"\n}\n", { keyframes })).toContain(empty);
     const written = diagnosticsOf(talkSmile('  rest {\n    mouth {\n      state = "mouth."\n    }\n  }\n')).filter((d) => d.severity === 1);
     expect(written.map((d) => d.message)).toContain(empty);
   });
 
   test("inherited keyframe offsets from a parent the scripts do not write are checked, on the `as`", () => {
-    const text = "morph talk as base {\n  blend = cut\n}\n";
+    const text = "define morph.talk as base {\n  blend = \"cut\"\n}\n";
     const keyframes = [
       { offset: 0, mouth: { state: "closed" } },
       { offset: 2, mouth: { state: "open" } },
@@ -401,7 +401,7 @@ ${talkSmile("").replace("morph talk_smile {", "morph talk_smile as base {")}`;
   });
 
   test("an inherited condition no candidate portrait draws is reported on the `as`", () => {
-    const child = blink("").replace("morph blink {", "morph blink as base {");
+    const child = blink("").replace("define morph.blink {", "define morph.blink as base {");
     for (const field of ["when", "unless"]) {
       const found = diagnosticsOf(child, undefined, { [field]: "eyes.shut" }).filter((d) => d.severity === 2 && d.text === "base");
       expect(found.map((d) => d.message)).toEqual([`\`${field}\`, inherited from \`base\`: No image's \`eyes\` group has a \`shut\` state.`]);
@@ -413,10 +413,10 @@ ${talkSmile("").replace("morph talk_smile {", "morph talk_smile as base {")}`;
       { name: "sleepy", svg: SLEEPY },
       { name: "plain", svg: NO_TEETH },
     ];
-    const base = (condition: string) => blink(condition).replace("morph blink {", "morph base {");
-    const child = talkSmile("").replace("morph talk_smile {", "morph talk_smile as base {");
+    const base = (condition: string) => blink(condition).replace("define morph.blink {", "define morph.base {");
+    const child = talkSmile("").replace("define morph.talk_smile {", "define morph.talk_smile as base {");
     for (const field of ["when", "unless"]) {
-      const found = diagnosticsOf(`${base(`  ${field} = eyes.open\n`)}\n${child}`, images).filter((d) => d.code === "morph" && d.severity === 2);
+      const found = diagnosticsOf(`${base(`  ${field} = "eyes.open"\n`)}\n${child}`, images).filter((d) => d.code === "morph" && d.severity === 2);
       expect(found).toEqual([
         expect.objectContaining({
           text: "base",
@@ -424,13 +424,13 @@ ${talkSmile("").replace("morph talk_smile {", "morph talk_smile as base {")}`;
         }),
       ]);
     }
-    const shut = diagnosticsOf(`${base("  unless = eyes.shut\n")}\n${blink("").replace("morph blink {", "morph blink_child as base {")}`, images)
+    const shut = diagnosticsOf(`${base('  unless = "eyes.shut"\n')}\n${blink("").replace("define morph.blink {", "define morph.blink_child as base {")}`, images)
       .filter((d) => d.message.includes("`shut` state"));
-    expect(shut).toEqual([expect.objectContaining({ text: "eyes.shut" })]);
+    expect(shut).toEqual([expect.objectContaining({ text: '"eyes.shut"' })]);
   });
 
   test("a condition holds only for the state it names, not for a hyphenated state", () => {
-    const text = `${blink("  unless = eyes.open\n")}
+    const text = `${blink('  unless = "eyes.open"\n')}
 scene start
   [[wide]]
 end
@@ -439,7 +439,7 @@ end
   });
 
   test("a look lacking a rest state is skipped and reported", () => {
-    const text = talkSmile("  rest {\n    mouth {\n      state = teeth\n    }\n  }\n");
+    const text = talkSmile('  rest {\n    mouth {\n      state = "teeth"\n    }\n  }\n');
     const images = [
       { name: "bunny", svg: FACE },
       { name: "plain", svg: NO_TEETH },
@@ -459,25 +459,25 @@ describe("what a child inherits, by own property only and by the compiler's own 
 </svg>`;
 
   test("a layer label named like an object property, inherited from a written parent, is checked against the child's portraits like any other", () => {
-    const text = (label: string) => `morph base {
-  blend = cut
+    const text = (label: string) => `define morph.base {
+  blend = "cut"
   layers {
-    ${label} { spread = 1px }
+    ${label} { spread = "1px" }
   }
   keyframes {
-    from { mouth { state = closed } }
-    to { mouth { state = open } }
+    (from) { mouth { state = "closed" } }
+    (to) { mouth { state = "open" } }
   }
 }
 
-morph child as base {
-  blend = cut
+define morph.child as base {
+  blend = "cut"
   layers {
-    lids { spread = 1px }
+    lids { spread = "1px" }
   }
   keyframes {
-    from { eyes { state = open } }
-    to { eyes { state = closed } }
+    (from) { eyes { state = "open" } }
+    (to) { eyes { state = "closed" } }
   }
 }
 `;
@@ -502,7 +502,7 @@ morph child as base {
       morph: { grand: { $type: "morph", $name: "grand", rest: { mouth: { $type: "mouth", $name: "closed" } } } },
       grand: { base: { $type: "grand", $name: "base", rest: { mouth: { state: "teeth" } } } },
     };
-    const text = "morph child as base {\n  blend = cut\n  keyframes {\n    from { mouth { state = closed } }\n    to { mouth { state = open } }\n  }\n}\n";
+    const text = "define morph.child as base {\n  blend = \"cut\"\n  keyframes {\n    (from) { mouth { state = \"closed\" } }\n    (to) { mouth { state = \"open\" } }\n  }\n}\n";
     expect(parseMorphRecipe(compile(text, undefined, undefined, builtins).morphs!.recipes["child"]!)?.rest).toEqual({ mouth: "teeth" });
     expect(diagnosticsOf(text, undefined, undefined, builtins).filter((d) => d.severity === 1).map((d) => d.message)).toEqual([]);
   });
@@ -556,10 +556,10 @@ end
 
   test("a named look's choice warns on the named look, not on each directive that shows it", () => {
     const text = `${blink()}
-define bunny_shut as filtered_image with
+define filtered_image.bunny_shut {
   image = image.bunny
   attributes = { "eyes.closed" }
-end
+}
 
 scene start
   [[bunny_shut]]
@@ -568,15 +568,15 @@ end
 `;
     const lines = text.split("\n");
     const found = diagnosticsOf(text).filter((d) => d.message.includes("plays on this look"));
-    expect(found.map((d) => d.line)).toEqual([lines.findIndex((line) => line.startsWith("define bunny_shut"))]);
+    expect(found.map((d) => d.line)).toEqual([lines.findIndex((line) => line.startsWith("define filtered_image.bunny_shut"))]);
   });
 
   test("a directive adding a choice to a named look warns on the directive", () => {
     const text = `${blink()}
-define bunny_look as filtered_image with
+define filtered_image.bunny_look {
   image = image.bunny
   attributes = { "mouth.teeth" }
-end
+}
 
 scene start
   [[bunny_look:eyes.closed]]
@@ -588,7 +588,7 @@ end
   });
 
   test("a directive kept off the morph by `unless` is not reported", () => {
-    const text = `${blink("  unless = eyes.closed\n")}
+    const text = `${blink('  unless = "eyes.closed"\n')}
 scene start
   [[bunny:eyes.closed]]
 end

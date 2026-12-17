@@ -12,7 +12,7 @@ import { endsWithToken, readJournalRows, reviewAccounting, tallyRounds } from ".
 import { readRepos } from "../../repos.mjs";
 import { CHECKPOINT_BLOCK as BLOCK, CHECKPOINT_MARK as MARK, sameWords as sameText, unfenced } from "../../scripts/checkpoint-blocks.mjs";
 import { requestFacts } from "../ask-maintainer/maintainer-request.mjs";
-import { DETACHED_ROUTES, branchTicket, heldRequest, releaseRaised, launchDirOf, mainState, postedReviewRounds, readRecord, repositoriesOf, requestsTracker, startRepositories, streamInitSession, updateRecord } from "./issue-run.mjs";
+import { DETACHED_ROUTES, branchTicket, heldRequest, releaseRaised, launchDirOf, MAIN_BRANCH, postedReviewRounds, readRecord, repositoriesOf, requestsTracker, startRepositories, streamInitSession, updateRecord } from "./issue-run.mjs";
 
 export const FIRST_CHECKPOINT_ROUND = 3;
 export const MAX_REVIEW_ROUNDS = 10;
@@ -213,7 +213,7 @@ export function withPostedReports(state, comments) {
 }
 
 export const threadName = (thread) => `review thread ${thread.repo}#${thread.number}`;
-export function checkpointEvidence({ pr, state, pull, comments, git, trusted, record = null, firstRound = FIRST_CHECKPOINT_ROUND, ci = true, where = `PR #${pr}`, mainCi = null }) {
+export function checkpointEvidence({ pr, state, pull, comments, git, trusted, record = null, firstRound = FIRST_CHECKPOINT_ROUND, ci = true, where = `PR #${pr}`, mainRuns = null }) {
   state = withPostedReports(state, comments);
   const blockers = [...state.blockers];
   if (pull.state !== "OPEN") blockers.push(`PR #${pr} is ${pull.state}`);
@@ -234,9 +234,11 @@ export function checkpointEvidence({ pr, state, pull, comments, git, trusted, re
   const checks = classified.map((c) => ({ name: c.name, state: c.state, result: c.result === "skipped" ? "passed" : c.result }));
   const gate = suiteGate(pull.checks, { pr, head: pull.head });
   if (ci && !checks.length) blockers.push(`no CI check has started on ${pull.head}`);
-  const fromMain = mainFailures(counted, mainCi);
-  const failed = classified.filter((c) => c.result === "failed" && !(c.workflow === SUITE_WORKFLOW && fromMain.includes(c.name)));
+  const fromMain = mainFailures(counted, mainRuns);
+  const onMain = (c) => c.workflow === SUITE_WORKFLOW && [...fromMain.failures, ...fromMain.waits].some((m) => m.name === c.name);
+  const failed = classified.filter((c) => c.result === "failed" && !onMain(c));
   if (ci && failed.length) blockers.push(`CI failed on ${pull.head}: ${failed.map((c) => `${c.name} ${c.state}`).join(", ")}`);
+  if (ci && fromMain.waits.length) blockers.push(`CI failed on ${pull.head} in ${fromMain.waits.map((w) => w.name).join(", ")}, which main has not finished since its last result: waiting on ${[...new Set(fromMain.waits.map((w) => `main's push run ${w.run} at ${w.head}${w.url ? ` (${w.url})` : ""}`))].join(", ")} to show whether main fails ${fromMain.waits.length > 1 ? "them" : "it"} too`);
   const range = state.reviewedHead ? git.range(state.reviewedHead, pull.head) : null;
   if (range && !range.ancestor) blockers.push(`the reviewed head ${state.reviewedHead} is not an ancestor of ${pull.head}; the history was rewritten`);
   const decisions = restore(comments, { trusted, record, pr });
@@ -246,7 +248,7 @@ export function checkpointEvidence({ pr, state, pull, comments, git, trusted, re
   const extension = decisions.filter((d) => d.trusted && d.kind === "extend").at(-1);
   return {
     pr, head: pull.head, branch: pull.branch, completedRound: state.completedRound, startedRound: state.startedRound, limit: Math.max(FIRST_CHECKPOINT_ROUND, extension?.limit ?? 0),
-    reviewedHead: state.reviewedHead, range, checks, suiteGate: gate, mainFailures: fromMain.length ? { run: mainCi.run, head: mainCi.head, url: mainCi.url ?? null, checks: fromMain } : null, reports,
+    reviewedHead: state.reviewedHead, range, checks, suiteGate: gate, mainFailures: fromMain.failures.length ? fromMain.failures : null, mainWaits: fromMain.waits.length ? fromMain.waits : null, reports,
     lastExit: state.launches.map((l) => l.exitedAt).filter(Boolean).sort().at(-1) ?? null, lastAdjudication: reports.map((r) => r.adjudicatedAt).filter(Boolean).sort().at(-1) ?? null,
     decisions: decisions.map(({ id, kind, round, head, comment, trusted: t, malformed }) => ({ id, kind, round, head, comment, trusted: t, ...(malformed && { malformed }) })),
     inForce: inForceOf(decisions),
@@ -357,7 +359,7 @@ export function renderDecision(d, e) {
       : `- Round state: no checkpoint is due, so this question reaches the maintainer before the review gates hold: ${[...d.blockers, ...d.audit].map(line).join("; ")}. Reports and their adjudications: ${d.reports.map((r) => `${r.comment} ${r.adjudication ? `in ${r.adjudication}` : "not adjudicated"}`).join(", ") || "none"}.`,
     `- Independently reviewed through \`${d.reviewedHead}\`${d.due ? "" : " (the last reviewer to complete; the round's coverage is as stated above)"}.`,
     `- Head \`${d.head}\`. ${commits.length ? `Unreviewed: \`${d.range.from.slice(0, 9)}..${d.range.to.slice(0, 9)}\`, ${commits.length} commit${commits.length > 1 ? "s" : ""} (${commits.map((c) => `\`${c.sha.slice(0, 9)}\` ${line(c.subject)}${c.via ? ` (merged in by \`${c.via.slice(0, 9)}\`)` : c.merge === "base" ? " (base merge, shown as its remerge diff)" : c.merge ? " (merge of commits no review saw, shown in full)" : ""}`).join("; ")}), diff SHA-256 \`${d.range.diffSha256}\`.` : "Nothing after the reviewed head is unreviewed."}`,
-    `- CI on the head: ${d.checks.map((c) => `${c.name} ${c.result}`).join(", ") || "no check has started"}.${d.mainFailures ? ` Main's own failures, which hold no checkpoint: ${d.mainFailures.checks.join(", ")}, the jobs main's push run ${d.mainFailures.run} failed at \`${String(d.mainFailures.head).slice(0, 9)}\` before this head's run was created${d.mainFailures.url ? ` (${d.mainFailures.url})` : ""}. The head's own result on them follows a merge of main once main's run is green.` : ""}`,
+    `- CI on the head: ${d.checks.map((c) => `${c.name} ${c.result}`).join(", ") || "no check has started"}.${d.mainFailures ? ` Main's own failures, which hold no checkpoint: ${d.mainFailures.map((m) => `${m.name} (main's push run ${m.run} failed it at \`${String(m.head).slice(0, 9)}\`${m.url ? `, ${m.url}` : ""})`).join(", ")}; each is the job's latest result among main's push runs of commits this head contains, whatever order the runs were created in. The head's own result on them follows a merge of main once main's run is green.` : ""}`,
     `- Findings across all rounds: ${counts || "none"}; unresolved: ${open.length ? open.map((f) => `${f.comment} (${line(f.finding)})`).join(", ") : "none"}.`,
     `- Shared mechanisms: ${line(a.mechanisms)}`,
     `- Defects introduced by corrections: ${line(a.regressions)}`,
@@ -460,6 +462,7 @@ export function localGit(checkout, { fetch = defaultFetch(checkout), base = () =
   const log = (...args) => git("log", "--format=%H%x09%P%x09%s", ...args).split("\n").filter(Boolean).map((l) => { const [sha, parents, ...s] = l.split("\t"); return { sha, parents: parents.split(" "), subject: s.join("\t") }; }).reverse();
   return {
     fetch,
+    contains: (ancestor, head) => isAncestor(ancestor, head),
     range(from, to) {
       for (const sha of [from, to]) if (spawnSync("git", ["cat-file", "-e", `${sha}^{commit}`], { cwd: checkout, windowsHide: true }).status !== 0) throw new Error(`Commit ${sha} is not in ${checkout}; fetch the PR head first`);
       const baseSha = base();
@@ -479,13 +482,26 @@ export function localGit(checkout, { fetch = defaultFetch(checkout), base = () =
   };
 }
 
+export function mainRunsOf(client, contains, head) {
+  let runs;
+  try { runs = client.mainRuns(MAIN_BRANCH); } catch { return null; }
+  const newest = runs.filter((r) => r.headSha && contains(r.headSha, head)).sort((a, b) => (Date.parse(b.createdAt ?? "") || 0) - (Date.parse(a.createdAt ?? "") || 0));
+  return newest.map((r) => {
+    let jobs, done = false;
+    const read = () => {
+      try { return client.mainRunJobs(r.id); } catch (error) { return `the jobs of run ${r.id} could not be read: ${String(error.stderr || error.message).trim().split("\n")[0]}`; }
+    };
+    return { id: r.id, headSha: r.headSha, status: r.status, conclusion: r.conclusion, url: r.url ?? null, get jobs() { if (!done) { jobs = read(); done = true; } return jobs; } };
+  });
+}
+
 export function gatherEvidence({ record, ticket, pr, client, git }) {
   const pull = client.pull(pr);
   if (branchTicket(pull.branch) !== ticket) throw new Error(`PR #${pr}'s branch ${pull.branch} is not #${ticket}'s`);
   git.fetch(pr);
   const state = roundState(readJournals(path.join(`${record.checkout}.review-jobs`, `pr-${pr}`)));
   const names = repositoriesOf(record);
-  return checkpointEvidence({ pr, state, pull, comments: client.comments(pr, ticket), git, trusted: trustedCoordinators(record, ticket), record, mainCi: client.mainRuns ? mainState(client) : null, ...(names.split && { where: threadName(names.thread(pr, ticket)) }) });
+  return checkpointEvidence({ pr, state, pull, comments: client.comments(pr, ticket), git, trusted: trustedCoordinators(record, ticket), record, mainRuns: client.mainRuns ? mainRunsOf(client, git.contains, pull.head) : null, ...(names.split && { where: threadName(names.thread(pr, ticket)) }) });
 }
 
 function parse(argv) {

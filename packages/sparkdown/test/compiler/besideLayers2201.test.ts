@@ -154,10 +154,10 @@ describe("layer files beside a picture compose into it (#2201)", () => {
   });
 
   it("lets a define name the composed picture as image.ava@night and choose its options", () => {
-    const text = `define ava@party as filtered_image with
+    const text = `define filtered_image.ava@party {
   image = image.ava@night
   attributes = { "face.happy" }
-end
+}
 
 ${scene("[[ava@party]]")}`;
     const program = compile(AVA, text);
@@ -166,10 +166,10 @@ ${scene("[[ava@party]]")}`;
   });
 
   it("lets a define name a folder portrait as image.mia, by the same rule", () => {
-    const text = `define mia_party as filtered_image with
+    const text = `define filtered_image.mia_party {
   image = image.mia
   attributes = { "face.happy" }
-end
+}
 
 ${scene("[[mia_party]]")}`;
     const program = compile([`${P}/mia/90 body.png`, `${P}/mia/30 face.happy.png`, `${P}/mia/30 face.neutral default.png`], text);
@@ -178,18 +178,18 @@ ${scene("[[mia_party]]")}`;
   });
 
   it("still warns for image.X when no picture of that name exists", () => {
-    const text = `define nobody_party as filtered_image with
+    const text = `define filtered_image.nobody_party {
   image = image.nobody
-end
+}
 
 ${scene("[[nobody_party]]")}`;
     expect(warnings(compile(AVA, text)).map(({ message }) => message)).toContain("Cannot find image named `nobody`");
   });
 
   it("lets an explicit layered_image of that name override the composed picture", () => {
-    const text = `define ava as layered_image with
+    const text = `define layered_image.ava {
   assets = { office }
-end
+}
 
 ${scene("[[ava]]")}`;
     const program = compile([...AVA, `${ROOT}/assets/Images/office.png`], text);
@@ -198,9 +198,9 @@ ${scene("[[ava]]")}`;
   });
 
   it("lets an explicit layered_image of that name still compose the picture's own file as image.ava", () => {
-    const text = `define ava as layered_image with
+    const text = `define layered_image.ava {
   assets = { image.ava, image.office }
-end
+}
 
 ${scene("[[ava]]")}`;
     const program = compile([`${P}/ava.png`, `${P}/ava face.happy.png`, `${ROOT}/assets/Images/office.png`], text);
@@ -208,13 +208,13 @@ ${scene("[[ava]]")}`;
   });
 
   it("keeps a layered_image define's bare member naming its own file as that file, with or without layer files", () => {
-    const text = `define ava as layered_image with
+    const text = `define layered_image.ava {
   assets = { ava, office }
-end
+}
 
-define poster as filtered_image with
+define filtered_image.poster {
   image = layered_image.ava
-end
+}
 
 ${scene("[[ava]]", "[[poster]]")}`;
     const office = `${ROOT}/assets/Images/office.png`;
@@ -246,9 +246,9 @@ ${scene("[[ava]]", "[[poster]]")}`;
   });
 
   it("keeps an explicit image define of that name as the author wrote it", () => {
-    const text = `define ava as image with
+    const text = `define image.ava {
   src = "override.png"
-end
+}
 
 ${scene("[[ava]]", "[[ava@night:face.happy]]")}`;
     const program = compile(AVA, text);

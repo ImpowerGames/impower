@@ -54,13 +54,13 @@ const sourceWith = (value: string) =>
     "  A coin.",
     "end",
     "",
-    "define brick as color with",
+    "define color.brick {",
     '  value = "#aa3322"',
-    "end",
+    "}",
     "",
-    "define bob as character with",
+    "define character.bob {",
     `  color = ${value}`,
-    "end",
+    "}",
     "",
   ].join(NEWLINE);
 
@@ -83,7 +83,7 @@ const compile = (text: string): SparkProgram => {
 };
 
 describe("the document colours answer from the program compiled for the current text", () => {
-  test("a colour reference completed by the latest edit shows its swatch while the last finished program predates it", async () => {
+  test("a colour reference completed by the latest edit shows its swatch from the scheduled change compile while the last finished program predates it", async () => {
     const before = compile(sourceWith("color.bric"));
     const text = sourceWith("color.brick");
     const current = compile(text);
@@ -92,7 +92,11 @@ describe("the document colours answer from the program compiled for the current 
     const workspace = Object.create(SparkdownLanguageServerWorkspace.prototype) as SparkdownLanguageServerWorkspace;
     Object.assign(workspace, { _documents: documents, _programStates: new Map(), _documentVersions: new Map() });
     workspace.program = () => before;
-    workspace.currentProgram = async () => current;
+    const asked: unknown[] = [];
+    workspace.currentProgram = async (_uri, options) => {
+      asked.push(options);
+      return current;
+    };
     workspace.listen = () => ({ dispose: () => {} });
     server.workspace = workspace;
     vi.stubGlobal("self", globalThis);
@@ -104,5 +108,6 @@ describe("the document colours answer from the program compiled for the current 
     const lines = text.split(NEWLINE);
     const texts = colors.map(({ range }) => lines[range.start.line]!.slice(range.start.character, range.end.character));
     expect(texts).toContain("color.brick");
+    expect(asked).toEqual([{ debounced: true }]);
   });
 });

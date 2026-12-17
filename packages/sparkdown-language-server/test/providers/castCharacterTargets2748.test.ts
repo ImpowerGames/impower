@@ -3,13 +3,13 @@ import { compileProject, complete } from "./completionHarness";
 
 const URI = "file:///proj/main.sd";
 
-const HEADER = `define mia as character with
+const HEADER = `define character.mia {
   name = "MIA"
-end
+}
 
-define nobody as character with
+define character.nobody {
   name = "NOBODY"
-end
+}
 
 layout main {
   stage {

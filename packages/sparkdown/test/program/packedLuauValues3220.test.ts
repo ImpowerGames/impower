@@ -211,10 +211,10 @@ describe("a Luau string constant packs as its exact bytes (I-3220)", () => {
 
   it("packs a define's bracket keys and its name lists as their bytes", (context) => {
     const text = [
-      "define d with",
+      "define d {",
       '  store ["\\xff"] = 1',
       '  ["\\xC3\\xA9"] = 2',
-      "end",
+      "}",
       "",
       "scene start",
       '  Keys {d["\\xff"]} {d["\\xC3\\xA9"]}.',
@@ -232,22 +232,22 @@ describe("a Luau string constant packs as its exact bytes (I-3220)", () => {
 
   it("keeps a define table's number, string and byte keys when it holds a struct reference", (context) => {
     const text = [
-      "define unit with",
+      "define unit {",
       "  power = 0",
-      "end",
+      "}",
       "",
-      "define sword as unit with",
+      "define unit.sword {",
       "  power = 5",
-      "end",
+      "}",
       "",
-      "define hero as unit with",
+      "define unit.hero {",
       '  gear = { sword, label = "main" }',
       "  slots = { [10] = sword }",
       '  mixed = { ["1"] = "a", [1] = sword }',
       '  marked = { ["\\xff"] = sword }',
       '  tagged = { sword, note = "\\xfe" }',
       "  only = { sword }",
-      "end",
+      "}",
       "",
       "scene start",
       "  local label = unit.hero.gear.label",
@@ -305,13 +305,13 @@ describe("a Luau string constant packs as its exact bytes (I-3220)", () => {
 
 describe("a function value is made by MakeClosure (I-3220)", () => {
   const text = [
-    "define counter with",
+    "define counter {",
     "  count = 0",
     "  function bump(by)",
     "    self.count = self.count + by",
     "    return self.count",
     "  end",
-    "end",
+    "}",
     "",
     "store r = \"\"",
     "scene start",

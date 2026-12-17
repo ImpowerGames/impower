@@ -357,9 +357,9 @@ end
   });
 
   test("a define a store closure captured is the live define after the load", (context) => {
-    const source = `define Hero with
+    const source = `define Hero {
   title = "wanderer"
-end
+}
 
 function make()
   local alias = Hero
@@ -386,9 +386,9 @@ end
     get = function() return n end
   }
 end
-define Holder with
+define Holder {
   pair = make()
-end
+}
 scene start
   & local inc = Holder.pair.inc
   First {inc()}.

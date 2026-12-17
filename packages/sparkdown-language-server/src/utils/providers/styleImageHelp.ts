@@ -7,7 +7,7 @@ import { type SyntaxNode, type Tree } from "@lezer/common";
 import { configKindAt } from "@impower/sparkdown/src/compiler/utils/defineParts";
 import { type ConfigDefineValueAt } from "@impower/sparkdown/src/compiler/lower/lowerers/configDefineReading";
 import { getSparklePropertyName } from "../../../../sparkle-style-transformer/src/utils/getCssEquivalent";
-import { configCursorAt, configDefineKeyAt } from "./configCursor";
+import { configCursorAt, configDefineKeyAt, valueSpacing } from "./configCursor";
 import {
   CompletionItemKind,
   MarkupKind,
@@ -30,6 +30,8 @@ const styleImageDocumentation = (example: string, none: string) =>
 export const STYLE_IMAGE_DOCUMENTATION = styleImageDocumentation("ui_box:shape.action", "none");
 
 const DEFINE_STYLE_IMAGE_DOCUMENTATION = styleImageDocumentation('"ui_box:shape.action"', '"none"');
+
+export const DEFINE_STYLE_IMAGE_COMPLETION_DOCUMENTATION = { kind: MarkupKind.Markdown, value: DEFINE_STYLE_IMAGE_DOCUMENTATION };
 
 const KEY_NODES = new Set(["BuiltinComponentName", "StylingDeclarationScalarPropertyName", "DeclarationScalarPropertyKey", "StyleAttributeName"]);
 
@@ -79,6 +81,7 @@ export interface StylePictureTyping {
   quote?: "none" | "open" | "closed";
   mark?: string;
   rest?: number;
+  spacing?: string;
 }
 
 export const stylePictureTypingAt = (
@@ -117,6 +120,7 @@ export const stylePictureTypingInDefine = (
     quote: !value.quote ? "none" : value.closed ? "closed" : "open",
     mark: value.quote ?? '"',
     rest: value.restTo - cursor,
+    spacing: valueSpacing(value, value.typedFrom, read),
   };
 };
 
@@ -153,7 +157,7 @@ export const getStylePictureNameCompletions = (
   const add = (label: string, description: string, kind: CompletionItemKind, sortText: string) => {
     if (!items.has(label)) {
       const mark = typing.mark ?? '"';
-      const newText = typing.quote === "none" ? `${mark}${label}${mark}` : typing.quote === "open" ? `${label}${mark}` : label;
+      const newText = typing.quote === "none" ? `${typing.spacing ?? ""}${mark}${label}${mark}` : typing.quote === "open" ? `${label}${mark}` : label;
       items.set(label, { label, kind, labelDetails: { description }, sortText, textEdit: { newText, range: edit } });
     }
   };

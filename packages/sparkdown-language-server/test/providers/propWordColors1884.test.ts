@@ -10,7 +10,7 @@ const nest = (d: number) => {
 };
 
 const colorsOf = (value: string) => {
-  const text = `layout first { text #--colors=${value} }\nscene start\nHi.\nend\n`;
+  const text = `layout first { text #__colors=${value} }\nscene start\nHi.\nend\n`;
   const { program } = programCompiler({ [MAIN_URI]: text }).compile();
   const docs = new SparkdownDocumentRegistry(["colors"]);
   docs.set({ textDocument: { uri: MAIN_URI, text, languageId: "sparkdown", version: 1 } });

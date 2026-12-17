@@ -22,12 +22,12 @@ function compile(source: string): any {
 
 const robin = (trailing: string) =>
   compile(
-    `define Bird with\n  name = ""\n  delay = 0\n  fill = false\nend\n` +
-      `define robin as Bird with\n` +
+    `define Bird {\n  name = ""\n  delay = 0\n  fill = false\n}\n` +
+      `define Bird.robin {\n` +
       `  name = "red"${trailing}\n` +
       `  delay = 5${trailing}\n` +
       `  fill = true${trailing}\n` +
-      `end\n`,
+      `}\n`,
   ).context?.Bird?.robin;
 
 describe("a trailing comment does not change a typed field's value", () => {
@@ -46,8 +46,8 @@ describe("a trailing comment does not change a typed field's value", () => {
 
   test("`//` is floor division, reported", () => {
     const program = compile(
-      `define Bird with\n  delay = 0\nend\n` +
-        `define robin as Bird with\n  delay = 5 // note\nend\n`,
+      `define Bird {\n  delay = 0\n}\n` +
+        `define Bird.robin {\n  delay = 5 // note\n}\n`,
     );
     const messages = Object.values(program.diagnostics ?? {})
       .flat()
@@ -58,11 +58,11 @@ describe("a trailing comment does not change a typed field's value", () => {
 
   test("a `://` URL and a `--custom` property survive", () => {
     const out = compile(
-      `define Bird with\n  name = ""\n  tint = ""\nend\n` +
-        `define robin as Bird with\n` +
+      `define Bird {\n  name = ""\n  tint = ""\n}\n` +
+        `define Bird.robin {\n` +
         `  name = "http://x.com/y"\n` +
         `  tint = "var(--theme-color-red)"\n` +
-        `end\n`,
+        `}\n`,
     ).context?.Bird?.robin;
     expect(out?.name).toBe("http://x.com/y");
     expect(out?.tint).toBe("var(--theme-color-red)");
@@ -70,12 +70,12 @@ describe("a trailing comment does not change a typed field's value", () => {
 
   test("a ` -- ` or ` // ` inside a quoted string is kept verbatim", () => {
     const out = compile(
-      `define Bird with\n  name = ""\n  alt = ""\n  note = ""\nend\n` +
-        `define robin as Bird with\n` +
+      `define Bird {\n  name = ""\n  alt = ""\n  note = ""\n}\n` +
+        `define Bird.robin {\n` +
         `  name = "Chapter 1 -- The Beginning"\n` +
         `  alt = "see // note"\n` +
         `  note = 'single -- quoted'\n` +
-        `end\n`,
+        `}\n`,
     ).context?.Bird?.robin;
     expect(out?.name).toBe("Chapter 1 -- The Beginning");
     expect(out?.alt).toBe("see // note");
@@ -84,10 +84,10 @@ describe("a trailing comment does not change a typed field's value", () => {
 
   test("an in-string marker and a real trailing comment coexist", () => {
     const out = compile(
-      `define Bird with\n  name = ""\nend\n` +
-        `define robin as Bird with\n` +
+      `define Bird {\n  name = ""\n}\n` +
+        `define Bird.robin {\n` +
         `  name = "wait -- hold" -- authored note\n` +
-        `end\n`,
+        `}\n`,
     ).context?.Bird?.robin;
     expect(out?.name).toBe("wait -- hold");
   });

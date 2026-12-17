@@ -169,7 +169,7 @@ describe("Luau code: a reassignment comma with nothing after it", () => {
     ["a named function", inBody("  function h()\n    return 1\n  end"), "function"],
     ["a store declaration", inBody("  store s = 4"), "store"],
     ["a type declaration", inBody("  type T = number"), "type"],
-    ["a define", inBody("  define cfg with\n    k = 1\n  end"), "define"],
+    ["a define", inBody("  define cfg {\n    k = 1\n  }"), "define"],
     [
       "elseif",
       "function f(ok)\n  local a, g = 0, 0\n  if ok then\n    a, g = 1,\n  elseif not ok then\n    return 2\n  end\nend\nscene start\n  Value {f(false)}.\nend\n",

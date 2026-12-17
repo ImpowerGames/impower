@@ -41,16 +41,16 @@ describe("define classes — the Bird/Penguin sample", () => {
   test("methods dispatch with self, overrides win, inherited methods fall through", () => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 
-define Bird with
+define Bird {
   canFly = true
   isFlying = false
   fly()
     self.isFlying = true
     host_record("I'm a bird and I'm flying!")
   end
-end
+}
 
-define Penguin as Bird with
+define Bird.Penguin {
   canFly = false
   isSwimming = false
   fly()
@@ -60,7 +60,7 @@ define Penguin as Bird with
     self.isSwimming = true
     host_record("I'm a penguin and I'm swimming!")
   end
-end
+}
 
 scene start
   & run()
@@ -92,19 +92,19 @@ end
   test("property defaults read through the inheritance chain; writes are per-instance", () => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 
-define Bird with
+define Bird {
   canFly = true
   fly()
     self.isFlying = true
   end
-end
+}
 
-define Penguin as Bird with
+define Bird.Penguin {
   canFly = false
   swim()
     self.isSwimming = true
   end
-end
+}
 
 scene start
   & run()
@@ -136,16 +136,16 @@ end
   test("inherited method called on subclass instance", () => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 
-define Bird with
+define Bird {
   noise = "tweet"
   speak()
     host_record(self.noise)
   end
-end
+}
 
-define Penguin as Bird with
+define Bird.Penguin {
   noise = "honk"
-end
+}
 
 scene start
   & run()
@@ -166,7 +166,7 @@ end
   test("init constructor receives new's arguments", () => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 
-define Critter with
+define Critter {
   name = "???"
   init(name, hp)
     self.name = name
@@ -176,7 +176,7 @@ define Critter with
     host_record(self.name)
     host_record(self.hp)
   end
-end
+}
 
 scene start
   & run()
@@ -195,13 +195,13 @@ end
   test("store-marked properties are instance-owned from construction", () => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 
-define Hero with
+define Hero {
   store hp = 10
   title = "wanderer"
   rest()
     self.hp = self.hp + 1
   end
-end
+}
 
 scene start
   & run()
@@ -229,7 +229,7 @@ end
   test("methods can call other methods through self", () => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 
-define Counter with
+define Counter {
   store n = 0
   bump()
     self.n = self.n + 1
@@ -238,7 +238,7 @@ define Counter with
     self:bump()
     self:bump()
   end
-end
+}
 
 scene start
   & run()
@@ -258,9 +258,9 @@ end
   test("data-only defines keep the legacy struct path (no runtime class)", () => {
     const { errors, recorded } = compileAndCapture(`external host_record(v)
 
-define Settings with
+define Settings {
   difficulty = "normal"
-end
+}
 
 scene start
   & run()

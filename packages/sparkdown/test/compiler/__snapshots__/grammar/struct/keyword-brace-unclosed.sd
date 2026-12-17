@@ -1,8 +1,8 @@
-style broken {
-  text-color = white
+define style.broken {
+  text_color = "white"
 
-style after {
-  corner = 8px
+define style.after {
+  corner = "8px"
 }
 store trust: number = 5
 
@@ -19,10 +19,10 @@ branch side
   Hey.
 end
 
-theme open { color = red
+define theme.open { color = "red"
     end
 
-morph --[=[ note ]=] blink {}
+define --[=[ note ]=] morph.blink {}
 
 screen tail {
   text "1"

@@ -8,13 +8,13 @@ function expectFormatsTo(source: string, expected: string) {
 
 test("formatting spaces the inside of a one-line table and a table nested in it", () => {
   expectFormatsTo(
-    `define companion as character with
+    `define character.companion {
 store player = {hp = 8, items = {"potion", "apple"}}
-end
+}
 `,
-    `define companion as character with
+    `define character.companion {
   store player = { hp = 8, items = { "potion", "apple" } }
-end
+}
 `,
   );
 });

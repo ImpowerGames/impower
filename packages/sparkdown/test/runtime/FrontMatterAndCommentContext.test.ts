@@ -90,7 +90,7 @@ describe("front matter vs luau comment context", () => {
 describe("typed OOP define registers in the struct registry", () => {
   test("`define X as character` resolves a dialogue cue by name", () => {
     const { warnings, program } = compile(
-      `define raffles as character with\n  name = "RAFFLES"\nend\n\n\n\nscene start\n  RAFFLES:\n    Hello.\n  done\nend\n`,
+      `define character.raffles {\n  name = "RAFFLES"\n}\n\n\n\nscene start\n  RAFFLES:\n    Hello.\n  done\nend\n`,
     );
     expect(warnings.filter((w) => /Cannot find character/.test(w))).toEqual([]);
     expect(program.context?.["character"]?.["raffles"]).toMatchObject({

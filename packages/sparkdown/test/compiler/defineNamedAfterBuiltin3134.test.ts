@@ -17,9 +17,9 @@ const play = (program: SparkProgram) => {
   return { output: story.ContinueMaximally(), errors };
 };
 
-const displayTypewriter = `define display as typewriter with
+const displayTypewriter = `define typewriter.display {
   letter_pause = 0.04
-end
+}
 
 scene start
   @display: HELLO
@@ -46,9 +46,9 @@ describe("a typed define named after a builtin function", () => {
   });
 
   test("a builtin called by name still calls the builtin", () => {
-    const program = compile(`define tostring as typewriter with
+    const program = compile(`define typewriter.tostring {
   letter_pause = 0.04
-end
+}
 
 scene start
   {tostring(12)}
@@ -60,9 +60,9 @@ end
   });
 
   test("the bare name still reads the builtin, and the type reaches the define", () => {
-    const program = compile(`define tostring as typewriter with
+    const program = compile(`define typewriter.tostring {
   letter_pause = 0.04
-end
+}
 
 scene start
   {type(tostring)} {typewriter.tostring.letter_pause}
@@ -84,7 +84,7 @@ describe("other names of builtin functions stay refused", () => {
   test("a root define named after a builtin", () => {
     expect(
       errorsOf(
-        compile("define display with\n  letter_pause = 0.04\nend\n\nscene start\n  Hi.\n  fin\nend\n"),
+        compile("define display {\n  letter_pause = 0.04\n}\n\nscene start\n  Hi.\n  fin\nend\n"),
       ).map(([, m]) => m),
     ).toContain("`display` cannot be used for the name of a var because it's a built in function");
   });

@@ -153,7 +153,7 @@ describe("LocalBindings · a use's root resolves to the binding in scope (I-1969
 
   test("a define method's parameter and const bind inside the method", () => {
     const { bindingOf, offset } = bindingsOf(
-      "define Bird with\n  sing(settings)\n    const other = 2\n    return settings.score + other\n  end\nend\n",
+      "define Bird {\n  sing(settings)\n    const other = 2\n    return settings.score + other\n  end\n}\n",
     );
     expect(bindingOf("settings", 2)).toBe(offset("settings", 1));
     expect(bindingOf("other", 2)).toBe(offset("other", 1));

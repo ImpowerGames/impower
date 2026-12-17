@@ -18,9 +18,9 @@ const STORY = script(
   "store hud = {loading = {active = false}}",
   "store looped = {}",
   "const LIMIT = 5",
-  "define hero as character with",
+  "define character.hero {",
   '  name = "Hero"',
-  "end",
+  "}",
   "scene start",
   "  & looped.self = looped",
   "  Hello.",
@@ -110,14 +110,14 @@ describe("the story VM's value operations over ProgramStory", () => {
   test("names the define a table belongs to, however the table was made", () => {
     const { vm } = vmOf(
       script(
-        "define left as character with",
+        "define character.left {",
         "  store warmth = 4",
         "  store trust = 3",
-        "end",
-        "define right as character with",
+        "}",
+        "define character.right {",
         "  store trust = 5",
         "  store warmth = 6",
-        "end",
+        "}",
         "function make() return new right() end",
         "store flag = false",
         "store direct = new right()",
@@ -154,9 +154,9 @@ describe("the story VM's value operations over ProgramStory", () => {
     const wrapped = (times: number) =>
       vmOf(
         script(
-          "define right as character with",
+          "define character.right {",
           "  store trust = 5",
-          "end",
+          "}",
           "function wrap(value)",
           `  for i = 1, ${times} do`,
           "    value = setmetatable({}, {__index = value})",

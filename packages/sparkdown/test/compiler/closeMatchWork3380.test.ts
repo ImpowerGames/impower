@@ -30,7 +30,7 @@ describe("the close-match search measures only candidates near the name's length
 
   test("a name written on many lines is matched against the candidates once per compile", () => {
     const lines = Array.from({ length: 40 }, () => "  [[show backdrop backdrp]]");
-    const text = `define backdrop as image with\nend\n\ndefine portrait as image with\nend\n\nscene start\n${lines.join("\n")}\nend\n`;
+    const text = `define image.backdrop {\n}\n\ndefine image.portrait {\n}\n\nscene start\n${lines.join("\n")}\nend\n`;
     const compiler = new SparkdownCompiler();
     compiler.configure({
       files: [{ uri: MAIN, type: "script", name: "main", ext: "sd", text, version: 1, languageId: "sparkdown" }] as never,

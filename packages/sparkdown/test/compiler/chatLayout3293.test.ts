@@ -3,13 +3,13 @@ import { compileScript, MAIN_URI, scriptFiles } from "../program/programHarness"
 
 const NO_END = "Scene is missing its closing";
 
-const STORY = `define RAFFLES as character with
+const STORY = `define character.RAFFLES {
   name = "Raffles"
-end
+}
 
-define BUNNY as character with
+define character.BUNNY {
   name = "Bunny"
-end
+}
 
 scene start
   [[open chat]]
@@ -98,14 +98,14 @@ describe("the built-in chat layout (I-3293)", () => {
   });
 
   test("an author's style named for a chat class changes its look", () => {
-    const { program, found } = compiled(`style chat_bubble {
-  background_color = #3a3a3c
-  padding = 12px 16px
+    const { program, found } = compiled(`define style.chat_bubble {
+  background_color = "#3a3a3c"
+  padding = "12px 16px"
 }
 
-style chat_avatar {
-  width = 48px
-  height = 48px
+define style.chat_avatar {
+  width = "48px"
+  height = "48px"
 }
 
 ${STORY}`);
@@ -117,12 +117,12 @@ ${STORY}`);
   test.each([false, true])(
     "an author's `stream chat` and `stream exchange` blocks change the built-in streams with no diagnostic (builtins seeded: %s)",
     (seedBuiltinsIntoStory) => {
-      const text = `stream chat {
-  advance = click
+      const text = `define stream.chat {
+  advance = "click"
 }
 
-stream exchange {
-  pause = 1s
+define stream.exchange {
+  pause = "1s"
 }
 
 ${STORY}`;
@@ -137,10 +137,10 @@ ${STORY}`;
     },
   );
 
-  const AVATAR_STORY = (avatar: string, quote = '"') => `define RAFFLES as character with
+  const AVATAR_STORY = (avatar: string, quote = '"') => `define character.RAFFLES {
   name = "Raffles"
   avatar = ${quote}${avatar}${quote}
-end
+}
 
 scene start
   [[open chat]]

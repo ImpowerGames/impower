@@ -1,16 +1,16 @@
-  define   companion   as   character   with
+  define   character.companion {
     store   trust   =   0
-  end
+  }
 
-   define   O   as   companion   with
+   define   character.O as companion {
         name   =   "Orion"  ,
         color   =   "teal"
-   end
+   }
 
-define   N   as   character   with
+define   character.N {
         name   =   "Nova"  ,
         color   =   "violet"
-end
+}
 
 const   TIME_OF_DAY   =   {
    MORNING   =   1  ,
@@ -190,15 +190,15 @@ end
 ------------------------------------------------
 -- OOP Classes --
 ------------------------------------------------
-define   Bird   with
+define   Bird {
    canFly   =   true
    isFlying   =   false
    fly()
       self.isFlying   =   true
       print(   "I'm a bird and I'm flying!"   )
    end
-end
-define   Penguin   as   Bird   with
+}
+define   Bird.Penguin {
    canFly   =   false
    isSwimming   =   false
    fly()
@@ -208,7 +208,7 @@ define   Penguin   as   Bird   with
       self.isSwimming   =   true
       print(   "I'm a penguin and I'm swimming!"   )
    end
-end
+}
 store   bird   =   new   Bird()
 store   penguin   =   new   Penguin()
 scene part_2

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CompileProgramMessage } from "../../src/compiler/classes/messages/CompileProgramMessage";
+import { RemoveCompilerFileMessage } from "../../src/compiler/classes/messages/RemoveCompilerFileMessage";
 import { SelectCompilerDocumentMessage } from "../../src/compiler/classes/messages/SelectCompilerDocumentMessage";
 import { SelectedCompilerDocumentMessage } from "../../src/compiler/classes/messages/SelectedCompilerDocumentMessage";
 import { UpdateCompilerDocumentMessage } from "../../src/compiler/classes/messages/UpdateCompilerDocumentMessage";
@@ -18,21 +19,26 @@ interface CompileRequest {
   uri: string;
   version: number;
   sentVersion: number | undefined;
+  scripts: Record<string, number>;
   startFrom: { file: string; line: number } | undefined;
   answer: () => void;
   fail: (e: Error) => void;
   answered: boolean;
+  answeredAt?: number;
 }
 
 class TestWorkspace extends SparkdownWorkspace {
   declare compiles: CompileRequest[];
   declare sentVersions: Map<string, number>;
   declare answerCompiles: boolean;
+  declare compileMs: number | undefined;
   declare requests: string[];
   declare holdUpdates: boolean;
   declare heldUpdates: (() => void)[];
   declare holdSelects: boolean;
   declare heldSelects: (() => void)[];
+  declare holdRemovals: boolean;
+  declare heldRemovals: (() => void)[];
   declare notifications: { method: string; params: any }[];
 
   override debouncedCompile = (async () => undefined) as any;
@@ -62,6 +68,7 @@ class TestWorkspace extends SparkdownWorkspace {
     this.requests ??= [];
     this.heldUpdates ??= [];
     this.heldSelects ??= [];
+    this.heldRemovals ??= [];
     const mine: CompileRequest[] = [];
     const connection = {
       sendRequest: (type: { method: string }, params: any) => {
@@ -76,6 +83,11 @@ class TestWorkspace extends SparkdownWorkspace {
               this.heldUpdates.push(() => resolve(true));
             });
           }
+        }
+        if (type.method === RemoveCompilerFileMessage.method && this.holdRemovals) {
+          return new Promise((resolve) => {
+            this.heldRemovals.push(() => resolve(undefined));
+          });
         }
         if (type.method === SelectCompilerDocumentMessage.method) {
           if (this.holdSelects) {
@@ -102,10 +114,12 @@ class TestWorkspace extends SparkdownWorkspace {
             uri,
             version,
             sentVersion: this.sentVersions.get(uri),
+            scripts,
             startFrom: params.startFrom,
             answered: false,
             answer: () => {
               request.answered = true;
+              request.answeredAt = Date.now();
               resolve({
                 textDocument: params.textDocument,
                 program: { summary: true, uri, scripts },
@@ -120,6 +134,8 @@ class TestWorkspace extends SparkdownWorkspace {
           mine.push(request);
           if (this.answerCompiles) {
             request.answer();
+          } else if (this.compileMs != null) {
+            setTimeout(() => request.answer(), this.compileMs);
           }
         });
       },
@@ -454,6 +470,237 @@ describe("keystroke compiles", () => {
     expect(workspace.compiles).toHaveLength(2);
     workspace.compiles[1]!.answer();
     expect((await waiting)?.uri).toBe(MAIN);
+  });
+});
+
+describe("a burst of keys", () => {
+  const COMPILE = DELAY * 3;
+
+  const compiled = async (workspace: TestWorkspace) => {
+    workspace.answerCompiles = true;
+    await workspace.compile(MAIN, true);
+    workspace.answerCompiles = false;
+    workspace.compiles.length = 0;
+    workspace.compileMs = COMPILE;
+  };
+
+  const SCENE = "file://proj/scene.sd";
+
+  const typeEvery = async (workspace: TestWorkspace, keys: number, gap: number, each?: () => void, uri = MAIN) => {
+    const typed: { version: number; at: number }[] = [];
+    for (let i = 0; i < keys; i++) {
+      typed.push({ version: type(workspace, uri), at: Date.now() });
+      each?.();
+      await vi.advanceTimersByTimeAsync(gap);
+    }
+    return typed;
+  };
+
+  const versionsCompiled = (workspace: TestWorkspace, uri = MAIN) => workspace.compiles.map((c) => c.scripts[uri]);
+
+  it("compiles only the newest version when a colour request asks for the program with every key", async () => {
+    const workspace = new TestWorkspace();
+    await open(workspace);
+    await compiled(workspace);
+    const colours: Promise<any>[] = [];
+    const typed = await typeEvery(workspace, 8, DELAY / 2, () => {
+      colours.push(workspace.currentProgram(MAIN, { debounced: true }));
+    });
+    await vi.advanceTimersByTimeAsync(DELAY * 8);
+    const latest = typed.at(-1)!.version;
+    expect(versionsCompiled(workspace)).toEqual([latest]);
+    for (const program of await Promise.all(colours)) {
+      expect(program?.scripts[MAIN]).toBe(latest);
+    }
+  });
+
+  it("with gaps longer than the debounce compiles one intermediate version, then the newest once the keys stop", async () => {
+    const workspace = new TestWorkspace();
+    await open(workspace);
+    await compiled(workspace);
+    const first = type(workspace);
+    await vi.advanceTimersByTimeAsync(DELAY * 2);
+    expect(versionsCompiled(workspace)).toEqual([first]);
+    await typeEvery(workspace, 1, DELAY * 1.2);
+    const typed = await typeEvery(workspace, 5, DELAY / 2);
+    await vi.advanceTimersByTimeAsync(DELAY * 8);
+    expect(versionsCompiled(workspace)).toEqual([first, typed.at(-1)!.version]);
+  });
+
+  it("longer than the deadline compiles at most one intermediate version", async () => {
+    const workspace = new TestWorkspace();
+    await open(workspace);
+    await compiled(workspace);
+    const typed = await typeEvery(workspace, 12, DELAY / 2);
+    await vi.advanceTimersByTimeAsync(DELAY * 8);
+    const compiledVersions = versionsCompiled(workspace);
+    expect(compiledVersions).toHaveLength(2);
+    expect(compiledVersions.at(-1)).toBe(typed.at(-1)!.version);
+  });
+
+  it("of steady typing has every key's version compiled within the deadline or one compile, whichever is longer, plus one compile", async () => {
+    const workspace = new TestWorkspace();
+    await open(workspace);
+    await compiled(workspace);
+    const typed = await typeEvery(workspace, 40, DELAY / 2);
+    await vi.advanceTimersByTimeAsync(DELAY * 8);
+    const bound = Math.max(DELAY * 4, COMPILE) + COMPILE;
+    for (const { version, at } of typed) {
+      const holding = workspace.compiles.find((c) => c.version >= version);
+      expect(holding?.answeredAt! - at).toBeLessThanOrEqual(bound);
+    }
+  });
+
+  it("still compiles at once for a request that needs the current program", async () => {
+    const workspace = new TestWorkspace();
+    await open(workspace);
+    await compiled(workspace);
+    const latest = type(workspace);
+    const program = workspace.currentProgram(MAIN);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(versionsCompiled(workspace)).toEqual([latest]);
+    await vi.advanceTimersByTimeAsync(DELAY * 8);
+    expect((await program)?.scripts[MAIN]).toBe(latest);
+    expect(versionsCompiled(workspace)).toEqual([latest]);
+  });
+
+  it("answers a request for the program from a compile in flight that already holds the current text", async () => {
+    const workspace = new TestWorkspace();
+    await open(workspace);
+    await compiled(workspace);
+    const latest = type(workspace);
+    await vi.advanceTimersByTimeAsync(DELAY);
+    expect(versionsCompiled(workspace)).toEqual([latest]);
+    const program = workspace.currentProgram(MAIN);
+    await vi.advanceTimersByTimeAsync(DELAY * 8);
+    expect((await program)?.scripts[MAIN]).toBe(latest);
+    expect(versionsCompiled(workspace)).toEqual([latest]);
+  });
+
+  it("in an included script compiles only the newest version when a colour request asks for the program with every key", async () => {
+    const workspace = new TestWorkspace();
+    await open(workspace);
+    await open(workspace, SCENE);
+    await compiled(workspace);
+    const colours: Promise<any>[] = [];
+    const typed = await typeEvery(workspace, 8, DELAY / 2, () => {
+      colours.push(workspace.currentProgram(SCENE, { debounced: true }));
+    }, SCENE);
+    await vi.advanceTimersByTimeAsync(DELAY * 8);
+    const latest = typed.at(-1)!.version;
+    expect(versionsCompiled(workspace, SCENE)).toEqual([latest]);
+    for (const program of await Promise.all(colours)) {
+      expect(program?.scripts[SCENE]).toBe(latest);
+    }
+  });
+
+  it("answers a request for an included script's program from a compile in flight that already holds the current text", async () => {
+    const workspace = new TestWorkspace();
+    await open(workspace);
+    await open(workspace, SCENE);
+    await compiled(workspace);
+    const latest = type(workspace, SCENE);
+    await vi.advanceTimersByTimeAsync(DELAY);
+    expect(versionsCompiled(workspace, SCENE)).toEqual([latest]);
+    const program = workspace.currentProgram(SCENE);
+    await vi.advanceTimersByTimeAsync(DELAY * 8);
+    expect((await program)?.scripts[SCENE]).toBe(latest);
+    expect(versionsCompiled(workspace, SCENE)).toEqual([latest]);
+  });
+
+  it("after a run whose second script was typed while the first compiled, still holds the next burst for its debounce", async () => {
+    const workspace = new TestWorkspace();
+    await open(workspace);
+    await open(workspace, LOOSE);
+    await compiled(workspace);
+    type(workspace);
+    type(workspace, LOOSE);
+    await vi.advanceTimersByTimeAsync(DELAY);
+    expect(workspace.running.map((c) => c.uri)).toEqual([MAIN]);
+    type(workspace, LOOSE);
+    await vi.advanceTimersByTimeAsync(DELAY * 12);
+    expect(workspace.running).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(DELAY * 20);
+    workspace.compiles.length = 0;
+    const typed = await typeEvery(workspace, 8, DELAY / 2);
+    await vi.advanceTimersByTimeAsync(DELAY * 8);
+    expect(versionsCompiled(workspace)).toEqual([typed.at(-1)!.version]);
+  });
+
+  it("compiles a request for the program only after a file removal that began while it waited", async () => {
+    const IMAGE = "file://proj/Portraits/ava.png";
+    const workspace = new TestWorkspace();
+    (workspace as any)._projectLoaded = true;
+    (workspace as any)._watchedFiles.set(IMAGE, { uri: IMAGE, name: "ava", type: "image", ext: "png", src: IMAGE } as File);
+    await open(workspace);
+    await compiled(workspace);
+    const latest = type(workspace);
+    await vi.advanceTimersByTimeAsync(DELAY);
+    expect(workspace.running).toHaveLength(1);
+    const program = workspace.currentProgram(MAIN);
+    await vi.advanceTimersByTimeAsync(0);
+    workspace.holdRemovals = true;
+    const deleting = workspace.deleteFile(IMAGE);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(workspace.heldRemovals).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(COMPILE * 2);
+    expect(workspace.compiles).toHaveLength(1);
+    for (const release of workspace.heldRemovals.splice(0)) release();
+    await deleting;
+    await vi.advanceTimersByTimeAsync(COMPILE * 2);
+    expect(workspace.compiles.length).toBeGreaterThan(1);
+    expect((await program)?.scripts[MAIN]).toBe(latest);
+  });
+
+  it("answers a request for the program made after a key typed during a forced compile with the newer text", async () => {
+    const workspace = new TestWorkspace();
+    await open(workspace);
+    await compiled(workspace);
+    type(workspace);
+    const older = workspace.currentProgram(MAIN);
+    await vi.advanceTimersByTimeAsync(0);
+    const latest = type(workspace);
+    const newer = workspace.currentProgram(MAIN);
+    await vi.advanceTimersByTimeAsync(DELAY * 12);
+    await older;
+    expect((await newer)?.scripts[MAIN]).toBe(latest);
+  });
+
+  it("does not hold a colour request for a script of another tree while steady typing keeps this tree's compiles scheduled", async () => {
+    const workspace = new TestWorkspace();
+    await open(workspace);
+    await open(workspace, LOOSE);
+    await compiled(workspace);
+    let answered = false;
+    await typeEvery(workspace, 20, DELAY / 2, () => {
+      if (workspace.compiles.length === 0) {
+        void workspace.currentProgram(LOOSE, { debounced: true }).then(() => {
+          answered = true;
+        });
+      }
+    });
+    expect(answered).toBe(true);
+  });
+
+  it("in a standalone tree compiles only the newest version when colour requests for its scripts ask with every key", async () => {
+    const workspace = new TestWorkspace();
+    for (const uri of [LIBRARY, PARENT, CHILD]) await open(workspace, uri);
+    workspace.answerCompiles = true;
+    await workspace.compile(LIBRARY, true);
+    workspace.answerCompiles = false;
+    workspace.compiles.length = 0;
+    workspace.compileMs = COMPILE;
+    const colours: Promise<any>[] = [];
+    const typed = await typeEvery(workspace, 8, DELAY / 2, () => {
+      colours.push(workspace.currentProgram(PARENT, { debounced: true }));
+      colours.push(workspace.currentProgram(CHILD, { debounced: true }));
+    }, PARENT);
+    await vi.advanceTimersByTimeAsync(DELAY * 8);
+    const latest = typed.at(-1)!.version;
+    expect(versionsCompiled(workspace, PARENT)).toEqual([latest]);
+    for (const program of await Promise.all(colours)) {
+      expect(program?.scripts[PARENT]).toBe(latest);
+    }
   });
 });
 

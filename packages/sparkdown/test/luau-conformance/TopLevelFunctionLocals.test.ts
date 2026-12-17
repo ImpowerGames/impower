@@ -209,7 +209,7 @@ describe("a define's method written at the top level", () => {
     expect(
       play(
         withStart(
-          ["store a = 1", "define thing with", "  function get()", "    return a", "  end", "end"],
+          ["store a = 1", "define thing {", "  function get()", "    return a", "  end", "}"],
           ["Got {tostring(thing.get())}."],
         ),
         context,
@@ -225,11 +225,11 @@ describe("a define written in a function", () => {
     "  function foo()",
     "    return a",
     "  end",
-    "  define thing with",
+    "  define thing {",
     "    function get()",
     ...read.map((line) => `      ${line}`),
     "    end",
-    "  end",
+    "  }",
     "  return thing.get()",
     "end",
   ];
@@ -259,18 +259,18 @@ describe("a define written in a function", () => {
       play(
         withStart(
           [
-            "define thing as kind with",
+            "define kind.thing {",
             "  function get()",
             "    return 3",
             "  end",
-            "end",
+            "}",
             "function outer(v)",
             "  local a = v",
-            "  define thing with",
+            "  define thing {",
             "    function get()",
             "      return a",
             "    end",
-            "  end",
+            "  }",
             "  return new thing():get()",
             "end",
           ],

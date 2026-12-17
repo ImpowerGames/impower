@@ -7,8 +7,8 @@ const MAIN = "file:///project/main.sd";
 const PALETTE = "file:///project/palette.sd";
 
 const SCENE = "scene start\n  A coin drops.\nend\n\n";
-const BASE = "define base as synth with\n  envelope = { attack = 0.020, release = 0.080 }\nend\n\n";
-const DING = "define ding as base with\n  envelope = { release = 0.050 }\nend\n";
+const BASE = "define synth.base {\n  envelope = { attack = 0.020, release = 0.080 }\n}\n\n";
+const DING = "define synth.ding as base {\n  envelope = { release = 0.050 }\n}\n";
 
 async function setup(texts: Record<string, string>) {
   vi.stubGlobal("self", globalThis);

@@ -33,9 +33,9 @@ describe("a typed define overriding a builtin instance", () => {
       const program = compileWith(
         `store k = "layouts_element_name"
 
-define ui as config with
+define config.ui {
   [k] = "mine"
-end
+}
 
 scene start
   {config.ui.layouts_element_name}
@@ -56,9 +56,9 @@ end
       const program = compileWith(
         `store k = "z"
 
-define foo as thing with
+define thing.foo {
   [k .. "1"] = "mine"
-end
+}
 
 scene start
   {thing.foo.z1}
@@ -75,9 +75,9 @@ end
 
   test("a restated nested table keeps the builtin's other nested keys, as the context does", () => {
     const program = compileWith(
-      `define ui as config with
+      `define config.ui {
   breakpoints = { xs = 1 }
-end
+}
 
 scene start
   [{config.ui.breakpoints.xs}] [{config.ui.breakpoints.sm}]
@@ -95,9 +95,9 @@ end
   });
 
   test("the unseeded compile of a restated nested table plays the authored key", (context) => {
-    const source = `define ui as config with
+    const source = `define config.ui {
   breakpoints = { xs = 1 }
-end
+}
 
 scene start
   [{config.ui.breakpoints.xs}]

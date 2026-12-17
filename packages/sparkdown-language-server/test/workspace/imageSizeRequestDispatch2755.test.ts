@@ -9,22 +9,22 @@ afterAll(() => vi.unstubAllGlobals());
 const root = "file:///project";
 const base = `${root}/assets/Images/Portraits/ava.png`;
 const lids = `${root}/assets/Images/Portraits/ava%20lids.on.png`;
-const BLINK = `morph blink {
-  blend = cut
+const BLINK = `define morph.blink {
+  blend = "cut"
   keyframes {
-    from {
+    (from) {
       lids {
-        state = off
+        state = "off"
       }
     }
-    50% {
+    (50%) {
       lids {
-        state = on
+        state = "on"
       }
     }
-    to {
+    (to) {
       lids {
-        state = off
+        state = "off"
       }
     }
   }

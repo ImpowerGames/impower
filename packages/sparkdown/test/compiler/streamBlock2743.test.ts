@@ -28,9 +28,9 @@ function compiled(text: string) {
   return { program, found };
 }
 
-const PHONE = `define RAFFLES as character with
+const PHONE = `define character.RAFFLES {
   name = "RAFFLES"
-end
+}
 
 layout phone {
   thread {
@@ -45,7 +45,7 @@ const SCENE = "\nscene start\n  [[open phone]]\n  RAFFLES: slight problem\nend\n
 
 describe("the stream block (I-2743)", () => {
   test("a stream block compiles into the program with its settings as written", () => {
-    const { program, found } = compiled(`${PHONE}\nstream phone {\n  advance = auto\n  pause = 0.6s\n}\n${SCENE}`);
+    const { program, found } = compiled(`${PHONE}\ndefine stream.phone {\n  advance = "auto"\n  pause = "0.6s"\n}\n${SCENE}`);
     expect(program.context?.["stream"]?.["phone"]).toMatchObject({
       $type: "stream",
       $name: "phone",
@@ -57,7 +57,7 @@ describe("the stream block (I-2743)", () => {
   });
 
   test("a stream block carries the built-in values for the settings it leaves out", () => {
-    const { program, found } = compiled(`${PHONE}\nstream phone {\n  pause = 250ms\n}\n${SCENE}`);
+    const { program, found } = compiled(`${PHONE}\ndefine stream.phone {\n  pause = "250ms"\n}\n${SCENE}`);
     expect(program.context?.["stream"]?.["phone"]).toMatchObject({ advance: "click", pause: "250ms" });
     expect(program.context?.["stream"]?.["$default"]).toMatchObject({ advance: "click", pause: "0.4s" });
     expect(found).toEqual([]);
@@ -78,33 +78,33 @@ describe("the stream block (I-2743)", () => {
   });
 
   test("a stream block that names no layout is warned at its name", () => {
-    const source = `${PHONE}\nstream phnoe {\n  advance = auto\n}\n${SCENE}`;
-    const line = source.split("\n").findIndex((text) => text.startsWith("stream phnoe"));
+    const source = `${PHONE}\ndefine stream.phnoe {\n  advance = "auto"\n}\n${SCENE}`;
+    const line = source.split("\n").findIndex((text) => text.startsWith("define stream.phnoe"));
     expect(compiled(source).found).toEqual([
       { severity: 2, line, word: "phnoe", message: "No layout is named `phnoe`." },
     ]);
   });
 
   test("an unknown setting and wrong values are reported at their words", () => {
-    const source = `${PHONE}\nstream phone {\n  advance = sometimes\n  pause = soon\n  clearing = run\n}\n${SCENE}`;
+    const source = `${PHONE}\ndefine stream.phone {\n  advance = "sometimes"\n  pause = "soon"\n  clearing = "run"\n}\n${SCENE}`;
     const lines = source.split("\n");
     const at = (text: string) => lines.findIndex((line) => line.trim().startsWith(text));
     expect(compiled(source).found.map(({ line, word, severity }) => [line, word, severity])).toEqual([
-      [at("advance"), "sometimes", 1],
-      [at("pause"), "soon", 1],
+      [at("advance"), '"sometimes"', 1],
+      [at("pause"), '"soon"', 1],
       [at("clearing"), "clearing", 1],
     ]);
   });
 
   test("a pause written as a number of seconds or in milliseconds compiles", () => {
-    for (const pause of ["1", "600ms", ".5s", "2.5s"]) {
-      expect(compiled(`${PHONE}\nstream phone {\n  pause = ${pause}\n}\n${SCENE}`).found, pause).toEqual([]);
+    for (const pause of ['"1"', '"600ms"', '".5s"', '"2.5s"']) {
+      expect(compiled(`${PHONE}\ndefine stream.phone {\n  pause = ${pause}\n}\n${SCENE}`).found, pause).toEqual([]);
     }
   });
 
   test("a pause the game could not read as a time is reported at its value", () => {
-    for (const pause of ["1.s", "-1s", "-1"]) {
-      const source = `${PHONE}\nstream phone {\n  pause = ${pause}\n}\n${SCENE}`;
+    for (const pause of ['"1.s"', '"-1s"', '"-1"']) {
+      const source = `${PHONE}\ndefine stream.phone {\n  pause = ${pause}\n}\n${SCENE}`;
       const line = source.split("\n").findIndex((text) => text.trim().startsWith("pause"));
       expect(
         compiled(source).found.map(({ line, word, severity }) => [line, word, severity]),

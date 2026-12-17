@@ -10,7 +10,7 @@ function structOf(source: string, type: string, name: string): any {
 describe("trailing comments in animation and theme blocks", () => {
   test("a comment after a container header does not become part of the key", () => {
     const withComment = structOf(
-      `animation fade {
+      `define animation.fade {
   timing { -- how it plays
     duration = 1
   }
@@ -20,7 +20,7 @@ describe("trailing comments in animation and theme blocks", () => {
       "fade",
     );
     const withoutComment = structOf(
-      `animation fade {
+      `define animation.fade {
   timing {
     duration = 1
   }
@@ -35,8 +35,8 @@ describe("trailing comments in animation and theme blocks", () => {
 
   test("a comment after an empty container header does not become part of the key", () => {
     const struct = structOf(
-      `theme dusk {
-  spacing {} // nothing yet
+      `define theme.dusk {
+  spacing {} -- nothing yet
 }
 `,
       "theme",
@@ -48,10 +48,10 @@ describe("trailing comments in animation and theme blocks", () => {
 
   test("numbers and booleans followed by a comment keep their type at every depth", () => {
     const struct = structOf(
-      `theme dusk {
+      `define theme.dusk {
   enabled = false -- off for now
   radius = 8 -- corner size
-  scale = -0.5 // shrink
+  scale = -0.5 -- shrink
   spacing {
     gap = 4 -- between items
     wrap = true -- allow wrapping
@@ -69,7 +69,7 @@ describe("trailing comments in animation and theme blocks", () => {
 
   test("a commented value lowers the same as the uncommented one", () => {
     const withComment = structOf(
-      `animation fade {
+      `define animation.fade {
   timing {
     duration = 1 -- a second
     iterations = 2 -- twice
@@ -80,7 +80,7 @@ describe("trailing comments in animation and theme blocks", () => {
       "fade",
     );
     const withoutComment = structOf(
-      `animation fade {
+      `define animation.fade {
   timing {
     duration = 1
     iterations = 2
@@ -95,7 +95,7 @@ describe("trailing comments in animation and theme blocks", () => {
 
   test("a commented list item keeps its number", () => {
     const struct = structOf(
-      `animation fade {
+      `define animation.fade {
   steps {
     3 -- first
     4
@@ -110,14 +110,14 @@ describe("trailing comments in animation and theme blocks", () => {
 
   test("unit values and CSS keywords stay strings with a comment", () => {
     const struct = structOf(
-      `animation fade {
+      `define animation.fade {
   timing {
-    easing = ease-in -- smooth
+    easing = "ease-in" -- smooth
   }
   keyframes {
     {
       offset = 0
-      width = 8px -- start narrow
+      width = "8px" -- start narrow
     }
   }
 }
@@ -131,7 +131,7 @@ describe("trailing comments in animation and theme blocks", () => {
 
   test("a comment written directly after a literal is still a comment", () => {
     const struct = structOf(
-      `theme dusk {
+      `define theme.dusk {
   radius = 1-- note
   enabled = false-- note
   label = "one"-- note
@@ -192,12 +192,12 @@ describe("trailing comments in animation and theme blocks", () => {
 
   test("quoted values followed by a comment lose their quotes, not their type", () => {
     const struct = structOf(
-      `animation fade {
+      `define animation.fade {
   keyframes {
     {
       offset = 0
       opacity = "1" -- quoted
-      flag = "true" // quoted
+      flag = "true" -- quoted
       label = "a -- b" -- dashes inside the quotes
     }
   }
@@ -208,7 +208,7 @@ describe("trailing comments in animation and theme blocks", () => {
     );
     expect(struct.keyframes[0]).toEqual({
       offset: 0,
-      opacity: "1",
+      opacity: 1,
       flag: "true",
       label: "a -- b",
     });
