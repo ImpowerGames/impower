@@ -66,18 +66,23 @@ const DECIDED_JOB = new Set(["success", "neutral", "timed_out", "failure"]);
 export function mainFailures(checks, mainRuns) {
   const found = { failures: [], waits: [] };
   if (!Array.isArray(mainRuns)) return found;
-  for (const c of latestChecks(checks)) {
-    if (c.workflow !== SUITE_WORKFLOW || String(c.state ?? "").toUpperCase() !== "FAILURE") continue;
+  const failed = latestChecks(checks).filter((c) => c.workflow === SUITE_WORKFLOW && String(c.state ?? "").toUpperCase() === "FAILURE");
+  const jobsFailed = failed.filter((c) => !SUITE_GATES.includes(c.name));
+  for (const c of jobsFailed) {
     for (const r of mainRuns) {
       const jobs = r.jobs;
       if (!Array.isArray(jobs)) break;
-      const cancelledGate = SUITE_GATES.includes(c.name) && String(r.conclusion ?? "").toLowerCase() === "cancelled" && !jobs.some((j) => !SUITE_GATES.includes(j.name) && String(j.conclusion ?? "").toLowerCase() === "failure");
-      const result = cancelledGate ? "" : String(jobs.find((j) => j.name === c.name)?.conclusion ?? "").toLowerCase();
+      const result = String(jobs.find((j) => j.name === c.name)?.conclusion ?? "").toLowerCase();
       const at = { name: c.name, run: r.id ?? null, head: r.headSha ?? null, url: r.url ?? null };
       if (result === "failure") { found.failures.push(at); break; }
       if (DECIDED_JOB.has(result)) break;
       if (String(r.status ?? "").toLowerCase() !== "completed") { found.waits.push(at); break; }
     }
+  }
+  const explained = found.failures.length + found.waits.length;
+  if (jobsFailed.length && explained === jobsFailed.length) {
+    const into = found.waits.length ? found.waits : found.failures;
+    for (const g of failed.filter((c) => SUITE_GATES.includes(c.name))) into.push({ ...into[0], name: g.name });
   }
   return found;
 }

@@ -162,10 +162,10 @@ try {
     assert.throws(() => rc.decide(structuredClone(record()), { ticket: 42, kind: "accept-unreviewed", assessment: assess({ verification: ["x"] }), inspected: m.range.diffSha256, evidence: m }), /Every CI check on [0-9a-f]{40} must have passed: packages \(spark-engine\) failed, test-suite failed; a failure that is main's own clears once main's run is green and the writer has merged main/, "an acceptance still needs every check passed, main's own failures included");
     pull.checks = [...inherited(after), job("packages (sparkdown)", "FAILURE", after)];
     m = evidence();
-    assert.deepEqual([ciBlockers(m), m.due, m.mainFailures.map((f) => f.name)], [["packages (sparkdown) FAILURE"], false, ["packages (spark-engine)", "test-suite"]], "a failed job main's run passed is the head's own failure and holds the checkpoint by itself");
+    assert.deepEqual([ciBlockers(m), m.due, m.mainFailures.map((f) => f.name)], [["test-suite FAILURE, packages (sparkdown) FAILURE"], false, ["packages (spark-engine)"]], "a failed job main's run passed is the head's own failure and holds the checkpoint, and so does the gate it fails");
     pull.checks = [job("packages (spark-engine)", "CANCELLED", after), job("test-suite", "FAILURE", after)];
     m = evidence();
-    assert.deepEqual([m.mainFailures.map((f) => f.name), ciBlockers(m)], [["test-suite"], ["packages (spark-engine) CANCELLED"]], "a job cancelled on the head shows nothing about main's failure and stays the head's own");
+    assert.deepEqual([m.mainFailures, ciBlockers(m)], [null, ["packages (spark-engine) CANCELLED, test-suite FAILURE"]], "a job cancelled on the head shows nothing about main's failure and stays the head's own, and so does the gate it fails");
     pull.checks = inherited(before);
     m = evidence();
     assert.deepEqual([m.blockers, m.mainFailures], [[], failedOn(77)], "main's failed run that was created after the head's run, of a commit the head contains, still excuses the jobs it failed");
@@ -190,8 +190,12 @@ try {
     client.mainRuns = () => [queuedRun, cancelledRun, greenRun];
     pull.checks = [...inherited(after), job("packages (sparkdown)", "FAILURE", after)];
     m = evidence();
-    assert.deepEqual([m.mainFailures, m.mainWaits, m.due], [null, failedOn(81, c.round3), false], "with every later main run cancelled and the newest in progress, a failed job main last passed waits on the running run");
-    assert.deepEqual(ciBlockers(m), ["packages (sparkdown) FAILURE", `CI failed on ${pull.head} in packages (spark-engine), test-suite, which main has not finished since its last result: waiting on main's push run 81 at ${c.round3} (${runUrl(81)}) to show whether main fails them too`], "the wait is stated, and a job main's running run already passed still counts as the head's own");
+    assert.deepEqual([m.mainFailures, m.mainWaits.map((w) => w.name), m.due], [null, ["packages (spark-engine)"], false], "with every later main run cancelled and the newest in progress, a failed job main last passed waits on the running run");
+    assert.deepEqual(ciBlockers(m), ["test-suite FAILURE, packages (sparkdown) FAILURE", `CI failed on ${pull.head} in packages (spark-engine), which main has not finished since its last result: waiting on main's push run 81 at ${c.round3} (${runUrl(81)}) to show whether main fails it too`], "the wait is stated, and a job main's running run already passed still counts as the head's own, with the gate it fails");
+    pull.checks = inherited(after);
+    m = evidence();
+    assert.deepEqual([m.mainFailures, m.mainWaits, ciBlockers(m)], [null, failedOn(81, c.round3), [`CI failed on ${pull.head} in packages (spark-engine), test-suite, which main has not finished since its last result: waiting on main's push run 81 at ${c.round3} (${runUrl(81)}) to show whether main fails them too`]], "with only waiting jobs failed, the gate waits with them");
+    pull.checks = [...inherited(after), job("packages (sparkdown)", "FAILURE", after)];
     client.mainRuns = () => [{ ...queuedRun, status: "completed", conclusion: "cancelled" }, cancelledRun, greenRun];
     m = evidence();
     assert.deepEqual([m.mainFailures, m.mainWaits, ciBlockers(m)], [null, null, ["packages (spark-engine) FAILURE, test-suite FAILURE, packages (sparkdown) FAILURE"]], "with every run since main's last result cancelled unfinished, main's last result decides");
@@ -203,7 +207,7 @@ try {
     pull.checks = [...inherited(after), job("packages (sparkdown)", "FAILURE", after)];
     jobsOf = { ...jobsOf, 80: redJobs.map((j) => ({ ...j, conclusion: j.name === "test-suite" || j.name === "packages (spark-engine)" ? "failure" : "cancelled" })) };
     m = evidence();
-    assert.deepEqual([m.mainFailures, ciBlockers(m)], [failedOn(80), ["packages (sparkdown) FAILURE"]], "a job that failed on main before its run was cancelled is main's own, and so is that run's gate failure");
+    assert.deepEqual([m.mainFailures, ciBlockers(m)], [[{ name: "packages (spark-engine)", run: 80, head: redSha, url: runUrl(80) }], ["test-suite FAILURE, packages (sparkdown) FAILURE"]], "a job that failed on main before its run was cancelled is main's own");
     const toolingRun = { id: 82, headSha: c.round3, status: "completed", conclusion: "success", createdAt: "2026-12-02T12:00:00Z", url: runUrl(82) };
     jobsOf = { ...jobsOf, 77: redJobs, 82: [{ name: "changes", conclusion: "success" }, { name: "packages (spark-engine)", conclusion: "skipped" }, { name: "test-suite", conclusion: "success" }] };
     client.mainRuns = () => [toolingRun, redRun, greenRun];
@@ -211,6 +215,9 @@ try {
     reads = [];
     m = evidence();
     assert.deepEqual([m.mainFailures, ciBlockers(m), reads], [[{ name: "packages (spark-engine)", run: 77, head: redSha, url: redUrl }], ["packages (sparkdown) FAILURE"], [82, 77]], "a later main run that skipped or left out a job shows nothing about it, so the run before decides, and runs past every decided job are not read");
+    pull.checks = inherited(after);
+    m = evidence();
+    assert.deepEqual([m.blockers, m.mainFailures], [[], [{ name: "packages (spark-engine)", run: 77, head: redSha, url: redUrl }, { name: "test-suite", run: 77, head: redSha, url: redUrl }]], "the head's gate failure follows its failed jobs, so a later tooling-only main run whose gate passed does not make it the head's own");
     client.mainRuns = () => [queuedRun, cancelledRun, greenRun];
     pull.checks = [...inherited(after), job("packages (sparkdown)", "FAILURE", after)];
     reads = [];
@@ -219,7 +226,7 @@ try {
     jobsOf = { ...jobsOf, 81: redJobs };
     client.mainRuns = () => [{ ...queuedRun, status: "completed", conclusion: "failure" }, cancelledRun, greenRun];
     m = evidence();
-    assert.deepEqual([m.mainFailures, m.mainWaits, ciBlockers(m)], [failedOn(81, c.round3), null, ["packages (sparkdown) FAILURE"]], "once main's running run fails the jobs, they are main's own and only the head's own failure holds the checkpoint");
+    assert.deepEqual([m.mainFailures, m.mainWaits, ciBlockers(m)], [[{ name: "packages (spark-engine)", run: 81, head: c.round3, url: runUrl(81) }], null, ["test-suite FAILURE, packages (sparkdown) FAILURE"]], "once main's running run fails the job it is main's own, and only the head's own failure and its gate hold the checkpoint");
     delete client.mainRuns;
     delete client.mainRunJobs;
     assert.equal(evidence().mainFailures, null, "evidence gathered without main's runs names none");
