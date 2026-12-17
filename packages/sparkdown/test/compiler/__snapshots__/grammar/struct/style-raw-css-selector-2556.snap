@@ -812,7 +812,7 @@ sparkdown [0..499]
  │   │       │   │   │       │       │   │   │       │       │       │   └─ LuauDoubleQuotedString_begin_c1 [487..488]
  │   │       │   │   │       │       │   │   │       │       │       │       └─ PunctuationStringDoubleQuoteOpen [487..488]: "\""
  │   │       │   │   │       │       │   │   │       │       │       ├─ LuauDoubleQuotedString_content [488..491]
- │   │       │   │   │       │       │   │   │       │       │       │   └─ Word [488..491]: "red"
+ │   │       │   │   │       │       │   │   │       │       │       │   └─ ConfigValueWord [488..491]: "red"
  │   │       │   │   │       │       │   │   │       │       │       └─ LuauDoubleQuotedString_end [491..492]
  │   │       │   │   │       │       │   │   │       │       │           ├─ LuauDoubleQuotedString_end_c1 [491..492]
  │   │       │   │   │       │       │   │   │       │       │           │   └─ PunctuationStringDoubleQuoteClose [491..492]: "\""

@@ -95,7 +95,8 @@ sparkdown [0..114]
  │   │       │   │   ├─ LuauPropertyDefinition_content [53..111]
  │   │       │   │   │   └─ LuauDefineBlockAssignment [53..111]
  │   │       │   │   │       ├─ LuauDefineBlockAssignment_begin [53..64]
- │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c1 [53..63]
+ │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c1 53
+ │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c2 [53..63]
  │   │       │   │   │       │   │   └─ LuauDefineParenKey [53..63]
  │   │       │   │   │       │   │       ├─ LuauDefineParenKey_c1 [53..54]
  │   │       │   │   │       │   │       │   └─ PunctuationParenOpen [53..54]: "("
@@ -110,7 +111,7 @@ sparkdown [0..114]
  │   │       │   │   │       │   │       │                       └─ SelectorStateName [55..62]: "hovered"
  │   │       │   │   │       │   │       └─ LuauDefineParenKey_c3 [62..63]
  │   │       │   │   │       │   │           └─ PunctuationParenClose [62..63]: ")"
- │   │       │   │   │       │   └─ LuauDefineBlockAssignment_begin_c2 [63..64]
+ │   │       │   │   │       │   └─ LuauDefineBlockAssignment_begin_c3 [63..64]
  │   │       │   │   │       │       └─ OptionalWhitespace [63..64]: " "
  │   │       │   │   │       ├─ LuauDefineBlockAssignment_content [64..111]
  │   │       │   │   │       │   └─ LuauDefineBlock [64..111]
