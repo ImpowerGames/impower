@@ -647,7 +647,7 @@ type MountArgs = Parameters<MorphPlayback["mount"]>;
 
 interface LeftOut {
   srcs: Map<string, "loading" | "failed">;
-  redraws: Map<MorphLayer, { group: MorphGroup; prepared?: MorphLayer }>;
+  redraws: Map<MorphLayer, { group: MorphGroup; prepared?: MorphLayer; owner?: object }>;
 }
 
 type PictureSpan = HTMLElement & { __sdSrcs?: string[] };
@@ -880,7 +880,7 @@ export default class UIManager extends Manager {
 
   protected _settles?: { cache: AssetCache; stop: () => void };
 
-  protected _reshow?: object;
+  protected _reshow?: { replica?: Replica };
 
   protected _reshowTimer?: ReturnType<typeof setTimeout>;
 
@@ -2321,6 +2321,10 @@ export default class UIManager extends Manager {
       if (args && srcs.some((src) => arrived.includes(src))) {
         const group = groups.get(args[5]) ?? new MorphGroup();
         groups.set(args[5], group);
+        const replaced = leftOut.redraws.get(layer);
+        if (replaced) {
+          this.discardRedraw(replaced);
+        }
         leftOut.redraws.set(layer, { group });
       }
     }
@@ -2349,6 +2353,7 @@ export default class UIManager extends Manager {
     });
     prepared.prepareHeld(moves);
     redraw.prepared = prepared;
+    redraw.owner = this;
     return prepared;
   }
 
@@ -2419,14 +2424,29 @@ export default class UIManager extends Manager {
     clearTimeout(this._reshowTimer);
     this._reshowTimer = undefined;
     this._reshowWanted = false;
-    this._reshow = undefined;
+    this.endReshow();
     this.discardRedraws();
   }
 
   protected discardRedraws(): void {
     const overlay = this.app.overlay;
     for (const redraw of overlay ? (leftOutOf.get(overlay)?.redraws.values() ?? []) : []) {
-      this.discardRedraw(redraw);
+      if (redraw.owner === this) {
+        this.discardRedraw(redraw);
+      }
+    }
+  }
+
+  protected endReshow(): void {
+    const reshow = this._reshow;
+    if (!reshow) {
+      return;
+    }
+    this._reshow = undefined;
+    this.discardRedraws();
+    if (reshow.replica && this._replica === reshow.replica) {
+      this._replica.dispose();
+      this._replica = undefined;
     }
   }
 
@@ -2464,49 +2484,55 @@ export default class UIManager extends Manager {
       this.reshowWhenIdle();
       return;
     }
+    this.endReshow();
     this.findArrivedPictures();
     const redraws = leftOutOf.get(overlay)?.redraws;
     if (!redraws || redraws.size === 0) {
       return;
     }
-    const reshow = {};
+    const reshow: { replica?: Replica } = {};
     this._reshow = reshow;
+    const kept = this._replica;
     const { layers, unprepared } = this.measureDrawing(morphs, overlay, { messages: [] }, [], new Map(), true);
+    if (this._replica !== kept) {
+      reshow.replica = this._replica;
+    }
     if (unprepared) {
-      this._reshow = undefined;
+      this.endReshow();
       this.reshowWhenIdle();
       return;
     }
     if (![...redraws.values()].some((redraw) => redraw.prepared)) {
-      this._reshow = undefined;
       for (const layer of [...redraws.keys()]) {
         if (!layer.active || !layer.span.isConnected) {
           redraws.delete(layer);
         }
       }
-      this.discardAllPrepared();
+      this.endReshow();
       return;
     }
     void Promise.all(layers.filter((layer) => !layer.drawn).map((layer) => layer.whenDrawn())).then(() => {
       if (this._reshow !== reshow) {
         return;
       }
-      this._reshow = undefined;
       if (this.busy()) {
-        this.discardRedraws();
+        this.endReshow();
         this.reshowWhenIdle();
         return;
       }
       this.showRedraws();
       morphs.adoptPrepared();
-      this.discardAllPrepared();
+      this.endReshow();
     });
   }
 
   protected processBeat(params: BeatParams, force = false) {
     const overlay = this.app.overlay as OverlayWithBeat | undefined;
     const ops = beatOps(params);
-    this._reshow = undefined;
+    if (this._reshow) {
+      this.endReshow();
+      this._reshowWanted = true;
+    }
     this.findArrivedPictures();
     const plan = this.planBeat(ops);
     if (this.stagedSwap?.params === params) {

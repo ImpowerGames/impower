@@ -963,6 +963,7 @@ describe("a picture whose file arrives after its line stopped waiting for it sho
     await flushMicrotasks(20);
     expect(t.state()).toBe("1 loading");
     expect(extra()).toBe(0);
+    expect((ui as unknown as Internals)._replica).toBeUndefined();
     stalled = false;
     ui.drainWaiting();
     await until(() => t.state() === "1 canvas", "the line shown again");
@@ -1001,28 +1002,107 @@ describe("a picture whose file arrives after its line stopped waiting for it sho
     expect(t.spans()).toHaveLength(0);
   });
 
-  test("a manager disposed while a re-show waits for a beat in progress leaves no held picture behind", async () => {
-    let held = false;
-    const finishes: (() => void)[] = [];
-    const t = await lateSetup(true, [FILE], [], {
-      load: (src) => (held ? new Promise((resolve) => finishes.push(() => resolve(vector(src)))) : Promise.resolve(vector(src))),
-    });
+  const heldDrawing = () => {
+    const state = { held: false, finishes: [] as (() => void)[] };
+    const load = (src: string) =>
+      state.held ? new Promise<PictureBitmap>((resolve) => state.finishes.push(() => resolve(vector(src)))) : Promise.resolve(vector(src));
+    const release = async () => {
+      state.held = false;
+      for (const finish of state.finishes.splice(0)) finish();
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      await flushMicrotasks(20);
+    };
+    return { state, load, release };
+  };
+
+  type Internals = {
+    busy: () => boolean;
+    onDispose: () => void;
+    _replica?: unknown;
+    _settles?: { stop: () => void };
+    morphs: { layers: Set<unknown>; layersIn: (root: Element) => unknown[] };
+  };
+
+  test("a manager disposed while its re-show is still drawing leaves no held picture behind", async () => {
+    const drawing = heldDrawing();
+    const t = await lateSetup(true, [FILE], [], { load: drawing.load });
     t.beat([show("nova-stuck", 1)], 21);
     await until(() => t.state() === "1 loading", "the line with the placeholder");
-    const ui = t.ui() as unknown as { busy: () => boolean; onDispose: () => void; morphs: { layers: Set<unknown>; layersIn: (root: Element) => unknown[] } };
+    const ui = t.ui() as unknown as Internals;
     const morphs = ui.morphs;
-    held = true;
+    drawing.state.held = true;
     t.arrive(FILE);
-    await until(() => finishes.length > 0, "the arrived picture drawing");
-    const busy = ui.busy.bind(ui);
-    ui.busy = () => true;
-    held = false;
-    for (const finish of finishes) finish();
-    await new Promise((resolve) => setTimeout(resolve, 100));
-    await flushMicrotasks(20);
-    ui.busy = busy;
+    await until(() => drawing.state.finishes.length > 0, "the arrived picture drawing");
+    expect(morphs.layers.size - morphs.layersIn(t.h.overlay).length).toBeGreaterThan(0);
     ui.onDispose();
     expect(morphs.layers.size - morphs.layersIn(t.h.overlay).length).toBe(0);
+    await drawing.release();
+    expect(morphs.layers.size - morphs.layersIn(t.h.overlay).length).toBe(0);
+    expect(t.state()).toBe("1 loading");
+  });
+
+  test("a re-show overtaken by another file arriving while it draws lets go of its pictures, and the line is shown again once", async () => {
+    const drawing = heldDrawing();
+    const t = await lateSetup(true, [FILE], [SECOND], { load: drawing.load });
+    t.beat([showFiles("nova-stuck", 1, [FILE, SECOND])], 21);
+    await until(() => t.applied() === 1 && t.spans().length === 1 && t.state() !== "1 none", "the line with the placeholder");
+    const ui = t.ui() as unknown as Internals;
+    const extra = () => ui.morphs.layers.size - ui.morphs.layersIn(t.h.overlay).length;
+    const swaps = watchSwaps(t, t.pictureOf("image"));
+    drawing.state.held = true;
+    t.arrive(FILE);
+    await until(() => drawing.state.finishes.length > 0, "the first re-show drawing");
+    const first = drawing.state.finishes.length;
+    t.retry(SECOND);
+    t.arrive(SECOND);
+    await until(() => drawing.state.finishes.length > first, "the second re-show drawing");
+    await drawing.release();
+    await until(() => t.state() === "1 canvas", "the line shown again with both files");
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    swaps.stop();
+    expect(swaps.replaced.size).toBe(1);
+    expect(extra()).toBe(0);
+    expect(t.applied()).toBe(1);
+  });
+
+  test("a beat arriving while a re-show draws takes the arrived picture over and leaves no held picture behind", async () => {
+    const drawing = heldDrawing();
+    const t = await lateSetup(true, [FILE], [], { load: drawing.load });
+    t.beat([show("nova-stuck", 1), words("Hi.")], 21);
+    await until(() => t.applied() === 1 && t.state() === "1 loading", "the line with the placeholder");
+    const ui = t.ui() as unknown as Internals;
+    const extra = () => ui.morphs.layers.size - ui.morphs.layersIn(t.h.overlay).length;
+    drawing.state.held = true;
+    t.arrive(FILE);
+    await until(() => drawing.state.finishes.length > 0, "the re-show drawing");
+    t.beat([show("nova-stuck", 1), words("Next.")], 22);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    await drawing.release();
+    await until(() => t.applied() === 2 && t.state() === "1 canvas", "the next line with the picture");
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(extra()).toBe(0);
+    expect(ui._replica).toBeUndefined();
+  });
+
+  test("an earlier manager disposed after a new one has started re-showing the overlay leaves the new one's held pictures alone", async () => {
+    const drawing = heldDrawing();
+    const t = await lateSetup(true, [FILE], [], { load: drawing.load });
+    t.beat([show("nova-stuck", 1)], 21);
+    await until(() => t.state() === "1 loading", "the line with the placeholder");
+    const earlier = t.ui() as unknown as Internals;
+    const dispose = earlier.onDispose.bind(earlier);
+    earlier.onDispose = () => {};
+    await t.fresh();
+    earlier._settles?.stop();
+    drawing.state.held = true;
+    t.arrive(FILE);
+    await until(() => drawing.state.finishes.length > 0, "the new manager's re-show drawing");
+    const morphs = earlier.morphs;
+    const held = morphs.layers.size - morphs.layersIn(t.h.overlay).length;
+    expect(held).toBeGreaterThan(0);
+    dispose();
+    expect(morphs.layers.size - morphs.layersIn(t.h.overlay).length).toBe(held);
+    await drawing.release();
   });
 
   test("a manager that is disposed stops listening for arrivals", async () => {
