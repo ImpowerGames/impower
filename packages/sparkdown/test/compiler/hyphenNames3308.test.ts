@@ -51,6 +51,7 @@ describe("an authored name holds no hyphen (I-3308)", () => {
     ["in a selector block", 'define style.plaque {\n  (@hovered) {\n    text-color = "white"\n  }\n}\n', 2],
     ["in a one-line selector block", 'define style.plaque {\n  (@hovered) { text-color = "white" }\n}\n', 1],
     ["with an unfinished value", "define style.plaque {\n  text-color = 1 +\n}\n", 1],
+    ["in a selector key's table", 'define style.plaque {\n  (@hovered) = {\n    text-color = "white"\n  }\n}\n', 2],
   ] as [string, string, number][]) {
     test(`a hyphen-joined key ${label} is one error on the name`, () => {
       expect(compile(text).errors).toEqual([{ line, text: "text-color" }]);
@@ -68,6 +69,9 @@ describe("an authored name holds no hyphen (I-3308)", () => {
     ["@scope-x", "scope-x"],
     ["@--x=1", "--x"],
     ["> my-el", "my-el"],
+    ["my-", "my-"],
+    ["-my", "-my"],
+    ["--my", "--my"],
     ["#text-color=white", "text-color"],
     ["#my-prop=1", "my-prop"],
     ['#my-prop="a"', "my-prop"],
@@ -86,6 +90,7 @@ describe("an authored name holds no hyphen (I-3308)", () => {
   for (const [header, form] of [
     ["theme old_theme as base {\n}\n", "define theme.old_theme as base { … }"],
     ["style {\n  opacity = 0.5\n}\n", "define style { … }"],
+    ["style.card {\n  opacity = 0.5\n}\n", "define style.card { … }"],
   ] as [string, string][]) {
     test(`an old \`${header.split(" {")[0]} { … }\` header at the top level names the define form`, () => {
       const { program } = compile(header);
@@ -94,6 +99,11 @@ describe("an authored name holds no hyphen (I-3308)", () => {
       expect(firstLine).not.toContain("inside a scene or branch");
     });
   }
+
+  test("a hyphen-joined key in a config table is a name error on the key", () => {
+    const { errors } = compile('define theme.dark {\n  colors = {\n    accent-primary = "sky60"\n  }\n}\n');
+    expect(errors).toContainEqual({ line: 2, text: "accent-primary" });
+  });
 
   test("a hyphen-joined label in a morph's or a theme's parenthesised key is not a name error", () => {
     const { program } = compile(

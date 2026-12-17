@@ -48,7 +48,7 @@ export function firstLineRange(document: SparkdownDocument, from: number): Range
   return { start, end: { line: start.line, character: start.character + line.trim().length } };
 }
 
-const KIND_FIRST_HEADER = /^[ \t]*([_\p{L}][0-9_\p{L}]*)(?:[ \t]+([_\p{L}][0-9_\p{L}]*))?((?:[ \t]+as[ \t]+[_\p{L}][0-9_\p{L}.]*)?)[ \t]*[{]/u;
+const KIND_FIRST_HEADER = /^[ \t]*([_\p{L}][0-9_\p{L}]*)(?:(?:[ \t]+|[.])([_\p{L}][0-9_\p{L}]*))?((?:[ \t]+as[ \t]+[_\p{L}][0-9_\p{L}.]*)?)[ \t]*[{]/u;
 
 function topLevelStatementMessage(line: string): string {
   const header = KIND_FIRST_HEADER.exec(line);

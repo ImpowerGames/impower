@@ -1504,8 +1504,14 @@ export class ValidationAnnotator extends SparkdownAnnotator<
       this.plainKeyTo = nodeRef.to;
       return annotations;
     }
-    if (nodeRef.name === "CustomComponentName" && this.read(nodeRef.from, nodeRef.to)?.includes("-") && this.inStyleSelectorKey(nodeRef.node)) {
-      this.error(annotations, HYPHENATED_NAME, nodeRef.from, nodeRef.to);
+    if (nodeRef.name === "CustomComponentName" && this.inStyleSelectorKey(nodeRef.node)) {
+      let from = nodeRef.from;
+      while (from > 0 && this.read(from - 1, from) === "-") from -= 1;
+      let to = nodeRef.to;
+      while (this.read(to, to + 1) === "-") to += 1;
+      if (this.read(from, to)?.includes("-")) {
+        this.error(annotations, HYPHENATED_NAME, from, to);
+      }
     }
     if (nodeRef.name === "SparkdownBlockComment") {
       if (!childNamed(nodeRef.node, "SparkdownBlockComment_end")) {
