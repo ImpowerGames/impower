@@ -22,12 +22,12 @@ const compile = (text: string) => {
 
 describe("OOP define non-scalar context emission", () => {
   test("a layered_image `assets` table emits {$type,$name} references", () => {
-    const result = compile(`define bg_print_shop as layered_image with
+    const result = compile(`define layered_image.bg_print_shop {
   assets = {
     bg_int_print_shop_night__base,
     bg_int_print_shop_night__prop,
   }
-end
+}
 `);
     const li = result.program.context?.["layered_image"]?.["bg_print_shop"];
     expect(li).toBeDefined();
@@ -40,11 +40,11 @@ end
   });
 
   test("scalar props still emit alongside non-scalar ones", () => {
-    const result = compile(`define hero as character with
+    const result = compile(`define character.hero {
   name = "HERO"
   color = "red"
   tags = { "brave", "kind" }
-end
+}
 `);
     const c = result.program.context?.["character"]?.["hero"];
     expect(c).toBeDefined();
@@ -54,12 +54,12 @@ end
   });
 
   test("a nested keyed table emits as a JS object", () => {
-    const result = compile(`define ui_panel as layered_image with
+    const result = compile(`define layered_image.ui_panel {
   assets = {
     base = bg_base,
     overlay = bg_overlay,
   }
-end
+}
 `);
     const li = result.program.context?.["layered_image"]?.["ui_panel"];
     expect(li!["assets"]).toEqual({
@@ -69,12 +69,12 @@ end
   });
 
   test("a define whose table holds DOTTED struct refs still compiles to a runnable story", (context) => {
-    const source = `define mus_a_group as layered_audio with
+    const source = `define layered_audio.mus_a_group {
   assets = {
     audio.mus_a_bass,
     audio.mus_a_flute,
   }
-end
+}
 
 scene start
   Hello.
@@ -97,12 +97,12 @@ end
   });
 
   test("a SCALAR bare reference emits a {$type,$name} object, not a string", () => {
-    const result = compile(`define bunny_angry as filtered_image with
+    const result = compile(`define filtered_image.bunny_angry {
   image = bunny_realization
   attributes = {
     "angry",
   }
-end
+}
 `);
     const fi = result.program.context?.["filtered_image"]?.["bunny_angry"];
     expect(fi).toBeDefined();
@@ -111,10 +111,10 @@ end
   });
 
   test("a quoted string scalar stays a string (reference fix must not capture it)", () => {
-    const result = compile(`define panel as character with
+    const result = compile(`define character.panel {
   name = "PANEL"
   color = "surface"
-end
+}
 `);
     const c = result.program.context?.["character"]?.["panel"];
     expect(c!["name"]).toBe("PANEL");

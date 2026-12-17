@@ -5,9 +5,9 @@ import { Game } from "../../../../src/game/core/classes/Game";
 const SOURCE = [
   "title: Transport",
   "",
-  "define hero as character with",
+  "define character.hero {",
   `  name = "Hero"`,
-  "end",
+  "}",
   "",
   "const LIMIT = 3",
   "store trust = 0",

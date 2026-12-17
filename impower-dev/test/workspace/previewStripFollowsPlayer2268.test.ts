@@ -197,7 +197,7 @@ describe("the strip follows the picture where the syntax says otherwise", () => 
 
   test("a speaker's name reads as the picture writes it, its text commands carried out", async () => {
     const { described, picture, strip } = await previewAt(
-      'define KING as character with\n  name = "King <wait 1s>Arthur"\nend\n\nscene start\n  KING: Hail!\nend\n',
+      'define character.KING {\n  name = "King <wait 1s>Arthur"\n}\n\nscene start\n  KING: Hail!\nend\n',
       5,
     );
     expect(picture).toContain("King Arthur");
@@ -207,7 +207,7 @@ describe("the strip follows the picture where the syntax says otherwise", () => 
 
   test("a beat that is only a write line is labelled WRITE with its target and value as the words", async () => {
     const { described, picture, strip } = await previewAt(
-      'define ui as config with\n  layouts_initial = { "textbox", "hud" }\nend\n\nlayout hud {\n  clock {\n    text\n  }\n}\n\nscene start\n  Rain falls.\n  @clock: 12:00\n  The door opens.\nend\n',
+      'define config.ui {\n  layouts_initial = { "textbox", "hud" }\n}\n\nlayout hud {\n  clock {\n    text\n  }\n}\n\nscene start\n  Rain falls.\n  @clock: 12:00\n  The door opens.\nend\n',
       12,
     );
     expect(picture).toContain("12:00");
@@ -296,7 +296,7 @@ describe("the strip shows no beat's words when the picture shows none", () => {
   test.each([
     { shape: "a scene with no beat", text: "scene start\nend\n", caret: 0, shows: { kind: "empty" }, ending: "out" },
     { shape: "a line outside every scene", text: "Loose words.\n\nscene start\n  Hello.\nend\n", caret: 0, shows: { kind: "empty" } },
-    { shape: "a definition", text: "define harbor with\n  color = \"blue\"\nend\n\nscene start\n  Hello.\nend\n", caret: 1, shows: { kind: "setup" } },
+    { shape: "a definition", text: "define harbor {\n  color = \"blue\"\n}\n\nscene start\n  Hello.\nend\n", caret: 1, shows: { kind: "setup" } },
     { shape: "an error ending", text: "scene start\n  {error(\"boom\")} After.\nend\n", caret: 1, shows: { kind: "empty" }, ending: "error" },
   ])(
     "$shape",

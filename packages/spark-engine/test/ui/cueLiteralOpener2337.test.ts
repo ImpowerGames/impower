@@ -50,7 +50,7 @@ const LAYOUT = `layout main {
 `;
 
 async function firstBeat(name: string, cue: string, line: string): Promise<Instructions> {
-  const defs = `define nova as character with\n  name = "${name}"\nend\n\n${LAYOUT}`;
+  const defs = `define character.nova {\n  name = "${name}"\n}\n\n${LAYOUT}`;
   const h = createHarness(`${defs}\nscene start\n  ${cue}:\n    ${line}\nend\n`);
   await h.ready;
   h.jumpToFlow("start");

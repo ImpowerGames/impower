@@ -2,17 +2,17 @@ import { describe, expect, test, vi } from "vitest";
 import type { Instructions } from "../../src/game/core/types/Instructions";
 import { createHarness } from "./harness/uiTestHarness";
 
-const DEFINITIONS = `define ada as character with
+const DEFINITIONS = `define character.ada {
   name = "ADA"
-end
+}
 
-define ada_smith as character with
+define character.ada_smith {
   name = "ADA SMITH"
-end
+}
 
-define picture as image with
+define image.picture {
   src = "https://example.com/picture.png"
-end
+}
 
 store mood = "softly"
 
@@ -384,7 +384,7 @@ describe("a cue's directive runs at its boundaries (I-3275)", () => {
   });
 
   test("a directive inside a typed name plays where it is typed, on the first beat only", async () => {
-    const typed = `${DEFINITIONS}\n\ndefine character_name as typewriter with\n  letter_pause = 0.1\nend\n`;
+    const typed = `${DEFINITIONS}\n\ndefine typewriter.character_name {\n  letter_pause = 0.1\n}\n`;
     const beats = await play(`scene start\n  ADA [[show illustration picture]] SMITH: First. > Second. >\nend\n`, 2, typed);
     const letters = (beat: Instructions | undefined) =>
       (beat?.text?.["character_name"] ?? []).map((event) => [event.text, event.after ?? 0]);

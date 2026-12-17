@@ -10,21 +10,21 @@ import {
 
 const tick = (deltaMS = 0) => ({ deltaMS }) as Clock;
 
-const SOURCE = `define mia as character with
+const SOURCE = `define character.mia {
   name = "MIA"
-end
+}
 
-define theme as audio with
+define audio.theme {
   src = "https://example.com/theme.mp3"
-end
+}
 
-define storm as audio with
+define audio.storm {
   src = "https://example.com/storm.mp3"
-end
+}
 
-define mia_hello as audio with
+define audio.mia_hello {
   src = "https://example.com/mia_hello.wav"
-end
+}
 
 scene start
   MIA:

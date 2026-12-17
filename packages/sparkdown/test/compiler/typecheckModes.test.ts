@@ -21,7 +21,7 @@ interface Project {
 function compile(project: Project): SparkProgram {
   const lines: string[] = [];
   if (project.frontMatter !== undefined) lines.push("---", "title: Modes", `typecheck: ${project.frontMatter}`, "---", "");
-  if (project.config !== undefined) lines.push("define typecheck as config with", `  mode = "${project.config}"`, "end", "");
+  if (project.config !== undefined) lines.push("define config.typecheck {", `  mode = "${project.config}"`, "}", "");
   if (project.luau !== undefined) lines.push('run "helper"');
   else lines.push("local x: string = 1", "& missing()");
   const files = [

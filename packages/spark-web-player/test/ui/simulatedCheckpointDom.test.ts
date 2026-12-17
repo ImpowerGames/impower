@@ -9,9 +9,9 @@ const FILLER = Array.from(
   (_, i) => `  HERO:\n    Filler line ${i}.\n`,
 ).join("\n");
 
-const SOURCE = `define SPRITE as image with
+const SOURCE = `define image.SPRITE {
   src = "https://example.com/hero.png"
-end
+}
 
 
 

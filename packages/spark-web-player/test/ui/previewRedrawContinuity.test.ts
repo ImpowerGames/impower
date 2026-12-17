@@ -3,13 +3,13 @@ import { Coordinator } from "@impower/spark-engine/src/game/core/classes/Coordin
 import { describe, expect, test } from "vitest";
 import { createDOMHarness, flushMicrotasks, untilShown } from "./domTestHarness";
 
-const SCREEN = `define a as image with
+const SCREEN = `define image.a {
   src = "https://example.com/a.png"
-end
+}
 
-define b as image with
+define image.b {
   src = "https://example.com/b.png"
-end
+}
 `;
 
 const source = (picture: string, words: string) => `${SCREEN}

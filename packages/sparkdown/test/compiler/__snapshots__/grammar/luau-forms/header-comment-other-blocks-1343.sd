@@ -1,19 +1,19 @@
-define --[[ c ]] Person with
+define --[[ c ]] Person {
   name = "a"
-end
-animation --[=[ c ]=] fade {
+}
+define --[=[ c ]=] animation.fade {
   keyframes {
-    from { opacity = 0 }
+    (from) { opacity = 0 }
   }
 }
-theme --[[ a]b ]] t {
-  colors { primary = red }
+define --[[ a]b ]] theme.t {
+  colors { primary = "red" }
 }
-morph --[[ c ]] --[[ d ]] m {
-  method = bend
+define --[[ c ]] --[[ d ]] morph.m {
+  method = "bend"
   keyframes {
-    { offset = 0; eyes { state = eyes.open } }
-    { offset = 0.4; eyes { state = eyes.closed } }
+    { offset = 0, eyes { state = "eyes.open" } }
+    { offset = 0.4, eyes { state = "eyes.closed" } }
   }
 }
 screen --[[ c ]] hud {

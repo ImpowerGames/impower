@@ -34,6 +34,6 @@ const names = (source: string) =>
 
 describe("image. names every picture an image reference finds (#2201)", () => {
   it("offers pictures with layer files and folder portraits after image. in a style", () => {
-    expect(names("style card {\n  background_image = image.@1\n}\n")).toEqual(expect.arrayContaining(["ava", "ava@night", "mia", "office"]));
+    expect(names("define style.card {\n  background_image = image.@1\n}\n")).toEqual(expect.arrayContaining(["ava", "ava@night", "mia", "office"]));
   });
 });

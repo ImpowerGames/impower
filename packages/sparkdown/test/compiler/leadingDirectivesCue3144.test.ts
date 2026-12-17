@@ -4,13 +4,13 @@ import { createSparkdownParser } from "../../src/compiler/utils/createSparkdownP
 import { plainText, type StoryPart } from "../../src/display/storyParts";
 import { compileScript, errorsOf, MAIN_URI, recordedScript, storyBeats, type RecordingContext } from "../program/programHarness";
 
-const DEFS = `define ada as character with
+const DEFS = `define character.ada {
   name = "ADA"
-end
+}
 
-define a as image with
+define image.a {
   src = "https://example.com/a.png"
-end
+}
 `;
 
 function characterOf(line: string, context: RecordingContext): unknown {

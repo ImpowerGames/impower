@@ -14,15 +14,15 @@ function nodeNamesFor(source: string, key: string): string[] {
 }
 
 describe("keyframe position keys are highlighted as positions", () => {
-  const ANIMATION = `animation fade {
+  const ANIMATION = `define animation.fade {
   keyframes {
-    from {
+    (from) {
       opacity = "0"
     }
-    40% {
+    (40%) {
       opacity = "0.5"
     }
-    to {
+    (to) {
       opacity = "1"
     }
   }
@@ -45,9 +45,9 @@ describe("keyframe position keys are highlighted as positions", () => {
   });
 
   test("a leading-dot percentage is a keyframe selector", () => {
-    const source = `animation dotted {
+    const source = `define animation.dotted {
   keyframes {
-    .5% {
+    (.5%) {
       opacity = "0"
     }
   }
@@ -57,8 +57,8 @@ describe("keyframe position keys are highlighted as positions", () => {
   });
 
   test("a bare position word in another block is coloured as a position too", () => {
-    const source = `theme home {
-  to {
+    const source = `define theme.home {
+  (to) {
     color = "red"
   }
 }
@@ -67,7 +67,7 @@ describe("keyframe position keys are highlighted as positions", () => {
   });
 
   test("a key that merely starts with a position word is not a selector", () => {
-    const source = `theme menu {
+    const source = `define theme.menu {
   from_left {
     color = "red"
   }

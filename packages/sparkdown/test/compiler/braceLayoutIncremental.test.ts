@@ -16,7 +16,7 @@ component card(title) {
 }
 
 layout inventory {
-  column.panel #child-gap=8 {
+  column.panel #child_gap=8 {
     text.title "Inventory"
     choice.0 { text }
     for item in bag do

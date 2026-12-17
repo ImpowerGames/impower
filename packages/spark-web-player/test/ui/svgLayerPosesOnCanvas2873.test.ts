@@ -673,29 +673,29 @@ describe("an SVG layer with its own morphs inside a picture its own morph drives
   });
 });
 
-const CHOMP = `morph chomp {
-  blend = cut
+const CHOMP = `define morph.chomp {
+  blend = "cut"
   keyframes {
-    from {
+    (from) {
       mouth {
-        state = open
+        state = "open"
       }
     }
-    50% {
+    (50%) {
       mouth {
-        state = closed
+        state = "closed"
       }
     }
-    to {
+    (to) {
       mouth {
-        state = open
+        state = "open"
       }
     }
   }
   timing {
     duration = 0.7
-    iterations = infinite
-    easing = linear
+    iterations = "infinite"
+    easing = "linear"
   }
 }
 `;
@@ -703,12 +703,12 @@ const CHOMP = `morph chomp {
 const SCRIPT_BODY = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 140" width="260" height="140"><path d="M0,100H260V140H0Z" fill="#358"/></svg>`;
 
 const SCRIPT = `${CHOMP}
-define kit as layered_image with
+define layered_image.kit {
   assets = {
     ["body"] = body,
     ["face"] = bunny,
   }
-end
+}
 
 scene start
   HERO:

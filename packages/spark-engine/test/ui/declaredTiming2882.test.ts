@@ -9,7 +9,7 @@ const ASSETS: File[] = [
   { uri: "inmemory:///hero.png", type: "image", name: "hero", ext: "png", src: "/file:/proj/hero.png?v=1" },
 ];
 
-const STORY = `animation pop {
+const STORY = `define animation.pop {
   keyframes {
     {
       scale = "1"
@@ -24,10 +24,10 @@ const STORY = `animation pop {
   }
 }
 
-define popin as transition with
+define transition.popin {
   on_hide = animation.pop
   on_show = animation.pop
-end
+}
 
 scene start
   Hi.

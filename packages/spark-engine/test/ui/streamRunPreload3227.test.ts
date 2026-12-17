@@ -15,21 +15,21 @@ type Harness = ReturnType<typeof createHarness>;
 const LONG = "The first message has plenty of words to type slowly.";
 const FINAL = "The final message.";
 
-const source = `define ui as config with
+const source = `define config.ui {
   layouts_initial = { "textbox" }
-end
+}
 
-define jo as character with
+define character.jo {
   name = "JO"
-end
+}
 
-define painting as image with
+define image.painting {
   src = "https://example.com/painting.png"
-end
+}
 
-define chime as audio with
+define audio.chime {
   src = "https://example.com/chime.wav"
-end
+}
 
 screen textbox {
   panel {
@@ -51,8 +51,8 @@ layout handset in textbox {
   }
 }
 
-stream handset {
-  advance = auto
+define stream.handset {
+  advance = "auto"
 }
 
 scene start

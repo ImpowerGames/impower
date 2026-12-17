@@ -62,16 +62,16 @@ function objectExpressionContentTotal(root: object): {
 }
 
 const SOURCE = [
-  "define Portrait with",
+  "define Portrait {",
   "  image = 1",
   "  offset = 2",
   "  scale = 3",
-  "end",
+  "}",
   "",
-  "define Backdrop with",
+  "define Backdrop {",
   "  image = 4",
   "  tint = 5",
-  "end",
+  "}",
   "",
   "scene one",
   ":",

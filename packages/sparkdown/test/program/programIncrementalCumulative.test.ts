@@ -16,7 +16,7 @@ describe("incrementalCumulativeEquivalence on the binary program", () => {
     quiet(() => {
       expect(coldSurface(cumulativeScreenplay()).chunks).not.toBeNull();
       const EDIT_COUNT = 140;
-      const inserts = ["x", "\n", " ", "1", "}", "{", "{trust}", "// c", "->", "end", ")", "", "{scene_2}", "hero:", "-> scene_5", "\n& f = function() return 9 end\n", "then", ":add(1)", " += 1", "{t.a}", "function() return 1 end", "\ndefine header with\n"];
+      const inserts = ["x", "\n", " ", "1", "}", "{", "{trust}", "// c", "->", "end", ")", "", "{scene_2}", "hero:", "-> scene_5", "\n& f = function() return 9 end\n", "then", ":add(1)", " += 1", "{t.a}", "function() return 1 end", "\ndefine header {\n"];
       const { failures, chunked, nested, served } = cumulativeRun(cumulativeScreenplay(), 0x51ed5, EDIT_COUNT, inserts, COUPLED_LINES, SHAPED_EDITS);
       expect(failures, `incremental-vs-cold divergences:\n${failures.join("\n")}`).toEqual([]);
       expect(chunked, "compiles that built chunks").toBeGreaterThan(EDIT_COUNT / 3);

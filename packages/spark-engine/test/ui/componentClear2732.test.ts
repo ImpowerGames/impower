@@ -2,9 +2,9 @@ import { describe, expect, test } from "vitest";
 import { Coordinator } from "../../src/game/core/classes/Coordinator";
 import { compileUI, createHarness, flattenMessages, flushMicrotasks } from "./harness/uiTestHarness";
 
-const PREFIX = `define SKY as image with
+const PREFIX = `define image.SKY {
   src = "https://example.com/sky.png"
-end
+}
 `;
 
 const KINDS = [

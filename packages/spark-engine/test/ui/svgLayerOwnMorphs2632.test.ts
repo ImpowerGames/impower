@@ -2,22 +2,22 @@ import { describe, expect, test } from "vitest";
 import { talkingPortrait, talkScript } from "@impower/sparkdown/test/morph/fixtures";
 import { createHarness, flattenMessages } from "./harness/uiTestHarness";
 
-const LIDS = `morph lids_blink {
-  blend = cut
+const LIDS = `define morph.lids_blink {
+  blend = "cut"
   keyframes {
-    from {
+    (from) {
       lids {
-        state = off
+        state = "off"
       }
     }
-    50% {
+    (50%) {
       lids {
-        state = on
+        state = "on"
       }
     }
-    to {
+    (to) {
       lids {
-        state = off
+        state = "off"
       }
     }
   }
@@ -27,7 +27,7 @@ const LIDS = `morph lids_blink {
 const svg = { uri: "inmemory:///bunny.svg", type: "image", name: "bunny", ext: "svg", data: talkingPortrait() } as any;
 const png = (name: string) => ({ uri: `inmemory:///${name}.png`, type: "image", name, ext: "png", src: `/src/${name}.png` }) as any;
 
-const kit = (assets: string) => `define kit as layered_image with\n  assets = {\n${assets}  }\nend\n`;
+const kit = (assets: string) => `define layered_image.kit {\n  assets = {\n${assets}  }\n}\n`;
 
 async function written(source: string, assets: any[]) {
   const harness = createHarness(source, 0, { assets });
@@ -83,8 +83,8 @@ describe("an SVG layer keeps its own morphs inside a picture its own morph drive
   });
 
   test("an SVG layer hidden at rest that belongs to another character carries no speech morph on someone else's line", async () => {
-    const characters = `define mia as character with\n  name = "MIA"\nend\n\ndefine bunny as character with\n  name = "BUNNY"\nend\n`;
-    const talk = `morph talk {\n  blend = cut\n  default = true\n  keyframes {\n    from {\n      mouth {\n        state = closed\n      }\n    }\n    50% {\n      mouth {\n        state = open\n      }\n    }\n    to {\n      mouth {\n        state = closed\n      }\n    }\n  }\n  timing {\n    trigger = speech\n    duration = 0.16\n  }\n}\n`;
+    const characters = `define character.mia {\n  name = "MIA"\n}\n\ndefine character.bunny {\n  name = "BUNNY"\n}\n`;
+    const talk = `define morph.talk {\n  blend = "cut"\n  default = true\n  keyframes {\n    (from) {\n      mouth {\n        state = "closed"\n      }\n    }\n    (50%) {\n      mouth {\n        state = "open"\n      }\n    }\n    (to) {\n      mouth {\n        state = "closed"\n      }\n    }\n  }\n  timing {\n    trigger = "speech"\n    duration = 0.16\n  }\n}\n`;
     const on = (speaker: string) =>
       `${characters}\n${LIDS}\n${talk}\n${kit('    ["base"] = base_file,\n    ["lids.on"] = bunny,\n')}\nscene start\n  ${speaker}:\n    [[show portrait kit]]\n    Line one.\n    Line two.\nend\n`;
     const ownPlays = async (speaker: string) => {
@@ -109,7 +109,7 @@ describe("an SVG layer keeps its own morphs inside a picture its own morph drive
   });
 
   test("two overlapping picture morphs stay off with a warning, and the SVG layer keeps its own morph", async () => {
-    const twin = LIDS.replace("morph lids_blink {", "morph lids_wink {");
+    const twin = LIDS.replace("define morph.lids_blink {", "define morph.lids_wink {");
     const source = `${LIDS}\n${twin}\n${talkScript()}\n${kit('    ["face"] = bunny,\n    ["lids.on"] = lid_file,\n')}\n${scene}`;
     const { contents, warnings } = await written(source, [svg, png("lid_file")]);
     expect(contents.at(-1).morph.plays.map((play: any) => [play.morph, play.ref.image, play.layer, play.picture])).toEqual([["talk", "bunny", 0, undefined]]);
@@ -118,7 +118,7 @@ describe("an SVG layer keeps its own morphs inside a picture its own morph drive
   });
 
   test("a morph that fits both the picture and its SVG layer plays once at each level", async () => {
-    const mouth = `morph chew {\n  blend = cut\n  keyframes {\n    from {\n      mouth {\n        state = open\n      }\n    }\n    to {\n      mouth {\n        state = closed\n      }\n    }\n  }\n}\n`;
+    const mouth = `define morph.chew {\n  blend = "cut"\n  keyframes {\n    (from) {\n      mouth {\n        state = "open"\n      }\n    }\n    (to) {\n      mouth {\n        state = "closed"\n      }\n    }\n  }\n}\n`;
     const source = `${mouth}\n${kit('    ["face"] = bunny,\n    ["mouth.open"] = open_file,\n    ["mouth.closed default"] = closed_file,\n')}\n${scene}`;
     const { contents, warnings } = await written(source, [svg, png("open_file"), png("closed_file")]);
     const plays = contents.at(-1).morph.plays;

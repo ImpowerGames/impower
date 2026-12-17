@@ -194,7 +194,7 @@ describe("the edited file's shape diagnostics are published from the language se
   }, 60_000);
 
   it("publishes a malformed number in a define value once while typing, once settled, and after an edit on another line (I-3478)", async () => {
-    const DEFINE = "define character.hero with\n  size = 16\nend\n\nscene start\n  Hello.\nend\n";
+    const DEFINE = "define character.hero {\n  size = 16\n}\n\nscene start\n  Hello.\nend\n";
     const { workspace, latest } = await start({ [MAIN]: DEFINE });
     const malformed = () => latest(MAIN)!.diagnostics.map(described).filter((d) => /Malformed number/.test(d));
     const once = [expect.stringMatching(/^1:9-1:13 /)];

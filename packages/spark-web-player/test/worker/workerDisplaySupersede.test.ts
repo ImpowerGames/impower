@@ -5,13 +5,13 @@ import { DisplayPreviewMessage } from "../../src/main/workers/messages/DisplayPr
 import { programIdentity } from "../../src/utils/programIdentity";
 import { createPlayerHarness, holdFirstInit, MAIN_URI, settle } from "./playerHarness";
 
-const SOURCE = `define SPRITE_A as image with
+const SOURCE = `define image.SPRITE_A {
   src = "https://example.com/a.png"
-end
+}
 
-define SPRITE_B as image with
+define image.SPRITE_B {
   src = "https://example.com/b.png"
-end
+}
 
 
 

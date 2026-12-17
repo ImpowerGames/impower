@@ -11,13 +11,13 @@ const BOX = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width
 
 const ASSETS = [{ uri: "inmemory:///ui_box.svg", type: "image", name: "ui_box", ext: "svg", data: BOX }] as any[];
 
-const DEFS = `define HERO as character with
+const DEFS = `define character.HERO {
   name = "HERO"
-end
+}
 
-define ui as config with
+define config.ui {
   layouts_initial = { "textbox" }
-end
+}
 
 screen textbox {
   textbox {
@@ -28,15 +28,15 @@ screen textbox {
   }
 }
 
-style box {
-  image = ui_box
-  @showing(action) { image = ui_box:shape.action }
+define style.box {
+  image = "ui_box"
+  (@showing(action)) { image = "ui_box:shape.action" }
 }
 
-morph bend {
-  method = match
+define morph.bend {
+  method = "match"
   timing {
-    trigger = change
+    trigger = "change"
     duration = 0.08
   }
 }
@@ -210,6 +210,36 @@ describe("a style's `image` (#3062)", () => {
     expect(shown(bend)).toBe("ui_box:shape.action");
     expect(bend.params.bends).toBe(true);
     expect(bend.params.instructions[0].content.morph.plays.map((play: any) => play.morph)).toEqual(["bend"]);
+  });
+
+  test("a line's bend is sent under the line's own number, so the line keeps what the player holds for it (#3546)", async () => {
+    const h = await opened();
+    await report(h, "ui_box");
+    await displayLive(h);
+    await displayLive(h);
+    h.reset();
+    await displayLive(h, "ui_box:shape.action");
+    const beats = h.messages.filter((m: any) => m?.method === "ui/beat");
+    const bent = beats.find((beat: any) => wire([beat]).some((m: any) => m?.method === "ui/write-image" && m.params?.bends));
+    expect(bent).toBeDefined();
+    expect(typeof beats[0]?.params.line).toBe("number");
+    expect(bent.params.line).toBe(beats[0].params.line);
+  });
+
+  test("a picture the player reports while a line is in motion is sent under that line's number, so the line keeps what the player holds for it (#3546)", async () => {
+    const h = await opened();
+    await report(h, "ui_box");
+    const ui = h.game.module.ui as any;
+    ui.setMotion(true);
+    const line = ui.startLine();
+    void ui.beginLine(0, line);
+    expect(ui._line?.number).toBe(line);
+    h.reset();
+    await report(h, "ui_box:shape.action");
+    const beats = h.messages.filter((m: any) => m?.method === "ui/beat");
+    const reported = beats.filter((beat: any) => wire([beat]).some((m: any) => m?.method === "ui/write-image" && shown(m) === "ui_box:shape.action"));
+    expect(reported).toHaveLength(1);
+    expect(reported[0].params.line).toBe(line);
   });
 
   test("a preview replayed with no player attached shows what play shows", async () => {
@@ -408,9 +438,9 @@ end
   box { image }
 }
 
-style box {
-  image = first
-  @showing(action) { image = none }
+define style.box {
+  image = "first"
+  (@showing(action)) { image = "none" }
 }
 
 scene start
@@ -434,9 +464,9 @@ end
   box { image }
 }
 
-style box {
-  image = first
-  @hovered { image = second }
+define style.box {
+  image = "first"
+  (@hovered) { image = "second" }
 }
 
 scene start
@@ -468,12 +498,12 @@ layout hud {
   badge { text "HUD" }
 }
 
-style frame {
-  box {
-    image = first
-    @showing(hud) { image = second }
+define style.frame {
+  (box) {
+    image = "first"
+    (@showing(hud)) { image = "second" }
   }
-  tray { image = first }
+  (tray) { image = "first" }
 }
 
 scene start
@@ -501,8 +531,8 @@ end
   box { image }
 }
 
-style box {
-  @hovered { image = first }
+define style.box {
+  (@hovered) { image = "first" }
 }
 
 scene start
@@ -532,9 +562,9 @@ layout hud {
   badge { text "HUD" }
 }
 
-style box {
-  image = first
-  @showing(hud) { image = while_open }
+define style.box {
+  image = "first"
+  (@showing(hud)) { image = "while_open" }
 }
 
 scene start
@@ -630,7 +660,7 @@ describe("a style's `image` on several elements through a reconnect, a move, a c
   });
 
   test("restoring a checkpoint on the same page clears an element that was empty and keeps its sibling", async () => {
-    const source = `layout main {\n  box { image }\n  box { image }\n}\n\nstyle box {\n  image = first\n  @hovered { image = none }\n}\n\n${scene()}`;
+    const source = `layout main {\n  box { image }\n  box { image }\n}\n\ndefine style.box {\n  image = "first"\n  (@hovered) { image = "none" }\n}\n\n${scene()}`;
     const h = createHarness(source, 0, options);
     await h.ready;
     const [left, right] = idsOf(h, "box");
@@ -662,9 +692,9 @@ describe("a style's `image` on several elements through a reconnect, a move, a c
 layout hud { side { text "HUD" } }
 layout menu { side { text "Menu" } }
 
-style frame {
-  tray { image = first }
-  @showing(hud) > box, @showing(menu) > tray { image = first }
+define style.frame {
+  (tray) { image = "first" }
+  (@showing(hud) > box, @showing(menu) > tray) { image = "first" }
 }
 
 scene start
@@ -691,7 +721,7 @@ end
   });
 
   test("an element inside a cast entry gets its style picture back after a load", async () => {
-    const source = `define mia as character with\n  name = "MIA"\nend\n\nlayout main {\n  stage {\n    cast {\n      template.actor {\n        portrait #image=second { image }\n      }\n    }\n  }\n}\n\n${scene()}`;
+    const source = `define character.mia {\n  name = "MIA"\n}\n\nlayout main {\n  stage {\n    cast {\n      template.actor {\n        portrait #image=second { image }\n      }\n    }\n  }\n}\n\n${scene()}`;
     const castOptions = { assets, reactive: true };
     const h = createHarness(source, 0, castOptions);
     await h.ready;
@@ -720,7 +750,7 @@ describe("a style's `image` beside script pictures, clears and loops, through a 
   const assets = ["resting", "raised", "scripted"].map((name) => ({ uri: `inmemory:///${name}.svg`, type: "image", name, ext: "svg", data: svg })) as any[];
   const options = { assets, reactive: true, autoOpenAll: false };
   const source = (first = "box { image }", cue = "Hello.") =>
-    `layout main {\n  ${first}\n  box { image }\n}\n\nstyle box {\n  image = resting\n  @hovered { image = raised }\n}\n\nscene start\n  ${cue}\nend\n`;
+    `layout main {\n  ${first}\n  box { image }\n}\n\ndefine style.box {\n  image = "resting"\n  (@hovered) { image = "raised" }\n}\n\nscene start\n  ${cue}\nend\n`;
 
   const pictures = (h: UIHarness, initial: string[] = ["", ""]): string[] => {
     const ids = idsOf(h, "box");
@@ -819,7 +849,7 @@ describe("a style's `image` beside script pictures, clears and loops, through a 
   });
 
   test("a newer script picture for the whole name replaces an older indexed one through a load", async () => {
-    const text = `layout main {\n  box { image }\n  box { image }\n}\n\nstyle box {\n  image = resting\n  @hovered { image = raised }\n}\n\nscene start\n  [[show box#0 scripted]] First.\n  [[show box raised]] Second.\nend\n`;
+    const text = `layout main {\n  box { image }\n  box { image }\n}\n\ndefine style.box {\n  image = "resting"\n  (@hovered) { image = "raised" }\n}\n\nscene start\n  [[show box#0 scripted]] First.\n  [[show box raised]] Second.\nend\n`;
     const h = await open(text);
     const [left, right] = idsOf(h, "box");
     await report(h, "resting", left);
@@ -836,7 +866,7 @@ describe("a style's `image` beside script pictures, clears and loops, through a 
   });
 
   test("a preview counts an indexed picture that shows and hides during the replay as a `@showing` change", async () => {
-    const text = `layout main {\n  box { image }\n  badge { image }\n}\n\nstyle box {\n  image = resting\n  @showing(badge) { image = raised }\n}\n\nscene start\n  [[show box scripted]] First.\n  [[show badge#0 raised]] Showing.\n  [[hide badge#0]] Hidden.\n  Last cue.\nend\n`;
+    const text = `layout main {\n  box { image }\n  badge { image }\n}\n\ndefine style.box {\n  image = "resting"\n  (@showing(badge)) { image = "raised" }\n}\n\nscene start\n  [[show box scripted]] First.\n  [[show badge#0 raised]] Showing.\n  [[hide badge#0]] Hidden.\n  Last cue.\nend\n`;
     const line = text.split("\n").findIndex((row) => row.includes("Last cue."));
     const h = createHarness(text, line, { ...options, connect: false });
     h.game.setStartFrom({ file: MAIN_URI, line });
@@ -851,7 +881,7 @@ describe("a style's `image` beside script pictures, clears and loops, through a 
   });
 
   test("an element a branch removes and builds again leaves no records behind", async () => {
-    const text = `store shown = true\n\nlayout main {\n  frame {\n    if shown then\n      box { image }\n    end\n  }\n}\n\nstyle box {\n  image = resting\n  @hovered { image = raised }\n}\n\nscene start\n  Hello.\nend\n`;
+    const text = `store shown = true\n\nlayout main {\n  frame {\n    if shown then\n      box { image }\n    end\n  }\n}\n\ndefine style.box {\n  image = "resting"\n  (@hovered) { image = "raised" }\n}\n\nscene start\n  Hello.\nend\n`;
     const h = await open(text);
     const ids = new Set<string>();
     for (let pass = 0; pass < 3; pass += 1) {
@@ -874,7 +904,7 @@ describe("a style's `image` beside script pictures, clears and loops, through a 
   });
 
   test("two elements one loop builds keep their own pictures through a load", async () => {
-    const text = `layout main {\n  for item in { 1, 2 } do\n    box { image }\n  end\n}\n\nstyle box {\n  image = resting\n  @hovered { image = raised }\n}\n\nscene start\n  Hello.\nend\n`;
+    const text = `layout main {\n  for item in { 1, 2 } do\n    box { image }\n  end\n}\n\ndefine style.box {\n  image = "resting"\n  (@hovered) { image = "raised" }\n}\n\nscene start\n  Hello.\nend\n`;
     const h = await open(text);
     const [left, right] = idsOf(h, "box");
     expect(idsOf(h, "box")).toHaveLength(2);
@@ -911,13 +941,13 @@ describe("a style's `image` kept per element (#3062)", () => {
 
 layout hud { side { text "HUD" } }
 
-style left {
-  image = resting
-  @showing(hud) { image = resting }
+define style.left {
+  image = "resting"
+  (@showing(hud)) { image = "resting" }
 }
 
-style right {
-  image = resting
+define style.right {
+  image = "resting"
 }
 
 scene start
@@ -960,13 +990,13 @@ layout hud {
   badge { image }
 }
 
-style box {
-  image = resting
-  @showing(badge) { image = raised }
+define style.box {
+  image = "resting"
+  (@showing(badge)) { image = "raised" }
 }
 
-style badge {
-  image = resting
+define style.badge {
+  image = "resting"
 }
 
 scene start
@@ -998,8 +1028,8 @@ end
   tray { image }
 }
 
-style frame {
-  > * { image = resting }
+define style.frame {
+  (> *) { image = "resting" }
 }
 
 scene start
@@ -1056,7 +1086,7 @@ describe("a style's `image` matched by its whole selector and kept with its elem
   frame { box { image } }
   box { image }
 }
-style frame { > * { image = raised } }
+define style.frame { (> *) { image = "raised" } }
 scene start
   Hello there.
 end
@@ -1078,8 +1108,8 @@ end
   box { image }
   box.left { image }
 }
-style box { image = resting }
-style left { image = raised }
+define style.box { image = "resting" }
+define style.left { image = "raised" }
 scene start
   [[show box scripted]] First cue.
 end
@@ -1112,7 +1142,7 @@ layout main {
     end
   }
 }
-style box { image = resting; @hovered { image = raised } }
+define style.box { image = "resting", (@hovered) { image = "raised" } }
 scene start
   First cue.
 end
@@ -1142,7 +1172,7 @@ end
   test("a closed element's picture leaves the pictures a load waits for", async () => {
     const source = `layout main { box { image } }
 layout hud { badge { image } }
-style badge { image = raised }
+define style.badge { image = "raised" }
 scene start
   [[open hud]] Open it.
   [[close hud]] Close it.
@@ -1168,8 +1198,8 @@ end
   box { image }
 }
 layout hud { badge { text "HUD" } }
-style box { image = resting }
-style frame { @showing(hud) { > box { image = raised } } }
+define style.box { image = "resting" }
+define style.frame { (@showing(hud)) { (> box) { image = "raised" } } }
 scene start
   [[show box scripted]] First cue.
   [[open hud]] Open it.
@@ -1197,8 +1227,8 @@ end
   side { box { image } }
 }
 layout hud { badge { text "HUD" } }
-style box { image = resting }
-style frame { @showing(hud) { > box { image = raised } } }
+define style.box { image = "resting" }
+define style.frame { (@showing(hud)) { (> box) { image = "raised" } } }
 scene start
   [[show box scripted]] First cue.
   [[open hud]] Open it.
@@ -1224,7 +1254,7 @@ end
     const source = `layout main {
   box.left { image }
 }
-style left { image = resting }
+define style.left { image = "resting" }
 scene start
   [[show box scripted]] First cue.
   Later cue.
@@ -1246,18 +1276,18 @@ end
   });
 
   test.each([
-    { name: "an ordinary holder", layout: "badge { image }", style: "style badge { image = raised }", expires: true },
-    { name: "a holder a `> *` block reaches", layout: "frame { badge { image } }", style: "style frame { > * { image = raised } }", expires: true },
-    { name: "a holder a branch never builds", layout: "if false then\n    badge { image }\n  end", style: "style badge { image = raised }", expires: false },
+    { name: "an ordinary holder", layout: "badge { image }", style: "define style.badge { image = \"raised\" }", expires: true },
+    { name: "a holder a `> *` block reaches", layout: "frame { badge { image } }", style: "define style.frame { (> *) { image = \"raised\" } }", expires: true },
+    { name: "a holder a branch never builds", layout: "if false then\n    badge { image }\n  end", style: "define style.badge { image = \"raised\" }", expires: false },
     { name: "a holder with an inline `#image=none`", layout: "badge #image=none { image }", style: "", expires: false },
   ])("a preview counts toward `@showing` only a holder that is built and always shows a picture: $name", async ({ layout, style, expires }) => {
     const source = `layout main { box { image } }
 layout hud {
   ${layout}
 }
-style box {
-  image = resting
-  @showing(badge) { image = raised }
+define style.box {
+  image = "resting"
+  (@showing(badge)) { image = "raised" }
 }
 ${style}
 scene start
@@ -1347,9 +1377,9 @@ describe("a style's `image` beside cast cues, moves, sibling selectors and the p
 }
 layout hud { ${hud} }
 ${extra}
-style box {
-  image = resting
-  @showing(${showing}) { image = raised }
+define style.box {
+  image = "resting"
+  (@showing(${showing})) { image = "raised" }
 }
 ${style}
 scene start
@@ -1360,9 +1390,9 @@ scene start
 end
 `;
 
-  const castSource = `define mia as character with
+  const castSource = `define character.mia {
   name = "MIA"
-end
+}
 layout main {
   stage {
     cast {
@@ -1370,7 +1400,7 @@ layout main {
     }
   }
 }
-style portrait { image = resting; @hovered { image = raised } }
+define style.portrait { image = "resting", (@hovered) { image = "raised" } }
 scene start
   [[mia@seed]] First cue.
   [[mia@scripted]] Second cue.
@@ -1437,7 +1467,7 @@ end
   });
 
   test("a preview counts the elements an always-shown picture sits in as showing, as play does", async () => {
-    const source = showingStory("frame { badge { image } }", "style badge { image = raised }", "frame");
+    const source = showingStory("frame { badge { image } }", "define style.badge { image = \"raised\" }", "frame");
     const play = createHarness(source, 0, options);
     await play.ready;
     play.jumpToFlow("start");
@@ -1452,7 +1482,7 @@ end
   });
 
   test("a preview counts an always-shown picture a component places in an open layout", async () => {
-    const source = showingStory("emblem", "style badge { image = raised }", "badge", "component emblem {\n  badge { image }\n}");
+    const source = showingStory("emblem", "define style.badge { image = \"raised\" }", "badge", "component emblem {\n  badge { image }\n}");
     expect(await previewLast(source)).toEqual(["resting"]);
   });
 
@@ -1471,7 +1501,7 @@ layout main {
     box { image }
   }
 }
-style frame { > lead + box { image = raised } }
+define style.frame { (> lead + box) { image = "raised" } }
 scene start
   First cue.
 end
@@ -1508,7 +1538,7 @@ layout main {
     box { image }
   }
 }
-style frame { > lead + box { image = raised } }
+define style.frame { (> lead + box) { image = "raised" } }
 scene start
   First cue.
 end
@@ -1536,7 +1566,7 @@ end
     const source = `layout main {
   frame { group { box { image } } }
 }
-style frame { group >> box { image = raised } }
+define style.frame { (group >> box) { image = "raised" } }
 scene start
   First cue.
 end
@@ -1594,10 +1624,10 @@ describe("a style's `image` through reordered siblings, cast moves, component bo
     const story = `layout main { box { image } }
 layout hud { frame { emblem } }
 component emblem { badge { image } }
-style frame { > badge { image = raised } }
-style box {
-  image = resting
-  @showing(badge) { image = raised }
+define style.frame { (> badge) { image = "raised" } }
+define style.box {
+  image = "resting"
+  (@showing(badge)) { image = "raised" }
 }
 scene start
   [[show box scripted]] First cue.
@@ -1624,10 +1654,10 @@ end
   test("a preview lets an inline `none` win over a style that always sets a picture", async () => {
     const story = `layout main { box { image } }
 layout hud { badge #image=none { image } }
-style badge { image = raised }
-style box {
-  image = resting
-  @showing(badge) { image = raised }
+define style.badge { image = "raised" }
+define style.box {
+  image = "resting"
+  (@showing(badge)) { image = "raised" }
 }
 scene start
   [[show box scripted]] First cue.
@@ -1655,7 +1685,7 @@ layout main {
     end
   }
 }
-style frame { > lead + box { image = raised } }
+define style.frame { (> lead + box) { image = "raised" } }
 scene start
   First cue.
 end
@@ -1682,9 +1712,9 @@ end
   });
 
   test("a cast cue that only moves the portrait keeps the style's picture, through a load", async () => {
-    const story = `define mia as character with
+    const story = `define character.mia {
   name = "MIA"
-end
+}
 layout main {
   stage {
     cast {
@@ -1692,7 +1722,7 @@ layout main {
     }
   }
 }
-style portrait { image = resting; @hovered { image = raised } }
+define style.portrait { image = "resting", (@hovered) { image = "raised" } }
 scene start
   [[mia@seed]] First cue.
   [[animate mia to left over 1s]] Move.

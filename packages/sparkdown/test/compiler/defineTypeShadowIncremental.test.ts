@@ -81,13 +81,13 @@ const BASE = [
 ].join("\n");
 
 const DEFINES = [
-  "define thing with",
+  "define thing {",
   "  x = 1",
-  "end",
+  "}",
   "",
-  "define hero as thing with",
+  "define thing.hero {",
   "  x = 2",
-  "end",
+  "}",
   "",
   "",
 ].join("\n");

@@ -147,7 +147,7 @@ describe("a save made now", () => {
 
   test("on a dialogue beat keeps its cue's name and parenthetical runs", () => {
     const compiled = compile(
-      `define ada as image with\n  src = "https://example.com/ada.png"\nend\n\nscene start\n  ADA *the* [[show portrait ada]] (very /softly/):\n    Hello.\n  done\nend\n`,
+      `define image.ada {\n  src = "https://example.com/ada.png"\n}\n\nscene start\n  ADA *the* [[show portrait ada]] (very /softly/):\n    Hello.\n  done\nend\n`,
     );
     const story = testStory(compiled);
     story.keepBeatSnapshots = true;

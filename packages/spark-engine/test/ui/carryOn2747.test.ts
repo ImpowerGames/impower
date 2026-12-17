@@ -4,13 +4,13 @@ import type { StreamEntry } from "../../src/game/modules/ui/types/StreamState";
 import { createHarness, flattenMessages, flushMicrotasks, MAIN_URI } from "./harness/uiTestHarness";
 import { coordinator, press, tick, typed } from "./harness/reactiveDrivers";
 
-const DEFS = `define RAFFLES as character with
+const DEFS = `define character.RAFFLES {
   name = "RAFFLES"
-end
+}
 
-define BUNNY as character with
+define character.BUNNY {
   name = "BUNNY"
-end
+}
 
 layout main {
   textbox {
@@ -43,9 +43,9 @@ layout note {
 }
 `;
 
-const AUTO = `stream phone {
-  advance = auto
-  pause = 0.6s
+const AUTO = `define stream.phone {
+  advance = "auto"
+  pause = "0.6s"
 }
 `;
 
@@ -174,7 +174,7 @@ describe("a line that ends with `>>` carries on without a click (I-2747)", () =>
       const h = await play(
         story(
           `  ((play sound beep))${mark}\n  Wait here.\n  Next line.`,
-          'define beep as audio with\n  src = "https://example.com/beep.wav"\nend\n',
+          'define audio.beep {\n  src = "https://example.com/beep.wav"\n}\n',
         ),
       );
       expect(shown(h)).toBe("Wait here.");

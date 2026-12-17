@@ -17,21 +17,21 @@ const face = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" widt
 
 const FILES = [{ uri: "inmemory:///mia.svg", type: "image", name: "mia", ext: "svg", data: face }];
 
-const SWELL = `morph swell {
-  method = match
+const SWELL = `define morph.swell {
+  method = "match"
   timing {
     duration = 1
-    easing = linear(0, 1.2 50%, 1)
+    easing = "linear(0, 1.2 50%, 1)"
   }
   keyframes {
-    0% {
+    (0%) {
       mouth {
-        state = smile
+        state = "smile"
       }
     }
-    100% {
+    (100%) {
       mouth {
-        state = frown
+        state = "frown"
       }
     }
   }
@@ -43,12 +43,12 @@ scene start
 end
 `;
 
-const CHANGE = `morph bend {
-  method = match
+const CHANGE = `define morph.bend {
+  method = "match"
   timing {
-    trigger = change
+    trigger = "change"
     duration = 0.5
-    easing = linear(0, 1.2 50%, 1)
+    easing = "linear(0, 1.2 50%, 1)"
   }
 }
 

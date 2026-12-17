@@ -4,15 +4,15 @@ import { SHOWING_ATTRIBUTE } from "../../../sparkle-style-transformer/src/utils/
 import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
 import { FakeTransition, playBeat as play } from "./transitionFakes.fixture";
 
-const SPOTS = `define ui as config with
+const SPOTS = `define config.ui {
   layouts_initial = { }
-end
+}
 
-style actor {
-  left = 50%
-  transition-property = left, filter
-  transition-duration = 0.18s
-  @showing(action) { left = 26%; filter = brightness(55%) }
+define style.actor {
+  left = "50%"
+  transition_property = "left, filter"
+  transition_duration = "0.18s"
+  (@showing(action)) { left = "26%", filter = "brightness(55%)" }
 }
 
 layout main {

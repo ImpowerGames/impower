@@ -20,7 +20,7 @@ function compile(source: string): any {
   return compiler.compile({ textDocument: { uri } }).program;
 }
 
-const SOURCE = String.raw`define Thing with
+const SOURCE = String.raw`define Thing {
   quoted = "a -- b"
   escaped = "x\ny\x41"
   count = 5
@@ -29,7 +29,7 @@ const SOURCE = String.raw`define Thing with
   made = math.max(1, 2)
   list = { 1, 2 }
   ["$link"] = "x"
-end
+}
 
 scene start
 end

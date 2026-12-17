@@ -10,9 +10,9 @@ import {
 
 const PRESENCE = "data-presence";
 
-const NO_BOX = `define ui as config with
+const NO_BOX = `define config.ui {
   layouts_initial = { }
-end
+}
 `;
 
 const lines = (style: string) => `${NO_BOX}
@@ -28,11 +28,11 @@ layout main {
 }
 `;
 
-const FADING = `style dialogue {
+const FADING = `define style.dialogue {
   opacity = 1
-  @initial { opacity = 0 }
-  @show { transition-duration = 280ms }
-  @hide { opacity = 0 }
+  (@initial) { opacity = 0 }
+  (@show) { transition_duration = "280ms" }
+  (@hide) { opacity = 0 }
 }`;
 
 const playing = (game: Game) => {
@@ -131,8 +131,8 @@ describe("an element that gains its content (#2733)", () => {
   });
 
   test("is asked to play its arrival when a style of its layout holds an @initial", async () => {
-    const h = harness(lines(`style action {
-  @initial { opacity = 0 }
+    const h = harness(lines(`define style.action {
+  (@initial) { opacity = 0 }
 }`));
     await h.ready;
     const [dialogue] = h.game.module.ui.findIds("dialogue");
@@ -143,8 +143,8 @@ describe("an element that gains its content (#2733)", () => {
   });
 
   test("plays no arrival when only a style no element of its layout is named for holds an @initial", async () => {
-    const h = harness(lines(`style portrait {
-  @initial { opacity = 0 }
+    const h = harness(lines(`define style.portrait {
+  (@initial) { opacity = 0 }
 }`));
     await h.ready;
     const [dialogue] = h.game.module.ui.findIds("dialogue");
@@ -155,8 +155,8 @@ describe("an element that gains its content (#2733)", () => {
   });
 
   test("plays no arrival when no style has an @initial or @show", async () => {
-    const h = harness(lines(`style dialogue {
-  @hide { opacity = 0 }
+    const h = harness(lines(`define style.dialogue {
+  (@hide) { opacity = 0 }
 }`));
     await h.ready;
     const [dialogue] = h.game.module.ui.findIds("dialogue");
@@ -190,8 +190,8 @@ describe("an element that loses its content (#2733)", () => {
   });
 
   test("is removed at once when only a style no element of its layout is named for holds an @hide", async () => {
-    const h = harness(lines(`style portrait {
-  @hide { opacity = 0 }
+    const h = harness(lines(`define style.portrait {
+  (@hide) { opacity = 0 }
 }`));
     await h.ready;
     const [dialogue] = h.game.module.ui.findIds("dialogue");
@@ -204,8 +204,8 @@ describe("an element that loses its content (#2733)", () => {
   });
 
   test("is asked to play its departure when a style of its layout holds an @hide", async () => {
-    const h = harness(lines(`style action {
-  @hide { opacity = 0 }
+    const h = harness(lines(`define style.action {
+  (@hide) { opacity = 0 }
 }`));
     await h.ready;
     const [dialogue] = h.game.module.ui.findIds("dialogue");
@@ -220,8 +220,8 @@ describe("an element that loses its content (#2733)", () => {
   });
 
   test("is removed at once when no style has an @hide", async () => {
-    const h = harness(lines(`style dialogue {
-  @initial { opacity = 0 }
+    const h = harness(lines(`define style.dialogue {
+  (@initial) { opacity = 0 }
 }`));
     await h.ready;
     const [dialogue] = h.game.module.ui.findIds("dialogue");
@@ -234,9 +234,9 @@ describe("an element that loses its content (#2733)", () => {
   });
 
   test("keeps its place when the next line writes to it, even when its style has no @hide", async () => {
-    const h = harness(lines(`style dialogue {
-  @initial { opacity = 0 }
-  @show { transition-duration = 280ms }
+    const h = harness(lines(`define style.dialogue {
+  (@initial) { opacity = 0 }
+  (@show) { transition_duration = "280ms" }
 }`));
     await h.ready;
     const [dialogue] = h.game.module.ui.findIds("dialogue");
@@ -266,13 +266,13 @@ describe("an element that loses its content (#2733)", () => {
 
 describe("a picture element that gains or loses its picture (#2733)", () => {
   const PICTURE = `${NO_BOX}
-define SPRITE as image with
+define image.SPRITE {
   src = "https://example.com/hero.png"
-end
+}
 
-style portrait {
-  @initial { opacity = 0 }
-  @hide { opacity = 0 }
+define style.portrait {
+  (@initial) { opacity = 0 }
+  (@hide) { opacity = 0 }
 }
 
 layout main {
@@ -314,13 +314,13 @@ end
 
 describe("a picture hidden by a hide instruction (#2733)", () => {
   const HIDDEN = `${NO_BOX}
-define SPRITE as image with
+define image.SPRITE {
   src = "https://example.com/hero.png"
-end
+}
 
-style portrait {
-  @initial { opacity = 0 }
-  @hide { opacity = 0 }
+define style.portrait {
+  (@initial) { opacity = 0 }
+  (@hide) { opacity = 0 }
 }
 
 layout main {
@@ -397,9 +397,9 @@ end
 describe("a target that holds text and a picture (#2733)", () => {
   test("gaining a picture while its line arrives keeps the arrival running", async () => {
     const h = harness(`${NO_BOX}
-define SPRITE as image with
+define image.SPRITE {
   src = "https://example.com/hero.png"
-end
+}
 
 ${FADING}
 
@@ -430,9 +430,9 @@ end
 
   test("clearing only its line keeps it on screen with its picture", async () => {
     const h = harness(`${NO_BOX}
-define SPRITE as image with
+define image.SPRITE {
   src = "https://example.com/hero.png"
-end
+}
 
 ${FADING}
 
@@ -465,9 +465,9 @@ end
 
   test("a picture replacing a leaving line clears the line and keeps the target", async () => {
     const h = harness(`${NO_BOX}
-define SPRITE as image with
+define image.SPRITE {
   src = "https://example.com/hero.png"
-end
+}
 
 ${FADING}
 
@@ -547,9 +547,9 @@ describe("an if branch that is added or removed (#2733)", () => {
   const BRANCH = `${NO_BOX}
 store shown = false
 
-style badge {
-  @initial { opacity = 0 }
-  @hide { opacity = 0 }
+define style.badge {
+  (@initial) { opacity = 0 }
+  (@hide) { opacity = 0 }
 }
 
 layout main {
@@ -606,9 +606,9 @@ layout main {
 });
 
 describe("a for iteration or a match arm that is added or removed (#2733)", () => {
-  const FADING_ITEM = `style item {
-  @initial { opacity = 0 }
-  @hide { opacity = 0 }
+  const FADING_ITEM = `define style.item {
+  (@initial) { opacity = 0 }
+  (@hide) { opacity = 0 }
 }`;
 
   const moving = (h: UIHarness) => {
@@ -699,9 +699,9 @@ layout main {
 
 describe("a layout that opens or closes (#2733)", () => {
   const MENU = `${NO_BOX}
-style panel {
-  @initial { opacity = 0 }
-  @hide { opacity = 0 }
+define style.panel {
+  (@initial) { opacity = 0 }
+  (@hide) { opacity = 0 }
 }
 
 layout menu {
@@ -780,9 +780,9 @@ layout menu {
 
   describe("in a screen with elements of its own", () => {
     const SCREEN = `${NO_BOX}
-style banner {
-  @initial { opacity = 0 }
-  @hide { opacity = 0 }
+define style.banner {
+  (@initial) { opacity = 0 }
+  (@hide) { opacity = 0 }
 }
 
 screen menu {

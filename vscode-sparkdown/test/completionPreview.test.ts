@@ -354,16 +354,16 @@ describe("the edit a highlighted suggestion would make", () => {
 
   it("matches a multi-line snippet VS Code re-indented to its line", () => {
     const item = candidate(
-      "define ${1:name} with\n\t${2:key} = ${3:value}\nend",
+      "define ${1:name} {\n\t${2:key} = ${3:value}\n}",
       {
         snippet: true,
       },
     );
-    const reported = selected("define name with\n  \tkey = value\n  end");
+    const reported = selected("define name {\n  \tkey = value\n  }");
     expect(changesOf(reported, [item])).toEqual([
       {
         range: reported.range,
-        text: "define name with\n    key = value\n  end",
+        text: "define name {\n    key = value\n  }",
       },
     ]);
   });

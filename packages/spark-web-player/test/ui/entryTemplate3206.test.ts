@@ -3,9 +3,9 @@ import type { Clock } from "../../../spark-engine/src/game/core/classes/Clock";
 import { Coordinator } from "../../../spark-engine/src/game/core/classes/Coordinator";
 import { createDOMHarness, flushMicrotasks, type DOMHarness } from "./domTestHarness";
 
-const story = (body: string) => `define RAFFLES as character with
+const story = (body: string) => `define character.RAFFLES {
   name = "RAFFLES"
-end
+}
 
 component framed {
   box {

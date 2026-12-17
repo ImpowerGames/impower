@@ -1,14 +1,14 @@
-style button {
-  cursor = pointer
-  &.secondary { background-color = slate_50 }
-  > text.label = { text-weight = 600; color = white }
-  @hovered, @pressed {
-    background-color = sky_50
+define style.button {
+  cursor = "pointer"
+  (&.secondary) { background_color = "slate_50" }
+  (> text.label) = { text_weight = 600, color = "white" }
+  (@hovered, @pressed) {
+    background_color = "sky_50"
   }
-  @screen-size(sm) {
-    width = 100%
-    > text { font-size = 12px }
+  (@screen_size(sm)) {
+    width = "100%"
+    (> text) { font_size = "12px" }
   }
-  &[data-label="a b;{"] { color = red }
-  &[data-label='a;b'] { opacity = 0.5 }
+  (&[data-label="a b;{"]) { color = "red" }
+  (&[data-label='a;b']) { opacity = 0.5 }
 }

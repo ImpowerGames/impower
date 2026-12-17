@@ -284,8 +284,8 @@ end
 
 describe("screen · coexistence", () => {
   test("screen + style + narrative compile together", () => {
-    const r = compileUI(`style title {
-  font_size = lg
+    const r = compileUI(`define style.title {
+  font_size = "lg"
 }
 layout s {
   textbox {

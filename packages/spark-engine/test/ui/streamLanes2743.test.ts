@@ -28,15 +28,15 @@ async function play(source: string) {
   for (let i = 0; i < 10 && !shown(h); i += 1) await tick(h, 0);
   return h;
 }
-const actor = `define RAFFLES as character with
+const actor = `define character.RAFFLES {
   name = "RAFFLES"
-end
+}
 `;
 const layout = (name: string, templates = "template.dialogue { text }") => `layout ${name} {
   thread { stream { ${templates} } }
 }
 `;
-const settings = (name: string) => `stream ${name} { advance = auto; pause = 0.6s }
+const settings = (name: string) => `define stream.${name} { advance = "auto", pause = "0.6s" }
 `;
 const both = `${actor}${layout("phone")}${layout("log")}${settings("phone")}${settings("log")}
 scene start

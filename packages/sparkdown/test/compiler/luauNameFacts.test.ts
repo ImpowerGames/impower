@@ -7,6 +7,7 @@ import { getParser } from "./grammarSnapshot";
 import { testCompiler } from "../engineUnderTest";
 import { diagnoseDetailed } from "../luau-conformance/diagnosticTestHarness";
 import { makeRuntimeStoryFromSource } from "../runtime/runtimeRecordingHarness";
+import { lintGlobalNames, type GlobalNameLintsHost } from "../../src/compiler/validators/opaque/globalNameLints";
 
 function script(text: string) {
   const tree = getParser().parse(text);
@@ -104,7 +105,7 @@ describe("shared AST name facts", () => {
     expect(index([{ uri: "second", names: names(edited) }]).uncertainNames.size).toBe(0);
   });
   test("embedded stores publish explicit global writes", () => {
-    const source = "define hero as character with\n callback = function() store saved = 1; return saved end\nend\nscene start\n  Hi.\nend\n";
+    const source = "define character.hero {\n callback = function() store saved = 1; return saved end\n}\nscene start\n  Hi.\nend\n";
     expect(diagnoseDetailed(source).filter(d => d.severity === 1)).toEqual([]);
     const value = script(source);
     const facts = names(value);
@@ -118,7 +119,7 @@ describe("shared AST name facts", () => {
   });
 
   test("embedded function-valued stores retain explicit kind and function identity", () => {
-    const source = "define hero as character with\n callback = function() store storedCallback = function() return 1 end; return storedCallback end\nend\nscene start\n  Hi.\nend\n";
+    const source = "define character.hero {\n callback = function() store storedCallback = function() return 1 end; return storedCallback end\n}\nscene start\n  Hi.\nend\n";
     expect(diagnoseDetailed(source).filter(d => d.severity === 1)).toEqual([]);
     const value = script(source);
     const facts = names(value);
@@ -316,7 +317,7 @@ describe("shared AST name facts", () => {
   });
 
   test("embedded tables index their values without publishing field keys as reads", () => {
-    const value = script("store a = true\ndefine hero as character with\n v = { x = a and a, nested = { y = a }, [key] = a }\nend\nHi.\n");
+    const value = script("store a = true\ndefine character.hero {\n v = { x = a and a, nested = { y = a }, [key] = a }\n}\nHi.\n");
     const reads = names(value).references.filter((r: any) => r.access === "read").map((r: any) => r.name);
     expect(reads).toEqual(["a", "a", "a", "key", "a"]);
     expect(value.result.lints.filter(lint => lint.code === "DuplicateCondition")).toHaveLength(1);
@@ -455,12 +456,13 @@ describe("shared AST name facts", () => {
     ].map(f => ({ ...f, type: "script" as const, ext: "sd", version: 1, languageId: "sparkdown" }));
     compiler.configure({ files });
     const program = compiler.compile({ textDocument: { uri: files[0]!.uri } }).program;
-    const initial = compiler.validateLints(program);
+    const lintNames = (target: typeof program) => lintGlobalNames((compiler as unknown as { lintHost: GlobalNameLintsHost }).lintHost, target);
+    const initial = lintNames(program);
     expect(initial).toBeDefined();
     expect(initial.globals.get("target")!.reads.some(r => r.uri === files[1]!.uri)).toBe(true);
     const untouched = initial.scripts.get(files[0]!.uri);
     const reduced = { ...program, scripts: { [files[0]!.uri]: program.scripts[files[0]!.uri]! } };
-    const removed = compiler.validateLints(reduced);
+    const removed = lintNames(reduced);
     expect(removed.scripts.get(files[0]!.uri)).toBe(untouched);
     expect(removed.globals.get("target")!.reads).toHaveLength(0);
   });

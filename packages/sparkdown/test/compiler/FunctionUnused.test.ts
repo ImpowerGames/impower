@@ -76,7 +76,7 @@ describe("FunctionUnused for a global function", () => {
     ["a choice's interpolation", inScene("+ {helper()} [Pick]\n  Picked.\n")],
     ["a divert's argument", inScene("-> scene_a(helper)\n") + "scene scene_a(f)\n  Arrived.\nend\n"],
     ["a divert's target", inScene("-> helper\n")],
-    ["a define's value", "define item with\n  use = helper\nend\n"],
+    ["a define's value", "define item {\n  use = helper\n}\n"],
     ["a Luau string", inScene("& handlers = { \"helper\" }\n")],
     ["a narrative if condition", inScene("if helper() then\n  Yes.\nend\n")],
   ])("is silent for %s in another script", (_label, use) => {

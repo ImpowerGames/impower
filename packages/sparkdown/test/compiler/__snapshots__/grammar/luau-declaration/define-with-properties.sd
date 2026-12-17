@@ -1,4 +1,4 @@
-define O as companion with
+define companion.O {
   name = "Orion",
   color = "teal"
-end
+}

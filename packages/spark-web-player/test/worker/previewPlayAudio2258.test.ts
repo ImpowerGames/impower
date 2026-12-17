@@ -4,21 +4,21 @@ import { createPlayerHarness, MAIN_URI, settle } from "./playerHarness";
 import { createStandInAudio, type StandInAudio } from "./standInAudio";
 import { stubMedia } from "../ui/mediaStubs";
 
-const SOURCE = `define mia as character with
+const SOURCE = `define character.mia {
   name = "MIA"
-end
+}
 
-define theme as audio with
+define audio.theme {
   src = "https://example.com/theme.mp3"
-end
+}
 
-define storm as audio with
+define audio.storm {
   src = "https://example.com/storm.mp3"
-end
+}
 
-define mia_hello as audio with
+define audio.mia_hello {
   src = "https://example.com/mia_hello.wav"
-end
+}
 
 scene start
   ((play music theme))
@@ -235,9 +235,9 @@ describe("Play audio in the stopped preview (#2258)", () => {
   }, 120_000);
 
   it("brings the shown beat's loop back after the audio context runs on a preview update within the same beat", async () => {
-    const source = `define theme as audio with
+    const source = `define audio.theme {
   src = "https://example.com/theme.mp3"
-end
+}
 
 scene start
   ((play music theme))
@@ -453,21 +453,21 @@ end
   }, 120_000);
 });
 
-const TOGGLE_SOURCE = `define mia as character with
+const TOGGLE_SOURCE = `define character.mia {
   name = "MIA"
-end
+}
 
-define theme as audio with
+define audio.theme {
   src = "https://example.com/theme.mp3"
-end
+}
 
-define storm as audio with
+define audio.storm {
   src = "https://example.com/storm.mp3"
-end
+}
 
-define chime as audio with
+define audio.chime {
   src = "https://example.com/chime.wav"
-end
+}
 
 scene start
   ((play music theme))
@@ -675,9 +675,9 @@ describe("switching Play audio during a played beat ends it on its still (#2258)
   }, 120_000);
 });
 
-const MOVIE_SOURCE = `define intro as video with
+const MOVIE_SOURCE = `define video.intro {
   src = "intro.webm"
-end
+}
 
 scene start
   [[play intro]]

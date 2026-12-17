@@ -383,7 +383,7 @@ describe("the packed form of a program's values", () => {
     ["at the top of a definition", '__proto__ = { title = "entry" }', ["__proto__"]],
     ["inside a table of a definition", 'details = { __proto__ = { title = "entry" } }', ["details", "__proto__"]],
   ])("a field an author names __proto__ %s is the record's own field, and packs and loads", (_name, property, path) => {
-    const source = ["define cfg as object with", `  ${property}`, "end", "scene start", "  Hello.", "end", ""].join("\n");
+    const source = ["define layer.cfg as object {", `  ${property}`, "}", "scene start", "  Hello.", "end", ""].join("\n");
     const root = editingSession(scriptProject("fields", [["main.sd", source]])).compile()!;
     const held = (program: ProgramRoot) => {
       let holder: Record<string, unknown> = program.tables!.structDefinitions["object"]!["cfg"];
@@ -414,9 +414,9 @@ describe("the packed form of a program's values", () => {
     ["of an ordinary name", 'plain = "kept"', "object.cfg.plain", ["plain"]],
   ])("a field %s is in the record, in the compiler's context and in what a story reads, compiled and loaded", (_name, property, read, path) => {
     const source = [
-      "define cfg as object with",
+      "define layer.cfg as object {",
       `  ${property}`,
-      "end",
+      "}",
       "scene start",
       `  Read {${read}}.`,
       "end",
@@ -468,12 +468,12 @@ describe("the packed form of a program's values", () => {
   ])("a field %s is the define's own field in the compiler's context after the type's default is inherited", (_name, inherited, property, path) => {
     const read = `widget.cfg.${path.join(".")}`;
     const source = [
-      "define widget with",
+      "define widget {",
       `  ${inherited}`,
-      "end",
-      "define cfg as widget with",
+      "}",
+      "define widget.cfg {",
       `  ${property}`,
-      "end",
+      "}",
       "scene start",
       `  Read {${read}}.`,
       "end",
@@ -500,9 +500,9 @@ describe("the packed form of a program's values", () => {
     ["of an ordinary name", 'plain = "kept"', "widget.plain", "plain"],
   ])("a field %s of a define with no type is in the default the compiler's context gives the type and in what a story reads, compiled and loaded", (_name, property, read, name) => {
     const source = [
-      "define widget with",
+      "define widget {",
       `  ${property}`,
-      "end",
+      "}",
       "scene start",
       `  Read {${read}}.`,
       "end",
@@ -588,15 +588,15 @@ describe("the packed form of a program's values", () => {
         [
           "main.sd",
           [
-            "define hero as character with",
+            "define character.hero {",
             '  name = "Hero"',
             '  color = "#3366cc"',
-            "end",
-            "define cfg as object with",
+            "}",
+            "define layer.cfg as object {",
             "  speed = 1.5",
             "  flags = { 1, 2, 3 }",
             '  nested = { deep = { deeper = "x" }, on = true }',
-            "end",
+            "}",
             "scene start",
             "  Hello.",
             "end",

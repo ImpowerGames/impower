@@ -33,9 +33,9 @@ const writtenText = (harness: any, target: string): string => {
 
 describe("character name in dialogue", () => {
   test("a defined character's `name` renders as the speaker name (not the cue)", async () => {
-    const story = `define KING as character with
+    const story = `define character.KING {
   name = "King Arthur"
-end
+}
 
 ${SCREEN}
 
@@ -77,9 +77,9 @@ end
   });
 
   test("a defined character with no `name` falls back to the cue (not blank)", async () => {
-    const story = `define GUARD as character with
+    const story = `define character.GUARD {
   color = red
-end
+}
 
 ${SCREEN}
 
@@ -98,9 +98,9 @@ end
   });
 
   test("recompiling in place (live edit) refreshes the resolved name", async () => {
-    const withName = `define KING as character with
+    const withName = `define character.KING {
   name = "King Arthur"
-end
+}
 
 ${SCREEN}
 
@@ -109,8 +109,8 @@ scene start
   KING: Hail!
 end
 `;
-    const withoutName = `define KING as character with
-end
+    const withoutName = `define character.KING {
+}
 
 ${SCREEN}
 

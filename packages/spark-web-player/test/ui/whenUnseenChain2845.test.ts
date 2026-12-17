@@ -55,12 +55,12 @@ const SEEN = `(() => {
 })()`;
 
 const authored = (display: string) => {
-  const program = compile(`animation unbox {
+  const program = compile(`define animation.unbox {
   keyframes {
-    from { opacity = "0"; display = "block" }
-    to { opacity = "0"; display = "${display}" }
+    (from) { opacity = "0", display = "block" }
+    (to) { opacity = "0", display = "${display}" }
   }
-  timing { duration = "6s"; fill = "both"; easing = "linear" }
+  timing { duration = "6s", fill = "both", easing = "linear" }
 }
 scene start
   [[hide portrait with unbox]] Gone.
@@ -111,13 +111,13 @@ describe("an authored hide whose display the classifier cannot resolve (#2845)",
   });
 
   test("a hide animating a custom property that feeds display is never answered while the picture shows", async () => {
-    const program = compile(`style portrait { display = "var(--box, block)" }
-animation unbox {
+    const program = compile(`define style.portrait { display = "var(__box, block)" }
+define animation.unbox {
   keyframes {
-    from { opacity = "0"; __box = "block" }
-    to { opacity = "0"; __box = "contents" }
+    (from) { opacity = "0", __box = "block" }
+    (to) { opacity = "0", __box = "contents" }
   }
-  timing { duration = "6s"; fill = "both"; easing = "linear" }
+  timing { duration = "6s", fill = "both", easing = "linear" }
 }
 scene start
   [[hide portrait with unbox]] Gone.

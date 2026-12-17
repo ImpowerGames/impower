@@ -5,21 +5,21 @@ import type { Instructions } from "../../src/game/core/types/Instructions";
 import { compileSrc } from "../harness/startingValuesGame";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 
-const DEFS = `define raffles as character with
+const DEFS = `define character.raffles {
   name = "RAFFLES"
   aliases = { "???" }
-end
+}
 
-define bunny as character with
+define character.bunny {
   name = "BUNNY"
   aliases = { "???" }
-end
+}
 
-define raffles as synth with
+define synth.raffles {
   pitch = {
     frequency = 340
   }
-end
+}
 
 layout main {
   textbox {
@@ -137,9 +137,9 @@ const speakerShown = (game: any) => {
 };
 
 const STYLED_CUE = `${DEFS}
-define a as image with
+define image.a {
   src = "https://example.com/a.png"
-end
+}
 
 -> start
 

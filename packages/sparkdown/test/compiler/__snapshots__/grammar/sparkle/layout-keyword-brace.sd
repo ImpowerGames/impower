@@ -1,5 +1,5 @@
 layout title in menu as base {
-  column #child-gap=16 {
+  column #child_gap=16 {
     text "My Game"
     button "Play" @click=start
     if visible then

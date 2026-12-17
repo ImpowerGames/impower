@@ -6,9 +6,9 @@ import { compileProject } from "./completionHarness";
 const URI = "file:///proj/main.sd";
 
 const SCENE = `
-define bunny as character with
+define character.bunny {
   name = "BUNNY"
-end
+}
 
 scene start
   BUNNY [left]: Hi.

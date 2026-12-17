@@ -14,37 +14,37 @@ const ART = {
   ),
 } as any;
 
-const speech = (name: string, peak: string, extra = "", head = `morph ${name} {`) => `${head}
-  blend = cut
+const speech = (name: string, peak: string, extra = "", head = `define morph.${name} {`) => `${head}
+  blend = "cut"
 ${extra}  keyframes {
-    from {
+    (from) {
       mouth {
-        state = closed
+        state = "closed"
       }
     }
-    50% {
+    (50%) {
       mouth {
-        state = ${peak}
+        state = "${peak}"
       }
     }
-    to {
+    (to) {
       mouth {
-        state = closed
+        state = "closed"
       }
     }
   }
   timing {
-    trigger = speech
+    trigger = "speech"
     duration = 0.16
   }
 }
 `;
 
 const TALK = speech("talk", "open", "  default = true\n");
-const GRITTED = speech("talk_gritted", "teeth", "", "morph talk_gritted as talk {");
-const MORPHS = `define mia as character with
+const GRITTED = speech("talk_gritted", "teeth", "", "define morph.talk_gritted as talk {");
+const MORPHS = `define character.mia {
   name = "MIA"
-end
+}
 
 ${blinkScript()}
 ${TALK}

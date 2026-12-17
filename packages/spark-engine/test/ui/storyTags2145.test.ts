@@ -29,9 +29,9 @@ const runs = (beat: Instructions, target: string): Run[] => {
 const actionRuns = async (body: string, values?: string) =>
   runs((await renderedBeat(script(body, values))).beat, "action");
 
-const MIA = `define mia as character with
+const MIA = `define character.mia {
   name = "MIA"
-end
+}
 `;
 
 async function spokenBeat(line: string): Promise<Instructions> {
@@ -151,7 +151,7 @@ describe("a tag's style split inside zero-delay text adds no pause, tone or beep
   });
 
   test("a look tag on a narration line with no letter pause", async () => {
-    const zero = "define action as typewriter with\n  letter_pause = 0\nend\n";
+    const zero = "define typewriter.action {\n  letter_pause = 0\n}\n";
     const beatOf = async (body: string) =>
       (await renderedBeat(script(body, `${zero}store x = "plain"\n`))).beat;
     const tagged = await beatOf("Hello <b>there</b> my <i>good</i> friend");

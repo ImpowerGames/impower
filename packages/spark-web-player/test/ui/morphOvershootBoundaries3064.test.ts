@@ -21,9 +21,9 @@ afterEach(() => {
 });
 
 async function start(easing: string, options: { appear?: boolean; poses?: number } = {}) {
-  const timing = options.appear ? "duration = 1" : "trigger = change\n    duration = 0.5";
+  const timing = options.appear ? "duration = 1" : "trigger = \"change\"\n    duration = 0.5";
   const frames = options.appear
-    ? "\n  keyframes {\n    0% {\n      mouth {\n        state = smile\n      }\n    }\n    100% {\n      mouth {\n        state = frown\n      }\n    }\n  }"
+    ? "\n  keyframes {\n    (0%) {\n      mouth {\n        state = \"smile\"\n      }\n    }\n    (100%) {\n      mouth {\n        state = \"frown\"\n      }\n    }\n  }"
     : "";
   const lines = options.appear ? "  [[show portrait mia]]\n  Mia waits." : [
     "  [[show portrait mia:mouth.smile]]\n  Mia smiles.",
@@ -31,8 +31,8 @@ async function start(easing: string, options: { appear?: boolean; poses?: number
     "  [[show portrait mia:mouth.smile]]\n  Mia smiles.",
     "  [[show portrait mia:mouth.frown]]\n  Mia frowns.",
   ].join("\n");
-  const source = 'morph mouth_motion {\n  method = match\n  timing {\n    ' + timing + '\n    easing = ' + easing +
-    '\n  }' + frames + '\n}\n\nscene start\n' + lines + '\nend\n';
+  const source = 'define morph.mouth_motion {\n  method = "match"\n  timing {\n    ' + timing + '\n    easing = "' + easing +
+    '"\n  }' + frames + '\n}\n\nscene start\n' + lines + '\nend\n';
   const h = createDOMHarness(source, 0, { files });
   restoreLayout = layOutPictures(h.overlay.ownerDocument);
   const playback = MorphPlayback.for(h.overlay);
