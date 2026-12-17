@@ -158,7 +158,7 @@ describe("selector parts complete inside a parenthesised key (I-3303)", () => {
   });
 
   it("`(@` offers states", () => {
-    expect(labels("define style.card {\n  (@|\n}\n")).toEqual(expect.arrayContaining(["@hovered", "@focused"]));
+    expect(labels("define style.card {\n  (@|\n}\n")).toEqual(expect.arrayContaining(["@show", "@hide", "@showing(…)", "@latest"]));
   });
 
   it("a state chosen inside `(` closes the rule, and before a written `)` it is inserted alone", () => {
@@ -636,12 +636,10 @@ describe("morph completion reads a define-form parent's trigger (I-3303)", () =>
       .filter((label) => label === "offset" || label === "state")
       .sort();
 
-  it("a child of a change-triggered parent is offered the parent's keyframe fields", () => {
-    const define = offered(
-      ["define morph.base {", '  timing { trigger = "change" }', "}"],
-      ["define morph.child as base {", "  keyframes {", "    {", "      |", "    }", "  }", "}"],
-    );
-    expect(define).toEqual(["offset", "state"]);
+  it("a child's keyframe fields follow its parent's trigger", () => {
+    const child = ["define morph.child as base {", "  keyframes {", "    {", "      |", "    }", "  }", "}"];
+    expect(offered(["define morph.base {", '  timing { trigger = "change" }', "}"], child)).toEqual([]);
+    expect(offered(["define morph.base {", "}"], child)).toEqual(["offset"]);
   });
 });
 

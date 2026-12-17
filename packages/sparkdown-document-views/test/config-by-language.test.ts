@@ -202,8 +202,6 @@ describe("Enter after a block header agrees with VS Code, which reads the cursor
   });
 
   const LUAU_BODY_HEADERS: [header: string, body: string][] = [
-    ["define Hero with", "  x = 1"],
-    ["define companion as character with", "  x = 1"],
     ["function f()", "  return 1"],
   ];
 

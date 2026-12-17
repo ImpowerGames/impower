@@ -25,7 +25,12 @@ function errorsOf(compiler: SparkdownCompiler): string[] {
 
 const errors = (text: string) => errorsOf(newCompiler(text));
 
-const official = (body: string) => officialErrorList(`do\n${body}end\n`);
+const official = (body: string) => {
+  const closer = body.split("\n").length;
+  return officialErrorList(`do\n${body}end\n`).map((error) =>
+    error.replace(new RegExp(`^${closer}:0-${closer}:3 (.*)'end'$`), `${closer}:0-${closer}:1 $1'}'`),
+  );
+};
 
 const define = (body: string) => `${HEADER}\n${body}}\n`;
 

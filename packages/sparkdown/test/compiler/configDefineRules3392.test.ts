@@ -67,9 +67,8 @@ const showing = (header: string, key: (selector: string) => string) =>
 const parenthesised = (header: string) => showing(header, (selector) => `(${selector})`);
 
 describe("a refused `@showing` key far below its define's header follows the header's kind (I-3392)", () => {
-  test("the key is refused where the keyword form refuses it", () => {
+  test("the key is refused in a style define", () => {
     expect(reportsOf(compilerFor(parenthesised("define style.card")), "showing-position")).toEqual(["405:10-405:23"]);
-    expect(reportsOf(compilerFor(showing("style card", (selector) => selector)), "showing-position")).toEqual(["405:9-405:22"]);
   });
 
   test("a style define retyped as a character define withdraws the report", () => {

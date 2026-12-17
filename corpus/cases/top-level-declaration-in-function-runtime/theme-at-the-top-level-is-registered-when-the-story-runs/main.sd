@@ -1,4 +1,4 @@
-theme dusk {
+define theme.dusk {
   g = 7
 }
 function f()

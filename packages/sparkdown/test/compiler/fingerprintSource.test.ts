@@ -84,6 +84,10 @@ const STRINGS: [string, string][] = [
     'define style.card {\n  (@click="a  b") {\n  }\n}',
     'define style.card {\n  (@click="a b") {\n  }\n}',
   ],
+  [
+    'define style.card {\n  (@is(@click="a  b")) {\n  }\n}',
+    'define style.card {\n  (@is(@click="a b")) {\n  }\n}',
+  ],
   ["& s = 'a  b'", "& s = 'a b'"],
   ["& s = [[a  b]]", "& s = [[a b]]"],
   ["& s = `a {x}  b`", "& s = `a {x} b`"],

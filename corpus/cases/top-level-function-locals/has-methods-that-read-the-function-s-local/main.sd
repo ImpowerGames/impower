@@ -3,11 +3,11 @@ function outer(v)
   function foo()
     return a
   end
-  define thing with
+  define thing {
     function get()
       return a
     end
-  end
+  }
   return thing.get()
 end
 scene start

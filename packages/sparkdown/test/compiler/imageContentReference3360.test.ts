@@ -132,11 +132,6 @@ describe("an image element's content names a picture (#3360)", () => {
     expect(missing(source)).toEqual([{ message: "Cannot find image named `ui_box`", line: 2, text: "ui_box" }]);
   });
 
-  test("content on a continuation line in an indented body records the reference of the image element it continues", () => {
-    const source = lines("component card", "  image #width=100", '    "ui_box"', "end", "scene start", "end");
-    expect(reads(source, '"ui_box"')).toEqual([picture("ui_box")]);
-  });
-
   test("content after several continuation lines records the reference of the image element they continue", () => {
     const source = lines("component card {", "  image #width=100", "    #height=50", '    "ui_box"', "}", "scene start", "end");
     expect(reads(source, '"ui_box"')).toEqual([picture("ui_box")]);

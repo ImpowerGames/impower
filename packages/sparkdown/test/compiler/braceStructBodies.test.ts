@@ -306,29 +306,6 @@ describe("a brace body lowers to the struct of its multiline blocks", () => {
       expect.arrayContaining(["&[data-label='a;b']", "> text"]),
     );
     expect(errorsOf(single)).toEqual([]);
-    for (const type of ["theme", "style"] as const) {
-      const quotedKey = `${type} t {
-  "quoted key" { v = 1 }
-  "other" = { w = 2 }
-}
-`;
-      const quotedKeyMultiline = `${type} t {
-  "quoted key" {
-    v = 1
-  }
-  "other" {
-    w = 2
-  }
-}
-`;
-      expect(structOf(quotedKey, type, "t"), type).toEqual(
-        structOf(quotedKeyMultiline, type, "t"),
-      );
-      expect(Object.keys(structOf(quotedKey, type, "t")), type).toEqual(
-        expect.arrayContaining(['"quoted key"', '"other"']),
-      );
-      expect(errorsOf(quotedKey), type).toEqual([]);
-    }
   });
 
   test("a block may open after a `;` on a body line", () => {
@@ -370,21 +347,6 @@ describe("a brace body lowers to the struct of its multiline blocks", () => {
 });
 
 describe("block spellings", () => {
-  test.each(["theme", "style"] as const)("%s bare list values preserve embedded colons", (type) => {
-    const source = `${type} t {
-links {
-https://example.com
-12:30
-asset:icon
-}
-}
-`;
-    expect(errorsOf(source)).toEqual([]);
-    expect(structOf(source, type, "t").links).toEqual([
-      "https://example.com", "12:30", "asset:icon",
-    ]);
-  });
-
   test("`header = { … }` lowers like `header { … }`", () => {
     const withEquals = structOf(
       `define animation.a {

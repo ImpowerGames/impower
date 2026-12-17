@@ -24,7 +24,12 @@ function errorsOf(compiler: SparkdownCompiler): string[] {
 
 const errors = (text: string) => errorsOf(newCompiler(text));
 
-const official = (body: string) => officialErrorList(`do\n${body}end\n`);
+const official = (body: string) => {
+  const closer = body.split("\n").length;
+  return officialErrorList(`do\n${body}end\n`).map((error) =>
+    error.replace(new RegExp(`^${closer}:0-${closer}:3 (.*)'end'$`), `${closer}:0-${closer}:1 $1'}'`),
+  );
+};
 
 const define = (body: string) => `define X {\n${body}}\nscene start\nend\n`;
 
@@ -60,7 +65,6 @@ const BODIES: string[] = [
   "  y = (1 +)\n",
   "  y = print(1 +)\n  z = 2\n",
   "  y = print(1, 2\n",
-  "  y = {1, 2\n",
   "  y = print(1,\n    2 3)\n",
   "  y = 1 +\n    print(2 3)\n",
   "  y = `a {1 2}`\n",
@@ -77,6 +81,12 @@ describe("a define body property reports every Luau error of its value once (I-1
       expectIncrementalEqualsCold(text);
     });
   }
+
+  test("an unclosed table value takes the define's `}`, and the define reports its missing `}`", () => {
+    const text = define("  y = {1, 2\n");
+    expect(errors(text)).toEqual([expect.stringMatching(/^0:0-0:10 This define is missing its closing `}`/)]);
+    expectIncrementalEqualsCold(text);
+  });
 
   test("a property followed by a call on its line reports its value's error once", () => {
     const body = "  y = print(1 2); print(3 4)\n";

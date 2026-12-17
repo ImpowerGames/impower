@@ -132,18 +132,25 @@ describe("the selector writer maps underscore attribute and state names (#3302)"
     expect(getCSSSelector("#data_ui_handler=open_menu", BREAKPOINTS)).toBe("[data-ui-handler=open_menu]");
   });
 
-  test("underscore state names are known states with their hyphen spelling's arguments", () => {
-    for (const [underscore, hyphen] of [
-      ["focus_visible", "focus-visible"],
-      ["nth_child", "nth-child"],
-      ["first_of_type", "first-of-type"],
-      ["host_context", "host-context"],
-      ["screen_size", "screen-size"],
-      ["starting_style", "starting-style"],
-    ]) {
-      expect(WRITTEN_SELECTOR_STATES.has(underscore!), underscore).toBe(true);
-      expect(selectorStateArguments(underscore!), underscore).toBe(selectorStateArguments(hyphen!));
-      expect(isAtRuleState(underscore!), underscore).toBe(isAtRuleState(hyphen!));
+  test("underscore state names are known states with their arguments", () => {
+    for (const [underscore, args, atRule] of [
+      ["focus_visible", "none", false],
+      ["nth_child", "required", false],
+      ["first_of_type", "none", false],
+      ["host_context", "required", false],
+      ["screen_size", "required", true],
+      ["starting_style", "optional", true],
+    ] as const) {
+      expect(WRITTEN_SELECTOR_STATES.has(underscore), underscore).toBe(true);
+      expect(selectorStateArguments(underscore), underscore).toBe(args);
+      expect(isAtRuleState(underscore), underscore).toBe(atRule);
+    }
+  });
+
+  test("a hyphenated state that only spelled an underscore state is not a known state", () => {
+    for (const hyphen of ["screen-size", "container-size", "starting-style"]) {
+      expect(WRITTEN_SELECTOR_STATES.has(hyphen), hyphen).toBe(false);
+      expect(isAtRuleState(hyphen), hyphen).toBe(false);
     }
   });
 });

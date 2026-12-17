@@ -8,8 +8,7 @@ sparkdown [0..198]
  │   │   ├─ LuauDefine_begin_c3 [6..7]
  │   │   │   └─ LuauDefine_begin_c3 [6..7]
  │   │   │       └─ OptionalWhitespace [6..7]: " "
- │   │   ├─ LuauDefine_begin_c9 7
- │   │   ├─ LuauDefine_begin_c12 [7..20]
+ │   │   ├─ LuauDefine_begin_c7 [7..20]
  │   │   │   └─ LuauDefineNameAndInheritance [7..20]
  │   │   │       ├─ LuauDefineNameAndInheritance_begin [7..19]
  │   │   │       │   └─ LuauDefineNameAndInheritance_begin_c1 [7..19]
@@ -22,10 +21,8 @@ sparkdown [0..198]
  │   │   │       ├─ LuauDefineNameAndInheritance_content [19..20]
  │   │   │       │   └─ ExtraWhitespace [19..20]: " "
  │   │   │       └─ LuauDefineNameAndInheritance_end 20
- │   │   │           ├─ LuauDefineNameAndInheritance_end_c1 20
- │   │   │           └─ LuauDefineNameAndInheritance_end_c2 20
- │   │   ├─ LuauDefine_begin_c13 20
- │   │   └─ LuauDefine_begin_c14 20
+ │   │   ├─ LuauDefine_begin_c8 20
+ │   │   └─ LuauDefine_begin_c9 20
  │   ├─ LuauDefine_content [20..197]
  │   │   └─ LuauDefineBody [20..197]
  │   │       ├─ LuauDefineBody_begin [20..21]
@@ -97,12 +94,12 @@ sparkdown [0..198]
  │   │       │   ├─ Newline [59..60]: "\n"
  │   │       │   ├─ LuauMethodDefinition [60..108]
  │   │       │   │   ├─ LuauMethodDefinition_begin [60..65]
- │   │       │   │   │   ├─ LuauMethodDefinition_begin_c3 [60..62]
+ │   │       │   │   │   ├─ LuauMethodDefinition_begin_c2 [60..62]
  │   │       │   │   │   │   └─ OptionalWhitespace [60..62]: "  "
- │   │       │   │   │   ├─ LuauMethodDefinition_begin_c6 [62..65]
+ │   │       │   │   │   ├─ LuauMethodDefinition_begin_c5 [62..65]
  │   │       │   │   │   │   └─ LuauFunctionName [62..65]: "fly"
- │   │       │   │   │   └─ LuauMethodDefinition_begin_c7 65
- │   │       │   │   │       └─ LuauMethodDefinition_begin_c7 65
+ │   │       │   │   │   └─ LuauMethodDefinition_begin_c6 65
+ │   │       │   │   │       └─ LuauMethodDefinition_begin_c6 65
  │   │       │   │   │           └─ OptionalWhitespace 65
  │   │       │   │   ├─ LuauMethodDefinition_content [65..103]
  │   │       │   │   │   ├─ LuauFunctionParameters [65..67]
@@ -164,12 +161,12 @@ sparkdown [0..198]
  │   │       │   ├─ Newline [108..109]: "\n"
  │   │       │   ├─ LuauMethodDefinition [109..195]
  │   │       │   │   ├─ LuauMethodDefinition_begin [109..115]
- │   │       │   │   │   ├─ LuauMethodDefinition_begin_c3 [109..111]
+ │   │       │   │   │   ├─ LuauMethodDefinition_begin_c2 [109..111]
  │   │       │   │   │   │   └─ OptionalWhitespace [109..111]: "  "
- │   │       │   │   │   ├─ LuauMethodDefinition_begin_c6 [111..115]
+ │   │       │   │   │   ├─ LuauMethodDefinition_begin_c5 [111..115]
  │   │       │   │   │   │   └─ LuauFunctionName [111..115]: "swim"
- │   │       │   │   │   └─ LuauMethodDefinition_begin_c7 115
- │   │       │   │   │       └─ LuauMethodDefinition_begin_c7 115
+ │   │       │   │   │   └─ LuauMethodDefinition_begin_c6 115
+ │   │       │   │   │       └─ LuauMethodDefinition_begin_c6 115
  │   │       │   │   │           └─ OptionalWhitespace 115
  │   │       │   │   ├─ LuauMethodDefinition_content [115..190]
  │   │       │   │   │   ├─ LuauFunctionParameters [115..117]
@@ -280,7 +277,5 @@ sparkdown [0..198]
  │   │           └─ LuauDefineBody_end_c1 [196..197]
  │   │               └─ LuauStructBlockClose [196..197]: "}"
  │   └─ LuauDefine_end 197
- │       ├─ LuauDefine_end_c1 197
- │       ├─ LuauDefine_end_c2 197
- │       └─ LuauDefine_end_c3 197
+ │       └─ LuauDefine_end_c1 197
  └─ Newline [197..198]: "\n"

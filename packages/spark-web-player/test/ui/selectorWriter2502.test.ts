@@ -38,15 +38,15 @@ describe("the player's selector writer (#2502)", () => {
   });
 
   it("anchors every state alternative of a nested rule to its element", () => {
-    expect(anchorSelfTargeted(write("@hover, @focus-visible"))).toBe("&:hover, &:focus-visible");
+    expect(anchorSelfTargeted(write("@hover, @focus_visible"))).toBe("&:hover, &:focus-visible");
   });
 
   it("selects the elements a standard state names", () => {
     const list = document.createElement("div");
     list.innerHTML = '<div class="card"></div><div class="card"></div><div class="card"></div>';
     const cards = [...list.children];
-    expect(cards.map((e) => e.matches(write("card @first-child")))).toEqual([true, false, false]);
-    expect(cards.map((e) => e.matches(write("card @nth-child(2n)")))).toEqual([false, true, false]);
+    expect(cards.map((e) => e.matches(write("card @first_child")))).toEqual([true, false, false]);
+    expect(cards.map((e) => e.matches(write("card @nth_child(2n)")))).toEqual([false, true, false]);
     expect(cards.map((e) => e.matches(write("card @last-of-type")))).toEqual([false, false, true]);
   });
 
