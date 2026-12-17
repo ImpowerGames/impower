@@ -147,8 +147,8 @@ variables:
   LUAU_NOT_PARENTHESIS_CLOSER: (?:{{LUAU_CLOSER}}|[\]}])
   LUAU_NOT_SQUARE_BRACKET_CLOSER: (?:{{LUAU_CLOSER}}|[)}])
   LUAU_NOT_BRACE_CLOSER: (?:{{LUAU_CLOSER}}|[)\]])
-  # lookaround: a define's brace body ends before an `end`, `)` or `]` it did not open, which the block or bracket around a define left without its `}` takes; the rival is the body's `LuauStrayCloser`, which reads a stray `else`, `elseif` or `until` in the body as a define written with `with` reads it, so the body reports that token and keeps its own `}`.
-  LUAU_DEFINE_BODY_FOREIGN_CLOSER: (?:end{{LUAU_NAME_END}}|[)\]])
+  # lookaround: a define's brace body ends before an `end`, `)` or `]` it did not open, which the block or bracket around a define left without its `}` takes; the rival is the body's `LuauStrayCloser`, which reads a stray `else`, `elseif` or `until` in the body as a define written with `with` reads it, so the body reports that token and keeps its own `}`. An `end` that a letter outside ASCII continues is a key (`endé = 2`, LUAU_DEFINE_LETTER_KEY), which the ASCII name end alone would leave the body to end before.
+  LUAU_DEFINE_BODY_FOREIGN_CLOSER: (?:end{{LUAU_NAME_END}}(?!\p{L})|[)\]])
   LUAU_NOT_TYPE_PARENTHESIS_CLOSER: (?:[\]}]|{{LUAU_TYPE_GENERIC_CLOSER}})
   LUAU_NOT_TYPE_SQUARE_BRACKET_CLOSER: (?:[)}]|{{LUAU_TYPE_GENERIC_CLOSER}})
   LUAU_NOT_TYPE_BRACE_CLOSER: (?:[)\]]|{{LUAU_TYPE_GENERIC_CLOSER}})
@@ -442,9 +442,13 @@ variables:
   LUAU_DEFINE_KEY_OPERATOR: (?:{{LUAU_SINGLE_EQUALS}}|{{LUAU_DEFINE_KEY_COLON}})
   # lookaround: LuauDefine ends at a closer, and LuauRepeatLoop and the
   # other blocks a reserved word begins read any word not before a lone `=`.
-  LUAU_DEFINE_KEYWORD_KEY: (?:(?!{{LUAU_CLOSER}})(?:{{LUAU_KEYWORD}}|{{LUAU_SCOPE_MODIFIERS}}|{{LUAU_ACCESS_MODIFIERS}}|{{LUAU_DEFINE_LETTER_KEY}})(?={{WS}}*{{LUAU_DEFINE_KEY_OPERATOR}}))
-  # lookaround: a define key is a name of letters, digits and underscores in any script (`名 = 2`), as a struct key is; one with a letter outside ASCII is no Luau name, so LuauVariableAssignment cannot read it and LUAU_DEFINE_KEYWORD_KEY takes it whole. The rival is LuauUnreadCharacter, which reads such a letter as text nothing declares; the ahead lookaround requires a letter outside ASCII so an ASCII name stays with LuauVariableAssignment.
-  LUAU_DEFINE_LETTER_KEY: (?:(?=[0-9_\p{L}]*[^\x00-\x7F])[_\p{L}][0-9_\p{L}]*(?![0-9_\p{L}]))
+  LUAU_DEFINE_KEYWORD_KEY: (?:(?:{{LUAU_DEFINE_RESERVED_KEY}}|{{LUAU_DEFINE_LETTER_KEY}})(?={{WS}}*{{LUAU_DEFINE_KEY_OPERATOR}}))
+  # lookaround: as for LUAU_DEFINE_KEYWORD_KEY, a reserved word is a key only when it is not a closer, which LuauDefine and the blocks around it end at.
+  LUAU_DEFINE_RESERVED_KEY: (?:(?!{{LUAU_CLOSER}})(?:{{LUAU_KEYWORD}}|{{LUAU_SCOPE_MODIFIERS}}|{{LUAU_ACCESS_MODIFIERS}}))
+  # lookaround: a define key is a name of letters, digits and underscores in any script (`名 = 2`), as a struct key is; one with a letter outside ASCII is no Luau name, so LuauVariableAssignment cannot read it and LUAU_DEFINE_KEYWORD_KEY takes it whole, outside LUAU_DEFINE_RESERVED_KEY's closer guard, since a closer's ASCII name end would otherwise refuse `elseé` at its `else`. The rival is LuauUnreadCharacter, which reads such a letter as text nothing declares. The ahead lookaround requires a letter outside ASCII within the name (LUAU_NON_ASCII_LETTER), so an ASCII name stays with LuauVariableAssignment, and the behind lookaround starts the key only at the start of its name, so no key opens inside a longer word.
+  LUAU_DEFINE_LETTER_KEY: (?:(?<![0-9_\p{L}])(?=[0-9_\p{L}]*{{LUAU_NON_ASCII_LETTER}})[_\p{L}][0-9_\p{L}]*(?![0-9_\p{L}]))
+  # lookaround: a letter outside ASCII; the rival is a non-ASCII space or symbol, which LUAU_DEFINE_LETTER_KEY must not count as the letter that takes a name from LuauVariableAssignment.
+  LUAU_NON_ASCII_LETTER: (?:(?![\x00-\x7F])\p{L})
   # lookaround: a modifier before a lone `=`, or the `:` written in its place, is the key LUAU_DEFINE_KEYWORD_KEY reads.
   LUAU_NOT_BEFORE_DEFINE_KEY_OPERATOR: (?!{{WS}}*{{LUAU_DEFINE_KEY_OPERATOR}})
   # lookaround: without a key read, LuauPropertyDefinition needs a name or a
@@ -788,7 +792,8 @@ variables:
   LUAU_PAREN_KEY_LEVEL_2: \((?:{{LUAU_PAREN_KEY_CHAR}}|{{LUAU_PAREN_KEY_LEVEL_3}})*\)
   LUAU_PAREN_KEY_LEVEL_3: \((?:{{LUAU_PAREN_KEY_CHAR}}|{{LUAU_PAREN_KEY_LEVEL_4}})*\)
   LUAU_PAREN_KEY_LEVEL_4: \({{LUAU_PAREN_KEY_CHAR}}*\)
-  LUAU_PAREN_KEY_CHAR: (?:'[^'\r\n]*'|"[^"\r\n]*"|[^()\r\n])
+  # lookaround: a quote is read as a quoted string when its line closes it and as a plain character when it does not, so the alternatives never match at the same place and a key the line does not finish fails in linear time. The rival is LuauDefineParenKey's closing `)`, which a quoted `)` (`style(--label: 'width: sm )')`) would otherwise end the key at; reading every quote as a possible plain character as well would let LuauPropertyDefinition's begin retry each split of the quotes before failing.
+  LUAU_PAREN_KEY_CHAR: (?:'[^'\r\n]*'|'(?![^'\r\n]*')|"[^"\r\n]*"|"(?![^"\r\n]*")|[^()'"\r\n])
   LUAU_DEFINE_KEY_VALUE_START: (?:{{LUAU_ASSIGNMENT_OPERATORS}}|[{])
   LUAU_DEFINE_HEADER_TAIL_PART: (?:{{LUAU_DEFINE_HEADER_AS_CLAUSE}}|{{WS}})
   LUAU_DEFINE_HEADER_AS_CLAUSE: (?:as{{LUAU_NAME_END}}{{WS}}*{{LUAU_INHERITANCE_PARENT_NAME}})
@@ -1441,13 +1446,14 @@ repository:
   # lookahead, it would take every key. The token after the key decides, as
   # the brace in `LuauStructBlock`'s begin does.
   LuauDefineBlockAssignment:
-    begin: ({{LUAU_IDENTIFIER}}|\[[^\]\r\n]*\]|{{LUAU_DEFINE_PAREN_KEY}})({{WS}}*)(?=[{])
+    begin: ({{LUAU_IDENTIFIER}}|{{LUAU_DEFINE_LETTER_KEY}}|\[[^\]\r\n]*\]|{{LUAU_DEFINE_PAREN_KEY}})({{WS}}*)(?=[{])
     beginCaptures:
       1:
         patterns:
           - { include: "#LuauDefineParenKey" }
           - { include: "#LuauTableIndexDeclaration" }
           - { include: "#LuauVariableName" }
+          - { include: "#LuauDefineKeywordKey" }
       2:
         patterns:
           - { include: "#OptionalWhitespace" }
@@ -1629,7 +1635,7 @@ repository:
           - { include: "#LuauDefineParentName" }
 
   LuauPropertyDefinition:
-    begin: ({{WS}}*)((?:({{LUAU_SCOPE_MODIFIERS}}|{{LUAU_ACCESS_MODIFIERS}}){{LUAU_NOT_BEFORE_DEFINE_KEY_OPERATOR}}({{WS}}*))?({{LUAU_DEFINE_KEYWORD_KEY}})?)(?=(?:{{LUAU_IDENTIFIER}}|\[[^\]\r\n]*\]){{WS}}*{{LUAU_DEFINE_KEY_VALUE_START}}|\[[^\]\r\n]*\]{{WS}}*{{LUAU_DEFINE_KEY_COLON}}|{{LUAU_AFTER_DEFINE_KEYWORD_KEY}}|{{LUAU_DEFINE_COLON_KEY}}|{{LUAU_DEFINE_PAREN_KEY_FIELD}})
+    begin: ({{WS}}*)((?:({{LUAU_SCOPE_MODIFIERS}}|{{LUAU_ACCESS_MODIFIERS}}){{LUAU_NOT_BEFORE_DEFINE_KEY_OPERATOR}}({{WS}}*))?({{LUAU_DEFINE_KEYWORD_KEY}})?)(?=(?:{{LUAU_IDENTIFIER}}|{{LUAU_DEFINE_LETTER_KEY}}|\[[^\]\r\n]*\]){{WS}}*{{LUAU_DEFINE_KEY_VALUE_START}}|\[[^\]\r\n]*\]{{WS}}*{{LUAU_DEFINE_KEY_COLON}}|{{LUAU_AFTER_DEFINE_KEYWORD_KEY}}|{{LUAU_DEFINE_COLON_KEY}}|{{LUAU_DEFINE_PAREN_KEY_FIELD}})
     beginCaptures:
       1:
         patterns:
