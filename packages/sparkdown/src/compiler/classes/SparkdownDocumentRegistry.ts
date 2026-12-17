@@ -543,16 +543,14 @@ export class SparkdownDocumentRegistry {
       td.text.replace(NEWLINE_REGEX, "\n"),
     );
     this._syncedDocuments.set(td.uri, syncedDocument);
+    const state = this.getDocumentState(td.uri);
+    state.onDemand = options?.onDemand ? new Set(options.onDemand) : undefined;
     if (options?.defer) {
-      const state = this.getDocumentState(td.uri);
       state.tree = undefined;
       state.treeFragments = undefined;
       state.treeVersion = undefined;
       state.text = undefined;
       return true;
-    }
-    if (options?.onDemand) {
-      this.getDocumentState(td.uri).onDemand = new Set(options.onDemand);
     }
     const parsed = options?.parsed;
     this.updateSyntaxTree(

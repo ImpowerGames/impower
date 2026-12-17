@@ -5,6 +5,7 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import BUILTINS from "../../src/compiler/builtins/builtins.sd?raw";
 import { SparkdownCombinedAnnotator } from "../../src/compiler/classes/SparkdownCombinedAnnotator";
 import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+import { SparkdownDocumentRegistry } from "../../src/compiler/classes/SparkdownDocumentRegistry";
 import { createSparkdownParser } from "../../src/compiler/utils/createSparkdownParser";
 
 const PRELUDE_URI = "file:///__builtins__.sd";
@@ -83,5 +84,21 @@ describe("the seeded story's builtins (I-3591)", () => {
     expect(program.chunks == null).toBe(false);
     expect(parsedLengths).not.toContain(BUILTINS.replace(/\r\n|\r/g, "\n").length);
     expect(annotated).toEqual([["compilations", "declarations", "implicits"]]);
+  });
+
+  test("a document set again without on-demand annotators annotates with all of them", () => {
+    const registry = new SparkdownDocumentRegistry(["implicits", "references", "declarations"]);
+    const uri = "file:///on-demand.sd";
+    const document = (text: string, version: number) => ({ textDocument: { uri, languageId: "sparkdown", version, text } });
+    const annotated: string[][] = [];
+    const create = SparkdownCombinedAnnotator.prototype.create;
+    vi.spyOn(SparkdownCombinedAnnotator.prototype, "create").mockImplementation(function (this: SparkdownCombinedAnnotator, tree, text, keys, at) {
+      if (at === uri) annotated.push([...(keys ?? [])].sort());
+      return create.call(this, tree, text, keys, at);
+    });
+    registry.set(document("store a = 1\n", 1), { onDemand: ["references"] });
+    registry.set(document("store a = 2\n", 2), { defer: true });
+    registry.tree(uri);
+    expect(annotated).toEqual([["declarations", "implicits"], ["declarations", "implicits", "references"]]);
   });
 });

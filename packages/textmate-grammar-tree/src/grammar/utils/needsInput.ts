@@ -242,7 +242,10 @@ class ExtentReader {
   }
 }
 
-export const needsInput = (source: string): boolean => {
+export const needsInput = (source: string, flags: string): boolean => {
+  if (!flags.includes("u") || flags.includes("v")) {
+    return false;
+  }
   const reader = new ExtentReader(source);
   try {
     const extent = reader.alternation();

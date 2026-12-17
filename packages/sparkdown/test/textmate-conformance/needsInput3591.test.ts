@@ -44,7 +44,27 @@ describe("needsInput (I-3591)", () => {
     ["(?i)a", false],
     ["a{", false],
   ])("%s needs input: %s", (pattern, expected) => {
-    expect(needsInput(pattern)).toBe(expected);
+    expect(needsInput(pattern, "muy")).toBe(expected);
+  });
+
+  test.each([
+    ["\\x?|", "my"],
+    ["\\c|", "my"],
+    ["\\u0|a?", "my"],
+    ["a", "my"],
+    ["[\\q{}]", "mvy"],
+    ["[\\q{|a}]", "mvy"],
+    ["a", "mvy"],
+  ])("%s with flags %s is tried at line ends", (pattern, flags) => {
+    expect(needsInput(pattern, flags)).toBe(false);
+  });
+
+  test.each([
+    ["\\x?|", "muy"],
+    ["\\c|", "muy"],
+    ["\\u0|a?", "muy"],
+  ])("%s with flags %s does not compile and is tried at line ends", (pattern, flags) => {
+    expect(new RegExpMatcher(pattern, flags).needsInput).toBe(false);
   });
 
   test("no sparkdown rule judged to need a character matches at the end of a line", () => {

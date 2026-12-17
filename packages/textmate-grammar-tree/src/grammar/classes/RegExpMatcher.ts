@@ -429,7 +429,7 @@ export class RegExpMatcher implements Matcher {
 
   get needsInput(): boolean {
     return (this.needs ??=
-      needsInput(this._pattern) && this.regexp !== undefined);
+      needsInput(this._pattern, this._flags) && this.regexp !== undefined);
   }
 
   private anchored: boolean | undefined;
