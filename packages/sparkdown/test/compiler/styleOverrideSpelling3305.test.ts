@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
+import { inheritDefaults } from "../../src/compiler/context/inheritDefaults";
 
 function context(text: string): Record<string, Record<string, any>> {
   const uri = "file://proj/main.sd";
@@ -46,7 +47,7 @@ describe("a restyled builtin takes the author's property whichever way it is spe
   });
 
   test("an empty key inherits like any other", () => {
-    expect(new SparkdownCompiler().inheritDefaults({ "": { a: 1, b: 2 } }, { "": { a: 10 } })).toEqual({ "": { a: 10, b: 2 } });
+    expect(inheritDefaults({ "": { a: 1, b: 2 } }, { "": { a: 10 } })).toEqual({ "": { a: 10, b: 2 } });
   });
 
   test("keys of other kinds are compared as written", { timeout: 60_000 }, () => {
