@@ -111,7 +111,7 @@ describe("asset references in define bodies", () => {
       "}",
     ]);
     expect(missing(program)).toEqual([
-      { message: "Cannot find filteredimage named `missing`", line: 3, from: 25, to: 32 },
+      { message: "Cannot find filteredimage named `missing`", line: 3, from: 24, to: 31 },
     ]);
   });
 
@@ -129,7 +129,7 @@ describe("asset references in define bodies", () => {
     ]);
     expect(missing(program)).toEqual([
       { message: "Cannot find image named `missing`", line: 3, from: 16, to: 23 },
-      { message: "Cannot find layeredimage named `missing`", line: 7, from: 24, to: 31 },
+      { message: "Cannot find layeredimage named `missing`", line: 7, from: 23, to: 30 },
     ]);
   });
 
@@ -145,7 +145,7 @@ describe("asset references in define bodies", () => {
       [asset("backdrop.png")],
     );
     expect(missing(program)).toEqual([
-      { message: "Cannot find filteredimage named `backdrop`", line: 3, from: 25, to: 33 },
+      { message: "Cannot find filteredimage named `backdrop`", line: 3, from: 24, to: 32 },
     ]);
   });
 
@@ -221,7 +221,7 @@ describe("asset references in define bodies", () => {
       [asset("backdrop.png")],
     );
     expect(missing(program)).toEqual([
-      { message: "Cannot find filteredimage named `missing`", line: 2, from: 26, to: 33 },
+      { message: "Cannot find filteredimage named `missing`", line: 2, from: 25, to: 32 },
     ]);
   });
 
@@ -269,7 +269,7 @@ describe("asset references in define bodies", () => {
     expect(edit("Last beat.", "Last beat, edited.")).toEqual([]);
     expect(edit("define filteredimage.warm {", "define filteredimage.warmer {")).toEqual([
       { message: "Cannot find variable named `warm`", line: 7, from: 10, to: 14 },
-      { message: "Cannot find filteredimage named `warm`", line: 11, from: 25, to: 29 },
+      { message: "Cannot find filteredimage named `warm`", line: 11, from: 24, to: 28 },
     ]);
     expect(edit("First beat.", "First beat again.")).toHaveLength(2);
     expect(edit("define filteredimage.warmer {", "define filteredimage.warm {")).toEqual([]);

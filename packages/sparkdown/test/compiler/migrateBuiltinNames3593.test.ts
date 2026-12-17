@@ -320,4 +320,81 @@ describe("migrate-builtin-names (#3593)", () => {
       fs.rmSync(tmp, { recursive: true, force: true });
     }
   });
+
+  it("preserves user asset and morph strings inside config defines and counts edits without duplication", () => {
+    const input = [
+      "define style.banner {",
+      '  image = "top_left"',
+      '  text_color = "sky_40"',
+      "}",
+      "",
+      "define morph.glance {",
+      '  when = { "character_name" }',
+      '  rest = { "look.bottom_right" }',
+      "}",
+    ].join("\n");
+
+    const result = migrateBuiltinNames(input, { group: "all" });
+    expect(result.migrated).toBe(1);
+    expect(result.text).toBe(
+      [
+        "define style.banner {",
+        '  image = "top_left"',
+        '  text_color = "sky40"',
+        "}",
+        "",
+        "define morph.glance {",
+        '  when = { "character_name" }',
+        '  rest = { "look.bottom_right" }',
+        "}",
+      ].join("\n"),
+    );
+  });
+
+  it("rewrites paired style selectors, __theme declarations/overrides, unquoted props, animation_name, and story directives", () => {
+    const input = [
+      "define style.f {",
+      "  (> foldout_label) { opacity = 0.8 }",
+      "  (&:is(table_header, foldout_label)) { opacity = 0.9 }",
+      "  (&:where(#data_display_target~=character_name)) { opacity = 1 }",
+      '  __theme_color_sky_40 = "#fff"',
+      '  animation_name = "tooltip_slide"',
+      "}",
+      "",
+      "layout main {",
+      '  box #__theme_color_sky_40="#ff0000" #text_color=sky_40 #display_target=character_name',
+      "}",
+      "",
+      "scene start",
+      "  [[animate backdrop to bottom_right over 1s with in_out_cubic]]",
+      "end",
+    ].join("\n");
+
+    const result = migrateBuiltinNames(input, { group: "all" });
+    expect(result.text).toBe(
+      [
+        "define style.f {",
+        "  (> foldoutlabel) { opacity = 0.8 }",
+        "  (&:is(tablehead, foldoutlabel)) { opacity = 0.9 }",
+        "  (&:where(#data_display_target~=speakername)) { opacity = 1 }",
+        '  __theme_color_sky40 = "#fff"',
+        '  animation_name = "tooltipin"',
+        "}",
+        "",
+        "layout main {",
+        '  box #__theme_color_sky40="#ff0000" #text_color=sky40 #display_target=speakername',
+        "}",
+        "",
+        "scene start",
+        "  [[animate backdrop to bottomright over 1s with inoutcubic]]",
+        "end",
+      ].join("\n"),
+    );
+
+    const tsInput = 'const s = `scene start\n  [[animate backdrop to bottom_right over 1s with in_out_cubic]]\nend`;';
+    const tsResult = migrateScriptBuiltinNames(tsInput, ts, "scene.test.ts", { group: "ui" });
+    expect(tsResult.text).toBe(
+      'const s = `scene start\n  [[animate backdrop to bottomright over 1s with inoutcubic]]\nend`;',
+    );
+  });
 });

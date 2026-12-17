@@ -60,4 +60,45 @@ describe("lowercase builtin asset define kinds (#3593)", () => {
     expect(context?.[["filtered", "image"].join("_")]).toBeUndefined();
     expect(context?.[["layered", "audio"].join("_")]).toBeUndefined();
   });
+
+  it("rejects the removed underscored asset define kinds with define-kind errors", () => {
+    const oldLayeredImage = ["layered", "image"].join("_");
+    const oldFilteredImage = ["filtered", "image"].join("_");
+    const oldLayeredAudio = ["layered", "audio"].join("_");
+    const program = compile(
+      [
+        "scene start",
+        "  First beat.",
+        "end",
+        "",
+        `define ${oldLayeredImage}.kit {`,
+        "  assets = { image.bg }",
+        "}",
+        "",
+        `define ${oldFilteredImage}.mia@party {`,
+        "  image = image.mia",
+        '  attributes = { "happy" }',
+        "}",
+        "",
+        `define ${oldLayeredAudio}.theme {`,
+        "  assets = { audio.piano }",
+        "}",
+      ],
+      [asset("bg.png", "image"), asset("mia.png", "image"), asset("piano.mp3", "audio")],
+    );
+
+    const diagnostics = program.diagnostics?.[uri] ?? [];
+    const defineKindErrors = diagnostics.filter((d) => d.code === "define-kind");
+    expect(defineKindErrors).toHaveLength(3);
+    const messages = defineKindErrors.map((d) => (typeof d.message === "string" ? d.message : d.message.value));
+    expect(messages.some((m) => m.includes(oldLayeredImage))).toBe(true);
+    expect(messages.some((m) => m.includes(oldFilteredImage))).toBe(true);
+    expect(messages.some((m) => m.includes(oldLayeredAudio))).toBe(true);
+    const unresolved = diagnostics.filter((d) => d.code === "unresolved-name");
+    expect(unresolved).toHaveLength(3);
+    const context = program.context as Record<string, Record<string, unknown> | undefined> | undefined;
+    expect(context?.["layeredimage"]?.["kit"]).toBeUndefined();
+    expect(context?.["filteredimage"]?.["mia@party"]).toBeUndefined();
+    expect(context?.["layeredaudio"]?.["theme"]).toBeUndefined();
+  });
 });
