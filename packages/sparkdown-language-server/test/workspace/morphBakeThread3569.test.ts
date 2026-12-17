@@ -40,44 +40,44 @@ const art = (width: number, stroke = "") => `<svg xmlns="http://www.w3.org/2000/
 const CLEAN = art(120);
 const BROKEN = art(121, ` stroke="url(#gone)"`);
 
-const BLINK = `morph blink {
-  method = bend
+const BLINK = `define morph.blink {
+  method = "bend"
   keyframes {
-    0% {
+    (0%) {
       eyes {
-        state = open
+        state = "open"
       }
     }
-    50% {
+    (50%) {
       eyes {
-        state = closed
+        state = "closed"
       }
     }
-    100% {
+    (100%) {
       eyes {
-        state = open
+        state = "open"
       }
     }
   }
 }
 `;
 
-const CUT = `morph cut {
-  blend = cut
+const CUT = `define morph.cut {
+  blend = "cut"
   keyframes {
-    from {
+    (from) {
       mouth {
-        state = shut
+        state = "shut"
       }
     }
-    50% {
+    (50%) {
       mouth {
-        state = wide
+        state = "wide"
       }
     }
-    to {
+    (to) {
       mouth {
-        state = shut
+        state = "shut"
       }
     }
   }

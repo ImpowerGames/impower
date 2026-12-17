@@ -130,7 +130,7 @@ describe("the Game Preview panel", () => {
     const { editor, Position, Selection } = await import("./fakeVscode");
     const uri = "file:///project/coin.sd";
     const active = new Position(2, 5);
-    const next = editor(document(uri, "define coin as synth with\n  volume = 0.5\n  pitch = { frequency = 660 }\nend"),
+    const next = editor(document(uri, "define synth.coin {\n  volume = 0.5\n  pitch = { frequency = 660 }\n}"),
       [new Selection(new Position(1, 0), active)]);
     manager._connected = true;
     manager._panel.visible = true;
@@ -153,7 +153,7 @@ describe("the Game Preview panel", () => {
   it.each(["none", "before the selection", "below the declaration"])("delivers an explicit synth after reveal (edit: %s)", async (edit) => {
     const { manager, posted, document } = await load();
     const { Position, Range } = await import("./fakeVscode");
-    const original = "define coin as synth with\nend\nscene start\n  The light is on.\nend\n";
+    const original = "define synth.coin {\n}\nscene start\n  The light is on.\nend\n";
     const source = document("file:///project/voice.sd", original, 1);
     const selection = { type: "synth", uri: source.uri.toString(), line: 0 };
     manager._connected = true;
@@ -167,7 +167,7 @@ describe("the Game Preview panel", () => {
 
     if (edit !== "none") {
       const replacesSelection = edit === "before the selection";
-      const text = replacesSelection ? "define decoy as synth with\n  pitch = { frequency = 880 }\nend\n" : "Now ";
+      const text = replacesSelection ? "define synth.decoy {\n  pitch = { frequency = 880 }\n}\n" : "Now ";
       const at = replacesSelection ? new Position(0, 0) : new Position(3, 2);
       const contents = replacesSelection ? text + original : original.replace("The light", "Now The light");
       const revised = document(source.uri.toString(), contents, 2);
@@ -208,7 +208,7 @@ describe("the Game Preview panel", () => {
     const { manager, posted, document } = await load();
     const { editor, Position, Range, Selection } = await import("./fakeVscode");
     const uri = "file:///project/voice.sd";
-    const initialText = "define ripple as synth with\n  pitch = { frequency = 330 }\nend\nscene start\n  The harbor is quiet.\nend\n";
+    const initialText = "define synth.ripple {\n  pitch = { frequency = 330 }\n}\nscene start\n  The harbor is quiet.\nend\n";
     const closed = document(uri, initialText, 1);
     const selected = new Position(1, 2);
     const dialogue = new Position(4, 2);
@@ -267,9 +267,9 @@ describe("the Game Preview panel", () => {
     const { advanceQueuedDefinitionPoints } = await import("@impower/spark-editor-protocol/src/protocols/preview/DefinitionPreviewMessages");
     const { editor, Position, Range, Selection } = await import("./fakeVscode");
     const uri = "file:///project/voices.sd";
-    const text = "define one as synth with\n  volume = 0.3\nend\ndefine two as synth with\n  volume = 0.4\n  pitch = { frequency = 220 }\nend\n";
+    const text = "define synth.one {\n  volume = 0.3\n}\ndefine synth.two {\n  volume = 0.4\n  pitch = { frequency = 220 }\n}\n";
     const voices = document(uri, text, 1);
-    const other = document("file:///project/other.sd", "define three as synth with\nend\n", 1);
+    const other = document("file:///project/other.sd", "define synth.three {\n}\n", 1);
     state.vscode.workspace.textDocuments = [voices, other];
     const configuration = vi.spyOn(state.vscode.workspace, "getConfiguration").mockReturnValue({ get: () => false });
     const panel = manager._panel;
@@ -296,7 +296,7 @@ describe("the Game Preview panel", () => {
       }
       const changes = ranges
         ? ranges.map(({ start, end }) => ({ range: new Range(new Position(start[0], start[1]), new Position(end[0], end[1])), text: "edit" }))
-        : [{ range: new Range(new Position(0, 0), new Position(7, 0)), text: "define replaced as synth with\nend\n" }];
+        : [{ range: new Range(new Position(0, 0), new Position(7, 0)), text: "define synth.replaced {\n}\n" }];
       const revised = document(uri, text, 2);
       state.vscode.workspace.textDocuments = [revised, other];
       const before = manager._explicitDefinitions;
@@ -319,8 +319,8 @@ describe("the Game Preview panel", () => {
   it.each(["kept", "replaced"])("delivers every command made while a new preview connects, in order (second line %s)", async (second) => {
     const { manager, posted, document } = await load();
     const { editor, Position, Range, Selection } = await import("./fakeVscode");
-    const one = document("file:///project/one.sd", "define one as synth with\n  volume = 0.3\nend\n", 1);
-    const two = document("file:///project/two.sd", "define two as synth with\n  volume = 0.8\nend\n", 1);
+    const one = document("file:///project/one.sd", "define synth.one {\n  volume = 0.3\n}\n", 1);
+    const two = document("file:///project/two.sd", "define synth.two {\n  volume = 0.8\n}\n", 1);
     const selected = new Position(1, 2);
     state.vscode.workspace.textDocuments = [one, two];
     const configuration = vi.spyOn(state.vscode.workspace, "getConfiguration").mockReturnValue({ get: () => false });
@@ -343,7 +343,7 @@ describe("the Game Preview panel", () => {
       const open = command(one);
       await command(two);
       if (second === "replaced") {
-        const revised = document(two.uri.toString(), "define two as synth with\n  pitch = { frequency = 440 }\nend\n", 2);
+        const revised = document(two.uri.toString(), "define synth.two {\n  pitch = { frequency = 440 }\n}\n", 2);
         state.vscode.workspace.textDocuments = [one, revised];
         manager.notifyChangedTextDocument(revised, [{ range: new Range(selected, new Position(1, 14)), text: "pitch = { frequency = 440 }" }]);
       }
@@ -369,8 +369,8 @@ describe("the Game Preview panel", () => {
   ] as const)("sends a queued command only if its script was not replaced: %s", async (change, kept) => {
     const { manager, posted, document } = await load();
     const { editor, Position, Selection } = await import("./fakeVscode");
-    const one = document("file:///project/one.sd", "define one as synth with\n  volume = 0.3\nend\n", 1);
-    const two = document("file:///project/two.sd", "define two as synth with\n  volume = 0.8\nend\n", 1);
+    const one = document("file:///project/one.sd", "define synth.one {\n  volume = 0.3\n}\n", 1);
+    const two = document("file:///project/two.sd", "define synth.two {\n  volume = 0.8\n}\n", 1);
     const selected = new Position(1, 2);
     type Listener = (uri: { toString(): string }) => void;
     const hooks: Record<"create" | "change", Listener[]> = { create: [], change: [] };
@@ -421,8 +421,8 @@ describe("the Game Preview panel", () => {
   it.each(["deleted", "renamed", "deleted and recreated"])("drops only a watched %s script's command made while a new preview connects", async (change) => {
     const { manager, posted, document } = await load();
     const { editor, Position, Selection } = await import("./fakeVscode");
-    const one = document("file:///project/one.sd", "define one as synth with\n  volume = 0.3\nend\n", 1);
-    const two = document("file:///project/two.sd", "define two as synth with\n  volume = 0.8\nend\n", 1);
+    const one = document("file:///project/one.sd", "define synth.one {\n  volume = 0.3\n}\n", 1);
+    const two = document("file:///project/two.sd", "define synth.two {\n  volume = 0.8\n}\n", 1);
     const selected = new Position(1, 2);
     type Listener = (uri: { toString(): string }) => void;
     const deletions: Listener[] = [];
@@ -455,9 +455,9 @@ describe("the Game Preview panel", () => {
       expect(deletions).toHaveLength(1);
       deletions[0]!({ toString: () => one.uri.toString() });
       const replacement = change === "renamed"
-        ? document("file:///project/renamed.sd", "define one as synth with\n  volume = 0.3\nend\n", 1)
+        ? document("file:///project/renamed.sd", "define synth.one {\n  volume = 0.3\n}\n", 1)
         : change === "deleted and recreated"
-          ? document(one.uri.toString(), "define oboe as synth with\n  volume = 1\nend\n", 1)
+          ? document(one.uri.toString(), "define synth.oboe {\n  volume = 1\n}\n", 1)
           : undefined;
       if (replacement) {
         creations[0]!({ toString: () => replacement.uri.toString() });
@@ -484,7 +484,7 @@ describe("the Game Preview panel", () => {
     const { manager, posted, document } = await load();
     const { editor, Position, Selection } = await import("./fakeVscode");
     const uri = "file:///project/coin.sd";
-    const source = document(uri, "scene start\n  The coin glints.\nend\ndefine coin as synth with\n  shape = \"triangle\"\nend\n", 1);
+    const source = document(uri, "scene start\n  The coin glints.\nend\ndefine synth.coin {\n  shape = \"triangle\"\n}\n", 1);
     const header = new Position(3, 8);
     const next = editor(source, [new Selection(header, header)]);
     state.debug.activeDebugSession = { id: "spark-game" };

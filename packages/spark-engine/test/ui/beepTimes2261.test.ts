@@ -12,9 +12,9 @@ const pointerDown = {
   params: { type: "pointerdown", button: 0 },
 } as any;
 
-const MIA = `define mia as character with
+const MIA = `define character.mia {
   name = "MIA"
-end
+}
 `;
 
 type Options = { prelude?: string; silent?: boolean };

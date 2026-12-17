@@ -201,7 +201,7 @@ import {
 import type { UpdateCompilerDocumentParams } from "./messages/UpdateCompilerDocumentMessage";
 import type { UpdateCompilerFileParams } from "./messages/UpdateCompilerFileMessage";
 import type { SparkdownDocument } from "./SparkdownDocument";
-import { SparkdownDocumentRegistry } from "./SparkdownDocumentRegistry";
+import { type ParsedText, SparkdownDocumentRegistry } from "./SparkdownDocumentRegistry";
 import { SparkdownFileRegistry } from "./SparkdownFileRegistry";
 import { ChunkStore, type ProgramBuild } from "../../program/ChunkStore";
 import {
@@ -323,17 +323,31 @@ const BUILTINS_PRELUDE_URI = "file:///__builtins__.sd";
 
 
 
-let _cachedPrelude: {
+interface CompiledPrelude {
   context: Record<string, any>;
   root: ProgramRoot | undefined;
   sparkle: Record<string, any>;
-} | null = null;
+  parsed: WeakParsedText | undefined;
+}
 
-function getCompiledPrelude(): {
-  context: Record<string, any>;
-  root: ProgramRoot | undefined;
-  sparkle: Record<string, any>;
-} {
+interface WeakParsedText {
+  tree: WeakRef<ParsedText["tree"]>;
+  parser: WeakRef<ParsedText["parser"]>;
+  text: string;
+}
+
+const heldParse = (held: WeakParsedText | undefined): ParsedText | undefined => {
+  const tree = held?.tree.deref();
+  const parser = held?.parser.deref();
+  return held && tree && parser ? { tree, parser, text: held.text } : undefined;
+};
+
+const weakParse = (parsed: ParsedText | undefined): WeakParsedText | undefined =>
+  parsed && { tree: new WeakRef(parsed.tree), parser: new WeakRef(parsed.parser), text: parsed.text };
+
+let _cachedPrelude: CompiledPrelude | null = null;
+
+function getCompiledPrelude(): CompiledPrelude {
   if (_cachedPrelude) {
     return _cachedPrelude;
   }
@@ -361,6 +375,7 @@ function getCompiledPrelude(): {
     context: result.program.context ?? {},
     root: result.program.chunks,
     sparkle: result.program.sparkle ?? {},
+    parsed: weakParse(compiler.documents.parsedText(BUILTINS_PRELUDE_URI)),
   };
   return _cachedPrelude;
 }
@@ -2328,7 +2343,7 @@ export class SparkdownCompiler {
               version: 0,
               text: BUILTINS_PRELUDE,
             },
-          });
+          }, { parsed: heldParse(getCompiledPrelude().parsed), onDemand: VALIDATION_ANNOTATORS });
         }
         const wasInjecting = this._injectingPrelude;
         this._injectingPrelude = true;

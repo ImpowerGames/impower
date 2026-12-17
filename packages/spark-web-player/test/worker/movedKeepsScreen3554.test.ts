@@ -3,17 +3,17 @@ import { atRest, createPlayerHarness, MAIN_URI, settle } from "./playerHarness";
 
 const IMAGES = ["BG", "DUSK", "HAPPY", "SAD", "BOX"]
   .map(
-    (name) => `define ${name} as image with
+    (name) => `define image.${name} {
   src = "https://example.com/${name.toLowerCase()}.png"
-end
+}
 `,
   )
   .join("\n");
 
 const STORY = `${IMAGES}
-define theme as audio with
+define audio.theme {
   src = "https://example.com/theme.wav"
-end
+}
 
 scene start
   ^: A street.
@@ -349,9 +349,9 @@ layout panel {
   }
 }
 
-style box {
-  image = BOX
-  @speaker(HERO) { image = SAD }
+define style.box {
+  image = "BOX"
+  (@speaker(HERO)) { image = "SAD" }
 }
 
 scene start

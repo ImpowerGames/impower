@@ -31,9 +31,9 @@ import { replaceEdit } from "../incremental/incremental";
 import { editingSession, firstDifference, scriptProject } from "./packedProgramHarness";
 
 const STORY = `store hp = 100
-define hero as character with
+define character.hero {
   name = "Hero"
-end
+}
 
 scene start
   First line.

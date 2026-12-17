@@ -18,12 +18,12 @@ const box = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 120" width
 const FILES = [{ uri: "inmemory:///box.svg", type: "image", name: "box", ext: "svg", data: box }];
 const SLOW = "inmemory:///slow.svg";
 
-const SOURCE = `morph rim_bend {
-  method = match
+const SOURCE = `define morph.rim_bend {
+  method = "match"
   timing {
-    trigger = change
+    trigger = "change"
     duration = 0.04
-    easing = linear
+    easing = "linear"
   }
 }
 

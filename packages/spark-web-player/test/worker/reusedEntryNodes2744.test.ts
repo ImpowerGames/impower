@@ -1,9 +1,9 @@
 import { expect, test } from "vitest";
 import { createPlayerHarness, MAIN_URI, settle } from "./playerHarness";
 
-const SOURCE = `define raffles as character with
+const SOURCE = `define character.raffles {
   name = "RAFFLES"
-end
+}
 
 layout phone {
   thread {
@@ -16,8 +16,8 @@ layout phone {
   }
 }
 
-stream phone {
-  advance = auto
+define stream.phone {
+  advance = "auto"
 }
 
 scene start

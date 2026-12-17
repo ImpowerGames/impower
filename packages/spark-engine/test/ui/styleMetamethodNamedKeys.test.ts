@@ -1,12 +1,12 @@
 import { describe, expect, test } from "vitest";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 
-const source = (keys: string) => `style base {
-  padding = 4px
+const source = (keys: string) => `define style.base {
+  padding = "4px"
 }
 
-style card as base {
-${keys}  color = red
+define style.card as base {
+${keys}  color = "red"
 }
 
 layout main {
@@ -51,7 +51,7 @@ const play = async (keys: string) => {
 describe("a style whose keys share a Lua metamethod's name", () => {
   test("plays a line and resolves its own and its parent's properties as without them", async () => {
     const plain = await play("");
-    const named = await play("  __index = 1\n  __mode = k\n");
+    const named = await play('  __index = 1\n  __mode = "k"\n');
     expect(plain.written.join("\n")).toContain("Hello there.");
     expect(named.written.join("\n")).toContain("Hello there.");
     const card = Object.entries(named.styles.card);

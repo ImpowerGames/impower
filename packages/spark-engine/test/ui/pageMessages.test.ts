@@ -7,21 +7,21 @@ import {
   flushMicrotasks,
 } from "./harness/uiTestHarness";
 
-const DEFS = `define HERO as character with
+const DEFS = `define character.HERO {
   name = "HERO"
-end
+}
 
-define beep as audio with
+define audio.beep {
   src = "https://example.com/beep.wav"
-end
+}
 
-define SPRITE as image with
+define image.SPRITE {
   src = "https://example.com/hero.png"
-end
+}
 
-define SHADOW as image with
+define image.SHADOW {
   src = "https://example.com/shadow.png"
-end
+}
 
 layout main {
   stage {
@@ -90,7 +90,7 @@ describe("page messages", () => {
       } as File,
     ];
     const harness = createHarness(
-      `style main {\n  font_family = "Fancy"\n}\n\n${story("  Hi.")}`,
+      `define style.main {\n  font_family = "Fancy"\n}\n\n${story("  Hi.")}`,
       0,
       { assets: fonts, holdAssets: true },
     );
@@ -134,7 +134,7 @@ describe("page messages", () => {
         src: "/file:/proj/fancy.ttf?v=1",
       } as File,
     ];
-    const source = `style hud {\n  font_family = "Fancy"\n}\n\nlayout hud {\n  stats {\n    text\n  }\n}\n\n${story("  Hi.")}`;
+    const source = `define style.hud {\n  font_family = "Fancy"\n}\n\nlayout hud {\n  stats {\n    text\n  }\n}\n\n${story("  Hi.")}`;
     const restoreHud = async (supersede: boolean) => {
       const harness = createHarness(source, 0, {
         assets: fonts,

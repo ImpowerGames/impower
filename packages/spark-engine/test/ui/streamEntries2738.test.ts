@@ -15,13 +15,13 @@ import {
 
 const MAIN = "file:///local/main.sd";
 
-const LAYOUT = `define RAFFLES as character with
+const LAYOUT = `define character.RAFFLES {
   name = "RAFFLES"
-end
+}
 
-define BUNNY as character with
+define character.BUNNY {
   name = "BUNNY"
-end
+}
 
 layout phone {
   thread {
@@ -156,9 +156,9 @@ end
 describe("an entry reads the values around its stream (#2738)", () => {
   test("a component parameter used inside an entry follows its argument, as one beside the stream does", async () => {
     const h = createHarness(
-      `define RAFFLES as character with
+      `define character.RAFFLES {
   name = "RAFFLES"
-end
+}
 
 store score = 0
 
@@ -227,7 +227,7 @@ describe("a layout's font plan includes its streams (#2738)", () => {
   test("a font chosen through style stream is loaded with the layout", async () => {
     const h = createHarness(
       `${LAYOUT}
-style stream {
+define style.stream {
   font_family = "Fancy"
 }
 
@@ -316,9 +316,9 @@ describe("saves, checkpoints and the preview keep a stream's entries (#2738)", (
 
 describe("an entry that arrives or leaves plays its presence (#2738)", () => {
   const FADING = `${LAYOUT}
-style bubble {
-  @initial { opacity = 0 }
-  @hide { opacity = 0 }
+define style.bubble {
+  (@initial) { opacity = 0 }
+  (@hide) { opacity = 0 }
 }
 `;
 
@@ -440,15 +440,15 @@ style bubble {
         dialogue { text }
       }`,
   )}
-style bubble {
-  @initial { opacity = 0 }
-  @hide { opacity = 0 }
+define style.bubble {
+  (@initial) { opacity = 0 }
+  (@hide) { opacity = 0 }
 }
-style dialogue {
-  @initial { opacity = 0 }
+define style.dialogue {
+  (@initial) { opacity = 0 }
 }
-style character_name {
-  @initial { opacity = 0 }
+define style.character_name {
+  (@initial) { opacity = 0 }
 }
 `;
 

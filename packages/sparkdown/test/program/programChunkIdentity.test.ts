@@ -783,12 +783,12 @@ describe("a statement that writes a function", () => {
 
   it("keeps the chunk of a `define` across an edit elsewhere", () => {
     const text = [
-      "define Point with",
+      "define Point {",
       "  x = 2",
       "  function get()",
       "    return self.x",
       "  end",
-      "end",
+      "}",
       "scene start",
       "  Got {new Point():get()}.",
       "  More text.",
@@ -799,7 +799,7 @@ describe("a statement that writes a function", () => {
     expect(shows(s.root)).toEqual(["Got 2.", "More text."]);
     const define = () =>
       programStatements(s.compiler).find(
-        (statement) => statement.from === text.indexOf("define Point with"),
+        (statement) => statement.from === text.indexOf("define Point {"),
       )!.chunk;
     const before = s.root;
     const owner = define();

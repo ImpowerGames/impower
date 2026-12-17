@@ -1,4 +1,4 @@
-define story_key as synth with
+define synth.story_key {
   shape = "whitenoise"
   volume = 0.31
   envelope = {
@@ -24,4 +24,4 @@ define story_key as synth with
   bandpass = { on = true, frequency = 1600, q = 0.96 }
   delay = { on = true, length = 0.000435, strength = 0.24, feedback = 0.65 }
   lowpass = { on = true, cutoff = 7850, resonance = 0.04 }
-end
+}

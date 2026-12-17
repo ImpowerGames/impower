@@ -32,7 +32,7 @@ const missingLayers = (program: any): string[] =>
     .map((m) => m[1]!);
 
 const scene = (body: string) =>
-  ["define BG as image with", '  src = "https://example.com/bg.png"', "end", "", "= scene", "", body, ""].join("\n");
+  ["define image.BG {", '  src = "https://example.com/bg.png"', "}", "", "= scene", "", body, ""].join("\n");
 
 describe("layer reference validity", () => {
   it("accepts the elements the builtin layout declares", () => {

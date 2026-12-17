@@ -928,9 +928,9 @@ describe("a fact a chunk read", () => {
 describe("a naming collision", () => {
   it("is reported with the place of the declaration it collides with, and cleared when the declaration goes", () => {
     const text = [
-      "define raffles as character with",
+      "define character.raffles {",
       '  name = "Raffles"',
-      "end",
+      "}",
       "",
       "scene MAIN",
       "  if true then",
@@ -940,7 +940,7 @@ describe("a naming collision", () => {
       "end",
       "",
     ].join("\n");
-    const duplicate = 'define raffles as character with\n  name = "Again"\nend\n\n';
+    const duplicate = 'define character.raffles {\n  name = "Again"\n}\n\n';
     const s = session({ [MAIN_URI]: text });
     expect(messages(s.program).filter((m) => m.includes("Duplicate identifier"))).toEqual([]);
     s.edit("scene MAIN", `${duplicate}scene MAIN`);

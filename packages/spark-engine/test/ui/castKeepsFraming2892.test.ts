@@ -15,13 +15,13 @@ const PICTURES = ["mia@happy", "mia@sad", "sam@calm", "sam@cross", "constructor@
   src: `https://example.com/${name}.png`,
 }));
 
-const CHARACTERS = `define mia as character with
+const CHARACTERS = `define character.mia {
   name = "MIA"
-end
+}
 
-define sam as character with
+define character.sam {
   name = "SAM"
-end
+}
 `;
 
 const castLayout = (portrait: string) => `layout main {
@@ -263,7 +263,7 @@ describe("a character named after an Object member (#2892)", () => {
 
   const playAs = (name: string) =>
     play(
-      `${CHARACTERS}\ndefine ${name} as character with\n  name = "HERO"\nend\n\n${castLayout("portrait")}`,
+      `${CHARACTERS}\ndefine character.${name} {\n  name = "HERO"\n}\n\n${castLayout("portrait")}`,
       `scene start
   MIA [left]: Hi.
   [[${name}@happy at left]]

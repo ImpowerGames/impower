@@ -15,13 +15,13 @@ async function css(src: string): Promise<string> {
 
 describe("style emission", () => {
   test("`content` is emitted, and quoted", async () => {
-    const out = await css(`style thumbed {
-  position = relative
-  @before {
+    const out = await css(`define style.thumbed {
+  position = "relative"
+  (@before) {
     content = ""
-    position = absolute
+    position = "absolute"
   }
-  @after {
+  (@after) {
     content = "New"
   }
 }
@@ -37,12 +37,12 @@ layout main {
   });
 
   test("`content` keywords and functions stay unquoted", async () => {
-    const out = await css(`style k {
-  @before {
-    content = none
+    const out = await css(`define style.k {
+  (@before) {
+    content = "none"
   }
-  @after {
-    content = attr(data-label)
+  (@after) {
+    content = "attr(data-label)"
   }
 }
 layout main {
@@ -54,9 +54,9 @@ layout main {
   });
 
   test("accent-color / caret-color resolve theme colors", async () => {
-    const out = await css(`style tinted {
-  accent-color = sky_60
-  caret-color = amber_60
+    const out = await css(`define style.tinted {
+  accent_color = "sky_60"
+  caret_color = "amber_60"
 }
 layout main {
   box.tinted
@@ -87,7 +87,7 @@ layout main {
   test("@busy lowers to an attribute selector with a spinner", async () => {
     const out = await css(`store busy = true
 layout main {
-  button "Wait" #aria-busy={busy}
+  button "Wait" #aria_busy={busy}
 }
 `);
     const block = out.slice(out.indexOf('&[aria-busy="true"]'));
@@ -105,7 +105,7 @@ layout main {
   });
 
   test("keyframe `offset` sets the selector and is never a declaration", async () => {
-    const out = await css(`animation slide {
+    const out = await css(`define animation.slide {
   target = layer.self
   keyframes {
     {
@@ -140,7 +140,7 @@ layout main {
   });
 
   test("keyframes with no offsets are still spaced evenly", async () => {
-    const out = await css(`animation evenly {
+    const out = await css(`define animation.evenly {
   target = layer.self
   keyframes {
     {
@@ -192,9 +192,9 @@ layout main {
   });
 
   test("a leading `>>` is a descendant, not a compound", async () => {
-    const out = await css(`style probe {
-  >> text {
-    letter-spacing = 0.123rem
+    const out = await css(`define style.probe {
+  (>> text) {
+    letter_spacing = "0.123rem"
   }
 }
 layout main {
@@ -227,16 +227,16 @@ layout main {
   ordered_list {
     item "b"
   }
-  list #list-mark="disc" {
+  list #list_mark="disc" {
     item "c"
   }
-  ordered_list #list-mark="none" {
+  ordered_list #list_mark="none" {
     item "d"
   }
   list.bulleted {
     item "e"
   }
-  list.bulleted #list-mark="circle" {
+  list.bulleted #list_mark="circle" {
     item "f"
   }
 }
@@ -274,7 +274,7 @@ layout main {
     }
     slider #min=0 #max=100
   }
-  input #placeholder="b" #margin-bottom=18
+  input #placeholder="b" #margin_bottom=18
 }
 `,
       0,
@@ -340,10 +340,10 @@ layout main {
   });
 
   test("a colour prop takes a CSS function instead of mangling it into a token", async () => {
-    const out = await css(`style linky {
-  text-decoration-color = color-mix(in srgb, currentColor 50%, transparent)
-  border-color = oklch(70% 0.1 200)
-  background-color = slate_30
+    const out = await css(`define style.linky {
+  text_decoration_color = "color-mix(in srgb, currentColor 50%, transparent)"
+  border_color = "oklch(70% 0.1 200)"
+  background_color = "slate_30"
 }
 layout main {
   box.linky
@@ -376,11 +376,11 @@ layout main {
   });
 
   test("clip-path, fill, stroke and stroke-width emit the authored value", async () => {
-    const out = await css(`style shaped {
-  clip-path = circle(50%)
-  fill = sky_60
-  stroke = #ff0000
-  stroke-width = 2
+    const out = await css(`define style.shaped {
+  clip_path = "circle(50%)"
+  fill = "sky_60"
+  stroke = "#ff0000"
+  stroke_width = 2
 }
 layout main {
   box.shaped
@@ -394,9 +394,9 @@ layout main {
   });
 
   test("numbers inside a CSS function in a size prop keep their unit", async () => {
-    const out = await css(`style shaped {
-  stroke-width = calc(1px * 2 * 3)
-  margin = calc(1px * 2) 4
+    const out = await css(`define style.shaped {
+  stroke_width = "calc(1px * 2 * 3)"
+  margin = "calc(1px * 2) 4"
 }
 layout main {
   box.shaped

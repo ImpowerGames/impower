@@ -61,7 +61,7 @@ sparkdown [0..275]
  │   │       │   │   │   │           ├─ LuauSparklePropAttribute_c1 [40..41]
  │   │       │   │   │   │           │   └─ StyleAttributeOperator [40..41]: "#"
  │   │       │   │   │   │           ├─ LuauSparklePropAttribute_c2 [41..50]
- │   │       │   │   │   │           │   └─ StyleAttributeName [41..50]: "child-gap"
+ │   │       │   │   │   │           │   └─ StyleAttributeName [41..50]: "child_gap"
  │   │       │   │   │   │           ├─ LuauSparklePropAttribute_c4 [50..51]
  │   │       │   │   │   │           │   └─ EqualOperator [50..51]: "="
  │   │       │   │   │   │           └─ LuauSparklePropAttribute_c6 [51..53]

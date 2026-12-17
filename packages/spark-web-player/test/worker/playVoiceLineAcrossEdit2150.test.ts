@@ -2,13 +2,13 @@ import { afterEach, describe, expect, it } from "vitest";
 import { createPlayerHarness, MAIN_URI, settle } from "./playerHarness";
 import { createStandInAudio, type StandInAudio } from "./standInAudio";
 
-const SOURCE = `define mia as character with
+const SOURCE = `define character.mia {
   name = "MIA"
-end
+}
 
-define mia_hello as audio with
+define audio.mia_hello {
   src = "https://example.com/mia_hello.wav"
-end
+}
 
 scene start
   MIA:

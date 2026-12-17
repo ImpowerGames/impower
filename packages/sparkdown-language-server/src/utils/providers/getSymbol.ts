@@ -3,7 +3,7 @@ import { SparkdownNodeName } from "@impower/sparkdown/src/compiler/types/Sparkdo
 import { runOperandNameSpan } from "@impower/sparkdown/src/compiler/utils/runOperand";
 import { GrammarSyntaxNode } from "@impower/textmate-grammar-tree/src/tree/types/GrammarSyntaxNode";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
-import { defineTypeNode, isDefineMemberContent, propertyKeyNode } from "@impower/sparkdown/src/compiler/utils/defineParts";
+import { defineKindNode, defineTypeNode, isDefineMemberContent, propertyKeyNode } from "@impower/sparkdown/src/compiler/utils/defineParts";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
 import { Tree } from "@lezer/common";
 import { Position } from "vscode-languageserver";
@@ -54,7 +54,7 @@ const findCharacterNameValue = (
   if (!defineNode) {
     return undefined;
   }
-  const parentNode = defineTypeNode(defineNode.node);
+  const parentNode = defineKindNode(defineNode.node) ?? defineTypeNode(defineNode.node);
   if (
     !parentNode ||
     document.read(parentNode.from, parentNode.to).trim() !== "character"
@@ -109,6 +109,8 @@ export const getSymbol = (
         n.name === "ComponentName" ||
         n.name === "PropertyName" ||
         n.name === "SelectorPropertyNamePart" ||
+        n.name === "LuauKeyframeSelector" ||
+        n.name === "SelectorStateName" ||
         n.name === "LuauVariableName" ||
         n.name === "TypeName" ||
         n.name === "DialogueCharacterName" ||

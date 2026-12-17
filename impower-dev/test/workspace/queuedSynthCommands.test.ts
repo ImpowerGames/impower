@@ -84,8 +84,8 @@ const change = (range: { start: { line: number; character: number }; end: { line
 
 beforeEach(() => {
   fixture.files = {
-    [voices]: { uri: voices, text: "define bell as synth with\n  pitch = { frequency = 320 }\nend\nscene start\n  A\nend\n", version: 1 },
-    [child]: { uri: child, text: "define flute as bell with\n  volume = 0.75\nend\n", version: 1 },
+    [voices]: { uri: voices, text: "define synth.bell {\n  pitch = { frequency = 320 }\n}\nscene start\n  A\nend\n", version: 1 },
+    [child]: { uri: child, text: "define synth.flute as bell {\n  volume = 0.75\n}\n", version: 1 },
   };
   fixture.posted = [];
   fixture.initialized = undefined;
@@ -167,7 +167,7 @@ it("advances a queued Edit Synth through an edit below its declaration before th
 it.each([
   ["below every queued declaration", [{ range: { start: { line: 9, character: 0 }, end: { line: 9, character: 0 } }, text: "edit" }]],
   ["through the second declaration", [{ range: { start: { line: 4, character: 2 }, end: { line: 4, character: 8 } }, text: "edit" }]],
-  ["as a whole", [{ text: "define replaced as synth with\nend\n" }]],
+  ["as a whole", [{ text: "define synth.replaced {\n}\n" }]],
 ])("advances its queued commands by the shared rule for an edit %s, through the store's own listener", (_name, contentChanges) => {
   const queued = [
     { type: "synth", uri: voices, line: 1, sourceVersion: 1 },

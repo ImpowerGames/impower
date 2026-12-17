@@ -1,8 +1,8 @@
-define companion as character with
+define character.companion {
 store trust = 0
-end
+}
 
-define N as character with
+define character.N {
 name = "Nova",
 color = "violet"
-end
+}

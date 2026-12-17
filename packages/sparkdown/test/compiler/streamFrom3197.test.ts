@@ -101,7 +101,7 @@ describe("#from names the element a stream entry starts level with (#3197)", () 
     );
     const blocks = [...section.matchAll(/^```sparkdown\n([\s\S]*?)^```$/gm)].map((m) => m[1]!);
     expect(blocks).toHaveLength(2);
-    const characters = 'define MIA as character with\n  name = "MIA"\nend\n\ndefine SAM as character with\n  name = "SAM"\nend\n\n';
+    const characters = 'define character.MIA {\n  name = "MIA"\n}\n\ndefine character.SAM {\n  name = "SAM"\n}\n\n';
     for (const block of blocks) {
       const scene = block.includes("scene start") ? "" : "\nscene start\n  SAM [send]: hello\nend\n";
       expect(diagnostics(`${characters}${block}${scene}`), block).toEqual([]);

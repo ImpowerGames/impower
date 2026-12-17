@@ -1,8 +1,8 @@
-style dialogue {
-  @screen-size(sm) {
-    width = 100%
+define style.dialogue {
+  (@screen_size(sm)) {
+    width = "100%"
   }
-  > #image^=raffles_ {
-    background_color = #E5323E
+  (> #image^=raffles_) {
+    background_color = "#E5323E"
   }
 }

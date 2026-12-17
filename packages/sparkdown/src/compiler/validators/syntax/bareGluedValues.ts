@@ -26,6 +26,12 @@ const STRUCK_SPANS: ReadonlySet<string> = nodeNameSet([
   "ChoiceInnerStrikethrough",
   "ArmStrikethrough",
   "GluedArmStrikethrough",
+  "NestedStrikethrough",
+  "ChoiceStartNestedStrikethrough",
+  "ChoiceOnlyNestedStrikethrough",
+  "ChoiceInnerNestedStrikethrough",
+  "ArmNestedStrikethrough",
+  "GluedArmNestedStrikethrough",
 ]);
 
 const TEXT_UNITS: ReadonlySet<string> = nodeNameSet(["Word", "Space", "Punctuation", "SpanOpenMark", "SpanCloseMark", "Glue"]);

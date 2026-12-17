@@ -28,9 +28,9 @@ function compileStory(source: string): readonly Define[] {
 }
 
 describe("same-TYPE builtin override with a choice in the story", () => {
-  const SOURCE = `define ambient as channel with
+  const SOURCE = `define channel.ambient {
   loop = true
-end
+}
 
 
 scene start
@@ -52,9 +52,9 @@ end
 });
 
 describe("as-parent resolution for a dual-defined type name", () => {
-  const SOURCE = `define narrator as typewriter with
+  const SOURCE = `define typewriter.narrator {
   letter_pause = 0.05
-end
+}
 
 
 scene start
@@ -83,9 +83,9 @@ end
 });
 
 describe("override back-fill for a dual-defined builtin instance", () => {
-  const SOURCE = `define typewriter as channel with
+  const SOURCE = `define channel.typewriter {
   loop = true
-end
+}
 
 
 scene start

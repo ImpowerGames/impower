@@ -7,13 +7,13 @@ import { WORKER_HANG_AFTER_MS } from "../../src/main/workers/WorkerWatchdog";
 import { REPORT_HOLD_LIMIT_MS } from "../../src/utils/HeldReports";
 import { atRest, createPlayerHarness, MAIN_URI, settle } from "./playerHarness";
 
-const SOURCE = `define SPRITE_A as image with
+const SOURCE = `define image.SPRITE_A {
   src = "https://example.com/a.png"
-end
+}
 
-define SPRITE_B as image with
+define image.SPRITE_B {
   src = "https://example.com/b.png"
-end
+}
 
 layout main {
   stage {

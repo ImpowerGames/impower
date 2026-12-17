@@ -8,7 +8,7 @@ describe("a synth declaration's start through an edit", () => {
   const start = at(5, 0);
 
   it("moves with lines inserted at or above it", () => {
-    expect(mapDeclarationStart(start, change(at(5, 0), at(5, 0), "define bell as synth with\nend\n\n"))).toEqual(at(8, 0));
+    expect(mapDeclarationStart(start, change(at(5, 0), at(5, 0), "define synth.bell {\n}\n\n"))).toEqual(at(8, 0));
     expect(mapDeclarationStart(start, change(at(1, 4), at(1, 4), "\n\n"))).toEqual(at(7, 0));
   });
 
@@ -19,11 +19,11 @@ describe("a synth declaration's start through an edit", () => {
 
   it("stays when the edit starts after it, as a rename or a parent edit does", () => {
     expect(mapDeclarationStart(start, change(at(5, 7), at(5, 11), "chime"))).toEqual(start);
-    expect(mapDeclarationStart(start, change(at(7, 3), at(7, 3), "\n\ndefine bell as toner with\nend"))).toEqual(start);
+    expect(mapDeclarationStart(start, change(at(7, 3), at(7, 3), "\n\ndefine toner.bell {\n}"))).toEqual(start);
   });
 
   it("ends when a replacement or deletion starts at it", () => {
-    expect(mapDeclarationStart(start, change(at(5, 0), at(7, 3), "define gong as missingParent with\n  volume = 0.2\nend"))).toBeNull();
+    expect(mapDeclarationStart(start, change(at(5, 0), at(7, 3), "define missingParent.gong {\n  volume = 0.2\n}"))).toBeNull();
     expect(mapDeclarationStart(start, change(at(5, 0), at(9, 0), ""))).toBeNull();
   });
 
@@ -33,6 +33,6 @@ describe("a synth declaration's start through an edit", () => {
 
   it("ends when a deletion spans it or the whole text is replaced", () => {
     expect(mapDeclarationStart(start, change(at(4, 0), at(6, 0), ""))).toBeNull();
-    expect(mapDeclarationStart(start, { text: "define bell as synth with\nend\n" })).toBeNull();
+    expect(mapDeclarationStart(start, { text: "define synth.bell {\n}\n" })).toBeNull();
   });
 });

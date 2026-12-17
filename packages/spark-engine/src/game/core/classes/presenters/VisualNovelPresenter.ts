@@ -47,7 +47,7 @@ export class VisualNovelPresenter implements Presenter {
   present(time?: number): void {
     const game = this._game;
     const presentation = game.module.ui.beginPresentation();
-    const composed = game.module.ui.beginCompose();
+    const composed = game.module.ui.beginCompose("beat", this._options.line);
     game.module.ui.composeSource(this._instructions.source);
     const written = this.writeUI(time);
     if (composed) {
@@ -216,7 +216,7 @@ export class VisualNovelPresenter implements Presenter {
       if (!ui.isCurrentPresentation(presentation) || arrivals.length === 0) {
         return;
       }
-      const composed = ui.beginCompose();
+      const composed = ui.beginCompose("beat", this._options.line);
       if (composed) {
         ui.joinLine();
       }

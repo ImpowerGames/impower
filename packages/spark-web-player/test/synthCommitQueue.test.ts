@@ -16,7 +16,7 @@ describe("synth inspector commit queue", () => {
     expect(text()).toBe(story + coin.replace("attack = 0.010", "attack = 0.020"));
     await controller.select({ uri, line: 4 });
     expect(await vibrato).toBe(true);
-    expect(text()).toBe(story + coin.replace("attack = 0.010", "attack = 0.020").replace("end\n", "  vibrato = { on = true }\nend\n"));
+    expect(text()).toBe(story + coin.replace("attack = 0.010", "attack = 0.020").replace(/\}\n$/, "  vibrato = { on = true }\n}\n"));
     expect(state()?.message).toBeUndefined();
   });
 

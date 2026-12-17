@@ -132,8 +132,8 @@ describe("a define body statement reports every Luau error once (I-1489)", () =>
 
   const BROKEN_BODY = "  t.f(1 +)\n  print(1 2 3)\n  t.a = f(x., 1)\n";
   const BROKEN: [form: string, text: string, header: string][] = [
-    ["no name", `define\n${BROKEN_BODY}end\n`, "This define has no name"],
-    ["an unreadable name", `define 2hero with\n${BROKEN_BODY}end\n`, "`2` cannot be a define name"],
+    ["no name", `define {\n${BROKEN_BODY}}\n`, "This define has no name"],
+    ["an unreadable name", `define 2hero {\n${BROKEN_BODY}}\n`, "`2` cannot be a define name"],
     ["an unreadable header", `define X with )\n${BROKEN_BODY}end\n`, "This define cannot be read past"],
     ["a missing end", `define X with\n${BROKEN_BODY}`, "Define is missing its closing `end` keyword"],
     ["a parent that cannot be read", `define X as true {\n${BROKEN_BODY}}\n`, "cannot be an `as` parent"],
@@ -160,13 +160,13 @@ describe("a define body statement reports every Luau error once (I-1489)", () =>
   });
 
   const HEADER_RUNS_ON: [text: string, error: string][] = [
-    ["define 2hero with there.\n  t.f(1 +)\nend\n", "1:9-1:10 Expected identifier when parsing expression, got ')'"],
-    ["define 2hero with there.\n  1 + 2; t.f(1 +)\nend\n", "1:16-1:17 Expected identifier when parsing expression, got ')'"],
-    ["define X with t.a = 1 +\n  1 + 2; t.f(1 +)\nend\n", "1:16-1:17 Expected identifier when parsing expression, got ')'"],
+    ["define 2hero { there.\n  t.f(1 +)\n}\n", "1:9-1:10 Expected identifier when parsing expression, got ')'"],
+    ["define 2hero { there.\n  1 + 2; t.f(1 +)\n}\n", "1:16-1:17 Expected identifier when parsing expression, got ')'"],
+    ["define X { t.a = 1 +\n  1 + 2; t.f(1 +)\n}\n", "1:16-1:17 Expected identifier when parsing expression, got ')'"],
   ];
   HEADER_RUNS_ON.push(
-    ["define X with there.\n  y = 1; t.f(1 +)\nend\n", "1:16-1:17 Expected identifier when parsing expression, got ')'"],
-    ["define 2hero with there.\n  y = 1; t.f(1 +)\nend\n", "1:16-1:17 Expected identifier when parsing expression, got ')'"],
+    ["define X { there.\n  y = 1; t.f(1 +)\n}\n", "1:16-1:17 Expected identifier when parsing expression, got ')'"],
+    ["define 2hero { there.\n  y = 1; t.f(1 +)\n}\n", "1:16-1:17 Expected identifier when parsing expression, got ')'"],
   );
   for (const [text, error] of HEADER_RUNS_ON) {
     test(`a body line after a header that runs on reports once: ${JSON.stringify(text)}`, () => {
@@ -178,10 +178,10 @@ describe("a define body statement reports every Luau error once (I-1489)", () =>
   }
 
   const BODY_AFTER_HEADER: [text: string, body: string][] = [
-    ["define X with there.\n  t.f(1 2 3)\n  t.f(1 +)\nend\n", "  t.f(1 2 3)\n  t.f(1 +)\n"],
-    ["define 2hero with there.\n  t.f(1 2 3)\nend\n", "  t.f(1 2 3)\n"],
-    ["define X with\n  function()\n    t.a = f(x., 1)\n  end\nend\n", "  function()\n    t.a = f(x., 1)\n  end\n"],
-    ["define X with\n  function()\n    x.\n  end\nend\n", "  function()\n    x.\n  end\n"],
+    ["define X { there.\n  t.f(1 2 3)\n  t.f(1 +)\n}\n", "  t.f(1 2 3)\n  t.f(1 +)\n"],
+    ["define 2hero { there.\n  t.f(1 2 3)\n}\n", "  t.f(1 2 3)\n"],
+    ["define X {\n  function()\n    t.a = f(x., 1)\n  end\n}\n", "  function()\n    t.a = f(x., 1)\n  end\n"],
+    ["define X {\n  function()\n    x.\n  end\n}\n", "  function()\n    x.\n  end\n"],
   ];
   for (const [text, body] of BODY_AFTER_HEADER) {
     test(`the body reports the official errors: ${JSON.stringify(text)}`, () => {

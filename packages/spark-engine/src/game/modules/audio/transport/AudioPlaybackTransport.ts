@@ -89,6 +89,7 @@ export interface AudioTransportHost {
   superseded(epoch: number): boolean;
   getBeatTimeoutSeconds(): number;
   setTimeout(handler: () => void, timeoutMs: number): unknown;
+  clearTimeout(handle: unknown): void;
   emitSettled<M extends string, P, R>(
     msg: RequestMessage<M, P, R>,
     transfer?: ArrayBuffer[],
@@ -207,7 +208,7 @@ export class AudioPlaybackTransport {
   }
 
   onDestroy(): void {
-    this._limit.dropWaits();
+    this._limit.destroy();
   }
 
   onLoad(): void {

@@ -61,17 +61,17 @@ describe("choosing a change morph for each changed group (#3063)", () => {
   });
 
   test("the compiler says which group a change morph cannot move there, not that the morph does not apply", () => {
-    const text = `morph both {
-  method = match
+    const text = `define morph.both {
+  method = "match"
   keyframes {
-    from { rim { state = dialogue } }
-    to {
-      rim { state = action }
-      header { state = on }
+    (from) { rim { state = "dialogue" } }
+    (to) {
+      rim { state = "action" }
+      header { state = "on" }
     }
   }
   timing {
-    trigger = change
+    trigger = "change"
   }
 }
 `;
@@ -87,16 +87,16 @@ describe("choosing a change morph for each changed group (#3063)", () => {
 
   test("a folder that cannot pair a group is reported for that group whether or not the morph also names a group drawn only elsewhere", () => {
     const messages = (extraGroup: boolean) => {
-      const text = `morph shift {
-  method = match
+      const text = `define morph.shift {
+  method = "match"
   keyframes {
-    from { rim { state = dialogue } }
-    to {
-      rim { state = action }
-${extraGroup ? "      header { state = on }\n" : ""}    }
+    (from) { rim { state = "dialogue" } }
+    (to) {
+      rim { state = "action" }
+${extraGroup ? '      header { state = "on" }\n' : ""}    }
   }
   timing {
-    trigger = change
+    trigger = "change"
   }
 }
 `;

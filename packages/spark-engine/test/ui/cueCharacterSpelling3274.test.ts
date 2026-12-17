@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { renderedBeat, script, show, VALUES } from "./harness/displayStyleHarness";
 import { compileUI } from "./harness/uiTestHarness";
 
-const declaring = (name: string) => `${VALUES}define nova as character with\n  name = "${name}"\nend\n`;
+const declaring = (name: string) => `${VALUES}define character.nova {\n  name = "${name}"\n}\n`;
 
 const warnsNoCharacter = (source: string): boolean =>
   Object.values(compileUI(source).program.diagnostics ?? {})
@@ -17,9 +17,9 @@ const characters = (...entries: [key: string, name: string, aliases?: string[]][
   entries
     .map(
       ([key, name, aliases]) =>
-        `define ${key} as character with\n  name = "${name}"\n${
+        `define character.${key} {\n  name = "${name}"\n${
           aliases ? `  aliases = { ${aliases.map((alias) => `"${alias}"`).join(", ")} }\n` : ""
-        }end\n`,
+        }}\n`,
     )
     .join("");
 
@@ -54,11 +54,14 @@ describe("the compiler warns of a cue's character exactly where the player finds
     ["<b=1>NOVA</b>", "*NOVA*", true],
     ["-NOVA-", "<s>NOVA</s>", true],
     ["<s>NOVA</s>", "-NOVA-", true],
+    ["--NOVA--", "<s=2>NOVA</s>", true],
+    ["<s=2>NOVA</s>", "--NOVA--", true],
+    ["-NOVA-", "--NOVA--", false],
     ["NOVA", "NOVA", true],
     ["NOVA", "^NOVA^", false],
     ["*NOVA* <s>Jr.</s>", "*NOVA* <s>Jr.</s>", false],
     ["^^NOVA^^", "^^NOVA^^", false],
-    ["*NOVA", "*NOVA", false],
+    ["*NOVA", "*NOVA", true],
   ] as const)("a character named %s and the cue %s", async (name, cue, found) => {
     const source = script(`${cue}: Hey`, declaring(name));
     const cellsOf = await renderedBeat(source);

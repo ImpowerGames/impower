@@ -151,18 +151,18 @@ describe("the selector translator writes a declarable name as the one escape doe
 
 describe("the font theme variable names the family its font is loaded under (#2176)", () => {
   const SOURCE = `${NAMES.map(
-    (name, i) => `define face${i} as font with
+    (name, i) => `define font.face${i} {
   src = "face${i}.woff2"
   font_family = "${name}"
-end
+}
 `,
   ).join("\n")}
-define plain as font with
+define font.plain {
   src = "plain.woff2"
-end
+}
 
-style card {
-  text-font = face0
+define style.card {
+  text_font = "face0"
 }
 
 layout main {

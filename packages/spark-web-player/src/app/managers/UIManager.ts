@@ -65,6 +65,7 @@ import {
   type MorphImageContent,
   type WriteImageInstruction,
   WriteImageMessage,
+  type WriteImageParams,
 } from "../../../../spark-engine/src/game/modules/ui/classes/messages/WriteImageMessage";
 import { WriteTextMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/WriteTextMessage";
 import { MorphArtifactMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/MorphArtifactMessage";
@@ -173,9 +174,28 @@ interface PendingBeat {
   drawTimer?: ReturnType<typeof setTimeout>;
   veil?: boolean;
   leaving?: boolean;
+  later?: LaterDrawing;
+  late?: Set<string>;
+  lateTimer?: ReturnType<typeof setTimeout>;
 }
 
-type OverlayWithBeat = HTMLElement & { __sdBeat?: PendingBeat; __sdStaged?: StagedSwap };
+interface LaterDrawing {
+  layers: MorphLayer[];
+  pictures: Map<MorphLayer, string>;
+  srcs: string[];
+  notes: Set<string>;
+  late: Set<string>;
+  release: () => void;
+}
+
+interface PinnedPictures {
+  line?: number;
+  late: Set<string>;
+  srcs: string[];
+  release: () => void;
+}
+
+type OverlayWithBeat = HTMLElement & { __sdBeat?: PendingBeat; __sdStaged?: StagedSwap; __sdPinnedSrcs?: string[] };
 
 type Answer = Awaited<ReturnType<Manager["onReceiveRequest"]>>;
 
@@ -330,6 +350,8 @@ const PREPARED_FRAME_MS = 1000 / 60;
 
 const PREPARED_FIRE_LIMIT_MS = 100;
 
+const LATE_GRACE_MS = 100;
+
 const UNENDED_SPEECH = 1e9;
 
 interface Speech {
@@ -469,6 +491,45 @@ interface RehearsedMount {
   pictures: LayeredPicture[];
   reach?: { zoom?: number; scale?: number };
   instruction?: WriteImageInstruction;
+}
+
+function mountHeld(
+  morphs: MorphPlayback,
+  mount: RehearsedMount,
+  reach: { zoom: number; scale: number },
+  moves: TravelPreview[],
+  extra: { base?: string; notes?: Set<string>; quiet?: boolean } = {},
+): MorphLayer {
+  const layer = mountPicture(morphs, mount.span, mount.content, mount.background, mount.kind, extra.base ?? mount.base, mount.group, mount.pictures, true, {
+    reach: { zoom: Math.max(reach.zoom, mount.reach?.zoom ?? 1), scale: Math.max(reach.scale, mount.reach?.scale ?? 1) },
+    ...(extra.notes ? { notes: extra.notes } : {}),
+    ...(extra.quiet ? { quiet: true } : {}),
+  });
+  layer.prepareHeld(moves);
+  return layer;
+}
+
+function pictureKey(target: string, content: NonNullable<WriteImageInstruction["content"]>): string {
+  return [target, content.imageNames ?? "", ...(content.srcs?.length ? [...content.srcs].sort() : [content.background])].join("|");
+}
+
+function pictureOf(layer: MorphLayer): string | undefined {
+  for (let el: HTMLElement | null = layer.span; el; el = el.parentElement) {
+    const picture = (el as HTMLElement & { __sdPicture?: string }).__sdPicture;
+    if (picture !== undefined) {
+      return picture;
+    }
+  }
+  return undefined;
+}
+
+function pictureKeys(ops: readonly IMessage[]): string[] {
+  return ops.flatMap((op) => {
+    const msg = op as RequestMessage<string, WriteImageParams>;
+    return WriteImageMessage.type.isRequest(msg)
+      ? msg.params.instructions.filter(drawsPicture).map((instruction) => pictureKey(msg.params.target, instruction.content!))
+      : [];
+  });
 }
 
 class RehearsedMorphs {
@@ -711,11 +772,13 @@ function createSignature(
 export function pendingBeatImageSrcs(
   overlay: HTMLElement | null | undefined,
 ): string[] {
-  const pending = (overlay as OverlayWithBeat | null | undefined)?.__sdBeat;
+  const holder = overlay as OverlayWithBeat | null | undefined;
+  const pinned = holder?.__sdPinnedSrcs ?? [];
+  const pending = holder?.__sdBeat;
   if (!pending) {
-    return [];
+    return [...pinned];
   }
-  return beatOps(pending.params).flatMap((op) =>
+  return [...pinned, ...[...beatOps(pending.params), ...(pending.params.waitsForPictures ?? [])].flatMap((op) =>
     WriteImageMessage.type.isRequest(op as RequestMessage)
       ? (op as ReturnType<typeof WriteImageMessage.type.request>).params.instructions.flatMap(
           (i) =>
@@ -724,7 +787,7 @@ export function pendingBeatImageSrcs(
             ),
         )
       : [],
-  );
+  )];
 }
 
 function applyAttribute(element: Element, k: string, v: string | null): void {
@@ -738,13 +801,6 @@ function applyAttribute(element: Element, k: string, v: string | null): void {
       (element as HTMLInputElement).value = v ?? "";
     }
     return;
-  }
-  if (k === "id" && v == null) {
-    const structural = (element as any).__sdId;
-    if (structural) {
-      element.setAttribute("id", structural);
-      return;
-    }
   }
   if (v == null) {
     element.removeAttribute(k);
@@ -850,6 +906,8 @@ export default class UIManager extends Manager {
 
   protected _prepared = new Map<WriteImageInstruction, Map<string, HTMLElement>>();
 
+  protected _pins: PinnedPictures[] = [];
+
   protected _replica?: Replica;
 
   protected _themeKey = getThemeKey([]);
@@ -860,6 +918,8 @@ export default class UIManager extends Manager {
   protected _elements = new Map<string, HTMLElement>();
 
   protected _staleIds = new Set<string>();
+
+  protected _passRedraws = false;
 
   protected _staleImageTargets = new Set<HTMLElement>();
 
@@ -901,6 +961,7 @@ export default class UIManager extends Manager {
   }
 
   beginReconcilePass(content = false) {
+    this.releasePins();
     if (content) {
       for (const holder of this._imageHolders) {
         this._styleImageSampled.delete(holder);
@@ -911,6 +972,7 @@ export default class UIManager extends Manager {
     this._staleIds.clear();
     this._staleImageTargets.clear();
     this._staleTextTargets.clear();
+    this._passRedraws = !content;
     if (!content) {
       this._placeCursor.clear();
     }
@@ -1014,6 +1076,25 @@ export default class UIManager extends Manager {
       }
       delete this._listeners[id];
     }
+  }
+
+  protected forgetIdsWithin(root: Element) {
+    for (const el of [root, ...Array.from(root.querySelectorAll("*"))]) {
+      const id = (el as any).__sdId;
+      if (id && this._elements.get(id) === el) {
+        this.removeListeners(id);
+        this._elements.delete(id);
+        this._staleIds.delete(id);
+      }
+    }
+  }
+
+  protected removePicture(el: HTMLElement) {
+    this.releaseMovies(el);
+    this.morphs?.releaseWithin(el);
+    endTravelsWithin(el);
+    this.forgetIdsWithin(el);
+    el.remove();
   }
 
   protected removeElementById(id: string) {
@@ -1228,6 +1309,11 @@ export default class UIManager extends Manager {
   override onDispose() {
     this.unwatchStyleImages();
     this._motion = { before: new WeakSet() };
+    const beating = (this.app.overlay as OverlayWithBeat | undefined)?.__sdBeat;
+    if (beating?.owner === this) {
+      beating.later?.release();
+    }
+    this.releasePins();
     this._drawAhead.dispose();
     this.endSpeech();
     this._layoutMotion.settle();
@@ -1256,12 +1342,14 @@ export default class UIManager extends Manager {
     const morphs = this.morphs;
     morphs?.detachClock(this);
     morphs?.setPaused(false);
+    this._veil?.drop();
     const overlay = this.app.overlay as OverlayWithBeat | undefined;
     const pending = overlay?.__sdBeat;
     if (overlay && pending?.owner === this) {
       overlay.__sdBeat = undefined;
       clearTimeout(pending.timer);
       clearTimeout(pending.drawTimer);
+      clearTimeout(pending.lateTimer);
       morphs?.abandonPrepared();
       this._beatMarks.dropped(pending.params);
       for (const op of pending.ops) {
@@ -2297,8 +2385,13 @@ export default class UIManager extends Manager {
     const storyNow = now - (this.lag(now) - lag);
     const wait = params.swap ? 0 : this.waitToCommit(params, ops, plan, storyNow);
     const leaving = params.swap && !force ? this.leaveEnded(params.after ?? []) : undefined;
+    const kept = this._replica;
     const prepared = overlay ? this.prepareDrawing(params, ops, plan) : { layers: [], unprepared: false };
-    let drawing = prepared.layers.filter((layer) => !layer.drawn);
+    const later =
+      overlay && !force && !prepared.unprepared ? this.drawLater(params, ops, plan, this._replica !== kept ? this._replica : undefined) : undefined;
+    let drawing = [...prepared.layers, ...(later?.layers ?? [])].filter((layer) => !layer.drawn);
+    const late = this.latePicturesIn(params.line, ops, plan);
+    const lateLayers = drawing.filter((layer) => late.has(prepared.pictures?.get(layer) ?? ""));
     if (force) {
       for (const layer of drawing) {
         layer.overdue();
@@ -2312,12 +2405,26 @@ export default class UIManager extends Manager {
     if (!overlay || force || (wait <= 0 && drawing.length === 0 && !leaving)) {
       this.shiftBeat(params, ops, this.lag(now) - lag);
       this.applyBeat(params, ops, plan, veil, force || params.swap === true);
+      this.pinLater(later, params.line);
+      this.releasePinsOutside(params.line);
       if (force) {
         this._veil?.overdue();
+      } else if (late.size > 0) {
+        this._veil?.late(late);
       }
       return;
     }
-    const pending: PendingBeat = { params, ops, plan, at: storyNow + wait, lag, owner: this, ...(veil ? { veil } : {}) };
+    const pending: PendingBeat = {
+      params,
+      ops,
+      plan,
+      at: storyNow + wait,
+      lag,
+      owner: this,
+      ...(veil ? { veil } : {}),
+      ...(later ? { later } : {}),
+      ...(late.size > 0 ? { late } : {}),
+    };
     overlay.__sdBeat = pending;
     if (leaving) {
       pending.leaving = true;
@@ -2339,6 +2446,8 @@ export default class UIManager extends Manager {
         pending.drawing = undefined;
         clearTimeout(pending.drawTimer);
         pending.drawTimer = undefined;
+        clearTimeout(pending.lateTimer);
+        pending.lateTimer = undefined;
         if (!pending.veil) {
           this._beatMarks.ready(params);
         }
@@ -2346,12 +2455,29 @@ export default class UIManager extends Manager {
         pending.owner.drainWaiting();
       };
       void Promise.all(drawing.map((layer) => layer.whenDrawn())).then(landed);
+      if (lateLayers.length > 0) {
+        pending.lateTimer = setTimeout(() => {
+          pending.lateTimer = undefined;
+          if (overlay.__sdBeat !== pending || !pending.drawing) {
+            return;
+          }
+          for (const layer of lateLayers) {
+            if (!layer.drawn) {
+              layer.overdue();
+            }
+          }
+          if (pending.drawing.every((layer) => layer.drawn)) {
+            landed();
+          }
+        }, LATE_GRACE_MS);
+      }
       const seconds = this.drawSeconds();
       if (seconds > 0) {
         pending.drawTimer = setTimeout(() => {
           if (overlay.__sdBeat !== pending || !pending.drawing) {
             return;
           }
+          this.noteLate(pending.later);
           for (const layer of pending.drawing) {
             if (!layer.drawn) {
               layer.overdue();
@@ -2447,7 +2573,7 @@ export default class UIManager extends Manager {
     params: BeatParams,
     ops: IMessage[],
     plan: Map<IMessage, WriteDecision>,
-  ): { layers: MorphLayer[]; unprepared: boolean } {
+  ): { layers: MorphLayer[]; unprepared: boolean; pictures?: Map<MorphLayer, string> } {
     const morphs = this.morphs;
     const overlay = this.app.overlay;
     if (!morphs || !overlay) {
@@ -2466,6 +2592,160 @@ export default class UIManager extends Manager {
     } finally {
       letGo();
     }
+  }
+
+  protected drawLater(
+    params: BeatParams,
+    ops: IMessage[],
+    plan: Map<IMessage, WriteDecision>,
+    sheets: Replica | undefined,
+  ): LaterDrawing | undefined {
+    const morphs = this.morphs;
+    const overlay = this.app.overlay;
+    const later = (params.waitsForPictures ?? []).filter(
+      (op): op is RequestMessage<string, WriteImageParams> =>
+        WriteImageMessage.type.isRequest(op as RequestMessage) && (op as RequestMessage<string, WriteImageParams>).params.instructions.some(drawsPicture),
+    );
+    if (!morphs || !overlay?.parentElement || later.length === 0) {
+      return undefined;
+    }
+    const targets = new Map<WriteImageInstruction, string>(
+      later.flatMap((op) => op.params.instructions.filter(drawsPicture).map((instruction): [WriteImageInstruction, string] => [instruction, op.params.target])),
+    );
+    const instructions = [...targets.keys()];
+    const letGo = morphs.request(instructions.map((instruction) => instruction.content!));
+    let replica: Replica | undefined;
+    try {
+      const frame = MeasureFrame.for(overlay);
+      const all = [...ops, ...later];
+      const decisions = this.planBeat(all);
+      for (const [op, decision] of plan) {
+        if (decision === "skip") {
+          decisions.set(op, "skip");
+        }
+      }
+      const rehearsal = this.rehearse(frame, params, all, decisions);
+      if (!rehearsal) {
+        return undefined;
+      }
+      replica = rehearsal.replica;
+      const mounted = rehearsal.rehearsed.mounts
+        .filter((mount) => mount.instruction && targets.has(mount.instruction) && mount.span.isConnected && !rehearsal.rehearsed.releases(mount.span))
+        .map((mount) => ({ mount, zoom: pictureZoomReach(mount.span), moves: scheduledTravelPreviews(mount.span) }));
+      rehearsal.settle();
+      for (const { mount } of mounted) {
+        rehearsal.reveal(mount.span);
+      }
+      replica.align();
+      if (mounted.length === 0 || !frame.settled()) {
+        return undefined;
+      }
+      const notes = new Set<string>();
+      const pictures = new Map<MorphLayer, string>();
+      for (const { mount, zoom, moves } of mounted) {
+        const layer = mountHeld(morphs, mount, { zoom, scale: rehearsal.scaleOf(mount.span) }, moves, { base: `later:${mount.base}`, notes, quiet: true });
+        pictures.set(layer, pictureKey(targets.get(mount.instruction!)!, mount.instruction!.content!));
+      }
+      const kept = replica;
+      replica = undefined;
+      let released = false;
+      return {
+        layers: [...pictures.keys()],
+        pictures,
+        srcs: [...new Set(instructions.flatMap((instruction) => (instruction.content?.srcs ?? []).filter((src): src is string => typeof src === "string" && !!src)))],
+        notes,
+        late: new Set(),
+        release: () => {
+          if (!released) {
+            released = true;
+            for (const { mount } of mounted) {
+              this.discardPrepared(mount.span);
+            }
+            kept.dispose();
+            sheets?.settleSheets();
+          }
+        },
+      };
+    } finally {
+      replica?.dispose();
+      sheets?.settleSheets();
+      letGo();
+    }
+  }
+
+  protected noteLate(later: LaterDrawing | undefined): void {
+    for (const [layer, picture] of later?.pictures ?? []) {
+      if (!layer.drawn) {
+        later!.late.add(picture);
+      }
+    }
+  }
+
+  protected pinLater(later: LaterDrawing | undefined, line: number | undefined): void {
+    if (!later) {
+      return;
+    }
+    if (line === undefined) {
+      later.release();
+      return;
+    }
+    this.noteLate(later);
+    const unpin = this.morphs?.pin(later.notes) ?? (() => {});
+    later.release();
+    const pinned: PinnedPictures = {
+      line,
+      late: later.late,
+      srcs: later.srcs,
+      release: () => {
+        this._pins = this._pins.filter((pin) => pin !== pinned);
+        this.notePinnedSrcs();
+        unpin();
+      },
+    };
+    this._pins.push(pinned);
+    this.notePinnedSrcs();
+  }
+
+  protected releasePinsOutside(line: number | undefined): void {
+    for (const pin of [...this._pins]) {
+      if (line === undefined || pin.line !== line) {
+        pin.release();
+      }
+    }
+  }
+
+  protected notePinnedSrcs(): void {
+    const overlay = this.app.overlay as OverlayWithBeat | undefined;
+    if (!overlay) {
+      return;
+    }
+    const srcs = [...new Set(this._pins.flatMap((pin) => pin.srcs))];
+    if (srcs.length > 0) {
+      overlay.__sdPinnedSrcs = srcs;
+    } else {
+      delete overlay.__sdPinnedSrcs;
+    }
+  }
+
+  protected releasePins(): void {
+    for (const pin of [...this._pins]) {
+      pin.release();
+    }
+  }
+
+  protected latePicturesIn(line: number | undefined, ops: IMessage[], plan: Map<IMessage, WriteDecision>): Set<string> {
+    const late = new Set<string>();
+    if (line === undefined || ops.some((op) => BeginReconcileMessage.type.isNotification(op as NotificationMessage))) {
+      return late;
+    }
+    for (const picture of pictureKeys(ops.filter((op) => plan.get(op) !== "skip" && plan.get(op) !== "same"))) {
+      for (const pin of this._pins) {
+        if (pin.line === line && pin.late.delete(picture)) {
+          late.add(picture);
+        }
+      }
+    }
+    return late;
   }
 
   protected leavesPictures(
@@ -2584,7 +2864,7 @@ export default class UIManager extends Manager {
     ops: IMessage[],
     plan: Map<IMessage, WriteDecision>,
     draws: boolean,
-  ): { layers: MorphLayer[]; unprepared: boolean } {
+  ): { layers: MorphLayer[]; unprepared: boolean; pictures?: Map<MorphLayer, string> } {
     const shown = morphs.layersIn(overlay);
     const frame = overlay.parentElement ? MeasureFrame.for(overlay) : undefined;
     const rehearsal = frame ? this.rehearse(frame, params, ops, plan) : undefined;
@@ -2619,6 +2899,15 @@ export default class UIManager extends Manager {
       ]);
       const mounts = mounted.map(({ mount, zoom, moves }) => ({ mount, moves, reach: { zoom, scale: rehearsal.scaleOf(mount.span) } }));
       const layers: MorphLayer[] = [];
+      const pictures = new Map<MorphLayer, string>();
+      const targets = new Map<WriteImageInstruction, string>(
+        ops.flatMap((op) => {
+          const msg = op as RequestMessage<string, WriteImageParams>;
+          return WriteImageMessage.type.isRequest(msg)
+            ? msg.params.instructions.map((instruction): [WriteImageInstruction, string] => [instruction, msg.params.target])
+            : [];
+        }),
+      );
       const redrawGroups = new Map<MorphGroup, MorphGroup>();
       for (const [layer, span, reach, moves] of gauges) {
         const redraw = this.prepareRedraw(layer, span, reach as { zoom: number; scale: number }, moves, redrawGroups);
@@ -2631,10 +2920,7 @@ export default class UIManager extends Manager {
         }
       }
       for (const { mount, reach, moves } of mounts) {
-        const layer = mountPicture(morphs, mount.span, mount.content, mount.background, mount.kind, mount.base, mount.group, mount.pictures, true, {
-          reach: { zoom: Math.max(reach.zoom, mount.reach?.zoom ?? 1), scale: Math.max(reach.scale, mount.reach?.scale ?? 1) },
-        });
-        layer.prepareHeld(moves);
+        const layer = mountHeld(morphs, mount, reach, moves);
         let byBase = this._prepared.get(mount.instruction!);
         if (!byBase) {
           byBase = new Map();
@@ -2646,12 +2932,16 @@ export default class UIManager extends Manager {
         }
         byBase.set(mount.base, mount.span);
         layers.push(layer);
+        const target = targets.get(mount.instruction!);
+        if (target !== undefined && mount.instruction!.content) {
+          pictures.set(layer, pictureKey(target, mount.instruction!.content));
+        }
       }
       if (mounts.length > 0 || redrawGroups.size > 0) {
         this._replica?.dispose();
         this._replica = replica;
       }
-      return { layers, unprepared: false };
+      return { layers, unprepared: false, pictures };
     } finally {
       if (this._replica !== replica) {
         replica.dispose();
@@ -2693,6 +2983,7 @@ export default class UIManager extends Manager {
     rehearsal._elements = new Map([...this._elements].flatMap(([id, el]): [string, HTMLElement][] => (twin(el) ? [[id, twin(el)!]] : [])));
     rehearsal._staleIds = new Set(this._staleIds);
     rehearsal._staleImageTargets = twins(this._staleImageTargets);
+    rehearsal._passRedraws = this._passRedraws;
     rehearsal._staleTextTargets = twins(this._staleTextTargets);
     rehearsal._clearing = twins(this._clearing);
     rehearsal._placeCursor = new Map(
@@ -2784,7 +3075,7 @@ export default class UIManager extends Manager {
     return layers;
   }
 
-  protected _veil?: { lift: () => void; overdue: () => void };
+  protected _veil?: { lift: () => void; overdue: () => void; late: (pictures: ReadonlySet<string>) => void; drop: () => void };
 
   protected liftVeil() {
     this._veil?.lift();
@@ -2818,13 +3109,19 @@ export default class UIManager extends Manager {
     }
     const waiting = layers.filter((layer) => roots.some((root) => root.contains(layer.span)));
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let lateTimer: ReturnType<typeof setTimeout> | undefined;
     const veil = {
+      drop: () => {
+        clearTimeout(timer);
+        clearTimeout(lateTimer);
+      },
       lift: () => {
         if (this._veil !== veil) {
           return;
         }
         this._veil = undefined;
         clearTimeout(timer);
+        clearTimeout(lateTimer);
         for (const { el, value, priority } of veiled) {
           if (value) {
             el.style.setProperty("visibility", value, priority);
@@ -2843,6 +3140,24 @@ export default class UIManager extends Manager {
           }
         }
         veil.lift();
+      },
+      late: (pictures: ReadonlySet<string>) => {
+        clearTimeout(lateTimer);
+        lateTimer = setTimeout(() => {
+          lateTimer = undefined;
+          if (this._veil !== veil) {
+            return;
+          }
+          for (const layer of waiting) {
+            const picture = pictureOf(layer);
+            if (!layer.drawn && picture !== undefined && pictures.has(picture)) {
+              layer.overdue();
+            }
+          }
+          if (waiting.every((layer) => layer.drawn)) {
+            veil.lift();
+          }
+        }, LATE_GRACE_MS);
       },
     };
     this._veil = veil;
@@ -2997,6 +3312,8 @@ export default class UIManager extends Manager {
     overlay.__sdBeat = undefined;
     clearTimeout(pending.timer);
     clearTimeout(pending.drawTimer);
+    clearTimeout(pending.lateTimer);
+    this.noteLate(pending.later);
     for (const layer of pending.drawing ?? []) {
       if (!layer.drawn) {
         layer.overdue();
@@ -3009,6 +3326,11 @@ export default class UIManager extends Manager {
     }
     this.shiftBeat(pending.params, pending.ops, this.lag() - pending.lag);
     this.applyBeat(pending.params, pending.ops, pending.plan, pending.veil, force || pending.params.swap === true);
+    this.pinLater(pending.later, pending.params.line);
+    this.releasePinsOutside(pending.params.line);
+    if (pending.late) {
+      this._veil?.late(pending.late);
+    }
   }
 
   protected applyShowing(params: ShowingParams) {
@@ -3997,10 +4319,6 @@ export default class UIManager extends Manager {
       }
       if (id) {
         (el as any).__sdId = id;
-        const domId = params.attributes?.["id"] ?? id;
-        if (el.id !== domId) {
-          el.id = domId;
-        }
         this._elements.set(id, el);
         this._staleIds.delete(id);
       }
@@ -5022,10 +5340,7 @@ export default class UIManager extends Manager {
       if (shown.includes(el)) {
         this._clearing.add(el);
       } else {
-        this.releaseMovies(el);
-        this.morphs?.releaseWithin(el);
-        endTravelsWithin(el);
-        el.remove();
+        this.removePicture(el);
       }
     }
     if (
@@ -5048,10 +5363,7 @@ export default class UIManager extends Manager {
     this._clearingTimer = undefined;
     for (const el of this._clearing) {
       if (el.isConnected) {
-        this.releaseMovies(el);
-        this.morphs?.releaseWithin(el);
-        endTravelsWithin(el);
-        el.remove();
+        this.removePicture(el);
       }
     }
     this._clearing.clear();
@@ -5113,9 +5425,7 @@ export default class UIManager extends Manager {
     bends?: boolean,
   ) {
     const targetEls = this.writeTargets(target, elements);
-    for (const el of targetEls) {
-      this._staleImageTargets.delete(el);
-    }
+    const drawnBefore = targetEls.filter((el) => this._staleImageTargets.delete(el));
     const sig = imageSignature(instructions);
     const holding =
       this._clearing.size > 0 &&
@@ -5169,6 +5479,11 @@ export default class UIManager extends Manager {
       }
       return;
     }
+    if (this._passRedraws && instructions.length > 0 && instructions.every((i) => !i.content)) {
+      for (const el of drawnBefore) {
+        this.clearImageLayers(el);
+      }
+    }
     for (const el of targetEls) {
       (el as any).__sdImg = sig;
       (el as any).__sdImgRev = (el as any).__sdRev ?? 0;
@@ -5196,6 +5511,9 @@ export default class UIManager extends Manager {
           this.releaseMovies(contentEl);
           this.morphs?.releaseWithin(contentEl);
           endTravelsWithin(contentEl);
+          for (const child of Array.from(contentEl.children)) {
+            this.forgetIdsWithin(child);
+          }
           contentEl.replaceChildren();
         }
         continue;
@@ -5376,6 +5694,7 @@ export default class UIManager extends Manager {
               content.video && !video
                 ? content.srcs.filter((src) => src !== content.video?.src)
                 : content.srcs;
+            (newSpanEl as any).__sdPicture = pictureKey(target, content);
             const morph = instruction.control !== "hide" ? content.morph : undefined;
             const pictures = !video ? (content.pictures ?? []) : [];
             const composited = new Set(
@@ -5487,12 +5806,6 @@ export default class UIManager extends Manager {
         }),
       ]);
     };
-    const destroy = (el: HTMLElement) => {
-      this.releaseMovies(el);
-      this.morphs?.releaseWithin(el);
-      endTravelsWithin(el);
-      el.remove();
-    };
     for (const el of outgoing) {
       this.freezeWhenExitStarts(el, exiting.get(el) ?? []);
     }
@@ -5506,12 +5819,13 @@ export default class UIManager extends Manager {
       });
     }
     const removals = [
-      ...toDestroy.map((el) => exitsEnded(exitsOf(el)).then(() => destroy(el))),
+      ...toDestroy.map((el) => exitsEnded(exitsOf(el)).then(() => this.removePicture(el))),
       ...[...hiddenMovies].map(([video, exits]) =>
         exitsEnded(exits).then(() => {
           const span = video.closest("span.instance");
           this.releaseMovies(video);
           endTravelsWithin(span ?? video);
+          this.forgetIdsWithin(span ?? video);
           (span ?? video).remove();
         }),
       ),

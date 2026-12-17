@@ -245,11 +245,11 @@ describe("a define's method written in a scene's local function", () => {
         inScene([
           "local x = 3",
           "local function install()",
-          "  define thing with",
+          "  define thing {",
           "    function get()",
           "      return x",
           "    end",
-          "  end",
+          "  }",
           "end",
           "local x = 4",
           "& install()",
@@ -266,11 +266,11 @@ describe("a define's method written at the top level", () => {
     expect(
       play(
         [
-          "define thing with",
+          "define thing {",
           "  function get()",
           "    return a",
           "  end",
-          "end",
+          "}",
           ...inScene(["local a = 1", "Got {tostring(thing.get())}."]),
         ],
         context,

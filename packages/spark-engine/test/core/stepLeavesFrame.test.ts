@@ -509,13 +509,13 @@ describe("a step through nested frames", () => {
 describe("a step stops on each kind of media beat inside the frame it leaves", () => {
   const MEDIA = (beat: string) =>
     [
-      "define sky as image with",
+      "define image.sky {",
       '  src = "https://example.com/sky.png"',
-      "end",
+      "}",
       "",
-      "define theme as audio with",
+      "define audio.theme {",
       '  src = "https://example.com/theme.wav"',
-      "end",
+      "}",
       "",
       "store visits = 0",
       "",

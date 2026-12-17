@@ -27,9 +27,9 @@ const problems = (program: SparkProgram) =>
 
 describe("synth define field values are reported as script problems", () => {
   test("a misspelled envelope point key is an error on the define, worded as the inspector words it", () => {
-    const program = compile(`define coin as synth with
+    const program = compile(`define synth.coin {
   envelope = { points = { { time = 0.046, lelevel = 0.91 } } }
-end
+}
 `);
     expect(problems(program)).toContainEqual({
       message: "envelope.points[1].level expects a finite number.",
@@ -40,60 +40,60 @@ end
 
   test("without builtins seeded into the story, as the language server compiles, the same field is reported", () => {
     const schema = { shape: ["sine", "triangle", "square"], arpeggio: { direction: ["up", "down"] } };
-    expect(problems(compile(`define coin as synth with
+    expect(problems(compile(`define synth.coin {
   envelope = { points = { { time = 0.046, lelevel = 0.91 } } }
-end
+}
 
-define bigcoin as coin with
+define synth.bigcoin as coin {
   volume = 0.5
-end
+}
 `, schema, false))).toEqual([{ message: "envelope.points[1].level expects a finite number.", severity: 1, line: 4 }]);
-    expect(problems(compile(`define synth with
+    expect(problems(compile(`define synth {
   volume = 0.4
-end
+}
 
-define coin as synth with
+define synth.coin {
   envelope = { attack = 0.01 }
-end
+}
 `, schema, false))).toEqual([]);
   });
 
   test("the correctly spelled point record reports nothing", () => {
-    const program = compile(`define coin as synth with
+    const program = compile(`define synth.coin {
   envelope = { points = { { time = 0.046, level = 0.91 } } }
-end
+}
 `);
     expect(problems(program)).toEqual([]);
   });
 
   test("a wrong-typed number and a table where a number belongs are each reported", () => {
-    expect(problems(compile(`define coin as synth with
+    expect(problems(compile(`define synth.coin {
   envelope = { attack = "slow" }
-end
+}
 `)).map(({ message }) => message)).toContain("envelope.attack expects a finite number.");
-    expect(problems(compile(`define coin as synth with
+    expect(problems(compile(`define synth.coin {
   envelope = 3
-end
+}
 `)).map(({ message }) => message)).toContain("envelope expects a table.");
   });
 
   test("an unsupported oscillator shape and a bad arpeggio direction use the schema's choices", () => {
     const schema = { shape: ["sine", "triangle", "square"], arpeggio: { direction: ["up", "down"] } };
-    expect(problems(compile(`define coin as synth with
+    expect(problems(compile(`define synth.coin {
   shape = "wobble"
-end
+}
 `, schema)).map(({ message }) => message)).toContain("shape has an unsupported oscillator shape 'wobble'.");
-    expect(problems(compile(`define coin as synth with
+    expect(problems(compile(`define synth.coin {
   arpeggio = { direction = "sideways" }
-end
+}
 `, schema)).map(({ message }) => message)).toContain("Arpeggio direction must be up, down.");
   });
 
   test("arpeggio step records accept any subset of their fields and report a wrong one at the define", () => {
     const schema = { shape: ["sine", "triangle", "square"], arpeggio: { direction: ["up", "down"] } };
-    const messages = (steps: string) => problems(compile(`define chime as synth with
+    const messages = (steps: string) => problems(compile(`define synth.chime {
   arpeggio = { on = true, steps = ${steps} }
-end
+}
 `, schema)).map(({ message }) => message);
     expect(messages('{ { tone = 0 }, { tone = 4, level = 0.65, shape = "triangle" }, { level = 0 }, { phase = 0.5 }, {} }')).toEqual([]);
     expect(messages("{}")).toEqual([]);
@@ -109,9 +109,9 @@ end
     (field) => {
       const schema = { shape: ["sine", "triangle", "square"], arpeggio: { direction: ["up", "down"] } };
       const name = field.slice(0, field.indexOf(" "));
-      expect(problems(compile(`define chime as synth with
+      expect(problems(compile(`define synth.chime {
   arpeggio = { on = true, ${field} }
-end
+}
 `, schema))).toContainEqual({
         message: `arpeggio.${name} is not a field of this table; use on, rate, rate_ramp, max_octaves, max_notes, glide, direction, steps.`,
         severity: 1,
@@ -121,30 +121,30 @@ end
   );
 
   test("a synth inheriting an invalid field is not reported again at the child", () => {
-    const program = compile(`define coin as synth with
+    const program = compile(`define synth.coin {
   envelope = { attack = "slow" }
-end
+}
 
-define bigcoin as coin with
+define synth.bigcoin as coin {
   volume = 0.5
-end
+}
 `);
     expect(problems(program).filter(({ message }) => message === "envelope.attack expects a finite number."))
       .toEqual([{ message: "envelope.attack expects a finite number.", severity: 1, line: 4 }]);
   });
 
   test("an invalid default synth is reported on itself, and a synth inheriting it only when it adds an error of its own", () => {
-    const program = compile(`define synth with
+    const program = compile(`define synth {
   pitch = { frequency = "high" }
-end
+}
 
-define coin as synth with
+define synth.coin {
   volume = 0.5
-end
+}
 
-define bell as synth with
+define synth.bell {
   envelope = { attack = "slow" }
-end
+}
 `);
     expect(problems(program).filter(({ message }) => message.endsWith("expects a finite number."))).toEqual([
       { message: "pitch.frequency expects a finite number.", severity: 1, line: 4 },
@@ -154,9 +154,9 @@ end
 
   test("edits to the story and to the synth keep the report current", () => {
     const compiler = new SparkdownCompiler();
-    const bad = `define coin as synth with
+    const bad = `define synth.coin {
   envelope = { attack = "slow" }
-end
+}
 `;
     compiler.configure({
       useBuiltinsPrelude: true,
@@ -182,8 +182,8 @@ end
     compiler.configure({
       useBuiltinsPrelude: true,
       files: [
-        { uri: URI, type: "script", name: "main", ext: "sd", text: STORY + "define bigcoin as coin with\n  volume = 0.5\nend\n", version: 1, languageId: "sparkdown" },
-        { uri: SYNTHS, type: "script", name: "synths", ext: "sd", text: "define coin as synth with\n  envelope = { attack = \"slow\" }\nend\n", version: 1, languageId: "sparkdown" },
+        { uri: URI, type: "script", name: "main", ext: "sd", text: STORY + "define synth.bigcoin as coin {\n  volume = 0.5\n}\n", version: 1, languageId: "sparkdown" },
+        { uri: SYNTHS, type: "script", name: "synths", ext: "sd", text: "define synth.coin {\n  envelope = { attack = \"slow\" }\n}\n", version: 1, languageId: "sparkdown" },
       ],
     });
     const program = compiler.compile({ textDocument: { uri: URI } }).program;

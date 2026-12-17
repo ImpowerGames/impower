@@ -502,14 +502,19 @@ function removeEntry(text: string, entries: Entry[], index: number, close?: numb
     return [{ from: entry.from, to: entry.to, insert: keptText }, { from: separator, to: separator + 1, insert: "" }];
   }
   if (keepPreviousSeparator) return [{ from: entry.from, to: spaces(entry.to), insert: keptText }];
+  const beforeComment = /^[ \t]*--/.test(text.slice(entry.to, end));
   const previous = entries[index - 1];
-  if (!previous) return [{ from: entry.from, to: entry.to, insert: keptText }];
+  if (!previous) return [{ from: entry.from, to: beforeComment ? spaces(entry.to) : entry.to, insert: keptText }];
   const previousSeparator = separatorAfter(text, previous.to, entry.from);
   const changes: Change[] = previousSeparator === undefined
     ? []
     : [{ from: previousSeparator, to: previousSeparator + 1, insert: "" }];
   const leading = before.match(/[ \t]*$/)![0].length;
-  changes.push({ from: startsLine ? start : entry.from - leading, to: entry.to, insert: keptText });
+  changes.push(
+    startsLine && beforeComment
+      ? { from: entry.from, to: spaces(entry.to), insert: keptText }
+      : { from: startsLine ? start : entry.from - leading, to: entry.to, insert: keptText },
+  );
   return changes;
 }
 
@@ -663,7 +668,7 @@ function planReset(document: SparkdownDocument, body: Body, path: readonly strin
   while (level > 0 && chain[level]!.entries.every((entry) => entry.key === chain[level]!.key)) {
     const parent = chain[level - 1]!;
     if (parent.list) break;
-    if (parent.close === undefined && parent.entries.filter((entry) => entry.key === parent.key).length > 1) break;
+    if (level === 1 && parent.entries.filter((entry) => entry.key === parent.key).length > 1) break;
     const table = parent.entries[lastIndexOfKey(parent.entries, parent.key)]!.value;
     if (!isContainer(table)) break;
     const inside = chain[level]!.entries;

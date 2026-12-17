@@ -326,7 +326,7 @@ describe("each compile pass counts the rows it evaluated and reused (#3386)", ()
 
   test("a close match several references ask for is computed once a compile, and kept by the next one", () => {
     const lines = Array.from({ length: 5 }, () => "  [[show backdrop backdrp]]");
-    const text = `define backdrop as image with\nend\n\ndefine backyard as image with\nend\n\nscene start\n${lines.join("\n")}\nend\n`;
+    const text = `define image.backdrop {\n}\n\ndefine image.backyard {\n}\n\nscene start\n${lines.join("\n")}\nend\n`;
     const compiler = new SparkdownCompiler();
     compiler.configure({ files: [{ uri: MAIN, type: "script", name: "main", ext: "sd", text, version: 1, languageId: "sparkdown" }] as never });
     quiet(() => compiler.compile({ textDocument: { uri: MAIN } }));

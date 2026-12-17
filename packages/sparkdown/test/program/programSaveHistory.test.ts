@@ -198,10 +198,10 @@ describe("a beat's delta", () => {
 describe("a beat's delta of a define", () => {
   it("takes out a store field assigned nil since the beat before, which reads as it did", () => {
     const text = [
-      "define hero as character with",
+      "define character.hero {",
       '  name = "Hero"',
       '  store mood = "calm"',
-      "end",
+      "}",
       "",
       "",
       "",

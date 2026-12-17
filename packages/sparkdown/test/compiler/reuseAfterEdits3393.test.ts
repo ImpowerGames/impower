@@ -199,7 +199,7 @@ describe("project results reused across edits keep their inputs whole (#3393)", 
   );
 
   test("a type the definitions add with no built-in entries keeps its layered map across story edits and previews", () => {
-    const definitions = ["define hero as image with", "end", ""].join("\n");
+    const definitions = ["define image.hero {", "}", ""].join("\n");
     const text = ["scene start", "  [[hero:happy]]", "  Hello world.", "end", ""].join("\n");
     const script = (uri: string, name: string, body: string) => ({ uri, type: "script", name, ext: "sd", text: body, version: 1, languageId: "sparkdown" });
     const compiler = new SparkdownCompiler();

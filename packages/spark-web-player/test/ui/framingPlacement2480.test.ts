@@ -1,29 +1,29 @@
 import { describe, expect, test } from "vitest";
 import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
 
-const SOURCE = `define BG as image with
+const SOURCE = `define image.BG {
   src = "https://example.com/bg.png"
-end
+}
 
-define P as image with
+define image.P {
   src = "https://example.com/p.png"
-end
+}
 
-define NARROW as image with
+define image.NARROW {
   src = "https://example.com/narrow.png"
-end
+}
 
-define WIDE as image with
+define image.WIDE {
   src = "https://example.com/wide.png"
-end
+}
 
-define STACK as layered_image with
+define layered_image.STACK {
   assets = { NARROW, WIDE }
-end
+}
 
-framing sofa {
-  x = 60%
-  y = 100%
+define framing.sofa {
+  x = "60%"
+  y = "100%"
   zoom = 1.2
 }
 

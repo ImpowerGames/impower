@@ -12,14 +12,14 @@ import {
 
 const UNSHOWN = "No open layout shows this text. Open textbox or textstream.";
 
-const NO_INITIAL_LAYOUTS = `define ui as config with
+const NO_INITIAL_LAYOUTS = `define config.ui {
   layouts_initial = { }
-end
+}
 `;
 
-const OWN_MAIN = `define HERO as character with
+const OWN_MAIN = `define character.HERO {
   name = "HERO"
-end
+}
 
 layout main {
   textbox {
@@ -146,27 +146,27 @@ const FONTS = [
   } as any,
 ];
 
-const FANCY_TEXTBOX = `style textbox {
+const FANCY_TEXTBOX = `define style.textbox {
   font_family = "Fancy"
 }
 `;
 
-const FANCY_CHOICES = `style choices {
+const FANCY_CHOICES = `define style.choices {
   font_family = "Fancy"
 }
 `;
 
-const ACTION_FIRST = `define ui as config with
+const ACTION_FIRST = `define config.ui {
   layouts_initial = { "textbox", "action" }
-end
+}
 `;
 
 describe("the textbox layout and ui.layouts_initial", () => {
   test("an [[open textbox]] in a played beat shows that beat's own line", async () => {
     const h = createHarness(
-      `define HERO as character with
+      `define character.HERO {
   name = "HERO"
-end
+}
 
 scene start
   HERO:
@@ -347,9 +347,9 @@ end
     expect(slots.slice(1).map((id) => displayOf(restored, id))).toEqual(Array(5).fill("none"));
   });
 
-  const SHARED_TARGETS = `define red as image with
+  const SHARED_TARGETS = `define image.red {
   src = "https://example.com/red.png"
-end
+}
 
 layout main {
   action #clear {
@@ -692,9 +692,9 @@ end
 
   test("a navigate that closes the only text layout reports the unshown text", async () => {
     const h = createHarness(
-      `define ui as config with
+      `define config.ui {
   layouts_initial = { "page" }
-end
+}
 
 screen menu {
 }
@@ -826,9 +826,9 @@ end
   });
 
   test("an overlay in layouts_initial opens beside textbox even when it holds a text element", async () => {
-    const source = `define ui as config with
+    const source = `define config.ui {
   layouts_initial = { "textbox", "inventory" }
-end
+}
 
 layout inventory {
   title {
@@ -846,9 +846,9 @@ end
   });
 
   test("an overlay in layouts_initial opens beside a project's own main, and no built-in box opens", async () => {
-    const source = `define ui as config with
+    const source = `define config.ui {
   layouts_initial = { "textbox", "inventory" }
-end
+}
 
 ${OWN_MAIN}
 layout inventory {
@@ -899,9 +899,9 @@ end
   });
 
   test("with no open text layout a beat's image cue and layout directives still apply", async () => {
-    const source = `define BG as image with
+    const source = `define image.BG {
   src = "https://example.com/bg.png"
-end
+}
 
 layout hud {
   stats {

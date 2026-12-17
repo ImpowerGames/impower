@@ -33,7 +33,7 @@ function diagnose(source: string): string[] {
 }
 
 const style = (selector: string) =>
-  `style card {\n  text-color = slate_20\n  ${selector} {\n    text-color = slate_90\n  }\n}\n`;
+  `define style.card {\n  text_color = "slate_20"\n  (${selector}) {\n    text_color = "slate_90"\n  }\n}\n`;
 
 const unknownStateWarnings = (source: string) =>
   diagnose(source).filter((d) => d.includes("not a known state"));
@@ -45,20 +45,20 @@ const typoWarnings = (source: string) => unknownStateWarnings(source).filter((d)
 describe("unknown selector state", () => {
   test("warns on a misspelt state", () => {
     expect(unknownStateWarnings(style("@hoverd"))).toEqual([
-      `2:2-9 2 \`@hoverd\` is not a known state, so this block never applies\n${HINT}`,
+      `2:3-10 2 \`@hoverd\` is not a known state, so this block never applies\n${HINT}`,
     ]);
   });
 
   test("warns on a misspelt state inside a selector function", () => {
     expect(typoWarnings(style("@not(@hoverd)"))).toEqual([
-      expect.stringMatching(/^2:7-14 2 `@hoverd` is not a known state/),
+      expect.stringMatching(/^2:8-15 2 `@hoverd` is not a known state/),
     ]);
   });
 
   test.each([
-    ["@is(@first, @hoverd)", 14, 21],
-    ["@where(@hoverd, @first)", 9, 16],
-    ["@is(@not(@hoverd), @first)", 11, 18],
+    ["@is(@first, @hoverd)", 15, 22],
+    ["@where(@hoverd, @first)", 10, 17],
+    ["@is(@not(@hoverd), @first)", 12, 19],
   ])("says only the alternative never matches in %s", (selector, from, to) => {
     expect(typoWarnings(style(selector))).toEqual([
       `2:${from}-${to} 2 \`@hoverd\` is not a known state, so this alternative never matches\n${HINT}`,
@@ -67,7 +67,7 @@ describe("unknown selector state", () => {
 
   test("says only the alternative never matches for a wrong @theme in @is", () => {
     expect(diagnose(style("@is(@theme(blue), @first)"))).toContainEqual(
-      expect.stringMatching(/^2:6-18 2 `@theme` takes `\(light\)` or `\(dark\)`, not `\(blue\)`, so this alternative never matches\n/),
+      expect.stringMatching(/^2:7-19 2 `@theme` takes `\(light\)` or `\(dark\)`, not `\(blue\)`, so this alternative never matches\n/),
     );
   });
 
@@ -82,7 +82,7 @@ describe("unknown selector state", () => {
 
   test("warns on an unknown name taking parameters", () => {
     expect(unknownStateWarnings(style("@nth-chld(2)"))).toEqual([
-      expect.stringMatching(/^2:2-11 2 `@nth-chld` is not a known state/),
+      expect.stringMatching(/^2:3-12 2 `@nth-chld` is not a known state/),
     ]);
   });
 
@@ -147,20 +147,20 @@ describe("unknown selector state", () => {
   ])("warns that %s is written with the wrong arguments", (selector, name, problem) => {
     expect(diagnose(style(selector)).filter((d) => d.includes(`\`@${name}\``))).toEqual([
       expect.stringMatching(
-        new RegExp(`^2:2-${3 + name.length} 2 \`@${name}\` ${problem}, so this block never applies\\n> `),
+        new RegExp(`^2:3-${4 + name.length} 2 \`@${name}\` ${problem}, so this block never applies\\n> `),
       ),
     ]);
   });
 
   test("asks for the argument between the parentheses of a required state left empty", () => {
     expect(diagnose(style("@screen_size()")).filter((d) => d.includes("`@screen_size`"))).toEqual([
-      "2:2-14 2 `@screen_size` needs an argument between its parentheses, so this block never applies\n> e.g. `@screen_size(…)`, with the argument between the parentheses",
+      "2:3-15 2 `@screen_size` needs an argument between its parentheses, so this block never applies\n> e.g. `@screen_size(…)`, with the argument between the parentheses",
     ]);
   });
 
   test("says only the alternative never matches for a state missing its arguments in @is", () => {
     expect(diagnose(style("@is(@has, @first)")).filter((d) => d.includes("`@has`"))).toEqual([
-      "2:6-10 2 `@has` needs its arguments in parentheses right after it, so this alternative never matches\n> e.g. `@has(…)`, with no space before `(`",
+      "2:7-11 2 `@has` needs its arguments in parentheses right after it, so this alternative never matches\n> e.g. `@has(…)`, with no space before `(`",
     ]);
   });
 

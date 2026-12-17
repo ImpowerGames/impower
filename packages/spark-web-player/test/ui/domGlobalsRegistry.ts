@@ -72,6 +72,11 @@ function applyFrameValues(
   }
 }
 
+function retire(frame: InstalledFrame): void {
+  frame.restored = true;
+  frame.values = new Map();
+}
+
 function restoreBaseline(target: Record<string, unknown>): void {
   if (!baselineProperties) {
     return;
@@ -98,7 +103,7 @@ export function pushDOMGlobals(
     if (frame.restored) {
       return;
     }
-    frame.restored = true;
+    retire(frame);
     const index = activeFrames.indexOf(frame);
     if (index === -1) {
       return;
@@ -118,7 +123,7 @@ export function restoreAllInstalledJSDOM(): void {
     return;
   }
   for (const frame of activeFrames) {
-    frame.restored = true;
+    retire(frame);
   }
   activeFrames.length = 0;
   restoreBaseline(globalThis as Record<string, unknown>);

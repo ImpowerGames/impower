@@ -102,9 +102,9 @@ describe("the close-match quick fix", () => {
       lines(
         "First beat.",
         "",
-        "define warm as filtered_image with",
+        "define filtered_image.warm {",
         `  image = image.${name}`,
-        "end",
+        "}",
         "",
       );
     const text = define("backdrp");

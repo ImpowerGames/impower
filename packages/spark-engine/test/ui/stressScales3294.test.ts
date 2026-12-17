@@ -2,9 +2,9 @@ import { describe, expect, test } from "vitest";
 import type { Instructions } from "../../src/game/core/types/Instructions";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 
-const MIA = `define mia as character with
+const MIA = `define character.mia {
   name = "MIA"
-end
+}
 `;
 
 const LETTER_PAUSE = 0.025;
@@ -47,9 +47,9 @@ async function stressOf(line: string, prelude = "") {
 }
 
 const typewriter = (settings: Record<string, number>) =>
-  `\ndefine typewriter with\n${Object.entries(settings)
+  `\ndefine typewriter {\n${Object.entries(settings)
     .map(([key, value]) => `  ${key} = ${value}`)
-    .join("\n")}\nend\n`;
+    .join("\n")}\n}\n`;
 
 describe("each emphasis mark's stress pitch and pause scale in typewriter (#3294)", () => {
   test.each([
@@ -175,6 +175,21 @@ describe("each emphasis mark's stress pitch and pause scale in typewriter (#3294
       expect(stress.pause).toBeCloseTo(LETTER_PAUSE * 10, 9);
     },
   );
+
+  test.each([
+    ["-there-", "--there--"],
+    ["<s>there</s>", "<s=2>there</s>"],
+  ])("struck at twice the strength, %s then %s, stresses twice as high and pauses twice as long", async (once, twice) => {
+    const prelude = typewriter({
+      strikethrough_pitch_scale: 0.5,
+      strikethrough_pause_scale: 10,
+    });
+    const single = await stressOf(`Hello ${once} my friend`, prelude);
+    const double = await stressOf(`Hello ${twice} my friend`, prelude);
+    expect(single.pitch).toBeCloseTo(0.5, 9);
+    expect(double.pitch).toBeCloseTo(1, 9);
+    expect(double.pause).toBeCloseTo(single.pause * 2, 9);
+  });
 
   test("a non-zero yelled_pause_scale pauses after a word in capitals", async () => {
     const stress = await stressOf(

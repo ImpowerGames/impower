@@ -11,12 +11,12 @@ layout main {
   }
 }
 
-style card {
-  &.secondary {
-    color = blue
+define style.card {
+  (&.secondary) {
+    color = "blue"
   }
-  > text.label {
-    color = red
+  (> text.label) {
+    color = "red"
   }
-  &.outline.secondary { color = green }
+  (&.outline.secondary) { color = "green" }
 }
