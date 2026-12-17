@@ -557,4 +557,112 @@ describe("migrate-builtin-names (#3593)", () => {
     expect(cssRes.text).toBe(cssBoundary);
     expect(cssRes.migrated).toBe(0);
   });
+
+  it("preserves morph/theme keys and trailing comments while migrating component as-parents, compound StylingValues, rich-text tags, paren inline props, and Sparkle color shorthands", () => {
+    const morphAndTheme = [
+      "define morph.glance {",
+      '  blend = "morph"',
+      '  method = "bend"',
+      "  layers {",
+      '    (character_name) { fallback = "scale" }',
+      '    (ordered_list) { fallback = "fade" }',
+      "  }",
+      "}",
+      "theme dusk {",
+      "  ordered_list = 1",
+      '  chat_window { primary = "#112233" }',
+      "}",
+    ].join("\n");
+    expect(migrateBuiltinNames(morphAndTheme, { group: "all" }).text).toBe(morphAndTheme);
+
+    const compInherit = [
+      "component custom_list(items) as ordered_list {",
+      "  slot",
+      "}",
+      "component speaker_chip as character_name {",
+      "  text",
+      "}",
+    ].join("\n");
+    expect(migrateBuiltinNames(compInherit, { group: "all" }).text).toBe(
+      [
+        "component custom_list(items) as orderedlist {",
+        "  slot",
+        "}",
+        "component speaker_chip as speakername {",
+        "  text",
+        "}",
+      ].join("\n"),
+    );
+
+    const commentsAndCompound = [
+      "style card {",
+      '  text_color = "white" -- was sky_40 before',
+      "  border_color = #fff // fallback for slate_80",
+      "  display_target = character_name -- replaces continue_indicator",
+      "  animation = tooltip_slide 0.2s ease.in_out_cubic",
+      "  background_color = color-mix(in srgb, color.sky_40, slate_80)",
+      "}",
+    ].join("\n");
+    expect(migrateBuiltinNames(commentsAndCompound, { group: "all" }).text).toBe(
+      [
+        "style card {",
+        '  text_color = "white" -- was sky_40 before',
+        "  border_color = #fff // fallback for slate_80",
+        "  display_target = speakername -- replaces continue_indicator",
+        "  animation = tooltipin 0.2s ease.inoutcubic",
+        "  background_color = color-mix(in srgb, color.sky40, slate80)",
+        "}",
+      ].join("\n"),
+    );
+
+    const richAndParen = [
+      "layout main {",
+      '  text "<color=sky_60>Hello</color> <mark=amber_60>world</mark>"',
+      "  box #text_color=var(__theme_color_sky_40) #background_color=color-mix(in_srgb,sky_40,white)",
+      "}",
+      "scene start",
+      "  <color=sky_60>Hi</color> <mark=amber_60>there</mark>",
+      "end",
+    ].join("\n");
+    expect(migrateBuiltinNames(richAndParen, { group: "ui" }).text).toBe(
+      [
+        "layout main {",
+        '  text "<color=sky60>Hello</color> <mark=amber60>world</mark>"',
+        "  box #text_color=var(__theme_color_sky40) #background_color=color-mix(in_srgb,sky40,white)",
+        "}",
+        "scene start",
+        "  <color=sky60>Hi</color> <mark=amber60>there</mark>",
+        "end",
+      ].join("\n"),
+    );
+
+    const shorthands = [
+      "define style.card {",
+      '  background_image = "linear-gradient(to right, sky_60, #fff)"',
+      '  bg_image = "radial-gradient(slate_80, sky_40)"',
+      '  bg = "sky_40"',
+      '  shadow_inset = "0 2px 4px slate_80"',
+      '  b_color_t = "sky_60"',
+      '  b_t = "1px solid slate_30"',
+      '  border_x = "1px solid slate_30"',
+      '  border_inline_start = "1px solid slate_30"',
+      '  border_block_end = "1px solid slate_30"',
+      "}",
+    ].join("\n");
+    expect(migrateBuiltinNames(shorthands, { group: "ui" }).text).toBe(
+      [
+        "define style.card {",
+        '  background_image = "linear-gradient(to right, sky60, #fff)"',
+        '  bg_image = "radial-gradient(slate80, sky40)"',
+        '  bg = "sky40"',
+        '  shadow_inset = "0 2px 4px slate80"',
+        '  b_color_t = "sky60"',
+        '  b_t = "1px solid slate30"',
+        '  border_x = "1px solid slate30"',
+        '  border_inline_start = "1px solid slate30"',
+        '  border_block_end = "1px solid slate30"',
+        "}",
+      ].join("\n"),
+    );
+  });
 });

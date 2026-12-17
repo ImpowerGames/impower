@@ -257,7 +257,9 @@ const TARGET_VALUE_FIELDS = new Set([
 ]);
 
 const UI_VALUE_FIELD_PATTERN =
-  /(?:^|_)(?:color(?:_(?:top|bottom|left|right|inline|block|start|end))?|background(?:_color)?|border(?:_(?:top|bottom|left|right|inline|block|start|end|color(?:_(?:top|bottom|left|right|inline|block|start|end))?))?|outline(?:_color)?|shadow|caret(?:_color)?|accent(?:_color)?|fill(?:_color)?|stroke(?:_color)?|tint|text_decoration|column_rule|glow|ring|filter|backdrop_filter|animation(?:_name|_timing_function|_easing)?|transition(?:_timing_function|_easing)?|ease|easing|timing_function|framing)$/;
+  /^(?:bg|shadow_inset|b_color_[trbl]|b_[trblxy]|border_[xy])$|(?:^|_)(?:color(?:_(?:top|bottom|left|right|inline|block|start|end))?|background(?:_color)?|border(?:_(?:top|bottom|left|right|x|y|inline(?:_(?:start|end))?|block(?:_(?:start|end))?|color(?:_(?:top|bottom|left|right|inline(?:_(?:start|end))?|block(?:_(?:start|end))?))?))?|outline(?:_color)?|shadow(?:_inset)?|caret(?:_color)?|accent(?:_color)?|fill(?:_color)?|stroke(?:_color)?|tint|text_decoration|column_rule|glow|ring|filter|backdrop_filter|animation(?:_name|_timing_function|_easing)?|transition(?:_timing_function|_easing)?|ease|easing|timing_function|framing)$/;
+
+const GRADIENT_IMAGE_FIELDS = new Set(["background_image", "bg_image"]);
 
 const KEYWORD_BLOCK_KINDS: Readonly<Record<string, string>> = {
   LuauStyle: "style",
@@ -265,6 +267,7 @@ const KEYWORD_BLOCK_KINDS: Readonly<Record<string, string>> = {
   LuauFraming: "framing",
   LuauTheme: "theme",
   LuauMorph: "morph",
+  LuauComponent: "component",
 };
 
 const parser = createSparkdownParser();
@@ -387,6 +390,49 @@ function extractKeyFromSibling(node: SyntaxNode | null, source: string): string 
   return null;
 }
 
+function isInUiOrStyleContext(node: SyntaxNode, source: string): boolean {
+  for (let p = node.parent; p; p = p.parent) {
+    if (
+      p.name === "LuauLayout" ||
+      p.name === "LuauScreen" ||
+      p.name === "LuauComponent" ||
+      p.name === "LuauStyle"
+    ) {
+      return true;
+    }
+    if (p.name === "LuauDefine") {
+      const begin = findChildByName(p, "LuauDefine_begin");
+      const kindNode = begin ? findDescendant(begin, "LuauDefineKindName") : null;
+      return kindNode !== null && source.slice(kindNode.from, kindNode.to) === "style";
+    }
+    if (p.name === "LuauMorph" || p.name === "LuauTheme" || p.name === "LuauAnimation" || p.name === "LuauFraming") {
+      return false;
+    }
+  }
+  return false;
+}
+
+function commentStartIn(node: SyntaxNode): number {
+  let limit = node.to;
+  const cursor = node.cursor();
+  do {
+    if (cursor.from >= limit) break;
+    if (cursor.name.includes("Comment")) {
+      limit = Math.min(limit, cursor.from);
+    }
+  } while (cursor.next() && cursor.from < node.to);
+  return limit;
+}
+
+function collectDescendantsByName(node: SyntaxNode, targetName: string): SyntaxNode[] {
+  const out: SyntaxNode[] = [];
+  const cursor = node.cursor();
+  do {
+    if (cursor.name === targetName) out.push(cursor.node);
+  } while (cursor.next() && cursor.from < node.to);
+  return out;
+}
+
 function fieldNameForValue(node: SyntaxNode, source: string): string | null {
   for (let p = node.parent; p; p = p.parent) {
     if (p.name === "LuauAssignmentOperation" && p.parent?.name !== "LuauVariableAssignment_content") {
@@ -407,6 +453,7 @@ function fieldNameForValue(node: SyntaxNode, source: string): string | null {
     }
     if (
       p.name === "LuauSparklePropAttribute" ||
+      p.name === "LuauSparklePropParenAttribute" ||
       p.name === "AssignedUnquotedStyleAttribute" ||
       p.name === "AssignedQuotedStyleAttribute" ||
       p.name === "SelectorAttribute"
@@ -492,7 +539,10 @@ function migrateLfText(source: string, group: MigrationGroup): MigrationResult {
           const parentNode = findDescendant(header, "LuauDefineParentName");
           if (parentNode) {
             const parentText = source.slice(parentNode.from, parentNode.to);
-            const renamed = maps.instancesByKind[kindText]?.[parentText];
+            const renamed =
+              kindText === "component"
+                ? maps.elements[parentText]
+                : maps.instancesByKind[kindText]?.[parentText];
             if (renamed) {
               edits.push({ from: parentNode.from, to: parentNode.to, insert: renamed });
             }
@@ -563,12 +613,37 @@ function migrateLfText(source: string, group: MigrationGroup): MigrationResult {
       }
 
       if (name === "BuiltinComponentName" || name === "LuauSparkleElementName" || name === "CustomComponentName") {
+        if (name !== "LuauSparkleElementName" && !isInUiOrStyleContext(node, source)) {
+          return false;
+        }
         const text = source.slice(node.from, node.to);
         const renamed = maps.elements[text];
         if (renamed) {
           edits.push({ from: node.from, to: node.to, insert: renamed });
         }
         return false;
+      }
+
+      if (name === "SparkleRichTextTag" || name === "TextCommand") {
+        const colorMap = maps.themeTypes["color"];
+        if (colorMap) {
+          const raw = source.slice(node.from, node.to);
+          const match = /^<\s*(?:color|mark)\s*=\s*([a-z][a-z0-9_]*)(?=[>\s])/.exec(raw);
+          if (match) {
+            const token = match[1]!;
+            const renamed = colorMap[token];
+            if (renamed && renamed !== token) {
+              const tokenOffset = raw.indexOf(token, raw.indexOf("=") + 1);
+              edits.push({
+                from: node.from + tokenOffset,
+                to: node.from + tokenOffset + token.length,
+                insert: renamed,
+              });
+            }
+            return false;
+          }
+        }
+        return name === "TextCommand";
       }
 
       if (name === "SelectorCssWord") {
@@ -648,6 +723,7 @@ function migrateLfText(source: string, group: MigrationGroup): MigrationResult {
         name === "LuauSingleQuotedString_content" ||
         name === "InlinePropQuotedValue" ||
         name === "InlinePropLiteralValue" ||
+        name === "LuauSparklePropWord" ||
         name === "UnquotedStyleAttributeValue" ||
         name === "StringContent" ||
         name === "StringFieldValue" ||
@@ -657,12 +733,31 @@ function migrateLfText(source: string, group: MigrationGroup): MigrationResult {
         if (name === "StringContent" && node.parent?.name !== "AssignedQuotedStyleAttribute_content") {
           return true;
         }
-        if (name === "StylingValue" && findDescendant(node, "StylingAccessPath")) {
-          return true;
-        }
         const isQuotedWrapper = name === "InlinePropQuotedValue" || name === "StringFieldValue";
         const spanFrom = isQuotedWrapper ? node.from + 1 : node.from;
-        const spanTo = isQuotedWrapper ? node.to - 1 : node.to;
+        let spanTo = isQuotedWrapper ? node.to - 1 : node.to;
+        if (name === "StylingValue" || name === "UnquotedStringFieldValue") {
+          spanTo = Math.min(spanTo, commentStartIn(node));
+        }
+        const rewriteSpan = (from: number, to: number) => {
+          if (to <= from) return;
+          rewriteThemeReferencesInSpan(source, from, to, maps.themeTypes, edits);
+          const field = fieldNameForValue(node, source);
+          if (field) {
+            const normField = field.replaceAll("-", "_");
+            if (TARGET_VALUE_FIELDS.has(normField)) {
+              rewriteWordsInSpan(source, from, to, maps.targetQuotedValues, edits);
+            }
+            if (UI_VALUE_FIELD_PATTERN.test(normField) || isCustomPropertyField(normField)) {
+              rewriteWordsInSpan(source, from, to, maps.uiQuotedValues, edits);
+            } else if (GRADIENT_IMAGE_FIELDS.has(normField) && maps.themeTypes["color"]) {
+              const slice = source.slice(from, to);
+              if (/\bgradient\(/i.test(slice)) {
+                rewriteWordsInSpan(source, from, to, maps.themeTypes["color"], edits);
+              }
+            }
+          }
+        };
         if (spanTo > spanFrom) {
           if (name === "InlinePropLiteralValue") {
             const rawText = source.slice(spanFrom, spanTo);
@@ -681,17 +776,21 @@ function migrateLfText(source: string, group: MigrationGroup): MigrationResult {
               return false;
             }
           }
-          rewriteThemeReferencesInSpan(source, spanFrom, spanTo, maps.themeTypes, edits);
-          const field = fieldNameForValue(node, source);
-          if (field) {
-            const normField = field.replaceAll("-", "_");
-            if (TARGET_VALUE_FIELDS.has(normField)) {
-              rewriteWordsInSpan(source, spanFrom, spanTo, maps.targetQuotedValues, edits);
-            }
-            if (UI_VALUE_FIELD_PATTERN.test(normField) || isCustomPropertyField(normField)) {
-              rewriteWordsInSpan(source, spanFrom, spanTo, maps.uiQuotedValues, edits);
+          if (name === "StylingValue") {
+            const accessPaths = collectDescendantsByName(node, "StylingAccessPath").filter(
+              (ap) => ap.from < spanTo,
+            );
+            if (accessPaths.length > 0) {
+              let cursor = spanFrom;
+              for (const ap of accessPaths) {
+                rewriteSpan(cursor, Math.min(ap.from, spanTo));
+                cursor = Math.max(cursor, ap.to);
+              }
+              rewriteSpan(cursor, spanTo);
+              return true;
             }
           }
+          rewriteSpan(spanFrom, spanTo);
         }
         return false;
       }
