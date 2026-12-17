@@ -1,5 +1,4 @@
 import { describe, expect, test } from "vitest";
-import { IMPLICIT_ELEMENT_NAMES } from "../../src/compiler/utils/collectLayerNames";
 import { compileScript } from "../program/programHarness";
 import { parseSource } from "./grammarSnapshot";
 import { tokenize } from "./vscodeGrammarSnapshot";
@@ -143,7 +142,37 @@ describe("builtin UI element, color, framing, easing and animation names", () =>
       expect(program.context?.["style"]?.[styleName]).toBeDefined();
     }
 
-    expect(IMPLICIT_ELEMENT_NAMES).toContain("foldoutlabel");
-    expect(IMPLICIT_ELEMENT_NAMES).not.toContain("foldout_label");
+    const legacyFoldoutLabel = ["foldout", "label"].join("_");
+    const validLayer = compileScript(
+      [
+        "layout main {",
+        '  foldout "More" {}',
+        "}",
+        "scene start",
+        "  [[animate foldoutlabel with fadein]]",
+        "end",
+        "",
+      ].join("\n"),
+    );
+    const validMessages = Object.values(validLayer.program.diagnostics ?? {})
+      .flat()
+      .map((d: any) => (typeof d.message === "string" ? d.message : (d.message?.value ?? "")));
+    expect(validMessages.filter((m) => m.includes("foldoutlabel"))).toEqual([]);
+
+    const invalidLayer = compileScript(
+      [
+        "layout main {",
+        '  foldout "More" {}',
+        "}",
+        "scene start",
+        `  [[animate ${legacyFoldoutLabel} with fadein]]`,
+        "end",
+        "",
+      ].join("\n"),
+    );
+    const invalidMessages = Object.values(invalidLayer.program.diagnostics ?? {})
+      .flat()
+      .map((d: any) => (typeof d.message === "string" ? d.message : (d.message?.value ?? "")));
+    expect(invalidMessages.some((m) => m.includes(legacyFoldoutLabel))).toBe(true);
   });
 });

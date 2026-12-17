@@ -126,22 +126,22 @@ describe("a theme variable is named through the underscore mapping", () => {
     expect(getVarName("color", "sky_40")).toBe("--theme-color-sky-40");
   });
 
-  test("a style naming the colour sky40 resolves to its variable, which an inline __ prop sets", async () => {
+  test("a style naming an underscored colour resolves to its hyphenated variable, which an inline __ prop sets", async () => {
     const h = createDOMHarness(
-      `define color.sky40 {
+      `define color.brand_40 {
   value = "#0000ff"
 }
-define style.sample { color = "sky40" }
+define style.sample { color = "brand_40" }
 layout main {
-  box.sample #__theme_color_sky40="#ff0000"
+  box.sample #__theme_color_brand_40="#ff0000"
 }
 `,
       0,
     );
     await h.ready;
-    expect(styles(h.overlay)).toContain("color: var(--theme-color-sky40);");
+    expect(styles(h.overlay)).toContain("color: var(--theme-color-brand-40);");
     const box = h.overlay.querySelector(".sample") as HTMLElement;
-    expect(box.style.getPropertyValue("--theme-color-sky40")).toBe("#ff0000");
+    expect(box.style.getPropertyValue("--theme-color-brand-40")).toBe("#ff0000");
   });
 });
 
