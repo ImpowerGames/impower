@@ -8,12 +8,13 @@ import { writeExclusive, readJson, currentIdentity, alive } from "../../scripts/
 import { jobRootOf } from "../../scripts/review-job-root.mjs";
 import { writerEfforts } from "../../scripts/reviewer-defaults.mjs";
 import { readRepos } from "../../repos.mjs";
+import { statusMarker } from "../../scripts/checkpoint-blocks.mjs";
 import { RECORD_VERSION, BEFORE_RENAME, PERMISSION_MODES, applyInvocation, applyCoordinatorMode, authorityFor, carriedRun, checkCoordinatorId, mergingFor, orchestrationTitle, readRecord, updateRecord, recoverLock, pointerFile, resolveWriterModel, readWriterDefaults, defaultConcurrency, ownerStatus, prRef, qualifyPrs, repositoriesOf, sameRepository, startRepositories } from "./issue-run.mjs";
 
 export const CHECKPOINT_VERSION = 2;
 export const stateBranch = (issue) => `orchestrate-state/issue-${issue}`;
 const beforeRename = (issue, what) => new Error(`Issue #${issue} was orchestrated under ${BEFORE_RENAME.skill}: ${what}; ${BEFORE_RENAME.how}`);
-export const statusMarker = (issue) => `<!-- orchestrate-issues status: issue ${issue} -->`;
+export { statusMarker } from "../../scripts/checkpoint-blocks.mjs";
 const POINTER_LINE = /<!-- orchestrate-issues checkpoint seq=(\d+) commit=([0-9a-f]{40}) -->/;
 
 export function git(cwd, args, { input, env = {} } = {}) {

@@ -1981,6 +1981,21 @@ function reportContact(record, owner, defaults = readWriterDefaults()) {
 }
 const contactLine = (record, owner, defaults) => `Your coordinator is now session ${record.coordinator.session} on ${record.coordinator.host}, title ${JSON.stringify(record.title ?? null)}; send every further report, blocker and question using this contact instruction: ${reportContact(record, owner, defaults)}. This holds even if you set the rest of this message aside as a copy you already have.`;
 
+export function assertExtensionPublished(record, number, text) {
+  const asked = (record.tickets[number]?.requests ?? []).map((q) => q.text).filter((t) => typeof t === "string" && t);
+  const words = asked.reduce((left, t) => left.split(t).join(" "), String(text ?? ""));
+  const rounds = [
+    ...[...words.matchAll(/\brounds?\s+((?:\d+(?:\s*(?:,|and|or|to|through|-)\s*)?)+)/gi)].flatMap((m) => m[1].match(/\d+/g)),
+    ...[...words.matchAll(/\b(?:reviewRoundLimit|round limit|review limit)\W{0,3}(?:(?:to|of|is)\s+)?(\d+)/gi)].map((m) => m[1]),
+  ].map(Number);
+  const round = Math.max(0, ...rounds);
+  if (round <= 3) return;
+  const decisions = (record.tickets[number]?.checkpoints ?? []).filter((d) => d.state === "published" || d.state === "intent");
+  if (decisions.some((d) => d.state === "published" && d.kind === "extend" && d.limit >= round)) return;
+  const latest = decisions.at(-1);
+  throw new Error(`This message to #${number}'s writer names round ${round}, and no published extension for #${number} covers it${latest ? ` (the latest decision is ${latest.id}, ${latest.kind}, ${latest.state})` : ""}. An extension past round 3 exists only as a published checkpoint decision: run review-checkpoint.mjs decide --kind extend, post it, record published, then send the writer the decision's text`);
+}
+
 function answerWords(number, r, { text, maintainerRequest }) {
   const relayed = r.relayed?.maintainerRequest;
   if (!relayed) {
@@ -1999,6 +2014,7 @@ export function answer(record, { ticket: number, request: id, text, retry = fals
   if (r.answer?.state === "intent" && !retry) throw new Error(`Answer ${r.answer.deliveryId} to request ${id} has no recorded outcome; settle it from the writer's transcript, or resend with --retry`);
   if (!r.answer && retry) throw new Error(`Request ${id} has no answer to retry`);
   const words = retry ? r.answer.text : answerWords(number, r, { text, maintainerRequest });
+  assertExtensionPublished(record, number, words);
   const owner = ticketOf(record, number).owner, to = record.coordinator.session;
   r.answer = { state: "intent", text: words, deliveryId: randomUUID().slice(0, 8), attempts: (r.answer?.attempts ?? 0) + 1, time: new Date().toISOString(), to };
   log(record, "answer-intent", { ticket: number, id, deliveryId: r.answer.deliveryId, attempt: r.answer.attempts });
@@ -2434,6 +2450,7 @@ export function resumeWriter(file, { coordinator, expectRevision, ticket: number
     ).test(a));
     if (chosen) throw new Error(isAgy ? `The resume supplies --conversation with the conversation id the writer's stream names; drop ${chosen} from --arg` : `The resume supplies --resume with the session the writer's stream names; drop ${chosen} from --arg`);
     checkLaunchArgs(args, owner);
+    assertExtensionPublished(r, number, fs.readFileSync(prompt, "utf8"));
     const cwd = isAgy ? agyLaunchCwd(r, owner.worktree) : r.checkout;
     if (isAgy) assertAgyWorktreeHooks(cwd);
     const sessionId = owner.sessionId ?? streamSession(owner.handle.launchDir, "resume");
