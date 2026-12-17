@@ -351,11 +351,7 @@ sparkdown [0..338]
  │   │       │   │   │       │       │       │   │   │       │   └─ LuauDoubleQuotedString_begin_c1 [179..180]
  │   │       │   │   │       │       │       │   │   │       │       └─ PunctuationStringDoubleQuoteOpen [179..180]: "\""
  │   │       │   │   │       │       │       │   │   │       ├─ LuauDoubleQuotedString_content [180..191]
- │   │       │   │   │       │       │       │   │   │       │   ├─ Word [180..184]: "ease"
- │   │       │   │   │       │       │       │   │   │       │   ├─ Punctuation [184..185]: "-"
- │   │       │   │   │       │       │       │   │   │       │   ├─ Word [185..187]: "in"
- │   │       │   │   │       │       │       │   │   │       │   ├─ Punctuation [187..188]: "-"
- │   │       │   │   │       │       │       │   │   │       │   └─ Word [188..191]: "out"
+ │   │       │   │   │       │       │       │   │   │       │   └─ ConfigValueWord [180..191]: "ease-in-out"
  │   │       │   │   │       │       │       │   │   │       └─ LuauDoubleQuotedString_end [191..192]
  │   │       │   │   │       │       │       │   │   │           ├─ LuauDoubleQuotedString_end_c1 [191..192]
  │   │       │   │   │       │       │       │   │   │           │   └─ PunctuationStringDoubleQuoteClose [191..192]: "\""
@@ -583,12 +579,24 @@ sparkdown [0..338]
  │   │       │   │   │       │       │   │   │   │   │       │       │       │   └─ LuauDoubleQuotedString_begin_c1 [313..314]
  │   │       │   │   │       │       │   │   │   │   │       │       │       │       └─ PunctuationStringDoubleQuoteOpen [313..314]: "\""
  │   │       │   │   │       │       │   │   │   │   │       │       │       ├─ LuauDoubleQuotedString_content [314..324]
- │   │       │   │   │       │       │   │   │   │   │       │       │       │   ├─ Word [314..319]: "scale"
- │   │       │   │   │       │       │   │   │   │   │       │       │       │   ├─ Punctuation [319..320]: "("
- │   │       │   │   │       │       │   │   │   │   │       │       │       │   ├─ Word [320..321]: "1"
- │   │       │   │   │       │       │   │   │   │   │       │       │       │   ├─ Punctuation [321..322]: "."
- │   │       │   │   │       │       │   │   │   │   │       │       │       │   ├─ Word [322..323]: "1"
- │   │       │   │   │       │       │   │   │   │   │       │       │       │   └─ Punctuation [323..324]: ")"
+ │   │       │   │   │       │       │   │   │   │   │       │       │       │   └─ ConfigValueFunction [314..324]
+ │   │       │   │   │       │       │   │   │   │   │       │       │       │       ├─ ConfigValueFunction_begin [314..319]
+ │   │       │   │   │       │       │   │   │   │   │       │       │       │       │   ├─ ConfigValueFunction_begin_c1 [314..319]
+ │   │       │   │   │       │       │   │   │   │   │       │       │       │       │   │   └─ StylingFunctionName [314..319]: "scale"
+ │   │       │   │   │       │       │   │   │   │   │       │       │       │       │   └─ ConfigValueFunction_begin_c2 319
+ │   │       │   │   │       │       │   │   │   │   │       │       │       │       ├─ ConfigValueFunction_content [319..324]
+ │   │       │   │   │       │       │   │   │   │   │       │       │       │       │   └─ ConfigValueFunctionParameters [319..324]
+ │   │       │   │   │       │       │   │   │   │   │       │       │       │       │       ├─ ConfigValueFunctionParameters_begin [319..320]
+ │   │       │   │   │       │       │   │   │   │   │       │       │       │       │       │   ├─ ConfigValueFunctionParameters_begin_c1 [319..320]
+ │   │       │   │   │       │       │   │   │   │   │       │       │       │       │       │   │   └─ PunctuationParenOpen [319..320]: "("
+ │   │       │   │   │       │       │   │   │   │   │       │       │       │       │       │   └─ ConfigValueFunctionParameters_begin_c2 320
+ │   │       │   │   │       │       │   │   │   │   │       │       │       │       │       ├─ ConfigValueFunctionParameters_content [320..323]
+ │   │       │   │   │       │       │   │   │   │   │       │       │       │       │       │   └─ ConfigValueNumber [320..323]: "1.1"
+ │   │       │   │   │       │       │   │   │   │   │       │       │       │       │       └─ ConfigValueFunctionParameters_end [323..324]
+ │   │       │   │   │       │       │   │   │   │   │       │       │       │       │           ├─ ConfigValueFunctionParameters_end_c1 323
+ │   │       │   │   │       │       │   │   │   │   │       │       │       │       │           └─ ConfigValueFunctionParameters_end_c2 [323..324]
+ │   │       │   │   │       │       │   │   │   │   │       │       │       │       │               └─ PunctuationParenClose [323..324]: ")"
+ │   │       │   │   │       │       │   │   │   │   │       │       │       │       └─ ConfigValueFunction_end 324
  │   │       │   │   │       │       │   │   │   │   │       │       │       └─ LuauDoubleQuotedString_end [324..325]
  │   │       │   │   │       │       │   │   │   │   │       │       │           ├─ LuauDoubleQuotedString_end_c1 [324..325]
  │   │       │   │   │       │       │   │   │   │   │       │       │           │   └─ PunctuationStringDoubleQuoteClose [324..325]: "\""

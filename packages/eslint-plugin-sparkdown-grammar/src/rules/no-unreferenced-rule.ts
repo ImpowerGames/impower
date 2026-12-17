@@ -3,6 +3,9 @@ import {
   findPair,
   getStringValue,
   isMapping,
+  isScalar,
+  scalarKey,
+  type YAMLMapping,
 } from "../utils/yaml-ast.ts";
 import {
   getGrammarIndex,
@@ -11,6 +14,31 @@ import {
 } from "../utils/grammar-index.ts";
 
 export const REFERENCED_FROM = "referenced-from:";
+
+function reachedFrom(
+  mapping: YAMLMapping,
+  rules: ReturnType<typeof getGrammarIndex>["grammar"]["rules"],
+): string[] {
+  const own = includesUnder(mapping);
+  const variantOf = getStringValue(mapping, "variantOf")?.value;
+  if (!variantOf) return own;
+  const replaced = new Map<string, string>();
+  const replace = findPair(mapping, "replace");
+  if (replace && isMapping(replace.value)) {
+    for (const pair of replace.value.pairs) {
+      const from = scalarKey(pair);
+      if (from && isScalar(pair.value) && typeof pair.value.value === "string") {
+        replaced.set(from, pair.value.value);
+      }
+    }
+  }
+  const original = rules.get(variantOf);
+  const inherited =
+    original && isMapping(original.value)
+      ? includesUnder(original.value).map((name) => replaced.get(name) ?? name)
+      : [];
+  return [...own, ...inherited];
+}
 
 const { rule, find } = defineBaselinedRule(
   {
@@ -48,7 +76,7 @@ const { rule, find } = defineBaselinedRule(
       if (reached.has(name)) continue;
       reached.add(name);
       const pair = index.grammar.rules.get(name);
-      if (pair && isMapping(pair.value)) queue.push(...includesUnder(pair.value));
+      if (pair && isMapping(pair.value)) queue.push(...reachedFrom(pair.value, index.grammar.rules));
     }
     const findings: Finding[] = [];
     for (const [name, pair] of index.rules) {

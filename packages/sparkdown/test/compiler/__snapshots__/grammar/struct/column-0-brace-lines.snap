@@ -93,9 +93,7 @@ sparkdown [0..182]
  │   │       │   │   │       │       │   │   │       │       │       │   └─ LuauDoubleQuotedString_begin_c1 [57..58]
  │   │       │   │   │       │       │   │   │       │       │       │       └─ PunctuationStringDoubleQuoteOpen [57..58]: "\""
  │   │       │   │   │       │       │   │   │       │       │       ├─ LuauDoubleQuotedString_content [58..66]
- │   │       │   │   │       │       │   │   │       │       │       │   ├─ Word [58..63]: "slate"
- │   │       │   │   │       │       │   │   │       │       │       │   ├─ Punctuation [63..64]: "_"
- │   │       │   │   │       │       │   │   │       │       │       │   └─ Word [64..66]: "50"
+ │   │       │   │   │       │       │   │   │       │       │       │   └─ ConfigValueWord [58..66]: "slate_50"
  │   │       │   │   │       │       │   │   │       │       │       └─ LuauDoubleQuotedString_end [66..67]
  │   │       │   │   │       │       │   │   │       │       │           ├─ LuauDoubleQuotedString_end_c1 [66..67]
  │   │       │   │   │       │       │   │   │       │       │           │   └─ PunctuationStringDoubleQuoteClose [66..67]: "\""
@@ -165,7 +163,7 @@ sparkdown [0..182]
  │   │       │   │   │       │       │   │   │       │       │       │   └─ LuauDoubleQuotedString_begin_c1 [88..89]
  │   │       │   │   │       │       │   │   │       │       │       │       └─ PunctuationStringDoubleQuoteOpen [88..89]: "\""
  │   │       │   │   │       │       │   │   │       │       │       ├─ LuauDoubleQuotedString_content [89..94]
- │   │       │   │   │       │       │   │   │       │       │       │   └─ Word [89..94]: "white"
+ │   │       │   │   │       │       │   │   │       │       │       │   └─ ConfigValueWord [89..94]: "white"
  │   │       │   │   │       │       │   │   │       │       │       └─ LuauDoubleQuotedString_end [94..95]
  │   │       │   │   │       │       │   │   │       │       │           ├─ LuauDoubleQuotedString_end_c1 [94..95]
  │   │       │   │   │       │       │   │   │       │       │           │   └─ PunctuationStringDoubleQuoteClose [94..95]: "\""

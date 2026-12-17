@@ -772,6 +772,19 @@ variables:
   _LUAU_DEFINE_WITH_HEADER_IN_GROUP_9_: (?:{{LUAU_DEFINE_HEADER_NAME}}{{LUAU_DEFINE_HEADER_AS_PARENT_NAMED}}*{{LUAU_DEFINE_HEADER_WITH}}{{_LUAU_DEFINE_WITH_COMMENTS_LEVEL_IN_GROUP_10_}}|{{LUAU_DEFINE_NAMELESS_WITH_HEADER}}|{{LUAU_DEFINE_MISSING_AS_HEADER}}{{_LUAU_DEFINE_WITH_COMMENT_LEVEL_IN_GROUP_11_}}*|{{LUAU_DEFINE_WITH_LINE_HEADER}})
   LUAU_DEFINE_BRACE_HEADER: (?:{{LUAU_DEFINE_BRACE_HEADER_NAME}}{{LUAU_DEFINE_HEADER_TAIL_PART}}*{{LUAU_PLAIN_BLOCK_COMMENTS}}?)
   LUAU_DEFINE_HEADER_NAME: (?:{{LUAU_IDENTIFIER}}(?:[.]{{LUAU_IDENTIFIER}})?)
+  LUAU_CONFIG_DEFINE_KIND: (?:style|animation|theme|framing|morph|stream)
+  # lookaround: the body of a define whose header names a config kind opens
+  # `LuauConfigDefineBody`; its rival is `LuauDefineBody`, tried after it.
+  # The kind is in the header, which `LuauDefine`'s begin has already taken,
+  # and a rule sees no capture of its parent, so only the text behind the
+  # `{` on its line can tell the kinds apart. A header holds no `{`, so the
+  # text behind stops at the define the `{` belongs to.
+  LUAU_CONFIG_DEFINE_HEADER_BEHIND: (?<=^{{WS}}*define{{WS}}+{{LUAU_CONFIG_DEFINE_KIND}}(?:[.][^{\r\n]*|{{WS}}[^{\r\n]*)?)
+  # lookaround: a quoted value whose closing quote ends the value opens
+  # `LuauConfigQuotedValue`; its rival is `LuauExpression`, tried after it,
+  # which reads a string that an operator or a call goes on from as it
+  # reads it in any other body.
+  LUAU_CONFIG_QUOTED_VALUE_AHEAD: (?=(?:[^"\\\r\n]|\\.)*["]{{WS}}*(?:$|[,;)\]}]|{{LUAU_COMMENT_START}}))
   # lookaround: a brace header's name is never the bare word `as`, which
   # starts a parent; the rival is `LuauDefineUnreadHeader`, which takes
   # `define as { … }` as text the header cannot read, so the define
@@ -1372,6 +1385,7 @@ repository:
         patterns:
           - { include: "#LuauDefineUnreadHeader" }
     patterns:
+      - { include: "#LuauConfigDefineBody" }
       - { include: "#LuauDefineBody" }
       - { include: "#LuauComment" }
       - { include: "#LuauPropertyDefinition" }
@@ -1417,6 +1431,73 @@ repository:
       1:
         patterns:
           - { include: "#LuauStructBlockClose" }
+
+  # lookaround: as `LUAU_CONFIG_DEFINE_HEADER_BEHIND` says.
+  LuauConfigDefineBody:
+    variantOf: LuauDefineBody
+    begin: \G{{LUAU_CONFIG_DEFINE_HEADER_BEHIND}}([{])
+    replace:
+      LuauPropertyDefinition: LuauConfigPropertyDefinition
+
+  LuauConfigPropertyDefinition:
+    variantOf: LuauPropertyDefinition
+    replace:
+      LuauDefineBlockAssignment: LuauConfigDefineBlockAssignment
+      LuauBracketKeyAssignment: LuauConfigBracketKeyAssignment
+      LuauVariableAssignment: LuauConfigVariableAssignment
+      LuauAssignmentOperation: LuauConfigAssignmentOperation
+
+  LuauConfigDefineBlockAssignment:
+    variantOf: LuauDefineBlockAssignment
+    replace:
+      LuauDefineBlock: LuauConfigDefineBlock
+
+  LuauConfigDefineBlock:
+    variantOf: LuauDefineBlock
+    replace:
+      LuauDefineBlock: LuauConfigDefineBlock
+      LuauPropertyDefinition: LuauConfigPropertyDefinition
+      LuauExpression: LuauConfigValue
+
+  LuauConfigBracketKeyAssignment:
+    variantOf: LuauBracketKeyAssignment
+    replace:
+      LuauAssignmentOperation: LuauConfigAssignmentOperation
+
+  LuauConfigVariableAssignment:
+    variantOf: LuauVariableAssignment
+    replace:
+      LuauAssignmentOperation: LuauConfigAssignmentOperation
+
+  LuauConfigAssignmentOperation:
+    variantOf: LuauAssignmentOperation
+    replace:
+      LuauExpression: LuauConfigValue
+
+  LuauConfigValue:
+    patterns:
+      - { include: "#LuauConfigQuotedValue" }
+      - { include: "#LuauConfigTable" }
+      - { include: "#LuauExpression" }
+
+  LuauConfigTable:
+    variantOf: LuauTable
+    replace:
+      LuauExpression: LuauConfigTableEntry
+
+  LuauConfigTableEntry:
+    patterns:
+      - { include: "#LuauConfigQuotedValue" }
+      - { include: "#LuauConfigTable" }
+      - { include: "#LuauConfigAssignmentOperation" }
+      - { include: "#LuauExpression" }
+
+  # lookaround: as `LUAU_CONFIG_QUOTED_VALUE_AHEAD` says.
+  LuauConfigQuotedValue:
+    variantOf: LuauDoubleQuotedString
+    begin: (["]){{LUAU_CONFIG_QUOTED_VALUE_AHEAD}}
+    replace:
+      Color: ConfigValueShape
 
   LuauDefineBlock:
     brackets: true

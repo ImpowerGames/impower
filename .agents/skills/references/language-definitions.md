@@ -52,6 +52,8 @@ Both engines read an unexpanded rule like that as matching nothing, so a grammar
 handed to the tree or to vscode-textmate without going through the generator
 must spell out the match itself.
 
+A repository rule that holds `variantOf` and `replace` is a variant: the generator writes it out as a copy of the rule `variantOf` names, with every `include` of a `replace` key naming its value instead, any other key it gives replacing the original's, and `node` set to the original's name, so the tree parser builds the original's nodes for it (`expandGrammarVariants` in `definitions/src/grammarVariants.ts`; GRAMMAR.md §9.3). Edit the original, never the generated copy.
+
 To change a grammar/config/snippets rule:
 
 ```sh
