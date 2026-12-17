@@ -79,6 +79,7 @@ const STRINGS: [string, string][] = [
     'style card {\n  (@click="a b") {\n  }\n}',
   ],
   ["& s = 'a  b'", "& s = 'a b'"],
+  ["& s = @`a  b`", "& s = @`a b`"],
   ["& s = [[a  b]]", "& s = [[a b]]"],
   ["& s = `a {x}  b`", "& s = `a {x} b`"],
   ["& s = @/a  b/", "& s = @/a b/"],
