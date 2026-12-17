@@ -74,7 +74,7 @@ for (const variant of VARIANTS) {
 }
 
 it("leaves no parser of a disposed harness alive", async () => {
-  expect(parsers.size).toBeGreaterThan(0);
+  expect(parsers.size).toBeGreaterThanOrEqual(HARNESSES * VARIANTS.length);
   await collect();
   const alive = [...parsers].filter((ref) => ref.deref() !== undefined).length;
   expect(alive).toBe(0);
