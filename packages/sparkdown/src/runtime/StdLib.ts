@@ -7,7 +7,7 @@ import type { VmContext } from "./VmContext";
 import { Void } from "./Void";
 import { withValueText } from "./displayTables";
 import { PartsValue } from "./PartsValue";
-import { appendPart, type StoryPart } from "../display/storyParts";
+import { appendPart, valuePart, type StoryPart } from "../display/storyParts";
 import { isStdLibMarker, stdLibMarkerMapName } from "./StdLibMarker";
 import {
   ObjectValue,
@@ -2149,7 +2149,7 @@ function joinDisplayParts(table: Map<string, AbstractValue>): boolean {
     if (part instanceof PartsValue) {
       for (const run of part.parts) appendPart(runs, run);
     } else if (part instanceof StringValue) {
-      appendPart(runs, { kind: "value", text: part.value ?? "" });
+      appendPart(runs, valuePart(part.value ?? ""));
     } else if (part instanceof ObjectValue) {
       const tag = part.value?.get("tag");
       if (tag instanceof StringValue) {
@@ -2434,7 +2434,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
     }
     const table = new ObjectValue(
       new Map<string, AbstractValue>([
-        ["text", new PartsValue(text ? [{ kind: "value", text }] : [])],
+        ["text", new PartsValue(text ? [valuePart(text)] : [])],
       ]),
     );
     story.state.PushToOutputStream(table);

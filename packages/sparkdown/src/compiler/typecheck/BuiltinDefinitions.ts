@@ -28,6 +28,7 @@ import {
   boundTypePack,
   emplaceType,
   emplaceTypePack,
+  externType,
   first,
   flatten,
   follow,
@@ -47,6 +48,7 @@ import {
   TableIndexer,
   TableState,
   tableType,
+  TypeFun,
   typeFunctionInstanceType,
   unionType,
   variadicTypePack,
@@ -218,6 +220,22 @@ function finalizeGlobalBindings(scope: Scope): void {
   }
 }
 
+export const STORY_TEXT_TYPE = "StoryText";
+
+function registerStoryTextType(globals: GlobalTypes): void {
+  const arena = globals.globalTypes;
+  const builtinTypes = globals.builtinTypes;
+  const storyTextTy = arena.addType(externType(STORY_TEXT_TYPE, new Props(), { definitionModuleName: "@sparkdown" }));
+  const storyTextCls = get(storyTextTy, "ExternType")!;
+  storyTextCls.metatable = arena.addType(tableType({ state: TableState.Sealed }));
+  const metatableTy = get(storyTextCls.metatable, "TableType")!;
+  const joined = arena.addType(unionType([storyTextTy, builtinTypes.stringType, builtinTypes.numberType]));
+  metatableTy.props.set("__concat", Property.rw(makeFunction(arena, storyTextTy, [joined], [storyTextTy])));
+  metatableTy.props.set("__len", Property.rw(makeFunction(arena, storyTextTy, [], [builtinTypes.numberType])));
+  metatableTy.props.set("__eq", Property.rw(makeFunction(arena, storyTextTy, [storyTextTy], [builtinTypes.booleanType])));
+  globals.globalScope.exportedTypeBindings.set(STORY_TEXT_TYPE, new TypeFun(storyTextTy));
+}
+
 export function registerBuiltinGlobals(frontend: Frontend, globals: GlobalTypes): void {
   const arena = globals.globalTypes;
   const builtinTypes = globals.builtinTypes;
@@ -261,6 +279,8 @@ export function registerBuiltinGlobals(frontend: Frontend, globals: GlobalTypes)
     metatableTy.props.set("__div", Property.rw(makeIntersection(arena, [...mulOverloads])));
     metatableTy.props.set("__idiv", Property.rw(makeIntersection(arena, [...mulOverloads])));
   }
+
+  registerStoryTextType(globals);
 
   const nextArgsTypePack = arena.addTypePack([mapOfKtoV, makeOption(builtinTypes, arena, genericK)]);
   const nextRetsTypePack = arena.addTypePack([makeOption(builtinTypes, arena, genericK), genericV]);

@@ -3,8 +3,8 @@ import {
   type SceneAssetCapture,
   type SceneBeat,
 } from "../compiler/types/SceneAssets";
-import { scanAssetDirectives, scanCompiledDirective, showsText, type ScannedTexts } from "../compiler/utils/scanAssetDirectives";
-import { CALL_TUNNEL, Op, RunKind, STRING_RUNS, auxOf, flagsOf, opOf } from "./ProgramInstructions";
+import { scanCompiledDirective, type ScannedTexts } from "../compiler/utils/scanAssetDirectives";
+import { CALL_TUNNEL, Op, RunKind, auxOf, flagsOf, opOf } from "./ProgramInstructions";
 import type { ProgramRoot, SequenceRow } from "./ProgramRoot";
 import { SymbolKind } from "./ProgramSymbols";
 import {
@@ -43,8 +43,7 @@ interface DisplayValue {
   table?: [string | undefined, DisplayValue][];
 }
 
-const textShows = (text: string | undefined, runs: boolean): boolean =>
-  text !== undefined && (runs ? /\S/.test(text) : showsText(text));
+const textShows = (text: string | undefined): boolean => text !== undefined && /\S/.test(text);
 
 class DisplayCallReader {
   private readonly stack: DisplayValue[] = [];
@@ -54,7 +53,7 @@ class DisplayCallReader {
   private unknown = false;
   private result: boolean | undefined;
 
-  read(op: number, aux: number, flags: number, arg: number, text: string | undefined): boolean {
+  read(op: number, aux: number, arg: number, text: string | undefined): boolean {
     if (this.depth > 0) {
       if (op === Op.BeginString) {
         this.depth += 1;
@@ -67,11 +66,11 @@ class DisplayCallReader {
         }
       } else if (op === Op.Str || op === Op.Text) {
         this.built += text ?? "";
-        this.builtShows ||= textShows(text, op === Op.Text || Boolean(flags & STRING_RUNS));
+        this.builtShows ||= textShows(text);
       } else if (op === Op.Out) {
         this.builtShows = true;
       } else if (op === Op.Run && aux === RunKind.Raw) {
-        this.builtShows ||= textShows(text, true);
+        this.builtShows ||= textShows(text);
       }
       return true;
     }
@@ -80,7 +79,7 @@ class DisplayCallReader {
         this.depth = 1;
         return true;
       case Op.Str:
-        this.stack.push({ text, shows: textShows(text, Boolean(flags & STRING_RUNS)) });
+        this.stack.push({ text, shows: textShows(text) });
         return true;
       case Op.Int:
       case Op.Const:
@@ -292,7 +291,7 @@ export const captureProgramAssets = (
         call = new DisplayCallReader();
         continue;
       }
-      if (call && !call.read(op, auxOf(word0), flagsOf(word0), arg, strings[arg])) {
+      if (call && !call.read(op, auxOf(word0), arg, strings[arg])) {
         shown = call.shows();
         call = undefined;
       }
@@ -303,14 +302,6 @@ export const captureProgramAssets = (
         case Op.EndString:
           if (directed) firstSegment = false;
           break;
-        case Op.Str: {
-          const text = flagsOf(word0) & STRING_RUNS ? undefined : strings[arg];
-          if (text && (text.includes("[[") || text.includes("(("))) {
-            const address = addressOf(id, beat >= 0 ? beat : offset);
-            lineBeat = placeBeat(capture, address, scanAssetDirectives(text, address, capture, texts, scannedTexts), false) ?? lineBeat;
-          }
-          break;
-        }
         case Op.Run: {
           const kind = auxOf(word0);
           const directive = kind === RunKind.Directive ? directives[arg] : undefined;

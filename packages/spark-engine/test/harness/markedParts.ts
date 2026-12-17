@@ -3,6 +3,7 @@ import {
   appendPart,
   compileDirective,
   compileTag,
+  valuePart,
   type StoryPart,
 } from "@impower/sparkdown/src/display/storyParts";
 import { markTags } from "@impower/sparkdown/src/display/shorthandTags";
@@ -55,7 +56,7 @@ export function partsOf(marked: string): StoryPart[] {
         const tag = compileTag(content);
         if (tag) runs.push({ kind: "tag", tag });
       } else {
-        appendPart(runs, { kind: c === VALUE_OPEN ? "value" : "raw", text: content });
+        appendPart(runs, c === VALUE_OPEN ? valuePart(content) : { kind: "raw", text: content });
       }
       at = end + 1;
       continue;

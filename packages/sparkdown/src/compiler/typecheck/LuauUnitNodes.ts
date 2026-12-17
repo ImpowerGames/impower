@@ -79,6 +79,7 @@ export const SPARKDOWN_EXPRESSIONS = new Set([
   "LuauSequentialAlternatorLineStart",
   "LuauDivertTargetLiteral",
   "LuauRegexLiteral",
+  "LuauStoryTextLiteral",
 ].flatMap(explicitRuleNames));
 
 export function isSparkdownExpression(node: SyntaxNodeLike): boolean {

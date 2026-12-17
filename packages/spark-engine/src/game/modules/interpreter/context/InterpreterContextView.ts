@@ -5,9 +5,15 @@ import {
   characterNames,
   cueCharacter,
   cueNameSpellings,
+  nameText,
 } from "@impower/sparkdown/src/compiler/utils/cueCharacter";
 import { getContextEntry } from "@impower/sparkdown/src/compiler/utils/getContextEntry";
-import type { StoryCue, StoryPart } from "@impower/sparkdown/src/display/storyParts";
+import {
+  storyTextOf,
+  valuePart,
+  type StoryCue,
+  type StoryPart,
+} from "@impower/sparkdown/src/display/storyParts";
 import type { GameContext } from "../../../core/types/GameContext";
 import type { ImageInstruction } from "../../../core/types/Instruction";
 import {
@@ -114,7 +120,7 @@ export class InterpreterContextView {
 
   resolveCue(written: StoryCue): Cue {
     const characterMap = this.context?.["character"] as
-      | Record<string, { $name?: string; name?: string }>
+      | Record<string, { $name?: string; name?: unknown }>
       | undefined;
     const ownCharacter = (key: string) =>
       characterMap && Object.hasOwn(characterMap, key)
@@ -123,21 +129,21 @@ export class InterpreterContextView {
     const spellings = cueNameSpellings(written.name);
     const character = cueCharacter(this.context, this._characterNames, written);
     const characterObj = character ? ownCharacter(character) : undefined;
+    const shownName = nameText(characterObj?.name);
     const namedByAlias =
       characterObj &&
       !spellings.some(
-        (spelling) =>
-          spelling === characterObj.$name || spelling === characterObj.name,
+        (spelling) => spelling === characterObj.$name || spelling === shownName,
       );
+    const nameParts = storyTextOf(characterObj?.name);
     const name: StoryPart[] =
       !written.speaker &&
       !namedByAlias &&
-      typeof characterObj?.name === "string" &&
-      characterObj.name &&
-      !spellings.includes(characterObj.name)
+      shownName &&
+      (nameParts !== undefined || !spellings.includes(shownName))
         ? [
             ...written.name.filter((run) => run.kind === "directive"),
-            { kind: "value", text: characterObj.name },
+            ...(nameParts ?? [valuePart(shownName)]),
           ]
         : [...written.name];
     return {

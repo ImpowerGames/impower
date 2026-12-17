@@ -50,7 +50,7 @@ export function styleSegments(runs: readonly StoryPart[]): StyleSegment[] {
       current = null;
       continue;
     }
-    write(run.text, run.kind === "value");
+    write(run.text, false);
   }
   return out;
 }

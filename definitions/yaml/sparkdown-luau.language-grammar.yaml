@@ -1120,6 +1120,7 @@ repository:
       - { include: "#LuauExpressionDeclarations" }
       - { include: "#LuauAssignmentOperation" }
       - { include: "#LuauRegexLiteral" }
+      - { include: "#LuauStoryTextLiteral" }
       - { include: "#LuauGenericsInstantiation" }
       - { include: "#LuauOperatorMissingOperand" }
       - { include: "#LuauArithmeticOperation" }
@@ -3798,6 +3799,7 @@ repository:
       - { include: "#LuauFunctionDefinition" }
       - { include: "#LuauAssignmentOperation" }
       - { include: "#LuauRegexLiteral" }
+      - { include: "#LuauStoryTextLiteral" }
       - { include: "#LuauGenericsInstantiation" }
       - { include: "#LuauOperatorMissingOperand" }
       - { include: "#LuauArithmeticOperation" }
@@ -4859,6 +4861,7 @@ repository:
       - { include: "#LuauSparkdownExplicitExpressionDeclarations" }
       - { include: "#LuauSparkdownExplicitAssignmentOperation" }
       - { include: "#LuauRegexLiteral" }
+      - { include: "#LuauStoryTextLiteral" }
       - { include: "#LuauSparkdownExplicitGenericsInstantiation" }
       - { include: "#LuauSparkdownExplicitOperatorMissingOperand" }
       - { include: "#LuauSparkdownExplicitArithmeticOperation" }
@@ -5469,6 +5472,7 @@ repository:
       - { include: "#LuauFunctionDefinition" }
       - { include: "#LuauSparkdownExplicitAssignmentOperation" }
       - { include: "#LuauRegexLiteral" }
+      - { include: "#LuauStoryTextLiteral" }
       - { include: "#LuauSparkdownExplicitGenericsInstantiation" }
       - { include: "#LuauSparkdownExplicitOperatorMissingOperand" }
       - { include: "#LuauSparkdownExplicitArithmeticOperation" }
@@ -9331,6 +9335,31 @@ repository:
       "5":
         tag: modifier
         name: keyword.other.regexp.flags.sd
+
+  # lookaround: the closing backtick ends the literal where a Luau operator,
+  # separator or the line's end can follow it, as LuauInterpolatedString's does.
+  LuauStoryTextLiteral:
+    tag: special(string)
+    name: string.other.story-text.sd
+    begin: ([@])([`])
+    beginCaptures:
+      1:
+        tag: definition(string)
+        name: punctuation.definition.string.begin.sd
+      2:
+        patterns:
+          - { include: "#PunctuationStringBacktickQuoteOpen" }
+    patterns:
+      - { include: "#StoryText" }
+    end: ([`]){{_LUAU_BINARY_OPERATOR_AHEAD_}}|$
+    endCaptures:
+      1:
+        patterns:
+          - { include: "#PunctuationStringBacktickQuoteClose" }
+      2:
+        emit: true
+        patterns:
+          - { include: "#OptionalWhitespace" }
 
   LuauRegexEscape:
     tag: escape

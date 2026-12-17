@@ -6,7 +6,7 @@ import type { ProgramEmitter } from "../../../program/ProgramEmitter";
 import { Op, RunKind, STRING_RUNS } from "../../../program/ProgramInstructions";
 import type { PartPiece } from "./displaySpans";
 
-export type PartMarker = Exclude<StoryPart, { kind: "text" } | { kind: "value" }> | "valueOpen" | "valueClose";
+export type PartMarker = Exclude<StoryPart, { kind: "text" }> | "valueOpen" | "valueClose";
 
 export class PartObject extends ParsedObject {
   constructor(public readonly part: PartMarker) {
@@ -81,7 +81,7 @@ export class PartsExpression extends Expression {
 export function pieceObjects(pieces: readonly PartPiece[]): ParsedObject[] {
   return pieces.flatMap((piece): ParsedObject[] => {
     if (typeof piece === "string") return piece ? [new Text(piece)] : [];
-    if (piece.kind === "text" || piece.kind === "value") return piece.text ? [new Text(piece.text)] : [];
+    if (piece.kind === "text") return piece.text ? [new Text(piece.text)] : [];
     return [new PartObject(piece)];
   });
 }
