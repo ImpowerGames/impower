@@ -125,14 +125,23 @@ assert.match(run.answer(asking([extend3]), { ticket: 42, request: "q1", text: `D
 for (const text of ["No, do not start round 4; wait for my acceptance decision.", "After round 3, 4 findings remain; fix them and report back.", "Round 3 - 5 tests failed; fix them before reporting.", "Finish round 3 and 10 remaining lint errors.", "Launch a further round only under its extension, with reviewRoundLimit and extendedReviewAuthorization exactly as that decision gives them."]) {
   assert.doesNotThrow(() => run.answer(asking([]), { ticket: 42, request: "q1", text }), `prose that sets no limit is not refused: ${text}`);
 }
-{
+for (const [name, question, earlier] of [["plain", "May round 4 run?", []], ["writer's question repeated", "May #42 run round 4 with reviewRoundLimit 4?", []], ["earlier short answer", "May round 4 run?", [{ id: "q0", text: "Done?", answer: { state: "delivered", text: "No" } }]]]) {
   const relayed = asking([]);
-  relayed.tickets[42].requests[0].relayed = { maintainerRequest: { number: 9300 } };
+  relayed.tickets[42].requests = [...earlier, { id: "q1", text: question, relayed: { maintainerRequest: { number: 9300 } } }];
   const denial = { number: 9300, url: "https://github.com/acme/widgets/issues/9300", title: "Round 4 for #42?", kind: "decision", question: "May #42 run round 4 with reviewRoundLimit 4?", owner: "orchestrate-issues #40", tickets: [42], holding: 42, holds: false, state: "answered", answered: true, recorded: true, closed: { at: at(80), by: "maintainer", reason: "completed" }, words: [{ url: "https://github.com/acme/widgets/issues/9300#issuecomment-1", at: at(79), body: "No; reviewRoundLimit 4 is not granted." }] };
   const { message } = run.answer(relayed, { ticket: 42, request: "q1", maintainerRequest: denial, text: "Finish round 3's corrections." });
-  assert.match(message, /reviewRoundLimit 4 is not granted/, "a relayed answer is checked on the coordinator's own words, never on the maintainer's quoted question and answer");
-  assert.doesNotThrow(() => run.assertExtensionPublished(relayed, 42, `${message}\nResume your work.`), "a resume prompt delivering that recorded answer is not refused for the maintainer's quoted words");
-  assert.throws(() => run.assertExtensionPublished(relayed, 42, `${message}\nSet reviewRoundLimit 4 and launch.`), /sets reviewRoundLimit 4/, "words added to the recorded answer in the resume prompt are still checked");
+  assert.match(message, /reviewRoundLimit 4 is not granted/, `${name}: a relayed answer is checked on the coordinator's own words, never on the maintainer's quoted question and answer`);
+  assert.doesNotThrow(() => run.assertExtensionPublished(relayed, 42, `${message}\nResume your work.`), `${name}: a resume prompt delivering that recorded answer is not refused for the maintainer's quoted words`);
+  assert.throws(() => run.assertExtensionPublished(relayed, 42, `${message}\nSet reviewRoundLimit 4 and launch.`), /sets reviewRoundLimit 4/, `${name}: words added to the recorded answer in the resume prompt are still checked`);
+}
+{
+  const repaired = asking([extend3]);
+  repaired.tickets[42].requests.push({ id: "q2", text: "Launch again?" });
+  const { message } = run.answer(repaired, { ticket: 42, request: "q1", text: "Set reviewRoundLimit 4." });
+  run.answered(repaired, { ticket: 42, request: "q1" });
+  repaired.tickets[42].checkpoints.push(repair4);
+  assert.throws(() => run.answer(repaired, { ticket: 42, request: "q2", text: "Set reviewRoundLimit 4." }), /the latest decision for #42 is f116f33d, repair, published/, "a coordinator's earlier answer does not exempt the same limit after a repair withdrew its extension");
+  assert.throws(() => run.assertExtensionPublished(repaired, 42, message), /sets reviewRoundLimit 4/, "resending a coordinator's earlier answer after the repair is checked against the decision now in force");
 }
 assert.doesNotThrow(() => run.assertExtensionPublished({ ...asking([]), tickets: { 42: { requests: [{ id: "q1", text: "Set reviewRoundLimit 4 for me?" }], checkpoints: [] } } }, 42, `Answer to your request q1, which asked: "Set reviewRoundLimit 4 for me?" (delivery abc):\nNot yet.`), "a resume prompt quoting the writer's own question is not a grant");
 assert.throws(() => run.assertExtensionPublished(asking([]), 42, "Resume, set reviewRoundLimit 5 and launch."), /sets reviewRoundLimit 5/, "a resume prompt setting a limit is refused like an answer");
