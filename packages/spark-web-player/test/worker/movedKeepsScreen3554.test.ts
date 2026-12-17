@@ -1069,6 +1069,40 @@ scene start
 end
 `;
 
+const OWN_PICTURE = `${IMAGES}
+store flag = true
+
+layout main {
+  stage {
+    illustration {
+      image "BOX"
+    }
+  }
+  textbox {
+    action #clear {
+      text
+    }
+  }
+}
+
+scene start
+  Action zero.
+  Action one.
+  if flag then
+    [[show illustration HAPPY]]
+  end
+  Later.
+end
+`;
+
+const LABELLED_CHOICE = OWN_CHOICE.replace(`    choice.0 {
+      text "Default option"
+    }`, `    choice.0 {
+      label {
+        text "Option A"
+      }
+    }`);
+
 const editing = (text: string, from: string, to: string) => async (_game: any, h: Harness) => {
   const offset = text.indexOf(from);
   expect(offset, from).toBeGreaterThanOrEqual(0);
@@ -1089,6 +1123,20 @@ describe("a click that compares the content records (I-3632)", () => {
   it("builds the screen again on a click after an edit took off a menu whose choice has words of its own", async () => {
     const beats = ["if open then", "Action before."];
     const shown = await walk(OWN_CHOICE, beats, false, editing(OWN_CHOICE, "if open then", "if not open then"));
+    expect(pathsOf(shown)).not.toEqual(["beat"]);
+  }, 240_000);
+
+  it("builds the screen again on a click after an edit took off a menu whose choice holds a labelled child", async () => {
+    const beats = ["if open then", "Action before."];
+    const shown = await walk(LABELLED_CHOICE, beats, false, editing(LABELLED_CHOICE, "if open then", "if not open then"));
+    expect(LABELLED_CHOICE).toContain("Option A");
+    expect(pathsOf(shown)).not.toEqual(["beat"]);
+  }, 240_000);
+
+  it("builds the screen again on a click after an edit took a line's picture off an element with a picture of its own", async () => {
+    const beats = ["if flag then", "Action one."];
+    const shown = await walksAlike(OWN_PICTURE, beats, editing(OWN_PICTURE, "if flag then", "if not flag then"));
+    expect(pictureIn(shown[0]!, "illustration")).toBe("box");
     expect(pathsOf(shown)).not.toEqual(["beat"]);
   }, 240_000);
 

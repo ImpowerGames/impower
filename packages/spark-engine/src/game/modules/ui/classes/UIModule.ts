@@ -1249,7 +1249,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   protected _showingContent = new WeakSet<Element>();
 
-  protected _overwrittenText = new WeakSet<Element>();
+  protected _overwritten: Record<ContentKind, WeakSet<Element>> = { text: new WeakSet(), image: new WeakSet() };
 
   protected _lineWatched: ReadonlySet<string> = new Set();
 
@@ -1834,12 +1834,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       image: Object.keys(shown.image ?? {}),
     });
     const ownHeld = { text: ownOf(held.text, "text"), image: ownOf(held.image, "image") };
-    if (this._ownPaths.text.size > 0) {
+    if (this._ownPaths.text.size > 0 || this._ownPaths.image.size > 0) {
       const lost = (el: Element): boolean =>
-        (this._overwrittenText.has(el) &&
-          !ownHeld.text.has(el) &&
-          this._ownPaths.text.has(this.elementPath(el) ?? "")) ||
-        el.children.some(lost);
+        (Object.keys(ownHeld) as ContentKind[]).some(
+          (kind) =>
+            this._overwritten[kind].has(el) &&
+            !ownHeld[kind].has(el) &&
+            this._ownPaths[kind].has(this.elementPath(el) ?? ""),
+        ) || el.children.some(lost);
       if (lost(this.getOrCreateRootLayoutElement())) {
         return false;
       }
@@ -5248,7 +5250,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         const path = this.elementPath(targetEl) ?? "";
         const hidden = { style: { display: "none" } };
         this.noteHidden(targetEl, true);
-        if (this._ownPaths.text.has(path) || this._ownPaths.image.has(path)) {
+        if (!this.isSlotElement(targetEl) || this._ownPaths.text.has(path) || this._ownPaths.image.has(path)) {
           this.updateElement(targetEl, hidden);
         } else {
           this.updateElementUncounted(targetEl, hidden);
@@ -10794,7 +10796,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         }
         if (sequence) {
           for (const el of targetEls) {
-            $._overwrittenText.add(el);
+            $._overwritten.text.add(el);
           }
         }
         const moving = !instant && $.moving();
@@ -11313,6 +11315,11 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
         }
         if (instant) {
           $.dropExits((el) => targetEls.includes(el));
+        }
+        if (sequence?.length) {
+          for (const el of targetEls) {
+            $._overwritten.image.add(el);
+          }
         }
         if (!sequence && $.knownEmpty("image", targetEls)) {
           return;
