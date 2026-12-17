@@ -1437,6 +1437,7 @@ repository:
     replace:
       LuauDefineBlock: LuauConfigDefineBlock
       LuauPropertyDefinition: LuauConfigPropertyDefinition
+      LuauExpression: LuauConfigValue
 
   LuauConfigBracketKeyAssignment:
     variantOf: LuauBracketKeyAssignment
@@ -1456,6 +1457,19 @@ repository:
   LuauConfigValue:
     patterns:
       - { include: "#LuauConfigQuotedValue" }
+      - { include: "#LuauConfigTable" }
+      - { include: "#LuauExpression" }
+
+  LuauConfigTable:
+    variantOf: LuauTable
+    replace:
+      LuauExpression: LuauConfigTableEntry
+
+  LuauConfigTableEntry:
+    patterns:
+      - { include: "#LuauConfigQuotedValue" }
+      - { include: "#LuauConfigTable" }
+      - { include: "#LuauConfigAssignmentOperation" }
       - { include: "#LuauExpression" }
 
   # lookaround: as `LUAU_CONFIG_QUOTED_VALUE_AHEAD` says.

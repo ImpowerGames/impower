@@ -64,9 +64,9 @@ text.source.sparkdown [0..193]
  │       ├─ punctuation.whitespace.extra.sd [101..105]: "    "
  │       └─ string.quoted.double.luau [105..112]
  │           ├─ punctuation.definition.string.double.begin.sd [105..106]: "\""
- │           ├─ markup.raw.text.sd [106..108]: "12"
+ │           ├─ constant.numeric.sd [106..108]: "12"
  │           ├─ markup.raw.punctuation.sd [108..109]: ":"
- │           ├─ markup.raw.text.sd [109..111]: "30"
+ │           ├─ constant.numeric.sd [109..111]: "30"
  │           └─ punctuation.definition.string.double.end.sd [111..112]: "\""
  ├─ Newline [112..113]: "\n"
  ├─ meta.function.luau [113..116]

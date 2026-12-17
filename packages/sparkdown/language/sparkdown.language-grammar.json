@@ -13842,7 +13842,7 @@
           "include": "#LuauSemicolonSeparator"
         },
         {
-          "include": "#LuauExpression"
+          "include": "#LuauConfigValue"
         },
         {
           "include": "#ExtraWhitespace"
@@ -13958,6 +13958,86 @@
       "patterns": [
         {
           "include": "#LuauConfigQuotedValue"
+        },
+        {
+          "include": "#LuauConfigTable"
+        },
+        {
+          "include": "#LuauExpression"
+        }
+      ]
+    },
+    "LuauConfigTable": {
+      "brackets": true,
+      "begin": "([{])",
+      "beginCaptures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#PunctuationBraceOpen"
+            }
+          ]
+        }
+      },
+      "patterns": [
+        {
+          "include": "#LuauLineContinuation"
+        },
+        {
+          "include": "#LuauCommaSeparator"
+        },
+        {
+          "include": "#LuauSemicolonSeparator"
+        },
+        {
+          "include": "#LuauTableIndexDeclaration"
+        },
+        {
+          "include": "#LuauTableMethodColon"
+        },
+        {
+          "include": "#LuauConfigTableEntry"
+        },
+        {
+          "include": "#ExtraWhitespace"
+        },
+        {
+          "include": "#Newline"
+        },
+        {
+          "include": "#LuauUnreadToken"
+        }
+      ],
+      "end": "(?=(?:^(?:[^\\S\\n\\r])*(?<![0-9_\\p{L}]|[0-9_\\p{L}][@])(?:scene|branch)(?![0-9_\\p{L}]|[@][0-9_\\p{L}])(?:[^\\S\\n\\r])+(?!(?:(?:and|break|do|else|elseif|end|false|for|function|if|in|local|nil|not|or|repeat|return|then|true|until|while)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))))[_\\p{L}]))|([}])(?:((?:[^\\S\\n\\r])*)(?=(?:(?:(?:(?<![a-zA-Z0-9_]|[a-zA-Z0-9_]@)(?:and|or|not)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_]))|(?:\\+=|-=|\\/=|\\/\\/=|\\*=|%=|\\^=|\\.\\.=|=(?!=))|(?:==|~=|<=?|>=?)|(?:\\+|-(?!-)|%|\\*|\\/\\/|\\/|\\^)|(?<![.])(?:[.][.])(?![.])|(?:[:][:]))|[&]|[-][>]|(?:[-][-]))|[?]))|(?=$|.))|(?=(?:[^\\S\\n\\r])*(?:(?:(?:end|else|elseif|until)(?![a-zA-Z0-9_]|(?:@[a-zA-Z0-9_])))|[)\\]]))",
+      "endCaptures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#PunctuationBraceClose"
+            }
+          ]
+        },
+        "2": {
+          "emit": true,
+          "patterns": [
+            {
+              "include": "#OptionalWhitespace"
+            }
+          ]
+        }
+      },
+      "node": "LuauTable"
+    },
+    "LuauConfigTableEntry": {
+      "patterns": [
+        {
+          "include": "#LuauConfigQuotedValue"
+        },
+        {
+          "include": "#LuauConfigTable"
+        },
+        {
+          "include": "#LuauConfigAssignmentOperation"
         },
         {
           "include": "#LuauExpression"

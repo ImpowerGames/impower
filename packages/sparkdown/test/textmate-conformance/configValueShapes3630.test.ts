@@ -114,6 +114,60 @@ describe("a quoted value in a config kind's body is coloured by its shape (I-363
     expect(at(text, scopes, `"0.3s"`, 4)).toContain(UNIT);
   });
 
+  test("the shapes are coloured in a table written after `=` and in a block's list entries", async () => {
+    const text = [
+      "define animation.table_form {",
+      '  timing = { duration = "0.3s", easing = "cubic-bezier(0.4, 0, 0.2, 1)" }',
+      '  keyframes = { { opacity = "0" }, { opacity = "1" } }',
+      "}",
+      "define style.list {",
+      '  margins { "4px", "8px" }',
+      "}",
+      "define character.hero {",
+      '  stats = { speed = "0.3s", items = { "12px" } }',
+      "}",
+      "",
+    ].join("\n");
+    const scopes = await bothEngines(text);
+    expect(at(text, scopes, `"0.3s"`, 4)).toContain(UNIT);
+    expect(at(text, scopes, `"cubic-bezier(`, 1)).toContain(FUNCTION_NAME);
+    expect(at(text, scopes, `"0" }`, 1)).toContain(NUMBER);
+    expect(at(text, scopes, `"1" }`, 1)).toContain(NUMBER);
+    expect(at(text, scopes, `"4px"`, 1)).toContain(AMOUNT);
+    expect(at(text, scopes, `"8px"`, 2)).toContain(UNIT);
+    const hero = text.indexOf("define character.hero");
+    for (let i = hero; i < text.length; i++) {
+      expect(scopes[i]!.split(" ").filter((scope) => SHAPE_SCOPES.includes(scope)), `${text.slice(hero)} at ${i - hero}`).toEqual([]);
+    }
+  });
+
+  test("a call left without its `)` leaves the closing quote to its string and the next field coloured", async () => {
+    const value = `"cubic-bezier(0.4, 0, 0.2, 1"`;
+    const text = ["define animation.unclosed_call {", `  easing = ${value}`, '  duration = "0.3s"', "}", ""].join("\n");
+    const scopes = await bothEngines(text);
+    expect(at(text, scopes, value, 1)).toContain(FUNCTION_NAME);
+    expect(at(text, scopes, value, value.length - 1)).toContain(STRING);
+    expect(at(text, scopes, `"0.3s"`, 1)).toContain(AMOUNT);
+  });
+
+  test("a string left without its closing quote stays a plain string and the next field is coloured", async () => {
+    const text = ["define style.unclosed_string {", '  padding = "12px', '  duration = "0.3s"', "}", ""].join("\n");
+    const scopes = await bothEngines(text);
+    expect(at(text, scopes, `"12px`, 1)).toContain(STRING);
+    expect(at(text, scopes, `"12px`, 1).filter((scope) => SHAPE_SCOPES.includes(scope))).toEqual([]);
+    expect(at(text, scopes, `"0.3s"`, 1)).toContain(AMOUNT);
+  });
+
+  test("a kind that begins with a config kind's name is not a config kind", async () => {
+    for (const kind of ["styles", "style_extra", "stylesheet", "theme2", "animations"]) {
+      const text = [`define ${kind}.sample {`, '  duration = "0.3s"', '  ease = "cubic-bezier(0.4, 0, 0.2, 1)"', "}", ""].join("\n");
+      const scopes = await bothEngines(text);
+      for (let i = 0; i < text.length; i++) {
+        expect(scopes[i]!.split(" ").filter((scope) => SHAPE_SCOPES.includes(scope)), `${kind} at ${i}`).toEqual([]);
+      }
+    }
+  });
+
   test("an escaped quote inside a call's arguments stays inside its string", async () => {
     const value = `"url(\\"data:image/svg+xml,%3Csvg fill='%23fff'/%3E\\") no-repeat"`;
     const text = ["define style.check {", `  background_image = ${value}`, '  corner = "12px"', "}", ""].join("\n");
