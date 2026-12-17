@@ -3,7 +3,7 @@ import { type ConfigField } from "@impower/sparkdown/src/compiler/lower/lowerers
 import { MORPH_LITERAL_KEYS, MORPH_LITERAL_LIST_KEYS } from "@impower/sparkdown/src/compiler/morph/morphSchema";
 import { type AstExpr } from "@impower/sparkdown/src/compiler/typecheck/Ast";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
-import { type Tree } from "@lezer/common";
+import { type SyntaxNode, type Tree } from "@lezer/common";
 
 const STRING_NODES = new Set([
   "LuauString",
@@ -18,11 +18,15 @@ export const NAME_BEFORE = /[\p{L}\p{N}_]*$/u;
 
 export const NAME_AFTER = /^[\p{L}\p{N}_]*/u;
 
+const holdsCode = (node: SyntaxNode, offset: number) =>
+  node.name === "LuauStoryTextInterpolation" &&
+  !(node.lastChild?.name === "LuauStoryTextInterpolation_end" && node.lastChild.to <= offset);
+
 export const insideString = (tree: Tree, offset: number) => {
   const enclosing = getStack<SparkdownNodeName>(tree, offset, -1).find(
-    (node) => STRING_NODES.has(node.name) || node.name === "LuauStoryTextInterpolation",
+    (node) => STRING_NODES.has(node.name) || holdsCode(node, offset),
   );
-  return enclosing !== undefined && enclosing.name !== "LuauStoryTextInterpolation";
+  return enclosing !== undefined && !holdsCode(enclosing, offset);
 };
 
 const readsLiteral = (kind: string, field: ConfigField, containerKey: string) =>

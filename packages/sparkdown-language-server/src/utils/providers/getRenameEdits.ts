@@ -89,6 +89,24 @@ const characterNameStoryTexts = (
     return [];
   });
 
+const anyInDefine = (
+  workspace: SparkdownLanguageServerWorkspace,
+  references: readonly Location[] | undefined,
+): boolean =>
+  (references ?? []).some(({ uri, range }) => {
+    const document = workspace.document(uri);
+    const tree = workspace.tree(uri);
+    if (!document || !tree) {
+      return false;
+    }
+    for (let node: SyntaxNode | null = tree.resolveInner(document.offsetAt(range.start), 1); node; node = node.parent) {
+      if (node.name === "LuauDefine") {
+        return true;
+      }
+    }
+    return false;
+  });
+
 const anyInChoiceCue = (
   workspace: SparkdownLanguageServerWorkspace,
   references: readonly Location[] | undefined,
@@ -168,6 +186,7 @@ export const getRenameEdits = (
       characterNameQuotes(workspace, references),
       anyInChoiceCue(workspace, references),
       characterNameStoryTexts(workspace, references),
+      anyInDefine(workspace, references),
     );
     if (refusal) {
       throw new ResponseError(ErrorCodes.InvalidRequest, refusal);

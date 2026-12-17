@@ -64,6 +64,7 @@ import {
 import { inPlainDefineKey } from "@impower/sparkdown/src/compiler/utils/selectorRefusal";
 import { type ConfigDefineCursor, configCursorAt, textAfterCursor, valueSpacing, wordAfterCursor } from "./configCursor";
 import { addDefineNumberCompletions } from "./defineNumberFormHelp";
+import { insideString } from "./defineValueAt";
 import { addDefineVariableCompletions } from "./defineVariableHelp";
 import {
   type ConfigDefineFieldAt,
@@ -2256,9 +2257,11 @@ const completionsAt = (
     }
   }
 
+  const inValueText = (value: { quote: string | null } | null | undefined) =>
+    !!value && !value.quote && insideString(tree, documentCursorOffset);
   const pictureCursor = leftStack.some((node) => node.name === "LuauDefine") ? configCursor() : null;
   const pictureTyping = pictureCursor
-    ? pictureCursor.value
+    ? pictureCursor.value && !inValueText(pictureCursor.value)
       ? stylePictureTypingInDefine(pictureCursor.value, pictureCursor.reading.kind, documentCursorOffset, read)
       : undefined
     : stylePictureTypingAt(
@@ -3282,6 +3285,9 @@ const completionsAt = (
     }
 
     const valueTyping = bodyCursor && !insideElementValue(tree, documentCursorOffset) ? bodyCursor.value : null;
+    if (bodyCursor && valueTyping?.key && inValueText(valueTyping)) {
+      return buildCompletions();
+    }
     if (bodyCursor && valueTyping?.key) {
       const { key, quote, closed, typedFrom, restTo } = valueTyping;
       const typed = read(typedFrom, documentCursorOffset);

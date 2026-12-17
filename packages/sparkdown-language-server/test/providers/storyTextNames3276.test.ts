@@ -92,6 +92,25 @@ describe("a character whose name is story text in the editor (I-3276)", () => {
     }
   });
 
+  test.each([
+    ["styled in parts", "Captain Mia", "@`*Captain* Mia`"],
+    ["holding an escape", "O`Malley", "@`O\\`Malley`"],
+    ["single-quoted", "Mia", "'Mia'"],
+  ])("renaming a cue whose character's define writes the name %s is refused, leaving the define and its cues together", (_how, name, value) => {
+    const source = `define character.mia {\n  name = ${value}\n}\n\nscene start\n  ${name}:\n    Hi.\nend\n`;
+    const { document, tree, workspace, position } = editorAt(source, `${name}:`);
+    expect(() => getRenameEdits(undefined, document, tree, compileProject(source), workspace, "Smith", position)).toThrow(
+      `${name} names character.mia, whose define writes that name in a form rename cannot change, such as story text styled in parts, an escape or single quotes. Change the name and its cues by hand.`,
+    );
+  });
+
+  test("renaming a cue whose character's define writes the name as one run still renames both", () => {
+    const source = 'define character.mia {\n  name = "Mia"\n}\n\nscene start\n  Mia:\n    Hi.\nend\n';
+    const { document, tree, workspace, position } = editorAt(source, "Mia:");
+    const edits = getRenameEdits(undefined, document, tree, compileProject(source), workspace, "Mira", position);
+    expect(edits?.changes?.[URI]?.length).toBe(2);
+  });
+
   test("a rename to a name with a hyphen or an apostrophe inside a story-text name keeps the marks around it", () => {
     const source = "define character.mia {\n  name = @`*Mia*`\n}\n\nscene start\n  Mia:\n    Hi.\nend\n";
     expect(renamed(source, "Mia:", "Mary-Jane O'Neil")).toBe(source.replaceAll("Mia", "Mary-Jane O'Neil"));

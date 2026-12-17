@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/classes/SparkdownCompiler";
 import { TYPE_ERROR_KINDS } from "../../src/compiler/typecheck/Error";
 import type { SparkProgram } from "../../src/compiler/types/SparkProgram";
-import { storyTextOf } from "../../src/display/storyParts";
+import { shownText, storyTextOf } from "../../src/display/storyParts";
 import { captureProgramAssets } from "../../src/program/programSceneAssets";
 import { programSession } from "../program/programHarness";
 
@@ -80,13 +80,37 @@ describe("a story-text literal's markup is checked as a story line's is (I-3276)
 
   test.each([
     ["a tag", '& local s = @`a <b` .. "c>"'],
-    ["an image directive", '& local s = @`a [[b` .. "c]]"'],
-    ["an audio directive", '& local s = @`a ((b` .. "c))"'],
     ["a tag inside a span", '& local s = @`*a <b` .. "c> d*"'],
     ["a tag in a condition", "if @`<x` == @`y` and 2 > 1 then"],
   ])("%s whose closer comes after the closing backtick is text, and the literal ends at its backtick", (_what, line) => {
     const source = `scene start\n  ${line}\n  After.\n${line.startsWith("if") ? "  end\n" : ""}end\n`;
     expect(reported(source)).toEqual([]);
+  });
+
+  const unclosedInStoryText = (opener: string, closer: string) =>
+    `This \`${opener}\` opens no directive, because no \`${closer}\` closes it before the story text's closing backtick, so the game shows it as text. Close it inside the same story text.`;
+
+  test.each([
+    ["an image directive", '& local s = @`a [[b` .. "c]]"', "[[", "]]"],
+    ["an audio directive", '& local s = @`a ((b` .. "c))"', "((", "))"],
+  ])("%s whose closer comes after the closing backtick is text that warns it opens nothing, and the literal ends at its backtick", (_what, line, opener, closer) => {
+    expect(reported(`scene start\n  ${line}\n  After.\nend\n`)).toEqual([`1:18-1:20 ${unclosedInStoryText(opener, closer)}`]);
+  });
+
+  test.each([
+    ["[[", "]]", "@`a [[show portrait hero`"],
+    ["((", "))", "@`a ((play sound thud`"],
+  ])("an unclosed %s in a stored literal warns as on a story line, naming the story text's backtick", (opener, closer, literal) => {
+    expect(reported(`store s = ${literal}\nscene start\n  {s}\nend\n`)).toEqual([`0:14-0:16 ${unclosedInStoryText(opener, closer)}`]);
+    expect(reported(`scene start\n  a ${literal.slice(4, -1)}\nend\n`)).toEqual([
+      `1:4-1:6 This \`${opener}\` opens no directive, because no \`${closer}\` closes it before the line ends or a choice's square bracket starts or ends, so the game shows it as text. Close it inside the same part of the line.`,
+    ]);
+  });
+
+  test("an unclosed [[ in a character's story-text name is shown as text", () => {
+    const program = compile("define character.x {\n  name = @`a [[b`\n}\nscene start\n  Hi.\nend\n");
+    const parts = storyTextOf((program.context as Record<string, Record<string, { name?: unknown }>>)["character"]!["x"]!.name);
+    expect(parts && shownText(parts)).toBe("a [[b");
   });
 
   test("braces holding only spaces are reported, as on a story line", () => {

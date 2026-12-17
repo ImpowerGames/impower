@@ -74,8 +74,12 @@ import {
 
 const UNCLOSED_DIRECTIVE_CLOSERS: Readonly<Record<string, string>> = { "[[": "]]", "((": "))" };
 
-const unclosedDirectiveMessage = (opener: string, closer: string) =>
-  `This \`${opener}\` opens no directive, because no \`${closer}\` closes it before the line ends or a choice's square bracket starts or ends, so the game shows it as text. Close it inside the same part of the line.`;
+const unclosedDirectiveMessage = (opener: string, closer: string, inStoryText: boolean) =>
+  inStoryText
+    ? `This \`${opener}\` opens no directive, because no \`${closer}\` closes it before the story text's closing backtick, so the game shows it as text. Close it inside the same story text.`
+    : `This \`${opener}\` opens no directive, because no \`${closer}\` closes it before the line ends or a choice's square bracket starts or ends, so the game shows it as text. Close it inside the same part of the line.`;
+
+const STORY_TEXT_LITERAL = new Set(["LuauStoryTextLiteral"]);
 
 const IMAGE_CONTROL_KEYWORDS =
   GRAMMAR_DEFINITION.variables.IMAGE_CONTROL_KEYWORDS || [];
@@ -1492,12 +1496,13 @@ export class ValidationAnnotator extends SparkdownAnnotator<
     }
   }
 
-  private unclosedDirectiveIssue(annotations: Range<SparkdownAnnotation<Diagnostic>>[], from: number, to: number): void {
+  private unclosedDirectiveIssue(annotations: Range<SparkdownAnnotation<Diagnostic>>[], nodeRef: SparkdownSyntaxNodeRef): void {
+    const { from, to } = nodeRef;
     const opener = this.read(from, to);
     if (!Object.hasOwn(UNCLOSED_DIRECTIVE_CLOSERS, opener)) return;
     annotations.push(
       SparkdownAnnotation.mark<Diagnostic>({
-        message: unclosedDirectiveMessage(opener, UNCLOSED_DIRECTIVE_CLOSERS[opener]!),
+        message: unclosedDirectiveMessage(opener, UNCLOSED_DIRECTIVE_CLOSERS[opener]!, !!ancestorMatching(nodeRef.node, STORY_TEXT_LITERAL)),
         severity: "warning",
       }).range(from, to),
     );
@@ -1891,7 +1896,7 @@ export class ValidationAnnotator extends SparkdownAnnotator<
         );
       }
     }
-    if (nodeRef.name === "LiteralDirectiveOpener") this.unclosedDirectiveIssue(annotations, nodeRef.from, nodeRef.to);
+    if (nodeRef.name === "LiteralDirectiveOpener") this.unclosedDirectiveIssue(annotations, nodeRef);
     if (Object.hasOwn(DIRECTIVE_NODE_BRACKETS, nodeRef.name)) {
       const directive = readSourceDirective(nodeRef, (from, to) => this.read(from, to));
       if (directive) this.directiveIssues(annotations, directive);
