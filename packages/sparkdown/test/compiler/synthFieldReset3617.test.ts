@@ -29,6 +29,27 @@ describe("resetting a field in a define synth body", () => {
     });
   });
 
+  it("keeps the indent and drops the space before a trailing comment when a field follows another", () => {
+    const last = "define synth.coin {\n  volume = 0.3\n  shape = \"triangle\" -- bright\n}\n";
+    expect(edit(last, 0, [{ kind: "reset", path: ["shape"] }])).toEqual({
+      text: "define synth.coin {\n  volume = 0.3\n  -- bright\n}\n",
+      count: 1,
+    });
+    const middle = "define synth.coin {\n  volume = 0.3\n  shape = \"triangle\" -- bright\n  speed = 2\n}\n";
+    expect(edit(middle, 0, [{ kind: "reset", path: ["shape"] }])).toEqual({
+      text: "define synth.coin {\n  volume = 0.3\n  -- bright\n  speed = 2\n}\n",
+      count: 1,
+    });
+  });
+
+  it("keeps the indent of a later field with a trailing comment in a multi-line group", () => {
+    const text = "define synth.coin {\n  envelope = {\n    attack = 0.010,\n    release = 0.080 -- long\n  }\n}\n";
+    expect(edit(text, 0, [{ kind: "reset", path: ["envelope", "release"] }])).toEqual({
+      text: "define synth.coin {\n  envelope = {\n    attack = 0.010\n    -- long\n  }\n}\n",
+      count: 2,
+    });
+  });
+
   it("keeps an earlier group of the same name when resetting a field of the later one", () => {
     const text = "define synth.coin {\n  envelope = { release = 0.080 }\n  envelope = { attack = 0.010 }\n}\n";
     expect(edit(text, 0, [{ kind: "reset", path: ["envelope", "attack"] }])).toEqual({

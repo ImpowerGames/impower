@@ -503,17 +503,17 @@ function removeEntry(text: string, entries: Entry[], index: number, close?: numb
   }
   if (keepPreviousSeparator) return [{ from: entry.from, to: spaces(entry.to), insert: keptText }];
   const previous = entries[index - 1];
-  if (!previous) {
-    const after = spaces(entry.to);
-    const commentFollows = commentsIn(text, after, end).some((comment) => comment.from === after);
-    return [{ from: entry.from, to: commentFollows ? after : entry.to, insert: keptText }];
-  }
+  const after = spaces(entry.to);
+  const commentFollows = commentsIn(text, after, end).some((comment) => comment.from === after);
+  if (!previous) return [{ from: entry.from, to: commentFollows ? after : entry.to, insert: keptText }];
   const previousSeparator = separatorAfter(text, previous.to, entry.from);
   const changes: Change[] = previousSeparator === undefined
     ? []
     : [{ from: previousSeparator, to: previousSeparator + 1, insert: "" }];
   const leading = before.match(/[ \t]*$/)![0].length;
-  changes.push({ from: startsLine ? start : entry.from - leading, to: entry.to, insert: keptText });
+  changes.push(startsLine && commentFollows
+    ? { from: entry.from, to: after, insert: keptText }
+    : { from: startsLine ? start : entry.from - leading, to: entry.to, insert: keptText });
   return changes;
 }
 
