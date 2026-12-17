@@ -172,11 +172,6 @@ describe("the assembled context of an unchanged project (#654)", () => {
           2,
         ),
     },
-    {
-      name: "a declaration's value changes",
-      apply: (compiler: SparkdownCompiler, text: string) =>
-        edit(compiler, text, "store trust = 0", "store trust = 7", 2),
-    },
   ])("is rebuilt and moves the revision when $name", ({ apply }) => {
     const text = screenplay();
     const compiler = compilerFor(text);
@@ -186,6 +181,22 @@ describe("the assembled context of an unchanged project (#654)", () => {
 
     expect(builds(compiler)).toBe(2);
     expect(second.contextRevision).not.toBe(first.contextRevision);
+    expect(stable(second.context)).toBe(
+      stable(compile(compilerFor(after)).context),
+    );
+  });
+
+  it("keeps every table and the revision when a declaration no define reads changes", () => {
+    const text = screenplay();
+    const compiler = compilerFor(text);
+    const first = compile(compiler);
+    const after = edit(compiler, text, "store trust = 0", "store trust = 7", 2);
+    const second = compile(compiler);
+
+    expect(second.contextRevision).toBe(first.contextRevision);
+    for (const type of Object.keys(first.context ?? {})) {
+      expect(second.context?.[type], type).toBe(first.context?.[type]);
+    }
     expect(stable(second.context)).toBe(
       stable(compile(compilerFor(after)).context),
     );
