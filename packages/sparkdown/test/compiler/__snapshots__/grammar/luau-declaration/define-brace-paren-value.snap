@@ -76,7 +76,8 @@ sparkdown [0..85]
  │   │       │   │   ├─ LuauPropertyDefinition_content [35..51]
  │   │       │   │   │   └─ LuauDefineBlockAssignment [35..51]
  │   │       │   │   │       ├─ LuauDefineBlockAssignment_begin [35..42]
- │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c1 [35..41]
+ │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c1 35
+ │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c2 [35..41]
  │   │       │   │   │       │   │   └─ LuauDefineParenKey [35..41]
  │   │       │   │   │       │   │       ├─ LuauDefineParenKey_c1 [35..36]
  │   │       │   │   │       │   │       │   └─ PunctuationParenOpen [35..36]: "("
@@ -86,7 +87,7 @@ sparkdown [0..85]
  │   │       │   │   │       │   │       │           └─ CustomComponentName [36..40]: "else"
  │   │       │   │   │       │   │       └─ LuauDefineParenKey_c3 [40..41]
  │   │       │   │   │       │   │           └─ PunctuationParenClose [40..41]: ")"
- │   │       │   │   │       │   └─ LuauDefineBlockAssignment_begin_c2 [41..42]
+ │   │       │   │   │       │   └─ LuauDefineBlockAssignment_begin_c3 [41..42]
  │   │       │   │   │       │       └─ OptionalWhitespace [41..42]: " "
  │   │       │   │   │       ├─ LuauDefineBlockAssignment_content [42..51]
  │   │       │   │   │       │   └─ LuauDefineBlock [42..51]
@@ -138,9 +139,10 @@ sparkdown [0..85]
  │   │       │   │   ├─ LuauPropertyDefinition_content [54..82]
  │   │       │   │   │   └─ LuauDefineBlockAssignment [54..82]
  │   │       │   │   │       ├─ LuauDefineBlockAssignment_begin [54..61]
- │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c1 [54..60]
+ │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c1 54
+ │   │       │   │   │       │   ├─ LuauDefineBlockAssignment_begin_c2 [54..60]
  │   │       │   │   │       │   │   └─ LuauVariableName [54..60]: "values"
- │   │       │   │   │       │   └─ LuauDefineBlockAssignment_begin_c2 [60..61]
+ │   │       │   │   │       │   └─ LuauDefineBlockAssignment_begin_c3 [60..61]
  │   │       │   │   │       │       └─ OptionalWhitespace [60..61]: " "
  │   │       │   │   │       ├─ LuauDefineBlockAssignment_content [61..82]
  │   │       │   │   │       │   └─ LuauDefineBlock [61..82]
