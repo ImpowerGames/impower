@@ -95,13 +95,14 @@ const SCENARIOS: Record<string, Scenario> = {
   "another script's scene renamed": { steps: [{ uri: SIDE, find: "scene side_0", replace: "scene side_zero" }] },
   "a run added to another script's scene, then its file edited": {
     steps: [
-      { uri: SIDE, find: "-> scene_4", replace: 'run "helper"\n-> scene_4' },
+      { uri: SIDE, find: "-> scene_4", replace: 'run "../helper"\n-> scene_4' },
       { uri: HELPER, find: "helped = 7", replace: "helped = 9" },
     ],
   },
-  "a run added to the root, then its file edited": {
+  "a run added to the root, a root scene reading its global, then its file edited": {
     steps: [
       { uri: MAIN_URI, find: "store trust = 0", replace: 'run "helper"\n\nstore trust = 0' },
+      { uri: MAIN_URI, find: "Action describing room 0.", replace: "Action describing room {helped}." },
       { uri: HELPER, find: "helped = 7", replace: "helped = 8" },
     ],
   },
@@ -149,10 +150,12 @@ describe("the incremental oracle over edits to a script other than the root (#33
         expect(Object.keys(rootAfterPreviews!.flowRuns.evaluatedIn).filter((uri) => uri !== MAIN_URI && uri !== edit!.step.uri)).toEqual([]);
       }
       if (scenario.steps.every((step) => step.uri !== MAIN_URI)) {
-        const elsewhere = log.filter((entry) => !entry.step.preview && (entry.step.uri === DEFS || entry.step.uri === SIDE));
+        const elsewhere = log.filter((entry) => !entry.step.preview && entry.step.uri !== MAIN_URI);
         expect(elsewhere.length).toBeGreaterThanOrEqual(2);
         expect(elsewhere.filter((entry) => entry.flowRuns.evaluatedIn[MAIN_URI] !== undefined).map((entry) => entry.step.replace)).toEqual([]);
       }
+      const helperEdits = log.filter((entry) => !entry.step.preview && entry.step.uri === HELPER);
+      expect(helperEdits.filter((entry) => !Object.keys(entry.flowRuns.evaluatedIn).some((uri) => uri.startsWith(HELPER))).map((entry) => entry.step.replace)).toEqual([]);
     });
   }
 
