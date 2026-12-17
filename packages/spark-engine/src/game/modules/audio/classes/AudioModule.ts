@@ -55,6 +55,7 @@ export class AudioModule extends Module<AudioState, AudioMessageMap, AudioBuilti
     superseded: (epoch) => this.superseded(epoch),
     getBeatTimeoutSeconds: () => this._game.module?.assets?.config.beat_timeout ?? 0,
     setTimeout: (handler, timeoutMs) => this.context.system.setTimeout(handler, timeoutMs),
+    clearTimeout: (handle) => this.context.system.clearTimeout?.(handle as number),
     emitSettled: (msg, transfer) => this.emitSettled(msg, transfer),
     update: (channel, updates, time) => this.update(channel, updates, time),
     configure: (mixer, gain) => this.configure(mixer, gain),
